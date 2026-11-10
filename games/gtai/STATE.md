@@ -1221,3 +1221,10 @@ Read all three REPORTs and opened the evidence (cursor sweep, ghost melee 8-dir,
   - Two causes: film's freshness slack of 2 ms against Linux's coarse file clock, and POSIX quoting in a morning-merge test.
   - Fixed in rtai 18209d4e2 and verified 441/441 on Linux (WSL) and 442/442 on Windows. Pushed; CI run 42824239058 is green (native, export, lint, evidence, tests).
   - Tonight's tools items: lint caps a check's output at 40 lines, which hid the failing test's name; and a timing-sensitive tool test flaked once in the pre-commit hook.
+
+### 2026-11-10 22:00 night: n15 plan (owner approved three lanes)
+- Root `kiro/gtai-n15` (briefs, night.json, launch.cmd); worktrees `gtai-wt/n15-{hero,combat,tools}` from rtai main `5c5c03611` (n11 plus the parallel session's n12-n14; 23 commits local, not yet pushed by that session), initialised by `wt_init` from int-day. Times: freeze 07:30, report 07:40, end 08:00; billing api-first (keys are drained, so it falls to the subscription).
+- **hero:** h-4 Dent's visible fallback strike, then h-3 the ghosts' drawn left rows as the asset lane delivers them, then the n11 next steps and the LEVEL.md loop.
+- **combat:** c-2 the thrown-back hit cell at the game camera (on arrival), today's untaken art (burn flail, charred, SWAT v4, elder v3), the open n14 calls (baton strike cells, left blade strikes, navy cop pistol, smaller ink disc, arena lights, blade boss bot), then a frame-by-frame defects loop.
+- **tools:** t-1 CitySpawnPlan plus Codex's test under t-2, t-4 car routing in both sims with a parity re-bless, t-5 hash window, morning.mjs auto-resolves baseline.json and is proven for real, lint lists every failure, the flaky tool test, the sim_hash control. The only lane that rebuilds native.
+- Asset brief: h-3 and c-2 first, replies to `gtai-assets/replies/n15-*.md`.
