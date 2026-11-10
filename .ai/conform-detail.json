@@ -25802,6 +25802,51 @@
       "evaluatedTs": "2026-11-10T22:02:36.087Z",
       "worker": "fca0ce9a-e4ea-4351-9fdb-724f75c954ff",
       "techniques": []
+    },
+    "b8a83374-4625-4d64-9823-c2a695ed155e/agent-memory": {
+      "context": "catalog-seed-data",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:37:51.731Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "55374e30-81b9-43ef-a65a-dfe3577e848d",
+        "state": "not-applicable",
+        "at": "2026-11-10T22:38:50.883023+00:00",
+        "reason": "reviewer (sonnet): seed.ts opens by saying `seededEntities` returns the union of code seeds and persisted `catalog_entities` DB rows (user-created drafts), so 'static, version-controlled seeds, nothing persisted' is contradicted at the anchor. The anchor is a header comment, not a line showing agent memory is absent."
+      }
+    },
+    "df3ac63a-e374-4e40-9f8c-abd0d4f87187/agent-memory": {
+      "context": "visual-gen-library",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:37:51.731Z",
+      "worker": "55374e30-81b9-43ef-a65a-dfe3577e848d",
+      "techniques": []
+    },
+    "6f37d3d5-8476-45cf-8598-a7a900cfe93c/agent-memory": {
+      "context": "visual-gen-mesh",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:37:51.731Z",
+      "worker": "55374e30-81b9-43ef-a65a-dfe3577e848d",
+      "techniques": []
+    },
+    "e589fc28-aa8c-4cf7-805f-819d1b92d568/agent-memory": {
+      "context": "loot-metrics-designer",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:37:51.731Z",
+      "worker": "55374e30-81b9-43ef-a65a-dfe3577e848d",
+      "techniques": []
     }
   }
 }

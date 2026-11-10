@@ -1,0 +1,139 @@
+{
+  "schema": "conform-run/1",
+  "worker": "55374e30-81b9-43ef-a65a-dfe3577e848d",
+  "subject": "agent-memory",
+  "evaluatedAt": "2026-11-10T22:37:51.731983+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [
+    {
+      "context": "crash-analysis",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evidence": "src/components/modules/evaluator/CrashAnalyzerView/AiDiagnosisCard.tsx:82 A stored diagnosis goes to a human through the clipboard and the crash history is a capped crash-record table (CRASH_HISTORY_LIMITS), so no agent ever reads it back into its own context; searching the evaluator directory found no hits for workingMemory, agentMemory, episod, memoryStore or consolidat.",
+      "techniques": [],
+      "absenceTerms": [
+        "agentMemory",
+        "workingMemory",
+        "episod",
+        "memoryStore",
+        "consolidat"
+      ]
+    },
+    {
+      "context": "visual-gen-library",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evidence": "src/app/api/visual-gen/style-dna/route.ts:13 The nearest thing to memory here is Style DNA, a profile distilled from a mood board the operator uploads and then applied to image-generation calls. It is an operator-authored asset setting, not an agent's record of its own experience. Searching the visual-gen, leonardo, texture-maps and style-transfer route directories found no hits for workingMemory, agentMemory, episod, memoryStore, consolidat or recall.",
+      "techniques": [],
+      "absenceTerms": [
+        "agentMemory",
+        "workingMemory",
+        "episod",
+        "memoryStore",
+        "recall"
+      ]
+    },
+    {
+      "context": "visual-gen-mesh",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evidence": "src/app/api/visual-gen/mesh-finish/route.ts:14 These routes start headless Blender or UE jobs that process meshes and report status; none of them keeps or injects agent memory, and searching src/app/api/visual-gen found no hits for workingMemory, agentMemory, episod, memoryStore, consolidat or recall.",
+      "techniques": [],
+      "absenceTerms": [
+        "agentMemory",
+        "workingMemory",
+        "episod",
+        "memoryStore",
+        "recall"
+      ]
+    },
+    {
+      "context": "loot-metrics-designer",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evidence": "src/components/modules/core-engine/sub_loot/metrics/lootMetricsView.ts:2 These are pure dashboard read models built from live tuning-store state; nothing here persists or recalls agent memory, and searching sub_loot found no hits for workingMemory, agentMemory, episod, memoryStore, consolidat, recall or forget.",
+      "techniques": [],
+      "absenceTerms": [
+        "agentMemory",
+        "workingMemory",
+        "episod",
+        "memoryStore",
+        "recall"
+      ]
+    }
+  ],
+  "declined": [
+    {
+      "subject": "agent-memory",
+      "context": "catalog-seed-data",
+      "reason": "withdrawn after review: reviewer (sonnet): seed.ts opens by saying `seededEntities` returns the union of code seeds and persisted `catalog_entities` DB rows (user-created drafts), so 'static, version-controlled seeds, nothing persisted' is contradicted at the anchor. The anchor is a header comment, not a line showing agent memory is absent."
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-11-10T22:37:51.731983+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "agent-memory"
+      ],
+      "techniques": [],
+      "deviations": 0,
+      "context": "crash-analysis",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-11-10T22:37:51.731983+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "agent-memory"
+      ],
+      "techniques": [],
+      "deviations": 0,
+      "context": "catalog-seed-data",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-11-10T22:37:51.731983+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "agent-memory"
+      ],
+      "techniques": [],
+      "deviations": 0,
+      "context": "visual-gen-library",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-11-10T22:37:51.731983+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "agent-memory"
+      ],
+      "techniques": [],
+      "deviations": 0,
+      "context": "visual-gen-mesh",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-11-10T22:37:51.731983+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "agent-memory"
+      ],
+      "techniques": [],
+      "deviations": 0,
+      "context": "loot-metrics-designer",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}

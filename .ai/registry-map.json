@@ -9854,8 +9854,8 @@
           "revision": 52,
           "changedAt": "2026-10-25",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 4
+          "priorNotApplicable": 4,
+          "state": "unknown"
         },
         {
           "subject": "demo-data-plane",
@@ -19351,8 +19351,12 @@
           "revision": 52,
           "changedAt": "2026-10-25",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 4
+          "state": "not-applicable",
+          "priorNotApplicable": 4,
+          "evidence": "src/components/modules/core-engine/sub_loot/metrics/lootMetricsView.ts:2 These are pure dashboard read models built from live tuning-store state; nothing here persists or recalls agent memory, and searching sub_loot found no hits for workingMemory, agentMemory, episod, memoryStore, consolidat, recall or forget.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:2b62b4004acc600d",
+          "evaluatedRevision": 53
         },
         {
           "subject": "procedural-level-planning",
@@ -28198,8 +28202,12 @@
           "revision": 52,
           "changedAt": "2026-10-25",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 4
+          "state": "not-applicable",
+          "priorNotApplicable": 4,
+          "evidence": "src/app/api/visual-gen/style-dna/route.ts:13 The nearest thing to memory here is Style DNA, a profile distilled from a mood board the operator uploads and then applied to image-generation calls. It is an operator-authored asset setting, not an agent's record of its own experience. Searching the visual-gen, leonardo, texture-maps and style-transfer route directories found no hits for workingMemory, agentMemory, episod, memoryStore, consolidat or recall.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:2b62b4004acc600d",
+          "evaluatedRevision": 53
         },
         {
           "subject": "tiling-texture-acceptance",
@@ -28418,8 +28426,12 @@
           "revision": 52,
           "changedAt": "2026-10-25",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 4
+          "state": "not-applicable",
+          "priorNotApplicable": 4,
+          "evidence": "src/app/api/visual-gen/mesh-finish/route.ts:14 These routes start headless Blender or UE jobs that process meshes and report status; none of them keeps or injects agent memory, and searching src/app/api/visual-gen found no hits for workingMemory, agentMemory, episod, memoryStore, consolidat or recall.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:2b62b4004acc600d",
+          "evaluatedRevision": 53
         }
       ],
       "governance": "governed"
