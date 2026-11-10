@@ -4805,7 +4805,11 @@
           "revision": 5,
           "changedAt": "2026-10-31",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "context-map.json:943 asset-forge is an in-app React UI module with no repository landing document. Its 'badge' (CritiqueBadge) and 'caption' (the GLB preview's served-URL caption) are app UI elements, not front-page badges or figures. Searching it for README.md, shields.io, \"landing document\" and \"social preview\" returned nothing.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:21e7be3c68f38a9a",
+          "evaluatedRevision": 5
         },
         {
           "subject": "mcp-tools",
@@ -16498,7 +16502,11 @@
           "revision": 5,
           "changedAt": "2026-10-31",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "context-map.json:5149 image-generation is a library context (Leonardo/Qwen runners, style DNA, generate routes) that owns no repository front page; searching its files and directories for README.md, shields.io, \"landing document\" and \"social preview\" found nothing, so the subject has nothing to govern here. The only README hits are comments in skintokens-runner.ts that refer to an upstream tool's README.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:21e7be3c68f38a9a",
+          "evaluatedRevision": 5
         },
         {
           "subject": "agent-memory",
@@ -29212,7 +29220,11 @@
           "revision": 5,
           "changedAt": "2026-10-31",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "context-map.json:9271 This lib context (style DNA DB, asset-library SQLite, filters, lighting presets) contains no repository landing document or host metadata. Searching its src/lib/visual-gen files for README.md, shields.io, \"landing document\" and \"social preview\" found nothing to judge.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:21e7be3c68f38a9a",
+          "evaluatedRevision": 5
         },
         {
           "subject": "render-submission-economy",

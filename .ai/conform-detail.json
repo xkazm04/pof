@@ -17056,16 +17056,27 @@
       "context": "image-generation",
       "subject": "repository-landing-document",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-10-25",
-      "evaluatedTs": "2026-10-25T00:34:10.829Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "0a42d8f3-081c-4a95-9a51-03505dfc31da",
-        "state": "not-applicable",
-        "at": "2026-10-25T00:34:39.603677+00:00",
-        "reason": "reviewer (sonnet): The anchors are incidental header comments: providers.ts:2 is the doc-comment line 'Registry of 3D generation providers', the library route.ts:2 comment lists the GET endpoint, AssetForgeView.tsx:17 comments on the 2D forge tab, and style-dna-db.ts:2 describes Style DNA persistence. None of them sho"
-      }
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:30:09.078Z",
+      "worker": "e9818a79-1824-4313-be95-e316669720db",
+      "techniques": [
+        {
+          "technique": "landing-document-as-router",
+          "verdict": "not-applicable",
+          "evidence": "context-map.json:5149 The context is a lib module with no front page that could route."
+        },
+        {
+          "technique": "evidence-linked-badges",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/visual-gen/providers.ts:36 The only 'badge' here is a comment about upstream licence badges. The context renders no repo badge row."
+        },
+        {
+          "technique": "host-metadata-is-a-second-document",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/visual-gen/style-dna.ts:2 Internal module docs, not host-level repository metadata."
+        }
+      ]
     },
     "df3ac63a-e374-4e40-9f8c-abd0d4f87187/repository-landing-document": {
       "context": "visual-gen-library",
@@ -17087,37 +17098,48 @@
       "context": "asset-forge",
       "subject": "repository-landing-document",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-07",
-      "evaluatedTs": "2026-11-07T05:03:34.495Z",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:30:09.078Z",
+      "worker": "e9818a79-1824-4313-be95-e316669720db",
       "techniques": [
         {
           "technique": "evidence-linked-badges",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/visual-gen/asset-forge/AssetForgeView.tsx:57 In-app UI badges are application-rendered claims (public-claim-provenance), not front-page badges."
+          "evidence": "src/components/modules/visual-gen/asset-forge/CritiqueBadge.tsx:27 This is an in-app critique badge component, not a repo-host badge that links to evidence."
+        },
+        {
+          "technique": "caption-carrying-figures",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/visual-gen/asset-forge/GenerationQueue.tsx:38 This caption belongs to a runtime UI preview, not a figure on a landing document."
+        },
+        {
+          "technique": "landing-document-as-router",
+          "verdict": "not-applicable",
+          "evidence": "context-map.json:943 This is a UI module context. It has no front page."
         }
-      ],
-      "withdrawn": {
-        "worker": "e7cc7822-91e1-496b-857b-f5e67632824a",
-        "state": "not-applicable",
-        "at": "2026-11-07T05:04:16.916741+00:00",
-        "reason": "reviewer (sonnet): The anchor AssetForgeView.tsx:57 is the closing `</div>` of the layout. The file never references CritiqueBadge (grep found no match), so the anchor does not show the claimed in-app badge."
-      }
+      ]
     },
     "9a11b0c7-a013-434b-8325-086ee4151f70/repository-landing-document": {
       "context": "visual-gen-style-asset-library",
       "subject": "repository-landing-document",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-10-25",
-      "evaluatedTs": "2026-10-25T00:34:10.829Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "0a42d8f3-081c-4a95-9a51-03505dfc31da",
-        "state": "not-applicable",
-        "at": "2026-10-25T00:34:39.603677+00:00",
-        "reason": "reviewer (sonnet): The anchors are incidental header comments: providers.ts:2 is the doc-comment line 'Registry of 3D generation providers', the library route.ts:2 comment lists the GET endpoint, AssetForgeView.tsx:17 comments on the 2D forge tab, and style-dna-db.ts:2 describes Style DNA persistence. None of them sho"
-      }
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:30:09.078Z",
+      "worker": "e9818a79-1824-4313-be95-e316669720db",
+      "techniques": [
+        {
+          "technique": "landing-document-as-router",
+          "verdict": "not-applicable",
+          "evidence": "context-map.json:9271 This is a library context with no front page."
+        },
+        {
+          "technique": "visual-text-cadence",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/visual-gen/asset-library-db.ts:2 Its prose is source-file JSDoc, not a rendered front page that a cadence rule would apply to."
+        }
+      ]
     },
     "7e5113c1-2957-49ad-aeee-6f7effe35dce/repository-landing-document": {
       "context": "app-navigation",
