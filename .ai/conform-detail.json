@@ -5621,67 +5621,67 @@
       "context": "animation-combo-workflow",
       "subject": "motion",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-10-15",
-      "evaluatedTs": "2026-10-15T22:43:58.187Z",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:02:36.087Z",
+      "worker": "fca0ce9a-e4ea-4351-9fdb-724f75c954ff",
       "techniques": [
-        {
-          "technique": "reduced-motion-mechanics",
-          "verdict": "deviation",
-          "evidence": "src/components/modules/content/animations/AnimationChecklist/StepCard.tsx:125 Call-site exact zero, not an epsilon and not a preset fallback. The combo results entrance never branches at all."
-        },
         {
           "technique": "performance-discipline",
           "verdict": "deviation",
-          "evidence": "src/components/modules/content/animations/AnimationChecklist/StepCard.tsx:123 Disclosure animates height:auto. The card also layout-animates and tweens border, background, and shadow."
-        },
-        {
-          "technique": "content-bearing-degradation",
-          "verdict": "conformant",
-          "evidence": "src/components/modules/content/animations/AnimationChecklist/StepCard.tsx:122 Under reduced motion the expanded instructions skip the hidden start state and render open."
-        },
-        {
-          "technique": "unprompted-motion-lifecycle",
-          "verdict": "deviation",
-          "evidence": "src/components/modules/content/animations/AnimationChecklist/StepCard.tsx:80 Ping runs for as long as the card is expanded. No pause control. The generate spinner is prompted and is not this finding."
-        },
-        {
-          "technique": "taste-budgets",
-          "verdict": "deviation",
-          "evidence": "src/components/modules/content/animations/AnimationChecklist/index.tsx:74 0.5s and easeOut are minted on the progress bar. No named entrance cap or easing role in this surface."
+          "evidence": "src/components/modules/content/animations/AnimationChecklist/index.tsx:73 Animates width, a layout property. StepCard.tsx:123 also animates `height: 'auto'` and StepCard.tsx:43 animates boxShadow. None of these use transform or opacity, and none use the measure-then-transform escape."
         },
         {
           "technique": "preset-vocabulary",
           "verdict": "deviation",
-          "evidence": "src/components/modules/content/animations/AIComboChoreographer/MontageTimeline.tsx:29 Row stagger is an inline 80ms delay. Combo Presets in the same feature are text prompts, not motion presets."
+          "evidence": "src/components/modules/content/animations/AnimationChecklist/index.tsx:74 Milliseconds and easing are written inline even though src/lib/motion.ts exports DURATION.slow and EASE_FILL for exactly this progress-fill case. MontageTimeline.tsx:29 also inlines its own stagger (`delay: i * 0.08`) instead of using STAGGER.fast."
+        },
+        {
+          "technique": "taste-budgets",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/content/animations/AnimationChecklist/StepCard.tsx:80 An endless ping (scale up to 2x) runs on a resting, expanded step for as long as it stays open. That is attention-drawing ambient motion with large travel, and it implies activity where no work is running."
+        },
+        {
+          "technique": "continuity-across-change",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/content/animations/AnimationChecklist/StepCard.tsx:37 The step card stays mounted across expand and complete state changes and animates the changed properties through layout, instead of swapping in a different element. Under reduced motion the layout identity is withdrawn rather than given a zero duration."
+        },
+        {
+          "technique": "content-bearing-degradation",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/content/animations/AnimationChecklist/StepCard.tsx:122 Under reduced motion the expanded content renders in its resolved end state immediately. The reveal gesture is dropped and the payload stays."
+        },
+        {
+          "technique": "reduced-motion-mechanics",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/content/animations/AnimationChecklist/StepCard.tsx:125 Call-site exact zero, not an epsilon and not a preset fallback. The combo results entrance never branches at all.",
+          "carriedFrom": "2026-10-15"
+        },
+        {
+          "technique": "unprompted-motion-lifecycle",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/content/animations/AnimationChecklist/StepCard.tsx:80 Ping runs for as long as the card is expanded. No pause control. The generate spinner is prompted and is not this finding.",
+          "carriedFrom": "2026-10-15"
         },
         {
           "technique": "one-shot-guarding",
           "verdict": "deviation",
-          "evidence": "src/components/modules/content/animations/AIComboChoreographer/MontageTimeline.tsx:27 Entrance is mount-coupled and the row key is the index, so a regenerated list replays. No seen-set in these files."
-        },
-        {
-          "technique": "continuity-across-change",
-          "verdict": "deviation",
-          "evidence": "src/components/modules/content/animations/AIComboChoreographer/index.tsx:121 AnimatePresence mode=wait slides the entire results tree out and in when the combo key changes. That is a travel swap of a full replacement."
+          "evidence": "src/components/modules/content/animations/AIComboChoreographer/MontageTimeline.tsx:27 Entrance is mount-coupled and the row key is the index, so a regenerated list replays. No seen-set in these files.",
+          "carriedFrom": "2026-10-15"
         },
         {
           "technique": "loop-pause-governance",
           "verdict": "deviation",
-          "evidence": "src/components/modules/content/animations/AIComboChoreographer/index.tsx:86 Infinite rotate is gated only by isGenerating. No merged preference, visibility, or background veto in this file."
+          "evidence": "src/components/modules/content/animations/AIComboChoreographer/index.tsx:86 Infinite rotate is gated only by isGenerating. No merged preference, visibility, or background veto in this file.",
+          "carriedFrom": "2026-10-15"
         },
         {
           "technique": "engine-selection",
           "verdict": "deviation",
-          "evidence": "src/components/modules/content/animations/AIComboChoreographer/index.tsx:237 Busy feedback is split: framer-motion rotate on Generate, CSS animate-spin on Blender preview, with no per-gesture owner."
+          "evidence": "src/components/modules/content/animations/AIComboChoreographer/index.tsx:237 Busy feedback is split: framer-motion rotate on Generate, CSS animate-spin on Blender preview, with no per-gesture owner.",
+          "carriedFrom": "2026-10-15"
         }
-      ],
-      "withdrawn": {
-        "worker": "9dec16a4-90e9-4712-8421-e6539e29bb94",
-        "state": "deviation",
-        "at": "2026-10-15T22:44:29.477715+00:00",
-        "reason": "reviewer (sonnet): StepCard.tsx:125 sets duration 0 on the reduced-motion path, and a zero-duration framer-motion tween completes immediately, so the claim that an exit waiting on completion can hang is not supported by the code."
-      }
+      ]
     },
     "9aaa14f4-5109-4e11-a7c5-2684cc02ad11/motion": {
       "context": "animation-state-machine-viewer",
@@ -25752,6 +25752,16 @@
           "evidence": "src/components/modules/visual-gen/asset-forge/referenceHandoff.ts:87 The forge has no scene-decompose mode. One reference means one asset."
         }
       ]
+    },
+    "17c4352f-e2a0-4523-81ed-22180e6d1eb7/motion": {
+      "context": "anim-video-gen",
+      "subject": "motion",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:02:36.087Z",
+      "worker": "fca0ce9a-e4ea-4351-9fdb-724f75c954ff",
+      "techniques": []
     }
   }
 }

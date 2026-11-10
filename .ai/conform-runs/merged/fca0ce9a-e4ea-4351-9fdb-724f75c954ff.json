@@ -1,0 +1,98 @@
+{
+ "schema": "conform-run/1",
+ "worker": "fca0ce9a-e4ea-4351-9fdb-724f75c954ff",
+ "subject": "motion",
+ "evaluatedAt": "2026-11-10T22:02:36.087495+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "animation-combo-workflow",
+   "subject": "motion",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/modules/content/animations/AnimationChecklist/index.tsx:73 The checklist progress fill animates `width`, which forces layout on every frame, and its timing is hand-written inline instead of using the shared DURATION/EASE_FILL tokens in @/lib/motion, so this surface has its own motion language outside the vocabulary.",
+   "techniques": [
+    {
+     "technique": "performance-discipline",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/content/animations/AnimationChecklist/index.tsx:73 Animates width, a layout property. StepCard.tsx:123 also animates `height: 'auto'` and StepCard.tsx:43 animates boxShadow. None of these use transform or opacity, and none use the measure-then-transform escape."
+    },
+    {
+     "technique": "preset-vocabulary",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/content/animations/AnimationChecklist/index.tsx:74 Milliseconds and easing are written inline even though src/lib/motion.ts exports DURATION.slow and EASE_FILL for exactly this progress-fill case. MontageTimeline.tsx:29 also inlines its own stagger (`delay: i * 0.08`) instead of using STAGGER.fast."
+    },
+    {
+     "technique": "taste-budgets",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/content/animations/AnimationChecklist/StepCard.tsx:80 An endless ping (scale up to 2x) runs on a resting, expanded step for as long as it stays open. That is attention-drawing ambient motion with large travel, and it implies activity where no work is running."
+    },
+    {
+     "technique": "continuity-across-change",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/content/animations/AnimationChecklist/StepCard.tsx:37 The step card stays mounted across expand and complete state changes and animates the changed properties through layout, instead of swapping in a different element. Under reduced motion the layout identity is withdrawn rather than given a zero duration."
+    },
+    {
+     "technique": "content-bearing-degradation",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/content/animations/AnimationChecklist/StepCard.tsx:122 Under reduced motion the expanded content renders in its resolved end state immediately. The reveal gesture is dropped and the payload stays."
+    }
+   ]
+  },
+  {
+   "context": "anim-video-gen",
+   "subject": "motion",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/app/api/verify/animation/route.ts:5 This context is one server API route that grades captured game-animation filmstrips with a vision model. It renders no UI motion. A search of src/app/api/verify/animation/ for framer-motion, prefers-reduced-motion, useReducedMotion, @keyframes, requestAnimationFrame and motionSafe found nothing, so none of the UI motion-system techniques have a surface to apply to.",
+   "techniques": [],
+   "absenceTerms": [
+    "framer-motion",
+    "prefers-reduced-motion",
+    "useReducedMotion",
+    "@keyframes",
+    "requestAnimationFrame"
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "motion",
+   "context": "app-navigation",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-11-10T22:02:36.087495+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "motion"
+   ],
+   "techniques": [
+    "content-bearing-degradation",
+    "continuity-across-change",
+    "performance-discipline",
+    "preset-vocabulary",
+    "taste-budgets"
+   ],
+   "deviations": 1,
+   "context": "animation-combo-workflow",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-11-10T22:02:36.087495+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "motion"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "anim-video-gen",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

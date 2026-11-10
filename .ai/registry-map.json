@@ -3256,7 +3256,11 @@
           "revision": 10,
           "changedAt": "2026-09-24",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:5 This context is one server API route that grades captured game-animation filmstrips with a vision model. It renders no UI motion. A search of src/app/api/verify/animation/ for framer-motion, prefers-reduced-motion, useReducedMotion, @keyframes, requestAnimationFrame and motionSafe found nothing, so none of the UI motion-system techniques have a surface to apply to.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:8d9b3eabe2f3b534",
+          "evaluatedRevision": 10
         },
         {
           "subject": "llm-dialogue-quality-control",
@@ -3372,7 +3376,11 @@
           "revision": 10,
           "changedAt": "2026-09-24",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/modules/content/animations/AnimationChecklist/index.tsx:73 The checklist progress fill animates `width`, which forces layout on every frame, and its timing is hand-written inline instead of using the shared DURATION/EASE_FILL tokens in @/lib/motion, so this surface has its own motion language outside the vocabulary.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:8d9b3eabe2f3b534",
+          "evaluatedRevision": 10
         },
         {
           "subject": "narrative-scroll-surface",
