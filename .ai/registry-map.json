@@ -14264,7 +14264,11 @@
           "revision": 7,
           "changedAt": "2026-09-04",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/hooks/useFeatureMatrix.ts:153 These hooks fetch and mutate feature-matrix and design-document data through the JSON API. A search of src/hooks for xterm, node-pty, pseudo-terminal, WebglAddon and scrollback found nothing; the only terminal-adjacent line (useActivityFeedBridge.ts:86) puts an eviction event into a feed and does not host a session.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:c3ef11aba4a471f5",
+          "evaluatedRevision": 7
         },
         {
           "subject": "module-design",
@@ -26422,7 +26426,11 @@
           "revision": 7,
           "changedAt": "2026-09-04",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/stores/pofBridgeStore.ts:17 This context is an HTTP bridge client to UE5 (the mcp-unreal and PoF Bridge ports). A search of its stores, types, hooks and api/pof-bridge and api/ue5-bridge routes for xterm, node-pty, pseudo-terminal, scrollback and tmux found nothing, so no interactive terminal session is hosted here.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:c3ef11aba4a471f5",
+          "evaluatedRevision": 7
         },
         {
           "subject": "node-boot-and-declarative-bootstrap",

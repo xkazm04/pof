@@ -16560,16 +16560,11 @@
       "context": "ue5-bridge-client",
       "subject": "terminal-multiplexing",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-10-24",
-      "evaluatedTs": "2026-10-24T22:48:06.624Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "94387827-6782-4498-86de-9d24de56cc20",
-        "state": "not-applicable",
-        "at": "2026-10-24T22:48:59.778586+00:00",
-        "reason": "reviewer (sonnet): The evidence says the UE5 bridges are HTTP request/response clients, but ue5BridgeStore.ts has a WebSocket live-state port and useUE5Connection.ts holds a shared SSE stream; the anchor pofBridgeStore.ts:17 only shows the PoF HTTP port, so it does not show that no interactive terminal sessions exist."
-      }
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:42:37.723Z",
+      "worker": "0274e55d-f080-46b5-8958-9dfc445493ca",
+      "techniques": []
     },
     "078fa4be-c8be-460f-97da-b6230a0612f8/encounter-balance-simulation": {
       "context": "character-simulator",
@@ -25846,6 +25841,32 @@
       "evaluatedAt": "2026-11-10",
       "evaluatedTs": "2026-11-10T22:37:51.731Z",
       "worker": "55374e30-81b9-43ef-a65a-dfe3577e848d",
+      "techniques": []
+    },
+    "a2f9922b-d729-43f1-8050-27103ff26664/terminal-multiplexing": {
+      "context": "app-shell-and-chrome",
+      "subject": "terminal-multiplexing",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:42:37.723Z",
+      "techniques": [],
+      "registryProposal": "Hosts that multiplex N agent CLI sessions through pipes and stream-json transcripts, not PTYs and emulators, still face the N-sessions/K-eyes asymmetry, for example LRU eviction of a hidden session. The golden path could say whether that pipe-and-transcript shape falls under this subject or under streaming-output and fleet-orchestration.",
+      "withdrawn": {
+        "worker": "0274e55d-f080-46b5-8958-9dfc445493ca",
+        "state": "not-applicable",
+        "at": "2026-11-10T22:43:01.130999+00:00",
+        "reason": "reviewer (sonnet): The shell does manage multiplexed terminal sessions, so not-applicable is contradicted: CLITabBar.tsx:79 and :118-119 add a \"New terminal tab\" control, and CLIBottomPanel.tsx:9-40 holds the tab order, the maximize/minimize state and navigation to each session's owning module. The anchor shows the ta"
+      }
+    },
+    "18f62a30-bc54-4204-a7fb-e7ccde2aabc1/terminal-multiplexing": {
+      "context": "feature-design-state-hooks",
+      "subject": "terminal-multiplexing",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:42:37.723Z",
+      "worker": "0274e55d-f080-46b5-8958-9dfc445493ca",
       "techniques": []
     }
   }
