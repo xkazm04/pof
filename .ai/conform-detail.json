@@ -17476,41 +17476,49 @@
       "subject": "ability-authoring-to-engine",
       "bundle": "game-production",
       "state": "unknown",
-      "evaluatedAt": "2026-11-09",
-      "evaluatedTs": "2026-11-09T03:47:21.258Z",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:57:17.081Z",
       "techniques": [
         {
-          "technique": "few-shot-reference-plus-tag-registry",
+          "technique": "declared-vs-referenced-tag-audit",
           "verdict": "deviation",
-          "evidence": "src/components/modules/core-engine/sub_progression/_internals/DRCodeGenerator/helpers.ts:81 This is a deterministic template rather than a briefed model, but it fails the rule that a new name must never enter the artifact indistinguishable from an existing one. A grep for Data_*_Bonus across the UE Source tree returned 0 hits, and the UI integration note never mentions adding the tags. The emitted code was not compiled in this review."
+          "evidence": "src/components/modules/core-engine/sub_progression/_internals/DRCodeGenerator/helpers.ts:81 The generated GE emits tag references with no check against the declared set. A grep of the UE ARPGGameplayTags.{h,cpp} found zero '_Bonus' declarations, so every emitted reference is undeclared."
+        },
+        {
+          "technique": "few-shot-reference-plus-tag-registry",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_progression/_internals/DRCodeGenerator/helpers.ts:68 A deterministic string template generates the code; no model is briefed, so there is no prompt to carry a registry or exemplars."
         },
         {
           "technique": "server-derived-codegen-report",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/core-engine/sub_progression/_internals/DRCodeGenerator/index.tsx:55 Generated text is only copied out by a person; the tool writes, builds and registers nothing, so there is no run to report."
+          "evidence": "src/components/modules/core-engine/sub_progression/_internals/DRCodeGenerator/index.tsx:55 The output is shown and copied to the clipboard. Nothing is written, built or registered in UE, so there is no producer claim to verify (single-rung case)."
         },
         {
           "technique": "refinement-mode-minimal-diff",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/core-engine/sub_progression/_internals/DRCodeGenerator/index.tsx:46 Output is re-rendered deterministically from config, so no probabilistic editor can drift untouched fields."
+          "evidence": "src/components/modules/core-engine/sub_progression/_internals/DRCodeGenerator/index.tsx:46 Output is re-rendered deterministically from config, so no probabilistic editor can drift untouched fields.",
+          "carriedFrom": "2026-11-09"
         },
         {
           "technique": "strict-output-schema-with-derived-dependents",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/core-engine/sub_progression/_internals/XpTableGenerator/helpers.ts:27 No generator response schema exists here; the one dependent column is computed from its primaries."
+          "evidence": "src/components/modules/core-engine/sub_progression/_internals/XpTableGenerator/helpers.ts:27 No generator response schema exists here; the one dependent column is computed from its primaries.",
+          "carriedFrom": "2026-11-09"
         },
         {
           "technique": "tag-dialect-normalization",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/core-engine/sub_progression/_internals/DRCodeGenerator/helpers.ts:88 Only the C++ spelling appears in this context and no identifier is compared across a boundary; grep found just these two tag lines."
+          "evidence": "src/components/modules/core-engine/sub_progression/_internals/DRCodeGenerator/helpers.ts:88 Only the C++ spelling appears in this context and no identifier is compared across a boundary; grep found just these two tag lines.",
+          "carriedFrom": "2026-11-09"
         }
       ],
-      "registryProposal": "The subject and few-shot-reference-plus-tag-registry frame invented names as a briefing problem for a model, but deterministic code templates mint vocabulary references too and no technique covers them; a clause requiring template-emitted identifiers to resolve against the declared registry would close that gap.",
+      "registryProposal": "The golden path frames vocabulary agreement around model-briefed generators, but deterministic template code generators in the same repo also mint tag identifiers by string interpolation. The standard could say explicitly that a template generator's synthesized identifiers need the same referential check against the declared registry.",
       "withdrawn": {
-        "worker": "69004523-1cc3-48c0-9940-22bf34f7e4a6",
+        "worker": "ac5d7cf9-d116-49c8-ac28-983c01581c8a",
         "state": "deviation",
-        "at": "2026-11-09T03:50:07.077463+00:00",
-        "reason": "reviewer (sonnet): helpers.ts:81 does emit ARPGGameplayTags::Data_${attribute}_Bonus, and the integration note at index.tsx:231 never mentions adding the tags. But the claim that the UE source declares no such tag rests on a grep of a UE Source tree. I found no UE tree or ARPGGameplayTags .h/.cpp under C:/Users/kazda/"
+        "at": "2026-11-10T22:58:03.945997+00:00",
+        "reason": "reviewer (sonnet): helpers.ts:81 does emit ARPGGameplayTags::Data_${attribute}_Bonus with no registry check, but I could not find ARPGGameplayTags.h/.cpp anywhere I searched (the pof repo has none; a wider search timed out), so the claim that no _Bonus tag is declared is unconfirmed."
       }
     },
     "a2e69711-c5de-469c-8672-5863ff80ba72/concurrency-guards": {
