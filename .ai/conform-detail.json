@@ -25868,6 +25868,21 @@
       "evaluatedTs": "2026-11-10T22:42:37.723Z",
       "worker": "0274e55d-f080-46b5-8958-9dfc445493ca",
       "techniques": []
+    },
+    "77c4a5c6-f0e9-4311-8cbf-504eda86e733/render-submission-economy": {
+      "context": "material-lab",
+      "subject": "render-submission-economy",
+      "bundle": "game-production",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:51:35.544Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "a30b7b43-5cb7-43e6-acb3-190583fb031b",
+        "state": "not-applicable",
+        "at": "2026-11-10T22:52:45.530626+00:00",
+        "reason": "reviewer (sonnet): Line 96 does show a single mesh with one material, but MaterialPreview.tsx:124-154 renders through r3f `<Canvas shadows>` with no `frameloop` prop and `OrbitControls enableDamping`, so it runs a continuous render loop (r3f's default). That contradicts 'no periodic render-thread job'. The preconditio"
+      }
     }
   }
 }
