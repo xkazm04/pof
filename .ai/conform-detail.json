@@ -6641,19 +6641,28 @@
       "subject": "page-load-pipeline",
       "bundle": "software-engineering",
       "state": "deviation",
-      "evaluatedAt": "2026-10-16",
-      "evaluatedTs": "2026-10-16T01:45:32.691Z",
-      "worker": "b2bced6e-f363-48ff-b360-da6ffb75e2a0",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:10:38.601Z",
+      "worker": "4bfc5553-566e-4c14-96f3-17bbc5899d64",
       "techniques": [
         {
           "technique": "layout-stability-by-reservation",
           "verdict": "deviation",
-          "evidence": "src/components/layout-lab/CatalogChangesDigest.tsx:63 Shell sets padding and font size but no height. GlobalCoach does reserve its own row (GlobalCoach.tsx:89); this digest does not match that reservation."
+          "evidence": "src/components/layout-lab/CatalogChangesDigest.tsx:63 The loading placeholder is one line, but the loaded digest is many lines (MAX_ROWS = 8 at line 27, and Shell at lines 165-176 sets no minHeight), so the space is not claimed at the size the content will have. By contrast, GlobalCoach.tsx:92-95 does reserve its row with a Skeleton while loading."
         },
         {
           "technique": "navigation-reuse",
           "verdict": "not-applicable",
-          "evidence": "src/components/layout-lab/GlobalCoach.tsx:54 A coach click writes an in-memory location. It does not leave the document, so back/forward cache rules are the shell's concern."
+          "evidence": "src/components/layout-lab/GlobalCoach.tsx:54 The coach navigates inside the single document through a store, so it never leaves the document and restoring a document from the back/forward cache does not arise. I found no unload handler in this context's files."
+        }
+      ],
+      "superseded": [
+        {
+          "state": "deviation",
+          "evidence": "src/components/layout-lab/CatalogChangesDigest.tsx:63 The digest's loading state is a single line in an unfixed shell, and the ready list can grow to eight rows above the matrix, so the grid drops when the changes arrive.",
+          "evaluatedAt": "2026-10-16T01:45:32.691Z",
+          "worker": "b2bced6e-f363-48ff-b360-da6ffb75e2a0",
+          "reason": "replaced by 4bfc5553-566e-4c14-96f3-17bbc5899d64"
         }
       ]
     },

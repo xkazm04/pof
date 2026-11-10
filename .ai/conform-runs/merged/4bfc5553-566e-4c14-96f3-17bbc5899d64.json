@@ -1,0 +1,47 @@
+{
+ "schema": "conform-run/1",
+ "worker": "4bfc5553-566e-4c14-96f3-17bbc5899d64",
+ "subject": "page-load-pipeline",
+ "evaluatedAt": "2026-11-10T22:10:38.601434+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "coach-and-guidance",
+   "subject": "page-load-pipeline",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/layout-lab/CatalogChangesDigest.tsx:63 While the digest loads it renders one line of text in a Shell that has no min-height. The ready state can then grow to a headline, a regressions button, up to MAX_ROWS = 8 rows, a toggle and a blind-spot note. CatalogMatrix.tsx renders this digest above the step legend and the grid, so the grid drops when the changes arrive, which is the late, unreserved insertion above the reader that the technique forbids.",
+   "techniques": [
+    {
+     "technique": "layout-stability-by-reservation",
+     "verdict": "deviation",
+     "evidence": "src/components/layout-lab/CatalogChangesDigest.tsx:63 The loading placeholder is one line, but the loaded digest is many lines (MAX_ROWS = 8 at line 27, and Shell at lines 165-176 sets no minHeight), so the space is not claimed at the size the content will have. By contrast, GlobalCoach.tsx:92-95 does reserve its row with a Skeleton while loading."
+    },
+    {
+     "technique": "navigation-reuse",
+     "verdict": "not-applicable",
+     "evidence": "src/components/layout-lab/GlobalCoach.tsx:54 The coach navigates inside the single document through a store, so it never leaves the document and restoring a document from the back/forward cache does not arise. I found no unload handler in this context's files."
+    }
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-10T22:10:38.601434+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "page-load-pipeline"
+   ],
+   "techniques": [
+    "layout-stability-by-reservation",
+    "navigation-reuse"
+   ],
+   "deviations": 1,
+   "context": "coach-and-guidance",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

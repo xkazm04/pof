@@ -11290,12 +11290,11 @@
           "changedAt": "2026-10-31",
           "confidence": "probable",
           "state": "deviation",
-          "evidence": "src/components/layout-lab/CatalogChangesDigest.tsx:63 The digest's loading state is a single line in an unfixed shell, and the ready list can grow to eight rows above the matrix, so the grid drops when the changes arrive.",
-          "evaluatedAt": "2026-10-16",
-          "evaluatedAgainst": "sha256-b2:f51109a4fa17ac48",
-          "evaluatedRevision": 3,
-          "revisionsBehind": 2,
-          "stale": true
+          "evidence": "src/components/layout-lab/CatalogChangesDigest.tsx:63 While the digest loads it renders one line of text in a Shell that has no min-height. The ready state can then grow to a headline, a regressions button, up to MAX_ROWS = 8 rows, a toggle and a blind-spot note. CatalogMatrix.tsx renders this digest above the step legend and the grid, so the grid drops when the changes arrive, which is the late, unreserved insertion above the reader that the technique forbids.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:6eb078a45499ad8a",
+          "evaluatedRevision": 5,
+          "revisionsBehind": 2
         }
       ],
       "governance": "governed"
