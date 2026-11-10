@@ -1,0 +1,71 @@
+{
+ "schema": "conform-run/1",
+ "worker": "008b31a5-e51c-48d8-8c17-fc6f11a1c9dd",
+ "subject": "plan-review",
+ "evaluatedAt": "2026-11-10T22:20:13.509151+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "core-engine-planning-shell",
+   "subject": "plan-review",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/core-engine/ImplementationPlan/index.tsx:40 The only gate here is a readiness check over a plan computed by deterministic code (generatePlan/planBuildSession, documented as 'Pure and deterministic'). The dispatched feature-fix task tells the agent to implement directly, so no agent-written plan ever reaches a person. I searched the whole core-engine directory for approvePlan, planApproval, objection, self-challenge, silentDecision and 'plan gate' and found 0 hits, so the subject's precondition (a human gate over an agent-written plan) does not hold.",
+   "techniques": [
+    {
+     "technique": "decision-sized-slicing",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/ImplementationPlan/index.tsx:61 Work is dispatched one backlog item at a time from a deterministic list; no agent plan arrives at a gate to be sliced."
+    },
+    {
+     "technique": "silent-decision-surfacing",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/ImplementationPlan/index.tsx:43 The human's click approves a ready backlog item, not an agent proposal whose hidden choices could be surfaced."
+    },
+    {
+     "technique": "objection-before-artifacts",
+     "verdict": "not-applicable",
+     "evidence": "src/lib/implementation-planner/plan-dispatch.ts:47 The task goes straight to implementation with no plan-stage artifact, and this context adopted no plan gate. This standard does not create one."
+    },
+    {
+     "technique": "fresh-posture-self-challenge",
+     "verdict": "not-applicable",
+     "evidence": "src/lib/implementation-planner/build-session.ts:17 The session proposal is an algorithmic greedy pick, not something an agent drafted, so there is nothing for an agent to self-critique."
+    },
+    {
+     "technique": "informational-fold-in",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/ImplementationPlan/BuildSessionPanel.tsx:93 Derived figures are shown at the Start commit without adding a new gate, which matches the shape of the technique. But the plan they describe is deterministic, not agent-authored, so the precondition fails."
+    }
+   ],
+   "absenceTerms": [
+    "approvePlan",
+    "planApproval",
+    "objection",
+    "plan gate"
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-10T22:20:13.509151+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "plan-review"
+   ],
+   "techniques": [
+    "decision-sized-slicing",
+    "fresh-posture-self-challenge",
+    "informational-fold-in",
+    "objection-before-artifacts",
+    "silent-decision-surfacing"
+   ],
+   "deviations": 0,
+   "context": "core-engine-planning-shell",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

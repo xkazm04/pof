@@ -12731,12 +12731,11 @@
           "changedAt": "2026-10-22",
           "confidence": "probable",
           "state": "not-applicable",
-          "evidence": "src/components/modules/core-engine/ImplementationPlan/index.tsx:39 Context and repository searches found no planApproval, approvePlan, self-challenge or decision-sized constructs; this shell dispatches a deterministic feature backlog through readiness checks without an adopted approval gate over agent-authored plans.",
-          "evaluatedAt": "2026-10-22",
-          "evaluatedAgainst": "sha256-b2:53b4cdb9f8d08966",
-          "evaluatedRevision": 4,
-          "revisionsBehind": 1,
-          "stale": true
+          "evidence": "src/components/modules/core-engine/ImplementationPlan/index.tsx:40 The only gate here is a readiness check over a plan computed by deterministic code (generatePlan/planBuildSession, documented as 'Pure and deterministic'). The dispatched feature-fix task tells the agent to implement directly, so no agent-written plan ever reaches a person. I searched the whole core-engine directory for approvePlan, planApproval, objection, self-challenge, silentDecision and 'plan gate' and found 0 hits, so the subject's precondition (a human gate over an agent-written plan) does not hold.",
+          "evaluatedAt": "2026-11-10",
+          "evaluatedAgainst": "sha256-b2:c9a78a4c9faf0799",
+          "evaluatedRevision": 5,
+          "revisionsBehind": 1
         },
         {
           "subject": "agent-cli-transport",

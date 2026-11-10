@@ -14775,34 +14775,43 @@
       "subject": "plan-review",
       "bundle": "software-engineering",
       "state": "not-applicable",
-      "evaluatedAt": "2026-10-22",
-      "evaluatedTs": "2026-10-22T04:36:04.780Z",
-      "worker": "59d506da-b5ed-44ba-8a2b-83313c24ce87",
+      "evaluatedAt": "2026-11-10",
+      "evaluatedTs": "2026-11-10T22:20:13.509Z",
+      "worker": "008b31a5-e51c-48d8-8c17-fc6f11a1c9dd",
       "techniques": [
         {
           "technique": "decision-sized-slicing",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/core-engine/ImplementationPlan/PlanItemRow.tsx:147 The selected feature goes to execution; the traced dispatch creates a feature-fix task rather than handing slices to a planning agent and human plan gate."
-        },
-        {
-          "technique": "fresh-posture-self-challenge",
-          "verdict": "not-applicable",
-          "evidence": "src/hooks/useImplementationPlan.ts:45 The displayed plan is computed synchronously from feature statuses, so this path has no agent drafting and critiquing its proposal."
-        },
-        {
-          "technique": "informational-fold-in",
-          "verdict": "not-applicable",
-          "evidence": "src/components/modules/core-engine/ImplementationPlan/SummaryCards.tsx:54 Effort appears in the backlog dashboard; no existing approval of an agent-authored plan was found for this advisory figure to accompany."
-        },
-        {
-          "technique": "objection-before-artifacts",
-          "verdict": "not-applicable",
-          "evidence": "src/components/modules/core-engine/PlanMatrixMap/DetailPanel.tsx:143 The implementation action depends on feature readiness, with no adopted plan-approval stage requiring a preimplementation objection record."
+          "evidence": "src/components/modules/core-engine/ImplementationPlan/index.tsx:61 Work is dispatched one backlog item at a time from a deterministic list; no agent plan arrives at a gate to be sliced."
         },
         {
           "technique": "silent-decision-surfacing",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/core-engine/PlanMatrixMap/usePlanMatrixMap.ts:49 The map lays out computed backlog items; it does not present an agent proposal at a human plan gate where implicit decisions would need surfacing."
+          "evidence": "src/components/modules/core-engine/ImplementationPlan/index.tsx:43 The human's click approves a ready backlog item, not an agent proposal whose hidden choices could be surfaced."
+        },
+        {
+          "technique": "objection-before-artifacts",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/implementation-planner/plan-dispatch.ts:47 The task goes straight to implementation with no plan-stage artifact, and this context adopted no plan gate. This standard does not create one."
+        },
+        {
+          "technique": "fresh-posture-self-challenge",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/implementation-planner/build-session.ts:17 The session proposal is an algorithmic greedy pick, not something an agent drafted, so there is nothing for an agent to self-critique."
+        },
+        {
+          "technique": "informational-fold-in",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/ImplementationPlan/BuildSessionPanel.tsx:93 Derived figures are shown at the Start commit without adding a new gate, which matches the shape of the technique. But the plan they describe is deterministic, not agent-authored, so the precondition fails."
+        }
+      ],
+      "superseded": [
+        {
+          "state": "not-applicable",
+          "evidence": "src/components/modules/core-engine/ImplementationPlan/index.tsx:39 Context and repository searches found no planApproval, approvePlan, self-challenge or decision-sized constructs; this shell dispatches a deterministic feature backlog through readiness checks without an adopted approval gate over agent-authored plans.",
+          "evaluatedAt": "2026-10-22T04:36:04.780Z",
+          "worker": "59d506da-b5ed-44ba-8a2b-83313c24ce87",
+          "reason": "replaced by 008b31a5-e51c-48d8-8c17-fc6f11a1c9dd"
         }
       ]
     },
