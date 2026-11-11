@@ -9145,40 +9145,52 @@
       "subject": "cost-metering",
       "bundle": "software-engineering",
       "state": "unknown",
-      "evaluatedAt": "2026-10-17",
-      "evaluatedTs": "2026-10-17T03:19:15.105Z",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T22:47:25.871Z",
       "techniques": [
-        {
-          "technique": "price-tables",
-          "verdict": "not-applicable",
-          "evidence": "src/components/modules/evaluator/SpendDashboard.tsx:252 Renders a stored currency figure; no model rate lookup or unknown-model default."
-        },
-        {
-          "technique": "usage-ledgers",
-          "verdict": "not-applicable",
-          "evidence": "src/components/modules/evaluator/SpendDashboard.tsx:26 Reads a fetched payload; this view does not decide whether a failed call gets a row."
-        },
-        {
-          "technique": "spend-attribution",
-          "verdict": "deviation",
-          "evidence": "src/components/modules/evaluator/SpendDashboard.tsx:89 One-axis module rollup has no period, spend-class, or failed-call predicate on the figure."
-        },
         {
           "technique": "spend-observability",
           "verdict": "deviation",
-          "evidence": "src/components/modules/evaluator/SpendDashboard.tsx:71 Headline is an unwindowed all-time total; no failed-spend series, per-class split, outlier list, drift, or unattributed share. BudgetPace does project the month."
+          "evidence": "src/components/modules/evaluator/SpendDashboard.tsx:208 The headline efficiency figure is the mean cost per run. The 'Recent runs' list is ordered newest-first, not by most expensive. Failed-run spend is never broken out as its own series, there are no per-class rollups, and the dashboard shows no default-priced or unattributed share."
+        },
+        {
+          "technique": "usage-ledgers",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/evaluator/SpendDashboard.tsx:72 The 'Total Cost' figure is shown without the window it covers. The SpendDashboard type has no period field to carry one, so this total has no predicate. The budget meters, by contrast, do get echoed periods. Failed runs do appear as rows (line 262), but only as a success/fail icon with no failure reason."
+        },
+        {
+          "technique": "budget-enforcement",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/evaluator/SpendBudgetPanel.tsx:123 The panel is titled 'Budget guard' (line 85), yet the ceiling only prompts a confirmation for expensive task types (line 124). Nothing refuses. The standard calls this an advisory ceiling that should be labelled as a report."
+        },
+        {
+          "technique": "spend-attribution",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/evaluator/SpendDashboard.tsx:91 Attribution is grouped by one axis at a time (module, then task type), and shares are computed against the ledger total. The DB default moduleId 'unknown' shows up as its own visible row instead of being dropped."
+        },
+        {
+          "technique": "reversible-debit-and-settle",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/SpendDashboard.tsx:59 Spend is recorded after each run finishes. Nothing is debited from a prepaid balance before a call, so this technique's precondition does not hold."
+        },
+        {
+          "technique": "price-tables",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/SpendDashboard.tsx:252 Renders a stored currency figure; no model rate lookup or unknown-model default.",
+          "carriedFrom": "2026-10-17"
         },
         {
           "technique": "whole-prompt-denominator",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/evaluator/SpendDashboard.tsx:184 Prints the two token counts; does not bill or ratio them against cache fields."
+          "evidence": "src/components/modules/evaluator/SpendDashboard.tsx:184 Prints the two token counts; does not bill or ratio them against cache fields.",
+          "carriedFrom": "2026-10-17"
         }
       ],
       "withdrawn": {
-        "worker": "d79ff7e9-2963-4eaa-8829-94f54e0122e0",
+        "worker": "c35d9338-fadc-493d-ae44-443a92a85658",
         "state": "deviation",
-        "at": "2026-10-17T03:19:40.151654+00:00",
-        "reason": "reviewer (sonnet): Every anchor is in SpendDashboard.tsx, which is not among this context's files (SessionAnalyticsDashboard/* and WeeklyDigestView/*), so the verdict is about a different context and none of the context's own files were examined."
+        "at": "2026-11-11T22:48:03.075657+00:00",
+        "reason": "reviewer (sonnet): The verdict and all its anchors (SpendDashboard.tsx, SpendBudgetPanel.tsx) sit outside this context's files. Neither SessionAnalyticsDashboard nor WeeklyDigestView references Spend or cost, so the claim is about a different context."
       }
     },
     "0d01d401-5b37-4dbc-a199-d68b00a5dc4d/cost-metering": {
