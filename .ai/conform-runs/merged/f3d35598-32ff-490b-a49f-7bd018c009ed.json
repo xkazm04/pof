@@ -1,0 +1,65 @@
+{
+ "schema": "conform-run/1",
+ "worker": "f3d35598-32ff-490b-a49f-7bd018c009ed",
+ "subject": "design-doc-compliance-scoring",
+ "evaluatedAt": "2026-11-11T23:07:20.094256+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "gdd-compliance",
+   "subject": "design-doc-compliance-scoring",
+   "bundle": "game-production",
+   "state": "conformant",
+   "evidence": "src/components/modules/evaluator/GDDComplianceView/ModuleCard.tsx:48 The compliance view never draws a number for a module with no measured row. It prints the word UNMEASURED with a dashed track, and it shows coverage, evidence age, checklist-mapping visibility and gap direction next to every score, so missing evidence cannot read as a pass.",
+   "techniques": [
+    {
+     "technique": "coverage-vs-conformance-split",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/EvidenceStrip.tsx:10 Coverage travels with the score as \"N% (from X of Y features scanned)\" plus a named confidence band (CONFIDENCE_META), not a tint."
+    },
+    {
+     "technique": "no-neutral-constant-for-unmeasured",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/ModuleCard.tsx:48 The card and the header ScoreRing (measured=false gives '\u2014') refuse to render the 0 sentinel. The header also counts unmeasured modules separately."
+    },
+    {
+     "technique": "evidence-age-envelope",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/EvidenceStrip.tsx:53 Age is measured against the report's generatedAt, which is passed in. The threshold is stated ('stale after 30 days'), and 'Audit ran' (index.tsx:202) is printed as a separate fact from evidence age."
+    },
+    {
+     "technique": "declared-mapping-is-terminal",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/MappingStrip.tsx:21 The mapping strip publishes the mapped, un-evidenceable, multi-feature, heuristic, unmapped and dangling counts, and it names each heuristic item as a guess (line 60)."
+    },
+    {
+     "technique": "bidirectional-gap-detection",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/GapIndicators.tsx:22 There are three directions. An unmeasured gap gets no lean and neither side is marked Ahead. The open-gap list is one column ordered by detection rather than by severity, but every row carries a direction chip."
+    }
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-11T23:07:20.094256+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "design-doc-compliance-scoring"
+   ],
+   "techniques": [
+    "bidirectional-gap-detection",
+    "coverage-vs-conformance-split",
+    "declared-mapping-is-terminal",
+    "evidence-age-envelope",
+    "no-neutral-constant-for-unmeasured"
+   ],
+   "deviations": 0,
+   "context": "gdd-compliance",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
