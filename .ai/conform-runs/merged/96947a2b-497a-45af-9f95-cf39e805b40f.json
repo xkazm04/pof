@@ -1,0 +1,71 @@
+{
+ "schema": "conform-run/1",
+ "worker": "96947a2b-497a-45af-9f95-cf39e805b40f",
+ "subject": "hitl-approval",
+ "evaluatedAt": "2026-11-11T23:35:19.888255+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "crash-analysis",
+   "subject": "hitl-approval",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/evaluator/CrashAnalyzerView/AiDiagnosisCard.tsx:82 The context is a read-only triage surface: the AI fix prompt is only copied to the clipboard for a person to run themselves, nothing machine-initiated waits on a verdict, and a search of the context's directories (and all of src/components/modules/evaluator) for consent, unattended, pendingApproval and requireApproval found no hits, so the subject's precondition (a machine pausing at a consequence boundary) does not hold.",
+   "techniques": [
+    {
+     "technique": "severity-sla-ladder",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/CrashAnalyzerView/index.tsx:88 Severity only drives filter-pill counts and badges; no pending item has a deadline or a terminal action."
+    },
+    {
+     "technique": "consent-gates",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/CrashAnalyzerView/AiDiagnosisCard.tsx:149 The only action on the fix prompt is copying it. The machine never asks to execute it, so there is nothing to consent to."
+    },
+    {
+     "technique": "oracle-before-gate",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/CrashAnalyzerView/AiDiagnosisCard.tsx:116 No review gate is armed. The card does disclose where its confidence comes from, but that is provenance, not a gate."
+    },
+    {
+     "technique": "review-queues",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/CrashAnalyzerView/index.tsx:73 The crash list is a filtered view of reports. It is not a queue of pending decisions."
+    }
+   ],
+   "absenceTerms": [
+    "consent",
+    "unattended",
+    "pendingApproval",
+    "requireApproval"
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "hitl-approval",
+   "context": "procedural-level-generation",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-11-11T23:35:19.888255+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "hitl-approval"
+   ],
+   "techniques": [
+    "consent-gates",
+    "oracle-before-gate",
+    "review-queues",
+    "severity-sla-ladder"
+   ],
+   "deviations": 0,
+   "context": "crash-analysis",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
