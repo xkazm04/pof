@@ -6849,7 +6849,11 @@
           "revision": 6,
           "changedAt": "2026-10-27",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/lib/blender-mcp/service.ts:90 The generation-job status vocabulary maps a provider's cancelled (and timeout) onto 'failed', and the JobStatus union (types.ts:116) has no cancelled terminal state. So a cancelled 3D generation job is shown the same as a failed one, which is the terminal-state collapse the technique forbids.",
+          "evaluatedAt": "2026-11-11",
+          "evaluatedAgainst": "sha256-b2:e3e7a428140a2fbb",
+          "evaluatedRevision": 6
         },
         {
           "subject": "agent-memory",
@@ -7873,7 +7877,11 @@
           "revision": 6,
           "changedAt": "2026-10-27",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/modules/evaluator/BuildHealthDashboard/BuildNowBar.tsx:66 Abort fires a request, but runLine has no 'cancelling' phase (idle/dispatching/queued/running/settled/lost/rejected). The bar keeps showing 'Running …' with the Abort button still enabled until a later poll settles the run as aborted, so the user cannot see the click land, which is the two-step cancel acknowledgement the technique requires.",
+          "evaluatedAt": "2026-11-11",
+          "evaluatedAgainst": "sha256-b2:e3e7a428140a2fbb",
+          "evaluatedRevision": 6
         },
         {
           "subject": "build-economics",

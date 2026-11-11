@@ -25958,6 +25958,63 @@
         "at": "2026-11-11T22:13:03.433031+00:00",
         "reason": "reviewer (sonnet): The anchor types.ts:4 is a sort-key type line that does not itself show the precondition is absent, and the context also contains AssetPipelineDiagram.tsx with 'Mesh / Nanite' and 'LOD' stages whose prompts come from module-registry and were not searched, so the claim that no geometry budget is comm"
       }
+    },
+    "751dfa55-3107-450b-a1f0-eb79dc263fcd/background-jobs": {
+      "context": "build-quality-monitoring",
+      "subject": "background-jobs",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T22:17:27.728Z",
+      "worker": "118be6d3-180b-4f3d-8a9f-60256d9ffbf9",
+      "techniques": [
+        {
+          "technique": "job-progress-and-cancellation",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/evaluator/BuildHealthDashboard/BuildNowBar.tsx:66 Some of this conforms: percent is shown only when non-null (line 22), so there is no made-up total, and aborted, failed and lost are rendered as distinct outcomes. But there is no cancelling state between the abort click and the terminal state. The same is true of BatchReviewPanel's abort (isRunning only)."
+        },
+        {
+          "technique": "loop-supervision",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/BuildHealthDashboard/index.tsx:67 The context's components host no recurring loop: a grep for setInterval/setTimeout/poll across the context dirs found none. Polling lives in the hooks useBuildRun and useBatchReview, which are outside this context."
+        }
+      ]
+    },
+    "d6a661e1-369c-4819-85cf-0a6c31282ef6/background-jobs": {
+      "context": "blender-mcp-bridge",
+      "subject": "background-jobs",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T22:17:27.728Z",
+      "worker": "118be6d3-180b-4f3d-8a9f-60256d9ffbf9",
+      "techniques": [
+        {
+          "technique": "job-progress-and-cancellation",
+          "verdict": "deviation",
+          "evidence": "src/lib/blender-mcp/service.ts:90 The terminal states collapse: cancelled→failed. On top of that, normalizeJobProgress (line 110) turns a non-numeric progress into 0 instead of reporting it as indeterminate. Identity is kept: every poll carries its jobId."
+        },
+        {
+          "technique": "problem-set-change-logging",
+          "verdict": "deviation",
+          "evidence": "src/lib/blender-mcp/service.ts:105 pollJobStatus is called once per request from /api/blender-mcp/generate/status, which the forge queue polls every few seconds. An unrecognised status word that persists therefore logs the same warning on every poll, rather than once when the problem appears and once when it clears."
+        },
+        {
+          "technique": "tick-isolation",
+          "verdict": "conformant",
+          "evidence": "src/lib/blender-mcp/service.ts:239 This is a re-entrancy guard for the health tick: probes that arrive while one is in flight join it, so a probe stuck behind a slow script cannot pile up one queue entry per tick. Only layer 2 applies here; the tick loop itself lives in the callers."
+        },
+        {
+          "technique": "loop-health-telemetry",
+          "verdict": "conformant",
+          "evidence": "src/lib/blender-mcp/service.ts:269 Each probe stamps lastProbeAt and, on failure, records lastProbeError before tearing down. 'Probed and failed' therefore stays distinct from 'connected', and staleness of the verdict can be seen from the timestamp."
+        },
+        {
+          "technique": "timeout-is-a-status-not-a-consumption",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/blender-mcp/service.ts:285 Raw socket commands have no handle that could stay collectable after a wait gives up, so a timeout deliberately poisons the connection. Generation jobs are polled check-once by jobId, so no bounded wait consumes them."
+        }
+      ]
     }
   }
 }
