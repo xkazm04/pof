@@ -2130,7 +2130,11 @@
           "revision": 1,
           "changedAt": "2026-09-02",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/lib/ability/effect-codegen-prompt.ts:98 The GAS codegen contract emits one C++ UGameplayEffect subclass per authored effect, and those effects differ only in values (duration policy, magnitudes, modifiers, granted tags), so every new effect row becomes a C++ build dependency, the class-per-row failure the type-object technique names.",
+          "evaluatedAt": "2026-11-11",
+          "evaluatedAgainst": "sha256-b2:3a3f807b1eee2ce2",
+          "evaluatedRevision": 1
         },
         {
           "subject": "schema-driven-ui",

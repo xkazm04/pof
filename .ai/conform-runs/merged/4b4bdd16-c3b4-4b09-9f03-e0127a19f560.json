@@ -1,0 +1,66 @@
+{
+ "schema": "conform-run/1",
+ "worker": "4b4bdd16-c3b4-4b09-9f03-e0127a19f560",
+ "subject": "gameplay-runtime-patterns",
+ "evaluatedAt": "2026-11-11T23:15:34.694372+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "ability-design",
+   "subject": "gameplay-runtime-patterns",
+   "bundle": "game-production",
+   "state": "deviation",
+   "evidence": "src/lib/ability/effect-codegen-prompt.ts:98 The GAS codegen contract emits one C++ UGameplayEffect subclass per authored effect, and those effects differ only in values (duration policy, magnitudes, modifiers, granted tags), so every new effect row becomes a C++ build dependency, the class-per-row failure the type-object technique names.",
+   "techniques": [
+    {
+     "technique": "data-driven-type-objects-over-subclass-growth",
+     "verdict": "deviation",
+     "evidence": "src/lib/ability/effect-codegen-prompt.ts:98 Each generated GE differs only in constructor values (the step-3 contract sets only DurationPolicy, magnitudes, modifiers and tags), so these are one kind with values, emitted as a class per row. The app-side spec is already data (abilitySpecStore, DB-owned), so the data shape exists upstream and is compiled away."
+    },
+    {
+     "technique": "event-dispatch-versus-direct-call",
+     "verdict": "conformant",
+     "evidence": "src/lib/ability/effect-codegen-prompt.ts:106 The ability applies its effects with a direct call to the one known consumer, so no bus is introduced and the interaction stays findable by the compiler."
+    },
+    {
+     "technique": "pattern-selection-by-force-present",
+     "verdict": "conformant",
+     "evidence": "src/lib/ability/logic-prompts.ts:33 The generator brief defers to the house GAS architecture and forbids inventing new structure, which matches the rule to emit the boring shape and not re-litigate a house architecture."
+    },
+    {
+     "technique": "update-order-and-frame-coherence",
+     "verdict": "conformant",
+     "evidence": "src/lib/ability/logic-prompts.ts:51 Only the time-basis rule was checked: tuned durations carry an explicit seconds basis and are kept distinct from a per-tick period. Phase ordering is not exercised in this context."
+    }
+   ],
+   "registryProposal": "data-driven-type-objects-over-subclass-growth should say how to handle engine frameworks whose definition objects are classes: in UE GAS, a UGameplayEffect subclass is effectively the definition row, and data-only Blueprint GE assets are the data-driven form. The technique should separate a code-compiled class per row (a build dependency) from an asset-authored class per row, so reviewers do not split on GAS idiom."
+  }
+ ],
+ "declined": [
+  {
+   "subject": "gameplay-runtime-patterns",
+   "context": "state-management",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-11-11T23:15:34.694372+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "gameplay-runtime-patterns"
+   ],
+   "techniques": [
+    "data-driven-type-objects-over-subclass-growth",
+    "event-dispatch-versus-direct-call",
+    "pattern-selection-by-force-present",
+    "update-order-and-frame-coherence"
+   ],
+   "deviations": 1,
+   "context": "ability-design",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
