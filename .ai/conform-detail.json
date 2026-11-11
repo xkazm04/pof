@@ -26041,6 +26041,43 @@
           "evidence": "src/components/layout-lab/globalCoachModel.ts:126 The coach displays the status produced by the same acceptance derivation the rail and matrix use, with no parallel status logic, so what the coach shows is the graded verdict. This is surface-level coherence only; the context declares no steps."
         }
       ]
+    },
+    "3cfee2b0-99a9-45c8-a31a-b4dfa89c2d97/ci-execution-trust": {
+      "context": "catalog-pipeline-api",
+      "subject": "ci-execution-trust",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T22:41:41.160Z",
+      "worker": "00fa12c3-0706-4bac-a6f5-5ec88296a8ff",
+      "techniques": [
+        {
+          "technique": "control-plane-execution-boundary",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/pipeline-artifacts/drain-python/route.ts:40 The only 'decider→performer' hop is app→local editor bridge on loopback, which is not a delivery orchestrator instructing remote runners."
+        },
+        {
+          "technique": "evidence-pipeline-provenance",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/pipeline-artifacts/drain/evidence/route.ts:8 The 'evidence' here is UE test-gate proof for content artifacts, not CI runs read as evidence for merging a code change; no run/revision/run-variable source exists."
+        }
+      ]
+    },
+    "f825075c-6d22-4629-8aa6-ad7dbca2b500/ci-execution-trust": {
+      "context": "catalog-pipelines",
+      "subject": "ci-execution-trust",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T22:41:41.160Z",
+      "worker": "00fa12c3-0706-4bac-a6f5-5ec88296a8ff",
+      "techniques": [
+        {
+          "technique": "control-plane-execution-boundary",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/catalog/pipelines/items.ts:176 An in-process registry entry declaring content steps and checkers; nothing here decides what a CI runner executes."
+        }
+      ]
     }
   }
 }

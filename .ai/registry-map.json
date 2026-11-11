@@ -9254,7 +9254,11 @@
           "revision": 7,
           "changedAt": "2026-10-27",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/app/api/pipeline-artifacts/drain-python/route.ts:14 These routes run a local, operator-gated content pipeline (artifact grading and test-gate drains against a loopback UE editor), not a CI/delivery system; a search of the context's directories for GITHUB_TOKEN, CI_JOB_TOKEN, workflow_dispatch, pull_request_target and gitlab-ci found nothing, so there is no build definition, runner, write token or outside-contribution lane for the subject to govern.",
+          "evaluatedAt": "2026-11-11",
+          "evaluatedAgainst": "sha256-b2:47305180676ccbaa",
+          "evaluatedRevision": 7
         }
       ],
       "governance": "governed"
@@ -9638,7 +9642,11 @@
           "revision": 7,
           "changedAt": "2026-10-27",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/lib/catalog/pipelines/items.ts:29 The 'pipelines' here are self-registering game-content step definitions (View/Produce/Acceptance per catalog), not CI/delivery pipelines; a search of src/lib/catalog/pipelines for GITHUB_TOKEN, CI_JOB_TOKEN, workflow_dispatch, pull_request_target and gitlab-ci found nothing, so no execution-trust boundary, credential or contribution lane exists for the subject to govern.",
+          "evaluatedAt": "2026-11-11",
+          "evaluatedAgainst": "sha256-b2:47305180676ccbaa",
+          "evaluatedRevision": 7
         },
         {
           "subject": "adaptive-music-authoring",
