@@ -4535,7 +4535,11 @@
           "revision": 1,
           "changedAt": "2026-10-27",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/layout/ModuleRenderer/index.tsx:278 The LRU host (cap 5) hides kept modules with a display:none style toggle plus an opt-in SuspendContext. Any plain useEffect in a hidden module keeps polling or binding keys; only code that chose useSuspendableEffect or useSuspendableSelector stops.",
+          "evaluatedAt": "2026-11-11",
+          "evaluatedAgainst": "sha256-b2:bd3b786f76a63215",
+          "evaluatedRevision": 1
         },
         {
           "subject": "motion",
@@ -18156,7 +18160,11 @@
           "revision": 1,
           "changedAt": "2026-10-27",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/layout-lab/LayoutLab.tsx:162 The lab's four views (Catalogs, Matrix, Canon, Game) sit inside AnimatePresence keyed on `view`, so every switch unmounts the old view and remounts the new one cold. There is no kept set, so scroll, selection and local state are lost on each visit.",
+          "evaluatedAt": "2026-11-11",
+          "evaluatedAgainst": "sha256-b2:bd3b786f76a63215",
+          "evaluatedRevision": 1
         },
         {
           "subject": "eval-harness",

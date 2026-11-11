@@ -1,0 +1,106 @@
+{
+ "schema": "conform-run/1",
+ "worker": "b3ccc9ee-d5c6-4ad9-985b-38692f067b53",
+ "subject": "kept-alive-screen-host",
+ "evaluatedAt": "2026-11-11T23:44:58.659812+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "lab-shell-and-navigation",
+   "subject": "kept-alive-screen-host",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/layout-lab/LayoutLab.tsx:162 The lab's four views (Catalogs, Matrix, Canon, Game) sit inside AnimatePresence keyed on `view`, so every switch unmounts the old view and remounts the new one cold. There is no kept set, so scroll, selection and local state are lost on each visit.",
+   "techniques": [
+    {
+     "technique": "hidden-but-alive-screens",
+     "verdict": "deviation",
+     "evidence": "src/components/layout-lab/LayoutLab.tsx:162 Views are keyed and remounted on every toggle. No bounded LRU and no hidden-but-alive boundary exist."
+    },
+    {
+     "technique": "frame-first-no-skeleton",
+     "verdict": "deviation",
+     "evidence": "src/components/layout-lab/CatalogMatrix.tsx:219 The Matrix draws a skeleton grid while its artifacts load instead of the real frame with dashes. NewHome also renders NewHomeSkeleton before hydration."
+    },
+    {
+     "technique": "host-click-delegation",
+     "verdict": "deviation",
+     "evidence": "src/components/layout-lab/hooks/useLabRouteSync.ts:27 Push/replace discipline is good: user moves push, arrival and reconcile replace, popstate pushes nothing. But every write replaces the history state with {} and wipes the framework's keys, which the technique forbids. There is also no capture-phase delegation: views change through button onClick to `nav`."
+    },
+    {
+     "technique": "server-client-first-frame-agreement",
+     "verdict": "conformant",
+     "evidence": "src/components/layout-lab/NewHome.tsx:39 The hydrated gate is read through useSyncExternalStore with a server snapshot of false, with no effect-set state, so the server and the hydrating client paint the same first frame."
+    }
+   ]
+  },
+  {
+   "context": "app-navigation",
+   "subject": "kept-alive-screen-host",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/layout/ModuleRenderer/index.tsx:278 The LRU host (cap 5) hides kept modules with a display:none style toggle plus an opt-in SuspendContext. Any plain useEffect in a hidden module keeps polling or binding keys; only code that chose useSuspendableEffect or useSuspendableSelector stops.",
+   "techniques": [
+    {
+     "technique": "hidden-but-alive-screens",
+     "verdict": "deviation",
+     "evidence": "src/components/layout/ModuleRenderer/index.tsx:278 The bounded LRU and live-work-aware eviction are good, but the hide is the display-toggle primitive the technique names as the failure. Effects stop only through the opt-in useSuspendableEffect (src/hooks/useSuspend.ts:95-96), and PaneEntrance replays the entrance on every re-show."
+    },
+    {
+     "technique": "frame-first-no-skeleton",
+     "verdict": "deviation",
+     "evidence": "src/components/layout/ModuleRenderer/index.tsx:284 Each module pane suspends to a ModuleSkeleton stand-in instead of a null fallback or the real frame."
+    },
+    {
+     "technique": "host-click-delegation",
+     "verdict": "deviation",
+     "evidence": "src/stores/navigationStore.ts:95 Module location lives in a Zustand store persisted to localStorage and never in the address, so switching modules writes no history entry and Back does not go back. Only useTabParam replaceStates a sub-tab, and it preserves window.history.state. There is no delegated click listener."
+    },
+    {
+     "technique": "server-client-first-frame-agreement",
+     "verdict": "conformant",
+     "evidence": "src/app/page.tsx:24 The shell choice reads a stored preference through useSyncExternalStore with a fixed server snapshot, so the client-only branch (legacy AppShell) opens only after hydration."
+    }
+   ],
+   "registryProposal": "hidden-but-alive-screens could name a middle case it does not cover: a display:none toggle paired with an opt-in suspend context (effects stop only in hooks that read the context). It is better than a bare style toggle but still leaks every plain effect. Saying explicitly whether that counts as the failure would make verdicts consistent."
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-11T23:44:58.659812+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "kept-alive-screen-host"
+   ],
+   "techniques": [
+    "frame-first-no-skeleton",
+    "hidden-but-alive-screens",
+    "host-click-delegation",
+    "server-client-first-frame-agreement"
+   ],
+   "deviations": 1,
+   "context": "lab-shell-and-navigation",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-11-11T23:44:58.659812+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "kept-alive-screen-host"
+   ],
+   "techniques": [
+    "frame-first-no-skeleton",
+    "hidden-but-alive-screens",
+    "host-click-delegation",
+    "server-client-first-frame-agreement"
+   ],
+   "deviations": 1,
+   "context": "app-navigation",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
