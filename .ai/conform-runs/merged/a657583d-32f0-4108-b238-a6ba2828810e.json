@@ -1,0 +1,82 @@
+{
+ "schema": "conform-run/1",
+ "worker": "a657583d-32f0-4108-b238-a6ba2828810e",
+ "subject": "invariant-placement",
+ "evaluatedAt": "2026-11-11T23:40:07.552079+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "gdd-compliance",
+   "subject": "invariant-placement",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/modules/evaluator/GDDComplianceView/constants.ts:68 EffortEstimate is a closed union ('trivial'|'small'|'medium'|'large') that this repo owns, but its label map is keyed by string and read with a `?? gap.effort` fallback, so a new member compiles and shows its raw id where a label should be, while the sibling maps in the same file (SEVERITY_CONFIG, CONFIDENCE_META, DIRECTION_META) are exhaustive Records that stop the build.",
+   "techniques": [
+    {
+     "technique": "a-new-field-must-choose",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/constants.ts:68 Record<string> over the closed EffortEstimate union plus `?? gap.effort` fallbacks (ModuleDetail.tsx:157, SuggestionsPanel.tsx:64). This is the default-arm failure: a new member reads as whatever the fallback says. SuggestionsPanel.tsx:10 typeConfig repeats it over the closed 'update-gdd'|'implement-feature' type."
+    },
+    {
+     "technique": "shape-with-a-not-applicable-member",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/constants.ts:94 'Neither side ahead' lives in the wrapper as null; GapSide stays a closed 'design'|'code'. The 'unmeasured' GapDirection is a state producers really emit, and consumers branch on it with real behaviour (even split, dash glyph), not a placeholder."
+    },
+    {
+     "technique": "derived-properties-cannot-be-forged",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/GapIndicators.tsx:22 The unmeasured state is computed from the single DIRECTION_META source, not declared as a second flag. Caveat: line 24 then re-asserts non-null with `meta.ahead as GapSide`, because the boolean does not narrow the type."
+    },
+    {
+     "technique": "placement-precedes-gate",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/ModuleCard.tsx:35 The rule 'an unmeasured score is never rendered as a number' rests on a boolean beside a numeric score that is 0 when unmeasured. Each view re-checks it at its own call site (ModuleCard, ModuleDetail.tsx:38, index.tsx:122/137), and the comment at line 40-42 records that it was already re-broken once (the old 70/100 'neutral'). A shape (score: number | null, or a measured/unmeasured union) was never chosen, though its blast radius is every view."
+    },
+    {
+     "technique": "repairing-check-erases-its-evidence",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/CodebaseArcheologistView/OverviewTab.tsx:8 The only clamp in the context is a designed floor on a saturating score (the bound is the intent), not a defensive repair of a violated upstream contract, so this technique's discriminator puts it outside scope."
+    },
+    {
+     "technique": "string-keyed-context-is-an-unchecked-join",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/GameDesignDocView/GDDSectionCard.tsx:23 The only string-keyed lookup with a default is a cosmetic icon table (GDDSection.id is string). A miss costs a generic icon, which is the technique's own 'When not' case, not a guard that silently passes."
+    },
+    {
+     "technique": "a-new-field-must-choose",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/SuggestionsPanel.tsx:10 A second instance of the same technique: the closed suggestion-type union is keyed by string, and line 36 falls back to the raw type."
+    }
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "invariant-placement",
+   "context": "module-topology-graph",
+   "reason": "evidence leans on NexusView/constants.ts, which is not a tracked file"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-11-11T23:40:07.552079+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "invariant-placement"
+   ],
+   "techniques": [
+    "a-new-field-must-choose",
+    "derived-properties-cannot-be-forged",
+    "placement-precedes-gate",
+    "repairing-check-erases-its-evidence",
+    "shape-with-a-not-applicable-member",
+    "string-keyed-context-is-an-unchecked-join"
+   ],
+   "deviations": 1,
+   "context": "gdd-compliance",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
