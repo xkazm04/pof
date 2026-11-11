@@ -305,3 +305,4 @@ KIND is one of:
 - [2026-11-10] [gtai] DELIVERED: night n11 (hero, combat, tools) merged on top of a parallel n12 merge and pushed as rtai main 0a084006, with gates green on the combined tree; PoF games/gtai/night runner gained stop, schedule, a freeze reserve and sibling health (master 1e8f15784, unpushed).
 - [2026-11-10] [gtai] DECISION: owner calls n11: x1.5 player size stays visual only, a tools lane stays for next nights, and a test review may overrule a mutation reject only on unreachable code, with the reason written down.
 - [2026-11-10] [gtai] DELIVERED: night n15 launched (root kiro/gtai-n15, lanes hero/combat/tools from rtai main 5c5c03611, ends 08:00 2026-11-11); briefs carry owner n11 Calls h-3/h-4/c-2/t-1/t-4/t-5 and the open n14 calls.
+- [2026-11-11] [gtai] DELIVERED: n15 merged and pushed (rtai 5843f5a28, owner verdicts on all 12 calls), disk 60->188 G free, day run n16 (brutal deaths per weapon, 3 lanes) running to 20:00.
