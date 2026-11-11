@@ -25917,6 +25917,47 @@
         "at": "2026-11-11T22:07:42.831074+00:00",
         "reason": "reviewer (sonnet): The claim that sub_progression has no mitigation pipeline or effective-health floor is contradicted by _internals/EncounterTTKSimulator/helpers.ts, which index.tsx imports and renders. It computes armor-based mitigation (armor/(armor+100)), playerEffectiveHP, hits-to-kill and a balance verdict. The "
       }
+    },
+    "aece38a1-8119-45ea-a968-6441cb31ee70/asset-class-poly-budgeting": {
+      "context": "asset-forge",
+      "subject": "asset-class-poly-budgeting",
+      "bundle": "game-production",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T22:11:55.438Z",
+      "worker": "cb940f8e-f658-48f6-b248-a031ee99086d",
+      "techniques": [
+        {
+          "technique": "budget-shapes-output-not-just-caps",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/visual-gen/asset-forge/GenerationPanel.tsx:156 The only budget input is the class picker. 'One number per class, applied to every asset in it' is exactly the policy this technique replaces. The presets file's own comment says simple assets should be requested under the ceiling, but the UI offers no way to do it."
+        },
+        {
+          "technique": "class-ceiling-vs-requested-budget",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/visual-gen/asset-forge/GenerationPanel.tsx:275 An unclassified asset is not promoted to a 'typical' class. The server's gradedAs sentence is shown verbatim on the panel and on each queue card (GenerationQueue.tsx:166). The MCP path says plainly that the class is not sent and nothing grades the mesh (lines 284-285)."
+        },
+        {
+          "technique": "triangles-as-the-authored-unit",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/visual-gen/asset-forge/GenerationPanel.tsx:278 The UI string calls the number triangles, but it reads it from an un-united field named `faceLimit`. That reinterprets a legacy field instead of renaming it, which the technique names as a failure. The human-facing unit labels here and in CritiqueBadge.tsx:65 ('tris') are good in themselves."
+        }
+      ]
+    },
+    "dc6bda3e-9219-49b5-bdc5-844f99f5c4c2/asset-class-poly-budgeting": {
+      "context": "models-asset-inventory",
+      "subject": "asset-class-poly-budgeting",
+      "bundle": "game-production",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T22:11:55.438Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "cb940f8e-f658-48f6-b248-a031ee99086d",
+        "state": "not-applicable",
+        "at": "2026-11-11T22:13:03.433031+00:00",
+        "reason": "reviewer (sonnet): The anchor types.ts:4 is a sort-key type line that does not itself show the precondition is absent, and the context also contains AssetPipelineDiagram.tsx with 'Mesh / Nanite' and 'LOD' stages whose prompts come from module-registry and were not searched, so the claim that no geometry budget is comm"
+      }
     }
   }
 }

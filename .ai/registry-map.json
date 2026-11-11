@@ -4862,7 +4862,11 @@
           "revision": 3,
           "changedAt": "2026-10-25",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/modules/visual-gen/asset-forge/GenerationPanel.tsx:156 The forge submits only an asset class, never a per-asset requested budget, so every asset in a 'budgeted' class is commissioned at its class number and a simple asset cannot be requested well under its ceiling.",
+          "evaluatedAt": "2026-11-11",
+          "evaluatedAgainst": "sha256-b2:fc75444ee7981874",
+          "evaluatedRevision": 3
         },
         {
           "subject": "generated-asset-world-scale",
