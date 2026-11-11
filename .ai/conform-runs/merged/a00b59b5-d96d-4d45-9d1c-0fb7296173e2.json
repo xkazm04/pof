@@ -1,0 +1,22 @@
+{
+ "schema": "conform-run/1",
+ "worker": "a00b59b5-d96d-4d45-9d1c-0fb7296173e2",
+ "subject": "concurrency-guards",
+ "evaluatedAt": "2026-11-11T22:35:46.842544+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [],
+ "declined": [
+  {
+   "subject": "concurrency-guards",
+   "context": "coach-and-guidance",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "concurrency-guards",
+   "context": "ui-primitives",
+   "reason": "evidence leans on save-schema/fields.ts, which is not a tracked file"
+  }
+ ],
+ "consults": []
+}
