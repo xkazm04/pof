@@ -7344,30 +7344,35 @@
       "subject": "generated-asset-world-scale",
       "bundle": "game-production",
       "state": "unknown",
-      "evaluatedAt": "2026-10-25",
-      "evaluatedTs": "2026-10-25T01:10:12.555Z",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T23:22:37.469Z",
       "techniques": [
         {
           "technique": "import-scale-derivation",
           "verdict": "deviation",
-          "evidence": "src/components/modules/visual-gen/import-automation/ImportAutomationView.tsx:114 FBX scale is typed via StyledSlider and not derived from target/measured; the glb branch (line 166, 'Scale: derived by the import route from the measured mesh — never typed here.') is conformant, but the FBX branch keeps a typed knob."
-        },
-        {
-          "technique": "unit-convention-at-the-engine-edge",
-          "verdict": "deviation",
-          "evidence": "src/components/modules/visual-gen/import-automation/ImportAutomationView.tsx:112 A single 0.01-100 typed factor covers both the hundredfold cm/m unit fix and the per-asset size fix, so the two separate factors get merged into one hand-set number at the call site and there is no named conversion edge."
+          "evidence": "src/components/modules/visual-gen/import-automation/ImportAutomationView.tsx:126 The FBX branch uses a typed scale slider, so a second authority exists. The glTF/GLB branch at line 180 is conformant: 'Scale: derived by the import route from the measured mesh — never typed here.'"
         },
         {
           "technique": "reference-skeleton-size-check",
           "verdict": "deviation",
-          "evidence": "src/components/modules/visual-gen/auto-rig/AutoRigView/index.tsx:127 The AutoRig workflow goes from mesh to Mixamo to UE retarget with no height or segment-proportion comparison against the target skeleton (grep finds no height/proportion check in AutoRigView), so a wrong-build humanoid only surfaces as foot slide after retargeting."
+          "evidence": "src/components/modules/visual-gen/auto-rig/AutoRigView/RigCheckPanel.tsx:86 The rig check only tests how bone names bind to each target. Height and segment proportions are never compared with the reference skeleton, and a search of auto-rig for height/proportion/length found no such check."
+        },
+        {
+          "technique": "unit-convention-at-the-engine-edge",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/visual-gen/procedural-engine/generatorSpecs.ts:36 Cell size and wall height are imported from one named authority (EXPORT_CELL_SIZE/EXPORT_WALL_HEIGHT) rather than re-typed at the export call."
+        },
+        {
+          "technique": "generator-normalization-band",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/visual-gen/procedural-engine/generatorSpecs.ts:42 The procedural generators are authored algorithms, not generative 3D services that normalise to a unit box. The technique's 'when not to use it' clause excludes authored geometry."
         }
       ],
       "withdrawn": {
-        "worker": "fd4e7916-9550-4f84-ad05-70c321ff058f",
+        "worker": "43fed5ea-b2a2-42b1-83fd-834f262892e5",
         "state": "deviation",
-        "at": "2026-10-25T01:11:08.545502+00:00",
-        "reason": "reviewer (sonnet): The cited FBX slider and the glb-branch line are in import-automation/ImportAutomationView.tsx, which is not among this context's files. The claim is about a different context. The AutoRigView part rests only on a grep that found no height or proportion terms, and that does not make the slider this "
+        "at": "2026-11-11T23:23:47.157264+00:00",
+        "reason": "reviewer (sonnet): The deviation rests on ImportAutomationView.tsx (FBX scale slider) and RigCheckPanel.tsx, which belong to the separate import-automation module and to auto-rig's RigCheckPanel. Neither is in the context's listed files, and the context's own anchor (generatorSpecs.ts) is conformant, so the verdict is"
       }
     },
     "2fb73390-0315-4551-953a-09c67b495733/generated-asset-world-scale": {
@@ -26127,6 +26132,27 @@
         }
       ],
       "registryProposal": "data-driven-type-objects-over-subclass-growth should say how to handle engine frameworks whose definition objects are classes: in UE GAS, a UGameplayEffect subclass is effectively the definition row, and data-only Blueprint GE assets are the data-driven form. The technique should separate a code-compiled class per row (a build dependency) from an asset-authored class per row, so reviewers do not split on GAS idiom."
+    },
+    "aece38a1-8119-45ea-a968-6441cb31ee70/generated-asset-world-scale": {
+      "context": "asset-forge",
+      "subject": "generated-asset-world-scale",
+      "bundle": "game-production",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T23:22:37.469Z",
+      "worker": "43fed5ea-b2a2-42b1-83fd-834f262892e5",
+      "techniques": [
+        {
+          "technique": "import-scale-derivation",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/visual-gen/asset-forge/UeImportPanel.tsx:78 The panel shows a server-derived factor with its basis and reason. A missing input shows as not-derivable (factor null) rather than 1, and the panel has no typed scale."
+        },
+        {
+          "technique": "nominal-extent-only-where-honest",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/visual-gen/asset-forge/GenerationPanel.tsx:275 The commissioning surface offers only polycount classes, and a blank class is the default. It never asks for an intended longest extent when the class has no nominal (step 3, 'route the miss to the author'), so the target is never decided at commissioning time."
+        }
+      ]
     }
   }
 }

@@ -1,0 +1,70 @@
+{
+  "schema": "conform-run/1",
+  "worker": "43fed5ea-b2a2-42b1-83fd-834f262892e5",
+  "subject": "generated-asset-world-scale",
+  "evaluatedAt": "2026-11-11T23:22:37.469159+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [
+    {
+      "context": "asset-forge",
+      "subject": "generated-asset-world-scale",
+      "bundle": "game-production",
+      "state": "deviation",
+      "evidence": "src/components/modules/visual-gen/asset-forge/UeImportPanel.tsx:110 The import plan request carries only an asset class and has no field for an author-stated target extent. For any class without an honest nominal (prop, weapon), the miss is never sent back to the author, so the scale stays not-derivable with no way to answer it.",
+      "techniques": [
+        {
+          "technique": "import-scale-derivation",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/visual-gen/asset-forge/UeImportPanel.tsx:78 The panel shows a server-derived factor with its basis and reason. A missing input shows as not-derivable (factor null) rather than 1, and the panel has no typed scale."
+        },
+        {
+          "technique": "nominal-extent-only-where-honest",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/visual-gen/asset-forge/GenerationPanel.tsx:275 The commissioning surface offers only polycount classes, and a blank class is the default. It never asks for an intended longest extent when the class has no nominal (step 3, 'route the miss to the author'), so the target is never decided at commissioning time."
+        }
+      ]
+    }
+  ],
+  "declined": [
+    {
+      "subject": "generated-asset-world-scale",
+      "context": "procedural-scene-tools",
+      "reason": "withdrawn after review: reviewer (sonnet): The deviation rests on ImportAutomationView.tsx (FBX scale slider) and RigCheckPanel.tsx, which belong to the separate import-automation module and to auto-rig's RigCheckPanel. Neither is in the context's listed files, and the context's own anchor (generatorSpecs.ts) is conformant, so the verdict is"
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-11-11T23:22:37.469159+00:00",
+      "bundle": "game-production",
+      "subjects": [
+        "generated-asset-world-scale"
+      ],
+      "techniques": [
+        "generator-normalization-band",
+        "import-scale-derivation",
+        "reference-skeleton-size-check",
+        "unit-convention-at-the-engine-edge"
+      ],
+      "deviations": 1,
+      "context": "procedural-scene-tools",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-11-11T23:22:37.469159+00:00",
+      "bundle": "game-production",
+      "subjects": [
+        "generated-asset-world-scale"
+      ],
+      "techniques": [
+        "import-scale-derivation",
+        "nominal-extent-only-where-honest"
+      ],
+      "deviations": 1,
+      "context": "asset-forge",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}

@@ -4886,7 +4886,11 @@
           "revision": 1,
           "changedAt": "2026-09-02",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/modules/visual-gen/asset-forge/UeImportPanel.tsx:110 The import plan request carries only an asset class and has no field for an author-stated target extent. For any class without an honest nominal (prop, weapon), the miss is never sent back to the author, so the scale stays not-derivable with no way to answer it.",
+          "evaluatedAt": "2026-11-11",
+          "evaluatedAgainst": "sha256-b2:792cdbe5a3573767",
+          "evaluatedRevision": 1
         },
         {
           "subject": "image-to-3d-input-gating",
