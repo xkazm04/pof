@@ -1228,3 +1228,8 @@ Read all three REPORTs and opened the evidence (cursor sweep, ghost melee 8-dir,
 - **combat:** c-2 the thrown-back hit cell at the game camera (on arrival), today's untaken art (burn flail, charred, SWAT v4, elder v3), the open n14 calls (baton strike cells, left blade strikes, navy cop pistol, smaller ink disc, arena lights, blade boss bot), then a frame-by-frame defects loop.
 - **tools:** t-1 CitySpawnPlan plus Codex's test under t-2, t-4 car routing in both sims with a parity re-bless, t-5 hash window, morning.mjs auto-resolves baseline.json and is proven for real, lint lists every failure, the flaky tool test, the sim_hash control. The only lane that rebuilds native.
 - Asset brief: h-3 and c-2 first, replies to `gtai-assets/replies/n15-*.md`.
+
+### 2026-11-11 morning: n15 review (plan)
+- Night n15 ran 21:57-07:40, all three lanes REPORT exit 0; $243.91 on the subscription (API keys out of credit all night). Iterations: hero 25, combat 17, tools 16. Commits ahead of main: hero 107, combat 82, tools 187. Every lane's final gate PASS (lint, unit, scenarios 55, parity bit-exact, look 11/11, reels).
+- 12 owner calls (hero 6, combat a-d, tools c-1/c-2) plus merge/push and the day plan, on verdict page https://claude.ai/artifact/HrSvZcR2SJKh8gQVATD7Bq (db doc verdicts/n15).
+- After verdicts: merge in order tools, then hero, then combat (resolve hero x combat with `evidence/merge/resolve_hero_x_combat.py`, baseline with `tools/debt/merge_baseline.mjs`), `just native` debug+release, full gate; push only per the owner's m1 verdict (main also carries 23 unpushed n13/n14 commits). Then clean up the n15 worktrees, gtai-n15 root, appdata junctions (non-recursive), %TEMP% gtai-gate/film/mutate worktrees. Disk 60 G free (was 138 G).
