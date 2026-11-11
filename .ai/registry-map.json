@@ -5762,7 +5762,11 @@
           "revision": 2,
           "changedAt": "2026-10-23",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/app/api/audio-gen/route.ts:8 This context is a Next.js server route plus SQLite and codegen helpers that generate audio assets through a provider registry on the developer's machine, so nothing here is installed on or launched on a streaming stick; a substring search for 'fire tv', 'firetv', 'KEEP_SCREEN_ON', 'abiFilters', 'KEYCODE_WAKEUP', 'apk' and 'adb' over src/lib, src/stores, src/types and src/app/api/audio-gen found no hits.",
+          "evaluatedAt": "2026-11-11",
+          "evaluatedAgainst": "sha256-b2:fc37d71f0a5437da",
+          "evaluatedRevision": 2
         },
         {
           "subject": "talking-avatar",

@@ -7958,8 +7958,8 @@
       "subject": "fire-tv-device-realities",
       "bundle": "game-production",
       "state": "unknown",
-      "evaluatedAt": "2026-11-08",
-      "evaluatedTs": "2026-11-08T05:32:04.115Z",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T23:11:25.128Z",
       "techniques": [
         {
           "technique": "abi-inspect-the-apk",
@@ -8011,10 +8011,10 @@
         }
       ],
       "withdrawn": {
-        "worker": "6ff03fc0-4526-4cf4-ad0f-a1cb6d3e9d68",
+        "worker": "0365d68f-d3e7-4fab-909e-567994d50602",
         "state": "not-applicable",
-        "at": "2026-11-08T05:32:44.665127+00:00",
-        "reason": "reviewer (sonnet): The anchor index.tsx:13 is only an import line (DiffPane). It does not show that the context lacks device deploy or TV-platform code, so the not-applicable claim rests on an incidental line plus a grep."
+        "at": "2026-11-11T23:12:06.310375+00:00",
+        "reason": "reviewer (sonnet): The evidence says the search over src/components/modules/game-systems found no hits, but that directory has android/apk-type matches in PlatformProfileCard.tsx, SizeTrendChart.tsx and BuildConfigSelector/constants.ts (outside this context's files), and the anchor at index.tsx:22 is only a comment ab"
       }
     },
     "0f8602ad-d98f-4d1d-9644-0467be9e70b9/fire-tv-device-realities": {
@@ -23605,16 +23605,11 @@
       "context": "audio-module",
       "subject": "fire-tv-device-realities",
       "bundle": "game-production",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-08",
-      "evaluatedTs": "2026-11-08T05:32:04.115Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "6ff03fc0-4526-4cf4-ad0f-a1cb6d3e9d68",
-        "state": "not-applicable",
-        "at": "2026-11-08T05:32:44.595614+00:00",
-        "reason": "reviewer (sonnet): The anchor route.ts:107 is a comment about enforcing the provider capability contract before billing. It does not show that the context has no device audio stream or stick target, and the claim rests only on a grep."
-      }
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T23:11:25.128Z",
+      "worker": "0365d68f-d3e7-4fab-909e-567994d50602",
+      "techniques": []
     },
     "01327ce7-fd73-460c-841a-3cd2466211ba/procedural-level-planning": {
       "context": "game-world-content-api",
