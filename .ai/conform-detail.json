@@ -25891,6 +25891,32 @@
         "at": "2026-11-10T22:52:45.530626+00:00",
         "reason": "reviewer (sonnet): Line 96 does show a single mesh with one material, but MaterialPreview.tsx:124-154 renders through r3f `<Canvas shadows>` with no `frameloop` prop and `OrbitControls enableDamping`, so it runs a continuous render loop (r3f's default). That contradicts 'no periodic render-thread job'. The preconditio"
       }
+    },
+    "cf5703ec-61df-45c3-9e35-b590480c7e76/arpg-systems-canon": {
+      "context": "progression-curves-builds",
+      "subject": "arpg-systems-canon",
+      "bundle": "game-production",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T22:06:57.823Z",
+      "techniques": [
+        {
+          "technique": "added-increased-more-stacking",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_progression/_shared/diminishingReturns.ts:9 The only stacking law here is attribute-point falloff past a soft cap, not damage modifiers. The technique itself says not to impose the three buckets on quantities that are not damage-shaped."
+        },
+        {
+          "technique": "layered-defenses-and-the-ehp-floor",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_progression/analysis/PowerCurveDangerZones.tsx:58 Danger Zones compares two unitless, illustrative power series (Easy/Hard at +/-30%). It does not set a survivability requirement. If it ever becomes a per-level survivability verdict, it would need the canon's basis triple (level, reference hit, damage type) and would then be a deviation."
+        }
+      ],
+      "withdrawn": {
+        "worker": "bcbc11af-5f41-4dae-9e86-587324272815",
+        "state": "not-applicable",
+        "at": "2026-11-11T22:07:42.831074+00:00",
+        "reason": "reviewer (sonnet): The claim that sub_progression has no mitigation pipeline or effective-health floor is contradicted by _internals/EncounterTTKSimulator/helpers.ts, which index.tsx imports and renders. It computes armor-based mitigation (armor/(armor+100)), playerEffectiveHP, hits-to-kill and a balance verdict. The "
+      }
     }
   }
 }

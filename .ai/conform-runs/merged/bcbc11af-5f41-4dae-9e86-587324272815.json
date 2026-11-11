@@ -1,0 +1,38 @@
+{
+  "schema": "conform-run/1",
+  "worker": "bcbc11af-5f41-4dae-9e86-587324272815",
+  "subject": "arpg-systems-canon",
+  "evaluatedAt": "2026-11-11T22:06:57.823954+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [],
+  "declined": [
+    {
+      "subject": "arpg-systems-canon",
+      "context": "loot-simulation",
+      "reason": "evidence leans on affix-workbench/data.ts, which is not a tracked file"
+    },
+    {
+      "subject": "arpg-systems-canon",
+      "context": "progression-curves-builds",
+      "reason": "withdrawn after review: reviewer (sonnet): The claim that sub_progression has no mitigation pipeline or effective-health floor is contradicted by _internals/EncounterTTKSimulator/helpers.ts, which index.tsx imports and renders. It computes armor-based mitigation (armor/(armor+100)), playerEffectiveHP, hits-to-kill and a balance verdict. The "
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-11-11T22:06:57.823954+00:00",
+      "bundle": "game-production",
+      "subjects": [
+        "arpg-systems-canon"
+      ],
+      "techniques": [
+        "added-increased-more-stacking",
+        "layered-defenses-and-the-ehp-floor"
+      ],
+      "deviations": 0,
+      "context": "progression-curves-builds",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}
