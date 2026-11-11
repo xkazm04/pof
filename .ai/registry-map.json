@@ -9891,7 +9891,11 @@
           "revision": 5,
           "changedAt": "2026-10-27",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/lib/catalog/seed.ts:14 The catalog seeds are the authored game content of a single-user local design tool. They are what the walker, drain and judge resolve, not a fabricated world shown to an account-less viewer, so no demo plane exists here: a search of src/lib/catalog, canon/ and canon/profiles/ for isDemo, demoMode, dataPlane and DEMO_MODE found 0 hits, and every 'demo' hit was 'demon', 'demonstrably' or 'demonstrates'.",
+          "evaluatedAt": "2026-11-11",
+          "evaluatedAgainst": "sha256-b2:8b6581bd5537bf1b",
+          "evaluatedRevision": 5
         }
       ],
       "governance": "governed"

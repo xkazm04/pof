@@ -26090,6 +26090,16 @@
           "evidence": "src/lib/catalog/pipelines/items.ts:176 An in-process registry entry declaring content steps and checkers; nothing here decides what a CI runner executes."
         }
       ]
+    },
+    "b8a83374-4625-4d64-9823-c2a695ed155e/demo-data-plane": {
+      "context": "catalog-seed-data",
+      "subject": "demo-data-plane",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T22:56:42.300Z",
+      "worker": "6b3869d6-4a15-4154-bff0-b10a51755c93",
+      "techniques": []
     }
   }
 }
