@@ -11272,7 +11272,11 @@
           "revision": 3,
           "changedAt": "2026-09-20",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/layout-lab/ProduceLogPanel.tsx:149 Three cases all print the same 'no direction recorded': a stamped produce whose operator dispatched the default (empty direction), a stamped produce with an empty direction but a built prompt, and an artifact that predates the stamp. readProduceDirection distinguishes null from an empty-string stamp, but produceLog maps both to '' (`dir?.direction ?? ''`), so 'empty is a value' is lost at the point the operator reads it.",
+          "evaluatedAt": "2026-11-11",
+          "evaluatedAgainst": "sha256-b2:882ddb351d358533",
+          "evaluatedRevision": 3
         },
         {
           "subject": "voice-io",

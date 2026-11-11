@@ -26015,6 +26015,32 @@
           "evidence": "src/lib/blender-mcp/service.ts:285 Raw socket commands have no handle that could stay collectable after a wait gives up, so a timeout deliberately poisons the connection. Generation jobs are polled check-once by jobId, so no bounded wait consumes them."
         }
       ]
+    },
+    "3aa2c4eb-2fdb-4429-b2f1-611fa0626af5/catalog-pipeline-authoring": {
+      "context": "coach-and-guidance",
+      "subject": "catalog-pipeline-authoring",
+      "bundle": "game-production",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-11",
+      "evaluatedTs": "2026-11-11T22:26:03.953Z",
+      "worker": "41b3aa2a-f0c9-478f-9d2e-68235f9d7cf9",
+      "techniques": [
+        {
+          "technique": "direction-as-first-class-produce-input",
+          "verdict": "deviation",
+          "evidence": "src/components/layout-lab/ProduceLogPanel.tsx:149 The verbatim quote of a non-empty steer is correct (line 148), and ProduceErrorBanner surfaces the failure reason inline while deferring retry to 'Retry with same prompt'. But an empty stamp and a missing stamp render identically. The comment at line 144 claims the opposite of what the code does, and the test at ProduceLogPanel.test.tsx:95 only covers the no-stamp case."
+        },
+        {
+          "technique": "producer-facts-are-observed-not-declared",
+          "verdict": "conformant",
+          "evidence": "src/components/layout-lab/coachProvenance.ts:70 A step with no audited step-fact is recorded as an explicit 'unaudited' absence and never counted as backed. The 'All done' headline is downgraded, and the weakest link is offered as the move, instead of guessing a producer."
+        },
+        {
+          "technique": "view-produce-accept-triad",
+          "verdict": "conformant",
+          "evidence": "src/components/layout-lab/globalCoachModel.ts:126 The coach displays the status produced by the same acceptance derivation the rail and matrix use, with no parallel status logic, so what the coach shows is the graded verdict. This is surface-level coherence only; the context declares no steps."
+        }
+      ]
     }
   }
 }

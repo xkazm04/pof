@@ -1,0 +1,59 @@
+{
+ "schema": "conform-run/1",
+ "worker": "41b3aa2a-f0c9-478f-9d2e-68235f9d7cf9",
+ "subject": "catalog-pipeline-authoring",
+ "evaluatedAt": "2026-11-11T22:26:03.953968+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "coach-and-guidance",
+   "subject": "catalog-pipeline-authoring",
+   "bundle": "game-production",
+   "state": "deviation",
+   "evidence": "src/components/layout-lab/ProduceLogPanel.tsx:149 Three cases all print the same 'no direction recorded': a stamped produce whose operator dispatched the default (empty direction), a stamped produce with an empty direction but a built prompt, and an artifact that predates the stamp. readProduceDirection distinguishes null from an empty-string stamp, but produceLog maps both to '' (`dir?.direction ?? ''`), so 'empty is a value' is lost at the point the operator reads it.",
+   "techniques": [
+    {
+     "technique": "direction-as-first-class-produce-input",
+     "verdict": "deviation",
+     "evidence": "src/components/layout-lab/ProduceLogPanel.tsx:149 The verbatim quote of a non-empty steer is correct (line 148), and ProduceErrorBanner surfaces the failure reason inline while deferring retry to 'Retry with same prompt'. But an empty stamp and a missing stamp render identically. The comment at line 144 claims the opposite of what the code does, and the test at ProduceLogPanel.test.tsx:95 only covers the no-stamp case."
+    },
+    {
+     "technique": "producer-facts-are-observed-not-declared",
+     "verdict": "conformant",
+     "evidence": "src/components/layout-lab/coachProvenance.ts:70 A step with no audited step-fact is recorded as an explicit 'unaudited' absence and never counted as backed. The 'All done' headline is downgraded, and the weakest link is offered as the move, instead of guessing a producer."
+    },
+    {
+     "technique": "view-produce-accept-triad",
+     "verdict": "conformant",
+     "evidence": "src/components/layout-lab/globalCoachModel.ts:126 The coach displays the status produced by the same acceptance derivation the rail and matrix use, with no parallel status logic, so what the coach shows is the graded verdict. This is surface-level coherence only; the context declares no steps."
+    }
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "catalog-pipeline-authoring",
+   "context": "catalog-gap-analysis",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-11-11T22:26:03.953968+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "catalog-pipeline-authoring"
+   ],
+   "techniques": [
+    "direction-as-first-class-produce-input",
+    "producer-facts-are-observed-not-declared",
+    "view-produce-accept-triad"
+   ],
+   "deviations": 1,
+   "context": "coach-and-guidance",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
