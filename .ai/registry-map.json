@@ -9848,7 +9848,11 @@
           "revision": 7,
           "changedAt": "2026-09-23",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/lib/catalog/seed-zone-map.ts:22 The seed context only copies hand-authored registry constants (ZONES, COMBO_SEQUENCES, ARENA_SLICES, ALL_MONTAGES) into catalog entries; it runs no generator, builds no room graph and draws no RNG. A case-insensitive search of src/lib/catalog for roomCount, safeRoom, landmark and 'room graph' found nothing, so procedural level planning does not govern this context.",
+          "evaluatedAt": "2026-11-12",
+          "evaluatedAgainst": "sha256-b2:94d17312c8f8a3c9",
+          "evaluatedRevision": 7
         },
         {
           "subject": "voice-io",
@@ -15358,7 +15362,11 @@
           "revision": 7,
           "changedAt": "2026-09-23",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/app/api/procgen/zone-pins/route.ts:24 A zone-graph pin is stored as seed + params (+ zoneCount/topology) only. It records no generator version and no generated plan, so a pin outlives any change to zone-graph-generator and later regenerates a different world while still claiming to reproduce the original.",
+          "evaluatedAt": "2026-11-12",
+          "evaluatedAgainst": "sha256-b2:94d17312c8f8a3c9",
+          "evaluatedRevision": 7
         },
         {
           "subject": "audit-logging",

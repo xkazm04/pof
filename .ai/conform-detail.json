@@ -23626,22 +23626,17 @@
       "context": "game-world-content-api",
       "subject": "procedural-level-planning",
       "bundle": "game-production",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-08",
-      "evaluatedTs": "2026-11-08T04:03:25.600Z",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:27:08.467Z",
+      "worker": "5d5707a5-611d-44d6-82ae-8e9830832019",
       "techniques": [
         {
           "technique": "seed-determinism-contract",
           "verdict": "deviation",
-          "evidence": "src/app/api/procgen/zone-pins/route.ts:16 The pin keeps seed and params but drops algorithm and generator version, two of the contract's four terms."
+          "evidence": "src/app/api/procgen/zone-pins/route.ts:24 The contract has four terms: seed, algorithm, version and params. Zone pins keep the seed and params but store no version and no plan. The procgen-result ledger (route.ts:33 body; run-ledger.ts LEDGER_COLUMNS) adds the algorithm but still has no version column."
         }
-      ],
-      "withdrawn": {
-        "worker": "80c7ade5-a85f-46df-a85d-1646669aaa13",
-        "state": "deviation",
-        "at": "2026-11-08T04:05:24.923085+00:00",
-        "reason": "reviewer (sonnet): The cited src/app/api/procgen/zone-pins/route.ts is not one of the context's 12 paths in .ai/registry-map.json, so the verdict is about code outside this context, even though the route and src/lib/procgen-db.ts do lack algorithm and version fields."
-      }
+      ]
     },
     "f825075c-6d22-4629-8aa6-ad7dbca2b500/procedural-level-planning": {
       "context": "catalog-pipelines",
@@ -26414,6 +26409,27 @@
         "at": "2026-11-12T22:20:28.595097+00:00",
         "reason": "reviewer (sonnet): The deviation itself holds: route.ts:103-106 records no sampler or instrument version and `frames = framePaths` keeps caller order. But the technique anchor prompt.ts:58 is only the 'judge in ABSOLUTE terms' line, so the claim that it states three refusals and 'correctness is the floor' word for wor"
       }
+    },
+    "b8a83374-4625-4d64-9823-c2a695ed155e/procedural-level-planning": {
+      "context": "catalog-seed-data",
+      "subject": "procedural-level-planning",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:27:08.467Z",
+      "worker": "5d5707a5-611d-44d6-82ae-8e9830832019",
+      "techniques": [
+        {
+          "technique": "zone-progression-linting",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/catalog/seed-zone-map.ts:22 The zone map is seeded straight from the canonical ZONES table, so it does not keep a second band table. The reachability and band lint lives in src/lib/world/zone-analysis.ts (lintZone), which is outside this context."
+        },
+        {
+          "technique": "seed-determinism-contract",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/catalog/seed-combat-map.ts:44 Here 'seed' means seeding the DB with static data, not an RNG seed. No generation happens, so there is nothing to reproduce."
+        }
+      ]
     }
   }
 }

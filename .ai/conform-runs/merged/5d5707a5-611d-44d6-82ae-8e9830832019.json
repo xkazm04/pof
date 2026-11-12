@@ -1,0 +1,81 @@
+{
+ "schema": "conform-run/1",
+ "worker": "5d5707a5-611d-44d6-82ae-8e9830832019",
+ "subject": "procedural-level-planning",
+ "evaluatedAt": "2026-11-12T22:27:08.467503+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "catalog-seed-data",
+   "subject": "procedural-level-planning",
+   "bundle": "game-production",
+   "state": "not-applicable",
+   "evidence": "src/lib/catalog/seed-zone-map.ts:22 The seed context only copies hand-authored registry constants (ZONES, COMBO_SEQUENCES, ARENA_SLICES, ALL_MONTAGES) into catalog entries; it runs no generator, builds no room graph and draws no RNG. A case-insensitive search of src/lib/catalog for roomCount, safeRoom, landmark and 'room graph' found nothing, so procedural level planning does not govern this context.",
+   "techniques": [
+    {
+     "technique": "zone-progression-linting",
+     "verdict": "not-applicable",
+     "evidence": "src/lib/catalog/seed-zone-map.ts:22 The zone map is seeded straight from the canonical ZONES table, so it does not keep a second band table. The reachability and band lint lives in src/lib/world/zone-analysis.ts (lintZone), which is outside this context."
+    },
+    {
+     "technique": "seed-determinism-contract",
+     "verdict": "not-applicable",
+     "evidence": "src/lib/catalog/seed-combat-map.ts:44 Here 'seed' means seeding the DB with static data, not an RNG seed. No generation happens, so there is nothing to reproduce."
+    }
+   ],
+   "absenceTerms": [
+    "roomCount",
+    "safeRoom",
+    "landmark",
+    "room graph"
+   ]
+  },
+  {
+   "context": "game-world-content-api",
+   "subject": "procedural-level-planning",
+   "bundle": "game-production",
+   "state": "deviation",
+   "evidence": "src/app/api/procgen/zone-pins/route.ts:24 A zone-graph pin is stored as seed + params (+ zoneCount/topology) only. It records no generator version and no generated plan, so a pin outlives any change to zone-graph-generator and later regenerates a different world while still claiming to reproduce the original.",
+   "techniques": [
+    {
+     "technique": "seed-determinism-contract",
+     "verdict": "deviation",
+     "evidence": "src/app/api/procgen/zone-pins/route.ts:24 The contract has four terms: seed, algorithm, version and params. Zone pins keep the seed and params but store no version and no plan. The procgen-result ledger (route.ts:33 body; run-ledger.ts LEDGER_COLUMNS) adds the algorithm but still has no version column."
+    }
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-12T22:27:08.467503+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "procedural-level-planning"
+   ],
+   "techniques": [
+    "seed-determinism-contract",
+    "zone-progression-linting"
+   ],
+   "deviations": 0,
+   "context": "catalog-seed-data",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-11-12T22:27:08.467503+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "procedural-level-planning"
+   ],
+   "techniques": [
+    "seed-determinism-contract"
+   ],
+   "deviations": 1,
+   "context": "game-world-content-api",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
