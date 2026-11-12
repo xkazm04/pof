@@ -26388,6 +26388,32 @@
         }
       ],
       "registryProposal": "The golden path frames routing for language models, but this context applies the same discipline to generative 3D and image model versions: pinned audited constants instead of the silent account default, morphology floors, and a quota-fallback chain. The bundle could say whether non-LLM generative-model routing is in scope; class, effort and cache techniques do not transfer."
+    },
+    "17c4352f-e2a0-4523-81ed-22180e6d1eb7/motion-quality-gating": {
+      "context": "anim-video-gen",
+      "subject": "motion-quality-gating",
+      "bundle": "game-production",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:20:04.406Z",
+      "techniques": [
+        {
+          "technique": "absolute-not-curved-judgment",
+          "verdict": "conformant",
+          "evidence": "src/lib/anim-critique/prompt.ts:58 The prompt states all three refusals and the rule that correctness is the floor, word for word. The prompt asks for reasons that cite changes between named frames. One rule is missing: the instrument is not versioned and no version travels with the score (see the filmstrip deviation)."
+        },
+        {
+          "technique": "filmstrip-sampling-discipline",
+          "verdict": "deviation",
+          "evidence": "src/app/api/verify/animation/route.ts:103 The three load-bearing rules are met: one naming family, frame_ preferred over shot_ (filmstrip.ts:79); numeric sort (filmstrip.ts:82); even subsample that keeps both endpoints (filmstrip.ts:48). Two parts are missing. Bind-to-sample is incomplete: no sampler version is recorded, and the chosen family is only implicit in the echoed paths. The framePaths branch (route.ts:105, `frames = framePaths;`) trusts caller order and does not refuse unindexed frames."
+        }
+      ],
+      "withdrawn": {
+        "worker": "dd79fff3-77a0-451c-af7b-ad66cd879c12",
+        "state": "deviation",
+        "at": "2026-11-12T22:20:28.595097+00:00",
+        "reason": "reviewer (sonnet): The deviation itself holds: route.ts:103-106 records no sampler or instrument version and `frames = framePaths` keeps caller order. But the technique anchor prompt.ts:58 is only the 'judge in ABSOLUTE terms' line, so the claim that it states three refusals and 'correctness is the floor' word for wor"
+      }
     }
   }
 }
