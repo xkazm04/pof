@@ -10620,22 +10620,27 @@
       "context": "blueprint-transpiler-game-systems",
       "subject": "llm-dialogue-quality-control",
       "bundle": "game-production",
-      "state": "unknown",
-      "evaluatedAt": "2026-10-18",
-      "evaluatedTs": "2026-10-18T01:21:53.322Z",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:05:25.740Z",
+      "worker": "09d198fe-7ead-465e-ad02-dfd3ee01d39f",
       "techniques": [
         {
           "technique": "voice-bible-in-every-prompt",
-          "verdict": "deviation",
-          "evidence": "src/lib/module-registry.ts:946 DialogueView exposes this checklist through createTabbedModuleView; the generic checklist builder supplies project/domain context but no required speaker entries, reference lines, or register notes."
+          "verdict": "not-applicable",
+          "evidence": "src/lib/quest-generator.ts:364 No generation prompt exists; lines are hard-coded templates keyed by quest type."
+        },
+        {
+          "technique": "candidates-under-rotating-constraints",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/quest-generator.ts:360 Each slot gets one deterministic templated line, not sampled model candidates."
+        },
+        {
+          "technique": "blind-rubric-scoring-by-another-family",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/game-systems/DialogueView/QuestGeneratorPanel.tsx:134 The generation is procedural, and no model judge scores the lines."
         }
-      ],
-      "withdrawn": {
-        "worker": "4d9c7ef7-d567-45fd-ae18-abdba983e75b",
-        "state": "deviation",
-        "at": "2026-10-18T01:22:15.734363+00:00",
-        "reason": "reviewer (sonnet): The anchor src/lib/module-registry.ts:946 is outside this context's files. It is the dq-1 checklist prompt, which sets up a dialogue data asset and sample dialogues, and it doesn't show the claimed lack of speaker briefing. Grep found no createTabbedModuleView in module-registry.ts, so the claimed m"
-      }
+      ]
     },
     "bc5d1f7d-58f5-47d6-8ac2-6e9c931d8cac/machine-authored-documentation": {
       "context": "quality-evaluation-api",
@@ -26216,6 +26221,27 @@
         }
       ],
       "registryProposal": "hidden-but-alive-screens could name a middle case it does not cover: a display:none toggle paired with an opt-in suspend context (effects stop only in hooks that read the context). It is better than a bare style toggle but still leaks every plain effect. Saying explicitly whether that counts as the failure would make verdicts consistent."
+    },
+    "17c4352f-e2a0-4523-81ed-22180e6d1eb7/llm-dialogue-quality-control": {
+      "context": "anim-video-gen",
+      "subject": "llm-dialogue-quality-control",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:05:25.740Z",
+      "worker": "09d198fe-7ead-465e-ad02-dfd3ee01d39f",
+      "techniques": [
+        {
+          "technique": "blind-rubric-scoring-by-another-family",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:6 It has a scored model judge, but over motion frames, not dialogue lines."
+        },
+        {
+          "technique": "voice-bible-in-every-prompt",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:150 The only prompt is a vision critique prompt, with no speaker and no line generation."
+        }
+      ]
     }
   }
 }

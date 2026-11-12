@@ -3280,7 +3280,11 @@
           "revision": 3,
           "changedAt": "2026-10-09",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:5 The route runs a VLM critique over animation filmstrips and scores motion, not dialogue; a search of the route for voiceBible/banned/readAloud/rubric/llm/dialogue found nothing, so the subject's precondition (model-generated dialogue lines) does not hold.",
+          "evaluatedAt": "2026-11-12",
+          "evaluatedAgainst": "sha256-b2:65f5fbeafc4961fc",
+          "evaluatedRevision": 3
         }
       ],
       "governance": "governed"
@@ -7332,7 +7336,11 @@
           "revision": 3,
           "changedAt": "2026-10-09",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/lib/quest-generator.ts:364 The only dialogue this context shows (QuestGeneratorPanel -> /api/quest-generation -> generateQuestDialogue) is filled from fixed per-quest-type template strings with no language-model call; a search of the context's directories for voiceBible/banned/readAloud/rubric/llm found nothing, so the subject's precondition (generating lines with a model) does not hold.",
+          "evaluatedAt": "2026-11-12",
+          "evaluatedAgainst": "sha256-b2:65f5fbeafc4961fc",
+          "evaluatedRevision": 3
         }
       ],
       "governance": "governed"
