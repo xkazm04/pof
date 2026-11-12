@@ -1,0 +1,17 @@
+{
+ "schema": "conform-run/1",
+ "worker": "defd04df-5408-4ac2-b56e-371c3985e21e",
+ "subject": "watch-cache-and-resync",
+ "evaluatedAt": "2026-11-12T22:55:14.059060+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [],
+ "declined": [
+  {
+   "subject": "watch-cache-and-resync",
+   "context": "ue5-state-sync",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": []
+}
