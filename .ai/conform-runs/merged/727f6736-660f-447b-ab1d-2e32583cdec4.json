@@ -1,0 +1,22 @@
+{
+ "schema": "conform-run/1",
+ "worker": "727f6736-660f-447b-ab1d-2e32583cdec4",
+ "subject": "structured-output",
+ "evaluatedAt": "2026-11-12T22:48:21.824113+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [],
+ "declined": [
+  {
+   "subject": "structured-output",
+   "context": "ai-developer-tools-api",
+   "reason": "evidence leans on forge-ability/route.ts, which is not a tracked file"
+  },
+  {
+   "subject": "structured-output",
+   "context": "gdd-compliance",
+   "reason": "absence contradicted: src/lib/anim-critique/gemini.ts:51 contains 'generateContent' (17 hit(s) in the context's directories)"
+  }
+ ],
+ "consults": []
+}
