@@ -16441,7 +16441,11 @@
           "revision": 13,
           "changedAt": "2026-09-05",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/content/ui-hud/HudThemeEditor/index.tsx:30 The HUD theme and inventory grid are game-design drafts (UPROPERTY values exported as .h and applied to the UE project), held per project in src/stores/hudDesignStore.ts outside this context. They are not the application's own settings or preferences, and a search of src/components/modules/content/ui-hud/HudThemeEditor and InventoryGridDesigner for settings, preference, localStorage, sessionStorage and getSetting found no hits.",
+          "evaluatedAt": "2026-11-12",
+          "evaluatedAgainst": "sha256-b2:85c48ec5bdb5581f",
+          "evaluatedRevision": 13
         },
         {
           "subject": "learning-curve-and-teaching-design",

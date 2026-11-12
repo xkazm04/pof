@@ -26515,6 +26515,32 @@
         }
       ],
       "registryProposal": "This context is mostly a health-check panel aimed at the team's own UE plugin, which by the golden path's who-can-fix-a-no test is neighbour territory. single-blocker-short-circuit and the container-answered rule still apply to any fanned-out per-route report, including a health one. It may be worth saying explicitly that these two techniques travel to health reports that fan out across many rows."
+    },
+    "2a121327-c14c-4339-910d-61bfd6ec3a00/settings": {
+      "context": "blueprint-transpiler-game-systems",
+      "subject": "settings",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:40:10.476Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "b10afd3f-b7c1-4f9e-8d17-68876d3ea221",
+        "state": "not-applicable",
+        "at": "2026-11-12T22:40:27.683696+00:00",
+        "reason": "reviewer (sonnet): The anchor SaveLoadView.tsx:3 is a one-line createSimpleModuleView factory that is not among this context's files (BlueprintTranspilerView and DialogueView), so it is incidental and does not show that the context has no settings. I did not find the claimed projectStore read in the transpiler files I"
+      }
+    },
+    "db5bb171-c9ed-4d1f-9ef5-dab6d67580c1/settings": {
+      "context": "hud-theme-and-inventory",
+      "subject": "settings",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:40:10.476Z",
+      "worker": "b10afd3f-b7c1-4f9e-8d17-68876d3ea221",
+      "techniques": [],
+      "registryProposal": "Draft documents with schema-declared defaults resemble the subject's typed-accessor and lossless-load rules (themeSchema.ts declares each default once; hudDesignStore's loadThemeDraft fills newly added fields from today's defaults), but these are designer content, not settings. The golden path does not say where 'settings' ends and 'persisted authoring draft' begins. Stating that boundary would stop seats from stretching the subject over editors."
     }
   }
 }
