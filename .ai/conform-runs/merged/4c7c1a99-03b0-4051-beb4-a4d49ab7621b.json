@@ -1,0 +1,95 @@
+{
+ "schema": "conform-run/1",
+ "worker": "4c7c1a99-03b0-4051-beb4-a4d49ab7621b",
+ "subject": "migrations",
+ "evaluatedAt": "2026-11-12T22:10:12.074178+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "database-layer",
+   "subject": "migrations",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/lib/db.ts:86 A store stamped with a user_version newer than SCHEMA_VERSION gets the same result as an up-to-date store (no probes run, bootstrap continues), so an older release silently opens a schema from the future when it should refuse and name both versions.",
+   "techniques": [
+    {
+     "technique": "error-propagation",
+     "verdict": "deviation",
+     "evidence": "src/lib/db.ts:86 Treats a newer store version as 'nothing pending', the outcome the technique forbids. A thrown step does halt the bootstrap (getDb closes the handle and rethrows), but no failed-at mark is persisted."
+    },
+    {
+     "technique": "pre-migration-snapshots",
+     "verdict": "deviation",
+     "evidence": "src/lib/db.ts:102 No copy of ~/.pof/pof.db is taken before the first pending step, including the table rebuilds. A search of src for .backup(, VACUUM INTO and pof.db bak/backup found no snapshot code; the only hit was a stale-test-db sweep test."
+    },
+    {
+     "technique": "transactional-ddl",
+     "verdict": "deviation",
+     "evidence": "src/lib/db.ts:507 The ledger is bumped once, outside every step's transaction, after the whole bootstrap. The ALTER ADD COLUMN steps run with no transaction. The rebuilds are transactional, but the bump does not sit inside them."
+    },
+    {
+     "technique": "idempotent-steps",
+     "verdict": "conformant",
+     "evidence": "src/lib/db.ts:105 Each ALTER is guarded by a probe of its own post-condition (PRAGMA table_info), so replaying after the out-of-transaction bump gap is safe. The rebuilds probe a marker in sqlite_master.sql, and the probed tables are created unconditionally just before."
+    },
+    {
+     "technique": "data-migrations",
+     "verdict": "conformant",
+     "evidence": "src/lib/db.ts:637 The backfill and copy run in one transaction and are verified by row count before the DROP. The ISO-timestamp normalization runs in the same transaction as its rebuild. At these volumes the single-transaction regime fits."
+    },
+    {
+     "technique": "schema-drift-detection",
+     "verdict": "deviation",
+     "evidence": "src/__tests__/lib/db-feature-matrix-ddl-parity.test.ts:80 Fresh-vs-migrated convergence is diffed for feature_matrix only. There is no whole-schema diff, even though db.ts:126-128 records a past fresh/upgrade drift on review_snapshots. A rebuild column-list gate exists, but there is no boot-time schema fingerprint."
+    },
+    {
+     "technique": "migrate-from-data-shape",
+     "verdict": "not-applicable",
+     "evidence": "src/lib/db.ts:85 SQLite user_version lives in the store's own header, so the version marker can be written atomically with the data. The precondition for deriving state from data shape does not hold."
+    },
+    {
+     "technique": "expand-deploy-contract",
+     "verdict": "not-applicable",
+     "evidence": "src/lib/db.ts:12 One local per-user SQLite file opened by one process. There is no rolling deploy with two code versions against one store."
+    },
+    {
+     "technique": "dynamic-table-set-migrations",
+     "verdict": "not-applicable",
+     "evidence": "src/lib/db.ts:89 Every table is named literally in the bootstrap DDL. No operator-defined table set was found in this context's files."
+    }
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "migrations",
+   "context": "save-system",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-11-12T22:10:12.074178+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "migrations"
+   ],
+   "techniques": [
+    "data-migrations",
+    "dynamic-table-set-migrations",
+    "error-propagation",
+    "expand-deploy-contract",
+    "idempotent-steps",
+    "migrate-from-data-shape",
+    "pre-migration-snapshots",
+    "schema-drift-detection",
+    "transactional-ddl"
+   ],
+   "deviations": 1,
+   "context": "database-layer",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

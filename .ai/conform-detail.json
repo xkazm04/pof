@@ -26242,6 +26242,62 @@
           "evidence": "src/app/api/verify/animation/route.ts:150 The only prompt is a vision critique prompt, with no speaker and no line generation."
         }
       ]
+    },
+    "a40f685e-6d5d-4fce-86a0-22e1d37f95d2/migrations": {
+      "context": "database-layer",
+      "subject": "migrations",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:10:12.074Z",
+      "worker": "4c7c1a99-03b0-4051-beb4-a4d49ab7621b",
+      "techniques": [
+        {
+          "technique": "error-propagation",
+          "verdict": "deviation",
+          "evidence": "src/lib/db.ts:86 Treats a newer store version as 'nothing pending', the outcome the technique forbids. A thrown step does halt the bootstrap (getDb closes the handle and rethrows), but no failed-at mark is persisted."
+        },
+        {
+          "technique": "pre-migration-snapshots",
+          "verdict": "deviation",
+          "evidence": "src/lib/db.ts:102 No copy of ~/.pof/pof.db is taken before the first pending step, including the table rebuilds. A search of src for .backup(, VACUUM INTO and pof.db bak/backup found no snapshot code; the only hit was a stale-test-db sweep test."
+        },
+        {
+          "technique": "transactional-ddl",
+          "verdict": "deviation",
+          "evidence": "src/lib/db.ts:507 The ledger is bumped once, outside every step's transaction, after the whole bootstrap. The ALTER ADD COLUMN steps run with no transaction. The rebuilds are transactional, but the bump does not sit inside them."
+        },
+        {
+          "technique": "idempotent-steps",
+          "verdict": "conformant",
+          "evidence": "src/lib/db.ts:105 Each ALTER is guarded by a probe of its own post-condition (PRAGMA table_info), so replaying after the out-of-transaction bump gap is safe. The rebuilds probe a marker in sqlite_master.sql, and the probed tables are created unconditionally just before."
+        },
+        {
+          "technique": "data-migrations",
+          "verdict": "conformant",
+          "evidence": "src/lib/db.ts:637 The backfill and copy run in one transaction and are verified by row count before the DROP. The ISO-timestamp normalization runs in the same transaction as its rebuild. At these volumes the single-transaction regime fits."
+        },
+        {
+          "technique": "schema-drift-detection",
+          "verdict": "deviation",
+          "evidence": "src/__tests__/lib/db-feature-matrix-ddl-parity.test.ts:80 Fresh-vs-migrated convergence is diffed for feature_matrix only. There is no whole-schema diff, even though db.ts:126-128 records a past fresh/upgrade drift on review_snapshots. A rebuild column-list gate exists, but there is no boot-time schema fingerprint."
+        },
+        {
+          "technique": "migrate-from-data-shape",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/db.ts:85 SQLite user_version lives in the store's own header, so the version marker can be written atomically with the data. The precondition for deriving state from data shape does not hold."
+        },
+        {
+          "technique": "expand-deploy-contract",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/db.ts:12 One local per-user SQLite file opened by one process. There is no rolling deploy with two code versions against one store."
+        },
+        {
+          "technique": "dynamic-table-set-migrations",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/db.ts:89 Every table is named literally in the bootstrap DDL. No operator-defined table set was found in this context's files."
+        }
+      ]
     }
   }
 }

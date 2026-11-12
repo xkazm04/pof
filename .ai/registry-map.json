@@ -13723,7 +13723,11 @@
           "revision": 10,
           "changedAt": "2026-09-05",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/lib/db.ts:86 A store stamped with a user_version newer than SCHEMA_VERSION gets the same result as an up-to-date store (no probes run, bootstrap continues), so an older release silently opens a schema from the future when it should refuse and name both versions.",
+          "evaluatedAt": "2026-11-12",
+          "evaluatedAgainst": "sha256-b2:b7d5afcb859dfff9",
+          "evaluatedRevision": 10
         },
         {
           "subject": "agent-instruction-files",
