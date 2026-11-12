@@ -10146,7 +10146,11 @@
           "revision": 3,
           "changedAt": "2026-10-10",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_character/ai-feel/build-apply-prompt.ts:7 This context tunes movement and combat feel parameters (UCharacterMovementComponent / combat UPROPERTY values) and draws curves. A case-insensitive grep of its movement/, playground/ and ai-feel/ directories for dialogue, subtext, speaker, voice, catchphrase and voiceBible found zero hits, so it has no cast, lines or speaker voice for the subject to govern.",
+          "evaluatedAt": "2026-11-12",
+          "evaluatedAgainst": "sha256-b2:9abaf18b72e48ecd",
+          "evaluatedRevision": 3
         }
       ],
       "governance": "governed"
