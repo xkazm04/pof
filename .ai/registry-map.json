@@ -12527,7 +12527,11 @@
           "revision": 3,
           "changedAt": "2026-11-03",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/core-engine/unique-tabs/useSectionScaffold.ts:65 The model is used here only to scaffold UE5 code from per-section init prompts dispatched on click, while the tabs and feature-map sections are statically declared, so no model composes or arranges the screen; a case-insensitive search of unique-tabs/ for composition, composer, arrangement, pinned and directive returned no hits.",
+          "evaluatedAt": "2026-11-12",
+          "evaluatedAgainst": "sha256-b2:7c6aa8f4a4d53a56",
+          "evaluatedRevision": 3
         },
         {
           "subject": "test-harness",
@@ -15932,7 +15936,11 @@
           "revision": 3,
           "changedAt": "2026-11-03",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/evaluator/UnifiedSummaryView/useUnifiedSummaryView.ts:146 The model's only role in this context is a click-dispatched feature-review CLI task (line 165), and the layout is fixed code switched by user tabs and toggles, so no model opens, arranges or chooses views here; a case-insensitive search of HolisticHealthView/ and UnifiedSummaryView/ for composition, composer, arrangement, pinned and directive returned no hits.",
+          "evaluatedAt": "2026-11-12",
+          "evaluatedAgainst": "sha256-b2:7c6aa8f4a4d53a56",
+          "evaluatedRevision": 3
         },
         {
           "subject": "health-checks",

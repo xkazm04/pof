@@ -1,0 +1,113 @@
+{
+ "schema": "conform-run/1",
+ "worker": "6728ba10-cf37-457a-8a5f-653d0d362c88",
+ "subject": "model-composed-workspace",
+ "evaluatedAt": "2026-11-12T22:12:49.570999+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "holistic-quality-overview",
+   "subject": "model-composed-workspace",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/evaluator/UnifiedSummaryView/useUnifiedSummaryView.ts:146 The model's only role in this context is a click-dispatched feature-review CLI task (line 165), and the layout is fixed code switched by user tabs and toggles, so no model opens, arranges or chooses views here; a case-insensitive search of HolisticHealthView/ and UnifiedSummaryView/ for composition, composer, arrangement, pinned and directive returned no hits.",
+   "techniques": [
+    {
+     "technique": "answer-form-routing",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/UnifiedSummaryView/useUnifiedSummaryView.ts:165 The model output is a CLI review task. It is never routed into prose, a card or a pane on this screen."
+    },
+    {
+     "technique": "composition-region",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/UnifiedSummaryView/index.tsx:97 The layout is chosen by the user through a toggle. There is no model-owned region."
+    },
+    {
+     "technique": "arrangement-memory",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/HolisticHealthView/useHolisticHealthView.tsx:42 The tab state is plain local user state, and no model recomposes it."
+    },
+    {
+     "technique": "reversible-screen-ops",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/UnifiedSummaryView/useUnifiedSummaryView.ts:161 Screen changes are deterministic, user-clicked navigation. No model issues screen operations."
+    }
+   ],
+   "absenceTerms": [
+    "composition",
+    "composer",
+    "arrangement",
+    "pinned",
+    "directive"
+   ]
+  },
+  {
+   "context": "core-engine-genre-tabs",
+   "subject": "model-composed-workspace",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/core-engine/unique-tabs/useSectionScaffold.ts:65 The model is used here only to scaffold UE5 code from per-section init prompts dispatched on click, while the tabs and feature-map sections are statically declared, so no model composes or arranges the screen; a case-insensitive search of unique-tabs/ for composition, composer, arrangement, pinned and directive returned no hits.",
+   "techniques": [
+    {
+     "technique": "answer-form-routing",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/unique-tabs/feature-init-prompts.ts:4 The prompts ask for UE5 boilerplate, not for an answer form on screen."
+    },
+    {
+     "technique": "composition-region",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/unique-tabs/feature-init-prompts.ts:9 The Feature Map panel is fixed UI that dispatches tasks. The model places no views."
+    },
+    {
+     "technique": "reversible-screen-ops",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/unique-tabs/useSectionScaffold.ts:52 The CLI door runs code tasks. It issues no screen verbs that would need an undo."
+    }
+   ],
+   "absenceTerms": [
+    "composition",
+    "composer",
+    "arrangement",
+    "pinned",
+    "directive"
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-12T22:12:49.570999+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "model-composed-workspace"
+   ],
+   "techniques": [
+    "answer-form-routing",
+    "arrangement-memory",
+    "composition-region",
+    "reversible-screen-ops"
+   ],
+   "deviations": 0,
+   "context": "holistic-quality-overview",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-11-12T22:12:49.570999+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "model-composed-workspace"
+   ],
+   "techniques": [
+    "answer-form-routing",
+    "composition-region",
+    "reversible-screen-ops"
+   ],
+   "deviations": 0,
+   "context": "core-engine-genre-tabs",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

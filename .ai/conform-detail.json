@@ -26298,6 +26298,63 @@
           "evidence": "src/lib/db.ts:89 Every table is named literally in the bootstrap DDL. No operator-defined table set was found in this context's files."
         }
       ]
+    },
+    "739c172b-ab24-4b0d-92fc-0ddcd39d5466/model-composed-workspace": {
+      "context": "holistic-quality-overview",
+      "subject": "model-composed-workspace",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:12:49.570Z",
+      "worker": "6728ba10-cf37-457a-8a5f-653d0d362c88",
+      "techniques": [
+        {
+          "technique": "answer-form-routing",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/UnifiedSummaryView/useUnifiedSummaryView.ts:165 The model output is a CLI review task. It is never routed into prose, a card or a pane on this screen."
+        },
+        {
+          "technique": "composition-region",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/UnifiedSummaryView/index.tsx:97 The layout is chosen by the user through a toggle. There is no model-owned region."
+        },
+        {
+          "technique": "arrangement-memory",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/HolisticHealthView/useHolisticHealthView.tsx:42 The tab state is plain local user state, and no model recomposes it."
+        },
+        {
+          "technique": "reversible-screen-ops",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/UnifiedSummaryView/useUnifiedSummaryView.ts:161 Screen changes are deterministic, user-clicked navigation. No model issues screen operations."
+        }
+      ]
+    },
+    "4c0281bd-ea7b-44ba-86a0-ccda978296a4/model-composed-workspace": {
+      "context": "core-engine-genre-tabs",
+      "subject": "model-composed-workspace",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:12:49.570Z",
+      "worker": "6728ba10-cf37-457a-8a5f-653d0d362c88",
+      "techniques": [
+        {
+          "technique": "answer-form-routing",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/unique-tabs/feature-init-prompts.ts:4 The prompts ask for UE5 boilerplate, not for an answer form on screen."
+        },
+        {
+          "technique": "composition-region",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/unique-tabs/feature-init-prompts.ts:9 The Feature Map panel is fixed UI that dispatches tasks. The model places no views."
+        },
+        {
+          "technique": "reversible-screen-ops",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/unique-tabs/useSectionScaffold.ts:52 The CLI door runs code tasks. It issues no screen verbs that would need an undo."
+        }
+      ]
     }
   }
 }
