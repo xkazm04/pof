@@ -1,0 +1,78 @@
+{
+  "schema": "conform-run/1",
+  "worker": "532ba5a5-5b7b-4505-a794-fe9ca916a342",
+  "subject": "remote-capability-probing",
+  "evaluatedAt": "2026-11-12T22:35:05.268206+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [
+    {
+      "context": "ue5-bridge-monitoring",
+      "subject": "remote-capability-probing",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evidence": "src/components/modules/project-setup/BridgeEndpointHealth/useBridgeEndpointHealth.ts:86 Ping All sends a request to every declared route with no preflight. When the editor is down, the token is rejected or the port is wrong, every row fails for the same client-side reason and each one spends its own request (up to a 3 s timeout).",
+      "techniques": [
+        {
+          "technique": "single-blocker-short-circuit",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/project-setup/BridgeEndpointHealth/index.tsx:50 The design names the shared cause once per route instead of naming one blocker and leaving the blocked rows unprobed. Nothing short-circuits on editor-not-running or auth-rejected."
+        },
+        {
+          "technique": "verdict-basis-tagging",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/project-setup/BridgeEndpointHealth/helpers.ts:34 A 404 is read as the route missing from the plugin build without checking that the container (/pof/status) answered in the same run. probeHttpRoute passes no expectKeys, so a foreign server on the port would label every route 'not in this plugin build'. In its favour, routes that mutate the editor are kept unprobed with their reason shown (basis none)."
+        },
+        {
+          "technique": "advertised-support-is-not-evidence",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/project-setup/BridgeEndpointHealth/useBridgeEndpointHealth.ts:90 No advertisement header or capability field is branched on; every row is a provoked GET or WS open."
+        },
+        {
+          "technique": "assertion-permission-and-bypass-are-three-switches",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/project-setup/BridgeEndpointHealth/useBridgeEndpointHealth.ts:16 There is no operator switch to skip a probe or fall back; failures map straight to a health status."
+        }
+      ],
+      "registryProposal": "This context is mostly a health-check panel aimed at the team's own UE plugin, which by the golden path's who-can-fix-a-no test is neighbour territory. single-blocker-short-circuit and the container-answered rule still apply to any fanned-out per-route report, including a health one. It may be worth saying explicitly that these two techniques travel to health reports that fan out across many rows."
+    }
+  ],
+  "declined": [
+    {
+      "subject": "remote-capability-probing",
+      "context": "ue5-state-sync",
+      "reason": "withdrawn after review: reviewer (sonnet): The anchor (LiveStateSyncPanel/index.tsx:7) is a header doc comment that describes streaming from the plugin and doesn't show that no probe or fallback exists. The hook that owns the connection (useLiveStateSync) is outside the context files, so the claim rests on a grep over the panel directories a"
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-11-12T22:35:05.268206+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "remote-capability-probing"
+      ],
+      "techniques": [],
+      "deviations": 0,
+      "context": "ue5-state-sync",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-11-12T22:35:05.268206+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "remote-capability-probing"
+      ],
+      "techniques": [
+        "advertised-support-is-not-evidence",
+        "assertion-permission-and-bypass-are-three-switches",
+        "single-blocker-short-circuit",
+        "verdict-basis-tagging"
+      ],
+      "deviations": 1,
+      "context": "ue5-bridge-monitoring",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}

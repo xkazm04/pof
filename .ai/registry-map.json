@@ -26713,7 +26713,11 @@
           "revision": 3,
           "changedAt": "2026-10-27",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/modules/project-setup/BridgeEndpointHealth/useBridgeEndpointHealth.ts:86 Ping All sends a request to every declared route with no preflight. When the editor is down, the token is rejected or the port is wrong, every row fails for the same client-side reason and each one spends its own request (up to a 3 s timeout).",
+          "evaluatedAt": "2026-11-12",
+          "evaluatedAgainst": "sha256-b2:9bb6b3bf0d353d66",
+          "evaluatedRevision": 3
         },
         {
           "subject": "mcp-tools",
