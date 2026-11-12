@@ -26430,6 +26430,44 @@
           "evidence": "src/lib/catalog/seed-combat-map.ts:44 Here 'seed' means seeding the DB with static data, not an RNG seed. No generation happens, so there is nothing to reproduce."
         }
       ]
+    },
+    "234034cf-29e8-432e-aca8-490e30e9f45d/production-prompt-architecture": {
+      "context": "prompt-evolution",
+      "subject": "production-prompt-architecture",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:31:04.217Z",
+      "worker": "e80e4c84-e881-45b0-b4b1-2d04c19151d6",
+      "techniques": [
+        {
+          "technique": "fixed-section-order",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/PromptEvolutionView/usePromptEvolution.ts:129 Variants are the checklist item's task text, not an assembled skeleton; section order is owned by the builder outside this context."
+        }
+      ],
+      "registryProposal": "A prompt-evolution surface that mutates only the task-section body is a natural place for the fixed-section-order auditor to run on the served (assembled) prompt of each variant arm; the subject could state whether A/B arms must differ only within one section so a fitness delta stays attributable."
+    },
+    "2fd8d59d-6d5d-4aed-aeca-7926be0ca764/production-prompt-architecture": {
+      "context": "eqs-squad-combat-spatial",
+      "subject": "production-prompt-architecture",
+      "bundle": "game-production",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:31:04.217Z",
+      "techniques": [
+        {
+          "technique": "fixed-section-order",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/game-systems/SquadChoreographyEditor/CodeGenView.tsx:12 Code is produced by a template literal, not by an LLM producer given an assembled prompt."
+        }
+      ],
+      "withdrawn": {
+        "worker": "e80e4c84-e881-45b0-b4b1-2d04c19151d6",
+        "state": "not-applicable",
+        "at": "2026-11-12T22:31:39.358065+00:00",
+        "reason": "reviewer (sonnet): The context's SquadChoreographyEditor/index.tsx:136 exposes a Build button that calls onBuild(config). The host EqsSquadTab.tsx:56-62 turns that into buildSquadBuildPrompt(config, item.prompt) and runs it through squadCli.execute(TaskFactory.checklist(...)), so a prompt is handed to an automated pro"
+      }
     }
   }
 }

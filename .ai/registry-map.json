@@ -23859,7 +23859,11 @@
           "revision": 4,
           "changedAt": "2026-10-09",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/evaluator/PromptEvolutionView/usePromptEvolution.ts:129 This context versions and A/B-tests the free-text body of a single checklist item (the registry `item.prompt`, i.e. the task text) and adopts winners via a restore primitive; it never assembles a production prompt (no context header, section skeleton, wiring or acceptance composition), and a search of src/components/modules/evaluator for buildTaskPrompt, PromptBuilder and buildProjectContextHeader found zero hits, so the assembly-architecture techniques have no site here (assembly lives in src/lib/prompts / src/lib/cli-task.ts, outside this context).",
+          "evaluatedAt": "2026-11-12",
+          "evaluatedAgainst": "sha256-b2:feb2460a10b6cf60",
+          "evaluatedRevision": 4
         },
         {
           "subject": "test-harness",
