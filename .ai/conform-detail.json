@@ -26537,6 +26537,66 @@
       "worker": "b10afd3f-b7c1-4f9e-8d17-68876d3ea221",
       "techniques": [],
       "registryProposal": "Draft documents with schema-declared defaults resemble the subject's typed-accessor and lossless-load rules (themeSchema.ts declares each default once; hudDesignStore's loadThemeDraft fills newly added fields from today's defaults), but these are designer content, not settings. The golden path does not say where 'settings' ends and 'persisted authoring draft' begins. Stating that boundary would stop seats from stretching the subject over editors."
+    },
+    "9aaa14f4-5109-4e11-a7c5-2684cc02ad11/agent-instruction-files": {
+      "context": "animation-state-machine-viewer",
+      "subject": "agent-instruction-files",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:57:56.821Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "f726e5f6-369f-4832-b53a-e37c4824b482",
+        "state": "not-applicable",
+        "at": "2026-11-12T22:58:14.812932+00:00",
+        "reason": "reviewer (sonnet): Each anchor is an incidental component line (a function signature, a props interface or a map declaration) that does not show the absence of an instruction file. The repo root has CLAUDE.md and .claude/CLAUDE.md, and the claim that no harness-loaded instruction file exists was never checked against "
+      }
+    },
+    "c055972e-8375-48b7-afd5-14f62aa91309/agent-instruction-files": {
+      "context": "roadmap-workflow-management",
+      "subject": "agent-instruction-files",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:57:56.821Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "f726e5f6-369f-4832-b53a-e37c4824b482",
+        "state": "not-applicable",
+        "at": "2026-11-12T22:58:14.812932+00:00",
+        "reason": "reviewer (sonnet): Each anchor is an incidental component line (a function signature, a props interface or a map declaration) that does not show the absence of an instruction file. The repo root has CLAUDE.md and .claude/CLAUDE.md, and the claim that no harness-loaded instruction file exists was never checked against "
+      }
+    },
+    "cdbdf5d7-de59-431b-b120-e663a9b4b5dd/agent-instruction-files": {
+      "context": "ai-behavior-testing",
+      "subject": "agent-instruction-files",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:57:56.821Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "f726e5f6-369f-4832-b53a-e37c4824b482",
+        "state": "not-applicable",
+        "at": "2026-11-12T22:58:14.812932+00:00",
+        "reason": "reviewer (sonnet): Each anchor is an incidental component line (a function signature, a props interface or a map declaration) that does not show the absence of an instruction file. The repo root has CLAUDE.md and .claude/CLAUDE.md, and the claim that no harness-loaded instruction file exists was never checked against "
+      }
+    },
+    "a6e26c61-c43a-4155-871a-2fe81c3dd8c1/agent-instruction-files": {
+      "context": "bestiary-encounters-metrics",
+      "subject": "agent-instruction-files",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-12",
+      "evaluatedTs": "2026-11-12T22:57:56.821Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "f726e5f6-369f-4832-b53a-e37c4824b482",
+        "state": "not-applicable",
+        "at": "2026-11-12T22:58:14.812932+00:00",
+        "reason": "reviewer (sonnet): Each anchor is an incidental component line (a function signature, a props interface or a map declaration) that does not show the absence of an instruction file. The repo root has CLAUDE.md and .claude/CLAUDE.md, and the claim that no harness-loaded instruction file exists was never checked against "
+      }
     }
   }
 }
