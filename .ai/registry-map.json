@@ -3148,7 +3148,11 @@
           "revision": 21,
           "changedAt": "2026-09-29",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/app/api/claude-terminal/query/route.ts:55 A dispatch whose taskType is not in the class map is spawned with no model or effort, so it inherits the CLI's own default. That is the 'unspecified resolves upward' fall-through the standard names a routing bug, where it requires a named constant the system owns.",
+          "evaluatedAt": "2026-11-12",
+          "evaluatedAgainst": "sha256-b2:8fe2a6e953da885e",
+          "evaluatedRevision": 22
         }
       ],
       "governance": "governed"
@@ -27691,7 +27695,11 @@
           "revision": 21,
           "changedAt": "2026-09-29",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/lib/visual-gen/qwen-image-runner.ts:193 When the quota-fallback chain is exhausted, the failure names only the last model's error. The standard requires naming the whole chain: what was tried and what eliminated each candidate.",
+          "evaluatedAt": "2026-11-12",
+          "evaluatedAgainst": "sha256-b2:8fe2a6e953da885e",
+          "evaluatedRevision": 22
         },
         {
           "subject": "cost-metering",
