@@ -1,0 +1,188 @@
+{
+ "schema": "conform-run/1",
+ "worker": "47d36b73-4310-4de9-94f1-7acf093f9374",
+ "subject": "engine-host-contract",
+ "evaluatedAt": "2026-11-13T22:22:48.364019+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "ability-spellbook-core",
+   "subject": "engine-host-contract",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/core-engine/sub_ability/spellbook-search-index.ts:12 The spellbook context is React UI plus a plain in-memory search index and embeds no language engine; a case-insensitive search of sub_ability for QuickJS, isolated-vm, HostHooks, enqueueJob, JobExecutor, node:vm and importModuleDynamically found no hits, so there is no host-hook surface to judge.",
+   "techniques": [
+    {
+     "technique": "spec-mirrored-hook-surface",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_ability/spellbook-search-index.ts:12 Search index over static ability data. No engine is embedded, so there is no override surface."
+    }
+   ],
+   "absenceTerms": [
+    "QuickJS",
+    "isolated-vm",
+    "JobExecutor",
+    "enqueueJob",
+    "importModuleDynamically"
+   ]
+  },
+  {
+   "context": "loot-simulation",
+   "subject": "engine-host-contract",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/core-engine/sub_loot/simulation/lootSimEngine.ts:2 Here 'engine' means a pure seeded Monte-Carlo function, not an embedded language runtime; a case-insensitive search of sub_loot for QuickJS, isolated-vm, HostHooks, enqueueJob, JobExecutor, node:vm and importModuleDynamically found no hits, so the subject's precondition does not hold.",
+   "techniques": [
+    {
+     "technique": "monotonic-and-wall-clock-split",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_loot/simulation/lootSimEngine.ts:2 A pure seeded simulation. No guest engine asks the host for the time."
+    }
+   ],
+   "absenceTerms": [
+    "QuickJS",
+    "isolated-vm",
+    "JobExecutor",
+    "enqueueJob",
+    "importModuleDynamically"
+   ]
+  },
+  {
+   "context": "core-engine-scan-telemetry",
+   "subject": "engine-host-contract",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/core-engine/ScanTab/useScanTab.ts:6 The scan tab sends work to the Claude CLI through useModuleCLI and evaluates no guest code; a search of ScanTab and TelemetryEvolution for QuickJS, isolated-vm, HostHooks, enqueueJob, JobExecutor, node:vm and importModuleDynamically found no hits, so no engine-host contract exists here.",
+   "techniques": [
+    {
+     "technique": "null-and-blocking-executors",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/ScanTab/useScanTab.ts:6 Work is CLI dispatch, not draining an engine's job queue."
+    }
+   ],
+   "absenceTerms": [
+    "QuickJS",
+    "isolated-vm",
+    "JobExecutor",
+    "enqueueJob",
+    "importModuleDynamically"
+   ]
+  },
+  {
+   "context": "loot-metrics-designer",
+   "subject": "engine-host-contract",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/core-engine/sub_loot/metrics/lootMetricsView.ts:2 The metrics context is a pure read model plus dashboard components with no embedded runtime; a search of sub_loot for QuickJS, isolated-vm, HostHooks, enqueueJob, JobExecutor, node:vm and importModuleDynamically found no hits.",
+   "techniques": [
+    {
+     "technique": "untraceable-jobs-as-roots",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_loot/metrics/lootMetricsView.ts:2 No engine heap or job type exists, so there are no tracing roots."
+    }
+   ],
+   "absenceTerms": [
+    "QuickJS",
+    "isolated-vm",
+    "JobExecutor",
+    "enqueueJob",
+    "importModuleDynamically"
+   ]
+  },
+  {
+   "context": "blender-pipeline",
+   "subject": "engine-host-contract",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/visual-gen/blender-pipeline/BlenderPipelineView/useScriptExecution.ts:21 Python scripts are POSTed to /api/blender-mcp/execute and run in an external Blender process over the MCP/TCP bridge, so the app is a remote client, not a host that embeds an engine and fills its hooks; a search of blender-pipeline for QuickJS, isolated-vm, HostHooks, enqueueJob, JobExecutor, node:vm and importModuleDynamically found no hits.",
+   "techniques": [
+    {
+     "technique": "contained-async-module-loader",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/visual-gen/blender-pipeline/BlenderPipelineView/useScriptExecution.ts:21 The code runs in an out-of-process Blender, so the app exposes no import hook (dispatch.ts:29 posts the code as JSON)."
+    }
+   ],
+   "absenceTerms": [
+    "QuickJS",
+    "isolated-vm",
+    "JobExecutor",
+    "enqueueJob",
+    "importModuleDynamically"
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-13T22:22:48.364019+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "engine-host-contract"
+   ],
+   "techniques": [
+    "spec-mirrored-hook-surface"
+   ],
+   "deviations": 0,
+   "context": "ability-spellbook-core",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-11-13T22:22:48.364019+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "engine-host-contract"
+   ],
+   "techniques": [
+    "monotonic-and-wall-clock-split"
+   ],
+   "deviations": 0,
+   "context": "loot-simulation",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-11-13T22:22:48.364019+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "engine-host-contract"
+   ],
+   "techniques": [
+    "null-and-blocking-executors"
+   ],
+   "deviations": 0,
+   "context": "core-engine-scan-telemetry",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-11-13T22:22:48.364019+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "engine-host-contract"
+   ],
+   "techniques": [
+    "untraceable-jobs-as-roots"
+   ],
+   "deviations": 0,
+   "context": "loot-metrics-designer",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-11-13T22:22:48.364019+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "engine-host-contract"
+   ],
+   "techniques": [
+    "contained-async-module-loader"
+   ],
+   "deviations": 0,
+   "context": "blender-pipeline",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

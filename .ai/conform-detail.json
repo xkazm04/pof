@@ -26597,6 +26597,86 @@
         "at": "2026-11-12T22:58:14.812932+00:00",
         "reason": "reviewer (sonnet): Each anchor is an incidental component line (a function signature, a props interface or a map declaration) that does not show the absence of an instruction file. The repo root has CLAUDE.md and .claude/CLAUDE.md, and the claim that no harness-loaded instruction file exists was never checked against "
       }
+    },
+    "4a2ff90c-3fc1-4692-929c-98b8ecb796ac/engine-host-contract": {
+      "context": "ability-spellbook-core",
+      "subject": "engine-host-contract",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-13",
+      "evaluatedTs": "2026-11-13T22:22:48.364Z",
+      "worker": "47d36b73-4310-4de9-94f1-7acf093f9374",
+      "techniques": [
+        {
+          "technique": "spec-mirrored-hook-surface",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_ability/spellbook-search-index.ts:12 Search index over static ability data. No engine is embedded, so there is no override surface."
+        }
+      ]
+    },
+    "ddb8a1b1-4393-4887-a986-8b5e81ae6ae2/engine-host-contract": {
+      "context": "loot-simulation",
+      "subject": "engine-host-contract",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-13",
+      "evaluatedTs": "2026-11-13T22:22:48.364Z",
+      "worker": "47d36b73-4310-4de9-94f1-7acf093f9374",
+      "techniques": [
+        {
+          "technique": "monotonic-and-wall-clock-split",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_loot/simulation/lootSimEngine.ts:2 A pure seeded simulation. No guest engine asks the host for the time."
+        }
+      ]
+    },
+    "80cab220-4eac-4a25-8873-f1c42c257174/engine-host-contract": {
+      "context": "core-engine-scan-telemetry",
+      "subject": "engine-host-contract",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-13",
+      "evaluatedTs": "2026-11-13T22:22:48.364Z",
+      "worker": "47d36b73-4310-4de9-94f1-7acf093f9374",
+      "techniques": [
+        {
+          "technique": "null-and-blocking-executors",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/ScanTab/useScanTab.ts:6 Work is CLI dispatch, not draining an engine's job queue."
+        }
+      ]
+    },
+    "e589fc28-aa8c-4cf7-805f-819d1b92d568/engine-host-contract": {
+      "context": "loot-metrics-designer",
+      "subject": "engine-host-contract",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-13",
+      "evaluatedTs": "2026-11-13T22:22:48.364Z",
+      "worker": "47d36b73-4310-4de9-94f1-7acf093f9374",
+      "techniques": [
+        {
+          "technique": "untraceable-jobs-as-roots",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_loot/metrics/lootMetricsView.ts:2 No engine heap or job type exists, so there are no tracing roots."
+        }
+      ]
+    },
+    "9f70d5ae-c6d4-4414-8f3c-3aeebc66e756/engine-host-contract": {
+      "context": "blender-pipeline",
+      "subject": "engine-host-contract",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-13",
+      "evaluatedTs": "2026-11-13T22:22:48.364Z",
+      "worker": "47d36b73-4310-4de9-94f1-7acf093f9374",
+      "techniques": [
+        {
+          "technique": "contained-async-module-loader",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/visual-gen/blender-pipeline/BlenderPipelineView/useScriptExecution.ts:21 The code runs in an out-of-process Blender, so the app exposes no import hook (dispatch.ts:29 posts the code as JSON)."
+        }
+      ]
     }
   }
 }

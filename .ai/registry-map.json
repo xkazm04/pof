@@ -2664,8 +2664,12 @@
           "revision": 3,
           "changedAt": "2026-10-22",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "src/components/modules/core-engine/sub_ability/spellbook-search-index.ts:12 The spellbook context is React UI plus a plain in-memory search index and embeds no language engine; a case-insensitive search of sub_ability for QuickJS, isolated-vm, HostHooks, enqueueJob, JobExecutor, node:vm and importModuleDynamically found no hits, so there is no host-hook surface to judge.",
+          "evaluatedAt": "2026-11-13",
+          "evaluatedAgainst": "sha256-b2:dcbd96d1274205ef",
+          "evaluatedRevision": 3
         },
         {
           "subject": "module-design",
@@ -7084,8 +7088,12 @@
           "revision": 3,
           "changedAt": "2026-10-22",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "src/components/modules/visual-gen/blender-pipeline/BlenderPipelineView/useScriptExecution.ts:21 Python scripts are POSTed to /api/blender-mcp/execute and run in an external Blender process over the MCP/TCP bridge, so the app is a remote client, not a host that embeds an engine and fills its hooks; a search of blender-pipeline for QuickJS, isolated-vm, HostHooks, enqueueJob, JobExecutor, node:vm and importModuleDynamically found no hits.",
+          "evaluatedAt": "2026-11-13",
+          "evaluatedAgainst": "sha256-b2:dcbd96d1274205ef",
+          "evaluatedRevision": 3
         },
         {
           "subject": "quality-gates",
@@ -13086,8 +13094,12 @@
           "revision": 3,
           "changedAt": "2026-10-22",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "src/components/modules/core-engine/ScanTab/useScanTab.ts:6 The scan tab sends work to the Claude CLI through useModuleCLI and evaluates no guest code; a search of ScanTab and TelemetryEvolution for QuickJS, isolated-vm, HostHooks, enqueueJob, JobExecutor, node:vm and importModuleDynamically found no hits, so no engine-host contract exists here.",
+          "evaluatedAt": "2026-11-13",
+          "evaluatedAgainst": "sha256-b2:dcbd96d1274205ef",
+          "evaluatedRevision": 3
         },
         {
           "subject": "subsystem-review-doctrine",
@@ -19389,8 +19401,12 @@
           "revision": 3,
           "changedAt": "2026-10-22",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "src/components/modules/core-engine/sub_loot/metrics/lootMetricsView.ts:2 The metrics context is a pure read model plus dashboard components with no embedded runtime; a search of sub_loot for QuickJS, isolated-vm, HostHooks, enqueueJob, JobExecutor, node:vm and importModuleDynamically found no hits.",
+          "evaluatedAt": "2026-11-13",
+          "evaluatedAgainst": "sha256-b2:dcbd96d1274205ef",
+          "evaluatedRevision": 3
         },
         {
           "subject": "eval-harness",
@@ -19573,8 +19589,12 @@
           "revision": 3,
           "changedAt": "2026-10-22",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "src/components/modules/core-engine/sub_loot/simulation/lootSimEngine.ts:2 Here 'engine' means a pure seeded Monte-Carlo function, not an embedded language runtime; a case-insensitive search of sub_loot for QuickJS, isolated-vm, HostHooks, enqueueJob, JobExecutor, node:vm and importModuleDynamically found no hits, so the subject's precondition does not hold.",
+          "evaluatedAt": "2026-11-13",
+          "evaluatedAgainst": "sha256-b2:dcbd96d1274205ef",
+          "evaluatedRevision": 3
         },
         {
           "subject": "arpg-systems-canon",
