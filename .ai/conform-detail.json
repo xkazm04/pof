@@ -26763,6 +26763,97 @@
         "at": "2026-11-14T22:32:27.401960+00:00",
         "reason": "reviewer (sonnet): The claim that designers author the specs and no agent writes them is contradicted: the 'draft-ability-spec' task (cli-task-handlers.ts:862) has an agent POST drafted effects and tagRules to /api/ability-spec, which then loads into this store, and the grep over src/stores only checked the store dire"
       }
+    },
+    "3aa2c4eb-2fdb-4429-b2f1-611fa0626af5/native-shell-integration": {
+      "context": "coach-and-guidance",
+      "subject": "native-shell-integration",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:39:19.608Z",
+      "techniques": [
+        {
+          "technique": "native-owned-stream",
+          "verdict": "not-applicable",
+          "evidence": "src/components/layout-lab/RefreshFromServer.tsx:26 Freshness comes from an explicit user-requested fetch inside the document. No stream or native owner exists to move it to."
+        }
+      ],
+      "withdrawn": {
+        "worker": "09fb9faa-9123-44b8-aa6d-b86d596c9d4a",
+        "state": "not-applicable",
+        "at": "2026-11-14T22:40:54.773380+00:00",
+        "reason": "reviewer (sonnet): Lines 13 and 26 of RefreshFromServer.tsx are an interface comment and a doc comment about the no-poll design. Neither shows an HTTP GET or the absence of a native shell, and the component only receives an onRefresh callback, so the anchor is incidental."
+      }
+    },
+    "7e5113c1-2957-49ad-aeee-6f7effe35dce/native-shell-integration": {
+      "context": "app-navigation",
+      "subject": "native-shell-integration",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:39:19.608Z",
+      "techniques": [
+        {
+          "technique": "host-forwarded-key-contract",
+          "verdict": "not-applicable",
+          "evidence": "src/app/layout.tsx:42 Keyboard shortcuts run on the browser's own document events. No native wrapper forwards hardware keys."
+        }
+      ],
+      "withdrawn": {
+        "worker": "09fb9faa-9123-44b8-aa6d-b86d596c9d4a",
+        "state": "not-applicable",
+        "at": "2026-11-14T22:40:54.865411+00:00",
+        "reason": "reviewer (sonnet): layout.tsx:41-42 is the body className and AppMotionProvider, which does not show the absence of a native shell. The technique's claim that shortcuts run on browser document events could not be confirmed: grep found no addEventListener in useKeyboardShortcuts.ts."
+      }
+    },
+    "2a121327-c14c-4339-910d-61bfd6ec3a00/native-shell-integration": {
+      "context": "blueprint-transpiler-game-systems",
+      "subject": "native-shell-integration",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:39:19.608Z",
+      "worker": "09fb9faa-9123-44b8-aa6d-b86d596c9d4a",
+      "techniques": [
+        {
+          "technique": "native-side-owns-the-target-set",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/game-systems/blueprint-transpiler/BlueprintTranspilerView/WriteToProjectButton.tsx:212 The client sends a projectPath to a server route. That is a web-server trust question (path guarding), not a native-shell IPC command."
+        }
+      ]
+    },
+    "a40f685e-6d5d-4fce-86a0-22e1d37f95d2/native-shell-integration": {
+      "context": "database-layer",
+      "subject": "native-shell-integration",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:39:19.608Z",
+      "worker": "09fb9faa-9123-44b8-aa6d-b86d596c9d4a",
+      "techniques": [
+        {
+          "technique": "capability-presence-contract",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/db.ts:44 A single server-side connection, the same on every host. There is no per-host capability matrix to declare."
+        }
+      ]
+    },
+    "fd7a2f11-0208-4ec9-9abc-192a14a0171b/native-shell-integration": {
+      "context": "ue5-asset-generation-hooks",
+      "subject": "native-shell-integration",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:39:19.608Z",
+      "worker": "09fb9faa-9123-44b8-aa6d-b86d596c9d4a",
+      "techniques": [
+        {
+          "technique": "native-owned-stream",
+          "verdict": "not-applicable",
+          "evidence": "src/hooks/useUE5Connection.ts:12 The server-owned socket fans out to the view over SSE. It is the same shape the technique asks for, but there is no native wrapper."
+        }
+      ],
+      "registryProposal": "native-owned-stream's ownership-relocation rule (the stream belongs to the process the host does not throttle, and the view is a pure renderer) clearly also fits web apps whose server process owns a long-lived socket and fans it out over SSE. The golden path's precondition (a native wrapper) excludes this case, so the rule may deserve a home in realtime-events or client-architecture too."
     }
   }
 }

@@ -1,0 +1,158 @@
+{
+  "schema": "conform-run/1",
+  "worker": "09fb9faa-9123-44b8-aa6d-b86d596c9d4a",
+  "subject": "native-shell-integration",
+  "evaluatedAt": "2026-11-14T22:39:19.608914+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [
+    {
+      "context": "blueprint-transpiler-game-systems",
+      "subject": "native-shell-integration",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evidence": "src/components/modules/game-systems/blueprint-transpiler/BlueprintTranspilerView/WriteToProjectButton.tsx:209 Writing to the project goes through an HTTP route on the Next.js server, not through a native-shell command, and a search for Tauri/Electron terms found no hits, so the native-side target-set rule has no native side to bind here.",
+      "techniques": [
+        {
+          "technique": "native-side-owns-the-target-set",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/game-systems/blueprint-transpiler/BlueprintTranspilerView/WriteToProjectButton.tsx:212 The client sends a projectPath to a server route. That is a web-server trust question (path guarding), not a native-shell IPC command."
+        }
+      ],
+      "absenceTerms": [
+        "@tauri-apps",
+        "BrowserWindow",
+        "__TAURI__",
+        "setIgnoreCursorEvents",
+        "electron-builder"
+      ]
+    },
+    {
+      "context": "database-layer",
+      "subject": "native-shell-integration",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evidence": "next.config.ts:15 SQLite access is kept to the Node server bundle of a web app rather than a native desktop wrapper, and a repo-wide search for native-shell terms found nothing, so none of this subject's host-capability rules apply to the data layer.",
+      "techniques": [
+        {
+          "technique": "capability-presence-contract",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/db.ts:44 A single server-side connection, the same on every host. There is no per-host capability matrix to declare."
+        }
+      ],
+      "absenceTerms": [
+        "@tauri-apps",
+        "BrowserWindow",
+        "__TAURI__",
+        "setIgnoreCursorEvents",
+        "electron-builder"
+      ]
+    },
+    {
+      "context": "ue5-asset-generation-hooks",
+      "subject": "native-shell-integration",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evidence": "src/hooks/useUE5Connection.ts:6 The long-lived UE5 socket is owned by the Next.js server, and the browser hook only renders SSE frames. That resembles native-owned-stream, but the owner is a web server rather than a native shell process, and a repo-wide search for shell-framework terms found no hits, so the subject's precondition does not hold.",
+      "techniques": [
+        {
+          "technique": "native-owned-stream",
+          "verdict": "not-applicable",
+          "evidence": "src/hooks/useUE5Connection.ts:12 The server-owned socket fans out to the view over SSE. It is the same shape the technique asks for, but there is no native wrapper."
+        }
+      ],
+      "absenceTerms": [
+        "@tauri-apps",
+        "BrowserWindow",
+        "__TAURI__",
+        "setIgnoreCursorEvents",
+        "electron-builder"
+      ],
+      "registryProposal": "native-owned-stream's ownership-relocation rule (the stream belongs to the process the host does not throttle, and the view is a pure renderer) clearly also fits web apps whose server process owns a long-lived socket and fans it out over SSE. The golden path's precondition (a native wrapper) excludes this case, so the rule may deserve a home in realtime-events or client-architecture too."
+    }
+  ],
+  "declined": [
+    {
+      "subject": "native-shell-integration",
+      "context": "coach-and-guidance",
+      "reason": "withdrawn after review: reviewer (sonnet): Lines 13 and 26 of RefreshFromServer.tsx are an interface comment and a doc comment about the no-poll design. Neither shows an HTTP GET or the absence of a native shell, and the component only receives an onRefresh callback, so the anchor is incidental."
+    },
+    {
+      "subject": "native-shell-integration",
+      "context": "app-navigation",
+      "reason": "withdrawn after review: reviewer (sonnet): layout.tsx:41-42 is the body className and AppMotionProvider, which does not show the absence of a native shell. The technique's claim that shortcuts run on browser document events could not be confirmed: grep found no addEventListener in useKeyboardShortcuts.ts."
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-11-14T22:39:19.608914+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "native-shell-integration"
+      ],
+      "techniques": [
+        "native-owned-stream"
+      ],
+      "deviations": 0,
+      "context": "coach-and-guidance",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-11-14T22:39:19.608914+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "native-shell-integration"
+      ],
+      "techniques": [
+        "host-forwarded-key-contract"
+      ],
+      "deviations": 0,
+      "context": "app-navigation",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-11-14T22:39:19.608914+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "native-shell-integration"
+      ],
+      "techniques": [
+        "native-side-owns-the-target-set"
+      ],
+      "deviations": 0,
+      "context": "blueprint-transpiler-game-systems",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-11-14T22:39:19.608914+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "native-shell-integration"
+      ],
+      "techniques": [
+        "capability-presence-contract"
+      ],
+      "deviations": 0,
+      "context": "database-layer",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-11-14T22:39:19.608914+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "native-shell-integration"
+      ],
+      "techniques": [
+        "native-owned-stream"
+      ],
+      "deviations": 0,
+      "context": "ue5-asset-generation-hooks",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}

@@ -4439,8 +4439,8 @@
           "revision": 5,
           "changedAt": "2026-10-23",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "priorNotApplicable": 5,
+          "state": "unknown"
         },
         {
           "subject": "page-load-pipeline",
@@ -7332,8 +7332,12 @@
           "revision": 5,
           "changedAt": "2026-10-23",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "src/components/modules/game-systems/blueprint-transpiler/BlueprintTranspilerView/WriteToProjectButton.tsx:209 Writing to the project goes through an HTTP route on the Next.js server, not through a native-shell command, and a search for Tauri/Electron terms found no hits, so the native-side target-set rule has no native side to bind here.",
+          "evaluatedAt": "2026-11-14",
+          "evaluatedAgainst": "sha256-b2:838495bb60a986c6",
+          "evaluatedRevision": 6
         },
         {
           "subject": "llm-dialogue-quality-control",
@@ -11262,8 +11266,8 @@
           "revision": 5,
           "changedAt": "2026-10-23",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "priorNotApplicable": 5,
+          "state": "unknown"
         },
         {
           "subject": "agent-instruction-files",
@@ -13684,8 +13688,12 @@
           "revision": 5,
           "changedAt": "2026-10-23",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "next.config.ts:15 SQLite access is kept to the Node server bundle of a web app rather than a native desktop wrapper, and a repo-wide search for native-shell terms found nothing, so none of this subject's host-capability rules apply to the data layer.",
+          "evaluatedAt": "2026-11-14",
+          "evaluatedAgainst": "sha256-b2:838495bb60a986c6",
+          "evaluatedRevision": 6
         },
         {
           "subject": "voice-io",
@@ -26394,8 +26402,12 @@
           "revision": 5,
           "changedAt": "2026-10-23",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "src/hooks/useUE5Connection.ts:6 The long-lived UE5 socket is owned by the Next.js server, and the browser hook only renders SSE frames. That resembles native-owned-stream, but the owner is a web server rather than a native shell process, and a repo-wide search for shell-framework terms found no hits, so the subject's precondition does not hold.",
+          "evaluatedAt": "2026-11-14",
+          "evaluatedAgainst": "sha256-b2:838495bb60a986c6",
+          "evaluatedRevision": 6
         },
         {
           "subject": "generative-artifact-gating",
