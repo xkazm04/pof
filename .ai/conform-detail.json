@@ -25821,13 +25821,13 @@
       "bundle": "software-engineering",
       "state": "unknown",
       "evaluatedAt": "2026-11-14",
-      "evaluatedTs": "2026-11-14T22:18:04.461Z",
+      "evaluatedTs": "2026-11-14T22:31:29.746Z",
       "techniques": [],
       "withdrawn": {
-        "worker": "d7bb36e9-558d-450c-9d59-08ee9e10b85b",
+        "worker": "c399ba4e-755a-46a8-94f0-867cd0509b62",
         "state": "not-applicable",
-        "at": "2026-11-14T22:22:02.854398+00:00",
-        "reason": "reviewer (sonnet): The anchor src/lib/catalog/canon/canonSync.ts is not one of the context's seed*.ts files, so it describes canon-sync rather than the seed data. I also could not confirm the claimed 'recall' hits in lore-parity."
+        "at": "2026-11-14T22:32:27.316055+00:00",
+        "reason": "reviewer (sonnet): The anchor (canonContext.ts:10) is a doc comment on a prompt renderer in src/lib/catalog/canon/, not one of the listed seed-*.ts context files, so I could not confirm it belongs to this context, and the line does not itself show that agent memory is absent."
       }
     },
     "df3ac63a-e374-4e40-9f8c-abd0d4f87187/agent-memory": {
@@ -26733,16 +26733,11 @@
       "context": "topbar-and-activity",
       "subject": "agent-memory",
       "bundle": "software-engineering",
-      "state": "unknown",
+      "state": "not-applicable",
       "evaluatedAt": "2026-11-14",
-      "evaluatedTs": "2026-11-14T22:18:04.461Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "d7bb36e9-558d-450c-9d59-08ee9e10b85b",
-        "state": "not-applicable",
-        "at": "2026-11-14T22:22:03.475807+00:00",
-        "reason": "reviewer (sonnet): The anchor src/components/layout/GlobalSearchPanel/recentSelections.ts is outside the context's files (TopBar, ActivityFeedPanel, EventBusDevTools). The claim that it is the only thing this context persists rests on another context's code."
-      }
+      "evaluatedTs": "2026-11-14T22:31:29.746Z",
+      "worker": "c399ba4e-755a-46a8-94f0-867cd0509b62",
+      "techniques": []
     },
     "c83e4533-113e-44e3-b005-bd44b22bf20a/agent-memory": {
       "context": "project-exploration-tools",
@@ -26753,6 +26748,21 @@
       "evaluatedTs": "2026-11-14T22:18:04.461Z",
       "worker": "d7bb36e9-558d-450c-9d59-08ee9e10b85b",
       "techniques": []
+    },
+    "3d2d832f-1c0e-4b17-a464-64f4fd087649/agent-memory": {
+      "context": "ability-design",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:31:29.746Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "c399ba4e-755a-46a8-94f0-867cd0509b62",
+        "state": "not-applicable",
+        "at": "2026-11-14T22:32:27.401960+00:00",
+        "reason": "reviewer (sonnet): The claim that designers author the specs and no agent writes them is contradicted: the 'draft-ability-spec' task (cli-task-handlers.ts:862) has an agent POST drafted effects and tagRules to /api/ability-spec, which then loads into this store, and the grep over src/stores only checked the store dire"
+      }
     }
   }
 }
