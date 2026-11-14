@@ -16399,8 +16399,12 @@
           "revision": 9,
           "changedAt": "2026-09-09",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "src/components/modules/content/ui-hud/HudThemeEditor/ApplyToProjectBar.tsx:48 The only outbound path in these HUD design tools is one CLI session dispatched through the shared useModuleCLI hook, with no plane fronting several upstreams, so none of the techniques' preconditions hold; a search of the HudThemeEditor and InventoryGridDesigner directories for gateway, failover, multi-provider, upstream and provider found 0 files.",
+          "evaluatedAt": "2026-11-14",
+          "evaluatedAgainst": "sha256-b2:f268193750c0a517",
+          "evaluatedRevision": 9
         },
         {
           "subject": "motion",
@@ -17462,8 +17466,12 @@
           "revision": 9,
           "changedAt": "2026-09-09",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "src/lib/catalog/pipelines/items.ts:29 This context is a declarative catalog-pipeline definition with its step UIs and tests, not a request path fronting interchangeable upstreams; its 'upstream' and 'provider' mentions are catalog-link wording (items.ts:33) and labels for generator scripts (itemsSteps.ts:328), and a search of the context's directories for gateway, failover and multi-provider found 0 files.",
+          "evaluatedAt": "2026-11-14",
+          "evaluatedAgainst": "sha256-b2:f268193750c0a517",
+          "evaluatedRevision": 9
         },
         {
           "subject": "retrieval",
@@ -20229,8 +20237,12 @@
           "revision": 9,
           "changedAt": "2026-09-09",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "src/components/modules/content/models/AssetInventory/useAssetInventory.ts:51 The inventory joins one filesystem scan with one UE bridge manifest (lines 51 and 78-81) to reconcile two fixed, non-interchangeable sources, and it routes nothing to alternative upstreams, so the gateway-plane precondition does not hold; a search of src/components/modules/content/models for gateway, failover, multi-provider, upstream and provider found 0 files.",
+          "evaluatedAt": "2026-11-14",
+          "evaluatedAgainst": "sha256-b2:f268193750c0a517",
+          "evaluatedRevision": 9
         },
         {
           "subject": "test-harness",
@@ -21402,8 +21414,12 @@
           "revision": 9,
           "changedAt": "2026-09-09",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "src/lib/catalog/acceptance/judgeBridge.ts:36 The acceptance engine is a pure derivation over persisted artifacts and recorded judge verdicts and makes no upstream calls, so there is no candidate selection, failure attribution or translation layer to judge; a search of src/components/layout-lab and src/lib/catalog/acceptance for gateway, failover and multi-provider found 0 files.",
+          "evaluatedAt": "2026-11-14",
+          "evaluatedAgainst": "sha256-b2:f268193750c0a517",
+          "evaluatedRevision": 9
         }
       ],
       "governance": "governed"
@@ -23131,8 +23147,12 @@
           "revision": 9,
           "changedAt": "2026-09-09",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 5
+          "state": "not-applicable",
+          "priorNotApplicable": 5,
+          "evidence": "src/components/modules/evaluator/AggregateQualityDashboard/index.tsx:60 The dashboards read the app's own routes (/api/feature-matrix/history, /api/evaluator/results, /api/judge-verdicts) through tryApiFetch and front no set of interchangeable upstreams, so there is no candidate tree, failover loop, stream framing or response normalization to judge; a search of both dashboard directories for gateway, failover, multi-provider, upstream and provider found 0 files.",
+          "evaluatedAt": "2026-11-14",
+          "evaluatedAgainst": "sha256-b2:f268193750c0a517",
+          "evaluatedRevision": 9
         },
         {
           "subject": "accumulate-then-aggregate-metrics",

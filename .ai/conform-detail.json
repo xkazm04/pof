@@ -26677,6 +26677,57 @@
           "evidence": "src/components/modules/visual-gen/blender-pipeline/BlenderPipelineView/useScriptExecution.ts:21 The code runs in an out-of-process Blender, so the app exposes no import hook (dispatch.ts:29 posts the code as JSON)."
         }
       ]
+    },
+    "0dc1f270-2a7b-4d86-aaae-abf54b3eae58/multi-provider-gateway-plane": {
+      "context": "project-health-dashboards",
+      "subject": "multi-provider-gateway-plane",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:05:36.788Z",
+      "worker": "eb57dfba-2777-4875-b5b2-00251ab8f6f4",
+      "techniques": []
+    },
+    "dc6bda3e-9219-49b5-bdc5-844f99f5c4c2/multi-provider-gateway-plane": {
+      "context": "models-asset-inventory",
+      "subject": "multi-provider-gateway-plane",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:05:36.788Z",
+      "worker": "eb57dfba-2777-4875-b5b2-00251ab8f6f4",
+      "techniques": [],
+      "registryProposal": "join-breadth-follows-the-wrong-match-cost reads as useful outside a gateway (here a scan-vs-manifest presence join, src/lib/asset-inventory/declared-edges.ts:162, already drops non-/Game entries so they contribute no keys); the technique could be cross-linked from an inventory/reconciliation subject so presence joins that are not gateways can still reach it."
+    },
+    "db5bb171-c9ed-4d1f-9ef5-dab6d67580c1/multi-provider-gateway-plane": {
+      "context": "hud-theme-and-inventory",
+      "subject": "multi-provider-gateway-plane",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:05:36.788Z",
+      "worker": "eb57dfba-2777-4875-b5b2-00251ab8f6f4",
+      "techniques": []
+    },
+    "3f0f619b-52a3-4238-b72a-8df88fd452fd/multi-provider-gateway-plane": {
+      "context": "item-catalog-pipeline",
+      "subject": "multi-provider-gateway-plane",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:05:36.788Z",
+      "worker": "eb57dfba-2777-4875-b5b2-00251ab8f6f4",
+      "techniques": []
+    },
+    "fbf29127-2676-426a-82b7-d0588ca6bd81/multi-provider-gateway-plane": {
+      "context": "pipeline-acceptance-engine",
+      "subject": "multi-provider-gateway-plane",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:05:36.788Z",
+      "worker": "eb57dfba-2777-4875-b5b2-00251ab8f6f4",
+      "techniques": []
     }
   }
 }

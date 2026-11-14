@@ -1,0 +1,134 @@
+{
+ "schema": "conform-run/1",
+ "worker": "eb57dfba-2777-4875-b5b2-00251ab8f6f4",
+ "subject": "multi-provider-gateway-plane",
+ "evaluatedAt": "2026-11-14T22:05:36.788296+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "project-health-dashboards",
+   "subject": "multi-provider-gateway-plane",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/evaluator/AggregateQualityDashboard/index.tsx:60 The dashboards read the app's own routes (/api/feature-matrix/history, /api/evaluator/results, /api/judge-verdicts) through tryApiFetch and front no set of interchangeable upstreams, so there is no candidate tree, failover loop, stream framing or response normalization to judge; a search of both dashboard directories for gateway, failover, multi-provider, upstream and provider found 0 files.",
+   "techniques": [],
+   "absenceTerms": [
+    "gateway",
+    "failover"
+   ]
+  },
+  {
+   "context": "models-asset-inventory",
+   "subject": "multi-provider-gateway-plane",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/content/models/AssetInventory/useAssetInventory.ts:51 The inventory joins one filesystem scan with one UE bridge manifest (lines 51 and 78-81) to reconcile two fixed, non-interchangeable sources, and it routes nothing to alternative upstreams, so the gateway-plane precondition does not hold; a search of src/components/modules/content/models for gateway, failover, multi-provider, upstream and provider found 0 files.",
+   "techniques": [],
+   "absenceTerms": [
+    "gateway",
+    "failover"
+   ],
+   "registryProposal": "join-breadth-follows-the-wrong-match-cost reads as useful outside a gateway (here a scan-vs-manifest presence join, src/lib/asset-inventory/declared-edges.ts:162, already drops non-/Game entries so they contribute no keys); the technique could be cross-linked from an inventory/reconciliation subject so presence joins that are not gateways can still reach it."
+  },
+  {
+   "context": "hud-theme-and-inventory",
+   "subject": "multi-provider-gateway-plane",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/content/ui-hud/HudThemeEditor/ApplyToProjectBar.tsx:48 The only outbound path in these HUD design tools is one CLI session dispatched through the shared useModuleCLI hook, with no plane fronting several upstreams, so none of the techniques' preconditions hold; a search of the HudThemeEditor and InventoryGridDesigner directories for gateway, failover, multi-provider, upstream and provider found 0 files.",
+   "techniques": [],
+   "absenceTerms": [
+    "gateway",
+    "failover"
+   ]
+  },
+  {
+   "context": "item-catalog-pipeline",
+   "subject": "multi-provider-gateway-plane",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/lib/catalog/pipelines/items.ts:29 This context is a declarative catalog-pipeline definition with its step UIs and tests, not a request path fronting interchangeable upstreams; its 'upstream' and 'provider' mentions are catalog-link wording (items.ts:33) and labels for generator scripts (itemsSteps.ts:328), and a search of the context's directories for gateway, failover and multi-provider found 0 files.",
+   "techniques": [],
+   "absenceTerms": [
+    "gateway",
+    "failover"
+   ]
+  },
+  {
+   "context": "pipeline-acceptance-engine",
+   "subject": "multi-provider-gateway-plane",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/lib/catalog/acceptance/judgeBridge.ts:36 The acceptance engine is a pure derivation over persisted artifacts and recorded judge verdicts and makes no upstream calls, so there is no candidate selection, failure attribution or translation layer to judge; a search of src/components/layout-lab and src/lib/catalog/acceptance for gateway, failover and multi-provider found 0 files.",
+   "techniques": [],
+   "absenceTerms": [
+    "gateway",
+    "failover"
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-14T22:05:36.788296+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "multi-provider-gateway-plane"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "project-health-dashboards",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-11-14T22:05:36.788296+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "multi-provider-gateway-plane"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "models-asset-inventory",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-11-14T22:05:36.788296+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "multi-provider-gateway-plane"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "hud-theme-and-inventory",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-11-14T22:05:36.788296+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "multi-provider-gateway-plane"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "item-catalog-pipeline",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-11-14T22:05:36.788296+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "multi-provider-gateway-plane"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "pipeline-acceptance-engine",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
