@@ -26870,6 +26870,47 @@
         }
       ],
       "registryProposal": "native-owned-stream's ownership-relocation rule (the stream belongs to the process the host does not throttle, and the view is a pure renderer) clearly also fits web apps whose server process owns a long-lived socket and fans it out over SSE. The golden path's precondition (a native wrapper) excludes this case, so the rule may deserve a home in realtime-events or client-architecture too."
+    },
+    "6d2b14bf-26c8-4034-95ff-9f87e1f2d85c/browser-credential-boundary": {
+      "context": "catalog-browser-ui",
+      "subject": "browser-credential-boundary",
+      "bundle": "software-engineering",
+      "state": "conformant",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:56:57.514Z",
+      "worker": "722e25f5-b1a5-4383-9e09-21507c7fdcee",
+      "techniques": [
+        {
+          "technique": "server-sealed-client-roundtrip",
+          "verdict": "conformant",
+          "evidence": "src/app/api/pipeline-artifacts/route.ts:41 The client sends `status` in ArtifactUpsertBody, and the server re-derives the verdict rather than trusting it (the technique's own 're-derive' alternative to a seal). The round-tripped engine stamp is checked against the server's own stored record (route.ts:54), and keeping it server-side is also allowed."
+        },
+        {
+          "technique": "broker-proxy-attaches-secret",
+          "verdict": "conformant",
+          "evidence": "src/components/layout-lab/labArtifactClient.ts:136 The privileged dependency (the live-UE gate runner) is reached only through a same-origin route, and the browser sends only catalogId/entityIds with no credential. Only the client half is judged here; the route's header allowlist is off-context."
+        },
+        {
+          "technique": "outbound-fetch-destination-validation",
+          "verdict": "not-applicable",
+          "evidence": "src/components/layout-lab/labArtifactClient.ts:42 Every fetch in the context is a fixed relative path built in code and runs in the browser. No destination arrives as data, which is the technique's own 'fetch happens in the browser' exclusion."
+        },
+        {
+          "technique": "aggregate-view-not-base-table",
+          "verdict": "not-applicable",
+          "evidence": "src/components/layout-lab/labArtifactClient.ts:58 The browser never queries a hosted store with a role key. Aggregates and projections come from server routes over server-side SQLite, so there is no browser grant on a base table to revoke."
+        },
+        {
+          "technique": "omit-the-column-not-the-value",
+          "verdict": "not-applicable",
+          "evidence": "src/components/layout-lab/labArtifactClient.ts:7 This is a type-only import. The DB is server-side, and no table here is readable by a public role (regime one never applies)."
+        },
+        {
+          "technique": "default-deny-plus-defaulted-owner",
+          "verdict": "not-applicable",
+          "evidence": "src/components/layout-lab/CatalogTree.tsx:77 Writes and deletes go through server handlers, not row policies on a browser-reachable store. The 'your code is the only client' exclusion holds."
+        }
+      ]
     }
   }
 }

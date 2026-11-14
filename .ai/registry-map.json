@@ -8306,7 +8306,11 @@
           "revision": 4,
           "changedAt": "2026-10-27",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "conformant",
+          "evidence": "src/components/layout-lab/labArtifactClient.ts:91 The lab homepage holds no credential for any dependency: every read and write goes through a relative same-origin /api route with no key, token or env value in the bundle. The status/tier it submits with a produced artifact is discarded and re-graded on the server, so the browser is a courier and never the judge.",
+          "evaluatedAt": "2026-11-14",
+          "evaluatedAgainst": "sha256-b2:8c4e4cc37445b46c",
+          "evaluatedRevision": 4
         },
         {
           "subject": "quality-gates",
