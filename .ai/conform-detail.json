@@ -25952,16 +25952,42 @@
       "context": "models-asset-inventory",
       "subject": "asset-class-poly-budgeting",
       "bundle": "game-production",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-11",
-      "evaluatedTs": "2026-11-11T22:11:55.438Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "cb940f8e-f658-48f6-b248-a031ee99086d",
-        "state": "not-applicable",
-        "at": "2026-11-11T22:13:03.433031+00:00",
-        "reason": "reviewer (sonnet): The anchor types.ts:4 is a sort-key type line that does not itself show the precondition is absent, and the context also contains AssetPipelineDiagram.tsx with 'Mesh / Nanite' and 'LOD' stages whose prompts come from module-registry and were not searched, so the claim that no geometry budget is comm"
-      }
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:51:29.709Z",
+      "worker": "044d0aa9-2358-472b-bdc2-c543bab9d7de",
+      "techniques": [
+        {
+          "technique": "provider-face-limit-conversion",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/models/AssetInventory/useAssetInventory.ts:51 The only outbound request is a filesystem scan. No generative provider adapter or face-limit parameter is sent from this context."
+        },
+        {
+          "technique": "class-ceiling-vs-requested-budget",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/models/AssetInventory/useAssetInventory.ts:135 Assets are only sorted and filtered by file size, type and date. No delivered-vs-requested or class-ceiling geometry gate exists here."
+        },
+        {
+          "technique": "triangles-as-the-authored-unit",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/models/AssetPipelineDiagram.tsx:48 The LOD stage is a pointer to the module-registry checklist item mod-2 that launches a CLI prompt. This context defines no budget field and no unit."
+        },
+        {
+          "technique": "budget-shapes-output-not-just-caps",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/models/AssetInventory/AssetCard.tsx:112 No per-asset budget is chosen or requested here."
+        },
+        {
+          "technique": "part-split-budget-division",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/models/AssetInventory/useAssetInventory.ts:51 No part-split generation happens here."
+        },
+        {
+          "technique": "quad-trap-detection",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/models/AssetInventory/useAssetInventory.ts:135 No triangle or face count is measured here, so there is no overrun ratio to attribute."
+        }
+      ]
     },
     "751dfa55-3107-450b-a1f0-eb79dc263fcd/background-jobs": {
       "context": "build-quality-monitoring",

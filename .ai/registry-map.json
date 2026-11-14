@@ -20327,7 +20327,11 @@
           "revision": 3,
           "changedAt": "2026-10-25",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/content/models/AssetInventory/AssetCard.tsx:112 This context lists files already in the UE Content folder. Each card's only size metric is file bytes, and nothing here commissions, budgets or grades geometry: a case-insensitive grep of src/components/modules/content/models for budget, triangle, face_limit/faceLimit, polycount and quad found 0 hits, and the only geometry word is the 'LOD' subtitle on a checklist stage.",
+          "evaluatedAt": "2026-11-14",
+          "evaluatedAgainst": "sha256-b2:fc75444ee7981874",
+          "evaluatedRevision": 3
         },
         {
           "subject": "mcp-tools",
