@@ -25820,14 +25820,14 @@
       "subject": "agent-memory",
       "bundle": "software-engineering",
       "state": "unknown",
-      "evaluatedAt": "2026-11-10",
-      "evaluatedTs": "2026-11-10T22:37:51.731Z",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:18:04.461Z",
       "techniques": [],
       "withdrawn": {
-        "worker": "55374e30-81b9-43ef-a65a-dfe3577e848d",
+        "worker": "d7bb36e9-558d-450c-9d59-08ee9e10b85b",
         "state": "not-applicable",
-        "at": "2026-11-10T22:38:50.883023+00:00",
-        "reason": "reviewer (sonnet): seed.ts opens by saying `seededEntities` returns the union of code seeds and persisted `catalog_entities` DB rows (user-created drafts), so 'static, version-controlled seeds, nothing persisted' is contradicted at the anchor. The anchor is a header comment, not a line showing agent memory is absent."
+        "at": "2026-11-14T22:22:02.854398+00:00",
+        "reason": "reviewer (sonnet): The anchor src/lib/catalog/canon/canonSync.ts is not one of the context's seed*.ts files, so it describes canon-sync rather than the seed data. I also could not confirm the claimed 'recall' hits in lore-parity."
       }
     },
     "df3ac63a-e374-4e40-9f8c-abd0d4f87187/agent-memory": {
@@ -26727,6 +26727,31 @@
       "evaluatedAt": "2026-11-14",
       "evaluatedTs": "2026-11-14T22:05:36.788Z",
       "worker": "eb57dfba-2777-4875-b5b2-00251ab8f6f4",
+      "techniques": []
+    },
+    "8bf35604-2492-4c16-bca5-1c3b2787bd76/agent-memory": {
+      "context": "topbar-and-activity",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:18:04.461Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "d7bb36e9-558d-450c-9d59-08ee9e10b85b",
+        "state": "not-applicable",
+        "at": "2026-11-14T22:22:03.475807+00:00",
+        "reason": "reviewer (sonnet): The anchor src/components/layout/GlobalSearchPanel/recentSelections.ts is outside the context's files (TopBar, ActivityFeedPanel, EventBusDevTools). The claim that it is the only thing this context persists rests on another context's code."
+      }
+    },
+    "c83e4533-113e-44e3-b005-bd44b22bf20a/agent-memory": {
+      "context": "project-exploration-tools",
+      "subject": "agent-memory",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-14",
+      "evaluatedTs": "2026-11-14T22:18:04.461Z",
+      "worker": "d7bb36e9-558d-450c-9d59-08ee9e10b85b",
       "techniques": []
     }
   }

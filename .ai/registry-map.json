@@ -22919,8 +22919,12 @@
           "revision": 52,
           "changedAt": "2026-10-25",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 4
+          "state": "not-applicable",
+          "priorNotApplicable": 4,
+          "evidence": "src/components/modules/project-setup/PathBrowser/usePathBrowser.ts:20 PathBrowser and BlueprintInspector keep only component-local browsing state and fetch Blueprint metadata from the bridge. Nothing is remembered for an agent. Searching src/components/modules/project-setup for memory/memories/recall/episodic/consolidat found nothing.",
+          "evaluatedAt": "2026-11-14",
+          "evaluatedAgainst": "sha256-b2:2b62b4004acc600d",
+          "evaluatedRevision": 53
         },
         {
           "subject": "supply-chain",
@@ -26212,8 +26216,8 @@
           "revision": 52,
           "changedAt": "2026-10-25",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 4
+          "priorNotApplicable": 4,
+          "state": "unknown"
         }
       ],
       "governance": "governed"
