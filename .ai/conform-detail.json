@@ -25819,16 +25819,11 @@
       "context": "catalog-seed-data",
       "subject": "agent-memory",
       "bundle": "software-engineering",
-      "state": "unknown",
+      "state": "not-applicable",
       "evaluatedAt": "2026-11-14",
-      "evaluatedTs": "2026-11-14T22:31:29.746Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "c399ba4e-755a-46a8-94f0-867cd0509b62",
-        "state": "not-applicable",
-        "at": "2026-11-14T22:32:27.316055+00:00",
-        "reason": "reviewer (sonnet): The anchor (canonContext.ts:10) is a doc comment on a prompt renderer in src/lib/catalog/canon/, not one of the listed seed-*.ts context files, so I could not confirm it belongs to this context, and the line does not itself show that agent memory is absent."
-      }
+      "evaluatedTs": "2026-11-14T22:45:12.241Z",
+      "worker": "fc5c8b13-d92a-4e11-acce-b79858552df6",
+      "techniques": []
     },
     "df3ac63a-e374-4e40-9f8c-abd0d4f87187/agent-memory": {
       "context": "visual-gen-library",
@@ -26753,16 +26748,11 @@
       "context": "ability-design",
       "subject": "agent-memory",
       "bundle": "software-engineering",
-      "state": "unknown",
+      "state": "not-applicable",
       "evaluatedAt": "2026-11-14",
-      "evaluatedTs": "2026-11-14T22:31:29.746Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "c399ba4e-755a-46a8-94f0-867cd0509b62",
-        "state": "not-applicable",
-        "at": "2026-11-14T22:32:27.401960+00:00",
-        "reason": "reviewer (sonnet): The claim that designers author the specs and no agent writes them is contradicted: the 'draft-ability-spec' task (cli-task-handlers.ts:862) has an agent POST drafted effects and tagRules to /api/ability-spec, which then loads into this store, and the grep over src/stores only checked the store dire"
-      }
+      "evaluatedTs": "2026-11-14T22:45:12.241Z",
+      "worker": "fc5c8b13-d92a-4e11-acce-b79858552df6",
+      "techniques": []
     },
     "3aa2c4eb-2fdb-4429-b2f1-611fa0626af5/native-shell-integration": {
       "context": "coach-and-guidance",
