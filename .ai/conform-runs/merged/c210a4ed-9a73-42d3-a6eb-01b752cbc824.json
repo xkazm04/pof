@@ -1,0 +1,40 @@
+{
+  "schema": "conform-run/1",
+  "worker": "c210a4ed-9a73-42d3-a6eb-01b752cbc824",
+  "subject": "client-state",
+  "evaluatedAt": "2026-11-15T22:04:50.625411+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [],
+  "declined": [
+    {
+      "subject": "client-state",
+      "context": "module-topology-graph",
+      "reason": "withdrawn after review: reviewer (sonnet): Four of the five anchors, and the claims resting on them, are in CrossModuleOverlapPanel/index.tsx, which is not one of this context's files (DependencyGraph/* and NexusView/*), so the cancelled flag, reloadKey and invalidateFeatureData() claims describe a different context."
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-11-15T22:04:50.625411+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "client-state"
+      ],
+      "techniques": [
+        "async-race-guards",
+        "effect-identity-and-latched-callbacks",
+        "invalidation-strategy",
+        "optimistic-write-path",
+        "persistence-and-migration",
+        "rehydration-narrowing",
+        "singleton-lifecycle",
+        "status-fsms",
+        "store-slicing"
+      ],
+      "deviations": 0,
+      "context": "module-topology-graph",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}

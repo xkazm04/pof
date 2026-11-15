@@ -18404,55 +18404,66 @@
       "subject": "client-state",
       "bundle": "software-engineering",
       "state": "unknown",
-      "evaluatedAt": "2026-10-28",
-      "evaluatedTs": "2026-10-28T22:10:33.728Z",
+      "evaluatedAt": "2026-11-15",
+      "evaluatedTs": "2026-11-15T22:04:50.625Z",
       "techniques": [
-        {
-          "technique": "status-fsms",
-          "verdict": "deviation",
-          "evidence": "src/components/modules/evaluator/FeatureConstellation/index.tsx:64 Any refresh blanks the held layout. CrossModuleOverlapPanel does the same thing in reanalyze (`setSource({ state: 'loading' })`, line 67), which drops the held report. On the conformant side, SourceState is an explicit loading/ready/failed union and failure keeps its error."
-        },
         {
           "technique": "async-race-guards",
           "verdict": "conformant",
-          "evidence": "src/components/modules/evaluator/NexusView/useNexusSignals.ts:30 In-flight dedup keyed by the full URL (all arguments, including the project), and results are stored per URL, so an out-of-order response cannot overwrite another question's answer. The overlap panel also uses a per-effect cancelled flag (line 62)."
-        },
-        {
-          "technique": "invalidation-strategy",
-          "verdict": "conformant",
-          "evidence": "src/components/modules/evaluator/CrossModuleOverlapPanel/index.tsx:77 Write-through on the client's own confirmed mutation: a landed review invalidates both feature-matrix caches. It only fires when the callback status is 'confirmed'."
+          "evidence": "src/components/modules/evaluator/CrossModuleOverlapPanel/index.tsx:76 A superseded overlap load is inert: the effect's cleanup sets cancelled, so a late response cannot overwrite a newer reanalyze; NexusView's useSource also keys settled results by URL and dedups in-flight URLs."
         },
         {
           "technique": "effect-identity-and-latched-callbacks",
           "verdict": "conformant",
-          "evidence": "src/components/modules/evaluator/CrossModuleOverlapPanel/index.tsx:64 The load effect's identity is only the reload token. The review target is latched in a ref (`reviewing`) and onComplete is a stable useCallback([]), so no caller callback restarts the effect."
+          "evidence": "src/components/modules/evaluator/CrossModuleOverlapPanel/index.tsx:78 The load effect's identity is only the reload address (reloadKey). No caller callback or state it writes is in the list, so writing source does not restart it."
+        },
+        {
+          "technique": "invalidation-strategy",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/evaluator/CrossModuleOverlapPanel/index.tsx:91 A confirmed review landing triggers invalidation of the shared status cache that every status reader shares. There is no timer poll in the context."
+        },
+        {
+          "technique": "optimistic-write-path",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/CrossModuleOverlapPanel/index.tsx:90 Nothing is painted before the authority agrees. Mutations (twin review, plan build) only change visible state after a confirmed callback, so there is no optimistic path to guard."
+        },
+        {
+          "technique": "status-fsms",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/evaluator/CrossModuleOverlapPanel/index.tsx:52 Status is one enumerated value (loading/ready/failed) and failure carries its error. NexusView overlay sources use the same SourceState. The shared useFeatureStatuses hook (outside this context) exposes isLoading/loaded/failed booleans that these views combine."
         },
         {
           "technique": "store-slicing",
           "verdict": "conformant",
-          "evidence": "src/components/modules/evaluator/DependencyGraph/useDependencyGraph.ts:42 Ephemeral view state (selection, hover, zoom, preview) stays in local useState and does not get a store slice. The one store read is a narrow selector (useNexusView.ts:28 `useModuleStore((s) => s.checklistProgress)`)."
-        },
-        {
-          "technique": "observed-read-subscription",
-          "verdict": "not-applicable",
-          "evidence": "src/components/modules/evaluator/NexusView/useNexusView.ts:28 Subscriptions are declared selectors. No inferred or proxy-tracked subscription mechanism is used in this context."
+          "evidence": "src/components/modules/evaluator/NexusView/useNexusView.ts:34 The view subscribes to a narrow store projection rather than the whole store. View-local selection, hover, zoom and layers stay in component state, not in store slices."
         },
         {
           "technique": "persistence-and-migration",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/evaluator/NexusView/useNexusView.ts:24 View state lives only in memory. A grep of the context files found no persist or localStorage; the one 'persisted' hit is a comment about DB scans."
+          "evidence": "src/components/modules/evaluator/DependencyGraph/useDependencyGraph.ts:45 The context keeps all its own state view-local and unpersisted. A grep for persist/localStorage/sessionStorage across the context's files found no client persistence."
         },
         {
           "technique": "rehydration-narrowing",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/evaluator/NexusView/useNexusView.ts:24 The layer filter mode is initialised from defaults each time and never rehydrated, so nothing restored can widen it."
+          "evidence": "src/components/modules/evaluator/NexusView/useNexusView.ts:30 The layer filter mode starts from an in-code default on every mount. It is never rehydrated, so there is no persisted mode that could widen."
+        },
+        {
+          "technique": "singleton-lifecycle",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/DependencyGraph/useDependencyGraph.ts:15 The context's only module-scoped value is an immutable empty-set constant. No live buffer, connection or timer registry exists at module scope here (the shared status cache's generation counter lives in src/hooks/useFeatureStatuses.ts, outside this context)."
+        },
+        {
+          "technique": "observed-read-subscription",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/NexusView/useNexusView.ts:28 Subscriptions are declared selectors. No inferred or proxy-tracked subscription mechanism is used in this context.",
+          "carriedFrom": "2026-10-28"
         }
       ],
       "withdrawn": {
-        "worker": "e7f0e87c-6761-426a-8402-5de6cd1611fd",
-        "state": "deviation",
-        "at": "2026-10-28T22:15:04.736924+00:00",
-        "reason": "reviewer (sonnet): The deviation anchors in FeatureConstellation/index.tsx and CrossModuleOverlapPanel/index.tsx, and neither file is in module-topology-graph (registry-map.json lists only DependencyGraph/* and NexusView/* paths), so the verdict is about other contexts' code."
+        "worker": "c210a4ed-9a73-42d3-a6eb-01b752cbc824",
+        "state": "conformant",
+        "at": "2026-11-15T22:05:14.054973+00:00",
+        "reason": "reviewer (sonnet): Four of the five anchors, and the claims resting on them, are in CrossModuleOverlapPanel/index.tsx, which is not one of this context's files (DependencyGraph/* and NexusView/*), so the cancelled flag, reloadKey and invalidateFeatureData() claims describe a different context."
       }
     },
     "053712f7-2f1c-480e-823a-008c73ffb6ae/ending-first-narrative-structure": {
