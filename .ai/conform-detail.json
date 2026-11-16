@@ -26922,6 +26922,32 @@
           "evidence": "src/components/layout-lab/CatalogTree.tsx:77 Writes and deletes go through server handlers, not row policies on a browser-reachable store. The 'your code is the only client' exclusion holds."
         }
       ]
+    },
+    "2fb73390-0315-4551-953a-09c67b495733/cross-runtime-rules-conformance": {
+      "context": "visual-gen-rigging-conformance",
+      "subject": "cross-runtime-rules-conformance",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-16",
+      "evaluatedTs": "2026-11-16T22:01:08.181Z",
+      "worker": "e9993aa4-af60-4a23-817a-af9526bd6033",
+      "techniques": [
+        {
+          "technique": "pinned-rules-data-across-runtimes",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/visual-gen/rig-presets.ts:2 These presets are skeleton naming and IK-chain descriptors for rigging assets. They are not rules tables that a reference runtime and a port both load."
+        },
+        {
+          "technique": "declared-numeric-tolerance",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/visual-gen/rig-gate.ts:346 The only tolerance in the context belongs to a check inside one runtime (the skin-weight sum of a glTF rig). It is not an equality bound between two runtimes."
+        },
+        {
+          "technique": "golden-trace-conformance-vectors",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/visual-gen/metahuman-conform.ts:2 The MetaHuman conform step runs only in the UE editor and transforms an asset. There is no reference trace for a port to replay."
+        }
+      ]
     }
   }
 }

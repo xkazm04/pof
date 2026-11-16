@@ -29279,7 +29279,11 @@
           "revision": 3,
           "changedAt": "2026-10-21",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/lib/visual-gen/bone-conform.ts:2 In this context, 'conform' means fitting a generated asset to a target (bone-name maps, MetaHuman body fit, a Chaos Cloth graph built through UE editor Python, routing a mesh to the finish step). No game rules are computed by both a reference simulation and a shipped engine port, so the subject's precondition does not hold. A search of src/lib/visual-gen for 'golden trace', 'replayer', 'cross-runtime', 'two runtimes' and 'conformance vector' found no hits.",
+          "evaluatedAt": "2026-11-16",
+          "evaluatedAgainst": "sha256-b2:d3f37f0cc44ed59e",
+          "evaluatedRevision": 3
         }
       ],
       "governance": "governed"
