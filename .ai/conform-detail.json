@@ -13588,19 +13588,18 @@
       "subject": "design-canon-as-executable-law",
       "bundle": "game-production",
       "state": "unknown",
-      "evaluatedAt": "2026-10-29",
-      "evaluatedTs": "2026-10-29T22:08:17.181Z",
+      "evaluatedAt": "2026-11-18",
+      "evaluatedTs": "2026-11-18T22:03:19.208Z",
       "techniques": [
         {
           "technique": "canon-as-single-source-of-thresholds",
           "verdict": "deviation",
-          "evidence": "src/lib/catalog/canon/canon-seed.ts:58 The ±15% faucet/sink band is restated here and also lives in proj-economy (line 22, 'balanced within ±15%'). The technique says a threshold appears exactly once. The tier-≈100 power budget is likewise restated in arpg-item-rarity (line 41) next to proj-balance (line 18). Done right: bodies hold numbers with units, and ProjectRule has no machine-readable threshold sidecar field."
+          "evidence": "src/lib/catalog/canon/canonSync.ts:16 Two live copies of each rule: the DB row cited by prompts and the code seed parsed by checkers. A divergent operator edit is a no-finding verdict, not a build break. Separately, vendor-laws (canon-seed.ts:34) and faction-rep-model (canon-seed.ts:62) both state the 'linear 0–20%' discount, each citing the other, so the number has no single owning rule."
         },
         {
           "technique": "archetype-aware-envelopes",
-          "verdict": "deviation",
-          "evidence": "src/lib/catalog/acceptance/invariants.ts:242 Declared kinds select distinct envelopes, but an unknown kind fails instead of returning not-measured as the technique requires.",
-          "carriedFrom": "2026-10-19"
+          "verdict": "conformant",
+          "evidence": "src/lib/catalog/canon/canon-seed.ts:49 One rule names each kind with its own governing axis: DoTs get magnitude over duration, control effects get a cap or a duration ceiling, and every effect must declare a stacking mode. That splits the envelope by kind instead of using one band. Gap: freeze/stun states no immunity window, which the technique lists as part of a control envelope. Checker-side dispatch on the declared kind lives outside this context."
         },
         {
           "technique": "parse-thresholds-from-prose",
@@ -13621,12 +13620,12 @@
           "carriedFrom": "2026-10-19"
         }
       ],
-      "registryProposal": "The standard does not say whether one number stated in two rule bodies of the same canon is drift or a sanctioned cross-reference. Suggested decision rule: restate by citing the rule id, never by copying the number.",
+      "registryProposal": "The standard assumes one storage location for the canon. It does not cover a canon that is seeded from code into an operator-editable store, where prompts read the store and checkers read the seed. The golden path should name the source-versus-store split as a variant of the parallel bible, and say that an operator edit to a rule a checker parses must either re-point the checkers or surface as a finding.",
       "withdrawn": {
-        "worker": "e34b86c2-f9ac-44f7-b7c2-90960413f163",
+        "worker": "5f436217-799d-4d41-8500-b5296a03619e",
         "state": "deviation",
-        "at": "2026-10-29T22:09:27.940009+00:00",
-        "reason": "reviewer (sonnet): The quoted lines are in canon/canon-seed.ts, which is not one of the context's files (the seed*.ts files), and none of those files import or call it, so the verdict is about the canon corpus, a different context."
+        "at": "2026-11-18T22:03:42.883808+00:00",
+        "reason": "reviewer (sonnet): The quoted lines are accurate, but the verdict is about canon/canonSync.ts, canon/canon-seed.ts and acceptance/invariants.ts. None of those are in the catalog-seed-data context's files (the seed-*.ts and seed.ts files), and none of those seed files import canon-seed or canonSync, so it describes a d"
       }
     },
     "a2f9922b-d729-43f1-8050-27103ff26664/docs-content-model": {
