@@ -2,7 +2,8 @@
 /**
  * GTAI generic overnight lane runner, adapted from games/gtai/spike/spike.mjs. Lanes come from <root>/night.json; each
  * lane is a loop of fresh headless Claude sessions in its own cwd (a git worktree) until a deadline. A lane's memory
- * is its JOURNAL.md and git log. Builtins only.
+ * is its JOURNAL.md and git log. Builtins only. A lane with "engine": "codex" in night.json runs `codex exec` instead
+ * (default model gpt-6.2-astra, no Anthropic billing path; state.json carries its tokens).
  *
  *   node games/gtai/night/night.mjs init    [--root R]                       (re-runnable; never overwrites)
  *   node games/gtai/night/night.mjs run     [--root R] [--until 09:00] [--freeze 07:30] [--report-at 08:15]
@@ -24,7 +25,7 @@ import fs from 'node:fs';
 import { CONTROL_FILE, TIMES_FILE, holdForReserve, retireControl, lanesToKill, readTimes, writeTimes, laneHealth, lastActivity, readControl, runnerStart, scheduleWith, stopRequested, writeControl } from './control.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONFIG_TEMPLATE, API_REPROBE_MIN, apiKeyFromText, backupKeyFromText, backupKey2FromText, buildPrompt, checkPaths, classifyFailure, createBilling, isApi, parseConfig, phaseAt, planTimes, queueEmpty, requestsFor, ts } from './lib.mjs';
+import { CODEX_DEFAULT_MODEL, codexArgs, parseCodexEvents, CONFIG_TEMPLATE, API_REPROBE_MIN, apiKeyFromText, backupKeyFromText, backupKey2FromText, buildPrompt, checkPaths, classifyFailure, createBilling, isApi, parseConfig, phaseAt, planTimes, queueEmpty, requestsFor, ts } from './lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const [cmd, ...rest] = process.argv.slice(2);
@@ -128,6 +129,59 @@ function runClaude(lane, text, timeoutMs, n, mode) {
   });
 }
 
+/**
+ * How to start Codex CLI. On Windows `codex` is an npm .cmd shim; its codex.js is run with this node directly, so
+ * argv is passed verbatim (no cmd.exe quoting) and the child pid is the one `taskkill /T` takes down with codex.exe.
+ */
+function codexCommand() {
+  for (const dir of String(process.env.PATH ?? process.env.Path ?? '').split(path.delimiter).filter(Boolean)) {
+    const js = path.join(dir, 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
+    if (fs.existsSync(js)) return { bin: process.execPath, pre: [js], shell: false };
+  }
+  return { bin: 'codex', pre: [], shell: process.platform === 'win32' };
+}
+
+/** One `codex exec` session for a lane: the same logs and result shape as runClaude, tokens instead of cost. */
+function runCodex(lane, text, timeoutMs, n) {
+  return new Promise((resolve) => {
+    const tag = String(n).padStart(3, '0');
+    const errFile = path.join(laneLogs(lane.id), `iter-${tag}.err`);
+    const out = fs.createWriteStream(path.join(laneLogs(lane.id), `iter-${tag}.jsonl`));
+    const err = fs.createWriteStream(errFile);
+    const { bin, pre, shell } = codexCommand();
+    const quote = (a) => (shell && /[\s"]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
+    const started = Date.now();
+    const p = spawn(bin, [...pre, ...codexArgs(lane)].map(quote), { cwd: lane.cwd, windowsHide: true, shell, env: process.env });
+    children.set(p, lane.id);
+    // Only the event lines the result needs are kept: a long session's stream does not fit in memory.
+    let buf = '', kept = '', timedOut = false;
+    p.stdout.on('data', (b) => {
+      out.write(b);
+      const lines = (buf + b.toString()).split('\n');
+      buf = lines.pop();
+      for (const l of lines) if (/^\{"type":"(turn\.completed|turn\.failed|error)"/.test(l)) kept = `${kept}${l}\n`.slice(-200_000);
+    });
+    p.stderr.on('data', (b) => err.write(b));
+    p.stdin.on('error', () => {});
+    p.stdin.end(text);
+    const timer = setTimeout(() => { timedOut = true; killTree(p); }, timeoutMs);
+    p.on('error', (e) => err.write(`spawn error: ${e.message}\n`));
+    p.on('close', (code) => {
+      clearTimeout(timer); children.delete(p);
+      out.end(); err.end();
+      const ev = parseCodexEvents(`${kept}${buf}`);
+      const isError = !timedOut && (code !== 0 || ev.failed);
+      // Limits are judged on the error surfaces of a failed run only, never on what the agent wrote.
+      const errSurface = isError ? `${ev.errors.join('\n')}\n${readIf(errFile).slice(-4000)}` : '';
+      resolve({
+        n, code, timedOut, wallS: Math.round((Date.now() - started) / 1000), billing: 'codex', keySource: null,
+        costUsd: null, turns: null, tokens: ev.tokens, isError,
+        ...classifyFailure({ mode: 'codex', timedOut, errSurface }),
+      });
+    });
+  });
+}
+
 const CONTROL_PATH = path.join(ROOT, CONTROL_FILE);
 const TIMES_PATH = path.join(ROOT, TIMES_FILE);
 const RESERVE_MIN = Number(opts['reserve-min'] ?? 90);
@@ -158,14 +212,16 @@ async function laneLoop(lane, t, texts) {
     const capAt = new Date(Math.min(now + lane.iterMin * 60_000, boundary));
     // Too little time left before the boundary to do useful work: wait for the next phase instead.
     if (boundary - now < 4 * 60_000 && phase !== 'REPORT') { await sleep(boundary - now); continue; }
+    // A codex lane has no Anthropic billing path: no reserve hold, no pick, no block.
+    const codex = lane.engine === 'codex';
     billing.sync();
     const open = billing.order().filter((x) => billing.usable(x) && billing.blocked[x] <= now);
-    if (holdForReserve({ phase, nowMs: now, freezeMs: t.freeze.getTime(), reserveMin: RESERVE_MIN, open })) {
+    if (!codex && holdForReserve({ phase, nowMs: now, freezeMs: t.freeze.getTime(), reserveMin: RESERVE_MIN, open })) {
       log(`${lane.id}: reserve - only ${open[0]} is open and the freeze is ${Math.round((t.freeze.getTime() - now) / 60_000)} min off: holding it for the freeze and report sessions`);
       await sleep(Math.min(5 * 60_000, Math.max(1000, boundary - now)));
       continue;
     }
-    const mode = billing.pick();
+    const mode = codex ? 'codex' : billing.pick();
     if (!mode) {
       const w = Math.max(60_000, Math.min(15 * 60_000, billing.nextFree() - now));
       log(`${lane.id}: every billing path is blocked - waiting ${Math.round(w / 60_000)} min`);
@@ -175,11 +231,16 @@ async function laneLoop(lane, t, texts) {
     log(`${lane.id}: iteration ${n} ${phase} until ${ts(capAt)} [${mode}]`);
     const text = buildPrompt({ laneId: lane.id, n, phase, t, capAt, now: new Date(now), common: texts.common, brief: readIf(lane.brief), evidence: lane.evidence });
     let r;
-    try { r = await runClaude(lane, text, capAt.getTime() - now, n, mode); }
+    try { r = codex ? await runCodex(lane, text, capAt.getTime() - now, n) : await runClaude(lane, text, capAt.getTime() - now, n, mode); }
     catch (e) { log(`${lane.id}: iteration ${n} could not start (${String(e?.message ?? e).slice(0, 160)}) - retrying in 2 min`); await sleep(2 * 60_000); continue; }
     state.iterations.push({ ...r, phase, start: new Date(now).toISOString() });
     fs.writeFileSync(stateFile(lane.id), JSON.stringify(state, null, 2));
-    log(`${lane.id}: iteration ${n} [${r.billing}${r.keySource ? `/${r.keySource}` : ''}] ${r.timedOut ? 'stopped at cap' : `exit ${r.code}`} ${r.wallS}s${r.costUsd != null ? ` $${r.costUsd.toFixed(2)}` : ''}${r.limited ? ' USAGE-LIMIT' : ''}`);
+    log(`${lane.id}: iteration ${n} [${r.billing}${r.keySource ? `/${r.keySource}` : ''}] ${r.timedOut ? 'stopped at cap' : `exit ${r.code}`} ${r.wallS}s${r.costUsd != null ? ` $${r.costUsd.toFixed(2)}` : ''}${codex ? ` tokens ${r.tokens ? `${r.tokens.total} (in ${r.tokens.input}, cached ${r.tokens.cachedInput}, out ${r.tokens.output})` : 'unknown'}` : ''}${r.limited ? ' USAGE-LIMIT' : ''}`);
+    // A limited codex lane waits 15 min and retries; it never touches the Anthropic billing paths.
+    if (codex && r.limited) {
+      log(`${lane.id}: codex is limited (${(r.limitReason ?? '').slice(0, 100).replace(/\s+/g, ' ')}) - retrying in 15 min`);
+      await sleep(Math.min(15 * 60_000, t.until.getTime() - Date.now())); continue;
+    }
     // Drained or limited mid-iteration: block that path, go straight on with the next free one. REPORT is retried.
     if (r.drained) { billing.block(r.billing, Date.now() + API_REPROBE_MIN * 60_000, r.drainReason ?? 'api error'); continue; }
     if (r.limited) { billing.block(r.billing, isApi(r.billing) ? Math.min(r.resetAt, Date.now() + API_REPROBE_MIN * 60_000) : r.resetAt, r.limitReason ?? 'usage limit'); continue; }
@@ -224,7 +285,7 @@ async function runAll() {
   writeTimes(TIMES_PATH, t);
   const iterMin = Number(opts['iter-min'] ?? 90);
   if (!(iterMin >= 5)) die('--iter-min must be a number >= 5');
-  const lanes = picked.map((l) => ({ ...l, model: String(opts[`model-${l.id}`] ?? l.model ?? opts.model ?? 'claude-opus-5-5'), effort: l.effort ?? String(opts.effort ?? 'high'), iterMin: l.iterMin ?? iterMin }));
+  const lanes = picked.map((l) => ({ ...l, model: String(opts[`model-${l.id}`] ?? l.model ?? (l.engine === 'codex' ? CODEX_DEFAULT_MODEL : opts.model ?? 'claude-opus-5-5')), effort: l.effort ?? String(opts.effort ?? 'high'), iterMin: l.iterMin ?? iterMin }));
   const texts = { common: readIf(cfg.common), lanes };
   for (const l of lanes) {
     fs.mkdirSync(laneLogs(l.id), { recursive: true });
@@ -232,7 +293,7 @@ async function runAll() {
     if (l.writeClaudeMd) fs.writeFileSync(path.join(l.cwd, 'CLAUDE.md'), `${readIf(l.brief)}\n\n---\n\n${texts.common}`);
   }
   loadBilling();
-  log(`run: billing ${billing.order().filter((m) => billing.usable(m)).join(' -> ')} (now ${billing.pick() ?? 'all blocked'}) | lanes ${lanes.map((l) => `${l.id}:${l.model}@${l.effort}`).join(', ')} | freeze ${t.freeze.toLocaleString()} | report ${t.report.toLocaleString()} | deadline ${t.until.toLocaleString()}`);
+  log(`run: billing ${billing.order().filter((m) => billing.usable(m)).join(' -> ')} (now ${billing.pick() ?? 'all blocked'}) | lanes ${lanes.map((l) => `${l.id}:${l.engine === 'codex' ? 'codex:' : ''}${l.model}@${l.effort}`).join(', ')} | freeze ${t.freeze.toLocaleString()} | report ${t.report.toLocaleString()} | deadline ${t.until.toLocaleString()}`);
   const stop = () => { log('interrupted - stopping own child sessions'); for (const c of children.keys()) killTree(c); process.exit(130); };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
@@ -266,6 +327,7 @@ function laneSummary(l) {
   const journal = readIf(path.join(l.cwd, 'JOURNAL.md'));
   return {
     l, st, last: st.iterations.at(-1), cost: st.iterations.reduce((s, i) => s + (i.costUsd ?? 0), 0),
+    tokens: st.iterations.reduce((s, i) => s + (i.tokens?.total ?? 0), 0),
     apiCost: st.iterations.filter((i) => isApi(i.billing)).reduce((s, i) => s + (i.costUsd ?? 0), 0),
     journalLast: journal.split('\n').map((x) => x.trim()).filter(Boolean).at(-1) ?? '(no JOURNAL.md yet)',
   };
@@ -331,7 +393,7 @@ function status() {
   for (const l of cfg.lanes) {
     const s = laneSummary(l);
     const last = s.last ? `${s.last.phase} ${s.last.timedOut ? 'capped' : `exit ${s.last.code}`} via ${s.last.billing}${s.last.limited ? ' LIMIT' : ''}${s.last.drained ? ' DRAINED' : ''}` : 'none';
-    process.stdout.write(`\n== ${l.id}: ${s.st.iterations.length} iteration(s), $${s.cost.toFixed(2)} (API key $${s.apiCost.toFixed(2)}) | last: ${last}${s.st.reportedFor ? ' | REPORTED' : ''}${fs.existsSync(l.cwd) ? '' : ' | CWD MISSING'}\n`);
+    process.stdout.write(`\n== ${l.id}: ${s.st.iterations.length} iteration(s), $${s.cost.toFixed(2)} (API key $${s.apiCost.toFixed(2)})${s.tokens ? `, codex tokens ${s.tokens}` : ''} | last: ${last}${s.st.reportedFor ? ' | REPORTED' : ''}${fs.existsSync(l.cwd) ? '' : ' | CWD MISSING'}\n`);
     process.stdout.write(`   journal: ${s.journalLast.slice(0, 200)}\n   commit:  ${git(l.cwd, ['log', '-1', '--oneline']) || '(none)'}\n`);
     printHealth('', healthLines(ROOT, [l]));
   }
@@ -348,7 +410,7 @@ function report() {
     '| lane | iterations | cost (API key) | last | report | evidence |', '|---|---|---|---|---|---|'];
   for (const s of lanes) {
     const last = s.last ? `${s.last.phase} ${s.last.timedOut ? 'capped' : `exit ${s.last.code}`}` : 'never ran';
-    md.push(`| ${s.l.id} | ${s.st.iterations.length} | $${s.cost.toFixed(2)} ($${s.apiCost.toFixed(2)}) | ${last} | ${link(path.join(s.l.cwd, 'REPORT.md'), 'REPORT.md')} | ${link(path.join(s.l.cwd, s.l.evidence), `${s.l.evidence}/`)} |`);
+    md.push(`| ${s.l.id} | ${s.st.iterations.length} | $${s.cost.toFixed(2)} ($${s.apiCost.toFixed(2)})${s.tokens ? ` + ${s.tokens} codex tokens` : ''} | ${last} | ${link(path.join(s.l.cwd, 'REPORT.md'), 'REPORT.md')} | ${link(path.join(s.l.cwd, s.l.evidence), `${s.l.evidence}/`)} |`);
   }
   for (const s of lanes) {
     const commits = git(s.l.cwd, ['log', '-10', '--oneline']);

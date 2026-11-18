@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { holdForReserve, laneHealth, lastActivity, readControl, runnerStart, scheduleWith, stopNow, stopRequested, writeControl } from './control.mjs';
-import { apiKeyFromText, backupKeyFromText, backupKey2FromText, buildPrompt, checkPaths, classifyFailure, createBilling, nextAt, parseConfig, phaseAt, planTimes, queueEmpty, requestsFor, resetAt, ts } from './lib.mjs';
+import { CODEX_DEFAULT_MODEL, codexArgs, parseCodexEvents, apiKeyFromText, backupKeyFromText, backupKey2FromText, buildPrompt, checkPaths, classifyFailure, createBilling, nextAt, parseConfig, phaseAt, planTimes, queueEmpty, requestsFor, resetAt, ts } from './lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve('C:/night-root');
@@ -338,4 +338,69 @@ test('retireControl moves an earlier night\'s control file aside and reports wha
   assert.equal(fsm.existsSync(file), false);
   assert.deepEqual(readControl(pathm.join(dir, 'control.prev.json')), { stop: true });
   fsm.rmSync(dir, { recursive: true, force: true });
+});
+
+// ---------------------------------------------------------------- codex engine
+test('config: "engine" is claude by default, codex when asked, and anything else is an error', () => {
+  const lane = (extra) => parseConfig(JSON.stringify({ lanes: [{ id: 'a', cwd: 'C:/wt/a', brief: 'briefs/a.md', ...extra }] }), ROOT);
+  assert.deepEqual(lane({}).errors, []);
+  assert.equal(lane({}).lanes[0].engine, 'claude');
+  assert.equal(lane({ engine: 'claude' }).lanes[0].engine, 'claude');
+  const c = lane({ engine: 'codex', model: 'gpt-6.2-astra', effort: 'xhigh' });
+  assert.deepEqual(c.errors, []);
+  assert.equal(c.lanes[0].engine, 'codex');
+  for (const bad of ['gemini', 'Codex', 7, true]) assert.match(lane({ engine: bad }).errors.join('\n'), /"engine" must be claude\|codex/);
+});
+
+test('codex: the exec argv carries model, effort, sandbox, cwd and one --add-dir per folder; the prompt is stdin', () => {
+  assert.equal(CODEX_DEFAULT_MODEL, 'gpt-6.2-astra');
+  assert.deepEqual(codexArgs({ model: 'gpt-6.2-sol', effort: 'low', cwd: 'C:/wt/a', addDirs: ['C:/m 1', 'C:/m2'] }),
+    ['exec', '--json', '--skip-git-repo-check', '-m', 'gpt-6.2-sol', '-c', 'model_reasoning_effort="low"', '-s', 'danger-full-access', '-C', 'C:/wt/a', '--add-dir', 'C:/m 1', '--add-dir', 'C:/m2', '-']);
+  assert.equal(codexArgs({ model: 'm', effort: 'high', cwd: 'C:/wt/a' }).at(-1), '-');
+});
+
+// Event lines captured from codex-cli 0.170.0 (`codex exec --json`, 2026-11-18).
+const CODEX_OK = [
+  '{"type":"thread.started","thread_id":"01a1ef7b-a632-7ce0-b762-2c151fd8faca"}',
+  '{"type":"turn.started"}',
+  '{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"ok"}}',
+  '{"type":"turn.completed","usage":{"input_tokens":18947,"cached_input_tokens":14976,"cache_write_input_tokens":0,"output_tokens":5,"reasoning_output_tokens":0}}',
+].join('\n');
+const CODEX_BAD_MODEL = [
+  '{"type":"thread.started","thread_id":"01a1ef7c-36f6-75f0-b9db-47fc19c6e345"}',
+  '{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Model metadata for `no-such-model-xyz` not found. Defaulting to fallback metadata; this can degrade performance and cause issues."}}',
+  '{"type":"turn.started"}',
+  '{"type":"error","message":"The \'no-such-model-xyz\' model is not supported when using Codex with a ChatGPT account."}',
+  '{"type":"turn.failed","error":{"message":"The \'no-such-model-xyz\' model is not supported when using Codex with a ChatGPT account."}}',
+].join('\n');
+
+test('codex: usage is read from turn.completed; total = input + output; CRLF and partial lines are tolerated', () => {
+  const r = parseCodexEvents(CODEX_OK);
+  assert.deepEqual(r.tokens, { input: 18947, cachedInput: 14976, output: 5, total: 18952 });
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.failed, false);
+  assert.deepEqual(parseCodexEvents(`${CODEX_OK.replace(/\n/g, '\r\n')}\r\n{"type":"turn.comp`).tokens, r.tokens);
+  assert.deepEqual(parseCodexEvents(`${CODEX_OK}\n${CODEX_OK}`).tokens, { input: 37894, cachedInput: 29952, output: 10, total: 37904 });
+});
+
+test('codex: no usage is null tokens; turn.failed is a failure with its message once; an item of type error is a warning', () => {
+  const r = parseCodexEvents(CODEX_BAD_MODEL);
+  assert.equal(r.tokens, null);
+  assert.equal(r.failed, true);
+  assert.deepEqual(r.errors, ['The \'no-such-model-xyz\' model is not supported when using Codex with a ChatGPT account.']);
+  assert.deepEqual(parseCodexEvents(''), { tokens: null, errors: [], failed: false });
+  assert.deepEqual(parseCodexEvents(undefined), { tokens: null, errors: [], failed: false });
+  // A retry notice before a turn that still completes does not fail the run; an agent message quoting an event is not one.
+  const retried = parseCodexEvents(`{"type":"error","message":"Reconnecting... 1/5"}\n${CODEX_OK}`);
+  assert.equal(retried.failed, false);
+  assert.equal(retried.tokens.total, 18952);
+  assert.equal(parseCodexEvents('{"type":"item.completed","item":{"type":"agent_message","text":"{\\"type\\":\\"turn.failed\\"}"}}').failed, false);
+});
+
+test('codex: a usage limit on a codex run is LIMITED, never DRAINED, so no Anthropic path is blocked', () => {
+  const now = at(1, 0).getTime();
+  const c = classifyFailure({ mode: 'codex', timedOut: false, errSurface: 'You\'ve hit your usage limit. Upgrade to Pro or try again later. 402 billing', nowMs: now });
+  assert.equal(c.drained, false);
+  assert.equal(c.limited, true);
+  assert.equal(classifyFailure({ mode: 'codex', timedOut: false, errSurface: '', nowMs: now }).limited, false);
 });

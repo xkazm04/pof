@@ -9,8 +9,11 @@ export const ts = (d = new Date()) => new Date(d).toTimeString().slice(0, 5);
 
 // ---------------------------------------------------------------- config
 export const CONFIG_TEMPLATE = { common: 'briefs/common.md', lanes: [] };
-const LANE_KEYS = new Set(['id', 'cwd', 'brief', 'model', 'effort', 'addDirs', 'writeClaudeMd', 'iterMin', 'evidence']);
+const LANE_KEYS = new Set(['id', 'cwd', 'brief', 'model', 'effort', 'addDirs', 'writeClaudeMd', 'iterMin', 'evidence', 'engine']);
 const EFFORTS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
+/** Which CLI runs a lane's sessions: headless Claude (the default) or `codex exec`. */
+export const ENGINES = ['claude', 'codex'];
+export const CODEX_DEFAULT_MODEL = 'gpt-6.2-astra';
 
 /** Validate a parsed night.json. Returns { common, lanes, errors }; paths come back absolute (relative = to root). */
 export function validateConfig(raw, root) {
@@ -30,6 +33,7 @@ export function validateConfig(raw, root) {
     for (const k of ['cwd', 'brief']) if (typeof l[k] !== 'string' || !l[k]) errors.push(`${at}: "${k}" is required (a path string)`);
     for (const k of ['model', 'evidence']) if (l[k] != null && typeof l[k] !== 'string') errors.push(`${at}: "${k}" must be a string`);
     if (l.effort != null && !EFFORTS.has(l.effort)) errors.push(`${at}: "effort" must be one of ${[...EFFORTS].join('|')}`);
+    if (l.engine != null && !ENGINES.includes(l.engine)) errors.push(`${at}: "engine" must be claude|codex`);
     if (l.addDirs != null && !(Array.isArray(l.addDirs) && l.addDirs.every((d) => typeof d === 'string'))) errors.push(`${at}: "addDirs" must be an array of path strings`);
     if (l.writeClaudeMd != null && typeof l.writeClaudeMd !== 'boolean') errors.push(`${at}: "writeClaudeMd" must be true or false`);
     if (l.iterMin != null && !(Number.isFinite(l.iterMin) && l.iterMin >= 5)) errors.push(`${at}: "iterMin" must be a number >= 5`);
@@ -37,6 +41,7 @@ export function validateConfig(raw, root) {
       id: l.id, cwd: typeof l.cwd === 'string' ? abs(l.cwd) : null, brief: typeof l.brief === 'string' ? abs(l.brief) : null,
       model: l.model ?? null, effort: l.effort ?? null, iterMin: l.iterMin ?? null, writeClaudeMd: l.writeClaudeMd === true,
       addDirs: (Array.isArray(l.addDirs) ? l.addDirs : []).map(abs), evidence: String(l.evidence ?? 'evidence'),
+      engine: ENGINES.includes(l.engine) ? l.engine : 'claude',
     };
   }).filter(Boolean);
   return { common: typeof raw.common === 'string' ? abs(raw.common) : null, lanes, errors };
@@ -217,4 +222,39 @@ export function queueEmpty(journal, tailLines = 15) {
 export function requestsFor(laneId, text) {
   const pattern = new RegExp(String.raw`\bREQUEST\b.*(->|to)\s*${'`'}?${laneId.replace(/[^\w-]/g, '')}\b`);
   return String(text).split('\n').filter((l) => pattern.test(l)).length;
+}
+
+// ---------------------------------------------------------------- codex engine
+/** The `codex exec` argv for a lane (after the executable); the prompt goes to stdin (the trailing "-"). */
+export function codexArgs(lane) {
+  return ['exec', '--json', '--skip-git-repo-check', '-m', lane.model, '-c', `model_reasoning_effort="${lane.effort}"`,
+    '-s', 'danger-full-access', '-C', lane.cwd, ...(lane.addDirs ?? []).flatMap((d) => ['--add-dir', d]), '-'];
+}
+
+/**
+ * Reads a `codex exec --json` event stream (codex-cli 0.170.0). Usage rides on `turn.completed`; a fatal error is a
+ * top-level `error` or `turn.failed` event (an item of type "error" is only a warning). tokens is null when no
+ * usage was seen; several turns are summed. input includes the cached part, so total = input + output.
+ */
+export function parseCodexEvents(text) {
+  let tokens = null, completed = 0, turnFailed = false;
+  const errors = [];
+  for (const line of String(text ?? '').split('\n')) {
+    if (!line.includes('"type"')) continue;
+    let ev;
+    try { ev = JSON.parse(line); } catch { continue; }
+    if (ev?.type === 'turn.completed') {
+      completed += 1;
+      const u = ev.usage;
+      if (!u || typeof u !== 'object') continue;
+      tokens ??= { input: 0, cachedInput: 0, output: 0, total: 0 };
+      tokens.input += Number(u.input_tokens) || 0;
+      tokens.cachedInput += Number(u.cached_input_tokens) || 0;
+      tokens.output += Number(u.output_tokens) || 0;
+      tokens.total = tokens.input + tokens.output;
+    } else if (ev?.type === 'turn.failed') { turnFailed = true; errors.push(String(ev.error?.message ?? 'turn failed')); }
+    else if (ev?.type === 'error') errors.push(String(ev.message ?? 'error'));
+  }
+  // A bare error event before a turn that still completes is a retry notice, not a failure.
+  return { tokens, errors: [...new Set(errors)], failed: turnFailed || (errors.length > 0 && completed === 0) };
 }
