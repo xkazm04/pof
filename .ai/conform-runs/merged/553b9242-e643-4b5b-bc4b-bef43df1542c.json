@@ -1,0 +1,77 @@
+{
+ "schema": "conform-run/1",
+ "worker": "553b9242-e643-4b5b-bc4b-bef43df1542c",
+ "subject": "gameplay-runtime-patterns",
+ "evaluatedAt": "2026-11-19T22:15:09.647565+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "state-management",
+   "subject": "gameplay-runtime-patterns",
+   "bundle": "game-production",
+   "state": "not-applicable",
+   "evidence": "src/lib/event-bus.ts:11 The context is browser-side app state: Zustand stores, an app-level pub/sub bus for cli/eval/build notifications, a debounced auto-save timer and a store-to-store bridge. None of it is gameplay runtime code with participants, a per-step loop or a frame budget. A case-insensitive search of src/stores, src/services, src/hooks and src/lib (and all of src) found no fixedStep, spatialHash or broadphase, so the subject's precondition does not hold here; the registry matched this pair only on the words 'bus', 'replay' and 'event'.",
+   "techniques": [
+    {
+     "technique": "event-dispatch-versus-direct-call",
+     "verdict": "not-applicable",
+     "evidence": "src/lib/event-bus.ts:94 The bus carries app/tooling notifications, not one gameplay system telling another about an occurrence. By analogy it would hold up: on() returns its paired removal, and the store bridge uses direct late-bound calls."
+    },
+    {
+     "technique": "allocation-discipline-in-the-hot-path",
+     "verdict": "not-applicable",
+     "evidence": "src/lib/lifecycle.ts:97 Work here is debounced, event-driven UI persistence. Nothing runs inside a per-step loop or under a frame budget, and nothing is pooled."
+    },
+    {
+     "technique": "update-order-and-frame-coherence",
+     "verdict": "not-applicable",
+     "evidence": "src/services/ProjectModuleBridge.ts:92 There is no simulation step or phase sequence; ordering concerns are async request races handled by tickets, which is a different subject."
+    },
+    {
+     "technique": "data-driven-type-objects-over-subclass-growth",
+     "verdict": "not-applicable",
+     "evidence": "src/stores/activeGameStore.ts:21 Stores hold UI and workspace selections, not a population of gameplay kinds; there is no class tree that grows with content."
+    },
+    {
+     "technique": "pattern-selection-by-force-present",
+     "verdict": "not-applicable",
+     "evidence": "src/stores/itemEconomySessionStore.ts:26 The store keeps a design-tool simulation result across tab unmounts. It is not generated gameplay behaviour whose runtime shape is being chosen."
+    },
+    {
+     "technique": "spatial-partitioning-threshold",
+     "verdict": "not-applicable",
+     "evidence": "src/lib/event-bus.ts:57 The only loops are linear passes over subscriber sets; no participant is compared against every other, and the searches for spatialHash and broadphase came back empty."
+    }
+   ],
+   "absenceTerms": [
+    "fixedStep",
+    "spatialHash",
+    "broadphase"
+   ],
+   "registryProposal": "The subject's use_when triggers ('bus', 'replay', 'event') lexically match generic app pub/sub infrastructure. The registry map could require a gameplay-runtime signal (a per-step loop, participants, a frame budget) before pairing this subject with a non-gameplay context."
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-19T22:15:09.647565+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "gameplay-runtime-patterns"
+   ],
+   "techniques": [
+    "allocation-discipline-in-the-hot-path",
+    "data-driven-type-objects-over-subclass-growth",
+    "event-dispatch-versus-direct-call",
+    "pattern-selection-by-force-present",
+    "spatial-partitioning-threshold",
+    "update-order-and-frame-coherence"
+   ],
+   "deviations": 0,
+   "context": "state-management",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

@@ -26967,6 +26967,48 @@
         "at": "2026-11-17T22:03:23.430903+00:00",
         "reason": "reviewer (sonnet): The anchor (BuildNowBar.tsx:8) is an import of ue5-bridge/build-run, and it does not show that a deployment precondition is absent. BuildNowBar.tsx is not in the context's file list. The repo is a Next.js app with next.config.ts, so the verdict is a repo-level claim based on missing config files, no"
       }
+    },
+    "a00c79d7-bd10-495a-8546-81ab1bfd797e/gameplay-runtime-patterns": {
+      "context": "state-management",
+      "subject": "gameplay-runtime-patterns",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-19",
+      "evaluatedTs": "2026-11-19T22:15:09.647Z",
+      "worker": "553b9242-e643-4b5b-bc4b-bef43df1542c",
+      "techniques": [
+        {
+          "technique": "event-dispatch-versus-direct-call",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/event-bus.ts:94 The bus carries app/tooling notifications, not one gameplay system telling another about an occurrence. By analogy it would hold up: on() returns its paired removal, and the store bridge uses direct late-bound calls."
+        },
+        {
+          "technique": "allocation-discipline-in-the-hot-path",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/lifecycle.ts:97 Work here is debounced, event-driven UI persistence. Nothing runs inside a per-step loop or under a frame budget, and nothing is pooled."
+        },
+        {
+          "technique": "update-order-and-frame-coherence",
+          "verdict": "not-applicable",
+          "evidence": "src/services/ProjectModuleBridge.ts:92 There is no simulation step or phase sequence; ordering concerns are async request races handled by tickets, which is a different subject."
+        },
+        {
+          "technique": "data-driven-type-objects-over-subclass-growth",
+          "verdict": "not-applicable",
+          "evidence": "src/stores/activeGameStore.ts:21 Stores hold UI and workspace selections, not a population of gameplay kinds; there is no class tree that grows with content."
+        },
+        {
+          "technique": "pattern-selection-by-force-present",
+          "verdict": "not-applicable",
+          "evidence": "src/stores/itemEconomySessionStore.ts:26 The store keeps a design-tool simulation result across tab unmounts. It is not generated gameplay behaviour whose runtime shape is being chosen."
+        },
+        {
+          "technique": "spatial-partitioning-threshold",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/event-bus.ts:57 The only loops are linear passes over subscriber sets; no participant is compared against every other, and the searches for spatialHash and broadphase came back empty."
+        }
+      ],
+      "registryProposal": "The subject's use_when triggers ('bus', 'replay', 'event') lexically match generic app pub/sub infrastructure. The registry map could require a gameplay-runtime signal (a per-step loop, participants, a frame budget) before pairing this subject with a non-gameplay context."
     }
   }
 }

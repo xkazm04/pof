@@ -25304,7 +25304,11 @@
           "revision": 1,
           "changedAt": "2026-09-02",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/lib/event-bus.ts:11 The context is browser-side app state: Zustand stores, an app-level pub/sub bus for cli/eval/build notifications, a debounced auto-save timer and a store-to-store bridge. None of it is gameplay runtime code with participants, a per-step loop or a frame budget. A case-insensitive search of src/stores, src/services, src/hooks and src/lib (and all of src) found no fixedStep, spatialHash or broadphase, so the subject's precondition does not hold here; the registry matched this pair only on the words 'bus', 'replay' and 'event'.",
+          "evaluatedAt": "2026-11-19",
+          "evaluatedAgainst": "sha256-b2:3a3f807b1eee2ce2",
+          "evaluatedRevision": 1
         },
         {
           "subject": "dynamic-secret-lifecycle",
