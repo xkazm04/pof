@@ -27039,6 +27039,52 @@
         }
       ],
       "registryProposal": "The subject's use_when triggers ('bus', 'replay', 'event') lexically match generic app pub/sub infrastructure. The registry map could require a gameplay-runtime signal (a per-step loop, participants, a frame budget) before pairing this subject with a non-gameplay context."
+    },
+    "3d2d832f-1c0e-4b17-a464-64f4fd087649/judgeable-spec-authoring": {
+      "context": "ability-design",
+      "subject": "judgeable-spec-authoring",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-20",
+      "evaluatedTs": "2026-11-20T22:10:39.710Z",
+      "worker": "7b3f5016-25a4-4f3a-a676-82661428ca02",
+      "techniques": [
+        {
+          "technique": "enumeration-closure-as-arithmetic",
+          "verdict": "not-applicable",
+          "evidence": "src/stores/abilitySpecStore.ts:12 The state is a typed record map, not a prose enumeration of a schema, so there is no list claiming completeness to close as arithmetic."
+        },
+        {
+          "technique": "execute-the-rules-against-the-worked-example",
+          "verdict": "not-applicable",
+          "evidence": "src/stores/abilitySpecStore.ts:23 The only composition rule is the key format, which is executable code rather than a prose rule shown beside a worked example."
+        },
+        {
+          "technique": "interpolated-counts-over-typed-counts",
+          "verdict": "not-applicable",
+          "evidence": "src/stores/abilitySpecStore.ts:37 The store only stores and returns spec objects. It writes no count sentences, so there is no typed count that could drift."
+        },
+        {
+          "technique": "one-field-one-question",
+          "verdict": "not-applicable",
+          "evidence": "src/stores/abilitySpecStore.ts:18 Not authored spec content. The one value carrying several meanings is split explicitly into three states (undefined, null, record)."
+        },
+        {
+          "technique": "quantity-ownership-and-the-bindable-row",
+          "verdict": "not-applicable",
+          "evidence": "src/stores/abilitySpecStore.ts:29 Ownership is stated, but it concerns the data store (the DB owns persistence), not sibling spec artifacts sharing a quantity."
+        },
+        {
+          "technique": "register-discipline-in-a-spec",
+          "verdict": "not-applicable",
+          "evidence": "src/stores/abilitySpecStore.ts:16 The only prose is code comments for developers, not spec content scored on voice."
+        },
+        {
+          "technique": "simulate-the-mechanism-not-the-constant",
+          "verdict": "not-applicable",
+          "evidence": "src/stores/abilitySpecStore.ts:45 No process over time, decay or cadence claim is described. The file is plain get/set access."
+        }
+      ]
     }
   }
 }

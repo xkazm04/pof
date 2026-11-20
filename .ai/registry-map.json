@@ -2097,7 +2097,11 @@
           "revision": 4,
           "changedAt": "2026-10-25",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/stores/abilitySpecStore.ts:27 The context's only file is a Zustand cache keyed by catalogId/entityId that holds structured EnrichedAbilitySpec records loaded from /api/ability-spec. It writes no prose spec for a strict rubric grader to score, and a search for grader, rubric and shippable over src/stores, src/lib/ability and src/components/modules/core-engine/sub_ability returned no hits, so the subject's precondition does not hold.",
+          "evaluatedAt": "2026-11-20",
+          "evaluatedAgainst": "sha256-b2:85e0c3851c4a6027",
+          "evaluatedRevision": 4
         },
         {
           "subject": "agent-memory",
