@@ -27127,6 +27127,37 @@
         "at": "2026-11-20T22:16:27.957923+00:00",
         "reason": "reviewer (sonnet): The anchor (HealthHeader.tsx:24) is only a comment saying Deep Eval produces the scans, so it does not show that no model-authored document is present. The code contradicts the claim: scan-report.ts maps each finding's description and suggestedFix into `recommendations`, and SelectedModuleDetail.tsx"
       }
+    },
+    "8982772c-2414-4c6a-a49b-0d33e98deaec/media-playback": {
+      "context": "audio-view-and-catalog",
+      "subject": "media-playback",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-20",
+      "evaluatedTs": "2026-11-20T22:19:14.313Z",
+      "techniques": [
+        {
+          "technique": "transport-contract",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/audio/AudioEventCatalog/EventSoundCoverage.tsx:43 No play/pause/seek surface in this context. Event coverage only reads and binds data."
+        },
+        {
+          "technique": "media-resource-lifecycle",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/audio/AudioView/BudgetStressPanel.tsx:41 No buffers, minted URLs or media elements are created, so nothing needs a reaper."
+        },
+        {
+          "technique": "playback-clock",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/audio/AudioView/BudgetStressPanel.tsx:80 No playhead or clock exists. The budget stress test is a static calculation over the catalog."
+        }
+      ],
+      "withdrawn": {
+        "worker": "cbdfedd7-c7ba-4122-baab-2913b970cc02",
+        "state": "not-applicable",
+        "at": "2026-11-20T22:19:43.701727+00:00",
+        "reason": "reviewer (sonnet): The not-applicable is contradicted by code this context calls: PainterTab.tsx renders AudioScenePainter, whose AuditionReadout uses useSceneAudition.ts, a Web Audio engine with play/stop, createBufferSource, an AudioContext graph and a close() on unmount."
+      }
     }
   }
 }
