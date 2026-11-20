@@ -1,0 +1,17 @@
+{
+ "schema": "conform-run/1",
+ "worker": "ea086cc6-3088-4d65-8a44-abcc6972f59a",
+ "subject": "generative-artifact-gating",
+ "evaluatedAt": "2026-11-20T22:02:31.780861+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [],
+ "declined": [
+  {
+   "subject": "generative-artifact-gating",
+   "context": "ue5-asset-generation-hooks",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": []
+}
