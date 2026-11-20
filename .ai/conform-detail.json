@@ -27085,6 +27085,48 @@
           "evidence": "src/stores/abilitySpecStore.ts:45 No process over time, decay or cadence claim is described. The file is plain get/set access."
         }
       ]
+    },
+    "0dc1f270-2a7b-4d86-aaae-abf54b3eae58/machine-authored-documentation": {
+      "context": "project-health-dashboards",
+      "subject": "machine-authored-documentation",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-20",
+      "evaluatedTs": "2026-11-20T22:15:58.659Z",
+      "techniques": [
+        {
+          "technique": "declared-truth-boundary",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/ProjectHealthDashboard/HealthHeader.tsx:44 The dashboard does say where its scores come from, but only in the empty state. It is not a generated artifact, so the negative-clause rule does not bind here."
+        },
+        {
+          "technique": "evidence-without-verdict",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/AggregateQualityDashboard/QualityDiscrepancyBanner.tsx:29 It consumes existing judge verdicts read-only. There is no capture or measurement instrument here that could emit a pass field."
+        },
+        {
+          "technique": "stale-artifact-on-failed-write",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/ProjectHealthDashboard/useScannerFeed.ts:65 There is no atomic write to an output path; this is a read-side guard against stale responses. The technique's precondition (a writer followed by an inspector) is absent."
+        },
+        {
+          "technique": "rescored-baseline-uplift",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/ProjectHealthDashboard/ModuleScoreTrend.tsx:44 The trend compares game-module scores, not a documentation generator's output, so the uplift rule does not bind. Scans also carry no grader or prompt version (evaluator-results-db.ts has no version, digest or model field), so this is an analogue risk for a different subject."
+        },
+        {
+          "technique": "three-gate-acceptance",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/ProjectHealthDashboard/useScannerFeed.ts:39 This context never accepts a candidate document, so there are no gates to compose."
+        }
+      ],
+      "registryProposal": "Dashboards that trend LLM-judge scores across scans meet the rescored-baseline-uplift hazard: the grader prompt changes between scans and no version is recorded. That rule is scoped to documentation generators here; it may belong in eval-harness or judgment-guardbands as a general 'trend across a moving grader' rule.",
+      "withdrawn": {
+        "worker": "547c183e-7283-4105-81b2-bd09b9999d0f",
+        "state": "not-applicable",
+        "at": "2026-11-20T22:16:27.957923+00:00",
+        "reason": "reviewer (sonnet): The anchor (HealthHeader.tsx:24) is only a comment saying Deep Eval produces the scans, so it does not show that no model-authored document is present. The code contradicts the claim: scan-report.ts maps each finding's description and suggestedFix into `recommendations`, and SelectedModuleDetail.tsx"
+      }
     }
   }
 }
