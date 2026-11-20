@@ -16162,22 +16162,52 @@
       "context": "character-overview-input",
       "subject": "image-to-3d-input-gating",
       "bundle": "game-production",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-10",
-      "evaluatedTs": "2026-11-10T00:13:30.974Z",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-20",
+      "evaluatedTs": "2026-11-20T22:06:10.585Z",
+      "worker": "715abd94-7cf2-400d-9845-d2536e8e391a",
       "techniques": [
         {
           "technique": "single-subject-plain-background",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/core-engine/sub_character/_shared/data.ts:27 The listed character sources are template, Mixamo, Quixel and Blender, so no image reconstruction happens here."
+          "evidence": "src/components/modules/core-engine/sub_character/wizard/wizard-data.ts:17 The default source is an engine-shipped skeletal mesh. No source image is prepared or isolated."
+        },
+        {
+          "technique": "canonical-pose-rule",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_character/wizard/CharacterSourceWizard.tsx:202 The only pose check here runs on an in-game runtime screenshot after wiring. It is not a pose criterion on a reconstruction source image."
+        },
+        {
+          "technique": "score-defect-verdict-protocol",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_character/wizard/CharacterSourceWizard.tsx:201 The vision check is an output-side runtime verification, not an input gate ahead of a paid image-to-3D stage."
+        },
+        {
+          "technique": "part-cut-planning",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_character/wizard/wizard-data.ts:19 The custom path is a hand-authored or procedural mesh. Nothing is commissioned as separately generated parts."
+        },
+        {
+          "technique": "reference-role-tagging",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_character/wizard/wizard-data.ts:18 The Mixamo source is a downloaded FBX. No reference images are handed to a reconstruction."
+        },
+        {
+          "technique": "multi-view-master-reference",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_character/wizard/wizard-data.ts:51 The prepare prompt enables an existing asset. No view set is assembled."
+        },
+        {
+          "technique": "text-is-never-geometry",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_character/wizard/wizard-data.ts:53 The brief covers authored-mesh export and scale, not a source image that could carry lettering."
+        },
+        {
+          "technique": "scene-partition-is-the-gated-unit",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_character/index.tsx:20 The context's only asset-sourcing entry point is this wizard. It has no scene-mode decomposition."
         }
-      ],
-      "withdrawn": {
-        "worker": "98049f13-6130-4a27-a81b-6c154573c9db",
-        "state": "not-applicable",
-        "at": "2026-11-10T00:13:56.944744+00:00",
-        "reason": "reviewer (sonnet): The anchor (data.ts:27) is only the Wizard subtitle 'template, Mixamo, Quixel…'. It does not name Blender, which the evidence claims, and it does not show that no image-to-3D path exists. The 'zero hits' claim rests on a search I could not confirm, and the search terms leave out the repo's own vocab"
-      }
+      ]
     },
     "f825075c-6d22-4629-8aa6-ad7dbca2b500/catalog-pipeline-authoring": {
       "context": "catalog-pipelines",

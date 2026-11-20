@@ -10269,7 +10269,11 @@
           "revision": 5,
           "changedAt": "2026-10-05",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_character/wizard/wizard-data.ts:16 The context's only character-sourcing surface offers exactly three sources (UE Mannequin, Mixamo FBX, Blender-authored mesh), none of them generates a mesh from an image, and a recursive search of every sub_character directory for tripo / trellis / image-to-3d / rembg / reference image found nothing, so no reconstruction input exists here to gate. Image-to-3D lives in the visual-gen routes (src/app/api/visual-gen/generate/*), outside this context.",
+          "evaluatedAt": "2026-11-20",
+          "evaluatedAgainst": "sha256-b2:665c480cdb829d21",
+          "evaluatedRevision": 5
         },
         {
           "subject": "table",

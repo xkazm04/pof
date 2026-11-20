@@ -1,0 +1,88 @@
+{
+ "schema": "conform-run/1",
+ "worker": "715abd94-7cf2-400d-9845-d2536e8e391a",
+ "subject": "image-to-3d-input-gating",
+ "evaluatedAt": "2026-11-20T22:06:10.585883+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "character-overview-input",
+   "subject": "image-to-3d-input-gating",
+   "bundle": "game-production",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/core-engine/sub_character/wizard/wizard-data.ts:16 The context's only character-sourcing surface offers exactly three sources (UE Mannequin, Mixamo FBX, Blender-authored mesh), none of them generates a mesh from an image, and a recursive search of every sub_character directory for tripo / trellis / image-to-3d / rembg / reference image found nothing, so no reconstruction input exists here to gate. Image-to-3D lives in the visual-gen routes (src/app/api/visual-gen/generate/*), outside this context.",
+   "techniques": [
+    {
+     "technique": "single-subject-plain-background",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_character/wizard/wizard-data.ts:17 The default source is an engine-shipped skeletal mesh. No source image is prepared or isolated."
+    },
+    {
+     "technique": "canonical-pose-rule",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_character/wizard/CharacterSourceWizard.tsx:202 The only pose check here runs on an in-game runtime screenshot after wiring. It is not a pose criterion on a reconstruction source image."
+    },
+    {
+     "technique": "score-defect-verdict-protocol",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_character/wizard/CharacterSourceWizard.tsx:201 The vision check is an output-side runtime verification, not an input gate ahead of a paid image-to-3D stage."
+    },
+    {
+     "technique": "part-cut-planning",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_character/wizard/wizard-data.ts:19 The custom path is a hand-authored or procedural mesh. Nothing is commissioned as separately generated parts."
+    },
+    {
+     "technique": "reference-role-tagging",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_character/wizard/wizard-data.ts:18 The Mixamo source is a downloaded FBX. No reference images are handed to a reconstruction."
+    },
+    {
+     "technique": "multi-view-master-reference",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_character/wizard/wizard-data.ts:51 The prepare prompt enables an existing asset. No view set is assembled."
+    },
+    {
+     "technique": "text-is-never-geometry",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_character/wizard/wizard-data.ts:53 The brief covers authored-mesh export and scale, not a source image that could carry lettering."
+    },
+    {
+     "technique": "scene-partition-is-the-gated-unit",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_character/index.tsx:20 The context's only asset-sourcing entry point is this wizard. It has no scene-mode decomposition."
+    }
+   ],
+   "absenceTerms": [
+    "tripo",
+    "trellis",
+    "rembg"
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-20T22:06:10.585883+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "image-to-3d-input-gating"
+   ],
+   "techniques": [
+    "canonical-pose-rule",
+    "multi-view-master-reference",
+    "part-cut-planning",
+    "reference-role-tagging",
+    "scene-partition-is-the-gated-unit",
+    "score-defect-verdict-protocol",
+    "single-subject-plain-background",
+    "text-is-never-geometry"
+   ],
+   "deviations": 0,
+   "context": "character-overview-input",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
