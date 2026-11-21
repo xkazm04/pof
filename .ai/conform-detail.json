@@ -27158,6 +27158,37 @@
         "at": "2026-11-20T22:19:43.701727+00:00",
         "reason": "reviewer (sonnet): The not-applicable is contradicted by code this context calls: PainterTab.tsx renders AudioScenePainter, whose AuditionReadout uses useSceneAudition.ts, a Web Audio engine with play/stop, createBufferSource, an AudioContext graph and a close() on unmount."
       }
+    },
+    "78ec1a8f-2590-4dd2-8c88-4708dda29f2f/migrations": {
+      "context": "save-system",
+      "subject": "migrations",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-21",
+      "evaluatedTs": "2026-11-21T22:02:02.337Z",
+      "worker": "01ab7747-e7f1-488f-9129-4bbbee4a9917",
+      "techniques": [
+        {
+          "technique": "transactional-ddl",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_save/_shared/data.ts:83 The version history is a fixed display array, not a ledger bumped inside a step; this context has no atomic step."
+        },
+        {
+          "technique": "error-propagation",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_save/_shared/data-panels.ts:19 The version check is a hard-coded display row with nothing to halt or report; no runner here."
+        },
+        {
+          "technique": "pre-migration-snapshots",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_save/_shared/data-panels.ts:119 Recovery 'backup' is fixed demo data for the DataRecoveryTool panel; no snapshot is taken or restored here."
+        },
+        {
+          "technique": "schema-drift-detection",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_save/_shared/data-panels.ts:39 The compatibility matrix is an empty authored list; it compares no fresh store against a migrated one."
+        }
+      ]
     }
   }
 }

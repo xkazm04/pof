@@ -24696,7 +24696,11 @@
           "revision": 10,
           "changedAt": "2026-09-05",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_save/_shared/data.ts:81 This context only displays a fixed SCHEMA_VERSIONS list (one entry, v0→v1 'no migration needed') and an empty COMPAT_MATRIX; the save migration runner is UE C++ (UARPGSaveSubsystem::MigrateSaveGame) outside this context, and a search of sub_save for runner terms (ALTER TABLE, user_version, PRAGMA, transaction, copyFile) found 0 hits, so no code here rewrites stored data in place.",
+          "evaluatedAt": "2026-11-21",
+          "evaluatedAgainst": "sha256-b2:b7d5afcb859dfff9",
+          "evaluatedRevision": 10
         },
         {
           "subject": "native-document-format",
