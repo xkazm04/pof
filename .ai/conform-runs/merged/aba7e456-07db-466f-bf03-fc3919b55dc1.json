@@ -1,0 +1,78 @@
+{
+ "schema": "conform-run/1",
+ "worker": "aba7e456-07db-466f-bf03-fc3919b55dc1",
+ "subject": "narrative-scroll-surface",
+ "evaluatedAt": "2026-11-22T22:06:46.902116+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "anim-video-gen",
+   "subject": "narrative-scroll-surface",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/app/api/verify/animation/route.ts:23 This context has one file, a server-only POST handler. It reads filmstrip PNGs and an optional .npz archive, calls the routed vision critique and returns a JSON envelope. It renders no page, and a grep of src/app/api/verify/animation/ for scroll, IntersectionObserver, whileInView, useScroll and className found nothing, so there is no explanatory page for this subject to govern.",
+   "techniques": [
+    {
+     "technique": "sequence-as-spine",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:23 An API route has no sections to order into a sequence."
+    },
+    {
+     "technique": "illustration-carries-the-claim",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:23 The route shows no illustrations. The frames it reads are inputs to a judge, not art on a page."
+    },
+    {
+     "technique": "scroll-bound-progression",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:23 Server code has no scroll position and no entrance animations."
+    },
+    {
+     "technique": "no-orientation-tax",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:23 There is no side index or navigation."
+    },
+    {
+     "technique": "reveal-without-loss",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:23 Nothing is revealed on scroll, so nothing can go missing from a capture."
+    },
+    {
+     "technique": "motion-carries-the-mechanism",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:23 The route scores the motion of game animation clips. It does not animate any explainer UI."
+    }
+   ],
+   "absenceTerms": [
+    "scroll",
+    "IntersectionObserver",
+    "whileInView",
+    "useScroll",
+    "className"
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-22T22:06:46.902116+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "narrative-scroll-surface"
+   ],
+   "techniques": [
+    "illustration-carries-the-claim",
+    "motion-carries-the-mechanism",
+    "no-orientation-tax",
+    "reveal-without-loss",
+    "scroll-bound-progression",
+    "sequence-as-spine"
+   ],
+   "deviations": 0,
+   "context": "anim-video-gen",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

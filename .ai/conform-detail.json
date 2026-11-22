@@ -27226,6 +27226,47 @@
         }
       ],
       "registryProposal": "reduced-motion-mechanics condemns a universal duration reset, but the common shape keeps animation-delay intact and collapses to epsilon. That preserves delay-implemented invisibility windows and completion events. The technique could say whether that variant is still a deviation, or just a weaker one when it sits beside per-preset fallbacks."
+    },
+    "17c4352f-e2a0-4523-81ed-22180e6d1eb7/narrative-scroll-surface": {
+      "context": "anim-video-gen",
+      "subject": "narrative-scroll-surface",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-22",
+      "evaluatedTs": "2026-11-22T22:06:46.902Z",
+      "worker": "aba7e456-07db-466f-bf03-fc3919b55dc1",
+      "techniques": [
+        {
+          "technique": "sequence-as-spine",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:23 An API route has no sections to order into a sequence."
+        },
+        {
+          "technique": "illustration-carries-the-claim",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:23 The route shows no illustrations. The frames it reads are inputs to a judge, not art on a page."
+        },
+        {
+          "technique": "scroll-bound-progression",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:23 Server code has no scroll position and no entrance animations."
+        },
+        {
+          "technique": "no-orientation-tax",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:23 There is no side index or navigation."
+        },
+        {
+          "technique": "reveal-without-loss",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:23 Nothing is revealed on scroll, so nothing can go missing from a capture."
+        },
+        {
+          "technique": "motion-carries-the-mechanism",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:23 The route scores the motion of game animation clips. It does not animate any explainer UI."
+        }
+      ]
     }
   }
 }

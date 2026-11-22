@@ -3244,7 +3244,11 @@
           "revision": 3,
           "changedAt": "2026-09-26",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:23 This context has one file, a server-only POST handler. It reads filmstrip PNGs and an optional .npz archive, calls the routed vision critique and returns a JSON envelope. It renders no page, and a grep of src/app/api/verify/animation/ for scroll, IntersectionObserver, whileInView, useScroll and className found nothing, so there is no explanatory page for this subject to govern.",
+          "evaluatedAt": "2026-11-22",
+          "evaluatedAgainst": "sha256-b2:e93abcf9f70a6c36",
+          "evaluatedRevision": 3
         },
         {
           "subject": "regeneration-vs-repair-economics",
