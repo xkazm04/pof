@@ -4575,7 +4575,11 @@
           "revision": 10,
           "changedAt": "2026-09-24",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/app/globals.css:313 The root layout imports globals.css (src/app/layout.tsx:6), whose universal `*, *::before, *::after` reduced-motion block collapses every CSS animation and transition to an epsilon duration — the global-kill mechanism reduced-motion-mechanics names as the trap, rather than per-preset fallbacks (the epsilon does keep completion events alive).",
+          "evaluatedAt": "2026-11-22",
+          "evaluatedAgainst": "sha256-b2:8d9b3eabe2f3b534",
+          "evaluatedRevision": 10
         },
         {
           "subject": "repository-landing-document",

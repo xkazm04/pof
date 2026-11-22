@@ -27189,6 +27189,43 @@
           "evidence": "src/components/modules/core-engine/sub_save/_shared/data-panels.ts:39 The compatibility matrix is an empty authored list; it compares no fresh store against a migrated one."
         }
       ]
+    },
+    "7e5113c1-2957-49ad-aeee-6f7effe35dce/motion": {
+      "context": "app-navigation",
+      "subject": "motion",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-22",
+      "evaluatedTs": "2026-11-22T22:02:58.751Z",
+      "worker": "f978f262-45f9-49e3-b113-6aac942bf73f",
+      "techniques": [
+        {
+          "technique": "engine-selection",
+          "verdict": "conformant",
+          "evidence": "src/app/layout.tsx:27 The library's global switch is inventoried at the shell: one documented MotionConfig, and its default ('never') and what it governs are written down where it is set."
+        },
+        {
+          "technique": "reduced-motion-mechanics",
+          "verdict": "deviation",
+          "evidence": "src/app/globals.css:313 Universal duration zeroing for every node is the global kill. Epsilon not zero (good for completion events), but timing-load-bearing durations are not exempted per preset. No view-transition usage found in src, so the snapshot-tree clause does not bite."
+        },
+        {
+          "technique": "loop-pause-governance",
+          "verdict": "not-applicable",
+          "evidence": "src/hooks/useSuspend.ts:14 SuspendContext is a single LRU-hidden signal for timers/polling/subscriptions, not a merged pause signal for looping gestures; no motion loop in this context reads it."
+        },
+        {
+          "technique": "performance-discipline",
+          "verdict": "not-applicable",
+          "evidence": "src/hooks/useScrollRestoration.ts:25 The one rAF in the context is a single scrollTop restore through a ref, not an animation; no frame-rate motion lives in these files."
+        },
+        {
+          "technique": "continuity-across-change",
+          "verdict": "not-applicable",
+          "evidence": "src/app/page.tsx:27 Whole-shell switch on a stored preference. It is a rare, deliberate mode change, not a state change inside a reading surface that would need an animation identity."
+        }
+      ],
+      "registryProposal": "reduced-motion-mechanics condemns a universal duration reset, but the common shape keeps animation-delay intact and collapses to epsilon. That preserves delay-implemented invisibility windows and completion events. The technique could say whether that variant is still a deviation, or just a weaker one when it sits beside per-preset fallbacks."
     }
   }
 }
