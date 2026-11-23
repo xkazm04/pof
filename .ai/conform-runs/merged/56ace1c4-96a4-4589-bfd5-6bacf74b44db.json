@@ -1,0 +1,96 @@
+{
+ "schema": "conform-run/1",
+ "worker": "56ace1c4-96a4-4589-bfd5-6bacf74b44db",
+ "subject": "production-work-prioritization",
+ "evaluatedAt": "2026-11-23T22:02:12.840461+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "project-exploration-tools",
+   "subject": "production-work-prioritization",
+   "bundle": "game-production",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 This context only browses filesystem paths and inspects Blueprint metadata, so it contains no ranking, eligibility, scope or milestone logic. A case-insensitive search of all 9 files for priorit, blocked, prerequisite, milestone, backlog, unblock, deadline, scope, success odds, next best and urgency found no hits, so the subject's precondition (an instrument that decides what work comes next) does not hold here.",
+   "techniques": [
+    {
+     "technique": "blocked-if-any-produced-feature-is-blocked",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There are no candidates, outputs or blocked-state propagation. The props describe path selection only."
+    },
+    {
+     "technique": "curriculum-prerequisite-graph",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 This context has no prerequisite graph."
+    },
+    {
+     "technique": "declared-scope-as-a-shaping-budget",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 Nothing here hands a scope figure to a producer."
+    },
+    {
+     "technique": "fan-out-max-not-sum",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There is no downstream-unblock scoring."
+    },
+    {
+     "technique": "five-factor-weighted-scoring",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There is no ranking of candidates."
+    },
+    {
+     "technique": "fixed-deadline-scope-triage",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There are no deadlines and no cut list."
+    },
+    {
+     "technique": "null-success-odds-with-sample-provenance",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There is no success forecast."
+    },
+    {
+     "technique": "urgency-ladder-for-what-next",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There is no what-next recommendation. The Blueprint view only shows the bridge connection status."
+    },
+    {
+     "technique": "vertical-slice-as-the-first-milestone",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There is no milestone definition."
+    }
+   ],
+   "absenceTerms": [
+    "priorit",
+    "prerequisite",
+    "milestone",
+    "backlog",
+    "urgency"
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-23T22:02:12.840461+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "production-work-prioritization"
+   ],
+   "techniques": [
+    "blocked-if-any-produced-feature-is-blocked",
+    "curriculum-prerequisite-graph",
+    "declared-scope-as-a-shaping-budget",
+    "fan-out-max-not-sum",
+    "five-factor-weighted-scoring",
+    "fixed-deadline-scope-triage",
+    "null-success-odds-with-sample-provenance",
+    "urgency-ladder-for-what-next",
+    "vertical-slice-as-the-first-milestone"
+   ],
+   "deviations": 0,
+   "context": "project-exploration-tools",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

@@ -12545,71 +12545,57 @@
       "context": "project-exploration-tools",
       "subject": "production-work-prioritization",
       "bundle": "game-production",
-      "state": "unknown",
-      "evaluatedAt": "2026-10-26",
-      "evaluatedTs": "2026-10-26T22:08:11.742Z",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-23",
+      "evaluatedTs": "2026-11-23T22:02:12.840Z",
+      "worker": "56ace1c4-96a4-4589-bfd5-6bacf74b44db",
       "techniques": [
         {
           "technique": "blocked-if-any-produced-feature-is-blocked",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/project-setup/BlueprintInspector/index.tsx:101 Inspection is gated on request readiness and connectivity, not produced-feature dependencies.",
-          "carriedFrom": "2026-10-19"
+          "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There are no candidates, outputs or blocked-state propagation. The props describe path selection only."
         },
         {
           "technique": "curriculum-prerequisite-graph",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/project-setup/BlueprintInspector/sections.tsx:16 The displayed relation is asset inheritance, not eligibility to build a project area.",
-          "carriedFrom": "2026-10-19"
+          "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 This context has no prerequisite graph."
         },
         {
           "technique": "declared-scope-as-a-shaping-budget",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/project-setup/BlueprintInspector/helpers.ts:9 This counts existing metadata without requesting or grading a producer's intended scope.",
-          "carriedFrom": "2026-10-19"
+          "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 Nothing here hands a scope figure to a producer."
         },
         {
           "technique": "fan-out-max-not-sum",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/project-setup/BlueprintInspector/sections.tsx:104 Outgoing asset references are displayed without computing downstream production benefit.",
-          "carriedFrom": "2026-10-19"
+          "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There is no downstream-unblock scoring."
         },
         {
           "technique": "five-factor-weighted-scoring",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/project-setup/PathBrowser/index.tsx:160 Detected projects are rendered for selection, not scored as eligible production candidates.",
-          "carriedFrom": "2026-10-19"
+          "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There is no ranking of candidates."
         },
         {
           "technique": "fixed-deadline-scope-triage",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/project-setup/PathBrowser/usePathBrowser.ts:46 The operation requests a directory listing, with no delivery date or scope-cut decision.",
-          "carriedFrom": "2026-10-19"
+          "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There are no deadlines and no cut list."
         },
         {
           "technique": "null-success-odds-with-sample-provenance",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/project-setup/BlueprintInspector/helpers.ts:12 The fallback is a metadata count, not an unsupported success probability.",
-          "carriedFrom": "2026-10-19"
+          "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There is no success forecast."
         },
         {
           "technique": "urgency-ladder-for-what-next",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/project-setup/BlueprintInspector/index.tsx:126 The inspector renders anatomical sections rather than choosing work from mixed production statuses.",
-          "carriedFrom": "2026-10-19"
+          "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There is no what-next recommendation. The Blueprint view only shows the bridge connection status."
         },
         {
           "technique": "vertical-slice-as-the-first-milestone",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/project-setup/BlueprintInspector/index.tsx:176 The tool inspects an existing asset without declaring milestones or reporting playable-path completion.",
-          "carriedFrom": "2026-10-19"
+          "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 There is no milestone definition."
         }
-      ],
-      "withdrawn": {
-        "worker": "cae9b047-15a1-4522-83a5-4ad789efc447",
-        "state": "not-applicable",
-        "at": "2026-10-26T22:08:40.868361+00:00",
-        "reason": "reviewer (sonnet): The anchor, BlueprintInspector/index.tsx:23, is only the BlueprintInspector function declaration. It does not show PathBrowser listing directories or the absence of prioritization. Only the absence search supports the claim, and the line itself is incidental."
-      }
+      ]
     },
     "89b3215f-69e9-4aa4-8c8b-27316cccc59d/runtime-observation-evidence": {
       "context": "observation-testing",

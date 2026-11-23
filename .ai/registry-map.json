@@ -22943,7 +22943,11 @@
           "revision": 3,
           "changedAt": "2026-09-02",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/project-setup/PathBrowser/types.ts:28 This context only browses filesystem paths and inspects Blueprint metadata, so it contains no ranking, eligibility, scope or milestone logic. A case-insensitive search of all 9 files for priorit, blocked, prerequisite, milestone, backlog, unblock, deadline, scope, success odds, next best and urgency found no hits, so the subject's precondition (an instrument that decides what work comes next) does not hold here.",
+          "evaluatedAt": "2026-11-23",
+          "evaluatedAgainst": "sha256-b2:05b4ac47dcf9f7f8",
+          "evaluatedRevision": 3
         },
         {
           "subject": "agent-memory",
