@@ -25536,7 +25536,11 @@
           "revision": 8,
           "changedAt": "2026-10-27",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/status/EvidenceEntityLedger.tsx:152 The judge model's free-text findings are shown on screen exactly as stored. React escapes the markup, but no secret-masking pass runs before display: a repo-wide search for maskSecret/redactSecret/redact(/scrubSecret found nothing. That breaks output-sanitization's rule that model output is scanned for secrets before it reaches any visible surface.",
+          "evaluatedAt": "2026-11-23",
+          "evaluatedAgainst": "sha256-b2:33b072141695f2eb",
+          "evaluatedRevision": 8
         },
         {
           "subject": "fleet-orchestration",

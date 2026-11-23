@@ -27253,6 +27253,38 @@
           "evidence": "src/app/api/verify/animation/route.ts:23 The route scores the motion of game animation clips. It does not animate any explainer UI."
         }
       ]
+    },
+    "3e63083f-1284-42d4-9d76-9ff18ba3e3e2/prompt-safety": {
+      "context": "status-health-dashboard",
+      "subject": "prompt-safety",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-23",
+      "evaluatedTs": "2026-11-23T22:16:02.368Z",
+      "worker": "2f9c1962-b0ca-49fc-8bbf-683cc840f38d",
+      "techniques": [
+        {
+          "technique": "output-sanitization",
+          "verdict": "deviation",
+          "evidence": "src/components/status/EvidenceEntityLedger.tsx:152 The markup sink is safe (React text node, and EvidenceModal escapes &<> before innerHTML at line 76). Secret masking is missing, here and on the StatusCell tooltip at line 62, and no masking helper exists anywhere in the repo."
+        },
+        {
+          "technique": "model-output-as-untrusted",
+          "verdict": "conformant",
+          "evidence": "src/lib/status/statusModel.ts:576 Before a model verdict moves a grade, the record it names (entityId) is resolved against the stored artifact content and its provenance is classified."
+        },
+        {
+          "technique": "payoff-removal",
+          "verdict": "conformant",
+          "evidence": "src/lib/status/statusModel.ts:584 The consequential channel (pass leading to elevation) is bounded. Only a pass bound to the current content elevates, and strict green also needs a score of 90 or more under the current rubric (line 597). Verdicts from a judge class that does not match the audited one are filtered out at line 556."
+        },
+        {
+          "technique": "trusted-author-verdict-channel",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/status/judge-verdicts-db.ts:18 Verdicts arrive through a dedicated typed SQLite table, not a shared text thread, so the technique reduces to schema validation. The reader casts verdict and judge without checking them (rowToVerdict) but fails closed, because only a literal 'pass' elevates."
+        }
+      ],
+      "registryProposal": "output-sanitization's 'mask before display' rule does not say how far it reaches. It is unclear whether a downstream read-only dashboard that renders model text stored by another component counts as an egress that must mask, or whether masking at the single write door is enough. A sentence on read-side surfaces over already-stored model output would make verdicts like this one less ambiguous."
     }
   }
 }
