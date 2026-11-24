@@ -27285,6 +27285,32 @@
         }
       ],
       "registryProposal": "output-sanitization's 'mask before display' rule does not say how far it reaches. It is unclear whether a downstream read-only dashboard that renders model text stored by another component counts as an egress that must mask, or whether masking at the single write door is enough. A sentence on read-side surfaces over already-stored model output would make verdicts like this one less ambiguous."
+    },
+    "968f37ed-d663-4839-8eb0-4dd445d129ed/proof-carrying-agent-actions": {
+      "context": "ability-forge",
+      "subject": "proof-carrying-agent-actions",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-24",
+      "evaluatedTs": "2026-11-24T22:12:39.617Z",
+      "worker": "7e7f142c-38f1-4a13-a16f-45c8ef7bb252",
+      "techniques": [
+        {
+          "technique": "claims-never-decide",
+          "verdict": "deviation",
+          "evidence": "src/lib/ability/codegen-report.ts:74 The status is 'derived', but only from booleans and counts the agent wrote. buildOk, seedRan, filesWritten and dataTableRows could all be recomputed (run the build, stat the files, read the DT rows) and none are, so an agent that sends all-true is confirmed."
+        },
+        {
+          "technique": "evidence-binds-to-the-measured-change",
+          "verdict": "deviation",
+          "evidence": "src/lib/ability/adopt-preview.ts:149 CodegenReport carries no digest of the spec it measured, and upsertSpec deliberately leaves the codegen column alone. So after an adopt changes the spec, a 'confirmed' verdict stays on a spec it never measured; the adopt only warns."
+        },
+        {
+          "technique": "inconclusive-routes-to-wait",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/core-engine/sub_ability/_shared/useCodegenStatus.ts:50 The verdict has two values (confirmed/failed). A missing callback, a failed read-back or an unreported row count is folded into 'failed' instead of a distinct inconclusive/waiting state."
+        }
+      ]
     }
   }
 }

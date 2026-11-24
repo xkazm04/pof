@@ -1,0 +1,53 @@
+{
+ "schema": "conform-run/1",
+ "worker": "7e7f142c-38f1-4a13-a16f-45c8ef7bb252",
+ "subject": "proof-carrying-agent-actions",
+ "evaluatedAt": "2026-11-24T22:12:39.617327+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "ability-forge",
+   "subject": "proof-carrying-agent-actions",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/modules/core-engine/sub_ability/forge/useForgeAdopt.ts:127 The forge's 'Generate in UE' agent action gets its confirmed/failed verdict from useCodegenStatus, which reads back a report built entirely from fields the agent filled in (filesWritten, buildOk, seedRan, dataTableRows); the checker never recomputes any of them, and a missing observation becomes 'failed' rather than a held third state.",
+   "techniques": [
+    {
+     "technique": "claims-never-decide",
+     "verdict": "deviation",
+     "evidence": "src/lib/ability/codegen-report.ts:74 The status is 'derived', but only from booleans and counts the agent wrote. buildOk, seedRan, filesWritten and dataTableRows could all be recomputed (run the build, stat the files, read the DT rows) and none are, so an agent that sends all-true is confirmed."
+    },
+    {
+     "technique": "evidence-binds-to-the-measured-change",
+     "verdict": "deviation",
+     "evidence": "src/lib/ability/adopt-preview.ts:149 CodegenReport carries no digest of the spec it measured, and upsertSpec deliberately leaves the codegen column alone. So after an adopt changes the spec, a 'confirmed' verdict stays on a spec it never measured; the adopt only warns."
+    },
+    {
+     "technique": "inconclusive-routes-to-wait",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/core-engine/sub_ability/_shared/useCodegenStatus.ts:50 The verdict has two values (confirmed/failed). A missing callback, a failed read-back or an unreported row count is folded into 'failed' instead of a distinct inconclusive/waiting state."
+    }
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-24T22:12:39.617327+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "proof-carrying-agent-actions"
+   ],
+   "techniques": [
+    "claims-never-decide",
+    "evidence-binds-to-the-measured-change",
+    "inconclusive-routes-to-wait"
+   ],
+   "deviations": 1,
+   "context": "ability-forge",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

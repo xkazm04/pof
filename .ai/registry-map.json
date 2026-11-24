@@ -2296,7 +2296,11 @@
           "revision": 2,
           "changedAt": "2026-11-03",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/modules/core-engine/sub_ability/forge/useForgeAdopt.ts:127 The forge's 'Generate in UE' agent action gets its confirmed/failed verdict from useCodegenStatus, which reads back a report built entirely from fields the agent filled in (filesWritten, buildOk, seedRan, dataTableRows); the checker never recomputes any of them, and a missing observation becomes 'failed' rather than a held third state.",
+          "evaluatedAt": "2026-11-24",
+          "evaluatedAgainst": "sha256-b2:472e39b0fe4e3a6b",
+          "evaluatedRevision": 2
         },
         {
           "subject": "mcp-tools",
