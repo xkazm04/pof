@@ -27430,6 +27430,37 @@
           "evidence": "src/components/modules/visual-gen/material-lab/MaterialPreview.tsx:134 The only 'preset' is a preview environment map in the browser; the lab chooses no GI or build lighting. Grep for 'lumen' in the context: no hits."
         }
       ]
+    },
+    "17c4352f-e2a0-4523-81ed-22180e6d1eb7/sprite-and-atlas-production": {
+      "context": "anim-video-gen",
+      "subject": "sprite-and-atlas-production",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-24",
+      "evaluatedTs": "2026-11-24T22:47:36.188Z",
+      "worker": "75da3172-e0c6-4d46-b81c-60b9b05d68b1",
+      "techniques": [
+        {
+          "technique": "sprite-sequence-timing-and-pivot-stability",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:42 Motion here is a 3D skeletal clip whose loop closure is measured from the .npz archive. The filmstrip is a judging instrument, not a shipped sprite sequence, so per-frame anchors and durations are not owed. The frame order is still numeric, not lexical (filmstrip.ts:4)."
+        },
+        {
+          "technique": "atlas-packing-and-bleed-margins",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:119 Frames are loose capture PNGs read for critique. Nothing is packed onto a page."
+        },
+        {
+          "technique": "palette-discipline-across-frames",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:170 The critique scores motion craft dimensions on rendered captures. No declared palette applies to engine-rendered 3D frames."
+        },
+        {
+          "technique": "state-roster-costing-for-generated-characters",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:4 This is a verification endpoint for one clip, not where a generated-character route gets chosen. Any route-costing decision would live elsewhere."
+        }
+      ]
     }
   }
 }

@@ -3216,7 +3216,11 @@
           "revision": 2,
           "changedAt": "2026-10-29",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:5 The route only reads captured evaluation frames (UE observation `frame_NN.png` / scenario `shot_NN.png` captures, plus an optional `.npz` skeletal motion archive) and sends them to a VLM critique, so no 2D art leaves it for a renderer to draw; a grep for sprite/atlas/palette/autotile/bleed over src/app/api/verify/ and src/lib/anim-critique/ found nothing, so the subject's precondition (generated 2D art a renderer must draw, packed, palettised or tiled) does not hold here.",
+          "evaluatedAt": "2026-11-24",
+          "evaluatedAgainst": "sha256-b2:ec73167420ee1e8f",
+          "evaluatedRevision": 2
         },
         {
           "subject": "motion-quality-gating",
