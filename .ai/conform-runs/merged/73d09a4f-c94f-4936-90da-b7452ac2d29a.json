@@ -1,0 +1,71 @@
+{
+ "schema": "conform-run/1",
+ "worker": "73d09a4f-c94f-4936-90da-b7452ac2d29a",
+ "subject": "shader-budget-authoring",
+ "evaluatedAt": "2026-11-24T22:44:18.795810+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "material-lab",
+   "subject": "shader-budget-authoring",
+   "bundle": "game-production",
+   "state": "deviation",
+   "evidence": "src/components/modules/visual-gen/material-lab/useMaterialStore.ts:176 The lab keeps its own surface-to-property table (BUILT_IN_PRESETS) and never reads the repo's single SURFACE_SPEC: it gives stone roughness 0.8 where SURFACE_SPEC gives 0.7 plus a parallax feature, and polished metal 0.1 where SURFACE_SPEC gives 0.2. That makes two authorities for the same mapping, and a lab material can be authored as one thing while being costed as another.",
+   "techniques": [
+    {
+     "technique": "surface-to-shading-model-map",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/visual-gen/material-lab/useMaterialStore.ts:176 BUILT_IN_PRESETS is a second copy of the surface-vocabulary-to-property mapping. It disagrees with src/lib/materials/surface-spec.ts:81 (stone Roughness 0.7, defaultFeatures ['parallax']). It also has no shading-path or forced/default distinction, and the lab's plain-language PBR prompt ('dark fantasy dungeon stone') is never mapped to a shading path."
+    },
+    {
+     "technique": "channel-packing",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/visual-gen/material-lab/useMaterialStore.ts:126 The lab has five unpacked slots (albedo/normal/metallic/roughness/AO), well under any soft cap, so packing buys nothing here. The linear-data rule packing depends on does hold: data maps are loaded with NoColorSpace (MaterialPreview.tsx:22)."
+    },
+    {
+     "technique": "sampler-hard-and-soft-caps",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/visual-gen/material-lab/UE5ExportPanel.tsx:34 The export passes a fixed five-key texture map into one parent material instance, so the sampler count is at most 5 by construction and no per-material count can approach the 13/16 caps. Grep for 'sampler' and 'budget' in the context: no hits."
+    },
+    {
+     "technique": "feature-cost-with-a-cheaper-swap",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/visual-gen/material-lab/UE5ExportPanel.tsx:71 The output is a MaterialInstanceConstant of one fixed parent, so the feature set is set upstream. The technique's own 'shared material framework' exclusion applies."
+    },
+    {
+     "technique": "forbidden-feature-combinations",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/visual-gen/material-lab/useMaterialStore.ts:46 PBRParams has only scalar values (baseColor/metallic/roughness/normalStrength/aoStrength) and no optional features, so there are no pairs to refuse. Grep for parallax/tessell/displacement/subsurface in the context: no hits."
+    },
+    {
+     "technique": "hardware-tier-lighting-presets",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/visual-gen/material-lab/MaterialPreview.tsx:134 The only 'preset' is a preview environment map in the browser; the lab chooses no GI or build lighting. Grep for 'lumen' in the context: no hits."
+    }
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-24T22:44:18.795810+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "shader-budget-authoring"
+   ],
+   "techniques": [
+    "channel-packing",
+    "feature-cost-with-a-cheaper-swap",
+    "forbidden-feature-combinations",
+    "hardware-tier-lighting-presets",
+    "sampler-hard-and-soft-caps",
+    "surface-to-shading-model-map"
+   ],
+   "deviations": 1,
+   "context": "material-lab",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

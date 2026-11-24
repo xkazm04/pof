@@ -19940,7 +19940,11 @@
           "revision": 2,
           "changedAt": "2026-09-23",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/modules/visual-gen/material-lab/useMaterialStore.ts:176 The lab keeps its own surface-to-property table (BUILT_IN_PRESETS) and never reads the repo's single SURFACE_SPEC: it gives stone roughness 0.8 where SURFACE_SPEC gives 0.7 plus a parallax feature, and polished metal 0.1 where SURFACE_SPEC gives 0.2. That makes two authorities for the same mapping, and a lab material can be authored as one thing while being costed as another.",
+          "evaluatedAt": "2026-11-24",
+          "evaluatedAgainst": "sha256-b2:d1c4f6c93cb669e0",
+          "evaluatedRevision": 2
         },
         {
           "subject": "mesh-finishing-for-engine-readiness",
