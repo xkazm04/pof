@@ -1,0 +1,60 @@
+{
+ "schema": "conform-run/1",
+ "worker": "74145af8-2f5e-4b76-8c37-adc8788b23d5",
+ "subject": "self-healing",
+ "evaluatedAt": "2026-11-24T22:34:06.393813+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "crash-analysis",
+   "subject": "self-healing",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/evaluator/CrashAnalyzerView/AiDiagnosisCard.tsx:82 The context only diagnoses crashes and hands the fix prompt to a human through the clipboard, with a note to check it before running it; the machine never applies a change itself, so the subject's precondition (automated remediation) does not hold. A search of src/components/modules/evaluator for rollback, remediat, self-heal, autoFix and applyFix found 0 files.",
+   "techniques": [
+    {
+     "technique": "failure-diagnosis",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/CrashAnalyzerView/AiDiagnosisCard.tsx:35 There is signature matching with a strong/weak honesty marker, but it feeds a human triage display, not a healer's strategy tiering."
+    },
+    {
+     "technique": "strategy-selection",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/CrashAnalyzerView/AiDiagnosisCard.tsx:146 Each diagnosis shows one fix prompt for a human; no machine selects or runs a strategy."
+    },
+    {
+     "technique": "blast-radius-bounds",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/CrashAnalyzerView/AiDiagnosisCard.tsx:162 The only mutation path is a person running the prompt after checking it; no autonomous touchable surface exists to bound."
+    }
+   ],
+   "absenceTerms": [
+    "rollback",
+    "remediat",
+    "self-heal",
+    "autoFix",
+    "applyFix"
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-24T22:34:06.393813+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "self-healing"
+   ],
+   "techniques": [
+    "blast-radius-bounds",
+    "failure-diagnosis",
+    "strategy-selection"
+   ],
+   "deviations": 0,
+   "context": "crash-analysis",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
