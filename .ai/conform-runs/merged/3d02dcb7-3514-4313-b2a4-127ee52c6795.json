@@ -1,0 +1,78 @@
+{
+ "schema": "conform-run/1",
+ "worker": "3d02dcb7-3514-4313-b2a4-127ee52c6795",
+ "subject": "regeneration-vs-repair-economics",
+ "evaluatedAt": "2026-11-24T22:16:54.315709+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "anim-video-gen",
+   "subject": "regeneration-vs-repair-economics",
+   "bundle": "game-production",
+   "state": "not-applicable",
+   "evidence": "src/app/api/verify/animation/route.ts:208 This route is only a critic: it grades one filmstrip and returns the card, or returns an error when the critique fails, and it never decides whether to re-roll, repair or ship. A search of src/app/api/verify/animation/ for regenerate/reroll/remedy/repair/maxAttempts/retry/attempt/best-of found nothing, so the subject's precondition does not hold here: no rejected asset is routed to a next branch.",
+   "techniques": [
+    {
+     "technique": "best-of-n-parameter-sweep",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:170 One critique runs over one supplied filmstrip. There is no candidate set to sweep or pick from."
+    },
+    {
+     "technique": "bounded-refine-iteration",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:208 It is a single pass. A failed critique ends in a 502 with no generate-critique-refine loop to bound."
+    },
+    {
+     "technique": "defect-class-to-remedy-map",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:220 The card, including its topFix advice text from the lib, goes back to the caller as-is. No route maps defect classes to remedies."
+    },
+    {
+     "technique": "refuse-the-fix-that-cannot-help",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:80 The refusals here are input validation, not refusals of a repair stage. No repair stage is ever invoked."
+    },
+    {
+     "technique": "reroll-economics-per-credit",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:193 Skipping the paid Tier-2 critic after the Tier-1 gate is gate placement before a paid stage, which the golden path calls a neighbouring concern. No paid re-generation is ever bought."
+    },
+    {
+     "technique": "score-basis-must-be-stated",
+     "verdict": "conformant",
+     "evidence": "src/app/api/verify/animation/route.ts:195 When gated, the Tier-2 verdict is left out instead of defaulted, and tier1/tier2 are each reported with their own basis. A Tier-1 that never ran is stated as not-run, not dropped (lines 216-218)."
+    }
+   ],
+   "absenceTerms": [
+    "regenerate",
+    "reroll",
+    "remedy",
+    "repair",
+    "maxAttempts"
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-24T22:16:54.315709+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "regeneration-vs-repair-economics"
+   ],
+   "techniques": [
+    "best-of-n-parameter-sweep",
+    "bounded-refine-iteration",
+    "defect-class-to-remedy-map",
+    "refuse-the-fix-that-cannot-help",
+    "reroll-economics-per-credit",
+    "score-basis-must-be-stated"
+   ],
+   "deviations": 0,
+   "context": "anim-video-gen",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
