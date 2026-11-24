@@ -26521,16 +26521,27 @@
       "context": "ue5-state-sync",
       "subject": "remote-capability-probing",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-12",
-      "evaluatedTs": "2026-11-12T22:35:05.268Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "532ba5a5-5b7b-4505-a794-fe9ca916a342",
-        "state": "not-applicable",
-        "at": "2026-11-12T22:35:41.113057+00:00",
-        "reason": "reviewer (sonnet): The anchor (LiveStateSyncPanel/index.tsx:7) is a header doc comment that describes streaming from the plugin and doesn't show that no probe or fallback exists. The hook that owns the connection (useLiveStateSync) is outside the context files, so the claim rests on a grep over the panel directories a"
-      }
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-24",
+      "evaluatedTs": "2026-11-24T22:25:59.285Z",
+      "worker": "b14f40b7-0cb5-4b28-b9ca-363c0f2545bd",
+      "techniques": [
+        {
+          "technique": "advertised-support-is-not-evidence",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/project-setup/BidirectionalStateSyncPanel/useBidirectionalStateSyncPanel.ts:97 The peer is the team's own plugin. No capability header or advertisement is read, and no read path branches on one."
+        },
+        {
+          "technique": "assertion-permission-and-bypass-are-three-switches",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/project-setup/BidirectionalStateSyncPanel/useBidirectionalStateSyncPanel.ts:28 The only operator switch is auto-connect. No switch turns a probe off, and there is no fallback path for one to allow."
+        },
+        {
+          "technique": "buffer-by-access-latency-class",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/project-setup/BidirectionalStateSyncPanel/useBidirectionalStateSyncPanel.ts:41 The only bounded buffer is a capped display log. There is no file-shaped read abstraction spanning backing stores at different distances."
+        }
+      ]
     },
     "940bbe98-a8c3-4d5e-b4e5-c447578e2123/remote-capability-probing": {
       "context": "ue5-bridge-monitoring",

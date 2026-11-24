@@ -27579,7 +27579,11 @@
           "revision": 3,
           "changedAt": "2026-10-27",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/project-setup/BidirectionalStateSyncPanel/useBidirectionalStateSyncPanel.ts:97 These panels talk over a WebSocket to PoF's own UE5 editor plugin, which the team administers, and they never ask a peer whether it can serve fragments or which features it has; a search of both panel directories for capabilit/probe/fallback/partial/Accept-Ranges found no hits, so the subject's precondition (reading from a store or platform nobody on the team administers) does not hold here.",
+          "evaluatedAt": "2026-11-24",
+          "evaluatedAgainst": "sha256-b2:9bb6b3bf0d353d66",
+          "evaluatedRevision": 3
         }
       ],
       "governance": "governed"

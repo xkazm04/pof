@@ -1,0 +1,60 @@
+{
+ "schema": "conform-run/1",
+ "worker": "b14f40b7-0cb5-4b28-b9ca-363c0f2545bd",
+ "subject": "remote-capability-probing",
+ "evaluatedAt": "2026-11-24T22:25:59.285486+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "ue5-state-sync",
+   "subject": "remote-capability-probing",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/project-setup/BidirectionalStateSyncPanel/useBidirectionalStateSyncPanel.ts:97 These panels talk over a WebSocket to PoF's own UE5 editor plugin, which the team administers, and they never ask a peer whether it can serve fragments or which features it has; a search of both panel directories for capabilit/probe/fallback/partial/Accept-Ranges found no hits, so the subject's precondition (reading from a store or platform nobody on the team administers) does not hold here.",
+   "techniques": [
+    {
+     "technique": "advertised-support-is-not-evidence",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/project-setup/BidirectionalStateSyncPanel/useBidirectionalStateSyncPanel.ts:97 The peer is the team's own plugin. No capability header or advertisement is read, and no read path branches on one."
+    },
+    {
+     "technique": "assertion-permission-and-bypass-are-three-switches",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/project-setup/BidirectionalStateSyncPanel/useBidirectionalStateSyncPanel.ts:28 The only operator switch is auto-connect. No switch turns a probe off, and there is no fallback path for one to allow."
+    },
+    {
+     "technique": "buffer-by-access-latency-class",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/project-setup/BidirectionalStateSyncPanel/useBidirectionalStateSyncPanel.ts:41 The only bounded buffer is a capped display log. There is no file-shaped read abstraction spanning backing stores at different distances."
+    }
+   ],
+   "absenceTerms": [
+    "capabilit",
+    "probe",
+    "fallback",
+    "Accept-Ranges",
+    "partial"
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-24T22:25:59.285486+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "remote-capability-probing"
+   ],
+   "techniques": [
+    "advertised-support-is-not-evidence",
+    "assertion-permission-and-bypass-are-three-switches",
+    "buffer-by-access-latency-class"
+   ],
+   "deviations": 0,
+   "context": "ue5-state-sync",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
