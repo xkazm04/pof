@@ -27363,6 +27363,32 @@
           "evidence": "src/app/api/verify/animation/route.ts:195 When gated, the Tier-2 verdict is left out instead of defaulted, and tier1/tier2 are each reported with their own basis. A Tier-1 that never ran is stated as not-run, not dropped (lines 216-218)."
         }
       ]
+    },
+    "234034cf-29e8-432e-aca8-490e30e9f45d/repo-manifest-standard": {
+      "context": "prompt-evolution",
+      "subject": "repo-manifest-standard",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-24",
+      "evaluatedTs": "2026-11-24T22:27:42.480Z",
+      "techniques": [
+        {
+          "technique": "capability-not-tool-vocabulary",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/PromptEvolutionView/adoption.ts:5 No manifest fields mapping capabilities to commands exist in this context."
+        },
+        {
+          "technique": "must-ignore-unknown",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/PromptEvolutionView/adoption.ts:1 The context reads typed internal store/API objects, not a shared versioned contract file."
+        }
+      ],
+      "withdrawn": {
+        "worker": "98cd20f1-223f-4584-9fb2-d2285e4fc083",
+        "state": "not-applicable",
+        "at": "2026-11-24T22:27:58.667137+00:00",
+        "reason": "reviewer (sonnet): The anchor adoption.ts:5 is only a comment line and doesn't show that a manifest is absent. The evidence also cites ChallengePreflight.tsx:40 and '25 context files', but that file isn't in the directory, which holds about 17 files. My own grep over the directory found no manifest terms, but the verd"
+      }
     }
   }
 }
