@@ -4713,7 +4713,11 @@
           "revision": 7,
           "changedAt": "2026-09-04",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/layout/ModuleRenderer/index.tsx:180 The shell keeps up to 5 inline terminals mounted and parks hidden ones with display:none. But when it must evict one, it skips any session whose run is still going (isSessionLive) and drops an idle one instead. That is the 'least recently active' policy the attach-detach technique rules out: a busy background run is exactly what it says to detach. Here eviction only closes the client's EventSource, and the server run keeps going and re-attaches when the terminal mounts again, so protecting running sessions is not needed.",
+          "evaluatedAt": "2026-11-24",
+          "evaluatedAgainst": "sha256-b2:c3ef11aba4a471f5",
+          "evaluatedRevision": 7
         },
         {
           "subject": "long-form-reading-surface",

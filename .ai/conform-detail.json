@@ -25890,17 +25890,28 @@
       "context": "app-shell-and-chrome",
       "subject": "terminal-multiplexing",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-10",
-      "evaluatedTs": "2026-11-10T22:42:37.723Z",
-      "techniques": [],
-      "registryProposal": "Hosts that multiplex N agent CLI sessions through pipes and stream-json transcripts, not PTYs and emulators, still face the N-sessions/K-eyes asymmetry, for example LRU eviction of a hidden session. The golden path could say whether that pipe-and-transcript shape falls under this subject or under streaming-output and fleet-orchestration.",
-      "withdrawn": {
-        "worker": "0274e55d-f080-46b5-8958-9dfc445493ca",
-        "state": "not-applicable",
-        "at": "2026-11-10T22:43:01.130999+00:00",
-        "reason": "reviewer (sonnet): The shell does manage multiplexed terminal sessions, so not-applicable is contradicted: CLITabBar.tsx:79 and :118-119 add a \"New terminal tab\" control, and CLIBottomPanel.tsx:9-40 holds the tab order, the maximize/minimize state and navigation to each session's owning module. The anchor shows the ta"
-      }
+      "state": "deviation",
+      "evaluatedAt": "2026-11-24",
+      "evaluatedTs": "2026-11-24T22:58:58.981Z",
+      "worker": "6ba20836-90c2-4dd2-bcb3-4248ab2ddc98",
+      "techniques": [
+        {
+          "technique": "attach-detach-lifecycle",
+          "verdict": "deviation",
+          "evidence": "src/components/layout/ModuleRenderer/index.tsx:180 Parking (display:none + visible=false), a fixed budget (SESSION_LRU_CAP=5), an unevictable head (helpers.ts:127) and observable eviction (helpers.ts:354 eventBus.emit 'nav.module.evicted') all match the standard. The victim choice does not: it is weighted by whether a run is live, not purely least-recently-viewed. Evicting a running session is also reported as 'a RUNNING CLI session was torn down' (helpers.ts:359), which treats detach as dispose even though the server run survives. Workflow-pinned sessions are also mounted outside the budget (index.tsx:124)."
+        },
+        {
+          "technique": "multiplexer-state",
+          "verdict": "conformant",
+          "evidence": "src/components/layout/ModuleRenderer/index.tsx:338 Mounted terminal slots and the session LRU are keyed by the durable session/tab id from cliPanelStore. They are not keyed by view slot, label or process. A rename (CLITabBar renameSession) changes only the label, so nothing remounts."
+        },
+        {
+          "technique": "renderer-economics",
+          "verdict": "not-applicable",
+          "evidence": "src/components/layout/ModuleRenderer/index.tsx:20 The terminal is a React DOM transcript view, not a GPU-accelerated emulator. A grep of src and package.json for xterm, node-pty and webgl found nothing, so there is no counted renderer resource to budget."
+        }
+      ],
+      "registryProposal": "The technique's 'least recently viewed, not least recently active' rule assumes detach is always harmless. Hosts that cannot prove this (here the shell admits 'none-observed means nothing detected, not nothing lost') bias eviction toward live work as a hedge. The technique could say outright that a liveness-weighted victim choice is a sign of an unproven detach, and that the fix is to make detach provably safe, not to weight the victim choice."
     },
     "18f62a30-bc54-4204-a7fb-e7ccde2aabc1/terminal-multiplexing": {
       "context": "feature-design-state-hooks",
