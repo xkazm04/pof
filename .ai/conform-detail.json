@@ -18979,42 +18979,37 @@
       "context": "ue5-build-bridge",
       "subject": "vendored-patch-stack",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-02",
-      "evaluatedTs": "2026-11-02T22:28:54.513Z",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-25",
+      "evaluatedTs": "2026-11-25T22:06:51.735Z",
+      "worker": "786c64f5-35a3-489a-b1ea-8fb2ee10ffcf",
       "techniques": [
-        {
-          "technique": "collapse-patch-axes-that-share-hunks",
-          "verdict": "not-applicable",
-          "evidence": "src/app/api/blueprint-transpiler/write/route.ts:8 No patch set exists to split by axis; writes are whole first-party class files."
-        },
         {
           "technique": "least-invasive-carrier",
           "verdict": "not-applicable",
-          "evidence": "src/app/api/pof-bridge/compile/hot-patch/route.ts:10 'Hot-patch' means Live Coding a full file in the user's own project, not carrying a change against upstream source."
+          "evidence": "src/app/api/pof-bridge/compile/hot-patch/route.ts:17 Whole-file content goes to the operator's own UE project source, not to a vendored upstream tree, so there is no carrier ladder to climb."
         },
         {
           "technique": "one-reset-authority",
           "verdict": "not-applicable",
-          "evidence": "src/app/api/ue5-source/parse/route.ts:9 No vendored upstream tree is materialized or reset; the parser reads the caller-supplied project path."
+          "evidence": "src/app/api/ue5-source/parse/route.ts:23 The context only reads and parses the user's project source. It never materializes or resets an extracted third-party tree."
         },
         {
           "technique": "patch-set-authority",
           "verdict": "not-applicable",
-          "evidence": "src/app/api/pof-bridge/compile/hot-patch/route.ts:15 No patch files exist alongside a patched tree, so there is no source-vs-derived authority to pick."
+          "evidence": "src/app/api/pof-bridge/compile/hot-patch/route.ts:29 The request is proxied to the PoF UE plugin bridge for compilation. No patch files exist alongside a patched tree, so there is no second artifact that could compete for authority."
+        },
+        {
+          "technique": "collapse-patch-axes-that-share-hunks",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/blueprint-transpiler/route.ts:93 The only 'diff' here is a semantic Blueprint-vs-C++ comparison, not a patch set split into files."
         },
         {
           "technique": "reject-triage-is-a-port-not-a-merge",
           "verdict": "not-applicable",
-          "evidence": "src/app/api/blueprint-transpiler/write/route.ts:15 This 'reject' is a drift guard on a first-party write, not a rejected hunk from an upstream bump."
+          "evidence": "src/app/api/pof-bridge/snapshot/route.ts:42 A snapshot diff is a visual-regression report. Nothing applies hunks against a moving upstream, so rejected hunks cannot occur."
         }
-      ],
-      "withdrawn": {
-        "worker": "272b4127-7879-4c64-806f-7a0bb1f6650a",
-        "state": "not-applicable",
-        "at": "2026-11-02T22:29:17.795461+00:00",
-        "reason": "reviewer (sonnet): The not-applicable anchor (write/route.ts:8) is only a destructuring of the request body and does not show that no vendored upstream tree or patch stack exists; the \"first-party\" claim is not supported by the line. One technique anchor (ue5-source/parse/route.ts) lies outside this context's file lis"
-      }
+      ]
     },
     "624dbc02-2484-441d-a200-9aa65fa41eab/visual-script-to-code-transpilation": {
       "context": "ability-blueprint",

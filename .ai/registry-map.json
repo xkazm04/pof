@@ -27029,7 +27029,11 @@
           "revision": 4,
           "changedAt": "2026-10-31",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/app/api/pof-bridge/compile/hot-patch/route.ts:28 In this context, \"hot-patch\" means Live-Coding a whole file written into the first-party UE project and then recompiling it. No local divergence is carried against a third-party upstream tree. A search of the context's route directories found 0 hits for upstream, vendored, patch-package, git apply, .rej and patches/, and the repo has no tracked .patch or .diff files.",
+          "evaluatedAt": "2026-11-25",
+          "evaluatedAgainst": "sha256-b2:9cff60afceb56cfb",
+          "evaluatedRevision": 4
         },
         {
           "subject": "quality-gates",
