@@ -28463,7 +28463,11 @@
           "revision": 1,
           "changedAt": "2026-09-02",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/app/api/texture-maps/route.ts:90 The texture-maps route does re-run a wrap-around seam check on each derived map's own bytes, but that check records only the mean edge difference, uses an uncalibrated round-number cutoff any caller can override, and the route's default response skips labels, the seam check and the metalness refusal entirely.",
+          "evaluatedAt": "2026-11-25",
+          "evaluatedAgainst": "sha256-b2:79554b00c93b3e3e",
+          "evaluatedRevision": 1
         },
         {
           "subject": "mesh-finishing-for-engine-readiness",
