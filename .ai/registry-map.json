@@ -21619,7 +21619,11 @@
           "revision": 4,
           "changedAt": "2026-08-22",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/layout-lab/one-shot/RunLogView.tsx:62 The one-shot run log lists only the step results already recorded and never shows the steps still to come or a total, so during a run the user cannot see what remains (the store holds `totalSteps`, but no file in this context shows it).",
+          "evaluatedAt": "2026-11-26",
+          "evaluatedAgainst": "sha256-b2:e0fac678b7164451",
+          "evaluatedRevision": 4
         },
         {
           "subject": "generative-artifact-gating",

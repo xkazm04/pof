@@ -19052,37 +19052,43 @@
       "context": "pipeline-step-components",
       "subject": "wizard-flows",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-02",
-      "evaluatedTs": "2026-11-02T22:36:56.976Z",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-26",
+      "evaluatedTs": "2026-11-26T22:01:48.660Z",
+      "worker": "640a3132-cd1e-4a3f-95a5-fee35a012699",
       "techniques": [
         {
           "technique": "progress-communication",
           "verdict": "deviation",
-          "evidence": "src/components/layout-lab/one-shot/OneShotPanel.tsx:110 Position is the raw phase identifier. There is no stage rail or remaining count across analyze/propose/run, and transitions are never announced. ItemGate does name its blockers ('blocked by …'), but the flow-level contract is missing."
-        },
-        {
-          "technique": "snapshot-and-resume",
-          "verdict": "deviation",
-          "evidence": "src/stores/oneShotJobStore.ts:163 The job state behind this panel (jobId, draftEntityId, stepResults) is persisted only to browser localStorage. Its effects are server-side, though: the catalog_entities draft, SQLite artifacts and model spend, which is the local-tier orphan pattern. The persist config has no `version`/`migrate` stamp, and `merge` silently restores a proposal instead of offering resume/discard. restingAfterReload does honestly surface `reload-interrupted`."
-        },
-        {
-          "technique": "commit-boundary",
-          "verdict": "conformant",
-          "evidence": "src/components/layout-lab/one-shot/ProposalView.tsx:42 The review renders the run plan through the same decideStep/stepModeOverrides the apply dispatches with (orchestrator runStep), and the Run button discloses model-dispatch count and off-target status. Apply is claimed synchronously against double-fire (session.claim), records per-step outcomes, and resume/retryFailed re-run only unrecorded or failed parts."
+          "evidence": "src/components/layout-lab/one-shot/RunLogView.tsx:62 Only finished steps are rendered: no count of remaining steps and no named position. The panel header (OneShotPanel.tsx:137) shows just the raw phase id."
         },
         {
           "technique": "step-state-model",
           "verdict": "conformant",
-          "evidence": "src/components/layout-lab/steps/ItemGate.tsx:67 Step views read one persisted owned model (labPipelineStore / oneShotJobStore), and validity is a predicate recomputed from sibling state on each render, not an exit-stamped flag. approveAndRun also guards inside the transition (phase check). Minor residue: the catalog select, the refine draft text and forceMore live in screen-local useState."
+          "evidence": "src/components/layout-lab/one-shot/OneShotPanel.tsx:35 One store owns phase, proposal, results and target; the panel picks which view to show from the phase and sends actions to the orchestrator. Screen-local state is limited to the catalog input field and the refine draft text."
+        },
+        {
+          "technique": "commit-boundary",
+          "verdict": "conformant",
+          "evidence": "src/components/layout-lab/one-shot/ProposalView.tsx:42 The review builds its run plan with the same planRun and step-mode overrides the run uses, and shows the raw proposal.data. Results are reported per step with a reason (RunLogView.tsx:81), and failed steps can be retried."
+        },
+        {
+          "technique": "ai-driven-elicitation",
+          "verdict": "conformant",
+          "evidence": "src/components/layout-lab/one-shot/ProposalView.tsx:37 The flow measures the generated proposal against the analyzed distribution and target instead of taking the generator's word. Follow-ups are capped by the store's REFINEMENT_TURN_CAP (line 51), and generator errors show up as an error banner."
+        },
+        {
+          "technique": "frontier-batched-elicitation",
+          "verdict": "not-applicable",
+          "evidence": "src/components/layout-lab/one-shot/OneShotPanel.tsx:106 There are no rounds of questions: refinement is one free-text direction per turn, so there is no question frontier to batch."
+        },
+        {
+          "technique": "snapshot-and-resume",
+          "verdict": "deviation",
+          "evidence": "src/stores/oneShotJobStore.ts:163 The job state behind this panel (jobId, draftEntityId, stepResults) is persisted only to browser localStorage. Its effects are server-side, though: the catalog_entities draft, SQLite artifacts and model spend, which is the local-tier orphan pattern. The persist config has no `version`/`migrate` stamp, and `merge` silently restores a proposal instead of offering resume/discard. restingAfterReload does honestly surface `reload-interrupted`.",
+          "carriedFrom": "2026-11-02"
         }
-      ],
-      "withdrawn": {
-        "worker": "a091fcb6-f1e1-47ff-930f-d3afd5d63712",
-        "state": "deviation",
-        "at": "2026-11-02T22:37:19.524152+00:00",
-        "reason": "reviewer (sonnet): The deviation rests on one-shot/OneShotPanel.tsx, oneShotJobStore.ts and ProposalView.tsx, which are not among this context's files (all in layout-lab/steps/). Only ItemGate.tsx is in the context, and it was cited for a minor point, so the verdict is about a different context."
-      }
+      ]
     },
     "3cfee2b0-99a9-45c8-a31a-b4dfa89c2d97/test-harness": {
       "context": "catalog-pipeline-api",

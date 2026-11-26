@@ -1,0 +1,65 @@
+{
+ "schema": "conform-run/1",
+ "worker": "640a3132-cd1e-4a3f-95a5-fee35a012699",
+ "subject": "wizard-flows",
+ "evaluatedAt": "2026-11-26T22:01:48.660151+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "pipeline-step-components",
+   "subject": "wizard-flows",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/layout-lab/one-shot/RunLogView.tsx:62 The one-shot run log lists only the step results already recorded and never shows the steps still to come or a total, so during a run the user cannot see what remains (the store holds `totalSteps`, but no file in this context shows it).",
+   "techniques": [
+    {
+     "technique": "progress-communication",
+     "verdict": "deviation",
+     "evidence": "src/components/layout-lab/one-shot/RunLogView.tsx:62 Only finished steps are rendered: no count of remaining steps and no named position. The panel header (OneShotPanel.tsx:137) shows just the raw phase id."
+    },
+    {
+     "technique": "step-state-model",
+     "verdict": "conformant",
+     "evidence": "src/components/layout-lab/one-shot/OneShotPanel.tsx:35 One store owns phase, proposal, results and target; the panel picks which view to show from the phase and sends actions to the orchestrator. Screen-local state is limited to the catalog input field and the refine draft text."
+    },
+    {
+     "technique": "commit-boundary",
+     "verdict": "conformant",
+     "evidence": "src/components/layout-lab/one-shot/ProposalView.tsx:42 The review builds its run plan with the same planRun and step-mode overrides the run uses, and shows the raw proposal.data. Results are reported per step with a reason (RunLogView.tsx:81), and failed steps can be retried."
+    },
+    {
+     "technique": "ai-driven-elicitation",
+     "verdict": "conformant",
+     "evidence": "src/components/layout-lab/one-shot/ProposalView.tsx:37 The flow measures the generated proposal against the analyzed distribution and target instead of taking the generator's word. Follow-ups are capped by the store's REFINEMENT_TURN_CAP (line 51), and generator errors show up as an error banner."
+    },
+    {
+     "technique": "frontier-batched-elicitation",
+     "verdict": "not-applicable",
+     "evidence": "src/components/layout-lab/one-shot/OneShotPanel.tsx:106 There are no rounds of questions: refinement is one free-text direction per turn, so there is no question frontier to batch."
+    }
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-26T22:01:48.660151+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "wizard-flows"
+   ],
+   "techniques": [
+    "ai-driven-elicitation",
+    "commit-boundary",
+    "frontier-batched-elicitation",
+    "progress-communication",
+    "step-state-model"
+   ],
+   "deviations": 1,
+   "context": "pipeline-step-components",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
