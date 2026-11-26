@@ -16907,16 +16907,11 @@
       "context": "prompt-evolution",
       "subject": "session-continuation",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-10-24",
-      "evaluatedTs": "2026-10-24T23:31:59.064Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "ecb64452-8c4a-43cf-81ab-84c911848254",
-        "state": "not-applicable",
-        "at": "2026-10-24T23:33:22.699224+00:00",
-        "reason": "reviewer (sonnet): The anchor usePromptEvolution.ts:7 is an import line (`import type { PromptVariant, MutationType }`) that doesn't show that no agent session loop or stop hook is present, so the anchor is incidental."
-      }
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-26",
+      "evaluatedTs": "2026-11-26T22:19:13.871Z",
+      "worker": "70c50ccc-d079-4357-8f2a-12e6823d7cc5",
+      "techniques": []
     },
     "c055972e-8375-48b7-afd5-14f62aa91309/session-continuation": {
       "context": "roadmap-workflow-management",
@@ -27571,6 +27566,16 @@
       "evaluatedAt": "2026-11-26",
       "evaluatedTs": "2026-11-26T22:15:47.707Z",
       "worker": "4e911e64-2cba-4a7b-99cd-69db10c5cc1c",
+      "techniques": []
+    },
+    "739c172b-ab24-4b0d-92fc-0ddcd39d5466/session-continuation": {
+      "context": "holistic-quality-overview",
+      "subject": "session-continuation",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-26",
+      "evaluatedTs": "2026-11-26T22:19:13.871Z",
+      "worker": "70c50ccc-d079-4357-8f2a-12e6823d7cc5",
       "techniques": []
     }
   }

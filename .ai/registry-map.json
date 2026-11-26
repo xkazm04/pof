@@ -16081,8 +16081,12 @@
           "revision": 8,
           "changedAt": "2026-10-09",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 3
+          "state": "not-applicable",
+          "priorNotApplicable": 3,
+          "evidence": "src/components/modules/evaluator/UnifiedSummaryView/useUnifiedSummaryView.ts:146 The only agent contact is a one-shot dispatch of a feature-review task through the shared useModuleCLI hook, which the user starts with a click (line 165). That makes this context a consumer of the CLI layer, not an owner of any keep-working loop, stop gate, cancel path or compaction state; searching its files for continuation/compaction/PreCompact/stopHook/teardown found nothing.",
+          "evaluatedAt": "2026-11-26",
+          "evaluatedAgainst": "sha256-b2:b0eabf78abd856a4",
+          "evaluatedRevision": 8
         },
         {
           "subject": "app-shell",
@@ -24048,8 +24052,12 @@
           "revision": 8,
           "changedAt": "2026-10-09",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 3
+          "state": "not-applicable",
+          "priorNotApplicable": 3,
+          "evidence": "src/components/modules/evaluator/PromptEvolutionView/ABTestCard.tsx:65 This context writes and A/B-tests prompt text and gives the winning prompt to the operator by clipboard. It has no session control loop, turn-boundary hook, continuation record, compaction checkpoint or stage advance; searching its files for continuation/compaction/PreCompact/stopHook/teardown/yield found nothing (its only 'session' hits count analytics sessions).",
+          "evaluatedAt": "2026-11-26",
+          "evaluatedAgainst": "sha256-b2:b0eabf78abd856a4",
+          "evaluatedRevision": 8
         },
         {
           "subject": "supply-chain",
