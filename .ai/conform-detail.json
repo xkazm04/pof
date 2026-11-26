@@ -17208,16 +17208,11 @@
       "context": "item-catalog-pipeline",
       "subject": "retrieval",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-10-25",
-      "evaluatedTs": "2026-10-25T00:43:20.401Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "d9ef4810-e562-4596-8edc-e0e52b70f9ff",
-        "state": "not-applicable",
-        "at": "2026-10-25T00:44:15.256499+00:00",
-        "reason": "reviewer (sonnet): The anchor (ItemArt.tsx:59) is one step's buildPrompt template, and it doesn't speak for the pipeline's real prompt path: src/lib/catalog/headless.ts:415-430 builds produce prompts through buildStepProducePrompt with 'canon scoping' and canonCategoriesForStep(spec), which selects a category-filtered"
-      }
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-26",
+      "evaluatedTs": "2026-11-26T22:15:47.707Z",
+      "worker": "4e911e64-2cba-4a7b-99cd-69db10c5cc1c",
+      "techniques": []
     },
     "93d7df50-4139-4c17-be90-ded49dd49f69/retrieval": {
       "context": "inventory-catalog",
@@ -17243,16 +17238,11 @@
       "context": "database-layer",
       "subject": "retrieval",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-10-25",
-      "evaluatedTs": "2026-10-25T00:43:20.401Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "d9ef4810-e562-4596-8edc-e0e52b70f9ff",
-        "state": "not-applicable",
-        "at": "2026-10-25T00:44:15.328814+00:00",
-        "reason": "reviewer (sonnet): The anchor (db.ts:66) is the bootstrap() signature and sits next to a WAL pragma, so it doesn't show that vector, FTS or ranked recall is absent; my own grep over those files found no hit, but the cited line isn't what shows it, so the anchor is incidental."
-      }
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-26",
+      "evaluatedTs": "2026-11-26T22:15:47.707Z",
+      "worker": "4e911e64-2cba-4a7b-99cd-69db10c5cc1c",
+      "techniques": []
     },
     "b6266959-0161-4ca0-b9e9-249804753b1c/tiling-texture-acceptance": {
       "context": "material-configurator",
@@ -27572,6 +27562,16 @@
         "at": "2026-11-26T22:12:23.799550+00:00",
         "reason": "reviewer (sonnet): The `materialise-on-import` conformant is contradicted by the code: ue5-material-instance.ts:89-94 collapses distinct names such as \"Gold A\" and \"Gold-A\" into one MI_Gold_A, and lines 268-288 then overwrite that asset's parent, tint and scalars with no collision refusal and no project-override layer"
       }
+    },
+    "a00c79d7-bd10-495a-8546-81ab1bfd797e/retrieval": {
+      "context": "state-management",
+      "subject": "retrieval",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-26",
+      "evaluatedTs": "2026-11-26T22:15:47.707Z",
+      "worker": "4e911e64-2cba-4a7b-99cd-69db10c5cc1c",
+      "techniques": []
     }
   }
 }

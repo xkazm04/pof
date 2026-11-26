@@ -13786,8 +13786,12 @@
           "revision": 19,
           "changedAt": "2026-10-15",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 2
+          "state": "not-applicable",
+          "priorNotApplicable": 2,
+          "evidence": "src/lib/db.ts:30 The context's files manage the SQLite connection, WAL mode, migrations and typed per-domain queries, and run no retrieval lanes, fusion, floors or embeddings; the only nearby retrieval code is the FTS5 lexical index in src/lib/search-index.ts, which is not one of this context's files and which db.ts mentions only in a migration comment (line 185); a search for bm25, rerank, embedder and nearest neighbour found no hits in src/lib.",
+          "evaluatedAt": "2026-11-26",
+          "evaluatedAgainst": "sha256-b2:a49d27f889212d3f",
+          "evaluatedRevision": 19
         },
         {
           "subject": "migrations",
@@ -17539,8 +17543,12 @@
           "revision": 19,
           "changedAt": "2026-10-15",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 2
+          "state": "not-applicable",
+          "priorNotApplicable": 2,
+          "evidence": "src/lib/catalog/pipelines/items.ts:176 The context is a declarative step pipeline (CliProduce/StepFrame steps plus acceptance checkers and e2e walkers) with no corpus, index or ranked recall; a search of its step, pipeline, test and e2e directories for embedding, bm25, rerank, embedder and retriev found nothing, so the retrieval subject's precondition (a corpus too large to hand over whole and queried for a ranked slice) does not hold.",
+          "evaluatedAt": "2026-11-26",
+          "evaluatedAgainst": "sha256-b2:a49d27f889212d3f",
+          "evaluatedRevision": 19
         },
         {
           "subject": "concept-scene-parity",
@@ -25314,8 +25322,12 @@
           "revision": 19,
           "changedAt": "2026-10-15",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 2
+          "state": "not-applicable",
+          "priorNotApplicable": 2,
+          "evidence": "src/stores/moduleStore.ts:165 These are Zustand stores with persist middleware, an event bus and lifecycle helpers holding client state; none of them indexes or ranks a corpus, and a search of src/stores, src/services, src/hooks and src/lib for bm25, rerank, embedder and nearest neighbour found nothing.",
+          "evaluatedAt": "2026-11-26",
+          "evaluatedAgainst": "sha256-b2:a49d27f889212d3f",
+          "evaluatedRevision": 19
         },
         {
           "subject": "multi-project",
