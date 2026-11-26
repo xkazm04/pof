@@ -27531,6 +27531,47 @@
         "at": "2026-11-25T22:15:22.243552+00:00",
         "reason": "reviewer (sonnet): The evidence says the WBP starter is the only code-generation path in this context, but flow/ScreenLifecycle.tsx (lines 43 and 55, also line 88) calls useGeneration().generate, which dispatches a CLI task for a screen-flow entity, and that recipe's `scaffold-cpp` step in src/lib/catalog/recipe.ts te"
       }
+    },
+    "d5a6e03e-f30b-4b3a-a583-3276d0636291/imported-material-conformance": {
+      "context": "visual-gen-contact-sheet-ue5-export",
+      "subject": "imported-material-conformance",
+      "bundle": "game-production",
+      "state": "unknown",
+      "evaluatedAt": "2026-11-26",
+      "evaluatedTs": "2026-11-26T22:09:45.568Z",
+      "techniques": [
+        {
+          "technique": "colour-space-is-per-texture-role",
+          "verdict": "conformant",
+          "evidence": "src/lib/visual-gen/ue5-material-instance.ts:221 The sRGB flag is emitted per slot from the one per-role table (MATERIAL_CHANNELS). Lines 211-217 also refuse one asset bound into two roles that need opposite colour spaces."
+        },
+        {
+          "technique": "a-fixer-script-is-the-edge-in-the-wrong-place",
+          "verdict": "conformant",
+          "evidence": "src/lib/visual-gen/ue5-material-instance.ts:295 The old warn-and-save manual untick, re-applied from memory, became a boundary rule the generated script applies on every build from the table, and the script logs what it changed."
+        },
+        {
+          "technique": "materialise-on-import",
+          "verdict": "conformant",
+          "evidence": "src/lib/visual-gen/ue5-material-instance.ts:268 The script emits a named, addressable MaterialInstanceConstant of a shared master. A name derived from the material resolves to the same asset again, which is updated rather than duplicated."
+        },
+        {
+          "technique": "gloss-axis-inversion-and-the-midpoint",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/visual-gen/ue5-material-instance.ts:193 Both sides use the roughness convention, so the value passes through to the Roughness parameter. No roughness-to-smoothness conversion exists to get wrong."
+        },
+        {
+          "technique": "surface-conformance-swatch",
+          "verdict": "deviation",
+          "evidence": "src/__tests__/lib/visual-gen/material-boundary-swatch.test.ts:88 A swatch exists (line 81 straddles the transfer curve), but every case holds roughness 0.5 and metallic 0. There is no gloss strip at both ends, no metalness pair and no transparency case, and the GLB import path in ue-import.ts has no surface swatch at all."
+        }
+      ],
+      "withdrawn": {
+        "worker": "20410b96-4e1e-4084-ae1e-fde6ebb67700",
+        "state": "deviation",
+        "at": "2026-11-26T22:12:23.799550+00:00",
+        "reason": "reviewer (sonnet): The `materialise-on-import` conformant is contradicted by the code: ue5-material-instance.ts:89-94 collapses distinct names such as \"Gold A\" and \"Gold-A\" into one MI_Gold_A, and lines 268-288 then overwrite that asset's parent, tint and scalars with no collision refusal and no project-override layer"
+      }
     }
   }
 }
