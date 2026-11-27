@@ -27593,6 +27593,53 @@
       "evaluatedTs": "2026-11-26T22:19:13.871Z",
       "worker": "70c50ccc-d079-4357-8f2a-12e6823d7cc5",
       "techniques": []
+    },
+    "d6a661e1-369c-4819-85cf-0a6c31282ef6/terrain-synthesis-acceptance": {
+      "context": "blender-mcp-bridge",
+      "subject": "terrain-synthesis-acceptance",
+      "bundle": "game-production",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-27",
+      "evaluatedTs": "2026-11-27T22:14:22.950Z",
+      "worker": "3fac05ab-4f73-48c7-81ed-e427f7b4917b",
+      "techniques": [
+        {
+          "technique": "heightfield-resolution-and-vertical-basis",
+          "verdict": "conformant",
+          "evidence": "src/lib/blender-mcp/scripts/terrain-to-mesh.ts:31 Horizontal spacing comes from the declared basis (cellSizeM), not from grid_size/count. The vertical is one folded number (metresPerSampleM, line 43), and the basis is stamped into the script header via describeTerrainBasis."
+        },
+        {
+          "technique": "biome-mask-cross-consistency",
+          "verdict": "deviation",
+          "evidence": "src/lib/blender-mcp/scripts/scatter-vegetation.ts:30 The placement pass takes x/y points that carry no height or slope and plants them flat at z=0. No band or gradient check runs and no sample count is reported, so the vegetation layer is never reconciled against the ground."
+        },
+        {
+          "technique": "terrain-to-room-graph-handoff",
+          "verdict": "not-applicable",
+          "evidence": "src/lib/blender-mcp/scripts/dungeon-to-geometry.ts:23 The bridge's level geometry is a modular cell grid with floors that are flat by construction. No continuous ground is handed to a planner, which the technique's 'when not to use' excludes."
+        }
+      ]
+    },
+    "023f8e03-d83d-49d1-b740-04ecdd77362c/terrain-synthesis-acceptance": {
+      "context": "streaming-zone-planner",
+      "subject": "terrain-synthesis-acceptance",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-27",
+      "evaluatedTs": "2026-11-27T22:14:22.950Z",
+      "worker": "3fac05ab-4f73-48c7-81ed-e427f7b4917b",
+      "techniques": [
+        {
+          "technique": "heightfield-resolution-and-vertical-basis",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/level-design/StreamingZonePlanner/constants.ts:7 The only 'cell size' is a UI pixel constant for the painter grid, not a heightfield sample spacing."
+        },
+        {
+          "technique": "biome-mask-cross-consistency",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/level-design/StreamingZonePlanner/constants.ts:11 'forest' is a zone label a designer paints by hand, not a generated mask over a heightfield. The technique excludes hand-painted masks."
+        }
+      ]
     }
   }
 }

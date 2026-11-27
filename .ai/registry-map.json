@@ -6815,8 +6815,12 @@
           "revision": 1,
           "changedAt": "2026-09-02",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 3
+          "state": "deviation",
+          "priorNotApplicable": 3,
+          "evidence": "src/lib/blender-mcp/scripts/scatter-vegetation.ts:30 The vegetation scatter pass puts every point at elevation 0 and never reads the heightfield or its slope, so generated vegetation is placed without being checked against the ground the same bridge exports (terrainToMeshScript), which is the impossible-placement failure the mask technique exists to stop.",
+          "evaluatedAt": "2026-11-27",
+          "evaluatedAgainst": "sha256-b2:8a4a050129e7cb88",
+          "evaluatedRevision": 1
         },
         {
           "subject": "asset-class-poly-budgeting",
@@ -26130,8 +26134,12 @@
           "revision": 1,
           "changedAt": "2026-09-02",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 3
+          "state": "not-applicable",
+          "priorNotApplicable": 3,
+          "evidence": "src/components/modules/content/level-design/StreamingZonePlanner/constants.ts:9 The planner is a hand-painted grid of labelled World Partition streaming zones (town/forest/boss-arena…) with UI pixel cells (CELL_SIZE = 72). A case-insensitive grep of its directory for heightfield, slope, terrain, biome and drainage found no hits, and the golden path names streaming layout as a downstream consumer outside this subject.",
+          "evaluatedAt": "2026-11-27",
+          "evaluatedAgainst": "sha256-b2:8a4a050129e7cb88",
+          "evaluatedRevision": 1
         },
         {
           "subject": "media-playback",
