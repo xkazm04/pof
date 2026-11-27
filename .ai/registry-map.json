@@ -4464,7 +4464,11 @@
           "changedAt": "2026-10-23",
           "confidence": "probable",
           "priorNotApplicable": 5,
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/hooks/useSuspend.ts:8 The shell is a Next.js App Router frame in one document runtime: hiding means in-document LRU suspension, and keys are in-page hotkeys. A search of src/app, src/hooks, src/stores and package.json for tauri, electron, ipcRenderer, contextBridge, alwaysOnTop and setIgnoreMouseEvents found no native wrapper, which is the subject's precondition.",
+          "evaluatedAt": "2026-11-27",
+          "evaluatedAgainst": "sha256-b2:838495bb60a986c6",
+          "evaluatedRevision": 6
         },
         {
           "subject": "page-load-pipeline",
@@ -11311,7 +11315,11 @@
           "changedAt": "2026-10-23",
           "confidence": "probable",
           "priorNotApplicable": 5,
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/layout-lab/RefreshFromServer.tsx:1 The coach surfaces are browser-rendered React client components that reach the server only through HTTP refetches; a search of src/components/layout-lab and package.json for tauri, electron, ipcRenderer, contextBridge, alwaysOnTop and setIgnoreMouseEvents found nothing, so there is no native process whose capabilities these files could integrate.",
+          "evaluatedAt": "2026-11-27",
+          "evaluatedAgainst": "sha256-b2:838495bb60a986c6",
+          "evaluatedRevision": 6
         },
         {
           "subject": "agent-instruction-files",

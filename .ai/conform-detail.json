@@ -26823,43 +26823,59 @@
       "context": "coach-and-guidance",
       "subject": "native-shell-integration",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-14",
-      "evaluatedTs": "2026-11-14T22:39:19.608Z",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-27",
+      "evaluatedTs": "2026-11-27T22:10:01.899Z",
+      "worker": "98644638-e849-483d-b980-d5812d01666e",
       "techniques": [
         {
           "technique": "native-owned-stream",
           "verdict": "not-applicable",
-          "evidence": "src/components/layout-lab/RefreshFromServer.tsx:26 Freshness comes from an explicit user-requested fetch inside the document. No stream or native owner exists to move it to."
+          "evidence": "src/components/layout-lab/RefreshFromServer.tsx:10 Freshness is a user-triggered refetch from the view. There is no long-lived stream that must keep arriving while a native window is hidden."
+        },
+        {
+          "technique": "permission-gate-vector",
+          "verdict": "not-applicable",
+          "evidence": "src/components/layout-lab/GlobalCoach.tsx:76 The coach gates its advice on fetch outcomes and acceptance verdicts, not on host-granted OS permissions."
+        },
+        {
+          "technique": "non-stealing-overlay",
+          "verdict": "not-applicable",
+          "evidence": "src/components/layout-lab/RefreshFromServer.tsx:1 These are in-document components. None of them places a surface over a foreign application."
         }
-      ],
-      "withdrawn": {
-        "worker": "09fb9faa-9123-44b8-aa6d-b86d596c9d4a",
-        "state": "not-applicable",
-        "at": "2026-11-14T22:40:54.773380+00:00",
-        "reason": "reviewer (sonnet): Lines 13 and 26 of RefreshFromServer.tsx are an interface comment and a doc comment about the no-poll design. Neither shows an HTTP GET or the absence of a native shell, and the component only receives an onRefresh callback, so the anchor is incidental."
-      }
+      ]
     },
     "7e5113c1-2957-49ad-aeee-6f7effe35dce/native-shell-integration": {
       "context": "app-navigation",
       "subject": "native-shell-integration",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-14",
-      "evaluatedTs": "2026-11-14T22:39:19.608Z",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-27",
+      "evaluatedTs": "2026-11-27T22:10:01.899Z",
+      "worker": "98644638-e849-483d-b980-d5812d01666e",
       "techniques": [
+        {
+          "technique": "native-owned-stream",
+          "verdict": "not-applicable",
+          "evidence": "src/hooks/useSuspend.ts:8 Pausing work while a view is hidden is deliberate in-document suspension. No native process exists that could own a stream for a hidden window."
+        },
         {
           "technique": "host-forwarded-key-contract",
           "verdict": "not-applicable",
-          "evidence": "src/app/layout.tsx:42 Keyboard shortcuts run on the browser's own document events. No native wrapper forwards hardware keys."
+          "evidence": "src/hooks/useKeyboardShortcuts.ts:8 These are page-level hotkeys in a desktop browser. No wrapper forwards hardware or remote keys."
+        },
+        {
+          "technique": "native-side-owns-the-target-set",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/filesystem/_lib/pathGuard.ts:4 The guarded routes run on the local Node server, not a native shell, and they only read. The technique's discriminator excludes information-only callers."
+        },
+        {
+          "technique": "layout-resolved-input-synthesis",
+          "verdict": "not-applicable",
+          "evidence": "src/hooks/useKeyboardShortcuts.ts:8 These chords are received by the page. Nothing synthesizes input into a foreign application."
         }
       ],
-      "withdrawn": {
-        "worker": "09fb9faa-9123-44b8-aa6d-b86d596c9d4a",
-        "state": "not-applicable",
-        "at": "2026-11-14T22:40:54.865411+00:00",
-        "reason": "reviewer (sonnet): layout.tsx:41-42 is the body className and AppMotionProvider, which does not show the absence of a native shell. The technique's claim that shortcuts run on browser document events could not be confirmed: grep found no addEventListener in useKeyboardShortcuts.ts."
-      }
+      "registryProposal": "The golden path does not cover the browser plus localhost-Node-server topology. Here a local server holds filesystem and spawn capabilities the page cannot reach, but it has no OS identity, overlays or window lifecycle. The path could say explicitly whether native-side-owns-the-target-set extends to such local servers, or whether they belong to another subject."
     },
     "2a121327-c14c-4339-910d-61bfd6ec3a00/native-shell-integration": {
       "context": "blueprint-transpiler-game-systems",
