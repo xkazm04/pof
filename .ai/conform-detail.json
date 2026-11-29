@@ -27640,6 +27640,27 @@
           "evidence": "src/components/modules/content/level-design/StreamingZonePlanner/constants.ts:11 'forest' is a zone label a designer paints by hand, not a generated mask over a heightfield. The technique excludes hand-painted masks."
         }
       ]
+    },
+    "cf5703ec-61df-45c3-9e35-b590480c7e76/concurrent-vcs": {
+      "context": "progression-curves-builds",
+      "subject": "concurrent-vcs",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-11-29",
+      "evaluatedTs": "2026-11-29T22:01:09.689Z",
+      "worker": "65b5ed57-b6fd-429a-8bc4-f7e65b6023fc",
+      "techniques": [
+        {
+          "technique": "commit-time-claim-guard",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_progression/_shared/chartMath.ts:2 There is no commit hook or claim record in this context."
+        },
+        {
+          "technique": "commit-verification",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_progression/_shared/curveFit.ts:161 The only 'commit' here means applying a curve in the UI, not a git commit."
+        }
+      ]
     }
   }
 }

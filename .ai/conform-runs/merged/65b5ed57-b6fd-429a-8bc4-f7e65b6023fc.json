@@ -1,0 +1,54 @@
+{
+ "schema": "conform-run/1",
+ "worker": "65b5ed57-b6fd-429a-8bc4-f7e65b6023fc",
+ "subject": "concurrent-vcs",
+ "evaluatedAt": "2026-11-29T22:01:09.689052+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "progression-curves-builds",
+   "subject": "concurrent-vcs",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/core-engine/sub_progression/_shared/chartMath.ts:2 This context is client-side XP-curve and build-path chart UI plus pure math helpers. A case-insensitive search of sub_progression/ found no hits for worktree, stash, ledger, claim, pre-commit or 'git add', and no standalone word 'git'. The one 'commit' hit is in curveFit.ts:161 and means applying a fitted curve in the UI, not a VCS commit. Since the context has no version-control code, none of the subject's concurrent-checkout mechanics apply to it.",
+   "techniques": [
+    {
+     "technique": "commit-time-claim-guard",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_progression/_shared/chartMath.ts:2 There is no commit hook or claim record in this context."
+    },
+    {
+     "technique": "commit-verification",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_progression/_shared/curveFit.ts:161 The only 'commit' here means applying a curve in the UI, not a git commit."
+    }
+   ],
+   "absenceTerms": [
+    "worktree",
+    "stash",
+    "ledger",
+    "claim",
+    "pre-commit"
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-11-29T22:01:09.689052+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "concurrent-vcs"
+   ],
+   "techniques": [
+    "commit-time-claim-guard",
+    "commit-verification"
+   ],
+   "deviations": 0,
+   "context": "progression-curves-builds",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
