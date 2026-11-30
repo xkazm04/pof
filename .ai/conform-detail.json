@@ -27661,6 +27661,118 @@
           "evidence": "src/components/modules/core-engine/sub_progression/_shared/curveFit.ts:161 The only 'commit' here means applying a curve in the UI, not a git commit."
         }
       ]
+    },
+    "ad79be14-e4eb-4a67-9f4e-487cfaf20a8c/quality-gates": {
+      "context": "catalog-acceptance",
+      "subject": "quality-gates",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-30",
+      "evaluatedTs": "2026-11-30T22:06:32.068Z",
+      "worker": "1e35c990-318c-4a89-bc51-d29f06ab9722",
+      "techniques": [
+        {
+          "technique": "match-the-resolved-artifact",
+          "verdict": "deviation",
+          "evidence": "src/lib/catalog/acceptance/ueStaticCheckers.ts:159 The needle is matched against raw .h bytes. Comments are not stripped, so a symbol that appears only in a comment satisfies the gate."
+        },
+        {
+          "technique": "unmeasurable-criteria",
+          "verdict": "deviation",
+          "evidence": "src/lib/catalog/acceptance/stepGradability.ts:119 When no server checker exists (a hole in the instrument), the row keeps the producer's status, which can be `pass`, with only an UNGRADED reason attached. The status field therefore reads as compliance. Elsewhere this context handles unmeasured input correctly (combinators.ts:17)."
+        },
+        {
+          "technique": "self-reported-gate-inputs",
+          "verdict": "deviation",
+          "evidence": "src/lib/catalog/acceptance/stepGradability.ts:135 For ungradable steps the recorded verdict is the gated producer's own self-report, kept as the status."
+        },
+        {
+          "technique": "gate-liveness",
+          "verdict": "conformant",
+          "evidence": "src/lib/catalog/acceptance/ueStaticCheckers.ts:194 runChecker turns a throw into `deferred` (never pass), and a missing UE root also defers (line 164)."
+        },
+        {
+          "technique": "severity-by-construction",
+          "verdict": "conformant",
+          "evidence": "src/lib/catalog/acceptance/combinators.ts:49 In allOf, a fail or pending result always speaks over a deferral or pass, so a blocking member cannot be masked."
+        },
+        {
+          "technique": "vacuous-by-evaluation",
+          "verdict": "conformant",
+          "evidence": "src/lib/catalog/acceptance/markers.ts:37 readNumber refuses the Number() coercion that made a blank value evaluate to 0 and satisfy a cap."
+        },
+        {
+          "technique": "policy-projection",
+          "verdict": "conformant",
+          "evidence": "src/lib/catalog/acceptance/resolveStepAcceptance.ts:57 The banner, rail, matrix and /status all project one merge function."
+        },
+        {
+          "technique": "instrument-answers-only-its-own-question",
+          "verdict": "conformant",
+          "evidence": "src/lib/catalog/acceptance/resolveStepAcceptance.ts:21 The server drain verdict replaces only a local `deferred`, i.e. the question the pure checker cannot answer."
+        },
+        {
+          "technique": "fabrication-economics",
+          "verdict": "conformant",
+          "evidence": "src/lib/catalog/acceptance/deferred.ts:41 A declared-gap placeholder cannot satisfy the required automationName field."
+        },
+        {
+          "technique": "prose-rule-drift",
+          "verdict": "conformant",
+          "evidence": "src/lib/catalog/acceptance/dataCheckers.ts:295 This checker exists to mechanise a word cap that a step only declared in prose."
+        },
+        {
+          "technique": "waiver-names-its-finding",
+          "verdict": "conformant",
+          "evidence": "src/lib/catalog/acceptance/contractsCheckers.ts:74 Overrides are matched per named guard. A missing reason is still accepted, but it is displayed."
+        },
+        {
+          "technique": "item-liveness",
+          "verdict": "conformant",
+          "evidence": "src/lib/catalog/acceptance/judgeBridge.ts:34 A judge verdict bound to older content is reported as stale instead of being carried forward as live."
+        }
+      ]
+    },
+    "d6a661e1-369c-4819-85cf-0a6c31282ef6/quality-gates": {
+      "context": "blender-mcp-bridge",
+      "subject": "quality-gates",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-11-30",
+      "evaluatedTs": "2026-11-30T22:06:32.068Z",
+      "worker": "1e35c990-318c-4a89-bc51-d29f06ab9722",
+      "techniques": [
+        {
+          "technique": "unparseable-form-is-a-finding",
+          "verdict": "deviation",
+          "evidence": "src/__tests__/lib/blender-mcp/execute-dispatch-guard.test.ts:46 Any occurrence of the route that is not fetch-adjacent is silently treated as compliant instead of being refused as an escape form."
+        },
+        {
+          "technique": "chokepoint-tag-registry",
+          "verdict": "conformant",
+          "evidence": "src/lib/blender-mcp/dispatch.ts:20 There is one named wrapper, plus a static guard confining every dispatch to it."
+        },
+        {
+          "technique": "gate-liveness",
+          "verdict": "conformant",
+          "evidence": "src/__tests__/lib/blender-mcp/execute-dispatch-guard.test.ts:92 Positive control: the detector must find the wrapper itself, so a dead matcher goes red."
+        },
+        {
+          "technique": "refusal-names-a-reachable-remedy",
+          "verdict": "conformant",
+          "evidence": "src/__tests__/lib/blender-mcp/execute-dispatch-guard.test.ts:77 The failure message names the replacement call."
+        },
+        {
+          "technique": "unmeasurable-criteria",
+          "verdict": "conformant",
+          "evidence": "src/lib/blender-mcp/mcp-gate.ts:43 With no mesh on disk the job reports delivered-ungated, accepted=false, with the reason named. It is never a pass."
+        },
+        {
+          "technique": "policy-projection",
+          "verdict": "conformant",
+          "evidence": "src/lib/blender-mcp/mcp-gate.ts:21 The MCP and runner paths project the gate through one shared vocabulary."
+        }
+      ]
     }
   }
 }

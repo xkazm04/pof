@@ -6799,7 +6799,11 @@
           "revision": 54,
           "changedAt": "2026-10-14",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/__tests__/lib/blender-mcp/execute-dispatch-guard.test.ts:46 The chokepoint guard for executeViaMCP counts a dispatch only when the route literal sits directly after `fetch(`. A route held in a constant or built from fragments is classified as not a dispatch and exits clean, when the unrecognised form should itself be reported.",
+          "evaluatedAt": "2026-11-30",
+          "evaluatedAgainst": "sha256-b2:1c4c662d19c3f2fb",
+          "evaluatedRevision": 58
         },
         {
           "subject": "terrain-synthesis-acceptance",
@@ -8125,7 +8129,11 @@
           "revision": 54,
           "changedAt": "2026-10-14",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/lib/catalog/acceptance/ueStaticCheckers.ts:159 The L2 cppSymbolExists gate regex-tests raw header text, so a symbol mentioned only in a comment or a forward declaration grades `pass`. That is the comment-satisfied string guard that match-the-resolved-artifact names as its failure, and it can turn a missing C++ class into an L2 pass.",
+          "evaluatedAt": "2026-11-30",
+          "evaluatedAgainst": "sha256-b2:1c4c662d19c3f2fb",
+          "evaluatedRevision": 58
         },
         {
           "subject": "catalog-pipeline-authoring",
