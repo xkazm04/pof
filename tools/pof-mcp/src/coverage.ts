@@ -38,6 +38,10 @@ export const EXAMPLE_SKIP: Record<string, string> = {
   pof_story_findings: 'needs a graphId already in the story store — the store is empty on a fresh DB, so a static example would fail there; covered by story-tools.test.ts and the live smoke against an imported graph',
   pof_story_walk: 'starts a background walk job that spends server CPU (operator-guarded route) — covered by story-tools.test.ts with a mocked client, never by the contract walker',
   pof_story_import: 'write tool — imports into the story store; covered by story-tools.test.ts with a mocked client, never run live by the contract walker',
+  pof_studio_show: 'write tool — places a card (an op with an undo) on a live Studio thread\'s board; covered by studio-tools.test.ts with a mocked client, never run live by the contract walker',
+  pof_studio_ask: 'write tool — files an ask on the game\'s decisions board, whose answer starts a Claude turn; covered by studio-tools.test.ts with a mocked client',
+  pof_studio_ready: 'write tool — writes the thread\'s lane into the Studio review page; covered by studio-tools.test.ts with a mocked client',
+  pof_studio_board: 'needs a Studio thread that exists — a fresh DB has none (not even inbox until a session lands there), so a static example would fail; covered by studio-tools.test.ts with a mocked client',
 };
 
 /**

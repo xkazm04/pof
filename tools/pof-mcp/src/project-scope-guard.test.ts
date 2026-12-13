@@ -122,6 +122,15 @@ const ROUTE_SCOPE: Record<string, { scoped: boolean; why: string }> = {
   'story/findings': { scoped: false, why: 'resolves the stored graph exactly like story/graphs/[graphId] (404 / 409), then validates it in memory' },
   'story/walk': { scoped: false, why: 'resolves the stored graph exactly like story/graphs/[graphId], then starts an in-memory walk job' },
 
+  // ── Studio threads + games: keyed by game id and thread slug, not by UE project ──
+  // `game` is a registry key (`pof`, `gtai`) and the thread is a slug; the rows live in the studio_* tables keyed
+  // (game_id, slug), and the files in the game's own repo/worktree. There is no project_id column to filter on.
+  'studio/[gameId]/threads/[slug]/board': { scoped: false, why: 'reads the thread\'s cards + ops by (gameId, slug); no project column' },
+  'studio/[gameId]/threads/[slug]/cards': { scoped: false, why: 'applies one show/focus op to the thread\'s board by (gameId, slug); no project column' },
+  'studio/[gameId]/threads/[slug]/asks': { scoped: false, why: 'writes an ask into the game\'s decisions root (lane studio-<slug>); no project column' },
+  'studio/[gameId]/threads/[slug]/ready': { scoped: false, why: 'writes the thread\'s lane into the game\'s Studio page root; no project column' },
+  'games/[gameId]/where': { scoped: false, why: 'reads the game repo (git), its nights, decisions and art folders by game id; no project column' },
+
   // ── genuinely project-free routes ──────────────────────────────────────────
   'ability-spec': { scoped: false, why: 'catalog data keyed by catalogId/entityId; no project column' },
   'ai-testing': { scoped: false, why: 'AI test suites carry no project column' },
