@@ -1,0 +1,72 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { getGame } from '@/lib/games/registry';
+import { readWhereItStands, type GitRun } from '@/lib/games/whereItStands';
+import { makeNightsFixture, PNG, type NightsFixture } from '@/__tests__/games/nights/nightsFixture';
+import { makeDecisionsFixture, type Fixture } from '@/__tests__/games/decisions/decisionsFixture';
+
+const NOW = new Date('2026-12-13T08:00:00.000Z');
+const gtai = getGame('gtai');
+let fx: NightsFixture;
+let dec: Fixture;
+let env: Record<string, string>;
+
+beforeEach(() => {
+  fx = makeNightsFixture();
+  dec = makeDecisionsFixture();
+  const game = path.join(fx.base, 'game');
+  fs.mkdirSync(game);
+  const art = path.join(fx.base, 'art');
+  fs.mkdirSync(path.join(art, 'r1'), { recursive: true });
+  for (const n of ['a', 'b', 'c']) fs.writeFileSync(path.join(art, 'r1', `${n}.png`), PNG);
+  fs.writeFileSync(path.join(art, 'r1', 'verdicts.json'), JSON.stringify([{ id: 'r1__a', round: 'r1', image: 'a', verdict: 'keep', comment: '' }]));
+  env = { ...fx.env, POF_GAME_ROOT_GTAI: game, POF_GAME_DECISIONS_GTAI: dec.root, POF_GAME_ART_GTAI: art };
+});
+afterEach(() => { fx.cleanup(); dec.cleanup(); });
+
+const okGit: GitRun = async (_cwd, args) => {
+  expect(args).toEqual(['log', '-1', '--format=%h%x09%s%x09%cI', 'main']);
+  return { ok: true, out: 'e363c5b\tdebt: fold the boss night\t2026-12-12T10:15:49+01:00\n' };
+};
+
+describe('readWhereItStands', () => {
+  it('counts every figure from its reader', async () => {
+    const w = await readWhereItStands(gtai, { env, now: () => NOW, git: okGit });
+    expect(w).toMatchObject({
+      gameId: 'gtai', readAt: NOW.toISOString(), problems: [],
+      main: { sha: 'e363c5b', subject: 'debt: fold the boss night', at: '2026-12-12T10:15:49+01:00' },
+      openDecisions: 2, artUnjudged: 2,
+    });
+    expect(w.lastNight).toMatchObject({ night: 'n12', hasPage: true });
+  });
+
+  it('a failing git is a problem and main is omitted, never faked', async () => {
+    const w = await readWhereItStands(gtai, { env, now: () => NOW, git: async () => ({ ok: false, reason: "fatal: ambiguous argument 'main'" }) });
+    expect(w.main).toBeUndefined();
+    expect(w.problems).toEqual([expect.stringContaining("git log main in")]);
+    expect(w.openDecisions).toBe(2);
+  });
+
+  it('missing roots name themselves; a decision folder not yet on disk is 0 open', async () => {
+    const gone = path.join(fx.base, 'gone');
+    const w = await readWhereItStands(gtai, {
+      env: { POF_GAME_ROOT_GTAI: gone, POF_GAME_NIGHTS_GTAI: path.join(gone, 'gtai-n*'), POF_GAME_DECISIONS_GTAI: gone, POF_GAME_ART_GTAI: gone },
+      now: () => NOW, git: okGit,
+    });
+    expect(w.main).toBeUndefined();
+    expect(w.lastNight).toBeUndefined();
+    expect(w.artUnjudged).toBeUndefined();
+    expect(w.openDecisions).toBe(0);
+    expect(w.problems).toEqual([
+      expect.stringContaining('no game root for gtai'),
+      expect.stringContaining('nights:'),
+      expect.stringContaining('art:'),
+    ]);
+  });
+
+  it('a game that declares none of the rooms has no figures and no problems', async () => {
+    const w = await readWhereItStands(getGame('pof'), { env: {}, now: () => NOW, git: okGit });
+    expect(w).toEqual({ gameId: 'pof', readAt: NOW.toISOString(), problems: [] });
+  });
+});

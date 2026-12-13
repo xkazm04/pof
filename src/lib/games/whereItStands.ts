@@ -1,0 +1,84 @@
+/**
+ * Server-only (fs + git): the Cockpit's "where it stands" strip (spark game-cockpit, 2026-12-13). Every figure is
+ * counted by a named reader; a reader that fails adds a line to `problems` and its figure is OMITTED (absent =
+ * unknown, never 0). A room the game does not declare is simply absent, not a problem.
+ *
+ *  - main:          `git -C <game root> log -1 --format=%h%x09%s%x09%cI main` (execFile, no shell, 5 s ceiling).
+ *  - lastNight:     the newest night with a page (`listNights`).
+ *  - openDecisions: open asks on the decisions board (`readDecisionsBoard`; a folder not yet on disk is 0 open).
+ *  - artUnjudged:   images without keep/drop, summed over every art round (`readArtBoard`).
+ */
+import { execFile } from 'node:child_process';
+import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
+import { decisionsRootFor } from '@/lib/games/decisions/decisionsConfig';
+import { readDecisionsBoard } from '@/lib/games/decisions/readDecisions';
+import { listNights } from '@/lib/games/nights/readNights';
+import { readArtBoard } from '@/lib/games/art/readArtRounds';
+import type { GameDef } from '@/lib/games/types';
+import type { WhereItStands } from '@/lib/games/whereTypes';
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+export const GIT_TIMEOUT_MS = 5000;
+
+export type GitRun = (cwd: string, args: string[]) => Promise<{ ok: true; out: string } | { ok: false; reason: string }>;
+
+export interface WhereDeps {
+  env?: Env;
+  repoRoot?: string;
+  now?: () => Date;
+  /** Default: `git -C <cwd> <args>` through execFile with a 5 s ceiling. */
+  git?: GitRun;
+}
+
+const defaultGit: GitRun = (cwd, args) => new Promise((resolve) => {
+  execFile('git', ['-C', cwd, ...args], { timeout: GIT_TIMEOUT_MS, windowsHide: true, encoding: 'utf8' }, (err, stdout, stderr) => {
+    if (err) resolve({ ok: false, reason: (String(stderr).trim().split('\n')[0] || err.message).slice(0, 300) });
+    else resolve({ ok: true, out: String(stdout) });
+  });
+});
+
+async function mainOf(game: GameDef, deps: WhereDeps, problems: string[]): Promise<WhereItStands['main']> {
+  if (game.engine.kind !== 'godot' || game.engine.root === null) return undefined;
+  const env = deps.env ?? process.env;
+  const root = gameRootFor(game.id, { env, ...(deps.repoRoot ? { repoRoot: deps.repoRoot } : {}) });
+  if (!root) { problems.push(noGameRootReason(game.id, env)); return undefined; }
+  const r = await (deps.git ?? defaultGit)(root, ['log', '-1', '--format=%h%x09%s%x09%cI', 'main']);
+  if (!r.ok) { problems.push(`git log main in ${root} failed: ${r.reason}`); return undefined; }
+  const [sha, subject, at] = r.out.trim().split('\t');
+  if (!sha || !at) { problems.push(`git log main in ${root} printed nothing usable`); return undefined; }
+  return { sha, subject: subject ?? '', at };
+}
+
+export async function readWhereItStands(game: GameDef, deps: WhereDeps = {}): Promise<WhereItStands> {
+  const now = deps.now?.() ?? new Date();
+  const problems: string[] = [];
+  const sub = { ...(deps.env ? { env: deps.env } : {}), ...(deps.repoRoot ? { repoRoot: deps.repoRoot } : {}), now: () => now };
+  const out: WhereItStands = { gameId: game.id, readAt: now.toISOString(), problems };
+
+  const main = await mainOf(game, deps, problems);
+  if (main) out.main = main;
+
+  if (game.nights) {
+    const list = listNights(game, sub);
+    if (!list.configured) problems.push(`nights: ${list.reason ?? 'not configured'}`);
+    const last = list.nights.find((n) => n.hasPage);
+    if (last) out.lastNight = last;
+  }
+
+  const decisions = decisionsRootFor(game.id, sub);
+  if (decisions) {
+    try { out.openDecisions = readDecisionsBoard(decisions, game.id, `/api/games/${game.id}/decisions`, now).open.length; } catch (e) {
+      problems.push(`decisions: ${e instanceof Error ? e.message : 'read failed'}`);
+    }
+  }
+
+  if (game.art) {
+    const board = readArtBoard(game, sub);
+    if (board.configured) {
+      out.artUnjudged = board.rounds.reduce((n, r) => n + (r.images - r.judged), 0);
+      problems.push(...board.problems.map((p) => `art: ${p}`));
+    } else problems.push(`art: ${board.reason ?? 'not configured'}`);
+  }
+  return out;
+}

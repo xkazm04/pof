@@ -206,6 +206,10 @@ the routes `src/app/api/games/[gameId]/lanes/` (`route.ts`, `frame/route.ts`), t
   `../gtai-day-d5`, `../gtai-day-pof`; masters `../gtai-masters`), relative to the PoF repo root
   (`POF_GAMES_ROOT`, else cwd). Env overrides: `POF_GAME_RUNNER_ROOTS_<ID>` (`;`-separated) and
   `POF_GAME_MASTERS_<ID>`. A game with no `runners` answers `configured: false` with the reason.
+  **Dead-root fallback** (spark game-cockpit, 2026-12-13): when only the manifest names the roots and not one of them
+  is on disk, the newest 3 night roots the game's `nights.glob` discovers stand in (GTAI's five declared roots are all
+  gone; it now reads `gtai-n39`, `n38`, `n37`). An env override is never replaced. Night roots from n35 on carry no
+  `night.json`, so those rows read "no night.json in this root": the Night room (below) is where those nights show.
 - **Reader** (`readLanesBoard`, `readRunnerRoot`). Reuses the runner's own pure code (`parseConfig`, `planTimes`,
   `phaseAt` from `games/gtai/night/lib.mjs`, imported as `@/../games/gtai/night/lib.mjs`) and never shells out to
   `night.mjs`. Reads `night.json`, the schedule from the root's `launch.cmd` (`--until/--freeze/--report-at`, else the
@@ -606,9 +610,11 @@ pof-arena, 2026-11-03). `?room=decisions` on the Game home, next to the Voice ro
 - **The two on-disk shapes belong to the lanes; nothing renames them.** Ask: `<root>/asks/<lane>-<n>.json` =
   `{ id, lane, question, options: [{ key, label, tradeoff, frames: [abs png/jpg/webp/gif/mp4/webm paths] }], default, asked }`.
   Answers: `<root>/answers.json` = `{ answers: [{ id, choice, note, at }] }`; the lanes re-read it about every 20 minutes.
-- **Config, not constants.** `GameDef.decisions = { root }` (GTAI: `../gtai-eve/decisions`, relative to the PoF repo root:
-  `POF_GAMES_ROOT`, else cwd); env override `POF_GAME_DECISIONS_<ID>`. A game with none answers `configured: false` with
-  the reason. A PoF worktree is not a sibling of `gtai-eve`, so set the env var there.
+- **Config, not constants.** `GameDef.decisions = { root }` (GTAI: `../gtai-masters/decisions` since 2026-12-13, when
+  `gtai-eve` was gone; relative to the PoF repo root: `POF_GAMES_ROOT`, else cwd); env override `POF_GAME_DECISIONS_<ID>`.
+  A game with none answers `configured: false` with the reason. A declared folder that is not on disk yet is a
+  `configured: true` board with nothing in it (no lane has asked anything), not a fault. A PoF worktree is not a sibling
+  of `gtai-masters`, so set `POF_GAMES_ROOT` or the env var there.
 - **Reader** (`readDecisionsBoard`). Open asks first, newest `asked` first (file mtime when `asked` does not parse), then
   answered ones, newest answer first. An ask that cannot be used (bad id, no question, no options, duplicate option key,
   duplicate id) is listed as a `problem` with its reason, never hidden and never repaired. A `default` that is not an option
@@ -692,3 +698,89 @@ write, a measured time-to-kill chart and the latest arena telemetry. `?room=comb
   writes back (`answers.json`) is always plain UTF-8. A lane that forgets to escape Windows paths in a frame list is repaired
   once on a failed parse (`escapeWindowsPaths`: only drive-letter path runs get their backslashes doubled), so the ask is not
   hidden from the owner (visual-fixes-1 on 2026-11-03); any other broken JSON stays unreadable.
+
+## Cockpit data (nights, art, where-it-stands)
+
+The server half of the game Cockpit (spark `game-cockpit`, 2026-12-13): the owner's morning page, the art rounds and
+the top strip read from the files the game's own tools write, instead of claude.ai pages and a hand-kept `STATE.md`.
+Wire types (client-safe): `src/lib/games/nights/nightTypes.ts`, `src/lib/games/art/artTypes.ts`,
+`src/lib/games/whereTypes.ts`; the rooms a game shows are derived from what it declares (`rooms.ts`: `nights` -> Night,
+`art` -> Art, `decisions`, `voice`, `combatLab`). Server: `nights/{nightsConfig,readNights,writeNightVerdicts}.ts`,
+`art/{artConfig,readArtRounds,writeArtVerdicts}.ts`, `whereItStands.ts`, `atomicJson.ts` (temp file + rename with
+Windows retries, in-process serialisation, `*.history.jsonl` for replaced entries). Tests: `src/__tests__/games/nights/`,
+`src/__tests__/games/art/`, `src/__tests__/games/where/`, `src/__tests__/games/runners/deadRootFallback.test.ts`,
+`src/__tests__/api/game-cockpit-routes.test.ts`.
+
+**Who writes which file.**
+
+| File | Writer | PoF |
+| --- | --- | --- |
+| `<nightRoot>/<pageDir>/lanes.json` (`gtai.night-page/1`) + `v/<media id>.<ext>` | the game repo's runner (`tools/night/page.mjs`) | reads only |
+| `<nightRoot>/<pageDir>/verdicts.json` (`gtai.night-verdicts/1`) + `verdicts.history.jsonl` | PoF, on the owner's submit | writes; the director session (`tools/night/merge.mjs`) reads |
+| `<artRoot>/<round>/` images (directly or `img/`), `README.md` / `TARGETS.md` | art tools / the owner | reads only |
+| `<artRoot>/<round>/verdicts.json` (array) + `verdicts.history.jsonl` | the owner's earlier HTML pages, then PoF | read + additive write |
+
+**Config.** `GameDef.nights = { glob, pageDir }` (GTAI `'../gtai-n*'`, `'page-draft'`): the glob is relative to the PoF
+repo root (`POF_GAMES_ROOT`, else cwd), its last segment holds exactly one `*` standing for the night number
+(`gtai-n39` -> night `n39`), roots sort newest first by number. Env override `POF_GAME_NIGHTS_<ID>` (a glob).
+`GameDef.art = { root }` (GTAI `games/gtai/art-direction`), env override `POF_GAME_ART_<ID>`. Night ids are
+`/^n\d{1,4}$/`; lane and media ids `[A-Za-z0-9._-]`; round names `[A-Za-z0-9._-]` with no `..`; all are refused (400)
+before they touch a path.
+
+**Night page** (`readNightPage`). `lanes.json` is mapped, never repaired: a call is `[question, recommendation]` and keys
+`<laneId>#<i>` (i = its index in that lane's `calls`, so a skipped bad call never shifts the others) or `shared#<i>`;
+a missing recommendation is `''`; `commits`, `title`, `lede`, `caption` are omitted when absent. A wrong `schema`, a
+`night` that disagrees with the folder, a lane without a usable id, a call without a question, the lane's own
+`problems[]` and an unreadable `verdicts.json` are each a line in `problems`; the rest of the page is still read.
+**Media**: the page's encoded copy `v/<media id>.<ext>` first (by type: img `.jpg/.jpeg/.png/.webp/.gif`, video
+`.mp4/.webm` - a clip's `.jpg` poster is never served as the clip - text `.md/.txt/.csv/.log`), else `src` (absolute,
+an existing supported file under the decisions caps), else `unservable` with the reason. The door
+`GET .../nights/<night>/media?lane=&n=` resolves the same way from the page; the path never comes from the query;
+byte ranges are honoured.
+
+**Night verdicts** (`writeNightVerdicts`, `POST .../nights/<night>/verdicts` `{ calls: [{ key, choice, note? }] }`).
+Every key must be a call on that night's page, `choice` one of `yes | no | play-first`, notes at most 2000 characters,
+no key twice; the question is copied from the page, not the request. A bad batch is refused whole (400) and writes
+nothing. The write merges by key: a resubmitted key replaces its entry in place (the old one goes to
+`verdicts.history.jsonl`), every other entry and every unknown key of the file stays; an unreadable or foreign-schema
+`verdicts.json` is 409, never overwritten. `lanes.json` is never opened for write.
+
+**Art rounds** (`readArtBoard`, `readArtRound`). A round is a sub-folder with at least one image (top level or `img/`;
+folders starting `.` or `_` are tooling and skipped). Title = the first `# ` heading of `README.md`, else `TARGETS.md`.
+Rounds sort by their newest image's mtime. An image is matched to a `verdicts.json` entry by, in order: entry `id` ===
+`<round>__<base>`; `<entry.round>_<entry.image>` === base (the older pages wrote `img/r1_a1_x.jpg` as
+`{ id: 'r1__a1_x', round: 'r1', image: 'a1_x' }`, `round` being the sub-round); entry `image` === base. The image's wire
+`id` is the matched entry's id, else `<round folder>__<base>`. **Writes** (`POST .../art` `{ round, verdicts: [{ id,
+verdict, comment? }] }`): ids must be images of that round, verdict `keep | drop`, comment at most 2000 characters; a
+matched entry keeps every field and gets the new `verdict` + `comment`; a new image gets `{ id, round, image, verdict,
+comment }` with `round` = the folder name and no `track`; entries for images not in the batch are untouched; a
+`verdicts.json` that is not an array is 409. `GET .../art/media?round=&image=` serves only an image the round folder
+lists, looked up by base name.
+
+**Where it stands** (`readWhereItStands`, `GET .../where`). `main` = `git -C <game root> log -1
+--format=%h%x09%s%x09%cI main` through execFile (no shell, 5 s ceiling); `lastNight` = the newest night with a page;
+`openDecisions` = open asks on the decisions board; `artUnjudged` = images without keep/drop over every round. A reader
+that fails (no game root, git error, nights or art root not on disk) adds a named line to `problems` and its figure is
+omitted (absent = unknown, never 0); a room the game does not declare is simply absent.
+
+**Routes and absent values.**
+
+| Route | Answers |
+| --- | --- |
+| `GET /api/games/[gameId]/nights` | `NightsList`; a game without nights -> `configured: false` + reason (200) |
+| `GET /api/games/[gameId]/nights/[night]` | `NightPage`; bad id 400, no such root / no nights 404, a root without a page 200 with the reason in `problems` |
+| `GET /api/games/[gameId]/nights/[night]/media?lane=&n=` | the file (range-aware) or 400/404 in the envelope |
+| `POST /api/games/[gameId]/nights/[night]/verdicts` | the merged `NightVerdictsFile` |
+| `GET /api/games/[gameId]/art` / `?round=` | `ArtBoard` (`configured: false` + reason without art) / `ArtRound` (bad name 400, unknown 404) |
+| `GET /api/games/[gameId]/art/media?round=&image=` | the image |
+| `POST /api/games/[gameId]/art` | the updated `ArtRound` |
+| `GET /api/games/[gameId]/where` | `WhereItStands` |
+
+Every route answers an unknown game with 404. Both POSTs call `requireOperator` first (a cross-site browser request is
+403; with `POF_OPERATOR_TOKEN` set the token is required, 401), then refuse a non-object body with 400. Unlike the
+Decisions room they do not use the Voice human gate (`@/lib/voice/gate`), so a local agent can reach them; whether
+owner verdicts should sit behind that gate too is an open question (2026-12-13).
+
+**Dead-root fallback.** GTAI's declared runner roots and `gtai-eve` were gone by 2026-12-13; see the lanes control
+room's config bullet (newest 3 night roots stand in) and the Decisions room's config bullet (`../gtai-masters/decisions`;
+a folder not yet on disk is an empty board).
