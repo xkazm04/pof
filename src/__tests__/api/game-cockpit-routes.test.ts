@@ -17,7 +17,7 @@ import { GET as decisionsGET } from '@/app/api/games/[gameId]/decisions/route';
 import { makeNightsFixture, PNG, type NightsFixture } from '@/__tests__/games/nights/nightsFixture';
 import { GATE_HEADER, mintGateToken } from '@/lib/voice/gate';
 
-const KEYS = ['POF_GAME_NIGHTS_GTAI', 'POF_GAME_ART_GTAI', 'POF_GAME_ROOT_GTAI', 'POF_GAME_DECISIONS_GTAI', 'POF_OPERATOR_TOKEN'] as const;
+const KEYS = ['POF_GAME_NIGHTS_GTAI', 'POF_GAME_STUDIO_PAGE_GTAI','POF_GAME_ART_GTAI', 'POF_GAME_ROOT_GTAI', 'POF_GAME_DECISIONS_GTAI', 'POF_OPERATOR_TOKEN'] as const;
 const saved: Partial<Record<(typeof KEYS)[number], string | undefined>> = {};
 let fx: NightsFixture;
 
@@ -38,6 +38,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(art, 'r1'), { recursive: true });
   fs.writeFileSync(path.join(art, 'r1', 'a.png'), PNG);
   process.env.POF_GAME_NIGHTS_GTAI = fx.glob;
+  process.env.POF_GAME_STUDIO_PAGE_GTAI = fx.env.POF_GAME_STUDIO_PAGE_GTAI;
   process.env.POF_GAME_ART_GTAI = art;
   process.env.POF_GAME_ROOT_GTAI = path.join(fx.base, 'other'); // a folder, not a git repo: git fails honestly
   process.env.POF_GAME_DECISIONS_GTAI = path.join(fx.base, 'decisions-not-yet');
@@ -63,6 +64,19 @@ describe('nights routes', () => {
     expect((await pageGET(get('/x'), gn('gtai', '..'))).status).toBe(400);
     expect((await pageGET(get('/x'), gn('gtai', 'n99'))).status).toBe(404);
     expect((await pageGET(get('/x'), gn('pof', 'n7'))).status).toBe(404);
+  });
+
+  it('the Studio page is night studio: listed first once it exists, served, and takes verdicts', async () => {
+    expect((await pageGET(get('/x'), gn('gtai', 'studio'))).status).toBe(200); // no page yet: 200 with the reason
+    const pageDir = path.join(fx.env.POF_GAME_STUDIO_PAGE_GTAI, 'page-draft');
+    fs.mkdirSync(pageDir, { recursive: true });
+    fs.writeFileSync(path.join(pageDir, 'lanes.json'), JSON.stringify({ schema: 'gtai.night-page/1', night: 'studio', lanes: [{ id: 'boss-intro', name: 'Boss intro', verdict: 'reads', got: [], weak: [], calls: [['Keep it?', 'Keep.']], media: [] }] }));
+    const list = await json(await nightsGET(get('/api/games/gtai/nights'), g('gtai')));
+    expect((list.data?.nights as Array<{ night: string }>).map((n) => n.night)).toEqual(['studio', 'n12', 'n7', 'n3']);
+    expect((await json(await pageGET(get('/x'), gn('gtai', 'studio')))).data).toMatchObject({ night: 'studio', lanes: [{ id: 'boss-intro' }] });
+    const v = await verdictsPOST(post('/api/games/gtai/nights/studio/verdicts', { calls: [{ key: 'boss-intro#0', choice: 'yes' }] }), gn('gtai', 'studio'));
+    expect(v.status).toBe(200);
+    expect((await pageGET(get('/x'), gn('pof', 'studio'))).status).toBe(404);
   });
 
   it('streams listed media with its type and honours a byte range', async () => {

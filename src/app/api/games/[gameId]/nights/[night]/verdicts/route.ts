@@ -11,7 +11,8 @@ import { apiError, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
 import { gateRefusal } from '@/lib/voice/gate';
 import { getGame, isGameId } from '@/lib/games/registry';
-import { NIGHT_ID } from '@/lib/games/nights/nightsConfig';
+import { isNightId } from '@/lib/games/nights/nightsConfig';
+import { STUDIO_NIGHT_ID } from '@/lib/studio/studioTypes';
 import { writeNightVerdicts } from '@/lib/games/nights/writeNightVerdicts';
 
 type Ctx = { params: Promise<{ gameId: string; night: string }> };
@@ -26,9 +27,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (refusal) return apiError(refusal.replace(/Voice room/g, 'Night room'), 403);
     const { gameId, night } = await ctx.params;
     if (!isGameId(gameId)) return apiError('Unknown game', 404);
-    if (!NIGHT_ID.test(night)) return apiError('night must look like n39', 400);
+    if (!isNightId(night)) return apiError('night must look like n39 (or be studio)', 400);
     const game = getGame(gameId);
-    if (!game.nights) return apiError(`${gameId} has no night pages`, 404);
+    if (night === STUDIO_NIGHT_ID ? !game.studio : !game.nights) return apiError(`${gameId} has no ${night === STUDIO_NIGHT_ID ? 'Studio page' : 'night pages'}`, 404);
     const body: unknown = await req.json().catch(() => null);
     if (typeof body !== 'object' || body === null || Array.isArray(body)) return apiError('body must be a JSON object { calls }', 400);
     const r = await writeNightVerdicts(game, night, (body as { calls?: unknown }).calls);

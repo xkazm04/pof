@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { getGame } from '@/lib/games/registry';
-import { nightsConfigFor } from '@/lib/games/nights/nightsConfig';
+import { isNightId, nightRootFor, nightsConfigFor, studioNightRoot } from '@/lib/games/nights/nightsConfig';
 import { listNights, readNightPage, resolveNightMedia } from '@/lib/games/nights/readNights';
 import { writeNightVerdicts } from '@/lib/games/nights/writeNightVerdicts';
 import type { GameDef } from '@/lib/games/types';
@@ -49,6 +49,38 @@ describe('listNights', () => {
     expect(listNights(getGame('pof'), deps)).toMatchObject({ configured: false, nights: [], reason: expect.stringContaining('declares no night roots') });
     const gone = listNights(gtai, { env: { POF_GAME_NIGHTS_GTAI: path.join(fx.base, 'nope', 'gtai-n*') } });
     expect(gone).toMatchObject({ configured: false, reason: expect.stringContaining('not on disk') });
+  });
+});
+
+describe('the Studio page (night studio)', () => {
+  const studioPage = () => path.join(fx.env.POF_GAME_STUDIO_PAGE_GTAI, 'page-draft');
+  const writeStudio = (doc: unknown) => {
+    fs.mkdirSync(studioPage(), { recursive: true });
+    fs.writeFileSync(path.join(studioPage(), 'lanes.json'), JSON.stringify(doc));
+  };
+
+  it('is an accepted id that resolves to GameDef.studio.pageRoot (env override), page folder page-draft', () => {
+    expect(isNightId('studio')).toBe(true);
+    expect(isNightId('n39')).toBe(true);
+    expect(isNightId('studios')).toBe(false);
+    expect(nightRootFor(gtai, 'studio', { env: fx.env })).toMatchObject({ night: 'studio', root: fx.env.POF_GAME_STUDIO_PAGE_GTAI, pageDir: studioPage() });
+    expect(studioNightRoot(gtai, { env: {}, repoRoot: path.join(fx.base, 'pof') })?.root).toBe(path.join(fx.base, 'gtai-studio'));
+    expect(nightRootFor(getGame('pof'), 'studio', { env: {} })).toBeUndefined();
+  });
+
+  it('is listed first only once its lanes.json exists, also when the numbered nights are not configured', () => {
+    expect(listNights(gtai, deps).nights.map((n) => n.night)).toEqual(['n12', 'n7', 'n3']);
+    writeStudio({ schema: 'gtai.night-page/1', night: 'studio', title: 'Studio: ready for review', lanes: [{ id: 'boss-intro', name: 'Boss intro', verdict: 'v', got: [], weak: [], calls: [['Q?', 'A']], media: [] }] });
+    expect(listNights(gtai, deps).nights.map((n) => n.night)).toEqual(['studio', 'n12', 'n7', 'n3']);
+    const gone = listNights(gtai, { ...deps, env: { ...fx.env, POF_GAME_NIGHTS_GTAI: path.join(fx.base, 'nope', 'gtai-n*') } });
+    expect(gone).toMatchObject({ configured: true, nights: [{ night: 'studio', hasPage: true, lanes: 1, openCalls: 1 }] });
+    expect(readNightPage(gtai, 'studio', deps)).toMatchObject({ night: 'studio', title: 'Studio: ready for review', problems: [] });
+  });
+
+  it('takes verdicts like any night', async () => {
+    writeStudio({ schema: 'gtai.night-page/1', night: 'studio', lanes: [{ id: 'boss-intro', name: 'Boss intro', verdict: 'v', calls: [['Q?', 'A']] }] });
+    const r = await writeNightVerdicts(gtai, 'studio', [{ key: 'boss-intro#0', choice: 'play-first' }], NOW, { env: fx.env });
+    expect(r).toMatchObject({ ok: true, file: { night: 'studio', calls: [{ key: 'boss-intro#0', question: 'Q?', choice: 'play-first' }] } });
   });
 });
 

@@ -14,7 +14,7 @@
 import path from 'node:path';
 import { appendHistory, serialised, writeTextAtomic } from '@/lib/games/atomicJson';
 import type { GameDef } from '@/lib/games/types';
-import { nightRootOf, nightsConfigFor, NIGHT_ID, type NightsDeps } from './nightsConfig';
+import { isNightId, nightRootFor, type NightsDeps } from './nightsConfig';
 import { pageCalls, readPageFile, readVerdictsFile } from './readNights';
 import { NIGHT_CHOICES, NIGHT_NOTE_MAX, NIGHT_VERDICTS_SCHEMA, type NightChoice, type NightVerdict, type NightVerdictsFile } from './nightTypes';
 
@@ -43,8 +43,8 @@ function validate(calls: unknown, questionOf: Map<string, string>): NightVerdict
 }
 
 async function write(game: GameDef, night: string, calls: unknown, now: Date, deps: NightsDeps): Promise<NightWriteResult> {
-  if (!NIGHT_ID.test(night)) return { ok: false, status: 400, reason: 'night must look like n39' };
-  const r = nightRootOf(nightsConfigFor(game, deps), night);
+  if (!isNightId(night)) return { ok: false, status: 400, reason: 'night must look like n39 (or be studio)' };
+  const r = nightRootFor(game, night, deps);
   if (!r) return { ok: false, status: 404, reason: `no night root for ${night}` };
   const page = readPageFile(r);
   if (!page.ok) return { ok: false, status: page.missing ? 404 : 409, reason: page.reason };

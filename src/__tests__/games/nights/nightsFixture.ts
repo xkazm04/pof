@@ -55,5 +55,8 @@ export function makeNightsFixture(): NightsFixture {
   fs.mkdirSync(path.join(base, 'gtai-nx'));
   fs.mkdirSync(path.join(base, 'other'));
   const glob = path.join(base, 'gtai-n*');
-  return { base, glob, env: { POF_GAME_NIGHTS_GTAI: glob }, page, cleanup: () => fs.rmSync(base, { recursive: true, force: true }) };
+  // The Studio page root is pinned inside the temp base too (absent until a test writes it), so a real
+  // `<repo>/../gtai-studio` page can never leak into these suites.
+  const env = { POF_GAME_NIGHTS_GTAI: glob, POF_GAME_STUDIO_PAGE_GTAI: path.join(base, 'gtai-studio') };
+  return { base, glob, env, page, cleanup: () => fs.rmSync(base, { recursive: true, force: true }) };
 }

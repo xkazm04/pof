@@ -14,7 +14,7 @@ import { readLaneJsonFile } from '@/lib/games/laneJson';
 import { MAX_MEDIA_BYTES, MAX_TEXT_BYTES, mediaTypeOf, type MediaRead } from '@/lib/games/decisions/readDecisions';
 import type { DecisionMedia, MediaKind } from '@/lib/games/decisions/decisionTypes';
 import type { GameDef } from '@/lib/games/types';
-import { nightRootOf, nightsConfigFor, NIGHT_ID, type NightRoot, type NightsDeps } from './nightsConfig';
+import { isNightId, nightRootFor, nightsConfigFor, studioNightRoot, type NightRoot, type NightsDeps } from './nightsConfig';
 import {
   NIGHT_CHOICES, NIGHT_PAGE_SCHEMA, NIGHT_VERDICTS_SCHEMA,
   type NightCall, type NightLane, type NightPage, type NightSummary, type NightVerdict, type NightVerdictsFile, type NightsList,
@@ -188,18 +188,27 @@ function summaryOf(r: NightRoot): NightSummary {
   };
 }
 
+/**
+ * Every night root, newest first. The Studio page (`studio`) is listed FIRST, and only once its lanes.json exists
+ * (a game whose numbered nights are not configured still lists it, so a ready thread is never invisible).
+ */
 export function listNights(game: GameDef, deps: ReadNightsDeps = {}): NightsList {
   const readAt = (deps.now?.() ?? new Date()).toISOString();
   const cfg = nightsConfigFor(game, deps);
   const base = { gameId: game.id, readAt };
-  if (!cfg) return { ...base, configured: false, reason: `${game.id} declares no night roots (GameDef.nights, or POF_GAME_NIGHTS_${game.id.toUpperCase()})`, nights: [] };
-  if (!cfg.ok) return { ...base, configured: false, reason: cfg.reason, nights: [] };
-  return { ...base, configured: true, nights: cfg.roots.map(summaryOf) };
+  const studioRoot = studioNightRoot(game, deps);
+  const studio = studioRoot && fs.existsSync(path.join(studioRoot.pageDir, 'lanes.json')) ? [summaryOf(studioRoot)] : [];
+  const unconfigured = (reason: string): NightsList => studio.length
+    ? { ...base, configured: true, nights: studio }
+    : { ...base, configured: false, reason, nights: [] };
+  if (!cfg) return unconfigured(`${game.id} declares no night roots (GameDef.nights, or POF_GAME_NIGHTS_${game.id.toUpperCase()})`);
+  if (!cfg.ok) return unconfigured(cfg.reason);
+  return { ...base, configured: true, nights: [...studio, ...cfg.roots.map(summaryOf)] };
 }
 
 /** The whole page of `night`; `null` = the game has no such night root (or `night` is not a night id). */
 export function readNightPage(game: GameDef, night: string, deps: ReadNightsDeps = {}): NightPage | null {
-  const r = nightRootOf(nightsConfigFor(game, deps), night);
+  const r = isNightId(night) ? nightRootFor(game, night, deps) : undefined;
   if (!r) return null;
   const page: NightPage = { gameId: game.id, night, readAt: (deps.now?.() ?? new Date()).toISOString(), howToPlay: [], sharedCalls: [], lanes: [], problems: [] };
   const read = readPageFile(r);
@@ -216,8 +225,8 @@ export function readNightPage(game: GameDef, night: string, deps: ReadNightsDeps
 
 /** The door: only media entry `n` of lane `laneId` as the night's lanes.json lists it, and only when it is real media. */
 export function resolveNightMedia(game: GameDef, night: string, laneId: string, n: number, deps: NightsDeps = {}): MediaRead {
-  if (!NIGHT_ID.test(night) || !LANE_ID.test(laneId) || !Number.isInteger(n) || n < 0) return { ok: false, status: 400, reason: 'bad night, lane or index' };
-  const r = nightRootOf(nightsConfigFor(game, deps), night);
+  if (!isNightId(night) || !LANE_ID.test(laneId) || !Number.isInteger(n) || n < 0) return { ok: false, status: 400, reason: 'bad night, lane or index' };
+  const r = nightRootFor(game, night, deps);
   if (!r) return { ok: false, status: 404, reason: `no night root for ${night}` };
   const read = readPageFile(r);
   if (!read.ok) return { ok: false, status: 404, reason: read.reason };

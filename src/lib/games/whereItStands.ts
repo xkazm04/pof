@@ -13,6 +13,7 @@ import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
 import { decisionsRootFor } from '@/lib/games/decisions/decisionsConfig';
 import { readDecisionsBoard } from '@/lib/games/decisions/readDecisions';
 import { listNights } from '@/lib/games/nights/readNights';
+import { STUDIO_NIGHT_ID } from '@/lib/studio/studioTypes';
 import { readArtBoard } from '@/lib/games/art/readArtRounds';
 import type { GameDef } from '@/lib/games/types';
 import type { WhereItStands } from '@/lib/games/whereTypes';
@@ -62,7 +63,8 @@ export async function readWhereItStands(game: GameDef, deps: WhereDeps = {}): Pr
   if (game.nights) {
     const list = listNights(game, sub);
     if (!list.configured) problems.push(`nights: ${list.reason ?? 'not configured'}`);
-    const last = list.nights.find((n) => n.hasPage);
+    // The Studio page (`studio`, listed first once a thread is ready) is not a night: the last NIGHT is a numbered root.
+    const last = list.nights.find((n) => n.hasPage && n.night !== STUDIO_NIGHT_ID);
     if (last) out.lastNight = last;
   }
 

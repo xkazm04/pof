@@ -3,10 +3,12 @@
  * reader: `GameDef.nights.glob` (relative to the PoF repo root: `POF_GAMES_ROOT`, else cwd) with the env override
  * `POF_GAME_NIGHTS_<ID>` (a glob, absolute or repo-relative). The glob's LAST segment holds exactly one `*`, which
  * stands for the night number (`../gtai-n*` -> `gtai-n39` is night `n39`); the folders above it hold none.
+ * One more id, `studio`, names the PoF-owned page of Studio threads marked ready (`studioNightRoot`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { resolveGamesRoot } from '@/lib/games/intake/files';
+import { STUDIO_NIGHT_ID } from '@/lib/studio/studioTypes';
 import type { GameDef, GameId } from '@/lib/games/types';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -75,4 +77,28 @@ export function nightsConfigFor(game: GameDef, deps: NightsDeps = {}): NightsCon
 export function nightRootOf(cfg: NightsConfig | null, night: string): NightRoot | undefined {
   if (!cfg?.ok || !NIGHT_ID.test(night)) return undefined;
   return cfg.roots.find((r) => r.night === night);
+}
+
+// ── The Studio page (spark game-cockpit Phase B) ─────────────────────────────────────────────────────────────
+
+/** A night id the room accepts: `n<digits>` or the PoF-owned Studio page `studio` (`STUDIO_NIGHT_ID`). */
+export const isNightId = (night: string): boolean => NIGHT_ID.test(night) || night === STUDIO_NIGHT_ID;
+
+export const studioPageEnvVar = (id: GameId) => `POF_GAME_STUDIO_PAGE_${id.toUpperCase().replace(/-/g, '_')}`;
+
+/**
+ * The `studio` night's root: `GameDef.studio.pageRoot` (env override `POF_GAME_STUDIO_PAGE_<ID>`), page folder
+ * `page-draft`. `undefined` = the game has no Studio. The root need not exist yet (the first ready creates it).
+ */
+export function studioNightRoot(game: GameDef, deps: NightsDeps = {}): NightRoot | undefined {
+  const env = deps.env ?? process.env;
+  const rel = env[studioPageEnvVar(game.id)]?.trim() || game.studio?.pageRoot;
+  if (!rel) return undefined;
+  const root = path.resolve(deps.repoRoot ?? resolveGamesRoot(env), rel);
+  return { night: STUDIO_NIGHT_ID, num: Number.POSITIVE_INFINITY, root, pageDir: path.join(root, DEFAULT_PAGE_DIR) };
+}
+
+/** The root of `night` for a game: a numbered night from the glob, or the Studio page. */
+export function nightRootFor(game: GameDef, night: string, deps: NightsDeps = {}): NightRoot | undefined {
+  return night === STUDIO_NIGHT_ID ? studioNightRoot(game, deps) : nightRootOf(nightsConfigFor(game, deps), night);
 }
