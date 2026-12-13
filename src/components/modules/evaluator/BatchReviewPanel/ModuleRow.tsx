@@ -8,7 +8,7 @@ import type { ModuleProgress } from '@/types/batch-review';
 import { STATUS_ICON, STATUS_COLOR } from './constants';
 
 /**
- * Alpha tint that also works for `var(--…)` colours (pending/skipped use
+ * Alpha tint that also works for `var(--...)` colours (pending/skipped use
  * `var(--text-muted)`, where a hex suffix produced an invalid, dropped value).
  */
 function tint(color: string, pct: number): string {
