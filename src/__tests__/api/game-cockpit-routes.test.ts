@@ -15,6 +15,7 @@ import { GET as artMediaGET } from '@/app/api/games/[gameId]/art/media/route';
 import { GET as whereGET } from '@/app/api/games/[gameId]/where/route';
 import { GET as decisionsGET } from '@/app/api/games/[gameId]/decisions/route';
 import { makeNightsFixture, PNG, type NightsFixture } from '@/__tests__/games/nights/nightsFixture';
+import { GATE_HEADER, mintGateToken } from '@/lib/voice/gate';
 
 const KEYS = ['POF_GAME_NIGHTS_GTAI', 'POF_GAME_ART_GTAI', 'POF_GAME_ROOT_GTAI', 'POF_GAME_DECISIONS_GTAI', 'POF_OPERATOR_TOKEN'] as const;
 const saved: Partial<Record<(typeof KEYS)[number], string | undefined>> = {};
@@ -25,8 +26,10 @@ const json = async (r: Response) => (await r.json()) as Body;
 const g = (gameId: string) => ({ params: Promise.resolve({ gameId }) });
 const gn = (gameId: string, night: string) => ({ params: Promise.resolve({ gameId, night }) });
 const get = (url: string, headers: Record<string, string> = {}) => new NextRequest(`http://localhost${url}`, { headers });
-const post = (url: string, body: unknown, headers: Record<string, string> = {}) =>
-  new NextRequest(`http://localhost${url}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+// A room page's click: browser fetch metadata + the page's human-gate token (fleet DECISION 2026-11-03).
+const ROOM = () => ({ 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'cors', [GATE_HEADER]: mintGateToken().token });
+const post = (url: string, body: unknown, headers: Record<string, string> = {}, gate = true) =>
+  new NextRequest(`http://localhost${url}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(gate ? ROOM() : {}), ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
 
 beforeEach(() => {
   for (const k of KEYS) saved[k] = process.env[k];
@@ -88,6 +91,12 @@ describe('nights routes', () => {
     expect((await verdictsPOST(post(url, { calls: [] }), gn('gtai', '../n7'))).status).toBe(400);
     const cross = await verdictsPOST(post(url, { calls: [{ key: 'alpha#0', choice: 'yes' }] }, { origin: 'http://evil.example', host: 'localhost' }), gn('gtai', 'n7'));
     expect(cross.status).toBe(403);
+    // The human gate: an agent's fetch (no room token, no browser metadata) records nothing.
+    const agent = await verdictsPOST(post(url, { calls: [{ key: 'alpha#0', choice: 'yes' }] }, {}, false), gn('gtai', 'n7'));
+    expect(agent.status).toBe(403);
+    expect((await json(agent)).error).toContain('Night room');
+    const artAgent = await artPOST(post('/api/games/gtai/art', { round: 'r1', verdicts: [{ id: 'r1__a', verdict: 'keep' }] }, {}, false), g('gtai'));
+    expect(artAgent.status).toBe(403);
     process.env.POF_OPERATOR_TOKEN = 'secret-token';
     expect((await verdictsPOST(post(url, { calls: [{ key: 'alpha#0', choice: 'yes' }] }), gn('gtai', 'n7'))).status).toBe(401);
     expect(fs.existsSync(path.join(fx.page('n7'), 'verdicts.json'))).toBe(false);

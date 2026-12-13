@@ -9,6 +9,7 @@
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
 import { requireOperator } from '@/lib/api-auth';
+import { gateRefusal } from '@/lib/voice/gate';
 import { getGame, isGameId } from '@/lib/games/registry';
 import { isRoundName } from '@/lib/games/art/artConfig';
 import { readArtBoard, readArtRound } from '@/lib/games/art/readArtRounds';
@@ -36,6 +37,10 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   try {
     const denied = requireOperator(req);
     if (denied) return denied;
+    // Owner decisions sit behind the human gate (fleet DECISION 2026-11-03): only the Art room page, holding a token
+    // minted by `/api/games/[gameId]/decisions/gate` for a browser fetch, may record a verdict.
+    const refusal = gateRefusal(req.headers);
+    if (refusal) return apiError(refusal.replace(/Voice room/g, 'Art room'), 403);
     const { gameId } = await ctx.params;
     if (!isGameId(gameId)) return apiError('Unknown game', 404);
     const game = getGame(gameId);
