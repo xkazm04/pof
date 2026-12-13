@@ -26,10 +26,13 @@ export function nightOptionLabel(n: NightSummary): string {
   return `Night ${n.night} · ${n.lanes} ${n.lanes === 1 ? 'lane' : 'lanes'} · ${open}`;
 }
 
-export function NightRoom({ t, gameId, onChanged }: { t: LabTheme; gameId: string; onChanged?: () => void }) {
+export function NightRoom({ t, gameId, onChanged, initialNight, initialLane }: {
+  t: LabTheme; gameId: string; onChanged?: () => void; initialNight?: string; initialLane?: string;
+}) {
   const pickerId = useId();
   const list = useApiRead(cockpitUrls.nights(gameId), isNightsList);
-  const [picked, setPicked] = useState<string | null>(null);
+  // `initialNight` / `initialLane` (a Studio card's binding) open that page and lane first; the owner can move on.
+  const [picked, setPicked] = useState<string | null>(initialNight ?? null);
   const nights = list.read.kind === 'ok' ? list.read.data.nights : [];
   const night = picked ?? nights.find((n) => n.hasPage)?.night ?? null;
   const page = useApiRead(night ? cockpitUrls.night(gameId, night) : null, isNightPage);
@@ -61,6 +64,7 @@ export function NightRoom({ t, gameId, onChanged }: { t: LabTheme; gameId: strin
       {page.read.kind === 'ok' && (
         // Keyed on the read: a fresh read (after a submit) restarts the draft from what is now recorded.
         <NightPageView key={`${page.read.data.night}@${page.read.data.readAt}`} t={t} gameId={gameId} page={page.read.data} gate={gate}
+          initialLane={page.read.data.night === initialNight ? initialLane : undefined}
           onSubmitted={() => { page.reread(); list.reread(); onChanged?.(); }} />
       )}
     </div>

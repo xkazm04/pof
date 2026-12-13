@@ -175,7 +175,7 @@ export function LayoutLab() {
             transition={{ duration: reduce ? 0 : 0.18, ease: 'easeOut' }}
             style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             {screen === 'cockpit' ? <GameCockpit t={theme} />
-              : screen === 'studio' ? <StudioView gameTitle={game.title} />
+              : screen === 'studio' ? <StudioView t={theme} gameId={gameId} />
               : screen === 'canon' ? <CanonView t={theme} />
               // A game whose manifest names no registered pipeline yet: an honest, named empty
               // board — never a blank panel and never PoF's catalogs.

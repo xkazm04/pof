@@ -14,9 +14,10 @@ import { CockpitRoster } from '../cockpitRoster';
 import { useDecisionsGate } from '../../decisions/decisionsData';
 import { ArtRoundView } from './artRoundView';
 
-export function ArtRoom({ gameId, onChanged }: { gameId: string; onChanged?: () => void }) {
+export function ArtRoom({ gameId, onChanged, initialRound }: { gameId: string; onChanged?: () => void; initialRound?: string }) {
   const board = useApiRead(cockpitUrls.art(gameId), isArtBoard);
-  const [picked, setPicked] = useState<string | null>(null);
+  // `initialRound` (a Studio card's binding) opens that round first; the owner can still pick another.
+  const [picked, setPicked] = useState<string | null>(initialRound ?? null);
   const rounds = board.read.kind === 'ok' ? board.read.data.rounds : [];
   const round = picked ?? rounds[0]?.round ?? null;
   const detail = useApiRead(round ? cockpitUrls.artRound(gameId, round) : null, isArtRound);

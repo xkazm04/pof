@@ -20,9 +20,13 @@ import { NightHowToPlay } from './nightHowToPlay';
 import { NightCalls, NightLaneDetail } from './nightLaneDetail';
 import { SHARED_ID, allCalls, answered, initialDraft, overwrites, recordedOf, setNote, submitBody, toggleChoice, type NightDraft } from './nightDraft';
 
-export function NightPageView({ t, gameId, page, gate, onSubmitted }: { t: LabTheme; gameId: string; page: NightPage; gate: GateState; onSubmitted: () => void }) {
+export function NightPageView({ t, gameId, page, gate, onSubmitted, initialLane }: {
+  t: LabTheme; gameId: string; page: NightPage; gate: GateState; onSubmitted: () => void; initialLane?: string;
+}) {
   const [draft, setDraft] = useState<NightDraft>(() => initialDraft(page));
-  const [selected, setSelected] = useState<string | null>(page.lanes[0]?.id ?? (page.sharedCalls.length ? SHARED_ID : null));
+  const [selected, setSelected] = useState<string | null>(
+    (initialLane && page.lanes.some((l) => l.id === initialLane) ? initialLane : null)
+      ?? page.lanes[0]?.id ?? (page.sharedCalls.length ? SHARED_ID : null));
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
