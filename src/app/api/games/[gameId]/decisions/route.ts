@@ -3,7 +3,9 @@
  * the game's decision folder (`decisionsConfig.ts`). Read-only.
  * `POST /api/games/[gameId]/decisions` `{ id, choice, note? }` — HUMAN GATED: records the owner's answer. Refused 403
  * unless it is a browser fetch from the Decisions room carrying its page token (`@/lib/voice/gate`, the same gate the
- * Voice room uses; the agents the lanes run never hold one). The write itself is `writeAnswer.ts`.
+ * Voice room uses; the agents the lanes run never hold one). The write itself is `writeAnswer.ts`. When the ask's
+ * lane is `studio-<slug>`, the answer starts that Studio thread's next turn and the response carries
+ * `continued: { ok: true, turn } | { ok: false, reason }` (`studio/board/answerHook.ts`).
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
@@ -13,6 +15,7 @@ import { readDecisionsBoard } from '@/lib/games/decisions/readDecisions';
 import { writeAnswer } from '@/lib/games/decisions/writeAnswer';
 import type { DecisionsBoard } from '@/lib/games/decisions/decisionTypes';
 import { gateRefusal } from '@/lib/voice/gate';
+import { continueStudioThread } from '@/lib/studio/board/answerHook';
 import fs from 'node:fs';
 
 type Ctx = { params: Promise<{ gameId: string }> };
@@ -45,7 +48,12 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     if (!b || typeof b.id !== 'string' || typeof b.choice !== 'string') return apiError('id and choice are required', 400);
     const r = await writeAnswer(root, { id: b.id, choice: b.choice, note: typeof b.note === 'string' ? b.note : '' });
     if (!r.ok) return apiError(r.reason, r.status);
-    return apiSuccess({ answer: { id: r.answer.id, choice: r.answer.choice, note: r.answer.note, at: r.answer.at }, replaced: r.replaced });
+    // A Studio thread's ask (lane `studio-<slug>`) continues that thread; the start's outcome is reported, never swallowed.
+    const continued = continueStudioThread(gameId, root, r.answer);
+    return apiSuccess({
+      answer: { id: r.answer.id, choice: r.answer.choice, note: r.answer.note, at: r.answer.at }, replaced: r.replaced,
+      ...(continued ? { continued } : {}),
+    });
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'decisions POST failed', 500);
   }
