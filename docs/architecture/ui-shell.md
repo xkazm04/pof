@@ -151,8 +151,9 @@ Renders a `100vh` flex column:
 - **Three views, the same for every game (spark game-cockpit, 2026-12-13)**: `LabView` is
   `'cockpit' | 'studio' | 'production'` (vocabulary in the pure `src/lib/shell/labViews.ts`, re-exported
   by `useLabPrefs`). **Cockpit** is the default — the active game's home and rooms (below). **Studio** is
-  a calm placeholder (`StudioView.tsx`: "design sessions with the assistant arrive in Phase B", no
-  controls). **Production** holds today's pipeline screens unchanged behind a small sub-tab bar
+  the design room (`StudioView.tsx` + `layout-lab/studio/`, Phase B): the game's design threads, a
+  board of PoF views the assistant composes, and the conversation; a game without `studio` (PoF) shows
+  a not-configured state with no controls — see [studio.md](studio.md). **Production** holds today's pipeline screens unchanged behind a small sub-tab bar
   (`ProductionTabs` in `LayoutLab.tsx`, a segmented `role="group"` named "Production"):
   `ProductionTab = 'catalogs' | 'matrix' | 'canon'`, with the open catalog named at its right
   (`sheet · <catalog>` — it left the header, where it meant nothing on the Cockpit). `GlobalCoach` +
