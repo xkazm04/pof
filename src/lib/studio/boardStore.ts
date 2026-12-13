@@ -195,6 +195,15 @@ export function applyShow(gameId: string, slug: string, req: unknown, by: Studio
       effects.setOrder(db, orderWith(db, thread.id, before.id, 0));
       return { op, card: after };
     })();
+  } else if (v.kind === 'remove') {
+    const before = cardById(db, v.target.id)!;
+    const after = { ...before, removedAt: now };
+    result = db.transaction(() => {
+      const op = insertOp(db, thread, { kind: 'remove', cardId: before.id, line: `Removed ${quoted(before)}.`, by, before, after });
+      effects.putCard(db, thread.id, after);
+      effects.setOrder(db, liveCards(db, thread.id).map((c) => c.id));
+      return { op, card: after };
+    })();
   } else {
     const before = cardById(db, v.target.id)!;
     const after = { ...before, highlighted: !before.highlighted };

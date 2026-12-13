@@ -167,8 +167,11 @@ export interface StudioShowRequest {
   title?: string;
   caption?: string;
   span?: StudioSpan;
-  /** Emphasis on an existing card instead of a new one. */
-  focus?: { cardId: string; kind: 'focus' | 'highlight' };
+  /**
+   * Act on an existing card instead of placing a new one: emphasis (`focus`, `highlight`) or taking it off the board
+   * (`remove`, refused on a card the owner pinned) so a full board never locks the model out.
+   */
+  focus?: { cardId: string; kind: 'focus' | 'highlight' | 'remove' };
 }
 
 /** `POST /api/studio/[gameId]/threads/[slug]/asks` — the `pof_studio_ask` body (written to the decisions board). */

@@ -140,7 +140,7 @@ export const STUDIO_TOOLS: ToolDef[] = [
     name: 'pof_studio_show',
     annotations: writes('Studio show', { idempotent: false }),
     description:
-      'Place an existing PoF view as a card on a Studio thread\'s board (or, with `focus`, emphasise a card already there). '
+      'Place an existing PoF view as a card on a Studio thread\'s board (or, with `focus`, emphasise or remove a card already there). '
       + 'Cards are live PoF views that fetch their own data: `params` name identities, never figures. '
       + 'Model-written `title`/`caption` must contain no figures (a digit is refused as figure-in-caption; omit the title to use the view\'s own name). '
       + 'Each call is one op with a host-owned undo; the board holds at most 8 cards and a turn at most 6 ops. '
@@ -156,7 +156,7 @@ export const STUDIO_TOOLS: ToolDef[] = [
       span: { type: 'number', enum: [...STUDIO_SPANS], description: 'Column span on the 12-column grid: 4, 6, 8 or 12.' },
       focus: obj({
         cardId: { type: 'string', description: 'An id from pof_studio_board.' },
-        kind: { type: 'string', enum: ['focus', 'highlight'] },
+        kind: { type: 'string', enum: ['focus', 'highlight', 'remove'], description: 'focus = move to the top, highlight = toggle the marker, remove = take it off the board (refused on a card the owner pinned).' },
       }, ['cardId', 'kind']),
     }, ['game', 'view', 'params']),
     handler: async (args, pof) => {

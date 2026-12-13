@@ -66,7 +66,7 @@ export interface CardDraft {
 export type DoorRefused = { ok: false; refusal: StudioRefusal; reason: string };
 export type DoorVerdict =
   | { ok: true; kind: 'show'; draft: CardDraft; notes: string[] }
-  | { ok: true; kind: 'focus' | 'highlight'; target: StudioCard }
+  | { ok: true; kind: 'focus' | 'highlight' | 'remove'; target: StudioCard }
   | DoorRefused;
 
 const refuse = (refusal: StudioRefusal, reason: string): DoorRefused => ({ ok: false, refusal, reason });
@@ -196,11 +196,13 @@ export function validateShow(req: unknown, ctx: DoorContext): DoorVerdict {
   const r = req as Partial<StudioShowRequest> & Record<string, unknown>;
 
   if (r.focus !== undefined) {
-    if (!isObj(r.focus) || typeof r.focus.cardId !== 'string' || (r.focus.kind !== 'focus' && r.focus.kind !== 'highlight')) {
-      return refuse('bad-params', 'focus must be { cardId, kind: focus | highlight }');
+    if (!isObj(r.focus) || typeof r.focus.cardId !== 'string' || (r.focus.kind !== 'focus' && r.focus.kind !== 'highlight' && r.focus.kind !== 'remove')) {
+      return refuse('bad-params', 'focus must be { cardId, kind: focus | highlight | remove }');
     }
     const target = ctx.liveCards.find((c) => c.id === r.focus!.cardId);
     if (!target) return refuse('stale-target', `no live card ${r.focus.cardId} on this board (read the board for current ids)`);
+    // The owner's pin is a standing instruction (composition-region): the model may not take a pinned card away.
+    if (r.focus.kind === 'remove' && target.pinned) return refuse('stale-target', `${r.focus.cardId} is pinned by the owner; leave it`);
     return opCap(ctx) ?? { ok: true, kind: r.focus.kind, target };
   }
 

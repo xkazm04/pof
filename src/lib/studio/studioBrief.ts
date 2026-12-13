@@ -84,7 +84,7 @@ export function buildFirstTurnPrompt(b: BriefInput, ownerText: string): string {
     `  \`${b.branch}\`. A breach stops the thread until the owner clears it.`,
     '',
     '## The board (pof-mcp tools; always pass ' + id + ')',
-    '- `pof_studio_show` places a card (a live PoF view that fetches its own data) or, with `focus`, emphasises an existing card.',
+    '- `pof_studio_show` places a card (a live PoF view that fetches its own data) or, with `focus`, emphasises an existing card or removes one (`kind: remove`; never a card the owner pinned).',
     '- `pof_studio_board` lists the cards with their ids: name cards by id, never by position.',
     '- `pof_studio_ask` asks the owner to choose (options with key, label, tradeoff). It lands on the decisions board',
     `  (lane \`${studioAskLane(b.slug)}\`); the owner's answer starts your next turn. Ask instead of guessing when the owner must choose.`,

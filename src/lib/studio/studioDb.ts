@@ -1,6 +1,6 @@
 /**
  * Server-only accessor binding Studio persistence to the shared `getDb()` connection (the `audio-db-conn.ts`
- * precedent; `src/lib/db.ts` stays the only `new Database(` site). Spark game-cockpit Phase B, 2026-12-13.
+ * precedent; `src/lib/db.ts` stays the only place a connection is opened). Spark game-cockpit Phase B, 2026-12-13.
  *
  * Tables (all append-or-update by id; no table is re-created per snapshot):
  *  - studio_threads   one row per (game_id, slug); `state` is the STORED state (`interrupted` is derived at read).

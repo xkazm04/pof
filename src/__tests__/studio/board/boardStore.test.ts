@@ -78,6 +78,17 @@ describe('applyShow', () => {
     expect(applyShow('gtai', t.slug, { focus: { cardId: 'card-gone', kind: 'focus' } }, 'assistant')).toMatchObject({ ok: false, refusal: 'stale-target' });
   });
 
+  it('the model can remove a card (a full board never locks it out), never a pinned one; undo brings it back', () => {
+    const ids = ['lanes', 'where', 'decisions'].map((v) => { const r = show(v); return r.ok ? r.card!.id : ''; });
+    nextTurn();
+    expect(applyShow('gtai', t.slug, { focus: { cardId: ids[1], kind: 'remove' } }, 'assistant')).toMatchObject({ ok: true, op: { kind: 'remove' } });
+    expect(idsInOrder()).toEqual([ids[0], ids[2]]);
+    applyOwnerControl('gtai', t.slug, { action: 'pin', cardId: ids[0] });
+    expect(applyShow('gtai', t.slug, { focus: { cardId: ids[0], kind: 'remove' } }, 'assistant')).toMatchObject({ ok: false, refusal: 'stale-target' });
+    applyOwnerControl('gtai', t.slug, { action: 'undo' });
+    expect(idsInOrder()).toContain(ids[1]);
+  });
+
   it('board-full at the card limit, op-cap at the per-turn limit', () => {
     for (let i = 0; i < STUDIO_MAX_OPS_PER_TURN; i++) expect(show('lanes').ok).toBe(true);
     expect(show('lanes')).toMatchObject({ ok: false, refusal: 'op-cap' });
