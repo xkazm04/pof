@@ -184,17 +184,20 @@ describe('active game — the lab shell', () => {
   it('an empty manifest is an explicit empty board, never a blank panel or PoF\'s catalogs', async () => {
     h.manifest = [];
     window.history.replaceState({}, '', '/?g=gtai');
+    // The empty board is Production's (Catalogs / Matrix); the lab opens on the Cockpit since spark game-cockpit.
+    localStorage.setItem('pof-lab-prefs', JSON.stringify({ themeId: 'light', lastView: 'production' }));
     render(<LayoutLab />);
     const empty = await screen.findByTestId('game-empty-board');
     expect(empty.textContent).toContain("No pipelines in GTAI: Uprising's manifest yet");
     expect(document.querySelector('[data-testid^="harness-catalog-"]')).toBeNull();
   });
 
-  it('the Game view renders coverage and readiness as separate columns, planned "not built", canon, intake and engine', async () => {
+  it('the Cockpit Overview (a legacy `v=game` link) renders coverage and readiness as separate columns, planned "not built", canon, intake and engine', async () => {
     window.history.replaceState({}, '', '/?legacy=0&c=quests&v=game&g=gtai');
     render(<LayoutLab />);
-    const home = await screen.findByTestId('game-home');
-    expect(home.textContent).toContain('GTAI: Uprising');
+    await screen.findByTestId('game-home');
+    // The title moved from the game home into the Cockpit's header around it.
+    expect(screen.getByTestId('game-cockpit').textContent).toContain('GTAI: Uprising');
     const table = screen.getByTestId('game-home-pipelines');
     expect(table.textContent).toContain('Coverage');
     expect(table.textContent).toContain('Readiness');

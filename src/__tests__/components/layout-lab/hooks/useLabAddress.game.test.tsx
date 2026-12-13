@@ -19,8 +19,8 @@ const gtaiQuest: StoredCatalogEntity = {
   provenance: { kind: 'authored', canonProfile: 'gtai', authoredVia: 'intake', authoredAt: '2026-11-01T00:00:00Z' },
 } as StoredCatalogEntity;
 
-const nav = { catalog: vi.fn(), entity: vi.fn(), step: vi.fn(), view: vi.fn(), open: vi.fn() };
-const HERE: LabLocation = { catalogId: 'items', entityId: null, stepIdx: 0, view: 'catalogs' };
+const nav = { catalog: vi.fn(), entity: vi.fn(), step: vi.fn(), view: vi.fn(), tab: vi.fn(), open: vi.fn() };
+const HERE: LabLocation = { catalogId: 'items', entityId: null, stepIdx: 0, view: 'production', tab: 'catalogs' };
 
 beforeEach(() => {
   Object.values(nav).forEach((f) => f.mockReset());

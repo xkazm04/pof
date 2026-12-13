@@ -28,7 +28,9 @@ describe('EvidenceEntityLedger — Open in lab', () => {
     render(<EvidenceEntityLedger ledger={ledger} selected={null} onSelect={vi.fn()} />);
     for (const r of ledger.rows) {
       const link = screen.getByRole('link', { name: `Open ${r.entityId} at ${ledger.step} in the lab` });
-      expect(link.getAttribute('href')).toBe(labHref({ catalogId: ledger.catalogId, entityId: r.entityId, step: ledger.step, view: 'catalogs' }));
+      // Production > Catalogs (`v=production&t=catalogs`) — the composition screen, as `v=catalogs` was.
+      expect(link.getAttribute('href')).toBe(labHref({ catalogId: ledger.catalogId, entityId: r.entityId, step: ledger.step, view: 'production', tab: 'catalogs' }));
+      expect(link.getAttribute('href')).toContain('v=production&t=catalogs');
     }
   });
 });

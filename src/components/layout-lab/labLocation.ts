@@ -1,37 +1,43 @@
-import type { LabPrefs, LabView } from './hooks/useLabPrefs';
+import type { LabPrefs, LabView, ProductionTab } from './hooks/useLabPrefs';
 
 /**
- * WHERE the lab is — one value, not four loose `useState`s. Catalog + entity + pipeline step +
- * which of the three screens is up. Pure module: every navigation rule of the shell lives here
- * and is pinned at the unit rung (`labLocation.test.ts`), not only by whole-shell mounts.
+ * WHERE the lab is — one value, not five loose `useState`s. Catalog + entity + pipeline step +
+ * which of the three views is up (Cockpit / Studio / Production) + which Production sub-tab
+ * (Catalogs / Matrix / Canon). Pure module: every navigation rule of the shell lives here and is
+ * pinned at the unit rung (`labLocation.test.ts`), not only by whole-shell mounts.
  *
  * `entityId: null` means "no explicit pick" (a fresh catalog); `resolveLocation` turns it into
- * the entity the canvas actually shows.
+ * the entity the canvas actually shows. `tab` is kept while another view is up, so returning to
+ * Production reopens the sub-tab you left.
  */
 export interface LabLocation {
   catalogId: string;
   entityId: string | null;
   stepIdx: number;
   view: LabView;
+  tab: ProductionTab;
 }
 
-export const DEFAULT_LOCATION: LabLocation = { catalogId: 'items', entityId: null, stepIdx: 0, view: 'catalogs' };
+/** Every game opens on its Cockpit. */
+export const DEFAULT_LOCATION: LabLocation = { catalogId: 'items', entityId: null, stepIdx: 0, view: 'cockpit', tab: 'catalogs' };
 
 /**
  * Every way the location can move. `open` is THE one "take me to this entity's step" action —
  * matrix cell, matrix row, LabSearch hit, work-queue stop, coach jump and the one-shot toast's
- * "Open" all dispatch it, so every one of them also lands on the Catalogs view (the toast/coach
- * path used to move the location but leave the Matrix/Canon view on screen).
+ * "Open" all dispatch it, so every one of them also lands on Production > Catalogs (the toast/coach
+ * path used to move the location but leave the Matrix/Canon view on screen). `tab` opens a
+ * Production sub-tab (and Production itself).
  */
 export type LabNavAction =
   | { type: 'catalog'; catalogId: string }
   | { type: 'entity'; entityId: string }
   | { type: 'step'; stepIdx: number }
   | { type: 'view'; view: LabView }
+  | { type: 'tab'; tab: ProductionTab }
   | { type: 'open'; catalogId: string; entityId: string; stepIdx: number };
 
 /** The slice of `LabPrefs` the location owns. */
-export type LocationPatch = Partial<Pick<LabPrefs, 'lastCatalogId' | 'lastEntityId' | 'lastStepIdx' | 'lastView'>>;
+export type LocationPatch = Partial<Pick<LabPrefs, 'lastCatalogId' | 'lastEntityId' | 'lastStepIdx' | 'lastView' | 'lastProductionTab'>>;
 
 /**
  * The prefs patch an action persists. A function of the ACTION alone (never of the prior
@@ -45,7 +51,8 @@ export function locationPatch(action: LabNavAction): LocationPatch {
     case 'entity': return { lastEntityId: action.entityId, lastStepIdx: 0 };
     case 'step': return { lastStepIdx: action.stepIdx };
     case 'view': return { lastView: action.view };
-    case 'open': return { lastCatalogId: action.catalogId, lastEntityId: action.entityId, lastStepIdx: action.stepIdx, lastView: 'catalogs' };
+    case 'tab': return { lastView: 'production', lastProductionTab: action.tab };
+    case 'open': return { lastCatalogId: action.catalogId, lastEntityId: action.entityId, lastStepIdx: action.stepIdx, lastView: 'production', lastProductionTab: 'catalogs' };
   }
 }
 
@@ -57,7 +64,8 @@ export function reduceLocation(loc: LabLocation, action: LabNavAction): { loc: L
     case 'entity': return { loc: { ...loc, entityId: action.entityId, stepIdx: 0 }, patch };
     case 'step': return { loc: { ...loc, stepIdx: action.stepIdx }, patch };
     case 'view': return { loc: { ...loc, view: action.view }, patch };
-    case 'open': return { loc: { catalogId: action.catalogId, entityId: action.entityId, stepIdx: action.stepIdx, view: 'catalogs' }, patch };
+    case 'tab': return { loc: { ...loc, view: 'production', tab: action.tab }, patch };
+    case 'open': return { loc: { catalogId: action.catalogId, entityId: action.entityId, stepIdx: action.stepIdx, view: 'production', tab: 'catalogs' }, patch };
   }
 }
 
@@ -91,9 +99,10 @@ export function adoptPrefs(loc: LabLocation, prefs: LabPrefs): LabLocation {
     entityId: prefs.lastEntityId || loc.entityId,
     stepIdx: prefs.lastStepIdx ?? loc.stepIdx,
     view: prefs.lastView ?? loc.view,
+    tab: prefs.lastProductionTab ?? loc.tab,
   };
   const same = next.catalogId === loc.catalogId && next.entityId === loc.entityId
-    && next.stepIdx === loc.stepIdx && next.view === loc.view;
+    && next.stepIdx === loc.stepIdx && next.view === loc.view && next.tab === loc.tab;
   return same ? loc : next;
 }
 

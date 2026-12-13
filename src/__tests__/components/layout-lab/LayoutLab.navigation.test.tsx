@@ -88,6 +88,8 @@ describe('LayoutLab navigation state truth', () => {
     // run alone could not find a cell. Every Matrix case awaits its own fetch instead.
     _resetArtifactCache();
     localStorage.clear();
+    // The lab opens on the Cockpit since spark game-cockpit; these cases drive Production's screens.
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ themeId: 'light', lastView: 'production' }));
   });
 
   it('retains the step position across a catalogs → matrix → catalogs view toggle', () => {
@@ -154,7 +156,7 @@ describe('LayoutLab navigation state truth', () => {
     const { result } = renderHook(() => useLabDetail('items'));
     const real = result.current!.entities[0];
     // A persisted last-location pointing at an entity that has since been removed.
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ themeId: 'light', lastCatalogId: 'items', lastEntityId: 'ghost-entity-gone' }));
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ themeId: 'light', lastView: 'production', lastCatalogId: 'items', lastEntityId: 'ghost-entity-gone' }));
 
     const { container } = render(<LayoutLab />);
     // Render falls back to the first real entity…
@@ -188,7 +190,7 @@ describe('LayoutLab navigation state truth', () => {
       const steps = itemsSteps();
       const target = steps.indexOf('Economy');
       expect(target).toBeGreaterThan(0);
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ themeId: 'light', lastCatalogId: 'items', lastStepIdx: target }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ themeId: 'light', lastView: 'production', lastCatalogId: 'items', lastStepIdx: target }));
 
       render(<LayoutLab />);
       expect(screen.getByRole('heading', { level: 2, name: 'Economy' })).toBeTruthy();
@@ -202,7 +204,7 @@ describe('LayoutLab navigation state truth', () => {
     });
 
     it('falls back to step 01 when the stored index outran the pipeline — and writes nothing', () => {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ themeId: 'light', lastCatalogId: 'items', lastStepIdx: 999 }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ themeId: 'light', lastView: 'production', lastCatalogId: 'items', lastStepIdx: 999 }));
 
       render(<LayoutLab />);
       // Step 01, and a REAL step heading — never an undefined-step blank canvas.
@@ -214,7 +216,7 @@ describe('LayoutLab navigation state truth', () => {
     });
 
     it('a negative / non-integer stored index is rejected at parse, not adopted', () => {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ themeId: 'light', lastCatalogId: 'items', lastStepIdx: -3 }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ themeId: 'light', lastView: 'production', lastCatalogId: 'items', lastStepIdx: -3 }));
       render(<LayoutLab />);
       expect(screen.getByText(/^Step 01 \//)).toBeTruthy();
     });
@@ -222,7 +224,9 @@ describe('LayoutLab navigation state truth', () => {
     it('reopens in the view it left off in, and persists a view switch', () => {
       render(<LayoutLab />);
       fireEvent.click(screen.getByRole('button', { name: 'Matrix' }));
-      expect(readPrefs().lastView).toBe('matrix');
+      // Matrix is Production's sub-tab now: the view and the sub-tab persist as two fields.
+      expect(readPrefs().lastView).toBe('production');
+      expect(readPrefs().lastProductionTab).toBe('matrix');
 
       cleanup();
       render(<LayoutLab />);

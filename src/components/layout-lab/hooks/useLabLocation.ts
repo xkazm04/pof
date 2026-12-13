@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LAB_CATALOG_IDS, useGameCatalogScope, useLabDetail } from '@/components/layout-lab/useLabCatalogData';
 import { entityStepList } from '@/components/layout-lab/entityPipeline';
 import { useOneShotLabStore } from '@/stores/oneShotLabStore';
-import { setLabPrefs, useLabPrefs, type LabView } from '@/components/layout-lab/hooks/useLabPrefs';
+import { setLabPrefs, useLabPrefs, type LabView, type ProductionTab } from '@/components/layout-lab/hooks/useLabPrefs';
 import {
   DEFAULT_LOCATION, adoptPrefs, locationPatch, reduceLocation, resolveCatalogForGame, resolveLocation,
   type LabLocation, type LabNavAction,
@@ -52,6 +52,7 @@ export function useLabLocation() {
     entity: (entityId: string) => dispatch({ type: 'entity', entityId }),
     step: (stepIdx: number) => dispatch({ type: 'step', stepIdx }),
     view: (view: LabView) => dispatch({ type: 'view', view }),
+    tab: (tab: ProductionTab) => dispatch({ type: 'tab', tab }),
     open: (catalogId: string, entityId: string, stepIdx: number) => dispatch({ type: 'open', catalogId, entityId, stepIdx }),
   }), [dispatch]);
 

@@ -5,9 +5,10 @@ import { PRODUCE_DIRECTION_KEY } from '@/lib/catalog/produceDirection';
 
 export type StepStatus = 'pass' | 'fail' | 'deferred' | 'pending';
 
-/** The lab is the homepage; wait for the LayoutLab root ready marker. */
+/** The lab is the homepage; wait for the LayoutLab root ready marker. Since spark game-cockpit the lab opens
+ *  on the game's Cockpit, so the walker addresses Production > Catalogs (the composition screen) explicitly. */
 export async function gotoLab(page: Page): Promise<void> {
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?legacy=0&c=items&v=production&t=catalogs', { waitUntil: 'domcontentloaded' });
   await expect(page.getByTestId(POF_READY_TESTID)).toBeVisible({ timeout: 30_000 });
 }
 

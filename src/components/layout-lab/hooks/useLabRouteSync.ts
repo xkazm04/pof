@@ -19,7 +19,8 @@ function covers(loc: LabRoute, route: LabRoute): boolean {
   return loc.catalogId === route.catalogId
     && (route.entityId === undefined || loc.entityId === route.entityId)
     && (route.step === undefined || loc.step === route.step)
-    && (route.view === undefined || loc.view === route.view);
+    && (route.view === undefined || loc.view === route.view)
+    && (route.tab === undefined || loc.tab === route.tab);
 }
 
 function write(kind: 'push' | 'replace', route: LabRoute): void {
@@ -84,7 +85,7 @@ export function useLabRouteSync(location: LabRoute | null, apply: (route: LabRou
     // Landing from the address rewrites the entry to what is on screen even when the address
     // could not be fully honoured (e.g. an entity that no longer exists).
     if (labRouteKey(last) === labRouteKey(location) && !wasAddress) return;
-    const moved = last.catalogId !== location.catalogId || last.view !== location.view;
+    const moved = last.catalogId !== location.catalogId || last.view !== location.view || last.tab !== location.tab;
     const section = moved || (last.entityId !== location.entityId && !reconciled);
     write(section && !wasAddress && !rescoped ? 'push' : 'replace', location);
   }, [location, universe, scope]);
@@ -121,7 +122,11 @@ export function useLabAddress(loc: LabLocation, detail: LabDetail | null, nav: L
     if (!hydrated) return null;
     const entity = detail?.entities.find((e) => e.id === loc.entityId);
     const step = detail ? entityStepList(loc.catalogId, entity, detail.steps)[loc.stepIdx] : undefined;
-    return { catalogId: loc.catalogId, ...(loc.entityId ? { entityId: loc.entityId } : {}), ...(step ? { step } : {}), view: loc.view };
+    // The sub-tab travels only with Production (`t=`); the Cockpit and Studio addresses do not name it.
+    return {
+      catalogId: loc.catalogId, ...(loc.entityId ? { entityId: loc.entityId } : {}), ...(step ? { step } : {}),
+      view: loc.view, ...(loc.view === 'production' ? { tab: loc.tab } : {}),
+    };
   }, [hydrated, loc, detail]);
 
   const apply = useCallback((r: LabRoute) => {
@@ -138,8 +143,10 @@ export function useLabAddress(loc: LabLocation, detail: LabDetail | null, nav: L
       if (jump) nav.open(r.catalogId, jump.entityId, jump.stepIndex);
       else nav.catalog(r.catalogId);
     }
-    // `open` lands on the Catalogs view; an address naming another view moves there after it.
-    if (r.view && r.view !== 'catalogs') nav.view(r.view);
+    // `open` lands on Production > Catalogs; an address naming another view or sub-tab moves there
+    // after it (a bare `v=production` keeps the sub-tab the location already holds).
+    if (r.view === 'production' && r.tab) nav.tab(r.tab);
+    else if (r.view) nav.view(r.view);
   }, [nav]);
 
   useLabRouteSync(route, apply, detail?.entities, scope);

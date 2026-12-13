@@ -60,13 +60,16 @@ describe('LayoutLab — the pendingNavigation door lands on the Catalogs view', 
   it('a toast "Open" pressed from the Canon view opens the entity on the Catalogs view', () => {
     const target = renderHook(() => useLabDetail('items')).result.current!.entities[1];
     render(<LayoutLab />);
+    fireEvent.click(screen.getByRole('button', { name: 'Production' }));
     fireEvent.click(screen.getByRole('button', { name: 'Canon' }));
-    expect(readPrefs().lastView).toBe('canon');
+    expect(readPrefs().lastProductionTab).toBe('canon');
 
     // What toastHandler's `Open` action does.
     act(() => { useOneShotLabStore.getState().setPendingNavigation({ catalogId: 'items', entityId: target.id }); });
 
-    expect(readPrefs().lastView).toBe('catalogs');
+    // Catalogs is Production's sub-tab now: the door lands on Production > Catalogs.
+    expect(readPrefs().lastView).toBe('production');
+    expect(readPrefs().lastProductionTab).toBe('catalogs');
     expect(screen.getByRole('heading', { level: 1, name: target.name })).toBeTruthy();
     expect(readPrefs().lastEntityId).toBe(target.id);
     // Consumed exactly once.

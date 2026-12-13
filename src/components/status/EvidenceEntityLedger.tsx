@@ -91,7 +91,7 @@ export function EvidenceEntityLedger({
                 </button>
               )}
               <a
-                href={labHref({ catalogId: ledger.catalogId, entityId: r.entityId, step: ledger.step, view: 'catalogs' })}
+                href={labHref({ catalogId: ledger.catalogId, entityId: r.entityId, step: ledger.step, view: 'production', tab: 'catalogs' })}
                 aria-label={`Open ${r.entityId} at ${ledger.step} in the lab`}
                 title="Open this entity at this step in the Blueprint lab"
                 className="focus-ring-inset"

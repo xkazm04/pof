@@ -16,6 +16,8 @@ describe('UI identity lab (Blueprint baseline · Items example)', () => {
   beforeEach(() => {
     useLabPipelineStore.setState({ byEntity: {} }); // isolate the persisted pipeline store between tests
     localStorage.clear();
+    // The lab opens on the Cockpit since spark game-cockpit; these cases drive Production > Catalogs.
+    localStorage.setItem('pof-lab-prefs', JSON.stringify({ themeId: 'light', lastView: 'production' }));
   });
 
   it('useLabDetail exposes the Items example pipeline steps', () => {

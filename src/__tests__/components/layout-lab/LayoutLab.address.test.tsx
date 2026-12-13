@@ -79,24 +79,44 @@ describe('LayoutLab — lab locations have addresses', () => {
 
   it('[guard] with no lab params the persisted step is restored exactly as today', () => {
     const target = items().steps.indexOf('Economy');
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ themeId: 'light', lastCatalogId: 'items', lastStepIdx: target }));
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ themeId: 'light', lastView: 'production', lastCatalogId: 'items', lastStepIdx: target }));
     render(<LayoutLab />);
     expect(screen.getByRole('heading', { level: 2, name: 'Economy' })).toBeTruthy();
   });
 
-  it('a view switch is one entry, and Back returns to the Catalogs view on the same step', async () => {
+  it('a sub-tab switch is one entry, and Back returns to Production > Catalogs on the same step', async () => {
     const { entities } = items();
-    window.history.replaceState(null, '', labHref({ catalogId: 'items', entityId: entities[1].id, step: 'Economy', view: 'catalogs' }));
+    window.history.replaceState(null, '', labHref({ catalogId: 'items', entityId: entities[1].id, step: 'Economy', view: 'production', tab: 'catalogs' }));
     render(<LayoutLab />);
     const before = window.history.length;
 
     fireEvent.click(screen.getByRole('button', { name: 'Canon' }));
     expect(window.history.length).toBe(before + 1);
-    expect(parseLabRoute(window.location.search)?.view).toBe('canon');
+    expect(parseLabRoute(window.location.search)).toMatchObject({ view: 'production', tab: 'canon' });
 
     await traverse('back');
     expect(screen.getByRole('heading', { level: 2, name: 'Economy' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: entities[1].name })).toBeTruthy();
-    expect(readPrefs().lastView).toBe('catalogs');
+    expect(readPrefs().lastView).toBe('production');
+    expect(readPrefs().lastProductionTab).toBe('catalogs');
+  });
+
+  it('a link minted before the three views (`v=catalogs`, the /status evidence shape) still opens that step', () => {
+    const { entities } = items();
+    window.history.replaceState(null, '', `/?legacy=0&c=items&e=${encodeURIComponent(entities[1].id)}&s=Economy&v=catalogs`);
+    render(<LayoutLab />);
+    expect(screen.getByRole('heading', { level: 1, name: entities[1].name })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Economy' })).toBeTruthy();
+    // The entry is rewritten to today's vocabulary, naming the same screen.
+    expect(window.location.search).toContain('v=production&t=catalogs');
+  });
+
+  it('a legacy `v=game&room=decisions` link lands on the Cockpit and keeps the room param', () => {
+    window.history.replaceState(null, '', '/?legacy=0&c=items&v=game&room=decisions');
+    render(<LayoutLab />);
+    expect(screen.getByTestId('game-cockpit')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cockpit' }).getAttribute('aria-current')).toBe('true');
+    expect(window.location.search).toContain('v=cockpit');
+    expect(window.location.search).toContain('room=decisions');
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The lab's GAME view — "where is this game at?" for the ACTIVE game: its manifest pipelines
+ * The Cockpit's OVERVIEW — "where is this game at?" for the ACTIVE game: its manifest pipelines
  * (fit, note, coverage, readiness as separate columns), its planned pipelines ("not built"),
  * the canon rule count for its profiles, the pending pitch-intake count, its engine binding and its
  * build health (the game-written evidence, `gameHomeBuildHealth.tsx`).
@@ -19,11 +19,6 @@ import { useGameHomeData, type GameHomeRow, type IntakeRead } from './gameHomeDa
 import { GameHomePipelines } from './gameHomePipelines';
 import { GameHomeBuildHealth } from './gameHomeBuildHealth';
 import { GameHomeLanes } from './gameHomeLanes';
-import { VoiceRoom } from './voice/voiceRoom';
-import { DecisionsRoom } from './decisions/decisionsRoom';
-import { useOpenDecisionCount } from './decisions/decisionsData';
-import { CombatLabRoom } from './combat/combatLabRoom';
-import { useRoomParam, openRoom } from './voice/voiceRoomParam';
 
 /** The engine binding in words + a status level. Exported for tests. */
 export function engineWords(e: EngineState): { level: 'ok' | 'warn'; word: string; detail: string } {
@@ -63,52 +58,28 @@ function declaredCoverage(rows: GameHomeRow[]): { count: number; expected: numbe
   };
 }
 
+/**
+ * The Cockpit's Overview tab (the game home's content). The title, the "where it stands" strip and the room
+ * tabs belong to the Cockpit around it (`cockpit/cockpit.tsx`), which also owns `room=` routing — the room
+ * entry buttons that used to sit here are the Cockpit's tabs now.
+ */
 export function GameHome({ t }: { t: LabTheme }) {
   const d = useGameHomeData();
   const [evidenceLane, setEvidenceLane] = useState<string | null>(null);
-  const room = useRoomParam();
-  const openAsks = useOpenDecisionCount(d.game.id, !!d.game.decisions);
   const engine = engineWords(d.engine);
   const built = d.rows.filter((r) => r.fit !== 'planned');
   const planned = d.rows.length - built.length;
   const loading = built.some((r) => r.readiness?.kind === 'loading');
   const coverage = declaredCoverage(d.rows);
-  if (room === 'voice' && d.game.id === 'gtai') return <VoiceRoom t={t} />;
-  if (room === 'decisions' && d.game.decisions) return <DecisionsRoom t={t} gameId={d.game.id} />;
-  if (room === 'combat' && d.game.combatLab) return <CombatLabRoom t={t} gameId={d.game.id} />;
   return (
-    <section data-testid="game-home" aria-labelledby="game-home-title"
+    <section data-testid="game-home" aria-label={`${d.game.title} overview`}
       style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 'var(--lab-s4) var(--lab-s6)', display: 'grid', alignContent: 'start', gap: 'var(--lab-s4)' }}>
-      <header style={{ display: 'grid', gap: 'var(--lab-s1)' }}>
-        <MicroLabel mono uppercase tone="muted">Game</MicroLabel>
-        <h2 id="game-home-title" style={{ fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xl)', color: 'var(--lab-ink-deep)' }}>{d.game.title}</h2>
-        <span style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted }}>
-          {d.game.manifest === 'all'
-            ? 'Manifest: every registered pipeline.'
-            : `Manifest: ${built.length} built ${built.length === 1 ? 'pipeline' : 'pipelines'}, ${planned} planned.`}
-        </span>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--lab-s2)' }}>
-        {d.game.id === 'gtai' && (
-          <button type="button" className="focus-ring" data-testid="game-home-voice-room" onClick={() => openRoom('voice')}
-            style={{ fontSize: 'var(--lab-fs-xs)', background: 'transparent', border: `1px solid ${t.line}`, borderRadius: 4, padding: '2px 8px', color: t.text, cursor: 'pointer' }}>
-            Voice room →
-          </button>
-        )}
-        {d.game.decisions && (
-          <button type="button" className="focus-ring" data-testid="game-home-decisions-room" onClick={() => openRoom('decisions')}
-            style={{ fontSize: 'var(--lab-fs-xs)', background: 'transparent', border: `1px solid ${t.line}`, borderRadius: 4, padding: '2px 8px', color: t.text, cursor: 'pointer' }}>
-            Decisions room{openAsks ? ` · ${openAsks} waiting` : ''} →
-          </button>
-        )}
-        {d.game.combatLab && (
-          <button type="button" className="focus-ring" data-testid="game-home-combat-lab" onClick={() => openRoom('combat')}
-            style={{ fontSize: 'var(--lab-fs-xs)', background: 'transparent', border: `1px solid ${t.line}`, borderRadius: 4, padding: '2px 8px', color: t.text, cursor: 'pointer' }}>
-            Combat lab →
-          </button>
-        )}
-        </div>
-      </header>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--lab-s6)' }}>
+        <Fact label="Manifest" testId="game-home-manifest">
+          {d.game.manifest === 'all'
+            ? 'every registered pipeline'
+            : `${built.length} built ${built.length === 1 ? 'pipeline' : 'pipelines'}, ${planned} planned`}
+        </Fact>
         <Fact label="Engine" testId="game-home-engine">
           <span title={engine.detail} style={{ display: 'inline-flex', gap: 'var(--lab-s2)', alignItems: 'center', flexWrap: 'wrap' }}>
             <StatusTag level={engine.level} word={engine.word} />

@@ -29,12 +29,37 @@ describe('Lab chrome v2', () => {
     expect(root.hasAttribute('data-density')).toBe(false);
     expect(screen.queryByRole('button', { name: /density/i })).toBeNull();
   });
-  it('still renders the view switcher + One-shot + Legacy', () => {
+  it('renders the three views, Production\'s sub-tabs, and One-shot + Legacy behind More', () => {
     render(<LayoutLab />);
-    expect(screen.getByRole('button', { name: 'Catalogs' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Matrix' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Canon' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /one-shot/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /legacy/i })).toBeTruthy();
+    for (const v of ['Cockpit', 'Studio', 'Production']) expect(screen.getByRole('button', { name: v })).toBeTruthy();
+    // The sub-tabs appear with Production (the lab opens on the Cockpit).
+    expect(screen.queryByRole('button', { name: 'Matrix' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Production' }));
+    for (const p of ['Catalogs', 'Matrix', 'Canon']) expect(screen.getByRole('button', { name: p })).toBeTruthy();
+    // One-shot and Legacy are in the overflow, not on the header row.
+    // (Exact names: the More trigger's own label mentions both.)
+    expect(screen.queryByRole('button', { name: '+ One-shot' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Legacy shell' })).toBeNull();
+    fireEvent.click(screen.getByTestId('lab-overflow'));
+    expect(screen.getByRole('button', { name: '+ One-shot' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Legacy shell' })).toBeTruthy();
+  });
+
+  it('the More menu is a disclosure: aria-expanded, Escape closes it and focus returns to the trigger', () => {
+    render(<LayoutLab />);
+    const trigger = screen.getByTestId('lab-overflow');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const panel = screen.getByTestId('lab-overflow-panel');
+    expect(trigger.getAttribute('aria-controls')).toBe(panel.id);
+    // The route jumps moved here too.
+    expect(panel.querySelector('[data-testid="lab-route-status"]')).toBeTruthy();
+    // Focus entered the panel; Escape closes and hands focus back.
+    expect(panel.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByTestId('lab-overflow-panel')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
   });
 });

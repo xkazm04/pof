@@ -11,7 +11,7 @@ import { parseLabRoute, type LabRoute } from '@/lib/shell/labRoute';
  * matrix-cell jump left the lab entirely.
  */
 
-const A: LabRoute = { catalogId: 'items', entityId: 'item-a', step: 'Concept Brief', view: 'catalogs' };
+const A: LabRoute = { catalogId: 'items', entityId: 'item-a', step: 'Concept Brief', view: 'production', tab: 'catalogs' };
 const urlOf = (u: unknown) => new URL(String(u), 'http://localhost');
 const parsedOf = (u: unknown) => parseLabRoute(urlOf(u).search);
 
@@ -32,16 +32,19 @@ function mount(apply = vi.fn()) {
 }
 
 describe('useLabRouteSync — lab moves are history entries', () => {
-  it('open / catalog / entity / view moves push exactly one entry naming the new location; a step move replaces', () => {
+  it('open / catalog / entity / sub-tab / view moves push exactly one entry naming the new location; a step move replaces', () => {
     const { rerender } = mount();
     const push = vi.spyOn(window.history, 'pushState');
     const replace = vi.spyOn(window.history, 'replaceState');
 
+    const P = { view: 'production', tab: 'catalogs' } as const;
     const moves: LabRoute[] = [
-      { catalogId: 'items', entityId: 'item-b', step: 'Economy', view: 'catalogs' },          // open
-      { catalogId: 'spellbook', entityId: 'spell-a', step: 'Concept Brief', view: 'catalogs' }, // catalog
-      { catalogId: 'spellbook', entityId: 'spell-b', step: 'Concept Brief', view: 'catalogs' }, // entity
-      { catalogId: 'spellbook', entityId: 'spell-b', step: 'Concept Brief', view: 'matrix' },   // view
+      { catalogId: 'items', entityId: 'item-b', step: 'Economy', ...P },          // open
+      { catalogId: 'spellbook', entityId: 'spell-a', step: 'Concept Brief', ...P }, // catalog
+      { catalogId: 'spellbook', entityId: 'spell-b', step: 'Concept Brief', ...P }, // entity
+      { catalogId: 'spellbook', entityId: 'spell-b', step: 'Concept Brief', view: 'production', tab: 'matrix' }, // sub-tab
+      { catalogId: 'spellbook', entityId: 'spell-b', step: 'Concept Brief', view: 'cockpit' },  // view
+      { catalogId: 'spellbook', entityId: 'spell-b', step: 'Concept Brief', view: 'production', tab: 'matrix' }, // back to Production
     ];
     for (const loc of moves) {
       push.mockClear();
@@ -53,7 +56,7 @@ describe('useLabRouteSync — lab moves are history entries', () => {
     push.mockClear();
     replace.mockClear();
     const before = window.history.length;
-    rerender({ loc: { ...moves[3], step: 'Lore' } });
+    rerender({ loc: { ...moves[5], step: 'Lore' } });
     expect(push).not.toHaveBeenCalled();
     expect(replace).toHaveBeenCalledTimes(1);
     expect(urlOf(replace.mock.calls[0][2]).searchParams.get('s')).toBe('Lore');

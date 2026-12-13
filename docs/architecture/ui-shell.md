@@ -18,8 +18,8 @@ rollup strip.
 | `src/hooks/useShellRouteSync.ts` | Mounted in `AppShell`: keeps the legacy shell's open module and the address (`?legacy=1&module=<id>`) in step — deep link in, one history entry per module move, popstate re-applies |
 | `src/components/layout-lab/NewHome.tsx` | Calls `usePofBridge()`, then gates: Blueprint `<SetupWizard />` when no project is loaded, else `<LayoutLab />` |
 | `src/components/layout-lab/LayoutLab.tsx` | Top-level shell: 3-zone header bar (brand · centered Catalogs/Matrix/Canon/One-shot/Legacy actions · right-corner status + icon theme toggle), `<LabBridgeStrip>` |
-| `src/components/layout-lab/labLocation.ts` (+ `hooks/useLabLocation.ts`) | The lab's ONE navigate door (pure): `LabLocation` (catalog · entity · step · view), `reduceLocation(loc, action)` → `{ loc, patch }` for `catalog`/`entity`/`step`/`view`/`open`, `resolveLocation` (phantom-entity reconcile + step clamp as a render derivation), `adoptPrefs` (the one-time restore). `useLabLocation()` holds it, adopts once, persists each action's patch, and consumes `pendingNavigation` |
-| `src/lib/shell/labRoute.ts` (+ `layout-lab/hooks/useLabRouteSync.ts`) | The lab's address codec (pure, the lab half of `shellRoute.ts`): `parseLabRoute(search)` → `{ catalogId, entityId?, step?, view? }` (catalog validated against `CATALOG_SECTIONS` — an unknown one refuses the whole address; an unknown view is dropped), `labHref(route)` (`/?legacy=0&c=&e=&s=<step LABEL>&v=`), `labUrl(href, route)` (keeps the pathname, so `/layout` stays `/layout`). `useLabRouteSync(location, apply, universe?)` keeps the location and the address in step; `useLabAddress(loc, detail, nav)` is LayoutLab's binding |
+| `src/components/layout-lab/labLocation.ts` (+ `hooks/useLabLocation.ts`) | The lab's ONE navigate door (pure): `LabLocation` (catalog · entity · step · view · Production tab), `reduceLocation(loc, action)` → `{ loc, patch }` for `catalog`/`entity`/`step`/`view`/`tab`/`open`, `resolveLocation` (phantom-entity reconcile + step clamp as a render derivation), `adoptPrefs` (the one-time restore). `useLabLocation()` holds it, adopts once, persists each action's patch, and consumes `pendingNavigation` |
+| `src/lib/shell/labRoute.ts` (+ `layout-lab/hooks/useLabRouteSync.ts`) | The lab's address codec (pure, the lab half of `shellRoute.ts`): `parseLabRoute(search)` → `{ catalogId, entityId?, step?, view?, tab? }` (catalog validated against `CATALOG_SECTIONS` — an unknown one refuses the whole address; an unknown view/tab is dropped; legacy `v=catalogs|matrix|canon|game` parse via `labViews.legacyView`), `labHref(route)` (`/?legacy=0&c=&e=&s=<step LABEL>&v=&t=`), `labUrl(href, route)` (keeps the pathname, so `/layout` stays `/layout`). `useLabRouteSync(location, apply, universe?)` keeps the location and the address in step; `useLabAddress(loc, detail, nav)` is LayoutLab's binding |
 | `src/components/layout-lab/Baseline/index.tsx` (+ `Baseline/useBaseline.ts`, `constants.ts`, `types.ts`) | 3-column composition screen: tree / pipeline timeline / work canvas. `index.tsx` is layout only; every produce→persist→render hook lives in `useBaseline.ts`. **Controlled** step position via `stepIdx` + `onSelectStep` (parent-owned so it survives view-toggle remounts); falls back to internal state when `onSelectStep` is omitted |
 | `src/components/layout-lab/CatalogMatrix.tsx` | Catalog-wide status matrix: entities (rows) × steps (columns) colored by derived Acceptance; per-entity `summarizeEntity` rollup + blocker flags; cells jump to that entity's step. **Controlled** catalog dropdown (`catalogId` + `onSelectCatalog` write-through — no private `selected` fork). Header hosts the batch-drain action; every entity in the in-flight batch shows a left-accent + "draining…" badge (`drainState.activeEntityIds`). **Catalog-wide freshness (2026-08-18):** a `Refresh catalog` action composes the existing `refreshArtifacts(catalogId)` with the per-entity `refreshEntity` — one fetch path, one merge rule — and reconciles ONLY entities holding local state (reconciling every server-only entity would copy a whole catalog's produce bodies into the persisted localStorage store: ~0.5 MB for `items` against a ~5 MB quota). It reports what it re-read — adopted / removed / kept, naming local-only steps with `SERVER_MISSING_REASON` — rather than claiming "nothing changed", which it is in no position to assert. **Changed-since digest (2026-08-18):** above the legend, `CatalogChangesDigest` lists steps that moved since your last visit to this board, sourced only from stored rows + archived versions (see `GET /api/pipeline-artifacts/changes`); it states its own blind spots — a truncated history reads "at least N", a first visit reads "no baseline yet", a failed read reads "unknown, not nothing". **Regressions first (2026-10-01):** `labCatalogChanges.ts` classifies each row from the archived `priorStatus` only (`verdictShift`: regressed / improved / same / sideways / unknown) and ranks rows in that order (`rankChanges`). The headline counts "N stopped passing / N now pass", and each row states was/now in words with a glyph. "Work through N that stopped passing" opens `regressionQueue` through the board's `onOpenQueue` door. Jumps use the entity's OWN step index (`stepIndexResolver` over `MatrixRow.stepIndex`), never the catalog-wide list. The digest never changes a grade |
 | `src/components/layout-lab/MatrixBatchDrain.tsx` | Matrix header action — "drain all deferred gates in this catalog" (shown only when ≥1 entity is deferred). **Executor truth (2026-09-04):** the lab sends no `executor`/`allowSpawn`, so `buildExecutors` always builds the BRIDGE executor — the drain runs THROUGH a running UE editor and never boots one. The button therefore discloses that requirement BEFORE the click from `usePofBridgeStore.connectionStatus` (the same read `LabBridgeStrip` uses) without ever disabling itself, the progress/cancel copy names the request rather than a boot, and a run where nothing executed (`ranNothing`: `ran===0` with skipped gates, and no lock/error) renders a first-class "0 gates ran — no UE executor was available" line instead of hiding the cause in a hover `title`. Plus a flips summary (passed/failed/still-deferred/locked) with per-step fail reasons, and an honest Cancel (skips the retry only — the request already sent can't be recalled). `ranNothing` lives in `entityDrainOutcome.ts` and the captured-frame thumbnails in `DrainFrameLinks.tsx`, both shared with the per-entity coach drain |
@@ -148,21 +148,73 @@ hits `/` still lands on the lab. Lab tests render `<LayoutLab />` directly and a
 
 Renders a `100vh` flex column:
 
-- **Header bar**: a 3-zone flex (`flex:1` brand · `flex:0 0 auto` centered actions · `flex:1`
-  right-aligned status) so the action group stays centered. Left zone: the `PoF·LAB sheet · <catalog>`
-  brand label. Center zone: **Catalogs** / **Matrix** / **Canon** view toggle (local `view` state),
-  **+ One-shot**, and the **Legacy shell** switch. Right zone (corner): `<ActivityChip t={theme} />` (the ONE "what is running
-  right now" affordance — it replaced the old `RunnerChip` + `LabJobsChip` pair), `<LabBridgeStrip t={theme} />`, and the
-  single-icon **theme toggle** (`ThemeToggle`, an `IconButton` showing Moon→Studio Dark /
-  Sun→Blueprint; toggles `themeId`).
+- **Three views, the same for every game (spark game-cockpit, 2026-12-13)**: `LabView` is
+  `'cockpit' | 'studio' | 'production'` (vocabulary in the pure `src/lib/shell/labViews.ts`, re-exported
+  by `useLabPrefs`). **Cockpit** is the default — the active game's home and rooms (below). **Studio** is
+  a calm placeholder (`StudioView.tsx`: "design sessions with the assistant arrive in Phase B", no
+  controls). **Production** holds today's pipeline screens unchanged behind a small sub-tab bar
+  (`ProductionTabs` in `LayoutLab.tsx`, a segmented `role="group"` named "Production"):
+  `ProductionTab = 'catalogs' | 'matrix' | 'canon'`, with the open catalog named at its right
+  (`sheet · <catalog>` — it left the header, where it meant nothing on the Cockpit). `GlobalCoach` +
+  `WorkQueueStrip` still render only over Production > Catalogs.
+- **Header bar**: two zones. Left (WHERE): `GameSelector` (its "All pipelines" toggle only on
+  Production — `hideShowAll={view !== 'production'}`), a rule, then the three view buttons
+  (`role="group"` "View", `Button current`). Right: **Search** (⌘K), `<ActivityChip t={theme} />` (the
+  ONE "what is running right now" affordance), `<LabBridgeStrip t={theme} />`, the single-icon **theme
+  toggle** (`ThemeToggle`), and **More** — `LabOverflowMenu.tsx`, the ONE overflow holding **+ One-shot**,
+  **Legacy shell** and `<LabRouteLinks />` (the full-page `/status`, `/3d`, `/experiment`, `/story`
+  jumps, still dashed + `↗`). It is a `useHeaderPopover` panel (`role="dialog"` "More"): the trigger
+  carries `aria-expanded` + `aria-controls`, opening focuses the first item, Escape closes and returns
+  focus to the trigger, an outside click closes, and choosing an item closes it after the item's action.
+- **Cockpit** (`game/cockpit/cockpit.tsx`, `GameCockpit`): the game's title, then the **where it
+  stands** strip (`cockpitWhere.tsx`, `GET /api/games/<id>/where` → `WhereItStands`: main sha + subject,
+  last night's lanes + open calls, open asks, unjudged images — an absent figure is NOT shown, never 0;
+  a figure whose room the game has is a link into it; `problems` as one quiet "Not counted:" line), then
+  a `ui/TabBar` (hidden when the game has no rooms): **Overview** + one tab per `roomsOf(game)` in that
+  order (`cockpitTabs.ts`; Night / Art / Decisions tabs carry the strip's counts as quiet badges). The
+  address's `room=` selects the tab (`voice/voiceRoomParam.ts` — `useRoomParam`/`openRoom`, a pushed
+  entry; `openRoom` drops `cast=` when leaving Voice); `activeCockpitTab` validates it with `isRoomId`
+  AND the game's own rooms, so an unknown or foreign room shows Overview. Overview is `GameHome`
+  (`game/gameHome.tsx`, unchanged content: manifest, engine, canon, intake, coverage, lanes, build
+  health, pipelines — the room buttons and the `gameId === 'gtai'` voice check are gone). Decisions,
+  Voice and Combat mount their existing room components unchanged. The two new rooms:
+  - **Night** (`cockpit/night/`): `GET …/nights` → `NightsList` in a `<select>` picker (newest first; a
+    night without a page is a disabled option saying "no morning page yet"), `GET …/nights/<night>` →
+    `NightPage`. Roster layout (`cockpitRoster.tsx`, the owner's 2026-11-06 judging taste: list left,
+    detail right): one line per lane (name, one-line verdict, "2/3 answered") plus a "Shared calls"
+    entry; the selected lane shows media tabs (one medium at a time, large, through the Decisions
+    room's `DecisionMediaItem` — `unservable` shows its reason), `got` / `weak`, then its calls. A call
+    is question + recommendation + three toggle chips (`NIGHT_CHOICES` / `NIGHT_CHOICE_LABEL`) + an
+    optional note (`NIGHT_NOTE_MAX`). `how_to_play` is a collapsed block (`# ` lines are headings, the
+    rest commands with a Copy button). The draft (`nightDraft.ts`, pure) prefills from `page.verdicts`;
+    a recorded choice can be changed but not toggled off. ONE submit per night POSTs
+    `NightVerdictsSubmit` with only new or changed answers; `ConfirmDialog` appears only when the submit
+    changes an already-recorded choice (a note-only edit does not ask).
+  - **Art** (`cockpit/art/`): `GET …/art` → `ArtBoard` roster (title or round, "judged/images"),
+    `GET …/art?round=<r>` → `ArtRound` image grid with Keep / Drop toggles + a comment per image; click
+    an image for the large view in `ui/Modal` (same toggles). ONE submit per round POSTs
+    `ArtVerdictsSubmit` with only changed images (`artDraft.ts`; a comment without keep/drop is named
+    as not sent).
+  Both verdict POSTs sit behind the **human gate** like the Decisions room: the room mints the page
+  token with `useDecisionsGate(gameId)` and sends it in `x-voice-gate` (client-safe
+  `VOICE_GATE_HEADER`), only from the Submit click; without a token Submit is disabled and
+  `CockpitGateNote` says why; a refusal (403) shows its message (`InlineErrorRetry`, or in the
+  `ConfirmDialog`). Reads go through `cockpitData.ts` (`useApiRead` — `tryApiFetch`, shape guards,
+  `useSuspendableEffect`, no polling; a re-read keeps the last good data); every room shows
+  `LoadingRow` while loading, `InlineErrorRetry` on error and `EmptyState` naming the `reason` when
+  `configured: false`.
 - **Navigation is ONE location behind ONE door (the lab never forgets)**: where the lab is —
-  `catalogId`, `entityId`, pipeline `stepIdx` and `view` — is one `LabLocation` value owned by
+  `catalogId`, `entityId`, pipeline `stepIdx`, `view` and Production's `tab` — is one `LabLocation` value owned by
   `useLabLocation()` (`hooks/useLabLocation.ts`) and changed only by dispatching a `LabNavAction`
   through the pure reducer in `labLocation.ts`. `reduceLocation(loc, action)` returns the next
   location AND the exact prefs patch that records it (`catalog` resets entity+step and persists
   those three; `entity` resets the step; `step` persists only `lastStepIdx`; `view` only
-  `lastView`; `open` sets all four and lands on the Catalogs view). Because `AnimatePresence
-  key={view}` remounts `Baseline` on every catalogs↔matrix↔canon toggle, holding the location in
+  `lastView` (the sub-tab is kept for the return to Production); `tab` opens Production on that sub-tab
+  and persists `lastView` + `lastProductionTab`; `open` sets the location and lands on Production >
+  Catalogs). `DEFAULT_LOCATION.view` is `'cockpit'`. **Prefs migration:** `parseLabPrefs` maps a stored
+  four-view `lastView` (`catalogs|matrix|canon` → Production + that sub-tab, `game` → Cockpit) on read;
+  the next write persists the new shape. Because `AnimatePresence
+  key={screen}` (cockpit / studio / catalogs / matrix / canon) remounts `Baseline` on every sub-tab toggle, holding the location in
   the shell is what makes it survive the swap. `open` is THE "take me to this entity's step"
   action: matrix cell and row, LabSearch hit, work-queue stop, `GlobalCoach` jump and the one-shot
   toast's "Open" all dispatch it, so none of them can move the location while leaving the Matrix
@@ -183,7 +235,7 @@ Renders a `100vh` flex column:
   list is also the pre-fetch state, so returning `null` used to pop the bar in once data landed and
   shove the canvas down; `useGlobalCoach` now reports `loading` (any catalog neither loaded nor
   errored) and the bar reserves its row with the shared `ui/Skeleton` placeholder (`aria-busy`).
-- **Body**: when `view === 'canon'` renders `<CanonView t={theme} />`; when `view === 'matrix'`
+- **Body** (Production): when the sub-tab is `'canon'` renders `<CanonView t={theme} />`; when `'matrix'`
   renders `<CatalogMatrix … catalogId={catalogId} onSelectCatalog={nav.catalog} onOpenStep={nav.open} />`
   (the matrix dropdown is **controlled** — it writes through `onSelectCatalog` to the single-source
   `catalogId` instead of forking a private `selected`, so switching catalog in the matrix and then
@@ -191,37 +243,44 @@ Renders a `100vh` flex column:
   `<Baseline … stepIdx={stepIdx} onSelectStep={nav.step} … />` (controlled step position; `Baseline`
   falls back to internal `stepIdx` only when `onSelectStep` is omitted, for direct-render tests),
   prefaced by `<GlobalCoach t={theme} />` (the cross-catalog next-step coach, catalogs view only).
-  A matrix cell click dispatches `open` (catalog + entity + step, and `view` back to `'catalogs'`). `Work these N` on the matrix hands a work queue to `useLabWorkQueue` (the shell's
+  A game whose manifest names no registered pipeline shows `EmptyGameBoard` on Catalogs / Matrix (its
+  button opens the Cockpit). A matrix cell click dispatches `open` (catalog + entity + step, and back to Production > Catalogs). `Work these N` on the matrix hands a work queue to `useLabWorkQueue` (the shell's
   one live queue, session state only); while it is active `<WorkQueueStrip>` sits under the coach.
 - **Cross-view navigation**: a one-shot `pendingNavigation` store subscription (`oneShotLabStore`)
   drives navigation from anywhere — used by the One-shot panel and by `GlobalCoach`. The payload
   carries an optional `stepIndex`; `useLabLocation` dispatches it as `open` with `stepIndex ?? 0`
-  (consumed once, persisted like any other move, and it lands on the Catalogs view — the toast
-  is global, so its "Open" may be pressed from the Matrix or Canon).
+  (consumed once, persisted like any other move, and it lands on Production > Catalogs — the toast
+  is global, so its "Open" may be pressed from the Cockpit, Matrix or Canon).
 - **Addresses + Back (lab)**: every lab location has an address,
-  `/?legacy=0&c=<catalog>&e=<entity>&s=<step LABEL>&v=<view>` (`labRoute.ts`). The step travels by
+  `/?legacy=0&c=<catalog>&e=<entity>&s=<step LABEL>&v=<view>&t=<tab>` (`labRoute.ts`). `v` is
+  `cockpit|studio|production`; `t` (the Production sub-tab) is the one param this change added — it is
+  written only with `v=production`, because Back/Forward between Catalogs and Matrix and a shared
+  Matrix link need the sub-tab in the address. **Legacy links still parse:** `v=catalogs|matrix|canon`
+  → Production + that sub-tab, `v=game` → Cockpit, so a `/status` evidence link minted before, or a
+  `?c=..&v=game&room=voice&cast=..` casting bookmark, lands where it did (the entry is then rewritten
+  in today's vocabulary; `room`/`cast`/`g` are not lab params and survive). The step travels by
   LABEL — an index means a different step per canon profile — and is resolved against the target
   entity's own list on arrival (`entityStepList`; no entity named → `resolveStepJump`). `legacy=0`
   is always named, so a lab link opens the lab whatever shell preference is stored. The prefs blob
   stays the reload mechanism; the address is an additional door into the SAME location, and
-  `useLabAddress` applies it only through `nav` (`open`, then `view` when the address names
-  Matrix/Canon) — never a parallel setter. History classes (`useLabRouteSync`):
+  `useLabAddress` applies it only through `nav` (`open` / `catalog`, then `tab` when the address names a
+  Production sub-tab, else `view`) — never a parallel setter. History classes (`useLabRouteSync`):
   - **arrival**: a parsed address outranks the persisted location and is applied; the entry is
     REPLACED once the location lands (arriving never pushes). No address, or an unparseable one,
     leaves the persisted location and replaces the entry to name it (the defined fallback);
-  - **push**: a catalog, entity, `open` or view move adds ONE entry (so Back after a matrix-cell
+  - **push**: a catalog, entity, `open`, view or sub-tab move adds ONE entry (so Back after a matrix-cell
     jump returns to the Matrix instead of leaving the app);
   - **replace**: a rail step move, the step clamp, and an entity reconcile (the resolved entity
     changed in the same commit as the entity list — persisted entities landing, an entity removed)
     rewrite the current entry, so the URL bar is always a link to what is on screen;
   - **popstate** re-applies the entry's location through `nav` and pushes nothing, so Back/Forward
     cannot grow history;
-  - the lab's params leave with the lab: on unmount (a shell switch) `c/e/s/v` are stripped from
+  - the lab's params leave with the lab: on unmount (a shell switch) `c/e/s/v/t` are stripped from
     the entry left behind, deferred a microtask and counted per mounted shell so a StrictMode
     remount keeps them.
   The sync writes `labUrl(window.location.href, …)`, which keeps the pathname (`/` or `/layout`)
   and every param the lab does not own. First consumer: the `/status` evidence ledger's per-row
-  **Lab ↗** link (`EvidenceEntityLedger`, `labHref({ catalogId, entityId, step, view: 'catalogs' })`)
+  **Lab ↗** link (`EvidenceEntityLedger`, `labHref({ catalogId, entityId, step, view: 'production', tab: 'catalogs' })`)
   opens the entity AT the step being read — before, the only way back was the bare `/layout` link
   to wherever the lab was last left.
 

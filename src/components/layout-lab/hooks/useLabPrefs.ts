@@ -1,8 +1,14 @@
 'use client';
 import { useSyncExternalStore } from 'react';
 
-/** The lab's top-level screens (`game` = the active game's home). Persisted so a reload reopens the one you left. */
-export type LabView = 'catalogs' | 'canon' | 'matrix' | 'game';
+import { isLabView, isProductionTab, legacyView, type LabView, type ProductionTab } from '@/lib/shell/labViews';
+
+/**
+ * The lab's three top-level views (Cockpit / Studio / Production) + Production's sub-tabs — the
+ * vocabulary lives in the pure `@/lib/shell/labViews` (the address codec reads it too). Persisted so
+ * a reload reopens the one you left.
+ */
+export type { LabView, ProductionTab };
 
 export interface LabPrefs {
   themeId: 'light' | 'dark';
@@ -21,8 +27,10 @@ export interface LabPrefs {
    * no query params and no history entries.
    */
   lastStepIdx?: number;
-  /** Which top-level view was open (catalogs / matrix / canon). */
+  /** Which top-level view was open (cockpit / studio / production). */
   lastView?: LabView;
+  /** Which Production sub-tab was open (catalogs / matrix / canon). */
+  lastProductionTab?: ProductionTab;
   /**
    * When each catalog was last OPENED (ISO), keyed by catalogId — the baseline the
    * "what moved since I was last here" digest compares against.
@@ -38,7 +46,8 @@ export interface LabPrefs {
 const KEY = 'pof-lab-prefs';
 const DEFAULTS: LabPrefs = { themeId: 'light' };
 
-function parse(raw: string | null): LabPrefs {
+/** The stored blob as prefs — validated field by field, legacy views migrated. Exported for tests. */
+export function parseLabPrefs(raw: string | null): LabPrefs {
   if (!raw) return DEFAULTS;
   try {
     const parsed = JSON.parse(raw) as Partial<LabPrefs>;
@@ -52,7 +61,7 @@ function parse(raw: string | null): LabPrefs {
       // shell — the shell's own range clamp is the second line of defence, not the first.
       ...(Number.isInteger(parsed.lastStepIdx) && (parsed.lastStepIdx as number) >= 0
         ? { lastStepIdx: parsed.lastStepIdx as number } : {}),
-      ...(isLabView(parsed.lastView) ? { lastView: parsed.lastView } : {}),
+      ...viewPrefs(parsed.lastView, parsed.lastProductionTab),
       ...(visits && typeof visits === 'object' ? { lastVisitByCatalog: onlyStrings(visits) } : {}),
     };
   } catch {
@@ -60,8 +69,19 @@ function parse(raw: string | null): LabPrefs {
   }
 }
 
-function isLabView(v: unknown): v is LabView {
-  return v === 'catalogs' || v === 'canon' || v === 'matrix' || v === 'game';
+/**
+ * The stored view + sub-tab, MIGRATED from the four-view shell: a stored `catalogs|matrix|canon`
+ * becomes Production on that sub-tab, `game` becomes the Cockpit. The migration happens on read; the
+ * next write of any pref persists the new shape (`setLabPrefs` merges over the parsed snapshot).
+ */
+function viewPrefs(view: unknown, tab: unknown): Pick<LabPrefs, 'lastView' | 'lastProductionTab'> {
+  const legacy = legacyView(view);
+  const lastView = legacy ? legacy.view : isLabView(view) ? view : undefined;
+  const lastProductionTab = legacy?.tab ?? (isProductionTab(tab) ? tab : undefined);
+  return {
+    ...(lastView ? { lastView } : {}),
+    ...(lastProductionTab ? { lastProductionTab } : {}),
+  };
 }
 
 /** Keep only `catalogId → ISO string` entries — a corrupt map must not reach the digest. */
@@ -88,7 +108,7 @@ function snapshot(): LabPrefs {
   if (typeof window === 'undefined') return DEFAULTS;
   let raw: string | null = null;
   try { raw = window.localStorage.getItem(KEY); } catch { return cached; }
-  if (raw !== lastRaw) { lastRaw = raw; cached = parse(raw); }
+  if (raw !== lastRaw) { lastRaw = raw; cached = parseLabPrefs(raw); }
   return cached;
 }
 

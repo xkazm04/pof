@@ -31,8 +31,12 @@ describe('LayoutLab skip link reaches a target on every view', () => {
     } as unknown as Response)));
   });
 
-  it.each([['Catalogs'], ['Matrix'], ['Canon'], ['Game']])('%s view', async (view) => {
+  // The three views + Production's three sub-tabs (a sub-tab button exists once Production is up).
+  it.each([['Cockpit'], ['Studio'], ['Catalogs'], ['Matrix'], ['Canon']])('%s view', async (view) => {
     render(<LayoutLab />);
+    if (['Catalogs', 'Matrix', 'Canon'].includes(view)) {
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Production' })); });
+    }
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: view })); });
     // Let AnimatePresence finish the outgoing view's exit, so the old view's DOM is gone.
     await act(async () => { await new Promise((r) => setTimeout(r, 600)); });

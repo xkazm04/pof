@@ -24,6 +24,8 @@ describe('Color-independent status language', () => {
   });
 
   it('Baseline timeline nodes share the same status language (status in the accessible name)', () => {
+    // The timeline lives on Production > Catalogs (the lab opens on the Cockpit since spark game-cockpit).
+    localStorage.setItem('pof-lab-prefs', JSON.stringify({ themeId: 'light', lastView: 'production' }));
     render(<LayoutLab />);
     // The real Items pipeline opens with nothing produced yet; the node button announces the
     // honest status word so a screen-reader / grayscale user can tell steps apart without color.

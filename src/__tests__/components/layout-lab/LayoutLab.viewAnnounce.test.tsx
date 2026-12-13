@@ -28,8 +28,12 @@ describe('LayoutLab announces the active view', () => {
     } as unknown as Response)));
   });
 
-  it.each([['Catalogs'], ['Matrix'], ['Canon'], ['Game']])('%s', async (view) => {
+  // The three views + Production's three sub-tabs (a sub-tab button exists once Production is up).
+  it.each([['Cockpit'], ['Studio'], ['Catalogs'], ['Matrix'], ['Canon']])('%s', async (view) => {
     render(<LayoutLab />);
+    if (['Catalogs', 'Matrix', 'Canon'].includes(view)) {
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Production' })); });
+    }
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: view })); });
     expect(announced()).toEqual({ text: `${view} view`, live: 'polite', role: 'status' });
   });

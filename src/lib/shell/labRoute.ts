@@ -4,21 +4,27 @@
  * which entity step it is talking about (the /status evidence ledger, a report, a toast) could
  * only link to "wherever the lab was last left".
  *
- * A lab address is `/?legacy=0&c=<catalog>&e=<entity>&s=<step LABEL>&v=<view>`:
+ * A lab address is `/?legacy=0&c=<catalog>&e=<entity>&s=<step LABEL>&v=<view>&t=<tab>`:
  *  - the step travels by LABEL, never by index — an index means a different step per canon
  *    profile (a profile-scoped pipeline), a label is resolved against the target entity's own
  *    list on arrival (`entityStepList`);
+ *  - `v` is one of the three views (`cockpit|studio|production`); `t` names the Production sub-tab
+ *    (`catalogs|matrix|canon`) and is written only with `v=production`, so Back/Forward between
+ *    Catalogs and Matrix and a shared Matrix link keep working;
+ *  - links minted before the three-view shell still PARSE: `v=catalogs|matrix|canon` reads as
+ *    Production on that sub-tab and `v=game` as the Cockpit (spark game-cockpit, 2026-12-13), so a
+ *    `/status` evidence link or a `?v=game&room=voice` bookmark lands where it did;
  *  - `legacy=0` is always named, so the root gate renders the lab whatever shell preference is
  *    stored (the same rule `parseShellRoute` gives every entry);
  *  - every param is validated against a closed vocabulary: an unknown catalog refuses the whole
- *    address (an entity id means nothing without its catalog), an unknown view is dropped.
+ *    address (an entity id means nothing without its catalog), an unknown view or tab is dropped.
  *    Never trusted — an unparseable address degrades to the persisted location.
  *
  * The location travels in the URL, not in `history.state` (see `shellRoute.ts`: Next's router
  * copies its own internals into plain pushState/replaceState calls).
  */
 import { CATALOG_SECTIONS } from '@/lib/catalog/sections';
-import type { LabView } from '@/components/layout-lab/hooks/useLabPrefs';
+import { isLabView, isProductionTab, legacyView, type LabView, type ProductionTab } from '@/lib/shell/labViews';
 
 /** A lab location as an address carries it. Only `catalogId` is required. */
 export interface LabRoute {
@@ -27,16 +33,25 @@ export interface LabRoute {
   /** The pipeline step's LABEL (e.g. `Economy`), resolved per entity on arrival. */
   step?: string;
   view?: LabView;
+  /** The Production sub-tab; meaningful only with `view: 'production'`. */
+  tab?: ProductionTab;
 }
 
 const CATALOG_IDS: ReadonlySet<string> = new Set(CATALOG_SECTIONS.map((s) => s.catalogId));
-const VIEWS: ReadonlySet<string> = new Set<LabView>(['catalogs', 'canon', 'matrix', 'game']);
-/** The params a lab address owns (everything else on the URL is left alone). */
-const LAB_PARAMS = ['c', 'e', 's', 'v'] as const;
+/** The params a lab address owns (everything else on the URL — `g`, `room`, `cast` — is left alone). */
+const LAB_PARAMS = ['c', 'e', 's', 'v', 't'] as const;
 
 /** Is `id` a catalog the lab can open? (The address allow-list.) */
 export function isLabCatalog(id: string | null | undefined): id is string {
   return !!id && CATALOG_IDS.has(id);
+}
+
+/** `v` (+ `t`) as a view and sub-tab: current names, then legacy ones; unknown -> nothing. */
+function viewOf(v: string | null, t: string | null): Pick<LabRoute, 'view' | 'tab'> {
+  const legacy = legacyView(v);
+  if (legacy) return legacy.tab ? { view: legacy.view, tab: legacy.tab } : { view: legacy.view };
+  if (!isLabView(v)) return {};
+  return v === 'production' && isProductionTab(t) ? { view: v, tab: t } : { view: v };
 }
 
 /** The lab location `search` names, or `null` when it names none (or an unknown catalog). */
@@ -46,12 +61,11 @@ export function parseLabRoute(search: string): LabRoute | null {
   if (!isLabCatalog(catalogId)) return null;
   const entityId = p.get('e');
   const step = p.get('s');
-  const view = p.get('v');
   return {
     catalogId,
     ...(entityId ? { entityId } : {}),
     ...(step ? { step } : {}),
-    ...(view && VIEWS.has(view) ? { view: view as LabView } : {}),
+    ...viewOf(p.get('v'), p.get('t')),
   };
 }
 
@@ -69,6 +83,7 @@ export function labUrl(href: string, route: LabRoute): string {
   if (route.entityId) params.set('e', route.entityId);
   if (route.step) params.set('s', route.step);
   if (route.view) params.set('v', route.view);
+  if (route.view === 'production' && route.tab) params.set('t', route.tab);
   return `${url.pathname}${url.search}${url.hash}`;
 }
 

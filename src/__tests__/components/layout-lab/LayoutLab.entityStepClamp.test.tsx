@@ -46,7 +46,7 @@ describe('LayoutLab clamps the step index against the open entity\'s own list', 
     const stored = useCatalogStore.getState().entitiesByCatalog['bestiary']?.[pofId];
     expect(stored && !stored.provenance).toBe(true); // fixture guard: a seeded, authored (pof) entity
     expect(resolveCatalogSteps('bestiary')).toHaveLength(13); // 12 is a valid CATALOG index
-    localStorage.setItem('pof-lab-prefs', JSON.stringify({ themeId: 'light', lastCatalogId: 'bestiary', lastEntityId: pofId, lastStepIdx: 12 }));
+    localStorage.setItem('pof-lab-prefs', JSON.stringify({ themeId: 'light', lastView: 'production', lastCatalogId: 'bestiary', lastEntityId: pofId, lastStepIdx: 12 }));
 
     render(<LayoutLab />);
     expect(screen.queryByText(/Select a pipeline step/)).toBeNull();
