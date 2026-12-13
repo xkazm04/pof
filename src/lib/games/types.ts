@@ -88,6 +88,21 @@ export interface GameArt {
   root: string;
 }
 
+/**
+ * Studio threads (spark game-cockpit Phase B): each thread works in `<worktrees>/studio-<slug>` on branch
+ * `studio/<slug>` cut from `base` of the game repo (`engine.root`); `pageRoot` holds the PoF-owned page of threads
+ * marked ready (`<pageRoot>/page-draft/lanes.json`, listed by the Night room as `studio`); `prep` lists gitignored
+ * files copied from `prepFrom` (a worktree path, relative to the PoF repo root) into each new worktree.
+ * Paths are relative to the PoF repo root. OMIT = Studio is not configured for the game (it says so).
+ */
+export interface GameStudio {
+  worktrees: string;
+  base: string;
+  pageRoot: string;
+  prepFrom?: string;
+  prep?: readonly string[];
+}
+
 export interface GameDef {
   id: GameId;
   title: string;
@@ -110,6 +125,8 @@ export interface GameDef {
   art?: GameArt;
   /** True when the game has a Voice room (voice stores are keyed by game id). OMIT = no Voice room. */
   voice?: true;
+  /** Studio threads; OMIT = no Studio for this game. */
+  studio?: GameStudio;
 }
 
 /** The split a game's manifest makes of the registered pipelines. */

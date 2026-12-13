@@ -94,6 +94,15 @@ export const GTAI_GAME: GameDef = {
   nights: { glob: '../gtai-n*', pageDir: 'page-draft' },
   art: { root: 'games/gtai/art-direction' },
   voice: true,
+  // Studio threads: worktrees beside the night lanes, cut from main; the gitignored native DLLs and the
+  // git-excluded override.cfg (secondary-monitor placement) are copied from the main checkout.
+  studio: {
+    worktrees: '../gtai-wt',
+    base: 'main',
+    pageRoot: '../gtai-studio',
+    prepFrom: '../gtai',
+    prep: ['project/override.cfg', 'project/native/bin'],
+  },
   combatLab: {
     tables: { weapons: 'project/data/tables/weapons.json', melee: 'project/data/tables/rivet_melee.json', enemies: 'project/data/tables/enemies.json', powers: 'project/data/tables/powers.json' },
     // The arena lane's per-session telemetry JSON: its brief names no folder, so every plausible one is read.
