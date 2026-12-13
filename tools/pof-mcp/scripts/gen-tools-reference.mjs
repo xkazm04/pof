@@ -14,7 +14,9 @@ import { HARNESS_TOOLS } from '../dist/tools/harness.js';
 import { SIM_TOOLS } from '../dist/tools/sims.js';
 import { UE_TOOLS } from '../dist/tools/ue.js';
 import { DESIGN_TOOLS } from '../dist/tools/design.js';
+import { ASSET_TOOLS } from '../dist/tools/assets.js';
 import { STORY_TOOLS } from '../dist/tools/story.js';
+import { STUDIO_TOOLS } from '../dist/tools/studio.js';
 import { GROUPS_TOOL } from '../dist/tools/groups.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -26,7 +28,9 @@ const FAMILIES = [
   ['Simulation & balance', SIM_TOOLS],
   ['UE truth & growth', UE_TOOLS],
   ['Design truth & quality signals', DESIGN_TOOLS],
+  ['Generated assets', ASSET_TOOLS],
   ['Story decision graphs', STORY_TOOLS],
+  ['Studio threads', STUDIO_TOOLS],
   // Never gated (groups.ts): the discovery tool a trimmed session needs to name what it lost.
   ['Meta', [GROUPS_TOOL]],
 ];

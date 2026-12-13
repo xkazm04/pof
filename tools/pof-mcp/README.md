@@ -47,6 +47,16 @@ deferred verdict — Claude never self-grades.
 - `pof_harness_run {runId}` — full plan/progress/guide/cost snapshot of one run
 - `pof_harness_run_diff {a, b}` — compare two runs (pass-rate/cost/duration deltas + per-area changes)
 
+**Studio threads** (a Studio thread's Claude session composes the owner's board; `thread` omitted → `inbox`)
+- `pof_studio_show {game, thread?, view, params, title?, caption?, span?, focus?}` — place an existing PoF view as a card (or emphasise one); figure-free titles; a refusal comes back as an error with the app's code + reason
+- `pof_studio_ask {game, thread?, question, options[2-4], default?}` — an A/B/C question on the decisions board; the answer arrives as the thread's next turn (never wait or poll)
+- `pof_studio_ready {game, thread?, verdict, got, weak, calls, media?}` — hand the thread's branch to the Night room (`studio` night) for review; the director merges
+- `pof_studio_board {game, thread?}` — the board's cards (with the ids later ops target) and newest ops
+- `pof_game_where {game}` — where a game stands (main tip, last night, open decisions, unjudged art)
+
+The other families (sims, ue, design, assets, story) are listed with schemas and recorded
+examples in [TOOLS-REFERENCE.md](./TOOLS-REFERENCE.md).
+
 ### Annotations (blast radius)
 
 Every tool advertises MCP `ToolAnnotations` on `tools/list` — `readOnlyHint`,
@@ -55,15 +65,17 @@ of confirming every call: the reads (`pof_get_*`, `pof_list_*`, status/history/e
 are read-only; `pof_submit_artifact`, `pof_ue_compile`/`_run_tests`/`_build`,
 `pof_package_preflight`, `pof_economy_simulate` and `pof_gdd_compliance` write; `pof_drain_gates`
 and `pof_harness_start` are destructive (verdict flips, editor boots, an autonomous session
-that spends budget). The hints are claims, pinned to behaviour by `annotations.test.ts`: a
+that spends budget); `pof_studio_show` and `pof_studio_ask` write, and `pof_studio_ready` is
+destructive (a repeat replaces the thread's review card). The hints are claims, pinned to behaviour by `annotations.test.ts`: a
 read-only tool may POST only to a route allow-listed in `src/coverage.ts` → `READ_ONLY_POST`,
 whose source is checked for write primitives. A tool that reaches no route at all must say so
 in `LOCAL_ONLY` with a reason, or the probe refuses its hint as unverified.
 
 ### Tool groups (advertised surface)
 
-The surface is partitioned into five families — `pipeline`, `harness`, `sims`, `ue`, `design`
-(`src/tools/groups.ts`) — and an operator may trim what a given client sees by setting
+The surface is partitioned into eight families — `pipeline`, `harness`, `sims`, `ue`, `design`,
+`assets`, `story`, `studio` (`src/tools/groups.ts`; every tool sits in exactly one) — plus the
+always-visible `pof_tool_groups` meta tool, and an operator may trim what a given client sees by setting
 `POF_MCP_TOOL_GROUPS` in that client's `.mcp.json` (`"env": { "POF_MCP_TOOL_GROUPS": "pipeline,ue" }`).
 
 Gating is **opt-in and static**: unset, blank or `all` advertises everything, so an

@@ -59,8 +59,8 @@ through the Unreal server, then record it with `pof_submit_artifact`.
   `pof_package_history`, `pof_harness_runs` are project-scoped: without `projectPath` they
   read ONLY the unattributed legacy rows, which on a backfilled DB is nothing. "0 rows" is
   not "nothing exists" - every response carries a `scope` block saying which view you got.
-- **Blast radius is advertised.** Every tool carries MCP annotations. Read-only tools (38 of
-  49) are safe to repeat. `pof_drain_gates` and `pof_harness_start` are destructive
+- **Blast radius is advertised.** Every tool carries MCP annotations. Read-only tools (46 of
+  65, counted 2026-12-13) are safe to repeat. `pof_drain_gates` and `pof_harness_start` are destructive
   (verdict flips, editor boots, a budgeted autonomous session); `pof_submit_artifact`,
   `pof_ue_compile`, `pof_ue_run_tests`, `pof_ue_build`, `pof_package_preflight`,
   `pof_economy_simulate`, `pof_gdd_compliance` write.
@@ -70,6 +70,33 @@ through the Unreal server, then record it with `pof_submit_artifact`.
 - **Budget the harness.** `pof_harness_start` applies a default $25 cap; `unlimited:true` is
   the only way to run uncapped. Prefer `passRateBasis:"verified"` (the default) - it counts
   only gate-backed passes.
+
+## Studio threads (the `studio` group)
+
+A Studio thread is a named design conversation for one game: a Claude Code session resumed turn
+after turn in its own worktree of the game repo, on branch `studio/<thread>`. Its brief names the
+game and the thread; **no thread identity reaches pof-mcp from the environment**, so pass
+`thread` on every call (omitted, the call lands in the `inbox` thread).
+
+- `pof_studio_board {game, thread}` first: the owner may have moved, pinned or removed cards
+  since your last turn. Later ops name cards by the `id` it returns.
+- `pof_studio_show {game, thread, view, params, title?, caption?, span?, focus?}` places an
+  EXISTING PoF view as a card; the view fetches its own data, so `params` carry identities only
+  (the tool description lists each view's params). Titles and captions carry **no figures** (a
+  digit is refused as `figure-in-caption`; omit the title to use the view's own name). Spans
+  `4|6|8|12`; at most 8 cards on a board and 6 ops per turn. `focus` emphasises a card in place.
+- `pof_studio_ask {game, thread, question, options (2-4, each with a tradeoff), default?}` puts
+  the question on the decisions board. **Do not wait or poll**: the owner's answer arrives as the
+  thread's next turn, so end the turn.
+- `pof_studio_ready {game, thread, verdict, got, weak, calls, media?}` hands the branch to the
+  Night room (`studio` night) as a lane card. The director merges; never merge or push.
+- `pof_game_where {game}`: the game's main tip, newest night, open decisions, unjudged art; a
+  reader that failed is named in `problems` and its figure omitted (absent = unknown, not 0).
+
+A refused op comes back as an error carrying the app's refusal code and reason
+(`unknown-view`, `bad-params`, `bad-span`, `figure-in-caption`, `unknown-binding`, `board-full`,
+`op-cap`, `stale-target`, ...). Fix the call; never repeat it unchanged. Undo and Stop are the
+owner's controls; no tool can undo.
 
 ## Needs a live editor vs. works from disk
 
