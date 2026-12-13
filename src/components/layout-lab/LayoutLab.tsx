@@ -38,7 +38,7 @@ import { useActiveGame, useActiveGameUrlSync } from '@/stores/activeGameStore';
  * Light (Blueprint drafting) / Dark (Studio palette + type) theme toggle.
  *
  * Game-first (spark game-cockpit, 2026-12-13): every game has three views — the Cockpit (default: the
- * game's home + rooms), Studio (Phase B placeholder) and Production (the pipeline tooling: the Catalogs
+ * game's home + rooms), Studio (design threads with the assistant: docs/architecture/studio.md) and Production (the pipeline tooling: the Catalogs
  * composition screen, the Matrix and Canon behind a sub-tab bar). The header keeps where-am-I (game +
  * view) on the left and search / status / theme on the right; everything else sits behind ONE "More".
  */
