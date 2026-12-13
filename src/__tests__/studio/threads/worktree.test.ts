@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeStudioFixture, type StudioFixture } from '@/__tests__/studio/threads/studioFixture';
-import { prepareWorktree, removeWorktree, studioPathsFor, type StudioPaths } from '@/lib/studio/worktree';
+import { prepareWorktree, removeWorktree, runGit, studioPathsFor, type StudioPaths } from '@/lib/studio/worktree';
 import { snapshotFence, checkFence } from '@/lib/studio/fence';
 import { ensureStudioMcpConfig, studioMcpConfigPath } from '@/lib/studio/studioMcp';
 
@@ -65,6 +65,26 @@ describe('prepareWorktree / removeWorktree on a temp repo', () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toContain('git worktree add');
     expect(fs.existsSync(path.join(fx.worktrees, 'studio-wt-bad'))).toBe(false);
+  });
+
+  it('a checkout killed mid-way (the gtai timeout, 2026-12-13) leaves no folder, no worktree record and no branch', async () => {
+    // Real git makes the worktree, then the call reports a timeout: exactly what a killed `worktree add` leaves.
+    const killedAdd: typeof runGit = async (cwd, args, t) => {
+      const r = await runGit(cwd, args, t);
+      if (args[0] === 'worktree' && args[1] === 'add') {
+        await runGit(cwd, ['worktree', 'lock', '--reason', 'initializing', args[3]]);
+        return { ok: false, error: `git worktree add --quiet failed (timed out): ${r.ok ? '' : r.error}` };
+      }
+      return r;
+    };
+    const r = await prepareWorktree(paths, 'wt-killed', killedAdd);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain('timed out');
+    expect(fs.existsSync(path.join(fx.worktrees, 'studio-wt-killed'))).toBe(false);
+    const list = await runGit(paths.engineRoot, ['worktree', 'list']);
+    expect(list.ok && list.data.includes('studio-wt-killed')).toBe(false);
+    const branches = await runGit(paths.engineRoot, ['branch', '--list', 'studio/wt-killed']);
+    expect(branches.ok && branches.data.trim()).toBe('');
   });
 
   it('remove keeps the branch; a dirty worktree is refused with the reason', async () => {

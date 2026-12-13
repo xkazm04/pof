@@ -56,8 +56,13 @@ export function studioPathsFor(gameId: GameId, deps: { env?: Env; repoRoot?: str
 export const studioBranch = (slug: string) => `studio/${slug}`;
 export const worktreePathFor = (paths: Pick<StudioPaths, 'worktreesDir'>, slug: string) => path.join(paths.worktreesDir, `studio-${slug}`);
 
-/** Timeouts: plain git calls vs a submodule init that may fetch. */
+/**
+ * Timeouts: plain git calls vs a checkout and a submodule init. `worktree add` CHECKS OUT the whole tree: on the gtai
+ * repo (33,759 files, measured 2026-12-13) it ran past the old 60 s plain-call bound at 88 % and left a locked,
+ * half-made worktree behind.
+ */
 export const GIT_TIMEOUT_MS = 60_000;
+export const WORKTREE_ADD_TIMEOUT_MS = 15 * 60_000;
 export const SUBMODULE_TIMEOUT_MS = 10 * 60_000;
 
 export type GitRun = (cwd: string, args: string[], timeoutMs?: number) => Promise<Result<string, string>>;
@@ -69,7 +74,10 @@ export const runGit: GitRun = (cwd, args, timeoutMs = GIT_TIMEOUT_MS) => new Pro
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
   }, (e, stdout, stderr) => {
     if (e) {
-      const detail = (stderr || e.message).trim().split(/\r?\n/).slice(-3).join(' / ');
+      // Progress meters (`Updating files: 12% ...`) are \r-separated noise: keep git's real last lines only.
+      const detail = (stderr || e.message).trim().split(/\r\n|\r|\n/)
+        .filter((l) => l.trim() && !/^(Updating files|Checking out files|Receiving objects|Resolving deltas):/.test(l.trim()))
+        .slice(-3).join(' / ');
       resolve(err(`git ${args.slice(0, 3).join(' ')} failed${e.killed ? ' (timed out)' : ''}: ${detail}`));
     } else resolve(ok(stdout));
   });
@@ -98,14 +106,18 @@ export async function prepareWorktree(paths: StudioPaths, slug: string, git: Git
   try { fs.mkdirSync(paths.worktreesDir, { recursive: true }); } catch (e) {
     return err(`cannot create ${paths.worktreesDir}: ${e instanceof Error ? e.message : 'mkdir failed'}`);
   }
-  const added = await git(paths.engineRoot, ['worktree', 'add', worktree, '-b', branch, paths.base]);
-  if (!added.ok) return added;
-
   const undo = async (reason: string): Promise<Result<never, string>> => {
-    await git(paths.engineRoot, ['worktree', 'remove', '--force', worktree]);
+    // A killed checkout leaves the worktree LOCKED ("initializing"): unlock first, remove, prune the record.
+    await git(paths.engineRoot, ['worktree', 'unlock', worktree]);
+    await git(paths.engineRoot, ['worktree', 'remove', '--force', '--force', worktree]);
+    await git(paths.engineRoot, ['worktree', 'prune']);
     await git(paths.engineRoot, ['branch', '-D', branch]);
+    try { if (fs.existsSync(worktree)) fs.rmSync(worktree, { recursive: true, force: true }); } catch { /* reported by the reason */ }
     return err(reason);
   };
+
+  const added = await git(paths.engineRoot, ['worktree', 'add', '--quiet', worktree, '-b', branch, paths.base], WORKTREE_ADD_TIMEOUT_MS);
+  if (!added.ok) return undo(added.error);
 
   if (fs.existsSync(path.join(worktree, '.gitmodules'))) {
     const sub = await git(worktree, ['submodule', 'update', '--init'], SUBMODULE_TIMEOUT_MS);
