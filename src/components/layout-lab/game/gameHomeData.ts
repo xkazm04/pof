@@ -16,6 +16,7 @@
 import '@/lib/catalog/pipelines/registry.generated';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { allCatalogPipelines } from '@/lib/catalog/pipeline-registry';
+import { CATALOG_SECTIONS } from '@/lib/catalog/sections';
 import { rulesForProfile } from '@/lib/catalog/canon/profiles';
 import { tryApiFetch } from '@/lib/api-utils';
 import { useCatalogStore } from '@/stores/catalogStore';
@@ -92,7 +93,14 @@ export function useGameHomeData(): GameHomeData {
   const seeds = useCatalogStore((s) => s.entitiesByCatalog);
   const drafts = useCatalogStore((s) => s.draftEntitiesByCatalog);
   const rules = useCanonStore((s) => s.rules);
-  const registered = useMemo(() => allCatalogPipelines().map((p) => p.catalogId), []);
+  // Registration order differs between the server and the browser (module evaluation order), and a game with
+  // `manifest: 'all'` lists pipelines in it: pin the order to the lab tree's (CATALOG_SECTIONS), unknown ids last by
+  // name, so the Cockpit (the lab's default view since spark game-cockpit) hydrates without a row-order mismatch.
+  const registered = useMemo(() => {
+    const rank = new Map(CATALOG_SECTIONS.map((s, i) => [s.catalogId, i]));
+    const at = (id: string) => rank.get(id) ?? Number.MAX_SAFE_INTEGER;
+    return allCatalogPipelines().map((p) => p.catalogId).sort((a, b) => at(a) - at(b) || a.localeCompare(b));
+  }, []);
 
   const baseRows = useMemo(
     () => gamePipelineRows(gameId, registered, statusEntitiesForGame(gameId, seeds, drafts)),
