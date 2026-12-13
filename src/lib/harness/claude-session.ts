@@ -246,7 +246,8 @@ export function spawnClaudeSession(
 ): Promise<ClaudeSessionResult> {
   return new Promise<ClaudeSessionResult>((resolve) => {
     const isWindows = process.platform === 'win32';
-    const command = isWindows ? 'claude.cmd' : 'claude';
+    // Bare `claude`: cmd.exe (shell:true on win32) resolves claude.exe (native install) or claude.cmd (npm) via PATHEXT.
+    const command = 'claude';
     const args = buildClaudeArgs(opts);
 
     const proc = spawn(command, args, {

@@ -400,7 +400,10 @@ export function startExecution(
   logMessage(`Project Path: ${projectPath}`);
 
   const isWindows = process.platform === 'win32';
-  const command = isWindows ? 'claude.cmd' : 'claude';
+  // A bare `claude` on win32: with shell:true cmd.exe resolves it through PATHEXT, so both installs work - the npm
+  // shim (`claude.cmd`) and the native installer (`claude.exe`, which ships NO .cmd: hardcoding `claude.cmd` made every
+  // spawn exit 1 with "'claude.cmd' is not recognized" on a native install - found by the Studio seam smoke 2026-12-13).
+  const command = 'claude';
   const builtArgs = buildCliArgs({
     resumeSessionId, enableMcp: options?.enableMcp, model: options?.model, effort: options?.effort,
     mcpConfigPath: options?.mcpConfigPath,
