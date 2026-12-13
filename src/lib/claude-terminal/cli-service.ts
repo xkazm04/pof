@@ -233,16 +233,29 @@ export interface StartExecutionOptions {
   callbacks?: TaskCallback[];
   /** App origin the callbacks resolve against; defaults to the server's own origin. */
   appOrigin?: string;
+  /**
+   * An explicit MCP config file for this spawn (Studio threads): appends
+   * `--mcp-config <path> --strict-mcp-config`, so the session loads ONLY that file's
+   * servers. Wins over `enableMcp` (the env-gated autonomous config is then ignored).
+   */
+  mcpConfigPath?: string;
+  /**
+   * Write the terminal log under this folder instead of `<projectPath>/.claude/logs`
+   * (Studio: a game worktree must not collect PoF's logs). When set, a missing
+   * `projectPath` is an ERROR event and is never auto-created.
+   */
+  logDir?: string;
 }
 
 /**
  * Builds the `claude` CLI arg list. Pure + exported so it can be unit-tested
  * without spawning a process. With no opts it returns exactly the long-standing
  * base args (off-state is byte-for-byte unchanged); `--mcp-config` is appended
- * only when an autonomous caller opts in AND POF_CLI_MCP_CONFIG resolves.
+ * only when an autonomous caller opts in AND POF_CLI_MCP_CONFIG resolves, or when
+ * a caller names its own `mcpConfigPath` (which wins over `enableMcp`).
  */
 export function buildCliArgs(
-  opts: { resumeSessionId?: string; enableMcp?: boolean; model?: string; effort?: string } = {},
+  opts: { resumeSessionId?: string; enableMcp?: boolean; model?: string; effort?: string; mcpConfigPath?: string } = {},
 ): string[] {
   const args = ['-p', '-', '--output-format', 'stream-json', '--verbose', '--dangerously-skip-permissions'];
   if (opts.resumeSessionId) args.push('--resume', opts.resumeSessionId);
@@ -250,8 +263,31 @@ export function buildCliArgs(
   // thinking effort powers this spawn. Off-state (neither provided) stays byte-identical.
   if (opts.model) args.push('--model', opts.model);
   if (opts.effort) args.push('--effort', opts.effort);
-  if (opts.enableMcp) args.push(...resolveAutonomousMcpArgs());
+  if (opts.mcpConfigPath) args.push('--mcp-config', opts.mcpConfigPath, '--strict-mcp-config');
+  else if (opts.enableMcp) args.push(...resolveAutonomousMcpArgs());
   return args;
+}
+
+/** Characters cmd.exe acts on even inside double quotes (or that would end the quoting): refused, never escaped. */
+const CMD_UNSAFE = /["%!^&|<>\r\n\0]/;
+/** Characters that split or alter an argument on the cmd.exe line unless the argument is double-quoted. */
+const CMD_NEEDS_QUOTES = /[\s;,=()]/;
+
+/**
+ * Windows spawns go through `claude.cmd` with `shell: true`, which joins the args into one
+ * cmd.exe line UNQUOTED: a session id or a path with a space would split, and a `&` would
+ * run a second command. Each arg is returned as-is when it is plain (so the default args stay
+ * byte-identical), double-quoted when it holds a space or a cmd separator, and REFUSED when it
+ * holds a character cmd.exe acts on even inside quotes (`"` `%` `!` `^` `&` `|` `<` `>`, newlines).
+ */
+export function quoteArgsForCmd(args: readonly string[]): { ok: true; args: string[] } | { ok: false; reason: string } {
+  const out: string[] = [];
+  for (const a of args) {
+    if (CMD_UNSAFE.test(a)) return { ok: false, reason: `refused to pass an argument holding a cmd.exe metacharacter: ${JSON.stringify(a)}` };
+    // Trailing backslashes are doubled inside quotes, or the C runtime would read `\"` as a literal quote.
+    out.push(a === '' || CMD_NEEDS_QUOTES.test(a) ? `"${a.replace(/(\\+)$/, '$1$1')}"` : a);
+  }
+  return { ok: true, args: out };
 }
 
 export function startExecution(
@@ -268,13 +304,24 @@ export function startExecution(
   // non-running entries past maxAgeMs are removed; active runs survive.
   cleanupExecutions();
 
+  const logDir = options?.logDir;
+  // With an explicit logDir the cwd is the caller's claim (a Studio worktree): a missing one is
+  // an error event below, never silently created.
+  const missingCwd = logDir !== undefined && !fs.existsSync(projectPath);
+
   // Ensure project directory exists (for fresh projects the dir may not exist yet)
-  if (!fs.existsSync(projectPath)) {
+  if (logDir === undefined && !fs.existsSync(projectPath)) {
     fs.mkdirSync(projectPath, { recursive: true });
   }
 
-  ensureLogsDirectory(projectPath);
-  const logFilePath = getLogFilePath(projectPath, executionId);
+  let logFilePath: string;
+  if (logDir === undefined) {
+    ensureLogsDirectory(projectPath);
+    logFilePath = getLogFilePath(projectPath, executionId);
+  } else {
+    fs.mkdirSync(logDir, { recursive: true });
+    logFilePath = path.join(logDir, path.basename(getLogFilePath(projectPath, executionId)));
+  }
 
   const execution: CLIExecution = {
     id: executionId,
@@ -354,7 +401,24 @@ export function startExecution(
 
   const isWindows = process.platform === 'win32';
   const command = isWindows ? 'claude.cmd' : 'claude';
-  const args = buildCliArgs({ resumeSessionId, enableMcp: options?.enableMcp, model: options?.model, effort: options?.effort });
+  const builtArgs = buildCliArgs({
+    resumeSessionId, enableMcp: options?.enableMcp, model: options?.model, effort: options?.effort,
+    mcpConfigPath: options?.mcpConfigPath,
+  });
+  // shell:true on win32 joins args unquoted into one cmd.exe line (see quoteArgsForCmd).
+  const quoted = isWindows ? quoteArgsForCmd(builtArgs) : { ok: true as const, args: builtArgs };
+
+  const failBeforeSpawn = (message: string): string => {
+    logMessage(`[ERROR] ${message}`);
+    closeLogStream();
+    execution.status = 'error';
+    execution.endTime = Date.now();
+    emitEvent({ type: 'error', data: { message }, timestamp: Date.now() });
+    return executionId;
+  };
+  if (missingCwd) return failBeforeSpawn(`Working directory does not exist: ${projectPath}`);
+  if (!quoted.ok) return failBeforeSpawn(quoted.reason);
+  const args = quoted.args;
 
   const env = { ...process.env };
   delete env.ANTHROPIC_API_KEY;
