@@ -73,6 +73,21 @@ export interface GameCombatLab {
   userData?: { appDataFolder: string; telemetryDirs: readonly string[] };
 }
 
+/**
+ * Where the game's night roots live and where each keeps its morning page (spark game-cockpit, 2026-12-13).
+ * `glob` is a sibling-folder pattern relative to the PoF repo root with ONE `*` standing for the night number
+ * (gtai: `'../gtai-n*'` -> `kiro/gtai-n39`); `pageDir` is the page folder inside a root (`'page-draft'`).
+ */
+export interface GameNights {
+  glob: string;
+  pageDir: string;
+}
+
+/** The game's art-direction rounds folder, relative to the PoF repo root (gtai: `'games/gtai/art-direction'`). */
+export interface GameArt {
+  root: string;
+}
+
 export interface GameDef {
   id: GameId;
   title: string;
@@ -89,6 +104,12 @@ export interface GameDef {
   decisions?: GameDecisions;
   /** Combat lab inputs; OMIT = the game has no combat lab. */
   combatLab?: GameCombatLab;
+  /** Night roots + morning pages; OMIT = the game has no Night room. */
+  nights?: GameNights;
+  /** Art-direction rounds; OMIT = the game has no Art room. */
+  art?: GameArt;
+  /** True when the game has a Voice room (voice stores are keyed by game id). OMIT = no Voice room. */
+  voice?: true;
 }
 
 /** The split a game's manifest makes of the registered pipelines. */
