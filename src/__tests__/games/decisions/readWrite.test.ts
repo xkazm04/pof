@@ -186,7 +186,7 @@ describe('writeAnswer with concurrent readers', () => {
 
 describe('decisionsRootFor', () => {
   it('reads the manifest and lets the env override', () => {
-    expect(decisionsRootFor('gtai', { env: {}, repoRoot: path.resolve('/r/pof') })).toBe(path.resolve('/r/gtai-eve/decisions'));
+    expect(decisionsRootFor('gtai', { env: {}, repoRoot: path.resolve('/r/pof') })).toBe(path.resolve('/r/gtai-masters/decisions'));
     expect(decisionsRootFor('gtai', { env: { POF_GAME_DECISIONS_GTAI: '/x/d' }, repoRoot: '/r/pof' })).toBe(path.resolve('/x/d'));
     expect(decisionsRootFor('pof', { env: {} })).toBeNull();
   });

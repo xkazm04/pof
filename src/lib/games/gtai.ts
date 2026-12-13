@@ -87,7 +87,10 @@ export const GTAI_GAME: GameDef = {
     roots: ['../gtai-night', '../gtai-night-noir', '../gtai-day-d5', '../gtai-day-pof', '../gtai-eve'],
     masters: '../gtai-masters',
   },
-  decisions: { root: '../gtai-eve/decisions' },
+  // `gtai-eve` is gone; the decisions folder now sits in the masters repo. A folder not yet on disk reads as an
+  // empty board (configured, nothing open). The runner roots above are gone too: `runnersConfig.ts` falls back to
+  // the newest 3 night roots from `nights.glob` when none of them is on disk.
+  decisions: { root: '../gtai-masters/decisions' },
   nights: { glob: '../gtai-n*', pageDir: 'page-draft' },
   art: { root: 'games/gtai/art-direction' },
   voice: true,

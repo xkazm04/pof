@@ -26,7 +26,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
     const root = decisionsRootFor(gameId);
     const none = (reason: string): DecisionsBoard => ({ gameId, readAt: new Date().toISOString(), configured: false, reason, open: [], answered: [], problems: [] });
     if (!root) return apiSuccess(none(`${gameId} declares no decision folder (GameDef.decisions, or POF_GAME_DECISIONS_${gameId.toUpperCase()})`));
-    if (!fs.existsSync(root)) return apiSuccess({ ...none(`the decision folder ${root} is not on disk`), root });
+    // A declared folder not yet on disk is an empty board, not a fault: no lane has asked anything yet.
     return apiSuccess(readDecisionsBoard(root, gameId, base(gameId)));
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'decisions GET failed', 500);
