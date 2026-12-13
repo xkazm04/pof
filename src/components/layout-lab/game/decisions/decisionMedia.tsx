@@ -9,7 +9,7 @@ import { useState } from 'react';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { DecisionMedia } from '@/lib/games/decisions/decisionTypes';
 
-const BOX = { width: '100%', maxHeight: 240, objectFit: 'contain', background: 'var(--lab-panel)', display: 'block' } as const;
+const BASE_BOX = { width: '100%', maxHeight: 240, objectFit: 'contain', background: 'var(--lab-panel)', display: 'block' } as const;
 
 /** A text frame (a lane's TTK table, a log): read on first open, shown monospace in a scrolling box. */
 function TextFrame({ t, url, name }: { t: LabTheme; url: string; name: string }) {
@@ -29,7 +29,12 @@ function TextFrame({ t, url, name }: { t: LabTheme; url: string; name: string })
   );
 }
 
-export function DecisionMediaItem({ t, media }: { t: LabTheme; media: DecisionMedia }) {
+/**
+ * `maxHeight` enlarges the frame where the medium IS the subject (the Night room's lane view; default 240 for a
+ * side-by-side option); `caption` replaces the file name under it when the producer wrote one.
+ */
+export function DecisionMediaItem({ t, media, maxHeight, caption }: { t: LabTheme; media: DecisionMedia; maxHeight?: number | string; caption?: string }) {
+  const BOX = maxHeight === undefined ? BASE_BOX : { ...BASE_BOX, maxHeight };
   const [failed, setFailed] = useState(false);
   // A lane may still be writing the clip (an mp4 without its moov atom fails to load); Retry asks again with a fresh URL.
   const [attempt, setAttempt] = useState(0);
@@ -55,7 +60,7 @@ export function DecisionMediaItem({ t, media }: { t: LabTheme; media: DecisionMe
           <img key={attempt} src={src} alt={media.name} loading="lazy" style={BOX} onError={() => setFailed(true)} />
         </a>
       )}
-      <figcaption style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted, overflowWrap: 'anywhere' }}>{media.name}</figcaption>
+      <figcaption style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted, overflowWrap: 'anywhere' }}>{caption || media.name}</figcaption>
     </figure>
   );
 }

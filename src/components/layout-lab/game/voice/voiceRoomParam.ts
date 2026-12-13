@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * `?room=voice` — which room of the game home is open. Read from `window.location` through
+ * `?room=<RoomId>` — which Cockpit tab is open (absent = Overview; `cockpit/cockpitTabs.ts` validates it). Read from `window.location` through
  * `useSyncExternalStore` (no `useSearchParams`, so no Suspense boundary is needed and the lab's own
  * address sync, which rewrites only `c/e/s/v`, keeps the param). Moves PUSH a history entry.
  */
@@ -29,6 +29,8 @@ export function roomHref(room: string | null): string {
   const url = new URL(window.location.href);
   if (room) url.searchParams.set('room', room);
   else url.searchParams.delete('room');
+  // `cast` is the Voice room's own page; it does not follow the owner into another room.
+  if (room !== 'voice') url.searchParams.delete('cast');
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
