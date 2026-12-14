@@ -45,14 +45,21 @@ afterEach(() => {
 });
 
 describe('cockpit tabs — derived from the game', () => {
-  it('Overview first, then one tab per roomsOf(game) in order; PoF has no rooms', () => {
+  it('keeps the existing order and appends Cast only for games with characters', () => {
     expect(cockpitTabs(GAMES.gtai).map((t) => t.id)).toEqual(['overview', ...roomsOf(GAMES.gtai)]);
-    expect(roomsOf(GAMES.gtai)).toEqual(['night', 'art', 'decisions', 'voice', 'combat']);
-    expect(cockpitTabs(GAMES.pof).map((t) => t.id)).toEqual(['overview']);
+    expect(roomsOf(GAMES.gtai)).toEqual(['night', 'art', 'decisions', 'voice', 'combat', 'cast']);
+    expect(cockpitTabs(GAMES.pof).map((t) => t.id)).toEqual(['overview', 'cast']);
+    const empty = { ...GAMES.pof };
+    delete empty.cast;
+    expect(roomsOf(empty)).toEqual([]);
+    expect(activeCockpitTab('cast', empty)).toBe('overview');
   });
 
   it('room= picks the tab; an unknown or foreign room falls back to Overview', () => {
     expect(activeCockpitTab('voice', GAMES.gtai)).toBe('voice');
+    expect(activeCockpitTab('cast', GAMES.gtai)).toBe('cast');
+    expect(activeCockpitTab('cast', GAMES.pof)).toBe('cast');
+    expect(activeCockpitTab('toString', GAMES.pof)).toBe('overview');
     expect(activeCockpitTab(null, GAMES.gtai)).toBe('overview');
     expect(activeCockpitTab('bogus', GAMES.gtai)).toBe('overview');
     expect(activeCockpitTab('voice', GAMES.pof)).toBe('overview');
@@ -63,7 +70,7 @@ describe('cockpit tabs — derived from the game', () => {
     window.history.replaceState({}, '', '/?room=night');
     render(<GameCockpit t={LIGHT} />);
     const tabs = within(screen.getByRole('tablist')).getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent?.replace(/\d+$/, ''))).toEqual(['Overview', 'Night', 'Art', 'Decisions', 'Voice', 'Combat']);
+    expect(tabs.map((t) => t.textContent?.replace(/\d+$/, ''))).toEqual(['Overview', 'Night', 'Art', 'Decisions', 'Voice', 'Combat', 'Cast']);
     expect(screen.getByRole('tab', { selected: true }).textContent).toContain('Night');
     expect(screen.getByTestId('game-cockpit').getAttribute('data-tab')).toBe('night');
     await screen.findByText('No night roots configured');

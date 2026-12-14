@@ -126,6 +126,8 @@ export interface GameDef {
   art?: GameArt;
   /** True when the game has a Voice room (voice stores are keyed by game id). OMIT = no Voice room. */
   voice?: true;
+  /** A character collection with individual Cast sheets, independent of the Voice room. */
+  cast?: true;
   /** Studio threads; OMIT = no Studio for this game. */
   studio?: GameStudio;
 }

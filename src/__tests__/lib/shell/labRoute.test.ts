@@ -36,9 +36,29 @@ describe('parseLabRoute — what lab location a URL names', () => {
   it('the /status evidence link shape (`v=catalogs`) and the Voice casting link shape (`v=game&room=voice&cast=`) parse', () => {
     expect(parseLabRoute('?legacy=0&c=items&e=a&s=Economy&v=catalogs')).toMatchObject({ view: 'production', tab: 'catalogs', step: 'Economy' });
     const casting = '?legacy=0&c=quests&v=game&room=voice&cast=rivet';
-    expect(parseLabRoute(casting)).toEqual({ catalogId: 'quests', view: 'cockpit' });
-    // The room/cast params are not the lab's: rewriting the address keeps them.
+    expect(parseLabRoute(casting)).toEqual({ catalogId: 'quests', view: 'cockpit', room: 'voice', cast: 'rivet' });
+    // Reconciliation of a catalog in the same view keeps the room and its page.
     expect(labUrl(`http://x/${casting}`, { catalogId: 'quests', view: 'cockpit' })).toContain('room=voice&cast=rivet');
+  });
+
+  it.each(['lore', 'visual', 'voice', 'connections'] as const)('round-trips the %s sheet and group', (sheet) => {
+    const route: LabRoute = { catalogId: 'items', view: 'cockpit', room: 'cast', character: 'a+b /β', group: 'Act #2', sheet };
+    const link = new URL(labHref(route), 'http://x');
+    expect(parseLabRoute(link.search)).toEqual(route);
+    expect(withoutLabParams(link.href)).toBe('/?legacy=0');
+    const production = labUrl(link.href, { catalogId: 'items', view: 'production', tab: 'matrix' });
+    expect(production).not.toMatch(/(character|sheet|room|group)=/);
+  });
+
+  it('keeps only valid fields of the current room, including the empty Voice picker', () => {
+    expect(parseLabRoute('?v=cockpit&room=cast&group=one&sheet=voice&cast=rivet', 'quests'))
+      .toEqual({ catalogId: 'quests', view: 'cockpit', room: 'cast', group: 'one' });
+    expect(parseLabRoute('?room=cast&character=vael&sheet=unknown'))
+      .toEqual({ catalogId: 'items', view: 'cockpit', room: 'cast', character: 'vael' });
+    expect(parseLabRoute('?room=voice&character=vael&cast=&sheet=visual'))
+      .toEqual({ catalogId: 'items', view: 'cockpit', room: 'voice', cast: '' });
+    expect(parseLabRoute('?c=unknown&v=cockpit&room=cast')).toBeNull();
+    expect(parseLabRoute('?c=items&v=cockpit&room=bogus&sheet=visual')).toEqual({ catalogId: 'items', view: 'cockpit' });
   });
 
   it('validates: an unknown catalog refuses the whole address, an unknown view or tab is dropped, empty is null', () => {

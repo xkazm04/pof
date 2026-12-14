@@ -1,11 +1,11 @@
 'use client';
 
-/**
- * `?room=<RoomId>` — which Cockpit tab is open (absent = Overview; `cockpit/cockpitTabs.ts` validates it). Read from `window.location` through
- * `useSyncExternalStore` (no `useSearchParams`, so no Suspense boundary is needed and the lab's own
- * address sync, which rewrites only `c/e/s/v`, keeps the param). Moves PUSH a history entry.
- */
-import { useSyncExternalStore } from 'react';
+/** One history entry per room move. The lab codec owns every query parameter. */
+import { useMemo, useSyncExternalStore } from 'react';
+import type { RoomId } from '@/lib/games/rooms';
+import { labUrl, parseRoomAddress, type SheetAddress } from '@/lib/shell/labRoute';
+
+export type { SheetAddress };
 
 const EVENT = 'pof:room-change';
 
@@ -18,49 +18,59 @@ function subscribe(cb: () => void): () => void {
   };
 }
 
-const snapshot = () => new URLSearchParams(window.location.search).get('room');
+const snapshot = () => window.location.search;
+const currentHref = () => typeof window === 'undefined' ? 'http://pof.local/' : window.location.href;
 
-export function useRoomParam(): string | null {
-  return useSyncExternalStore(subscribe, snapshot, () => null);
+function useRoomAddress() {
+  const search = useSyncExternalStore(subscribe, snapshot, () => '');
+  return useMemo(() => parseRoomAddress(new URLSearchParams(search)), [search]);
 }
 
-/** The current address with `room` set (or removed when null). */
-export function roomHref(room: string | null): string {
-  const url = new URL(window.location.href);
-  if (room) url.searchParams.set('room', room);
-  else url.searchParams.delete('room');
-  // `cast` is the Voice room's own page; it does not follow the owner into another room.
-  if (room !== 'voice') url.searchParams.delete('cast');
-  return `${url.pathname}${url.search}${url.hash}`;
+export function useRoomParam(): RoomId | null {
+  return useRoomAddress().room ?? null;
 }
 
-export function openRoom(room: string | null): void {
-  window.history.pushState({}, '', roomHref(room));
+function push(href: string): void {
+  window.history.pushState({}, '', href);
   window.dispatchEvent(new Event(EVENT));
 }
 
-const castSnapshot = () => new URLSearchParams(window.location.search).get('cast');
+export function roomHref(room: RoomId | null): string {
+  const href = currentHref();
+  const current = parseRoomAddress(new URL(href).searchParams);
+  return labUrl(href, { view: 'cockpit', room, ...(room === 'voice' && current.room === room ? current : {}) });
+}
+
+export function openRoom(room: RoomId | null): void {
+  push(roomHref(room));
+}
 
 /** `?cast=<character>` — the Casting page of the Voice room ('' = the character picker); null = not open. */
 export function useCastParam(): string | null {
-  return useSyncExternalStore(subscribe, castSnapshot, () => null);
-}
-
-function pushParam(name: string, value: string | null): void {
-  const url = new URL(window.location.href);
-  url.searchParams.set('room', 'voice');
-  if (value === null) url.searchParams.delete(name);
-  else url.searchParams.set(name, value);
-  window.history.pushState({}, '', `${url.pathname}${url.search}${url.hash}`);
-  window.dispatchEvent(new Event(EVENT));
+  return useRoomAddress().cast ?? null;
 }
 
 /** Open the Casting page for `character` ('' = the picker); pushes a history entry. */
 export function openCasting(character: string): void {
-  pushParam('cast', character);
+  push(labUrl(currentHref(), { view: 'cockpit', room: 'voice', cast: character }));
 }
 
 /** Leave the Casting page (drop `cast`), staying in the Voice room. */
 export function closeCasting(): void {
-  pushParam('cast', null);
+  push(labUrl(currentHref(), { view: 'cockpit', room: 'voice' }));
+}
+
+export function useSheetAddress(): SheetAddress {
+  const { group, character, sheet } = useRoomAddress();
+  return useMemo(() => ({
+    ...(group ? { group } : {}), ...(character ? { character } : {}), ...(sheet ? { sheet } : {}),
+  }), [group, character, sheet]);
+}
+
+export function sheetHref(address: SheetAddress): string {
+  return labUrl(currentHref(), { ...address, view: 'cockpit', room: 'cast' });
+}
+
+export function openSheet(address: SheetAddress): void {
+  push(sheetHref(address));
 }

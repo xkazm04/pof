@@ -14,6 +14,7 @@
  *  - links minted before the three-view shell still PARSE: `v=catalogs|matrix|canon` reads as
  *    Production on that sub-tab and `v=game` as the Cockpit (spark game-cockpit, 2026-12-13), so a
  *    `/status` evidence link or a `?v=game&room=voice` bookmark lands where it did;
+ *  - `room=cast` can name a group, character and sheet. `cast=` belongs to Voice alone;
  *  - `legacy=0` is always named, so the root gate renders the lab whatever shell preference is
  *    stored (the same rule `parseShellRoute` gives every entry);
  *  - every param is validated against a closed vocabulary: an unknown catalog refuses the whole
@@ -24,10 +25,24 @@
  * copies its own internals into plain pushState/replaceState calls).
  */
 import { CATALOG_SECTIONS } from '@/lib/catalog/sections';
+import { isRoomId, type RoomId } from '@/lib/games/rooms';
 import { isLabView, isProductionTab, legacyView, type LabView, type ProductionTab } from '@/lib/shell/labViews';
 
+export interface SheetAddress {
+  group?: string;
+  character?: string;
+  sheet?: 'lore' | 'visual' | 'voice' | 'connections';
+}
+
+interface RoomAddress extends SheetAddress {
+  /** null explicitly opens Overview. Omission keeps the current room during shell reconciliation. */
+  room?: RoomId | null;
+  /** Voice's casting picker uses the empty string. */
+  cast?: string;
+}
+
 /** A lab location as an address carries it. Only `catalogId` is required. */
-export interface LabRoute {
+export interface LabRoute extends RoomAddress {
   catalogId: string;
   entityId?: string;
   /** The pipeline step's LABEL (e.g. `Economy`), resolved per entity on arrival. */
@@ -37,13 +52,29 @@ export interface LabRoute {
   tab?: ProductionTab;
 }
 
-const CATALOG_IDS: ReadonlySet<string> = new Set(CATALOG_SECTIONS.map((s) => s.catalogId));
-/** The params a lab address owns (everything else on the URL — `g`, `room`, `cast` — is left alone). */
-const LAB_PARAMS = ['c', 'e', 's', 'v', 't'] as const;
+const ROOM_PARAMS = ['room', 'cast', 'group', 'character', 'sheet'] as const;
+const LAB_PARAMS = ['c', 'e', 's', 'v', 't', ...ROOM_PARAMS] as const;
 
 /** Is `id` a catalog the lab can open? (The address allow-list.) */
 export function isLabCatalog(id: string | null | undefined): id is string {
-  return !!id && CATALOG_IDS.has(id);
+  return !!id && CATALOG_SECTIONS.some((section) => section.catalogId === id);
+}
+
+/** Each room owns only its own fields, even if a link mixes parameters from different rooms. */
+export function parseRoomAddress(p: URLSearchParams): RoomAddress {
+  const room = p.get('room');
+  if (!isRoomId(room)) return {};
+  const cast = p.get('cast');
+  if (room === 'voice' && cast !== null) return { room, cast };
+  if (room !== 'cast') return { room };
+  const group = p.get('group');
+  const character = p.get('character');
+  const sheet = p.get('sheet');
+  return {
+    room, ...(group ? { group } : {}), ...(character ? { character } : {}),
+    ...(character && (sheet === 'lore' || sheet === 'visual' || sheet === 'voice' || sheet === 'connections')
+      ? { sheet } : {}),
+  };
 }
 
 /** `v` (+ `t`) as a view and sub-tab: current names, then legacy ones; unknown -> nothing. */
@@ -55,9 +86,13 @@ function viewOf(v: string | null, t: string | null): Pick<LabRoute, 'view' | 'ta
 }
 
 /** The lab location `search` names, or `null` when it names none (or an unknown catalog). */
-export function parseLabRoute(search: string): LabRoute | null {
+export function parseLabRoute(search: string, currentCatalog = 'items'): LabRoute | null {
   const p = new URLSearchParams(search);
-  const catalogId = p.get('c');
+  const view = viewOf(p.get('v'), p.get('t'));
+  const address = parseRoomAddress(p);
+  // A direct room link has no catalog dependency. Still reject an explicitly unknown catalog.
+  if (!view.view && address.room) view.view = 'cockpit';
+  const catalogId = p.get('c') ?? (view.view === 'cockpit' ? currentCatalog : null);
   if (!isLabCatalog(catalogId)) return null;
   const entityId = p.get('e');
   const step = p.get('s');
@@ -65,7 +100,8 @@ export function parseLabRoute(search: string): LabRoute | null {
     catalogId,
     ...(entityId ? { entityId } : {}),
     ...(step ? { step } : {}),
-    ...viewOf(p.get('v'), p.get('t')),
+    ...view,
+    ...(view.view === 'cockpit' ? address : {}),
   };
 }
 
@@ -74,16 +110,31 @@ export function parseLabRoute(search: string): LabRoute | null {
  * lab does not own are KEPT (so `/layout` stays `/layout`), `legacy=0` is set, and the lab's
  * own params are set or removed. Returns path + query + hash, ready for pushState/replaceState.
  */
-export function labUrl(href: string, route: LabRoute): string {
+export function labUrl(href: string, route: LabRoute | (RoomAddress & { view: 'cockpit' })): string {
   const url = new URL(href);
   const params = url.searchParams;
+  const address = route.room === undefined ? parseRoomAddress(params) : route;
   params.set('legacy', '0');
-  for (const k of LAB_PARAMS) params.delete(k);
-  params.set('c', route.catalogId);
-  if (route.entityId) params.set('e', route.entityId);
-  if (route.step) params.set('s', route.step);
+  // A Cockpit tab move preserves the selected catalog, entity and step.
+  if ('catalogId' in route) {
+    params.set('c', route.catalogId);
+    if (route.entityId) params.set('e', route.entityId);
+    else params.delete('e');
+    if (route.step) params.set('s', route.step);
+    else params.delete('s');
+  }
+  for (const k of ['v', 't', ...ROOM_PARAMS]) params.delete(k);
   if (route.view) params.set('v', route.view);
   if (route.view === 'production' && route.tab) params.set('t', route.tab);
+  if (route.view === 'cockpit' && address.room) {
+    params.set('room', address.room);
+    if (address.room === 'voice' && address.cast !== undefined) params.set('cast', address.cast);
+    if (address.room === 'cast') {
+      if (address.group) params.set('group', address.group);
+      if (address.character) params.set('character', address.character);
+      if (address.character && address.sheet) params.set('sheet', address.sheet);
+    }
+  }
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
