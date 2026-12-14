@@ -203,3 +203,6 @@ export function useStepJudgeVerdicts(catalogId: string | undefined, entityId: st
   // Memoized so the acceptance memo downstream stays referentially stable between renders.
   return useMemo(() => verdictsForStep(rows, entityId, step), [rows, entityId, step]);
 }
+
+// The Cockpit reads an aggregate through its own server projection.
+export { subscribe as subscribeToVerdicts };

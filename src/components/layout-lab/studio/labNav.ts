@@ -1,5 +1,8 @@
 'use client';
 
+import type { RoomId } from '@/lib/games/rooms';
+import { labUrl } from '@/lib/shell/labRoute';
+
 /**
  * Moving the lab from a Studio card — always the owner's click, never automatic (design decision: `navigate` is a
  * link card). A move PUSHES a history entry and fires `popstate`, the event the lab's own address sync and the
@@ -17,14 +20,6 @@ export function goInLab(href: string): void {
 }
 
 /** The current address moved to the Cockpit (`v=cockpit`), on `room` (and the Voice room's `cast`). */
-export function cockpitHref(room: string | null, cast?: string): string {
-  const url = new URL(window.location.href);
-  url.searchParams.set('legacy', '0');
-  url.searchParams.set('v', 'cockpit');
-  url.searchParams.delete('t');
-  if (room) url.searchParams.set('room', room);
-  else url.searchParams.delete('room');
-  if (cast !== undefined) url.searchParams.set('cast', cast);
-  else url.searchParams.delete('cast');
-  return `${url.pathname}${url.search}${url.hash}`;
+export function cockpitHref(room: RoomId | null, cast?: string): string {
+  return labUrl(window.location.href, { view: 'cockpit', room, ...(cast === undefined ? {} : { cast }) });
 }

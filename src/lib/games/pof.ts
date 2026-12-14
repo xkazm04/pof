@@ -10,5 +10,6 @@ export const POF_GAME: GameDef = {
   title: 'Pillars of Fortune',
   canonProfiles: ['pof', 'diablo1'],
   manifest: 'all',
+  cast: true,
   engine: { kind: 'ue5', root: null },
 };

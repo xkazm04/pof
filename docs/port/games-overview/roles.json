@@ -1,0 +1,143 @@
+{
+  "verdict": "B is the winner as it designed better clarity into its design. Lets implement this design for Overview and Cast sheets into PoF",
+  "roles": {
+    "cover-title": {
+      "state": "overview",
+      "winner": ".pillars",
+      "port": "[data-role=cover-title]"
+    },
+    "project": {
+      "state": "overview",
+      "winner": ".project.pof",
+      "port": "[data-role=project]"
+    },
+    "section": {
+      "state": "overview",
+      "winner": ".output h3",
+      "port": "[data-role=section]"
+    },
+    "coverage": {
+      "state": "overview",
+      "winner": ".metric",
+      "port": "[data-role=coverage]"
+    },
+    "figure": {
+      "state": "overview",
+      "winner": ".big",
+      "port": "[data-role=figure]",
+      "position": true
+    },
+    "label": {
+      "state": "overview",
+      "winner": ".unit",
+      "port": "[data-role=label]",
+      "position": true
+    },
+    "meter": {
+      "state": "overview",
+      "winner": ".meter",
+      "port": "[data-role=meter]"
+    },
+    "segmented": {
+      "state": "overview",
+      "winner": ".band",
+      "port": "[data-role=segmented]"
+    },
+    "mark": {
+      "state": "overview",
+      "winner": ".readings .pass span",
+      "port": "[data-role=mark]"
+    },
+    "checks": {
+      "state": "overview",
+      "winner": ".acceptance .readings",
+      "port": "[data-role=checks]"
+    },
+    "readiness": {
+      "state": "overview",
+      "winner": ".readyline .readings",
+      "port": "[data-role=readiness]"
+    },
+    "cast-link": {
+      "state": "overview",
+      "winner": ".castRail",
+      "port": "[data-role=cast-link]"
+    },
+    "toolbar": {
+      "state": "cast",
+      "winner": ".cast-tools",
+      "port": "[data-role=toolbar]"
+    },
+    "cast-title": {
+      "state": "cast",
+      "winner": ".fold-title h1",
+      "port": "[data-role=cast-title]"
+    },
+    "stamp": {
+      "state": "cast",
+      "winner": ".stamp",
+      "port": "[data-role=stamp]"
+    },
+    "thumbnail": {
+      "state": "cast",
+      "winner": ".stamp .image-box",
+      "port": "[data-role=thumbnail]",
+      "position": true
+    },
+    "legend": {
+      "state": "cast",
+      "winner": ".stamp-key",
+      "port": "[data-role=legend]"
+    },
+    "preview": {
+      "state": "cast",
+      "winner": ".stand",
+      "port": "[data-role=preview]"
+    },
+    "name": {
+      "state": "cast",
+      "winner": ".stand-name h2",
+      "port": "[data-role=name]"
+    },
+    "card": {
+      "state": "group",
+      "winner": ".cast-card",
+      "port": "[data-role=card]"
+    },
+    "card-image": {
+      "state": "group",
+      "winner": ".card-art",
+      "port": "[data-role=card-image]"
+    },
+    "card-name": {
+      "state": "group",
+      "winner": ".card-text strong",
+      "port": "[data-role=card-name]"
+    },
+    "tabs": {
+      "state": "sheet",
+      "winner": ".tabs",
+      "port": "[data-role=tabs]"
+    },
+    "sheet-tab": {
+      "state": "sheet",
+      "winner": ".tabs [data-tab=lore]",
+      "port": "[data-role=sheet-tab]"
+    },
+    "document": {
+      "state": "sheet",
+      "winner": ".sheet-reader",
+      "port": "[data-role=document]"
+    },
+    "reading": {
+      "state": "sheet",
+      "winner": ".reading-room",
+      "port": "[data-role=reading]"
+    },
+    "prose": {
+      "state": "sheet",
+      "winner": ".bio .prose",
+      "port": "[data-role=prose]"
+    }
+  }
+}

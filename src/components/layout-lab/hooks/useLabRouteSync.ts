@@ -14,7 +14,7 @@ type LabNav = ReturnType<typeof useLabLocation>['nav'];
 /** Lab shells mounted in this document — the params are stripped only when the last one leaves. */
 let mountedLabs = 0;
 
-/** Does `loc` already show everything `route` names? (A partial address names fewer fields.) */
+/** Room fields follow the address directly via useSyncExternalStore. Only shell moves need apply(). */
 function covers(loc: LabRoute, route: LabRoute): boolean {
   return loc.catalogId === route.catalogId
     && (route.entityId === undefined || loc.entityId === route.entityId)
@@ -71,7 +71,7 @@ export function useLabRouteSync(location: LabRoute | null, apply: (route: LabRou
     const last = prev.current;
     prev.current = location;
     if (!last) {
-      const addressed = parseLabRoute(window.location.search);
+      const addressed = parseLabRoute(window.location.search, location.catalogId);
       if (addressed && !covers(location, addressed)) {
         fromAddress.current = true;
         applyRef.current(addressed);
@@ -93,8 +93,8 @@ export function useLabRouteSync(location: LabRoute | null, apply: (route: LabRou
   useEffect(() => {
     mountedLabs += 1;
     const onPop = () => {
-      const addressed = parseLabRoute(window.location.search);
       const here = latest.current;
+      const addressed = parseLabRoute(window.location.search, here?.catalogId);
       if (!addressed || !here || covers(here, addressed)) return;
       fromAddress.current = true;
       applyRef.current(addressed);

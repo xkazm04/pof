@@ -9,8 +9,8 @@
  * | ask          | the Decisions room's `DecisionCard` for that ask (gated)   |
  * | art-round    | `ArtRoom`, opened on the round                             |
  * | night-page   | `NightRoom`, opened on the night (+ lane)                  |
- * | lanes        | `GameHomeLanes`                                            |
- * | build-health | `GameHomeBuildHealth` (optional lane)                      |
+ * | lanes        | `Lanes`                                                    |
+ * | build-health | `BuildHealth` (optional lane)                              |
  * | decisions    | `DecisionsRoom`                                            |
  * | where        | `CockpitWhere` over `GET /api/games/<id>/where`            |
  * | entity-step  | read-only `ViewPanel` over the stored artifact             |
