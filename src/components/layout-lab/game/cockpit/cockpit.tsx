@@ -14,7 +14,8 @@ import type { LabTheme } from '@/components/layout-lab/theme';
 import { useActiveGame } from '@/stores/activeGameStore';
 import { roomsOf } from '@/lib/games/rooms';
 import type { WhereItStands } from '@/lib/games/whereTypes';
-import { GameHome } from '../gameHome';
+import { lazy, Suspense } from 'react';
+import { ProjectFacts } from '../operations/ProjectFacts';
 import { VoiceRoom } from '../voice/voiceRoom';
 import { DecisionsRoom } from '../decisions/decisionsRoom';
 import { CombatLabRoom } from '../combat/combatLabRoom';
@@ -24,6 +25,8 @@ import { ArtRoom } from './art/artRoom';
 import { LAB_TABBAR_SCOPE, activeCockpitTab, cockpitTabs, type CockpitTab } from './cockpitTabs';
 import { CockpitWhere } from './cockpitWhere';
 import { cockpitUrls, isWhere, useApiRead, type ApiRead } from './cockpitData';
+
+const Blueprint = lazy(() => import('../blueprint/Blueprint').then(m => ({ default: m.Blueprint })));
 
 /** The count a tab carries as a quiet badge, from the strip's figures (absent -> no badge). */
 function badgeOf(tab: CockpitTab, read: ApiRead<WhereItStands>): TabItem<CockpitTab>['badge'] {
@@ -66,7 +69,9 @@ export function GameCockpit({ t }: { t: LabTheme }) {
       <div role={rooms.length > 0 ? 'tabpanel' : undefined} aria-labelledby={rooms.length > 0 ? undefined : 'game-cockpit-title'}
         aria-label={rooms.length > 0 ? tabs.find((x) => x.id === tab)?.label : undefined}
         style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        {tab === 'overview' && <GameHome t={t} />}
+        {(tab === 'overview' || tab === 'cast') && <Suspense fallback={<p role="status">Opening cockpit…</p>}>
+          <Blueprint game={game.id} tab={tab} operations={<ProjectFacts t={t} game={game}/>} />
+        </Suspense>}
         {tab === 'night' && <RoomScroll testId="cockpit-night"><NightRoom t={t} gameId={game.id} onChanged={where.reread} /></RoomScroll>}
         {tab === 'art' && <RoomScroll testId="cockpit-art"><ArtRoom gameId={game.id} onChanged={where.reread} /></RoomScroll>}
         {tab === 'decisions' && <DecisionsRoom t={t} gameId={game.id} />}

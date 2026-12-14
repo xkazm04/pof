@@ -52,7 +52,7 @@ export function LaneCard({ lane, readAt, selected, onSelect, t }: {
       style={{
         textAlign: 'left', display: 'grid', gap: 'var(--lab-s2)', padding: 'var(--lab-s3)', minWidth: 0,
         background: selected ? 'var(--lab-accent-bg)' : 'var(--lab-panel)',
-        border: `1px solid ${selected ? 'var(--lab-ink)' : 'var(--lab-line)'}`, borderRadius: 'var(--lab-r2, 6px)',
+        border: `0.0625rem solid ${selected ? 'var(--lab-ink)' : 'var(--lab-line)'}`, borderRadius: 'var(--lab-r-md)',
       }}>
       <span style={{ display: 'flex', gap: 'var(--lab-s2)', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <span style={{ fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-sm)', color: 'var(--lab-ink-deep)', overflowWrap: 'anywhere' }}>{lane.id}</span>

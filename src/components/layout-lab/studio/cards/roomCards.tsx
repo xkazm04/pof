@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Cards that mount an existing Cockpit room or Game-home panel as-is. Each fetches its own data and owns its own
+ * Cards that mount an existing Cockpit room or operations panel as-is. Each fetches its own data and owns its own
  * loading / empty / error states; the card only passes the binding the assistant chose (a round, a night + lane,
  * a lane) and the lab theme.
  */
@@ -10,8 +10,8 @@ import { ArtRoom } from '@/components/layout-lab/game/cockpit/art/artRoom';
 import { NightRoom } from '@/components/layout-lab/game/cockpit/night/nightRoom';
 import { CockpitWhere } from '@/components/layout-lab/game/cockpit/cockpitWhere';
 import { cockpitUrls, isWhere, useApiRead } from '@/components/layout-lab/game/cockpit/cockpitData';
-import { GameHomeLanes } from '@/components/layout-lab/game/gameHomeLanes';
-import { GameHomeBuildHealth } from '@/components/layout-lab/game/gameHomeBuildHealth';
+import { Lanes } from '@/components/layout-lab/game/operations/lanes';
+import { BuildHealth } from '@/components/layout-lab/game/operations/buildHealth';
 import { DecisionsRoom } from '@/components/layout-lab/game/decisions/decisionsRoom';
 import { CombatLabRoom } from '@/components/layout-lab/game/combat/combatLabRoom';
 import { GtaiCampaignMap } from '@/components/story/GtaiCampaignMap';
@@ -30,11 +30,11 @@ export function NightPageCard({ t, gameId, params }: CardProps<'night-page'>) {
 
 export function LanesCard({ t, gameId }: CardProps<'lanes'>) {
   const [evidence, setEvidence] = useState<string | null>(null);
-  return <GameHomeLanes t={t} gameId={gameId} evidenceLane={evidence} onPickEvidence={setEvidence} />;
+  return <Lanes t={t} gameId={gameId} evidenceLane={evidence} onPickEvidence={setEvidence} />;
 }
 
 export function BuildHealthCard({ t, gameId, params }: CardProps<'build-health'>) {
-  return <GameHomeBuildHealth t={t} gameId={gameId} lane={params.lane ?? null} />;
+  return <BuildHealth t={t} gameId={gameId} lane={params.lane ?? null} />;
 }
 
 export function DecisionsCard({ t, gameId }: CardProps<'decisions'>) {

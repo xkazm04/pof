@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The Game home's build-health read (ticket F-10): `GET /api/games/<id>/build-health`. The panel
+ * The shared build-health read (ticket F-10): `GET /api/games/<id>/build-health`. The panel
  * never touches `fs` (a client import of the server reader once made `/` return 500); every
  * verdict is the server's. No polling: the evidence changes when the game's CI or a local run
  * writes it, so the panel re-reads on demand.

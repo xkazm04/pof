@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
-import { useLanesBoard } from '@/components/layout-lab/game/gameHomeLanesData';
+import { useLanesBoard } from '@/components/layout-lab/game/operations/lanesData';
 
 const BOARD = { configured: true, roots: [], readAt: '2026-11-08T00:00:00Z' };
 

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The Game home's "Build health" panel (ticket F-10): one row per `pof.godot-evidence/1` kind with
+ * The shared "Build health" panel (ticket F-10): one row per `pof.godot-evidence/1` kind with
  * PoF's verdict, the detail and the evidence's age at read, then the bench metrics against the
  * STANDARDS §20 hard limits. Every state says what it is: loading, a failed read (retry), an
  * unbound game (the reason), and evidence that is absent, stale or failing. Server-read only.
@@ -13,9 +13,9 @@ import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { StatusLevel } from '@/lib/status-token';
 import {
-  ageText, benchReadings, type BenchReading, type BuildHealth, type BuildHealthAggregate, type BuildHealthRow, type BuildHealthState,
+  ageText, benchReadings, type BenchReading, type BuildHealth as BuildHealthData, type BuildHealthAggregate, type BuildHealthRow, type BuildHealthState,
 } from '@/lib/games/godot/buildHealthTypes';
-import { useBuildHealth } from './gameHomeBuildHealthData';
+import { useBuildHealth } from './buildHealthData';
 
 /** A row state as a colorblind-safe tag (glyph + word). Exported for tests. */
 export const STATE_TAG: Record<BuildHealthState, { level: StatusLevel; word: string }> = {
@@ -42,10 +42,10 @@ function KindRow({ row, readAt, t }: { row: BuildHealthRow; readAt: string; t: L
   const age = ageText(row.builtAt, readAt);
   return (
     <li data-testid={`build-health-row-${row.kind}`} data-state={row.state}
-      style={{ display: 'grid', gridTemplateColumns: 'minmax(110px, 140px) 96px 1fr', gap: 'var(--lab-s3)', alignItems: 'baseline' }}>
+      style={{ display: 'grid', gridTemplateColumns: 'minmax(6.875rem, 8.75rem) 6rem 1fr', gap: 'var(--lab-s3)', alignItems: 'baseline' }}>
       <MicroLabel mono tone="muted">{row.kind}</MicroLabel>
       <span><StatusTag level={tag.level} word={tag.word} /></span>
-      <span style={{ display: 'grid', gap: 2 }}>
+      <span style={{ display: 'grid', gap: 'var(--lab-mark-gap, 0.125rem)' }}>
         <span style={cell}>{row.detail}</span>
         <span style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted, overflowWrap: 'anywhere' }}>
           {[age && `built ${age}`, row.commit && `at ${sha7(row.commit)}`, row.state !== 'pass' && row.reason].filter(Boolean).join(' · ')}
@@ -74,7 +74,7 @@ function BenchMetrics({ row, t }: { row: BuildHealthRow; t: LabTheme }) {
       <ul style={{ display: 'grid', gap: 'var(--lab-s1)', listStyle: 'none', margin: 0, padding: 0 }}>
         {readings.map((r) => (
           <li key={r.key} data-testid={`build-health-metric-${r.key}`} data-verdict={r.verdict}
-            style={{ display: 'grid', gridTemplateColumns: 'minmax(110px, 140px) 96px 1fr', gap: 'var(--lab-s3)', alignItems: 'baseline' }}>
+            style={{ display: 'grid', gridTemplateColumns: 'minmax(6.875rem, 8.75rem) 6rem 1fr', gap: 'var(--lab-s3)', alignItems: 'baseline' }}>
             <span style={cell}>{r.label}</span>
             <span><StatusTag level={BENCH_TAG[r.verdict].level} word={BENCH_TAG[r.verdict].word} /></span>
             <span style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted }}>
@@ -87,7 +87,7 @@ function BenchMetrics({ row, t }: { row: BuildHealthRow; t: LabTheme }) {
   );
 }
 
-function Bound({ data, t }: { data: BuildHealth; t: LabTheme }) {
+function Bound({ data, t }: { data: BuildHealthData; t: LabTheme }) {
   const bench = data.rows.find((r) => r.kind === 'bench' && r.metrics);
   const allAbsent = data.rows.length > 0 && data.aggregate.absent === data.rows.length;
   return (
@@ -112,7 +112,7 @@ function Bound({ data, t }: { data: BuildHealth; t: LabTheme }) {
   );
 }
 
-export function GameHomeBuildHealth({ t, gameId, lane = null, onClearLane }: {
+export function BuildHealth({ t, gameId, lane = null, onClearLane }: {
   t: LabTheme; gameId: string; lane?: string | null; onClearLane?: () => void;
 }) {
   const { read, reread } = useBuildHealth(gameId, lane);

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The lanes control room's read: `GET /api/games/<id>/lanes`, re-read every `UI_TIMEOUTS.lanesPoll` while the
+ * The shared lanes board reads `GET /api/games/<id>/lanes` every `UI_TIMEOUTS.lanesPoll` while the
  * view is visible (`useSuspendableEffect`: a hidden module stops polling). The panel never touches `fs` or git;
  * every field is the server's. A failed poll keeps the last good board and says it is stale rather than blanking it.
  */

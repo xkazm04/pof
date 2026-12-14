@@ -1,5 +1,5 @@
 /**
- * The Game home "Lanes control room" over a stubbed fetch (it reads only the API): loading, a failed read with Retry,
+ * The shared "Lanes control room" over a stubbed fetch (it reads only the API): loading, a failed read with Retry,
  * an unconfigured game, an unreadable root beside a good one, a card per lane (state tag, model, cost, commit,
  * journal line), the selected lane's detail (REPORT.md, frame thumbnails from the served URL, the build-evidence
  * choice), and a stale board kept when a later poll fails. Plain DOM assertions; own cleanup.
@@ -11,9 +11,11 @@ vi.mock('next/font/google', () => {
   return { IBM_Plex_Mono: f, Inter: f, JetBrains_Mono: f };
 });
 
-import { GameHomeLanes, scheduleText } from '@/components/layout-lab/game/gameHomeLanes';
-import { LANE_LEVEL, commitLine, sessionLine } from '@/components/layout-lab/game/gameHomeLaneCard';
-import { isLanesBoard } from '@/components/layout-lab/game/gameHomeLanesData';
+import { Lanes, scheduleText } from '@/components/layout-lab/game/operations/lanes';
+import { LANE_LEVEL, commitLine, sessionLine } from '@/components/layout-lab/game/operations/laneCard';
+import { isLanesBoard } from '@/components/layout-lab/game/operations/lanesData';
+import { ProjectFacts } from '@/components/layout-lab/game/operations/ProjectFacts';
+import { GAMES } from '@/lib/games/registry';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { LIGHT } from '@/components/layout-lab/theme';
 import type { LanesBoard, LaneView, RunnerRootView } from '@/lib/games/runners/runnerTypes';
@@ -40,9 +42,9 @@ function stubFetch(...responses: Array<{ success: boolean; data?: unknown; error
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-const panel = (pick = vi.fn(), evidenceLane: string | null = null) => render(<GameHomeLanes t={LIGHT} gameId="gtai" evidenceLane={evidenceLane} onPickEvidence={pick} />);
+const panel = (pick = vi.fn(), evidenceLane: string | null = null) => render(<Lanes t={LIGHT} gameId="gtai" evidenceLane={evidenceLane} onPickEvidence={pick} />);
 
-describe('GameHomeLanes', () => {
+describe('Lanes', () => {
   it('shows loading against the lanes URL', () => {
     const fn = stubFetch('pending');
     panel();
@@ -141,6 +143,45 @@ describe('polling', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('Project facts', () => {
+  function reads(...intakes: unknown[]) {
+    const fn = vi.fn(async (url: string) => {
+      const data = url.endsWith('/intake') ? intakes.shift()
+        : url.endsWith('/lanes') ? board([root()])
+          : { binding: 'unbound', reason: 'No checkout', rows: [], aggregate: {}, readAt: READ_AT };
+      return { json: async () => ({ success: true, data }) };
+    });
+    vi.stubGlobal('fetch', fn);
+    return fn;
+  }
+
+  it('distinguishes malformed intake from zero, then retries just that read', async () => {
+    const requests = reads({ pending: -1 }, { pending: 2, proposals: [] });
+    render(<ProjectFacts game={GAMES.gtai} t={LIGHT} />);
+    expect((await screen.findByRole('alert')).textContent).toContain('intake unavailable');
+    expect(screen.getByTestId('game-home-engine').textContent).toContain('godot');
+    expect(screen.getByTestId('game-home-canon').textContent).toContain('(cached)');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText('2 pending review');
+    expect(requests.mock.calls.filter(([url]) => url.endsWith('/intake'))).toHaveLength(2);
+    expect(requests).toHaveBeenCalledTimes(4);
+  });
+
+  it('scopes the lane filter and intake to their game across a switch', async () => {
+    const requests = reads({ proposals: [{ status: 'pending' }, { status: 'accepted' }] }, { pending: 0 });
+    const { rerender } = render(<ProjectFacts game={GAMES.gtai} t={LIGHT} />);
+    await screen.findByText('1 pending review');
+    fireEvent.click(await screen.findByTestId('lane-card-pof-control-room'));
+    fireEvent.click(screen.getByTestId('lane-evidence-pof-control-room'));
+    expect(requests.mock.calls.flat()).toContain('/api/games/gtai/build-health?lane=pof-control-room');
+    rerender(<ProjectFacts game={GAMES.pof} t={LIGHT} />);
+    await screen.findByText('No proposals pending');
+    expect(requests.mock.calls.flat()).toContain('/api/games/pof/build-health');
+    expect(requests.mock.calls.flat()).not.toContain('/api/games/pof/build-health?lane=pof-control-room');
+    expect(screen.queryByTestId('build-health-clear-lane')).toBeNull();
   });
 });
 

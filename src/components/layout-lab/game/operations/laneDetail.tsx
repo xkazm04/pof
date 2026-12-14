@@ -31,10 +31,10 @@ export function laneFacts(lane: LaneView, readAt: string): Record<string, unknow
 
 function Thumb({ f, laneId }: { f: LaneFrame; laneId: string }) {
   return (
-    <figure data-testid={`lane-frame-${laneId}-${f.file}`} style={{ margin: 0, display: 'grid', alignContent: 'start', gap: 4, minWidth: 0 }}>
+    <figure data-testid={`lane-frame-${laneId}-${f.file}`} style={{ margin: 0, display: 'grid', alignContent: 'start', gap: 'var(--lab-s1)', minWidth: 0 }}>
       <a href={f.url} target="_blank" rel="noreferrer" className="focus-ring" style={{ display: 'block' }} aria-label={`Open ${f.title} full size`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a server-served frame of unknown size; next/image would need a loader for the API route */}
-        <img src={f.url} alt={f.title} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', border: '1px solid var(--lab-line)', background: 'var(--lab-panel)' }} />
+        <img src={f.url} alt={f.title} loading="lazy" style={{ display: 'block', width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', border: '0.0625rem solid var(--lab-line)', background: 'var(--lab-panel)' }} />
       </a>
       <figcaption style={{ fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-ink-deep)', overflowWrap: 'anywhere' }}>
         {f.title}{f.source ? ` · ${f.source}` : ''}
@@ -49,7 +49,7 @@ export function LaneDetail({ lane, readAt, t, evidenceLane, onPickEvidence }: {
 }) {
   const showing = evidenceLane === lane.id;
   return (
-    <div data-testid={`lane-detail-${lane.id}`} style={{ display: 'grid', gap: 'var(--lab-s3)', padding: 'var(--lab-s3)', border: '1px solid var(--lab-line)', borderRadius: 'var(--lab-r2, 6px)' }}>
+    <div data-testid={`lane-detail-${lane.id}`} style={{ display: 'grid', gap: 'var(--lab-s3)', padding: 'var(--lab-s3)', border: '0.0625rem solid var(--lab-line)', borderRadius: 'var(--lab-r-md)' }}>
       <MicroLabel mono uppercase tone="muted">Lane {lane.id} · {lane.rootName}</MicroLabel>
       <DataTable t={t} columns={COLUMNS} values={laneFacts(lane, readAt)} missingText="not read" testId={`lane-facts-${lane.id}`} />
       <span style={{ display: 'inline-flex', gap: 'var(--lab-s3)', alignItems: 'center', flexWrap: 'wrap', fontSize: 'var(--lab-fs-xs)', color: t.muted }}>
@@ -64,14 +64,14 @@ export function LaneDetail({ lane, readAt, t, evidenceLane, onPickEvidence }: {
       {lane.report && (
         <details data-testid={`lane-report-${lane.id}`}>
           <summary className="focus-ring" style={{ cursor: 'pointer', fontSize: 'var(--lab-fs-sm)', color: 'var(--lab-ink-deep)' }}>REPORT.md{lane.report.truncated ? ' (first 6000 characters)' : ''}</summary>
-          <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-ink-deep)', maxHeight: 360, overflow: 'auto', margin: 'var(--lab-s2) 0 0' }}>{lane.report.excerpt}</pre>
+          <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 'var(--lab-fs-xs)', color: 'var(--lab-ink-deep)', maxHeight: '22.5rem', overflow: 'auto', margin: 'var(--lab-s2) 0 0' }}>{lane.report.excerpt}</pre>
         </details>
       )}
       <div style={{ display: 'grid', gap: 'var(--lab-s2)' }}>
         <MicroLabel mono uppercase tone="muted">Frames{lane.frames.length ? ` (${lane.frames.length})` : ''}</MicroLabel>
         {lane.frames.length === 0
           ? <span data-testid={`lane-no-frames-${lane.id}`} style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted }}>No frames.json for this lane under the masters folder yet.</span>
-          : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 'var(--lab-s3)' }}>
+          : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(9.375rem, 1fr))', gap: 'var(--lab-s3)' }}>
             {lane.frames.map((f) => <Thumb key={f.file} f={f} laneId={lane.id} />)}
           </div>}
       </div>

@@ -1,5 +1,5 @@
 /**
- * F-10: the Game home "Build health" panel's render states over a stubbed fetch (it reads only the
+ * F-10: the shared "Build health" panel's render states over a stubbed fetch (it reads only the
  * API, never fs): loading, a failed read with Retry, unbound with its reason, bound rows with a
  * colorblind-safe tag per state and the evidence age, the bench metrics against STANDARDS §20, and
  * the all-absent empty note. Plain DOM assertions (no jest-dom), own cleanup.
@@ -11,16 +11,16 @@ vi.mock('next/font/google', () => {
   return { IBM_Plex_Mono: f, Inter: f, JetBrains_Mono: f };
 });
 
-import { GameHomeBuildHealth, aggregateText } from '@/components/layout-lab/game/gameHomeBuildHealth';
+import { BuildHealth, aggregateText } from '@/components/layout-lab/game/operations/buildHealth';
 import { LIGHT } from '@/components/layout-lab/theme';
-import type { BuildHealth, BuildHealthRow } from '@/lib/games/godot/buildHealthTypes';
+import type { BuildHealth as BuildHealthData, BuildHealthRow } from '@/lib/games/godot/buildHealthTypes';
 import { aggregateOf } from '@/lib/games/godot/buildHealthTypes';
 import { GODOT_EVIDENCE_KINDS } from '@/lib/games/godot/evidenceTypes';
 
 const HEAD = 'c'.repeat(40);
 const absent = (kind: BuildHealthRow['kind']): BuildHealthRow => ({ kind, status: 'deferred', state: 'absent', detail: `${kind}: no evidence yet`, reason: 'no evidence yet: x' });
 
-function bound(rows: BuildHealthRow[]): BuildHealth {
+function bound(rows: BuildHealthRow[]): BuildHealthData {
   const all = GODOT_EVIDENCE_KINDS.map((k) => rows.find((r) => r.kind === k) ?? absent(k));
   return { gameId: 'gtai', engine: 'godot', binding: 'bound', root: 'C:/kiro/gtai', head: HEAD, readAt: '2026-11-02T12:00:00.000Z', rows: all, aggregate: aggregateOf(all, true) };
 }
@@ -36,9 +36,9 @@ function stubFetch(...responses: Array<{ success: boolean; data?: unknown; error
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-const panel = () => render(<GameHomeBuildHealth t={LIGHT} gameId="gtai" />);
+const panel = () => render(<BuildHealth t={LIGHT} gameId="gtai" />);
 
-describe('GameHomeBuildHealth', () => {
+describe('BuildHealth', () => {
   it('shows loading while the read is in flight, against the API URL', () => {
     const fn = stubFetch('pending');
     panel();

@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * The Game home's "Lanes control room": every lane runner root of the game (`night.mjs --root`), each lane as a
+ * The shared "Lanes control room": every lane runner root of the game (`night.mjs --root`), each lane as a
  * card (id, model, state, sessions, cost, last commit, last journal line), then the selected lane's detail
- * (REPORT.md, frames, build evidence choice). Server-read and polled (`gameHomeLanesData.ts`); nothing here
+ * (REPORT.md, frames, build evidence choice). Server-read and polled (`lanesData.ts`); nothing here
  * writes to a root. Every state says what it is: loading, a failed read (retry), no runners, an unreadable root.
  */
 import { useState } from 'react';
@@ -14,9 +14,9 @@ import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { LanesBoard, RunnerRootView } from '@/lib/games/runners/runnerTypes';
-import { LaneCard } from './gameHomeLaneCard';
-import { LaneDetail } from './gameHomeLaneDetail';
-import { useLanesBoard } from './gameHomeLanesData';
+import { LaneCard } from './laneCard';
+import { LaneDetail } from './laneDetail';
+import { useLanesBoard } from './lanesData';
 
 const hhmm = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
 
@@ -43,7 +43,7 @@ function RootSection({ root, readAt, selected, onSelect, t }: {
         </span>
       )}
       {root.ok && root.lanes.length === 0 && <span style={{ fontSize: 'var(--lab-fs-xs)', color: t.muted }}>night.json lists no lanes.</span>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 'var(--lab-s3)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 16.25rem), 1fr))', gap: 'var(--lab-s3)' }}>
         {root.lanes.map((l) => <LaneCard key={l.id} lane={l} readAt={readAt} selected={selected === l.id} onSelect={() => onSelect(l.id)} t={t} />)}
       </div>
     </section>
@@ -68,7 +68,7 @@ function Board({ board, t, evidenceLane, onPickEvidence }: {
   );
 }
 
-export function GameHomeLanes({ t, gameId, evidenceLane, onPickEvidence }: {
+export function Lanes({ t, gameId, evidenceLane, onPickEvidence }: {
   t: LabTheme; gameId: string; evidenceLane: string | null; onPickEvidence: (id: string | null) => void;
 }) {
   const { read, reread } = useLanesBoard(gameId);
