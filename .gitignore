@@ -142,6 +142,3 @@ docs/index.bleve/
 
 # bp product blueprint: machine-local scan store (adopt-bp)
 .ai/lens-scan/
-
-# Temporary Blueprint measurement route (node scripts/games-overview/harness.mjs)
-/src/app/blueprint-harness/
