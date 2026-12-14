@@ -12,7 +12,7 @@ it is re-seeded from these files idempotently.
 | File | What it holds | Written by |
 |------|---------------|------------|
 | `pitch.md` | Baseline direction: the owner's fusion of the `gtai-uprising-pitch` contest (A/2 spine, D/2 madness, B/3 and D/1 voice) | the contest verdict + owner notes |
-| `STATE.md` | The campaign's living state: phase, next steps, decisions, PoF gaps found by the game, session log | every `/gta` session |
+| `STATE.md` | Retired 2026-12-14: a pointer to where the state is read now (PoF Cockpit, the game repo's `tools/where/where.mjs`); the hand-kept text of 2026-11-01..12 is `history/STATE-2026-11-12.md` | never |
 | `art-direction/` | Three 2D/2.5D art directions with design stances, 9 gameplay concepts and 3 Rivet concepts (`index.html` compares them); `LEONARDO-PROMPTS.md` holds the prompts plus camera-pitch tests | concept round, 2026-11-01 |
 | `spike/` | Overnight engine spike: UE 5.8 vs Godot 4 vs Unity 6 on one pistol-duel MVP (`PLAN.md`, `spike.mjs`) | engine decision |
 | `canon.json` | Accepted canon rules, profile `gtai` | the pitch intake, on operator accept |

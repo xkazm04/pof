@@ -24,6 +24,17 @@ describe('nightsConfigFor', () => {
     expect(cfg?.ok && cfg.roots.map((r) => r.night)).toEqual(['n12', 'n7', 'n3']);
   });
 
+  it('takes each root\'s page from the first of page/, page-draft/ holding a lanes.json (n40 wrote page/)', () => {
+    fs.mkdirSync(path.join(fx.base, 'gtai-n13', 'page'), { recursive: true });
+    fs.writeFileSync(path.join(fx.base, 'gtai-n13', 'page', 'lanes.json'), '{}');
+    fs.mkdirSync(path.join(fx.base, 'gtai-n14', 'prev'), { recursive: true });
+    const cfg = nightsConfigFor(gtai, { env: fx.env });
+    const pageOf = (n: string) => (cfg?.ok ? cfg.roots.find((r) => r.night === n)?.pageDir : undefined);
+    expect(pageOf('n13')).toBe(path.join(fx.base, 'gtai-n13', 'page'));
+    expect(pageOf('n12')).toBe(fx.page('n12'));
+    expect(pageOf('n14')).toBe(path.join(fx.base, 'gtai-n14', 'page'));
+  });
+
   it('resolves the manifest glob against the repo root, and refuses a glob with two stars or none', () => {
     const repoRoot = path.join(fx.base, 'pof');
     const cfg = nightsConfigFor(gtai, { env: {}, repoRoot });

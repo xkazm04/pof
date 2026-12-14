@@ -6,7 +6,7 @@ This file is **how we build the game**: the phases, their exit gates, the way of
 
 - The binding engineering rules are in [`STANDARDS.md`](STANDARDS.md); rule IDs such as `GIT-02` point there.
 - Design truth is in [`pitch.md`](pitch.md).
-- Where we are is in [`STATE.md`](STATE.md).
+- Where we are: PoF's Cockpit (`/?g=gtai`) and the game repo's `node tools/where/where.mjs`; the hand-kept state up to 2026-11-12 is [`history/STATE-2026-11-12.md`](history/STATE-2026-11-12.md) ([`STATE.md`](STATE.md) points there).
 
 The governing standard is the registry's `production-work-prioritization/vertical-slice-as-the-first-milestone`. Its rule:
 

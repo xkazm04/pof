@@ -716,11 +716,13 @@ Windows retries, in-process serialisation, `*.history.jsonl` for replaced entrie
 | File | Writer | PoF |
 | --- | --- | --- |
 | `<nightRoot>/<pageDir>/lanes.json` (`gtai.night-page/1`) + `v/<media id>.<ext>` | the game repo's runner (`tools/night/page.mjs`) | reads only |
-| `<nightRoot>/<pageDir>/verdicts.json` (`gtai.night-verdicts/1`) + `verdicts.history.jsonl` | PoF, on the owner's submit | writes; the director session (`tools/night/merge.mjs`) reads |
+| `<nightRoot>/<pageDir>/verdicts.json` (`gtai.night-verdicts/1`) + `verdicts.history.jsonl` | PoF, on the owner's submit | writes; the game repo's `night verdict` (`tools/night/verdict.mjs`) reads it into `docs/night/<date>/VERDICT.md`, and `tools/where/where.mjs` counts its open calls |
 | `<artRoot>/<round>/` images (directly or `img/`), `README.md` / `TARGETS.md` | art tools / the owner | reads only |
 | `<artRoot>/<round>/verdicts.json` (array) + `verdicts.history.jsonl` | the owner's earlier HTML pages, then PoF | read + additive write |
 
-**Config.** `GameDef.nights = { glob, pageDir }` (GTAI `'../gtai-n*'`, `'page-draft'`): the glob is relative to the PoF
+**Config.** `GameDef.nights = { glob, pageDir }` (GTAI `'../gtai-n*'`, `['page', 'page-draft']`): `pageDir` is one folder
+or the folders to try in order, each root taking the first that holds a `lanes.json` (else the first: n39 wrote
+`page-draft/`, n40 `page/`; `pageDirIn`). The glob is relative to the PoF
 repo root (`POF_GAMES_ROOT`, else cwd), its last segment holds exactly one `*` standing for the night number
 (`gtai-n39` -> night `n39`), roots sort newest first by number. Env override `POF_GAME_NIGHTS_<ID>` (a glob).
 `GameDef.art = { root }` (GTAI `games/gtai/art-direction`), env override `POF_GAME_ART_<ID>`. Night ids are

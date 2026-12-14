@@ -4,7 +4,7 @@ import type { GameDef, ManifestEntry } from './types';
  * GTAI: Uprising — a top-down open-city crime sandbox in the GTA 2 mould: a rogue factory robot takes
  * hitman contracts from underground robot bosses, steals and drives vehicles, causes mayhem, and
  * answers to police wanted heat. About 5 hours, Steam. The engine is **Godot 4.7.2**, locked by the owner on
- * 2026-11-02 after the overnight UE/Godot/Unity spike (games/gtai/STATE.md). `root` is the game's own repo,
+ * 2026-11-02 after the overnight UE/Godot/Unity spike (games/gtai/history/STATE-2026-11-12.md). `root` is the game's own repo,
  * resolved against the PoF repo root (`../gtai`, a sibling checkout of PoF); `POF_GAME_ROOT_GTAI`
  * overrides it (`gameRoot.ts`). L2 static verify reads the game-written `pof.godot-evidence/1` files there
  * (`lint` + `unit-tests`); a root that is not on disk defers as unbound. The runtime tiers (L3/L4 drain,
@@ -91,7 +91,7 @@ export const GTAI_GAME: GameDef = {
   // empty board (configured, nothing open). The runner roots above are gone too: `runnersConfig.ts` falls back to
   // the newest 3 night roots from `nights.glob` when none of them is on disk.
   decisions: { root: '../gtai-masters/decisions' },
-  nights: { glob: '../gtai-n*', pageDir: 'page-draft' },
+  nights: { glob: '../gtai-n*', pageDir: ['page', 'page-draft'] },
   art: { root: 'games/gtai/art-direction' },
   voice: true,
   // Studio threads: worktrees beside the night lanes, cut from main; the gitignored native DLLs and the

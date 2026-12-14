@@ -76,11 +76,12 @@ export interface GameCombatLab {
 /**
  * Where the game's night roots live and where each keeps its morning page (spark game-cockpit, 2026-12-13).
  * `glob` is a sibling-folder pattern relative to the PoF repo root with ONE `*` standing for the night number
- * (gtai: `'../gtai-n*'` -> `kiro/gtai-n39`); `pageDir` is the page folder inside a root (`'page-draft'`).
+ * (gtai: `'../gtai-n*'` -> `kiro/gtai-n39`); `pageDir` is the page folder inside a root, or the folders to try in
+ * order, the first holding a `lanes.json` winning (gtai: `['page', 'page-draft']`: n39 wrote `page-draft/`, n40 `page/`).
  */
 export interface GameNights {
   glob: string;
-  pageDir: string;
+  pageDir: string | readonly string[];
 }
 
 /** The game's art-direction rounds folder, relative to the PoF repo root (gtai: `'games/gtai/art-direction'`). */

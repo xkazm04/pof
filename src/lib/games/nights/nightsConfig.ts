@@ -39,6 +39,18 @@ export type NightsConfig =
   | { ok: true; glob: string; roots: NightRoot[] }
   | { ok: false; glob: string; reason: string };
 
+/** The page folders a game's night root may hold, in the order they are tried. */
+export function pageDirsOf(game: GameDef): string[] {
+  const d = game.nights?.pageDir ?? DEFAULT_PAGE_DIR;
+  return typeof d === 'string' ? [d] : [...d];
+}
+
+/** The first of `rels` under `root` that holds a `lanes.json`; none does: the first (where a page would go). */
+export function pageDirIn(root: string, rels: readonly string[]): string {
+  const found = rels.find((rel) => fs.existsSync(path.join(root, rel, 'lanes.json')));
+  return path.join(root, found ?? rels[0]);
+}
+
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** `null` = the game declares no nights and no env override names a glob. Roots are newest first. */
@@ -46,9 +58,10 @@ export function nightsConfigFor(game: GameDef, deps: NightsDeps = {}): NightsCon
   const env = deps.env ?? process.env;
   const glob = env[nightsEnvVar(game.id)]?.trim() || game.nights?.glob;
   if (!glob) return null;
-  const pageRel = game.nights?.pageDir ?? DEFAULT_PAGE_DIR;
-  if (path.isAbsolute(pageRel) || pageRel.split(/[\\/]/).includes('..')) {
-    return { ok: false, glob, reason: `pageDir ${pageRel} must be a folder inside the night root` };
+  const pageRels = pageDirsOf(game);
+  const outside = pageRels.find((rel) => path.isAbsolute(rel) || rel.split(/[\\/]/).includes('..'));
+  if (outside !== undefined || !pageRels.length) {
+    return { ok: false, glob, reason: `pageDir ${outside ?? '(none)'} must be a folder inside the night root` };
   }
   const abs = path.resolve(deps.repoRoot ?? resolveGamesRoot(env), glob);
   const dir = path.dirname(abs);
@@ -67,7 +80,7 @@ export function nightsConfigFor(game: GameDef, deps: NightsDeps = {}): NightsCon
     const m = e.isDirectory() ? re.exec(e.name) : null;
     if (!m) continue;
     const root = path.join(dir, e.name);
-    roots.push({ night: `n${m[1]}`, num: Number(m[1]), root, pageDir: path.join(root, pageRel) });
+    roots.push({ night: `n${m[1]}`, num: Number(m[1]), root, pageDir: pageDirIn(root, pageRels) });
   }
   roots.sort((a, b) => b.num - a.num || a.root.localeCompare(b.root));
   return { ok: true, glob, roots };
