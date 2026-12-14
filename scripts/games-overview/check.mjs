@@ -2,12 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
-import { api, checkCycles, lib, ui } from './boundaries.mjs';
+import { api, checkCycles, lib, operations, ui } from './boundaries.mjs';
 import { bundle } from './bundle.mjs';
+import { reachability } from './reachability.mjs';
 import { scan, stylesheet } from './rules.mjs';
 
 const project = process.argv[2] === '--fixture' ? resolve(process.argv[3]) : process.cwd();
-const paths = [ui, lib, api].flatMap((base) => {
+const paths = [ui, operations, lib, api].flatMap((base) => {
   const dir = resolve(project, base);
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { recursive: true })
@@ -15,7 +16,7 @@ const paths = [ui, lib, api].flatMap((base) => {
     .map((name) => base + '/' + name.replaceAll('\\', '/'));
 }).sort();
 const sources = paths.filter((p) => !p.endsWith('.css'));
-const view = paths.filter((p) => p.startsWith(ui + '/') && !/\/tokens\.(?:css|ts)$/.test(p));
+const view = paths.filter((p) => p.startsWith(operations + '/') || (p.startsWith(ui + '/') && !/\/tokens\.(?:css|ts)$/.test(p)));
 const entries = ['Overview', 'Cast'].filter((name) => paths.includes(ui + '/' + name + '.tsx'));
 const generated = paths.filter((p) => p === ui + '/tokens.css' || p === ui + '/tokens.ts');
 const graph = new Map(paths.map((file) => [file, new Set()]));
@@ -83,17 +84,20 @@ else {
   if (result.error) throw result.error;
   if (result.status !== 0) fail('token-drift', (result.stderr + result.stdout).trim());
 }
-if (entries.length !== 2) fail('bundle', 'expected Overview and Cast');
-for (const entry of entries) {
+if (entries.length !== 2 || !paths.includes(ui + '/Blueprint.tsx')) fail('bundle', 'expected Blueprint, Overview and Cast');
+else {
   try {
-    await bundle(project, entry, fail);
+    await bundle(project, fail);
   } catch (error) {
-    fail('bundle', entry + ' ' + error.message);
+    fail('bundle', error.message);
   }
 }
 
+const retired = reachability(project, fail);
+counts.reachability = retired.checked;
 for (const [rule, checked] of Object.entries(counts)) {
-  process.stdout.write(rule + ': walked=' + paths.length + ' checked=' + checked +
-    ' skipped=' + (paths.length - checked) + ' violations=' + (errors.get(rule) ?? 0) + '\n');
+  const walked = rule === 'reachability' ? retired.walked : paths.length;
+  process.stdout.write(rule + ': walked=' + walked + ' checked=' + checked +
+    ' skipped=' + (walked - checked) + ' violations=' + (errors.get(rule) ?? 0) + '\n');
 }
 process.exitCode = Object.values(counts).includes(0) ? 2 : errors.size ? 1 : 0;

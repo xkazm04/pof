@@ -1,7 +1,7 @@
 import { color } from 'd3-color';
 import postcss from 'postcss';
 import ts from 'typescript';
-import { link, ui } from './boundaries.mjs';
+import { link, operations, ui } from './boundaries.mjs';
 
 // The shell's shellTypeFloor.scan.test.ts starts with numeric inline fontSize.
 // Include the corresponding stylesheet declarations and Tailwind class forms.
@@ -26,7 +26,8 @@ export function stylesheet(file, text, fail) {
     const value = node.value ?? node.params;
     if (/^(font-size|--lab-fs-.*)$/.test(node.prop) && belowFloor(value)) fail('type-floor', location);
     if (file === ui + '/tokens.css') return;
-    if (rawStyle.test(value) || namedColor(value)) fail('tokens', location + ' ' + value);
+    // A typeface such as Arial Black has no colour semantics.
+    if (rawStyle.test(value) || (node.prop !== 'font-family' && namedColor(value))) fail('tokens', location + ' ' + value);
   });
 }
 
@@ -118,7 +119,7 @@ export function scan(source, graph, keys, report) {
     };
     link(graph, file, node, fail);
     hygiene(node, fail);
-    if (file.startsWith(ui + '/') && file !== ui + '/tokens.ts') viewRule(node, fail);
+    if ((file.startsWith(ui + '/') || file.startsWith(operations + '/')) && file !== ui + '/tokens.ts') viewRule(node, fail);
     if (file === ui + '/keys.ts' && ts.isVariableDeclaration(node) && node.name.text === 'KEYMAP') {
       keymap(node, keys, fail);
     }

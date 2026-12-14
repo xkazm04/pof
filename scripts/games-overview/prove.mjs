@@ -25,6 +25,7 @@ function exercise(status, title) {
 try {
   exercise(2, 'empty');
   const binding = "{mode: 'cast', key: 'Enter'}";
+  write(ui + '/Blueprint.tsx', "export { Overview } from './Overview'; export const loadCast = () => import('./Cast');");
   write(ui + '/keys.ts', 'export const KEYMAP = [' + binding + '] as const;');
   write(ui + '/Overview.tsx', "export const Overview = () => 'Overview';");
   write(ui + '/Cast.tsx', "export const Cast = () => 'Cast';");
@@ -40,6 +41,8 @@ try {
   write(ui + '/keys.ts', 'export const KEYMAP = [' + binding + ', ' + binding + '] as const;');
   write(ui + '/Cast.tsx', "export const Cast = () => 'In this prototype';");
   write(ui + '/Overview.tsx', "export const Overview = () => '" + 'x'.repeat(400000) + "';");
+  write('src/components/gameHome.tsx', 'export const stale = true;');
+  write('src/components/other.ts', "export { stale } from './gameHome';");
   write(ui + '/card.css', '.card { color: #fed; font-size: 13px; }\n' + '/* row */\n'.repeat(400));
   appendFileSync(join(root, ui, 'tokens.css'), '\n/* drift */\n');
   appendFileSync(join(root, ui, 'tokens.ts'), '\n/* drift */\n');
@@ -59,12 +62,12 @@ try {
   write(lib + '/server/read.ts', "import '../types';");
   const errors = exercise(1, 'seeded violations');
   for (const rule of ['boundaries', 'cycles', 'hygiene', 'size', 'tokens', 'token-drift', 'type-floor',
-    'narration', 'keymap', 'strict', 'bundle']) {
+    'narration', 'keymap', 'strict', 'bundle', 'reachability']) {
     assert.ok(errors.includes('[' + rule + ']'), 'Undetected rule ' + rule);
   }
   for (const detail of ['shared -> server', 'explicit any', 'double assertion', 'JSON.parse', 'raw keydown',
     'swallowed catch', 'swallowed rejection', '401/400 LOC', 'duplicate cast/enter', 'Overview JS',
-    'TS2322', 'TS2375', 'TS1484', 'TS1294', 'TS7006']) {
+    'TS2322', 'TS2375', 'TS1484', 'TS1294', 'TS7006', 'retired file', 'retired reference', 'Cast JS']) {
     assert.ok(errors.includes(detail), 'Undetected seed ' + detail);
   }
 } finally {

@@ -2,11 +2,12 @@ import { posix } from 'node:path';
 import ts from 'typescript';
 
 export const ui = 'src/components/layout-lab/game/blueprint';
+export const operations = 'src/components/layout-lab/game/operations';
 export const lib = 'src/lib/games/blueprint';
 export const api = 'src/app/api/games/blueprint';
 
 function layer(file) {
-  if (file.startsWith(ui + '/')) return 'view';
+  if (file.startsWith(ui + '/') || file.startsWith(operations + '/')) return 'view';
   if (file.startsWith(api + '/')) return 'api';
   if (file.startsWith(lib + '/server/')) return 'server';
   if (file.startsWith(lib + '/')) return 'shared';
@@ -16,17 +17,26 @@ function layer(file) {
 // are public entry points. Tests and other Cockpit rooms are not dependency roots.
 const host = {
   view: [
-    /^react(?:-dom|-window)?(?:\/|$)/, /^lucide-react$/,
+    /^react(?:-dom|-window)?(?:\/|$)/, /^(lucide-react|markdown-to-jsx)$/,
     /^src\/components\/(?:layout-lab\/)?ui(?:\/|$)/,
-    /^src\/components\/layout-lab\/(?:theme|game\/voice\/voiceRoomParam)$/,
+    /^src\/components\/layout-lab\/(?:theme|statusLanguage|canonStore|labArtifactCache|hooks\/useStepJudgeVerdicts)$/,
+    /^src\/components\/layout-lab\/game\/(?:voice\/voiceRoomParam|cockpit\/cockpitData)$/,
+    /^src\/components\/(?:modules\/shared\/InlineErrorRetry|layout-lab\/steps\/shared\/DataTable)$/,
+    /^src\/lib\/games\/(?:runners\/runnerTypes|godot\/buildHealthTypes)$/,
+    /^src\/lib\/(?:status-token|constants)$/, /^src\/hooks\/useSuspend$/, /^zod$/,
     /^src\/(?:hooks\/useHotkey|stores\/activeGameStore)$/,
+    /^src\/lib\/(?:api-utils|status\/readiness|shell\/labRoute|catalog\/canon\/profiles)$/,
     /^src\/lib\/games\/(?:types|scope|rooms|registry)$/,
   ],
   api: [/^next\/server$/, /^src\/lib\/api-(?:utils|auth)$/],
   server: [
     /^node:/, /^(?:better-sqlite3|sharp|zod)$/,
-    /^src\/lib\/games\/(?:laneJson|intake\/files|gtai-quest\/(?:campaignBaseline|loadContext|types)|story\/campaignMap|art\/readArtRounds|registry|types)$/,
+    /^src\/lib\/games\/(?:laneJson|intake\/files|gtai-quest\/(?:campaignBaseline|loadContext|types)|story\/campaignMap|art\/(?:readArtRounds|artConfig)|registry|types|scope)$/,
     /^src\/lib\/catalog\/(?:seed|types|pipelines\/contracts\/contracts(?:Read|Snapshot|Parse))$/,
+    /^src\/lib\/catalog\/(?:acceptance\/(?:judgeBridge|ueStaticCheckers)|pipeline-registry|sections|pipelines\/registry\.generated)$/,
+    /^src\/lib\/(?:catalog|pipeline-artifacts|feature-matrix)-db$/,
+    /^src\/lib\/craft\/(?:craft-verdicts-db|craftCell)$/,
+    /^src\/lib\/status\/(?:judge-verdicts-db|statusModel|statusReads|readiness)$/,
     /^src\/lib\/voice\/(?:types|voice-db|castingDb|castingView|design|conn|lineQueue)$/,
     /^src\/lib\/visual-gen\/generated-(?:assets|icons)$/,
   ],
