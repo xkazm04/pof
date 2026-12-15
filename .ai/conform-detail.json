@@ -15157,37 +15157,57 @@
       "context": "combat-damage-pipeline",
       "subject": "module-design",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-10-24",
-      "evaluatedTs": "2026-10-24T02:12:02.521Z",
+      "state": "conformant",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T22:59:48.746Z",
+      "worker": "81fa6ffb-bb0d-4f6c-93d3-b26a5e6f4f49",
       "techniques": [
-        {
-          "technique": "module-depth",
-          "verdict": "deviation",
-          "evidence": "src/components/modules/core-engine/sub_combat/polish/combat-feel-export.ts:5 Information leakage: one decision (the property vocabulary) is kept in two hand-maintained encodings, and the stated interface no longer matches what the emitter does."
-        },
         {
           "technique": "io-free-core",
           "verdict": "conformant",
-          "evidence": "src/components/modules/core-engine/sub_combat/polish/combat-feel-export.ts:8 The emitter is a pure values-to-text function. Execution happens at the edge."
+          "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:15 The schedule is a pure transition over cooldown state. React components call it through useMemo, and tests call it directly."
         },
         {
-          "technique": "emitted-code-names-from-a-root",
-          "verdict": "not-applicable",
-          "evidence": "src/components/modules/core-engine/sub_combat/polish/combat-feel-export.ts:11 The output is a standalone script that imports its own root rather than code spliced into a caller's scope."
+          "technique": "seams-and-adapters",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:24 The ability table is a substitutable input that defaults to COMBO_ABILITY_MAP, so a test can pass its own table without mocking a module."
         },
         {
           "technique": "locality-and-leverage",
           "verdict": "conformant",
-          "evidence": "src/components/modules/core-engine/sub_combat/combos/helpers.ts:6 Combo stats come from the one schedule (scheduleCombo) and are not recomputed."
+          "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:8 Damage goes through computeHit from canon-kernel, so the damage decision is kept in one place. helpers.ts computeComboStats also delegates to scheduleCombo instead of re-deriving the stats."
+        },
+        {
+          "technique": "module-depth",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:131 A two-argument interface hides the cooldown wait, the opener rule, canon damage and the loop state. The design.tsx re-export shim is thin but adds no new names."
+        },
+        {
+          "technique": "declarative-or-sequential",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:108 This is a state machine (readyAt and t), and it produces several outputs (casts, loopEnds, states) in one pass, so it is correctly written as a sequential loop over explicit state rather than a pipeline."
+        },
+        {
+          "technique": "value-before-the-sink",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/sub_combat/polish/combat-feel-export.ts:22 The generated script is returned as a value, not written to a sink, and src/__tests__/lib/combat-feel-export.test.ts asserts it."
+        },
+        {
+          "technique": "emitted-code-names-from-a-root",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_combat/polish/combat-feel-export.ts:25 The emitter produces a standalone Python script that is not spliced into a caller's scope, and every name in it already resolves from the `unreal` root."
+        },
+        {
+          "technique": "concurrency-at-the-edge",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:96 The core is synchronous, with no async or offloaded flow control to judge."
+        },
+        {
+          "technique": "host-primitive-facade",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_combat/combos/index.tsx:1 The code runs only in the browser and spawns no work, so there is no second host to abstract over."
         }
-      ],
-      "withdrawn": {
-        "worker": "2c5cd3ce-4a68-4d3c-8a75-c26a450fb35b",
-        "state": "deviation",
-        "at": "2026-10-24T02:14:56.341720+00:00",
-        "reason": "reviewer (sonnet): The deviation rests on GA_MeleeAttack.h:131 and a C++ HitStopDuration default of 0.08, but no GA_MeleeAttack.h exists anywhere in the kiro tree, so the claimed drift against the header cannot be confirmed."
-      }
+      ]
     },
     "6f37d3d5-8476-45cf-8598-a7a900cfe93c/mesh-finishing-for-engine-readiness": {
       "context": "visual-gen-mesh",
@@ -27892,6 +27912,99 @@
           "technique": "absent-status-passthrough",
           "verdict": "conformant",
           "evidence": "src/types/game-director.ts:314 An absent basis resolves to a distinct 'unattributed' member, never to observer. Session source also defaults to the understating 'simulated' (line 114)."
+        }
+      ]
+    },
+    "c7fb4de3-6779-431b-9860-639fef9f98ea/module-design": {
+      "context": "progression-rewards-internals",
+      "subject": "module-design",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T22:59:48.746Z",
+      "worker": "81fa6ffb-bb0d-4f6c-93d3-b26a5e6f4f49",
+      "techniques": [
+        {
+          "technique": "locality-and-leverage",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/core-engine/sub_progression/_internals/EncounterTTKSimulator/helpers.ts:41 The mitigation decision is restated outside canon-kernel.ts (lines 14 and 118, armourReduction) with a different formula, so a canon change will not reach this simulator."
+        },
+        {
+          "technique": "io-free-core",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/sub_progression/_internals/EncounterTTKSimulator/helpers.ts:10 Value in, value out, no IO. The verdict branches are reachable from tests (encounterHealthyRange.test.tsx)."
+        },
+        {
+          "technique": "value-before-the-sink",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/sub_progression/_internals/XpTableGenerator/helpers.ts:45 The CSV rows, including quote escaping, are returned as a string. The download sink stays in the caller."
+        },
+        {
+          "technique": "seams-and-adapters",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/sub_progression/_internals/XpTableGenerator/helpers.ts:18 The reward schedule is an injectable parameter with a production default."
+        }
+      ]
+    },
+    "8234e336-4af3-4c49-9e31-9740282bdde2/module-design": {
+      "context": "code-quality-evaluation",
+      "subject": "module-design",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T22:59:48.746Z",
+      "worker": "81fa6ffb-bb0d-4f6c-93d3-b26a5e6f4f49",
+      "techniques": [
+        {
+          "technique": "io-free-core",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/evaluator/DeepEvalResults/useDeepEvalResults.ts:200 The precondition holds: tests need at least two doubles (vi.mock useModuleCLI plus a globalThis.fetch router in useDeepEvalResults-git-attribution.test.tsx:60) to reach a decision that could be a pure function of evalResult."
+        },
+        {
+          "technique": "value-before-the-sink",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/evaluator/JudgeVerdictsView/verdictRollup.ts:9 The verdict totals and grouping are extracted from render into pure functions, and verdictRollup.noStanding.test.tsx tests them."
+        },
+        {
+          "technique": "locality-and-leverage",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/evaluator/JudgeVerdictsView/verdictRollup.ts:63 The totals are derived from the same isStanding set that acceptance uses (imported from lib/judge/verdictStanding), rather than from a second definition of what counts."
+        }
+      ]
+    },
+    "074a6d1f-3e33-45a5-8144-5ef2af335d36/module-design": {
+      "context": "loot-affix-core",
+      "subject": "module-design",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T22:59:48.746Z",
+      "worker": "81fa6ffb-bb0d-4f6c-93d3-b26a5e6f4f49",
+      "techniques": [
+        {
+          "technique": "module-depth",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/core-engine/sub_loot/affix/useLootTableImport.ts:7 This is a shallow module divided by when it runs rather than by what it must know. Its interface (8 setters) is about as large as its body, and the pure core it wraps already exists as parseUE5LootTable."
+        },
+        {
+          "technique": "io-free-core",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/sub_loot/_shared/math.ts:79 Deterministic Hamilton apportionment with no RNG or IO, tested in lootMath.test.ts."
+        },
+        {
+          "technique": "declarative-or-sequential",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/sub_loot/_shared/math.ts:20 The slice-and-dice treemap layout carries explicit running state (x, y, remaining, orientation), so a loop is the right form."
+        },
+        {
+          "technique": "value-before-the-sink",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/sub_loot/_shared/codegen.ts:135 The C++ and JSON code generators return strings, and the re-export panel is the sink."
+        },
+        {
+          "technique": "seams-and-adapters",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/sub_loot/_shared/codegen.ts:70 Parsing is separated from the FileReader edge, and lootTableImport.test.ts tests it directly."
         }
       ]
     }

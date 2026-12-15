@@ -1,0 +1,273 @@
+{
+ "schema": "conform-run/1",
+ "worker": "81fa6ffb-bb0d-4f6c-93d3-b26a5e6f4f49",
+ "subject": "module-design",
+ "evaluatedAt": "2026-12-15T22:59:48.746880+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "combat-damage-pipeline",
+   "subject": "module-design",
+   "bundle": "software-engineering",
+   "state": "conformant",
+   "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:15 The combo timing and DPS model is one pure module. It routes damage through the canon kernel instead of restating a formula, and the UI only renders it, so the decisions can be tested without React (combo-schedule.test.ts, combo-sustained-convergence.test.ts).",
+   "techniques": [
+    {
+     "technique": "io-free-core",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:15 The schedule is a pure transition over cooldown state. React components call it through useMemo, and tests call it directly."
+    },
+    {
+     "technique": "seams-and-adapters",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:24 The ability table is a substitutable input that defaults to COMBO_ABILITY_MAP, so a test can pass its own table without mocking a module."
+    },
+    {
+     "technique": "locality-and-leverage",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:8 Damage goes through computeHit from canon-kernel, so the damage decision is kept in one place. helpers.ts computeComboStats also delegates to scheduleCombo instead of re-deriving the stats."
+    },
+    {
+     "technique": "module-depth",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:131 A two-argument interface hides the cooldown wait, the opener rule, canon damage and the loop state. The design.tsx re-export shim is thin but adds no new names."
+    },
+    {
+     "technique": "declarative-or-sequential",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:108 This is a state machine (readyAt and t), and it produces several outputs (casts, loopEnds, states) in one pass, so it is correctly written as a sequential loop over explicit state rather than a pipeline."
+    },
+    {
+     "technique": "value-before-the-sink",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_combat/polish/combat-feel-export.ts:22 The generated script is returned as a value, not written to a sink, and src/__tests__/lib/combat-feel-export.test.ts asserts it."
+    },
+    {
+     "technique": "emitted-code-names-from-a-root",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_combat/polish/combat-feel-export.ts:25 The emitter produces a standalone Python script that is not spliced into a caller's scope, and every name in it already resolves from the `unreal` root."
+    },
+    {
+     "technique": "concurrency-at-the-edge",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:96 The core is synchronous, with no async or offloaded flow control to judge."
+    },
+    {
+     "technique": "host-primitive-facade",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/core-engine/sub_combat/combos/index.tsx:1 The code runs only in the browser and spawns no work, so there is no second host to abstract over."
+    }
+   ]
+  },
+  {
+   "context": "gdd-compliance",
+   "subject": "module-design",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/modules/evaluator/GDDComplianceView/helpers.ts:4 helpers.ts is a pure pass-through: it adds a name, scoreColor, and forwards to scoreBandToken(score).color for two callers, so the score-band colour now has two names to learn and keep in step.",
+   "techniques": [
+    {
+     "technique": "module-depth",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/helpers.ts:4 The body is `return scoreBandToken(score).color;`, which matches the golden path's classic shallow pass-through. The cost is small but real."
+    },
+    {
+     "technique": "locality-and-leverage",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/index.tsx:16 The local ScoreRing duplicate was retired in favour of the shared ui/ScoreRing, so the band ladder lives in one place."
+    },
+    {
+     "technique": "value-before-the-sink",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/EvidenceStrip.tsx:14 The branching freshness text is a returned value rather than inline JSX, and gdd-compliance-freshness.test.tsx covers it."
+    },
+    {
+     "technique": "seams-and-adapters",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/index.tsx:29 Audit logic and IO sit behind the store boundary, and the view consumes actions. The store has its own tests (gddComplianceStore*.test.ts)."
+    }
+   ]
+  },
+  {
+   "context": "progression-rewards-internals",
+   "subject": "module-design",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/modules/core-engine/sub_progression/_internals/EncounterTTKSimulator/helpers.ts:41 The TTK simulator restates armour mitigation as armor/(armor+100), while src/lib/combat/canon-kernel.ts declares itself the ONE authority and uses armour/(armour + 5\u00d7rawPhysHit). One decision is encoded twice and has already diverged, so the simulator's balance verdicts are computed on a different model than combat.",
+   "techniques": [
+    {
+     "technique": "locality-and-leverage",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/core-engine/sub_progression/_internals/EncounterTTKSimulator/helpers.ts:41 The mitigation decision is restated outside canon-kernel.ts (lines 14 and 118, armourReduction) with a different formula, so a canon change will not reach this simulator."
+    },
+    {
+     "technique": "io-free-core",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_progression/_internals/EncounterTTKSimulator/helpers.ts:10 Value in, value out, no IO. The verdict branches are reachable from tests (encounterHealthyRange.test.tsx)."
+    },
+    {
+     "technique": "value-before-the-sink",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_progression/_internals/XpTableGenerator/helpers.ts:45 The CSV rows, including quote escaping, are returned as a string. The download sink stays in the caller."
+    },
+    {
+     "technique": "seams-and-adapters",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_progression/_internals/XpTableGenerator/helpers.ts:18 The reward schedule is an injectable parameter with a production default."
+    }
+   ]
+  },
+  {
+   "context": "code-quality-evaluation",
+   "subject": "module-design",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/modules/evaluator/DeepEvalResults/useDeepEvalResults.ts:200 Several decisions live inside the 422-line hook's async apply callback, interleaved with store writes and POSTs: baseline merge, auto-expand on critical/high findings, and which new files get git attribution. The helper that could carry them (foldSingleModule) is not exported. As a result the tests must stub globalThis.fetch with a URL router and mock useModuleCLI to reach any one of them.",
+   "techniques": [
+    {
+     "technique": "io-free-core",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/evaluator/DeepEvalResults/useDeepEvalResults.ts:200 The precondition holds: tests need at least two doubles (vi.mock useModuleCLI plus a globalThis.fetch router in useDeepEvalResults-git-attribution.test.tsx:60) to reach a decision that could be a pure function of evalResult."
+    },
+    {
+     "technique": "value-before-the-sink",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/JudgeVerdictsView/verdictRollup.ts:9 The verdict totals and grouping are extracted from render into pure functions, and verdictRollup.noStanding.test.tsx tests them."
+    },
+    {
+     "technique": "locality-and-leverage",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/JudgeVerdictsView/verdictRollup.ts:63 The totals are derived from the same isStanding set that acceptance uses (imported from lib/judge/verdictStanding), rather than from a second definition of what counts."
+    }
+   ]
+  },
+  {
+   "context": "loot-affix-core",
+   "subject": "module-design",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/modules/core-engine/sub_loot/affix/useLootTableImport.ts:7 The import hook's interface is eight of the editor's own state setters, from its single caller (LootTableEditor.tsx:157). The editor's whole state shape leaks into the hook, and the import outcome (entries, nothing-weight, warning text) is not a returned value, so any change to editor state is an edit in two files.",
+   "techniques": [
+    {
+     "technique": "module-depth",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/core-engine/sub_loot/affix/useLootTableImport.ts:7 This is a shallow module divided by when it runs rather than by what it must know. Its interface (8 setters) is about as large as its body, and the pure core it wraps already exists as parseUE5LootTable."
+    },
+    {
+     "technique": "io-free-core",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_loot/_shared/math.ts:79 Deterministic Hamilton apportionment with no RNG or IO, tested in lootMath.test.ts."
+    },
+    {
+     "technique": "declarative-or-sequential",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_loot/_shared/math.ts:20 The slice-and-dice treemap layout carries explicit running state (x, y, remaining, orientation), so a loop is the right form."
+    },
+    {
+     "technique": "value-before-the-sink",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_loot/_shared/codegen.ts:135 The C++ and JSON code generators return strings, and the re-export panel is the sink."
+    },
+    {
+     "technique": "seams-and-adapters",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_loot/_shared/codegen.ts:70 Parsing is separated from the FileReader edge, and lootTableImport.test.ts tests it directly."
+    }
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-12-15T22:59:48.746880+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "module-design"
+   ],
+   "techniques": [
+    "concurrency-at-the-edge",
+    "declarative-or-sequential",
+    "emitted-code-names-from-a-root",
+    "host-primitive-facade",
+    "io-free-core",
+    "locality-and-leverage",
+    "module-depth",
+    "seams-and-adapters",
+    "value-before-the-sink"
+   ],
+   "deviations": 0,
+   "context": "combat-damage-pipeline",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-12-15T22:59:48.746880+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "module-design"
+   ],
+   "techniques": [
+    "locality-and-leverage",
+    "module-depth",
+    "seams-and-adapters",
+    "value-before-the-sink"
+   ],
+   "deviations": 1,
+   "context": "gdd-compliance",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-12-15T22:59:48.746880+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "module-design"
+   ],
+   "techniques": [
+    "io-free-core",
+    "locality-and-leverage",
+    "seams-and-adapters",
+    "value-before-the-sink"
+   ],
+   "deviations": 1,
+   "context": "progression-rewards-internals",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-12-15T22:59:48.746880+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "module-design"
+   ],
+   "techniques": [
+    "io-free-core",
+    "locality-and-leverage",
+    "value-before-the-sink"
+   ],
+   "deviations": 1,
+   "context": "code-quality-evaluation",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-12-15T22:59:48.746880+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "module-design"
+   ],
+   "techniques": [
+    "declarative-or-sequential",
+    "io-free-core",
+    "module-depth",
+    "seams-and-adapters",
+    "value-before-the-sink"
+   ],
+   "deviations": 1,
+   "context": "loot-affix-core",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

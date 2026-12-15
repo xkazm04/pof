@@ -11661,7 +11661,11 @@
           "revision": 18,
           "changedAt": "2026-10-14",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/modules/evaluator/DeepEvalResults/useDeepEvalResults.ts:200 Several decisions live inside the 422-line hook's async apply callback, interleaved with store writes and POSTs: baseline merge, auto-expand on critical/high findings, and which new files get git attribution. The helper that could carry them (foldSingleModule) is not exported. As a result the tests must stub globalThis.fetch with a URL router and mock useModuleCLI to reach any one of them.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:94aa8f425b49ea54",
+          "evaluatedRevision": 19
         },
         {
           "subject": "llm-dialogue-quality-control",
@@ -11883,7 +11887,11 @@
           "revision": 18,
           "changedAt": "2026-10-14",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "conformant",
+          "evidence": "src/components/modules/core-engine/sub_combat/combos/schedule.ts:15 The combo timing and DPS model is one pure module. It routes damage through the canon kernel instead of restating a formula, and the UI only renders it, so the decisions can be tested without React (combo-schedule.test.ts, combo-sustained-convergence.test.ts).",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:94aa8f425b49ea54",
+          "evaluatedRevision": 19
         },
         {
           "subject": "voice-io",
@@ -19146,7 +19154,11 @@
           "revision": 18,
           "changedAt": "2026-10-14",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/modules/core-engine/sub_loot/affix/useLootTableImport.ts:7 The import hook's interface is eight of the editor's own state setters, from its single caller (LootTableEditor.tsx:157). The editor's whole state shape leaks into the hook, and the import outcome (entries, nothing-weight, warning text) is not a returned value, so any change to editor state is an edit in two files.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:94aa8f425b49ea54",
+          "evaluatedRevision": 19
         },
         {
           "subject": "quality-gates",
@@ -22737,7 +22749,11 @@
           "revision": 18,
           "changedAt": "2026-10-14",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/modules/core-engine/sub_progression/_internals/EncounterTTKSimulator/helpers.ts:41 The TTK simulator restates armour mitigation as armor/(armor+100), while src/lib/combat/canon-kernel.ts declares itself the ONE authority and uses armour/(armour + 5×rawPhysHit). One decision is encoded twice and has already diverged, so the simulator's balance verdicts are computed on a different model than combat.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:94aa8f425b49ea54",
+          "evaluatedRevision": 19
         },
         {
           "subject": "agent-addressable-ui",
