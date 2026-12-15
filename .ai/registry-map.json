@@ -9187,12 +9187,11 @@
           "changedAt": "2026-10-15",
           "confidence": "strong",
           "state": "deviation",
-          "evidence": "src/app/api/pipeline-artifacts/drain/route.ts:59 Overlapping drain requests for the same catalog scope are immediately rejected with a 409 error rather than being enqueued or scheduled through a concurrency coordinator.",
-          "evaluatedAt": "2026-10-13",
-          "evaluatedAgainst": "sha256-b2:3eafb649495c9498",
-          "evaluatedRevision": 26,
-          "revisionsBehind": 2,
-          "stale": true
+          "evidence": "src/app/api/catalog/route.ts:88 The generation callback records the prompt-variant trial as a success when the worker's report has no testResult at all, and ignores the server's own `held` derivation. A worker's undecided or held completion is counted as passed instead of unverified.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:571162970ab74420",
+          "evaluatedRevision": 29,
+          "revisionsBehind": 2
         },
         {
           "subject": "catalog-pipeline-authoring",
@@ -14988,7 +14987,11 @@
           "revision": 28,
           "changedAt": "2026-10-15",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/lib/game-director-db.ts:409 Writers set the playtest-agent session status directly to any value in the vocabulary, whatever the session's current state. A 'complete' or 'failed' session can be moved back to 'playing', because no transition door rejects illegal edges.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:571162970ab74420",
+          "evaluatedRevision": 29
         },
         {
           "subject": "quality-gates",
@@ -25634,8 +25637,7 @@
           "confidence": "probable",
           "state": "deviation",
           "evidence": "src/components/status/ModelsView.tsx:81 Task class routing and judging allocate exclusively between models within the Claude family, preventing independent multi-model panel verification.",
-          "evaluatedAt": "2026-10-13",
-          "stale": true
+          "evaluatedAt": "2026-10-13"
         },
         {
           "subject": "mcp-tools",

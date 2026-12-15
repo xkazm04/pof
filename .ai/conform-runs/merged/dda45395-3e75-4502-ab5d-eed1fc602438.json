@@ -1,0 +1,137 @@
+{
+  "schema": "conform-run/1",
+  "worker": "dda45395-3e75-4502-ab5d-eed1fc602438",
+  "subject": "fleet-orchestration",
+  "evaluatedAt": "2026-12-15T22:50:27.107892+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [
+    {
+      "context": "catalog-pipeline-api",
+      "subject": "fleet-orchestration",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evidence": "src/app/api/catalog/route.ts:88 The generation callback records the prompt-variant trial as a success when the worker's report has no testResult at all, and ignores the server's own `held` derivation. A worker's undecided or held completion is counted as passed instead of unverified.",
+      "techniques": [
+        {
+          "technique": "completion-claim-verification",
+          "verdict": "deviation",
+          "evidence": "src/app/api/catalog/route.ts:88 The lifecycle write follows the standard: route.ts:39 says a session-reported testResult never writes verified, and step-submit has the server grade with its own Checker. The A/B outcome, though, comes from the worker's own report, and when the report is missing it defaults to pass, so the undecidable case becomes passed, never UNVERIFIED."
+        },
+        {
+          "technique": "brief-carries-the-session",
+          "verdict": "conformant",
+          "evidence": "src/app/api/catalog/step-recipe/route.ts:12 The dispatched session's brief restates the canon, the view, the acceptance contract and the asset targets rather than assuming the worker inherits them."
+        },
+        {
+          "technique": "parallel-dispatch",
+          "verdict": "conformant",
+          "evidence": "src/app/api/pipeline-artifacts/drain/route.ts:101 Write scopes are leased per entity (all-or-nothing for a batch), and an overlap is detected and named rather than absorbed. The units here are UE test-gate drains, not agent sessions, so the slot-queue clause does not really apply. The always-on worker picks up work that was refused."
+        },
+        {
+          "technique": "absent-status-passthrough",
+          "verdict": "conformant",
+          "evidence": "src/app/api/pipeline-artifacts/changes/route.ts:30 A prior verdict the store did not record is reported as absent or unknown, and nothing substitutes a value for it."
+        }
+      ]
+    },
+    {
+      "context": "game-director-system",
+      "subject": "fleet-orchestration",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evidence": "src/lib/game-director-db.ts:409 Writers set the playtest-agent session status directly to any value in the vocabulary, whatever the session's current state. A 'complete' or 'failed' session can be moved back to 'playing', because no transition door rejects illegal edges.",
+      "techniques": [
+        {
+          "technique": "session-registry",
+          "verdict": "deviation",
+          "evidence": "src/lib/game-director-db.ts:409 The vocabulary is closed (isPlaytestStatus plus a CHECK constraint), but transitions are not validated against the current state. The update-status route calls this directly."
+        },
+        {
+          "technique": "lifecycle-signals",
+          "verdict": "deviation",
+          "evidence": "src/types/game-director.ts:8 Transitions come only from self-report (the simulator or the external writer API). I found no staleness sweep and no lost state, so a harness that dies mid-play leaves the session in 'playing' forever."
+        },
+        {
+          "technique": "durable-fleet-state",
+          "verdict": "conformant",
+          "evidence": "src/lib/game-director-db.ts:169 Session state lives in SQLite, not process memory."
+        },
+        {
+          "technique": "absent-status-passthrough",
+          "verdict": "conformant",
+          "evidence": "src/types/game-director.ts:314 An absent basis resolves to a distinct 'unattributed' member, never to observer. Session source also defaults to the understating 'simulated' (line 114)."
+        }
+      ]
+    }
+  ],
+  "declined": [
+    {
+      "subject": "fleet-orchestration",
+      "context": "catalog-pipeline-state",
+      "reason": "the seat returned unknown"
+    },
+    {
+      "subject": "fleet-orchestration",
+      "context": "catalog-browser-ui",
+      "reason": "the seat returned unknown"
+    },
+    {
+      "subject": "fleet-orchestration",
+      "context": "status-health-dashboard",
+      "reason": "withdrawn after review: reviewer (sonnet): The producer and judge pairing is set in src/lib/model-policy.ts and scripts/judge-run.ts, which this display-only context's file list does not include, and the anchor's 'Sonnet fleet' review comment is stale because both files now judge with Opus/high (the same-family point itself holds, but it bel"
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-12-15T22:50:27.107892+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "fleet-orchestration"
+      ],
+      "techniques": [
+        "absent-status-passthrough",
+        "brief-carries-the-session",
+        "completion-claim-verification",
+        "parallel-dispatch"
+      ],
+      "deviations": 1,
+      "context": "catalog-pipeline-api",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-12-15T22:50:27.107892+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "fleet-orchestration"
+      ],
+      "techniques": [
+        "absent-status-passthrough",
+        "completion-claim-verification",
+        "heterogeneous-model-panels"
+      ],
+      "deviations": 1,
+      "context": "status-health-dashboard",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-12-15T22:50:27.107892+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "fleet-orchestration"
+      ],
+      "techniques": [
+        "absent-status-passthrough",
+        "durable-fleet-state",
+        "lifecycle-signals",
+        "session-registry"
+      ],
+      "deviations": 1,
+      "context": "game-director-system",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}

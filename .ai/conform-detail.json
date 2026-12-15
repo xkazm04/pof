@@ -3766,29 +3766,50 @@
       "subject": "fleet-orchestration",
       "bundle": "software-engineering",
       "state": "deviation",
-      "evaluatedAt": "2026-10-13",
-      "evaluatedTs": "2026-10-13T22:14:46.342Z",
-      "worker": "32143763-4e51-4c1d-8c26-ac75b9cf8dcf",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T22:50:27.107Z",
+      "worker": "dda45395-3e75-4502-ab5d-eed1fc602438",
       "techniques": [
         {
-          "technique": "parallel-dispatch",
+          "technique": "completion-claim-verification",
           "verdict": "deviation",
-          "evidence": "src/app/api/pipeline-artifacts/drain/route.ts:59 Pipeline drain requests fail immediately upon collision with a 409 status code rather than using a dispatch queue or worker lane admission control."
+          "evidence": "src/app/api/catalog/route.ts:88 The lifecycle write follows the standard: route.ts:39 says a session-reported testResult never writes verified, and step-submit has the server grade with its own Checker. The A/B outcome, though, comes from the worker's own report, and when the report is missing it defaults to pass, so the undecidable case becomes passed, never UNVERIFIED."
+        },
+        {
+          "technique": "brief-carries-the-session",
+          "verdict": "conformant",
+          "evidence": "src/app/api/catalog/step-recipe/route.ts:12 The dispatched session's brief restates the canon, the view, the acceptance contract and the asset targets rather than assuming the worker inherits them."
+        },
+        {
+          "technique": "parallel-dispatch",
+          "verdict": "conformant",
+          "evidence": "src/app/api/pipeline-artifacts/drain/route.ts:101 Write scopes are leased per entity (all-or-nothing for a batch), and an overlap is detected and named rather than absorbed. The units here are UE test-gate drains, not agent sessions, so the slot-queue clause does not really apply. The always-on worker picks up work that was refused."
+        },
+        {
+          "technique": "absent-status-passthrough",
+          "verdict": "conformant",
+          "evidence": "src/app/api/pipeline-artifacts/changes/route.ts:30 A prior verdict the store did not record is reported as absent or unknown, and nothing substitutes a value for it."
         },
         {
           "technique": "substrate-reconciliation",
           "verdict": "deviation",
-          "evidence": "src/app/api/pipeline-artifacts/route.ts:137 Entity deletion purges SQLite artifact records but leaves compiled Unreal Engine asset files on disk, failing substrate cleanup."
-        },
-        {
-          "technique": "completion-claim-verification",
-          "verdict": "conformant",
-          "evidence": "src/app/api/pipeline-artifacts/route.ts:41 Strictly discards the client-reported pass/fail status and re-evaluates the submitted artifact data using the server-side Checker."
+          "evidence": "src/app/api/pipeline-artifacts/route.ts:137 Entity deletion purges SQLite artifact records but leaves compiled Unreal Engine asset files on disk, failing substrate cleanup.",
+          "carriedFrom": "2026-10-13"
         },
         {
           "technique": "result-harvest",
           "verdict": "conformant",
-          "evidence": "src/app/api/pipeline-artifacts/drain/route.ts:73 Explicitly aggregates all step artifacts and execution summaries upon batch completion."
+          "evidence": "src/app/api/pipeline-artifacts/drain/route.ts:73 Explicitly aggregates all step artifacts and execution summaries upon batch completion.",
+          "carriedFrom": "2026-10-13"
+        }
+      ],
+      "superseded": [
+        {
+          "state": "deviation",
+          "evidence": "src/app/api/pipeline-artifacts/drain/route.ts:59 Overlapping drain requests for the same catalog scope are immediately rejected with a 409 error rather than being enqueued or scheduled through a concurrency coordinator.",
+          "evaluatedAt": "2026-10-13T22:14:46.342Z",
+          "worker": "32143763-4e51-4c1d-8c26-ac75b9cf8dcf",
+          "reason": "replaced by dda45395-3e75-4502-ab5d-eed1fc602438"
         }
       ]
     },
@@ -3823,23 +3844,23 @@
       "subject": "fleet-orchestration",
       "bundle": "software-engineering",
       "state": "deviation",
-      "evaluatedAt": "2026-10-24",
-      "evaluatedTs": "2026-10-24T02:45:22.614Z",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T22:50:27.107Z",
       "techniques": [
         {
           "technique": "heterogeneous-model-panels",
           "verdict": "deviation",
-          "evidence": "src/lib/status/statusModel.ts:626 The produce-review pair needs a reviewer from another family, fixed by policy. Here a Claude judge alone elevates Claude-produced work to verified. The Qwen VLM tier is a different family but covers only vision."
-        },
-        {
-          "technique": "completion-claim-verification",
-          "verdict": "conformant",
-          "evidence": "src/lib/status/statusModel.ts:602 Only a verdict bound to the current content hash elevates. Undeterminable provenance degrades to not-proven, never to passed."
+          "evidence": "src/components/status/ModelsView.tsx:5 The technique requires the standing producer≠reviewer family constraint to be fixed by policy. Here the policy is Claude-only for every task class, judging included (opus/high)."
         },
         {
           "technique": "absent-status-passthrough",
           "verdict": "conformant",
-          "evidence": "src/lib/status/statusModel.ts:424 An unknown engine stays unknown instead of being defaulted into the trusted bucket."
+          "evidence": "src/lib/status/judge-verdicts-db.ts:40 A missing content binding degrades to unknown provenance, never to 'current'."
+        },
+        {
+          "technique": "completion-claim-verification",
+          "verdict": "conformant",
+          "evidence": "src/lib/status/statusModel.ts:272 A declared gate is not counted as passed; credibility comes only from the gate actually running."
         },
         {
           "technique": "session-registry",
@@ -3861,13 +3882,20 @@
           "evaluatedAt": "2026-10-13T22:14:46.342Z",
           "worker": "32143763-4e51-4c1d-8c26-ac75b9cf8dcf",
           "reason": "replaced by d31aa84c-d922-4b73-baae-43163f865e5f"
+        },
+        {
+          "state": "deviation",
+          "evidence": "src/components/status/ModelsView.tsx:81 Task class routing and judging allocate exclusively between models within the Claude family, preventing independent multi-model panel verification.",
+          "evaluatedAt": "2026-10-13",
+          "worker": null,
+          "reason": "replaced by dda45395-3e75-4502-ab5d-eed1fc602438"
         }
       ],
       "withdrawn": {
-        "worker": "d31aa84c-d922-4b73-baae-43163f865e5f",
+        "worker": "dda45395-3e75-4502-ab5d-eed1fc602438",
         "state": "deviation",
-        "at": "2026-10-24T02:45:40.814215+00:00",
-        "reason": "reviewer (sonnet): statusModel.ts:626 only shows a bound strict judge pass raising a cell to verified. ModelsView.tsx:82 only says the policy table lists Claude models. Nothing I opened shows the content is Claude-produced; the engine names in the file (Leonardo, Code (deterministic)) point to other producers, so the "
+        "at": "2026-12-15T22:51:48.913401+00:00",
+        "reason": "reviewer (sonnet): The producer and judge pairing is set in src/lib/model-policy.ts and scripts/judge-run.ts, which this display-only context's file list does not include, and the anchor's 'Sonnet fleet' review comment is stale because both files now judge with Opus/high (the same-family point itself holds, but it bel"
       }
     },
     "5d7501be-122c-46a1-8d33-a35dc76215b9/agent-cli-transport": {
@@ -27833,6 +27861,37 @@
           "technique": "self-reported-gate-inputs",
           "verdict": "conformant",
           "evidence": "src/app/api/packaging/smoke-test/route.ts:82 The exe that is launched and the row that is judged both come from the server's build-history record. The caller supplies only an id, never a path it wrote itself."
+        }
+      ]
+    },
+    "43c8c748-ad7d-4ec7-866f-6049ed660349/fleet-orchestration": {
+      "context": "game-director-system",
+      "subject": "fleet-orchestration",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T22:50:27.107Z",
+      "worker": "dda45395-3e75-4502-ab5d-eed1fc602438",
+      "techniques": [
+        {
+          "technique": "session-registry",
+          "verdict": "deviation",
+          "evidence": "src/lib/game-director-db.ts:409 The vocabulary is closed (isPlaytestStatus plus a CHECK constraint), but transitions are not validated against the current state. The update-status route calls this directly."
+        },
+        {
+          "technique": "lifecycle-signals",
+          "verdict": "deviation",
+          "evidence": "src/types/game-director.ts:8 Transitions come only from self-report (the simulator or the external writer API). I found no staleness sweep and no lost state, so a harness that dies mid-play leaves the session in 'playing' forever."
+        },
+        {
+          "technique": "durable-fleet-state",
+          "verdict": "conformant",
+          "evidence": "src/lib/game-director-db.ts:169 Session state lives in SQLite, not process memory."
+        },
+        {
+          "technique": "absent-status-passthrough",
+          "verdict": "conformant",
+          "evidence": "src/types/game-director.ts:314 An absent basis resolves to a distinct 'unattributed' member, never to observer. Session source also defaults to the understating 'simulated' (line 114)."
         }
       ]
     }
