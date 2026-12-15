@@ -13,6 +13,8 @@ it is re-seeded from these files idempotently.
 |------|---------------|------------|
 | `pitch.md` | Baseline direction: the owner's fusion of the `gtai-uprising-pitch` contest (A/2 spine, D/2 madness, B/3 and D/1 voice) | the contest verdict + owner notes |
 | `STATE.md` | Retired 2026-12-14: a pointer to where the state is read now (PoF Cockpit, the game repo's `tools/where/where.mjs`); the hand-kept text of 2026-11-01..12 is `history/STATE-2026-11-12.md` | never |
+| `sessions/<date>-<day\|night>.md` | One record per `/gta` session: the plan (written before the work), then what was done, the evidence and the next steps | per session |
+| `pof-gaps.md` | The PoF gaps the game found, one row each with its state | when a gap is found or moves |
 | `art-direction/` | Three 2D/2.5D art directions with design stances, 9 gameplay concepts and 3 Rivet concepts (`index.html` compares them); `LEONARDO-PROMPTS.md` holds the prompts plus camera-pitch tests | concept round, 2026-11-01 |
 | `spike/` | Overnight engine spike: UE 5.8 vs Godot 4 vs Unity 6 on one pistol-duel MVP (`PLAN.md`, `spike.mjs`) | engine decision |
 | `canon.json` | Accepted canon rules, profile `gtai` | the pitch intake, on operator accept |
@@ -28,4 +30,4 @@ verdict. Until then every UE-bound acceptance for a gtai entity is `deferred` wi
 "no engine project bound for game gtai". When the engine project exists, this folder moves to that
 project's repo or is mirrored there.
 
-To continue the campaign in a new session, run **`/gta`** (`.claude/skills/gta/SKILL.md`). It reads `STATE.md`, agrees the day's or night's plan with the owner, and writes the state back.
+To continue the campaign in a new session, run **`/gta`** (`.claude/skills/gta/SKILL.md`). It reads where the game stands (the game repo's `tools/where/where.mjs`, PoF's Cockpit, the last night's `VERDICT.md`), agrees the day's or night's plan with the owner, and writes the session record (`sessions/`) and the PoF gaps (`pof-gaps.md`).

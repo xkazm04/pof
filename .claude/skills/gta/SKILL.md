@@ -1,6 +1,6 @@
 ---
 name: gta
-description: Continue the dual development of the game GTAI: Uprising and the PoF tool that manages it, from wherever the last session ended. Every run reads the current state (games/gtai/STATE.md, the design baseline, the overnight-spike workspace, git, fleet memory, the live PoF game workspace), shows the owner a short state brief, agrees today's or tonight's plan with them (the handshake), then executes it so that every game-development operation goes through a PoF pipeline, and any PoF gap the game exposes becomes PoF work. It ends by writing the new state back. Invoke with /gta, /gta status, /gta night, /gta morning, /gta --quest [act] [goal].
+description: Continue the dual development of the game GTAI: Uprising and the PoF tool that manages it, from wherever the last session ended. Every run reads where the game stands (the game repo's generated WHERE.md and PoF's Cockpit, the last night's VERDICT.md, the design baseline, the newest session record, git, fleet memory), shows the owner a short state brief, agrees today's or tonight's plan with them (the handshake), then executes it so that every game-development operation goes through a PoF pipeline, and any PoF gap the game exposes becomes PoF work. It ends by writing the session record and the PoF gaps back. Invoke with /gta, /gta status, /gta night, /gta morning, /gta --quest [act] [goal].
 ---
 
 # /gta: GTAI: Uprising + PoF, developed together
@@ -8,10 +8,21 @@ description: Continue the dual development of the game GTAI: Uprising and the Po
 > The game is the proof that PoF works. PoF is how the game gets made.
 
 Every session continues the same campaign. Nothing important lives only in a conversation:
-- **`games/gtai/STATE.md`** is the campaign's memory: phase, decisions, next steps, PoF gaps and the session log.
+- **Where the game stands is generated, never kept by hand.** The hand-kept `games/gtai/STATE.md` was retired on
+  2026-12-14 (it is now a pointer; its text up to 2026-11-12 is `games/gtai/history/STATE-2026-11-12.md`). Never
+  write state into it again.
+  - The game repo (`C:\Users\kazda\kiro\gtai`): `node tools/where/where.mjs --stdout` (main and origin, CI on main,
+    the last night and its open calls, the last `VERDICT.md`, the worktrees in flight, the launch flags; without
+    `--stdout` it writes a git-ignored `WHERE.md`).
+  - PoF's Cockpit (`/?g=gtai`, `GET /api/games/gtai/where`) shows the owner the same files.
+- **Decisions:** the game repo's `docs/decisions.md`; the owner's open asks in `../gtai-masters/decisions` (PoF's
+  Decisions room); the owner's answers to a night's calls in `docs/night/<date>/VERDICT.md`.
 - **`games/gtai/pitch.md`** is the design truth: tagged **[owner]**, **[proposal]** and **[open]**, plus the open-decisions table.
+- **`games/gtai/sessions/<date>-<day|night>.md`** is one record per session: the agreed plan first, then what was
+  done, the evidence, what is still open and the next steps. Records are never edited after their session.
+- **`games/gtai/pof-gaps.md`** lists the PoF gaps the game found, one table row each.
 
-This skill reads both at the start and writes STATE.md at the end.
+This skill reads them at the start and writes the session record and the gaps at the end.
 
 ## Modes
 
@@ -30,33 +41,40 @@ Run these and read the results. Do not skip any, and do not trust memory over th
 
 1. `git fetch -q; git status --porcelain | head -40; git log --oneline -15 -- games/gtai src/lib/games .claude/skills/gta`
    - Note foreign WIP. Never sweep it into a commit.
-2. Read `games/gtai/STATE.md` in full. Read `games/gtai/pitch.md` §10 (open decisions).
+2. Where the game stands:
+   - In the game repo: `git -C C:/Users/kazda/kiro/gtai fetch -q`, then `node tools/where/where.mjs --stdout` there.
+     Read the newest `docs/night/<date>/VERDICT.md` it names, and `tail -20 docs/decisions.md`.
+   - In PoF: the newest record in `games/gtai/sessions/`, the open rows of `games/gtai/pof-gaps.md`, and
+     `games/gtai/pitch.md` §10 (open decisions).
 3. `grep -nE "\[(gtai|games)\]" .claude/fleet-memory.md | tail -8`. Follow the DECISION lines; never contradict one silently.
-4. Overnight work. If `C:\Users\kazda\kiro\gtai-spike\spike.json` exists, run `node games/gtai/spike/spike.mjs status`. If `SCOREBOARD.md` exists there, read it.
+4. Unattended work. For a runner root that is still running or has just finished (`C:\Users\kazda\kiro\gtai-<night>`,
+   the night `where.mjs` names), run `node games/gtai/night/night.mjs status --root <root>`. If `SCOREBOARD.md` exists
+   there, read it.
    - When a lane says `LIMIT` or `BLOCKED`, or the billing line says the key was drained, report it plainly.
 5. Live PoF.
-   - Check whether the dev server on :3001 answers: `curl -s -m 5 localhost:3001/api/games/gtai/intake`. Port 3000 is Vibeman, not PoF.
-   - If it is up, report pending intake proposals and whether the pitch is still a placeholder. If it is down, say so. Do not start one unless the plan needs it.
+   - Check whether the dev server on :3001 answers: `curl -s -m 5 localhost:3001/api/games/gtai/where`. Port 3000 is Vibeman, not PoF.
+   - If it is up, report what the Cockpit counts as waiting (open night calls, decisions, art not yet judged). If it is down, say so. Do not start one unless the plan needs it.
 6. `df -h /c`. The drive has hit 0 bytes before.
 
 Then print the **state brief**, at most about 15 lines:
 - the phase and its exit criterion;
-- what changed since the last session entry in STATE.md (commits, overnight results);
+- what changed since the newest session record (commits, the last night and its verdict);
 - the owner decisions that are still open, with the most blocking first;
-- the top 3 next steps from STATE.md;
+- the top 3 next steps, from the newest session record and the last `VERDICT.md`;
 - anything broken.
 
 ## 2. Handshake: agree the plan before working
 
 Use **one** `AskUserQuestion` call, with up to 4 questions:
 - **Session shape:** a day session (interactive, owner in the loop) or a night session (unattended, until a set time).
-- **What to do:** 2 to 4 concrete options built from STATE.md's next steps and the open decisions. Put the recommended option first, marked "(Recommended)". Write the trade-off in each option's description. Use multiSelect when the items can be combined.
+- **What to do:** 2 to 4 concrete options built from the next steps, the last verdict and the open decisions. Put the recommended option first, marked "(Recommended)". Write the trade-off in each option's description. Use multiSelect when the items can be combined.
 - **Owner decisions that block progress.** Ask them directly, as single-select questions with the scouted options; for example camera pitch or art variant.
 
 Rules:
 - The handshake **decides**; it is not ceremony. When the owner answers with a doctrine rather than an option, it outranks the options. Record it.
-- Never ask what STATE.md, pitch.md or the repo already answers.
-- Write the agreed plan into STATE.md's session log **before** starting work (`### <date> <day|night>: plan`). A killed session then loses nothing.
+- Never ask what WHERE.md, a verdict, pitch.md or the repo already answers.
+- Write the agreed plan into a new `games/gtai/sessions/<date>-<day|night>.md` (`## Plan`) **before** starting work;
+  a second session on the same date and kind takes `-2`, `-3`. Commit it. A killed session then loses nothing.
 
 ## 3. Execute: dual development
 
@@ -68,7 +86,7 @@ Rules:
 The owner must be able to open the PoF UI and see the current state of each operation in its pipeline page.
 
 **When PoF cannot do an operation the game needs**, that is the point of the campaign, not an obstacle:
-1. Record it in STATE.md under `## PoF gaps found by the game`: what was needed, what PoF lacked, and its severity.
+1. Add a row to `games/gtai/pof-gaps.md`: when, what was needed, what PoF lacked, its severity and state.
 2. Then do one of two things:
    - **(a)** build the missing PoF capability. Use `/spark` for a feature-sized gap, or a direct fix for a small one.
    - **(b)** do the game step by hand *this once*, and mark the gap `worked around`.
@@ -81,7 +99,7 @@ The owner must be able to open the PoF UI and see the current state of each oper
 |---|---|
 | A design fork with no agreed shape | `/contest` (all CLI providers with remaining usage may be seated for GTAI; fleet DECISION 2026-11-01) |
 | A PoF feature | `/spark` |
-| Engine choice, or other overnight engineering experiments | `games/gtai/spike/spike.mjs` (`init`, `prep`, `preflight`, `run`, `status`, `report`) |
+| Unattended builder lanes (a night, or a day run while the owner is away) | the runner `games/gtai/night/night.mjs` in PoF (`init`, `run`, `status`, `report`, `stop`, `schedule`; its header has every flag), and `tools/night/night.mjs` in the game repo (`setup`, `close`, `verdict`, `clean`; `AGENTS.md` lists them) |
 | Concept art | `POST /api/visual-gen/generate-2d` (Leonardo, or `qwen-image` when Leonardo's API credit is out), or the owner pastes `games/gtai/art-direction/LEONARDO-PROMPTS.md` into Leonardo |
 
 The concept-art row is for concept art only. **Production assets are Blender + code** (fleet DECISION 2026-11-01).
@@ -89,25 +107,32 @@ The concept-art row is for concept art only. **Production assets are Blender + c
 ## Night sessions
 
 A night session is development only. Everything else happens **before the owner leaves**:
-1. Downloads, project bootstrap and toolchain proofs: `spike.mjs prep` or its equivalent.
-2. Preflight must be GO. Check sleep (`powercfg /change standby-timeout-ac 0`), that Unity Hub is running (Unity batchmode takes its licence token from the Hub), and disk.
-3. Billing follows the owner's rule: **drain the Anthropic API key in `.env` first, then the Claude subscription.**
-   - `spike.mjs run` does this by default (`--billing api-first`). It switches every lane when the key is refused or out of credit, and records the switch in `billing.json`.
+1. Lanes: `node tools/night/night.mjs setup --night=<n>` in the game repo (the worktrees, from a base), each lane's
+   brief in the runner root `C:\Users\kazda\kiro\gtai-<n>`, then `node games/gtai/night/night.mjs init --root <root>`.
+2. Preflight must be GO. Check sleep (`powercfg /change standby-timeout-ac 0`) and disk.
+3. Billing follows the owner's rule: **drain the Anthropic API keys in `.env` first, then the Claude subscription.**
+   - `night.mjs run` does this by default (`--billing api-first`). It switches every lane when a key is refused or out of credit, and records the switch in `billing.json`.
    - The key line in `.env` may be spelled `ANTRHOPIC_API_KEY`; both spellings are read.
-4. Launch, confirm the first iteration of every lane started (`spike.mjs status`), and give the owner the exact morning command.
-5. Write the night plan and the launch time into STATE.md.
+4. Launch (`night.mjs run --root <root> --until <hh:mm> --freeze <hh:mm> --report-at <hh:mm>`), confirm the first
+   iteration of every lane started (`night.mjs status --root <root>`), and give the owner the exact morning command.
+5. Write the night plan and the launch time into the session record.
 
 Unattended runs need clear briefs. Each lane brief carries the honesty rules: evidence or it is not done; unmeasured is not zero; never fake a frame. It also says to kill only your own PIDs, and never to touch the PoF repo or the PoF UE project.
 
 ## Morning sessions
 
-1. `node games/gtai/spike/spike.mjs report`, then open `compare.html` and `SCOREBOARD.md`. Read every lane's `REPORT.md` and its top frictions.
-2. **Open the evidence files themselves** (frames, `autoplay.json`, the build exe). Never accept a scorecard on its own word.
-3. The owner plays each build and gives verdicts. Record them in STATE.md and, for design decisions, in pitch.md (move the item from **[open]** to **[owner]**).
-4. Re-plan the day from the results.
+1. The round's end, in the game repo: `node tools/night/night.mjs close --night=<n> --since=<hh:mm>` (waits for every
+   lane's REPORT, then merge, gates, smoke and the owner's page; stops at the first red, `--resume` goes on), unless
+   the night already ran it. `node games/gtai/night/night.mjs report --root <root>` gives the scoreboard and the cost.
+   Read every lane's `REPORT.md` and its top frictions.
+2. **Open the evidence files themselves** (the page's clips and stills, `frames.json`, the build). Never accept a scorecard on its own word.
+3. The owner plays the build and answers the page's calls in PoF's Night room (`/?g=gtai&room=night`). Then
+   `node tools/night/night.mjs verdict --night=<n>` writes `docs/night/<date>/VERDICT.md` in the game repo; commit
+   it there. Design decisions also go into pitch.md (move the item from **[open]** to **[owner]**).
+4. Re-plan the day from the verdict.
 5. **Clean up after every evaluation** (owner rule, 2026-11-03: "Clean artifacts from last session which we won't need to keep files cleaner after each evaluation"). Once the verdicts are taken and the approved branches are merged and pushed:
-   - Archive what is worth keeping. The lanes' `REPORT.md` and `JOURNAL.md` go into the game repo (`docs/day/<date>/<lane>/`, done by the merge), and each runner root's `SCOREBOARD.md` goes to `games/gtai/day/<date>/scoreboards/`.
-   - Delete the merged lane worktrees (`git worktree remove`), plus scratch and trial worktrees and their branches. Delete the finished runner roots (logs, billing).
+   - Archive what is worth keeping. The lanes' `REPORT.md` and `JOURNAL.md` go into the game repo (`docs/night/<date>/<lane>/` or `docs/day/<date>/<lane>/`, done by the merge), and each runner root's `SCOREBOARD.md` goes to `games/gtai/day/<date>/scoreboards/`.
+   - Delete the merged lane worktrees (`tools/night/night.mjs clean --night=<n>`, or `git worktree remove`), plus scratch and trial worktrees and their branches. Delete the finished runner roots (logs, billing).
    - **PoF worktrees:** first unlink the `node_modules` junction with a non-recursive delete of the link itself. A recursive delete through the junction would wipe the main checkout's `node_modules`.
    - In the masters folder, keep every file a `frames.json` names, plus the art sources. Delete the regenerable scratch: raw `.avi` captures (the `.mp4` stays), Godot import files (`.import`, `.ctex`, `.md5`, `.godot`), and unreferenced iteration frames under `<lane>/frames/` and `<lane>/raw*/`. Report the GB freed.
    - Never delete a verdict page or a frames file the owner has not finished judging.
@@ -119,7 +144,7 @@ Unattended runs need clear briefs. Each lane brief carries the honesty rules: ev
 filler.** Every voice line must be funny or move a character or the game forward.
 
 1. **Brief handshake.** One `AskUserQuestion` with up to 4 questions: the act, the owner's goal, constraints,
-   and day or night execution. Never ask what STATE.md or pitch.md answers. The goal and constraints go
+   and day or night execution. Never ask what WHERE.md or pitch.md answers. The goal and constraints go
    into the brief verbatim.
 2. **Council.**
    - `node games/gtai/quest/council.mjs brief --act <act> --goal "<goal>" [--constraints "<text>"]`
@@ -149,7 +174,8 @@ filler.** Every voice line must be funny or move a character or the game forward
      override, which is recorded in `overrides` with the reason. Exit 1 means blocked.
 5. **Execute end to end.**
    - **Character art:** each new character as Trivet top-down cutout parts through the Codex `image_gen`
-     route, following STATE.md's decisions (chroma-green parts sheets, the layout template, flat fills).
+     route, following the art decisions (the game repo's `docs/decisions.md` and the decisions log in
+     `games/gtai/history/STATE-2026-11-12.md`: chroma-green parts sheets, the layout template, flat fills).
    - **Animation:** the cutout rig's procedural motion.
    - **Lines:**
      - Generate wide under rotating constraints (registry `llm-dialogue-quality-control`), with the
@@ -158,7 +184,7 @@ filler.** Every voice line must be funny or move a character or the game forward
        other family and is blind to authorship.
      - Fix every `LINE_NOT_EARNED`. Each line keeps `audio: null` until the voice pass.
    - **Mechanics:** new game mechanics go into the Godot project through the quest runtime (`game/quest/`).
-     A PoF gap goes into STATE.md under "PoF gaps found by the game", or gets built.
+     A PoF gap goes into `games/gtai/pof-gaps.md`, or gets built.
    - **Copy the package** into the Godot project's `quests/<id>/`.
 6. **Verify.**
    - `check` is green, or red with a recorded owner override (the vocabulary and autosave guards cannot be
@@ -167,7 +193,8 @@ filler.** Every voice line must be funny or move a character or the game forward
    - `verdicts/lines.judge.json` is present.
    - A headless Godot run of the quest reaches completion, with a frame as evidence.
    - The `contracts` pipeline in PoF shows the quest's state.
-7. **Wrap.** The normal `/gta` wrap below, plus a ledger line in STATE.md (quest id, act, title, fingerprint).
+7. **Wrap.** The normal `/gta` wrap below, plus the quest in the session record (quest id, act, title, fingerprint).
+   The quest ledger itself is the package folders under `games/gtai/quests/`.
 
 **Every quest report carries a cast register** (owner rule, 2026-11-02): each name with who it is, and a bullet
 timeline of that character's involvement so far, one quest per bullet, in play order. The fuse page renders
@@ -224,23 +251,25 @@ The routes refuse any other caller (403), and `voice.mjs` has no approve, reject
 5. **Claude never approves, casts or exports by itself.** Export (`voice.mjs export --quest <id>`, or the
    room's Export button) runs only when the owner asks; it writes only approved takes into the game, mastered
    to the game's `audio_mix.json` voice target; relay any OFF LEVEL or TREATMENT REFUSED line it prints.
-6. **Wrap.** The normal wrap, plus a voice line in STATE.md: the proven count (before and after), the characters
+6. **Wrap.** The normal wrap, plus a voice line in the session record: the proven count (before and after), the characters
    spent this session (`status` prints the running total), and the voices cast.
 
 ## 4. Wrap: every session, even a short one
 
-1. **STATE.md:**
-   - append the session log entry: done, evidence (commits, files), what is still open;
-   - update `## Now` (phase, next 3 steps), the decisions log and the PoF gaps.
+1. **The session record** (`games/gtai/sessions/<date>-<day|night>.md`, under its plan): what was done, the evidence
+   (commits, files), what is still open, and the next 3 steps. End it with `where.mjs`'s summary line, run after the
+   session's last merge. New PoF gaps and changed gap states go into `games/gtai/pof-gaps.md`; a game decision goes
+   into the game repo's `docs/decisions.md` with the change that took it.
 2. **pitch.md:** any owner decision taken today moves from **[open]**/**[proposal]** to **[owner]**, with the date.
-3. **Commit your own paths only:** `git add <paths>`, then `git commit --only <paths>`. Never push. Never `git add -A` or `.`. After committing, confirm with `git log --oneline -1`.
+3. **Commit your own paths only:** `git add <paths>`, then `git commit --only <paths>`. Never push PoF. Never `git add -A` or `.`. After committing, confirm with `git log --oneline -1`.
+   In the game repo, main is pushed after a verified merge, never forced (the owner's standing permission, 2026-11-02); then watch its CI.
 4. **Fleet memory:** at most 2 lines (a DECISION and/or DELIVERED, tagged `[gtai]`), committed with `git commit --only .claude/fleet-memory.md`. If the file is over 200 entries, run `node scripts/fleet-memory-cap.mjs --prune` and commit both files.
 5. **Auto-memory:** keep `project_gtai_uprising.md` current. It holds the phase, the next step and the blockers.
 6. **End with:** what is done, what is next, and what is waiting on the owner.
 
 ## Repo law that applies here
 - Read `.claude/CLAUDE.md`.
-- Commit on the current branch and never push.
+- Commit on the current branch. Never push PoF; the game repo's main is pushed only after a verified merge.
 - Never `git stash` or `git reset --hard`.
 - Never kill processes by name.
 - Docs stay in sync with structural changes; `docs/architecture/game-workspaces.md` covers games.

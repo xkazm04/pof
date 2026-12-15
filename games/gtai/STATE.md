@@ -14,3 +14,5 @@ Where the game stands is no longer kept by hand. It is read from the files the g
   `docs/night/<date>/VERDICT.md` in the game repo.
 - **Decisions:** the game repo's `docs/decisions.md`; the owner's open asks in `../gtai-masters/decisions` (PoF's
   Decisions room).
+- **Session records and PoF gaps:** `/gta` writes one record per session in [`sessions/`](sessions/README.md) (the
+  plan first, then what was done) and keeps the gaps PoF showed in [`pof-gaps.md`](pof-gaps.md).
