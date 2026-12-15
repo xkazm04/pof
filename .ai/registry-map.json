@@ -10611,7 +10611,11 @@
           "revision": 37,
           "changedAt": "2026-09-29",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_character/simulator/predictive/usePredictiveSweep.ts:5 The panels drive a combat-balance simulation engine (lib/combat/predictive-balance) over game configurations; no agent or model is under evaluation. A case-insensitive grep of the simulator directory found 0 files for judge, rubric, llm, passRate, prompt, claude or anthropic.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:fde9b0a89e3b5c4c",
+          "evaluatedRevision": 42
         }
       ],
       "governance": "governed"
@@ -27917,7 +27921,11 @@
           "revision": 37,
           "changedAt": "2026-09-29",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/lib/visual-gen/tripo-models.ts:28 The recorded adoption decision against smart_low_poly, and the ordering on Qwen's aesthetic score, rest on one generation per class-variant cell (scripts/visual-gen/pof_tripo_smartlowpoly_arena.ts runs each variant once) and a single VLM call, with no declared N, no aggregation rule and no measured noise floor, so the order is a single draw.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:fde9b0a89e3b5c4c",
+          "evaluatedRevision": 42
         },
         {
           "subject": "model-routing",

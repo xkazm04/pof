@@ -1,0 +1,102 @@
+{
+ "schema": "conform-run/1",
+ "worker": "40ffab61-e324-464b-8b5e-ccadbdba6017",
+ "subject": "eval-harness",
+ "evaluatedAt": "2026-12-15T23:05:19.210074+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "visual-gen-3d-model-runners",
+   "subject": "eval-harness",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/lib/visual-gen/tripo-models.ts:28 The recorded adoption decision against smart_low_poly, and the ordering on Qwen's aesthetic score, rest on one generation per class-variant cell (scripts/visual-gen/pof_tripo_smartlowpoly_arena.ts runs each variant once) and a single VLM call, with no declared N, no aggregation rule and no measured noise floor, so the order is a single draw.",
+   "techniques": [
+    {
+     "technique": "reliability-aggregation",
+     "verdict": "deviation",
+     "evidence": "src/lib/visual-gen/tripo-models.ts:25 'Consistent' and 'every time' mean n=1 per cell; no N or aggregation is declared with the result."
+    },
+    {
+     "technique": "resolution-precondition",
+     "verdict": "deviation",
+     "evidence": "src/lib/visual-gen/tripo-models.ts:29 An 'equal-or-worse' ordering on one VLM score per cell is published without checking within-condition noise. The face-budget and component gaps are large, so the decision is probably right, but it was not earned."
+    },
+    {
+     "technique": "assertion-vs-judgment",
+     "verdict": "conformant",
+     "evidence": "src/lib/visual-gen/tripo-runner.ts:154 Deterministic geometry gates run first, and a VLM is used only for the aesthetic remainder."
+    },
+    {
+     "technique": "failure-signatures-beside-the-pass-rate",
+     "verdict": "conformant",
+     "evidence": "src/lib/visual-gen/skintokens-runner.ts:310 A gate failure carries its named failure list, not just a pass bit."
+    }
+   ]
+  },
+  {
+   "context": "character-simulator",
+   "subject": "eval-harness",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/core-engine/sub_character/simulator/predictive/usePredictiveSweep.ts:5 The panels drive a combat-balance simulation engine (lib/combat/predictive-balance) over game configurations; no agent or model is under evaluation. A case-insensitive grep of the simulator directory found 0 files for judge, rubric, llm, passRate, prompt, claude or anthropic.",
+   "techniques": [],
+   "absenceTerms": [
+    "judge",
+    "rubric",
+    "llm",
+    "passRate",
+    "prompt"
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "eval-harness",
+   "context": "catalog-pipeline-state",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "eval-harness",
+   "context": "step-shared-primitives",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "eval-harness",
+   "context": "catalog-browser-ui",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-12-15T23:05:19.210074+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "eval-harness"
+   ],
+   "techniques": [
+    "assertion-vs-judgment",
+    "failure-signatures-beside-the-pass-rate",
+    "reliability-aggregation",
+    "resolution-precondition"
+   ],
+   "deviations": 1,
+   "context": "visual-gen-3d-model-runners",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-12-15T23:05:19.210074+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "eval-harness"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "character-simulator",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

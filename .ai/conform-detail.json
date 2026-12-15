@@ -28007,6 +28007,47 @@
           "evidence": "src/components/modules/core-engine/sub_loot/_shared/codegen.ts:70 Parsing is separated from the FileReader edge, and lootTableImport.test.ts tests it directly."
         }
       ]
+    },
+    "0dd24399-c9cd-4a8a-a4ed-617ad69597a3/eval-harness": {
+      "context": "visual-gen-3d-model-runners",
+      "subject": "eval-harness",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T23:05:19.210Z",
+      "worker": "40ffab61-e324-464b-8b5e-ccadbdba6017",
+      "techniques": [
+        {
+          "technique": "reliability-aggregation",
+          "verdict": "deviation",
+          "evidence": "src/lib/visual-gen/tripo-models.ts:25 'Consistent' and 'every time' mean n=1 per cell; no N or aggregation is declared with the result."
+        },
+        {
+          "technique": "resolution-precondition",
+          "verdict": "deviation",
+          "evidence": "src/lib/visual-gen/tripo-models.ts:29 An 'equal-or-worse' ordering on one VLM score per cell is published without checking within-condition noise. The face-budget and component gaps are large, so the decision is probably right, but it was not earned."
+        },
+        {
+          "technique": "assertion-vs-judgment",
+          "verdict": "conformant",
+          "evidence": "src/lib/visual-gen/tripo-runner.ts:154 Deterministic geometry gates run first, and a VLM is used only for the aesthetic remainder."
+        },
+        {
+          "technique": "failure-signatures-beside-the-pass-rate",
+          "verdict": "conformant",
+          "evidence": "src/lib/visual-gen/skintokens-runner.ts:310 A gate failure carries its named failure list, not just a pass bit."
+        }
+      ]
+    },
+    "078fa4be-c8be-460f-97da-b6230a0612f8/eval-harness": {
+      "context": "character-simulator",
+      "subject": "eval-harness",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T23:05:19.210Z",
+      "worker": "40ffab61-e324-464b-8b5e-ccadbdba6017",
+      "techniques": []
     }
   }
 }
