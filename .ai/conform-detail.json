@@ -27773,6 +27773,37 @@
           "evidence": "src/lib/blender-mcp/mcp-gate.ts:21 The MCP and runner paths project the gate through one shared vocabulary."
         }
       ]
+    },
+    "a2e69711-c5de-469c-8672-5863ff80ba72/test-harness": {
+      "context": "cross-module-features",
+      "subject": "test-harness",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T22:10:03.060Z",
+      "worker": "190531ca-2b9f-45f5-a97b-1eb8c87218e7",
+      "techniques": [
+        {
+          "technique": "unreached-decisions-pin-nothing",
+          "verdict": "deviation",
+          "evidence": "src/__tests__/components/evaluator/EvaluatorModule.tabCoverage.test.tsx:48 This decision can be reached (the module is rendered at line 40), yet the claim rests on a structural pin that does not call itself an interim."
+        },
+        {
+          "technique": "pin-the-call-not-the-name",
+          "verdict": "conformant",
+          "evidence": "src/__tests__/components/evaluator/EvaluatorModule.tabCoverage.test.tsx:32 JSX and JS comments are stripped, and the needle `activeTab === 'id' &&` is a shape only real code produces. The reason for the needle is kept in the asserting file."
+        },
+        {
+          "technique": "derived-selection-must-be-measured",
+          "verdict": "conformant",
+          "evidence": "src/__tests__/components/evaluator/CrossModuleFeatureDashboard.no-hex.test.ts:24 The file list comes from readdir, and the walk sets a floor on how many files it must read, so a walk that finds nothing cannot pass."
+        },
+        {
+          "technique": "negative-control-tests",
+          "verdict": "conformant",
+          "evidence": "src/__tests__/components/evaluator/EvaluatorModule.tabCoverage.test.tsx:60 A seeded pair (one real branch and one commented-out mention) shows the check fails on a gap and that prose cannot satisfy it."
+        }
+      ]
     }
   }
 }

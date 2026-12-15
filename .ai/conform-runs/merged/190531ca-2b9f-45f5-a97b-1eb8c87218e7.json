@@ -1,0 +1,80 @@
+{
+ "schema": "conform-run/1",
+ "worker": "190531ca-2b9f-45f5-a97b-1eb8c87218e7",
+ "subject": "test-harness",
+ "evaluatedAt": "2026-12-15T22:10:03.060775+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "cross-module-features",
+   "subject": "test-harness",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/__tests__/components/evaluator/EvaluatorModule.tabCoverage.test.tsx:48 The test that guards 'every glossary tab has a panel' proves that a content branch is written by matching source text, even though the same file already renders EvaluatorModule and could select each tab and check its panel; the text pin is not labelled as an interim, so a branch that is written but renders nothing or crashes still passes.",
+   "techniques": [
+    {
+     "technique": "unreached-decisions-pin-nothing",
+     "verdict": "deviation",
+     "evidence": "src/__tests__/components/evaluator/EvaluatorModule.tabCoverage.test.tsx:48 This decision can be reached (the module is rendered at line 40), yet the claim rests on a structural pin that does not call itself an interim."
+    },
+    {
+     "technique": "pin-the-call-not-the-name",
+     "verdict": "conformant",
+     "evidence": "src/__tests__/components/evaluator/EvaluatorModule.tabCoverage.test.tsx:32 JSX and JS comments are stripped, and the needle `activeTab === 'id' &&` is a shape only real code produces. The reason for the needle is kept in the asserting file."
+    },
+    {
+     "technique": "derived-selection-must-be-measured",
+     "verdict": "conformant",
+     "evidence": "src/__tests__/components/evaluator/CrossModuleFeatureDashboard.no-hex.test.ts:24 The file list comes from readdir, and the walk sets a floor on how many files it must read, so a walk that finds nothing cannot pass."
+    },
+    {
+     "technique": "negative-control-tests",
+     "verdict": "conformant",
+     "evidence": "src/__tests__/components/evaluator/EvaluatorModule.tabCoverage.test.tsx:60 A seeded pair (one real branch and one commented-out mention) shows the check fails on a gap and that prose cannot satisfy it."
+    }
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "test-harness",
+   "context": "crash-analysis",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "test-harness",
+   "context": "topbar-and-activity",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "test-harness",
+   "context": "harness-autonomy",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "test-harness",
+   "context": "project-exploration-tools",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-12-15T22:10:03.060775+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "test-harness"
+   ],
+   "techniques": [
+    "derived-selection-must-be-measured",
+    "negative-control-tests",
+    "pin-the-call-not-the-name",
+    "unreached-decisions-pin-nothing"
+   ],
+   "deviations": 1,
+   "context": "cross-module-features",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

@@ -13623,7 +13623,11 @@
           "revision": 27,
           "changedAt": "2026-10-23",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/__tests__/components/evaluator/EvaluatorModule.tabCoverage.test.tsx:48 The test that guards 'every glossary tab has a panel' proves that a content branch is written by matching source text, even though the same file already renders EvaluatorModule and could select each tab and check its panel; the text pin is not labelled as an interim, so a branch that is written but renders nothing or crashes still passes.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:eed5647affa1a8bd",
+          "evaluatedRevision": 34
         },
         {
           "subject": "model-composed-workspace",
