@@ -1,0 +1,74 @@
+{
+ "schema": "conform-run/1",
+ "worker": "53fc61a7-e6f7-4952-9de2-bf0f1bbaa231",
+ "subject": "prompt-assembly",
+ "evaluatedAt": "2026-12-15T23:42:02.324252+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "save-system",
+   "subject": "prompt-assembly",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/modules/core-engine/sub_save/schema/SaveHeaderAudit.tsx:74 When the 'as-1' checklist lookup misses, the Create button still sends a CLI task with an empty-string task body. That is the empty render variable-interpolation names as dishonest: it should fail loudly or omit the action. The miss is latent today because module-registry.ts:302 declares as-1 with AS1_SAVE_GAME_PROMPT.",
+   "techniques": [
+    {
+     "technique": "variable-interpolation",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/core-engine/sub_save/schema/SaveHeaderAudit.tsx:74 A missing task text falls back to '' and is still dispatched. The technique allows three outcomes (fail, a declared default, or omit) and names the empty-string render as the dishonest one."
+    },
+    {
+     "technique": "layered-composition",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/sub_save/schema/SaveHeaderAudit.tsx:78 The call site hands a typed SaveAudit to one owned task builder and dispatches through TaskFactory, so buildTaskPrompt composes it. Nothing is concatenated at the call site."
+    },
+    {
+     "technique": "task-envelope",
+     "verdict": "conformant",
+     "evidence": "src/lib/save-schema/header-audit.ts:167 The builder's only caller is this context. The task opens with the ask and a locate pointer (headerPath), with no expertise claim, and ends with a checkable done criterion ('Verify the project compiles.', line 178)."
+    }
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "prompt-assembly",
+   "context": "quality-evaluation-api",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "prompt-assembly",
+   "context": "platform-services-api",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "prompt-assembly",
+   "context": "project-ops-api",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "prompt-assembly",
+   "context": "game-director-system",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-12-15T23:42:02.324252+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "prompt-assembly"
+   ],
+   "techniques": [
+    "layered-composition",
+    "task-envelope",
+    "variable-interpolation"
+   ],
+   "deviations": 1,
+   "context": "save-system",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

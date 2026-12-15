@@ -24733,8 +24733,12 @@
           "revision": 44,
           "changedAt": "2026-10-14",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 3
+          "state": "deviation",
+          "priorNotApplicable": 3,
+          "evidence": "src/components/modules/core-engine/sub_save/schema/SaveHeaderAudit.tsx:74 When the 'as-1' checklist lookup misses, the Create button still sends a CLI task with an empty-string task body. That is the empty render variable-interpolation names as dishonest: it should fail loudly or omit the action. The miss is latent today because module-registry.ts:302 declares as-1 with AS1_SAVE_GAME_PROMPT.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:806973b2fe361d03",
+          "evaluatedRevision": 47
         },
         {
           "subject": "test-harness",

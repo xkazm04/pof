@@ -28200,6 +28200,32 @@
           "evidence": "src/components/modules/core-engine/unique-tabs/useSectionScaffold.ts:32 Dispatching the CLI task, rescanning with force, and re-grading are hidden behind a hook that takes only moduleId."
         }
       ]
+    },
+    "78ec1a8f-2590-4dd2-8c88-4708dda29f2f/prompt-assembly": {
+      "context": "save-system",
+      "subject": "prompt-assembly",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T23:42:02.324Z",
+      "worker": "53fc61a7-e6f7-4952-9de2-bf0f1bbaa231",
+      "techniques": [
+        {
+          "technique": "variable-interpolation",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/core-engine/sub_save/schema/SaveHeaderAudit.tsx:74 A missing task text falls back to '' and is still dispatched. The technique allows three outcomes (fail, a declared default, or omit) and names the empty-string render as the dishonest one."
+        },
+        {
+          "technique": "layered-composition",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/sub_save/schema/SaveHeaderAudit.tsx:78 The call site hands a typed SaveAudit to one owned task builder and dispatches through TaskFactory, so buildTaskPrompt composes it. Nothing is concatenated at the call site."
+        },
+        {
+          "technique": "task-envelope",
+          "verdict": "conformant",
+          "evidence": "src/lib/save-schema/header-audit.ts:167 The builder's only caller is this context. The task opens with the ask and a locate pointer (headerPath), with no expertise claim, and ends with a checkable done criterion ('Verify the project compiles.', line 178)."
+        }
+      ]
     }
   }
 }
