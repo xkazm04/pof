@@ -3818,26 +3818,55 @@
       "subject": "fleet-orchestration",
       "bundle": "software-engineering",
       "state": "deviation",
-      "evaluatedAt": "2026-10-13",
-      "evaluatedTs": "2026-10-13T22:14:46.342Z",
-      "worker": "32143763-4e51-4c1d-8c26-ac75b9cf8dcf",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T23:26:50.575Z",
       "techniques": [
         {
           "technique": "durable-fleet-state",
           "verdict": "deviation",
-          "evidence": "src/components/layout-lab/labRunnerStore.ts:87 State is kept in memory without persistent storage or write-ahead logging, failing to survive UI reloads."
+          "evidence": "src/components/layout-lab/labRunnerStore.ts:87 No persist middleware and no mirror. Finished DrainRun records with their summary exist only in memory. A live run lost on reload shows up only indirectly, through the server lease."
         },
         {
           "technique": "session-registry",
-          "verdict": "deviation",
-          "evidence": "src/components/layout-lab/labRunnerStore.ts:31 Uses a coarse binary phase ('running' | 'done') instead of the standard closed vocabulary (unstarted, running, completed, dead, unknown, etc.)."
+          "verdict": "conformant",
+          "evidence": "src/components/layout-lab/labRunnerStore.ts:65 Runs keyed by run id in one store. Transitions go through beginRun/finishRun/dismissRun, and illegal ones such as dismissing a live run are refused."
+        },
+        {
+          "technique": "parallel-dispatch",
+          "verdict": "conformant",
+          "evidence": "src/components/layout-lab/labRunnerStore.ts:91 The double-fire guard sits on a work-derived key (batchRunId = batch:<catalogId>), and the server lease remains the real arbiter."
+        },
+        {
+          "technique": "absent-status-passthrough",
+          "verdict": "conformant",
+          "evidence": "src/components/layout-lab/activityModel.ts:13 Before the first lease poll, or after a failed one, the lane reads unknown and is never laundered to idle."
+        },
+        {
+          "technique": "evidence-outranks-a-liveness-claim",
+          "verdict": "conformant",
+          "evidence": "src/components/layout-lab/activityModel.ts:91 The liveness probe is three-valued and kept beside the lane. A failed probe yields unknown, not dead and not idle."
         },
         {
           "technique": "result-harvest",
           "verdict": "conformant",
-          "evidence": "src/components/layout-lab/batchDrainModel.ts:85 Consolidates run outcomes and entity details into an auditable summary record."
+          "evidence": "src/components/layout-lab/batchDrainModel.ts:53 The batch summary keeps passed, failed, deferred (ran but undecided) and skipped (never ran) separate, with a reason for each. A locked or errored batch accounts for every requested entity."
         }
-      ]
+      ],
+      "superseded": [
+        {
+          "state": "deviation",
+          "evidence": "src/components/layout-lab/labRunnerStore.ts:87 Drain run history and worker states are stored purely in transient Zustand memory, causing all fleet execution state to be lost on page reload.",
+          "evaluatedAt": "2026-10-13T22:14:46.342Z",
+          "worker": "32143763-4e51-4c1d-8c26-ac75b9cf8dcf",
+          "reason": "replaced by 89885b77-3860-4f59-98ed-d3a3a84e5e1e"
+        }
+      ],
+      "withdrawn": {
+        "worker": "89885b77-3860-4f59-98ed-d3a3a84e5e1e",
+        "state": "deviation",
+        "at": "2026-12-15T23:28:00.435097+00:00",
+        "reason": "reviewer (sonnet): The evidence says a reload erases batch runs' fail and deferral reasons and screenshots, but `applyVerdict` (src/lib/test-gate-runner/drain.ts) writes each gate's `verdict.detail` as `reason` and merges its evidence into the SQLite artifact, and visualExecutor.ts puts `screenshotPath` in that eviden"
+      }
     },
     "3e63083f-1284-42d4-9d76-9ff18ba3e3e2/fleet-orchestration": {
       "context": "status-health-dashboard",
@@ -28092,6 +28121,37 @@
           "technique": "parallel-dispatch",
           "verdict": "conformant",
           "evidence": "src/components/modules/evaluator/WorkflowOrchestratorView/WorkflowDispatcher.tsx:101 There is one dispatch door with a slot cap, and the queue is derived from DAG state. The cap is 1 because every node writes to one shared tree, so the collision domain is handled by serializing."
+        }
+      ]
+    },
+    "2a39555c-9199-48bf-b54a-6a13db05036c/fleet-orchestration": {
+      "context": "cli-terminal-system",
+      "subject": "fleet-orchestration",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T23:26:50.575Z",
+      "worker": "89885b77-3860-4f59-98ed-d3a3a84e5e1e",
+      "techniques": [
+        {
+          "technique": "parallel-dispatch",
+          "verdict": "deviation",
+          "evidence": "src/components/cli/store/cliPanelStore.ts:178 The standard wants the cap enforced at one door: admit up to the cap, then queue or refuse. Here the cap is exceeded deliberately."
+        },
+        {
+          "technique": "session-registry",
+          "verdict": "deviation",
+          "evidence": "src/components/cli/store/cliPanelStore.ts:187 At the cap, an idle entry's tab id is reassigned to a new sessionKey and conversation. The registry identity is reused for a different session, which identity-survives-reuse forbids."
+        },
+        {
+          "technique": "result-harvest",
+          "verdict": "conformant",
+          "evidence": "src/lib/cli-task.ts:149 A clean exit without the declared result is its own outcome, never success. useChecklistCLI leaves the item undone and offers a retry."
+        },
+        {
+          "technique": "completion-claim-verification",
+          "verdict": "conformant",
+          "evidence": "src/lib/cli-task.ts:539 The run-ai-tests task is graded parent-side from the UE report the app chose. The session's own status is not trusted. Checklist 'done' is separate from moduleStore's semantic verification status."
         }
       ]
     }

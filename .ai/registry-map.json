@@ -9508,11 +9508,7 @@
           "confidence": "probable",
           "state": "deviation",
           "evidence": "src/components/layout-lab/labRunnerStore.ts:87 Drain run history and worker states are stored purely in transient Zustand memory, causing all fleet execution state to be lost on page reload.",
-          "evaluatedAt": "2026-10-13",
-          "evaluatedAgainst": "sha256-b2:3eafb649495c9498",
-          "evaluatedRevision": 26,
-          "revisionsBehind": 2,
-          "stale": true
+          "evaluatedAt": "2026-10-13"
         },
         {
           "subject": "content-drift-and-revision",
@@ -11213,7 +11209,11 @@
           "revision": 28,
           "changedAt": "2026-10-15",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/cli/store/cliPanelStore.ts:178 The CLI session registry that useModuleCLI dispatches through treats MAX_SESSIONS as a courtesy: when every session is running it creates another past the cap instead of queueing or refusing at the dispatch door, so the concurrency budget does not bound the fleet.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:571162970ab74420",
+          "evaluatedRevision": 29
         },
         {
           "subject": "standards-layered-runtime",
