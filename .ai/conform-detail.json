@@ -28226,6 +28226,21 @@
           "evidence": "src/lib/save-schema/header-audit.ts:167 The builder's only caller is this context. The task opens with the ask and a locate pointer (headerPath), with no expertise claim, and ends with a checkable done criterion ('Verify the project compiles.', line 178)."
         }
       ]
+    },
+    "4c0281bd-ea7b-44ba-86a0-ccda978296a4/eval-harness": {
+      "context": "core-engine-genre-tabs",
+      "subject": "eval-harness",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T23:51:54.512Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "2cd099c1-c02c-44fa-8cad-f2e0fe460988",
+        "state": "not-applicable",
+        "at": "2026-12-15T23:52:13.638170+00:00",
+        "reason": "reviewer (sonnet): The anchor `_shared/index.tsx:4` is only a barrel comment about shared primitives, so it is incidental and does not show that no model is evaluated, and the description of the context as a tab and chart design-system layer leaves out `feature-init-prompts.ts`, which holds prompts dispatched to Claud"
+      }
     }
   }
 }

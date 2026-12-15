@@ -1,0 +1,50 @@
+{
+  "schema": "conform-run/1",
+  "worker": "2cd099c1-c02c-44fa-8cad-f2e0fe460988",
+  "subject": "eval-harness",
+  "evaluatedAt": "2026-12-15T23:51:54.512232+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [],
+  "declined": [
+    {
+      "subject": "eval-harness",
+      "context": "catalog-pipeline-state",
+      "reason": "the seat returned unknown"
+    },
+    {
+      "subject": "eval-harness",
+      "context": "step-shared-primitives",
+      "reason": "the seat returned unknown"
+    },
+    {
+      "subject": "eval-harness",
+      "context": "catalog-browser-ui",
+      "reason": "the seat returned unknown"
+    },
+    {
+      "subject": "eval-harness",
+      "context": "lab-shell-and-navigation",
+      "reason": "the seat returned unknown"
+    },
+    {
+      "subject": "eval-harness",
+      "context": "core-engine-genre-tabs",
+      "reason": "withdrawn after review: reviewer (sonnet): The anchor `_shared/index.tsx:4` is only a barrel comment about shared primitives, so it is incidental and does not show that no model is evaluated, and the description of the context as a tab and chart design-system layer leaves out `feature-init-prompts.ts`, which holds prompts dispatched to Claud"
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-12-15T23:51:54.512232+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "eval-harness"
+      ],
+      "techniques": [],
+      "deviations": 0,
+      "context": "core-engine-genre-tabs",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}
