@@ -24545,7 +24545,11 @@
           "revision": 28,
           "changedAt": "2026-10-15",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/modules/evaluator/WorkflowOrchestratorView/index.tsx:52 The workflow orchestrator fans DAG nodes out as paid, file-editing Claude CLI sessions. On reload, any live run is blanket-demoted to `failed`/'not resumable' with no check that its sessions are still alive and no adoption, so the fleet forgets running sessions and records a loss as a failure.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:571162970ab74420",
+          "evaluatedRevision": 29
         },
         {
           "subject": "mcp-tools",

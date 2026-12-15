@@ -28048,6 +28048,52 @@
       "evaluatedTs": "2026-12-15T23:05:19.210Z",
       "worker": "40ffab61-e324-464b-8b5e-ccadbdba6017",
       "techniques": []
+    },
+    "c055972e-8375-48b7-afd5-14f62aa91309/fleet-orchestration": {
+      "context": "roadmap-workflow-management",
+      "subject": "fleet-orchestration",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T23:13:14.621Z",
+      "worker": "d1098f72-a1e8-4bbc-8f46-1323250628c2",
+      "techniques": [
+        {
+          "technique": "durable-fleet-state",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/evaluator/WorkflowOrchestratorView/index.tsx:52 Restart does not run load, verify, then adopt or declare lost. Every live run is declared failed without checking whether its CLI sessions survived."
+        },
+        {
+          "technique": "session-registry",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/evaluator/WorkflowOrchestratorView/ExecutionHistoryRow.tsx:8 The closed vocabulary has no 'lost'. A run the app stopped hearing from is stored as `failed` and only relabelled in the UI through failureReason, and the standard forbids merging lost with exited or failed. On the positive side, reportNode (WorkflowDispatcher.tsx:26) does guard late completions by run id and node state."
+        },
+        {
+          "technique": "lifecycle-signals",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/evaluator/WorkflowOrchestratorView/ActiveWorkflowPanel.tsx:237 Tier one exists (the onComplete callback goes through the reportNode guard). There is no tier-two staleness sweep: no last-heard-from field and no timeout in taskDAGStore, task-dag-orchestrator or useModuleCLI, so a hung session keeps animating 'running' forever."
+        },
+        {
+          "technique": "completion-claim-verification",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/evaluator/WorkflowOrchestratorView/WorkflowDispatcher.tsx:41 A node is 'completed' on a clean exit plus a confirmed callback, or on a clean exit alone when no callback was owed (ask-claude, quick-action). The worker's own report is the verdict, and nothing checks the artifact parent-side."
+        },
+        {
+          "technique": "result-harvest",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/evaluator/WorkflowOrchestratorView/ActiveWorkflowPanel.tsx:36 Each node does end in a terminal state. But 'failed' lumps together a reported failure, a missing callback (claimed done, result missing), a declined launch and a reload loss, which the roster accounting requires to stay distinct."
+        },
+        {
+          "technique": "inherited-state-provenance",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/evaluator/WorkflowOrchestratorView/WorkflowDispatcher.tsx:71 A retry reuses the node's CLI tab and the shared project tree its previous attempt edited, yet the rebuilt task carries no attempt number, no provenance and no mandate (continue, read-only or replace)."
+        },
+        {
+          "technique": "parallel-dispatch",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/evaluator/WorkflowOrchestratorView/WorkflowDispatcher.tsx:101 There is one dispatch door with a slot cap, and the queue is derived from DAG state. The cap is 1 because every node writes to one shared tree, so the collision domain is handled by serializing."
+        }
+      ]
     }
   }
 }
