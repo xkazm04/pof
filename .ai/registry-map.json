@@ -12539,7 +12539,11 @@
           "revision": 18,
           "changedAt": "2026-10-14",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/modules/core-engine/unique-tabs/_genome-share/GenomeImportPanel.tsx:91 The import classification (empty input, decode failure, wrong kind, invalid JSON, sanitize error, success) is decided in branches next to setError/setBusy sinks inside a React callback. That leaves the wrong-kind and invalid-JSON branches without a seam, and no test asserts them; the panel's tests cover only the FileReader-error and throwing-sanitize paths.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:94aa8f425b49ea54",
+          "evaluatedRevision": 19
         },
         {
           "subject": "multi-project",

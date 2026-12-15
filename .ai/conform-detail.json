@@ -28154,6 +28154,52 @@
           "evidence": "src/lib/cli-task.ts:539 The run-ai-tests task is graded parent-side from the UE report the app chose. The session's own status is not trusted. Checklist 'done' is separate from moduleStore's semantic verification status."
         }
       ]
+    },
+    "4c0281bd-ea7b-44ba-86a0-ccda978296a4/module-design": {
+      "context": "core-engine-genre-tabs",
+      "subject": "module-design",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T23:36:59.878Z",
+      "worker": "122d559e-cfc0-4683-9f14-136b5ea35bc9",
+      "techniques": [
+        {
+          "technique": "value-before-the-sink",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/core-engine/unique-tabs/_genome-share/GenomeImportPanel.tsx:91 The message and the branch that picks it sit beside the state-setter sink rather than in a function that returns {error}|{pending}. The technique's own check gives zero branches a test can reach directly."
+        },
+        {
+          "technique": "io-free-core",
+          "verdict": "deviation",
+          "evidence": "src/components/modules/core-engine/unique-tabs/_genome-share/GenomeImportPanel.tsx:65 Parser and validator logic over pasted text performs effects (setError, setBusy, setPending) at every step instead of returning a value to a thin driver. The sibling sectionScaffold.ts shows the conformant shape inside this same context."
+        },
+        {
+          "technique": "seams-and-adapters",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/unique-tabs/_genome-share/GenomeImportPanel.tsx:43 The per-genome sanitizer is a seam: the Item editor supplies the real adapter and genome-import-panel.test.tsx supplies a throwing double. The header comment at line 20 says Character uses it too, but no Character caller exists."
+        },
+        {
+          "technique": "mirror-type-at-the-edge",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/unique-tabs/sectionScaffold.ts:27 The grade reads an ordinary mirror holding only the field it uses, not the project store's scan type."
+        },
+        {
+          "technique": "locality-and-leverage",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/unique-tabs/sectionScaffold.ts:10 Scaffold targets are derived from the init prompts instead of kept as a second list, so one decision lives in one place."
+        },
+        {
+          "technique": "declarative-or-sequential",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/unique-tabs/sectionScaffold.ts:71 A one-input, one-output transformation is written as a map/filter chain, which is the case where the declarative form wins."
+        },
+        {
+          "technique": "module-depth",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/core-engine/unique-tabs/useSectionScaffold.ts:32 Dispatching the CLI task, rescanning with force, and re-grading are hidden behind a hook that takes only moduleId."
+        }
+      ]
     }
   }
 }

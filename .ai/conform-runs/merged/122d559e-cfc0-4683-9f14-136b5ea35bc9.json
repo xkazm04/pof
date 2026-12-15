@@ -1,0 +1,139 @@
+{
+ "schema": "conform-run/1",
+ "worker": "122d559e-cfc0-4683-9f14-136b5ea35bc9",
+ "subject": "module-design",
+ "evaluatedAt": "2026-12-15T23:36:59.878906+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "gdd-compliance",
+   "subject": "module-design",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/modules/evaluator/GDDComplianceView/helpers.ts:4 The whole helpers module is a pass-through (`return scoreBandToken(score).color;`), and a sibling evaluator folder exports a `scoreColor` with the same name and a different band ladder, so the extra name hides nothing and makes it unclear which ladder a caller is reading.",
+   "techniques": [
+    {
+     "technique": "module-depth",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/helpers.ts:4 Its body is one forwarding line to scoreBandToken(score).color. Removing it leaves callers with one fewer name to learn, which is the technique's own test for a pass-through: inline it or give it a real job."
+    },
+    {
+     "technique": "value-before-the-sink",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/MappingStrip.tsx:15 The branching sentence is a function that returns a value, outside the JSX sink, and src/__tests__/components/gdd-compliance-mapping-strip.test.tsx imports it and asserts on it directly."
+    },
+    {
+     "technique": "io-free-core",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/EvidenceStrip.tsx:42 The time is passed in as a parameter instead of read from the clock, so the freshness logic is value in, value out."
+    },
+    {
+     "technique": "locality-and-leverage",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/index.tsx:14 A local duplicate of the score ring was folded back into the shared ui/ScoreRing, so the band ladder and unmeasured state are decided in one place."
+    }
+   ]
+  },
+  {
+   "context": "core-engine-genre-tabs",
+   "subject": "module-design",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/modules/core-engine/unique-tabs/_genome-share/GenomeImportPanel.tsx:91 The import classification (empty input, decode failure, wrong kind, invalid JSON, sanitize error, success) is decided in branches next to setError/setBusy sinks inside a React callback. That leaves the wrong-kind and invalid-JSON branches without a seam, and no test asserts them; the panel's tests cover only the FileReader-error and throwing-sanitize paths.",
+   "techniques": [
+    {
+     "technique": "value-before-the-sink",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/core-engine/unique-tabs/_genome-share/GenomeImportPanel.tsx:91 The message and the branch that picks it sit beside the state-setter sink rather than in a function that returns {error}|{pending}. The technique's own check gives zero branches a test can reach directly."
+    },
+    {
+     "technique": "io-free-core",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/core-engine/unique-tabs/_genome-share/GenomeImportPanel.tsx:65 Parser and validator logic over pasted text performs effects (setError, setBusy, setPending) at every step instead of returning a value to a thin driver. The sibling sectionScaffold.ts shows the conformant shape inside this same context."
+    },
+    {
+     "technique": "seams-and-adapters",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/unique-tabs/_genome-share/GenomeImportPanel.tsx:43 The per-genome sanitizer is a seam: the Item editor supplies the real adapter and genome-import-panel.test.tsx supplies a throwing double. The header comment at line 20 says Character uses it too, but no Character caller exists."
+    },
+    {
+     "technique": "mirror-type-at-the-edge",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/unique-tabs/sectionScaffold.ts:27 The grade reads an ordinary mirror holding only the field it uses, not the project store's scan type."
+    },
+    {
+     "technique": "locality-and-leverage",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/unique-tabs/sectionScaffold.ts:10 Scaffold targets are derived from the init prompts instead of kept as a second list, so one decision lives in one place."
+    },
+    {
+     "technique": "declarative-or-sequential",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/unique-tabs/sectionScaffold.ts:71 A one-input, one-output transformation is written as a map/filter chain, which is the case where the declarative form wins."
+    },
+    {
+     "technique": "module-depth",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/core-engine/unique-tabs/useSectionScaffold.ts:32 Dispatching the CLI task, rescanning with force, and re-grading are hidden behind a hook that takes only moduleId."
+    }
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "module-design",
+   "context": "game-ui-hud",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "module-design",
+   "context": "bestiary-encounters-metrics",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "module-design",
+   "context": "animation-state-graph",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-12-15T23:36:59.878906+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "module-design"
+   ],
+   "techniques": [
+    "io-free-core",
+    "locality-and-leverage",
+    "module-depth",
+    "value-before-the-sink"
+   ],
+   "deviations": 1,
+   "context": "gdd-compliance",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-12-15T23:36:59.878906+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "module-design"
+   ],
+   "techniques": [
+    "declarative-or-sequential",
+    "io-free-core",
+    "locality-and-leverage",
+    "mirror-type-at-the-edge",
+    "module-depth",
+    "seams-and-adapters",
+    "value-before-the-sink"
+   ],
+   "deviations": 1,
+   "context": "core-engine-genre-tabs",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
