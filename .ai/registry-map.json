@@ -21918,7 +21918,11 @@
           "revision": 54,
           "changedAt": "2026-10-14",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/app/api/packaging/preflight/route.ts:137 When the DataValidation commandlet launches without a spawn error or timeout, the asset-validation verdict comes only from whatever validation-category lines its output has. The parser asserts nothing about whether the validator ran, so output with no validation lines (for example, the project failed to load) becomes zero violations and status 'pass' with 'No content defects — … cook-clean', which is a false green.",
+          "evaluatedAt": "2026-12-15",
+          "evaluatedAgainst": "sha256-b2:1c4c662d19c3f2fb",
+          "evaluatedRevision": 58
         },
         {
           "subject": "mcp-tools",

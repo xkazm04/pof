@@ -27804,6 +27804,37 @@
           "evidence": "src/__tests__/components/evaluator/EvaluatorModule.tabCoverage.test.tsx:60 A seeded pair (one real branch and one commented-out mention) shows the check fails on a gap and that prose cannot satisfy it."
         }
       ]
+    },
+    "6540a636-c13b-4437-a682-d5c71b7d71b4/quality-gates": {
+      "context": "platform-services-api",
+      "subject": "quality-gates",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-15",
+      "evaluatedTs": "2026-12-15T22:21:38.076Z",
+      "worker": "6afb5d98-f508-483e-bd82-5082377fa5ac",
+      "techniques": [
+        {
+          "technique": "gate-liveness",
+          "verdict": "deviation",
+          "evidence": "src/app/api/packaging/preflight/route.ts:137 Nothing confirms the instrument ran, such as a marker that assets were validated. Empty or unrelated output reaches 'pass'. The UBT branch is different: parseUbtResult needs a positive 'Result: Succeeded' marker."
+        },
+        {
+          "technique": "unmeasurable-criteria",
+          "verdict": "conformant",
+          "evidence": "src/app/api/packaging/preflight/route.ts:133 A spawn failure fails closed with status 'fail', and a timeout does the same (line 127), so a missing instrument does not read as compliance. The empty-output hole is recorded under gate-liveness."
+        },
+        {
+          "technique": "refusal-names-a-reachable-remedy",
+          "verdict": "conformant",
+          "evidence": "src/app/api/packaging/preflight/route.ts:114 The refusal builds its remedy from the same enumeration the dispatch uses, so the values it names are always accepted."
+        },
+        {
+          "technique": "self-reported-gate-inputs",
+          "verdict": "conformant",
+          "evidence": "src/app/api/packaging/smoke-test/route.ts:82 The exe that is launched and the row that is judged both come from the server's build-history record. The caller supplies only an id, never a path it wrote itself."
+        }
+      ]
     }
   }
 }
