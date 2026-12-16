@@ -22284,20 +22284,21 @@
       "subject": "agent-cli-transport",
       "bundle": "software-engineering",
       "state": "unknown",
-      "evaluatedAt": "2026-11-08",
-      "evaluatedTs": "2026-11-08T04:44:36.468Z",
+      "evaluatedAt": "2026-12-16",
+      "evaluatedTs": "2026-12-16T22:36:42.690Z",
       "techniques": [
         {
           "technique": "availability-probe",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/evaluator/SpendDashboard.tsx:7 Only reads stored spend data; never probes or launches a binary."
+          "evidence": "src/components/modules/evaluator/SpendDashboard.tsx:7 Only reads stored spend data; never probes or launches a binary.",
+          "carriedFrom": "2026-11-08"
         }
       ],
       "withdrawn": {
-        "worker": "f4e584b2-8b27-4139-91ce-2a2d050a7fd3",
+        "worker": "94b59ef0-0fda-48a1-bebc-9171a2203f34",
         "state": "not-applicable",
-        "at": "2026-11-08T04:45:39.418693+00:00",
-        "reason": "reviewer (sonnet): The anchor SpendDashboard.tsx:7 is not one of the context's files (SessionAnalyticsDashboard/* and WeeklyDigestView/*), and its line 7 is only a hook import, so it doesn't show that the context never spawns an agent CLI. My grep of the two context directories found no spawn, exec, fetch, claude or p"
+        "at": "2026-12-16T22:37:09.028280+00:00",
+        "reason": "reviewer (sonnet): The anchor, SpendDashboard.tsx:27, is not one of the context's listed files. The context's own files (SessionAnalyticsDashboard and WeeklyDigestView) talk about CLI task runs, but the anchor line only shows a spend-hook read, so it doesn't show the precondition is absent for this context."
       }
     },
     "053712f7-2f1c-480e-823a-008c73ffb6ae/agent-cli-transport": {
@@ -28271,6 +28272,21 @@
       "evaluatedTs": "2026-12-16T22:29:40.745Z",
       "worker": "b375f52d-c789-420e-86b1-62783d4e4656",
       "techniques": []
+    },
+    "fd7a2f11-0208-4ec9-9abc-192a14a0171b/agent-cli-transport": {
+      "context": "ue5-asset-generation-hooks",
+      "subject": "agent-cli-transport",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-12-16",
+      "evaluatedTs": "2026-12-16T22:36:42.690Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "94b59ef0-0fda-48a1-bebc-9171a2203f34",
+        "state": "not-applicable",
+        "at": "2026-12-16T22:37:09.133686+00:00",
+        "reason": "reviewer (sonnet): The anchor, useAITesting.ts:55, only shows one hook calling /api/ai-testing. A sibling context file, useGeneration.ts, drives agent CLI tasks through useModuleCLI and TaskFactory (cli.execute), so the claim that nothing in this context touches an agent CLI is contradicted."
+      }
     }
   }
 }

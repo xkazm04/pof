@@ -1,0 +1,57 @@
+{
+  "schema": "conform-run/1",
+  "worker": "94b59ef0-0fda-48a1-bebc-9171a2203f34",
+  "subject": "agent-cli-transport",
+  "evaluatedAt": "2026-12-16T22:36:42.690151+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [],
+  "declined": [
+    {
+      "subject": "agent-cli-transport",
+      "context": "game-director-system",
+      "reason": "the seat returned unknown"
+    },
+    {
+      "subject": "agent-cli-transport",
+      "context": "database-layer",
+      "reason": "the seat returned unknown"
+    },
+    {
+      "subject": "agent-cli-transport",
+      "context": "session-analytics-reporting",
+      "reason": "withdrawn after review: reviewer (sonnet): The anchor, SpendDashboard.tsx:27, is not one of the context's listed files. The context's own files (SessionAnalyticsDashboard and WeeklyDigestView) talk about CLI task runs, but the anchor line only shows a spend-hook read, so it doesn't show the precondition is absent for this context."
+    },
+    {
+      "subject": "agent-cli-transport",
+      "context": "ue5-asset-generation-hooks",
+      "reason": "withdrawn after review: reviewer (sonnet): The anchor, useAITesting.ts:55, only shows one hook calling /api/ai-testing. A sibling context file, useGeneration.ts, drives agent CLI tasks through useModuleCLI and TaskFactory (cli.execute), so the claim that nothing in this context touches an agent CLI is contradicted."
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-12-16T22:36:42.690151+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "agent-cli-transport"
+      ],
+      "techniques": [],
+      "deviations": 0,
+      "context": "session-analytics-reporting",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-12-16T22:36:42.690151+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "agent-cli-transport"
+      ],
+      "techniques": [],
+      "deviations": 0,
+      "context": "ue5-asset-generation-hooks",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}
