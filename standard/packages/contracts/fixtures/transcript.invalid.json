@@ -1,0 +1,15 @@
+{
+  "format": "pof.transcript/1",
+  "challengeId": "ch-2026-12-16-0001",
+  "nonce": "4_-PypQOznpm8heAy56oaBHSinvYfIAWOzTFyP8w8qA",
+  "packageSha256": "3f79bb7b435b05321651daefd374cdc681dc06faa65e374e38337b88ca046dea",
+  "standardVersion": "0.1.0",
+  "suite": "story-default",
+  "startedAt": "2026-12-16T10:01:00Z",
+  "finishedAt": "2026-12-16T10:02:00Z",
+  "checks": [
+    { "id": "files-match-hashes", "tier": "security", "status": "pass", "seedDerived": false, "detail": "3 of 3 files match" },
+    { "id": "seeded-playthrough", "tier": "playability", "status": "fail", "seedDerived": true, "detail": "stuck in chapter 2" }
+  ],
+  "runner": { "tool": "pof-certify", "version": "0.1.0", "os": "linux" }
+}

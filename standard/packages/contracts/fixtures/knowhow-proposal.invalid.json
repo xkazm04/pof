@@ -1,0 +1,14 @@
+{
+  "format": "pof.knowhow-proposal/1",
+  "framework": "branching-mystery",
+  "add": {
+    "rule": {
+      "id": "pacing-feels-right",
+      "statement": "Chapters feel well paced.",
+      "source": "certification",
+      "since": "0.2.0"
+    }
+  },
+  "fixture": { "pass": "fixtures/pacing/pass.json", "fail": "fixtures/pacing/fail.json" },
+  "because": "Reviewers said so."
+}

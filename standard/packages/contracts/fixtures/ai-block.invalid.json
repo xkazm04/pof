@@ -1,0 +1,11 @@
+{
+  "capabilities": [
+    {
+      "id": "map-tiles",
+      "kind": "image",
+      "modes": ["none"],
+      "fallback": "required",
+      "purpose": "A capability nobody serves cannot be required."
+    }
+  ]
+}

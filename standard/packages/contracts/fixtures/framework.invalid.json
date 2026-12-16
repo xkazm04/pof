@@ -1,0 +1,15 @@
+{
+  "format": "pof.framework/1",
+  "id": "branching-mystery",
+  "title": "Branching mystery",
+  "genre": "interactive fiction",
+  "engine": "story",
+  "version": "0.1.0",
+  "pillars": [],
+  "rules": [
+    { "id": "every-ending-reachable", "statement": "Every ending is reachable.", "check": "story-reachability", "source": "seed", "since": "0.1.0" },
+    { "id": "every-ending-reachable", "statement": "Endings can be reached.", "source": "gate", "since": "0.1.1" }
+  ],
+  "evidenceKinds": [],
+  "rubric": { "dimensions": [] }
+}

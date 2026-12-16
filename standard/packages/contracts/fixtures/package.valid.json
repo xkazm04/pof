@@ -1,0 +1,39 @@
+{
+  "format": "pof.package/1",
+  "id": "lantern-keeper",
+  "version": "1.2.0",
+  "title": "The Lantern Keeper",
+  "engine": { "kind": "story", "game": "game/story.json", "player": "player/index.html" },
+  "framework": "branching-mystery",
+  "files": [
+    { "path": "game/story.json", "sha256": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb", "bytes": 48213 },
+    { "path": "player/index.html", "sha256": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d", "bytes": 1024 },
+    { "path": "player/player.js", "sha256": "2e7d2c03a9507ae265ecf5b5356885a53393a2029d241394997265a1a25aefc6", "bytes": 90311 }
+  ],
+  "ai": {
+    "capabilities": [
+      {
+        "id": "keeper-voice",
+        "kind": "text",
+        "modes": ["player", "developer", "device"],
+        "fallback": "authored",
+        "purpose": "Rephrase the keeper's replies in the voice of the current chapter.",
+        "maxOutputTokens": 400,
+        "developer": { "endpoint": "https://ai.example.org/keeper" }
+      },
+      {
+        "id": "cover-art",
+        "kind": "image",
+        "modes": ["none"],
+        "fallback": "authored",
+        "purpose": "Cover art is authored; no model is asked."
+      }
+    ]
+  },
+  "rating": { "audience": "teen", "notes": "Mild peril." },
+  "disclosure": { "aiAssisted": true, "aiGenerated": ["text"] },
+  "author": { "name": "Example Studio", "url": "https://example.org" },
+  "license": "CC-BY-4.0",
+  "builtAt": "2026-12-16T09:30:00.000Z",
+  "builtWith": { "tool": "pof", "version": "0.1.0" }
+}

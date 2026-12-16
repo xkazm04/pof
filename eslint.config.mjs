@@ -58,6 +58,8 @@ const eslintConfig = defineConfig([
     // Standalone tooling (e.g. the pof-mcp headless server) — separate package,
     // own tsconfig/lint; not part of the Next app build.
     "tools/**",
+    // The Standard is a separate package with its own gates (`npm run check:standard`); no lint gate yet.
+    "standard/**",
     // Git worktrees created under .claude/worktrees are full duplicate checkouts
     // of the app source; linting them double-counts every problem (and reports
     // stale copies of files being refactored). They are not part of this build.

@@ -1,0 +1,13 @@
+/**
+ * `@pof-std/contracts` - the wire formats of the Standard. Browser-safe: zod only, no Node.
+ *
+ * Every `parseX(input: unknown)` returns `{ ok: true, value } | { ok: false, issues }` and never
+ * throws. Format ids, field names and enum values are a contract; a change is a new format version.
+ */
+export * from './common.ts';
+export * from './ai.ts';
+export * from './package.ts';
+export * from './evidence.ts';
+export * from './game.ts';
+export * from './framework.ts';
+export * from './certification.ts';

@@ -1,0 +1,13 @@
+{
+  "schema": "pof.evidence/1",
+  "kind": "bench",
+  "gameId": "lantern-keeper",
+  "commit": "0a084006c3b1f29d8e7a6c5b4d3e2f1a09876543",
+  "builtAt": "2026-12-16T09:31:12.500Z",
+  "engine": { "kind": "story", "version": "0.1.0" },
+  "status": "pass",
+  "summary": "all chapters load under budget",
+  "counts": { "passed": 12, "failed": 0, "skipped": 1 },
+  "metrics": { "p99CpuMs": 3.2, "low1Fps": 58 },
+  "artifacts": ["frames/0001.png", "bench.csv"]
+}

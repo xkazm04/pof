@@ -1,0 +1,15 @@
+{
+  "format": "pof.knowhow-proposal/1",
+  "framework": "branching-mystery",
+  "add": {
+    "rule": {
+      "id": "no-orphan-flags",
+      "statement": "Every flag a node sets is read by at least one condition.",
+      "check": "story-orphan-flags",
+      "source": "certification",
+      "since": "0.2.0"
+    }
+  },
+  "fixture": { "pass": "fixtures/no-orphan-flags/pass.json", "fail": "fixtures/no-orphan-flags/fail.json" },
+  "because": "Three certified games set flags nothing read; players chased hints that led nowhere."
+}

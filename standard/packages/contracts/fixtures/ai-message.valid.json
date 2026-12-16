@@ -1,0 +1,46 @@
+[
+  {
+    "pof": "pof.ai/1",
+    "type": "ai.request",
+    "id": "req-1",
+    "capability": "npc-dialogue",
+    "input": {
+      "messages": [
+        { "role": "system", "content": "You are the innkeeper. Two sentences at most." },
+        { "role": "user", "content": "Any news from the north road?" }
+      ],
+      "schema": { "type": "object", "properties": { "line": { "type": "string" } }, "required": ["line"] }
+    }
+  },
+  {
+    "pof": "pof.ai/1",
+    "type": "ai.result",
+    "id": "req-1",
+    "ok": true,
+    "output": { "json": { "line": "Snow, mostly. And wolves that know their letters." } },
+    "ranOn": { "mode": "player", "provider": "anthropic", "model": "claude-haiku" },
+    "usage": { "inputTokens": 41, "outputTokens": 17 }
+  },
+  {
+    "pof": "pof.ai/1",
+    "type": "ai.result",
+    "id": "req-2",
+    "ok": false,
+    "reason": "not-granted",
+    "detail": "The player has not granted npc-dialogue."
+  },
+  {
+    "pof": "pof.ai/1",
+    "type": "ai.status",
+    "id": "st-1"
+  },
+  {
+    "pof": "pof.ai/1",
+    "type": "ai.status.result",
+    "id": "st-1",
+    "capabilities": {
+      "npc-dialogue": { "available": true, "mode": "device" },
+      "narrator": { "available": false }
+    }
+  }
+]

@@ -4,9 +4,14 @@ import { testDbPath } from './vitest.global-setup';
 
 export default defineConfig({
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, 'src'),
-    },
+    alias: [
+      // The Standard (`standard/`): `@pof-std/<name>` -> `standard/packages/<name>/src/index.ts`.
+      {
+        find: /^@pof-std\/([a-z0-9-]+)$/,
+        replacement: `${path.resolve(__dirname, 'standard/packages').replace(/\\/g, '/')}/$1/src/index.ts`,
+      },
+      { find: '@', replacement: path.resolve(__dirname, 'src') },
+    ],
   },
   test: {
     globalSetup: ['vitest.global-setup.ts'],

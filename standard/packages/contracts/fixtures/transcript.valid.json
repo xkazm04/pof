@@ -1,0 +1,46 @@
+{
+  "format": "pof.transcript/1",
+  "challengeId": "ch-2026-12-16-0001",
+  "nonce": "4_-PypQOznpm8heAy56oaBHSinvYfIAWOzTFyP8w8qA",
+  "packageSha256": "3f79bb7b435b05321651daefd374cdc681dc06faa65e374e38337b88ca046dea",
+  "standardVersion": "0.1.0",
+  "suite": "story-default",
+  "startedAt": "2026-12-16T10:01:00Z",
+  "finishedAt": "2026-12-16T10:03:41.250Z",
+  "checks": [
+    {
+      "id": "files-match-hashes",
+      "tier": "security",
+      "status": "pass",
+      "seedDerived": false,
+      "detail": "3 of 3 files match their sha256"
+    },
+    {
+      "id": "seeded-playthrough",
+      "tier": "playability",
+      "status": "pass",
+      "seedDerived": true,
+      "detail": "reached 2 endings from the nonce-derived choice sequence",
+      "evidence": { "path": "runs/playthrough.json", "sha256": "252f10c83610ebca1a059c0bae8255eba2f95be4d1d7bcfa89d7248a82d9f111" }
+    },
+    {
+      "id": "near-duplicate-text",
+      "tier": "originality",
+      "status": "deferred",
+      "seedDerived": false,
+      "detail": "originality index not available",
+      "reason": "no originality index is configured on this runner"
+    }
+  ],
+  "analysis": {
+    "model": { "provider": "anthropic", "model": "claude-opus" },
+    "rubricVersion": "0.1.0",
+    "dimensions": [
+      { "id": "clue-fairness", "score": 82, "evidence": "Chapter 3's reveal is set up by the ledger and the boot print." }
+    ],
+    "promptSha256": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+    "responseSha256": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d"
+  },
+  "runner": { "tool": "pof-certify", "version": "0.1.0", "os": "win32" },
+  "signature": { "alg": "ed25519", "publicKey": "MCowBQYDK2VwAyEA", "sig": "c2lnbmF0dXJl" }
+}

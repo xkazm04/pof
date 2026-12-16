@@ -1,0 +1,10 @@
+{
+  "schema": "pof.evidence/1",
+  "kind": "lint",
+  "gameId": "lantern-keeper",
+  "commit": "HEAD",
+  "builtAt": "2026-12-16T09:31:12Z",
+  "engine": { "kind": "web" },
+  "status": "fail",
+  "summary": "3 lint errors"
+}

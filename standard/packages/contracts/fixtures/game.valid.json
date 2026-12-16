@@ -1,0 +1,9 @@
+{
+  "format": "pof.game/1",
+  "id": "gtai",
+  "title": "GTAI: Uprising",
+  "framework": "riso-brawler",
+  "engine": { "kind": "godot", "version": "4.7.2" },
+  "designDir": "design",
+  "evidenceDir": "build/evidence"
+}

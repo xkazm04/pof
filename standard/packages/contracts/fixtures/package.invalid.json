@@ -1,0 +1,17 @@
+{
+  "format": "pof.package/1",
+  "id": "pocket-racer",
+  "version": "0.3.1-beta.2",
+  "title": "Pocket Racer",
+  "engine": { "kind": "web", "entry": "index.html" },
+  "files": [
+    { "path": "main.js", "sha256": "18ac3e7343f016890c510e93f935261169d9e3f565436429830faf0934f4f8e4", "bytes": 2048 }
+  ],
+  "ai": { "capabilities": [] },
+  "rating": { "audience": "everyone" },
+  "disclosure": { "aiAssisted": false, "aiGenerated": [] },
+  "author": { "name": "Example Studio" },
+  "license": "MIT",
+  "builtAt": "2026-12-16T09:30:00Z",
+  "builtWith": { "tool": "pof", "version": "0.1.0" }
+}

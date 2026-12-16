@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "paths": {
+      "@pof-std/*": ["./packages/*/src/index.ts"]
+    }
+  },
+  "include": ["packages/*/src", "packages/*/test", "test", "vitest.config.ts"]
+}

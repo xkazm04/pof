@@ -1,0 +1,26 @@
+{
+  "capabilities": [
+    {
+      "id": "npc-dialogue",
+      "kind": "text",
+      "modes": ["device", "player"],
+      "fallback": "authored",
+      "purpose": "Vary the innkeeper's small talk."
+    },
+    {
+      "id": "narrator",
+      "kind": "speech",
+      "modes": ["developer"],
+      "fallback": "required",
+      "purpose": "Read the chapter openings aloud.",
+      "developer": { "endpoint": "https://tts.example.org/v1/speak" }
+    },
+    {
+      "id": "map-tiles",
+      "kind": "image",
+      "modes": ["none"],
+      "fallback": "authored",
+      "purpose": "Map tiles are drawn by hand."
+    }
+  ]
+}

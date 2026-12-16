@@ -1,0 +1,11 @@
+{
+  "format": "pof.challenge/1",
+  "challengeId": "ch-2026-12-16-0001",
+  "nonce": "4_-PypQOznpm8heAy56oaBHSinvYfIAWOzTFyP8w8qA",
+  "packageSha256": "3f79bb7b435b05321651daefd374cdc681dc06faa65e374e38337b88ca046dea",
+  "standardVersion": "0.1.0",
+  "suite": "story-default",
+  "issuedAt": "2026-12-16T10:00:00Z",
+  "expiresAt": "2026-12-16T11:00:00Z",
+  "issuer": "local"
+}

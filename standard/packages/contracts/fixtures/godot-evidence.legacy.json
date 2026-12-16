@@ -1,0 +1,12 @@
+{
+  "schema": "pof.godot-evidence/1",
+  "kind": "unit-tests",
+  "gameId": "gtai",
+  "commit": "0a084006c3b1f29d8e7a6c5b4d3e2f1a09876543",
+  "builtAt": "2026-11-02T10:00:00.000Z",
+  "godotVersion": "4.7.2",
+  "status": "pass",
+  "summary": "gut: 214 passed",
+  "counts": { "passed": 214, "failed": 0, "skipped": 3 },
+  "artifacts": ["junit.xml"]
+}

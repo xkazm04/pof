@@ -1,0 +1,17 @@
+{
+  "name": "@pof-std/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The wire formats of the PoF Standard: zod schemas, types and non-throwing parsers.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

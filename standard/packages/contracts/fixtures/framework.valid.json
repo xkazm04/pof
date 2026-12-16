@@ -1,0 +1,38 @@
+{
+  "format": "pof.framework/1",
+  "id": "branching-mystery",
+  "title": "Branching mystery",
+  "genre": "interactive fiction",
+  "engine": "story",
+  "version": "0.1.0",
+  "pillars": [
+    { "id": "fair-clues", "title": "Fair clues", "why": "A player who solves it must have been able to." },
+    { "id": "consequence", "title": "Choices leave marks", "why": "A choice nobody remembers is decoration." }
+  ],
+  "rules": [
+    {
+      "id": "every-ending-reachable",
+      "statement": "Every ending node is reachable from the entry.",
+      "check": "story-reachability",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "clue-before-reveal",
+      "statement": "Each reveal is preceded on every path by at least one clue that points at it.",
+      "source": "seed",
+      "since": "0.1.0"
+    }
+  ],
+  "evidenceKinds": ["story-lint", "playthrough"],
+  "rubric": {
+    "dimensions": [
+      {
+        "id": "clue-fairness",
+        "title": "Clue fairness",
+        "anchors": { "pass": "Every reveal can be deduced from shown clues.", "fail": "A reveal depends on information never shown." }
+      }
+    ]
+  },
+  "starter": "starter/story.json"
+}
