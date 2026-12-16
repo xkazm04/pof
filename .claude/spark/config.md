@@ -42,6 +42,17 @@ Declared capabilities come from `package.json` scripts, not from another repo's 
 - **Capture the summary line and test for `failed` explicitly.** A chain like
   `cmd | grep ... | head` joined with `&&` returns 0 even when tests are red; that has caused a
   broken commit in this repo before.
+- **A fresh worktree's typecheck baseline is wrong until the pipeline registry is generated.**
+  `src/lib/catalog/pipelines/registry.generated.ts` is git-ignored and made by the `prepare`
+  script; without it `tsgo --noEmit` reports ~128 "Cannot find module registry.generated" errors
+  (2026-12-16). Run `node scripts/gen-pipeline-registry.mjs` in a new worktree BEFORE measuring the
+  baseline, and say so in every builder brief.
+- **A builder that adds a DB accessor or touches `src/lib/*-db*` runs `src/__tests__/lib/db-containment.test.ts`.**
+  The ratchet greps source text, so even a COMMENT spelling the connection constructor fails it, and
+  only the full suite would catch it (2026-12-16, a comment in `registeredDb.ts`).
+- **The Standard (`standard/`) has its own gate, `npm run check:standard`,** which root `validate`
+  now runs last. A package under `standard/` that needs a new dependency is reported, never installed
+  by a builder (`node_modules` in a worktree is a junction to the main checkout's).
 
 ## Rituals
 
@@ -135,6 +146,8 @@ when the dialog is done. Waves are uncapped.
 - **Content and character choices for GTAI belong to `/gta --quest`, not to `/spark`** (2026-11-02, gtai-phase-2): asked which soul and contract the slice holds, the owner answered "handshaked via /gta --quest", and moved King out of the slice. Offer "decided through `/gta --quest`" as an option for any game-content question.
 - **When a question hides a legal or brand risk, include a "change the thing" option** (2026-11-02): asked when to create the Steam app given the "GTAI" trademark proximity, the owner rebranded the title to RTAI instead. None of the options offered a rename.
 - **The owner picks the higher quality bar over the safe route on art** (2026-11-02): the slice is built in D4 rather than with D4 trialled alongside D1. Recommend the safe route, but put the critical-path cost in the option text.
+- **On platform and strategy questions the owner answers with an INSTRUMENT or a WORLD-VIEW, not a structure** (2026-12-16, ultimate-game-creator): offered editorial structures for marketplace rules (shelves / one rule set / community), the owner answered "a test/benchmarking tool providing a certificate/grade"; offered where certification runs on the owner's machine, the owner answered "PoF will be OSS running locally on every creator's machine". 4 of 11 answers were doctrine via "Other". For a strategy question, include an option that names a mechanism (a tool, a gate, a protocol) and one that widens who the operator is.
+- **Ask a sequencing question only when something in the current wave depends on it** (2026-12-16): "where is the marketplace hosted" was answered "decide when that lane starts", which a Director decision could have recorded without asking.
 
 ## Skill improvement log
 
@@ -177,3 +190,4 @@ when the dialog is done. Waves are uncapped.
 - 2026-12-13 game-cockpit Phase B: **a feature that spawns the Claude CLI or touches the game repo ships only after ONE real spawn from the main checkout.** Four builders' mocked `startExecution` and temp git repos were all green, yet the first real run hit two defects no mock could show: `git worktree add` on gtai's 33,759 files ran past a 60 s bound and left a locked half worktree, and `claude.cmd` was hardcoded while this machine has only the native `claude.exe` (every PoF spawn exited 1). Budget one throwaway thread/turn in the seam gate and clean its worktree, branch and rows after.
 - 2026-12-13 game-cockpit Phase B: **the Director committed the Phase-5 contract + stubs before the go-gate** (momentum after the brief). Harmless because inert, but it pre-empts "Adjust/Park"; write the contract to scratch until the gate answers.
 - 2026-12-14 (game-cockpit WP-R): the brief named a consumer (rtai merge.mjs reads verdicts.json) whose input only exists AFTER it runs (close = merge -> smoke -> page). Liveness covers order too: for every file a step reads, the scout names the step that writes it and confirms it runs earlier.
+- 2026-12-16 ultimate-game-creator: **when a brief lists the config files a builder may touch, derive the list from how the configs compose, not from memory.** S1 needed a fifth file because `standard/tsconfig.json` declares its own `paths`, which REPLACES the base file's; the brief named four. A `paths`/`alias` change lists every file that declares that key.
