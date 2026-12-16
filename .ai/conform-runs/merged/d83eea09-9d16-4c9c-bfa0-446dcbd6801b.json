@@ -1,0 +1,86 @@
+{
+ "schema": "conform-run/1",
+ "worker": "d83eea09-9d16-4c9c-bfa0-446dcbd6801b",
+ "subject": "module-design",
+ "evaluatedAt": "2026-12-16T22:11:35.897712+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "gdd-compliance",
+   "subject": "module-design",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/modules/evaluator/GameDesignDocView/index.tsx:85 GameDesignDocView builds its own blob download twice, at lines 79-85 and 96-102, and revokes the URL synchronously. The shared deep module `downloadBlob` (src/lib/download.ts:12) exists to hide that revoke race (\"0-byte files in some browsers\"), so this caller duplicates the helper's logic with exactly the variation the helper guards against.",
+   "techniques": [
+    {
+     "technique": "module-depth",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/evaluator/GameDesignDocView/index.tsx:85 This caller reaches past the deep module downloadBlob, which hides a deferred revoke, and re-implements it without the deferral. That is the 'callers duplicate its logic with one variation' failure."
+    },
+    {
+     "technique": "locality-and-leverage",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/evaluator/GameDesignDocView/index.tsx:102 The same download decision is in two handlers in this file and also in src/lib/download.ts. A fix to the revoke timing needs edits in several places that do not know about each other."
+    },
+    {
+     "technique": "io-free-core",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/index.tsx:79 Time is a parameter: evidence age is computed against the report's generatedAt and not the clock. evidenceAge is pure and unit-tested in gdd-compliance-evidence-age.test.ts."
+    },
+    {
+     "technique": "value-before-the-sink",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/EvidenceStrip.tsx:14 The freshness and coverage sentences are extracted as exported value functions and the JSX only renders them. No direct unit test of freshnessSentence or coverageSentence was found under src/__tests__."
+    },
+    {
+     "technique": "seams-and-adapters",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/index.tsx:188 ModuleDetail takes its resolve/unresolve effects as props, so the enabling point is the caller and a test can substitute them. The view root still reads its stores directly."
+    }
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "module-design",
+   "context": "game-ui-hud",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "module-design",
+   "context": "bestiary-encounters-metrics",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "module-design",
+   "context": "animation-state-graph",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "module-design",
+   "context": "audio-generation-tools",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-12-16T22:11:35.897712+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "module-design"
+   ],
+   "techniques": [
+    "io-free-core",
+    "locality-and-leverage",
+    "module-depth",
+    "seams-and-adapters",
+    "value-before-the-sink"
+   ],
+   "deviations": 1,
+   "context": "gdd-compliance",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
