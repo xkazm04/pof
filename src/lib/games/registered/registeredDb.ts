@@ -4,7 +4,7 @@
  * resolve (the game's repo owns the truth, so a renamed title or a new engine version needs no PoF write).
  *
  * The accessor follows the `audio-db-conn.ts` / `library-db-conn.ts` precedent: the shared `getDb()` connection
- * (`src/lib/db.ts` is the only `new Database(` site) plus a one-time schema per live handle. The row functions take
+ * (`src/lib/db.ts` is the only place that constructs a connection) plus a one-time schema per live handle. The row functions take
  * the handle explicitly so they stay testable against any connection.
  */
 import type Database from 'better-sqlite3';
