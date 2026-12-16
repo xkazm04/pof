@@ -15,7 +15,7 @@
     "typecheck:tsc": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "validate": "npm run check:games-overview && npm run typecheck && npm run lint && npm run test",
+    "validate": "npm run check:games-overview && npm run typecheck && npm run lint && npm run test && npm run check:standard",
     "check:games-overview": "node scripts/games-overview/check.mjs",
     "check:standard": "tsgo -p standard/tsconfig.json --noEmit && vitest run --config standard/vitest.config.ts",
     "prove:games-overview": "node scripts/games-overview/prove.mjs",

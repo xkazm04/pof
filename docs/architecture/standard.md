@@ -15,9 +15,13 @@ broker, a sandbox, a certifier and gated know-how packs. Today it holds the firs
 standard/
   package.json            pof-standard (private, ESM, workspaces: packages/*)
   tsconfig.base.json      strict, noEmit, bundler resolution, .ts-extension imports, erasable syntax only
-  tsconfig.json           paths: @pof-std/* -> ./packages/*/src/index.ts
-  vitest.config.ts        one regex alias for @pof-std/<name>; environment node
+  tsconfig.json           paths: @pof-std/* -> ./packages/*/src/index.ts (+ the story-engine deep alias)
+  vitest.config.ts        regex aliases for @pof-std/<name> and @pof-std/story-engine/<module>; environment node
   test/boundaries.test.ts the import-boundary gate
+  PROVENANCE.md           where the story engine and player were copied from, and every deliberate change
+  knowhow/
+    frameworks/<id>/framework.json   one know-how pack per genre and engine (pof.framework/1)
+    proposals/                       proposed rules with their proving fixtures
   packages/<name>/
     package.json          @pof-std/<name>; "pofStd": { "browser": true } when browser-safe
     src/index.ts          the package's only entry
@@ -26,6 +30,18 @@ standard/
 
 A new package is a new folder under `packages/`: the wildcard alias, the tsconfig `include`, the
 vitest `include` and the boundary test pick it up with no shared-file edit.
+
+### Packages
+
+| Package | Browser-safe | Role |
+|---------|--------------|------|
+| `@pof-std/contracts` | yes | the wire formats below |
+| `@pof-std/story-engine` | yes | the decision-story format (`pof.decision-game/1`) and its pure rules. A game is one JSON document with no scripting; a document without the `format` key is read as version 1 and the read is marked `upgradedFrom: 'unversioned'`. It keeps one deep alias, `@pof-std/story-engine/<module>`, because the copied code imports by module |
+| `@pof-std/story-player` | yes | the React player. Media, model answers and pictures arrive as props (`MediaResolver`, `LiveSeam`, `WorldSeam`, `PaintSeam`); with no seam a live screen plays its written choices. `frame` is optional: absent, the player draws its own dialogue box, choices, HUD and ending |
+| `@pof-std/knowhow` | no | loads and validates framework packs, holds the check registry (`editorial-tells`, `fingerprint-unique`), and runs the proposal gate: a rule lands only when its check fails the failing fixture and passes the passing one |
+
+Two copies of the story engine exist until Gravitone consumes these packages: the copy here is the
+one that moves forward, and `standard/PROVENANCE.md` names the source commit a later port starts from.
 
 ## Boundaries
 
@@ -105,12 +121,15 @@ a free-string grade in this version, and how far it was verified).
 | Gate | Command | Covers |
 |------|---------|--------|
 | Typecheck | `tsgo -p standard/tsconfig.json --noEmit` | every package's `src` and `test`, and `standard/test` |
-| Tests | `vitest run --config standard/vitest.config.ts` | contract fixtures and rules, the boundary test |
+| Tests | `vitest run --config standard/vitest.config.ts` | contract fixtures and rules, the boundary test, the engine and player suites, the know-how gate |
 | Both | `npm run check:standard` (repo root) or `npm run validate` in `standard/` | the two above, in order |
 
 The Standard has no lint gate yet: `eslint.config.mjs` ignores `standard/**`. The root
 `npm run typecheck` excludes `standard/`, and the root vitest run does not include its tests; it
-is gated only by `check:standard`, which `npm run validate` does not call.
+is gated by `check:standard`, which `npm run validate` runs last.
+
+One suite is not ported: the player's save-store tests need the `fake-indexeddb` dev dependency,
+which this repo does not install (`standard/PROVENANCE.md` lists it).
 
 ## How the PoF app imports it
 
