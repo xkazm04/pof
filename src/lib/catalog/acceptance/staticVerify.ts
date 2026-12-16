@@ -19,12 +19,14 @@ import { getCatalogPipeline } from '../pipeline-registry';
 import '@/lib/catalog/pipelines/registry.generated';
 import { seededEntities } from '../seed';
 import { realArtifactIO, createTouched, sweepRow, sweepIODeps, contentVerdictVia, type SweepFilter } from './regrade';
-import type { GameId } from '@/lib/games/types';
-import { DEFAULT_GAME, gameOfEntity, getGame } from '@/lib/games/registry';
+import type { GameEngine, GameId } from '@/lib/games/types';
+import { DEFAULT_GAME, gameOfEntity, getGame, isBuiltInGameId } from '@/lib/games/registry';
 import { ueRootForGame, unboundReason } from '@/lib/games/ueBinding';
 import { gameRootFor, noGameRootReason } from '@/lib/games/gameRoot';
 import { readGodotEvidence } from '@/lib/games/godot/readEvidence';
 import { GODOT_L2_KINDS, type GodotEvidenceKind, type GodotEvidenceVerdict } from '@/lib/games/godot/evidenceTypes';
+import { EVIDENCE_L2_KINDS, readGameEvidence, type GameEvidenceVerdict } from '@/lib/games/evidence/readEvidence';
+import { evidenceDirForGame, resolveRegisteredGame } from '@/lib/games/registered/registeredGames';
 
 export type StaticVerifyFilter = SweepFilter;
 
@@ -79,7 +81,8 @@ export function aggregateStatic(results: AcceptanceResult[], label: string): Acc
  *  with the game's reason — never `fail`, and never graded against PoF's UE root. A godot game's reason
  *  names its missing game root (`noGameRootReason`: the env var and the declared `engine.root`). */
 export function unboundStaticVerdict(game: GameId, label: string): AcceptanceResult {
-  const reason = getGame(game).engine.kind === 'godot' ? noGameRootReason(game) : unboundReason(game);
+  // A registered game (WP-H1) is bound by its registered folder, so its reason is the game-root one too.
+  const reason = !isBuiltInGameId(game) || getGame(game).engine.kind === 'godot' ? noGameRootReason(game) : unboundReason(game);
   return { label, tier: 'L2', status: 'deferred', detail: 'engine project unbound', reason };
 }
 
@@ -88,22 +91,72 @@ export function unboundStaticVerdict(game: GameId, label: string): AcceptanceRes
  * sweep, exactly as before); another game reads its own binding and, when that is unbound, defers
  * without running a single checker. A GODOT game never runs the UE checkers: its L2 verdict is the
  * game-written `lint` + `unit-tests` evidence (`godotL2Verdict`), read from `gameRootFor(id)`; a null
- * game root defers with `noGameRootReason`. Pure over its inputs.
+ * game root defers with `noGameRootReason`. A WEB or STORY game (WP-H1) is graded the same way from its
+ * `pof.evidence/1` files (`evidenceL2Verdict` over `readGameEvidence`). A game the server cannot resolve
+ * (`evidence.engineOf` → null) defers as unbound, naming why. Pure over its inputs.
  */
 export function staticVerdictForGame(
   checks: UeChecker[], label: string, game: GameId, pofRoot: string | null, rootForGame: (id: GameId) => string | null,
-  godot: GodotL2Deps = defaultGodotL2,
+  godot: GodotL2Deps = defaultGodotL2, evidence: EvidenceL2Deps = defaultEvidenceL2,
 ): AcceptanceResult | null {
   if (game === DEFAULT_GAME) return aggregateStatic(checks.map((c) => runChecker(c, pofRoot)), label);
-  if (getGame(game).engine.kind === 'godot') {
+  const engine = evidence.engineOf(game);
+  if (engine === 'godot') {
     if (!checks.length) return null;
     const gameRoot = godot.rootFor(game);
     if (gameRoot === null) return unboundStaticVerdict(game, label);
     return godotL2Verdict(label, (kind) => godot.read(gameRoot, kind, game));
   }
+  if (engine === 'web' || engine === 'story') {
+    if (!checks.length) return null;
+    const gameRoot = evidence.rootFor(game);
+    if (gameRoot === null) return unboundStaticVerdict(game, label);
+    return evidenceL2Verdict(label, (kind) => evidence.read(gameRoot, kind, game), engine);
+  }
+  if (engine === null) return checks.length ? unboundStaticVerdict(game, label) : null;
   const root = rootForGame(game);
   if (root === null) return checks.length ? unboundStaticVerdict(game, label) : null;
   return aggregateStatic(checks.map((c) => runChecker(c, root)), label);
+}
+
+// ── Evidence L2 for any engine: web / story read pof.evidence/1 (or the legacy envelope) ──
+
+/** How the evidence branches find a game's engine, its root and one evidence kind. Injected by tests. */
+export interface EvidenceL2Deps {
+  /** The game's engine kind, or null when the server cannot resolve the game (an unregistered or broken registration). */
+  engineOf: (id: GameId) => GameEngine['kind'] | null;
+  rootFor: (id: GameId) => string | null;
+  read: (root: string, kind: string, game: GameId) => GameEvidenceVerdict;
+}
+
+export const defaultEvidenceL2: EvidenceL2Deps = {
+  // A built-in resolves through `getGame` (as before); any other id through its registration.
+  engineOf: (id) => {
+    if (isBuiltInGameId(id)) return getGame(id).engine.kind;
+    const reg = resolveRegisteredGame(id);
+    return reg.ok ? reg.data.game.engine.kind : null;
+  },
+  rootFor: (id) => gameRootFor(id),
+  read: (root, kind, game) => readGameEvidence(root, kind, { gameId: game, evidenceDir: evidenceDirForGame(game) }),
+};
+
+/** L2 from game-written evidence: `lint` and `unit-tests` both pass → pass; any fail → fail; otherwise deferred,
+ *  the reason naming each kind that is not yet a pass. `engineWord` names the engine in the detail. Pure over `read`. */
+export function evidenceL2Verdict<K extends string>(
+  label: string, read: (kind: K) => { status: 'pass' | 'fail' | 'deferred'; detail: string; reason?: string },
+  engineWord: string, kinds: readonly K[] = EVIDENCE_L2_KINDS as readonly K[],
+): AcceptanceResult {
+  const got = kinds.map((kind) => ({ kind, v: read(kind) }));
+  const fails = got.filter((g) => g.v.status === 'fail');
+  const why = (gs: typeof got) => gs.map((g) => `${g.kind}: ${g.v.reason ?? g.v.detail}`).join('; ');
+  if (fails.length) {
+    return { label, tier: 'L2', status: 'fail', detail: `${fails.length}/${got.length} ${engineWord} evidence kinds failed`, reason: why(fails) };
+  }
+  const waiting = got.filter((g) => g.v.status !== 'pass');
+  if (waiting.length) {
+    return { label, tier: 'L2', status: 'deferred', detail: `${got.length - waiting.length}/${got.length} ${engineWord} evidence kinds pass`, reason: why(waiting) };
+  }
+  return { label, tier: 'L2', status: 'pass', detail: got.map((g) => g.v.detail).join(' · ') };
 }
 
 // ── Godot L2: the game-written evidence (pof.godot-evidence/1) stands in for the UE checkers ──
@@ -122,17 +175,7 @@ export const defaultGodotL2: GodotL2Deps = {
 /** L2 for a godot game: `lint` and `unit-tests` both pass → pass; any fail → fail; otherwise deferred,
  *  the reason naming each kind that is not yet a pass. Pure over `read`. */
 export function godotL2Verdict(label: string, read: (kind: GodotEvidenceKind) => GodotEvidenceVerdict): AcceptanceResult {
-  const got = GODOT_L2_KINDS.map((kind) => ({ kind, v: read(kind) }));
-  const fails = got.filter((g) => g.v.status === 'fail');
-  const why = (gs: typeof got) => gs.map((g) => `${g.kind}: ${g.v.reason ?? g.v.detail}`).join('; ');
-  if (fails.length) {
-    return { label, tier: 'L2', status: 'fail', detail: `${fails.length}/${got.length} Godot evidence kinds failed`, reason: why(fails) };
-  }
-  const waiting = got.filter((g) => g.v.status !== 'pass');
-  if (waiting.length) {
-    return { label, tier: 'L2', status: 'deferred', detail: `${got.length - waiting.length}/${got.length} Godot evidence kinds pass`, reason: why(waiting) };
-  }
-  return { label, tier: 'L2', status: 'pass', detail: got.map((g) => g.v.detail).join(' · ') };
+  return evidenceL2Verdict(label, read, 'Godot', GODOT_L2_KINDS);
 }
 
 /** Lives in combineVerdicts (both sweeps fold through it); re-exported for existing importers. */
@@ -162,6 +205,8 @@ export interface StaticVerifyDeps {
   ueRootForGame?: (id: GameId) => string | null;
   /** A godot game's root + evidence reader. Optional; absent → `defaultGodotL2` (gameRootFor + readGodotEvidence). */
   godot?: GodotL2Deps;
+  /** The engine lookup + a web/story game's root and evidence reader. Optional; absent → `defaultEvidenceL2`. */
+  evidence?: EvidenceL2Deps;
 }
 
 /**
@@ -211,6 +256,26 @@ function verifyStaticSweep(
       return godotRoots.get(id) ?? null;
     },
   };
+  // And for the engine lookup (a registered game's is a DB row + a manifest read) and a web/story game's reads.
+  const evidenceDeps = deps.evidence ?? defaultEvidenceL2;
+  const engines = new Map<GameId, GameEngine['kind'] | null>();
+  const evidenceRoots = new Map<GameId, string | null>();
+  const evidenceReads = new Map<string, GameEvidenceVerdict>();
+  const evidence: EvidenceL2Deps = {
+    engineOf: (id) => {
+      if (!engines.has(id)) engines.set(id, evidenceDeps.engineOf(id));
+      return engines.get(id) ?? null;
+    },
+    rootFor: (id) => {
+      if (!evidenceRoots.has(id)) evidenceRoots.set(id, evidenceDeps.rootFor(id));
+      return evidenceRoots.get(id) ?? null;
+    },
+    read: (root, kind, game) => {
+      const key = `${game}|${kind}|${root}`;
+      if (!evidenceReads.has(key)) evidenceReads.set(key, evidenceDeps.read(root, kind, game));
+      return evidenceReads.get(key) as GameEvidenceVerdict;
+    },
+  };
 
   for (const a of deps.listArtifacts(filter)) {
     // A packaging step answers to BOTH its static checks and its package's disk truth; if each
@@ -220,7 +285,7 @@ function verifyStaticSweep(
     const checks = deps.getStaticChecks(a.catalogId, a.entityId, a.step);
     if (!checks || !checks.length) { skipped++; continue; }
     const game = deps.entityGame?.(a.catalogId, a.entityId) ?? DEFAULT_GAME;
-    const staticVerdict = staticVerdictForGame(checks, a.step, game, ueRoot, rootForGame, godot);
+    const staticVerdict = staticVerdictForGame(checks, a.step, game, ueRoot, rootForGame, godot, evidence);
     if (!staticVerdict) { skipped++; continue; }
     // A symbol existing in UE says nothing about the content: static may never lift a row its
     // own checker holds back at the data tiers — pending/fail (the d1 Stat Blocks' declared

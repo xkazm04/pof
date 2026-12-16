@@ -44,7 +44,8 @@ export interface BuildHealth {
   gameId: string;
   /** The lane whose worktree's `build/evidence/` this reads (`?lane=`); OMITTED = the game's own root (main). */
   lane?: string;
-  engine: 'godot' | 'ue5' | 'undecided';
+  /** The game's `engine.kind` (`web` / `story` since WP-H1; a non-godot engine is `binding: 'unbound'` here). */
+  engine: 'godot' | 'ue5' | 'web' | 'story' | 'undecided';
   binding: 'bound' | 'unbound';
   /** Why the game is unbound. Present only when `binding: 'unbound'`. */
   reason?: string;

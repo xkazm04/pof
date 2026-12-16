@@ -1,8 +1,9 @@
 /**
  * GAMES — the workspace axis PoF was missing (spark gtai-uprising-project, 2026-11-01).
  *
- * A game is a code-registered workspace that owns canon profiles, a pipeline manifest and an
- * engine binding. Nothing stores a game id on an entity or artifact: the game is DERIVED from the
+ * A game is a workspace that owns canon profiles, a pipeline manifest and an engine binding. Two are
+ * registered in code (`pof`, `gtai`); any other is registered as DATA (a folder with `pof.game.json`, WP-H1)
+ * and resolved server-side (`src/lib/games/registered/`). Nothing stores a game id on an entity or artifact: the game is DERIVED from the
  * entity's canon profile (`gameOfEntity`), so the existing tables need no migration and an
  * artifact inherits its entity's game. See docs/architecture/game-workspaces.md.
  *
@@ -11,10 +12,34 @@
  * "unbound", never as zero or as a failure.
  */
 
-/** Minted ids, never display names (registry: multi-project — identity survives renames). */
-export type GameId = 'pof' | 'gtai';
+/**
+ * Minted ids, never display names (registry: multi-project — identity survives renames).
+ *
+ * A game id is a VALIDATED string (WP-H1, games as data): the two built-in games are code, any other game is
+ * registered at run time by pointing PoF at a folder holding `pof.game.json` (`src/lib/games/registered/`).
+ * Validate at a boundary with `isWellFormedGameId` (the `pof.game/1` slug rule), then ask the server whether
+ * the id is registered; `isBuiltInGameId` answers for the code-registered pair only.
+ */
+export type GameId = string;
 
-export const GAME_IDS: readonly GameId[] = ['pof', 'gtai'];
+/** The games registered IN CODE. They can never be registered or shadowed by a folder. */
+export type BuiltInGameId = 'pof' | 'gtai';
+
+export const BUILT_IN_GAME_IDS: readonly BuiltInGameId[] = ['pof', 'gtai'];
+
+/** The built-in ids (its meaning before WP-H1; kept so existing callers compile). Registered games are listed by the server. */
+export const GAME_IDS: readonly BuiltInGameId[] = BUILT_IN_GAME_IDS;
+
+/**
+ * The game-id spelling: the `pof.game/1` manifest's `Slug` (`@pof-std/contracts`, `common.ts`) - a lowercase letter or
+ * digit, then 1..62 letters, digits or hyphens. Restated here so this file stays dependency-free (client-safe without
+ * zod); `registeredGames.test.ts` pins the two to the same verdicts.
+ */
+export const GAME_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
+
+export function isWellFormedGameId(v: unknown): v is GameId {
+  return typeof v === 'string' && GAME_ID_PATTERN.test(v);
+}
 
 /** How a game uses a pipeline: as-is, reworked for its genre, or not built yet. */
 export type ManifestFit = 'reuse' | 'reskin' | 'planned';
@@ -35,6 +60,10 @@ export type GameEngine =
    *  `POF_GAME_ROOT_<ID>` overrides). L2 static verify reads its `pof.godot-evidence/1` files; the runtime
    *  tiers (L3/L4 drain, packaging) are UE-only and DEFER with an adapter-missing reason. */
   | { kind: 'godot'; version: string; root: string | null }
+  /** A browser game (WP-H1). `root` is the game's own repo; L2 reads its `pof.evidence/1` files (`lint` + `unit-tests`). */
+  | { kind: 'web'; root: string | null }
+  /** A story/narrative game (WP-H1). Same binding and L2 rule as `web`. */
+  | { kind: 'story'; root: string | null }
   | { kind: 'undecided' };
 
 /**
@@ -107,7 +136,10 @@ export interface GameStudio {
 export interface GameDef {
   id: GameId;
   title: string;
-  /** Profiles whose entities belong to this game. The FIRST is the profile new entities author under. */
+  /** The framework pack the game follows (a `pof.game/1` `framework` id). OMIT = none declared (the built-ins). */
+  framework?: string;
+  /** Profiles whose entities belong to this game. The FIRST is the profile new entities author under. A registered
+   *  game declares none yet (`authoringProfileOrNull` -> null; no entity can derive to it). */
   canonProfiles: readonly string[];
   /** `'all'` = every registered pipeline (PoF's own game keeps exactly today's view). */
   manifest: readonly ManifestEntry[] | 'all';

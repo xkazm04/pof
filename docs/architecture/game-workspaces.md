@@ -1,12 +1,15 @@
 # Game workspaces
 
-PoF manages more than one game. A **game** is a code-registered workspace that owns canon profiles, a
-pipeline manifest and an engine binding. PoF's own ARPG is game `pof`; **GTAI: Uprising** (a top-down
-open-city crime sandbox) is game `gtai`, the first non-ARPG game. Introduced by spark
-`gtai-uprising-project` (2026-11-01).
+PoF manages more than one game. A **game** is a workspace that owns canon profiles, a pipeline manifest
+and an engine binding. Two games are **built in** (registered in code): PoF's own ARPG is game `pof`;
+**GTAI: Uprising** (a top-down open-city crime sandbox) is game `gtai`, the first non-ARPG game. Introduced
+by spark `gtai-uprising-project` (2026-11-01). Any other game is **registered as data** (WP-H1, 2026-12-16):
+the creator points PoF at their game's own folder holding `pof.game.json`, with no code change; see
+"Games as data (registered games)".
 
 Sources of truth: `src/lib/games/` (`types.ts`, `registry.ts`, `pof.ts`, `gtai.ts`, `ueBinding.ts`,
-`gameRoot.ts`, `godot/evidenceTypes.ts`, `godot/readEvidence.ts`), `src/lib/harness/godot-gates.ts`,
+`gameRoot.ts`, `godot/evidenceTypes.ts`, `godot/readEvidence.ts`, `evidence/readEvidence.ts`, `registered/`,
+`gameSummary.ts`), `src/app/api/games/route.ts`, `src/lib/harness/godot-gates.ts`,
 `src/lib/catalog/canon/profiles.ts`, `src/app/api/catalog-entities/route.ts`,
 `src/lib/catalog/acceptance/staticVerify.ts`. Tests: `src/__tests__/lib/games/`,
 `src/__tests__/api/catalog-entities-provenance.test.ts`, `src/__tests__/games/godot/`,
@@ -18,18 +21,21 @@ Sources of truth: `src/lib/games/` (`types.ts`, `registry.ts`, `pof.ts`, `gtai.t
 
 | Field | Meaning |
 |-------|---------|
-| `id` | A minted `GameId` (`'pof' \| 'gtai'`), never a display name, so identity survives a rename. |
+| `id` | A minted `GameId`, never a display name, so identity survives a rename. A validated string: the `pof.game/1` slug (`isWellFormedGameId`, `^[a-z0-9][a-z0-9-]{1,62}$`). The built-in ids are `BuiltInGameId` (`'pof' \| 'gtai'`, `BUILT_IN_GAME_IDS`; `GAME_IDS` keeps that meaning). |
 | `title` | Display name. |
+| `framework` | Optional framework pack id (a registered game's manifest `framework`); the built-ins declare none. |
 | `canonProfiles` | The canon profiles whose entities belong to this game. The **first** is the profile new entities are authored under (`authoringProfileOf`). |
 | `manifest` | Which pipelines the game uses: `'all'` (PoF) or a list of `ManifestEntry`. |
-| `engine` | `{ kind: 'ue5', root: string \| null }`, `{ kind: 'godot', version, root: string \| null }` (a locked non-UE engine; `root` is the game's own repo relative to the PoF repo root. L2 reads its evidence, see "Engine evidence (Godot)"; the runtime tiers are UE-only and defer with an adapter-missing reason) or `{ kind: 'undecided' }`. |
+| `engine` | `{ kind: 'ue5', root: string \| null }`, `{ kind: 'godot', version, root: string \| null }` (a locked non-UE engine; `root` is the game's own repo relative to the PoF repo root. L2 reads its evidence, see "Engine evidence (Godot)"; the runtime tiers are UE-only and defer with an adapter-missing reason), `{ kind: 'web' \| 'story', root: string \| null }` (WP-H1: L2 reads the game's `pof.evidence/1` files, see "Engine evidence (any engine)"; no runtime tiers exist for them) or `{ kind: 'undecided' }`. |
 | `designDir` | Repo-relative folder holding the game's versioned design truth (`games/gtai`). |
 
-Games are registered in code (`GAMES` in `registry.ts`), not in the DB. The registry is pure (no Node
-imports), so client and server resolve a game the same way. `getGame(id)` **throws** on an unknown id,
-and `gameOfProfile(profile)` throws on a profile no game lists. Silently resolving either to PoF would
-put one game's entities on another game's board with nothing to say so. This is the same rule as
-`rulesForProfile`.
+The built-in games are registered in code (`GAMES` in `registry.ts`), not in the DB. The registry is pure
+(no Node imports), so client and server resolve a built-in game the same way. `getGame(id)` **throws** on
+an id that is not built in (a registered game resolves server-side through `resolveGame`), and
+`gameOfProfile(profile)` throws on a profile no game lists. Silently resolving either to PoF would put one
+game's entities on another game's board with nothing to say so. This is the same rule as
+`rulesForProfile`. `isGameId` keeps its meaning (a built-in id; alias `isBuiltInGameId`); `builtInGame(id)`
+is the non-throwing lookup.
 
 ## The derived-game rule
 
@@ -193,6 +199,30 @@ The Game home renders it as the "Build health" panel (`layout-lab/game/gameHomeB
 `gameHomeBuildHealthData.ts`): one row per kind with a `StatusTag` (pass / fail / stale / absent / deferred),
 the detail, the age and the commit, then the bench block. It reads only the API; it never imports `fs`.
 
+## Engine evidence (any engine)
+
+WP-H1. The general reader, `src/lib/games/evidence/readEvidence.ts` (server-only), reads
+`<gameRoot>/<evidenceDir>/<kind>.json` (`evidenceDir` from a registered game's manifest, default
+`build/evidence`; `evidenceDirForGame`) and accepts both `pof.evidence/1` and the legacy
+`pof.godot-evidence/1`, converted by `parseAnyEvidence` from `@pof-std/contracts` (the verdict always carries a
+`pof.evidence/1` `Evidence`: `godotVersion` becomes `engine: { kind: 'godot', version }`). The verdict rules
+are the Godot reader's, in the same order: absent → deferred "no evidence yet"; unparseable, an unknown schema,
+a kind or gameId mismatch, a `null` optional or an envelope the contract refuses → fail (the reason names the
+contract issue path); HEAD unknown → deferred; stale commit → deferred "stale: evidence from <sha7>, HEAD
+<sha7>"; `status: 'fail'` → fail; else pass. One addition: the new format allows an abbreviated commit (7..64
+hex), which names HEAD when HEAD starts with it (a legacy file always carries a full SHA, so its verdicts are
+unchanged). `godot/` stays in place as the legacy adapter (Build health, the harness gates).
+
+**L2 for web / story.** `staticVerdictForGame` asks `EvidenceL2Deps.engineOf(game)` (a built-in through
+`getGame`, a registered game through its registration; null = unresolvable → deferred-unbound). `godot` keeps
+the Godot branch; `web` and `story` take the same rule from `lint` + `unit-tests` (`EVIDENCE_L2_KINDS`) through
+`evidenceL2Verdict` (`godotL2Verdict` is now that function with the word "Godot"): both pass → pass, any fail →
+fail, else deferred naming each kind not yet passing. A null game root defers with `noGameRootReason`.
+`verifyStaticAll` takes an optional `evidence` dep and reads the engine, the root and each kind once per sweep.
+Today no entity derives to a registered game (it declares no canon profile), so the sweep reaches this branch
+only once a registered game owns entities; the branch is pinned by `gameEvidence.test.ts`, including an end-to-end
+case through the default deps (a registered web game in a real git repo).
+
 ## Lanes control room (GTAI day/night runners)
 
 The Game home shows the lane runners that build the game (spark `gtai-control-room`, 2026-11-03): every
@@ -269,7 +299,13 @@ art or balance law. Rules that bind to PoF's ARPG runtime classes (`char-config-
 
 ## Adding a game
 
-1. Add the id to `GameId` and `GAME_IDS` (`src/lib/games/types.ts`).
+**A creator's game (no code change).** Register it as data: see "Games as data (registered games)" below.
+Put `pof.game.json` at the root of the game's own repo, then `POST /api/games { "root": "<absolute folder>" }`.
+The game's content stays in that repo; PoF stores only where it is.
+
+**A built-in game (a code change, for PoF's own games only):**
+
+1. Add the id to `BuiltInGameId` and `BUILT_IN_GAME_IDS` (`src/lib/games/types.ts`).
 2. Register its canon profile in `CANON_PROFILES` (`canon/profiles.ts`), with an empty `seed` and an
    explicit `inheritsPof` list of engineering-convention ids.
 3. Write `src/lib/games/<id>.ts` with a `GameDef`. Classify every registered pipeline as reuse, reskin
@@ -283,6 +319,84 @@ art or balance law. Rules that bind to PoF's ARPG runtime classes (`char-config-
    `engine: { kind: 'godot', version, root }` and have the game write `pof.godot-evidence/1` files
    (see "Engine evidence (Godot)").
 
+## Games as data (registered games)
+
+WP-H1 (2026-12-16). PoF is a hub for games of any genre, so a game is addable **without a code change**, and
+a creator's game content lives in the creator's own repo, never in PoF's tree. The two built-in games are
+unchanged. Sources: `src/lib/games/registered/` (`registeredDb.ts`, `registeredGames.ts`, `toGameDef.ts`,
+`workspaceRoot.ts`), `src/lib/games/gameSummary.ts`, `src/app/api/games/route.ts`,
+`src/stores/gamesListStore.ts`, `layout-lab/game/cockpit/registeredOverview.tsx`. Tests:
+`src/__tests__/lib/games/registeredGames.test.ts`, `gameEvidence.test.ts`,
+`src/__tests__/components/layout-lab/cockpit/registeredGame.test.tsx`.
+
+**The manifest file.** `<gameRoot>/pof.game.json`, format `pof.game/1`, parsed by `parseGameManifest` from
+`@pof-std/contracts` (`standard/packages/contracts/src/game.ts`):
+
+```json
+{ "format": "pof.game/1", "id": "neon-run", "title": "Neon Run", "framework": "arcade-runner",
+  "engine": { "kind": "web" }, "designDir": "design", "evidenceDir": "build/evidence" }
+```
+
+`id` is a slug; `engine.kind` is `ue5 | godot | web | story` (`version` optional); `designDir` and
+`evidenceDir` are game-root-relative posix paths (`evidenceDir` absent = `build/evidence`). Unknown keys are refused.
+
+**The data path.** PoF stores ONE table, through its own accessor (`getRegisteredGamesDb()`: the shared
+`getDb()` plus a one-time schema, the `audio-db-conn.ts` precedent):
+`registered_games(id TEXT PRIMARY KEY, root TEXT NOT NULL, added_at TEXT NOT NULL)`. Everything else is read
+from the manifest **on every resolve**, so the game's repo owns the truth (a renamed title or a new engine
+needs no PoF write). `resolveGame(id)` (server-only) is the server's `getGame`: a built-in from code, else
+the row + manifest → `toGameDef(manifest, root)`. A registered `GameDef` has `framework`, `engine` with the
+absolute folder as `root`, and on purpose **no** pipelines (`manifest: []`), **no** canon profile
+(`canonProfiles: []`), **no** rooms, and **no** `designDir` (that field is PoF-repo-relative; the game's own
+`designDir` stays on its manifest). The registered game reaches the client as data: `GET /api/games` →
+`{ games: GameSummary[] }` (`id`, `title`, `engine.kind` (+ `version` for godot), `framework?`, `builtIn`,
+`root?`, `problem?`), built-ins first, then registered games in registration order.
+
+**Registering.** `POST /api/games { root }` (operator-guarded by `requireOperator`, like every write) →
+`registerGame`: 201 `{ game, created: true }`, or 200 `created: false` when the same folder registers again
+under the same id. Refused with 400 and the reason: a root that is not an absolute path, not on disk, or inside
+the PoF repo; a missing / unparseable / invalid manifest; a built-in id (`pof`, `gtai`: a folder can never
+register or shadow one); a reserved id (`RESERVED_GAME_IDS`: `blueprint`, a static `/api/games/` segment); a
+folder already registered under another id; an id already registered from another folder.
+
+**Listing never drops or throws.** A registered game whose folder is gone, whose manifest broke, or whose
+manifest now names another id is listed with `problem` (title = id, `engine.kind: 'undecided'`).
+`resolveGame` returns the same reason as a `Result` error, and `GET /api/games/<id>/where` answers 404 with it.
+
+**A game without canon profiles: the guarded helpers.** The pure registry answers for a well-formed
+registered id by `REGISTERED_GAME_SHAPE` (`{ canonProfiles: [], manifest: [] }`, pinned equal to `toGameDef`'s):
+`catalogsForGame` (nothing in manifest, every pipeline off-manifest), `scopeCatalogIds` / `gamePipelineRows`
+(an explicit empty board, no rows), `authoringProfileOrNull` (null; `authoringProfileOf` throws naming the
+game), `gameOfProfile` / `gameOfEntity` (only a built-in can own a profile, so no entity derives to a registered
+game). A malformed id still throws. Built-in-only surfaces guard by `builtInGame` / `isBuiltInGameId`:
+`gameDesignDir` and the pitch intake (`intakeRefusalFor` → 409), `CanonView` (opens the default profile; no
+intake panel), `StudioView` ("needs a game repo"), the Studio `WhereCard` (no rooms), `readWhereItStands`
+(no decisions board), the Blueprint (`BuiltInGameId` records).
+
+**The workspace root.** PoF's own management state for a registered game resolves to
+`workspaceRootFor(id)` = `<dirname(resolveDbPath(env))>/workspaces/<id>/` (`~/.pof/workspaces/<id>/` by
+default; beside the override DB under `POF_DB_PATH`), created lazily. Nothing for a registered game is written
+inside the PoF repo (nor into the game's repo).
+
+**Game root.** `gameRootFor(id)` resolves a registered game of any engine kind from its row (the folder, when
+on disk); `POF_GAME_ROOT_<ID>` still overrides and stays authoritative; built-in resolution is unchanged.
+`noGameRootReason` names the registered folder or "not a registered game".
+
+**In the UI.** `useGamesListStore` (not persisted; `load()` de-duplicated, `register(root)`) holds the
+registered summaries; `GameSelector` lists them after the built-ins (a broken one as "<title> (unavailable)"),
+and a failed list read is an `InlineErrorRetry` beside the select while the built-ins stay usable. A stored or
+URL `g` naming a registered game is remembered but **served only once the list confirms it**
+(`servedGameId`; `useActiveGame()` serves the default game meanwhile), and an id the loaded list does not name
+falls back to the default. Picking a registered game in the lab opens its Cockpit, which shows **Overview
+only** (no room tabs): `RegisteredGameOverview` — engine (`engineStateOf` → `evidence-only` for web/story),
+framework, folder — or, for a broken registration, a `StatusTag` "unavailable" plus the reason in
+`InlineErrorRetry` (Retry re-reads the list; the where-strip is not read).
+
+**How a creator adds a game.** (1) In the game's own repo, write `pof.game.json`. (2) Have the game's checks
+write `pof.evidence/1` files (`lint`, `unit-tests`, …) to `<evidenceDir>/<kind>.json` at the commit they ran
+on. (3) `POST /api/games { "root": "<absolute path of the repo>" }`. The game appears in `GET /api/games` and in
+the selector; its L2 static verdict reads its evidence (see "Engine evidence (any engine)").
+
 ## Active game in the UI
 
 **Choosing it.** `useActiveGameStore` (`src/stores/activeGameStore.ts`, persist key `pof-active-game`,
@@ -292,7 +406,8 @@ is rewritten to it. A switch rewrites `g` with `replaceState` (never a push), ke
 a pof address with no `g` stays param-less. `useActiveGameUrlSync()` is mounted once per surface (LayoutLab,
 StatusDashboard); reads go through `useActiveGame()`, which serves the default game until hydration so SSR
 and the first client render agree. `GameSelector` (`layout-lab/GameSelector.tsx`) is the header control in
-both places: a labelled native `<select>` of `GAMES` titles plus the lab `Button` toggle "All pipelines"
+both places: a labelled native `<select>` of the built-in `GAMES` titles, then the registered games from
+`GET /api/games` (see "Games as data"), plus the lab `Button` toggle "All pipelines"
 (shown only for a game whose manifest is not `'all'`).
 
 **Opening a Godot project from the landing screen.** `SetupWizard` has two engine pills: `UE 5.8` (the one

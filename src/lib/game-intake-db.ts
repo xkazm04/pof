@@ -15,7 +15,7 @@ import { getDb } from '@/lib/db';
 import { listRules, syncGameRules, upsertRule } from '@/lib/project-rules-db';
 import { syncGameEntities, upsertEntity } from '@/lib/catalog-db';
 import { codeSeededEntities } from '@/lib/catalog/seed';
-import { GAMES } from '@/lib/games/registry';
+import { builtInGame } from '@/lib/games/registry';
 import type { GameId } from '@/lib/games/types';
 import { intakeContextFor, parseIntakeCallback } from '@/lib/games/intake/parse';
 import { upsertGameEntityFile, upsertGameRuleFile } from '@/lib/games/intake/files';
@@ -115,7 +115,8 @@ const refuse = (status: number, message: string): Result<never, IntakeRefusal> =
 
 /** Only a game that keeps design truth on disk can take an intake (PoF's canon lives in code + DB). */
 export function intakeRefusalFor(gameId: GameId): IntakeRefusal | null {
-  return GAMES[gameId].designDir ? null : { status: 409, message: `game "${gameId}" has no designDir — the pitch intake writes games/<id>/*.json` };
+  // A registered game (WP-H1) keeps its design in its own repo, never under PoF's games/<id>: no intake here.
+  return builtInGame(gameId)?.designDir ? null : { status: 409, message: `game "${gameId}" has no designDir — the pitch intake writes games/<id>/*.json` };
 }
 
 /** Validate a callback body against the game's CURRENT manifest and store its proposals as pending. */

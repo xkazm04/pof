@@ -5,7 +5,8 @@ import { Button } from '@/components/layout-lab/ui/Button';
 import { IconButton } from '@/components/layout-lab/ui/IconButton';
 import { useHotkey } from '@/hooks/useHotkey';
 import { useActiveGameStore } from '@/stores/activeGameStore';
-import type { GameId } from '@/lib/games/types';
+// The Blueprint reads the built-in games' production + cast records (`/api/games/blueprint`), keyed pof | gtai.
+import type { BuiltInGameId as GameId } from '@/lib/games/types';
 import type { Selection } from '@/lib/games/blueprint/production';
 import { openRoom, useSheetAddress, openSheet, sheetHref, type SheetAddress } from '../voice/voiceRoomParam';
 import { KEYMAP } from './keys';

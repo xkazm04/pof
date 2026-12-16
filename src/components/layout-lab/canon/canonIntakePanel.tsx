@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { LabTheme } from '../theme';
-import type { GameId } from '@/lib/games/types';
+import type { BuiltInGameId, GameId } from '@/lib/games/types';
 import type { IntakeDecision, IntakeProposalKind, StoredIntakeProposal } from '@/lib/games/intake/types';
 import { GAMES } from '@/lib/games/registry';
 import { tryApiFetch } from '@/lib/api-utils';
@@ -38,7 +38,8 @@ export function runBlockedReason(gameId: GameId, view: IntakeView | null): strin
  * "Run intake", which dispatches a server-side CLI session (the one-shot seam) and stores its reply as
  * pending proposals. Nothing reaches the canon or the catalogs without an accept.
  */
-export function CanonIntakePanel({ t, gameId }: { t: LabTheme; gameId: GameId }) {
+/** Built-in games only: the pitch intake writes PoF's `games/<id>/` (a registered game keeps its design in its own repo). */
+export function CanonIntakePanel({ t, gameId }: { t: LabTheme; gameId: BuiltInGameId }) {
   const [version, setVersion] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; result: Result<IntakeView, string> } | null>(null);
   const [busy, setBusy] = useState(false);

@@ -1,11 +1,12 @@
 /**
  * `GET /api/games/[gameId]/where` — the Cockpit's top strip (`WhereItStands`): the game repo's main tip, the newest
  * night with a page, open decisions and unjudged art, each COUNTED by its reader (`whereItStands.ts`). A reader that
- * fails names itself in `problems` and its figure is omitted. Read-only. An unknown game is 404.
+ * fails names itself in `problems` and its figure is omitted. Read-only. A built-in game resolves from code, a
+ * registered one (WP-H1) from its `pof.game.json` (`resolveGame`); an unknown or unresolvable game is 404 with the reason.
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
-import { getGame, isGameId } from '@/lib/games/registry';
+import { resolveGame } from '@/lib/games/registered/registeredGames';
 import { readWhereItStands } from '@/lib/games/whereItStands';
 
 type Ctx = { params: Promise<{ gameId: string }> };
@@ -13,8 +14,9 @@ type Ctx = { params: Promise<{ gameId: string }> };
 export async function GET(_req: NextRequest, ctx: Ctx) {
   try {
     const { gameId } = await ctx.params;
-    if (!isGameId(gameId)) return apiError('Unknown game', 404);
-    return apiSuccess(await readWhereItStands(getGame(gameId)));
+    const game = resolveGame(gameId);
+    if (!game.ok) return apiError(`Unknown game: ${game.error}`, 404);
+    return apiSuccess(await readWhereItStands(game.data));
   } catch (e) {
     return apiError(e instanceof Error ? e.message : 'where GET failed', 500);
   }

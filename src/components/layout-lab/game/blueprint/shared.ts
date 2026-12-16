@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { GameId } from '@/lib/games/types';
+import type { BuiltInGameId as GameId } from '@/lib/games/types';
 import type { CastData, CastPerson } from '@/lib/games/blueprint/cast';
 import type { SheetAddress } from '../voice/voiceRoomParam';
 

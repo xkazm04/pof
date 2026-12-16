@@ -23,6 +23,10 @@ export function engineWords(e: EngineState): { level: 'ok' | 'warn'; word: strin
       level: 'warn', word: `${e.engine} ${e.version}`,
       detail: `L2 reads ${e.root ? e.root + '/' : ''}build/evidence when available. UE runtime checks deferred.`,
     };
+    case 'evidence-only': return {
+      level: e.root ? 'ok' : 'warn', word: e.engine,
+      detail: `L2 reads ${e.root ? e.root + '/' : ''}build/evidence (lint + unit-tests). No runtime tiers for this engine.`,
+    };
   }
 }
 

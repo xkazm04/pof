@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { Input } from '@/components/layout-lab/ui/Field';
 import type { CastData } from '@/lib/games/blueprint/cast';
 import { dimensions, lenses, matches, type Production, type Selection } from '@/lib/games/blueprint/production';
-import type { GameId } from '@/lib/games/types';
+import type { BuiltInGameId as GameId } from '@/lib/games/types';
 import { keyAction } from './keys';
 import { Modal, WindowList } from './widgets';
 

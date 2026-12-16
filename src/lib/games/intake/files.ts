@@ -15,7 +15,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { GAMES } from '@/lib/games/registry';
+import { builtInGame } from '@/lib/games/registry';
 import type { GameId } from '@/lib/games/types';
 import type { ProjectRule } from '@/lib/catalog/canon/types';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
@@ -30,7 +30,8 @@ export function resolveGamesRoot(env: Readonly<Record<string, string | undefined
 
 /** Absolute design folder of a game, or null when the game keeps no design truth on disk (PoF). */
 export function gameDesignDir(gameId: GameId, root = resolveGamesRoot()): string | null {
-  const rel = GAMES[gameId].designDir;
+  // A registered game's design lives in its own repo (`pof.game.json` `designDir`), never under PoF's tree.
+  const rel = builtInGame(gameId)?.designDir;
   return rel ? path.join(root, rel) : null;
 }
 

@@ -10,8 +10,8 @@
  *    throws for it (the registry's rule); a render cannot throw, so here it is simply not shown
  *    on any board rather than silently resolved to PoF.
  */
-import { DEFAULT_GAME, GAMES, catalogsForGame, gameOfProfile } from './registry';
-import type { GameDef, GameId, ManifestEntry, ManifestFit } from './types';
+import { DEFAULT_GAME, catalogsForGame, gameOfProfile, gameShapeOf } from './registry';
+import type { BuiltInGameId, GameDef, GameId, ManifestEntry, ManifestFit } from './types';
 
 /** What an entity carries that names its canon profile: a stored entity's provenance, or a LabEntity's resolved `canonProfile`. */
 export interface ProfiledEntity {
@@ -20,7 +20,7 @@ export interface ProfiledEntity {
 }
 
 /** The game an entity belongs to, or `null` when its profile maps to no registered game. Never throws. */
-export function gameOfEntitySafe(entity: ProfiledEntity | null | undefined): GameId | null {
+export function gameOfEntitySafe(entity: ProfiledEntity | null | undefined): BuiltInGameId | null {
   const profile = entity?.canonProfile ?? entity?.provenance?.canonProfile;
   if (profile === undefined) return DEFAULT_GAME; // code seeds carry no provenance: PoF's own
   try {
@@ -136,7 +136,8 @@ export function gamePipelineRows(
   entitiesByCatalog: Readonly<Record<string, Readonly<Record<string, ProfiledEntity>>>>,
 ): GamePipelineRow[] {
   const countOf = (c: string) => Object.values(entitiesByCatalog[c] ?? {}).filter((e) => entityInGame(e, gameId)).length;
-  const manifest = GAMES[gameId].manifest;
+  // A registered game's shape is an empty manifest (`REGISTERED_GAME_SHAPE`), so it has no rows yet.
+  const manifest = gameShapeOf(gameId).manifest;
   if (manifest === 'all') return registered.map((c) => ({ catalogId: c, fit: 'all', registered: true, count: countOf(c) }));
   const known = new Set(registered);
   const built = manifest.filter((e) => e.fit !== 'planned');
@@ -184,11 +185,14 @@ export type EngineState =
   | { kind: 'project-default' }
   /** A locked non-UE engine. L2 reads the game-written evidence under its root (`gameRoot.ts`; a root not on
    *  disk defers as unbound, which this pure view cannot see); the runtime tiers are UE-only and defer. */
-  | { kind: 'adapter-missing'; engine: 'godot'; version: string; root: string | null };
+  | { kind: 'adapter-missing'; engine: 'godot'; version: string; root: string | null }
+  /** A `web` / `story` game (WP-H1): L2 reads its `pof.evidence/1` files under the root; no runtime tiers exist for it. */
+  | { kind: 'evidence-only'; engine: 'web' | 'story'; root: string | null };
 
 export function engineStateOf(game: Pick<GameDef, 'id' | 'engine'>): EngineState {
   if (game.engine.kind === 'undecided') return { kind: 'undecided' };
   if (game.engine.kind === 'godot') return { kind: 'adapter-missing', engine: 'godot', version: game.engine.version, root: game.engine.root };
+  if (game.engine.kind === 'web' || game.engine.kind === 'story') return { kind: 'evidence-only', engine: game.engine.kind, root: game.engine.root };
   if (game.engine.root !== null) return { kind: 'bound', root: game.engine.root };
   return game.id === DEFAULT_GAME ? { kind: 'project-default' } : { kind: 'unbound' };
 }

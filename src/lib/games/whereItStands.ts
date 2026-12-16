@@ -15,6 +15,7 @@ import { readDecisionsBoard } from '@/lib/games/decisions/readDecisions';
 import { listNights } from '@/lib/games/nights/readNights';
 import { STUDIO_NIGHT_ID } from '@/lib/studio/studioTypes';
 import { readArtBoard } from '@/lib/games/art/readArtRounds';
+import { isBuiltInGameId } from '@/lib/games/registry';
 import type { GameDef } from '@/lib/games/types';
 import type { WhereItStands } from '@/lib/games/whereTypes';
 
@@ -39,8 +40,15 @@ const defaultGit: GitRun = (cwd, args) => new Promise((resolve) => {
   });
 });
 
+/** Does the game have its own repo to read `main` from? A godot game with a root, or any registered game (WP-H1:
+ *  its registered folder is its repo). A built-in UE game reads PoF's project, which has no game `main`. */
+function hasGameRepo(game: GameDef): boolean {
+  if (game.engine.kind === 'undecided' || game.engine.root === null) return false;
+  return game.engine.kind === 'godot' || !isBuiltInGameId(game.id);
+}
+
 async function mainOf(game: GameDef, deps: WhereDeps, problems: string[]): Promise<WhereItStands['main']> {
-  if (game.engine.kind !== 'godot' || game.engine.root === null) return undefined;
+  if (!hasGameRepo(game)) return undefined;
   const env = deps.env ?? process.env;
   const root = gameRootFor(game.id, { env, ...(deps.repoRoot ? { repoRoot: deps.repoRoot } : {}) });
   if (!root) { problems.push(noGameRootReason(game.id, env)); return undefined; }
@@ -68,7 +76,8 @@ export async function readWhereItStands(game: GameDef, deps: WhereDeps = {}): Pr
     if (last) out.lastNight = last;
   }
 
-  const decisions = decisionsRootFor(game.id, sub);
+  // The decisions board is a built-in game's room (a registered game declares no rooms yet, WP-H1).
+  const decisions = isBuiltInGameId(game.id) ? decisionsRootFor(game.id, sub) : null;
   if (decisions) {
     try { out.openDecisions = readDecisionsBoard(decisions, game.id, `/api/games/${game.id}/decisions`, now).open.length; } catch (e) {
       problems.push(`decisions: ${e instanceof Error ? e.message : 'read failed'}`);

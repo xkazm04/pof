@@ -13,6 +13,9 @@ import { MicroLabel } from '@/components/ui/MicroLabel';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import { useActiveGame } from '@/stores/activeGameStore';
 import { roomsOf } from '@/lib/games/rooms';
+import { isBuiltInGameId } from '@/lib/games/registry';
+import { useGamesListStore } from '@/stores/gamesListStore';
+import { RegisteredGameOverview } from './registeredOverview';
 import type { WhereItStands } from '@/lib/games/whereTypes';
 import { lazy, Suspense } from 'react';
 import { ProjectFacts } from '../operations/ProjectFacts';
@@ -44,11 +47,13 @@ function RoomScroll({ children, testId }: { children: ReactNode; testId: string 
 }
 
 export function GameCockpit({ t }: { t: LabTheme }) {
-  const { game } = useActiveGame();
+  const { game, summary } = useActiveGame();
+  const reloadGames = useGamesListStore((s) => s.load);
   const room = useRoomParam();
   const tab = activeCockpitTab(room, game);
   const rooms = roomsOf(game);
-  const where = useApiRead(cockpitUrls.where(game.id), isWhere);
+  // A registered game whose folder or manifest broke has nothing to count: its Overview names the reason instead.
+  const where = useApiRead(summary?.problem ? null : cockpitUrls.where(game.id), isWhere);
   const tabs = cockpitTabs(game).map((x) => ({ ...x, badge: badgeOf(x.id, where.read) }));
   const select = (id: CockpitTab) => openRoom(id === 'overview' ? null : id);
 
@@ -59,7 +64,7 @@ export function GameCockpit({ t }: { t: LabTheme }) {
           <MicroLabel mono uppercase tone="muted">Cockpit</MicroLabel>
           <h2 id="game-cockpit-title" style={{ margin: 0, fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xl)', color: 'var(--lab-ink-deep)' }}>{game.title}</h2>
         </div>
-        <CockpitWhere read={where.read} onRetry={where.reread} rooms={rooms} onOpenRoom={select} />
+        {!summary?.problem && <CockpitWhere read={where.read} onRetry={where.reread} rooms={rooms} onOpenRoom={select} />}
         {rooms.length > 0 && (
           <div style={LAB_TABBAR_SCOPE}>
             <TabBar tabs={tabs} activeId={tab} onChange={select} layoutId="game-cockpit-tabs" accent="var(--lab-ink)" ariaLabel={`${game.title} cockpit`} />
@@ -69,7 +74,9 @@ export function GameCockpit({ t }: { t: LabTheme }) {
       <div role={rooms.length > 0 ? 'tabpanel' : undefined} aria-labelledby={rooms.length > 0 ? undefined : 'game-cockpit-title'}
         aria-label={rooms.length > 0 ? tabs.find((x) => x.id === tab)?.label : undefined}
         style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        {(tab === 'overview' || tab === 'cast') && <Suspense fallback={<p role="status">Opening cockpit…</p>}>
+        {/* A registered game (WP-H1) is not in the Blueprint's records (keyed by the built-in games): its own Overview. */}
+        {summary && <RegisteredGameOverview game={game} summary={summary} onRetry={() => { void reloadGames({ force: true }); }} />}
+        {!summary && isBuiltInGameId(game.id) && (tab === 'overview' || tab === 'cast') && <Suspense fallback={<p role="status">Opening cockpit…</p>}>
           <Blueprint game={game.id} tab={tab} operations={<ProjectFacts t={t} game={game}/>} />
         </Suspense>}
         {tab === 'night' && <RoomScroll testId="cockpit-night"><NightRoom t={t} gameId={game.id} onChanged={where.reread} /></RoomScroll>}

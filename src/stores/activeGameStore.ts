@@ -14,11 +14,20 @@
  * on the first frame — the same gate `useLabPrefs` uses). `showAllPipelines` is a remembered
  * view preference, not transient state.
  */
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { GameDef, GameId } from '@/lib/games/types';
-import { DEFAULT_GAME, GAMES, isGameId } from '@/lib/games/registry';
+import { isWellFormedGameId, type GameDef, type GameId } from '@/lib/games/types';
+import { DEFAULT_GAME, GAMES, isBuiltInGameId } from '@/lib/games/registry';
+import { gameDefFromSummary, type GameSummary } from '@/lib/games/gameSummary';
+import { useGamesListStore } from '@/stores/gamesListStore';
+
+/*
+ * Registered games (WP-H1) reach the client as data (`useGamesListStore`). The rule for an id that is not built-in:
+ * it may be REMEMBERED (persisted, or named by the URL) while the list loads, but it is SERVED only once the list
+ * confirms it — until then `useActiveGame()` serves the default game, so a stale or hand-edited id never reaches a
+ * view. When the list arrives, an id it does not name falls back to the default game.
+ */
 
 export interface ActiveGameState {
   gameId: GameId;
@@ -39,12 +48,13 @@ export const useActiveGameStore = create<ActiveGameState>()(
     {
       name: 'pof-active-game',
       partialize: (s) => ({ gameId: s.gameId, showAllPipelines: s.showAllPipelines }),
-      // A hand-edited / stale blob naming an unregistered game must not reach the views.
+      // A hand-edited / stale blob naming an unregistered game must not reach the views: a malformed id is dropped
+      // here, a well-formed non-built-in one waits for the games list (`useActiveGame` serves the default meanwhile).
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<ActiveGameState>;
         return {
           ...current,
-          gameId: isGameId(p.gameId) ? p.gameId : current.gameId,
+          gameId: isWellFormedGameId(p.gameId) ? p.gameId : current.gameId,
           showAllPipelines: p.showAllPipelines === true,
         };
       },
@@ -55,11 +65,23 @@ export const useActiveGameStore = create<ActiveGameState>()(
 /** The URL param that names the active game. */
 export const GAME_PARAM = 'g';
 
-/** The game `search` names, or `null` for an absent / unregistered value (which never wins). */
-export function parseGameParam(search: string): GameId | null {
+/**
+ * The game `search` names, or `null` for an absent / unregistered value (which never wins). `registered` = the
+ * registered ids the client knows (the games list); a built-in id always parses.
+ */
+export function parseGameParam(search: string, registered: readonly string[] = []): GameId | null {
   const g = new URLSearchParams(search).get(GAME_PARAM);
-  return isGameId(g) ? g : null;
+  return isBuiltInGameId(g) || (isWellFormedGameId(g) && registered.includes(g)) ? g : null;
 }
+
+/** A well-formed `g` that is not built-in: a registered game the list has not confirmed yet. Pure. */
+export function pendingGameParam(search: string): GameId | null {
+  const g = new URLSearchParams(search).get(GAME_PARAM);
+  return isWellFormedGameId(g) && !isBuiltInGameId(g) ? g : null;
+}
+
+/** The listed registered ids — a game listed with a `problem` included: it stays selectable so its reason can be shown. */
+const registeredIds = (list: readonly GameSummary[]): string[] => list.map((g) => g.id);
 
 /**
  * The address to write so the URL names `gameId`, or `null` when it already does. `href`'s
@@ -76,8 +98,8 @@ export function gameUrl(href: string, gameId: GameId): string | null {
 }
 
 /** The game arrival lands on: a valid URL `g` wins, else the remembered one. Pure. */
-export function arrivalGame(search: string, stored: GameId): GameId {
-  return parseGameParam(search) ?? stored;
+export function arrivalGame(search: string, stored: GameId, registered: readonly string[] = []): GameId {
+  return parseGameParam(search, registered) ?? stored;
 }
 
 const useHydrated = () => useSyncExternalStore(() => () => {}, () => true, () => false);
@@ -87,15 +109,29 @@ export interface ActiveGame {
   game: GameDef;
   showAllPipelines: boolean;
   hydrated: boolean;
+  /** True for a game registered in code (`pof`, `gtai`). */
+  builtIn: boolean;
+  /** The listed summary of a registered game (with its `problem`, if any); null for a built-in. */
+  summary: GameSummary | null;
 }
 
-/** Hydration-safe read of the active game (DEFAULT until the client has hydrated). */
+/** The id to SERVE for a stored id: a built-in as is, a registered id once the list names it, else the default. Pure. */
+export function servedGameId(stored: GameId, registered: readonly GameSummary[]): GameId {
+  if (isBuiltInGameId(stored)) return stored;
+  return registered.some((g) => g.id === stored) ? stored : DEFAULT_GAME;
+}
+
+/** Hydration-safe read of the active game (DEFAULT until the client has hydrated, and for an unconfirmed registered id). */
 export function useActiveGame(): ActiveGame {
   const hydrated = useHydrated();
   const stored = useActiveGameStore((s) => s.gameId);
   const storedShowAll = useActiveGameStore((s) => s.showAllPipelines);
-  const gameId = hydrated ? stored : DEFAULT_GAME;
-  return { gameId, game: GAMES[gameId], showAllPipelines: hydrated && storedShowAll, hydrated };
+  const registered = useGamesListStore((s) => s.registered);
+  const gameId = hydrated ? servedGameId(stored, registered) : DEFAULT_GAME;
+  const summary = isBuiltInGameId(gameId) ? null : registered.find((g) => g.id === gameId) ?? null;
+  // Memoized: a registered game's def is built from its summary, and views key memos on `game`.
+  const game = useMemo(() => (isBuiltInGameId(gameId) ? GAMES[gameId] : summary ? gameDefFromSummary(summary) : GAMES[DEFAULT_GAME]), [gameId, summary]);
+  return { gameId, game, showAllPipelines: hydrated && storedShowAll, hydrated, builtIn: isBuiltInGameId(gameId), summary };
 }
 
 function writeGame(gameId: GameId): void {
@@ -110,22 +146,41 @@ function writeGame(gameId: GameId): void {
  */
 export function useActiveGameUrlSync(): void {
   useEffect(() => {
+    const list = useGamesListStore.getState();
+    const known = () => registeredIds(useGamesListStore.getState().registered);
     const st = useActiveGameStore.getState();
-    const target = arrivalGame(window.location.search, st.gameId);
+    // A `g` naming a registered game the list has not confirmed yet is adopted when the list arrives.
+    let pending = pendingGameParam(window.location.search);
+    const target = arrivalGame(window.location.search, st.gameId, known());
+    if (target === pending) pending = null;
     if (target !== st.gameId) st.setGame(target);
     else writeGame(target);
     const unsubscribe = useActiveGameStore.subscribe((s, prev) => {
       if (s.gameId !== prev.gameId) writeGame(s.gameId);
     });
+    // When the registered-games list arrives: adopt a pending `g` it names; drop a remembered id it does not.
+    const reconcile = () => {
+      const { status, registered } = useGamesListStore.getState();
+      if (status !== 'ok') return;
+      const ids = registeredIds(registered);
+      const g = pending;
+      pending = null;
+      if (g && ids.includes(g)) { useActiveGameStore.getState().setGame(g); return; }
+      const current = useActiveGameStore.getState().gameId;
+      if (!isBuiltInGameId(current) && !ids.includes(current)) useActiveGameStore.getState().setGame(DEFAULT_GAME);
+    };
+    const unsubscribeList = useGamesListStore.subscribe((s, prev) => { if (s.status !== prev.status || s.registered !== prev.registered) reconcile(); });
+    reconcile();
+    void list.load();
     // Back/Forward onto an entry written under another game re-adopts that entry's game.
     const onPop = () => {
-      const g = parseGameParam(window.location.search);
+      const g = parseGameParam(window.location.search, known());
       const current = useActiveGameStore.getState().gameId;
       if (g && g !== current) useActiveGameStore.getState().setGame(g);
       // An entry with no (or an unregistered) g keeps the current game: rewrite the address to name it.
       else if (!g) writeGame(current);
     };
     window.addEventListener('popstate', onPop);
-    return () => { unsubscribe(); window.removeEventListener('popstate', onPop); };
+    return () => { unsubscribe(); unsubscribeList(); window.removeEventListener('popstate', onPop); };
   }, []);
 }

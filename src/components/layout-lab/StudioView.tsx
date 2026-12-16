@@ -12,7 +12,7 @@ import { MessagesSquare, X } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { useViewportWidth } from '@/hooks/useViewportWidth';
-import { getGame } from '@/lib/games/registry';
+import { builtInGame } from '@/lib/games/registry';
 import type { GameId } from '@/lib/games/types';
 import { studioUrls, type StudioControl } from '@/lib/studio/studioTypes';
 import type { LabTheme } from './theme';
@@ -98,13 +98,14 @@ function StudioRoom({ t, gameId }: { t: LabTheme; gameId: GameId }) {
   );
 }
 
-export function StudioView({ t, gameId }: { t: LabTheme; gameId: GameId }) {
-  const game = getGame(gameId);
-  if (!game.studio) {
+export function StudioView({ t, gameId, title }: { t: LabTheme; gameId: GameId; title?: string }) {
+  // Studio threads are a built-in game's (`GameDef.studio`); a registered game (WP-H1) declares none yet.
+  const game = builtInGame(gameId);
+  if (!game?.studio) {
     return (
       <section data-testid="studio-view" data-layout="not-configured" aria-label="Studio" style={{ flex: 1, minHeight: 0, display: 'grid', placeItems: 'center' }}>
         <EmptyState icon={MessagesSquare} title="Studio needs a game repo"
-          description={`Studio threads work in branches of a game's own repository; ${game.title} declares none, so there is nothing to design against here.`} />
+          description={`Studio threads work in branches of a game's own repository; ${game?.title ?? title ?? gameId} declares none, so there is nothing to design against here.`} />
       </section>
     );
   }

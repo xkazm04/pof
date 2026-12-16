@@ -15,7 +15,7 @@ import { BuildHealth } from '@/components/layout-lab/game/operations/buildHealth
 import { DecisionsRoom } from '@/components/layout-lab/game/decisions/decisionsRoom';
 import { CombatLabRoom } from '@/components/layout-lab/game/combat/combatLabRoom';
 import { GtaiCampaignMap } from '@/components/story/GtaiCampaignMap';
-import { getGame } from '@/lib/games/registry';
+import { builtInGame } from '@/lib/games/registry';
 import { roomsOf } from '@/lib/games/rooms';
 import { cockpitHref, goInLab } from '../labNav';
 import type { CardProps } from './cardTypes';
@@ -44,7 +44,9 @@ export function DecisionsCard({ t, gameId }: CardProps<'decisions'>) {
 /** "Where it stands" — the Cockpit strip; a figure with a room opens that room in the Cockpit (a click, a history entry). */
 export function WhereCard({ gameId }: CardProps<'where'>) {
   const where = useApiRead(cockpitUrls.where(gameId), isWhere);
-  return <CockpitWhere read={where.read} onRetry={where.reread} rooms={roomsOf(getGame(gameId))} onOpenRoom={(r) => goInLab(cockpitHref(r))} />;
+  // Studio cards exist for built-in games only (Studio threads); a game not built in has no rooms to open.
+  const game = builtInGame(gameId);
+  return <CockpitWhere read={where.read} onRetry={where.reread} rooms={game ? roomsOf(game) : []} onOpenRoom={(r) => goInLab(cockpitHref(r))} />;
 }
 
 export function StoryMapCard({ t, gameId }: CardProps<'story-map'>) {

@@ -1,0 +1,69 @@
+'use client';
+
+/**
+ * The REGISTERED games, as the server lists them (`GET /api/games`, WP-H1). Built-in games are code and never
+ * wait on this list; a registered game reaches the client only through it.
+ *
+ * Nothing here is persisted: the list is server truth, re-read per session (a stale list naming a deleted
+ * registration must not outlive a reload). `load()` de-duplicates concurrent calls; `register(root)` POSTs a
+ * folder and re-reads the list. A failed read keeps the last good list and names its error.
+ */
+import { useEffect } from 'react';
+import { create } from 'zustand';
+import { tryApiFetch } from '@/lib/api-utils';
+import { isGameSummary, isGamesList, type GameSummary, type RegisterGameRequest } from '@/lib/games/gameSummary';
+import type { Result } from '@/types/result';
+
+export const GAMES_URL = '/api/games';
+
+export type GamesListStatus = 'idle' | 'loading' | 'ok' | 'error';
+
+export interface GamesListState {
+  status: GamesListStatus;
+  /** Registered (non-built-in) games, in registration order; a broken one carries `problem`. */
+  registered: GameSummary[];
+  error: string | null;
+  load: (opts?: { force?: boolean }) => Promise<void>;
+  register: (root: string) => Promise<Result<GameSummary, string>>;
+}
+
+let inFlight: Promise<void> | null = null;
+
+export const useGamesListStore = create<GamesListState>()((set, get) => ({
+  status: 'idle',
+  registered: [],
+  error: null,
+  load: (opts) => {
+    if (inFlight) return inFlight;
+    if (!opts?.force && get().status === 'ok') return Promise.resolve();
+    set({ status: 'loading' });
+    inFlight = tryApiFetch<unknown>(GAMES_URL).then((r) => {
+      if (r.ok && isGamesList(r.data)) {
+        set({ status: 'ok', registered: r.data.games.filter((g) => !g.builtIn), error: null });
+      } else {
+        set({ status: 'error', error: r.ok ? 'unexpected response shape from /api/games' : r.error });
+      }
+    }).finally(() => { inFlight = null; });
+    return inFlight;
+  },
+  register: async (root) => {
+    const body: RegisterGameRequest = { root };
+    const r = await tryApiFetch<{ game: unknown; created: boolean }>(GAMES_URL, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    if (!r.ok) return r;
+    if (!isGameSummary(r.data?.game)) return { ok: false, error: 'unexpected response shape from POST /api/games' };
+    await get().load({ force: true });
+    return { ok: true, data: r.data.game };
+  },
+}));
+
+/** Read the registered-games list, loading it once per session on first use. */
+export function useGamesList(): Pick<GamesListState, 'status' | 'registered' | 'error' | 'load'> {
+  const status = useGamesListStore((s) => s.status);
+  const registered = useGamesListStore((s) => s.registered);
+  const error = useGamesListStore((s) => s.error);
+  const load = useGamesListStore((s) => s.load);
+  useEffect(() => { void load(); }, [load]);
+  return { status, registered, error, load };
+}

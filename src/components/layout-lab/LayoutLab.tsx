@@ -124,7 +124,8 @@ export function LayoutLab() {
             their content — the header WRAPS to a second row instead of painting one zone under another. */}
         <div style={{ flex: '1 0 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 'var(--lab-s3)' }}>
           {/* "All pipelines" is a Production concern; the Cockpit and Studio do not list pipelines. */}
-          <GameSelector hideShowAll={view !== 'production'} />
+          {/* A registered game (WP-H1) has no pipelines or rooms yet: picking one opens its Cockpit (Overview only). */}
+          <GameSelector hideShowAll={view !== 'production'} onRegisteredPicked={() => nav.view('cockpit')} />
           <span aria-hidden="true" style={{ width: 1, alignSelf: 'stretch', background: 'var(--lab-line)' }} />
           <div role="group" aria-label="View" style={{ display: 'flex', alignItems: 'center', gap: 'var(--lab-s1)' }}>
             {LAB_VIEWS.map((v) => (
@@ -175,7 +176,7 @@ export function LayoutLab() {
             transition={{ duration: reduce ? 0 : 0.18, ease: 'easeOut' }}
             style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
             {screen === 'cockpit' ? <GameCockpit t={theme} />
-              : screen === 'studio' ? <StudioView t={theme} gameId={gameId} />
+              : screen === 'studio' ? <StudioView t={theme} gameId={gameId} title={game.title} />
               : screen === 'canon' ? <CanonView t={theme} />
               // A game whose manifest names no registered pipeline yet: an honest, named empty
               // board — never a blank panel and never PoF's catalogs.
