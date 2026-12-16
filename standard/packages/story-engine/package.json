@@ -1,0 +1,18 @@
+{
+  "name": "@pof-std/story-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The decision-story engine of the PoF Standard: one JSON game document, its door, validator, walks and play-through, with no scripting. Copied from Gravitone's packages/domain (see ../../PROVENANCE.md).",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "pofStd": {
+    "browser": true
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

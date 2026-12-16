@@ -20,7 +20,8 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
-      "@pof-std/*": ["./standard/packages/*/src/index.ts"]
+      "@pof-std/*": ["./standard/packages/*/src/index.ts"],
+      "@pof-std/story-engine/*": ["./standard/packages/story-engine/src/*.ts"]
     },
     "allowImportingTsExtensions": true
   },

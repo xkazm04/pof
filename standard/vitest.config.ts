@@ -13,7 +13,11 @@ export default defineConfig({
   cacheDir: `${hostModules}.vite/pof-standard`,
   resolve: {
     // One wildcard alias: `@pof-std/<name>` -> `packages/<name>/src/index.ts`. A new package needs no edit here.
-    alias: [{ find: /^@pof-std\/([a-z0-9-]+)$/, replacement: `${packages}/$1/src/index.ts` }],
+    // One deep alias: `@pof-std/story-engine/<module>` -> `packages/story-engine/src/<module>.ts` (Gravitone's deep-import style).
+    alias: [
+      { find: /^@pof-std\/story-engine\/(.+)$/, replacement: `${packages}/story-engine/src/$1.ts` },
+      { find: /^@pof-std\/([a-z0-9-]+)$/, replacement: `${packages}/$1/src/index.ts` },
+    ],
   },
   test: {
     include: ['packages/*/test/**/*.test.{ts,tsx}', 'test/**/*.test.ts'],

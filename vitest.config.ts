@@ -5,7 +5,12 @@ import { testDbPath } from './vitest.global-setup';
 export default defineConfig({
   resolve: {
     alias: [
-      // The Standard (`standard/`): `@pof-std/<name>` -> `standard/packages/<name>/src/index.ts`.
+      // The Standard (`standard/`): `@pof-std/story-engine/<module>` -> its `src/<module>.ts` (deep imports),
+      // and `@pof-std/<name>` -> `standard/packages/<name>/src/index.ts`.
+      {
+        find: /^@pof-std\/story-engine\/(.+)$/,
+        replacement: `${path.resolve(__dirname, 'standard/packages').replace(/\\/g, '/')}/story-engine/src/$1.ts`,
+      },
       {
         find: /^@pof-std\/([a-z0-9-]+)$/,
         replacement: `${path.resolve(__dirname, 'standard/packages').replace(/\\/g, '/')}/$1/src/index.ts`,

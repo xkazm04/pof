@@ -1,0 +1,21 @@
+{
+  "name": "@pof-std/story-player",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The browser player of the PoF Standard's decision-story engine: a React component that plays one game document, with a default frame. Copied from Gravitone's packages/player (see ../../PROVENANCE.md).",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  },
+  "dependencies": {
+    "@pof-std/story-engine": "0.1.0"
+  },
+  "peerDependencies": {
+    "react": "^19",
+    "react-dom": "^19"
+  }
+}

@@ -3,7 +3,8 @@
   "compilerOptions": {
     "types": ["node"],
     "paths": {
-      "@pof-std/*": ["./packages/*/src/index.ts"]
+      "@pof-std/*": ["./packages/*/src/index.ts"],
+      "@pof-std/story-engine/*": ["./packages/story-engine/src/*.ts"]
     }
   },
   "include": ["packages/*/src", "packages/*/test", "test", "vitest.config.ts"]
