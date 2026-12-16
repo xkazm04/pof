@@ -16401,14 +16401,14 @@
       "subject": "codebase-scanning",
       "bundle": "software-engineering",
       "state": "unknown",
-      "evaluatedAt": "2026-11-08",
-      "evaluatedTs": "2026-11-08T03:14:44.664Z",
+      "evaluatedAt": "2026-12-16",
+      "evaluatedTs": "2026-12-16T22:40:58.220Z",
       "techniques": [],
       "withdrawn": {
-        "worker": "9a26dded-241e-4d94-b216-e3a80f9c85c6",
+        "worker": "10137ba9-f381-43a1-97d6-cec79d4ba11d",
         "state": "not-applicable",
-        "at": "2026-11-08T03:15:37.120914+00:00",
-        "reason": "reviewer (sonnet): The anchor, SpatialAudioGeneratorPanel/index.tsx:19, is only the `post` fetch helper. It does not show that the context has no codebase-scanning behaviour, so the anchor is incidental."
+        "at": "2026-12-16T22:41:20.256439+00:00",
+        "reason": "reviewer (sonnet): The anchor AudioCodeGenPanel.tsx:47 is an incidental apiFetch('/api/audio-codegen') line. It does not show that no scanner exists, and the claim that the route calls a deterministic generateAudioCode is not visible at that line. My own grep over the audio directory found no scanner terms, but the an"
       }
     },
     "70030182-3a81-467f-979d-7bbad209473b/generative-artifact-gating": {
@@ -28286,6 +28286,21 @@
         "state": "not-applicable",
         "at": "2026-12-16T22:37:09.133686+00:00",
         "reason": "reviewer (sonnet): The anchor, useAITesting.ts:55, only shows one hook calling /api/ai-testing. A sibling context file, useGeneration.ts, drives agent CLI tasks through useModuleCLI and TaskFactory (cli.execute), so the claim that nothing in this context touches an agent CLI is contradicted."
+      }
+    },
+    "2a121327-c14c-4339-910d-61bfd6ec3a00/codebase-scanning": {
+      "context": "blueprint-transpiler-game-systems",
+      "subject": "codebase-scanning",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-12-16",
+      "evaluatedTs": "2026-12-16T22:40:58.220Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "10137ba9-f381-43a1-97d6-cec79d4ba11d",
+        "state": "not-applicable",
+        "at": "2026-12-16T22:41:20.325749+00:00",
+        "reason": "reviewer (sonnet): The anchor BlueprintTranspilerView/index.tsx:5 is an import line, so it is incidental and does not show that no scanner or findings pipeline exists. Grep found only the DialogueView world scan, but the anchor does not carry the absence."
       }
     }
   }
