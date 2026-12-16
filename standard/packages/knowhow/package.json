@@ -1,0 +1,18 @@
+{
+  "name": "@pof-std/knowhow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Know-how packs of the PoF Standard: the check registry, the pack loader and the proposal gate.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": false
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "format": "pof.knowhow-proposal/1",
+  "framework": "web-action",
+  "add": {
+    "rule": {
+      "id": "no-hype-copy",
+      "statement": "When writing a game's on-screen copy, leave out hype words (epic, ultimate, insane, legendary), because hype promises more than a small game delivers and players read it as noise.",
+      "check": "editorial-tells",
+      "source": "gate",
+      "since": "0.1.1"
+    }
+  },
+  "fixture": {
+    "pass": "web-action--no-hype-copy/pass.json",
+    "fail": "web-action--no-hype-copy/fail.json"
+  },
+  "because": "Generated games keep opening with 'Get ready for the ultimate challenge!'. This proposal is REFUSED on purpose and kept as the worked example of a refusal: editorial-tells looks for rhetorical shapes, not vocabulary, so it passes the fail fixture and proves nothing about hype words. The way forward is a new check that measures the word list, proposed with these same fixtures."
+}

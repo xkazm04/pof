@@ -1,0 +1,164 @@
+{
+  "format": "pof.framework/1",
+  "id": "decision-story",
+  "title": "Decision story",
+  "genre": "branching decision story",
+  "engine": "story",
+  "version": "0.1.0",
+  "pillars": [
+    {
+      "id": "choices-change-things",
+      "title": "Choices change things",
+      "why": "An option that leads where its sibling leads and leaves the same memory behind is a button press, not a decision, and players notice on their second run."
+    },
+    {
+      "id": "consequences-are-paid",
+      "title": "Every consequence is paid off",
+      "why": "Remembering what the player did is a promise; a flag that nothing later reads is a promise the story breaks without saying so."
+    },
+    {
+      "id": "nobody-is-stranded",
+      "title": "No walk ends without a way on",
+      "why": "A player who can reach a screen with nothing to press has a broken game, however good its words are."
+    },
+    {
+      "id": "endings-are-outcomes",
+      "title": "Endings are different outcomes",
+      "why": "Endings are what replay is for; endings that differ only in their last paragraph make every earlier choice feel cosmetic."
+    },
+    {
+      "id": "lines-earn-their-place",
+      "title": "Every line earns its place",
+      "why": "Stock phrasing tells the player that nobody wrote this for them, and they stop reading closely."
+    }
+  ],
+  "rules": [
+    {
+      "id": "endings-before-middle",
+      "statement": "When outlining a story, declare the start screen and three to six endings before writing any middle screen, because a middle written toward known endings converges where an unplanned one sprawls.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "flags-declared-with-domain",
+      "statement": "When the story must remember something, declare the flag once, named for what is true (letter_opened, not flag_3) and with a closed domain, and then read and write only values in that domain, because an open-ended flag can neither be searched completely nor explained to the player in words.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "every-write-is-read",
+      "statement": "When a choice, route or arrival writes a flag, make sure at least one later condition reads it, because a write nothing reads is a consequence the player was promised and never gets.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "no-false-choice",
+      "statement": "When two choices on one screen lead to the same next screen, give them different writes and read those writes on a later screen, because two options with one outcome are one option shown twice.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "unconditional-last-exit",
+      "statement": "When every choice on a screen carries a condition, add a route with no condition as the last way on, because a player who meets none of the conditions is otherwise stranded.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "search-before-done",
+      "statement": "When a branch is finished, run the full state search and report a search that stopped early as unknown, never as safe, because the validator reads the graph while only the search tries every set of flags a player can actually hold.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "failure-is-a-scene",
+      "statement": "When a choice can fail (a roll, a timer running out), lead the failure to a written scene that costs the player something and goes on, because a failure that simply ends the story punishes the player for the designer's dice.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "locks-speak-the-story",
+      "statement": "When a choice is shown locked, give it a note in the story's own words (\"she does not know your face yet\") and never the rule behind it (\"needs trust 2\"), because the rule breaks the fiction that the lock belongs to.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "one-screen-that-remembers",
+      "statement": "When two versions of a screen differ only in words that depend on an earlier choice, keep one screen with conditional lines instead of two copies, because copies drift apart on every later edit.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "secrets-stay-out-of-open-text",
+      "statement": "When a fact is meant to be revealed later, keep its distinctive tokens (a name, a room number) out of every screen the player can read before the reveal, because the player reads every screen and one leaked token spoils it.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "no-stock-phrasing",
+      "statement": "When writing lines, passages and choice labels, leave out the stock rhetorical shapes (the \"it's not X, it's Y\" reversal, the question its own speaker answers, the closing life lesson), because they read as filler and teach the player to skim.",
+      "check": "editorial-tells",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "premise-not-a-reskin",
+      "statement": "When proposing a new story, make its fingerprint (premise, core verb, mechanic, title) differ from every story already in the ledger, because a reskin costs a full build and gives the player nothing new.",
+      "check": "fingerprint-unique",
+      "source": "seed",
+      "since": "0.1.0"
+    }
+  ],
+  "evidenceKinds": ["validate", "walk", "unit-tests"],
+  "rubric": {
+    "dimensions": [
+      {
+        "id": "premise-tension",
+        "title": "Premise and opening",
+        "anchors": {
+          "pass": "The first screen sets up a dilemma a player could state in one sentence, and the first real choice comes within the first three screens.",
+          "fail": "Several screens of setup pass before any decision, and the premise reads as a blurb about a world rather than a problem the player must act on."
+        }
+      },
+      {
+        "id": "choice-weight",
+        "title": "Choice weight",
+        "anchors": {
+          "pass": "Taking the other option on a screen changes what a later screen says or offers: replaying a branch the other way shows different text within a few screens.",
+          "fail": "Sibling options lead to the same next screen and nothing later mentions which one was taken; a player could pick at random and miss nothing."
+        }
+      },
+      {
+        "id": "consequence-payoff",
+        "title": "Consequences paid off",
+        "anchors": {
+          "pass": "Something the player did earlier is said or acted on later (a line that appears only because a letter was opened, a door that opens only because of an earlier favour).",
+          "fail": "Decisions are recorded and never surface again; the closing screens read the same whatever happened on the way."
+        }
+      },
+      {
+        "id": "ending-distinctness",
+        "title": "Distinct endings",
+        "anchors": {
+          "pass": "Each ending is a different outcome for the characters, reached through different decisions, and its name says which outcome it is.",
+          "fail": "Endings differ only in a final paragraph or picture, or the same handful of decisions reaches all of them."
+        }
+      },
+      {
+        "id": "line-craft",
+        "title": "Line craft",
+        "anchors": {
+          "pass": "Lines are specific to their speaker and moment: no line could be moved into another story unchanged, and two speakers are told apart without their names.",
+          "fail": "Lines lean on stock shapes (\"it's not X, it's Y\", a question answered at once by its asker, a closing life lesson) or could be spoken by anyone in any story."
+        }
+      },
+      {
+        "id": "flow",
+        "title": "Flow and navigation",
+        "anchors": {
+          "pass": "Every screen offers a visible way on, and a locked option explains itself in the story's words; a full playthrough never needs a restart to escape.",
+          "fail": "A playthrough reaches a screen with no open choice and no continue, or a locked option shows a bare rule such as \"needs trust 2\"."
+        }
+      }
+    ]
+  }
+}

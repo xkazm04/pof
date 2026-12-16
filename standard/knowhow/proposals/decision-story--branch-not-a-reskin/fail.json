@@ -1,0 +1,18 @@
+{
+  "fingerprint": {
+    "goal": "Find the missing ledger",
+    "coreVerb": "search",
+    "location": "archive ",
+    "title": "A Second Look"
+  },
+  "ledger": [
+    {
+      "id": "branch-archive",
+      "fingerprint": { "goal": "find the missing ledger", "coreVerb": "search", "location": "archive", "title": "Dust and Paper" }
+    },
+    {
+      "id": "branch-quay",
+      "fingerprint": { "goal": "warn the captain", "coreVerb": "run", "location": "quay", "title": "Before the Horn" }
+    }
+  ]
+}

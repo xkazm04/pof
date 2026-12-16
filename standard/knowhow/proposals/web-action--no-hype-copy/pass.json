@@ -1,0 +1,7 @@
+{
+  "text": [
+    { "id": "prompt-move", "text": "Arrow keys to move. Space to dash." },
+    { "id": "upgrade-1", "text": "Dash recharges 20% faster." },
+    { "id": "game-over", "text": "Caught by the third drone. Score 1,240." }
+  ]
+}

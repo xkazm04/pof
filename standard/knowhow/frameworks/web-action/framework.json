@@ -1,0 +1,175 @@
+{
+  "format": "pof.framework/1",
+  "id": "web-action",
+  "title": "Web action",
+  "genre": "small browser action game",
+  "engine": "web",
+  "version": "0.1.0",
+  "pillars": [
+    {
+      "id": "input-answers-at-once",
+      "title": "Input answers at once",
+      "why": "In an action game the hands are the interface; a late or swallowed press feels like the game being wrong, not the player."
+    },
+    {
+      "id": "feedback-is-unmissable",
+      "title": "Every hit is seen and heard",
+      "why": "Players learn only from what they perceive; damage they did not notice teaches them nothing and feels unfair."
+    },
+    {
+      "id": "difficulty-teaches",
+      "title": "Difficulty teaches",
+      "why": "Each threat is shown safely before it is used against the player, so losing reads as a lesson and not as a trick."
+    },
+    {
+      "id": "failure-costs-seconds",
+      "title": "Failure costs seconds",
+      "why": "A short loop from losing to playing again turns failure into practice; a long one turns it into a reason to close the tab."
+    },
+    {
+      "id": "stakes-are-clear",
+      "title": "Win and lose are unmistakable",
+      "why": "The player always knows what they are trying to do, what ends a run, and how close they came."
+    },
+    {
+      "id": "frames-hold-steady",
+      "title": "Frames hold steady",
+      "why": "A stutter during a busy moment is a hit the player never saw coming."
+    }
+  ],
+  "rules": [
+    {
+      "id": "input-next-frame",
+      "statement": "When the player presses a control, apply its effect in the next simulation step and show it in the next rendered frame, because every added frame of delay reads as unresponsive controls.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "buffer-early-presses",
+      "statement": "When a press arrives shortly before its action becomes possible (just before landing, just before a cooldown ends), keep it for about 100 ms and fire it as soon as it can, because players press early and a swallowed press feels like a broken button.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "fixed-timestep",
+      "statement": "When advancing game state, step the simulation at a fixed rate decoupled from the display's frame rate, because speed and collision that depend on frame rate make the game harder or buggier on slower machines.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "frame-budget",
+      "statement": "When the game runs on a mid-range laptop, keep each frame's update and render under 16 ms and reuse objects that spawn every frame instead of allocating them, because a garbage-collection pause during a fight is a dropped frame at the worst moment.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "two-signals-per-hit",
+      "statement": "When the player deals or takes damage, give at least two simultaneous signals (a flash, a knockback or a shake, plus a sound), because one subtle signal is missed in the middle of the action.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "telegraph-attacks",
+      "statement": "When an enemy attack can hurt the player, show a visible wind-up long enough to react to (300 ms or more) before it lands, because damage with no warning teaches the player nothing.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "introduce-then-combine",
+      "statement": "When a new threat or mechanic enters, present it alone at a moment of low risk before combining it with what the player already knows, because players learn one new thing at a time.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "no-dead-time",
+      "statement": "When the player has had nothing to react to or collect for more than about five seconds outside a rest they chose, add pressure or shorten the gap, because idle stretches in an action game are where players leave.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "fast-restart",
+      "statement": "When a run ends, let one input start the next run and put the player back in control within two seconds, because a slow restart turns practice into waiting.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "explicit-end-state",
+      "statement": "When a run is won or lost, say which and why and show the score or progress, and ignore the restart input for the first few hundred milliseconds, because a player must read what happened before a held button skips past it.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "pause-when-hidden",
+      "statement": "When the page loses focus or becomes hidden, pause the simulation, the timers and the sound, because browser players switch tabs and should not come back to a lost run.",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "plain-on-screen-text",
+      "statement": "When writing on-screen text (control prompts, upgrade descriptions, game-over lines), state the action or fact plainly and leave out stock rhetorical shapes, because it is read at a glance in the middle of play.",
+      "check": "editorial-tells",
+      "source": "seed",
+      "since": "0.1.0"
+    },
+    {
+      "id": "game-not-a-reskin",
+      "statement": "When proposing a new game, make its fingerprint (core verb, mechanic, title) differ from every game already in the ledger, because a reskin costs a full build and gives the player nothing new.",
+      "check": "fingerprint-unique",
+      "source": "seed",
+      "since": "0.1.0"
+    }
+  ],
+  "evidenceKinds": ["lint", "unit-tests", "boot"],
+  "rubric": {
+    "dimensions": [
+      {
+        "id": "input-response",
+        "title": "Input response",
+        "anchors": {
+          "pass": "A press moves or acts on the very next frame, and a jump pressed just before landing still happens when the character lands.",
+          "fail": "There is visible lag between a press and the action, or presses made during an animation are silently dropped."
+        }
+      },
+      {
+        "id": "feedback-legibility",
+        "title": "Feedback legibility",
+        "anchors": {
+          "pass": "Every hit shows a flash or knockback and plays a sound, and the player's remaining health can be read from the screen at a glance.",
+          "fail": "Taking damage shows only as a number changing in a corner, or enemies vanish when killed with no reaction."
+        }
+      },
+      {
+        "id": "difficulty-curve",
+        "title": "Difficulty curve",
+        "anchors": {
+          "pass": "The first minute introduces one threat at a time in safe moments, and later waves combine threats the player has already met.",
+          "fail": "The first enemy defeats a new player before the controls are clear, or the game stays equally easy for the whole session."
+        }
+      },
+      {
+        "id": "retry-loop",
+        "title": "Retry loop",
+        "anchors": {
+          "pass": "After losing, one key or tap restarts and the player is moving again within two seconds.",
+          "fail": "Losing returns to a title screen or a chain of menus, or playing again takes several clicks or a page reload."
+        }
+      },
+      {
+        "id": "end-state-clarity",
+        "title": "Goal and end state",
+        "anchors": {
+          "pass": "The goal is clear from the first screen, and the win and lose screens say what happened and show the score or progress.",
+          "fail": "A run ends with no message, or a new player cannot tell what they must do to win."
+        }
+      },
+      {
+        "id": "frame-stability",
+        "title": "Frame stability",
+        "anchors": {
+          "pass": "Motion stays smooth through the busiest moment (the most enemies, the most particles), with no hitch when a wave spawns.",
+          "fail": "The game visibly stutters when many objects are on screen or a new wave spawns, or everything slows down instead of keeping pace."
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "format": "pof.knowhow-proposal/1",
+  "framework": "decision-story",
+  "add": {
+    "rule": {
+      "id": "branch-not-a-reskin",
+      "statement": "When adding a branch to a story, make its fingerprint (goal, core verb, location) differ from every branch the story already has, because two branches that play the same scene in different words double the writing and halve the reason to replay.",
+      "check": "fingerprint-unique",
+      "source": "gate",
+      "since": "0.1.1"
+    }
+  },
+  "fixture": {
+    "pass": "decision-story--branch-not-a-reskin/pass.json",
+    "fail": "decision-story--branch-not-a-reskin/fail.json"
+  },
+  "because": "The seed pack compares a whole story with other stories, but nothing stops one story from growing three branches that are the same search of the same room. The pass fixture is a branch that is new on every key; the fail fixture repeats an existing branch's goal, verb and place under a new title, and the check refuses it."
+}
