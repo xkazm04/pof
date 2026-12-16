@@ -1,0 +1,123 @@
+{
+ "schema": "conform-run/1",
+ "worker": "b375f52d-c789-420e-86b1-62783d4e4656",
+ "subject": "fleet-orchestration",
+ "evaluatedAt": "2026-12-16T22:29:40.745864+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "catalog-browser-ui",
+   "subject": "fleet-orchestration",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/layout-lab/Baseline/useEntityDrain.ts:53 The only dispatch-like action among this context's files is one HTTP request asking the server to run an entity's deferred UE test gates, tracked by a keyed client run (lab runner store), so no agent sessions are dispatched, registered, parked or harvested here. Search: 'hibernat', 'harvest', 'subagent' and 'sessionRegistry' have zero hits under src/components/layout-lab and src/app/layout. 'fleet' does appear, but it refers to the fleet of catalog pipelines and the judge fleet, not to an agent registry, and none of the listed files call useModuleCLI or TaskFactory.",
+   "techniques": [],
+   "absenceTerms": [
+    "hibernat",
+    "harvest",
+    "subagent",
+    "sessionRegistry"
+   ]
+  },
+  {
+   "context": "pipeline-acceptance-engine",
+   "subject": "fleet-orchestration",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/lib/catalog/acceptance/judgeBridge.ts:36 The acceptance engine is pure code that reads verdicts the judge fleet has already stored, plus deterministic drains (pythonDrain calls editor modules through injected deps), so it neither dispatches nor tracks agent sessions and the fleet techniques have nothing here to govern. Search: 'hibernat', 'harvest', 'subagent' and 'sessionRegistry' have zero hits under src/lib/catalog/acceptance and src/components/layout-lab. The 'fleet' hits in acceptance refer to the pipeline/judge fleet audit in prose comments.",
+   "techniques": [],
+   "absenceTerms": [
+    "hibernat",
+    "harvest",
+    "subagent",
+    "sessionRegistry"
+   ]
+  },
+  {
+   "context": "catalog-database",
+   "subject": "fleet-orchestration",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/app/api/pipeline-artifacts/drain/route.ts:10 This context persists catalog and pipeline-artifact rows. Its one runner, the drain route, executes deterministic UE test gates under a per-entity lease and refuses overlap with a 409. That is a background-job concurrency guard over UE editor executors, not a fleet of autonomous agent sessions, so registry, hibernation, harvest and brief techniques do not apply. Search: 'hibernat', 'subagent', 'sessionRegistry' and 'spawnMany' have zero hits under src/lib (recursive), src/app/api/pipeline-artifacts and src/app/api/catalog.",
+   "techniques": [],
+   "absenceTerms": [
+    "hibernat",
+    "subagent",
+    "sessionRegistry",
+    "spawnMany"
+   ]
+  },
+  {
+   "context": "gdd-compliance",
+   "subject": "fleet-orchestration",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/evaluator/GDDComplianceView/index.tsx:39 The GDD compliance, GDD doc and archeologist views start audits as deterministic POSTs (/api/gdd-compliance, /api/codebase-archeologist) and render the reports, so no agent worker is dispatched or tracked. Search: 'hibernat', 'harvest', 'subagent' and 'sessionRegistry' have zero hits under src/components/modules/evaluator, and none of this context's files call useModuleCLI or usePlanDispatch.",
+   "techniques": [],
+   "absenceTerms": [
+    "hibernat",
+    "harvest",
+    "subagent",
+    "sessionRegistry"
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "fleet-orchestration",
+   "context": "cross-module-features",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-12-16T22:29:40.745864+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "fleet-orchestration"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "catalog-browser-ui",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-12-16T22:29:40.745864+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "fleet-orchestration"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "pipeline-acceptance-engine",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-12-16T22:29:40.745864+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "fleet-orchestration"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "catalog-database",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-12-16T22:29:40.745864+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "fleet-orchestration"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "gdd-compliance",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

@@ -8423,7 +8423,11 @@
           "revision": 28,
           "changedAt": "2026-10-15",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/layout-lab/Baseline/useEntityDrain.ts:53 The only dispatch-like action among this context's files is one HTTP request asking the server to run an entity's deferred UE test gates, tracked by a keyed client run (lab runner store), so no agent sessions are dispatched, registered, parked or harvested here. Search: 'hibernat', 'harvest', 'subagent' and 'sessionRegistry' have zero hits under src/components/layout-lab and src/app/layout. 'fleet' does appear, but it refers to the fleet of catalog pipelines and the judge fleet, not to an agent registry, and none of the listed files call useModuleCLI or TaskFactory.",
+          "evaluatedAt": "2026-12-16",
+          "evaluatedAgainst": "sha256-b2:571162970ab74420",
+          "evaluatedRevision": 29
         },
         {
           "subject": "multi-provider-gateway-plane",
@@ -8905,7 +8909,11 @@
           "revision": 28,
           "changedAt": "2026-10-15",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/app/api/pipeline-artifacts/drain/route.ts:10 This context persists catalog and pipeline-artifact rows. Its one runner, the drain route, executes deterministic UE test gates under a per-entity lease and refuses overlap with a 409. That is a background-job concurrency guard over UE editor executors, not a fleet of autonomous agent sessions, so registry, hibernation, harvest and brief techniques do not apply. Search: 'hibernat', 'subagent', 'sessionRegistry' and 'spawnMany' have zero hits under src/lib (recursive), src/app/api/pipeline-artifacts and src/app/api/catalog.",
+          "evaluatedAt": "2026-12-16",
+          "evaluatedAgainst": "sha256-b2:571162970ab74420",
+          "evaluatedRevision": 29
         }
       ],
       "governance": "governed"
@@ -21496,7 +21504,11 @@
           "revision": 28,
           "changedAt": "2026-10-15",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/lib/catalog/acceptance/judgeBridge.ts:36 The acceptance engine is pure code that reads verdicts the judge fleet has already stored, plus deterministic drains (pythonDrain calls editor modules through injected deps), so it neither dispatches nor tracks agent sessions and the fleet techniques have nothing here to govern. Search: 'hibernat', 'harvest', 'subagent' and 'sessionRegistry' have zero hits under src/lib/catalog/acceptance and src/components/layout-lab. The 'fleet' hits in acceptance refer to the pipeline/judge fleet audit in prose comments.",
+          "evaluatedAt": "2026-12-16",
+          "evaluatedAgainst": "sha256-b2:571162970ab74420",
+          "evaluatedRevision": 29
         },
         {
           "subject": "wiring-contract-doctrine",

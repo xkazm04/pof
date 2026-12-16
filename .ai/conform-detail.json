@@ -28241,6 +28241,36 @@
         "at": "2026-12-15T23:52:13.638170+00:00",
         "reason": "reviewer (sonnet): The anchor `_shared/index.tsx:4` is only a barrel comment about shared primitives, so it is incidental and does not show that no model is evaluated, and the description of the context as a tab and chart design-system layer leaves out `feature-init-prompts.ts`, which holds prompts dispatched to Claud"
       }
+    },
+    "6d2b14bf-26c8-4034-95ff-9f87e1f2d85c/fleet-orchestration": {
+      "context": "catalog-browser-ui",
+      "subject": "fleet-orchestration",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-16",
+      "evaluatedTs": "2026-12-16T22:29:40.745Z",
+      "worker": "b375f52d-c789-420e-86b1-62783d4e4656",
+      "techniques": []
+    },
+    "fbf29127-2676-426a-82b7-d0588ca6bd81/fleet-orchestration": {
+      "context": "pipeline-acceptance-engine",
+      "subject": "fleet-orchestration",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-16",
+      "evaluatedTs": "2026-12-16T22:29:40.745Z",
+      "worker": "b375f52d-c789-420e-86b1-62783d4e4656",
+      "techniques": []
+    },
+    "3628b30f-1462-4e6a-a097-c27bd02990f0/fleet-orchestration": {
+      "context": "catalog-database",
+      "subject": "fleet-orchestration",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-16",
+      "evaluatedTs": "2026-12-16T22:29:40.745Z",
+      "worker": "b375f52d-c789-420e-86b1-62783d4e4656",
+      "techniques": []
     }
   }
 }
