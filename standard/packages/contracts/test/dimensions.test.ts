@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DIMENSION_RENAMES,
+  RETIRED_DIMENSIONS,
+  currentDimensionId,
   DEFAULT_DIMENSIONS,
   DIMENSIONS_FORMAT,
   DECISION_STATE_LABELS,
@@ -19,14 +22,14 @@ const extra = (over: Partial<Dimension> = {}): Dimension => ({
 });
 
 describe('pof.dimensions/1', () => {
-  it('the default set parses: 10 areas, 67 decisions', () => {
+  it('the default set parses: 8 areas, 65 decisions', () => {
     const r = parseDimensions(DEFAULT_DIMENSIONS);
     expect(pathsOf(r)).toEqual([]);
     expect(DEFAULT_DIMENSIONS.format).toBe(DIMENSIONS_FORMAT);
     expect(DEFAULT_DIMENSIONS.areas.map((a) => a.id)).toEqual([
-      'vision', 'play', 'story', 'systems', 'look', 'tech', 'knowhow', 'production', 'ship', 'rights',
+      'vision', 'play', 'story', 'systems', 'look', 'tech', 'ship', 'rights',
     ]);
-    expect(DEFAULT_DIMENSIONS.dimensions).toHaveLength(67);
+    expect(DEFAULT_DIMENSIONS.dimensions).toHaveLength(65);
     expect(new Set(DEFAULT_DIMENSIONS.dimensions.map((d) => d.who))).toEqual(new Set(['ask', 'propose', 'derive']));
   });
 
@@ -37,7 +40,7 @@ describe('pof.dimensions/1', () => {
   it('a pack extends the base set', () => {
     const r = extendDimensions(DEFAULT_DIMENSIONS, { dimensions: [extra()] });
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.value.dimensions).toHaveLength(68);
+    if (r.ok) expect(r.value.dimensions).toHaveLength(66);
   });
 
   it('a pack may add an area of its own', () => {
@@ -57,16 +60,32 @@ describe('pof.dimensions/1', () => {
 
   it('refuses an unknown area, an id outside its area, an unknown dependency, and duplicates', () => {
     expect(pathsOf(extendDimensions(DEFAULT_DIMENSIONS, { dimensions: [extra({ id: 'nowhere.thing', area: 'nowhere' })] })))
-      .toEqual(['dimensions.67.area']);
+      .toEqual(['dimensions.65.area']);
     expect(pathsOf(extendDimensions(DEFAULT_DIMENSIONS, { dimensions: [extra({ id: 'look.stealth' })] })))
-      .toEqual(['dimensions.67.id']);
+      .toEqual(['dimensions.65.id']);
     expect(pathsOf(extendDimensions(DEFAULT_DIMENSIONS, { dimensions: [extra({ dependsOn: ['play.ghost'] })] })))
-      .toEqual(['dimensions.67.dependsOn.0']);
-    expect(pathsOf(extendDimensions(DEFAULT_DIMENSIONS, { dimensions: [extra(), extra()] }))).toEqual(['dimensions.68.id']);
+      .toEqual(['dimensions.65.dependsOn.0']);
+    expect(pathsOf(extendDimensions(DEFAULT_DIMENSIONS, { dimensions: [extra(), extra()] }))).toEqual(['dimensions.66.id']);
   });
 
   it('orders by area, then project size, then set order', () => {
     const vision = orderedDimensions(DEFAULT_DIMENSIONS).filter((d) => d.area === 'vision').map((d) => d.id);
     expect(vision).toEqual(['vision.pitch', 'vision.feeling', 'vision.audience', 'vision.scope', 'vision.goal', 'vision.references']);
+  });
+
+  it('every rename lands on a decision of the set, and retired ids resolve to nothing', () => {
+    const ids = new Set(DEFAULT_DIMENSIONS.dimensions.map((d) => d.id));
+    for (const [from, to] of Object.entries(DIMENSION_RENAMES)) {
+      expect(ids.has(to), to).toBe(true);
+      expect(ids.has(from), from).toBe(false);
+      expect(currentDimensionId(from)).toBe(to);
+    }
+    for (const [gone, home] of Object.entries(RETIRED_DIMENSIONS)) {
+      expect(ids.has(gone)).toBe(false);
+      expect(ids.has(home)).toBe(true);
+      expect(currentDimensionId(gone)).toBeUndefined();
+    }
+    expect(currentDimensionId('tech.engine')).toBe('tech.engine');
+    expect(currentDimensionId('nope.nothing')).toBeUndefined();
   });
 });

@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  STATUS_TOOLS, STATUS_WRITE_OPS, DECISION_ACTIONS, GAME_ID_PATTERN, LIST_CAP, STATUS_GUIDE,
-  summarizeSnapshot, phraseInboxItem,
+  STATUS_TOOLS, STATUS_WRITE_OPS, DECISION_ACTIONS, GAME_ID_PATTERN, LIST_CAP, STATUS_GUIDE, AREA_IDS, VIEW_BLOCK_TYPES,
+  VIEW_ROOM_MAX, VIEW_HALL_MAX, summarizeSnapshot, phraseInboxItem,
 } from './tools/status.js';
 import { TOOLS, groupOf } from './tools/index.js';
 import type { ToolDef } from './tools/shared.js';
@@ -38,13 +38,13 @@ function mock(answer: (call: Call) => unknown = () => ({ ok: true })) {
   return { pof, calls };
 }
 
-// ── a synthetic snapshot: 67 decisions, a full history, two problems ────────────────────────────────────────
+// ── a synthetic snapshot: 65 decisions, a full history, two problems, two views ─────────────────────────────
 
-const AREAS = ['vision', 'play', 'story', 'systems', 'look', 'tech', 'knowhow', 'production', 'ship', 'rights'];
+const AREAS = ['vision', 'play', 'story', 'systems', 'look', 'tech', 'ship', 'rights'];
 
 function snapshot(): Record<string, unknown> {
   const dimensions: Record<string, unknown> = {};
-  for (let i = 0; i < 67; i++) {
+  for (let i = 0; i < 65; i++) {
     const area = AREAS[i % AREAS.length];
     const id = `${area}.item${i}`;
     const state = i === 0 ? 'asked' : i < 5 ? 'proposed' : i < 10 ? 'confirmed' : i < 12 ? 'na' : 'open';
@@ -59,7 +59,7 @@ function snapshot(): Record<string, unknown> {
     dimension: i % 2 ? 'vision.item0' : 'play.item1', what: `line ${i} ${'y'.repeat(80)}`,
   }));
   return {
-    format: 'pof.status-snapshot/3', gameId: 'demo', asOf: '2026-12-17T10:00:00.000Z',
+    format: 'pof.status-snapshot/4', gameId: 'demo', asOf: '2026-12-17T10:00:00.000Z',
     meta: { pitch: 'A demo', onboardedAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-17T10:00:00.000Z' },
     readiness: { total: 65, settled: 5, proven: 0, pct: 4 },
     areas: AREAS.map((id) => ({ id, label: id, dimensions: 7, counts: { open: 5, asked: 0, proposed: 1, confirmed: 1, locked: 0, evidenced: 0, blocked: 0 }, status: 'partial' })),
@@ -74,6 +74,10 @@ function snapshot(): Record<string, unknown> {
     ranking: 'Blocked before needs-attention; …',
     inbox: { pending: 2, oldestPendingAt: '2026-12-17T09:00:00.000Z' },
     assets: { total: 3, byStage: { final: 3 }, byCategory: { art: 3 } },
+    views: {
+      tech: { room: [{ type: 'figure', value: 'Godot 4.4' }], hall: [{ type: 'text', text: 'x'.repeat(500) }], by: 'Claude Code', updatedAt: '2026-12-17T10:00:00.000Z' },
+      'story.cast': { hall: [{ type: 'cards', items: [{ name: 'Lead' }] }], by: 'Claude Code', updatedAt: '2026-12-17T10:00:00.000Z' },
+    },
   };
 }
 
@@ -90,6 +94,14 @@ test('the mirrored write ops, decision actions and game id rule equal the app\'s
   assert.deepEqual([...STATUS_WRITE_OPS], appArray(route, 'STATUS_WRITE_OPS'), 'STATUS_WRITE_OPS drifted from the write route');
   const writes = fs.readFileSync(path.join(REPO, 'src', 'lib', 'game-status', 'writes.ts'), 'utf8');
   assert.deepEqual([...DECISION_ACTIONS], appArray(writes, 'DECISION_ACTIONS'), 'DECISION_ACTIONS drifted from writes.ts');
+  const dims = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'dimensions.ts'), 'utf8');
+  const areaBlock = dims.match(/const DEFAULT_AREAS[^=]*= \[([\s\S]*?)\];/);
+  assert.ok(areaBlock, 'DEFAULT_AREAS not found');
+  assert.deepEqual([...AREA_IDS], [...areaBlock![1].matchAll(/id: '([a-z0-9]+)'/g)].map((m) => m[1]), 'AREA_IDS drifted from dimensions.ts');
+  const status = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'status.ts'), 'utf8');
+  const blockSchema = status.slice(status.indexOf('export const ViewBlockSchema'), status.indexOf('export type ViewBlock '));
+  assert.deepEqual([...VIEW_BLOCK_TYPES], [...blockSchema.matchAll(/type: z\.literal\('([a-z]+)'\)/g)].map((m) => m[1]), 'VIEW_BLOCK_TYPES drifted from status.ts');
+  assert.ok(status.includes(`export const VIEW_ROOM_MAX = ${VIEW_ROOM_MAX};`) && status.includes(`export const VIEW_HALL_MAX = ${VIEW_HALL_MAX};`), 'view limits drifted from status.ts');
   const types = fs.readFileSync(path.join(REPO, 'src', 'lib', 'games', 'types.ts'), 'utf8');
   assert.ok(types.includes(`export const GAME_ID_PATTERN = ${GAME_ID_PATTERN.toString()};`), 'GAME_ID_PATTERN drifted from src/lib/games/types.ts');
 });
@@ -146,6 +158,22 @@ test('poof_status_write passes the op and its fields through, dropping gameId an
   assert.deepEqual(out, { dimension: 'vision.pitch', state: 'proposed', historyId: 7 });
 });
 
+test('setView and the setMeta countdown pass through as written', async () => {
+  const { pof, calls } = mock(() => ({ target: 'tech', cleared: false, historyId: 9 }));
+  const room = [{ type: 'figure', value: 'Godot 4.4', label: 'Engine' }];
+  await tool('poof_status_write').handler({ gameId: 'demo', op: 'setView', target: 'tech', room }, pof);
+  const milestones = [{ label: 'Demo', date: '2027-06-09' }];
+  await tool('poof_status_write').handler({ gameId: 'demo', op: 'setMeta', launchAt: '2027-06-09T17:00:00.000Z', launchLabel: 'Steam Next Fest', milestones }, pof);
+  assert.deepEqual(calls.map((c) => c.body), [
+    { op: 'setView', target: 'tech', room },
+    { op: 'setMeta', launchAt: '2027-06-09T17:00:00.000Z', launchLabel: 'Steam Next Fest', milestones },
+  ]);
+  const props = (tool('poof_status_write').inputSchema as { properties: Record<string, { maxItems?: number }> }).properties;
+  assert.equal(props.room.maxItems, VIEW_ROOM_MAX);
+  assert.equal(props.hall.maxItems, VIEW_HALL_MAX);
+  for (const k of ['target', 'clear', 'launchLabel', 'milestones']) assert.ok(props[k], `${k} missing from the write schema`);
+});
+
 test('a route refusal comes back word for word', async () => {
   const msg = 'vision.pitch is locked by the owner; an agent may not change it (the owner can move it on the Floor Plan)';
   const { pof } = mock(() => { throw new PofApiError(msg, 409); });
@@ -172,12 +200,14 @@ test('poof_status_get is bounded: no full decision dump, no history, capped list
   assert.equal(out.dimensions, undefined, 'the full decision map must not be returned');
   assert.equal(out.history, undefined, 'history must not be returned in the summary');
   assert.deepEqual(out.readiness, snap.readiness);
-  assert.equal(out.areas.length, 10);
-  assert.deepEqual(out.decisions, { total: 67, byState: { asked: 1, proposed: 4, confirmed: 5, na: 2, open: 55 } });
+  assert.equal(out.areas.length, 8);
+  assert.deepEqual(out.decisions, { total: 65, byState: { asked: 1, proposed: 4, confirmed: 5, na: 2, open: 53 } });
   assert.deepEqual(out.asked.items, [{ id: 'vision.item0', label: 'Item 0', question: 'What about item 0?' }]);
   assert.deepEqual(out.proposed.items[0], { id: 'play.item1', label: 'Item 1', proposal: 'draft 1', source: 'docs/design.md:1' });
   assert.equal(out.open.items.length, LIST_CAP);
-  assert.equal(out.open.more, 55 - LIST_CAP, 'what the cap left out is counted');
+  assert.equal(out.open.more, 53 - LIST_CAP, 'what the cap left out is counted');
+  assert.deepEqual(out.views, { targets: ['story.cast', 'tech'], roomsMissing: ['vision', 'play', 'story', 'systems', 'look', 'ship', 'rights'] });
+  assert.ok(!JSON.stringify(out).includes('x'.repeat(100)), 'view blocks must not be returned in the summary');
   assert.deepEqual(Object.keys(out.open.items[0]).sort(), ['id', 'label', 'who']);
   assert.equal(out.problems.items[0].id, 'p-build');
   assert.deepEqual(out.problems.items[0].choices, ['Revert', 'Patch']);
@@ -262,12 +292,18 @@ test('poof_inbox lists pending clicks phrased, never acks, and reads no snapshot
 
 // ── the guide ────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('the guide covers (a)-(j), stays under ~900 words and names no game', async () => {
+test('the guide covers (a)-(j) and the views, stays under ~1500 words and names no game', async () => {
   const text = await tool('poof_status_guide').handler({}, mock().pof);
   assert.equal(text, STATUS_GUIDE);
   for (const step of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']) assert.ok(STATUS_GUIDE.includes(`## (${step})`), `step (${step}) missing`);
+  assert.ok(STATUS_GUIDE.includes('## Views: what the rooms and the hall show'), 'the views section is missing');
+  for (const b of VIEW_BLOCK_TYPES) assert.ok(STATUS_GUIDE.includes(`type: "${b}"`), `the guide has no example of the ${b} block`);
+  for (const a of AREA_IDS) assert.ok(STATUS_GUIDE.includes(a), `the guide never names the ${a} area`);
+  for (const t of ['launchLabel', 'milestones', 'state: "missing"', '"in game"', '"art target"', 'knowhow.tests']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   const words = STATUS_GUIDE.split(/\s+/).filter(Boolean).length;
-  assert.ok(words <= 900, `the guide is ${words} words`);
+  // 900 before the views section (2026-12-17). The section is ~890 whitespace-separated tokens, most of them the
+  // block catalogue's one-line examples (each brace and field counts), so the bound moved to 1500.
+  assert.ok(words <= 1500, `the guide is ${words} words`);
   assert.doesNotMatch(STATUS_GUIDE, /gtai|rivet|uprising/i, 'the guide must stay game-agnostic');
   for (const t of ['poof_game_register', 'poof_status_get', 'poof_status_write', 'poof_inbox', 'poof_inbox_ack']) assert.ok(STATUS_GUIDE.includes(t), `the guide never names ${t}`);
 });

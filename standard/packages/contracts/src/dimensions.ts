@@ -1,5 +1,5 @@
 /**
- * `pof.dimensions/1` - the design decisions a game's status is measured against: ten areas, each
+ * `pof.dimensions/1` - the design decisions a game's status is measured against: eight areas, each
  * holding the decisions ("dimensions") a game has to settle before it ships. A dimension id is
  * `<area>.<key>`. `DEFAULT_DIMENSIONS` is the base set (copied from the tested blueprint list,
  * `pof.blueprint-dimensions/0`); a genre pack adds decisions with `extendDimensions`, never by
@@ -121,10 +121,8 @@ const DEFAULT_AREAS: DimensionArea[] = [
   { id: 'story', label: 'World and story', purpose: 'Where it happens and who is in it.' },
   { id: 'systems', label: 'Systems', purpose: 'The rules that run underneath.' },
   { id: 'look', label: 'Look and sound', purpose: 'How it looks, moves and sounds.' },
-  { id: 'tech', label: 'Engine and tech', purpose: 'What it is built with and where it runs.' },
-  { id: 'knowhow', label: 'Know-how and quality', purpose: 'How good is good enough, and how we know.' },
-  { id: 'production', label: 'Production', purpose: 'Who does the work, when, and at what cost.' },
-  { id: 'ship', label: 'Ship', purpose: 'Where it goes and what it needs to get there.' },
+  { id: 'tech', label: 'Engine and tech', purpose: 'What it is built with, where it runs, and how we know it works.' },
+  { id: 'ship', label: 'Ship and production', purpose: 'Who builds it, when, at what cost, and how it reaches players.' },
   { id: 'rights', label: 'Rights', purpose: 'What it is allowed to use and say.' },
 ];
 
@@ -145,6 +143,7 @@ const DEFAULT_DIMENSION_ROWS: Dimension[] = [
   { id: 'play.session', area: 'play', label: 'Session length', question: 'How long is one sitting?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
   { id: 'play.difficulty', area: 'play', label: 'Difficulty and failure', question: 'Can the player fail, and what happens when they do?', who: 'ask', applies: ['action', 'strategy', 'puzzle', 'roguelike', 'sim', 'sports', 'racing'], minComplexity: 2, dependsOn: [] },
   { id: 'play.progression', area: 'play', label: 'Progression', question: 'What grows over a playthrough: skills, story, base, unlocks?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'play.playtest', area: 'play', label: 'Human playtests', question: 'Who plays it before release, and when?', who: 'ask', applies: 'all', minComplexity: 3, dependsOn: [] },
   // World and story
   { id: 'story.setting', area: 'story', label: 'Setting', question: 'Where and when does it take place?', who: 'propose', applies: 'all', minComplexity: 1, dependsOn: [] },
   { id: 'story.structure', area: 'story', label: 'Story structure', question: 'Linear, branching, emergent, or no story?', who: 'ask', applies: ['story', 'rpg', 'adventure', 'visual-novel'], minComplexity: 1, dependsOn: [] },
@@ -176,23 +175,17 @@ const DEFAULT_DIMENSION_ROWS: Dimension[] = [
   { id: 'tech.repo', area: 'tech', label: 'Folder and manifest', question: 'Where does the game live? Poof writes pof.game.json there.', who: 'derive', applies: 'all', minComplexity: 1, dependsOn: ['tech.engine'] },
   { id: 'tech.build', area: 'tech', label: 'Build and run', question: 'How is it built and started, and does it boot?', who: 'derive', applies: 'all', minComplexity: 1, dependsOn: ['tech.repo'] },
   { id: 'tech.evidence', area: 'tech', label: 'Evidence', question: 'Which checks write evidence: lint, tests, boot, playthrough?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: ['tech.build'] },
+  { id: 'tech.tests', area: 'tech', label: 'Tests and simulations', question: 'Which simulations run: playthroughs, art and lore checks, balance?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
   { id: 'tech.performance', area: 'tech', label: 'Performance budget', question: 'Which frame rate and memory on which machine?', who: 'propose', applies: 'all', minComplexity: 3, dependsOn: ['tech.platforms'] },
   { id: 'tech.playtimeAi', area: 'tech', label: 'AI at play time', question: 'Does the game use a model while it is played? Whose key pays?', who: 'ask', applies: ['ai-native'], minComplexity: 1, dependsOn: [] },
   { id: 'tech.online', area: 'tech', label: 'Online services', question: 'Accounts, leaderboards, cloud saves, servers?', who: 'ask', applies: ['multiplayer', 'competitive', 'live'], minComplexity: 3, dependsOn: [] },
-  // Know-how and quality
-  { id: 'knowhow.framework', area: 'knowhow', label: 'Framework pack', question: 'Which framework pack fits: its rules, checks and rubric?', who: 'propose', applies: 'all', minComplexity: 1, dependsOn: ['play.genre', 'tech.engine'] },
-  { id: 'knowhow.rules', area: 'knowhow', label: 'Rules adopted', question: 'Which know-how rules does this game follow?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: ['knowhow.framework'] },
-  { id: 'knowhow.tests', area: 'knowhow', label: 'Tests and simulations', question: 'Which simulations run: playthroughs, art and lore checks, balance?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
-  { id: 'knowhow.playtest', area: 'knowhow', label: 'Human playtests', question: 'Who plays it before release, and when?', who: 'ask', applies: 'all', minComplexity: 3, dependsOn: [] },
-  { id: 'knowhow.certification', area: 'knowhow', label: 'Certification', question: 'Which grade must it reach before it ships?', who: 'derive', applies: 'all', minComplexity: 2, dependsOn: [] },
-  // Production
-  { id: 'production.agents', area: 'production', label: 'Agents and models', question: 'Which agents work on it, and which models do they use?', who: 'propose', applies: 'all', minComplexity: 1, dependsOn: [] },
-  { id: 'production.milestones', area: 'production', label: 'Milestones', question: 'What are the first three milestones and their dates?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
-  { id: 'production.budget', area: 'production', label: 'Budget', question: 'How much may agents and generators spend per week?', who: 'ask', applies: 'all', minComplexity: 2, dependsOn: [] },
-  { id: 'production.team', area: 'production', label: 'People', question: 'Solo, or with others? Who decides what?', who: 'ask', applies: 'all', minComplexity: 3, dependsOn: [] },
-  { id: 'production.cadence', area: 'production', label: 'Working rhythm', question: 'Daytime sessions, nightly agent runs, or both?', who: 'propose', applies: 'all', minComplexity: 3, dependsOn: [] },
-  { id: 'production.risks', area: 'production', label: 'Risks', question: 'What is most likely to sink it?', who: 'derive', applies: 'all', minComplexity: 3, dependsOn: [] },
-  // Ship
+  // Ship and production
+  { id: 'ship.agents', area: 'ship', label: 'Agents and models', question: 'Which agents work on it, and which models do they use?', who: 'propose', applies: 'all', minComplexity: 1, dependsOn: [] },
+  { id: 'ship.milestones', area: 'ship', label: 'Milestones', question: 'What are the first three milestones and their dates?', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'ship.budget', area: 'ship', label: 'Budget', question: 'How much may agents and generators spend per week?', who: 'ask', applies: 'all', minComplexity: 2, dependsOn: [] },
+  { id: 'ship.team', area: 'ship', label: 'People', question: 'Solo, or with others? Who decides what?', who: 'ask', applies: 'all', minComplexity: 3, dependsOn: [] },
+  { id: 'ship.cadence', area: 'ship', label: 'Working rhythm', question: 'Daytime sessions, nightly agent runs, or both?', who: 'propose', applies: 'all', minComplexity: 3, dependsOn: [] },
+  { id: 'ship.risks', area: 'ship', label: 'Risks', question: 'What is most likely to sink it?', who: 'derive', applies: 'all', minComplexity: 3, dependsOn: [] },
   { id: 'ship.stores', area: 'ship', label: 'Stores', question: 'Poof marketplace, itch.io, Steam, mobile stores, consoles?', who: 'ask', applies: 'all', minComplexity: 1, dependsOn: [] },
   { id: 'ship.price', area: 'ship', label: 'Price', question: 'Free, pay what you want, or a price?', who: 'ask', applies: 'all', minComplexity: 1, dependsOn: [] },
   { id: 'ship.rating', area: 'ship', label: 'Content rating', question: 'Everyone, teen or mature, and why?', who: 'propose', applies: 'all', minComplexity: 1, dependsOn: [] },
@@ -200,6 +193,7 @@ const DEFAULT_DIMENSION_ROWS: Dimension[] = [
   { id: 'ship.storePage', area: 'ship', label: 'Store page', question: 'Copy, screenshots, trailer, capsule art.', who: 'propose', applies: 'all', minComplexity: 2, dependsOn: [] },
   { id: 'ship.localization', area: 'ship', label: 'Languages', question: 'Which languages at launch, and later?', who: 'ask', applies: 'all', minComplexity: 2, dependsOn: [] },
   { id: 'ship.postLaunch', area: 'ship', label: 'After launch', question: 'Updates, community, telemetry with consent?', who: 'propose', applies: 'all', minComplexity: 3, dependsOn: [] },
+  { id: 'ship.certification', area: 'ship', label: 'Certification', question: 'Which grade must it reach before it ships?', who: 'derive', applies: 'all', minComplexity: 2, dependsOn: [] },
   // Rights
   { id: 'rights.licenses', area: 'rights', label: 'Licences', question: 'Engine, assets, fonts and music: what do their licences allow?', who: 'derive', applies: 'all', minComplexity: 1, dependsOn: [] },
   { id: 'rights.provenance', area: 'rights', label: 'Asset provenance', question: 'Which service and model made each asset, under which terms?', who: 'derive', applies: 'all', minComplexity: 2, dependsOn: [] },
@@ -208,12 +202,47 @@ const DEFAULT_DIMENSION_ROWS: Dimension[] = [
   { id: 'rights.privacy', area: 'rights', label: 'Player data', question: 'What player data is collected, and where does it go?', who: 'ask', applies: ['multiplayer', 'live', 'ai-native', 'competitive'], minComplexity: 2, dependsOn: [] },
 ];
 
-/** The base set: 10 areas, 67 decisions. Validated by the contract tests (`dimensions.test.ts`). */
+/** The base set: 8 areas, 65 decisions. Validated by the contract tests (`dimensions.test.ts`). */
 export const DEFAULT_DIMENSIONS: DimensionSet = {
   format: DIMENSIONS_FORMAT,
   areas: DEFAULT_AREAS,
   dimensions: DEFAULT_DIMENSION_ROWS,
 };
+
+/**
+ * Decision ids that moved when the set went from ten areas to eight (2026-12-17): Know-how and quality was folded
+ * into the areas it measures, and Production merged into Ship. A stored row, a problem, an inbox item or a write
+ * that names an old id means the new one. History lines keep the id they were written with (they are append-only);
+ * readers map them through `currentDimensionId`.
+ */
+export const DIMENSION_RENAMES: Readonly<Record<string, string>> = {
+  'knowhow.tests': 'tech.tests',
+  'knowhow.playtest': 'play.playtest',
+  'knowhow.certification': 'ship.certification',
+  'production.agents': 'ship.agents',
+  'production.milestones': 'ship.milestones',
+  'production.budget': 'ship.budget',
+  'production.team': 'ship.team',
+  'production.cadence': 'ship.cadence',
+  'production.risks': 'ship.risks',
+};
+
+/**
+ * Decisions that left the status in the same change: which framework pack and which know-how rules a game follows
+ * are the agent's working settings, not design decisions the owner settles. A stored row for one is kept and
+ * ignored; a problem, evidence line or inbox item on one is re-homed to the decision named here.
+ */
+export const RETIRED_DIMENSIONS: Readonly<Record<string, string>> = {
+  'knowhow.framework': 'tech.engine',
+  'knowhow.rules': 'tech.tests',
+};
+
+/** The current id for `id`: itself, its rename, or `undefined` when it is retired or unknown to the base set. */
+export function currentDimensionId(id: string): string | undefined {
+  if (id in DIMENSION_RENAMES) return DIMENSION_RENAMES[id];
+  if (id in RETIRED_DIMENSIONS) return undefined;
+  return DEFAULT_DIMENSION_ROWS.some((d) => d.id === id) ? id : undefined;
+}
 
 /**
  * The display order of a set: by area (the set's area order), then the smallest project size first,

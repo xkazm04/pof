@@ -1919,7 +1919,7 @@ Where a game stands right now: the game repo's main tip, the newest night with a
 
 ### `poof_status_guide`
 
-The procedure for onboarding a game into Poof's project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, process the inbox every turn. Read it once before the first status write of a session.
+The procedure for onboarding a game into Poof's project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, process the inbox every turn, and fill the Floor Plan's rooms and hall with views (the block catalogue). Read it once before the first status write of a session.
 
 **Annotations:** read-only · idempotent
 
@@ -1941,7 +1941,9 @@ You keep a game's project status in Poof: its design decisions, its open problem
 ## (a) Register the game
 1. Make sure the game's root folder has a `pof.game.json` (format `pof.game/1`): `{ "format": "pof.game/1", "id": "<slug>", "title": "...", "framework": "<slug>", "engine": { "kind": "ue5|godot|web|story", "version": "..." }, "designDir"?: "<relative path>", "evidenceDir"?: "<relative path>" }`. If it is missing, propose its full contents to the user and write it only after they agree.
 2. Register the folder with `poof_game_register { root: "<absolute path>" }`. Registering the same folder again is harmless.
-3. `poof_status_get { gameId }` answers "no project status yet" until your first write. `poof_status_write { op: "setMeta", pitch?, genre?, engine?, phase?, launchAt? }` onboards it.
+3. `poof_status_get { gameId }` answers "no project status yet" until your first write. `poof_status_write { op: "setMeta", pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }` onboards it.
+
+The status has eight areas: vision, play, story, systems, look, tech, ship, rights. Old ids still work and mean their new one (`knowhow.tests` is `tech.tests`, `knowhow.playtest` is `play.playtest`, `knowhow.certification` is `ship.certification`, every `production.*` is `ship.*`). `knowhow.framework` and `knowhow.rules` are gone: the framework pack and rules are your settings, not decisions.
 
 ## (b) Read before you write
 Read the game's docs and machine-readable files first. Prefer live and generated sources (a generated status file, evidence JSON, version pins, CI results) over narrative docs, which go stale. When two sources disagree, trust the newer generated one and record the disagreement as a problem (d).
@@ -1961,7 +1963,7 @@ Attach machine-written check results (test reports, build logs, evidence JSON) t
 `checked` is when the check ran. When the evidence is older than the code or claim it covers, say so in `name` and open a problem.
 
 ## (f) Import assets
-If the game keeps a provenance or manifest log of its assets, import it with `{ op: "importAssets", assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path? }] }`. Use one record per file, its `id` derived from the path (`/` becomes `.`; letters, digits, `.`, `_`, `-`, at most 64), so the list is deduplicated by file; a re-import changes nothing.
+If the game keeps a provenance or manifest log of its assets, import it with `{ op: "importAssets", assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path? }] }`. Use one record per file, its `id` = the file's repo-relative path (letters, digits, spaces, `.`, `_`, `-`, `/`; no `..`; at most 256), so the list is deduplicated by file; a re-import changes nothing.
 
 ## (g) Mark what does not apply
 For a decision that does not fit this game, write `{ op: "writeDecision", dimension, action: "na", reason }`, the reason in one line.
@@ -1972,14 +1974,12 @@ After drafting, ask the user in chat about decisions no file answers. Ask one qu
 ## (i) Every turn: the inbox first
 At the start of every turn, before anything else, call `poof_inbox { gameId }` (a hook may already have listed the pending clicks in the user's message). For each click:
 1. Do what its `todo` says: bring the decisions that depend on it, the problems about it and the game's files into line.
-2. Settle it with `poof_inbox_ack { gameId, id, state: "applied", note }`, where the note says in one line what you changed.
-3. If you cannot apply it, use `state: "failed"` and give the reason.
 …(truncated)
 ```
 
 ### `poof_status_get`
 
-A bounded summary of a game's project status: readiness, the ten areas with counts, the dominant item, the decisions that are asked, proposed or open (by id), the ranked open problems and the pending inbox count. Never lists every decision in full; pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and its history). A game with nothing written yet answers an error "<id> has no project status yet".
+A bounded summary of a game's project status: readiness, the eight areas with counts, the dominant item, the decisions that are asked, proposed or open (by id), the ranked open problems, the pending inbox count, and which view targets are set (and which areas still show no room). Never lists every decision in full; pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and its history). A game with nothing written yet answers an error "<id> has no project status yet".
 
 **Annotations:** read-only · idempotent
 
@@ -1991,7 +1991,7 @@ A bounded summary of a game's project status: readiness, the ten areas with coun
 
 ### `poof_status_write`
 
-One write to a game's project status (passes through to the app's write door; every write is recorded in the game's history). `op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } (action: ask, propose, confirm, change, lock, na, evidence, block, reopen); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; setMeta { pitch?, genre?, engine?, phase?, launchAt? }. A refusal comes back as an error with the app's message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.
+One write to a game's project status (passes through to the app's write door; every write is recorded in the game's history). `op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } (action: ask, propose, confirm, change, lock, na, evidence, block, reopen); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? }. A refusal comes back as an error with the app's message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.
 
 **Annotations:** write · destructive
 
@@ -2018,12 +2018,18 @@ One write to a game's project status (passes through to the app's write door; ev
 - `passed`: boolean — addEvidence: did the check pass.
 - `runRef`: string — addEvidence: a run id or report path.
 - `checked`: string — addEvidence: when the check ran (ISO instant).
-- `assets`: array — importAssets: one record per file; id derived from the path ("/" becomes "."; 1..64 letters, digits, ".", "_", "-").
+- `assets`: array — importAssets: one record per file; id = the repo-relative path (1..256 letters, digits, spaces, ".", "_", "-", "/"; no "..").
 - `pitch`: string
 - `genre`: string
 - `engine`: string
 - `phase`: string
 - `launchAt`: string — setMeta: an ISO instant.
+- `launchLabel`: string — setMeta: what launchAt is ("Steam Next Fest", "Release"), 1..60 characters.
+- `milestones`: array — setMeta: the steps to launch; stored sorted by date.
+- `target`: string — setView: an area id (vision, play, story, systems, look, tech, ship, rights) or a decision id ("story.cast").
+- `room`: array — setView: the room at rest (an area target only), 1..3 blocks.
+- `hall`: array — setView: the hall when the room or decision is open, 1..12 blocks.
+- `clear`: boolean — setView: true deletes the target's view (give it alone).
 
 > No static example — write tool — records into a game's status and its append-only history; covered by status.test.ts with a mocked client, never run live by the contract walker
 

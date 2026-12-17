@@ -109,13 +109,14 @@ Pillar, rule and dimension ids are unique.
 fixture and the reason. The rule must name its `check`: a rule that cannot be checked cannot be
 proven, so it cannot be proposed.
 
-**`pof.dimensions/1`.** The default list of a game's design decisions: ten areas and the decisions
+**`pof.dimensions/1`.** The default list of a game's design decisions: eight areas and the decisions
 in each (`area.key` ids, who answers each), as tested on the Floor Plan. A genre pack may add
 decisions with `extendDimensions`, never redefine one.
 
-**`pof.status-snapshot/3`.** One game's project status as the Floor Plan reads it: decisions with
+**`pof.status-snapshot/4`.** One game's project status as the Floor Plan reads it: decisions with
 state, answer and provenance (who, when, the source file, the evidence), ranked problems with
-cause, mover and choices, readiness, history, and the owner's pending clicks. Poof assembles it
+cause, mover and choices, readiness, history, the owner's pending clicks, the agent's views of each
+room and the hall, and the launch countdown. Poof assembles it
 from its own database; see [project-status.md](./project-status.md).
 
 **Certification.** `pof.challenge/1` binds a package hash to a fresh 32-byte nonce (base64url),

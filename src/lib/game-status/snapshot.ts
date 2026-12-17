@@ -1,5 +1,5 @@
 /**
- * Server-only: `buildSnapshot(gameId, now)` reads a game's status store into `pof.status-snapshot/3`.
+ * Server-only: `buildSnapshot(gameId, now)` reads a game's status store into `pof.status-snapshot/4`.
  *
  * It first runs `expireInbox(now)` for the game (a write), then reads. The rules (all from the tested generator,
  * `simulate.py`, so the page shows what the golden-path rounds measured):
@@ -13,17 +13,22 @@
  *    `ask` ("first" = `orderedDimensions` order). Absent when none.
  *  - Area status, first match: na (nothing applies), blocked, attention, asked, done (nothing open, proposed or
  *    blocked), waiting (nothing settled), partial.
+ *  - Ids: every dimension read from the store goes through `wireDimension` (a renamed id reads as its new one, a
+ *    retired id as its home), so history lines written before the eight-area change (never rewritten) stay valid.
+ *  - Views: one per `gs_views` row, keyed by target; a row that no longer parses against `StatusViewSchema` (or
+ *    whose target left the set) is skipped, never fatal. Meta milestones that no longer parse are omitted.
  */
 import type Database from 'better-sqlite3';
 import {
-  DEFAULT_DIMENSIONS, PROBLEM_IMPACT, STATUS_RANKING_RULE, STATUS_SNAPSHOT_FORMAT, UNLISTED_PROBLEM_IMPACT,
-  orderedDimensions, readinessPct,
+  DEFAULT_DIMENSIONS, DIMENSION_RENAMES, MilestoneSchema, PROBLEM_IMPACT, RETIRED_DIMENSIONS, STATUS_RANKING_RULE,
+  STATUS_SNAPSHOT_FORMAT, StatusViewSchema, UNLISTED_PROBLEM_IMPACT, orderedDimensions, readinessPct,
   type AreaRollup, type AreaStatus, type Blocker, type DecisionState, type DecisionView, type Dominant, type HistoryEntry,
-  type HistoryKind, type ProblemAction, type Provenance, type StatusSnapshot,
+  type HistoryKind, type Milestone, type ProblemAction, type Provenance, type StatusSnapshot, type StatusView,
 } from '@pof-std/contracts';
 import { expireInbox } from './writes';
 import {
   ensureStatusTables, getStatusDb, type DecisionRow, type EvidenceRow, type HistoryRow, type MetaRow, type ProblemRow,
+  type ViewRow,
 } from './statusDb';
 
 /** How many history lines the snapshot carries (newest first). The store keeps every line. */
@@ -34,6 +39,42 @@ const SETTLED: readonly DecisionState[] = ['confirmed', 'locked', 'evidenced'];
 /** Drop the keys whose value is null/undefined/'' - absent values are omitted keys. */
 function compact<T extends Record<string, unknown>>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== '')) as T;
+}
+
+/** The id a reader shows for a stored id: its rename, a retired id's home, or itself. */
+export function wireDimension(id: string): string {
+  return DIMENSION_RENAMES[id] ?? RETIRED_DIMENSIONS[id] ?? id;
+}
+
+const AREA_IDS = new Set(DEFAULT_DIMENSIONS.areas.map((a) => a.id));
+const DIMENSION_IDS = new Set(DEFAULT_DIMENSIONS.dimensions.map((d) => d.id));
+
+/** Stored JSON that no longer parses. */
+const BROKEN = Symbol('broken');
+
+function parseJson(text: string | null): unknown {
+  if (text === null) return undefined;
+  try { return JSON.parse(text); } catch { return BROKEN; }
+}
+
+/** The stored views, keyed by target. A row that does not parse (or names a target outside the set) is skipped. */
+export function readViews(rows: readonly ViewRow[]): Record<string, StatusView> {
+  const out: Record<string, StatusView> = {};
+  for (const r of rows) {
+    const target = AREA_IDS.has(r.target) ? r.target : wireDimension(r.target);
+    if (!AREA_IDS.has(target) && !DIMENSION_IDS.has(target)) continue;
+    const room = parseJson(r.room_json);
+    const hall = parseJson(r.hall_json);
+    if (room === BROKEN || hall === BROKEN) continue;
+    const v = StatusViewSchema.safeParse(compact({ room, hall, by: r.by, updatedAt: r.updated_at }));
+    if (v.success && (v.data.room || v.data.hall)) out[target] = v.data;
+  }
+  return out;
+}
+
+function readMilestones(text: string | null): Milestone[] | undefined {
+  const r = MilestoneSchema.array().min(1).max(8).safeParse(parseJson(text));
+  return r.success ? r.data : undefined;
 }
 
 export function rankProblems(open: Pick<ProblemRow, 'id' | 'kind' | 'severity' | 'opened_at'>[]): typeof open {
@@ -61,10 +102,12 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
   if (!meta) return null;
 
   const stored = new Map((db.prepare('SELECT * FROM gs_decisions WHERE game_id = ?').all(gameId) as DecisionRow[]).map((r) => [r.dimension, r]));
-  const openProblems = db.prepare(`SELECT * FROM gs_problems WHERE game_id = ? AND status = 'open'`).all(gameId) as ProblemRow[];
+  // The migration has already re-homed these; mapping again costs nothing and keeps a stray row valid.
+  const openProblems = (db.prepare(`SELECT * FROM gs_problems WHERE game_id = ? AND status = 'open'`).all(gameId) as ProblemRow[])
+    .map((p) => ({ ...p, dimension: wireDimension(p.dimension) }));
   const latestEvidence = new Map<string, EvidenceRow>();
   for (const e of db.prepare('SELECT * FROM gs_evidence WHERE game_id = ? ORDER BY at, rowid').all(gameId) as EvidenceRow[]) {
-    latestEvidence.set(e.dimension, e);
+    latestEvidence.set(wireDimension(e.dimension), e);
   }
 
   // Decisions, in display order, with the derived (effective) state.
@@ -132,7 +175,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
 
   const history: HistoryEntry[] = (db.prepare('SELECT * FROM gs_history WHERE game_id = ? ORDER BY id DESC LIMIT ?')
     .all(gameId, SNAPSHOT_HISTORY_LIMIT) as HistoryRow[]).map((h) => compact<HistoryEntry>({
-    id: h.id, at: h.at, who: h.who, kind: h.kind as HistoryKind, dimension: h.dimension ?? undefined,
+    id: h.id, at: h.at, who: h.who, kind: h.kind as HistoryKind, dimension: h.dimension ? wireDimension(h.dimension) : undefined,
     from: h.from_val ?? undefined, to: h.to_val ?? undefined, what: h.what,
   }));
 
@@ -141,7 +184,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
   // Which targets are waiting, so the page marks exactly those (a problem click is keyed by its problem id).
   const waiting = db.prepare(`SELECT dimension, problem_id FROM gs_inbox WHERE game_id = ? AND state = 'pending'`)
     .all(gameId) as { dimension: string | null; problem_id: string | null }[];
-  const pendingDimensions = [...new Set(waiting.filter((w) => !w.problem_id && w.dimension).map((w) => w.dimension as string))].sort();
+  const pendingDimensions = [...new Set(waiting.filter((w) => !w.problem_id && w.dimension).map((w) => wireDimension(w.dimension as string)))].sort();
   const pendingProblems = [...new Set(waiting.filter((w) => w.problem_id).map((w) => w.problem_id as string))].sort();
 
   const assetRows = db.prepare('SELECT stage, category FROM gs_assets WHERE game_id = ?').all(gameId) as { stage: string | null; category: string | null }[];
@@ -157,7 +200,8 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
     asOf: now.toISOString(),
     meta: compact({
       pitch: meta.pitch ?? undefined, genre: meta.genre ?? undefined, engine: meta.engine ?? undefined,
-      phase: meta.phase ?? undefined, launchAt: meta.launch_at ?? undefined, onboardedAt: meta.onboarded_at, updatedAt: meta.updated_at,
+      phase: meta.phase ?? undefined, launchAt: meta.launch_at ?? undefined, launchLabel: meta.launch_label ?? undefined,
+      milestones: readMilestones(meta.milestones_json), onboardedAt: meta.onboarded_at, updatedAt: meta.updated_at,
     }),
     readiness: { total: applying.length, settled, proven, pct: readinessPct(settled, proven, applying.length) },
     areas,
@@ -172,5 +216,6 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
       pendingProblems: pendingProblems.length ? pendingProblems : undefined,
     }),
     assets: { total: assetRows.length, byStage: tally('stage'), byCategory: tally('category') },
+    views: readViews(db.prepare('SELECT * FROM gs_views WHERE game_id = ? ORDER BY target').all(gameId) as ViewRow[]),
   });
 }

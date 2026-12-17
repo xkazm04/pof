@@ -1,5 +1,5 @@
 /**
- * `GET /api/games/[gameId]/status` - the game's project status as `pof.status-snapshot/3` (`buildSnapshot`).
+ * `GET /api/games/[gameId]/status` - the game's project status as `pof.status-snapshot/4` (`buildSnapshot`).
  * 404 when the game has no status yet (nothing was ever written for it). Runs inbox expiry first (a write).
  * Docs: `docs/architecture/project-status.md`.
  */

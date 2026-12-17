@@ -1,11 +1,16 @@
 /**
- * `pof.status-snapshot/3` - one game's project status as the Floor Plan page reads it: the meta,
- * readiness, the ten areas rolled up, every design decision with its provenance, the one thing
+ * `pof.status-snapshot/4` - one game's project status as the Floor Plan page reads it: the meta,
+ * readiness, the eight areas rolled up, every design decision with its provenance, the one thing
  * that matters most (`dominant`), the ranked open problems (`blockers`), the append-only history,
  * and a summary of the owner's inbox. The server builds it from its store; nothing here is
  * computed by a reader except ages (every time is an ISO instant, the UI turns it into "3 days ago").
  *
- * Also here: the inbox item (`InboxItemSchema`) - an owner's click in the UI, waiting for the agent.
+ * Also here: the inbox item (`InboxItemSchema`) - an owner's click in the UI, waiting for the agent - and the
+ * views (`StatusViewSchema`): what the agent wants a room and the centre hall to show for an area or a decision,
+ * as typed blocks Poof draws (a key figure, a checklist, a story spine, images, cast cards, bars, swatches).
+ *
+ * /4 (2026-12-17) over /3: eight areas (`dimensions.ts` `DIMENSION_RENAMES`), `views`, and `meta.launchLabel` +
+ * `meta.milestones`.
  *
  * Absent values are OMITTED keys, never `null` or `0` (the `common.ts` rule).
  *
@@ -13,13 +18,13 @@
  * per-decision `contents` (asset lists, counts, builds, budgets, checklists), `activity` (folded into
  * `history`), `viewer.lastVisitDaysAgo` (a UI-local fact), the scenario fields `tags`, `perspective`,
  * `complexity`, `mentality`, `stores`, `playtimeAi`, the day counters `day` / `launchInDays`
- * (replaced by `meta.launchAt` + `asOf`), and a blocker's `rootDimension`.
+ * (replaced by `meta.launchAt` + `asOf`), and a blocker's `rootDimension`. Per-decision `contents` arrive as views.
  */
 import { z } from 'zod';
 import { IsoTime, Slug, runParse, type ParseResult } from './common.ts';
 import { DimensionId, DimensionWhoSchema } from './dimensions.ts';
 
-export const STATUS_SNAPSHOT_FORMAT = 'pof.status-snapshot/3' as const;
+export const STATUS_SNAPSHOT_FORMAT = 'pof.status-snapshot/4' as const;
 
 /* ------------------------------------------------------------ wire values */
 
@@ -50,7 +55,7 @@ export type AreaStatus = z.infer<typeof AreaStatusSchema>;
 export const HistoryKindSchema = z.enum([
   'decision-asked', 'decision-proposed', 'decision-confirmed', 'decision-changed', 'decision-locked',
   'decision-na', 'decision-blocked', 'decision-reopened', 'proven', 'evidence-added',
-  'problem-opened', 'problem-fixed', 'assets-imported', 'meta-set',
+  'problem-opened', 'problem-fixed', 'assets-imported', 'meta-set', 'view-set',
   'owner-action', 'inbox-settled', 'inbox-expired',
 ]);
 export type HistoryKind = z.infer<typeof HistoryKindSchema>;
@@ -191,12 +196,26 @@ export const AreaRollupSchema = z.strictObject({
 });
 export type AreaRollup = z.infer<typeof AreaRollupSchema>;
 
+/** A calendar date, `YYYY-MM-DD` (a milestone is a day, not an instant). */
+export const DateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date: YYYY-MM-DD');
+
+export const MilestoneSchema = z.strictObject({
+  label: z.string().min(1).max(80),
+  date: DateOnly,
+  done: z.boolean().optional(),
+});
+export type Milestone = z.infer<typeof MilestoneSchema>;
+
 export const StatusMetaSchema = z.strictObject({
   pitch: z.string().min(1).optional(),
   genre: z.string().min(1).optional(),
   engine: z.string().min(1).optional(),
   phase: z.string().min(1).optional(),
   launchAt: IsoTime.optional(),
+  /** What `launchAt` is: "Steam Next Fest", "Release", "Demo". */
+  launchLabel: z.string().min(1).max(60).optional(),
+  /** The steps to launch, in date order (at most 8). */
+  milestones: z.array(MilestoneSchema).min(1).max(8).optional(),
   onboardedAt: IsoTime,
   updatedAt: IsoTime,
 });
@@ -230,6 +249,98 @@ export const AssetSummarySchema = z.strictObject({
   byCategory: z.record(z.string(), Count),
 });
 export type AssetSummary = z.infer<typeof AssetSummarySchema>;
+
+/* ------------------------------------------------------------ views: what a room and the hall show */
+
+/**
+ * The state of one item inside a block (a checklist line, a story stop, a chip, a card). Poof draws each the same
+ * way everywhere: `done` solid tick, `partial` half, `todo` empty, `failing` red, `decided` settled but not built,
+ * `missing` a dashed gap that is itself the content ("No portrait yet"), `info` neutral.
+ */
+export const ViewItemStateSchema = z.enum(['done', 'partial', 'todo', 'failing', 'decided', 'missing', 'info']);
+export type ViewItemState = z.infer<typeof ViewItemStateSchema>;
+
+const Short = (max: number) => z.string().min(1).max(max);
+const RelImagePath = z.string().max(400).regex(
+  /^(?![\\/])(?!.*(?:^|[\\/])\.\.(?:[\\/]|$))[^:*?"<>|]+\.(?:png|jpe?g|webp|gif)$/i,
+  'must be a path inside the game folder to a .png, .jpg, .webp or .gif, with no ".." and no leading slash',
+);
+
+/** An image Poof serves from the game's own folder: an imported asset by id, or a path relative to the game root. */
+export const ViewImageRefSchema = z.union([
+  z.strictObject({ asset: z.string().min(1).max(256) }),
+  z.strictObject({ path: RelImagePath }),
+]);
+export type ViewImageRef = z.infer<typeof ViewImageRefSchema>;
+
+const Title = Short(80).optional();
+
+export const ViewBlockSchema = z.discriminatedUnion('type', [
+  /** The one number a room is about: "5/10 ready", "2,115 assets", "179 days". */
+  z.strictObject({ type: z.literal('figure'), value: Short(24), unit: Short(40).optional(), label: Short(80).optional() }),
+  z.strictObject({ type: z.literal('text'), text: Short(600), quote: z.boolean().optional() }),
+  z.strictObject({ type: z.literal('facts'), title: Title, rows: z.array(z.strictObject({ label: Short(40), value: Short(200) })).min(1).max(12) }),
+  z.strictObject({ type: z.literal('chips'), title: Title, items: z.array(z.strictObject({ label: Short(60), state: ViewItemStateSchema.optional() })).min(1).max(24) }),
+  /** A loop (`cycle`) or a route (`spine`): a core loop, a story from prologue to finale, a quest's beats. */
+  z.strictObject({
+    type: z.literal('steps'), title: Title, shape: z.enum(['cycle', 'spine']),
+    items: z.array(z.strictObject({
+      label: Short(60), state: ViewItemStateSchema.optional(), note: Short(120).optional(),
+      image: ViewImageRefSchema.optional(),
+      steps: z.array(z.strictObject({ label: Short(60), state: ViewItemStateSchema.optional() })).min(1).max(12).optional(),
+    })).min(1).max(12),
+  }),
+  /** What a production-ready project on this engine (or for this store) still needs, with the proof per line. */
+  z.strictObject({
+    type: z.literal('checklist'), title: Title, source: Short(80).optional(),
+    items: z.array(z.strictObject({
+      label: Short(80), state: ViewItemStateSchema, evidence: Short(160).optional(),
+      /** The open problem this line is waiting on (a blocker id). */
+      problem: z.string().min(1).max(64).optional(),
+    })).min(1).max(30),
+  }),
+  z.strictObject({
+    type: z.literal('images'), title: Title,
+    items: z.array(z.strictObject({ ref: ViewImageRefSchema, label: Short(60).optional(), tag: Short(30).optional() })).min(1).max(24),
+  }),
+  /** People, providers, tools: a card each, with an optional picture and up to four short lines. */
+  z.strictObject({
+    type: z.literal('cards'), title: Title,
+    items: z.array(z.strictObject({
+      name: Short(60), role: Short(80).optional(), image: ViewImageRefSchema.optional(), tag: Short(30).optional(),
+      lines: z.array(Short(120)).min(1).max(4).optional(), state: ViewItemStateSchema.optional(),
+    })).min(1).max(40),
+  }),
+  z.strictObject({
+    type: z.literal('bars'), title: Title, unit: Short(20).optional(),
+    items: z.array(z.strictObject({ label: Short(40), value: z.number().nonnegative(), highlight: z.boolean().optional() })).min(1).max(40),
+  }),
+  z.strictObject({
+    type: z.literal('swatches'), title: Title,
+    items: z.array(z.strictObject({ name: Short(30), color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be #rrggbb'), rule: Short(60).optional() })).min(1).max(12),
+  }),
+]);
+export type ViewBlock = z.infer<typeof ViewBlockSchema>;
+export type ViewBlockType = ViewBlock['type'];
+
+/** How many blocks a room shows at rest, and how many the hall shows when the room or decision is open. */
+export const VIEW_ROOM_MAX = 3;
+export const VIEW_HALL_MAX = 12;
+
+/**
+ * One target's view. The target is an area id (its room at rest, and the hall when the room is open) or a
+ * dimension id (the hall when that decision is open: a cast sheet for `story.cast`). A dimension view has no room.
+ */
+export const StatusViewSchema = z.strictObject({
+  room: z.array(ViewBlockSchema).min(1).max(VIEW_ROOM_MAX).optional(),
+  hall: z.array(ViewBlockSchema).min(1).max(VIEW_HALL_MAX).optional(),
+  by: z.string().min(1),
+  updatedAt: IsoTime,
+});
+export type StatusView = z.infer<typeof StatusViewSchema>;
+
+/** A view target: an area id or a dimension id. */
+export const ViewTargetSchema = z.string().regex(/^[a-z][a-z0-9]{1,31}(\.[a-z][A-Za-z0-9]{1,47})?$/, 'must be an area id or a dimension id');
 
 /* ------------------------------------------------------------ the inbox item */
 
@@ -273,6 +384,8 @@ export const StatusSnapshotSchema = z
     ranking: z.string().min(1),
     inbox: InboxSummarySchema,
     assets: AssetSummarySchema,
+    /** Keyed by view target (area or dimension id); `{}` when the agent has written none. */
+    views: z.record(ViewTargetSchema, StatusViewSchema),
   })
   .superRefine((s, ctx) => {
     s.blockers.forEach((b, i) => {

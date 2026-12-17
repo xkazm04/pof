@@ -5,19 +5,23 @@
  *
  * Two writers, two doors:
  *  - the agent (`POST .../status/write`, `requireOperator`): `writeDecision`, `openProblem`, `fixProblem`,
- *    `addEvidence`, `importAssets`, `setMeta`, `ackInbox`;
+ *    `addEvidence`, `importAssets`, `setMeta`, `setView`, `ackInbox`;
  *  - the owner's click (`POST .../status/actions`, the browser gate): `recordOwnerAction` - the decision change,
  *    its history line and the inbox item the agent reads next all commit together.
  * `expireInbox` is a write too (pending -> expired); the snapshot runs it before it reads.
  *
- * A dimension id must be in `DEFAULT_DIMENSIONS`; anything else is refused before the transaction opens.
+ * A dimension id must be in `DEFAULT_DIMENSIONS`; anything else is refused before the transaction opens. An id the
+ * eight-area change renamed (`DIMENSION_RENAMES`, `knowhow.tests`) means its new id; a retired one
+ * (`RETIRED_DIMENSIONS`, `knowhow.framework`) is refused with the reason it left.
  */
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import {
-  DEFAULT_DIMENSIONS, DECIDED_BY_AGENT, DECIDED_BY_OWNER, DecidedBySchema, IsoTime, ProblemActionSchema,
-  ProblemSeveritySchema, type DecisionState, type HistoryKind, type InboxKind, type ProblemAction,
+  DEFAULT_DIMENSIONS, DECIDED_BY_AGENT, DECIDED_BY_OWNER, DecidedBySchema, IsoTime, MilestoneSchema, ProblemActionSchema,
+  ProblemSeveritySchema, RETIRED_DIMENSIONS, StatusViewSchema, currentDimensionId, runParse,
+  type DecisionState, type HistoryKind, type InboxKind, type Milestone, type ProblemAction, type ViewBlock,
 } from '@pof-std/contracts';
+import { z } from 'zod';
 import { isWellFormedGameId } from '@/lib/games/types';
 import { publishStatusChanged } from './events';
 import {
@@ -74,8 +78,17 @@ function byOf(v: unknown): string {
   return r.success ? r.data : refuse('by must be "you", a person\'s name or "Claude Code" (1..80 characters)');
 }
 
+/** Why a retired decision left the status (the refusal a write naming it gets). */
+export function retiredReason(id: string): string {
+  return `${id} left the status on 2026-12-17: the framework pack and rules are the agent's settings now`
+    + ` (write problems and evidence about it on ${RETIRED_DIMENSIONS[id]})`;
+}
+
+/** The current id a write means: itself, or its rename. A retired or unknown id is refused. */
 function dimensionOf(v: unknown): string {
-  return isKnownDimension(v) ? v : refuse(`unknown dimension ${JSON.stringify(v)} (not in DEFAULT_DIMENSIONS)`);
+  if (typeof v === 'string' && v in RETIRED_DIMENSIONS) refuse(retiredReason(v));
+  const id = typeof v === 'string' ? currentDimensionId(v) : undefined;
+  return id && isKnownDimension(id) ? id : refuse(`unknown dimension ${JSON.stringify(v)} (not in DEFAULT_DIMENSIONS)`);
 }
 
 const labelOf = (dim: string) => DIMENSION_LABEL.get(dim) ?? dim;
@@ -385,8 +398,33 @@ export function importAssets(gameId: string, assets: AssetInput[], opts: WriteOp
   });
 }
 
-export interface MetaInput { pitch?: string; genre?: string; engine?: string; phase?: string; launchAt?: string; by?: string }
-const META_FIELDS = [['pitch', 'pitch'], ['genre', 'genre'], ['engine', 'engine'], ['phase', 'phase'], ['launchAt', 'launch_at']] as const;
+export interface MetaInput {
+  pitch?: string; genre?: string; engine?: string; phase?: string; launchAt?: string;
+  /** What `launchAt` is ("Steam Next Fest", "Release"), 1..60 characters. */
+  launchLabel?: string;
+  /** The steps to launch (1..8, `MilestoneSchema`); stored sorted by date. */
+  milestones?: Milestone[];
+  by?: string;
+}
+const META_FIELDS = [
+  ['pitch', 'pitch'], ['genre', 'genre'], ['engine', 'engine'], ['phase', 'phase'], ['launchAt', 'launch_at'],
+  ['launchLabel', 'launch_label'], ['milestones', 'milestones_json'],
+] as const;
+export const LAUNCH_LABEL_MAX = 60;
+const MilestonesSchema = z.array(MilestoneSchema).min(1).max(8);
+
+/** Each issue as `path: message`, the zod message word for word. */
+function issuesText(prefix: string, issues: { path: string; message: string }[]): string {
+  const at = (p: string) => (prefix && p ? `${prefix}.${p}` : prefix || p || 'value');
+  return issues.map((i) => `${at(i.path)}: ${i.message}`).join('; ');
+}
+
+/** Milestones as stored: validated, sorted by date (ties keep their given order), as JSON. */
+function milestonesJson(v: unknown): string {
+  const r = runParse(MilestonesSchema, v);
+  if (!r.ok) return refuse(issuesText('milestones', r.issues));
+  return JSON.stringify([...r.value].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)));
+}
 
 /** Set the meta fields given; the ones omitted stay. The first `setMeta` (or any first write) onboards the game. */
 export function setMeta(gameId: string, input: MetaInput, opts: WriteOpts = {}): WriteResult<{ onboarded: boolean; changed: string[] }> {
@@ -395,11 +433,18 @@ export function setMeta(gameId: string, input: MetaInput, opts: WriteOpts = {}):
     const given = META_FIELDS.filter(([k]) => input[k] !== undefined);
     if (given.length === 0) refuse(`give at least one of: ${META_FIELDS.map(([k]) => k).join(', ')}`);
     if (input.launchAt !== undefined && !IsoTime.safeParse(input.launchAt).success) refuse('launchAt must be an ISO-8601 UTC time (…Z)');
+    const values = new Map<string, string>();
+    for (const [k] of given) {
+      if (k === 'milestones') { values.set(k, milestonesJson(input.milestones)); continue; }
+      const v = text(input[k], k, true);
+      if (k === 'launchLabel' && v.length > LAUNCH_LABEL_MAX) refuse(`launchLabel is longer than ${LAUNCH_LABEL_MAX} characters`);
+      values.set(k, v);
+    }
     const onboarded = touchMeta(db, gameId, at);
     const cur = db.prepare('SELECT * FROM gs_meta WHERE game_id = ?').get(gameId) as Record<string, string | null>;
     const changed: string[] = [];
     for (const [k, col] of given) {
-      const v = text(input[k], k, true);
+      const v = values.get(k) as string;
       if (cur[col] === v) continue;
       db.prepare(`UPDATE gs_meta SET ${col} = ? WHERE game_id = ?`).run(v, gameId);
       changed.push(k);
@@ -407,6 +452,98 @@ export function setMeta(gameId: string, input: MetaInput, opts: WriteOpts = {}):
     if (!onboarded && changed.length === 0) return { value: { onboarded, changed }, changed: false };
     appendHistory(db, gameId, at, { who, kind: 'meta-set', what: onboarded && changed.length === 0 ? 'Onboarded' : `Set ${changed.join(', ')}` });
     return { value: { onboarded, changed }, changed: true };
+  });
+}
+
+/* ------------------------------------------------------------ views (the agent) */
+
+export interface ViewInput {
+  /** An area id (`tech`) or a dimension id (`story.cast`; a renamed id means its new one). */
+  target: string;
+  /** The room at rest (an area target only), 1..`VIEW_ROOM_MAX` blocks. */
+  room?: ViewBlock[];
+  /** The hall when the room or decision is open, 1..`VIEW_HALL_MAX` blocks. */
+  hall?: ViewBlock[];
+  /** Delete the target's view (give it alone). */
+  clear?: boolean;
+  by?: string;
+}
+
+const AREA_LABEL = new Map(DEFAULT_DIMENSIONS.areas.map((a) => [a.id, a.label]));
+const ViewBlocksInput = StatusViewSchema.pick({ room: true, hall: true });
+
+/** The canonical target and whether it is an area. A retired or unknown target is refused. */
+function viewTargetOf(v: unknown): { target: string; area: boolean } {
+  if (typeof v !== 'string' || !v) return refuse('target is required: an area id (vision, play, story, systems, look, tech, ship, rights) or a dimension id');
+  if (AREA_LABEL.has(v)) return { target: v, area: true };
+  if (v in RETIRED_DIMENSIONS) return refuse(retiredReason(v));
+  const id = currentDimensionId(v);
+  if (id && isKnownDimension(id)) return { target: id, area: false };
+  return refuse(`unknown view target ${JSON.stringify(v)}: give an area id (${[...AREA_LABEL.keys()].join(', ')}) or a dimension id in DEFAULT_DIMENSIONS`);
+}
+
+/** Every `{ asset }` image ref in the blocks (images, steps, cards). */
+function assetRefsOf(blocks: readonly ViewBlock[]): string[] {
+  const out: string[] = [];
+  const take = (ref: unknown) => { if (ref && typeof ref === 'object' && 'asset' in ref) out.push(String((ref as { asset: string }).asset)); };
+  for (const b of blocks) {
+    if (b.type === 'images') b.items.forEach((i) => take(i.ref));
+    else if (b.type === 'steps') b.items.forEach((i) => take(i.image));
+    else if (b.type === 'cards') b.items.forEach((i) => take(i.image));
+  }
+  return out;
+}
+
+const blocksWord = (n: number) => `${n} block${n === 1 ? '' : 's'}`;
+
+/**
+ * Set (or clear) what a room and the hall show for one target. The view is replaced whole, never merged. Blocks are
+ * validated by the contract's schemas (a refusal carries the zod path and message); every `{ asset }` image must be an
+ * imported asset of this game. Writing the same view again changes nothing and appends no history.
+ */
+export interface ViewWriteResult { target: string; cleared: boolean; historyId?: number }
+
+export function setView(gameId: string, input: ViewInput, opts: WriteOpts = {}): WriteResult<ViewWriteResult> {
+  return run<ViewWriteResult>(gameId, opts, (db, at) => {
+    const { target, area } = viewTargetOf(input?.target);
+    const who = byOf(input.by);
+    const label = area ? (AREA_LABEL.get(target) as string) : labelOf(target);
+    const dimension = area ? undefined : target;
+    if (input.clear !== undefined && input.clear !== true) refuse('clear must be true when given');
+    if (input.clear) {
+      if (input.room !== undefined || input.hall !== undefined) refuse('give clear: true alone, or room / hall to set the view');
+      const r = db.prepare('DELETE FROM gs_views WHERE game_id = ? AND target = ?').run(gameId, target);
+      if (r.changes === 0) return { value: { target, cleared: false }, changed: false };
+      touchMeta(db, gameId, at);
+      const historyId = appendHistory(db, gameId, at, { who, kind: 'view-set', dimension, what: `View cleared: ${label}` });
+      return { value: { target, cleared: true, historyId }, changed: true };
+    }
+    if (input.room === undefined && input.hall === undefined) refuse('give room, hall or both (or clear: true)');
+    if (!area && input.room !== undefined) refuse(`${target} is a decision: a decision view has no room, only a hall (a room belongs to an area: ${target.split('.')[0]})`);
+    const parsed = runParse(ViewBlocksInput, { room: input.room, hall: input.hall });
+    if (!parsed.ok) return refuse(issuesText('', parsed.issues));
+    const { room, hall } = parsed.value;
+    const refs = [...new Set(assetRefsOf([...(room ?? []), ...(hall ?? [])]))];
+    if (refs.length) {
+      const known = new Set((db.prepare(`SELECT id FROM gs_assets WHERE game_id = ? AND id IN (${refs.map(() => '?').join(', ')})`)
+        .all(gameId, ...refs) as { id: string }[]).map((r) => r.id));
+      const unknown = refs.filter((r) => !known.has(r));
+      if (unknown.length) refuse(`unknown asset id${unknown.length === 1 ? '' : 's'} ${unknown.map((u) => JSON.stringify(u)).join(', ')}: import ${unknown.length === 1 ? 'it' : 'them'} with importAssets first, or use { path }`);
+    }
+    const roomJson = room ? JSON.stringify(room) : null;
+    const hallJson = hall ? JSON.stringify(hall) : null;
+    const old = db.prepare('SELECT room_json, hall_json, by FROM gs_views WHERE game_id = ? AND target = ?').get(gameId, target) as
+      { room_json: string | null; hall_json: string | null; by: string } | undefined;
+    if (old && old.room_json === roomJson && old.hall_json === hallJson && old.by === who) {
+      return { value: { target, cleared: false }, changed: false };
+    }
+    db.prepare(`INSERT INTO gs_views (game_id, target, room_json, hall_json, by, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(game_id, target) DO UPDATE SET room_json = excluded.room_json, hall_json = excluded.hall_json,
+        by = excluded.by, updated_at = excluded.updated_at`).run(gameId, target, roomJson, hallJson, who, at);
+    touchMeta(db, gameId, at);
+    const parts = [room ? `room ${blocksWord(room.length)}` : '', hall ? `hall ${blocksWord(hall.length)}` : ''].filter(Boolean).join(', ');
+    const historyId = appendHistory(db, gameId, at, { who, kind: 'view-set', dimension, what: `View set: ${label} (${parts})` });
+    return { value: { target, cleared: false, historyId }, changed: true };
   });
 }
 

@@ -15,15 +15,15 @@ import { type ToolDef, reqStr, optStr, obj, STR, BOOL, readOnly, writes, qs } fr
  * 1. **One validation door, and it is the app's.** Handlers check only what keeps a URL well-formed (the game id)
  *    and the closed enums an agent can get wrong before a round trip. Everything else is judged by the write
  *    route, and a refusal comes back as a tool error carrying the route's own message, word for word.
- * 2. **Bounded reads.** `poof_status_get` never dumps all 67 decisions with their history; it lists what needs
- *    work (asked, proposed, open) by id, and one decision in full only when asked for it.
+ * 2. **Bounded reads.** `poof_status_get` never dumps all 65 decisions with their history (or the views' blocks); it
+ *    lists what needs work (asked, proposed, open) by id, and one decision in full only when asked for it.
  * 3. **The agent acks; nothing acks for it.** An owner's click stays pending until `poof_inbox_ack` settles it.
  */
 
 // ── Mirrors (guarded by status.test.ts) ────────────────────────────────────────────────────────────────
 
 /** Mirrors `STATUS_WRITE_OPS` in the write route. */
-export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta'] as const;
+export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView'] as const;
 /** Mirrors `DECISION_ACTIONS` in `src/lib/game-status/writes.ts`. */
 export const DECISION_ACTIONS = ['ask', 'propose', 'confirm', 'change', 'lock', 'na', 'evidence', 'block', 'reopen'] as const;
 /** Mirrors `GAME_ID_PATTERN` (the `pof.game/1` slug rule). */
@@ -31,6 +31,12 @@ export const GAME_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
 /** Mirrors `DimensionId` in `@pof-std/contracts` (`<area>.<camelCaseKey>`). */
 export const DIMENSION_ID = /^[a-z][a-z0-9]{1,31}\.[a-z][A-Za-z0-9]{1,47}$/;
 export const ACK_STATES = ['applied', 'failed'] as const;
+/** The eight areas of `DEFAULT_DIMENSIONS` (`@pof-std/contracts` `dimensions.ts`), in display order. */
+export const AREA_IDS = ['vision', 'play', 'story', 'systems', 'look', 'tech', 'ship', 'rights'] as const;
+/** The block types of `ViewBlockSchema` (`@pof-std/contracts` `status.ts`) and the limits per view. */
+export const VIEW_BLOCK_TYPES = ['figure', 'text', 'facts', 'chips', 'steps', 'checklist', 'images', 'cards', 'bars', 'swatches'] as const;
+export const VIEW_ROOM_MAX = 3;
+export const VIEW_HALL_MAX = 12;
 
 export const statusPaths = {
   snapshot: (g: string) => `/api/games/${g}/status`,
@@ -69,7 +75,7 @@ function capped<T>(items: T[]): { items: T[]; more?: number } {
 
 // ── the bounded summary ──────────────────────────────────────────────────────────────────────────────────────
 
-/** Reduce a `pof.status-snapshot/3` to what an agent acts on. Tolerates a partial snapshot (never throws). */
+/** Reduce a `pof.status-snapshot/4` to what an agent acts on. Tolerates a partial snapshot (never throws). */
 export function summarizeSnapshot(snap: unknown): Rec {
   const s = isObj(snap) ? snap : {};
   const dims = isObj(s.dimensions) ? s.dimensions : {};
@@ -97,6 +103,10 @@ export function summarizeSnapshot(snap: unknown): Rec {
   const areas = arr(s.areas).filter(isObj).map((a) => ({ id: a.id, label: a.label, status: a.status, dimensions: a.dimensions, counts: a.counts }));
   const assets = isObj(s.assets) ? s.assets : undefined;
   const inbox = isObj(s.inbox) ? s.inbox : { pending: 0 };
+  // Which targets have a view (ids only, never the blocks), and which areas still show no room.
+  const views = isObj(s.views) ? s.views : {};
+  const viewTargets = Object.keys(views).sort();
+  const roomsMissing = areas.map((a) => String(a.id)).filter((id) => !(isObj(views[id]) && Array.isArray(views[id].room)));
   return {
     gameId: s.gameId,
     asOf: s.asOf,
@@ -111,6 +121,7 @@ export function summarizeSnapshot(snap: unknown): Rec {
     problems: { ...capped(blockers), ranking: s.ranking },
     inbox,
     ...(assets ? { assets: { total: assets.total } } : {}),
+    views: { targets: viewTargets, roomsMissing },
     note:
       (typeof inbox.pending === 'number' && inbox.pending > 0 ? `${inbox.pending} owner click(s) are pending: call poof_inbox first. ` : '')
       + 'Pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and history).',
@@ -218,7 +229,9 @@ You keep a game's project status in Poof: its design decisions, its open problem
 ## (a) Register the game
 1. Make sure the game's root folder has a \`pof.game.json\` (format \`pof.game/1\`): \`{ "format": "pof.game/1", "id": "<slug>", "title": "...", "framework": "<slug>", "engine": { "kind": "ue5|godot|web|story", "version": "..." }, "designDir"?: "<relative path>", "evidenceDir"?: "<relative path>" }\`. If it is missing, propose its full contents to the user and write it only after they agree.
 2. Register the folder with \`poof_game_register { root: "<absolute path>" }\`. Registering the same folder again is harmless.
-3. \`poof_status_get { gameId }\` answers "no project status yet" until your first write. \`poof_status_write { op: "setMeta", pitch?, genre?, engine?, phase?, launchAt? }\` onboards it.
+3. \`poof_status_get { gameId }\` answers "no project status yet" until your first write. \`poof_status_write { op: "setMeta", pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }\` onboards it.
+
+The status has eight areas: vision, play, story, systems, look, tech, ship, rights. Old ids still work and mean their new one (\`knowhow.tests\` is \`tech.tests\`, \`knowhow.playtest\` is \`play.playtest\`, \`knowhow.certification\` is \`ship.certification\`, every \`production.*\` is \`ship.*\`). \`knowhow.framework\` and \`knowhow.rules\` are gone: the framework pack and rules are your settings, not decisions.
 
 ## (b) Read before you write
 Read the game's docs and machine-readable files first. Prefer live and generated sources (a generated status file, evidence JSON, version pins, CI results) over narrative docs, which go stale. When two sources disagree, trust the newer generated one and record the disagreement as a problem (d).
@@ -262,6 +275,33 @@ After a pass, tell the user in a few lines what the Floor Plan now shows:
 - which question comes next.
 Point them to the Floor Plan to confirm, change, lock or answer. Their clicks reach you through the inbox.
 
+## Views: what the rooms and the hall show
+The Floor Plan draws each area as a room, and the centre hall shows the open room or decision. You fill them with typed blocks: \`{ op: "setView", target, room?, hall? }\`. \`target\` is an area id or a decision id. A room holds at most ${VIEW_ROOM_MAX} blocks and the hall at most ${VIEW_HALL_MAX}. A decision target has a hall only. Each write replaces the whole view; \`clear: true\` deletes it.
+
+During onboarding, write a room for every one of the eight areas, built from this game's own facts:
+- **tech**: a \`figure\` for the actual engine and version, and a \`checklist\` of what a production-ready project on that engine still needs, from what you know of the engine (\`source: "Godot knowledge"\`). Give each line its \`evidence\` and the \`problem\` id it waits on.
+- **look**: the actual providers and tools as \`cards\`, and real \`images\` from imported assets.
+- **story**: the story as a \`steps\` spine. **play**: the core loop as a \`steps\` cycle.
+- **ship**: the milestones. **rights**: provenance and licence \`facts\`. **vision** and **systems**: their key facts.
+Write a hall when an area has more to show (a story map, an art board, a checklist with evidence), and for a decision that deserves its own page: \`story.cast\` as \`cards\` with portraits and \`state: "missing"\` slots.
+
+The blocks, one example each:
+- \`{ type: "figure", value: "5/10", unit: "ready", label: "Shipping checklist" }\`
+- \`{ type: "text", text: "...", quote?: true }\`
+- \`{ type: "facts", rows: [{ label: "Engine", value: "Godot 4.4" }] }\`
+- \`{ type: "chips", items: [{ label: "Gamepad", state: "todo" }] }\`
+- \`{ type: "steps", shape: "cycle"|"spine", items: [{ label: "Act 1", state: "done", note?, image?, steps? }] }\`
+- \`{ type: "checklist", source, items: [{ label: "CI export", state: "missing", evidence?, problem? }] }\`
+- \`{ type: "images", items: [{ ref: { asset: "<id>" } | { path: "art/x.png" }, label?, tag: "in game" }] }\`
+- \`{ type: "cards", items: [{ name, role?, image?, tag?, lines?, state? }] }\`
+- \`{ type: "bars", unit?, items: [{ label, value, highlight? }] }\`
+- \`{ type: "swatches", items: [{ name: "Ink", color: "#1d1b2e", rule? }] }\`
+Item \`state\`: done, partial, todo, failing, decided, missing, info. Every block takes an optional \`title\`.
+
+Be honest. Tag an image \`"in game"\` only when it is in the build, otherwise \`"art target"\`. A real gap is \`state: "missing"\`, shown as a gap. Never invent a number: a figure or bar comes from a file, a count or a check. An \`{ asset }\` must be an imported asset id; a \`{ path }\` is relative to the game folder (.png .jpg .webp .gif).
+
+For the countdown in the hall, set \`{ op: "setMeta", launchAt, launchLabel: "Steam Next Fest", milestones: [{ label, date: "YYYY-MM-DD", done? }] }\` (1 to 8 milestones).
+
 ## Rules
 - Errors from a write come back word for word. Fix the call; do not retry it unchanged. A locked decision refuses every action but \`evidence\` (409).
 - Every write lands in the game's history: write only what you can cite.
@@ -271,6 +311,14 @@ Point them to the Floor Plan to confirm, change, lock or answer. Their clicks re
 
 const GAME_ID = { type: 'string', description: 'The game id: the `id` in the game folder\'s pof.game.json (a registered game, e.g. "my-game").' } as const;
 const DIMENSION = { type: 'string', description: 'A decision id, `<area>.<camelCaseKey>` (e.g. "vision.pitch"), as poof_status_get lists them.' } as const;
+
+/** A view's blocks: typed by `type`; the app validates every field (poof_status_guide lists each block's shape). */
+function VIEW_BLOCKS(max: number) {
+  return {
+    type: 'array', minItems: 1, maxItems: max,
+    items: { type: 'object', properties: { type: { type: 'string', enum: [...VIEW_BLOCK_TYPES] }, title: STR }, required: ['type'] },
+  };
+}
 
 const PROBLEM_ACTION = obj({
   who: STR,
@@ -313,6 +361,16 @@ const WRITE_FIELDS: Record<string, unknown> = {
   engine: STR,
   phase: STR,
   launchAt: { type: 'string', description: 'setMeta: an ISO instant.' },
+  launchLabel: { type: 'string', description: 'setMeta: what launchAt is ("Steam Next Fest", "Release"), 1..60 characters.' },
+  milestones: {
+    type: 'array', minItems: 1, maxItems: 8,
+    description: 'setMeta: the steps to launch; stored sorted by date.',
+    items: obj({ label: STR, date: { type: 'string', description: 'YYYY-MM-DD' }, done: BOOL }, ['label', 'date']),
+  },
+  target: { type: 'string', description: `setView: an area id (${AREA_IDS.join(', ')}) or a decision id ("story.cast").` },
+  room: { ...VIEW_BLOCKS(VIEW_ROOM_MAX), description: `setView: the room at rest (an area target only), 1..${VIEW_ROOM_MAX} blocks.` },
+  hall: { ...VIEW_BLOCKS(VIEW_HALL_MAX), description: `setView: the hall when the room or decision is open, 1..${VIEW_HALL_MAX} blocks.` },
+  clear: { type: 'boolean', description: 'setView: true deletes the target\'s view (give it alone).' },
 };
 
 // ── tools ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -322,7 +380,7 @@ export const STATUS_TOOLS: ToolDef[] = [
     name: 'poof_status_guide',
     annotations: readOnly('Poof status: guide'),
     description:
-      'The procedure for onboarding a game into Poof\'s project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, process the inbox every turn. Read it once before the first status write of a session.',
+      'The procedure for onboarding a game into Poof\'s project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, process the inbox every turn, and fill the Floor Plan\'s rooms and hall with views (the block catalogue). Read it once before the first status write of a session.',
     inputSchema: obj({}),
     example: { args: {}, note: 'Read-only; returns the guide text from this server.' },
     handler: async () => STATUS_GUIDE,
@@ -331,7 +389,7 @@ export const STATUS_TOOLS: ToolDef[] = [
     name: 'poof_status_get',
     annotations: readOnly('Poof status: read'),
     description:
-      'A bounded summary of a game\'s project status: readiness, the ten areas with counts, the dominant item, the decisions that are asked, proposed or open (by id), the ranked open problems and the pending inbox count. '
+      'A bounded summary of a game\'s project status: readiness, the eight areas with counts, the dominant item, the decisions that are asked, proposed or open (by id), the ranked open problems, the pending inbox count, and which view targets are set (and which areas still show no room). '
       + 'Never lists every decision in full; pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and its history). '
       + 'A game with nothing written yet answers an error "<id> has no project status yet".',
     inputSchema: obj({ gameId: GAME_ID, dimension: DIMENSION }, ['gameId']),
@@ -351,7 +409,8 @@ export const STATUS_TOOLS: ToolDef[] = [
       'One write to a game\'s project status (passes through to the app\'s write door; every write is recorded in the game\'s history). '
       + '`op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } '
       + `(action: ${DECISION_ACTIONS.join(', ')}); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; `
-      + 'fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; setMeta { pitch?, genre?, engine?, phase?, launchAt? }. '
+      + 'fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; '
+      + 'setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? }. '
       + 'A refusal comes back as an error with the app\'s message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.',
     inputSchema: obj({ gameId: GAME_ID, op: { type: 'string', enum: [...STATUS_WRITE_OPS], description: 'Which write.' }, ...WRITE_FIELDS }, ['gameId', 'op']),
     handler: async (args, pof) => {

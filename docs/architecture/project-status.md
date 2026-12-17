@@ -5,15 +5,17 @@ evidence behind them, its imported assets and an append-only history, all in PoF
 onboards a game into it and keeps it current; the Floor Plan page (WP3) shows it; the owner's clicks on that page land
 at once AND wait in an **inbox** the agent reads on the owner's next chat message (WP2: the MCP tools and the hook).
 
-This doc covers the data plane only: the wire contract, the store, the rules the snapshot computes, and the routes.
+This doc covers the data plane only: the wire contract, the store, the rules the snapshot computes, the routes, and
+the agent's tools. Floor Plan v2 (2026-12-17) added eight areas in place of ten, **views** (what each room and the
+centre hall show, written by the agent as typed blocks), the launch countdown in the meta, and an image route.
 
 ## Contract and owners
 
 | File | What it holds |
 |------|---------------|
-| `standard/packages/contracts/src/dimensions.ts` | `pof.dimensions/1`: the 10 areas and 67 decisions (`DEFAULT_DIMENSIONS`), `parseDimensions`, `extendDimensions` (a genre pack adds decisions; a duplicate id is refused), `orderedDimensions`, `DECISION_STATE_LABELS` |
-| `standard/packages/contracts/src/status.ts` | `pof.status-snapshot/3` (`StatusSnapshotSchema`, `parseStatusSnapshot`), the inbox item (`InboxItemSchema`, `parseInboxItem`), every wire enum, `PROBLEM_IMPACT`, `STATUS_RANKING_RULE`, `readinessPct` |
-| `src/lib/game-status/statusDb.ts` | the `gs_*` tables on the shared `getDb()` (`getStatusDb`, `ensureStatusTables`) |
+| `standard/packages/contracts/src/dimensions.ts` | `pof.dimensions/1`: the 8 areas and 65 decisions (`DEFAULT_DIMENSIONS`), `parseDimensions`, `extendDimensions` (a genre pack adds decisions; a duplicate id is refused), `orderedDimensions`, `DECISION_STATE_LABELS`, `DIMENSION_RENAMES`, `RETIRED_DIMENSIONS`, `currentDimensionId` |
+| `standard/packages/contracts/src/status.ts` | `pof.status-snapshot/4` (`StatusSnapshotSchema`, `parseStatusSnapshot`), the inbox item (`InboxItemSchema`, `parseInboxItem`), the views (`ViewBlockSchema`, `ViewItemStateSchema`, `ViewImageRefSchema`, `StatusViewSchema`, `ViewTargetSchema`, `VIEW_ROOM_MAX`, `VIEW_HALL_MAX`), `MilestoneSchema`, every wire enum, `PROBLEM_IMPACT`, `STATUS_RANKING_RULE`, `readinessPct` |
+| `src/lib/game-status/statusDb.ts` | the `gs_*` tables on the shared `getDb()` (`getStatusDb`, `ensureStatusTables`, which also runs the upgrades below) |
 | `src/lib/game-status/writes.ts` | every write: validated, one transaction each, a history line each |
 | `src/lib/game-status/snapshot.ts` | `buildSnapshot(gameId, now)` |
 | `src/lib/game-status/events.ts` | the per-game `status.changed` SSE registry |
@@ -25,15 +27,34 @@ Both contract modules are exported from `@pof-std/contracts` and browser-safe.
 
 | Table | Key | Holds |
 |-------|-----|-------|
-| `gs_meta` | `game_id` | pitch, genre, engine, phase, launch_at, onboarded_at, updated_at. **A game has a status once this row exists**; any write creates it. |
+| `gs_meta` | `game_id` | pitch, genre, engine, phase, launch_at, launch_label, milestones_json (sorted by date), onboarded_at, updated_at. **A game has a status once this row exists**; any write creates it. |
 | `gs_decisions` | `game_id, dimension` | state, answer, proposal, reason, source, decided_by, decided_at. A decision with no row is `open`. |
 | `gs_problems` | `game_id, id` | kind, dimension, severity, title, detail, cause, owner, action_json (`ProblemAction`), opened_at, status, fixed_at |
 | `gs_evidence` | (rows) | dimension, name, run_ref, checked, passed, at |
 | `gs_assets` | `game_id, id` | name, category, stage, licence, source, tool, model, path |
 | `gs_history` | autoincrement id | at, who, kind, dimension, from_val, to_val, what. **Append-only**: no code updates or deletes it, and two triggers make the database refuse it. |
 | `gs_inbox` | `id` (uuid) | game_id, created_at, kind, dimension, problem_id, payload_json, state, expires_at, settled_at, settled_note |
+| `gs_views` | `game_id, target` | room_json, hall_json (each a `ViewBlock[]`, or null), by, updated_at. `target` is an area id or a current dimension id. |
 
 All times are ISO-8601 UTC instants; the UI computes ages. Absent values are omitted keys in every wire shape.
+
+### Upgrading a store (the eight-area change)
+
+`ensureStatusTables` runs on every fresh handle and upgrades an existing database in place; each step is a no-op once
+applied, so a second open changes nothing:
+
+- `gs_meta.launch_label` and `gs_meta.milestones_json` are added with `ALTER TABLE ... ADD COLUMN` when
+  `PRAGMA table_info(gs_meta)` lacks them; `gs_views` is created if missing.
+- **Renames.** Ten areas became eight on 2026-12-17: Know-how and quality was folded into the areas it measures and
+  Production merged into Ship (`DIMENSION_RENAMES`: `knowhow.tests` -> `tech.tests`, `knowhow.playtest` ->
+  `play.playtest`, `knowhow.certification` -> `ship.certification`, `production.*` -> `ship.*`). In one transaction,
+  `gs_decisions` rows move to the new id (when a row already exists under the new id, it is kept and the old one is
+  deleted), and `gs_problems`, `gs_evidence` and `gs_inbox` have `dimension` rewritten to the current id.
+- **Retired.** `knowhow.framework` and `knowhow.rules` left the status (the framework pack and the know-how rules are
+  the agent's settings, not decisions). Their `gs_decisions` rows stay and are ignored; a problem, evidence line or
+  inbox item on one is re-homed to `RETIRED_DIMENSIONS[id]` (`tech.engine`, `tech.tests`).
+- `gs_history` is never touched (append-only; its triggers would abort the transaction). The snapshot maps each
+  line's `dimension` on read instead (below).
 
 ## Wire values
 
@@ -47,12 +68,18 @@ All times are ISO-8601 UTC instants; the UI computes ages. Absent values are omi
 | Inbox `kind` | `answer \| decide-for-me \| move` |
 | Inbox `state` | `pending \| applied \| expired \| failed` |
 | Area `status` | `na \| blocked \| attention \| asked \| done \| waiting \| partial` |
+| Area id | `vision \| play \| story \| systems \| look \| tech \| ship \| rights` |
+| View block `type` | `figure \| text \| facts \| chips \| steps \| checklist \| images \| cards \| bars \| swatches` |
+| View item `state` | `done \| partial \| todo \| failing \| decided \| missing \| info` |
 
 ## The writes
 
 The agent's door is `POST .../status/write` `{ op, ...input }`; every op appends history and publishes `status.changed`
 after the commit. A refusal is a `WriteResult` error with a status (400 malformed, 404 missing, 409 conflicts with the
-stored state, 500 the store failed) and changes nothing. A dimension outside `DEFAULT_DIMENSIONS` is refused.
+stored state, 500 the store failed) and changes nothing. A dimension outside `DEFAULT_DIMENSIONS` is refused. An old id
+means its new one (`currentDimensionId`), so `{ dimension: "production.budget" }` writes `ship.budget`; a retired id is
+refused with the reason it left (`knowhow.framework left the status on 2026-12-17: the framework pack and rules are
+the agent's settings now (...)`).
 
 | `op` | Input | Effect |
 |------|-------|--------|
@@ -61,7 +88,26 @@ stored state, 500 the store failed) and changes nothing. A dimension outside `DE
 | `fixProblem` | `{ id, note?, by? }` | open -> fixed |
 | `addEvidence` | `{ dimension, name, passed, runRef?, checked?, by? }` | records a check result without moving the decision |
 | `importAssets` | `{ assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path? }], by? }` | upsert by id; a re-import of the same records writes nothing (idempotent) |
-| `setMeta` | `{ pitch?, genre?, engine?, phase?, launchAt?, by? }` | sets the given fields; the first write onboards the game |
+| `setMeta` | `{ pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones?, by? }` | sets the given fields; the first write onboards the game. `launchLabel` is 1..60 characters ("Steam Next Fest"); `milestones` is 1..8 `{ label, date: YYYY-MM-DD, done? }`, stored sorted by date (the same set in another order is no change) |
+| `setView` | `{ target, room?, hall?, clear?, by? }` | sets what a room and the hall show (below); history kind `view-set` |
+
+### Views
+
+A view is what the agent wants the Floor Plan to draw for one **target**: an area id (its room at rest, and the hall
+when that room is open) or a dimension id (the hall when that decision is open, e.g. a cast sheet for `story.cast`).
+
+- `room` (area targets only; a dimension target with a room is refused) holds 1..`VIEW_ROOM_MAX` (3) blocks; `hall`
+  1..`VIEW_HALL_MAX` (12). Give `room`, `hall` or both; the view is **replaced whole**, never merged. `clear: true`
+  (alone) deletes it; clearing nothing is a no-op success.
+- Blocks are validated by the contract (`ViewBlockSchema`): a refusal carries the zod path and message word for word
+  (`room.0.value: Too big: ...`, `hall.0.items.0.color: must be #rrggbb`).
+- Images are `{ asset: <id> }` (an id in `gs_assets` for this game; unknown ids are refused, all named) or
+  `{ path: <relative> }` (the contract allows only a relative .png/.jpg/.webp/.gif path with no `..`). Poof serves
+  both through the image route below. A `{ path }` is not checked for existence at write time; the route 404s.
+- A renamed target means its new id; a retired or unknown one is refused. Writing the same view again (same blocks,
+  same `by`) changes nothing and appends no history.
+- History: `View set: Engine and tech (room 2 blocks, hall 5 blocks)` or `View cleared: ...`, with `dimension` set for a
+  decision target. Like every write, the first one onboards the game.
 
 ## The click -> inbox -> agent loop
 
@@ -97,9 +143,16 @@ stored state, 500 the store failed) and changes nothing. A dimension outside `DE
 - **Areas**, first match: `na` (nothing applies), `blocked`, `attention` (an open problem in the area), `asked`, `done`
   (nothing open, proposed or blocked), `waiting` (nothing settled), `partial`.
 - `history` is the newest 200 lines; `inbox` is `{ pending, oldestPendingAt? }`; `assets` is counted by stage and category.
+- **Ids** (`wireDimension`): every dimension read from the store (history lines, problems, evidence, inbox items) is
+  shown as its current id: a renamed id as its new one, a retired id as its home. History rows keep the id they were
+  written with; only the snapshot maps them, so every line stays a valid `DimensionId` of the set. A problem's `area`
+  comes from the current set.
+- `views`: one entry per `gs_views` row, keyed by target (`{}` when none). A row whose JSON no longer parses, or no
+  longer passes `StatusViewSchema`, or whose target left the set, is skipped, never fatal.
+- `meta.launchLabel` and `meta.milestones` (omitted if the stored JSON no longer parses).
 
-Deferred from the tested snapshot (v1 does not store them): team, milestones, palette, per-decision contents, activity,
-viewer, the scenario's tags/perspective/complexity/mentality/stores, the day counters, a blocker's root dimension.
+Deferred from the tested snapshot: team, palette, per-decision contents (they arrive as views), activity, viewer, the
+scenario's tags/perspective/complexity/mentality/stores, the day counters, a blocker's root dimension.
 
 ## Routes
 
@@ -112,8 +165,23 @@ viewer, the scenario's tags/perspective/complexity/mentality/stores, the day cou
 | POST | `/api/games/[gameId]/status/write` | `requireOperator`; the game resolves (`resolveGame`) | `{ op, ... }` as above |
 | GET | `/api/games/[gameId]/status/inbox?state=pending` | `requireOperator` | `{ items: InboxItem[] }`, oldest first |
 | POST | `/api/games/[gameId]/status/inbox/ack` | `requireOperator` | `{ id, state, note?, by? }` |
+| GET | `/api/games/[gameId]/files/image?asset=<id>` or `?path=<relative>` | - | one image from the game's folder (below) |
 
-All answer the `apiSuccess` / `apiError` envelope.
+All answer the `apiSuccess` / `apiError` envelope, except the image route's success, which is the image bytes.
+
+### The image route
+
+`GET /api/games/<id>/files/image?asset=<encodeURIComponent(id)>` or `?path=<encodeURIComponent(relative path)>`
+(exactly one). It is the only route that serves a game's files, and it serves images only:
+
+- the game must resolve (`resolveGame`) and have a root on disk (`gameRootFor`: the `POF_GAME_ROOT_<ID>` override, a
+  built-in's `engine.root`, or a registered game's folder); otherwise 404;
+- `asset` looks up `gs_assets` for this game and uses its `path`, else its id (an asset id is its repo-relative path);
+  an unknown asset is 404;
+- a `path` must be relative (absolute, drive-letter and UNC paths are 400); a `..` segment, a path that leaves the root
+  after `path.resolve`, or a file whose `realpath` (links followed) is outside the root's `realpath` is 400;
+- only `.png .jpg .jpeg .webp .gif`, at most 8 MB (else 400); a missing file is 404;
+- the bytes are streamed with the extension's `Content-Type` and `Cache-Control: private, max-age=300`.
 
 **Gate limit:** the page token is the Voice room's token (`@/lib/voice/gate` mints one shape for both), so a token
 minted for either page passes the other's gate. Both are owner pages behind the same browser-fetch check; the gate stops
@@ -122,21 +190,24 @@ the CLI and the agent's tools, not a local process that forges browser headers.
 ## Tests
 
 `src/__tests__/lib/game-status/` (writes: the one-transaction click with a forced failure, superseding, ack twice,
-expiry as a write, append-only history, validation; snapshot: two hand-built readiness/ranking cases; routes: envelope
-smoke tests) and `standard/packages/contracts/test/{dimensions,status}.test.ts`.
+expiry as a write, append-only history, validation; snapshot: two hand-built readiness/ranking cases; views: `setView`
+round trip, zod refusals, unknown assets, replace/clear, a corrupt row skipped, the meta countdown, renamed and retired
+ids; migration: a /3-era in-memory store upgraded on first open, idempotent; imageRoute: a temp game folder with
+`..`, absolute, link-escape, extension, size, unknown asset and unknown game refusals; routes: envelope smoke tests)
+and `standard/packages/contracts/test/{dimensions,status}.test.ts`.
 
 ## Agent side (WP2)
 
 The owner's own Claude Code session reaches the data plane through pof-mcp's `status` group
 (`tools/pof-mcp/src/tools/status.ts`). Every tool is a thin call to one route above; pof-mcp imports no app code.
-It mirrors `STATUS_WRITE_OPS`, `DECISION_ACTIONS` and `GAME_ID_PATTERN`, and `tools/pof-mcp/src/status.test.ts`
-fails when a mirror drifts from its source file.
+It mirrors `STATUS_WRITE_OPS`, `DECISION_ACTIONS`, `GAME_ID_PATTERN`, the eight area ids, the view block types and
+the view limits, and `tools/pof-mcp/src/status.test.ts` fails when a mirror drifts from its source file.
 
 | Tool | Route | What it adds |
 |---|---|---|
-| `poof_status_guide` | none | the onboarding and upkeep procedure, as instructions to the agent |
+| `poof_status_guide` | none | the onboarding and upkeep procedure, as instructions to the agent, including "Views: what the rooms and the hall show" (a room view for each of the eight areas from the game's own facts, the block catalogue, honest labels, the countdown) |
 | `poof_game_register {root}` | `POST /api/games` | registers the folder holding `pof.game.json` |
-| `poof_status_get {gameId, dimension?}` | `GET .../status` | a bounded summary: no decision map, no history, lists capped at 40 with the rest counted; `dimension` returns one decision in full |
+| `poof_status_get {gameId, dimension?}` | `GET .../status` | a bounded summary: no decision map, no history, no view blocks (only `views: { targets, roomsMissing }`), lists capped at 40 with the rest counted; `dimension` returns one decision in full |
 | `poof_status_write {gameId, op, ...}` | `POST .../status/write` | none: a passthrough; a refusal is the route's message word for word |
 | `poof_inbox {gameId}` | `GET .../status/inbox?state=pending` (+ the snapshot, for names) | each click phrased as `said` + `todo`; never acks |
 | `poof_inbox_ack {gameId, id, state, note}` | `POST .../status/inbox/ack` | `note` is required |

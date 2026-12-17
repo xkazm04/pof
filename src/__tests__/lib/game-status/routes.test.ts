@@ -56,7 +56,19 @@ describe('project status routes', () => {
     expect((await json(d)).data).toMatchObject({ dimension: 'ship.price', state: 'proposed' });
     const s = await json(await statusGET(req(''), ctx()));
     expect(s.success).toBe(true);
-    expect(s.data).toMatchObject({ format: 'pof.status-snapshot/3', gameId: GAME, meta: { pitch: 'A heist game in a riso city.' } });
+    expect(s.data).toMatchObject({ format: 'pof.status-snapshot/4', gameId: GAME, meta: { pitch: 'A heist game in a riso city.' } });
+  });
+
+  it('write: setView lands in the snapshot; a refused view answers 400 with the reason', async () => {
+    const room = [{ type: 'figure', value: 'Godot 4.7', label: 'Engine' }];
+    const ok = await writePOST(req('/write', { op: 'setView', target: 'tech', room }), ctx());
+    expect(ok.status).toBe(200);
+    expect((await json(ok)).data).toMatchObject({ target: 'tech', cleared: false });
+    const s = await json(await statusGET(req(''), ctx()));
+    expect((s.data?.views as Record<string, unknown>).tech).toMatchObject({ room, by: 'Claude Code' });
+    const bad = await writePOST(req('/write', { op: 'setView', target: 'story.cast', room }), ctx());
+    expect(bad.status).toBe(400);
+    expect((await json(bad)).error).toMatch(/a decision view has no room/);
   });
 
   it('the gate mints only for a browser, and an action needs the page token', async () => {

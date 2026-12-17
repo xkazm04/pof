@@ -7,8 +7,16 @@
  *
  * `gs_history` is append-only, and the database enforces it: two triggers abort any UPDATE or DELETE on it, so a
  * code path that tried would fail its whole transaction instead of rewriting the record.
+ *
+ * Upgrades run here, idempotently, on every fresh handle (each is a no-op once applied):
+ *  - `gs_meta.launch_label` / `gs_meta.milestones_json` are added when `PRAGMA table_info` lacks them;
+ *  - the eight-area rename (2026-12-17, `DIMENSION_RENAMES` / `RETIRED_DIMENSIONS`): decision rows move to the new
+ *    id (a row already under the new id wins and the old one is deleted); problems, evidence and inbox items are
+ *    rewritten to the current id (a retired id goes to its home). Rows for retired decisions stay in `gs_decisions`
+ *    and are ignored. `gs_history` is never touched: the snapshot maps its ids on read.
  */
 import type Database from 'better-sqlite3';
+import { DIMENSION_RENAMES, RETIRED_DIMENSIONS } from '@pof-std/contracts';
 import { getDb } from '@/lib/db';
 
 export function ensureStatusTables(db: Database.Database): void {
@@ -105,7 +113,55 @@ export function ensureStatusTables(db: Database.Database): void {
       settled_note TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_gs_inbox_game_state ON gs_inbox(game_id, state, created_at);
+    CREATE TABLE IF NOT EXISTS gs_views (
+      game_id TEXT NOT NULL,
+      target TEXT NOT NULL,
+      room_json TEXT,
+      hall_json TEXT,
+      by TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (game_id, target)
+    );
   `);
+  addMissingMetaColumns(db);
+  migrateDimensionIds(db);
+}
+
+function addMissingMetaColumns(db: Database.Database): void {
+  const cols = new Set((db.prepare('PRAGMA table_info(gs_meta)').all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has('launch_label')) db.exec('ALTER TABLE gs_meta ADD COLUMN launch_label TEXT');
+  if (!cols.has('milestones_json')) db.exec('ALTER TABLE gs_meta ADD COLUMN milestones_json TEXT');
+}
+
+/** Old id -> current id, for every rename and every retired decision (a retired id goes to its home). */
+const ID_MOVES: readonly (readonly [string, string])[] = [
+  ...Object.entries(DIMENSION_RENAMES),
+  ...Object.entries(RETIRED_DIMENSIONS),
+];
+
+/** The rename migration (module doc). One transaction; a second run finds nothing to move. */
+function migrateDimensionIds(db: Database.Database): void {
+  const olds = ID_MOVES.map(([o]) => o);
+  const marks = olds.map(() => '?').join(', ');
+  const pending = (db.prepare(`
+    SELECT (SELECT count(*) FROM gs_decisions WHERE dimension IN (${Object.keys(DIMENSION_RENAMES).map(() => '?').join(', ')}))
+         + (SELECT count(*) FROM gs_problems WHERE dimension IN (${marks}))
+         + (SELECT count(*) FROM gs_evidence WHERE dimension IN (${marks}))
+         + (SELECT count(*) FROM gs_inbox WHERE dimension IN (${marks})) AS n`)
+    .get(...Object.keys(DIMENSION_RENAMES), ...olds, ...olds, ...olds) as { n: number }).n;
+  if (pending === 0) return;
+  db.transaction(() => {
+    for (const [from, to] of Object.entries(DIMENSION_RENAMES)) {
+      // A row already under the new id is the newer truth: keep it, drop the old one.
+      db.prepare(`DELETE FROM gs_decisions WHERE dimension = ? AND game_id IN (SELECT game_id FROM gs_decisions WHERE dimension = ?)`).run(from, to);
+      db.prepare('UPDATE gs_decisions SET dimension = ? WHERE dimension = ?').run(to, from);
+    }
+    for (const [from, to] of ID_MOVES) {
+      for (const table of ['gs_problems', 'gs_evidence', 'gs_inbox']) {
+        db.prepare(`UPDATE ${table} SET dimension = ? WHERE dimension = ?`).run(to, from);
+      }
+    }
+  })();
 }
 
 // Keyed on the live handle (the audio-db-conn rule) so a swapped connection re-runs the DDL.
@@ -125,7 +181,7 @@ export function getStatusDb(): Database.Database {
 
 export interface MetaRow {
   game_id: string; pitch: string | null; genre: string | null; engine: string | null; phase: string | null;
-  launch_at: string | null; onboarded_at: string; updated_at: string;
+  launch_at: string | null; launch_label: string | null; milestones_json: string | null; onboarded_at: string; updated_at: string;
 }
 export interface DecisionRow {
   game_id: string; dimension: string; state: string; answer: string | null; proposal: string | null; reason: string | null;
@@ -149,4 +205,7 @@ export interface HistoryRow {
 export interface InboxRow {
   id: string; game_id: string; created_at: string; kind: string; dimension: string | null; problem_id: string | null;
   payload_json: string; state: string; expires_at: string; settled_at: string | null; settled_note: string | null;
+}
+export interface ViewRow {
+  game_id: string; target: string; room_json: string | null; hall_json: string | null; by: string; updated_at: string;
 }

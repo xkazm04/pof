@@ -34,9 +34,9 @@ describe('buildSnapshot', () => {
     must(writeDecision(g, { dimension: 'ship.rating', action: 'propose', proposal: 'PEGI 12' }, { now: T0 }));
 
     const s = buildSnapshot(g, T0)!;
-    // 67 decisions, 2 not needed -> 65 apply; settled 4 confirmed + 2 proven + 1 locked = 7; proven 2.
-    // pct = 100 x 9 / 130 = 6.92 -> 7.
-    expect(s.readiness).toEqual({ total: 65, settled: 7, proven: 2, pct: 7 });
+    // 65 decisions, 2 not needed -> 63 apply; settled 4 confirmed + 2 proven + 1 locked = 7; proven 2.
+    // pct = 100 x 9 / 126 = 7.14 -> 7.
+    expect(s.readiness).toEqual({ total: 63, settled: 7, proven: 2, pct: 7 });
     expect(parseStatusSnapshot(s)).toMatchObject({ ok: true });
     expect(s.meta).toMatchObject({ pitch: 'A keeper trades memories with the sea.', engine: 'Godot', phase: 'production', launchAt: '2027-04-16T00:00:00.000Z' });
     expect(s.dimensions['play.loop']).toMatchObject({ state: 'evidenced', provenance: { decidedBy: 'you', evidence: { name: 'Bot run', runRef: '#1', passed: true } } });
@@ -54,11 +54,11 @@ describe('buildSnapshot', () => {
     // No problem and nothing asked: the first open `ask` decision in display order.
     expect(s.dominant).toEqual({ kind: 'question', dimension: 'play.difficulty', title: 'Can the player fail, and what happens when they do?' });
 
-    // An open problem on a proven decision withdraws the proof (derived, not stored): proven 1 -> pct = 8 / 130 = 6.15 -> 6.
+    // An open problem on a proven decision withdraws the proof (derived, not stored): proven 1 -> pct = 800 / 126 = 6.35 -> 6.
     const p = must(openProblem(g, { kind: 'parry', dimension: 'play.loop', severity: 'attention', title: 'Loop stalls in act 2' }, { now: day(1) }));
-    expect(buildSnapshot(g, day(1))!.readiness).toEqual({ total: 65, settled: 7, proven: 1, pct: 6 });
+    expect(buildSnapshot(g, day(1))!.readiness).toEqual({ total: 63, settled: 7, proven: 1, pct: 6 });
     must(fixProblem(g, { id: p.id }, { now: day(2) }));
-    expect(buildSnapshot(g, day(2))!.readiness).toEqual({ total: 65, settled: 7, proven: 2, pct: 7 });
+    expect(buildSnapshot(g, day(2))!.readiness).toEqual({ total: 63, settled: 7, proven: 2, pct: 7 });
   });
 
   it('case B: ranking is blocked first, then impact by kind, then oldest first; rank 1 dominates', () => {

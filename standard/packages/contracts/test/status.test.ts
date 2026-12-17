@@ -3,6 +3,7 @@ import {
   STATUS_SNAPSHOT_FORMAT,
   parseInboxItem,
   parseStatusSnapshot,
+  StatusViewSchema,
   readinessPct,
   type ParseResult,
 } from '@pof-std/contracts';
@@ -37,10 +38,11 @@ const snapshot = (over: Record<string, unknown> = {}) => ({
   ranking: 'rule',
   inbox: { pending: 0 },
   assets: { total: 0, byStage: {}, byCategory: {} },
+  views: {},
   ...over,
 });
 
-describe('pof.status-snapshot/3', () => {
+describe('pof.status-snapshot/4', () => {
   it('a well-formed snapshot parses', () => {
     expect(pathsOf(parseStatusSnapshot(snapshot()))).toEqual([]);
   });
@@ -82,5 +84,57 @@ describe('readinessPct', () => {
     expect(readinessPct(6, 4, 8)).toBe(62); // 62.5 rounds half to even
     expect(readinessPct(200, 54, 200)).toBe(64); // 63.5 rounds half to even
     expect(readinessPct(0, 0, 0)).toBe(0);
+  });
+});
+
+describe('views', () => {
+  const view = (blocks: unknown[], where: 'room' | 'hall' = 'hall') => ({ [where]: blocks, by: 'Claude Code', updatedAt: T });
+  const ok = (v: unknown) => StatusViewSchema.safeParse(v).success;
+
+  it('a room and a hall made of every block type parse', () => {
+    const img = { path: 'art/rivet.png' };
+    expect(ok({
+      room: [{ type: 'figure', value: '5/10', unit: 'ready' }, { type: 'chips', items: [{ label: 'Godot 4.7.2', state: 'done' }] }],
+      hall: [
+        { type: 'text', text: 'A factory robot survives.', quote: true },
+        { type: 'facts', rows: [{ label: 'Scope', value: 'about 5 hours' }] },
+        { type: 'steps', shape: 'spine', items: [{ label: 'Quest 1', state: 'done', image: img, steps: [{ label: 'Dock 9' }] }, { label: 'Act 1', state: 'missing' }] },
+        { type: 'checklist', source: 'Godot knowledge pack', items: [{ label: 'Measured on a Steam Deck', state: 'todo', problem: 'deck' }] },
+        { type: 'images', items: [{ ref: { asset: 'characters/rivet.png' }, tag: 'in game' }] },
+        { type: 'cards', items: [{ name: 'Don Fax', role: 'hires him', state: 'missing', lines: ['Profile written'] }] },
+        { type: 'bars', unit: 'files', items: [{ label: 'impacts', value: 5, highlight: true }] },
+        { type: 'swatches', items: [{ name: 'Vermilion', color: '#e0482b', rule: 'accent' }] },
+      ],
+      by: 'Claude Code', updatedAt: T,
+    })).toBe(true);
+  });
+
+  it('refuses an unknown block, an empty view part, too many room blocks, and a bad colour', () => {
+    expect(ok(view([{ type: 'gauge', value: 3 }]))).toBe(false);
+    expect(ok(view([]))).toBe(false);
+    expect(ok(view([1, 2, 3, 4].map((n) => ({ type: 'figure', value: String(n) })), 'room'))).toBe(false);
+    expect(ok(view([{ type: 'swatches', items: [{ name: 'Red', color: 'red' }] }]))).toBe(false);
+  });
+
+  it('an image path stays inside the game folder and is an image', () => {
+    const img = (path: string) => ok(view([{ type: 'images', items: [{ ref: { path } }] }]));
+    expect(img('project/art/rivet.png')).toBe(true);
+    expect(img('../secrets/rivet.png')).toBe(false);
+    expect(img('art/../../x.png')).toBe(false);
+    expect(img('/etc/rivet.png')).toBe(false);
+    expect(img('C:/art/rivet.png')).toBe(false);
+    expect(img('art/notes.txt')).toBe(false);
+  });
+
+  it('the snapshot carries views keyed by area or dimension id', () => {
+    const views = { tech: view([{ type: 'figure', value: '5/10' }], 'room'), 'story.cast': view([{ type: 'text', text: 'Cast' }]) };
+    expect(pathsOf(parseStatusSnapshot(snapshot({ views })))).toEqual([]);
+    expect(pathsOf(parseStatusSnapshot(snapshot({ views: { 'Bad Target': views.tech } })))).not.toEqual([]);
+  });
+
+  it('meta takes a launch label and milestones as calendar dates', () => {
+    const meta = { onboardedAt: T, updatedAt: T, launchAt: T, launchLabel: 'Steam Next Fest', milestones: [{ label: 'Act 1 outline', date: '2027-01-31' }] };
+    expect(pathsOf(parseStatusSnapshot(snapshot({ meta })))).toEqual([]);
+    expect(pathsOf(parseStatusSnapshot(snapshot({ meta: { ...meta, milestones: [{ label: 'x', date: '31 Jan' }] } })))).not.toEqual([]);
   });
 });

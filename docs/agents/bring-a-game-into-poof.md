@@ -6,12 +6,13 @@ You are an LLM agent: Claude Code, Codex or similar. Your user has a game, and t
 
 Poof keeps the **project status** of a game, whatever its engine. The status has four parts:
 
-- **Design decisions:** 67 decisions in ten areas, each with a state, an answer and the file it came from.
+- **Design decisions:** 65 decisions in eight areas, each with a state, an answer and the file it came from.
 - **Problems:** each with a cause and whose move it is.
 - **Evidence and assets.**
 - **A history** that is never rewritten.
 
-The user sees the status as the **Floor Plan** page.
+The user sees the status as the **Floor Plan** page: a room per area, and a centre hall for the open room or decision.
+What each room shows is a **view** you write from the game's own facts.
 
 - **You write the status**, through Poof's MCP tools.
 - **The user mostly talks to you**, in chat.
@@ -80,6 +81,10 @@ Call `poof_status_guide`. It is the authoritative procedure. It covers:
 - processing the inbox every turn.
 
 Without the tools, read the same text from `tools/pof-mcp/src/tools/status.ts` (the guide string), and make each call over HTTP as in step 2.
+
+#### After drafting: fill the rooms and the countdown
+
+Once the decisions are drafted, write a room view for each of the eight areas with `poof_status_write { op: "setView", target: "<area>", room: [...] }`, built from the game's own facts (the actual engine and what it still needs, real images from imported assets, the story spine, the core loop). Then set the countdown: `{ op: "setMeta", launchAt, launchLabel, milestones }`. The guide's "Views" section has the block catalogue and the rules (honest labels, a real gap marked `missing`, no invented numbers).
 
 **A game that is already built into Poof** (`pof`, `gtai`) is still onboarded this way, under a new id of its own, for example `rtai-uprising`. Poof refuses the built-in ids for registration. The built-in wiring is older and has no project status.
 
