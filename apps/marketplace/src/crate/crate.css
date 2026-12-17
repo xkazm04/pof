@@ -77,7 +77,7 @@ html.calm :where(.crate) #track{height:1700vh}
 :where(.crate) .f2 h2 span+span{color:var(--paper)}
 :where(.crate) .f3{width:min(29vw,700px)}:where(.crate) .f5{width:min(31vw,720px)}
 :where(.crate) .f3 h2,:where(.crate) .f5 h2{-webkit-text-stroke:.07em var(--paper);paint-order:stroke fill}
-:where(.crate) .f3 h2,:where(.crate) .f3 h2 span{-webkit-text-stroke-width:.22em}/* a paper halo: the rope runs behind the title, and the title wins */
+:root:not(.tall) :where(.crate) .f3 h2,:root:not(.tall) :where(.crate) .f3 h2 span{-webkit-text-stroke-width:.22em}/* a paper halo: the rope runs behind the title, and the title wins. Not on tall (phone) layouts: there the title is paper on a black panel, and a paper stroke swells the letters into blobs */
 :where(.crate) .f3 h2 span+span,:where(.crate) .f5 h2 span+span{color:var(--red)}
 :where(.crate) .f3 .count,:where(.crate) .f5 .count,:where(.crate) .end .count{background:var(--paper);width:max-content;padding:.15em .7em .15em .15em;border:2.5px solid;transform:skew(-6deg)}
 :where(.crate) .f3 .count b,:where(.crate) .f5 .count b,:where(.crate) .end .count b{transform:none}
