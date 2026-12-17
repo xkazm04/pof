@@ -160,6 +160,13 @@ No art is base64 in code: the boundary test fails on any `data:image/...;base64,
   `node_modules/.bin` on `PATH`, so the scripts find the root's binaries.
 - A plain static server does not serve `out/404.html` for unknown paths unless configured; the
   `not-found` page is exported as `out/404.html` and `out/404/index.html`.
+- `POOF_MARKET_DIST_DIR=<dir>` gives a build or dev server its own directory (with `output: 'export'`
+  it replaces `out/`), so parallel builders do not collide. `.build-*/` is git-ignored and lint-ignored.
+  `next dev` with a custom directory appends `<dir>/types` entries to `tsconfig.json`: revert that
+  file after such a run.
+- Link prefetch is off in the shelf: Next 16.5's static export writes segment files as
+  `__next.a/b/__PAGE__.txt` while the client router requests `__next.a.b.__PAGE__.txt`, so every
+  prefetch 404s on a static host. A host rewrite or a post-build copy would let it come back.
 
 ## How the surface packages fit
 
@@ -175,6 +182,15 @@ route stubs:
   (phones under 760 px and no-WebGL2 devices go to `/what-poof-does/phone/`).
 - **INK** (`app/what-poof-does/phone/page.tsx`, `src/ink/**`, `public/art/ink/**` additions): Ink
   to Life with parity to the Crate's six chapters and facts, lazy images, an idle-stopping loop.
+
+The three meet in one place: `@m/shelf/agent/AgentDialog` (mounted once per page, no props) and
+`openAgent({ source?, expanded? })` from `@m/shelf/agent/openAgent`, which dispatches the window
+event `poof:open-agent`. Every "Take Poof to your agent" CTA opens it. The device split runs in
+both directions: the Crate sends phones (max-width 760 px) and devices without WebGL2 to
+`/what-poof-does/phone/` before any art loads, and Ink's "Desktop version" link carries `?stay=1`,
+which keeps a narrow screen on the Crate (a missing WebGL2 still redirects). Measured 2026-12-17:
+Crate first load 7.68 MB at 1920/1366 (prototype 9.48 MB), 16.7 ms median frame; Ink first-screen
+images 469 KB at 390x844 (prototype 1.83 MB); shelf image bytes equal to the prototype per route.
 
 ## Provenance
 

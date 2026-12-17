@@ -64,5 +64,40 @@ downsizing art is a change to the drawings and is left to `/perfect`.
 
 ## Deliberate changes (port, not redesign)
 
-- Route stubs only so far; the surfaces are ported by WP-SHELF, WP-CRATE and WP-INK, which add
-  their own entries here.
+- **SHELF** (`src/shelf/**`, 2026-12-17): rebuilt as typed server components + client islands.
+  - Every data string goes through React text, which closes the prototype's 13 escaping gaps.
+  - The prototype's CSS is ported as global sheets that load only on shelf routes (hex → tokens, `body[data-*]` →
+    `.shelf[data-*]`). Rules for the retired long-form "What Poof does" page are dropped.
+  - `.burst` has its `translate` in a separate rule, because the Next CSS minifier drops `translate` beside
+    `transform`.
+  - `#fffef6cc` → `color-mix(in srgb, var(--white) 80%, transparent)`.
+  - The stage switch is replaced by a "Preview · sample games" stamp on B/C.
+  - Link prefetch is off: Next 16.5's static export writes segment files under a different name than the router
+    requests, so every prefetch 404s.
+  - `/preview/browse/` keeps `?genre=` and `?view=` in the address, applied after first paint.
+  - The "83 subjects, 547 techniques" line reads from `FACTS`.
+- **CRATE** (`src/crate/**`, 2026-12-17): the five prototype scripts lifted to typed modules with unchanged
+  behaviour.
+  - Art is loaded from `artManifest.json` files instead of base64 bundles.
+  - The copy is server-rendered JSX, word for word.
+  - The device split is the first element of `<body>`, because an App Router page cannot write into `<head>`. The
+    client re-checks on mount for client-side navigation.
+  - The still-print fallback is not ported: boot failure or no WebGL2 → `/what-poof-does/phone/`.
+  - Scene state is per page instance: the prototype's key builder was not safe to run twice.
+  - CSS is scoped with `:where(.crate)`, keyframes are renamed, and the prototype's own font stacks are kept (`→`
+    is missing from Anton, and the shared stack's next/font fallback shifted the rail by 2 px).
+  - Shader colours come from the tokens (less than one 8-bit step of difference).
+  - Six claims that have no field in FACTS keep the prototype's status (listed in `copy.ts`).
+  - The prototype's own agent dialog is replaced by the shelf's `AgentDialog`.
+- **INK** (`src/ink/**`, 2026-12-17): Ink to Life ported, markup as served JSX, `ink.js` as typed runtime modules.
+  - The copy is verbatim except the `STATUS_LABEL` words and the numbers from `FACTS`.
+  - Scenes 9 (quest) and 10 (story decision) are added for parity with the Crate. Their drawings `scroll`,
+    `signpost`, `camera` and `keeper` were made with codex-draw on 2026-12-17 in Ink's house style.
+  - `poseOf()` maps 16 scenes onto the prototype's 14 keyframes.
+  - The `-t` files are 320 px resized copies for the chapter strip.
+  - CSS is scoped to `.ink`, with animation names prefixed `ink-`; `#10100f` → `--ink`, `#19180e` → `--dots-ink`.
+  - The rAF loop stops after 1.4 s idle, and the decorative CSS loops pause with it.
+  - Images below the first screen load lazily, so first-screen images at 390x844 drop from 1.83 MB to 469 KB.
+  - The prototype's setup dialog is replaced by the shelf's `AgentDialog`; its Setup choice no longer reaches the
+    prompt.
+  - "Desktop version" links to `/what-poof-does/?stay=1`.
