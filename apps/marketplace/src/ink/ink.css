@@ -28,7 +28,7 @@ html:has(.ink):has(dialog[open]) {
   --unit: min(1vw, 1.9svh);
   --gut: clamp(16px, 3.8svh, 64px);
   --i-body: clamp(15px, calc(1.36 * var(--unit)), 32px);
-  --i-small: clamp(12px, calc(0.9 * var(--unit)), 21px);
+  --i-small: clamp(13px, calc(0.9 * var(--unit)), 21px);
   --heavy: clamp(2px, calc(0.18 * var(--unit)), 5px);
   --spring: cubic-bezier(0.16, 0.88, 0.25, 1.18);
   --print: var(--title);
@@ -69,6 +69,8 @@ html:has(.ink):has(dialog[open]) {
   h1{font-size:clamp(16px,calc(var(--unit) * 1.25),28px);line-height:1.2;font-weight:700;display:flex;align-items:center;letter-spacing:-.04em}
   h1:before{content:'';display:block;width:2px;height:1.3em;background:currentColor;transform:skew(-13deg);margin:0 1.3em 0 1.05em}
   .actions{margin-left:auto;display:flex;align-items:center;gap:calc(2.15 * var(--unit))}
+  .shelf-link{font-size:clamp(13px,calc(1.03 * var(--unit)),20px);font-weight:700;text-decoration:underline;text-underline-offset:.25em;min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
+  .beat1 li i{font-style:normal;font-weight:700}
   #sound,#guide,#inspect{gap:.65em;min-height:44px}
   #sound{font-size:clamp(14px,calc(1.03 * var(--unit)),22px)}
   .wave{display:flex;gap:.17em;align-items:center;height:1.35em}
@@ -117,7 +119,7 @@ html:has(.ink):has(dialog[open]) {
   .copy article>*{pointer-events:auto}
   .meta{display:flex;gap:1em;align-items:center;margin-bottom:calc(var(--unit) * 1.4);font-size:var(--i-small);letter-spacing:.035em;text-transform:uppercase;font-weight:700}
   .index{display:flex;align-items:baseline;line-height:1;font-family:var(--print);font-weight:400;transform:skew(-7deg);letter-spacing:.005em;font-size:1.92em}
-  .index span{font-size:max(12px,.7em)}
+  .index span{font-size:max(13px,.7em)}
   .index i{font-style:normal;color:var(--red);font-size:1em;margin-inline:.27em;transform:skew(-8deg)}
   .rule{height:2px;background:currentColor;width:3em}
   .status{background:var(--ink);color:var(--paper);display:inline-flex;align-items:center;gap:.55em;font-size:var(--i-small);font-weight:700;line-height:1.1;letter-spacing:.065em;padding:.43em 1em .43em .9em;clip-path:polygon(.25em 0,100% 0,calc(100% - .25em) 100%,0 100%);text-transform:uppercase;white-space:nowrap}
@@ -187,7 +189,7 @@ html:has(.ink):has(dialog[open]) {
   #wheel{animation:ink-scroll 2s ease-in-out infinite}
   #guide:hover,#inspect:hover{color:var(--red)}
   #inspect{margin-left:auto;justify-content:flex-end;gap:.84em}
-  #inspect span{font-size:max(12px,.88em)}
+  #inspect span{font-size:max(13px,.88em)}
   #inspect svg{width:1.44em;aspect-ratio:1;transition:transform .25s}
   #inspect:hover svg{transform:scale(1.2)}
   #inspect,#guide,#sound{position:relative;isolation:isolate}
@@ -200,7 +202,7 @@ html:has(.ink):has(dialog[open]) {
   .x{position:absolute;top:14px;right:14px;z-index:5;height:44px;width:44px;border-width:2px}
   .details-copy{padding:clamp(23px,3.8vw,60px);font-size:clamp(16px,1.25vw,21px)}
   dialog h2{margin:.35em 0 .36em;transform:skew(-6deg);font-size:clamp(44px,6.1vw,86px);line-height:1.04}
-  dialog .status{font-size:clamp(12px,.9vw,15px)}
+  dialog .status{font-size:clamp(13px,.9vw,15px)}
   dialog p{line-height:1.45}
   dialog .action{font-size:1em}
   #details{width:min(90vw,1600px)}
@@ -275,7 +277,7 @@ html:has(.ink):has(dialog[open]) {
   .brief{margin-top:calc(2.7 * var(--unit));width:max-content;max-width:100%;position:relative;font-size:1.1em}
   .brief:before{content:"";position:absolute;left:9%;bottom:calc(100% - 1px);width:1em;height:1.05em;background:var(--ink);clip-path:polygon(0 100%,0 0,100% 100%)}
   .brief+ul{margin-top:1.15em}
-  .mix-print{display:flex;align-items:center;gap:.45em;font-weight:700;font-size:clamp(12px,calc(1.13 * var(--unit)),24px);margin-top:1.04em}
+  .mix-print{display:flex;align-items:center;gap:.45em;font-weight:700;font-size:clamp(13px,calc(1.13 * var(--unit)),24px);margin-top:1.04em}
   .mix-print span{padding:.32em .74em;background:var(--ink);color:var(--paper);transform:skew(-6deg)}
   .mix-print i{color:var(--red);font:400 1.73em/1 var(--print)}
   .mix-sound{color:var(--yellow)!important}
@@ -311,7 +313,7 @@ html:has(.ink):has(dialog[open]) {
   .machine,.screen,.case,.jacket,.level,.spine{position:absolute}
   .machine{width:100%;aspect-ratio:1.5;container-type:inline-size}
   .screen{inset:11.4% 19.8% 46% 19.8%;background:var(--paper);overflow:hidden}
-  .webbar{display:flex;align-items:center;gap:.47em;font-size:max(12px,2.1cqw);line-height:1.25;font-weight:700;padding:.32em .45em}
+  .webbar{display:flex;align-items:center;gap:.47em;font-size:max(13px,2.1cqw);line-height:1.25;font-weight:700;padding:.32em .45em}
   .webbar i{display:block;width:.68em;aspect-ratio:1;border-radius:50%;background:var(--ink)}
   .webbar i:first-child{background:var(--red)}
   .level{inset:13% 0 0;overflow:hidden;border-top:2px solid}
@@ -333,7 +335,7 @@ html:has(.ink):has(dialog[open]) {
   .level :is(.dragon,.phoenix) img{width:61%;left:44%;top:-6%;animation:ink-hovering 3s ease-in-out infinite alternate}
   .level .rider{width:28%;left:10%;bottom:7%;animation:ink-hop 2.8s ease-in-out infinite}
   .floor{position:absolute;bottom:0;height:7%;width:100%;background:var(--ink);border-top:2px solid var(--paper)}
-  .lives{position:absolute;left:2%;top:3%;font-size:max(12px,3.3cqw);color:var(--red);line-height:1;-webkit-text-stroke:.12cqw black}
+  .lives{position:absolute;left:2%;top:3%;font-size:max(13px,3.3cqw);color:var(--red);line-height:1;-webkit-text-stroke:.12cqw black}
   .case{width:55%;height:94%;top:3%;left:22.5%;transform:perspective(1040px) rotateY(-21deg) rotateZ(-5deg);transform-style:preserve-3d;container-type:inline-size;box-shadow:2px 6px 0 var(--ink)}
   .jacket{inset:0;border:.95cqw solid black;overflow:hidden;background:var(--red);box-shadow:inset 0 0 0 2cqw var(--paper)}
   .jacket .sky{inset:0 0 16%;background:repeating-conic-gradient(from 29deg at 32% 45%,black 0deg,transparent 1deg 9deg),var(--yellow)}
@@ -344,7 +346,7 @@ html:has(.ink):has(dialog[open]) {
   .spine:after{content:'';position:absolute;bottom:5%;left:0;right:0;height:9%;border-block:1.9cqw solid var(--red)}
   .game-title{font:400 27cqw/.94 var(--print);letter-spacing:-.04em;position:absolute;bottom:7.5%;left:9%;text-transform:uppercase;color:white;transform:skew(-9deg) rotate(-8deg);paint-order:stroke fill;-webkit-text-stroke:3cqw black;text-shadow:0 2cqw black}
   .game-title em{color:var(--yellow);font-style:normal}
-  .jacket b{position:absolute;left:4%;bottom:1%;font-weight:700;font-size:max(12px,4.7cqw);text-transform:uppercase;letter-spacing:.05em}
+  .jacket b{position:absolute;left:4%;bottom:1%;font-weight:700;font-size:max(13px,4.7cqw);text-transform:uppercase;letter-spacing:.05em}
 
   /* Lettering and controls stay outside the moving layers. */
   .desk{position:absolute;top:48.6%;left:var(--center);width:var(--stage);aspect-ratio:5/4;transform:translate(-50%,-50%);pointer-events:none;user-select:none;container-type:inline-size}
@@ -391,7 +393,7 @@ html:has(.ink):has(dialog[open]) {
   .proof .passed{width:26%;position:absolute;right:-5%;top:-5%;display:none}
   .proof[aria-pressed=true] .passed{display:block;animation:ink-make .34s var(--spring)}
   .fineprint{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);white-space:nowrap;color:var(--paper);background:var(--ink);padding:.38em .75em}
-  .availability{font-size:clamp(12px,1.81cqw,24px)}
+  .availability{font-size:clamp(13px,1.81cqw,24px)}
   .voice{display:flex;gap:3.1%;align-items:center;justify-content:center}
   .voice i{display:block;width:4%;background:currentColor}
   .tracks .ribbon{left:31%;top:15%;rotate:-4deg}
@@ -497,12 +499,12 @@ html:has(.ink):has(dialog[open]) {
   @media(min-aspect-ratio:1.001) and (max-width:1070px){
     .copy .meta{gap:.5em}
     .copy .meta .rule{display:none}
-    .meta .chapter{font-size:12px;letter-spacing:0}
-    .meta .status{font-size:12px;letter-spacing:0;padding:.48em .58em}
+    .meta .chapter{font-size:13px;letter-spacing:0}
+    .meta .status{font-size:13px;letter-spacing:0;padding:.48em .58em}
     .index{font-size:1.53em}
-    .tabs button{padding-inline:.46em;min-height:36px;font-size:12px}
+    .tabs button{padding-inline:.46em;min-height:36px;font-size:13px}
     .tabs{gap:.34em}
-    .scene{font-size:clamp(12px,2.7cqw,15px)}
+    .scene{font-size:clamp(13px,2.7cqw,15px)}
     .frames .thumb{height:min(5.15vw,49px)}
     footer{gap:2vw}
     nav{gap:1.5vw}
@@ -515,7 +517,7 @@ html:has(.ink):has(dialog[open]) {
     #sound-text,footer #guide span{display:none}
     .meta .chapter{max-width:9em;white-space:normal;line-height:1.05}
     .copy .meta{gap:.6em}
-    &{--i-body:clamp(12px,1.62vw,14px);--i-edge:3.3vw}
+    &{--i-body:clamp(14px,1.62vw,15px);--i-edge:3.3vw}
     .copy{width:40vw}
     .tabs button{padding-inline:.26em}
     .options{gap:.4em}
@@ -525,7 +527,7 @@ html:has(.ink):has(dialog[open]) {
     .casting{padding:.51em .82em .56em .44em}
   }
   @media(min-aspect-ratio:1.001) and (max-height:600px){
-    &{--i-body:clamp(12px,2.58svh,15px);--display:min(7vw,10svh);--gut:2.4svh;--heavy:2px;--stage:min(52vw,90svh)}
+    &{--i-body:clamp(14px,2.58svh,15px);--display:min(7vw,10svh);--gut:2.4svh;--heavy:2px;--stage:min(52vw,90svh)}
     header{min-height:30px}
     .actions .action{padding:.5em .9em;min-height:32px;font-size:13px}
     #sound{min-height:32px}
@@ -536,7 +538,7 @@ html:has(.ink):has(dialog[open]) {
     .copy{top:48.6%}
     .copy ul{margin-top:3svh}
     li+li,.beat1 li+li{margin-top:.25em}
-    .copy .beat1 li{line-height:1.16;font-size:max(12px,.94em)}
+    .copy .beat1 li{line-height:1.16;font-size:max(14px,.94em)}
     .beat1 li b{font-size:1em;display:inline;margin-right:.45em}
     .copy .beat1 h2{margin-bottom:.4em}
     .ask{margin-top:1em}
@@ -544,7 +546,7 @@ html:has(.ink):has(dialog[open]) {
     .tabs{margin-top:2.45svh}
     footer #guide, footer #inspect{min-height:34px}
     footer .frames .thumb{height:9svh}
-    .desk .scene{font-size:clamp(12px,2.58cqw,14px)}
+    .desk .scene{font-size:clamp(13px,2.58cqw,14px)}
     .scene .ribbon{font-size:clamp(14px,3.8cqw,21px)}
     .portrait{width:5.8em}
     .casting{padding:.52em .77em .61em .46em}
@@ -557,11 +559,11 @@ html:has(.ink):has(dialog[open]) {
     .copy li{line-height:1.17}
     .copy .meta{margin-bottom:1.5svh}
     .copy article .tabs{margin-top:2.2svh}
-    .copy article .tabs button{min-height:29px;font-size:12px}
+    .copy article .tabs button{min-height:29px;font-size:13px}
     .copy .brief{margin-top:3svh;padding-block:.46em}
   }
   @media(max-aspect-ratio: 1/1){
-    &{--unit:min(1vw,.59svh);--i-edge:5.8vw;--i-body:clamp(15px,min(3.83vw,1.99svh),23px);--gut:max(14px,2.1svh);--display:min(15.7vw,8.75svh);--heavy:2.5px;--i-small:clamp(12px,1.53svh,17px)}
+    &{--unit:min(1vw,.59svh);--i-edge:5.8vw;--i-body:clamp(15px,min(3.83vw,1.99svh),23px);--gut:max(14px,2.1svh);--display:min(15.7vw,8.75svh);--heavy:2.5px;--i-small:clamp(13px,1.53svh,17px)}
     header{top:max(var(--gut),env(safe-area-inset-top));height:5.1svh}
     .home{width:min(24vw,11.8svh);min-width:80px}
     h1{font-size:clamp(15px,min(4.5vw,2.15svh),24px)}
@@ -574,7 +576,7 @@ html:has(.ink):has(dialog[open]) {
 
     /* 16 scenes at the prototype's phone distance per scene (980svh for 14) */
     &{height:1115svh}
-    &{--center:50%;--stage:min(91vw,48svh);--heavy:2px;--i-edge:5.1vw;--display:min(13.45vw,6.6svh);--i-body:clamp(14px,min(3.92vw,1.91svh),23px);--i-small:clamp(12px,1.42svh,17px)}
+    &{--center:50%;--stage:min(91vw,48svh);--heavy:2px;--i-edge:5.1vw;--display:min(13.45vw,6.6svh);--i-body:clamp(14px,min(3.92vw,1.91svh),23px);--i-small:clamp(13px,1.42svh,17px)}
     .artwork{mask-image:linear-gradient(transparent 5%,black 12%,black 44%,transparent 51%)}
     .plate{width:min(106vw,55svh);left:50%;top:28.6%}
     .desk{top:28.6%}
@@ -609,7 +611,7 @@ html:has(.ink):has(dialog[open]) {
     .tabs{gap:.5em;margin-top:1.45svh;font-size:clamp(13px,1.62svh,18px)}
     .tabs button{padding:.6em .62em;min-height:38px}
     .tabs button:after{content:'';position:absolute;inset:-4px 0}
-    .scene{font-size:clamp(12px,3.2cqw,21px)}
+    .scene{font-size:clamp(13px,3.2cqw,21px)}
     .scene button:focus-visible{outline-offset:1px}
     .scene .ribbon{font-size:clamp(15px,4.7cqw,29px)}
     .choose{top:88%;font-size:clamp(14px,min(4.1vw,1.97svh),23px)}
@@ -628,15 +630,15 @@ html:has(.ink):has(dialog[open]) {
     .tracks-row button{width:45%;padding-left:9%}
     .tracks-row button:before{left:7%}
     .module{width:26.3%;height:25%}
-    .module b{font-size:max(12px,1em)}
+    .module b{font-size:max(13px,1em)}
     .module>i{font-size:1em}
     .callout{width:97%;font-size:max(13px,1em);padding:.6em 2.45em .65em .87em}
     .callout h3{margin-bottom:.18em}
     .detail-art{right:72%}
     .callout .detail-art~h3,.callout .detail-art~p{margin-left:35%}
     .result{left:62%;top:88%}
-    .shipment{left:80%;top:91%;font-size:clamp(12px,3cqw,20px)}
-    .branch b{font-size:max(12px,1em)}
+    .shipment{left:80%;top:91%;font-size:clamp(13px,3cqw,20px)}
+    .branch b{font-size:max(13px,1em)}
     .tree{width:95%;left:2.5%}
     #look{left:3%;top:9%;bottom:52%}
     footer{bottom:max(calc(3.45svh + 6px),env(safe-area-inset-bottom));left:var(--i-edge);right:var(--i-edge);justify-content:center}
@@ -644,16 +646,16 @@ html:has(.ink):has(dialog[open]) {
     nav .circle{width:clamp(36px,10.4vw,48px)}
     .frames{gap:.9vw;width:calc(100% - min(26vw,116px))}
     .frames .thumb{height:min(5.6svh,12vw);width:100%;aspect-ratio:auto;min-height:36px}
-    .thumb span{font-size:12px;padding:.16em .28em}
+    .thumb span{font-size:13px;padding:.16em .28em}
     .thumb:nth-child(5) img{scale:1;translate:0 12%}
     .tiny-game{inset:18% 12.5% 36% 17.5%}
     .thumb img{scale:1.23;translate:0 10%}
-    #guide{position:absolute;top:calc(100% + .68em);min-height:0;font-size:12px;line-height:1.2;letter-spacing:.035em;height:2.55svh}
+    #guide{position:absolute;top:calc(100% + .68em);min-height:0;font-size:13px;line-height:1.2;letter-spacing:.035em;height:2.55svh}
     #guide svg{height:1.28em}
     #guide svg:first-child{display:none}
     #guide:not(.finished) #gesture{display:block;width:1em;height:1em;animation:ink-flick 2s infinite ease-out}
-    #inspect{position:absolute;bottom:calc(100% + 1.1em);right:0;font-size:12px;min-height:0}
-    #inspect span{font-size:12px;letter-spacing:.02em}
+    #inspect{position:absolute;bottom:calc(100% + 1.1em);right:0;font-size:13px;min-height:0}
+    #inspect span{font-size:13px;letter-spacing:.02em}
     #inspect svg{flex:none;width:1.24em}
     #inspect:before{inset:-.5em}
     .lightbox{display:block}
@@ -663,8 +665,8 @@ html:has(.ink):has(dialog[open]) {
     .details-copy h2{margin-block:.35em}
     .magnification{bottom:10px;left:10px}
     .x{top:10px;right:10px}
-    dialog .status{font-size:12px}
-    dialog .meta{font-size:12px}
+    dialog .status{font-size:13px}
+    dialog .meta{font-size:13px}
   }
   @media(max-aspect-ratio:1) and (min-aspect-ratio:.6){
     &{--i-edge:8vw;--stage:47svh}
@@ -674,7 +676,7 @@ html:has(.ink):has(dialog[open]) {
   }
   @media(max-aspect-ratio:1) and (max-height:760px){
     .copy .meta{margin-bottom:1.42svh}
-    .copy .beat1 li{font-size:13px}
+    .copy .beat1 li{font-size:14px}
     .copy .tabs{font-size:13px;margin-top:1.2svh;gap:.45em}
     .tabs button{min-height:34px;padding:.51em .56em}
     .copy li{line-height:1.19}
@@ -692,7 +694,7 @@ html:has(.ink):has(dialog[open]) {
     .meta .chapter{white-space:normal}
     .scene .proof b{font-size:13px}
     .tracks-row button .voice{width:18%}
-    .unpack button{font-size:12px}
+    .unpack button{font-size:13px}
     .scene.choose{font-size:14px}
     .options button{font-size:13px}
     .portrait{width:20vw}
@@ -702,10 +704,10 @@ html:has(.ink):has(dialog[open]) {
     #inspect{gap:.4em}
   }
   @media(max-aspect-ratio:1) and (max-height:670px){
-    &{--i-body:13px;--stage:min(90vw,48svh)}
+    &{--i-body:14px;--stage:min(90vw,48svh)}
     .copy .meta{margin-bottom:1.22svh}
     .copy .index{font-size:1.4em}
-    .copy .beat1 li{font-size:12px}
+    .copy .beat1 li{font-size:14px}
     .copy .beat1 li+li{margin-top:.25em}
     .copy .beat1 h2,.copy .beat12 h2,.copy .beat11 h2{font-size:5.4svh}
     .copy .tabs button{min-height:30px;padding:.4em}
@@ -713,7 +715,7 @@ html:has(.ink):has(dialog[open]) {
     .call{padding-block:.23em}
     #inspect{bottom:calc(100% + .7em)}
     #inspect span{position:static;white-space:nowrap}
-    footer #inspect,footer #guide{position:absolute;bottom:auto;top:calc(100% + 6px);right:0;font-size:12px;line-height:1;height:2.55svh;min-height:15px;justify-content:flex-end}
+    footer #inspect,footer #guide{position:absolute;bottom:auto;top:calc(100% + 6px);right:0;font-size:13px;line-height:1;height:2.55svh;min-height:15px;justify-content:flex-end}
     footer #guide{left:0;right:auto;justify-content:flex-start}
     footer #inspect:before{display:none}
     .tracks .ribbon{top:14%;left:44%;rotate:-2deg}
@@ -729,14 +731,14 @@ html:has(.ink):has(dialog[open]) {
     .callout{line-height:1.16;padding:.4em 2em .45em .55em}
     .tree{top:-3%}
     .branch b{padding:.25em .42em}
-    .meta .chapter{font-size:12px}
+    .meta .chapter{font-size:13px}
     .unpack button{padding:.43em}
-    .scene .proof b{font-size:12px}
+    .scene .proof b{font-size:13px}
     .tracks-row button .voice{display:none}
     .tracks-row button{padding-left:11%}
     .scene .ribbon{font-size:14px}
     .fineprint{bottom:-2%}
-    .callout{font-size:12px}
+    .callout{font-size:13px}
     .take{font-size:13px}
     .home{min-width:70px}
     .circle,#sound{width:36px;height:36px}
@@ -744,17 +746,17 @@ html:has(.ink):has(dialog[open]) {
     h1{font-size:14px}
   }
   @media(max-aspect-ratio:1){
-    .mix-print{margin-top:1.23svh;font-size:clamp(12px,1.58svh,17px)}
+    .mix-print{margin-top:1.23svh;font-size:clamp(13px,1.58svh,17px)}
     .mix-print span{padding:.22em .55em}
     .shipment span{padding:.78em}
     .shipment b{font-size:1.62em}
     .beat1 li b{font-family:var(--print);font-weight:400;text-transform:uppercase;letter-spacing:.015em}
   }
   @media(max-aspect-ratio:1) and (max-height:765px){
-    footer #inspect,footer #guide{position:absolute;bottom:auto;top:calc(100% + 6px);right:0;font-size:12px;line-height:1;height:2.55svh;min-height:15px;justify-content:flex-end}
+    footer #inspect,footer #guide{position:absolute;bottom:auto;top:calc(100% + 6px);right:0;font-size:13px;line-height:1;height:2.55svh;min-height:15px;justify-content:flex-end}
     footer #guide{left:0;right:auto;justify-content:flex-start}
     footer #inspect:before{display:none}
-    .mix-print{font-size:12px}
+    .mix-print{font-size:13px}
     .copy :is(.beat12,.beat11) .tabs{display:inline-flex;vertical-align:middle}
     .copy :is(.beat12,.beat11) .take{margin-right:.76em;vertical-align:middle}
     .copy :is(.beat12,.beat11) .take svg{display:none}
@@ -772,15 +774,15 @@ html:has(.ink):has(dialog[open]) {
     #guide{display:none}
     .copy .meta .chapter{max-width:7.6em}
     .copy .meta{gap:.42em}
-    .copy .meta .status{font-size:12px;padding:.37em .47em}
+    .copy .meta .status{font-size:13px;padding:.37em .47em}
     .copy .meta .status b{display:none}
-    .copy article .tabs button{padding-inline:.34em;font-size:12px}
+    .copy article .tabs button{padding-inline:.34em;font-size:13px}
     .thumb{aspect-ratio:1.35}
-    .options button{font-size:12px;padding-inline:.34em}
+    .options button{font-size:13px;padding-inline:.34em}
     .casting{padding:.44em .56em .44em .28em}
     .portrait{width:5.25em}
     .module{width:26%}
-    .module b{font-size:12px;letter-spacing:-.05em}
+    .module b{font-size:13px;letter-spacing:-.05em}
     .tracks-row .voice{display:none}
     .tracks-row button{width:41%}
   }
@@ -799,10 +801,10 @@ html:has(.ink):has(dialog[open]) {
     .copy .take,.copy article .tabs button{min-height:26px;padding-block:.32em}
     .call{margin-top:.27em;padding-block:.2em}
     .scene .ribbon,.tracks-row button b{font-size:13px}
-    .proof b{font-size:12px}
+    .proof b{font-size:13px}
     .choose{top:80%}
-    .unpack button{font-size:12px;padding:.42em}
-    .callout{font-size:12px;width:94%;line-height:1.12;padding:.5em 2em .5em .7em}
+    .unpack button{font-size:13px;padding:.42em}
+    .callout{font-size:13px;width:94%;line-height:1.12;padding:.5em 2em .5em .7em}
   }
   @media(prefers-reduced-motion:reduce){
     &,*,:before,:after{animation:none!important;transition:none!important}
