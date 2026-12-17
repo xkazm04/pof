@@ -28368,6 +28368,27 @@
         "at": "2026-12-17T22:17:24.627889+00:00",
         "reason": "reviewer (sonnet): The anchor (useGameDesignDoc.ts:115) is a single apiFetch call and doesn't show that no sessions are tracked. useActivityFeedBridge.ts, one of the nine files, subscribes to cli.task.completed and nav.module.evicted and records CLI session completion and teardown in the activity feed. That contradict"
       }
+    },
+    "37390a41-d9e6-4037-94d6-8e7df1256a55/mesh-finishing-for-engine-readiness": {
+      "context": "animation-combos-metrics",
+      "subject": "mesh-finishing-for-engine-readiness",
+      "bundle": "game-production",
+      "state": "unknown",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:25:27.496Z",
+      "techniques": [
+        {
+          "technique": "rig-preset-and-bone-remap-binding",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_animation/metrics/index.tsx:25 This is only the unit label for a skeleton bone-count reading; no binding or remap is done in this context."
+        }
+      ],
+      "withdrawn": {
+        "worker": "4904e83b-7e0e-47c6-8adc-d7917f9a0cca",
+        "state": "not-applicable",
+        "at": "2026-12-17T22:25:49.996640+00:00",
+        "reason": "reviewer (sonnet): The anchor at AnimTabContent.tsx:56 is only the CombosMontagesTabContent function declaration, which doesn't show that mesh finishing is absent; the supporting 'no mesh work' claim rests on a grep for unwrap/bake/decimat/retopo, which are the wrong terms for engine-readiness finishing (LODs, collisi"
+      }
     }
   }
 }
