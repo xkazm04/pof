@@ -30,7 +30,7 @@ export const MOVES: readonly Move[] = [
   {
     img: 'loop',
     title: 'Direct the build',
-    body: 'Agents plan, build and verify in a loop. You say what is good. Simulators and craft judges check the rest.',
+    body: 'Agents plan, build and verify in a loop. You say what is good. Simulators and automatic quality checks cover the rest.',
     to: 'what-poof-does',
     label: 'What Poof does',
   },
@@ -58,7 +58,7 @@ export const SCENE_ROWS: Readonly<Record<'story' | 'action', { readonly makes: r
     makes: [
       ['today', 'Key art and character sheets, the whole cast on model'],
       ['today', 'A casting sheet per character, then voice lines'],
-      ['today', 'Provenance recorded for every asset'],
+      ['today', 'A record of where every asset came from'],
     ],
     ships: [
       ['build', 'Characters may answer back while it is played, with an authored fallback'],
@@ -69,7 +69,7 @@ export const SCENE_ROWS: Readonly<Record<'story' | 'action', { readonly makes: r
     makes: [
       ['today', 'Key art, icons and texture sets in one look'],
       ['today', 'Music and sound from the media studio'],
-      ['today', 'Provenance recorded for every asset'],
+      ['today', 'A record of where every asset came from'],
     ],
     ships: [
       ['build', 'Plays in a browser tab, nothing to install'],
@@ -111,7 +111,7 @@ export const RUNTIME_SHORT: Readonly<Record<AiMode, string>> = {
 /** The store's reader: the same, long form. */
 export const RUNTIME_LONG: Readonly<Record<AiMode, string>> = {
   none: 'Everything is authored. No model or key needed.',
-  player: 'Bring your own model provider and key. A broker frame on a separate origin holds it; the game frame never sees it.',
+  player: 'Bring your own model provider and key. A separate small program on its own web address holds the key, so the game itself never sees it.',
   developer: 'The maker runs the model as a service.',
   device: 'Uses a model running on your own device.',
 };

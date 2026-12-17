@@ -19,7 +19,7 @@ export function Cover({ frameworks, panels }: { frameworks: readonly [ShelfFrame
             <Waves />
           </div>
           <p>
-            You direct. Your AI agents build. <strong>Poof</strong> is the open-source game studio that runs on your own machine.
+            You direct. Your AI agents build. <strong>Poof</strong> is a game studio that runs on your own machine, with the AI agents you already use.
           </p>
         </div>
         <div className="frame">
@@ -27,7 +27,7 @@ export function Cover({ frameworks, panels }: { frameworks: readonly [ShelfFrame
         </div>
         <div className="folio">
           <span>
-            <Icon name="star" size={15} /> Studio key art
+            <Icon name="star" size={15} /> Illustration
           </span>
           <strong>
             <Icon name="pointer" size={19} /> Pick a panel to open its genres
@@ -65,7 +65,7 @@ export function Cover({ frameworks, panels }: { frameworks: readonly [ShelfFrame
             </li>
           ))}
         </ol>
-        <p className="fine-print">Stage A of a prototype. Poof is not published yet, so nothing here installs anything.</p>
+        <p className="fine-print">This page is a preview of Poof. Poof is not published yet, so nothing here installs anything.</p>
       </section>
     </>
   );

@@ -241,7 +241,7 @@ export function DobScene({ act, onAdult }: { act: LayerActions; onAdult: () => v
           width={800}
           height={450}
         />
-        <span className="stamp">Studio key art</span>
+        <span className="stamp">Illustration</span>
       </div>
       <div className="layer-inner">
         <div className="eyebrow">

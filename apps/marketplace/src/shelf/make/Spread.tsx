@@ -58,7 +58,7 @@ export function Spread({ index, framework, other, genres }: { index: 0 | 1; fram
         <span>
           <Icon name="star" size={15} /> Stylised gameplay art
         </span>
-        <strong>Starting points, not shipped genre packs</strong>
+        <strong>Starting points to begin from, not finished games</strong>
         <a className="backlink as-btn" href="/what-poof-does/">
           What Poof does <Icon name="right" />
         </a>

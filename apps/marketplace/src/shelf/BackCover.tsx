@@ -1,7 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- static export (images.unoptimized); art is pre-sized by scripts/import-art.mjs */
 // The back cover that closes every long page (prototype main.js `backCover`).
 import Link from 'next/link';
-import { POOF_REPO_URL } from '@m/content/facts';
 import { shelfArtSet } from './data';
 import type { Stage } from './types';
 
@@ -20,15 +19,15 @@ export function BackCover({ stage }: { stage: Stage }) {
             What Poof does
           </a>
           <button type="button" data-act="real:0">
-            In development
+            See a game in development
           </button>
           <button type="button" data-act="agent">
             Start with an agent
           </button>
         </div>
         <p className="bc-fine">
-          A prototype. Every game shown is a sample with stylised gameplay art, and nothing installs. Poof has no public address yet: <code>{POOF_REPO_URL}</code>{' '}
-          stands in for it.
+          A preview. Every game shown is a sample with stylised gameplay art, and nothing installs. Poof has no public download address yet, so
+          the instructions you can save from this page carry a placeholder where that address will go.
         </p>
       </div>
     </footer>

@@ -158,7 +158,9 @@ export function AgentDialog() {
     let expand = false;
     if (i !== 2) {
       download(AGENTS[i].file, content);
-      text = i ? 'Put AGENTS.md in your project folder.' : 'Put SKILL.md in a folder named poof.';
+      text = i
+        ? 'Put AGENTS.md in your game’s project folder, the folder Codex works in.'
+        : 'Put SKILL.md in a folder named poof, inside your skills folder (.claude/skills/ in your project).';
     } else {
       const copied = await copyText(content, button.parentElement ?? document.body, button);
       text = copied ? 'Prompt copied. Paste it into your agent.' : 'Select and copy the prompt below.';
@@ -193,11 +195,14 @@ export function AgentDialog() {
             <div className={styles.desk}>
               <div className={styles.helper}>
                 <img src="/art/shelf/agent.webp" alt="Studio assistant key art" />
-                <span className={styles.stamp}>Studio key art</span>
+                <span className={styles.stamp}>Illustration</span>
               </div>
               <div className={styles.copy}>
                 <h2>Start with an agent</h2>
-                <p>Poof isn’t published yet. Save the instructions for later. Nothing installs in this preview.</p>
+                <p>
+                  An agent is your AI coding agent (such as Claude Code or OpenAI Codex), the assistant that builds the game on your computer. Poof isn’t published
+                  yet: save the instructions for later. Nothing installs in this preview.
+                </p>
                 {label && (
                   <div className={styles.direction}>
                     <Icon name="star" />
@@ -217,7 +222,7 @@ export function AgentDialog() {
                       }}
                     >
                       <strong>{a.name}</strong>
-                      <span>{a.file}</span>
+                      <span>{i === 2 ? a.action : `${a.action} · ${a.file}`}</span>
                       <Icon name={a.icon} size={22} />
                     </button>
                   ))}

@@ -6,11 +6,11 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: 'Poof · the open-source game studio on your own machine',
+    default: 'Poof · the game studio on your own machine',
     template: '%s · Poof',
   },
   description:
-    'You direct. Your AI agents build. Poof is the open-source game studio that runs on your own machine. A preview: Poof is not published yet.',
+    'You direct. Your AI agents build. Poof is a game studio that runs on your own machine. A preview: Poof is not published yet.',
   icons: { icon: '/art/poof.svg' },
 };
 

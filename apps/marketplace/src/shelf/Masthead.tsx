@@ -35,16 +35,16 @@ export function Masthead({ stage, home }: { stage: Stage; home: boolean }) {
               What Poof does
             </a>
             <button type="button" className="making" data-act="real:0">
-              In development
+              A game in development
             </button>
           </nav>
           {create ? (
             <button type="button" className="nav-cta" data-act="agent">
-              Start with an agent <Icon name="external" size={20} />
+              Start with an agent <Icon name="right" size={20} />
             </button>
           ) : (
             <Link prefetch={false}className="nav-cta as-btn" href="/" data-turn="stage">
-              Make a game <Icon name="external" size={20} />
+              Make a game <Icon name="right" size={20} />
             </Link>
           )}
           {!create && <span className="stamp now preview-mark">Preview · sample games</span>}

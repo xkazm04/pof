@@ -22,7 +22,7 @@ export interface AgentFile {
 export const AGENTS: readonly [AgentFile, AgentFile, AgentFile] = [
   { name: 'Claude Code', file: 'SKILL.md', action: 'Download skill', icon: 'download' },
   { name: 'OpenAI Codex', file: 'AGENTS.md', action: 'Download instructions', icon: 'download' },
-  { name: 'Any agent', file: 'Copy prompt', action: 'Copy to clipboard', icon: 'copy' },
+  { name: 'Any agent', file: 'Copy prompt', action: 'Copy the prompt', icon: 'copy' },
 ];
 
 const HEADS = ['# Poof studio skill', '# Poof project instructions', 'Help me start a game with Poof.'] as const;
