@@ -4,3 +4,5 @@ out/
 next-env.d.ts
 *.tsbuildinfo
 node_modules/
+# per-builder build dirs (POOF_MARKET_DIST_DIR)
+.build-*/

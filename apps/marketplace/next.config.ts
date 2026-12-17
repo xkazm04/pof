@@ -15,6 +15,10 @@ const nextConfig: NextConfig = {
   // The image optimizer needs a server; art is pre-sized by scripts/import-art.mjs instead.
   images: { unoptimized: true },
   turbopack: { root: repoRoot },
+  // Parallel builders (and dev servers) in this one app folder would collide in .next/ and out/.
+  // POOF_MARKET_DIST_DIR gives each its own directory (e.g. .build-shelf); with output 'export' it
+  // replaces out/ as well. Unset = the defaults.
+  ...(process.env.POOF_MARKET_DIST_DIR ? { distDir: process.env.POOF_MARKET_DIST_DIR } : {}),
 };
 
 export default nextConfig;
