@@ -171,9 +171,30 @@ No art is base64 in code: the boundary test fails on any `data:image/...;base64,
   it replaces `out/`), so parallel builders do not collide. `.build-*/` is git-ignored and lint-ignored.
   `next dev` with a custom directory appends `<dir>/types` entries to `tsconfig.json`: revert that
   file after such a run.
-- Link prefetch is off in the shelf: Next 16.5's static export writes segment files as
-  `__next.a/b/__PAGE__.txt` while the client router requests `__next.a.b.__PAGE__.txt`, so every
-  prefetch 404s on a static host. A host rewrite or a post-build copy would let it come back.
+- Prefetch (round 2 of /perfect, 2026-12-17): Next 16.5's static export writes segment files as
+  `__next.a/b/__PAGE__.txt` while the client router requests `__next.a.b.__PAGE__.txt`.
+  `npm run build` runs `scripts/flatten-segments.mjs` after `next build`, which copies each nested
+  segment file to the dotted name (idempotent, honours `POOF_MARKET_DIST_DIR`); a crawl shows 0 404s.
+  Shelf links prefetch **on intent only**: every shelf link is `src/shelf/runtime/ShelfLink.tsx`
+  (`next/link` with `prefetch={false}` plus `router.prefetch` on pointer-enter, focus or touch-start),
+  and a test forbids `next/link` elsewhere in the shelf. Viewport prefetch was tried and dropped: it
+  pulled the linked pages' artwork on every load (home 1118 -> 1793 KB first-screen images at 1366).
+  A turn that has not committed after 300 ms shows a quiet "Opening the next page…" cue
+  (`runtime/waitCue.ts`); the 3 s `COMMIT_WAIT_MS` cap is unchanged. Measured at 400 kbps / 400 ms RTT:
+  ~1.1 s turn without prefetch, ~130 ms after a hover. A click while the prefetch is still in flight
+  can be slower (1.6 s measured once): check on a real slow phone.
+- Looping demo drawings in the shelf (the story walk) pause while off-screen: `runtime/restingLoops.ts`
+  marks each `.demo` `data-seen` through an IntersectionObserver (mounted in `ShelfRuntime`) and
+  `genres.css` pauses its animations under `data-seen="0"`; the walker moves by transform, not `cx`/`cy`.
+- Reading floors across the whole app: body at least 14 px, labels, chips, stamps and status marks at
+  least 13 px (shelf `--small` clamps at 13 px; `test/shelf-css-floors.test.ts`, `test/ink-type-floors.test.ts`).
+  At 369 px and below the masthead nav tightens letter spacing and drops its decorative dot to keep a gap
+  (a 320 px screen on `/preview/featured/` still touches).
+- First-timer words are shared across the three surfaces: agents named "your AI coding agent (such as
+  Claude Code or OpenAI Codex)", pricing "free, on your computer, your own AI subscription or key", no
+  "open-source" claim in the present tense (the release is planned), no literal `POOF_REPO_URL` outside
+  the copyable agent prompt; guarded by `test/shelf-copy-words.test.ts`, `test/ink-copy-words.test.ts`
+  and `test/crate-copy-words.test.ts`.
 
 ## How the surface packages fit
 

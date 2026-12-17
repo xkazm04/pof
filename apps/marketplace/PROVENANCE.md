@@ -72,8 +72,9 @@ downsizing art is a change to the drawings and is left to `/perfect`.
     `transform`.
   - `#fffef6cc` → `color-mix(in srgb, var(--white) 80%, transparent)`.
   - The stage switch is replaced by a "Preview · sample games" stamp on B/C.
-  - Link prefetch is off: Next 16.5's static export writes segment files under a different name than the router
-    requests, so every prefetch 404s.
+  - Link prefetch was off at the port (Next 16.5's static export writes segment files under a different name than
+    the router requests, so every prefetch 404'd); /perfect round 2 brought it back on intent only, with a
+    post-build copy of the segment files (see docs/architecture/marketplace.md).
   - `/preview/browse/` keeps `?genre=` and `?view=` in the address, applied after first paint.
   - The "83 subjects, 547 techniques" line reads from `FACTS`.
 - **CRATE** (`src/crate/**`, 2026-12-17): the five prototype scripts lifted to typed modules with unchanged
