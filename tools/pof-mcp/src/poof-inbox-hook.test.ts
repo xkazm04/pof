@@ -118,6 +118,7 @@ test('pending items: lists them, tells the agent to process and ack, sends the o
     assert.match(ctx, /made 2 click\(s\) on the Floor Plan for game "demo"/);
     assert.match(ctx, /call poof_inbox \{ gameId: "demo" \}/);
     assert.match(ctx, /poof_inbox_ack/);
+    assert.ok(ctx.includes(`Without the poof_* tools, use HTTP: GET ${s.origin}/api/games/demo/status/inbox?state=pending, then POST ${s.origin}/api/games/demo/status/inbox/ack`), 'names the HTTP fallback at the real origin');
     assert.match(ctx, /never acks/);
     assert.match(ctx, /- id ib-1 · answer on decision vision\.pitch · Answered: Neon heists/);
     assert.match(ctx, /- id ib-2 · decide-for-me on problem p-build · Asked Claude Code to decide/);

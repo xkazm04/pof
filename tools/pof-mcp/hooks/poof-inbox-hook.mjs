@@ -72,13 +72,16 @@ function describe(item) {
 }
 
 /** The context text for a list of pending items (empty string when there are none). */
-export function contextFor(gameId, items) {
+export function contextFor(gameId, items, origin = DEFAULT_ORIGIN) {
   if (!items.length) return '';
+  const base = `${origin}/api/games/${gameId}/status/inbox`;
   const head =
     `Poof: the owner made ${items.length} click(s) on the Floor Plan for game "${gameId}" that you have not processed yet. `
     + `Before anything else this turn, call poof_inbox { gameId: "${gameId}" } to read what each click asks of you, `
     + 'bring the dependent decisions, problems and files into line, then settle each one with '
-    + `poof_inbox_ack { gameId: "${gameId}", id, state: "applied" | "failed", note }. This hook never acks anything.`;
+    + `poof_inbox_ack { gameId: "${gameId}", id, state: "applied" | "failed", note }. `
+    + `Without the poof_* tools, use HTTP: GET ${base}?state=pending, then POST ${base}/ack with JSON { id, state, note }. `
+    + 'This hook never acks anything.';
   const lines = [head, 'Pending clicks, oldest first:'];
   let len = head.length;
   const shown = items.slice(0, MAX_ITEMS);
@@ -119,7 +122,7 @@ export async function runHook(input, env = process.env, fetchImpl = globalThis.f
     return `Poof is not reachable at ${origin} (${why}), so the owner's Floor Plan clicks for "${gameId}" were not checked this turn; call poof_inbox { gameId: "${gameId}" } once Poof is running.`;
   }
   const items = Array.isArray(json.data && json.data.items) ? json.data.items.filter((i) => i && typeof i === 'object') : [];
-  return contextFor(gameId, items);
+  return contextFor(gameId, items, origin);
 }
 
 function readStdin(timeoutMs = 1000) {

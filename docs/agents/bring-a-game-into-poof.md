@@ -25,29 +25,48 @@ The user sees the status as the **Floor Plan** page.
 curl -s http://127.0.0.1:3001/api/games
 ```
 
-A JSON answer with `"success":true` means it is up. Otherwise start it from the Poof checkout, in the background:
+A JSON answer with `"success":true` means it is up.
+
+Otherwise **ask the user to start it in a terminal of their own**, and wait for them to say it is up:
 
 ```
+cd <poof>
 npm run dev -- -p 3001
 ```
 
+Do not start it from your own session, not even in the background. A server your session started stops when the session ends, or when the tool's time limit runs out; the Floor Plan then goes dark between the user's messages. A headless session may also wait on it until that limit, which can be hours.
+
 **Port 3001 is the convention.** Plain `npm run dev` takes port 3000, where other tools often live. The first page load compiles for up to a minute.
 
-If `node_modules` is missing, run `npm install` first.
+If `node_modules` is missing, the user runs `npm install` first.
 
 ### 2. Connect Poof's tools to this session
 
 Poof's MCP server is `tools/pof-mcp`. If `tools/pof-mcp/dist/index.js` is missing, build it first: `npm install && npm run build` in that folder.
 
-Register it from the **game's** folder. The default scope is local to this project, so nothing is committed:
+Register it with the game's folder as the **current directory**. The default scope (`local`) records the server for the folder the command runs in, and only that folder, in the user's private Claude config; nothing is committed. Run from anywhere else, it connects the wrong folder:
 
 ```
+cd <the game folder this session runs in>
 claude mcp add pof-mcp -e POF_APP_ORIGIN=http://127.0.0.1:3001 -e POF_MCP_TOOL_GROUPS=status -- node "<poof>/tools/pof-mcp/dist/index.js"
+claude mcp get pof-mcp
 ```
 
-The tools (`poof_*`) appear in the **next** session or turn. Tell the user that, and continue when they reply.
+`claude mcp get` shows the folder it was recorded for. Check that it is this session's folder.
 
-Without MCP, the same operations exist over HTTP. See `docs/architecture/project-status.md`.
+The tools (`poof_*`) appear only in the **next session** started in that folder; a resumed or continuing session may not see them. Tell the user that.
+
+**Until the tools appear, use HTTP.** Every tool has a route on the same origin; see `docs/architecture/project-status.md`:
+
+| Tool | HTTP |
+|---|---|
+| `poof_game_register` | `POST /api/games` `{ "root": "<game folder>" }` |
+| `poof_status_get` | `GET /api/games/<id>/status` |
+| `poof_status_write` | `POST /api/games/<id>/status/write` |
+| `poof_inbox` | `GET /api/games/<id>/status/inbox?state=pending` |
+| `poof_inbox_ack` | `POST /api/games/<id>/status/inbox/ack` `{ "id", "state": "applied" \| "failed", "note" }` |
+
+Do not wait for the tools before continuing.
 
 ### 3. Read the procedure and follow it
 
@@ -60,11 +79,28 @@ Call `poof_status_guide`. It is the authoritative procedure. It covers:
 - asking the user, one question at a time, about what no file answers;
 - processing the inbox every turn.
 
+Without the tools, read the same text from `tools/pof-mcp/src/tools/status.ts` (the guide string), and make each call over HTTP as in step 2.
+
 **A game that is already built into Poof** (`pof`, `gtai`) is still onboarded this way, under a new id of its own, for example `rtai-uprising`. Poof refuses the built-in ids for registration. The built-in wiring is older and has no project status.
+
+#### A new id changes which evidence files Poof accepts
+
+The game's own check results (gate, lint and test JSON in its evidence folder) name the game id they belong to. Poof's evidence readers reject a file whose `gameId` is not the id it is reading for. So after a built-in game is registered under a new id, its existing evidence files still say the old id, and the new entry shows no current results.
+
+Do not edit those files by hand, and do not change the game's evidence writer on your own. Raise one problem on `tech.evidence` with the user's move and two choices:
+
+- **Use the new id:** you change the writer to stamp the new id and re-run it. The built-in page stops receiving results.
+- **Keep the old id:** results stay on the built-in page, and you record a summary of each as evidence on the new entry.
+
+A game registered for the first time has no such files, so this applies only to re-registering.
 
 ### 4. Offer the inbox hook (only with the user's consent)
 
-The hook adds the user's pending Floor Plan clicks to their next message, so they never have to repeat a click in chat. To install it, see `tools/pof-mcp/hooks/README.md`: one entry in the game repo's `.claude/settings.local.json`.
+The hook adds the user's pending Floor Plan clicks to their next message, so they never have to repeat a click in chat. It goes in the game folder's `.claude/settings.local.json`, which is personal and not committed. The snippet is in `tools/pof-mcp/hooks/README.md`.
+
+**Show the user the snippet and let them save it**, with the absolute path to their Poof checkout filled in. Claude Code does not let you write its settings files without a permission prompt, and a headless session refuses outright. If they prefer, try the write once so they can approve the prompt. Do not work around a refusal.
+
+Until the hook's text reaches you, which may not happen before the user's next session, check the inbox yourself at the start of each turn.
 
 ### 5. Show the user their Floor Plan
 

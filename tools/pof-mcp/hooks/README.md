@@ -13,10 +13,13 @@ gives up after 1.5 s. It never acks anything itself.
 |---|---|
 | No `pof.game.json` above the session's folder and no `POOF_GAME_ID` | nothing |
 | No pending clicks | nothing |
-| Pending clicks | the clicks (id, kind, decision or problem, what changed) and the instruction to process and ack them |
+| Pending clicks | the clicks (id, kind, decision or problem, what changed) and the instruction to process and ack them, with the HTTP routes to use when the `poof_*` tools are not connected |
 | Poof not running, or it refused the read | one line saying the inbox was not checked this turn |
 
 ### Install it in your game repo (only with the owner's consent)
+
+Claude Code does not let an agent write its own settings files without a permission prompt, and a headless session
+refuses outright. So the agent shows the owner the snippet below and the owner saves it, or approves the prompt.
 
 Add this to the game repo's `.claude/settings.local.json`. That file holds personal settings and is not meant to be
 committed; use `.claude/settings.json` instead to share the hook with the team. Replace the path with where your Poof checkout
