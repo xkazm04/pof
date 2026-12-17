@@ -28035,8 +28035,12 @@
           "revision": 4,
           "changedAt": "2026-10-16",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 2
+          "state": "not-applicable",
+          "priorNotApplicable": 2,
+          "evidence": "src/lib/visual-gen/tripo-runner.ts:4 The runners orchestrate generation jobs (REST upload/poll/download and local Python spawns) and store job state; nothing submits draws or holds a frame. A grep of src/lib/visual-gen for drawcall, frustum, render thread, frame budget and requestAnimationFrame found nothing.",
+          "evaluatedAt": "2026-12-17",
+          "evaluatedAgainst": "sha256-b2:c500c3d488c46c84",
+          "evaluatedRevision": 5
         },
         {
           "subject": "agent-runtime-assembly",
@@ -29138,8 +29142,12 @@
           "revision": 4,
           "changedAt": "2026-10-16",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 2
+          "state": "not-applicable",
+          "priorNotApplicable": 2,
+          "evidence": "scripts/visual-gen/ardy/pof_fbx_render.py:1 These are offline quality scripts (trimesh critique, VLM scoring, headless Blender renders to MP4/filmstrips) with no real-time frame to budget. A grep of scripts/visual-gen for drawcall, draw call, frustum, render thread and frame budget found nothing.",
+          "evaluatedAt": "2026-12-17",
+          "evaluatedAgainst": "sha256-b2:c500c3d488c46c84",
+          "evaluatedRevision": 5
         },
         {
           "subject": "regeneration-vs-repair-economics",
@@ -29622,8 +29630,12 @@
           "revision": 4,
           "changedAt": "2026-10-16",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 2
+          "state": "not-applicable",
+          "priorNotApplicable": 2,
+          "evidence": "src/lib/visual-gen/asset-library-db.ts:2 The context is SQLite persistence, filtering, prompt chips and style keyword data with no renderer, frame loop or GPU submission. A grep of src/lib/visual-gen for drawcall, draw call, frustum, render thread, frame budget and requestAnimationFrame found nothing, and a grep for three/canvas/WebGL/getContext over these files found only prose.",
+          "evaluatedAt": "2026-12-17",
+          "evaluatedAgainst": "sha256-b2:c500c3d488c46c84",
+          "evaluatedRevision": 5
         }
       ],
       "governance": "governed"

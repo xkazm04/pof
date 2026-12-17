@@ -28389,6 +28389,36 @@
         "at": "2026-12-17T22:25:49.996640+00:00",
         "reason": "reviewer (sonnet): The anchor at AnimTabContent.tsx:56 is only the CombosMontagesTabContent function declaration, which doesn't show that mesh finishing is absent; the supporting 'no mesh work' claim rests on a grep for unwrap/bake/decimat/retopo, which are the wrong terms for engine-readiness finishing (LODs, collisi"
       }
+    },
+    "9a11b0c7-a013-434b-8325-086ee4151f70/render-submission-economy": {
+      "context": "visual-gen-style-asset-library",
+      "subject": "render-submission-economy",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:30:18.360Z",
+      "worker": "e569949e-a998-4440-b821-4e8a016c63ac",
+      "techniques": []
+    },
+    "a5282390-b3a3-4015-90c9-7ff9f7481788/render-submission-economy": {
+      "context": "visual-gen-quality-and-animation",
+      "subject": "render-submission-economy",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:30:18.360Z",
+      "worker": "e569949e-a998-4440-b821-4e8a016c63ac",
+      "techniques": []
+    },
+    "0dd24399-c9cd-4a8a-a4ed-617ad69597a3/render-submission-economy": {
+      "context": "visual-gen-3d-model-runners",
+      "subject": "render-submission-economy",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:30:18.360Z",
+      "worker": "e569949e-a998-4440-b821-4e8a016c63ac",
+      "techniques": []
     }
   }
 }
