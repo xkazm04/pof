@@ -1,12 +1,33 @@
-// STUB (WP-S0). WP-CRATE replaces this file with The Crate (desktop "What Poof does").
-import Link from 'next/link';
+// "What Poof does" on desktop: The Crate (contest poof-what-scroll-r2, winner A/1), lifted from the prototype.
+// Phones and devices without WebGL2 are sent to Ink to Life (/what-poof-does/phone/) by the inline script that
+// opens the page, before the Crate's script or art loads. See src/crate/ and PROVENANCE.md.
+import type { Metadata, Viewport } from 'next';
+import { AgentDialog } from '@m/shelf/agent/AgentDialog';
+import { CrateMarkup } from '@m/crate/CrateMarkup';
+import { CrateStage } from '@m/crate/CrateStage';
+import { SPLIT_SCRIPT } from '@m/crate/deviceSplit';
+import '@m/crate/crate.css';
+
+export const metadata: Metadata = {
+  title: { absolute: 'What Poof does: one crate, six chapters' },
+  description:
+    'What Poof does, told in one picture that changes as you scroll: your agent unpacks a crate, the crate becomes a plan, the plan becomes a game, and the game ships.',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export default function WhatPoofDoes() {
   return (
-    <main className="house">
-      <h1>What Poof does</h1>
-      <p>The Crate: placeholder until its port lands.</p>
-      <Link href="/">Home</Link>
-    </main>
+    <>
+      <script dangerouslySetInnerHTML={{ __html: SPLIT_SCRIPT }} />
+      <div className="crate">
+        <CrateMarkup stage={<CrateStage />} />
+      </div>
+      <AgentDialog />
+    </>
   );
 }

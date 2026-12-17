@@ -1,0 +1,235 @@
+/* The Crate's stylesheet, lifted from the prototype's style.css (values unchanged).
+   Port changes, and only these:
+   - every rule is scoped to the page's wrapper with :where(.crate), which adds no specificity, so the
+     cascade is the prototype's and nothing leaks into the shelf's agent dialog mounted on the same page;
+     the prototype's html-state classes (.tall .snug .short .calm .ready .full .warm) and [data-tone] stay on
+     <html> and come before the wrapper (`.tall :where(.crate) .cap`);
+   - html's own rules apply only while a .crate is on the page (html:has(.crate));
+   - the prototype's body rule sits on .crate, its :root lengths too; colours come from src/tokens.css;
+   - the prototype's own dialog and still-print rules are gone (the shelf's dialog and Ink replace them);
+   - one new rule: .phonev, the "Phone version" link in the masthead. */
+
+/* The prototype's font stacks. The faces are the same (next/font declares them as `Anton` and `Space`); the
+   shared --title/--body put next/font's metric-adjusted "Anton Fallback" ahead of Impact, which redraws every glyph
+   Anton lacks (the rail's arrow) and shifts the rail by up to 2 px. */
+.crate{--title:Anton,Impact,sans-serif;--body:Space,Arial,sans-serif;
+ --edge:max(3.2vw,env(safe-area-inset-left));--u:min(1vw,1.78vh);--ease:cubic-bezier(.15,.83,.3,1);--pop:cubic-bezier(.2,1.5,.35,1);
+ font:500 16px/1.4 var(--body);letter-spacing:-.015em;color:var(--ink);-webkit-font-smoothing:antialiased}
+:where(.crate),:where(.crate) *{box-sizing:border-box;margin:0}
+html:has(.crate){background:var(--red);-webkit-text-size-adjust:100%;scrollbar-width:thin;scrollbar-color:var(--ink) transparent}
+html:has(.crate)[data-tone=ink]{background:var(--ink)}html:has(.crate)[data-tone=paper]{background:var(--paper)}html:has(.crate)[data-tone=yellow]{background:var(--yellow)}
+:where(.crate) #track{height:2000vh}
+html.calm :where(.crate) #track{height:1700vh}
+:where(.crate) #picture{position:fixed;inset:0;width:100vw;height:100vh;height:100lvh;display:block}
+:where(.crate) #ui{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+:where(.crate) #ui a,:where(.crate) #ui button{pointer-events:auto}
+:where(.crate) .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:where(.crate) .skip{position:fixed;z-index:9;left:var(--edge);top:-80px;background:var(--paper);border:3px solid;padding:.6em 1em;color:var(--ink);font-weight:700}
+:where(.crate) .skip:focus{top:12px}
+:where(.crate) :focus-visible{outline:3px solid var(--c-1485ff);outline-offset:3px}
+
+/* first paint, before the drawings are decoded */
+:where(.crate) #veil{position:fixed;inset:0;display:grid;place-items:center;background:var(--red);pointer-events:none}
+:where(.crate) #veil b{font:400 min(13vw,30vh)/1 var(--title);letter-spacing:-.02em;color:var(--paper);transform:skew(-6deg);opacity:0;animation:crate-veil .15s .25s forwards}
+:where(.crate) #veil i{font-style:normal;color:var(--yellow)}
+@keyframes crate-veil{to{opacity:1}}
+/* the crate falls on these words and takes their place */
+.ready :where(.crate) #veil{background:none;visibility:hidden;transition:visibility 0s .5s}.ready.calm :where(.crate) #veil{transition:none}
+
+/* masthead */
+:where(.crate) .mast{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:14px;padding:clamp(12px,2.2vh,26px) var(--edge)}
+:where(.crate) .brand{margin-right:auto;height:clamp(46px,8vh,84px);aspect-ratio:2.4;transform:rotate(-2deg);transition:transform .3s var(--pop)}
+:where(.crate) .brand:hover{transform:rotate(-6deg) scale(1.06)}
+:where(.crate) .brand img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 0 0 var(--paper))}
+:where(.crate) .btn,:where(.crate) #motion{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.55em 1.25em;border:2.5px solid var(--ink);background:var(--yellow);color:var(--ink);font:700 clamp(15px,calc(var(--u)*.98),22px)/1.15 var(--body);letter-spacing:-.02em;text-decoration:none;box-shadow:4px 4px 0 var(--ink);transform:skew(-6deg);cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s var(--ease),background .2s}
+:where(.crate) .btn:hover{transform:skew(-6deg) translate(-2px,-3px);box-shadow:7px 8px 0 var(--ink)}
+:where(.crate) .btn:active{transform:skew(-6deg) translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+:where(.crate) .btn.plain{background:var(--paper)}
+:where(.crate) .btn.small{font-size:clamp(14px,calc(var(--u)*.9),20px)}
+[data-tone=yellow] :where(.crate) .btn.small,[data-tone=yellow] :where(.crate) .btn.big,[data-tone=paper] :where(.crate) .btn.small{background:var(--red)}
+[data-tone=ink] :where(.crate) .btn.small{box-shadow:4px 4px 0 var(--red)}
+:where(.crate) #motion{background:var(--paper);padding-inline:.9em;gap:.5em;box-shadow:none;font-size:clamp(13px,calc(var(--u)*.8),17px)}
+:where(.crate) #motion i{width:.95em;height:.8em;background:linear-gradient(90deg,var(--ink) 36%,transparent 0 64%,var(--ink) 0)}
+:where(.crate) #motion[aria-pressed=false] i{background:var(--ink);clip-path:polygon(0 0,100% 50%,0 100%)}
+:where(.crate) #motion:hover{background:var(--yellow)}
+/* port addition: the way to Ink to Life, drawn like the Motion button */
+:where(.crate) .phonev{display:inline-flex;align-items:center;min-height:44px;padding:.55em .9em;border:2.5px solid var(--ink);background:var(--paper);color:var(--ink);font:700 clamp(13px,calc(var(--u)*.8),17px)/1.15 var(--body);letter-spacing:-.02em;text-decoration:none;transform:skew(-6deg);transition:background .2s}
+:where(.crate) .phonev:hover{background:var(--yellow)}
+/* a narrow screen is here only because it asked to stay (?stay=1); the masthead has no room for the link */
+@media (max-width:760px){:where(.crate) .phonev{display:none}}
+
+/* words */
+:where(.crate) .cap{position:absolute;left:var(--edge);bottom:calc(clamp(58px,9.4vh,100px) + 2.2vh);width:min(36vw,820px);opacity:0;transform:translateY(26px);transition:opacity .22s,transform .4s var(--ease);pointer-events:none}
+:where(.crate) .cap.past{transform:translateY(-26px)}
+:where(.crate) .cap.on{opacity:1;transform:none}
+:where(.crate) #ui .cap:not(.on) a,:where(.crate) #ui .cap:not(.on) button{pointer-events:none}
+:where(.crate) .count{display:flex;align-items:center;gap:.5em;font-weight:700;font-size:clamp(14px,calc(var(--u)*.98),22px);margin-bottom:.7em}
+:where(.crate) .count b{display:grid;place-items:center;min-width:1.7em;height:1.7em;background:var(--ink);color:var(--yellow);font:400 1.25em/1 var(--title);transform:skew(-6deg);border:2px solid var(--ink)}
+:where(.crate) .count span:before{content:"";display:inline-block;width:1.6em;height:3px;background:currentColor;vertical-align:.28em;margin-right:.55em}
+:where(.crate) h2{font:400 calc(var(--u)*7.1)/1.0 var(--title);letter-spacing:-.018em;text-transform:uppercase;margin-bottom:.26em}
+:where(.crate) h2 span{display:block;white-space:nowrap;transform:translateX(-12%) skew(-8deg);opacity:0;transition:transform .5s var(--pop),opacity .15s;transform-origin:0 100%}
+:where(.crate) h2 span+span{transition-delay:.07s}
+:where(.crate) .on h2 span{transform:skew(-8deg);opacity:1}
+:where(.crate) .f1 h2,:where(.crate) .f1 .count{color:var(--paper)}:where(.crate) .f1 .count b{background:var(--yellow);color:var(--ink)}
+:where(.crate) .f1 h2{text-shadow:.035em .04em 0 var(--ink),.02em .02em 0 var(--ink)}
+:where(.crate) .f1 h2 span+span{color:var(--yellow)}
+:where(.crate) .f2 h2,:where(.crate) .f2 .count{color:var(--yellow)}:where(.crate) .f2 .count b{background:var(--yellow);color:var(--ink)}
+:where(.crate) .f2 h2 span+span{color:var(--paper)}
+:where(.crate) .f3{width:min(29vw,700px)}:where(.crate) .f5{width:min(31vw,720px)}
+:where(.crate) .f3 h2,:where(.crate) .f5 h2{-webkit-text-stroke:.07em var(--paper);paint-order:stroke fill}
+:where(.crate) .f3 h2 span+span,:where(.crate) .f5 h2 span+span{color:var(--red)}
+:where(.crate) .f3 .count,:where(.crate) .f5 .count,:where(.crate) .end .count{background:var(--paper);width:max-content;padding:.15em .7em .15em .15em;border:2.5px solid;transform:skew(-6deg)}
+:where(.crate) .f3 .count b,:where(.crate) .f5 .count b,:where(.crate) .end .count b{transform:none}
+:where(.crate) .f6 h2,:where(.crate) .f6 .count{color:var(--yellow)}:where(.crate) .f6 .count b{background:var(--yellow);color:var(--ink)}:where(.crate) .f6 h2 span+span{color:var(--paper)}:where(.crate) .f6 li{box-shadow:5px 5px 0 var(--red)}:where(.crate) .f6{width:min(30vw,700px)}:where(.crate) .f6 h2{font-size:calc(var(--u)*6.3)}
+:where(.crate) .cap ul{list-style:none;padding:0;display:grid;gap:clamp(7px,1.1vh,13px);justify-items:start}
+:where(.crate) .cap li{background:var(--paper);border:2.5px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:.55em .85em .6em;font-size:clamp(15.5px,calc(var(--u)*1.16),27px);line-height:1.28;font-weight:500;max-width:30em;text-wrap:pretty;opacity:0;transform:translateX(-34px) rotate(-1.4deg);transition:transform .45s var(--pop),opacity .16s}
+:where(.crate) .cap li.in{opacity:1;transform:none}
+:where(.crate) .cap .fine[data-at]{opacity:0;transition:opacity .2s}:where(.crate) .cap .fine.in{opacity:1}
+:where(.crate) .f2 li{box-shadow:5px 5px 0 var(--red)}
+:where(.crate) .st{display:flex;align-items:center;gap:.45em;width:max-content;font:700 max(12.5px,.74em)/1.2 var(--body);letter-spacing:.015em;margin-bottom:.28em}
+:where(.crate) .st:before{content:"";width:.82em;height:.82em;border:2px solid var(--ink);border-radius:50%;background:linear-gradient(90deg,var(--ink) 50%,transparent 0)}
+:where(.crate) .st.now{background:var(--yellow);padding:.1em .5em .1em .35em;margin-left:-.35em}
+:where(.crate) .st.now:before{background:var(--ink)}
+:where(.crate) .st.plan:before{background:none}
+:where(.crate) .st.des:before{background:none;border-style:dashed}
+
+:where(.crate) .title{inset:auto 0 calc(clamp(58px,9.4vh,100px) + 1.2vh);width:auto;text-align:center;display:grid;justify-items:center;gap:1.5vh}
+:where(.crate) .lede span{display:inline-block;background:var(--paper);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:.5em 1em .55em;font-size:clamp(17px,calc(var(--u)*1.5),34px);font-weight:700;line-height:1.25;letter-spacing:-.025em;transform:skew(-4deg)}
+:where(.crate) .cue{display:flex;align-items:center;gap:.7em;font-weight:700;font-size:clamp(14px,calc(var(--u)*1),22px);color:var(--paper);background:var(--ink);padding:.35em .9em}
+:where(.crate) .cue i{width:.62em;height:.62em;border:solid var(--yellow);border-width:0 3px 3px 0;transform:rotate(45deg);animation:crate-cue 1.1s infinite alternate var(--ease)}
+@keyframes crate-cue{from{transform:translateY(-5px) rotate(45deg)}to{transform:translateY(2px) rotate(45deg)}}
+.calm :where(.crate) .cue i{animation:none}
+
+:where(.crate) .f2{left:auto;right:var(--edge);width:min(27vw,690px)}
+/* a panel gutter: the words of frame 2 stand on solid ink, the plan slides under its edge */
+:where(.crate) .f2:before{content:"";position:absolute;z-index:-1;left:-2.6vw;right:-12vw;top:-100vh;bottom:-60vh;background:var(--ink);border-left:5px solid var(--paper);transform:translateX(105%) skewX(-5deg);transition:transform .55s var(--ease)}
+:where(.crate) .f2.on:before{transform:skewX(-5deg)}
+:where(.crate) .f2 h2{font-size:calc(var(--u)*5.3)}:where(.crate) .f2 h2 span+span{margin-top:-.02em}
+:where(.crate) .f2 li{font-size:clamp(15px,calc(var(--u)*1.04),24px)}
+:where(.crate) .pick{background:var(--yellow);border:2.5px solid var(--ink);padding:.8em .95em .75em;margin-bottom:clamp(9px,1.4vh,16px);box-shadow:5px 5px 0 var(--paper);font-size:clamp(15px,calc(var(--u)*1.04),24px)}
+:where(.crate) .q{font:400 1.75em/1.05 var(--title);text-transform:uppercase;transform:skew(-6deg);transform-origin:0 100%;margin-bottom:.35em}
+:where(.crate) .pick [role=radiogroup]{display:flex;gap:8px}
+:where(.crate) .pick button{flex:1;min-height:44px;font:700 1em var(--body);letter-spacing:-.02em;background:var(--paper);border:2.5px solid var(--ink);color:var(--ink);cursor:pointer;padding:0 .3em;transition:background .15s,color .15s,transform .2s var(--ease)}
+:where(.crate) .pick button:hover{transform:translateY(-3px)}
+:where(.crate) .pick [aria-checked=true]{background:var(--ink);color:var(--yellow)}
+:where(.crate) .answer{font-size:max(13.5px,.88em);margin-top:.55em;font-weight:500}
+:where(.crate) .pick .st{display:inline-flex;margin:0 .6em 0 0;vertical-align:-.1em}
+:where(.crate) #listen{min-height:36px;padding:0 1em;margin-right:.6em;border:2.5px solid var(--yellow);background:none;color:var(--yellow);font:700 1em var(--body);letter-spacing:-.02em;cursor:pointer}:where(.crate) #listen:hover,:where(.crate) #listen[aria-pressed=true]{background:var(--yellow);color:var(--ink)}
+/* small sets of links inside a chapter: where you are, and a way to the others */
+:where(.crate) .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 clamp(10px,1.5vh,16px)}
+:where(.crate) .tabs a,:where(.crate) .stages a{display:inline-flex;align-items:center;min-height:36px;padding:.2em .7em .26em;border:2.5px solid var(--ink);background:var(--paper);color:var(--ink);font-weight:700;font-size:clamp(14px,calc(var(--u)*.9),20px);text-decoration:none;letter-spacing:-.02em;transition:transform .2s var(--ease)}
+:where(.crate) .tabs a:hover,:where(.crate) .stages a:hover{transform:translateY(-3px)}
+:where(.crate) .tabs [aria-current]{background:var(--ink);color:var(--yellow)}
+:where(.crate) .f2 .tabs a{border-color:var(--paper);background:none;color:var(--paper)}:where(.crate) .f2 .tabs [aria-current]{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
+:where(.crate) .f2 .tabs{flex-wrap:nowrap}:where(.crate) .f2 .tabs a{flex:1 1 auto;justify-content:center;padding-inline:.4em}
+:where(.crate) .mode .tabs{margin:clamp(12px,1.8vh,20px) 0 0}
+:where(.crate) dl{background:var(--paper);border:2.5px solid var(--ink);box-shadow:5px 5px 0 var(--ink);font-size:clamp(15.5px,calc(var(--u)*1.12),26px);line-height:1.28;width:min(100%,29em);opacity:0;transform:translateX(-34px) rotate(-1.4deg);transition:transform .45s var(--pop) .08s,opacity .16s .08s}
+:where(.crate) .on dl{opacity:1;transform:none}
+:where(.crate) dl div{padding:.5em .85em .58em}:where(.crate) dl div+div{border-top:2.5px solid var(--ink)}
+:where(.crate) dt{font-weight:700;font-size:.86em;display:flex;flex-wrap:wrap;align-items:center;gap:.2em .8em}:where(.crate) dt .st{margin-bottom:0;font-size:max(12.5px,.84em)}
+:where(.crate) dd{font-weight:500;text-wrap:pretty}
+:where(.crate) .stages{list-style:none;padding:0;display:grid;gap:5px;width:max-content;counter-reset:s}
+:where(.crate) .stages a{min-height:0;padding:.22em .9em .28em .28em;gap:.6em;font-size:clamp(15px,calc(var(--u)*1.06),24px);transition:transform .35s var(--pop),background .15s}
+:where(.crate) .stages b{display:grid;place-items:center;width:1.65em;height:1.5em;background:var(--ink);color:var(--paper);font:400 1.06em/1 var(--title)}
+:where(.crate) .stages .done{background:var(--yellow)}:where(.crate) .stages .now{background:var(--ink);color:var(--yellow);transform:translateX(14px) scale(1.1);transform-origin:0 50%}:where(.crate) .stages .now b{background:var(--yellow);color:var(--ink)}
+:where(.crate) .cap ol.stages li{all:unset;display:block}
+:where(.crate) .line{margin-top:clamp(10px,1.6vh,18px);background:var(--paper);border:2.5px solid;box-shadow:5px 5px 0 var(--ink);padding:.5em .85em .58em;font-size:clamp(15.5px,calc(var(--u)*1.16),27px);width:fit-content;font-weight:500}
+:where(.crate) .line .st{margin-bottom:.25em}
+:where(.crate) .f3 h2{font-size:calc(var(--u)*6.2)}
+:where(.crate) .end h2{-webkit-text-stroke:.07em var(--paper);paint-order:stroke fill;margin-bottom:.32em}
+:where(.crate) .end h2 span+span{color:var(--red)}
+:where(.crate) .end{bottom:18vh}
+:where(.crate) .acts{display:flex;flex-wrap:wrap;gap:14px 18px}
+:where(.crate) .btn.big{font-size:clamp(18px,calc(var(--u)*1.5),34px);min-height:3em;border-width:3px;box-shadow:6px 6px 0 var(--ink)}
+:where(.crate) .end .plain{min-height:3em}
+:where(.crate) .fine{margin-top:1.1em;font-size:clamp(13.5px,calc(var(--u)*.9),20px);font-weight:500;background:var(--paper);width:fit-content;padding:.25em .6em}
+
+/* labels pinned to things in the picture */
+:where(.crate) .tag,:where(.crate) .roomtag{position:absolute;left:0;top:0;white-space:nowrap;background:var(--paper);border:2.5px solid var(--ink);padding:.3em .7em .36em;font-size:clamp(13px,calc(var(--u)*.9),21px);line-height:1.2;text-align:center;opacity:0;transition:opacity .18s;box-shadow:4px 4px 0 var(--ink)}
+:where(.crate) .tag b{display:block;font:400 1.5em/1.1 var(--title);text-transform:uppercase}:where(.crate) .tag .st{margin:.15em auto 0;font-size:max(12.5px,.8em)}
+:where(.crate) .tag[data-pin^=art]{margin-top:-.4em}:where(.crate) .tag.in,:where(.crate) .roomtag.in{opacity:1}
+:where(.crate) .roomtag{background:var(--yellow);font-size:clamp(15px,calc(var(--u)*1.1),26px);font-weight:500}
+:where(.crate) .roomtag b{font:400 1.6em/1 var(--title);text-transform:uppercase;margin-right:.2em}
+/* what a person says: a balloon, its tail on the speaker */
+:where(.crate) .say{position:absolute;left:0;top:0;width:max-content;max-width:min(22em,88vw);padding-bottom:20px;font-size:clamp(17px,calc(var(--u)*1.55),36px);font-weight:700;line-height:1.16;letter-spacing:-.03em;text-align:center;visibility:hidden;transition:visibility 0s .16s}
+:where(.crate) .say span{position:relative;display:block;background:var(--c-fff);border:3px solid var(--ink);border-radius:1.5em/1.35em;padding:.62em 1.15em .7em;transform:scale(.3) rotate(-5deg);transform-origin:50% 100%;opacity:0;transition:transform .34s var(--pop),opacity .12s}
+:where(.crate) .say span:before,:where(.crate) .say span:after{content:"";position:absolute;left:50%;top:100%;border:solid transparent;border-width:20px 13px 0 13px;margin:-1px 0 0 -18px;border-top-color:var(--ink)}
+:where(.crate) .say span:after{border-width:15px 9px 0 9px;margin:-2.5px 0 0 -14px;border-top-color:var(--c-fff)}
+/* the balloons are yours */
+:where(.crate) .say i{position:absolute;left:1.1em;top:-.95em;background:var(--ink);color:var(--yellow);font:400 .82em/1 var(--title);letter-spacing:.02em;text-transform:uppercase;padding:.3em .6em .36em}
+:where(.crate) .say.in{visibility:visible;transition:none}:where(.crate) .say.in span{transform:rotate(-1.5deg);opacity:1}
+/* who speaks: your tail points out to you, the agent's points back at the agent */
+:where(.crate) .say:not(.wish) span:before,:where(.crate) .say:not(.wish) span:after{left:20%;transform:skewX(28deg);transform-origin:50% 0}
+:where(.crate) .say.re{max-width:11.5em}:where(.crate) .say.re span{background:var(--yellow);transform-origin:16% 100%}:where(.crate) .say.re span:after{border-top-color:var(--yellow)}:where(.crate) .say.re.in span{transform:rotate(1.5deg)}
+.warm :where(.crate) .cap,.warm :where(.crate) .say,.warm :where(.crate) .tag{visibility:visible!important;opacity:.002!important;transition:none!important}.warm :where(.crate) .cap *,.warm :where(.crate) .say span{opacity:1!important;transition:none!important}
+:where(.crate) .wish{font:400 clamp(24px,calc(var(--u)*2.7),62px)/1 var(--title);letter-spacing:-.01em;text-transform:uppercase}
+:where(.crate) .wish span{background:var(--yellow);border-width:4px;border-radius:.9em/.9em}:where(.crate) .wish span:after{border-top-color:var(--yellow)}
+
+/* progress: the strip of six panels */
+:where(.crate) .rail{position:absolute;left:var(--edge);right:var(--edge);bottom:max(2vh,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(6,1fr) auto;gap:8px;height:clamp(44px,6.4vh,66px)}
+:where(.crate) .rail a{--f:0;position:relative;display:flex;align-items:center;gap:.55em;padding:0 .9em;background:var(--paper);border:2.5px solid var(--ink);color:var(--ink);text-decoration:none;font-weight:700;font-size:clamp(14px,calc(var(--u)*.98),22px);transform:skew(-8deg);overflow:hidden;isolation:isolate;transition:transform .2s var(--ease)}
+:where(.crate) .rail a:before{content:"";position:absolute;inset:0;background:var(--yellow);transform:scaleX(var(--f));transform-origin:0 50%;z-index:-1}
+:where(.crate) .rail a:hover{transform:skew(-8deg) translateY(-4px)}
+:where(.crate) .rail b{font:400 1.45em/1 var(--title)}
+:where(.crate) .rail [aria-current]{box-shadow:0 0 0 3px var(--ink),0 0 0 5.5px var(--paper)}
+:where(.crate) .rail span{opacity:.78}:where(.crate) .rail [aria-current] span{opacity:1}
+[data-tone=ink] :where(.crate) .rail a{border-color:var(--ink)}
+
+/* phone: picture above, words below on a solid ink panel that slides up with each frame */
+.tall :where(.crate) .f1:before,.tall :where(.crate) .f2:before,.tall :where(.crate) .f3:before,.tall :where(.crate) .f5:before,.tall :where(.crate) .f6:before{content:"";position:absolute;z-index:-1;left:-40px;right:-40px;top:-13px;bottom:-50vh;background:var(--ink);border:0;border-top:4px solid var(--paper);transform:translateY(70%) rotate(0);transition:transform .45s var(--ease)}
+.tall :where(.crate) .f1.on:before,.tall :where(.crate) .f2.on:before,.tall :where(.crate) .f3.on:before,.tall :where(.crate) .f5.on:before,.tall :where(.crate) .f6.on:before{transform:rotate(-1.2deg)}
+.tall :where(.crate) .f3 h2,.tall :where(.crate) .f5 h2{-webkit-text-stroke:0;color:var(--paper)}.tall :where(.crate) .f3 h2 span+span,.tall :where(.crate) .f5 h2 span+span{color:var(--yellow)}
+.tall :where(.crate) .f3 .count,.tall :where(.crate) .f5 .count{background:none;border:0;padding:0;color:var(--paper);transform:none}.tall :where(.crate) .f3 .count b,.tall :where(.crate) .f5 .count b{background:var(--yellow);color:var(--ink)}
+.tall :where(.crate) .f1 li,.tall :where(.crate) .f3 li,.tall :where(.crate) .f5 li,.tall :where(.crate) dl,.tall :where(.crate) .line{box-shadow:none}
+:where(.crate) .f2 .fine{background:none;color:var(--paper);padding:0}:where(.crate) .f5 .fine{margin-top:.7em;font-size:13px}.tall :where(.crate) .f5 .fine,.tall :where(.crate) .f2 .fine{background:none;color:var(--paper);padding:0;margin-top:.5em;font-size:13px}
+.tall :where(.crate) .cap{left:16px;right:16px;width:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 62px)}
+.tall :where(.crate) h2{font-size:min(11.4vw,6.2vh);margin-bottom:.22em}
+.tall :where(.crate) .f2 h2{font-size:min(8.6vw,4.6vh)}
+.tall :where(.crate) .cap:not(.end) h2 span{display:inline-block}
+.tall :where(.crate) .f1 h2,.tall :where(.crate) .f3 h2,.tall :where(.crate) .f5 h2,.tall :where(.crate) .f6 h2,.tall :where(.crate) .f2 h2{font-size:min(9.4vw,5.2vh)}
+.tall :where(.crate) .count{margin-bottom:.45em}
+.tall :where(.crate) .cap ul{gap:6px;justify-items:stretch}
+.tall :where(.crate) .cap li{font-size:14.5px;padding:.38em .65em .42em;box-shadow:3px 3px 0 var(--ink);line-height:1.24}
+.tall :where(.crate) .f2 li{box-shadow:3px 3px 0 var(--red)}
+.tall :where(.crate) .st{font-size:12px;margin-bottom:.1em}
+.tall :where(.crate) .pick{padding:.5em .7em .55em;margin-bottom:7px}
+.tall :where(.crate) .q{font-size:1.4em;margin-bottom:.3em}.tall :where(.crate) .answer{font-size:13px;margin-top:.35em}
+.tall :where(.crate) .title{justify-items:center;gap:10px}
+.tall :where(.crate) .lede span{font-size:17px;transform:none}
+.tall :where(.crate) .end{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 70px)}
+.tall :where(.crate) .end h2{font-size:min(13vw,7vh)}
+.tall :where(.crate) .tabs{gap:5px;margin-bottom:8px;flex-wrap:nowrap}.tall :where(.crate) .tabs a{flex:1 1 auto;justify-content:center;padding:.1em .3em;font-size:13.5px;min-height:36px;border-color:var(--paper);background:none;color:var(--paper)}.tall :where(.crate) .tabs [aria-current]{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
+.tall :where(.crate) .mode .tabs{margin:8px 0 0}
+.tall :where(.crate) dl{font-size:14.5px;line-height:1.24;width:auto}.tall :where(.crate) dl div{padding:.34em .65em .42em}.tall :where(.crate) dt{font-size:13px}
+.tall :where(.crate) .stages{width:auto;gap:5px;grid-template-columns:repeat(3,1fr)}.tall :where(.crate) .stages a{box-sizing:border-box;width:100%;white-space:nowrap;letter-spacing:-.03em;font-size:13.5px;padding:.2em .4em .24em .22em;gap:.4em;min-height:36px}.tall :where(.crate) .stages .now{transform:none;background:var(--yellow);color:var(--ink)}.tall :where(.crate) .stages .now b{background:var(--ink);color:var(--yellow)}.tall :where(.crate) .stages .done{background:var(--c-bdbab0)}.tall :where(.crate) .stages b{width:1.5em}
+.tall :where(.crate) .line{font-size:14.5px;margin-top:7px;width:auto;padding:.36em .65em .42em}
+.tall :where(.crate) .say{font-size:17px}.tall :where(.crate) .say.re{font-size:15px;max-width:8.9em}.snug :where(.crate) .say.re,.short :where(.crate) .say.re{display:none}.tall :where(.crate) .wish{font-size:27px}
+.tall :where(.crate) .rail{left:16px;right:16px;gap:4px;height:46px;grid-template-columns:repeat(7,auto)}
+.tall :where(.crate) .rail a{padding:0 .5em;font-size:14px;gap:.4em;justify-content:center;letter-spacing:-.02em;min-width:38px}
+.tall :where(.crate) .rail a:not([aria-current]) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.tall :where(.crate) .rail [aria-current]{flex:1}
+.tall :where(.crate) .mast{padding:10px 16px;gap:9px}
+.tall :where(.crate) .brand{height:44px}
+.tall :where(.crate) .btn.small{font-size:13.5px;padding-inline:.85em}
+.tall :where(.crate) #motion span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.tall :where(.crate) #motion{width:44px;padding:0}
+.tall :where(.crate) .tag{font-size:12px;padding:.2em .45em .26em;box-shadow:3px 3px 0 var(--ink)}.tall :where(.crate) .tag b{font-size:1.2em}.tall :where(.crate) .tag .st{font-size:12px}
+.snug :where(.crate) .cap li{font-size:13.5px;padding:.3em .55em .34em}
+.snug :where(.crate) .st,.short :where(.crate) .st{display:inline-flex;margin:0 .55em 0 0;vertical-align:-.12em}
+.snug :where(.crate) .cap ul{gap:5px}.snug :where(.crate) .f5 .fine,.snug :where(.crate) .f2 .fine{display:none}.snug :where(.crate) dl{font-size:13.5px}.snug :where(.crate) .stages a{font-size:13px;min-height:32px}.snug :where(.crate) .q{font-size:1.2em;margin-bottom:.25em}.snug :where(.crate) .pick{padding:.4em .6em .45em}
+.snug :where(.crate) .lede span{font-size:15.5px}.snug :where(.crate) .title{gap:6px}
+.snug :where(.crate) .btn.big,.snug :where(.crate) .end .plain{min-height:46px;font-size:16px}
+.snug :where(.crate) .end .fine{margin-top:.7em}.snug :where(.crate) .wish{font-size:21px}.snug :where(.crate) .wish span{padding:.4em .9em .46em}
+@media (max-width:380px){.tall :where(.crate) .rail a{min-width:31px;font-size:13px;padding:0 .35em;gap:.3em}}
+/* a phone held sideways */
+.short :where(.crate) .mast{padding-block:8px}.short :where(.crate) .brand{height:38px}
+.short :where(.crate) .rail{height:38px;bottom:8px}
+.short :where(.crate) .cap{bottom:54px;width:43vw}.short :where(.crate) .cap .count,.short :where(.crate) .q,.short :where(.crate) .f5 .fine,.short :where(.crate) .f2 .fine,.short :where(.crate) .cue,.short :where(.crate) .line .st{display:none}.short :where(.crate) dl{font-size:13px;line-height:1.2}.short :where(.crate) dl div{padding:.22em .6em .28em}.short :where(.crate) .tabs{margin-bottom:6px;gap:4px}.short :where(.crate) .tabs a{min-height:30px;font-size:12.5px}.short :where(.crate) .stages{grid-template-columns:1fr 1fr;gap:4px}.short :where(.crate) .stages a{font-size:12.5px}.short :where(.crate) .stages .now{transform:none}.short :where(.crate) .line{font-size:13px;margin-top:6px;padding:.3em .6em}.short :where(.crate) .rail a{font-size:13px}.short :where(.crate) .say{font-size:15px}.short :where(.crate) .wish{font-size:20px}
+.short :where(.crate) h2,.short :where(.crate) .f2 h2{font-size:min(3.5vw,30px)}.short :where(.crate) .cap:not(.end) h2 span{display:inline-block}
+.short :where(.crate) .cap ul{gap:5px}.short :where(.crate) .cap li{font-size:13px;padding:.28em .6em .34em;box-shadow:3px 3px 0 var(--ink)}
+.short :where(.crate) .st{font-size:12px}
+.short :where(.crate) .f2{width:32vw}.short :where(.crate) .pick{padding:6px 8px;margin-bottom:6px;font-size:13px}.short :where(.crate) .answer{font-size:12.5px;margin-top:.3em}
+.short :where(.crate) .title{width:auto}.short :where(.crate) .lede span{font-size:15px;padding:.3em .8em}
+.short :where(.crate) .cap.f3{width:35vw}.short :where(.crate) dt{font-size:12px}.short :where(.crate) .pick button{font-size:12.5px;padding-left:.3em;padding-right:.3em;white-space:nowrap}.short :where(.crate) .end h2{font-size:34px}.short :where(.crate) .btn.big,.short :where(.crate) .end .plain{min-height:44px;font-size:15px}.short :where(.crate) .end .fine{font-size:12.5px;margin-top:.8em}
+@media (prefers-reduced-motion:reduce){:where(.crate) *,:where(.crate) *:before,:where(.crate) *:after{animation:none!important;transition-duration:.01s!important}}
+:where(.crate) .pick .answer{font-size:max(14px,calc(var(--u)*.96))}.tall :where(.crate) .pick .answer{font-size:14px}.snug :where(.crate) .pick .answer{font-size:13.5px}.short :where(.crate) .pick .answer{font-size:12.5px}
+/* kept as ready layers, so the first words to leave do not cost a frame */
+:where(.crate) .cap{will-change:opacity,transform}:where(.crate) .say span{will-change:transform,opacity}
