@@ -151,7 +151,7 @@ html.calm :where(.crate) #track{height:1700vh}
 :where(.crate) .roomtag{background:var(--yellow);font-size:clamp(15px,calc(var(--u)*1.1),26px);font-weight:500}
 :where(.crate) .roomtag b{font:400 1.6em/1 var(--title);text-transform:uppercase;margin-right:.2em}
 /* what a person says: a balloon, its tail on the speaker */
-:where(.crate) .say{position:absolute;left:0;top:0;width:max-content;max-width:min(22em,88vw);padding-bottom:20px;font-size:clamp(17px,calc(var(--u)*1.55),36px);font-weight:700;line-height:1.16;letter-spacing:-.03em;text-align:center;visibility:hidden;transition:visibility 0s .16s}
+:where(.crate) .say{position:absolute;left:0;top:0;width:max-content;max-width:min(22em,88vw);padding-bottom:20px;font-size:clamp(17px,calc(var(--u)*1.55),36px);font-weight:700;line-height:1.16;letter-spacing:-.03em;text-align:center;visibility:hidden;transition:visibility 0s .16s,opacity 0s .16s}
 :where(.crate) .say span{position:relative;display:block;background:var(--c-fff);border:3px solid var(--ink);border-radius:1.5em/1.35em;padding:.62em 1.15em .7em;transform:scale(.3) rotate(-5deg);transform-origin:50% 100%;opacity:0;transition:transform .34s var(--pop),opacity .12s}
 :where(.crate) .say span:before,:where(.crate) .say span:after{content:"";position:absolute;left:50%;top:100%;border:solid transparent;border-width:20px 13px 0 13px;margin:-1px 0 0 -18px;border-top-color:var(--ink)}
 :where(.crate) .say span:after{border-width:15px 9px 0 9px;margin:-2.5px 0 0 -14px;border-top-color:var(--c-fff)}
