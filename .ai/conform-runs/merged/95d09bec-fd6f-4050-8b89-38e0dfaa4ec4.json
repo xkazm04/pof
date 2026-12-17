@@ -1,0 +1,71 @@
+{
+ "schema": "conform-run/1",
+ "worker": "95d09bec-fd6f-4050-8b89-38e0dfaa4ec4",
+ "subject": "docs-sync",
+ "evaluatedAt": "2026-12-17T22:22:02.310762+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "gdd-compliance",
+   "subject": "docs-sync",
+   "bundle": "software-engineering",
+   "state": "deviation",
+   "evidence": "src/components/modules/evaluator/GameDesignDocView/index.tsx:39 The design-doc view re-shows a cached synthesized GDD whenever the project and checklist are unchanged, but it was also built from feature rows, review snapshots, levels, audio, builds and eval findings, and the view never displays when it was generated, so after a feature scan a stale document reads as current.",
+   "techniques": [
+    {
+     "technique": "rendered-surface-coupling",
+     "verdict": "deviation",
+     "evidence": "src/components/modules/evaluator/GameDesignDocView/index.tsx:39 The freshness gate for the derived document covers only part of its inputs (project and checklist). Feature and review data that changed do not invalidate it, and no generatedAt is shown in the view."
+    },
+    {
+     "technique": "checked-vs-skipped-denominators",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/EvidenceStrip.tsx:10 The score is printed as a fraction of the population that was checked, not as a bare number."
+    },
+    {
+     "technique": "source-doc-mapping",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/MappingStrip.tsx:22 Mapping coverage is shown, not just membership: unmapped and heuristic items are counted and listed, so blind spots in the design-to-code map are visible."
+    },
+    {
+     "technique": "doc-rot-detection",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/ModuleCard.tsx:17 An unmeasured module is drawn as 'none', not as a score, so being unverifiable is never shown as being clean."
+    },
+    {
+     "technique": "earned-verification-state",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/evaluator/GDDComplianceView/index.tsx:100 After a failed re-audit the last good report is labelled with its real date. A refresh that checked nothing does not advance the freshness stamp."
+    }
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "docs-sync",
+   "context": "project-setup-core",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-12-17T22:22:02.310762+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "docs-sync"
+   ],
+   "techniques": [
+    "checked-vs-skipped-denominators",
+    "doc-rot-detection",
+    "earned-verification-state",
+    "rendered-surface-coupling",
+    "source-doc-mapping"
+   ],
+   "deviations": 1,
+   "context": "gdd-compliance",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
