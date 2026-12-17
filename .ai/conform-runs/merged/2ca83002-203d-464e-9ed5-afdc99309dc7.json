@@ -1,0 +1,36 @@
+{
+  "schema": "conform-run/1",
+  "worker": "2ca83002-203d-464e-9ed5-afdc99309dc7",
+  "subject": "cost-metering",
+  "evaluatedAt": "2026-12-17T22:35:08.574235+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [],
+  "declined": [
+    {
+      "subject": "cost-metering",
+      "context": "session-analytics-reporting",
+      "reason": "withdrawn after review: reviewer (sonnet): Every anchor is in SpendDashboard.tsx or SpendBudgetPanel.tsx, and neither is among the context's files (SessionAnalyticsDashboard/* and WeeklyDigestView/*), so the verdict is about a different context. The code matches the quoted lines: KPI totals, a 20-run recent list, an average-cost column, copy"
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-12-17T22:35:08.574235+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "cost-metering"
+      ],
+      "techniques": [
+        "budget-enforcement",
+        "price-tables",
+        "spend-attribution",
+        "spend-observability",
+        "unit-classes-are-open"
+      ],
+      "deviations": 1,
+      "context": "session-analytics-reporting",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}
