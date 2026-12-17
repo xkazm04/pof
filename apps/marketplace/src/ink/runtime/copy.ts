@@ -79,15 +79,15 @@ export function detailRows(frame: number, c: Choices, frameworks: readonly strin
   const S = STATUS_LABEL;
   const rows: readonly Row[] = [
     ['Meet your agent', 'cat', [
-      [S[FACTS.onboarding.status], 'Ask your coding agent to bring your game into Poof. It can start the studio and connect its tools.'],
+      [S[FACTS.onboarding.status], 'Ask your AI coding agent (such as Claude Code or OpenAI Codex) to bring your game or idea into Poof. It can start the studio and connect its tools.'],
       [S.building, 'The setup guide helps the agent match the studio to your machine and your game.'],
       [S.planned, 'Open-source publication. The setup prompt uses a placeholder address.']]],
     ['Choose a setup', ({ craft: 'book', hub: 'hub', full: 'studio' } as Record<string, string>)[mode] ?? 'studio', [
-      ['Know-how', `Ask about combat pacing in your engine. The command line opens a craft library of ${FACTS.craftSubjects} subjects and ${FACTS.craftTechniques} techniques available today.`],
-      ['Project hub', 'Ask what changed in a quest. The agent can check a database on your machine, with evidence and history.'],
+      ['Know-how', `Ask about combat pacing in your engine. Your agent draws on a craft library of ${FACTS.craftSubjects} subjects and ${FACTS.craftTechniques} techniques available today.`],
+      ['Project hub', 'Ask what changed in a quest. The agent keeps your decisions and their history on your machine, with the evidence.'],
       ['Full studio', 'Open the drawn Floor Plan, follow a build or compare art in a gallery. The hub runs underneath.']]],
     ['World & lore', 'castle', [
-      ['The Floor Plan', `The plan covers ${FACTS.statusDecisions} decisions across ${spell(FACTS.decisionAreaCount)} areas, from the world and cast to release.`],
+      ['The Floor Plan', `A drawn map of your whole project. It covers ${FACTS.statusDecisions} decisions across ${spell(FACTS.decisionAreaCount)} areas, from the world and cast to release.`],
       ['Existing games', 'Your agent can cite an answer from a project file and flag a contradiction between two sources.'],
       ['In this story', `The castle holds the last ${relic}. An intruder has reached the gate.`]]],
     ['The guardian', guardian, [
@@ -140,7 +140,7 @@ export function detailRows(frame: number, c: Choices, frameworks: readonly strin
       ['Before listing', 'The marketplace checks again with a one-time challenge. A person reviews every game.']]],
     ['Your machine', 'player', [
       ['Free studio', 'All development takes place on your device. Your game stays in a folder you own.'],
-      ['Model use', 'You supply the tokens for your own agent. Your provider’s costs still apply.'],
+      ['Model use', 'Poof is free. It runs on your computer, using your own AI subscription or key. Your provider’s costs still apply.'],
       [S.planned, 'Open-source publication. Preview the instructions for your agent from the last chapter.']]],
   ];
   return rows[frame] ?? rows[0]!;

@@ -2,6 +2,7 @@
 // Ink to Life, the phone "What Poof does" (also served to desktops without WebGL2). A port of the contest
 // runner-up B/1: the markup is served HTML, the behaviour is the client runtime in ./runtime (mounted by
 // InkRuntime). The page root `.ink` stands in for the prototype's <body> (all of ink.css is scoped to it).
+import Link from 'next/link';
 import './ink.css';
 import { Thumb } from './Art';
 import { Artwork } from './Artwork';
@@ -45,6 +46,9 @@ function Header() {
       </button>
       <h1>What Poof does</h1>
       <div className="actions">
+        <Link className="shelf-link" href="/">
+          Poof home
+        </Link>
         <button id="sound" aria-label="Sound" aria-pressed="false" title="Turn sound on">
           <span className="wave" aria-hidden="true">
             <i></i>

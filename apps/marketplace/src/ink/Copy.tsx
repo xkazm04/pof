@@ -101,14 +101,14 @@ export function Copy() {
               Ask your agent <span>· Setup preview</span>
             </p>
             <a className="call agent-link" href="#agent">
-              <span>Bring my game into Poof</span>
+              <span>Bring your game or idea into Poof</span>
               {ext}
             </a>
           </>
         }
       >
         <Li>Poof is a game studio on your machine.</Li>
-        <Li>You direct. Your AI agent builds the game.</Li>
+        <Li>You direct. Your AI coding agent (such as Claude Code or OpenAI Codex) builds the game.</Li>
       </Beat>
 
       <Beat n={1} chapter={0} status={FACTS.chapters.start} title={['Unpack', 'Poof.']} print="studio">
@@ -120,23 +120,23 @@ export function Copy() {
                 <Stamp status={knowHow.status} />{' '}
               </>
             ) : null}
-            Using your own engine? Get combat tips from the craft library. Command line only, no server.
+            <i>For you if</i> you build in your own engine. <i>You get</i> game craft tips. <i>You need</i> your agent.
           </div>
         </li>
         <li>
           <div>
-            <b>Project hub</b>Prefer chat? Your agent tracks decisions in a database on a local server. No studio screens.
+            <b>Project hub</b><i>For you if</i> you would rather chat. <i>You get</i> an agent that remembers your project. <i>You need</i> a small helper too.
           </div>
         </li>
         <li>
           <div>
-            <b>Full studio</b>Want a visual map? Run the local hub with screens for the Floor Plan, pipelines and galleries.
+            <b>Full studio</b><i>For you if</i> you want to see it. <i>You get</i> screens for the plan and every drawing. <i>You need</i> Poof open.
           </div>
         </li>
       </Beat>
 
       <Beat n={2} chapter={1} status={FACTS.chapters.understanding} title={['Map your', 'game.']} print="castle" summary="What lies in the vault? A crown or a key.">
-        <Li>Full studio maps story, cast, art, sound and systems on the Floor Plan.</Li>
+        <Li>Full studio maps story, cast, art, sound and systems on the Floor Plan, a drawn map of your whole project.</Li>
         <Li>Your agent cites lore from your game files and flags conflicts.</Li>
       </Beat>
 
@@ -313,7 +313,7 @@ export function Copy() {
         }
       >
         <Li>Build privately on your own device.</Li>
-        <Li>Use your own model tokens.</Li>
+        <Li>Poof is free. It runs on your computer, using your own AI subscription or key.</Li>
         <Li stamp="planned">Open-source release.</Li>
       </Beat>
     </div>
