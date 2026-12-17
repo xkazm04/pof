@@ -16,6 +16,7 @@ import { roomsOf } from '@/lib/games/rooms';
 import { isBuiltInGameId } from '@/lib/games/registry';
 import { useGamesListStore } from '@/stores/gamesListStore';
 import { RegisteredGameOverview } from './registeredOverview';
+import { FloorPlan } from '@/components/layout-lab/game/floorplan';
 import type { WhereItStands } from '@/lib/games/whereTypes';
 import { lazy, Suspense } from 'react';
 import { ProjectFacts } from '../operations/ProjectFacts';
@@ -56,6 +57,7 @@ export function GameCockpit({ t }: { t: LabTheme }) {
   const where = useApiRead(summary?.problem ? null : cockpitUrls.where(game.id), isWhere);
   const tabs = cockpitTabs(game).map((x) => ({ ...x, badge: badgeOf(x.id, where.read) }));
   const select = (id: CockpitTab) => openRoom(id === 'overview' ? null : id);
+  const overview = summary && <RegisteredGameOverview game={game} summary={summary} onRetry={() => { void reloadGames({ force: true }); }} />;
 
   return (
     <div data-testid="game-cockpit" data-tab={tab} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -74,8 +76,9 @@ export function GameCockpit({ t }: { t: LabTheme }) {
       <div role={rooms.length > 0 ? 'tabpanel' : undefined} aria-labelledby={rooms.length > 0 ? undefined : 'game-cockpit-title'}
         aria-label={rooms.length > 0 ? tabs.find((x) => x.id === tab)?.label : undefined}
         style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        {/* A registered game (WP-H1) is not in the Blueprint's records (keyed by the built-in games): its own Overview. */}
-        {summary && <RegisteredGameOverview game={game} summary={summary} onRetry={() => { void reloadGames({ force: true }); }} />}
+        {/* A registered game (WP-H1) is not in the Blueprint's records (keyed by the built-in games): its own Overview.
+            With a project status it is the Floor Plan (WP3); the facts stay as the fallback and the broken-folder view. */}
+        {summary && (summary.problem ? overview : <FloorPlan gameId={game.id} title={game.title} fallback={overview} />)}
         {!summary && isBuiltInGameId(game.id) && (tab === 'overview' || tab === 'cast') && <Suspense fallback={<p role="status">Opening cockpit…</p>}>
           <Blueprint game={game.id} tab={tab} operations={<ProjectFacts t={t} game={game}/>} />
         </Suspense>}

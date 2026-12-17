@@ -138,6 +138,11 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
 
   const pending = db.prepare(`SELECT count(*) AS c, min(created_at) AS oldest FROM gs_inbox WHERE game_id = ? AND state = 'pending'`)
     .get(gameId) as { c: number; oldest: string | null };
+  // Which targets are waiting, so the page marks exactly those (a problem click is keyed by its problem id).
+  const waiting = db.prepare(`SELECT dimension, problem_id FROM gs_inbox WHERE game_id = ? AND state = 'pending'`)
+    .all(gameId) as { dimension: string | null; problem_id: string | null }[];
+  const pendingDimensions = [...new Set(waiting.filter((w) => !w.problem_id && w.dimension).map((w) => w.dimension as string))].sort();
+  const pendingProblems = [...new Set(waiting.filter((w) => w.problem_id).map((w) => w.problem_id as string))].sort();
 
   const assetRows = db.prepare('SELECT stage, category FROM gs_assets WHERE game_id = ?').all(gameId) as { stage: string | null; category: string | null }[];
   const tally = (key: 'stage' | 'category') => {
@@ -161,7 +166,11 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
     blockers,
     history,
     ranking: STATUS_RANKING_RULE,
-    inbox: compact({ pending: pending.c, oldestPendingAt: pending.oldest ?? undefined }),
+    inbox: compact({
+      pending: pending.c, oldestPendingAt: pending.oldest ?? undefined,
+      pendingDimensions: pendingDimensions.length ? pendingDimensions : undefined,
+      pendingProblems: pendingProblems.length ? pendingProblems : undefined,
+    }),
     assets: { total: assetRows.length, byStage: tally('stage'), byCategory: tally('category') },
   });
 }

@@ -117,9 +117,9 @@ describe('buildSnapshot', () => {
     must(recordOwnerAction(g, { kind: 'answer', dimension: 'ship.price', value: 'Free' }, { now: T0 }));
     must(recordOwnerAction(g, { kind: 'answer', dimension: 'ship.stores', value: 'Steam' }, { now: day(1) }));
     must(importAssets(g, [{ id: 'a1', name: 'Lantern', stage: 'in-engine', category: 'Props' }, { id: 'a2', name: 'Keeper' }], { now: T0 }));
-    expect(buildSnapshot(g, day(1))!.inbox).toEqual({ pending: 2, oldestPendingAt: T0.toISOString() });
+    expect(buildSnapshot(g, day(1))!.inbox).toEqual({ pending: 2, oldestPendingAt: T0.toISOString(), pendingDimensions: ['ship.price', 'ship.stores'] });
     const later = buildSnapshot(g, new Date(T0.getTime() + INBOX_TTL_MS))!;
-    expect(later.inbox).toEqual({ pending: 1, oldestPendingAt: day(1).toISOString() });
+    expect(later.inbox).toEqual({ pending: 1, oldestPendingAt: day(1).toISOString(), pendingDimensions: ['ship.stores'] });
     expect(later.history[0]).toMatchObject({ kind: 'inbox-expired', dimension: 'ship.price' });
     const expired = getStatusDb().prepare(`SELECT count(*) AS c FROM gs_inbox WHERE game_id = ? AND state = 'expired'`).get(g) as { c: number };
     expect(expired.c).toBe(1);

@@ -216,6 +216,10 @@ export type Readiness = z.infer<typeof ReadinessSchema>;
 export const InboxSummarySchema = z.strictObject({
   pending: Count,
   oldestPendingAt: IsoTime.optional(),
+  /** Decisions with a click still waiting for the agent (omitted when none). */
+  pendingDimensions: z.array(DimensionId).min(1).optional(),
+  /** Problem ids with a click still waiting for the agent (omitted when none). */
+  pendingProblems: z.array(z.string().min(1)).min(1).optional(),
 });
 export type InboxSummary = z.infer<typeof InboxSummarySchema>;
 
