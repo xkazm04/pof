@@ -23,7 +23,7 @@ export interface GenrePlaybookEntry { id: string; name: string; rules: readonly 
 export const GENRE_PLAYBOOKS: readonly GenrePlaybookEntry[] = ${JSON.stringify(entries, null, 2)};
 `;
 if (process.argv.includes('--check')) {
-  const cur = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '';
+  const cur = fs.existsSync(target) ? fs.readFileSync(target, 'utf8').replace(/\r\n/g, '\n') : '';
   if (cur !== body) { console.error('genre-playbook.generated.ts is stale: run node scripts/genre-intel/gen-rules.mjs'); process.exit(1); }
   console.log('genre-playbook.generated.ts is current');
 } else {
