@@ -48,7 +48,7 @@ const rows = data.map((g) => `<section id="${g.id}"><h2>${esc(g.name)}<small>${e
  <div class="body">
   <h3>${esc(c.title)} <em>${esc(c.tagline)}</em></h3>
   <p>${esc(c.pitch)}</p>
-  <dl><dt>Loop</dt><dd>${esc(c.coreLoop)}</dd><dt>Twist</dt><dd>${esc(c.twist)}</dd><dt>Poof shows</dt><dd>${esc(c.pofFit)}</dd>${c.look ? `<dt>Look</dt><dd><b>${esc(c.look.name)}.</b> ${esc(c.look.route)}</dd>` : ''}<dt>Scope</dt><dd>${esc(c.scopeNote)}</dd></dl>
+  <dl><dt>Loop</dt><dd>${esc(c.coreLoop)}</dd><dt>Twist</dt><dd>${esc(c.twist)}</dd><dt>Poof shows</dt><dd>${esc(c.pofFit)}</dd>${c.look ? `<dt>Look</dt><dd><b>${esc(c.look.name)}.</b> ${esc(c.look.route)}</dd><dt>Budget</dt><dd>${esc(c.look.budget)} (target at 1080p60, not measured)</dd>` : ''}<dt>Scope</dt><dd>${esc(c.scopeNote)}</dd></dl>
   <div class="pal">${c.palette.map((p) => `<i style="background:${esc(p)}" title="${esc(p)}"></i>`).join('')}</div>
  </div>
  <div class="verdict" role="group" aria-label="Verdict for ${esc(c.title)}">

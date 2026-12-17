@@ -16,17 +16,25 @@ const out = path.resolve(opt('out', 'showcase-out'));
 const only = opt('only') ? opt('only').split(',') : null;
 const dir = path.join(out, 'concepts');
 
-const prompt = (c, s) => `The image is a raw, unedited GAMEPLAY SCREENSHOT captured from a running build of a small indie video game: exactly what the player sees on the monitor during an ordinary moment of play. It is not concept art, key art, a poster, a book illustration or a painting.
+const prompt = (c, s) => {
+  const l = LOOKS[s.look];
+  return `A direct 16:9 capture of a finished, modern commercial video game during ordinary live gameplay, running in real time on a current PC at high settings, exactly as the player sees it on the monitor. The graphics are modern, attractive and polished.
 
-RENDERING (the whole frame, no exceptions): ${LOOKS[s.look].render}.
-CAMERA: ${s.cam}. This is the fixed gameplay camera, not a cinematic angle. No dramatic foreshortening, no hero pose, nothing breaking the frame.
-ON SCREEN: ${s.shot}.
-HUD: ${s.hud}. The HUD is a flat screen-space overlay with aligned panels, simple icons and one clean sans-serif or pixel font. Write only the words and numbers quoted here, spelled exactly; add no other text.
-COLOURS: mainly ${c.palette.join(', ')}.
+CAMERA: ${s.cam}. This is the working gameplay camera: level, readable, no promotional angle.
+MOMENT: ${s.shot}.
+SCENE ART DIRECTION: ${s.art}.
+RENDERING: ${l.render}.
+LIGHT: ${l.light}. Light behaves consistently: cast shadows share one direction, feet and wheels have contact shadows, shadows hold reflected colour, glowing effects light the surfaces around them.
+MATERIALS: ${l.materials}. Every material reacts to light differently.
+QUALITY CEILING: ${l.ceiling}.
+DETAIL AT THREE SCALES: strong large silhouettes; then structural parts such as roof courses, armour plates, frames and joints; then seams, fasteners, wear and edge highlights. Curved and bevelled forms, purposeful set dressing grouped in clusters with calmer areas between them, ground that shows use. Characters and interactive objects stand out clearly from the scenery.
+COLOUR GRADING leans on these hues with natural variation: ${c.palette.join(', ')}.
+HUD: ${s.hud}. A finished commercial HUD: one refined type family, thin dividers, small high-resolution icons, subtle translucent backing, precise alignment, one accent colour; it stays at the edges and covers little of the frame. Write only the words and numbers quoted here, spelled exactly, and no other text.
 
-ASSET HONESTY: everything must look built by a team of three in three months. Reuse the same few models or tiles many times, leave plain empty areas of ground, use simple idle or mid-walk poses, simple particle effects and simple faces. Keep characters at true gameplay size.
-NEVER: brush strokes, paint texture, paper grain, ink hatching, engraving, film grain, ornate micro-detail, unique hand-drawn detail on every object, painterly lighting, a logo, a watermark, a border, a monitor or a window frame around the screen.
-Pass all of these constraints to the image tool unchanged; do not embellish them.`;
+It is a real-time game frame, so no brush strokes, no paper or canvas texture over the picture, no ink hatching, no book illustration, no poster composition, no hero pose facing the viewer, no heavy depth of field, no lens flare, no film grain.
+It is also a high-end frame, so no low-poly facets, no flat unshaded colours, no cone trees or box buildings, no plastic toy look, no pixel art, no chibi proportions, no bare untextured ground, no prototype-style grey HUD boxes.
+No logo, watermark, border, monitor or window frame. Pass all of these constraints to the image tool unchanged.`;
+};
 
 const q = [];
 const problems = [];
