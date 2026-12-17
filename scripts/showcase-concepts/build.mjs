@@ -8,6 +8,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { LOOKS } from './looks.mjs';
+import { SCREENS } from './screens.mjs';
 const args = process.argv.slice(2);
 const oi = args.indexOf('--out');
 const out = path.resolve(oi >= 0 ? args[oi + 1] : 'showcase-out');
@@ -24,7 +26,7 @@ async function thumb(id) {
   const dst = path.join(thumbDir, `${id}.jpg`);
   if (!sharp || !fs.existsSync(src)) return false;
   fs.mkdirSync(thumbDir, { recursive: true });
-  if (!fs.existsSync(dst)) await sharp(src).resize(720).jpeg({ quality: 78 }).toFile(dst);
+  if (!fs.existsSync(dst) || fs.statSync(dst).mtimeMs < fs.statSync(src).mtimeMs) await sharp(src).resize(720).jpeg({ quality: 78 }).toFile(dst);
   return true;
 }
 const data = [];
@@ -35,18 +37,18 @@ for (const g of genreMeta) {
   const concepts = [];
   for (const c of j.concepts) {
     const id = `${g.id}--${c.slug}`;
-    concepts.push({ ...c, id, hasImg: fs.existsSync(path.join(out, 'img', `${id}.png`)), hasThumb: await thumb(id) });
+    concepts.push({ ...c, id, look: LOOKS[SCREENS[c.slug]?.look], hasImg: fs.existsSync(path.join(out, 'img', `${id}.png`)), hasThumb: await thumb(id) });
   }
   data.push({ ...g, concepts });
 }
 const nav = data.map((g, i) => `<a href="#${g.id}" class="nav"><b>${i + 1}</b> ${esc(g.name)}<span class="cnt" data-g="${g.id}">0/5</span></a>`).join('');
 const rows = data.map((g) => `<section id="${g.id}"><h2>${esc(g.name)}<small>${esc(g.ref)}</small></h2>${g.concepts.map((c) => `
 <article class="row" data-id="${c.id}">
- <div class="art">${c.hasImg ? `<a href="img/${c.id}.png" target="_blank" rel="noopener"><img loading="lazy" src="img/${c.hasThumb ? `t/${c.id}.jpg` : `${c.id}.png`}" alt="${esc(c.title)} key art"></a>` : '<div class="noimg">no art yet</div>'}</div>
+ <div class="art">${c.hasImg ? `<a href="img/${c.id}.png" target="_blank" rel="noopener"><img loading="lazy" src="img/${c.hasThumb ? `t/${c.id}.jpg` : `${c.id}.png`}" alt="${esc(c.title)} gameplay screenshot"></a>` : '<div class="noimg">no art yet</div>'}</div>
  <div class="body">
   <h3>${esc(c.title)} <em>${esc(c.tagline)}</em></h3>
   <p>${esc(c.pitch)}</p>
-  <dl><dt>Loop</dt><dd>${esc(c.coreLoop)}</dd><dt>Twist</dt><dd>${esc(c.twist)}</dd><dt>Poof shows</dt><dd>${esc(c.pofFit)}</dd><dt>Scope</dt><dd>${esc(c.scopeNote)}</dd></dl>
+  <dl><dt>Loop</dt><dd>${esc(c.coreLoop)}</dd><dt>Twist</dt><dd>${esc(c.twist)}</dd><dt>Poof shows</dt><dd>${esc(c.pofFit)}</dd>${c.look ? `<dt>Look</dt><dd><b>${esc(c.look.name)}.</b> ${esc(c.look.route)}</dd>` : ''}<dt>Scope</dt><dd>${esc(c.scopeNote)}</dd></dl>
   <div class="pal">${c.palette.map((p) => `<i style="background:${esc(p)}" title="${esc(p)}"></i>`).join('')}</div>
  </div>
  <div class="verdict" role="group" aria-label="Verdict for ${esc(c.title)}">
@@ -64,8 +66,8 @@ aside h1{font-size:15px;margin:0 0 4px}aside p{color:var(--mute);margin:0 0 12px
 .nav b{color:var(--acc);width:18px}.cnt{margin-left:auto;color:var(--mute);font-size:11px}.nav.done .cnt{color:var(--ok)}
 main{padding:20px 28px;max-width:1280px}section{margin-bottom:40px;scroll-margin-top:12px}
 h2{font-size:18px;margin:0 0 12px;border-bottom:1px solid var(--line);padding-bottom:8px}h2 small{display:block;color:var(--mute);font-weight:400;font-size:12px;margin-top:2px}
-.row{display:grid;grid-template-columns:300px 1fr 190px;gap:16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:10px}
-.art img,.noimg{width:300px;height:169px;object-fit:cover;border-radius:6px;display:block;background:#000}.noimg{display:grid;place-items:center;color:var(--mute)}
+.row{display:grid;grid-template-columns:480px 1fr 150px;gap:16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:10px}
+.art img,.noimg{width:480px;height:270px;object-fit:cover;border-radius:6px;display:block;background:#000}.noimg{display:grid;place-items:center;color:var(--mute)}
 h3{margin:0 0 4px;font-size:16px}h3 em{color:var(--mute);font-weight:400;font-size:12px;margin-left:6px}p{margin:0 0 6px}
 dl{margin:0;display:grid;grid-template-columns:72px 1fr;gap:2px 8px;font-size:12px}dt{color:var(--mute)}dd{margin:0}
 .pal{display:flex;gap:4px;margin-top:6px}.pal i{width:22px;height:10px;border-radius:2px;border:1px solid var(--line)}
@@ -80,7 +82,7 @@ dl{margin:0;display:grid;grid-template-columns:72px 1fr;gap:2px 8px;font-size:12
 #submit{background:var(--acc);color:#04121f;border:0;border-radius:6px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}
 @media(max-width:1000px){body{grid-template-columns:1fr}aside{position:static;height:auto}.row{grid-template-columns:1fr}.art img,.noimg{width:100%;height:auto;aspect-ratio:16/9}}
 </style></head><body>
-<aside><h1>Poof showcase concepts</h1><p>${data.length} genres, ${data.reduce((n, g) => n + g.concepts.length, 0)} concepts. Mark each, then send the whole batch once.</p>${nav}</aside>
+<aside><h1>Poof showcase concepts</h1><p>${data.length} genres, ${data.reduce((n, g) => n + g.concepts.length, 0)} concepts, shown as target gameplay screenshots (generated mock-ups, not a running build). Mark each, then send the whole batch once.</p>${nav}</aside>
 <main>${rows}<div class="bar"><textarea id="comment" placeholder="batch comment (optional)" aria-label="Batch comment"></textarea><span id="tally"></span><button id="submit" type="button">Send verdicts (download verdicts.json)</button></div></main>
 <script>
 const KEY='poof-showcase-verdicts-v1';const state=JSON.parse(localStorage.getItem(KEY)||'{}');

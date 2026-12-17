@@ -29,11 +29,11 @@ Write exactly 5 DISTINCT concepts for a new, original game in this genre (no exi
 - pitch: <= 45 words, what the player does and feels
 - coreLoop: one sentence, the 30-second to 30-minute loop
 - twist: the one thing no one else in the genre does
-- artDirection: <= 40 words, concrete (medium, lighting, line quality, era), suitable for 2D key art
+- artDirection: <= 40 words, a REAL-TIME look a small team can build (e.g. flat-shaded low-poly 3D, cel-shaded 3D, pixel art, pre-rendered isometric sprites, flat 2D cutout rigs). Never a painting or print medium
 - palette: 4-6 CSS hex colours that fit the art direction
 - pofFit: which Poof capabilities it shows off (e.g. branching story graph, economy simulation, loot tables, combat balance, procedural levels, voice) - one sentence
 - scopeNote: honest scope for a small team in 3 months, one sentence
-- imagePrompt: a self-contained prompt for an image model: a single 16:9 key-art scene that shows the game's actual play moment (not a logo, no text, no UI chrome words), following the artDirection.
+- imagePrompt: a self-contained prompt for one 16:9 gameplay screenshot: fixed gameplay camera, ordinary moment of play, HUD, reused simple assets. Not key art, not an illustration
 Return ONLY the JSON object with genre="${g.id}".`;
 
 function run(g) {
