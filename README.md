@@ -1,5 +1,9 @@
 # Pillars of Fortune (PoF)
 
+> **Are you an agent asked to bring a user's game into Poof?** Read
+> [docs/agents/bring-a-game-into-poof.md](docs/agents/bring-a-game-into-poof.md) first: how to start
+> Poof, connect its tools, and onboard the game. Everything below describes the app itself.
+
 An AI-powered companion for building Unreal Engine 5 C++ games. PoF provides structured checklists, intelligent prompts, feature tracking, and quality evaluation — all designed to keep a large-scale game project on track from first prototype to polish pass.
 
 ## Philosophy

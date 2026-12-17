@@ -1,5 +1,9 @@
 # Project Guidance
 
+> **Working on a user's game, not on Poof itself?** If the user asked you to bring their game into Poof,
+> read [docs/agents/bring-a-game-into-poof.md](docs/agents/bring-a-game-into-poof.md) and follow it. The rest
+> of this file is for sessions developing Poof.
+
 <!-- personas:context-map:start -->
 ## Project Context Map
 
