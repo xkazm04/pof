@@ -86,7 +86,7 @@ export function plan(ppu: number): HTMLCanvasElement {
 }
 
 /* crate sides: the drawn planks plus stencils */
-export function crateSide(base: HTMLImageElement, kind: 'front' | 'side', logo?: CanvasImageSource | null): HTMLCanvasElement {
+export function crateSide(base: CanvasImageSource & { readonly height: number }, kind: 'front' | 'side', logo?: CanvasImageSource | null): HTMLCanvasElement {
   const ar = kind === 'front' ? W / H : D / H, h = Math.min(base.height, 900), c = cv(h * ar, h), g = ctx(c);
   g.drawImage(base, 0, 0, c.width, c.height);
   if (kind === 'front') {

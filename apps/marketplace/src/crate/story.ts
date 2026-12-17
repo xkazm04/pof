@@ -10,6 +10,7 @@ import { PANELS, Stage, type TexSource } from './engine';
 import * as K from './paperInk';
 import { END, HEROES, NEEDS, P, cl, createScenes, lerp, stageT, type PickKind } from './scenes';
 import { createTune } from './tune';
+import { ART_BY_CHAPTER, ART_CHAPTER, CHAPTER_BOUNDS, artSize, chapterAt, wantedChapter, type ArtSize } from './artPlan';
 import { PHONE_PATH } from './deviceSplit';
 
 interface ArtEntry { set: number; l: string; s: string; lw: number; lh: number; sw: number; sh: number }
@@ -19,7 +20,7 @@ const ART: Record<string, ArtEntry> = artManifest;
 const CUES: Record<string, [number, number]> = { title: [-1, 4.4], 1: [12.2, 20.4], m1: [22.8, 29.5], m2: [31.2, 38], m3: [39.8, 46.5], 2: [57.5, 66.6], lore: [68.2, 79.6], cast: [81.2, 93.9], art: [95.6, 108.6], aud: [110, 122.6], sys: [124, 136.6], 3: [146, 154.4], boss: [155.6, 198.6], sword: [204.2, 214], quest: [214.6, 224], choice: [224.6, 233.4], 4: [242.6, 264.8], web: [284, 297.2], steam: [305.5, 321.6], 6: [334.5, 346.2], end: [353, 361] };
 const REST: Record<string, number> = { title: 1.5, 1: 18.4, m1: 27.6, m2: 36.2, m3: 44.6, 2: 64, lore: 78.3, cast: 92.9, art: 107, aud: 121, sys: 134.4, 3: 153.4, sword: 212.4, quest: 222.4, choice: 231.6, 4: 262, web: 292, steam: 318.4, 6: 344.4, end: END };
 for (let i = 0; i < 6; i++) REST['boss' + i] = stageT(i) + 1.1; REST.boss = REST.boss0;
-const CHAPTERS = [[0, 47.5], [47.5, 138.5], [138.5, 234], [234, 268], [268, 326], [326, 347], [347, END]];
+const CHAPTERS = CHAPTER_BOUNDS.slice(0, -1).map((a, i) => [a, CHAPTER_BOUNDS[i + 1]]);
 const CHAPTER_REST = ['1', '2', '3', '4', 'web', '6', 'end'];
 const STOPS = Object.entries(REST).filter(([k]) => k !== 'boss').map(([k, v]) => (k === 'cast' ? 90.6 : v)).sort((a, b) => a - b);
 const STAGE_LINES = ['Why it lives in your world.', 'Rough shapes, many of them.', 'The drawing everyone builds from.', 'A model you can turn around.', 'It moves, frame by frame.', 'It finds its voice.'];
@@ -71,31 +72,79 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
 
   /* ---------- boot: the opening first, the rest of the art while you read it ---------- */
   const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); imgs.push(i); i.onload = () => (i.decode ? i.decode().then(() => ok(i), () => ok(i)) : ok(i)); i.onerror = no; i.src = src; });
-  const url = (n: string) => (S.small ? ART[n].s : ART[n].l);
-  const names1 = Object.keys(ART).filter((n) => ART[n].set === 1), names2 = Object.keys(ART).filter((n) => ART[n].set === 2);
-  let stage3d: Stage;
+  /* a drawing is decoded off the main thread (createImageBitmap); an image element is the fallback */
+  type Pic = HTMLImageElement | ImageBitmap;
+  const decode = async (src: string): Promise<Pic> => {
+    if (typeof createImageBitmap === 'function') {
+      try { const r = await fetch(src); if (r.ok) return await createImageBitmap(await r.blob(), { premultiplyAlpha: 'premultiply' }); } catch { /* the element path below tells the truth about a real failure */ }
+    }
+    return load(src);
+  };
+  /* the size of drawing this screen is worth: by the pixels it really renders, never by the window alone */
+  let artSz: ArtSize = 'l';
+  const url = (n: string) => (artSz === 's' ? ART[n].s : ART[n].l);
+  const artCache = new Map<string, Promise<Pic>>();
+  const fetchArt = (n: string): Promise<Pic> => {
+    let p = artCache.get(n);
+    if (!p) { p = decode(url(n)); artCache.set(n, p); p.catch(() => undefined); } /* awaited where it is used; this only keeps an early failure from reading as unhandled */
+    return p;
+  };
+  let stage3d: Stage, loadedTo = -1, wantTo = 0, streaming = false;
+  const hasArt = (n: string) => !!stage3d.tex[n], failed = new Set<string>();
+  /* one drawing onto the GPU; the bitmap is released straight after (the GPU holds the copy) */
+  function upload(n: string, p: Pic) {
+    if (hasArt(n)) return;
+    stage3d.texture(n, p);
+    if (n === 'ship') S.shipAsp = stage3d.tex.ship.asp;
+    if ('close' in p) p.close();
+  }
+  /* the next chapters' drawings, in story order, one texture per frame so the reader's scroll never stalls */
+  async function stream() {
+    if (streaming) return; streaming = true;
+    try {
+      while (loadedTo < wantTo) {
+        const c = loadedTo + 1, names = ART_BY_CHAPTER[c];
+        names.forEach(fetchArt);
+        for (const n of names) { let p: Pic; try { p = await fetchArt(n); } catch { alive(); failed.add(n); continue; } alive(); if (!hasArt(n)) { upload(n, p); await frame(); alive(); } }
+        loadedTo = c; dirty = true; kick();
+      }
+    } catch (e) { if (e !== DEAD && !dead) throw e; } finally { streaming = false; }
+  }
+  /** Asks for every chapter up to `c` (never fewer than already asked). */
+  const want = (c: number) => { if (c > wantTo) wantTo = c; if (loadedTo >= 0 && loadedTo < wantTo) void stream(); };
+  /** A drawing the picture needs right now that has not arrived: fetch it ahead of its chapter's turn. */
+  function ensure(n: string) {
+    if (hasArt(n)) return;
+    want(ART_CHAPTER[n] ?? 0);
+    void fetchArt(n).then((p) => { if (!dead) { upload(n, p); dirty = true; kick(); } }, (): void => { failed.add(n); });
+  }
+  /** The drawings in this frame that are not on the GPU yet (art only; the drawn textures are made at boot). */
+  const missing = (f: { sprites: { img: string; h: number; alpha?: number }[] }) => { let m = false; for (const s of f.sprites) if (s.h > .012 && (s.alpha === undefined || s.alpha > .004) && ART[s.img] && !hasArt(s.img) && !failed.has(s.img)) { ensure(s.img); m = true; } return m; };
   const letter = (c: string, col: string, as: string, size: number) => { const l = K.letter(c, col, size); stage3d.texture('L' + as, l); S.adv[as] = l.adv; S.capH[as] = l.capH; S.ratio[as] = l.ratio; };
 
   async function boot() {
     S.small = Math.min(innerWidth, innerHeight) < 600; buildKeys();
+    { const cw0 = innerWidth, ch0 = innerHeight, d0 = Math.min(devicePixelRatio || 1, 2, Math.sqrt(6.2e6 / (cw0 * ch0))); artSz = S.small ? 's' : artSize(Math.max(cw0, ch0) * d0, new URLSearchParams(location.search).get('art')); }
+    S.shipAsp = artSz === 's' ? ART.ship.sw / ART.ship.sh : ART.ship.lw / ART.ship.lh;
     stage3d = new Stage(canvas);
-    const pics = names1.map((n) => load(url(n)));
-    pics.forEach((p) => p.catch(() => undefined)); /* awaited below; this only keeps an early failure from reading as unhandled */
+    const first = ART_BY_CHAPTER[0], got0 = first.map(fetchArt);
     await Promise.all([document.fonts.load('40px Anton', 'WHAT'), document.fonts.load('700 20px Space', 'WHAT')]); alive();
     const logo = await load('/art/poof.svg').catch(() => null); alive();
-    const art: Record<string, HTMLImageElement> = {}, got = await Promise.all(pics); alive();
-    names1.forEach((n, i) => { art[n] = got[i]; stage3d.texture(n, got[i]); });
-    stage3d.texture('crateFront', K.crateSide(art.crate, 'front', logo)); stage3d.texture('crateSide', K.crateSide(art.crate, 'side'));
+    const got = await Promise.all(got0); alive();
+    const crate = got[first.indexOf('crate')];
+    first.forEach((n, i) => { if (n !== 'crate') upload(n, got[i]); });
+    stage3d.texture('crate', crate);
+    stage3d.texture('crateFront', K.crateSide(crate, 'front', logo)); stage3d.texture('crateSide', K.crateSide(crate, 'side'));
+    if ('close' in crate) crate.close();
+    loadedTo = 0;
     const ppu = S.small ? 250 : Math.min(500, Math.floor((stage3d.gl.getParameter(stage3d.gl.MAX_TEXTURE_SIZE) as number) / 6.4));
     stage3d.texture('plan', K.plan(ppu), { raw: true });
     S.adv = {}; S.capH = {}; S.ratio = {}; const size = S.small ? 260 : 620;
     for (const c of 'WHAT') letter(c, K.PAPER, c, size); for (const c of 'DOES') letter(c, K.YEL, c, size);
   }
-  /* second load, one texture per frame, so the opening never stutters */
+  /* the drawn textures, one per frame so the opening never stutters; the chapters' drawings stream beside them */
   async function rest() {
     const sm = S.small, jobs: (() => void)[] = [], tex = (n: string, f: () => TexSource) => jobs.push(() => stage3d.texture(n, f()));
-    const ps = names2.map((n) => load(url(n)).then((i) => [n, i] as const));
-    ps.forEach((p) => p.catch(() => undefined));
     for (const c of 'FRE') jobs.push(() => letter(c, K.PAPER, c === 'E' ? 'e' : c, sm ? 220 : 520));
     tex('window', () => K.browser(sm ? 900 : 1700)); tex('mark', () => K.stamp('CHECKED', sm ? 120 : 260, K.RED)); tex('kept', () => K.kept(sm ? 120 : 260));
     tex('mod0', () => K.board(sm ? 512 : 1100, 0)); tex('mod1', () => K.board(sm ? 512 : 1100, 1));
@@ -105,9 +154,10 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
     tex('barY', () => K.bar(K.YEL)); tex('barR', () => K.bar(K.RED)); tex('barW', () => K.bar(K.PAPER)); [.40, .70, 1].forEach((k, i) => tex('arc' + i, () => K.arc(k, sm ? 400 : 900)));
     tex('rope', () => K.rope()); tex('ring', () => K.ring(sm ? 128 : 300));
     const run = async (j: (() => void)[]) => { for (const f of j) { alive(); f(); await frame(); } };
-    await run(jobs.splice(0));
-    await Promise.all(ps.map((p) => p.then(([n, i]) => { jobs.push(() => stage3d.texture(n, i)); }))); alive();
-    await run(jobs); S.shipAsp = stage3d.tex.ship.asp; S.full = true; dirty = true;
+    want(Math.max(1, wantedChapter(S.target))); /* the drawings stream in beside the drawn textures */
+    await run(jobs);
+    while (loadedTo < Math.min(1, wantTo)) { await new Promise<void>((r) => { timers.push(setTimeout(r, 40)); }); alive(); } /* chapters 1 and 2 are in before the story counts as ready */
+    S.full = true; dirty = true;
     /* the browser also paints every set of words once, unseen, so no chapter opens with a hitch */
     root.classList.add('warm'); await new Promise<void>((r) => { timers.push(setTimeout(r, 120)); }); alive(); root.classList.remove('warm'); root.classList.add('full');
   }
@@ -159,7 +209,7 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
   /* with motion off, the scroll turns pages: every stop gets the same stretch */
   const toT = (f: number) => (S.calm ? STOPS[Math.min(STOPS.length - 1, Math.floor(f * STOPS.length))] : f * END);
   const toF = (T: number) => { if (!S.calm) return T / END; let i = 0; STOPS.forEach((v, k) => { if (Math.abs(v - T) < Math.abs(STOPS[i] - T)) i = k; }); return i === 0 ? 0 : i === STOPS.length - 1 ? 1 : (i + .5) / STOPS.length; };
-  const read = () => { S.target = toT(cl(scrollY / track())); dirty = true; poke(); };
+  const read = () => { S.target = toT(cl(scrollY / track())); want(wantedChapter(S.target)); dirty = true; poke(); };
   function size() {
     cw = canvas.clientWidth; ch = canvas.clientHeight; const full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(6.2e6 / (cw * ch))), dpr = full * (sharp ? 1 : quality);
     const w = Math.max(2, Math.round(cw * dpr)), h = Math.max(2, Math.round(ch * dpr)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -171,10 +221,8 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
      wakes it, and the ambient clock (S.time) carries on from where it stopped, so nothing jumps. */
   const REST_AFTER = 2.4;
   let idle = 0, started = false, stepping = false;
-  function poke() {
-    idle = 0;
-    if (started && !stepping && !raf && !dead) { last = performance.now(); raf = requestAnimationFrame(loop); }
-  }
+  function kick() { if (started && !stepping && !raf && !dead) { last = performance.now(); raf = requestAnimationFrame(loop); } }
+  function poke() { idle = 0; kick(); }
   function loop(now: number) {
     raf = 0;
     if (dead) return;
@@ -210,8 +258,11 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
     }
     dirty = false;
     /* every scene is drawn once behind the current one, so nothing stutters the first time it appears */
-    if (S.full && !S.calm && warm.length) { busy = true; stage3d.draw(pose(warm.shift() ?? 0, 9, S.time, canvas.width / canvas.height)); }
-    stage3d.draw(pose(S.T, S.intro, S.time, canvas.width / canvas.height));
+    if (S.full && !S.calm) { const i = warm.findIndex((w) => chapterAt(w) <= loadedTo); if (i >= 0) { busy = true; const f = pose(warm.splice(i, 1)[0], 9, S.time, canvas.width / canvas.height); if (!missing(f)) stage3d.draw(f); } }
+    /* a drawing that has not arrived is never drawn as a hole: the picture (and its words) hold the last whole frame until it is in */
+    const nowF = pose(S.T, S.intro, S.time, canvas.width / canvas.height);
+    if (missing(nowF)) { dirty = true; return true; }
+    stage3d.draw(nowF);
     words(S.T); labels(S.T, cw, ch);
     /* keep it smooth on weak machines: fewer pixels, same picture */
     if (S.full && S.time > 1.2 && raw < 600 && !sharp) { slow = raw > 27 ? slow + 1 : Math.max(0, slow - .5); if (slow > 10 && quality > .42) { quality *= raw > 60 ? .6 : .78; slow = 0; size(); } }
@@ -220,7 +271,7 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
 
   let tween = 0;
   function go(T: number) {
-    const y = toF(T) * track();
+    const y = toF(T) * track(); want(wantedChapter(T));
     if (S.calm) { scrollTo(0, y); return; }
     const from = scrollY, t0 = performance.now(), dur = 650 + Math.min(3400, Math.abs(y - from) / innerHeight * 330), id = ++tween;
     const step = (n: number) => { if (id !== tween || dead) return; const k = cl((n - t0) / dur); scrollTo(0, lerp(from, y, k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2)); if (k < 1) requestAnimationFrame(step); };
