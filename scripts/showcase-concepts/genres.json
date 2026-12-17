@@ -1,0 +1,12 @@
+[
+ {"id":"mm-dnd-rpg","name":"DnD party RPG in the spirit of Might & Magic","ref":"Might & Magic series (grid-step first-person dungeon, 4-6 member party, classes, spells, secrets, quests)","platform":"desktop"},
+ {"id":"decision-hero-story","name":"Decision hero story game","ref":"Dispatch (hero management through narrative choices with consequences, ensemble cast, episodic)","platform":"desktop"},
+ {"id":"browser-strategy","name":"Web browser strategy game","ref":"Travian (persistent browser empire building: villages, resources, build queues, troops, alliances, timers)","platform":"web"},
+ {"id":"browser-arpg","name":"Web browser Diablo-like RPG","ref":"Diablo (loot-driven action RPG, classes, skills, random dungeons, rarity tiers) running in a browser","platform":"web"},
+ {"id":"hex-tbs","name":"Turn-based strategy in the style of Heroes of Might and Magic 3","ref":"Heroes of Might and Magic 3 (hero + army, town building, adventure map, tactical battles, weekly economy)","platform":"desktop"},
+ {"id":"mech-shooter","name":"Mech action combat shooter","ref":"Armored Core / Titanfall style (customizable mechs, heat and boost management, weapon loadouts, missions)","platform":"desktop"},
+ {"id":"jrpg","name":"jRPG","ref":"classic JRPG (party, story, turn-based or ATB battles, world map, summons, character arcs)","platform":"desktop"},
+ {"id":"crpg-fallout","name":"cRPG in the style of Fallout","ref":"Fallout 1/2 (SPECIAL-style stats, action points, isometric, skills checks, consequence-heavy quests, post-apocalypse)","platform":"desktop"},
+ {"id":"wasteland-racing","name":"Racing game in a Mad Max-like world","ref":"Mad Max wasteland (armed vehicles, fuel and water scarcity, convoy raids, rival gangs, ramming)","platform":"desktop"},
+ {"id":"battle-chess","name":"Battle chess","ref":"Battle Chess (chess where captures are fought out; extend with unit identity, progression or roguelite structure)","platform":"desktop"}
+]
