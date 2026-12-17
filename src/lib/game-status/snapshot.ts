@@ -1,0 +1,167 @@
+/**
+ * Server-only: `buildSnapshot(gameId, now)` reads a game's status store into `pof.status-snapshot/3`.
+ *
+ * It first runs `expireInbox(now)` for the game (a write), then reads. The rules (all from the tested generator,
+ * `simulate.py`, so the page shows what the golden-path rounds measured):
+ *  - Effective state: an open `blocked` problem shows its decision as `blocked`; any open problem on a `proven`
+ *    decision shows it as `confirmed` (the proof no longer stands). Both are derived, never stored, so fixing the
+ *    problem restores the decision with no second write.
+ *  - Readiness over the decisions that apply (every state but `na`): settled = confirmed + locked + evidenced,
+ *    proven = evidenced, pct = `readinessPct` = (settled + proven) / (2 x total), rounded half to even.
+ *  - Ranking of open problems: blocked before attention, then `PROBLEM_IMPACT` by kind, then oldest first (then id).
+ *  - Dominant: the rank-1 problem; else the first `asked` decision; else the first `open` decision whose `who` is
+ *    `ask` ("first" = `orderedDimensions` order). Absent when none.
+ *  - Area status, first match: na (nothing applies), blocked, attention, asked, done (nothing open, proposed or
+ *    blocked), waiting (nothing settled), partial.
+ */
+import type Database from 'better-sqlite3';
+import {
+  DEFAULT_DIMENSIONS, PROBLEM_IMPACT, STATUS_RANKING_RULE, STATUS_SNAPSHOT_FORMAT, UNLISTED_PROBLEM_IMPACT,
+  orderedDimensions, readinessPct,
+  type AreaRollup, type AreaStatus, type Blocker, type DecisionState, type DecisionView, type Dominant, type HistoryEntry,
+  type HistoryKind, type ProblemAction, type Provenance, type StatusSnapshot,
+} from '@pof-std/contracts';
+import { expireInbox } from './writes';
+import {
+  ensureStatusTables, getStatusDb, type DecisionRow, type EvidenceRow, type HistoryRow, type MetaRow, type ProblemRow,
+} from './statusDb';
+
+/** How many history lines the snapshot carries (newest first). The store keeps every line. */
+export const SNAPSHOT_HISTORY_LIMIT = 200;
+
+const SETTLED: readonly DecisionState[] = ['confirmed', 'locked', 'evidenced'];
+
+/** Drop the keys whose value is null/undefined/'' - absent values are omitted keys. */
+function compact<T extends Record<string, unknown>>(o: T): T {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== '')) as T;
+}
+
+export function rankProblems(open: Pick<ProblemRow, 'id' | 'kind' | 'severity' | 'opened_at'>[]): typeof open {
+  const impact = (k: string) => PROBLEM_IMPACT[k] ?? UNLISTED_PROBLEM_IMPACT;
+  return [...open].sort((a, b) => Number(a.severity !== 'blocked') - Number(b.severity !== 'blocked')
+    || impact(a.kind) - impact(b.kind)
+    || (a.opened_at < b.opened_at ? -1 : a.opened_at > b.opened_at ? 1 : 0)
+    || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/** True once a game has a status (its `gs_meta` row). */
+export function hasStatus(gameId: string, opts: { db?: Database.Database } = {}): boolean {
+  const db = opts.db ?? getStatusDb();
+  return db.prepare('SELECT 1 FROM gs_meta WHERE game_id = ?').get(gameId) !== undefined;
+}
+
+/** The snapshot, or `null` when the game has no status. Throws only if the store itself cannot be read. */
+export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db?: Database.Database } = {}): StatusSnapshot | null {
+  const db = opts.db ?? getStatusDb();
+  if (opts.db) ensureStatusTables(db);
+  const exp = expireInbox(now, { db, gameId });
+  if (!exp.ok) throw new Error(exp.error);
+
+  const meta = db.prepare('SELECT * FROM gs_meta WHERE game_id = ?').get(gameId) as MetaRow | undefined;
+  if (!meta) return null;
+
+  const stored = new Map((db.prepare('SELECT * FROM gs_decisions WHERE game_id = ?').all(gameId) as DecisionRow[]).map((r) => [r.dimension, r]));
+  const openProblems = db.prepare(`SELECT * FROM gs_problems WHERE game_id = ? AND status = 'open'`).all(gameId) as ProblemRow[];
+  const latestEvidence = new Map<string, EvidenceRow>();
+  for (const e of db.prepare('SELECT * FROM gs_evidence WHERE game_id = ? ORDER BY at, rowid').all(gameId) as EvidenceRow[]) {
+    latestEvidence.set(e.dimension, e);
+  }
+
+  // Decisions, in display order, with the derived (effective) state.
+  const order = orderedDimensions(DEFAULT_DIMENSIONS);
+  const areaOf = new Map(order.map((d) => [d.id, d.area]));
+  const dimensions: Record<string, DecisionView> = {};
+  for (const d of order) {
+    const row = stored.get(d.id);
+    let state = (row?.state ?? 'open') as DecisionState;
+    const onDim = openProblems.filter((p) => p.dimension === d.id);
+    if (state !== 'na' && onDim.some((p) => p.severity === 'blocked')) state = 'blocked';
+    else if (state === 'evidenced' && onDim.length > 0) state = 'confirmed';
+    const ev = latestEvidence.get(d.id);
+    const provenance = compact<Provenance>({
+      decidedBy: row?.decided_by ?? undefined,
+      decidedAt: row?.decided_at ?? undefined,
+      source: row?.source ?? undefined,
+      evidence: ev ? compact({ name: ev.name, runRef: ev.run_ref ?? undefined, checked: ev.checked ?? undefined, passed: ev.passed === 1, at: ev.at }) : undefined,
+    });
+    dimensions[d.id] = compact<DecisionView>({
+      area: d.area, label: d.label, question: d.question, who: d.who, state,
+      answer: row?.answer ?? undefined, proposal: row?.proposal ?? undefined, reason: row?.reason ?? undefined,
+      provenance: Object.keys(provenance).length ? provenance : undefined,
+    });
+  }
+
+  const applying = order.filter((d) => dimensions[d.id].state !== 'na');
+  const settled = applying.filter((d) => SETTLED.includes(dimensions[d.id].state)).length;
+  const proven = applying.filter((d) => dimensions[d.id].state === 'evidenced').length;
+
+  const blockers: Blocker[] = (rankProblems(openProblems) as ProblemRow[]).map((p, i) => compact<Blocker>({
+    id: p.id, rank: i + 1, kind: p.kind, dimension: p.dimension, area: areaOf.get(p.dimension) ?? p.dimension.split('.')[0],
+    severity: p.severity as Blocker['severity'], title: p.title, detail: p.detail ?? undefined, cause: p.cause ?? undefined,
+    owner: p.owner ?? undefined, openedAt: p.opened_at,
+    action: p.action_json ? (JSON.parse(p.action_json) as ProblemAction) : undefined,
+  }));
+
+  const areas: AreaRollup[] = DEFAULT_DIMENSIONS.areas.map((a) => {
+    const ds = applying.filter((d) => d.area === a.id).map((d) => dimensions[d.id].state);
+    const n = (s: DecisionState) => ds.filter((x) => x === s).length;
+    const counts = { open: n('open'), asked: n('asked'), proposed: n('proposed'), confirmed: n('confirmed'), locked: n('locked'), evidenced: n('evidenced'), blocked: n('blocked') };
+    const inArea = blockers.filter((b) => b.area === a.id);
+    const status: AreaStatus = ds.length === 0 ? 'na'
+      : inArea.some((b) => b.severity === 'blocked') ? 'blocked'
+        : inArea.length > 0 ? 'attention'
+          : counts.asked > 0 ? 'asked'
+            : counts.open + counts.proposed + counts.blocked === 0 ? 'done'
+              : counts.confirmed + counts.locked + counts.evidenced === 0 ? 'waiting'
+                : 'partial';
+    return { id: a.id, label: a.label, dimensions: ds.length, counts, status };
+  });
+
+  let dominant: Dominant | undefined;
+  if (blockers[0]) {
+    const b = blockers[0];
+    dominant = compact<Dominant>({ kind: 'blocker', dimension: b.dimension, title: b.title, detail: b.detail, blocker: b.id });
+  } else {
+    const q = order.find((d) => dimensions[d.id].state === 'asked')
+      ?? order.find((d) => dimensions[d.id].state === 'open' && d.who === 'ask');
+    if (q) {
+      const v = dimensions[q.id];
+      dominant = compact<Dominant>({ kind: 'question', dimension: q.id, title: q.question, proposal: v.proposal, reason: v.reason });
+    }
+  }
+
+  const history: HistoryEntry[] = (db.prepare('SELECT * FROM gs_history WHERE game_id = ? ORDER BY id DESC LIMIT ?')
+    .all(gameId, SNAPSHOT_HISTORY_LIMIT) as HistoryRow[]).map((h) => compact<HistoryEntry>({
+    id: h.id, at: h.at, who: h.who, kind: h.kind as HistoryKind, dimension: h.dimension ?? undefined,
+    from: h.from_val ?? undefined, to: h.to_val ?? undefined, what: h.what,
+  }));
+
+  const pending = db.prepare(`SELECT count(*) AS c, min(created_at) AS oldest FROM gs_inbox WHERE game_id = ? AND state = 'pending'`)
+    .get(gameId) as { c: number; oldest: string | null };
+
+  const assetRows = db.prepare('SELECT stage, category FROM gs_assets WHERE game_id = ?').all(gameId) as { stage: string | null; category: string | null }[];
+  const tally = (key: 'stage' | 'category') => {
+    const out: Record<string, number> = {};
+    for (const r of assetRows) { const k = r[key] ?? 'unknown'; out[k] = (out[k] ?? 0) + 1; }
+    return out;
+  };
+
+  return compact<StatusSnapshot>({
+    format: STATUS_SNAPSHOT_FORMAT,
+    gameId,
+    asOf: now.toISOString(),
+    meta: compact({
+      pitch: meta.pitch ?? undefined, genre: meta.genre ?? undefined, engine: meta.engine ?? undefined,
+      phase: meta.phase ?? undefined, launchAt: meta.launch_at ?? undefined, onboardedAt: meta.onboarded_at, updatedAt: meta.updated_at,
+    }),
+    readiness: { total: applying.length, settled, proven, pct: readinessPct(settled, proven, applying.length) },
+    areas,
+    dimensions,
+    dominant,
+    blockers,
+    history,
+    ranking: STATUS_RANKING_RULE,
+    inbox: compact({ pending: pending.c, oldestPendingAt: pending.oldest ?? undefined }),
+    assets: { total: assetRows.length, byStage: tally('stage'), byCategory: tally('category') },
+  });
+}

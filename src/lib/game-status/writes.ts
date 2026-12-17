@@ -1,0 +1,578 @@
+/**
+ * Server-only: every write to a game's project status. Each operation is validated first, runs in ONE SQLite
+ * transaction, appends at least one `gs_history` line in that same transaction, and publishes `status.changed`
+ * only after it commits. A refused or failed write returns `{ ok: false, error }` and changes nothing.
+ *
+ * Two writers, two doors:
+ *  - the agent (`POST .../status/write`, `requireOperator`): `writeDecision`, `openProblem`, `fixProblem`,
+ *    `addEvidence`, `importAssets`, `setMeta`, `ackInbox`;
+ *  - the owner's click (`POST .../status/actions`, the browser gate): `recordOwnerAction` - the decision change,
+ *    its history line and the inbox item the agent reads next all commit together.
+ * `expireInbox` is a write too (pending -> expired); the snapshot runs it before it reads.
+ *
+ * A dimension id must be in `DEFAULT_DIMENSIONS`; anything else is refused before the transaction opens.
+ */
+import { randomUUID } from 'node:crypto';
+import type Database from 'better-sqlite3';
+import {
+  DEFAULT_DIMENSIONS, DECIDED_BY_AGENT, DECIDED_BY_OWNER, DecidedBySchema, IsoTime, ProblemActionSchema,
+  ProblemSeveritySchema, type DecisionState, type HistoryKind, type InboxKind, type ProblemAction,
+} from '@pof-std/contracts';
+import { isWellFormedGameId } from '@/lib/games/types';
+import { publishStatusChanged } from './events';
+import {
+  ensureStatusTables, getStatusDb, type AssetRow, type DecisionRow, type InboxRow, type ProblemRow,
+} from './statusDb';
+
+export interface WriteOpts {
+  /** Default `getStatusDb()`. */
+  db?: Database.Database;
+  /** Default `new Date()`. Every timestamp of one write is this instant. */
+  now?: Date;
+}
+
+/** A pending inbox item the agent has not settled expires after this. */
+export const INBOX_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const TEXT_MAX = 4000;
+export const SUPERSEDED_NOTE = 'superseded';
+
+const DIMENSION_LABEL = new Map(DEFAULT_DIMENSIONS.dimensions.map((d) => [d.id, d.label]));
+
+export function isKnownDimension(id: unknown): id is string {
+  return typeof id === 'string' && DIMENSION_LABEL.has(id);
+}
+
+/* ------------------------------------------------------------ plumbing */
+
+/** HTTP-shaped refusal codes: 400 malformed, 404 no such thing, 409 conflicts with the stored state, 500 the store failed. */
+export type WriteStatus = 400 | 404 | 409 | 500;
+
+/** `Result<T, string>`-compatible, plus the status a route answers with. */
+export type WriteResult<T> = { ok: true; data: T } | { ok: false; error: string; status: WriteStatus };
+
+/** Thrown inside a transaction to roll it back with an owner-readable reason. */
+class Refusal extends Error {
+  constructor(message: string, readonly status: WriteStatus) { super(message); }
+}
+
+function refuse(msg: string, status: WriteStatus = 400): never { throw new Refusal(msg, status); }
+
+function text(v: unknown, field: string, required: true): string;
+function text(v: unknown, field: string, required?: false): string | undefined;
+function text(v: unknown, field: string, required = false): string | undefined {
+  if (v === undefined || v === null || v === '') return required ? refuse(`${field} is required`) : undefined;
+  if (typeof v !== 'string') return refuse(`${field} must be a string`);
+  const t = v.trim();
+  if (!t) return required ? refuse(`${field} is required`) : undefined;
+  if (t.length > TEXT_MAX) return refuse(`${field} is longer than ${TEXT_MAX} characters`);
+  return t;
+}
+
+function byOf(v: unknown): string {
+  if (v === undefined) return DECIDED_BY_AGENT;
+  const r = DecidedBySchema.safeParse(typeof v === 'string' ? v.trim() : v);
+  return r.success ? r.data : refuse('by must be "you", a person\'s name or "Claude Code" (1..80 characters)');
+}
+
+function dimensionOf(v: unknown): string {
+  return isKnownDimension(v) ? v : refuse(`unknown dimension ${JSON.stringify(v)} (not in DEFAULT_DIMENSIONS)`);
+}
+
+const labelOf = (dim: string) => DIMENSION_LABEL.get(dim) ?? dim;
+
+interface Change<T> { value: T; changed: boolean }
+
+/**
+ * Validate the game id, then run `body` in one transaction. A `Refusal` (or any throw) rolls everything back.
+ * `status.changed` is published after the commit, and only when the body changed something.
+ */
+function run<T>(gameId: string, opts: WriteOpts, body: (db: Database.Database, at: string) => Change<T>): WriteResult<T> {
+  if (!isWellFormedGameId(gameId)) return { ok: false, error: `"${gameId}" is not a game id`, status: 400 };
+  const db = opts.db ?? getStatusDb();
+  if (opts.db) ensureStatusTables(db);
+  const at = (opts.now ?? new Date()).toISOString();
+  let out: Change<T>;
+  try {
+    out = db.transaction(() => body(db, at))();
+  } catch (e) {
+    if (e instanceof Refusal) return { ok: false, error: e.message, status: e.status };
+    return { ok: false, error: `status write failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
+  }
+  if (out.changed) publishStatusChanged(gameId, at);
+  return { ok: true, data: out.value };
+}
+
+function touchMeta(db: Database.Database, gameId: string, at: string): boolean {
+  const existed = db.prepare('SELECT 1 FROM gs_meta WHERE game_id = ?').get(gameId) !== undefined;
+  db.prepare(`INSERT INTO gs_meta (game_id, onboarded_at, updated_at) VALUES (?, ?, ?)
+    ON CONFLICT(game_id) DO UPDATE SET updated_at = excluded.updated_at`).run(gameId, at, at);
+  return !existed;
+}
+
+interface HistoryLine { who: string; kind: HistoryKind; dimension?: string; from?: string | null; to?: string | null; what: string }
+
+function appendHistory(db: Database.Database, gameId: string, at: string, h: HistoryLine): number {
+  const r = db.prepare(`INSERT INTO gs_history (game_id, at, who, kind, dimension, from_val, to_val, what)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(gameId, at, h.who, h.kind, h.dimension ?? null, h.from || null, h.to || null, h.what);
+  return Number(r.lastInsertRowid);
+}
+
+function readDecision(db: Database.Database, gameId: string, dimension: string): DecisionRow {
+  const row = db.prepare('SELECT * FROM gs_decisions WHERE game_id = ? AND dimension = ?').get(gameId, dimension) as DecisionRow | undefined;
+  return row ?? {
+    game_id: gameId, dimension, state: 'open', answer: null, proposal: null, reason: null,
+    source: null, decided_by: null, decided_at: null, updated_at: '',
+  };
+}
+
+function saveDecision(db: Database.Database, row: DecisionRow, at: string): void {
+  db.prepare(`INSERT INTO gs_decisions (game_id, dimension, state, answer, proposal, reason, source, decided_by, decided_at, updated_at)
+    VALUES (@game_id, @dimension, @state, @answer, @proposal, @reason, @source, @decided_by, @decided_at, @updated_at)
+    ON CONFLICT(game_id, dimension) DO UPDATE SET state = excluded.state, answer = excluded.answer, proposal = excluded.proposal,
+      reason = excluded.reason, source = excluded.source, decided_by = excluded.decided_by, decided_at = excluded.decided_at,
+      updated_at = excluded.updated_at`).run({ ...row, updated_at: at });
+}
+
+function insertEvidence(db: Database.Database, gameId: string, dimension: string, ev: EvidenceInput, at: string): void {
+  db.prepare(`INSERT INTO gs_evidence (game_id, dimension, name, run_ref, checked, passed, at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    .run(gameId, dimension, ev.name, ev.runRef ?? null, ev.checked ?? null, ev.passed ? 1 : 0, at);
+}
+
+const hasStatus = (db: Database.Database, gameId: string) => db.prepare('SELECT 1 FROM gs_meta WHERE game_id = ?').get(gameId) !== undefined;
+
+/* ------------------------------------------------------------ decisions (the agent) */
+
+export const DECISION_ACTIONS = ['ask', 'propose', 'confirm', 'change', 'lock', 'na', 'evidence', 'block', 'reopen'] as const;
+export type DecisionAction = (typeof DECISION_ACTIONS)[number];
+
+export interface EvidenceInput { name: string; runRef?: string; checked?: string; passed: boolean }
+
+export interface DecisionWrite {
+  dimension: string;
+  action: DecisionAction;
+  /** The answer (`confirm`, `change`, `lock`). */
+  value?: string;
+  /** The agent's draft (`propose`, optionally `ask`). */
+  proposal?: string;
+  /** Why (`na` and `block` require it). */
+  reason?: string;
+  /** Where the decision came from (`chat`, `design-doc`, `onboarding`, …). Kept when omitted. */
+  source?: string;
+  /** `decidedBy`: `you`, a person's name, or `Claude Code` (the default). */
+  by?: string;
+  /** The `evidence` action's proof. */
+  evidence?: EvidenceInput;
+}
+
+const SETTLED: readonly string[] = ['confirmed', 'locked', 'evidenced'];
+
+function evidenceOf(v: unknown): EvidenceInput {
+  if (!v || typeof v !== 'object') return refuse('evidence { name, passed, runRef?, checked? } is required');
+  const e = v as Record<string, unknown>;
+  if (typeof e.passed !== 'boolean') return refuse('evidence.passed must be true or false');
+  return { name: text(e.name, 'evidence.name', true), runRef: text(e.runRef, 'evidence.runRef'), checked: text(e.checked, 'evidence.checked'), passed: e.passed };
+}
+
+export function writeDecision(gameId: string, input: DecisionWrite, opts: WriteOpts = {}): WriteResult<{ dimension: string; state: DecisionState; historyId: number }> {
+  return run(gameId, opts, (db, at) => {
+    const dimension = dimensionOf(input?.dimension);
+    const op = (DECISION_ACTIONS as readonly string[]).includes(input.action) ? input.action : refuse(`action must be one of: ${DECISION_ACTIONS.join(', ')}`);
+    const who = byOf(input.by);
+    const value = text(input.value, 'value');
+    const proposal = text(input.proposal, 'proposal');
+    const reason = text(input.reason, 'reason');
+    const source = text(input.source, 'source');
+    touchMeta(db, gameId, at);
+    const cur = readDecision(db, gameId, dimension);
+    if (cur.state === 'locked' && op !== 'evidence') {
+      refuse(`${dimension} is locked by the owner; an agent may not change it (the owner can move it on the Floor Plan)`, 409);
+    }
+    const next: DecisionRow = { ...cur, source: source ?? cur.source };
+    const label = labelOf(dimension);
+    const extra: HistoryLine[] = [];
+    let line: HistoryLine;
+    switch (op) {
+      case 'ask': {
+        // One decision is "asked now": asking another returns the previous one to its queue.
+        const prev = db.prepare(`SELECT * FROM gs_decisions WHERE game_id = ? AND state = 'asked' AND dimension <> ?`).all(gameId, dimension) as DecisionRow[];
+        for (const p of prev) {
+          saveDecision(db, { ...p, state: p.proposal ? 'proposed' : 'open' }, at);
+          extra.push({ who, kind: 'decision-reopened', dimension: p.dimension, from: 'asked', to: p.proposal ? 'proposed' : 'open', what: `No longer asked: ${labelOf(p.dimension)}` });
+        }
+        Object.assign(next, { state: 'asked', proposal: proposal ?? cur.proposal, reason: reason ?? cur.reason });
+        line = { who, kind: 'decision-asked', dimension, from: cur.state, to: 'asked', what: `Asked: ${label}` };
+        break;
+      }
+      case 'propose': {
+        const p = proposal ?? value ?? refuse('proposal is required');
+        Object.assign(next, { state: 'proposed', proposal: p, reason: reason ?? cur.reason });
+        line = { who, kind: 'decision-proposed', dimension, to: p, what: `Proposed: ${label}` };
+        break;
+      }
+      case 'confirm': {
+        const a = value ?? cur.proposal ?? refuse('value is required (there is no proposal to confirm)');
+        Object.assign(next, { state: 'confirmed', answer: a, proposal: null, reason: reason ?? cur.reason, decided_by: who, decided_at: at });
+        line = { who, kind: 'decision-confirmed', dimension, from: cur.answer, to: a, what: `Confirmed: ${label}` };
+        break;
+      }
+      case 'change': {
+        const a = value ?? refuse('value is required');
+        // A changed answer is no longer the one the evidence proved.
+        Object.assign(next, { state: 'confirmed', answer: a, proposal: null, reason: reason ?? cur.reason, decided_by: who, decided_at: at });
+        line = { who, kind: 'decision-changed', dimension, from: cur.answer, to: a, what: `Changed decision: ${label}` };
+        break;
+      }
+      case 'lock': {
+        const a = value ?? cur.answer ?? cur.proposal ?? refuse('value is required (nothing to lock)');
+        Object.assign(next, { state: 'locked', answer: a, proposal: null, decided_by: who, decided_at: at });
+        line = { who, kind: 'decision-locked', dimension, from: cur.answer, to: a, what: `Locked: ${label}` };
+        break;
+      }
+      case 'na': {
+        const r = reason ?? refuse('reason is required to mark a decision not needed');
+        Object.assign(next, { state: 'na', answer: null, proposal: null, reason: r, decided_by: who, decided_at: at });
+        line = { who, kind: 'decision-na', dimension, from: cur.state, to: 'na', what: `Not needed: ${label}` };
+        break;
+      }
+      case 'evidence': {
+        const ev = evidenceOf(input.evidence);
+        if (!SETTLED.includes(cur.state)) refuse(`${dimension} is ${cur.state}; only a settled decision (confirmed, locked or proven) can be proven`, 409);
+        insertEvidence(db, gameId, dimension, ev, at);
+        // A lock is the owner's and outranks proof: a locked decision stays locked and keeps its evidence.
+        next.state = cur.state === 'locked' ? 'locked' : ev.passed ? 'evidenced' : 'confirmed';
+        line = ev.passed
+          ? { who, kind: 'proven', dimension, from: cur.state, to: next.state, what: `Proved: ${label} (${ev.name})` }
+          : { who, kind: 'evidence-added', dimension, from: cur.state, to: next.state, what: `Evidence failed: ${label} (${ev.name})` };
+        break;
+      }
+      case 'block': {
+        const r = reason ?? refuse('reason is required to block a decision (name what it waits for)');
+        Object.assign(next, { state: 'blocked', reason: r });
+        line = { who, kind: 'decision-blocked', dimension, from: cur.state, to: 'blocked', what: `Blocked: ${label}` };
+        break;
+      }
+      case 'reopen': {
+        Object.assign(next, { state: 'open', answer: null, proposal: null, reason: reason ?? null, decided_by: null, decided_at: null });
+        line = { who, kind: 'decision-reopened', dimension, from: cur.state, to: 'open', what: `Reopened: ${label}` };
+        break;
+      }
+    }
+    saveDecision(db, next, at);
+    for (const h of extra) appendHistory(db, gameId, at, h);
+    const historyId = appendHistory(db, gameId, at, line);
+    return { value: { dimension, state: next.state as DecisionState, historyId }, changed: true };
+  });
+}
+
+/* ------------------------------------------------------------ problems, evidence, assets, meta (the agent) */
+
+export interface ProblemInput {
+  /** Default a generated `p-<8 hex>`. */
+  id?: string;
+  kind: string;
+  dimension: string;
+  severity: 'blocked' | 'attention';
+  title: string;
+  detail?: string;
+  cause?: string;
+  owner?: string;
+  action?: ProblemAction;
+  by?: string;
+}
+
+const PROBLEM_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const KIND = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+export function openProblem(gameId: string, input: ProblemInput, opts: WriteOpts = {}): WriteResult<{ id: string; historyId: number }> {
+  return run(gameId, opts, (db, at) => {
+    const dimension = dimensionOf(input?.dimension);
+    const id = input.id === undefined ? `p-${randomUUID().slice(0, 8)}` : (typeof input.id === 'string' && PROBLEM_ID.test(input.id) ? input.id : refuse('id must be 1..64 letters, digits, ".", "_" or "-"'));
+    const kind = typeof input.kind === 'string' && KIND.test(input.kind) ? input.kind : refuse('kind must be a lowercase slug (fps, buildfail, unlicensed, …)');
+    const sev = ProblemSeveritySchema.safeParse(input.severity);
+    if (!sev.success) refuse('severity must be blocked or attention');
+    const title = text(input.title, 'title', true);
+    let action: ProblemAction | undefined;
+    if (input.action !== undefined) {
+      const a = ProblemActionSchema.safeParse(input.action);
+      action = a.success ? a.data : refuse(`action is malformed: ${a.error?.issues.map((i) => `${i.path.join('.') || 'action'} ${i.message}`).join('; ')}`);
+    }
+    const who = byOf(input.by);
+    touchMeta(db, gameId, at);
+    const existing = db.prepare('SELECT status FROM gs_problems WHERE game_id = ? AND id = ?').get(gameId, id) as { status: string } | undefined;
+    if (existing) refuse(`problem ${id} already exists (${existing.status}); open a new problem with a new id`, 409);
+    db.prepare(`INSERT INTO gs_problems (game_id, id, kind, dimension, severity, title, detail, cause, owner, action_json, opened_at, status, fixed_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', NULL)`).run(
+      gameId, id, kind, dimension, input.severity, title, text(input.detail, 'detail') ?? null, text(input.cause, 'cause') ?? null,
+      text(input.owner, 'owner') ?? null, action ? JSON.stringify(action) : null, at,
+    );
+    const historyId = appendHistory(db, gameId, at, { who, kind: 'problem-opened', dimension, what: `Problem found: ${title}` });
+    return { value: { id, historyId }, changed: true };
+  });
+}
+
+export function fixProblem(gameId: string, input: { id: string; by?: string; note?: string }, opts: WriteOpts = {}): WriteResult<{ id: string; historyId: number }> {
+  return run(gameId, opts, (db, at) => {
+    const who = byOf(input?.by);
+    const note = text(input?.note, 'note');
+    const row = db.prepare('SELECT * FROM gs_problems WHERE game_id = ? AND id = ?').get(gameId, input?.id) as ProblemRow | undefined;
+    if (!row) refuse(`no problem ${JSON.stringify(input?.id)} for ${gameId}`, 404);
+    if (row.status !== 'open') refuse(`problem ${row.id} is already fixed (${row.fixed_at})`, 409);
+    db.prepare(`UPDATE gs_problems SET status = 'fixed', fixed_at = ? WHERE game_id = ? AND id = ?`).run(at, gameId, row.id);
+    touchMeta(db, gameId, at);
+    const historyId = appendHistory(db, gameId, at, { who, kind: 'problem-fixed', dimension: row.dimension, what: `Fixed: ${row.title}${note ? ` (${note})` : ''}` });
+    return { value: { id: row.id, historyId }, changed: true };
+  });
+}
+
+/** Record a check's result against a decision without moving its state (`writeDecision` action `evidence` moves it). */
+export function addEvidence(gameId: string, input: { dimension: string; name: string; runRef?: string; checked?: string; passed: boolean; by?: string }, opts: WriteOpts = {}): WriteResult<{ historyId: number }> {
+  return run(gameId, opts, (db, at) => {
+    const dimension = dimensionOf(input?.dimension);
+    const ev = evidenceOf(input);
+    const who = byOf(input.by);
+    touchMeta(db, gameId, at);
+    insertEvidence(db, gameId, dimension, ev, at);
+    const historyId = appendHistory(db, gameId, at, {
+      who, kind: 'evidence-added', dimension, what: `Evidence ${ev.passed ? 'passed' : 'failed'}: ${ev.name}${ev.runRef ? ` ${ev.runRef}` : ''}`,
+    });
+    return { value: { historyId }, changed: true };
+  });
+}
+
+export interface AssetInput {
+  id: string; name: string; category?: string; stage?: string; licence?: string; source?: string; tool?: string; model?: string; path?: string;
+}
+const ASSET_FIELDS = ['category', 'stage', 'licence', 'source', 'tool', 'model', 'path'] as const;
+export const IMPORT_ASSETS_MAX = 5000;
+
+/** Bulk upsert by id. Re-importing the same records changes nothing and appends no history (idempotent). */
+export function importAssets(gameId: string, assets: AssetInput[], opts: WriteOpts & { by?: string } = {}): WriteResult<{ added: number; updated: number; unchanged: number }> {
+  return run(gameId, opts, (db, at) => {
+    if (!Array.isArray(assets) || assets.length === 0) refuse('assets must be a non-empty array');
+    if (assets.length > IMPORT_ASSETS_MAX) refuse(`at most ${IMPORT_ASSETS_MAX} assets per import`);
+    const who = byOf(opts.by);
+    const seen = new Set<string>();
+    const rows: AssetRow[] = assets.map((a, i) => {
+      const id = typeof a?.id === 'string' && PROBLEM_ID.test(a.id) ? a.id : refuse(`assets.${i}.id must be 1..64 letters, digits, ".", "_" or "-"`);
+      if (seen.has(id)) refuse(`assets.${i}.id ${JSON.stringify(id)} appears twice`);
+      seen.add(id);
+      const row = { game_id: gameId, id, name: text(a.name, `assets.${i}.name`, true) } as AssetRow;
+      for (const f of ASSET_FIELDS) row[f] = text(a[f], `assets.${i}.${f}`) ?? null;
+      return row;
+    });
+    const get = db.prepare('SELECT * FROM gs_assets WHERE game_id = ? AND id = ?');
+    const upsert = db.prepare(`INSERT INTO gs_assets (game_id, id, name, category, stage, licence, source, tool, model, path)
+      VALUES (@game_id, @id, @name, @category, @stage, @licence, @source, @tool, @model, @path)
+      ON CONFLICT(game_id, id) DO UPDATE SET name = excluded.name, category = excluded.category, stage = excluded.stage,
+        licence = excluded.licence, source = excluded.source, tool = excluded.tool, model = excluded.model, path = excluded.path`);
+    let added = 0; let updated = 0; let unchanged = 0;
+    for (const r of rows) {
+      const old = get.get(gameId, r.id) as AssetRow | undefined;
+      if (!old) { added++; upsert.run(r); continue; }
+      const same = old.name === r.name && ASSET_FIELDS.every((f) => old[f] === r[f]);
+      if (same) { unchanged++; continue; }
+      updated++; upsert.run(r);
+    }
+    if (added + updated === 0) return { value: { added, updated, unchanged }, changed: false };
+    touchMeta(db, gameId, at);
+    appendHistory(db, gameId, at, { who, kind: 'assets-imported', what: `Imported assets: ${added} new, ${updated} updated` });
+    return { value: { added, updated, unchanged }, changed: true };
+  });
+}
+
+export interface MetaInput { pitch?: string; genre?: string; engine?: string; phase?: string; launchAt?: string; by?: string }
+const META_FIELDS = [['pitch', 'pitch'], ['genre', 'genre'], ['engine', 'engine'], ['phase', 'phase'], ['launchAt', 'launch_at']] as const;
+
+/** Set the meta fields given; the ones omitted stay. The first `setMeta` (or any first write) onboards the game. */
+export function setMeta(gameId: string, input: MetaInput, opts: WriteOpts = {}): WriteResult<{ onboarded: boolean; changed: string[] }> {
+  return run(gameId, opts, (db, at) => {
+    const who = byOf(input?.by);
+    const given = META_FIELDS.filter(([k]) => input[k] !== undefined);
+    if (given.length === 0) refuse(`give at least one of: ${META_FIELDS.map(([k]) => k).join(', ')}`);
+    if (input.launchAt !== undefined && !IsoTime.safeParse(input.launchAt).success) refuse('launchAt must be an ISO-8601 UTC time (…Z)');
+    const onboarded = touchMeta(db, gameId, at);
+    const cur = db.prepare('SELECT * FROM gs_meta WHERE game_id = ?').get(gameId) as Record<string, string | null>;
+    const changed: string[] = [];
+    for (const [k, col] of given) {
+      const v = text(input[k], k, true);
+      if (cur[col] === v) continue;
+      db.prepare(`UPDATE gs_meta SET ${col} = ? WHERE game_id = ?`).run(v, gameId);
+      changed.push(k);
+    }
+    if (!onboarded && changed.length === 0) return { value: { onboarded, changed }, changed: false };
+    appendHistory(db, gameId, at, { who, kind: 'meta-set', what: onboarded && changed.length === 0 ? 'Onboarded' : `Set ${changed.join(', ')}` });
+    return { value: { onboarded, changed }, changed: true };
+  });
+}
+
+/* ------------------------------------------------------------ the owner's click */
+
+export interface OwnerAction {
+  kind: InboxKind;
+  dimension?: string;
+  problemId?: string;
+  /** `answer` on a decision: the answer. `move`: the target state (`open | confirmed | locked | na`). */
+  value?: string;
+  /** `answer` on a problem: one of its action's choice labels. */
+  choice?: string;
+}
+
+export const OWNER_MOVES = ['open', 'confirmed', 'locked', 'na'] as const;
+
+/**
+ * The UI click. In ONE transaction: the decision change (when the click makes one), a history line, and a pending
+ * inbox item for the agent. A still-pending item for the same decision (or problem) is settled `failed` with the note
+ * "superseded", so exactly one click per target waits for the agent.
+ */
+export function recordOwnerAction(gameId: string, input: OwnerAction, opts: WriteOpts = {}): WriteResult<{ inboxId: string; supersededId?: string; historyId: number }> {
+  return run(gameId, opts, (db, at) => {
+    const kind = input?.kind;
+    if (kind !== 'answer' && kind !== 'decide-for-me' && kind !== 'move') refuse('kind must be answer, decide-for-me or move');
+    if (!hasStatus(db, gameId)) refuse(`${gameId} has no status yet; nothing to act on`, 404);
+    const hasDim = input.dimension !== undefined;
+    const hasProblem = input.problemId !== undefined;
+    if (hasDim === hasProblem) refuse('give exactly one of dimension or problemId');
+    const value = text(input.value, 'value');
+    const choice = text(input.choice, 'choice');
+    const payload: Record<string, unknown> = {};
+    let line: HistoryLine;
+    let dimension: string | undefined;
+    let problemId: string | undefined;
+
+    if (hasDim) {
+      dimension = dimensionOf(input.dimension);
+      const cur = readDecision(db, gameId, dimension);
+      // Only a new answer typed by the owner changes where the answer came from; confirming, locking or accepting a
+      // drafted answer keeps the file the agent cited, so the decision never forgets its provenance.
+      const next: DecisionRow = { ...cur, ...(kind === 'answer' ? { source: 'ui' } : {}) };
+      const label = labelOf(dimension);
+      if (kind === 'answer') {
+        const a = value ?? refuse('value (the answer) is required');
+        // The owner may re-answer a decision they locked; it stays locked.
+        Object.assign(next, { state: cur.state === 'locked' ? 'locked' : 'confirmed', answer: a, proposal: null, decided_by: DECIDED_BY_OWNER, decided_at: at });
+        Object.assign(payload, { value: a, applied: `Answered: ${a}` });
+        line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, from: cur.answer, to: a, what: `You answered: ${label}` };
+      } else if (kind === 'decide-for-me') {
+        if (cur.state === 'locked') refuse(`${dimension} is locked; move it to confirmed first`, 409);
+        if (cur.proposal) {
+          Object.assign(next, { state: 'confirmed', answer: cur.proposal, proposal: null, decided_by: DECIDED_BY_AGENT, decided_at: at });
+          Object.assign(payload, { applied: `Accepted the proposal: ${cur.proposal}` });
+          line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, from: cur.answer, to: cur.proposal, what: `You let Claude Code decide: ${label}` };
+        } else {
+          Object.assign(payload, { applied: 'Asked Claude Code to decide; nothing proposed yet' });
+          line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, what: `You asked Claude Code to decide: ${label}` };
+        }
+      } else {
+        const to = (OWNER_MOVES as readonly string[]).includes(value ?? '') ? value as (typeof OWNER_MOVES)[number] : refuse(`value must be one of: ${OWNER_MOVES.join(', ')}`);
+        if (to === 'open') Object.assign(next, { state: 'open', answer: null, proposal: null, decided_by: null, decided_at: null });
+        else if (to === 'na') Object.assign(next, { state: 'na', answer: null, proposal: null, reason: 'Marked not needed by you', decided_by: DECIDED_BY_OWNER, decided_at: at });
+        else {
+          const a = cur.answer ?? cur.proposal ?? refuse(`${dimension} has no answer or proposal to ${to === 'locked' ? 'lock' : 'confirm'}`, 409);
+          Object.assign(next, { state: to, answer: a, proposal: null, decided_by: DECIDED_BY_OWNER, decided_at: at });
+        }
+        Object.assign(payload, { applied: `Moved from ${cur.state} to ${to}` });
+        line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, from: cur.state, to, what: `You moved ${label} to ${to}` };
+      }
+      Object.assign(payload, { from: cur.state, to: next.state });
+      saveDecision(db, next, at);
+    } else {
+      const p = db.prepare('SELECT * FROM gs_problems WHERE game_id = ? AND id = ?').get(gameId, input.problemId) as ProblemRow | undefined;
+      if (!p) refuse(`no problem ${JSON.stringify(input.problemId)} for ${gameId}`, 404);
+      if (p.status !== 'open') refuse(`problem ${p.id} is already fixed`, 409);
+      problemId = p.id;
+      dimension = p.dimension;
+      if (kind === 'move') refuse('a problem cannot be moved; answer it or let Claude Code decide');
+      if (kind === 'answer') {
+        const choices = p.action_json ? (JSON.parse(p.action_json) as ProblemAction).choices : [];
+        const c = choice ?? refuse('choice is required');
+        const hit = choices.find((x) => x.label === c) ?? refuse(choices.length ? `choice must be one of: ${choices.map((x) => x.label).join(', ')}` : `problem ${p.id} offers no choices`);
+        Object.assign(payload, { choice: hit.label, then: hit.then, applied: `Chose: ${hit.label}` });
+        line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, to: hit.label, what: `You chose "${hit.label}" for: ${p.title}` };
+      } else {
+        Object.assign(payload, { applied: 'Asked Claude Code to decide' });
+        line = { who: DECIDED_BY_OWNER, kind: 'owner-action', dimension, what: `You asked Claude Code to decide: ${p.title}` };
+      }
+    }
+
+    const superseded = (problemId
+      ? db.prepare(`SELECT id FROM gs_inbox WHERE game_id = ? AND state = 'pending' AND problem_id = ?`).all(gameId, problemId)
+      : db.prepare(`SELECT id FROM gs_inbox WHERE game_id = ? AND state = 'pending' AND dimension = ? AND problem_id IS NULL`).all(gameId, dimension)) as { id: string }[];
+    for (const s of superseded) {
+      db.prepare(`UPDATE gs_inbox SET state = 'failed', settled_at = ?, settled_note = ? WHERE id = ? AND state = 'pending'`).run(at, SUPERSEDED_NOTE, s.id);
+    }
+    const inboxId = randomUUID();
+    const expiresAt = new Date(Date.parse(at) + INBOX_TTL_MS).toISOString();
+    db.prepare(`INSERT INTO gs_inbox (id, game_id, created_at, kind, dimension, problem_id, payload_json, state, expires_at, settled_at, settled_note)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, NULL, NULL)`).run(inboxId, gameId, at, kind, problemId ? null : dimension ?? null, problemId ?? null, JSON.stringify(payload), expiresAt);
+    touchMeta(db, gameId, at);
+    const historyId = appendHistory(db, gameId, at, line);
+    return { value: { inboxId, historyId, ...(superseded[0] ? { supersededId: superseded[0].id } : {}) }, changed: true };
+  });
+}
+
+/* ------------------------------------------------------------ the inbox (the agent) */
+
+const settlerOf = (row: InboxRow) => (row.state === 'expired' ? 'expiry' : row.settled_note === SUPERSEDED_NOTE ? 'a newer click' : 'the agent');
+
+/** Settle a pending item. An item that is already settled is never overwritten: the refusal names who settled it. */
+export function ackInbox(gameId: string, input: { id: string; state: 'applied' | 'failed'; note?: string; by?: string }, opts: WriteOpts = {}): WriteResult<{ id: string; state: 'applied' | 'failed'; historyId: number }> {
+  // Overdue items expire first (its own write), so an ack can never revive an expired click.
+  const exp = expireInbox(opts.now ?? new Date(), { ...opts, gameId });
+  if (!exp.ok) return exp;
+  return run(gameId, opts, (db, at) => {
+    const state = input?.state === 'applied' || input?.state === 'failed' ? input.state : refuse('state must be applied or failed');
+    const note = text(input.note, 'note');
+    const who = byOf(input.by);
+    const row = db.prepare('SELECT * FROM gs_inbox WHERE id = ? AND game_id = ?').get(input.id, gameId) as InboxRow | undefined;
+    if (!row) refuse(`no inbox item ${JSON.stringify(input.id)} for ${gameId}`, 404);
+    if (row.state !== 'pending') {
+      refuse(`already settled by ${settlerOf(row)}: ${row.state} at ${row.settled_at}${row.settled_note ? ` (${row.settled_note})` : ''}`, 409);
+    }
+    const r = db.prepare(`UPDATE gs_inbox SET state = ?, settled_at = ?, settled_note = ? WHERE id = ? AND state = 'pending'`).run(state, at, note ?? null, row.id);
+    if (r.changes !== 1) refuse('already settled', 409);
+    touchMeta(db, gameId, at);
+    const historyId = appendHistory(db, gameId, at, {
+      who, kind: 'inbox-settled', dimension: row.dimension ?? undefined, to: state,
+      what: `${state === 'applied' ? 'Applied' : 'Could not apply'} your ${row.kind} click${note ? `: ${note}` : ''}`,
+    });
+    return { value: { id: row.id, state, historyId }, changed: true };
+  });
+}
+
+/**
+ * A WRITE: every pending item whose `expires_at` is at or before `now` becomes `expired`, with a history line each.
+ * `opts.gameId` limits it to one game; without it, every game is swept.
+ */
+export function expireInbox(now: Date, opts: WriteOpts & { gameId?: string } = {}): WriteResult<{ expired: string[] }> {
+  const db = opts.db ?? getStatusDb();
+  if (opts.db) ensureStatusTables(db);
+  const at = now.toISOString();
+  let rows: InboxRow[];
+  try {
+    rows = db.transaction(() => {
+      const due = (opts.gameId
+        ? db.prepare(`SELECT * FROM gs_inbox WHERE state = 'pending' AND expires_at <= ? AND game_id = ?`).all(at, opts.gameId)
+        : db.prepare(`SELECT * FROM gs_inbox WHERE state = 'pending' AND expires_at <= ?`).all(at)) as InboxRow[];
+      for (const r of due) {
+        db.prepare(`UPDATE gs_inbox SET state = 'expired', settled_at = ?, settled_note = 'expired' WHERE id = ? AND state = 'pending'`).run(at, r.id);
+        appendHistory(db, r.game_id, at, {
+          who: 'Poof', kind: 'inbox-expired', dimension: r.dimension ?? undefined,
+          what: `Your ${r.kind} click from ${r.created_at.slice(0, 10)} expired before Claude Code read it`,
+        });
+      }
+      return due;
+    })();
+  } catch (e) {
+    return { ok: false, error: `inbox expiry failed, nothing was changed: ${e instanceof Error ? e.message : String(e)}`, status: 500 };
+  }
+  for (const g of new Set(rows.map((r) => r.game_id))) publishStatusChanged(g, at);
+  return { ok: true, data: { expired: rows.map((r) => r.id) } };
+}
+
+/** Inbox items of a game, oldest first, optionally by state. A read: run `expireInbox` first for a fresh view. */
+export function listInbox(gameId: string, state: string | undefined, opts: Pick<WriteOpts, 'db'> = {}): InboxRow[] {
+  const db = opts.db ?? getStatusDb();
+  return (state
+    ? db.prepare('SELECT * FROM gs_inbox WHERE game_id = ? AND state = ? ORDER BY created_at, rowid').all(gameId, state)
+    : db.prepare('SELECT * FROM gs_inbox WHERE game_id = ? ORDER BY created_at, rowid').all(gameId)) as InboxRow[];
+}

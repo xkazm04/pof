@@ -11,3 +11,5 @@ export * from './evidence.ts';
 export * from './game.ts';
 export * from './framework.ts';
 export * from './certification.ts';
+export * from './dimensions.ts';
+export * from './status.ts';
