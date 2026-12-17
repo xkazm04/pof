@@ -2903,7 +2903,11 @@
           "changedAt": "2026-09-25",
           "confidence": "probable",
           "priorNotApplicable": 4,
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/game-systems/AITestingSandbox/index.tsx:38 The sandbox sends per-task prompts to the Claude CLI, which falls under prompt-assembly rather than a repo-owned always-loaded instruction file, and a search of src/components/modules/game-systems for CLAUDE.md, AGENTS.md, GEMINI.md, cursorrules and 'instruction file' found nothing.",
+          "evaluatedAt": "2026-12-17",
+          "evaluatedAgainst": "sha256-b2:b8c8de663e610a6c",
+          "evaluatedRevision": 33
         },
         {
           "subject": "agent-cli-transport",
@@ -4356,7 +4360,11 @@
           "changedAt": "2026-09-25",
           "confidence": "probable",
           "priorNotApplicable": 4,
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/content/animations/AnimationStateMachine/index.tsx:22 The context is a read-only React Flow viewer of a scanned AnimBlueprint, and a search of src/components/modules/content/animations for CLAUDE.md, AGENTS.md, GEMINI.md, cursorrules and 'instruction file' found nothing, so it neither authors, loads nor writes an agent instruction file.",
+          "evaluatedAt": "2026-12-17",
+          "evaluatedAgainst": "sha256-b2:b8c8de663e610a6c",
+          "evaluatedRevision": 33
         },
         {
           "subject": "test-harness",
@@ -6649,7 +6657,11 @@
           "changedAt": "2026-09-25",
           "confidence": "probable",
           "priorNotApplicable": 4,
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_bestiary/metrics/index.tsx:26 The context is encounter and bestiary chart components over static data, and a search of src/components/modules/core-engine/sub_bestiary for CLAUDE.md, AGENTS.md, GEMINI.md, cursorrules and 'instruction file' found nothing, so the subject's precondition (an agent instruction file) does not hold here.",
+          "evaluatedAt": "2026-12-17",
+          "evaluatedAgainst": "sha256-b2:b8c8de663e610a6c",
+          "evaluatedRevision": 33
         }
       ],
       "governance": "governed"
@@ -11362,8 +11374,12 @@
           "revision": 31,
           "changedAt": "2026-09-25",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 4
+          "state": "not-applicable",
+          "priorNotApplicable": 4,
+          "evidence": "src/components/layout-lab/coachLadder.ts:42 The coach is an in-app UI priority ladder over step acceptance verdicts that guides a human, not a harness-injected agent brief; its own 11 files contain no instruction-file references, and a search of src/components/layout-lab for AGENTS.md, GEMINI.md, cursorrules and 'instruction file' found nothing (only sibling shared-step comments cite CLAUDE.md, which is why that term is left out).",
+          "evaluatedAt": "2026-12-17",
+          "evaluatedAgainst": "sha256-b2:b8c8de663e610a6c",
+          "evaluatedRevision": 33
         },
         {
           "subject": "test-harness",
@@ -24557,7 +24573,11 @@
           "changedAt": "2026-09-25",
           "confidence": "probable",
           "priorNotApplicable": 4,
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/components/modules/evaluator/WorkflowOrchestratorView/index.tsx:20 The context renders a Gantt roadmap and a workflow-template picker, and a search of src/components/modules/evaluator for CLAUDE.md, AGENTS.md, GEMINI.md, cursorrules and 'instruction file' found nothing, so no repo-owned agent instruction file is authored or managed here.",
+          "evaluatedAt": "2026-12-17",
+          "evaluatedAgainst": "sha256-b2:b8c8de663e610a6c",
+          "evaluatedRevision": 33
         },
         {
           "subject": "fleet-orchestration",

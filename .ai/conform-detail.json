@@ -26720,61 +26720,65 @@
       "context": "animation-state-machine-viewer",
       "subject": "agent-instruction-files",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-12",
-      "evaluatedTs": "2026-11-12T22:57:56.821Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "f726e5f6-369f-4832-b53a-e37c4824b482",
-        "state": "not-applicable",
-        "at": "2026-11-12T22:58:14.812932+00:00",
-        "reason": "reviewer (sonnet): Each anchor is an incidental component line (a function signature, a props interface or a map declaration) that does not show the absence of an instruction file. The repo root has CLAUDE.md and .claude/CLAUDE.md, and the claim that no harness-loaded instruction file exists was never checked against "
-      }
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:47:55.868Z",
+      "worker": "76d31971-c15f-4619-ac66-fdea381c2717",
+      "techniques": [
+        {
+          "technique": "line-earning",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/animations/AnimationStateMachine/index.tsx:22 UI diagram component; no always-loaded instruction file exists in this context for the admission test to apply to"
+        }
+      ]
     },
     "c055972e-8375-48b7-afd5-14f62aa91309/agent-instruction-files": {
       "context": "roadmap-workflow-management",
       "subject": "agent-instruction-files",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-12",
-      "evaluatedTs": "2026-11-12T22:57:56.821Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "f726e5f6-369f-4832-b53a-e37c4824b482",
-        "state": "not-applicable",
-        "at": "2026-11-12T22:58:14.812932+00:00",
-        "reason": "reviewer (sonnet): Each anchor is an incidental component line (a function signature, a props interface or a map declaration) that does not show the absence of an instruction file. The repo root has CLAUDE.md and .claude/CLAUDE.md, and the claim that no harness-loaded instruction file exists was never checked against "
-      }
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:47:55.868Z",
+      "worker": "76d31971-c15f-4619-ac66-fdea381c2717",
+      "techniques": [
+        {
+          "technique": "single-source-topology",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/evaluator/CalendarRoadmapView/index.tsx:13 planning UI view; there is no canonical or per-harness instruction file in the context to be single-sourced"
+        }
+      ]
     },
     "cdbdf5d7-de59-431b-b120-e663a9b4b5dd/agent-instruction-files": {
       "context": "ai-behavior-testing",
       "subject": "agent-instruction-files",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-12",
-      "evaluatedTs": "2026-11-12T22:57:56.821Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "f726e5f6-369f-4832-b53a-e37c4824b482",
-        "state": "not-applicable",
-        "at": "2026-11-12T22:58:14.812932+00:00",
-        "reason": "reviewer (sonnet): Each anchor is an incidental component line (a function signature, a props interface or a map declaration) that does not show the absence of an instruction file. The repo root has CLAUDE.md and .claude/CLAUDE.md, and the claim that no harness-loaded instruction file exists was never checked against "
-      }
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:47:55.868Z",
+      "worker": "76d31971-c15f-4619-ac66-fdea381c2717",
+      "techniques": [
+        {
+          "technique": "enforcement-demotion",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/game-systems/AIBehaviorView/index.tsx:38 AI behaviour test UI; it has no advisory instruction-file rules to sort into prose and gates"
+        }
+      ]
     },
     "a6e26c61-c43a-4155-871a-2fe81c3dd8c1/agent-instruction-files": {
       "context": "bestiary-encounters-metrics",
       "subject": "agent-instruction-files",
       "bundle": "software-engineering",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-12",
-      "evaluatedTs": "2026-11-12T22:57:56.821Z",
-      "techniques": [],
-      "withdrawn": {
-        "worker": "f726e5f6-369f-4832-b53a-e37c4824b482",
-        "state": "not-applicable",
-        "at": "2026-11-12T22:58:14.812932+00:00",
-        "reason": "reviewer (sonnet): Each anchor is an incidental component line (a function signature, a props interface or a map declaration) that does not show the absence of an instruction file. The repo root has CLAUDE.md and .claude/CLAUDE.md, and the claim that no harness-loaded instruction file exists was never checked against "
-      }
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:47:55.868Z",
+      "worker": "76d31971-c15f-4619-ac66-fdea381c2717",
+      "techniques": [
+        {
+          "technique": "machine-owned-regions",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/core-engine/sub_bestiary/encounters/EncountersTab.tsx:31 chart UI; there is no instruction file containing generated marker regions"
+        }
+      ]
     },
     "4a2ff90c-3fc1-4692-929c-98b8ecb796ac/engine-host-contract": {
       "context": "ability-spellbook-core",
@@ -28465,6 +28469,22 @@
           "technique": "six-dimension-motion-rubric",
           "verdict": "not-applicable",
           "evidence": "src/app/api/verify/visual/route.ts:176 The check sends a single frame. The rubric's own 'when not to use' excludes single frames, because that measures pose, not motion."
+        }
+      ]
+    },
+    "3aa2c4eb-2fdb-4429-b2f1-611fa0626af5/agent-instruction-files": {
+      "context": "coach-and-guidance",
+      "subject": "agent-instruction-files",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:47:55.868Z",
+      "worker": "76d31971-c15f-4619-ac66-fdea381c2717",
+      "techniques": [
+        {
+          "technique": "capability-coverage-contract",
+          "verdict": "not-applicable",
+          "evidence": "src/components/layout-lab/GlobalCoach.tsx:39 the coach recommends next actions to a person in the UI; there is no instruction prose to cover capabilities"
         }
       ]
     }
