@@ -1,12 +1,32 @@
-// STUB (WP-S0). WP-INK replaces this file with Ink to Life (phone "What Poof does").
-import Link from 'next/link';
+// "What Poof does" for phones and for desktops without WebGL2 (the Crate at /what-poof-does/ sends them here):
+// Ink to Life, src/ink. The onboarding dialog is the shelf's, opened by the page's "Ask your agent" links.
+import type { Metadata, Viewport } from 'next';
+import { getPlatform } from '@m/data/load';
+import { InkPage } from '@m/ink/InkPage';
+import { AgentDialog } from '@m/shelf/agent/AgentDialog';
+import { COLORS } from '@m/tokens';
+
+export const metadata: Metadata = {
+  title: 'What Poof does',
+  description:
+    'What Poof does, drawn: your agent unpacks Poof, maps your game, builds it step by step, tests it and ships it. Free, on your own machine.',
+};
+
+export const viewport: Viewport = {
+  themeColor: COLORS.paper,
+  viewportFit: 'cover',
+};
+
+/** The two frameworks Poof is building, by name (the close reading of "Make it move" names them). */
+const frameworks = getPlatform()
+  .frameworks.filter((f) => f.id !== 'more')
+  .map((f) => f.name);
 
 export default function WhatPoofDoesPhone() {
   return (
-    <main className="house">
-      <h1>What Poof does</h1>
-      <p>Ink to Life: placeholder until its port lands.</p>
-      <Link href="/">Home</Link>
-    </main>
+    <>
+      <InkPage frameworks={frameworks} />
+      <AgentDialog />
+    </>
   );
 }
