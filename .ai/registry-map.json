@@ -14507,7 +14507,11 @@
           "revision": 28,
           "changedAt": "2026-10-15",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/hooks/useActivityFeedBridge.ts:26 These hooks fetch and mutate feature-matrix, GDD and design-doc rows. Their only contact with agent sessions is this listener, which copies a finished CLI task's event into the activity feed, so they hold no session registry, lifecycle sweeper, dispatch slots or harvest. A search of src/hooks for fleet, hibernat, harvest and worker found 0 files.",
+          "evaluatedAt": "2026-12-17",
+          "evaluatedAgainst": "sha256-b2:571162970ab74420",
+          "evaluatedRevision": 29
         },
         {
           "subject": "quality-gates",

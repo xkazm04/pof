@@ -28364,16 +28364,12 @@
       "context": "feature-design-state-hooks",
       "subject": "fleet-orchestration",
       "bundle": "software-engineering",
-      "state": "unknown",
+      "state": "not-applicable",
       "evaluatedAt": "2026-12-17",
-      "evaluatedTs": "2026-12-17T22:16:13.618Z",
+      "evaluatedTs": "2026-12-17T22:41:40.025Z",
+      "worker": "4621ef82-a197-4df4-846f-091afa6233ce",
       "techniques": [],
-      "withdrawn": {
-        "worker": "49736741-363d-4b0c-8ac7-5f49935cb86c",
-        "state": "not-applicable",
-        "at": "2026-12-17T22:17:24.627889+00:00",
-        "reason": "reviewer (sonnet): The anchor (useGameDesignDoc.ts:115) is a single apiFetch call and doesn't show that no sessions are tracked. useActivityFeedBridge.ts, one of the nine files, subscribes to cli.task.completed and nav.module.evicted and records CLI session completion and teardown in the activity feed. That contradict"
-      }
+      "registryProposal": "The map matched both contexts to this subject on generic words ('state', 'entity', 'compute', 'evidence', 'brief', 'backlog'). The subject's use_when triggers need a stronger signal, such as session, spawn or dispatch of agents, so plain UI and data-hook contexts do not get proposed as fleet-orchestration pairs."
     },
     "37390a41-d9e6-4037-94d6-8e7df1256a55/mesh-finishing-for-engine-readiness": {
       "context": "animation-combos-metrics",
