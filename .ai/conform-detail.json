@@ -28302,6 +28302,22 @@
         "at": "2026-12-16T22:41:20.325749+00:00",
         "reason": "reviewer (sonnet): The anchor BlueprintTranspilerView/index.tsx:5 is an import line, so it is incidental and does not show that no scanner or findings pipeline exists. Grep found only the DialogueView world scan, but the anchor does not carry the absence."
       }
+    },
+    "ec9c55a2-90ee-463e-bf53-7fcad9dd29b7/docs-sync": {
+      "context": "ue5-filesystem",
+      "subject": "docs-sync",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:05:33.373Z",
+      "worker": "4b7f8be8-3231-4d69-a80f-e0fac4d017c6",
+      "techniques": [
+        {
+          "technique": "named-duplication-points",
+          "verdict": "deviation",
+          "evidence": "src/app/api/filesystem/browse/route.ts:346 This is a literal, machine-comparable copy of a fact owned by toolchain.ts. It is not derived from toolRow('dotnet') and not asserted against it."
+        }
+      ]
     }
   }
 }

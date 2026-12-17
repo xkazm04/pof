@@ -27462,7 +27462,11 @@
           "revision": 14,
           "changedAt": "2026-09-25",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/app/api/filesystem/browse/route.ts:346 The .NET major version has one declared authority, DOTNET_MAJOR = '8' in src/lib/project-setup/toolchain.ts, and module-system.md calls that table the only place the requirement vocabulary lives. This route restates it as a literal in user-facing text and in its detector (startsWith('8.') at line 356). These are unlisted, unchecked copies that would go stale silently if the authority moved.",
+          "evaluatedAt": "2026-12-17",
+          "evaluatedAgainst": "sha256-b2:efeeafbec8ac057d",
+          "evaluatedRevision": 15
         },
         {
           "subject": "agent-runtime-assembly",
