@@ -28487,6 +28487,36 @@
           "evidence": "src/components/layout-lab/GlobalCoach.tsx:39 the coach recommends next actions to a person in the UI; there is no instruction prose to cover capabilities"
         }
       ]
+    },
+    "ddb8a1b1-4393-4887-a986-8b5e81ae6ae2/render-submission-economy": {
+      "context": "loot-simulation",
+      "subject": "render-submission-economy",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:54:55.052Z",
+      "worker": "1f46f9c3-5eab-4623-8e04-f4a5ca209419",
+      "techniques": []
+    },
+    "df3ac63a-e374-4e40-9f8c-abd0d4f87187/render-submission-economy": {
+      "context": "visual-gen-library",
+      "subject": "render-submission-economy",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:54:55.052Z",
+      "worker": "1f46f9c3-5eab-4623-8e04-f4a5ca209419",
+      "techniques": []
+    },
+    "aece38a1-8119-45ea-a968-6441cb31ee70/render-submission-economy": {
+      "context": "asset-forge",
+      "subject": "render-submission-economy",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:54:55.052Z",
+      "worker": "1f46f9c3-5eab-4623-8e04-f4a5ca209419",
+      "techniques": []
     }
   }
 }

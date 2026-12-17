@@ -1,0 +1,105 @@
+{
+ "schema": "conform-run/1",
+ "worker": "1f46f9c3-5eab-4623-8e04-f4a5ca209419",
+ "subject": "render-submission-economy",
+ "evaluatedAt": "2026-12-17T22:54:55.052882+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "loot-simulation",
+   "subject": "render-submission-economy",
+   "bundle": "game-production",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/core-engine/sub_loot/simulation/Histogram.tsx:19 The context is a Monte-Carlo drop simulator plus static SVG charts that redraw on data change, with no per-frame render loop, draw submission, texture pages or LOD. A case-insensitive grep of src/components/modules/core-engine/sub_loot for requestAnimationFrame, useFrame, drawCall/draw call, frustum, atlas, residen, cull and LOD found zero hits.",
+   "techniques": [],
+   "absenceTerms": [
+    "requestAnimationFrame",
+    "useFrame",
+    "drawCall",
+    "frustum",
+    "atlas"
+   ]
+  },
+  {
+   "context": "visual-gen-library",
+   "subject": "render-submission-economy",
+   "bundle": "game-production",
+   "state": "not-applicable",
+   "evidence": "src/app/api/visual-gen/library/route.ts:21 The context is server API routes (library CRUD, style-DNA, materials, Leonardo, texture-maps, style-transfer) that store and generate assets and draw no frames. A grep of src/app/api/visual-gen, leonardo, texture-maps and style-transfer for requestAnimationFrame, useFrame, drawCall, frustum and atlas found zero hits; the only cull hits are in visual-gen/mesh-finish, a mesh-processing route outside this context.",
+   "techniques": [],
+   "absenceTerms": [
+    "requestAnimationFrame",
+    "useFrame",
+    "drawCall",
+    "frustum",
+    "atlas"
+   ]
+  },
+  {
+   "context": "asset-forge",
+   "subject": "render-submission-economy",
+   "bundle": "game-production",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/visual-gen/asset-forge/Image2DPanel.tsx:217 The forge is a generation-job UI that shows results as plain <img> elements and polls providers with self-scheduling timeouts. It has no render loop, draw submission, texture residency or LOD; a grep of src/components/modules/visual-gen/asset-forge for requestAnimationFrame, useFrame, drawCall, frustum, atlas, residen and cull found zero hits.",
+   "techniques": [],
+   "absenceTerms": [
+    "requestAnimationFrame",
+    "useFrame",
+    "drawCall",
+    "frustum",
+    "atlas"
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "render-submission-economy",
+   "context": "level-flow-editor",
+   "reason": "the seat returned unknown"
+  },
+  {
+   "subject": "render-submission-economy",
+   "context": "material-lab",
+   "reason": "the seat returned unknown"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-12-17T22:54:55.052882+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "render-submission-economy"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "loot-simulation",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-12-17T22:54:55.052882+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "render-submission-economy"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "visual-gen-library",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-12-17T22:54:55.052882+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "render-submission-economy"
+   ],
+   "techniques": [],
+   "deviations": 0,
+   "context": "asset-forge",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
