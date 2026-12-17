@@ -27,7 +27,9 @@ describe('crate copy for a first-time reader', () => {
     expect(markup).toMatch(/AI coding agent \(such as Claude Code or OpenAI Codex\)/);
   });
 
-  it('does not call a stage a module', () => {
-    expect(markup).not.toMatch(/\bmodules?\b/i);
+  // "Modules" is the owner's product word ("blueprint canvas and system of modules", 2026-12-17): it stays,
+  // and the picture of the module row explains it.
+  it('keeps the owner\'s word "modules" for the development canvas', () => {
+    expect(markup).toMatch(/a row of modules on a canvas/);
   });
 });

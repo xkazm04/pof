@@ -167,8 +167,8 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <Count n="3">Development process</Count>
             <h2><span>Say what</span> <span>you need</span></h2>
             <ul>
-              <li data-at="147"><St s={STATUS.development} />One wish becomes a row of stages on a canvas.</li>
-              <li data-at="149.5"><St s={STATUS.development} />Each stage makes one thing, then hands it on.</li>
+              <li data-at="147"><St s={STATUS.development} />One wish becomes a row of modules on a canvas.</li>
+              <li data-at="149.5"><St s={STATUS.development} />Each module makes one thing, then hands it on.</li>
               <li data-at="151.5"><St s={STATUS.development} />A check stands between every two.</li>
             </ul>
           </article>
@@ -186,7 +186,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <h2><span>A new sword</span></h2>
             <NeedTabs at="sword" />
             <ul>
-              <li data-at="204"><St s={STATUS.development} />Other wish, other stages: rarity, value, material.</li>
+              <li data-at="204"><St s={STATUS.development} />Other wish, other modules: rarity, value, material.</li>
               <li data-at="208"><St s={STATUS.simulators} />Prices and power are tried in a simulator.</li>
             </ul>
           </article>
