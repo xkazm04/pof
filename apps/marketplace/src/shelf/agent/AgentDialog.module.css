@@ -1,0 +1,150 @@
+/* The agent onboarding dialog, self-contained: every rule it needs from the shelf prototype
+   (poof-shelf/site/common.css dialog + layer-nav + buttons, design.css agent desk + reader, motion.css
+   text-link, pages.css label floor), scoped to this module so it renders the same on the shelf, the Crate
+   and Ink to Life without their page styles. Element resets use :where() so they never outrank a class. */
+
+:global(html):has(.dialog[open]) { overflow: hidden; }
+
+.dialog {
+  padding: 0; border: var(--rule) solid var(--ink); box-shadow: 6px 7px var(--ink);
+  background: var(--paper) url(/art/paper.png); color: var(--ink);
+  width: min(92vw, clamp(800px, 66vw, 1490px)); max-width: none; max-height: 91dvh;
+  overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  font: 500 clamp(15px, 1.15vw, 24px)/1.48 var(--body); letter-spacing: -.02em; -webkit-font-smoothing: antialiased;
+  text-align: left; text-transform: none;
+}
+.dialog[open] { animation: open-book .4s var(--ease); }
+.dialog::backdrop { background: radial-gradient(circle, var(--c-0008) .85px, transparent 1.15px) 0 0/4px 4px, var(--c-080807aa); backdrop-filter: blur(4px); }
+@keyframes open-book { from { transform: translateY(25px) rotate(1.7deg) scale(.93); opacity: .2; } }
+
+.dialog, .dialog * { box-sizing: border-box; }
+.dialog :where(button) {
+  font: inherit; color: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation;
+  border: none; background: none; display: inline-flex; align-items: center; justify-content: center; gap: .55em;
+  padding: 0; line-height: 1.24; font-weight: 700;
+  transition: background .2s, color .2s, transform .28s var(--ease), box-shadow .25s, border-color .2s;
+}
+.dialog :where(button):active { scale: .98; }
+.dialog :where(button, pre):focus-visible { outline: 3px solid var(--c-1485ff); outline-offset: 3px; }
+.dialog :where(svg) { display: block; flex: none; }
+.dialog :where([hidden]) { display: none !important; }
+.dialog :where(img) { display: block; max-width: 100%; object-fit: cover; }
+.dialog :where(h2, p) { margin: 0; }
+.dialog :where(h2) {
+  font-family: var(--title); font-weight: 400; line-height: 1.08; letter-spacing: -.018em; text-transform: uppercase;
+  text-wrap: balance; font-size: clamp(34px, 3.8vw, 82px);
+}
+.dialog ::selection { background: var(--yellow); color: var(--ink); }
+
+/* The window's bar: back, title, close */
+.nav {
+  display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 5;
+  height: clamp(52px, 4.2vw, 86px); padding-inline: 1.2em .8em; border-bottom: var(--rule) solid;
+  font-size: clamp(14px, 1vw, 22px); font-weight: 700; background: var(--paper) url(/art/paper.png);
+}
+.nav > span {
+  position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; text-transform: uppercase;
+  letter-spacing: .075em; font-size: var(--small);
+}
+.nav button { min-width: 36px; min-height: 36px; }
+.nav button:hover { text-decoration: underline; text-underline-offset: .2em; }
+.nav button:last-child:hover { background: var(--yellow); }
+.nav svg { stroke-width: 2.4; width: 1.4em; height: 1.4em; }
+
+.body { overflow: hidden; }
+.body h2 { transform: skew(-6deg); font-size: clamp(38px, 3.54vw, 76px); margin-left: .06em; }
+
+/* The desk: the helper's art beside the three handoffs */
+.desk { display: grid; grid-template-columns: 40% 1fr; }
+.helper { position: relative; border-right: var(--rule) solid; overflow: hidden; background: var(--yellow); }
+.helper img { position: absolute; inset: 0; width: 100%; height: 100%; object-position: 48% 50%; }
+.stamp {
+  display: inline-flex; align-items: center; gap: .6em; font-size: var(--small); line-height: 1.2; font-weight: 700;
+  letter-spacing: .085em; text-transform: uppercase; padding: .52em .87em; border: 2px solid var(--ink);
+  background: var(--white); transform: skew(-7deg); box-shadow: 2px 3px var(--ink); color: var(--ink);
+}
+.helper .stamp { position: absolute; bottom: 1.5em; left: 1.5em; font-size: clamp(12.5px, .9vw, 19px); }
+.copy { padding: clamp(20px, 2vw, 40px); display: grid; gap: 1em; }
+.copy h2 { transform: skew(-7deg); margin-left: .04em; }
+.direction { display: flex; align-items: center; gap: .58em; font-weight: 700; }
+.direction svg { color: var(--red); }
+
+.transfers { display: grid; gap: .7em; }
+.agentButton {
+  display: grid; grid-template-columns: 1fr auto; gap: .18em .38em; align-items: center; justify-items: start; text-align: left;
+  background: var(--white); border: 2px solid; box-shadow: .16em .18em; padding: .9em .95em;
+}
+.agentButton strong { font-size: 1.13em; letter-spacing: -.04em; }
+.agentButton span { font-size: .92em; color: var(--muted); font-weight: 550; }
+.agentButton svg { grid-column: 2; grid-row: 1/3; stroke-width: 2.35; width: 1.4em; height: 1.4em; }
+.agentButton:hover { transform: translateY(-2px); box-shadow: .16em .3em; }
+.agentButton:active { transform: translate(1px, 2px); box-shadow: none; }
+.agentButton.prepared { background: var(--ink); color: var(--white); border-color: var(--ink); box-shadow: none; }
+.agentButton.prepared span, .agentButton.prepared svg { color: var(--yellow); }
+.copy .agentButton { grid-template-columns: 1fr auto auto; gap: 1em; font-size: clamp(14px, 1.1vw, 22px); }
+.copy .agentButton svg { grid-column: 3; grid-row: 1; }
+.copy .agentButton:hover { background: var(--yellow); }
+.copy .agentButton.prepared:hover { background: var(--ink); }
+.report {
+  display: flex; align-items: center; justify-content: space-between; font-size: clamp(14px, 1vw, 22px);
+  grid-column: 1/-1; margin-top: .32em; font-weight: 590;
+}
+
+.textLink {
+  font-weight: 700; gap: .4em; min-height: 36px; text-decoration: underline; text-underline-offset: .25em;
+  text-decoration-thickness: 2px; justify-self: start;
+}
+.textLink:hover { background: var(--yellow); text-decoration: underline; text-underline-offset: .25em; text-decoration-thickness: 2px; }
+.textLink[aria-expanded=true] svg { transform: rotate(180deg); }
+@media (pointer: coarse) { .textLink { min-height: 44px; } }
+
+/* The reader: the three files, in full */
+.reader { padding: 1.5em; border-top: var(--rule) solid; }
+.reading { display: flex; gap: .7em; margin-bottom: 1em; }
+.reading button { padding: .52em .82em; border: 2px solid; }
+.reading button[aria-pressed=true] { background: var(--yellow); }
+.pre {
+  white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; background: var(--ink); color: var(--white);
+  padding: 1.3em; font-size: clamp(14px, 1vw, 20px); margin: 0; font-family: monospace;
+}
+.readerAction { margin-top: 1.2em; grid-template-columns: auto 1fr; gap: 1.2em; }
+.readerAction .report { grid-column: auto; }
+
+.primary {
+  padding: 0 1.4em; background: var(--yellow); border: 2px solid var(--ink); box-shadow: .22em .23em 0 var(--ink);
+  min-height: clamp(44px, 3.5vw, 78px); transition: transform .2s, box-shadow .2s; gap: .8em;
+}
+.primary svg { width: 1.24em; height: 1.24em; stroke-width: 2.5; }
+.primary:hover { box-shadow: .34em .36em var(--ink); transform: translate(-2px, -2px); }
+.primary:active { box-shadow: 1px 1px var(--ink); transform: translate(2px, 2px); }
+
+/* A puff of ink on a press */
+.puff { position: fixed; z-index: 96; aspect-ratio: 1.06; background: url(/art/shelf/pop.svg) center/contain no-repeat; pointer-events: none; }
+
+@media (min-width: 1650px) { .primary { border-width: 3px; } }
+@media (max-width: 1120px) { .desk { grid-template-columns: 36% auto; } }
+@media (max-width: 680px) {
+  .dialog { width: 94vw; max-height: 93dvh; box-shadow: 4px 4px; }
+  .nav { padding-inline: 12px 8px; height: 46px; }
+  .nav > span { display: none; }
+  .goBack { padding-right: 7px; }
+  .body h2 { font-size: clamp(30px, 8.5vw, 47px); }
+  .desk { display: block; }
+  .helper { border-right: none; border-bottom: 3px solid; height: 42vw; max-height: 200px; }
+  .helper .stamp { left: 12px; bottom: 10px; }
+  .helper img { object-position: center 44%; }
+  .copy { padding: 20px; gap: 14px; }
+  .copy .agentButton { font-size: 14px; gap: .5em; padding: .85em; }
+  .copy .agentButton strong { font-size: 15px; }
+  .copy .agentButton span { font-size: 13px; }
+  .reader { padding: 15px; }
+  .reading button { padding: .5em; font-size: 13px; }
+  .report { flex-wrap: wrap; gap: 8px; }
+}
+@media (max-width: 670px) { .readerAction { grid-template-columns: 1fr; gap: .8em; } }
+@media (max-width: 540px) { .primary { padding-inline: 1em; font-size: 14px; min-height: 45px; } }
+/* Short screens: the agent dialog gives its options the room, the art steps back */
+@media (max-height: 520px) and (min-width: 541px) { .desk { grid-template-columns: 24% 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  .dialog, .dialog *, .dialog *::before, .dialog *::after { animation: none !important; transition: none !important; }
+}

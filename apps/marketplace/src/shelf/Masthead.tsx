@@ -1,0 +1,55 @@
+/* eslint-disable @next/next/no-img-element -- static export (images.unoptimized); the wordmark is an SVG */
+// The masthead (prototype main.js `header`): the wordmark, Create / First collection / Browse, What Poof
+// does, In development, and the call to action. The prototype's STAGE A · B · C switch is not ported (A is
+// home, B and C are preview routes); on B and C its slot carries the "Preview · sample games" mark.
+// Shelf pages link with next/link; What Poof does is another surface, so it is a plain link (a full load,
+// which leaves the shelf's page styles behind).
+import Link from 'next/link';
+import { Icon } from './icons';
+import type { Stage } from './types';
+
+const HOME: Readonly<Record<Stage, { href: string; label: string }>> = {
+  A: { href: '/', label: 'Create' },
+  B: { href: '/preview/featured/', label: 'First collection' },
+  C: { href: '/preview/browse/', label: 'Browse' },
+};
+
+export function Masthead({ stage, home }: { stage: Stage; home: boolean }) {
+  const create = stage === 'A';
+  const first = HOME[stage];
+  return (
+    <>
+      <a className="skip" href="#main">
+        Skip to the page
+      </a>
+      <header>
+        <div className="mast">
+          <Link prefetch={false}className="brand as-btn" href={first.href} aria-label="Poof home" data-turn={home ? 'ink' : 'back'}>
+            <img src="/art/poof.svg" alt="Poof!" />
+          </Link>
+          <nav aria-label="Main">
+            <Link prefetch={false}className="selected as-btn" href={first.href} aria-current="page" data-turn={home ? 'ink' : 'back'}>
+              {first.label}
+            </Link>
+            <a className="as-btn" href="/what-poof-does/">
+              What Poof does
+            </a>
+            <button type="button" className="making" data-act="real:0">
+              In development
+            </button>
+          </nav>
+          {create ? (
+            <button type="button" className="nav-cta" data-act="agent">
+              Start with an agent <Icon name="external" size={20} />
+            </button>
+          ) : (
+            <Link prefetch={false}className="nav-cta as-btn" href="/" data-turn="stage">
+              Make a game <Icon name="external" size={20} />
+            </Link>
+          )}
+          {!create && <span className="stamp now preview-mark">Preview · sample games</span>}
+        </div>
+      </header>
+    </>
+  );
+}

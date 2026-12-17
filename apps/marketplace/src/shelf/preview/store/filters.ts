@@ -1,0 +1,92 @@
+// The store's filters (prototype market.js `available`, `matched`, store.js options), as pure functions.
+import type { AiMode, Audience, FrameworkId } from '@m/data/types';
+import { AI_LABELS, cost, gname, isAdult, kind, titleCase, type Catalog } from '../../format';
+import type { ShelfGame } from '../../types';
+
+export type LengthBand = 'short' | 'mid' | 'long';
+export type Sort = 'az' | 'quick' | 'long' | 'new';
+
+export interface Filters {
+  readonly query?: string;
+  readonly type?: FrameworkId | '';
+  readonly genre?: string;
+  readonly audience?: Audience | '';
+  readonly ai?: AiMode | '';
+  readonly access?: 'Free' | 'Paid' | '';
+  readonly time?: LengthBand | '';
+  readonly fallback?: 'authored' | 'required' | '';
+  readonly tag?: string;
+  readonly safe?: 'clean' | '';
+  readonly work?: 'original' | 'fan' | '';
+  readonly sort?: Sort | '';
+  /** The extra filters row is open. */
+  readonly open?: boolean;
+}
+
+export type FilterKey = Exclude<keyof Filters, 'open'>;
+
+/** The games a visitor may see: certified, and adult games only once the gate has been passed. */
+export function available(games: readonly ShelfGame[], adult: boolean): ShelfGame[] {
+  return games.filter((g) => !isAdult(g) || adult);
+}
+
+export function matched(games: readonly ShelfGame[], adult: boolean, f: Filters, c: Catalog): ShelfGame[] {
+  const words = f.query?.trim().toLowerCase().split(/\s+/).filter(Boolean) ?? [];
+  const results = available(games, adult).filter((g) => {
+    const d = g.rating.descriptors;
+    const text = `${g.title} ${g.maker} ${g.tags.join(' ')} ${g.logline} ${kind(c, g)} ${gname(c, g)}`.toLowerCase();
+    return (
+      words.every((w) => text.includes(w)) &&
+      (!f.type || g.framework === f.type) &&
+      (!f.genre || g.genre === f.genre) &&
+      (!f.audience || f.audience === g.rating.audience) &&
+      (!f.ai || g.ai.mode === f.ai) &&
+      (!f.access || f.access === cost(g)) &&
+      (!f.time || (f.time === 'short' ? g.lengthMinutes <= 15 : f.time === 'mid' ? g.lengthMinutes > 15 && g.lengthMinutes <= 45 : g.lengthMinutes > 45)) &&
+      (!f.fallback || g.ai.fallback === f.fallback) &&
+      (!f.tag || g.tags.includes(f.tag)) &&
+      (!f.safe || (d.sexual === 'none' && d.violence === 'none' && !d.themes.length)) &&
+      (!f.work || (f.work === 'fan' ? !!g.fanWork : !g.fanWork))
+    );
+  });
+  if (f.sort === 'az') results.sort((a, b) => a.title.localeCompare(b.title));
+  if (f.sort === 'quick') results.sort((a, b) => a.lengthMinutes - b.lengthMinutes);
+  if (f.sort === 'long') results.sort((a, b) => b.lengthMinutes - a.lengthMinutes);
+  if (f.sort === 'new') results.sort((a, b) => b.releasedOrder - a.releasedOrder);
+  return results;
+}
+
+export type Choices = readonly (readonly [string, string])[];
+
+/** Every tag of the visible games, sorted, labelled `Bullet dodge`. */
+export function tagChoices(games: readonly ShelfGame[], adult: boolean): Choices {
+  return [...new Set(available(games, adult).flatMap((g) => g.tags))].sort().map((t) => [t, titleCase(t)] as const);
+}
+
+/** The genres of the chosen framework (or of both). */
+export function genreChoices(c: Catalog, type: Filters['type']): Choices {
+  return c.genres.filter((k) => !type || k.framework === type).map((k) => [k.id, k.name] as const);
+}
+
+export const LENGTH_CHOICES: Choices = [
+  ['short', 'Up to 15 min'],
+  ['mid', '16 to 45 min'],
+  ['long', 'Over 45 min'],
+];
+export const AI_CHOICES: Choices = Object.entries(AI_LABELS);
+export const SORT_CHOICES: Choices = [
+  ['az', 'Title A to Z'],
+  ['quick', 'Shortest first'],
+  ['long', 'Longest first'],
+  ['new', 'Latest added'],
+];
+
+/** Filters that count as "set" for Clear filters (not the extra row's toggle, not the order). */
+export function anyActive(f: Filters): boolean {
+  return Object.entries(f).some(([k, v]) => v && k !== 'open' && k !== 'sort');
+}
+
+/** How many of the extra row's filters are set (the More (n) count). */
+export function extraCount(f: Filters): number {
+  return (['access', 'fallback', 'safe', 'work', 'tag'] as const).filter((k) => f[k]).length;
+}

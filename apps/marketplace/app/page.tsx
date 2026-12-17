@@ -1,9 +1,17 @@
-// STUB (WP-S0). WP-SHELF replaces this file with stage A, the cover.
+// `/`: stage A, the cover (the shelf's creator launch). Server-rendered; see src/shelf.
+import type { Metadata } from 'next';
+import { BackCover } from '@m/shelf/BackCover';
+import { Cover } from '@m/shelf/cover/Cover';
+import { Arrival } from '@m/shelf/runtime/Arrival';
+import { duoPanels, frameworkPair, ShelfPage } from '@m/shelf/ShelfPage';
+
+export const metadata: Metadata = { title: { absolute: 'Poof! — Make a game' } };
+
 export default function Home() {
   return (
-    <main className="house">
-      <h1>Poof</h1>
-      <p>Stage A, the cover: placeholder until the shelf port lands.</p>
-    </main>
+    <ShelfPage stage="A" view="home" before={<Arrival />}>
+      <Cover frameworks={frameworkPair()} panels={duoPanels(['Choices that change the story', 'Role-playing, shooters, tactics, mechs'])} />
+      <BackCover stage="A" />
+    </ShelfPage>
   );
 }

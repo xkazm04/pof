@@ -42,5 +42,5 @@ export default defineConfig([
     files: ['scripts/**', 'test/**'],
     rules: { 'no-console': 'off' },
   },
-  globalIgnores(['.next/**', 'out/**', 'public/**', 'next-env.d.ts']),
+  globalIgnores(['.next/**', 'out/**', '.build-*/**', 'public/**', 'next-env.d.ts']),
 ]);

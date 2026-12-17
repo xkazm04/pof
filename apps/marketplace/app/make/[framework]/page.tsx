@@ -1,7 +1,10 @@
-// STUB (WP-S0). WP-SHELF replaces this file with the genre spread of one framework.
-import Link from 'next/link';
+// `/make/<framework>/`: the genre spread of Decision story or Web action. Server-rendered; see src/shelf.
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getFrameworkIds, getPlatform } from '@m/data/load';
+import { getFrameworkIds } from '@m/data/load';
+import { shelfGenres } from '@m/shelf/data';
+import { Spread } from '@m/shelf/make/Spread';
+import { frameworkPair, ShelfPage } from '@m/shelf/ShelfPage';
 
 export const dynamicParams = false;
 
@@ -9,15 +12,27 @@ export function generateStaticParams() {
   return getFrameworkIds().map((framework) => ({ framework }));
 }
 
+function find(id: string) {
+  const pair = frameworkPair();
+  const index = pair.findIndex((f) => f.id === id);
+  if (index < 0) return null;
+  const i = index as 0 | 1;
+  return { i, framework: pair[i], other: pair[i === 0 ? 1 : 0] };
+}
+
+export async function generateMetadata({ params }: PageProps<'/make/[framework]'>): Promise<Metadata> {
+  const { framework } = await params;
+  const f = find(framework);
+  return { title: { absolute: `Poof! — ${f?.framework.name ?? 'Make a game'}` } };
+}
+
 export default async function MakeFramework({ params }: PageProps<'/make/[framework]'>) {
   const { framework } = await params;
-  const f = getPlatform().frameworks.find((x) => x.id === framework);
+  const f = find(framework);
   if (!f) notFound();
   return (
-    <main className="house">
-      <h1>{f.name}</h1>
-      <p>Genre spread: placeholder until the shelf port lands.</p>
-      <Link href="/">Home</Link>
-    </main>
+    <ShelfPage stage="A" view="spread" agentSource={{ kind: 'framework', framework: { id: f.framework.id, name: f.framework.name } }}>
+      <Spread index={f.i} framework={f.framework} other={f.other} genres={shelfGenres(f.framework.id)} />
+    </ShelfPage>
   );
 }

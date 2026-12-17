@@ -1,0 +1,109 @@
+/* Shelf port of poof-shelf/site/design.css: the stage A cover, stamps and chapter titles.
+   Dropped: the retired What Poof does page (plates, guide, handoff strip, start paths); the agent dialog
+   rules moved with the dialog to src/shelf/agent/AgentDialog.module.css. */
+/* Studio cover */
+.shelf[data-stage=A][data-view=home] main,.shelf[data-stage=B][data-view=home] main,.shelf[data-view=spread] main{
+ display:flex;flex-direction:column;min-height:calc(100svh - var(--bar) - var(--rule))
+}
+.opening{text-align:center;padding:clamp(20px,3.55svh,78px) 0 clamp(19px,3svh,67px);animation:reveal .42s var(--ease)}
+.title-lockup{display:flex;align-items:center;justify-content:center;gap:.22em;font-size:min(7vw,11.6svh)}
+.title-lockup .headline{font-size:1em;line-height:1.13;white-space:nowrap;word-spacing:.054em;-webkit-text-stroke:.01em}
+.title-lockup .waves{width:.62em;transform:scaleX(-1) translateY(-26%) rotate(-12deg)}
+.title-lockup .spark{width:.55em;transform:translateY(3%) rotate(9deg)}
+.opening p{margin-top:clamp(11px,1.8svh,32px);font-size:clamp(16px,1.32vw,30px);line-height:1.4;letter-spacing:-.025em;text-wrap:balance;font-weight:550}
+.frame{flex:1;display:grid;min-height:clamp(370px,30vw,820px);max-height:49vw;border:var(--rule) solid var(--ink);box-shadow:.35vw .4vw var(--ink);position:relative;isolation:isolate;overflow:hidden;background:var(--ink)}
+.duo{position:relative;isolation:isolate;--move:0%}
+.panel{position:absolute;inset:0 auto 0 0;width:61%;overflow:hidden;--color:var(--yellow);display:block;transition:clip-path .58s var(--ease);clip-path:polygon(0 0,calc(90% + var(--move)) 0,calc(74% + var(--move)) 100%,0 100%);background:var(--color)}
+.panel.p1{left:auto;right:0;--color:var(--red);clip-path:polygon(calc(26% + var(--move)) 0,100% 0,100% 100%,calc(10% + var(--move)) 100%)}
+.panel:active{scale:1}
+.panel:focus-visible{outline:none}
+.panel:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2}
+.panel:focus-visible:after{box-shadow:inset 0 0 0 8px var(--c-229dff)}
+.key{position:absolute;inset:0;width:100%;height:100%;object-position:58% 40%;transition:transform .75s var(--ease);animation:snap .9s var(--ease)}
+.p1 .key{object-position:43% 35%}
+@keyframes snap{from{transform:scale(1.12)}}
+.seam{width:12.4%;position:absolute;inset:-1% 0 -1% 43.8%;pointer-events:none;transition:transform .58s var(--ease)}
+.seam svg{width:100%;height:100%}
+/* Next's CSS minifier (lightningcss) drops `translate` from a rule that also sets `transform` (measured
+   2026-12-17: the OR burst landed 76 px off centre), so the burst's translate sits in its own rule, at zero
+   specificity: the only other rule that sets it (.reader-empty .burst) still wins, as in the prototype. */
+:where(.burst){translate:-50% -50%}
+.burst{position:absolute;width:min(11.9%,20svh);left:50%;top:47%;aspect-ratio:1.06;background:url(/art/shelf/pop.svg) center/contain no-repeat;display:grid;place-items:center;transform:rotate(-8deg);pointer-events:none;transition:transform .58s var(--ease),left .58s var(--ease);animation:pop .5s .24s cubic-bezier(.15,.83,.3,1.34) backwards}
+.burst span{font:400 min(3.1vw,5.5svh)/1 var(--title);color:var(--white);transform:skew(-10deg) translateY(-.04em);letter-spacing:-.03em}
+@keyframes pop{from{opacity:0;transform:rotate(-31deg) scale(.5)}}
+.ribbon{font-size:min(4.6vw,8svh);position:absolute;bottom:7.8%;left:5.7%;z-index:2;text-align:left;transform:rotate(-4deg);display:flex;flex-direction:column;align-items:flex-start;transition:transform .58s var(--ease);animation:lift-in .62s .09s var(--ease) backwards}
+.p1 .ribbon{left:auto;right:6.7%;animation-delay:.17s}
+.punch{position:relative;display:flex;align-items:center;gap:.27em;isolation:isolate}
+.punch:before{content:"";position:absolute;inset:-.23em -.79em -.35em -.72em;background:url(/art/shelf/brush.svg) center/100% 100% no-repeat;z-index:-1}
+.punch b{font:400 1em/1.14 var(--title);white-space:nowrap;text-transform:uppercase;letter-spacing:-.01em;transform:skew(-10deg);color:var(--white);paint-order:stroke fill;-webkit-text-stroke:.08em var(--ink);text-shadow:.04em .045em var(--ink)}
+.disc{display:grid;place-items:center;background:var(--color);color:var(--ink);width:.97em;height:.97em;border-radius:100%;border:.05em solid var(--ink);transform:rotate(5deg);transition:transform .45s var(--ease)}
+.go{width:70%;height:70%}
+.ripline{position:relative;background:var(--color);padding:.43em 1.06em;font-size:clamp(14px,1.16vw,26px);border:2px solid;letter-spacing:-.02em;line-height:1.25;transform:skew(-9deg) translate(.1em,.36em);box-shadow:.19em .2em var(--ink)}
+.p1 .ripline{background:var(--white)}
+@keyframes lift-in{from{translate:0 .6em;opacity:.1}}
+.flare{position:absolute;background:var(--white);clip-path:polygon(49% 0,58% 41%,100% 50%,58% 57%,49% 100%,40% 58%,0 50%,40% 41%);animation:glow 4.5s ease-in-out infinite;width:4%;aspect-ratio:1/1.25}
+.f1{top:26%;left:14%}.f2{top:48%;left:31%;animation-delay:-2.3s;width:2%;background:var(--color)}.f3{top:54%;left:68%;animation-delay:-1s;width:3%}
+.p1 .f1{left:58%;top:12%}.p1 .f2{left:87%;top:35%}.p1 .f3{left:41%;top:53%}
+@keyframes glow{0%,55%,100%{opacity:0;transform:scale(.3) rotate(-30deg)}70%{opacity:.94;transform:scale(1) rotate(12deg)}}
+@media(min-width:761px){.key{width:93%;object-position:68% 30%}.p1 .key{left:auto;object-position:26% 27%}}
+@media(min-width:761px) and (hover:hover){
+ .duo:has(.p0:is(:hover,:focus-visible)){--move:7%;--slide:34.5%;--turn:4deg;--shift:4.27%}
+ .duo:has(.p1:is(:hover,:focus-visible)){--move:-7%;--slide:-34.5%;--turn:-19deg;--shift:-4.27%}
+ .duo .seam{transform:translateX(var(--slide,0%))}
+ .duo .burst{left:calc(50% + var(--shift,0%));transform:rotate(var(--turn,-8deg))}
+ .panel:is(:hover,:focus-visible) .key{transform:translateX(2.4%) scale(1.065)}
+ .panel.p1:is(:hover,:focus-visible) .key{transform:translateX(-2.4%) scale(1.065)}
+ .panel:is(:hover,:focus-visible) .ribbon{transform:translate(6%,-7%) rotate(-5deg) scale(1.08)}
+ .p1:is(:hover,:focus-visible) .ribbon{transform:translate(-9%,-7%) rotate(-5deg) scale(1.08)}
+ .panel:is(:hover,:focus-visible) .disc{transform:rotate(-25deg) scale(1.12)}
+}
+@media(max-width:1100px){
+ .ribbon{font-size:4.8vw}.opening p{font-size:16px}
+ .burst{width:13.6%}.burst span{font-size:3.5vw}
+ .frame{min-height:39vw;max-height:64vw}
+}
+@media(max-width:760px){
+ .opening{padding:21px 0 16px}
+ .opening p{font-size:15px;max-width:31em;margin:10px auto 0;line-height:1.35}
+ .title-lockup{font-size:8.55vw;gap:.17em}
+ .title-lockup .spark,.title-lockup .waves{width:.46em}
+ .frame{min-height:470px;max-height:140vw;box-shadow:3px 4px var(--ink)}
+ .panel,.panel.p1{inset:0 0 auto;width:100%;height:54%;clip-path:polygon(0 0,100% 0,100% 85%,0% 100%)}
+ .panel.p1{inset:auto 0 0;clip-path:polygon(0 15%,100% 0,100% 100%,0 100%)}
+ .seam{display:none}
+ .duo:before{content:"";position:absolute;inset:46% -1%;background:var(--white);border-block:3px solid;z-index:1;clip-path:polygon(0 75%,100% 0,100% 24%,0% 100%);pointer-events:none}
+ .duo:after{content:"";position:absolute;inset:45.36% -1%;background:var(--ink);clip-path:polygon(0 70%,100% 0,100% 30%,0 100%);pointer-events:none}
+ .key{object-position:55% 43%}.p1 .key{object-position:39% 31%}
+ .burst{top:50%;width:21%;z-index:2}.burst span{font-size:5.75vw}
+ .ribbon,.p1 .ribbon{font-size:8.4vw;bottom:19%;left:6.8%;right:auto}
+ .p1 .ribbon{bottom:9.7%;right:7.4%;left:auto}
+ .ripline{font-size:clamp(12px,2.95vw,18px);padding:.34em .65em}
+}
+@media(max-width:470px){
+ .opening p{font-size:14px;max-width:95%}
+ .title-lockup{font-size:9.65vw;gap:.14em}
+ .title-lockup .spark{display:none}
+ .title-lockup .waves{width:.43em}
+ .frame{min-height:440px;max-height:160vw}
+ .ribbon{bottom:20%}.p1 .ribbon{bottom:9.5%}
+ .ripline{font-size:12px}
+}
+.stamp{padding:.52em .87em;border:2px solid var(--ink);background:var(--white);transform:skew(-7deg);box-shadow:2px 3px var(--ink);color:var(--ink)}
+/* Chapter titles (the Three moves and stage B's earn band use them) */
+.chapter-title{display:flex;align-items:center;gap:1em;padding:3.3vw 0 1.65vw}
+.chapter-title:after{content:"";flex:1;background:repeating-linear-gradient(-55deg,var(--ink) 0 3px,transparent 3px 8px);height:1.08em}
+.chapter-title h2{transform:skew(-9deg);margin-left:.06em}
+.chapter-title svg{height:2em;color:var(--red)}
+@media(max-width:850px){
+ .chapter-title{padding:32px 0 18px}
+}
+@media(max-width:680px){
+ .chapter-title{gap:10px}.chapter-title h2{font-size:8vw}.chapter-title svg{height:1.5em}
+}
+
+@media(min-width:761px) and (max-width:1000px) and (orientation:portrait){
+ .frame{max-height:87vw}
+ .key{object-position:58% 40%}
+ .p1 .key{object-position:39% 37%}
+}
+@media(max-width:470px){.ribbon{bottom:22%}}

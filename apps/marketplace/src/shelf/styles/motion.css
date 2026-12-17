@@ -1,0 +1,168 @@
+/* Shelf port of poof-shelf/site/motion.css. Motion and the pieces added around the fused pages.
+   One idea runs through all of it: ink. Pages change by ink spreading from the press,
+   with a halftone fringe ahead of the solid edge.
+   Changes: hex literals are token variables; the arrival veil's first-paint rules (the prototype's inline
+   <style> in index.html) are here; the `.arriving` delays are injected by src/shelf/runtime/Arrival.tsx
+   before first paint (see there), because the class cannot be set on server-rendered markup in time. */
+@property --r{syntax:'<length>';inherits:false;initial-value:0px}
+:root{--vx:50vw;--vy:42vh;--vmax:120vmax}
+
+/* Page turns */
+::view-transition{pointer-events:none}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html[data-vt=ink]::view-transition-old(root),html[data-vt=stage]::view-transition-old(root){transform-origin:var(--vx) var(--vy);animation:vt-sink .62s var(--ease) both}
+html[data-vt=ink]::view-transition-new(root),html[data-vt=stage]::view-transition-new(root){
+ animation:vt-ink .62s cubic-bezier(.45,.05,.25,1) both;
+ mask-image:radial-gradient(circle at var(--vx) var(--vy),var(--c-000) var(--r),var(--c-0000) calc(var(--r) + 1.5px)),radial-gradient(circle,var(--c-000) 5.4px,var(--c-0000) 6.2px),radial-gradient(circle at var(--vx) var(--vy),var(--c-000) calc(var(--r) + 84px),var(--c-0000) calc(var(--r) + 85.5px)),radial-gradient(circle,var(--c-000) 2.7px,var(--c-0000) 3.5px),radial-gradient(circle at var(--vx) var(--vy),var(--c-000) calc(var(--r) + 190px),var(--c-0000) calc(var(--r) + 191.5px));
+ mask-size:100% 100%,14px 14px,100% 100%,14px 14px,100% 100%;
+ mask-repeat:no-repeat,repeat,no-repeat,repeat,no-repeat;
+ mask-composite:add,intersect,add,intersect;
+}
+html[data-vt=stage]::view-transition-old(root),html[data-vt=stage]::view-transition-new(root){animation-duration:.78s}
+html[data-vt=back]::view-transition-old(root){
+ z-index:2;animation:vt-ink .5s cubic-bezier(.55,0,.35,1) reverse both;
+ mask-image:radial-gradient(circle at var(--vx) var(--vy),var(--c-000) var(--r),var(--c-0000) calc(var(--r) + 1.5px)),radial-gradient(circle,var(--c-000) 5.4px,var(--c-0000) 6.2px),radial-gradient(circle at var(--vx) var(--vy),var(--c-000) calc(var(--r) + 84px),var(--c-0000) calc(var(--r) + 85.5px)),radial-gradient(circle,var(--c-000) 2.7px,var(--c-0000) 3.5px),radial-gradient(circle at var(--vx) var(--vy),var(--c-000) calc(var(--r) + 190px),var(--c-0000) calc(var(--r) + 191.5px));
+ mask-size:100% 100%,14px 14px,100% 100%,14px 14px,100% 100%;
+ mask-repeat:no-repeat,repeat,no-repeat,repeat,no-repeat;
+ mask-composite:add,intersect,add,intersect;
+}
+html[data-vt=back]::view-transition-new(root){transform-origin:var(--vx) var(--vy);animation:vt-rise .5s var(--ease) both}
+html[data-vt=slide]::view-transition-old(root){animation:vt-out .2s ease-in both}
+html[data-vt=slide]::view-transition-new(root){animation:vt-in .34s .12s var(--ease) both}
+@keyframes vt-ink{from{--r:-200px}to{--r:var(--vmax)}}
+@keyframes vt-sink{to{transform:scale(1.04);filter:brightness(.38)}}
+@keyframes vt-rise{from{transform:scale(1.035);filter:brightness(.5)}}
+@keyframes vt-out{to{transform:translateX(-2.5%);opacity:0}}
+@keyframes vt-in{from{transform:translateX(3.5%);opacity:0}}
+::view-transition-group(ink){animation-duration:.6s;animation-timing-function:cubic-bezier(.45,.05,.2,1);z-index:3}
+::view-transition-group(mast){z-index:4}
+.poof-fx{position:fixed;left:var(--vx);top:var(--vy);width:min(58vmin,520px);aspect-ratio:1.06;translate:-50% -50%;background:url(/art/shelf/pop.svg) center/contain no-repeat;pointer-events:none;z-index:95;view-transition-name:poof}
+html:not([data-vt]) .poof-fx{display:none}
+::view-transition-group(poof){z-index:6}
+::view-transition-new(poof){animation:poof-fx .7s cubic-bezier(.15,.83,.3,1) both}
+@keyframes poof-fx{0%{transform:scale(.08) rotate(-40deg);opacity:1}45%{opacity:1}100%{transform:scale(1.7) rotate(18deg);opacity:0}}
+.puff{position:fixed;z-index:96;aspect-ratio:1.06;background:url(/art/shelf/pop.svg) center/contain no-repeat;pointer-events:none}
+
+/* Arrival (first paint: the paper, and the ink the wordmark lands in) */
+#arrival{position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:var(--ink);animation:arrival-safety .01s 2.6s forwards}
+.arrival-mark{width:min(46vw,62vh);transform:rotate(-4deg)}
+@keyframes arrival-safety{to{visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#arrival{display:none}}
+#arrival{background:none!important}
+#arrival:before{content:"";position:absolute;inset:0;background:var(--ink)}
+#arrival .arrival-mark{position:relative;opacity:0;animation:mark-pop .44s .05s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes mark-pop{from{opacity:0;scale:.3;rotate:-14deg}12%{opacity:1}to{opacity:1;scale:1;rotate:0deg}}
+#arrival.clearing:before{
+ --vx:50%;--vy:50%;animation:veil-out .68s .46s cubic-bezier(.6,0,.3,1) both;
+ mask-image:radial-gradient(circle at var(--vx) var(--vy),var(--c-000) var(--r),var(--c-0000) calc(var(--r) + 1.5px)),radial-gradient(circle,var(--c-000) 5.4px,var(--c-0000) 6.2px),radial-gradient(circle at var(--vx) var(--vy),var(--c-000) calc(var(--r) + 84px),var(--c-0000) calc(var(--r) + 85.5px)),radial-gradient(circle,var(--c-000) 2.7px,var(--c-0000) 3.5px),radial-gradient(circle at var(--vx) var(--vy),var(--c-000) calc(var(--r) + 190px),var(--c-0000) calc(var(--r) + 191.5px));
+ mask-size:100% 100%,14px 14px,100% 100%,14px 14px,100% 100%;
+ mask-repeat:no-repeat,repeat,no-repeat,repeat,no-repeat;
+ mask-composite:add,intersect,add,intersect;
+}
+@keyframes veil-out{from{--r:calc(max(100vw,100vh)*.76)}to{--r:-200px}}
+
+/* The cover leans toward the pointer */
+.first-screen{display:flex;flex-direction:column;min-height:calc(100svh - var(--bar) - var(--rule))}
+.shelf[data-stage=A][data-view=home] main,.shelf[data-stage=B][data-view=home] main{display:block;min-height:0}
+@media(min-width:761px) and (hover:hover){
+ .first-screen .key{scale:1.05;translate:calc(var(--px,0)*-1.5%) calc(var(--py,0)*-1.7%);transition:transform .75s var(--ease),translate .3s ease-out}
+ .first-screen .fx{position:absolute;inset:0;translate:calc(var(--px,0)*1.2%) calc(var(--py,0)*1.2%);transition:translate .3s ease-out;pointer-events:none}
+}
+
+/* Three moves */
+.moves{padding:clamp(18px,2vw,48px) 0 clamp(34px,4vw,96px)}
+.moves ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(18px,2.2vw,56px)}
+.moves li{display:grid;align-content:start;justify-items:start;gap:.7em;opacity:0}
+.moves li.printed{opacity:1;animation:reveal .6s var(--ease) backwards;animation-delay:calc(var(--i)*90ms)}
+.move-art{position:relative;display:block;width:100%;aspect-ratio:16/9;border:var(--rule) solid var(--ink);box-shadow:.28vw .3vw var(--ink);overflow:hidden;background:var(--ink)}
+.moves li:nth-child(2) .move-art{transform:rotate(.6deg)}.moves li:nth-child(odd) .move-art{transform:rotate(-.5deg)}
+.move-art img{width:100%;height:100%;transition:transform .7s var(--ease)}
+.moves li:hover .move-art img{transform:scale(1.06)}
+.move-art b{position:absolute;left:-2px;top:-2px;display:grid;place-items:center;width:1.5em;height:1.5em;background:var(--red);border:var(--rule) solid var(--ink);font:400 clamp(26px,2.6vw,64px)/1 var(--title);transform:skew(-7deg)}
+.moves h3{margin-top:.5em;transform:skew(-7deg);transform-origin:left;font-size:clamp(28px,2.5vw,62px)}
+.moves p{max-width:30em;text-wrap:pretty}
+.text-link{font-weight:700;gap:.4em;min-height:36px;text-decoration:underline;text-underline-offset:.25em;text-decoration-thickness:2px}
+.text-link:hover{background:var(--yellow)}
+.fine-print{margin-top:clamp(22px,2.4vw,56px);font-size:clamp(14px,1vw,22px);color:var(--muted)}
+@media(max-width:760px){
+ .moves ol{grid-template-columns:1fr;gap:28px}
+ .moves li:nth-child(n) .move-art{transform:none;box-shadow:3px 4px var(--ink)}
+}
+
+/* Back cover */
+.back-cover{position:relative;display:grid;grid-template-columns:1.05fr 1fr;margin:clamp(30px,4vw,90px) calc(var(--edge)*-1) 0;background:var(--ink);color:var(--white);border-top:var(--rule) solid var(--ink);overflow:hidden}
+.back-cover>img{width:100%;height:100%;min-height:clamp(240px,24vw,560px);max-height:640px;object-position:50% 38%;clip-path:polygon(0 0,100% 0,90% 100%,0 100%)}
+.bc-copy{display:grid;align-content:center;justify-items:start;gap:clamp(12px,1.2vw,28px);padding:clamp(22px,3vw,72px) var(--edge) clamp(22px,3vw,72px) clamp(10px,2vw,48px)}
+.bc-mark{width:clamp(120px,13vw,300px);transform:rotate(-3deg)}
+.bc-line{font:400 clamp(28px,3vw,74px)/1.08 var(--title);text-transform:uppercase;transform:skew(-7deg);transform-origin:left;text-wrap:balance}
+.bc-links{display:flex;flex-wrap:wrap;gap:.5em 1.6em}
+.bc-links :is(button,a){min-height:40px;text-decoration:underline;text-underline-offset:.3em;text-decoration-thickness:2px;text-decoration-color:var(--yellow)}
+.bc-links :is(button,a):hover{color:var(--yellow)}
+.bc-links :is(button,a):focus-visible{outline-color:var(--yellow)}
+.bc-fine{font-size:clamp(14px,1vw,22px);line-height:1.5;color:var(--c-c9c6b8);max-width:38em;text-wrap:pretty}
+.bc-fine code{font:700 .92em/1 ui-monospace,Menlo,Consolas,monospace;color:var(--yellow);overflow-wrap:anywhere}
+@media(max-width:760px){
+ .back-cover{grid-template-columns:1fr}
+ .back-cover>img{min-height:0;height:52vw;clip-path:polygon(0 0,100% 0,100% 88%,0 100%)}
+ .bc-copy{padding:18px var(--edge) 30px}
+}
+
+/* Skip link */
+.skip{position:absolute;left:var(--edge);top:-80px;z-index:50;padding:.7em 1em;background:var(--ink);color:var(--white);font-weight:700;text-decoration:none}
+.skip:focus{top:8px}
+
+/* Reveal on scroll for anything marked */
+[data-reveal]:not(.printed){opacity:0}
+[data-reveal].printed:not(li){animation:reveal .6s var(--ease) backwards}
+
+@media(prefers-reduced-motion:reduce){
+ [data-reveal]{opacity:1!important}
+ .moves li{opacity:1}
+ ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
+
+/* A window opened from a picture: the picture lifts into it, the window lands around it */
+html[data-vt=lift] header{view-transition-name:none}
+html[data-vt=lift] dialog[open]{animation:none;view-transition-name:layer}
+html[data-vt=lift]::view-transition-old(root){animation:vt-fade .3s ease-out reverse both}
+html[data-vt=lift]::view-transition-new(root){animation:vt-fade .3s ease-out both}
+::view-transition-group(lift){animation-duration:.46s;animation-timing-function:cubic-bezier(.2,.85,.25,1);z-index:3}
+::view-transition-old(lift),::view-transition-new(lift){width:100%;height:100%;object-fit:cover}
+::view-transition-group(layer){animation-duration:.4s;z-index:2}
+::view-transition-new(layer){animation:layer-in .42s cubic-bezier(.2,.85,.25,1) both}
+::view-transition-old(layer){animation:layer-out .24s ease-in both}
+@keyframes vt-fade{from{opacity:0}}
+@keyframes layer-in{from{opacity:0;transform:translateY(26px) rotate(1.4deg) scale(.94)}}
+@keyframes layer-out{to{opacity:0;transform:translateY(16px) scale(.96)}}
+
+/* Stage B poster: the next cover sweeps in behind a slanted edge, in the direction of travel */
+.key-field.ghost{z-index:-2}
+.key-field.ghost>img{animation:none}
+.poster .swipe{position:absolute;top:0;bottom:0;left:0;width:16%;z-index:-1;background:var(--tone,var(--yellow));clip-path:polygon(75% 0,100% 0,25% 100%,0 100%);pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ .poster[data-dir] .key-field:not(.ghost){animation:.6s cubic-bezier(.7,0,.2,1) both}
+ .poster[data-dir=next] .key-field:not(.ghost){animation-name:panel-next}
+ .poster[data-dir=prev] .key-field:not(.ghost){animation-name:panel-prev}
+ .poster[data-dir] .key-field:not(.ghost)>img{animation:cover-settle .9s var(--ease)}
+ .poster[data-dir=next] .swipe{animation:bar-next .6s cubic-bezier(.7,0,.2,1) both}
+ .poster[data-dir=prev] .swipe{animation:bar-prev .6s cubic-bezier(.7,0,.2,1) both}
+ .poster[data-dir] .poster-text{animation:none}
+ .poster[data-dir] .poster-text>*{animation:line-in .46s var(--ease) both}
+ .poster[data-dir] .poster-text>:nth-child(1){animation-delay:.14s}
+ .poster[data-dir] .poster-text>:nth-child(2){animation-delay:.2s}
+ .poster[data-dir] .poster-text>:nth-child(3){animation-delay:.28s}
+ .poster[data-dir] .poster-text>:nth-child(4){animation-delay:.33s}
+ .poster[data-dir] .poster-text>:nth-child(5){animation-delay:.39s}
+}
+@keyframes panel-next{from{clip-path:polygon(112% 0,112% 0,100% 100%,100% 100%)}to{clip-path:polygon(-12% 0,112% 0,100% 100%,-24% 100%)}}
+@keyframes panel-prev{from{clip-path:polygon(0 0,0 0,-12% 100%,-12% 100%)}to{clip-path:polygon(0 0,124% 0,112% 100%,0 100%)}}
+@keyframes bar-next{from{translate:600% 0}to{translate:-175% 0}}
+@keyframes bar-prev{from{translate:-75% 0}to{translate:700% 0}}
+@keyframes cover-settle{from{transform:scale(1.07)}}
+@keyframes line-in{from{opacity:0;translate:0 .7em}}
+@media(prefers-reduced-motion:reduce){.poster .swipe{display:none}}
+
+/* Stage B: how a game earns its place */
+.earn .move-art b{background:var(--yellow)}
+.earn .chapter-title .mark{font-size:var(--small)}
+.earn .fine-print{display:flex;align-items:center;gap:1em 1.6em;flex-wrap:wrap}
