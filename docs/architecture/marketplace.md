@@ -111,6 +111,13 @@ shelf's long-form "What Poof does" page is retired.
 
 ## Art pipeline and sizes
 
+**Storage: Git LFS (owner decision 2026-12-17).** The owner accepted the 76 MB of art and chose LFS for
+`apps/marketplace/public/art/**` on the owner's GitHub account. The art was first committed as ordinary objects
+in unpushed commits, so the move is a one-time history rewrite of `origin/master..master`:
+`bash apps/marketplace/scripts/lfs-migrate.sh` (dry run) then `--apply` right before the owner pushes, with no
+other session committing in the checkout. It installs the LFS hooks locally, adds the `.gitattributes` rule and
+verifies that no ordinary art blob is left in the unpushed history. Until it runs, the art is ordinary git.
+
 `node scripts/import-art.mjs` (from `apps/marketplace`, or `npm run import-art`) reads the
 git-ignored contest folders and writes `public/art/**`, `src/data/artSizes.json` and
 `src/crate/artManifest.json`. It is idempotent and prunes files it no longer produces from
