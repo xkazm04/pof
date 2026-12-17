@@ -4,10 +4,10 @@ import { TOOLS } from './tools/index.js';
 import { EXAMPLE_SKIP } from './coverage.js';
 import { connectMcp } from './harness.js';
 
-test('every tool: unique pof_-prefixed name, real description, valid object schema', () => {
+test('every tool: unique pof_- (or, for the Poof-branded status family, poof_-) prefixed name, real description, valid object schema', () => {
   const seen = new Set<string>();
   for (const t of TOOLS) {
-    assert.match(t.name, /^pof_[a-z0-9_]+$/, `bad tool name: ${t.name}`);
+    assert.match(t.name, /^poo?f_[a-z0-9_]+$/, `bad tool name: ${t.name}`);
     assert.ok(!seen.has(t.name), `duplicate tool name: ${t.name}`);
     seen.add(t.name);
     assert.ok(t.description && t.description.length > 15, `${t.name}: weak/missing description`);

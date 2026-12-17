@@ -7,6 +7,7 @@ import { DESIGN_TOOLS } from './design.js';
 import { ASSET_TOOLS } from './assets.js';
 import { STORY_TOOLS } from './story.js';
 import { STUDIO_TOOLS } from './studio.js';
+import { STATUS_TOOLS } from './status.js';
 import { GROUPS_TOOL, TOOL_GROUPS, resolveEnabledGroups, groupOf, GROUPS_ENV } from './groups.js';
 import { topologyFilter, topologyHolds, UNRESOLVED_TOPOLOGY, type TopologyResolution } from './topology.js';
 
@@ -32,6 +33,7 @@ export const TOOLS: ToolDef[] = [
   ...ASSET_TOOLS,
   ...STORY_TOOLS,
   ...STUDIO_TOOLS,
+  ...STATUS_TOOLS,
   GROUPS_TOOL,
 ];
 

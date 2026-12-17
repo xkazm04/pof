@@ -1,0 +1,420 @@
+import { type ToolDef, reqStr, optStr, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
+
+/**
+ * The status family (Floor Plan WP2, 2026-12-17): the tools the owner's own LLM agent uses to onboard a game into
+ * Poof's project status and keep it current. A thin adapter over `/api/games/[gameId]/status/*` and `/api/games`
+ * (registration). The data plane, its rules and its routes are documented in `docs/architecture/project-status.md`.
+ *
+ * pof-mcp cannot import app code, so the wire vocabulary below is MIRRORED from its one authority:
+ * `STATUS_WRITE_OPS` from `src/app/api/games/[gameId]/status/write/route.ts`, `DECISION_ACTIONS` from
+ * `src/lib/game-status/writes.ts`, the game id rule from `GAME_ID_PATTERN` (`src/lib/games/types.ts`).
+ * `status.test.ts` reads those files' TEXT and fails when a mirror here drifts.
+ *
+ * Three properties this family keeps.
+ *
+ * 1. **One validation door, and it is the app's.** Handlers check only what keeps a URL well-formed (the game id)
+ *    and the closed enums an agent can get wrong before a round trip. Everything else is judged by the write
+ *    route, and a refusal comes back as a tool error carrying the route's own message, word for word.
+ * 2. **Bounded reads.** `poof_status_get` never dumps all 67 decisions with their history; it lists what needs
+ *    work (asked, proposed, open) by id, and one decision in full only when asked for it.
+ * 3. **The agent acks; nothing acks for it.** An owner's click stays pending until `poof_inbox_ack` settles it.
+ */
+
+// ── Mirrors (guarded by status.test.ts) ────────────────────────────────────────────────────────────────
+
+/** Mirrors `STATUS_WRITE_OPS` in the write route. */
+export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta'] as const;
+/** Mirrors `DECISION_ACTIONS` in `src/lib/game-status/writes.ts`. */
+export const DECISION_ACTIONS = ['ask', 'propose', 'confirm', 'change', 'lock', 'na', 'evidence', 'block', 'reopen'] as const;
+/** Mirrors `GAME_ID_PATTERN` (the `pof.game/1` slug rule). */
+export const GAME_ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
+/** Mirrors `DimensionId` in `@pof-std/contracts` (`<area>.<camelCaseKey>`). */
+export const DIMENSION_ID = /^[a-z][a-z0-9]{1,31}\.[a-z][A-Za-z0-9]{1,47}$/;
+export const ACK_STATES = ['applied', 'failed'] as const;
+
+export const statusPaths = {
+  snapshot: (g: string) => `/api/games/${g}/status`,
+  write: (g: string) => `/api/games/${g}/status/write`,
+  inbox: (g: string) => `/api/games/${g}/status/inbox${qs({ state: 'pending' })}`,
+  ack: (g: string) => `/api/games/${g}/status/inbox/ack`,
+  register: () => '/api/games',
+} as const;
+
+/** The most entries any one list in a bounded read carries; the rest are counted, never silently dropped. */
+export const LIST_CAP = 40;
+
+// ── argument helpers ────────────────────────────────────────────────────────────────────────────────────────
+
+function gameIdArg(args: Record<string, unknown>): string {
+  const g = reqStr(args, 'gameId');
+  if (!GAME_ID_PATTERN.test(g)) throw new Error(`"gameId" must be a game id like "my-game" (lowercase letters, digits, dashes, 2-63 chars); got "${g}"`);
+  return g;
+}
+
+function oneOf<T extends string>(args: Record<string, unknown>, key: string, allowed: readonly T[]): T {
+  const v = reqStr(args, key);
+  if (!(allowed as readonly string[]).includes(v)) throw new Error(`"${key}" must be one of: ${allowed.join(', ')}; got "${v}"`);
+  return v as T;
+}
+
+type Rec = Record<string, unknown>;
+const isObj = (v: unknown): v is Rec => v != null && typeof v === 'object' && !Array.isArray(v);
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v.length ? v : undefined);
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+/** A capped list plus how many were left out (absent when none were). */
+function capped<T>(items: T[]): { items: T[]; more?: number } {
+  return items.length > LIST_CAP ? { items: items.slice(0, LIST_CAP), more: items.length - LIST_CAP } : { items };
+}
+
+// ── the bounded summary ──────────────────────────────────────────────────────────────────────────────────────
+
+/** Reduce a `pof.status-snapshot/3` to what an agent acts on. Tolerates a partial snapshot (never throws). */
+export function summarizeSnapshot(snap: unknown): Rec {
+  const s = isObj(snap) ? snap : {};
+  const dims = isObj(s.dimensions) ? s.dimensions : {};
+  const byState: Record<string, number> = {};
+  const asked: Rec[] = [];
+  const proposed: Rec[] = [];
+  const open: Rec[] = [];
+  for (const [id, raw] of Object.entries(dims)) {
+    if (!isObj(raw)) continue;
+    const state = str(raw.state) ?? 'open';
+    byState[state] = (byState[state] ?? 0) + 1;
+    const prov = isObj(raw.provenance) ? raw.provenance : {};
+    if (state === 'asked') asked.push({ id, label: raw.label, question: raw.question, ...(raw.proposal ? { proposal: raw.proposal } : {}) });
+    else if (state === 'proposed') proposed.push({ id, label: raw.label, proposal: raw.proposal, ...(prov.source ? { source: prov.source } : {}) });
+    else if (state === 'open') open.push({ id, label: raw.label, who: raw.who });
+  }
+  const blockers = arr(s.blockers).filter(isObj).map((b) => {
+    const action = isObj(b.action) ? b.action : undefined;
+    return {
+      rank: b.rank, id: b.id, kind: b.kind, dimension: b.dimension, severity: b.severity, title: b.title,
+      ...(b.cause ? { cause: b.cause } : {}),
+      ...(action ? { needsHuman: action.needsHuman, choices: arr(action.choices).filter(isObj).map((c) => c.label) } : {}),
+    };
+  });
+  const areas = arr(s.areas).filter(isObj).map((a) => ({ id: a.id, label: a.label, status: a.status, dimensions: a.dimensions, counts: a.counts }));
+  const assets = isObj(s.assets) ? s.assets : undefined;
+  const inbox = isObj(s.inbox) ? s.inbox : { pending: 0 };
+  return {
+    gameId: s.gameId,
+    asOf: s.asOf,
+    ...(isObj(s.meta) ? { meta: s.meta } : {}),
+    ...(isObj(s.readiness) ? { readiness: s.readiness } : {}),
+    decisions: { total: Object.keys(dims).length, byState },
+    areas,
+    ...(s.dominant ? { dominant: s.dominant } : {}),
+    asked: capped(asked),
+    proposed: capped(proposed),
+    open: capped(open),
+    problems: { ...capped(blockers), ranking: s.ranking },
+    inbox,
+    ...(assets ? { assets: { total: assets.total } } : {}),
+    note:
+      (typeof inbox.pending === 'number' && inbox.pending > 0 ? `${inbox.pending} owner click(s) are pending: call poof_inbox first. ` : '')
+      + 'Pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and history).',
+  };
+}
+
+/** One decision in full: its view, the open problems on it, and its own history lines (newest first, capped). */
+export function decisionDetail(snap: unknown, dimension: string): Rec {
+  const s = isObj(snap) ? snap : {};
+  const dims = isObj(s.dimensions) ? s.dimensions : {};
+  const view = dims[dimension];
+  if (!isObj(view)) throw new Error(`"${dimension}" is not a decision of this game's set (see the ids poof_status_get lists)`);
+  const problems = arr(s.blockers).filter((b) => isObj(b) && b.dimension === dimension);
+  const history = arr(s.history).filter((h) => isObj(h) && h.dimension === dimension);
+  return { gameId: s.gameId, asOf: s.asOf, dimension, decision: view, problems, history: capped(history) };
+}
+
+// ── inbox phrasing ───────────────────────────────────────────────────────────────────────────────────────────
+
+const ALIGN = 'Bring every decision that depends on it, any open problem about it, and any game file that states the old value into line with it';
+
+function ackHint(gameId: string | undefined, id: string): string {
+  const g = gameId ? `gameId: "${gameId}", ` : '';
+  return `then call poof_inbox_ack { ${g}id: "${id}", state: "applied", note: "<one line: what you changed>" } (state "failed" with the reason if you cannot apply it).`;
+}
+
+/**
+ * One pending click, phrased for the agent: what the owner did (`said`), and what to do next (`todo`).
+ * `snap` is optional: with it, decisions are named by label and problems by title.
+ */
+export function phraseInboxItem(item: Rec, snap?: unknown): Rec {
+  const s = isObj(snap) ? snap : {};
+  const dims = isObj(s.dimensions) ? s.dimensions : {};
+  const id = String(item.id ?? '');
+  const ack = ackHint(str(item.gameId) ?? str(s.gameId), id);
+  const p = isObj(item.payload) ? item.payload : {};
+  const dimension = str(item.dimension);
+  const problemId = str(item.problemId);
+  const base = { id, kind: item.kind, createdAt: item.createdAt, expiresAt: item.expiresAt };
+
+  if (problemId) {
+    const b = arr(s.blockers).find((x) => isObj(x) && x.id === problemId) as Rec | undefined;
+    const name = b?.title ? `problem ${problemId} "${String(b.title)}"` : `problem ${problemId}`;
+    const target = { problemId, ...(b?.title ? { title: b.title } : {}), ...(b?.dimension ? { dimension: b.dimension } : {}) };
+    if (item.kind === 'answer' && p.choice) {
+      return {
+        ...base, target,
+        said: `The owner chose "${String(p.choice)}" for ${name}${p.then ? `: ${String(p.then)}` : ''}.`,
+        todo: `Carry out that choice. When the problem is resolved, close it with poof_status_write { op: "fixProblem", id: "${problemId}", note }. ${ALIGN}; ${ack}`,
+      };
+    }
+    return {
+      ...base, target,
+      said: `The owner asked you to decide how to handle ${name}.`,
+      todo: `Pick the option you would recommend (or the fix), carry it out, and close the problem with fixProblem when it is resolved. ${ALIGN}; ${ack} Name your choice in the note.`,
+    };
+  }
+
+  const view = dimension && isObj(dims[dimension]) ? (dims[dimension] as Rec) : undefined;
+  const name = view?.label ? `"${String(view.label)}" (${dimension})` : `${dimension ?? 'a decision'}`;
+  const target = { dimension, ...(view?.label ? { label: view.label } : {}), ...(view?.question ? { question: view.question } : {}) };
+  const moved = p.from !== undefined && p.to !== undefined ? ` It went from ${String(p.from)} to ${String(p.to)}.` : '';
+
+  if (item.kind === 'answer') {
+    return {
+      ...base, target,
+      said: `The owner answered ${name}: "${String(p.value ?? '')}".${moved}`,
+      todo: `Treat that as the owner's answer; do not re-ask it. ${ALIGN}; ${ack}`,
+    };
+  }
+  if (item.kind === 'decide-for-me') {
+    const accepted = typeof p.applied === 'string' && p.applied.startsWith('Accepted the proposal');
+    return accepted
+      ? {
+          ...base, target,
+          said: `The owner let you decide ${name}; your proposal was accepted and is now confirmed.${moved}`,
+          todo: `${ALIGN}; ${ack}`,
+        }
+      : {
+          ...base, target,
+          said: `The owner asked you to decide ${name}; nothing was proposed yet.`,
+          todo: `Work the answer out from the game's files and confirm it (poof_status_write { op: "writeDecision", dimension: "${dimension ?? ''}", action: "confirm", value, reason, source }); the owner delegated this one. ${ALIGN}; ${ack}`,
+        };
+  }
+  // move
+  const to = String(p.to ?? '');
+  const after =
+    to === 'na' ? 'It no longer applies: close or re-point problems about it and drop work that only served it.'
+      : to === 'open' ? 'Its answer was cleared: stop relying on it, and ask about it again only when it is next in line.'
+        : to === 'locked' ? 'It is locked: you may not change it; make everything else agree with its answer.'
+          : 'It stands as the owner\'s answer.';
+  return {
+    ...base, target,
+    said: `The owner moved ${name} from ${String(p.from ?? '?')} to ${to}.`,
+    todo: `${after} ${ALIGN}; ${ack}`,
+  };
+}
+
+// ── the guide ────────────────────────────────────────────────────────────────────────────────────────────────
+
+export const STATUS_GUIDE = `# Poof project status: onboarding and upkeep
+
+You keep a game's project status in Poof: its design decisions, its open problems, the evidence behind them and its assets. The owner sees it on the Floor Plan page and can click there; every click waits for you in an inbox. Work in this order.
+
+## (a) Register the game
+1. Make sure the game's root folder has a \`pof.game.json\` (format \`pof.game/1\`): \`{ "format": "pof.game/1", "id": "<slug>", "title": "...", "framework": "<slug>", "engine": { "kind": "ue5|godot|web|story", "version": "..." }, "designDir"?: "<relative path>", "evidenceDir"?: "<relative path>" }\`. If it is missing, propose its full contents to the user and write it only after they agree.
+2. Register the folder with \`poof_game_register { root: "<absolute path>" }\`. Registering the same folder again is harmless.
+3. \`poof_status_get { gameId }\` answers "no project status yet" until your first write. \`poof_status_write { op: "setMeta", pitch?, genre?, engine?, phase?, launchAt? }\` onboards it.
+
+## (b) Read before you write
+Read the game's docs and machine-readable files first. Prefer live and generated sources (a generated status file, evidence JSON, version pins, CI results) over narrative docs, which go stale. When two sources disagree, trust the newer generated one and record the disagreement as a problem (d).
+
+## (c) Draft decisions from files
+\`poof_status_get { gameId }\` lists every decision that is open, asked or proposed, by id. For each one a file answers, write \`{ op: "writeDecision", dimension, action: "propose", proposal, reason?, source }\`. \`source\` is the repo-relative path plus a line or key (\`docs/pitch.md:12\`). Keep proposals short, in the game's own words.
+Never confirm, change or lock a decision on the owner's behalf. Those are the owner's moves; "decide for me" in the inbox is the one exception.
+
+## (d) Flag problems
+Stale or contradictory facts become problems: \`{ op: "openProblem", kind, dimension, severity: "blocked"|"attention", title, detail?, cause, action }\`. Typical causes: two files disagree; evidence is older than the claim it backs; an open question is already answered elsewhere; CI is red. \`kind\` is a short slug (\`buildfail\`, \`stale-doc\`, ...).
+Every problem gets \`action: { who, what, needsHuman, choices }\`. Set \`needsHuman: true\` only when a person must act. When the owner must choose, give 2-3 \`choices: [{ label, then }]\`, where \`then\` says in a few words what happens next. Otherwise use \`choices: []\`. Use \`severity: "blocked"\` only when the decision cannot move until the problem is solved. Close a problem with \`{ op: "fixProblem", id, note }\` when it is solved.
+
+## (e) Import evidence
+Attach machine-written check results (test reports, build logs, evidence JSON) to the decision they prove.
+- When the decision is settled: \`{ op: "writeDecision", dimension, action: "evidence", evidence: { name, passed, runRef?, checked? } }\`.
+- When it is not: \`{ op: "addEvidence", dimension, name, passed, runRef?, checked? }\`.
+\`checked\` is when the check ran. When the evidence is older than the code or claim it covers, say so in \`name\` and open a problem.
+
+## (f) Import assets
+If the game keeps a provenance or manifest log of its assets, import it with \`{ op: "importAssets", assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path? }] }\`. Use one record per file, its \`id\` = the file's repo-relative path (letters, digits, spaces, \`.\`, \`_\`, \`-\`, \`/\`; no \`..\`; at most 256), so the list is deduplicated by file; a re-import changes nothing.
+
+## (g) Mark what does not apply
+For a decision that does not fit this game, write \`{ op: "writeDecision", dimension, action: "na", reason }\`, the reason in one line.
+
+## (h) Ask in chat, one question at a time
+After drafting, ask the user in chat about decisions no file answers. Ask one question per message, starting with the dominant item \`poof_status_get\` names. Mark the one you are asking with \`action: "ask"\`. When they answer, write \`action: "confirm"\` with \`value\` and \`source: "chat"\`. That is their answer, not yours. Never ask what a file already answers; propose it instead.
+
+## (i) Every turn: the inbox first
+At the start of every turn, before anything else, call \`poof_inbox { gameId }\` (a hook may already have listed the pending clicks in the user's message). For each click:
+1. Do what its \`todo\` says: bring the decisions that depend on it, the problems about it and the game's files into line.
+2. Settle it with \`poof_inbox_ack { gameId, id, state: "applied", note }\`, where the note says in one line what you changed.
+3. If you cannot apply it, use \`state: "failed"\` and give the reason.
+An unacked click expires after 7 days. A 409 on ack means it was already settled (superseded or expired); move on.
+
+## (j) Tell the user what they will see
+After a pass, tell the user in a few lines what the Floor Plan now shows:
+- readiness;
+- which areas are done, partial or waiting;
+- the top problem and its choices;
+- what is proposed and waits for their confirmation;
+- which question comes next.
+Point them to the Floor Plan to confirm, change, lock or answer. Their clicks reach you through the inbox.
+
+## Rules
+- Errors from a write come back word for word. Fix the call; do not retry it unchanged. A locked decision refuses every action but \`evidence\` (409).
+- Every write lands in the game's history: write only what you can cite.
+`;
+
+// ── schemas ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+const GAME_ID = { type: 'string', description: 'The game id: the `id` in the game folder\'s pof.game.json (a registered game, e.g. "my-game").' } as const;
+const DIMENSION = { type: 'string', description: 'A decision id, `<area>.<camelCaseKey>` (e.g. "vision.pitch"), as poof_status_get lists them.' } as const;
+
+const PROBLEM_ACTION = obj({
+  who: STR,
+  what: STR,
+  needsHuman: BOOL,
+  choices: { type: 'array', items: obj({ label: STR, then: { type: 'string', description: 'What happens next, in a few words.' } }, ['label', 'then']) },
+}, ['who', 'what', 'needsHuman', 'choices']);
+
+const WRITE_FIELDS: Record<string, unknown> = {
+  dimension: DIMENSION,
+  action: {
+    description: `writeDecision: one of ${DECISION_ACTIONS.join(' | ')}. openProblem: the problem's action { who, what, needsHuman, choices[{ label, then }] }.`,
+    anyOf: [{ type: 'string', enum: [...DECISION_ACTIONS] }, PROBLEM_ACTION],
+  },
+  value: { type: 'string', description: 'writeDecision confirm/change/lock: the answer.' },
+  proposal: { type: 'string', description: 'writeDecision propose (or ask): the drafted answer.' },
+  reason: { type: 'string', description: 'writeDecision: why (required for na and block).' },
+  source: { type: 'string', description: 'writeDecision: where the answer came from, a repo-relative path plus line or key, or "chat". Kept when omitted.' },
+  by: { type: 'string', description: 'Who decided: "Claude Code" (the default), "you" (the owner) or a person\'s name.' },
+  evidence: { ...obj({ name: STR, passed: BOOL, runRef: STR, checked: STR }, ['name', 'passed']), description: 'writeDecision evidence: the proof.' },
+  id: { type: 'string', description: 'openProblem (optional, default p-<8 hex>) / fixProblem (required): the problem id.' },
+  kind: { type: 'string', description: 'openProblem: a lowercase slug (buildfail, desync, fps, stale-doc, ...).' },
+  severity: { type: 'string', enum: ['blocked', 'attention'], description: 'openProblem.' },
+  title: { type: 'string', description: 'openProblem: one line.' },
+  detail: STR,
+  cause: { type: 'string', description: 'openProblem: why it is a problem (two files disagree, stale evidence, red CI, ...).' },
+  owner: STR,
+  note: { type: 'string', description: 'fixProblem: how it was fixed.' },
+  name: { type: 'string', description: 'addEvidence: the check\'s name.' },
+  passed: { type: 'boolean', description: 'addEvidence: did the check pass.' },
+  runRef: { type: 'string', description: 'addEvidence: a run id or report path.' },
+  checked: { type: 'string', description: 'addEvidence: when the check ran (ISO instant).' },
+  assets: {
+    type: 'array',
+    description: 'importAssets: one record per file; id = the repo-relative path (1..256 letters, digits, spaces, ".", "_", "-", "/"; no "..").',
+    items: obj({ id: STR, name: STR, category: STR, stage: STR, licence: STR, source: STR, tool: STR, model: STR, path: STR }, ['id', 'name']),
+  },
+  pitch: STR,
+  genre: STR,
+  engine: STR,
+  phase: STR,
+  launchAt: { type: 'string', description: 'setMeta: an ISO instant.' },
+};
+
+// ── tools ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+export const STATUS_TOOLS: ToolDef[] = [
+  {
+    name: 'poof_status_guide',
+    annotations: readOnly('Poof status: guide'),
+    description:
+      'The procedure for onboarding a game into Poof\'s project status and keeping it current: register, read before writing, draft decisions from files with sources, flag problems, import evidence and assets, mark not-needed, ask one question at a time, process the inbox every turn. Read it once before the first status write of a session.',
+    inputSchema: obj({}),
+    example: { args: {}, note: 'Read-only; returns the guide text from this server.' },
+    handler: async () => STATUS_GUIDE,
+  },
+  {
+    name: 'poof_status_get',
+    annotations: readOnly('Poof status: read'),
+    description:
+      'A bounded summary of a game\'s project status: readiness, the ten areas with counts, the dominant item, the decisions that are asked, proposed or open (by id), the ranked open problems and the pending inbox count. '
+      + 'Never lists every decision in full; pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and its history). '
+      + 'A game with nothing written yet answers an error "<id> has no project status yet".',
+    inputSchema: obj({ gameId: GAME_ID, dimension: DIMENSION }, ['gameId']),
+    handler: async (args, pof) => {
+      const gameId = gameIdArg(args);
+      const dimension = optStr(args, 'dimension');
+      if (dimension !== undefined && !DIMENSION_ID.test(dimension)) throw new Error(`"dimension" must be a decision id like "vision.pitch"; got "${dimension}"`);
+      const snap = await pof.get(statusPaths.snapshot(gameId));
+      return dimension ? decisionDetail(snap, dimension) : summarizeSnapshot(snap);
+    },
+  },
+  {
+    name: 'poof_status_write',
+    // Destructive: change / reopen / na overwrite a stored answer.
+    annotations: writes('Poof status: write', { destructive: true, idempotent: false }),
+    description:
+      'One write to a game\'s project status (passes through to the app\'s write door; every write is recorded in the game\'s history). '
+      + '`op` and its fields: writeDecision { dimension, action, value?, proposal?, reason?, source?, by?, evidence? } '
+      + `(action: ${DECISION_ACTIONS.join(', ')}); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; `
+      + 'fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; setMeta { pitch?, genre?, engine?, phase?, launchAt? }. '
+      + 'A refusal comes back as an error with the app\'s message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.',
+    inputSchema: obj({ gameId: GAME_ID, op: { type: 'string', enum: [...STATUS_WRITE_OPS], description: 'Which write.' }, ...WRITE_FIELDS }, ['gameId', 'op']),
+    handler: async (args, pof) => {
+      const gameId = gameIdArg(args);
+      const op = oneOf(args, 'op', STATUS_WRITE_OPS);
+      const body: Rec = { op };
+      for (const [k, v] of Object.entries(args)) {
+        if (k === 'gameId' || k === 'op' || v === undefined || v === null) continue;
+        body[k] = v;
+      }
+      return pof.post(statusPaths.write(gameId), body);
+    },
+  },
+  {
+    name: 'poof_inbox',
+    annotations: readOnly('Poof status: inbox'),
+    description:
+      'The owner\'s pending clicks on the Floor Plan, oldest first, each phrased for you: what the owner did (`said`), on which decision or problem (`target`), and what to do next (`todo`). '
+      + 'Call it at the start of every turn. For each click, bring dependent decisions, problems and files into line, then settle it with poof_inbox_ack. This read never acks anything.',
+    inputSchema: obj({ gameId: GAME_ID }, ['gameId']),
+    example: { args: { gameId: 'gtai' }, note: 'Read-only; an empty inbox answers pending: 0.' },
+    handler: async (args, pof) => {
+      const gameId = gameIdArg(args);
+      const res = await pof.get(statusPaths.inbox(gameId));
+      const items = arr(isObj(res) ? res.items : undefined).filter(isObj);
+      if (items.length === 0) return { gameId, pending: 0, items: [], note: 'No pending clicks.' };
+      // Names only: a snapshot that cannot be read leaves the items phrased by id.
+      let snap: unknown;
+      try { snap = await pof.get(statusPaths.snapshot(gameId)); } catch { snap = undefined; }
+      return {
+        gameId,
+        pending: items.length,
+        items: items.map((it) => phraseInboxItem(it, snap)),
+        note: 'Process each click, then ack it with poof_inbox_ack { gameId, id, state, note }. Nothing is acked until you do.',
+      };
+    },
+  },
+  {
+    name: 'poof_inbox_ack',
+    annotations: writes('Poof status: ack a click', { idempotent: false }),
+    description:
+      'Settle one owner click from poof_inbox: `applied` when you brought everything into line, `failed` with the reason when you could not. '
+      + 'The note is one line the owner reads in the history. A 409 means the click was already settled (by a newer click, by expiry or by an earlier ack); move on.',
+    inputSchema: obj({
+      gameId: GAME_ID,
+      id: { type: 'string', description: 'The click id from poof_inbox.' },
+      state: { type: 'string', enum: [...ACK_STATES] },
+      note: { type: 'string', description: 'One line: what you changed, or why you could not.' },
+    }, ['gameId', 'id', 'state', 'note']),
+    handler: async (args, pof) => {
+      const gameId = gameIdArg(args);
+      const body = { id: reqStr(args, 'id'), state: oneOf(args, 'state', ACK_STATES), note: reqStr(args, 'note') };
+      return pof.post(statusPaths.ack(gameId), body);
+    },
+  },
+  {
+    name: 'poof_game_register',
+    // Idempotent: registering the same folder again is a no-op success (`created: false`).
+    annotations: writes('Poof: register a game folder', { idempotent: true }),
+    description:
+      'Register a game folder with Poof. The folder must hold a valid pof.game.json (pof.game/1) and live outside the Poof repo. '
+      + 'A repeat registration of the same folder changes nothing. A refusal (missing or invalid manifest, built-in or taken id) comes back as an error with its reason.',
+    inputSchema: obj({ root: { type: 'string', description: 'Absolute path of the game\'s root folder (the one holding pof.game.json).' } }, ['root']),
+    handler: async (args, pof) => pof.post(statusPaths.register(), { root: reqStr(args, 'root') }),
+  },
+];

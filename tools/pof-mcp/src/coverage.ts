@@ -41,6 +41,10 @@ export const EXAMPLE_SKIP: Record<string, string> = {
   pof_studio_show: 'write tool — places a card (an op with an undo) on a live Studio thread\'s board; covered by studio-tools.test.ts with a mocked client, never run live by the contract walker',
   pof_studio_ask: 'write tool — files an ask on the game\'s decisions board, whose answer starts a Claude turn; covered by studio-tools.test.ts with a mocked client',
   pof_studio_ready: 'write tool — writes the thread\'s lane into the Studio review page; covered by studio-tools.test.ts with a mocked client',
+  poof_status_get: 'needs a game with a project status — a fresh DB has none (the route answers 404 until the first write), so a static example would fail; covered by status.test.ts with a stubbed client and the WP2 live smoke',
+  poof_status_write: 'write tool — records into a game\'s status and its append-only history; covered by status.test.ts with a mocked client, never run live by the contract walker',
+  poof_inbox_ack: 'write tool — settles an owner click (once only, 409 after); covered by status.test.ts with a mocked client',
+  poof_game_register: 'write tool — inserts a registered-games row for a folder on disk; covered by status.test.ts with a mocked client',
   pof_studio_board: 'needs a Studio thread that exists — a fresh DB has none (not even inbox until a session lands there), so a static example would fail; covered by studio-tools.test.ts with a mocked client',
 };
 
@@ -87,6 +91,8 @@ export const WRITE_TOOL_SAFE_EXAMPLE: Record<string, string> = {
 export const LOCAL_ONLY: Record<string, string> = {
   pof_tool_groups:
     'answers from the server process only (the group table + POF_MCP_TOOL_GROUPS) — reads no project-scoped table, so there is no scope to get wrong',
+  poof_status_guide:
+    'returns the onboarding guide text held in this server (status.ts STATUS_GUIDE) — reads no table at all',
 };
 
 /** catalogId -> why the MCP pipeline quality walker skips it. */

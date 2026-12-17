@@ -124,3 +124,31 @@ the CLI and the agent's tools, not a local process that forges browser headers.
 `src/__tests__/lib/game-status/` (writes: the one-transaction click with a forced failure, superseding, ack twice,
 expiry as a write, append-only history, validation; snapshot: two hand-built readiness/ranking cases; routes: envelope
 smoke tests) and `standard/packages/contracts/test/{dimensions,status}.test.ts`.
+
+## Agent side (WP2)
+
+The owner's own Claude Code session reaches the data plane through pof-mcp's `status` group
+(`tools/pof-mcp/src/tools/status.ts`). Every tool is a thin call to one route above; pof-mcp imports no app code.
+It mirrors `STATUS_WRITE_OPS`, `DECISION_ACTIONS` and `GAME_ID_PATTERN`, and `tools/pof-mcp/src/status.test.ts`
+fails when a mirror drifts from its source file.
+
+| Tool | Route | What it adds |
+|---|---|---|
+| `poof_status_guide` | none | the onboarding and upkeep procedure, as instructions to the agent |
+| `poof_game_register {root}` | `POST /api/games` | registers the folder holding `pof.game.json` |
+| `poof_status_get {gameId, dimension?}` | `GET .../status` | a bounded summary: no decision map, no history, lists capped at 40 with the rest counted; `dimension` returns one decision in full |
+| `poof_status_write {gameId, op, ...}` | `POST .../status/write` | none: a passthrough; a refusal is the route's message word for word |
+| `poof_inbox {gameId}` | `GET .../status/inbox?state=pending` (+ the snapshot, for names) | each click phrased as `said` + `todo`; never acks |
+| `poof_inbox_ack {gameId, id, state, note}` | `POST .../status/inbox/ack` | `note` is required |
+
+The agent only sees a click when it reads the inbox, so the agent can learn about clicks in two ways:
+
+- **Pull.** The guide tells the agent to call `poof_inbox` first on every turn.
+- **Push into the next message.** `tools/pof-mcp/hooks/poof-inbox-hook.mjs` is a Claude Code `UserPromptSubmit` hook.
+  It finds the game id from `POOF_GAME_ID` or the nearest `pof.game.json` above the session's `cwd`. It reads the
+  pending inbox, with a 1.5 s timeout and `x-operator-token` when `POF_OPERATOR_TOKEN` is set. It prints the clicks
+  as `additionalContext` and always exits 0.
+  - With no clicks, it prints nothing.
+  - When Poof is down, it prints one line.
+  - It never acks.
+  - The owner installs it, only by consent, in the game repo's `.claude/settings.local.json` (`tools/pof-mcp/hooks/README.md`).

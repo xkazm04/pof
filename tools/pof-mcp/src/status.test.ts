@@ -1,0 +1,273 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  STATUS_TOOLS, STATUS_WRITE_OPS, DECISION_ACTIONS, GAME_ID_PATTERN, LIST_CAP, STATUS_GUIDE,
+  summarizeSnapshot, phraseInboxItem,
+} from './tools/status.js';
+import { TOOLS, groupOf } from './tools/index.js';
+import type { ToolDef } from './tools/shared.js';
+import { PofApiError, type PofClient } from './pofClient.js';
+
+/**
+ * The status family over a stubbed PofClient: the one-authority mirrors, argument validation before any round
+ * trip, the write passthrough (and a route refusal surfaced word for word), the BOUNDED shape of poof_status_get,
+ * and how each kind of owner click is phrased for the agent.
+ */
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+/** <repo>/tools/pof-mcp/{src,dist}/… → <repo>. */
+const REPO = path.resolve(HERE, '..', '..', '..');
+
+function tool(name: string): ToolDef {
+  const t = STATUS_TOOLS.find((x) => x.name === name);
+  assert.ok(t, `tool ${name} not registered`);
+  return t!;
+}
+
+interface Call { method: 'get' | 'post'; path: string; body?: unknown }
+
+function mock(answer: (call: Call) => unknown = () => ({ ok: true })) {
+  const calls: Call[] = [];
+  const pof = {
+    get: async (p: string) => { const c: Call = { method: 'get', path: p }; calls.push(c); return answer(c); },
+    post: async (p: string, body: unknown) => { const c: Call = { method: 'post', path: p, body }; calls.push(c); return answer(c); },
+  } as unknown as PofClient;
+  return { pof, calls };
+}
+
+// ── a synthetic snapshot: 67 decisions, a full history, two problems ────────────────────────────────────────
+
+const AREAS = ['vision', 'play', 'story', 'systems', 'look', 'tech', 'knowhow', 'production', 'ship', 'rights'];
+
+function snapshot(): Record<string, unknown> {
+  const dimensions: Record<string, unknown> = {};
+  for (let i = 0; i < 67; i++) {
+    const area = AREAS[i % AREAS.length];
+    const id = `${area}.item${i}`;
+    const state = i === 0 ? 'asked' : i < 5 ? 'proposed' : i < 10 ? 'confirmed' : i < 12 ? 'na' : 'open';
+    dimensions[id] = {
+      area, label: `Item ${i}`, question: `What about item ${i}?`, who: i % 3 === 0 ? 'ask' : 'propose', state,
+      ...(state === 'proposed' ? { proposal: `draft ${i}`, provenance: { source: `docs/design.md:${i}`, decidedBy: 'Claude Code' } } : {}),
+      ...(state === 'confirmed' ? { answer: `answer ${i}`, reason: 'x'.repeat(200) } : {}),
+    };
+  }
+  const history = Array.from({ length: 200 }, (_, i) => ({
+    id: 200 - i, at: '2026-12-17T10:00:00.000Z', who: 'Claude Code', kind: 'decision-proposed',
+    dimension: i % 2 ? 'vision.item0' : 'play.item1', what: `line ${i} ${'y'.repeat(80)}`,
+  }));
+  return {
+    format: 'pof.status-snapshot/3', gameId: 'demo', asOf: '2026-12-17T10:00:00.000Z',
+    meta: { pitch: 'A demo', onboardedAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-17T10:00:00.000Z' },
+    readiness: { total: 65, settled: 5, proven: 0, pct: 4 },
+    areas: AREAS.map((id) => ({ id, label: id, dimensions: 7, counts: { open: 5, asked: 0, proposed: 1, confirmed: 1, locked: 0, evidenced: 0, blocked: 0 }, status: 'partial' })),
+    dimensions,
+    dominant: { kind: 'blocker', dimension: 'tech.item5', title: 'Build is red', blocker: 'p-build' },
+    blockers: [
+      { id: 'p-build', rank: 1, kind: 'buildfail', dimension: 'tech.item5', area: 'tech', severity: 'blocked', title: 'Build is red', cause: 'CI failed', openedAt: '2026-12-16T00:00:00.000Z',
+        action: { who: 'you', what: 'Pick a fix', needsHuman: true, choices: [{ label: 'Revert', then: 'Claude reverts the commit' }, { label: 'Patch', then: 'Claude patches forward' }] } },
+      { id: 'p-doc', rank: 2, kind: 'stale-doc', dimension: 'vision.item0', area: 'vision', severity: 'attention', title: 'Pitch differs', openedAt: '2026-12-16T00:00:00.000Z' },
+    ],
+    history,
+    ranking: 'Blocked before needs-attention; …',
+    inbox: { pending: 2, oldestPendingAt: '2026-12-17T09:00:00.000Z' },
+    assets: { total: 3, byStage: { final: 3 }, byCategory: { art: 3 } },
+  };
+}
+
+// ── one authority ────────────────────────────────────────────────────────────────────────────────────────────
+
+function appArray(src: string, name: string): string[] {
+  const m = src.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\]`));
+  assert.ok(m, `${name} not found — the one-authority guard cannot read it`);
+  return m![1].split(',').map((s) => s.trim().replace(/^'|'$/g, '')).filter((s) => s.length > 0);
+}
+
+test('the mirrored write ops, decision actions and game id rule equal the app\'s', () => {
+  const route = fs.readFileSync(path.join(REPO, 'src', 'app', 'api', 'games', '[gameId]', 'status', 'write', 'route.ts'), 'utf8');
+  assert.deepEqual([...STATUS_WRITE_OPS], appArray(route, 'STATUS_WRITE_OPS'), 'STATUS_WRITE_OPS drifted from the write route');
+  const writes = fs.readFileSync(path.join(REPO, 'src', 'lib', 'game-status', 'writes.ts'), 'utf8');
+  assert.deepEqual([...DECISION_ACTIONS], appArray(writes, 'DECISION_ACTIONS'), 'DECISION_ACTIONS drifted from writes.ts');
+  const types = fs.readFileSync(path.join(REPO, 'src', 'lib', 'games', 'types.ts'), 'utf8');
+  assert.ok(types.includes(`export const GAME_ID_PATTERN = ${GAME_ID_PATTERN.toString()};`), 'GAME_ID_PATTERN drifted from src/lib/games/types.ts');
+});
+
+// ── registration & annotations ───────────────────────────────────────────────────────────────────────────────
+
+test('the six status tools are registered in the status group with honest annotations', () => {
+  const names = ['poof_status_guide', 'poof_status_get', 'poof_status_write', 'poof_inbox', 'poof_inbox_ack', 'poof_game_register'];
+  assert.deepEqual(STATUS_TOOLS.map((t) => t.name), names);
+  for (const n of names) {
+    assert.ok(TOOLS.some((t) => t.name === n), `${n} missing from TOOLS`);
+    assert.equal(groupOf(n), 'status');
+  }
+  for (const n of ['poof_status_guide', 'poof_status_get', 'poof_inbox']) assert.equal(tool(n).annotations.readOnlyHint, true, `${n} reads`);
+  for (const n of ['poof_status_write', 'poof_inbox_ack', 'poof_game_register']) {
+    assert.equal(tool(n).annotations.readOnlyHint, false, `${n} writes`);
+    assert.equal(tool(n).example, undefined, 'a write tool carries no static example');
+  }
+  assert.equal(tool('poof_status_write').annotations.destructiveHint, true, 'change / reopen / na overwrite an answer');
+});
+
+// ── argument validation (before any round trip) ─────────────────────────────────────────────────────────────
+
+test('a malformed gameId is refused before any call, for every game-scoped tool', async () => {
+  for (const n of ['poof_status_get', 'poof_status_write', 'poof_inbox', 'poof_inbox_ack']) {
+    for (const bad of [undefined, '', '../etc', 'Has Caps', 'a', 'x/y']) {
+      const { pof, calls } = mock();
+      await assert.rejects(tool(n).handler({ gameId: bad, op: 'setMeta', id: 'i', state: 'applied', note: 'n' }, pof), /gameId/, `${n} accepted ${JSON.stringify(bad)}`);
+      assert.equal(calls.length, 0, `${n} called the app with a bad gameId`);
+    }
+  }
+});
+
+test('closed enums and required fields are checked locally', async () => {
+  const { pof, calls } = mock();
+  await assert.rejects(tool('poof_status_write').handler({ gameId: 'demo', op: 'dropTable' }, pof), /"op" must be one of: writeDecision/);
+  await assert.rejects(tool('poof_status_write').handler({ gameId: 'demo' }, pof), /"op"/);
+  await assert.rejects(tool('poof_status_get').handler({ gameId: 'demo', dimension: 'not a dim' }, pof), /"dimension" must be a decision id/);
+  await assert.rejects(tool('poof_inbox_ack').handler({ gameId: 'demo', id: 'x', state: 'expired', note: 'n' }, pof), /"state" must be one of: applied, failed/);
+  await assert.rejects(tool('poof_inbox_ack').handler({ gameId: 'demo', id: 'x', state: 'applied' }, pof), /"note"/);
+  await assert.rejects(tool('poof_inbox_ack').handler({ gameId: 'demo', state: 'applied', note: 'n' }, pof), /"id"/);
+  await assert.rejects(tool('poof_game_register').handler({}, pof), /"root"/);
+  assert.equal(calls.length, 0);
+});
+
+// ── the write door ───────────────────────────────────────────────────────────────────────────────────────────
+
+test('poof_status_write passes the op and its fields through, dropping gameId and nulls', async () => {
+  const { pof, calls } = mock(() => ({ dimension: 'vision.pitch', state: 'proposed', historyId: 7 }));
+  const out = await tool('poof_status_write').handler({
+    gameId: 'demo', op: 'writeDecision', dimension: 'vision.pitch', action: 'propose', proposal: 'A heist game', source: 'README.md:3', reason: null,
+  }, pof);
+  assert.deepEqual(calls, [{ method: 'post', path: '/api/games/demo/status/write', body: { op: 'writeDecision', dimension: 'vision.pitch', action: 'propose', proposal: 'A heist game', source: 'README.md:3' } }]);
+  assert.deepEqual(out, { dimension: 'vision.pitch', state: 'proposed', historyId: 7 });
+});
+
+test('a route refusal comes back word for word', async () => {
+  const msg = 'vision.pitch is locked by the owner; an agent may not change it (the owner can move it on the Floor Plan)';
+  const { pof } = mock(() => { throw new PofApiError(msg, 409); });
+  await assert.rejects(tool('poof_status_write').handler({ gameId: 'demo', op: 'writeDecision', dimension: 'vision.pitch', action: 'change', value: 'x' }, pof), (e: Error) => e.message === msg);
+});
+
+test('ack and register post the documented bodies', async () => {
+  const { pof, calls } = mock();
+  await tool('poof_inbox_ack').handler({ gameId: 'demo', id: 'abc', state: 'applied', note: 'Updated the pitch doc' }, pof);
+  await tool('poof_game_register').handler({ root: 'C:/games/demo' }, pof);
+  assert.deepEqual(calls, [
+    { method: 'post', path: '/api/games/demo/status/inbox/ack', body: { id: 'abc', state: 'applied', note: 'Updated the pitch doc' } },
+    { method: 'post', path: '/api/games', body: { root: 'C:/games/demo' } },
+  ]);
+});
+
+// ── the bounded read ─────────────────────────────────────────────────────────────────────────────────────────
+
+test('poof_status_get is bounded: no full decision dump, no history, capped lists with counts', async () => {
+  const snap = snapshot();
+  const { pof, calls } = mock(() => snap);
+  const out = await tool('poof_status_get').handler({ gameId: 'demo' }, pof) as Record<string, any>;
+  assert.deepEqual(calls, [{ method: 'get', path: '/api/games/demo/status' }]);
+  assert.equal(out.dimensions, undefined, 'the full decision map must not be returned');
+  assert.equal(out.history, undefined, 'history must not be returned in the summary');
+  assert.deepEqual(out.readiness, snap.readiness);
+  assert.equal(out.areas.length, 10);
+  assert.deepEqual(out.decisions, { total: 67, byState: { asked: 1, proposed: 4, confirmed: 5, na: 2, open: 55 } });
+  assert.deepEqual(out.asked.items, [{ id: 'vision.item0', label: 'Item 0', question: 'What about item 0?' }]);
+  assert.deepEqual(out.proposed.items[0], { id: 'play.item1', label: 'Item 1', proposal: 'draft 1', source: 'docs/design.md:1' });
+  assert.equal(out.open.items.length, LIST_CAP);
+  assert.equal(out.open.more, 55 - LIST_CAP, 'what the cap left out is counted');
+  assert.deepEqual(Object.keys(out.open.items[0]).sort(), ['id', 'label', 'who']);
+  assert.equal(out.problems.items[0].id, 'p-build');
+  assert.deepEqual(out.problems.items[0].choices, ['Revert', 'Patch']);
+  assert.equal(out.problems.items[0].needsHuman, true);
+  assert.deepEqual(out.inbox, snap.inbox);
+  assert.match(out.note, /2 owner click\(s\) are pending: call poof_inbox first/);
+  const size = JSON.stringify(out).length;
+  assert.ok(size < JSON.stringify(snap).length / 3, `the summary (${size} chars) is not much smaller than the snapshot`);
+  assert.ok(size < 12000, `the summary is ${size} chars`);
+});
+
+test('poof_status_get with a dimension returns that decision in full, its problems and its own history', async () => {
+  const { pof } = mock(() => snapshot());
+  const out = await tool('poof_status_get').handler({ gameId: 'demo', dimension: 'vision.item0' }, pof) as Record<string, any>;
+  assert.equal(out.decision.question, 'What about item 0?');
+  assert.deepEqual(out.problems.map((p: { id: string }) => p.id), ['p-doc']);
+  assert.ok(out.history.items.every((h: { dimension: string }) => h.dimension === 'vision.item0'));
+  assert.equal(out.history.items.length, LIST_CAP);
+  await assert.rejects(tool('poof_status_get').handler({ gameId: 'demo', dimension: 'vision.nope' }, pof), /not a decision of this game's set/);
+});
+
+test('a partial or odd snapshot never crashes the summary', () => {
+  const out = summarizeSnapshot([]) as Record<string, any>;
+  assert.deepEqual(out.decisions, { total: 0, byState: {} });
+  assert.deepEqual(out.open.items, []);
+});
+
+// ── inbox phrasing ───────────────────────────────────────────────────────────────────────────────────────────
+
+const item = (over: Record<string, unknown>) => ({
+  id: 'ib-1', gameId: 'demo', createdAt: '2026-12-17T09:00:00.000Z', expiresAt: '2026-12-24T09:00:00.000Z', state: 'pending', ...over,
+});
+
+test('each kind of click is phrased with what the owner did and what to do next', () => {
+  const snap = snapshot();
+  const answer = phraseInboxItem(item({ kind: 'answer', dimension: 'vision.item0', payload: { value: 'Neon heists', applied: 'Answered: Neon heists', from: 'asked', to: 'confirmed' } }), snap);
+  assert.equal(answer.said, 'The owner answered "Item 0" (vision.item0): "Neon heists". It went from asked to confirmed.');
+  assert.match(String(answer.todo), /do not re-ask it/);
+  assert.match(String(answer.todo), /Bring every decision that depends on it, any open problem about it, and any game file/);
+  assert.match(String(answer.todo), /poof_inbox_ack \{ gameId: "demo", id: "ib-1", state: "applied"/);
+
+  const accepted = phraseInboxItem(item({ kind: 'decide-for-me', dimension: 'play.item1', payload: { applied: 'Accepted the proposal: draft 1', from: 'proposed', to: 'confirmed' } }), snap);
+  assert.match(String(accepted.said), /your proposal was accepted and is now confirmed/);
+
+  const delegated = phraseInboxItem(item({ kind: 'decide-for-me', dimension: 'play.item1', payload: { applied: 'Asked Claude Code to decide; nothing proposed yet', from: 'open', to: 'open' } }), snap);
+  assert.match(String(delegated.said), /asked you to decide "Item 1"/);
+  assert.match(String(delegated.todo), /action: "confirm"/);
+
+  const na = phraseInboxItem(item({ kind: 'move', dimension: 'play.item1', payload: { applied: 'Moved from proposed to na', from: 'proposed', to: 'na' } }), snap);
+  assert.equal(na.said, 'The owner moved "Item 1" (play.item1) from proposed to na.');
+  assert.match(String(na.todo), /no longer applies/);
+  const locked = phraseInboxItem(item({ kind: 'move', dimension: 'play.item1', payload: { from: 'confirmed', to: 'locked' } }), snap);
+  assert.match(String(locked.todo), /you may not change it/);
+
+  const choice = phraseInboxItem(item({ kind: 'answer', problemId: 'p-build', payload: { choice: 'Revert', then: 'Claude reverts the commit', applied: 'Chose: Revert' } }), snap);
+  assert.equal(choice.said, 'The owner chose "Revert" for problem p-build "Build is red": Claude reverts the commit.');
+  assert.match(String(choice.todo), /op: "fixProblem", id: "p-build"/);
+  assert.deepEqual(choice.target, { problemId: 'p-build', title: 'Build is red', dimension: 'tech.item5' });
+
+  const decideProblem = phraseInboxItem(item({ kind: 'decide-for-me', problemId: 'p-doc', payload: { applied: 'Asked Claude Code to decide' } }), snap);
+  assert.match(String(decideProblem.said), /decide how to handle problem p-doc "Pitch differs"/);
+});
+
+test('poof_inbox lists pending clicks phrased, never acks, and reads no snapshot when empty', async () => {
+  const empty = mock(() => ({ items: [] }));
+  const none = await tool('poof_inbox').handler({ gameId: 'demo' }, empty.pof) as Record<string, any>;
+  assert.equal(none.pending, 0);
+  assert.deepEqual(empty.calls, [{ method: 'get', path: '/api/games/demo/status/inbox?state=pending' }]);
+
+  const snap = snapshot();
+  const full = mock((c) => (c.path.includes('/inbox') ? { items: [item({ kind: 'answer', dimension: 'vision.item0', payload: { value: 'v', from: 'asked', to: 'confirmed' } })] } : snap));
+  const out = await tool('poof_inbox').handler({ gameId: 'demo' }, full.pof) as Record<string, any>;
+  assert.equal(out.pending, 1);
+  assert.match(out.items[0].said, /"Item 0"/);
+  assert.ok(full.calls.every((c) => c.method === 'get'), 'the inbox read must never POST (no ack)');
+
+  // A snapshot that cannot be read leaves the items phrased by id.
+  const blind = mock((c) => { if (c.path.includes('/inbox')) return { items: [item({ kind: 'move', dimension: 'vision.item0', payload: { from: 'open', to: 'na' } })] }; throw new PofApiError('down', 500); });
+  const out2 = await tool('poof_inbox').handler({ gameId: 'demo' }, blind.pof) as Record<string, any>;
+  assert.equal(out2.items[0].said, 'The owner moved vision.item0 from open to na.');
+});
+
+// ── the guide ────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('the guide covers (a)-(j), stays under ~900 words and names no game', async () => {
+  const text = await tool('poof_status_guide').handler({}, mock().pof);
+  assert.equal(text, STATUS_GUIDE);
+  for (const step of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']) assert.ok(STATUS_GUIDE.includes(`## (${step})`), `step (${step}) missing`);
+  const words = STATUS_GUIDE.split(/\s+/).filter(Boolean).length;
+  assert.ok(words <= 900, `the guide is ${words} words`);
+  assert.doesNotMatch(STATUS_GUIDE, /gtai|rivet|uprising/i, 'the guide must stay game-agnostic');
+  for (const t of ['poof_game_register', 'poof_status_get', 'poof_status_write', 'poof_inbox', 'poof_inbox_ack']) assert.ok(STATUS_GUIDE.includes(t), `the guide never names ${t}`);
+});

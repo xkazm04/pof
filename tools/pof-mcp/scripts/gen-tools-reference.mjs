@@ -17,6 +17,7 @@ import { DESIGN_TOOLS } from '../dist/tools/design.js';
 import { ASSET_TOOLS } from '../dist/tools/assets.js';
 import { STORY_TOOLS } from '../dist/tools/story.js';
 import { STUDIO_TOOLS } from '../dist/tools/studio.js';
+import { STATUS_TOOLS } from '../dist/tools/status.js';
 import { GROUPS_TOOL } from '../dist/tools/groups.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -31,6 +32,7 @@ const FAMILIES = [
   ['Generated assets', ASSET_TOOLS],
   ['Story decision graphs', STORY_TOOLS],
   ['Studio threads', STUDIO_TOOLS],
+  ['Project status (Floor Plan)', STATUS_TOOLS],
   // Never gated (groups.ts): the discovery tool a trimmed session needs to name what it lost.
   ['Meta', [GROUPS_TOOL]],
 ];
@@ -83,7 +85,8 @@ async function main() {
         const res = await mcp.call(tool.name, tool.example.args);
         parts.push('**Example call:**', '```json', JSON.stringify(tool.example.args, null, 2), '```');
         if (tool.example.note) parts.push(`> ${tool.example.note}`, '');
-        const body = res.isError ? `ERROR: ${res.text}` : JSON.stringify(redact(res.json), null, 2);
+        // A tool may answer plain text (poof_status_guide): record the text itself, not JSON.stringify(undefined).
+        const body = res.isError ? `ERROR: ${res.text}` : res.json === undefined ? res.text : JSON.stringify(redact(res.json), null, 2);
         const capped = body.split('\n').slice(0, 40).join('\n');
         parts.push('**Example response:**', '```json', capped + (body.split('\n').length > 40 ? '\n…(truncated)' : ''), '```', '');
       } else {

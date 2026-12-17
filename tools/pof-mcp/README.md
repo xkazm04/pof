@@ -54,6 +54,17 @@ deferred verdict — Claude never self-grades.
 - `pof_studio_board {game, thread?}` — the board's cards (with the ids later ops target) and newest ops
 - `pof_game_where {game}` — where a game stands (main tip, last night, open decisions, unjudged art)
 
+**Project status** (the Floor Plan; the `status` group, `poof_*` names): the owner's own agent onboards a game and keeps it current. Data plane: `docs/architecture/project-status.md`.
+- `poof_status_guide` — the onboarding and upkeep procedure, as instructions to the agent (read once per session)
+- `poof_game_register {root}` — register a folder holding `pof.game.json` (`POST /api/games`); a repeat is a no-op
+- `poof_status_get {gameId, dimension?}` — a BOUNDED summary: readiness, areas, the dominant item, asked/proposed/open decisions by id (each list capped at 40, the rest counted), ranked problems, pending inbox count; `dimension` returns one decision in full with its problems and history
+- `poof_status_write {gameId, op, ...}` — `op` ∈ `writeDecision | openProblem | fixProblem | addEvidence | importAssets | setMeta`, passed through to `/status/write`; a refusal is the route's message word for word
+- `poof_inbox {gameId}` — the owner's pending clicks, each phrased as `said` (what the owner did) + `todo` (what to bring into line, then ack); never acks
+- `poof_inbox_ack {gameId, id, state: applied|failed, note}` — settle one click; 409 when it was already settled
+
+The `UserPromptSubmit` hook that puts pending clicks in front of the agent on the owner's next message is
+`hooks/poof-inbox-hook.mjs` (install snippet: [hooks/README.md](./hooks/README.md)).
+
 The other families (sims, ue, design, assets, story) are listed with schemas and recorded
 examples in [TOOLS-REFERENCE.md](./TOOLS-REFERENCE.md).
 
@@ -66,15 +77,16 @@ are read-only; `pof_submit_artifact`, `pof_ue_compile`/`_run_tests`/`_build`,
 `pof_package_preflight`, `pof_economy_simulate` and `pof_gdd_compliance` write; `pof_drain_gates`
 and `pof_harness_start` are destructive (verdict flips, editor boots, an autonomous session
 that spends budget); `pof_studio_show` and `pof_studio_ask` write, and `pof_studio_ready` is
-destructive (a repeat replaces the thread's review card). The hints are claims, pinned to behaviour by `annotations.test.ts`: a
+destructive (a repeat replaces the thread's review card); `poof_status_write` is destructive (`change`,
+`reopen` and `na` overwrite a stored answer) and `poof_inbox_ack` / `poof_game_register` write. The hints are claims, pinned to behaviour by `annotations.test.ts`: a
 read-only tool may POST only to a route allow-listed in `src/coverage.ts` → `READ_ONLY_POST`,
 whose source is checked for write primitives. A tool that reaches no route at all must say so
 in `LOCAL_ONLY` with a reason, or the probe refuses its hint as unverified.
 
 ### Tool groups (advertised surface)
 
-The surface is partitioned into eight families — `pipeline`, `harness`, `sims`, `ue`, `design`,
-`assets`, `story`, `studio` (`src/tools/groups.ts`; every tool sits in exactly one) — plus the
+The surface is partitioned into nine families — `pipeline`, `harness`, `sims`, `ue`, `design`,
+`assets`, `story`, `studio`, `status` (`src/tools/groups.ts`; every tool sits in exactly one) — plus the
 always-visible `pof_tool_groups` meta tool, and an operator may trim what a given client sees by setting
 `POF_MCP_TOOL_GROUPS` in that client's `.mcp.json` (`"env": { "POF_MCP_TOOL_GROUPS": "pipeline,ue" }`).
 

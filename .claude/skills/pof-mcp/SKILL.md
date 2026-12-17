@@ -1,6 +1,6 @@
 ---
 name: pof-mcp
-description: Operate PoF headlessly through the pof-mcp server from Claude Code - drive a catalog entity through its pipeline (recipe -> do the work -> submit -> server-derived verdict -> drain), steer the autonomous harness, or read UE truth (compile, tests, builds, manifest). Use when the session has pof_* tools, when asked to "drive the pipeline from the CLI", "submit an artifact", "drain gates", "start the harness", or when a pof_* call returned an error you need to recover from.
+description: Operate PoF headlessly through the pof-mcp server from Claude Code - drive a catalog entity through its pipeline (recipe -> do the work -> submit -> server-derived verdict -> drain), steer the autonomous harness, or read UE truth (compile, tests, builds, manifest), or onboard a game into its Poof project status (Floor Plan) and process the owner's click inbox. Use when the session has pof_* or poof_* tools, when asked to "drive the pipeline from the CLI", "submit an artifact", "drain gates", "start the harness", or when a pof_* call returned an error you need to recover from.
 ---
 
 # pof-mcp operator guide
@@ -59,8 +59,8 @@ through the Unreal server, then record it with `pof_submit_artifact`.
   `pof_package_history`, `pof_harness_runs` are project-scoped: without `projectPath` they
   read ONLY the unattributed legacy rows, which on a backfilled DB is nothing. "0 rows" is
   not "nothing exists" - every response carries a `scope` block saying which view you got.
-- **Blast radius is advertised.** Every tool carries MCP annotations. Read-only tools (46 of
-  65, counted 2026-12-13) are safe to repeat. `pof_drain_gates` and `pof_harness_start` are destructive
+- **Blast radius is advertised.** Every tool carries MCP annotations. Read-only tools (49 of
+  71, counted 2026-12-17) are safe to repeat. `pof_drain_gates` and `pof_harness_start` are destructive
   (verdict flips, editor boots, a budgeted autonomous session); `pof_submit_artifact`,
   `pof_ue_compile`, `pof_ue_run_tests`, `pof_ue_build`, `pof_package_preflight`,
   `pof_economy_simulate`, `pof_gdd_compliance` write.
@@ -97,6 +97,21 @@ A refused op comes back as an error carrying the app's refusal code and reason
 (`unknown-view`, `bad-params`, `bad-span`, `figure-in-caption`, `unknown-binding`, `board-full`,
 `op-cap`, `stale-target`, ...). Fix the call; never repeat it unchanged. Undo and Stop are the
 owner's controls; no tool can undo.
+
+## Project status (the `status` group, `poof_*`)
+
+The owner's Floor Plan: a game's design decisions, problems, evidence and assets. You onboard the game and keep it
+current; the owner's clicks on the page wait for you in an inbox.
+
+- `poof_status_guide` once per session: the full procedure (register, read before writing, propose with a `source`,
+  flag problems with choices, import evidence and assets, mark `na`, ask one question at a time).
+- `poof_game_register {root}` for a folder holding `pof.game.json`; propose the manifest to the owner before writing it.
+- `poof_status_get {gameId}` is bounded (lists capped at 40, the rest counted); `dimension` reads one decision in full.
+- `poof_status_write {gameId, op, ...}` is the one write door. Propose, never confirm on the owner's behalf; a locked
+  decision refuses all but `evidence` (409). Refusals come back word for word: fix the call, do not repeat it.
+- **Every turn, `poof_inbox {gameId}` first** (the `UserPromptSubmit` hook in `tools/pof-mcp/hooks/` may already
+  have listed the clicks in the message). Do each click's `todo`, then `poof_inbox_ack {gameId, id, state, note}`;
+  nothing acks for you, and a 409 means a newer click or expiry settled it.
 
 ## Needs a live editor vs. works from disk
 

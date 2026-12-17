@@ -281,6 +281,15 @@ describe('validation', () => {
     expect(importAssets(g, [assets[0], assets[0]])).toMatchObject({ ok: false, status: 400 });
   });
 
+  it('importAssets accepts repo-relative paths as ids, never parent or absolute paths', () => {
+    const g = freshGame();
+    onboard(g);
+    expect(importAssets(g, [{ id: 'project/assets/art/hero sheet.png', name: 'Hero sheet' }])).toMatchObject({ ok: true, data: { added: 1 } });
+    for (const id of ['../secrets.png', '/etc/hero.png', 'art\\hero.png', 'art/../../x.png']) {
+      expect(importAssets(g, [{ id, name: 'Bad' }])).toMatchObject({ ok: false, status: 400 });
+    }
+  });
+
   it('refuses a malformed game id', () => {
     expect(setMeta('Not A Game', { pitch: 'x' })).toMatchObject({ ok: false, status: 400 });
   });

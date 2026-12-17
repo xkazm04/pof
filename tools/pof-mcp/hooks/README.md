@@ -1,0 +1,67 @@
+# pof-mcp hooks
+
+## `poof-inbox-hook.mjs`: the owner's Floor Plan clicks, on the agent's next turn
+
+Poof cannot start a turn in your own Claude Code session. When you click an option on the Floor Plan, the click
+lands at once and waits in the game's **inbox**. This `UserPromptSubmit` hook adds the pending clicks to your next
+message, so the agent processes them (`poof_inbox`) and acks them (`poof_inbox_ack`) before anything else.
+
+It is plain Node (18+), with no dependencies. It never blocks a prompt: it exits 0 on every path, and the fetch
+gives up after 1.5 s. It never acks anything itself.
+
+| Situation | What the agent sees |
+|---|---|
+| No `pof.game.json` above the session's folder and no `POOF_GAME_ID` | nothing |
+| No pending clicks | nothing |
+| Pending clicks | the clicks (id, kind, decision or problem, what changed) and the instruction to process and ack them |
+| Poof not running, or it refused the read | one line saying the inbox was not checked this turn |
+
+### Install it in your game repo (only with the owner's consent)
+
+Add this to the game repo's `.claude/settings.local.json`. That file holds personal settings and is not meant to be
+committed; use `.claude/settings.json` instead to share the hook with the team. Replace the path with where your Poof checkout
+lives.
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"C:/path/to/pof/tools/pof-mcp/hooks/poof-inbox-hook.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+`UserPromptSubmit` takes no `matcher`. `timeout` is in seconds, and the default is 30.
+
+### Settings it reads (all optional)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `POOF_GAME_ID` | the `id` in the nearest `pof.game.json`, searching upward from the session's `cwd` | which game's inbox to read |
+| `POOF_APP_ORIGIN`, then `POF_APP_ORIGIN` | `http://127.0.0.1:3001` | where Poof runs |
+| `POF_OPERATOR_TOKEN` | none | sent as `x-operator-token`, which is what Poof's operator guard checks when a token is configured |
+
+### Output contract
+
+Source: the Claude Code hooks reference, https://code.claude.com/docs/en/hooks (checked 2026-12-17).
+
+- **Input.** The hook reads JSON on stdin: `session_id`, `transcript_path`, `cwd`, `permission_mode`,
+  `hook_event_name`, `prompt`.
+- **Output.** On exit 0 it prints
+  `{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"..."}}`. Claude Code adds
+  `additionalContext` to Claude's context beside the prompt.
+- **Size.** Context is capped at 10,000 characters. This hook stays under 9,000, lists at most 20 clicks and
+  counts the rest.
+- **Exit 2** would block the prompt. This hook never uses it.
+
+Test: `src/poof-inbox-hook.test.ts`. It runs the script against a local HTTP stub and checks the no-items, items
+and unreachable cases.

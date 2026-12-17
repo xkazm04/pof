@@ -130,6 +130,12 @@ const ROUTE_SCOPE: Record<string, { scoped: boolean; why: string }> = {
   'studio/[gameId]/threads/[slug]/asks': { scoped: false, why: 'writes an ask into the game\'s decisions root (lane studio-<slug>); no project column' },
   'studio/[gameId]/threads/[slug]/ready': { scoped: false, why: 'writes the thread\'s lane into the game\'s Studio page root; no project column' },
   'games/[gameId]/where': { scoped: false, why: 'reads the game repo (git), its nights, decisions and art folders by game id; no project column' },
+  // Project status (the Floor Plan): the gs_* tables are keyed by game_id; the registered-games table by id + root.
+  games: { scoped: false, why: 'POST registers a game folder (registered_games keyed by id + root); no project column' },
+  'games/[gameId]/status': { scoped: false, why: 'buildSnapshot reads the gs_* tables by game_id; no project column' },
+  'games/[gameId]/status/write': { scoped: false, why: 'one gs_* write by game_id; no project column' },
+  'games/[gameId]/status/inbox': { scoped: false, why: 'lists gs_inbox by game_id; no project column' },
+  'games/[gameId]/status/inbox/ack': { scoped: false, why: 'settles one gs_inbox row by (id, game_id); no project column' },
 
   // ── genuinely project-free routes ──────────────────────────────────────────
   'ability-spec': { scoped: false, why: 'catalog data keyed by catalogId/entityId; no project column' },

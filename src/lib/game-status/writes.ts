@@ -281,6 +281,11 @@ export interface ProblemInput {
 }
 
 const PROBLEM_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+/**
+ * An asset id is usually the asset's repo-relative path (provenance logs and manifests key by file), so it may hold
+ * "/" - but never "..", a leading "/" or a backslash, and it stays bounded.
+ */
+const ASSET_ID = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._\-/ ]{0,255}$/;
 const KIND = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 export function openProblem(gameId: string, input: ProblemInput, opts: WriteOpts = {}): WriteResult<{ id: string; historyId: number }> {
@@ -353,7 +358,7 @@ export function importAssets(gameId: string, assets: AssetInput[], opts: WriteOp
     const who = byOf(opts.by);
     const seen = new Set<string>();
     const rows: AssetRow[] = assets.map((a, i) => {
-      const id = typeof a?.id === 'string' && PROBLEM_ID.test(a.id) ? a.id : refuse(`assets.${i}.id must be 1..64 letters, digits, ".", "_" or "-"`);
+      const id = typeof a?.id === 'string' && ASSET_ID.test(a.id) ? a.id : refuse(`assets.${i}.id must be a relative path of 1..256 letters, digits, spaces, ".", "_", "-" or "/", without ".."`);
       if (seen.has(id)) refuse(`assets.${i}.id ${JSON.stringify(id)} appears twice`);
       seen.add(id);
       const row = { game_id: gameId, id, name: text(a.name, `assets.${i}.name`, true) } as AssetRow;
