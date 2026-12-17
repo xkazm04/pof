@@ -53,9 +53,11 @@ export interface GameStatus {
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
+/** A `/4` snapshot (a `/3` one from an older server is read too, with no views). */
 export function isSnapshot(v: unknown): v is StatusSnapshot {
-  return isObj(v) && v.format === 'pof.status-snapshot/3' && typeof v.gameId === 'string' && Array.isArray(v.areas)
-    && isObj(v.dimensions) && Array.isArray(v.blockers) && Array.isArray(v.history) && isObj(v.readiness) && isObj(v.inbox);
+  return isObj(v) && (v.format === 'pof.status-snapshot/4' || v.format === 'pof.status-snapshot/3') && typeof v.gameId === 'string'
+    && Array.isArray(v.areas) && isObj(v.dimensions) && Array.isArray(v.blockers) && Array.isArray(v.history) && isObj(v.readiness)
+    && isObj(v.inbox);
 }
 
 type Fetched = { kind: 'ok'; snap: StatusSnapshot } | { kind: 'none'; message: string } | { kind: 'error'; message: string };
@@ -66,7 +68,9 @@ export async function fetchStatus(gameId: string): Promise<Fetched> {
     const res = await fetch(statusUrls.status(gameId), { cache: 'no-store' });
     let json: { success?: boolean; data?: unknown; error?: string } | null = null;
     try { json = await res.json(); } catch { /* an unreadable body is reported below with its HTTP status */ }
-    if (json?.success) return isSnapshot(json.data) ? { kind: 'ok', snap: json.data } : { kind: 'error', message: 'unexpected status shape' };
+    if (json?.success) {
+      return isSnapshot(json.data) ? { kind: 'ok', snap: { ...json.data, views: json.data.views ?? {} } } : { kind: 'error', message: 'unexpected status shape' };
+    }
     if (res.status === 404) return { kind: 'none', message: json?.error ?? 'no project status yet' };
     return { kind: 'error', message: json?.error || `Request failed (HTTP ${res.status})` };
   } catch (e) {
@@ -186,23 +190,3 @@ export function useGameStatus(gameId: string): GameStatus {
 
   return { read: state.gameId === gameId ? state.read : { kind: 'loading' }, live, reread, act };
 }
-
-/**
- * One control group's click state: which control is sending, and the refusal of the last one (with a retry that sends
- * the same body again). Nothing on screen changes until the snapshot does.
- */
-export function useActionRunner(act: GameStatus['act']) {
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<{ message: string; key: string; body: OwnerActionBody } | null>(null);
-  const run = useCallback(async (key: string, body: OwnerActionBody): Promise<boolean> => {
-    setBusy(key);
-    setError(null);
-    const r = await act(body);
-    setBusy(null);
-    if (!r.ok) setError({ message: r.error, key, body });
-    return r.ok;
-  }, [act]);
-  const retry = useCallback(() => { if (error) void run(error.key, error.body); }, [error, run]);
-  return { busy, error, run, retry, dismiss: useCallback(() => setError(null), []) };
-}
-export type ActionRunner = ReturnType<typeof useActionRunner>;

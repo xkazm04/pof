@@ -1,172 +1,127 @@
 /**
- * The Floor Plan (WP3): L0 from a fixture snapshot (ten rooms, every mark named "<label> · <state>", the owner's
- * first move in the spotlight when rank 1 is Claude Code's), L2's controls posting the right bodies with the page
- * token, a refused POST shown inline with nothing changed, and the empty state on a 404.
+ * Floor Plan v2, the plan and the home hall: eight rooms from a /4 fixture (each drawing its own view, or its decisions
+ * as chips when it has none), readiness and the countdown, the top move, the two lanes, since your last visit, drafts.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { parseStatusSnapshot } from '@pof-std/contracts';
-import { FloorPlan, ONBOARD_LINE } from '@/components/layout-lab/game/floorplan';
+import { lastVisitKey } from '@/components/layout-lab/game/floorplan';
 import { snapshot } from './fixture';
+import { mount, ok, posts, room, sent, stub, setupFloorPlanEnv } from './harness';
 
-type Reply = { status: number; body: unknown };
-const ok = (data: unknown): Reply => ({ status: 200, body: { success: true, data } });
-const fail = (status: number, error: string): Reply => ({ status, body: { success: false, error } });
-
-function stub(status: () => Reply, action: (body: unknown) => Reply = () => ok({ inboxId: 'i-1', snapshotAt: 'now' })) {
-  const fn = vi.fn((url: string, init?: RequestInit) => {
-    let r: Reply;
-    if (url.endsWith('/status/gate')) r = ok({ token: 'tok-1', expiresAt: Date.now() + 600_000 });
-    else if (url.endsWith('/status/actions')) r = action(JSON.parse(String(init?.body)));
-    else if (url.endsWith('/status')) r = status();
-    else r = fail(404, 'unexpected');
-    return Promise.resolve({ status: r.status, json: () => Promise.resolve(r.body) });
-  });
-  vi.stubGlobal('fetch', fn);
-  return fn;
-}
-const posts = (fn: ReturnType<typeof stub>) => fn.mock.calls.filter(([u]) => String(u).endsWith('/status/actions'));
-const reads = (fn: ReturnType<typeof stub>) => fn.mock.calls.filter(([u]) => String(u).endsWith('/status')).length;
-
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-
-const mount = () => render(<FloorPlan gameId="lanternfall" title="Lanternfall" fallback={<p data-testid="facts">facts</p>} />);
+setupFloorPlanEnv();
 
 describe('the fixture', () => {
-  it('is a valid pof.status-snapshot/3', () => {
+  it('is a valid pof.status-snapshot/4', () => {
     const r = parseStatusSnapshot(snapshot());
     expect(r.ok ? 'ok' : JSON.stringify(r.issues)).toBe('ok');
   });
 });
 
-describe('L0, the whole plan', () => {
-  it('draws ten rooms and names every mark "<label> · <state>"', async () => {
+describe('the plan at rest', () => {
+  it('draws eight rooms, four over the hall and four under it, each with its decision count', async () => {
     stub(() => ok(snapshot()));
     const { container } = mount();
     await screen.findByTestId('fp-plan');
-    expect(container.querySelectorAll('section.fp-room')).toHaveLength(10);
-    const marks = [...container.querySelectorAll('button.fp-mark')];
-    expect(marks).toHaveLength(14); // 15 decisions; Rights holds only a not-needed one, so it is drawn as a ghost room
-    for (const m of marks) expect(m.getAttribute('aria-label')).toMatch(/^.+ · .+$/);
-    expect(screen.getByRole('button', { name: 'Pitch · Confirmed' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Genre and type · Proven' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Core loop · Proposed' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Scope · Locked' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Art direction · Asked now' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Combat · Not needed' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Performance budget · Needs attention, confirmed' })).toBeTruthy();
-    expect(container.querySelector('[data-testid="fp-room-rights"]')?.getAttribute('data-mode')).toBe('ghost');
+    expect(container.querySelectorAll('section.fp-room')).toHaveLength(8);
+    const rows = [...container.querySelectorAll('.fp-row')].map((r) => [...r.querySelectorAll('section.fp-room')].map((s) => s.getAttribute('data-testid')));
+    expect(rows).toEqual([
+      ['fp-room-vision', 'fp-room-play', 'fp-room-story', 'fp-room-systems'],
+      ['fp-room-look', 'fp-room-tech', 'fp-room-ship', 'fp-room-rights'],
+    ]);
+    expect([...container.querySelectorAll('.fp-dim-text')].map((d) => d.textContent)).toContain('4 decisions');
+    expect(container.querySelector('[aria-label$="the hall"]')).toBeTruthy();
+    expect(container.querySelector('.fp-titleblock, aside')).toBeNull();
   });
 
-  it('gives the spotlight to "Your first move" when rank 1 is Claude Code’s, and says rank 1 above it', async () => {
+  it('draws each room’s own view: figure, checklist, spine, images and provider chips', async () => {
     stub(() => ok(snapshot()));
-    mount();
-    const spot = await screen.findByTestId('fp-spotlight');
-    expect(within(spot).getByRole('heading', { level: 3 }).textContent).toBe('Ines has no voice yet');
-    const chips = within(spot).getAllByTestId('fp-mover').map((c) => c.querySelector('.fp-mover-label')?.textContent);
-    expect(chips).toContain('Your first move');
-    expect(chips).toContain('Claude Code’s move');
-    expect(within(spot).getByRole('button', { name: /^Problem 1: Linux runs at 42 fps/ })).toBeTruthy();
-    expect(within(spot).getByTestId('fp-cause').textContent).toContain('No voice actor is booked');
-    expect(within(spot).getByText('A synthetic voice is drafted today for you to approve')).toBeTruthy();
-  });
-
-  it('prints the ranking rule and lists every problem with one mover chip', async () => {
-    stub(() => ok(snapshot()));
-    mount();
-    const band = await screen.findByTestId('fp-problems');
-    expect(within(band).getByRole('heading', { level: 3 }).textContent).toBe('Before launch: 3');
-    expect(within(band).getByTestId('fp-ranking').textContent).toContain('blocked before needs-attention');
-    const rows = within(band).getAllByRole('listitem');
-    expect(rows.map((r) => within(r).getAllByTestId('fp-mover').length)).toEqual([1, 1, 1]);
-    expect(rows.map((r) => within(r).getByTestId('fp-mover').querySelector('.fp-mover-label')?.textContent)).toEqual(['Claude Code’s move', 'Your move', 'Tom’s move']);
-    expect(screen.getByTestId('fp-ready').textContent).toContain('settled of 13');
-  });
-});
-
-describe('L2, the decision sheet', () => {
-  async function openDecision(name: string) {
     mount();
     await screen.findByTestId('fp-plan');
-    fireEvent.click(screen.getByRole('button', { name }));
-    return screen.findByTestId('fp-decision');
-  }
+    const tech = room('tech');
+    expect(tech.querySelector('.fp-figure-value')?.textContent).toBe('3/5');
+    expect(tech.querySelectorAll('[data-block="checklist"] li')).toHaveLength(5);
+    expect(within(tech).getByTestId('fp-strip-tech').textContent).toContain('1 draft');
+    expect(tech.querySelectorAll('.fp-strip-tags li')).toHaveLength(2);
+    const story = room('story');
+    expect([...story.querySelectorAll('.fp-spine-label')].map((s) => s.textContent)).toEqual(['Prologue', 'Chapter 1', 'Chapter 2', 'Ending']);
+    const img = room('look').querySelector('img');
+    expect(img?.getAttribute('src')).toBe('/api/games/lanternfall/files/image?asset=ines-portrait');
+    expect(img?.getAttribute('alt')).toBe('Ines, in game');
+    expect(img?.getAttribute('loading')).toBe('lazy');
+    expect(img?.getAttribute('width')).toBe('58');
+    expect(room('look').querySelectorAll('img')[1]?.getAttribute('src')).toBe('/api/games/lanternfall/files/image?path=art%2Fghost.png');
+    expect([...room('look').querySelectorAll('.fp-card-chip b')].map((b) => b.textContent)).toEqual(['Image model', 'Voice service']);
+  });
 
-  it('shows the answer, where it came from and the evidence; Back returns to the plan', async () => {
+  it('a room without a view shows its decisions as chips and one quiet line, never an empty box', async () => {
     stub(() => ok(snapshot()));
-    const sheet = await openDecision('Genre and type · Proven');
-    expect(within(sheet).getByTestId('fp-answer').textContent).toBe('Mystery adventure');
-    expect(within(sheet).getByTestId('fp-source').textContent).toBe('design/genre.md');
-    expect(within(sheet).getByTestId('fp-evidence').textContent).toContain('playthrough');
-    expect(within(sheet).getByTestId('fp-evidence').textContent).toContain('passed');
-    fireEvent.click(within(sheet).getByRole('button', { name: /Whole plan/ }));
-    expect(await screen.findByTestId('fp-plan')).toBeTruthy();
-  });
-
-  it('each control posts its body with the page token', async () => {
-    const fn = stub(() => ok(snapshot()));
-    const sheet = await openDecision('Performance budget · Needs attention, confirmed');
-    const controls = within(sheet).getByTestId('fp-controls');
-    await act(async () => { fireEvent.click(within(controls).getByRole('button', { name: 'Lock' })); });
-    await act(async () => { fireEvent.click(within(controls).getByRole('button', { name: 'Decide for me' })); });
-    fireEvent.click(within(controls).getByRole('button', { name: 'Change' }));
-    fireEvent.change(within(controls).getByLabelText('Your answer to Performance budget'), { target: { value: '45 fps on Linux' } });
-    await act(async () => { fireEvent.click(within(controls).getByRole('button', { name: 'Save answer' })); });
-    const panel = within(sheet).getByTestId('fp-problem-p-fps');
-    expect(within(panel).getByTestId('fp-mover').textContent).toBe('Claude Code’s move');
-    await waitFor(() => expect(posts(fn)).toHaveLength(3));
-    const sent = posts(fn).map(([, init]) => ({ body: JSON.parse(String(init?.body)), gate: (init?.headers as Record<string, string>)['x-poof-gate'] }));
-    expect(sent).toEqual([
-      { body: { kind: 'move', dimension: 'tech.performance', value: 'locked' }, gate: 'tok-1' },
-      { body: { kind: 'decide-for-me', dimension: 'tech.performance' }, gate: 'tok-1' },
-      { body: { kind: 'answer', dimension: 'tech.performance', value: '45 fps on Linux' }, gate: 'tok-1' },
+    mount();
+    await screen.findByTestId('fp-plan');
+    const fallback = within(room('vision')).getByTestId('fp-room-fallback');
+    expect([...fallback.querySelectorAll('.fp-dchip')].map((c) => c.textContent)).toEqual([
+      'Pitch(Confirmed)', 'Scope(Locked)', 'Audience(Drafted)',
     ]);
+    expect(fallback.textContent).toContain('Claude Code has not drawn this room yet');
+    expect(room('vision').getAttribute('data-walls')).toBe('pencil');
+    expect(room('tech').querySelector('[data-testid="fp-room-fallback"]')).toBeNull();
   });
 
-  it('a problem choice posts answer + problemId + choice; reopen asks first, then posts move open', async () => {
-    const fn = stub(() => ok(snapshot()));
-    const sheet = await openDecision('Dialogue and voice · Needs attention, confirmed');
-    const panel = within(sheet).getByTestId('fp-problem-p-voice');
-    expect(within(panel).getByText('You pick from 3 shortlisted actors; booking takes about 2 weeks')).toBeTruthy();
-    await act(async () => { fireEvent.click(within(panel).getByRole('button', { name: 'Cast an actor' })); });
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Reopen' }));
-    const dialog = await screen.findByRole('dialog');
-    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Reopen' })); });
-    await waitFor(() => expect(posts(fn)).toHaveLength(2));
-    expect(posts(fn).map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
-      { kind: 'answer', problemId: 'p-voice', choice: 'Cast an actor' },
-      { kind: 'move', dimension: 'story.dialogue', value: 'open' },
-    ]);
-  });
-
-  it('a refused POST shows its reason inline and changes nothing', async () => {
-    const fn = stub(() => ok(snapshot()), () => fail(403, 'Human gate: the Floor Plan page token is missing or expired.'));
-    const sheet = await openDecision('Pitch · Confirmed');
-    const before = reads(fn);
-    await act(async () => { fireEvent.click(within(sheet).getByRole('button', { name: 'Lock' })); });
-    const alert = await within(sheet).findByRole('alert');
-    expect(alert.textContent).toContain('page token is missing or expired');
-    expect(within(sheet).getByTestId('fp-l2-state').getAttribute('data-state')).toBe('confirmed');
-    expect(within(sheet).getByRole('button', { name: 'Lock' })).toBeTruthy();
-    expect(reads(fn)).toBe(before);
+  it('shows readiness and the countdown to the launch with its milestone flags', async () => {
+    stub(() => ok(snapshot()));
+    mount();
+    expect((await screen.findByTestId('fp-ready')).getAttribute('aria-label')).toMatch(/percent ready: 8 of 18 settled, 1 proven/);
+    const count = screen.getByTestId('fp-countdown');
+    expect(count.textContent).toContain('120 days');
+    expect(count.textContent).toContain('to Next Fest, 16 Apr 2027');
+    expect([...count.querySelectorAll('.fp-tl-flag .fp-tl-day')].map((d) => d.textContent)).toEqual(['31 Jan', '15 Mar']);
   });
 });
 
-describe('no status yet', () => {
-  it('a 404 shows the empty state with the line to tell the agent', async () => {
-    stub(() => fail(404, 'lanternfall has no project status yet'));
+describe('the hall, nothing selected: what needs you', () => {
+  it('headlines the first move only a person can make, and its choice posts as a problem choice', async () => {
+    const fn = stub(() => ok(snapshot()));
     mount();
-    const empty = await screen.findByTestId('fp-empty');
-    expect(empty.textContent).toContain('No project status yet.');
-    expect(within(empty).getByTestId('fp-onboard-line').textContent).toBe(ONBOARD_LINE);
-    expect(screen.queryByTestId('facts')).toBeNull();
+    const top = await screen.findByTestId('fp-top-move');
+    expect(within(top).getByRole('heading', { level: 3 }).textContent).toBe('Ines has no voice yet');
+    expect(within(top).getByText('A synthetic voice is drafted today for you to approve')).toBeTruthy();
+    await act(async () => { fireEvent.click(within(top).getByRole('button', { name: 'Cast an actor' })); });
+    await waitFor(() => expect(posts(fn)).toHaveLength(1));
+    expect(sent(fn)).toEqual([{ body: { kind: 'answer', problemId: 'p-voice', choice: 'Cast an actor' }, gate: 'tok-1' }]);
   });
 
-  it('a failed read shows the reason with Retry over the registered facts', async () => {
-    stub(() => fail(500, 'database is locked'));
+  it('lists every open problem in two lanes; an agent row opens its decision', async () => {
+    stub(() => ok(snapshot()));
     mount();
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('database is locked');
-    expect(screen.getByTestId('facts')).toBeTruthy();
+    const you = await screen.findByTestId('fp-lane-you');
+    expect([...you.querySelectorAll('.fp-lane-text b')].map((b) => b.textContent)).toEqual([
+      'Ines has no voice yet', 'Trailer missing', 'Nothing has been measured on a real Steam Deck',
+    ]);
+    expect(you.textContent).toContain('ranks 2-4 of 4');
+    expect(you.querySelector('li[data-top]')?.textContent).toContain('Ines has no voice yet');
+    const agent = screen.getByTestId('fp-lane-agent');
+    fireEvent.click(within(agent).getByRole('button', { name: /^Problem 1: Linux runs at 42 fps/ }));
+    expect((await screen.findByTestId('fp-decision')).getAttribute('data-dimension')).toBe('tech.performance');
+    expect(room('tech').getAttribute('data-active')).toBe('true');
+  });
+
+  it('groups what changed since onboarding on a first visit, and the drafts to review', async () => {
+    stub(() => ok(snapshot()));
+    mount();
+    const since = await screen.findByTestId('fp-since');
+    expect([...since.querySelectorAll('.fp-since-text b')].map((b) => b.textContent)).toEqual([
+      'Drafted 3 decisions', 'Raised 2 problems', 'Imported 2,115 assets', 'Applied your 1 answer',
+    ]);
+    expect(within(screen.getByTestId('fp-home')).getByTestId('fp-drafts').textContent).toContain('8 drafts to review');
+  });
+
+  it('reads the last visit once from localStorage and writes it when the page goes away', async () => {
+    window.localStorage.setItem(lastVisitKey('lanternfall'), '2026-12-14T00:00:00.000Z');
+    stub(() => ok(snapshot()));
+    const { unmount } = mount();
+    const since = await screen.findByTestId('fp-since');
+    expect([...since.querySelectorAll('.fp-since-text b')].map((b) => b.textContent)).toEqual(['Imported 2,115 assets', 'Applied your 1 answer']);
+    unmount();
+    expect(window.localStorage.getItem(lastVisitKey('lanternfall'))).not.toBe('2026-12-14T00:00:00.000Z');
   });
 });

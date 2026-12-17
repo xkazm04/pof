@@ -11,7 +11,8 @@ import type { Blocker, StatusSnapshot } from '@pof-std/contracts';
 import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
 import { Keynote, MarkGlyph, PencilGlyph } from './DecisionMark';
 import { isAgentChoice, openFor, moverOf, problemClick, sevShort, sevWord, type ClickNote } from './model';
-import { useActionRunner, type ActionRunner, type GameStatus } from './useGameStatus';
+import { useActionRunner, type ActionRunner } from './useActionRunner';
+import type { GameStatus } from './useGameStatus';
 
 /** Who has the move, by form as well as words: filled for you, outlined for a person, pale with the pencil for the agent. */
 export function MoverChip({ b, first = false }: { b: Blocker; first?: boolean }) {

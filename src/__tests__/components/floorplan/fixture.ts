@@ -1,38 +1,49 @@
 /**
- * A hand-built `pof.status-snapshot/3` for the Floor Plan tests: ten areas, a mix of decision states with sources and
- * one evidence line, and three ranked problems - rank 1 Claude Code's move, rank 2 the owner's (with choices), rank 3
- * a named person's. Validated against the contract in `floorplan.test.tsx` so the fixture cannot drift from the wire.
+ * A hand-built `pof.status-snapshot/4` for the Floor Plan v2 tests: the eight areas, a mix of decision states with
+ * sources and one evidence line, four ranked problems (rank 1 Claude Code's, rank 2 the owner's with choices, rank 3 a
+ * named person's, rank 4 the owner's without choices), a launch with milestones, history since onboarding, and views:
+ * tech (room figure + checklist, hall checklist + facts), story (room figure + spine, hall spine with sub-steps), look
+ * (room images + provider cards, hall images, cards, swatches, bars) and `story.cast` (a cast sheet in the hall).
+ * Vision has no view, so its room falls back to decision chips. Validated against the contract in the tests.
  */
-import type { Blocker, DecisionView, StatusSnapshot } from '@pof-std/contracts';
+import { readinessPct, type Blocker, type DecisionView, type HistoryEntry, type StatusSnapshot, type StatusView } from '@pof-std/contracts';
 
-const AREAS: [string, string][] = [
-  ['vision', 'Vision'], ['play', 'Play'], ['story', 'World and story'], ['systems', 'Systems'], ['look', 'Look and sound'],
-  ['tech', 'Engine and tech'], ['knowhow', 'Know-how and quality'], ['production', 'Production'], ['ship', 'Ship'], ['rights', 'Rights'],
+export const AREAS: [string, string][] = [
+  ['vision', 'Vision'], ['play', 'Play'], ['story', 'World and story'], ['systems', 'Systems'],
+  ['look', 'Look and sound'], ['tech', 'Engine and tech'], ['ship', 'Ship and production'], ['rights', 'Rights'],
 ];
 
-const T = '2026-12-10T10:00:00.000Z';
+export const ONBOARDED = '2026-12-10T10:00:00.000Z';
+const T = ONBOARDED;
 const dv = (area: string, label: string, state: DecisionView['state'], extra: Partial<DecisionView> = {}): DecisionView =>
   ({ area, label, question: `${label}?`, who: 'propose', state, ...extra });
+const drafted = (area: string, label: string, proposal: string, source = 'design/notes.md') =>
+  dv(area, label, 'proposed', { proposal, provenance: { decidedBy: 'Claude Code', decidedAt: T, source } });
 
 export const DIMENSIONS: Record<string, DecisionView> = {
   'vision.pitch': dv('vision', 'Pitch', 'confirmed', { who: 'ask', answer: 'A lantern-lit mystery', provenance: { decidedBy: 'you', decidedAt: T, source: 'docs/pitch.md' } }),
   'vision.scope': dv('vision', 'Scope', 'locked', { answer: 'A short game', provenance: { decidedBy: 'you', decidedAt: T, source: 'chat' } }),
+  'vision.audience': drafted('vision', 'Audience', 'Adults who like slow mysteries'),
   'play.genre': dv('play', 'Genre and type', 'evidenced', {
     answer: 'Mystery adventure',
     provenance: { decidedBy: 'Claude Code', decidedAt: T, source: 'design/genre.md', evidence: { name: 'playthrough', runRef: '12', checked: 'chapter 1', passed: true, at: T } },
   }),
-  'play.loop': dv('play', 'Core loop', 'proposed', { proposal: 'Search, talk, deduce', reason: 'Fits the pitch' }),
+  'play.loop': drafted('play', 'Core loop', 'Search, talk, deduce'),
   'story.setting': dv('story', 'Setting', 'confirmed', { answer: 'A harbour town', provenance: { decidedBy: 'Claude Code', source: 'design/world.md' } }),
   'story.dialogue': dv('story', 'Dialogue and voice', 'confirmed', { answer: 'Fully voiced main path', provenance: { decidedBy: 'you', decidedAt: T, source: 'design/voice.md' } }),
+  'story.cast': drafted('story', 'Characters', 'Ines, who wants to know who lit the fire; the keeper; the harbour master', 'pitch.md:65'),
+  'story.structure': drafted('story', 'Structure', 'Prologue, three chapters, an ending'),
   'systems.save': dv('systems', 'Save and load', 'open'),
   'systems.combat': dv('systems', 'Combat', 'na', { reason: 'No fights' }),
   'look.art': dv('look', 'Art direction', 'asked', { who: 'ask' }),
+  'look.sources': drafted('look', 'Asset sources', 'Images from an image model, voices from a voice service'),
   'tech.engine': dv('tech', 'Engine', 'confirmed', { answer: 'Godot 4', provenance: { decidedBy: 'Claude Code', source: 'project.godot' } }),
   'tech.performance': dv('tech', 'Performance budget', 'confirmed', { answer: '60 fps on desktop', provenance: { decidedBy: 'Claude Code', decidedAt: T, source: 'docs/perf.md' } }),
-  'knowhow.tests': dv('knowhow', 'Tests and simulations', 'open'),
-  'production.budget': dv('production', 'Budget', 'open', { who: 'ask' }),
-  'ship.storePage': dv('ship', 'Store page', 'proposed', { proposal: 'Itch page first' }),
+  'tech.platforms': drafted('tech', 'Platforms', 'Windows and Steam Deck'),
+  'ship.storePage': drafted('ship', 'Store page', 'Itch page first'),
+  'ship.price': dv('ship', 'Price', 'confirmed', { answer: '9.99', provenance: { decidedBy: 'you', decidedAt: T, source: 'chat' } }),
   'rights.ip': dv('rights', 'Original or fan work', 'na', { reason: 'Original' }),
+  'rights.licences': drafted('rights', 'Licences', 'Godot MIT only'),
 };
 
 const rollup = (id: string, label: string) => {
@@ -42,12 +53,12 @@ const rollup = (id: string, label: string) => {
   return { id, label, dimensions: ds.length, counts: c, status: ds.length ? 'partial' as const : 'na' as const };
 };
 
-const fps: Blocker = {
+export const fps: Blocker = {
   id: 'p-fps', rank: 1, kind: 'fps', dimension: 'tech.performance', area: 'tech', severity: 'attention',
   title: 'Linux runs at 42 fps (target 60)', detail: 'Measured in the performance capture.', cause: 'The fog pass takes 9.8 ms',
   openedAt: '2026-12-12T10:00:00.000Z', action: { who: 'Claude Code', what: 'Profiling the busiest level', needsHuman: false, choices: [] },
 };
-const voice: Blocker = {
+export const voice: Blocker = {
   id: 'p-voice', rank: 2, kind: 'novoice', dimension: 'story.dialogue', area: 'story', severity: 'attention',
   title: 'Ines has no voice yet', cause: 'No voice actor is booked; all lines are written', openedAt: '2026-12-05T10:00:00.000Z',
   action: {
@@ -63,20 +74,107 @@ const trailer: Blocker = {
   title: 'Trailer missing', openedAt: '2026-12-01T10:00:00.000Z', owner: 'Tom',
   action: { who: 'Tom', what: 'Cut a trailer', needsHuman: true, choices: [] },
 };
+const deck: Blocker = {
+  id: 'p-deck', rank: 4, kind: 'fps', dimension: 'tech.platforms', area: 'tech', severity: 'attention',
+  title: 'Nothing has been measured on a real Steam Deck', openedAt: '2026-12-11T10:00:00.000Z',
+  action: { who: 'you', what: 'Book a Deck test', needsHuman: true, choices: [] },
+};
+
+const at = (day: number, h = 10) => `2026-12-${String(day).padStart(2, '0')}T${String(h).padStart(2, '0')}:00:00.000Z`;
+/** Newest first, as the snapshot carries it. */
+export const HISTORY: HistoryEntry[] = [
+  { id: 8, at: at(16), who: 'Claude Code', kind: 'inbox-settled', dimension: 'ship.price', to: 'applied', what: 'Applied: Price is 9.99' },
+  { id: 7, at: at(15), who: 'Claude Code', kind: 'assets-imported', what: 'Imported 2,115 assets from the provenance log' },
+  { id: 6, at: at(12), who: 'Claude Code', kind: 'problem-opened', dimension: 'tech.performance', what: 'Problem found: Linux runs at 42 fps (target 60)' },
+  { id: 5, at: at(11, 12), who: 'Claude Code', kind: 'problem-opened', dimension: 'tech.platforms', what: 'Problem found: no Deck test' },
+  { id: 4, at: at(11), who: 'Claude Code', kind: 'decision-proposed', dimension: 'story.cast', what: 'Drafted Characters' },
+  { id: 3, at: at(10, 13), who: 'Claude Code', kind: 'decision-proposed', dimension: 'play.loop', what: 'Drafted Core loop' },
+  { id: 2, at: at(10, 12), who: 'Claude Code', kind: 'decision-proposed', dimension: 'vision.audience', what: 'Drafted Audience' },
+  { id: 1, at: at(9), who: 'Claude Code', kind: 'meta-set', what: 'Registered the game' },
+];
+
+/** A swatch's colour is the game's own data (`#rrggbb` on the wire), not a Poof colour. */
+const rgb = (hex6: string) => `#${hex6}`;
+const V = (v: Omit<StatusView, 'by' | 'updatedAt'>): StatusView => ({ ...v, by: 'Claude Code', updatedAt: T });
+export const VIEWS: Record<string, StatusView> = {
+  tech: V({
+    room: [
+      { type: 'figure', value: '3/5', unit: 'ready', label: 'Production-ready on Godot' },
+      { type: 'checklist', items: [
+        { label: 'Version pinned', state: 'done' }, { label: 'Export presets', state: 'done' },
+        { label: 'Perf regressed', state: 'failing', problem: 'p-fps' }, { label: 'Deck run', state: 'todo', problem: 'p-deck' },
+        { label: 'Crash reports opt-in', state: 'decided' },
+      ] },
+    ],
+    hall: [
+      { type: 'checklist', title: 'Production-ready on Godot', source: 'Godot knowledge pack', items: [
+        { label: 'Engine version pinned', state: 'done', evidence: 'Godot 4.7.2' },
+        { label: 'Export presets for Windows and Linux', state: 'done', evidence: '10 export presets' },
+        { label: 'Performance inside budget', state: 'failing', evidence: 'Night 42 slowed crowded fights', problem: 'p-fps' },
+        { label: 'Measured on a real Steam Deck', state: 'todo', evidence: 'never run on a Deck', problem: 'p-deck' },
+        { label: 'Crash reports opt-in', state: 'decided', evidence: 'player data: none by default' },
+      ] },
+      { type: 'facts', title: 'Engine · pinned', rows: [{ label: 'boot', value: 'boot/main.tscn' }, { label: 'platforms', value: 'Windows PC, Steam Deck' }] },
+    ],
+  }),
+  story: V({
+    room: [
+      { type: 'figure', value: '1', unit: 'quest built' },
+      { type: 'steps', shape: 'spine', items: [
+        { label: 'Prologue', state: 'done' }, { label: 'Chapter 1', state: 'done', steps: [{ label: 'Docks' }, { label: 'Lighthouse' }] },
+        { label: 'Chapter 2', state: 'failing', note: 'no outline' }, { label: 'Ending', state: 'missing', note: 'empty' },
+      ] },
+    ],
+    hall: [
+      { type: 'steps', title: 'The story so far', shape: 'spine', items: [
+        { label: 'Prologue', state: 'done', image: { asset: 'prologue-1' } },
+        { label: 'Chapter 1', state: 'done', image: { path: 'art/ch1.png' }, steps: [{ label: 'Docks', state: 'done' }, { label: 'Lighthouse', state: 'done' }] },
+        { label: 'Chapter 2', state: 'failing', note: 'no agreed outline' }, { label: 'Ending', state: 'missing', note: 'nothing yet' },
+      ] },
+      { type: 'text', text: 'The keeper lies about the fire.', quote: true },
+    ],
+  }),
+  look: V({
+    room: [
+      { type: 'images', items: [{ ref: { asset: 'ines-portrait' }, label: 'Ines', tag: 'in game' }, { ref: { path: 'art/ghost.png' }, label: 'Ghost', tag: 'art target' }] },
+      { type: 'cards', items: [{ name: 'Image model', role: 'art' }, { name: 'Voice service', role: 'voices' }] },
+    ],
+    hall: [
+      { type: 'images', title: 'Art', items: [{ ref: { asset: 'ines-portrait' }, label: 'Ines', tag: 'in game' }, { ref: { path: 'art/ghost.png' }, label: 'Ghost', tag: 'art target' }] },
+      { type: 'cards', title: 'Asset sources', items: [{ name: 'Image model', role: 'art', lines: ['Drawings cut into parts'] }, { name: 'Voice service', role: 'voices', lines: ['23 voice lines'] }] },
+      { type: 'swatches', title: 'Palette', items: [{ name: 'Ink', color: rgb('1a1a1a'), rule: 'base' }, { name: 'Teal', color: rgb('3fb58f'), rule: 'ghosts only' }] },
+      { type: 'bars', title: 'Sound effects', items: [{ label: 'foes', value: 10 }, { label: 'impacts', value: 5, highlight: true }] },
+    ],
+  }),
+  'story.cast': V({
+    hall: [{ type: 'cards', title: 'Cast', items: [
+      { name: 'Ines', role: 'the player', image: { asset: 'ines-portrait' }, tag: 'in game', lines: ['Profile written'] },
+      { name: 'The keeper', role: 'antagonist', state: 'missing', lines: ['No profile'] },
+    ] }],
+  }),
+};
 
 export function snapshot(over: Partial<StatusSnapshot> = {}): StatusSnapshot {
+  const live = Object.values(DIMENSIONS).filter((d) => d.state !== 'na');
+  const settled = live.filter((d) => ['confirmed', 'locked', 'evidenced'].includes(d.state)).length;
+  const proven = live.filter((d) => d.state === 'evidenced').length;
   return {
-    format: 'pof.status-snapshot/3', gameId: 'lanternfall', asOf: '2026-12-17T10:00:00.000Z',
-    meta: { pitch: 'A lantern-lit mystery', engine: 'godot', phase: 'production', launchAt: '2027-04-16T10:00:00.000Z', onboardedAt: T, updatedAt: T },
-    readiness: { total: 13, settled: 7, proven: 1, pct: 31 },
+    format: 'pof.status-snapshot/4', gameId: 'lanternfall', asOf: '2026-12-17T10:00:00.000Z',
+    meta: {
+      pitch: 'A lantern-lit mystery', engine: 'godot', phase: 'production', launchAt: '2027-04-16T10:00:00.000Z', launchLabel: 'Next Fest',
+      milestones: [{ label: 'Chapter 2 outline', date: '2027-01-31' }, { label: 'Demo playable', date: '2027-03-15' }],
+      onboardedAt: ONBOARDED, updatedAt: T,
+    },
+    readiness: { total: live.length, settled, proven, pct: readinessPct(settled, proven, live.length) },
     areas: AREAS.map(([id, label]) => rollup(id, label)),
     dimensions: DIMENSIONS,
     dominant: { kind: 'blocker', dimension: 'tech.performance', title: fps.title, detail: fps.detail, blocker: fps.id },
-    blockers: [fps, voice, trailer],
-    history: [{ id: 3, at: '2026-12-12T10:00:00.000Z', who: 'Claude Code', kind: 'problem-opened', dimension: 'tech.performance', what: 'Problem found: Linux runs at 42 fps (target 60)' }],
+    blockers: [fps, voice, trailer, deck],
+    history: HISTORY,
     ranking: 'Blocked before needs-attention; then launch impact; then oldest first',
     inbox: { pending: 0 },
-    assets: { total: 0, byStage: {}, byCategory: {} },
+    assets: { total: 2115, byStage: {}, byCategory: {} },
+    views: VIEWS,
     ...over,
   };
 }

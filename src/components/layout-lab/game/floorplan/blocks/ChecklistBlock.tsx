@@ -1,0 +1,77 @@
+'use client';
+
+/**
+ * What a production-ready project still needs, with the proof per line. Room: a two-column tick list. Hall: a meter of
+ * every line by state, then "Left to ship" (failing, not done, missing) and "Ready" (done, decided, in progress), each
+ * line with its state glyph, its mono evidence, its state in words, and the keynote of the problem it waits on.
+ */
+import type { ViewBlock, ViewItemState } from '@pof-std/contracts';
+import { Keynote } from '../DecisionMark';
+import { moverOf } from '../model';
+import { BlockTitle } from './BlockTitle';
+import { StateGlyph, STATE_WORD } from './StateGlyph';
+import { useBlockEnv, type Density } from './blockContext';
+
+type B = Extract<ViewBlock, { type: 'checklist' }>;
+type Item = B['items'][number];
+
+const LEFT: ReadonlySet<ViewItemState> = new Set(['failing', 'todo', 'missing']);
+const ORDER: ViewItemState[] = ['done', 'decided', 'partial', 'info', 'failing', 'todo', 'missing'];
+
+function Line({ it }: { it: Item }) {
+  const { blockers } = useBlockEnv();
+  const p = it.problem ? blockers.find((b) => b.id === it.problem) : undefined;
+  return (
+    <li className="fp-check-line" data-state={it.state}>
+      <StateGlyph state={it.state} size={16} />
+      <span className="fp-check-text">
+        <span className="fp-check-label">{it.label}</span>
+        {it.evidence && <span className="fp-check-evidence">{it.evidence}</span>}
+      </span>
+      <span className="fp-check-side">
+        <span className="fp-check-word">{STATE_WORD[it.state]}</span>
+        {p && (
+          <span className="fp-check-problem" aria-label={`Problem ${p.rank}: ${moverOf(p).label}`}>
+            <Keynote n={p.rank} severity={p.severity} mover={moverOf(p)} />
+            <span aria-hidden="true">{moverOf(p).label}</span>
+          </span>
+        )}
+      </span>
+    </li>
+  );
+}
+
+export function ChecklistBlock({ b, density }: { b: B; density: Density }) {
+  const left = b.items.filter((i) => LEFT.has(i.state));
+  const ready = b.items.filter((i) => !LEFT.has(i.state));
+  if (density === 'room') {
+    return (
+      <ul className="fp-ticks" data-density="room" data-block="checklist" aria-label={b.title ?? `${ready.length} of ${b.items.length} ready`}>
+        {[...ready, ...left].slice(0, 10).map((it) => (
+          <li key={it.label} data-state={it.state}><StateGlyph state={it.state} size={13} /><span>{it.label}</span></li>
+        ))}
+      </ul>
+    );
+  }
+  const meter = ORDER.flatMap((s) => b.items.filter((i) => i.state === s));
+  return (
+    <div className="fp-checklist" data-density="hall" data-block="checklist">
+      <BlockTitle title={b.title} aside={b.source} />
+      <div className="fp-check-meter" role="img" aria-label={`${ready.length} of ${b.items.length} ready`}>
+        {meter.map((it) => <i key={it.label} data-state={it.state} />)}
+      </div>
+      {left.length > 0 && (
+        <section aria-label="Left to ship">
+          <h6 className="fp-check-group">Left to ship <b>{left.length}</b></h6>
+          <ul className="fp-check-lines">{left.map((it) => <Line key={it.label} it={it} />)}</ul>
+        </section>
+      )}
+      {ready.length > 0 && (
+        <section aria-label="Ready">
+          <h6 className="fp-check-group" data-ready>Ready <b>{ready.length}</b></h6>
+          <ul className="fp-check-lines">{ready.map((it) => <Line key={it.label} it={it} />)}</ul>
+        </section>
+      )}
+    </div>
+  );
+}

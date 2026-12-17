@@ -13,7 +13,8 @@ import type { DecisionView } from '@pof-std/contracts';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
 import { isSettled } from './model';
-import { useActionRunner, type GameStatus, type OwnerActionBody } from './useGameStatus';
+import { useActionRunner } from './useActionRunner';
+import type { GameStatus, OwnerActionBody } from './useGameStatus';
 
 type Dialog = { title: string; description: string; confirm: string; body: OwnerActionBody } | null;
 
@@ -21,7 +22,10 @@ function Option({ then, children }: { then: string; children: ReactNode }) {
   return <div className="fp-choice">{children}<span className="fp-then">{then}</span></div>;
 }
 
-export function DecisionControls({ dimension, d, act }: { dimension: string; d: DecisionView; act: GameStatus['act'] }) {
+/** `onConfirmed` runs after a confirm the server took (Review uses it to step to the next draft). */
+export function DecisionControls({ dimension, d, act, onConfirmed }: {
+  dimension: string; d: DecisionView; act: GameStatus['act']; onConfirmed?: () => void;
+}) {
   const runner = useActionRunner(act);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
@@ -53,7 +57,7 @@ export function DecisionControls({ dimension, d, act }: { dimension: string; d: 
           {draft && !isSettled(d.state) && (
             <Option then={d.answer ? 'it becomes settled' : 'Claude Code’s draft becomes your answer'}>
               <button type="button" className="fp-btn fp-btn-primary focus-ring" disabled={off}
-                onClick={() => { void send('confirm', { kind: 'move', dimension, value: 'confirmed' }); }}>
+                onClick={() => { void send('confirm', { kind: 'move', dimension, value: 'confirmed' }).then((ok) => { if (ok) onConfirmed?.(); }); }}>
                 <Check size={15} aria-hidden />{label('confirm', 'Confirm')}
               </button>
             </Option>

@@ -1,5 +1,5 @@
 /**
- * The Floor Plan's pure reading of a `pof.status-snapshot/3` (WP3, 2026-12-17): what each mark draws, who has the move
+ * The Floor Plan's pure reading of a `pof.status-snapshot/4` (WP3, 2026-12-17; v2 helpers in `planModel.ts`): what each mark draws, who has the move
  * on each problem, which problem takes the spotlight, how a room's walls are drawn, and whether the owner's last click
  * on a decision or problem still waits for the agent. Ported from the tested renderer (`model.mjs`, `chrome.mjs`) so the
  * page shows what the four golden-path rounds measured. No React, no clock: every age is measured against `asOf`.
@@ -13,7 +13,7 @@ export type MarkKind = DecisionState | 'attention';
 
 /** The owner-facing word for each mark (the tested key's words). */
 export const MARK_LABEL: Record<MarkKind, string> = {
-  open: 'Open', asked: 'Asked now', proposed: 'Proposed', confirmed: 'Confirmed', locked: 'Locked',
+  open: 'Open', asked: 'Asked now', proposed: 'Drafted', confirmed: 'Confirmed', locked: 'Locked',
   evidenced: 'Proven', blocked: 'Blocked', na: 'Not needed', attention: 'Needs attention',
 };
 

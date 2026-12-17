@@ -1,27 +1,31 @@
 'use client';
 
 /**
- * The Floor Plan as the Cockpit Overview of a registered game (WP3): reads the game's project status live
- * (`useGameStatus`) and shows one of three screens, by component state (Back always returns to the plan):
- *  - the whole plan (L0), `FloorPlanView`;
- *  - one decision in full (L2), `DecisionSheet`;
- *  - only the problems, each with its cause, mover and choices, `ProblemsView`.
- * No status yet (404): the empty state, with the one line to tell the agent. A failed read: the reason with Retry, over
- * the `fallback` (the registered game's facts). A failed RE-read keeps the last plan on screen and says it is stale.
+ * Floor Plan v2 as the Cockpit Overview of a registered game: reads the game's project status live (`useGameStatus`)
+ * and draws the plan (eight rooms around the hall). What the hall shows is component state: "What needs you" (home), an
+ * open room, a decision, or the review of drafts. Escape steps back (decision or review to its room, a room to home).
+ * No status yet (404): the empty state with the line to tell the agent. A failed read: the reason with Retry, over the
+ * `fallback` (the registered game's facts). A failed RE-read keeps the last plan on screen and says it is stale.
  */
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import type { StatusSnapshot } from '@pof-std/contracts';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
-import { DecisionSheet } from './DecisionSheet';
-import { FloorPlanView } from './FloorPlanView';
-import { ProblemsView } from './ProblemList';
-import { useGameStatus } from './useGameStatus';
+import { useSuspendableEffect } from '@/hooks/useSuspend';
+import { BlockEnvContext } from './blocks/blockContext';
+import { Hall, type HallNav, type Selection } from './hall/Hall';
+import { useLastVisit } from './hall/useLastVisit';
+import { Legend } from './plan/Legend';
+import { PlanView } from './plan/PlanView';
+import { draftIds, planRooms } from './planModel';
+import { useGameStatus, type GameStatus } from './useGameStatus';
 import './floorplan.css';
+import './floorplan-hall.css';
+import './floorplan-blocks.css';
+import './floorplan-sheet.css';
 
 export const ONBOARD_LINE = 'onboard this game into Poof';
-
-type Screen = { kind: 'plan' } | { kind: 'problems' } | { kind: 'decision'; dimension: string };
 
 export function FloorPlanEmpty({ title }: { title: string }) {
   return (
@@ -33,18 +37,59 @@ export function FloorPlanEmpty({ title }: { title: string }) {
         <CopyButton text={ONBOARD_LINE} size="sm" tooltip="Copy the line" aria-label="Copy the line to tell your agent" />
       </p>
       <p className="fp-muted">
-        It reads {title} and fills in its plan: ten rooms with every design decision as a mark, what is in the way, ranked,
+        It reads {title} and fills in its plan: eight rooms with every design decision in them, what is in the way, ranked,
         and the next move. This page shows it the moment the agent writes.
       </p>
     </section>
   );
 }
 
+function activeArea(sel: Selection, snap: StatusSnapshot): string | null {
+  if (sel.kind === 'room') return sel.area;
+  if (sel.kind === 'decision') return snap.dimensions[sel.dimension]?.area ?? null;
+  return sel.kind === 'review' ? sel.area : null;
+}
+
+function Plan({ snap, title, live, act, gameId, lastVisit, sel, setSel }: {
+  snap: StatusSnapshot; title: string; live: boolean; act: GameStatus['act']; gameId: string; lastVisit: string | null;
+  sel: Selection; setSel: (s: Selection) => void;
+}) {
+  const rooms = useMemo(() => planRooms(snap), [snap]);
+  const env = useMemo(() => ({ gameId, blockers: snap.blockers }), [gameId, snap.blockers]);
+  const active = activeArea(sel, snap);
+  const nav: HallNav = {
+    home: () => setSel({ kind: 'home' }),
+    room: (area) => setSel({ kind: 'room', area }),
+    open: (dimension) => setSel({ kind: 'decision', dimension }),
+    review: (area) => setSel({ kind: 'review', area, ids: draftIds(snap, area ?? undefined), index: 0 }),
+    step: (index) => { if (sel.kind === 'review') setSel({ ...sel, index }); },
+  };
+  useSuspendableEffect(() => {
+    if (sel.kind === 'home') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (e.target instanceof Element && e.target.closest('[role="dialog"]')) return;
+      if (sel.kind === 'room') setSel({ kind: 'home' });
+      else setSel(active ? { kind: 'room', area: active } : { kind: 'home' });
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [sel, active, setSel]);
+  return (
+    <BlockEnvContext.Provider value={env}>
+      <PlanView rooms={rooms} active={active} title={title} legend={<Legend snap={snap} />}
+        onRoom={(area) => setSel(sel.kind === 'room' && sel.area === area ? { kind: 'home' } : { kind: 'room', area })}
+        hall={<Hall snap={snap} title={title} live={live} act={act} sel={sel} rooms={rooms} lastVisit={lastVisit} nav={nav} />} />
+    </BlockEnvContext.Provider>
+  );
+}
+
 export function FloorPlan({ gameId, title, fallback }: { gameId: string; title: string; fallback: ReactNode }) {
   const status = useGameStatus(gameId);
-  const [screen, setScreen] = useState<Screen>({ kind: 'plan' });
-  const [screenGame, setScreenGame] = useState(gameId);
-  if (screenGame !== gameId) { setScreenGame(gameId); setScreen({ kind: 'plan' }); }
+  const lastVisit = useLastVisit(gameId);
+  const [sel, setSel] = useState<Selection>({ kind: 'home' });
+  const [selGame, setSelGame] = useState(gameId);
+  if (selGame !== gameId) { setSelGame(gameId); setSel({ kind: 'home' }); }
   const { read } = status;
 
   if (read.kind === 'loading') {
@@ -59,17 +104,10 @@ export function FloorPlan({ gameId, title, fallback }: { gameId: string; title: 
       </div>
     );
   }
-  const { snap } = read;
-  const open = (dimension: string) => setScreen({ kind: 'decision', dimension });
-  const back = () => setScreen({ kind: 'plan' });
   return (
-    <div className="fp" data-testid="floorplan" data-state="ok" data-screen={screen.kind}>
+    <div className="fp" data-testid="floorplan" data-state="ok" data-screen={sel.kind}>
       {read.stale && <InlineErrorRetry message={`Showing the last plan read; the newest read failed: ${read.stale}`} onRetry={status.reread} />}
-      {screen.kind === 'plan' && <FloorPlanView snap={snap} title={title} live={status.live} act={status.act} onOpen={open}
-        onOnlyProblems={() => setScreen({ kind: 'problems' })} />}
-      {screen.kind === 'problems' && <ProblemsView snap={snap} act={status.act} onOpen={open} onBack={back} />}
-      {screen.kind === 'decision' && <DecisionSheet key={screen.dimension} snap={snap} dimension={screen.dimension}
-        act={status.act} onBack={back} onOpen={open} />}
+      <Plan snap={read.snap} title={title} live={status.live} act={status.act} gameId={gameId} lastVisit={lastVisit} sel={sel} setSel={setSel} />
     </div>
   );
 }

@@ -223,3 +223,22 @@ The agent only sees a click when it reads the inbox, so the agent can learn abou
   - When Poof is down, it prints one line.
   - It never acks.
   - The owner installs it, only by consent, in the game repo's `.claude/settings.local.json` (`tools/pof-mcp/hooks/README.md`).
+
+## The page (Floor Plan v2)
+
+`src/components/layout-lab/game/floorplan/`, mounted by the cockpit for a registered game (`FloorPlan`). The design
+target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five boards drawn with a real game's data).
+
+- **The plan** (`plan/`, `room/`): four rooms over the hall and four under it, in area order; dimension lines carry each
+  room's decision count. A room at rest draws its view's `room` blocks compactly (`blocks/`, one renderer per block type
+  in a `room` and a `hall` density), else its decision labels as chips with "Claude Code has not drawn this room yet".
+  Its status strip is a segmented bar (confirmed, drafted, open, attention = a decision with an open problem) and its
+  problem tags. Settled rooms get heavy walls; the open room gets navy walls and its door drawn into the hall.
+- **The hall** (`hall/`): a header (title, pitch, readiness, the countdown to `meta.launchAt` with `meta.milestones`).
+  Nothing open: **What needs you**: the top move (the first blocker that needs a human, else rank 1, else the dominant
+  question) as the headline with its actions, the two lanes "Your move" and "Claude Code's move", **Since your last
+  visit** (history newer than the browser's `poof.floorplan.lastVisit.<gameId>`, grouped by kind) and the drafts to
+  review. A room open: its problems, its `hall` blocks, its decisions as chips, and **Review**, which steps through the
+  room's drafts in the decision sheet. A decision open: its own `hall` view under a compact decision strip, else the
+  decision sheet. Escape steps back one level.
+- Every click still posts to `/status/actions` with the page's gate token, and lands in the inbox as before.

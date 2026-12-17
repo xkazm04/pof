@@ -73,7 +73,7 @@ export function PencilGlyph({ size = 16 }: { size?: number }) {
  * A keynote tag: the problem's rank in a lozenge edged in its severity colour, with who has the move (a head for you,
  * the pencil for the agent, an initial for a named person).
  */
-export function Keynote({ n, severity, mover, size = 18 }: { n: number; severity: 'blocked' | 'attention'; mover?: Mover; size?: number }) {
+export function Keynote({ n, severity, mover, size = 18 }: { n: number | string; severity: 'blocked' | 'attention'; mover?: Mover; size?: number }) {
   const w = mover ? 34 : 18;
   const edge = severity === 'blocked' ? 'var(--lab-bad)' : 'var(--lab-warn)';
   const who = !mover ? null
