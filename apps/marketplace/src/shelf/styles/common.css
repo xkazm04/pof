@@ -88,11 +88,11 @@ nav .making:before{content:"";width:.55em;aspect-ratio:1;border-radius:100%;back
  .primary,.secondary{padding-inline:1em;font-size:14px;min-height:45px}
  .pagebar{min-height:54px;font-size:14px}
  .folio{font-size:14px;row-gap:7px}
- .folio>span{font-size:12px;letter-spacing:0;text-transform:none}
+ .folio>span{font-size:13px;letter-spacing:0;text-transform:none}
 }
 @media(max-width:440px){.nav-cta svg{display:none}}
 @media(max-width:369px){
- .mast{gap:0 1.8vw;font-size:12px}.brand{width:22vw}.nav-cta{padding-inline:8px;gap:4px;font-size:12px}
+ .mast{gap:0 1.8vw;font-size:13px}.brand{width:22vw}.nav-cta{padding-inline:8px;gap:4px;font-size:13px}
 }
 @media(pointer:coarse){.backlink,.text-link{min-height:44px}}
 /* Touch screens wider than a phone (tablets, landscape phones): every control at least 40 px */
@@ -161,4 +161,4 @@ header{view-transition-name:mast}
    prototype's stage switch held at the end of the mast. */
 .preview-mark{white-space:nowrap}
 @media(max-width:850px){.preview-mark{grid-row:1;grid-column:3;padding:.4em .6em}}
-@media(max-width:540px){.preview-mark{white-space:normal;width:min-content;min-width:7.5em;text-align:center;line-height:1.1;letter-spacing:.03em;font-size:12px}}
+@media(max-width:540px){.preview-mark{white-space:normal;width:min-content;min-width:7.5em;text-align:center;line-height:1.1;letter-spacing:.03em;font-size:13px}}

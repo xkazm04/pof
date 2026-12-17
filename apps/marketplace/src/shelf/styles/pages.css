@@ -20,7 +20,7 @@
 /* 18+ gate */
 .gate-art{position:relative;border-bottom:var(--rule) solid var(--ink);background:var(--ink);overflow:hidden}
 .gate-art img{display:block;width:100%;height:auto;aspect-ratio:2.2;object-fit:cover;object-position:50% 30%}
-.gate-art .stamp{position:absolute;left:14px;bottom:12px;font-size:12px}
+.gate-art .stamp{position:absolute;left:14px;bottom:12px;font-size:13px}
 dialog[data-view=dob]{width:min(560px,94vw)}
 dialog[data-view=dob] p{font-size:16px;line-height:1.5}
 dialog[data-view=dob] .fine{font-size:14px}
@@ -58,9 +58,9 @@ dialog[data-view=real] .fine{margin-top:-.4em}
 
 /* Label floor */
 .mini-duo .ripline{font-size:clamp(13.5px,1.05vw,20px)}
-.gate-art .stamp{font-size:clamp(12.5px,.9vw,19px)}
-.search kbd{font-size:12.5px}
-.tools .seg button{font-size:.94em}
+.gate-art .stamp{font-size:clamp(13px,.9vw,19px)}
+.search kbd{font-size:13px}
+.tools .seg button{font-size:max(13px,.94em)}
 
 /* Genre scene: the way forward sits under the key art. The art column stays in view while the steps scroll,
    so the button is always in reach and never covers a step. On a phone it closes the page instead. */

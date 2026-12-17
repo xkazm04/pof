@@ -63,7 +63,7 @@
   letter-spacing: .085em; text-transform: uppercase; padding: .52em .87em; border: 2px solid var(--ink);
   background: var(--white); transform: skew(-7deg); box-shadow: 2px 3px var(--ink); color: var(--ink);
 }
-.helper .stamp { position: absolute; bottom: 1.5em; left: 1.5em; font-size: clamp(12.5px, .9vw, 19px); }
+.helper .stamp { position: absolute; bottom: 1.5em; left: 1.5em; font-size: clamp(13px, .9vw, 19px); }
 .copy { padding: clamp(20px, 2vw, 40px); display: grid; gap: 1em; }
 .copy h2 { transform: skew(-7deg); margin-left: .04em; }
 .direction { display: flex; align-items: center; gap: .58em; font-weight: 700; }

@@ -77,7 +77,7 @@
  .burst{top:50%;width:21%;z-index:2}.burst span{font-size:5.75vw}
  .ribbon,.p1 .ribbon{font-size:8.4vw;bottom:19%;left:6.8%;right:auto}
  .p1 .ribbon{bottom:9.7%;right:7.4%;left:auto}
- .ripline{font-size:clamp(12px,2.95vw,18px);padding:.34em .65em}
+ .ripline{font-size:clamp(13px,2.95vw,18px);padding:.34em .65em}
 }
 @media(max-width:470px){
  .opening p{font-size:14px;max-width:95%}
@@ -86,7 +86,7 @@
  .title-lockup .waves{width:.43em}
  .frame{min-height:440px;max-height:160vw}
  .ribbon{bottom:20%}.p1 .ribbon{bottom:9.5%}
- .ripline{font-size:12px}
+ .ripline{font-size:13px}
 }
 .stamp{padding:.52em .87em;border:2px solid var(--ink);background:var(--white);transform:skew(-7deg);box-shadow:2px 3px var(--ink);color:var(--ink)}
 /* Chapter titles (the Three moves and stage B's earn band use them) */

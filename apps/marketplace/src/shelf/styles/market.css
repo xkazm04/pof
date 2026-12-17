@@ -64,7 +64,7 @@
  .poster .actions{gap:12px;margin-top:3px}.poster .actions button{padding-inline:1.2em;min-height:44px}
  .game-logo,.poster[data-id=g008] .game-logo{font-size:clamp(54px,13vw,96px);margin-bottom:3px}
  .poster-text p{min-height:0;font-size:15px}
- .byline{font-size:14px;gap:12px}.byline span{font-size:12px}
+ .byline{font-size:14px;gap:12px}.byline span{font-size:13px}
  .strip-heading{gap:10px}.strip-heading h2{font-size:26px}
  .strip{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 9px;padding-bottom:22px}
  .mini{font-size:14px;gap:6px;line-height:1.2}.mini img{height:18vw}
@@ -144,7 +144,7 @@ dialog[data-view=game]{width:min(92vw,clamp(970px,77vw,1700px))}
  .checks summary{gap:.45em}.checks summary span{gap:.35em}
  .certificate .actions button{padding-inline:.88em}
 }
-@media(max-width:375px){.detail .actions button,.certificate .actions button{padding-inline:.5em;gap:.38em}.cert-plate .stamp{font-size:12px;padding:.44em}.verdict h3{font-size:21px}}
+@media(max-width:375px){.detail .actions button,.certificate .actions button{padding-inline:.5em;gap:.38em}.cert-plate .stamp{font-size:13px;padding:.44em}.verdict h3{font-size:21px}}
 
 /* Local sample player */
 .sim-art{position:relative;background:var(--ink);border-bottom:var(--rule) solid var(--ink)}
@@ -186,7 +186,7 @@ dialog[data-view=game]{width:min(92vw,clamp(970px,77vw,1700px))}
  .run .sim-art img{height:155px}
  .sim-art>div{padding:1em;background:linear-gradient(0deg,var(--c-000) 0%,transparent 85%)}
  .sim .sim-art h2{font-size:32px}
- .sim-art .eyebrow{font-size:12px;letter-spacing:.03em}
+ .sim-art .eyebrow{font-size:13px;letter-spacing:.03em}
  #playback{gap:.93em}#playback .lead{font-size:19px}
  #playback .actions{gap:12px;font-size:14px}
  .story #playback .actions button{width:100%;justify-content:space-between}
@@ -211,5 +211,5 @@ dialog[data-view=game]{width:min(92vw,clamp(970px,77vw,1700px))}
  .sim .layer-inner,#playback{gap:.6em}
  #playback .lead{font-size:17px}
 }
-.mini-g{display:flex;align-items:center;gap:.35em;margin-top:-4px;font-size:max(12px,.78em);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+.mini-g{display:flex;align-items:center;gap:.35em;margin-top:-4px;font-size:max(13px,.78em);font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
 .mini-g svg{flex:none}

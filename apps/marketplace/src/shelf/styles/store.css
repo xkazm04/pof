@@ -15,7 +15,7 @@
 .quick svg{width:1.2em;height:1.2em}
 .mini-duo{min-height:clamp(300px,27vw,660px);max-height:none}
 .mini-duo .ribbon{font-size:min(2.9vw,5.6svh);bottom:9%}
-.mini-duo .ripline{font-size:clamp(12px,.94vw,20px)}
+.mini-duo .ripline{font-size:clamp(13px,.94vw,20px)}
 .mini-duo .burst{width:min(15%,17svh)}
 .mini-duo .burst span{font-size:min(2.3vw,4.4svh)}
 
@@ -30,12 +30,12 @@
 .search svg,.tools button svg{width:1.35em;height:1.35em}
 .search:focus-within{box-shadow:inset 0 0 0 2px var(--ink)}
 .search input:focus{outline:none}
-.search kbd{font:700 12px/1 var(--body);border:2px solid var(--ink);padding:.3em .5em}
+.search kbd{font:700 13px/1 var(--body);border:2px solid var(--ink);padding:.3em .5em}
 input::placeholder{color:var(--muted);opacity:1}
 .tools .select,.tools button,.select,.layout button{transition:background .18s}
 .tools button:hover,.tools .select:hover,.tools .select.has,.tools .more-btn[aria-expanded=true],.layout button:hover{background:var(--yellow);color:var(--ink)}
 .seg{display:inline-flex;align-items:stretch}
-.tools .seg button{border:0;min-height:0;text-transform:uppercase;letter-spacing:.05em;font-size:.9em}
+.tools .seg button{border:0;min-height:0;text-transform:uppercase;letter-spacing:.05em;font-size:max(13px,.9em)}
 .tools .seg button+button{border-left:2px solid var(--ink)}
 .tools .seg [aria-pressed=true],.tools .seg [aria-pressed=true]:hover{background:var(--ink);color:var(--white)}
 .select{display:inline-flex;align-items:center;padding:0;position:relative;max-width:16em}
@@ -65,7 +65,7 @@ option{background:var(--white);color:var(--ink)}
 .card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;text-align:left;background:var(--white);border:var(--rule) solid var(--ink);box-shadow:.28vw .28vw var(--ink);overflow:hidden;animation:reveal .4s var(--ease) backwards;animation-delay:calc(var(--i)*20ms)}
 .card-art{position:relative;display:block;aspect-ratio:16/10;overflow:hidden;border-bottom:2px solid var(--ink);background:var(--ink)}
 .card-art img{width:100%;height:100%;transition:transform .55s var(--ease)}
-.b18{position:absolute;top:6px;right:6px;background:var(--red);border:2px solid var(--ink);padding:.2em .45em;font-size:12px;line-height:1.1}
+.b18{position:absolute;top:6px;right:6px;background:var(--red);border:2px solid var(--ink);padding:.2em .45em;font-size:13px;line-height:1.1}
 .card-t{display:grid;align-content:start;gap:.38em;padding:.75em .85em .9em}
 .card-t strong{font:400 clamp(20px,1.6vw,40px)/1.08 var(--title);text-transform:uppercase;letter-spacing:-.01em;transform:skew(-6deg);transform-origin:left;text-wrap:balance}
 .card-t small{font-size:clamp(14px,1.02vw,22px);font-weight:550;line-height:1.3;color:var(--muted)}
@@ -145,7 +145,7 @@ option{background:var(--white);color:var(--ink)}
 }
 
 /* Genre first (2026-12-17): every cover is a gameplay screen and says its genre on the art. */
-.g-chip{position:absolute;z-index:2;left:6px;top:6px;display:inline-flex;align-items:center;gap:.35em;padding:.24em .55em .24em .42em;background:var(--yellow);color:var(--ink);border:2px solid var(--ink);font:800 clamp(12px,.74vw,16px)/1.05 var(--body,inherit);text-transform:uppercase;letter-spacing:.04em;box-shadow:2px 2px 0 var(--ink)}
+.g-chip{position:absolute;z-index:2;left:6px;top:6px;display:inline-flex;align-items:center;gap:.35em;padding:.24em .55em .24em .42em;background:var(--yellow);color:var(--ink);border:2px solid var(--ink);font:800 clamp(13px,.74vw,16px)/1.05 var(--body,inherit);text-transform:uppercase;letter-spacing:.04em;box-shadow:2px 2px 0 var(--ink)}
 .g-chip.act{background:var(--red)}
 .g-chip svg{flex:none}
 .row-genre{display:inline-flex;align-items:center;gap:.4em}
@@ -163,7 +163,7 @@ option{background:var(--white);color:var(--ink)}
 .wall-art img{width:100%;height:100%;object-fit:cover;transition:transform .5s var(--ease)}
 .wall-tile:hover .wall-art img{transform:scale(1.06)}
 .wall-name{display:flex;align-items:center;gap:.35em;padding:0 .5em;font:800 clamp(13px,.86vw,18px)/1.15 var(--body,inherit);text-transform:uppercase;letter-spacing:.02em}
-.wall-tile small{padding:0 .55em .5em;font-size:clamp(12px,.74vw,15px);color:var(--muted);font-weight:600}
+.wall-tile small{padding:0 .55em .5em;font-size:clamp(13px,.74vw,15px);color:var(--muted);font-weight:600}
 @media(max-width:1100px){.wall{grid-template-columns:minmax(0,1fr)}}
 .wall-fw{min-width:0}
 @media(max-width:760px){

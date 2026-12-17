@@ -24,7 +24,7 @@
   --edge: max(3.2vw, calc((100vw - 2450px) / 2));
   --rule: clamp(3px, 0.24vw, 6px);
   --bar: clamp(76px, min(6.6vw, 10svh), 146px);
-  --small: clamp(12.5px, 0.98vw, 20px);
+  --small: clamp(13px, 0.98vw, 20px);
   --gap: clamp(10px, 1vw, 22px);
   --ease: cubic-bezier(0.15, 0.83, 0.3, 1);
   --dots-ink: #181713;
