@@ -13707,7 +13707,11 @@
           "revision": 28,
           "changedAt": "2026-10-15",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/components/modules/evaluator/CrossModuleFeatureDashboard/useCrossModuleFeatureDashboard.ts:143 The dashboard's Build button sends a Claude CLI feature-fix session and counts the feature as built once the session's own callback POST succeeds. That callback writes status 'improved', which counts as done, and nothing the worker could not author reads the artifact (for example a compile or test result) first.",
+          "evaluatedAt": "2026-12-17",
+          "evaluatedAgainst": "sha256-b2:571162970ab74420",
+          "evaluatedRevision": 29
         }
       ],
       "governance": "governed"

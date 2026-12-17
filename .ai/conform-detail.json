@@ -28322,6 +28322,52 @@
           "evidence": "src/app/api/filesystem/browse/route.ts:346 This is a literal, machine-comparable copy of a fact owned by toolchain.ts. It is not derived from toolRow('dotnet') and not asserted against it."
         }
       ]
+    },
+    "a2e69711-c5de-469c-8672-5863ff80ba72/fleet-orchestration": {
+      "context": "cross-module-features",
+      "subject": "fleet-orchestration",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:16:13.618Z",
+      "worker": "49736741-363d-4b0c-8ac7-5f49935cb86c",
+      "techniques": [
+        {
+          "technique": "completion-claim-verification",
+          "verdict": "deviation",
+          "evidence": "src/hooks/usePlanDispatch.ts:54 'confirmed' only means the worker's own callback marker POSTed successfully (run-callbacks.ts), so the delegate's report is the landing evidence and the dashboard re-derives the feature as done from it."
+        },
+        {
+          "technique": "result-harvest",
+          "verdict": "conformant",
+          "evidence": "src/hooks/usePlanDispatch.ts:59 A run that exits cleanly but has a missing or failed callback is reported as 'did not land' with a named reason. It is never counted as an empty success."
+        },
+        {
+          "technique": "parallel-dispatch",
+          "verdict": "conformant",
+          "evidence": "src/hooks/usePlanDispatch.ts:80 All dispatches from the context go through one door (line 145 of the hook file), which admits at most one build per door and refuses a second with a stated reason."
+        },
+        {
+          "technique": "delegate-by-net-benefit",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/evaluator/CrossModuleFeatureDashboard/useCrossModuleFeatureDashboard.ts:145 Weak conformant: one explicit user action starts one worker for one ready plan item. Nothing fans out one worker per item by habit."
+        }
+      ]
+    },
+    "18f62a30-bc54-4204-a7fb-e7ccde2aabc1/fleet-orchestration": {
+      "context": "feature-design-state-hooks",
+      "subject": "fleet-orchestration",
+      "bundle": "software-engineering",
+      "state": "unknown",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:16:13.618Z",
+      "techniques": [],
+      "withdrawn": {
+        "worker": "49736741-363d-4b0c-8ac7-5f49935cb86c",
+        "state": "not-applicable",
+        "at": "2026-12-17T22:17:24.627889+00:00",
+        "reason": "reviewer (sonnet): The anchor (useGameDesignDoc.ts:115) is a single apiFetch call and doesn't show that no sessions are tracked. useActivityFeedBridge.ts, one of the nine files, subscribes to cli.task.completed and nav.module.evicted and records CLI session completion and teardown in the activity feed. That contradict"
+      }
     }
   }
 }

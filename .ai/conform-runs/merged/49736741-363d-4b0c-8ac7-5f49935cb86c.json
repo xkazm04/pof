@@ -1,0 +1,103 @@
+{
+  "schema": "conform-run/1",
+  "worker": "49736741-363d-4b0c-8ac7-5f49935cb86c",
+  "subject": "fleet-orchestration",
+  "evaluatedAt": "2026-12-17T22:16:13.618035+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [
+    {
+      "context": "gdd-compliance",
+      "subject": "fleet-orchestration",
+      "bundle": "software-engineering",
+      "state": "not-applicable",
+      "evidence": "src/components/modules/evaluator/CodebaseArcheologistView/index.tsx:46 This context's views only make request/response API reads and render the results. None of its files call useModuleCLI, TaskFactory, usePlanDispatch or spawn, so it never dispatches or tracks agent sessions, and a case-insensitive grep for fleet/hibernat/worktree/harvest across src/components/modules/evaluator found zero hits.",
+      "techniques": [],
+      "absenceTerms": [
+        "fleet",
+        "hibernat",
+        "worktree",
+        "harvest"
+      ]
+    },
+    {
+      "context": "cross-module-features",
+      "subject": "fleet-orchestration",
+      "bundle": "software-engineering",
+      "state": "deviation",
+      "evidence": "src/components/modules/evaluator/CrossModuleFeatureDashboard/useCrossModuleFeatureDashboard.ts:143 The dashboard's Build button sends a Claude CLI feature-fix session and counts the feature as built once the session's own callback POST succeeds. That callback writes status 'improved', which counts as done, and nothing the worker could not author reads the artifact (for example a compile or test result) first.",
+      "techniques": [
+        {
+          "technique": "completion-claim-verification",
+          "verdict": "deviation",
+          "evidence": "src/hooks/usePlanDispatch.ts:54 'confirmed' only means the worker's own callback marker POSTed successfully (run-callbacks.ts), so the delegate's report is the landing evidence and the dashboard re-derives the feature as done from it."
+        },
+        {
+          "technique": "result-harvest",
+          "verdict": "conformant",
+          "evidence": "src/hooks/usePlanDispatch.ts:59 A run that exits cleanly but has a missing or failed callback is reported as 'did not land' with a named reason. It is never counted as an empty success."
+        },
+        {
+          "technique": "parallel-dispatch",
+          "verdict": "conformant",
+          "evidence": "src/hooks/usePlanDispatch.ts:80 All dispatches from the context go through one door (line 145 of the hook file), which admits at most one build per door and refuses a second with a stated reason."
+        },
+        {
+          "technique": "delegate-by-net-benefit",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/evaluator/CrossModuleFeatureDashboard/useCrossModuleFeatureDashboard.ts:145 Weak conformant: one explicit user action starts one worker for one ready plan item. Nothing fans out one worker per item by habit."
+        }
+      ]
+    }
+  ],
+  "declined": [
+    {
+      "subject": "fleet-orchestration",
+      "context": "feature-design-state-hooks",
+      "reason": "withdrawn after review: reviewer (sonnet): The anchor (useGameDesignDoc.ts:115) is a single apiFetch call and doesn't show that no sessions are tracked. useActivityFeedBridge.ts, one of the nine files, subscribes to cli.task.completed and nav.module.evicted and records CLI session completion and teardown in the activity feed. That contradict"
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-12-17T22:16:13.618035+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "fleet-orchestration"
+      ],
+      "techniques": [],
+      "deviations": 0,
+      "context": "gdd-compliance",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-12-17T22:16:13.618035+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "fleet-orchestration"
+      ],
+      "techniques": [
+        "completion-claim-verification",
+        "delegate-by-net-benefit",
+        "parallel-dispatch",
+        "result-harvest"
+      ],
+      "deviations": 1,
+      "context": "cross-module-features",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "ts": "2026-12-17T22:16:13.618035+00:00",
+      "bundle": "software-engineering",
+      "subjects": [
+        "fleet-orchestration"
+      ],
+      "techniques": [],
+      "deviations": 0,
+      "context": "feature-design-state-hooks",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}
