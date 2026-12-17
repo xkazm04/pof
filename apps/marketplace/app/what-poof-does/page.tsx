@@ -11,7 +11,7 @@ import '@m/crate/crate.css';
 export const metadata: Metadata = {
   title: { absolute: 'What Poof does: one crate, six chapters' },
   description:
-    'What Poof does, told in one picture that changes as you scroll: your agent unpacks a crate, the crate becomes a plan, the plan becomes a game, and the game ships.',
+    'What Poof does, told in one picture that changes as you scroll: your AI agent unpacks a crate, the crate becomes a plan, the plan becomes a game, and the game ships.',
 };
 
 export const viewport: Viewport = {

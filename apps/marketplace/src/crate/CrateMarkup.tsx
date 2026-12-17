@@ -84,7 +84,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <Count n="1">Start</Count>
             <h2><span>Your agent</span> <span>unpacks it</span></h2>
             <ul>
-              <li data-at="13"><St s={STATUS.start} />Tell the agent you already use to bring your game in.</li>
+              <li data-at="13"><St s={STATUS.start} />Tell your AI coding agent (such as Claude Code or OpenAI Codex) to bring your game in.</li>
               <li data-at="15"><St s={STATUS.start} />It starts Poof and connects the tools for you.</li>
               <li data-at="17"><St s={STATUS.start} />You choose how much to unpack.</li>
             </ul>
@@ -167,8 +167,8 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <Count n="3">Development process</Count>
             <h2><span>Say what</span> <span>you need</span></h2>
             <ul>
-              <li data-at="147"><St s={STATUS.development} />One wish becomes a row of modules on a canvas.</li>
-              <li data-at="149.5"><St s={STATUS.development} />Each module makes one thing, then hands it on.</li>
+              <li data-at="147"><St s={STATUS.development} />One wish becomes a row of stages on a canvas.</li>
+              <li data-at="149.5"><St s={STATUS.development} />Each stage makes one thing, then hands it on.</li>
               <li data-at="151.5"><St s={STATUS.development} />A check stands between every two.</li>
             </ul>
           </article>
@@ -186,7 +186,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <h2><span>A new sword</span></h2>
             <NeedTabs at="sword" />
             <ul>
-              <li data-at="204"><St s={STATUS.development} />Other wish, other modules: rarity, value, material.</li>
+              <li data-at="204"><St s={STATUS.development} />Other wish, other stages: rarity, value, material.</li>
               <li data-at="208"><St s={STATUS.simulators} />Prices and power are tried in a simulator.</li>
             </ul>
           </article>
@@ -241,7 +241,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
             <ul>
               <li data-at="336"><St s={STATUS.pricing} />Everything happens on your own device.</li>
               <li data-at="338"><St s={STATUS.pricing} />Private: your game stays with you.</li>
-              <li data-at="340"><St s={STATUS.pricing} />You use your own tokens, from your own plan.</li>
+              <li data-at="340"><St s={STATUS.pricing} />Poof is free. It runs on your computer, using your own AI subscription or key.</li>
             </ul>
           </article>
           <section className="cap end" data-cap="end" aria-labelledby="h4x">
