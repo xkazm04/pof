@@ -26521,27 +26521,57 @@
       "context": "anim-video-gen",
       "subject": "motion-quality-gating",
       "bundle": "game-production",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-12",
-      "evaluatedTs": "2026-11-12T22:20:04.406Z",
+      "state": "deviation",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:45:15.345Z",
+      "worker": "ca78f40a-1528-482e-8245-1525c5ab0b9e",
       "techniques": [
         {
           "technique": "absolute-not-curved-judgment",
           "verdict": "conformant",
-          "evidence": "src/lib/anim-critique/prompt.ts:58 The prompt states all three refusals and the rule that correctness is the floor, word for word. The prompt asks for reasons that cite changes between named frames. One rule is missing: the instrument is not versioned and no version travels with the score (see the filmstrip deviation)."
+          "evidence": "src/lib/anim-critique/prompt.ts:58 The prompt states all three refusals and the 'correctness is the floor' sentence word for word. One gap: no instrument version travels with the score, which the technique's decision rule asks for."
+        },
+        {
+          "technique": "six-dimension-motion-rubric",
+          "verdict": "conformant",
+          "evidence": "src/lib/anim-critique/score.ts:99 The six dimensions are defined as visible contrasts (prompt.ts DIMENSION_GUIDE). The anchors are 0, 50, 70 and 90+. There are two thresholds, pass 70 and warn 45, and the worst dimension caps the verdict while the mean is kept only for trends. A missing dimension makes the parse fail (parse.ts:47) and is never scored as zero. The critic must return reasons and one topFix, and it is given the intent and the frame count."
         },
         {
           "technique": "filmstrip-sampling-discipline",
           "verdict": "deviation",
-          "evidence": "src/app/api/verify/animation/route.ts:103 The three load-bearing rules are met: one naming family, frame_ preferred over shot_ (filmstrip.ts:79); numeric sort (filmstrip.ts:82); even subsample that keeps both endpoints (filmstrip.ts:48). Two parts are missing. Bind-to-sample is incomplete: no sampler version is recorded, and the chosen family is only implicit in the echoed paths. The framePaths branch (route.ts:105, `frames = framePaths;`) trusts caller order and does not refuse unindexed frames."
+          "evidence": "src/app/api/verify/animation/route.ts:103 The three core rules hold in filmstrip.ts: one family by declared preference, numeric sort at line 82, and an even subsample that keeps both ends. Three gaps remain. The score is not bound to the chosen family, the camera or a sampler version. The density is one global default (maxFrames 10, route.ts:110) rather than set per action class. And when the strip is unevenly sampled, the prompt tells the critic to forgive timing gaps instead of the gate raising density."
+        },
+        {
+          "technique": "join-seam-continuity",
+          "verdict": "deviation",
+          "evidence": "src/lib/motion-gate/loopClosure.ts:34 Tier-1, which the route wires in with motionPath and loopIntent, does most of what the technique asks: it grades pose gap, worst joint and velocity jump root-relative, takes the worst of them, and grades one-shot clips n/a. But it does not report the clip's own frame-to-frame change (a high percentile and the max) beside the jump, which the technique requires so a reader can tell a hitch from a fast clip. motionRangeMm is an amplitude, not that figure."
+        },
+        {
+          "technique": "genre-response-latency-norms",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:5 The route judges a filmstrip's craft. It publishes no latency budget and does not classify clips into action classes."
+        },
+        {
+          "technique": "montage-budget-and-root-motion-lint",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:5 The route receives no montage asset or memory, root-motion or blend metadata, so there is nothing structural here to lint."
+        },
+        {
+          "technique": "asset-reality-ledger",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:5 The route does no reconciliation. The ledger lives in /api/animation-ledger and sub_animation/budget, outside this context."
+        },
+        {
+          "technique": "event-anchored-contact-strips",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:5 The input is a single clip's capture directory, not a long play run with reported moments, so per the technique the clip spacing rules apply instead."
+        },
+        {
+          "technique": "exaggerate-at-the-contact-frames",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/animation/route.ts:5 This technique is about authoring a pose. This context is a critic and authors no motion."
         }
-      ],
-      "withdrawn": {
-        "worker": "dd79fff3-77a0-451c-af7b-ad66cd879c12",
-        "state": "deviation",
-        "at": "2026-11-12T22:20:28.595097+00:00",
-        "reason": "reviewer (sonnet): The deviation itself holds: route.ts:103-106 records no sampler or instrument version and `frames = framePaths` keeps caller order. But the technique anchor prompt.ts:58 is only the 'judge in ABSOLUTE terms' line, so the claim that it states three refusals and 'correctness is the floor' word for wor"
-      }
+      ]
     },
     "b8a83374-4625-4d64-9823-c2a695ed155e/procedural-level-planning": {
       "context": "catalog-seed-data",
@@ -28421,6 +28451,22 @@
       "evaluatedTs": "2026-12-17T22:30:18.360Z",
       "worker": "e569949e-a998-4440-b821-4e8a016c63ac",
       "techniques": []
+    },
+    "178c9468-7f24-4c1e-b1ef-daa2d14bc88d/motion-quality-gating": {
+      "context": "ue5-experiment-runner",
+      "subject": "motion-quality-gating",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-17",
+      "evaluatedTs": "2026-12-17T22:45:15.345Z",
+      "worker": "ca78f40a-1528-482e-8245-1525c5ab0b9e",
+      "techniques": [
+        {
+          "technique": "six-dimension-motion-rubric",
+          "verdict": "not-applicable",
+          "evidence": "src/app/api/verify/visual/route.ts:176 The check sends a single frame. The rubric's own 'when not to use' excludes single frames, because that measures pose, not motion."
+        }
+      ]
     }
   }
 }

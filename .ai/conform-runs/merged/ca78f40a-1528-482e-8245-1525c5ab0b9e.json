@@ -1,0 +1,124 @@
+{
+ "schema": "conform-run/1",
+ "worker": "ca78f40a-1528-482e-8245-1525c5ab0b9e",
+ "subject": "motion-quality-gating",
+ "evaluatedAt": "2026-12-17T22:45:15.345598+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "anim-video-gen",
+   "subject": "motion-quality-gating",
+   "bundle": "game-production",
+   "state": "deviation",
+   "evidence": "src/app/api/verify/animation/route.ts:103 The sampling record returned with every craft score holds kept, available, uniform and stride, but not the naming family the sampler picked (frame_ or shot_), the camera, or a sampler or rubric version, so a change to the sampler or the rubric cannot be told apart from a real quality change, which filmstrip-sampling-discipline forbids.",
+   "techniques": [
+    {
+     "technique": "absolute-not-curved-judgment",
+     "verdict": "conformant",
+     "evidence": "src/lib/anim-critique/prompt.ts:58 The prompt states all three refusals and the 'correctness is the floor' sentence word for word. One gap: no instrument version travels with the score, which the technique's decision rule asks for."
+    },
+    {
+     "technique": "six-dimension-motion-rubric",
+     "verdict": "conformant",
+     "evidence": "src/lib/anim-critique/score.ts:99 The six dimensions are defined as visible contrasts (prompt.ts DIMENSION_GUIDE). The anchors are 0, 50, 70 and 90+. There are two thresholds, pass 70 and warn 45, and the worst dimension caps the verdict while the mean is kept only for trends. A missing dimension makes the parse fail (parse.ts:47) and is never scored as zero. The critic must return reasons and one topFix, and it is given the intent and the frame count."
+    },
+    {
+     "technique": "filmstrip-sampling-discipline",
+     "verdict": "deviation",
+     "evidence": "src/app/api/verify/animation/route.ts:103 The three core rules hold in filmstrip.ts: one family by declared preference, numeric sort at line 82, and an even subsample that keeps both ends. Three gaps remain. The score is not bound to the chosen family, the camera or a sampler version. The density is one global default (maxFrames 10, route.ts:110) rather than set per action class. And when the strip is unevenly sampled, the prompt tells the critic to forgive timing gaps instead of the gate raising density."
+    },
+    {
+     "technique": "join-seam-continuity",
+     "verdict": "deviation",
+     "evidence": "src/lib/motion-gate/loopClosure.ts:34 Tier-1, which the route wires in with motionPath and loopIntent, does most of what the technique asks: it grades pose gap, worst joint and velocity jump root-relative, takes the worst of them, and grades one-shot clips n/a. But it does not report the clip's own frame-to-frame change (a high percentile and the max) beside the jump, which the technique requires so a reader can tell a hitch from a fast clip. motionRangeMm is an amplitude, not that figure."
+    },
+    {
+     "technique": "genre-response-latency-norms",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:5 The route judges a filmstrip's craft. It publishes no latency budget and does not classify clips into action classes."
+    },
+    {
+     "technique": "montage-budget-and-root-motion-lint",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:5 The route receives no montage asset or memory, root-motion or blend metadata, so there is nothing structural here to lint."
+    },
+    {
+     "technique": "asset-reality-ledger",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:5 The route does no reconciliation. The ledger lives in /api/animation-ledger and sub_animation/budget, outside this context."
+    },
+    {
+     "technique": "event-anchored-contact-strips",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:5 The input is a single clip's capture directory, not a long play run with reported moments, so per the technique the clip spacing rules apply instead."
+    },
+    {
+     "technique": "exaggerate-at-the-contact-frames",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/animation/route.ts:5 This technique is about authoring a pose. This context is a critic and authors no motion."
+    }
+   ]
+  },
+  {
+   "context": "ue5-experiment-runner",
+   "subject": "motion-quality-gating",
+   "bundle": "game-production",
+   "state": "not-applicable",
+   "evidence": "src/app/api/verify/visual/route.ts:176 The route sends one screenshot to a static check: HUD, texture, lighting, or whether a character is present, T-posed and distinct. It never judges motion over time. A search of src/app/api/verify/visual, src/stores and src/lib/ue-experiment for filmstrip, anticipation, followThrough, loopIntent and velJump found no hits, so the subject's precondition (judging whether movement ships) does not hold for this context's code.",
+   "techniques": [
+    {
+     "technique": "six-dimension-motion-rubric",
+     "verdict": "not-applicable",
+     "evidence": "src/app/api/verify/visual/route.ts:176 The check sends a single frame. The rubric's own 'when not to use' excludes single frames, because that measures pose, not motion."
+    }
+   ],
+   "absenceTerms": [
+    "filmstrip",
+    "anticipation",
+    "followThrough",
+    "loopIntent",
+    "velJump"
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-12-17T22:45:15.345598+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "motion-quality-gating"
+   ],
+   "techniques": [
+    "absolute-not-curved-judgment",
+    "asset-reality-ledger",
+    "event-anchored-contact-strips",
+    "exaggerate-at-the-contact-frames",
+    "filmstrip-sampling-discipline",
+    "genre-response-latency-norms",
+    "join-seam-continuity",
+    "montage-budget-and-root-motion-lint",
+    "six-dimension-motion-rubric"
+   ],
+   "deviations": 1,
+   "context": "anim-video-gen",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  },
+  {
+   "ts": "2026-12-17T22:45:15.345598+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "motion-quality-gating"
+   ],
+   "techniques": [
+    "six-dimension-motion-rubric"
+   ],
+   "deviations": 0,
+   "context": "ue5-experiment-runner",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

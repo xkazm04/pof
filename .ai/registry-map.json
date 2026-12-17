@@ -3236,7 +3236,11 @@
           "revision": 1,
           "changedAt": "2026-09-02",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "deviation",
+          "evidence": "src/app/api/verify/animation/route.ts:103 The sampling record returned with every craft score holds kept, available, uniform and stride, but not the naming family the sampler picked (frame_ or shot_), the camera, or a sampler or rubric version, so a change to the sampler or the rubric cannot be told apart from a real quality change, which filmstrip-sampling-discipline forbids.",
+          "evaluatedAt": "2026-12-17",
+          "evaluatedAgainst": "sha256-b2:7934e7a852ae6285",
+          "evaluatedRevision": 4
         },
         {
           "subject": "narrative-scroll-surface",
@@ -27368,7 +27372,11 @@
           "revision": 1,
           "changedAt": "2026-09-02",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "not-applicable",
+          "evidence": "src/app/api/verify/visual/route.ts:176 The route sends one screenshot to a static check: HUD, texture, lighting, or whether a character is present, T-posed and distinct. It never judges motion over time. A search of src/app/api/verify/visual, src/stores and src/lib/ue-experiment for filmstrip, anticipation, followThrough, loopIntent and velJump found no hits, so the subject's precondition (judging whether movement ships) does not hold for this context's code.",
+          "evaluatedAt": "2026-12-17",
+          "evaluatedAgainst": "sha256-b2:7934e7a852ae6285",
+          "evaluatedRevision": 4
         },
         {
           "subject": "perf-regression-gating",
