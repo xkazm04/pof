@@ -4,7 +4,7 @@
 // home, B and C are preview routes); on B and C its slot carries the "Preview · sample games" mark.
 // Shelf pages link with next/link; What Poof does is another surface, so it is a plain link (a full load,
 // which leaves the shelf's page styles behind).
-import Link from 'next/link';
+import { ShelfLink } from './runtime/ShelfLink';
 import { Icon } from './icons';
 import type { Stage } from './types';
 
@@ -24,13 +24,13 @@ export function Masthead({ stage, home }: { stage: Stage; home: boolean }) {
       </a>
       <header>
         <div className="mast">
-          <Link className="brand as-btn" href={first.href} aria-label="Poof home" data-turn={home ? 'ink' : 'back'}>
+          <ShelfLink className="brand as-btn" href={first.href} aria-label="Poof home" data-turn={home ? 'ink' : 'back'}>
             <img src="/art/poof.svg" alt="Poof!" />
-          </Link>
+          </ShelfLink>
           <nav aria-label="Main">
-            <Link className="selected as-btn" href={first.href} aria-current="page" data-turn={home ? 'ink' : 'back'}>
+            <ShelfLink className="selected as-btn" href={first.href} aria-current="page" data-turn={home ? 'ink' : 'back'}>
               {first.label}
-            </Link>
+            </ShelfLink>
             <a className="as-btn" href="/what-poof-does/">
               What Poof does
             </a>
@@ -43,9 +43,9 @@ export function Masthead({ stage, home }: { stage: Stage; home: boolean }) {
               Start with an agent <Icon name="right" size={20} />
             </button>
           ) : (
-            <Link className="nav-cta as-btn" href="/" data-turn="stage">
+            <ShelfLink className="nav-cta as-btn" href="/" data-turn="stage">
               Make a game <Icon name="right" size={20} />
-            </Link>
+            </ShelfLink>
           )}
           {!create && <span className="stamp now preview-mark">Preview · sample games</span>}
         </div>

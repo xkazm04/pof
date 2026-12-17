@@ -17,6 +17,7 @@ import { useLayerStack } from '../layers/useLayerStack';
 import type { RealGame, ShelfGame, Stage, View } from '../types';
 import { ShelfContext, type ShelfContextValue, type ShelfEvent } from './context';
 import { prefersReducedMotion, puff } from './motion';
+import { watchRestingLoops } from './restingLoops';
 import { go, routeCommitted, type Carry } from './navigate';
 import { trackPresses, type TurnKind } from './pageTurn';
 
@@ -142,10 +143,11 @@ export function ShelfRuntime({ stage, view, catalog, games = [], real, agentSour
     return () => window.removeEventListener('click', onClick, true);
   }, [agentSource, open, router, stage]);
 
-  // Prefetching is on (the default of every shelf <Link>): the export's payload files are copied to the dotted names
-  // the client router asks for by scripts/flatten-segments.mjs, which `npm run build` runs after `next build`.
-  // Without that step each prefetch is a 404 on a static host. A page turn that has not committed within
-  // WAIT_CUE_MS shows a small waiting cue (./waitCue) instead of holding the frozen old page.
+  // Prefetch happens on intent only (./ShelfLink: pointer over, focus, touch start), never on sight. The export's
+  // payload files get the dotted names the router asks for from scripts/flatten-segments.mjs (run by `npm run build`).
+  // A page turn that has not committed within WAIT_CUE_MS shows a small waiting cue (./waitCue).
+
+
 
   // Keys outside a window (prototype `keys`).
   useEffect(() => {
@@ -176,6 +178,9 @@ export function ShelfRuntime({ stage, view, catalog, games = [], real, agentSour
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [nextHref, prevHref, router, stage, view]);
+
+  // Looping demo drawings pause while off-screen (restingLoops marks each .demo data-seen).
+  useEffect(() => watchRestingLoops(), [pathname]);
 
   // Anything marked prints in as it scrolls into view.
   useEffect(() => {

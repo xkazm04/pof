@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- static export (images.unoptimized); art is pre-sized by scripts/import-art.mjs */
 // The back cover that closes every long page (prototype main.js `backCover`).
-import Link from 'next/link';
+import { ShelfLink } from './runtime/ShelfLink';
 import { shelfArtSet } from './data';
 import type { Stage } from './types';
 
@@ -12,9 +12,9 @@ export function BackCover({ stage }: { stage: Stage }) {
         <img className="bc-mark" src="/art/poof.svg" alt="Poof!" />
         <p className="bc-line">Make the game you would want to play.</p>
         <div className="bc-links">
-          <Link className="as-btn" href="/" data-turn={stage === 'A' ? 'ink' : 'stage'}>
+          <ShelfLink className="as-btn" href="/" data-turn={stage === 'A' ? 'ink' : 'stage'}>
             Make a game
-          </Link>
+          </ShelfLink>
           <a className="as-btn" href="/what-poof-does/">
             What Poof does
           </a>

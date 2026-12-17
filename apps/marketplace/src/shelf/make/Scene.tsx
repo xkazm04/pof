@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- static export (images.unoptimized); art is pre-sized by scripts/import-art.mjs */
 // The genre scene (prototype genres.js `ideaPage`): key art with your direction in a balloon, and an
 // illustrated first session beside it.
-import Link from 'next/link';
+import { ShelfLink } from '../runtime/ShelfLink';
 import { FACTS } from '@m/content/facts';
 import { FRAMEWORK_COPY } from '@m/content/frameworks';
 import { SCENE_ROWS, type MarkRow } from '../content/copy';
@@ -32,16 +32,16 @@ export function Scene({ index, framework, genre: g, position, next }: { index: 0
   return (
     <>
       <div className="pagebar">
-        <Link className="backlink as-btn" href={spread} data-turn="back" data-up data-replace data-return data-carry={`up-spread:${g.id}`}>
+        <ShelfLink className="backlink as-btn" href={spread} data-turn="back" data-up data-replace data-return data-carry={`up-spread:${g.id}`}>
           <Icon name="left" />
           All {framework.name.toLowerCase()} genres
-        </Link>
+        </ShelfLink>
         <span className="eyebrow where">
           {framework.name} / {g.name}
         </span>
-        <Link className="backlink as-btn" href={`${spread}${next.id}/`} data-turn="slide" data-replace>
+        <ShelfLink className="backlink as-btn" href={`${spread}${next.id}/`} data-turn="slide" data-replace>
           Next: {next.name} <Icon name="right" />
-        </Link>
+        </ShelfLink>
       </div>
       <div className={`scene tone${index}`}>
         <div className="hero-col">

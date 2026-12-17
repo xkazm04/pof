@@ -2,7 +2,7 @@
 // client island, server-rendered with its first 24 results. See src/shelf.
 /* eslint-disable @next/next/no-img-element -- static export (images.unoptimized); art is pre-sized by scripts/import-art.mjs */
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { ShelfLink } from '@m/shelf/runtime/ShelfLink';
 import { BackCover } from '@m/shelf/BackCover';
 import { shelfArtSet, storeGames } from '@m/shelf/data';
 import { Icon } from '@m/shelf/icons';
@@ -21,9 +21,9 @@ export default function PreviewBrowse() {
           <span className="stamp now">Samples</span>
           <h2>Every game on this shelf is a sample</h2>
           <p>They show how the store will read once real games pass certification. There are no prices, ratings or play counts here, because none exist yet.</p>
-          <Link className="primary as-btn" href="/" data-turn="stage">
+          <ShelfLink className="primary as-btn" href="/" data-turn="stage">
             Make the first real one <Icon name="right" />
-          </Link>
+          </ShelfLink>
         </div>
       </section>
       <BackCover stage="C" />

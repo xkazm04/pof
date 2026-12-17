@@ -40,10 +40,18 @@ describe('segment names for prefetch', () => {
 });
 
 describe('shelf links', () => {
-  it('no shelf link opts out of prefetch', () => {
+  it('shelf links never prefetch on sight: no next/link import outside ShelfLink', () => {
     for (const dir of ['src/shelf', 'app']) {
-      for (const f of sources(path.join(root, dir))) expect(readFileSync(f, 'utf8'), f).not.toMatch(/prefetch=\{false\}/);
+      for (const f of sources(path.join(root, dir))) {
+        if (/ShelfLink\.tsx$/.test(f) || /not-found\.tsx$/.test(f)) continue;
+        expect(readFileSync(f, 'utf8'), f).not.toMatch(/from 'next\/link'/);
+      }
     }
+    const link = readFileSync(path.join(root, 'src/shelf/runtime/ShelfLink.tsx'), 'utf8');
+    expect(link).toMatch(/prefetch=\{false\}/);
+    expect(link).toMatch(/onPointerEnter/);
+    expect(link).toMatch(/onTouchStart/);
+    expect(link).toMatch(/router\.prefetch/);
   });
 
   it('a slow turn shows the waiting cue after about 300 ms', () => {

@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- static export (images.unoptimized); art is pre-sized by scripts/import-art.mjs */
 // The genre spread of one framework (prototype genres.js `spread`): eight panels around a black narrator.
-import Link from 'next/link';
+import { ShelfLink } from '../runtime/ShelfLink';
 import { FRAMEWORK_COPY } from '@m/content/frameworks';
 import { artSizes } from '@m/data/load';
 import { pad } from '../format';
@@ -35,19 +35,19 @@ export function Spread({ index, framework, other, genres }: { index: 0 | 1; fram
   return (
     <>
       <div className="pagebar">
-        <Link className="backlink as-btn" href="/" data-turn="back" data-up data-return data-carry={`up-home:${index}`}>
+        <ShelfLink className="backlink as-btn" href="/" data-turn="back" data-up data-return data-carry={`up-home:${index}`}>
           <Icon name="left" />
           Both frameworks
-        </Link>
+        </ShelfLink>
         <span className="eyebrow where">{framework.name} · Pick a starting point</span>
-        <Link className="secondary switch as-btn" href={`/make/${other.id}/`} data-turn="slide" data-replace>
+        <ShelfLink className="secondary switch as-btn" href={`/make/${other.id}/`} data-turn="slide" data-replace>
           <Icon name="shuffle" />
           {other.name}
-        </Link>
+        </ShelfLink>
       </div>
       <div className={`spread tone${index}`}>
         {genres.map((g, k) => (
-          <Link
+          <ShelfLink
             key={g.id}
             className="genre as-btn"
             href={`/make/${framework.id}/${g.id}/`}
@@ -64,7 +64,7 @@ export function Spread({ index, framework, other, genres }: { index: 0 | 1; fram
               <b>{pad(k + 1)}</b>
               {g.name}
             </span>
-          </Link>
+          </ShelfLink>
         ))}
         <div className="narr" style={{ gridArea: 't' }}>
           <Narrator

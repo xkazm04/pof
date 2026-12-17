@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element -- static export (images.unoptimized); art is pre-sized by scripts/import-art.mjs */
 // Stage A, the cover (prototype main.js `split`): the one question, the two panels, and below the fold the
 // three moves that follow.
-import Link from 'next/link';
+import { ShelfLink } from '../runtime/ShelfLink';
 import { MOVES } from '../content/copy';
 import { cssVars, Duo, Headline, Starlets, Waves, type DuoPanel } from '../parts';
 import { Icon } from '../icons';
@@ -54,9 +54,9 @@ export function Cover({ frameworks, panels }: { frameworks: readonly [ShelfFrame
                   {m.label} <Icon name="right" size={16} />
                 </button>
               ) : m.to === 'genres' ? (
-                <Link className="text-link as-btn" href={hrefs[0]} data-turn="ink">
+                <ShelfLink className="text-link as-btn" href={hrefs[0]} data-turn="ink">
                   {m.label} <Icon name="right" size={16} />
-                </Link>
+                </ShelfLink>
               ) : (
                 <a className="text-link as-btn" href="/what-poof-does/">
                   {m.label} <Icon name="right" size={16} />

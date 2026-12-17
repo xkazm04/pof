@@ -2,7 +2,7 @@
 // The shelf's drawn pieces (prototype main.js, genres.js, core.js): display headline with its swash, the
 // spark and wave marks, the two-panel cover, the status marks and the approval seal. No hooks: these
 // render on the server and inside client islands alike.
-import Link from 'next/link';
+import { ShelfLink } from './runtime/ShelfLink';
 import type { CSSProperties, ReactNode } from 'react';
 
 export function Waves() {
@@ -114,9 +114,9 @@ export function Duo({ panels, hrefs, onPick }: { panels: readonly [DuoPanel, Duo
         const label = `${p.name} · ${p.line}`;
         const cls = `panel p${i}`;
         return hrefs ? (
-          <Link key={p.name} className={`${cls} as-btn`} href={hrefs[i] ?? '/'} aria-label={label} data-turn="ink" data-carry={`panel:${i}`}>
+          <ShelfLink key={p.name} className={`${cls} as-btn`} href={hrefs[i] ?? '/'} aria-label={label} data-turn="ink" data-carry={`panel:${i}`}>
             {inner}
-          </Link>
+          </ShelfLink>
         ) : (
           <button key={p.name} type="button" className={cls} aria-label={label} onClick={() => onPick?.(i)}>
             {inner}
