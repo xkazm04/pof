@@ -1,0 +1,189 @@
+# The Poof marketplace front (`apps/marketplace/`)
+
+Poof's public marketplace front: the page a visitor sees before Poof is published. It shows what
+Poof does, sends a creator to their agent with Poof's onboarding files, and previews a marketplace
+with 240 **sample** games. It is a separate Next.js 16 app inside this repo, exported as static
+HTML (`output: 'export'`), with no server and no API.
+
+It is ported from contest-winning static prototypes (see [Provenance](#provenance)). The port
+reproduces the winners; improvements belong to a later `/perfect` pass.
+
+## Why a separate app
+
+- **The owner's words**: the marketplace "will be separate from platform's UI". It shares nothing
+  with the studio app in `src/`: no components, no stores, no `@/` imports. A boundary test
+  enforces it.
+- **Public, static, cheap to host.** Every route is pre-rendered to `out/<route>/index.html`, so
+  the first screen is served markup (the prototypes built it client-side from strings). Client
+  code is only for the Crate's WebGL, filters and dialogs. Hosting is not decided; the repo
+  manifest still says `does_not: a hosted service`.
+- **Same toolchain, no new dependency.** It resolves `next`, `react`, `react-dom`, `vitest`,
+  `eslint` and `tsgo` from the repo-root `node_modules`, like `standard/`. It has no lockfile
+  and no `node_modules` of its own.
+
+`apps/` is the home for separate front-ends. The root `tsconfig.json` excludes `apps`, the root
+`eslint.config.mjs` ignores `apps/**`; each app carries its own gates.
+
+## Layout
+
+```
+apps/marketplace/
+  package.json          poof-marketplace (private, ESM). dev (next dev -p 3002), build, typecheck, lint, test, check, import-art
+  next.config.ts        output 'export', trailingSlash, images.unoptimized, turbopack.root = repo root
+  instrumentation.ts    an empty shield (see "Build notes")
+  tsconfig.json         strict; alias @m/* -> ./src/*
+  eslint.config.mjs     next core-web-vitals + typescript; no console, no any, no hex colours (errors)
+  vitest.config.ts      @m alias; environment node; caches in the root node_modules
+  AGENTS.md             written by `next dev` (Next's "this is not the Next.js you know" block)
+  README.md, PROVENANCE.md
+  app/                  routes (layout, globals.css, not-found, one page.tsx per route)
+  src/
+    tokens.css          the ONLY file with hex colours; tokens.ts mirrors it for canvas/WebGL
+    fonts.ts, fonts/    Anton + Space Grotesk via next/font/local (OFL, licences beside the files)
+    content/facts.ts    FACTS: what Poof does, with a status per claim
+    content/frameworks.ts  FRAMEWORK_COPY (the shelf's per-framework lines)
+    data/types.ts, data/load.ts, data/artSizes.json
+    crate/artManifest.json  (generated; the rest of src/crate is WP-CRATE's)
+    shelf/ crate/ ink/  one folder per ported surface
+  data/                 games.json, platform.json, genres.json
+  scripts/import-art.mjs
+  public/art/           trimmed art (committed)
+  test/                 boundaries, data, tokens (+ the surfaces' own tests)
+```
+
+## Routes
+
+| Route | Surface | Owner package |
+|-------|---------|---------------|
+| `/` | Stage A, the cover (home) | SHELF |
+| `/make/[framework]/` | The genre spread of `decision-story` or `web-action` | SHELF |
+| `/make/[framework]/[genre]/` | The genre scene (8 genres per framework, 16 pages) | SHELF |
+| `/preview/featured/` | Stage B, the first collection, marked "Preview · sample games" | SHELF |
+| `/preview/browse/` | Stage C, the store and genre wall, marked "Preview · sample games" | SHELF |
+| `/what-poof-does/` | The Crate (desktop "What Poof does", WebGL2) | CRATE |
+| `/what-poof-does/phone/` | Ink to Life (phones and devices without WebGL2) | INK |
+
+The prototype's visible `STAGE A · B · C` switch is not ported (A is home, B and C are preview
+routes). The dynamic routes use `generateStaticParams` from the data and `dynamicParams = false`.
+The onboarding dialog (`#agent` in the prototype: SKILL.md / AGENTS.md / a prompt) is a component
+(`src/shelf/agent/AgentDialog.tsx`, `openAgent()`), the one CTA target of the Crate and Ink. The
+shelf's long-form "What Poof does" page is retired.
+
+## Data and facts
+
+- `data/games.json` `{ note, stageB, games }`: 240 synthetic samples (`g000`-`g039` hand-written,
+  `g040`-`g239` generated filler) and the nine stage B ids. `data/platform.json`: studio,
+  marketplace, stages, frameworks, certification, AI at runtime, adult policy, the real game in
+  development (GTAI: Uprising, concept art only). Both are the shelf prototype's data, copied with
+  null-valued keys dropped.
+- `data/genres.json` `Genre[]`: one record per genre, merged from the prototype's `GENRES.json`
+  (`id`, `name`, `short`, `screen`) and `genres.js` (`img`, `hook`, `knows`, `ask`, and `icon`
+  from `GENRE_ICONS`, an SVG path on the 24-unit grid), plus `framework` and `group`.
+- **Absent values are omitted keys, never `null`** (`fanWork` exists only on fan works; the
+  marketplace `name` is absent because it is not decided; prices, play counts and ratings do not
+  exist).
+- `src/data/load.ts` (build time, server components): `getGames()`, `getGame(id)`, `getStageB()`,
+  `getGenres(framework?)`, `getGenre(id)`, `getPlatform()`, `getFrameworkIds()`,
+  `getRealGameArt()`, `getCoverArt(id)` (src, srcset, size) and `artSizes`.
+- `src/content/facts.ts` `FACTS`: the numbers and statuses behind every "What Poof does" claim, from
+  the contest's `FULL-SCOPE.md` and `PIPELINES.md`. `Status` is
+  `'today' | 'building' | 'planned' | 'designing'`; `STATUS_LABEL` gives the Crate's words (Today,
+  In development, Planned, Being designed). Craft library 83 subjects / 547 techniques, 67 status
+  decisions in 10 areas, 27 Steam milestones (none done), image and audio providers as
+  `{ name, status }`, the legacy pipelines (incl. the quest and story-decision stages), tests by
+  status, pricing (free; never claim hosting, cloud saves or a paid tier). `POOF_REPO_URL` stays the
+  literal placeholder `'POOF_REPO_URL'`.
+
+## Tokens and fonts
+
+- `src/tokens.css` section 1 is the shelf's `:root` (paper `#f8f6ec`, white, ink `#0c0c0b`, red
+  `#ff3c18`, yellow `#ecff09`, muted, the font stacks, edge, rule, bar, small, gap, ease, dots).
+  Section 2 names every other colour literal of the three prototypes by value (`--c-111732`), so
+  a port can drop its hex without editing this shared file; they are illustration inks to be
+  folded into roles by `/perfect`. Ink's `#10100f` is deliberately absent (Ink uses `--ink`).
+- `src/tokens.ts` exports `COLORS` (by role), `INKS` (by value) and `rgba01()` for WebGL;
+  `test/tokens.test.ts` keeps it equal to the CSS, both ways.
+- `src/fonts.ts` loads the two OFL woff2 files (byte-identical to the faces the prototypes inlined
+  as base64) with `next/font/local`, `display: 'block'`, and keeps the family names `Anton` and
+  `Space` so canvas code (`ctx.font = '... Space'`, `document.fonts.load('40px Anton')`) works
+  unchanged. `--font-anton` / `--font-space` are set on `<html>`; `--title` and `--body` lead with
+  them.
+
+## Art pipeline and sizes
+
+`node scripts/import-art.mjs` (from `apps/marketplace`, or `npm run import-art`) reads the
+git-ignored contest folders and writes `public/art/**`, `src/data/artSizes.json` and
+`src/crate/artManifest.json`. It is idempotent and prunes files it no longer produces from
+`art/shelf` and `art/crate` (never from `art/ink`, where the Ink port may add drawings).
+
+| Served path | What | Rule |
+|-------------|------|------|
+| `/art/shelf/covers/<id>-xs.webp`, `<id>-s.webp` | all 240 covers | 230 covers are ~800 px originals with only an `-xs` copy: the original is served as `-s` |
+| `/art/shelf/covers/<id>.webp` | full size, 10 covers | only covers wider than 920 px: stage B `g000`-`g008` and `g040` (the shelf's `srcset` and zoom request the full size) |
+| `/art/shelf/genres/gg-<id>[-s\|-xs].webp` | 16 genre drawings | all three sizes (scene hero, spread, genre wall) |
+| `/art/shelf/<name>[-s\|-m].webp` | key art of the retained routes | cover duo `story`/`action` (full, `-m`, `-s`); three moves `more`/`handoff`/`loop` (`-s`); earn band `cert`/`challenge`/`judge` (`-s`); certificate `cert`; `backcover`, `gate`, `win`, `shelf`, `empty` (full, `-s`); agent dialog `agent`; `pop.svg`, `brush.svg`. The retired page's 17 plates are not imported |
+| `/art/shelf/gtai/<ref>[-t].webp` | GTAI concept art | webp + thumbnail (jpg originals unused) |
+| `/art/crate/<key>-l.webp`, `-s.webp` | 102 Crate drawings | decoded from the four base64-in-JS bundles; `artManifest.json` maps key -> `{ set, l, s, lw, lh, sw, sh }` (set 1 = `POOF_ART`, loaded first; set 2 = `POOF_ART2`). The 52 still prints are not imported (Ink is the fallback) |
+| `/art/ink/*` | Ink to Life's 56 drawings | as is |
+| `/art/poof.svg`, `/art/paper.png` | wordmark, paper texture | byte-identical in all prototypes; served once |
+
+Measured 2026-12-17 (`du -sb`, bytes on disk): covers 40.66 MB (490 files), genres 10.48 MB (48),
+shelf key art 6.44 MB (26), GTAI 1.27 MB (8), Crate 9.44 MB (204), Ink 7.88 MB (56), shared
+0.03 MB (2): **76.2 MB (72.7 MiB), 834 files**. The design target was about 45 MB; the gap is the
+230 covers whose "full" file is already the 800 px size (26 MB): the trim rule cannot drop them
+without dropping the cover's only copy above 420 px. Shrinking them (re-encoding or a smaller
+`-s`) is an art change and is left to `/perfect`.
+
+No art is base64 in code: the boundary test fails on any `data:image/...;base64,` or
+`data:font/...;base64,` in `app`, `src`, `data`, `public` or `scripts`.
+
+## Gates
+
+| Command | Does |
+|---------|------|
+| `npm --prefix apps/marketplace run typecheck` | `next typegen` (route types, `PageProps<'/route'>`) then `tsgo --noEmit` |
+| `... run lint` | the app's eslint config (errors: console, `any`, hex literals, inline font size under 12 px) |
+| `... run test` | vitest: `boundaries` (no `@/`, no repo `src/`, nothing outside the app except `standard/packages/*`; no base64 art), `data` (240 games, 16 genres, every genre / stage B / art reference exists), `tokens` |
+| `... run check` | typecheck + lint + test; the root `npm run check:marketplace` runs it and `npm run validate` chains it after `check:standard` |
+| `... run build` | static export to `apps/marketplace/out/` (not in `validate`: it takes the art copy) |
+| `... run dev` | `next dev -p 3002` (3000 is Vibeman, 3001 the studio) |
+
+### Build notes
+
+- `turbopack.root` is the repo root (absolute, no trailing separator), or Turbopack cannot see
+  the root `node_modules`.
+- With that root, Turbopack 16.5 finds the **studio's** `src/instrumentation.ts` and fails on its
+  `@/` imports. `apps/marketplace/instrumentation.ts` (an empty `register()`) wins that lookup.
+  Delete it only after `next build` stays green without it. `next build --webpack` was never
+  needed (it also works).
+- A Next `npm --prefix` run executes in `apps/marketplace`, and npm puts every ancestor
+  `node_modules/.bin` on `PATH`, so the scripts find the root's binaries.
+- A plain static server does not serve `out/404.html` for unknown paths unless configured; the
+  `not-found` page is exported as `out/404.html` and `out/404/index.html`.
+
+## How the surface packages fit
+
+WP-S0 owns every shared file (configs, layout, tokens, fonts, facts, data, loaders, art, tests,
+this doc). The three surface packages then work in parallel on disjoint paths and replace the
+route stubs:
+
+- **SHELF** (`app/page.tsx`, `app/make/**`, `app/preview/**`, `src/shelf/**`): the shelf rebuilt as
+  typed components from `load.ts`; every user text through React (fixing the prototype's 13
+  unescaped interpolations); `AgentDialog` + `openAgent()`.
+- **CRATE** (`app/what-poof-does/page.tsx`, `src/crate/**`): the WebGL2 engine lifted into typed
+  modules; art from `artManifest.json` as image textures; copy as served JSX; the device split
+  (phones under 760 px and no-WebGL2 devices go to `/what-poof-does/phone/`).
+- **INK** (`app/what-poof-does/phone/page.tsx`, `src/ink/**`, `public/art/ink/**` additions): Ink
+  to Life with parity to the Crate's six chapters and facts, lazy images, an idle-stopping loop.
+
+## Provenance
+
+- Shelf: `.contest/work/poof-shelf`, the fused and polished shelf built from the
+  `poof-shelf-landing`, `poof-shelf-landing-r2` and `poof-shelf-landing-r3` contest rounds (its
+  `site/NOTES.md` records the fusion and the owner's polish passes of 2026-12-17).
+- "What Poof does": contest `poof-what-scroll-r2`, winner A/1 **The Crate**
+  (`entries/claude-claude-opus-5-5_xhigh-v1/variant-1`), kept runner-up B/1 **Ink to Life**
+  (`entries/codex-gpt-6.3-astra_xhigh-v1/variant-1`); facts from its `staging/.../data/FULL-SCOPE.md`
+  and `PIPELINES.md`.
+- `.contest/` is git-ignored: the sources live only on the owner's machine. `apps/marketplace/PROVENANCE.md`
+  records what was copied, what was changed and why.

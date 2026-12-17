@@ -1,0 +1,155 @@
+/* The marketplace's design tokens: the ONLY file in the app that spells colours out in hex.
+   Canvas/WebGL code reads the same values from src/tokens.ts; test/tokens.test.ts keeps the two in step.
+
+   Section 1 is the shelf prototype's :root (poof-shelf/site/common.css:1-9), verbatim except the two
+   font stacks, which now lead with the next/font variables from src/fonts.ts (family names stay
+   `Anton` and `Space`, as in the prototype).
+
+   Section 2 lists every other colour the three prototypes (shelf, Crate, Ink) write as a literal,
+   named by value (`--c-<hex>`), so a port can say `var(--c-111732)` instead of a hex without editing
+   this shared file. They are illustration inks (play-sample scenes, motion masks, Ink's near-blacks),
+   not a palette: the /perfect pass folds them into named roles. Ink's own ink colour #10100f is not
+   here on purpose: Ink to Life uses --ink (decided in the design brief). */
+
+:root {
+  /* 1. The shelf palette and layout tokens */
+  --paper: #f8f6ec;
+  --white: #fffef6;
+  --ink: #0c0c0b;
+  --red: #ff3c18;
+  --yellow: #ecff09;
+  --muted: #514f48;
+  --body: var(--font-space), Space, Arial, sans-serif;
+  --title: var(--font-anton), Anton, Impact, sans-serif;
+  --edge: max(3.2vw, calc((100vw - 2450px) / 2));
+  --rule: clamp(3px, 0.24vw, 6px);
+  --bar: clamp(76px, min(6.6vw, 10svh), 146px);
+  --small: clamp(12.5px, 0.98vw, 20px);
+  --gap: clamp(10px, 1vw, 22px);
+  --ease: cubic-bezier(0.15, 0.83, 0.3, 1);
+  --dots-ink: #181713;
+  --dots: radial-gradient(circle, var(--dots-ink) 1px, transparent 1.4px) 0 0 / 5px 5px;
+
+  /* 2. Illustration inks, named by value. Shelf (play scenes, motion, market) */
+  --c-000: #000;
+  --c-0000: #0000;
+  --c-0002: #0002;
+  --c-0004: #0004;
+  --c-0007: #0007;
+  --c-0008: #0008;
+  --c-000a: #000a;
+  --c-041229: #041229;
+  --c-061827: #061827;
+  --c-073932: #073932;
+  --c-080807aa: #080807aa;
+  --c-080808d6: #080808d6;
+  --c-082736: #082736;
+  --c-0909099e: #0909099e;
+  --c-090909ed: #090909ed;
+  --c-091139: #091139;
+  --c-0a0a09: #0a0a09;
+  --c-0b284a: #0b284a;
+  --c-0c0c0b2e: #0c0c0b2e;
+  --c-0c0c0b44: #0c0c0b44;
+  --c-0c0c0b88: #0c0c0b88;
+  --c-0d3956: #0d3956;
+  --c-1117: #1117;
+  --c-111732: #111732;
+  --c-11482d: #11482d;
+  --c-131630: #131630;
+  --c-1485ff: #1485ff;
+  --c-181625: #181625;
+  --c-181744: #181744;
+  --c-190203: #190203;
+  --c-1b2840: #1b2840;
+  --c-1c0440: #1c0440;
+  --c-202247: #202247;
+  --c-203930: #203930;
+  --c-21102b: #21102b;
+  --c-22173e: #22173e;
+  --c-229dff: #229dff;
+  --c-23071a: #23071a;
+  --c-230a30: #230a30;
+  --c-2c1e39: #2c1e39;
+  --c-301441: #301441;
+  --c-303: #303;
+  --c-344776: #344776;
+  --c-53b6ec: #53b6ec;
+  --c-6230a0: #6230a0;
+  --c-643457: #643457;
+  --c-7adb6a: #7adb6a;
+  --c-abffb8: #abffb8;
+  --c-ae2100: #ae2100;
+  --c-ae375a: #ae375a;
+  --c-b4484a: #b4484a;
+  --c-b52200: #b52200;
+  --c-b700ff: #b700ff;
+  --c-bbff68: #bbff68;
+  --c-bc4a42: #bc4a42;
+  --c-bd2000: #bd2000;
+  --c-c88743: #c88743;
+  --c-c9c6b8: #c9c6b8;
+  --c-dbff06: #dbff06;
+  --c-df300b: #df300b;
+  --c-e95234: #e95234;
+  --c-eee955: #eee955;
+  --c-eeff11: #eeff11;
+  --c-eeff1136: #eeff1136;
+  --c-f35c25: #f35c25;
+  --c-ff421c: #ff421c;
+  --c-ff5937: #ff5937;
+  --c-ff613b: #ff613b;
+  --c-ff6332: #ff6332;
+  --c-ffaf59: #ffaf59;
+  --c-ffb04e: #ffb04e;
+  --c-ffc576: #ffc576;
+  --c-ffcc58: #ffcc58;
+  --c-ffce88: #ffce88;
+  --c-ffd472: #ffd472;
+  --c-ffe285: #ffe285;
+  --c-ffefc6: #ffefc6;
+  --c-fff: #fff;
+  --c-fff1d2: #fff1d2;
+  --c-fff2: #fff2;
+  --c-fff348: #fff348;
+  --c-fff6: #fff6;
+  --c-fff7: #fff7;
+  --c-fff9: #fff9;
+  --c-fffcef: #fffcef;
+  --c-fffdf3: #fffdf3;
+  --c-ffffec: #ffffec;
+
+  /* The Crate (paper textures; f00/0f0/00f are mask channels, not colours anyone sees) */
+  --c-00f: #00f;
+  --c-0f0: #0f0;
+  --c-f00: #f00;
+  --c-bdbab0: #bdbab0;
+  --c-edff06: #edff06;
+  --c-fe3618: #fe3618;
+
+  /* Ink to Life (near-black inks, paper tints, phone mock-up greys) */
+  --c-0455f5: #0455f5;
+  --c-100f09: #100f09;
+  --c-101010: #101010;
+  --c-111: #111;
+  --c-12120b: #12120b;
+  --c-12120f: #12120f;
+  --c-13130d88: #13130d88;
+  --c-13130eb8: #13130eb8;
+  --c-131313: #131313;
+  --c-14130f50: #14130f50;
+  --c-151510: #151510;
+  --c-151515: #151515;
+  --c-16161030: #16161030;
+  --c-343434: #343434;
+  --c-525252: #525252;
+  --c-999: #999;
+  --c-e3e1d9: #e3e1d9;
+  --c-f5f4e8: #f5f4e8;
+  --c-faff0b: #faff0b;
+  --c-fffbdd: #fffbdd;
+  --c-fffdd9: #fffdd9;
+  --c-fffef7: #fffef7;
+  --c-fffef9: #fffef9;
+  --c-ffffff40: #ffffff40;
+}

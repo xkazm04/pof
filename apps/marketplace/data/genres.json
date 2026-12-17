@@ -1,0 +1,273 @@
+[
+ {
+  "id": "visual-novel",
+  "framework": "decision-story",
+  "group": "decision",
+  "name": "Visual novel",
+  "short": "Novel",
+  "screen": "a visual-novel screen: one or two large character portraits standing over a painted background scene, a wide dialogue box across the bottom with a name plate tab, and two or three stacked choice buttons floating above the box",
+  "img": "gg-visual-novel",
+  "hook": "Say it now, or never.",
+  "knows": [
+   "dialogue",
+   "branching narrative"
+  ],
+  "ask": "One umbrella, one summer. Trust grows with what you choose to say.",
+  "icon": "M4 5h16v10H10l-5 4v-4H4z"
+ },
+ {
+  "id": "tabletop-rpg",
+  "framework": "decision-story",
+  "group": "decision",
+  "name": "Tabletop RPG",
+  "short": "Tabletop",
+  "screen": "a tabletop role-playing screen seen from above: a battle map on squared grid paper with painted miniatures and tokens, a large twenty-sided die tumbling mid-roll, a character sheet card pinned at one side and a narrator's speech panel",
+  "img": "gg-tabletop-rpg",
+  "hook": "Roll for it. Live with it.",
+  "knows": [
+   "branching narrative",
+   "difficulty and teaching",
+   "combat pacing"
+  ],
+  "ask": "A goblin ambush on a grid map. Every roll is fair, every fall is a story.",
+  "icon": "M12 2.5l8.5 4.9v9.2L12 21.5l-8.5-4.9V7.4zM12 7.5l4.5 7.5h-9z"
+ },
+ {
+  "id": "story-rpg",
+  "framework": "decision-story",
+  "group": "decision",
+  "name": "Story RPG",
+  "short": "RPG",
+  "screen": "a story role-playing screen: a scene with the party, a row of party portraits with health and stamina bars at the bottom, and a skill-check banner with a die icon and a success meter over a choice list",
+  "img": "gg-story-rpg",
+  "hook": "A party, a lie, a skill check.",
+  "knows": [
+   "branching narrative",
+   "dialogue",
+   "economy tuning"
+  ],
+  "ask": "Four companions and one oracle. Their skills decide which truths you can reach.",
+  "icon": "M14.5 3.5H20v5.5L9.5 19.5l-5-5zM6.5 13.5l4 4M3.5 20.5l3-3"
+ },
+ {
+  "id": "strategy",
+  "framework": "decision-story",
+  "group": "decision",
+  "name": "Kingdom strategy",
+  "short": "Strategy",
+  "screen": "a kingdom-management decision screen: an advisor character holding out one large decision card with a swipe arrow left and right, four resource meters (coin, grain, sword, crown icons) across the top, and a hand-drawn realm map with banners behind",
+  "img": "gg-strategy",
+  "hook": "Win the room. Lose a province.",
+  "knows": [
+   "economy tuning",
+   "branching narrative",
+   "dialogue"
+  ],
+  "ask": "A council of seven and a crown nobody wants. Every card moves four meters.",
+  "icon": "M3 19h18M4.5 8l4 4L12 5l3.5 7 4-4-1.5 11h-13z"
+ },
+ {
+  "id": "dating-sim",
+  "framework": "decision-story",
+  "group": "decision",
+  "name": "Dating sim",
+  "short": "Dating",
+  "screen": "a dating-sim screen: a love interest's portrait at the centre, a heart-shaped affection meter, a small week calendar strip of day slots, a row of gift icons and two choice bubbles",
+  "img": "gg-dating-sim",
+  "hook": "Thirty days. One confession.",
+  "knows": [
+   "dialogue",
+   "branching narrative",
+   "economy tuning"
+  ],
+  "ask": "A summer festival and a shy bassist. Affection grows with what you remember.",
+  "icon": "M12 20s-8-4.8-8-10.5A4 4 0 0 1 12 7.5a4 4 0 0 1 8 2c0 5.7-8 10.5-8 10.5z"
+ },
+ {
+  "id": "detective",
+  "framework": "decision-story",
+  "group": "decision",
+  "name": "Detective",
+  "short": "Mystery",
+  "screen": "a detective investigation screen: a corkboard of photographs, notes and red string, a suspect portrait in an interview frame, an open notebook with clue icons and an accuse button stamp",
+  "img": "gg-detective",
+  "hook": "Every clue fair. Every lie traceable.",
+  "knows": [
+   "branching narrative",
+   "dialogue",
+   "difficulty and teaching"
+  ],
+  "ask": "One rainy night, four suspects. The player can solve it from the clues alone.",
+  "icon": "M10 4a6 6 0 1 1 0 12a6 6 0 0 1 0-12zM14.5 14.5L20 20"
+ },
+ {
+  "id": "horror",
+  "framework": "decision-story",
+  "group": "decision",
+  "name": "Horror",
+  "short": "Horror",
+  "screen": "a horror screen in first person: a dark corridor cut by a flashlight cone, a cracked sanity meter at the corner, three inventory slots and a pulsing choice prompt",
+  "img": "gg-horror",
+  "hook": "The light is your clock.",
+  "knows": [
+   "branching narrative",
+   "audio",
+   "dialogue"
+  ],
+  "ask": "A hospital at night and one torch. Every scene costs light.",
+  "icon": "M12 3a7 7 0 0 0-7 7v4l2 2v4h10v-4l2-2v-4a7 7 0 0 0-7-7zM9.5 11.5h.01M14.5 11.5h.01M10.5 20v-3M13.5 20v-3"
+ },
+ {
+  "id": "survival",
+  "framework": "decision-story",
+  "group": "decision",
+  "name": "Survival",
+  "short": "Survival",
+  "screen": "a survival journey screen: a route map with a dotted trail, supply meters (food, water, fuel icons), the travelling party's small portraits and an event card with two choices",
+  "img": "gg-survival",
+  "hook": "One crate. Five people. Winter.",
+  "knows": [
+   "economy tuning",
+   "branching narrative",
+   "dialogue"
+  ],
+  "ask": "A winter road and a stalled bus. Food runs out before kindness does, or the other way round.",
+  "icon": "M3 20L12 4l9 16zM8.5 20L12 14l3.5 6"
+ },
+ {
+  "id": "crpg",
+  "framework": "web-action",
+  "group": "action",
+  "name": "cRPG",
+  "short": "cRPG",
+  "screen": "an isometric computer role-playing screen: a party of four adventurers in an isometric ruin, a glowing area-of-effect circle on the floor, character portraits down the left edge and an ability hotbar along the bottom",
+  "img": "gg-crpg",
+  "hook": "Pause, plan, burn the room.",
+  "knows": [
+   "combat pacing",
+   "level planning",
+   "economy tuning"
+  ],
+  "ask": "A sunken temple for a party of four. Fights you can pause and read.",
+  "icon": "M12 3l8 3v6c0 4.8-3.6 8-8 9c-4.4-1-8-4.2-8-9V6z"
+ },
+ {
+  "id": "jrpg",
+  "framework": "web-action",
+  "group": "action",
+  "name": "jRPG",
+  "short": "jRPG",
+  "screen": "a Japanese-style turn-based battle screen: the hero party in a row on the right, big monsters on the left, a framed command menu box at the bottom and filling time bars beside each hero",
+  "img": "gg-jrpg",
+  "hook": "Four heroes. One more turn.",
+  "knows": [
+   "combat pacing",
+   "economy tuning",
+   "difficulty and teaching"
+  ],
+  "ask": "A crystal cave and a boss crab. Teach the combo before the fight demands it.",
+  "icon": "M12 3l2.2 6.3L20.5 11.5l-6.3 2.2L12 20l-2.2-6.3L3.5 11.5l6.3-2.2z"
+ },
+ {
+  "id": "shooter",
+  "framework": "web-action",
+  "group": "action",
+  "name": "Shooter",
+  "short": "Shooter",
+  "screen": "a top-down arena shooter screen: the player's ship or soldier at the centre, dense patterns of glowing bullets and enemies, a health bar, an ammo gauge and a score gauge",
+  "img": "gg-shooter",
+  "hook": "Two thumbs. One swarm.",
+  "knows": [
+   "combat pacing",
+   "difficulty and teaching",
+   "audio"
+  ],
+  "ask": "One arena, three enemy types, and a bullet storm that peaks at minute five.",
+  "icon": "M12 3v4M12 17v4M3 12h4M17 12h4M12 7a5 5 0 1 1 0 10a5 5 0 0 1 0-10z"
+ },
+ {
+  "id": "tactics",
+  "framework": "web-action",
+  "group": "action",
+  "name": "Turn-based tactics",
+  "short": "Tactics",
+  "screen": "a turn-based tactics screen: a hex or square grid battlefield seen at an angle, units on tiles, highlighted movement range tiles, an attack preview arrow and a turn-order bar of unit portraits across the top",
+  "img": "gg-tactics",
+  "hook": "Every tile a decision.",
+  "knows": [
+   "difficulty and teaching",
+   "level planning",
+   "combat pacing"
+  ],
+  "ask": "A castle siege on a hex map. Six units, and every loss stays lost.",
+  "icon": "M7 3l4 2.3v4.6L7 12.2L3 9.9V5.3zM17 11.8l4 2.3v4.6L17 21l-4-2.3v-4.6z"
+ },
+ {
+  "id": "mech",
+  "framework": "web-action",
+  "group": "action",
+  "name": "Mech",
+  "short": "Mech",
+  "screen": "a mech combat screen: a giant piloted robot in a ruined city from behind its shoulder, missile lock-on brackets on the enemy, a heat gauge, a weapon selector and a cockpit HUD frame",
+  "img": "gg-mech",
+  "hook": "Heat high. Lock on.",
+  "knows": [
+   "combat pacing",
+   "economy tuning",
+   "audio"
+  ],
+  "ask": "Two pilots, one flooded city. Weapons that cost heat, and heat that costs you.",
+  "icon": "M6 8h12v9H6zM9.5 12h.01M14.5 12h.01M12 8V4M9 17v4M15 17v4"
+ },
+ {
+  "id": "platformer",
+  "framework": "web-action",
+  "group": "action",
+  "name": "Platformer",
+  "short": "Platformer",
+  "screen": "a side-scrolling platformer screen: the hero mid-jump between platforms, coins and hazards, enemies patrolling, a lives counter of hearts and a collectible counter",
+  "img": "gg-platformer",
+  "hook": "Jump, fall, learn, land.",
+  "knows": [
+   "level planning",
+   "difficulty and teaching",
+   "combat pacing"
+  ],
+  "ask": "A clockwork climb in five screens. Teach the double jump before you demand it.",
+  "icon": "M3 19h6M15 19h6M5.5 15.5C7.5 8 16.5 8 18.5 15.5"
+ },
+ {
+  "id": "racing",
+  "framework": "web-action",
+  "group": "action",
+  "name": "Racing",
+  "short": "Racing",
+  "screen": "a racing screen: cars at speed on a track seen from behind and above, a track minimap in a corner, a position badge, a lap counter and a boost bar",
+  "img": "gg-racing",
+  "hook": "Brake late. Lean in.",
+  "knows": [
+   "level planning",
+   "difficulty and teaching",
+   "audio"
+  ],
+  "ask": "Three laps of a harbour city. The rival should lose by inches.",
+  "icon": "M5 21V4M5 4h13l-3 4 3 4H5"
+ },
+ {
+  "id": "roguelite",
+  "framework": "web-action",
+  "group": "action",
+  "name": "Roguelite",
+  "short": "Roguelite",
+  "screen": "a roguelite dungeon screen: the hero in a dungeon room after a fight, three upgrade cards to choose from floating over the room, hearts for health and a small room map",
+  "img": "gg-roguelite",
+  "hook": "Die, keep something, go again.",
+  "knows": [
+   "economy tuning",
+   "level planning",
+   "combat pacing"
+  ],
+  "ask": "Ten rooms, one boss, and one upgrade worth dying for.",
+  "icon": "M5 21V10a7 7 0 0 1 14 0v11zM12 14v3"
+ }
+]

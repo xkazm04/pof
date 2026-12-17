@@ -60,6 +60,9 @@ const eslintConfig = defineConfig([
     "tools/**",
     // The Standard is a separate package with its own gates (`npm run check:standard`); no lint gate yet.
     "standard/**",
+    // Separate front-ends (apps/marketplace) carry their own eslint config and gate
+    // (`npm run check:marketplace`).
+    "apps/**",
     // Git worktrees created under .claude/worktrees are full duplicate checkouts
     // of the app source; linting them double-counts every problem (and reports
     // stale copies of files being refactored). They are not part of this build.

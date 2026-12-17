@@ -6,7 +6,7 @@ generatedAt: "2026-08-22"
 
 repo:
   name: pof
-  purpose: "An AI companion for building UE5 C++ games"
+  purpose: "An AI companion for building UE5 C++ games, and the public Poof marketplace front (a static site in apps/marketplace)"
 
 # The organization's AI registry - knowledge bundles this repo consumes and the skill
 # marketplace it installs from. Unknown fields MUST be ignored by a reader.
@@ -41,11 +41,11 @@ skills:
 scope:
   does:
     - an AI companion for building UE5 C++ games: headless engine tooling, MCP wiring, UI workflows
+    - the public Poof marketplace front: a static-export Next.js site in apps/marketplace (sample games, onboarding, "What Poof does"); hosting not decided
   does_not:
     - a hosted service
     - recruiting, civic, advertising domains
   out_of_scope_categories:
-    - software-engineering/ui-surfaces/published-surfaces
     - software-engineering/engineering-assessment
   out_of_scope_subjects:
   directions_ledger: .ai/directions/ledger.jsonl

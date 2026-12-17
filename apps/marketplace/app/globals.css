@@ -1,0 +1,66 @@
+/* App-wide CSS: kept deliberately small. The shelf, the Crate and Ink to Life style their own pages
+   (src/shelf, src/crate, src/ink) and set their own body backgrounds (the Crate paints <html> red,
+   so nothing here may paint <body>). Tokens come from src/tokens.css, imported by app/layout.tsx. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The house frame for the not-found page and the route stubs: paper, ink, Anton display line. */
+.house {
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+  gap: var(--gap);
+  padding: var(--edge);
+  background: var(--paper) url(/art/paper.png);
+  font: 500 clamp(15px, 1.15vw, 24px) / 1.48 var(--body);
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+
+.house img {
+  justify-self: center;
+  width: clamp(140px, 14vw, 248px);
+  height: auto;
+}
+
+.house h1 {
+  margin: 0;
+  font: 400 clamp(44px, 7vw, 132px) / 0.9 var(--title);
+  text-transform: uppercase;
+}
+
+.house p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.house a {
+  justify-self: center;
+  padding: 0.55em 1.1em;
+  border: var(--rule) solid var(--ink);
+  box-shadow: 4px 5px var(--ink);
+  background: var(--yellow);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.house a:focus-visible {
+  outline: var(--rule) solid var(--red);
+  outline-offset: 4px;
+}

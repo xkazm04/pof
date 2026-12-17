@@ -1,0 +1,920 @@
+{
+ "read": {
+  "set": 1,
+  "l": "/art/crate/read-l.webp",
+  "lw": 405,
+  "lh": 436,
+  "s": "/art/crate/read-s.webp",
+  "sw": 211,
+  "sh": 227
+ },
+ "pen": {
+  "set": 1,
+  "l": "/art/crate/pen-l.webp",
+  "lw": 825,
+  "lh": 426,
+  "s": "/art/crate/pen-s.webp",
+  "sw": 429,
+  "sh": 222
+ },
+ "cheer": {
+  "set": 1,
+  "l": "/art/crate/cheer-l.webp",
+  "lw": 433,
+  "lh": 406,
+  "s": "/art/crate/cheer-s.webp",
+  "sw": 225,
+  "sh": 211
+ },
+ "haul": {
+  "set": 1,
+  "l": "/art/crate/haul-l.webp",
+  "lw": 923,
+  "lh": 440,
+  "s": "/art/crate/haul-s.webp",
+  "sw": 480,
+  "sh": 229
+ },
+ "point": {
+  "set": 1,
+  "l": "/art/crate/point-l.webp",
+  "lw": 453,
+  "lh": 478,
+  "s": "/art/crate/point-s.webp",
+  "sw": 236,
+  "sh": 249
+ },
+ "draw": {
+  "set": 1,
+  "l": "/art/crate/draw-l.webp",
+  "lw": 459,
+  "lh": 459,
+  "s": "/art/crate/draw-s.webp",
+  "sw": 239,
+  "sh": 239
+ },
+ "stamp": {
+  "set": 1,
+  "l": "/art/crate/stamp-l.webp",
+  "lw": 424,
+  "lh": 525,
+  "s": "/art/crate/stamp-s.webp",
+  "sw": 220,
+  "sh": 272
+ },
+ "push": {
+  "set": 1,
+  "l": "/art/crate/push-l.webp",
+  "lw": 565,
+  "lh": 422,
+  "s": "/art/crate/push-s.webp",
+  "sw": 294,
+  "sh": 220
+ },
+ "fly": {
+  "set": 1,
+  "l": "/art/crate/fly-l.webp",
+  "lw": 714,
+  "lh": 346,
+  "s": "/art/crate/fly-s.webp",
+  "sw": 371,
+  "sh": 180
+ },
+ "sit": {
+  "set": 1,
+  "l": "/art/crate/sit-l.webp",
+  "lw": 489,
+  "lh": 418,
+  "s": "/art/crate/sit-s.webp",
+  "sw": 254,
+  "sh": 217
+ },
+ "skater": {
+  "set": 1,
+  "l": "/art/crate/skater-l.webp",
+  "lw": 526,
+  "lh": 925,
+  "s": "/art/crate/skater-s.webp",
+  "sw": 274,
+  "sh": 482
+ },
+ "witch": {
+  "set": 1,
+  "l": "/art/crate/witch-l.webp",
+  "lw": 599,
+  "lh": 844,
+  "s": "/art/crate/witch-s.webp",
+  "sw": 311,
+  "sh": 438
+ },
+ "knight": {
+  "set": 1,
+  "l": "/art/crate/knight-l.webp",
+  "lw": 640,
+  "lh": 940,
+  "s": "/art/crate/knight-s.webp",
+  "sw": 333,
+  "sh": 489
+ },
+ "castle": {
+  "set": 1,
+  "l": "/art/crate/castle-l.webp",
+  "lw": 1600,
+  "lh": 905,
+  "s": "/art/crate/castle-s.webp",
+  "sw": 820,
+  "sh": 464
+ },
+ "dragon": {
+  "set": 1,
+  "l": "/art/crate/dragon-l.webp",
+  "lw": 1240,
+  "lh": 695,
+  "s": "/art/crate/dragon-s.webp",
+  "sw": 660,
+  "sh": 370
+ },
+ "lighthouse": {
+  "set": 1,
+  "l": "/art/crate/lighthouse-l.webp",
+  "lw": 557,
+  "lh": 910,
+  "s": "/art/crate/lighthouse-s.webp",
+  "sw": 290,
+  "sh": 474
+ },
+ "tree": {
+  "set": 1,
+  "l": "/art/crate/tree-l.webp",
+  "lw": 647,
+  "lh": 893,
+  "s": "/art/crate/tree-s.webp",
+  "sw": 336,
+  "sh": 464
+ },
+ "speakers": {
+  "set": 1,
+  "l": "/art/crate/speakers-l.webp",
+  "lw": 602,
+  "lh": 910,
+  "s": "/art/crate/speakers-s.webp",
+  "sw": 313,
+  "sh": 473
+ },
+ "books": {
+  "set": 1,
+  "l": "/art/crate/books-l.webp",
+  "lw": 527,
+  "lh": 883,
+  "s": "/art/crate/books-s.webp",
+  "sw": 274,
+  "sh": 459
+ },
+ "db": {
+  "set": 1,
+  "l": "/art/crate/db-l.webp",
+  "lw": 475,
+  "lh": 845,
+  "s": "/art/crate/db-s.webp",
+  "sw": 247,
+  "sh": 439
+ },
+ "station": {
+  "set": 1,
+  "l": "/art/crate/station-l.webp",
+  "lw": 605,
+  "lh": 748,
+  "s": "/art/crate/station-s.webp",
+  "sw": 315,
+  "sh": 389
+ },
+ "puff1": {
+  "set": 1,
+  "l": "/art/crate/puff1-l.webp",
+  "lw": 536,
+  "lh": 265,
+  "s": "/art/crate/puff1-s.webp",
+  "sw": 279,
+  "sh": 138
+ },
+ "puff2": {
+  "set": 1,
+  "l": "/art/crate/puff2-l.webp",
+  "lw": 424,
+  "lh": 411,
+  "s": "/art/crate/puff2-s.webp",
+  "sw": 220,
+  "sh": 213
+ },
+ "puff3": {
+  "set": 1,
+  "l": "/art/crate/puff3-l.webp",
+  "lw": 410,
+  "lh": 461,
+  "s": "/art/crate/puff3-s.webp",
+  "sw": 213,
+  "sh": 239
+ },
+ "puff4": {
+  "set": 1,
+  "l": "/art/crate/puff4-l.webp",
+  "lw": 513,
+  "lh": 331,
+  "s": "/art/crate/puff4-s.webp",
+  "sw": 267,
+  "sh": 172
+ },
+ "puff5": {
+  "set": 1,
+  "l": "/art/crate/puff5-l.webp",
+  "lw": 548,
+  "lh": 333,
+  "s": "/art/crate/puff5-s.webp",
+  "sw": 285,
+  "sh": 173
+ },
+ "puff6": {
+  "set": 1,
+  "l": "/art/crate/puff6-l.webp",
+  "lw": 476,
+  "lh": 282,
+  "s": "/art/crate/puff6-s.webp",
+  "sw": 248,
+  "sh": 147
+ },
+ "plane": {
+  "set": 1,
+  "l": "/art/crate/plane-l.webp",
+  "lw": 336,
+  "lh": 255,
+  "s": "/art/crate/plane-s.webp",
+  "sw": 175,
+  "sh": 133
+ },
+ "page": {
+  "set": 1,
+  "l": "/art/crate/page-l.webp",
+  "lw": 353,
+  "lh": 291,
+  "s": "/art/crate/page-s.webp",
+  "sw": 184,
+  "sh": 152
+ },
+ "die": {
+  "set": 1,
+  "l": "/art/crate/die-l.webp",
+  "lw": 251,
+  "lh": 268,
+  "s": "/art/crate/die-s.webp",
+  "sw": 131,
+  "sh": 140
+ },
+ "seal": {
+  "set": 1,
+  "l": "/art/crate/seal-l.webp",
+  "lw": 252,
+  "lh": 300,
+  "s": "/art/crate/seal-s.webp",
+  "sw": 131,
+  "sh": 156
+ },
+ "note": {
+  "set": 1,
+  "l": "/art/crate/note-l.webp",
+  "lw": 259,
+  "lh": 271,
+  "s": "/art/crate/note-s.webp",
+  "sw": 135,
+  "sh": 141
+ },
+ "raven": {
+  "set": 1,
+  "l": "/art/crate/raven-l.webp",
+  "lw": 379,
+  "lh": 301,
+  "s": "/art/crate/raven-s.webp",
+  "sw": 197,
+  "sh": 156
+ },
+ "gear": {
+  "set": 1,
+  "l": "/art/crate/gear-l.webp",
+  "lw": 293,
+  "lh": 284,
+  "s": "/art/crate/gear-s.webp",
+  "sw": 152,
+  "sh": 147
+ },
+ "key": {
+  "set": 1,
+  "l": "/art/crate/key-l.webp",
+  "lw": 363,
+  "lh": 289,
+  "s": "/art/crate/key-s.webp",
+  "sw": 189,
+  "sh": 150
+ },
+ "star": {
+  "set": 1,
+  "l": "/art/crate/star-l.webp",
+  "lw": 313,
+  "lh": 296,
+  "s": "/art/crate/star-s.webp",
+  "sw": 163,
+  "sh": 154
+ },
+ "flag": {
+  "set": 1,
+  "l": "/art/crate/flag-l.webp",
+  "lw": 342,
+  "lh": 290,
+  "s": "/art/crate/flag-s.webp",
+  "sw": 178,
+  "sh": 151
+ },
+ "coin": {
+  "set": 1,
+  "l": "/art/crate/coin-l.webp",
+  "lw": 308,
+  "lh": 297,
+  "s": "/art/crate/coin-s.webp",
+  "sw": 160,
+  "sh": 154
+ },
+ "pad": {
+  "set": 1,
+  "l": "/art/crate/pad-l.webp",
+  "lw": 374,
+  "lh": 280,
+  "s": "/art/crate/pad-s.webp",
+  "sw": 194,
+  "sh": 145
+ },
+ "clouds": {
+  "set": 1,
+  "l": "/art/crate/clouds-l.webp",
+  "lw": 1500,
+  "lh": 259,
+  "s": "/art/crate/clouds-s.webp",
+  "sw": 800,
+  "sh": 138
+ },
+ "rocks": {
+  "set": 1,
+  "l": "/art/crate/rocks-l.webp",
+  "lw": 1500,
+  "lh": 217,
+  "s": "/art/crate/rocks-s.webp",
+  "sw": 800,
+  "sh": 116
+ },
+ "hand": {
+  "set": 1,
+  "l": "/art/crate/hand-l.webp",
+  "lw": 396,
+  "lh": 908,
+  "s": "/art/crate/hand-s.webp",
+  "sw": 206,
+  "sh": 472
+ },
+ "palm": {
+  "set": 1,
+  "l": "/art/crate/palm-l.webp",
+  "lw": 510,
+  "lh": 908,
+  "s": "/art/crate/palm-s.webp",
+  "sw": 265,
+  "sh": 472
+ },
+ "ruler": {
+  "set": 1,
+  "l": "/art/crate/ruler-l.webp",
+  "lw": 554,
+  "lh": 366,
+  "s": "/art/crate/ruler-s.webp",
+  "sw": 288,
+  "sh": 190
+ },
+ "pencil": {
+  "set": 1,
+  "l": "/art/crate/pencil-l.webp",
+  "lw": 495,
+  "lh": 327,
+  "s": "/art/crate/pencil-s.webp",
+  "sw": 257,
+  "sh": 170
+ },
+ "compass": {
+  "set": 1,
+  "l": "/art/crate/compass-l.webp",
+  "lw": 512,
+  "lh": 443,
+  "s": "/art/crate/compass-s.webp",
+  "sw": 266,
+  "sh": 230
+ },
+ "inkpot": {
+  "set": 1,
+  "l": "/art/crate/inkpot-l.webp",
+  "lw": 493,
+  "lh": 442,
+  "s": "/art/crate/inkpot-s.webp",
+  "sw": 256,
+  "sh": 230
+ },
+ "coffee": {
+  "set": 1,
+  "l": "/art/crate/coffee-l.webp",
+  "lw": 454,
+  "lh": 419,
+  "s": "/art/crate/coffee-s.webp",
+  "sw": 236,
+  "sh": 218
+ },
+ "eraser": {
+  "set": 1,
+  "l": "/art/crate/eraser-l.webp",
+  "lw": 511,
+  "lh": 368,
+  "s": "/art/crate/eraser-s.webp",
+  "sw": 266,
+  "sh": 192
+ },
+ "crate": {
+  "set": 1,
+  "l": "/art/crate/crate-l.webp",
+  "lw": 1400,
+  "lh": 788,
+  "s": "/art/crate/crate-s.webp",
+  "sw": 760,
+  "sh": 428
+ },
+ "mode1": {
+  "set": 2,
+  "l": "/art/crate/mode1-l.webp",
+  "lw": 498,
+  "lh": 524,
+  "s": "/art/crate/mode1-s.webp",
+  "sw": 269,
+  "sh": 283
+ },
+ "mode2": {
+  "set": 2,
+  "l": "/art/crate/mode2-l.webp",
+  "lw": 479,
+  "lh": 540,
+  "s": "/art/crate/mode2-s.webp",
+  "sw": 259,
+  "sh": 292
+ },
+ "mode3": {
+  "set": 2,
+  "l": "/art/crate/mode3-l.webp",
+  "lw": 625,
+  "lh": 518,
+  "s": "/art/crate/mode3-s.webp",
+  "sw": 338,
+  "sh": 280
+ },
+ "egg": {
+  "set": 2,
+  "l": "/art/crate/egg-l.webp",
+  "lw": 374,
+  "lh": 387,
+  "s": "/art/crate/egg-s.webp",
+  "sw": 202,
+  "sh": 209
+ },
+ "ghost": {
+  "set": 2,
+  "l": "/art/crate/ghost-l.webp",
+  "lw": 331,
+  "lh": 440,
+  "s": "/art/crate/ghost-s.webp",
+  "sw": 179,
+  "sh": 238
+ },
+ "giant": {
+  "set": 2,
+  "l": "/art/crate/giant-l.webp",
+  "lw": 439,
+  "lh": 410,
+  "s": "/art/crate/giant-s.webp",
+  "sw": 237,
+  "sh": 221
+ },
+ "styleA": {
+  "set": 2,
+  "l": "/art/crate/styleA-l.webp",
+  "lw": 481,
+  "lh": 829,
+  "s": "/art/crate/styleA-s.webp",
+  "sw": 260,
+  "sh": 448
+ },
+ "styleB": {
+  "set": 2,
+  "l": "/art/crate/styleB-l.webp",
+  "lw": 480,
+  "lh": 829,
+  "s": "/art/crate/styleB-s.webp",
+  "sw": 259,
+  "sh": 448
+ },
+ "styleC": {
+  "set": 2,
+  "l": "/art/crate/styleC-l.webp",
+  "lw": 482,
+  "lh": 829,
+  "s": "/art/crate/styleC-s.webp",
+  "sw": 260,
+  "sh": 448
+ },
+ "scope": {
+  "set": 2,
+  "l": "/art/crate/scope-l.webp",
+  "lw": 492,
+  "lh": 375,
+  "s": "/art/crate/scope-s.webp",
+  "sw": 266,
+  "sh": 203
+ },
+ "tape": {
+  "set": 2,
+  "l": "/art/crate/tape-l.webp",
+  "lw": 478,
+  "lh": 457,
+  "s": "/art/crate/tape-s.webp",
+  "sw": 258,
+  "sh": 247
+ },
+ "organ": {
+  "set": 2,
+  "l": "/art/crate/organ-l.webp",
+  "lw": 507,
+  "lh": 516,
+  "s": "/art/crate/organ-s.webp",
+  "sw": 274,
+  "sh": 279
+ },
+ "conduct": {
+  "set": 2,
+  "l": "/art/crate/conduct-l.webp",
+  "lw": 422,
+  "lh": 506,
+  "s": "/art/crate/conduct-s.webp",
+  "sw": 228,
+  "sh": 273
+ },
+ "engine": {
+  "set": 2,
+  "l": "/art/crate/engine-l.webp",
+  "lw": 726,
+  "lh": 800,
+  "s": "/art/crate/engine-s.webp",
+  "sw": 392,
+  "sh": 432
+ },
+ "wrench": {
+  "set": 2,
+  "l": "/art/crate/wrench-l.webp",
+  "lw": 673,
+  "lh": 390,
+  "s": "/art/crate/wrench-s.webp",
+  "sw": 364,
+  "sh": 211
+ },
+ "lever": {
+  "set": 2,
+  "l": "/art/crate/lever-l.webp",
+  "lw": 293,
+  "lh": 340,
+  "s": "/art/crate/lever-s.webp",
+  "sw": 159,
+  "sh": 184
+ },
+ "plug": {
+  "set": 2,
+  "l": "/art/crate/plug-l.webp",
+  "lw": 490,
+  "lh": 377,
+  "s": "/art/crate/plug-s.webp",
+  "sw": 265,
+  "sh": 204
+ },
+ "ladder": {
+  "set": 2,
+  "l": "/art/crate/ladder-l.webp",
+  "lw": 402,
+  "lh": 466,
+  "s": "/art/crate/ladder-s.webp",
+  "sw": 217,
+  "sh": 252
+ },
+ "book": {
+  "set": 2,
+  "l": "/art/crate/book-l.webp",
+  "lw": 416,
+  "lh": 349,
+  "s": "/art/crate/book-s.webp",
+  "sw": 224,
+  "sh": 188
+ },
+ "sculpt": {
+  "set": 2,
+  "l": "/art/crate/sculpt-l.webp",
+  "lw": 348,
+  "lh": 425,
+  "s": "/art/crate/sculpt-s.webp",
+  "sw": 188,
+  "sh": 230
+ },
+ "flip": {
+  "set": 2,
+  "l": "/art/crate/flip-l.webp",
+  "lw": 528,
+  "lh": 440,
+  "s": "/art/crate/flip-s.webp",
+  "sw": 286,
+  "sh": 238
+ },
+ "dragonpoly": {
+  "set": 2,
+  "l": "/art/crate/dragonpoly-l.webp",
+  "lw": 1429,
+  "lh": 820,
+  "s": "/art/crate/dragonpoly-s.webp",
+  "sw": 772,
+  "sh": 443
+ },
+ "fly0": {
+  "set": 2,
+  "l": "/art/crate/fly0-l.webp",
+  "lw": 614,
+  "lh": 470,
+  "s": "/art/crate/fly0-s.webp",
+  "sw": 368,
+  "sh": 282
+ },
+ "fly1": {
+  "set": 2,
+  "l": "/art/crate/fly1-l.webp",
+  "lw": 614,
+  "lh": 470,
+  "s": "/art/crate/fly1-s.webp",
+  "sw": 368,
+  "sh": 282
+ },
+ "fly2": {
+  "set": 2,
+  "l": "/art/crate/fly2-l.webp",
+  "lw": 614,
+  "lh": 470,
+  "s": "/art/crate/fly2-s.webp",
+  "sw": 368,
+  "sh": 282
+ },
+ "fly3": {
+  "set": 2,
+  "l": "/art/crate/fly3-l.webp",
+  "lw": 614,
+  "lh": 470,
+  "s": "/art/crate/fly3-s.webp",
+  "sw": 368,
+  "sh": 282
+ },
+ "roar": {
+  "set": 2,
+  "l": "/art/crate/roar-l.webp",
+  "lw": 755,
+  "lh": 860,
+  "s": "/art/crate/roar-s.webp",
+  "sw": 407,
+  "sh": 464
+ },
+ "mic": {
+  "set": 2,
+  "l": "/art/crate/mic-l.webp",
+  "lw": 345,
+  "lh": 740,
+  "s": "/art/crate/mic-s.webp",
+  "sw": 187,
+  "sh": 400
+ },
+ "sword": {
+  "set": 2,
+  "l": "/art/crate/sword-l.webp",
+  "lw": 238,
+  "lh": 438,
+  "s": "/art/crate/sword-s.webp",
+  "sw": 129,
+  "sh": 237
+ },
+ "shield": {
+  "set": 2,
+  "l": "/art/crate/shield-l.webp",
+  "lw": 321,
+  "lh": 327,
+  "s": "/art/crate/shield-s.webp",
+  "sw": 174,
+  "sh": 177
+ },
+ "map": {
+  "set": 2,
+  "l": "/art/crate/map-l.webp",
+  "lw": 403,
+  "lh": 336,
+  "s": "/art/crate/map-s.webp",
+  "sw": 217,
+  "sh": 181
+ },
+ "owl": {
+  "set": 2,
+  "l": "/art/crate/owl-l.webp",
+  "lw": 329,
+  "lh": 409,
+  "s": "/art/crate/owl-s.webp",
+  "sw": 178,
+  "sh": 221
+ },
+ "post": {
+  "set": 2,
+  "l": "/art/crate/post-l.webp",
+  "lw": 403,
+  "lh": 430,
+  "s": "/art/crate/post-s.webp",
+  "sw": 217,
+  "sh": 232
+ },
+ "chest": {
+  "set": 2,
+  "l": "/art/crate/chest-l.webp",
+  "lw": 437,
+  "lh": 396,
+  "s": "/art/crate/chest-s.webp",
+  "sw": 236,
+  "sh": 214
+ },
+ "fox": {
+  "set": 2,
+  "l": "/art/crate/fox-l.webp",
+  "lw": 431,
+  "lh": 471,
+  "s": "/art/crate/fox-s.webp",
+  "sw": 232,
+  "sh": 254
+ },
+ "toy": {
+  "set": 2,
+  "l": "/art/crate/toy-l.webp",
+  "lw": 377,
+  "lh": 420,
+  "s": "/art/crate/toy-s.webp",
+  "sw": 204,
+  "sh": 227
+ },
+ "watch": {
+  "set": 2,
+  "l": "/art/crate/watch-l.webp",
+  "lw": 459,
+  "lh": 430,
+  "s": "/art/crate/watch-s.webp",
+  "sw": 248,
+  "sh": 232
+ },
+ "lever2": {
+  "set": 2,
+  "l": "/art/crate/lever2-l.webp",
+  "lw": 544,
+  "lh": 400,
+  "s": "/art/crate/lever2-s.webp",
+  "sw": 294,
+  "sh": 216
+ },
+ "net": {
+  "set": 2,
+  "l": "/art/crate/net-l.webp",
+  "lw": 499,
+  "lh": 419,
+  "s": "/art/crate/net-s.webp",
+  "sw": 269,
+  "sh": 226
+ },
+ "bug": {
+  "set": 2,
+  "l": "/art/crate/bug-l.webp",
+  "lw": 465,
+  "lh": 390,
+  "s": "/art/crate/bug-s.webp",
+  "sw": 252,
+  "sh": 211
+ },
+ "jar": {
+  "set": 2,
+  "l": "/art/crate/jar-l.webp",
+  "lw": 337,
+  "lh": 420,
+  "s": "/art/crate/jar-s.webp",
+  "sw": 182,
+  "sh": 227
+ },
+ "ship": {
+  "set": 2,
+  "l": "/art/crate/ship-l.webp",
+  "lw": 1605,
+  "lh": 800,
+  "s": "/art/crate/ship-s.webp",
+  "sw": 867,
+  "sh": 432
+ },
+ "waveA": {
+  "set": 2,
+  "l": "/art/crate/waveA-l.webp",
+  "lw": 1618,
+  "lh": 300,
+  "s": "/art/crate/waveA-s.webp",
+  "sw": 971,
+  "sh": 180
+ },
+ "waveB": {
+  "set": 2,
+  "l": "/art/crate/waveB-l.webp",
+  "lw": 1612,
+  "lh": 110,
+  "s": "/art/crate/waveB-s.webp",
+  "sw": 967,
+  "sh": 66
+ },
+ "hook": {
+  "set": 2,
+  "l": "/art/crate/hook-l.webp",
+  "lw": 169,
+  "lh": 380,
+  "s": "/art/crate/hook-s.webp",
+  "sw": 91,
+  "sh": 205
+ },
+ "gull": {
+  "set": 2,
+  "l": "/art/crate/gull-l.webp",
+  "lw": 514,
+  "lh": 287,
+  "s": "/art/crate/gull-s.webp",
+  "sw": 278,
+  "sh": 155
+ },
+ "buoy": {
+  "set": 2,
+  "l": "/art/crate/buoy-l.webp",
+  "lw": 301,
+  "lh": 290,
+  "s": "/art/crate/buoy-s.webp",
+  "sw": 163,
+  "sh": 157
+ },
+ "bottle": {
+  "set": 2,
+  "l": "/art/crate/bottle-l.webp",
+  "lw": 323,
+  "lh": 320,
+  "s": "/art/crate/bottle-s.webp",
+  "sw": 175,
+  "sh": 173
+ },
+ "desk": {
+  "set": 2,
+  "l": "/art/crate/desk-l.webp",
+  "lw": 805,
+  "lh": 908,
+  "s": "/art/crate/desk-s.webp",
+  "sw": 434,
+  "sh": 490
+ },
+ "lock": {
+  "set": 2,
+  "l": "/art/crate/lock-l.webp",
+  "lw": 341,
+  "lh": 440,
+  "s": "/art/crate/lock-s.webp",
+  "sw": 184,
+  "sh": 238
+ },
+ "tokens": {
+  "set": 2,
+  "l": "/art/crate/tokens-l.webp",
+  "lw": 358,
+  "lh": 454,
+  "s": "/art/crate/tokens-s.webp",
+  "sw": 193,
+  "sh": 245
+ },
+ "house": {
+  "set": 2,
+  "l": "/art/crate/house-l.webp",
+  "lw": 594,
+  "lh": 415,
+  "s": "/art/crate/house-s.webp",
+  "sw": 321,
+  "sh": 224
+ }
+}
