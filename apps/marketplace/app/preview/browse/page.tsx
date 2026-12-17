@@ -21,7 +21,7 @@ export default function PreviewBrowse() {
           <span className="stamp now">Samples</span>
           <h2>Every game on this shelf is a sample</h2>
           <p>They show how the store will read once real games pass certification. There are no prices, ratings or play counts here, because none exist yet.</p>
-          <Link prefetch={false}className="primary as-btn" href="/" data-turn="stage">
+          <Link className="primary as-btn" href="/" data-turn="stage">
             Make the first real one <Icon name="right" />
           </Link>
         </div>

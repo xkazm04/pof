@@ -24,11 +24,11 @@ export function Masthead({ stage, home }: { stage: Stage; home: boolean }) {
       </a>
       <header>
         <div className="mast">
-          <Link prefetch={false}className="brand as-btn" href={first.href} aria-label="Poof home" data-turn={home ? 'ink' : 'back'}>
+          <Link className="brand as-btn" href={first.href} aria-label="Poof home" data-turn={home ? 'ink' : 'back'}>
             <img src="/art/poof.svg" alt="Poof!" />
           </Link>
           <nav aria-label="Main">
-            <Link prefetch={false}className="selected as-btn" href={first.href} aria-current="page" data-turn={home ? 'ink' : 'back'}>
+            <Link className="selected as-btn" href={first.href} aria-current="page" data-turn={home ? 'ink' : 'back'}>
               {first.label}
             </Link>
             <a className="as-btn" href="/what-poof-does/">
@@ -43,7 +43,7 @@ export function Masthead({ stage, home }: { stage: Stage; home: boolean }) {
               Start with an agent <Icon name="right" size={20} />
             </button>
           ) : (
-            <Link prefetch={false}className="nav-cta as-btn" href="/" data-turn="stage">
+            <Link className="nav-cta as-btn" href="/" data-turn="stage">
               Make a game <Icon name="right" size={20} />
             </Link>
           )}

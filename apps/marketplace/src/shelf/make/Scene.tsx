@@ -32,14 +32,14 @@ export function Scene({ index, framework, genre: g, position, next }: { index: 0
   return (
     <>
       <div className="pagebar">
-        <Link prefetch={false}className="backlink as-btn" href={spread} data-turn="back" data-up data-replace data-return data-carry={`up-spread:${g.id}`}>
+        <Link className="backlink as-btn" href={spread} data-turn="back" data-up data-replace data-return data-carry={`up-spread:${g.id}`}>
           <Icon name="left" />
           All {framework.name.toLowerCase()} genres
         </Link>
         <span className="eyebrow where">
           {framework.name} / {g.name}
         </span>
-        <Link prefetch={false}className="backlink as-btn" href={`${spread}${next.id}/`} data-turn="slide" data-replace>
+        <Link className="backlink as-btn" href={`${spread}${next.id}/`} data-turn="slide" data-replace>
           Next: {next.name} <Icon name="right" />
         </Link>
       </div>

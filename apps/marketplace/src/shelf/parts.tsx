@@ -114,7 +114,7 @@ export function Duo({ panels, hrefs, onPick }: { panels: readonly [DuoPanel, Duo
         const label = `${p.name} · ${p.line}`;
         const cls = `panel p${i}`;
         return hrefs ? (
-          <Link prefetch={false}key={p.name} className={`${cls} as-btn`} href={hrefs[i] ?? '/'} aria-label={label} data-turn="ink" data-carry={`panel:${i}`}>
+          <Link key={p.name} className={`${cls} as-btn`} href={hrefs[i] ?? '/'} aria-label={label} data-turn="ink" data-carry={`panel:${i}`}>
             {inner}
           </Link>
         ) : (

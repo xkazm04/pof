@@ -4,6 +4,7 @@
 // two pages (a cover panel into the collage, a collage panel into the scene, and home again) is named
 // `ink` on both sides.
 import { clearNames, pageTurn, stageBurst, type TurnKind } from './pageTurn';
+import { hideWaitCue, showWaitCue, WAIT_CUE_MS } from './waitCue';
 
 export interface Router {
   push(href: string, options?: { scroll?: boolean }): void;
@@ -37,15 +38,24 @@ export function routeCommitted(path: string): void {
   }
 }
 
-function waitFor(path: string): Promise<void> {
+/** Resolves when `path` has committed, or after COMMIT_WAIT_MS. `slow` fires if it has not committed within WAIT_CUE_MS. */
+function waitFor(path: string, slow: () => void): Promise<void> {
   pending?.resolve();
   return new Promise<void>((resolve) => {
-    const entry = { path: norm(path), resolve };
+    let slowTimer = 0;
+    const done = () => {
+      window.clearTimeout(slowTimer);
+      resolve();
+    };
+    const entry = { path: norm(path), resolve: done };
     pending = entry;
+    slowTimer = window.setTimeout(() => {
+      if (pending === entry) slow();
+    }, WAIT_CUE_MS);
     window.setTimeout(() => {
       if (pending === entry) {
         pending = null;
-        resolve();
+        done();
       }
     }, COMMIT_WAIT_MS);
   });
@@ -71,14 +81,20 @@ export function go(router: Router, href: string, { kind = 'ink', replace = false
   clearNames();
   const from = carry?.from as HTMLElement | null | undefined;
   if (from) from.style.viewTransitionName = 'ink';
-  pageTurn(
+  // A turn that has not committed after WAIT_CUE_MS stops holding the frozen old page: the transition is
+  // skipped so the live page and a small waiting cue show, and the page lands (without the ink) when it arrives.
+  const turn: ViewTransition | null = pageTurn(
     async () => {
       if (from) from.style.removeProperty('view-transition-name');
-      const committed = waitFor(target);
+      const committed = waitFor(target, () => {
+        turn?.skipTransition();
+        showWaitCue();
+      });
       if (back) window.history.back();
       else if (replace) router.replace(href);
       else router.push(href);
       await committed;
+      if (!pending) hideWaitCue();
       if (!back) window.scrollTo(0, 0);
       focusMain();
       const landed = carry?.to() as HTMLElement | null | undefined;

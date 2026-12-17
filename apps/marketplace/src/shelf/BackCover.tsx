@@ -12,7 +12,7 @@ export function BackCover({ stage }: { stage: Stage }) {
         <img className="bc-mark" src="/art/poof.svg" alt="Poof!" />
         <p className="bc-line">Make the game you would want to play.</p>
         <div className="bc-links">
-          <Link prefetch={false}className="as-btn" href="/" data-turn={stage === 'A' ? 'ink' : 'stage'}>
+          <Link className="as-btn" href="/" data-turn={stage === 'A' ? 'ink' : 'stage'}>
             Make a game
           </Link>
           <a className="as-btn" href="/what-poof-does/">

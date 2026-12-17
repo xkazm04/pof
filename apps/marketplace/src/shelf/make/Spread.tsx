@@ -35,12 +35,12 @@ export function Spread({ index, framework, other, genres }: { index: 0 | 1; fram
   return (
     <>
       <div className="pagebar">
-        <Link prefetch={false} className="backlink as-btn" href="/" data-turn="back" data-up data-return data-carry={`up-home:${index}`}>
+        <Link className="backlink as-btn" href="/" data-turn="back" data-up data-return data-carry={`up-home:${index}`}>
           <Icon name="left" />
           Both frameworks
         </Link>
         <span className="eyebrow where">{framework.name} · Pick a starting point</span>
-        <Link prefetch={false} className="secondary switch as-btn" href={`/make/${other.id}/`} data-turn="slide" data-replace>
+        <Link className="secondary switch as-btn" href={`/make/${other.id}/`} data-turn="slide" data-replace>
           <Icon name="shuffle" />
           {other.name}
         </Link>
@@ -48,7 +48,6 @@ export function Spread({ index, framework, other, genres }: { index: 0 | 1; fram
       <div className={`spread tone${index}`}>
         {genres.map((g, k) => (
           <Link
-            prefetch={false}
             key={g.id}
             className="genre as-btn"
             href={`/make/${framework.id}/${g.id}/`}

@@ -142,10 +142,10 @@ export function ShelfRuntime({ stage, view, catalog, games = [], real, agentSour
     return () => window.removeEventListener('click', onClick, true);
   }, [agentSource, open, router, stage]);
 
-  // No prefetching (every shelf <Link> says prefetch={false}): on a static host Next 16.5's segment
-  // prefetch asks for dotted payload names (`__next.make.$d$framework.__PAGE__.txt`) while the export
-  // writes them in nested folders, so each prefetch 404s; `kind: 'full'` asks for `/route/?_rsc=` and gets
-  // HTML. A navigation's own request (`index.txt`) is served, so pages load on the click instead.
+  // Prefetching is on (the default of every shelf <Link>): the export's payload files are copied to the dotted names
+  // the client router asks for by scripts/flatten-segments.mjs, which `npm run build` runs after `next build`.
+  // Without that step each prefetch is a 404 on a static host. A page turn that has not committed within
+  // WAIT_CUE_MS shows a small waiting cue (./waitCue) instead of holding the frozen old page.
 
   // Keys outside a window (prototype `keys`).
   useEffect(() => {

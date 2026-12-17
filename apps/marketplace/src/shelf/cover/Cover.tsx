@@ -54,7 +54,7 @@ export function Cover({ frameworks, panels }: { frameworks: readonly [ShelfFrame
                   {m.label} <Icon name="right" size={16} />
                 </button>
               ) : m.to === 'genres' ? (
-                <Link prefetch={false}className="text-link as-btn" href={hrefs[0]} data-turn="ink">
+                <Link className="text-link as-btn" href={hrefs[0]} data-turn="ink">
                   {m.label} <Icon name="right" size={16} />
                 </Link>
               ) : (
