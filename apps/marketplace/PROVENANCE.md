@@ -101,3 +101,10 @@ downsizing art is a change to the drawings and is left to `/perfect`.
   - The prototype's setup dialog is replaced by the shelf's `AgentDialog`; its Setup choice no longer reaches the
     prompt.
   - "Desktop version" links to `/what-poof-does/?stay=1`.
+- **/perfect round 1 on the Crate** (2026-12-17, deliberate departures from the prototype, all measured): the
+  frame loop rests after 2.4 s idle and the context asks `powerPreference:'default'`; drawings stream by chapter
+  (`artPlan.ts`) and decode via `createImageBitmap`; fidelity tiers from measured frame time (`fidelity.ts`,
+  replacing the prototype's continuous quality scaler); one WebGL2 context instead of three; caption floors 14/13 px
+  at laptop sizes; a paper halo on the development title (desktop only); the load flash removed (a balloon's
+  opacity transition now waits for its visibility); Start names example agents and Pricing says "free, your own
+  AI subscription or key". See `docs/architecture/marketplace.md` § The Crate's resource budget.

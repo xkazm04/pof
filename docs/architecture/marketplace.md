@@ -192,6 +192,33 @@ which keeps a narrow screen on the Crate (a missing WebGL2 still redirects). Mea
 Crate first load 7.68 MB at 1920/1366 (prototype 9.48 MB), 16.7 ms median frame; Ink first-screen
 images 469 KB at 390x844 (prototype 1.83 MB); shelf image bytes equal to the prototype per route.
 
+### The Crate's resource budget (/perfect round 1, 2026-12-17)
+
+- **Rest when idle** (`story.ts` `loop()`, `REST_AFTER` = 2.4 s): once every glide has landed and nobody has
+  scrolled, pointed or pressed a key for 2.4 s, the ambient motion holds its phase and the frame loop stops;
+  any input, resize, pick or visibility change wakes it and the ambient clock continues without a jump. The
+  WebGL2 context asks `powerPreference: 'default'`. Measured: 0 frames in a 5 s idle window (was 302).
+- **Art by chapter** (`artPlan.ts`): each of the 102 drawings is listed under the chapter that first shows it
+  (a test checks the table against `pose()`); chapter 1 loads at boot, the next chapter streams ahead of the
+  reader, a keyboard jump fetches its own; decoding goes through `createImageBitmap`; a frame whose drawing has
+  not arrived is held rather than drawn with a hole. The small art set is used only when the picture's long side
+  is at most `SMALL_ART_MAX_PX` (900) device pixels: at 1366x768 the small set's hatching is visibly soft.
+  `?art=l|s` forces a set. Measured: 5.12 MB before the first scroll at 1920 and 1366 (was 7.68 MB).
+- **Fidelity tiers** (`fidelity.ts`): one ordinal tier 0/1/2 and one budget table (render scale and pixel cap,
+  plan pixels-per-unit, background shader detail, ambient motion, warm-up frames). The tier comes only from
+  measured frame time: it drops after a short window with median over 22 ms and climbs back after a long run at
+  the screen rate (twice as long after a failed climb); frames right after a texture upload do not count.
+  `?tier=0|1|2` pins a tier. The inline device-split probe creates the one WebGL2 context the engine then
+  reuses (was three contexts).
+- **Reading floors**: bullets and body at least 14 px and labels, status marks and the rail at least 13 px at
+  1280x800 and 1366x768 (`test/crate-copy-floors.test.ts`). The "A hard choice" title carries a paper halo over
+  the rope, only where the title sits over the picture (not on tall/phone layouts).
+- **Words for a first-time reader**: the Start chapter names example agents (Claude Code, OpenAI Codex) and the
+  Pricing chapter says plainly that Poof is free and runs on the reader's own AI subscription or key; the
+  decision techniques are never named and "modules" stays the owner's word (`test/crate-copy-words.test.ts`).
+- Owed to a real device: GPU memory of the tier-0 plan texture, battery and thermals, the governor's choice on
+  a weak laptop, chapter streaming on mobile data, DPR 2+ screens.
+
 ## Provenance
 
 - Shelf: `.contest/work/poof-shelf`, the fused and polished shelf built from the
