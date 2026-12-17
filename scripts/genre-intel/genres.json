@@ -1,0 +1,12 @@
+[
+ {"id":"mm-dnd-rpg","name":"Might & Magic style party dungeon RPG (D&D rules)","queries":["dungeon crawler","party rpg","dnd rpg game","d&d game","might and magic"]},
+ {"id":"decision-hero-story","name":"Dispatch-style decision hero story game","queries":["narrative game choices","interactive story game","visual novel","branching narrative","superhero game"]},
+ {"id":"browser-strategy","name":"Travian-like browser strategy game","queries":["travian","browser strategy game","empire builder game","ogame","village building game"]},
+ {"id":"browser-arpg","name":"Diablo-like browser action RPG","queries":["diablo","arpg","hack and slash","loot game","roguelike rpg browser"]},
+ {"id":"hex-tbs","name":"Heroes of Might and Magic 3 style turn-based strategy","queries":["heroes of might and magic","turn based strategy","hex strategy game","homm","4x game"]},
+ {"id":"mech-shooter","name":"Mech action combat shooter","queries":["mech game","mecha","armored core","giant robot game","mech shooter"]},
+ {"id":"jrpg","name":"jRPG","queries":["jrpg","turn based rpg","final fantasy","rpg battle system","rpg game"]},
+ {"id":"crpg-fallout","name":"cRPG / Fallout style","queries":["fallout","crpg","isometric rpg","post apocalyptic rpg","wasteland rpg"]},
+ {"id":"wasteland-racing","name":"Mad Max style vehicular racing/combat","queries":["mad max","racing game","car combat","vehicular combat","wasteland game"]},
+ {"id":"battle-chess","name":"Battle chess","queries":["battle chess","chess game","chess rpg","chess roguelike","chess variant"]}
+]
