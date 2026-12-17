@@ -28,10 +28,15 @@ const freezeAt = deadline - FREEZE_MIN * 60_000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clock = (t) => new Date(t).toTimeString().slice(0, 5);
 const left = () => Math.max(0, Math.round((deadline - Date.now()) / 60_000));
-const runDir = path.join(root, 'run');
+// --tag keeps each run's logs apart (run/<tag>/); --resume <status.json> continues the lanes' earlier Codex sessions;
+// --brief <json> maps lane id -> the first instruction of this run (replaces the build-from-scratch prompt).
+const tag = opt('tag');
+const runDir = tag ? path.join(root, 'run', tag) : path.join(root, 'run');
 fs.mkdirSync(runDir, { recursive: true });
+const previous = opt('resume') ? JSON.parse(fs.readFileSync(opt('resume'), 'utf8')).lanes : {};
+const brief = opt('brief') ? JSON.parse(fs.readFileSync(opt('brief'), 'utf8')) : {};
 
-const status = { startedAt: new Date(start).toISOString(), deadline: new Date(deadline).toISOString(), meterStart: null, meter: null, meterStopped: false, lanes: {} };
+const status = { startedAt: new Date(start).toISOString(), deadline: new Date(deadline).toISOString(), meterStart: null, meter: null, meterStopped: false, limitHit: false, lanes: {} };
 const save = () => fs.writeFileSync(path.join(runDir, 'status.json'), JSON.stringify(status, null, 1));
 const log = (m) => { const l = `${clock(Date.now())} ${m}`; console.log(l); fs.appendFileSync(path.join(runDir, 'run.log'), `${l}\n`); };
 
@@ -92,6 +97,12 @@ const freezePrompt = (l, why) => `FREEZE. ${why} You have about ${Math.max(8, Ma
 3. Put your 4 to 6 best frames, taken from real play, in report/ as PNG (1920x1080) and force-add them. Update ASSETS.md (every source and licence) and STATE.md. Stop your server. Commit.
 4. Answer with the JSON report. Be strict and honest: matchScore is 0 to 100 for how close the running game is to TARGET.png; bestShots are paths relative to the game folder; overnightPlan is your ranked list of what another 8 hours should do, most valuable first, each item concrete; biggestBet is the one change that would lift this game most. Anything you did not check yourself goes in notVerified.`;
 
+const briefPrompt = (text) => `NEW SESSION OF WORK. Time now ${clock(Date.now())}; this run ends at ${clock(deadline)}. The weekly usage limit may stop you at any moment without warning, so commit every working step.
+
+${text}
+
+Re-read STATE.md, capture fresh frames, then start with the most valuable item. Keep STATE.md current and use the whole window.`;
+
 const killTree = (pid) => spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true });
 const active = new Map();
 
@@ -133,23 +144,27 @@ function turn(l, st, prompt, { freeze = false } = {}) {
 
 async function lane(l, i) {
   fs.mkdirSync(path.join(runDir, l.id), { recursive: true });
-  const st = status.lanes[l.id] = { slug: l.slug, port: l.port, thread: null, turns: 0, phase: 'starting', failures: 0 };
+  const st = status.lanes[l.id] = { slug: l.slug, port: l.port, thread: previous[l.id]?.thread ?? null, turns: 0, phase: 'starting', failures: 0 };
+  let briefed = !brief[l.id];
   await sleep(i * 8000);
   let round = 0;
-  while (Date.now() < freezeAt - 60_000 && !status.meterStopped) {
+  while (Date.now() < freezeAt - 60_000 && !status.meterStopped && !status.limitHit) {
     const noteFile = path.join(runDir, l.id, 'director.md');
     const note = round > 0 && fs.existsSync(noteFile) ? fs.readFileSync(noteFile, 'utf8').trim() : '';
     if (note) fs.renameSync(noteFile, path.join(runDir, l.id, `director-sent-${round}.md`));
     st.phase = st.thread ? `round ${round}` : 'first build'; save();
-    const r = await turn(l, st, st.thread ? nextPrompt(l, Math.max(1, round), note) : firstPrompt(l));
+    const prompt = !briefed ? briefPrompt(brief[l.id]) : st.thread ? nextPrompt(l, Math.max(1, round), note) : firstPrompt(l);
+    briefed = true;
+    const r = await turn(l, st, prompt);
     log(`${l.id}: ${st.phase} ended (code ${r.code}${r.killed ? ', stopped by the clock or meter' : ''}) after ${Math.round(r.seconds / 60)} min`);
     if (r.killed) break;
     if (r.code !== 0 || r.seconds < 45) {
       st.failures++; st.lastError = r.tail.replace(/\s+/g, ' ').slice(-400); save();
-      if (/hit your usage limit|usage_limit_reached|usage limit reached/i.test(r.tail)) { log(`${l.id}: usage limit reported`); status.meterStopped = true; break; }
+      if (/hit your usage limit|usage_limit_reached|usage limit reached/i.test(r.tail)) { log(`${l.id}: usage limit reported - lanes stop as their turns end; work is in each game's git history`); status.limitHit = true; break; }
       await sleep(Math.min(300_000, 20_000 * st.failures));
     } else { st.failures = 0; round++; }
   }
+  if (status.limitHit) { st.phase = 'stopped by the usage limit'; save(); return; }
   st.phase = 'freeze'; save();
   const why = status.meterStopped ? 'The weekly usage guard was reached, so the run ends early.' : 'The time window is closing.';
   for (let k = 0; k < 2 && st.thread && Date.now() < deadline + 5 * 60_000; k++) {

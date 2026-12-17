@@ -62,7 +62,9 @@ function drawOnce(item) {
   const refs = (item.refs || []).map((r) => path.resolve(r));
   const missing = refs.filter((r) => !fs.existsSync(r));
   if (missing.length) return Promise.resolve({ ok: false, why: `missing ref ${missing.join(', ')}` });
-  const full = `${PREFIX} ${item.prompt} After generating, copy the image file into the current working directory as ${name}.png and print its pixel size. Do nothing else.`;
+  // item.aspect 'portrait' asks for a tall 2:3 frame (posters); the default stays wide 16:9.
+  const prefix = item.aspect === 'portrait' ? PREFIX.replace('wide 16:9 landscape (the widest landscape size you have)', 'tall 2:3 portrait (the tallest portrait size you have)') : PREFIX;
+  const full = `${prefix} ${item.prompt} After generating, copy the image file into the current working directory as ${name}.png and print its pixel size. Do nothing else.`;
   const logFile = path.join(out, `${name}.log`);
   const log = fs.openSync(logFile, 'w');
   const argv = ['exec', '--skip-git-repo-check', '-s', 'workspace-write', '-C', `"${out}"`, ...refs.flatMap((r) => ['-i', `"${r}"`]), '--', '-'];
