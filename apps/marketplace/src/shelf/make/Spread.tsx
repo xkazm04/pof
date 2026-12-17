@@ -2,6 +2,7 @@
 // The genre spread of one framework (prototype genres.js `spread`): eight panels around a black narrator.
 import Link from 'next/link';
 import { FRAMEWORK_COPY } from '@m/content/frameworks';
+import { artSizes } from '@m/data/load';
 import { pad } from '../format';
 import { Icon } from '../icons';
 import { cssVars } from '../parts';
@@ -9,6 +10,26 @@ import type { ShelfFramework, ShelfGenre } from '../types';
 import { Narrator } from './Narrator';
 
 const AREAS = 'abcdefgh';
+
+// Tile width as a share of the viewport on a wide screen, per grid area (the 12-column spread: three tile widths),
+// times the art's 1.14 zoom. A phone shows two columns (about half the width, 1.08 zoom). The 420 px copy serves the
+// narrow tiles and phones; the 800 px copy the wide ones and high-density screens.
+const WIDE_VW: Readonly<Record<string, number>> = { a: 35, b: 26, c: 44, d: 26, e: 35, f: 44, g: 26, h: 35 };
+// The first row or two are in the first screen on a phone; the rest start below it and load as the reader nears them.
+const EAGER_TILES = 4;
+
+function tileArt(img: string, area: string) {
+  const sizes = artSizes.genres[img];
+  if (!sizes?.xs || !sizes.s) throw new Error(`no genre art ${img}`);
+  const url = (suffix: string) => `${artSizes.base.genres}${img}${suffix}.webp`;
+  return {
+    src: url('-s'),
+    srcSet: `${url('-xs')} ${sizes.xs.w}w, ${url('-s')} ${sizes.s.w}w`,
+    sizes: `(min-width:761px) ${WIDE_VW[area] ?? 44}vw, 50vw`,
+    width: sizes.s.w,
+    height: sizes.s.h,
+  };
+}
 
 export function Spread({ index, framework, other, genres }: { index: 0 | 1; framework: ShelfFramework; other: ShelfFramework; genres: readonly ShelfGenre[] }) {
   return (
@@ -38,7 +59,7 @@ export function Spread({ index, framework, other, genres }: { index: 0 | 1; fram
             data-carry="genre"
           >
             <span className="in">
-              <img src={`/art/shelf/genres/${g.img}-s.webp`} alt="" />
+              <img {...tileArt(g.img, AREAS[k] ?? 'a')} alt="" loading={k < EAGER_TILES ? 'eager' : 'lazy'} decoding="async" />
             </span>
             <span className="comic-label">
               <b>{pad(k + 1)}</b>
