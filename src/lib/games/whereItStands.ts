@@ -52,10 +52,13 @@ async function mainOf(game: GameDef, deps: WhereDeps, problems: string[]): Promi
   const env = deps.env ?? process.env;
   const root = gameRootFor(game.id, { env, ...(deps.repoRoot ? { repoRoot: deps.repoRoot } : {}) });
   if (!root) { problems.push(noGameRootReason(game.id, env)); return undefined; }
-  const r = await (deps.git ?? defaultGit)(root, ['log', '-1', '--format=%h%x09%s%x09%cI', 'main']);
-  if (!r.ok) { problems.push(`git log main in ${root} failed: ${r.reason}`); return undefined; }
+  // A built-in game's repo is known to keep `main`; a registered game's repo may call its branch anything (master,
+  // trunk...), so it reads the checked-out HEAD instead of failing on every page with "ambiguous argument 'main'".
+  const ref = isBuiltInGameId(game.id) ? 'main' : 'HEAD';
+  const r = await (deps.git ?? defaultGit)(root, ['log', '-1', '--format=%h%x09%s%x09%cI', ref]);
+  if (!r.ok) { problems.push(`git log ${ref} in ${root} failed: ${r.reason}`); return undefined; }
   const [sha, subject, at] = r.out.trim().split('\t');
-  if (!sha || !at) { problems.push(`git log main in ${root} printed nothing usable`); return undefined; }
+  if (!sha || !at) { problems.push(`git log ${ref} in ${root} printed nothing usable`); return undefined; }
   return { sha, subject: subject ?? '', at };
 }
 
