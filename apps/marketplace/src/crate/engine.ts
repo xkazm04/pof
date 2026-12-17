@@ -236,7 +236,7 @@ export class Stage {
   px = 1;
 
   constructor(canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance' });
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'default' });
     if (!gl) throw new Error('no webgl2');
     this.gl = gl;
     this.canvas = canvas;

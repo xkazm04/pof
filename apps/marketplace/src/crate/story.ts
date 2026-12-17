@@ -159,42 +159,63 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
   /* with motion off, the scroll turns pages: every stop gets the same stretch */
   const toT = (f: number) => (S.calm ? STOPS[Math.min(STOPS.length - 1, Math.floor(f * STOPS.length))] : f * END);
   const toF = (T: number) => { if (!S.calm) return T / END; let i = 0; STOPS.forEach((v, k) => { if (Math.abs(v - T) < Math.abs(STOPS[i] - T)) i = k; }); return i === 0 ? 0 : i === STOPS.length - 1 ? 1 : (i + .5) / STOPS.length; };
-  const read = () => { S.target = toT(cl(scrollY / track())); dirty = true; };
+  const read = () => { S.target = toT(cl(scrollY / track())); dirty = true; poke(); };
   function size() {
     cw = canvas.clientWidth; ch = canvas.clientHeight; const full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(6.2e6 / (cw * ch))), dpr = full * (sharp ? 1 : quality);
     const w = Math.max(2, Math.round(cw * dpr)), h = Math.max(2, Math.round(ch * dpr)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     S.tall = cw / ch < .85; root.classList.toggle('tall', S.tall); root.classList.toggle('snug', S.tall && innerHeight < 740); root.classList.toggle('short', !S.tall && innerHeight < 560); if (S.tall) measure(innerHeight, ch); S.ppx = dpr * cl(Math.min(cw, ch * 1.4) / 1250, .62, 2); pins.forEach((e) => (e.on = undefined)); dirty = true;
   }
   const ease = (o: Record<string, number>, k: string, g: number, rate: number, dt: number) => { const c = o[k] || 0; if (c === g) return; o[k] = S.calm ? g : Math.abs(g - c) < .01 ? g : c + (g - c) * (1 - Math.exp(-dt * rate)); dirty = true; };
+  /* The picture rests when nothing is changing: after REST_AFTER seconds without input, once every glide has landed,
+     the ambient motion (wings, notes, circling cut-outs) holds its last phase and the frame loop stops. Any input
+     wakes it, and the ambient clock (S.time) carries on from where it stopped, so nothing jumps. */
+  const REST_AFTER = 2.4;
+  let idle = 0, started = false, stepping = false;
+  function poke() {
+    idle = 0;
+    if (started && !stepping && !raf && !dead) { last = performance.now(); raf = requestAnimationFrame(loop); }
+  }
   function loop(now: number) {
+    raf = 0;
     if (dead) return;
-    raf = requestAnimationFrame(loop);
+    const dt0 = Math.min(.05, Math.max(0, now - last) / 1000);
+    if (document.hidden) { last = now; return; } /* no frames while hidden; visibilitychange wakes it */
+    stepping = true; let busy: boolean; try { busy = step(now); } finally { stepping = false; }
+    idle += dt0;
+    if (busy || idle < REST_AFTER) raf = requestAnimationFrame(loop);
+  }
+  /** One frame of the story; returns true while something is still changing (a glide, an intro, a pick, loading). */
+  function step(now: number): boolean {
+    let busy = !S.full;
     const raw = now - last; last = now; const dt = Math.min(.05, raw / 1000);
-    if (document.hidden) return;
     const goal = S.target;
+    if (S.T !== goal) busy = true;
     if (S.calm) { if (S.T !== goal) { S.T = goal; dirty = true; } } else { const d = goal - S.T; S.T = Math.abs(d) < .006 ? goal : S.T + d * (1 - Math.exp(-dt * (S.touch ? 15 : 8))); }
-    if (S.introOn) { S.intro += dt; if (S.calm || S.target > 1.2 || S.intro > 2.6) { S.intro = 9; S.introOn = false; } }
+    if (S.introOn) { busy = true; S.intro += dt; if (S.calm || S.target > 1.2 || S.intro > 2.6) { S.intro = 9; S.introOn = false; } }
     S.time += dt; S.beat = tune.playing ? (S.beat || 0) + dt : 0; if (tune.playing && (S.T < 106 || S.T > 125)) tune.stop();
-    for (const k of Object.keys(S.sw) as PickKind[]) S.sw[k].forEach((v, i) => { const g = i === S.sel[k] ? 1 : 0; if (v !== g) { S.sw[k][i] = S.calm ? g : cl(v + Math.sign(g - v) * dt * 2.4); dirty = true; } });
-    for (const p of PANELS) ease(S.hov, p.id, p.id === S.hovId ? 1 : 0, 12, dt);
-    { const g = S.hxT === null ? (S.sel.hero - 1) * .61 : S.hxT; S.hx = S.calm ? g : S.hx + (g - S.hx) * (1 - Math.exp(-dt * 10)); if (S.tap < 1) { S.tap = Math.min(1, S.tap + dt * 2.6); dirty = true; } }
-    if (S.hop < 1) { S.hop = Math.min(1, S.hop + dt * 1.7); dirty = true; }
-    S.px += ((S.calm ? 0 : S.mx) - S.px) * .06; S.py += ((S.calm ? 0 : S.my) - S.py) * .06;
-    if (S.calm && !dirty) return;
+    if (tune.playing) busy = true;
+    for (const k of Object.keys(S.sw) as PickKind[]) S.sw[k].forEach((v, i) => { const g = i === S.sel[k] ? 1 : 0; if (v !== g) { S.sw[k][i] = S.calm ? g : cl(v + Math.sign(g - v) * dt * 2.4); dirty = true; busy = true; } });
+    for (const p of PANELS) { const c = S.hov[p.id] || 0; ease(S.hov, p.id, p.id === S.hovId ? 1 : 0, 12, dt); if (c !== (S.hov[p.id] || 0)) busy = true; }
+    { const g = S.hxT === null ? (S.sel.hero - 1) * .61 : S.hxT; const hx = S.hx; S.hx = S.calm || Math.abs(g - hx) < .0005 ? g : hx + (g - hx) * (1 - Math.exp(-dt * 10)); if (S.hx !== hx) busy = true; if (S.tap < 1) { S.tap = Math.min(1, S.tap + dt * 2.6); dirty = true; busy = true; } }
+    if (S.hop < 1) { S.hop = Math.min(1, S.hop + dt * 1.7); dirty = true; busy = true; }
+    { const gx = S.calm ? 0 : S.mx, gy = S.calm ? 0 : S.my; const px = S.px, py = S.py; S.px = Math.abs(gx - px) < .0005 ? gx : px + (gx - px) * .06; S.py = Math.abs(gy - py) < .0005 ? gy : py + (gy - py) * .06; if (S.px !== px || S.py !== py) busy = true; }
+    if (S.calm && !dirty) return busy;
     /* a weak machine moves in fewer pixels and, once the reader stops, gets one full-resolution print of the picture */
     if (quality < 1) {
       const moving = dirty || S.introOn || Math.abs(goal - S.T) > .02; restT = moving ? 0 : restT + dt;
       if (sharp && moving) { sharp = false; size(); }
-      if (sharp) return;
+      if (sharp) return busy;
+      busy = true;
       if (!moving && restT > .22) { sharp = true; size(); }
     }
     dirty = false;
     /* every scene is drawn once behind the current one, so nothing stutters the first time it appears */
-    if (S.full && !S.calm && warm.length) stage3d.draw(pose(warm.shift() ?? 0, 9, S.time, canvas.width / canvas.height));
+    if (S.full && !S.calm && warm.length) { busy = true; stage3d.draw(pose(warm.shift() ?? 0, 9, S.time, canvas.width / canvas.height)); }
     stage3d.draw(pose(S.T, S.intro, S.time, canvas.width / canvas.height));
     words(S.T); labels(S.T, cw, ch);
     /* keep it smooth on weak machines: fewer pixels, same picture */
     if (S.full && S.time > 1.2 && raw < 600 && !sharp) { slow = raw > 27 ? slow + 1 : Math.max(0, slow - .5); if (slow > 10 && quality > .42) { quality *= raw > 60 ? .6 : .78; slow = 0; size(); } }
+    return busy;
   }
 
   let tween = 0;
@@ -208,12 +229,12 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
   const stopTween = () => { tween++; };
 
   const motion = $<HTMLButtonElement>('#motion');
-  function setCalm(v: boolean) { const T = S.T; S.calm = v; root.classList.toggle('calm', v); if (motion) { motion.setAttribute('aria-pressed', String(!v)); const s = motion.querySelector('span'); if (s) s.textContent = v ? 'Motion off' : 'Motion on'; } caps.forEach((c) => { c.on = undefined; (c.at || []).forEach((e) => (e.v = undefined)); }); if (root.classList.contains('ready')) scrollTo(0, toF(T) * track()); read(); }
+  function setCalm(v: boolean) { poke(); const T = S.T; S.calm = v; root.classList.toggle('calm', v); if (motion) { motion.setAttribute('aria-pressed', String(!v)); const s = motion.querySelector('span'); if (s) s.textContent = v ? 'Motion off' : 'Motion on'; } caps.forEach((c) => { c.on = undefined; (c.at || []).forEach((e) => (e.v = undefined)); }); if (root.classList.contains('ready')) scrollTo(0, toF(T) * track()); read(); }
 
   const ANSWER: Record<PickKind, (i: number) => string> = { hero: (i) => `The ${HEROES[i]} is in. Look out for them in every chapter.`, art: (i) => `${['Codex', 'Higgsfield', 'Leonardo AI'][i]} stays. The others wait in the drawer.`, aud: (i) => `${['ElevenLabs', 'Codex'][i]} stays. Mix in the other any time.` };
   const picks = Object.fromEntries($$('.pick').map((p) => [p.dataset.kind || '', { b: $$('[role=radio]', p), a: $('.answer', p) }])) as Record<PickKind, { b: HTMLElement[]; a: HTMLElement | null }>;
   function choose(kind: PickKind, i: number, byHand: boolean) {
-    S.sel[kind] = i; S.picked[kind] = S.picked[kind] || byHand; dirty = true;
+    S.sel[kind] = i; S.picked[kind] = S.picked[kind] || byHand; dirty = true; poke();
     const pk = picks[kind]; if (!pk) return;
     pk.b.forEach((b, j) => { b.setAttribute('aria-checked', String(j === i)); b.tabIndex = j === i ? 0 : -1; });
     if (!byHand || !pk.a) return; const st = $('.st', pk.a); pk.a.textContent = ANSWER[kind](i); if (st) pk.a.prepend(st);
@@ -223,6 +244,8 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
   function listen() { const b = $<HTMLButtonElement>('#listen'); if (!b) return; const set = (v: boolean) => { b.setAttribute('aria-pressed', String(v)); b.textContent = v ? 'Stop the tune' : 'Play the tune'; }; tune.onstop = () => set(false); on(b, 'click', () => { if (tune.playing) tune.stop(); else { tune.play(S.sel.aud); set(true); } }); }
 
   function wire() {
+    ['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown', 'pointermove'].forEach((e) => on(window, e, poke, { passive: true }));
+    on(document, 'visibilitychange', () => { if (!document.hidden) poke(); });
     on(window, 'scroll', read, { passive: true }); on(window, 'resize', () => { size(); read(); });
     ['wheel', 'touchstart', 'keydown'].forEach((e) => on(window, e, stopTween, { passive: true }));
     on(window, 'touchstart', () => { S.touch = true; S.mx = S.my = 0; }, { passive: true });
@@ -258,7 +281,7 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
     on(canvas, 'webglcontextlost', (e: Event) => { e.preventDefault(); location.reload(); });
   }
 
-  const start = () => { choose('hero', 0, false); root.classList.add('ready'); last = performance.now(); raf = requestAnimationFrame(loop); };
+  const start = () => { choose('hero', 0, false); root.classList.add('ready'); started = true; last = performance.now(); raf = requestAnimationFrame(loop); };
   boot().then(() => { alive(); wire(); size(); read(); stage3d.draw(pose(0, 9, 0, 1.7)); S.T = S.target; start(); return rest(); })
     .catch((e: unknown) => {
       if (e === DEAD || dead) return;
