@@ -13,6 +13,7 @@ import { formatGotchas } from '@/lib/knowledge/ue-gotchas';
 import { formatBinaryContentTripwire } from '@/lib/knowledge/binary-content';
 import { formatKnownAssets } from '@/lib/knowledge/ue-known-assets';
 import { formatKnowledgeTips } from '@/lib/knowledge/knowledge-tips';
+import { formatGenrePlaybook } from '@/lib/knowledge/genre-playbook';
 import { getEngineFacts, DEFAULT_UE_VERSION, type EngineFacts } from '@/lib/engine-facts';
 
 export interface ProjectContext {
@@ -287,6 +288,8 @@ interface ContextHeaderOptions {
   includeBinaryTripwire?: boolean;
   /** Known-asset domains to inject (e.g. ['character','animation']). Empty/omitted → nothing injected. */
   knownAssetDomains?: string[];
+  /** Genre playbook id (e.g. 'browser-arpg', see docs/knowledge/genres) whose rules ride along. Omitted/unknown → nothing injected. */
+  genre?: string;
 }
 
 /**
@@ -343,6 +346,10 @@ function buildWebAppContextHeader(
     rules.push(...extraRules);
     header += '\n\n## Rules\n' + rules.map((r) => `- ${r}`).join('\n');
   }
+
+  // Browser/web games are 'nextjs'/'generic' projects: they take the genre playbook too.
+  const genreRules = formatGenrePlaybook(opts.genre);
+  if (genreRules) header += `\n\n${genreRules}`;
 
   return header;
 }
@@ -442,6 +449,10 @@ export function buildProjectContextHeader(
   // in context (scoped by promptKind, empty for `web`).
   const tips = formatKnowledgeTips(opts.module, promptKind);
   if (tips) header += `\n\n${tips}`;
+
+  // Genre playbook rules (mined from fresh GitHub game repos) — only when the caller names a genre.
+  const genreRules = formatGenrePlaybook(opts.genre);
+  if (genreRules) header += `\n\n${genreRules}`;
 
   return header;
 }
