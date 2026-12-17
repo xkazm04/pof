@@ -93,6 +93,9 @@ nav .making:before{content:"";width:.55em;aspect-ratio:1;border-radius:100%;back
 @media(max-width:440px){.nav-cta svg{display:none}}
 @media(max-width:369px){
  .mast{gap:0 1.8vw;font-size:13px}.brand{width:22vw}.nav-cta{padding-inline:8px;gap:4px;font-size:13px}
+ /* at the 13 px floor the three nav links filled the 332 px row with no gap (they touched); the masthead's second
+    row has a fixed height, so tighten the spacing slightly instead of wrapping */
+ nav{justify-content:space-between}nav :is(button,a){letter-spacing:-.03em;word-spacing:-1px}nav .making:before{display:none}
 }
 @media(pointer:coarse){.backlink,.text-link{min-height:44px}}
 /* Touch screens wider than a phone (tablets, landscape phones): every control at least 40 px */
