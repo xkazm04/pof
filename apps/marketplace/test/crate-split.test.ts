@@ -1,7 +1,9 @@
 // The Crate's device split (src/crate/deviceSplit.ts): the inline script that opens the page and the TS rule the
 // client re-checks with must agree on every case, and the script must keep the chapter anchor.
 import { describe, expect, it } from 'vitest';
-import { NARROW_QUERY, PHONE_PATH, SPLIT_SCRIPT, wantsPhone, type SplitEnv } from '@m/crate/deviceSplit';
+import { GL_ATTRS, NARROW_QUERY, PHONE_PATH, SPLIT_SCRIPT, wantsPhone, type SplitEnv } from '@m/crate/deviceSplit';
+
+let lastWindow: { __crateGL?: unknown } = {};
 
 /** Runs SPLIT_SCRIPT against a fake page; returns where it sent the reader, or null. */
 function runScript(env: SplitEnv, search: string, hash: string): string | null {
@@ -11,7 +13,9 @@ function runScript(env: SplitEnv, search: string, hash: string): string | null {
   const document = {
     createElement: () => ({ getContext: (k: string) => (k === 'webgl2' && env.webgl2 ? { getExtension: () => ({ loseContext() {} }) } : null) }),
   };
-  new Function('location', 'matchMedia', 'document', 'URLSearchParams', SPLIT_SCRIPT)(location, matchMedia, document, URLSearchParams);
+  const window: { __crateGL?: unknown } = {};
+  new Function('location', 'matchMedia', 'document', 'URLSearchParams', 'window', SPLIT_SCRIPT)(location, matchMedia, document, URLSearchParams, window);
+  lastWindow = window;
   return went;
 }
 
@@ -38,5 +42,21 @@ describe('device split', () => {
   });
   it('reads only stay=1 as staying', () => {
     expect(runScript({ narrow: true, webgl2: true, stay: false }, '?stay=0', '')).toBe(PHONE_PATH);
+  });
+
+  it('asks WebGL2 once and keeps the probe for the engine, unless it is sending the reader away', () => {
+    expect(runScript({ narrow: false, webgl2: true, stay: false }, '', '')).toBeNull();
+    expect(lastWindow.__crateGL).toBeTruthy();
+    expect(runScript({ narrow: true, webgl2: true, stay: false }, '', '')).toBe(PHONE_PATH);
+    expect(lastWindow.__crateGL).toBe(false);
+    expect(runScript({ narrow: false, webgl2: false, stay: false }, '', '')).toBe(PHONE_PATH);
+    expect(lastWindow.__crateGL).toBe(false);
+  });
+
+  it('creates the probe context with the attributes the engine draws with', () => {
+    let got: unknown = null;
+    const document = { createElement: () => ({ getContext: (_k: string, a: unknown) => { got = a; return { getExtension: () => null }; } }) };
+    new Function('location', 'matchMedia', 'document', 'URLSearchParams', 'window', SPLIT_SCRIPT)({ search: '', hash: '', replace() {} }, () => ({ matches: false }), document, URLSearchParams, {});
+    expect(got).toEqual(GL_ATTRS);
   });
 });

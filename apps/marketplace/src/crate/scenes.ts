@@ -28,6 +28,8 @@ export interface CrateS {
   sel: Record<PickKind, number>; sw: Record<PickKind, number[]>; picked: Partial<Record<PickKind, boolean>>;
   hov: Record<string, number>; hovId: string | null; hop: number; tap: number; hx: number; hxT: number | null;
   mx: number; my: number; px: number; py: number; calm: boolean; small: boolean; tall: boolean;
+  /** How much of the ambient motion plays (the fidelity tier): 1 all of it, 0 none. Scroll-driven motion is not ambient. */
+  ambient: number;
   pins: Record<string, Pin>; hits: Hit[]; ppx: number;
   adv: Record<string, number>; capH: Record<string, number>; ratio: Record<string, number>;
   shipAsp?: number; full?: boolean; beat?: number; touch?: boolean;
@@ -110,7 +112,7 @@ export type Scenes = ReturnType<typeof createScenes>;
 
 export function createScenes() {
   const S: CrateS = { T: 0, target: 0, intro: .1, introOn: true, time: 0, sel: { hero: 0, art: 0, aud: 0 }, sw: { hero: [1, 0, 0], art: [1, 0, 0], aud: [1, 0] }, picked: {}, hov: {}, hovId: null, hop: 9, tap: 9, hx: 0, hxT: null,
-    mx: 0, my: 0, px: 0, py: 0, calm: false, small: false, tall: false, pins: {}, hits: [], ppx: 1, adv: {}, capH: {}, ratio: {} };
+    mx: 0, my: 0, px: 0, py: 0, calm: false, small: false, tall: false, ambient: 1, pins: {}, hits: [], ppx: 1, adv: {}, capH: {}, ratio: {} };
 
   /* ---------- the canvas: six modules, two rows of three; on a phone three rows of two ---------- */
   const modAt = (i: number): [number, number] => (S.tall ? [BASE.canvas + ((i % 2) - .5) * 3.75, (Math.floor(i / 2) - 1) * 3.2] : [BASE.canvas + ((i % 3) - 1) * 3.85, (Math.floor(i / 3) - .5) * 3.95]);
@@ -177,7 +179,7 @@ export function createScenes() {
   }
 
   function pose(T: number, I: number, time: number, aspect: number): Frame {
-    const sp: Sprite[] = [], live = S.calm ? 0 : 1, tall = S.tall; let O = 0; S.pins = {}; S.hits = [];
+    const sp: Sprite[] = [], live = S.calm ? 0 : S.ambient, tall = S.tall; let O = 0; S.pins = {}; S.hits = [];
     const add = (o: Sprite): Sprite => { o.x += O; sp.push(o); return o; };
     const pin = (id: string, x: number, y: number, z: number, over?: number) => { S.pins[id] = [x + O, y, z, over]; };
     /* camera */

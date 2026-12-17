@@ -11,7 +11,8 @@ import * as K from './paperInk';
 import { END, HEROES, NEEDS, P, cl, createScenes, lerp, stageT, type PickKind } from './scenes';
 import { createTune } from './tune';
 import { ART_BY_CHAPTER, ART_CHAPTER, CHAPTER_BOUNDS, artSize, chapterAt, wantedChapter, type ArtSize } from './artPlan';
-import { PHONE_PATH } from './deviceSplit';
+import { PHONE_PATH, takeProbe } from './deviceSplit';
+import { budgetOf, createGovernor, pinnedTier, type Tier } from './fidelity';
 
 interface ArtEntry { set: number; l: string; s: string; lw: number; lh: number; sw: number; sh: number }
 const ART: Record<string, ArtEntry> = artManifest;
@@ -51,7 +52,7 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
   const crate = createScenes();
   const { S, pose, buildKeys, NOMINAL, FIT, setKnots } = crate;
   const root = document.documentElement;
-  const canvas = document.createElement('canvas'); canvas.id = 'picture'; canvas.setAttribute('aria-hidden', 'true'); host.append(canvas);
+  const canvas = takeProbe() ?? document.createElement('canvas'); canvas.id = 'picture'; canvas.setAttribute('aria-hidden', 'true'); host.append(canvas);
   const tune = createTune();
 
   /* ---------- the port's teardown: every listener, frame and timer is registered here ---------- */
@@ -89,12 +90,13 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
     if (!p) { p = decode(url(n)); artCache.set(n, p); p.catch(() => undefined); } /* awaited where it is used; this only keeps an early failure from reading as unhandled */
     return p;
   };
-  let stage3d: Stage, loadedTo = -1, wantTo = 0, streaming = false;
+  /* frames just after a texture went up are late for a reason no tier can fix, so they do not count toward the tier */
+  let stage3d: Stage, loadedTo = -1, wantTo = 0, streaming = false, uploadFrames = 0;
   const hasArt = (n: string) => !!stage3d.tex[n], failed = new Set<string>();
   /* one drawing onto the GPU; the bitmap is released straight after (the GPU holds the copy) */
   function upload(n: string, p: Pic) {
     if (hasArt(n)) return;
-    stage3d.texture(n, p);
+    uploadFrames = 2; stage3d.texture(n, p);
     if (n === 'ship') S.shipAsp = stage3d.tex.ship.asp;
     if ('close' in p) p.close();
   }
@@ -137,8 +139,8 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
     stage3d.texture('crateFront', K.crateSide(crate, 'front', logo)); stage3d.texture('crateSide', K.crateSide(crate, 'side'));
     if ('close' in crate) crate.close();
     loadedTo = 0;
-    const ppu = S.small ? 250 : Math.min(500, Math.floor((stage3d.gl.getParameter(stage3d.gl.MAX_TEXTURE_SIZE) as number) / 6.4));
-    stage3d.texture('plan', K.plan(ppu), { raw: true });
+    root.dataset.tier = String(tier); stage3d.lite = B.shader; S.ambient = B.ambient; thin(B.warm);
+    stage3d.texture('plan', K.plan(planPpu()), { raw: true });
     S.adv = {}; S.capH = {}; S.ratio = {}; const size = S.small ? 260 : 620;
     for (const c of 'WHAT') letter(c, K.PAPER, c, size); for (const c of 'DOES') letter(c, K.YEL, c, size);
   }
@@ -153,7 +155,7 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
     tex('gearY', () => K.gear(sm ? 256 : 512, 12, K.YEL)); tex('gearW', () => K.gear(sm ? 256 : 400, 9, K.PAPER)); tex('gearR', () => K.gear(sm ? 256 : 512, 12, K.RED));
     tex('barY', () => K.bar(K.YEL)); tex('barR', () => K.bar(K.RED)); tex('barW', () => K.bar(K.PAPER)); [.40, .70, 1].forEach((k, i) => tex('arc' + i, () => K.arc(k, sm ? 400 : 900)));
     tex('rope', () => K.rope()); tex('ring', () => K.ring(sm ? 128 : 300));
-    const run = async (j: (() => void)[]) => { for (const f of j) { alive(); f(); await frame(); } };
+    const run = async (j: (() => void)[]) => { for (const f of j) { alive(); uploadFrames = 2; f(); await frame(); } };
     want(Math.max(1, wantedChapter(S.target))); /* the drawings stream in beside the drawn textures */
     await run(jobs);
     while (loadedTo < Math.min(1, wantTo)) { await new Promise<void>((r) => { timers.push(setTimeout(r, 40)); }); alive(); } /* chapters 1 and 2 are in before the story counts as ready */
@@ -204,14 +206,30 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
 
   /* ---------- scroll, resize, loop ---------- */
   const warm = [8, 16, 24, 32, 40, 60, 76, 92, 104, 118, 132, 152, 168, 184, 194, 212, 222, 231, 256, 280, 292, 316, 342, 358];
-  let quality = 1, sharp = false, slow = 0, last = 0, restT = 0, dirty = true, cw = 1, ch = 1;
+  let sharp = false, last = 0, restT = 0, dirty = true, cw = 1, ch = 1;
+  /* fidelity tier: one ordinal, one budget table (./fidelity.ts); measured from the frames the reader gets, or pinned with ?tier= */
+  const gov = createGovernor();
+  const pin = pinnedTier(new URLSearchParams(location.search).get('tier'));
+  let tier: Tier = pin ?? 0, B = budgetOf(tier);
+  if (pin !== null) gov.pin(pin);
+  const planPpu = () => Math.min(S.small ? 250 : B.planPpu, Math.floor((stage3d.gl.getParameter(stage3d.gl.MAX_TEXTURE_SIZE) as number) / 6.4));
+  /** Keeps `n` of the warm-up frames, spread over the story. */
+  const thin = (n: number) => { if (n >= warm.length) return; const all = warm.splice(0); for (let i = 0; i < n; i++) warm.push(all[Math.floor((i + .5) * all.length / n)]); };
+  /** A new tier: every costly knob reads the budget again. The floor plan is re-drawn smaller or larger in place (same GL texture, swapped between two frames), so nothing flashes. */
+  function applyTier(t: Tier) {
+    tier = t; B = budgetOf(t); root.dataset.tier = String(t); stage3d.lite = B.shader; S.ambient = B.ambient; sharp = false; size();
+    stage3d.texture('plan', K.plan(planPpu()), { raw: true }); if (warm.length > B.warm) thin(B.warm);
+    /* resizing clears the canvas, so the new tier is printed in the same task: no blank frame between the two sizes */
+    { const f = pose(S.T, S.intro, S.time, canvas.width / canvas.height); if (!missing(f)) stage3d.draw(f); }
+    dirty = true; poke();
+  }
   const track = () => Math.max(1, root.scrollHeight - innerHeight);
   /* with motion off, the scroll turns pages: every stop gets the same stretch */
   const toT = (f: number) => (S.calm ? STOPS[Math.min(STOPS.length - 1, Math.floor(f * STOPS.length))] : f * END);
   const toF = (T: number) => { if (!S.calm) return T / END; let i = 0; STOPS.forEach((v, k) => { if (Math.abs(v - T) < Math.abs(STOPS[i] - T)) i = k; }); return i === 0 ? 0 : i === STOPS.length - 1 ? 1 : (i + .5) / STOPS.length; };
   const read = () => { S.target = toT(cl(scrollY / track())); want(wantedChapter(S.target)); dirty = true; poke(); };
   function size() {
-    cw = canvas.clientWidth; ch = canvas.clientHeight; const full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(6.2e6 / (cw * ch))), dpr = full * (sharp ? 1 : quality);
+    cw = canvas.clientWidth; ch = canvas.clientHeight; const full = Math.min(devicePixelRatio || 1, B.dprCap, Math.sqrt(B.maxPixels / (cw * ch))), dpr = full * (sharp ? 1 : B.scale);
     const w = Math.max(2, Math.round(cw * dpr)), h = Math.max(2, Math.round(ch * dpr)); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     S.tall = cw / ch < .85; root.classList.toggle('tall', S.tall); root.classList.toggle('snug', S.tall && innerHeight < 740); root.classList.toggle('short', !S.tall && innerHeight < 560); if (S.tall) measure(innerHeight, ch); S.ppx = dpr * cl(Math.min(cw, ch * 1.4) / 1250, .62, 2); pins.forEach((e) => (e.on = undefined)); dirty = true;
   }
@@ -235,7 +253,7 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
   /** One frame of the story; returns true while something is still changing (a glide, an intro, a pick, loading). */
   function step(now: number): boolean {
     let busy = !S.full;
-    const raw = now - last; last = now; const dt = Math.min(.05, raw / 1000);
+    const t0 = S.T, raw = now - last; last = now; const dt = Math.min(.05, raw / 1000);
     const goal = S.target;
     if (S.T !== goal) busy = true;
     if (S.calm) { if (S.T !== goal) { S.T = goal; dirty = true; } } else { const d = goal - S.T; S.T = Math.abs(d) < .006 ? goal : S.T + d * (1 - Math.exp(-dt * (S.touch ? 15 : 8))); }
@@ -249,7 +267,7 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
     { const gx = S.calm ? 0 : S.mx, gy = S.calm ? 0 : S.my; const px = S.px, py = S.py; S.px = Math.abs(gx - px) < .0005 ? gx : px + (gx - px) * .06; S.py = Math.abs(gy - py) < .0005 ? gy : py + (gy - py) * .06; if (S.px !== px || S.py !== py) busy = true; }
     if (S.calm && !dirty) return busy;
     /* a weak machine moves in fewer pixels and, once the reader stops, gets one full-resolution print of the picture */
-    if (quality < 1) {
+    if (B.scale < 1) {
       const moving = dirty || S.introOn || Math.abs(goal - S.T) > .02; restT = moving ? 0 : restT + dt;
       if (sharp && moving) { sharp = false; size(); }
       if (sharp) return busy;
@@ -264,8 +282,9 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
     if (missing(nowF)) { dirty = true; return true; }
     stage3d.draw(nowF);
     words(S.T); labels(S.T, cw, ch);
-    /* keep it smooth on weak machines: fewer pixels, same picture */
-    if (S.full && S.time > 1.2 && raw < 600 && !sharp) { slow = raw > 27 ? slow + 1 : Math.max(0, slow - .5); if (slow > 10 && quality > .42) { quality *= raw > 60 ? .6 : .78; slow = 0; size(); } }
+    /* the tier follows the frames the reader gets while the picture moves: lighter quickly, back up slowly */
+    if (uploadFrames > 0) uploadFrames--;
+    else if (S.full && pin === null && (S.T !== t0 || S.T !== goal)) { const next = gov.frame(raw); if (next !== null) applyTier(next); }
     return busy;
   }
 
@@ -350,6 +369,6 @@ export function startStory({ root: scope, host, openAgent }: StoryOptions): () =
     try { if (stage3d) stage3d.dispose(); } catch { /* the context may already be gone */ }
     canvas.remove();
     root.classList.remove(...HTML_CLASSES);
-    delete root.dataset.tone; delete root.dataset.frame;
+    delete root.dataset.tone; delete root.dataset.frame; delete root.dataset.tier;
   };
 }

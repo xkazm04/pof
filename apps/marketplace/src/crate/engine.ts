@@ -3,6 +3,7 @@
    Lifted from the Crate prototype's engine.js; behaviour unchanged. The only edits: types, the four house colours read from
    @m/tokens instead of literals, and dispose() so the page can release the context on unmount. */
 import { COLORS, rgba01 } from '@m/tokens';
+import { GL_ATTRS } from './deviceSplit';
 import type { Bg, Cable, Fold, Frame, Mat, Sprite } from './types';
 
 /* ---------- matrices, column major ---------- */
@@ -84,7 +85,7 @@ const SH: Record<string, [string, string]> = {
   bg: [`#version 300 es
     in vec2 aP;void main(){gl_Position=vec4(aP,0.,1.);}`,
   `#version 300 es
-    precision highp float;uniform mat4 uIVP;uniform vec3 uEye,uO;uniform vec2 uRes,uC;uniform float uPx,uT,uA,uB,uW,uBurst,uGrid,uRay;out vec4 o;${HALF}
+    precision highp float;uniform mat4 uIVP;uniform vec3 uEye,uO;uniform vec2 uRes,uC;uniform float uPx,uT,uA,uB,uW,uBurst,uGrid,uRay,uLite;out vec4 o;${HALF}
     float gridLine(vec2 p,float s,float w){vec2 q=p/s;vec2 f=abs(fract(q-.5)-.5)/fwidth(q);return 1.-smoothstep(w-.5,w+.7,min(f.x,f.y));}
     float ring(vec2 p,float r,float w){float d=abs(length(p)-r)/fwidth(length(p));return 1.-smoothstep(w-.5,w+.7,d);}
     vec2 px,n;bool gnd;vec3 g;float gd,r,a,up;
@@ -131,15 +132,16 @@ const SH: Record<string, [string, string]> = {
       /* the printed wipe: dots swell outward from the thing that causes it */
       if(uW>0.){float nn=noise(px/uPx/90.)*.07;c=mix(c,ground(uB),ht(smoothstep(0.,.24,uW*1.34-r-nn),px,17.*uPx));}
       /* grade: ink gathers in the corners, paper grain everywhere */
-      vec2 q=abs(n);float cn=smoothstep(.95,1.75,q.x*q.x+q.y*q.y*.9);c=mix(c,INK,ht(cn*.5,px,7.*uPx));
-      c*=.965+.05*noise(px/uPx*.9);
+      /* fidelity tiers: 1 drops the paper grain, 2 also drops the ink gathered in the corners */
+      if(uLite<1.5){vec2 q=abs(n);float cn=smoothstep(.95,1.75,q.x*q.x+q.y*q.y*.9);c=mix(c,INK,ht(cn*.5,px,7.*uPx));}
+      if(uLite<.5)c*=.965+.05*noise(px/uPx*.9);
       o=vec4(c,1.);}`],
 
   panel: [`#version 300 es
     in vec3 aPos;in vec3 aN;in vec2 aUv;in float aK;uniform mat4 uVP,uMd;out vec2 vUv;out vec3 vN;flat out float vK;
     void main(){vUv=aUv;vK=aK;vN=mat3(uMd)*aN;gl_Position=uVP*uMd*vec4(aPos,1.);}`,
   `#version 300 es
-    precision highp float;in vec2 vUv;in vec3 vN;flat in float vK;uniform sampler2D uPlan,uOut;uniform float uSt,uPx,uHot,uWait,uT,uDraw;out vec4 o;${HALF}
+    precision highp float;in vec2 vUv;in vec3 vN;flat in float vK;uniform sampler2D uPlan,uOut;uniform float uSt,uPx,uHot,uWait,uT,uDraw,uLite;out vec4 o;${HALF}
     void main(){
       vec2 px=gl_FragCoord.xy;vec3 n=normalize(vN);vec3 c;
       if(vK<.5){
@@ -155,7 +157,7 @@ const SH: Record<string, [string, string]> = {
         c=mix(c,mix(RED,INK,uHot*.8),p.r*m1*mix(.95,.38,m3));
         float pen=p.g*(.42+.3*step(.42,wob));
         c=mix(c,INK,max(pen*m2*(1.-m3),p.g*m3));
-        c*=.97+.04*noise(vUv*vec2(900.,560.));
+        if(uLite<.5)c*=.97+.04*noise(vUv*vec2(900.,560.));
         float sh=clamp(.62-n.y*.62,0.,.6);c=mix(c,INK,ht(sh,px,6.*uPx));
       }else if(vK<1.5){
         c=texture(uOut,vUv).rgb;
@@ -234,9 +236,11 @@ export class Stage {
   private readonly panels: PanelMesh[];
   private VP: Mat = M.id();
   px = 1;
+  /** Background and floor shader detail for the fidelity tier: 0 full, 1 no paper grain, 2 also no corner ink. */
+  lite = 0;
 
   constructor(canvas: HTMLCanvasElement) {
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'default' });
+    const gl = canvas.getContext('webgl2', GL_ATTRS) as WebGL2RenderingContext | null;
     if (!gl) throw new Error('no webgl2');
     this.gl = gl;
     this.canvas = canvas;
@@ -364,7 +368,7 @@ export class Stage {
     let u = this.use('bg'); const b: Bg = f.bg, c = M.pt(VP, b.c[0], b.c[1], b.c[2]);
     gl.uniformMatrix4fv(u.uIVP, false, M.inv(VP)); gl.uniform3fv(u.uEye, f.cam.eye); gl.uniform2f(u.uRes, rw, rh);
     gl.uniform2f(u.uC, (c[0] * .5 + .5) * rw, (c[1] * .5 + .5) * rh);
-    gl.uniform3f(u.uO, b.o, 0, 0);
+    gl.uniform3f(u.uO, b.o, 0, 0); gl.uniform1f(u.uLite, this.lite);
     const bgU: Record<string, number> = { uT: b.uT, uA: b.uA, uB: b.uB, uW: b.uW, uBurst: b.uBurst, uGrid: b.uGrid, uRay: b.uRay };
     for (const k of ['uPx', 'uT', 'uA', 'uB', 'uW', 'uBurst', 'uGrid', 'uRay']) gl.uniform1f(u[k], k === 'uPx' ? f.px : bgU[k] || 0);
     gl.bindVertexArray(this.full); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -382,7 +386,7 @@ export class Stage {
         gl.enable(gl.DEPTH_TEST);
       }
       gl.depthMask(true);
-      u = this.use('panel'); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform1f(u.uPx, f.px); gl.uniform1f(u.uT, b.uT || 0);
+      u = this.use('panel'); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform1f(u.uPx, f.px); gl.uniform1f(u.uT, b.uT || 0); gl.uniform1f(u.uLite, this.lite);
       this.bind(0, 'plan'); gl.uniform1i(u.uPlan, 0); gl.uniform1i(u.uOut, 1);
       for (const p of this.panels) {
         const r = f.rooms[p.id];

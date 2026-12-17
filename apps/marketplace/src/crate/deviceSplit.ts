@@ -23,16 +23,38 @@ export function wantsPhone(env: SplitEnv): boolean {
   return !env.webgl2 || (env.narrow && !env.stay);
 }
 
-/** Probes WebGL2 once and releases the probe context straight away. */
+/** The context attributes the Crate draws with. The first probe creates its context with these, so the engine can
+    keep that very context instead of creating another. */
+export const GL_ATTRS: WebGLContextAttributes = { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'default' };
+
+declare global {
+  interface Window {
+    /** The WebGL2 answer, asked once: the probe canvas (its context is the Crate's own), or false for "none". */
+    __crateGL?: HTMLCanvasElement | false;
+  }
+}
+
+/** Probes WebGL2 once. The inline script's answer is reused; without it (a client-side navigation) the probe runs
+    here, and either way the probe canvas is kept for the engine (takeProbe) rather than thrown away. */
 export function hasWebGL2(): boolean {
+  if (window.__crateGL) return true;
+  if (window.__crateGL === false) return false;
   try {
-    const gl = document.createElement('canvas').getContext('webgl2');
-    if (!gl) return false;
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    const c = document.createElement('canvas');
+    if (!c.getContext('webgl2', GL_ATTRS)) { window.__crateGL = false; return false; }
+    window.__crateGL = c;
     return true;
   } catch {
+    window.__crateGL = false;
     return false;
   }
+}
+
+/** The probe canvas, handed over once: its WebGL2 context becomes the Crate's own. */
+export function takeProbe(): HTMLCanvasElement | null {
+  const c = window.__crateGL || null;
+  window.__crateGL = undefined;
+  return c;
 }
 
 /** The environment of the current page. */
@@ -44,11 +66,13 @@ export function splitEnv(): SplitEnv {
   };
 }
 
-/** The inline script: plain ES5, no imports, the same rule as wantsPhone(). */
+/** The inline script: plain ES5, no imports, the same rule as wantsPhone(). It asks WebGL2 once, keeps the probe
+    canvas on window for the engine, and gives the context back only when it is sending the reader to Ink. */
 export const SPLIT_SCRIPT =
   '(function(){try{' +
   "var s=new URLSearchParams(location.search).get('stay')==='1'," +
-  `n=matchMedia('${NARROW_QUERY}').matches,g=null;` +
-  "try{g=document.createElement('canvas').getContext('webgl2');if(g){var x=g.getExtension('WEBGL_lose_context');if(x)x.loseContext();}}catch(e){g=null}" +
-  `if(!g||(n&&!s))location.replace('${PHONE_PATH}'+location.hash);` +
+  `n=matchMedia('${NARROW_QUERY}').matches,g=null,c=null;` +
+  `try{c=document.createElement('canvas');g=c.getContext('webgl2',${JSON.stringify(GL_ATTRS)});}catch(e){g=null}` +
+  'window.__crateGL=g?c:false;' +
+  `if(!g||(n&&!s)){if(g){var x=g.getExtension('WEBGL_lose_context');if(x)x.loseContext();}window.__crateGL=false;location.replace('${PHONE_PATH}'+location.hash);}` +
   '}catch(e){}})();';
