@@ -1,6 +1,6 @@
 # Poof 3D engine: the executor trial (design)
 
-Date: 2026-12-18. Status: draft for the owner's approval. Nothing in this document is built yet.
+Date: 2026-12-18. Status: approved by the owner on 2026-12-18 as the basis for the implementation plan. Nothing in this document is built yet.
 
 Authors: Claude Fable 5.2 with GPT 6.3 Astra (xhigh) as second architect, over four rounds.
 Background: Obsidian `Spark/ideas/poof-3d-renderer-analysis.md` (the stack-neutral analysis this
@@ -46,6 +46,7 @@ All on 2026-12-18. These are settled; the design below applies them and does not
 | 8 | Roadmap 3 (Rust/WASM) takes part in the trial, to learn its principles and find what the others lack. | Three executors, plus an experiment that isolates what Rust earns (section 10.3). |
 | 9 | No device lab until the engine is convincing on a PC and its browsers. Keep mobile in mind. | The trial runs on one PC. Phone performance is never inferred from it (section 8). |
 | 10 | Developers choose which platforms a game supports and accept the downsides of going multi-device. | A game declares capability profiles and envelopes; nothing forces the phone floor on every game. |
+| 11 | The trial world may use image generation for its textures. | An exception to the media-model rule, for this trial's textures only. |
 
 ## 3. Goals, non-goals, anti-goals
 
@@ -104,8 +105,9 @@ All on 2026-12-18. These are settled; the design below applies them and does not
   session only, never by a builder lane. No standalone `python` invocation in any form; Blender's
   own headless scripting, as the showcase games used, goes through a job-slot wrapper.
 - **Media-model rule**: operator rules of 2026-10-07 and 2026-10-09 bar media models, with
-  exceptions granted for GTAI art and for showcase concept images. This design assumes no new
-  model-generated media for the trial (see open question Q1).
+  exceptions granted for GTAI art and for showcase concept images. On 2026-12-18 the owner added
+  an exception: the trial world may use image generation (Codex image_gen) for its textures. It
+  covers textures for this trial world only, and spends the same weekly Codex meter as text tasks.
 - **Codex use**: through `scripts/codex/dispatch.ts` for code tasks, stopping text tasks at 75 % of
   the weekly meter.
 - **Cooked content is not committed.** The trial world exceeds 4 GiB. Its generator, its settings
@@ -528,12 +530,10 @@ the manifest declares profiles while respecting the format-version rule; the ord
 
 ## 14. Open questions
 
-For the owner:
+Answered by the owner on 2026-12-18:
 
-- **Q1. May the trial generate new textures with an image model?** Assumed: no. The trial reuses
-  the showcase kits' textures plus procedural and baked data. Allowing image generation would make
-  the realistic look more convincing and costs Codex meter.
-- **Q2. Is "phases, not weeks" acceptable**, or is a calendar wanted?
+- **Q1. May the trial generate new textures with an image model?** Yes, for the trial world.
+- **Q2. Phases or a calendar?** Phases that each end at a check, with no calendar.
 
 Known unknowns the trial itself answers: whether PlayCanvas's retained CPU copies and pipeline
 behaviour defeat bounded streaming; whether a closed material set keeps pipeline creation out of
