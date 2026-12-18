@@ -3,8 +3,11 @@
  * on SwiftShader (no GPU, no window). WebGPU needs a real GPU and opens a visible Chrome window for a few seconds,
  * so it runs only with `POF_TRIAL_GPU=1`; otherwise it is skipped with the reason shown.
  */
+import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
 import { describe, expect, it } from 'vitest';
-import { runMatrix } from '../src/matrix.ts';
+import { SWIFTSHADER_ARGS, runMatrix } from '../src/matrix.ts';
+import { startTrialServer } from '../src/server.ts';
 
 const GPU_ENABLED = process.env.POF_TRIAL_GPU === '1';
 
@@ -39,5 +42,108 @@ describe('engine-exec-playcanvas', () => {
     expect(r.cells[0].stats!.drawCalls).toBeGreaterThan(0);
     expect(r.cells[0].stats!.resourceBytes.gpu).toBeGreaterThan(0);
     expect(r.cells[0].stats!.resourceBytes.cpu).toBeGreaterThan(0);
+  }, 180_000);
+});
+
+/**
+ * What the probe cannot see: its colours are all 0 or 255, which gamma and tone mapping leave unchanged, and its ids
+ * are small. This drives the executor directly in a page of the trial server (not sandboxed: it only needs the
+ * served modules) with mid-tone colours, a translucent alpha, ids past 2^24 and a known depth, and counts the
+ * shader compiles and pipeline creations on the browser's own API objects frame by frame.
+ */
+interface Pixel { rgba: number[]; id: number; depth: number }
+interface DirectRun { init: { ok: boolean; detail?: string }; left?: Pixel; right?: Pixel; corner?: Pixel; compiles?: number[] }
+
+/** Runs in the page; plain JavaScript. Counts linkProgram / createRenderPipeline(Async) calls, frame by frame. */
+const IN_PAGE = `async ({ api, base }) => {
+  let compiles = 0;
+  const count = (proto, name) => {
+    const original = proto && proto[name];
+    if (typeof original !== 'function') return;
+    proto[name] = function (...a) { compiles++; return original.apply(this, a); };
+  };
+  count(WebGL2RenderingContext.prototype, 'linkProgram');
+  const gpuDevice = globalThis.GPUDevice && globalThis.GPUDevice.prototype;
+  count(gpuDevice, 'createRenderPipeline');
+  count(gpuDevice, 'createRenderPipelineAsync');
+
+  const pc = await import('/@fs/' + base + 'engine-exec-playcanvas/src/index.ts');
+  const r3 = await import('/@fs/' + base + 'engine-render3d/src/index.ts');
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  document.body.appendChild(canvas);
+  const exec = pc.createPlayCanvasExecutor();
+  const init = await exec.init({ canvas, api, width: 64, height: 64 });
+  if (!init.ok) return { init: { ok: false, detail: init.detail } };
+  await exec.applyResources({ seq: 1, commands: [
+    { op: 'createMesh', id: 1, positions: new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) },
+    { op: 'createMaterial', id: 1, baseColor: [128, 64, 200, 255] },
+    { op: 'createMaterial', id: 2, baseColor: [1, 254, 37, 90] },
+  ] });
+  const world = r3.emptyBatch(1);
+  const at = (x) => [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, x, 0, -5, 1];
+  world.create = {
+    handles: new Uint32Array([1, 2]), entityIds: new Uint32Array([16777217, 4000000000]), meshes: new Uint32Array([1, 1]),
+    materials: new Uint32Array([1, 2]), boundsRadii: new Float32Array([1, 1]), transforms: new Float32Array([...at(-1), ...at(1)]),
+  };
+  exec.applyWorld(world);
+  // Orthographic, near 1 far 11: the quads at z = -5 sit at depth 0.4.
+  const frame = { frame: 1, tick: 1, alpha: 0, view: r3.identity(), projection: r3.ortho(-2, 2, -2, 2, 1, 11), viewport: { width: 64, height: 64 }, resetHistory: false };
+  const compilesAfter = [];
+  exec.render(frame);
+  compilesAfter.push(compiles);
+  await exec.capture(frame);
+  compilesAfter.push(compiles);
+  const c = await exec.capture({ ...frame, frame: 2 });
+  compilesAfter.push(compiles);
+  exec.render({ ...frame, frame: 3 });
+  compilesAfter.push(compiles);
+  exec.destroy();
+  const px = (x, y) => {
+    const i = y * c.width + x;
+    return { rgba: Array.from(c.color.subarray(i * 4, i * 4 + 4)), id: c.entityIds[i], depth: c.depth[i] };
+  };
+  return { init: { ok: true }, left: px(16, 32), right: px(48, 32), corner: px(0, 0), compiles: compilesAfter };
+}`;
+
+async function runDirect(browserId: 'chromium-swiftshader' | 'chrome-gpu', api: 'webgl2' | 'webgpu'): Promise<DirectRun> {
+  const packages = fileURLToPath(new URL('../../', import.meta.url)).replace(/\\/g, '/');
+  const server = await startTrialServer();
+  const browser = browserId === 'chrome-gpu'
+    ? await chromium.launch({ channel: 'chrome', headless: false, args: ['--use-angle=default', '--ignore-gpu-blocklist', '--enable-gpu'] })
+    : await chromium.launch({ headless: true, args: SWIFTSHADER_ARGS });
+  try {
+    const page = await browser.newPage();
+    await page.goto(`${server.url}host.html`);
+    // A string, not a function: vitest would rewrite a function's import() into its own loader.
+    return (await page.evaluate(`(${IN_PAGE})(${JSON.stringify({ api, base: packages })})`)) as DirectRun;
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+}
+
+function expectExact(r: DirectRun): void {
+  expect(r.init).toEqual({ ok: true });
+  // Written as given: no gamma, no tone mapping, no sRGB, alpha untouched.
+  expect(r.left).toEqual({ rgba: [128, 64, 200, 255], id: 16777217, depth: expect.closeTo(0.4, 3) });
+  expect(r.right).toEqual({ rgba: [1, 254, 37, 90], id: 4000000000, depth: expect.closeTo(0.4, 3) });
+  expect(r.corner).toEqual({ rgba: [0, 0, 0, 255], id: 0, depth: 1 });
+  // PlayCanvas compiles lazily, on the first draw of each pass; after that, no frame compiles anything.
+  const [afterRender, afterCapture1, afterCapture2, afterRender2] = r.compiles!;
+  expect(afterRender).toBeGreaterThan(0);
+  expect(afterCapture2).toBe(afterCapture1);
+  expect(afterRender2).toBe(afterCapture1);
+}
+
+describe('engine-exec-playcanvas writes exactly what it is given', () => {
+  it('on WebGL2 in headless Chromium: mid-tone colours, ids past 2^24, depth, and no compile after the first frame', async () => {
+    expectExact(await runDirect('chromium-swiftshader', 'webgl2'));
+  }, 120_000);
+
+  it('on WebGPU in installed Chrome: the same', async ({ skip }) => {
+    if (!GPU_ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
+    expectExact(await runDirect('chrome-gpu', 'webgpu'));
   }, 180_000);
 });
