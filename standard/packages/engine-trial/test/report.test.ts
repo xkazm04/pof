@@ -78,11 +78,13 @@ describe('toMarkdown: the environment table', () => {
     isolation: 'none',
     origin: 'null',
     crossOriginIsolated: false,
+    secureContext: true,
+    workerSecureContext: false,
     sharedArrayBuffer: 'no',
     indexedDb: { error: 'The user denied permission to access the database.' },
     blobWorker: 'yes',
     offscreenWebgl2InWorker: 'yes',
-    offscreenWebgpuInWorker: { error: 'timeout' },
+    offscreenWebgpuInWorker: { no: 'api-absent' },
     webgl2: { renderer: 'ANGLE (NVIDIA | D3D11)', parallelShaderCompile: true },
     webgpu: { vendor: 'nvidia', architecture: 'ada', features: ['float32-filterable', 'timestamp-query'] },
     ...over,
@@ -95,7 +97,7 @@ describe('toMarkdown: the environment table', () => {
       env: [
         env({}),
         env({ isolation: 'document-isolation-policy', crossOriginIsolated: true, sharedArrayBuffer: 'yes', indexedDb: { error: long } }),
-        env({ browser: 'firefox', webgl2: 'no', webgpu: 'no' }),
+        env({ browser: 'firefox', workerSecureContext: { error: 'timeout' }, offscreenWebgpuInWorker: { error: 'timeout' }, webgl2: 'no', webgpu: { no: 'no-adapter' } }),
       ],
     };
     const md = toMarkdown(r);
@@ -103,7 +105,7 @@ describe('toMarkdown: the environment table', () => {
     expect(lines).toContain('## Environment');
     const header = lines.find((l) => l.startsWith('| browser | isolation |'));
     expect(header).toBe(
-      '| browser | isolation | origin | crossOriginIsolated | sharedArrayBuffer | indexedDb | blobWorker | '
+      '| browser | isolation | origin | crossOriginIsolated | secureContext | workerSecureContext | sharedArrayBuffer | indexedDb | blobWorker | '
         + 'offscreenWebgl2InWorker | offscreenWebgpuInWorker | webgl2 | webgpu |',
     );
     const rows = lines.filter((l) => /^\| (chrome-gpu|firefox) \| (none|document-isolation-policy) \|/.test(l));
@@ -112,11 +114,12 @@ describe('toMarkdown: the environment table', () => {
     for (const row of rows) expect(cols(row)).toHaveLength(cols(header!).length);
     const [plain, isolated, ff] = rows.map(cols);
     expect(plain).toEqual([
-      'chrome-gpu', 'none', 'null', 'false', 'no', 'error: The user denied permission to access the database.', 'yes', 'yes',
-      'error: timeout', 'ANGLE (NVIDIA \\| D3D11); parallel compile: yes', 'nvidia / ada; features: float32-filterable, timestamp-query',
+      'chrome-gpu', 'none', 'null', 'false', 'true', 'false', 'no', 'error: The user denied permission to access the database.', 'yes', 'yes',
+      'no (api-absent)', 'ANGLE (NVIDIA \\| D3D11); parallel compile: yes', 'nvidia / ada; features: float32-filterable, timestamp-query',
     ]);
-    expect(isolated.slice(1, 6)).toEqual(['document-isolation-policy', 'null', 'true', 'yes', `error: ${long.slice(0, 60)}`]);
-    expect(ff.slice(-2)).toEqual(['no', 'no']);
+    expect(isolated.slice(1, 8)).toEqual(['document-isolation-policy', 'null', 'true', 'true', 'false', 'yes', `error: ${long.slice(0, 60)}`]);
+    expect(ff[5]).toBe('error: timeout');
+    expect(ff.slice(-3)).toEqual(['error: timeout', 'no', 'no (no-adapter)']);
     // Environment findings never block the phase.
     expect(phaseCheck(r)).toEqual({ pass: true, blocking: [] });
   });

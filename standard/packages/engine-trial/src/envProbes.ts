@@ -6,7 +6,7 @@
  *
  * Never rejects for a browser: if a browser cannot launch or one of its pages yields no result, that browser
  * gives no records and the error goes to `onError` (default: the console). Its two records come together or
- * not at all.
+ * not at all. The trial server starts only once a browser has launched; if it cannot start, the run rejects.
  */
 import type { Browser, Page } from '@playwright/test';
 import type { TrialEnvResult } from '../harness/env.ts';
@@ -46,15 +46,16 @@ async function probePage(page: Page, baseUrl: string, query: string): Promise<Tr
   return (await handle.jsonValue()) as NonNullable<TrialHostState['env']>;
 }
 
-async function probeBrowser(id: BrowserId, o: EnvOptions, server: TrialServer): Promise<EnvProbe[]> {
-  const browser = await (o.launcher ?? launchBrowser)(id, o.headed === true);
+/** Probes one launched browser; `server` is started on first use. The browser is closed here. */
+async function probeBrowser(browser: Browser, id: BrowserId, o: EnvOptions, server: () => Promise<TrialServer>): Promise<EnvProbe[]> {
   try {
+    const { url } = await server();
     const version = browserVersion(browser);
     const results = await forEachPage<EnvIsolation, EnvProbe | Error>(
       browser,
       o.isolations ?? ISOLATION_ORDER,
       async (page, isolation) => {
-        const r = await probePage(page, server.url, envQuery(isolation, o.testHook));
+        const r = await probePage(page, url, envQuery(isolation, o.testHook));
         return { browser: id, browserVersion: version, isolation, ...r.probes };
       },
       (isolation, detail) => new Error(`${isolation}: ${detail}`),
@@ -71,18 +72,28 @@ export async function runEnvProbes(o: EnvOptions = {}): Promise<EnvProbe[]> {
   const browsers = o.browsers ?? BROWSER_ORDER;
   const onError = o.onError ?? ((b, e) => console.error(`environment probes, ${b}: ${firstLine(e)}`));
   const out: EnvProbe[] = [];
-  if (browsers.length === 0) return out;
-  const server = await startTrialServer();
+  // Started after the first browser has launched, so a run whose browsers all fail to launch starts no server.
+  // A server that cannot start rejects the run (and every browser is closed first).
+  let server: Promise<TrialServer> | undefined;
+  const lazyServer = (): Promise<TrialServer> => (server ??= startTrialServer());
   try {
     for (const id of browsers) {
+      let browser: Browser;
       try {
-        out.push(...(await probeBrowser(id, o, server)));
+        browser = await (o.launcher ?? launchBrowser)(id, o.headed === true);
       } catch (e) {
+        onError(id, e);
+        continue;
+      }
+      try {
+        out.push(...(await probeBrowser(browser, id, o, lazyServer)));
+      } catch (e) {
+        if (server !== undefined && (await server.then(() => false, () => true))) throw e;
         onError(id, e);
       }
     }
   } finally {
-    await server.close();
+    await server?.then((s) => s.close(), () => {});
   }
   return out;
 }

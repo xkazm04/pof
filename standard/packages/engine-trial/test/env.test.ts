@@ -4,13 +4,24 @@
  */
 import { chromium } from '@playwright/test';
 import { GAME_FRAME_SANDBOX } from '@pof-std/engine-host';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { runEnvProbes } from '../src/envProbes.ts';
 import { SWIFTSHADER_ARGS } from '../src/matrix.ts';
 import { DIP_QUERY, DOCUMENT_ISOLATION_POLICY, startTrialServer } from '../src/server.ts';
 
-const availability = (v: unknown): boolean =>
-  v === 'yes' || v === 'no' || (typeof v === 'object' && v !== null && typeof (v as { error?: unknown }).error === 'string');
+// Counts trial servers started (the real ones still start), so a run can prove it started none.
+vi.mock('../src/server.ts', async (load) => {
+  const real = await load<typeof import('../src/server.ts')>();
+  return { ...real, startTrialServer: vi.fn(real.startTrialServer) };
+});
+
+const isError = (v: unknown): boolean => typeof v === 'object' && v !== null && typeof (v as { error?: unknown }).error === 'string';
+const plainAvailability = (v: unknown): boolean => v === 'yes' || v === 'no' || isError(v);
+/** 'yes', `{ error }`, or `{ no }` with one of the reasons allowed for that probe: never a bare 'no'. */
+const reasoned = (v: unknown, reasons: readonly string[]): boolean =>
+  v === 'yes' || isError(v) || (typeof v === 'object' && v !== null && reasons.includes((v as { no?: string }).no ?? ''));
+const isNo = (v: unknown, reasons: readonly string[]): boolean =>
+  typeof v === 'object' && v !== null && reasons.includes((v as { no?: string }).no ?? '');
 
 describe('environment probes (headless Chromium, SwiftShader)', () => {
   it('reports the sandboxed frame honestly in headless Chromium', async () => {
@@ -20,15 +31,26 @@ describe('environment probes (headless Chromium, SwiftShader)', () => {
     expect(isolated.origin).toBe('null');
     expect(plain.crossOriginIsolated).toBe(false);
     expect(plain.indexedDb).not.toBe('yes'); // the stage 1 finding: storage is denied in the opaque frame
+    // The isolated variant keeps the frame opaque and still without storage.
+    expect(isolated.indexedDb).not.toBe('yes');
+    expect(typeof isolated.indexedDb === 'object' && isolated.indexedDb.error.trim()).toBeTruthy();
     expect(isolated.sharedArrayBuffer).toBeDefined(); // recorded, not asserted either way: the trial finds this out
 
     expect([plain.isolation, isolated.isolation]).toEqual(['none', 'document-isolation-policy']);
     for (const r of [plain, isolated]) {
       expect(r.browser).toBe('chromium-swiftshader');
       expect(r.browserVersion).not.toBe('unmeasured');
-      for (const k of ['sharedArrayBuffer', 'indexedDb', 'blobWorker', 'offscreenWebgl2InWorker', 'offscreenWebgpuInWorker'] as const) {
-        expect(availability(r[k]), `${r.isolation} ${k}: ${JSON.stringify(r[k])}`).toBe(true);
+      for (const k of ['sharedArrayBuffer', 'indexedDb', 'blobWorker'] as const) {
+        expect(plainAvailability(r[k]), `${r.isolation} ${k}: ${JSON.stringify(r[k])}`).toBe(true);
       }
+      expect(reasoned(r.offscreenWebgl2InWorker, ['no-offscreen-canvas', 'no-context']), JSON.stringify(r.offscreenWebgl2InWorker)).toBe(true);
+      expect(reasoned(r.offscreenWebgpuInWorker, ['api-absent', 'no-offscreen-canvas', 'no-adapter', 'no-context']), JSON.stringify(r.offscreenWebgpuInWorker)).toBe(true);
+      // The frame's WebGPU is either measured or absent for a recorded reason.
+      expect(typeof r.webgpu === 'object' && ('vendor' in r.webgpu || 'error' in r.webgpu || isNo(r.webgpu, ['api-absent', 'no-adapter'])), JSON.stringify(r.webgpu)).toBe(true);
+      expect(typeof r.secureContext).toBe('boolean');
+      expect(typeof r.workerSecureContext).toBe('boolean');
+      // Software rendering offers no WebGPU adapter to the frame, and the probe says which step said no.
+      expect(r.webgpu).not.toBe('no');
       // A refusal carries the browser's own message, never an empty string.
       if (typeof r.indexedDb === 'object') expect(r.indexedDb.error.trim()).not.toBe('');
       // A worker made from a Blob URL is the frame's own origin, so it runs even in the opaque frame.
@@ -53,7 +75,8 @@ describe('environment probes (headless Chromium, SwiftShader)', () => {
     expect(plain.webgl2).toMatchObject({ renderer: expect.stringMatching(/\S/) });
   }, 120_000);
 
-  it('a browser that cannot launch yields no records, and the run still resolves', async () => {
+  it('a browser that cannot launch yields no records, starts no server, and the run still resolves', async () => {
+    vi.mocked(startTrialServer).mockClear();
     const errors: unknown[] = [];
     const r = await runEnvProbes({
       browsers: ['chromium-swiftshader'],
@@ -64,6 +87,7 @@ describe('environment probes (headless Chromium, SwiftShader)', () => {
     });
     expect(r).toEqual([]);
     expect(errors).toEqual([['chromium-swiftshader', 'launch exploded']]);
+    expect(startTrialServer).not.toHaveBeenCalled();
   });
 
   it('the isolated variant adds Document-Isolation-Policy and leaves the sandbox exactly as it was', async () => {

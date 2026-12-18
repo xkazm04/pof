@@ -21,8 +21,16 @@ export interface ProbeCell {
   ms: number;
 }
 
-/** A probe's outcome: available, absent, or refused / failed with the browser's own message ('timeout' when cut off). */
-export type Availability = 'yes' | 'no' | { error: string };
+/**
+ * Why a rendering probe answered no: no `navigator.gpu` (`api-absent`), no `OffscreenCanvas`, no adapter
+ * returned, or `getContext` returned null.
+ */
+export type NoReason = 'api-absent' | 'no-offscreen-canvas' | 'no-adapter' | 'no-context';
+/**
+ * A probe's outcome: available; absent ('no', for an API that is simply missing); absent for a recorded reason
+ * (`{ no }`, the rendering probes); or refused / failed with the browser's own message ('timeout' when cut off).
+ */
+export type Availability = 'yes' | 'no' | { no: NoReason } | { error: string };
 export type EnvIsolation = 'none' | 'document-isolation-policy';
 
 /**
@@ -36,20 +44,24 @@ export interface EnvProbe {
   /** `self.origin` in the frame: 'null' while the sandbox holds. */
   origin: string;
   crossOriginIsolated: boolean;
-  sharedArrayBuffer: Availability;
-  indexedDb: Availability;
-  blobWorker: Availability;
-  offscreenWebgl2InWorker: Availability;
-  offscreenWebgpuInWorker: Availability;
+  /** The frame's `isSecureContext`. */
+  secureContext: boolean;
+  /** A Blob worker's `isSecureContext` (WebGPU is secure-context only), or why the worker could not be asked. */
+  workerSecureContext: boolean | { error: string };
+  sharedArrayBuffer: 'yes' | 'no' | { error: string };
+  indexedDb: 'yes' | 'no' | { error: string };
+  blobWorker: 'yes' | 'no' | { error: string };
+  offscreenWebgl2InWorker: 'yes' | { no: 'no-offscreen-canvas' | 'no-context' } | { error: string };
+  offscreenWebgpuInWorker: 'yes' | { no: NoReason } | { error: string };
   webgl2: { renderer: string; parallelShaderCompile: boolean } | 'no' | { error: string };
-  webgpu: { vendor: string; architecture: string; features: string[] } | 'no' | { error: string };
+  webgpu: { vendor: string; architecture: string; features: string[] } | { no: 'api-absent' | 'no-adapter' } | { error: string };
 }
 
 /** What the frame measures; the Node side adds the browser, its version and the isolation variant. */
 export type EnvFrameProbes = Omit<EnvProbe, 'browser' | 'browserVersion' | 'isolation'>;
 
 export const ENV_FIELDS = [
-  'origin', 'crossOriginIsolated', 'sharedArrayBuffer', 'indexedDb', 'blobWorker',
+  'origin', 'crossOriginIsolated', 'secureContext', 'workerSecureContext', 'sharedArrayBuffer', 'indexedDb', 'blobWorker',
   'offscreenWebgl2InWorker', 'offscreenWebgpuInWorker', 'webgl2', 'webgpu',
 ] as const satisfies readonly (keyof EnvFrameProbes)[];
 
@@ -95,6 +107,7 @@ const isError = (v: unknown): v is { error: string } =>
 function envText(v: EnvFrameProbes[keyof EnvFrameProbes]): string {
   if (isError(v)) return `error: ${v.error.slice(0, ENV_ERROR_CHARS)}`;
   if (typeof v === 'string' || typeof v === 'boolean') return String(v);
+  if ('no' in v) return `no (${v.no})`;
   if ('renderer' in v) return `${v.renderer}; parallel compile: ${v.parallelShaderCompile ? 'yes' : 'no'}`;
   return `${v.vendor || '?'} / ${v.architecture || '?'}; features: ${v.features.join(', ') || 'none'}`;
 }

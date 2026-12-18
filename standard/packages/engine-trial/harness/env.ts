@@ -3,7 +3,8 @@
  * They measure what the frame can reach: storage, workers, rendering in a worker, shared memory, and what the
  * frame's own WebGL2 and WebGPU report. Each probe runs on its own, catches its own error and keeps the
  * browser's message, and is cut off after `ENV_PROBE_TIMEOUT_MS` as `{ error: 'timeout' }`, so one failing or
- * hanging probe never hides the others. They run one after another, in `ENV_FIELDS` order.
+ * hanging probe never hides the others. They run one after another, in `ENV_FIELDS` order. A rendering probe
+ * that answers no records why (`{ no: NoReason }`).
  *
  * Workers: an opaque origin can only start a worker from a Blob URL it made itself; every worker here is one,
  * running `envWorker.ts`, answering one command, then terminated.
@@ -11,7 +12,7 @@
  * Test hooks (the harness's own tests only): `envHang=<field>` makes that probe never settle,
  * `envThrow=<field>` makes it throw `test hook: <field> threw`.
  */
-import type { Availability, EnvFrameProbes } from '../src/report.ts';
+import type { EnvFrameProbes } from '../src/report.ts';
 import { envWorkerSource, type EnvWorkerAnswer, type EnvWorkerCommand } from './envWorker.ts';
 
 export const ENV_RESULT_KIND = 'pof.trial-env-result';
@@ -81,23 +82,26 @@ function askWorker(command: EnvWorkerCommand, signal: AbortSignal): Promise<EnvW
   }).finally(done);
 }
 
-const fromAnswer = (a: EnvWorkerAnswer): Availability =>
-  'error' in a ? { error: a.error } : a.value === 'pong' ? 'yes' : a.value;
+type Plain = EnvFrameProbes['blobWorker'];
+const NO_WORKER = 'Worker is absent in the frame';
+const unexpected = (a: EnvWorkerAnswer): Failed => ({ error: `unexpected worker answer ${JSON.stringify(a)}` });
 
-async function sharedArrayBuffer(signal: AbortSignal): Promise<Availability> {
+async function sharedArrayBuffer(signal: AbortSignal): Promise<Plain> {
   if (typeof SharedArrayBuffer === 'undefined') return 'no';
   const buf = new SharedArrayBuffer(8);
   new Uint8Array(buf)[0] = 42;
   const a = await askWorker({ cmd: 'sab', buf }, signal);
   if ('error' in a) return { error: a.error };
-  return a.value === 'yes' ? 'yes' : { error: 'the buffer did not arrive in the worker as shared memory reading 42' };
+  if ('value' in a && a.value === true) return 'yes';
+  if ('value' in a && a.value === false) return { error: 'the buffer did not arrive in the worker as shared memory reading 42' };
+  return unexpected(a);
 }
 
-function indexedDb(): Promise<Availability> | Availability {
+function indexedDb(): Promise<Plain> | Plain {
   const factory: IDBFactory | undefined = typeof indexedDB === 'undefined' ? undefined : indexedDB;
   if (factory === undefined) return 'no';
   const name = 'pof-trial-env-probe';
-  return new Promise<Availability>((resolve) => {
+  return new Promise<Plain>((resolve) => {
     const req = factory.open(name, 1);
     req.onsuccess = () => {
       req.result.close();
@@ -109,15 +113,34 @@ function indexedDb(): Promise<Availability> | Availability {
   });
 }
 
-async function blobWorker(signal: AbortSignal): Promise<Availability> {
+async function blobWorker(signal: AbortSignal): Promise<Plain> {
   if (typeof Worker === 'undefined') return 'no';
   const a = await askWorker({ cmd: 'ping' }, signal);
-  return 'error' in a ? { error: a.error } : a.value === 'pong' ? 'yes' : { error: `unexpected answer ${a.value}` };
+  if ('error' in a) return { error: a.error };
+  return 'value' in a && a.value === 'pong' ? 'yes' : unexpected(a);
 }
 
-async function inWorker(cmd: 'webgl2' | 'webgpu', signal: AbortSignal): Promise<Availability> {
-  if (typeof Worker === 'undefined') return 'no';
-  return fromAnswer(await askWorker({ cmd }, signal));
+async function workerSecureContext(signal: AbortSignal): Promise<EnvFrameProbes['workerSecureContext']> {
+  if (typeof Worker === 'undefined') return { error: NO_WORKER };
+  const a = await askWorker({ cmd: 'secure' }, signal);
+  if ('error' in a) return { error: a.error };
+  return 'value' in a && typeof a.value === 'boolean' ? a.value : unexpected(a);
+}
+
+async function offscreenWebgl2InWorker(signal: AbortSignal): Promise<EnvFrameProbes['offscreenWebgl2InWorker']> {
+  if (typeof Worker === 'undefined') return { error: NO_WORKER };
+  const a = await askWorker({ cmd: 'webgl2' }, signal);
+  if ('error' in a) return { error: a.error };
+  if ('no' in a && (a.no === 'no-offscreen-canvas' || a.no === 'no-context')) return { no: a.no };
+  return 'value' in a && a.value === 'yes' ? 'yes' : unexpected(a);
+}
+
+async function offscreenWebgpuInWorker(signal: AbortSignal): Promise<EnvFrameProbes['offscreenWebgpuInWorker']> {
+  if (typeof Worker === 'undefined') return { error: NO_WORKER };
+  const a = await askWorker({ cmd: 'webgpu' }, signal);
+  if ('error' in a) return { error: a.error };
+  if ('no' in a) return { no: a.no };
+  return a.value === 'yes' ? 'yes' : unexpected(a);
 }
 
 function webgl2(): EnvFrameProbes['webgl2'] {
@@ -136,9 +159,9 @@ function webgl2(): EnvFrameProbes['webgl2'] {
 
 async function webgpu(): Promise<EnvFrameProbes['webgpu']> {
   const gpu = (navigator as Partial<Navigator>).gpu;
-  if (gpu === undefined) return 'no';
+  if (gpu === undefined) return { no: 'api-absent' };
   const adapter = await gpu.requestAdapter();
-  if (adapter === null) return 'no';
+  if (adapter === null) return { no: 'no-adapter' };
   const info = (adapter as Partial<GPUAdapter>).info;
   return { vendor: info?.vendor ?? '', architecture: info?.architecture ?? '', features: [...adapter.features].sort() };
 }
@@ -151,14 +174,16 @@ export async function runEnv(q: URLSearchParams): Promise<TrialEnvResult> {
   if (hang !== null) hooks.hang = hang;
   if (thrown !== null) hooks.throw = thrown;
   const probes: EnvFrameProbes = {
-    // Reading two globals cannot hang or throw; they are taken as they are.
+    // Reading three globals cannot hang or throw; they are taken as they are.
     origin: self.origin,
     crossOriginIsolated: self.crossOriginIsolated === true,
+    secureContext: self.isSecureContext === true,
+    workerSecureContext: await guarded('workerSecureContext', hooks, workerSecureContext),
     sharedArrayBuffer: await guarded('sharedArrayBuffer', hooks, sharedArrayBuffer),
     indexedDb: await guarded('indexedDb', hooks, indexedDb),
     blobWorker: await guarded('blobWorker', hooks, blobWorker),
-    offscreenWebgl2InWorker: await guarded('offscreenWebgl2InWorker', hooks, (s) => inWorker('webgl2', s)),
-    offscreenWebgpuInWorker: await guarded('offscreenWebgpuInWorker', hooks, (s) => inWorker('webgpu', s)),
+    offscreenWebgl2InWorker: await guarded('offscreenWebgl2InWorker', hooks, offscreenWebgl2InWorker),
+    offscreenWebgpuInWorker: await guarded('offscreenWebgpuInWorker', hooks, offscreenWebgpuInWorker),
     webgl2: await guarded('webgl2', hooks, webgl2),
     webgpu: await guarded('webgpu', hooks, webgpu),
   };
