@@ -1,0 +1,36 @@
+{
+  "schema": "conform-run/1",
+  "worker": "d5a9d975-421f-4274-b9e3-89c7d2885aef",
+  "subject": "combat-pacing-and-dramatic-arc",
+  "evaluatedAt": "2026-12-18T22:02:25.788132+00:00",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "pairs": [],
+  "declined": [
+    {
+      "subject": "combat-pacing-and-dramatic-arc",
+      "context": "procedural-level-generation",
+      "reason": "withdrawn after review: reviewer (sonnet): Every anchor sits in sibling level-design files (PacingReportPanel, DifficultyArcChart, RoomDetailPanel/constants), none in the context's ProceduralLevelWizard files. The cited lines are incidental: PacingReportPanel.tsx:35 is a useMemo calling lintLevelPacing, and line 97 is generic UI. The wizard'"
+    }
+  ],
+  "consults": [
+    {
+      "ts": "2026-12-18T22:02:25.788132+00:00",
+      "bundle": "game-production",
+      "subjects": [
+        "combat-pacing-and-dramatic-arc"
+      ],
+      "techniques": [
+        "beat-taxonomy-climax-comeback-deadzone",
+        "difficulty-band-classification",
+        "encounter-duration-envelopes",
+        "intensity-and-threat-tension-curve",
+        "lead-car-wreck-before-lap-one-rate"
+      ],
+      "deviations": 0,
+      "context": "procedural-level-generation",
+      "via": "curator-multi:claude",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}

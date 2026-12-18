@@ -28517,6 +28517,47 @@
       "evaluatedTs": "2026-12-17T22:54:55.052Z",
       "worker": "1f46f9c3-5eab-4623-8e04-f4a5ca209419",
       "techniques": []
+    },
+    "781544e4-d4e7-4f67-8118-e5f903f0fb23/combat-pacing-and-dramatic-arc": {
+      "context": "procedural-level-generation",
+      "subject": "combat-pacing-and-dramatic-arc",
+      "bundle": "game-production",
+      "state": "unknown",
+      "evaluatedAt": "2026-12-18",
+      "evaluatedTs": "2026-12-18T22:02:25.788Z",
+      "techniques": [
+        {
+          "technique": "intensity-and-threat-tension-curve",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/level-design/DifficultyArcChart.tsx:51 The 'arc' plots each room's authored 1-5 difficulty in room order. It is not a time-sampled intensity/threat blend taken from a combat timeline, so the precondition (a timeline with a failure state) does not hold."
+        },
+        {
+          "technique": "beat-taxonomy-climax-comeback-deadzone",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/level-design/RoomDetailPanel/constants.ts:20 Designers type in pacing labels per room. Nothing detects beats from a curve. Room-scale rest/peak is the neighbouring level-design subject."
+        },
+        {
+          "technique": "difficulty-band-classification",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/level-design/RoomDetailPanel/constants.ts:21 Difficulty here is an authored 1-5 room input. No survival or win-rate figure exists to classify into bands."
+        },
+        {
+          "technique": "encounter-duration-envelopes",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/level-design/PacingReportPanel.tsx:97 The checks are structural rules over rooms. No encounter duration or time-to-kill is measured, so there is nothing to put a floor or ceiling on."
+        },
+        {
+          "technique": "lead-car-wreck-before-lap-one-rate",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/level-design/RoomDetailPanel/constants.ts:9 A dungeon room-graph generator has no race, lap or opening-elimination simulation."
+        }
+      ],
+      "withdrawn": {
+        "worker": "d5a9d975-421f-4274-b9e3-89c7d2885aef",
+        "state": "not-applicable",
+        "at": "2026-12-18T22:02:51.913122+00:00",
+        "reason": "reviewer (sonnet): Every anchor sits in sibling level-design files (PacingReportPanel, DifficultyArcChart, RoomDetailPanel/constants), none in the context's ProceduralLevelWizard files. The cited lines are incidental: PacingReportPanel.tsx:35 is a useMemo calling lintLevelPacing, and line 97 is generic UI. The wizard'"
+      }
     }
   }
 }
