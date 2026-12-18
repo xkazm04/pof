@@ -4,7 +4,7 @@
 > [docs/agents/bring-a-game-into-poof.md](docs/agents/bring-a-game-into-poof.md) first: how to start
 > Poof, connect its tools, and onboard the game. Everything below describes the app itself.
 
-An AI-powered companion for building Unreal Engine 5 C++ games. PoF provides structured checklists, intelligent prompts, feature tracking, and quality evaluation — all designed to keep a large-scale game project on track from first prototype to polish pass.
+Poof is an AI-assisted game studio that runs on your machine, for games on any engine: Unreal Engine 5, Godot, or Poof's own browser engine for phones and desktop browsers. It keeps each game's project status (design decisions, problems, evidence, assets) on the Floor Plan, lets the owner compare design variants and pick one in the Decision Studio, and runs content pipelines from idea to engine. The modules below began as a UE5 C++ companion and still serve UE5 games.
 
 ## Philosophy
 
@@ -53,10 +53,10 @@ Game development in UE5 C++ is a multi-year, multi-system endeavor. PoF exists t
 
 ```bash
 npm install
-npm run dev
+npm run dev -- -p 3001
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The app runs entirely locally — all data is stored in a SQLite database in your home directory.
+Open [http://localhost:3001](http://localhost:3001). Port 3001 is the convention, and the agent guide assumes it; plain `npm run dev` takes port 3000, where other tools often live. The app runs entirely locally — all data is stored in a SQLite database in your home directory.
 
 ## Scripts
 

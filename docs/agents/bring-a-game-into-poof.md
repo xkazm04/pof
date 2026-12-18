@@ -18,6 +18,33 @@ What each room shows is a **view** you write from the game's own facts.
 - **The user mostly talks to you**, in chat.
 - **When the user clicks an option on the Floor Plan,** the click lands at once and waits in the game's inbox. You process it on their next message.
 
+## If the game does not exist yet
+
+Your user may have only an idea, with no folder and no files. Then the chat is your only source. Do this first, then the steps below with the new folder as the game folder.
+
+1. **Agree the idea, the genre and the platforms** with the user. Poof has genre playbooks in `docs/knowledge/genres/` (jRPG, cRPG, action RPG, strategy and more) and mechanic cards in `docs/knowledge/mechanics/`. Read the ones that fit and use them for your suggestions.
+2. **Choose the engine** with the user. `engine.kind` is one of:
+   - `web`: Poof's own browser engine, for phones and desktop browsers. Poof runs the game itself, and the game can go to the marketplace. See `docs/architecture/standard.md`.
+   - `godot` or `ue5`: the game lives in that engine; Poof keeps its status.
+   - `story`: a decision story on Poof's story engine.
+3. **Choose a framework pack.** Two exist, in `standard/knowhow/frameworks/`: `web-action` (browser action games, also cRPG, jRPG and tactics) and `decision-story` (decision stories). Poof does not check the `framework` id, so a made-up id registers without error and helps nobody. Use one of the two.
+4. **Create the game folder outside the Poof repo** and run `git init` in it. Propose `pof.game.json` to the user, and write it only after they agree:
+
+   ```json
+   {
+     "format": "pof.game/1",
+     "id": "my-game",
+     "title": "My Game",
+     "framework": "web-action",
+     "engine": { "kind": "web" }
+   }
+   ```
+
+   The game repo holds only the game and this file. Design decisions, variants and media live in Poof (`~/.pof/games/<id>/`).
+5. **Register and onboard.** Do steps 1 and 2 below from the new folder. When you connect the tools, set `POF_MCP_TOOL_GROUPS=status,decide,council` so the Decision Studio tools come too. Register the folder, then `setMeta`. Write each answer the user already gave in chat as `confirm` with `source: "chat"`, and your own drafts as `propose`. If the user answers several questions in one message, write them all.
+6. **Use the Decision Studio for decisions worth comparing**, such as art, animation and combat feel. Open one with `pof_decide_open`, add variants with `pof_decide_add_round`, or have a council of models make them: `pof_council_presets` lists the seat sets, `pof_council_run` starts one, and each seat costs one model call. Tell the user the link: `http://localhost:3001/decide?g=<id>`. A pick there becomes the decision's answer and reaches you through the inbox.
+7. **The first playable.** On the web engine, run `npm run play -- <game folder>` from the Poof folder. It needs a `game.poof.json` (the engine's content manifest) in the game folder; copy the shape from `standard/packages/engine-play/sample/`.
+
 ## Steps, in order
 
 ### 1. Is Poof running?
@@ -49,7 +76,7 @@ Register it with the game's folder as the **current directory**. The default sco
 
 ```
 cd <the game folder this session runs in>
-claude mcp add pof-mcp -e POF_APP_ORIGIN=http://127.0.0.1:3001 -e POF_MCP_TOOL_GROUPS=status -- node "<poof>/tools/pof-mcp/dist/index.js"
+claude mcp add pof-mcp -e POF_APP_ORIGIN=http://127.0.0.1:3001 -e POF_MCP_TOOL_GROUPS=status,decide,council -- node "<poof>/tools/pof-mcp/dist/index.js"
 claude mcp get pof-mcp
 ```
 

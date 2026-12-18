@@ -226,6 +226,15 @@ export const STATUS_GUIDE = `# Poof project status: onboarding and upkeep
 
 You keep a game's project status in Poof: its design decisions, its open problems, the evidence behind them and its assets. The owner sees it on the Floor Plan page and can click there; every click waits for you in an inbox. Work in this order.
 
+## (a0) A game that does not exist yet
+With only an idea, the chat is your source. Before (a):
+1. Agree the idea, genre and platforms with the user; genre playbooks are in Poof's \`docs/knowledge/genres/\`, mechanic cards in \`docs/knowledge/mechanics/\`.
+2. Choose \`engine.kind\`: \`web\` (Poof's own browser engine, phones and browsers, marketplace-ready), \`godot\`, \`ue5\` or \`story\`.
+3. Choose \`framework\`: \`web-action\` (action, cRPG, jRPG, tactics) or \`decision-story\`. Ids are not checked, so use one that exists.
+4. Create an empty folder outside the Poof repo, \`git init\`, and propose \`pof.game.json\` as in (a). The repo holds only the game; design data and media live in Poof.
+5. Register, \`setMeta\`, write the user's chat answers as \`confirm\` with \`source: "chat"\` and your drafts as \`propose\`.
+6. Send decisions worth comparing (art, animation, combat feel) to the Decision Studio (h). On \`web\`, the first playable runs with \`npm run play -- <game folder>\` from Poof (it needs a \`game.poof.json\`).
+
 ## (a) Register the game
 1. Make sure the game's root folder has a \`pof.game.json\` (format \`pof.game/1\`): \`{ "format": "pof.game/1", "id": "<slug>", "title": "...", "framework": "<slug>", "engine": { "kind": "ue5|godot|web|story", "version": "..." }, "designDir"?: "<relative path>", "evidenceDir"?: "<relative path>" }\`. If it is missing, propose its full contents to the user and write it only after they agree.
 2. Register the folder with \`poof_game_register { root: "<absolute path>" }\`. Re-registering is harmless.
@@ -258,6 +267,7 @@ For a decision that does not fit this game, write \`{ op: "writeDecision", dimen
 
 ## (h) Ask in chat, one question at a time
 After drafting, ask the user in chat about decisions no file answers. Ask one question per message, starting with the dominant item \`poof_status_get\` names. Mark the one you are asking with \`action: "ask"\`. When they answer, write \`action: "confirm"\` with \`value\` and \`source: "chat"\`. Never ask what a file already answers; propose it instead.
+If the user answers in batches, ask several related questions at once and write every answer they give. A decision worth comparing goes to the Decision Studio instead: the \`decide\` tools (\`pof_decide_open\`, \`pof_decide_add_round\`; \`council\` tools make variants) and the page \`/decide?g=<gameId>\`. The owner's pick comes back as an answer in the inbox (i).
 
 ## (i) Every turn: the inbox first
 At the start of every turn, before anything else, call \`poof_inbox { gameId }\` (a hook may have listed the pending clicks already). For each click:

@@ -303,8 +303,11 @@ test('the guide covers (a)-(j) and the views, stays under ~1500 words and names 
   const words = STATUS_GUIDE.split(/\s+/).filter(Boolean).length;
   // 900 before the views section (2026-12-17). The section is ~890 whitespace-separated tokens, most of them the
   // block catalogue's one-line examples (each brace and field counts), so the bound moved to 1500; 1530 on 2026-12-18
-  // for the one-line caption rule (meters count only done, a bars room never shows a sum).
-  assert.ok(words <= 1530, `the guide is ${words} words`);
+  // for the one-line caption rule (meters count only done, a bars room never shows a sum); 1750 on 2026-12-18 for
+  // (a0), a game that does not exist yet (~170 tokens), and the batch + Decision Studio lines in (h).
+  assert.ok(words <= 1750, `the guide is ${words} words`);
+  assert.ok(STATUS_GUIDE.includes('## (a0) A game that does not exist yet'), 'the new-game section is missing');
+  for (const t of ['web-action', 'decision-story', 'npm run play', 'pof_decide_open', '/decide?g=']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   assert.doesNotMatch(STATUS_GUIDE, /gtai|rivet|uprising/i, 'the guide must stay game-agnostic');
   for (const t of ['poof_game_register', 'poof_status_get', 'poof_status_write', 'poof_inbox', 'poof_inbox_ack']) assert.ok(STATUS_GUIDE.includes(t), `the guide never names ${t}`);
 });
