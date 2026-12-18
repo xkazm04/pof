@@ -136,6 +136,8 @@ export interface RenderWorld {
 export function createRenderWorld(capacity: number): RenderWorld;
 ```
 
+Order inside one batch (ruled during execution, binds every executor including the Rust world): destroys apply first, then creates, then transforms. Capacity is checked on the net count (live - destroys + creates). A transform may name a handle created in the same batch. A handle destroyed in a batch may not also be created (`duplicate-handle`) or transformed (`stale-handle`) in it. A create naming handle 0 is `stale-handle`. `index` in a refusal is the index within its own section.
+
 Binary layout of an encoded batch: a 24-byte header of six `u32` (magic `0x31435750`, which reads "PWC1"; revision; create count; transform count; destroy count; zero), then in order `create.handles`, `create.entityIds`, `create.meshes`, `create.materials`, `create.boundsRadii`, `create.transforms`, `transform.handles`, `transform.transforms`, `destroy.handles`.
 
 - [ ] **Step 1: Write the failing tests**
