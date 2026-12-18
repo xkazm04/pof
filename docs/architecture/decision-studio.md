@@ -1,0 +1,70 @@
+# Decision Studio and the council
+
+The Decision Studio (`/decide`) is where a game's owner settles design decisions by comparing
+variants side by side (text, images, runnable spike pages), picking one, writing their own answer,
+or asking for another round with a direction. Variants come from the owner's chat agent or from the
+**council**: the same brief run on several model x effort seats. It is separate from the Floor Plan
+on purpose (owner, 2026-12-18) until the two experiences are consolidated; a pick writes the
+decision's answer through the Floor Plan's own owner door, so both always agree.
+
+Design record: Obsidian `Spark/ideas/decision-studio.md`.
+
+## Where things live
+
+- **Metadata in Poof's DB, media in a file area, nothing in the game repo.** The game repo carries
+  only the game. Tables `studio_explorations`, `studio_rounds`, `studio_variants`, `studio_requests`,
+  `studio_council_runs` (`src/lib/decision-studio/studioDb.ts`) and `council_runs`, `council_outputs`
+  (`src/lib/council/councilDb.ts`), both on the shared `getDb()`.
+- **File area**: `<db dir>/games/<gameId>/explore/<explorationId>/<roundId>/<label>/...`
+  (`~/.pof/games/<id>/explore/` by default; `src/lib/decision-studio/fileArea.ts` refuses `..`,
+  absolute paths and link escapes). Council runs write `<outDir>/<seatId>/...`; `outDir` must be
+  inside `<db dir>/games/`.
+- Wire types: `src/lib/decision-studio/types.ts` (`pof.studio/1`) and `src/lib/council/types.ts`.
+
+## The Studio
+
+- One `exploring` exploration per (game, decision). An exploration has rounds; a round has 1-8
+  variants labelled A, B, ...; a round may be blind (seat identity hidden until the pick).
+- **Submit** (`POST /api/games/[gameId]/studio/submit`, human-gated with the `x-poof-gate` page
+  token like the Floor Plan) carries verdicts (keep/drop) and notes plus ONE of: a pick, an
+  override (written as an `owner` round and picked), or `more` (a direction; with a council preset
+  it starts a blind council run whose outputs land as the next round, without one it queues a
+  request for the chat agent).
+- **A pick** marks the exploration picked, reveals its council runs, and calls `recordOwnerAction`
+  (kind `answer`) in the same transaction: the decision's answer becomes the variant's summary plus
+  "(picked in Decision Studio: <dimension> round <n> <label>)", with a history line and an inbox
+  item for the agent.
+- `GET /api/games/[gameId]/studio` lists explorations and pending requests, and lands finished
+  studio-origin council runs as rounds (`syncRounds`).
+- Agent side: pof-mcp `decide` group (`pof_decide_list`, `pof_decide_open`, `pof_decide_add_round`
+  with `copyFrom`, `pof_decide_requests`, `pof_decide_request_done`); seed script
+  `scripts/decision-studio/import-spike.mjs`.
+- **Spikes are self-contained.** Files are served by `GET .../studio/file/<path>` with
+  `Content-Security-Policy: sandbox allow-scripts` and `nosniff`, into `sandbox="allow-scripts"`
+  frames (an opaque origin). Such a frame cannot fetch its own files without CORS, and the route
+  sends none (it would let any sandboxed page on any site read the area), so a spike is one page
+  with classic scripts and inlined assets.
+
+## The council (`src/lib/council/`)
+
+- A run = mode + brief + seats. Seats: `claude` (`--model`, `--effort`) and `codex` (`-m`,
+  `-c model_reasoning_effort=`); presets in code (`fable-high-vs-astra-xhigh`, `opus-vs-sol`).
+- Modes: `attempts` (every seat answers), `judge` (every seat scores the other seats' outputs, never
+  its own model's), `synthesis` (the first seat fuses picked outputs). Kinds: `text` (no tools),
+  `image` (codex image_gen), `spike` (a self-contained `index.html`, write access confined to the
+  seat folder).
+- Blind runs return no seats and no seat ids until `reveal`. At most 3 CLI children run at once
+  across the machine (slot files in the temp folder); cancel kills each child by PID; a server
+  restart marks orphaned runs failed. Every run spends the owner's subscriptions.
+- `/api/council/presets`, `/api/council/runs` (POST start, GET list), `/api/council/runs/[runId]`
+  (GET, DELETE cancel), `/api/council/runs/[runId]/reveal`; pof-mcp `council` group.
+
+## The page (`src/app/decide`, `src/components/decide/`)
+
+A standalone client page, not in the lab LRU, on the Blueprint tokens (`data-theme="blueprint"`).
+The URL is the state (`g`, `d`). Left: the decisions by area with state marks (exploring, picked,
+open, proposed, confirmed, locked; glyph + word). Centre: the open decision's rounds newest first,
+variants side by side (text, zoomable images, live spike frames), Pick / Keep / Drop / note, a
+direction dock (next round by "my agent" or a council preset, kind) and an override field, and ONE
+Submit per exploration. Council progress is polled. Unseen rounds are tracked per browser
+(localStorage `pof.decide.seen.<g>`).
