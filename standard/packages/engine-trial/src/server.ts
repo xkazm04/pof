@@ -128,10 +128,7 @@ export async function startTrialServer(): Promise<TrialServer> {
       fs: { strict: true, allow: [STANDARD, REPO_MODULES] },
     },
     resolve: { conditions: CLIENT_CONDITIONS, alias: [{ find: /^@pof-std\/([a-z0-9-]+)$/, replacement: `${PACKAGES}$1/src/index.ts` }] },
-    optimizeDeps: {
-      include: ['zod'],
-      entries: [`${HARNESS}host.html`, `${HARNESS}frame.html`].map((p) => p.replace(/\\/g, '/')),
-    },
+    optimizeDeps: { noDiscovery: true, include: [] },
     plugins: [trialHeaders(), kernelFiles()],
   });
   try {
