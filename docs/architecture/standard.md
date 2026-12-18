@@ -50,7 +50,30 @@ vitest `include` and the boundary test pick it up with no shared-file edit.
 | `@pof-std/engine-host` | yes | both sides of `pof.host/1` + `pof.ai/1`. Host: `createHost` frames the game with `sandbox="allow-scripts"` only (opaque origin), validates every message, answers each request id once, refuses undeclared stores `not-declared`, rate-limits, forwards visibility. Stores: `host` (IndexedDB on the host origin, never overwrites a newer save), `file` (download / pick a `.poofsave.json`). AI: `chainAi` over `bridgeAi` (Poof Bridge) and `keyAi` (stub) in the manifest's `playerProviders` order. Game side: `connectHost` and `createLocalStore`. Save hashes use a pure-TS sha256 (`crypto.subtle` is absent on a LAN http page); `standard/test/engine-save-hash.test.ts` pins it to engine-core's |
 | `@pof-std/engine-play` | no | the dev player: `npm run play -- <gameDir> [--port N] [--lan]` serves the host page (status strip: fps, tier, bridge, stores) and the game at `/game/` (CSP `sandbox allow-scripts`) from a valid `game.poof.json`. Sample game in `engine-play/sample/`; `e2e/browserCheck.ts` drives it in headless Chromium |
 | `@pof-std/bridge` | no | Poof Bridge (`npm run bridge`), see below |
+| `@pof-std/engine-render3d` | yes | the boundary between the 3D spine and whatever draws (an **executor**): generational handles, world-change batches with a binary codec (destroys, then creates, then transforms; a refused batch changes nothing), resource commands, the frame request, the `Executor` interface, the shared executor rules (`createRenderWorld`, `createResourceLedger`, `planDraw`) and the fixed probe scene with its expected pixels. No WebGL, WebGPU or PlayCanvas type |
+| `@pof-std/engine-exec-cpu` | yes | the CPU reference executor: opaque triangles, flat colour, entity ids and depth in plain TypeScript; the neutral reference for the others and a way to test what is on screen without a GPU |
+| `@pof-std/engine-exec-poof` | yes | executor 2 of the trial: Poof's own renderer, with a WebGL2 backend (`src/gl`) and a WebGPU backend (`src/gpu`) behind one router |
+| `@pof-std/engine-exec-playcanvas` | yes | executor 1 of the trial: PlayCanvas Engine pinned at 2.25.0 behind the boundary. `src/pcShim.ts` is the only door to PlayCanvas internals and lists every such call in `SHIM_CALLS`; `test/shim.test.ts` reads the pinned type declarations to enforce it |
+| `@pof-std/engine-exec-wgpu` | yes | executor 3 of the trial: the loader and adapter for the Rust kernel in `standard/kernels/poof-kernel` (wgpu 31, one WebAssembly build for WebGPU and WebGL2). Build with `npm run trial:kernel`; `target/` and `pkg/` are git-ignored |
+| `@pof-std/engine-trial` | no | the trial harness: frames a probe page with `sandbox="allow-scripts"`, runs every browser, graphics API and executor against the probe scene, probes what the sandboxed frame can reach, and writes a report. `npm run trial:probe -- [--headed]` writes `standard/trials/evidence/` |
 
+### The 3D executor trial
+
+Poof is choosing who draws its 3D games by measurement. Three executors implement one interface from
+`engine-render3d` and are compared on the same content: PlayCanvas behind an adapter, Poof's own
+TypeScript renderer, and a Rust/wgpu kernel. Design: `docs/superpowers/specs/2026-12-18-poof-3d-engine-trial-design.md`.
+Phase 1a (the boundary and a probe that each executor must draw and read back) is recorded in
+`standard/trials/evidence/phase1a-probe.md`: every executor passes on WebGL2 and WebGPU in Chrome and
+Firefox on the trial PC. Two import rules in `standard/test/boundaries.test.ts` keep the executors apart:
+only `engine-exec-*` and `engine-trial` may import an executor package, and only
+`engine-exec-playcanvas` may import `playcanvas`. Browser tests that need the real GPU run only with
+`POF_TRIAL_GPU=1` and are reported as skipped otherwise.
+
+**Findings (2026-12-18, opaque-origin game frame, Chrome 158 and Firefox 159):** IndexedDB is refused
+with and without the isolation header; Blob workers and WebGL2 in a worker work; with
+`Document-Isolation-Policy` Chrome makes the frame cross-origin isolated and SharedArrayBuffer works
+while the origin stays `null`, and Firefox ignores the header; in Chrome a Blob worker of the frame is
+not a secure context, so WebGPU is absent there, while Firefox offers WebGPU in the worker.
 ### Engine core law
 
 `engine-core` never reads a clock, timer, ambient random source or global; `test/determinism.test.ts`

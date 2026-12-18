@@ -1,0 +1,882 @@
+{
+  "format": "pof.trial-probe/1",
+  "at": "2026-12-18T16:09:32.664Z",
+  "commit": "e5f1cafbcba537ff8a3c5c7eddb1c2f6e693eb45",
+  "machine": {
+    "os": "Windows_NT 10.0.26300 x64",
+    "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+  },
+  "cells": [
+    {
+      "browser": "chromium-swiftshader",
+      "api": "cpu",
+      "executor": "cpu",
+      "browserVersion": "159.0.8154.6",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "cpu",
+        "api": "cpu",
+        "adapter": "cpu-reference",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "no-transparency",
+          "no-near-clip"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "cpu": 88
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 5.800000011920929
+    },
+    {
+      "browser": "chromium-swiftshader",
+      "api": "webgl2",
+      "executor": "playcanvas",
+      "browserVersion": "159.0.8154.6",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "playcanvas",
+        "api": "webgl2",
+        "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency",
+          "playcanvas@2.25.0"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "gpu": 1626708,
+          "cpu": 12092
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 86.5
+    },
+    {
+      "browser": "chromium-swiftshader",
+      "api": "webgl2",
+      "executor": "poof",
+      "browserVersion": "159.0.8154.6",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "poof",
+        "api": "webgl2",
+        "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "gpu": 1057864,
+          "cpu": 9232
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 22.30000001192093
+    },
+    {
+      "browser": "chromium-swiftshader",
+      "api": "webgl2",
+      "executor": "wgpu",
+      "browserVersion": "159.0.8154.6",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "wgpu",
+        "api": "webgl2",
+        "adapter": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency",
+          "wgpu-backend:Gl",
+          "wasm-memory:1835008"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "cpu": 21212,
+          "gpu": 1057928
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 88.89999997615814
+    },
+    {
+      "browser": "chromium-swiftshader",
+      "api": "webgpu",
+      "executor": "playcanvas",
+      "browserVersion": "159.0.8154.6",
+      "failures": [],
+      "status": "unsupported",
+      "detail": "navigator.gpu.requestAdapter returned no adapter",
+      "ms": 15.100000023841858
+    },
+    {
+      "browser": "chromium-swiftshader",
+      "api": "webgpu",
+      "executor": "poof",
+      "browserVersion": "159.0.8154.6",
+      "failures": [],
+      "status": "unsupported",
+      "detail": "navigator.gpu.requestAdapter returned no adapter",
+      "ms": 17.5
+    },
+    {
+      "browser": "chromium-swiftshader",
+      "api": "webgpu",
+      "executor": "wgpu",
+      "browserVersion": "159.0.8154.6",
+      "failures": [],
+      "status": "unsupported",
+      "detail": "wgpu found no webgpu adapter: No suitable graphics adapter found; noop not requested, vulkan not requested, metal not requested, dx12 not requested, gl not requested, webgpu found no adapters",
+      "ms": 41.5
+    },
+    {
+      "browser": "chrome-gpu",
+      "api": "cpu",
+      "executor": "cpu",
+      "browserVersion": "158.0.8127.108",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "cpu",
+        "api": "cpu",
+        "adapter": "cpu-reference",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "no-transparency",
+          "no-near-clip"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "cpu": 88
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 6.300000011920929
+    },
+    {
+      "browser": "chrome-gpu",
+      "api": "webgl2",
+      "executor": "playcanvas",
+      "browserVersion": "158.0.8127.108",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "playcanvas",
+        "api": "webgl2",
+        "adapter": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency",
+          "playcanvas@2.25.0"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "gpu": 1626708,
+          "cpu": 12092
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 78.29999995231628
+    },
+    {
+      "browser": "chrome-gpu",
+      "api": "webgl2",
+      "executor": "poof",
+      "browserVersion": "158.0.8127.108",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "poof",
+        "api": "webgl2",
+        "adapter": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "gpu": 1057864,
+          "cpu": 9232
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 24.400000035762787
+    },
+    {
+      "browser": "chrome-gpu",
+      "api": "webgl2",
+      "executor": "wgpu",
+      "browserVersion": "158.0.8127.108",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "wgpu",
+        "api": "webgl2",
+        "adapter": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11) WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency",
+          "wgpu-backend:Gl",
+          "wasm-memory:1835008"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "cpu": 21212,
+          "gpu": 1057928
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 109.30000001192093
+    },
+    {
+      "browser": "chrome-gpu",
+      "api": "webgpu",
+      "executor": "playcanvas",
+      "browserVersion": "158.0.8127.108",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "playcanvas",
+        "api": "webgpu",
+        "adapter": "nvidia lovelace",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency",
+          "playcanvas@2.25.0"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "gpu": 2047836,
+          "cpu": 12092
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 214
+    },
+    {
+      "browser": "chrome-gpu",
+      "api": "webgpu",
+      "executor": "poof",
+      "browserVersion": "158.0.8127.108",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "poof",
+        "api": "webgpu",
+        "adapter": "nvidia lovelace",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "gpu": 795784,
+          "cpu": 9232
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 145
+    },
+    {
+      "browser": "chrome-gpu",
+      "api": "webgpu",
+      "executor": "wgpu",
+      "browserVersion": "158.0.8127.108",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "wgpu",
+        "api": "webgpu",
+        "adapter": "nvidia lovelace",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency",
+          "wgpu-backend:BrowserWebGpu",
+          "wasm-memory:1507328"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "cpu": 21212,
+          "gpu": 1057928
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 211.79999995231628
+    },
+    {
+      "browser": "firefox",
+      "api": "cpu",
+      "executor": "cpu",
+      "browserVersion": "159.0",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "cpu",
+        "api": "cpu",
+        "adapter": "cpu-reference",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "no-transparency",
+          "no-near-clip"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "cpu": 88
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 4
+    },
+    {
+      "browser": "firefox",
+      "api": "webgl2",
+      "executor": "playcanvas",
+      "browserVersion": "159.0",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "playcanvas",
+        "api": "webgl2",
+        "adapter": "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency",
+          "playcanvas@2.25.0"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "gpu": 1626708,
+          "cpu": 12092
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 98
+    },
+    {
+      "browser": "firefox",
+      "api": "webgl2",
+      "executor": "poof",
+      "browserVersion": "159.0",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "poof",
+        "api": "webgl2",
+        "adapter": "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "gpu": 1057864,
+          "cpu": 9232
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 71
+    },
+    {
+      "browser": "firefox",
+      "api": "webgl2",
+      "executor": "wgpu",
+      "browserVersion": "159.0",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "wgpu",
+        "api": "webgl2",
+        "adapter": "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar WebGL 2.0",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency",
+          "wgpu-backend:Gl",
+          "wasm-memory:1835008"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "cpu": 21212,
+          "gpu": 1057928
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 186
+    },
+    {
+      "browser": "firefox",
+      "api": "webgpu",
+      "executor": "playcanvas",
+      "browserVersion": "159.0",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "playcanvas",
+        "api": "webgpu",
+        "adapter": "webgpu",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency",
+          "playcanvas@2.25.0"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "gpu": 2047836,
+          "cpu": 12092
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 828
+    },
+    {
+      "browser": "firefox",
+      "api": "webgpu",
+      "executor": "poof",
+      "browserVersion": "159.0",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "poof",
+        "api": "webgpu",
+        "adapter": "webgpu",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "gpu": 795784,
+          "cpu": 9232
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 311
+    },
+    {
+      "browser": "firefox",
+      "api": "webgpu",
+      "executor": "wgpu",
+      "browserVersion": "159.0",
+      "failures": [],
+      "status": "pass",
+      "detail": "",
+      "info": {
+        "executor": "wgpu",
+        "api": "webgpu",
+        "adapter": "webgpu",
+        "features": [
+          "opaque-triangles",
+          "flat-color",
+          "instanced",
+          "no-transparency",
+          "wgpu-backend:BrowserWebGpu",
+          "wasm-memory:1507328"
+        ]
+      },
+      "stats": {
+        "drawCalls": 3,
+        "triangles": 206,
+        "instances": 103,
+        "skippedInstances": 0,
+        "resourceBytes": {
+          "cpu": 21212,
+          "gpu": 1057928
+        },
+        "appliedRevision": 2,
+        "appliedResourceSeq": 1
+      },
+      "ms": 591
+    }
+  ],
+  "env": [
+    {
+      "browser": "chromium-swiftshader",
+      "browserVersion": "159.0.8154.6",
+      "isolation": "none",
+      "origin": "null",
+      "crossOriginIsolated": false,
+      "secureContext": true,
+      "workerSecureContext": false,
+      "sharedArrayBuffer": "no",
+      "indexedDb": {
+        "error": "SecurityError: Failed to execute 'open' on 'IDBFactory': access to the Indexed Database API is denied in this context."
+      },
+      "blobWorker": "yes",
+      "offscreenWebgl2InWorker": "yes",
+      "offscreenWebgpuInWorker": {
+        "no": "api-absent"
+      },
+      "webgl2": {
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "parallelShaderCompile": false
+      },
+      "webgpu": {
+        "no": "no-adapter"
+      }
+    },
+    {
+      "browser": "chromium-swiftshader",
+      "browserVersion": "159.0.8154.6",
+      "isolation": "document-isolation-policy",
+      "origin": "null",
+      "crossOriginIsolated": true,
+      "secureContext": true,
+      "workerSecureContext": false,
+      "sharedArrayBuffer": "yes",
+      "indexedDb": {
+        "error": "SecurityError: Failed to execute 'open' on 'IDBFactory': access to the Indexed Database API is denied in this context."
+      },
+      "blobWorker": "yes",
+      "offscreenWebgl2InWorker": "yes",
+      "offscreenWebgpuInWorker": {
+        "no": "api-absent"
+      },
+      "webgl2": {
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "parallelShaderCompile": false
+      },
+      "webgpu": {
+        "no": "no-adapter"
+      }
+    },
+    {
+      "browser": "chrome-gpu",
+      "browserVersion": "158.0.8127.108",
+      "isolation": "none",
+      "origin": "null",
+      "crossOriginIsolated": false,
+      "secureContext": true,
+      "workerSecureContext": false,
+      "sharedArrayBuffer": "no",
+      "indexedDb": {
+        "error": "SecurityError: Failed to execute 'open' on 'IDBFactory': access to the Indexed Database API is denied in this context."
+      },
+      "blobWorker": "yes",
+      "offscreenWebgl2InWorker": "yes",
+      "offscreenWebgpuInWorker": {
+        "no": "api-absent"
+      },
+      "webgl2": {
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "parallelShaderCompile": true
+      },
+      "webgpu": {
+        "vendor": "nvidia",
+        "architecture": "lovelace",
+        "features": [
+          "atomic-vec2u-min-max",
+          "bgra8unorm-storage",
+          "clip-distances",
+          "core-features-and-limits",
+          "depth-clip-control",
+          "depth32float-stencil8",
+          "dual-source-blending",
+          "float32-blendable",
+          "float32-filterable",
+          "indirect-first-instance",
+          "primitive-index",
+          "rg11b10ufloat-renderable",
+          "shader-f16",
+          "subgroup-size-control",
+          "subgroups",
+          "texture-component-swizzle",
+          "texture-compression-bc",
+          "texture-compression-bc-sliced-3d",
+          "texture-compression-unaligned",
+          "texture-formats-tier1",
+          "texture-formats-tier2",
+          "timestamp-query"
+        ]
+      }
+    },
+    {
+      "browser": "chrome-gpu",
+      "browserVersion": "158.0.8127.108",
+      "isolation": "document-isolation-policy",
+      "origin": "null",
+      "crossOriginIsolated": true,
+      "secureContext": true,
+      "workerSecureContext": false,
+      "sharedArrayBuffer": "yes",
+      "indexedDb": {
+        "error": "SecurityError: Failed to execute 'open' on 'IDBFactory': access to the Indexed Database API is denied in this context."
+      },
+      "blobWorker": "yes",
+      "offscreenWebgl2InWorker": "yes",
+      "offscreenWebgpuInWorker": {
+        "no": "api-absent"
+      },
+      "webgl2": {
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "parallelShaderCompile": true
+      },
+      "webgpu": {
+        "vendor": "nvidia",
+        "architecture": "lovelace",
+        "features": [
+          "atomic-vec2u-min-max",
+          "bgra8unorm-storage",
+          "clip-distances",
+          "core-features-and-limits",
+          "depth-clip-control",
+          "depth32float-stencil8",
+          "dual-source-blending",
+          "float32-blendable",
+          "float32-filterable",
+          "indirect-first-instance",
+          "primitive-index",
+          "rg11b10ufloat-renderable",
+          "shader-f16",
+          "subgroup-size-control",
+          "subgroups",
+          "texture-component-swizzle",
+          "texture-compression-bc",
+          "texture-compression-bc-sliced-3d",
+          "texture-compression-unaligned",
+          "texture-formats-tier1",
+          "texture-formats-tier2",
+          "timestamp-query"
+        ]
+      }
+    },
+    {
+      "browser": "firefox",
+      "browserVersion": "159.0",
+      "isolation": "none",
+      "origin": "null",
+      "crossOriginIsolated": false,
+      "secureContext": true,
+      "workerSecureContext": true,
+      "sharedArrayBuffer": "no",
+      "indexedDb": {
+        "error": "SecurityError: IDBFactory.open: The operation is insecure"
+      },
+      "blobWorker": "yes",
+      "offscreenWebgl2InWorker": "yes",
+      "offscreenWebgpuInWorker": "yes",
+      "webgl2": {
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar",
+        "parallelShaderCompile": false
+      },
+      "webgpu": {
+        "vendor": "",
+        "architecture": "",
+        "features": [
+          "bgra8unorm-storage",
+          "core-features-and-limits",
+          "depth-clip-control",
+          "depth32float-stencil8",
+          "dual-source-blending",
+          "float32-blendable",
+          "float32-filterable",
+          "indirect-first-instance",
+          "rg11b10ufloat-renderable",
+          "shader-f16",
+          "texture-compression-bc",
+          "texture-compression-bc-sliced-3d",
+          "timestamp-query"
+        ]
+      }
+    },
+    {
+      "browser": "firefox",
+      "browserVersion": "159.0",
+      "isolation": "document-isolation-policy",
+      "origin": "null",
+      "crossOriginIsolated": false,
+      "secureContext": true,
+      "workerSecureContext": true,
+      "sharedArrayBuffer": "no",
+      "indexedDb": {
+        "error": "SecurityError: IDBFactory.open: The operation is insecure"
+      },
+      "blobWorker": "yes",
+      "offscreenWebgl2InWorker": "yes",
+      "offscreenWebgpuInWorker": "yes",
+      "webgl2": {
+        "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar",
+        "parallelShaderCompile": false
+      },
+      "webgpu": {
+        "vendor": "",
+        "architecture": "",
+        "features": [
+          "bgra8unorm-storage",
+          "core-features-and-limits",
+          "depth-clip-control",
+          "depth32float-stencil8",
+          "dual-source-blending",
+          "float32-blendable",
+          "float32-filterable",
+          "indirect-first-instance",
+          "rg11b10ufloat-renderable",
+          "shader-f16",
+          "texture-compression-bc",
+          "texture-compression-bc-sliced-3d",
+          "timestamp-query"
+        ]
+      }
+    }
+  ],
+  "kernel": {
+    "rawBytes": 4362116,
+    "brotliBytes": 753043
+  }
+}
