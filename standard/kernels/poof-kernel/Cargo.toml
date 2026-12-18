@@ -1,0 +1,38 @@
+# poof-kernel: the Rust/wgpu executor of the 3D trial, compiled to WebAssembly (see build.mjs).
+#
+# wgpu pinned to =31.0.1, the newest release on crates.io on 2026-12-18 (`cargo search wgpu`).
+# Web features in 31.0.1: `webgpu` (the browser's WebGPU through wgpu's own bindings) and `webgl` (WebGL2 through
+# wgpu-core + wgpu-hal's GLES backend, shaders translated by naga at run time).
+# One build serves both APIs: with both features on, `Instance::new` returns the browser-WebGPU context when the
+# descriptor asks for `Backends::BROWSER_WEBGPU` and `navigator.gpu` exists, and the wgpu-core context otherwise
+# (wgpu 31.0.1 src/api/instance.rs, `Instance::new`; docs.rs/wgpu/31.0.1 `Backends`). So build.mjs produces ONE
+# artifact and the kernel picks the backend from `api` at run time. The cost of that choice: the WebGPU path also
+# downloads wgpu-core, wgpu-hal and naga, which only the WebGL2 path uses.
+# wasm-bindgen pinned to =0.2.130 to match the installed wasm-bindgen CLI.
+
+[package]
+name = "poof-kernel"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Poof's 3D trial kernel: the executor's batch rules and an instanced wgpu renderer, for WebGPU and WebGL2."
+license = "UNLICENSED"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# The decoders and the world rules have no dependency, so `cargo test` runs them natively.
+[dependencies]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "=31.0.1", default-features = false, features = ["std", "wgsl", "webgpu", "webgl"] }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4.80"
+js-sys = "0.3.107"
+web-sys = { version = "0.3.107", features = ["HtmlCanvasElement", "console"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+panic = "abort"
+codegen-units = 1
