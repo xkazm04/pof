@@ -3,6 +3,7 @@
 //! - `Ledger`: the resource-batch rules (`resourceLedger.ts`);
 //! - `plan_draw`: what a frame draws and how it is grouped (`drawPlan.ts`);
 //! - `pack_instances`: the 72-byte per-instance layout the renderer uploads.
+//!
 //! No GPU and no WebAssembly dependency here, so all of it is tested natively. Nothing indexes by an input value
 //! without a check.
 
