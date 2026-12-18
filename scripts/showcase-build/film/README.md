@@ -1,0 +1,9 @@
+# Showcase film tooling
+
+The 60-second "Behind the build" film (2026-12-18) was made with these four files, working in C:/Users/kazda/kiro/poof-showcase/video.
+1. `capture.cjs <id...>`: 1080p gameplay through a CDP screencast of each built game's `?autoplay=1` (serve.mjs on :4400 must run), then constant 30 fps H.264.
+   Re-encode for editing with short GOPs (`-g 4 -bf 0`) into `video/src/`, or per-frame seeking is slow.
+2. `serve-root.mjs`: a range-capable static server rooted at poof-showcase (Python's http.server stalls on parallel video ranges).
+3. `comp.html`: a frame-exact compositor. `window.render(t)` draws the film at time t and seeks every visible clip; scenes, cuts and stamps are in one table, timed to the music.
+   Art: Codex image_gen in the marketplace's ink style (intro, outro, a brush stroke and a starburst, keyed to alpha with sharp).
+4. `render.cjs [--stills 1,9.5]`: renders 1,800 JPEG frames (needs installed Chrome for H.264), then ffmpeg joins them with the ElevenLabs track (POST /v1/music, music_v1, 60 s, no vocals).
