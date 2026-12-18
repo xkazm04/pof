@@ -10,13 +10,15 @@
  * Test hooks (for the harness's own tests, never used by a real run):
  *  - `hang=1`          use an executor whose `init` never settles, whatever `executor` says (the timeout path);
  *  - `registry=empty`  treat every executor id as unregistered (the `not-built` path).
+ *
+ * A factory that throws `NotBuiltError` (an executor whose build output is missing) also makes the cell `not-built`.
  */
 import { buildProbeScene, checkCapture, probeDestroyStep } from '@pof-std/engine-render3d';
 import type {
   Executor, ExecutorId, ExecutorInfo, ExecutorStats, FrameRequest, GraphicsApi, ProbeFailure,
 } from '@pof-std/engine-render3d';
 import type { CellStatus } from '../src/report.ts';
-import { EXECUTORS } from './registry.ts';
+import { EXECUTORS, NotBuiltError } from './registry.ts';
 
 export const RESULT_KIND = 'pof.trial-probe-result';
 
@@ -133,6 +135,8 @@ async function probe(q: URLSearchParams, t0: number): Promise<TrialFrameResult> 
     if (failures.length === 0) return done('pass', '', { info, stats });
     return done('fail', `checkCapture: ${first.length} failure(s) at revision 1, ${second.length} after the destroy step`, { info, stats, failures });
   } catch (e) {
+    // A registered executor whose build output is missing is not built, not a failure.
+    if (step === 'create' && e instanceof NotBuiltError) return done('not-built', e.message);
     return done('fail', `${step}: threw ${message(e)}`);
   } finally {
     try {

@@ -22,6 +22,7 @@
     "bridge": "node standard/packages/bridge/src/cli.ts",
     "check:engine-play": "node standard/packages/engine-play/e2e/browserCheck.ts",
     "trial:probe": "node standard/packages/engine-trial/src/cli.ts probe",
+    "trial:kernel": "node standard/kernels/poof-kernel/build.mjs",
     "check:marketplace": "npm --prefix apps/marketplace run check",
     "prove:games-overview": "node scripts/games-overview/prove.mjs",
     "test:e2e": "npx playwright test",

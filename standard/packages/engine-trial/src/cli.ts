@@ -5,7 +5,7 @@
  * Runs the probe matrix and writes `standard/trials/evidence/phase1a-probe.json` and `.md`. Exit 1 when the
  * phase check does not pass, 2 on bad arguments. Node 22.18+/24 strips TypeScript types, so this runs as is.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { ExecutorId } from '@pof-std/engine-render3d';
 import { runMatrix, type MatrixOptions } from './matrix.ts';
@@ -39,6 +39,14 @@ if (!args.ok) {
   process.exit(2);
 }
 const report = await runMatrix(args.value);
+// The wgpu kernel's download size, as `npm run trial:kernel` measured it; absent (unmeasured) when it is not built.
+const sizeFile = fileURLToPath(new URL('../../../kernels/poof-kernel/pkg/size.json', import.meta.url));
+if (existsSync(sizeFile)) {
+  const size = JSON.parse(readFileSync(sizeFile, 'utf8')) as { rawBytes?: unknown; brotliBytes?: unknown };
+  if (typeof size.rawBytes === 'number' && typeof size.brotliBytes === 'number') {
+    report.kernel = { rawBytes: size.rawBytes, brotliBytes: size.brotliBytes };
+  }
+}
 const dir = fileURLToPath(new URL('../../../trials/evidence/', import.meta.url));
 mkdirSync(dir, { recursive: true });
 const json = `${dir}phase1a-probe.json`;

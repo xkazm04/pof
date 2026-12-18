@@ -5,12 +5,16 @@
  *  - `host.html`  the host page: an ordinary page that frames the probe.
  *  - `frame.html` the game frame, sent with `Content-Security-Policy: sandbox allow-scripts`, so it is an
  *                 opaque origin even when opened top-level.
+ *  - `/kernel/*`  the built wgpu kernel, `standard/kernels/poof-kernel/pkg/`, as static files (404 until
+ *                 `npm run trial:kernel` has run; the wgpu executor reports `not-built` then).
  *
  * The frame is an opaque origin, so every module it loads is a CORS request with `Origin: null`; every
  * response carries `Access-Control-Allow-Origin: *`. That is a deliberate test-only widening on a
  * loopback-only server that lives as long as one probe run.
  */
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer as netServer } from 'node:net';
+import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer, type Plugin, type ViteDevServer } from 'vite';
 
@@ -18,6 +22,12 @@ const HARNESS = fileURLToPath(new URL('../harness/', import.meta.url));
 const STANDARD = fileURLToPath(new URL('../../../', import.meta.url));
 const PACKAGES = fileURLToPath(new URL('../../', import.meta.url)).replace(/\\/g, '/');
 const REPO_MODULES = fileURLToPath(new URL('../../../../node_modules/', import.meta.url));
+const KERNEL_PKG = fileURLToPath(new URL('../../../kernels/poof-kernel/pkg/', import.meta.url));
+const KERNEL_TYPES: Record<string, string> = {
+  '.js': 'text/javascript',
+  '.wasm': 'application/wasm',
+  '.json': 'application/json',
+};
 
 export const FRAME_PAGE_CSP = 'sandbox allow-scripts';
 
@@ -55,6 +65,36 @@ function trialHeaders(): Plugin {
   };
 }
 
+/** Serves the built kernel's files at `/kernel/`: only .js, .wasm and .json, never outside `pkg/`, read per request. */
+function kernelFiles(): Plugin {
+  return {
+    name: 'pof-trial-kernel',
+    configureServer(server: ViteDevServer) {
+      server.middlewares.use((req, res, next) => {
+        const raw = new URL(req.url ?? '/', 'http://x').pathname;
+        if (!raw.startsWith('/kernel/')) return next();
+        let path = '';
+        try {
+          path = decodeURIComponent(raw);
+        } catch {
+          // A malformed escape names no file; it falls to the 404 below.
+        }
+        const file = resolve(KERNEL_PKG, `.${path.slice('/kernel'.length)}`);
+        const type = KERNEL_TYPES[extname(file)];
+        if (!file.startsWith(resolve(KERNEL_PKG) + sep) || type === undefined || !existsSync(file) || !statSync(file).isFile()) {
+          res.statusCode = 404;
+          res.end('not found');
+          return;
+        }
+        const body = readFileSync(file);
+        res.setHeader('content-type', type);
+        res.setHeader('content-length', String(body.length));
+        res.end(req.method === 'HEAD' ? undefined : body);
+      });
+    },
+  };
+}
+
 export async function startTrialServer(): Promise<TrialServer> {
   const port = await freePort();
   const server = await createServer({
@@ -78,7 +118,7 @@ export async function startTrialServer(): Promise<TrialServer> {
       include: ['zod'],
       entries: [`${HARNESS}host.html`, `${HARNESS}frame.html`].map((p) => p.replace(/\\/g, '/')),
     },
-    plugins: [trialHeaders()],
+    plugins: [trialHeaders(), kernelFiles()],
   });
   try {
     await server.listen();
