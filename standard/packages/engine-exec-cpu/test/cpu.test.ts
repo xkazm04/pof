@@ -52,12 +52,14 @@ describe('cpu reference executor', () => {
     expect(ex.stats()).toMatchObject({ instances: 1, triangles: 2, drawCalls: 1 });
   });
 
-  it('refuses any api but cpu and a resource seq gap', async () => {
+  it('refuses any api but cpu, stays uninitialised after it, and refuses a resource seq gap', async () => {
     const ex = createCpuExecutor();
     const bad = await ex.init({ api: 'webgl2', width: 256, height: 256 });
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.reason).toBe('api-unavailable');
     const s = buildProbeScene();
+    await expect(ex.applyResources({ ...s.resources, seq: 2 })).rejects.toThrow('executor is not initialised');
+    expect((await ex.init({ api: 'cpu', width: 256, height: 256 })).ok).toBe(true);
     const gap = await ex.applyResources({ ...s.resources, seq: 2 });
     expect(gap.ok).toBe(false);
     if (!gap.ok) expect(gap.reason).toBe('seq-gap');
@@ -69,9 +71,11 @@ describe('cpu reference executor', () => {
     expect(unknown.ok).toBe(false);
     if (!unknown.ok) expect(unknown.reason).toBe('unknown-id');
     expect(ex.stats().appliedResourceSeq).toBe(1);
-    const before = ex.stats().resourceBytes.meshCpu as number;
+    expect(ex.stats().resourceBytes.meshCpu).toBe(72); // the probe quad: 12 positions and 6 indices
     expect(await ex.applyResources({ seq: 2, commands: [{ op: 'release', kind: 'material', id: 4 }] })).toEqual({ ok: true, seq: 2 });
-    expect(ex.stats().resourceBytes.meshCpu as number).toBeLessThan(before);
+    expect(ex.stats().resourceBytes.meshCpu).toBe(72); // a material holds no mesh bytes
+    expect(await ex.applyResources({ seq: 3, commands: [{ op: 'release', kind: 'mesh', id: 1 }] })).toEqual({ ok: true, seq: 3 });
+    expect(ex.stats().resourceBytes.meshCpu).toBe(0);
   });
 
   it('skips an instance whose mesh is not present and counts it', async () => {

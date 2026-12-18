@@ -5,17 +5,18 @@ export interface Target {
   height: number;
   /** RGBA8, row 0 is the top row. */
   color: Uint8Array;
-  entityIds: Uint32Array;
-  /** 0 near .. 1 far. */
+  /** Present in a capture target only; `render`'s target has no id buffer. */
+  entityIds?: Uint32Array;
+  /** 0 near .. 1 far, float32 as a GPU depth buffer stores it. */
   depth: Float32Array;
 }
 
-export function createTarget(width: number, height: number): Target {
+export function createTarget(width: number, height: number, withIds: boolean): Target {
   const t: Target = {
     width, height,
     color: new Uint8Array(width * height * 4),
-    entityIds: new Uint32Array(width * height),
     depth: new Float32Array(width * height),
+    ...(withIds ? { entityIds: new Uint32Array(width * height) } : {}),
   };
   clearTarget(t);
   return t;
@@ -25,14 +26,22 @@ export function createTarget(width: number, height: number): Target {
 export function clearTarget(t: Target): void {
   t.color.fill(0);
   for (let p = 3; p < t.color.length; p += 4) t.color[p] = 255;
-  t.entityIds.fill(0);
+  t.entityIds?.fill(0);
   t.depth.fill(1);
 }
 
 /**
- * Draws one triangle given in pixel coordinates (x right, y down) with depth z per vertex. Coverage is tested
- * at pixel centres with edge functions; either winding is drawn. A pixel is written only where the triangle is
- * strictly nearer than what is there, so ties keep the first drawn. No clipping beyond the viewport.
+ * Edge a->b of a triangle whose vertices run clockwise on screen (x right, y down) is a top edge when it is
+ * horizontal and runs right, and a left edge when it runs up. A pixel centre exactly on such an edge is inside.
+ */
+const topLeft = (ax: number, ay: number, bx: number, by: number): boolean => (by === ay && bx > ax) || by < ay;
+
+/**
+ * Draws one triangle given in pixel coordinates (x right, y down) with depth z per vertex. Coverage is tested at
+ * pixel centres with edge functions and the top-left fill rule GPUs use, so a centre exactly on an edge shared by
+ * two triangles belongs to exactly one of them; either winding is drawn. Depth is interpolated, rounded to float32
+ * and stored as float32, and a pixel is written only where the triangle is strictly nearer than what is there, so
+ * at equal depth the first drawn wins. No clipping beyond the viewport.
  */
 export function drawTriangle(
   t: Target,
@@ -42,26 +51,34 @@ export function drawTriangle(
   rgba: readonly [number, number, number, number],
   entityId: number,
 ): void {
-  const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+  let area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
   if (!(Math.abs(area) > 1e-12)) return;
+  if (area < 0) {
+    // Make the vertices run clockwise on screen, so "inside" is every edge function positive.
+    [x1, y1, z1, x2, y2, z2] = [x2, y2, z2, x1, y1, z1];
+    area = -area;
+  }
+  const tl0 = topLeft(x1, y1, x2, y2); // edge v1 -> v2, weight of v0
+  const tl1 = topLeft(x2, y2, x0, y0); // edge v2 -> v0, weight of v1
+  const tl2 = topLeft(x0, y0, x1, y1); // edge v0 -> v1, weight of v2
   const minX = Math.max(0, Math.floor(Math.min(x0, x1, x2) - 0.5));
   const maxX = Math.min(t.width - 1, Math.ceil(Math.max(x0, x1, x2) - 0.5));
   const minY = Math.max(0, Math.floor(Math.min(y0, y1, y2) - 0.5));
   const maxY = Math.min(t.height - 1, Math.ceil(Math.max(y0, y1, y2) - 0.5));
-  const inv = 1 / area;
   for (let y = minY; y <= maxY; y++) {
     const py = y + 0.5;
     for (let x = minX; x <= maxX; x++) {
       const px = x + 0.5;
-      const w0 = ((x1 - px) * (y2 - py) - (x2 - px) * (y1 - py)) * inv;
-      const w1 = ((x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)) * inv;
-      const w2 = 1 - w0 - w1;
-      if (w0 < 0 || w1 < 0 || w2 < 0) continue;
-      const z = w0 * z0 + w1 * z1 + w2 * z2;
+      const e0 = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1);
+      const e1 = (x0 - x2) * (py - y2) - (y0 - y2) * (px - x2);
+      const e2 = (x1 - x0) * (py - y0) - (y1 - y0) * (px - x0);
+      if (e0 < 0 || e1 < 0 || e2 < 0) continue;
+      if ((e0 === 0 && !tl0) || (e1 === 0 && !tl1) || (e2 === 0 && !tl2)) continue;
+      const z = Math.fround((e0 * z0 + e1 * z1 + e2 * z2) / area);
       const p = y * t.width + x;
       if (!(z < t.depth[p])) continue;
       t.depth[p] = z;
-      t.entityIds[p] = entityId;
+      if (t.entityIds) t.entityIds[p] = entityId;
       t.color[p * 4] = rgba[0];
       t.color[p * 4 + 1] = rgba[1];
       t.color[p * 4 + 2] = rgba[2];
