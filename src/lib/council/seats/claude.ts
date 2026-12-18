@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { childEnv, parseClaudeResult, runChild, withTempDir } from '@pof-std/bridge';
 import type { Seat } from '@/lib/council/types';
-import { SPIKE_ENTRY, listOutputFiles, tailOf, uniqueDirs } from '@/lib/council/seats/common';
+import { REFS_DIR, SPIKE_ENTRY, listOutputFiles, tailOf, uniqueDirs } from '@/lib/council/seats/common';
 import type { SeatAdapter, SeatContext, SeatJob, SeatResult, SeatTranscript } from '@/lib/council/seats/types';
 
 const STRIP_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'];
@@ -89,6 +89,20 @@ function fromParsed(stdout: string, wantJson: boolean): SeatResult {
   };
 }
 
+/** Copy reference images into `<seatDir>/_refs/` and return the prompt note naming the copies ('' when none). */
+export function copyRefsInto(images: readonly string[], seatDir: string): string {
+  if (images.length === 0) return '';
+  const dir = path.join(seatDir, REFS_DIR);
+  fs.mkdirSync(dir, { recursive: true });
+  const names: string[] = [];
+  for (const src of images) {
+    const name = path.basename(src);
+    fs.copyFileSync(src, path.join(dir, name));
+    names.push(`${REFS_DIR}/${name}`);
+  }
+  return `\n\nYour reference images are copied into your folder (Read them there; paths outside your folder are refused): ${names.join(', ')}. Do not link to ${REFS_DIR}/ from your page.`;
+}
+
 export function claudeSeat(command = 'claude'): SeatAdapter {
   return {
     async run(seat: Seat, job: SeatJob, ctx: SeatContext): Promise<SeatResult> {
@@ -98,8 +112,11 @@ export function claudeSeat(command = 'claude'): SeatAdapter {
       }
       if (job.kind === 'spike') {
         const args = claudeSpikeArgs(seat, ctx.seatDir);
+        // A spike seat may Read only inside its own folder (--restricted), so reference images are copied into
+        // `_refs/` there (never listed as outputs) and the prompt says where they are.
+        const refNote = copyRefsInto(job.images ?? [], ctx.seatDir);
         const r = await runChild({
-          command, args, stdin: job.prompt, cwd: ctx.seatDir, env, signal: ctx.signal, onSpawn: ctx.onSpawn,
+          command, args, stdin: job.prompt + refNote, cwd: ctx.seatDir, env, signal: ctx.signal, onSpawn: ctx.onSpawn,
         });
         const transcript: SeatTranscript = { argv: [command, ...args], stdout: r.stdout, stderr: r.stderr, code: r.code };
         if (r.aborted) return { ok: false, error: 'aborted', transcript };

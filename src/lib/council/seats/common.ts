@@ -8,7 +8,9 @@ export const IMAGE_FILE = 'image.png';
 
 /** The folder a spike seat keeps its test artifacts in (browser profiles, screenshots, scratch); never an output. */
 export const QA_DIR = '_qa';
-const SKIP_NAMES = new Set(['.git', 'node_modules', QA_DIR]);
+/** Reference copies a spike seat may read (claude spike seats cannot Read outside their folder). Never an output. */
+export const REFS_DIR = '_refs';
+const SKIP_NAMES = new Set(['.git', 'node_modules', QA_DIR, REFS_DIR]);
 const MAX_FILES = 200;
 
 /**

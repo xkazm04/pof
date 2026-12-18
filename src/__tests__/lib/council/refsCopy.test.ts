@@ -1,0 +1,27 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { copyRefsInto } from '@/lib/council/seats/claude';
+import { REFS_DIR, listOutputFiles } from '@/lib/council/seats/common';
+
+const made: string[] = [];
+afterEach(() => { for (const d of made.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
+const tmp = (): string => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'refs-')); made.push(d); return d; };
+
+describe('claude spike seat reference copies', () => {
+  it('copies refs into _refs/, names them in the prompt note, and never lists them as outputs', () => {
+    const root = tmp();
+    const kit = path.join(root, 'kit'); fs.mkdirSync(kit);
+    const ref = path.join(kit, 'sprite.png'); fs.writeFileSync(ref, 'png');
+    const seatDir = path.join(root, 'run', 's1'); fs.mkdirSync(seatDir, { recursive: true });
+    fs.writeFileSync(path.join(seatDir, 'index.html'), '<p>x</p>');
+    const note = copyRefsInto([ref], seatDir);
+    expect(fs.readFileSync(path.join(seatDir, REFS_DIR, 'sprite.png'), 'utf8')).toBe('png');
+    expect(note).toContain(`${REFS_DIR}/sprite.png`);
+    expect(listOutputFiles(seatDir, path.join(root, 'run'), 'index.html')).toEqual(['s1/index.html']);
+  });
+  it('adds nothing when there are no refs', () => {
+    expect(copyRefsInto([], tmp())).toBe('');
+  });
+});
