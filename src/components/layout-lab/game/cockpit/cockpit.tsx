@@ -59,26 +59,39 @@ export function GameCockpit({ t }: { t: LabTheme }) {
   const select = (id: CockpitTab) => openRoom(id === 'overview' ? null : id);
   const overview = summary && <RegisteredGameOverview game={game} summary={summary} onRetry={() => { void reloadGames({ force: true }); }} />;
 
+  // A registered game with a project status shows the Floor Plan: its title + strip head only the plan's
+  // non-plan states (loading, no status, error); the drawn plan gets the height (the top bar names the game).
+  const floorPlan = !!summary && !summary.problem;
+  const intro = (
+    <>
+      <div style={{ display: 'grid', gap: 2 }}>
+        <MicroLabel mono uppercase tone="muted">Cockpit</MicroLabel>
+        <h2 id="game-cockpit-title" style={{ margin: 0, fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xl)', color: 'var(--lab-ink-deep)' }}>{game.title}</h2>
+      </div>
+      {!summary?.problem && <CockpitWhere read={where.read} onRetry={where.reread} rooms={rooms} onOpenRoom={select} />}
+    </>
+  );
+  const headStyle: CSSProperties = { flex: '0 0 auto', display: 'grid', gap: 'var(--lab-s2)', padding: 'var(--lab-s4) var(--lab-s6) 0' };
+
   return (
     <div data-testid="game-cockpit" data-tab={tab} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      <header style={{ flex: '0 0 auto', display: 'grid', gap: 'var(--lab-s2)', padding: 'var(--lab-s4) var(--lab-s6) 0' }}>
-        <div style={{ display: 'grid', gap: 2 }}>
-          <MicroLabel mono uppercase tone="muted">Cockpit</MicroLabel>
-          <h2 id="game-cockpit-title" style={{ margin: 0, fontFamily: 'var(--lab-font-mono)', fontSize: 'var(--lab-fs-xl)', color: 'var(--lab-ink-deep)' }}>{game.title}</h2>
-        </div>
-        {!summary?.problem && <CockpitWhere read={where.read} onRetry={where.reread} rooms={rooms} onOpenRoom={select} />}
-        {rooms.length > 0 && (
-          <div style={LAB_TABBAR_SCOPE}>
-            <TabBar tabs={tabs} activeId={tab} onChange={select} layoutId="game-cockpit-tabs" accent="var(--lab-ink)" ariaLabel={`${game.title} cockpit`} />
-          </div>
-        )}
-      </header>
-      <div role={rooms.length > 0 ? 'tabpanel' : undefined} aria-labelledby={rooms.length > 0 ? undefined : 'game-cockpit-title'}
+      {(!floorPlan || rooms.length > 0) && (
+        <header style={headStyle}>
+          {!floorPlan && intro}
+          {rooms.length > 0 && (
+            <div style={LAB_TABBAR_SCOPE}>
+              <TabBar tabs={tabs} activeId={tab} onChange={select} layoutId="game-cockpit-tabs" accent="var(--lab-ink)" ariaLabel={`${game.title} cockpit`} />
+            </div>
+          )}
+        </header>
+      )}
+      <div role={rooms.length > 0 ? 'tabpanel' : undefined} aria-labelledby={rooms.length > 0 || floorPlan ? undefined : 'game-cockpit-title'}
         aria-label={rooms.length > 0 ? tabs.find((x) => x.id === tab)?.label : undefined}
         style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {/* A registered game (WP-H1) is not in the Blueprint's records (keyed by the built-in games): its own Overview.
             With a project status it is the Floor Plan (WP3); the facts stay as the fallback and the broken-folder view. */}
-        {summary && (summary.problem ? overview : <FloorPlan gameId={game.id} title={game.title} fallback={overview} />)}
+        {summary && (summary.problem ? overview
+          : <FloorPlan gameId={game.id} title={game.title} fallback={overview} intro={<header style={headStyle}>{intro}</header>} />)}
         {!summary && isBuiltInGameId(game.id) && (tab === 'overview' || tab === 'cast') && <Suspense fallback={<p role="status">Opening cockpit…</p>}>
           <Blueprint game={game.id} tab={tab} operations={<ProjectFacts t={t} game={game}/>} />
         </Suspense>}

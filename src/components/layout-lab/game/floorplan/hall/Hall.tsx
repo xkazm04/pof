@@ -34,7 +34,7 @@ export function Hall({ snap, title, live, act, sel, rooms, lastVisit, nav }: {
   const room = sel.kind === 'room' ? rooms.find((r) => r.area.id === sel.area) : undefined;
   return (
     <section id="fp-hall" className="fp-hall" data-testid="fp-hall" data-view={sel.kind} aria-label={`${title}: the hall`}>
-      <HallHeader snap={snap} title={title} live={live} />
+      <HallHeader snap={snap} live={live} />
       {sel.kind === 'home' || (sel.kind === 'room' && !room) ? (
         <Home snap={snap} act={act} lastVisit={lastVisit} onOpen={nav.open} onReview={nav.review} />
       ) : sel.kind === 'room' && room ? (

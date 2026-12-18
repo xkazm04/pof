@@ -167,7 +167,8 @@ Renders a `100vh` flex column:
   jumps, still dashed + `↗`). It is a `useHeaderPopover` panel (`role="dialog"` "More"): the trigger
   carries `aria-expanded` + `aria-controls`, opening focuses the first item, Escape closes and returns
   focus to the trigger, an outside click closes, and choosing an item closes it after the item's action.
-- **Cockpit** (`game/cockpit/cockpit.tsx`, `GameCockpit`): the game's title, then the **where it
+- **Cockpit** (`game/cockpit/cockpit.tsx`, `GameCockpit`): the game's title (not over a drawn Floor Plan: there the
+  title and strip move into `FloorPlan`'s `intro`, shown only before the plan draws), then the **where it
   stands** strip (`cockpitWhere.tsx`, `GET /api/games/<id>/where` → `WhereItStands`: main sha + subject,
   last night's lanes + open calls, open asks, unjudged images — an absent figure is NOT shown, never 0;
   a figure whose room the game has is a link into it; `problems` as one quiet "Not counted:" line), then

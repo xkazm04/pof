@@ -6,6 +6,8 @@
  * open room, a decision, or the review of drafts. Escape steps back (decision or review to its room, a room to home).
  * No status yet (404): the empty state with the line to tell the agent. A failed read: the reason with Retry, over the
  * `fallback` (the registered game's facts). A failed RE-read keeps the last plan on screen and says it is stale.
+ * `intro` (the Cockpit's title + "where it stands" strip) heads every state EXCEPT the drawn plan: there the app's top
+ * bar already names the game, and the plan takes the height.
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import type { StatusSnapshot } from '@pof-std/contracts';
@@ -84,7 +86,7 @@ function Plan({ snap, title, live, act, gameId, lastVisit, sel, setSel }: {
   );
 }
 
-export function FloorPlan({ gameId, title, fallback }: { gameId: string; title: string; fallback: ReactNode }) {
+export function FloorPlan({ gameId, title, fallback, intro }: { gameId: string; title: string; fallback: ReactNode; intro?: ReactNode }) {
   const status = useGameStatus(gameId);
   const lastVisit = useLastVisit(gameId);
   const [sel, setSel] = useState<Selection>({ kind: 'home' });
@@ -93,15 +95,18 @@ export function FloorPlan({ gameId, title, fallback }: { gameId: string; title: 
   const { read } = status;
 
   if (read.kind === 'loading') {
-    return <div className="fp" data-testid="floorplan" data-state="loading"><LoadingRow label="Reading the project status…" color="var(--lab-ink)" /></div>;
+    return <>{intro}<div className="fp" data-testid="floorplan" data-state="loading"><LoadingRow label="Reading the project status…" color="var(--lab-ink)" /></div></>;
   }
-  if (read.kind === 'none') return <div className="fp" data-testid="floorplan" data-state="none"><FloorPlanEmpty title={title} /></div>;
+  if (read.kind === 'none') return <>{intro}<div className="fp" data-testid="floorplan" data-state="none"><FloorPlanEmpty title={title} /></div></>;
   if (read.kind === 'error') {
     return (
-      <div className="fp fp-fallback" data-testid="floorplan" data-state="error">
-        <InlineErrorRetry message={`Project status unavailable: ${read.message}`} onRetry={status.reread} />
-        {fallback}
-      </div>
+      <>
+        {intro}
+        <div className="fp fp-fallback" data-testid="floorplan" data-state="error">
+          <InlineErrorRetry message={`Project status unavailable: ${read.message}`} onRetry={status.reread} />
+          {fallback}
+        </div>
+      </>
     );
   }
   return (

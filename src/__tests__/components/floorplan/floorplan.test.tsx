@@ -3,9 +3,9 @@
  * at rest, or its decisions' marks when it has none), readiness and the countdown, the top move, the two lanes, since your last visit, drafts.
  */
 import { describe, expect, it } from 'vitest';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { parseStatusSnapshot } from '@pof-std/contracts';
-import { lastVisitKey } from '@/components/layout-lab/game/floorplan';
+import { FloorPlan, lastVisitKey } from '@/components/layout-lab/game/floorplan';
 import { snapshot } from './fixture';
 import { mount, ok, posts, room, sent, stub, setupFloorPlanEnv } from './harness';
 
@@ -33,6 +33,16 @@ describe('the plan at rest', () => {
     expect(container.querySelector('.fp-dim-text')).toBeNull();
     expect(container.querySelector('[aria-label$="the hall"]')).toBeTruthy();
     expect(container.querySelector('.fp-titleblock, aside')).toBeNull();
+  });
+
+  it('the hall header is one slim line without the game title: engine and phase ride as its tooltip', async () => {
+    stub(() => ok(snapshot()));
+    render(<FloorPlan gameId="lanternfall" title="Lanternfall" fallback={null} intro={<h2>Cockpit intro</h2>} />);
+    const head = await screen.findByTestId('fp-titleblock');
+    expect(head.querySelector('h3')).toBeNull();
+    expect(head.textContent).not.toContain('Lanternfall');
+    expect(head.getAttribute('title')).toContain('godot · production');
+    expect(screen.queryByText('Cockpit intro')).toBeNull();
   });
 
   it('draws ONE graphical block per room at rest, the most visual one: figure before checklist and steps, images before cards', async () => {

@@ -242,8 +242,10 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
   nothing drawable shows its decisions' marks (and "Claude Code has not drawn this room yet" when it has no view).
   Nothing is cut mid-word: what does not fit is dropped to the hover text and the screen reader. Settled rooms get
   heavy walls; the open room gets navy walls and its door drawn into the hall.
-- **The hall** (`hall/`): a one-line header (title with the pitch on hover, engine and phase, live, readiness as a
-  meter, the countdown to `meta.launchAt` with `meta.milestones`). Nothing open: **What needs you** in two columns:
+- **The hall** (`hall/`): a slim one-line header (live, readiness as a meter, the countdown to `meta.launchAt` with
+  `meta.milestones`; no game title, the app's top bar names the game; engine, phase, genre and pitch are its hover
+  text). The drawn plan also drops the Cockpit's title + "where it stands" strip: `FloorPlan`'s `intro` prop heads only
+  its loading, no-status and error states, so the plan takes the height. Nothing open: **What needs you** in two columns:
   the top move (the first blocker that needs a human, else rank 1, else the dominant question) as the headline with one
   line of cause and its actions (what each choice leads to is the button's hover text and described-by line; the
   long detail opens behind **Details**), then the drafts to review and **Since your last visit** (history newer than

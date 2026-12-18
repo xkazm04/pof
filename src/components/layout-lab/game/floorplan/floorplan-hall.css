@@ -8,11 +8,12 @@
 .fp-hall-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 @container (max-width: 640px) { .fp-hall-pad { padding: 12px 14px 16px; } }
 
-/* the header: one line of title, live, readiness and countdown */
-.fp-hall-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 28px; padding: 8px 24px; min-height: 44px; box-sizing: border-box;
+/* the header: one slim line of live, readiness and countdown (no title: the app's top bar names the game) */
+.fp-hall-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding: 4px 16px; min-height: 30px; box-sizing: border-box;
   background: var(--fp-paper); border-bottom: 1px solid var(--fp-tint); }
-.fp-hall-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; flex: 1 1 280px; }
-.fp-hall-name h3 { font: 800 18px/24px var(--fp-font); letter-spacing: -.03em; color: var(--lab-ink-deep); }
+.fp-hall-head > .fp-hall-live { margin-right: auto; }
+.fp-hall-head .fp-big b { font-size: 15px; line-height: 18px; }
+.fp-hall-head .fp-big span { font-size: 12px; line-height: 16px; }
 .fp-hall-live { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--lab-muted); }
 .fp-hall-live b { color: var(--lab-ink-deep); }
 .fp-live-dot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--lab-muted); }
