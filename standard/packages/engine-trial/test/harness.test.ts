@@ -4,7 +4,8 @@
 import { chromium } from '@playwright/test';
 import { GAME_FRAME_SANDBOX } from '@pof-std/engine-host';
 import { describe, expect, it } from 'vitest';
-import { runMatrix, SWIFTSHADER_ARGS } from '../src/matrix.ts';
+import type { Browser } from '@playwright/test';
+import { runBrowserCells, runMatrix, SWIFTSHADER_ARGS, type CellPlan } from '../src/matrix.ts';
 import { startTrialServer } from '../src/server.ts';
 
 describe('engine-trial probe harness (headless Chromium, SwiftShader)', () => {
@@ -21,7 +22,8 @@ describe('engine-trial probe harness (headless Chromium, SwiftShader)', () => {
     expect(r.commit).toMatch(/^[0-9a-f]{40}$/);
     expect(r.env).toEqual([]);
     expect(r.kernel).toBeUndefined();
-    expect(r.machine.gpu.length).toBeGreaterThan(0);
+    // SwiftShader is a software rasteriser, not the machine's GPU: a SwiftShader-only run leaves it unmeasured.
+    expect(r.machine.gpu).toBe('unmeasured');
   }, 120_000);
 
   it('the frame really is sandboxed: its origin is opaque', async () => {
@@ -42,10 +44,24 @@ describe('engine-trial probe harness (headless Chromium, SwiftShader)', () => {
       expect(result.origin).toBe('null');
       expect(result.status).toBe('pass');
 
-      // A message that does not come from the frame is ignored, even when it looks like a result.
-      await page.evaluate(() => window.postMessage({ ...window.__trial!.result!, status: 'fail', detail: 'forged' }, '*'));
-      await page.waitForFunction(() => (window.__trial?.ignored ?? 0) > 0, null, { timeout: 10_000 });
-      expect(await page.evaluate(() => window.__trial!.result!.status)).toBe('pass');
+      // Forgeries reach a host whose frame has not answered (hang=1), so only the source and origin checks
+      // stand between a forged result and `result`. Each forgery fails exactly one of the two checks.
+      const forged = { ...result, status: 'pass', detail: 'forged' };
+      const hung = await browser.newPage();
+      await hung.goto(`${server.url}host.html?executor=cpu&api=cpu&hang=1`);
+      const fromHost = await hung.evaluate((data) => {
+        // Right origin, wrong source: the host window itself.
+        window.dispatchEvent(new MessageEvent('message', { data, origin: 'null', source: window }));
+        return { result: window.__trial!.result, ignored: window.__trial!.ignored };
+      }, forged);
+      expect(fromHost).toEqual({ result: undefined, ignored: 1 });
+      const wrongOrigin = await hung.evaluate((data) => {
+        // Right source, wrong origin: claims to be the frame but from a non-opaque origin.
+        const frame = document.querySelector('iframe')!.contentWindow!;
+        window.dispatchEvent(new MessageEvent('message', { data, origin: location.origin, source: frame }));
+        return { result: window.__trial!.result, ignored: window.__trial!.ignored };
+      }, forged);
+      expect(wrongOrigin).toEqual({ result: undefined, ignored: 2 });
     } finally {
       await browser.close();
       await server.close();
@@ -70,4 +86,46 @@ describe('engine-trial probe harness (headless Chromium, SwiftShader)', () => {
     expect(r.cells[0]).toMatchObject({ status: 'fail', detail: 'timeout' });
     expect(r.cells[1]).toMatchObject({ status: 'pass', failures: [] });
   }, 120_000);
+});
+
+describe('runBrowserCells: a browser, context or page failure never rejects the run', () => {
+  const plan: CellPlan[] = [
+    { browser: 'firefox', api: 'webgl2', executor: 'poof' },
+    { browser: 'firefox', api: 'webgpu', executor: 'poof' },
+    { browser: 'firefox', api: 'webgl2', executor: 'wgpu' },
+  ];
+  const run = { baseUrl: 'http://127.0.0.1:1/', timeoutMs: 1000, query: () => '' };
+  const boom = (what: string) => async (): Promise<never> => {
+    throw new Error(`${what} exploded\nsecond line`);
+  };
+  const fake = (o: { newContext: () => Promise<unknown>; connected?: () => boolean; close?: () => Promise<void> }): Browser =>
+    ({ version: () => '1.0', isConnected: o.connected ?? (() => true), newContext: o.newContext, close: o.close ?? (async () => {}) }) as unknown as Browser;
+
+  it('a context that cannot be created fails each cell with the step and the error, and is retried per cell', async () => {
+    let attempts = 0;
+    const r = await runBrowserCells(fake({ newContext: async () => { attempts++; throw new Error('context exploded'); }, close: boom('close') }), plan, run);
+    expect(attempts).toBe(3);
+    expect(r.cells.map((c) => [c.status, c.detail])).toEqual(plan.map(() => ['fail', 'newContext: context exploded']));
+    expect(r.cells.map((c) => [c.api, c.executor, c.browserVersion])).toEqual(plan.map((c) => [c.api, c.executor, '1.0']));
+  });
+
+  it('a page that cannot be created fails that cell, and a browser that is gone fails the rest', async () => {
+    let pages = 0;
+    let connected = true;
+    const context = {
+      newPage: async () => {
+        pages++;
+        connected = false; // the browser dies with the failed page
+        throw new Error('page exploded');
+      },
+      close: boom('context close'),
+    };
+    const r = await runBrowserCells(fake({ newContext: async () => context, connected: () => connected }), plan, run);
+    expect(pages).toBe(1);
+    expect(r.cells.map((c) => [c.status, c.detail])).toEqual([
+      ['fail', 'newPage: page exploded'],
+      ['fail', 'browser: disconnected'],
+      ['fail', 'browser: disconnected'],
+    ]);
+  });
 });

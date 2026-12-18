@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { arch, cpus, release, type } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { chromium, firefox, type Browser, type Page } from '@playwright/test';
+import { chromium, firefox, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import type { ExecutorId, GraphicsApi } from '@pof-std/engine-render3d';
 import type { TrialFrameResult } from '../harness/frame.ts';
 import type { TrialHostState } from '../harness/host.ts';
@@ -30,10 +30,13 @@ export const SWIFTSHADER_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swi
 const GPU_ARGS = ['--use-angle=default', '--ignore-gpu-blocklist', '--enable-gpu'];
 const LOAD_TIMEOUT_MS = 60_000;
 const UNMEASURED = 'unmeasured';
-/** Which browser's WebGL renderer names the machine's GPU best, first wins. */
-const RENDERER_PREFERENCE: readonly BrowserId[] = ['chrome-gpu', 'firefox', 'chromium-swiftshader'];
+/**
+ * Browsers whose WebGL renderer names the machine's GPU, first wins. chromium-swiftshader is absent on
+ * purpose: a software rasteriser is not the machine's GPU, so a SwiftShader-only run leaves gpu unmeasured.
+ */
+const RENDERER_PREFERENCE: readonly BrowserId[] = ['chrome-gpu', 'firefox'];
 
-interface CellPlan { browser: BrowserId; api: GraphicsApi; executor: ExecutorId }
+export interface CellPlan { browser: BrowserId; api: GraphicsApi; executor: ExecutorId }
 
 /** cpu pairs only with api cpu; the GPU executors only with webgl2 and webgpu. */
 const pairs = (api: GraphicsApi, executor: ExecutorId): boolean => (executor === 'cpu') === (api === 'cpu');
@@ -81,13 +84,13 @@ function cellQuery(c: CellPlan, hook: MatrixOptions['testHook'], first: boolean)
 }
 
 async function runCell(
-  page: Page, server: TrialServer, plan: CellPlan, version: string, query: string, timeoutMs: number,
+  page: Page, baseUrl: string, plan: CellPlan, version: string, query: string, timeoutMs: number,
 ): Promise<{ cell: ProbeCell; renderer?: string }> {
   const t0 = performance.now();
   const base = { ...plan, browserVersion: version, failures: [] };
   const fail = (detail: string): ProbeCell => ({ ...base, status: 'fail', detail, ms: performance.now() - t0 });
   try {
-    await page.goto(`${server.url}host.html?${query}`, { waitUntil: 'load', timeout: LOAD_TIMEOUT_MS });
+    await page.goto(`${baseUrl}host.html?${query}`, { waitUntil: 'load', timeout: LOAD_TIMEOUT_MS });
   } catch (e) {
     return { cell: fail(`load: ${isTimeout(e) ? 'timeout' : firstLine(e)}`) };
   }
@@ -114,6 +117,70 @@ async function runCell(
   return { cell, ...extra };
 }
 
+export interface BrowserRun {
+  /** The trial server's URL, ending with `/`. */
+  baseUrl: string;
+  timeoutMs: number;
+  /** The host page query for the i-th cell of this browser. */
+  query: (c: CellPlan, i: number) => string;
+}
+
+/**
+ * Runs one launched browser's cells and never rejects. A context or page that cannot be created fails that
+ * cell with the step and the error (the context is recreated for the next cell); once the browser is gone,
+ * every remaining cell fails with `browser: disconnected`. The caller closes the browser.
+ */
+export async function runBrowserCells(browser: Browser, plan: readonly CellPlan[], run: BrowserRun): Promise<{ cells: ProbeCell[]; renderer?: string }> {
+  const cells: ProbeCell[] = [];
+  let renderer: string | undefined;
+  let version = UNMEASURED;
+  try {
+    version = browser.version() || UNMEASURED;
+  } catch {
+    // Left unmeasured.
+  }
+  let context: BrowserContext | undefined;
+  for (let i = 0; i < plan.length; i++) {
+    const c = plan[i];
+    const t0 = performance.now();
+    const fail = (detail: string): void => {
+      cells.push({ ...c, browserVersion: version, status: 'fail', detail, failures: [], ms: performance.now() - t0 });
+    };
+    if (!browser.isConnected()) {
+      fail('browser: disconnected');
+      continue;
+    }
+    if (context === undefined) {
+      try {
+        context = await browser.newContext({ viewport: { width: 320, height: 320 } });
+      } catch (e) {
+        fail(`newContext: ${firstLine(e)}`);
+        continue;
+      }
+    }
+    let page: Page;
+    try {
+      page = await context.newPage();
+    } catch (e) {
+      fail(`newPage: ${firstLine(e)}`);
+      await context.close().catch(() => {});
+      context = undefined;
+      continue;
+    }
+    try {
+      const r = await runCell(page, run.baseUrl, c, version, run.query(c, i), run.timeoutMs);
+      cells.push(r.cell);
+      if (renderer === undefined && r.renderer !== undefined) renderer = r.renderer;
+    } catch (e) {
+      fail(`cell: ${firstLine(e)}`);
+    } finally {
+      await page.close().catch(() => {});
+    }
+  }
+  await context?.close().catch(() => {});
+  return renderer === undefined ? { cells } : { cells, renderer };
+}
+
 export async function runMatrix(o: MatrixOptions = {}): Promise<ProbeReport> {
   const at = new Date().toISOString();
   const plan = planCells(o);
@@ -123,10 +190,13 @@ export async function runMatrix(o: MatrixOptions = {}): Promise<ProbeReport> {
   let server: TrialServer | undefined;
   try {
     if (plan.length > 0) server = await startTrialServer();
+    const baseUrl = server?.url ?? '';
     const browsers = [...new Set(plan.map((c) => c.browser))];
-    let index = 0;
+    let offset = 0;
     for (const id of browsers) {
       const mine = plan.filter((c) => c.browser === id);
+      const first = offset;
+      offset += mine.length;
       const t0 = performance.now();
       let browser: Browser;
       try {
@@ -135,25 +205,18 @@ export async function runMatrix(o: MatrixOptions = {}): Promise<ProbeReport> {
         const detail = `launch: ${firstLine(e)}`;
         const ms = performance.now() - t0;
         for (const c of mine) cells.push({ ...c, browserVersion: UNMEASURED, status: 'unsupported', detail, failures: [], ms });
-        index += mine.length;
         continue;
       }
       try {
-        const version = browser.version() || UNMEASURED;
-        const context = await browser.newContext({ viewport: { width: 320, height: 320 } });
-        for (const c of mine) {
-          const page = await context.newPage();
-          try {
-            const { cell, renderer } = await runCell(page, server!, c, version, cellQuery(c, o.testHook, index === 0), timeoutMs);
-            cells.push(cell);
-            if (renderer !== undefined && !renderers.has(id)) renderers.set(id, renderer);
-          } finally {
-            index++;
-            await page.close();
-          }
-        }
+        const r = await runBrowserCells(browser, mine, {
+          baseUrl,
+          timeoutMs,
+          query: (c, i) => cellQuery(c, o.testHook, first + i === 0),
+        });
+        cells.push(...r.cells);
+        if (r.renderer !== undefined) renderers.set(id, r.renderer);
       } finally {
-        await browser.close();
+        await browser.close().catch(() => {});
       }
     }
   } finally {
