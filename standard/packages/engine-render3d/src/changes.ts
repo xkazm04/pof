@@ -1,0 +1,104 @@
+/** One tick's changes to the render world. Little-endian binary layout, see encodeBatch. */
+export interface WorldChangeBatch {
+  /** The world's revision after this batch; must be previous + 1. */
+  revision: number;
+  create: {
+    handles: Uint32Array;
+    entityIds: Uint32Array;
+    meshes: Uint32Array;
+    materials: Uint32Array;
+    boundsRadii: Float32Array;
+    /** 16 per entry, column-major. */
+    transforms: Float32Array;
+  };
+  transform: { handles: Uint32Array; /** 16 per entry. */ transforms: Float32Array };
+  destroy: { handles: Uint32Array };
+}
+
+export type DecodeResult<T> = { ok: true; value: T } | { ok: false; reason: 'bad-magic' | 'truncated' | 'bad-length' };
+
+export const BATCH_MAGIC = 0x31435750; // bytes 'P','W','C','1'
+const HEADER_BYTES = 24;
+
+export function emptyBatch(revision: number): WorldChangeBatch {
+  return {
+    revision,
+    create: {
+      handles: new Uint32Array(0),
+      entityIds: new Uint32Array(0),
+      meshes: new Uint32Array(0),
+      materials: new Uint32Array(0),
+      boundsRadii: new Float32Array(0),
+      transforms: new Float32Array(0),
+    },
+    transform: { handles: new Uint32Array(0), transforms: new Float32Array(0) },
+    destroy: { handles: new Uint32Array(0) },
+  };
+}
+
+/** Byte size of an encoded batch with these counts. */
+const sizeOf = (creates: number, transforms: number, destroys: number): number =>
+  HEADER_BYTES + creates * (5 * 4 + 64) + transforms * (4 + 64) + destroys * 4;
+
+/**
+ * Layout: header of six u32 (magic, revision, create count, transform count, destroy count, zero), then
+ * create.handles, create.entityIds, create.meshes, create.materials, create.boundsRadii, create.transforms,
+ * transform.handles, transform.transforms, destroy.handles. Every section is 4-byte aligned.
+ */
+export function encodeBatch(b: WorldChangeBatch): ArrayBuffer {
+  const c = b.create.handles.length;
+  const t = b.transform.handles.length;
+  const d = b.destroy.handles.length;
+  if (
+    b.create.entityIds.length !== c || b.create.meshes.length !== c || b.create.materials.length !== c ||
+    b.create.boundsRadii.length !== c || b.create.transforms.length !== c * 16 ||
+    b.transform.transforms.length !== t * 16
+  ) {
+    throw new RangeError('world-change batch arrays disagree with their entry counts');
+  }
+  const buf = new ArrayBuffer(sizeOf(c, t, d));
+  const dv = new DataView(buf);
+  [BATCH_MAGIC, b.revision, c, t, d, 0].forEach((v, i) => dv.setUint32(i * 4, v, true));
+  const bytes = new Uint8Array(buf);
+  let at = HEADER_BYTES;
+  for (const a of [
+    b.create.handles, b.create.entityIds, b.create.meshes, b.create.materials, b.create.boundsRadii,
+    b.create.transforms, b.transform.handles, b.transform.transforms, b.destroy.handles,
+  ]) {
+    bytes.set(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), at);
+    at += a.byteLength;
+  }
+  return buf;
+}
+
+/** The arrays in the result are views into `buf`, not copies. */
+export function decodeBatch(buf: ArrayBuffer): DecodeResult<WorldChangeBatch> {
+  if (buf.byteLength < HEADER_BYTES) return { ok: false, reason: 'truncated' };
+  const dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== BATCH_MAGIC) return { ok: false, reason: 'bad-magic' };
+  const revision = dv.getUint32(4, true);
+  const c = dv.getUint32(8, true);
+  const t = dv.getUint32(12, true);
+  const d = dv.getUint32(16, true);
+  if (sizeOf(c, t, d) !== buf.byteLength) return { ok: false, reason: 'bad-length' };
+  let at = HEADER_BYTES;
+  const u32 = (n: number): Uint32Array => {
+    const a = new Uint32Array(buf, at, n);
+    at += n * 4;
+    return a;
+  };
+  const f32 = (n: number): Float32Array => {
+    const a = new Float32Array(buf, at, n);
+    at += n * 4;
+    return a;
+  };
+  return {
+    ok: true,
+    value: {
+      revision,
+      create: { handles: u32(c), entityIds: u32(c), meshes: u32(c), materials: u32(c), boundsRadii: f32(c), transforms: f32(c * 16) },
+      transform: { handles: u32(t), transforms: f32(t * 16) },
+      destroy: { handles: u32(d) },
+    },
+  };
+}

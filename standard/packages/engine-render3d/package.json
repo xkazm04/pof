@@ -1,0 +1,14 @@
+{
+  "name": "@pof-std/engine-render3d",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Poof 3D render boundary: generational handles, binary world-change batches and a dense render world. No renderer library; executors decode the same bytes.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  }
+}

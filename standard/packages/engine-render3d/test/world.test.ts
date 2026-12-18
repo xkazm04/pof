@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { createRenderWorld, emptyBatch, type WorldChangeBatch } from '../src/index.ts';
+
+const create = (rev: number, hs: number[]): WorldChangeBatch => {
+  const b = emptyBatch(rev);
+  b.create = {
+    handles: Uint32Array.from(hs),
+    entityIds: Uint32Array.from(hs, (h) => h * 10),
+    meshes: Uint32Array.from(hs, () => 1),
+    materials: Uint32Array.from(hs, () => 2),
+    boundsRadii: Float32Array.from(hs, () => 1),
+    transforms: Float32Array.from(hs.flatMap((h) => Array.from({ length: 16 }, (_, i) => h + i / 100))),
+  };
+  return b;
+};
+const live = (w: ReturnType<typeof createRenderWorld>) => Array.from(w.view().handles.subarray(0, w.view().count));
+
+describe('render world', () => {
+  it('applies creates, transforms and destroys and keeps rows dense', () => {
+    const w = createRenderWorld(8);
+    expect(w.apply(create(1, [1, 2, 3]))).toEqual({ ok: true, revision: 1 });
+    const t = emptyBatch(2);
+    t.transform = { handles: Uint32Array.of(3), transforms: new Float32Array(16).fill(9) };
+    t.destroy = { handles: Uint32Array.of(2) };
+    expect(w.apply(t).ok).toBe(true);
+    const v = w.view();
+    expect(v.count).toBe(2);
+    expect(live(w).sort()).toEqual([1, 3]);
+    const row = live(w).indexOf(3);
+    expect(v.entityIds[row]).toBe(30); // the moved row carries its own data
+    expect(Array.from(v.transforms.subarray(row * 16, row * 16 + 16))).toEqual(new Array(16).fill(9));
+    expect(w.revision()).toBe(2);
+  });
+  it('refuses a revision gap or a repeated revision and changes nothing', () => {
+    const w = createRenderWorld(4);
+    w.apply(create(1, [1]));
+    const gap = { ok: false, refusal: { reason: 'revision-gap', index: 0 } };
+    expect(w.apply(create(3, [2]))).toEqual(gap);
+    expect(w.apply(create(1, [2]))).toEqual(gap);
+    expect(w.revision()).toBe(1);
+    expect(w.view().count).toBe(1);
+  });
+  it('refuses a whole batch when one entry is bad', () => {
+    const w = createRenderWorld(4);
+    w.apply(create(1, [1]));
+    const b = create(2, [2]);
+    b.transform = { handles: Uint32Array.of(1, 99), transforms: new Float32Array(32) };
+    expect(w.apply(b)).toEqual({ ok: false, refusal: { reason: 'stale-handle', index: 1 } });
+    expect(w.view().count).toBe(1);
+    expect(w.revision()).toBe(1);
+  });
+  it('refuses a duplicate create and a create beyond capacity', () => {
+    const w = createRenderWorld(2);
+    w.apply(create(1, [1]));
+    expect(w.apply(create(2, [2, 1]))).toEqual({ ok: false, refusal: { reason: 'duplicate-handle', index: 1 } });
+    expect(w.apply(create(2, [2, 3]))).toEqual({ ok: false, refusal: { reason: 'capacity', index: 1 } });
+    expect(w.view().count).toBe(1);
+  });
+  it('refuses a destroy of a handle that is not live', () => {
+    const w = createRenderWorld(2);
+    const b = emptyBatch(1);
+    b.destroy = { handles: Uint32Array.of(5) };
+    expect(w.apply(b)).toEqual({ ok: false, refusal: { reason: 'stale-handle', index: 0 } });
+  });
+});
