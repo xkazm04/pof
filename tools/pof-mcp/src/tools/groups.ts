@@ -31,6 +31,9 @@ import { ASSET_TOOLS } from './assets.js';
 import { STORY_TOOLS } from './story.js';
 import { STUDIO_TOOLS } from './studio.js';
 import { STATUS_TOOLS } from './status.js';
+import { COUNCIL_TOOLS } from './council.js';
+// Decision Studio (decide group)
+import { DECIDE_TOOLS } from './decide.js';
 
 /** The env var an operator sets per client to trim the advertised surface. */
 export const GROUPS_ENV = 'POF_MCP_TOOL_GROUPS';
@@ -56,6 +59,8 @@ export const TOOL_GROUPS: ToolGroup[] = [
   { name: 'story', description: 'Story decision graphs (pof.storygraph/1) — read a stored graph (bounded), its structural findings, the bounded walker whose findings are LEADS, and import.', tools: STORY_TOOLS },
   { name: 'studio', description: 'Studio threads — compose the owner\'s board of live PoF views, ask the owner an A/B/C question (answered as the next turn), hand a thread\'s branch to the Night room, and read where a game stands.', tools: STUDIO_TOOLS },
   { name: 'status', description: 'Poof project status (the Floor Plan) — the onboarding guide, register a game folder, a bounded read of decisions and problems, one write door, and the owner\'s click inbox with its ack.', tools: STATUS_TOOLS },
+  { name: 'council', description: 'Model council — the same brief on several model x effort seats (Fable high vs Astra xhigh): attempts, cross-judging, synthesis; text, images (codex) or runnable spikes. Starting a run SPENDS one model call per seat.', tools: COUNCIL_TOOLS },
+  { name: 'decide', description: 'Decision Studio (the owner\'s /decide page) — open an exploration of a design decision, add rounds of variants (text, images, runnable spike pages via copyFrom), and serve the owner\'s "more" requests. The owner picks on the page; a pick becomes the decision\'s answer in the status inbox.', tools: DECIDE_TOOLS },
 ];
 
 export const GROUP_NAMES: string[] = TOOL_GROUPS.map((g) => g.name);
@@ -127,7 +132,7 @@ export const GROUPS_TOOL: ToolDef = {
   // no editor and no disk, so it is the most auto-approvable tool the server has.
   annotations: readOnly('Tool groups'),
   description:
-    "List pof-mcp's tool groups and which are advertised this session. pof-mcp's surface is split into families (pipeline, harness, sims, ue, design, assets, story, studio, status) and an operator may trim it per client via the POF_MCP_TOOL_GROUPS env var. Call this when a tool you expected is absent: it names every hidden group and the tools inside it, so you can say what you are missing instead of assuming the capability does not exist. Gating is static — hidden tools return an explicit error rather than silently missing.",
+    "List pof-mcp's tool groups and which are advertised this session. pof-mcp's surface is split into families (pipeline, harness, sims, ue, design, assets, story, studio, status, council, decide) and an operator may trim it per client via the POF_MCP_TOOL_GROUPS env var. Call this when a tool you expected is absent: it names every hidden group and the tools inside it, so you can say what you are missing instead of assuming the capability does not exist. Gating is static — hidden tools return an explicit error rather than silently missing.",
   inputSchema: { type: 'object', properties: {}, required: [], additionalProperties: false },
   example: { args: {}, note: 'Read-only; reports the group table for the running server.' },
   handler: async () => groupReport(process.env[GROUPS_ENV]),

@@ -8,6 +8,9 @@ import { ASSET_TOOLS } from './assets.js';
 import { STORY_TOOLS } from './story.js';
 import { STUDIO_TOOLS } from './studio.js';
 import { STATUS_TOOLS } from './status.js';
+import { COUNCIL_TOOLS } from './council.js';
+// Decision Studio (decide group)
+import { DECIDE_TOOLS } from './decide.js';
 import { GROUPS_TOOL, TOOL_GROUPS, resolveEnabledGroups, groupOf, GROUPS_ENV } from './groups.js';
 import { topologyFilter, topologyHolds, UNRESOLVED_TOPOLOGY, type TopologyResolution } from './topology.js';
 
@@ -34,6 +37,8 @@ export const TOOLS: ToolDef[] = [
   ...STORY_TOOLS,
   ...STUDIO_TOOLS,
   ...STATUS_TOOLS,
+  ...COUNCIL_TOOLS,
+  ...DECIDE_TOOLS,
   GROUPS_TOOL,
 ];
 

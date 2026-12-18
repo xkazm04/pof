@@ -46,6 +46,12 @@ export const EXAMPLE_SKIP: Record<string, string> = {
   poof_inbox_ack: 'write tool — settles an owner click (once only, 409 after); covered by status.test.ts with a mocked client',
   poof_game_register: 'write tool — inserts a registered-games row for a folder on disk; covered by status.test.ts with a mocked client',
   pof_studio_board: 'needs a Studio thread that exists — a fresh DB has none (not even inbox until a session lands there), so a static example would fail; covered by studio-tools.test.ts with a mocked client',
+  // Decision Studio (decide group)
+  pof_decide_open: 'write tool — opens a Decision Studio exploration (one per decision; a second is 409); covered by decide-tools.test.ts with a mocked client',
+  pof_decide_add_round: 'write tool — adds a round and copies files into the Studio file area; covered by decide-tools.test.ts with a mocked client',
+  pof_decide_request_done: 'write tool — settles an owner request (once only, 409 after); covered by decide-tools.test.ts with a mocked client',
+  pof_council_run: 'write tool that spends one model call per seat — covered by the app runner tests with fake seats and the WPa manual smoke',
+  pof_council_get: 'needs a concrete runId — a fresh DB has no council run',
 };
 
 /**

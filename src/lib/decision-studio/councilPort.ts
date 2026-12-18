@@ -1,0 +1,27 @@
+/**
+ * The Studio's one door into the council (`@/lib/council/runner`, built by the council package). Everything the
+ * Studio needs from it goes through here, so the service is tested with this module mocked and a change in the
+ * runner's surface touches one file.
+ */
+import { getRun, revealRun, startRun } from '@/lib/council/runner';
+import { findPreset, seatsFrom } from '@/lib/council/presets';
+import type { CouncilRun, CouncilRunInput, Seat } from '@/lib/council/types';
+
+/** The seats of a named preset, or `null` when there is no such preset. */
+export function presetSeats(presetId: string): Seat[] | null {
+  const p = findPreset(presetId);
+  return p ? seatsFrom(p.seats) : null;
+}
+
+export function startCouncilRun(input: CouncilRunInput): CouncilRun {
+  return startRun(input);
+}
+
+/** The run with seat identity (the Studio stores it and hides it itself while a round is blind). */
+export function readCouncilRun(runId: string): CouncilRun | null {
+  return getRun(runId, { reveal: true }) ?? null;
+}
+
+export function revealCouncilRun(runId: string): void {
+  revealRun(runId);
+}

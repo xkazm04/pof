@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DECIDE_TOOLS, summarizeStudio } from './tools/decide.js';
+import { groupOf } from './tools/index.js';
+import type { ToolDef } from './tools/shared.js';
+import type { PofClient } from './pofClient.js';
+
+/** The decide family over a stubbed PofClient: routes and bodies, game-id validation, the bounded list. */
+
+function tool(name: string): ToolDef {
+  const t = DECIDE_TOOLS.find((x) => x.name === name);
+  assert.ok(t, `tool ${name} not registered`);
+  return t!;
+}
+
+interface Call { method: 'get' | 'post'; path: string; body?: unknown }
+
+function mock(answer: (call: Call) => unknown = () => ({ ok: true })) {
+  const calls: Call[] = [];
+  const pof = {
+    get: async (p: string) => { const c: Call = { method: 'get', path: p }; calls.push(c); return answer(c); },
+    post: async (p: string, body: unknown) => { const c: Call = { method: 'post', path: p, body }; calls.push(c); return answer(c); },
+  } as unknown as PofClient;
+  return { pof, calls };
+}
+
+const STUDIO = {
+  format: 'pof.studio/1', gameId: 'castra',
+  explorations: [{
+    id: 'ex-1', dimension: 'look.animation', question: 'Rig or sprites?', state: 'exploring',
+    rounds: [
+      { id: 'r-1', n: 1, by: 'agent', blind: false, direction: 'two takes', variants: [{ id: 'v-1', label: 'A', kind: 'spike', summary: 'Rig', verdict: 'keep', note: 'nice', files: ['A/index.html', 'A/app.js'] }] },
+      { id: 'r-2', n: 2, by: 'council', blind: true, direction: 'images', councilRunId: 'run-1', variants: [{ id: 'v-2', label: 'A', kind: 'image', summary: 'Sprite', verdict: 'none' }] },
+    ],
+  }],
+  requests: [{ id: 'rq-1', explorationId: 'ex-1', direction: 'Painterly', state: 'pending' }],
+  councilRuns: [{ runId: 'run-2', explorationId: 'ex-1', direction: 'more', state: 'running' }],
+};
+
+test('every decide tool is in the decide group', () => {
+  for (const t of DECIDE_TOOLS) assert.equal(groupOf(t.name), 'decide', t.name);
+});
+
+test('pof_decide_list reads the studio route and keeps the latest round only; explorationId gives every round', async () => {
+  const { pof, calls } = mock(() => STUDIO);
+  const out = await tool('pof_decide_list').handler({ gameId: 'castra', dimension: 'look.animation' }, pof) as Record<string, any>;
+  assert.equal(calls[0].path, '/api/games/castra/studio?dimension=look.animation');
+  assert.equal(out.explorations[0].rounds, 2);
+  assert.equal(out.explorations[0].latestRound[0].n, 2);
+  assert.equal(out.pendingRequests, 1);
+  assert.equal(out.runningCouncilRuns[0].runId, 'run-2');
+  const one = summarizeStudio(STUDIO, 'ex-1') as Record<string, any>;
+  assert.equal(one.exploration.allRounds.length, 2);
+  assert.equal(one.exploration.allRounds[0].variants[0].files, 2);
+  assert.throws(() => summarizeStudio(STUDIO, 'ex-nope'), /no exploration/);
+});
+
+test('write tools post to their routes; a bad game id is refused before any call', async () => {
+  const { pof, calls } = mock();
+  await tool('pof_decide_open').handler({ gameId: 'castra', dimension: 'look.animation', question: 'Rig or sprites?' }, pof);
+  await tool('pof_decide_add_round').handler({
+    gameId: 'castra', explorationId: 'ex-1', direction: 'two takes', blind: true,
+    variants: [{ kind: 'spike', summary: 'Rig', copyFrom: ['C:/games/castra/spikes/a'] }],
+  }, pof);
+  await tool('pof_decide_request_done').handler({ gameId: 'castra', id: 'rq-1', state: 'done', note: 'round 3' }, pof);
+  assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [
+    'post /api/games/castra/studio/explorations',
+    'post /api/games/castra/studio/explorations/ex-1/rounds',
+    'post /api/games/castra/studio/requests',
+  ]);
+  assert.deepEqual(calls[1].body, { direction: 'two takes', variants: [{ kind: 'spike', summary: 'Rig', copyFrom: ['C:/games/castra/spikes/a'] }], by: 'agent', blind: true });
+  assert.deepEqual(calls[2].body, { id: 'rq-1', state: 'done', note: 'round 3' });
+  const { pof: p2, calls: c2 } = mock();
+  await assert.rejects(tool('pof_decide_open').handler({ gameId: 'Bad Id', dimension: 'x', question: 'q' }, p2), /game id/);
+  assert.equal(c2.length, 0);
+});
+
+test('pof_decide_requests phrases each pending request with its next steps', async () => {
+  const { pof, calls } = mock(() => ({ requests: STUDIO.requests }));
+  const out = await tool('pof_decide_requests').handler({ gameId: 'castra' }, pof) as Record<string, any>;
+  assert.equal(calls[0].path, '/api/games/castra/studio/requests');
+  assert.equal(out.pending, 1);
+  assert.match(out.requests[0].todo, /pof_decide_add_round/);
+  assert.match(out.requests[0].todo, /rq-1/);
+});

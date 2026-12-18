@@ -136,6 +136,14 @@ const ROUTE_SCOPE: Record<string, { scoped: boolean; why: string }> = {
   'games/[gameId]/status/write': { scoped: false, why: 'one gs_* write by game_id; no project column' },
   'games/[gameId]/status/inbox': { scoped: false, why: 'lists gs_inbox by game_id; no project column' },
   'games/[gameId]/status/inbox/ack': { scoped: false, why: 'settles one gs_inbox row by (id, game_id); no project column' },
+  // Decision Studio (decide group)
+  'games/[gameId]/studio': { scoped: false, why: 'lists studio_* explorations, requests and council runs by game_id; no project column' },
+  'council/presets': { scoped: false, why: 'code-defined preset list; no table' },
+  'council/runs': { scoped: false, why: 'council_runs keyed by run id and origin; no project column' },
+  'council/runs/[runId]': { scoped: false, why: 'reads one council run by its own id; no project column' },
+  'games/[gameId]/studio/explorations': { scoped: false, why: 'opens one studio_explorations row by game_id; no project column' },
+  'games/[gameId]/studio/explorations/[id]/rounds': { scoped: false, why: 'adds a studio_rounds/studio_variants round to an exploration of the game; no project column' },
+  'games/[gameId]/studio/requests': { scoped: false, why: 'lists or settles studio_requests rows by game_id; no project column' },
 
   // ── genuinely project-free routes ──────────────────────────────────────────
   'ability-spec': { scoped: false, why: 'catalog data keyed by catalogId/entityId; no project column' },
