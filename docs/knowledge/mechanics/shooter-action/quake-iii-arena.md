@@ -1,0 +1,58 @@
+# Quake III Arena (1999, id Software)
+> Deep pass 2026-12-18. Numbers come from the released GPL source (github id-Software/Quake-III-Arena), read via fetch. Web search was unavailable (budget exhausted), so developer-interview material is thin and the bot-AI thesis PDF timed out. Note: the earlier quick-pass said mega respawn 35 s and powerups 120 s; the source confirms that, while competitive guides use 30 s timing (see Progression).
+
+## Core loop and session shape
+- Multiplayer-only arena shooter: modes Free for All, Team Deathmatch, 1v1 Tournament, Capture the Flag; DM maps up to 16 players, tournament maps built for two ([Wikipedia](https://en.wikipedia.org/wiki/Quake_III_Arena)). Nine people, 18 months (same source).
+- Single-player is a tier ladder of bot matches from Crash (tier 0) to Xaero (tier 7); five bot skill levels ([Wikipedia](https://en.wikipedia.org/wiki/Quake_III_Arena)).
+- Loop in a duel: spawn with machinegun and gauntlet, run to weapons and armor, control the timed items, out-aim the opponent, die and drop your weapon for the opponent ([Wikipedia](https://en.wikipedia.org/wiki/Quake_III_Arena)).
+- Spawn selection picks randomly from the furthest half of non-telefragging spawns, measured from where you died, not from enemies ([g_client.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_client.c)). Respawn health is max+25 (125 at the default 100), armor 0, 100 machinegun bullets (50 in team mode) ([g_client.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_client.c)).
+
+## Abilities and player possibilities
+- Verbs: run, strafe-jump, rocket-jump, crouch, grapple (team/mod), pick up items. No classes, no builds; the only loadout is what you grabbed this life ([Wikipedia](https://en.wikipedia.org/wiki/Quake_III_Arena)).
+- Weapon roster in code order: gauntlet, machinegun, shotgun, grenade launcher, rocket launcher, lightning gun, railgun, plasma gun, BFG10K, grapple ([bg_public.h](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_public.h)).
+- Weapon rules (from source):
+  - Machinegun 7 dmg per bullet, 100 ms refire; Shotgun 11 pellets x 10 dmg, 1000 ms; Lightning 8 dmg per 50 ms tick (160 dps); Railgun 100 dmg, 1500 ms, pierces up to 4 targets, range 8192; Gauntlet 50 dmg at range 32, 400 ms ([g_weapon.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_weapon.c), [bg_pmove.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_pmove.c), [bg_public.h](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_public.h)).
+  - Rocket 100 direct + 100 splash, radius 120, speed 900, 800 ms refire; grenade 100/100, radius 150, speed 700, gravity, bounces, 2500 ms fuse; plasma 20 direct/15 splash, radius 20, speed 2000, 100 ms refire; BFG 100/100 radius 120, speed 2000, 200 ms ([g_missile.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_missile.c)).
+- Self-damage is halved after knockback is computed, so rocket jumping costs health but still launches you ([g_combat.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_combat.c)). Knockback equals damage capped at 200 (same file).
+- Movement is the hidden build space: ground friction 6, ground accel 10, air accel 1, stopspeed 100; air movement only adds speed projected on the wish direction, so turning in the air builds speed past the cap (strafe-jumping). The code comment calls the "proper" fix one that "feels bad" ([bg_pmove.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_pmove.c)).
+- Powerups (30 s each, flight 60 s): Quad Damage, Battle Suit, Haste (speed and refire x1.3), Invisibility, Regeneration, Flight. Holdables: teleporter, medkit (60) ([bg_misc.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_misc.c), [g_active.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_active.c)). Quad multiplier comes from cvar g_quadfactor (value 4 is recall).
+
+## Progression and balancing
+- No progression; the economy is the map. Pickup values: armor shard 5, armor 50, heavy armor 100; health 5/25/50 and mega 100; weapon pickups carry ammo (rocket launcher 10, railgun 10, lightning 100, plasma 50) ([bg_misc.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_misc.c)).
+- Respawn timers in code: armor 25, health 35, mega health 35, ammo 40, holdables 60, powerups 120; powerups first appear 45 s +/- 15 s after load ([g_items.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_items.c)). Competitive guidance treats mega and red armor as a 30 s cycle and teaches memorizing digit swaps (0-3, 1-4, 2-5) ([Dignitas](https://dignitas.gg/articles/how-to-master-quake-spawn-timers-controlling-mega-and-armor)); the two sources disagree (35 vs 30), likely because tournament mods retune it (recall).
+- Overheal: small and mega health may exceed max up to 2x; everything else caps at max. Above max, health and armor drop 1 per second. Regeneration gives +15 per second below 100 (to 110) and +5 per second up to 200 ([g_items.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_items.c), [g_active.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_active.c)).
+- Ammo cap 200; low-ammo pickup rule gives a single shot if you already hold the base quantity ([g_items.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_items.c)).
+- Armor absorbs `ceil(damage * ARMOR_PROTECTION)` capped by armor left ([g_combat.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_combat.c)); the constant is 2/3 (recall). Splash damage falls off linearly: `damage * (1 - dist/radius)` (same file).
+- Balance by time-cost: strongest weapons have the longest refire (rail 1500 ms) and the dying player drops their weapon, so a kill also arms the killer ([Wikipedia](https://en.wikipedia.org/wiki/Quake_III_Arena)). Competitive standard became the CPM mod ruleset adopted by CPL in July 2006 (same source).
+- Bot tiers are the only difficulty curve; 5 skill levels (same source).
+
+## Story and quest design
+- None. Fiction is the arena; the "story" of single-player is climbing tiers against named bots with chat personalities ([Wikipedia](https://en.wikipedia.org/wiki/Quake_III_Arena)). Tournament maps can serve as single-player boss battles (same source).
+
+## Enemy and opponent intelligence
+- Bots descend from Quake II Gladiator bots ported by Jan Paul van Waveren; Xaero is based on the Gladiator bot Zero ([Wikipedia](https://en.wikipedia.org/wiki/Quake_III_Arena)).
+- Personality is data: per-bot item preference weights are set in botfiles inside the pk3; item_botroam is an invisible magnet entity with weight 0 to 400 that pulls bots into underused areas; keys notbot, notsingle, SUSPENDED (bots only chase suspended items reachable by a jump pad); bots cannot use the flight powerup ([Q3Radiant manual](https://icculus.org/gtkradiant/documentation/q3radiant_manual/appndx/appn_b_5.htm)).
+- Designer guidance: place roam entities only after watching a bot-only match; one id CTF map had bots always using one base entrance (same source).
+- Bots chat with scripted per-character lines, with alternates to reduce repetition (Wikipedia). Fuzzy-logic goal weighting and area-awareness navigation are from the van Waveren thesis, not read (PDF fetch timed out) (recall).
+
+## Feel
+- Movement skill ceiling: strafe-jump and rocket-jump are emergent from friction/air-accel constants, not special code.
+- Rocket speed 900 against a player running about 320 gives dodgeable but predictable projectiles (320 recall); railgun hitscan makes aim the pure skill check.
+- Server tick is 100 ms (FRAMETIME) with snapshot delta compression over UDP ([g_local.h](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_local.h), [Wikipedia](https://en.wikipedia.org/wiki/Quake_III_Arena)). Carnage reward timer 3000 ms, reward sprite 2000 ms (g_local.h) for multi-kill feedback.
+- Highly customizable FOV, enemy model (force bright skins) for readability; mods run in a VM ([Wikipedia](https://en.wikipedia.org/wiki/Quake_III_Arena)).
+
+## Primitives to steal
+- **Timed pickup clock.** Rule: a few high-value items on fixed respawn (mega 35 s, armor 25 s, powerups 120 s); players track timers. Why: map control becomes a time-and-position game with no extra UI. Not for: games with no shared map or with persistent loot.
+- **Weapon-drop on death.** The loser arms the winner. Why: soft snowball with fast recovery since everyone respawns with a baseline kit. Not for: games where ammo scarcity is the story.
+- **Cost-by-refire power curve.** Biggest damage, slowest refire (rail 100 dmg at 1500 ms vs lightning 160 dps). Why: legible tradeoff without a stat sheet. Not for: ability-cooldown games.
+- **Overheal with decay.** Allow up to 2x max, bleed 1 per second. Why: rewards timing without making hoarding permanent. Not for: regen-health games.
+- **Self-damage halving.** Lets movement tricks cost something without banning them. Why: emergent mastery verb. Not for: games where mobility should be free.
+- **Designer-steering weight entity.** An invisible attractor with a 0-400 weight steers AI traffic. Why: authored AI flow without scripting. Not for: AI that must be fully autonomous.
+
+## What the designers said
+- Source comment in bg_pmove.c: the strafe-jump-proof acceleration "feels bad", so id kept the exploitable one ([bg_pmove.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_pmove.c)). Paraphrase: they chose feel over closing an exploit.
+- Q3Radiant manual advises watching bot-only matches before adding steering entities ([manual](https://icculus.org/gtkradiant/documentation/q3radiant_manual/appndx/appn_b_5.htm)).
+- No interview quotes could be retrieved this pass; reviews called it "the best deathmatch yet" (Next Generation, via [Wikipedia](https://en.wikipedia.org/wiki/Quake_III_Arena)).
+
+## Sources
+Fetched and read: [Wikipedia](https://en.wikipedia.org/wiki/Quake_III_Arena), [g_items.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_items.c), [bg_misc.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_misc.c), [g_weapon.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_weapon.c), [g_missile.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_missile.c), [g_combat.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_combat.c), [g_active.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_active.c), [g_client.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_client.c), [g_local.h](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_local.h), [bg_pmove.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_pmove.c), [bg_public.h](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_public.h), [Dignitas](https://dignitas.gg/articles/how-to-master-quake-spawn-timers-controlling-mega-and-armor), [Q3Radiant manual](https://icculus.org/gtkradiant/documentation/q3radiant_manual/appndx/appn_b_5.htm). Failed: van Waveren thesis PDF (timeout).
