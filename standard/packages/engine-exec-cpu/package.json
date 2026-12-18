@@ -1,0 +1,17 @@
+{
+  "name": "@pof-std/engine-exec-cpu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The neutral reference executor: draws the render boundary's opaque triangles on the CPU, with no canvas and no GPU. The GPU executors are compared against it.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  },
+  "dependencies": {
+    "@pof-std/engine-render3d": "0.1.0"
+  }
+}

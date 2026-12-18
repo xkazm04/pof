@@ -1,6 +1,10 @@
 /**
  * The Standard's import boundaries, checked over every `standard/packages/<pkg>/src` file:
  *  - no PoF app code: `@/…`, any path into `src/` outside the package, `next` / `next/*`;
+ *  - only `engine-exec-*` and `engine-trial` import an executor package (`@pof-std/engine-exec-*`);
+ *  - only `engine-exec-playcanvas` imports `playcanvas`;
+ *  - only `engine-exec-*` and `engine-trial` import an executor package (`@pof-std/engine-exec-*`);
+ *  - only `engine-exec-playcanvas` imports `playcanvas`;
  *  - packages marked `"pofStd": { "browser": true }` import no Node builtin (`node:*` or bare).
  * A regex over import / export-from / dynamic-import / require specifiers; the self-tests below
  * prove each forbidden class is caught.
@@ -36,12 +40,21 @@ export function importSpecifiers(source: string): string[] {
 
 interface Violation {
   specifier: string;
-  rule: 'app-alias' | 'app-src' | 'next' | 'node-builtin';
+  rule: 'app-alias' | 'app-src' | 'next' | 'node-builtin' | 'executor-import' | 'playcanvas-import';
+}
+
+/** The package directory name a file sits in (`packages/<name>/…`), or null outside the packages tree. */
+function packageOf(file: string): string | null {
+  const rel = relative(PACKAGES, file);
+  if (rel.startsWith('..')) return null;
+  return rel.split(sep)[0] || null;
 }
 
 /** `file` is the absolute path of the importing file; it resolves relative specifiers. */
 export function violationsOf(source: string, file: string, browser: boolean): Violation[] {
   const v: Violation[] = [];
+  const pkg = packageOf(file);
+  const mayImportExecutors = pkg !== null && (pkg.startsWith('engine-exec-') || pkg === 'engine-trial');
   for (const s of importSpecifiers(source)) {
     if (s === '@' || s.startsWith('@/')) v.push({ specifier: s, rule: 'app-alias' });
     else if (s === 'next' || s.startsWith('next/')) v.push({ specifier: s, rule: 'next' });
@@ -51,6 +64,10 @@ export function violationsOf(source: string, file: string, browser: boolean): Vi
     } else if (/(^|[\\/])src([\\/]|$)/.test(s) && !s.startsWith('@pof-std/')) {
       // A bare or absolute specifier that reaches into a src tree (`src/lib/x`, `/repo/src/x`).
       v.push({ specifier: s, rule: 'app-src' });
+    }
+    if (/^@pof-std\/engine-exec-[^/]+/.test(s) && !mayImportExecutors) v.push({ specifier: s, rule: 'executor-import' });
+    if ((s === 'playcanvas' || s.startsWith('playcanvas/')) && pkg !== 'engine-exec-playcanvas') {
+      v.push({ specifier: s, rule: 'playcanvas-import' });
     }
     if (browser) {
       const bare = s.startsWith('node:') ? s.slice('node:'.length) : s;
@@ -114,6 +131,28 @@ describe('boundary detector (self-test: each forbidden class bites)', () => {
 
   it('allows node builtins in a package that is not browser-safe', () => {
     expect(rulesOf(`import { readFileSync } from 'node:fs';`, false)).toEqual([]);
+  });
+
+  it('catches an executor import from a package that is not an executor or the trial', () => {
+    const src = [`import { createCpuExecutor } from '@pof-std/engine-exec-cpu';`, `import x from '@pof-std/engine-exec-playcanvas';`].join('\n');
+    expect(rulesOf(src)).toEqual(['executor-import', 'executor-import']);
+    const render3d = join(PACKAGES, 'engine-render3d', 'src', 'a.ts');
+    expect(violationsOf(src, render3d, true).map((x) => x.rule)).toEqual(['executor-import', 'executor-import']);
+  });
+
+  it('allows executor imports inside engine-exec-* and engine-trial', () => {
+    const src = `import { createCpuExecutor } from '@pof-std/engine-exec-cpu';`;
+    for (const p of ['engine-exec-wgpu', 'engine-trial']) {
+      expect(violationsOf(src, join(PACKAGES, p, 'src', 'a.ts'), true)).toEqual([]);
+    }
+  });
+
+  it('catches playcanvas outside engine-exec-playcanvas and allows it inside', () => {
+    expect(rulesOf(`import { Application } from 'playcanvas';`)).toEqual(['playcanvas-import']);
+    expect(rulesOf(`import x from 'playcanvas/build/x.js';`)).toEqual(['playcanvas-import']);
+    expect(rulesOf(`import playcanvasLike from 'playcanvas-like';`)).toEqual([]);
+    const inside = join(PACKAGES, 'engine-exec-playcanvas', 'src', 'a.ts');
+    expect(violationsOf(`import * as pc from 'playcanvas';`, inside, true)).toEqual([]);
   });
 
   it('allows zod, @pof-std/* and relative imports inside the package', () => {
