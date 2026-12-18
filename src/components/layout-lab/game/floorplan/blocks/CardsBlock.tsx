@@ -3,12 +3,11 @@
 /**
  * People, providers, tools: a card each. Hall: a portrait card (the game's own picture with its tag) or, for a
  * `missing` card, a dashed "No portrait yet" slot that is itself the content; then name, role and up to four lines.
- * Room: compact chips (a small portrait when there is one).
+ * Room: the portraits alone (a cards block without one never draws at rest).
  */
 import { UserRound } from 'lucide-react';
 import type { ViewBlock } from '@pof-std/contracts';
 import { BlockTitle } from './BlockTitle';
-import { StateGlyph } from './StateGlyph';
 import { ViewImage } from './ViewImage';
 import type { Density } from './blockContext';
 
@@ -30,12 +29,10 @@ function Portrait({ c }: { c: Card }) {
 export function CardsBlock({ b, density }: { b: B; density: Density }) {
   if (density === 'room') {
     return (
-      <ul className="fp-card-chips" data-density="room" data-block="cards" aria-label={b.title ?? 'Cards'}>
-        {b.items.slice(0, 4).map((c, i) => (
-          <li key={`${c.name}-${i}`} className="fp-card-chip" data-state={c.state ?? 'info'}>
-            {c.image && <ViewImage refTo={c.image} alt={`${c.name}: picture`} width={22} height={22} />}
-            {c.state && c.state !== 'info' && !c.image && <StateGlyph state={c.state} size={13} />}
-            <b>{c.name}</b>{c.role && <span>{c.role}</span>}
+      <ul className="fp-image-grid" data-density="room" data-block="cards" aria-label={b.title ?? 'Cards'}>
+        {b.items.filter((c) => c.image).slice(0, 4).map((c, i) => (
+          <li key={`${c.name}-${i}`} title={c.role ? `${c.name}, ${c.role}` : c.name}>
+            {c.image && <ViewImage refTo={c.image} alt={`${c.name}: picture`} width={58} height={58} />}
           </li>
         ))}
       </ul>

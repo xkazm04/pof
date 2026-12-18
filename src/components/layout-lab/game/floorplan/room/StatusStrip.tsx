@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * A room's status strip: a segmented bar with one cell per decision (confirmed solid, drafted hatched, open dashed,
- * attention amber), "N drafts · M open" in mono, and a keynote tag per open problem in the room (rank + who moves).
+ * A room's state as one small glyph in its head: a segmented bar with one cell per decision (confirmed solid, drafted
+ * hatched, open dashed, attention amber) and the keynote of its top problem (rank + who moves, "+N" when more). The
+ * counts in words ("6 drafts · 1 open") are the glyph's name, for a screen reader and on hover.
  */
 import { Keynote } from '../DecisionMark';
 import { moverOf } from '../model';
@@ -25,19 +26,17 @@ export function SegmentBar({ segments, width = 96 }: { segments: Segment[]; widt
 
 export function StatusStrip({ room }: { room: Room }) {
   const problems = room.area.problems;
+  const top = problems[0];
+  const words = `${room.area.decisions.length} decisions: ${stripWords(room)}`;
   return (
-    <div className="fp-strip" data-testid={`fp-strip-${room.area.id}`}>
-      <SegmentBar segments={room.segments} />
-      <span className="fp-strip-words">{stripWords(room)}</span>
-      {problems.length > 0 && (
-        <ul className="fp-strip-tags" aria-label={`Problems in ${room.area.label}`}>
-          {problems.slice(0, 4).map((b) => (
-            <li key={b.id} aria-label={`Problem ${b.rank}: ${moverOf(b).label}`}>
-              <Keynote n={b.rank} severity={b.severity} mover={moverOf(b)} size={17} />
-            </li>
-          ))}
-          {problems.length > 4 && <li className="fp-strip-more">+{problems.length - 4}</li>}
-        </ul>
+    <div className="fp-strip" data-testid={`fp-strip-${room.area.id}`} title={words}>
+      <SegmentBar segments={room.segments} width={Math.min(72, Math.max(28, room.segments.length * 7))} />
+      <span className="fp-sr">{words}</span>
+      {top && (
+        <span className="fp-strip-tags" aria-label={`${problems.length} ${problems.length === 1 ? 'problem' : 'problems'} in ${room.area.label}`}>
+          <span aria-label={`Problem ${top.rank}: ${moverOf(top).label}`}><Keynote n={top.rank} severity={top.severity} mover={moverOf(top)} size={16} /></span>
+          {problems.length > 1 && <span className="fp-strip-more">+{problems.length - 1}</span>}
+        </span>
       )}
     </div>
   );

@@ -2,7 +2,8 @@
 
 /**
  * Counts by kind ("impacts 5", "characters 1,011"): small whole counts as unit squares, large ones as a bar to scale.
- * A highlighted row is marked twice (the amber diamond and a tinted row), never by hue alone. A room shows four rows.
+ * A highlighted row is marked twice (the amber diamond and a tinted row), never by hue alone. A room draws a mini
+ * column chart (a highlighted column hatched amber) and the total.
  */
 import type { ViewBlock } from '@pof-std/contracts';
 import { BlockTitle } from './BlockTitle';
@@ -15,10 +16,26 @@ const fmt = (n: number) => n.toLocaleString('en-US');
 
 export function BarsBlock({ b, density }: { b: B; density: Density }) {
   const room = density === 'room';
-  const items = room ? [...b.items].sort((x, y) => y.value - x.value).slice(0, 4) : b.items;
+  const items = b.items;
   const max = Math.max(1, ...b.items.map((i) => i.value));
   const units = max <= 12 && b.items.every((i) => Number.isInteger(i.value));
   const total = b.items.reduce((s, i) => s + i.value, 0);
+  if (room) {
+    const cols = b.items.slice(0, 12);
+    return (
+      <div className="fp-bars-rest" data-density="room" data-block="bars">
+        <ul className="fp-cols" aria-label={b.title ?? 'Counts'}>
+          {cols.map((it) => (
+            <li key={it.label} data-highlight={it.highlight || undefined} title={`${it.label}: ${fmt(it.value)}${b.unit ? ` ${b.unit}` : ''}`}>
+              <i style={{ height: `${Math.max(6, (100 * it.value) / max)}%` }} />
+              <span className="fp-sr">{it.label}: {fmt(it.value)}</span>
+            </li>
+          ))}
+        </ul>
+        <span className="fp-rest-caption" aria-hidden="true">{fmt(total)}{b.unit ? ` ${b.unit}` : ''} in {b.items.length} {b.items.length === 1 ? 'kind' : 'kinds'}</span>
+      </div>
+    );
+  }
   return (
     <div className="fp-bars" data-density={density} data-block="bars" data-units={units || undefined}>
       {!room && <BlockTitle title={b.title} aside={`${fmt(total)}${b.unit ? ` ${b.unit}` : ''} in all`} />}

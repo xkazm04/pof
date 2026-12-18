@@ -63,6 +63,8 @@ describe('a decision open', () => {
     mount();
     const hall = await openRoom('World and story');
     expect(hall.querySelectorAll('.fp-route-stop')).toHaveLength(4);
+    // The room's figure (the hall has none) opens with it; its spine is not repeated beside the hall's fuller one.
+    expect(hall.querySelector('[data-block="figure"] .fp-figure-value')?.textContent).toBe('1');
     fireEvent.click(within(hall).getByRole('button', { name: 'Characters · Drafted' }));
     const dh = await screen.findByTestId('fp-decision-hall');
     expect(within(dh).getByTestId('fp-crumbs').textContent).toMatch(/World and story.*Characters/);

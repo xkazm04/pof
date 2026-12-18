@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * One problem in a lane: keynote, title, area. An owner row carries its move as buttons (one per choice, posting
+ * One problem in a lane: keynote and title (its room and decision are its hover text and part of its name). An owner row carries its move as buttons (one per choice, posting
  * answer + choice exactly as a problem panel does; "Open" when the move has no choices); an agent row is one button
  * that opens the decision the problem sits on.
  */
@@ -25,7 +25,7 @@ export function LaneRow({ b, snap, act, onOpen, top }: {
   if (!m.needsHuman) {
     return (
       <li className="fp-lane-row" data-mover="agent">
-        <button type="button" className="fp-lane-hit focus-ring" onClick={() => onOpen(b.dimension)}
+        <button type="button" className="fp-lane-hit focus-ring" onClick={() => onOpen(b.dimension)} title={where}
           aria-label={`Problem ${b.rank}: ${b.title}. ${m.label}. Open ${d?.label ?? b.dimension}`}>
           <Keynote n={b.rank} severity={b.severity} mover={m} />
           <span className="fp-lane-text"><b>{b.title}</b><span>{where}</span></span>
@@ -40,9 +40,10 @@ export function LaneRow({ b, snap, act, onOpen, top }: {
     <li className="fp-lane-row" data-mover={m.kind} data-top={top || undefined}>
       <div className="fp-lane-line">
         <Keynote n={b.rank} severity={b.severity} mover={m} />
-        <button type="button" className="fp-lane-text fp-lane-title focus-ring" onClick={() => onOpen(b.dimension)}
+        <button type="button" className="fp-lane-text fp-lane-title focus-ring" onClick={() => onOpen(b.dimension)} title={where}
           aria-label={`Problem ${b.rank}: ${b.title}. ${m.label}. Open ${d?.label ?? b.dimension}`}>
-          <b>{b.title}</b><span>{where}{m.kind === 'person' ? ` · ${m.label}` : ''}{pending ? ' · your click waits for Claude Code' : ''}</span>
+          <b>{b.title}</b><span>{where}{m.kind === 'person' ? ` · ${m.label}` : ''}</span>
+          {pending && <em className="fp-lane-pending">your click waits for Claude Code</em>}
         </button>
         <span className="fp-lane-actions" role="group" aria-label={`${m.label}: ${b.action?.what ?? b.title}`}>
           {choices.length === 0 ? (

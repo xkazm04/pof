@@ -29,7 +29,7 @@ export function DecisionHall({ snap, dimension, act, onHome, onRoom, onOpen }: {
     <div className="fp-dhall" data-testid="fp-decision-hall" data-dimension={dimension}>
       <Breadcrumb crumbs={[{ label: 'What needs you', onClick: onHome }, { label: area, onClick: () => onRoom(areaId) }, { label: d?.label ?? dimension }]}
         meta={d?.question} onClose={() => onRoom(areaId)} closeLabel={`Close ${d?.label ?? dimension}, back to ${area}`} />
-      <div className="fp-hall-pad">
+      <div className="fp-hall-pad fp-hall-scroll">
         {d && view ? <>
           <DecisionStrip key={dimension} d={d} act={act} note={decisionClick(snap, dimension, d.label)} />
           <HallBlocks blocks={view} />

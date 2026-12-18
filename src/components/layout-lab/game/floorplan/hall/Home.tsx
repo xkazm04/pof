@@ -1,6 +1,9 @@
 'use client';
 
-/** The hall with nothing selected, "What needs you": the top move, the two lanes, then what changed and the drafts. */
+/**
+ * The hall with nothing selected, "What needs you", in two columns that each scroll inside the hall: the top move with
+ * what changed since the last visit and the drafts under it; beside it the two lanes of every open problem.
+ */
 import type { StatusSnapshot } from '@pof-std/contracts';
 import { draftIds, topMoveOf } from '../planModel';
 import type { GameStatus } from '../useGameStatus';
@@ -15,15 +18,19 @@ export function Home({ snap, act, lastVisit, onOpen, onReview }: {
 }) {
   const top = topMoveOf(snap);
   return (
-    <div className="fp-home" data-testid="fp-home">
-      <div className="fp-hall-pad">
+    <div className="fp-home" data-testid="fp-home" data-lanes={snap.blockers.length > 0 || undefined}>
+      <div className="fp-home-main">
         <TopMove snap={snap} act={act} onOpen={onOpen} />
-        {snap.blockers.length > 0 && <Lanes snap={snap} act={act} onOpen={onOpen} topId={top?.kind === 'problem' ? top.b.id : undefined} />}
+        <div className="fp-hall-foot">
+          <DraftsCta n={draftIds(snap).length} onReview={() => onReview(null)} />
+          <SinceLastVisit snap={snap} lastVisit={lastVisit} />
+        </div>
       </div>
-      <div className="fp-hall-foot">
-        <SinceLastVisit snap={snap} lastVisit={lastVisit} />
-        <DraftsCta n={draftIds(snap).length} onReview={() => onReview(null)} />
-      </div>
+      {snap.blockers.length > 0 && (
+        <div className="fp-home-side">
+          <Lanes snap={snap} act={act} onOpen={onOpen} topId={top?.kind === 'problem' ? top.b.id : undefined} />
+        </div>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 /**
- * Floor Plan v2, the plan and the home hall: eight rooms from a /4 fixture (each drawing its own view, or its decisions
- * as chips when it has none), readiness and the countdown, the top move, the two lanes, since your last visit, drafts.
+ * Floor Plan v2, the plan and the home hall: eight rooms from a /4 fixture (each drawing ONE graphical block of its view
+ * at rest, or its decisions' marks when it has none), readiness and the countdown, the top move, the two lanes, since your last visit, drafts.
  */
 import { describe, expect, it } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -19,7 +19,7 @@ describe('the fixture', () => {
 });
 
 describe('the plan at rest', () => {
-  it('draws eight rooms, four over the hall and four under it, each with its decision count', async () => {
+  it('draws eight rooms, four over the hall and four under it, each with its decision count in its state glyph', async () => {
     stub(() => ok(snapshot()));
     const { container } = mount();
     await screen.findByTestId('fp-plan');
@@ -29,39 +29,60 @@ describe('the plan at rest', () => {
       ['fp-room-vision', 'fp-room-play', 'fp-room-story', 'fp-room-systems'],
       ['fp-room-look', 'fp-room-tech', 'fp-room-ship', 'fp-room-rights'],
     ]);
-    expect([...container.querySelectorAll('.fp-dim-text')].map((d) => d.textContent)).toContain('4 decisions');
+    expect([...container.querySelectorAll('[data-testid^="fp-strip-"]')].some((d) => d.textContent?.startsWith('4 decisions:'))).toBe(true);
+    expect(container.querySelector('.fp-dim-text')).toBeNull();
     expect(container.querySelector('[aria-label$="the hall"]')).toBeTruthy();
     expect(container.querySelector('.fp-titleblock, aside')).toBeNull();
   });
 
-  it('draws each room’s own view: figure, checklist, spine, images and provider chips', async () => {
+  it('draws ONE graphical block per room at rest, the most visual one: figure before checklist and steps, images before cards', async () => {
     stub(() => ok(snapshot()));
-    mount();
+    const { container } = mount();
     await screen.findByTestId('fp-plan');
+    for (const r of container.querySelectorAll('section.fp-room')) expect(r.querySelectorAll('[data-block]').length).toBeLessThanOrEqual(1);
     const tech = room('tech');
     expect(tech.querySelector('.fp-figure-value')?.textContent).toBe('3/5');
-    expect(tech.querySelectorAll('[data-block="checklist"] li')).toHaveLength(5);
+    expect(tech.querySelector('[data-block="checklist"]')).toBeNull();
     expect(within(tech).getByTestId('fp-strip-tech').textContent).toContain('1 draft');
-    expect(tech.querySelectorAll('.fp-strip-tags li')).toHaveLength(2);
-    const story = room('story');
-    expect([...story.querySelectorAll('.fp-spine-label')].map((s) => s.textContent)).toEqual(['Prologue', 'Chapter 1', 'Chapter 2', 'Ending']);
-    const img = room('look').querySelector('img');
+    expect(within(tech).getByTestId('fp-strip-tech').querySelector('[aria-label^="Problem 1:"]')).toBeTruthy();
+    expect(within(tech).getByTestId('fp-strip-tech').textContent).toContain('+1');
+    expect(room('story').querySelector('[data-block]')?.getAttribute('data-block')).toBe('figure');
+    const look = room('look');
+    expect(look.querySelector('[data-block]')?.getAttribute('data-block')).toBe('images');
+    const img = look.querySelector('img');
     expect(img?.getAttribute('src')).toBe('/api/games/lanternfall/files/image?asset=ines-portrait');
     expect(img?.getAttribute('alt')).toBe('Ines, in game');
     expect(img?.getAttribute('loading')).toBe('lazy');
     expect(img?.getAttribute('width')).toBe('58');
-    expect(room('look').querySelectorAll('img')[1]?.getAttribute('src')).toBe('/api/games/lanternfall/files/image?path=art%2Fghost.png');
-    expect([...room('look').querySelectorAll('.fp-card-chip b')].map((b) => b.textContent)).toEqual(['Image model', 'Voice service']);
+    expect(look.querySelectorAll('img')[1]?.getAttribute('src')).toBe('/api/games/lanternfall/files/image?path=art%2Fghost.png');
+    expect(look.textContent).not.toContain('Image model');
   });
 
-  it('a room without a view shows its decisions as chips and one quiet line, never an empty box', async () => {
+  it('a room draws a spine as one bar with its stop names for a screen reader, and a checklist as a meter', async () => {
+    const snap = snapshot();
+    snap.views = { ...snap.views,
+      story: { ...snap.views!.story, room: snap.views!.story.room!.filter((b) => b.type !== 'figure') },
+      tech: { ...snap.views!.tech, room: snap.views!.tech.room!.filter((b) => b.type !== 'figure') } };
+    stub(() => ok(snap));
+    mount();
+    await screen.findByTestId('fp-plan');
+    const story = room('story');
+    expect([...story.querySelectorAll('.fp-spine-label')].map((s) => s.textContent)).toEqual(['Prologue', 'Chapter 1', 'Chapter 2', 'Ending']);
+    expect(story.querySelector('.fp-rest-caption')?.textContent).toBe('2 of 4 built');
+    const meter = room('tech').querySelector('[data-block="checklist"] .fp-check-meter');
+    expect(meter?.getAttribute('aria-label')).toBe('3 of 5 ready');
+    expect(meter?.querySelectorAll('li')).toHaveLength(5);
+  });
+
+  it('a room without a view shows its decisions as marks and one quiet line, never an empty box', async () => {
     stub(() => ok(snapshot()));
     mount();
     await screen.findByTestId('fp-plan');
     const fallback = within(room('vision')).getByTestId('fp-room-fallback');
-    expect([...fallback.querySelectorAll('.fp-dchip')].map((c) => c.textContent)).toEqual([
-      'Pitch(Confirmed)', 'Scope(Locked)', 'Audience(Drafted)',
+    expect([...fallback.querySelectorAll('.fp-marks li')].map((c) => c.textContent)).toEqual([
+      'Pitch (Confirmed)', 'Scope (Locked)', 'Audience (Drafted)',
     ]);
+    expect(fallback.querySelector('.fp-marks li')?.getAttribute('title')).toBe('Pitch: Confirmed');
     expect(fallback.textContent).toContain('Claude Code has not drawn this room yet');
     expect(room('vision').getAttribute('data-walls')).toBe('pencil');
     expect(room('tech').querySelector('[data-testid="fp-room-fallback"]')).toBeNull();
@@ -85,6 +106,16 @@ describe('the hall, nothing selected: what needs you', () => {
     const top = await screen.findByTestId('fp-top-move');
     expect(within(top).getByRole('heading', { level: 3 }).textContent).toBe('Ines has no voice yet');
     expect(within(top).getByText('A synthetic voice is drafted today for you to approve')).toBeTruthy();
+    expect(within(top).getByRole('button', { name: /Let Claude Code generate one/ }).getAttribute('title')).toBe('A synthetic voice is drafted today for you to approve');
+    expect(within(top).getByTestId('fp-cause').textContent).toBe('No voice actor is booked; all lines are written');
+    const details = within(top).getByTestId('fp-top-details');
+    const text = document.getElementById(details.getAttribute('aria-controls') ?? '');
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    expect(text?.hidden).toBe(true);
+    fireEvent.click(details);
+    expect(details.getAttribute('aria-expanded')).toBe('true');
+    expect(text?.hidden).toBe(false);
+    expect(text?.textContent).toBe('Cast a voice for Ines');
     await act(async () => { fireEvent.click(within(top).getByRole('button', { name: 'Cast an actor' })); });
     await waitFor(() => expect(posts(fn)).toHaveLength(1));
     expect(sent(fn)).toEqual([{ body: { kind: 'answer', problemId: 'p-voice', choice: 'Cast an actor' }, gate: 'tok-1' }]);

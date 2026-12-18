@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The route. Room: stop names over a segmented bar (built solid, drafted outlined, failing amber, nothing yet dashed)
- * with the state or note under each stop. Hall: one card per stop (heavy walls when built, dashed when empty) with its
+ * The route. Room: a segmented bar, one cell per stop (built solid, drafted outlined, failing amber, nothing yet dashed),
+ * and "N of M built"; the stop names are its cells' names (screen reader, hover), never squeezed into the tile. Hall: one card per stop (heavy walls when built, dashed when empty) with its
  * picture, then each stop that has sub-steps as a numbered beat line ("Quest 1 · the six beats").
  */
 import { BlockTitle } from './BlockTitle';
@@ -34,20 +34,23 @@ function Beats({ it }: { it: StepsB['items'][number] }) {
 
 export function StepsSpine({ b, density }: { b: StepsB; density: Density }) {
   if (density === 'room') {
+    const built = b.items.filter((i) => i.state === 'done').length;
     return (
-      <ol className="fp-spine" data-density="room" data-block="steps" data-shape="spine" aria-label={b.title ?? 'Route'}>
-        {b.items.map((it, i) => (
-          <li key={`${it.label}-${i}`} className="fp-spine-stop" data-state={it.state ?? 'info'}
-            style={{ flexGrow: Math.max(1, Math.min(3, (it.steps?.length ?? 0) / 2)) }}>
-            <span className="fp-spine-label">{it.label}</span>
-            <span className="fp-spine-bar" aria-hidden="true">
-              {it.state === 'failing' && <StateGlyph state="failing" size={11} />}
-              {it.steps && it.state === 'done' && it.steps.map((s) => <i key={s.label} />)}
-            </span>
-            <span className="fp-spine-note">{stopWord(it)}</span>
-          </li>
-        ))}
-      </ol>
+      <div className="fp-spine-rest" data-density="room" data-block="steps" data-shape="spine">
+        <ol className="fp-spine" aria-label={b.title ?? 'Route'}>
+          {b.items.map((it, i) => (
+            <li key={`${it.label}-${i}`} className="fp-spine-stop" data-state={it.state ?? 'info'} title={[it.label, stopWord(it)].filter(Boolean).join(': ')}
+              style={{ flexGrow: Math.max(1, Math.min(3, (it.steps?.length ?? 0) / 2)) }}>
+              <span className="fp-spine-bar" aria-hidden="true">
+                {it.state === 'failing' && <StateGlyph state="failing" size={11} />}
+                {it.steps && it.state === 'done' && it.steps.map((s) => <i key={s.label} />)}
+              </span>
+              <span className="fp-spine-label fp-sr">{it.label}</span>
+            </li>
+          ))}
+        </ol>
+        <span className="fp-rest-caption" aria-hidden="true">{built} of {b.items.length} built</span>
+      </div>
     );
   }
   return (

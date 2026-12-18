@@ -1,6 +1,6 @@
 'use client';
 
-/** Readiness in the hall header: "2% ready", a tick per decision (settled tall ink, proven green, the rest pencil), the nouns. */
+/** Readiness in the hall header, one line: "2% ready", a tick per decision (settled tall ink, proven green, the rest pencil), the nouns. */
 import type { StatusSnapshot } from '@pof-std/contracts';
 import { isSettled, planDecisions } from '../model';
 

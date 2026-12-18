@@ -60,6 +60,7 @@ export function ChoiceButtons({ b, runner, compact = false }: { b: Blocker; runn
           <div key={c.label} className="fp-choice">
             <button type="button" className={`fp-btn focus-ring${lead ? ' fp-btn-primary' : ''}`} disabled={runner.busy !== null}
               aria-describedby={`fp-then-${b.id}-${choices.indexOf(c)}`}
+              title={c.then}
               onClick={() => { void runner.run(key, { kind: 'answer', problemId: b.id, choice: c.label }); }}>
               {isAgentChoice(c) && <Sparkles size={15} aria-hidden />}
               {runner.busy === key ? 'Sending…' : c.label}

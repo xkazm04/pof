@@ -1,6 +1,9 @@
 'use client';
 
-/** The loop: numbered stations joined by arrows, the last one filled (where the loop pays out), and the way back dashed. */
+/**
+ * The loop: numbered stations joined by arrows, the last one filled (where the loop pays out), and, in the hall, the way
+ * back dashed under it (a room has no height for it: its filled last station says where the loop turns).
+ */
 import { ArrowRight, CornerDownLeft } from 'lucide-react';
 import { BlockTitle } from './BlockTitle';
 import { StateGlyph } from './StateGlyph';
@@ -33,7 +36,7 @@ export function StepsCycle({ b, density }: { b: StepsB; density: Density }) {
           </li>
         ))}
       </ol>
-      <span className="fp-cycle-back" aria-hidden="true"><CornerDownLeft size={12} />back to {b.items[0]?.label}</span>
+      {hall && <span className="fp-cycle-back" aria-hidden="true"><CornerDownLeft size={12} />back to {b.items[0]?.label}</span>}
     </div>
   );
 }

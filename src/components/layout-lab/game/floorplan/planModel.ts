@@ -19,6 +19,35 @@ export function segmentOf(d: PlanDecision): Segment | null {
 
 export type FigureBlock = Extract<ViewBlock, { type: 'figure' }>;
 
+/**
+ * Which block a room draws at rest: ONE, the most visual the agent wrote. A cards block counts only when a card has a
+ * picture (its portraits are the visual); text, facts and chips never draw at rest (they show when the room is open).
+ */
+const REST_ORDER: ViewBlock['type'][] = ['figure', 'steps', 'bars', 'swatches', 'images', 'checklist', 'cards'];
+
+export function restBlockOf(blocks: ViewBlock[] | undefined): ViewBlock | undefined {
+  const drawable = (blocks ?? []).filter((b) => b.type !== 'cards' || b.items.some((c) => c.image));
+  for (const t of REST_ORDER) {
+    const b = drawable.find((x) => x.type === t);
+    if (b) return b;
+  }
+  return undefined;
+}
+
+/** Same kind of block (a steps block also by shape): the hall's version of it is the fuller one. */
+const sameKind = (a: ViewBlock, b: ViewBlock) =>
+  a.type === b.type && (a.type !== 'steps' || b.type !== 'steps' || a.shape === b.shape);
+
+/**
+ * What the hall draws when a room is open: the room's own blocks the hall does not already draw in a fuller form (a
+ * block of the same kind), then the hall's blocks. So nothing the room held at rest is lost when it opens.
+ */
+export function openBlocksOf(view: StatusView | undefined): ViewBlock[] {
+  const hall = view?.hall ?? [];
+  const room = (view?.room ?? []).filter((b) => !hall.some((h) => sameKind(h, b)));
+  return [...room, ...hall];
+}
+
 export interface Room {
   area: PlanArea;
   /** One per decision that applies, in strip order. */
@@ -28,10 +57,8 @@ export interface Room {
   /** Nothing open or drafted (and something applies): heavy walls. */
   settled: boolean;
   view: StatusView | undefined;
-  /** The room view's key figure, drawn in the room's header. */
-  figure: FigureBlock | undefined;
-  /** The room view's other blocks, drawn compactly. */
-  blocks: ViewBlock[];
+  /** The one block the room draws at rest (`restBlockOf`); none: the room draws its decisions' marks. */
+  rest: ViewBlock | undefined;
 }
 
 export function roomOf(area: PlanArea, view: StatusView | undefined): Room {
@@ -40,12 +67,9 @@ export function roomOf(area: PlanArea, view: StatusView | undefined): Room {
   const live = area.decisions.filter((d) => d.state !== 'na');
   const drafts = live.filter((d) => d.state === 'proposed').length;
   const open = live.filter((d) => d.state === 'open' || d.state === 'asked').length;
-  const room = view?.room ?? [];
-  const figure = room.find((b): b is FigureBlock => b.type === 'figure');
   return {
-    area, segments, drafts, open, view, figure,
+    area, segments, drafts, open, view, rest: restBlockOf(view?.room),
     settled: live.length > 0 && live.every((d) => isSettled(d.state)),
-    blocks: room.filter((b) => b !== figure),
   };
 }
 

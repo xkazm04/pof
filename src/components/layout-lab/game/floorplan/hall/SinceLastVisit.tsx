@@ -21,7 +21,7 @@ export function SinceLastVisit({ snap, lastVisit }: { snap: StatusSnapshot; last
       {shown.length === 0 ? <p className="fp-since-none">Nothing has changed.</p> : (
         <ol className="fp-since-steps">
           {shown.map((g, i) => (
-            <li key={g.key} data-last={i === shown.length - 1 || undefined}>
+            <li key={g.key} data-last={i === shown.length - 1 || undefined} title={g.sub}>
               <span className="fp-since-n" aria-hidden="true">{i + 1}</span>
               <span className="fp-since-text"><b>{g.text}</b><span>{g.sub}</span></span>
               {i < shown.length - 1 && <ChevronRight className="fp-since-arrow" size={14} aria-hidden />}

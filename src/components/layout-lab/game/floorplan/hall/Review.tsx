@@ -36,7 +36,7 @@ export function Review({ snap, area, ids, index, act, onIndex, onHome, onRoom }:
   return (
     <div className="fp-review" data-testid="fp-review">
       <Breadcrumb crumbs={crumbs} right={nav} onClose={close} closeLabel="Close the review" />
-      <div className="fp-hall-pad">
+      <div className="fp-hall-pad fp-hall-scroll">
         {id ? <DecisionSheet key={id} snap={snap} dimension={id} act={act} onConfirmed={() => { if (at < ids.length - 1) onIndex(at + 1); }} />
           : <p className="fp-detail">No drafts are waiting.</p>}
       </div>

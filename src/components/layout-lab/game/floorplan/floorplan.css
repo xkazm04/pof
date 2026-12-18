@@ -52,51 +52,55 @@
 .fp-ic { display: inline-grid; place-items: center; width: 36px; height: 36px; color: var(--lab-ink); flex: none; }
 .fp-link { color: var(--lab-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; justify-self: start; }
 
+/* the page with a plan: one screen, no page scroll. The sheet takes the height left; the rooms are compact tiles and the
+   hall takes the rest, scrolling inside itself. Below the floor (a short window) the page scrolls instead. */
+.fp[data-state="ok"] { display: flex; flex-direction: column; gap: var(--lab-s2); padding: var(--lab-s3) var(--lab-s5); }
+.fp[data-state="ok"] > * { flex: none; }
+.fp[data-state="ok"] > .fp-sheet { flex: 1 1 auto; min-height: 560px; }
+
 /* the sheet and the plan: four rooms, the hall in its hatched corridor, four rooms */
-.fp-sheet { display: grid; gap: var(--lab-s4); padding: var(--lab-s2) var(--lab-s5) var(--lab-s4); border: 1px solid var(--lab-line);
+.fp-sheet { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; padding: var(--lab-s3) var(--lab-s4) 6px; border: 1px solid var(--lab-line);
   background-color: var(--fp-paper); background-image: var(--lab-grid-image); background-size: var(--lab-grid-size); min-width: 0; }
-.fp-plan { display: grid; min-width: 0; }
+.fp-plan { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
 .fp-row { display: grid; grid-template-columns: repeat(var(--fp-cols, 4), minmax(0, 1fr)); padding-left: 1.3px; }
 .fp-cell { display: flex; flex-direction: column; min-width: 0; }
-.fp-corridor { padding: 20px 16px; background: repeating-linear-gradient(135deg, var(--fp-hatch) 0 1px, transparent 1px 8px); min-width: 0; }
-@container (max-width: 1080px) { .fp-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fp-corridor { display: flex; min-height: 0; padding: 16px 14px; background: repeating-linear-gradient(135deg, var(--fp-hatch) 0 1px, transparent 1px 8px); min-width: 0; }
+@container (max-width: 1080px) {
+  .fp-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fp[data-state="ok"] > .fp-sheet { flex: none; }
+  .fp-sheet, .fp-plan { grid-template-rows: auto; }
+  .fp-corridor > .fp-hall { height: 600px; }
+}
 @container (max-width: 640px) { .fp-row { grid-template-columns: minmax(0, 1fr); } .fp-corridor { padding: 16px 0; } .fp-sheet { padding: var(--lab-s2); } }
 
-/* dimension lines */
-.fp-dim { position: relative; height: 28px; display: flex; align-items: center; justify-content: center; }
-.fp-dim-rule { position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--lab-muted); }
-.fp-dim-rule::before, .fp-dim-rule::after { content: ''; position: absolute; top: -6px; height: 11px; border-left: 1.4px solid var(--lab-muted); transform: skewX(-40deg); }
-.fp-dim-rule::before { left: 2px; }
-.fp-dim-rule::after { right: 2px; }
-.fp-dim-text { position: relative; padding: 0 8px; background: var(--fp-paper); font: 500 12px/1 var(--lab-font-mono); color: var(--lab-muted); }
-
-/* a room at rest */
+/* a room at rest: a compact tile (name and state glyph over one graphical block) */
 .fp-room {
-  position: relative; box-sizing: border-box; min-height: 196px; flex: 1; display: flex; flex-direction: column; gap: 6px;
-  padding: 10px 14px 8px; margin-left: -1.3px; background: var(--fp-sheet); border: 1.3px solid var(--lab-muted);
+  position: relative; box-sizing: border-box; flex: 1; display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 12px 10px; margin-left: -1.3px; background: var(--fp-sheet); border: 1.3px solid var(--lab-muted);
   transition: opacity var(--lab-dur) var(--lab-ease); min-width: 0;
 }
-.fp-room[data-walls="heavy"] { border: 6px solid var(--lab-ink-deep); padding: 6px 10px 4px; }
-.fp-room[data-active] { border: 8px solid var(--lab-ink-deep); padding: 4px 8px 2px; z-index: 3; }
+.fp-room[data-walls="heavy"] { border: 4px solid var(--lab-ink-deep); padding: 5px 9px 7px; }
+.fp-room[data-active] { border: 6px solid var(--lab-ink-deep); padding: 3px 7px 5px; z-index: 3; }
 .fp-room[data-dimmed] { opacity: .62; }
-.fp-room-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 30px; }
-.fp-room-name { font: 600 16px/30px var(--fp-font); letter-spacing: -.01em; color: var(--lab-ink-deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.fp-room-body { flex: 1; min-height: 0; max-height: 118px; overflow: hidden; display: flex; flex-direction: column; gap: 6px; }
+.fp-room-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 22px; }
+.fp-room-name { font: 600 15px/20px var(--fp-font); letter-spacing: -.01em; color: var(--lab-ink-deep); min-width: 0; }
+.fp-room-body { height: 58px; min-height: 0; overflow: hidden; display: flex; align-items: center; min-width: 0; }
+.fp-room-body > * { flex: 1; min-width: 0; }
 .fp-room-hit { position: absolute; inset: 0; z-index: 1; }
 .fp-room-hit:hover { background: color-mix(in srgb, var(--lab-ink) 4%, transparent); }
 .fp-not-drawn { font-size: 12.5px; font-style: italic; color: var(--lab-muted); }
+.fp-rest-caption { font: 500 12px/16px var(--lab-font-mono); color: var(--lab-muted); white-space: nowrap; }
 
 /* the status strip */
-.fp-strip { display: flex; align-items: center; gap: 8px; min-height: 22px; position: relative; z-index: 2; pointer-events: none; }
-.fp-segbar { display: grid; gap: 2px; height: 11px; flex: none; }
+.fp-strip { display: flex; align-items: center; gap: 6px; flex: none; position: relative; z-index: 2; pointer-events: none; }
+.fp-segbar { display: grid; gap: 1px; height: 9px; flex: none; }
 .fp-segbar i { display: block; border: 1px solid var(--lab-muted); background: var(--fp-wash); }
 .fp-segbar i[data-seg="confirmed"] { background: var(--lab-ink-deep); border-color: var(--lab-ink-deep); }
 .fp-segbar i[data-seg="drafted"] { background: repeating-linear-gradient(135deg, var(--lab-muted) 0 1px, var(--fp-wash) 1px 4px); }
 .fp-segbar i[data-seg="open"] { background: var(--fp-sheet); border: 1px dashed var(--fp-pencil); }
 .fp-segbar i[data-seg="attention"] { border-color: var(--lab-warn); background: repeating-linear-gradient(135deg, var(--lab-warn) 0 1px, var(--fp-sheet) 1px 4px); }
-.fp-strip-words { font: 500 12px/16px var(--lab-font-mono); color: var(--lab-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fp-strip-tags { display: flex; gap: 3px; margin-left: auto; flex: none; }
-.fp-strip-more { font: 600 12px/17px var(--lab-font-mono); color: var(--lab-ink-deep); }
+.fp-strip-tags { display: flex; align-items: center; gap: 2px; flex: none; }
+.fp-strip-more { font: 600 11px/16px var(--lab-font-mono); color: var(--lab-ink-deep); }
 .fp-keynote-text { font: 600 11px var(--lab-font-mono); fill: var(--lab-ink-deep); }
 
 /* the door in the wall that faces the hall */
@@ -108,8 +112,11 @@
 .fp-door[data-open] .fp-door-leaf { stroke: var(--lab-ink-deep); stroke-width: 3; }
 .fp-door[data-open] .fp-door-swing { stroke: var(--lab-ink-deep); stroke-width: 1.6; }
 
-/* decision chips: a room without a view (display), and the hall's chip row (buttons) */
-.fp-fallback-room { display: grid; gap: 6px; align-content: start; }
+/* a room with nothing to draw: its decisions' marks */
+.fp-fallback-room { display: grid; gap: 4px; align-content: center; }
+.fp-marks { display: flex; flex-wrap: wrap; gap: 3px; }
+.fp-marks-more { font: 600 11px/16px var(--lab-font-mono); color: var(--lab-muted); }
+/* decision chips: the hall's chip row (buttons) */
 .fp-dchips { display: flex; flex-wrap: wrap; gap: 5px; }
 .fp-dchip { position: relative; display: inline-flex; align-items: center; gap: 5px; min-height: 24px; padding: 0 8px; border: 1px solid var(--lab-line);
   background: var(--fp-wash); font: 500 12.5px/1.2 var(--fp-font); color: var(--lab-text); white-space: nowrap; }
@@ -125,7 +132,7 @@ button.fp-dchip[aria-current] { outline: 2px solid var(--lab-ink-deep); outline-
 .fp-dchips-wrap { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--fp-tint); }
 
 /* the key */
-.fp-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 6px var(--lab-s2) 0; font-size: 13px; color: var(--lab-text); }
+.fp-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 0 var(--lab-s1); font-size: 12px; color: var(--lab-text); }
 .fp-legend li { display: inline-flex; align-items: center; gap: 7px; }
 .fp-legend .fp-mono { color: var(--lab-muted); }
 .fp-legend-wall { width: 18px; height: 14px; border-top: 1.3px solid var(--lab-muted); border-left: 1.3px solid var(--lab-muted); }

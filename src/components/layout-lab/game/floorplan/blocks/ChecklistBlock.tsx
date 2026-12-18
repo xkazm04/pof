@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * What a production-ready project still needs, with the proof per line. Room: a two-column tick list. Hall: a meter of
+ * What a production-ready project still needs, with the proof per line. Room: the meter and "N of M ready". Hall: a meter of
  * every line by state, then "Left to ship" (failing, not done, missing) and "Ready" (done, decided, in progress), each
  * line with its state glyph, its mono evidence, its state in words, and the keynote of the problem it waits on.
  */
@@ -44,16 +44,17 @@ function Line({ it }: { it: Item }) {
 export function ChecklistBlock({ b, density }: { b: B; density: Density }) {
   const left = b.items.filter((i) => LEFT.has(i.state));
   const ready = b.items.filter((i) => !LEFT.has(i.state));
+  const meter = ORDER.flatMap((s) => b.items.filter((i) => i.state === s));
   if (density === 'room') {
     return (
-      <ul className="fp-ticks" data-density="room" data-block="checklist" aria-label={b.title ?? `${ready.length} of ${b.items.length} ready`}>
-        {[...ready, ...left].slice(0, 10).map((it) => (
-          <li key={it.label} data-state={it.state}><StateGlyph state={it.state} size={13} /><span>{it.label}</span></li>
-        ))}
-      </ul>
+      <div className="fp-checklist-rest" data-density="room" data-block="checklist">
+        <ul className="fp-check-meter" aria-label={`${b.title ? `${b.title}: ` : ''}${ready.length} of ${b.items.length} ready`}>
+          {meter.map((it) => <li key={it.label} data-state={it.state} title={`${it.label}: ${STATE_WORD[it.state]}`}><span className="fp-sr">{it.label}: {STATE_WORD[it.state]}</span></li>)}
+        </ul>
+        <span className="fp-rest-caption" aria-hidden="true">{ready.length} of {b.items.length} ready</span>
+      </div>
     );
   }
-  const meter = ORDER.flatMap((s) => b.items.filter((i) => i.state === s));
   return (
     <div className="fp-checklist" data-density="hall" data-block="checklist">
       <BlockTitle title={b.title} aside={b.source} />
