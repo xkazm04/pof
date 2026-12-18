@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import type { CouncilPreset } from '@/lib/council/types';
-import type { Exploration } from '@/lib/decision-studio/types';
+import type { Exploration, StudioSubmit } from '@/lib/decision-studio/types';
 import type { StudioCouncilRunRow, SubmitAck } from './api';
 import { CouncilProgress } from './CouncilProgress';
 import { Dock } from './Dock';
@@ -22,12 +22,15 @@ interface StageProps {
   presets: CouncilPreset[];
   councilRuns: StudioCouncilRunRow[];
   onChanged: () => void;
+  /** After a successful submit (the page confirms and moves on to the next open decision). */
+  onSaved?: (sent: StudioSubmit, ack: SubmitAck) => void;
+  onSkip?: () => void;
 }
 
-export function Stage({ gameId, row, presets, councilRuns, onChanged }: StageProps) {
+export function Stage({ gameId, row, presets, councilRuns, onChanged, onSaved, onSkip }: StageProps) {
   const ex = row.exploration;
   return ex
-    ? <ExplorationView key={ex.id} gameId={gameId} exploration={ex} presets={presets} councilRuns={councilRuns} onChanged={onChanged} />
+    ? <ExplorationView key={ex.id} gameId={gameId} exploration={ex} presets={presets} councilRuns={councilRuns} onChanged={onChanged} onSaved={onSaved} onSkip={onSkip} />
     : <StartExploring gameId={gameId} dimension={row.dimension} question={row.question} presets={presets} onStarted={onChanged} />;
 }
 
@@ -37,9 +40,11 @@ interface ExplorationViewProps {
   presets: CouncilPreset[];
   councilRuns: StudioCouncilRunRow[];
   onChanged: () => void;
+  onSaved?: (sent: StudioSubmit, ack: SubmitAck) => void;
+  onSkip?: () => void;
 }
 
-export function ExplorationView({ gameId, exploration: ex, presets, councilRuns, onChanged }: ExplorationViewProps) {
+export function ExplorationView({ gameId, exploration: ex, presets, councilRuns, onChanged, onSaved, onSkip }: ExplorationViewProps) {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [started, setStarted] = useState<{ runId: string; direction: string }[]>([]);
   /** The round on screen; `null` follows the newest, so a round that lands while open shows up. */
@@ -51,10 +56,11 @@ export function ExplorationView({ gameId, exploration: ex, presets, councilRuns,
     ...started,
   ].filter((r, i, all) => all.findIndex((o) => o.runId === r.runId) === i);
 
-  const onSubmitted = (ack: SubmitAck) => {
+  const onSubmitted = (ack: SubmitAck, sent: StudioSubmit) => {
     if (ack.councilRunId) setStarted((s) => [...s, { runId: ack.councilRunId as string, direction: draft.direction.trim() }]);
     setDraft(emptyDraft());
     onChanged();
+    onSaved?.(sent, ack);
   };
   const onRunFinished = (runId: string) => {
     setStarted((s) => s.filter((r) => r.runId !== runId));
@@ -71,7 +77,7 @@ export function ExplorationView({ gameId, exploration: ex, presets, councilRuns,
       {shown
         ? <Gallery key={shown.id} gameId={gameId} exploration={ex} round={shown} draft={draft} onDraft={setDraft} />
         : <p className="dc-empty">{live.length ? 'The first round is being made.' : 'No rounds yet. Say what the first round should try, below.'}</p>}
-      <Dock gameId={gameId} exploration={ex} draft={draft} presets={presets} onDraft={setDraft} onSubmitted={onSubmitted}
+      <Dock gameId={gameId} exploration={ex} draft={draft} presets={presets} onDraft={setDraft} onSubmitted={onSubmitted} onSkip={onSkip}
         strip={live.length > 0 && live.map((r) => <CouncilProgress key={r.runId} runId={r.runId} direction={r.direction} onFinished={() => onRunFinished(r.runId)} />)} />
     </div>
   );

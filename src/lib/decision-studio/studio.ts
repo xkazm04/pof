@@ -12,6 +12,8 @@
  *                       it queues a `studio_requests` row for the chat agent.
  *  - `syncRounds`       turns finished Studio-origin council runs into rounds (called on every list).
  *  - `listExplorations` hides `source` on blind rounds until the exploration is picked.
+ *  - `listAnswers`      the agent's one place to gather: per exploration changed since a time, the pick, override,
+ *                       owner note(s), verdicts with notes and pending "more" requests.
  */
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
@@ -25,7 +27,7 @@ import { TEXT_MAX, isKnownDimension, recordOwnerAction } from '@/lib/game-status
 import { presetSeats, readCouncilRun, revealCouncilRun, startCouncilRun } from './councilPort';
 import { copyInto, copySourceRoots, fileInsideDir, roundDir } from './fileArea';
 import {
-  getStudioDb, type CouncilRunRow, type ExplorationRow, type RequestRow, type RoundRow, type VariantRow,
+  getStudioDb, type CouncilRunRow, type ExplorationRow, type NoteRow, type RequestRow, type RoundRow, type VariantRow,
 } from './studioDb';
 import type {
   Exploration, ExplorationState, Round, StudioRequest, StudioSubmit, Variant, VariantVerdict,
@@ -97,6 +99,7 @@ function toVariant(r: VariantRow, showSource: boolean): Variant {
     ...(source ? { source } : {}),
     verdict: r.verdict as VariantVerdict,
     ...(r.note ? { note: r.note } : {}),
+    ...(r.recommended === 1 ? { recommended: true } : {}),
   };
 }
 
@@ -115,6 +118,7 @@ function toExploration(db: Database.Database, e: ExplorationRow): Exploration {
       variants: (variantsOf.all(r.id) as VariantRow[]).map((v) => toVariant(v, picked || r.blind !== 1)),
     })),
     ...(e.picked_variant_id ? { pickedVariantId: e.picked_variant_id } : {}),
+    ...(e.owner_note ? { ownerNote: e.owner_note } : {}),
   };
 }
 
@@ -173,6 +177,8 @@ export interface VariantInput {
   /** Absolute files or folders inside the game folder or the file area, copied into `<round>/<label>/`. */
   copyFrom?: string[];
   source?: { seat: string; model: string; effort?: string };
+  /** The agent's recommendation among the round's options. */
+  recommended?: boolean;
 }
 
 export interface RoundInput {
@@ -186,6 +192,7 @@ export interface RoundInput {
 interface CleanVariant {
   kind: OutputKind; summary: string; body?: string; files?: string[]; copyFrom?: string[];
   source?: { seat: string; model: string; effort?: string };
+  recommended?: boolean;
 }
 
 function cleanVariant(v: unknown, i: number): CleanVariant {
@@ -210,7 +217,11 @@ function cleanVariant(v: unknown, i: number): CleanVariant {
     if (typeof s !== 'object' || typeof s.seat !== 'string' || typeof s.model !== 'string') refuse(`variants[${i}].source must be { seat, model, effort? }`);
     source = { seat: s.seat as string, model: s.model as string, ...(typeof s.effort === 'string' ? { effort: s.effort } : {}) };
   }
-  return { kind, summary: summary.replace(/\s+/g, ' '), ...(body ? { body } : {}), ...(files ? { files } : {}), ...(copyFrom ? { copyFrom } : {}), ...(source ? { source } : {}) };
+  if (o.recommended !== undefined && o.recommended !== null && typeof o.recommended !== 'boolean') refuse(`variants[${i}].recommended must be true or false`);
+  return {
+    kind, summary: summary.replace(/\s+/g, ' '), ...(body ? { body } : {}), ...(files ? { files } : {}), ...(copyFrom ? { copyFrom } : {}),
+    ...(source ? { source } : {}), ...(o.recommended === true ? { recommended: true } : {}),
+  };
 }
 
 /** Insert one round inside an open transaction. Files are already in place and checked. */
@@ -223,12 +234,12 @@ function insertRound(
   const n = (max.n ?? 0) + 1;
   db.prepare(`INSERT INTO studio_rounds (id, exploration_id, n, direction, council_run_id, by, blind, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(roundId, explorationId, n, r.direction, r.councilRunId ?? null, r.by, r.blind ? 1 : 0, at);
-  const ins = db.prepare(`INSERT INTO studio_variants (id, round_id, position, label, kind, summary, body, files_json, source_json, verdict, note)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'none', NULL)`);
+  const ins = db.prepare(`INSERT INTO studio_variants (id, round_id, position, label, kind, summary, body, files_json, source_json, verdict, note, recommended)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'none', NULL, ?)`);
   const variantIds = variants.map((v, i) => {
     const id = newId('v');
     ins.run(id, roundId, i, v.label, v.kind, v.summary, v.body ?? null, v.files && v.files.length ? JSON.stringify(v.files) : null,
-      v.source ? JSON.stringify(v.source) : null);
+      v.source ? JSON.stringify(v.source) : null, v.recommended ? 1 : 0);
     return id;
   });
   db.prepare('UPDATE studio_explorations SET updated_at = ? WHERE id = ?').run(at, explorationId);
@@ -306,11 +317,15 @@ export interface SubmitResult {
   requestId?: string;
 }
 
-/** The answer a pick writes: the variant's summary plus where it was picked. Fits the status text limit. */
-export function pickAnswer(summary: string, dimension: string, n: number, label: string): string {
+/**
+ * The answer a pick writes: the variant's summary, the owner's note when one came with the pick
+ * (`<summary> - owner note: <note>`), plus where it was picked. Fits the status text limit.
+ */
+export function pickAnswer(summary: string, dimension: string, n: number, label: string, note?: string): string {
   const tail = ` (picked in Decision Studio: ${dimension} round ${n} ${label})`;
+  const head = note ? `${summary} - owner note: ${note.replace(/\s+/g, ' ')}` : summary;
   const room = TEXT_MAX - tail.length;
-  const s = summary.length > room ? `${summary.slice(0, Math.max(0, room - 1))}…` : summary;
+  const s = head.length > room ? `${head.slice(0, Math.max(0, room - 1))}…` : head;
   return `${s}${tail}`;
 }
 
@@ -329,6 +344,7 @@ function councilPrompt(db: Database.Database, ex: ExplorationRow, direction: str
       }
     }
   }
+  if (ex.owner_note) lines.push('', `The owner's note on this decision: ${ex.owner_note}`);
   lines.push('', `The owner's direction for this round: ${direction}`, '');
   if (kind === 'text') lines.push('Answer in plain text. The FIRST line is a one-line answer to the decision; then the trade-offs and rationale.');
   else if (kind === 'image') lines.push('Produce one image that shows your answer to the decision.');
@@ -374,6 +390,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
       more = { direction, ...(preset ? { preset } : {}), ...(s.more.kind ? { kind: s.more.kind } : {}) };
     }
     if ((pick || override || more) && ex.state !== 'exploring') refuse(`exploration ${ex.id} is ${ex.state}; it takes verdicts and notes only`, 409);
+    const note = str(s.note, 'note', NOTE_MAX);
 
     const inExploration = db.prepare(`SELECT v.*, r.n AS n FROM studio_variants v JOIN studio_rounds r ON r.id = v.round_id
       WHERE v.id = ? AND r.exploration_id = ?`);
@@ -405,6 +422,13 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
         setVerdict.run(v.verdict, v.variantId);
         if (v.note !== undefined) setNote.run(v.note.trim() || null, v.variantId);
       }
+      if (note) {
+        // Latest wins on the exploration; every note stays in `studio_notes` with what it was sent with.
+        const withKind = override ? 'override' : pick ? 'pick' : more ? 'more' : 'note';
+        db.prepare('UPDATE studio_explorations SET owner_note = ? WHERE id = ?').run(note, ex.id);
+        db.prepare(`INSERT INTO studio_notes (id, game_id, exploration_id, note, with_kind, created_at) VALUES (?, ?, ?, ?, ?, ?)`)
+          .run(newId('n'), gameId, ex.id, note, withKind, at);
+      }
 
       let pickedId = pick;
       if (override) {
@@ -417,7 +441,7 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
       if (pickedId) {
         const v = variantOf(pickedId);
         // An override is the owner's own words, written as the round's one variant; it is picked like any other.
-        const value = pickAnswer(override ? override.replace(/\s+/g, ' ') : v.summary, ex.dimension, v.n, v.label);
+        const value = pickAnswer(override ? override.replace(/\s+/g, ' ') : v.summary, ex.dimension, v.n, v.label, note);
         db.prepare(`UPDATE studio_explorations SET state = 'picked', picked_variant_id = ?, updated_at = ? WHERE id = ?`).run(pickedId, at, ex.id);
         // Last statement of the transaction: the owner door commits with the pick or not at all.
         const r = recordOwnerAction(gameId, { kind: 'answer', dimension: ex.dimension, value }, { now: new Date(at) });
@@ -446,7 +470,8 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
         };
         out.roundId = roundId;
       }
-      if (cleanVerdicts.length || override) db.prepare('UPDATE studio_explorations SET updated_at = ? WHERE id = ?').run(at, ex.id);
+      // Any change moves `updated_at`: the agent's answers read (`listAnswers`) is keyed on it.
+      if (cleanVerdicts.length || override || note || more) db.prepare('UPDATE studio_explorations SET updated_at = ? WHERE id = ?').run(at, ex.id);
       return { ...out, exploration: toExploration(db, explorationRow(db, gameId, ex.id)) };
     })();
   });
@@ -579,6 +604,80 @@ export function listRequests(gameId: string, state: StudioRequest['state'] | 'al
 
 export function isRequestState(v: unknown): v is StudioRequest['state'] {
   return typeof v === 'string' && (REQUEST_STATES as readonly string[]).includes(v);
+}
+
+// ── answers (the agent's one place to gather) ───────────────────────────────────────────────────────────────
+
+/** What the owner did on one exploration, as the agent reads it each turn. */
+export interface StudioAnswer {
+  explorationId: string;
+  dimension: string;
+  question: string;
+  state: ExplorationState;
+  updatedAt: string;
+  /** The picked variant (an override is the `owner` round's one variant; `override` then carries its words). */
+  picked?: { variantId: string; label: string; round: number; summary: string };
+  override?: string;
+  ownerNote?: string;
+  /** The owner's exploration-level notes sent after `since` (all of them without `since`), oldest first. */
+  notes: { note: string; with: string; at: string }[];
+  /** Every variant the owner judged or annotated (verdict not `none`, or a note). */
+  verdicts: { variantId: string; label: string; round: number; verdict: VariantVerdict; note?: string }[];
+  /** "More" asks still waiting for the chat agent. */
+  pendingRequests: { id: string; direction: string; createdAt: string }[];
+}
+
+export interface StudioAnswers {
+  gameId: string;
+  since?: string;
+  /** Pass as the next `since`: the newest `updatedAt` returned (or the given `since` when nothing changed). */
+  next?: string;
+  answers: StudioAnswer[];
+}
+
+/** The explorations of a game changed after `since` (ISO time; omitted = all), oldest change first. */
+export function listAnswers(gameId: string, since?: string): StudioResult<StudioAnswers> {
+  return guard(() => {
+    gameOf(gameId);
+    let sinceIso: string | undefined;
+    if (since !== undefined && since !== '') {
+      const t = Date.parse(since);
+      if (Number.isNaN(t)) refuse(`since must be an ISO time (e.g. "2026-12-18T10:00:00Z"); got ${JSON.stringify(since)}`);
+      sinceIso = new Date(t).toISOString();
+    }
+    const db = getStudioDb();
+    const rows = (sinceIso
+      ? db.prepare('SELECT * FROM studio_explorations WHERE game_id = ? AND updated_at > ? ORDER BY updated_at, rowid').all(gameId, sinceIso)
+      : db.prepare('SELECT * FROM studio_explorations WHERE game_id = ? ORDER BY updated_at, rowid').all(gameId)) as ExplorationRow[];
+    const notesOf = db.prepare('SELECT * FROM studio_notes WHERE exploration_id = ? AND created_at > ? ORDER BY created_at, rowid');
+    const requestsOf = db.prepare(`SELECT * FROM studio_requests WHERE exploration_id = ? AND state = 'pending' ORDER BY created_at, rowid`);
+    const answers = rows.map((row): StudioAnswer => {
+      const ex = toExploration(db, row);
+      let picked: StudioAnswer['picked'];
+      let override: string | undefined;
+      const verdicts: StudioAnswer['verdicts'] = [];
+      for (const r of ex.rounds) {
+        for (const v of r.variants) {
+          if (v.id === ex.pickedVariantId) {
+            picked = { variantId: v.id, label: v.label, round: r.n, summary: v.summary };
+            if (r.by === 'owner') override = v.body ?? v.summary;
+          }
+          if (v.verdict !== 'none' || v.note) {
+            verdicts.push({ variantId: v.id, label: v.label, round: r.n, verdict: v.verdict, ...(v.note ? { note: v.note } : {}) });
+          }
+        }
+      }
+      return {
+        explorationId: ex.id, dimension: ex.dimension, question: ex.question, state: ex.state, updatedAt: ex.updatedAt,
+        ...(picked ? { picked } : {}), ...(override ? { override } : {}), ...(ex.ownerNote ? { ownerNote: ex.ownerNote } : {}),
+        notes: (notesOf.all(ex.id, sinceIso ?? '') as NoteRow[]).map((n) => ({ note: n.note, with: n.with_kind, at: n.created_at })),
+        verdicts,
+        pendingRequests: (requestsOf.all(ex.id) as RequestRow[]).map((q) => ({ id: q.id, direction: q.direction, createdAt: q.created_at })),
+      };
+    });
+    const next = answers.at(-1)?.updatedAt ?? sinceIso;
+    return { gameId, ...(sinceIso ? { since: sinceIso } : {}), ...(next ? { next } : {}), answers };
+  });
 }
 
 /** Settle a pending request `done` or `failed` (with an optional note). A settled one answers 409. */

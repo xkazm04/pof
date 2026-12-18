@@ -1,21 +1,22 @@
 'use client';
 
 /**
- * The page's slim top bar: the game, where you are (area › decision) with the decision's state, then "n of N" over a
- * thin progress line with previous / next through the decisions that have explorations (open ones first), the
- * "All decisions" jump menu and the way back to the Floor Plan. ← / → step (not while typing or in a dialog).
+ * The page's slim top bar: the game, where you are (area › decision) with the decision's state, the last submit's
+ * confirmation, "Answered x of N" over a thin progress line, the "All decisions" jump menu, then "n of N" with
+ * previous / next through the decisions that have explorations (open ones first) and the way back to the Floor Plan.
+ * ← / → step (not while typing or in a dialog).
  */
 import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { GameSummary } from '@/lib/games/gameSummary';
 import { decideUrls } from './api';
-import type { RosterRow } from './rosterModel';
+import { isPlainKey, isTyping } from './keys';
+import type { AnswerCount, RosterRow } from './rosterModel';
 import { rowState } from './rosterModel';
 import { MARK_LABEL, type MarkKind } from '@/components/layout-lab/game/floorplan/model';
 import { StateMark } from './StateMark';
 
-const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], iframe');
 
 interface DecisionBarProps {
   games: GameSummary[] | null;
@@ -26,16 +27,20 @@ interface DecisionBarProps {
   steps: RosterRow[];
   onStep: (dimension: string) => void;
   jump?: ReactNode;
+  /** Picked of explored, across the game's explorations. */
+  answered?: AnswerCount;
+  /** The last submit's one-line confirmation ("Saved: Animation -> B"). */
+  flash?: string | null;
 }
 
-export function DecisionBar({ games, gameId, onGame, areaLabel, row, steps, onStep, jump }: DecisionBarProps) {
+export function DecisionBar({ games, gameId, onGame, areaLabel, row, steps, onStep, jump, answered, flash }: DecisionBarProps) {
   const at = row ? steps.findIndex((r) => r.dimension === row.dimension) : -1;
   const prev = at > 0 ? steps[at - 1] : undefined;
   const next = at < 0 ? steps[0] : steps[at + 1];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || typing(e.target)) return;
+      if (!isPlainKey(e) || isTyping(e.target)) return;
       if (e.key === 'ArrowRight' && next) { e.preventDefault(); onStep(next.dimension); }
       else if (e.key === 'ArrowLeft' && prev) { e.preventDefault(); onStep(prev.dimension); }
     };
@@ -44,7 +49,7 @@ export function DecisionBar({ games, gameId, onGame, areaLabel, row, steps, onSt
   }, [next, prev, onStep]);
 
   const s = row ? rowState(row) : null;
-  const settled = steps.filter((r) => r.exploration?.state !== 'exploring').length;
+  const { answered: done, total } = answered ?? { answered: 0, total: steps.length };
   return (
     <header className="dc-bar">
       <span className="dc-brand">Decision Studio</span>
@@ -61,11 +66,15 @@ export function DecisionBar({ games, gameId, onGame, areaLabel, row, steps, onSt
         </nav>
       )}
       <span className="dc-bar-right">
+        {flash && <span className="dc-flash" role="status" data-testid="dc-flash"><span aria-hidden>✓</span> {flash}</span>}
+        <span className="dc-answered" data-testid="dc-answered">
+          <span className="dc-progress" aria-hidden="true">
+            <i style={{ width: `${total ? (100 * done) / total : 0}%` }} />
+          </span>
+          Answered {done} of {total}
+        </span>
         {jump}
         <span className="dc-stepper" role="group" aria-label="Step through the explored decisions">
-          <span className="dc-progress" aria-hidden="true" title={`${settled} of ${steps.length} settled`}>
-            <i style={{ width: `${steps.length ? (100 * settled) / steps.length : 0}%` }} />
-          </span>
           <span className="dc-step-count" data-testid="dc-step-count" aria-live="polite">{at >= 0 ? at + 1 : '–'} of {steps.length}</span>
           <button type="button" className="dc-btn dc-btn-sm dc-btn-icon focus-ring" aria-label="Previous decision" aria-keyshortcuts="ArrowLeft"
             title="Previous (←)" disabled={!prev} onClick={() => prev && onStep(prev.dimension)}>

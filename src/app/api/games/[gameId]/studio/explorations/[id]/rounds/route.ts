@@ -1,7 +1,8 @@
 /**
  * `POST /api/games/[gameId]/studio/explorations/[id]/rounds` - the agent adds a round of variants
  * (`requireOperator`). Body: `{ direction, by?: 'agent' | 'council', blind?, councilRunId?, variants: [{ kind, summary,
- * body?, files?, copyFrom?, source? }] }` (1..8 variants, labelled A, B, ... in order).
+ * body?, files?, copyFrom?, source?, recommended? }] }` (1..8 variants, labelled A, B, ... in order; `recommended: true`
+ * marks the agent's recommendation, shown as a quiet badge).
  *
  * Files: `copyFrom` lists absolute files or folders inside the game folder or the Studio file area; they are copied
  * into `<round>/<label>/` (a folder's contents; `node_modules`, `.git` and links are skipped) and `files`, when given,

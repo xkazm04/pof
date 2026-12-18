@@ -26,6 +26,7 @@ export const decidePaths = {
   open: (g: string) => `/api/games/${g}/studio/explorations`,
   rounds: (g: string, explorationId: string) => `/api/games/${g}/studio/explorations/${encodeURIComponent(explorationId)}/rounds`,
   requests: (g: string) => `/api/games/${g}/studio/requests`,
+  answers: (g: string, since?: string) => `/api/games/${g}/studio/answers${qs({ since })}`,
 } as const;
 
 type Rec = Record<string, unknown>;
@@ -100,6 +101,7 @@ const VARIANT = obj({
     description: 'Absolute files or folders inside the game folder or the Studio file area, copied into the variant\'s folder (a folder\'s contents; node_modules, .git and links are skipped).',
   },
   files: { type: 'array', items: STR, description: 'Optional: which copied files to show, relative to the copied folder, entry .html first for a spike. Default: every copied file, index.html first.' },
+  recommended: { type: 'boolean', description: 'true on the option you recommend (at most one per round); the page shows a quiet "Recommended" badge.' },
 }, ['kind', 'summary']);
 
 export const DECIDE_TOOLS: ToolDef[] = [
@@ -171,6 +173,33 @@ export const DECIDE_TOOLS: ToolDef[] = [
           id: r.id, explorationId: r.explorationId, direction: r.direction, createdAt: r.createdAt,
           todo: `Read the exploration (pof_decide_list { gameId: "${gameId}", explorationId: "${String(r.explorationId)}" }), add a round answering "${String(r.direction)}" with pof_decide_add_round, then pof_decide_request_done { gameId: "${gameId}", id: "${String(r.id)}", state: "done", note }.`,
         })),
+      };
+    },
+  },
+  {
+    name: 'pof_decide_answers',
+    annotations: readOnly('Decision Studio: the owner\'s answers'),
+    description:
+      'What the owner did on the Decision Studio page, read here each turn instead of answers pasted into chat. Per exploration changed after `since` (every exploration without it), oldest change first: the decision id, question, state, '
+      + 'the picked variant (label + summary), the owner\'s own answer (override) if they wrote one, the owner\'s exploration note (latest, plus the notes sent since; "pick B but darker"), verdicts with notes, and pending "more" requests. '
+      + 'Pass the answer\'s `next` as `since` on the following call. A pick is already written as the decision\'s answer in the status; act on the note and the requests.',
+    inputSchema: obj({
+      gameId: GAME_ID,
+      since: { type: 'string', description: 'ISO time: only explorations changed after it (use the previous answer\'s `next`).' },
+    }, ['gameId']),
+    example: { args: { gameId: 'gtai' }, note: 'Read-only; a game with no explorations answers an empty list.' },
+    handler: async (args, pof) => {
+      const gameId = gameIdArg(args);
+      const res = await pof.get(decidePaths.answers(gameId, optStr(args, 'since')));
+      const s = isObj(res) ? res : {};
+      const answers = arr(s.answers).filter(isObj);
+      const requests = answers.reduce((n, a) => n + arr(a.pendingRequests).length, 0);
+      return {
+        ...s,
+        changed: answers.length,
+        note: answers.length
+          ? `${answers.length} exploration(s) changed.${requests ? ` ${requests} "more" request(s) wait (pof_decide_requests).` : ''} Next call: since "${String(s.next ?? '')}".`
+          : 'Nothing changed since then.',
       };
     },
   },

@@ -6,15 +6,20 @@
  * the title, the round switcher, the newest round's variants as a gallery, and the feedback dock. With no `d`, the
  * first explored decision opens. The URL is the state: `g` / `d` are pushed (Next folds `history.pushState` into
  * `useSearchParams`, so Back works). Light Blueprint look from the lab tokens, in the Floor Plan hall's style.
+ * Question mode: after a submit or "Skip for now" the page says what was saved ("Saved: Animation -> B") and goes to
+ * the next decision still exploring, in area order; the top bar counts "Answered x of N".
  */
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
 import { labFontVars } from '@/components/layout-lab/fonts';
+import { UI_TIMEOUTS } from '@/lib/constants';
+import type { StudioSubmit } from '@/lib/decision-studio/types';
 import { DecisionBar } from './DecisionBar';
+import { savedText } from './draft';
 import { JumpMenu } from './JumpMenu';
-import { buildRoster, newestRound, stepRows } from './rosterModel';
+import { answerCount, buildRoster, newestRound, nextExploring, stepRows } from './rosterModel';
 import { Stage } from './Stage';
 import { useGames, useStudio } from './useStudio';
 import './decide.css';
@@ -46,6 +51,24 @@ export function DecideApp() {
   const select = useCallback((d: string) => pushParams({ d }), []);
   const question = openEx?.question ?? row?.question ?? row?.label;
 
+  // The fast flow: after a submit (or "Skip for now"), confirm in one line and go to the next open decision.
+  const [flash, setFlash] = useState<string | null>(null);
+  useEffect(() => {
+    if (!flash) return;
+    const t = window.setTimeout(() => setFlash(null), UI_TIMEOUTS.toast);
+    return () => window.clearTimeout(t);
+  }, [flash]);
+  const moveOn = (saved: string | null) => {
+    if (!row) return;
+    const next = nextExploring(groups, row.dimension);
+    setFlash(saved ?? (next ? null : 'No other decision is waiting'));
+    if (next) select(next.dimension);
+  };
+  const onSaved = (sent: StudioSubmit) => {
+    if (row?.exploration) moveOn(savedText(row.exploration, sent, row.label));
+  };
+  const answered = answerCount(rows);
+
   return (
     <div className={`dc-root ${labFontVars}`} data-theme="blueprint" data-lab-root>
       <DecisionBar
@@ -56,6 +79,8 @@ export function DecideApp() {
         row={row}
         steps={steps}
         onStep={select}
+        answered={read.kind === 'ok' ? answered : undefined}
+        flash={flash}
         jump={read.kind === 'ok' && (
           <JumpMenu snap={read.snap} explorations={read.studio.explorations} seen={seen} selected={dimension ?? undefined}
             total={rows.length} onSelect={select} />
@@ -76,8 +101,10 @@ export function DecideApp() {
                   <b>{row.answer ? 'Answer now' : 'Drafted answer'}</b> {row.answer ?? row.proposal}
                 </p>
               )}
+              {openEx?.ownerNote && <p className="dc-answer" title={openEx.ownerNote}><b>Your note</b> {openEx.ownerNote}</p>}
             </div>
-            <Stage key={`${gameId}:${row.dimension}`} gameId={gameId} row={row} presets={presets} councilRuns={read.studio.councilRuns} onChanged={reload} />
+            <Stage key={`${gameId}:${row.dimension}`} gameId={gameId} row={row} presets={presets} councilRuns={read.studio.councilRuns}
+              onChanged={reload} onSaved={onSaved} onSkip={() => moveOn(null)} />
           </>
         ) : (
           <p className="dc-empty">{dimension ? `This game has no decision ${dimension}.` : 'No decision is being explored yet. Open one from All decisions.'}</p>

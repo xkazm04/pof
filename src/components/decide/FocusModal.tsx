@@ -10,7 +10,8 @@ import { Modal } from '@/components/ui/Modal';
 import type { Variant, VariantVerdict } from '@/lib/decision-studio/types';
 import { VariantActions } from './VariantActions';
 import { SpikeFrame } from './VariantMedia';
-import { sourceText } from './VariantTile';
+import { firstImage } from './OptionCard';
+import { sourceText } from './tileParts';
 
 export interface FocusModalProps {
   variant: Variant | null;
@@ -38,6 +39,10 @@ export function FocusModal(p: FocusModalProps) {
               // eslint-disable-next-line @next/next/no-img-element -- a sandboxed Studio file, not an optimisable asset
               <img key={f} src={p.url(f)} alt={`Variant ${v.label}, image ${i + 1}`} />
             ))}
+            {v.kind === 'text' && firstImage(v.files) && (
+              // eslint-disable-next-line @next/next/no-img-element -- a sandboxed Studio file, not an optimisable asset
+              <img src={p.url(firstImage(v.files) as string)} alt={`Example for option ${v.label}`} />
+            )}
             {v.kind === 'text' && <div className="dc-text">{v.body ?? v.summary}</div>}
           </div>
           <div className="dc-focus-info">

@@ -145,6 +145,7 @@ const ROUTE_SCOPE: Record<string, { scoped: boolean; why: string }> = {
   'games/[gameId]/studio/explorations': { scoped: false, why: 'opens one studio_explorations row by game_id; no project column' },
   'games/[gameId]/studio/explorations/[id]/rounds': { scoped: false, why: 'adds a studio_rounds/studio_variants round to an exploration of the game; no project column' },
   'games/[gameId]/studio/requests': { scoped: false, why: 'lists or settles studio_requests rows by game_id; no project column' },
+  'games/[gameId]/studio/answers': { scoped: false, why: 'reads studio_explorations/studio_notes/studio_requests by game_id; no project column' },
 
   // ── genuinely project-free routes ──────────────────────────────────────────
   'ability-spec': { scoped: false, why: 'catalog data keyed by catalogId/entityId; no project column' },

@@ -27,6 +27,8 @@ export interface Exploration {
   rounds: Round[];
   /** Set when picked: the variant id written as the answer. */
   pickedVariantId?: string;
+  /** The owner's latest exploration-level note (sent with any submit; the history is kept server-side). */
+  ownerNote?: string;
 }
 
 export interface Round {
@@ -63,6 +65,8 @@ export interface Variant {
   source?: { seat: string; model: string; effort?: string };
   verdict: VariantVerdict;
   note?: string;
+  /** The agent's recommendation among the round's options (the page shows a quiet "Recommended" badge). */
+  recommended?: boolean;
 }
 
 /** A request the chat agent should serve (text variants need the agent's game context). */
@@ -87,4 +91,9 @@ export interface StudioSubmit {
   override?: string;
   /** Ask for another round. `preset` = a council preset id; omitted = the chat agent serves it. */
   more?: { direction: string; preset?: string; kind?: OutputKind };
+  /**
+   * An exploration-level note that travels with any submit (pick, override, more, or verdicts alone): stored as the
+   * exploration's `ownerNote` (latest wins, history kept). With a pick it is also appended to the decision's answer.
+   */
+  note?: string;
 }

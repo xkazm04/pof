@@ -4,7 +4,8 @@
  * `@/lib/game-status/gate`; the page gets a token from `GET .../status/gate`). Applies verdicts and notes, then at
  * most one of: `pickVariantId` (writes the decision's answer through `recordOwnerAction` in the same transaction),
  * `override` (an `owner` round with one variant, picked), `more` (with `preset`: a council run into the next round's
- * folder; without: a request for the chat agent). Answers `{ exploration, inboxId?, councilRunId?, roundId?, requestId? }`.
+ * folder; without: a request for the chat agent). An optional `note` travels with any of them: stored as the
+ * exploration's `ownerNote` (history in `studio_notes`) and, with a pick, appended to the answer. Answers `{ exploration, inboxId?, councilRunId?, roundId?, requestId? }`.
  */
 import type { NextRequest } from 'next/server';
 import { apiError, readJsonObject } from '@/lib/api-utils';

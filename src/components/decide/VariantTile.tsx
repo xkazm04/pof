@@ -1,47 +1,36 @@
 'use client';
 
 /**
- * One variant as a gallery tile: its letter, its one-line summary, who made it (a quiet tag, absent while the round is
- * blind), the media as large as the tile allows, and the action row with an inline note. A spike tile wider than
+ * One variant as a gallery tile. A text variant is an option card (`./OptionCard`). An image or spike tile: its letter,
+ * its one-line summary, the tags (recommended, verdict, who made it - absent while the round is blind), the media as
+ * large as the tile allows, and the action row with an inline note. A spike tile wider than
  * `SIDE_MIN` puts the page on the left at the tile's full height and the text beside it; narrower tiles stack.
  */
 import { useRef, useState } from 'react';
-import type { Variant, VariantVerdict } from '@/lib/decision-studio/types';
+import { OptionCard } from './OptionCard';
+import { TileTags, type VariantTileProps } from './tileParts';
 import { useBoxSize } from './useBoxSize';
 import { VariantActions } from './VariantActions';
 import { SPIKE_H, SPIKE_W, VariantMedia } from './VariantMedia';
+
+export { sourceText, type VariantTileProps } from './tileParts';
 
 const SIDE_MIN = 520;
 /** The action row's height under a side-by-side tile (it spans the tile; the page column gets the rest). */
 const FOOT_H = 42;
 
-export interface VariantTileProps {
-  variant: Variant;
-  url: (file: string) => string;
-  verdict: VariantVerdict;
-  note: string;
-  picked: boolean;
-  /** The exploration's written pick (state `picked`). */
-  chosen: boolean;
-  pickLocked: boolean;
-  onPick: () => void;
-  onVerdict: (v: 'keep' | 'drop') => void;
-  onNote: (note: string) => void;
-  onFocus: () => void;
-}
-
-export function sourceText(v: Variant): string | null {
-  return v.source ? `${v.source.model.replace(/^claude-/, '')}${v.source.effort ? ` ${v.source.effort}` : ''}` : null;
-}
-
+/** A text variant is an option card; an image or a spike is a media tile. */
 export function VariantTile(p: VariantTileProps) {
+  return p.variant.kind === 'text' ? <OptionCard {...p} /> : <MediaTile {...p} />;
+}
+
+function MediaTile(p: VariantTileProps) {
   const { variant: v } = p;
   const ref = useRef<HTMLElement>(null);
   const size = useBoxSize(ref);
   const [noteOpen, setNoteOpen] = useState(false);
   const side = v.kind === 'spike' && !!size && size.w >= SIDE_MIN;
   const mediaW = side && size ? Math.round(Math.min((size.h - FOOT_H) * (SPIKE_W / SPIKE_H), size.w * 0.6)) : 0;
-  const source = sourceText(v);
   return (
     <article
       ref={ref}
@@ -58,12 +47,7 @@ export function VariantTile(p: VariantTileProps) {
       <header className="dc-tile-head">
         <span className="dc-callout" aria-hidden="true">{v.label}</span>
         <p className="dc-tile-summary" title={v.summary}>{v.summary}</p>
-        <span className="dc-tile-tags">
-          {p.chosen && <span className="dc-tag" data-tone="ok"><span aria-hidden>◆</span> the answer</span>}
-          {p.verdict === 'keep' && <span className="dc-tag" data-tone="ink"><span aria-hidden>✓</span> kept</span>}
-          {p.verdict === 'drop' && <span className="dc-tag" data-tone="muted"><span aria-hidden>✕</span> dropped</span>}
-          {source && <span className="dc-source" data-testid="variant-source" title={`Seat ${v.source?.seat}: ${v.source?.model}`}>{source}</span>}
-        </span>
+        <TileTags {...p} />
       </header>
       <div className="dc-tile-media">
         <VariantMedia variant={v} url={p.url} onOpen={p.onFocus} />

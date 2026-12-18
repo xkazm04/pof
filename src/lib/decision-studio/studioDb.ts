@@ -15,6 +15,8 @@
  *  - `studio_requests` - "more" asks the chat agent serves (no council preset).
  *  - `studio_council_runs` - internal: a council run started for a round that does not exist yet; `syncRounds` turns a
  *    finished run into that round.
+ *  - `studio_notes` - the history of the owner's exploration-level notes (the latest is `studio_explorations.owner_note`).
+ * Later columns (`PRAGMA table_info` + `ALTER`): `studio_variants.recommended`, `studio_explorations.owner_note`.
  */
 import type Database from 'better-sqlite3';
 import { getDb } from '@/lib/db';
@@ -84,7 +86,24 @@ export function ensureStudioTables(db: Database.Database): void {
       settled_at TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_studio_council_runs_game ON studio_council_runs(game_id, state);
+    CREATE TABLE IF NOT EXISTS studio_notes (
+      id TEXT PRIMARY KEY,
+      game_id TEXT NOT NULL,
+      exploration_id TEXT NOT NULL,
+      note TEXT NOT NULL,
+      with_kind TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_studio_notes_exploration ON studio_notes(exploration_id, created_at);
   `);
+  // Columns added after the first schema (pof.studio/1 stays: both are optional on the wire).
+  addColumn(db, 'studio_variants', 'recommended', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn(db, 'studio_explorations', 'owner_note', 'TEXT');
+}
+
+function addColumn(db: Database.Database, table: string, column: string, decl: string): void {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${decl}`);
 }
 
 // Keyed on the live handle so a swapped connection re-runs the DDL.
@@ -108,6 +127,7 @@ export interface ExplorationRow {
   picked_variant_id: string | null;
   created_at: string;
   updated_at: string;
+  owner_note: string | null;
 }
 
 export interface RoundRow {
@@ -133,6 +153,17 @@ export interface VariantRow {
   source_json: string | null;
   verdict: string;
   note: string | null;
+  recommended: number;
+}
+
+/** One exploration-level owner note, as sent with a submit (`with_kind`: pick, override, more or note). */
+export interface NoteRow {
+  id: string;
+  game_id: string;
+  exploration_id: string;
+  note: string;
+  with_kind: string;
+  created_at: string;
 }
 
 export interface RequestRow {

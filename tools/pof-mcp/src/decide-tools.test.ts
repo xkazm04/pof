@@ -75,6 +75,33 @@ test('write tools post to their routes; a bad game id is refused before any call
   assert.equal(c2.length, 0);
 });
 
+test('pof_decide_add_round passes recommended through on a variant', async () => {
+  const { pof, calls } = mock();
+  await tool('pof_decide_add_round').handler({
+    gameId: 'castra', explorationId: 'ex-1', direction: 'options',
+    variants: [{ kind: 'text', summary: 'Siege', recommended: true }, { kind: 'text', summary: 'Raid' }],
+  }, pof);
+  assert.deepEqual((calls[0].body as Record<string, any>).variants[0], { kind: 'text', summary: 'Siege', recommended: true });
+});
+
+test('pof_decide_answers reads the answers route with since and counts what changed', async () => {
+  const answers = { gameId: 'castra', since: '2026-12-18T10:00:00.000Z', next: '2026-12-18T11:00:00.000Z', answers: [
+    { explorationId: 'ex-1', dimension: 'look.animation', state: 'picked', picked: { label: 'B', summary: 'Sprites' }, ownerNote: 'darker', pendingRequests: [] },
+    { explorationId: 'ex-2', dimension: 'play.loop', state: 'exploring', pendingRequests: [{ id: 'rq-1', direction: 'more' }] },
+  ] };
+  const { pof, calls } = mock(() => answers);
+  const out = await tool('pof_decide_answers').handler({ gameId: 'castra', since: '2026-12-18T10:00:00.000Z' }, pof) as Record<string, any>;
+  assert.equal(calls[0].path, '/api/games/castra/studio/answers?since=2026-12-18T10%3A00%3A00.000Z');
+  assert.equal(out.changed, 2);
+  assert.equal(out.answers[0].ownerNote, 'darker');
+  assert.match(out.note, /1 "more" request/);
+  assert.match(out.note, /2026-12-18T11:00:00.000Z/);
+  const { pof: p2, calls: c2 } = mock(() => ({ gameId: 'castra', answers: [] }));
+  const none = await tool('pof_decide_answers').handler({ gameId: 'castra' }, p2) as Record<string, any>;
+  assert.equal(c2[0].path, '/api/games/castra/studio/answers');
+  assert.match(none.note, /Nothing changed/);
+});
+
 test('pof_decide_requests phrases each pending request with its next steps', async () => {
   const { pof, calls } = mock(() => ({ requests: STUDIO.requests }));
   const out = await tool('pof_decide_requests').handler({ gameId: 'castra' }, pof) as Record<string, any>;

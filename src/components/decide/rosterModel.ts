@@ -20,6 +20,8 @@ export interface RosterRow {
   proposal?: string;
   exploration?: Exploration;
   unseen: boolean;
+  /** Position in the status's display order (explorations the status does not list come after). */
+  index: number;
 }
 
 export interface RosterGroup { id: string; label: string; rows: RosterRow[] }
@@ -45,6 +47,12 @@ function explorationsByDimension(explorations: Exploration[]): Map<string, Explo
 
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** An area's place in `AREA_ORDER` (unknown areas last). */
+export function areaRank(id: string): number {
+  const k = (AREA_ORDER as readonly string[]).indexOf(id);
+  return k < 0 ? AREA_ORDER.length : k;
+}
+
 export function buildRoster(snap: StatusSnapshot | null, explorations: Exploration[], seen: SeenMap, exploringOnly = false): RosterGroup[] {
   const byDim = explorationsByDimension(explorations);
   const groups = new Map<string, RosterGroup>();
@@ -59,24 +67,22 @@ export function buildRoster(snap: StatusSnapshot | null, explorations: Explorati
   let i = 0;
   for (const [dimension, d] of Object.entries(snap?.dimensions ?? {})) {
     const ex = byDim.get(dimension);
-    order.set(dimension, i++);
+    const index = i++;
+    order.set(dimension, index);
     group(d.area).rows.push({
       dimension, label: d.label, area: d.area, question: d.question, decisionState: d.state,
       ...(d.answer ? { answer: d.answer } : {}), ...(d.proposal ? { proposal: d.proposal } : {}),
-      ...(ex ? { exploration: ex } : {}), unseen: isUnseen(ex, seen),
+      ...(ex ? { exploration: ex } : {}), unseen: isUnseen(ex, seen), index,
     });
   }
   for (const [dimension, ex] of byDim) {
     if (snap?.dimensions && dimension in snap.dimensions) continue;
     const area = dimension.split('.')[0] || 'other';
-    order.set(dimension, i++);
-    group(area).rows.push({ dimension, label: dimension, area, question: ex.question, exploration: ex, unseen: isUnseen(ex, seen) });
+    const index = i++;
+    order.set(dimension, index);
+    group(area).rows.push({ dimension, label: dimension, area, question: ex.question, exploration: ex, unseen: isUnseen(ex, seen), index });
   }
   const rank = (r: RosterRow) => (r.unseen ? 0 : r.exploration?.state === 'exploring' ? 1 : 2);
-  const areaRank = (id: string) => {
-    const k = (AREA_ORDER as readonly string[]).indexOf(id);
-    return k < 0 ? AREA_ORDER.length : k;
-  };
   return [...groups.values()]
     .map((gr) => ({
       ...gr,
@@ -94,6 +100,31 @@ export function rowState(r: RosterRow): { key: string; word: string } {
   if (r.exploration?.state === 'exploring' && r.exploration.rounds.length) return { key: 'exploring', word: r.unseen ? 'new round' : 'exploring' };
   if (r.exploration?.state === 'parked') return { key: 'parked', word: 'parked' };
   return { key: r.decisionState ?? 'open', word: r.decisionState ?? 'open' };
+}
+
+/** Answered = the explored decisions whose exploration is picked, out of every explored decision. */
+export interface AnswerCount { answered: number; total: number }
+
+export function answerCount(rows: RosterRow[]): AnswerCount {
+  const explored = rows.filter((r) => !!r.exploration);
+  return { answered: explored.filter((r) => r.exploration?.state === 'picked').length, total: explored.length };
+}
+
+/**
+ * The decision to go to after answering (or skipping) `current`: the next one still `exploring` with at least one
+ * round, in area order (vision, play, story, systems, look, tech, ship, rights) then the status's order, wrapping
+ * around to the first. `undefined` when no other decision is waiting.
+ */
+export function nextExploring(groups: RosterGroup[], current: string): RosterRow | undefined {
+  const rows = groups.flatMap((gr) => gr.rows);
+  const key = (r: RosterRow) => [areaRank(r.area), r.index] as const;
+  const before = (a: readonly [number, number], b: readonly [number, number]) => a[0] - b[0] || a[1] - b[1];
+  const waiting = rows
+    .filter((r) => r.dimension !== current && r.exploration?.state === 'exploring' && r.exploration.rounds.length > 0)
+    .sort((a, b) => before(key(a), key(b)));
+  const at = rows.find((r) => r.dimension === current);
+  if (!at) return waiting[0];
+  return waiting.find((r) => before(key(r), key(at)) > 0) ?? waiting[0];
 }
 
 /**

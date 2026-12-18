@@ -19,7 +19,7 @@ import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setMeta } from '@/lib/game-status/writes';
 import { exploreRoot, isInside } from '@/lib/decision-studio/fileArea';
 import {
-  addRound, listExplorations, listRequests, openExploration, settleRequest, submit,
+  addRound, listAnswers, listExplorations, listRequests, openExploration, settleRequest, submit,
 } from '@/lib/decision-studio/studio';
 import type { Exploration } from '@/lib/decision-studio/types';
 
@@ -237,6 +237,31 @@ describe('submit', () => {
     expect(listExplorations(g)[0].rounds[1].variants[0].source).toEqual({ seat: 'Fable 5.2 high', model: 'claude-fable-5-2', effort: 'high' });
   });
 
+  it('a note travels with a pick: stored on the exploration and appended to the decision answer', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    const b = ex.rounds[0].variants[1];
+    const res = must(submit(g, { explorationId: ex.id, pickVariantId: b.id, verdicts: [], note: '  but darker ' }, { now: new Date(T0.getTime() + 1000) }));
+    expect(res.exploration.ownerNote).toBe('but darker');
+    const dim = buildSnapshot(g, new Date(T0.getTime() + 2000))?.dimensions['look.animation'] as { answer?: string } | undefined;
+    expect(dim?.answer).toBe('Hand-drawn sprite sheet - owner note: but darker (picked in Decision Studio: look.animation round 1 B)');
+  });
+
+  it('a note travels with more and with verdicts alone; the latest wins and the history is kept', () => {
+    const g = freshGame();
+    const ex = openWithRound(g);
+    must(submit(g, { explorationId: ex.id, verdicts: [], more: { direction: 'warmer' }, note: 'keep it readable' }, { now: new Date(T0.getTime() + 1000) }));
+    const res = must(submit(g, { explorationId: ex.id, verdicts: [], note: 'actually, cooler' }, { now: new Date(T0.getTime() + 2000) }));
+    expect(res.exploration.ownerNote).toBe('actually, cooler');
+    const [a] = must(listAnswers(g)).answers;
+    expect(a.notes).toEqual([
+      { note: 'keep it readable', with: 'more', at: new Date(T0.getTime() + 1000).toISOString() },
+      { note: 'actually, cooler', with: 'note', at: new Date(T0.getTime() + 2000).toISOString() },
+    ]);
+    expect(submit(g, { explorationId: ex.id, verdicts: [], note: 'x'.repeat(2001) }).ok).toBe(false);
+  });
+
   it('refuses an unknown preset and a pick combined with more', () => {
     const g = freshGame();
     const ex = openWithRound(g);
@@ -244,5 +269,59 @@ describe('submit', () => {
     expect(r.ok).toBe(false);
     const both = submit(g, { explorationId: ex.id, verdicts: [], pickVariantId: ex.rounds[0].variants[0].id, more: { direction: 'x' } });
     expect(both.ok).toBe(false);
+  });
+});
+
+describe('recommended and answers', () => {
+  it('recommended round-trips through addRound and the list; a non-boolean is refused', () => {
+    const g = freshGame();
+    const ex = must(openExploration(g, 'play.loop', 'What is the loop?', { now: T0 }));
+    const r = must(addRound(g, ex.id, {
+      direction: 'Three loops', by: 'agent',
+      variants: [{ kind: 'text', summary: 'Siege' }, { kind: 'text', summary: 'Raid', recommended: true }],
+    }, { now: T0 }));
+    expect(r.rounds[0].variants.map((v) => v.recommended)).toEqual([undefined, true]);
+    expect(listExplorations(g)[0].rounds[0].variants[1].recommended).toBe(true);
+    const bad = addRound(g, ex.id, { direction: 'd', by: 'agent', variants: [{ kind: 'text', summary: 's', recommended: 'yes' as unknown as boolean }] });
+    expect(bad.ok).toBe(false);
+  });
+
+  it('answers lists the explorations changed since a time: pick, override, note, verdicts and pending requests', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex1 = openWithRound(g);
+    const ex2 = must(openExploration(g, 'play.loop', 'What is the loop?', { now: T0 }));
+    must(addRound(g, ex2.id, { direction: 'd', by: 'agent', variants: [{ kind: 'text', summary: 'Siege' }] }, { now: T0 }));
+    const t1 = new Date(T0.getTime() + 60_000);
+    const [a, b] = ex1.rounds[0].variants;
+    must(submit(g, { explorationId: ex1.id, pickVariantId: b.id, verdicts: [{ variantId: a.id, verdict: 'drop', note: 'stiff' }], note: 'darker' }, { now: t1 }));
+
+    const all = must(listAnswers(g));
+    expect(all.answers.map((x) => x.explorationId)).toEqual([ex2.id, ex1.id]);
+    const since = must(listAnswers(g, new Date(T0.getTime() + 1).toISOString()));
+    expect(since.answers).toHaveLength(1);
+    expect(since.next).toBe(t1.toISOString());
+    expect(since.answers[0]).toMatchObject({
+      explorationId: ex1.id, dimension: 'look.animation', state: 'picked', ownerNote: 'darker',
+      picked: { variantId: b.id, label: 'B', round: 1, summary: 'Hand-drawn sprite sheet' },
+      verdicts: [{ variantId: a.id, label: 'A', round: 1, verdict: 'drop', note: 'stiff' }],
+      pendingRequests: [],
+    });
+    expect(since.answers[0].override).toBeUndefined();
+    expect(must(listAnswers(g, t1.toISOString())).answers).toEqual([]);
+
+    // An override and a "more" request show up after the next cursor.
+    const t2 = new Date(t1.getTime() + 60_000);
+    const rq = must(submit(g, { explorationId: ex2.id, verdicts: [], more: { direction: 'faster' } }, { now: t2 }));
+    const later = must(listAnswers(g, since.next));
+    expect(later.answers).toHaveLength(1);
+    expect(later.answers[0].pendingRequests).toEqual([{ id: rq.requestId, direction: 'faster', createdAt: t2.toISOString() }]);
+    must(submit(g, { explorationId: ex2.id, verdicts: [], override: 'A siege that turns into a raid' }, { now: new Date(t2.getTime() + 1000) }));
+    const own = must(listAnswers(g, t2.toISOString())).answers[0];
+    expect(own).toMatchObject({ state: 'picked', override: 'A siege that turns into a raid', picked: { label: 'A', round: 2 } });
+
+    const badSince = listAnswers(g, 'yesterday');
+    expect(badSince.ok).toBe(false);
+    if (!badSince.ok) expect(badSince.status).toBe(400);
   });
 });

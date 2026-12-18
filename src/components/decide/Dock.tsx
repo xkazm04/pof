@@ -2,16 +2,18 @@
 
 /**
  * The feedback dock, one slim row under the gallery: what the next round should try and who makes it, or my own
- * answer, then ONE Submit with what it will send in words ("Pick B · keep A · 1 note"). Verdicts, notes and the pick /
- * own answer / next round go out together as one gated `StudioSubmit`. The fields are one line until focused.
+ * answer, then a note on the decision that goes with any submit, then ONE Submit with what it will send in words
+ * ("Pick B · keep A · 1 note"), and "Skip for now". Verdicts, notes and the pick / own answer / next round go out
+ * together as one gated `StudioSubmit`. The fields are one line until focused. Enter submits when something is set.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
 import type { CouncilPreset, OutputKind } from '@/lib/council/types';
-import type { Exploration } from '@/lib/decision-studio/types';
+import type { Exploration, StudioSubmit } from '@/lib/decision-studio/types';
 import { decideUrls, postSubmit, type SubmitAck } from './api';
 import { buildSubmit, draftProblem, draftSummary, type Draft } from './draft';
+import { isControl, isPlainKey } from './keys';
 
 const KINDS: OutputKind[] = ['text', 'image', 'spike'];
 
@@ -21,13 +23,15 @@ interface DockProps {
   draft: Draft;
   presets: CouncilPreset[];
   onDraft: (d: Draft) => void;
-  /** Called with the server's answer; the parent clears the draft and re-reads. */
-  onSubmitted: (ack: SubmitAck) => void;
+  /** Called with the server's answer and what was sent; the parent clears the draft, re-reads and moves on. */
+  onSubmitted: (ack: SubmitAck, sent: StudioSubmit) => void;
+  /** "Skip for now": move on without submitting. Absent = no button. */
+  onSkip?: () => void;
   /** Live council runs, as thin strips over the dock's row. */
   strip?: ReactNode;
 }
 
-export function Dock({ gameId, exploration: ex, draft, presets, onDraft, onSubmitted, strip }: DockProps) {
+export function Dock({ gameId, exploration: ex, draft, presets, onDraft, onSubmitted, onSkip, strip }: DockProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<SubmitAck | null>(null);
@@ -35,17 +39,33 @@ export function Dock({ gameId, exploration: ex, draft, presets, onDraft, onSubmi
   const body = buildSubmit(ex, draft);
   const problem = draftProblem(ex, draft);
   const summary = draftSummary(ex, draft, (id) => presets.find((p) => p.id === id)?.label);
+  const ready = !!body && !problem && !busy;
 
   const send = async () => {
-    if (!body || problem) return;
+    if (!body || problem || busy) return;
     setBusy(true);
     setError(null);
     const r = await postSubmit(gameId, body);
     setBusy(false);
     if (!r.ok) { setError(r.error); return; }
     setDone(r.data);
-    onSubmitted(r.data);
+    onSubmitted(r.data, body);
   };
+  // `send` is rebuilt every render; the key handler reads the newest one.
+  const sendRef = useRef(send);
+  useEffect(() => { sendRef.current = send; });
+
+  // Enter submits when something is set (not while typing, in a dialog, or on a button that Enter already presses).
+  useEffect(() => {
+    if (!ready) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.shiftKey || !isPlainKey(e) || isControl(e.target)) return;
+      e.preventDefault();
+      void sendRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [ready]);
 
   return (
     <section className="dc-dock" aria-label="Your feedback on this decision">
@@ -67,11 +87,20 @@ export function Dock({ gameId, exploration: ex, draft, presets, onDraft, onSubmi
         <textarea className="dc-grow focus-ring" rows={1} aria-label="My own answer" maxLength={4000} placeholder="My own answer"
           value={draft.override} onChange={(e) => onDraft({ ...draft, override: e.target.value })} />
       </fieldset>
+      <textarea className="dc-grow dc-dock-note focus-ring" rows={1} aria-label="A note on this decision (goes with any submit)" maxLength={2000}
+        placeholder={ex.ownerNote ? `Note (last: ${ex.ownerNote})` : 'Note: goes with any submit ("B, but darker")'}
+        value={draft.note} onChange={(e) => onDraft({ ...draft, note: e.target.value })} />
       <div className="dc-send">
         <p className="dc-send-what" role="note" data-problem={problem ? 'true' : undefined}>
           {problem ?? summary ?? (done ? <Done ack={done} gameId={gameId} /> : 'Nothing to send yet.')}
         </p>
-        <button type="button" className="dc-btn dc-btn-primary focus-ring" disabled={!body || !!problem || busy} onClick={() => void send()}>
+        {onSkip && (
+          <button type="button" className="dc-btn dc-btn-quiet focus-ring" data-action="skip" onClick={onSkip} title="Go to the next open decision without sending">
+            Skip for now
+          </button>
+        )}
+        <button type="button" className="dc-btn dc-btn-primary focus-ring" disabled={!ready} onClick={() => void send()}
+          aria-keyshortcuts="Enter" title={ready ? 'Submit (Enter)' : undefined}>
           {busy ? 'Sending…' : 'Submit'}
         </button>
       </div>

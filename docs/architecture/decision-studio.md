@@ -72,3 +72,16 @@ shared modal), and a round switcher for older rounds. One dock row holds the nex
 (my agent or a council preset, kind), "my own answer" and ONE Submit that says what it will send.
 Council progress is a strip of per-seat chips. The URL is the state (`g`, `d`); unseen rounds are
 tracked per browser (localStorage `pof.decide.seen.<g>`).
+
+### Question mode (2026-12-18)
+
+The Studio is where a game's owner answers its design decisions, not the terminal. Text variants render
+as option cards (an example image on top when the variant has an image file, the summary as the
+title, the body, a Recommended badge when `recommended`); one click picks a card; keys 1-4 pick
+A-D; Enter submits; after a submit or "Skip for now" the page confirms ("Saved: <decision> -> B")
+and moves to the next exploring decision in area order. The top bar counts "Answered x of N" and
+the jump menu counts per area. `StudioSubmit.note` travels with any submit: stored as
+`Exploration.ownerNote` (latest wins, history in `studio_notes`), appended to the answer on a pick,
+and added to the council prompt on "more". Agent side: `GET /api/games/[gameId]/studio/answers?since=`
+(pof-mcp `pof_decide_answers`) returns every exploration changed since the cursor (pick, override,
+notes, verdicts, pending requests); pass the returned `next` as the following `since`.

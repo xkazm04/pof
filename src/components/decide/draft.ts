@@ -15,9 +15,11 @@ export interface Draft {
   /** A council preset id; `''` = ask my agent. */
   preset: string;
   kind: OutputKind;
+  /** The exploration-level note; travels with any submit ("pick B, but darker"). */
+  note: string;
 }
 
-export const emptyDraft = (): Draft => ({ verdicts: {}, notes: {}, override: '', direction: '', preset: '', kind: 'text' });
+export const emptyDraft = (): Draft => ({ verdicts: {}, notes: {}, override: '', direction: '', preset: '', kind: 'text', note: '' });
 
 export const allVariants = (ex: Exploration): Variant[] => ex.rounds.flatMap((r) => r.variants);
 
@@ -61,14 +63,25 @@ export function buildSubmit(ex: Exploration, d: Draft): StudioSubmit | null {
   const verdicts = changedVerdicts(ex, d);
   const override = d.override.trim();
   const direction = d.direction.trim();
-  if (!verdicts.length && !d.pick && !override && !direction) return null;
+  const note = (d.note ?? '').trim();
+  if (!verdicts.length && !d.pick && !override && !direction && !note) return null;
   return {
     explorationId: ex.id,
     verdicts,
     ...(d.pick ? { pickVariantId: d.pick } : {}),
     ...(override ? { override } : {}),
     ...(direction ? { more: { direction, ...(d.preset ? { preset: d.preset, kind: d.kind } : {}) } } : {}),
+    ...(note ? { note } : {}),
   };
+}
+
+/** The one-line confirmation after a submit: "Saved: Animation -> B", "... -> your own answer", "... -> next round asked". */
+export function savedText(ex: Exploration, body: StudioSubmit, decisionLabel: string): string {
+  const what = body.pickVariantId ? variantName(ex, body.pickVariantId)
+    : body.override ? 'your own answer'
+      : body.more ? 'next round asked'
+        : body.note ? 'note saved' : 'verdicts saved';
+  return `Saved: ${decisionLabel} -> ${what}`;
 }
 
 /** A variant's name on the page: its label, plus its round when it is not in the newest round (`A (round 1)`). */
@@ -97,6 +110,7 @@ export function draftSummary(ex: Exploration, d: Draft, presetLabel?: (id: strin
   if (clear.length) parts.push(`clear ${clear.join(', ')}`);
   const notes = body.verdicts.filter((v) => v.note !== undefined).length;
   if (notes) parts.push(`${notes} note${notes === 1 ? '' : 's'}`);
+  if (body.note) parts.push('your note');
   if (body.more) parts.push(`next round by ${body.more.preset ? (presetLabel?.(body.more.preset) ?? 'the council') : 'my agent'}`);
   const text = parts.join(' · ');
   return text.charAt(0).toUpperCase() + text.slice(1);

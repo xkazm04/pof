@@ -65,6 +65,11 @@
 .dc-progress { display: block; width: 84px; height: 4px; background: var(--fp-tint); }
 .dc-progress i { display: block; height: 100%; background: var(--lab-ink-deep); }
 .dc-step-count { font: 600 13px/1 var(--dc-font); color: var(--lab-ink-deep); min-width: 6ch; text-align: center; }
+.dc-answered { display: inline-flex; align-items: center; gap: 8px; font: 600 13px/1 var(--dc-font); color: var(--lab-ink-deep); white-space: nowrap; }
+.dc-flash { display: inline-flex; align-items: center; gap: 6px; max-width: 42ch; padding: 3px 10px; border: 1px solid var(--lab-ok);
+  font: 600 13px/18px var(--dc-font); color: var(--dc-ok-text); background: var(--fp-sheet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-root .dc-area-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.dc-area-count { font: 500 12px/18px var(--dc-font); color: var(--lab-muted); }
 
 /* the jump menu */
 .dc-jump { position: relative; }

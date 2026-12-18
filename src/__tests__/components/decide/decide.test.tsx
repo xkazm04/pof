@@ -193,6 +193,135 @@ describe('ExplorationView', () => {
   });
 });
 
+describe('question mode: option cards', () => {
+  it('a text variant is an option card: title, body, the example image on top, and the Recommended badge', () => {
+    const r = round({ variants: [
+      variant('vA', 'A', { body: 'Walls first, then the gate.', files: ['A/notes.txt', 'A/example.png'] }),
+      variant('vB', 'B', { recommended: true }),
+    ] });
+    const { container } = render(<Gallery gameId="castra-clausa" exploration={exploration({ rounds: [r] })} round={r} draft={emptyDraft()} onDraft={() => {}} />);
+    const cards = container.querySelectorAll('article.dc-option');
+    expect(cards.length).toBe(2);
+    expect(cards[0].querySelector('.dc-option-title')?.textContent).toBe('Answer A');
+    expect(cards[0].querySelector('.dc-option-body')?.textContent).toBe('Walls first, then the gate.');
+    expect(cards[0].querySelector('.dc-option-image img')?.getAttribute('src')).toBe('/api/games/castra-clausa/studio/file/x1/r1/A/example.png');
+    expect(cards[1].querySelector('img')).toBeNull();
+    expect(cards[0].querySelector('[data-testid="recommended-badge"]')).toBeNull();
+    expect(cards[1].querySelector('[data-testid="recommended-badge"]')?.textContent).toContain('Recommended');
+    expect(container.querySelector('.dc-tiles')?.getAttribute('data-images')).toBe('true');
+  });
+
+  it('one click on a card picks it; a click on its controls does not', () => {
+    vi.stubGlobal('fetch', vi.fn());
+    const { container } = render(<ExplorationView gameId="castra-clausa" exploration={exploration()} presets={[]} councilRuns={[]} onChanged={() => {}} />);
+    fireEvent.click(container.querySelector('[data-variant="vA"] [data-action="keep"]') as HTMLElement);
+    expect(pressed(container, 'pick')).toEqual(['false', 'false']);
+    fireEvent.click(container.querySelector('[data-variant="vB"] .dc-option-title') as HTMLElement);
+    expect(pressed(container, 'pick')).toEqual(['false', 'true']);
+    expect(container.querySelector('[data-variant="vB"]')?.getAttribute('data-picked')).toBe('true');
+    expect(container.querySelector('[data-variant="vB"] [data-testid="pick-tag"]')).not.toBeNull();
+    // A second click on the picked card keeps the pick.
+    fireEvent.click(container.querySelector('[data-variant="vB"]') as HTMLElement);
+    expect(pressed(container, 'pick')).toEqual(['false', 'true']);
+  });
+
+  it('keys 1-4 pick option A-D (not while typing); Enter submits with the note, which travels with the pick', async () => {
+    const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) => {
+      if (url.endsWith('/status/gate')) return new Response(JSON.stringify({ success: true, data: { token: 'tok-1', expiresAt: Date.now() + 60_000 } }));
+      return new Response(JSON.stringify({ success: true, data: { exploration: exploration({ state: 'picked' }), inboxId: 'in-1' } }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { container, getByLabelText } = render(<ExplorationView gameId="castra-clausa" exploration={exploration()} presets={[]} councilRuns={[]} onChanged={() => {}} />);
+    const note = getByLabelText('A note on this decision (goes with any submit)');
+    fireEvent.keyDown(note, { key: '1' });
+    expect(pressed(container, 'pick')).toEqual(['false', 'false']);
+    fireEvent.keyDown(document.body, { key: '2' });
+    expect(pressed(container, 'pick')).toEqual(['false', 'true']);
+    fireEvent.keyDown(document.body, { key: '1' });
+    expect(pressed(container, 'pick')).toEqual(['true', 'false']);
+    fireEvent.keyDown(document.body, { key: '4' });
+    expect(pressed(container, 'pick')).toEqual(['true', 'false']);
+    fireEvent.change(note, { target: { value: 'but darker' } });
+    expect(container.querySelector('.dc-send-what')?.textContent).toBe('Pick A · your note');
+    // Enter inside the note field types a newline; on the page it submits.
+    fireEvent.keyDown(note, { key: 'Enter' });
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').length).toBe(0);
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'Enter' }); });
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(posts.length).toBe(1);
+    expect(JSON.parse(String((posts[0][1] as RequestInit).body))).toEqual({ explorationId: 'x1', verdicts: [], pickVariantId: 'vA', note: 'but darker' });
+  });
+});
+
+describe('question mode: the fast flow', () => {
+  const look = { area: 'look', who: 'propose', state: 'open' };
+  const qSnap = {
+    areas: [{ id: 'vision', label: 'Vision' }, { id: 'look', label: 'Look' }],
+    dimensions: {
+      'vision.pitch': { ...look, area: 'vision', label: 'Pitch', question: 'What is it?' },
+      'vision.tone': { ...look, area: 'vision', label: 'Tone', question: 'What tone?' },
+      'look.animation': { ...look, label: 'Animation', question: 'How does it move?' },
+      'look.palette': { ...look, label: 'Palette', question: 'Which colours?' },
+    },
+  } as unknown as StatusSnapshot;
+  const ex = (id: string, dimension: string, question: string, state: Exploration['state'] = 'exploring') =>
+    exploration({ id, dimension, question, state, rounds: [round({ id: `r-${id}`, explorationId: id, variants: [variant(`${id}A`, 'A'), variant(`${id}B`, 'B')] })] });
+  const studio = {
+    format: 'pof.studio/1', gameId: 'castra-clausa', requests: [], councilRuns: [],
+    explorations: [
+      ex('x1', 'look.animation', 'How does it move?'), ex('x2', 'look.palette', 'Which colours?'),
+      ex('x3', 'vision.pitch', 'What is it?'), ex('x4', 'vision.tone', 'What tone?', 'picked'),
+    ],
+  };
+  const body = (data: unknown) => new Response(JSON.stringify({ success: true, data }));
+  let fetchMock: ReturnType<typeof vi.fn<(url: string, init?: RequestInit) => Promise<Response>>>;
+  beforeEach(() => {
+    const push = window.history.pushState.bind(window.history);
+    vi.spyOn(window.history, 'pushState').mockImplementation((...a) => { push(...a); window.dispatchEvent(new Event('test-nav')); });
+    fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/games') return body({ games: [{ id: 'castra-clausa', title: 'Castra Clausa', builtIn: false }] });
+      if (url.endsWith('/status/gate')) return body({ token: 'tok-1', expiresAt: Date.now() + 60_000 });
+      if (url.endsWith('/studio/submit') && init?.method === 'POST') return body({ exploration: studio.explorations[0], inboxId: 'in-1' });
+      if (url.endsWith('/status')) return body(qSnap);
+      if (url.endsWith('/studio')) return body(studio);
+      if (url === '/api/council/presets') return body({ presets: [] });
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  it('counts answered decisions in the top bar and per area in the popover', async () => {
+    window.history.replaceState(null, '', '/decide?g=castra-clausa&d=look.animation');
+    const { findByText, getByText, container } = await act(async () => render(<DecideApp />));
+    await findByText('How does it move?');
+    expect(container.querySelector('[data-testid="dc-answered"]')?.textContent).toBe('Answered 1 of 4');
+    await act(async () => { fireEvent.click(getByText('All decisions')); });
+    const counts = [...container.querySelectorAll('[data-area]')].map((s) => [s.getAttribute('data-area'), s.querySelector('[data-testid="dc-area-count"]')?.textContent]);
+    expect(counts).toEqual(expect.arrayContaining([['vision', '1 of 2 answered'], ['look', '0 of 2 answered']]));
+  });
+
+  it('after Submit it confirms and goes to the next exploring decision in area order', async () => {
+    window.history.replaceState(null, '', '/decide?g=castra-clausa&d=look.animation');
+    const { findByText, container } = await act(async () => render(<DecideApp />));
+    await findByText('How does it move?');
+    fireEvent.click(container.querySelector('[data-variant="x1B"] [data-action="pick"]') as HTMLElement);
+    await act(async () => { fireEvent.click(container.querySelector('.dc-btn-primary') as HTMLElement); });
+    expect(window.location.search).toContain('d=look.palette');
+    expect(container.querySelector('[data-testid="dc-flash"]')?.textContent).toContain('Saved: Animation -> B');
+    expect(container.querySelector('h1.dc-question')?.textContent).toBe('Which colours?');
+  });
+
+  it('"Skip for now" moves on without sending, wrapping to the first area (picked decisions are skipped)', async () => {
+    window.history.replaceState(null, '', '/decide?g=castra-clausa&d=look.palette');
+    const { findByText, getByText, container } = await act(async () => render(<DecideApp />));
+    await findByText('Which colours?');
+    await act(async () => { fireEvent.click(getByText('Skip for now')); });
+    expect(window.location.search).toContain('d=vision.pitch');
+    expect(container.querySelector('h1.dc-question')?.textContent).toBe('What is it?');
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+  });
+});
+
 describe('draftSummary', () => {
   it('names the pick, verdicts, notes and who makes the next round', () => {
     const ex = exploration();

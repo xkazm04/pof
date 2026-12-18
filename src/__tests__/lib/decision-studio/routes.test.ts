@@ -18,6 +18,7 @@ import { POST as submitPOST } from '@/app/api/games/[gameId]/studio/submit/route
 import { GET as fileGET } from '@/app/api/games/[gameId]/studio/file/route';
 import { GET as filePathGET } from '@/app/api/games/[gameId]/studio/file/[...path]/route';
 import { GET as requestsGET, POST as requestsPOST } from '@/app/api/games/[gameId]/studio/requests/route';
+import { GET as answersGET } from '@/app/api/games/[gameId]/studio/answers/route';
 import { STATUS_GATE_HEADER } from '@/lib/game-status/gate';
 import { setMeta } from '@/lib/game-status/writes';
 import { mintGateToken } from '@/lib/voice/gate';
@@ -150,5 +151,34 @@ describe('studio routes', () => {
     expect((await requestsPOST(req('/requests', { id, state: 'done' }, { origin: 'https://evil.example' }), ctx())).status).toBe(403);
     expect((await requestsPOST(req('/requests', { id, state: 'done', note: 'added round 2' }), ctx())).status).toBe(200);
     expect((await requestsPOST(req('/requests', { id, state: 'done' }), ctx())).status).toBe(409);
+  });
+
+  it('recommended round-trips through the rounds POST and the studio GET; answers returns what changed since a time', async () => {
+    const o = await json(await explorationsPOST(req('/explorations', { dimension: 'play.loop', question: 'Which loop?' }), ctx()));
+    const opened = o.data?.exploration as Exploration;
+    openedIds.push(opened.id);
+    const r = await roundsPOST(req(`/explorations/${opened.id}/rounds`, {
+      direction: 'Two loops', variants: [{ kind: 'text', summary: 'Heist then hide' }, { kind: 'text', summary: 'Heist then chase', recommended: true }],
+    }), { params: Promise.resolve({ gameId: GAME, id: opened.id }) });
+    expect(r.status).toBe(201);
+    const list = await json(await studioGET(req(''), ctx()));
+    const got = (list.data?.explorations as Exploration[]).find((e) => e.id === opened.id) as Exploration;
+    expect(got.rounds[0].variants.map((v) => v.recommended ?? false)).toEqual([false, true]);
+
+    const before = new Date(Date.now() - 1).toISOString();
+    const pick = got.rounds[0].variants[1].id;
+    const s = await submitPOST(req('/submit', { explorationId: opened.id, pickVariantId: pick, verdicts: [], note: 'more neon' },
+      { ...BROWSER, [STATUS_GATE_HEADER]: mintGateToken().token }), ctx());
+    expect(s.status).toBe(200);
+    const a = await answersGET(req(`/answers?since=${encodeURIComponent(before)}`), ctx());
+    expect(a.status).toBe(200);
+    const data = (await json(a)).data as { next?: string; answers: { explorationId: string; ownerNote?: string; picked?: { label: string } }[] };
+    const mine = data.answers.find((x) => x.explorationId === opened.id);
+    expect(mine).toMatchObject({ ownerNote: 'more neon', picked: { label: 'B' } });
+    expect(data.next).toBeTruthy();
+    const after = (await json(await answersGET(req(`/answers?since=${encodeURIComponent(data.next as string)}`), ctx()))).data as { answers: unknown[] };
+    expect(after.answers).toEqual([]);
+    expect((await answersGET(req('/answers?since=not-a-time'), ctx())).status).toBe(400);
+    expect((await answersGET(req('/answers'), ctx('ds-not-registered'))).status).toBe(404);
   });
 });
