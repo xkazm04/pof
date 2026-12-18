@@ -145,7 +145,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
       explorationId: EXPLORATION_ID,
       direction: { type: 'string', description: 'What this round answers: the owner\'s direction, or your brief.' },
       blind: BOOL,
-      variants: { type: 'array', minItems: 1, maxItems: 8, items: VARIANT },
+      variants: { type: 'array', minItems: 1, maxItems: 12, items: VARIANT },
     }, ['gameId', 'explorationId', 'direction', 'variants']),
     handler: async (args, pof) => {
       const gameId = gameIdArg(args);

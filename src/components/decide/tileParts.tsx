@@ -27,7 +27,7 @@ export interface VariantTileProps {
 
 /** A round with more variants than this is laid out as a board; its number keys pick up to `BOARD_KEYS` options. */
 export const BOARD_FROM = 5;
-export const BOARD_KEYS = 8;
+export const BOARD_KEYS = 9;
 
 /** The number key that picks the variant at `index`, if it has one (1-4, or 1-8 on a board). */
 export const shortcutFor = (index: number | undefined, board: boolean | undefined): string | undefined =>

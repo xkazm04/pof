@@ -63,7 +63,7 @@ export const SUMMARY_MAX = 600;
 export const BODY_MAX = 20_000;
 export const NOTE_MAX = 2000;
 export const DIRECTION_MAX = 4000;
-export const VARIANTS_MAX = 8;
+export const VARIANTS_MAX = 12;
 export const FILES_MAX = 200;
 export const STUDIO_ORIGIN_PREFIX = 'studio:';
 

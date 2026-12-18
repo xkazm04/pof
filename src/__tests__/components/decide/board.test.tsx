@@ -52,15 +52,15 @@ describe('the board', () => {
     expect([...container.querySelectorAll('[data-action="pick"]')].map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
   });
 
-  it('keys past four do nothing outside a board, and 9 does nothing on a board of nine', () => {
+  it('keys past four do nothing outside a board; on a board 1-9 pick and the tenth option has no key', () => {
     const four = render(<Harness round={roundOf(4)} />);
     fireEvent.keyDown(document.body, { key: '5' });
     expect(picked(four.container)).toBe(-1);
     cleanup();
-    const nine = render(<Harness round={roundOf(9)} />);
+    const ten = render(<Harness round={roundOf(10)} />);
     fireEvent.keyDown(document.body, { key: '9' });
-    expect(picked(nine.container)).toBe(-1);
-    expect(nine.container.querySelector('[data-variant="vI"] [data-action="pick"]')?.hasAttribute('aria-keyshortcuts')).toBe(false);
+    expect(picked(ten.container)).toBe(8);
+    expect(ten.container.querySelector('[data-variant="vJ"] [data-action="pick"]')?.hasAttribute('aria-keyshortcuts')).toBe(false);
   });
 
   it('a board card is compact: an image card hides its bullets, a text-only card keeps the first two; Focus has them all', () => {
