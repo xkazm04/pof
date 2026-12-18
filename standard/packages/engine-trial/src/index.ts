@@ -5,4 +5,5 @@
  */
 export * from './report.ts';
 export * from './matrix.ts';
+export * from './envProbes.ts';
 export * from './server.ts';

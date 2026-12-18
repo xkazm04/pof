@@ -53,13 +53,15 @@ export function planCells(o: MatrixOptions = {}): CellPlan[] {
   return out;
 }
 
-function launch(browser: BrowserId, headed: boolean): Promise<Browser> {
+/** Launches one browser of the trial: chromium-swiftshader headless, chrome-gpu headed, firefox headless unless `headed`. */
+export function launchBrowser(browser: BrowserId, headed: boolean): Promise<Browser> {
   if (browser === 'chromium-swiftshader') return chromium.launch({ headless: true, args: SWIFTSHADER_ARGS });
   if (browser === 'chrome-gpu') return chromium.launch({ channel: 'chrome', headless: false, args: GPU_ARGS });
   return firefox.launch({ headless: !headed });
 }
 
-const firstLine = (e: unknown): string => {
+/** An error's first non-empty line, at most 300 characters. */
+export const firstLine = (e: unknown): string => {
   const s = (e instanceof Error ? e.message : String(e)).split(/\r?\n/).find((l) => l.trim() !== '') ?? 'unknown error';
   return s.trim().slice(0, 300);
 };
@@ -117,6 +119,66 @@ async function runCell(
   return { cell, ...extra };
 }
 
+/** The browser's version, or 'unmeasured' when it cannot say. */
+export function browserVersion(browser: Browser): string {
+  try {
+    return browser.version() || UNMEASURED;
+  } catch {
+    return UNMEASURED;
+  }
+}
+
+/**
+ * Runs `run` once per item, each on a fresh page of one shared context, and never rejects. A context or page
+ * that cannot be created gives that item `fail(item, '<step>: <error>', t0)` (the context is recreated for the
+ * next item); once the browser is gone, every remaining item gets `fail(item, 'browser: disconnected', t0)`;
+ * a `run` that throws gives `fail(item, 'cell: <error>', t0)`. Each page and finally the context are closed;
+ * the caller closes the browser.
+ */
+export async function forEachPage<P, R>(
+  browser: Browser,
+  items: readonly P[],
+  run: (page: Page, item: P, i: number) => Promise<R>,
+  fail: (item: P, detail: string, t0: number) => R,
+): Promise<R[]> {
+  const out: R[] = [];
+  let context: BrowserContext | undefined;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const t0 = performance.now();
+    if (!browser.isConnected()) {
+      out.push(fail(item, 'browser: disconnected', t0));
+      continue;
+    }
+    if (context === undefined) {
+      try {
+        context = await browser.newContext({ viewport: { width: 320, height: 320 } });
+      } catch (e) {
+        out.push(fail(item, `newContext: ${firstLine(e)}`, t0));
+        continue;
+      }
+    }
+    let page: Page;
+    try {
+      page = await context.newPage();
+    } catch (e) {
+      out.push(fail(item, `newPage: ${firstLine(e)}`, t0));
+      await context.close().catch(() => {});
+      context = undefined;
+      continue;
+    }
+    try {
+      out.push(await run(page, item, i));
+    } catch (e) {
+      out.push(fail(item, `cell: ${firstLine(e)}`, t0));
+    } finally {
+      await page.close().catch(() => {});
+    }
+  }
+  await context?.close().catch(() => {});
+  return out;
+}
+
 export interface BrowserRun {
   /** The trial server's URL, ending with `/`. */
   baseUrl: string;
@@ -131,53 +193,15 @@ export interface BrowserRun {
  * every remaining cell fails with `browser: disconnected`. The caller closes the browser.
  */
 export async function runBrowserCells(browser: Browser, plan: readonly CellPlan[], run: BrowserRun): Promise<{ cells: ProbeCell[]; renderer?: string }> {
-  const cells: ProbeCell[] = [];
-  let renderer: string | undefined;
-  let version = UNMEASURED;
-  try {
-    version = browser.version() || UNMEASURED;
-  } catch {
-    // Left unmeasured.
-  }
-  let context: BrowserContext | undefined;
-  for (let i = 0; i < plan.length; i++) {
-    const c = plan[i];
-    const t0 = performance.now();
-    const fail = (detail: string): void => {
-      cells.push({ ...c, browserVersion: version, status: 'fail', detail, failures: [], ms: performance.now() - t0 });
-    };
-    if (!browser.isConnected()) {
-      fail('browser: disconnected');
-      continue;
-    }
-    if (context === undefined) {
-      try {
-        context = await browser.newContext({ viewport: { width: 320, height: 320 } });
-      } catch (e) {
-        fail(`newContext: ${firstLine(e)}`);
-        continue;
-      }
-    }
-    let page: Page;
-    try {
-      page = await context.newPage();
-    } catch (e) {
-      fail(`newPage: ${firstLine(e)}`);
-      await context.close().catch(() => {});
-      context = undefined;
-      continue;
-    }
-    try {
-      const r = await runCell(page, run.baseUrl, c, version, run.query(c, i), run.timeoutMs);
-      cells.push(r.cell);
-      if (renderer === undefined && r.renderer !== undefined) renderer = r.renderer;
-    } catch (e) {
-      fail(`cell: ${firstLine(e)}`);
-    } finally {
-      await page.close().catch(() => {});
-    }
-  }
-  await context?.close().catch(() => {});
+  const version = browserVersion(browser);
+  const results = await forEachPage<CellPlan, { cell: ProbeCell; renderer?: string }>(
+    browser,
+    plan,
+    (page, c, i) => runCell(page, run.baseUrl, c, version, run.query(c, i), run.timeoutMs),
+    (c, detail, t0) => ({ cell: { ...c, browserVersion: version, status: 'fail', detail, failures: [], ms: performance.now() - t0 } }),
+  );
+  const renderer = results.find((r) => r.renderer !== undefined)?.renderer;
+  const cells = results.map((r) => r.cell);
   return renderer === undefined ? { cells } : { cells, renderer };
 }
 
@@ -200,7 +224,7 @@ export async function runMatrix(o: MatrixOptions = {}): Promise<ProbeReport> {
       const t0 = performance.now();
       let browser: Browser;
       try {
-        browser = await launch(id, o.headed === true);
+        browser = await launchBrowser(id, o.headed === true);
       } catch (e) {
         const detail = `launch: ${firstLine(e)}`;
         const ms = performance.now() - t0;

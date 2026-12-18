@@ -11,6 +11,8 @@
  *  - `hang=1`          use an executor whose `init` never settles, whatever `executor` says (the timeout path);
  *  - `registry=empty`  treat every executor id as unregistered (the `not-built` path).
  *
+ * Query `probe=env` runs the environment probes (`env.ts`) instead and posts one `TrialEnvResult`.
+ *
  * A factory that throws `NotBuiltError` (an executor whose build output is missing) also makes the cell `not-built`.
  */
 import { buildProbeScene, checkCapture, probeDestroyStep } from '@pof-std/engine-render3d';
@@ -18,6 +20,7 @@ import type {
   Executor, ExecutorId, ExecutorInfo, ExecutorStats, FrameRequest, GraphicsApi, ProbeFailure,
 } from '@pof-std/engine-render3d';
 import type { CellStatus } from '../src/report.ts';
+import { runEnv } from './env.ts';
 import { EXECUTORS, NotBuiltError } from './registry.ts';
 
 export const RESULT_KIND = 'pof.trial-probe-result';
@@ -148,4 +151,6 @@ async function probe(q: URLSearchParams, t0: number): Promise<TrialFrameResult> 
 }
 
 const t0 = performance.now();
-void probe(new URLSearchParams(location.search), t0).then((r) => parent.postMessage(r, '*'));
+const query = new URLSearchParams(location.search);
+if (query.get('probe') === 'env') void runEnv(query).then((r) => parent.postMessage(r, '*'));
+else void probe(query, t0).then((r) => parent.postMessage(r, '*'));

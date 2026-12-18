@@ -21,14 +21,48 @@ export interface ProbeCell {
   ms: number;
 }
 
+/** A probe's outcome: available, absent, or refused / failed with the browser's own message ('timeout' when cut off). */
+export type Availability = 'yes' | 'no' | { error: string };
+export type EnvIsolation = 'none' | 'document-isolation-policy';
+
+/**
+ * The environment of the sandboxed game frame in one browser and isolation variant. Every probe catches its own
+ * error, so webgl2 and webgpu also carry `{ error }` (a throw or a timeout) beside their value and 'no'.
+ */
+export interface EnvProbe {
+  browser: BrowserId;
+  browserVersion: string;
+  isolation: EnvIsolation;
+  /** `self.origin` in the frame: 'null' while the sandbox holds. */
+  origin: string;
+  crossOriginIsolated: boolean;
+  sharedArrayBuffer: Availability;
+  indexedDb: Availability;
+  blobWorker: Availability;
+  offscreenWebgl2InWorker: Availability;
+  offscreenWebgpuInWorker: Availability;
+  webgl2: { renderer: string; parallelShaderCompile: boolean } | 'no' | { error: string };
+  webgpu: { vendor: string; architecture: string; features: string[] } | 'no' | { error: string };
+}
+
+/** What the frame measures; the Node side adds the browser, its version and the isolation variant. */
+export type EnvFrameProbes = Omit<EnvProbe, 'browser' | 'browserVersion' | 'isolation'>;
+
+export const ENV_FIELDS = [
+  'origin', 'crossOriginIsolated', 'sharedArrayBuffer', 'indexedDb', 'blobWorker',
+  'offscreenWebgl2InWorker', 'offscreenWebgpuInWorker', 'webgl2', 'webgpu',
+] as const satisfies readonly (keyof EnvFrameProbes)[];
+
+export const ISOLATION_ORDER: readonly EnvIsolation[] = ['none', 'document-isolation-policy'];
+
 export interface ProbeReport {
   format: 'pof.trial-probe/1';
   at: string;
   commit: string;
   machine: { os: string; cpu: string; gpu: string };
   cells: ProbeCell[];
-  /** Task 10. */
-  env: unknown[];
+  /** What the sandboxed frame can reach, two records per browser (isolation 'none', then 'document-isolation-policy'). */
+  env: EnvProbe[];
   kernel?: { rawBytes: number; brotliBytes: number };
 }
 
@@ -53,7 +87,40 @@ const esc = (s: string): string => s.replace(/\|/g, '\\|').replace(/\r?\n/g, ' '
 
 const cellText = (c: ProbeCell): string => (c.status === 'pass' ? 'pass' : `${c.status}: ${esc(c.detail)}`);
 
-/** One row per browser and api, a column per executor; then the failures of every non-pass cell. */
+const ENV_ERROR_CHARS = 60;
+
+const isError = (v: unknown): v is { error: string } =>
+  typeof v === 'object' && v !== null && typeof (v as { error?: unknown }).error === 'string';
+
+function envText(v: EnvFrameProbes[keyof EnvFrameProbes]): string {
+  if (isError(v)) return `error: ${v.error.slice(0, ENV_ERROR_CHARS)}`;
+  if (typeof v === 'string' || typeof v === 'boolean') return String(v);
+  if ('renderer' in v) return `${v.renderer}; parallel compile: ${v.parallelShaderCompile ? 'yes' : 'no'}`;
+  return `${v.vendor || '?'} / ${v.architecture || '?'}; features: ${v.features.join(', ') || 'none'}`;
+}
+
+/** One row per browser and isolation, a column per field; `{ error }` as its message cut to 60 characters. */
+function envTable(env: readonly EnvProbe[]): string[] {
+  const out = [
+    '## Environment',
+    '',
+    `| browser | isolation | ${ENV_FIELDS.join(' | ')} |`,
+    `| --- | --- | ${ENV_FIELDS.map(() => '---').join(' | ')} |`,
+  ];
+  for (const b of ordered(env.map((e) => e.browser), BROWSER_ORDER)) {
+    for (const i of ordered(env.map((e) => e.isolation), ISOLATION_ORDER)) {
+      for (const e of env.filter((x) => x.browser === b && x.isolation === i)) {
+        out.push(`| ${b} | ${i} | ${ENV_FIELDS.map((f) => esc(envText(e[f]))).join(' | ')} |`);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * One row per browser and api, a column per executor; then the failures of every non-pass cell; then the
+ * environment table. Environment results are findings: they never enter the phase check.
+ */
 export function toMarkdown(r: ProbeReport): string {
   const verdict = phaseCheck(r);
   const executors = ordered(r.cells.map((c) => c.executor), EXECUTOR_ORDER);
@@ -92,5 +159,6 @@ export function toMarkdown(r: ProbeReport): string {
       for (const f of c.failures) out.push(`  - ${f.sample} ${f.field}: expected ${f.expected}, got ${f.actual}`);
     }
   }
+  if (r.env.length > 0) out.push('', ...envTable(r.env));
   return `${out.join('\n')}\n`;
 }

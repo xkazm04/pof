@@ -2,12 +2,14 @@
 /**
  * `node standard/packages/engine-trial/src/cli.ts probe [--headed] [--only executor=<id>] [--browsers a,b]`
  *
- * Runs the probe matrix and writes `standard/trials/evidence/phase1a-probe.json` and `.md`. Exit 1 when the
+ * Runs the probe matrix, then the environment probes in the same browsers (`runEnvProbes`; a browser whose
+ * environment probing fails is left out of `env` and its error goes to the console), and writes `standard/trials/evidence/phase1a-probe.json` and `.md`. Exit 1 when the
  * phase check does not pass, 2 on bad arguments. Node 22.18+/24 strips TypeScript types, so this runs as is.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { ExecutorId } from '@pof-std/engine-render3d';
+import { runEnvProbes } from './envProbes.ts';
 import { runMatrix, type MatrixOptions } from './matrix.ts';
 import { BROWSER_ORDER, EXECUTOR_ORDER, phaseCheck, toMarkdown, type BrowserId } from './report.ts';
 
@@ -39,6 +41,12 @@ if (!args.ok) {
   process.exit(2);
 }
 const report = await runMatrix(args.value);
+// Findings, not the verdict: whatever happens here, the matrix result is still written.
+try {
+  report.env = await runEnvProbes({ browsers: args.value.browsers ?? [...BROWSER_ORDER], headed: args.value.headed === true });
+} catch (e) {
+  console.error(`environment probes: ${e instanceof Error ? e.message : String(e)}`);
+}
 // The wgpu kernel's download size, as `npm run trial:kernel` measured it; absent (unmeasured) when it is not built.
 const sizeFile = fileURLToPath(new URL('../../../kernels/poof-kernel/pkg/size.json', import.meta.url));
 if (existsSync(sizeFile)) {

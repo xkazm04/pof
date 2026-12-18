@@ -4,7 +4,9 @@
  *
  *  - `host.html`  the host page: an ordinary page that frames the probe.
  *  - `frame.html` the game frame, sent with `Content-Security-Policy: sandbox allow-scripts`, so it is an
- *                 opaque origin even when opened top-level.
+ *                 opaque origin even when opened top-level. With `isolation=document-isolation-policy` in its
+ *                 query it also carries `Document-Isolation-Policy: isolate-and-credentialless`; the query can
+ *                 only add that one header: the CSP is set the same way whatever the query says.
  *  - `/kernel/*`  the built wgpu kernel, `standard/kernels/poof-kernel/pkg/`, as static files (404 until
  *                 `npm run trial:kernel` has run; the wgpu executor reports `not-built` then).
  *
@@ -30,6 +32,10 @@ const KERNEL_TYPES: Record<string, string> = {
 };
 
 export const FRAME_PAGE_CSP = 'sandbox allow-scripts';
+export const DOCUMENT_ISOLATION_POLICY = 'isolate-and-credentialless';
+/** The query parameter (as `name=value`) that asks for the isolated variant of `frame.html`. */
+export const DIP_QUERY = 'isolation=document-isolation-policy';
+const [DIP_PARAM, DIP_VALUE] = DIP_QUERY.split('=') as [string, string];
 /**
  * Vite's dev server resolves with the `development` condition, which maps `playcanvas` to its debug build
  * (`build/playcanvas.dbg/`). The harness measures what a game would ship, so it resolves `production` instead.
@@ -62,8 +68,11 @@ function trialHeaders(): Plugin {
       server.middlewares.use((req, res, next) => {
         res.setHeader('access-control-allow-origin', '*');
         res.setHeader('cache-control', 'no-store');
-        const path = new URL(req.url ?? '/', 'http://x').pathname;
-        if (path === '/frame.html') res.setHeader('content-security-policy', FRAME_PAGE_CSP);
+        const url = new URL(req.url ?? '/', 'http://x');
+        if (url.pathname === '/frame.html') {
+          res.setHeader('content-security-policy', FRAME_PAGE_CSP);
+          if (url.searchParams.get(DIP_PARAM) === DIP_VALUE) res.setHeader('document-isolation-policy', DOCUMENT_ISOLATION_POLICY);
+        }
         next();
       });
     },

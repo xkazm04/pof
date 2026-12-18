@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { phaseCheck, toMarkdown, type ProbeCell, type ProbeReport } from '../src/report.ts';
+import { phaseCheck, toMarkdown, type EnvProbe, type ProbeCell, type ProbeReport } from '../src/report.ts';
 
 const cell = (over: Partial<ProbeCell>): ProbeCell => ({
   browser: 'chromium-swiftshader',
@@ -68,5 +68,60 @@ describe('toMarkdown', () => {
     expect(md).toContain('fail');
     expect(md).toContain('abc123');
     expect(md).toMatch(/phase check: \*\*blocked\*\*/i);
+  });
+});
+
+describe('toMarkdown: the environment table', () => {
+  const env = (over: Partial<EnvProbe>): EnvProbe => ({
+    browser: 'chrome-gpu',
+    browserVersion: '143.0',
+    isolation: 'none',
+    origin: 'null',
+    crossOriginIsolated: false,
+    sharedArrayBuffer: 'no',
+    indexedDb: { error: 'The user denied permission to access the database.' },
+    blobWorker: 'yes',
+    offscreenWebgl2InWorker: 'yes',
+    offscreenWebgpuInWorker: { error: 'timeout' },
+    webgl2: { renderer: 'ANGLE (NVIDIA | D3D11)', parallelShaderCompile: true },
+    webgpu: { vendor: 'nvidia', architecture: 'ada', features: ['float32-filterable', 'timestamp-query'] },
+    ...over,
+  });
+
+  it('prints one row per browser and isolation with a column per field, errors as their message', () => {
+    const long = `SecurityError: ${'x'.repeat(80)}`;
+    const r: ProbeReport = {
+      ...report([cell({})]),
+      env: [
+        env({}),
+        env({ isolation: 'document-isolation-policy', crossOriginIsolated: true, sharedArrayBuffer: 'yes', indexedDb: { error: long } }),
+        env({ browser: 'firefox', webgl2: 'no', webgpu: 'no' }),
+      ],
+    };
+    const md = toMarkdown(r);
+    const lines = md.split('\n');
+    expect(lines).toContain('## Environment');
+    const header = lines.find((l) => l.startsWith('| browser | isolation |'));
+    expect(header).toBe(
+      '| browser | isolation | origin | crossOriginIsolated | sharedArrayBuffer | indexedDb | blobWorker | '
+        + 'offscreenWebgl2InWorker | offscreenWebgpuInWorker | webgl2 | webgpu |',
+    );
+    const rows = lines.filter((l) => /^\| (chrome-gpu|firefox) \| (none|document-isolation-policy) \|/.test(l));
+    expect(rows).toHaveLength(3);
+    const cols = (l: string): string[] => l.split(/(?<!\\)\|/).slice(1, -1).map((s) => s.trim());
+    for (const row of rows) expect(cols(row)).toHaveLength(cols(header!).length);
+    const [plain, isolated, ff] = rows.map(cols);
+    expect(plain).toEqual([
+      'chrome-gpu', 'none', 'null', 'false', 'no', 'error: The user denied permission to access the database.', 'yes', 'yes',
+      'error: timeout', 'ANGLE (NVIDIA \\| D3D11); parallel compile: yes', 'nvidia / ada; features: float32-filterable, timestamp-query',
+    ]);
+    expect(isolated.slice(1, 6)).toEqual(['document-isolation-policy', 'null', 'true', 'yes', `error: ${long.slice(0, 60)}`]);
+    expect(ff.slice(-2)).toEqual(['no', 'no']);
+    // Environment findings never block the phase.
+    expect(phaseCheck(r)).toEqual({ pass: true, blocking: [] });
+  });
+
+  it('prints no environment section when there are no records', () => {
+    expect(toMarkdown(report([cell({})]))).not.toContain('## Environment');
   });
 });
