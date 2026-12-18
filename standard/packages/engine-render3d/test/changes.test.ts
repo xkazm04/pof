@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeBatch, emptyBatch, encodeBatch, type WorldChangeBatch } from '../src/index.ts';
+import { LITTLE_ENDIAN_HOST, assertLittleEndianHost, decodeBatch, emptyBatch, encodeBatch, type WorldChangeBatch } from '../src/index.ts';
 
 const sample = (): WorldChangeBatch => {
   const b = emptyBatch(7);
@@ -44,6 +44,15 @@ describe('world-change batch codec', () => {
     new Uint8Array(flipped)[0] ^= 0xff;
     expect(decodeBatch(flipped)).toEqual({ ok: false, reason: 'bad-magic' });
     expect(decodeBatch(buf.slice(0, buf.byteLength - 4))).toEqual({ ok: false, reason: 'bad-length' });
+  });
+  it('refuses a non-zero reserved header word', () => {
+    const buf = encodeBatch(sample());
+    new DataView(buf).setUint32(20, 1, true);
+    expect(decodeBatch(buf)).toEqual({ ok: false, reason: 'bad-reserved' });
+  });
+  it('runs on a little-endian host, which every encoder requires', () => {
+    expect(LITTLE_ENDIAN_HOST).toBe(true);
+    expect(() => assertLittleEndianHost()).not.toThrow();
   });
   it('refuses to encode arrays that disagree with the entry count', () => {
     const b = sample();

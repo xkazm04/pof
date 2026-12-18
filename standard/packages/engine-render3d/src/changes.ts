@@ -15,7 +15,21 @@ export interface WorldChangeBatch {
   destroy: { handles: Uint32Array };
 }
 
-export type DecodeResult<T> = { ok: true; value: T } | { ok: false; reason: 'bad-magic' | 'truncated' | 'bad-length' };
+/**
+ * Why a buffer does not decode: wrong magic, too short, a length that disagrees with its counts, a non-zero reserved
+ * word, an unknown frame flag bit, an unknown resource op, or an unknown release kind. Each layout fails closed.
+ */
+export type DecodeReason = 'bad-magic' | 'truncated' | 'bad-length' | 'bad-reserved' | 'bad-flags' | 'bad-op' | 'bad-kind';
+
+export type DecodeResult<T> = { ok: true; value: T } | { ok: false; reason: DecodeReason };
+
+/** true on a little-endian host. The array sections of every layout are copied in host byte order. */
+export const LITTLE_ENDIAN_HOST = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+
+/** The encoders copy typed arrays byte for byte, so they refuse to run where that would not be little-endian. */
+export function assertLittleEndianHost(): void {
+  if (!LITTLE_ENDIAN_HOST) throw new RangeError('the render boundary encodings are little-endian; this host is big-endian');
+}
 
 export const BATCH_MAGIC = 0x31435750; // bytes 'P','W','C','1'
 const HEADER_BYTES = 24;
@@ -43,9 +57,11 @@ const sizeOf = (creates: number, transforms: number, destroys: number): number =
 /**
  * Layout: header of six u32 (magic, revision, create count, transform count, destroy count, zero), then
  * create.handles, create.entityIds, create.meshes, create.materials, create.boundsRadii, create.transforms,
- * transform.handles, transform.transforms, destroy.handles. Every section is 4-byte aligned.
+ * transform.handles, transform.transforms, destroy.handles. Every section is 4-byte aligned. The array sections are
+ * written in host byte order, and every supported host is little-endian (a big-endian host throws).
  */
 export function encodeBatch(b: WorldChangeBatch): ArrayBuffer {
+  assertLittleEndianHost();
   const c = b.create.handles.length;
   const t = b.transform.handles.length;
   const d = b.destroy.handles.length;
@@ -71,11 +87,12 @@ export function encodeBatch(b: WorldChangeBatch): ArrayBuffer {
   return buf;
 }
 
-/** The arrays in the result are views into `buf`, not copies. */
+/** The arrays in the result are views into `buf` (host byte order, little-endian on every supported host), not copies. */
 export function decodeBatch(buf: ArrayBuffer): DecodeResult<WorldChangeBatch> {
   if (buf.byteLength < HEADER_BYTES) return { ok: false, reason: 'truncated' };
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== BATCH_MAGIC) return { ok: false, reason: 'bad-magic' };
+  if (dv.getUint32(20, true) !== 0) return { ok: false, reason: 'bad-reserved' };
   const revision = dv.getUint32(4, true);
   const c = dv.getUint32(8, true);
   const t = dv.getUint32(12, true);

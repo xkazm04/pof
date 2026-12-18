@@ -1,3 +1,4 @@
+import { assertLittleEndianHost } from './changes.ts';
 import type { DecodeResult } from './changes.ts';
 
 export type ResourceCommand =
@@ -17,6 +18,30 @@ const OP_MESH = 1;
 const OP_MATERIAL = 2;
 const OP_RELEASE = 3;
 
+const isByte = (v: unknown): boolean => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 255;
+
+/**
+ * The rules every resource command must meet, the same in every executor and in the kernel: a material's
+ * `baseColor` is four integers 0..255; a mesh's `positions.length` is a non-zero multiple of 3, its
+ * `indices.length` a multiple of 3, and every index is below its vertex count. Answers the broken rule as
+ * `command <i>: <rule>`, or undefined when the command is valid. A release has no rule here (see the ledger).
+ */
+export function commandViolation(c: ResourceCommand, i: number): string | undefined {
+  if (c.op === 'createMaterial') {
+    const ok = Array.isArray(c.baseColor) && c.baseColor.length === 4 && c.baseColor.every(isByte);
+    return ok ? undefined : `command ${i}: baseColor must be four integers in 0..255`;
+  }
+  if (c.op === 'createMesh') {
+    if (c.positions.length === 0 || c.positions.length % 3 !== 0) return `command ${i}: positions must be a non-empty multiple of 3`;
+    if (c.indices.length % 3 !== 0) return `command ${i}: indices must be a multiple of 3`;
+    const vertices = c.positions.length / 3;
+    for (let k = 0; k < c.indices.length; k++) {
+      if (c.indices[k] >= vertices) return `command ${i}: index ${c.indices[k]} at ${k} is not below the vertex count ${vertices}`;
+    }
+  }
+  return undefined;
+}
+
 const commandBytes = (c: ResourceCommand): number =>
   c.op === 'createMesh' ? 16 + c.positions.byteLength + c.indices.byteLength : 12;
 
@@ -25,13 +50,20 @@ const commandBytes = (c: ResourceCommand): number =>
  * (1 createMesh, 2 createMaterial, 3 release) and u32 id, followed by
  * createMesh: u32 vertex count, u32 index count, positions (f32 x3 each), indices (u32);
  * createMaterial: four u8 (r, g, b, a); release: u32 kind (1 mesh, 2 material). Every section is 4-byte aligned.
+ * The mesh arrays are copied in host byte order, and every supported host is little-endian (a big-endian host
+ * throws). A colour channel that is not an integer 0..255 throws a RangeError naming the command, never wraps.
  */
 export function encodeResources(b: ResourceBatch): ArrayBuffer {
+  assertLittleEndianHost();
   let size = HEADER_BYTES;
-  for (const c of b.commands) {
-    if (c.op === 'createMesh' && c.positions.length % 3 !== 0) throw new RangeError('mesh positions must be a multiple of 3');
+  b.commands.forEach((c, i) => {
+    if (c.op === 'createMesh' && c.positions.length % 3 !== 0) throw new RangeError(`command ${i}: positions must be a non-empty multiple of 3`);
+    if (c.op === 'createMaterial') {
+      const broken = commandViolation(c, i);
+      if (broken !== undefined) throw new RangeError(broken);
+    }
     size += commandBytes(c);
-  }
+  });
   const buf = new ArrayBuffer(size);
   const dv = new DataView(buf);
   const bytes = new Uint8Array(buf);
@@ -63,7 +95,7 @@ export function encodeResources(b: ResourceBatch): ArrayBuffer {
   return buf;
 }
 
-/** Mesh arrays in the result are views into `buf`, not copies. */
+/** Mesh arrays in the result are views into `buf` (host byte order, little-endian on every supported host), not copies. */
 export function decodeResources(buf: ArrayBuffer): DecodeResult<ResourceBatch> {
   if (buf.byteLength < HEADER_BYTES) return { ok: false, reason: 'truncated' };
   const dv = new DataView(buf);
@@ -99,11 +131,11 @@ export function decodeResources(buf: ArrayBuffer): DecodeResult<ResourceBatch> {
       at += 12;
     } else if (op === OP_RELEASE) {
       const kind = dv.getUint32(at + 8, true);
-      if (kind !== 1 && kind !== 2) return { ok: false, reason: 'bad-length' };
+      if (kind !== 1 && kind !== 2) return { ok: false, reason: 'bad-kind' };
       commands.push({ op: 'release', kind: kind === 1 ? 'mesh' : 'material', id });
       at += 12;
     } else {
-      return { ok: false, reason: 'bad-length' };
+      return { ok: false, reason: 'bad-op' };
     }
   }
   if (at !== buf.byteLength) return { ok: false, reason: 'bad-length' };

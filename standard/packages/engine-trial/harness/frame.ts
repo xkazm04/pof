@@ -51,6 +51,7 @@ function hangingExecutor(): Executor {
     render: never,
     capture: never,
     stats: never,
+    isLost: never,
     destroy: () => {},
   };
 }

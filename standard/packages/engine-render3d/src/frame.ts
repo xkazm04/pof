@@ -1,3 +1,4 @@
+import { assertLittleEndianHost } from './changes.ts';
 import type { DecodeResult } from './changes.ts';
 
 export interface LockedDrawList {
@@ -23,15 +24,18 @@ export const FRAME_MAGIC = 0x31524650; // bytes 'P','F','R','1'
 const FIXED_BYTES = 28 + 128; // header + view + projection
 const FLAG_RESET = 1;
 const FLAG_DRAW = 2;
+const KNOWN_FLAGS = FLAG_RESET | FLAG_DRAW;
 
 const padded = (n: number): number => (n + 3) & ~3;
 
 /**
  * Layout, little-endian: u32 magic, frame, tick; f32 alpha; u32 flags (bit 0 resetHistory, bit 1 has draw list),
  * width, height; view (16 f32); projection (16 f32); then, if flagged, u32 count, handles (u32 each), lods (u8 each)
- * padded to a multiple of 4 bytes.
+ * padded to a multiple of 4 bytes. Any other flag bit is refused ('bad-flags'). The arrays are copied in host byte
+ * order, and every supported host is little-endian (a big-endian host throws).
  */
 export function encodeFrame(f: FrameRequest): ArrayBuffer {
+  assertLittleEndianHost();
   if (f.view.length !== 16 || f.projection.length !== 16) throw new RangeError('view and projection must have 16 entries');
   const d = f.draw;
   if (d && d.handles.length !== d.lods.length) throw new RangeError('draw list handles and lods disagree');
@@ -62,6 +66,7 @@ export function decodeFrame(buf: ArrayBuffer): DecodeResult<FrameRequest> {
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== FRAME_MAGIC) return { ok: false, reason: 'bad-magic' };
   const flags = dv.getUint32(16, true);
+  if ((flags & ~KNOWN_FLAGS) !== 0) return { ok: false, reason: 'bad-flags' };
   const value: FrameRequest = {
     frame: dv.getUint32(4, true),
     tick: dv.getUint32(8, true),

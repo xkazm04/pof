@@ -58,8 +58,8 @@ describe('engine-exec-wgpu (installed Chrome, real GPU)', () => {
       instances: 103, triangles: 206, skippedInstances: 0, appliedRevision: 2, appliedResourceSeq: 1,
     });
     expect(r.cells[0].stats!.drawCalls).toBeLessThanOrEqual(8); // instanced by mesh and material, not 103 draws
-    expect(r.cells[0].stats!.resourceBytes.gpu).toBeGreaterThan(0);
-    expect(r.cells[0].stats!.resourceBytes.cpu).toBeGreaterThan(0);
+    expect(r.cells[0].stats!.resourceBytes.libraryGpu).toBeGreaterThan(0);
+    expect(r.cells[0].stats!.resourceBytes.meshCpu).toBeGreaterThan(0);
   }, 180_000);
 
   it('the kernel on WebGL2 either passes or is recorded with its reason', async ({ skip }) => {

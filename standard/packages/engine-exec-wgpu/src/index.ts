@@ -127,8 +127,11 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       if (!kernel) {
         return { drawCalls: 0, triangles: 0, instances: 0, skippedInstances: 0, resourceBytes: {}, appliedRevision: 0, appliedResourceSeq: 0 };
       }
-      return JSON.parse(kernel.stats()) as ExecutorStats;
+      const s = JSON.parse(kernel.stats()) as ExecutorStats;
+      return { ...s, resourceBytes: {} };
     },
+
+    isLost: () => false,
 
     destroy() {
       const k = kernel;

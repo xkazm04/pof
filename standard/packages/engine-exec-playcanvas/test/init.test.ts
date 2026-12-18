@@ -75,7 +75,7 @@ describe('engine-exec-playcanvas init without a GPU', () => {
     expect(exec.render(scene.frame)).toEqual({ drawn: false });
     expect(exec.stats()).toMatchObject({ drawCalls: 0, instances: 0, appliedRevision: 1, appliedResourceSeq: 0 });
     // No device, so no PlayCanvas GPU total to read: gpu is omitted, never zeroed.
-    expect(exec.stats().resourceBytes).toEqual({ cpu: 0 });
+    expect(exec.stats().resourceBytes).toEqual({ meshCpu: 0 });
     exec.destroy();
   });
 });

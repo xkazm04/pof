@@ -58,4 +58,13 @@ describe('frame codec', () => {
     expect(decodeFrame(longer.buffer)).toEqual({ ok: false, reason: 'bad-length' });
     expect(decodeFrame(new Uint8Array(160).buffer).ok).toBe(false);
   });
+
+  it('refuses an unknown flag bit, whatever else the frame says', () => {
+    for (const bit of [4, 8, 0x80000000]) {
+      const buf = encodeFrame(base());
+      const dv = new DataView(buf);
+      dv.setUint32(16, dv.getUint32(16, true) | bit, true);
+      expect(decodeFrame(buf)).toEqual({ ok: false, reason: 'bad-flags' });
+    }
+  });
 });

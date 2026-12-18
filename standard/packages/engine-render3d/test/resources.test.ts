@@ -57,7 +57,25 @@ describe('resource codec', () => {
     expect(decodeResources(longer.buffer)).toEqual({ ok: false, reason: 'bad-length' });
     const bad = encodeResources({ seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 1 }] });
     new DataView(bad).setUint32(12, 99, true);
-    expect(decodeResources(bad)).toEqual({ ok: false, reason: 'bad-length' });
+    expect(decodeResources(bad)).toEqual({ ok: false, reason: 'bad-op' });
+  });
+
+  it('refuses an unknown release kind with its own reason', () => {
+    const bad = encodeResources({ seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 1 }] });
+    new DataView(bad).setUint32(12 + 8, 3, true);
+    expect(decodeResources(bad)).toEqual({ ok: false, reason: 'bad-kind' });
+  });
+
+  it('refuses to encode a colour channel outside 0..255 or not an integer, naming the command, instead of wrapping', () => {
+    for (const bad of [256, -1, 1.5, Number.NaN]) {
+      const b: ResourceBatch = { seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 1 }, { op: 'createMaterial', id: 2, baseColor: [0, bad, 0, 255] }] };
+      expect(() => encodeResources(b)).toThrow(new RangeError('command 1: baseColor must be four integers in 0..255'));
+    }
+  });
+
+  it('encodes a mesh whose indices break the rules, so the kernel can refuse it itself', () => {
+    const b: ResourceBatch = { seq: 1, commands: [{ op: 'createMesh', id: 1, positions: new Float32Array(9), indices: new Uint32Array([0, 1, 7]) }] };
+    expect(decodeResources(encodeResources(b)).ok).toBe(true);
   });
 
   it('refuses a mesh count that runs past the buffer', () => {

@@ -368,10 +368,12 @@ export function createGlExecutor(world: RenderWorld): Executor {
       // The CPU keeps the material colours (4 bytes each) and the instance staging copy; no mesh data.
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
-        resourceBytes: { gpu: gpuBytes(), cpu: materials.size * 4 + staging.byteLength },
+        resourceBytes: { libraryGpu: gpuBytes(), instanceCpu: staging.byteLength },
         appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(),
       };
     },
+
+    isLost: () => gl?.isContextLost() ?? false,
 
     destroy() {
       releaseAll(gl);

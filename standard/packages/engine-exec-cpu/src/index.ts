@@ -147,10 +147,12 @@ export function createCpuExecutor(): Executor {
     stats(): ExecutorStats {
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
-        resourceBytes: { cpu: resourceBytes() },
+        resourceBytes: { meshCpu: resourceBytes() },
         appliedRevision: world.revision(), appliedResourceSeq: resourceSeq,
       };
     },
+
+    isLost: () => false,
 
     destroy() {
       meshes.clear();

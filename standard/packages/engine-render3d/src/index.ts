@@ -8,3 +8,4 @@ export * from './executor.ts';
 export * from './probeScene.ts';
 export * from './drawPlan.ts';
 export * from './resourceLedger.ts';
+export * from './conformanceScene.ts';

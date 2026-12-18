@@ -18,8 +18,8 @@ describe('cpu reference executor', () => {
     expect(ex.stats()).toMatchObject({
       instances: 104, triangles: 208, drawCalls: 4, skippedInstances: 0, appliedRevision: 1, appliedResourceSeq: 1,
     });
-    expect(ex.stats().resourceBytes.cpu).toBeGreaterThan(0);
-    expect('gpu' in ex.stats().resourceBytes).toBe(false);
+    expect(ex.stats().resourceBytes.meshCpu).toBeGreaterThan(0);
+    expect('meshGpu' in ex.stats().resourceBytes).toBe(false);
   });
 
   it('reports itself as the cpu reference', async () => {
@@ -69,9 +69,9 @@ describe('cpu reference executor', () => {
     expect(unknown.ok).toBe(false);
     if (!unknown.ok) expect(unknown.reason).toBe('unknown-id');
     expect(ex.stats().appliedResourceSeq).toBe(1);
-    const before = ex.stats().resourceBytes.cpu as number;
+    const before = ex.stats().resourceBytes.meshCpu as number;
     expect(await ex.applyResources({ seq: 2, commands: [{ op: 'release', kind: 'material', id: 4 }] })).toEqual({ ok: true, seq: 2 });
-    expect(ex.stats().resourceBytes.cpu as number).toBeLessThan(before);
+    expect(ex.stats().resourceBytes.meshCpu as number).toBeLessThan(before);
   });
 
   it('skips an instance whose mesh is not present and counts it', async () => {

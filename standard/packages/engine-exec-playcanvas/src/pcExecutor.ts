@@ -260,7 +260,7 @@ export function createPlayCanvasExecutor(): Executor {
    */
   function resourceBytes(): ExecutorStats['resourceBytes'] {
     const gpuTotal = gpu ? trackedGpuBytes(gpu.device) : undefined;
-    return gpuTotal === undefined ? { cpu: cpuBytes() } : { gpu: gpuTotal, cpu: cpuBytes() };
+    return gpuTotal === undefined ? { meshCpu: cpuBytes() } : { libraryGpu: gpuTotal, meshCpu: cpuBytes() };
   }
 
   /** The CPU copies PlayCanvas keeps: every vertex and index buffer's storage, plus the material colour uniforms. */
@@ -522,6 +522,8 @@ export function createPlayCanvasExecutor(): Executor {
         appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(),
       };
     },
+
+    isLost: () => (gpu ? lostNow(gpu) !== undefined : false),
 
     destroy() {
       releaseAll();

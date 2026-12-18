@@ -17,6 +17,6 @@ describe('engine-exec-poof on WebGL2 (headless Chromium, SwiftShader)', () => {
       instances: 103, triangles: 206, skippedInstances: 0, appliedRevision: 2, appliedResourceSeq: 1,
     });
     expect(r.cells[0].stats!.drawCalls).toBeLessThanOrEqual(8); // instanced by mesh and material, not 103 draws
-    expect(r.cells[0].stats!.resourceBytes.gpu).toBeGreaterThan(0);
+    expect(r.cells[0].stats!.resourceBytes.libraryGpu).toBeGreaterThan(0);
   }, 120_000);
 });

@@ -98,4 +98,51 @@ describe('render world', () => {
     expect(live(w)).toEqual([1]);
     expect(w.revision()).toBe(1);
   });
+  it('refuses a create naming handle 0 as stale-handle and changes nothing', () => {
+    const w = createRenderWorld(4);
+    w.apply(create(1, [1]));
+    expect(w.apply(create(2, [2, 0]))).toEqual({ ok: false, refusal: { reason: 'stale-handle', index: 1 } });
+    expect(live(w)).toEqual([1]);
+    expect(w.revision()).toBe(1);
+  });
+  it('refuses a handle destroyed twice in one batch and changes nothing', () => {
+    const w = createRenderWorld(4);
+    w.apply(create(1, [1, 2]));
+    const b = emptyBatch(2);
+    b.destroy = { handles: Uint32Array.of(1, 1) };
+    expect(w.apply(b)).toEqual({ ok: false, refusal: { reason: 'stale-handle', index: 1 } });
+    expect(live(w)).toEqual([1, 2]);
+    expect(w.revision()).toBe(1);
+  });
+  it('refuses a duplicate create inside one batch and changes nothing', () => {
+    const w = createRenderWorld(4);
+    w.apply(create(1, [1]));
+    expect(w.apply(create(2, [3, 3]))).toEqual({ ok: false, refusal: { reason: 'duplicate-handle', index: 1 } });
+    expect(live(w)).toEqual([1]);
+    expect(w.revision()).toBe(1);
+  });
+  it('refuses arrays that disagree with the handle counts as malformed, before the revision, and writes no partial row', () => {
+    const w = createRenderWorld(4);
+    w.apply(create(1, [1]));
+    const short = create(2, [2, 3]);
+    short.create.meshes = Uint32Array.of(1);
+    expect(w.apply(short)).toEqual({ ok: false, refusal: { reason: 'malformed', index: 0 } });
+    const gapAndShort = create(9, [2]);
+    gapAndShort.create.transforms = new Float32Array(15);
+    expect(w.apply(gapAndShort)).toEqual({ ok: false, refusal: { reason: 'malformed', index: 0 } });
+    const t = emptyBatch(2);
+    t.transform = { handles: Uint32Array.of(1), transforms: new Float32Array(32) };
+    expect(w.apply(t)).toEqual({ ok: false, refusal: { reason: 'malformed', index: 0 } });
+    for (const field of ['entityIds', 'materials', 'boundsRadii'] as const) {
+      const b = create(2, [2]);
+      (b.create[field] as Uint32Array | Float32Array) = field === 'boundsRadii' ? new Float32Array(2) : new Uint32Array(0);
+      expect(w.apply(b)).toEqual({ ok: false, refusal: { reason: 'malformed', index: 0 } });
+    }
+    expect(live(w)).toEqual([1]);
+    expect(w.view().meshes[1]).toBe(0);
+    expect(w.revision()).toBe(1);
+  });
+  it('reports the bytes of its row arrays, sized by capacity', () => {
+    expect(createRenderWorld(10).byteLength()).toBe(10 * (5 * 4 + 64));
+  });
 });

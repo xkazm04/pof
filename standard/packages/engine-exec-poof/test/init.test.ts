@@ -236,7 +236,7 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     expect(ex.stats()).toMatchObject({ drawCalls: 2, instances: 9, skippedInstances: 1 });
     ex.render({ ...s.frame, draw: undefined });
     expect(ex.stats()).toMatchObject({ drawCalls: 2, instances: 102, skippedInstances: 1 });
-    expect(ex.stats().resourceBytes.gpu).toBeGreaterThan(0);
+    expect(ex.stats().resourceBytes.libraryGpu).toBeGreaterThan(0);
     ex.destroy();
   });
 

@@ -44,10 +44,12 @@ export function createPoofExecutor(): Executor {
     stats(): ExecutorStats {
       if (backend) return backend.stats();
       return {
-        drawCalls: 0, triangles: 0, instances: 0, skippedInstances: 0, resourceBytes: { gpu: 0, cpu: 0 },
+        drawCalls: 0, triangles: 0, instances: 0, skippedInstances: 0, resourceBytes: {},
         appliedRevision: world.revision(), appliedResourceSeq: 0,
       };
     },
+
+    isLost: () => backend?.isLost() ?? false,
 
     destroy() {
       backend?.destroy();

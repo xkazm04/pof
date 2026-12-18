@@ -1,7 +1,8 @@
 import { INVALID_HANDLE } from './handles.ts';
 import type { WorldChangeBatch } from './changes.ts';
 
-export type ApplyRefusal = { reason: 'revision-gap' | 'duplicate-handle' | 'stale-handle' | 'capacity'; index: number };
+/** 'malformed': the batch's arrays disagree with its handle counts (index 0), checked before anything else. */
+export type ApplyRefusal = { reason: 'malformed' | 'revision-gap' | 'duplicate-handle' | 'stale-handle' | 'capacity'; index: number };
 
 export interface RenderWorldView {
   /** Live instances; they occupy dense rows 0..count-1. */
@@ -19,6 +20,16 @@ export interface RenderWorld {
   /** 0 before the first batch. */
   revision(): number;
   view(): RenderWorldView;
+  /** Bytes of the world's row arrays (allocated for its capacity); the handle-to-row index is not counted. */
+  byteLength(): number;
+}
+
+/** true when every array of `b` has the length its handle counts say. */
+function wellFormed(b: WorldChangeBatch): boolean {
+  const c = b.create.handles.length;
+  const cr = b.create;
+  return cr.entityIds.length === c && cr.meshes.length === c && cr.materials.length === c && cr.boundsRadii.length === c
+    && cr.transforms.length === c * 16 && b.transform.transforms.length === b.transform.handles.length * 16;
 }
 
 /** `capacity` is the maximum number of live instances. The caller owns handle allocation. */
@@ -44,7 +55,8 @@ export function createRenderWorld(capacity: number): RenderWorld {
 
   return {
     /**
-     * Applies one batch atomically: the whole batch is validated first, and a refused batch changes nothing.
+     * Applies one batch atomically: the whole batch is validated first, and a refused batch changes nothing. Array
+     * lengths that disagree with the handle counts are 'malformed' (index 0), checked before the revision.
      * Order inside a batch: 1. destroys, 2. creates, 3. transforms.
      * Capacity is checked on the net count (live - destroys + creates <= capacity), so a batch may destroy and
      * create in the same revision to make room. A transform may name a handle created in the same batch.
@@ -53,6 +65,7 @@ export function createRenderWorld(capacity: number): RenderWorld {
      * `index` in a refusal is the position within the entry's own section (create, transform or destroy).
      */
     apply(b) {
+      if (!wellFormed(b)) return refuse('malformed', 0);
       if (b.revision !== revision + 1) return refuse('revision-gap', 0);
       // Validate the whole batch against a shadow of the live set before writing anything.
       const live = new Set(rowOf.keys());
@@ -108,5 +121,7 @@ export function createRenderWorld(capacity: number): RenderWorld {
     },
     revision: () => revision,
     view: () => view,
+    byteLength: () =>
+      handles.byteLength + entityIds.byteLength + meshes.byteLength + materials.byteLength + boundsRadii.byteLength + transforms.byteLength,
   };
 }
