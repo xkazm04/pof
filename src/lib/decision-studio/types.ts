@@ -1,0 +1,90 @@
+/**
+ * The Decision Studio (`/decide`): explorations of a game's design decisions through rounds of
+ * variants. Metadata in Poof's DB (`src/lib/decision-studio/studioDb.ts`), media in the game's
+ * file area (`~/.pof/games/<gameId>/explore/<explorationId>/<roundId>/`), never in the game repo.
+ * A pick becomes the decision's answer through the owner door (`recordOwnerAction`, kind `answer`),
+ * so the Floor Plan and the agent's inbox see it with no status-contract change.
+ *
+ * Wire types only. Absent values: optional keys are omitted, never null.
+ */
+import type { OutputKind } from '@/lib/council/types';
+
+export const STUDIO_FORMAT = 'pof.studio/1' as const;
+
+/** `exploring`: rounds open. `picked`: a variant was picked and written as the answer. `parked`: set aside. */
+export type ExplorationState = 'exploring' | 'picked' | 'parked';
+
+export interface Exploration {
+  id: string;
+  gameId: string;
+  /** A decision id (`look.animation`). One exploration per decision at a time. */
+  dimension: string;
+  /** The question in plain words, as the page shows it. */
+  question: string;
+  state: ExplorationState;
+  createdAt: string;
+  updatedAt: string;
+  rounds: Round[];
+  /** Set when picked: the variant id written as the answer. */
+  pickedVariantId?: string;
+}
+
+export interface Round {
+  id: string;
+  explorationId: string;
+  /** 1, 2, ... */
+  n: number;
+  /** What this round asked for (the owner's direction, or the agent's brief). */
+  direction: string;
+  /** The council run that produced it, when it came from the council. */
+  councilRunId?: string;
+  /** Who made the round: `agent`, `council`, `owner` (an override written as a variant). */
+  by: 'agent' | 'council' | 'owner';
+  blind: boolean;
+  createdAt: string;
+  variants: Variant[];
+}
+
+export type VariantVerdict = 'none' | 'keep' | 'drop';
+
+export interface Variant {
+  id: string;
+  roundId: string;
+  /** `A`, `B`, ... within the round. */
+  label: string;
+  kind: OutputKind;
+  /** One line: what this variant answers. Becomes the decision's answer when picked. */
+  summary: string;
+  /** Longer text (trade-offs, rationale). */
+  body?: string;
+  /** Paths relative to the round's folder: images, or a spike's entry html first. */
+  files?: string[];
+  /** Who made it, hidden by the API while the round is blind and nothing is picked. */
+  source?: { seat: string; model: string; effort?: string };
+  verdict: VariantVerdict;
+  note?: string;
+}
+
+/** A request the chat agent should serve (text variants need the agent's game context). */
+export interface StudioRequest {
+  id: string;
+  gameId: string;
+  explorationId: string;
+  direction: string;
+  state: 'pending' | 'done' | 'failed';
+  createdAt: string;
+  note?: string;
+}
+
+/** The page's batch submit for one exploration. */
+export interface StudioSubmit {
+  explorationId: string;
+  /** Per-variant verdicts and notes. */
+  verdicts: { variantId: string; verdict: VariantVerdict; note?: string }[];
+  /** At most one: the pick. */
+  pickVariantId?: string;
+  /** The owner's own answer instead of a pick (written as an `owner` variant, then picked). */
+  override?: string;
+  /** Ask for another round. `preset` = a council preset id; omitted = the chat agent serves it. */
+  more?: { direction: string; preset?: string; kind?: OutputKind };
+}
