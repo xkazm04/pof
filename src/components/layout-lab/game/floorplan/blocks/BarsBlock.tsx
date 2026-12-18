@@ -3,11 +3,13 @@
 /**
  * Counts by kind ("impacts 5", "characters 1,011"): small whole counts as unit squares, large ones as a bar to scale.
  * A highlighted row is marked twice (the amber diamond and a tinted row), never by hue alone. A room draws a mini
- * column chart (a highlighted column hatched amber) and the total.
+ * column chart (a highlighted column hatched amber) captioned by its title or bar count (`barsCaption`): the bars may be
+ * a subset, so their sum is never shown as a total.
  */
 import type { ViewBlock } from '@pof-std/contracts';
 import { BlockTitle } from './BlockTitle';
 import { StateGlyph } from './StateGlyph';
+import { barsCaption } from './progressWords';
 import type { Density } from './blockContext';
 
 type B = Extract<ViewBlock, { type: 'bars' }>;
@@ -19,7 +21,6 @@ export function BarsBlock({ b, density }: { b: B; density: Density }) {
   const items = b.items;
   const max = Math.max(1, ...b.items.map((i) => i.value));
   const units = max <= 12 && b.items.every((i) => Number.isInteger(i.value));
-  const total = b.items.reduce((s, i) => s + i.value, 0);
   if (room) {
     const cols = b.items.slice(0, 12);
     return (
@@ -32,13 +33,13 @@ export function BarsBlock({ b, density }: { b: B; density: Density }) {
             </li>
           ))}
         </ul>
-        <span className="fp-rest-caption" aria-hidden="true">{fmt(total)}{b.unit ? ` ${b.unit}` : ''} in {b.items.length} {b.items.length === 1 ? 'kind' : 'kinds'}</span>
+        <span className="fp-rest-caption" aria-hidden="true" title={barsCaption(b, cols.length)}>{barsCaption(b, cols.length)}</span>
       </div>
     );
   }
   return (
     <div className="fp-bars" data-density={density} data-block="bars" data-units={units || undefined}>
-      {!room && <BlockTitle title={b.title} aside={`${fmt(total)}${b.unit ? ` ${b.unit}` : ''} in all`} />}
+      {!room && <BlockTitle title={b.title} aside={b.unit} />}
       <ul aria-label={b.title ?? 'Counts'}>
         {items.map((it) => (
           <li key={it.label} className="fp-bar-row" data-highlight={it.highlight || undefined}>

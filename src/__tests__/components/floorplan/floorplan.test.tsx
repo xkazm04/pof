@@ -80,7 +80,7 @@ describe('the plan at rest', () => {
     expect([...story.querySelectorAll('.fp-spine-label')].map((s) => s.textContent)).toEqual(['Prologue', 'Chapter 1', 'Chapter 2', 'Ending']);
     expect(story.querySelector('.fp-rest-caption')?.textContent).toBe('2 of 4 built');
     const meter = room('tech').querySelector('[data-block="checklist"] .fp-check-meter');
-    expect(meter?.getAttribute('aria-label')).toBe('3 of 5 ready');
+    expect(meter?.getAttribute('aria-label')).toBe('2 of 5 ready');
     expect(meter?.querySelectorAll('li')).toHaveLength(5);
   });
 

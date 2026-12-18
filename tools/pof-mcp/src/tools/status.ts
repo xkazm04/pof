@@ -299,6 +299,7 @@ The blocks, one example each:
 - \`{ type: "bars", unit?, items: [{ label, value, highlight? }] }\`
 - \`{ type: "swatches", items: [{ name: "Ink", color: "#1d1b2e", rule? }] }\`
 Item \`state\`: done, partial, todo, failing, decided, missing, info. Every block takes an optional \`title\`.
+Captions: a checklist meter or spine counts only \`done\` (partial is named beside it); a bars room shows its title, never a sum.
 
 Be honest. Tag an image \`"in game"\` only when it is in the build, otherwise \`"art target"\`. A real gap is \`state: "missing"\`, shown as a gap. Never invent a number: a figure or bar comes from a file, a count or a check. An \`{ asset }\` must be an imported asset id; a \`{ path }\` is relative to the game folder (.png .jpg .webp .gif).
 

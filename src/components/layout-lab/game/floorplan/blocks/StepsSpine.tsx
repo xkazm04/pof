@@ -9,6 +9,7 @@ import { BlockTitle } from './BlockTitle';
 import { StateGlyph } from './StateGlyph';
 import { ViewImage } from './ViewImage';
 import { stopWord, type StepsB } from './stepsModel';
+import { progressWords } from './progressWords';
 import type { Density } from './blockContext';
 
 function Beats({ it }: { it: StepsB['items'][number] }) {
@@ -34,7 +35,6 @@ function Beats({ it }: { it: StepsB['items'][number] }) {
 
 export function StepsSpine({ b, density }: { b: StepsB; density: Density }) {
   if (density === 'room') {
-    const built = b.items.filter((i) => i.state === 'done').length;
     return (
       <div className="fp-spine-rest" data-density="room" data-block="steps" data-shape="spine">
         <ol className="fp-spine" aria-label={b.title ?? 'Route'}>
@@ -49,13 +49,13 @@ export function StepsSpine({ b, density }: { b: StepsB; density: Density }) {
             </li>
           ))}
         </ol>
-        <span className="fp-rest-caption" aria-hidden="true">{built} of {b.items.length} built</span>
+        <span className="fp-rest-caption" aria-hidden="true">{progressWords(b.items, 'built')}</span>
       </div>
     );
   }
   return (
     <div className="fp-route-block" data-density="hall" data-block="steps" data-shape="spine">
-      <BlockTitle title={b.title} aside={`${b.items.filter((i) => i.state === 'done').length} of ${b.items.length} built`} />
+      <BlockTitle title={b.title} aside={progressWords(b.items, 'built')} />
       <ol className="fp-route" aria-label={b.title ?? 'Route'}>
         {b.items.map((it, i) => (
           <li key={`${it.label}-${i}`} className="fp-route-stop" data-state={it.state ?? 'info'}>
