@@ -1,0 +1,23 @@
+{
+  "name": "@pof-std/engine-trial",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The 3D executor trial's probe harness: runs every registered executor against the fixed probe scene inside a sandboxed game frame, across browsers and graphics APIs, and writes a pof.trial-probe/1 report.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": false
+  },
+  "dependencies": {
+    "@pof-std/engine-exec-cpu": "0.1.0",
+    "@pof-std/engine-host": "0.1.0",
+    "@pof-std/engine-render3d": "0.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "vite": "^8.4.4"
+  }
+}
