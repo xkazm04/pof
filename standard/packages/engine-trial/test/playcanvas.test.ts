@@ -52,7 +52,15 @@ describe('engine-exec-playcanvas', () => {
  * shader compiles and pipeline creations on the browser's own API objects frame by frame.
  */
 interface Pixel { rgba: number[]; id: number; depth: number }
-interface DirectRun { init: { ok: boolean; detail?: string }; left?: Pixel; right?: Pixel; corner?: Pixel; compiles?: number[] }
+interface DirectRun {
+  init: { ok: boolean; detail?: string };
+  left?: Pixel;
+  right?: Pixel;
+  corner?: Pixel;
+  compiles?: number[];
+  /** WebGL2 only (WEBGL_lose_context): what capture, applyResources and render answer once the context is lost. */
+  afterLoss?: { captureError: string; resources: string; drawn: boolean };
+}
 
 /** Runs in the page; plain JavaScript. Counts linkProgram / createRenderPipeline(Async) calls, frame by frame. */
 const IN_PAGE = `async ({ api, base }) => {
@@ -99,12 +107,23 @@ const IN_PAGE = `async ({ api, base }) => {
   compilesAfter.push(compiles);
   exec.render({ ...frame, frame: 3 });
   compilesAfter.push(compiles);
+  // A lost context: capture must reject and resources must refuse, never answer with unread memory.
+  let afterLoss;
+  const loser = api === 'webgl2' ? canvas.getContext('webgl2').getExtension('WEBGL_lose_context') : null;
+  if (loser) {
+    loser.loseContext();
+    await new Promise((r) => setTimeout(r, 50));
+    let captureError = '';
+    try { await exec.capture({ ...frame, frame: 4 }); } catch (e) { captureError = String(e && e.message); }
+    const res = await exec.applyResources({ seq: 2, commands: [{ op: 'createMaterial', id: 3, baseColor: [1, 2, 3, 4] }] });
+    afterLoss = { captureError, resources: res.ok ? 'ok' : res.reason, drawn: exec.render({ ...frame, frame: 5 }).drawn };
+  }
   exec.destroy();
   const px = (x, y) => {
     const i = y * c.width + x;
     return { rgba: Array.from(c.color.subarray(i * 4, i * 4 + 4)), id: c.entityIds[i], depth: c.depth[i] };
   };
-  return { init: { ok: true }, left: px(16, 32), right: px(48, 32), corner: px(0, 0), compiles: compilesAfter };
+  return { init: { ok: true }, left: px(16, 32), right: px(48, 32), corner: px(0, 0), compiles: compilesAfter, afterLoss };
 }`;
 
 async function runDirect(browserId: 'chromium-swiftshader' | 'chrome-gpu', api: 'webgl2' | 'webgpu'): Promise<DirectRun> {
@@ -138,8 +157,10 @@ function expectExact(r: DirectRun): void {
 }
 
 describe('engine-exec-playcanvas writes exactly what it is given', () => {
-  it('on WebGL2 in headless Chromium: mid-tone colours, ids past 2^24, depth, and no compile after the first frame', async () => {
-    expectExact(await runDirect('chromium-swiftshader', 'webgl2'));
+  it('on WebGL2 in headless Chromium: mid-tone colours, ids past 2^24, depth, no compile after the first frame, and a lost context refuses', async () => {
+    const r = await runDirect('chromium-swiftshader', 'webgl2');
+    expectExact(r);
+    expect(r.afterLoss).toEqual({ captureError: expect.stringMatching(/lost/), resources: 'failed', drawn: false });
   }, 120_000);
 
   it('on WebGPU in installed Chrome: the same', async ({ skip }) => {
