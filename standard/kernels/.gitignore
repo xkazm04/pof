@@ -1,0 +1,3 @@
+# Rust build output of the kernels: never committed
+target/
+pkg/
