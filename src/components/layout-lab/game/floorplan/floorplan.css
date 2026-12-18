@@ -1,6 +1,6 @@
-/* Floor Plan v2: the page frame, the plan, the rooms and the key. Every colour derives from the lab theme's --lab-*
+/* Floor Plan v2: the page frame, the plan and the rooms. Every colour derives from the lab theme's --lab-*
    tokens (lab-tokens.css), so the plan reads as a light engineering drawing in Blueprint and stays legible in the dark
-   Studio theme. No hex here; the hall is in floorplan-hall.css, the view blocks in floorplan-blocks.css, the decision
+   Studio theme. No hex here; the progress and tally blocks are in blocks/floorplan-scope.css, the hall is in floorplan-hall.css, the view blocks in floorplan-blocks.css, the decision
    sheet in floorplan-sheet.css. */
 .fp {
   --fp-sheet: var(--lab-on-accent);
@@ -59,7 +59,7 @@
 .fp[data-state="ok"] > .fp-sheet { flex: 1 1 auto; min-height: 560px; }
 
 /* the sheet and the plan: four rooms, the hall in its hatched corridor, four rooms */
-.fp-sheet { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; padding: var(--lab-s3) var(--lab-s4) 6px; border: 1px solid var(--lab-line);
+.fp-sheet { display: grid; grid-template-rows: minmax(0, 1fr); gap: 6px; padding: var(--lab-s3) var(--lab-s4) 6px; border: 1px solid var(--lab-line);
   background-color: var(--fp-paper); background-image: var(--lab-grid-image); background-size: var(--lab-grid-size); min-width: 0; }
 .fp-plan { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
 .fp-row { display: grid; grid-template-columns: repeat(var(--fp-cols, 4), minmax(0, 1fr)); padding-left: 1.3px; }
@@ -83,7 +83,7 @@
 .fp-room[data-active] { border: 6px solid var(--lab-ink-deep); padding: 3px 7px 5px; z-index: 3; }
 .fp-room[data-dimmed] { opacity: .62; }
 .fp-room-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 22px; }
-.fp-room-name { font: 600 15px/20px var(--fp-font); letter-spacing: -.01em; color: var(--lab-ink-deep); min-width: 0; }
+.fp-room-name { font: 600 15px/20px var(--fp-font); letter-spacing: -.01em; color: var(--lab-ink-deep); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fp-room-body { height: 58px; min-height: 0; overflow: hidden; display: flex; align-items: center; min-width: 0; }
 .fp-room-body > * { flex: 1; min-width: 0; }
 .fp-room-hit { position: absolute; inset: 0; z-index: 1; }
@@ -91,16 +91,11 @@
 .fp-not-drawn { font-size: 12.5px; font-style: italic; color: var(--lab-muted); }
 .fp-rest-caption { font: 500 12px/16px var(--lab-font-mono); color: var(--lab-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
-/* the status strip */
-.fp-strip { display: flex; align-items: center; gap: 6px; flex: none; position: relative; z-index: 2; pointer-events: none; }
-.fp-segbar { display: grid; gap: 1px; height: 9px; flex: none; }
-.fp-segbar i { display: block; border: 1px solid var(--lab-muted); background: var(--fp-wash); }
-.fp-segbar i[data-seg="confirmed"] { background: var(--lab-ink-deep); border-color: var(--lab-ink-deep); }
-.fp-segbar i[data-seg="drafted"] { background: repeating-linear-gradient(135deg, var(--lab-muted) 0 1px, var(--fp-wash) 1px 4px); }
-.fp-segbar i[data-seg="open"] { background: var(--fp-sheet); border: 1px dashed var(--fp-pencil); }
-.fp-segbar i[data-seg="attention"] { border-color: var(--lab-warn); background: repeating-linear-gradient(135deg, var(--lab-warn) 0 1px, var(--fp-sheet) 1px 4px); }
-.fp-strip-tags { display: flex; align-items: center; gap: 2px; flex: none; }
-.fp-strip-more { font: 600 11px/16px var(--lab-font-mono); color: var(--lab-ink-deep); }
+/* what waits on the owner, in words: shown only when non-zero; outline style differs (not hue alone) */
+.fp-strip { display: flex; align-items: center; gap: 4px; flex: none; position: relative; z-index: 2; pointer-events: none; }
+.fp-badge { font: 600 12px/18px var(--fp-font); padding: 0 6px; white-space: nowrap; color: var(--lab-ink-deep); background: var(--fp-sheet); }
+.fp-badge[data-kind="you"] { border: 1.5px solid var(--lab-warn); color: var(--fp-warn-text); }
+.fp-badge[data-kind="confirm"] { border: 1px dashed var(--lab-ink); }
 .fp-keynote-text { font: 600 11px var(--lab-font-mono); fill: var(--lab-ink-deep); }
 
 /* the door in the wall that faces the hall */
@@ -130,13 +125,6 @@ button.fp-dchip:hover { border-color: var(--lab-ink); }
 button.fp-dchip[aria-current] { outline: 2px solid var(--lab-ink-deep); outline-offset: 1px; font-weight: 700; color: var(--lab-ink-deep); }
 .fp-mark-pending { position: absolute; right: -3px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--lab-ink); box-shadow: 0 0 0 2px var(--fp-sheet); }
 .fp-dchips-wrap { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--fp-tint); }
-
-/* the key */
-.fp-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 0 var(--lab-s1); font-size: 12px; color: var(--lab-text); }
-.fp-legend li { display: inline-flex; align-items: center; gap: 7px; }
-.fp-legend .fp-mono { color: var(--lab-muted); }
-.fp-legend-wall { width: 18px; height: 14px; border-top: 1.3px solid var(--lab-muted); border-left: 1.3px solid var(--lab-muted); }
-.fp-legend-wall[data-walls="heavy"] { border-width: 5px 0 0 5px; border-color: var(--lab-ink-deep); }
 
 /* empty and fallback */
 .fp-empty { display: grid; gap: var(--lab-s3); max-width: 640px; padding: var(--lab-s6); border: 1.5px dashed var(--fp-con); background: var(--fp-sheet); }

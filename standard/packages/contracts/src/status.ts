@@ -319,6 +319,29 @@ export const ViewBlockSchema = z.discriminatedUnion('type', [
     type: z.literal('swatches'), title: Title,
     items: z.array(z.strictObject({ name: Short(30), color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'must be #rrggbb'), rule: Short(60).optional() })).min(1).max(12),
   }),
+  /**
+   * How far toward the whole: `built` so far, `designed` on paper (built included), and the `estimate` of the whole,
+   * in one `unit` (minutes, quests, levels, assets). The estimate is uncertain unless `firm`; `estimateMax` makes it a
+   * range ("~250-300"). Poof draws one track: built solid, designed-but-unbuilt hatched, the rest outlined.
+   */
+  z.strictObject({
+    type: z.literal('progress'), title: Title, unit: Short(20), label: Short(80).optional(),
+    built: z.number().nonnegative(), designed: z.number().nonnegative().optional(),
+    estimate: z.number().positive(), estimateMax: z.number().positive().optional(), firm: z.boolean().optional(),
+  }).refine((b) => b.designed === undefined || b.built <= b.designed, { message: 'built must not exceed designed (designed includes built)', path: ['built'] })
+    .refine((b) => b.estimateMax === undefined || b.estimateMax >= b.estimate, { message: 'estimateMax must be at least estimate', path: ['estimateMax'] }),
+  /**
+   * Designed vs built per group: quests per act, levels per world. One tile per item; an item with `designed: 0` is
+   * not drawn. `entries` name what the group holds (a quest each, with its state) for the hall.
+   */
+  z.strictObject({
+    type: z.literal('tally'), title: Title, unit: Short(20).optional(),
+    items: z.array(z.strictObject({
+      label: Short(40), designed: z.number().int().nonnegative(), built: z.number().int().nonnegative(),
+      state: ViewItemStateSchema.optional(), note: Short(120).optional(),
+      entries: z.array(z.strictObject({ label: Short(60), state: ViewItemStateSchema.optional() })).min(1).max(12).optional(),
+    }).refine((i) => i.built <= i.designed, { message: 'built must not exceed designed', path: ['built'] })).min(1).max(16),
+  }),
 ]);
 export type ViewBlock = z.infer<typeof ViewBlockSchema>;
 export type ViewBlockType = ViewBlock['type'];

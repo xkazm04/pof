@@ -1,0 +1,66 @@
+/* Floor Plan: the progress (scope) and tally blocks, in both densities. Tokens only (no hex); every part differs by
+   pattern as well as tone: built solid ink, designed hatched, the estimated rest outlined, an uncertain range dotted,
+   and a dashed end unless the total is firm. */
+
+/* progress: one track */
+.fp-track { display: flex; height: 14px; box-sizing: border-box; border: 1.3px solid var(--lab-ink); border-right-style: dashed;
+  background: var(--fp-sheet); overflow: hidden; }
+.fp-track[data-firm] { border-right-style: solid; }
+.fp-track[data-tall] { height: 24px; border-width: 1.5px; }
+.fp-track > i, .fp-progress-key i { display: block; flex: none; box-sizing: border-box; height: 100%; }
+.fp [data-part="built"] { background: var(--lab-ink-deep); }
+.fp [data-part="designed"] { background: repeating-linear-gradient(135deg, var(--lab-ink) 0 1.5px, var(--fp-wash) 1.5px 5px); }
+.fp [data-part="remaining"] { background: var(--fp-sheet); }
+.fp [data-part="range"] { background: radial-gradient(circle, var(--fp-pencil) 1px, transparent 1.4px) 0 0 / 5px 5px; }
+.fp-track > [data-part="designed"], .fp-track > [data-part="range"] { border-left: 1px solid var(--lab-ink); }
+.fp-track[data-over] { border-color: var(--lab-warn); border-right-style: solid; }
+
+.fp-progress-rest { display: grid; gap: 4px; align-content: center; }
+.fp-progress-cap { font: 500 12.5px/16px var(--fp-font); color: var(--lab-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-progress-cap b { font-weight: 700; color: var(--lab-ink-deep); }
+
+.fp-progress { display: grid; gap: 8px; }
+.fp-progress-head { display: flex; align-items: baseline; gap: 10px; font: 500 15px/20px var(--fp-font); }
+.fp-progress-head b { font: 800 20px/24px var(--fp-font); letter-spacing: -.02em; color: var(--lab-ink-deep); }
+.fp-progress-head span { font: 600 13px var(--lab-font-mono); color: var(--lab-muted); }
+.fp-progress-key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--lab-text); }
+.fp-progress-key li { display: inline-flex; align-items: center; gap: 7px; }
+.fp-progress-key li span { font-family: var(--lab-font-mono); color: var(--lab-muted); }
+.fp-progress-key i { width: 18px; height: 12px; border: 1.3px solid var(--lab-ink); }
+.fp-progress-key i[data-part="end"] { width: 10px; border-width: 0 2px 0 0; border-right-style: dashed; }
+.fp-progress-key i[data-part="end"][data-firm] { border-right-style: solid; }
+.fp-progress-over { font-size: 13px; color: var(--fp-warn-text); border-left: 3px solid var(--lab-warn); padding-left: 8px; }
+
+/* tally: a tile per group */
+.fp-tally-cells { display: flex; flex-wrap: wrap; gap: 2px; }
+.fp-tally-cells i { display: block; width: 8px; height: 8px; box-sizing: border-box; border: 1px solid var(--lab-ink);
+  background: repeating-linear-gradient(135deg, var(--lab-muted) 0 1px, var(--fp-sheet) 1px 3px); }
+.fp-tally-cells i[data-on] { background: var(--lab-ink-deep); border-color: var(--lab-ink-deep); }
+.fp-tally-bar { display: block; height: 8px; box-sizing: border-box; border: 1px solid var(--lab-ink);
+  background: repeating-linear-gradient(135deg, var(--lab-muted) 0 1px, var(--fp-sheet) 1px 3px); }
+.fp-tally-bar i { display: block; height: 100%; background: var(--lab-ink-deep); }
+.fp-tally-label { font: 600 11px/14px var(--lab-font-mono); letter-spacing: .04em; text-transform: uppercase; color: var(--lab-ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fp-tally-n { font: 500 12px/16px var(--lab-font-mono); color: var(--lab-muted); white-space: nowrap; }
+.fp-tally-n b { font: 800 15px/16px var(--fp-font); color: var(--lab-ink-deep); }
+.fp-tally-none { font-size: 12.5px; font-style: italic; color: var(--lab-muted); }
+
+.fp-tally-rest { display: grid; gap: 3px; align-content: center; }
+.fp-tally-row { display: flex; gap: 4px; min-width: 0; }
+.fp-tally-tile { flex: 1 1 0; min-width: 0; max-width: 110px; display: grid; grid-template-columns: auto minmax(0, 1fr);
+  align-items: center; column-gap: 5px; padding: 1px 5px 2px; border: 1px dashed var(--fp-pencil); background: var(--fp-sheet); }
+.fp-tally-tile .fp-tally-label { grid-column: 1 / -1; line-height: 13px; }
+.fp-tally-tile[data-complete] { border-style: solid; border-color: var(--lab-ink-deep); }
+.fp-tally-tile .fp-tally-cells i { width: 6px; height: 6px; }
+.fp-tally-tile .fp-tally-cells { flex-wrap: nowrap; overflow: hidden; }
+.fp-tally-more { align-self: center; font: 600 12px/16px var(--lab-font-mono); color: var(--lab-muted); padding: 0 2px; }
+
+.fp-tally-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.fp-tally-card { display: grid; gap: 6px; align-content: start; padding: 10px 12px; border: 1.3px dashed var(--fp-pencil); background: var(--fp-sheet); }
+.fp-tally-card[data-complete] { border-style: solid; border-color: var(--lab-ink-deep); }
+.fp-tally-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; }
+.fp-tally-card-head .fp-tally-label { font-size: 12px; flex: 1 0 auto; max-width: 100%; }
+.fp-tally-note { font-size: 12.5px; line-height: 1.35; color: var(--lab-text); }
+.fp-tally-entries { display: grid; gap: 3px; padding-top: 6px; border-top: 1px solid var(--fp-tint); }
+.fp-tally-entries li { display: flex; align-items: center; gap: 6px; font-size: 12.5px; line-height: 16px; min-width: 0; }
+.fp-tally-entries li > span:not(.fp-sr) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

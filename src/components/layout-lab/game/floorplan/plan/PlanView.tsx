@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Floor Plan v2: four rooms along the top, four along the bottom, the hall between them at full width; the key under
- * the drawing. The whole plan fits the page's height: the rooms are compact tiles, the hall takes the rest and scrolls
+ * Floor Plan v2: four rooms along the top, four along the bottom, the hall between them at full width. No key under
+ * the drawing: each room says what waits in words ("1 needs you", "4 to confirm"), and every mark is named on hover. The whole plan fits the page's height: the rooms are compact tiles, the hall takes the rest and scrolls
  * inside itself when what it shows is long. The room that is open (or holds the open decision) is active; the others dim.
  */
 import type { CSSProperties, ReactNode } from 'react';
@@ -21,8 +21,8 @@ function Row({ rooms, row, active, onRoom }: { rooms: RoomModel[]; row: 'top' | 
   );
 }
 
-export function PlanView({ rooms, active, onRoom, hall, legend, title }: {
-  rooms: RoomModel[]; active: string | null; onRoom: (area: string) => void; hall: ReactNode; legend: ReactNode; title: string;
+export function PlanView({ rooms, active, onRoom, hall, title }: {
+  rooms: RoomModel[]; active: string | null; onRoom: (area: string) => void; hall: ReactNode; title: string;
 }) {
   const half = Math.ceil(rooms.length / 2);
   return (
@@ -32,7 +32,6 @@ export function PlanView({ rooms, active, onRoom, hall, legend, title }: {
         <div className="fp-corridor">{hall}</div>
         <Row rooms={rooms.slice(half)} row="bottom" active={active} onRoom={onRoom} />
       </div>
-      {legend}
     </div>
   );
 }

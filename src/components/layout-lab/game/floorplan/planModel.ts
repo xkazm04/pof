@@ -20,13 +20,18 @@ export function segmentOf(d: PlanDecision): Segment | null {
 export type FigureBlock = Extract<ViewBlock, { type: 'figure' }>;
 
 /**
- * Which block a room draws at rest: ONE, the most visual the agent wrote. A cards block counts only when a card has a
- * picture (its portraits are the visual); text, facts and chips never draw at rest (they show when the room is open).
+ * Which block a room draws at rest: ONE, the most visual the agent wrote. Progress toward a scope and a designed-vs-built
+ * tally say the most, so they come first. A cards block counts only when a card has a picture (its portraits are the
+ * visual), a tally only when something is designed; text, facts and chips never draw at rest (they show when the room
+ * is open).
  */
-const REST_ORDER: ViewBlock['type'][] = ['figure', 'steps', 'bars', 'swatches', 'images', 'checklist', 'cards'];
+export const REST_ORDER: ViewBlock['type'][] = ['progress', 'tally', 'figure', 'steps', 'bars', 'swatches', 'images', 'checklist', 'cards'];
+
+const drawsAtRest = (b: ViewBlock) =>
+  b.type === 'cards' ? b.items.some((c) => c.image) : b.type === 'tally' ? b.items.some((i) => i.designed > 0) : true;
 
 export function restBlockOf(blocks: ViewBlock[] | undefined): ViewBlock | undefined {
-  const drawable = (blocks ?? []).filter((b) => b.type !== 'cards' || b.items.some((c) => c.image));
+  const drawable = (blocks ?? []).filter(drawsAtRest);
   for (const t of REST_ORDER) {
     const b = drawable.find((x) => x.type === t);
     if (b) return b;
@@ -82,6 +87,22 @@ export function stripWords(r: Room): string {
   const parts = [r.drafts && `${r.drafts} ${r.drafts === 1 ? 'draft' : 'drafts'}`, r.open && `${r.open} open`].filter(Boolean);
   if (parts.length) return parts.join(' · ');
   return r.segments.length === 0 ? 'not needed' : r.settled ? 'all settled' : `${r.segments.length} decisions`;
+}
+
+/**
+ * What a room's head says, in words, only when non-zero: what needs the owner (problems only a person can move, and
+ * decisions asked of them) and the drafts waiting to be confirmed. Replaces the decision segbar and problem keynote
+ * glyphs that nobody could read at that size.
+ */
+export interface Badge { kind: 'you' | 'confirm'; n: number; text: string }
+
+export function badgesOf(r: Room): Badge[] {
+  const asked = r.area.decisions.filter((d) => d.state === 'asked').length;
+  const you = r.area.problems.filter((b) => moverOf(b).needsHuman).length + asked;
+  const out: Badge[] = [];
+  if (you > 0) out.push({ kind: 'you', n: you, text: `${you} ${you === 1 ? 'needs' : 'need'} you` });
+  if (r.drafts > 0) out.push({ kind: 'confirm', n: r.drafts, text: `${r.drafts} to confirm` });
+  return out;
 }
 
 /** The drafted decisions waiting for the owner, in plan order (one area, or all). */

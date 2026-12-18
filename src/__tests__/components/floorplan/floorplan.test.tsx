@@ -19,7 +19,7 @@ describe('the fixture', () => {
 });
 
 describe('the plan at rest', () => {
-  it('draws eight rooms, four over the hall and four under it, each with its decision count in its state glyph', async () => {
+  it('draws eight rooms, four over the hall and four under it, each saying in words what waits on the owner', async () => {
     stub(() => ok(snapshot()));
     const { container } = mount();
     await screen.findByTestId('fp-plan');
@@ -29,7 +29,8 @@ describe('the plan at rest', () => {
       ['fp-room-vision', 'fp-room-play', 'fp-room-story', 'fp-room-systems'],
       ['fp-room-look', 'fp-room-tech', 'fp-room-ship', 'fp-room-rights'],
     ]);
-    expect([...container.querySelectorAll('[data-testid^="fp-strip-"]')].some((d) => d.textContent?.startsWith('4 decisions:'))).toBe(true);
+    expect([...container.querySelectorAll('[data-testid^="fp-strip-"]')].some((d) => d.getAttribute('title')?.startsWith('4 decisions:'))).toBe(true);
+    expect(container.querySelector('.fp-segbar, [data-testid="fp-key"]')).toBeNull();
     expect(container.querySelector('.fp-dim-text')).toBeNull();
     expect(container.querySelector('[aria-label$="the hall"]')).toBeTruthy();
     expect(container.querySelector('.fp-titleblock, aside')).toBeNull();
@@ -53,9 +54,8 @@ describe('the plan at rest', () => {
     const tech = room('tech');
     expect(tech.querySelector('.fp-figure-value')?.textContent).toBe('3/5');
     expect(tech.querySelector('[data-block="checklist"]')).toBeNull();
-    expect(within(tech).getByTestId('fp-strip-tech').textContent).toContain('1 draft');
-    expect(within(tech).getByTestId('fp-strip-tech').querySelector('[aria-label^="Problem 1:"]')).toBeTruthy();
-    expect(within(tech).getByTestId('fp-strip-tech').textContent).toContain('+1');
+    expect([...within(tech).getByTestId('fp-strip-tech').querySelectorAll('.fp-badge')].map((b) => b.textContent)).toEqual(['1 needs you', '1 to confirm']);
+    expect(within(tech).getByTestId('fp-strip-tech').querySelector('svg')).toBeNull();
     expect(room('story').querySelector('[data-block]')?.getAttribute('data-block')).toBe('figure');
     const look = room('look');
     expect(look.querySelector('[data-block]')?.getAttribute('data-block')).toBe('images');

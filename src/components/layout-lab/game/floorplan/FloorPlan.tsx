@@ -18,7 +18,6 @@ import { useSuspendableEffect } from '@/hooks/useSuspend';
 import { BlockEnvContext } from './blocks/blockContext';
 import { Hall, type HallNav, type Selection } from './hall/Hall';
 import { useLastVisit } from './hall/useLastVisit';
-import { Legend } from './plan/Legend';
 import { PlanView } from './plan/PlanView';
 import { draftIds, planRooms } from './planModel';
 import { useGameStatus, type GameStatus } from './useGameStatus';
@@ -79,7 +78,7 @@ function Plan({ snap, title, live, act, gameId, lastVisit, sel, setSel }: {
   }, [sel, active, setSel]);
   return (
     <BlockEnvContext.Provider value={env}>
-      <PlanView rooms={rooms} active={active} title={title} legend={<Legend snap={snap} />}
+      <PlanView rooms={rooms} active={active} title={title}
         onRoom={(area) => setSel(sel.kind === 'room' && sel.area === area ? { kind: 'home' } : { kind: 'room', area })}
         hall={<Hall snap={snap} title={title} live={live} act={act} sel={sel} rooms={rooms} lastVisit={lastVisit} nav={nav} />} />
     </BlockEnvContext.Provider>

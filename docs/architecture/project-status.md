@@ -69,7 +69,7 @@ applied, so a second open changes nothing:
 | Inbox `state` | `pending \| applied \| expired \| failed` |
 | Area `status` | `na \| blocked \| attention \| asked \| done \| waiting \| partial` |
 | Area id | `vision \| play \| story \| systems \| look \| tech \| ship \| rights` |
-| View block `type` | `figure \| text \| facts \| chips \| steps \| checklist \| images \| cards \| bars \| swatches` |
+| View block `type` | `figure \| text \| facts \| chips \| steps \| checklist \| images \| cards \| bars \| swatches \| progress \| tally` |
 | View item `state` | `done \| partial \| todo \| failing \| decided \| missing \| info` |
 
 ## The writes
@@ -232,16 +232,27 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
 - **One screen.** At 1440x900 and up the plan fits the cockpit with no page scroll: the rooms are compact tiles, the
   hall takes the height left and scrolls inside itself (a column of it, or the open room's body). Below that (a narrow
   container stacks the rooms two by two) the page scrolls instead.
-- **The plan** (`plan/`, `room/`): four rooms over the hall and four under it, in area order, and the key under them.
-  A room at rest is a tile: its name, its state as one small glyph (a segmented bar, one cell per decision: confirmed,
-  drafted, open, attention = a decision with an open problem; plus the top problem's keynote and "+N"; the counts in
-  words are its name and hover text), and **one** block of its view (`restBlockOf` in `planModel.ts`: the most visual,
-  figure > steps > bars > swatches > images > checklist > cards with pictures, drawn in the `room` density of
-  `blocks/`: a big number, a loop of stations, a route as one bar with "N of M built", a mini column chart, a colour
-  strip, thumbnails, a meter with "N of M ready", portraits). Text, facts and chips never draw at rest; a room with
+- **The plan** (`plan/`, `room/`): four rooms over the hall and four under it, in area order; no key under them.
+  A room at rest is a tile: its name, what waits on the owner **in words**, only when non-zero (`badgesOf` in
+  `planModel.ts`: "1 needs you" = problems only a person can move plus decisions asked of the owner, solid amber
+  outline; "4 to confirm" = drafts, dashed outline; the decision counts are the hover text and the room button's name),
+  and **one** block of its view (`restBlockOf`: the most visual, progress > tally > figure > steps > bars > swatches >
+  images > checklist > cards with pictures; a tally only when a group has something designed), drawn in the `room`
+  density of `blocks/`: a scope track with "9 of ~274 min built", act tiles with "built/designed", a big number, a loop
+  of stations, a route as one bar with "N of M built", a mini column chart, a colour strip, thumbnails, a meter with
+  "N of M ready", portraits). The old decision segbar, the problem keynote in the room head and the key strip
+  (2026-12-18) were dropped: unreadable at that size and they said nothing the words do not. Text, facts and chips never draw at rest; a room with
   nothing drawable shows its decisions' marks (and "Claude Code has not drawn this room yet" when it has no view).
   Nothing is cut mid-word: what does not fit is dropped to the hover text and the screen reader. Settled rooms get
   heavy walls; the open room gets navy walls and its door drawn into the hall.
+- **Scope blocks** (`blocks/ProgressBlock.tsx`, `TallyBlock.tsx`, pure `scopeWords.ts`, `floorplan-scope.css`).
+  `progress { unit, built, designed?, estimate, estimateMax?, firm?, label? }` is one track on one scale: built solid,
+  designed-but-unbuilt hatched (`designed` includes `built`), the estimated rest outlined, an `estimateMax` range
+  dotted, and a dashed end unless `firm` (the words say "~274" / "~250-300" / "274"); past the estimate it says the
+  scope grew. `tally { unit?, items: [{ label, designed, built, state?, note?, entries? }] }` is a tile per group
+  (quests per act) with a cell per designed thing, built solid; a group with `designed: 0` is not drawn. Room: up to
+  five tiles ("+N" beyond) and the total; hall: a grid of cards with the note and each entry by state. The contract
+  refuses `built > designed` in both.
 - **The hall** (`hall/`): a slim one-line header (live, readiness as a meter, the countdown to `meta.launchAt` with
   `meta.milestones`; no game title, the app's top bar names the game; engine, phase, genre and pitch are its hover
   text). The drawn plan also drops the Cockpit's title + "where it stands" strip: `FloorPlan`'s `intro` prop heads only
