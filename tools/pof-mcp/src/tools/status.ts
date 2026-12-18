@@ -34,7 +34,7 @@ export const ACK_STATES = ['applied', 'failed'] as const;
 /** The eight areas of `DEFAULT_DIMENSIONS` (`@pof-std/contracts` `dimensions.ts`), in display order. */
 export const AREA_IDS = ['vision', 'play', 'story', 'systems', 'look', 'tech', 'ship', 'rights'] as const;
 /** The block types of `ViewBlockSchema` (`@pof-std/contracts` `status.ts`) and the limits per view. */
-export const VIEW_BLOCK_TYPES = ['figure', 'text', 'facts', 'chips', 'steps', 'checklist', 'images', 'cards', 'bars', 'swatches', 'progress', 'tally'] as const;
+export const VIEW_BLOCK_TYPES = ['figure', 'text', 'facts', 'chips', 'steps', 'checklist', 'images', 'cards', 'bars', 'swatches', 'progress', 'tally', 'trend', 'asks'] as const;
 export const VIEW_ROOM_MAX = 3;
 export const VIEW_HALL_MAX = 12;
 
@@ -283,13 +283,21 @@ Point them to the Floor Plan to confirm, change, lock or answer. Their clicks re
 ## Views: what the rooms and the hall show
 The Floor Plan draws each area as a room, and the centre hall shows the open room or decision. You fill them with typed blocks: \`{ op: "setView", target, room?, hall? }\`. \`target\` is an area id or a decision id. A room holds at most ${VIEW_ROOM_MAX} blocks and the hall at most ${VIEW_HALL_MAX}. A decision target has a hall only. Each write replaces the whole view; \`clear: true\` deletes it.
 
-**A room at rest draws ONE block**, the most visual you wrote: \`progress\`, then \`tally\`, \`figure\`, \`steps\`, \`bars\`, \`swatches\`, \`images\`, \`checklist\` (as a meter), \`cards\` with pictures. \`text\`, \`facts\` and \`chips\` never draw in a room. So write each room as **one visual block** and put the detail in the **hall**: an open room shows its other blocks, then the hall's (a hall block of the same kind replaces the room's).
+**A room at rest draws ONE block**, the most visual you wrote: \`progress\`, then \`tally\`, \`trend\`, \`figure\`, \`steps\`, \`bars\`, \`swatches\`, \`images\`, \`checklist\` (as a meter), \`cards\` with pictures. \`text\`, \`facts\`, \`chips\` and \`asks\` never draw in a room. So write each room as **one visual block** and put the detail in the **hall**: an open room shows its other blocks, then the hall's (a hall block of the same kind replaces the room's).
+
+**Never restate what Poof derives**: per room, decisions by state, open problems (age, who moves), evidence freshness and the last 14 days of changes; on ship, the timeline from \`meta.milestones\` + \`launchAt\`.
+
+**Ask, never invent.** Every number comes from a file, a count or a check. What you cannot estimate or fill goes in the hall's \`asks\`: each question with what its answer \`unlocks\` and the \`dimension\` it lands on.
 
 During onboarding, write a room and a hall for every one of the eight areas, from this game's own facts:
-- **tech**: room: a \`checklist\` of what a production-ready project on the actual engine still needs (\`source: "Godot knowledge"\`), each line with its \`evidence\` and the \`problem\` id it waits on; hall: the engine version as a \`figure\`, the checklist, build \`facts\`.
-- **look**: room: real \`images\` from imported assets; hall: providers and tools as \`cards\`, the palette.
-- **story**: room: a \`tally\` of quests per act; hall: the tally with quest \`entries\`, the \`steps\` spine. **play**: the core loop as a \`steps\` cycle. **ship**: the milestones as a spine.
-- **rights**: room: a \`figure\`; hall: provenance and licence \`facts\`. **vision**: room: a \`progress\` of play toward the estimated whole. **systems**: room: its key \`figure\`.
+- **vision**: a \`progress\` of playtime toward the estimated whole, with \`parts\` per act; when the estimate moves, keep the old one as \`was\` + \`wasOn\`.
+- **play**: the core loop as a \`steps\` cycle; hall: a \`tally\` of playtest coverage (\`verb: "playtested"\`).
+- **story**: a \`tally\` of quests per act, one item per act with something designed (named is not designed), its \`estimate\` when known, entries with a \`note\`; hall: the tally, the story spine, drill detail.
+- **systems**: a \`checklist\` of systems, each line's \`evidence\` its tests or its last regression.
+- **look**: the palette as \`swatches\` early; once production starts, a \`progress\` of assets or voice recorded (\`verb: "recorded"\`); hall: real \`images\`, providers and tools as \`cards\`.
+- **tech**: a \`trend\` of frame time against the budget (\`target\`) once dated runs exist, else a \`checklist\` of what a production-ready project on the actual engine still needs (\`source: "Godot knowledge"\`), each line with its \`evidence\` and the \`problem\` id it waits on; hall: the engine as a \`figure\`.
+- **ship**: Poof draws the milestones, so keep \`meta.milestones\` and \`launchAt\` current (below); a \`steps\` spine only while nothing is dated; hall: a \`trend\` of open problems, the store's \`checklist\`.
+- **rights**: a \`trend\` of provenance coverage, or the rights \`checklist\`; hall: provenance and licence \`facts\`.
 Write a hall for a decision that deserves its own page: \`story.cast\` as \`cards\` with portraits and \`state: "missing"\` slots.
 
 The blocks, one example each:
@@ -303,14 +311,16 @@ The blocks, one example each:
 - \`{ type: "cards", items: [{ name, role?, image?, tag?, lines?, state? }] }\`
 - \`{ type: "bars", unit?, items: [{ label, value, highlight? }] }\`
 - \`{ type: "swatches", items: [{ name: "Ink", color: "#1d1b2e", rule? }] }\`
-- \`{ type: "progress", unit: "min", built: 9, designed?: 60, estimate: 274, estimateMax?, firm? }\` (designed includes built; "~" unless \`firm\`)
-- \`{ type: "tally", unit?: "quests", items: [{ label: "Act 1", designed: 3, built: 1, note?, entries?: [{ label, state? }] }] }\` (\`designed: 0\` is not drawn)
+- \`{ type: "progress", unit: "min", verb?, built: 9, designed?: 24, estimate: 274, estimateMax?, firm?, parts?: [{ label: "Act 1", built: 5, designed?: 5, estimate: 55 }], was?: 240, wasOn?: "2026-11-02" }\` (designed includes built; "~" unless \`firm\`)
+- \`{ type: "tally", unit?: "quests", verb?, items: [{ label: "Act 1", designed: 3, built: 1, estimate?: 9, note?, entries?: [{ label, state?, note? }] }] }\` (\`designed: 0\` is not drawn)
+- \`{ type: "trend", unit: "ms", better: "down", target?: 16.6, points: [{ at: "2026-12-01", value: 14.2, fail? }] }\` (2 to 90 points; Poof reads the newest value, its age, the target gap and the direction from them: write no verdict)
+- \`{ type: "asks", items: [{ question: "How many quests should Act 2 hold?", unlocks: "the Act 2 estimate", dimension?: "story.quests" }] }\` (1 to 6)
 Item \`state\`: done, partial, todo, failing, decided, missing, info. Every block takes an optional \`title\`.
 Captions count only \`done\` (partial is named beside it); a bars room never shows a sum.
 
-Be honest. Tag an image \`"in game"\` only when it is in the build, otherwise \`"art target"\`. A real gap is \`state: "missing"\`, shown as a gap. Never invent a number: a figure or bar comes from a file, a count or a check. An \`{ asset }\` must be an imported asset id; a \`{ path }\` is relative to the game folder (.png .jpg .webp .gif).
+Be honest. Tag an image \`"in game"\` only when it is in the build, otherwise \`"art target"\`. A real gap is \`state: "missing"\`, shown as a gap. An \`{ asset }\` must be an imported asset id; a \`{ path }\` is relative to the game folder (.png .jpg .webp .gif).
 
-For the countdown in the hall, set \`{ op: "setMeta", launchAt, launchLabel: "Steam Next Fest", milestones: [{ label, date: "YYYY-MM-DD", done? }] }\` (1 to 8 milestones).
+For the countdown and the ship timeline, set \`{ op: "setMeta", launchAt, launchLabel: "Steam Next Fest", milestones: [{ label, date: "YYYY-MM-DD", done? }] }\` (1 to 8 milestones).
 
 ## Rules
 - Errors from a write come back word for word. Fix the call; do not retry it unchanged. A locked decision refuses every action but \`evidence\` (409).

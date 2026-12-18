@@ -101,6 +101,24 @@ when that room is open) or a dimension id (the hall when that decision is open, 
   (alone) deletes it; clearing nothing is a no-op success.
 - Blocks are validated by the contract (`ViewBlockSchema`): a refusal carries the zod path and message word for word
   (`room.0.value: Too big: ...`, `hall.0.items.0.color: must be #rrggbb`).
+- The block vocabulary: `figure`, `text`, `facts`, `chips`, `steps` (cycle or spine), `checklist`, `images`, `cards`,
+  `bars`, `swatches`, and the scope and measure blocks:
+  - `progress { unit, built, designed?, estimate, estimateMax?, firm?, verb?, parts?, was?, wasOn? }`: how far toward a
+    whole. `verb` names the solid part when it is not "built" ("recorded", "playtested"). `parts` (1..12, play order)
+    splits the same scope per act or world, each `{ label, built, designed?, estimate }`. `was` + `wasOn` (a
+    `YYYY-MM-DD`) keep the previous estimate, so the page shows the scope's drift. `built <= designed` is refused
+    otherwise, in the block and in every part.
+  - `tally { unit?, verb?, items }`: designed vs built per group (up to 24 items), each item with an optional
+    `estimate` (how many the group should hold in the end) and up to 16 `entries`, each with a one-line `note`.
+  - `trend { unit, label?, better: up|down, target?, points }` (new 2026-12-18): a measured value over time, 2..90
+    points `{ at: YYYY-MM-DD, value, fail? }`. Poof computes the newest value, its age, the distance to `target` and
+    the direction over the series (`blocks/trendModel.ts`); the agent writes points, never a verdict.
+  - `asks { items }` (new 2026-12-18): 1..6 `{ question (<= 160), unlocks (<= 120), dimension? }`, what the agent needs
+    from the owner to estimate or fill the room, each saying what its answer unlocks; `dimension` links the decision the
+    answer lands on. Drawn only in an open room's side column, never in a room at rest.
+- The agent never restates what Poof derives (below, "What Poof derives"): decision counts, problem lists, evidence
+  age, recent changes, the ship timeline. The guide tells it to write `asks` for what it cannot estimate instead of
+  inventing a number.
 - Images are `{ asset: <id> }` (an id in `gs_assets` for this game; unknown ids are refused, all named) or
   `{ path: <relative> }` (the contract allows only a relative .png/.jpg/.webp/.gif path with no `..`). Poof serves
   both through the image route below. A `{ path }` is not checked for existence at write time; the route 404s.
@@ -236,12 +254,12 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
   A room at rest is a tile: its name, what waits on the owner **in words**, only when non-zero (`badgesOf` in
   `planModel.ts`: "1 needs you" = problems only a person can move plus decisions asked of the owner, solid amber
   outline; "4 to confirm" = drafts, dashed outline; the decision counts are the hover text and the room button's name),
-  and **one** block of its view (`restBlockOf`: the most visual, progress > tally > figure > steps > bars > swatches >
+  and **one** block of its view (`restBlockOf`: the most visual, progress > tally > trend > figure > steps > bars > swatches >
   images > checklist > cards with pictures; a tally only when a group has something designed), drawn in the `room`
   density of `blocks/`: a scope track with "9 of ~274 min built", act tiles with "built/designed", a big number, a loop
   of stations, a route as one bar with "N of M built", a mini column chart, a colour strip, thumbnails, a meter with
   "N of M ready", portraits). The old decision segbar, the problem keynote in the room head and the key strip
-  (2026-12-18) were dropped: unreadable at that size and they said nothing the words do not. Text, facts and chips never draw at rest; a room with
+  (2026-12-18) were dropped: unreadable at that size and they said nothing the words do not. Text, facts, chips and asks never draw at rest; a room with
   nothing drawable shows its decisions' marks (and "Claude Code has not drawn this room yet" when it has no view).
   Nothing is cut mid-word: what does not fit is dropped to the hover text and the screen reader. Settled rooms get
   heavy walls; the open room gets navy walls and its door drawn into the hall.
@@ -252,7 +270,23 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
   scope grew. `tally { unit?, items: [{ label, designed, built, state?, note?, entries? }] }` is a tile per group
   (quests per act) with a cell per designed thing, built solid; a group with `designed: 0` is not drawn. Room: up to
   five tiles ("+N" beyond) and the total; hall: a grid of cards with the note and each entry by state. The contract
-  refuses `built > designed` in both.
+  refuses `built > designed` in both. The 2026-12-18 fields: a progress's `parts` give the track a segment per part
+  sized by its estimate (the hall lists them as rows), `was` + `wasOn` show the drift ("was ~240"), `verb` renames the
+  solid part; a tally item's `estimate` reads "5 designed of ~9", and an entry's `note` is its one detail line.
+- **Trend and asks** (`blocks/TrendBlock.tsx` over the pure `blocks/trendModel.ts`, `blocks/AsksBlock.tsx`). A trend
+  is a line over its dated points with the `target` as a rule; `readTrend` derives the newest value, its age against
+  `asOf` (stale past `STALE_DAYS`), whether it meets the target in the `better` direction, and the direction over the
+  series (mean of the last third vs the first). An `asks` block leads an open room's side column: each question with
+  what it unlocks, and, when it names a decision, that decision's state and a button that opens it to answer in place.
+- **What Poof derives** (`pulseModel.ts`, no clock: every age is against `asOf`; the agent never writes these). An
+  open room's **pulse band** (`hall/PulseBand.tsx`, four cells across the top of the hall): Decisions (settled /
+  drafted / open as a meter and in words), Problems (how many open and blocked, the oldest's age, how many need the
+  owner), Evidence (checks passing, failing ones, the newest one's age; "stale" past `STALE_DAYS` = 14, never shown as
+  current; "none measured yet" when nothing was), Changes (one column per day over `PULSE_DAYS` = 14 from the area's
+  history lines and its `view-set` lines, the total, the newest in words). The **Ship room's milestone line**
+  (`timelineOf`, `blocks/MilestoneLine.tsx`): `meta.milestones` from the first milestone (or onboarding) to
+  `meta.launchAt`, today's place, the next one, and a past-date milestone not done said as late in words. It leads
+  over any block the agent wrote for Ship, so the agent keeps `meta.milestones` + `launchAt` current instead.
 - **The hall** (`hall/`): a slim one-line header (live, readiness as a meter, the countdown to `meta.launchAt` with
   `meta.milestones`; no game title, the app's top bar names the game; engine, phase, genre and pitch are its hover
   text). The drawn plan also drops the Cockpit's title + "where it stands" strip: `FloorPlan`'s `intro` prop heads only
@@ -277,5 +311,20 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
   one draft at a time with the queue beside it; Enter confirms and steps on, arrows step, Escape closes. Escape steps
   back one level everywhere.
 - **For the agent:** the guide's views section says a room draws ONE block at rest (write it as one visual block) and
-  the detail belongs in the hall. `VIEW_ROOM_MAX` stays 3, so views written before stay valid.
+  the detail belongs in the hall. `VIEW_ROOM_MAX` stays 3, so views written before stay valid. Since 2026-12-18 it
+  also carries a content model per area (vision: a playtime `progress` with `parts` per act and `was` when the
+  estimate moved; play: the loop cycle and a playtest tally; story: quests per act as a `tally`; systems: a checklist
+  with tests as evidence; look: palette swatches, then a recorded-assets progress; tech: a frame-time `trend` once
+  dated runs exist, else the production checklist; ship: Poof's own timeline from `meta.milestones`, a store
+  checklist; rights: a provenance trend or the rights checklist), the rule "never restate what Poof derives", and
+  "ask, never invent": an `asks` block in each hall for what the agent cannot estimate.
 - Every click still posts to `/status/actions` with the page's gate token, and lands in the inbox as before.
+- **Development only: two query flags** on `/layout?v=cockpit` (`useDevStatus.ts`; the modules live in
+  `floorplan/dev/` and are reached by one dynamic import of `dev/devStatus.ts`, only when
+  `process.env.NODE_ENV !== 'production'`, so a production build never imports them). `?fixture=deep` draws the plan
+  from a **synthetic** projection of the game about eight months in (`dev/deepFixture.ts` over
+  `deep-projection.json`): clicks are off and a note says every number is invented. `?views=preview` draws the live
+  status with the views the game's agent WOULD write under the current guide (`dev/previewViews.ts`
+  `PREVIEW_VIEWS` + `withPreviewViews`, built from RTAI's real facts, unknowns as `asks`) laid over the live ones in
+  the page only: nothing is stored. `src/__tests__/components/floorplan/preview-views.test.ts` holds every preview
+  view to `StatusViewSchema`.

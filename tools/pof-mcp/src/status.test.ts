@@ -304,8 +304,13 @@ test('the guide covers (a)-(j) and the views, stays under ~1500 words and names 
   // 900 before the views section (2026-12-17). The section is ~890 whitespace-separated tokens, most of them the
   // block catalogue's one-line examples (each brace and field counts), so the bound moved to 1500; 1530 on 2026-12-18
   // for the one-line caption rule (meters count only done, a bars room never shows a sum); 1750 on 2026-12-18 for
-  // (a0), a game that does not exist yet (~170 tokens), and the batch + Decision Studio lines in (h).
-  assert.ok(words <= 1750, `the guide is ${words} words`);
+  // (a0), a game that does not exist yet (~170 tokens), and the batch + Decision Studio lines in (h); 2000 on
+  // 2026-12-18 for the trend and asks blocks, the progress/tally fields, the per-area content model and the
+  // derive/ask rules (~245 tokens, most of them the two new one-line examples).
+  assert.ok(words <= 2000, `the guide is ${words} words`);
+  for (const t of ['parts?:', 'wasOn', 'estimate?:', 'unlocks', 'verb: "playtested"', 'Never restate what Poof derives', 'Ask, never invent']) {
+    assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
+  }
   assert.ok(STATUS_GUIDE.includes('## (a0) A game that does not exist yet'), 'the new-game section is missing');
   for (const t of ['web-action', 'decision-story', 'npm run play', 'pof_decide_open', '/decide?g=']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   assert.doesNotMatch(STATUS_GUIDE, /gtai|rivet|uprising/i, 'the guide must stay game-agnostic');
