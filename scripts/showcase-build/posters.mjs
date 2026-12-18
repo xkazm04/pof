@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Three professional poster variants per showcase game, drawn by codex-draw with frames of the RUNNING game as references,
- * so the posters sell what the game really is: node scripts/showcase-build/posters.mjs  -> poof-showcase/posters/queue.json
- * then: node scripts/showcase-concepts/codex-draw.mjs --queue <that> --out C:/Users/kazda/kiro/poof-showcase/posters --workers 3
+ * Three game-case cover variants per showcase game, drawn by codex-draw with frames of the RUNNING game as references,
+ * so the posters sell what the game really is: node scripts/showcase-build/posters.mjs  -> poof-showcase/covers/queue.json
+ * then: node scripts/showcase-concepts/codex-draw.mjs --queue <that> --out C:/Users/kazda/kiro/poof-showcase/covers --workers 4
  */
 import fs from 'node:fs';
 import { LANES } from './lanes.mjs';
@@ -20,19 +20,21 @@ const HERO = {
   'crpg-fallout': ['The Town We Tow', 'Every bullet hole comes home.', 'armoured trailers lived in by survivors, with laundry, plants and solar panels, parked as a barricade on a cracked desert highway under a collapsed overpass, raiders behind wrecked cars at sunset'],
   'battle-chess': ['A Murder in Four Takes', 'Direct both armies. Make every death magnificent.', 'a 1920s silent-film stage where costumed actors stand on a giant chessboard: a bishop with a dagger over a fallen prince, a widowed queen in black lace, arc lamps and a hand-cranked camera'],
 };
+// Round 2 (owner, 2026-12-18): game-case covers, not movie posters, and no tagline.
 const VARIANTS = [
-  ['key', 'Cinematic key art in the style of a major studio release campaign: the dramatic hero moment, rich real-time-game rendering quality, strong lighting and depth, characters and machines exactly as in the reference frames'],
-  ['painted', 'A painted collector-edition poster: masterful hand-painted illustration, classic box-art composition, rich texture and drama, faithful to the designs in the reference frames'],
-  ['graphic', 'A bold modern graphic-design poster: a strong silhouette or symbol from the game, limited palette taken from the game, confident typography, striking negative space, like a premium festival or art-print release'],
+  ['hero', 'Classic boxed-game cover art: the protagonist (or the hero vehicle or machine) large in the foreground in a confident action stance, the world of the game behind, the title logo large across the upper third, composed to sell on a shop shelf'],
+  ['ensemble', 'Ensemble boxed-game cover art: the cast, key enemies and machines of the game arranged in a layered, dynamic collage around a central figure, as on classic RPG and action game covers, the title logo bold at the top'],
+  ['collector', "Collector's edition cover: a dark premium cover with one iconic object or emblem from the game rendered as embossed metal, enamel or carved material, lit dramatically, the title logo in a refined treatment, much negative space"],
 ];
-const out = `${root}/posters`;
+const out = `${root}/covers`;
 fs.mkdirSync(out, { recursive: true });
 const q = [];
 for (const l of LANES) {
   const [title, tagline, scene] = HERO[l.id];
   const refs = [`${root}/report/img/${l.id}-a1.jpg`, `${root}/report/img/${l.id}-a3.jpg`].filter((f) => fs.existsSync(f));
   for (const [v, style] of VARIANTS) {
-    q.push({ name: `${l.id}--${v}`, aspect: 'portrait', refs, prompt: `A professional poster for the video game "${title}". ${style}. Scene: ${scene}. The attached images are frames from the real game: keep its characters, vehicles, architecture, colours and mood recognisable. Lettering: the title "${title}" as a crafted game logo, and the tagline "${tagline}" in small type. Write only those words, spelled exactly; no other text, no studio logos, no age ratings, no platform badges, no credits block. Original work: no existing franchise, character or brand.` });
+    void tagline; // covers carry the title only
+    q.push({ name: `${l.id}--${v}`, aspect: 'portrait', refs, prompt: `The front cover of a boxed video game, the printed artwork of a game case (the whole image is the flat cover artwork, edge to edge, no case, no hands, no mockup). ${style}. The game: ${scene}. The attached images are frames from the real game: keep its characters, vehicles, architecture, colours and mood recognisable, as cover art painted by a top game-box illustrator. Lettering: ONLY the title "${title}" as a crafted game logo, spelled exactly. No tagline, no subtitle, no other words, no studio or platform logos, no age rating, no barcode, no credits.` });
   }
 }
 fs.writeFileSync(`${out}/queue.json`, JSON.stringify(q, null, 1));

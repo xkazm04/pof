@@ -11,7 +11,7 @@ const genre = { 'mm-dnd-rpg': 'D&D party RPG', 'decision-hero-story': 'Decision 
 const req = (await import('node:module')).createRequire('C:/Users/kazda/kiro/pof/package.json'); const sharp = req('sharp');
 const games = []; for (const l of LANES) { const j = J.games[l.id] || {}; await sharp(`${root}/games/${l.id}/TARGET.png`).resize(1600, 900, { fit: 'cover' }).jpeg({ quality: 85 }).toFile(`${out}/img/${l.id}-target.jpg`); const posters = [];
   fs.mkdirSync(`${out}/posters`, { recursive: true });
-  for (const v of ['key', 'painted', 'graphic']) { const src = `${root}/posters/${l.id}--${v}.png`; if (!fs.existsSync(src)) continue; const n = `${l.id}--${v}`; await sharp(src).jpeg({ quality: 88 }).toFile(`${out}/posters/${n}.jpg`); await sharp(src).resize(420).jpeg({ quality: 82 }).toFile(`${out}/posters/${n}-s.jpg`); posters.push(n); }
+  for (const v of ['hero', 'ensemble', 'collector']) { const src = `${root}/covers/${l.id}--${v}.png`; if (!fs.existsSync(src)) continue; const n = `${l.id}--${v}`; await sharp(src).jpeg({ quality: 88 }).toFile(`${out}/posters/${n}.jpg`); await sharp(src).resize(420).jpeg({ quality: 82 }).toFile(`${out}/posters/${n}-s.jpg`); posters.push(n); }
   games.push({ ...l, posters, genre: genre[l.id], r: read(`${root}/run/night1/${l.id}/REPORT.json`) || read(`${root}/run/${l.id}/REPORT.json`, {}), d: read(`${out}/data/${l.id}.json`, {}), j }); }
 games.sort((a, b) => (a.j.rank ?? 99) - (b.j.rank ?? 99)); const li = (a) => (a || []).map((x) => `<li>${esc(x)}</li>`).join('');
 const card = (g) => `<section id="${g.id}" data-id="${g.id}"><header><h2>${esc(g.r.title)} <small>${esc(g.genre)}</small></h2><a class="play" href="/play/${g.id}/" target="_blank" rel="noopener">Play</a></header><p class="verdict">${esc(g.j.verdict)}</p>
