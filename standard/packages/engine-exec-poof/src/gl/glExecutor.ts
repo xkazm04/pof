@@ -11,11 +11,11 @@
 import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch,
 } from '@pof-std/engine-render3d';
+import { INSTANCE_BYTES, instanceCapacityFor, mul, packInstances, planDraw } from '../drawGroups.ts';
+import { createResourceLedger } from '../resourceLedger.ts';
 import { FRAGMENT_SHADER, LOC, VERTEX_SHADER } from './shaders.ts';
 
 const FEATURES = ['opaque-triangles', 'flat-color', 'instanced', 'no-transparency'];
-/** Per instance: model matrix (16 f32), entity id (u32), colour (4 u8). */
-const INSTANCE_BYTES = 72;
 /** Bytes per pixel of the three attachments: RGBA8 + RG32UI + DEPTH_COMPONENT24 (stored as 4). */
 const TARGET_BYTES_PER_PIXEL = 4 + 8 + 4;
 /** float bits of 1.0: the cleared depth. */
@@ -39,7 +39,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
   let height = 1;
   const meshes = new Map<number, GlMesh>();
   const materials = new Map<number, [number, number, number, number]>();
-  let resourceSeq = 0;
+  const ledger = createResourceLedger();
   let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0 };
   const viewProj = new Float32Array(16);
 
@@ -116,7 +116,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
 
   function ensureInstances(g: WebGL2RenderingContext, n: number): void {
     if (n <= instanceCapacity && instanceBuffer) return;
-    const cap = Math.max(64, 1 << Math.ceil(Math.log2(Math.max(n, 1))));
+    const cap = instanceCapacityFor(n);
     staging = new ArrayBuffer(cap * INSTANCE_BYTES);
     if (!instanceBuffer) {
       const b = g.createBuffer();
@@ -168,20 +168,6 @@ export function createGlExecutor(world: RenderWorld): Executor {
     g.vertexAttribPointer(LOC.color, 4, g.UNSIGNED_BYTE, true, INSTANCE_BYTES, base + 68);
   }
 
-  /** The rows to draw: exactly the live handles of the locked list, or every live instance. */
-  function rowsOf(f: FrameRequest): number[] {
-    const v = world.view();
-    if (!f.draw) return Array.from({ length: v.count }, (_, r) => r);
-    const rowOf = new Map<number, number>();
-    for (let r = 0; r < v.count; r++) rowOf.set(v.handles[r], r);
-    const rows: number[] = [];
-    for (const h of f.draw.handles) {
-      const r = rowOf.get(h);
-      if (r !== undefined) rows.push(r);
-    }
-    return rows;
-  }
-
   /** Draws the frame into the offscreen target. */
   function draw(g: WebGL2RenderingContext, f: FrameRequest): void {
     const w = f.viewport.width > 0 ? f.viewport.width : width;
@@ -191,48 +177,14 @@ export function createGlExecutor(world: RenderWorld): Executor {
       if (status !== g.FRAMEBUFFER_COMPLETE) throw new Error(`offscreen framebuffer incomplete at ${w}x${h}: 0x${status.toString(16)}`);
     }
 
-    // Group the drawable rows by (mesh, material); count the ones whose resources are absent.
+    // Group the drawable rows by (mesh, material), fill the staging copy and upload it once.
     const v = world.view();
-    const groups = new Map<GlMesh, Map<number, number[]>>();
-    let skipped = 0;
-    let total = 0;
-    for (const r of rowsOf(f)) {
-      const mesh = meshes.get(v.meshes[r]);
-      if (!mesh || !materials.has(v.materials[r])) {
-        skipped++;
-        continue;
-      }
-      let byMat = groups.get(mesh);
-      if (!byMat) groups.set(mesh, (byMat = new Map()));
-      const list = byMat.get(v.materials[r]);
-      if (list) list.push(r);
-      else byMat.set(v.materials[r], [r]);
-      total++;
-    }
-
-    // Fill the staging copy group by group and upload it once.
-    ensureInstances(g, total);
-    const f32 = new Float32Array(staging);
-    const u32 = new Uint32Array(staging);
-    const u8 = new Uint8Array(staging);
-    const calls: { mesh: GlMesh; first: number; count: number }[] = [];
-    let at = 0;
-    for (const [mesh, byMat] of groups) {
-      for (const [mat, rows] of byMat) {
-        const rgba = materials.get(mat)!;
-        calls.push({ mesh, first: at, count: rows.length });
-        for (const r of rows) {
-          const o = at * (INSTANCE_BYTES / 4);
-          f32.set(v.transforms.subarray(r * 16, r * 16 + 16), o);
-          u32[o + 16] = v.entityIds[r];
-          u8.set(rgba, (o + 17) * 4);
-          at++;
-        }
-      }
-    }
-    if (total > 0) {
+    const plan = planDraw(v, f, (id) => meshes.get(id), (id) => materials.get(id));
+    ensureInstances(g, plan.instances);
+    const bytes = packInstances(v, plan, staging);
+    if (bytes > 0) {
       g.bindBuffer(g.ARRAY_BUFFER, instanceBuffer!);
-      g.bufferSubData(g.ARRAY_BUFFER, 0, u8, 0, total * INSTANCE_BYTES);
+      g.bufferSubData(g.ARRAY_BUFFER, 0, new Uint8Array(staging), 0, bytes);
     }
 
     mul(viewProj, f.projection, f.view);
@@ -253,14 +205,14 @@ export function createGlExecutor(world: RenderWorld): Executor {
     g.uniformMatrix4fv(viewProjLoc, false, viewProj);
 
     let triangles = 0;
-    for (const c of calls) {
+    for (const c of plan.groups) {
       g.bindVertexArray(c.mesh.vao);
       bindInstances(g, c.first);
-      g.drawElementsInstanced(g.TRIANGLES, c.mesh.indexCount, g.UNSIGNED_INT, 0, c.count);
-      triangles += (c.mesh.indexCount / 3) * c.count;
+      g.drawElementsInstanced(g.TRIANGLES, c.mesh.indexCount, g.UNSIGNED_INT, 0, c.rows.length);
+      triangles += (c.mesh.indexCount / 3) * c.rows.length;
     }
     g.bindVertexArray(null);
-    last = { drawCalls: calls.length, triangles, instances: total, skipped };
+    last = { drawCalls: plan.groups.length, triangles, instances: plan.instances, skipped: plan.skipped };
   }
 
   function readBack(g: WebGL2RenderingContext): Capture {
@@ -362,22 +314,13 @@ export function createGlExecutor(world: RenderWorld): Executor {
     },
 
     async applyResources(b: ResourceBatch) {
-      if (b.seq !== resourceSeq + 1) {
-        return { ok: false as const, reason: 'seq-gap' as const, detail: `expected seq ${resourceSeq + 1}, got ${b.seq}` };
-      }
+      // Seq and every release are checked before anything changes, so a refused batch changes nothing.
+      const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys() });
+      if (!checked.ok) return checked;
       const g = gl;
       if (!g) return { ok: false as const, reason: 'failed' as const, detail: 'init has not succeeded' };
-      // Validate every release against a shadow of the held ids first, so a refused batch changes nothing.
-      const shadow = { mesh: new Set(meshes.keys()), material: new Set(materials.keys()) };
-      for (const c of b.commands) {
-        if (c.op === 'createMesh') shadow.mesh.add(c.id);
-        else if (c.op === 'createMaterial') shadow.material.add(c.id);
-        else if (!shadow[c.kind].delete(c.id)) {
-          return { ok: false as const, reason: 'unknown-id' as const, detail: `release of ${c.kind} ${c.id}, which is not held` };
-        }
-      }
       if (g.isContextLost()) return { ok: false as const, reason: 'failed' as const, detail: 'the WebGL2 context is lost' };
-      for (const c of b.commands) {
+      for (const c of checked.commands) {
         if (c.op === 'createMesh') {
           const old = meshes.get(c.id);
           if (old) deleteMesh(g, old);
@@ -391,8 +334,8 @@ export function createGlExecutor(world: RenderWorld): Executor {
           materials.delete(c.id);
         }
       }
-      resourceSeq = b.seq;
-      return { ok: true as const, seq: resourceSeq };
+      ledger.commit(b);
+      return { ok: true as const, seq: ledger.seq() };
     },
 
     applyWorld: (b) => world.apply(b),
@@ -426,7 +369,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
         resourceBytes: { gpu: gpuBytes(), cpu: materials.size * 4 + staging.byteLength },
-        appliedRevision: world.revision(), appliedResourceSeq: resourceSeq,
+        appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(),
       };
     },
 
@@ -436,13 +379,4 @@ export function createGlExecutor(world: RenderWorld): Executor {
       last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0 };
     },
   };
-}
-
-/** out = a * b, column-major 4x4. */
-function mul(out: Float32Array, a: ArrayLike<number>, b: ArrayLike<number>): void {
-  for (let c = 0; c < 4; c++) {
-    for (let r = 0; r < 4; r++) {
-      out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
-    }
-  }
 }

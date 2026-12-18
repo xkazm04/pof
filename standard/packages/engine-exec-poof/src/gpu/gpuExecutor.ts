@@ -11,6 +11,8 @@
 import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch,
 } from '@pof-std/engine-render3d';
+import { INSTANCE_BYTES, instanceCapacityFor, mul, packInstances, planDraw } from '../drawGroups.ts';
+import { createResourceLedger } from '../resourceLedger.ts';
 import { LOC, WGSL } from './shaders.ts';
 import {
   BUFFER_USAGE, COLOR_FORMAT, DEPTH_FORMAT, ID_FORMAT, MAP_READ, TARGET_BYTES_PER_PIXEL, TEXTURE_USAGE,
@@ -18,8 +20,6 @@ import {
 } from './targets.ts';
 
 const FEATURES = ['opaque-triangles', 'flat-color', 'instanced', 'no-transparency'];
-/** Per instance: model matrix (16 f32), entity id (u32), colour (4 u8). */
-const INSTANCE_BYTES = 72;
 const UNIFORM_BYTES = 64;
 
 interface GpuMesh { vertex: GPUBuffer; index: GPUBuffer; indexCount: number; bytes: number }
@@ -68,7 +68,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
   let height = 1;
   const meshes = new Map<number, GpuMesh>();
   const materials = new Map<number, [number, number, number, number]>();
-  let resourceSeq = 0;
+  const ledger = createResourceLedger();
   let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0 };
   const viewProj = new Float32Array(16);
 
@@ -76,7 +76,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
 
   function ensureInstances(dev: GPUDevice, n: number): void {
     if (n <= instanceCapacity && instanceBuffer) return;
-    const cap = Math.max(64, 1 << Math.ceil(Math.log2(Math.max(n, 1))));
+    const cap = instanceCapacityFor(n);
     instanceBuffer?.destroy();
     instanceBuffer = dev.createBuffer({ label: 'poof instances', size: cap * INSTANCE_BYTES, usage: BUFFER_USAGE.VERTEX | BUFFER_USAGE.COPY_DST });
     staging = new ArrayBuffer(cap * INSTANCE_BYTES);
@@ -97,20 +97,6 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     m.index.destroy();
   }
 
-  /** The rows to draw: exactly the live handles of the locked list, or every live instance. */
-  function rowsOf(f: FrameRequest): number[] {
-    const v = world.view();
-    if (!f.draw) return Array.from({ length: v.count }, (_, r) => r);
-    const rowOf = new Map<number, number>();
-    for (let r = 0; r < v.count; r++) rowOf.set(v.handles[r], r);
-    const rows: number[] = [];
-    for (const h of f.draw.handles) {
-      const r = rowOf.get(h);
-      if (r !== undefined) rows.push(r);
-    }
-    return rows;
-  }
-
   /** Records the frame's colour pass into `encoder`, uploading its instances and view-projection first. */
   function draw(dev: GPUDevice, encoder: GPUCommandEncoder, f: FrameRequest): Targets {
     const w = f.viewport.width > 0 ? f.viewport.width : width;
@@ -121,46 +107,12 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     }
     const t = targets;
 
-    // Group the drawable rows by (mesh, material); count the ones whose resources are absent.
+    // Group the drawable rows by (mesh, material), fill the staging copy and upload it once.
     const v = world.view();
-    const groups = new Map<GpuMesh, Map<number, number[]>>();
-    let skipped = 0;
-    let total = 0;
-    for (const r of rowsOf(f)) {
-      const mesh = meshes.get(v.meshes[r]);
-      if (!mesh || !materials.has(v.materials[r])) {
-        skipped++;
-        continue;
-      }
-      let byMat = groups.get(mesh);
-      if (!byMat) groups.set(mesh, (byMat = new Map()));
-      const list = byMat.get(v.materials[r]);
-      if (list) list.push(r);
-      else byMat.set(v.materials[r], [r]);
-      total++;
-    }
-
-    // Fill the staging copy group by group and upload it once.
-    ensureInstances(dev, total);
-    const f32 = new Float32Array(staging);
-    const u32 = new Uint32Array(staging);
-    const u8 = new Uint8Array(staging);
-    const calls: { mesh: GpuMesh; first: number; count: number }[] = [];
-    let at = 0;
-    for (const [mesh, byMat] of groups) {
-      for (const [mat, rows] of byMat) {
-        const rgba = materials.get(mat)!;
-        calls.push({ mesh, first: at, count: rows.length });
-        for (const r of rows) {
-          const o = at * (INSTANCE_BYTES / 4);
-          f32.set(v.transforms.subarray(r * 16, r * 16 + 16), o);
-          u32[o + 16] = v.entityIds[r];
-          u8.set(rgba, (o + 17) * 4);
-          at++;
-        }
-      }
-    }
-    if (total > 0) dev.queue.writeBuffer(instanceBuffer!, 0, staging, 0, total * INSTANCE_BYTES);
+    const plan = planDraw(v, f, (id) => meshes.get(id), (id) => materials.get(id));
+    ensureInstances(dev, plan.instances);
+    const bytes = packInstances(v, plan, staging);
+    if (bytes > 0) dev.queue.writeBuffer(instanceBuffer!, 0, staging, 0, bytes);
     mul(viewProj, f.projection, f.view);
     dev.queue.writeBuffer(uniform!, 0, viewProj);
 
@@ -176,14 +128,14 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     pass.setBindGroup(0, bindGroup!);
     pass.setVertexBuffer(1, instanceBuffer!);
     let triangles = 0;
-    for (const c of calls) {
+    for (const c of plan.groups) {
       pass.setVertexBuffer(0, c.mesh.vertex);
       pass.setIndexBuffer(c.mesh.index, 'uint32');
-      pass.drawIndexed(c.mesh.indexCount, c.count, 0, 0, c.first);
-      triangles += (c.mesh.indexCount / 3) * c.count;
+      pass.drawIndexed(c.mesh.indexCount, c.rows.length, 0, 0, c.first);
+      triangles += (c.mesh.indexCount / 3) * c.rows.length;
     }
     pass.end();
-    last = { drawCalls: calls.length, triangles, instances: total, skipped };
+    last = { drawCalls: plan.groups.length, triangles, instances: plan.instances, skipped: plan.skipped };
     return t;
   }
 
@@ -287,22 +239,13 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     },
 
     async applyResources(b: ResourceBatch) {
-      if (b.seq !== resourceSeq + 1) {
-        return { ok: false as const, reason: 'seq-gap' as const, detail: `expected seq ${resourceSeq + 1}, got ${b.seq}` };
-      }
+      // Seq and every release are checked before anything changes, so a refused batch changes nothing.
+      const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys() });
+      if (!checked.ok) return checked;
       const dev = device;
       if (!dev) return { ok: false as const, reason: 'failed' as const, detail: 'init has not succeeded' };
-      // Validate every release against a shadow of the held ids first, so a refused batch changes nothing.
-      const shadow = { mesh: new Set(meshes.keys()), material: new Set(materials.keys()) };
-      for (const c of b.commands) {
-        if (c.op === 'createMesh') shadow.mesh.add(c.id);
-        else if (c.op === 'createMaterial') shadow.material.add(c.id);
-        else if (!shadow[c.kind].delete(c.id)) {
-          return { ok: false as const, reason: 'unknown-id' as const, detail: `release of ${c.kind} ${c.id}, which is not held` };
-        }
-      }
       if (lostMessage !== undefined) return { ok: false as const, reason: 'failed' as const, detail: lostDetail() };
-      for (const c of b.commands) {
+      for (const c of checked.commands) {
         if (c.op === 'createMesh') {
           const old = meshes.get(c.id);
           if (old) deleteMesh(old);
@@ -316,8 +259,8 @@ export function createGpuExecutor(world: RenderWorld): Executor {
           materials.delete(c.id);
         }
       }
-      resourceSeq = b.seq;
-      return { ok: true as const, seq: resourceSeq };
+      ledger.commit(b);
+      return { ok: true as const, seq: ledger.seq() };
     },
 
     applyWorld: (b) => world.apply(b),
@@ -377,7 +320,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
         resourceBytes: { gpu: gpuBytes(), cpu: materials.size * 4 + staging.byteLength },
-        appliedRevision: world.revision(), appliedResourceSeq: resourceSeq,
+        appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(),
       };
     },
 
@@ -386,13 +329,4 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0 };
     },
   };
-}
-
-/** out = a * b, column-major 4x4. */
-function mul(out: Float32Array, a: ArrayLike<number>, b: ArrayLike<number>): void {
-  for (let c = 0; c < 4; c++) {
-    for (let r = 0; r < 4; r++) {
-      out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
-    }
-  }
 }

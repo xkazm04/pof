@@ -229,8 +229,13 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     ex.render(s.frame);
     // Entity 101 was material 1's only instance, so its group (and draw call) goes too.
     expect(ex.stats()).toMatchObject({ drawCalls: 2, instances: 102, triangles: 204, skippedInstances: 1, appliedRevision: 2 });
+    // A list naming a strict subset draws only that subset (handles 2..11: 102, 104 without material, 103, 1000..1006);
+    // without a list the same world draws every live instance.
+    const subset = s.frame.draw!.handles.slice(1, 11);
+    ex.render({ ...s.frame, draw: { handles: subset, lods: new Uint8Array(subset.length) } });
+    expect(ex.stats()).toMatchObject({ drawCalls: 2, instances: 9, skippedInstances: 1 });
     ex.render({ ...s.frame, draw: undefined });
-    expect(ex.stats()).toMatchObject({ instances: 102, skippedInstances: 1 });
+    expect(ex.stats()).toMatchObject({ drawCalls: 2, instances: 102, skippedInstances: 1 });
     expect(ex.stats().resourceBytes.gpu).toBeGreaterThan(0);
     ex.destroy();
   });
