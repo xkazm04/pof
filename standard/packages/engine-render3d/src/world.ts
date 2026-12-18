@@ -43,39 +43,37 @@ export function createRenderWorld(capacity: number): RenderWorld {
   const refuse = (reason: ApplyRefusal['reason'], index: number) => ({ ok: false as const, refusal: { reason, index } });
 
   return {
+    /**
+     * Applies one batch atomically: the whole batch is validated first, and a refused batch changes nothing.
+     * Order inside a batch: 1. destroys, 2. creates, 3. transforms.
+     * Capacity is checked on the net count (live - destroys + creates <= capacity), so a batch may destroy and
+     * create in the same revision to make room. A transform may name a handle created in the same batch.
+     * A handle destroyed in a batch may not also be created ('duplicate-handle', create index) or transformed
+     * ('stale-handle', transform index) in it. A create naming handle 0 is 'stale-handle'.
+     * `index` in a refusal is the position within the entry's own section (create, transform or destroy).
+     */
     apply(b) {
       if (b.revision !== revision + 1) return refuse('revision-gap', 0);
       // Validate the whole batch against a shadow of the live set before writing anything.
       const live = new Set(rowOf.keys());
+      const destroyed = new Set<number>();
+      for (let i = 0; i < b.destroy.handles.length; i++) {
+        const h = b.destroy.handles[i];
+        if (!live.delete(h)) return refuse('stale-handle', i);
+        destroyed.add(h);
+      }
       const cr = b.create;
       for (let i = 0; i < cr.handles.length; i++) {
         const h = cr.handles[i];
         if (h === INVALID_HANDLE) return refuse('stale-handle', i);
-        if (live.has(h)) return refuse('duplicate-handle', i);
+        if (live.has(h) || destroyed.has(h)) return refuse('duplicate-handle', i);
         if (live.size >= capacity) return refuse('capacity', i);
         live.add(h);
       }
       for (let i = 0; i < b.transform.handles.length; i++) {
         if (!live.has(b.transform.handles[i])) return refuse('stale-handle', i);
       }
-      for (let i = 0; i < b.destroy.handles.length; i++) {
-        if (!live.delete(b.destroy.handles[i])) return refuse('stale-handle', i);
-      }
 
-      for (let i = 0; i < cr.handles.length; i++) {
-        const r = count++;
-        rowOf.set(cr.handles[i], r);
-        handles[r] = cr.handles[i];
-        entityIds[r] = cr.entityIds[i];
-        meshes[r] = cr.meshes[i];
-        materials[r] = cr.materials[i];
-        boundsRadii[r] = cr.boundsRadii[i];
-        transforms.set(cr.transforms.subarray(i * 16, i * 16 + 16), r * 16);
-      }
-      for (let i = 0; i < b.transform.handles.length; i++) {
-        const r = rowOf.get(b.transform.handles[i]) as number;
-        transforms.set(b.transform.transforms.subarray(i * 16, i * 16 + 16), r * 16);
-      }
       for (const h of b.destroy.handles) {
         const r = rowOf.get(h) as number;
         const last = --count;
@@ -90,6 +88,20 @@ export function createRenderWorld(capacity: number): RenderWorld {
           rowOf.set(moved, r);
         }
         rowOf.delete(h);
+      }
+      for (let i = 0; i < cr.handles.length; i++) {
+        const r = count++;
+        rowOf.set(cr.handles[i], r);
+        handles[r] = cr.handles[i];
+        entityIds[r] = cr.entityIds[i];
+        meshes[r] = cr.meshes[i];
+        materials[r] = cr.materials[i];
+        boundsRadii[r] = cr.boundsRadii[i];
+        transforms.set(cr.transforms.subarray(i * 16, i * 16 + 16), r * 16);
+      }
+      for (let i = 0; i < b.transform.handles.length; i++) {
+        const r = rowOf.get(b.transform.handles[i]) as number;
+        transforms.set(b.transform.transforms.subarray(i * 16, i * 16 + 16), r * 16);
       }
       revision = b.revision;
       return { ok: true as const, revision };

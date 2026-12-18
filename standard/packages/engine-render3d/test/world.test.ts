@@ -62,4 +62,40 @@ describe('render world', () => {
     b.destroy = { handles: Uint32Array.of(5) };
     expect(w.apply(b)).toEqual({ ok: false, refusal: { reason: 'stale-handle', index: 0 } });
   });
+
+  it('swaps at capacity: a batch may destroy one and create one', () => {
+    const w = createRenderWorld(2);
+    w.apply(create(1, [1, 2]));
+    const b = create(2, [3]);
+    b.destroy = { handles: Uint32Array.of(1) };
+    expect(w.apply(b)).toEqual({ ok: true, revision: 2 });
+    expect(w.view().count).toBe(2);
+    expect(live(w).sort()).toEqual([2, 3]);
+  });
+  it('lets a transform name a handle created in the same batch', () => {
+    const w = createRenderWorld(2);
+    const b = create(1, [4]);
+    b.transform = { handles: Uint32Array.of(4), transforms: new Float32Array(16).fill(7) };
+    expect(w.apply(b).ok).toBe(true);
+    expect(Array.from(w.view().transforms.subarray(0, 16))).toEqual(new Array(16).fill(7));
+  });
+  it('refuses a transform of a handle destroyed in the same batch and changes nothing', () => {
+    const w = createRenderWorld(2);
+    w.apply(create(1, [1]));
+    const b = emptyBatch(2);
+    b.destroy = { handles: Uint32Array.of(1) };
+    b.transform = { handles: Uint32Array.of(1), transforms: new Float32Array(16) };
+    expect(w.apply(b)).toEqual({ ok: false, refusal: { reason: 'stale-handle', index: 0 } });
+    expect(live(w)).toEqual([1]);
+    expect(w.revision()).toBe(1);
+  });
+  it('refuses a create of a handle destroyed in the same batch and changes nothing', () => {
+    const w = createRenderWorld(2);
+    w.apply(create(1, [1]));
+    const b = create(2, [1]);
+    b.destroy = { handles: Uint32Array.of(1) };
+    expect(w.apply(b)).toEqual({ ok: false, refusal: { reason: 'duplicate-handle', index: 0 } });
+    expect(live(w)).toEqual([1]);
+    expect(w.revision()).toBe(1);
+  });
 });
