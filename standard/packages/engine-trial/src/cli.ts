@@ -76,9 +76,9 @@ const base = partial ? 'phase1a-probe.partial' : 'phase1a-probe';
 const json = `${dir}${base}.json`;
 const md = `${dir}${base}.md`;
 writeFileSync(json, `${JSON.stringify(report, null, 2)}\n`);
-writeFileSync(md, toMarkdown(report));
+writeFileSync(md, toMarkdown(report, { partial }));
 const verdict = phaseCheck(report);
-process.stdout.write(`${toMarkdown(report)}\nwrote ${json}\nwrote ${md}\n`);
+process.stdout.write(`${toMarkdown(report, { partial })}\nwrote ${json}\nwrote ${md}\n`);
 if (partial) {
   process.stdout.write('a partial run (--only or --browsers): the phase check does not apply to it, and the committed evidence is unchanged\n');
 } else if (!verdict.pass) {

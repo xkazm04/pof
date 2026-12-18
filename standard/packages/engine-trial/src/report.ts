@@ -304,7 +304,7 @@ function checksTable(cells: readonly ProbeCell[]): string[] {
  * cell and why the phase is blocked; then the environment table. Environment results are findings: they only enter
  * the phase check to judge an 'unsupported' cell.
  */
-export function toMarkdown(r: ProbeReport): string {
+export function toMarkdown(r: ProbeReport, o: { partial?: boolean } = {}): string {
   const verdict = phaseCheck(r);
   const executors = ordered(r.cells.map((c) => c.executor), EXECUTOR_ORDER);
   const browsers = ordered(r.cells.map((c) => c.browser), BROWSER_ORDER);
@@ -315,7 +315,9 @@ export function toMarkdown(r: ProbeReport): string {
     `- at: ${r.at}`,
     `- commit: ${r.commit}`,
     `- machine: ${esc(r.machine.os)}; cpu ${esc(r.machine.cpu)}; gpu ${esc(r.machine.gpu)}`,
-    `- phase check: **${verdict.pass ? 'pass' : 'blocked'}** (${verdict.blocking.length} blocking of ${r.cells.length} cells, ${verdict.missing.length} required missing)`,
+    o.partial
+      ? `- phase check: **does not apply** (a partial run: --only or --browsers; ${verdict.blocking.length} blocking of ${r.cells.length} cells)`
+      : `- phase check: **${verdict.pass ? 'pass' : 'blocked'}** (${verdict.blocking.length} blocking of ${r.cells.length} cells, ${verdict.missing.length} required missing)`,
     '',
     `| browser | api | ${executors.join(' | ')} |`,
     `| --- | --- | ${executors.map(() => '---').join(' | ')} |`,
@@ -351,7 +353,7 @@ export function toMarkdown(r: ProbeReport): string {
       if (c.presentation?.status === 'fail') out.push(`  - presentation: ${esc(c.presentation.detail)}`);
     }
   }
-  if (!verdict.pass) {
+  if (!verdict.pass && !o.partial) {
     out.push('', '## Why the phase is blocked', '');
     for (const why of verdict.reasons) out.push(`- ${esc(why)}`);
     for (const m of verdict.missing) out.push(`- ${m.browser} / ${m.api} / ${m.executor}: required, missing from the report`);

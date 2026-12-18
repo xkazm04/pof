@@ -162,6 +162,9 @@ describe('toMarkdown', () => {
     expect(unmeasured).toContain('- WebGPU-only build: unmeasured (cargo failed)');
     expect(unmeasured).toContain('- sha256: unmeasured');
     expect(toMarkdown(report([cell({})]))).not.toContain('## wgpu kernel');
+    const partial = toMarkdown(r, { partial: true });
+    expect(partial).toMatch(/phase check: \*\*does not apply\*\* \(a partial run/);
+    expect(partial).not.toContain('## Why the phase is blocked');
   });
 });
 
