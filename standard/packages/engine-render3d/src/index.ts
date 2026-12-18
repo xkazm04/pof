@@ -6,3 +6,5 @@ export * from './resources.ts';
 export * from './frame.ts';
 export * from './executor.ts';
 export * from './probeScene.ts';
+export * from './drawPlan.ts';
+export * from './resourceLedger.ts';

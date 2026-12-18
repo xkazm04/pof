@@ -11,8 +11,8 @@
 import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch,
 } from '@pof-std/engine-render3d';
-import { INSTANCE_BYTES, instanceCapacityFor, mul, packInstances, planDraw } from '../drawGroups.ts';
-import { createResourceLedger } from '../resourceLedger.ts';
+import { createResourceLedger, planDraw } from '@pof-std/engine-render3d';
+import { INSTANCE_BYTES, instanceCapacityFor, mul, packInstances } from '../drawGroups.ts';
 import { FRAGMENT_SHADER, LOC, VERTEX_SHADER } from './shaders.ts';
 
 const FEATURES = ['opaque-triangles', 'flat-color', 'instanced', 'no-transparency'];

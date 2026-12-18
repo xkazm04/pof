@@ -11,8 +11,8 @@
 import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch,
 } from '@pof-std/engine-render3d';
-import { INSTANCE_BYTES, instanceCapacityFor, mul, packInstances, planDraw } from '../drawGroups.ts';
-import { createResourceLedger } from '../resourceLedger.ts';
+import { createResourceLedger, planDraw } from '@pof-std/engine-render3d';
+import { INSTANCE_BYTES, instanceCapacityFor, mul, packInstances } from '../drawGroups.ts';
 import { LOC, WGSL } from './shaders.ts';
 import {
   BUFFER_USAGE, COLOR_FORMAT, DEPTH_FORMAT, ID_FORMAT, MAP_READ, TARGET_BYTES_PER_PIXEL, TEXTURE_USAGE,
