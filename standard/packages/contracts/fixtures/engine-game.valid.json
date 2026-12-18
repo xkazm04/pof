@@ -1,0 +1,15 @@
+{
+  "format": "pof.engine-game/1",
+  "id": "castra-clausa",
+  "title": "Castra Clausa",
+  "version": "0.1.0",
+  "data": ["data/units.json", "data/skills.json", "data/battles/first-arena.json"],
+  "hooks": "src/hooks.ts",
+  "saves": { "stores": ["local", "host", "file"] },
+  "ai": {
+    "capabilities": [
+      { "id": "crowd-banter", "kind": "text", "modes": ["player"], "fallback": "authored", "purpose": "Arena crowd reacts to the last exchange", "maxOutputTokens": 120 }
+    ]
+  },
+  "playerProviders": { "crowd-banter": ["bridge", "key"] }
+}

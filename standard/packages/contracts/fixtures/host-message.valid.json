@@ -1,0 +1,15 @@
+[
+  { "pof": "pof.host/1", "type": "host.hello", "id": "m1", "gameId": "castra-clausa", "engineVersion": "0.1.0" },
+  { "pof": "pof.host/1", "type": "host.welcome", "id": "m1", "stores": ["host", "file"], "ai": true, "tier": "reduced" },
+  { "pof": "pof.host/1", "type": "game.ready", "id": "m2" },
+  { "pof": "pof.host/1", "type": "host.lifecycle", "id": "m3", "state": "hidden" },
+  { "pof": "pof.host/1", "type": "save.list", "id": "m4", "store": "host" },
+  { "pof": "pof.host/1", "type": "save.list.result", "id": "m4", "ok": true, "slots": [{ "slot": "auto-1", "v": 1, "at": "2026-12-18T12:00:00Z", "playMs": 64000 }] },
+  { "pof": "pof.host/1", "type": "save.get", "id": "m5", "store": "host", "slot": "auto-1" },
+  { "pof": "pof.host/1", "type": "save.get.result", "id": "m5", "ok": false, "reason": "not-found" },
+  { "pof": "pof.host/1", "type": "save.put", "id": "m6", "store": "file", "save": { "format": "pof.save/1", "v": 1, "gameId": "castra-clausa", "gameRev": "0.1.0", "slot": "manual-2", "at": "2026-12-18T12:00:00Z", "playMs": 1, "payload": null, "hash": "0000000000000000000000000000000000000000000000000000000000000000" } },
+  { "pof": "pof.host/1", "type": "save.done", "id": "m6", "ok": true },
+  { "pof": "pof.host/1", "type": "save.delete", "id": "m7", "store": "host", "slot": "manual-2" },
+  { "pof": "pof.host/1", "type": "save.done", "id": "m7", "ok": false, "reason": "not-declared", "detail": "the game declared no host store" },
+  { "pof": "pof.host/1", "type": "save.import", "id": "m8" }
+]

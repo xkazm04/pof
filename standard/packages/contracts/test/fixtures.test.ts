@@ -10,6 +10,10 @@ import {
   parseKnowhowProposal,
   parsePackageManifest,
   parseTranscript,
+  parseEngineGame,
+  parseSave,
+  parseHostMessage,
+  parseBridgeAiResponse,
   type ParseResult,
 } from '@pof-std/contracts';
 import { fixtureNames, loadFixture } from './loadFixture.ts';
@@ -34,6 +38,10 @@ const FAMILIES: Family[] = [
   { name: 'challenge', parse: parseChallenge, invalid: { rule: 'nonce is base64url of exactly 32 bytes', path: 'nonce' } },
   { name: 'transcript', parse: parseTranscript, invalid: { rule: 'reason is required when a check fails', path: 'checks.1.reason' } },
   { name: 'certificate', parse: parseCertificate, invalid: { rule: 'score is 0..100', path: 'score' } },
+  { name: 'engine-game', parse: parseEngineGame, invalid: { rule: "playerProviders only for capabilities whose modes include 'player'", path: 'playerProviders.crowd-banter' } },
+  { name: 'save', parse: parseSave, invalid: { rule: 'slot is auto-N, quick-N or manual-N', path: 'slot' } },
+  { name: 'host-message', parse: parseHostMessage, invalid: { rule: "save.get reads only the host store (local never crosses the channel)", path: 'store' } },
+  { name: 'bridge-ai', parse: parseBridgeAiResponse, invalid: { rule: 'provider is one of the bridge providers', path: 'provider' } },
 ];
 
 function issuesOf(r: ParseResult<unknown>): { path: string; message: string }[] {
@@ -41,8 +49,8 @@ function issuesOf(r: ParseResult<unknown>): { path: string; message: string }[] 
 }
 
 describe('fixtures', () => {
-  it('covers ten families, each with a valid and an invalid fixture, and nothing unaccounted for', () => {
-    expect(FAMILIES.length).toBe(10);
+  it('covers fourteen families, each with a valid and an invalid fixture, and nothing unaccounted for', () => {
+    expect(FAMILIES.length).toBe(14);
     const expected = new Set(FAMILIES.flatMap((f) => [`${f.name}.valid.json`, `${f.name}.invalid.json`]));
     expected.add('godot-evidence.legacy.json');
     expect(fixtureNames()).toEqual([...expected].sort());

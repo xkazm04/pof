@@ -1,0 +1,4 @@
+[
+  { "pof": "pof.bridge/1", "ok": true, "output": { "text": "The crowd roars." }, "provider": "claude-code", "model": "claude-sonnet-5-5", "usage": { "outputTokens": 6 } },
+  { "pof": "pof.bridge/1", "ok": false, "reason": "no-provider", "detail": "no CLI found on PATH" }
+]

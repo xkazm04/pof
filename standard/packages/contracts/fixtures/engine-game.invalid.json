@@ -1,0 +1,14 @@
+{
+  "format": "pof.engine-game/1",
+  "id": "castra-clausa",
+  "title": "Castra Clausa",
+  "version": "0.1.0",
+  "data": ["data/units.json"],
+  "saves": { "stores": ["local"] },
+  "ai": {
+    "capabilities": [
+      { "id": "crowd-banter", "kind": "text", "modes": ["none"], "fallback": "authored", "purpose": "Authored only" }
+    ]
+  },
+  "playerProviders": { "crowd-banter": ["bridge"] }
+}
