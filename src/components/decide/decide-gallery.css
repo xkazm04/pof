@@ -40,6 +40,33 @@
 .dc-tiles[data-count='4'][data-kind='text'] { --cols: 4; }
 @container (max-width: 1080px) { .dc-tiles[data-count='4'][data-kind='spike'], .dc-tiles[data-count='4'][data-kind='text'] { --cols: 2; } .dc-tiles[data-count='3'] { --cols: 2; } }
 @container (max-width: 640px) { .dc-tiles[data-count][data-kind] { --cols: 1; } }
+/* the gallery never draws over the dock: anything taller than its room is cut at its bottom edge (top and sides stay
+   open for the Recommended flag and focus rings) */
+.dc-gallery { position: relative; clip-path: inset(-16px -16px 0 -16px); }
+
+/* the board (five or more variants): image-first cards, four across on a wide window (3 laptop, 2 tablet, 1 phone),
+   scrolling inside the gallery; the page itself still never scrolls */
+.dc-root .dc-tiles[data-board][data-kind] { --cols: 4; gap: 12px; grid-auto-rows: max-content; align-content: start; align-items: stretch;
+  overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 2px 2px; margin: 0 -4px 0 -2px; box-sizing: border-box; }
+@container (max-width: 1320px) { .dc-root .dc-tiles[data-board][data-kind] { --cols: 3; } }
+@container (max-width: 980px) { .dc-root .dc-tiles[data-board][data-kind] { --cols: 2; } }
+@container (max-width: 560px) { .dc-root .dc-tiles[data-board][data-kind] { --cols: 1; } }
+/* an image or spike tile on the board: the media first at 16:9, then the letter + summary, then the actions */
+.dc-root .dc-tiles[data-board][data-kind] > .dc-tile:not(.dc-option) { grid-template-rows: auto auto 1fr; grid-template-areas: 'media' 'head' 'foot';
+  padding: 0 0 10px; gap: 10px; }
+.dc-root .dc-tiles[data-board][data-kind] > .dc-tile:not(.dc-option) > .dc-tile-media { aspect-ratio: 16 / 9; border-width: 0 0 1px; }
+.dc-root .dc-tiles[data-board][data-kind] > .dc-tile:not(.dc-option) > :is(.dc-tile-head, .dc-tile-foot) { padding: 0 12px; }
+.dc-root .dc-tiles[data-board][data-kind] > .dc-tile:not(.dc-option) > .dc-tile-foot { align-self: end; }
+
+/* "4 more below": a fade over the cut-off row and a button that scrolls on (gone once the last row is in view) */
+.dc-more { position: absolute; left: 16px; right: 30px; bottom: 12px; height: 76px; display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 10px; box-sizing: border-box; pointer-events: none;
+  background: linear-gradient(color-mix(in srgb, var(--fp-sheet) 0%, transparent), var(--fp-sheet) 78%); }
+.dc-more-btn { pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 14px;
+  border: 1.5px solid var(--lab-ink-deep); background: var(--fp-sheet); color: var(--lab-ink-deep); font: 700 13px/1 var(--dc-font);
+  box-shadow: 3px 3px 0 var(--fp-tint); }
+.dc-more-btn:hover { background: var(--fp-wash); }
+@media (pointer: coarse) { .dc-more-btn { min-height: 44px; } }
 
 /* a tile: letter callout + summary, the media, the action row */
 .dc-tile { position: relative; min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'head' 'media' 'foot';
@@ -125,11 +152,15 @@
 .dc-focus-summary { font: 700 16px/22px var(--dc-font); color: var(--lab-ink-deep); }
 .dc-focus-body { font: 400 14px/21px var(--dc-font); color: var(--lab-text); max-width: 60ch; }
 .dc-focus-links { display: flex; gap: 14px; flex-wrap: wrap; }
+/* flipping through the round's variants: previous, "C, 3 of 8", next */
+.dc-focus-nav { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--fp-tint); }
+.dc-focus-pos { flex: 1; text-align: center; font: 700 13px/1 var(--dc-font); color: var(--lab-ink-deep); }
 
 @media (max-width: 760px) {
   .dc-stage > .dc-gallery { flex: none; }
   .dc-tiles { grid-auto-rows: minmax(70svh, auto); }
   .dc-tiles[data-kind='text'] { grid-auto-rows: auto; }
+  .dc-root .dc-tiles[data-board][data-kind] { overflow: visible; }
   .dc-option-image { height: auto; }
   .dc-option-image img { max-height: 34svh; }
   .dc-roundbar { flex-wrap: wrap; }

@@ -102,3 +102,8 @@ registers; there is no `chatgpt://`) with a prompt built by `src/components/deci
 (game, decision, options, picks and notes, settled decisions, what to do, the page link); the full
 prompt is always copied, URLs stay under 2000 characters (Chromium's Windows limit for app links),
 and a web fallback is offered (`claude.ai/new?q=`, `chatgpt.com/?q=`).
+
+A round of 5 or more variants is a board (4/3/2/1 columns by width, image-first cards with a
+two-line headline, the grid scrolls inside the gallery with "n more below"); keys 1-8 on a board;
+Focus flips through a round with Previous/Next and the arrow keys; the gallery clips at its bottom
+edge so cards never cover the dock.

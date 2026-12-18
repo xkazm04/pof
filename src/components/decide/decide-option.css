@@ -113,6 +113,23 @@
 .dc-legend > li { position: relative; padding-left: 22px; white-space: nowrap; }
 .dc-legend > li::before { top: 0; }
 
+/* the board (five or more options): a compact card, image first at 16:9, the headline clamped to two lines, the
+   actions; a text-only card keeps its first two bullets. The rest of the text is in Focus. */
+.dc-root .dc-tiles[data-board][data-kind] > .dc-option {
+  --dc-pad: 14px;
+  --dc-kicker: 650 15px/1.33 var(--dc-font);
+  --dc-bullet: 400 13.5px/1.45 var(--dc-font);
+  --dc-bullet-gap: 5px;
+}
+.dc-root .dc-tiles[data-board][data-kind] > .dc-option > .dc-option-image { max-height: none; flex: none; }
+.dc-root .dc-tiles[data-board][data-kind] > .dc-option > .dc-option-head { padding-top: 8px; column-gap: 10px; }
+.dc-root .dc-tiles[data-board][data-kind] > .dc-option .dc-kicker { font-size: 15px; line-height: 1.33; letter-spacing: -.006em; max-width: none;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dc-root .dc-tiles[data-board][data-kind] > .dc-option .dc-headline-rest { display: none; }
+.dc-root .dc-tiles[data-board][data-kind] > .dc-option > .dc-bullets { flex: none; overflow: visible; background: none;
+  margin: 10px var(--dc-pad) 0; padding: 10px 0 0; }
+.dc-root .dc-tiles[data-board][data-kind] > .dc-option > .dc-tile-foot { padding: 8px var(--dc-pad) 10px; }
+
 /* Focus shows the same bullets */
 .dc-focus-bullets.dc-bullets { white-space: normal; }
 

@@ -19,8 +19,10 @@ export function OptionHeadline({ summary, className, as: Tag = 'h3' }: { summary
   );
 }
 
-export function OptionBullets({ body, className, label }: { body: string; className: string; label: string }) {
-  const bullets = bodyBullets(body);
+/** `limit` keeps the first n bullets (a board card shows two; Focus shows them all). */
+export function OptionBullets({ body, className, label, limit }: { body: string; className: string; label: string; limit?: number }) {
+  const all = bodyBullets(body);
+  const bullets = limit === undefined ? all : all.slice(0, limit);
   if (!bullets.length) return null;
   return (
     <ul className={`dc-bullets ${className}`} aria-label={label}>

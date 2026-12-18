@@ -8,7 +8,7 @@
  */
 import { useRef, useState } from 'react';
 import { OptionCard } from './OptionCard';
-import { TileTags, type VariantTileProps } from './tileParts';
+import { shortcutFor, TileTags, type VariantTileProps } from './tileParts';
 import { useBoxSize } from './useBoxSize';
 import { VariantActions } from './VariantActions';
 import { SPIKE_H, SPIKE_W, VariantMedia } from './VariantMedia';
@@ -29,7 +29,7 @@ function MediaTile(p: VariantTileProps) {
   const ref = useRef<HTMLElement>(null);
   const size = useBoxSize(ref);
   const [noteOpen, setNoteOpen] = useState(false);
-  const side = v.kind === 'spike' && !!size && size.w >= SIDE_MIN;
+  const side = v.kind === 'spike' && !p.board && !!size && size.w >= SIDE_MIN;
   const mediaW = side && size ? Math.round(Math.min((size.h - FOOT_H) * (SPIKE_W / SPIKE_H), size.w * 0.6)) : 0;
   return (
     <article
@@ -61,6 +61,7 @@ function MediaTile(p: VariantTileProps) {
           verdict={p.verdict}
           hasNote={!!p.note.trim()}
           noteOpen={noteOpen}
+          shortcut={p.board ? shortcutFor(p.index, true) : undefined}
           onPick={p.onPick}
           onVerdict={p.onVerdict}
           onNoteToggle={() => setNoteOpen((o) => !o)}

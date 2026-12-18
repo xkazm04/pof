@@ -21,7 +21,17 @@ export interface VariantTileProps {
   onFocus: () => void;
   /** The variant's place in the round (0 = A); the number key that picks it is `index + 1`. */
   index?: number;
+  /** Board mode (a round of five or more): a compact image-first card, the details in Focus. */
+  board?: boolean;
 }
+
+/** A round with more variants than this is laid out as a board; its number keys pick up to `BOARD_KEYS` options. */
+export const BOARD_FROM = 5;
+export const BOARD_KEYS = 8;
+
+/** The number key that picks the variant at `index`, if it has one (1-4, or 1-8 on a board). */
+export const shortcutFor = (index: number | undefined, board: boolean | undefined): string | undefined =>
+  index !== undefined && index < (board ? BOARD_KEYS : 4) ? String(index + 1) : undefined;
 
 export function sourceText(v: Variant): string | null {
   return v.source ? `${v.source.model.replace(/^claude-/, '')}${v.source.effort ? ` ${v.source.effort}` : ''}` : null;
