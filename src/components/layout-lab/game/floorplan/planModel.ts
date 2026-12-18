@@ -5,6 +5,7 @@
  */
 import type { Blocker, Dominant, StatusSnapshot, StatusView, ViewBlock } from '@pof-std/contracts';
 import { isSettled, moverOf, planAreas, planDecisions, type PlanArea, type PlanDecision } from './model';
+import { timelineOf, type Timeline } from './pulseModel';
 
 /** A decision's segment in a room's status strip; attention = a decision with an open problem on it. */
 export type Segment = 'confirmed' | 'drafted' | 'open' | 'attention';
@@ -25,10 +26,10 @@ export type FigureBlock = Extract<ViewBlock, { type: 'figure' }>;
  * visual), a tally only when something is designed; text, facts and chips never draw at rest (they show when the room
  * is open).
  */
-export const REST_ORDER: ViewBlock['type'][] = ['progress', 'tally', 'figure', 'steps', 'bars', 'swatches', 'images', 'checklist', 'cards'];
+export const REST_ORDER: ViewBlock['type'][] = ['progress', 'tally', 'trend', 'figure', 'steps', 'bars', 'swatches', 'images', 'checklist', 'cards'];
 
 const drawsAtRest = (b: ViewBlock) =>
-  b.type === 'cards' ? b.items.some((c) => c.image) : b.type === 'tally' ? b.items.some((i) => i.designed > 0) : true;
+  b.type === 'cards' ? b.items.some((c) => c.image) : b.type === 'tally' ? b.items.some((i) => i.designed > 0) : b.type !== 'asks';
 
 export function restBlockOf(blocks: ViewBlock[] | undefined): ViewBlock | undefined {
   const drawable = (blocks ?? []).filter(drawsAtRest);
@@ -53,6 +54,19 @@ export function openBlocksOf(view: StatusView | undefined): ViewBlock[] {
   return [...room, ...hall];
 }
 
+/**
+ * An open room's main column, in reading order: the LEAD (the hall's fuller version of the block the room draws at
+ * rest, so the room's picture grows into its detail), then the rest; the agent's `asks` go to the side column.
+ */
+export function hallLayoutOf(view: StatusView | undefined): { lead: ViewBlock | undefined; rest: ViewBlock[]; asks: Extract<ViewBlock, { type: 'asks' }>[] } {
+  const all = openBlocksOf(view);
+  const asks = all.filter((b): b is Extract<ViewBlock, { type: 'asks' }> => b.type === 'asks');
+  const body = all.filter((b) => b.type !== 'asks');
+  const rest0 = restBlockOf(view?.room);
+  const lead = rest0 ? body.find((b) => sameKind(b, rest0)) : restBlockOf(body);
+  return { lead, rest: body.filter((b) => b !== lead), asks };
+}
+
 export interface Room {
   area: PlanArea;
   /** One per decision that applies, in strip order. */
@@ -64,22 +78,25 @@ export interface Room {
   view: StatusView | undefined;
   /** The one block the room draws at rest (`restBlockOf`); none: the room draws its decisions' marks. */
   rest: ViewBlock | undefined;
+  /** Ship only: the milestone line Poof draws itself from `meta.milestones` (it leads over any written block). */
+  timeline: Timeline | null;
 }
 
-export function roomOf(area: PlanArea, view: StatusView | undefined): Room {
+export function roomOf(area: PlanArea, view: StatusView | undefined, timeline: Timeline | null = null): Room {
   const segs = area.decisions.map(segmentOf).filter((s): s is Segment => s !== null);
   const segments = SEGMENT_ORDER.flatMap((k) => segs.filter((s) => s === k));
   const live = area.decisions.filter((d) => d.state !== 'na');
   const drafts = live.filter((d) => d.state === 'proposed').length;
   const open = live.filter((d) => d.state === 'open' || d.state === 'asked').length;
   return {
-    area, segments, drafts, open, view, rest: restBlockOf(view?.room),
+    area, segments, drafts, open, view, rest: restBlockOf(view?.room), timeline: area.id === 'ship' ? timeline : null,
     settled: live.length > 0 && live.every((d) => isSettled(d.state)),
   };
 }
 
 export function planRooms(snap: StatusSnapshot): Room[] {
-  return planAreas(snap, planDecisions(snap)).map((a) => roomOf(a, snap.views?.[a.id]));
+  const timeline = timelineOf(snap);
+  return planAreas(snap, planDecisions(snap)).map((a) => roomOf(a, snap.views?.[a.id], timeline));
 }
 
 /** "6 drafts · 1 open", "all settled", "not needed". */

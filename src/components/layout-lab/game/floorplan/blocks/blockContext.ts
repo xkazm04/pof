@@ -9,7 +9,8 @@ import type { Blocker, ViewImageRef } from '@pof-std/contracts';
 
 export type Density = 'room' | 'hall';
 
-export interface BlockEnv { gameId: string; blockers: Blocker[] }
+/** `asOf`: the snapshot's instant, so a block can say how old its own data is. */
+export interface BlockEnv { gameId: string; blockers: Blocker[]; asOf?: string }
 
 export const BlockEnvContext = createContext<BlockEnv>({ gameId: '', blockers: [] });
 export const useBlockEnv = () => useContext(BlockEnvContext);

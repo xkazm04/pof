@@ -2,6 +2,7 @@
 
 /** One view block, drawn by its type in the density asked for (a room at rest, or the hall). */
 import type { ViewBlock } from '@pof-std/contracts';
+import { AsksBlock } from './AsksBlock';
 import { BarsBlock } from './BarsBlock';
 import { CardsBlock } from './CardsBlock';
 import { ChecklistBlock } from './ChecklistBlock';
@@ -14,6 +15,7 @@ import { StepsBlock } from './StepsBlock';
 import { SwatchesBlock } from './SwatchesBlock';
 import { TallyBlock } from './TallyBlock';
 import { TextBlock } from './TextBlock';
+import { TrendBlock } from './TrendBlock';
 import type { Density } from './blockContext';
 
 export function Block({ b, density }: { b: ViewBlock; density: Density }) {
@@ -30,6 +32,8 @@ export function Block({ b, density }: { b: ViewBlock; density: Density }) {
     case 'swatches': return <SwatchesBlock b={b} density={density} />;
     case 'progress': return <ProgressBlock b={b} density={density} />;
     case 'tally': return <TallyBlock b={b} density={density} />;
+    case 'trend': return <TrendBlock b={b} density={density} />;
+    case 'asks': return density === 'hall' ? <AsksBlock b={b} /> : null;
   }
 }
 
@@ -37,7 +41,7 @@ export function Block({ b, density }: { b: ViewBlock; density: Density }) {
 export function isWide(b: ViewBlock): boolean {
   return (b.type === 'steps' && b.shape === 'spine') || (b.type === 'cards' && b.items.length > 4)
     || (b.type === 'images' && b.items.length > 6) || (b.type === 'bars' && b.items.length > 10)
-    || (b.type === 'tally' && b.items.filter((i) => i.designed > 0).length > 2);
+    || b.type === 'tally' || (b.type === 'progress' && (b.parts?.length ?? 0) > 1);
 }
 
 /** The hall's blocks in a two-column flow (wide ones span both). */

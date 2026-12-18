@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * What a production-ready project still needs, with the proof per line. Room: the meter and "N of M ready" (only done
- * counts; partial lines are named beside it, `progressWords`). Hall: a meter of every line by state, then "Left to ship"
+ * What a production-ready project still needs, with the proof per line. Room: "N/M ready" large (only done counts;
+ * partial lines are named beside it, `progressWords`), the meter, and the line most in the way (failing, then missing,
+ * then the next not done) in words. Hall: a meter of every line by state, then "Left to ship"
  * (failing, not done, missing), "In progress" (partial) and "Done or settled" (done, decided, info), each a group that
  * folds (what is left opens; a long settled group starts folded), each line with its state glyph, its evidence, its
  * state in words, and the keynote of the problem it waits on.
@@ -16,6 +17,7 @@ import { BlockTitle } from './BlockTitle';
 import { StateGlyph, STATE_WORD } from './StateGlyph';
 import { progressWords } from './progressWords';
 import { useBlockEnv, type Density } from './blockContext';
+import { clipWords } from '../hall/clip';
 
 type B = Extract<ViewBlock, { type: 'checklist' }>;
 type Item = B['items'][number];
@@ -73,12 +75,16 @@ export function ChecklistBlock({ b, density }: { b: B; density: Density }) {
   const words = progressWords(b.items, 'ready');
   const meter = ORDER.flatMap((s) => b.items.filter((i) => i.state === s));
   if (density === 'room') {
+    const done = b.items.filter((i) => i.state === 'done').length;
+    const worst = b.items.find((i) => i.state === 'failing') ?? b.items.find((i) => i.state === 'missing') ?? b.items.find((i) => i.state === 'todo');
+    const line = worst ? `${worst.state === 'todo' ? 'next' : STATE_WORD[worst.state]}: ${clipWords(worst.label, 46).text}` : '';
     return (
       <div className="fp-checklist-rest" data-density="room" data-block="checklist">
+        <span className="fp-progress-cap" aria-hidden="true"><b>{done}/{b.items.length}</b> {words.replace(/^\d+ of \d+ /, '')}</span>
         <ul className="fp-check-meter" aria-label={`${b.title ? `${b.title}: ` : ''}${words}`}>
           {meter.map((it) => <li key={it.label} data-state={it.state} title={`${it.label}: ${STATE_WORD[it.state]}`}><span className="fp-sr">{it.label}: {STATE_WORD[it.state]}</span></li>)}
         </ul>
-        <span className="fp-rest-caption" aria-hidden="true">{words}</span>
+        {line && <span className="fp-rest-caption fp-check-worst" data-state={worst?.state} title={worst?.label}>{line}</span>}
       </div>
     );
   }

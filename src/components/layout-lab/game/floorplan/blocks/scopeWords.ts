@@ -46,16 +46,49 @@ export function trackOf(b: ProgressB): Track {
   };
 }
 
-/** "9 of ~274 min built" */
+/** "9 of ~274 min built" ("recorded" etc. when the block names its own verb). */
 export function builtWords(b: ProgressB): string {
-  return `${fmtN(b.built)} of ${estimateWords(b)} ${b.unit} built`;
+  return `${fmtN(b.built)} of ${estimateWords(b)} ${b.unit} ${b.verb ?? 'built'}`;
+}
+
+export type ProgressPart = NonNullable<ProgressB['parts']>[number];
+
+/** One part's track on the whole block's scale: where it starts and how wide each of its pieces is, in percent. */
+export interface PartSpan { part: ProgressPart; left: number; width: number; built: number; designed: number }
+
+/** The parts laid end to end, each as wide as its estimate (the sum of the part estimates is the scale). */
+export function partSpans(b: ProgressB): PartSpan[] {
+  const parts = b.parts ?? [];
+  const total = parts.reduce((s, p) => s + p.estimate, 0);
+  if (total <= 0) return [];
+  let at = 0;
+  return parts.map((p) => {
+    const width = (100 * p.estimate) / total;
+    const left = at;
+    at += width;
+    const designed = Math.min(p.estimate, Math.max(p.built, p.designed ?? p.built));
+    return { part: p, left, width, built: (100 * Math.min(p.built, p.estimate)) / p.estimate, designed: (100 * (designed - Math.min(p.built, p.estimate))) / p.estimate };
+  });
+}
+
+/** "Prologue: 4 of 4 min built, 4 designed". */
+export function partWords(p: ProgressPart, unit: string, verb = 'built'): string {
+  const d = p.designed !== undefined && p.designed > p.built ? `, ${fmtN(p.designed)} designed` : '';
+  return `${p.label}: ${fmtN(p.built)} of ~${fmtN(p.estimate)} ${unit} ${verb}${d}`;
+}
+
+/** "was ~240 on 1 Mar": the scope's drift, or "" when it did not move. */
+export function driftWords(b: ProgressB, day?: string): string {
+  if (b.was === undefined || b.was === b.estimate) return '';
+  const dir = b.estimate > b.was ? 'up' : 'down';
+  return `scope ${dir} from ~${fmtN(b.was)}${day ? ` since ${day}` : ''}`;
 }
 
 /** "60 min designed (51 not built yet)", or "" without a designed count. */
 export function designedWords(b: ProgressB): string {
   if (b.designed === undefined) return '';
   const left = b.designed - b.built;
-  return `${fmtN(b.designed)} ${b.unit} designed${left > 0 ? ` (${fmtN(left)} not built yet)` : ''}`;
+  return `${fmtN(b.designed)} ${b.unit} designed${left > 0 ? ` (${fmtN(left)} not ${b.verb ?? 'built'} yet)` : ''}`;
 }
 
 /** The whole track in one sentence, for a screen reader and on hover. */
@@ -75,5 +108,5 @@ export function tallyWords(b: TallyB): string {
   const shown = tallyShown(b);
   const designed = shown.reduce((s, i) => s + i.designed, 0);
   const built = shown.reduce((s, i) => s + i.built, 0);
-  return `${fmtN(built)} of ${fmtN(designed)}${b.unit ? ` ${b.unit}` : ''} built`;
+  return `${fmtN(built)} of ${fmtN(designed)}${b.unit ? ` ${b.unit}` : ''} ${b.verb ?? 'built'}`;
 }

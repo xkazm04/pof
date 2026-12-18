@@ -42,10 +42,11 @@ describe('barsCaption', () => {
 });
 
 describe('room captions', () => {
-  it('a checklist meter says "7 of 10 ready · 2 partial", and draws each partial line as its own segment', () => {
+  it('a checklist meter says "7/10 ready · 2 partial" and the line most in the way, and draws each partial line as its own segment', () => {
     const b: Check = { type: 'checklist', title: 'Systems', items: items({ done: 7, partial: 2, todo: 1 }) };
     const { container } = render(<ChecklistBlock b={b} density="room" />);
-    expect(container.querySelector('.fp-rest-caption')?.textContent).toBe('7 of 10 ready · 2 partial');
+    expect(container.querySelector('.fp-progress-cap')?.textContent).toBe('7/10 ready · 2 partial');
+    expect(container.querySelector('.fp-rest-caption')?.textContent).toMatch(/^next: /);
     expect(container.querySelector('.fp-check-meter')?.getAttribute('aria-label')).toBe('Systems: 7 of 10 ready · 2 partial');
     expect(container.querySelectorAll('.fp-check-meter [data-state="partial"]')).toHaveLength(2);
     expect(container.querySelectorAll('.fp-check-meter [data-state="done"]')).toHaveLength(7);

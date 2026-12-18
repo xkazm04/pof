@@ -5,7 +5,7 @@
  * The sample vision and story views below are the shapes the agent guide teaches.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { StatusViewSchema, ViewBlockSchema, type ViewBlock } from '@pof-std/contracts';
 import { Block, isWide } from '@/components/layout-lab/game/floorplan/blocks/Block';
 import { estimateWords, progressSentence, tallyWords, trackOf, type ProgressB } from '@/components/layout-lab/game/floorplan/blocks/scopeWords';
@@ -54,8 +54,8 @@ describe('the contract', () => {
 });
 
 describe('restBlockOf', () => {
-  it('puts progress, then tally, ahead of every other block', () => {
-    expect(REST_ORDER.slice(0, 3)).toEqual(['progress', 'tally', 'figure']);
+  it('puts progress, then tally, then a measured trend, ahead of every other block', () => {
+    expect(REST_ORDER.slice(0, 4)).toEqual(['progress', 'tally', 'trend', 'figure']);
     expect(restBlockOf([fig, spine, tally, progress])).toBe(progress);
     expect(restBlockOf([check, fig, tally])).toBe(tally);
   });
@@ -84,8 +84,8 @@ describe('progress', () => {
 
   it('draws the track and the caption in a room, and a keyed track in the hall', () => {
     const r = render(<Block b={progress} density="room" />);
-    expect(r.container.textContent).toContain('9 of ~274 min built · 3%');
-    expect(r.container.textContent).toContain('60 min designed');
+    expect(r.container.textContent).toContain('3% 9 of ~274 min built');
+    expect(r.container.textContent).toContain('60 designed');
     expect(r.container.querySelector('[role="img"]')?.getAttribute('aria-label')).toContain('the total is an estimate');
     expect([...r.container.querySelectorAll('.fp-track > i')].map((i) => i.getAttribute('data-part'))).toEqual(['built', 'designed', 'remaining']);
     cleanup();
@@ -110,16 +110,31 @@ describe('tally', () => {
     expect(h.container.querySelectorAll('.fp-tally-card')[2].querySelectorAll('.fp-tally-cells i[data-on]')).toHaveLength(1);
   });
 
-  it('says so when nothing is designed, and folds extra room tiles into +N', () => {
+  it('says so when nothing is designed, draws seven acts as a compact grid, and folds past eight into +N', () => {
     const none: ViewBlock = { type: 'tally', unit: 'quests', items: [{ label: 'Act 2', designed: 0, built: 0 }] };
     expect(render(<Block b={none} density="room" />).container.textContent).toBe('Nothing designed yet (quests)');
     cleanup();
     const many: ViewBlock = { type: 'tally', items: Array.from({ length: 7 }, (_, i) => ({ label: `Act ${i}`, designed: 2, built: 1 })) };
     const r = render(<Block b={many} density="room" />);
-    expect(r.container.querySelectorAll('.fp-tally-tile')).toHaveLength(4);
-    expect(r.container.querySelector('.fp-tally-more')?.textContent).toBe('+3');
+    expect(r.container.querySelectorAll('.fp-tally-tile')).toHaveLength(7);
+    expect(r.container.querySelector('[data-compact]')).toBeTruthy();
     expect(tallyWords(many as Extract<ViewBlock, { type: 'tally' }>)).toBe('7 of 14 built');
     expect(isWide(many)).toBe(true);
+    cleanup();
+    const ten: ViewBlock = { type: 'tally', items: Array.from({ length: 10 }, (_, i) => ({ label: `W${i}`, designed: 2, built: 1 })) };
+    const t = render(<Block b={ten} density="room" />);
+    expect(t.container.querySelectorAll('.fp-tally-tile')).toHaveLength(7);
+    expect(t.container.querySelector('.fp-tally-more')?.textContent).toBe('+3');
+  });
+
+  it('opens one group at a time in the hall: first the one with work in flight, then the one clicked', () => {
+    const h = render(<Block b={tally} density="hall" />);
+    const detail = () => h.container.querySelector('[data-testid="fp-tally-detail"]')?.textContent ?? '';
+    expect(detail()).toContain('Act 1');
+    expect(detail()).toContain('Second job');
+    fireEvent.click(h.container.querySelectorAll('.fp-tally-card')[0]);
+    expect(detail()).toContain('Line accident');
+    expect(h.container.querySelectorAll('.fp-tally-card[aria-pressed="true"]')).toHaveLength(1);
   });
 });
 
