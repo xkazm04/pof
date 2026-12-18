@@ -1,9 +1,9 @@
 # Phase 1a probe
 
-- at: 2026-12-18T16:09:32.664Z
-- commit: e5f1cafbcba537ff8a3c5c7eddb1c2f6e693eb45
+- at: 2026-12-18T18:16:54.207Z
+- commit: 748139d4c6ca00a69af3acc43d1092d16bc3b4ab
 - machine: Windows_NT 10.0.26300 x64; cpu AMD Ryzen 7 7800X3D 8-Core Processor; gpu ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)
-- phase check: **pass** (0 blocking of 21 cells)
+- phase check: **pass** (0 blocking of 21 cells, 0 required missing)
 
 | browser | api | cpu | playcanvas | poof | wgpu |
 | --- | --- | --- | --- | --- | --- |
@@ -19,9 +19,68 @@
 
 ## Browsers
 
-- chromium-swiftshader: 159.0.8154.6
-- chrome-gpu: 158.0.8127.108
-- firefox: 159.0
+- chromium-swiftshader: 159.0.8154.6; WebGL renderer: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+- chrome-gpu: 158.0.8127.108; WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)
+- firefox: 159.0; WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar (Firefox sanitises this string: it reports a generic model, not the real GPU)
+
+## wgpu kernel
+
+- served wasm (WebGPU and WebGL2 backends): 4372522 bytes raw, 756224 bytes Brotli-11
+- sha256: cd187a22664b4e91b150d63e42fd58e461134bff8622bd6fae3d164175d19ba9
+- WebGPU-only build: 616481 bytes raw, 101930 bytes Brotli-11 (a measurement only, never served)
+
+## Presentation and conformance
+
+ms is load-and-probe time (page load, init, the probe, the presentation check and the conformance sequence), not a benchmark.
+
+| browser | api | executor | presentation | conformance | ms |
+| --- | --- | --- | --- | --- | ---: |
+| chromium-swiftshader | cpu | cpu | not-applicable | 11/11 | 11 |
+| chromium-swiftshader | webgl2 | playcanvas | pass | 11/11 | 175 |
+| chromium-swiftshader | webgl2 | poof | pass | 11/11 | 59 |
+| chromium-swiftshader | webgl2 | wgpu | pass | 11/11 | 155 |
+| chromium-swiftshader | webgpu | playcanvas | - | - | 17 |
+| chromium-swiftshader | webgpu | poof | - | - | 15 |
+| chromium-swiftshader | webgpu | wgpu | - | - | 35 |
+| chrome-gpu | cpu | cpu | not-applicable | 11/11 | 12 |
+| chrome-gpu | webgl2 | playcanvas | pass | 11/11 | 165 |
+| chrome-gpu | webgl2 | poof | pass | 11/11 | 46 |
+| chrome-gpu | webgl2 | wgpu | pass | 11/11 | 231 |
+| chrome-gpu | webgpu | playcanvas | pass | 11/11 | 326 |
+| chrome-gpu | webgpu | poof | pass | 11/11 | 255 |
+| chrome-gpu | webgpu | wgpu | pass | 11/11 | 287 |
+| firefox | cpu | cpu | not-applicable | 11/11 | 7 |
+| firefox | webgl2 | playcanvas | pass | 11/11 | 247 |
+| firefox | webgl2 | poof | pass | 11/11 | 160 |
+| firefox | webgl2 | wgpu | pass | 11/11 | 228 |
+| firefox | webgpu | playcanvas | pass | 11/11 | 966 |
+| firefox | webgpu | poof | pass | 11/11 | 926 |
+| firefox | webgpu | wgpu | pass | 11/11 | 957 |
+
+## Memory (bytes)
+
+Read from stats() after the destroy step and the render step. libraryGpu is a device-wide total tracked by an adopted library (PlayCanvas); it overlaps the other entries. A '-' is an entry the executor did not report: unmeasured, not zero.
+
+| browser | api | executor | meshGpu | meshCpu | instanceGpu | instanceCpu | worldCpu | presentTargetsGpu | captureTargetsGpu | libraryGpu | wasmMemory |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| chromium-swiftshader | cpu | cpu | - | 72 | - | - | 1376256 | - | - | - | - |
+| chromium-swiftshader | webgl2 | playcanvas | 60 | 60 | 11968 | 11968 | 1376256 | 262144 | 1572864 | 1626708 | - |
+| chromium-swiftshader | webgl2 | poof | 72 | 0 | 9216 | 9216 | 1376256 | 262144 | 1048576 | - | - |
+| chromium-swiftshader | webgl2 | wgpu | 72 | 0 | 9216 | 9216 | 10752 | 262144 | 1048576 | - | 3538944 |
+| chrome-gpu | cpu | cpu | - | 72 | - | - | 1376256 | - | - | - | - |
+| chrome-gpu | webgl2 | playcanvas | 60 | 60 | 11968 | 11968 | 1376256 | 262144 | 1572864 | 1626708 | - |
+| chrome-gpu | webgl2 | poof | 72 | 0 | 9216 | 9216 | 1376256 | 262144 | 1048576 | - | - |
+| chrome-gpu | webgl2 | wgpu | 72 | 0 | 9216 | 9216 | 10752 | 262144 | 1048576 | - | 3538944 |
+| chrome-gpu | webgpu | playcanvas | 60 | 60 | 11968 | 11968 | 1376256 | 262144 | 1572864 | 2047836 | - |
+| chrome-gpu | webgpu | poof | 72 | 0 | 9216 | 9216 | 1376256 | 262144 | 786432 | - | - |
+| chrome-gpu | webgpu | wgpu | 72 | 0 | 9216 | 9216 | 10752 | 262144 | 1048576 | - | 3211264 |
+| firefox | cpu | cpu | - | 72 | - | - | 1376256 | - | - | - | - |
+| firefox | webgl2 | playcanvas | 60 | 60 | 11968 | 11968 | 1376256 | 262144 | 1572864 | 1626708 | - |
+| firefox | webgl2 | poof | 72 | 0 | 9216 | 9216 | 1376256 | 262144 | 1048576 | - | - |
+| firefox | webgl2 | wgpu | 72 | 0 | 9216 | 9216 | 10752 | 262144 | 1048576 | - | 3538944 |
+| firefox | webgpu | playcanvas | 60 | 60 | 11968 | 11968 | 1376256 | 262144 | 1572864 | 2047836 | - |
+| firefox | webgpu | poof | 72 | 0 | 9216 | 9216 | 1376256 | 262144 | 786432 | - | - |
+| firefox | webgpu | wgpu | 72 | 0 | 9216 | 9216 | 10752 | 262144 | 1048576 | - | 3211264 |
 
 ## Not passing
 

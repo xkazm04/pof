@@ -1,7 +1,7 @@
 {
   "format": "pof.trial-probe/1",
-  "at": "2026-12-18T16:09:32.664Z",
-  "commit": "e5f1cafbcba537ff8a3c5c7eddb1c2f6e693eb45",
+  "at": "2026-12-18T18:16:54.207Z",
+  "commit": "748139d4c6ca00a69af3acc43d1092d16bc3b4ab",
   "machine": {
     "os": "Windows_NT 10.0.26300 x64",
     "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
@@ -33,12 +33,74 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "cpu": 88
+          "meshCpu": 72,
+          "worldCpu": 1376256
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 5.800000011920929
+      "presentation": {
+        "status": "not-applicable",
+        "detail": "the cpu executor is the reference and presents nothing"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 11
     },
     {
       "browser": "chromium-swiftshader",
@@ -66,13 +128,80 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "gpu": 1626708,
-          "cpu": 12092
+          "meshGpu": 60,
+          "meshCpu": 60,
+          "instanceGpu": 11968,
+          "instanceCpu": 11968,
+          "worldCpu": 1376256,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 1572864,
+          "libraryGpu": 1626708
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 86.5
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 174.80000001192093
     },
     {
       "browser": "chromium-swiftshader",
@@ -99,13 +228,79 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "gpu": 1057864,
-          "cpu": 9232
+          "meshGpu": 72,
+          "meshCpu": 0,
+          "instanceGpu": 9216,
+          "instanceCpu": 9216,
+          "worldCpu": 1376256,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 1048576
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 22.30000001192093
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 59
     },
     {
       "browser": "chromium-swiftshader",
@@ -124,8 +319,7 @@
           "flat-color",
           "instanced",
           "no-transparency",
-          "wgpu-backend:Gl",
-          "wasm-memory:1835008"
+          "wgpu-backend:Gl"
         ]
       },
       "stats": {
@@ -134,13 +328,80 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "cpu": 21212,
-          "gpu": 1057928
+          "meshGpu": 72,
+          "meshCpu": 0,
+          "instanceGpu": 9216,
+          "instanceCpu": 9216,
+          "worldCpu": 10752,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 1048576,
+          "wasmMemory": 3538944
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 88.89999997615814
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 154.5
     },
     {
       "browser": "chromium-swiftshader",
@@ -150,7 +411,7 @@
       "failures": [],
       "status": "unsupported",
       "detail": "navigator.gpu.requestAdapter returned no adapter",
-      "ms": 15.100000023841858
+      "ms": 16.80000001192093
     },
     {
       "browser": "chromium-swiftshader",
@@ -160,7 +421,7 @@
       "failures": [],
       "status": "unsupported",
       "detail": "navigator.gpu.requestAdapter returned no adapter",
-      "ms": 17.5
+      "ms": 15.100000023841858
     },
     {
       "browser": "chromium-swiftshader",
@@ -170,7 +431,7 @@
       "failures": [],
       "status": "unsupported",
       "detail": "wgpu found no webgpu adapter: No suitable graphics adapter found; noop not requested, vulkan not requested, metal not requested, dx12 not requested, gl not requested, webgpu found no adapters",
-      "ms": 41.5
+      "ms": 35.39999997615814
     },
     {
       "browser": "chrome-gpu",
@@ -197,12 +458,74 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "cpu": 88
+          "meshCpu": 72,
+          "worldCpu": 1376256
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 6.300000011920929
+      "presentation": {
+        "status": "not-applicable",
+        "detail": "the cpu executor is the reference and presents nothing"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 12.300000011920929
     },
     {
       "browser": "chrome-gpu",
@@ -230,13 +553,80 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "gpu": 1626708,
-          "cpu": 12092
+          "meshGpu": 60,
+          "meshCpu": 60,
+          "instanceGpu": 11968,
+          "instanceCpu": 11968,
+          "worldCpu": 1376256,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 1572864,
+          "libraryGpu": 1626708
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 78.29999995231628
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 164.80000001192093
     },
     {
       "browser": "chrome-gpu",
@@ -263,13 +653,79 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "gpu": 1057864,
-          "cpu": 9232
+          "meshGpu": 72,
+          "meshCpu": 0,
+          "instanceGpu": 9216,
+          "instanceCpu": 9216,
+          "worldCpu": 1376256,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 1048576
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 24.400000035762787
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 45.5
     },
     {
       "browser": "chrome-gpu",
@@ -288,8 +744,7 @@
           "flat-color",
           "instanced",
           "no-transparency",
-          "wgpu-backend:Gl",
-          "wasm-memory:1835008"
+          "wgpu-backend:Gl"
         ]
       },
       "stats": {
@@ -298,13 +753,80 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "cpu": 21212,
-          "gpu": 1057928
+          "meshGpu": 72,
+          "meshCpu": 0,
+          "instanceGpu": 9216,
+          "instanceCpu": 9216,
+          "worldCpu": 10752,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 1048576,
+          "wasmMemory": 3538944
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 109.30000001192093
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 231.30000001192093
     },
     {
       "browser": "chrome-gpu",
@@ -332,13 +854,80 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "gpu": 2047836,
-          "cpu": 12092
+          "meshGpu": 60,
+          "meshCpu": 60,
+          "instanceGpu": 11968,
+          "instanceCpu": 11968,
+          "worldCpu": 1376256,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 1572864,
+          "libraryGpu": 2047836
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 214
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 326
     },
     {
       "browser": "chrome-gpu",
@@ -365,13 +954,79 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "gpu": 795784,
-          "cpu": 9232
+          "meshGpu": 72,
+          "meshCpu": 0,
+          "instanceGpu": 9216,
+          "instanceCpu": 9216,
+          "worldCpu": 1376256,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 786432
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 145
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 254.80000001192093
     },
     {
       "browser": "chrome-gpu",
@@ -390,8 +1045,7 @@
           "flat-color",
           "instanced",
           "no-transparency",
-          "wgpu-backend:BrowserWebGpu",
-          "wasm-memory:1507328"
+          "wgpu-backend:BrowserWebGpu"
         ]
       },
       "stats": {
@@ -400,13 +1054,80 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "cpu": 21212,
-          "gpu": 1057928
+          "meshGpu": 72,
+          "meshCpu": 0,
+          "instanceGpu": 9216,
+          "instanceCpu": 9216,
+          "worldCpu": 10752,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 1048576,
+          "wasmMemory": 3211264
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 211.79999995231628
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 287.4000000357628
     },
     {
       "browser": "firefox",
@@ -433,12 +1154,74 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "cpu": 88
+          "meshCpu": 72,
+          "worldCpu": 1376256
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 4
+      "presentation": {
+        "status": "not-applicable",
+        "detail": "the cpu executor is the reference and presents nothing"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 7
     },
     {
       "browser": "firefox",
@@ -466,13 +1249,80 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "gpu": 1626708,
-          "cpu": 12092
+          "meshGpu": 60,
+          "meshCpu": 60,
+          "instanceGpu": 11968,
+          "instanceCpu": 11968,
+          "worldCpu": 1376256,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 1572864,
+          "libraryGpu": 1626708
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 98
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 247
     },
     {
       "browser": "firefox",
@@ -499,13 +1349,79 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "gpu": 1057864,
-          "cpu": 9232
+          "meshGpu": 72,
+          "meshCpu": 0,
+          "instanceGpu": 9216,
+          "instanceCpu": 9216,
+          "worldCpu": 1376256,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 1048576
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 71
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 160
     },
     {
       "browser": "firefox",
@@ -524,8 +1440,7 @@
           "flat-color",
           "instanced",
           "no-transparency",
-          "wgpu-backend:Gl",
-          "wasm-memory:1835008"
+          "wgpu-backend:Gl"
         ]
       },
       "stats": {
@@ -534,13 +1449,80 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "cpu": 21212,
-          "gpu": 1057928
+          "meshGpu": 72,
+          "meshCpu": 0,
+          "instanceGpu": 9216,
+          "instanceCpu": 9216,
+          "worldCpu": 10752,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 1048576,
+          "wasmMemory": 3538944
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 186
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 228
     },
     {
       "browser": "firefox",
@@ -568,13 +1550,80 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "gpu": 2047836,
-          "cpu": 12092
+          "meshGpu": 60,
+          "meshCpu": 60,
+          "instanceGpu": 11968,
+          "instanceCpu": 11968,
+          "worldCpu": 1376256,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 1572864,
+          "libraryGpu": 2047836
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 828
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 966
     },
     {
       "browser": "firefox",
@@ -601,13 +1650,79 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "gpu": 795784,
-          "cpu": 9232
+          "meshGpu": 72,
+          "meshCpu": 0,
+          "instanceGpu": 9216,
+          "instanceCpu": 9216,
+          "worldCpu": 1376256,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 786432
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 311
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 926
     },
     {
       "browser": "firefox",
@@ -626,8 +1741,7 @@
           "flat-color",
           "instanced",
           "no-transparency",
-          "wgpu-backend:BrowserWebGpu",
-          "wasm-memory:1507328"
+          "wgpu-backend:BrowserWebGpu"
         ]
       },
       "stats": {
@@ -636,13 +1750,80 @@
         "instances": 103,
         "skippedInstances": 0,
         "resourceBytes": {
-          "cpu": 21212,
-          "gpu": 1057928
+          "meshGpu": 72,
+          "meshCpu": 0,
+          "instanceGpu": 9216,
+          "instanceCpu": 9216,
+          "worldCpu": 10752,
+          "presentTargetsGpu": 262144,
+          "captureTargetsGpu": 1048576,
+          "wasmMemory": 3211264
         },
         "appliedRevision": 2,
         "appliedResourceSeq": 1
       },
-      "ms": 591
+      "presentation": {
+        "status": "pass",
+        "detail": "7 samples presented within 2"
+      },
+      "conformance": [
+        {
+          "name": "not-initialised",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "seq-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "unknown-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "bad-resource",
+          "ok": true,
+          "detail": "command 0: baseColor must be four integers in 0..255; command 0: index 4 at 2 is not below the vertex count 4"
+        },
+        {
+          "name": "revision-gap",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "missing-mesh",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no-draw-list",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "mid-tone",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "wide-id",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "second-init",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "destroy-then-use",
+          "ok": true,
+          "detail": ""
+        }
+      ],
+      "ms": 957
     }
   ],
   "env": [
@@ -875,8 +2056,18 @@
       }
     }
   ],
+  "renderers": {
+    "chromium-swiftshader": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "chrome-gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "firefox": "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar"
+  },
   "kernel": {
-    "rawBytes": 4362116,
-    "brotliBytes": 753043
+    "rawBytes": 4372522,
+    "brotliBytes": 756224,
+    "sha256": "cd187a22664b4e91b150d63e42fd58e461134bff8622bd6fae3d164175d19ba9",
+    "webgpuOnly": {
+      "rawBytes": 616481,
+      "brotliBytes": 101930
+    }
   }
 }

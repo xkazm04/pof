@@ -50,30 +50,64 @@ vitest `include` and the boundary test pick it up with no shared-file edit.
 | `@pof-std/engine-host` | yes | both sides of `pof.host/1` + `pof.ai/1`. Host: `createHost` frames the game with `sandbox="allow-scripts"` only (opaque origin), validates every message, answers each request id once, refuses undeclared stores `not-declared`, rate-limits, forwards visibility. Stores: `host` (IndexedDB on the host origin, never overwrites a newer save), `file` (download / pick a `.poofsave.json`). AI: `chainAi` over `bridgeAi` (Poof Bridge) and `keyAi` (stub) in the manifest's `playerProviders` order. Game side: `connectHost` and `createLocalStore`. Save hashes use a pure-TS sha256 (`crypto.subtle` is absent on a LAN http page); `standard/test/engine-save-hash.test.ts` pins it to engine-core's |
 | `@pof-std/engine-play` | no | the dev player: `npm run play -- <gameDir> [--port N] [--lan]` serves the host page (status strip: fps, tier, bridge, stores) and the game at `/game/` (CSP `sandbox allow-scripts`) from a valid `game.poof.json`. Sample game in `engine-play/sample/`; `e2e/browserCheck.ts` drives it in headless Chromium |
 | `@pof-std/bridge` | no | Poof Bridge (`npm run bridge`), see below |
-| `@pof-std/engine-render3d` | yes | the boundary between the 3D spine and whatever draws (an **executor**): generational handles, world-change batches with a binary codec (destroys, then creates, then transforms; a refused batch changes nothing), resource commands, the frame request, the `Executor` interface, the shared executor rules (`createRenderWorld`, `createResourceLedger`, `planDraw`) and the fixed probe scene with its expected pixels. No WebGL, WebGPU or PlayCanvas type |
+| `@pof-std/engine-render3d` | yes | the boundary between the 3D spine and whatever draws (an **executor**): generational handles, world-change batches with a binary codec (destroys, then creates, then transforms; a refused batch changes nothing), resource commands, the frame request, the `Executor` interface, the shared executor rules (`createRenderWorld`, `createResourceLedger`, `planDraw`), the fixed probe scene with its expected pixels and the conformance scenes. No WebGL, WebGPU or PlayCanvas type |
 | `@pof-std/engine-exec-cpu` | yes | the CPU reference executor: opaque triangles, flat colour, entity ids and depth in plain TypeScript; the neutral reference for the others and a way to test what is on screen without a GPU |
 | `@pof-std/engine-exec-poof` | yes | executor 2 of the trial: Poof's own renderer, with a WebGL2 backend (`src/gl`) and a WebGPU backend (`src/gpu`) behind one router |
 | `@pof-std/engine-exec-playcanvas` | yes | executor 1 of the trial: PlayCanvas Engine pinned at 2.25.0 behind the boundary. `src/pcShim.ts` is the only door to PlayCanvas internals and lists every such call in `SHIM_CALLS`; `test/shim.test.ts` reads the pinned type declarations to enforce it |
 | `@pof-std/engine-exec-wgpu` | yes | executor 3 of the trial: the loader and adapter for the Rust kernel in `standard/kernels/poof-kernel` (wgpu 31, one WebAssembly build for WebGPU and WebGL2). Build with `npm run trial:kernel`; `target/` and `pkg/` are git-ignored |
-| `@pof-std/engine-trial` | no | the trial harness: frames a probe page with `sandbox="allow-scripts"`, runs every browser, graphics API and executor against the probe scene, probes what the sandboxed frame can reach, and writes a report. `npm run trial:probe -- [--headed]` writes `standard/trials/evidence/` |
+| `@pof-std/engine-trial` | no | the trial harness: frames a probe page with `sandbox="allow-scripts"`, runs every browser, graphics API and executor against the probe scene, a presentation check and the conformance sequence, probes what the sandboxed frame can reach, and writes a report with a phase check. `npm run trial:probe -- [--headed]` writes `standard/trials/evidence/` |
 
 ### The 3D executor trial
 
 Poof is choosing who draws its 3D games by measurement. Three executors implement one interface from
 `engine-render3d` and are compared on the same content: PlayCanvas behind an adapter, Poof's own
-TypeScript renderer, and a Rust/wgpu kernel. Design: `docs/superpowers/specs/2026-12-18-poof-3d-engine-trial-design.md`.
-Phase 1a (the boundary and a probe that each executor must draw and read back) is recorded in
-`standard/trials/evidence/phase1a-probe.md`: every executor passes on WebGL2 and WebGPU in Chrome and
-Firefox on the trial PC. Two import rules in `standard/test/boundaries.test.ts` keep the executors apart:
-only `engine-exec-*` and `engine-trial` may import an executor package, and only
-`engine-exec-playcanvas` may import `playcanvas`. Browser tests that need the real GPU run only with
-`POF_TRIAL_GPU=1` and are reported as skipped otherwise.
+TypeScript renderer, and a Rust/wgpu kernel. A CPU rasteriser is the reference. Design:
+`docs/superpowers/specs/2026-12-18-poof-3d-engine-trial-design.md`.
 
-**Findings (2026-12-18, opaque-origin game frame, Chrome 158 and Firefox 159):** IndexedDB is refused
-with and without the isolation header; Blob workers and WebGL2 in a worker work; with
-`Document-Isolation-Policy` Chrome makes the frame cross-origin isolated and SharedArrayBuffer works
-while the origin stays `null`, and Firefox ignores the header; in Chrome a Blob worker of the frame is
-not a secure context, so WebGPU is absent there, while Firefox offers WebGPU in the worker.
+**The executor contract** (`engine-render3d/src/executor.ts` states it; every executor obeys it):
+
+- **Lifecycle.** Nothing works before a successful `init` (`executor is not initialised`); a second
+  `init` answers `init-failed: already initialised`; `destroy` resets everything and is safe twice.
+  Capacity comes from `ExecutorInit.capacity` (default `DEFAULT_EXECUTOR_CAPACITY`, 16384). Loss is
+  sticky and read with `isLost()`; an executor never recovers by itself: the caller destroys, inits
+  and replays.
+- **`render` and `capture`.** `render` draws colour only, with a depth buffer, to the canvas at the
+  frame's viewport, and answers `drawn: true` only when a frame was submitted; a failure is kept in
+  `stats().lastRenderError`. Entity ids and depth exist only in `capture`, whose targets are created
+  on the first capture.
+- **Refusals change nothing.** `RenderWorld.apply` refuses a malformed batch before anything else, the
+  resource ledger validates colours, positions and indices, and `failed` from `applyResources` means
+  no resource changed. GPU executors create a batch's objects under error checks and commit only if
+  none fired.
+- **Memory.** `stats().resourceBytes` has named entries with the same scope in every executor
+  (`meshGpu`, `meshCpu`, `instanceGpu`, `instanceCpu`, `worldCpu`, `presentTargetsGpu`,
+  `captureTargetsGpu`, `libraryGpu`, `wasmMemory`). An entry an executor cannot measure is omitted,
+  never zero.
+- **Formats.** The three binary layouts refuse unknown flags, operations, kinds and non-zero reserved
+  bytes, each with its own reason. `BOUNDARY_VERSION` is checked against the Rust kernel at init, so a
+  stale kernel build is refused with the command that rebuilds it.
+
+**The harness** runs, in every browser, graphics API and executor cell: the probe (draw and read back),
+a presentation check (what reached the canvas), and an eleven-step conformance sequence
+(`engine-trial/harness/conformance.ts`) that every executor must answer identically. The phase check
+encodes which cells the spec requires: a browser that fails to launch is a failure, and `unsupported`
+blocks when another executor passed in the same cell or the environment shows the API. Only a full
+default run writes the committed evidence; a filtered run (`--only`, `--browsers`) writes
+git-ignored `phase1a-probe.partial.*` files.
+
+**Import rules** in `standard/test/boundaries.test.ts`: an executor package may import no other
+executor; only `engine-trial` may import any of them; only `engine-exec-playcanvas` may import
+`playcanvas`. The walker scans `src/`, `harness/` and `test/`. Browser tests that need the real GPU
+run only with `POF_TRIAL_GPU=1` and are reported as skipped otherwise.
+
+**Phase 1a evidence** is in `standard/trials/evidence/`: `phase1a-probe.md` (the matrix, kernel sizes,
+memory table and environment) and `phase1a-findings.md` (what was learned about each executor and the
+game frame). Every executor passes on WebGL2 and WebGPU in Chrome and Firefox on the trial PC. The
+findings that shape later phases: PlayCanvas keeps a CPU copy of every buffer and compiles pipelines on
+first use (blocking on WebGPU); the kernel's WebGL2 backend costs about 654 KB compressed, so two
+artifacts is the better default; IndexedDB is refused inside the opaque-origin game frame; WebGPU in a
+worker is absent in Chrome there, so worker rendering cannot be relied on.
+
 ### Engine core law
 
 `engine-core` never reads a clock, timer, ambient random source or global; `test/determinism.test.ts`
