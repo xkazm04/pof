@@ -94,6 +94,22 @@ describe('engine-exec-wgpu adapter', () => {
     expect(globalThis.__poofFakeKernel.created[1][4]).toBe(16384); // the default capacity
   });
 
+  it('destroy unconfigures the WebGPU canvas context the kernel presented to, and leaves a WebGL2 canvas alone', async () => {
+    globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 0 };
+    const asked: string[] = [];
+    let unconfigured = 0;
+    const canvas = { getContext: (kind: string) => (asked.push(kind), kind === 'webgpu' ? { unconfigure: () => unconfigured++ } : null) };
+    const gpu = executor();
+    expect((await gpu.init({ ...INIT, canvas: canvas as unknown as HTMLCanvasElement })).ok).toBe(true);
+    gpu.destroy();
+    gpu.destroy();
+    expect(unconfigured).toBe(1);
+    const gl = executor();
+    expect((await gl.init({ ...INIT, api: 'webgl2', canvas: canvas as unknown as HTMLCanvasElement })).ok).toBe(true);
+    gl.destroy();
+    expect(asked).toEqual(['webgpu']);
+  });
+
   it('answers what the encoding cannot carry itself: a bad colour is failed (a seq gap first), a malformed world is malformed', async () => {
     globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 1 };
     const ex = executor();

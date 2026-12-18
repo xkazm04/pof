@@ -76,6 +76,8 @@ function boundaryMismatch(glue: KernelGlue): string | undefined {
 export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
   let kernel: KernelHandle | undefined;
   let memory: WebAssembly.Memory | undefined;
+  /** The canvas the kernel presents to on WebGPU: its context is unconfigured at destroy (wgpu does not). */
+  let webgpuCanvas: HTMLCanvasElement | OffscreenCanvas | undefined;
   let width = 1;
   let height = 1;
 
@@ -117,6 +119,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       }
       kernel = k;
       memory = mem;
+      webgpuCanvas = i.api === 'webgpu' ? i.canvas : undefined;
       width = i.width;
       height = i.height;
       const info = JSON.parse(k.info()) as ExecutorInfo;
@@ -191,11 +194,20 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
 
     destroy() {
       const k = kernel;
+      const canvas = webgpuCanvas;
       kernel = undefined;
       memory = undefined;
+      webgpuCanvas = undefined;
       if (!k) return;
       k.release();
       k.free();
+      // wgpu leaves the canvas's WebGPU context configured on a destroyed device. Firefox then stops producing
+      // animation frames for the whole tab, so the context is unconfigured here, as every other executor does.
+      try {
+        (canvas?.getContext('webgpu') as GPUCanvasContext | null | undefined)?.unconfigure();
+      } catch {
+        // A canvas that cannot be unconfigured is left to the page; nothing else holds it.
+      }
     },
   };
 }
