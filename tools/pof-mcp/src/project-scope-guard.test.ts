@@ -141,6 +141,7 @@ const ROUTE_SCOPE: Record<string, { scoped: boolean; why: string }> = {
   'council/presets': { scoped: false, why: 'code-defined preset list; no table' },
   'council/runs': { scoped: false, why: 'council_runs keyed by run id and origin; no project column' },
   'council/runs/[runId]': { scoped: false, why: 'reads one council run by its own id; no project column' },
+  'council/runs/[runId]/seats/[seatId]': { scoped: false, why: 'cancels one seat of a council run by run id + seat id; no project column' },
   'games/[gameId]/studio/explorations': { scoped: false, why: 'opens one studio_explorations row by game_id; no project column' },
   'games/[gameId]/studio/explorations/[id]/rounds': { scoped: false, why: 'adds a studio_rounds/studio_variants round to an exploration of the game; no project column' },
   'games/[gameId]/studio/requests': { scoped: false, why: 'lists or settles studio_requests rows by game_id; no project column' },

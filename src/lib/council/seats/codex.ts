@@ -19,7 +19,7 @@ import path from 'node:path';
 import { childEnv, codexArgs, parseCodexEvents, parseJsonAnswer, runChild, withTempDir } from '@pof-std/bridge';
 import type { Seat } from '@/lib/council/types';
 import { IMAGE_FILE, SPIKE_ENTRY, listOutputFiles, tailOf } from '@/lib/council/seats/common';
-import type { SeatAdapter, SeatContext, SeatJob, SeatResult } from '@/lib/council/seats/types';
+import type { SeatAdapter, SeatContext, SeatJob, SeatResult, SeatTranscript } from '@/lib/council/seats/types';
 
 const STRIP_ENV = ['OPENAI_API_KEY', 'CODEX_API_KEY'];
 
@@ -67,38 +67,42 @@ export function codexSeat(command = 'codex'): SeatAdapter {
         const lastFile = path.join(dir, 'last-message.txt');
         const images = job.images ?? [];
         if (job.kind === 'image' || job.kind === 'spike') {
+          const args = codexWorkArgs(seat, ctx.seatDir, lastFile, images);
           const r = await runChild({
-            command, args: codexWorkArgs(seat, ctx.seatDir, lastFile, images), stdin: job.prompt, cwd: ctx.seatDir, env, signal: ctx.signal, onSpawn: ctx.onSpawn,
+            command, args, stdin: job.prompt, cwd: ctx.seatDir, env, signal: ctx.signal, onSpawn: ctx.onSpawn,
           });
-          if (r.aborted) return { ok: false, error: 'aborted' };
-          if (r.spawnError !== undefined) return { ok: false, error: `could not start codex: ${r.spawnError}` };
+          const transcript: SeatTranscript = { argv: [command, ...args], stdout: r.stdout, stderr: r.stderr, code: r.code };
+          if (r.aborted) return { ok: false, error: 'aborted', transcript };
+          if (r.spawnError !== undefined) return { ok: false, error: `could not start codex: ${r.spawnError}`, transcript };
           const entry = job.kind === 'image' ? IMAGE_FILE : SPIKE_ENTRY;
           const text = (await readFile(lastFile, 'utf8').catch(() => '')).trim();
           if (!fs.existsSync(path.join(ctx.seatDir, entry))) {
             const ev = parseCodexEvents(r.stdout);
-            return { ok: false, error: `codex made no ${entry} (exit ${String(r.code)}): ${ev.error ?? (text || tailOf(r.stderr || r.stdout))}` };
+            return { ok: false, error: `codex made no ${entry} (exit ${String(r.code)}): ${ev.error ?? (text || tailOf(r.stderr || r.stdout))}`, transcript };
           }
           const files = job.kind === 'image' ? [path.relative(ctx.runOutDir, path.join(ctx.seatDir, IMAGE_FILE)).split(path.sep).join('/')] : listOutputFiles(ctx.seatDir, ctx.runOutDir, SPIKE_ENTRY);
-          return { ok: true, files, ...(text ? { text } : {}), usage: usageOf(r.stdout) };
+          return { ok: true, files, ...(text ? { text } : {}), usage: usageOf(r.stdout), transcript };
         }
         // text and judge: an empty work dir inside the temp dir.
         const work = path.join(dir, 'work');
         fs.mkdirSync(work);
+        const args = codexTextArgs(seat, work, lastFile, images);
         const r = await runChild({
-          command, args: codexTextArgs(seat, work, lastFile, images), stdin: job.prompt, cwd: work, env, signal: ctx.signal, onSpawn: ctx.onSpawn,
+          command, args, stdin: job.prompt, cwd: work, env, signal: ctx.signal, onSpawn: ctx.onSpawn,
         });
-        if (r.aborted) return { ok: false, error: 'aborted' };
-        if (r.spawnError !== undefined) return { ok: false, error: `could not start codex: ${r.spawnError}` };
+        const transcript: SeatTranscript = { argv: [command, ...args], stdout: r.stdout, stderr: r.stderr, code: r.code };
+        if (r.aborted) return { ok: false, error: 'aborted', transcript };
+        if (r.spawnError !== undefined) return { ok: false, error: `could not start codex: ${r.spawnError}`, transcript };
         const ev = parseCodexEvents(r.stdout);
         const fromFile = await readFile(lastFile, 'utf8').catch(() => undefined);
         const text = (fromFile ?? ev.lastMessage ?? '').trim();
-        if (r.code !== 0 || text === '') return { ok: false, error: `codex exited ${String(r.code)}: ${ev.error ?? tailOf(r.stderr || r.stdout)}` };
+        if (r.code !== 0 || text === '') return { ok: false, error: `codex exited ${String(r.code)}: ${ev.error ?? tailOf(r.stderr || r.stdout)}`, transcript };
         if (job.json) {
           const parsed = parseJsonAnswer(text);
-          if (!parsed.ok) return { ok: false, error: parsed.detail };
-          return { ok: true, text, json: parsed.value, usage: usageOf(r.stdout) };
+          if (!parsed.ok) return { ok: false, error: parsed.detail, transcript };
+          return { ok: true, text, json: parsed.value, usage: usageOf(r.stdout), transcript };
         }
-        return { ok: true, text, usage: usageOf(r.stdout) };
+        return { ok: true, text, usage: usageOf(r.stdout), transcript };
       }),
   };
 }

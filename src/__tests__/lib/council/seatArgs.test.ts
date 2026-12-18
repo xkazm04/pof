@@ -38,6 +38,9 @@ describe('claude seat args', () => {
     expect(after(a, '--permission-mode')).toBe('acceptEdits');
     expect(after(a, '--add-dir')).toBe('/area/run/s1');
     expect(a).toContain('--restricted');
+    // stream-json so the seat transcript shows every step; it needs --verbose with -p.
+    expect(after(a, '--output-format')).toBe('stream-json');
+    expect(a).toContain('--verbose');
   });
 });
 

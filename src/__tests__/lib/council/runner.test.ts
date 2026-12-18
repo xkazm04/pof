@@ -9,10 +9,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { runChild } from '@pof-std/bridge';
 import {
-  cancelRun, configureCouncilRunner, getRun, judgedFor, listRuns, revealRun, runPids, startRun, tryStartRun, waitForRun,
+  DEFAULT_RUN_TIMEOUT_MS, SEAT_TIMEOUT_MS, cancelRun, cancelSeat, configureCouncilRunner, getRun, judgedFor, listRuns, revealRun, runPids,
+  seatPids, startRun, tryStartRun, waitForRun,
 } from '@/lib/council/runner';
 import { insertRun } from '@/lib/council/councilDb';
-import { parseScores } from '@/lib/council/prompts';
+import { attemptJob, parseScores } from '@/lib/council/prompts';
+import { capText } from '@/lib/council/seatLog';
+import { listOutputFiles } from '@/lib/council/seats/common';
 import { claudeSeat } from '@/lib/council/seats/claude';
 import { seatsFrom } from '@/lib/council/presets';
 import type { SeatAdapter, SeatAdapters } from '@/lib/council/seats/types';
@@ -251,6 +254,202 @@ describe('council runner: timeouts and restarts', () => {
     const run = getRun(id) as CouncilRun;
     expect(run.state).toBe('failed');
     expect(run.outputs[0].error).toBe('server restarted');
+  });
+});
+
+/** A fake seat that spawns a real, idle child (so cancel must kill it by PID) and waits for its abort. */
+function idleChildSeat(extra: (seat: Seat, ctx: Parameters<SeatAdapter['run']>[2]) => void = () => undefined): SeatAdapter {
+  return {
+    run: async (seat, _job, ctx) => {
+      extra(seat, ctx);
+      const r = await runChild({
+        command: 'node', args: ['-e', 'console.log("idle child up");setInterval(function(){},1000)'], cwd: ctx.seatDir, env: process.env, signal: ctx.signal, onSpawn: ctx.onSpawn,
+      });
+      const transcript = { argv: ['node', '-e', '...'], stdout: r.stdout, stderr: r.stderr, code: r.code };
+      return r.aborted ? { ok: false, error: 'aborted', transcript } : { ok: true, text: 'finished?', transcript };
+    },
+  };
+}
+
+async function waitFor<T>(fn: () => T | undefined, ms = 5000): Promise<T> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = fn();
+    if (v !== undefined) return v;
+    if (Date.now() > end) throw new Error('waitFor timed out');
+    await sleep(25);
+  }
+}
+
+describe('council runner: per-seat cancel', () => {
+  it('cancels a running seat: its child PID dies, the sibling finishes, the run is done', async () => {
+    let releaseSibling: () => void = () => undefined;
+    const siblingGate = new Promise<void>((r) => { releaseSibling = r; });
+    configure({
+      run: async (seat, job, ctx) => {
+        if (seat.id === 's2') {
+          await siblingGate;
+          return { ok: true, text: 'sibling answers' };
+        }
+        return idleChildSeat().run(seat, job, ctx);
+      },
+    });
+    const started = startRun(input());
+    const pid = await waitFor(() => seatPids(started.id, 's1')[0]);
+    expect(pidAlive(pid)).toBe(true);
+    const r = await cancelSeat(started.id, 's1', 'descoped by the owner');
+    expect(r.ok).toBe(true);
+    expect(pidAlive(pid)).toBe(false);
+    const mid = getRun(started.id) as CouncilRun;
+    expect(mid.state).toBe('running');
+    expect(mid.outputs[0].state).toBe('failed');
+    expect(mid.outputs[0].error).toBe('cancelled: descoped by the owner');
+    expect(mid.outputs[1].state).toBe('running');
+    releaseSibling();
+    const run = (await waitForRun(started.id)) as CouncilRun;
+    expect(run.state).toBe('done');
+    expect(run.outputs.map((o) => [o.state, o.error ?? o.text])).toEqual([
+      ['failed', 'cancelled: descoped by the owner'], ['done', 'sibling answers'],
+    ]);
+    // The cancelled seat's transcript holds what its child printed before the kill.
+    const log = fs.readFileSync(path.join(run.outDir, run.outputs[0].log as string), 'utf8');
+    expect(log).toContain('idle child up');
+    expect(log).toContain('cancelled: descoped by the owner');
+  }, 20_000);
+
+  it('cancels a pending seat (waiting for a slot): it never starts, the run ends by the other seat', async () => {
+    const startedSeats: string[] = [];
+    let releaseFirst: () => void = () => undefined;
+    const gate = new Promise<void>((r) => { releaseFirst = r; });
+    configure({
+      run: async (seat) => {
+        startedSeats.push(seat.id);
+        await gate;
+        return { ok: true, text: `${seat.id} answers` };
+      },
+    }, { slots: 1 });
+    const started = startRun(input());
+    await waitFor(() => (startedSeats.length ? true : undefined));
+    expect(startedSeats).toEqual(['s1']);
+    const r = await cancelSeat(started.id, 'B', 'descoped by the owner'); // by blind label
+    expect(r.ok ? r.data.outputs[1].error : '').toBe('cancelled: descoped by the owner');
+    releaseFirst();
+    const run = (await waitForRun(started.id)) as CouncilRun;
+    expect(startedSeats).toEqual(['s1']);
+    expect(run.state).toBe('done');
+    expect(run.outputs[1].state).toBe('failed');
+    expect(run.outputs[1].startedAt).toBeUndefined();
+  }, 20_000);
+
+  it('answers a finished seat unchanged and refuses an unknown run or seat', async () => {
+    const run = (await waitForRun(startRun(input()).id)) as CouncilRun;
+    const r = await cancelSeat(run.id, 's1', 'too late');
+    expect(r.ok ? r.data.outputs[0].state : '').toBe('done');
+    expect((await cancelSeat(run.id, 's9')).ok).toBe(false);
+    expect((await cancelSeat('cr-nope', 's1')).ok).toBe(false);
+  });
+});
+
+describe('council runner: transcripts', () => {
+  it('writes every seat\'s CLI output to _logs/<seatId>.log, outside the seat folder', async () => {
+    configure({
+      run: async (seat) => ({ ok: true, text: 'ok', transcript: { argv: ['fakecli', '--model', seat.model], stdout: `stdout of ${seat.id}`, stderr: 'warn line', code: 0 } }),
+    });
+    const run = (await waitForRun(startRun(input()).id)) as CouncilRun;
+    expect(run.outputs.map((o) => o.log)).toEqual(['_logs/s1.log', '_logs/s2.log']);
+    const log = fs.readFileSync(path.join(run.outDir, '_logs', 's2.log'), 'utf8');
+    expect(log).toContain('Fake Codex xhigh');
+    expect(log).toContain('# argv: fakecli --model fake-codex-2');
+    expect(log).toContain('stdout of s2');
+    expect(log).toContain('warn line');
+    expect(log).toMatch(/# ended .*: done/);
+    expect(fs.readdirSync(path.join(run.outDir, 's2'))).toEqual([]);
+  });
+
+  it('a blind run hides the log path until reveal', async () => {
+    const started = startRun(input({ blind: true }));
+    await waitForRun(started.id);
+    expect((getRun(started.id) as CouncilRun).outputs.every((o) => o.log === undefined)).toBe(true);
+    expect((getRun(started.id, { reveal: true }) as CouncilRun).outputs[0].log).toBe('_logs/s1.log');
+  });
+
+  it('capText keeps head and tail of an over-long stream', () => {
+    const t = capText(`HEAD${'x'.repeat(5000)}TAIL`, 1000);
+    expect(t.startsWith('HEAD')).toBe(true);
+    expect(t.endsWith('TAIL')).toBe(true);
+    expect(t).toContain('characters cut');
+  });
+});
+
+describe('council runner: seat timeouts', () => {
+  const hang: SeatAdapter = {
+    run: (_seat, _job, ctx) => new Promise((resolve) => {
+      ctx.signal.addEventListener('abort', () => resolve({ ok: false, error: 'aborted' }), { once: true });
+    }),
+  };
+
+  it('honours seatTimeoutMs per run', async () => {
+    configure(hang);
+    const run = (await waitForRun(startRun(input({ seatTimeoutMs: 1000, timeoutMs: 60_000 })).id)) as CouncilRun;
+    expect(run.state).toBe('failed');
+    expect(run.outputs.map((o) => o.error)).toEqual(['seat timed out after 1 s', 'seat timed out after 1 s']);
+  }, 10_000);
+
+  it('refuses a seatTimeoutMs above the run timeout or below 1 s', () => {
+    const above = tryStartRun(input({ timeoutMs: 5000, seatTimeoutMs: 6000 }));
+    expect(above.ok ? '' : above.error).toMatch(/may not exceed the run timeout/);
+    expect(tryStartRun(input({ seatTimeoutMs: 10 })).ok).toBe(false);
+    expect(tryStartRun({ ...input(), seatTimeoutMs: 'soon' }).ok).toBe(false);
+    // The default run timeout is 60 min: a 50 min seat fits.
+    expect(tryStartRun(input({ seatTimeoutMs: 50 * 60 * 1000 })).ok).toBe(true);
+  });
+
+  it('defaults: spike seat 40 min, run 60 min', () => {
+    expect(SEAT_TIMEOUT_MS.spike).toBe(40 * 60 * 1000);
+    expect(DEFAULT_RUN_TIMEOUT_MS).toBe(60 * 60 * 1000);
+  });
+
+  it('a timed-out spike seat with an index.html keeps its files as a partial output; _qa/ is not listed', async () => {
+    configure({
+      run: (seat, _job, ctx) => new Promise((resolve) => {
+        if (seat.id === 's1') {
+          fs.writeFileSync(path.join(ctx.seatDir, 'index.html'), '<p>works</p>');
+          fs.writeFileSync(path.join(ctx.seatDir, 'stage.js'), '//');
+          fs.mkdirSync(path.join(ctx.seatDir, '_qa', 'profile'), { recursive: true });
+          fs.writeFileSync(path.join(ctx.seatDir, '_qa', 'profile', 'Cookies'), 'x');
+          fs.mkdirSync(path.join(ctx.seatDir, 'node_modules'), { recursive: true });
+          fs.writeFileSync(path.join(ctx.seatDir, 'node_modules', 'dep.js'), 'x');
+        }
+        ctx.signal.addEventListener('abort', () => resolve({ ok: false, error: 'aborted' }), { once: true });
+      }),
+    });
+    const run = (await waitForRun(startRun(input({ brief: { prompt: 'A page.', kind: 'spike' }, seatTimeoutMs: 1000 })).id)) as CouncilRun;
+    const [a, b] = run.outputs;
+    expect(a.state).toBe('failed');
+    expect(a.error).toBe('seat timed out after 1 s');
+    expect(a.partial).toBe(true);
+    expect(a.files).toEqual(['s1/index.html', 's1/stage.js']);
+    expect(b.partial).toBeUndefined();
+    expect(b.files).toBeUndefined();
+  }, 10_000);
+});
+
+describe('spike hygiene', () => {
+  it('listOutputFiles skips _qa/ and node_modules at any depth', () => {
+    const dir = path.join(BASE, 'hygiene', 's1');
+    fs.mkdirSync(path.join(dir, 'sub', '_qa'), { recursive: true });
+    fs.mkdirSync(path.join(dir, '_qa'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'index.html'), 'x');
+    fs.writeFileSync(path.join(dir, '_qa', 'shot.png'), 'x');
+    fs.writeFileSync(path.join(dir, 'sub', 'a.js'), 'x');
+    fs.writeFileSync(path.join(dir, 'sub', '_qa', 'b.js'), 'x');
+    expect(listOutputFiles(dir, path.dirname(dir), 'index.html')).toEqual(['s1/index.html', 's1/sub/a.js']);
+  });
+
+  it('the spike instruction asks for _qa/ and an early finish', () => {
+    const p = attemptJob({ prompt: 'A page.', kind: 'spike' }).prompt;
+    expect(p).toContain('_qa/');
+    expect(p).toMatch(/Finish and reply as soon as the page works/);
   });
 });
 

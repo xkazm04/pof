@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { CouncilBrief, CouncilOutput, OutputKind } from '@/lib/council/types';
 import type { SeatJob } from '@/lib/council/seats/types';
-import { IMAGE_FILE, SPIKE_ENTRY } from '@/lib/council/seats/common';
+import { IMAGE_FILE, QA_DIR, SPIKE_ENTRY } from '@/lib/council/seats/common';
 import type { Result } from '@/types/result';
 
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
@@ -51,7 +51,9 @@ function kindInstruction(kind: OutputKind, schema: unknown): string {
     return [
       `Build a runnable spike in the current folder: a self-contained \`${SPIKE_ENTRY}\` (plus any asset files beside it) that opens straight from disk in a browser.`,
       'No network at runtime: no CDN scripts, no remote fonts, no fetches to other hosts. Inline or bundle everything you need.',
-      'Work only inside the current folder; do not read or write anywhere else. When done, reply with one line saying what the page shows.',
+      'Work only inside the current folder; do not read or write anywhere else.',
+      `Keep every test artifact (browser profiles, screenshots, scratch files) inside a \`${QA_DIR}/\` subfolder; it is never shown to the owner.`,
+      'Finish and reply as soon as the page works: QA briefly, the owner judges. Reply with one line saying what the page shows.',
     ].join(' ');
   }
   if (schema !== undefined) {

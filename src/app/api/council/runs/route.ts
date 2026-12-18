@@ -1,7 +1,8 @@
 /**
  * `/api/council/runs` - the council runner over HTTP (`src/lib/council/runner.ts`).
  *
- *  - `POST` a `CouncilRunInput` (`{ mode, brief, seats, blind?, origin, outDir, timeoutMs? }`), or the same with
+ *  - `POST` a `CouncilRunInput` (`{ mode, brief, seats, blind?, origin, outDir, timeoutMs?, seatTimeoutMs? }`;
+ *    run default 60 min, seat default spike 40 min / others 10 min, `seatTimeoutMs` <= the run timeout), or the same with
  *    `preset: "<preset id>"` in place of `seats`. Starts the run in the background and answers 201 with the run
  *    (`running`, outputs `pending`); poll `GET /api/council/runs/<id>`. `outDir` must be an absolute folder inside
  *    the Poof file area (`<db dir>/games/`); anything else is refused 400. Operator-guarded (it spawns CLIs).

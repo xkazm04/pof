@@ -50,11 +50,14 @@ export interface CouncilRunInput {
   origin: string;
   /** Where outputs land (an absolute folder inside the file area). */
   outDir: string;
-  /** Wall-clock cap for the whole run, ms. */
+  /** Wall-clock cap for the whole run, ms (default 60 min). */
   timeoutMs?: number;
+  /** Per-seat wall clock for this run, ms, from the moment a seat holds a slot; overrides the per-kind default (spike 40 min, others 10 min). Must not exceed the run timeout. */
+  seatTimeoutMs?: number;
 }
 
 export type RunState = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+/** A cancelled seat (`cancelSeat`) ends `failed` with `error: 'cancelled: <reason>'`; the rest of the run goes on. */
 export type OutputState = 'pending' | 'running' | 'done' | 'failed';
 
 export interface CouncilOutput {
@@ -72,6 +75,13 @@ export interface CouncilOutput {
   /** `judge` mode: the scores this seat gave, by judged output id. */
   scores?: Record<string, { score: number; reason: string }>;
   error?: string;
+  /**
+   * Set on a `failed` image/spike output that ended by timeout or cancel while its entry file (`image.png` /
+   * `index.html`) already existed: `files` are kept, so the Studio can still land the work. Absent otherwise.
+   */
+  partial?: boolean;
+  /** The seat's CLI transcript (stdout + stderr, capped), relative to the run's outDir: `_logs/<seatId>.log`. Outside the seat folder, so it never lands in a round. */
+  log?: string;
   startedAt?: string;
   endedAt?: string;
   usage?: { inputTokens?: number; outputTokens?: number };

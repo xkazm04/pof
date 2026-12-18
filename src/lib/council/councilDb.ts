@@ -45,6 +45,10 @@ function ensureTables(db: Database.Database): void {
     );
     CREATE INDEX IF NOT EXISTS idx_council_outputs_run ON council_outputs(run_id, label);
   `);
+  // Columns added after the first release (WPf, 2026-12-18): partial outputs and seat transcripts.
+  const cols = new Set((db.prepare('PRAGMA table_info(council_outputs)').all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has('partial')) db.exec('ALTER TABLE council_outputs ADD COLUMN partial INTEGER');
+  if (!cols.has('log')) db.exec('ALTER TABLE council_outputs ADD COLUMN log TEXT');
 }
 
 export function getCouncilDb(): Database.Database {
@@ -63,6 +67,7 @@ interface RunRow {
 interface OutputRow {
   id: string; run_id: string; seat_id: string; label: string; state: string; kind: string; text: string | null;
   files: string | null; scores: string | null; error: string | null; started_at: string | null; ended_at: string | null; usage: string | null;
+  partial: number | null; log: string | null;
 }
 
 function parse<T>(s: string | null): T | undefined {
@@ -89,6 +94,8 @@ function toOutput(r: OutputRow): CouncilOutput {
     ...(files ? { files } : {}),
     ...(scores ? { scores } : {}),
     ...(r.error !== null ? { error: r.error } : {}),
+    ...(r.partial === 1 ? { partial: true } : {}),
+    ...(r.log !== null && r.log !== undefined ? { log: r.log } : {}),
     ...(r.started_at !== null ? { startedAt: r.started_at } : {}),
     ...(r.ended_at !== null ? { endedAt: r.ended_at } : {}),
     ...(usage ? { usage } : {}),
@@ -129,7 +136,7 @@ export function insertRun(run: CouncilRun): void {
   })();
 }
 
-export type OutputPatch = Partial<Pick<CouncilOutput, 'state' | 'text' | 'files' | 'scores' | 'error' | 'startedAt' | 'endedAt' | 'usage'>>;
+export type OutputPatch = Partial<Pick<CouncilOutput, 'state' | 'text' | 'files' | 'scores' | 'error' | 'partial' | 'log' | 'startedAt' | 'endedAt' | 'usage'>>;
 
 export function updateOutput(id: string, patch: OutputPatch): void {
   const cols: string[] = [];
@@ -143,6 +150,8 @@ export function updateOutput(id: string, patch: OutputPatch): void {
   if (patch.files !== undefined) set('files', JSON.stringify(patch.files));
   if (patch.scores !== undefined) set('scores', JSON.stringify(patch.scores));
   if (patch.error !== undefined) set('error', patch.error);
+  if (patch.partial !== undefined) set('partial', patch.partial ? 1 : null);
+  if (patch.log !== undefined) set('log', patch.log);
   if (patch.startedAt !== undefined) set('started_at', patch.startedAt);
   if (patch.endedAt !== undefined) set('ended_at', patch.endedAt);
   if (patch.usage !== undefined) set('usage', JSON.stringify(patch.usage));

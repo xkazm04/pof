@@ -28,6 +28,15 @@ export interface SeatContext {
   onSpawn?: (pid: number) => void;
 }
 
+/** What the CLI printed, for the seat's log (`<runOutDir>/_logs/<seatId>.log`); the runner caps and writes it. */
+export interface SeatTranscript {
+  /** The argument vector (never the prompt: that travels on stdin). */
+  argv?: readonly string[];
+  stdout: string;
+  stderr: string;
+  code?: number | null;
+}
+
 export type SeatResult =
   | {
       ok: true;
@@ -36,8 +45,9 @@ export type SeatResult =
       json?: unknown;
       files?: string[];
       usage?: { inputTokens?: number; outputTokens?: number };
+      transcript?: SeatTranscript;
     }
-  | { ok: false; error: string };
+  | { ok: false; error: string; transcript?: SeatTranscript };
 
 export interface SeatAdapter {
   run(seat: Seat, job: SeatJob, ctx: SeatContext): Promise<SeatResult>;

@@ -7,7 +7,11 @@
  *    concurrent CLI children (`slots.ts`), each with its own timeout, all under the run timeout.
  *  - Reads (`getRun`, `listRuns`) strip seat identity while a run is blind and not revealed.
  *  - `cancelRun` aborts the run: every child's process tree is killed by its PID (the Bridge's
- *    `runChild` reaper) before the call returns.
+ *    `runChild` reaper) before the call returns. `cancelSeat` does the same for ONE seat (each seat
+ *    has its own abort and PID set); the other seats go on.
+ *  - Every seat's CLI transcript lands in `<outDir>/_logs/<seatId>.log` (`seatLog.ts`).
+ *  - A spike/image seat stopped by timeout or cancel keeps its files when its entry file exists
+ *    (`state: 'failed'`, `partial: true`), so the Studio can still land the work.
  *  - The job registry lives in this server process. A run still `running` in the DB with no job
  *    here was orphaned by a restart and is marked `failed` ("server restarted") on its next read.
  */
@@ -18,13 +22,15 @@ import { logger } from '@/lib/logger';
 import { listGameSummaries } from '@/lib/games/registered/registeredGames';
 import { checkOutDir, checkRefs, fileAreaRoot } from '@/lib/council/area';
 import {
-  failOpenOutputs, insertRun, readRun, readRuns, setRevealed, updateOutput, updateRunState,
+  failOpenOutputs, insertRun, readRun, readRuns, setRevealed, updateOutput, updateRunState, type OutputPatch,
 } from '@/lib/council/councilDb';
 import { SEAT_EFFORTS, SUPPORTED_CLIS, labelFor } from '@/lib/council/presets';
 import { attemptJob, judgeJob, parseScores, sourceItem, synthesisJob, type SourceItem } from '@/lib/council/prompts';
 import { acquireSlot } from '@/lib/council/slots';
 import { defaultSeatAdapters } from '@/lib/council/seats';
-import type { SeatAdapters, SeatJob, SeatJobKind } from '@/lib/council/seats/types';
+import { IMAGE_FILE, SPIKE_ENTRY, listOutputFiles } from '@/lib/council/seats/common';
+import { finishSeatLog, noteSeatLog, seatLogRel, startSeatLog } from '@/lib/council/seatLog';
+import type { SeatAdapters, SeatJob, SeatJobKind, SeatTranscript } from '@/lib/council/seats/types';
 import type {
   CouncilBrief, CouncilMode, CouncilOutput, CouncilRun, CouncilRunInput, OutputKind, Seat,
 } from '@/lib/council/types';
@@ -35,16 +41,19 @@ import type { Result } from '@/types/result';
 const MODES: readonly CouncilMode[] = ['attempts', 'judge', 'synthesis'];
 const KINDS: readonly OutputKind[] = ['text', 'image', 'spike'];
 export const MAX_SEATS = 6;
-export const DEFAULT_RUN_TIMEOUT_MS = 30 * 60 * 1000;
+export const DEFAULT_RUN_TIMEOUT_MS = 60 * 60 * 1000;
 export const MAX_RUN_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 export const MIN_RUN_TIMEOUT_MS = 1000;
-/** Per-seat wall clock, from the moment the seat holds a slot. */
+export const MIN_SEAT_TIMEOUT_MS = 1000;
+/** Per-seat wall clock, from the moment the seat holds a slot. `CouncilRunInput.seatTimeoutMs` overrides it for one run. */
 export const SEAT_TIMEOUT_MS: Record<SeatJobKind, number> = {
   text: 10 * 60 * 1000,
   judge: 10 * 60 * 1000,
   image: 10 * 60 * 1000,
-  spike: 20 * 60 * 1000,
+  spike: 40 * 60 * 1000,
 };
+export const DEFAULT_CANCEL_REASON = 'cancelled by the operator';
+const MAX_REASON = 200;
 /** Model ids reach a shell command line on Windows: a strict charset, no quoting games. */
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._\-[\]]{0,79}$/;
 const SEAT_ID = /^[a-z0-9][a-z0-9-]{0,15}$/;
@@ -84,9 +93,21 @@ function knownGameRoots(): string[] {
 
 // ── the job registry (this process) ─────────────────────────────────────────────────────────────
 
-interface ActiveRun {
+/** One seat of a live run: its own abort (per-seat cancel and timeout), its own child PIDs. */
+interface LiveSeat {
   controller: AbortController;
   pids: Set<number>;
+  /** Set by `cancelSeat`. */
+  cancelReason?: string;
+  /** Settles when the seat's output row is final. */
+  done: Promise<void>;
+}
+
+interface ActiveRun {
+  controller: AbortController;
+  /** Every child PID of the run (all seats). */
+  pids: Set<number>;
+  seats: Map<string, LiveSeat>;
   reason?: 'cancelled' | 'timeout';
   timeoutMs: number;
   done: Promise<void>;
@@ -160,6 +181,13 @@ function checkInput(raw: unknown): Result<Plan, string> {
     }
     timeoutMs = raw.timeoutMs;
   }
+  let seatTimeoutMs: number | undefined;
+  if (raw.seatTimeoutMs !== undefined) {
+    const s = raw.seatTimeoutMs;
+    if (typeof s !== 'number' || !Number.isFinite(s) || s < MIN_SEAT_TIMEOUT_MS) return { ok: false, error: `seatTimeoutMs must be a number of ms, at least ${MIN_SEAT_TIMEOUT_MS}` };
+    if (s > timeoutMs) return { ok: false, error: `seatTimeoutMs (${s}) may not exceed the run timeout (${timeoutMs} ms)` };
+    seatTimeoutMs = s;
+  }
   const brief: CouncilBrief = {
     prompt: b.prompt,
     kind: b.kind as OutputKind,
@@ -189,6 +217,7 @@ function checkInput(raw: unknown): Result<Plan, string> {
   }
   const input: CouncilRunInput = {
     mode, brief, seats: seats.data, blind: raw.blind === true, origin: raw.origin, outDir: outDir.data, timeoutMs,
+    ...(seatTimeoutMs !== undefined ? { seatTimeoutMs } : {}),
   };
   return { ok: true, data: { input, working: mode === 'synthesis' ? [seats.data[0]] : seats.data, ...(source ? { source } : {}) } };
 }
@@ -224,65 +253,114 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-async function runSeat(plan: Plan, run: CouncilRun, output: CouncilOutput, seat: Seat, active: ActiveRun): Promise<void> {
+/** A stopped spike/image seat's work so far: its files when the entry file exists, else undefined. */
+function partialFiles(kind: SeatJobKind, seatDir: string, runOutDir: string): string[] | undefined {
+  if (kind === 'spike' && fs.existsSync(path.join(seatDir, SPIKE_ENTRY))) return listOutputFiles(seatDir, runOutDir, SPIKE_ENTRY);
+  if (kind === 'image' && fs.existsSync(path.join(seatDir, IMAGE_FILE))) {
+    return [path.relative(runOutDir, path.join(seatDir, IMAGE_FILE)).split(path.sep).join('/')];
+  }
+  return undefined;
+}
+
+async function runSeat(plan: Plan, run: CouncilRun, output: CouncilOutput, seat: Seat, active: ActiveRun, live: LiveSeat): Promise<void> {
+  const outDir = run.outDir;
   const planned = jobFor(plan, seat);
+  startSeatLog(outDir, seat, 'error' in planned ? plan.input.brief.kind : planned.job.kind, nowIso());
+  updateOutput(output.id, { log: seatLogRel(seat.id) });
+  let transcript: SeatTranscript | undefined;
+  const fail = (patch: OutputPatch & { error: string }): void => {
+    const end = nowIso();
+    updateOutput(output.id, { ...patch, state: 'failed', endedAt: end });
+    finishSeatLog(outDir, seat.id, transcript, `failed: ${patch.error}${patch.partial ? ' (partial output kept)' : ''}`, end);
+  };
+  const succeed = (patch: OutputPatch): void => {
+    const end = nowIso();
+    updateOutput(output.id, { ...patch, state: 'done', endedAt: end });
+    finishSeatLog(outDir, seat.id, transcript, 'done', end);
+  };
   if ('error' in planned) {
-    updateOutput(output.id, { state: 'failed', error: planned.error, endedAt: nowIso() });
+    fail({ error: planned.error });
     return;
   }
   const adapter = adapters()[seat.cli];
   if (!adapter) {
-    updateOutput(output.id, { state: 'failed', error: `no adapter for cli ${seat.cli}`, endedAt: nowIso() });
+    fail({ error: `no adapter for cli ${seat.cli}` });
     return;
   }
-  const seatCtl = new AbortController();
+  const kind = planned.job.kind;
+  const seatCtl = live.controller;
   const onRunAbort = (): void => seatCtl.abort();
   active.controller.signal.addEventListener('abort', onRunAbort, { once: true });
   if (active.controller.signal.aborted) seatCtl.abort();
+  const seatMs = plan.input.seatTimeoutMs ?? deps.seatTimeoutMs?.[kind] ?? SEAT_TIMEOUT_MS[kind];
+  const seatDir = path.join(outDir, seat.id);
   let seatTimedOut = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let release: (() => void) | undefined;
+  const stopReason = (): string => {
+    if (live.cancelReason !== undefined) return `cancelled: ${live.cancelReason}`;
+    if (seatTimedOut) return `seat timed out after ${Math.round(seatMs / 1000)} s`;
+    return abortReason(active);
+  };
+  /** Stopped by cancel or a timeout: keep a spike/image seat's work so far when its entry file exists. */
+  const failStopped = (): void => {
+    const files = partialFiles(kind, seatDir, outDir);
+    fail({ error: stopReason(), ...(files ? { files, partial: true } : {}) });
+  };
   try {
+    if (seatCtl.signal.aborted) {
+      failStopped(); // cancelled before it began: it never starts
+      return;
+    }
     release = await acquireSlot(seatCtl.signal, { ...(deps.slotDir ? { dir: deps.slotDir } : {}), ...(deps.slots ? { slots: deps.slots } : {}) });
-    const seatMs = deps.seatTimeoutMs?.[planned.job.kind] ?? SEAT_TIMEOUT_MS[planned.job.kind];
+    if (seatCtl.signal.aborted) {
+      failStopped();
+      return;
+    }
     timer = setTimeout(() => {
       seatTimedOut = true;
       seatCtl.abort();
     }, seatMs);
-    const seatDir = path.join(run.outDir, seat.id);
     fs.mkdirSync(seatDir, { recursive: true });
-    updateOutput(output.id, { state: 'running', startedAt: nowIso() });
+    const startedAt = nowIso();
+    noteSeatLog(outDir, seat.id, `started ${startedAt} (holds a slot; seat timeout ${Math.round(seatMs / 1000)} s)`);
+    updateOutput(output.id, { state: 'running', startedAt });
     const r = await adapter.run(seat, planned.job, {
-      seatDir, runOutDir: run.outDir, signal: seatCtl.signal, onSpawn: (pid) => active.pids.add(pid),
+      seatDir,
+      runOutDir: outDir,
+      signal: seatCtl.signal,
+      onSpawn: (pid) => {
+        active.pids.add(pid);
+        live.pids.add(pid);
+        noteSeatLog(outDir, seat.id, `child pid ${pid}`);
+      },
     });
+    transcript = r.transcript;
     if (seatCtl.signal.aborted) {
-      const why = seatTimedOut ? `seat timed out after ${Math.round(seatMs / 1000)} s` : abortReason(active);
-      updateOutput(output.id, { state: 'failed', error: why, endedAt: nowIso() });
+      failStopped();
       return;
     }
     if (!r.ok) {
-      updateOutput(output.id, { state: 'failed', error: r.error, endedAt: nowIso() });
+      fail({ error: r.error });
       return;
     }
     if (planned.judged) {
       const scores = parseScores(r.json, planned.judged.map((j) => j.id));
       if (!scores.ok) {
-        updateOutput(output.id, { state: 'failed', error: scores.error, ...(r.text !== undefined ? { text: r.text } : {}), endedAt: nowIso() });
+        fail({ error: scores.error, ...(r.text !== undefined ? { text: r.text } : {}) });
         return;
       }
-      updateOutput(output.id, { state: 'done', scores: scores.data, ...(r.usage ? { usage: r.usage } : {}), endedAt: nowIso() });
+      succeed({ scores: scores.data, ...(r.usage ? { usage: r.usage } : {}) });
       return;
     }
-    updateOutput(output.id, {
-      state: 'done',
+    succeed({
       ...(r.text !== undefined ? { text: r.text } : {}),
       ...(r.files ? { files: r.files } : {}),
       ...(r.usage ? { usage: r.usage } : {}),
-      endedAt: nowIso(),
     });
   } catch (e) {
-    const why = seatCtl.signal.aborted ? (seatTimedOut ? 'seat timed out' : abortReason(active)) : (e instanceof Error ? e.message : String(e));
-    updateOutput(output.id, { state: 'failed', error: why, endedAt: nowIso() });
+    if (seatCtl.signal.aborted) failStopped();
+    else fail({ error: e instanceof Error ? e.message : String(e) });
   } finally {
     if (timer) clearTimeout(timer);
     release?.();
@@ -300,9 +378,12 @@ async function execute(plan: Plan, run: CouncilRun, active: ActiveRun): Promise<
     active.controller.abort();
   }, active.timeoutMs);
   try {
+    // Every seat's `done` is assigned synchronously here, before any await: `cancelSeat` can wait on it at once.
     await Promise.all(run.outputs.map((o) => {
       const seat = run.seats.find((s) => s.id === o.seatId) as Seat;
-      return runSeat(plan, run, o, seat, active);
+      const live = active.seats.get(seat.id) as LiveSeat;
+      live.done = runSeat(plan, run, o, seat, active, live).catch((e) => logger.error(`council seat ${seat.id} crashed`, e));
+      return live.done;
     }));
   } catch (e) {
     logger.error('council run crashed', e);
@@ -347,7 +428,9 @@ export function presentRun(run: CouncilRun, reveal = false): CouncilRun {
   return {
     ...run,
     seats: [],
-    outputs: run.outputs.map((o) => ({ ...o, seatId: '', ...(o.error !== undefined ? { error: scrub(o.error, run.seats) } : {}) })),
+    // `log` is dropped too: the transcript names the model.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructured to OMIT the key
+    outputs: run.outputs.map(({ log: _log, ...o }) => ({ ...o, seatId: '', ...(o.error !== undefined ? { error: scrub(o.error, run.seats) } : {}) })),
   };
 }
 
@@ -396,7 +479,11 @@ export function tryStartRun(raw: unknown): Result<CouncilRun, string> {
   }
   insertRun(run);
   const active: ActiveRun = {
-    controller: new AbortController(), pids: new Set(), timeoutMs: input.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS, done: Promise.resolve(),
+    controller: new AbortController(),
+    pids: new Set(),
+    seats: new Map(plan.working.map((s) => [s.id, { controller: new AbortController(), pids: new Set<number>(), done: Promise.resolve() }])),
+    timeoutMs: input.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS,
+    done: Promise.resolve(),
   };
   registry().set(run.id, active);
   active.done = execute(plan, run, active)
@@ -425,6 +512,35 @@ export async function cancelRun(id: string): Promise<Result<CouncilRun, string>>
   }
   const run = getRun(id);
   return run ? { ok: true, data: run } : { ok: false, error: `no council run ${id}` };
+}
+
+/**
+ * Cancel ONE seat of a live run (the owner descopes it); the other seats go on and the run ends `done` or
+ * `failed` by them. A pending seat never starts; a running seat's children are killed by their own PIDs (the
+ * seat's abort reaches `runChild`'s reaper) before this answers. The output ends `failed` with
+ * `error: 'cancelled: <reason>'`, keeping a spike/image seat's work so far as a `partial` output.
+ * `seat` is the seat id (`s2`) or the output's label (`B`, for blind runs). A seat that already finished, or a
+ * run that is no longer live, is answered unchanged.
+ */
+export async function cancelSeat(runId: string, seat: string, reason?: string): Promise<Result<CouncilRun, string>> {
+  const why = (reason ?? '').trim().slice(0, MAX_REASON) || DEFAULT_CANCEL_REASON;
+  const stored = readRun(runId);
+  if (!stored) return { ok: false, error: `no council run ${runId}` };
+  const output = stored.outputs.find((o) => o.seatId === seat) ?? stored.outputs.find((o) => o.label === seat);
+  if (!output) return { ok: false, error: `council run ${runId} has no seat or output label "${seat}"` };
+  const live = registry().get(runId)?.seats.get(output.seatId);
+  if (live && (output.state === 'pending' || output.state === 'running')) {
+    live.cancelReason ??= why;
+    live.controller.abort();
+    await live.done;
+  }
+  const run = getRun(runId);
+  return run ? { ok: true, data: run } : { ok: false, error: `no council run ${runId}` };
+}
+
+/** The PIDs one seat of a live run has spawned (for diagnostics and tests). */
+export function seatPids(runId: string, seatId: string): number[] {
+  return [...(registry().get(runId)?.seats.get(seatId)?.pids ?? [])];
 }
 
 /** Lift the blind: seat identity shows on every later read. */

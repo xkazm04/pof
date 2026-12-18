@@ -14,6 +14,7 @@ export const councilPaths = {
   presets: () => '/api/council/presets',
   runs: () => '/api/council/runs',
   run: (id: string) => `/api/council/runs/${encodeURIComponent(id)}`,
+  seat: (id: string, seat: string) => `/api/council/runs/${encodeURIComponent(id)}/seats/${encodeURIComponent(seat)}`,
 } as const;
 
 const MODES = ['attempts', 'judge', 'synthesis'] as const;
@@ -68,7 +69,8 @@ export const COUNCIL_TOOLS: ToolDef[] = [
       schema: { type: 'object', description: 'kind text: a JSON schema the answer must satisfy.' },
       ofRunId: { type: 'string', description: 'judge / synthesis: the run whose outputs are judged or fused.' },
       ofOutputIds: { type: 'array', items: STR, description: 'judge / synthesis: which outputs of ofRunId (default: every finished one).' },
-      timeoutMs: { type: 'number', description: 'Wall-clock cap for the whole run, ms (default 30 min).' },
+      timeoutMs: { type: 'number', description: 'Wall-clock cap for the whole run, ms (default 60 min).' },
+      seatTimeoutMs: { type: 'number', description: 'Per-seat wall clock for this run, ms (default: spike 40 min, others 10 min); may not exceed the run timeout.' },
     }, ['mode', 'kind', 'prompt', 'outDir']),
     handler: async (args, pof) => {
       const mode = oneOf(args, 'mode', MODES);
@@ -91,6 +93,7 @@ export const COUNCIL_TOOLS: ToolDef[] = [
         outDir: reqStr(args, 'outDir'),
         ...(typeof args.blind === 'boolean' ? { blind: args.blind } : {}),
         ...(typeof args.timeoutMs === 'number' ? { timeoutMs: args.timeoutMs } : {}),
+        ...(typeof args.seatTimeoutMs === 'number' ? { seatTimeoutMs: args.seatTimeoutMs } : {}),
       };
       return pof.post(councilPaths.runs(), body);
     },
@@ -103,5 +106,23 @@ export const COUNCIL_TOOLS: ToolDef[] = [
       + 'Poll it after pof_council_run until the state is done, failed or cancelled. A blind run shows no seat identity until it is revealed.',
     inputSchema: obj({ runId: { type: 'string', description: 'The run id pof_council_run returned ("cr-...").' } }, ['runId']),
     handler: async (args, pof) => pof.get(councilPaths.run(reqStr(args, 'runId'))),
+  },
+  {
+    name: 'pof_council_cancel_seat',
+    // Kills one seat's CLI children (by their own PIDs) and ends its output; the rest of the run goes on.
+    annotations: writes('Council: cancel one seat', { destructive: true, idempotent: true }),
+    description:
+      'Cancel ONE seat of a running council run (the owner descopes it, e.g. "drop the GPT 6.1 variant"); the other seats go on and the run ends by them. '
+      + 'A pending seat never starts; a running seat\'s CLI processes are killed. Its output ends failed with error "cancelled: <reason>"; a spike/image seat that already wrote its entry file keeps its files (partial: true). '
+      + '`seat` is the seat id ("s2") or, for a blind run, the output label ("B"). Answers the run.',
+    inputSchema: obj({
+      runId: { type: 'string', description: 'The run id ("cr-...").' },
+      seat: { type: 'string', description: 'The seat id ("s2") or the output label ("B").' },
+      reason: { type: 'string', description: 'Why, in a few words, e.g. "descoped by the owner" (default "cancelled by the operator").' },
+    }, ['runId', 'seat']),
+    handler: async (args, pof) => {
+      const reason = optStr(args, 'reason');
+      return pof.post(councilPaths.seat(reqStr(args, 'runId'), reqStr(args, 'seat')), reason !== undefined ? { reason } : {});
+    },
   },
 ];

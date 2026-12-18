@@ -10,7 +10,10 @@
  *  - `text` / `judge`: the Bridge stance (`--tools ""`, one turn, a neutral system prompt) unless
  *    the job has images, in which case the Read tool alone is allowed on the images' folders.
  *  - `image`: refused. Claude Code has no image-generation tool.
- *  - `spike`: Read/Write/Edit/Glob only, `acceptEdits`, cwd = the seat folder, `--add-dir` it.
+ *  - `spike`: Read/Write/Edit/Glob only, `acceptEdits`, cwd = the seat folder, `--add-dir` it;
+ *    `--output-format stream-json --verbose` so the seat's transcript shows every step.
+ *
+ * Every result carries the CLI's stdout/stderr as `transcript`; the runner writes it to the seat's log.
  */
 import { writeFile } from 'node:fs/promises';
 import fs from 'node:fs';
@@ -18,7 +21,7 @@ import path from 'node:path';
 import { childEnv, parseClaudeResult, runChild, withTempDir } from '@pof-std/bridge';
 import type { Seat } from '@/lib/council/types';
 import { SPIKE_ENTRY, listOutputFiles, tailOf, uniqueDirs } from '@/lib/council/seats/common';
-import type { SeatAdapter, SeatContext, SeatJob, SeatResult } from '@/lib/council/seats/types';
+import type { SeatAdapter, SeatContext, SeatJob, SeatResult, SeatTranscript } from '@/lib/council/seats/types';
 
 const STRIP_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'];
 const SPIKE_TOOLS = 'Read,Write,Edit,Glob';
@@ -53,11 +56,16 @@ export function claudeTextArgs(seat: Seat, systemFile: string, readDirs: readonl
   ];
 }
 
-/** Spike calls: file tools only, edits auto-accepted, confined to the seat folder. */
+/**
+ * Spike calls: file tools only, edits auto-accepted, confined to the seat folder. `stream-json --verbose`
+ * prints one JSON event per message and tool call, so the seat's transcript shows its progress; the last
+ * line is the same `result` object `--output-format json` prints, which `parseClaudeResult` reads.
+ */
 export function claudeSpikeArgs(seat: Seat, seatDir: string): string[] {
   return [
     '-p',
-    '--output-format', 'json',
+    '--output-format', 'stream-json',
+    '--verbose',
     '--tools', SPIKE_TOOLS,
     '--allowedTools', SPIKE_TOOLS,
     '--restricted',
@@ -89,33 +97,37 @@ export function claudeSeat(command = 'claude'): SeatAdapter {
         return { ok: false, error: 'a claude seat cannot make images (Claude Code has no image-generation tool); use a codex seat for image briefs' };
       }
       if (job.kind === 'spike') {
+        const args = claudeSpikeArgs(seat, ctx.seatDir);
         const r = await runChild({
-          command, args: claudeSpikeArgs(seat, ctx.seatDir), stdin: job.prompt, cwd: ctx.seatDir, env, signal: ctx.signal, onSpawn: ctx.onSpawn,
+          command, args, stdin: job.prompt, cwd: ctx.seatDir, env, signal: ctx.signal, onSpawn: ctx.onSpawn,
         });
-        if (r.aborted) return { ok: false, error: 'aborted' };
-        if (r.spawnError !== undefined) return { ok: false, error: `could not start claude: ${r.spawnError}` };
+        const transcript: SeatTranscript = { argv: [command, ...args], stdout: r.stdout, stderr: r.stderr, code: r.code };
+        if (r.aborted) return { ok: false, error: 'aborted', transcript };
+        if (r.spawnError !== undefined) return { ok: false, error: `could not start claude: ${r.spawnError}`, transcript };
         const parsed = fromParsed(r.stdout, false);
         if (!fs.existsSync(path.join(ctx.seatDir, SPIKE_ENTRY))) {
           const why = parsed.ok ? tailOf(parsed.text ?? '', 300) : parsed.error;
-          return { ok: false, error: `claude made no ${SPIKE_ENTRY} (exit ${String(r.code)}): ${why || tailOf(r.stderr)}` };
+          return { ok: false, error: `claude made no ${SPIKE_ENTRY} (exit ${String(r.code)}): ${why || tailOf(r.stderr)}`, transcript };
         }
         return parsed.ok
-          ? { ...parsed, files: listOutputFiles(ctx.seatDir, ctx.runOutDir, SPIKE_ENTRY) }
-          : { ok: true, files: listOutputFiles(ctx.seatDir, ctx.runOutDir, SPIKE_ENTRY) };
+          ? { ...parsed, files: listOutputFiles(ctx.seatDir, ctx.runOutDir, SPIKE_ENTRY), transcript }
+          : { ok: true, files: listOutputFiles(ctx.seatDir, ctx.runOutDir, SPIKE_ENTRY), transcript };
       }
       // text and judge
-      return withTempDir(async (dir) => {
+      return withTempDir(async (dir): Promise<SeatResult> => {
         const systemFile = path.join(dir, 'system.txt');
         await writeFile(systemFile, CLAUDE_SEAT_SYSTEM, 'utf8');
         const images = job.images ?? [];
+        const args = claudeTextArgs(seat, systemFile, uniqueDirs(images));
         const r = await runChild({
-          command, args: claudeTextArgs(seat, systemFile, uniqueDirs(images)), stdin: job.prompt, cwd: dir, env, signal: ctx.signal, onSpawn: ctx.onSpawn,
+          command, args, stdin: job.prompt, cwd: dir, env, signal: ctx.signal, onSpawn: ctx.onSpawn,
         });
-        if (r.aborted) return { ok: false, error: 'aborted' };
-        if (r.spawnError !== undefined) return { ok: false, error: `could not start claude: ${r.spawnError}` };
+        const transcript: SeatTranscript = { argv: [command, ...args], stdout: r.stdout, stderr: r.stderr, code: r.code };
+        if (r.aborted) return { ok: false, error: 'aborted', transcript };
+        if (r.spawnError !== undefined) return { ok: false, error: `could not start claude: ${r.spawnError}`, transcript };
         const parsed = fromParsed(r.stdout, job.json === true);
-        if (!parsed.ok && r.code !== 0 && r.stderr.trim()) return { ok: false, error: `claude exited ${String(r.code)}: ${tailOf(r.stderr)}` };
-        return parsed;
+        if (!parsed.ok && r.code !== 0 && r.stderr.trim()) return { ok: false, error: `claude exited ${String(r.code)}: ${tailOf(r.stderr)}`, transcript };
+        return { ...parsed, transcript };
       });
     },
   };

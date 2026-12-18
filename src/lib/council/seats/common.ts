@@ -6,10 +6,15 @@ import path from 'node:path';
 export const SPIKE_ENTRY = 'index.html';
 export const IMAGE_FILE = 'image.png';
 
-const SKIP_NAMES = new Set(['.git', 'node_modules']);
+/** The folder a spike seat keeps its test artifacts in (browser profiles, screenshots, scratch); never an output. */
+export const QA_DIR = '_qa';
+const SKIP_NAMES = new Set(['.git', 'node_modules', QA_DIR]);
 const MAX_FILES = 200;
 
-/** Every file under `seatDir`, relative to `runOutDir` with forward slashes; `first` (if present) leads. */
+/**
+ * Every file under `seatDir`, relative to `runOutDir` with forward slashes; `first` (if present) leads.
+ * Skips `_qa/`, `node_modules/` and `.git/` at any depth.
+ */
 export function listOutputFiles(seatDir: string, runOutDir: string, first?: string): string[] {
   const out: string[] = [];
   const walk = (dir: string): void => {

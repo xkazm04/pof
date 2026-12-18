@@ -52,6 +52,7 @@ export const EXAMPLE_SKIP: Record<string, string> = {
   pof_decide_request_done: 'write tool — settles an owner request (once only, 409 after); covered by decide-tools.test.ts with a mocked client',
   pof_council_run: 'write tool that spends one model call per seat — covered by the app runner tests with fake seats and the WPa manual smoke',
   pof_council_get: 'needs a concrete runId — a fresh DB has no council run',
+  pof_council_cancel_seat: 'needs a concrete live runId + seat — a fresh DB has no council run; covered by the app runner tests with fake seats',
 };
 
 /**
