@@ -1,0 +1,18 @@
+{
+  "name": "@pof-std/engine-exec-playcanvas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PlayCanvas Engine behind the render boundary: Poof decides what to draw, PlayCanvas's forward renderer draws it on WebGL2 or WebGPU. Every PlayCanvas internal it touches goes through src/pcShim.ts.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  },
+  "dependencies": {
+    "@pof-std/engine-render3d": "0.1.0",
+    "playcanvas": "2.25.0"
+  }
+}

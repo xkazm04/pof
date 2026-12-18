@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@pof-std/engine-exec-cpu": "0.1.0",
+    "@pof-std/engine-exec-playcanvas": "0.1.0",
     "@pof-std/engine-exec-poof": "0.1.0",
     "@pof-std/engine-host": "0.1.0",
     "@pof-std/engine-render3d": "0.1.0"
