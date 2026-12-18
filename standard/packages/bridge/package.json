@@ -1,0 +1,20 @@
+{
+  "name": "@pof-std/bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Poof Bridge: the helper a player runs on their own computer so a browser game's host page can use the player's own Claude Code or Codex subscription (pof.bridge/1).",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "poof-bridge": "src/cli.ts"
+  },
+  "pofStd": {
+    "browser": false
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0"
+  }
+}
