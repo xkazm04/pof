@@ -415,6 +415,8 @@ export function createGlExecutor(world: RenderWorld): Executor {
     async capture(f: FrameRequest): Promise<Capture> {
       const g = gl;
       if (!g) throw new Error('capture before a successful init');
+      // On a lost context readPixels writes nothing: never return those zeros as a measurement.
+      if (g.isContextLost()) throw new Error('capture failed: the WebGL2 context is lost');
       draw(g, f);
       return readBack(g);
     },
