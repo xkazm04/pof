@@ -278,12 +278,14 @@ Point them to the Floor Plan to confirm, change, lock or answer. Their clicks re
 ## Views: what the rooms and the hall show
 The Floor Plan draws each area as a room, and the centre hall shows the open room or decision. You fill them with typed blocks: \`{ op: "setView", target, room?, hall? }\`. \`target\` is an area id or a decision id. A room holds at most ${VIEW_ROOM_MAX} blocks and the hall at most ${VIEW_HALL_MAX}. A decision target has a hall only. Each write replaces the whole view; \`clear: true\` deletes it.
 
-During onboarding, write a room for every one of the eight areas, built from this game's own facts:
-- **tech**: a \`figure\` for the actual engine and version, and a \`checklist\` of what a production-ready project on that engine still needs, from what you know of the engine (\`source: "Godot knowledge"\`). Give each line its \`evidence\` and the \`problem\` id it waits on.
-- **look**: the actual providers and tools as \`cards\`, and real \`images\` from imported assets.
-- **story**: the story as a \`steps\` spine. **play**: the core loop as a \`steps\` cycle.
-- **ship**: the milestones. **rights**: provenance and licence \`facts\`. **vision** and **systems**: their key facts.
-Write a hall when an area has more to show (a story map, an art board, a checklist with evidence), and for a decision that deserves its own page: \`story.cast\` as \`cards\` with portraits and \`state: "missing"\` slots.
+**A room at rest draws ONE block**, the most visual you wrote: \`figure\`, then \`steps\`, \`bars\`, \`swatches\`, \`images\`, \`checklist\` (as a meter), \`cards\` with pictures. \`text\`, \`facts\` and \`chips\` never draw in a room. So write each room as **one visual block** and put the detail in the **hall**: an open room shows its other blocks, then the hall's (a hall block of the same kind replaces the room's).
+
+During onboarding, write a room and a hall for every one of the eight areas, from this game's own facts:
+- **tech**: room: a \`checklist\` of what a production-ready project on the actual engine still needs (\`source: "Godot knowledge"\`), each line with its \`evidence\` and the \`problem\` id it waits on; hall: the engine version as a \`figure\`, the checklist, build \`facts\`.
+- **look**: room: real \`images\` from imported assets; hall: providers and tools as \`cards\`, the palette.
+- **story**: the story as a \`steps\` spine. **play**: the core loop as a \`steps\` cycle. **ship**: the milestones as a spine.
+- **rights**: room: a \`figure\`; hall: provenance and licence \`facts\`. **vision** and **systems**: room: their key \`figure\`; hall: their facts.
+Write a hall for a decision that deserves its own page: \`story.cast\` as \`cards\` with portraits and \`state: "missing"\` slots.
 
 The blocks, one example each:
 - \`{ type: "figure", value: "5/10", unit: "ready", label: "Shipping checklist" }\`

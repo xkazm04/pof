@@ -229,16 +229,29 @@ The agent only sees a click when it reads the inbox, so the agent can learn abou
 `src/components/layout-lab/game/floorplan/`, mounted by the cockpit for a registered game (`FloorPlan`). The design
 target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five boards drawn with a real game's data).
 
-- **The plan** (`plan/`, `room/`): four rooms over the hall and four under it, in area order; dimension lines carry each
-  room's decision count. A room at rest draws its view's `room` blocks compactly (`blocks/`, one renderer per block type
-  in a `room` and a `hall` density), else its decision labels as chips with "Claude Code has not drawn this room yet".
-  Its status strip is a segmented bar (confirmed, drafted, open, attention = a decision with an open problem) and its
-  problem tags. Settled rooms get heavy walls; the open room gets navy walls and its door drawn into the hall.
-- **The hall** (`hall/`): a header (title, pitch, readiness, the countdown to `meta.launchAt` with `meta.milestones`).
-  Nothing open: **What needs you**: the top move (the first blocker that needs a human, else rank 1, else the dominant
-  question) as the headline with its actions, the two lanes "Your move" and "Claude Code's move", **Since your last
-  visit** (history newer than the browser's `poof.floorplan.lastVisit.<gameId>`, grouped by kind) and the drafts to
-  review. A room open: its problems, its `hall` blocks, its decisions as chips, and **Review**, which steps through the
-  room's drafts in the decision sheet. A decision open: its own `hall` view under a compact decision strip, else the
-  decision sheet. Escape steps back one level.
+- **One screen.** At 1440x900 and up the plan fits the cockpit with no page scroll: the rooms are compact tiles, the
+  hall takes the height left and scrolls inside itself (a column of it, or the open room's body). Below that (a narrow
+  container stacks the rooms two by two) the page scrolls instead.
+- **The plan** (`plan/`, `room/`): four rooms over the hall and four under it, in area order, and the key under them.
+  A room at rest is a tile: its name, its state as one small glyph (a segmented bar, one cell per decision: confirmed,
+  drafted, open, attention = a decision with an open problem; plus the top problem's keynote and "+N"; the counts in
+  words are its name and hover text), and **one** block of its view (`restBlockOf` in `planModel.ts`: the most visual,
+  figure > steps > bars > swatches > images > checklist > cards with pictures, drawn in the `room` density of
+  `blocks/`: a big number, a loop of stations, a route as one bar with "N of M built", a mini column chart, a colour
+  strip, thumbnails, a meter with "N of M ready", portraits). Text, facts and chips never draw at rest; a room with
+  nothing drawable shows its decisions' marks (and "Claude Code has not drawn this room yet" when it has no view).
+  Nothing is cut mid-word: what does not fit is dropped to the hover text and the screen reader. Settled rooms get
+  heavy walls; the open room gets navy walls and its door drawn into the hall.
+- **The hall** (`hall/`): a one-line header (title with the pitch on hover, engine and phase, live, readiness as a
+  meter, the countdown to `meta.launchAt` with `meta.milestones`). Nothing open: **What needs you** in two columns:
+  the top move (the first blocker that needs a human, else rank 1, else the dominant question) as the headline with one
+  line of cause and its actions (what each choice leads to is the button's hover text and described-by line; the
+  long detail opens behind **Details**), then the drafts to review and **Since your last visit** (history newer than
+  the browser's `poof.floorplan.lastVisit.<gameId>`, grouped by kind); beside it the two lanes "Your move" and "Claude
+  Code's move". A room open: its problems, its full view (`openBlocksOf`: the room blocks the hall does not already
+  draw in a fuller form, a block of the same kind, then the `hall` blocks), its decisions as chips, and **Review**,
+  which steps through the room's drafts in the decision sheet. A decision open: its own `hall` view under a compact
+  decision strip, else the decision sheet. Escape steps back one level.
+- **For the agent:** the guide's views section says a room draws ONE block at rest (write it as one visual block) and
+  the detail belongs in the hall. `VIEW_ROOM_MAX` stays 3, so views written before stay valid.
 - Every click still posts to `/status/actions` with the page's gate token, and lands in the inbox as before.
