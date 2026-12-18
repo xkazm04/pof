@@ -5,7 +5,7 @@
  * What carries it (all public PlayCanvas API; the one internal read is in `pcShim.ts`):
  *  - an `AppBase` with only the camera component system: PlayCanvas renders a layer through a CameraComponent,
  *    and a CameraComponent needs an application. `autoRender` is false, `start()` is never called, so no tick loop
- *    runs and nothing advances time: each `render` / `capture` calls `app.render()` once per pass;
+ *    runs and nothing advances time: each `render` / `capture` calls `app.render()` once per pass (through `pcShim.renderFrame`: it is `@ignore`);
  *  - one camera entity, re-pointed between passes (target, layer, clear colour); gamma GAMMA_NONE, tone mapping
  *    TONEMAP_NONE, frustum culling off; its own matrices are unused (see `shaders.ts`);
  *  - two layers in a composition of their own: the colour layer and the id layer;
@@ -28,9 +28,9 @@ import { createRenderWorld, createResourceLedger, planDraw } from '@pof-std/engi
 import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, Rgba, ResourceBatch,
 } from '@pof-std/engine-render3d';
-import { layerForwardDrawCalls } from './pcShim.ts';
+import { layerForwardDrawCalls, renderFrame, trackedGpuBytes } from './pcShim.ts';
 import { COLOR_ATTRIBUTES, COLOR_GLSL, COLOR_WGSL, ID_ATTRIBUTES, ID_GLSL, ID_WGSL } from './shaders.ts';
-import { DEPTH_ONE_BITS, createTargets, destroyTargets, readTargets, targetBytes, unpack, type Targets } from './targets.ts';
+import { DEPTH_ONE_BITS, createTargets, destroyTargets, readTargets, unpack, type Targets } from './targets.ts';
 
 const CAPACITY = 16384;
 const FEATURES = ['opaque-triangles', 'flat-color', 'instanced', 'no-transparency', `playcanvas@${version}`];
@@ -41,6 +41,8 @@ const INSTANCE_BYTES = INSTANCE_FLOATS * 4;
 const MATERIAL_CPU_BYTES = 16;
 /** A WebGPU device that has not appeared by then is reported as init-failed rather than awaited forever. */
 const DEVICE_TIMEOUT_MS = 20_000;
+
+const DRAW_COUNTER_UNAVAILABLE = 'PlayCanvas draw-call counter is unavailable; this executor is pinned to playcanvas 2.25.0';
 
 const CLEAR_COLOUR = new Color(0, 0, 0, 1);
 const CLEAR_IDS = new Color(0, DEPTH_ONE_BITS, 0, 0);
@@ -177,7 +179,7 @@ export function createPlayCanvasExecutor(): Executor {
   }
 
   /** Decides what this frame draws, fills the instance buffers and sets the camera uniform. */
-  function prepare(g: Gpu, f: FrameRequest): Pass {
+  function prepare(g: Gpu, f: FrameRequest): Omit<Pass, 'drawCalls'> {
     const v = world.view();
     const plan = planDraw(v, f, (id) => meshes.get(id), (id) => materials.get(id)?.rgba);
     const used = new Set<Group>();
@@ -210,7 +212,7 @@ export function createPlayCanvasExecutor(): Executor {
     }
     mul(viewProj, f.projection, f.view);
     g.viewProj.setValue(viewProj);
-    return { drawCalls: used.size, triangles, instances: plan.instances, skipped: plan.skipped };
+    return { triangles, instances: plan.instances, skipped: plan.skipped };
   }
 
   /** Points the one camera at a target (null: the canvas back buffer) and a layer, changing only what differs. */
@@ -225,11 +227,11 @@ export function createPlayCanvasExecutor(): Executor {
   function colourPass(g: Gpu, f: FrameRequest, target: RenderTarget | null): Pass {
     const pass = prepare(g, f);
     aim(g, target, g.colourLayer, CLEAR_COLOUR);
-    g.app.render();
-    // PlayCanvas's own count of this layer's draws; if a later version stops keeping it, the instanced mesh
-    // instances submitted (one draw each) stand in for it.
-    pass.drawCalls = layerForwardDrawCalls(g.colourLayer) ?? pass.drawCalls;
-    return pass;
+    renderFrame(g.app);
+    // PlayCanvas's own count of this layer's draws. init refused to start without it, so it is never guessed.
+    const drawCalls = layerForwardDrawCalls(g.colourLayer);
+    if (drawCalls === undefined) throw new Error(DRAW_COUNTER_UNAVAILABLE);
+    return { ...pass, drawCalls };
   }
 
   function releaseAll(): void {
@@ -252,11 +254,13 @@ export function createPlayCanvasExecutor(): Executor {
     gpu = undefined;
   }
 
-  function gpuBytes(): number {
-    let n = targets ? targetBytes(targets) : 0;
-    for (const m of meshes.values()) n += (m.mesh.vertexBuffer?.numBytes ?? 0) + (m.mesh.indexBuffer[0]?.numBytes ?? 0);
-    for (const byMaterial of groups.values()) for (const group of byMaterial.values()) n += group.vb.numBytes;
-    return n;
+  /**
+   * gpu: PlayCanvas's own tracked total for this executor's device (see SHIM_CALLS for what it covers), omitted when
+   * it cannot be read and before init; never zeroed and never replaced by a narrower count. cpu: see cpuBytes.
+   */
+  function resourceBytes(): ExecutorStats['resourceBytes'] {
+    const gpuTotal = gpu ? trackedGpuBytes(gpu.device) : undefined;
+    return gpuTotal === undefined ? { cpu: cpuBytes() } : { gpu: gpuTotal, cpu: cpuBytes() };
   }
 
   /** The CPU copies PlayCanvas keeps: every vertex and index buffer's storage, plus the material colour uniforms. */
@@ -447,6 +451,11 @@ export function createPlayCanvasExecutor(): Executor {
         releaseAll(); // build already freed its own work when it threw; this frees a built one
         return { ok: false, reason: 'init-failed', detail: `PlayCanvas setup failed: ${message(e)}` };
       }
+      // stats().drawCalls is PlayCanvas's own measured count: without it this executor does not start.
+      if (layerForwardDrawCalls(gpu.colourLayer) === undefined) {
+        releaseAll();
+        return { ok: false, reason: 'init-failed', detail: DRAW_COUNTER_UNAVAILABLE };
+      }
       const info: ExecutorInfo = { executor: 'playcanvas', api: o.api, adapter: made.adapter, features: [...FEATURES] };
       return { ok: true, info };
     },
@@ -493,7 +502,7 @@ export function createPlayCanvasExecutor(): Executor {
       const t = targets;
       const pass = colourPass(g, f, t.colorTarget);
       aim(g, t.idTarget, g.idLayer, CLEAR_IDS);
-      g.app.render();
+      renderFrame(g.app);
       last = pass;
       let raw: { color: Uint8Array; ids: Uint32Array };
       try {
@@ -509,7 +518,7 @@ export function createPlayCanvasExecutor(): Executor {
     stats(): ExecutorStats {
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
-        resourceBytes: { gpu: gpuBytes(), cpu: cpuBytes() },
+        resourceBytes: resourceBytes(),
         appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(),
       };
     },

@@ -25,7 +25,8 @@ describe('engine-exec-playcanvas', () => {
     expect(r.cells[0].stats).toMatchObject(AFTER_DESTROY);
     expect(r.cells[0].stats!.drawCalls).toBeLessThanOrEqual(8); // instanced by mesh and material, not 103 draws
     expect(r.cells[0].stats!.drawCalls).toBeGreaterThan(0);
-    expect(r.cells[0].stats!.resourceBytes.gpu).toBeGreaterThan(0);
+    // PlayCanvas's tracked total: at least the three 256x256 capture textures (4 + 16 + 4 bytes per pixel).
+    expect(r.cells[0].stats!.resourceBytes.gpu).toBeGreaterThan(256 * 256 * 24);
     expect(r.cells[0].stats!.resourceBytes.cpu).toBeGreaterThan(0); // PlayCanvas keeps CPU copies of its buffers
   }, 120_000);
 
@@ -40,7 +41,8 @@ describe('engine-exec-playcanvas', () => {
     expect(r.cells[0].stats).toMatchObject(AFTER_DESTROY);
     expect(r.cells[0].stats!.drawCalls).toBeLessThanOrEqual(8);
     expect(r.cells[0].stats!.drawCalls).toBeGreaterThan(0);
-    expect(r.cells[0].stats!.resourceBytes.gpu).toBeGreaterThan(0);
+    // PlayCanvas's tracked total: at least the three 256x256 capture textures (4 + 16 + 4 bytes per pixel).
+    expect(r.cells[0].stats!.resourceBytes.gpu).toBeGreaterThan(256 * 256 * 24);
     expect(r.cells[0].stats!.resourceBytes.cpu).toBeGreaterThan(0);
   }, 180_000);
 });

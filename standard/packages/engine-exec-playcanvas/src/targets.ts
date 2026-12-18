@@ -12,7 +12,6 @@
  */
 import {
   FILTER_NEAREST, PIXELFORMAT_DEPTH, PIXELFORMAT_RGBA32U, PIXELFORMAT_RGBA8, RENDERTARGET_ORIGIN_NATIVE, RenderTarget, Texture,
-  pixelFormatInfo,
 } from 'playcanvas';
 import type { GraphicsDevice } from 'playcanvas';
 import type { Capture } from '@pof-std/engine-render3d';
@@ -52,12 +51,6 @@ export function destroyTargets(t: Targets): void {
   t.color.destroy();
   t.ids.destroy();
   t.depth.destroy();
-}
-
-/** GPU bytes of the three textures, from PlayCanvas's own per-format sizes. */
-export function targetBytes(t: Targets): number {
-  const px = t.width * t.height;
-  return [PIXELFORMAT_RGBA8, PIXELFORMAT_RGBA32U, PIXELFORMAT_DEPTH].reduce((n, f) => n + px * (pixelFormatInfo.get(f)?.size ?? 0), 0);
 }
 
 /** Reads both targets back. Both reads are issued before either is awaited. */
