@@ -164,3 +164,11 @@ button.fp-tally-card[aria-pressed="true"] { box-shadow: inset 0 -4px 0 var(--lab
 .fp-tally-rest[data-compact] .fp-tally-bar { grid-column: 1; grid-row: 2; align-self: center; }
 .fp-tally-rest[data-compact] .fp-tally-n { grid-column: 2; grid-row: 2; }
 .fp-trend-miss { font-weight: 600; }
+
+/* narrow plans (about 1366 px): the room name never truncates; the word badges get tighter instead */
+@media (max-width: 1440px) {
+  .fp-room-head { gap: 6px; }
+  .fp-room-name { flex: none; overflow: visible; }
+  .fp-room-head .fp-strip { gap: 3px; min-width: 0; }
+  .fp-room-head .fp-badge { padding: 0 4px; font-size: 11px; letter-spacing: -.01em; }
+}

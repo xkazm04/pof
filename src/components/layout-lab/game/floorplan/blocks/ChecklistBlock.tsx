@@ -77,7 +77,7 @@ export function ChecklistBlock({ b, density }: { b: B; density: Density }) {
   if (density === 'room') {
     const done = b.items.filter((i) => i.state === 'done').length;
     const worst = b.items.find((i) => i.state === 'failing') ?? b.items.find((i) => i.state === 'missing') ?? b.items.find((i) => i.state === 'todo');
-    const line = worst ? `${worst.state === 'todo' ? 'next' : STATE_WORD[worst.state]}: ${clipWords(worst.label, 46).text}` : '';
+    const line = worst ? `${worst.state === 'todo' ? 'next' : STATE_WORD[worst.state]}: ${clipWords(worst.label, 30).text}` : '';
     return (
       <div className="fp-checklist-rest" data-density="room" data-block="checklist">
         <span className="fp-progress-cap" aria-hidden="true"><b>{done}/{b.items.length}</b> {words.replace(/^\d+ of \d+ /, '')}</span>
