@@ -1,0 +1,457 @@
+[
+ {
+  "id": "vision.pitch",
+  "area": "vision",
+  "label": "Pitch",
+  "question": "In one or two sentences, what is the game?",
+  "who": "ask"
+ },
+ {
+  "id": "vision.feeling",
+  "area": "vision",
+  "label": "Core feeling",
+  "question": "What should a player feel after ten minutes?",
+  "who": "ask"
+ },
+ {
+  "id": "vision.audience",
+  "area": "vision",
+  "label": "Audience",
+  "question": "Who is it for, and how old are they?",
+  "who": "propose"
+ },
+ {
+  "id": "vision.scope",
+  "area": "vision",
+  "label": "Scope",
+  "question": "A weekend jam, a short game, or a long one?",
+  "who": "ask"
+ },
+ {
+  "id": "vision.goal",
+  "area": "vision",
+  "label": "Goal",
+  "question": "For fun, a portfolio piece, or to sell?",
+  "who": "ask"
+ },
+ {
+  "id": "vision.references",
+  "area": "vision",
+  "label": "References",
+  "question": "Which games, films or books is it close to?",
+  "who": "propose"
+ },
+ {
+  "id": "play.genre",
+  "area": "play",
+  "label": "Genre and type",
+  "question": "Which genre and type fits the pitch?",
+  "who": "propose"
+ },
+ {
+  "id": "play.loop",
+  "area": "play",
+  "label": "Core loop",
+  "question": "What does the player repeat, and what changes each time?",
+  "who": "propose"
+ },
+ {
+  "id": "play.camera",
+  "area": "play",
+  "label": "Perspective",
+  "question": "Side view, top-down, first person, third person, or text?",
+  "who": "propose"
+ },
+ {
+  "id": "play.verbs",
+  "area": "play",
+  "label": "Player verbs",
+  "question": "What can the player do: talk, jump, build, shoot, choose?",
+  "who": "propose"
+ },
+ {
+  "id": "play.input",
+  "area": "play",
+  "label": "Controls",
+  "question": "Keyboard and mouse, gamepad, touch, or several?",
+  "who": "propose"
+ },
+ {
+  "id": "play.session",
+  "area": "play",
+  "label": "Session length",
+  "question": "How long is one sitting?",
+  "who": "propose"
+ },
+ {
+  "id": "play.difficulty",
+  "area": "play",
+  "label": "Difficulty and failure",
+  "question": "Can the player fail, and what happens when they do?",
+  "who": "ask"
+ },
+ {
+  "id": "play.progression",
+  "area": "play",
+  "label": "Progression",
+  "question": "What grows over a playthrough: skills, story, base, unlocks?",
+  "who": "propose"
+ },
+ {
+  "id": "play.playtest",
+  "area": "play",
+  "label": "Human playtests",
+  "question": "Who plays it before release, and when?",
+  "who": "ask"
+ },
+ {
+  "id": "story.setting",
+  "area": "story",
+  "label": "Setting",
+  "question": "Where and when does it take place?",
+  "who": "propose"
+ },
+ {
+  "id": "story.structure",
+  "area": "story",
+  "label": "Story structure",
+  "question": "Linear, branching, emergent, or no story?",
+  "who": "ask"
+ },
+ {
+  "id": "story.cast",
+  "area": "story",
+  "label": "Characters",
+  "question": "Who are the main characters, and what do they want?",
+  "who": "propose"
+ },
+ {
+  "id": "story.world",
+  "area": "story",
+  "label": "World and levels",
+  "question": "How is the world divided: scenes, levels, a map, rooms?",
+  "who": "propose"
+ },
+ {
+  "id": "story.quests",
+  "area": "story",
+  "label": "Content structure",
+  "question": "How is content organised: chapters, quests, missions, runs?",
+  "who": "propose"
+ },
+ {
+  "id": "story.dialogue",
+  "area": "story",
+  "label": "Dialogue and voice",
+  "question": "Written, voiced, or none? In how many languages?",
+  "who": "propose"
+ },
+ {
+  "id": "story.canon",
+  "area": "story",
+  "label": "Canon",
+  "question": "Which facts must never be contradicted?",
+  "who": "derive"
+ },
+ {
+  "id": "systems.combat",
+  "area": "systems",
+  "label": "Combat",
+  "question": "How do fights work, if there are any?",
+  "who": "propose"
+ },
+ {
+  "id": "systems.economy",
+  "area": "systems",
+  "label": "Economy and items",
+  "question": "What can be earned, spent, crafted or found?",
+  "who": "propose"
+ },
+ {
+  "id": "systems.save",
+  "area": "systems",
+  "label": "Save and load",
+  "question": "Autosave, save slots, or one run with no saves?",
+  "who": "propose"
+ },
+ {
+  "id": "systems.procgen",
+  "area": "systems",
+  "label": "Generated content",
+  "question": "Is any content generated: levels, loot, quests?",
+  "who": "ask"
+ },
+ {
+  "id": "systems.multiplayer",
+  "area": "systems",
+  "label": "Multiplayer",
+  "question": "Alone, couch co-op, online co-op, or competitive?",
+  "who": "ask"
+ },
+ {
+  "id": "systems.accessibility",
+  "area": "systems",
+  "label": "Accessibility",
+  "question": "Which options must exist: remapping, text size, colour, difficulty?",
+  "who": "propose"
+ },
+ {
+  "id": "systems.ai",
+  "area": "systems",
+  "label": "Characters that act",
+  "question": "How do enemies or townsfolk decide what to do?",
+  "who": "propose"
+ },
+ {
+  "id": "systems.physics",
+  "area": "systems",
+  "label": "Physics",
+  "question": "Does physics matter to play?",
+  "who": "propose"
+ },
+ {
+  "id": "look.art",
+  "area": "look",
+  "label": "Art direction",
+  "question": "What does it look like? Show or describe a style.",
+  "who": "ask"
+ },
+ {
+  "id": "look.theme",
+  "area": "look",
+  "label": "Project theme",
+  "question": "Poof bends its own colours to the game's art.",
+  "who": "derive"
+ },
+ {
+  "id": "look.sources",
+  "area": "look",
+  "label": "Asset sources",
+  "question": "Where do assets come from: Gravitone, generation, a store, by hand?",
+  "who": "propose"
+ },
+ {
+  "id": "look.ui",
+  "area": "look",
+  "label": "Interface style",
+  "question": "How do menus and the HUD look and read?",
+  "who": "propose"
+ },
+ {
+  "id": "look.music",
+  "area": "look",
+  "label": "Music",
+  "question": "What should it sound like, and does it adapt to play?",
+  "who": "propose"
+ },
+ {
+  "id": "look.animation",
+  "area": "look",
+  "label": "Animation",
+  "question": "Sprites, rigs, motion capture, or very little motion?",
+  "who": "propose"
+ },
+ {
+  "id": "look.sfx",
+  "area": "look",
+  "label": "Sound effects",
+  "question": "Which moments need sound most?",
+  "who": "propose"
+ },
+ {
+  "id": "tech.engine",
+  "area": "tech",
+  "label": "Engine",
+  "question": "Godot, Unity, Unreal, web, or Poof's story engine?",
+  "who": "propose"
+ },
+ {
+  "id": "tech.platforms",
+  "area": "tech",
+  "label": "Platforms",
+  "question": "Browser, Windows, Mac, Linux, mobile, console?",
+  "who": "ask"
+ },
+ {
+  "id": "tech.repo",
+  "area": "tech",
+  "label": "Folder and manifest",
+  "question": "Where does the game live? Poof writes pof.game.json there.",
+  "who": "derive"
+ },
+ {
+  "id": "tech.build",
+  "area": "tech",
+  "label": "Build and run",
+  "question": "How is it built and started, and does it boot?",
+  "who": "derive"
+ },
+ {
+  "id": "tech.playtimeAi",
+  "area": "tech",
+  "label": "AI at play time",
+  "question": "Does the game use a model while it is played? Whose key pays?",
+  "who": "ask"
+ },
+ {
+  "id": "tech.evidence",
+  "area": "tech",
+  "label": "Evidence",
+  "question": "Which checks write evidence: lint, tests, boot, playthrough?",
+  "who": "propose"
+ },
+ {
+  "id": "tech.tests",
+  "area": "tech",
+  "label": "Tests and simulations",
+  "question": "Which simulations run: playthroughs, art and lore checks, balance?",
+  "who": "propose"
+ },
+ {
+  "id": "tech.performance",
+  "area": "tech",
+  "label": "Performance budget",
+  "question": "Which frame rate and memory on which machine?",
+  "who": "propose"
+ },
+ {
+  "id": "tech.online",
+  "area": "tech",
+  "label": "Online services",
+  "question": "Accounts, leaderboards, cloud saves, servers?",
+  "who": "ask"
+ },
+ {
+  "id": "ship.agents",
+  "area": "ship",
+  "label": "Agents and models",
+  "question": "Which agents work on it, and which models do they use?",
+  "who": "propose"
+ },
+ {
+  "id": "ship.stores",
+  "area": "ship",
+  "label": "Stores",
+  "question": "Poof marketplace, itch.io, Steam, mobile stores, consoles?",
+  "who": "ask"
+ },
+ {
+  "id": "ship.price",
+  "area": "ship",
+  "label": "Price",
+  "question": "Free, pay what you want, or a price?",
+  "who": "ask"
+ },
+ {
+  "id": "ship.rating",
+  "area": "ship",
+  "label": "Content rating",
+  "question": "Everyone, teen or mature, and why?",
+  "who": "propose"
+ },
+ {
+  "id": "ship.disclosure",
+  "area": "ship",
+  "label": "AI disclosure",
+  "question": "What was made with AI, and how is it disclosed?",
+  "who": "derive"
+ },
+ {
+  "id": "ship.milestones",
+  "area": "ship",
+  "label": "Milestones",
+  "question": "What are the first three milestones and their dates?",
+  "who": "propose"
+ },
+ {
+  "id": "ship.budget",
+  "area": "ship",
+  "label": "Budget",
+  "question": "How much may agents and generators spend per week?",
+  "who": "ask"
+ },
+ {
+  "id": "ship.storePage",
+  "area": "ship",
+  "label": "Store page",
+  "question": "Copy, screenshots, trailer, capsule art.",
+  "who": "propose"
+ },
+ {
+  "id": "ship.localization",
+  "area": "ship",
+  "label": "Languages",
+  "question": "Which languages at launch, and later?",
+  "who": "ask"
+ },
+ {
+  "id": "ship.certification",
+  "area": "ship",
+  "label": "Certification",
+  "question": "Which grade must it reach before it ships?",
+  "who": "derive"
+ },
+ {
+  "id": "ship.team",
+  "area": "ship",
+  "label": "People",
+  "question": "Solo, or with others? Who decides what?",
+  "who": "ask"
+ },
+ {
+  "id": "ship.cadence",
+  "area": "ship",
+  "label": "Working rhythm",
+  "question": "Daytime sessions, nightly agent runs, or both?",
+  "who": "propose"
+ },
+ {
+  "id": "ship.risks",
+  "area": "ship",
+  "label": "Risks",
+  "question": "What is most likely to sink it?",
+  "who": "derive"
+ },
+ {
+  "id": "ship.postLaunch",
+  "area": "ship",
+  "label": "After launch",
+  "question": "Updates, community, telemetry with consent?",
+  "who": "propose"
+ },
+ {
+  "id": "rights.licenses",
+  "area": "rights",
+  "label": "Licences",
+  "question": "Engine, assets, fonts and music: what do their licences allow?",
+  "who": "derive"
+ },
+ {
+  "id": "rights.ip",
+  "area": "rights",
+  "label": "Original or fan work",
+  "question": "Is it based on someone else's world or characters?",
+  "who": "ask"
+ },
+ {
+  "id": "rights.provenance",
+  "area": "rights",
+  "label": "Asset provenance",
+  "question": "Which service and model made each asset, under which terms?",
+  "who": "derive"
+ },
+ {
+  "id": "rights.name",
+  "area": "rights",
+  "label": "Name check",
+  "question": "Is the title free to use in its stores?",
+  "who": "derive"
+ },
+ {
+  "id": "rights.privacy",
+  "area": "rights",
+  "label": "Player data",
+  "question": "What player data is collected, and where does it go?",
+  "who": "ask"
+ }
+]

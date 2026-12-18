@@ -20,11 +20,14 @@ import { Hall, type HallNav, type Selection } from './hall/Hall';
 import { useLastVisit } from './hall/useLastVisit';
 import { PlanView } from './plan/PlanView';
 import { draftIds, planRooms } from './planModel';
+import { useDevFlags, useDevModule } from './useDevStatus';
 import { useGameStatus, type GameStatus } from './useGameStatus';
+import { err } from '@/types/result';
 import './floorplan.css';
 import './floorplan-hall.css';
 import './floorplan-blocks.css';
 import './floorplan-sheet.css';
+import './floorplan-content.css';
 
 export const ONBOARD_LINE = 'onboard this game into Poof';
 
@@ -56,7 +59,7 @@ function Plan({ snap, title, live, act, gameId, lastVisit, sel, setSel }: {
   sel: Selection; setSel: (s: Selection) => void;
 }) {
   const rooms = useMemo(() => planRooms(snap), [snap]);
-  const env = useMemo(() => ({ gameId, blockers: snap.blockers }), [gameId, snap.blockers]);
+  const env = useMemo(() => ({ gameId, blockers: snap.blockers, asOf: snap.asOf }), [gameId, snap.blockers, snap.asOf]);
   const active = activeArea(sel, snap);
   const nav: HallNav = {
     home: () => setSel({ kind: 'home' }),
@@ -85,13 +88,24 @@ function Plan({ snap, title, live, act, gameId, lastVisit, sel, setSel }: {
   );
 }
 
+/** Development only: what the deep projection / preview flags show over the plan (`useDevStatus`). */
+const DEEP_NOTE = 'Synthetic projection, about eight months in: every number is invented to test the page at depth. Clicks are off.';
+const PREVIEW_NOTE = 'Preview: the rooms show the views the game’s agent would write under the new guide. Nothing is stored.';
+const offline: GameStatus['act'] = async () => err('This is the synthetic deep projection: clicks are off.');
+
 export function FloorPlan({ gameId, title, fallback, intro }: { gameId: string; title: string; fallback: ReactNode; intro?: ReactNode }) {
-  const status = useGameStatus(gameId);
+  const live = useGameStatus(gameId);
   const lastVisit = useLastVisit(gameId);
   const [sel, setSel] = useState<Selection>({ kind: 'home' });
   const [selGame, setSelGame] = useState(gameId);
   if (selGame !== gameId) { setSelGame(gameId); setSel({ kind: 'home' }); }
-  const { read } = status;
+  const flags = useDevFlags();
+  const dev = useDevModule(flags.deep || flags.preview);
+  const deep = useMemo(() => (flags.deep && dev ? dev.deepSnapshot() : null), [flags.deep, dev]);
+  const status: GameStatus = deep ? { ...live, read: { kind: 'ok', snap: deep, stale: null }, act: offline } : live;
+  const read: GameStatus['read'] = flags.deep && !deep ? { kind: 'loading' }
+    : status.read.kind === 'ok' && flags.preview && dev ? { ...status.read, snap: dev.withPreviewViews(status.read.snap) } : status.read;
+  const note = deep ? DEEP_NOTE : flags.preview && dev ? PREVIEW_NOTE : null;
 
   if (read.kind === 'loading') {
     return <>{intro}<div className="fp" data-testid="floorplan" data-state="loading"><LoadingRow label="Reading the project status…" color="var(--lab-ink)" /></div></>;
@@ -109,7 +123,8 @@ export function FloorPlan({ gameId, title, fallback, intro }: { gameId: string; 
     );
   }
   return (
-    <div className="fp" data-testid="floorplan" data-state="ok" data-screen={sel.kind}>
+    <div className="fp" data-testid="floorplan" data-state="ok" data-screen={sel.kind} data-dev={deep ? 'deep' : note ? 'preview' : undefined}>
+      {note && <p className="fp-dev-note" role="note" data-testid="fp-dev-note">{note}</p>}
       {read.stale && <InlineErrorRetry message={`Showing the last plan read; the newest read failed: ${read.stale}`} onRetry={status.reread} />}
       <Plan snap={read.snap} title={title} live={status.live} act={status.act} gameId={gameId} lastVisit={lastVisit} sel={sel} setSel={setSel} />
     </div>

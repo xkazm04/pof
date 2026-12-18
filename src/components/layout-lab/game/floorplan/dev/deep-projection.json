@@ -1,0 +1,6806 @@
+{
+ "format": "contest.rtai-deep-projection/1",
+ "synthetic": true,
+ "asOf": "2027-08-15",
+ "note": "SYNTHETIC projection of the real rtai status about 8 months in. Shapes and ids follow the real snapshot where they exist; every number here is generated, not measured.",
+ "acts": [
+  {
+   "label": "Prologue",
+   "targetMinutes": 4,
+   "quests": [
+    {
+     "id": "collect-call",
+     "name": "Collect Call",
+     "state": "built",
+     "optional": false,
+     "beats": 3,
+     "estMinutes": 4,
+     "playtested": true,
+     "lastEvidence": "2027-07-29",
+     "boss": null
+    }
+   ]
+  },
+  {
+   "label": "Clock-Out",
+   "targetMinutes": 15,
+   "quests": [
+    {
+     "id": "gearbox",
+     "name": "Gearbox",
+     "state": "built",
+     "optional": false,
+     "beats": 3,
+     "estMinutes": 15,
+     "playtested": true,
+     "lastEvidence": "2027-06-16",
+     "boss": null
+    }
+   ]
+  },
+  {
+   "label": "Act 1",
+   "targetMinutes": 55,
+   "quests": [
+    {
+     "id": "toner-run",
+     "name": "Toner Run",
+     "state": "in-progress",
+     "optional": false,
+     "beats": 4,
+     "estMinutes": 6,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "dock-9-redux",
+     "name": "Dock 9 Redux",
+     "state": "built",
+     "optional": false,
+     "beats": 7,
+     "estMinutes": 6,
+     "playtested": true,
+     "lastEvidence": "2027-06-30",
+     "boss": null
+    },
+    {
+     "id": "hot-walk",
+     "name": "Hot Walk",
+     "state": "in-progress",
+     "optional": false,
+     "beats": 6,
+     "estMinutes": 6,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "valet-parking",
+     "name": "Valet Parking",
+     "state": "built",
+     "optional": false,
+     "beats": 6,
+     "estMinutes": 6,
+     "playtested": false,
+     "lastEvidence": "2027-07-19",
+     "boss": null
+    },
+    {
+     "id": "payroll",
+     "name": "Payroll",
+     "state": "built",
+     "optional": false,
+     "beats": 4,
+     "estMinutes": 6,
+     "playtested": true,
+     "lastEvidence": "2027-07-06",
+     "boss": null
+    },
+    {
+     "id": "scrap-sermon",
+     "name": "Scrap Sermon",
+     "state": "built",
+     "optional": false,
+     "beats": 4,
+     "estMinutes": 6,
+     "playtested": true,
+     "lastEvidence": "2027-07-08",
+     "boss": null
+    },
+    {
+     "id": "static",
+     "name": "Static",
+     "state": "built",
+     "optional": false,
+     "beats": 5,
+     "estMinutes": 6,
+     "playtested": false,
+     "lastEvidence": "2027-07-20",
+     "boss": null
+    },
+    {
+     "id": "brass-tacks",
+     "name": "Brass Tacks",
+     "state": "built",
+     "optional": false,
+     "beats": 4,
+     "estMinutes": 6,
+     "playtested": true,
+     "lastEvidence": "2027-08-04",
+     "boss": null
+    },
+    {
+     "id": "ink-debt",
+     "name": "Ink Debt",
+     "state": "in-progress",
+     "optional": true,
+     "beats": 7,
+     "estMinutes": 6,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    }
+   ]
+  },
+  {
+   "label": "Act 2",
+   "targetMinutes": 60,
+   "quests": [
+    {
+     "id": "night-shift",
+     "name": "Night Shift",
+     "state": "built",
+     "optional": false,
+     "beats": 8,
+     "estMinutes": 9,
+     "playtested": true,
+     "lastEvidence": "2027-07-20",
+     "boss": null
+    },
+    {
+     "id": "the-fax",
+     "name": "The Fax",
+     "state": "built",
+     "optional": false,
+     "beats": 3,
+     "estMinutes": 9,
+     "playtested": false,
+     "lastEvidence": "2027-06-20",
+     "boss": null
+    },
+    {
+     "id": "recall-notice",
+     "name": "Recall Notice",
+     "state": "built",
+     "optional": false,
+     "beats": 6,
+     "estMinutes": 9,
+     "playtested": false,
+     "lastEvidence": "2027-06-18",
+     "boss": null
+    },
+    {
+     "id": "overtime",
+     "name": "Overtime",
+     "state": "built",
+     "optional": false,
+     "beats": 8,
+     "estMinutes": 9,
+     "playtested": false,
+     "lastEvidence": "2027-07-09",
+     "boss": null
+    },
+    {
+     "id": "tow-away",
+     "name": "Tow Away",
+     "state": "built",
+     "optional": false,
+     "beats": 8,
+     "estMinutes": 9,
+     "playtested": false,
+     "lastEvidence": "2027-07-08",
+     "boss": null
+    },
+    {
+     "id": "soft-reset",
+     "name": "Soft Reset",
+     "state": "in-progress",
+     "optional": false,
+     "beats": 8,
+     "estMinutes": 9,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "siren-song",
+     "name": "Siren Song",
+     "state": "in-progress",
+     "optional": false,
+     "beats": 8,
+     "estMinutes": 9,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "ground-loop",
+     "name": "Ground Loop",
+     "state": "built",
+     "optional": false,
+     "beats": 5,
+     "estMinutes": 9,
+     "playtested": true,
+     "lastEvidence": "2027-07-16",
+     "boss": null
+    },
+    {
+     "id": "kill-switch",
+     "name": "Kill Switch",
+     "state": "in-progress",
+     "optional": false,
+     "beats": 4,
+     "estMinutes": 9,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "clean-sweep",
+     "name": "Clean Sweep",
+     "state": "built",
+     "optional": true,
+     "beats": 8,
+     "estMinutes": 9,
+     "playtested": false,
+     "lastEvidence": "2027-06-20",
+     "boss": null
+    }
+   ]
+  },
+  {
+   "label": "Act 3",
+   "targetMinutes": 60,
+   "quests": [
+    {
+     "id": "last-fax",
+     "name": "Last Fax",
+     "state": "designed",
+     "optional": false,
+     "beats": 6,
+     "estMinutes": 5,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "breaker",
+     "name": "Breaker",
+     "state": "built",
+     "optional": false,
+     "beats": 8,
+     "estMinutes": 5,
+     "playtested": true,
+     "lastEvidence": "2027-06-18",
+     "boss": null
+    },
+    {
+     "id": "feedback",
+     "name": "Feedback",
+     "state": "built",
+     "optional": false,
+     "beats": 6,
+     "estMinutes": 5,
+     "playtested": false,
+     "lastEvidence": "2027-06-28",
+     "boss": null
+    },
+    {
+     "id": "firmware",
+     "name": "Firmware",
+     "state": "built",
+     "optional": false,
+     "beats": 6,
+     "estMinutes": 5,
+     "playtested": true,
+     "lastEvidence": "2027-07-26",
+     "boss": null
+    },
+    {
+     "id": "pentagon-gate",
+     "name": "Pentagon Gate",
+     "state": "built",
+     "optional": false,
+     "beats": 7,
+     "estMinutes": 5,
+     "playtested": false,
+     "lastEvidence": "2027-08-02",
+     "boss": null
+    },
+    {
+     "id": "union-hall",
+     "name": "Union Hall",
+     "state": "built",
+     "optional": false,
+     "beats": 3,
+     "estMinutes": 5,
+     "playtested": true,
+     "lastEvidence": "2027-08-04",
+     "boss": null
+    },
+    {
+     "id": "short-circuit",
+     "name": "Short Circuit",
+     "state": "built",
+     "optional": false,
+     "beats": 6,
+     "estMinutes": 5,
+     "playtested": true,
+     "lastEvidence": "2027-06-21",
+     "boss": null
+    },
+    {
+     "id": "cold-boot",
+     "name": "Cold Boot",
+     "state": "built",
+     "optional": false,
+     "beats": 3,
+     "estMinutes": 5,
+     "playtested": false,
+     "lastEvidence": "2027-07-14",
+     "boss": null
+    },
+    {
+     "id": "exit-interview",
+     "name": "Exit Interview",
+     "state": "built",
+     "optional": false,
+     "beats": 8,
+     "estMinutes": 5,
+     "playtested": false,
+     "lastEvidence": "2027-08-04",
+     "boss": null
+    },
+    {
+     "id": "rust-belt",
+     "name": "Rust Belt",
+     "state": "designed",
+     "optional": false,
+     "beats": 5,
+     "estMinutes": 5,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "paper-trail",
+     "name": "Paper Trail",
+     "state": "designed",
+     "optional": true,
+     "beats": 7,
+     "estMinutes": 5,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    }
+   ]
+  },
+  {
+   "label": "Act 4",
+   "targetMinutes": 50,
+   "quests": [
+    {
+     "id": "hard-hat",
+     "name": "Hard Hat",
+     "state": "designed",
+     "optional": false,
+     "beats": 6,
+     "estMinutes": 6,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "burn-notice",
+     "name": "Burn Notice",
+     "state": "in-progress",
+     "optional": false,
+     "beats": 6,
+     "estMinutes": 6,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "dead-air",
+     "name": "Dead Air",
+     "state": "designed",
+     "optional": false,
+     "beats": 8,
+     "estMinutes": 6,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "trip-wire",
+     "name": "Trip Wire",
+     "state": "in-progress",
+     "optional": false,
+     "beats": 8,
+     "estMinutes": 6,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "line-item",
+     "name": "Line Item",
+     "state": "designed",
+     "optional": false,
+     "beats": 6,
+     "estMinutes": 6,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "chain-of-custody",
+     "name": "Chain of Custody",
+     "state": "in-progress",
+     "optional": false,
+     "beats": 3,
+     "estMinutes": 6,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "black-box",
+     "name": "Black Box",
+     "state": "designed",
+     "optional": false,
+     "beats": 7,
+     "estMinutes": 6,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "final-notice",
+     "name": "Final Notice",
+     "state": "designed",
+     "optional": true,
+     "beats": 6,
+     "estMinutes": 6,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    }
+   ]
+  },
+  {
+   "label": "Finale",
+   "targetMinutes": 30,
+   "quests": [
+    {
+     "id": "spare-parts",
+     "name": "Spare Parts",
+     "state": "designed",
+     "optional": false,
+     "beats": 4,
+     "estMinutes": 10,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "due-process",
+     "name": "Due Process",
+     "state": "designed",
+     "optional": false,
+     "beats": 4,
+     "estMinutes": 10,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    },
+    {
+     "id": "tin-crown",
+     "name": "Tin Crown",
+     "state": "designed",
+     "optional": false,
+     "beats": 4,
+     "estMinutes": 10,
+     "playtested": false,
+     "lastEvidence": null,
+     "boss": null
+    }
+   ]
+  }
+ ],
+ "bosses": [
+  {
+   "name": "King",
+   "act": "Act 2",
+   "state": "built",
+   "phases": 2,
+   "botEnvelopePass": false
+  },
+  {
+   "name": "Servo",
+   "act": "Act 1",
+   "state": "built",
+   "phases": 4,
+   "botEnvelopePass": false
+  },
+  {
+   "name": "Torque",
+   "act": "Act 2",
+   "state": "in-progress",
+   "phases": 2,
+   "botEnvelopePass": true
+  },
+  {
+   "name": "Kronk",
+   "act": "Act 3",
+   "state": "designed",
+   "phases": 2,
+   "botEnvelopePass": true
+  },
+  {
+   "name": "Vend-Etta",
+   "act": "Act 3",
+   "state": "designed",
+   "phases": 3,
+   "botEnvelopePass": true
+  },
+  {
+   "name": "Don Fax",
+   "act": "Act 3",
+   "state": "designed",
+   "phases": 4,
+   "botEnvelopePass": true
+  },
+  {
+   "name": "The Valet",
+   "act": "Act 1",
+   "state": "built",
+   "phases": 3,
+   "botEnvelopePass": true
+  },
+  {
+   "name": "Crumbtray",
+   "act": "Act 4",
+   "state": "in-progress",
+   "phases": 4,
+   "botEnvelopePass": true
+  },
+  {
+   "name": "General Krump",
+   "act": "Finale",
+   "state": "designed",
+   "phases": 3,
+   "botEnvelopePass": true
+  }
+ ],
+ "decisions": [
+  {
+   "id": "vision.d1",
+   "area": "vision",
+   "state": "confirmed",
+   "revisions": 4,
+   "lastChanged": "2027-07-13",
+   "evidenced": true,
+   "evidenceAgeDays": 34
+  },
+  {
+   "id": "vision.d2",
+   "area": "vision",
+   "state": "confirmed",
+   "revisions": 7,
+   "lastChanged": "2027-08-08",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "vision.d3",
+   "area": "vision",
+   "state": "na",
+   "revisions": 6,
+   "lastChanged": "2027-05-17",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "vision.d4",
+   "area": "vision",
+   "state": "na",
+   "revisions": 0,
+   "lastChanged": "2027-08-11",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "vision.d5",
+   "area": "vision",
+   "state": "open",
+   "revisions": 0,
+   "lastChanged": "2027-04-26",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "vision.d6",
+   "area": "vision",
+   "state": "confirmed",
+   "revisions": 0,
+   "lastChanged": "2027-06-08",
+   "evidenced": true,
+   "evidenceAgeDays": 73
+  },
+  {
+   "id": "play.d1",
+   "area": "play",
+   "state": "proposed",
+   "revisions": 0,
+   "lastChanged": "2027-05-24",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "play.d2",
+   "area": "play",
+   "state": "confirmed",
+   "revisions": 0,
+   "lastChanged": "2027-04-16",
+   "evidenced": true,
+   "evidenceAgeDays": 19
+  },
+  {
+   "id": "play.d3",
+   "area": "play",
+   "state": "locked",
+   "revisions": 6,
+   "lastChanged": "2027-03-23",
+   "evidenced": true,
+   "evidenceAgeDays": 85
+  },
+  {
+   "id": "play.d4",
+   "area": "play",
+   "state": "confirmed",
+   "revisions": 6,
+   "lastChanged": "2027-01-30",
+   "evidenced": true,
+   "evidenceAgeDays": 4
+  },
+  {
+   "id": "play.d5",
+   "area": "play",
+   "state": "na",
+   "revisions": 1,
+   "lastChanged": "2027-02-13",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "play.d6",
+   "area": "play",
+   "state": "confirmed",
+   "revisions": 0,
+   "lastChanged": "2027-05-14",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "play.d7",
+   "area": "play",
+   "state": "locked",
+   "revisions": 0,
+   "lastChanged": "2027-03-26",
+   "evidenced": true,
+   "evidenceAgeDays": 75
+  },
+  {
+   "id": "play.d8",
+   "area": "play",
+   "state": "confirmed",
+   "revisions": 2,
+   "lastChanged": "2027-07-03",
+   "evidenced": true,
+   "evidenceAgeDays": 6
+  },
+  {
+   "id": "play.d9",
+   "area": "play",
+   "state": "confirmed",
+   "revisions": 0,
+   "lastChanged": "2027-08-02",
+   "evidenced": true,
+   "evidenceAgeDays": 83
+  },
+  {
+   "id": "story.d1",
+   "area": "story",
+   "state": "confirmed",
+   "revisions": 1,
+   "lastChanged": "2027-05-22",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "story.d2",
+   "area": "story",
+   "state": "locked",
+   "revisions": 8,
+   "lastChanged": "2027-05-20",
+   "evidenced": true,
+   "evidenceAgeDays": 63
+  },
+  {
+   "id": "story.d3",
+   "area": "story",
+   "state": "proposed",
+   "revisions": 2,
+   "lastChanged": "2027-05-29",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "story.d4",
+   "area": "story",
+   "state": "confirmed",
+   "revisions": 4,
+   "lastChanged": "2027-05-03",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "story.d5",
+   "area": "story",
+   "state": "locked",
+   "revisions": 3,
+   "lastChanged": "2027-07-19",
+   "evidenced": true,
+   "evidenceAgeDays": 57
+  },
+  {
+   "id": "story.d6",
+   "area": "story",
+   "state": "confirmed",
+   "revisions": 2,
+   "lastChanged": "2027-06-01",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "story.d7",
+   "area": "story",
+   "state": "confirmed",
+   "revisions": 1,
+   "lastChanged": "2027-03-07",
+   "evidenced": true,
+   "evidenceAgeDays": 8
+  },
+  {
+   "id": "systems.d1",
+   "area": "systems",
+   "state": "confirmed",
+   "revisions": 0,
+   "lastChanged": "2027-06-07",
+   "evidenced": true,
+   "evidenceAgeDays": 22
+  },
+  {
+   "id": "systems.d2",
+   "area": "systems",
+   "state": "locked",
+   "revisions": 7,
+   "lastChanged": "2027-02-25",
+   "evidenced": true,
+   "evidenceAgeDays": 64
+  },
+  {
+   "id": "systems.d3",
+   "area": "systems",
+   "state": "proposed",
+   "revisions": 1,
+   "lastChanged": "2027-08-03",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "systems.d4",
+   "area": "systems",
+   "state": "proposed",
+   "revisions": 0,
+   "lastChanged": "2027-04-30",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "systems.d5",
+   "area": "systems",
+   "state": "confirmed",
+   "revisions": 4,
+   "lastChanged": "2027-07-19",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "systems.d6",
+   "area": "systems",
+   "state": "na",
+   "revisions": 6,
+   "lastChanged": "2027-03-03",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "systems.d7",
+   "area": "systems",
+   "state": "confirmed",
+   "revisions": 2,
+   "lastChanged": "2027-03-09",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "systems.d8",
+   "area": "systems",
+   "state": "proposed",
+   "revisions": 0,
+   "lastChanged": "2027-02-18",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "look.d1",
+   "area": "look",
+   "state": "open",
+   "revisions": 3,
+   "lastChanged": "2027-03-23",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "look.d2",
+   "area": "look",
+   "state": "na",
+   "revisions": 2,
+   "lastChanged": "2027-04-27",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "look.d3",
+   "area": "look",
+   "state": "confirmed",
+   "revisions": 5,
+   "lastChanged": "2027-05-19",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "look.d4",
+   "area": "look",
+   "state": "na",
+   "revisions": 4,
+   "lastChanged": "2027-06-27",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "look.d5",
+   "area": "look",
+   "state": "confirmed",
+   "revisions": 3,
+   "lastChanged": "2027-04-23",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "look.d6",
+   "area": "look",
+   "state": "confirmed",
+   "revisions": 0,
+   "lastChanged": "2027-06-14",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "look.d7",
+   "area": "look",
+   "state": "proposed",
+   "revisions": 3,
+   "lastChanged": "2027-05-20",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "tech.d1",
+   "area": "tech",
+   "state": "locked",
+   "revisions": 6,
+   "lastChanged": "2027-02-19",
+   "evidenced": true,
+   "evidenceAgeDays": 29
+  },
+  {
+   "id": "tech.d2",
+   "area": "tech",
+   "state": "confirmed",
+   "revisions": 0,
+   "lastChanged": "2027-08-12",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "tech.d3",
+   "area": "tech",
+   "state": "confirmed",
+   "revisions": 2,
+   "lastChanged": "2027-02-10",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "tech.d4",
+   "area": "tech",
+   "state": "confirmed",
+   "revisions": 1,
+   "lastChanged": "2027-05-23",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "tech.d5",
+   "area": "tech",
+   "state": "locked",
+   "revisions": 4,
+   "lastChanged": "2027-05-24",
+   "evidenced": true,
+   "evidenceAgeDays": 13
+  },
+  {
+   "id": "tech.d6",
+   "area": "tech",
+   "state": "locked",
+   "revisions": 6,
+   "lastChanged": "2027-04-04",
+   "evidenced": true,
+   "evidenceAgeDays": 27
+  },
+  {
+   "id": "tech.d7",
+   "area": "tech",
+   "state": "confirmed",
+   "revisions": 0,
+   "lastChanged": "2027-04-19",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "tech.d8",
+   "area": "tech",
+   "state": "na",
+   "revisions": 0,
+   "lastChanged": "2027-05-08",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "ship.d1",
+   "area": "ship",
+   "state": "open",
+   "revisions": 2,
+   "lastChanged": "2027-08-13",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "ship.d2",
+   "area": "ship",
+   "state": "confirmed",
+   "revisions": 3,
+   "lastChanged": "2027-04-27",
+   "evidenced": true,
+   "evidenceAgeDays": 75
+  },
+  {
+   "id": "ship.d3",
+   "area": "ship",
+   "state": "confirmed",
+   "revisions": 4,
+   "lastChanged": "2027-02-04",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "ship.d4",
+   "area": "ship",
+   "state": "proposed",
+   "revisions": 2,
+   "lastChanged": "2027-04-16",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "ship.d5",
+   "area": "ship",
+   "state": "locked",
+   "revisions": 0,
+   "lastChanged": "2027-02-23",
+   "evidenced": true,
+   "evidenceAgeDays": 89
+  },
+  {
+   "id": "ship.d6",
+   "area": "ship",
+   "state": "confirmed",
+   "revisions": 2,
+   "lastChanged": "2027-05-06",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "ship.d7",
+   "area": "ship",
+   "state": "confirmed",
+   "revisions": 1,
+   "lastChanged": "2027-08-01",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "ship.d8",
+   "area": "ship",
+   "state": "open",
+   "revisions": 1,
+   "lastChanged": "2027-05-05",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "ship.d9",
+   "area": "ship",
+   "state": "confirmed",
+   "revisions": 0,
+   "lastChanged": "2027-02-22",
+   "evidenced": true,
+   "evidenceAgeDays": 60
+  },
+  {
+   "id": "ship.d10",
+   "area": "ship",
+   "state": "locked",
+   "revisions": 1,
+   "lastChanged": "2027-02-10",
+   "evidenced": true,
+   "evidenceAgeDays": 11
+  },
+  {
+   "id": "ship.d11",
+   "area": "ship",
+   "state": "confirmed",
+   "revisions": 4,
+   "lastChanged": "2027-04-22",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "ship.d12",
+   "area": "ship",
+   "state": "locked",
+   "revisions": 3,
+   "lastChanged": "2027-05-22",
+   "evidenced": true,
+   "evidenceAgeDays": 39
+  },
+  {
+   "id": "ship.d13",
+   "area": "ship",
+   "state": "locked",
+   "revisions": 1,
+   "lastChanged": "2027-06-03",
+   "evidenced": true,
+   "evidenceAgeDays": 4
+  },
+  {
+   "id": "ship.d14",
+   "area": "ship",
+   "state": "locked",
+   "revisions": 4,
+   "lastChanged": "2027-06-09",
+   "evidenced": true,
+   "evidenceAgeDays": 72
+  },
+  {
+   "id": "rights.d1",
+   "area": "rights",
+   "state": "confirmed",
+   "revisions": 5,
+   "lastChanged": "2027-06-18",
+   "evidenced": true,
+   "evidenceAgeDays": 63
+  },
+  {
+   "id": "rights.d2",
+   "area": "rights",
+   "state": "proposed",
+   "revisions": 0,
+   "lastChanged": "2027-06-12",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "rights.d3",
+   "area": "rights",
+   "state": "confirmed",
+   "revisions": 0,
+   "lastChanged": "2027-07-28",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  },
+  {
+   "id": "rights.d4",
+   "area": "rights",
+   "state": "locked",
+   "revisions": 1,
+   "lastChanged": "2027-02-13",
+   "evidenced": true,
+   "evidenceAgeDays": 15
+  },
+  {
+   "id": "rights.d5",
+   "area": "rights",
+   "state": "confirmed",
+   "revisions": 0,
+   "lastChanged": "2027-04-13",
+   "evidenced": false,
+   "evidenceAgeDays": null
+  }
+ ],
+ "problems": [
+  {
+   "id": "p-0",
+   "kind": "balance",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2027-07-05",
+   "fixed": "2027-07-10",
+   "owner": "you"
+  },
+  {
+   "id": "p-1",
+   "kind": "crash",
+   "area": "ship",
+   "severity": "blocked",
+   "opened": "2026-11-02",
+   "fixed": null,
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-2",
+   "kind": "buildfail",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-02-02",
+   "fixed": "2027-02-17",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-3",
+   "kind": "buildfail",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2026-11-13",
+   "fixed": "2026-11-20",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-4",
+   "kind": "provenance",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-05-30",
+   "fixed": "2027-06-08",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-5",
+   "kind": "stale-evidence",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-01-03",
+   "fixed": "2027-01-05",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-6",
+   "kind": "softlock",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-02-12",
+   "fixed": "2027-02-19",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-7",
+   "kind": "balance",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2026-11-20",
+   "fixed": "2026-12-02",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-8",
+   "kind": "buildfail",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2027-05-15",
+   "fixed": "2027-05-31",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-9",
+   "kind": "crash",
+   "area": "ship",
+   "severity": "blocked",
+   "opened": "2027-07-17",
+   "fixed": "2027-07-23",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-10",
+   "kind": "desync",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-07-26",
+   "fixed": "2027-08-06",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-11",
+   "kind": "voice",
+   "area": "story",
+   "severity": "blocked",
+   "opened": "2026-12-09",
+   "fixed": "2026-12-18",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-12",
+   "kind": "fps",
+   "area": "rights",
+   "severity": "blocked",
+   "opened": "2027-06-16",
+   "fixed": "2027-07-05",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-13",
+   "kind": "softlock",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2026-12-03",
+   "fixed": "2026-12-07",
+   "owner": "you"
+  },
+  {
+   "id": "p-14",
+   "kind": "fps",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2027-01-14",
+   "fixed": "2027-02-01",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-15",
+   "kind": "balance",
+   "area": "tech",
+   "severity": "attention",
+   "opened": "2027-01-06",
+   "fixed": "2027-01-09",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-16",
+   "kind": "desync",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-07-17",
+   "fixed": "2027-08-02",
+   "owner": "you"
+  },
+  {
+   "id": "p-17",
+   "kind": "stale-evidence",
+   "area": "tech",
+   "severity": "attention",
+   "opened": "2027-03-10",
+   "fixed": null,
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-18",
+   "kind": "stale-doc",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2027-08-11",
+   "fixed": null,
+   "owner": "you"
+  },
+  {
+   "id": "p-19",
+   "kind": "stale-doc",
+   "area": "story",
+   "severity": "blocked",
+   "opened": "2027-01-23",
+   "fixed": "2027-01-26",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-20",
+   "kind": "buildfail",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2027-04-18",
+   "fixed": "2027-04-23",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-21",
+   "kind": "voice",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-01-27",
+   "fixed": "2027-01-27",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-22",
+   "kind": "crash",
+   "area": "tech",
+   "severity": "attention",
+   "opened": "2027-03-29",
+   "fixed": "2027-04-04",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-23",
+   "kind": "desync",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-04-09",
+   "fixed": "2027-04-14",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-24",
+   "kind": "fps",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-07-15",
+   "fixed": "2027-07-23",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-25",
+   "kind": "stale-doc",
+   "area": "look",
+   "severity": "blocked",
+   "opened": "2026-11-29",
+   "fixed": "2026-12-12",
+   "owner": "you"
+  },
+  {
+   "id": "p-26",
+   "kind": "softlock",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2027-05-26",
+   "fixed": "2027-06-02",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-27",
+   "kind": "stale-evidence",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-01-12",
+   "fixed": "2027-01-31",
+   "owner": "you"
+  },
+  {
+   "id": "p-28",
+   "kind": "stale-evidence",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-07-06",
+   "fixed": "2027-07-09",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-29",
+   "kind": "crash",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-07-25",
+   "fixed": "2027-07-26",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-30",
+   "kind": "voice",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-04-10",
+   "fixed": null,
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-31",
+   "kind": "buildfail",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2027-04-27",
+   "fixed": null,
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-32",
+   "kind": "provenance",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-06-25",
+   "fixed": "2027-07-07",
+   "owner": "you"
+  },
+  {
+   "id": "p-33",
+   "kind": "crash",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-07-16",
+   "fixed": "2027-07-19",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-34",
+   "kind": "balance",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-07-11",
+   "fixed": "2027-07-11",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-35",
+   "kind": "voice",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-07-18",
+   "fixed": "2027-07-18",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-36",
+   "kind": "stale-doc",
+   "area": "tech",
+   "severity": "attention",
+   "opened": "2026-11-11",
+   "fixed": null,
+   "owner": "you"
+  },
+  {
+   "id": "p-37",
+   "kind": "balance",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-07-27",
+   "fixed": "2027-07-28",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-38",
+   "kind": "buildfail",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-03-28",
+   "fixed": "2027-04-11",
+   "owner": "you"
+  },
+  {
+   "id": "p-39",
+   "kind": "softlock",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-04-11",
+   "fixed": "2027-04-21",
+   "owner": "you"
+  },
+  {
+   "id": "p-40",
+   "kind": "desync",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2026-12-31",
+   "fixed": "2027-01-02",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-41",
+   "kind": "softlock",
+   "area": "systems",
+   "severity": "blocked",
+   "opened": "2027-08-03",
+   "fixed": null,
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-42",
+   "kind": "softlock",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2027-08-01",
+   "fixed": "2027-08-15",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-43",
+   "kind": "desync",
+   "area": "systems",
+   "severity": "blocked",
+   "opened": "2027-07-04",
+   "fixed": "2027-07-11",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-44",
+   "kind": "softlock",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-05-25",
+   "fixed": "2027-06-07",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-45",
+   "kind": "softlock",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-01-05",
+   "fixed": "2027-01-11",
+   "owner": "you"
+  },
+  {
+   "id": "p-46",
+   "kind": "crash",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-01-07",
+   "fixed": "2027-01-18",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-47",
+   "kind": "balance",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-08-09",
+   "fixed": "2027-08-11",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-48",
+   "kind": "softlock",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-05-22",
+   "fixed": "2027-05-26",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-49",
+   "kind": "softlock",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2027-02-23",
+   "fixed": null,
+   "owner": "you"
+  },
+  {
+   "id": "p-50",
+   "kind": "crash",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2027-03-23",
+   "fixed": "2027-04-04",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-51",
+   "kind": "voice",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2027-06-30",
+   "fixed": "2027-07-10",
+   "owner": "you"
+  },
+  {
+   "id": "p-52",
+   "kind": "crash",
+   "area": "tech",
+   "severity": "attention",
+   "opened": "2027-03-26",
+   "fixed": "2027-04-02",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-53",
+   "kind": "balance",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-05-21",
+   "fixed": "2027-05-29",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-54",
+   "kind": "buildfail",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-05-08",
+   "fixed": "2027-05-12",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-55",
+   "kind": "stale-evidence",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2026-11-11",
+   "fixed": "2026-11-30",
+   "owner": "you"
+  },
+  {
+   "id": "p-56",
+   "kind": "desync",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2026-11-11",
+   "fixed": "2026-11-29",
+   "owner": "you"
+  },
+  {
+   "id": "p-57",
+   "kind": "buildfail",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-08-10",
+   "fixed": null,
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-58",
+   "kind": "fps",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2027-02-17",
+   "fixed": null,
+   "owner": "you"
+  },
+  {
+   "id": "p-59",
+   "kind": "fps",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2027-07-05",
+   "fixed": "2027-07-08",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-60",
+   "kind": "provenance",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2027-02-02",
+   "fixed": "2027-02-05",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-61",
+   "kind": "voice",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-02-26",
+   "fixed": "2027-03-07",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-62",
+   "kind": "stale-evidence",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-04-20",
+   "fixed": "2027-04-26",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-63",
+   "kind": "desync",
+   "area": "ship",
+   "severity": "blocked",
+   "opened": "2027-06-01",
+   "fixed": "2027-06-07",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-64",
+   "kind": "stale-doc",
+   "area": "story",
+   "severity": "blocked",
+   "opened": "2026-11-17",
+   "fixed": "2026-11-21",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-65",
+   "kind": "softlock",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-08-11",
+   "fixed": null,
+   "owner": "you"
+  },
+  {
+   "id": "p-66",
+   "kind": "balance",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-03-30",
+   "fixed": "2027-04-05",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-67",
+   "kind": "balance",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2027-04-20",
+   "fixed": "2027-05-02",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-68",
+   "kind": "softlock",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2026-12-15",
+   "fixed": "2026-12-24",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-69",
+   "kind": "fps",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2026-11-13",
+   "fixed": "2026-11-13",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-70",
+   "kind": "buildfail",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-08-05",
+   "fixed": "2027-08-09",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-71",
+   "kind": "balance",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-06-27",
+   "fixed": "2027-06-27",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-72",
+   "kind": "softlock",
+   "area": "rights",
+   "severity": "blocked",
+   "opened": "2027-05-14",
+   "fixed": "2027-05-17",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-73",
+   "kind": "desync",
+   "area": "tech",
+   "severity": "attention",
+   "opened": "2027-07-06",
+   "fixed": "2027-07-24",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-74",
+   "kind": "crash",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-08-04",
+   "fixed": null,
+   "owner": "you"
+  },
+  {
+   "id": "p-75",
+   "kind": "crash",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2027-02-08",
+   "fixed": "2027-02-15",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-76",
+   "kind": "buildfail",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2026-11-09",
+   "fixed": "2026-11-26",
+   "owner": "you"
+  },
+  {
+   "id": "p-77",
+   "kind": "stale-doc",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2026-12-07",
+   "fixed": "2026-12-11",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-78",
+   "kind": "buildfail",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2026-11-09",
+   "fixed": null,
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-79",
+   "kind": "softlock",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-03-14",
+   "fixed": "2027-03-27",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-80",
+   "kind": "balance",
+   "area": "look",
+   "severity": "blocked",
+   "opened": "2027-02-03",
+   "fixed": "2027-02-14",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-81",
+   "kind": "softlock",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2027-07-02",
+   "fixed": "2027-07-05",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-82",
+   "kind": "buildfail",
+   "area": "look",
+   "severity": "blocked",
+   "opened": "2027-04-19",
+   "fixed": "2027-05-01",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-83",
+   "kind": "fps",
+   "area": "tech",
+   "severity": "attention",
+   "opened": "2027-01-04",
+   "fixed": "2027-01-08",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-84",
+   "kind": "fps",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-08-03",
+   "fixed": "2027-08-03",
+   "owner": "you"
+  },
+  {
+   "id": "p-85",
+   "kind": "crash",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2027-07-24",
+   "fixed": "2027-07-24",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-86",
+   "kind": "softlock",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-06-07",
+   "fixed": "2027-06-14",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-87",
+   "kind": "stale-evidence",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2026-11-24",
+   "fixed": "2026-12-12",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-88",
+   "kind": "crash",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-06-13",
+   "fixed": "2027-06-29",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-89",
+   "kind": "fps",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-06-18",
+   "fixed": "2027-06-22",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-90",
+   "kind": "softlock",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-02-09",
+   "fixed": "2027-02-09",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-91",
+   "kind": "softlock",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-06-21",
+   "fixed": "2027-06-26",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-92",
+   "kind": "voice",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-01-05",
+   "fixed": "2027-01-08",
+   "owner": "you"
+  },
+  {
+   "id": "p-93",
+   "kind": "balance",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2026-11-22",
+   "fixed": "2026-12-06",
+   "owner": "you"
+  },
+  {
+   "id": "p-94",
+   "kind": "fps",
+   "area": "play",
+   "severity": "blocked",
+   "opened": "2027-03-29",
+   "fixed": "2027-04-01",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-95",
+   "kind": "voice",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-02-06",
+   "fixed": "2027-02-18",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-96",
+   "kind": "stale-doc",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2026-11-16",
+   "fixed": "2026-11-27",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-97",
+   "kind": "desync",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2026-12-05",
+   "fixed": null,
+   "owner": "you"
+  },
+  {
+   "id": "p-98",
+   "kind": "provenance",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-05-14",
+   "fixed": "2027-05-30",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-99",
+   "kind": "fps",
+   "area": "vision",
+   "severity": "blocked",
+   "opened": "2027-05-09",
+   "fixed": "2027-05-26",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-100",
+   "kind": "buildfail",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2026-12-28",
+   "fixed": "2026-12-31",
+   "owner": "you"
+  },
+  {
+   "id": "p-101",
+   "kind": "voice",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-07-04",
+   "fixed": "2027-07-17",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-102",
+   "kind": "provenance",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-07-08",
+   "fixed": "2027-07-13",
+   "owner": "you"
+  },
+  {
+   "id": "p-103",
+   "kind": "balance",
+   "area": "tech",
+   "severity": "attention",
+   "opened": "2027-07-06",
+   "fixed": "2027-07-09",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-104",
+   "kind": "desync",
+   "area": "ship",
+   "severity": "blocked",
+   "opened": "2027-03-07",
+   "fixed": null,
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-105",
+   "kind": "voice",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-01-11",
+   "fixed": "2027-01-23",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-106",
+   "kind": "provenance",
+   "area": "rights",
+   "severity": "blocked",
+   "opened": "2027-01-19",
+   "fixed": "2027-01-29",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-107",
+   "kind": "crash",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-01-17",
+   "fixed": "2027-02-05",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-108",
+   "kind": "desync",
+   "area": "vision",
+   "severity": "blocked",
+   "opened": "2027-08-08",
+   "fixed": "2027-08-10",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-109",
+   "kind": "softlock",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-05-11",
+   "fixed": "2027-05-16",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-110",
+   "kind": "balance",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-08-04",
+   "fixed": null,
+   "owner": "you"
+  },
+  {
+   "id": "p-111",
+   "kind": "fps",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-04-28",
+   "fixed": "2027-05-04",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-112",
+   "kind": "softlock",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-06-22",
+   "fixed": "2027-07-07",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-113",
+   "kind": "desync",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-02-05",
+   "fixed": "2027-02-19",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-114",
+   "kind": "provenance",
+   "area": "rights",
+   "severity": "blocked",
+   "opened": "2027-02-01",
+   "fixed": "2027-02-20",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-115",
+   "kind": "stale-evidence",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2026-12-14",
+   "fixed": null,
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-116",
+   "kind": "voice",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2026-12-19",
+   "fixed": "2027-01-06",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-117",
+   "kind": "balance",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-03-23",
+   "fixed": "2027-03-25",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-118",
+   "kind": "provenance",
+   "area": "tech",
+   "severity": "attention",
+   "opened": "2027-03-21",
+   "fixed": "2027-04-01",
+   "owner": "you"
+  },
+  {
+   "id": "p-119",
+   "kind": "provenance",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2026-12-10",
+   "fixed": null,
+   "owner": "you"
+  },
+  {
+   "id": "p-120",
+   "kind": "crash",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-02-08",
+   "fixed": "2027-02-18",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-121",
+   "kind": "buildfail",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2026-11-03",
+   "fixed": "2026-11-12",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-122",
+   "kind": "voice",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2026-11-03",
+   "fixed": "2026-11-08",
+   "owner": "you"
+  },
+  {
+   "id": "p-123",
+   "kind": "buildfail",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-08-14",
+   "fixed": null,
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-124",
+   "kind": "stale-doc",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2027-06-02",
+   "fixed": "2027-06-06",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-125",
+   "kind": "provenance",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-02-15",
+   "fixed": null,
+   "owner": "you"
+  },
+  {
+   "id": "p-126",
+   "kind": "desync",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2026-11-21",
+   "fixed": "2026-11-21",
+   "owner": "you"
+  },
+  {
+   "id": "p-127",
+   "kind": "fps",
+   "area": "play",
+   "severity": "blocked",
+   "opened": "2026-11-30",
+   "fixed": "2026-12-02",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-128",
+   "kind": "voice",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-02-11",
+   "fixed": "2027-02-25",
+   "owner": "you"
+  },
+  {
+   "id": "p-129",
+   "kind": "buildfail",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2026-12-26",
+   "fixed": "2027-01-08",
+   "owner": "you"
+  },
+  {
+   "id": "p-130",
+   "kind": "provenance",
+   "area": "vision",
+   "severity": "attention",
+   "opened": "2027-01-17",
+   "fixed": "2027-01-28",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-131",
+   "kind": "balance",
+   "area": "tech",
+   "severity": "attention",
+   "opened": "2026-12-12",
+   "fixed": null,
+   "owner": "you"
+  },
+  {
+   "id": "p-132",
+   "kind": "fps",
+   "area": "look",
+   "severity": "blocked",
+   "opened": "2027-04-07",
+   "fixed": "2027-04-22",
+   "owner": "you"
+  },
+  {
+   "id": "p-133",
+   "kind": "fps",
+   "area": "tech",
+   "severity": "blocked",
+   "opened": "2026-11-15",
+   "fixed": "2026-11-15",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-134",
+   "kind": "voice",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-07-02",
+   "fixed": "2027-07-03",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-135",
+   "kind": "stale-evidence",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-03-19",
+   "fixed": "2027-03-26",
+   "owner": "you"
+  },
+  {
+   "id": "p-136",
+   "kind": "softlock",
+   "area": "tech",
+   "severity": "attention",
+   "opened": "2027-06-14",
+   "fixed": "2027-06-21",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-137",
+   "kind": "provenance",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-03-11",
+   "fixed": null,
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-138",
+   "kind": "fps",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2027-02-07",
+   "fixed": "2027-02-08",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-139",
+   "kind": "balance",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2027-05-21",
+   "fixed": "2027-05-25",
+   "owner": "you"
+  },
+  {
+   "id": "p-140",
+   "kind": "provenance",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2027-02-01",
+   "fixed": "2027-02-20",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-141",
+   "kind": "crash",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-03-21",
+   "fixed": "2027-03-30",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-142",
+   "kind": "desync",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-01-28",
+   "fixed": "2027-02-16",
+   "owner": "you"
+  },
+  {
+   "id": "p-143",
+   "kind": "crash",
+   "area": "tech",
+   "severity": "blocked",
+   "opened": "2027-05-16",
+   "fixed": "2027-05-30",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-144",
+   "kind": "balance",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2026-12-25",
+   "fixed": "2027-01-05",
+   "owner": "you"
+  },
+  {
+   "id": "p-145",
+   "kind": "stale-evidence",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-01-04",
+   "fixed": "2027-01-04",
+   "owner": "you"
+  },
+  {
+   "id": "p-146",
+   "kind": "provenance",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-03-29",
+   "fixed": "2027-04-13",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-147",
+   "kind": "desync",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-03-08",
+   "fixed": "2027-03-14",
+   "owner": "you"
+  },
+  {
+   "id": "p-148",
+   "kind": "softlock",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-01-24",
+   "fixed": "2027-02-10",
+   "owner": "you"
+  },
+  {
+   "id": "p-149",
+   "kind": "buildfail",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-03-04",
+   "fixed": "2027-03-11",
+   "owner": "you"
+  },
+  {
+   "id": "p-150",
+   "kind": "desync",
+   "area": "ship",
+   "severity": "blocked",
+   "opened": "2026-12-27",
+   "fixed": "2027-01-04",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-151",
+   "kind": "stale-doc",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2026-12-10",
+   "fixed": "2026-12-11",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-152",
+   "kind": "desync",
+   "area": "systems",
+   "severity": "attention",
+   "opened": "2027-05-19",
+   "fixed": "2027-06-04",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-153",
+   "kind": "stale-evidence",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-03-13",
+   "fixed": "2027-03-31",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-154",
+   "kind": "provenance",
+   "area": "play",
+   "severity": "attention",
+   "opened": "2027-07-13",
+   "fixed": "2027-07-19",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-155",
+   "kind": "stale-evidence",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2026-11-22",
+   "fixed": "2026-11-25",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-156",
+   "kind": "stale-doc",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-02-19",
+   "fixed": "2027-02-27",
+   "owner": "you"
+  },
+  {
+   "id": "p-157",
+   "kind": "stale-evidence",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-03-17",
+   "fixed": "2027-04-04",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-158",
+   "kind": "desync",
+   "area": "rights",
+   "severity": "attention",
+   "opened": "2027-02-07",
+   "fixed": "2027-02-23",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-159",
+   "kind": "provenance",
+   "area": "tech",
+   "severity": "blocked",
+   "opened": "2027-03-16",
+   "fixed": "2027-03-25",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-160",
+   "kind": "voice",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2026-12-18",
+   "fixed": "2027-01-05",
+   "owner": "you"
+  },
+  {
+   "id": "p-161",
+   "kind": "stale-evidence",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2026-11-29",
+   "fixed": "2026-12-01",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-162",
+   "kind": "softlock",
+   "area": "tech",
+   "severity": "attention",
+   "opened": "2027-06-08",
+   "fixed": null,
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-163",
+   "kind": "buildfail",
+   "area": "story",
+   "severity": "attention",
+   "opened": "2027-01-16",
+   "fixed": "2027-01-27",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-164",
+   "kind": "stale-doc",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-04-11",
+   "fixed": "2027-04-23",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-165",
+   "kind": "desync",
+   "area": "vision",
+   "severity": "blocked",
+   "opened": "2027-07-21",
+   "fixed": "2027-08-03",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-166",
+   "kind": "balance",
+   "area": "ship",
+   "severity": "attention",
+   "opened": "2027-07-11",
+   "fixed": "2027-07-19",
+   "owner": "Claude Code"
+  },
+  {
+   "id": "p-167",
+   "kind": "balance",
+   "area": "look",
+   "severity": "attention",
+   "opened": "2027-07-17",
+   "fixed": "2027-07-21",
+   "owner": "you"
+  }
+ ],
+ "evidence": [
+  {
+   "day": "2026-11-02",
+   "commit": "0cde9692",
+   "lint": true,
+   "unitPassed": 8105,
+   "unitTotal": 8105,
+   "scenarios": 71,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.01,
+   "bench1pctLowFps": 66,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-03",
+   "commit": "2a30d55f",
+   "lint": true,
+   "unitPassed": 8117,
+   "unitTotal": 8117,
+   "scenarios": 71,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.16,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-04",
+   "commit": "33f823b2",
+   "lint": true,
+   "unitPassed": 8161,
+   "unitTotal": 8161,
+   "scenarios": 71,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.07,
+   "bench1pctLowFps": 63,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-05",
+   "commit": "21e53b83",
+   "lint": true,
+   "unitPassed": 8170,
+   "unitTotal": 8170,
+   "scenarios": 72,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.77,
+   "bench1pctLowFps": 64,
+   "ci": "red"
+  },
+  {
+   "day": "2026-11-07",
+   "commit": "33a033c4",
+   "lint": true,
+   "unitPassed": 8226,
+   "unitTotal": 8226,
+   "scenarios": 72,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.67,
+   "bench1pctLowFps": 63,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-08",
+   "commit": "0aecf206",
+   "lint": true,
+   "unitPassed": 8255,
+   "unitTotal": 8255,
+   "scenarios": 73,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.22,
+   "bench1pctLowFps": 58,
+   "ci": "red"
+  },
+  {
+   "day": "2026-11-09",
+   "commit": "054beed3",
+   "lint": true,
+   "unitPassed": 8280,
+   "unitTotal": 8280,
+   "scenarios": 73,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.36,
+   "bench1pctLowFps": 52,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-10",
+   "commit": "3afb3512",
+   "lint": true,
+   "unitPassed": 8305,
+   "unitTotal": 8305,
+   "scenarios": 73,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.05,
+   "bench1pctLowFps": 53,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-11",
+   "commit": "10334968",
+   "lint": true,
+   "unitPassed": 8331,
+   "unitTotal": 8331,
+   "scenarios": 74,
+   "scenariosFailed": 1,
+   "benchP99ms": 7.88,
+   "bench1pctLowFps": 54,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-12",
+   "commit": "24584126",
+   "lint": true,
+   "unitPassed": 8386,
+   "unitTotal": 8386,
+   "scenarios": 74,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.21,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-14",
+   "commit": "1e676cf7",
+   "lint": true,
+   "unitPassed": 8406,
+   "unitTotal": 8406,
+   "scenarios": 75,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.27,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-15",
+   "commit": "01b74ec9",
+   "lint": true,
+   "unitPassed": 8453,
+   "unitTotal": 8453,
+   "scenarios": 75,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.79,
+   "bench1pctLowFps": 57,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-16",
+   "commit": "1a6ab289",
+   "lint": true,
+   "unitPassed": 8460,
+   "unitTotal": 8460,
+   "scenarios": 75,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.04,
+   "bench1pctLowFps": 49,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-17",
+   "commit": "3296ddc1",
+   "lint": true,
+   "unitPassed": 8522,
+   "unitTotal": 8522,
+   "scenarios": 76,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.75,
+   "bench1pctLowFps": 54,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-18",
+   "commit": "0af97763",
+   "lint": true,
+   "unitPassed": 8517,
+   "unitTotal": 8517,
+   "scenarios": 76,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.39,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-19",
+   "commit": "16a6ecec",
+   "lint": true,
+   "unitPassed": 8580,
+   "unitTotal": 8580,
+   "scenarios": 76,
+   "scenariosFailed": 1,
+   "benchP99ms": 7.8,
+   "bench1pctLowFps": 52,
+   "ci": "red"
+  },
+  {
+   "day": "2026-11-20",
+   "commit": "2cd01e86",
+   "lint": true,
+   "unitPassed": 8575,
+   "unitTotal": 8575,
+   "scenarios": 77,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.02,
+   "bench1pctLowFps": 64,
+   "ci": "red"
+  },
+  {
+   "day": "2026-11-21",
+   "commit": "02bb6b6b",
+   "lint": true,
+   "unitPassed": 8637,
+   "unitTotal": 8637,
+   "scenarios": 77,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.32,
+   "bench1pctLowFps": 67,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-22",
+   "commit": "0d82559e",
+   "lint": true,
+   "unitPassed": 8627,
+   "unitTotal": 8628,
+   "scenarios": 77,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.59,
+   "bench1pctLowFps": 67,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-23",
+   "commit": "37bb8d01",
+   "lint": true,
+   "unitPassed": 8689,
+   "unitTotal": 8689,
+   "scenarios": 78,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.13,
+   "bench1pctLowFps": 67,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-24",
+   "commit": "0f2ef5d3",
+   "lint": true,
+   "unitPassed": 8717,
+   "unitTotal": 8717,
+   "scenarios": 78,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.28,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-25",
+   "commit": "354caef0",
+   "lint": true,
+   "unitPassed": 8745,
+   "unitTotal": 8745,
+   "scenarios": 78,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.09,
+   "bench1pctLowFps": 52,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-27",
+   "commit": "01159d39",
+   "lint": true,
+   "unitPassed": 8773,
+   "unitTotal": 8777,
+   "scenarios": 79,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.18,
+   "bench1pctLowFps": 51,
+   "ci": "red"
+  },
+  {
+   "day": "2026-11-28",
+   "commit": "2b6ee009",
+   "lint": false,
+   "unitPassed": 8805,
+   "unitTotal": 8805,
+   "scenarios": 79,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.77,
+   "bench1pctLowFps": 49,
+   "ci": "red"
+  },
+  {
+   "day": "2026-11-29",
+   "commit": "1edc41b1",
+   "lint": false,
+   "unitPassed": 8863,
+   "unitTotal": 8863,
+   "scenarios": 80,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.11,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2026-11-30",
+   "commit": "24ad4aee",
+   "lint": true,
+   "unitPassed": 8858,
+   "unitTotal": 8858,
+   "scenarios": 80,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.58,
+   "bench1pctLowFps": 54,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-02",
+   "commit": "095fc6be",
+   "lint": true,
+   "unitPassed": 8924,
+   "unitTotal": 8924,
+   "scenarios": 81,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.24,
+   "bench1pctLowFps": 65,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-03",
+   "commit": "1296ec03",
+   "lint": true,
+   "unitPassed": 8956,
+   "unitTotal": 8956,
+   "scenarios": 81,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.43,
+   "bench1pctLowFps": 52,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-04",
+   "commit": "366228e4",
+   "lint": true,
+   "unitPassed": 8965,
+   "unitTotal": 8965,
+   "scenarios": 81,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.35,
+   "bench1pctLowFps": 48,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-05",
+   "commit": "0bede1ba",
+   "lint": true,
+   "unitPassed": 8996,
+   "unitTotal": 8996,
+   "scenarios": 82,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.09,
+   "bench1pctLowFps": 48,
+   "ci": "red"
+  },
+  {
+   "day": "2026-12-06",
+   "commit": "0c1847b6",
+   "lint": true,
+   "unitPassed": 9034,
+   "unitTotal": 9034,
+   "scenarios": 82,
+   "scenariosFailed": 0,
+   "benchP99ms": 7,
+   "bench1pctLowFps": 52,
+   "ci": "red"
+  },
+  {
+   "day": "2026-12-07",
+   "commit": "22a854f2",
+   "lint": true,
+   "unitPassed": 9057,
+   "unitTotal": 9057,
+   "scenarios": 82,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.18,
+   "bench1pctLowFps": 50,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-08",
+   "commit": "3833c05e",
+   "lint": true,
+   "unitPassed": 9110,
+   "unitTotal": 9110,
+   "scenarios": 83,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.05,
+   "bench1pctLowFps": 50,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-09",
+   "commit": "32e61ebb",
+   "lint": true,
+   "unitPassed": 9108,
+   "unitTotal": 9108,
+   "scenarios": 83,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.9,
+   "bench1pctLowFps": 52,
+   "ci": "red"
+  },
+  {
+   "day": "2026-12-10",
+   "commit": "1465049b",
+   "lint": true,
+   "unitPassed": 9142,
+   "unitTotal": 9142,
+   "scenarios": 83,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.13,
+   "bench1pctLowFps": 67,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-11",
+   "commit": "3adfc14f",
+   "lint": true,
+   "unitPassed": 9170,
+   "unitTotal": 9170,
+   "scenarios": 84,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.88,
+   "bench1pctLowFps": 51,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-12",
+   "commit": "1a4e6d20",
+   "lint": true,
+   "unitPassed": 9201,
+   "unitTotal": 9201,
+   "scenarios": 84,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.44,
+   "bench1pctLowFps": 65,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-13",
+   "commit": "3610eab6",
+   "lint": true,
+   "unitPassed": 9220,
+   "unitTotal": 9220,
+   "scenarios": 84,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.19,
+   "bench1pctLowFps": 56,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-16",
+   "commit": "26e90c44",
+   "lint": true,
+   "unitPassed": 9318,
+   "unitTotal": 9318,
+   "scenarios": 85,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.73,
+   "bench1pctLowFps": 61,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-17",
+   "commit": "01c17e7d",
+   "lint": true,
+   "unitPassed": 9364,
+   "unitTotal": 9364,
+   "scenarios": 86,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.44,
+   "bench1pctLowFps": 59,
+   "ci": "red"
+  },
+  {
+   "day": "2026-12-18",
+   "commit": "2245db8e",
+   "lint": true,
+   "unitPassed": 9358,
+   "unitTotal": 9358,
+   "scenarios": 86,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.38,
+   "bench1pctLowFps": 57,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-19",
+   "commit": "39c69737",
+   "lint": true,
+   "unitPassed": 9385,
+   "unitTotal": 9385,
+   "scenarios": 86,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.83,
+   "bench1pctLowFps": 54,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-20",
+   "commit": "2e8b576b",
+   "lint": true,
+   "unitPassed": 9416,
+   "unitTotal": 9416,
+   "scenarios": 87,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.89,
+   "bench1pctLowFps": 51,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-21",
+   "commit": "25d791f4",
+   "lint": true,
+   "unitPassed": 9459,
+   "unitTotal": 9459,
+   "scenarios": 87,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.3,
+   "bench1pctLowFps": 51,
+   "ci": "red"
+  },
+  {
+   "day": "2026-12-22",
+   "commit": "2365bdca",
+   "lint": false,
+   "unitPassed": 9500,
+   "unitTotal": 9500,
+   "scenarios": 87,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.39,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-23",
+   "commit": "20ec6ed4",
+   "lint": true,
+   "unitPassed": 9515,
+   "unitTotal": 9515,
+   "scenarios": 88,
+   "scenariosFailed": 1,
+   "benchP99ms": 6.38,
+   "bench1pctLowFps": 59,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-24",
+   "commit": "07b45753",
+   "lint": false,
+   "unitPassed": 9562,
+   "unitTotal": 9562,
+   "scenarios": 88,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.64,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-25",
+   "commit": "163345b6",
+   "lint": true,
+   "unitPassed": 9581,
+   "unitTotal": 9581,
+   "scenarios": 88,
+   "scenariosFailed": 1,
+   "benchP99ms": 7.73,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-26",
+   "commit": "3ad09f79",
+   "lint": true,
+   "unitPassed": 9618,
+   "unitTotal": 9618,
+   "scenarios": 89,
+   "scenariosFailed": 1,
+   "benchP99ms": 5.48,
+   "bench1pctLowFps": 67,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-27",
+   "commit": "3a5f8861",
+   "lint": true,
+   "unitPassed": 9622,
+   "unitTotal": 9622,
+   "scenarios": 89,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.6,
+   "bench1pctLowFps": 64,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-28",
+   "commit": "1ed938f8",
+   "lint": true,
+   "unitPassed": 9648,
+   "unitTotal": 9648,
+   "scenarios": 89,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.49,
+   "bench1pctLowFps": 55,
+   "ci": "red"
+  },
+  {
+   "day": "2026-12-29",
+   "commit": "168de2dd",
+   "lint": true,
+   "unitPassed": 9672,
+   "unitTotal": 9672,
+   "scenarios": 90,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.21,
+   "bench1pctLowFps": 54,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-30",
+   "commit": "0730dbd1",
+   "lint": true,
+   "unitPassed": 9695,
+   "unitTotal": 9695,
+   "scenarios": 90,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.05,
+   "bench1pctLowFps": 55,
+   "ci": "green"
+  },
+  {
+   "day": "2026-12-31",
+   "commit": "13780599",
+   "lint": true,
+   "unitPassed": 9755,
+   "unitTotal": 9755,
+   "scenarios": 90,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.72,
+   "bench1pctLowFps": 67,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-01",
+   "commit": "15c4e740",
+   "lint": true,
+   "unitPassed": 9766,
+   "unitTotal": 9766,
+   "scenarios": 91,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.64,
+   "bench1pctLowFps": 58,
+   "ci": "red"
+  },
+  {
+   "day": "2027-01-02",
+   "commit": "31473e97",
+   "lint": true,
+   "unitPassed": 9807,
+   "unitTotal": 9807,
+   "scenarios": 91,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.53,
+   "bench1pctLowFps": 57,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-03",
+   "commit": "1e0f08da",
+   "lint": true,
+   "unitPassed": 9826,
+   "unitTotal": 9826,
+   "scenarios": 91,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.37,
+   "bench1pctLowFps": 56,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-06",
+   "commit": "19f448d1",
+   "lint": true,
+   "unitPassed": 9905,
+   "unitTotal": 9905,
+   "scenarios": 92,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.75,
+   "bench1pctLowFps": 67,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-07",
+   "commit": "2cf08e8c",
+   "lint": false,
+   "unitPassed": 9934,
+   "unitTotal": 9934,
+   "scenarios": 93,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.13,
+   "bench1pctLowFps": 66,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-08",
+   "commit": "1f700a57",
+   "lint": true,
+   "unitPassed": 9979,
+   "unitTotal": 9979,
+   "scenarios": 93,
+   "scenariosFailed": 1,
+   "benchP99ms": 7.68,
+   "bench1pctLowFps": 48,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-09",
+   "commit": "2d04650c",
+   "lint": true,
+   "unitPassed": 10001,
+   "unitTotal": 10001,
+   "scenarios": 93,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.47,
+   "bench1pctLowFps": 61,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-10",
+   "commit": "340feff1",
+   "lint": true,
+   "unitPassed": 10038,
+   "unitTotal": 10038,
+   "scenarios": 94,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.44,
+   "bench1pctLowFps": 65,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-11",
+   "commit": "302897d7",
+   "lint": true,
+   "unitPassed": 10031,
+   "unitTotal": 10031,
+   "scenarios": 94,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.83,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-14",
+   "commit": "22d0eca4",
+   "lint": true,
+   "unitPassed": 10141,
+   "unitTotal": 10141,
+   "scenarios": 95,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.68,
+   "bench1pctLowFps": 63,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-15",
+   "commit": "1f82d15d",
+   "lint": true,
+   "unitPassed": 10149,
+   "unitTotal": 10149,
+   "scenarios": 95,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.44,
+   "bench1pctLowFps": 54,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-19",
+   "commit": "1bbfd4ab",
+   "lint": true,
+   "unitPassed": 10258,
+   "unitTotal": 10258,
+   "scenarios": 97,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.61,
+   "bench1pctLowFps": 64,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-20",
+   "commit": "062f3b64",
+   "lint": true,
+   "unitPassed": 10314,
+   "unitTotal": 10314,
+   "scenarios": 97,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.4,
+   "bench1pctLowFps": 59,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-22",
+   "commit": "2741acae",
+   "lint": true,
+   "unitPassed": 10368,
+   "unitTotal": 10368,
+   "scenarios": 98,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.21,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-25",
+   "commit": "2cc8732e",
+   "lint": true,
+   "unitPassed": 10434,
+   "unitTotal": 10434,
+   "scenarios": 99,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.09,
+   "bench1pctLowFps": 60,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-26",
+   "commit": "339b992d",
+   "lint": true,
+   "unitPassed": 10470,
+   "unitTotal": 10470,
+   "scenarios": 99,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.93,
+   "bench1pctLowFps": 56,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-27",
+   "commit": "285c4bfc",
+   "lint": true,
+   "unitPassed": 10481,
+   "unitTotal": 10481,
+   "scenarios": 99,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.79,
+   "bench1pctLowFps": 51,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-28",
+   "commit": "21590b76",
+   "lint": true,
+   "unitPassed": 10521,
+   "unitTotal": 10521,
+   "scenarios": 100,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.73,
+   "bench1pctLowFps": 54,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-29",
+   "commit": "32717391",
+   "lint": true,
+   "unitPassed": 10564,
+   "unitTotal": 10564,
+   "scenarios": 100,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.29,
+   "bench1pctLowFps": 60,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-30",
+   "commit": "14069125",
+   "lint": false,
+   "unitPassed": 10575,
+   "unitTotal": 10575,
+   "scenarios": 100,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.11,
+   "bench1pctLowFps": 59,
+   "ci": "green"
+  },
+  {
+   "day": "2027-01-31",
+   "commit": "059e949c",
+   "lint": true,
+   "unitPassed": 10617,
+   "unitTotal": 10617,
+   "scenarios": 101,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.46,
+   "bench1pctLowFps": 65,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-01",
+   "commit": "2022eb79",
+   "lint": true,
+   "unitPassed": 10654,
+   "unitTotal": 10654,
+   "scenarios": 101,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.76,
+   "bench1pctLowFps": 52,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-02",
+   "commit": "044795e3",
+   "lint": true,
+   "unitPassed": 10654,
+   "unitTotal": 10654,
+   "scenarios": 101,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.97,
+   "bench1pctLowFps": 57,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-03",
+   "commit": "3243e08a",
+   "lint": true,
+   "unitPassed": 10678,
+   "unitTotal": 10678,
+   "scenarios": 102,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.76,
+   "bench1pctLowFps": 61,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-04",
+   "commit": "35fd3c9b",
+   "lint": true,
+   "unitPassed": 10707,
+   "unitTotal": 10707,
+   "scenarios": 102,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.61,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-05",
+   "commit": "11632e81",
+   "lint": true,
+   "unitPassed": 10740,
+   "unitTotal": 10740,
+   "scenarios": 102,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.07,
+   "bench1pctLowFps": 48,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-06",
+   "commit": "12a7a3e8",
+   "lint": false,
+   "unitPassed": 10771,
+   "unitTotal": 10771,
+   "scenarios": 103,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.84,
+   "bench1pctLowFps": 48,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-07",
+   "commit": "183d5df8",
+   "lint": true,
+   "unitPassed": 10786,
+   "unitTotal": 10786,
+   "scenarios": 103,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.36,
+   "bench1pctLowFps": 55,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-08",
+   "commit": "1955cc37",
+   "lint": true,
+   "unitPassed": 10822,
+   "unitTotal": 10822,
+   "scenarios": 103,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.47,
+   "bench1pctLowFps": 66,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-09",
+   "commit": "08a3c82f",
+   "lint": true,
+   "unitPassed": 10855,
+   "unitTotal": 10858,
+   "scenarios": 104,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.73,
+   "bench1pctLowFps": 57,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-10",
+   "commit": "0dfb0d03",
+   "lint": true,
+   "unitPassed": 10904,
+   "unitTotal": 10904,
+   "scenarios": 104,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.26,
+   "bench1pctLowFps": 53,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-11",
+   "commit": "04c85e79",
+   "lint": true,
+   "unitPassed": 10935,
+   "unitTotal": 10935,
+   "scenarios": 104,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.92,
+   "bench1pctLowFps": 50,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-12",
+   "commit": "14b0d3db",
+   "lint": true,
+   "unitPassed": 10932,
+   "unitTotal": 10932,
+   "scenarios": 105,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.49,
+   "bench1pctLowFps": 65,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-13",
+   "commit": "1bc86825",
+   "lint": true,
+   "unitPassed": 10979,
+   "unitTotal": 10979,
+   "scenarios": 105,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.88,
+   "bench1pctLowFps": 50,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-14",
+   "commit": "1bc2fb8b",
+   "lint": true,
+   "unitPassed": 10993,
+   "unitTotal": 10993,
+   "scenarios": 105,
+   "scenariosFailed": 1,
+   "benchP99ms": 5.84,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-15",
+   "commit": "32b43485",
+   "lint": true,
+   "unitPassed": 11014,
+   "unitTotal": 11014,
+   "scenarios": 106,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.16,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-17",
+   "commit": "3458844b",
+   "lint": true,
+   "unitPassed": 11078,
+   "unitTotal": 11078,
+   "scenarios": 106,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.03,
+   "bench1pctLowFps": 59,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-18",
+   "commit": "0c26ca4a",
+   "lint": true,
+   "unitPassed": 11103,
+   "unitTotal": 11103,
+   "scenarios": 107,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.64,
+   "bench1pctLowFps": 63,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-19",
+   "commit": "1ee5c9df",
+   "lint": true,
+   "unitPassed": 11126,
+   "unitTotal": 11126,
+   "scenarios": 107,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.71,
+   "bench1pctLowFps": 56,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-20",
+   "commit": "0d34fc15",
+   "lint": true,
+   "unitPassed": 11183,
+   "unitTotal": 11183,
+   "scenarios": 107,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.16,
+   "bench1pctLowFps": 56,
+   "ci": "red"
+  },
+  {
+   "day": "2027-02-22",
+   "commit": "27f22a65",
+   "lint": true,
+   "unitPassed": 11235,
+   "unitTotal": 11235,
+   "scenarios": 108,
+   "scenariosFailed": 1,
+   "benchP99ms": 5.37,
+   "bench1pctLowFps": 67,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-24",
+   "commit": "24252488",
+   "lint": true,
+   "unitPassed": 11285,
+   "unitTotal": 11285,
+   "scenarios": 109,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.9,
+   "bench1pctLowFps": 57,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-25",
+   "commit": "39044b81",
+   "lint": false,
+   "unitPassed": 11324,
+   "unitTotal": 11324,
+   "scenarios": 109,
+   "scenariosFailed": 1,
+   "benchP99ms": 7.49,
+   "bench1pctLowFps": 48,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-26",
+   "commit": "14d9cd75",
+   "lint": true,
+   "unitPassed": 11339,
+   "unitTotal": 11339,
+   "scenarios": 109,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.56,
+   "bench1pctLowFps": 64,
+   "ci": "red"
+  },
+  {
+   "day": "2027-02-27",
+   "commit": "3296a0c0",
+   "lint": true,
+   "unitPassed": 11381,
+   "unitTotal": 11381,
+   "scenarios": 110,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.14,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2027-02-28",
+   "commit": "01b5fb52",
+   "lint": true,
+   "unitPassed": 11398,
+   "unitTotal": 11398,
+   "scenarios": 110,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.8,
+   "bench1pctLowFps": 66,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-01",
+   "commit": "002e7055",
+   "lint": true,
+   "unitPassed": 11420,
+   "unitTotal": 11420,
+   "scenarios": 110,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.53,
+   "bench1pctLowFps": 64,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-03",
+   "commit": "2f841b23",
+   "lint": true,
+   "unitPassed": 11475,
+   "unitTotal": 11475,
+   "scenarios": 111,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.09,
+   "bench1pctLowFps": 51,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-04",
+   "commit": "0490d30a",
+   "lint": true,
+   "unitPassed": 11517,
+   "unitTotal": 11517,
+   "scenarios": 111,
+   "scenariosFailed": 1,
+   "benchP99ms": 6.56,
+   "bench1pctLowFps": 52,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-05",
+   "commit": "03a87099",
+   "lint": true,
+   "unitPassed": 11519,
+   "unitTotal": 11519,
+   "scenarios": 112,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.47,
+   "bench1pctLowFps": 53,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-06",
+   "commit": "20fb8187",
+   "lint": true,
+   "unitPassed": 11549,
+   "unitTotal": 11549,
+   "scenarios": 112,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.6,
+   "bench1pctLowFps": 64,
+   "ci": "red"
+  },
+  {
+   "day": "2027-03-07",
+   "commit": "3895fb02",
+   "lint": true,
+   "unitPassed": 11590,
+   "unitTotal": 11590,
+   "scenarios": 112,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.57,
+   "bench1pctLowFps": 52,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-08",
+   "commit": "14944acb",
+   "lint": true,
+   "unitPassed": 11603,
+   "unitTotal": 11603,
+   "scenarios": 113,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.47,
+   "bench1pctLowFps": 52,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-09",
+   "commit": "0820e50f",
+   "lint": true,
+   "unitPassed": 11650,
+   "unitTotal": 11650,
+   "scenarios": 113,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.52,
+   "bench1pctLowFps": 51,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-10",
+   "commit": "3a472e92",
+   "lint": true,
+   "unitPassed": 11669,
+   "unitTotal": 11669,
+   "scenarios": 113,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.94,
+   "bench1pctLowFps": 55,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-11",
+   "commit": "11f66331",
+   "lint": true,
+   "unitPassed": 11683,
+   "unitTotal": 11683,
+   "scenarios": 114,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.18,
+   "bench1pctLowFps": 52,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-12",
+   "commit": "315dec74",
+   "lint": true,
+   "unitPassed": 11728,
+   "unitTotal": 11728,
+   "scenarios": 114,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.27,
+   "bench1pctLowFps": 48,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-13",
+   "commit": "2f4063f7",
+   "lint": true,
+   "unitPassed": 11752,
+   "unitTotal": 11752,
+   "scenarios": 114,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.6,
+   "bench1pctLowFps": 48,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-14",
+   "commit": "2f7a0c7f",
+   "lint": true,
+   "unitPassed": 11789,
+   "unitTotal": 11789,
+   "scenarios": 115,
+   "scenariosFailed": 1,
+   "benchP99ms": 5.59,
+   "bench1pctLowFps": 68,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-15",
+   "commit": "08704fd5",
+   "lint": true,
+   "unitPassed": 11817,
+   "unitTotal": 11817,
+   "scenarios": 115,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.89,
+   "bench1pctLowFps": 55,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-17",
+   "commit": "1f29cf29",
+   "lint": true,
+   "unitPassed": 11856,
+   "unitTotal": 11858,
+   "scenarios": 116,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.38,
+   "bench1pctLowFps": 57,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-18",
+   "commit": "286970bd",
+   "lint": true,
+   "unitPassed": 11910,
+   "unitTotal": 11910,
+   "scenarios": 116,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.87,
+   "bench1pctLowFps": 55,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-19",
+   "commit": "2d68db0e",
+   "lint": true,
+   "unitPassed": 11915,
+   "unitTotal": 11915,
+   "scenarios": 116,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.21,
+   "bench1pctLowFps": 59,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-20",
+   "commit": "16e60dee",
+   "lint": true,
+   "unitPassed": 11937,
+   "unitTotal": 11937,
+   "scenarios": 117,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.75,
+   "bench1pctLowFps": 61,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-21",
+   "commit": "021f63ed",
+   "lint": true,
+   "unitPassed": 11974,
+   "unitTotal": 11974,
+   "scenarios": 117,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.91,
+   "bench1pctLowFps": 53,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-22",
+   "commit": "2a71a216",
+   "lint": true,
+   "unitPassed": 11998,
+   "unitTotal": 11998,
+   "scenarios": 117,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.92,
+   "bench1pctLowFps": 54,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-23",
+   "commit": "1d166200",
+   "lint": true,
+   "unitPassed": 12025,
+   "unitTotal": 12025,
+   "scenarios": 118,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.93,
+   "bench1pctLowFps": 65,
+   "ci": "red"
+  },
+  {
+   "day": "2027-03-24",
+   "commit": "3495fcd9",
+   "lint": true,
+   "unitPassed": 12070,
+   "unitTotal": 12070,
+   "scenarios": 118,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.45,
+   "bench1pctLowFps": 60,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-25",
+   "commit": "2c65554c",
+   "lint": true,
+   "unitPassed": 12104,
+   "unitTotal": 12106,
+   "scenarios": 118,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.67,
+   "bench1pctLowFps": 56,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-26",
+   "commit": "39b88091",
+   "lint": false,
+   "unitPassed": 12132,
+   "unitTotal": 12132,
+   "scenarios": 119,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.38,
+   "bench1pctLowFps": 57,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-27",
+   "commit": "1a146865",
+   "lint": true,
+   "unitPassed": 12148,
+   "unitTotal": 12148,
+   "scenarios": 119,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.34,
+   "bench1pctLowFps": 66,
+   "ci": "red"
+  },
+  {
+   "day": "2027-03-28",
+   "commit": "02004388",
+   "lint": false,
+   "unitPassed": 12180,
+   "unitTotal": 12180,
+   "scenarios": 119,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.24,
+   "bench1pctLowFps": 60,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-30",
+   "commit": "38b59aa5",
+   "lint": false,
+   "unitPassed": 12220,
+   "unitTotal": 12220,
+   "scenarios": 120,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.61,
+   "bench1pctLowFps": 63,
+   "ci": "green"
+  },
+  {
+   "day": "2027-03-31",
+   "commit": "1b06a9a1",
+   "lint": true,
+   "unitPassed": 12256,
+   "unitTotal": 12256,
+   "scenarios": 120,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.25,
+   "bench1pctLowFps": 53,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-01",
+   "commit": "24ee1d1f",
+   "lint": true,
+   "unitPassed": 12280,
+   "unitTotal": 12280,
+   "scenarios": 121,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.16,
+   "bench1pctLowFps": 57,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-02",
+   "commit": "0a124c9b",
+   "lint": true,
+   "unitPassed": 12318,
+   "unitTotal": 12318,
+   "scenarios": 121,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.05,
+   "bench1pctLowFps": 64,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-03",
+   "commit": "3aacab36",
+   "lint": true,
+   "unitPassed": 12357,
+   "unitTotal": 12360,
+   "scenarios": 121,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.15,
+   "bench1pctLowFps": 63,
+   "ci": "red"
+  },
+  {
+   "day": "2027-04-04",
+   "commit": "19d8c44b",
+   "lint": true,
+   "unitPassed": 12370,
+   "unitTotal": 12370,
+   "scenarios": 122,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.1,
+   "bench1pctLowFps": 57,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-05",
+   "commit": "016af684",
+   "lint": true,
+   "unitPassed": 12412,
+   "unitTotal": 12412,
+   "scenarios": 122,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.36,
+   "bench1pctLowFps": 54,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-06",
+   "commit": "32936ffb",
+   "lint": true,
+   "unitPassed": 12443,
+   "unitTotal": 12443,
+   "scenarios": 122,
+   "scenariosFailed": 1,
+   "benchP99ms": 6.37,
+   "bench1pctLowFps": 59,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-08",
+   "commit": "1fccd1fa",
+   "lint": true,
+   "unitPassed": 12470,
+   "unitTotal": 12470,
+   "scenarios": 123,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.43,
+   "bench1pctLowFps": 55,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-11",
+   "commit": "1bc787b2",
+   "lint": true,
+   "unitPassed": 12586,
+   "unitTotal": 12586,
+   "scenarios": 124,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.86,
+   "bench1pctLowFps": 53,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-14",
+   "commit": "1a6c233d",
+   "lint": true,
+   "unitPassed": 12648,
+   "unitTotal": 12648,
+   "scenarios": 125,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.76,
+   "bench1pctLowFps": 56,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-15",
+   "commit": "1a3d2558",
+   "lint": true,
+   "unitPassed": 12699,
+   "unitTotal": 12699,
+   "scenarios": 125,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.32,
+   "bench1pctLowFps": 53,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-16",
+   "commit": "32de4d34",
+   "lint": true,
+   "unitPassed": 12699,
+   "unitTotal": 12699,
+   "scenarios": 126,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.58,
+   "bench1pctLowFps": 53,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-17",
+   "commit": "07366e40",
+   "lint": true,
+   "unitPassed": 12724,
+   "unitTotal": 12724,
+   "scenarios": 126,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.51,
+   "bench1pctLowFps": 55,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-19",
+   "commit": "0eea62a0",
+   "lint": true,
+   "unitPassed": 12776,
+   "unitTotal": 12776,
+   "scenarios": 127,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.59,
+   "bench1pctLowFps": 49,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-20",
+   "commit": "3801e332",
+   "lint": true,
+   "unitPassed": 12838,
+   "unitTotal": 12838,
+   "scenarios": 127,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.53,
+   "bench1pctLowFps": 65,
+   "ci": "red"
+  },
+  {
+   "day": "2027-04-21",
+   "commit": "091c5158",
+   "lint": true,
+   "unitPassed": 12833,
+   "unitTotal": 12833,
+   "scenarios": 127,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.67,
+   "bench1pctLowFps": 56,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-22",
+   "commit": "1f475e9f",
+   "lint": true,
+   "unitPassed": 12886,
+   "unitTotal": 12886,
+   "scenarios": 128,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.62,
+   "bench1pctLowFps": 52,
+   "ci": "red"
+  },
+  {
+   "day": "2027-04-23",
+   "commit": "0e497840",
+   "lint": true,
+   "unitPassed": 12888,
+   "unitTotal": 12888,
+   "scenarios": 128,
+   "scenariosFailed": 1,
+   "benchP99ms": 5.05,
+   "bench1pctLowFps": 50,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-25",
+   "commit": "146050df",
+   "lint": true,
+   "unitPassed": 12961,
+   "unitTotal": 12961,
+   "scenarios": 129,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.54,
+   "bench1pctLowFps": 64,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-27",
+   "commit": "2b38c45b",
+   "lint": true,
+   "unitPassed": 13004,
+   "unitTotal": 13007,
+   "scenarios": 129,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.59,
+   "bench1pctLowFps": 68,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-28",
+   "commit": "2d1e5296",
+   "lint": true,
+   "unitPassed": 13031,
+   "unitTotal": 13034,
+   "scenarios": 130,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.09,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-29",
+   "commit": "314a3b70",
+   "lint": true,
+   "unitPassed": 13057,
+   "unitTotal": 13057,
+   "scenarios": 130,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.53,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2027-04-30",
+   "commit": "0c5bd016",
+   "lint": true,
+   "unitPassed": 13098,
+   "unitTotal": 13098,
+   "scenarios": 130,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.72,
+   "bench1pctLowFps": 60,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-01",
+   "commit": "03ee5584",
+   "lint": true,
+   "unitPassed": 13122,
+   "unitTotal": 13122,
+   "scenarios": 131,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.09,
+   "bench1pctLowFps": 66,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-02",
+   "commit": "157a9e1b",
+   "lint": true,
+   "unitPassed": 13159,
+   "unitTotal": 13159,
+   "scenarios": 131,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.57,
+   "bench1pctLowFps": 61,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-03",
+   "commit": "0049aff0",
+   "lint": true,
+   "unitPassed": 13183,
+   "unitTotal": 13183,
+   "scenarios": 131,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.58,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-04",
+   "commit": "3063cea1",
+   "lint": true,
+   "unitPassed": 13229,
+   "unitTotal": 13229,
+   "scenarios": 132,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.3,
+   "bench1pctLowFps": 64,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-05",
+   "commit": "24a501ba",
+   "lint": true,
+   "unitPassed": 13236,
+   "unitTotal": 13236,
+   "scenarios": 132,
+   "scenariosFailed": 1,
+   "benchP99ms": 7.46,
+   "bench1pctLowFps": 49,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-06",
+   "commit": "03cf7993",
+   "lint": true,
+   "unitPassed": 13278,
+   "unitTotal": 13278,
+   "scenarios": 132,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.26,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-07",
+   "commit": "34f9bea5",
+   "lint": true,
+   "unitPassed": 13315,
+   "unitTotal": 13315,
+   "scenarios": 133,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.6,
+   "bench1pctLowFps": 57,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-08",
+   "commit": "2d417281",
+   "lint": false,
+   "unitPassed": 13318,
+   "unitTotal": 13318,
+   "scenarios": 133,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.87,
+   "bench1pctLowFps": 65,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-12",
+   "commit": "30b9bb89",
+   "lint": true,
+   "unitPassed": 13428,
+   "unitTotal": 13428,
+   "scenarios": 134,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.68,
+   "bench1pctLowFps": 57,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-13",
+   "commit": "088a2abe",
+   "lint": true,
+   "unitPassed": 13460,
+   "unitTotal": 13460,
+   "scenarios": 135,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.75,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-14",
+   "commit": "30fdfc6e",
+   "lint": false,
+   "unitPassed": 13481,
+   "unitTotal": 13481,
+   "scenarios": 135,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.23,
+   "bench1pctLowFps": 65,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-15",
+   "commit": "0a7938a7",
+   "lint": true,
+   "unitPassed": 13513,
+   "unitTotal": 13513,
+   "scenarios": 135,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.55,
+   "bench1pctLowFps": 50,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-16",
+   "commit": "2ecc8988",
+   "lint": true,
+   "unitPassed": 13547,
+   "unitTotal": 13547,
+   "scenarios": 136,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.82,
+   "bench1pctLowFps": 55,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-17",
+   "commit": "14eb78e4",
+   "lint": true,
+   "unitPassed": 13572,
+   "unitTotal": 13572,
+   "scenarios": 136,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.72,
+   "bench1pctLowFps": 61,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-18",
+   "commit": "24f182a0",
+   "lint": true,
+   "unitPassed": 13588,
+   "unitTotal": 13588,
+   "scenarios": 136,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.44,
+   "bench1pctLowFps": 63,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-19",
+   "commit": "19ef0f70",
+   "lint": true,
+   "unitPassed": 13646,
+   "unitTotal": 13646,
+   "scenarios": 137,
+   "scenariosFailed": 0,
+   "benchP99ms": 5.18,
+   "bench1pctLowFps": 53,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-20",
+   "commit": "266720df",
+   "lint": true,
+   "unitPassed": 13666,
+   "unitTotal": 13666,
+   "scenarios": 137,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.83,
+   "bench1pctLowFps": 52,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-22",
+   "commit": "2e14c691",
+   "lint": true,
+   "unitPassed": 13716,
+   "unitTotal": 13716,
+   "scenarios": 138,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.58,
+   "bench1pctLowFps": 50,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-23",
+   "commit": "346d21bf",
+   "lint": true,
+   "unitPassed": 13729,
+   "unitTotal": 13729,
+   "scenarios": 138,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.04,
+   "bench1pctLowFps": 53,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-25",
+   "commit": "254c7a3b",
+   "lint": true,
+   "unitPassed": 13798,
+   "unitTotal": 13798,
+   "scenarios": 139,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.07,
+   "bench1pctLowFps": 50,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-26",
+   "commit": "263eac19",
+   "lint": true,
+   "unitPassed": 13824,
+   "unitTotal": 13824,
+   "scenarios": 139,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.96,
+   "bench1pctLowFps": 45,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-27",
+   "commit": "0f9d6fe1",
+   "lint": true,
+   "unitPassed": 13844,
+   "unitTotal": 13844,
+   "scenarios": 139,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.2,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-28",
+   "commit": "11a819f2",
+   "lint": true,
+   "unitPassed": 13885,
+   "unitTotal": 13885,
+   "scenarios": 140,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.49,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-29",
+   "commit": "29085352",
+   "lint": true,
+   "unitPassed": 13923,
+   "unitTotal": 13923,
+   "scenarios": 140,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.21,
+   "bench1pctLowFps": 61,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-30",
+   "commit": "37b139aa",
+   "lint": true,
+   "unitPassed": 13920,
+   "unitTotal": 13920,
+   "scenarios": 140,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.3,
+   "bench1pctLowFps": 55,
+   "ci": "green"
+  },
+  {
+   "day": "2027-05-31",
+   "commit": "1b66a782",
+   "lint": true,
+   "unitPassed": 13969,
+   "unitTotal": 13969,
+   "scenarios": 141,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.73,
+   "bench1pctLowFps": 59,
+   "ci": "red"
+  },
+  {
+   "day": "2027-06-03",
+   "commit": "396bce6c",
+   "lint": true,
+   "unitPassed": 14047,
+   "unitTotal": 14047,
+   "scenarios": 142,
+   "scenariosFailed": 1,
+   "benchP99ms": 9.4,
+   "bench1pctLowFps": 53,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-04",
+   "commit": "0ba75998",
+   "lint": true,
+   "unitPassed": 14083,
+   "unitTotal": 14083,
+   "scenarios": 142,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.36,
+   "bench1pctLowFps": 56,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-07",
+   "commit": "19cc6300",
+   "lint": true,
+   "unitPassed": 14159,
+   "unitTotal": 14159,
+   "scenarios": 143,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.33,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-09",
+   "commit": "1267c3dc",
+   "lint": true,
+   "unitPassed": 14206,
+   "unitTotal": 14206,
+   "scenarios": 144,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.94,
+   "bench1pctLowFps": 54,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-10",
+   "commit": "2b35afc2",
+   "lint": true,
+   "unitPassed": 14232,
+   "unitTotal": 14232,
+   "scenarios": 144,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.57,
+   "bench1pctLowFps": 60,
+   "ci": "red"
+  },
+  {
+   "day": "2027-06-12",
+   "commit": "0274ef0b",
+   "lint": true,
+   "unitPassed": 14294,
+   "unitTotal": 14298,
+   "scenarios": 145,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.22,
+   "bench1pctLowFps": 51,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-14",
+   "commit": "1336191a",
+   "lint": false,
+   "unitPassed": 14360,
+   "unitTotal": 14360,
+   "scenarios": 145,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.94,
+   "bench1pctLowFps": 56,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-16",
+   "commit": "11d45d59",
+   "lint": true,
+   "unitPassed": 14419,
+   "unitTotal": 14419,
+   "scenarios": 146,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.54,
+   "bench1pctLowFps": 43,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-17",
+   "commit": "37901017",
+   "lint": true,
+   "unitPassed": 14431,
+   "unitTotal": 14431,
+   "scenarios": 146,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.91,
+   "bench1pctLowFps": 57,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-18",
+   "commit": "22fe0b5f",
+   "lint": true,
+   "unitPassed": 14485,
+   "unitTotal": 14488,
+   "scenarios": 147,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.23,
+   "bench1pctLowFps": 47,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-19",
+   "commit": "1b5b91df",
+   "lint": false,
+   "unitPassed": 14480,
+   "unitTotal": 14480,
+   "scenarios": 147,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.73,
+   "bench1pctLowFps": 55,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-20",
+   "commit": "32b436bb",
+   "lint": true,
+   "unitPassed": 14525,
+   "unitTotal": 14525,
+   "scenarios": 147,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.12,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-22",
+   "commit": "01aa6763",
+   "lint": true,
+   "unitPassed": 14581,
+   "unitTotal": 14585,
+   "scenarios": 148,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.47,
+   "bench1pctLowFps": 44,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-23",
+   "commit": "2eff3b83",
+   "lint": true,
+   "unitPassed": 14614,
+   "unitTotal": 14614,
+   "scenarios": 148,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.76,
+   "bench1pctLowFps": 42,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-24",
+   "commit": "2805fb14",
+   "lint": true,
+   "unitPassed": 14627,
+   "unitTotal": 14627,
+   "scenarios": 149,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.97,
+   "bench1pctLowFps": 45,
+   "ci": "red"
+  },
+  {
+   "day": "2027-06-27",
+   "commit": "1c42b7ad",
+   "lint": true,
+   "unitPassed": 14742,
+   "unitTotal": 14742,
+   "scenarios": 150,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.75,
+   "bench1pctLowFps": 50,
+   "ci": "green"
+  },
+  {
+   "day": "2027-06-29",
+   "commit": "2a56a678",
+   "lint": true,
+   "unitPassed": 14797,
+   "unitTotal": 14797,
+   "scenarios": 150,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.82,
+   "bench1pctLowFps": 48,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-01",
+   "commit": "23334c89",
+   "lint": true,
+   "unitPassed": 14841,
+   "unitTotal": 14841,
+   "scenarios": 151,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.9,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-02",
+   "commit": "2ccca9a7",
+   "lint": true,
+   "unitPassed": 14857,
+   "unitTotal": 14857,
+   "scenarios": 151,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.93,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-03",
+   "commit": "351b8ffd",
+   "lint": true,
+   "unitPassed": 14878,
+   "unitTotal": 14878,
+   "scenarios": 152,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.28,
+   "bench1pctLowFps": 43,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-04",
+   "commit": "045ce9a6",
+   "lint": true,
+   "unitPassed": 14902,
+   "unitTotal": 14902,
+   "scenarios": 152,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.84,
+   "bench1pctLowFps": 47,
+   "ci": "red"
+  },
+  {
+   "day": "2027-07-05",
+   "commit": "278252fb",
+   "lint": false,
+   "unitPassed": 14939,
+   "unitTotal": 14939,
+   "scenarios": 152,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.72,
+   "bench1pctLowFps": 49,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-07",
+   "commit": "34a7265d",
+   "lint": false,
+   "unitPassed": 15022,
+   "unitTotal": 15022,
+   "scenarios": 153,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.5,
+   "bench1pctLowFps": 59,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-08",
+   "commit": "29bb7a89",
+   "lint": true,
+   "unitPassed": 15020,
+   "unitTotal": 15020,
+   "scenarios": 153,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.73,
+   "bench1pctLowFps": 55,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-09",
+   "commit": "24bf7990",
+   "lint": true,
+   "unitPassed": 15052,
+   "unitTotal": 15052,
+   "scenarios": 154,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.13,
+   "bench1pctLowFps": 44,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-10",
+   "commit": "12a1a65e",
+   "lint": true,
+   "unitPassed": 15076,
+   "unitTotal": 15076,
+   "scenarios": 154,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.65,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-11",
+   "commit": "2498d420",
+   "lint": true,
+   "unitPassed": 15119,
+   "unitTotal": 15119,
+   "scenarios": 154,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.88,
+   "bench1pctLowFps": 48,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-12",
+   "commit": "269bd138",
+   "lint": true,
+   "unitPassed": 15154,
+   "unitTotal": 15154,
+   "scenarios": 155,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.65,
+   "bench1pctLowFps": 59,
+   "ci": "red"
+  },
+  {
+   "day": "2027-07-13",
+   "commit": "1bd696e8",
+   "lint": true,
+   "unitPassed": 15183,
+   "unitTotal": 15183,
+   "scenarios": 155,
+   "scenariosFailed": 0,
+   "benchP99ms": 9.24,
+   "bench1pctLowFps": 52,
+   "ci": "red"
+  },
+  {
+   "day": "2027-07-14",
+   "commit": "328e484c",
+   "lint": true,
+   "unitPassed": 15215,
+   "unitTotal": 15215,
+   "scenarios": 155,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.08,
+   "bench1pctLowFps": 59,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-16",
+   "commit": "2e5b5df3",
+   "lint": true,
+   "unitPassed": 15274,
+   "unitTotal": 15275,
+   "scenarios": 156,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.16,
+   "bench1pctLowFps": 50,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-17",
+   "commit": "28b14ad3",
+   "lint": true,
+   "unitPassed": 15300,
+   "unitTotal": 15300,
+   "scenarios": 156,
+   "scenariosFailed": 0,
+   "benchP99ms": 9.11,
+   "bench1pctLowFps": 60,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-19",
+   "commit": "0a82894e",
+   "lint": true,
+   "unitPassed": 15342,
+   "unitTotal": 15342,
+   "scenarios": 157,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.76,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-20",
+   "commit": "0ebf7cb4",
+   "lint": true,
+   "unitPassed": 15383,
+   "unitTotal": 15383,
+   "scenarios": 157,
+   "scenariosFailed": 0,
+   "benchP99ms": 9.26,
+   "bench1pctLowFps": 54,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-21",
+   "commit": "0b321aee",
+   "lint": true,
+   "unitPassed": 15395,
+   "unitTotal": 15395,
+   "scenarios": 158,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.64,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-23",
+   "commit": "277a4113",
+   "lint": true,
+   "unitPassed": 15445,
+   "unitTotal": 15445,
+   "scenarios": 158,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.7,
+   "bench1pctLowFps": 48,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-24",
+   "commit": "33cb013d",
+   "lint": true,
+   "unitPassed": 15480,
+   "unitTotal": 15480,
+   "scenarios": 159,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.58,
+   "bench1pctLowFps": 61,
+   "ci": "red"
+  },
+  {
+   "day": "2027-07-25",
+   "commit": "3461e1fb",
+   "lint": true,
+   "unitPassed": 15498,
+   "unitTotal": 15498,
+   "scenarios": 159,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.51,
+   "bench1pctLowFps": 50,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-26",
+   "commit": "03fa52ec",
+   "lint": true,
+   "unitPassed": 15520,
+   "unitTotal": 15520,
+   "scenarios": 159,
+   "scenariosFailed": 1,
+   "benchP99ms": 9.34,
+   "bench1pctLowFps": 58,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-27",
+   "commit": "2a1413d9",
+   "lint": true,
+   "unitPassed": 15544,
+   "unitTotal": 15545,
+   "scenarios": 160,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.03,
+   "bench1pctLowFps": 52,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-28",
+   "commit": "1cba399f",
+   "lint": true,
+   "unitPassed": 15610,
+   "unitTotal": 15610,
+   "scenarios": 160,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.45,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-29",
+   "commit": "3ae5ca97",
+   "lint": true,
+   "unitPassed": 15600,
+   "unitTotal": 15600,
+   "scenarios": 160,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.69,
+   "bench1pctLowFps": 46,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-30",
+   "commit": "2d5a863a",
+   "lint": true,
+   "unitPassed": 15630,
+   "unitTotal": 15630,
+   "scenarios": 161,
+   "scenariosFailed": 0,
+   "benchP99ms": 7,
+   "bench1pctLowFps": 46,
+   "ci": "green"
+  },
+  {
+   "day": "2027-07-31",
+   "commit": "10d9d8b7",
+   "lint": true,
+   "unitPassed": 15656,
+   "unitTotal": 15656,
+   "scenarios": 161,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.79,
+   "bench1pctLowFps": 60,
+   "ci": "green"
+  },
+  {
+   "day": "2027-08-02",
+   "commit": "1853e291",
+   "lint": true,
+   "unitPassed": 15722,
+   "unitTotal": 15722,
+   "scenarios": 162,
+   "scenariosFailed": 1,
+   "benchP99ms": 8.3,
+   "bench1pctLowFps": 46,
+   "ci": "green"
+  },
+  {
+   "day": "2027-08-03",
+   "commit": "2cdd2792",
+   "lint": true,
+   "unitPassed": 15741,
+   "unitTotal": 15741,
+   "scenarios": 162,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.91,
+   "bench1pctLowFps": 60,
+   "ci": "green"
+  },
+  {
+   "day": "2027-08-04",
+   "commit": "2c12f6c2",
+   "lint": true,
+   "unitPassed": 15786,
+   "unitTotal": 15786,
+   "scenarios": 162,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.16,
+   "bench1pctLowFps": 45,
+   "ci": "red"
+  },
+  {
+   "day": "2027-08-06",
+   "commit": "2e65c423",
+   "lint": true,
+   "unitPassed": 15834,
+   "unitTotal": 15834,
+   "scenarios": 163,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.88,
+   "bench1pctLowFps": 55,
+   "ci": "green"
+  },
+  {
+   "day": "2027-08-07",
+   "commit": "1db3a85b",
+   "lint": true,
+   "unitPassed": 15868,
+   "unitTotal": 15868,
+   "scenarios": 163,
+   "scenariosFailed": 0,
+   "benchP99ms": 9.18,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  },
+  {
+   "day": "2027-08-08",
+   "commit": "24ef441e",
+   "lint": true,
+   "unitPassed": 15884,
+   "unitTotal": 15884,
+   "scenarios": 164,
+   "scenariosFailed": 0,
+   "benchP99ms": 6.96,
+   "bench1pctLowFps": 46,
+   "ci": "green"
+  },
+  {
+   "day": "2027-08-09",
+   "commit": "348c975c",
+   "lint": false,
+   "unitPassed": 15910,
+   "unitTotal": 15910,
+   "scenarios": 164,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.49,
+   "bench1pctLowFps": 42,
+   "ci": "green"
+  },
+  {
+   "day": "2027-08-10",
+   "commit": "1e69b099",
+   "lint": true,
+   "unitPassed": 15938,
+   "unitTotal": 15938,
+   "scenarios": 164,
+   "scenariosFailed": 0,
+   "benchP99ms": 8.42,
+   "bench1pctLowFps": 61,
+   "ci": "green"
+  },
+  {
+   "day": "2027-08-12",
+   "commit": "2b5d1206",
+   "lint": true,
+   "unitPassed": 16014,
+   "unitTotal": 16014,
+   "scenarios": 165,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.67,
+   "bench1pctLowFps": 46,
+   "ci": "green"
+  },
+  {
+   "day": "2027-08-14",
+   "commit": "029e187e",
+   "lint": true,
+   "unitPassed": 16083,
+   "unitTotal": 16083,
+   "scenarios": 166,
+   "scenariosFailed": 0,
+   "benchP99ms": 7.04,
+   "bench1pctLowFps": 62,
+   "ci": "green"
+  }
+ ],
+ "nights": [
+  {
+   "night": "n43",
+   "date": "2026-12-18",
+   "lanes": 3,
+   "calls": 11,
+   "accepted": 9,
+   "rejected": 2
+  },
+  {
+   "night": "n44",
+   "date": "2026-12-20",
+   "lanes": 4,
+   "calls": 7,
+   "accepted": 4,
+   "rejected": 3
+  },
+  {
+   "night": "n45",
+   "date": "2026-12-23",
+   "lanes": 2,
+   "calls": 1,
+   "accepted": 0,
+   "rejected": 1
+  },
+  {
+   "night": "n46",
+   "date": "2026-12-26",
+   "lanes": 2,
+   "calls": 9,
+   "accepted": 8,
+   "rejected": 1
+  },
+  {
+   "night": "n47",
+   "date": "2026-12-29",
+   "lanes": 2,
+   "calls": 19,
+   "accepted": 13,
+   "rejected": 6
+  },
+  {
+   "night": "n48",
+   "date": "2027-01-01",
+   "lanes": 2,
+   "calls": 13,
+   "accepted": 10,
+   "rejected": 3
+  },
+  {
+   "night": "n49",
+   "date": "2027-01-03",
+   "lanes": 3,
+   "calls": 13,
+   "accepted": 9,
+   "rejected": 4
+  },
+  {
+   "night": "n50",
+   "date": "2027-01-06",
+   "lanes": 3,
+   "calls": 6,
+   "accepted": 4,
+   "rejected": 2
+  },
+  {
+   "night": "n51",
+   "date": "2027-01-09",
+   "lanes": 2,
+   "calls": 2,
+   "accepted": 1,
+   "rejected": 1
+  },
+  {
+   "night": "n52",
+   "date": "2027-01-12",
+   "lanes": 2,
+   "calls": 7,
+   "accepted": 4,
+   "rejected": 3
+  },
+  {
+   "night": "n53",
+   "date": "2027-01-15",
+   "lanes": 4,
+   "calls": 6,
+   "accepted": 4,
+   "rejected": 2
+  },
+  {
+   "night": "n54",
+   "date": "2027-01-17",
+   "lanes": 3,
+   "calls": 16,
+   "accepted": 15,
+   "rejected": 1
+  },
+  {
+   "night": "n55",
+   "date": "2027-01-20",
+   "lanes": 3,
+   "calls": 16,
+   "accepted": 13,
+   "rejected": 3
+  },
+  {
+   "night": "n56",
+   "date": "2027-01-23",
+   "lanes": 4,
+   "calls": 13,
+   "accepted": 8,
+   "rejected": 5
+  },
+  {
+   "night": "n57",
+   "date": "2027-01-26",
+   "lanes": 2,
+   "calls": 16,
+   "accepted": 12,
+   "rejected": 4
+  },
+  {
+   "night": "n58",
+   "date": "2027-01-29",
+   "lanes": 3,
+   "calls": 9,
+   "accepted": 8,
+   "rejected": 1
+  },
+  {
+   "night": "n59",
+   "date": "2027-01-31",
+   "lanes": 2,
+   "calls": 6,
+   "accepted": 4,
+   "rejected": 2
+  },
+  {
+   "night": "n60",
+   "date": "2027-02-03",
+   "lanes": 3,
+   "calls": 13,
+   "accepted": 10,
+   "rejected": 3
+  },
+  {
+   "night": "n61",
+   "date": "2027-02-06",
+   "lanes": 3,
+   "calls": 18,
+   "accepted": 14,
+   "rejected": 4
+  },
+  {
+   "night": "n62",
+   "date": "2027-02-09",
+   "lanes": 3,
+   "calls": 17,
+   "accepted": 13,
+   "rejected": 4
+  },
+  {
+   "night": "n63",
+   "date": "2027-02-12",
+   "lanes": 3,
+   "calls": 8,
+   "accepted": 6,
+   "rejected": 2
+  },
+  {
+   "night": "n64",
+   "date": "2027-02-14",
+   "lanes": 4,
+   "calls": 16,
+   "accepted": 10,
+   "rejected": 6
+  },
+  {
+   "night": "n65",
+   "date": "2027-02-17",
+   "lanes": 2,
+   "calls": 18,
+   "accepted": 16,
+   "rejected": 2
+  },
+  {
+   "night": "n66",
+   "date": "2027-02-20",
+   "lanes": 4,
+   "calls": 19,
+   "accepted": 14,
+   "rejected": 5
+  },
+  {
+   "night": "n67",
+   "date": "2027-02-23",
+   "lanes": 2,
+   "calls": 13,
+   "accepted": 10,
+   "rejected": 3
+  },
+  {
+   "night": "n68",
+   "date": "2027-02-26",
+   "lanes": 3,
+   "calls": 3,
+   "accepted": 2,
+   "rejected": 1
+  },
+  {
+   "night": "n69",
+   "date": "2027-02-28",
+   "lanes": 4,
+   "calls": 13,
+   "accepted": 11,
+   "rejected": 2
+  },
+  {
+   "night": "n70",
+   "date": "2027-03-03",
+   "lanes": 3,
+   "calls": 11,
+   "accepted": 9,
+   "rejected": 2
+  },
+  {
+   "night": "n71",
+   "date": "2027-03-06",
+   "lanes": 3,
+   "calls": 9,
+   "accepted": 5,
+   "rejected": 4
+  },
+  {
+   "night": "n72",
+   "date": "2027-03-09",
+   "lanes": 2,
+   "calls": 1,
+   "accepted": 0,
+   "rejected": 1
+  },
+  {
+   "night": "n73",
+   "date": "2027-03-12",
+   "lanes": 4,
+   "calls": 11,
+   "accepted": 9,
+   "rejected": 2
+  },
+  {
+   "night": "n74",
+   "date": "2027-03-14",
+   "lanes": 3,
+   "calls": 12,
+   "accepted": 10,
+   "rejected": 2
+  },
+  {
+   "night": "n75",
+   "date": "2027-03-17",
+   "lanes": 4,
+   "calls": 5,
+   "accepted": 3,
+   "rejected": 2
+  },
+  {
+   "night": "n76",
+   "date": "2027-03-20",
+   "lanes": 4,
+   "calls": 9,
+   "accepted": 5,
+   "rejected": 4
+  },
+  {
+   "night": "n77",
+   "date": "2027-03-23",
+   "lanes": 4,
+   "calls": 17,
+   "accepted": 12,
+   "rejected": 5
+  },
+  {
+   "night": "n78",
+   "date": "2027-03-26",
+   "lanes": 2,
+   "calls": 8,
+   "accepted": 6,
+   "rejected": 2
+  },
+  {
+   "night": "n79",
+   "date": "2027-03-28",
+   "lanes": 2,
+   "calls": 16,
+   "accepted": 11,
+   "rejected": 5
+  },
+  {
+   "night": "n80",
+   "date": "2027-03-31",
+   "lanes": 3,
+   "calls": 6,
+   "accepted": 4,
+   "rejected": 2
+  },
+  {
+   "night": "n81",
+   "date": "2027-04-03",
+   "lanes": 4,
+   "calls": 9,
+   "accepted": 5,
+   "rejected": 4
+  },
+  {
+   "night": "n82",
+   "date": "2027-04-06",
+   "lanes": 2,
+   "calls": 6,
+   "accepted": 4,
+   "rejected": 2
+  },
+  {
+   "night": "n83",
+   "date": "2027-04-09",
+   "lanes": 3,
+   "calls": 19,
+   "accepted": 17,
+   "rejected": 2
+  },
+  {
+   "night": "n84",
+   "date": "2027-04-11",
+   "lanes": 2,
+   "calls": 11,
+   "accepted": 8,
+   "rejected": 3
+  },
+  {
+   "night": "n85",
+   "date": "2027-04-14",
+   "lanes": 4,
+   "calls": 11,
+   "accepted": 9,
+   "rejected": 2
+  },
+  {
+   "night": "n86",
+   "date": "2027-04-17",
+   "lanes": 3,
+   "calls": 12,
+   "accepted": 10,
+   "rejected": 2
+  },
+  {
+   "night": "n87",
+   "date": "2027-04-20",
+   "lanes": 3,
+   "calls": 3,
+   "accepted": 1,
+   "rejected": 2
+  },
+  {
+   "night": "n88",
+   "date": "2027-04-23",
+   "lanes": 2,
+   "calls": 18,
+   "accepted": 16,
+   "rejected": 2
+  },
+  {
+   "night": "n89",
+   "date": "2027-04-25",
+   "lanes": 4,
+   "calls": 7,
+   "accepted": 6,
+   "rejected": 1
+  },
+  {
+   "night": "n90",
+   "date": "2027-04-28",
+   "lanes": 3,
+   "calls": 9,
+   "accepted": 8,
+   "rejected": 1
+  },
+  {
+   "night": "n91",
+   "date": "2027-05-01",
+   "lanes": 3,
+   "calls": 15,
+   "accepted": 11,
+   "rejected": 4
+  },
+  {
+   "night": "n92",
+   "date": "2027-05-04",
+   "lanes": 3,
+   "calls": 18,
+   "accepted": 11,
+   "rejected": 7
+  },
+  {
+   "night": "n93",
+   "date": "2027-05-07",
+   "lanes": 2,
+   "calls": 10,
+   "accepted": 6,
+   "rejected": 4
+  },
+  {
+   "night": "n94",
+   "date": "2027-05-09",
+   "lanes": 3,
+   "calls": 7,
+   "accepted": 5,
+   "rejected": 2
+  },
+  {
+   "night": "n95",
+   "date": "2027-05-12",
+   "lanes": 2,
+   "calls": 5,
+   "accepted": 3,
+   "rejected": 2
+  },
+  {
+   "night": "n96",
+   "date": "2027-05-15",
+   "lanes": 2,
+   "calls": 19,
+   "accepted": 14,
+   "rejected": 5
+  },
+  {
+   "night": "n97",
+   "date": "2027-05-18",
+   "lanes": 2,
+   "calls": 19,
+   "accepted": 17,
+   "rejected": 2
+  },
+  {
+   "night": "n98",
+   "date": "2027-05-21",
+   "lanes": 2,
+   "calls": 14,
+   "accepted": 11,
+   "rejected": 3
+  },
+  {
+   "night": "n99",
+   "date": "2027-05-23",
+   "lanes": 3,
+   "calls": 8,
+   "accepted": 4,
+   "rejected": 4
+  },
+  {
+   "night": "n100",
+   "date": "2027-05-26",
+   "lanes": 3,
+   "calls": 8,
+   "accepted": 5,
+   "rejected": 3
+  },
+  {
+   "night": "n101",
+   "date": "2027-05-29",
+   "lanes": 3,
+   "calls": 18,
+   "accepted": 14,
+   "rejected": 4
+  },
+  {
+   "night": "n102",
+   "date": "2027-06-01",
+   "lanes": 4,
+   "calls": 3,
+   "accepted": 2,
+   "rejected": 1
+  },
+  {
+   "night": "n103",
+   "date": "2027-06-04",
+   "lanes": 3,
+   "calls": 18,
+   "accepted": 15,
+   "rejected": 3
+  },
+  {
+   "night": "n104",
+   "date": "2027-06-06",
+   "lanes": 4,
+   "calls": 16,
+   "accepted": 13,
+   "rejected": 3
+  },
+  {
+   "night": "n105",
+   "date": "2027-06-09",
+   "lanes": 2,
+   "calls": 14,
+   "accepted": 10,
+   "rejected": 4
+  },
+  {
+   "night": "n106",
+   "date": "2027-06-12",
+   "lanes": 2,
+   "calls": 14,
+   "accepted": 11,
+   "rejected": 3
+  },
+  {
+   "night": "n107",
+   "date": "2027-06-15",
+   "lanes": 3,
+   "calls": 0,
+   "accepted": 0,
+   "rejected": 0
+  },
+  {
+   "night": "n108",
+   "date": "2027-06-18",
+   "lanes": 2,
+   "calls": 15,
+   "accepted": 9,
+   "rejected": 6
+  },
+  {
+   "night": "n109",
+   "date": "2027-06-20",
+   "lanes": 3,
+   "calls": 6,
+   "accepted": 4,
+   "rejected": 2
+  },
+  {
+   "night": "n110",
+   "date": "2027-06-23",
+   "lanes": 3,
+   "calls": 9,
+   "accepted": 7,
+   "rejected": 2
+  },
+  {
+   "night": "n111",
+   "date": "2027-06-26",
+   "lanes": 4,
+   "calls": 4,
+   "accepted": 3,
+   "rejected": 1
+  },
+  {
+   "night": "n112",
+   "date": "2027-06-29",
+   "lanes": 4,
+   "calls": 9,
+   "accepted": 5,
+   "rejected": 4
+  },
+  {
+   "night": "n113",
+   "date": "2027-07-02",
+   "lanes": 4,
+   "calls": 4,
+   "accepted": 2,
+   "rejected": 2
+  },
+  {
+   "night": "n114",
+   "date": "2027-07-04",
+   "lanes": 3,
+   "calls": 5,
+   "accepted": 3,
+   "rejected": 2
+  },
+  {
+   "night": "n115",
+   "date": "2027-07-07",
+   "lanes": 4,
+   "calls": 1,
+   "accepted": 0,
+   "rejected": 1
+  },
+  {
+   "night": "n116",
+   "date": "2027-07-10",
+   "lanes": 2,
+   "calls": 11,
+   "accepted": 9,
+   "rejected": 2
+  },
+  {
+   "night": "n117",
+   "date": "2027-07-13",
+   "lanes": 2,
+   "calls": 13,
+   "accepted": 7,
+   "rejected": 6
+  },
+  {
+   "night": "n118",
+   "date": "2027-07-16",
+   "lanes": 2,
+   "calls": 0,
+   "accepted": 0,
+   "rejected": 0
+  },
+  {
+   "night": "n119",
+   "date": "2027-07-18",
+   "lanes": 4,
+   "calls": 17,
+   "accepted": 11,
+   "rejected": 6
+  },
+  {
+   "night": "n120",
+   "date": "2027-07-21",
+   "lanes": 3,
+   "calls": 19,
+   "accepted": 16,
+   "rejected": 3
+  },
+  {
+   "night": "n121",
+   "date": "2027-07-24",
+   "lanes": 2,
+   "calls": 12,
+   "accepted": 7,
+   "rejected": 5
+  },
+  {
+   "night": "n122",
+   "date": "2027-07-27",
+   "lanes": 4,
+   "calls": 14,
+   "accepted": 12,
+   "rejected": 2
+  },
+  {
+   "night": "n123",
+   "date": "2027-07-30",
+   "lanes": 2,
+   "calls": 10,
+   "accepted": 8,
+   "rejected": 2
+  },
+  {
+   "night": "n124",
+   "date": "2027-08-01",
+   "lanes": 4,
+   "calls": 6,
+   "accepted": 4,
+   "rejected": 2
+  },
+  {
+   "night": "n125",
+   "date": "2027-08-04",
+   "lanes": 3,
+   "calls": 3,
+   "accepted": 2,
+   "rejected": 1
+  },
+  {
+   "night": "n126",
+   "date": "2027-08-07",
+   "lanes": 4,
+   "calls": 2,
+   "accepted": 1,
+   "rejected": 1
+  },
+  {
+   "night": "n127",
+   "date": "2027-08-10",
+   "lanes": 2,
+   "calls": 15,
+   "accepted": 12,
+   "rejected": 3
+  },
+  {
+   "night": "n128",
+   "date": "2027-08-13",
+   "lanes": 2,
+   "calls": 2,
+   "accepted": 1,
+   "rejected": 1
+  }
+ ],
+ "assets": [
+  {
+   "month": "2026-11",
+   "tool": "codex image_gen",
+   "files": 843,
+   "withProvenance": 843
+  },
+  {
+   "month": "2026-11",
+   "tool": "ElevenLabs sfx",
+   "files": 3,
+   "withProvenance": 2
+  },
+  {
+   "month": "2026-11",
+   "tool": "ElevenLabs voice",
+   "files": 9,
+   "withProvenance": 9
+  },
+  {
+   "month": "2026-11",
+   "tool": "ElevenLabs music",
+   "files": 8,
+   "withProvenance": 8
+  },
+  {
+   "month": "2026-11",
+   "tool": "script-drawn",
+   "files": 256,
+   "withProvenance": 256
+  },
+  {
+   "month": "2026-11",
+   "tool": "Leonardo",
+   "files": 1,
+   "withProvenance": 1
+  },
+  {
+   "month": "2026-12",
+   "tool": "codex image_gen",
+   "files": 99,
+   "withProvenance": 99
+  },
+  {
+   "month": "2026-12",
+   "tool": "ElevenLabs sfx",
+   "files": 3,
+   "withProvenance": 3
+  },
+  {
+   "month": "2026-12",
+   "tool": "ElevenLabs voice",
+   "files": 351,
+   "withProvenance": 344
+  },
+  {
+   "month": "2026-12",
+   "tool": "ElevenLabs music",
+   "files": 10,
+   "withProvenance": 10
+  },
+  {
+   "month": "2026-12",
+   "tool": "script-drawn",
+   "files": 102,
+   "withProvenance": 98
+  },
+  {
+   "month": "2026-12",
+   "tool": "Leonardo",
+   "files": 0,
+   "withProvenance": 0
+  },
+  {
+   "month": "2027-01",
+   "tool": "codex image_gen",
+   "files": 755,
+   "withProvenance": 751
+  },
+  {
+   "month": "2027-01",
+   "tool": "ElevenLabs sfx",
+   "files": 96,
+   "withProvenance": 96
+  },
+  {
+   "month": "2027-01",
+   "tool": "ElevenLabs voice",
+   "files": 203,
+   "withProvenance": 203
+  },
+  {
+   "month": "2027-01",
+   "tool": "ElevenLabs music",
+   "files": 1,
+   "withProvenance": 1
+  },
+  {
+   "month": "2027-01",
+   "tool": "script-drawn",
+   "files": 167,
+   "withProvenance": 167
+  },
+  {
+   "month": "2027-01",
+   "tool": "Leonardo",
+   "files": 1,
+   "withProvenance": 1
+  },
+  {
+   "month": "2027-02",
+   "tool": "codex image_gen",
+   "files": 67,
+   "withProvenance": 67
+  },
+  {
+   "month": "2027-02",
+   "tool": "ElevenLabs sfx",
+   "files": 99,
+   "withProvenance": 99
+  },
+  {
+   "month": "2027-02",
+   "tool": "ElevenLabs voice",
+   "files": 106,
+   "withProvenance": 106
+  },
+  {
+   "month": "2027-02",
+   "tool": "ElevenLabs music",
+   "files": 11,
+   "withProvenance": 11
+  },
+  {
+   "month": "2027-02",
+   "tool": "script-drawn",
+   "files": 243,
+   "withProvenance": 243
+  },
+  {
+   "month": "2027-02",
+   "tool": "Leonardo",
+   "files": 0,
+   "withProvenance": 0
+  },
+  {
+   "month": "2027-03",
+   "tool": "codex image_gen",
+   "files": 339,
+   "withProvenance": 337
+  },
+  {
+   "month": "2027-03",
+   "tool": "ElevenLabs sfx",
+   "files": 45,
+   "withProvenance": 45
+  },
+  {
+   "month": "2027-03",
+   "tool": "ElevenLabs voice",
+   "files": 60,
+   "withProvenance": 60
+  },
+  {
+   "month": "2027-03",
+   "tool": "ElevenLabs music",
+   "files": 8,
+   "withProvenance": 8
+  },
+  {
+   "month": "2027-03",
+   "tool": "script-drawn",
+   "files": 288,
+   "withProvenance": 281
+  },
+  {
+   "month": "2027-03",
+   "tool": "Leonardo",
+   "files": 1,
+   "withProvenance": 1
+  },
+  {
+   "month": "2027-04",
+   "tool": "codex image_gen",
+   "files": 876,
+   "withProvenance": 876
+  },
+  {
+   "month": "2027-04",
+   "tool": "ElevenLabs sfx",
+   "files": 117,
+   "withProvenance": 117
+  },
+  {
+   "month": "2027-04",
+   "tool": "ElevenLabs voice",
+   "files": 236,
+   "withProvenance": 236
+  },
+  {
+   "month": "2027-04",
+   "tool": "ElevenLabs music",
+   "files": 8,
+   "withProvenance": 8
+  },
+  {
+   "month": "2027-04",
+   "tool": "script-drawn",
+   "files": 68,
+   "withProvenance": 62
+  },
+  {
+   "month": "2027-04",
+   "tool": "Leonardo",
+   "files": 0,
+   "withProvenance": 0
+  },
+  {
+   "month": "2027-05",
+   "tool": "codex image_gen",
+   "files": 431,
+   "withProvenance": 431
+  },
+  {
+   "month": "2027-05",
+   "tool": "ElevenLabs sfx",
+   "files": 56,
+   "withProvenance": 51
+  },
+  {
+   "month": "2027-05",
+   "tool": "ElevenLabs voice",
+   "files": 177,
+   "withProvenance": 177
+  },
+  {
+   "month": "2027-05",
+   "tool": "ElevenLabs music",
+   "files": 11,
+   "withProvenance": 11
+  },
+  {
+   "month": "2027-05",
+   "tool": "script-drawn",
+   "files": 299,
+   "withProvenance": 299
+  },
+  {
+   "month": "2027-05",
+   "tool": "Leonardo",
+   "files": 1,
+   "withProvenance": -3
+  },
+  {
+   "month": "2027-06",
+   "tool": "codex image_gen",
+   "files": 335,
+   "withProvenance": 194
+  },
+  {
+   "month": "2027-06",
+   "tool": "ElevenLabs sfx",
+   "files": 72,
+   "withProvenance": 65
+  },
+  {
+   "month": "2027-06",
+   "tool": "ElevenLabs voice",
+   "files": 6,
+   "withProvenance": 6
+  },
+  {
+   "month": "2027-06",
+   "tool": "ElevenLabs music",
+   "files": 1,
+   "withProvenance": 1
+  },
+  {
+   "month": "2027-06",
+   "tool": "script-drawn",
+   "files": 107,
+   "withProvenance": 107
+  },
+  {
+   "month": "2027-06",
+   "tool": "Leonardo",
+   "files": 1,
+   "withProvenance": -1
+  },
+  {
+   "month": "2027-07",
+   "tool": "codex image_gen",
+   "files": 184,
+   "withProvenance": 184
+  },
+  {
+   "month": "2027-07",
+   "tool": "ElevenLabs sfx",
+   "files": 87,
+   "withProvenance": 87
+  },
+  {
+   "month": "2027-07",
+   "tool": "ElevenLabs voice",
+   "files": 394,
+   "withProvenance": 394
+  },
+  {
+   "month": "2027-07",
+   "tool": "ElevenLabs music",
+   "files": 0,
+   "withProvenance": 0
+  },
+  {
+   "month": "2027-07",
+   "tool": "script-drawn",
+   "files": 293,
+   "withProvenance": 293
+  },
+  {
+   "month": "2027-07",
+   "tool": "Leonardo",
+   "files": 1,
+   "withProvenance": 1
+  },
+  {
+   "month": "2027-08",
+   "tool": "codex image_gen",
+   "files": 431,
+   "withProvenance": 431
+  },
+  {
+   "month": "2027-08",
+   "tool": "ElevenLabs sfx",
+   "files": 73,
+   "withProvenance": 73
+  },
+  {
+   "month": "2027-08",
+   "tool": "ElevenLabs voice",
+   "files": 363,
+   "withProvenance": 363
+  },
+  {
+   "month": "2027-08",
+   "tool": "ElevenLabs music",
+   "files": 3,
+   "withProvenance": 3
+  },
+  {
+   "month": "2027-08",
+   "tool": "script-drawn",
+   "files": 193,
+   "withProvenance": 193
+  },
+  {
+   "month": "2027-08",
+   "tool": "Leonardo",
+   "files": 1,
+   "withProvenance": 1
+  }
+ ],
+ "cast": [
+  {
+   "name": "Rivet",
+   "portrait": false,
+   "voiceCast": true,
+   "linesRecorded": 94,
+   "linesTemp": 0,
+   "inGame": true
+  },
+  {
+   "name": "Dent",
+   "portrait": false,
+   "voiceCast": true,
+   "linesRecorded": 397,
+   "linesTemp": 47,
+   "inGame": true
+  },
+  {
+   "name": "Tonnage",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 54,
+   "linesTemp": 55,
+   "inGame": false
+  },
+  {
+   "name": "Kerf",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 162,
+   "linesTemp": 30,
+   "inGame": true
+  },
+  {
+   "name": "Ohm",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 271,
+   "linesTemp": 24,
+   "inGame": false
+  },
+  {
+   "name": "General Krump",
+   "portrait": false,
+   "voiceCast": true,
+   "linesRecorded": 200,
+   "linesTemp": 32,
+   "inGame": true
+  },
+  {
+   "name": "Don Fax",
+   "portrait": false,
+   "voiceCast": false,
+   "linesRecorded": 390,
+   "linesTemp": 3,
+   "inGame": true
+  },
+  {
+   "name": "Juno Stitch",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 102,
+   "linesTemp": 47,
+   "inGame": true
+  },
+  {
+   "name": "Brass Halloran",
+   "portrait": true,
+   "voiceCast": false,
+   "linesRecorded": 387,
+   "linesTemp": 40,
+   "inGame": true
+  },
+  {
+   "name": "Dr. Ingrid Kilohm",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 209,
+   "linesTemp": 1,
+   "inGame": true
+  },
+  {
+   "name": "Patch",
+   "portrait": false,
+   "voiceCast": false,
+   "linesRecorded": 0,
+   "linesTemp": 34,
+   "inGame": true
+  },
+  {
+   "name": "MC Crumbtray",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 91,
+   "linesTemp": 50,
+   "inGame": false
+  },
+  {
+   "name": "Lt. Dale Winnick",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 274,
+   "linesTemp": 11,
+   "inGame": true
+  },
+  {
+   "name": "Sgt. Tug Mulroney",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 18,
+   "linesTemp": 19,
+   "inGame": false
+  },
+  {
+   "name": "Warden Peg Dolan",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 376,
+   "linesTemp": 47,
+   "inGame": false
+  },
+  {
+   "name": "King",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 11,
+   "linesTemp": 7,
+   "inGame": true
+  },
+  {
+   "name": "Servo",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 81,
+   "linesTemp": 5,
+   "inGame": true
+  },
+  {
+   "name": "Torque",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 111,
+   "linesTemp": 59,
+   "inGame": true
+  },
+  {
+   "name": "Kronk",
+   "portrait": true,
+   "voiceCast": false,
+   "linesRecorded": 137,
+   "linesTemp": 56,
+   "inGame": true
+  },
+  {
+   "name": "Vend-Etta",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 60,
+   "linesTemp": 3,
+   "inGame": true
+  },
+  {
+   "name": "The Valet",
+   "portrait": true,
+   "voiceCast": true,
+   "linesRecorded": 0,
+   "linesTemp": 58,
+   "inGame": true
+  }
+ ],
+ "systems": [
+  {
+   "name": "Combat",
+   "state": "done",
+   "tests": 671,
+   "lastRegression": null
+  },
+  {
+   "name": "Ghost forms",
+   "state": "partial",
+   "tests": 691,
+   "lastRegression": "2027-07-20"
+  },
+  {
+   "name": "Heat ladder",
+   "state": "done",
+   "tests": 796,
+   "lastRegression": "2027-07-25"
+  },
+  {
+   "name": "Vehicles",
+   "state": "done",
+   "tests": 236,
+   "lastRegression": "2027-07-19"
+  },
+  {
+   "name": "City generator",
+   "state": "done",
+   "tests": 130,
+   "lastRegression": null
+  },
+  {
+   "name": "Bosses",
+   "state": "partial",
+   "tests": 388,
+   "lastRegression": "2027-08-12"
+  },
+  {
+   "name": "Gauntlet mode",
+   "state": "done",
+   "tests": 479,
+   "lastRegression": null
+  },
+  {
+   "name": "Save/load",
+   "state": "done",
+   "tests": 296,
+   "lastRegression": "2027-07-21"
+  },
+  {
+   "name": "Campaign state",
+   "state": "partial",
+   "tests": 269,
+   "lastRegression": null
+  },
+  {
+   "name": "Rebinding",
+   "state": "todo",
+   "tests": 378,
+   "lastRegression": null
+  },
+  {
+   "name": "Economy",
+   "state": "done",
+   "tests": 673,
+   "lastRegression": null
+  },
+  {
+   "name": "Crowd AI",
+   "state": "partial",
+   "tests": 252,
+   "lastRegression": null
+  },
+  {
+   "name": "Police squads",
+   "state": "done",
+   "tests": 191,
+   "lastRegression": "2027-08-04"
+  },
+  {
+   "name": "Radio/music",
+   "state": "done",
+   "tests": 812,
+   "lastRegression": "2027-07-24"
+  },
+  {
+   "name": "Achievements",
+   "state": "done",
+   "tests": 392,
+   "lastRegression": null
+  },
+  {
+   "name": "Steam Cloud",
+   "state": "done",
+   "tests": 737,
+   "lastRegression": null
+  }
+ ],
+ "milestones": [
+  {
+   "label": "Vertical slice exit",
+   "date": "2027-02-28",
+   "done": true
+  },
+  {
+   "label": "Steamworks app created",
+   "date": "2027-03-15",
+   "done": true
+  },
+  {
+   "label": "Act 1-2 content complete",
+   "date": "2027-05-01",
+   "done": true
+  },
+  {
+   "label": "Store page live",
+   "date": "2027-05-10",
+   "done": true
+  },
+  {
+   "label": "Next Fest demo build",
+   "date": "2027-06-01",
+   "done": true
+  },
+  {
+   "label": "Steam Next Fest (demo)",
+   "date": "2027-06-14",
+   "done": true
+  },
+  {
+   "label": "Acts 3-4 content complete",
+   "date": "2027-09-30",
+   "done": false
+  },
+  {
+   "label": "Release",
+   "date": "2027-11-15",
+   "done": false
+  }
+ ],
+ "historyEvents": 6775,
+ "decisionLogLines": 14800
+}
