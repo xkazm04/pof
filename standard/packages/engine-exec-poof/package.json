@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Poof's own renderer behind the render boundary: instanced opaque triangles on WebGL2 (WebGPU follows), with no third-party engine.",
+  "description": "Poof's own renderer behind the render boundary: instanced opaque triangles on WebGL2 and WebGPU, with no third-party engine.",
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts"
