@@ -3,9 +3,12 @@
 /**
  * What a production-ready project still needs, with the proof per line. Room: the meter and "N of M ready" (only done
  * counts; partial lines are named beside it, `progressWords`). Hall: a meter of every line by state, then "Left to ship"
- * (failing, not done, missing), "In progress" (partial) and "Done or settled" (done, decided, info), each line with its
- * state glyph, its mono evidence, its state in words, and the keynote of the problem it waits on.
+ * (failing, not done, missing), "In progress" (partial) and "Done or settled" (done, decided, info), each a group that
+ * folds (what is left opens; a long settled group starts folded), each line with its state glyph, its evidence, its
+ * state in words, and the keynote of the problem it waits on.
  */
+import { useId, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import type { ViewBlock, ViewItemState } from '@pof-std/contracts';
 import { Keynote } from '../DecisionMark';
 import { moverOf } from '../model';
@@ -43,6 +46,26 @@ function Line({ it }: { it: Item }) {
   );
 }
 
+/** A group of lines under a heading that folds; folded lines stay in the document (hidden), so counts never change. */
+function Group({ title, items, ready, open: initial }: { title: string; items: Item[]; ready?: boolean; open: boolean }) {
+  const [open, setOpen] = useState(initial);
+  const id = useId();
+  if (items.length === 0) return null;
+  return (
+    <section aria-label={title}>
+      <h6>
+        <button type="button" className="fp-check-group focus-ring" data-ready={ready || undefined} aria-expanded={open} aria-controls={id}
+          onClick={() => setOpen((o) => !o)}>
+          <ChevronDown size={14} aria-hidden />{title} <b>{items.length}</b>
+        </button>
+      </h6>
+      <ul id={id} className="fp-check-lines" hidden={!open}>{items.map((it) => <Line key={it.label} it={it} />)}</ul>
+    </section>
+  );
+}
+
+const FOLD_AT = 4;
+
 export function ChecklistBlock({ b, density }: { b: B; density: Density }) {
   const left = b.items.filter((i) => LEFT.has(i.state));
   const going = b.items.filter((i) => i.state === 'partial');
@@ -65,24 +88,9 @@ export function ChecklistBlock({ b, density }: { b: B; density: Density }) {
       <div className="fp-check-meter" role="img" aria-label={words}>
         {meter.map((it) => <i key={it.label} data-state={it.state} />)}
       </div>
-      {left.length > 0 && (
-        <section aria-label="Left to ship">
-          <h6 className="fp-check-group">Left to ship <b>{left.length}</b></h6>
-          <ul className="fp-check-lines">{left.map((it) => <Line key={it.label} it={it} />)}</ul>
-        </section>
-      )}
-      {going.length > 0 && (
-        <section aria-label="In progress">
-          <h6 className="fp-check-group">In progress <b>{going.length}</b></h6>
-          <ul className="fp-check-lines">{going.map((it) => <Line key={it.label} it={it} />)}</ul>
-        </section>
-      )}
-      {settled.length > 0 && (
-        <section aria-label="Done or settled">
-          <h6 className="fp-check-group" data-ready>Done or settled <b>{settled.length}</b></h6>
-          <ul className="fp-check-lines">{settled.map((it) => <Line key={it.label} it={it} />)}</ul>
-        </section>
-      )}
+      <Group title="Left to ship" items={left} open />
+      <Group title="In progress" items={going} open={left.length + going.length <= 8} />
+      <Group title="Done or settled" items={settled} ready open={settled.length <= FOLD_AT} />
     </div>
   );
 }

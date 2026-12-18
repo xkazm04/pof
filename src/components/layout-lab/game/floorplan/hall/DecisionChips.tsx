@@ -9,7 +9,7 @@ export function DecisionChips({ decisions, current, pending, onOpen, title = 'De
 }) {
   return (
     <section className="fp-dchips-wrap" aria-label={title}>
-      <h5 className="fp-caps-sm">{title} <span>{decisions.length}</span></h5>
+      <h4 className="fp-side-h">{title} <span className="fp-side-aside">{decisions.length}</span></h4>
       <ul className="fp-dchips" data-density="hall">
         {decisions.map((d) => {
           const name = markName(d) + (pending.has(d.id) ? ' · waiting for Claude Code' : '');

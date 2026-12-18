@@ -1,6 +1,6 @@
 'use client';
 
-/** The open problems of the open room, as a strip: keynote, title, and whose move; each opens its decision. */
+/** The open problems of the open room, as a short list: keynote, title, and whose move; each opens its decision. */
 import type { Blocker } from '@pof-std/contracts';
 import { Keynote } from '../DecisionMark';
 import { moverOf } from '../model';
@@ -11,8 +11,8 @@ export function ProblemStrip({ problems, onOpen }: { problems: Blocker[]; onOpen
   return (
     <section className="fp-pstrip" aria-labelledby="fp-pstrip-h" data-testid="fp-room-problems">
       <div className="fp-pstrip-head">
-        <h5 id="fp-pstrip-h" className="fp-caps-sm">Problems here <span className="fp-count">{problems.length}</span></h5>
-        <span className="fp-small">{mine} yours, {problems.length - mine} Claude Code’s</span>
+        <h4 id="fp-pstrip-h" className="fp-side-h">{problems.length} {problems.length === 1 ? 'problem' : 'problems'} here</h4>
+        <span className="fp-side-aside">{mine ? `${mine} yours, ${problems.length - mine} Claude Code’s` : 'all Claude Code’s'}</span>
       </div>
       <ul>
         {problems.map((b) => (

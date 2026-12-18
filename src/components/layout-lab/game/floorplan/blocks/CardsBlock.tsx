@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * People, providers, tools: a card each. Hall: a portrait card (the game's own picture with its tag) or, for a
+ * People, providers, tools: a card each. Hall: a row card, portrait at its left (the game's own picture with its tag) or, for a
  * `missing` card, a dashed "No portrait yet" slot that is itself the content; then name, role and up to four lines.
  * Room: the portraits alone (a cards block without one never draws at rest).
  */
@@ -15,11 +15,11 @@ type B = Extract<ViewBlock, { type: 'cards' }>;
 type Card = B['items'][number];
 
 function Portrait({ c }: { c: Card }) {
-  if (c.image) return <ViewImage refTo={c.image} alt={`${c.name}${c.role ? `, ${c.role}` : ''}: portrait`} width={150} height={120} tag={c.tag} />;
+  if (c.image) return <ViewImage refTo={c.image} alt={`${c.name}${c.role ? `, ${c.role}` : ''}: portrait`} width={88} height={88} tag={c.tag} />;
   if (c.state === 'missing') {
     return (
       <span className="fp-card-missing" data-testid="fp-no-portrait">
-        <UserRound size={26} strokeWidth={1.4} aria-hidden />No portrait yet
+        <UserRound size={22} strokeWidth={1.4} aria-hidden />No portrait yet
       </span>
     );
   }
