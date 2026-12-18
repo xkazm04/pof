@@ -6,3 +6,5 @@ next-env.d.ts
 node_modules/
 # per-builder build dirs (POOF_MARKET_DIST_DIR)
 .build-*/
+# The playable showcase builds (scripts/import-showcase.mjs): 17 to 177 MB per game, never committed.
+public/play/

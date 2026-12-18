@@ -14,7 +14,8 @@ const HOME: Readonly<Record<Stage, { href: string; label: string }>> = {
   C: { href: '/preview/browse/', label: 'Browse' },
 };
 
-export function Masthead({ stage, home }: { stage: Stage; home: boolean }) {
+/** `here` (default true): the first nav link is this page. A page outside the three stages (/showcase/) passes false. */
+export function Masthead({ stage, home, here = true }: { stage: Stage; home: boolean; here?: boolean }) {
   const create = stage === 'A';
   const first = HOME[stage];
   return (
@@ -28,7 +29,7 @@ export function Masthead({ stage, home }: { stage: Stage; home: boolean }) {
             <img src="/art/poof.svg" alt="Poof!" />
           </ShelfLink>
           <nav aria-label="Main">
-            <ShelfLink className="selected as-btn" href={first.href} aria-current="page" data-turn={home ? 'ink' : 'back'}>
+            <ShelfLink className={here ? 'selected as-btn' : 'as-btn'} href={first.href} aria-current={here ? 'page' : undefined} data-turn={home ? 'ink' : 'back'}>
               {first.label}
             </ShelfLink>
             <a className="as-btn" href="/what-poof-does/">

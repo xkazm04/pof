@@ -42,12 +42,14 @@ export interface ShelfPageProps {
   readonly agentSource?: AgentSource;
   readonly prevHref?: string;
   readonly nextHref?: string;
+  /** False on a page that is not the masthead's first link (the showcase): no link is marked current. */
+  readonly mastHere?: boolean;
   /** Rendered before the masthead (the cover's arrival veil). */
   readonly before?: ReactNode;
   readonly children: ReactNode;
 }
 
-export function ShelfPage({ stage, view, games, agentSource, prevHref, nextHref, before, children }: ShelfPageProps) {
+export function ShelfPage({ stage, view, games, agentSource, prevHref, nextHref, mastHere = true, before, children }: ShelfPageProps) {
   return (
     <ShelfRuntime
       stage={stage}
@@ -60,7 +62,7 @@ export function ShelfPage({ stage, view, games, agentSource, prevHref, nextHref,
       {...(nextHref ? { nextHref } : {})}
     >
       {before}
-      <Masthead stage={stage} home={view === 'home'} />
+      <Masthead stage={stage} home={view === 'home'} here={mastHere} />
       <main id="main" tabIndex={-1}>
         {children}
       </main>

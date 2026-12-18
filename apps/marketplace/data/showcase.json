@@ -1,0 +1,187 @@
+{
+  "note": "Ten real, playable browser games. Each was built by one AI agent (GPT 6.3 Astra) from one approved concept picture: about 3 hours on the first evening and about 9 hours overnight, in three.js. hours = agent time, fps = measured at 1080p. Loglines from the showcase prototype; controls from each game's REPORT.json.",
+  "featured": "browser-strategy",
+  "agent": "GPT 6.3 Astra",
+  "engine": "three.js",
+  "split": {
+    "eveningHours": 3,
+    "overnightHours": 9
+  },
+  "games": [
+    {
+      "id": "browser-strategy",
+      "title": "Driftmarket",
+      "genre": "Browser strategy",
+      "logline": "Rent a windmill from your neighbour and watch a tug tow it across the lagoon.",
+      "hours": 12.0,
+      "commits": 161,
+      "fps": 378,
+      "controls": [
+        "Click or press Enter to start or restart",
+        "Drag or use WASD or arrow keys to pan",
+        "Wheel, pinch or +/- to zoom",
+        "Space to return home",
+        "1–3 to rent workshops",
+        "B to open construction, Z/X/C to queue upgrades",
+        "J/K/L or click resources to harvest",
+        "M to toggle sound"
+      ]
+    },
+    {
+      "id": "mm-dnd-rpg",
+      "title": "The Last Seat Home",
+      "genre": "Party RPG",
+      "logline": "Lead five travellers down a snowbound platform and escort the dead to their last train.",
+      "hours": 11.8,
+      "commits": 172,
+      "fps": 580,
+      "controls": [
+        "Click or press Enter to begin or restart.",
+        "W/S step forward and back, A/D turn, Q/E strafe.",
+        "Up/Down select commands, Left/Right select targets.",
+        "1 Strike, 2 Spell, 3 Item.",
+        "Enter, Space, F or click to confirm.",
+        "M toggles sound."
+      ]
+    },
+    {
+      "id": "jrpg",
+      "title": "Knucklefall League",
+      "genre": "jRPG",
+      "logline": "Scrapyard robots trade limbs in the rain; every broken part builds a giant fist.",
+      "hours": 12.0,
+      "commits": 165,
+      "fps": 430,
+      "controls": [
+        "Click or press a key to start or rematch",
+        "1 Punch, 2 Guard, 3 Sacrifice",
+        "Q/E select limb, Tab cycles targets",
+        "Space boosts attacks or parries",
+        "A toggles timing assist, M toggles sound, Esc cancels queued commands"
+      ]
+    },
+    {
+      "id": "mech-shooter",
+      "title": "Switchback Aces",
+      "genre": "Mech shooter",
+      "logline": "Boost through a canyon and throw a white-hot heat sink to pull the missiles off your back.",
+      "hours": 11.9,
+      "commits": 137,
+      "fps": 357,
+      "controls": [
+        "WASD — move and strafe",
+        "Shift — boost",
+        "Space — jump jets",
+        "Mouse or arrow keys — aim",
+        "Left mouse, J or C — cannon",
+        "Right mouse, K or V — guided missiles",
+        "E — eject heat sink",
+        "Escape or P — pause",
+        "M / N — toggle sound / music",
+        "Enter — retry. 1–3 — purchase and equip a kit"
+      ]
+    },
+    {
+      "id": "browser-arpg",
+      "title": "Bells of Cinder Abbey",
+      "genre": "Action RPG",
+      "logline": "Ring the abbey bells to call the guardians, then take their power from the loot.",
+      "hours": 12.1,
+      "commits": 179,
+      "fps": 298,
+      "controls": [
+        "WASD to move",
+        "Hold left mouse to aim and cleave, or F to target nearby enemies",
+        "Q or right mouse for Sundering",
+        "Space to dodge, R for Ward",
+        "E to ring the next bell, or 1–5 to choose a guardian",
+        "Esc to pause, M to mute, click or press a key to restart"
+      ]
+    },
+    {
+      "id": "decision-hero-story",
+      "title": "Be Me Till Midnight",
+      "genre": "Decision story",
+      "logline": "Cover for a superhero on his dinner date while the city burns behind the window.",
+      "hours": 12.0,
+      "commits": 169,
+      "fps": 1408,
+      "controls": [
+        "Click or press a key to start.",
+        "Use 1–4, mouse, or arrow keys and Enter to choose.",
+        "Press Esc or P to pause and review the conversation and calendar.",
+        "Press M to mute.",
+        "Click or press a key at the ending to replay."
+      ]
+    },
+    {
+      "id": "hex-tbs",
+      "title": "Towers of the Tusklands",
+      "genre": "Turn-based strategy",
+      "logline": "Lead your army behind a war mammoth carrying a tower and a chapel into battle.",
+      "hours": 12.3,
+      "commits": 140,
+      "fps": 273,
+      "controls": [
+        "Click or press Space to start",
+        "Click a squad or press 1–4 to select it",
+        "Click a blue hex to move or an enemy to attack",
+        "W to wait, D to defend, S to cast Sunfire",
+        "V for overhead view, N for enemy counts",
+        "Esc to pause or cancel a spell, M to mute",
+        "Click Fight Again to restart"
+      ]
+    },
+    {
+      "id": "wasteland-racing",
+      "title": "Split the Floe",
+      "genre": "Racing",
+      "logline": "Race across sea ice and saw the track apart under your rivals.",
+      "hours": 12.1,
+      "commits": 193,
+      "fps": 369,
+      "controls": [
+        "A/D or Left/Right — steer",
+        "W, Up or Left Shift — boost",
+        "S or Down — brake",
+        "Hold Space across two fractures, then release for boost",
+        "G — garage",
+        "M — toggle sound",
+        "Enter or R — start or retry"
+      ]
+    },
+    {
+      "id": "crpg-fallout",
+      "title": "The Town We Tow",
+      "genre": "cRPG",
+      "logline": "Park your town as a barricade, fight off raiders and unfold it into a settlement.",
+      "hours": 12.0,
+      "commits": 144,
+      "fps": 303,
+      "controls": [
+        "Click or Enter to start. Left and right arrows adjust infirmary parking during negotiation.",
+        "1–4 or Tab selects a survivor. Click the road to move or a raider to shoot.",
+        "A toggles aimed fire. H uses a medical kit. U or right-click undoes movement.",
+        "Space ends the round. J opens the field book. M toggles sound.",
+        "R restarts after the ending or resumes a saved turn from the title."
+      ]
+    },
+    {
+      "id": "battle-chess",
+      "title": "A Murder in Four Takes",
+      "genre": "Battle chess",
+      "logline": "Direct both armies on a silent-film stage until the murder goes exactly to script.",
+      "hours": 11.8,
+      "commits": 160,
+      "fps": 353,
+      "controls": [
+        "Click or press a key to begin.",
+        "Click or drag a piece to a marked legal square.",
+        "Arrow keys and Enter also select and move pieces.",
+        "Space skips a performance.",
+        "R rewinds. Drag the timeline to review and branch.",
+        "H reveals a hint. M toggles sound."
+      ]
+    }
+  ]
+}

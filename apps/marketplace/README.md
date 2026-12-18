@@ -12,6 +12,7 @@ npm --prefix apps/marketplace run dev           # http://localhost:3002
 
 # from apps/marketplace
 npm run import-art                              # re-import the art from the contest sources (.contest/, git-ignored)
+npm run import-showcase                         # /showcase/ media + playable builds (public/play/, git-ignored)
 ```
 
 Rules that bind every change here:

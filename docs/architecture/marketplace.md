@@ -28,7 +28,7 @@ reproduces the winners; improvements belong to a later `/perfect` pass.
 
 ```
 apps/marketplace/
-  package.json          poof-marketplace (private, ESM). dev (next dev -p 3002), build, typecheck, lint, test, check, import-art
+  package.json          poof-marketplace (private, ESM). dev (next dev -p 3002), build, typecheck, lint, test, check, import-art, import-showcase
   next.config.ts        output 'export', trailingSlash, images.unoptimized, turbopack.root = repo root
   instrumentation.ts    an empty shield (see "Build notes")
   tsconfig.json         strict; alias @m/* -> ./src/*
@@ -45,9 +45,10 @@ apps/marketplace/
     data/types.ts, data/load.ts, data/artSizes.json
     crate/artManifest.json  (generated; the rest of src/crate is WP-CRATE's)
     shelf/ crate/ ink/  one folder per ported surface
-  data/                 games.json, platform.json, genres.json
-  scripts/import-art.mjs
-  public/art/           trimmed art (committed)
+  data/                 games.json, platform.json, genres.json, showcase.json
+  scripts/import-art.mjs, scripts/import-showcase.mjs
+  public/art/           trimmed art (committed; art/showcase/ is the showcase media)
+  public/play/          the showcase's playable builds (GIT-IGNORED, copied by import-showcase)
   test/                 boundaries, data, tokens (+ the surfaces' own tests)
 ```
 
@@ -60,6 +61,7 @@ apps/marketplace/
 | `/make/[framework]/[genre]/` | The genre scene (8 genres per framework, 16 pages) | SHELF |
 | `/preview/featured/` | Stage B, the first collection, marked "Preview · sample games" | SHELF |
 | `/preview/browse/` | Stage C, the store and genre wall, marked "Preview · sample games" | SHELF |
+| `/showcase/` | "Made with Poof": ten real, playable games (see [The showcase](#the-showcase-showcase)) | SHELF |
 | `/what-poof-does/` | The Crate (desktop "What Poof does", WebGL2) | CRATE |
 | `/what-poof-does/phone/` | Ink to Life (phones and devices without WebGL2) | INK |
 
@@ -93,6 +95,40 @@ shelf's long-form "What Poof does" page is retired.
   `{ name, status }`, the legacy pipelines (incl. the quest and story-decision stages), tests by
   status, pricing (free; never claim hosting, cloud saves or a paid tier). `POOF_REPO_URL` stays the
   literal placeholder `'POOF_REPO_URL'`.
+
+## The showcase (`/showcase/`)
+
+"Made with Poof": ten real browser games (three.js), each built by one AI agent (GPT 6.3 Astra) from one approved
+concept picture in about 12 hours (about 3 on the first evening, about 9 overnight). The page tells a beginner they can
+make their own dream game; it does not sell the ten. Built on prototype "A. The shelf" of
+`poof-showcase/showcase-site/index.html` (owner's folder, outside the repo), with a grid instead of the scrolling shelf.
+
+- **Data**: `data/showcase.json` (tracked): `featured`, `agent`, `engine`, `split` and per game `id`, `title`, `genre`,
+  `logline` (the prototype's G array), `hours` (agent time), `commits`, `fps` (measured at 1080p) and `controls` (each game's
+  `REPORT.json`). These are the only numbers the page shows. Loader: `src/data/showcase.ts` `getShowcase()`.
+- **Page**: `app/showcase/page.tsx` (server) renders `ShelfPage stage="A"` with `mastHere={false}` (the masthead marks no link as
+  current; the masthead's links are code, not data, so it has no Showcase link yet) and the client island
+  `src/shelf/showcase/Showcase.tsx` (styles `src/shelf/styles/showcase.css`, all `sc-*`). The header shows one game: looping clip
+  with a Pause/Play clip button, the approved concept picture pinned on it, title, genre, cover, "made by one AI agent ... in about N
+  hours, from one approved picture", the three facts, Play and "Make your own game" (`data-act="agent"`, the agent dialog). A grid
+  card (button, `aria-pressed`; Enter/Space) moves the header to its game, scrolls it into view and focuses its title; hovering or
+  focusing a card plays its clip (not under reduced motion).
+- **Play**: an iframe in the header (`/play/<id>/index.html`), focused on start and on load, with a bar holding Full screen and
+  Exit game; Escape outside the iframe exits (inside it the keys are the game's). One game runs at a time: picking another card or
+  Exit unmounts the iframe. Each game sets `window.__game.ready` in its frame (the headless check waits on it).
+- **Absent builds**: `src/shelf/showcase/playable.ts` `playableIds()` reads `public/play/<id>/index.html` at build time (per request
+  under `next dev`). A game without its build shows no Play: the clip and a note that the playable build is not in this copy. On
+  phones (max-width 760 px) Play is hidden by CSS and a note asks for a computer (the games need keyboard and mouse).
+- **Motion**: no clip autoplays from markup; the client starts the header clip only without `prefers-reduced-motion`, and the
+  visitor's Pause/Play clip choice wins (WCAG 2.2.2).
+- **Media**: `npm run import-showcase` (`scripts/import-showcase.mjs [--from <poof-showcase>] [--no-play]`, default source the
+  repo's sibling `../poof-showcase`) writes `public/art/showcase/` with sharp: covers 800 w + 400 w webp (2:3), gameplay frames
+  1280 w (clip posters), concept pictures 640 w, clips copied as is; idempotent, prunes, and fails over a 25 MB budget. Measured
+  2026-12-18: 50 files, 20.2 MiB (clips 15.2 MiB). It also copies each `games/<id>/dist` into `public/play/<id>/` (17 to 177 MB
+  each, about 700 MB in all), which `apps/marketplace/.gitignore` keeps out of git. A static export made while `public/play` is
+  present copies the builds into `out/play/`; one made without it has no Play buttons.
+- **Tests**: `test/showcase.test.tsx` (facts equal the brief's table, no nulls, every media file exists, the media budget,
+  `public/play/` ignored, `playableIds`, and the island rendered with and without builds).
 
 ## Tokens and fonts
 
