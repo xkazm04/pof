@@ -30,6 +30,11 @@ const KERNEL_TYPES: Record<string, string> = {
 };
 
 export const FRAME_PAGE_CSP = 'sandbox allow-scripts';
+/**
+ * Vite's dev server resolves with the `development` condition, which maps `playcanvas` to its debug build
+ * (`build/playcanvas.dbg/`). The harness measures what a game would ship, so it resolves `production` instead.
+ */
+const CLIENT_CONDITIONS = ['module', 'browser', 'production'];
 
 export interface TrialServer {
   /** Ends with `/`. */
@@ -113,7 +118,7 @@ export async function startTrialServer(): Promise<TrialServer> {
       ws: false,
       fs: { strict: true, allow: [STANDARD, REPO_MODULES] },
     },
-    resolve: { alias: [{ find: /^@pof-std\/([a-z0-9-]+)$/, replacement: `${PACKAGES}$1/src/index.ts` }] },
+    resolve: { conditions: CLIENT_CONDITIONS, alias: [{ find: /^@pof-std\/([a-z0-9-]+)$/, replacement: `${PACKAGES}$1/src/index.ts` }] },
     optimizeDeps: {
       include: ['zod'],
       entries: [`${HARNESS}host.html`, `${HARNESS}frame.html`].map((p) => p.replace(/\\/g, '/')),
