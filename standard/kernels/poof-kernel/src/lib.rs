@@ -11,7 +11,35 @@ mod readback;
 mod render;
 
 #[cfg(target_arch = "wasm32")]
-pub use bindings::Kernel;
+pub use bindings::{boundary, Kernel};
+
+/// `s` as a JSON string literal.
+pub fn json_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// JSON of the boundary this kernel was built for: its version and the three magics. The adapter compares them at
+/// init, so a kernel left over from an older format is refused instead of silently drawing nothing.
+pub fn boundary_json() -> String {
+    format!(
+        "{{\"version\":{},\"batchMagic\":{},\"resourcesMagic\":{},\"frameMagic\":{}}}",
+        codec::BOUNDARY_VERSION,
+        codec::BATCH_MAGIC,
+        codec::RESOURCES_MAGIC,
+        codec::FRAME_MAGIC
+    )
+}
 
 #[cfg(target_arch = "wasm32")]
 mod bindings {
@@ -21,24 +49,13 @@ mod bindings {
     use wasm_bindgen::prelude::*;
 
     use crate::codec::{decode_frame, decode_resources, decode_world};
+    use crate::json_string;
     use crate::render::{Gpu, FEATURES};
 
-    /// The maximum number of live instances, as in the TypeScript executors.
-    const CAPACITY: usize = 16384;
-
-    fn json_string(s: &str) -> String {
-        let mut out = String::with_capacity(s.len() + 2);
-        out.push('"');
-        for c in s.chars() {
-            match c {
-                '"' => out.push_str("\\\""),
-                '\\' => out.push_str("\\\\"),
-                c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-                c => out.push(c),
-            }
-        }
-        out.push('"');
-        out
+    /// The boundary this kernel was built for (see `boundary_json`).
+    #[wasm_bindgen]
+    pub fn boundary() -> String {
+        crate::boundary_json()
     }
 
     /// The executor behind the TypeScript adapter. Every method that takes bytes decodes them with checked reads.
@@ -49,10 +66,10 @@ mod bindings {
 
     #[wasm_bindgen]
     impl Kernel {
-        /// Err is the string `api-unavailable: <detail>` or `init-failed: <detail>`.
-        pub async fn create(canvas: JsValue, api: String, width: u32, height: u32) -> Result<Kernel, JsValue> {
+        /// Err is the string `api-unavailable: <detail>` or `init-failed: <detail>`. `capacity` bounds the live instances.
+        pub async fn create(canvas: JsValue, api: String, width: u32, height: u32, capacity: u32) -> Result<Kernel, JsValue> {
             std::panic::set_hook(Box::new(|p| web_sys::console::error_1(&JsValue::from_str(&format!("poof kernel panic: {p}")))));
-            let gpu = Gpu::create(canvas, &api, width, height, CAPACITY).await.map_err(|e| JsValue::from_str(&e))?;
+            let gpu = Gpu::create(canvas, &api, width, height, capacity as usize).await.map_err(|e| JsValue::from_str(&e))?;
             Ok(Kernel { gpu: Rc::new(RefCell::new(Some(gpu))) })
         }
 
@@ -70,12 +87,34 @@ mod bindings {
             )
         }
 
-        /// Ok(seq). Err is `<reason>: <detail>`, reason one of seq-gap, unknown-id, failed.
-        pub fn apply_resources(&mut self, bytes: &[u8]) -> Result<u32, JsValue> {
-            let mut g = self.gpu.borrow_mut();
-            let Some(g) = g.as_mut() else { return Err(JsValue::from_str("failed: the kernel was released")) };
-            let b = decode_resources(bytes).map_err(|e| JsValue::from_str(&format!("failed: resource batch does not decode: {e}")))?;
-            g.apply_resources(&b).map_err(|e| JsValue::from_str(&e))
+        /// Resolves to the new seq. Rejects with `<reason>: <detail>`, reason one of seq-gap, unknown-id, failed.
+        /// The batch's buffers are created inside error scopes and committed only when both come back clean, so a
+        /// rejection means nothing changed. A promise (not an `async fn`) so no borrow of the kernel spans the wait.
+        pub fn apply_resources(&mut self, bytes: &[u8]) -> js_sys::Promise {
+            let staged = match (self.gpu.borrow_mut().as_mut(), decode_resources(bytes)) {
+                (None, _) => Err("failed: the kernel was released".to_string()),
+                (_, Err(e)) => Err(format!("failed: resource batch does not decode: {e}")),
+                (Some(g), Ok(b)) => g.stage_resources(b),
+            };
+            let gpu = self.gpu.clone();
+            wasm_bindgen_futures::future_to_promise(async move {
+                let (staged, scopes) = staged.map_err(|e| JsValue::from_str(&e))?;
+                let (validation, oom) = scopes.await;
+                let mut cell = gpu.borrow_mut();
+                let Some(g) = cell.as_mut() else {
+                    staged.destroy();
+                    return Err(JsValue::from_str("failed: the kernel was released while the batch was being created"));
+                };
+                if let Some(l) = g.lost() {
+                    g.abort_resources(staged);
+                    return Err(JsValue::from_str(&format!("failed: the {} device is lost: {l}", g.api)));
+                }
+                if let Some(e) = validation.or(oom) {
+                    g.abort_resources(staged);
+                    return Err(JsValue::from_str(&format!("failed: a GPU error while creating the batch's buffers: {e}")));
+                }
+                Ok(JsValue::from(g.commit_resources(staged)))
+            })
         }
 
         /// Ok(revision). Err is `<reason>:<index>`; a buffer that does not decode is `decode-<reason>:0`.
@@ -86,12 +125,13 @@ mod bindings {
             g.world.apply(&b).map_err(|r| JsValue::from_str(&r.to_string()))
         }
 
-        pub fn render(&mut self, frame: &[u8]) -> bool {
+        /// Ok(true) when a frame was presented, Ok(false) when it was not (the reason is in stats().lastRenderError).
+        /// A frame that does not decode is an error, `decode: <reason>`, never a plain false.
+        pub fn render(&mut self, frame: &[u8]) -> Result<bool, JsValue> {
+            let f = decode_frame(frame).map_err(|e| JsValue::from_str(&format!("decode: {e}")))?;
             let mut g = self.gpu.borrow_mut();
-            match (g.as_mut(), decode_frame(frame)) {
-                (Some(g), Ok(f)) => g.render(&f),
-                _ => false,
-            }
+            let Some(g) = g.as_mut() else { return Err(JsValue::from_str("released: the kernel was released")) };
+            Ok(g.render(&f))
         }
 
         /// Resolves to colour (w*h*4), then ids (w*h*4, u32 LE), then depth (w*h*4, f32 LE); rejects with a reason,
@@ -110,9 +150,14 @@ mod bindings {
             })
         }
 
-        /// JSON of ExecutorStats.
+        /// JSON of ExecutorStats (without wasmMemory, which the adapter reads from the instance's memory).
         pub fn stats(&self) -> String {
             self.gpu.borrow().as_ref().map(|g| g.stats_json()).unwrap_or_else(|| "{}".to_string())
+        }
+
+        /// true once the device or context has been lost; it stays true until the kernel is released.
+        pub fn is_lost(&self) -> bool {
+            self.gpu.borrow().as_ref().is_none_or(|g| g.lost().is_some())
         }
 
         /// Destroys every GPU object and the device. The adapter calls `free()` after it.

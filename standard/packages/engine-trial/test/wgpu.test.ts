@@ -52,14 +52,18 @@ describe('engine-exec-wgpu (installed Chrome, real GPU)', () => {
     expect(r.cells[0]).toMatchObject({ api: 'webgpu', executor: 'wgpu', status: 'pass', failures: [] });
     expect(r.cells[0].info).toMatchObject({ executor: 'wgpu', api: 'webgpu' });
     expect(r.cells[0].info!.adapter).not.toBe('');
-    expect(r.cells[0].info!.features.some((f) => /^wasm-memory:\d+$/.test(f))).toBe(true);
+    expect(r.cells[0].info!.features.some((f) => f.startsWith('wasm-memory'))).toBe(false); // now resourceBytes.wasmMemory
     // The harness reads stats after the destroy step: 104 instances drawn at revision 1, 103 in the last pass.
     expect(r.cells[0].stats).toMatchObject({
       instances: 103, triangles: 206, skippedInstances: 0, appliedRevision: 2, appliedResourceSeq: 1,
     });
-    expect(r.cells[0].stats!.drawCalls).toBeLessThanOrEqual(8); // instanced by mesh and material, not 103 draws
-    expect(r.cells[0].stats!.resourceBytes.libraryGpu).toBeGreaterThan(0);
-    expect(r.cells[0].stats!.resourceBytes.meshCpu).toBeGreaterThan(0);
+    expect(r.cells[0].stats!.drawCalls).toBe(3); // one per (mesh, material) group: materials 2, 3 and 4 after the destroy step
+    const b = r.cells[0].stats!.resourceBytes;
+    // The probe quad (48 + 24 bytes), 128 instances of 72 bytes, the four 256x256 capture targets (16 bytes a pixel).
+    expect(b).toMatchObject({ meshGpu: 72, meshCpu: 0, instanceGpu: 128 * 72, instanceCpu: 128 * 72, captureTargetsGpu: 256 * 256 * 16 });
+    expect(b.worldCpu).toBeGreaterThanOrEqual(104 * 84); // the kernel's rows grow with use (Vec capacity), not with capacity
+    expect(b.wasmMemory).toBeGreaterThan(0);
+    expect('libraryGpu' in b).toBe(false); // no library total to report
   }, 180_000);
 
   it('the kernel on WebGL2 either passes or is recorded with its reason', async ({ skip }) => {
@@ -88,7 +92,7 @@ interface DirectRun {
   /** Programs or pipelines created: after init, then after render, capture, capture, render. */
   compiles?: number[];
   /** WebGL2 only (WEBGL_lose_context): what capture, applyResources and render answer once the context is lost. */
-  afterLoss?: { captureError: string; resources: string; drawn: boolean };
+  afterLoss?: { captureError: string; resources: string; drawn: boolean; isLost: boolean };
 }
 
 /** Runs in the page; plain JavaScript. */
@@ -145,7 +149,7 @@ const IN_PAGE = `async ({ api, base, kernel }) => {
     let captureError = '';
     try { await exec.capture({ ...frame, frame: 4 }); } catch (e) { captureError = String(e && e.message ? e.message : e); }
     const res = await exec.applyResources({ seq: 2, commands: [{ op: 'createMaterial', id: 3, baseColor: [1, 2, 3, 4] }] });
-    afterLoss = { captureError, resources: res.ok ? 'ok' : res.reason, drawn: exec.render({ ...frame, frame: 5 }).drawn };
+    afterLoss = { captureError, resources: res.ok ? 'ok' : res.reason, drawn: exec.render({ ...frame, frame: 5 }).drawn, isLost: exec.isLost() };
   }
   exec.destroy();
   const px = (x, y) => {
@@ -189,7 +193,7 @@ describe('engine-exec-wgpu writes exactly what it is given', () => {
     if (!BUILT) skip(NOT_BUILT);
     const r = await runDirect('chromium-swiftshader', 'webgl2');
     expectExact(r);
-    expect(r.afterLoss).toEqual({ captureError: expect.stringMatching(/lost/), resources: 'failed', drawn: false });
+    expect(r.afterLoss).toEqual({ captureError: expect.stringMatching(/lost/), resources: 'failed', drawn: false, isLost: true });
   }, 120_000);
 
   it('on WebGPU in installed Chrome: the same', async ({ skip }) => {

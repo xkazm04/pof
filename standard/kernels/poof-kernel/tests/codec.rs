@@ -213,3 +213,85 @@ fn draw_plan_follows_the_shared_rules() {
     assert_eq!(&staging[68..72], &[255, 0, 0, 255]);
     assert_eq!(u32::from_le_bytes([staging[72 + 64], staging[72 + 65], staging[72 + 66], staging[72 + 67]]), 40);
 }
+
+#[test]
+fn each_layout_fails_closed_on_meaning_with_its_own_reason() {
+    let mut reserved = WORLD.to_vec();
+    reserved[20..24].copy_from_slice(&1u32.to_le_bytes());
+    assert_eq!(decode_world(&reserved).err(), Some(DecodeError::BadReserved));
+
+    for bit in [4u32, 8, 0x8000_0000] {
+        let mut f = FRAME.to_vec();
+        let flags = u32::from_le_bytes([f[16], f[17], f[18], f[19]]) | bit;
+        f[16..20].copy_from_slice(&flags.to_le_bytes());
+        assert_eq!(decode_frame(&f).err(), Some(DecodeError::BadFlags));
+    }
+
+    // One release command: header (magic, seq 1, count 1), then op, id, kind.
+    let release = |op: u32, kind: u32| -> Vec<u8> {
+        [0x3153_5250u32, 1, 1, op, 7, kind].iter().flat_map(|v| v.to_le_bytes()).collect()
+    };
+    assert!(decode_resources(&release(3, 1)).is_ok());
+    assert_eq!(decode_resources(&release(9, 1)).err(), Some(DecodeError::BadOp));
+    assert_eq!(decode_resources(&release(3, 3)).err(), Some(DecodeError::BadKind));
+    let names: Vec<String> = [DecodeError::BadReserved, DecodeError::BadFlags, DecodeError::BadOp, DecodeError::BadKind]
+        .iter()
+        .map(|e| e.to_string())
+        .collect();
+    assert_eq!(names, vec!["bad-reserved", "bad-flags", "bad-op", "bad-kind"]);
+}
+
+#[test]
+fn ledger_refuses_rule_breaking_commands_with_failed_and_the_typescript_wording() {
+    let l = Ledger::new();
+    let mesh = |positions: usize, indices: Vec<u32>| ResourceCommand::CreateMesh { id: 2, positions: vec![0.0; positions], indices };
+    let check = |commands: Vec<ResourceCommand>| {
+        l.check(&poof_kernel::codec::ResourceBatch { seq: 1, commands }, &[], &[]).map_err(|(r, d)| format!("{r}: {d}"))
+    };
+    assert_eq!(check(vec![mesh(0, vec![])]).unwrap_err(), "failed: command 0: positions must be a non-empty multiple of 3");
+    assert_eq!(check(vec![mesh(8, vec![0, 1, 2])]).unwrap_err(), "failed: command 0: positions must be a non-empty multiple of 3");
+    assert_eq!(check(vec![mesh(9, vec![0, 1])]).unwrap_err(), "failed: command 0: indices must be a multiple of 3");
+    assert_eq!(
+        check(vec![ResourceCommand::CreateMaterial { id: 1, color: [1, 2, 3, 4] }, mesh(9, vec![0, 1, 3])]).unwrap_err(),
+        "failed: command 1: index 3 at 2 is not below the vertex count 3"
+    );
+    assert_eq!(check(vec![mesh(9, vec![0, 1, u32::MAX])]).unwrap_err(), "failed: command 0: index 4294967295 at 2 is not below the vertex count 3");
+    assert!(check(vec![mesh(9, vec![])]).is_ok());
+    // The first broken rule in command order wins.
+    assert!(check(vec![ResourceCommand::Release { mesh: true, id: 5 }, mesh(0, vec![])]).unwrap_err().starts_with("unknown-id"));
+    assert_eq!(l.seq(), 0);
+}
+
+#[test]
+fn world_refuses_malformed_and_the_three_boundary_cases_and_changes_nothing() {
+    let mut w = World::new(4);
+    let mut b1 = batch(1);
+    create(&mut b1, 1, 10, 1, 1);
+    create(&mut b1, 2, 20, 1, 1);
+    w.apply(&b1).unwrap();
+
+    let mut short = batch(2);
+    create(&mut short, 3, 30, 1, 1);
+    short.create_meshes.clear();
+    assert_eq!(w.apply(&short).unwrap_err().to_string(), "malformed:0");
+    let mut gap_and_short = batch(9);
+    gap_and_short.transform_handles.push(1);
+    assert_eq!(w.apply(&gap_and_short).unwrap_err().to_string(), "malformed:0");
+
+    let mut zero = batch(2);
+    create(&mut zero, 3, 30, 1, 1);
+    create(&mut zero, 0, 1, 1, 1);
+    assert_eq!(w.apply(&zero).unwrap_err().to_string(), "stale-handle:1");
+
+    let mut twice = batch(2);
+    twice.destroy_handles.extend_from_slice(&[1, 1]);
+    assert_eq!(w.apply(&twice).unwrap_err().to_string(), "stale-handle:1");
+
+    let mut dup = batch(2);
+    create(&mut dup, 3, 30, 1, 1);
+    create(&mut dup, 3, 31, 1, 1);
+    assert_eq!(w.apply(&dup).unwrap_err().to_string(), "duplicate-handle:1");
+
+    assert_eq!((w.revision(), w.count()), (1, 2));
+    assert_eq!(&w.handles()[..2], &[1, 2]);
+}

@@ -25,11 +25,17 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-wgpu = { version = "=31.0.1", default-features = false, features = ["std", "wgsl", "webgpu", "webgl"] }
+wgpu = { version = "=31.0.1", default-features = false, features = ["std", "wgsl", "webgpu"] }
 wasm-bindgen = "=0.2.130"
 wasm-bindgen-futures = "0.4.80"
 js-sys = "0.3.107"
 web-sys = { version = "0.3.107", features = ["HtmlCanvasElement", "console"] }
+
+# `webgl` (on by default) adds wgpu's WebGL2 backend (wgpu-core, wgpu-hal GLES, naga). build.mjs also builds once
+# with `--no-default-features` to measure what a WebGPU-only kernel would weigh; that build is never served.
+[features]
+default = ["webgl"]
+webgl = ["wgpu/webgl"]
 
 [profile.release]
 opt-level = "z"

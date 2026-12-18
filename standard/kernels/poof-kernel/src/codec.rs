@@ -1,24 +1,36 @@
 //! Decoders of the three little-endian binary layouts of `@pof-std/engine-render3d` (`changes.ts`, `resources.ts`,
 //! `frame.ts`). Every read is checked and every size is computed in u64, so no input can panic or overflow: a bad
 //! buffer is an `Err`, never an abort of the WebAssembly instance. The results are owned copies.
+//!
+//! Byte order: the TypeScript encoders copy their array sections in host byte order, and every supported host is
+//! little-endian (they throw on a big-endian one); this decoder reads every field as little-endian explicitly.
+//! Each layout fails closed on meaning too: a non-zero reserved word, an unknown frame flag, an unknown resource op
+//! and an unknown release kind each have their own error.
 
 use std::fmt;
 
 pub const BATCH_MAGIC: u32 = 0x3143_5750; // 'P','W','C','1'
 pub const RESOURCES_MAGIC: u32 = 0x3153_5250; // 'P','R','S','1'
 pub const FRAME_MAGIC: u32 = 0x3152_4650; // 'P','F','R','1'
+/// The boundary version this kernel was built for: `BOUNDARY_VERSION` of `@pof-std/engine-render3d`.
+pub const BOUNDARY_VERSION: u32 = 1;
 
 const BATCH_HEADER: u64 = 24;
 const RESOURCES_HEADER: usize = 12;
 const FRAME_FIXED: usize = 28 + 128;
 const FLAG_RESET: u32 = 1;
 const FLAG_DRAW: u32 = 2;
+const KNOWN_FLAGS: u32 = FLAG_RESET | FLAG_DRAW;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DecodeError {
     BadMagic,
     Truncated,
     BadLength,
+    BadReserved,
+    BadFlags,
+    BadOp,
+    BadKind,
 }
 
 impl fmt::Display for DecodeError {
@@ -27,6 +39,10 @@ impl fmt::Display for DecodeError {
             DecodeError::BadMagic => "bad-magic",
             DecodeError::Truncated => "truncated",
             DecodeError::BadLength => "bad-length",
+            DecodeError::BadReserved => "bad-reserved",
+            DecodeError::BadFlags => "bad-flags",
+            DecodeError::BadOp => "bad-op",
+            DecodeError::BadKind => "bad-kind",
         })
     }
 }
@@ -97,7 +113,9 @@ pub fn decode_world(buf: &[u8]) -> Result<WorldBatch, DecodeError> {
     let c = r.u32()? as u64;
     let t = r.u32()? as u64;
     let d = r.u32()? as u64;
-    let _zero = r.u32()?;
+    if r.u32()? != 0 {
+        return Err(DecodeError::BadReserved);
+    }
     let size = BATCH_HEADER + c * (5 * 4 + 64) + t * (4 + 64) + d * 4;
     if size != buf.len() as u64 {
         return Err(DecodeError::BadLength);
@@ -170,11 +188,11 @@ pub fn decode_resources(buf: &[u8]) -> Result<ResourceBatch, DecodeError> {
             3 => {
                 let kind = r.u32()?;
                 if kind != 1 && kind != 2 {
-                    return Err(DecodeError::BadLength);
+                    return Err(DecodeError::BadKind);
                 }
                 commands.push(ResourceCommand::Release { mesh: kind == 1, id });
             }
-            _ => return Err(DecodeError::BadLength),
+            _ => return Err(DecodeError::BadOp),
         }
     }
     if r.at != buf.len() {
@@ -216,6 +234,9 @@ pub fn decode_frame(buf: &[u8]) -> Result<Frame, DecodeError> {
     let tick = r.u32()?;
     let alpha = f32::from_bits(r.u32()?);
     let flags = r.u32()?;
+    if flags & !KNOWN_FLAGS != 0 {
+        return Err(DecodeError::BadFlags);
+    }
     let width = r.u32()?;
     let height = r.u32()?;
     let view = mat(&mut r)?;

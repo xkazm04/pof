@@ -29,7 +29,7 @@ async fn tick(ms: i32) {
     let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
 }
 
-pub(crate) type ScopeFuture = std::pin::Pin<Box<dyn std::future::Future<Output = (Option<wgpu::Error>, Option<wgpu::Error>)>>>;
+pub type ScopeFuture = std::pin::Pin<Box<dyn std::future::Future<Output = (Option<wgpu::Error>, Option<wgpu::Error>)>>>;
 
 /// A submitted capture whose buffer is still to be mapped. Holds no borrow of the kernel across the wait.
 pub struct Readback {

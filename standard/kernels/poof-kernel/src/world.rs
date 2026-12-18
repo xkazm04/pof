@@ -103,18 +103,29 @@ impl World {
         self.row_of.get(&handle).copied()
     }
 
-    /// Bytes this world holds in memory (its row arrays and its handle index), for `resourceBytes.cpu`.
+    /// Bytes of the world's row arrays (allocated, so the capacity of each), for `resourceBytes.worldCpu`. The
+    /// handle-to-row index is not counted, as in the TypeScript world.
     pub fn bytes(&self) -> usize {
         let rows = self.handles.capacity() + self.entity_ids.capacity() + self.meshes.capacity() + self.materials.capacity();
         rows * 4 + self.bounds_radii.capacity() * 4 + self.transforms.capacity() * 4
-            + self.row_of.capacity() * (std::mem::size_of::<u32>() + std::mem::size_of::<usize>())
     }
 
     /// Applies one batch atomically: the whole batch is validated first and a refused batch changes nothing.
     /// Order: destroys, creates, transforms. Capacity is checked on the net count. A transform may name a handle
     /// created in the same batch; a handle destroyed in a batch may not be created ('duplicate-handle') or
-    /// transformed ('stale-handle') in it; a create naming handle 0 is 'stale-handle'.
+    /// transformed ('stale-handle') in it; a create naming handle 0 is 'stale-handle'. Sections whose lengths
+    /// disagree with the handle counts are 'malformed' (index 0), before anything else: a decoded batch never is,
+    /// but a batch built by hand through this API can be.
     pub fn apply(&mut self, b: &WorldBatch) -> Result<u32, Refusal> {
+        let c = b.create_handles.len();
+        let well_formed = [b.create_entity_ids.len(), b.create_meshes.len(), b.create_materials.len(), b.create_bounds_radii.len()]
+            .iter()
+            .all(|n| *n == c)
+            && Some(b.create_transforms.len()) == c.checked_mul(16)
+            && Some(b.transform_transforms.len()) == b.transform_handles.len().checked_mul(16);
+        if !well_formed {
+            return refuse("malformed", 0);
+        }
         if self.revision.checked_add(1) != Some(b.revision) {
             return refuse("revision-gap", 0);
         }
@@ -182,8 +193,10 @@ impl World {
     }
 }
 
-/// The resource-batch rules: `seq` is the applied seq + 1 starting at 1 ('seq-gap'); a release of an id not held
-/// at that point of the batch is 'unknown-id'. `check` only reads; the caller applies, then `commit`s.
+/// The resource-batch rules, as `resourceLedger.ts`: `seq` is the applied seq + 1 starting at 1 ('seq-gap'); each
+/// command meets `command_violation` ('failed'); a release of an id not held at that point of the batch is
+/// 'unknown-id'. The first broken rule in command order wins. `check` only reads; the caller applies, then
+/// `commit`s.
 #[derive(Default)]
 pub struct Ledger {
     applied: u32,
@@ -206,7 +219,10 @@ impl Ledger {
         }
         let mut meshes: HashSet<u32> = held_meshes.iter().copied().collect();
         let mut materials: HashSet<u32> = held_materials.iter().copied().collect();
-        for c in &b.commands {
+        for (i, c) in b.commands.iter().enumerate() {
+            if let Some(broken) = command_violation(c, i) {
+                return Err(("failed", broken));
+            }
             match c {
                 ResourceCommand::CreateMesh { id, .. } => {
                     meshes.insert(*id);
@@ -229,6 +245,26 @@ impl Ledger {
     pub fn commit(&mut self, b: &ResourceBatch) {
         self.applied = b.seq;
     }
+}
+
+/// The rules every resource command must meet, worded as `commandViolation` in `resources.ts`: a mesh's positions
+/// are a non-empty multiple of 3, its indices a multiple of 3, and every index is below its vertex count. A
+/// material's colour is four u8 by construction, so it always meets the 0..255 rule. None when the command is valid.
+pub fn command_violation(c: &ResourceCommand, i: usize) -> Option<String> {
+    let ResourceCommand::CreateMesh { positions, indices, .. } = c else { return None };
+    if positions.is_empty() || positions.len() % 3 != 0 {
+        return Some(format!("command {i}: positions must be a non-empty multiple of 3"));
+    }
+    if indices.len() % 3 != 0 {
+        return Some(format!("command {i}: indices must be a multiple of 3"));
+    }
+    let vertices = positions.len() / 3;
+    for (k, idx) in indices.iter().enumerate() {
+        if usize::try_from(*idx).map_or(true, |v| v >= vertices) {
+            return Some(format!("command {i}: index {idx} at {k} is not below the vertex count {vertices}"));
+        }
+    }
+    None
 }
 
 /// One draw call: `rows.len()` instances of `mesh` in `color`; `first` is the group's first instance index.
