@@ -49,7 +49,8 @@ export function StartExploring({ gameId, dimension, question: q0, presets, onSta
 
   return (
     <form className="dc-start" aria-label="Start exploring" onSubmit={(e) => { e.preventDefault(); void start(); }}>
-      <h3>Start exploring</h3>
+      <h3>Nothing to compare yet</h3>
+      <p className="dc-start-lede">Open this decision for variants. Give the first round a direction now, or leave it empty and ask later from the dock.</p>
       <label className="dc-field">
         <span>Question</span>
         <input type="text" required value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)} />
@@ -61,19 +62,19 @@ export function StartExploring({ gameId, dimension, question: q0, presets, onSta
       <div className="dc-field-row">
         <label className="dc-field">
           <span>Who makes it</span>
-          <select value={preset} onChange={(e) => setPreset(e.target.value)}>
+          <select className="dc-select" value={preset} onChange={(e) => setPreset(e.target.value)}>
             <option value="">Ask my agent</option>
             {presets.map((p) => <option key={p.id} value={p.id}>Council: {p.label}</option>)}
           </select>
         </label>
         <label className="dc-field">
           <span>Kind</span>
-          <select value={kind} disabled={!preset} onChange={(e) => setKind(e.target.value as OutputKind)}>
+          <select className="dc-select" value={kind} disabled={!preset} onChange={(e) => setKind(e.target.value as OutputKind)}>
             <option value="text">text</option><option value="image">image</option><option value="spike">spike</option>
           </select>
         </label>
       </div>
-      <button type="submit" className="dc-primary focus-ring" disabled={busy || !question.trim()}>{busy ? 'Starting…' : 'Start exploring'}</button>
+      <button type="submit" className="dc-btn dc-btn-primary focus-ring" disabled={busy || !question.trim()}>{busy ? 'Starting…' : 'Start exploring'}</button>
       {error && <InlineErrorRetry message={error} onRetry={openedOnly ? onStarted : () => void start()} onDismiss={() => setError(null)} />}
     </form>
   );

@@ -1,21 +1,20 @@
 'use client';
 
 /**
- * The open decision: its question, the status's answer / proposal, then (with an exploration) its rounds newest
- * first, the live council runs, the direction bar and the ONE Submit; without one, the "Start exploring" form.
+ * The open decision under the top bar. With an exploration: the round switcher, any live council run as a thin strip,
+ * the shown round's gallery (the newest by default) and the feedback dock. Without one: "Start exploring".
  */
 import { useState } from 'react';
 import type { CouncilPreset } from '@/lib/council/types';
 import type { Exploration } from '@/lib/decision-studio/types';
 import type { StudioCouncilRunRow, SubmitAck } from './api';
 import { CouncilProgress } from './CouncilProgress';
-import { DirectionBar } from './DirectionBar';
+import { Dock } from './Dock';
 import { emptyDraft, type Draft } from './draft';
+import { Gallery } from './Gallery';
 import type { RosterRow } from './rosterModel';
-import { RoundView } from './RoundView';
+import { RoundBar } from './RoundBar';
 import { StartExploring } from './StartExploring';
-import { StateMark } from './StateMark';
-import { SubmitBar } from './SubmitBar';
 
 interface StageProps {
   gameId: string;
@@ -27,20 +26,9 @@ interface StageProps {
 
 export function Stage({ gameId, row, presets, councilRuns, onChanged }: StageProps) {
   const ex = row.exploration;
-  return (
-    <main className="dc-stage" aria-labelledby="dc-stage-title">
-      <header className="dc-stage-head">
-        <p className="dc-muted">{row.dimension}</p>
-        <h2 id="dc-stage-title">{ex?.question ?? row.question ?? row.label}</h2>
-        {row.decisionState && <StateMark state={row.decisionState} />}
-        {row.answer && <p className="dc-answer"><b>Answer:</b> {row.answer}</p>}
-        {!row.answer && row.proposal && <p className="dc-answer"><b>Proposed:</b> {row.proposal}</p>}
-      </header>
-      {ex
-        ? <ExplorationView key={ex.id} gameId={gameId} exploration={ex} presets={presets} councilRuns={councilRuns} onChanged={onChanged} />
-        : <StartExploring gameId={gameId} dimension={row.dimension} question={row.question} presets={presets} onStarted={onChanged} />}
-    </main>
-  );
+  return ex
+    ? <ExplorationView key={ex.id} gameId={gameId} exploration={ex} presets={presets} councilRuns={councilRuns} onChanged={onChanged} />
+    : <StartExploring gameId={gameId} dimension={row.dimension} question={row.question} presets={presets} onStarted={onChanged} />;
 }
 
 interface ExplorationViewProps {
@@ -54,7 +42,10 @@ interface ExplorationViewProps {
 export function ExplorationView({ gameId, exploration: ex, presets, councilRuns, onChanged }: ExplorationViewProps) {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [started, setStarted] = useState<{ runId: string; direction: string }[]>([]);
+  /** The round on screen; `null` follows the newest, so a round that lands while open shows up. */
+  const [shownId, setShownId] = useState<string | null>(null);
   const rounds = [...ex.rounds].sort((a, b) => b.n - a.n);
+  const shown = rounds.find((r) => r.id === shownId) ?? rounds[0];
   const live = [
     ...councilRuns.filter((r) => r.explorationId === ex.id && r.state === 'running').map((r) => ({ runId: r.runId, direction: r.direction })),
     ...started,
@@ -67,19 +58,21 @@ export function ExplorationView({ gameId, exploration: ex, presets, councilRuns,
   };
   const onRunFinished = (runId: string) => {
     setStarted((s) => s.filter((r) => r.runId !== runId));
+    setShownId(null);
     onChanged();
   };
 
   return (
-    <>
-      <p><StateMark state={ex.state === 'exploring' ? 'exploring' : ex.state} /> <span className="dc-muted">{ex.rounds.length} round{ex.rounds.length === 1 ? '' : 's'}</span></p>
-      {live.map((r) => <CouncilProgress key={r.runId} runId={r.runId} direction={r.direction} onFinished={() => onRunFinished(r.runId)} />)}
-      {rounds.length === 0 && live.length === 0 && <p className="dc-muted">No rounds yet. Ask for the first one below.</p>}
-      {rounds.map((round) => <RoundView key={round.id} gameId={gameId} exploration={ex} round={round} draft={draft} onDraft={setDraft} />)}
-      <section className="dc-dock" aria-label="Direction and submit">
-        <DirectionBar draft={draft} presets={presets} locked={ex.state !== 'exploring'} onDraft={setDraft} />
-        <SubmitBar gameId={gameId} exploration={ex} draft={draft} onSubmitted={onSubmitted} />
-      </section>
-    </>
+    <div className="dc-stage" data-exploration={ex.id}>
+      {shown && (
+        <RoundBar rounds={rounds} shown={shown} blind={shown.blind && ex.state !== 'picked'}
+          onShow={(id) => setShownId(id === rounds[0]?.id ? null : id)} />
+      )}
+      {shown
+        ? <Gallery key={shown.id} gameId={gameId} exploration={ex} round={shown} draft={draft} onDraft={setDraft} />
+        : <p className="dc-empty">{live.length ? 'The first round is being made.' : 'No rounds yet. Say what the first round should try, below.'}</p>}
+      <Dock gameId={gameId} exploration={ex} draft={draft} presets={presets} onDraft={setDraft} onSubmitted={onSubmitted}
+        strip={live.length > 0 && live.map((r) => <CouncilProgress key={r.runId} runId={r.runId} direction={r.direction} onFinished={() => onRunFinished(r.runId)} />)} />
+    </div>
   );
 }

@@ -1,22 +1,24 @@
 'use client';
 
 /**
- * The Decision Studio page (`/decide?g=<gameId>[&d=<dimension>]`): header (game picker, title, back to the Floor
- * Plan), the roster of decisions on the left, the open decision on the stage. The URL is the state: picking a game or
- * a decision pushes `g` / `d` (Next folds `history.pushState` into `useSearchParams`, so Back works).
- * Light Blueprint look from the lab tokens (`--lab-*`), scoped by `data-theme="blueprint"`.
+ * The Decision Studio page (`/decide?g=<gameId>[&d=<dimension>]`): one decision per screen, fitted to the window.
+ * The slim top bar (game, area › decision, state, "n of N" stepping, the jump menu), then the sheet: the question as
+ * the title, the round switcher, the newest round's variants as a gallery, and the feedback dock. With no `d`, the
+ * first explored decision opens. The URL is the state: `g` / `d` are pushed (Next folds `history.pushState` into
+ * `useSearchParams`, so Back works). Light Blueprint look from the lab tokens, in the Floor Plan hall's style.
  */
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
-import { decideUrls } from './api';
-import { buildRoster, newestRound } from './rosterModel';
-import { Roster } from './Roster';
+import { labFontVars } from '@/components/layout-lab/fonts';
+import { DecisionBar } from './DecisionBar';
+import { JumpMenu } from './JumpMenu';
+import { buildRoster, newestRound, stepRows } from './rosterModel';
 import { Stage } from './Stage';
 import { useGames, useStudio } from './useStudio';
 import './decide.css';
+import './decide-gallery.css';
 
 function pushParams(next: Record<string, string | null>) {
   const params = new URLSearchParams(window.location.search);
@@ -28,11 +30,12 @@ export function DecideApp() {
   const params = useSearchParams();
   const { games, error: gamesError } = useGames();
   const gameId = params.get('g') ?? games?.find((x) => !x.problem)?.id ?? null;
-  const dimension = params.get('d');
   const { read, presets, seen, reload, markSeen } = useStudio(gameId);
-  const game = games?.find((x) => x.id === gameId);
 
-  const rows = read.kind === 'ok' ? buildRoster(read.snap, read.studio.explorations, seen).flatMap((gr) => gr.rows) : [];
+  const groups = read.kind === 'ok' ? buildRoster(read.snap, read.studio.explorations, seen) : [];
+  const rows = groups.flatMap((gr) => gr.rows);
+  const steps = stepRows(groups);
+  const dimension = params.get('d') ?? steps[0]?.dimension ?? null;
   const row = dimension ? rows.find((r) => r.dimension === dimension) : undefined;
 
   // The open decision's rounds count as seen once on screen (also when the URL opened it, or a round landed while open).
@@ -40,36 +43,46 @@ export function DecideApp() {
   const openNewest = openEx ? newestRound(openEx) : 0;
   useEffect(() => { if (openEx) markSeen(openEx.id, openNewest); }, [openEx, openNewest, markSeen]);
 
-  const select = (d: string) => pushParams({ d });
+  const select = useCallback((d: string) => pushParams({ d }), []);
+  const question = openEx?.question ?? row?.question ?? row?.label;
 
   return (
-    <div className="dc-root" data-theme="blueprint" data-lab-root>
-      <header className="dc-header">
-        <label className="dc-field dc-game">
-          <span>Game</span>
-          <select value={gameId ?? ''} onChange={(e) => pushParams({ g: e.target.value, d: null })} disabled={!games}>
-            {!gameId && <option value="">Choose a game</option>}
-            {(games ?? []).map((x) => <option key={x.id} value={x.id}>{x.title}{x.builtIn ? '' : ' (registered)'}</option>)}
-          </select>
-        </label>
-        <h1>{game?.title ?? gameId ?? 'Decision Studio'} <span className="dc-muted">· Decision Studio</span></h1>
-        {gameId && <Link className="dc-link focus-ring" href={decideUrls.floorPlan(gameId)}>Back to the Floor Plan</Link>}
-      </header>
+    <div className={`dc-root ${labFontVars}`} data-theme="blueprint" data-lab-root>
+      <DecisionBar
+        games={games}
+        gameId={gameId}
+        onGame={(g) => pushParams({ g, d: null })}
+        areaLabel={row ? groups.find((gr) => gr.id === row.area)?.label : undefined}
+        row={row}
+        steps={steps}
+        onStep={select}
+        jump={read.kind === 'ok' && (
+          <JumpMenu snap={read.snap} explorations={read.studio.explorations} seen={seen} selected={dimension ?? undefined}
+            total={rows.length} onSelect={select} />
+        )}
+      />
       {gamesError && <InlineErrorRetry message={`Games list unavailable: ${gamesError}`} onRetry={() => window.location.reload()} />}
-      {!gameId && games && <p className="dc-muted dc-pad">No game is registered yet.</p>}
-      {gameId && read.kind === 'loading' && <LoadingRow label="Loading the decisions…" />}
-      {gameId && read.kind === 'error' && <div className="dc-pad"><InlineErrorRetry message={read.message} onRetry={reload} /></div>}
-      {gameId && read.kind === 'ok' && (
-        <div className="dc-body-grid">
-          <Roster snap={read.snap} explorations={read.studio.explorations} seen={seen} selected={dimension ?? undefined} onSelect={select} />
-          <div className="dc-stage-wrap">
-            {read.statusError && <InlineErrorRetry message={`Project status unavailable: ${read.statusError}`} onRetry={reload} dense />}
-            {row
-              ? <Stage key={`${gameId}:${row.dimension}`} gameId={gameId} row={row} presets={presets} councilRuns={read.studio.councilRuns} onChanged={reload} />
-              : <p className="dc-muted dc-pad">{dimension ? `No decision ${dimension} in this game.` : 'Choose a decision on the left.'}</p>}
-          </div>
-        </div>
-      )}
+      <main className="dc-sheet" aria-labelledby={question ? 'dc-question' : undefined}>
+        {!gameId && games && <p className="dc-empty">No game is registered yet.</p>}
+        {gameId && read.kind === 'loading' && <div className="dc-empty"><LoadingRow label="Loading the decisions…" /></div>}
+        {gameId && read.kind === 'error' && <div className="dc-empty"><InlineErrorRetry message={read.message} onRetry={reload} /></div>}
+        {read.kind === 'ok' && read.statusError && <InlineErrorRetry message={`Project status unavailable: ${read.statusError}`} onRetry={reload} dense />}
+        {gameId && read.kind === 'ok' && (row ? (
+          <>
+            <div className="dc-head">
+              <h1 id="dc-question" className="dc-question">{question}</h1>
+              {(row.answer || row.proposal) && (
+                <p className="dc-answer" title={row.answer ?? row.proposal}>
+                  <b>{row.answer ? 'Answer now' : 'Drafted answer'}</b> {row.answer ?? row.proposal}
+                </p>
+              )}
+            </div>
+            <Stage key={`${gameId}:${row.dimension}`} gameId={gameId} row={row} presets={presets} councilRuns={read.studio.councilRuns} onChanged={reload} />
+          </>
+        ) : (
+          <p className="dc-empty">{dimension ? `This game has no decision ${dimension}.` : 'No decision is being explored yet. Open one from All decisions.'}</p>
+        ))}
+      </main>
     </div>
   );
 }

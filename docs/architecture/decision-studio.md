@@ -61,10 +61,14 @@ Design record: Obsidian `Spark/ideas/decision-studio.md`.
 
 ## The page (`src/app/decide`, `src/components/decide/`)
 
-A standalone client page, not in the lab LRU, on the Blueprint tokens (`data-theme="blueprint"`).
-The URL is the state (`g`, `d`). Left: the decisions by area with state marks (exploring, picked,
-open, proposed, confirmed, locked; glyph + word). Centre: the open decision's rounds newest first,
-variants side by side (text, zoomable images, live spike frames), Pick / Keep / Drop / note, a
-direction dock (next round by "my agent" or a council preset, kind) and an override field, and ONE
-Submit per exploration. Council progress is polled. Unseen rounds are tracked per browser
-(localStorage `pof.decide.seen.<g>`).
+A standalone client page, not in the lab LRU, in the Floor Plan hall's style (the hall's tokens
+mirrored as `--fp-*` on `.dc-root`), redesigned after the owner rejected v1 (2026-12-18). It shows
+**one decision per screen** and fits the viewport with no page scroll from 1366x768 up. A slim top
+bar holds the game, area > decision breadcrumb, state marks (glyph + word, the Floor Plan's
+`MarkGlyph`), an "All decisions" popover and n-of-N stepping (Previous/Next, arrow keys). The
+round's variants are the page: a gallery of large tiles (text, images, spike pages drawn at
+560x720 and CSS-scaled to fit), each with Pick / Keep / Drop / note / Focus (fullscreen in the
+shared modal), and a round switcher for older rounds. One dock row holds the next-round direction
+(my agent or a council preset, kind), "my own answer" and ONE Submit that says what it will send.
+Council progress is a strip of per-seat chips. The URL is the state (`g`, `d`); unseen rounds are
+tracked per browser (localStorage `pof.decide.seen.<g>`).

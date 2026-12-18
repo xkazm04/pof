@@ -95,3 +95,13 @@ export function rowState(r: RosterRow): { key: string; word: string } {
   if (r.exploration?.state === 'parked') return { key: 'parked', word: 'parked' };
   return { key: r.decisionState ?? 'open', word: r.decisionState ?? 'open' };
 }
+
+/**
+ * The decisions the page steps through ("n of N", prev / next, arrow keys): the ones with an exploration, the open
+ * explorations first, each part in the roster's order (unseen rounds already float up there).
+ */
+export function stepRows(groups: RosterGroup[]): RosterRow[] {
+  const rows = groups.flatMap((gr) => gr.rows).filter((r) => !!r.exploration);
+  const open = (r: RosterRow) => (r.exploration?.state === 'exploring' ? 0 : 1);
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => open(a.r) - open(b.r) || a.i - b.i).map((x) => x.r);
+}

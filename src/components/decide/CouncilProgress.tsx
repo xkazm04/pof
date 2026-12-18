@@ -1,18 +1,17 @@
 'use client';
 
 /**
- * A live council run: polls `GET /api/council/runs/<id>` every `UI_TIMEOUTS.pollInterval` until it finishes, showing
- * each seat's state (blind runs show labels only). When it ends, `onFinished` re-reads the studio, whose read lands
- * the finished run as a round.
+ * A live council run as one thin strip: the run's state and direction, then one chip per seat (its variant letter,
+ * the seat while not blind, and its state as glyph + word). Polls `GET /api/council/runs/<id>` every
+ * `UI_TIMEOUTS.pollInterval` until it finishes; `onFinished` then re-reads the studio, which lands the run as a round.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { CouncilRun } from '@/lib/council/types';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { getRun } from './api';
-import { StateMark } from './StateMark';
 
 const DONE = new Set(['done', 'failed', 'cancelled']);
-const TONE: Record<string, string> = { pending: 'open', running: 'exploring', done: 'confirmed', failed: 'blocked' };
+const GLYPH: Record<string, string> = { pending: '○', running: '◐', done: '✓', failed: '✕', cancelled: '–' };
 
 export function CouncilProgress({ runId, direction, onFinished }: { runId: string; direction: string; onFinished: () => void }) {
   const [run, setRun] = useState<CouncilRun | null>(null);
@@ -35,20 +34,19 @@ export function CouncilProgress({ runId, direction, onFinished }: { runId: strin
   }, [runId]);
 
   const seat = (seatId: string) => run?.seats.find((s) => s.id === seatId)?.label;
+  const state = run?.state ?? 'starting';
   return (
-    <div className="dc-progress" role="status" aria-live="polite" data-run={runId}>
-      <p>
-        <StateMark state={run ? (TONE[run.state] ?? 'open') : 'open'} word={`council ${run?.state ?? 'starting'}`} />{' '}
-        <span className="dc-muted">{direction}</span>
-      </p>
-      {error && <p className="dc-error-text">Progress unavailable: {error} (retrying)</p>}
+    <div className="dc-council" role="status" aria-live="polite" data-run={runId}>
+      <span className="dc-council-head"><span className="dc-spin" aria-hidden="true" />Council {state}</span>
+      <span className="dc-council-dir" title={direction}>{direction}</span>
+      {error && <span className="dc-error-text">Progress unavailable ({error}); retrying</span>}
       {run && (
-        <ul className="dc-seats">
+        <ul className="dc-chips">
           {run.outputs.map((o) => (
-            <li key={o.id}>
-              <span className="dc-variant-label">{o.label}</span> {seat(o.seatId) ?? (run.blind ? 'blind seat' : o.seatId)}{' '}
-              <StateMark state={TONE[o.state] ?? 'open'} word={o.state} />
-              {o.error && <span className="dc-error-text"> {o.error}</span>}
+            <li key={o.id} className="dc-chip" data-state={o.state} title={o.error}>
+              <b>{o.label}</b>
+              {!run.blind && <span>{seat(o.seatId) ?? o.seatId}</span>}
+              <span aria-hidden="true">{GLYPH[o.state] ?? '○'}</span> {o.state}
             </li>
           ))}
         </ul>

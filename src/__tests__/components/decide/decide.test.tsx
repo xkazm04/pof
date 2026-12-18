@@ -1,18 +1,37 @@
 /**
- * The Decision Studio page's components (`src/components/decide/`): the roster groups decisions by area and marks the
- * explored ones; a blind round hides who made each variant; one pick per exploration; ONE gated StudioSubmit carries
- * verdicts + pick; a spike is framed with scripts only.
+ * The Decision Studio page (`src/components/decide/`): one decision per screen with "n of N" stepping (buttons and
+ * arrow keys) through the explored decisions; the jump menu's roster groups decisions by area; a blind round hides
+ * who made each variant; one pick per decision; ONE gated StudioSubmit carries verdicts + pick and says what it will
+ * send; a spike is framed with scripts only.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { StatusSnapshot } from '@pof-std/contracts';
 import type { Exploration, Round, Variant } from '@/lib/decision-studio/types';
 import { Roster } from '@/components/decide/Roster';
-import { RoundView } from '@/components/decide/RoundView';
+import { Gallery } from '@/components/decide/Gallery';
 import { ExplorationView } from '@/components/decide/Stage';
-import { emptyDraft } from '@/components/decide/draft';
+import { DecideApp } from '@/components/decide/DecideApp';
+import { draftSummary, emptyDraft } from '@/components/decide/draft';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+vi.mock('@/components/layout-lab/fonts', () => ({ labFontVars: '' }));
+// Next folds history.pushState into useSearchParams; the test twin re-reads the URL on a `test-nav` event.
+vi.mock('next/navigation', async () => {
+  const React = await import('react');
+  return {
+    useSearchParams: () => {
+      const [, force] = React.useReducer((x: number) => x + 1, 0);
+      React.useEffect(() => {
+        const f = () => force();
+        window.addEventListener('test-nav', f);
+        return () => window.removeEventListener('test-nav', f);
+      }, []);
+      return new URLSearchParams(window.location.search);
+    },
+  };
+});
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const variant = (id: string, label: string, over: Partial<Variant> = {}): Variant => ({
   id, roundId: 'r1', label, kind: 'text', summary: `Answer ${label}`, verdict: 'none', ...over,
@@ -28,9 +47,7 @@ const exploration = (over: Partial<Exploration> = {}): Exploration => ({
 });
 
 const snap = {
-  areas: [
-    { id: 'vision', label: 'Vision' }, { id: 'look', label: 'Look' },
-  ],
+  areas: [{ id: 'vision', label: 'Vision' }, { id: 'look', label: 'Look' }],
   dimensions: {
     'vision.pitch': { area: 'vision', label: 'Pitch', question: 'What is it?', who: 'ask', state: 'confirmed', answer: 'A siege game' },
     'look.animation': { area: 'look', label: 'Animation', question: 'How does it move?', who: 'propose', state: 'proposed' },
@@ -38,64 +55,109 @@ const snap = {
   },
 } as unknown as StatusSnapshot;
 
-describe('Roster', () => {
+const pressed = (c: HTMLElement, action: string) =>
+  [...c.querySelectorAll(`[data-action="${action}"]`)].map((b) => b.getAttribute('aria-pressed'));
+
+describe('Roster (the jump menu)', () => {
   it('groups decisions by area and marks the explored one', () => {
     const { container } = render(<Roster snap={snap} explorations={[exploration()]} seen={{}} onSelect={() => {}} />);
-    const areas = [...container.querySelectorAll('[data-area]')].map((s) => s.getAttribute('data-area'));
-    // The look area holds an unseen round, so it floats above vision.
-    expect(areas).toEqual(['look', 'vision']);
-    const look = container.querySelector('[data-area="look"]') as HTMLElement;
-    const lookRows = [...look.querySelectorAll('button[data-dimension]')].map((b) => b.getAttribute('data-dimension'));
-    expect(lookRows).toEqual(['look.animation', 'look.palette']);
-    const anim = look.querySelector('[data-dimension="look.animation"]') as HTMLElement;
+    expect([...container.querySelectorAll('[data-area]')].map((s) => s.getAttribute('data-area'))).toEqual(['look', 'vision']);
+    const anim = container.querySelector('[data-dimension="look.animation"]') as HTMLElement;
     expect(anim.getAttribute('data-exploring')).toBe('true');
     expect(anim.querySelector('[data-state="exploring"]')?.textContent).toContain('new round');
     expect(container.querySelector('[data-dimension="look.palette"] [data-state="open"]')).not.toBeNull();
-    expect(container.querySelector('[data-dimension="vision.pitch"] [data-state="confirmed"]')?.textContent).toContain('confirmed');
-  });
-
-  it('filters to explored decisions only', () => {
-    const { container, getByLabelText } = render(<Roster snap={snap} explorations={[exploration()]} seen={{ x1: 1 }} onSelect={() => {}} />);
-    fireEvent.click(getByLabelText('Exploring only'));
-    expect([...container.querySelectorAll('button[data-dimension]')].map((b) => b.getAttribute('data-dimension'))).toEqual(['look.animation']);
   });
 });
 
-describe('RoundView', () => {
-  it('hides the source of a blind round until the pick, and shows it otherwise', () => {
-    const blind = render(<RoundView gameId="castra-clausa" exploration={exploration()} round={round({ blind: true })} draft={emptyDraft()} onDraft={() => {}} />);
-    expect(blind.container.querySelector('[data-testid="blind-badge"]')).not.toBeNull();
-    expect(blind.container.querySelectorAll('[data-testid="variant-source"]').length).toBe(0);
-    expect(blind.container.textContent).not.toContain('claude-fable-5-2');
-    cleanup();
-    const open = render(<RoundView gameId="castra-clausa" exploration={exploration()} round={round()} draft={emptyDraft()} onDraft={() => {}} />);
-    expect(open.container.querySelector('[data-testid="blind-badge"]')).toBeNull();
-    expect(open.container.querySelectorAll('[data-testid="variant-source"]').length).toBe(2);
+describe('DecideApp: one decision per screen, stepped', () => {
+  const studio = {
+    format: 'pof.studio/1', gameId: 'castra-clausa', requests: [], councilRuns: [],
+    explorations: [exploration(), exploration({ id: 'x2', dimension: 'vision.pitch', question: 'What is it?', state: 'picked', rounds: [] })],
+  };
+  const body = (data: unknown) => new Response(JSON.stringify({ success: true, data }));
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/decide?g=castra-clausa');
+    const push = window.history.pushState.bind(window.history);
+    vi.spyOn(window.history, 'pushState').mockImplementation((...a) => { push(...a); window.dispatchEvent(new Event('test-nav')); });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/api/games') return body({ games: [{ id: 'castra-clausa', title: 'Castra Clausa', builtIn: false }] });
+      if (url.endsWith('/status')) return body(snap);
+      if (url.endsWith('/studio')) return body(studio);
+      if (url === '/api/council/presets') return body({ presets: [] });
+      return new Response('{}', { status: 404 });
+    }));
   });
 
-  it('frames a spike with scripts only, never same-origin', () => {
+  it('opens the first explored decision alone, then steps with Next, Previous and the arrow keys', async () => {
+    const { container, findByText, getByLabelText } = await act(async () => render(<DecideApp />));
+    await findByText('How does it move?');
+    expect(container.querySelectorAll('h1.dc-question').length).toBe(1);
+    expect(container.querySelectorAll('[data-exploration]').length).toBe(1);
+    expect(container.querySelector('[data-testid="dc-step-count"]')?.textContent).toBe('1 of 2');
+
+    await act(async () => { fireEvent.click(getByLabelText('Next decision')); });
+    expect(window.location.search).toContain('d=vision.pitch');
+    expect(container.querySelector('h1.dc-question')?.textContent).toBe('What is it?');
+    expect(container.querySelector('[data-testid="dc-step-count"]')?.textContent).toBe('2 of 2');
+    expect((getByLabelText('Next decision') as HTMLButtonElement).disabled).toBe(true);
+
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'ArrowLeft' }); });
+    expect(window.location.search).toContain('d=look.animation');
+    expect(container.querySelector('h1.dc-question')?.textContent).toBe('How does it move?');
+
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
+    expect(window.location.search).toContain('d=vision.pitch');
+  });
+
+  it('does not step while typing in the dock', async () => {
+    const { findByText, getByLabelText } = await act(async () => render(<DecideApp />));
+    await findByText('How does it move?');
+    fireEvent.keyDown(getByLabelText('What should the next round try'), { key: 'ArrowRight' });
+    expect(window.location.search).not.toContain('d=vision.pitch');
+  });
+});
+
+describe('Gallery', () => {
+  it('hides the source of a blind round until the pick, and shows it otherwise', () => {
+    const blind = render(<Gallery gameId="castra-clausa" exploration={exploration()} round={round({ blind: true })} draft={emptyDraft()} onDraft={() => {}} />);
+    expect(blind.container.querySelectorAll('[data-testid="variant-source"]').length).toBe(0);
+    expect(blind.container.textContent).not.toContain('fable-5-2');
+    cleanup();
+    const open = render(<Gallery gameId="castra-clausa" exploration={exploration()} round={round()} draft={emptyDraft()} onDraft={() => {}} />);
+    expect(open.container.querySelectorAll('[data-testid="variant-source"]').length).toBe(2);
+    expect(open.container.querySelectorAll('article.dc-tile').length).toBe(2);
+  });
+
+  it('frames a spike with scripts only, never same-origin, at its natural size', () => {
     const r = round({ variants: [variant('vS', 'A', { kind: 'spike', files: ['A/index.html'] })] });
-    const { container } = render(<RoundView gameId="castra-clausa" exploration={exploration({ rounds: [r] })} round={r} draft={emptyDraft()} onDraft={() => {}} />);
+    const { container } = render(<Gallery gameId="castra-clausa" exploration={exploration({ rounds: [r] })} round={r} draft={emptyDraft()} onDraft={() => {}} />);
     const frame = container.querySelector('iframe') as HTMLIFrameElement;
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
-    expect(frame.getAttribute('sandbox')).not.toContain('allow-same-origin');
     expect(frame.getAttribute('src')).toBe('/api/games/castra-clausa/studio/file/x1/r1/A/index.html');
+    expect([frame.getAttribute('width'), frame.getAttribute('height')]).toEqual(['560', '720']);
   });
 });
 
 describe('ExplorationView', () => {
-  const radios = (c: HTMLElement) => [...c.querySelectorAll('input[type="radio"]')] as HTMLInputElement[];
-
-  it('picking one variant un-picks the other', () => {
+  it('shows the blind mark on a blind round', () => {
     vi.stubGlobal('fetch', vi.fn());
-    const { container } = render(<ExplorationView gameId="castra-clausa" exploration={exploration()} presets={[]} councilRuns={[]} onChanged={() => {}} />);
-    fireEvent.click(radios(container)[0]);
-    expect(radios(container).map((r) => r.checked)).toEqual([true, false]);
-    fireEvent.click(radios(container)[1]);
-    expect(radios(container).map((r) => r.checked)).toEqual([false, true]);
+    const { container } = render(<ExplorationView gameId="castra-clausa" exploration={exploration({ rounds: [round({ blind: true })] })} presets={[]} councilRuns={[]} onChanged={() => {}} />);
+    expect(container.querySelector('[data-testid="blind-badge"]')).not.toBeNull();
   });
 
-  it('sends ONE StudioSubmit with verdicts + pick and the page token', async () => {
+  it('picking one variant un-picks the other; pressing the picked one clears it', () => {
+    vi.stubGlobal('fetch', vi.fn());
+    const { container } = render(<ExplorationView gameId="castra-clausa" exploration={exploration()} presets={[]} councilRuns={[]} onChanged={() => {}} />);
+    const pick = (i: number) => fireEvent.click(container.querySelectorAll('[data-action="pick"]')[i]);
+    pick(0);
+    expect(pressed(container, 'pick')).toEqual(['true', 'false']);
+    pick(1);
+    expect(pressed(container, 'pick')).toEqual(['false', 'true']);
+    pick(1);
+    expect(pressed(container, 'pick')).toEqual(['false', 'false']);
+  });
+
+  it('sends ONE StudioSubmit with verdicts + pick and the page token, saying first what it sends', async () => {
     const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) => {
       if (url.endsWith('/status/gate')) return new Response(JSON.stringify({ success: true, data: { token: 'tok-1', expiresAt: Date.now() + 60_000 } }));
       return new Response(JSON.stringify({ success: true, data: { exploration: exploration({ state: 'picked' }), inboxId: 'in-1' } }));
@@ -105,22 +167,18 @@ describe('ExplorationView', () => {
     const { container, getByText } = render(<ExplorationView gameId="castra-clausa" exploration={exploration()} presets={[]} councilRuns={[]} onChanged={onChanged} />);
     const submit = getByText('Submit') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
-    const keepA = container.querySelector('[data-variant="vA"] button[aria-pressed]') as HTMLButtonElement;
-    fireEvent.click(keepA);
-    expect(keepA.getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(radios(container)[1]);
+    fireEvent.click(container.querySelector('[data-variant="vA"] [data-action="keep"]') as HTMLButtonElement);
+    fireEvent.click(container.querySelector('[data-variant="vB"] [data-action="pick"]') as HTMLButtonElement);
+    expect(container.querySelector('.dc-send-what')?.textContent).toBe('Pick B · keep A');
     expect(submit.disabled).toBe(false);
     await act(async () => { fireEvent.click(submit); });
 
-    const posts = fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST');
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
     expect(posts.length).toBe(1);
-    const [url, init] = posts[0] as [string, RequestInit | undefined];
-    if (!init) throw new Error('the submit POST carried no init');
+    const [url, init] = posts[0] as [string, RequestInit];
     expect(url).toBe('/api/games/castra-clausa/studio/submit');
     expect((init.headers as Record<string, string>)['x-poof-gate']).toBe('tok-1');
-    expect(JSON.parse(String(init.body))).toEqual({
-      explorationId: 'x1', verdicts: [{ variantId: 'vA', verdict: 'keep' }], pickVariantId: 'vB',
-    });
+    expect(JSON.parse(String(init.body))).toEqual({ explorationId: 'x1', verdicts: [{ variantId: 'vA', verdict: 'keep' }], pickVariantId: 'vB' });
     expect(onChanged).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain('Floor Plan updated');
   });
@@ -128,9 +186,18 @@ describe('ExplorationView', () => {
   it('refuses to send a pick together with another round', () => {
     vi.stubGlobal('fetch', vi.fn());
     const { container, getByText, getByLabelText } = render(<ExplorationView gameId="castra-clausa" exploration={exploration()} presets={[]} councilRuns={[]} onChanged={() => {}} />);
-    fireEvent.click(radios(container)[0]);
+    fireEvent.click(container.querySelectorAll('[data-action="pick"]')[0]);
     fireEvent.change(getByLabelText('What should the next round try'), { target: { value: 'darker' } });
     expect((getByText('Submit') as HTMLButtonElement).disabled).toBe(true);
     expect(container.textContent).toContain('at a time');
+  });
+});
+
+describe('draftSummary', () => {
+  it('names the pick, verdicts, notes and who makes the next round', () => {
+    const ex = exploration();
+    expect(draftSummary(ex, emptyDraft())).toBeNull();
+    expect(draftSummary(ex, { ...emptyDraft(), verdicts: { vA: 'drop' }, notes: { vA: 'too stiff', vB: 'nice' } })).toBe('Drop A · 2 notes');
+    expect(draftSummary(ex, { ...emptyDraft(), direction: 'darker', preset: 'p1' }, () => 'Fable + Astra')).toBe('Next round by Fable + Astra');
   });
 });

@@ -70,3 +70,38 @@ export function buildSubmit(ex: Exploration, d: Draft): StudioSubmit | null {
     ...(direction ? { more: { direction, ...(d.preset ? { preset: d.preset, kind: d.kind } : {}) } } : {}),
   };
 }
+
+/** A variant's name on the page: its label, plus its round when it is not in the newest round (`A (round 1)`). */
+export function variantName(ex: Exploration, variantId: string): string {
+  const newest = ex.rounds.reduce((m, r) => Math.max(m, r.n), 0);
+  for (const r of ex.rounds) {
+    const v = r.variants.find((x) => x.id === variantId);
+    if (v) return r.n === newest ? v.label : `${v.label} (round ${r.n})`;
+  }
+  return variantId;
+}
+
+/** What Submit will send, in words: "Pick B · keep A · drop C · 1 note", or `null` when nothing changed. */
+export function draftSummary(ex: Exploration, d: Draft, presetLabel?: (id: string) => string | undefined): string | null {
+  const body = buildSubmit(ex, d);
+  if (!body) return null;
+  const parts: string[] = [];
+  if (body.pickVariantId) parts.push(`Pick ${variantName(ex, body.pickVariantId)}`);
+  if (body.override) parts.push('my own answer');
+  const byVerdict = (k: VariantVerdict) => body.verdicts.filter((v) => v.verdict === k && verdictChanged(ex, v.variantId, k)).map((v) => variantName(ex, v.variantId));
+  const keep = byVerdict('keep');
+  const drop = byVerdict('drop');
+  const clear = byVerdict('none');
+  if (keep.length) parts.push(`keep ${keep.join(', ')}`);
+  if (drop.length) parts.push(`drop ${drop.join(', ')}`);
+  if (clear.length) parts.push(`clear ${clear.join(', ')}`);
+  const notes = body.verdicts.filter((v) => v.note !== undefined).length;
+  if (notes) parts.push(`${notes} note${notes === 1 ? '' : 's'}`);
+  if (body.more) parts.push(`next round by ${body.more.preset ? (presetLabel?.(body.more.preset) ?? 'the council') : 'my agent'}`);
+  const text = parts.join(' · ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function verdictChanged(ex: Exploration, variantId: string, verdict: VariantVerdict): boolean {
+  return allVariants(ex).find((v) => v.id === variantId)?.verdict !== verdict;
+}
