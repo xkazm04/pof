@@ -326,8 +326,22 @@ export const ViewBlockSchema = z.discriminatedUnion('type', [
    */
   z.strictObject({
     type: z.literal('progress'), title: Title, unit: Short(20), label: Short(80).optional(),
+    /** The word for the solid part when it is not "built": "recorded", "accepted", "playtested". */
+    verb: Short(20).optional(),
     built: z.number().nonnegative(), designed: z.number().nonnegative().optional(),
     estimate: z.number().positive(), estimateMax: z.number().positive().optional(), firm: z.boolean().optional(),
+    /**
+     * The same scope split into its parts (acts, worlds, chapters), in play order: each part's own built / designed /
+     * estimate in the block's unit. Poof draws one track with a segment per part sized by its estimate, so the owner
+     * sees WHERE the built and designed share sits; the hall lists the parts as rows.
+     */
+    parts: z.array(z.strictObject({
+      label: Short(40), built: z.number().nonnegative(), designed: z.number().nonnegative().optional(), estimate: z.number().positive(),
+    }).refine((p) => p.designed === undefined || p.built <= p.designed, { message: 'built must not exceed designed', path: ['built'] }))
+      .min(1).max(12).optional(),
+    /** The estimate as the previous write stated it, and the day of that write: Poof shows the scope's drift ("was ~240"). */
+    was: z.number().positive().optional(),
+    wasOn: DateOnly.optional(),
   }).refine((b) => b.designed === undefined || b.built <= b.designed, { message: 'built must not exceed designed (designed includes built)', path: ['built'] })
     .refine((b) => b.estimateMax === undefined || b.estimateMax >= b.estimate, { message: 'estimateMax must be at least estimate', path: ['estimateMax'] }),
   /**
@@ -336,11 +350,39 @@ export const ViewBlockSchema = z.discriminatedUnion('type', [
    */
   z.strictObject({
     type: z.literal('tally'), title: Title, unit: Short(20).optional(),
+    /** The word for `built` when it is not "built": "playtested", "recorded". */
+    verb: Short(20).optional(),
     items: z.array(z.strictObject({
       label: Short(40), designed: z.number().int().nonnegative(), built: z.number().int().nonnegative(),
       state: ViewItemStateSchema.optional(), note: Short(120).optional(),
-      entries: z.array(z.strictObject({ label: Short(60), state: ViewItemStateSchema.optional() })).min(1).max(12).optional(),
-    }).refine((i) => i.built <= i.designed, { message: 'built must not exceed designed', path: ['built'] })).min(1).max(16),
+      /** How many the group is expected to hold in the end (designed or not yet): "5 designed of ~9". */
+      estimate: z.number().int().positive().optional(),
+      entries: z.array(z.strictObject({
+        label: Short(60), state: ViewItemStateSchema.optional(),
+        /** One line of detail the hall shows beside the entry: "4 beats · ~6 min · playtested 2 Aug". */
+        note: Short(120).optional(),
+      })).min(1).max(16).optional(),
+    }).refine((i) => i.built <= i.designed, { message: 'built must not exceed designed', path: ['built'] })).min(1).max(24),
+  }),
+  /**
+   * A measured value over time, newest last: frame time, test count, provenance coverage, playtest minutes. `better`
+   * says which way is good; `target` is the budget line. Poof computes the newest value, its age, its distance to the
+   * target and its direction over the series, so the agent writes the points and never a verdict.
+   */
+  z.strictObject({
+    type: z.literal('trend'), title: Title, unit: Short(20), label: Short(80).optional(),
+    better: z.enum(['up', 'down']), target: z.number().optional(),
+    points: z.array(z.strictObject({ at: DateOnly, value: z.number(), fail: z.boolean().optional() })).min(2).max(90),
+  }),
+  /**
+   * What the agent needs from the owner to estimate or fill this room, each with what the answer unlocks; `dimension`
+   * links the decision the answer lands on (the hall answers it in place). Never drawn in a room at rest.
+   */
+  z.strictObject({
+    type: z.literal('asks'), title: Title,
+    items: z.array(z.strictObject({
+      question: Short(160), unlocks: Short(120), dimension: z.string().min(1).max(80).optional(),
+    })).min(1).max(6),
   }),
 ]);
 export type ViewBlock = z.infer<typeof ViewBlockSchema>;
