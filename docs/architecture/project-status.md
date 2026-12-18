@@ -257,14 +257,25 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
   `meta.milestones`; no game title, the app's top bar names the game; engine, phase, genre and pitch are its hover
   text). The drawn plan also drops the Cockpit's title + "where it stands" strip: `FloorPlan`'s `intro` prop heads only
   its loading, no-status and error states, so the plan takes the height. Nothing open: **What needs you** in two columns:
-  the top move (the first blocker that needs a human, else rank 1, else the dominant question) as the headline with one
+  the headline is the owner's own move (the first blocker that needs a human, else the dominant question) with one
   line of cause and its actions (what each choice leads to is the button's hover text and described-by line; the
-  long detail opens behind **Details**), then the drafts to review and **Since your last visit** (history newer than
-  the browser's `poof.floorplan.lastVisit.<gameId>`, grouped by kind); beside it the two lanes "Your move" and "Claude
-  Code's move". A room open: its problems, its full view (`openBlocksOf`: the room blocks the hall does not already
-  draw in a fuller form, a block of the same kind, then the `hall` blocks), its decisions as chips, and **Review**,
-  which steps through the room's drafts in the decision sheet. A decision open: its own `hall` view under a compact
-  decision strip, else the decision sheet. Escape steps back one level.
+  long detail opens behind **Details**); when the owner has no move it says **Nothing needs you right now** (Claude
+  Code's problems are never presented as theirs) and leads with the drafts. Under it the drafts as a list with quick
+  **Confirm / Change** per row (`hall/DraftList` + `hall/QuickDecide`, a draft cut at a word boundary with "Show
+  all"), then **Since your last visit** (history newer than the browser's `poof.floorplan.lastVisit.<gameId>`, grouped
+  by kind); beside it the two lanes "Your move" (each choice a button) and "Claude Code's move" (a row whose decision
+  is still a draft carries a quiet Confirm draft / Change). A quick button posts the same body as the decision sheet's
+  control (`useActionRunner` → `act`), so it lands in the inbox the same way; a row whose click is pending says
+  "Waits for Claude Code". Anything open has a slim breadcrumb and two columns that each scroll inside the hall (one
+  column on a narrow hall). A room open: its full view at hall size (`openBlocksOf`: the room blocks the hall does
+  not already draw in a fuller form, a block of the same kind, then the `hall` blocks; long checklist groups fold)
+  beside a side column of what the owner can settle there: its open and asked decisions as questions answered in place
+  (or "Decide for me"; an answer is how the owner tells the agent what to fill in), its problems, its drafts with the
+  quick buttons, and every decision as a chip; **Review** steps through the room's drafts. A decision open: its own
+  `hall` view under a compact decision strip (its problems beside it), else the decision sheet (the decision, its
+  draft and options on the left; where it came from, its problems and its history, folded, on the right). Review is
+  one draft at a time with the queue beside it; Enter confirms and steps on, arrows step, Escape closes. Escape steps
+  back one level everywhere.
 - **For the agent:** the guide's views section says a room draws ONE block at rest (write it as one visual block) and
   the detail belongs in the hall. `VIEW_ROOM_MAX` stays 3, so views written before stay valid.
 - Every click still posts to `/status/actions` with the page's gate token, and lands in the inbox as before.
