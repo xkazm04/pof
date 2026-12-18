@@ -64,13 +64,16 @@ export function buildSubmit(ex: Exploration, d: Draft): StudioSubmit | null {
   };
 }
 
-/** The one-line confirmation after a submit: "Saved: Animation -> B", "... -> note sent to your agent", "... -> verdicts saved". */
+/**
+ * The one-line confirmation after a submit, saying what was sent and where: "Answer written to the Floor Plan:
+ * Animation -> B", "Note sent to your agent: Animation", "Keep / drop saved: Animation (not sent to your agent)".
+ */
 export function savedText(ex: Exploration, body: StudioSubmit, decisionLabel: string): string {
-  const what = body.pickVariantId ? variantName(ex, body.pickVariantId)
-    : body.override ? 'your own answer'
-      : body.more ? 'next round asked'
-        : body.note ? (ex.state === 'exploring' ? 'note sent to your agent' : 'note saved') : 'verdicts saved';
-  return `Saved: ${decisionLabel} -> ${what}`;
+  if (body.pickVariantId) return `Answer written to the Floor Plan: ${decisionLabel} -> ${variantName(ex, body.pickVariantId)}`;
+  if (body.override) return `Answer written to the Floor Plan: ${decisionLabel} -> your own answer`;
+  if (body.more) return body.more.preset ? `Council started on the next round: ${decisionLabel}` : `Next round asked of your agent: ${decisionLabel}`;
+  if (body.note) return ex.state === 'exploring' ? `Note sent to your agent: ${decisionLabel}` : `Note saved: ${decisionLabel} (not sent to your agent)`;
+  return `Keep / drop saved: ${decisionLabel} (not sent to your agent)`;
 }
 
 /** A variant's name on the page: its label, plus its round when it is not in the newest round (`A (round 1)`). */

@@ -74,7 +74,8 @@ describe('Roster (the jump menu)', () => {
 describe('DecideApp: one decision per screen, stepped', () => {
   const studio = {
     format: 'pof.studio/1', gameId: 'castra-clausa', requests: [], councilRuns: [],
-    explorations: [exploration(), exploration({ id: 'x2', dimension: 'vision.pitch', question: 'What is it?', state: 'picked', rounds: [] })],
+    // Both wait on the owner (an answered decision is reached from the popover, not by stepping).
+    explorations: [exploration(), exploration({ id: 'x2', dimension: 'look.palette', question: 'Which colours?', rounds: [round({ id: 'r2', explorationId: 'x2' })] })],
   };
   const body = (data: unknown) => new Response(JSON.stringify({ success: true, data }));
   beforeEach(() => {
@@ -99,8 +100,8 @@ describe('DecideApp: one decision per screen, stepped', () => {
     expect(container.querySelector('[data-testid="dc-step-count"]')?.textContent).toBe('1 of 2');
 
     await act(async () => { fireEvent.click(getByLabelText('Next decision')); });
-    expect(window.location.search).toContain('d=vision.pitch');
-    expect(container.querySelector('h1.dc-question')?.textContent).toBe('What is it?');
+    expect(window.location.search).toContain('d=look.palette');
+    expect(container.querySelector('h1.dc-question')?.textContent).toBe('Which colours?');
     expect(container.querySelector('[data-testid="dc-step-count"]')?.textContent).toBe('2 of 2');
     expect((getByLabelText('Next decision') as HTMLButtonElement).disabled).toBe(true);
 
@@ -109,14 +110,14 @@ describe('DecideApp: one decision per screen, stepped', () => {
     expect(container.querySelector('h1.dc-question')?.textContent).toBe('How does it move?');
 
     await act(async () => { fireEvent.keyDown(document.body, { key: 'ArrowRight' }); });
-    expect(window.location.search).toContain('d=vision.pitch');
+    expect(window.location.search).toContain('d=look.palette');
   });
 
   it('does not step while typing in the dock', async () => {
     const { findByText, getByLabelText } = await act(async () => render(<DecideApp />));
     await findByText('How does it move?');
     fireEvent.keyDown(getByLabelText(NOTE_LABEL), { key: 'ArrowRight' });
-    expect(window.location.search).not.toContain('d=vision.pitch');
+    expect(window.location.search).not.toContain('d=look.palette');
   });
 });
 
@@ -333,7 +334,7 @@ describe('question mode: the fast flow', () => {
     fireEvent.click(container.querySelector('[data-variant="x1B"] [data-action="pick"]') as HTMLElement);
     await act(async () => { fireEvent.click(container.querySelector('.dc-btn-primary') as HTMLElement); });
     expect(window.location.search).toContain('d=look.palette');
-    expect(container.querySelector('[data-testid="dc-flash"]')?.textContent).toContain('Saved: Animation -> B');
+    expect(container.querySelector('[data-testid="dc-flash"]')?.textContent).toContain('Answer written to the Floor Plan: Animation -> B');
     expect(container.querySelector('h1.dc-question')?.textContent).toBe('Which colours?');
   });
 
@@ -355,7 +356,8 @@ describe('buildSubmit and savedText', () => {
     expect(buildSubmit(ex, { ...emptyDraft(), note: '   ' })).toBeNull();
     expect(buildSubmit(ex, { ...emptyDraft(), verdicts: { vA: 'drop' }, pick: 'vB', note: ' darker ' }))
       .toEqual({ explorationId: 'x1', verdicts: [{ variantId: 'vA', verdict: 'drop' }], pickVariantId: 'vB', note: 'darker' });
-    expect(savedText(ex, { explorationId: 'x1', verdicts: [], note: 'darker' }, 'Animation')).toBe('Saved: Animation -> note sent to your agent');
-    expect(savedText(ex, { explorationId: 'x1', verdicts: [], pickVariantId: 'vB', note: 'darker' }, 'Animation')).toBe('Saved: Animation -> B');
+    expect(savedText(ex, { explorationId: 'x1', verdicts: [], note: 'darker' }, 'Animation')).toBe('Note sent to your agent: Animation');
+    expect(savedText(ex, { explorationId: 'x1', verdicts: [], pickVariantId: 'vB', note: 'darker' }, 'Animation')).toBe('Answer written to the Floor Plan: Animation -> B');
+    expect(savedText(ex, { explorationId: 'x1', verdicts: [{ variantId: 'vA', verdict: 'drop' }] }, 'Animation')).toBe('Keep / drop saved: Animation (not sent to your agent)');
   });
 });

@@ -13,11 +13,16 @@ import { getRun } from './api';
 const DONE = new Set(['done', 'failed', 'cancelled']);
 const GLYPH: Record<string, string> = { pending: '○', running: '◐', done: '✓', failed: '✕', cancelled: '–' };
 
-export function CouncilProgress({ runId, direction, onFinished }: { runId: string; direction: string; onFinished: () => void }) {
+export function CouncilProgress({ runId, direction, onFinished, onProgress }: {
+  runId: string; direction: string; onFinished: () => void;
+  /** Each poll: finished outputs (done or failed) of all (the stage banner's "2 of 6 made"). */
+  onProgress?: (runId: string, done: number, total: number) => void;
+}) {
   const [run, setRun] = useState<CouncilRun | null>(null);
   const [error, setError] = useState<string | null>(null);
   const finished = useRef(onFinished);
-  useEffect(() => { finished.current = onFinished; });
+  const progress = useRef(onProgress);
+  useEffect(() => { finished.current = onFinished; progress.current = onProgress; });
 
   useEffect(() => {
     let cancelled = false;
@@ -25,7 +30,10 @@ export function CouncilProgress({ runId, direction, onFinished }: { runId: strin
     const tick = async () => {
       const r = await getRun(runId);
       if (cancelled) return;
-      if (r.ok) { setRun(r.data); setError(null); } else setError(r.error);
+      if (r.ok) {
+        setRun(r.data); setError(null);
+        progress.current?.(runId, r.data.outputs.filter((o) => o.state === 'done' || o.state === 'failed').length, r.data.outputs.length);
+      } else setError(r.error);
       if (r.ok && DONE.has(r.data.state)) { finished.current(); return; }
       timer = setTimeout(tick, UI_TIMEOUTS.pollInterval);
     };

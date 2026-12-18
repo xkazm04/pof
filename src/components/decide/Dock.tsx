@@ -25,11 +25,13 @@ interface DockProps {
   onSkip?: () => void;
   /** Live council runs, as thin strips over the dock's row. */
   strip?: ReactNode;
+  /** Shown beside Submit (still allowed), e.g. "Your agent already has a note on this one". */
+  warn?: string;
 }
 
 export const NOTE_PLACEHOLDER = 'Optional: a hint, a next direction, your own answer…';
 
-export function Dock({ gameId, exploration: ex, draft, onDraft, onSubmitted, onSkip, strip }: DockProps) {
+export function Dock({ gameId, exploration: ex, draft, onDraft, onSubmitted, onSkip, strip, warn }: DockProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const body = buildSubmit(ex, draft);
@@ -68,13 +70,15 @@ export function Dock({ gameId, exploration: ex, draft, onDraft, onSubmitted, onS
         placeholder={NOTE_PLACEHOLDER} value={draft.note} onChange={(e) => onDraft({ ...draft, note: e.target.value })} />
       <div className="dc-send">
         {problem && <p className="dc-send-what" role="note" data-problem="true">{problem}</p>}
+        {!problem && warn && body && <p className="dc-send-what" role="note" data-warn="true" data-testid="dc-send-warn" id="dc-send-warn">{warn}</p>}
         {onSkip && (
           <button type="button" className="dc-btn dc-btn-quiet focus-ring" data-action="skip" onClick={onSkip} title="Go to the next open decision without sending">
             Skip for now
           </button>
         )}
         <button type="button" className="dc-btn dc-btn-primary focus-ring" data-action="submit" disabled={!ready} onClick={() => void send()}
-          aria-keyshortcuts="Enter" title={ready ? 'Submit (Enter)' : 'Pick an option, mark keep / drop, or write a note first'}>
+          aria-keyshortcuts="Enter" aria-describedby={!problem && warn && body ? 'dc-send-warn' : undefined}
+          title={ready ? `Submit (Enter)${warn ? `. ${warn}` : ''}` : 'Pick an option, mark keep / drop, or write a note first'}>
           {busy ? 'Sending…' : 'Submit'}
         </button>
       </div>

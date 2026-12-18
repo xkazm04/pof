@@ -611,6 +611,20 @@ export function listRequests(gameId: string, state: StudioRequest['state'] | 'al
   return rows.map(toRequest);
 }
 
+/** A request as the page reads it: the wire shape plus when it was settled (read-side only). */
+export type StudioRequestWithSettled = StudioRequest & { settledAt?: string };
+
+/**
+ * A game's most recent requests in every state (the newest `limit`, listed oldest first), each with its `settledAt`,
+ * so the page can tell "your agent has it" from "your agent replied". Read-only.
+ */
+export function listRecentRequests(gameId: string, limit = 50): StudioRequestWithSettled[] {
+  if (!isWellFormedGameId(gameId)) return [];
+  const rows = getStudioDb().prepare('SELECT * FROM studio_requests WHERE game_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?')
+    .all(gameId, limit) as RequestRow[];
+  return rows.reverse().map((r) => ({ ...toRequest(r), ...(r.settled_at ? { settledAt: r.settled_at } : {}) }));
+}
+
 export function isRequestState(v: unknown): v is StudioRequest['state'] {
   return typeof v === 'string' && (REQUEST_STATES as readonly string[]).includes(v);
 }

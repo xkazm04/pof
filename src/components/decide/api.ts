@@ -38,8 +38,12 @@ export interface StudioCouncilRunRow {
   runId: string; explorationId: string; roundId: string; direction: string;
   state: 'running' | 'landed' | 'failed'; createdAt: string; note?: string;
 }
+/** A request with when it was settled (the studio read's `recentRequests`). */
+export type StudioRequestRow = StudioRequest & { settledAt?: string };
 export interface StudioRead {
   format: string; gameId: string; explorations: Exploration[]; requests: StudioRequest[]; councilRuns: StudioCouncilRunRow[];
+  /** The last 50 requests in every state (absent from an older server: the page then knows only the pending ones). */
+  recentRequests?: StudioRequestRow[];
 }
 export interface SubmitAck {
   exploration: Exploration; inboxId?: string; councilRunId?: string; roundId?: string; requestId?: string;

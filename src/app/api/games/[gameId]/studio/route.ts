@@ -1,13 +1,14 @@
 /**
  * `GET /api/games/[gameId]/studio[?dimension=<id>]` - the Decision Studio's read (`pof.studio/1`): every exploration
  * of the game (newest first, rounds and variants inline; `source` hidden on blind rounds until the exploration is
- * picked), the pending requests for the chat agent, and the Studio's council runs (running first). Landing finished
- * council runs as rounds happens here (`syncRounds`). Read-only otherwise; not guarded.
+ * picked), the pending requests for the chat agent, the last 50 requests in every state with their `settledAt`
+ * (`recentRequests`, so the page can show "your agent has it" / "your agent replied"), and the Studio's council runs
+ * (running first). Landing finished council runs as rounds happens here (`syncRounds`). Read-only otherwise; not guarded.
  */
 import type { NextRequest } from 'next/server';
 import { apiError, apiSuccess } from '@/lib/api-utils';
 import { studioGame, type GameCtx } from '@/lib/decision-studio/routeHelpers';
-import { listCouncilRuns, listExplorations, listRequests } from '@/lib/decision-studio/studio';
+import { listCouncilRuns, listExplorations, listRecentRequests, listRequests } from '@/lib/decision-studio/studio';
 import { STUDIO_FORMAT } from '@/lib/decision-studio/types';
 
 export async function GET(req: NextRequest, ctx: GameCtx) {
@@ -21,6 +22,7 @@ export async function GET(req: NextRequest, ctx: GameCtx) {
       gameId: g.gameId,
       explorations,
       requests: listRequests(g.gameId, 'pending'),
+      recentRequests: listRecentRequests(g.gameId),
       councilRuns: listCouncilRuns(g.gameId),
     });
   } catch (e) {

@@ -2,8 +2,9 @@
 
 /**
  * The page's slim top bar: the game, where you are (area › decision) with the decision's state, the last submit's
- * confirmation, "Answered x of N" over a thin progress line, the "All decisions" jump menu, then "n of N" with
- * previous / next through the decisions that have explorations (open ones first) and the way back to the Floor Plan.
+ * confirmation, "Answered x of N" over a thin progress line, "n with your agent" (skipped by the stepping), the "All
+ * decisions" jump menu, then "n of N" with previous / next through the decisions waiting on the owner (waiting on you
+ * or a new round) and the way back to the Floor Plan.
  * ← / → step (not while typing or in a dialog).
  */
 import { useEffect, type ReactNode } from 'react';
@@ -16,6 +17,8 @@ import type { AnswerCount, RosterRow } from './rosterModel';
 import { rowState } from './rosterModel';
 import { MARK_LABEL, type MarkKind } from '@/components/layout-lab/game/floorplan/model';
 import { StateMark } from './StateMark';
+import type { DecisionStatus } from './decisionStatus';
+import { StatusMark } from './StatusMark';
 
 
 interface DecisionBarProps {
@@ -31,9 +34,13 @@ interface DecisionBarProps {
   answered?: AnswerCount;
   /** The last submit's one-line confirmation ("Saved: Animation -> B"). */
   flash?: string | null;
+  /** Who the open decision waits on (replaces the exploration's own state mark). */
+  status?: DecisionStatus;
+  /** Decisions with the agent or generating: skipped by the stepping, counted here. */
+  withAgent?: number;
 }
 
-export function DecisionBar({ games, gameId, onGame, areaLabel, row, steps, onStep, jump, answered, flash }: DecisionBarProps) {
+export function DecisionBar({ games, gameId, onGame, areaLabel, row, steps, onStep, jump, answered, flash, status, withAgent }: DecisionBarProps) {
   const at = row ? steps.findIndex((r) => r.dimension === row.dimension) : -1;
   const prev = at > 0 ? steps[at - 1] : undefined;
   const next = at < 0 ? steps[0] : steps[at + 1];
@@ -62,7 +69,7 @@ export function DecisionBar({ games, gameId, onGame, areaLabel, row, steps, onSt
           {areaLabel && <><span>{areaLabel}</span><ChevronRight size={14} aria-hidden className="dc-crumb-sep" /></>}
           <b aria-current="page">{row.label}</b>
           {row.decisionState && <StateMark state={row.decisionState} word={`${(MARK_LABEL[row.decisionState as MarkKind] ?? row.decisionState).toLowerCase()} decision`} />}
-          {s && row.exploration && <StateMark state={s.key} word={s.word} />}
+          {status ? <StatusMark kind={status.kind} /> : s && row.exploration && <StateMark state={s.key} word={s.word} />}
         </nav>
       )}
       <span className="dc-bar-right">
@@ -73,8 +80,13 @@ export function DecisionBar({ games, gameId, onGame, areaLabel, row, steps, onSt
           </span>
           Answered {done} of {total}
         </span>
+        {!!withAgent && (
+          <span className="dc-with-agent" data-testid="dc-with-agent" title="Waiting on your agent or the council; Next skips them until they come back to you">
+            <StatusMark kind="with-agent" word={`${withAgent} with your agent`} />
+          </span>
+        )}
         {jump}
-        <span className="dc-stepper" role="group" aria-label="Step through the explored decisions">
+        <span className="dc-stepper" role="group" aria-label="Step through the decisions waiting on you">
           <span className="dc-step-count" data-testid="dc-step-count" aria-live="polite">{at >= 0 ? at + 1 : '–'} of {steps.length}</span>
           <button type="button" className="dc-btn dc-btn-sm dc-btn-icon focus-ring" aria-label="Previous decision" aria-keyshortcuts="ArrowLeft"
             title="Previous (←)" disabled={!prev} onClick={() => prev && onStep(prev.dimension)}>

@@ -107,3 +107,11 @@ A round of 5 or more variants is a board (4/3/2/1 columns by width, image-first 
 two-line headline, the grid scrolls inside the gallery with "n more below"); keys 1-8 on a board;
 Focus flips through a round with Previous/Next and the arrow keys; the gallery clips at its bottom
 edge so cards never cover the dock.
+
+Each explored decision has a status derived from data (`src/components/decide/decisionStatus.ts`):
+waiting on you, new round, with your agent (a pending request), generating (a running council run),
+answered, decide later. Stepping and auto-advance go only through "waiting on you" and "new round";
+the top bar counts "n with your agent"; a slim stage banner names the status and shows the agent's
+latest reply once; Submit warns when the agent already has a note; the Saved line says where the
+submit went (Floor Plan answer vs note to the agent). `GET /studio` carries `recentRequests` (the
+last 50 in any state, with `settledAt`).

@@ -3,7 +3,8 @@
 /**
  * The page's reads for one game: the status snapshot (decisions; a 404 is "no status yet"), the studio
  * (explorations, requests, council runs) and the council presets, re-read on `reload()`. Plus the owner's
- * "seen" marks (highest round opened per exploration), kept in localStorage so new rounds float up in the roster.
+ * "seen" marks (highest round opened per exploration), kept in localStorage so new rounds float up in the roster,
+ * and the owner's last submit time per exploration (`decisionStatus` tells a round made after it as new).
  * The page is not in the lab LRU, so plain effects with cleanup are enough.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -19,15 +20,20 @@ export type StudioState =
   | { kind: 'ok'; snap: StatusSnapshot | null; studio: StudioRead; statusError?: string };
 
 const seenKey = (gameId: string) => `pof.decide.seen.${gameId}`;
+const submitKey = (gameId: string) => `pof.decide.submit.${gameId}`;
 
-function readSeen(gameId: string): SeenMap {
+/** When this browser last submitted on each exploration (ISO time per exploration id). */
+export type SubmitMap = Record<string, string>;
+
+function readMap<T>(key: string): Record<string, T> {
   try {
-    const v = JSON.parse(window.localStorage.getItem(seenKey(gameId)) ?? '{}');
-    return v && typeof v === 'object' && !Array.isArray(v) ? (v as SeenMap) : {};
+    const v = JSON.parse(window.localStorage.getItem(key) ?? '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, T>) : {};
   } catch {
     return {};
   }
 }
+const readSeen = (gameId: string): SeenMap => readMap<number>(seenKey(gameId));
 
 export function useGames() {
   const [games, setGames] = useState<GameSummary[] | null>(null);
@@ -48,6 +54,7 @@ export function useStudio(gameId: string | null) {
   if (state.gameId !== gameId) setState({ gameId, read: { kind: 'loading' } });
   const [presets, setPresets] = useState<CouncilPreset[]>([]);
   const [seen, setSeen] = useState<SeenMap>({});
+  const [submits, setSubmits] = useState<SubmitMap>({});
   const [nonce, setNonce] = useState(0);
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 
@@ -63,6 +70,7 @@ export function useStudio(gameId: string | null) {
     void Promise.all([getStatus(gameId), getStudio(gameId)]).then(([status, studio]) => {
       if (cancelled) return;
       setSeen(readSeen(gameId));
+      setSubmits(readMap<string>(submitKey(gameId)));
       if (!studio.ok) { setState({ gameId, read: { kind: 'error', message: studio.error } }); return; }
       setState({
         gameId,
@@ -83,5 +91,15 @@ export function useStudio(gameId: string | null) {
     });
   }, [gameId]);
 
-  return { read: state.gameId === gameId ? state.read : ({ kind: 'loading' } as StudioState), presets, seen, reload, markSeen };
+  /** Remember when the owner last submitted on an exploration (the status tells a round made after it as new). */
+  const markSubmit = useCallback((explorationId: string, at: string) => {
+    if (!gameId) return;
+    setSubmits((prev) => {
+      const next = { ...prev, [explorationId]: at };
+      try { window.localStorage.setItem(submitKey(gameId), JSON.stringify(next)); } catch { /* private mode: kept in memory */ }
+      return next;
+    });
+  }, [gameId]);
+
+  return { read: state.gameId === gameId ? state.read : ({ kind: 'loading' } as StudioState), presets, seen, submits, reload, markSeen, markSubmit };
 }

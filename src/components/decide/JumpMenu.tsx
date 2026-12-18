@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { StatusSnapshot } from '@pof-std/contracts';
 import type { Exploration } from '@/lib/decision-studio/types';
+import type { DecisionStatus } from './decisionStatus';
 import { Roster } from './Roster';
 import type { SeenMap } from './rosterModel';
 
@@ -17,10 +18,12 @@ interface JumpMenuProps {
   seen: SeenMap;
   selected?: string;
   total: number;
+  /** Each explored decision's status (rows say who they wait on). */
+  statuses?: Record<string, DecisionStatus>;
   onSelect: (dimension: string) => void;
 }
 
-export function JumpMenu({ snap, explorations, seen, selected, total, onSelect }: JumpMenuProps) {
+export function JumpMenu({ snap, explorations, seen, selected, total, statuses, onSelect }: JumpMenuProps) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -42,7 +45,7 @@ export function JumpMenu({ snap, explorations, seen, selected, total, onSelect }
       </button>
       {open && (
         <div className="dc-jump-panel" role="dialog" aria-label="Jump to a decision">
-          <Roster snap={snap} explorations={explorations} seen={seen} selected={selected}
+          <Roster snap={snap} explorations={explorations} seen={seen} selected={selected} statuses={statuses}
             onSelect={(d) => { setOpen(false); onSelect(d); button.current?.focus(); }} />
         </div>
       )}

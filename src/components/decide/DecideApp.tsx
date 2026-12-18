@@ -6,8 +6,11 @@
  * the title, the round switcher, the newest round's variants as a gallery, and the feedback dock. With no `d`, the
  * first explored decision opens. The URL is the state: `g` / `d` are pushed (Next folds `history.pushState` into
  * `useSearchParams`, so Back works). Light Blueprint look from the lab tokens, in the Floor Plan hall's style.
- * Question mode: after a submit or "Skip for now" the page says what was saved ("Saved: Animation -> B") and goes to
- * the next decision still exploring, in area order; the top bar counts "Answered x of N".
+ * Question mode: after a submit or "Skip for now" the page says what was sent and where ("Answer written to the Floor
+ * Plan: Animation -> B", "Note sent to your agent: Animation") and goes to the next decision waiting on the owner, in
+ * area order; the top bar counts "Answered x of N" and "n with your agent". Each decision's status
+ * (`decisionStatus.ts`: waiting on you / new round / with your agent / generating / answered / decide later) drives
+ * the stepping (only the first two), the popover's marks and the stage banner.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -21,12 +24,14 @@ import { savedText, type Draft } from './draft';
 import { settledDecisions } from './handoff';
 import { JumpMenu } from './JumpMenu';
 import { OpenWithMenu } from './OpenWithMenu';
-import { answerCount, buildRoster, newestRound, nextExploring, stepRows } from './rosterModel';
+import { isStep, statusesFor, withAgentCount } from './decisionStatus';
+import { answerCount, buildRoster, newestRound, nextExploring, stepRows, type RosterRow } from './rosterModel';
 import { Stage } from './Stage';
 import { useGames, useStudio } from './useStudio';
 import './decide.css';
 import './decide-gallery.css';
 import './decide-option.css';
+import './decide-status.css';
 
 function pushParams(next: Record<string, string | null>) {
   const params = new URLSearchParams(window.location.search);
@@ -38,14 +43,18 @@ export function DecideApp() {
   const params = useSearchParams();
   const { games, error: gamesError } = useGames();
   const gameId = params.get('g') ?? games?.find((x) => !x.problem)?.id ?? null;
-  const { read, presets, seen, reload, markSeen } = useStudio(gameId);
+  const { read, presets, seen, submits, reload, markSeen, markSubmit } = useStudio(gameId);
 
   const groups = read.kind === 'ok' ? buildRoster(read.snap, read.studio.explorations, seen) : [];
   const rows = groups.flatMap((gr) => gr.rows);
-  const steps = stepRows(groups);
+  // Who each decision waits on; stepping and auto-advance go only through those waiting on the owner.
+  const studio = read.kind === 'ok' ? read.studio : null;
+  const statuses = studio ? statusesFor(rows, studio, seen, submits) : {};
+  const waitsOnYou = (r: RosterRow) => isStep(statuses[r.dimension]);
+  const steps = stepRows(groups, waitsOnYou);
   // With no `d`, the first step opens and stays pinned: marking it seen re-sorts the roster (unseen first), and a
   // default that followed `steps[0]` would then hop to the next decision, mark it, and so on through every one.
-  const fallback = steps[0]?.dimension ?? null;
+  const fallback = steps[0]?.dimension ?? rows.find((r) => r.exploration)?.dimension ?? null;
   const [pin, setPin] = useState<{ g: string | null; d: string } | null>(null);
   if (!params.get('d') && fallback && pin?.g !== gameId) setPin({ g: gameId, d: fallback });
   const dimension = params.get('d') ?? (pin && pin.g === gameId ? pin.d : fallback);
@@ -54,7 +63,13 @@ export function DecideApp() {
   // The open decision's rounds count as seen once on screen (also when the URL opened it, or a round landed while open).
   const openEx = row?.exploration;
   const openNewest = openEx ? newestRound(openEx) : 0;
+  // The open decision's seen round as it was before it opened, so its "new round" banner does not vanish on sight.
+  const [frozen, setFrozen] = useState<{ exId: string; n: number } | null>(null);
+  if (openEx && frozen?.exId !== openEx.id) setFrozen({ exId: openEx.id, n: seen[openEx.id] ?? 0 });
   useEffect(() => { if (openEx) markSeen(openEx.id, openNewest); }, [openEx, openNewest, markSeen]);
+  const openStatus = row && studio && openEx
+    ? statusesFor([row], studio, seen, submits, frozen?.exId === openEx.id ? frozen : undefined)[row.dimension]
+    : undefined;
 
   const select = useCallback((d: string) => pushParams({ d }), []);
   const question = openEx?.question ?? row?.question ?? row?.label;
@@ -68,12 +83,14 @@ export function DecideApp() {
   }, [flash]);
   const moveOn = (saved: string | null) => {
     if (!row) return;
-    const next = nextExploring(groups, row.dimension);
-    setFlash(saved ?? (next ? null : 'No other decision is waiting'));
+    const next = nextExploring(groups, row.dimension, waitsOnYou);
+    setFlash(saved ?? (next ? null : 'No other decision is waiting on you'));
     if (next) select(next.dimension);
   };
   const onSaved = (sent: StudioSubmit) => {
-    if (row?.exploration) moveOn(savedText(row.exploration, sent, row.label));
+    if (!row?.exploration) return;
+    markSubmit(row.exploration.id, new Date().toISOString());
+    moveOn(savedText(row.exploration, sent, row.label));
   };
   const answered = answerCount(rows);
 
@@ -106,9 +123,11 @@ export function DecideApp() {
         onStep={select}
         answered={read.kind === 'ok' ? answered : undefined}
         flash={flash}
+        status={openStatus}
+        withAgent={withAgentCount(statuses)}
         jump={read.kind === 'ok' && (
           <JumpMenu snap={read.snap} explorations={read.studio.explorations} seen={seen} selected={dimension ?? undefined}
-            total={rows.length} onSelect={select} />
+            total={rows.length} statuses={openStatus && row ? { ...statuses, [row.dimension]: openStatus } : statuses} onSelect={select} />
         )}
       />
       {gamesError && <InlineErrorRetry message={`Games list unavailable: ${gamesError}`} onRetry={() => window.location.reload()} />}
@@ -130,7 +149,7 @@ export function DecideApp() {
               {openEx?.ownerNote && <p className="dc-answer" title={openEx.ownerNote}><b>Your note</b> {openEx.ownerNote}</p>}
             </div>
             <Stage key={`${gameId}:${row.dimension}`} gameId={gameId} row={row} presets={presets} councilRuns={read.studio.councilRuns}
-              onChanged={reload} onSaved={onSaved} onSkip={() => moveOn(null)}
+              onChanged={reload} onSaved={onSaved} onSkip={() => moveOn(null)} status={openStatus}
               onDraftChange={(d) => { if (openEx) setLive({ exId: openEx.id, draft: d }); }} />
           </>
         ) : (

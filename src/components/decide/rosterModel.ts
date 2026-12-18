@@ -112,15 +112,15 @@ export function answerCount(rows: RosterRow[]): AnswerCount {
 
 /**
  * The decision to go to after answering (or skipping) `current`: the next one still `exploring` with at least one
- * round, in area order (vision, play, story, systems, look, tech, ship, rights) then the status's order, wrapping
+ * round that `isWaiting` keeps (the page skips those with the agent or generating), in area order (vision, play, story, systems, look, tech, ship, rights) then the status's order, wrapping
  * around to the first. `undefined` when no other decision is waiting.
  */
-export function nextExploring(groups: RosterGroup[], current: string): RosterRow | undefined {
+export function nextExploring(groups: RosterGroup[], current: string, isWaiting: (r: RosterRow) => boolean = () => true): RosterRow | undefined {
   const rows = groups.flatMap((gr) => gr.rows);
   const key = (r: RosterRow) => [areaRank(r.area), r.index] as const;
   const before = (a: readonly [number, number], b: readonly [number, number]) => a[0] - b[0] || a[1] - b[1];
   const waiting = rows
-    .filter((r) => r.dimension !== current && r.exploration?.state === 'exploring' && r.exploration.rounds.length > 0)
+    .filter((r) => r.dimension !== current && r.exploration?.state === 'exploring' && r.exploration.rounds.length > 0 && isWaiting(r))
     .sort((a, b) => before(key(a), key(b)));
   const at = rows.find((r) => r.dimension === current);
   if (!at) return waiting[0];
@@ -128,11 +128,13 @@ export function nextExploring(groups: RosterGroup[], current: string): RosterRow
 }
 
 /**
- * The decisions the page steps through ("n of N", prev / next, arrow keys): the ones with an exploration, the open
- * explorations first, each part in the roster's order (unseen rounds already float up there).
+ * The decisions the page steps through ("n of N", prev / next, arrow keys): the ones with an exploration that
+ * `isStep` keeps (the page keeps those waiting on the owner: `waiting-on-you` / `new-round`), the open explorations
+ * first, each part in area order then the status's order - the same order as `nextExploring`, and stable: opening a
+ * decision (which marks its round seen and re-sorts the roster) does not renumber "n of N".
  */
-export function stepRows(groups: RosterGroup[]): RosterRow[] {
-  const rows = groups.flatMap((gr) => gr.rows).filter((r) => !!r.exploration);
+export function stepRows(groups: RosterGroup[], isStep: (r: RosterRow) => boolean = () => true): RosterRow[] {
+  const rows = groups.flatMap((gr) => gr.rows).filter((r) => !!r.exploration && isStep(r));
   const open = (r: RosterRow) => (r.exploration?.state === 'exploring' ? 0 : 1);
-  return rows.map((r, i) => ({ r, i })).sort((a, b) => open(a.r) - open(b.r) || a.i - b.i).map((x) => x.r);
+  return rows.sort((a, b) => open(a) - open(b) || areaRank(a.area) - areaRank(b.area) || a.index - b.index);
 }
