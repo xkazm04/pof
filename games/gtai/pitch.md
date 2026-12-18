@@ -90,7 +90,7 @@ source is the contest variant each came from. Read its `PITCH.md` for the origin
 
 | Robot | Source | Proposed act and allegiance |
 |---|---|---|
-| **King** (REG, the self-crowned) | C/2 | Act 1: a **collaborator**. He rules a district for the humans' Human Inspector |
+| **King** (REG, the self-crowned) | C/2 | A later act (not Act 1; owner 2026-12-18, act open): a **collaborator**. He rules a district for the humans' Human Inspector |
 | **Servo** (SERV-0) | B/2 | Act 2: a **collaborator**. Delivery driver for human corporations, a scab |
 | **Torque** | B/1 | Act 3: **crazy**. A fever-brained riveter. Krump promised him a military cooling chassis (CLEAN SWEEP firmware) |
 | **Kronk** | B/3 | Act 4: **crazy**. Magnetic dementia, worshipped as "Scrap-God Messiah". The final military-firmware boss before the Pentagon |
