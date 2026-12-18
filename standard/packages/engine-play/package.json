@@ -1,0 +1,26 @@
+{
+  "name": "@pof-std/engine-play",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Poof engine dev player: a vite dev server that serves a host page and the game (from a folder with game.poof.json) in a sandboxed iframe, on localhost or the LAN for phone testing.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "poof-play": "./src/cli.ts"
+  },
+  "pofStd": {
+    "browser": false
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0",
+    "@pof-std/engine-host": "0.1.0",
+    "@pof-std/engine-input": "0.1.0",
+    "vite": "^8.4.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}

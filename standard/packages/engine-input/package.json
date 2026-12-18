@@ -1,0 +1,14 @@
+{
+  "name": "@pof-std/engine-input",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Poof engine input: named actions bound to touch, mouse, keys and gamepad; every press stamped from its DOM event's own timeStamp and mapped to a sim frame through a clock seam the game supplies.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  }
+}

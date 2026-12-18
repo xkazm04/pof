@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Poof sample</title>
+    <style>
+      body { margin: 0; padding: 12px; background: #15121c; color: #e8e2f4; font: 14px/1.5 ui-monospace, monospace; }
+      button { font: inherit; margin: 0 6px 6px 0; padding: 8px 12px; background: #2d2640; color: #fff; border: 1px solid #554a73; border-radius: 4px; }
+      #log { white-space: pre-wrap; margin-top: 8px; }
+      #pad { margin-top: 8px; padding: 18px; border: 1px dashed #554a73; text-align: center; user-select: none; touch-action: none; }
+    </style>
+  </head>
+  <body>
+    <div>
+      <button id="b-save-host">Save to host</button>
+      <button id="b-load-host">Load from host</button>
+      <button id="b-save-local">Save to local</button>
+      <button id="b-export">Export file</button>
+      <button id="b-import">Import file</button>
+      <button id="b-ai">Ask the narrator</button>
+    </div>
+    <div id="pad">tap / click / Space here: engine-input stamps each press</div>
+    <div id="log" data-testid="log"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

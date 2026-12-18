@@ -1,0 +1,21 @@
+{
+  "format": "pof.engine-game/1",
+  "id": "poof-sample",
+  "title": "Poof sample",
+  "version": "0.1.0",
+  "data": ["data/hello.json"],
+  "saves": { "stores": ["local", "host", "file"] },
+  "ai": {
+    "capabilities": [
+      {
+        "id": "narrator",
+        "kind": "text",
+        "modes": ["player"],
+        "fallback": "authored",
+        "purpose": "One flavour line, to prove the model path end to end",
+        "maxOutputTokens": 60
+      }
+    ]
+  },
+  "playerProviders": { "narrator": ["bridge", "key"] }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@pof-std/engine-host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Both sides of pof.host/1: the host page that runs a Poof engine game in a sandboxed iframe (brokered saves and model calls, closed refusal vocabulary) and the game-side client that talks to it.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0"
+  }
+}

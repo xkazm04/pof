@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Poof dev player</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 12px/1.4 system-ui, sans-serif; }
+      body { display: flex; flex-direction: column; }
+      #strip { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 6px 10px; background: #1c1c1c; border-bottom: 1px solid #333; }
+      #strip b { color: #fff; font-weight: 600; }
+      #frame { flex: 1; border: 0; width: 100%; background: #000; }
+      #error { color: #f88; padding: 10px; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="strip">
+      <span>game <b id="s-game">-</b></span>
+      <span>fps <b id="s-fps" data-testid="fps">-</b></span>
+      <span>tier <b id="s-tier" data-testid="tier">-</b></span>
+      <span>bridge <b id="s-bridge" data-testid="bridge">-</b></span>
+      <span>stores <b id="s-stores" data-testid="stores">-</b></span>
+      <span>game state <b id="s-ready" data-testid="ready">loading</b></span>
+      <span>issues <b id="s-issues" data-testid="issues">0</b></span>
+    </div>
+    <div id="error" hidden></div>
+    <iframe id="frame" title="game"></iframe>
+    <script type="module" src="./host.ts"></script>
+  </body>
+</html>
