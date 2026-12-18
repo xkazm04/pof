@@ -1,0 +1,107 @@
+import { type ToolDef, reqStr, optStr, obj, STR, BOOL, readOnly, writes } from './shared.js';
+
+/**
+ * The council family (Decision Studio WPa, 2026-12-18): run the same brief on several model x effort seats
+ * ("Fable 5.2 high vs GPT 6.3 Astra xhigh") for attempts, cross-judging or synthesis. A thin adapter over
+ * `/api/council/*` (`src/lib/council/runner.ts` in the app); the app validates every field, and a refusal comes
+ * back as a tool error with the route's own message.
+ *
+ * Runs are asynchronous: `pof_council_run` answers at once with the run id; poll `pof_council_get` until the run's
+ * `state` is `done`, `failed` or `cancelled`. Every seat is a real CLI call on the owner's subscription.
+ */
+
+export const councilPaths = {
+  presets: () => '/api/council/presets',
+  runs: () => '/api/council/runs',
+  run: (id: string) => `/api/council/runs/${encodeURIComponent(id)}`,
+} as const;
+
+const MODES = ['attempts', 'judge', 'synthesis'] as const;
+const KINDS = ['text', 'image', 'spike'] as const;
+
+type Rec = Record<string, unknown>;
+const isObj = (v: unknown): v is Rec => v != null && typeof v === 'object' && !Array.isArray(v);
+
+function oneOf<T extends string>(args: Rec, key: string, allowed: readonly T[]): T {
+  const v = reqStr(args, key);
+  if (!(allowed as readonly string[]).includes(v)) throw new Error(`"${key}" must be one of: ${allowed.join(', ')}; got "${v}"`);
+  return v as T;
+}
+
+const SEAT = obj({
+  id: { type: 'string', description: 'Stable within the run: "s1", "s2", ...' },
+  cli: { type: 'string', enum: ['claude', 'codex'] },
+  model: { type: 'string', description: 'The model id the CLI takes ("claude-fable-5-2", "gpt-6.3-astra").' },
+  effort: { type: 'string', enum: ['low', 'medium', 'high', 'xhigh', 'max'] },
+  label: { type: 'string', description: 'Display name, e.g. "Fable 5.2 high".' },
+}, ['id', 'cli', 'model', 'label']);
+
+export const COUNCIL_TOOLS: ToolDef[] = [
+  {
+    name: 'pof_council_presets',
+    annotations: readOnly('Council: presets'),
+    description: 'The named council seat sets (e.g. "fable-high-vs-astra-xhigh": Claude Fable 5.2 high vs Codex GPT 6.3 Astra xhigh), each with its seats (cli, model, effort, label). Pass a preset id to pof_council_run.',
+    inputSchema: obj({}),
+    example: { args: {}, note: 'Read-only; the presets are defined in the app\'s code.' },
+    handler: async (_args, pof) => pof.get(councilPaths.presets()),
+  },
+  {
+    name: 'pof_council_run',
+    // Spends: every seat is a real model call on the owner's subscription; writes files under outDir.
+    annotations: writes('Council: start a run', { openWorld: true }),
+    description:
+      'Start a council run: the same brief on several model x effort seats, in parallel (at most 3 CLI children at once on the machine). '
+      + '`mode`: attempts (every seat answers), judge (every seat scores the OTHER seats\' outputs of `ofRunId`; never its own), synthesis (the first seat fuses `ofOutputIds` of `ofRunId` into one new output; put the owner\'s notes in `prompt`). '
+      + '`kind`: text (an answer; `schema` asks for JSON), image (codex seats only: one PNG per seat), spike (a self-contained index.html per seat). '
+      + 'Give `preset` (see pof_council_presets) or `seats`. `outDir` must be an absolute folder inside the Poof file area (`~/.pof/games/<gameId>/...`). '
+      + 'Answers at once with the run (state "running", outputs "pending"); poll pof_council_get with its id. Costs one model call per seat.',
+    inputSchema: obj({
+      mode: { type: 'string', enum: [...MODES] },
+      kind: { type: 'string', enum: [...KINDS] },
+      prompt: { type: 'string', description: 'The brief in plain words (judge: how to judge; synthesis: direction and the owner\'s notes).' },
+      preset: { type: 'string', description: 'A preset id from pof_council_presets. Give this or seats.' },
+      seats: { type: 'array', items: SEAT, description: 'Explicit seats instead of a preset.' },
+      outDir: { type: 'string', description: 'Absolute folder inside the Poof file area where outputs land (<outDir>/<seatId>/...).' },
+      origin: { type: 'string', description: 'Who asked; default "mcp".' },
+      blind: { ...BOOL, description: 'Hide seat identity on reads until the run is revealed.' },
+      refs: { type: 'array', items: STR, description: 'Absolute context files (reference images, docs) inside the file area or a game folder.' },
+      schema: { type: 'object', description: 'kind text: a JSON schema the answer must satisfy.' },
+      ofRunId: { type: 'string', description: 'judge / synthesis: the run whose outputs are judged or fused.' },
+      ofOutputIds: { type: 'array', items: STR, description: 'judge / synthesis: which outputs of ofRunId (default: every finished one).' },
+      timeoutMs: { type: 'number', description: 'Wall-clock cap for the whole run, ms (default 30 min).' },
+    }, ['mode', 'kind', 'prompt', 'outDir']),
+    handler: async (args, pof) => {
+      const mode = oneOf(args, 'mode', MODES);
+      const kind = oneOf(args, 'kind', KINDS);
+      // preset vs seats, outDir confinement and every other field are judged by the app's route (one validation door).
+      const preset = optStr(args, 'preset');
+      const ofRunId = optStr(args, 'ofRunId');
+      const brief: Rec = {
+        prompt: typeof args.prompt === 'string' ? args.prompt : '',
+        kind,
+        ...(Array.isArray(args.refs) ? { refs: args.refs } : {}),
+        ...(isObj(args.schema) ? { schema: args.schema } : {}),
+        ...(ofRunId ? { of: { runId: ofRunId, ...(Array.isArray(args.ofOutputIds) ? { outputIds: args.ofOutputIds } : {}) } } : {}),
+      };
+      const body: Rec = {
+        mode,
+        brief,
+        ...(preset !== undefined ? { preset } : { seats: args.seats }),
+        origin: optStr(args, 'origin') ?? 'mcp',
+        outDir: reqStr(args, 'outDir'),
+        ...(typeof args.blind === 'boolean' ? { blind: args.blind } : {}),
+        ...(typeof args.timeoutMs === 'number' ? { timeoutMs: args.timeoutMs } : {}),
+      };
+      return pof.post(councilPaths.runs(), body);
+    },
+  },
+  {
+    name: 'pof_council_get',
+    annotations: readOnly('Council: read a run'),
+    description:
+      'One council run: its state (running, done, failed, cancelled) and every output (label A/B/..., state, text, files relative to the run\'s outDir, judge scores, error, usage). '
+      + 'Poll it after pof_council_run until the state is done, failed or cancelled. A blind run shows no seat identity until it is revealed.',
+    inputSchema: obj({ runId: { type: 'string', description: 'The run id pof_council_run returned ("cr-...").' } }, ['runId']),
+    handler: async (args, pof) => pof.get(councilPaths.run(reqStr(args, 'runId'))),
+  },
+];

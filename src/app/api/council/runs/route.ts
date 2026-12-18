@@ -1,0 +1,41 @@
+/**
+ * `/api/council/runs` - the council runner over HTTP (`src/lib/council/runner.ts`).
+ *
+ *  - `POST` a `CouncilRunInput` (`{ mode, brief, seats, blind?, origin, outDir, timeoutMs? }`), or the same with
+ *    `preset: "<preset id>"` in place of `seats`. Starts the run in the background and answers 201 with the run
+ *    (`running`, outputs `pending`); poll `GET /api/council/runs/<id>`. `outDir` must be an absolute folder inside
+ *    the Poof file area (`<db dir>/games/`); anything else is refused 400. Operator-guarded (it spawns CLIs).
+ *  - `GET ?origin=&limit=` lists runs newest first (blind runs without seat identity).
+ */
+import type { NextRequest } from 'next/server';
+import { apiError, apiSuccess, readJsonObject, withRoute } from '@/lib/api-utils';
+import { requireOperator } from '@/lib/api-auth';
+import { findPreset, seatsFrom } from '@/lib/council/presets';
+import { listRuns, tryStartRun } from '@/lib/council/runner';
+
+export const GET = withRoute(async (req: NextRequest) => {
+  const sp = req.nextUrl.searchParams;
+  const origin = sp.get('origin') ?? undefined;
+  const limitRaw = sp.get('limit');
+  const limit = limitRaw !== null ? Number(limitRaw) : undefined;
+  if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) return apiError('limit must be a positive integer', 400);
+  return apiSuccess({ runs: listRuns({ ...(origin ? { origin } : {}), ...(limit ? { limit } : {}) }) });
+}, 'Unable to list council runs');
+
+export const POST = withRoute(async (req: NextRequest) => {
+  const denied = requireOperator(req);
+  if (denied) return denied;
+  const body = await readJsonObject(req);
+  if (!body.ok) return body.error;
+  const input: Record<string, unknown> = { ...body.data };
+  if (input.preset !== undefined) {
+    if (input.seats !== undefined) return apiError('give either preset or seats, not both', 400);
+    const preset = typeof input.preset === 'string' ? findPreset(input.preset) : undefined;
+    if (!preset) return apiError(`unknown council preset "${String(input.preset)}" (see GET /api/council/presets)`, 400);
+    input.seats = seatsFrom(preset.seats);
+    delete input.preset;
+  }
+  const r = tryStartRun(input);
+  if (!r.ok) return apiError(r.error, 400);
+  return apiSuccess(r.data, 201);
+}, 'Unable to start the council run');

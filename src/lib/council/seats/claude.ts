@@ -1,0 +1,122 @@
+/**
+ * The `claude` seat: `claude -p` on the operator's Claude subscription, through the Poof Bridge
+ * spawn door (`runChild`: prompt on stdin, metering keys stripped, tree kill by PID on abort).
+ *
+ * Flags checked against `claude --help` (Claude Code 2.1.352, 2026-12-18): `--model <full name>`,
+ * `--effort low|medium|high|xhigh|max`, `--tools`, `--allowedTools`, `--add-dir`,
+ * `--permission-mode acceptEdits|dontAsk`, `--restricted` (no code-running tools, settings files
+ * ignored, file tools confined to the working directories).
+ *
+ *  - `text` / `judge`: the Bridge stance (`--tools ""`, one turn, a neutral system prompt) unless
+ *    the job has images, in which case the Read tool alone is allowed on the images' folders.
+ *  - `image`: refused. Claude Code has no image-generation tool.
+ *  - `spike`: Read/Write/Edit/Glob only, `acceptEdits`, cwd = the seat folder, `--add-dir` it.
+ */
+import { writeFile } from 'node:fs/promises';
+import fs from 'node:fs';
+import path from 'node:path';
+import { childEnv, parseClaudeResult, runChild, withTempDir } from '@pof-std/bridge';
+import type { Seat } from '@/lib/council/types';
+import { SPIKE_ENTRY, listOutputFiles, tailOf, uniqueDirs } from '@/lib/council/seats/common';
+import type { SeatAdapter, SeatContext, SeatJob, SeatResult } from '@/lib/council/seats/types';
+
+const STRIP_ENV = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'];
+const SPIKE_TOOLS = 'Read,Write,Edit,Glob';
+const SPIKE_MAX_TURNS = '60';
+const READ_MAX_TURNS = '12';
+
+export const CLAUDE_SEAT_SYSTEM =
+  'You are one seat of a design council inside Poof, a game-making tool. Several models answer the same brief '
+  + 'independently and the game\'s owner compares the answers side by side. Answer the brief directly and completely, '
+  + 'in plain words, with no preamble and no questions back.';
+
+export function claudeModelArgs(seat: Seat): string[] {
+  return ['--model', seat.model, ...(seat.effort ? ['--effort', seat.effort] : [])];
+}
+
+/** Text and judge calls: no tools, or the Read tool alone on `readDirs`. */
+export function claudeTextArgs(seat: Seat, systemFile: string, readDirs: readonly string[]): string[] {
+  const read = readDirs.length > 0;
+  return [
+    '-p',
+    '--output-format', 'json',
+    '--tools', read ? 'Read' : '',
+    ...(read ? ['--allowedTools', 'Read'] : []),
+    '--restricted',
+    '--strict-mcp-config',
+    '--permission-mode', 'dontAsk',
+    '--no-session-persistence',
+    '--max-turns', read ? READ_MAX_TURNS : '1',
+    '--system-prompt-file', systemFile,
+    ...readDirs.flatMap((d) => ['--add-dir', d]),
+    ...claudeModelArgs(seat),
+  ];
+}
+
+/** Spike calls: file tools only, edits auto-accepted, confined to the seat folder. */
+export function claudeSpikeArgs(seat: Seat, seatDir: string): string[] {
+  return [
+    '-p',
+    '--output-format', 'json',
+    '--tools', SPIKE_TOOLS,
+    '--allowedTools', SPIKE_TOOLS,
+    '--restricted',
+    '--strict-mcp-config',
+    '--permission-mode', 'acceptEdits',
+    '--no-session-persistence',
+    '--max-turns', SPIKE_MAX_TURNS,
+    '--add-dir', seatDir,
+    ...claudeModelArgs(seat),
+  ];
+}
+
+function fromParsed(stdout: string, wantJson: boolean): SeatResult {
+  const r = parseClaudeResult(stdout, wantJson);
+  if (!r.ok) return { ok: false, error: r.detail ?? r.reason };
+  return {
+    ok: true,
+    ...(r.output.text !== undefined ? { text: r.output.text } : {}),
+    ...(r.output.json !== undefined ? { json: r.output.json } : {}),
+    usage: r.usage,
+  };
+}
+
+export function claudeSeat(command = 'claude'): SeatAdapter {
+  return {
+    async run(seat: Seat, job: SeatJob, ctx: SeatContext): Promise<SeatResult> {
+      const env = childEnv(STRIP_ENV);
+      if (job.kind === 'image') {
+        return { ok: false, error: 'a claude seat cannot make images (Claude Code has no image-generation tool); use a codex seat for image briefs' };
+      }
+      if (job.kind === 'spike') {
+        const r = await runChild({
+          command, args: claudeSpikeArgs(seat, ctx.seatDir), stdin: job.prompt, cwd: ctx.seatDir, env, signal: ctx.signal, onSpawn: ctx.onSpawn,
+        });
+        if (r.aborted) return { ok: false, error: 'aborted' };
+        if (r.spawnError !== undefined) return { ok: false, error: `could not start claude: ${r.spawnError}` };
+        const parsed = fromParsed(r.stdout, false);
+        if (!fs.existsSync(path.join(ctx.seatDir, SPIKE_ENTRY))) {
+          const why = parsed.ok ? tailOf(parsed.text ?? '', 300) : parsed.error;
+          return { ok: false, error: `claude made no ${SPIKE_ENTRY} (exit ${String(r.code)}): ${why || tailOf(r.stderr)}` };
+        }
+        return parsed.ok
+          ? { ...parsed, files: listOutputFiles(ctx.seatDir, ctx.runOutDir, SPIKE_ENTRY) }
+          : { ok: true, files: listOutputFiles(ctx.seatDir, ctx.runOutDir, SPIKE_ENTRY) };
+      }
+      // text and judge
+      return withTempDir(async (dir) => {
+        const systemFile = path.join(dir, 'system.txt');
+        await writeFile(systemFile, CLAUDE_SEAT_SYSTEM, 'utf8');
+        const images = job.images ?? [];
+        const r = await runChild({
+          command, args: claudeTextArgs(seat, systemFile, uniqueDirs(images)), stdin: job.prompt, cwd: dir, env, signal: ctx.signal, onSpawn: ctx.onSpawn,
+        });
+        if (r.aborted) return { ok: false, error: 'aborted' };
+        if (r.spawnError !== undefined) return { ok: false, error: `could not start claude: ${r.spawnError}` };
+        const parsed = fromParsed(r.stdout, job.json === true);
+        if (!parsed.ok && r.code !== 0 && r.stderr.trim()) return { ok: false, error: `claude exited ${String(r.code)}: ${tailOf(r.stderr)}` };
+        return parsed;
+      });
+    },
+  };
+}
