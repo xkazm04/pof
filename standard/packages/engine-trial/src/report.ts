@@ -2,7 +2,16 @@
  * The probe report (`pof.trial-probe/1`) and its two readings: the phase verdict and a Markdown table.
  * Pure: no Node, no browser.
  */
-import type { ExecutorId, ExecutorInfo, ExecutorStats, GraphicsApi, ProbeFailure } from '@pof-std/engine-render3d';
+import type { ExecutorId, ExecutorInfo, ExecutorStats, GraphicsApi, ProbeFailure, ResourceBytes } from '@pof-std/engine-render3d';
+import type { ConformanceStep } from '../harness/conformance.ts';
+
+export type { ConformanceStep };
+
+/** The presentation check: render, then the canvas read back and compared. The cpu executor presents nothing. */
+export interface Presentation {
+  status: 'pass' | 'fail' | 'not-applicable';
+  detail: string;
+}
 
 export type BrowserId = 'chromium-swiftshader' | 'chrome-gpu' | 'firefox';
 export type CellStatus = 'pass' | 'fail' | 'unsupported' | 'not-built';
@@ -18,6 +27,10 @@ export interface ProbeCell {
   failures: ProbeFailure[];
   info?: ExecutorInfo;
   stats?: ExecutorStats;
+  presentation?: Presentation;
+  /** The conformance sequence on a fresh executor, one entry per step; any failed step fails the cell. */
+  conformance?: ConformanceStep[];
+  /** Load-and-probe time of the cell (page load, init, the checks, the conformance sequence): not a benchmark. */
   ms: number;
 }
 
@@ -75,19 +88,113 @@ export interface ProbeReport {
   cells: ProbeCell[];
   /** What the sandboxed frame can reach, two records per browser (isolation 'none', then 'document-isolation-policy'). */
   env: EnvProbe[];
-  kernel?: { rawBytes: number; brotliBytes: number };
+  /** The wgpu kernel as `npm run trial:kernel` measured it; present only when the wgpu executor took part. */
+  kernel?: KernelSize;
+  /** The WebGL renderer string each browser reports to an ordinary page. */
+  renderers?: Partial<Record<BrowserId, string>>;
+}
+
+export interface KernelSize {
+  rawBytes: number;
+  brotliBytes: number;
+  sha256?: string;
+  /** The kernel built without its WebGL2 backend; a measurement only, never served. */
+  webgpuOnly?: { rawBytes: number; brotliBytes: number } | 'unmeasured';
+  webgpuOnlyReason?: string;
 }
 
 export const BROWSER_ORDER: readonly BrowserId[] = ['chromium-swiftshader', 'chrome-gpu', 'firefox'];
 export const API_ORDER: readonly GraphicsApi[] = ['cpu', 'webgl2', 'webgpu'];
 export const EXECUTOR_ORDER: readonly ExecutorId[] = ['cpu', 'playcanvas', 'poof', 'wgpu'];
 
-/** Blocking: every 'fail' and 'not-built' cell, and every non-pass cell with an empty detail. */
-export function phaseCheck(r: ProbeReport): { pass: boolean; blocking: ProbeCell[] } {
-  const blocking = r.cells.filter(
-    (c) => c.status === 'fail' || c.status === 'not-built' || (c.status !== 'pass' && c.detail.trim() === ''),
-  );
-  return { pass: blocking.length === 0, blocking };
+export interface CellKey { browser: BrowserId; api: GraphicsApi; executor: ExecutorId }
+
+/** What a required cell may be: 'pass' only, a pass or a non-pass with a detail (a finding), or a pass or unsupported. */
+export type Requirement = 'pass' | 'finding' | 'pass-or-unsupported';
+
+/**
+ * The cells the phase requires, from the trial spec. In chrome-gpu and firefox: playcanvas and poof pass on webgl2
+ * and webgpu, wgpu passes on webgpu, wgpu on webgl2 may be a recorded finding, cpu passes. In chromium-swiftshader:
+ * cpu and every executor on webgl2 pass; its webgpu cells may be unsupported.
+ */
+export function requiredCells(): (CellKey & { requirement: Requirement })[] {
+  const out: (CellKey & { requirement: Requirement })[] = [];
+  for (const browser of ['chrome-gpu', 'firefox'] as const) {
+    out.push({ browser, api: 'cpu', executor: 'cpu', requirement: 'pass' });
+    for (const api of ['webgl2', 'webgpu'] as const) {
+      for (const executor of ['playcanvas', 'poof'] as const) out.push({ browser, api, executor, requirement: 'pass' });
+    }
+    out.push({ browser, api: 'webgpu', executor: 'wgpu', requirement: 'pass' });
+    out.push({ browser, api: 'webgl2', executor: 'wgpu', requirement: 'finding' });
+  }
+  const browser = 'chromium-swiftshader';
+  out.push({ browser, api: 'cpu', executor: 'cpu', requirement: 'pass' });
+  for (const executor of ['playcanvas', 'poof', 'wgpu'] as const) {
+    out.push({ browser, api: 'webgl2', executor, requirement: 'pass' });
+    out.push({ browser, api: 'webgpu', executor, requirement: 'pass-or-unsupported' });
+  }
+  return out;
+}
+
+const same = (a: CellKey, b: CellKey): boolean => a.browser === b.browser && a.api === b.api && a.executor === b.executor;
+
+/** Whether the browser's environment probe (isolation 'none') shows `api` present; undefined when it was not probed. */
+function apiPresent(r: ProbeReport, browser: BrowserId, api: GraphicsApi): boolean | undefined {
+  const e = r.env.find((x) => x.browser === browser && x.isolation === 'none');
+  if (!e || api === 'cpu') return undefined;
+  const v = api === 'webgl2' ? e.webgl2 : e.webgpu;
+  return typeof v === 'object' && v !== null && !('no' in v) && !('error' in v);
+}
+
+export interface PhaseVerdict {
+  pass: boolean;
+  /** Cells that block the phase, each with why. */
+  blocking: ProbeCell[];
+  reasons: string[];
+  /** Required cells that are not in the report at all. */
+  missing: CellKey[];
+}
+
+/**
+ * The phase verdict. A required cell blocks when it is missing or not what its requirement allows. Any cell blocks
+ * when it is 'fail' or 'not-built' (except a 'finding' cell with a detail), or non-pass without a detail. An
+ * 'unsupported' cell blocks when another executor passed in the same browser and api, or when that browser's
+ * environment probe shows the api present. A browser that failed to launch has 'fail' cells, so it blocks.
+ */
+export function phaseCheck(r: ProbeReport): PhaseVerdict {
+  const blocking: ProbeCell[] = [];
+  const reasons: string[] = [];
+  const block = (c: ProbeCell, why: string): void => {
+    if (!blocking.includes(c)) {
+      blocking.push(c);
+      reasons.push(`${c.browser} / ${c.api} / ${c.executor}: ${why}`);
+    }
+  };
+  const required = requiredCells();
+  const missing = required.filter((k) => !r.cells.some((c) => same(c, k))).map(({ browser, api, executor }) => ({ browser, api, executor }));
+  for (const c of r.cells) {
+    const req = required.find((k) => same(k, c))?.requirement;
+    const hasDetail = c.detail.trim() !== '';
+    if (c.status === 'pass') continue;
+    if (!hasDetail) {
+      block(c, `${c.status} without a detail`);
+      continue;
+    }
+    if (req === 'finding') continue; // a recorded finding, not blocking
+    if (req === 'pass') {
+      block(c, `required to pass, is ${c.status}`);
+      continue;
+    }
+    if (c.status === 'fail' || c.status === 'not-built') {
+      block(c, c.status);
+      continue;
+    }
+    // unsupported
+    const passedHere = r.cells.some((x) => x.browser === c.browser && x.api === c.api && x.status === 'pass');
+    if (passedHere) block(c, 'unsupported although another executor passed in the same browser and api');
+    else if (apiPresent(r, c.browser, c.api)) block(c, `unsupported although the environment probe shows ${c.api} present`);
+  }
+  return { pass: blocking.length === 0 && missing.length === 0, blocking, reasons, missing };
 }
 
 const ordered = <T>(seen: Iterable<T>, order: readonly T[]): T[] => {
@@ -130,9 +237,72 @@ function envTable(env: readonly EnvProbe[]): string[] {
   return out;
 }
 
+/** The ResourceBytes entries, in the order the memory table prints them. */
+export const MEMORY_ENTRIES = [
+  'meshGpu', 'meshCpu', 'instanceGpu', 'instanceCpu', 'worldCpu', 'presentTargetsGpu', 'captureTargetsGpu', 'libraryGpu', 'wasmMemory',
+] as const satisfies readonly (keyof ResourceBytes)[];
+
+const cellsInOrder = (r: ProbeReport): ProbeCell[] => {
+  const browsers = ordered(r.cells.map((c) => c.browser), BROWSER_ORDER);
+  const apis = ordered(r.cells.map((c) => c.api), API_ORDER);
+  const executors = ordered(r.cells.map((c) => c.executor), EXECUTOR_ORDER);
+  return browsers.flatMap((b) => apis.flatMap((a) => executors.flatMap((e) => r.cells.filter((c) => c.browser === b && c.api === a && c.executor === e))));
+};
+
+function kernelLines(k: KernelSize | undefined): string[] {
+  if (!k) return [];
+  const only = k.webgpuOnly === undefined || k.webgpuOnly === 'unmeasured'
+    ? `unmeasured${k.webgpuOnlyReason ? ` (${esc(k.webgpuOnlyReason)})` : ''}`
+    : `${k.webgpuOnly.rawBytes} bytes raw, ${k.webgpuOnly.brotliBytes} bytes Brotli-11 (a measurement only, never served)`;
+  return [
+    '', '## wgpu kernel', '',
+    `- served wasm (WebGPU and WebGL2 backends): ${k.rawBytes} bytes raw, ${k.brotliBytes} bytes Brotli-11`,
+    `- sha256: ${k.sha256 ?? 'unmeasured'}`,
+    `- WebGPU-only build: ${only}`,
+  ];
+}
+
+/** One row per cell with stats, a column per ResourceBytes entry; '-' where the executor did not report it. */
+function memoryTable(cells: readonly ProbeCell[]): string[] {
+  const withStats = cells.filter((c) => c.stats !== undefined);
+  if (withStats.length === 0) return [];
+  const out = [
+    '', '## Memory (bytes)', '',
+    'Read from stats() after the destroy step and the render step. libraryGpu is a device-wide total tracked by an adopted '
+      + "library (PlayCanvas); it overlaps the other entries. A '-' is an entry the executor did not report: unmeasured, not zero.",
+    '',
+    `| browser | api | executor | ${MEMORY_ENTRIES.join(' | ')} |`,
+    `| --- | --- | --- | ${MEMORY_ENTRIES.map(() => '---:').join(' | ')} |`,
+  ];
+  for (const c of withStats) {
+    const b = c.stats!.resourceBytes;
+    out.push(`| ${c.browser} | ${c.api} | ${c.executor} | ${MEMORY_ENTRIES.map((k) => (b[k] === undefined ? '-' : String(b[k]))).join(' | ')} |`);
+  }
+  return out;
+}
+
+/** One row per cell: the presentation check, the conformance steps passed, and the load-and-probe time. */
+function checksTable(cells: readonly ProbeCell[]): string[] {
+  const out = [
+    '', '## Presentation and conformance', '',
+    'ms is load-and-probe time (page load, init, the probe, the presentation check and the conformance sequence), not a benchmark.',
+    '',
+    '| browser | api | executor | presentation | conformance | ms |',
+    '| --- | --- | --- | --- | --- | ---: |',
+  ];
+  for (const c of cells) {
+    const p = c.presentation ? c.presentation.status : '-';
+    const k = c.conformance ? `${c.conformance.filter((x) => x.ok).length}/${c.conformance.length}` : '-';
+    out.push(`| ${c.browser} | ${c.api} | ${c.executor} | ${p} | ${k} | ${Math.round(c.ms)} |`);
+  }
+  return out;
+}
+
 /**
- * One row per browser and api, a column per executor; then the failures of every non-pass cell; then the
- * environment table. Environment results are findings: they never enter the phase check.
+ * One row per browser and api, a column per executor; the browsers with their versions and renderer strings; the
+ * kernel's size; the presentation and conformance results; the memory table; then the failures of every non-pass
+ * cell and why the phase is blocked; then the environment table. Environment results are findings: they only enter
+ * the phase check to judge an 'unsupported' cell.
  */
 export function toMarkdown(r: ProbeReport): string {
   const verdict = phaseCheck(r);
@@ -145,7 +315,7 @@ export function toMarkdown(r: ProbeReport): string {
     `- at: ${r.at}`,
     `- commit: ${r.commit}`,
     `- machine: ${esc(r.machine.os)}; cpu ${esc(r.machine.cpu)}; gpu ${esc(r.machine.gpu)}`,
-    `- phase check: **${verdict.pass ? 'pass' : 'blocked'}** (${verdict.blocking.length} blocking of ${r.cells.length} cells)`,
+    `- phase check: **${verdict.pass ? 'pass' : 'blocked'}** (${verdict.blocking.length} blocking of ${r.cells.length} cells, ${verdict.missing.length} required missing)`,
     '',
     `| browser | api | ${executors.join(' | ')} |`,
     `| --- | --- | ${executors.map(() => '---').join(' | ')} |`,
@@ -163,14 +333,28 @@ export function toMarkdown(r: ProbeReport): string {
   }
   const versions = new Map(r.cells.map((c) => [c.browser, c.browserVersion]));
   out.push('', '## Browsers', '');
-  for (const b of browsers) out.push(`- ${b}: ${versions.get(b) ?? 'unmeasured'}`);
+  for (const b of browsers) {
+    const renderer = r.renderers?.[b];
+    const note = b === 'firefox' && renderer !== undefined ? ' (Firefox sanitises this string: it reports a generic model, not the real GPU)' : '';
+    out.push(`- ${b}: ${versions.get(b) ?? 'unmeasured'}; WebGL renderer: ${renderer === undefined ? 'unmeasured' : esc(renderer)}${note}`);
+  }
+  out.push(...kernelLines(r.kernel));
+  out.push(...checksTable(cellsInOrder(r)));
+  out.push(...memoryTable(cellsInOrder(r)));
   const notPass = r.cells.filter((c) => c.status !== 'pass');
   if (notPass.length > 0) {
     out.push('', '## Not passing', '');
     for (const c of notPass) {
       out.push(`- ${c.browser} / ${c.api} / ${c.executor}: ${c.status}: ${esc(c.detail) || '(no detail)'}`);
       for (const f of c.failures) out.push(`  - ${f.sample} ${f.field}: expected ${f.expected}, got ${f.actual}`);
+      for (const k of c.conformance ?? []) if (!k.ok) out.push(`  - conformance ${k.name}: ${esc(k.detail)}`);
+      if (c.presentation?.status === 'fail') out.push(`  - presentation: ${esc(c.presentation.detail)}`);
     }
+  }
+  if (!verdict.pass) {
+    out.push('', '## Why the phase is blocked', '');
+    for (const why of verdict.reasons) out.push(`- ${esc(why)}`);
+    for (const m of verdict.missing) out.push(`- ${m.browser} / ${m.api} / ${m.executor}: required, missing from the report`);
   }
   if (r.env.length > 0) out.push('', ...envTable(r.env));
   return `${out.join('\n')}\n`;

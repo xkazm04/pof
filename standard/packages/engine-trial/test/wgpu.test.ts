@@ -10,6 +10,7 @@ import { chromium } from '@playwright/test';
 import { describe, expect, it } from 'vitest';
 import { SWIFTSHADER_ARGS, runMatrix } from '../src/matrix.ts';
 import { startTrialServer } from '../src/server.ts';
+import { expectAllChecks } from './checks.ts';
 
 const ENABLED = process.env.POF_TRIAL_GPU === '1';
 const PKG = fileURLToPath(new URL('../../../kernels/poof-kernel/pkg/', import.meta.url));
@@ -64,6 +65,8 @@ describe('engine-exec-wgpu (installed Chrome, real GPU)', () => {
     expect(b.worldCpu).toBeGreaterThanOrEqual(104 * 84); // the kernel's rows grow with use (Vec capacity), not with capacity
     expect(b.wasmMemory).toBeGreaterThan(0);
     expect('libraryGpu' in b).toBe(false); // no library total to report
+    expect(b.presentTargetsGpu).toBe(256 * 256 * 4); // render's Depth32Float, at the viewport size
+    expectAllChecks(r.cells[0]);
   }, 180_000);
 
   it('the kernel on WebGL2 either passes or is recorded with its reason', async ({ skip }) => {

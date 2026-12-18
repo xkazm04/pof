@@ -4,8 +4,11 @@
  * none. It talks to its parent only through one `postMessage`.
  *
  * Query: `executor=<ExecutorId>&api=<GraphicsApi>`. Sequence: build the probe scene, init, applyResources,
- * applyWorld, capture, checkCapture; then the destroy step (revision 2), capture, check against its samples;
- * post one result; destroy().
+ * applyWorld, capture, checkCapture, and stats() against the scene's expected instances and triangles; then the
+ * destroy step (revision 2), capture, check against its samples; then the presentation check: `render` the same
+ * frame and, in the same task, read the canvas back through a 2D canvas and compare the samples' colours (not
+ * applicable to the cpu executor, which presents nothing); then the conformance sequence (`conformance.ts`) on a
+ * fresh executor of the same kind; post one result; destroy(). Any failed check or step fails the cell.
  *
  * Test hooks (for the harness's own tests, never used by a real run):
  *  - `hang=1`          use an executor whose `init` never settles, whatever `executor` says (the timeout path);
@@ -15,11 +18,12 @@
  *
  * A factory that throws `NotBuiltError` (an executor whose build output is missing) also makes the cell `not-built`.
  */
-import { buildProbeScene, checkCapture, probeDestroyStep } from '@pof-std/engine-render3d';
+import { CONFORMANCE_SIZE, PROBE_COLOR_TOLERANCE, buildProbeScene, checkCapture, probeDestroyStep } from '@pof-std/engine-render3d';
 import type {
-  Executor, ExecutorId, ExecutorInfo, ExecutorStats, FrameRequest, GraphicsApi, ProbeFailure,
+  Executor, ExecutorId, ExecutorInfo, ExecutorStats, FrameRequest, GraphicsApi, ProbeFailure, ProbeSample,
 } from '@pof-std/engine-render3d';
-import type { CellStatus } from '../src/report.ts';
+import type { CellStatus, Presentation } from '../src/report.ts';
+import { runConformance, type ConformanceStep } from './conformance.ts';
 import { runEnv } from './env.ts';
 import { EXECUTORS, NotBuiltError } from './registry.ts';
 
@@ -32,6 +36,10 @@ export interface TrialFrameResult {
   failures: ProbeFailure[];
   info?: ExecutorInfo;
   stats?: ExecutorStats;
+  /** The render step: the presented canvas against the samples' colours. */
+  presentation?: Presentation;
+  /** The conformance sequence, one entry per step. */
+  conformance?: ConformanceStep[];
   /** `self.origin` as the frame sees it: `'null'` when the sandbox holds. */
   origin: string;
   ms: number;
@@ -57,6 +65,43 @@ function hangingExecutor(): Executor {
 }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+function canvasOf(width: number, height: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  document.body.appendChild(canvas);
+  return canvas;
+}
+
+/**
+ * Calls render and, in the same task, draws the canvas into a 2D canvas and reads it back, then compares each
+ * sample's colour within PROBE_COLOR_TOLERANCE. Answers the presentation verdict.
+ */
+function checkPresentation(exec: Executor, canvas: HTMLCanvasElement, f: FrameRequest, samples: readonly ProbeSample[]): Presentation {
+  const r = exec.render(f);
+  if (!r.drawn) return { status: 'fail', detail: `render: drawn: false: ${exec.stats().lastRenderError ?? 'no reason given'}` };
+  const w = canvas.width;
+  const h = canvas.height;
+  if (w !== f.viewport.width || h !== f.viewport.height) {
+    return { status: 'fail', detail: `render: the canvas is ${w}x${h}, not the viewport ${f.viewport.width}x${f.viewport.height}` };
+  }
+  const read = document.createElement('canvas');
+  read.width = w;
+  read.height = h;
+  const ctx = read.getContext('2d');
+  if (!ctx) return { status: 'fail', detail: 'render: no 2D context to read the canvas back' };
+  ctx.drawImage(canvas, 0, 0);
+  const px = ctx.getImageData(0, 0, w, h).data;
+  const off: string[] = [];
+  for (const s of samples) {
+    const p = (s.y * w + s.x) * 4;
+    const got = [px[p], px[p + 1], px[p + 2]];
+    if (got.some((v, i) => Math.abs(v - s.color[i]) > PROBE_COLOR_TOLERANCE)) off.push(`${s.name} ${got.join(',')} (expected ${s.color.join(',')})`);
+  }
+  if (off.length > 0) return { status: 'fail', detail: `render: the presented canvas differs: ${off.join('; ')}` };
+  return { status: 'pass', detail: `${samples.length} samples presented within ${PROBE_COLOR_TOLERANCE}` };
+}
 
 /** The frame request for revision 2: the same view, without the destroyed handles in the locked list. */
 function afterDestroyFrame(f: FrameRequest, destroyed: Uint32Array): FrameRequest {
@@ -97,10 +142,7 @@ async function probe(q: URLSearchParams, t0: number): Promise<TrialFrameResult> 
   try {
     exec = await factory();
     const scene = buildProbeScene();
-    const canvas = document.createElement('canvas');
-    canvas.width = scene.frame.viewport.width;
-    canvas.height = scene.frame.viewport.height;
-    document.body.appendChild(canvas);
+    const canvas = canvasOf(scene.frame.viewport.width, scene.frame.viewport.height);
 
     step = 'init';
     const init = await exec.init({ canvas, api: api as GraphicsApi, width: canvas.width, height: canvas.height });
@@ -121,6 +163,12 @@ async function probe(q: URLSearchParams, t0: number): Promise<TrialFrameResult> 
 
     step = 'capture';
     const first = checkCapture(await exec.capture(scene.frame), scene.samples);
+    const problems: string[] = [];
+    const counted = exec.stats();
+    if (counted.instances !== scene.expectedInstances || counted.triangles !== scene.expectedTriangles) {
+      problems.push(`stats after the first capture: ${counted.instances} instances and ${counted.triangles} triangles, `
+        + `not ${scene.expectedInstances} and ${scene.expectedTriangles}`);
+    }
 
     step = 'applyWorld (destroy step)';
     const destroy = probeDestroyStep(scene);
@@ -133,11 +181,29 @@ async function probe(q: URLSearchParams, t0: number): Promise<TrialFrameResult> 
     const second = checkCapture(await exec.capture(afterDestroyFrame(scene.frame, destroy.world.destroy.handles)), destroy.samples)
       .map((f) => ({ ...f, sample: `after-destroy/${f.sample}` }));
 
+    step = 'render';
+    const presentation: Presentation = api === 'cpu'
+      ? { status: 'not-applicable', detail: 'the cpu executor is the reference and presents nothing' }
+      : checkPresentation(exec, canvas, afterDestroyFrame(scene.frame, destroy.world.destroy.handles), destroy.samples);
+    if (presentation.status === 'fail') problems.push(presentation.detail);
+
     step = 'stats';
     const stats = exec.stats();
+    exec.destroy();
+
+    step = 'conformance';
+    const conformance = await runConformance(factory, {
+      canvas: canvasOf(CONFORMANCE_SIZE, CONFORMANCE_SIZE), api: api as GraphicsApi, width: CONFORMANCE_SIZE, height: CONFORMANCE_SIZE,
+    });
+    const broken = conformance.filter((c) => !c.ok);
+    if (broken.length > 0) problems.push(`conformance: ${broken.map((c) => `${c.name}: ${c.detail}`).join('; ')}`);
+
     const failures = [...first, ...second];
-    if (failures.length === 0) return done('pass', '', { info, stats });
-    return done('fail', `checkCapture: ${first.length} failure(s) at revision 1, ${second.length} after the destroy step`, { info, stats, failures });
+    if (failures.length > 0) {
+      problems.unshift(`checkCapture: ${first.length} failure(s) at revision 1, ${second.length} after the destroy step`);
+    }
+    const extra = { info, stats, presentation, conformance, failures };
+    return problems.length === 0 ? done('pass', '', extra) : done('fail', problems.join('; '), extra);
   } catch (e) {
     // A registered executor whose build output is missing is not built, not a failure.
     if (step === 'create' && e instanceof NotBuiltError) return done('not-built', e.message);

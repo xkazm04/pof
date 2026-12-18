@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { ExecutorStats } from '@pof-std/engine-render3d';
 import { SWIFTSHADER_ARGS, runMatrix } from '../src/matrix.ts';
 import { startTrialServer } from '../src/server.ts';
+import { expectAllChecks } from './checks.ts';
 
 const GPU_ENABLED = process.env.POF_TRIAL_GPU === '1';
 
@@ -18,7 +19,7 @@ const AFTER_DESTROY = { instances: 103, triangles: 206, skippedInstances: 0, app
 /** The named byte entries, the same scope as every executor's; libraryGpu is PlayCanvas's device total and overlaps them. */
 function expectBytes(stats: ExecutorStats): void {
   const b = stats.resourceBytes;
-  expect(b).toMatchObject({ captureTargetsGpu: 256 * 256 * 24, worldCpu: 16384 * 84 });
+  expect(b).toMatchObject({ captureTargetsGpu: 256 * 256 * 24, presentTargetsGpu: 256 * 256 * 4, worldCpu: 16384 * 84 });
   expect(b.meshGpu).toBe(48 + 12); // the probe quad: 4 positions, and 6 indices that PlayCanvas stores as 16-bit
   expect(b.meshCpu).toBeGreaterThan(0); // PlayCanvas keeps CPU copies of its buffers
   expect(b.instanceGpu).toBeGreaterThanOrEqual(103 * 68); // one instance buffer per group, 68 bytes an instance
@@ -36,6 +37,7 @@ describe('engine-exec-playcanvas', () => {
     expect(r.cells[0].info!.adapter).not.toBe('');
     expect(r.cells[0].stats).toMatchObject(AFTER_DESTROY);
     expectBytes(r.cells[0].stats!);
+    expectAllChecks(r.cells[0]);
   }, 120_000);
 
   it('playcanvas on WebGPU passes the probe in installed Chrome', async ({ skip }) => {
@@ -48,6 +50,7 @@ describe('engine-exec-playcanvas', () => {
     expect(r.cells[0].info!.adapter).not.toBe('');
     expect(r.cells[0].stats).toMatchObject(AFTER_DESTROY);
     expectBytes(r.cells[0].stats!);
+    expectAllChecks(r.cells[0]);
   }, 180_000);
 });
 

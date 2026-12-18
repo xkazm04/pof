@@ -1,0 +1,3 @@
+# Filtered runs of the probe (--only, --browsers) write these; only a full default run writes the committed evidence.
+phase1a-probe.partial.json
+phase1a-probe.partial.md

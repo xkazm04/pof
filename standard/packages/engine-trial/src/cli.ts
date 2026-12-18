@@ -3,15 +3,20 @@
  * `node standard/packages/engine-trial/src/cli.ts probe [--headed] [--only executor=<id>] [--browsers a,b]`
  *
  * Runs the probe matrix, then the environment probes in the same browsers (`runEnvProbes`; a browser whose
- * environment probing fails is left out of `env` and its error goes to the console), and writes `standard/trials/evidence/phase1a-probe.json` and `.md`. Exit 1 when the
- * phase check does not pass, 2 on bad arguments. Node 22.18+/24 strips TypeScript types, so this runs as is.
+ * environment probing fails is left out of `env` and its error goes to the console).
+ *
+ * A full default run (no `--only`, no `--browsers`) writes the committed evidence,
+ * `standard/trials/evidence/phase1a-probe.json` and `.md`, and exits 1 when the phase check does not pass. A
+ * filtered run writes `phase1a-probe.partial.json` and `.md` beside them (git-ignored), never the committed
+ * files, and the phase check does not apply to it: it says so and exits 0. Exit 2 on bad arguments. The kernel's
+ * size is recorded only when the wgpu executor took part. Node 22.18+/24 strips TypeScript types, so this runs as is.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { ExecutorId } from '@pof-std/engine-render3d';
 import { runEnvProbes } from './envProbes.ts';
 import { runMatrix, type MatrixOptions } from './matrix.ts';
-import { BROWSER_ORDER, EXECUTOR_ORDER, phaseCheck, toMarkdown, type BrowserId } from './report.ts';
+import { BROWSER_ORDER, EXECUTOR_ORDER, phaseCheck, toMarkdown, type BrowserId, type KernelSize } from './report.ts';
 
 const USAGE = 'usage: cli.ts probe [--headed] [--only executor=<id>] [--browsers a,b]';
 
@@ -47,23 +52,36 @@ try {
 } catch (e) {
   console.error(`environment probes: ${e instanceof Error ? e.message : String(e)}`);
 }
-// The wgpu kernel's download size, as `npm run trial:kernel` measured it; absent (unmeasured) when it is not built.
+// The wgpu kernel's download size, as `npm run trial:kernel` measured it: only when the wgpu executor took part in
+// this run, and absent (unmeasured) when it is not built.
 const sizeFile = fileURLToPath(new URL('../../../kernels/poof-kernel/pkg/size.json', import.meta.url));
-if (existsSync(sizeFile)) {
-  const size = JSON.parse(readFileSync(sizeFile, 'utf8')) as { rawBytes?: unknown; brotliBytes?: unknown };
+if (report.cells.some((c) => c.executor === 'wgpu') && existsSync(sizeFile)) {
+  const size = JSON.parse(readFileSync(sizeFile, 'utf8')) as Partial<Record<keyof KernelSize, unknown>>;
   if (typeof size.rawBytes === 'number' && typeof size.brotliBytes === 'number') {
-    report.kernel = { rawBytes: size.rawBytes, brotliBytes: size.brotliBytes };
+    const kernel: KernelSize = { rawBytes: size.rawBytes, brotliBytes: size.brotliBytes };
+    if (typeof size.sha256 === 'string') kernel.sha256 = size.sha256;
+    const only = size.webgpuOnly as { rawBytes?: unknown; brotliBytes?: unknown } | string | undefined;
+    if (only === 'unmeasured') kernel.webgpuOnly = 'unmeasured';
+    else if (typeof only === 'object' && typeof only.rawBytes === 'number' && typeof only.brotliBytes === 'number') {
+      kernel.webgpuOnly = { rawBytes: only.rawBytes, brotliBytes: only.brotliBytes };
+    }
+    if (typeof size.webgpuOnlyReason === 'string') kernel.webgpuOnlyReason = size.webgpuOnlyReason;
+    report.kernel = kernel;
   }
 }
+const partial = args.value.executors !== undefined || args.value.browsers !== undefined;
 const dir = fileURLToPath(new URL('../../../trials/evidence/', import.meta.url));
 mkdirSync(dir, { recursive: true });
-const json = `${dir}phase1a-probe.json`;
-const md = `${dir}phase1a-probe.md`;
+const base = partial ? 'phase1a-probe.partial' : 'phase1a-probe';
+const json = `${dir}${base}.json`;
+const md = `${dir}${base}.md`;
 writeFileSync(json, `${JSON.stringify(report, null, 2)}\n`);
 writeFileSync(md, toMarkdown(report));
 const verdict = phaseCheck(report);
 process.stdout.write(`${toMarkdown(report)}\nwrote ${json}\nwrote ${md}\n`);
-if (!verdict.pass) {
-  process.stderr.write(`phase check blocked by ${verdict.blocking.length} cell(s)\n`);
+if (partial) {
+  process.stdout.write('a partial run (--only or --browsers): the phase check does not apply to it, and the committed evidence is unchanged\n');
+} else if (!verdict.pass) {
+  process.stderr.write(`phase check blocked by ${verdict.blocking.length} cell(s) and ${verdict.missing.length} missing required cell(s)\n`);
   process.exit(1);
 }

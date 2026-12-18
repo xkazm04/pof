@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { phaseCheck, toMarkdown, type EnvProbe, type ProbeCell, type ProbeReport } from '../src/report.ts';
+import { phaseCheck, requiredCells, toMarkdown, type EnvProbe, type ProbeCell, type ProbeReport } from '../src/report.ts';
 
 const cell = (over: Partial<ProbeCell>): ProbeCell => ({
   browser: 'chromium-swiftshader',
@@ -22,25 +22,83 @@ const report = (cells: ProbeCell[]): ProbeReport => ({
   env: [],
 });
 
+/** Every required cell, passing, with chromium-swiftshader's webgpu cells unsupported as they are today. */
+const full = (): ProbeCell[] => requiredCells().map(({ browser, api, executor, requirement }) =>
+  requirement === 'pass-or-unsupported'
+    ? cell({ browser, api, executor, status: 'unsupported', detail: 'navigator.gpu.requestAdapter returned no adapter' })
+    : cell({ browser, api, executor }));
+const at = (cells: ProbeCell[], browser: string, api: string, executor: string): ProbeCell =>
+  cells.find((c) => c.browser === browser && c.api === api && c.executor === executor)!;
+
 describe('phaseCheck', () => {
-  it('blocks on fail, on not-built, and on a non-pass cell without a detail', () => {
-    const ok = report([cell({}), cell({ browser: 'firefox', api: 'webgpu', executor: 'wgpu', status: 'unsupported', detail: 'no adapter' })]);
-    expect(phaseCheck(ok)).toEqual({ pass: true, blocking: [] });
+  it('encodes the required cells of the spec', () => {
+    const req = requiredCells();
+    expect(req).toHaveLength(2 * 7 + 7);
+    expect(req.filter((c) => c.requirement === 'finding').map((c) => `${c.browser}/${c.api}/${c.executor}`))
+      .toEqual(['chrome-gpu/webgl2/wgpu', 'firefox/webgl2/wgpu']);
+    expect(req.filter((c) => c.requirement === 'pass-or-unsupported').map((c) => `${c.browser}/${c.api}/${c.executor}`))
+      .toEqual(['chromium-swiftshader/webgpu/playcanvas', 'chromium-swiftshader/webgpu/poof', 'chromium-swiftshader/webgpu/wgpu']);
+  });
 
-    const failed = cell({ status: 'fail', detail: 'timeout' });
-    const r1 = phaseCheck(report([cell({ browser: 'firefox' }), failed]));
-    expect(r1.pass).toBe(false);
-    expect(r1.blocking).toEqual([failed]);
+  it('passes a full run, and a required cell that is missing blocks', () => {
+    expect(phaseCheck(report(full()))).toEqual({ pass: true, blocking: [], reasons: [], missing: [] });
+    const cells = full().filter((c) => !(c.browser === 'firefox' && c.api === 'webgpu' && c.executor === 'poof'));
+    expect(phaseCheck(report(cells))).toMatchObject({ pass: false, blocking: [], missing: [{ browser: 'firefox', api: 'webgpu', executor: 'poof' }] });
+    // A filtered run is missing most required cells: it cannot pass (the CLI says the check does not apply to it).
+    expect(phaseCheck(report([cell({})])).pass).toBe(false);
+  });
 
-    const notBuilt = cell({ api: 'webgl2', executor: 'poof', status: 'not-built', detail: 'executor not registered' });
-    const r2 = phaseCheck(report([cell({}), notBuilt]));
-    expect(r2.pass).toBe(false);
-    expect(r2.blocking).toEqual([notBuilt]);
+  it('a required cell that is not pass blocks, unsupported and not-built included', () => {
+    for (const status of ['fail', 'unsupported', 'not-built'] as const) {
+      const cells = full();
+      const c = at(cells, 'chrome-gpu', 'webgpu', 'playcanvas');
+      Object.assign(c, { status, detail: 'some reason' });
+      const v = phaseCheck(report(cells));
+      expect(v.blocking).toEqual([c]);
+      expect(v.reasons).toEqual([`chrome-gpu / webgpu / playcanvas: required to pass, is ${status}`]);
+    }
+  });
 
-    const silent = cell({ api: 'webgpu', executor: 'playcanvas', status: 'unsupported', detail: '  ' });
-    const r3 = phaseCheck(report([cell({}), silent]));
-    expect(r3.pass).toBe(false);
-    expect(r3.blocking).toEqual([silent]);
+  it('wgpu on webgl2 in a real browser may be a recorded finding, but never a silent one', () => {
+    const cells = full();
+    Object.assign(at(cells, 'firefox', 'webgl2', 'wgpu'), { status: 'fail', detail: 'checkCapture: 2 failure(s)' });
+    Object.assign(at(cells, 'chrome-gpu', 'webgl2', 'wgpu'), { status: 'unsupported', detail: 'no adapter' });
+    expect(phaseCheck(report(cells)).pass).toBe(true);
+    Object.assign(at(cells, 'firefox', 'webgl2', 'wgpu'), { detail: ' ' });
+    expect(phaseCheck(report(cells)).blocking).toEqual([at(cells, 'firefox', 'webgl2', 'wgpu')]);
+  });
+
+  it('a browser that failed to launch has fail cells, which block', () => {
+    const cells = full().map((c) => (c.browser === 'firefox' ? { ...c, status: 'fail' as const, detail: 'launch: Executable does not exist' } : c));
+    const v = phaseCheck(report(cells));
+    expect(v.pass).toBe(false);
+    expect(v.blocking.every((c) => c.browser === 'firefox')).toBe(true);
+    expect(v.blocking).toHaveLength(6); // every firefox cell but the wgpu/webgl2 finding
+  });
+
+  it('an unsupported cell blocks when another executor passed in the same browser and api, or the environment shows the api', () => {
+    const cells = full();
+    Object.assign(at(cells, 'chromium-swiftshader', 'webgpu', 'poof'), { status: 'pass', detail: '' });
+    const v = phaseCheck(report(cells));
+    expect(v.blocking.map((c) => c.executor).sort()).toEqual(['playcanvas', 'wgpu']);
+    expect(v.reasons[0]).toMatch(/another executor passed/);
+
+    const env = (webgpu: EnvProbe['webgpu']): EnvProbe => ({
+      browser: 'chromium-swiftshader', browserVersion: '1', isolation: 'none', origin: 'null', crossOriginIsolated: false, secureContext: true,
+      workerSecureContext: false, sharedArrayBuffer: 'no', indexedDb: 'no', blobWorker: 'yes', offscreenWebgl2InWorker: 'yes',
+      offscreenWebgpuInWorker: { no: 'api-absent' }, webgl2: { renderer: 'SwiftShader', parallelShaderCompile: false }, webgpu,
+    });
+    expect(phaseCheck({ ...report(full()), env: [env({ no: 'no-adapter' })] }).pass).toBe(true);
+    const present = phaseCheck({ ...report(full()), env: [env({ vendor: 'google', architecture: 'swiftshader', features: [] })] });
+    expect(present.blocking).toHaveLength(3);
+    expect(present.reasons[0]).toMatch(/environment probe shows webgpu present/);
+  });
+
+  it('blocks a non-pass cell without a detail, and a fail or not-built cell outside the requirements', () => {
+    const silent = cell({ browser: 'chromium-swiftshader', api: 'webgpu', executor: 'playcanvas', status: 'unsupported', detail: '  ' });
+    const extra = cell({ browser: 'chrome-gpu', api: 'cpu', executor: 'poof', status: 'not-built', detail: 'executor not registered' });
+    const cells = [...full().filter((c) => !(c.browser === 'chromium-swiftshader' && c.api === 'webgpu' && c.executor === 'playcanvas')), silent, extra];
+    expect(phaseCheck(report(cells)).blocking).toEqual([silent, extra]);
   });
 });
 
@@ -53,7 +111,7 @@ describe('toMarkdown', () => {
       cell({ browser: 'chrome-gpu', api: 'webgl2', executor: 'poof', status: 'fail', detail: 'checkCapture: 1 failure' }),
     ]);
     const md = toMarkdown(r);
-    const lines = md.split('\n');
+    const lines = md.slice(0, md.indexOf('## Browsers')).split('\n'); // the main table only
     const header = lines.find((l) => l.startsWith('| browser | api |'));
     expect(header).toBe('| browser | api | cpu | poof | wgpu |');
     const rows = lines.filter((l) => /^\| (chromium-swiftshader|chrome-gpu|firefox) \|/.test(l));
@@ -68,6 +126,42 @@ describe('toMarkdown', () => {
     expect(md).toContain('fail');
     expect(md).toContain('abc123');
     expect(md).toMatch(/phase check: \*\*blocked\*\*/i);
+  });
+
+  it('prints the kernel, the renderers, the presentation and conformance results and the memory table', () => {
+    const stats = {
+      drawCalls: 3, triangles: 206, instances: 103, skippedInstances: 0, appliedRevision: 2, appliedResourceSeq: 1,
+      resourceBytes: { meshGpu: 60, libraryGpu: 2000000, wasmMemory: 65536 },
+    };
+    const r: ProbeReport = {
+      ...report([
+        cell({ conformance: [{ name: 'seq-gap', ok: true, detail: '' }], presentation: { status: 'not-applicable', detail: 'presents nothing' }, ms: 41.6 }),
+        cell({
+          browser: 'firefox', api: 'webgl2', executor: 'playcanvas', status: 'fail', detail: 'conformance: mid-tone: 127,64,200,255', stats,
+          presentation: { status: 'fail', detail: 'render: drawn: false: lost' }, conformance: [{ name: 'mid-tone', ok: false, detail: '127,64,200,255' }],
+        }),
+      ]),
+      kernel: { rawBytes: 4000, brotliBytes: 700, sha256: 'ab'.repeat(32), webgpuOnly: { rawBytes: 600, brotliBytes: 100 } },
+      renderers: { firefox: 'ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar' },
+    };
+    const md = toMarkdown(r);
+    expect(md).toContain('- served wasm (WebGPU and WebGL2 backends): 4000 bytes raw, 700 bytes Brotli-11');
+    expect(md).toContain(`- sha256: ${'ab'.repeat(32)}`);
+    expect(md).toContain('- WebGPU-only build: 600 bytes raw, 100 bytes Brotli-11');
+    expect(md).toMatch(/- firefox: 140\.0; WebGL renderer: ANGLE .*GTX 980.* \(Firefox sanitises this string: it reports a generic model/);
+    expect(md).toContain('load-and-probe time');
+    expect(md).toContain('| chromium-swiftshader | cpu | cpu | not-applicable | 1/1 | 42 |');
+    expect(md).toContain('| firefox | webgl2 | playcanvas | fail | 0/1 |');
+    expect(md).toContain('libraryGpu is a device-wide total');
+    expect(md).toContain('| firefox | webgl2 | playcanvas | 60 | - | - | - | - | - | - | 2000000 | 65536 |');
+    expect(md).toContain('  - conformance mid-tone: 127,64,200,255');
+    expect(md).toContain('  - presentation: render: drawn: false: lost');
+    expect(md).toContain('## Why the phase is blocked');
+    expect(md).toMatch(/chrome-gpu \/ webgpu \/ poof: required, missing from the report/);
+    const unmeasured = toMarkdown({ ...r, kernel: { rawBytes: 1, brotliBytes: 1, webgpuOnly: 'unmeasured', webgpuOnlyReason: 'cargo failed' } });
+    expect(unmeasured).toContain('- WebGPU-only build: unmeasured (cargo failed)');
+    expect(unmeasured).toContain('- sha256: unmeasured');
+    expect(toMarkdown(report([cell({})]))).not.toContain('## wgpu kernel');
   });
 });
 
@@ -120,8 +214,8 @@ describe('toMarkdown: the environment table', () => {
     expect(isolated.slice(1, 8)).toEqual(['document-isolation-policy', 'null', 'true', 'true', 'false', 'yes', `error: ${long.slice(0, 60)}`]);
     expect(ff[5]).toBe('error: timeout');
     expect(ff.slice(-3)).toEqual(['error: timeout', 'no', 'no (no-adapter)']);
-    // Environment findings never block the phase.
-    expect(phaseCheck(r)).toEqual({ pass: true, blocking: [] });
+    // Environment findings never block a passing cell (this report is partial, so only missing cells block).
+    expect(phaseCheck(r).blocking).toEqual([]);
   });
 
   it('prints no environment section when there are no records', () => {

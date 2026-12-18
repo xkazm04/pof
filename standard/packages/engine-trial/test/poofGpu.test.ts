@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { runMatrix } from '../src/matrix.ts';
+import { expectAllChecks } from './checks.ts';
 
 const ENABLED = process.env.POF_TRIAL_GPU === '1';
 
@@ -24,6 +25,8 @@ describe('engine-exec-poof on WebGPU (installed Chrome, real GPU)', () => {
     // The probe quad (48 + 24 bytes), 128 instances of 72 bytes, the world at the default capacity, the 256x256 capture targets.
     expect(r.cells[0].stats!.resourceBytes).toMatchObject({
       meshGpu: 72, meshCpu: 0, instanceGpu: 128 * 72, instanceCpu: 128 * 72, worldCpu: 16384 * 84, captureTargetsGpu: 256 * 256 * 12,
+      presentTargetsGpu: 256 * 256 * 4, // render's depth32float buffer, at the viewport size
     });
+    expectAllChecks(r.cells[0]);
   }, 180_000);
 });

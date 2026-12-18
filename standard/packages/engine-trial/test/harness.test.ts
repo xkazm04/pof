@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { Browser } from '@playwright/test';
 import { runBrowserCells, runMatrix, SWIFTSHADER_ARGS, type CellPlan } from '../src/matrix.ts';
 import { startTrialServer } from '../src/server.ts';
+import { expectAllChecks } from './checks.ts';
 
 describe('engine-trial probe harness (headless Chromium, SwiftShader)', () => {
   it('runs the cpu executor inside the sandboxed frame and passes both checks', async () => {
@@ -15,8 +16,10 @@ describe('engine-trial probe harness (headless Chromium, SwiftShader)', () => {
     expect(r.cells).toHaveLength(1);
     expect(r.cells[0]).toMatchObject({ browser: 'chromium-swiftshader', api: 'cpu', executor: 'cpu', status: 'pass', failures: [] });
     expect(r.cells[0].info).toMatchObject({ executor: 'cpu', api: 'cpu' });
-    // Second check ran after the destroy step: 104 instances drawn first, 103 after.
-    expect(r.cells[0].stats).toMatchObject({ instances: 103, appliedRevision: 2, appliedResourceSeq: 1 });
+    // Stats are read after the destroy step and the render step: 104 instances drawn first (checked in the frame), 103 after.
+    expect(r.cells[0].stats).toMatchObject({ instances: 103, triangles: 206, drawCalls: 3, appliedRevision: 2, appliedResourceSeq: 1 });
+    expect(r.cells[0].stats!.resourceBytes).toEqual({ meshCpu: 72, worldCpu: 16384 * 84 });
+    expectAllChecks(r.cells[0]);
     expect(r.cells[0].browserVersion).not.toBe('unmeasured');
     expect(r.cells[0].ms).toBeGreaterThan(0);
     expect(r.commit).toMatch(/^[0-9a-f]{40}$/);

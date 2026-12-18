@@ -1,7 +1,8 @@
 /**
  * Runs the probe across browsers, graphics APIs and executors: one fresh page per cell, each framing the
  * probe in a sandboxed iframe (see `harness/`). Never throws for a cell: a browser that cannot launch
- * makes its cells `unsupported`, a cell with no result within `cellTimeoutMs` is `fail` / `timeout`.
+ * makes its cells `fail` with the launch error (a browser that did not run proves nothing, so it blocks the phase),
+ * a cell with no result within `cellTimeoutMs` is `fail` / `timeout`.
  */
 import { execFileSync } from 'node:child_process';
 import { arch, cpus, release, type } from 'node:os';
@@ -114,6 +115,8 @@ async function runCell(
     failures: r.failures,
     ...(r.info === undefined ? {} : { info: r.info }),
     ...(r.stats === undefined ? {} : { stats: r.stats }),
+    ...(r.presentation === undefined ? {} : { presentation: r.presentation }),
+    ...(r.conformance === undefined ? {} : { conformance: r.conformance }),
     ms: r.ms,
   };
   return { cell, ...extra };
@@ -228,7 +231,7 @@ export async function runMatrix(o: MatrixOptions = {}): Promise<ProbeReport> {
       } catch (e) {
         const detail = `launch: ${firstLine(e)}`;
         const ms = performance.now() - t0;
-        for (const c of mine) cells.push({ ...c, browserVersion: UNMEASURED, status: 'unsupported', detail, failures: [], ms });
+        for (const c of mine) cells.push({ ...c, browserVersion: UNMEASURED, status: 'fail', detail, failures: [], ms });
         continue;
       }
       try {
@@ -254,5 +257,6 @@ export async function runMatrix(o: MatrixOptions = {}): Promise<ProbeReport> {
     machine: { os: `${type()} ${release()} ${arch()}`, cpu: cpus()[0]?.model.trim() || UNMEASURED, gpu },
     cells,
     env: [],
+    ...(renderers.size === 0 ? {} : { renderers: Object.fromEntries(renderers) }),
   };
 }
