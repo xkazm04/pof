@@ -1,11 +1,12 @@
 'use client';
 
 /**
- * The hall's headline when nothing is selected: the top move as one line with its action buttons. The first problem
- * only a person can move (its choices post as on every problem panel; what each one leads to is its hover text and
- * its described-by line, not a paragraph under it); else rank 1 (what Claude Code is doing); else the decision asked
- * now (accept Claude Code's pick, decide for me, or open it). One line of cause under the headline; the long detail
- * opens behind "Details".
+ * The hall's headline when nothing is selected. When a person has a move: the first problem only a person can move (its
+ * choices post as on every problem panel; what each one leads to is its hover text and its described-by line, not a
+ * paragraph under it), one line of cause, the long detail behind "Details". Else the decision asked now (accept Claude
+ * Code's pick, decide for me, or open it). Else nothing needs the owner, and the headline says so plainly, with what
+ * Claude Code has in hand and how many drafts wait for a read (the draft list under it carries the quick buttons):
+ * Claude Code's own problem is never presented as what needs the owner.
  */
 import { useId, useState } from 'react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
@@ -14,7 +15,7 @@ import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
 import { Keynote, MarkGlyph } from '../DecisionMark';
 import { ChoiceButtons, ClickNoteLine } from '../ProblemPanel';
 import { decisionClick, moverOf, problemClick } from '../model';
-import { areaLabel, topMoveOf } from '../planModel';
+import { areaLabel, draftIds, lanesOf, topMoveOf, type TopMove as Top } from '../planModel';
 import { useActionRunner } from '../useActionRunner';
 import type { GameStatus } from '../useGameStatus';
 
@@ -33,11 +34,38 @@ function Details({ text }: { text: string }) {
   );
 }
 
+/**
+ * What the headline is about: a problem a person moves (the first by rank), else the question asked now, else null (the
+ * owner has nothing to do, whatever Claude Code is working on).
+ */
+export function ownerTopOf(snap: StatusSnapshot): Top {
+  const { mine } = lanesOf(snap);
+  const top = topMoveOf(snap);
+  if (mine.length > 0) return top?.kind === 'problem' && moverOf(top.b).needsHuman ? top : { kind: 'problem', b: mine[0] };
+  if (top?.kind === 'question') return top;
+  return snap.dominant?.kind === 'question' ? { kind: 'question', q: snap.dominant } : null;
+}
+
 export function TopMove({ snap, act, onOpen }: { snap: StatusSnapshot; act: GameStatus['act']; onOpen: (dimension: string) => void }) {
   const runner = useActionRunner(act);
-  const top = topMoveOf(snap);
+  const top = ownerTopOf(snap);
   if (!top) {
-    return <p className="fp-top-calm" data-testid="fp-top-move"><MarkGlyph kind="evidenced" size={32} />Nothing waits on you. Nothing is in the way.</p>;
+    const agent = snap.blockers.length;
+    const drafts = draftIds(snap).length;
+    if (agent === 0 && drafts === 0) {
+      return <p className="fp-top-calm" data-testid="fp-top-move"><MarkGlyph kind="evidenced" size={28} />Nothing waits on you. Nothing is in the way.</p>;
+    }
+    const line = [
+      agent ? `Claude Code has the ${agent === 1 ? 'open problem' : `${agent} open problems`} in hand.` : 'Nothing is in the way.',
+      drafts ? `${drafts} ${drafts === 1 ? 'draft waits' : 'drafts wait'} for your read: confirm what is right, change what is not.` : '',
+    ].filter(Boolean).join(' ');
+    return (
+      <section className="fp-top" data-testid="fp-top-move" data-calm="true" aria-labelledby="fp-top-h">
+        <p className="fp-kicker"><MarkGlyph kind="confirmed" size={16} />Your move<span>· none</span></p>
+        <h3 id="fp-top-h" className="fp-headline">Nothing needs you right now</h3>
+        <p className="fp-top-cause">{line}</p>
+      </section>
+    );
   }
   const off = runner.busy !== null;
   const dim = top.kind === 'problem' ? top.b.dimension : top.q.dimension;
@@ -50,7 +78,7 @@ export function TopMove({ snap, act, onOpen }: { snap: StatusSnapshot; act: Game
     const q = top.q;
     return (
       <section className="fp-top" data-testid="fp-top-move" aria-labelledby="fp-top-h">
-        <p className="fp-kicker"><MarkGlyph kind="asked" size={16} />What needs you <span>· a question for you · {area}</span></p>
+        <p className="fp-kicker"><MarkGlyph kind="asked" size={16} />What needs you<span>· a question for you · {area}</span></p>
         <h3 id="fp-top-h" className="fp-headline">{q.title}</h3>
         {q.proposal && <p className="fp-top-cause"><b>Claude Code’s pick:</b> {q.proposal}</p>}
         <div className="fp-top-actions">
@@ -79,7 +107,7 @@ export function TopMove({ snap, act, onOpen }: { snap: StatusSnapshot; act: Game
     <section className="fp-top" data-testid="fp-top-move" data-mover={m.kind} aria-labelledby="fp-top-h">
       <p className="fp-kicker">
         <Keynote n={b.rank} severity={b.severity} mover={m} />What needs you
-        <span>· {m.needsHuman ? (m.kind === 'you' ? 'your top move' : m.label) : `rank 1 · ${m.label}`} · {area}</span>
+        <span>· {m.kind === 'you' ? 'your top move' : m.label} · {area}</span>
       </p>
       <h3 id="fp-top-h" className="fp-headline">{b.title}</h3>
       {b.cause && <p className="fp-top-cause" data-testid="fp-cause">{b.cause}</p>}

@@ -2,17 +2,19 @@
 
 /**
  * One problem in a lane: keynote and title (its room and decision are its hover text and part of its name). An owner row carries its move as buttons (one per choice, posting
- * answer + choice exactly as a problem panel does; "Open" when the move has no choices); an agent row is one button
- * that opens the decision the problem sits on.
+ * answer + choice exactly as a problem panel does; "Open" when the move has no choices). An agent row opens the
+ * decision the problem sits on; when that decision is still a draft it carries the quick Confirm / Change
+ * (`QuickDecide`), so the owner can settle the draft without opening it while Claude Code works the problem.
  */
 import { ArrowRight } from 'lucide-react';
 import type { Blocker, StatusSnapshot } from '@pof-std/contracts';
 import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
 import { Keynote } from '../DecisionMark';
-import { isAgentChoice, moverOf, problemClick } from '../model';
+import { decisionClick, isAgentChoice, moverOf, problemClick } from '../model';
 import { areaLabel } from '../planModel';
 import { useActionRunner } from '../useActionRunner';
 import type { GameStatus } from '../useGameStatus';
+import { QuickDecide } from './QuickDecide';
 
 export function LaneRow({ b, snap, act, onOpen, top }: {
   b: Blocker; snap: StatusSnapshot; act: GameStatus['act']; onOpen: (dimension: string) => void; top: boolean;
@@ -23,14 +25,18 @@ export function LaneRow({ b, snap, act, onOpen, top }: {
   const where = `${areaLabel(snap, b.area)}${d ? ` · ${d.label}` : ''}`;
   const pending = problemClick(snap, b) !== null;
   if (!m.needsHuman) {
+    const draft = d && d.state === 'proposed' ? d : null;
     return (
       <li className="fp-lane-row" data-mover="agent">
-        <button type="button" className="fp-lane-hit focus-ring" onClick={() => onOpen(b.dimension)} title={where}
-          aria-label={`Problem ${b.rank}: ${b.title}. ${m.label}. Open ${d?.label ?? b.dimension}`}>
-          <Keynote n={b.rank} severity={b.severity} mover={m} />
-          <span className="fp-lane-text"><b>{b.title}</b><span>{where}</span></span>
-          <ArrowRight size={16} aria-hidden />
-        </button>
+        <div className="fp-lane-line">
+          <button type="button" className="fp-lane-hit focus-ring" onClick={() => onOpen(b.dimension)} title={where}
+            aria-label={`Problem ${b.rank}: ${b.title}. ${m.label}. Open ${d?.label ?? b.dimension}`}>
+            <Keynote n={b.rank} severity={b.severity} mover={m} />
+            <span className="fp-lane-text"><b>{b.title}</b><span>{where}</span></span>
+            {!draft && <ArrowRight size={16} aria-hidden />}
+          </button>
+          {draft && <QuickDecide d={{ ...draft, id: b.dimension }} act={act} note={decisionClick(snap, b.dimension, draft.label)} confirmText="Confirm draft" quiet />}
+        </div>
       </li>
     );
   }

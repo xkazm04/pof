@@ -38,7 +38,7 @@ export function Lanes({ snap, act, onOpen, topId }: {
       <Lane id="fp-lane-you" title="Your move" icon={<User size={17} strokeWidth={2.2} aria-hidden />} rows={mine}
         aside={rankWords(mine, n)} snap={snap} act={act} onOpen={onOpen} topId={topId} />
       <Lane id="fp-lane-agent" title="Claude Code’s move" icon={<PencilGlyph size={16} />} rows={agent}
-        aside={agent.length ? 'nothing for you to do' : ''} snap={snap} act={act} onOpen={onOpen} />
+        aside={agent.length ? 'Claude Code works these' : ''} snap={snap} act={act} onOpen={onOpen} />
     </div>
   );
 }
