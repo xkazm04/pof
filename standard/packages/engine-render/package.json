@@ -1,0 +1,17 @@
+{
+  "name": "@pof-std/engine-render",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Poof engine's render interface: a retained scene as data, a pure command applier, 2.5D draw order, per-frame view math and the measured fidelity-tier controller. No renderer library: adapters (engine-pixi first) implement Renderer.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0"
+  }
+}

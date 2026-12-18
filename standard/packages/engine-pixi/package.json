@@ -1,0 +1,23 @@
+{
+  "name": "@pof-std/engine-pixi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Adapter #1 of the Poof render seam: @pof-std/engine-render's Renderer on PixiJS v8 (WebGL; WebGPU opt-in renders flat-tint). Batched atlas sprites, parallax layers, depth sort, deferred normal-map lighting, tier effects, and a headless golden-image harness.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0",
+    "@pof-std/engine-render": "0.1.0",
+    "pixi.js": "^8.23.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "vite": "^8.4.4"
+  }
+}
