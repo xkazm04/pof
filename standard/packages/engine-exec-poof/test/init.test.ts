@@ -1,10 +1,10 @@
 /**
  * The init paths that need no GPU: node has no DOM, no canvas and no WebGL2, so every one of these must answer
- * `api-unavailable` with a detail naming what is missing, and none may throw. The drawing itself is proven in a
+ * `api-unavailable` with a detail naming what is missing (an exception is `init-failed`), and none may throw. The drawing itself is proven in a
  * real browser by `engine-trial/test/poofGl.test.ts`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildProbeScene, probeDestroyStep } from '@pof-std/engine-render3d';
+import { NOT_INITIALISED, buildProbeScene, probeDestroyStep } from '@pof-std/engine-render3d';
 import { createPoofExecutor } from '../src/index.ts';
 
 type FakeCanvas = HTMLCanvasElement;
@@ -23,12 +23,12 @@ describe('engine-exec-poof init without a GPU', () => {
     expect(!r.ok && r.detail).toMatch(/WebGL2 context/);
   });
 
-  it('answers api-unavailable when asking for the context throws', async () => {
+  it('answers init-failed, not api-unavailable, when asking for the context throws', async () => {
     const canvas = canvasWith(() => {
       throw new Error('context creation exploded');
     });
     const r = await createPoofExecutor().init({ api: 'webgl2', width: 256, height: 256, canvas });
-    expect(r).toMatchObject({ ok: false, reason: 'api-unavailable' });
+    expect(r).toMatchObject({ ok: false, reason: 'init-failed' });
     expect(!r.ok && r.detail).toMatch(/context creation exploded/);
   });
 
@@ -38,7 +38,7 @@ describe('engine-exec-poof init without a GPU', () => {
     expect(!r.ok && r.detail).toContain('cpu');
   });
 
-  it('capture after a context loss rejects instead of resolving with zero-filled buffers', async () => {
+  it('after a context loss: isLost, capture rejects, applyResources fails, render draws nothing, the world and stats still answer', async () => {
     // A minimal fake WebGL2 context: UPPER_CASE names are distinct constants, every call succeeds, readPixels
     // writes nothing (as on a lost context). It only needs to carry init through to a held context.
     let lost = false;
@@ -53,6 +53,7 @@ describe('engine-exec-poof init without a GPU', () => {
       getParameter: () => 8,
       getExtension: () => null,
       getShaderInfoLog: () => '',
+      getError: () => constant('NO_ERROR'),
       getProgramInfoLog: () => '',
     };
     const fake: object = new Proxy({ canvas: { width: 256, height: 256 } }, {
@@ -65,24 +66,40 @@ describe('engine-exec-poof init without a GPU', () => {
     });
     const ex = createPoofExecutor();
     const s = buildProbeScene();
-    expect(await ex.init({ api: 'webgl2', width: 256, height: 256, canvas: canvasWith(() => fake) })).toMatchObject({ ok: true });
+    const canvas = canvasWith(() => fake);
+    expect(await ex.init({ api: 'webgl2', width: 256, height: 256, canvas })).toMatchObject({ ok: true });
     expect((await ex.applyResources(s.resources)).ok).toBe(true);
     ex.applyWorld(s.world);
+    expect(ex.render({ ...s.frame, viewport: { width: 128, height: 64 } })).toEqual({ drawn: true });
+    expect([canvas.width, canvas.height]).toEqual([128, 64]); // render resized the canvas to the viewport
+    expect(ex.stats().resourceBytes).toMatchObject({ presentTargetsGpu: 128 * 64 * 4, captureTargetsGpu: 0 });
+    expect(ex.isLost()).toBe(false);
     lost = true;
+    expect(ex.isLost()).toBe(true);
     await expect(ex.capture(s.frame)).rejects.toThrow(/context is lost/);
     expect(ex.render(s.frame)).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError).toMatch(/lost/);
+    expect(await ex.applyResources({ seq: 2, commands: [] })).toEqual({ ok: false, reason: 'failed', detail: 'the WebGL2 context is lost' });
+    expect(ex.applyWorld(probeDestroyStep(s).world)).toEqual({ ok: true, revision: 2 });
+    lost = false; // a context the browser restores does not make the executor un-lost
+    expect(ex.isLost()).toBe(true);
     ex.destroy();
   });
 
-  it('before a successful init it holds the world, draws nothing and refuses resources', async () => {
+  it('before a successful init and after destroy every method but init and destroy fails with executor is not initialised', async () => {
     const ex = createPoofExecutor();
     const s = buildProbeScene();
-    expect(ex.applyWorld(s.world)).toEqual({ ok: true, revision: 1 });
-    expect(await ex.applyResources(s.resources)).toMatchObject({ ok: false, reason: 'failed' });
-    expect(ex.render(s.frame)).toEqual({ drawn: false });
-    await expect(ex.capture(s.frame)).rejects.toThrow(/init/);
-    expect(ex.stats()).toMatchObject({ drawCalls: 0, instances: 0, appliedRevision: 1, appliedResourceSeq: 0 });
+    const check = async () => {
+      for (const call of [() => ex.applyWorld(s.world), () => ex.render(s.frame), () => ex.stats(), () => ex.isLost()]) {
+        expect(call).toThrow(NOT_INITIALISED);
+      }
+      await expect(ex.applyResources(s.resources)).rejects.toThrow(NOT_INITIALISED);
+      await expect(ex.capture(s.frame)).rejects.toThrow(NOT_INITIALISED);
+    };
     ex.destroy();
+    await check();
+    expect((await ex.init({ api: 'webgl2', width: 256, height: 256 })).ok).toBe(false); // no canvas: still uninitialised
+    await check();
   });
 });
 
@@ -137,6 +154,8 @@ const adapterFor = (device: Anything | (() => Promise<Anything>)) => ({
   features: new Set<string>(),
   requestDevice: typeof device === 'function' ? device : async () => device,
 });
+/** A canvas whose webgpu context accepts everything (an `anything()` object). */
+const gpuCanvas = (): FakeCanvas => canvasWith(() => anything());
 const WEBGPU = { api: 'webgpu', width: 256, height: 256 } as const;
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -160,7 +179,7 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
       throw new Error('adapter request exploded');
     }));
     const threw = await createPoofExecutor().init(WEBGPU);
-    expect(threw).toMatchObject({ ok: false, reason: 'api-unavailable' });
+    expect(threw).toMatchObject({ ok: false, reason: 'init-failed' }); // an exception is not an absent api
     expect(!threw.ok && threw.detail).toMatch(/adapter request exploded/);
   });
 
@@ -184,18 +203,19 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     expect(!r.ok && r.detail).toMatch(/driver reset during init/);
   });
 
-  it('reports the adapter, creates its one pipeline asynchronously at init, and none per frame', async () => {
+  it('reports the adapter, creates its two pipelines (capture, present) asynchronously at init, and none per frame', async () => {
     const fake = fakeDevice();
     vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
     const ex = createPoofExecutor();
-    const r = await ex.init(WEBGPU);
+    const r = await ex.init({ ...WEBGPU, canvas: gpuCanvas() });
     expect(r).toMatchObject({ ok: true, info: { executor: 'poof', api: 'webgpu', adapter: 'Fake GPU' } });
     const s = buildProbeScene();
     expect(await ex.applyResources(s.resources)).toEqual({ ok: true, seq: 1 });
     ex.applyWorld(s.world);
     for (let i = 0; i < 3; i++) expect(ex.render(s.frame)).toEqual({ drawn: true });
     await ex.capture(s.frame);
-    expect(fake.calls).toEqual({ pipelinesAsync: 1, pipelinesSync: 0 });
+    expect(fake.calls).toEqual({ pipelinesAsync: 2, pipelinesSync: 0 });
+    expect(await ex.init(WEBGPU)).toEqual({ ok: false, reason: 'init-failed', detail: 'already initialised' });
     ex.destroy();
   });
 
@@ -203,11 +223,11 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     const fake = fakeDevice();
     vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
     const ex = createPoofExecutor();
-    expect(await ex.init(WEBGPU)).toMatchObject({ ok: true });
+    expect(await ex.init({ ...WEBGPU, canvas: gpuCanvas() })).toMatchObject({ ok: true });
     const s = buildProbeScene();
     await ex.applyResources(s.resources);
     ex.applyWorld(s.world);
-    ex.render(s.frame);
+    expect(ex.render(s.frame)).toEqual({ drawn: true });
     expect(ex.stats()).toMatchObject({ drawCalls: 4, instances: 104, triangles: 208, skippedInstances: 0, appliedResourceSeq: 1 });
 
     // A gap and an unknown release are refused and change nothing.
@@ -236,23 +256,56 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     expect(ex.stats()).toMatchObject({ drawCalls: 2, instances: 9, skippedInstances: 1 });
     ex.render({ ...s.frame, draw: undefined });
     expect(ex.stats()).toMatchObject({ drawCalls: 2, instances: 102, skippedInstances: 1 });
-    expect(ex.stats().resourceBytes.libraryGpu).toBeGreaterThan(0);
+    expect(ex.stats().resourceBytes).toEqual({
+      meshGpu: 48 + 24, meshCpu: 0, instanceGpu: 128 * 72, instanceCpu: 128 * 72, worldCpu: 16384 * 84,
+      presentTargetsGpu: 256 * 256 * 4, captureTargetsGpu: 0, // no capture yet: its targets do not exist
+    });
     ex.destroy();
   });
 
-  it('after a device loss: capture rejects, applyResources refuses, render draws nothing', async () => {
+  it('after a device loss: isLost, capture rejects, applyResources fails, render draws nothing, world and stats answer', async () => {
+    const fake = fakeDevice();
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor();
+    expect(await ex.init({ ...WEBGPU, canvas: gpuCanvas() })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    await ex.applyResources(s.resources);
+    ex.applyWorld(s.world);
+    expect(ex.isLost()).toBe(false);
+    fake.lose('device removed');
+    await tick();
+    expect(ex.isLost()).toBe(true);
+    await expect(ex.capture(s.frame)).rejects.toThrow(/device is lost: device removed/);
+    expect(await ex.applyResources({ seq: 2, commands: [] })).toMatchObject({ ok: false, reason: 'failed', detail: expect.stringMatching(/lost: device removed/) });
+    expect(ex.render(s.frame)).toEqual({ drawn: false });
+    expect(ex.stats()).toMatchObject({ appliedResourceSeq: 1, lastRenderError: expect.stringMatching(/lost/) });
+    expect(ex.applyWorld(probeDestroyStep(s).world)).toEqual({ ok: true, revision: 2 });
+    ex.destroy();
+  });
+
+  it('render without a canvas answers drawn: false and says why', async () => {
     const fake = fakeDevice();
     vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
     const ex = createPoofExecutor();
     expect(await ex.init(WEBGPU)).toMatchObject({ ok: true });
+    expect(ex.render(buildProbeScene().frame)).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError).toMatch(/no canvas/);
+    ex.destroy();
+  });
+
+  it('a GPU error while creating a batch fails it and changes nothing', async () => {
+    const fake = fakeDevice();
+    let scopes = 0;
+    fake.device.popErrorScope = async () => (++scopes === 3 ? { message: 'out of memory' } : null); // init pops one
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor();
+    expect(await ex.init(WEBGPU)).toMatchObject({ ok: true });
     const s = buildProbeScene();
-    await ex.applyResources(s.resources);
-    ex.applyWorld(s.world);
-    fake.lose('device removed');
-    await tick();
-    await expect(ex.capture(s.frame)).rejects.toThrow(/device is lost: device removed/);
-    expect(await ex.applyResources({ seq: 2, commands: [] })).toMatchObject({ ok: false, reason: 'failed', detail: expect.stringMatching(/device removed/) });
-    expect(ex.render(s.frame)).toEqual({ drawn: false });
+    expect(await ex.applyResources(s.resources)).toEqual({
+      ok: false, reason: 'failed', detail: "a GPU error while creating the batch's buffers: out of memory",
+    });
+    expect(ex.stats()).toMatchObject({ appliedResourceSeq: 0, resourceBytes: { meshGpu: 0 } });
+    expect(await ex.applyResources(s.resources)).toEqual({ ok: true, seq: 1 });
     ex.destroy();
   });
 

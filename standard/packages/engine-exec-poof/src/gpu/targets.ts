@@ -1,6 +1,7 @@
 /**
- * The WebGPU backend's offscreen targets and their readback. Every frame draws into three textures of the viewport
- * size; a capture copies all three into one mappable buffer and unpacks it.
+ * The WebGPU backend's capture targets and their readback. A capture draws into three textures of the viewport size
+ * (created on the first capture) and copies all three into one mappable buffer, then unpacks it. render draws to
+ * the canvas with only a depth buffer of its own (`createPresentDepth`).
  *
  * - colour: `rgba8unorm` (no sRGB, sample count 1), read back as RGBA8;
  * - entity ids: `r32uint`, read back as u32, exact for the full range;
@@ -19,8 +20,18 @@ export const MAP_READ = 0x01;
 export const COLOR_FORMAT: GPUTextureFormat = 'rgba8unorm';
 export const ID_FORMAT: GPUTextureFormat = 'r32uint';
 export const DEPTH_FORMAT: GPUTextureFormat = 'depth32float';
-/** Bytes per pixel across the three targets: 4 + 4 + 4. */
+/** Bytes per pixel across the three capture targets: 4 + 4 + 4. */
 export const TARGET_BYTES_PER_PIXEL = 12;
+/** Bytes per pixel of render's depth buffer (depth32float). */
+export const PRESENT_DEPTH_BYTES_PER_PIXEL = 4;
+
+/** render's depth buffer: depth32float of the viewport size, for the depth test only (never read back). */
+export function createPresentDepth(device: GPUDevice, width: number, height: number): GPUTexture {
+  return device.createTexture({
+    label: 'poof present depth', size: [width, height], format: DEPTH_FORMAT, sampleCount: 1, mipLevelCount: 1,
+    usage: TEXTURE_USAGE.RENDER_ATTACHMENT,
+  });
+}
 
 export interface Targets {
   width: number;

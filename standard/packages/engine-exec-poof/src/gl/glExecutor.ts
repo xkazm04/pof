@@ -2,46 +2,69 @@
  * Poof's WebGL2 backend. Opaque flat-coloured triangles, instanced by (mesh, material): per-instance model matrix,
  * colour and entity id are instance attributes, so each group is one draw call.
  *
- * Offscreen framebuffer of the viewport size: colour 0 is RGBA8 (the picture), colour 1 is RG32UI (entity id, and
- * the window depth's float bits), plus a DEPTH_COMPONENT24 texture for the depth test. WebGL2 cannot read a depth
- * attachment back, so depth travels through colour 1. RGBA8 and RG32UI are colour-renderable in core WebGL2, and
- * RGBA_INTEGER / UNSIGNED_INT is the read format every implementation accepts for an unsigned-integer buffer, so
- * no extension is needed (SwiftShader included). `render` blits colour 0 to the canvas.
+ * `render` draws colour only into the canvas's default framebuffer (the context has a depth buffer and no
+ * antialiasing), at `f.viewport` size: the canvas backing store is resized first when it differs. `capture` draws
+ * into an offscreen framebuffer, created on the first capture: colour 0 RGBA8 (the picture), colour 1 RG32UI
+ * (entity id, and the window depth's float bits), plus a DEPTH_COMPONENT24 texture for the depth test. WebGL2
+ * cannot read a depth attachment back, so depth travels through colour 1. RGBA8 and RG32UI are colour-renderable
+ * in core WebGL2, and RGBA_INTEGER / UNSIGNED_INT is the read format every implementation accepts for an
+ * unsigned-integer buffer, so no extension is needed (SwiftShader included).
+ *
+ * A null GL object or a GL error while building a resource batch fails the batch, and nothing changes. A lost
+ * context is remembered: the backend stays lost until `destroy`, even if the browser restores the context.
  */
 import type {
-  Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch,
+  Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch, ResourceResult, Rgba,
 } from '@pof-std/engine-render3d';
-import { createResourceLedger, planDraw } from '@pof-std/engine-render3d';
+import { createResourceLedger, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
 import { INSTANCE_BYTES, instanceCapacityFor, mul, packInstances } from '../drawGroups.ts';
-import { FRAGMENT_SHADER, LOC, VERTEX_SHADER } from './shaders.ts';
+import { FRAGMENT_SHADER, LOC, PRESENT_FRAGMENT_SHADER, VERTEX_SHADER } from './shaders.ts';
 
 const FEATURES = ['opaque-triangles', 'flat-color', 'instanced', 'no-transparency'];
-/** Bytes per pixel of the three attachments: RGBA8 + RG32UI + DEPTH_COMPONENT24 (stored as 4). */
-const TARGET_BYTES_PER_PIXEL = 4 + 8 + 4;
+/** Bytes per pixel of the three capture attachments: RGBA8 + RG32UI + DEPTH_COMPONENT24 (stored as 4). */
+const CAPTURE_BYTES_PER_PIXEL = 4 + 8 + 4;
+/** Bytes per pixel of the canvas's own 24-bit depth buffer (stored as 4). */
+const PRESENT_DEPTH_BYTES_PER_PIXEL = 4;
 /** float bits of 1.0: the cleared depth. */
 const DEPTH_ONE_BITS = 0x3f800000;
+const LOST = 'the WebGL2 context is lost';
 
 interface GlMesh { vao: WebGLVertexArrayObject; vbo: WebGLBuffer; ibo: WebGLBuffer; indexCount: number; bytes: number }
 interface Target { fbo: WebGLFramebuffer; color: WebGLTexture; idDepth: WebGLTexture; depth: WebGLTexture; width: number; height: number }
 interface Pass { drawCalls: number; triangles: number; instances: number; skipped: number }
+interface Program { program: WebGLProgram; viewProj: WebGLUniformLocation | null }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export function createGlExecutor(world: RenderWorld): Executor {
   let gl: WebGL2RenderingContext | undefined;
-  let program: WebGLProgram | undefined;
-  let viewProjLoc: WebGLUniformLocation | null = null;
+  let canvas: HTMLCanvasElement | OffscreenCanvas | undefined;
+  let captureProgram: Program | undefined;
+  let presentProgram: Program | undefined;
   let instanceBuffer: WebGLBuffer | undefined;
   let instanceCapacity = 0; // instances the GPU buffer and the CPU staging hold
   let staging = new ArrayBuffer(0);
   let target: Target | undefined;
   let width = 1;
   let height = 1;
+  let lost: string | undefined;
+  let lastRenderError: string | undefined;
   const meshes = new Map<number, GlMesh>();
-  const materials = new Map<number, [number, number, number, number]>();
+  const materials = new Map<number, Rgba>();
   const ledger = createResourceLedger();
   let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0 };
   const viewProj = new Float32Array(16);
+
+  const live = (): WebGL2RenderingContext => {
+    if (!gl) throw notInitialised();
+    return gl;
+  };
+
+  /** The loss, remembered from the first time it is seen. */
+  function lostNow(g: WebGL2RenderingContext): string | undefined {
+    if (lost === undefined && g.isContextLost()) lost = LOST;
+    return lost;
+  }
 
   function compile(g: WebGL2RenderingContext, type: number, src: string): WebGLShader {
     const s = g.createShader(type);
@@ -56,9 +79,9 @@ export function createGlExecutor(world: RenderWorld): Executor {
     return s;
   }
 
-  function link(g: WebGL2RenderingContext): WebGLProgram {
+  function link(g: WebGL2RenderingContext, fragment: string): Program {
     const vs = compile(g, g.VERTEX_SHADER, VERTEX_SHADER);
-    const fs = compile(g, g.FRAGMENT_SHADER, FRAGMENT_SHADER);
+    const fs = compile(g, g.FRAGMENT_SHADER, fragment);
     const p = g.createProgram();
     if (!p) throw new Error('createProgram returned null');
     g.attachShader(p, vs);
@@ -71,7 +94,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       g.deleteProgram(p);
       throw new Error(`program link failed: ${log}`);
     }
-    return p;
+    return { program: p, viewProj: g.getUniformLocation(p, 'u_viewProj') };
   }
 
   function texture(g: WebGL2RenderingContext, internal: number, w: number, h: number): WebGLTexture {
@@ -91,8 +114,9 @@ export function createGlExecutor(world: RenderWorld): Executor {
     g.deleteTexture(t.depth);
   }
 
-  /** Builds the offscreen target; returns the framebuffer status (FRAMEBUFFER_COMPLETE on success). */
-  function makeTarget(g: WebGL2RenderingContext, w: number, h: number): number {
+  /** The capture framebuffer at `w` x `h`, built on first use and rebuilt when the size changes. */
+  function captureTarget(g: WebGL2RenderingContext, w: number, h: number): Target {
+    if (target && target.width === w && target.height === h) return target;
     const fbo = g.createFramebuffer();
     if (!fbo) throw new Error('createFramebuffer returned null');
     const t: Target = {
@@ -109,15 +133,18 @@ export function createGlExecutor(world: RenderWorld): Executor {
     g.drawBuffers([g.COLOR_ATTACHMENT0, g.COLOR_ATTACHMENT1]);
     const status = g.checkFramebufferStatus(g.FRAMEBUFFER);
     g.bindFramebuffer(g.FRAMEBUFFER, null);
+    if (status !== g.FRAMEBUFFER_COMPLETE) {
+      deleteTarget(g, t);
+      throw new Error(`capture framebuffer RGBA8 + RG32UI + DEPTH_COMPONENT24 is incomplete at ${w}x${h}: 0x${status.toString(16)}`);
+    }
     if (target) deleteTarget(g, target);
     target = t;
-    return status;
+    return t;
   }
 
   function ensureInstances(g: WebGL2RenderingContext, n: number): void {
     if (n <= instanceCapacity && instanceBuffer) return;
     const cap = instanceCapacityFor(n);
-    staging = new ArrayBuffer(cap * INSTANCE_BYTES);
     if (!instanceBuffer) {
       const b = g.createBuffer();
       if (!b) throw new Error('createBuffer returned null');
@@ -125,6 +152,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
     }
     g.bindBuffer(g.ARRAY_BUFFER, instanceBuffer);
     g.bufferData(g.ARRAY_BUFFER, cap * INSTANCE_BYTES, g.DYNAMIC_DRAW);
+    staging = new ArrayBuffer(cap * INSTANCE_BYTES);
     instanceCapacity = cap;
   }
 
@@ -134,11 +162,22 @@ export function createGlExecutor(world: RenderWorld): Executor {
     g.deleteBuffer(m.ibo);
   }
 
+  /** Drops errors left by earlier calls, so the next getError speaks for what follows. Bounded. */
+  function drainErrors(g: WebGL2RenderingContext): void {
+    for (let i = 0; i < 16 && g.getError() !== g.NO_ERROR; i++);
+  }
+
   function createMesh(g: WebGL2RenderingContext, positions: Float32Array, indices: Uint32Array): GlMesh {
     const vao = g.createVertexArray();
     const vbo = g.createBuffer();
     const ibo = g.createBuffer();
-    if (!vao || !vbo || !ibo) throw new Error('GL object creation returned null');
+    if (!vao || !vbo || !ibo) {
+      if (vao) g.deleteVertexArray(vao);
+      if (vbo) g.deleteBuffer(vbo);
+      if (ibo) g.deleteBuffer(ibo);
+      throw new Error('GL object creation returned null');
+    }
+    const m: GlMesh = { vao, vbo, ibo, indexCount: indices.length, bytes: positions.byteLength + indices.byteLength };
     g.bindVertexArray(vao);
     g.bindBuffer(g.ARRAY_BUFFER, vbo);
     g.bufferData(g.ARRAY_BUFFER, positions, g.STATIC_DRAW);
@@ -155,8 +194,12 @@ export function createGlExecutor(world: RenderWorld): Executor {
     g.enableVertexAttribArray(LOC.entity);
     g.vertexAttribDivisor(LOC.entity, 1);
     g.bindVertexArray(null);
-    const indexCount = indices.length - (indices.length % 3);
-    return { vao, vbo, ibo, indexCount, bytes: positions.byteLength + indices.byteLength };
+    const error = g.getError();
+    if (error !== g.NO_ERROR) {
+      deleteMesh(g, m);
+      throw new Error(`GL error 0x${error.toString(16)} while uploading the mesh`);
+    }
+    return m;
   }
 
   /** Points the mesh's instance attributes at instance `first` of the shared instance buffer. */
@@ -168,15 +211,8 @@ export function createGlExecutor(world: RenderWorld): Executor {
     g.vertexAttribPointer(LOC.color, 4, g.UNSIGNED_BYTE, true, INSTANCE_BYTES, base + 68);
   }
 
-  /** Draws the frame into the offscreen target. */
-  function draw(g: WebGL2RenderingContext, f: FrameRequest): void {
-    const w = f.viewport.width > 0 ? f.viewport.width : width;
-    const h = f.viewport.height > 0 ? f.viewport.height : height;
-    if (!target || target.width !== w || target.height !== h) {
-      const status = makeTarget(g, w, h);
-      if (status !== g.FRAMEBUFFER_COMPLETE) throw new Error(`offscreen framebuffer incomplete at ${w}x${h}: 0x${status.toString(16)}`);
-    }
-
+  /** Draws the frame with `p` into the bound framebuffer, which the caller has cleared and sized to `w` x `h`. */
+  function draw(g: WebGL2RenderingContext, f: FrameRequest, p: Program, w: number, h: number): void {
     // Group the drawable rows by (mesh, material), fill the staging copy and upload it once.
     const v = world.view();
     const plan = planDraw(v, f, (id) => meshes.get(id), (id) => materials.get(id));
@@ -186,24 +222,10 @@ export function createGlExecutor(world: RenderWorld): Executor {
       g.bindBuffer(g.ARRAY_BUFFER, instanceBuffer!);
       g.bufferSubData(g.ARRAY_BUFFER, 0, new Uint8Array(staging), 0, bytes);
     }
-
     mul(viewProj, f.projection, f.view);
-    g.bindFramebuffer(g.FRAMEBUFFER, target!.fbo);
     g.viewport(0, 0, w, h);
-    g.disable(g.BLEND);
-    g.disable(g.DITHER);
-    g.disable(g.CULL_FACE);
-    g.disable(g.SCISSOR_TEST);
-    g.enable(g.DEPTH_TEST);
-    g.depthFunc(g.LESS);
-    g.depthMask(true);
-    g.colorMask(true, true, true, true);
-    g.clearBufferfv(g.COLOR, 0, [0, 0, 0, 1]);
-    g.clearBufferuiv(g.COLOR, 1, [0, DEPTH_ONE_BITS, 0, 0]);
-    g.clearBufferfv(g.DEPTH, 0, [1]);
-    g.useProgram(program!);
-    g.uniformMatrix4fv(viewProjLoc, false, viewProj);
-
+    g.useProgram(p.program);
+    g.uniformMatrix4fv(p.viewProj, false, viewProj);
     let triangles = 0;
     for (const c of plan.groups) {
       g.bindVertexArray(c.mesh.vao);
@@ -215,8 +237,18 @@ export function createGlExecutor(world: RenderWorld): Executor {
     last = { drawCalls: plan.groups.length, triangles, instances: plan.instances, skipped: plan.skipped };
   }
 
-  function readBack(g: WebGL2RenderingContext): Capture {
-    const t = target!;
+  function fixedState(g: WebGL2RenderingContext): void {
+    g.disable(g.BLEND);
+    g.disable(g.DITHER);
+    g.disable(g.CULL_FACE);
+    g.disable(g.SCISSOR_TEST);
+    g.enable(g.DEPTH_TEST);
+    g.depthFunc(g.LESS);
+    g.depthMask(true);
+    g.colorMask(true, true, true, true);
+  }
+
+  function readBack(g: WebGL2RenderingContext, t: Target): Capture {
     const { width: w, height: h } = t;
     const rawColor = new Uint8Array(w * h * 4);
     const rawIds = new Uint32Array(w * h * 4);
@@ -243,13 +275,14 @@ export function createGlExecutor(world: RenderWorld): Executor {
     return { width: w, height: h, color, entityIds, depth: new Float32Array(depthBits.buffer) };
   }
 
-  /** Deletes every GL object this backend created and forgets its resources. */
+  /** Deletes every GL object this backend created and forgets its resources. Safe on a lost context. */
   function releaseAll(g: WebGL2RenderingContext | undefined): void {
     if (g) {
       for (const m of meshes.values()) deleteMesh(g, m);
       if (target) deleteTarget(g, target);
       if (instanceBuffer) g.deleteBuffer(instanceBuffer);
-      if (program) g.deleteProgram(program);
+      if (captureProgram) g.deleteProgram(captureProgram.program);
+      if (presentProgram) g.deleteProgram(presentProgram.program);
     }
     meshes.clear();
     materials.clear();
@@ -257,19 +290,23 @@ export function createGlExecutor(world: RenderWorld): Executor {
     instanceBuffer = undefined;
     instanceCapacity = 0;
     staging = new ArrayBuffer(0);
-    program = undefined;
-    viewProjLoc = null;
+    captureProgram = undefined;
+    presentProgram = undefined;
   }
 
-  function gpuBytes(): number {
-    let n = instanceCapacity * INSTANCE_BYTES;
-    for (const m of meshes.values()) n += m.bytes;
-    if (target) n += target.width * target.height * TARGET_BYTES_PER_PIXEL;
-    return n;
-  }
+  const sizeOf = (f: FrameRequest): [number, number] => [
+    f.viewport.width > 0 ? f.viewport.width : width, f.viewport.height > 0 ? f.viewport.height : height,
+  ];
+
+  /** Answers drawn: false and remembers why. */
+  const notDrawn = (why: string): { drawn: boolean } => {
+    lastRenderError = why;
+    return { drawn: false };
+  };
 
   return {
     async init(o: ExecutorInit): Promise<InitResult> {
+      if (gl) return { ok: false, reason: 'init-failed', detail: 'already initialised' };
       const unavailable = (detail: string): InitResult => ({ ok: false, reason: 'api-unavailable', detail });
       if (o.api !== 'webgl2') return unavailable(`the WebGL2 backend draws api 'webgl2' only, not '${o.api}'`);
       if (!o.canvas) return unavailable('no canvas was given, so there is no WebGL2 context to draw with');
@@ -277,32 +314,30 @@ export function createGlExecutor(world: RenderWorld): Executor {
       let g: WebGL2RenderingContext | null;
       try {
         g = o.canvas.getContext('webgl2', {
-          alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: false,
+          alpha: true, antialias: false, depth: true, stencil: false, premultipliedAlpha: false,
           preserveDrawingBuffer: false, powerPreference: 'high-performance',
         }) as WebGL2RenderingContext | null;
       } catch (e) {
-        return unavailable(`asking the canvas for a WebGL2 context threw: ${message(e)}`);
+        return { ok: false, reason: 'init-failed', detail: `asking the canvas for a WebGL2 context threw: ${message(e)}` };
       }
       if (!g) return unavailable('the canvas gave no WebGL2 context');
       try {
         if ((g.getParameter(g.MAX_DRAW_BUFFERS) as number) < 2 || (g.getParameter(g.MAX_COLOR_ATTACHMENTS) as number) < 2) {
-          return unavailable('WebGL2 context lacks two draw buffers (MAX_DRAW_BUFFERS / MAX_COLOR_ATTACHMENTS < 2)');
+          throw new Error('WebGL2 context lacks two draw buffers (MAX_DRAW_BUFFERS / MAX_COLOR_ATTACHMENTS < 2)');
         }
         width = o.width;
         height = o.height;
-        const status = makeTarget(g, width, height);
-        if (status !== g.FRAMEBUFFER_COMPLETE) {
-          releaseAll(g);
-          return unavailable(`offscreen framebuffer RGBA8 + RG32UI + DEPTH_COMPONENT24 is incomplete: 0x${status.toString(16)}`);
-        }
-        program = link(g);
-        viewProjLoc = g.getUniformLocation(program, 'u_viewProj');
+        captureProgram = link(g, FRAGMENT_SHADER);
+        presentProgram = link(g, PRESENT_FRAGMENT_SHADER);
         ensureInstances(g, 0);
       } catch (e) {
         releaseAll(g);
         return { ok: false, reason: 'init-failed', detail: message(e) };
       }
       gl = g;
+      canvas = o.canvas;
+      lost = undefined;
+      lastRenderError = undefined;
       const dbg = g.getExtension('WEBGL_debug_renderer_info');
       const renderer = dbg ? g.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : null;
       const info: ExecutorInfo = {
@@ -313,71 +348,108 @@ export function createGlExecutor(world: RenderWorld): Executor {
       return { ok: true, info };
     },
 
-    async applyResources(b: ResourceBatch) {
-      // Seq and every release are checked before anything changes, so a refused batch changes nothing.
+    async applyResources(b: ResourceBatch): Promise<ResourceResult> {
+      const g = live();
+      const l = lostNow(g);
+      if (l) return { ok: false, reason: 'failed', detail: l };
+      // Seq, the command rules and every release are checked before anything is created.
       const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys() });
       if (!checked.ok) return checked;
-      const g = gl;
-      if (!g) return { ok: false as const, reason: 'failed' as const, detail: 'init has not succeeded' };
-      if (g.isContextLost()) return { ok: false as const, reason: 'failed' as const, detail: 'the WebGL2 context is lost' };
-      for (const c of checked.commands) {
-        if (c.op === 'createMesh') {
-          const old = meshes.get(c.id);
-          if (old) deleteMesh(g, old);
-          meshes.set(c.id, createMesh(g, c.positions, c.indices));
-        } else if (c.op === 'createMaterial') {
-          materials.set(c.id, [c.baseColor[0], c.baseColor[1], c.baseColor[2], c.baseColor[3]]);
-        } else if (c.kind === 'mesh') {
-          deleteMesh(g, meshes.get(c.id)!);
-          meshes.delete(c.id);
-        } else {
-          materials.delete(c.id);
-        }
+      drainErrors(g);
+      const staged = stageResources(checked.commands, { meshes, materials }, {
+        createMesh: (c) => createMesh(g, c.positions, c.indices),
+        createMaterial: (c): Rgba => [c.baseColor[0], c.baseColor[1], c.baseColor[2], c.baseColor[3]],
+        destroyMesh: (m) => deleteMesh(g, m),
+        destroyMaterial: () => {},
+      });
+      if (!staged.ok) return { ok: false, reason: 'failed', detail: lostNow(g) ?? staged.detail };
+      const l2 = lostNow(g);
+      if (l2) {
+        staged.staged.abort();
+        return { ok: false, reason: 'failed', detail: l2 };
       }
+      staged.staged.commit();
       ledger.commit(b);
-      return { ok: true as const, seq: ledger.seq() };
+      return { ok: true, seq: ledger.seq() };
     },
 
-    applyWorld: (b) => world.apply(b),
+    applyWorld: (b) => {
+      live();
+      return world.apply(b);
+    },
 
     render(f: FrameRequest) {
-      const g = gl;
-      if (!g || g.isContextLost()) return { drawn: false };
-      draw(g, f);
-      const t = target!;
-      const cw = g.canvas.width;
-      const ch = g.canvas.height;
-      g.bindFramebuffer(g.READ_FRAMEBUFFER, t.fbo);
-      g.readBuffer(g.COLOR_ATTACHMENT0);
-      g.bindFramebuffer(g.DRAW_FRAMEBUFFER, null);
-      g.blitFramebuffer(0, 0, t.width, t.height, 0, 0, cw, ch, g.COLOR_BUFFER_BIT, g.NEAREST);
+      const g = live();
+      const l = lostNow(g);
+      if (l) return notDrawn(l);
+      const [w, h] = sizeOf(f);
+      const c = canvas!;
+      if (c.width !== w) c.width = w;
+      if (c.height !== h) c.height = h;
+      drainErrors(g);
       g.bindFramebuffer(g.FRAMEBUFFER, null);
+      fixedState(g);
+      g.clearColor(0, 0, 0, 1);
+      g.clearDepth(1);
+      g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+      draw(g, f, presentProgram!, w, h);
+      const error = g.getError();
+      const l2 = lostNow(g);
+      if (l2) return notDrawn(l2);
+      if (error !== g.NO_ERROR) return notDrawn(`GL error 0x${error.toString(16)} while drawing to the canvas`);
+      lastRenderError = undefined;
       return { drawn: true };
     },
 
     async capture(f: FrameRequest): Promise<Capture> {
-      const g = gl;
-      if (!g) throw new Error('capture before a successful init');
+      const g = live();
       // On a lost context readPixels writes nothing: never return those zeros as a measurement.
-      if (g.isContextLost()) throw new Error('capture failed: the WebGL2 context is lost');
-      draw(g, f);
-      return readBack(g);
+      const l = lostNow(g);
+      if (l) throw new Error(`capture failed: ${l}`);
+      const [w, h] = sizeOf(f);
+      const t = captureTarget(g, w, h);
+      g.bindFramebuffer(g.FRAMEBUFFER, t.fbo);
+      fixedState(g);
+      g.clearBufferfv(g.COLOR, 0, [0, 0, 0, 1]);
+      g.clearBufferuiv(g.COLOR, 1, [0, DEPTH_ONE_BITS, 0, 0]);
+      g.clearBufferfv(g.DEPTH, 0, [1]);
+      draw(g, f, captureProgram!, w, h);
+      g.bindFramebuffer(g.FRAMEBUFFER, null);
+      const c = readBack(g, t);
+      const l2 = lostNow(g);
+      if (l2) throw new Error(`capture failed: ${l2}`);
+      return c;
     },
 
     stats(): ExecutorStats {
-      // The CPU keeps the material colours (4 bytes each) and the instance staging copy; no mesh data.
+      live();
+      let meshGpu = 0;
+      for (const m of meshes.values()) meshGpu += m.bytes;
+      const c = canvas!;
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
-        resourceBytes: { libraryGpu: gpuBytes(), instanceCpu: staging.byteLength },
+        resourceBytes: {
+          meshGpu,
+          meshCpu: 0, // mesh data is uploaded and not kept
+          instanceGpu: instanceCapacity * INSTANCE_BYTES,
+          instanceCpu: staging.byteLength,
+          worldCpu: world.byteLength(),
+          presentTargetsGpu: c.width * c.height * PRESENT_DEPTH_BYTES_PER_PIXEL,
+          captureTargetsGpu: target ? target.width * target.height * CAPTURE_BYTES_PER_PIXEL : 0,
+        },
         appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(),
+        ...(lastRenderError === undefined ? {} : { lastRenderError }),
       };
     },
 
-    isLost: () => gl?.isContextLost() ?? false,
+    isLost() {
+      return lostNow(live()) !== undefined;
+    },
 
     destroy() {
       releaseAll(gl);
       gl = undefined;
+      canvas = undefined;
       last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0 };
     },
   };

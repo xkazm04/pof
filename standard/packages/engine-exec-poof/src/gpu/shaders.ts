@@ -12,7 +12,8 @@ export const LOC = {
 /**
  * clip = viewProj * model * position. WebGPU clips z to 0..w and its viewport maps z/w straight to depth 0..1,
  * which is already the frame projection's convention, so no remap. Target 0 (rgba8unorm) takes the colour as given
- * (n/255 in and out, so exact); target 1 (r32uint) takes the entity id unchanged.
+ * (n/255 in and out, so exact); target 1 (r32uint) takes the entity id unchanged. `fs_present` is render's: the
+ * colour only, to the canvas.
  */
 export const WGSL = /* wgsl */ `
 struct Frame { viewProj: mat4x4<f32> };
@@ -52,5 +53,10 @@ fn fs(v: VsOut) -> FsOut {
   out.color = v.color;
   out.entity = v.entity;
   return out;
+}
+
+@fragment
+fn fs_present(v: VsOut) -> @location(0) vec4<f32> {
+  return v.color;
 }
 `;
