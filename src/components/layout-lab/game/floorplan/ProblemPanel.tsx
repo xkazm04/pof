@@ -9,7 +9,7 @@
 import { Network, Sparkles, User } from 'lucide-react';
 import type { Blocker, StatusSnapshot } from '@pof-std/contracts';
 import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
-import { Keynote, MarkGlyph, PencilGlyph } from './DecisionMark';
+import { MarkGlyph, PencilGlyph } from './DecisionMark';
 import { isAgentChoice, openFor, moverOf, problemClick, sevShort, sevWord, type ClickNote } from './model';
 import { useActionRunner, type ActionRunner } from './useActionRunner';
 import type { GameStatus } from './useGameStatus';
@@ -32,7 +32,7 @@ export function CauseLine({ b }: { b: Blocker }) {
   return (
     <p className="fp-cause" data-testid="fp-cause">
       <Network size={15} strokeWidth={1.8} aria-hidden />
-      <span><b className="fp-caps">Cause</b> {b.cause}</span>
+      <span><b>Cause:</b> {b.cause}</span>
     </p>
   );
 }
@@ -94,11 +94,10 @@ export function ProblemPanel({ b, snap, act, onOpenDecision }: {
   const decision = snap.dimensions[b.dimension];
   return (
     <article className="fp-problem" data-severity={b.severity} data-testid={`fp-problem-${b.id}`} aria-labelledby={`fp-p-${b.id}`}>
-      <span className="fp-problem-mark"><MarkGlyph kind={b.severity === 'blocked' ? 'blocked' : 'attention'} size={34} /></span>
       <div className="fp-problem-body">
         <div className="fp-problem-head">
-          <Keynote n={b.rank} severity={b.severity} mover={m} />
-          <span className="fp-caps">{sevWord(b.severity)} · Problem {b.rank} of {snap.blockers.length}</span>
+          <MarkGlyph kind={b.severity === 'blocked' ? 'blocked' : 'attention'} size={16} />
+          <span className="fp-problem-kind">{sevWord(b.severity)} · problem {b.rank} of {snap.blockers.length}</span>
           <span className="fp-age">{openFor(b.openedAt, snap.asOf)}</span>
         </div>
         <h4 id={`fp-p-${b.id}`} className="fp-problem-title">{b.title}</h4>
