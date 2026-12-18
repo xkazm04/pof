@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { decodeFrame, encodeFrame, identity, ortho, type FrameRequest } from '../src/index.ts';
+
+const base = (): FrameRequest => ({
+  frame: 12, tick: 34, alpha: 0.5,
+  view: identity(), projection: ortho(-8, 8, -8, 8, 0, 16),
+  viewport: { width: 256, height: 128 }, resetHistory: true,
+});
+
+describe('frame codec', () => {
+  it('round-trips a frame without a draw list in 156 bytes', () => {
+    const buf = encodeFrame(base());
+    expect(buf.byteLength).toBe(156);
+    const r = decodeFrame(buf);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.frame).toBe(12);
+    expect(r.value.tick).toBe(34);
+    expect(r.value.alpha).toBe(0.5);
+    expect(r.value.viewport).toEqual({ width: 256, height: 128 });
+    expect(r.value.resetHistory).toBe(true);
+    expect(Array.from(r.value.view)).toEqual(Array.from(identity()));
+    expect(Array.from(r.value.projection)).toEqual(Array.from(ortho(-8, 8, -8, 8, 0, 16)));
+    expect('draw' in r.value).toBe(false);
+  });
+
+  it('round-trips a draw list with a length that needs padding', () => {
+    const f: FrameRequest = { ...base(), resetHistory: false, draw: { handles: new Uint32Array([5, 6, 7]), lods: new Uint8Array([0, 1, 2]) } };
+    const buf = encodeFrame(f);
+    expect(buf.byteLength).toBe(156 + 4 + 12 + 4);
+    const r = decodeFrame(buf);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.resetHistory).toBe(false);
+    expect(Array.from(r.value.draw?.handles ?? [])).toEqual([5, 6, 7]);
+    expect(Array.from(r.value.draw?.lods ?? [])).toEqual([0, 1, 2]);
+  });
+
+  it('round-trips an empty draw list as present', () => {
+    const f: FrameRequest = { ...base(), draw: { handles: new Uint32Array(0), lods: new Uint8Array(0) } };
+    const r = decodeFrame(encodeFrame(f));
+    expect(r.ok && r.value.draw?.handles.length).toBe(0);
+  });
+
+  it('writes the PFR1 magic', () => {
+    expect(Array.from(new Uint8Array(encodeFrame(base())).slice(0, 4))).toEqual([0x50, 0x46, 0x52, 0x31]);
+  });
+
+  it('refuses bad magic, truncation and wrong lengths', () => {
+    const buf = encodeFrame({ ...base(), draw: { handles: new Uint32Array([1, 2]), lods: new Uint8Array(2) } });
+    const bad = buf.slice(0);
+    new DataView(bad).setUint32(0, 1, true);
+    expect(decodeFrame(bad)).toEqual({ ok: false, reason: 'bad-magic' });
+    expect(decodeFrame(buf.slice(0, 100))).toEqual({ ok: false, reason: 'truncated' });
+    expect(decodeFrame(buf.slice(0, buf.byteLength - 4))).toEqual({ ok: false, reason: 'truncated' });
+    const longer = new Uint8Array(buf.byteLength + 4);
+    longer.set(new Uint8Array(buf));
+    expect(decodeFrame(longer.buffer)).toEqual({ ok: false, reason: 'bad-length' });
+    expect(decodeFrame(new Uint8Array(160).buffer).ok).toBe(false);
+  });
+});

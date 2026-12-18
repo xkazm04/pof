@@ -1,0 +1,88 @@
+import type { DecodeResult } from './changes.ts';
+
+export interface LockedDrawList {
+  handles: Uint32Array;
+  lods: Uint8Array;
+}
+
+export interface FrameRequest {
+  frame: number;
+  tick: number;
+  alpha: number;
+  /** Column-major 4x4. */
+  view: Float32Array;
+  /** Column-major 4x4; depth 0 (near) to 1 (far). */
+  projection: Float32Array;
+  viewport: { width: number; height: number };
+  resetHistory: boolean;
+  /** Present: locked execution of exactly this list. Absent: the executor decides what to draw. */
+  draw?: LockedDrawList;
+}
+
+export const FRAME_MAGIC = 0x31524650; // bytes 'P','F','R','1'
+const FIXED_BYTES = 28 + 128; // header + view + projection
+const FLAG_RESET = 1;
+const FLAG_DRAW = 2;
+
+const padded = (n: number): number => (n + 3) & ~3;
+
+/**
+ * Layout, little-endian: u32 magic, frame, tick; f32 alpha; u32 flags (bit 0 resetHistory, bit 1 has draw list),
+ * width, height; view (16 f32); projection (16 f32); then, if flagged, u32 count, handles (u32 each), lods (u8 each)
+ * padded to a multiple of 4 bytes.
+ */
+export function encodeFrame(f: FrameRequest): ArrayBuffer {
+  if (f.view.length !== 16 || f.projection.length !== 16) throw new RangeError('view and projection must have 16 entries');
+  const d = f.draw;
+  if (d && d.handles.length !== d.lods.length) throw new RangeError('draw list handles and lods disagree');
+  const n = d ? d.handles.length : 0;
+  const buf = new ArrayBuffer(FIXED_BYTES + (d ? 4 + n * 4 + padded(n) : 0));
+  const dv = new DataView(buf);
+  dv.setUint32(0, FRAME_MAGIC, true);
+  dv.setUint32(4, f.frame, true);
+  dv.setUint32(8, f.tick, true);
+  dv.setFloat32(12, f.alpha, true);
+  dv.setUint32(16, (f.resetHistory ? FLAG_RESET : 0) | (d ? FLAG_DRAW : 0), true);
+  dv.setUint32(20, f.viewport.width, true);
+  dv.setUint32(24, f.viewport.height, true);
+  const bytes = new Uint8Array(buf);
+  bytes.set(new Uint8Array(f.view.buffer, f.view.byteOffset, 64), 28);
+  bytes.set(new Uint8Array(f.projection.buffer, f.projection.byteOffset, 64), 92);
+  if (d) {
+    dv.setUint32(FIXED_BYTES, n, true);
+    bytes.set(new Uint8Array(d.handles.buffer, d.handles.byteOffset, n * 4), FIXED_BYTES + 4);
+    bytes.set(d.lods, FIXED_BYTES + 4 + n * 4);
+  }
+  return buf;
+}
+
+/** The arrays in the result are views into `buf`, not copies. */
+export function decodeFrame(buf: ArrayBuffer): DecodeResult<FrameRequest> {
+  if (buf.byteLength < FIXED_BYTES) return { ok: false, reason: 'truncated' };
+  const dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== FRAME_MAGIC) return { ok: false, reason: 'bad-magic' };
+  const flags = dv.getUint32(16, true);
+  const value: FrameRequest = {
+    frame: dv.getUint32(4, true),
+    tick: dv.getUint32(8, true),
+    alpha: dv.getFloat32(12, true),
+    view: new Float32Array(buf, 28, 16),
+    projection: new Float32Array(buf, 92, 16),
+    viewport: { width: dv.getUint32(20, true), height: dv.getUint32(24, true) },
+    resetHistory: (flags & FLAG_RESET) !== 0,
+  };
+  if (flags & FLAG_DRAW) {
+    if (buf.byteLength < FIXED_BYTES + 4) return { ok: false, reason: 'truncated' };
+    const n = dv.getUint32(FIXED_BYTES, true);
+    const total = FIXED_BYTES + 4 + n * 4 + padded(n);
+    if (n > buf.byteLength || total > buf.byteLength) return { ok: false, reason: 'truncated' };
+    if (total !== buf.byteLength) return { ok: false, reason: 'bad-length' };
+    value.draw = {
+      handles: new Uint32Array(buf, FIXED_BYTES + 4, n),
+      lods: new Uint8Array(buf, FIXED_BYTES + 4 + n * 4, n),
+    };
+  } else if (buf.byteLength !== FIXED_BYTES) {
+    return { ok: false, reason: 'bad-length' };
+  }
+  return { ok: true, value };
+}
