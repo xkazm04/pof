@@ -85,3 +85,11 @@ the jump menu counts per area. `StudioSubmit.note` travels with any submit: stor
 and added to the council prompt on "more". Agent side: `GET /api/games/[gameId]/studio/answers?since=`
 (pof-mcp `pof_decide_answers`) returns every exploration changed since the cursor (pick, override,
 notes, verdicts, pending requests); pass the returned `next` as the following `since`.
+
+Option cards read their text through `src/components/decide/optionLines.ts` (pure, tested): body
+lines become bullets with an in-favour / cost-or-risk / neutral marker chosen by a cue word (glyph +
+word, colour only repeats it); the summary's lead-in (up to ':' or ' - ', else ';', else a late
+comma on long summaries) is a bold kicker; options starting "Decide later" / "Later" or naming
+"after the first playable" are drawn lighter; Recommended is a flag on the card edge, never a
+pre-pick. Cards in a row share one height with fixed zones (image 16:9, headline, bullets, actions);
+styles in `decide-option.css`.

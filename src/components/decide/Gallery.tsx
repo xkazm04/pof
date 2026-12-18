@@ -60,10 +60,12 @@ export function Gallery({ gameId, exploration: ex, round, draft, onDraft }: Gall
   return (
     <div className="dc-gallery" data-round={round.id}>
       <div className="dc-tiles" data-count={Math.min(variants.length, 6)} data-kind={kind}
-        data-images={kind === 'text' && variants.some((v) => firstImage(v.files)) ? 'true' : undefined}>
-        {variants.map((v) => (
+        data-images={kind === 'text' && variants.some((v) => firstImage(v.files)) ? 'true' : undefined}
+        data-has-pick={variants.some((v) => v.id === draft.pick) || undefined}>
+        {variants.map((v, i) => (
           <VariantTile
             key={v.id}
+            index={i}
             variant={v}
             url={url}
             verdict={verdictOf(draft, v)}

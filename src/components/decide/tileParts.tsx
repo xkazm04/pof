@@ -19,26 +19,28 @@ export interface VariantTileProps {
   onVerdict: (v: 'keep' | 'drop') => void;
   onNote: (note: string) => void;
   onFocus: () => void;
+  /** The variant's place in the round (0 = A); the number key that picks it is `index + 1`. */
+  index?: number;
 }
 
 export function sourceText(v: Variant): string | null {
   return v.source ? `${v.source.model.replace(/^claude-/, '')}${v.source.effort ? ` ${v.source.effort}` : ''}` : null;
 }
 
-export function TileTags(p: Pick<VariantTileProps, 'variant' | 'picked' | 'chosen' | 'verdict'>) {
+export function TileTags(p: Pick<VariantTileProps, 'variant' | 'picked' | 'chosen' | 'verdict'> & { hideRecommended?: boolean }) {
   const { variant: v } = p;
   const source = sourceText(v);
   return (
     <span className="dc-tile-tags">
-      {p.picked && !p.chosen && <span className="dc-tag" data-tone="pick" data-testid="pick-tag"><span aria-hidden>●</span> your pick</span>}
-      {p.chosen && <span className="dc-tag" data-tone="ok"><span aria-hidden>◆</span> the answer</span>}
-      {v.recommended && (
+      {p.picked && !p.chosen && <span className="dc-tag" data-tone="pick" data-testid="pick-tag"><span aria-hidden>✓</span> Your pick</span>}
+      {p.chosen && <span className="dc-tag" data-tone="ok"><span aria-hidden>◆</span> The answer</span>}
+      {v.recommended && !p.hideRecommended && (
         <span className="dc-tag" data-tone="rec" data-testid="recommended-badge" title="The agent recommends this option">
           <span aria-hidden>★</span> Recommended
         </span>
       )}
-      {p.verdict === 'keep' && <span className="dc-tag" data-tone="ink"><span aria-hidden>✓</span> kept</span>}
-      {p.verdict === 'drop' && <span className="dc-tag" data-tone="muted"><span aria-hidden>✕</span> dropped</span>}
+      {p.verdict === 'keep' && <span className="dc-tag" data-tone="ink"><span aria-hidden>↻</span> Kept</span>}
+      {p.verdict === 'drop' && <span className="dc-tag" data-tone="muted"><span aria-hidden>✕</span> Dropped</span>}
       {source && <span className="dc-source" data-testid="variant-source" title={`Seat ${v.source?.seat}: ${v.source?.model}`}>{source}</span>}
     </span>
   );

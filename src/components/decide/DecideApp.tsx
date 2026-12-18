@@ -24,6 +24,7 @@ import { Stage } from './Stage';
 import { useGames, useStudio } from './useStudio';
 import './decide.css';
 import './decide-gallery.css';
+import './decide-option.css';
 
 function pushParams(next: Record<string, string | null>) {
   const params = new URLSearchParams(window.location.search);

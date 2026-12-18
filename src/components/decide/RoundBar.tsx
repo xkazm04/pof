@@ -2,11 +2,14 @@
 
 /**
  * The round switcher over the gallery: one compact tab per round, newest first ("Round 2 · council · 4"), then the
- * shown round's direction on one line (full text on hover) and the blind mark while the round is blind.
+ * shown round's direction as a quiet subtitle (full text on hover), the blind mark while the round is blind, and a
+ * small key to the bullet markers when the shown round's options use them.
  */
 import type { Round } from '@/lib/decision-studio/types';
+import { markerTones } from './optionLines';
 
 const BY: Record<Round['by'], string> = { agent: 'my agent', council: 'council', owner: 'you' };
+const TONE_WORD = { pro: 'In its favour', con: 'Cost or risk' } as const;
 
 interface RoundBarProps {
   rounds: Round[];
@@ -16,6 +19,7 @@ interface RoundBarProps {
 }
 
 export function RoundBar({ rounds, shown, blind, onShow }: RoundBarProps) {
+  const tones = shown.variants.some((v) => v.kind === 'text') ? markerTones(shown.variants.map((v) => v.body)) : [];
   return (
     <div className="dc-roundbar">
       <div className="dc-rounds" role="tablist" aria-label="Rounds">
@@ -38,6 +42,11 @@ export function RoundBar({ rounds, shown, blind, onShow }: RoundBarProps) {
         <span className="dc-tag" data-tone="ink" data-testid="blind-badge" title="Who made each variant shows after you pick">
           <span aria-hidden>◌</span> blind until you pick
         </span>
+      )}
+      {tones.length > 0 && (
+        <ul className="dc-legend" aria-label="Bullet markers" data-testid="marker-legend">
+          {tones.map((t) => <li key={t} data-tone={t}>{TONE_WORD[t]}</li>)}
+        </ul>
       )}
     </div>
   );

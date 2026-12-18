@@ -12,6 +12,7 @@ import { VariantActions } from './VariantActions';
 import { SpikeFrame } from './VariantMedia';
 import { firstImage } from './OptionCard';
 import { sourceText } from './tileParts';
+import { OptionBullets, OptionHeadline } from './OptionText';
 
 export interface FocusModalProps {
   variant: Variant | null;
@@ -43,10 +44,10 @@ export function FocusModal(p: FocusModalProps) {
               // eslint-disable-next-line @next/next/no-img-element -- a sandboxed Studio file, not an optimisable asset
               <img src={p.url(firstImage(v.files) as string)} alt={`Example for option ${v.label}`} />
             )}
-            {v.kind === 'text' && <div className="dc-text">{v.body ?? v.summary}</div>}
+            {v.kind === 'text' && (v.body ? <OptionBullets body={v.body} className="dc-text dc-focus-bullets" label={`Option ${v.label}, details`} /> : <div className="dc-text">{v.summary}</div>)}
           </div>
           <div className="dc-focus-info">
-            <p className="dc-focus-summary">{v.summary}</p>
+            <OptionHeadline summary={v.summary} className="dc-focus-summary" as="p" />
             {sourceText(v) && <p className="dc-source" data-testid="variant-source">{sourceText(v)}</p>}
             {v.kind !== 'text' && v.body && <p className="dc-focus-body">{v.body}</p>}
             {v.kind === 'spike' && v.files?.[0] && (
