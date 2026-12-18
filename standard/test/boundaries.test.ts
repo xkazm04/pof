@@ -1,11 +1,11 @@
 /**
- * The Standard's import boundaries, checked over every `standard/packages/<pkg>/src` file:
+ * The Standard's import boundaries, checked over every file in each package's `src/`, `harness/` and `test/`:
  *  - no PoF app code: `@/…`, any path into `src/` outside the package, `next` / `next/*`;
- *  - only `engine-exec-*` and `engine-trial` import an executor package (`@pof-std/engine-exec-*`);
+ *  - only `engine-trial` imports an executor package (`@pof-std/engine-exec-*`); an `engine-exec-X` package
+ *    imports no other executor, though its own files (its tests included) may import `@pof-std/engine-exec-X`;
  *  - only `engine-exec-playcanvas` imports `playcanvas`;
- *  - only `engine-exec-*` and `engine-trial` import an executor package (`@pof-std/engine-exec-*`);
- *  - only `engine-exec-playcanvas` imports `playcanvas`;
- *  - packages marked `"pofStd": { "browser": true }` import no Node builtin (`node:*` or bare).
+ *  - packages marked `"pofStd": { "browser": true }` import no Node builtin (`node:*` or bare) in `src/` or
+ *    `harness/`, the code that runs in a browser; their `test/` runs in Node and may.
  * A regex over import / export-from / dynamic-import / require specifiers; the self-tests below
  * prove each forbidden class is caught.
  */
@@ -50,11 +50,20 @@ function packageOf(file: string): string | null {
   return rel.split(sep)[0] || null;
 }
 
-/** `file` is the absolute path of the importing file; it resolves relative specifiers. */
+/** The folders of a package the walker scans; `browserCode` says whether the Node-builtin rule applies there. */
+export const SCANNED = [
+  { dir: 'src', browserCode: true },
+  { dir: 'harness', browserCode: true },
+  { dir: 'test', browserCode: false },
+] as const;
+
+/** Whether a file in `pkg` may import the executor package `target` (`engine-exec-…`). */
+const mayImportExecutor = (pkg: string | null, target: string): boolean => pkg === 'engine-trial' || pkg === target;
+
+/** `file` is the absolute path of the importing file; it resolves relative specifiers. `browser`: the builtin rule applies. */
 export function violationsOf(source: string, file: string, browser: boolean): Violation[] {
   const v: Violation[] = [];
   const pkg = packageOf(file);
-  const mayImportExecutors = pkg !== null && (pkg.startsWith('engine-exec-') || pkg === 'engine-trial');
   for (const s of importSpecifiers(source)) {
     if (s === '@' || s.startsWith('@/')) v.push({ specifier: s, rule: 'app-alias' });
     else if (s === 'next' || s.startsWith('next/')) v.push({ specifier: s, rule: 'next' });
@@ -65,7 +74,8 @@ export function violationsOf(source: string, file: string, browser: boolean): Vi
       // A bare or absolute specifier that reaches into a src tree (`src/lib/x`, `/repo/src/x`).
       v.push({ specifier: s, rule: 'app-src' });
     }
-    if (/^@pof-std\/engine-exec-[^/]+/.test(s) && !mayImportExecutors) v.push({ specifier: s, rule: 'executor-import' });
+    const executor = /^@pof-std\/(engine-exec-[^/]+)/.exec(s);
+    if (executor && !mayImportExecutor(pkg, executor[1])) v.push({ specifier: s, rule: 'executor-import' });
     if ((s === 'playcanvas' || s.startsWith('playcanvas/')) && pkg !== 'engine-exec-playcanvas') {
       v.push({ specifier: s, rule: 'playcanvas-import' });
     }
@@ -85,6 +95,11 @@ function walk(dir: string): string[] {
     if (statSync(p).isDirectory()) return walk(p);
     return SOURCE_EXT.test(name) ? [p] : [];
   });
+}
+
+/** Every source file the walker checks in a package, with whether it is browser code. */
+function scannedFiles(dir: string): { file: string; browserCode: boolean }[] {
+  return SCANNED.flatMap((s) => walk(join(dir, s.dir)).map((file) => ({ file, browserCode: s.browserCode })));
 }
 
 function packageDirs(): string[] {
@@ -140,11 +155,26 @@ describe('boundary detector (self-test: each forbidden class bites)', () => {
     expect(violationsOf(src, render3d, true).map((x) => x.rule)).toEqual(['executor-import', 'executor-import']);
   });
 
-  it('allows executor imports inside engine-exec-* and engine-trial', () => {
+  it('an executor package may not import another executor, in src, harness or test', () => {
     const src = `import { createCpuExecutor } from '@pof-std/engine-exec-cpu';`;
-    for (const p of ['engine-exec-wgpu', 'engine-trial']) {
-      expect(violationsOf(src, join(PACKAGES, p, 'src', 'a.ts'), true)).toEqual([]);
+    for (const dir of ['src', 'harness', 'test']) {
+      expect(violationsOf(src, join(PACKAGES, 'engine-exec-wgpu', dir, 'a.ts'), true).map((x) => x.rule)).toEqual(['executor-import']);
     }
+    expect(violationsOf(`export * from '@pof-std/engine-exec-poof';`, join(PACKAGES, 'engine-exec-playcanvas', 'src', 'a.ts'), true))
+      .toEqual([{ specifier: '@pof-std/engine-exec-poof', rule: 'executor-import' }]);
+  });
+
+  it('allows a package its own executor import, and engine-trial any executor in src, harness and test', () => {
+    expect(violationsOf(`import { createCpuExecutor } from '@pof-std/engine-exec-cpu';`, join(PACKAGES, 'engine-exec-cpu', 'test', 'a.test.ts'), false)).toEqual([]);
+    const any = ['cpu', 'playcanvas', 'poof', 'wgpu'].map((e) => `import '@pof-std/engine-exec-${e}';`).join('\n');
+    for (const dir of ['src', 'harness', 'test']) expect(violationsOf(any, join(PACKAGES, 'engine-trial', dir, 'a.ts'), false)).toEqual([]);
+  });
+
+  it('scans src, harness and test, and applies the builtin rule only to the code that runs in a browser', () => {
+    expect(SCANNED.map((x) => x.dir)).toEqual(['src', 'harness', 'test']);
+    const trial = scannedFiles(join(PACKAGES, 'engine-trial')).map((x) => relative(join(PACKAGES, 'engine-trial'), x.file).split(sep)[0]);
+    expect(new Set(trial)).toEqual(new Set(['src', 'harness', 'test']));
+    expect(scannedFiles(join(PACKAGES, 'engine-render3d')).filter((x) => x.file.includes(`${sep}test${sep}`)).every((x) => !x.browserCode)).toBe(true);
   });
 
   it('catches playcanvas outside engine-exec-playcanvas and allows it inside', () => {
@@ -178,12 +208,11 @@ describe('Standard packages respect their boundaries', () => {
 
   for (const dir of dirs) {
     const name = relative(PACKAGES, dir);
-    it(`${name}: no forbidden import under src/`, () => {
+    it(`${name}: no forbidden import under src/, harness/ or test/`, () => {
       const browser = isBrowserPackage(dir);
-      const files = walk(join(dir, 'src'));
-      expect(files.length).toBeGreaterThan(0);
-      const found = files.flatMap((f) =>
-        violationsOf(readFileSync(f, 'utf8'), f, browser).map((v) => `${relative(STANDARD, f).split(sep).join('/')}: ${v.rule} '${v.specifier}'`),
+      expect(walk(join(dir, 'src')).length).toBeGreaterThan(0);
+      const found = scannedFiles(dir).flatMap(({ file: f, browserCode }) =>
+        violationsOf(readFileSync(f, 'utf8'), f, browser && browserCode).map((v) => `${relative(STANDARD, f).split(sep).join('/')}: ${v.rule} '${v.specifier}'`),
       );
       expect(found).toEqual([]);
     });
