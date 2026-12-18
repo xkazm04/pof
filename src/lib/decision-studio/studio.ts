@@ -9,7 +9,9 @@
  *                       A pick writes the decision's answer through the owner door (`recordOwnerAction`, kind
  *                       `answer`) in the same transaction, so the Floor Plan and the agent's inbox see it.
  *                       `more` with a council preset starts a council run into the next round's folder; without one
- *                       it queues a `studio_requests` row for the chat agent.
+ *                       it queues a `studio_requests` row for the chat agent. A note with none of pick / override /
+ *                       more on an exploring decision also queues a request (direction = the note): the page's dock
+ *                       is note-only, and the agent decides what the note asks for.
  *  - `syncRounds`       turns finished Studio-origin council runs into rounds (called on every list).
  *  - `listExplorations` hides `source` on blind rounds until the exploration is picked.
  *  - `listAnswers`      the agent's one place to gather: per exploration changed since a time, the pick, override,
@@ -313,7 +315,7 @@ export interface SubmitResult {
   /** `more` with a preset: the council run started into the next round's folder. */
   councilRunId?: string;
   roundId?: string;
-  /** `more` without a preset: the request queued for the chat agent. */
+  /** `more` without a preset, or a note alone on an exploring decision: the request queued for the chat agent. */
   requestId?: string;
 }
 
@@ -453,6 +455,13 @@ export function submit(gameId: string, s: StudioSubmit, opts: { now?: Date } = {
         const id = newId('rq');
         db.prepare(`INSERT INTO studio_requests (id, game_id, exploration_id, direction, kind, state, created_at, settled_at, note)
           VALUES (?, ?, ?, ?, ?, 'pending', ?, NULL, NULL)`).run(id, gameId, ex.id, more.direction, more.kind ?? null, at);
+        out.requestId = id;
+      } else if (note && !more && ex.state === 'exploring') {
+        // A note with no pick is also a request for the agent (the page's dock is note-only): the agent works out the
+        // scope it implies - another round, the owner's own answer, or a question back.
+        const id = newId('rq');
+        db.prepare(`INSERT INTO studio_requests (id, game_id, exploration_id, direction, kind, state, created_at, settled_at, note)
+          VALUES (?, ?, ?, ?, NULL, 'pending', ?, NULL, NULL)`).run(id, gameId, ex.id, note, at);
         out.requestId = id;
       } else if (more && presetSeatList) {
         const cur = toExploration(db, ex);

@@ -171,7 +171,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
         pending: items.length,
         requests: items.map((r) => ({
           id: r.id, explorationId: r.explorationId, direction: r.direction, createdAt: r.createdAt,
-          todo: `Read the exploration (pof_decide_list { gameId: "${gameId}", explorationId: "${String(r.explorationId)}" }), add a round answering "${String(r.direction)}" with pof_decide_add_round, then pof_decide_request_done { gameId: "${gameId}", id: "${String(r.id)}", state: "done", note }.`,
+          todo: `The direction is the owner's note from the page: "${String(r.direction)}". It may ask for another round, give their own answer, or ask a question. Read the exploration (pof_decide_list { gameId: "${gameId}", explorationId: "${String(r.explorationId)}" }), decide which it is, and answer it (a round via pof_decide_add_round, a status answer via poof_status_write, or a question back in chat), then pof_decide_request_done { gameId: "${gameId}", id: "${String(r.id)}", state: "done", note }.`,
         })),
       };
     },

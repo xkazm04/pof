@@ -1,8 +1,8 @@
 /**
  * The Decision Studio page (`src/components/decide/`): one decision per screen with "n of N" stepping (buttons and
  * arrow keys) through the explored decisions; the jump menu's roster groups decisions by area; a blind round hides
- * who made each variant; one pick per decision; ONE gated StudioSubmit carries verdicts + pick and says what it will
- * send; a spike is framed with scripts only.
+ * who made each variant; one pick per decision; the dock is note-only and ONE gated StudioSubmit carries verdicts +
+ * pick + note; a spike is framed with scripts only.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
@@ -12,7 +12,9 @@ import { Roster } from '@/components/decide/Roster';
 import { Gallery } from '@/components/decide/Gallery';
 import { ExplorationView } from '@/components/decide/Stage';
 import { DecideApp } from '@/components/decide/DecideApp';
-import { draftSummary, emptyDraft } from '@/components/decide/draft';
+import { buildSubmit, draftProblem, emptyDraft, savedText } from '@/components/decide/draft';
+
+const NOTE_LABEL = 'Note for the next step (optional)';
 
 vi.mock('@/components/layout-lab/fonts', () => ({ labFontVars: '' }));
 // Next folds history.pushState into useSearchParams; the test twin re-reads the URL on a `test-nav` event.
@@ -92,6 +94,7 @@ describe('DecideApp: one decision per screen, stepped', () => {
     const { container, findByText, getByLabelText } = await act(async () => render(<DecideApp />));
     await findByText('How does it move?');
     expect(container.querySelectorAll('h1.dc-question').length).toBe(1);
+    expect(container.querySelector('.dc-head .dc-kebab[aria-haspopup="menu"]')).not.toBeNull();
     expect(container.querySelectorAll('[data-exploration]').length).toBe(1);
     expect(container.querySelector('[data-testid="dc-step-count"]')?.textContent).toBe('1 of 2');
 
@@ -112,7 +115,7 @@ describe('DecideApp: one decision per screen, stepped', () => {
   it('does not step while typing in the dock', async () => {
     const { findByText, getByLabelText } = await act(async () => render(<DecideApp />));
     await findByText('How does it move?');
-    fireEvent.keyDown(getByLabelText('What should the next round try'), { key: 'ArrowRight' });
+    fireEvent.keyDown(getByLabelText(NOTE_LABEL), { key: 'ArrowRight' });
     expect(window.location.search).not.toContain('d=vision.pitch');
   });
 });
@@ -157,7 +160,7 @@ describe('ExplorationView', () => {
     expect(pressed(container, 'pick')).toEqual(['false', 'false']);
   });
 
-  it('sends ONE StudioSubmit with verdicts + pick and the page token, saying first what it sends', async () => {
+  it('sends ONE StudioSubmit with verdicts + pick and the page token', async () => {
     const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) => {
       if (url.endsWith('/status/gate')) return new Response(JSON.stringify({ success: true, data: { token: 'tok-1', expiresAt: Date.now() + 60_000 } }));
       return new Response(JSON.stringify({ success: true, data: { exploration: exploration({ state: 'picked' }), inboxId: 'in-1' } }));
@@ -169,7 +172,8 @@ describe('ExplorationView', () => {
     expect(submit.disabled).toBe(true);
     fireEvent.click(container.querySelector('[data-variant="vA"] [data-action="keep"]') as HTMLButtonElement);
     fireEvent.click(container.querySelector('[data-variant="vB"] [data-action="pick"]') as HTMLButtonElement);
-    expect(container.querySelector('.dc-send-what')?.textContent).toBe('Pick B · keep A');
+    // The dock does not repeat the tiles' state.
+    expect(container.querySelector('.dc-dock')?.textContent).not.toContain('Pick B');
     expect(submit.disabled).toBe(false);
     await act(async () => { fireEvent.click(submit); });
 
@@ -180,16 +184,39 @@ describe('ExplorationView', () => {
     expect((init.headers as Record<string, string>)['x-poof-gate']).toBe('tok-1');
     expect(JSON.parse(String(init.body))).toEqual({ explorationId: 'x1', verdicts: [{ variantId: 'vA', verdict: 'keep' }], pickVariantId: 'vB' });
     expect(onChanged).toHaveBeenCalledTimes(1);
-    expect(container.textContent).toContain('Floor Plan updated');
   });
 
-  it('refuses to send a pick together with another round', () => {
+  it('the dock holds only the optional note, "Skip for now" and Submit', () => {
     vi.stubGlobal('fetch', vi.fn());
-    const { container, getByText, getByLabelText } = render(<ExplorationView gameId="castra-clausa" exploration={exploration()} presets={[]} councilRuns={[]} onChanged={() => {}} />);
-    fireEvent.click(container.querySelectorAll('[data-action="pick"]')[0]);
-    fireEvent.change(getByLabelText('What should the next round try'), { target: { value: 'darker' } });
-    expect((getByText('Submit') as HTMLButtonElement).disabled).toBe(true);
-    expect(container.textContent).toContain('at a time');
+    const { container } = render(<ExplorationView gameId="castra-clausa" exploration={exploration()} presets={[]} councilRuns={[]} onChanged={() => {}} onSkip={() => {}} />);
+    const dock = container.querySelector('.dc-dock') as HTMLElement;
+    const fields = [...dock.querySelectorAll('textarea, input, select')];
+    expect(fields.map((f) => f.getAttribute('aria-label'))).toEqual([NOTE_LABEL]);
+    expect(fields[0].getAttribute('placeholder')).toMatch(/^Optional: a hint, a next direction, your own answer/);
+    expect([...dock.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Skip for now', 'Submit']);
+    expect(dock.textContent).not.toMatch(/My agent|Council|My own answer|Nothing to send/);
+  });
+
+  it('a note alone enables Submit and sends just the note', async () => {
+    const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) => {
+      if (url.endsWith('/status/gate')) return new Response(JSON.stringify({ success: true, data: { token: 'tok-1', expiresAt: Date.now() + 60_000 } }));
+      return new Response(JSON.stringify({ success: true, data: { exploration: exploration(), requestId: 'rq-1' } }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { getByText, getByLabelText } = render(<ExplorationView gameId="castra-clausa" exploration={exploration()} presets={[]} councilRuns={[]} onChanged={() => {}} />);
+    const submit = getByText('Submit') as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(getByLabelText(NOTE_LABEL), { target: { value: '  Use the walls as the HUD ' } });
+    expect(submit.disabled).toBe(false);
+    await act(async () => { fireEvent.click(submit); });
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(JSON.parse(String((posts[0][1] as RequestInit).body))).toEqual({ explorationId: 'x1', verdicts: [], note: 'Use the walls as the HUD' });
+  });
+
+  it('a pick on a decision that is no longer exploring is a problem; a note there is fine', () => {
+    const parked = exploration({ state: 'parked' });
+    expect(draftProblem(parked, { ...emptyDraft(), pick: 'vA' })).toContain('parked');
+    expect(draftProblem(parked, { ...emptyDraft(), note: 'later' })).toBeNull();
   });
 });
 
@@ -232,7 +259,7 @@ describe('question mode: option cards', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
     const { container, getByLabelText } = render(<ExplorationView gameId="castra-clausa" exploration={exploration()} presets={[]} councilRuns={[]} onChanged={() => {}} />);
-    const note = getByLabelText('A note on this decision (goes with any submit)');
+    const note = getByLabelText(NOTE_LABEL);
     fireEvent.keyDown(note, { key: '1' });
     expect(pressed(container, 'pick')).toEqual(['false', 'false']);
     fireEvent.keyDown(document.body, { key: '2' });
@@ -242,7 +269,6 @@ describe('question mode: option cards', () => {
     fireEvent.keyDown(document.body, { key: '4' });
     expect(pressed(container, 'pick')).toEqual(['true', 'false']);
     fireEvent.change(note, { target: { value: 'but darker' } });
-    expect(container.querySelector('.dc-send-what')?.textContent).toBe('Pick A · your note');
     // Enter inside the note field types a newline; on the page it submits.
     fireEvent.keyDown(note, { key: 'Enter' });
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').length).toBe(0);
@@ -322,11 +348,14 @@ describe('question mode: the fast flow', () => {
   });
 });
 
-describe('draftSummary', () => {
-  it('names the pick, verdicts, notes and who makes the next round', () => {
+describe('buildSubmit and savedText', () => {
+  it('sends verdicts + pick + note; nothing changed is null; a note alone is "sent to your agent"', () => {
     const ex = exploration();
-    expect(draftSummary(ex, emptyDraft())).toBeNull();
-    expect(draftSummary(ex, { ...emptyDraft(), verdicts: { vA: 'drop' }, notes: { vA: 'too stiff', vB: 'nice' } })).toBe('Drop A · 2 notes');
-    expect(draftSummary(ex, { ...emptyDraft(), direction: 'darker', preset: 'p1' }, () => 'Fable + Astra')).toBe('Next round by Fable + Astra');
+    expect(buildSubmit(ex, emptyDraft())).toBeNull();
+    expect(buildSubmit(ex, { ...emptyDraft(), note: '   ' })).toBeNull();
+    expect(buildSubmit(ex, { ...emptyDraft(), verdicts: { vA: 'drop' }, pick: 'vB', note: ' darker ' }))
+      .toEqual({ explorationId: 'x1', verdicts: [{ variantId: 'vA', verdict: 'drop' }], pickVariantId: 'vB', note: 'darker' });
+    expect(savedText(ex, { explorationId: 'x1', verdicts: [], note: 'darker' }, 'Animation')).toBe('Saved: Animation -> note sent to your agent');
+    expect(savedText(ex, { explorationId: 'x1', verdicts: [], pickVariantId: 'vB', note: 'darker' }, 'Animation')).toBe('Saved: Animation -> B');
   });
 });

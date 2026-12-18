@@ -98,6 +98,32 @@
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dc-answer { font: 500 12.5px/17px var(--dc-font); color: var(--lab-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120ch; }
 .dc-answer b { color: var(--lab-ink); font-weight: 700; margin-right: 4px; }
+
+/* the header's "⋯" menu: continue this decision in Claude or ChatGPT */
+.dc-head { position: relative; padding-right: 60px; }
+.dc-openwith { position: absolute; top: 10px; right: 12px; z-index: 30; }
+.dc-kebab { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid transparent; background: transparent;
+  color: var(--lab-ink-deep); cursor: pointer; }
+.dc-kebab:hover, .dc-kebab[aria-expanded='true'] { border-color: var(--lab-ink); background: var(--fp-sheet); }
+@media (pointer: coarse) { .dc-kebab { width: 44px; height: 44px; } }
+.dc-menu { position: absolute; top: calc(100% + 6px); right: 0; width: 290px; max-width: calc(100vw - 32px); display: grid; padding: 6px;
+  background: var(--fp-sheet); border: 1.5px solid var(--lab-ink-deep); box-shadow: 5px 5px 0 var(--fp-tint); }
+.dc-menu-head { padding: 4px 8px 6px; font: 700 11px/1 var(--dc-font); letter-spacing: .08em; text-transform: uppercase; color: var(--lab-muted); }
+.dc-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 8px; border: 0; background: transparent;
+  text-align: left; color: var(--lab-text); font: 600 13.5px/1.2 var(--dc-font); cursor: pointer; }
+.dc-menu-item:hover, .dc-menu-item:focus-visible { background: var(--fp-wash); outline: 2px solid var(--lab-ink); outline-offset: -2px; }
+.dc-menu-text { display: grid; gap: 2px; }
+.dc-menu-sub { font: 500 12px/1.2 var(--dc-font); color: var(--lab-muted); }
+.dc-menu-icon { flex: none; width: 28px; color: var(--lab-ink-deep); }
+.dc-menu-sep { margin: 6px 4px; border: 0; border-top: 1px solid var(--fp-tint); }
+.dc-brandmark { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font: 800 14px/1 var(--dc-font); }
+.dc-brandmark[data-brand='claude'] { background: var(--lab-ink-deep); color: var(--lab-on-accent); }
+.dc-brandmark[data-brand='chatgpt'] { border: 1.5px solid var(--lab-ink-deep); color: var(--lab-ink-deep); }
+.dc-openwith-toast { position: absolute; top: calc(100% + 6px); right: 0; width: 320px; max-width: calc(100vw - 32px); padding: 10px 12px;
+  background: var(--lab-ink-deep); color: var(--lab-on-accent); font: 600 12.5px/17px var(--dc-font); box-shadow: 5px 5px 0 var(--fp-tint); }
+.dc-openwith-toast .dc-link { display: block; margin-top: 6px; color: var(--lab-on-accent); text-decoration: underline; white-space: normal; }
+@media (prefers-reduced-motion: no-preference) { .dc-menu, .dc-openwith-toast { animation: dc-pop var(--lab-dur) var(--lab-ease); } }
+@keyframes dc-pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .dc-sheet > .dc-stage { flex: 1 1 auto; }
 .dc-stage { min-height: 0; display: flex; flex-direction: column; }
 .dc-stage > * { flex: none; }

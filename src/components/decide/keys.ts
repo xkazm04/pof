@@ -3,7 +3,7 @@
  * types, inside a dialog (Focus, the jump menu) or a spike frame; Enter also leaves buttons, links and selects alone,
  * since Enter already activates them.
  */
-const TYPING = 'input, textarea, select, [contenteditable="true"], [role="dialog"], iframe';
+const TYPING = 'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], iframe';
 const CONTROL = `${TYPING}, button, a[href], summary`;
 
 export const isTyping = (t: EventTarget | null): boolean => t instanceof Element && !!t.closest(TYPING);

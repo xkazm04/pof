@@ -93,3 +93,12 @@ comma on long summaries) is a bold kicker; options starting "Decide later" / "La
 "after the first playable" are drawn lighter; Recommended is a flag on the card edge, never a
 pre-pick. Cards in a row share one height with fixed zones (image 16:9, headline, bullets, actions);
 styles in `decide-option.css`.
+
+The dock is note-only (owner, 2026-12-18): a note with no pick queues a `studio_requests` row whose
+direction is the note, and the agent decides what it is (another round, the owner's own answer, or
+a question back). The header's ⋯ menu hands the decision to Claude Desktop
+(`claude://claude.ai/new?q=`) or the OpenAI desktop app (`codex://new?prompt=`, which this machine
+registers; there is no `chatgpt://`) with a prompt built by `src/components/decide/handoff.ts`
+(game, decision, options, picks and notes, settled decisions, what to do, the page link); the full
+prompt is always copied, URLs stay under 2000 characters (Chromium's Windows limit for app links),
+and a web fallback is offered (`claude.ai/new?q=`, `chatgpt.com/?q=`).

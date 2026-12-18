@@ -262,6 +262,42 @@ describe('submit', () => {
     expect(submit(g, { explorationId: ex.id, verdicts: [], note: 'x'.repeat(2001) }).ok).toBe(false);
   });
 
+  it('a note with no pick also becomes a pending request for the agent (direction = the note)', () => {
+    const g = freshGame();
+    const ex = openWithRound(g);
+    const a = ex.rounds[0].variants[0];
+    const res = must(submit(g, { explorationId: ex.id, verdicts: [{ variantId: a.id, verdict: 'drop' }], note: 'Use the walls as the HUD' }));
+    expect(res.requestId).toBeTruthy();
+    expect(res.exploration.state).toBe('exploring');
+    expect(listRequests(g)).toEqual([expect.objectContaining({ id: res.requestId, explorationId: ex.id, direction: 'Use the walls as the HUD', state: 'pending' })]);
+    expect(must(listAnswers(g)).answers[0].pendingRequests).toEqual([expect.objectContaining({ id: res.requestId, direction: 'Use the walls as the HUD' })]);
+    // Verdicts alone queue nothing.
+    const quiet = must(submit(g, { explorationId: ex.id, verdicts: [{ variantId: a.id, verdict: 'keep' }] }));
+    expect(quiet.requestId).toBeUndefined();
+    expect(listRequests(g)).toHaveLength(1);
+  });
+
+  it('a note with a pick is appended to the answer and kept for the agent, but queues no request', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    const res = must(submit(g, { explorationId: ex.id, verdicts: [], pickVariantId: ex.rounds[0].variants[1].id, note: 'darker' }));
+    expect(res.requestId).toBeUndefined();
+    expect(listRequests(g)).toHaveLength(0);
+    expect(must(listAnswers(g)).answers[0].notes.map((n) => [n.note, n.with])).toEqual([['darker', 'pick']]);
+  });
+
+  it('a note on a picked decision is saved but queues no request', () => {
+    const g = freshGame();
+    onboard(g);
+    const ex = openWithRound(g);
+    must(submit(g, { explorationId: ex.id, verdicts: [], pickVariantId: ex.rounds[0].variants[0].id }));
+    const res = must(submit(g, { explorationId: ex.id, verdicts: [], note: 'revisit after the demo' }));
+    expect(res.requestId).toBeUndefined();
+    expect(res.exploration.ownerNote).toBe('revisit after the demo');
+    expect(listRequests(g)).toHaveLength(0);
+  });
+
   it('refuses an unknown preset and a pick combined with more', () => {
     const g = freshGame();
     const ex = openWithRound(g);

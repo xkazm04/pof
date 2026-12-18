@@ -17,8 +17,10 @@ import { labFontVars } from '@/components/layout-lab/fonts';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import type { StudioSubmit } from '@/lib/decision-studio/types';
 import { DecisionBar } from './DecisionBar';
-import { savedText } from './draft';
+import { savedText, type Draft } from './draft';
+import { settledDecisions } from './handoff';
 import { JumpMenu } from './JumpMenu';
+import { OpenWithMenu } from './OpenWithMenu';
 import { answerCount, buildRoster, newestRound, nextExploring, stepRows } from './rosterModel';
 import { Stage } from './Stage';
 import { useGames, useStudio } from './useStudio';
@@ -41,7 +43,12 @@ export function DecideApp() {
   const groups = read.kind === 'ok' ? buildRoster(read.snap, read.studio.explorations, seen) : [];
   const rows = groups.flatMap((gr) => gr.rows);
   const steps = stepRows(groups);
-  const dimension = params.get('d') ?? steps[0]?.dimension ?? null;
+  // With no `d`, the first step opens and stays pinned: marking it seen re-sorts the roster (unseen first), and a
+  // default that followed `steps[0]` would then hop to the next decision, mark it, and so on through every one.
+  const fallback = steps[0]?.dimension ?? null;
+  const [pin, setPin] = useState<{ g: string | null; d: string } | null>(null);
+  if (!params.get('d') && fallback && pin?.g !== gameId) setPin({ g: gameId, d: fallback });
+  const dimension = params.get('d') ?? (pin && pin.g === gameId ? pin.d : fallback);
   const row = dimension ? rows.find((r) => r.dimension === dimension) : undefined;
 
   // The open decision's rounds count as seen once on screen (also when the URL opened it, or a round landed while open).
@@ -70,6 +77,23 @@ export function DecideApp() {
   };
   const answered = answerCount(rows);
 
+  // The open decision's unsent choices, so "Open with" hands over what is on screen (tagged with its exploration).
+  const [live, setLive] = useState<{ exId: string; draft: Draft } | null>(null);
+  const pending = openEx && live?.exId === openEx.id ? live.draft : undefined;
+  const snapshot = read.kind === 'ok' ? read.snap : null;
+  const handoff = gameId && row && question ? {
+    gameId,
+    gameTitle: games?.find((x) => x.id === gameId)?.title ?? gameId,
+    pitch: snapshot?.dimensions?.['vision.pitch']?.answer ?? snapshot?.meta?.pitch,
+    dimension: row.dimension,
+    label: row.label,
+    question,
+    current: row.answer ?? row.proposal,
+    exploration: openEx,
+    pending: pending ? { pick: pending.pick, verdicts: pending.verdicts, note: pending.note } : undefined,
+    settled: settledDecisions(snapshot),
+  } : null;
+
   return (
     <div className={`dc-root ${labFontVars}`} data-theme="blueprint" data-lab-root>
       <DecisionBar
@@ -96,6 +120,7 @@ export function DecideApp() {
         {gameId && read.kind === 'ok' && (row ? (
           <>
             <div className="dc-head">
+              {handoff && <OpenWithMenu handoff={handoff} />}
               <h1 id="dc-question" className="dc-question">{question}</h1>
               {(row.answer || row.proposal) && (
                 <p className="dc-answer" title={row.answer ?? row.proposal}>
@@ -105,7 +130,8 @@ export function DecideApp() {
               {openEx?.ownerNote && <p className="dc-answer" title={openEx.ownerNote}><b>Your note</b> {openEx.ownerNote}</p>}
             </div>
             <Stage key={`${gameId}:${row.dimension}`} gameId={gameId} row={row} presets={presets} councilRuns={read.studio.councilRuns}
-              onChanged={reload} onSaved={onSaved} onSkip={() => moveOn(null)} />
+              onChanged={reload} onSaved={onSaved} onSkip={() => moveOn(null)}
+              onDraftChange={(d) => { if (openEx) setLive({ exId: openEx.id, draft: d }); }} />
           </>
         ) : (
           <p className="dc-empty">{dimension ? `This game has no decision ${dimension}.` : 'No decision is being explored yet. Open one from All decisions.'}</p>
