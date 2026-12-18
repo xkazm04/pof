@@ -1,0 +1,10 @@
+{
+  "battles": [
+    {
+      "id": "first-gate",
+      "allies": ["knight", { "unit": "mage", "row": "back" }],
+      "foes": ["ash-wolf", "stone-golem"],
+      "arena": "castle-gate"
+    }
+  ]
+}

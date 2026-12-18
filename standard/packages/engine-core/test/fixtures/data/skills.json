@@ -1,0 +1,65 @@
+{
+  "effects": [
+    { "id": "burn-chance", "effect": { "kind": "status", "id": "burning", "turns": 2, "chance": 50 } }
+  ],
+  "skills": [
+    { "id": "slash", "name": "Slash", "cost": 0, "target": "enemy", "effects": [{ "kind": "damage", "power": 100, "scale": "atk" }] },
+    {
+      "id": "power-strike",
+      "name": "Power Strike",
+      "cost": 4,
+      "target": "enemy",
+      "effects": [{ "kind": "damage", "power": 150, "scale": "atk" }],
+      "timing": { "kind": "attack", "window": { "perfect": 2, "clean": 6 }, "leadFrames": 24 }
+    },
+    {
+      "id": "guard",
+      "name": "Guard",
+      "cost": 0,
+      "target": "self",
+      "effects": [{ "kind": "status", "id": "guarded", "turns": 1 }]
+    },
+    { "id": "staff", "name": "Staff", "cost": 0, "target": "enemy", "effects": [{ "kind": "damage", "power": 100, "scale": "atk" }] },
+    {
+      "id": "firebolt",
+      "name": "Firebolt",
+      "cost": 3,
+      "target": "enemy",
+      "effects": [{ "kind": "damage", "power": 120, "scale": "mag", "element": "fire" }, { "kind": "ref", "id": "burn-chance" }]
+    },
+    { "id": "mend", "name": "Mend", "cost": 4, "target": "ally", "effects": [{ "kind": "heal", "power": 150 }] },
+    {
+      "id": "quake",
+      "name": "Quake",
+      "cost": 8,
+      "target": "all-enemies",
+      "effects": [
+        { "kind": "damage", "power": 70, "scale": "mag", "element": "earth" },
+        { "kind": "hook", "id": "tremor", "args": { "chance": 35 } }
+      ]
+    },
+    {
+      "id": "bite",
+      "name": "Bite",
+      "cost": 0,
+      "target": "enemy",
+      "effects": [{ "kind": "damage", "power": 110, "scale": "atk" }],
+      "timing": { "kind": "defend", "window": { "perfect": 2, "clean": 6 }, "leadFrames": 30 }
+    },
+    { "id": "slam", "name": "Slam", "cost": 0, "target": "enemy", "effects": [{ "kind": "damage", "power": 115, "scale": "atk" }] },
+    {
+      "id": "rumble",
+      "name": "Rumble",
+      "cost": 0,
+      "target": "all-enemies",
+      "effects": [{ "kind": "damage", "power": 60, "scale": "atk", "element": "earth" }]
+    },
+    {
+      "id": "call-pack",
+      "name": "Call the Pack",
+      "cost": 10,
+      "target": "self",
+      "effects": [{ "kind": "spawn", "unit": "ash-wolf" }]
+    }
+  ]
+}

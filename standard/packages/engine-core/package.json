@@ -1,0 +1,18 @@
+{
+  "name": "@pof-std/engine-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The deterministic headless core of the Poof engine: seeded RNG with purpose-tagged draws, a fixed 60 Hz clock, the battle model and its pure step, typed hooks, reference bots, a headless sweep, replay hashes and pof.save/1 helpers.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0",
+    "zod": "^4.6.7"
+  }
+}

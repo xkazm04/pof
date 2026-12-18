@@ -1,0 +1,9 @@
+{
+  "format": "pof.engine-game/1",
+  "id": "sample-gate",
+  "title": "Sample Gate",
+  "version": "0.1.0",
+  "data": ["data/units.json", "data/skills.json", "data/battles.json"],
+  "hooks": "hooks.ts",
+  "saves": { "stores": ["local", "file"] }
+}

@@ -1,0 +1,43 @@
+{
+  "units": [
+    {
+      "id": "knight",
+      "name": "Knight",
+      "stats": { "hp": 130, "atk": 20, "def": 12, "mag": 4, "res": 6, "spd": 10, "mp": 16 },
+      "skills": ["slash", "power-strike", "guard"],
+      "tags": ["hero", "front"]
+    },
+    {
+      "id": "mage",
+      "name": "Mage",
+      "stats": { "hp": 85, "atk": 6, "def": 5, "mag": 20, "res": 12, "spd": 12, "mp": 30 },
+      "skills": ["firebolt", "mend", "quake", "staff"],
+      "tags": ["hero", "back"]
+    },
+    {
+      "id": "ash-wolf",
+      "name": "Ash Wolf",
+      "stats": { "hp": 75, "atk": 18, "def": 6, "mag": 0, "res": 4, "spd": 14 },
+      "skills": ["bite"],
+      "tags": ["beast"],
+      "affinities": { "fire": 1.5 }
+    },
+    {
+      "id": "stone-golem",
+      "name": "Stone Golem",
+      "stats": { "hp": 170, "atk": 25, "def": 16, "mag": 0, "res": 8, "spd": 6, "mp": 10 },
+      "skills": ["slam", "rumble", "call-pack"],
+      "tags": ["construct"],
+      "affinities": { "earth": 0.5, "water": 1.5 }
+    }
+  ],
+  "statuses": [
+    { "id": "guarded", "name": "Guarded", "mods": { "def": 14 } },
+    { "id": "stunned", "name": "Stunned", "skipTurn": true },
+    {
+      "id": "burning",
+      "name": "Burning",
+      "onTurnStart": [{ "kind": "damage", "power": 30, "scale": "mag", "element": "fire" }]
+    }
+  ]
+}
