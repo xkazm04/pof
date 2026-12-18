@@ -39,7 +39,7 @@ export const SHIM_CALLS: readonly ShimCall[] = [
   {
     name: 'trackedGpuBytes',
     why:
-      'resourceBytes.gpu must count what this executor makes PlayCanvas allocate, its internal allocations ' +
+      'resourceBytes.libraryGpu is what this executor makes PlayCanvas allocate, its internal allocations ' +
       'included (the AppBase, scene and renderer internals, the per-material and per-mesh-instance uniform ' +
       'buffers). PlayCanvas tracks that in GraphicsDevice._vram, in release builds too; it is read as ' +
       '_vram.totalUsed. One device belongs to one executor, so the device total is this executor\'s total.',
@@ -50,8 +50,21 @@ export const SHIM_CALLS: readonly ShimCall[] = [
       'attachments a RenderTarget creates itself (WebGPU depth/MSAA GPUTextures, WebGL renderbuffers), so the ' +
       'canvas back buffer and its depth are missing; the canvas swap-chain textures; readback staging buffers ' +
       '(WebGPU mapping buffers, WebGL pixel-pack buffers); the WebGPU upload-stream and query-set buffers; shader ' +
-      'modules, programs, pipelines, bind groups and samplers. A missing field answers undefined, and then gpu ' +
+      'modules, programs, pipelines, bind groups and samplers. A missing field answers undefined, and then libraryGpu ' +
       'is omitted from resourceBytes, never zeroed.',
+  },
+  {
+    name: 'webgpuDeviceOf',
+    why:
+      'A resource batch answers failed and changes nothing when a GPU object could not be created. On WebGPU that is ' +
+      'only observable through error scopes on the GPUDevice, which PlayCanvas keeps in WebgpuGraphicsDevice.wgpu ' +
+      '(not in the public declarations). applyResources pushes validation and out-of-memory scopes on it around the ' +
+      'Mesh / VertexBuffer construction (PlayCanvas creates and writes those GPUBuffers synchronously in Mesh.update ' +
+      'and VertexBuffer.unlock), and render does the same around the frame to remember a presentation failure.',
+    risk:
+      'Internal field with no compatibility promise: it may be renamed, or PlayCanvas may defer buffer creation to ' +
+      'the first draw, in which case a scope would see nothing and a failure would surface later. A missing field ' +
+      'answers undefined, and then no scope is pushed (the batch is judged by exceptions alone).',
   },
 ];
 
@@ -71,4 +84,10 @@ export function trackedGpuBytes(device: GraphicsDevice): number | undefined {
   const vram = (device as unknown as { _vram?: { totalUsed?: unknown } })._vram;
   const n = vram?.totalUsed;
   return typeof n === 'number' && Number.isFinite(n) ? n : undefined;
+}
+
+/** The GPUDevice under a WebgpuGraphicsDevice (`.wgpu`), or undefined on WebGL2 or if PlayCanvas no longer keeps it there. */
+export function webgpuDeviceOf(device: GraphicsDevice): GPUDevice | undefined {
+  const d = (device as unknown as { wgpu?: unknown }).wgpu;
+  return typeof d === 'object' && d !== null && typeof (d as GPUDevice).pushErrorScope === 'function' ? (d as GPUDevice) : undefined;
 }

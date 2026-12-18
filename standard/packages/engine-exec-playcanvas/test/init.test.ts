@@ -1,10 +1,10 @@
 /**
  * The init paths that need no GPU: node has no DOM, no canvas, no WebGL2 and no WebGPU, so each of these must
- * answer `api-unavailable` with a detail naming what is missing, and none may throw. The drawing itself is proven
+ * answer `api-unavailable` with a detail naming what is missing (an exception is `init-failed`), and none may throw. The drawing itself is proven
  * in a real browser by `engine-trial/test/playcanvas.test.ts`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildProbeScene } from '@pof-std/engine-render3d';
+import { NOT_INITIALISED, buildProbeScene } from '@pof-std/engine-render3d';
 import { createPlayCanvasExecutor } from '../src/index.ts';
 
 type FakeCanvas = HTMLCanvasElement;
@@ -35,12 +35,12 @@ describe('engine-exec-playcanvas init without a GPU', () => {
     expect(!r.ok && r.detail).toMatch(/WebGL2 context/);
   });
 
-  it('answers api-unavailable when asking for the WebGL2 context throws', async () => {
+  it('answers init-failed, not api-unavailable, when asking for the WebGL2 context throws', async () => {
     const canvas = canvasWith(() => {
       throw new Error('context creation exploded');
     });
     const r = await createPlayCanvasExecutor().init({ api: 'webgl2', width: 256, height: 256, canvas });
-    expect(r).toMatchObject({ ok: false, reason: 'api-unavailable' });
+    expect(r).toMatchObject({ ok: false, reason: 'init-failed' });
     expect(!r.ok && r.detail).toMatch(/context creation exploded/);
   });
 
@@ -65,17 +65,27 @@ describe('engine-exec-playcanvas init without a GPU', () => {
     expect(getContext).not.toHaveBeenCalled();
   });
 
-  it('before a successful init: world batches apply, resources and capture refuse, stats are of nothing', async () => {
+  it('answers init-failed for webgpu when requestAdapter throws: an exception is not an absent api', async () => {
+    vi.stubGlobal('navigator', { gpu: { requestAdapter: async () => { throw new Error('adapter request exploded'); } } });
+    const r = await createPlayCanvasExecutor().init({ api: 'webgpu', width: 256, height: 256, canvas: canvasWith(() => null) });
+    expect(r).toMatchObject({ ok: false, reason: 'init-failed' });
+    expect(!r.ok && r.detail).toMatch(/adapter request exploded/);
+  });
+
+  it('before a successful init and after destroy every method but init and destroy fails with executor is not initialised', async () => {
     const exec = createPlayCanvasExecutor();
     const scene = buildProbeScene();
-    expect(exec.applyWorld(scene.world)).toEqual({ ok: true, revision: 1 });
-    const res = await exec.applyResources(scene.resources);
-    expect(res).toMatchObject({ ok: false, reason: 'failed' });
-    await expect(exec.capture(scene.frame)).rejects.toThrow(/init/);
-    expect(exec.render(scene.frame)).toEqual({ drawn: false });
-    expect(exec.stats()).toMatchObject({ drawCalls: 0, instances: 0, appliedRevision: 1, appliedResourceSeq: 0 });
-    // No device, so no PlayCanvas GPU total to read: gpu is omitted, never zeroed.
-    expect(exec.stats().resourceBytes).toEqual({ meshCpu: 0 });
+    const check = async () => {
+      for (const call of [() => exec.applyWorld(scene.world), () => exec.render(scene.frame), () => exec.stats(), () => exec.isLost()]) {
+        expect(call).toThrow(NOT_INITIALISED);
+      }
+      await expect(exec.applyResources(scene.resources)).rejects.toThrow(NOT_INITIALISED);
+      await expect(exec.capture(scene.frame)).rejects.toThrow(NOT_INITIALISED);
+    };
+    exec.destroy(); // safe before init
+    await check();
+    expect((await exec.init({ api: 'webgl2', width: 256, height: 256 })).ok).toBe(false); // no canvas: still uninitialised
+    await check();
     exec.destroy();
   });
 });

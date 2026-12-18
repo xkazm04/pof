@@ -6,13 +6,25 @@
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { describe, expect, it } from 'vitest';
+import type { ExecutorStats } from '@pof-std/engine-render3d';
 import { SWIFTSHADER_ARGS, runMatrix } from '../src/matrix.ts';
 import { startTrialServer } from '../src/server.ts';
 
 const GPU_ENABLED = process.env.POF_TRIAL_GPU === '1';
 
 /** The harness reads stats after the destroy step: 104 instances drawn at revision 1, 103 in the last pass. */
-const AFTER_DESTROY = { instances: 103, triangles: 206, skippedInstances: 0, appliedRevision: 2, appliedResourceSeq: 1 };
+const AFTER_DESTROY = { instances: 103, triangles: 206, skippedInstances: 0, appliedRevision: 2, appliedResourceSeq: 1, drawCalls: 3 };
+
+/** The named byte entries, the same scope as every executor's; libraryGpu is PlayCanvas's device total and overlaps them. */
+function expectBytes(stats: ExecutorStats): void {
+  const b = stats.resourceBytes;
+  expect(b).toMatchObject({ captureTargetsGpu: 256 * 256 * 24, worldCpu: 16384 * 84 });
+  expect(b.meshGpu).toBe(48 + 12); // the probe quad: 4 positions, and 6 indices that PlayCanvas stores as 16-bit
+  expect(b.meshCpu).toBeGreaterThan(0); // PlayCanvas keeps CPU copies of its buffers
+  expect(b.instanceGpu).toBeGreaterThanOrEqual(103 * 68); // one instance buffer per group, 68 bytes an instance
+  expect(b.instanceCpu).toBe(b.instanceGpu);
+  expect(b.libraryGpu).toBeGreaterThan(256 * 256 * 24); // at least the capture textures
+}
 
 describe('engine-exec-playcanvas', () => {
   it('playcanvas on WebGL2 passes the probe in headless Chromium', async () => {
@@ -23,11 +35,7 @@ describe('engine-exec-playcanvas', () => {
     expect(r.cells[0].info!.features).toContain('playcanvas@2.25.0');
     expect(r.cells[0].info!.adapter).not.toBe('');
     expect(r.cells[0].stats).toMatchObject(AFTER_DESTROY);
-    expect(r.cells[0].stats!.drawCalls).toBeLessThanOrEqual(8); // instanced by mesh and material, not 103 draws
-    expect(r.cells[0].stats!.drawCalls).toBeGreaterThan(0);
-    // PlayCanvas's tracked total: at least the three 256x256 capture textures (4 + 16 + 4 bytes per pixel).
-    expect(r.cells[0].stats!.resourceBytes.libraryGpu).toBeGreaterThan(256 * 256 * 24);
-    expect(r.cells[0].stats!.resourceBytes.meshCpu).toBeGreaterThan(0); // PlayCanvas keeps CPU copies of its buffers
+    expectBytes(r.cells[0].stats!);
   }, 120_000);
 
   it('playcanvas on WebGPU passes the probe in installed Chrome', async ({ skip }) => {
@@ -39,11 +47,7 @@ describe('engine-exec-playcanvas', () => {
     expect(r.cells[0].info!.features).toContain('playcanvas@2.25.0');
     expect(r.cells[0].info!.adapter).not.toBe('');
     expect(r.cells[0].stats).toMatchObject(AFTER_DESTROY);
-    expect(r.cells[0].stats!.drawCalls).toBeLessThanOrEqual(8);
-    expect(r.cells[0].stats!.drawCalls).toBeGreaterThan(0);
-    // PlayCanvas's tracked total: at least the three 256x256 capture textures (4 + 16 + 4 bytes per pixel).
-    expect(r.cells[0].stats!.resourceBytes.libraryGpu).toBeGreaterThan(256 * 256 * 24);
-    expect(r.cells[0].stats!.resourceBytes.meshCpu).toBeGreaterThan(0);
+    expectBytes(r.cells[0].stats!);
   }, 180_000);
 });
 
@@ -61,7 +65,7 @@ interface DirectRun {
   corner?: Pixel;
   compiles?: number[];
   /** WebGL2 only (WEBGL_lose_context): what capture, applyResources and render answer once the context is lost. */
-  afterLoss?: { captureError: string; resources: string; drawn: boolean };
+  afterLoss?: { captureError: string; resources: string; drawn: boolean; isLost: boolean };
 }
 
 /** Runs in the page; plain JavaScript. Counts linkProgram / createRenderPipeline(Async) calls, frame by frame. */
@@ -118,7 +122,7 @@ const IN_PAGE = `async ({ api, base }) => {
     let captureError = '';
     try { await exec.capture({ ...frame, frame: 4 }); } catch (e) { captureError = String(e && e.message); }
     const res = await exec.applyResources({ seq: 2, commands: [{ op: 'createMaterial', id: 3, baseColor: [1, 2, 3, 4] }] });
-    afterLoss = { captureError, resources: res.ok ? 'ok' : res.reason, drawn: exec.render({ ...frame, frame: 5 }).drawn };
+    afterLoss = { captureError, resources: res.ok ? 'ok' : res.reason, drawn: exec.render({ ...frame, frame: 5 }).drawn, isLost: exec.isLost() };
   }
   exec.destroy();
   const px = (x, y) => {
@@ -162,7 +166,8 @@ describe('engine-exec-playcanvas writes exactly what it is given', () => {
   it('on WebGL2 in headless Chromium: mid-tone colours, ids past 2^24, depth, no compile after the first frame, and a lost context refuses', async () => {
     const r = await runDirect('chromium-swiftshader', 'webgl2');
     expectExact(r);
-    expect(r.afterLoss).toEqual({ captureError: expect.stringMatching(/lost/), resources: 'failed', drawn: false });
+    // PlayCanvas restores a lost WebGL2 device by itself; the executor stays lost until destroy and init.
+    expect(r.afterLoss).toEqual({ captureError: expect.stringMatching(/lost/), resources: 'failed', drawn: false, isLost: true });
   }, 120_000);
 
   it('on WebGPU in installed Chrome: the same', async ({ skip }) => {

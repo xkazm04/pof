@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import * as shim from '../src/pcShim.ts';
-import { SHIM_CALLS, layerForwardDrawCalls, trackedGpuBytes } from '../src/pcShim.ts';
+import { SHIM_CALLS, layerForwardDrawCalls, trackedGpuBytes, webgpuDeviceOf } from '../src/pcShim.ts';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 const DTS = fileURLToPath(new URL('../../../../node_modules/playcanvas/build/playcanvas.d.ts', import.meta.url));
@@ -37,6 +37,7 @@ const EXEMPT: Record<string, string> = {
   get: 'Map#get on this executor\'s own maps; no PlayCanvas receiver',
   getExtension: 'WebGL2RenderingContext#getExtension, the browser API on the context this executor creates',
   init: 'AppBase#init, public',
+  isContextLost: 'WebGL2RenderingContext#isContextLost, the browser API on the context this executor creates',
   on: 'GraphicsDevice (EventHandler#on), public',
   removeMeshInstances: 'Layer#removeMeshInstances, public',
   renderTarget: 'CameraComponent#renderTarget setter, public',
@@ -174,5 +175,9 @@ describe('engine-exec-playcanvas shim boundary', () => {
     expect(trackedGpuBytes({} as never)).toBeUndefined();
     expect(trackedGpuBytes({ _vram: {} } as never)).toBeUndefined();
     expect(trackedGpuBytes({ _vram: { totalUsed: 1234 } } as never)).toBe(1234);
+    expect(webgpuDeviceOf({} as never)).toBeUndefined();
+    expect(webgpuDeviceOf({ wgpu: {} } as never)).toBeUndefined();
+    const gpuDevice = { pushErrorScope: () => {} };
+    expect(webgpuDeviceOf({ wgpu: gpuDevice } as never)).toBe(gpuDevice);
   });
 });

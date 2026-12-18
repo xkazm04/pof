@@ -14,8 +14,15 @@
  *    `setInstancing`, so each group is one draw call per pass;
  *  - per resource: a Mesh built with `setPositions` / `setIndices` / `update`, and a ShaderMaterial per material.
  *
- * `render` draws the colour pass into the canvas back buffer. `capture` draws the colour pass into an RGBA8 target,
- * then the id pass into an RGBA32U target, and reads both back (`targets.ts`).
+ * `render` draws the colour pass into the canvas back buffer (with its depth buffer) at `f.viewport` size: the canvas
+ * backing store is resized first when it differs, and PlayCanvas rebuilds its back buffer from the canvas size.
+ * `capture` draws the colour pass into an RGBA8 target, then the id pass into an RGBA32U target, and reads both
+ * back (`targets.ts`); the targets are made on the first capture.
+ *
+ * Resource batches are staged (`stageResources`): every Mesh and ShaderMaterial of a batch is built before any is
+ * put in use, under a GL error check (WebGL2) or validation and out-of-memory error scopes (WebGPU), so `failed`
+ * changes nothing. A loss is remembered: PlayCanvas restores a lost WebGL2 device by itself, but this executor
+ * stays lost until `destroy` and `init`.
  */
 import {
   AppBase, AppOptions, BUFFER_DYNAMIC, CULLFACE_NONE, CameraComponentSystem, Color, Entity, FUNC_LESS, GAMMA_NONE, GraphNode,
@@ -24,21 +31,23 @@ import {
   WebglGraphicsDevice, WebgpuGraphicsDevice, version,
 } from 'playcanvas';
 import type { CameraComponent, GraphicsDevice, RenderTarget, ScopeId } from 'playcanvas';
-import { createRenderWorld, createResourceLedger, planDraw } from '@pof-std/engine-render3d';
+import { DEFAULT_EXECUTOR_CAPACITY, createRenderWorld, createResourceLedger, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
 import type {
-  Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, Rgba, ResourceBatch,
+  Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch, ResourceLedger,
+  ResourceResult, Rgba,
 } from '@pof-std/engine-render3d';
-import { layerForwardDrawCalls, renderFrame, trackedGpuBytes } from './pcShim.ts';
+import { layerForwardDrawCalls, renderFrame, trackedGpuBytes, webgpuDeviceOf } from './pcShim.ts';
 import { COLOR_ATTRIBUTES, COLOR_GLSL, COLOR_WGSL, ID_ATTRIBUTES, ID_GLSL, ID_WGSL } from './shaders.ts';
 import { DEPTH_ONE_BITS, createTargets, destroyTargets, readTargets, unpack, type Targets } from './targets.ts';
 
-const CAPACITY = 16384;
 const FEATURES = ['opaque-triangles', 'flat-color', 'instanced', 'no-transparency', `playcanvas@${version}`];
 /** Per instance: model matrix (16 f32) + entity id (u32). */
 const INSTANCE_FLOATS = 17;
 const INSTANCE_BYTES = INSTANCE_FLOATS * 4;
-/** Bytes of the colour uniform each material hands PlayCanvas (a Float32Array(4)). */
-const MATERIAL_CPU_BYTES = 16;
+/** Bytes per pixel of the capture textures: RGBA8 colour, RGBA32U ids, a depth texture (stored as 4). */
+const CAPTURE_BYTES_PER_PIXEL = 4 + 16 + 4;
+/** Bytes per pixel of the back buffer's depth (24-bit, stored as 4). */
+const PRESENT_DEPTH_BYTES_PER_PIXEL = 4;
 /** A WebGPU device that has not appeared by then is reported as init-failed rather than awaited forever. */
 const DEVICE_TIMEOUT_MS = 20_000;
 
@@ -50,11 +59,15 @@ const CLEAR_IDS = new Color(0, DEPTH_ONE_BITS, 0, 0);
 interface PcMesh { mesh: Mesh; triangles: number }
 interface PcMaterial { rgba: Rgba; color: Float32Array; material: ShaderMaterial }
 interface Group { node: GraphNode; vb: VertexBuffer; capacity: number; colour: MeshInstance; id: MeshInstance }
+
 interface Pass { drawCalls: number; triangles: number; instances: number; skipped: number }
 
 interface Gpu {
   api: 'webgl2' | 'webgpu';
   device: GraphicsDevice;
+  canvas: HTMLCanvasElement;
+  /** The WebGL2 context this executor made and handed PlayCanvas (WebGL2 only): its error flag is checked. */
+  gl?: WebGL2RenderingContext;
   app: AppBase;
   camera: CameraComponent;
   colourLayer: Layer;
@@ -62,7 +75,7 @@ interface Gpu {
   idMaterial: ShaderMaterial;
   instanceFormat: VertexFormat;
   viewProj: ScopeId;
-  /** Set once the device is lost; every later capture rejects and every later resource batch refuses. */
+  /** Set once the device is lost and never cleared, even when PlayCanvas restores the device. */
   lost?: string;
   /** Rejects when the device is lost; raced against every readback so none can hang. */
   lostRejection: Promise<never>;
@@ -104,16 +117,22 @@ function shaderMaterial(name: string, glsl: { vertex: string; fragment: string }
 }
 
 export function createPlayCanvasExecutor(): Executor {
-  const world = createRenderWorld(CAPACITY);
-  const ledger = createResourceLedger();
+  let world: RenderWorld | undefined;
+  let ledger: ResourceLedger = createResourceLedger();
   const meshes = new Map<number, PcMesh>();
   const materials = new Map<number, PcMaterial>();
-  /** Draw groups by mesh, then material id. Kept across frames; an unused group draws zero instances. */
-  const groups = new Map<PcMesh, Map<number, Group>>();
+  /** Draw groups by mesh, then material. Kept across frames; an unused group draws zero instances. */
+  const groups = new Map<PcMesh, Map<PcMaterial, Group>>();
   let gpu: Gpu | undefined;
   let targets: Targets | undefined;
   let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0 };
+  let lastRenderError: string | undefined;
   const viewProj = new Float32Array(16);
+
+  const live = (): Gpu => {
+    if (!gpu || !world) throw notInitialised();
+    return gpu;
+  };
 
   function destroyGroup(g: Gpu, group: Group): void {
     g.colourLayer.removeMeshInstances([group.colour]);
@@ -131,31 +150,30 @@ export function createPlayCanvasExecutor(): Executor {
     m.mesh.destroy();
   }
 
-  function releaseMaterial(g: Gpu, id: number): void {
+  function releaseMaterial(g: Gpu, m: PcMaterial): void {
     for (const byMaterial of groups.values()) {
-      const group = byMaterial.get(id);
+      const group = byMaterial.get(m);
       if (group) {
         destroyGroup(g, group);
-        byMaterial.delete(id);
+        byMaterial.delete(m);
       }
     }
-    materials.get(id)?.material.destroy();
-    materials.delete(id);
+    m.material.destroy();
   }
 
   function makeInstanceBuffer(g: Gpu, capacity: number): VertexBuffer {
     return new VertexBuffer(g.device, g.instanceFormat, capacity, { usage: BUFFER_DYNAMIC });
   }
 
-  function groupFor(g: Gpu, mesh: PcMesh, materialId: number, n: number): Group {
+  function groupFor(g: Gpu, mesh: PcMesh, material: PcMaterial, n: number): Group {
     let byMaterial = groups.get(mesh);
     if (!byMaterial) groups.set(mesh, (byMaterial = new Map()));
-    let group = byMaterial.get(materialId);
+    let group = byMaterial.get(material);
     if (!group) {
       const capacity = capacityFor(n);
       const node = new GraphNode('poof-draw-group');
       const vb = makeInstanceBuffer(g, capacity);
-      const colour = new MeshInstance(mesh.mesh, materials.get(materialId)!.material, node);
+      const colour = new MeshInstance(mesh.mesh, material.material, node);
       const id = new MeshInstance(mesh.mesh, g.idMaterial, node);
       for (const mi of [colour, id]) {
         mi.setInstancing(vb, false);
@@ -165,7 +183,7 @@ export function createPlayCanvasExecutor(): Executor {
       g.colourLayer.addMeshInstances([colour]);
       g.idLayer.addMeshInstances([id]);
       group = { node, vb, capacity, colour, id };
-      byMaterial.set(materialId, group);
+      byMaterial.set(material, group);
     } else if (n > group.capacity) {
       const capacity = capacityFor(n);
       const vb = makeInstanceBuffer(g, capacity);
@@ -179,14 +197,14 @@ export function createPlayCanvasExecutor(): Executor {
   }
 
   /** Decides what this frame draws, fills the instance buffers and sets the camera uniform. */
-  function prepare(g: Gpu, f: FrameRequest): Omit<Pass, 'drawCalls'> {
-    const v = world.view();
+  function prepare(g: Gpu, w: RenderWorld, f: FrameRequest): Omit<Pass, 'drawCalls'> {
+    const v = w.view();
     const plan = planDraw(v, f, (id) => meshes.get(id), (id) => materials.get(id)?.rgba);
     const used = new Set<Group>();
     let triangles = 0;
     for (const dg of plan.groups) {
       const n = dg.rows.length;
-      const group = groupFor(g, dg.mesh, dg.material, n);
+      const group = groupFor(g, dg.mesh, materials.get(dg.material)!, n);
       const storage = group.vb.lock();
       const buf = ArrayBuffer.isView(storage) ? storage.buffer : storage;
       const f32 = new Float32Array(buf);
@@ -224,8 +242,8 @@ export function createPlayCanvasExecutor(): Executor {
   }
 
   /** One colour pass through PlayCanvas; returns its stats with the draw calls PlayCanvas counted. */
-  function colourPass(g: Gpu, f: FrameRequest, target: RenderTarget | null): Pass {
-    const pass = prepare(g, f);
+  function colourPass(g: Gpu, w: RenderWorld, f: FrameRequest, target: RenderTarget | null): Pass {
+    const pass = prepare(g, w, f);
     aim(g, target, g.colourLayer, CLEAR_COLOUR);
     renderFrame(g.app);
     // PlayCanvas's own count of this layer's draws. init refused to start without it, so it is never guessed.
@@ -238,7 +256,7 @@ export function createPlayCanvasExecutor(): Executor {
     const g = gpu;
     if (g) {
       for (const m of meshes.values()) releaseMesh(g, m);
-      for (const id of [...materials.keys()]) releaseMaterial(g, id);
+      for (const m of materials.values()) releaseMaterial(g, m);
       if (targets) destroyTargets(targets);
       g.idMaterial.destroy();
       try {
@@ -252,27 +270,40 @@ export function createPlayCanvasExecutor(): Executor {
     groups.clear();
     targets = undefined;
     gpu = undefined;
+    world = undefined;
+    ledger = createResourceLedger();
+    lastRenderError = undefined;
   }
 
-  /**
-   * gpu: PlayCanvas's own tracked total for this executor's device (see SHIM_CALLS for what it covers), omitted when
-   * it cannot be read and before init; never zeroed and never replaced by a narrower count. cpu: see cpuBytes.
-   */
-  function resourceBytes(): ExecutorStats['resourceBytes'] {
-    const gpuTotal = gpu ? trackedGpuBytes(gpu.device) : undefined;
-    return gpuTotal === undefined ? { meshCpu: cpuBytes() } : { libraryGpu: gpuTotal, meshCpu: cpuBytes() };
-  }
-
-  /** The CPU copies PlayCanvas keeps: every vertex and index buffer's storage, plus the material colour uniforms. */
-  function cpuBytes(): number {
-    let n = materials.size * MATERIAL_CPU_BYTES;
-    for (const m of meshes.values()) n += (m.mesh.vertexBuffer?.storage?.byteLength ?? 0) + (m.mesh.indexBuffer[0]?.storage?.byteLength ?? 0);
-    for (const byMaterial of groups.values()) for (const group of byMaterial.values()) n += group.vb.storage?.byteLength ?? 0;
-    return n;
+  function resourceBytes(g: Gpu, w: RenderWorld): ExecutorStats['resourceBytes'] {
+    let meshGpu = 0;
+    let meshCpu = 0;
+    for (const m of meshes.values()) {
+      const vb = m.mesh.vertexBuffer;
+      const ib = m.mesh.indexBuffer[0];
+      meshGpu += (vb?.numBytes ?? 0) + (ib?.numBytes ?? 0);
+      meshCpu += (vb?.storage?.byteLength ?? 0) + (ib?.storage?.byteLength ?? 0);
+    }
+    let instanceGpu = 0;
+    let instanceCpu = 0;
+    for (const byMaterial of groups.values()) {
+      for (const group of byMaterial.values()) {
+        instanceGpu += group.vb.numBytes;
+        instanceCpu += group.vb.storage?.byteLength ?? 0;
+      }
+    }
+    // PlayCanvas's own tracked total for this executor's device (see SHIM_CALLS): omitted when it cannot be read.
+    const libraryGpu = trackedGpuBytes(g.device);
+    return {
+      meshGpu, meshCpu, instanceGpu, instanceCpu, worldCpu: w.byteLength(),
+      presentTargetsGpu: g.canvas.width * g.canvas.height * PRESENT_DEPTH_BYTES_PER_PIXEL,
+      captureTargetsGpu: targets ? targets.width * targets.height * CAPTURE_BYTES_PER_PIXEL : 0,
+      ...(libraryGpu === undefined ? {} : { libraryGpu }),
+    };
   }
 
   async function createDevice(o: ExecutorInit, canvas: HTMLCanvasElement):
-    Promise<{ ok: true; device: GraphicsDevice; adapter: string } | { ok: false; result: InitResult }> {
+    Promise<{ ok: true; device: GraphicsDevice; adapter: string; gl?: WebGL2RenderingContext } | { ok: false; result: InitResult }> {
     const unavailable = (detail: string) => ({ ok: false as const, result: { ok: false as const, reason: 'api-unavailable' as const, detail } });
     const failed = (detail: string) => ({ ok: false as const, result: { ok: false as const, reason: 'init-failed' as const, detail } });
     if (o.api === 'webgl2') {
@@ -284,14 +315,14 @@ export function createPlayCanvasExecutor(): Executor {
           powerPreference: 'high-performance',
         }) as WebGL2RenderingContext | null;
       } catch (e) {
-        return unavailable(`asking the canvas for a WebGL2 context threw: ${message(e)}`);
+        return failed(`asking the canvas for a WebGL2 context threw: ${message(e)}`);
       }
       if (!gl) return unavailable('the canvas gave no WebGL2 context');
       try {
         const device = new WebglGraphicsDevice(canvas, { gl, antialias: false, alpha: true, depth: true, stencil: false });
         const dbg = gl.getExtension('WEBGL_debug_renderer_info');
         const renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : null;
-        return { ok: true, device, adapter: typeof renderer === 'string' && renderer !== '' ? renderer : 'webgl2' };
+        return { ok: true, device, gl, adapter: typeof renderer === 'string' && renderer !== '' ? renderer : 'webgl2' };
       } catch (e) {
         return failed(`PlayCanvas WebglGraphicsDevice failed on the WebGL2 context: ${message(e)}`);
       }
@@ -302,20 +333,21 @@ export function createPlayCanvasExecutor(): Executor {
     try {
       probe = await gpuApi.requestAdapter({ powerPreference: 'high-performance' });
     } catch (e) {
-      return unavailable(`navigator.gpu.requestAdapter threw: ${message(e)}`);
+      return failed(`navigator.gpu.requestAdapter threw: ${message(e)}`);
     }
     if (!probe) return unavailable('navigator.gpu.requestAdapter returned no adapter');
     const ai = probe.info as GPUAdapterInfo | undefined;
     const named = ai ? (ai.description || [ai.vendor, ai.architecture, ai.device].filter((s) => s !== '').join(' ')) : '';
-    const device = new WebgpuGraphicsDevice(canvas, {
-      antialias: false, alpha: true, depth: true, stencil: false, powerPreference: 'high-performance',
-    });
+    let device: WebgpuGraphicsDevice | undefined;
     try {
+      device = new WebgpuGraphicsDevice(canvas, {
+        antialias: false, alpha: true, depth: true, stencil: false, powerPreference: 'high-performance',
+      });
       // No glslang / twgsl URLs: every shader here comes with WGSL, so PlayCanvas needs no GLSL transpiler.
       await withTimeout(device.initWebGpu(undefined, undefined), DEVICE_TIMEOUT_MS, 'PlayCanvas WebgpuGraphicsDevice.initWebGpu');
     } catch (e) {
       try {
-        device.destroy();
+        device?.destroy();
       } catch {
         // nothing more to free
       }
@@ -325,11 +357,11 @@ export function createPlayCanvasExecutor(): Executor {
   }
 
   /** Builds everything on `device`; on any failure it frees what it made, the device included, and rethrows. */
-  function build(api: 'webgl2' | 'webgpu', device: GraphicsDevice, canvas: HTMLCanvasElement): Gpu {
+  function build(api: 'webgl2' | 'webgpu', device: GraphicsDevice, canvas: HTMLCanvasElement, gl: WebGL2RenderingContext | undefined): Gpu {
     let app: AppBase | undefined;
     try {
       app = new AppBase(canvas);
-      return assemble(api, device, app);
+      return assemble(api, device, app, canvas, gl);
     } catch (e) {
       try {
         if (app) app.destroy(); // destroys the device with it
@@ -341,7 +373,7 @@ export function createPlayCanvasExecutor(): Executor {
     }
   }
 
-  function assemble(api: 'webgl2' | 'webgpu', device: GraphicsDevice, app: AppBase): Gpu {
+  function assemble(api: 'webgl2' | 'webgpu', device: GraphicsDevice, app: AppBase, canvas: HTMLCanvasElement, gl: WebGL2RenderingContext | undefined): Gpu {
     const options = new AppOptions();
     options.graphicsDevice = device;
     options.componentSystems = [CameraComponentSystem];
@@ -376,13 +408,13 @@ export function createPlayCanvasExecutor(): Executor {
 
     const idMaterial = shaderMaterial('poof-ids', ID_GLSL, ID_WGSL, ID_ATTRIBUTES, 'uvec4');
     const g: Gpu = {
-      api, device, app, camera, colourLayer, idLayer, idMaterial, instanceFormat,
+      api, device, canvas, ...(gl ? { gl } : {}), app, camera, colourLayer, idLayer, idMaterial, instanceFormat,
       viewProj: device.scope.resolve('poof_viewProj'),
       lostRejection: new Promise<never>(() => {}),
     };
     g.lostRejection = new Promise<never>((_, reject) => {
       device.on('devicelost', () => {
-        g.lost = `the ${api === 'webgpu' ? 'WebGPU device' : 'WebGL2 context'} was lost`;
+        g.lost ??= `the ${api === 'webgpu' ? 'WebGPU device' : 'WebGL2 context'} was lost`;
         reject(new Error(g.lost));
       });
     });
@@ -390,117 +422,172 @@ export function createPlayCanvasExecutor(): Executor {
     return g;
   }
 
-  /** Applies an accepted batch. A throw here is PlayCanvas failing to build a resource, not a refusal. */
-  function applyCommands(g: Gpu, commands: ResourceBatch['commands']): void {
-    for (const c of commands) {
-      if (c.op === 'createMesh') {
-        const old = meshes.get(c.id);
-        if (old) {
-          meshes.delete(c.id);
-          releaseMesh(g, old);
-        }
-        const mesh = new Mesh(g.device);
-        // Copies, so PlayCanvas never holds a view into the caller's batch buffer.
-        mesh.setPositions(new Float32Array(c.positions));
-        const indexCount = c.indices.length - (c.indices.length % 3);
-        mesh.setIndices(new Uint32Array(c.indices.subarray(0, indexCount)));
-        mesh.update();
-        mesh.incRefCount(); // this executor's own reference: destroying a draw group must not destroy the mesh
-        meshes.set(c.id, { mesh, triangles: indexCount / 3 });
-      } else if (c.op === 'createMaterial') {
-        const rgba: Rgba = [c.baseColor[0], c.baseColor[1], c.baseColor[2], c.baseColor[3]];
-        const existing = materials.get(c.id);
-        const entry = existing ?? {
-          rgba, color: new Float32Array(4),
-          material: shaderMaterial('poof-color', COLOR_GLSL, COLOR_WGSL, COLOR_ATTRIBUTES),
-        };
-        entry.rgba = rgba;
-        for (let i = 0; i < 4; i++) entry.color[i] = rgba[i] / 255;
-        entry.material.setParameter('poof_color', entry.color);
-        materials.set(c.id, entry);
-      } else if (c.kind === 'mesh') {
-        releaseMesh(g, meshes.get(c.id)!);
-        meshes.delete(c.id);
-      } else {
-        releaseMaterial(g, c.id);
-      }
-    }
+  /** The loss, remembered from the first time it is seen (PlayCanvas may restore the device; this does not forget). */
+  function lostNow(g: Gpu): string | undefined {
+    if (g.lost === undefined && (g.device.contextLost || g.gl?.isContextLost())) g.lost = 'the graphics context is lost';
+    return g.lost;
   }
 
-  const lostNow = (g: Gpu): string | undefined => g.lost ?? (g.device.contextLost ? 'the graphics context is lost' : undefined);
+  /** Drops errors left by earlier calls, so the next getError speaks for what follows. Bounded. */
+  function drainGlErrors(gl: WebGL2RenderingContext | undefined): void {
+    if (gl) for (let i = 0; i < 16 && gl.getError() !== gl.NO_ERROR; i++);
+  }
+
+  const notDrawn = (why: string): { drawn: boolean } => {
+    lastRenderError = why;
+    return { drawn: false };
+  };
 
   return {
     async init(o: ExecutorInit): Promise<InitResult> {
-      releaseAll();
+      if (gpu) return { ok: false, reason: 'init-failed', detail: 'already initialised' };
       const unavailable = (detail: string): InitResult => ({ ok: false, reason: 'api-unavailable', detail });
       if (o.api !== 'webgl2' && o.api !== 'webgpu') return unavailable(`playcanvas draws api 'webgl2' and 'webgpu', not '${o.api}'`);
       if (!(o.width > 0 && o.height > 0)) return { ok: false, reason: 'init-failed', detail: 'width and height must be positive' };
       if (!o.canvas) return unavailable(`no canvas was given, so PlayCanvas has no ${o.api === 'webgpu' ? 'WebGPU' : 'WebGL2'} surface to draw with`);
+      let nextWorld: RenderWorld;
+      try {
+        nextWorld = createRenderWorld(o.capacity ?? DEFAULT_EXECUTOR_CAPACITY);
+      } catch (e) {
+        return { ok: false, reason: 'init-failed', detail: `capacity: ${message(e)}` };
+      }
       const canvas = o.canvas as HTMLCanvasElement;
       let made: Awaited<ReturnType<typeof createDevice>>;
       try {
         made = await createDevice(o, canvas);
       } catch (e) {
-        return unavailable(`creating the graphics device threw: ${message(e)}`);
+        return { ok: false, reason: 'init-failed', detail: `creating the graphics device threw: ${message(e)}` };
       }
       if (!made.ok) return made.result;
+      let g: Gpu;
       try {
-        gpu = build(o.api, made.device, canvas);
-        targets = createTargets(made.device, o.width, o.height);
+        g = build(o.api, made.device, canvas, made.gl);
       } catch (e) {
-        releaseAll(); // build already freed its own work when it threw; this frees a built one
         return { ok: false, reason: 'init-failed', detail: `PlayCanvas setup failed: ${message(e)}` };
       }
       // stats().drawCalls is PlayCanvas's own measured count: without it this executor does not start.
-      if (layerForwardDrawCalls(gpu.colourLayer) === undefined) {
+      if (layerForwardDrawCalls(g.colourLayer) === undefined) {
+        gpu = g;
         releaseAll();
         return { ok: false, reason: 'init-failed', detail: DRAW_COUNTER_UNAVAILABLE };
       }
+      gpu = g;
+      world = nextWorld;
+      ledger = createResourceLedger();
+      lastRenderError = undefined;
+      last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0 };
       const info: ExecutorInfo = { executor: 'playcanvas', api: o.api, adapter: made.adapter, features: [...FEATURES] };
       return { ok: true, info };
     },
 
-    async applyResources(b: ResourceBatch) {
-      // Seq and every release are checked before anything changes, so a refused batch changes nothing.
+    async applyResources(b: ResourceBatch): Promise<ResourceResult> {
+      const g = live();
+      const lost = lostNow(g);
+      if (lost) return { ok: false, reason: 'failed', detail: lost };
+      // Seq, the command rules and every release are checked before anything is created.
       const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys() });
       if (!checked.ok) return checked;
-      const g = gpu;
-      if (!g) return { ok: false as const, reason: 'failed' as const, detail: 'init has not succeeded' };
-      const lost = lostNow(g);
-      if (lost) return { ok: false as const, reason: 'failed' as const, detail: lost };
-      try {
-        applyCommands(g, checked.commands);
-      } catch (e) {
-        // Not a refusal: PlayCanvas threw while building a resource. The seq is not advanced.
-        return { ok: false as const, reason: 'failed' as const, detail: `PlayCanvas failed to build a resource: ${message(e)}` };
+      const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.device) : undefined;
+      drainGlErrors(g.gl);
+      gpuDevice?.pushErrorScope('out-of-memory');
+      gpuDevice?.pushErrorScope('validation');
+      const staged = stageResources(checked.commands, { meshes, materials }, {
+        createMesh: (c) => {
+          const mesh = new Mesh(g.device);
+          try {
+            // Copies, so PlayCanvas never holds a view into the caller's batch buffer.
+            mesh.setPositions(new Float32Array(c.positions));
+            mesh.setIndices(new Uint32Array(c.indices));
+            mesh.update();
+          } catch (e) {
+            mesh.destroy();
+            throw e;
+          }
+          mesh.incRefCount(); // this executor's own reference: destroying a draw group must not destroy the mesh
+          return { mesh, triangles: c.indices.length / 3 };
+        },
+        createMaterial: (c) => {
+          const rgba: Rgba = [c.baseColor[0], c.baseColor[1], c.baseColor[2], c.baseColor[3]];
+          const color = Float32Array.of(rgba[0] / 255, rgba[1] / 255, rgba[2] / 255, rgba[3] / 255);
+          const material = shaderMaterial('poof-color', COLOR_GLSL, COLOR_WGSL, COLOR_ATTRIBUTES);
+          material.setParameter('poof_color', color);
+          return { rgba, color, material };
+        },
+        destroyMesh: (m) => releaseMesh(g, m),
+        destroyMaterial: (m) => releaseMaterial(g, m),
+      });
+      let gpuError: string | undefined;
+      if (gpuDevice) {
+        try {
+          const errors = await Promise.race([Promise.all([gpuDevice.popErrorScope(), gpuDevice.popErrorScope()]), g.lostRejection]);
+          gpuError = errors.find((e) => e !== null)?.message;
+        } catch {
+          // lost while waiting: reported below
+        }
+      } else if (g.gl) {
+        const error = g.gl.getError();
+        if (error !== g.gl.NO_ERROR) gpuError = `GL error 0x${error.toString(16)}`;
       }
+      if (!staged.ok) return { ok: false, reason: 'failed', detail: lostNow(g) ?? `PlayCanvas failed to build a resource: ${staged.detail}` };
+      const lostAfter = lostNow(g);
+      if (lostAfter || gpuError !== undefined) {
+        staged.staged.abort();
+        return { ok: false, reason: 'failed', detail: lostAfter ?? `a GPU error while PlayCanvas built the batch: ${gpuError}` };
+      }
+      staged.staged.commit();
       ledger.commit(b);
-      return { ok: true as const, seq: ledger.seq() };
+      return { ok: true, seq: ledger.seq() };
     },
 
-    applyWorld: (b) => world.apply(b),
+    applyWorld: (b) => {
+      live();
+      return world!.apply(b);
+    },
 
     render(f: FrameRequest) {
-      const g = gpu;
-      if (!g || lostNow(g)) return { drawn: false };
-      last = colourPass(g, f, null);
+      const g = live();
+      const lost = lostNow(g);
+      if (lost) return notDrawn(lost);
+      const w = f.viewport.width > 0 ? f.viewport.width : g.canvas.width;
+      const h = f.viewport.height > 0 ? f.viewport.height : g.canvas.height;
+      // PlayCanvas sizes its back buffer from the canvas (GraphicsDevice#width is canvas.width).
+      if (g.canvas.width !== w) g.canvas.width = w;
+      if (g.canvas.height !== h) g.canvas.height = h;
+      const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.device) : undefined;
+      drainGlErrors(g.gl);
+      gpuDevice?.pushErrorScope('validation');
+      try {
+        last = colourPass(g, world!, f, null);
+      } catch (e) {
+        gpuDevice?.popErrorScope().catch(() => {});
+        return notDrawn(`PlayCanvas failed to draw the frame: ${message(e)}`);
+      }
+      // A WebGPU validation error surfaces after this call returns: it is remembered for stats().lastRenderError.
+      gpuDevice?.popErrorScope().then((e) => {
+        if (e) lastRenderError = `render: ${e.message}`;
+      }, () => {});
+      const lostAfter = lostNow(g);
+      if (lostAfter) return notDrawn(lostAfter);
+      const error = g.gl ? g.gl.getError() : 0;
+      if (g.gl && error !== g.gl.NO_ERROR) return notDrawn(`GL error 0x${error.toString(16)} while drawing to the canvas`);
+      lastRenderError = undefined;
       return { drawn: true };
     },
 
     async capture(f: FrameRequest): Promise<Capture> {
-      const g = gpu;
-      if (!g) throw new Error('capture before a successful init');
+      const g = live();
       // On a lost device the readback has nothing real to return: never resolve with it.
       const lostBefore = lostNow(g);
       if (lostBefore) throw new Error(`capture failed: ${lostBefore}`);
-      const w = f.viewport.width > 0 ? f.viewport.width : targets!.width;
-      const h = f.viewport.height > 0 ? f.viewport.height : targets!.height;
+      const w = f.viewport.width > 0 ? f.viewport.width : g.canvas.width;
+      const h = f.viewport.height > 0 ? f.viewport.height : g.canvas.height;
       if (!targets || targets.width !== w || targets.height !== h) {
         if (targets) destroyTargets(targets);
+        targets = undefined;
         targets = createTargets(g.device, w, h);
       }
       const t = targets;
-      const pass = colourPass(g, f, t.colorTarget);
+      const pass = colourPass(g, world!, f, t.colorTarget);
       aim(g, t.idTarget, g.idLayer, CLEAR_IDS);
       renderFrame(g.app);
       last = pass;
@@ -516,14 +603,18 @@ export function createPlayCanvasExecutor(): Executor {
     },
 
     stats(): ExecutorStats {
+      const g = live();
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
-        resourceBytes: resourceBytes(),
-        appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(),
+        resourceBytes: resourceBytes(g, world!),
+        appliedRevision: world!.revision(), appliedResourceSeq: ledger.seq(),
+        ...(lastRenderError === undefined ? {} : { lastRenderError }),
       };
     },
 
-    isLost: () => (gpu ? lostNow(gpu) !== undefined : false),
+    isLost() {
+      return lostNow(live()) !== undefined;
+    },
 
     destroy() {
       releaseAll();
