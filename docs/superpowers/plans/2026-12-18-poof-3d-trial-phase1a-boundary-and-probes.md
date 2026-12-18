@@ -456,7 +456,7 @@ it('answers api-unavailable without a canvas and never throws', async () => {
 it('poof on WebGL2 passes the probe in headless Chromium', async () => {
   const r = await runMatrix({ browsers: ['chromium-swiftshader'], apis: ['webgl2'], executors: ['poof'] });
   expect(r.cells[0]).toMatchObject({ status: 'pass', failures: [] });
-  expect(r.cells[0].stats).toMatchObject({ instances: 104, triangles: 208, skippedInstances: 0 });
+  expect(r.cells[0].stats).toMatchObject({ instances: 103, triangles: 206, skippedInstances: 0 });   // stats are read after the destroy step (ruled during execution)
   expect(r.cells[0].stats!.drawCalls).toBeLessThanOrEqual(8);      // instanced by mesh and material, not 104 draws
 }, 120_000);
 ```
