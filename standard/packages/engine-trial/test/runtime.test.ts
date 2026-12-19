@@ -1,0 +1,114 @@
+/**
+ * The stream runtime against the CPU reference and the independent coverage verifier: the committed mini world with
+ * real blobs and the real Basis codec, and the synthetic world walked edge to edge with the fake codec.
+ */
+import { readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { parseCatalog, parseCatalogShard, parseWorld, type Catalog, type CatalogShard, type World } from '@pof-std/contracts';
+import { createCpuExecutor } from '@pof-std/engine-exec-cpu';
+import type { Executor } from '@pof-std/engine-render3d';
+import {
+  createDecodeService, createMemoryLedger, createTextureCodec, createWorldRuntime, fakeCodec, memoryChunks, shardLoader, syntheticWorld,
+  type CameraPose, type DecodeService, type WorldRuntime,
+} from '@pof-std/engine-stream';
+import { LEVELS_V1, type LevelPolicy } from '@pof-std/engine-world';
+import { verifyCoverage, type CoverageProblem } from '../src/coverage.ts';
+
+const nodeRequire = createRequire(import.meta.url);
+const CPU_RETENTION = { gpu: false, meshCpu: true, textureCpu: true };
+const VIEW = { width: 48, height: 48 };
+
+const MINI = fileURLToPath(new URL('../../engine-world/test/fixtures/mini-world/', import.meta.url));
+const json = (rel: string): unknown => JSON.parse(readFileSync(join(MINI, rel), 'utf8'));
+function ok<T>(r: { ok: true; value: T } | { ok: false; issues: unknown }): T {
+  if (!r.ok) throw new Error(JSON.stringify(r.issues));
+  return r.value;
+}
+const mini = (() => {
+  const world = ok(parseWorld(json('world.json')));
+  const catalog = ok(parseCatalog(json(world.catalog.path)));
+  const shards = catalog.shards.map((s) => ok(parseCatalogShard(json(s.path))));
+  const blobs = new Map<string, Uint8Array>();
+  for (const dir of readdirSync(join(MINI, 'blobs'))) {
+    for (const name of readdirSync(join(MINI, 'blobs', dir))) blobs.set(name, new Uint8Array(readFileSync(join(MINI, 'blobs', dir, name))));
+  }
+  return { world, catalog, shards, blobs };
+})();
+
+const radii = (r: number): LevelPolicy => ({ ...LEVELS_V1, id: `radii-${r}`, detailRadiusCells: r, cellRadiusShards: r, coarseRadiusShards: r });
+
+interface Rig { runtime: WorldRuntime; executor: Executor }
+async function rig(w: { world: World; catalog: Catalog; shards: CatalogShard[]; blobs: Map<string, Uint8Array> }, policy: LevelPolicy, decode: DecodeService): Promise<Rig> {
+  const executor = createCpuExecutor();
+  const init = await executor.init({ api: 'cpu', width: VIEW.width, height: VIEW.height });
+  if (!init.ok) throw new Error(init.detail);
+  const runtime = createWorldRuntime({
+    world: w.world, catalog: w.catalog, shards: shardLoader(w.shards), chunks: memoryChunks(w.blobs), decode, executor, target: 'bc7', policy,
+    ledger: createMemoryLedger({ ceilingBytes: 256 << 20, headroomBytes: 0 }), retention: CPU_RETENTION,
+  });
+  return { runtime, executor };
+}
+
+/** verifyCoverage of the current frame, drawn by the CPU reference so its counts are the executor's own. */
+function coverage(r: Rig, w: { world: World; catalog: Catalog; shards: CatalogShard[] }, policy: LevelPolicy, culled: boolean): CoverageProblem[] {
+  const frame = r.runtime.frame(VIEW, { cull: culled });
+  expect(r.executor.render(frame).drawn).toBe(true);
+  const s = r.executor.stats();
+  return verifyCoverage({
+    world: w.world, catalog: w.catalog, shards: w.shards, trace: r.runtime.trace(), frame, culled,
+    radii: { detailCells: policy.detailRadiusCells, cellShards: policy.cellRadiusShards, coarseShards: policy.coarseRadiusShards },
+    stats: { instances: s.instances, skippedInstances: s.skippedInstances, ignoredHandles: s.ignoredHandles },
+  });
+}
+
+describe('the mini world through the CPU reference, real blobs and the real codec', () => {
+  let decode: DecodeService;
+  beforeAll(async () => {
+    const script = readFileSync(nodeRequire.resolve('three/examples/jsm/libs/basis/basis_transcoder.js'), 'utf8');
+    const wasm = readFileSync(nodeRequire.resolve('three/examples/jsm/libs/basis/basis_transcoder.wasm'));
+    decode = createDecodeService(await createTextureCodec({ basisScript: script, basisWasm: new Uint8Array(wasm.buffer, wasm.byteOffset, wasm.byteLength) }, { nodeRequire }));
+  });
+  const spawn = (): CameraPose => ({ x: mini.world.spawn.x, y: mini.world.spawn.y + 6, z: mini.world.spawn.z, yaw: mini.world.spawn.yaw, pitch: -0.3, fovY: 1, near: 0.1, far: 500 });
+  const overhead: CameraPose = { x: 32, y: 60, z: 32, yaw: 0, pitch: -Math.PI / 2, fovY: 0.6, near: 0.5, far: 500 };
+
+  for (const r of [0, 1]) {
+    it(`settles under radii (${r}, ${r}, ${r}) and coverage finds nothing, culled or not`, async () => {
+      const policy = radii(r);
+      const t = await rig(mini, policy, decode);
+      for (const pose of [spawn(), overhead, { ...overhead, x: 50, z: 10 }]) {
+        t.runtime.setCamera(pose);
+        expect((await t.runtime.settle()).settled).toBe(true);
+        expect(coverage(t, mini, policy, false)).toEqual([]);
+        expect(coverage(t, mini, policy, true)).toEqual([]);
+        expect(t.runtime.stats().reconcile.equal).toBe(true);
+      }
+    });
+  }
+
+  it('the capture of the settled mini world from above has no background pixel', async () => {
+    const t = await rig(mini, radii(1), decode);
+    t.runtime.setCamera(overhead);
+    await t.runtime.settle();
+    const c = await t.executor.capture(t.runtime.frame({ width: 64, height: 64 }));
+    expect(c.entityIds.length).toBe(64 * 64);
+    expect(c.entityIds.filter((e) => e === 0).length).toBe(0);
+  });
+});
+
+describe('the synthetic world walked edge to edge through the CPU reference', () => {
+  it('every settled frame passes verifyCoverage and the books reconcile', async () => {
+    const sw = await syntheticWorld({ cells: 8, shardCells: 2 });
+    const policy: LevelPolicy = { ...LEVELS_V1, id: 'radii-1-1-2', detailRadiusCells: 1, cellRadiusShards: 1, coarseRadiusShards: 2 };
+    const t = await rig(sw, policy, createDecodeService(fakeCodec()));
+    for (let x = 0; x < 8; x++) {
+      t.runtime.setCamera({ x: x * 16 + 8, y: 30, z: 3 * 16 + 8, yaw: Math.PI / 2, pitch: -0.4, fovY: 1, near: 0.5, far: 1000 });
+      expect((await t.runtime.settle()).settled).toBe(true);
+      expect(coverage(t, sw, policy, false), `camera cell (${x}, 3)`).toEqual([]);
+      expect(coverage(t, sw, policy, true), `camera cell (${x}, 3), culled`).toEqual([]);
+      expect(t.runtime.stats().reconcile.equal).toBe(true);
+    }
+  });
+});

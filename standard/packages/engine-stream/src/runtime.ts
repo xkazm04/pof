@@ -1,0 +1,436 @@
+/**
+ * The world runtime: draws a cooked world through an executor. Each `tick` is one step with no timer: take the shard
+ * loads and requests that finished, set the wanted set from the camera's cell (`wanted.ts`), cancel what is no longer
+ * wanted, pin what is drawn, send at most one resource batch within the upload budget (retirements, uploads, and
+ * materials whose textures are held), apply one world batch toward `activeLevels` (an instance exists exactly while
+ * its representation is active and every resource it needs is usable, D9), then start what may start under the memory
+ * ceiling (`pipeline.ts`). A failed request is released as 'failed', counted and requested again on a later tick; a
+ * request no longer wanted when it finishes is released as 'cancelled'. The runtime's account of what is live is
+ * `trace()`, which the trial's coverage verifier checks.
+ */
+import type { Catalog, CatalogShard, World } from '@pof-std/contracts';
+import { DEFAULT_EXECUTOR_CAPACITY, type Executor, type FrameRequest, type ResourceCommand, type TextureRole, type TextureTarget } from '@pof-std/engine-render3d';
+import { activeLevels, shardCounts, type LevelPolicy, type Levels, type Readiness } from '@pof-std/engine-world';
+import { createBinder, type MaterialSpec, type TerrainSpec } from './binder.ts';
+import type { ChunkSource } from './chunks.ts';
+import type { DecodeService } from './decodeService.ts';
+import type { ByteClass, LedgerCounters, MemoryLedger } from './memoryLedger.ts';
+import { createRequestPipeline, type Retention, type WantSpec } from './pipeline.ts';
+import { planFrame, type CameraPose } from './planner.ts';
+import { createResidency } from './residency.ts';
+import type { ResourceRecord, RuntimeTrace } from './trace.ts';
+import { computeWanted } from './wanted.ts';
+
+export interface RuntimeOptions {
+  world: World;
+  catalog: Catalog;
+  shards: { load(sx: number, sz: number): Promise<CatalogShard> };
+  chunks: ChunkSource;
+  decode: DecodeService;
+  /** Initialised by the caller. */
+  executor: Executor;
+  target: TextureTarget;
+  policy: LevelPolicy;
+  ledger: MemoryLedger;
+  /** Upload budget per tick in bytes (texture levels plus mesh vertices and indices); default 33_554_432. */
+  uploadBytesPerTick?: number;
+  /** Requests in flight at once; default 8. */
+  concurrency?: number;
+  /** Copies the executor keeps; default `{ gpu: true, meshCpu: false, textureCpu: false }`. The CPU reference keeps `{ gpu: false, meshCpu: true, textureCpu: true }`. */
+  retention?: Retention;
+  /** What a tick with nothing finished awaits; default `Promise.race(inFlight)`. */
+  wait?: (inFlight: readonly Promise<unknown>[]) => Promise<unknown>;
+  /** The executor's instance capacity; default `DEFAULT_EXECUTOR_CAPACITY`. */
+  capacity?: number;
+}
+
+export interface TickReport {
+  tick: number;
+  settled: boolean;
+  /** Wanted resources not yet satisfied, plus requests and shard loads in flight or staged. */
+  pending: number;
+  batches: number;
+  uploadedBytes: number;
+  revision: number;
+  ms: { fetchDecode: number; delivery: number; upload: number };
+  /** What could not be bound or applied, each reported once. */
+  problems: string[];
+}
+
+export interface RuntimeStats {
+  resident: { triangles: number; instances: number };
+  /** Of the last `frame()`. */
+  submitted: { triangles: number; instances: number; drawGroups: number };
+  ledger: Record<ByteClass, number>;
+  counters: LedgerCounters;
+  /** Cells whose terrain is drawn coarser than wanted. */
+  fallbackCells: number;
+  /** R4: what the ledger holds as gpu and cpuRetained against what the executor reports for the kept copies. */
+  reconcile: { ledger: number; executor: number; equal: boolean };
+  failures: { requests: number; shards: number; batches: number };
+  cancelled: number;
+}
+
+export interface WantedEntry { kind: WantSpec['kind']; baseLevel: number; priority: number }
+
+export interface WorldRuntime {
+  setCamera(c: CameraPose): void;
+  /** One step. Never throws for a failed request: it is retried on a later tick and counted. */
+  tick(): Promise<TickReport>;
+  /** Ticks until settled; rejects after maxTicks (default 2000) naming what is still pending. */
+  settle(maxTicks?: number): Promise<TickReport>;
+  /** The locked frame for the current camera: culled unless `cull` is false, LODs chosen. */
+  frame(viewport: { width: number; height: number }, o?: { cull?: boolean; debugRole?: TextureRole }): FrameRequest;
+  trace(): RuntimeTrace;
+  stats(): RuntimeStats;
+  /** The wanted set by resource id, for tests and tools. */
+  wanted(): ReadonlyMap<string, WantedEntry>;
+  /** Drops the camera, retires everything, and resolves when the runtime holds nothing. */
+  releaseAll(): Promise<void>;
+  deviceLost(): void;
+}
+
+interface Held { id: number; key: string; kind: 'mesh' | 'texture'; sha256: string; baseLevel: number; radius: number; triangles: number[][] }
+interface ShardSlot { state: 'loading' | 'loaded'; shard?: CatalogShard; promise?: Promise<void> }
+
+const RANK = { root: 0, shard: 1, cells: 2 } as const;
+const now = (): number => performance.now();
+
+export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
+  const g = o.world.grid;
+  const n = shardCounts(g);
+  const retention = o.retention ?? { gpu: true, meshCpu: false, textureCpu: false };
+  const budget = o.uploadBytesPerTick ?? 33_554_432;
+  const wait = o.wait ?? ((all: readonly Promise<unknown>[]) => Promise.race(all));
+  const binder = createBinder({ world: o.world, catalog: o.catalog, policy: o.policy, capacity: o.capacity ?? DEFAULT_EXECUTOR_CAPACITY });
+  const residency = createResidency({ deviceGeneration: () => 1 });
+  const ledger = o.ledger;
+  const requests = createRequestPipeline({ residency, ledger, chunks: o.chunks, decode: o.decode, target: o.target, retention, concurrency: o.concurrency ?? 8 });
+
+  let camera: CameraPose | undefined;
+  let cam = { x: 0, z: 0 };
+  const shardSlots = new Map<number, ShardSlot>();
+  const shardDone: { index: number; shard?: CatalogShard }[] = [];
+  /** What the executor holds, by resource id, as the runtime believes it. */
+  const held = new Map<string, Held>();
+  const materials = new Map<string, { id: number; textures: number[] }>();
+  let wanted = new Map<string, WantSpec>();
+  let wantedMaterials = new Map<string, MaterialSpec>();
+  let levels: Levels | undefined;
+  let active: Levels | undefined;
+  let missingShards: { x: number; z: number }[] = [];
+  let seq = 0;
+  let revision = 0;
+  let tickNo = 0;
+  let frameNo = 0;
+  let settled = false;
+  let dirty = true;
+  let fallbackCells = 0;
+  let desiredCount = 0;
+  let submitted = { triangles: 0, instances: 0, drawGroups: 0 };
+  const failures = { shards: 0, batches: 0 };
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  const problem = (s: string): void => {
+    if (seen.has(s)) return;
+    seen.add(s);
+    problems.push(s);
+  };
+  binder.rootProblems.forEach(problem);
+
+  const shardIndex = (sx: number, sz: number): number => sz * n.x + sx;
+  const loaded = (sx: number, sz: number): CatalogShard | undefined => shardSlots.get(shardIndex(sx, sz))?.shard;
+  const cellOf = (x: number, z: number) => binder.shard(Math.floor(x / g.shardCells), Math.floor(z / g.shardCells))?.cells.get(z * g.cellsX + x);
+  const loadingShards = (): Promise<void>[] => [...shardSlots.values()].flatMap((s) => (s.state === 'loading' && s.promise ? [s.promise] : []));
+
+  /** Rule 16: each shard is loaded once and cached; a failed load is counted and tried again on a later tick. */
+  function harvestShards(): Set<number> {
+    const failed = new Set<number>();
+    for (const d of shardDone.splice(0).sort((a, b) => a.index - b.index)) {
+      if (!d.shard || shardIndex(d.shard.x, d.shard.z) !== d.index) {
+        failures.shards++;
+        shardSlots.delete(d.index);
+        failed.add(d.index);
+        continue;
+      }
+      shardSlots.set(d.index, { state: 'loaded', shard: d.shard });
+      binder.bindShard(d.shard).problems.forEach(problem);
+    }
+    return failed;
+  }
+
+  function refreshWanted(failedShards: Set<number>): void {
+    if (!camera) {
+      wanted = new Map();
+      wantedMaterials = new Map();
+      levels = undefined;
+      missingShards = [];
+    } else {
+      const w = computeWanted({ world: o.world, catalog: o.catalog, policy: o.policy, blockAligned: o.target !== 'rgba8', binder, loaded, cam });
+      ({ resources: wanted, materials: wantedMaterials, levels, missingShards } = w);
+      for (const m of missingShards) {
+        const index = shardIndex(m.x, m.z);
+        if (shardSlots.has(index) || failedShards.has(index)) continue;
+        const slot: ShardSlot = { state: 'loading' };
+        slot.promise = Promise.resolve().then(() => o.shards.load(m.x, m.z)).then((shard) => { shardDone.push({ index, shard }); }, () => { shardDone.push({ index }); });
+        shardSlots.set(index, slot);
+      }
+    }
+    residency.want(new Map([...wanted].map(([id, s]) => [id, { baseLevel: s.baseLevel, priority: s.priority }])), revision);
+  }
+
+  const usable = (id: string): boolean => residency.usable(id);
+  const atZero = (id: string): boolean => residency.generationsOf(id).some((x) => x.state === 'usable' && x.baseLevel === 0);
+  const matReady = (m: MaterialSpec, tex: (id: string) => boolean): boolean => materials.has(m.key) && m.textures.every((t) => t === '' || tex(t));
+  const terrainReady = (t: TerrainSpec | undefined): boolean => t === undefined || (usable(t.resource) && matReady(t.material, usable));
+  const rootReady = (): boolean => binder.root !== undefined && terrainReady(binder.root);
+  /** Rule 11: readiness from the residency machine and the held materials. */
+  const ready: Readiness = {
+    shardCoarse: (sx, sz) => {
+      const b = binder.shard(sx, sz);
+      return b !== undefined && terrainReady(b.coarse);
+    },
+    cellCoarseTerrain: (x, z) => {
+      const c = cellOf(x, z);
+      return c !== undefined && terrainReady(c.coarse);
+    },
+    cellDetail: (x, z) => {
+      const c = cellOf(x, z);
+      return c !== undefined && terrainReady(c.detail);
+    },
+    cellPlacements: (x, z) => {
+      const c = cellOf(x, z);
+      if (!c) return 'none';
+      const coarse = c.placements.every((pl) => pl.coarseLod === undefined || (usable(pl.mesh.sha256) && pl.materials.every((m) => matReady(m, usable))));
+      if (!coarse) return 'none';
+      const fine = c.placements.every((pl) => pl.fineLod === undefined || (usable(pl.mesh.sha256) && pl.materials.every((m) => matReady(m, atZero))));
+      return fine ? 'detail' : 'coarse';
+    },
+  };
+
+  /** At most one resource batch: material releases, retirements, uploads within the budget, material creates. */
+  async function applyResourceStep(): Promise<{ applied: boolean; bytes: number; delivery: number; upload: number }> {
+    const t0 = now();
+    const used = new Set(binder.live().map((l) => l.material.key));
+    // Rule 8: read fresh in the tick that retires; only the generation the executor holds is released by command.
+    const retire = residency.retirable().filter((gen) => held.get(gen.sha256)?.key === gen.key);
+    const dropMaterials = [...materials.keys()].filter((k) => !used.has(k) && !wantedMaterials.has(k)).sort();
+    const uploads = requests.pick(budget);
+    const retiring = new Set(retire.map((r) => r.sha256));
+    const arriving = new Set(uploads.map((u) => u.resource));
+    const texReady = (t: string): boolean => t === '' || ((usable(t) || arriving.has(t)) && !retiring.has(t));
+    const newMaterials = [...wantedMaterials.values()].filter((m) => !materials.has(m.key) && m.textures.every(texReady)).sort((a, b) => (a.key < b.key ? -1 : 1));
+    const texIds = (m: MaterialSpec): number[] => m.textures.map((t) => (t === '' ? 0 : binder.idOf(t)));
+    const commands: ResourceCommand[] = [];
+    for (const k of dropMaterials) commands.push({ op: 'release', kind: 'material', id: materials.get(k)!.id });
+    for (const r of retire) commands.push({ op: 'release', kind: held.get(r.sha256)!.kind, id: held.get(r.sha256)!.id });
+    for (const u of uploads) commands.push({ ...u.out.command, id: binder.idOf(u.resource) } as ResourceCommand);
+    for (const m of newMaterials) {
+      commands.push({
+        op: 'createMaterial', id: binder.materialId(m.key), baseColor: [255, 255, 255, 255], textures: texIds(m) as [number, number, number, number, number],
+        uv: m.uv, wrap: m.wrap, vertexColor: m.vertexColor, normalSpace: m.normalSpace,
+      });
+    }
+    const delivery = now() - t0;
+    if (commands.length === 0) return { applied: false, bytes: 0, delivery, upload: 0 };
+    const t1 = now();
+    // Rule 10: awaited, so the executor never sees a second batch while one is pending.
+    const r = await o.executor.applyResources({ seq: seq + 1, commands });
+    const upload = now() - t1;
+    if (!r.ok) {
+      failures.batches++;
+      problem(`the executor refused resource batch ${seq + 1}: ${r.reason}: ${r.detail}`);
+      return { applied: false, bytes: 0, delivery, upload };
+    }
+    seq = r.seq;
+    for (const k of dropMaterials) materials.delete(k);
+    for (const gen of retire) {
+      held.delete(gen.sha256);
+      requests.retire(gen.key, gen.generation);
+    }
+    requests.uploaded(uploads, tickNo);
+    for (const u of uploads) {
+      held.set(u.resource, {
+        id: binder.idOf(u.resource), key: u.key, kind: u.spec.kind === 'texture' ? 'texture' : 'mesh',
+        sha256: u.spec.kind === 'terrain' ? u.spec.heightfield.sha256 : u.spec.descriptor.sha256, baseLevel: u.baseLevel, radius: u.out.radius, triangles: u.out.triangles,
+      });
+    }
+    // A finer level replaced its texture under the same id in this batch: the old generation is gone from the executor.
+    for (const gen of residency.retirable()) if (held.get(gen.sha256)?.key !== gen.key) requests.retire(gen.key, gen.generation);
+    for (const m of newMaterials) materials.set(m.key, { id: binder.materialId(m.key), textures: texIds(m) });
+    return { applied: true, bytes: uploads.reduce((a, u) => a + u.out.uploadBytes, 0), delivery, upload };
+  }
+
+  /** One world batch toward the active levels. */
+  function applyWorldStep(): { changed: boolean; ms: number } {
+    let desired: ReturnType<typeof binder.desired> = [];
+    if (levels) {
+      active = activeLevels(g, levels, ready, active);
+      desired = binder.desired(active, rootReady());
+      fallbackCells = 0;
+      for (let z = 0; z < g.cellsZ; z++) {
+        for (let x = 0; x < g.cellsX; x++) {
+          const si = shardIndex(Math.floor(x / g.shardCells), Math.floor(z / g.shardCells));
+          const rank = (l: Levels): number => RANK[l.shards[si]] + (l.shards[si] === 'cells' && l.detail[z * g.cellsX + x] ? 1 : 0);
+          if (rank(active) < rank(levels)) fallbackCells++;
+        }
+      }
+    } else active = undefined;
+    desiredCount = desired.length;
+    const plan = binder.plan(desired, revision + 1, (id) => held.get(id)?.radius ?? 0);
+    if (!plan.batch) {
+      plan.commit();
+      return { changed: false, ms: 0 };
+    }
+    const t0 = now();
+    const r = o.executor.applyWorld(plan.batch);
+    const ms = now() - t0;
+    if (!r.ok) {
+      plan.abort();
+      problem(`the executor refused world batch ${plan.batch.revision}: ${r.refusal.reason} at ${r.refusal.index}`);
+      return { changed: false, ms };
+    }
+    revision = r.revision;
+    plan.commit();
+    if (binder.live().length < desired.length) problem(`the instance capacity is full: ${desired.length} instances wanted`);
+    return { changed: true, ms };
+  }
+
+  function levelsMatch(): boolean {
+    if (!levels || !active) return false;
+    for (let i = 0; i < levels.shards.length; i++) if (levels.shards[i] !== active.shards[i]) return false;
+    for (let z = 0; z < g.cellsZ; z++) {
+      for (let x = 0; x < g.cellsX; x++) {
+        const c = z * g.cellsX + x;
+        const refined = levels.shards[shardIndex(Math.floor(x / g.shardCells), Math.floor(z / g.shardCells))] === 'cells';
+        if ((levels.detail[c] && refined) !== active.detail[c] || levels.placements[c] !== active.placements[c]) return false;
+      }
+    }
+    return true;
+  }
+
+  const unsatisfied = (): string[] => [...wanted.keys()].filter((id) => !residency.satisfied(id)).sort();
+  const pendingCount = (): number => unsatisfied().length + requests.running() + requests.finished() + requests.staged().length + missingShards.length;
+
+  /** Every wanted resource satisfied, the levels as wanted, nothing in flight, nothing left to retire or release. */
+  function isSettled(): boolean {
+    return camera !== undefined && missingShards.length === 0 && loadingShards().length === 0 && pendingCount() === 0 && rootReady() && levelsMatch()
+      && residency.retirable().length === 0 && residency.stale().length === 0
+      && materials.size === wantedMaterials.size && [...wantedMaterials.keys()].every((k) => materials.has(k)) && binder.live().length === desiredCount;
+  }
+
+  function describePending(): string {
+    const u = unsatisfied();
+    const named = u.slice(0, 6).map((id) => `${id} ${residency.generationOf(id)?.state ?? 'none'}`).join(', ');
+    return [
+      `${u.length} wanted resources not satisfied${u.length > 0 ? ` (${named}${u.length > 6 ? ', ...' : ''})` : ''}`,
+      `${requests.running()} requests in flight`, `${requests.staged().length} staged`, `${missingShards.length} shards not loaded`,
+      `${ledger.counters().refusedAtCeiling} refusals at the ceiling`, levelsMatch() ? 'levels match' : 'levels differ from the wanted levels',
+    ].join('; ');
+  }
+
+  async function tick(): Promise<TickReport> {
+    tickNo++;
+    // Rule 9: never spin. With nothing finished and nothing else to do, await work already started.
+    const all = [...loadingShards(), ...requests.inFlight()];
+    if (!dirty && requests.finished() === 0 && shardDone.length === 0 && requests.staged().length === 0 && all.length > 0) await wait(all);
+    dirty = false;
+    const failedShards = harvestShards();
+    refreshWanted(failedShards);
+    requests.cancelStale();
+    const h = requests.harvest();
+    // Rule 14: what is drawn now may not retire. The resource batch comes first, so what it makes usable is drawn by
+    // this tick's world batch; what that batch stops drawing retires on the next tick (rule 8: destroy, then release).
+    const pins = new Set<string>();
+    for (const l of binder.live()) {
+      pins.add(l.resource);
+      for (const t of l.material.textures) if (t !== '') pins.add(t);
+    }
+    residency.pin(pins);
+    const r = await applyResourceStep();
+    const w = applyWorldStep();
+    requests.start(wanted, (id) => held.get(id)?.key, h.failed);
+    if (w.changed) dirty = true; // what the world batch stopped drawing may retire next tick, without waiting
+    settled = isSettled();
+    return {
+      tick: tickNo, settled, pending: pendingCount(), batches: (w.changed ? 1 : 0) + (r.applied ? 1 : 0), uploadedBytes: r.bytes, revision,
+      ms: { fetchDecode: h.ms, delivery: r.delivery, upload: r.upload + w.ms }, problems: problems.splice(0),
+    };
+  }
+
+  const trianglesOf = (resource: string, lod: number, part: number): number => {
+    const t = held.get(resource)?.triangles;
+    if (!t || t.length === 0) return 0;
+    return t[Math.min(lod, t.length - 1)][part] ?? 0;
+  };
+
+  return {
+    setCamera(c) {
+      camera = { ...c };
+      const clamp = (v: number, count: number): number => Math.min(count - 1, Math.max(0, v));
+      cam = { x: clamp(Math.floor((c.x - g.originX) / g.cellSize), g.cellsX), z: clamp(Math.floor((c.z - g.originZ) / g.cellSize), g.cellsZ) };
+      dirty = true;
+    },
+    tick,
+    async settle(maxTicks = 2000) {
+      for (let i = 0; i < maxTicks; i++) {
+        const r = await tick();
+        if (r.settled) return r;
+      }
+      throw new Error(`settle: not settled after ${maxTicks} ticks; pending: ${describePending()}`);
+    },
+    frame(viewport, fo = {}) {
+      const pose = camera ?? { x: g.originX, y: 100, z: g.originZ, yaw: 0, pitch: -Math.PI / 2, fovY: 1, near: 0.5, far: 4000 };
+      const live = binder.live();
+      const f = planFrame(live, pose, viewport, { frame: frameNo++, tick: tickNo, ...fo });
+      const byHandle = new Map(live.map((l) => [l.handle, l]));
+      const groups = new Set<string>();
+      let triangles = 0;
+      f.draw!.handles.forEach((hd, i) => {
+        const l = byHandle.get(hd)!;
+        const lod = f.draw!.lods[i];
+        triangles += trianglesOf(l.resource, lod, l.record.part);
+        groups.add(`${l.record.mesh}|${lod}|${l.record.part}|${l.record.material}`);
+      });
+      submitted = { triangles, instances: f.draw!.handles.length, drawGroups: groups.size };
+      return f;
+    },
+    trace() {
+      const resources: ResourceRecord[] = [];
+      for (const h of held.values()) resources.push(h.kind === 'texture' ? { id: h.id, kind: 'texture', sha256: h.sha256, baseLevel: h.baseLevel } : { id: h.id, kind: 'mesh', sha256: h.sha256 });
+      for (const m of materials.values()) resources.push({ id: m.id, kind: 'material', textures: [...m.textures] });
+      resources.sort((a, b) => a.id - b.id);
+      return {
+        revision, cameraCell: { ...cam }, settled,
+        instances: binder.live().map((l) => ({ handle: l.handle, ...l.record }) as RuntimeTrace['instances'][number]), resources,
+      };
+    },
+    stats() {
+      const live = binder.live();
+      const lh = ledger.held();
+      const rb = o.executor.stats().resourceBytes;
+      const executor = (retention.gpu ? (rb.meshGpu ?? 0) + (rb.textureGpu ?? 0) : 0) + (retention.meshCpu ? rb.meshCpu ?? 0 : 0) + (retention.textureCpu ? rb.textureCpu ?? 0 : 0);
+      const fromLedger = lh.gpu + lh.cpuRetained;
+      const c = requests.counts();
+      return {
+        resident: { instances: live.length, triangles: live.reduce((a, l) => a + trianglesOf(l.resource, l.lod, l.record.part), 0) },
+        submitted: { ...submitted }, ledger: lh, counters: ledger.counters(), fallbackCells,
+        reconcile: { ledger: fromLedger, executor, equal: fromLedger === executor },
+        failures: { requests: c.failed, shards: failures.shards, batches: failures.batches }, cancelled: c.cancelled,
+      };
+    },
+    wanted: () => new Map([...wanted].map(([id, s]) => [id, { kind: s.kind, baseLevel: s.baseLevel, priority: s.priority }])),
+    async releaseAll() {
+      camera = undefined;
+      dirty = true;
+      for (let i = 0; i < 2000; i++) {
+        await tick();
+        if (requests.reservations() === 0 && requests.running() === 0 && held.size === 0 && materials.size === 0 && binder.live().length === 0 && loadingShards().length === 0) return;
+      }
+      throw new Error(`releaseAll: still holding after 2000 ticks: ${requests.reservations()} reservations, ${held.size} resources, ${binder.live().length} instances`);
+    },
+    deviceLost() {
+      throw new Error('deviceLost: implemented in task 9b');
+    },
+  };
+}
