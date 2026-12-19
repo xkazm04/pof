@@ -1,0 +1,15 @@
+{
+  "name": "poof",
+  "owner": {
+    "name": "xkazm04",
+    "url": "https://github.com/xkazm04/pof"
+  },
+  "description": "Poof: make a game with your coding agent, starting from a playable genre starter.",
+  "plugins": [
+    {
+      "name": "poof",
+      "source": "./plugins/poof",
+      "description": "Start a new game with Poof: a light copy of Poof, a genre starter you play first, then shape."
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "poof",
+  "version": "0.1.0",
+  "description": "Start a new game with Poof: a light copy of Poof, a genre starter you play first, then shape.",
+  "author": {
+    "name": "xkazm04",
+    "url": "https://github.com/xkazm04"
+  },
+  "homepage": "https://github.com/xkazm04/pof",
+  "repository": "https://github.com/xkazm04/pof",
+  "keywords": ["games", "game-dev", "poof", "starter"]
+}
