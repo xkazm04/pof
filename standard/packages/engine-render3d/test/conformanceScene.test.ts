@@ -167,6 +167,16 @@ describe('conformance scenes: the boundary-2 steps', () => {
     expect(createResourceLedger().check(s.busy.first, none)).toMatchObject({ ok: true });
     expect(createResourceLedger().check(s.refusalOrder.invalidFirst, none)).toMatchObject({ ok: false, reason: 'failed' });
     expect(createResourceLedger().check(s.refusalOrder.releaseFirst, none)).toMatchObject({ ok: false, reason: 'unknown-id' });
+    // The unsupported-target case: the texture itself is valid; only the executor's list refuses it, in command order.
+    for (const target of ['bc7', 'astc4x4', 'etc2'] as const) {
+      const u = s.refusalOrder.unsupported(target);
+      const others = { maxTextureSize: 64, textureTargets: (['bc7', 'astc4x4', 'etc2', 'rgba8'] as const).filter((t) => t !== target) };
+      expect(createResourceLedger().check({ seq: 1, commands: [u.targetFirst.commands[0]] }, none, { maxTextureSize: 64 })).toMatchObject({ ok: true });
+      expect(createResourceLedger().check(u.targetFirst, none, others)).toEqual({
+        ok: false, reason: 'failed', detail: `command 0: texture target ${target} is not supported by this executor`,
+      });
+      expect(createResourceLedger().check(u.releaseFirst, none, others)).toMatchObject({ ok: false, reason: 'unknown-id' });
+    }
     expect(after(s.forcedLoss.resources, s.forcedLoss.lostResources)).toMatchObject({ ok: true });
     const w = createRenderWorld(16);
     w.apply(s.forcedLoss.world);

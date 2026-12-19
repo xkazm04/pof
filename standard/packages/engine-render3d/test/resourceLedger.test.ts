@@ -81,6 +81,19 @@ describe('resourceLedger', () => {
     expect(l.check(b, held([], []), { maxTextureSize: 4 }))
       .toEqual({ ok: false, reason: 'failed', detail: 'command 0: texture sides must be at most maxTextureSize 4' });
   });
+
+  it('refuses a texture target outside textureTargets in command order: failed before unknown-id, and the reverse', () => {
+    const l = createResourceLedger();
+    const bc7: ResourceCommand = { op: 'createTexture', id: 1, target: 'bc7', srgb: false, width: 4, height: 4, levels: [new Uint8Array(levelBytes('bc7', 4, 4, 0))] };
+    const release: ResourceCommand = { op: 'release', kind: 'mesh', id: 9 };
+    const limits = { maxTextureSize: 64, textureTargets: ['rgba8'] as const };
+    expect(l.check({ seq: 1, commands: [bc7, release] }, held([], []), limits))
+      .toEqual({ ok: false, reason: 'failed', detail: 'command 0: texture target bc7 is not supported by this executor' });
+    expect(l.check({ seq: 1, commands: [release, bc7] }, held([], []), limits)).toMatchObject({ ok: false, reason: 'unknown-id' });
+    expect(l.check({ seq: 1, commands: [bc7] }, held([], []), { maxTextureSize: 64, textureTargets: ['bc7', 'rgba8'] })).toMatchObject({ ok: true });
+    expect(l.check({ seq: 1, commands: [bc7] }, held([], []), { maxTextureSize: 64 })).toMatchObject({ ok: true });
+    expect(l.seq()).toBe(0);
+  });
 });
 
 describe('stageResources', () => {

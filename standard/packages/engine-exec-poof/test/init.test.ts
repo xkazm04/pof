@@ -52,7 +52,7 @@ const canvasWith = (getContext: () => unknown): FakeCanvas => ({ width: 256, hei
  * `failLinkAt` fails.
  */
 const RECORDED = ['texStorage2D', 'compressedTexSubImage2D', 'texSubImage2D', 'texParameteri', 'drawElementsInstanced', 'bindSampler', 'samplerParameteri'];
-function recordingGl(o: { extensions?: string[]; failLinkAt?: number; maxTextureSize?: number } = {}) {
+function recordingGl(o: { extensions?: string[]; failLinkAt?: number; maxTextureSize?: number; failSamplerAt?: number } = {}) {
   const calls: { name: string; args: unknown[] }[] = [];
   const created: object[] = [];
   const deleted: object[] = [];
@@ -69,6 +69,9 @@ function recordingGl(o: { extensions?: string[]; failLinkAt?: number; maxTexture
       deleted.push(x);
     }) as Method;
   }
+  let samplers = 0;
+  const makeSampler = own.createSampler;
+  own.createSampler = () => (++samplers === o.failSamplerAt ? null : makeSampler());
   own.getExtension = ((name: string) => {
     if (name === 'WEBGL_lose_context') return { loseContext: () => lost++ };
     return o.extensions?.includes(name) ? {} : null;
@@ -164,7 +167,7 @@ describe('engine-exec-poof init without a GPU', () => {
     expect(await ex.applyResources({ seq: 2, commands: [] })).toEqual({ ok: false, reason: 'busy', detail: BUSY_DETAIL });
     expect(await first).toEqual({ ok: true, seq: 1 });
     const bc7 = await ex.applyResources({ seq: 2, commands: [texture(1, 'bc7', 8, 8, 1)] });
-    expect(bc7).toMatchObject({ ok: false, reason: 'failed', detail: expect.stringMatching(/bc7 is not one of this device's texture targets/) });
+    expect(bc7).toMatchObject({ ok: false, reason: 'failed', detail: 'command 0: texture target bc7 is not supported by this executor' });
     expect(await ex.applyResources({ seq: 2, commands: [texture(1, 'rgba8', 2, 2, 1)] })).toEqual({ ok: true, seq: 2 });
     // A material naming a held texture is ready; once the texture is released its rows skip.
     const named = { ...flatMaterial(4, [255, 255, 255, 255]), textures: [1, 0, 0, 0, 0] as [number, number, number, number, number] };
@@ -295,6 +298,28 @@ describe('engine-exec-poof WebGL2 resources on a recording context', () => {
     expect(ex.render({ ...s.frame, frame: 8, viewport: { width: 512, height: 512 } })).toEqual({ drawn: true });
     expect(ex.stats().lastRenderError).toBeUndefined();
     ex.destroy();
+  });
+
+  it('a target the context lacks is refused in command order (R28): failed before a release of an unknown id, unknown-id when swapped', async () => {
+    const f = recordingGl(); // no compression extension: bc7 is not listed
+    const ex = createPoofExecutor();
+    expect(await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) })).toMatchObject({ ok: true, info: { textureTargets: ['rgba8'] } });
+    const release = { op: 'release' as const, kind: 'mesh' as const, id: 9 };
+    expect(await ex.applyResources({ seq: 1, commands: [texture(1, 'bc7', 4, 4, 1), release] })).toEqual({
+      ok: false, reason: 'failed', detail: 'command 0: texture target bc7 is not supported by this executor',
+    });
+    expect(await ex.applyResources({ seq: 1, commands: [release, texture(1, 'bc7', 4, 4, 1)] })).toMatchObject({ ok: false, reason: 'unknown-id' });
+    expect(f.calls.filter((x) => x.name === 'texStorage2D' && x.args[1] !== 1)).toEqual([]); // nothing was created for it
+    expect(ex.stats()).toMatchObject({ appliedResourceSeq: 0, resourceBytes: { textureGpu: 0 } });
+    ex.destroy();
+  });
+
+  it('an init that fails creating its second sampler deletes the first', async () => {
+    const f = recordingGl({ failSamplerAt: 2 });
+    const r = await createPoofExecutor().init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) });
+    expect(r).toMatchObject({ ok: false, reason: 'init-failed', detail: 'createSampler returned null' });
+    expect(f.created.filter((x) => (x as { kind: string }).kind === 'Sampler')).toHaveLength(1);
+    expect(f.created.filter((x) => !f.deleted.includes(x))).toEqual([]);
   });
 
   it('an init that fails part-way deletes every GL object it created and releases the context before answering', async () => {
@@ -544,7 +569,7 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     expect(ex.stats().resourceBytes).toMatchObject({ textureGpu: 112 + 44 });
     // A target the device lacks is refused, and nothing changes.
     expect(await ex.applyResources({ seq: 2, commands: [texture(3, 'astc4x4', 8, 8, 1)] })).toMatchObject({
-      ok: false, reason: 'failed', detail: expect.stringMatching(/astc4x4 is not one of this device's texture targets/),
+      ok: false, reason: 'failed', detail: 'command 0: texture target astc4x4 is not supported by this executor',
     });
     expect(ex.stats().resourceBytes).toMatchObject({ textureGpu: 156 });
     ex.destroy();
@@ -666,6 +691,59 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     await tick();
     expect(ex.stats().lastRenderError).toEqual({ frame: 12, message: expect.stringMatching(/popErrorScope rejected: OperationError/) });
     await expect(ex.capture(s.frame)).rejects.toThrow(/popErrorScope rejected/);
+    ex.destroy();
+  });
+
+  it('a target the device lacks is refused in command order (R28): failed before a release of an unknown id, unknown-id when swapped', async () => {
+    const fake = fakeDevice({ features: ['texture-compression-astc'] }); // granted astc only: bc7 is not listed
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device, ['texture-compression-astc'])));
+    const ex = createPoofExecutor();
+    expect(await ex.init(WEBGPU)).toMatchObject({ ok: true, info: { textureTargets: ['astc4x4', 'rgba8'] } });
+    const at = fake.textures.length;
+    const release = { op: 'release' as const, kind: 'mesh' as const, id: 9 };
+    expect(await ex.applyResources({ seq: 1, commands: [texture(1, 'bc7', 4, 4, 1), release] })).toEqual({
+      ok: false, reason: 'failed', detail: 'command 0: texture target bc7 is not supported by this executor',
+    });
+    expect(await ex.applyResources({ seq: 1, commands: [release, texture(1, 'bc7', 4, 4, 1)] })).toMatchObject({ ok: false, reason: 'unknown-id' });
+    expect(fake.textures.length).toBe(at); // nothing was created for it
+    expect(await ex.applyResources({ seq: 1, commands: [texture(1, 'astc4x4', 4, 4, 1)] })).toEqual({ ok: true, seq: 1 });
+    ex.destroy();
+  });
+
+  it('a late GPU error of frame N is kept only while no newer render has been issued', async () => {
+    const pending: ((e: GPUError | null) => void)[] = [];
+    let hold = false;
+    const fake = fakeDevice({ pop: () => (hold ? new Promise((r) => pending.push(r)) : Promise.resolve(null)) });
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor();
+    expect(await ex.init({ ...WEBGPU, canvas: gpuCanvas() })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    await ex.applyResources(s.resources);
+    ex.applyWorld(s.world);
+    const late = (message: string) => pending.shift()!({ message } as GPUError);
+    // Frame 12's error arrives after frame 13 rendered cleanly: it does not reappear.
+    hold = true;
+    expect(ex.render({ ...s.frame, frame: 12 })).toEqual({ drawn: true });
+    hold = false;
+    expect(ex.render({ ...s.frame, frame: 13 })).toEqual({ drawn: true });
+    late('frame 12 went wrong');
+    await tick();
+    expect(ex.stats().lastRenderError).toBeUndefined();
+    // Frame 14's error arrives after frame 15 was refused: frame 15's reason stays.
+    hold = true;
+    ex.render({ ...s.frame, frame: 14 });
+    hold = false;
+    expect(ex.render({ ...s.frame, frame: 15, viewport: { width: 0, height: 64 } })).toEqual({ drawn: false });
+    late('frame 14 went wrong');
+    await tick();
+    expect(ex.stats().lastRenderError).toEqual({ frame: 15, message: expect.stringMatching(/viewport/) });
+    // With no newer render, frame 16's error is kept under frame 16.
+    hold = true;
+    ex.render({ ...s.frame, frame: 16 });
+    late('frame 16 went wrong');
+    await tick();
+    expect(ex.stats().lastRenderError).toEqual({ frame: 16, message: 'render: frame 16 went wrong' });
+    hold = false;
     ex.destroy();
   });
 

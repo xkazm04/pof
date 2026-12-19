@@ -109,7 +109,9 @@ so a built kernel is refused at init as a stale build.
 - **Refusals change nothing.** `RenderWorld.apply` refuses a malformed batch before anything else, the
   resource ledger checks every command against `commandViolation` in a fixed order the kernel mirrors
   (ids integers 1..4294967295; vertex bytes a multiple of the layout's stride, a finite `pms1` decode,
-  parts inside their index buffers, indices below the vertex count; texture sides, level count, block
+  parts inside their index buffers, indices below the vertex count; a known texture target, then one the executor
+  lists in `info.textureTargets` (an executor passes its list to `ResourceLedger.check` as `textureTargets`, ruling R28,
+  so a batch naming a target the device lacks answers `failed` in command order), texture sides, level count, block
   alignment, `maxTextureSize`, then every level exactly `levelBytes`; colour bytes 0..255, texture ids
   0..4294967295, finite uv, known enumerations), and `failed` from `applyResources` means no resource
   changed. The encoder throws for what PRS2 cannot carry (a non-u32 id, a colour byte out of range, an
@@ -139,7 +141,9 @@ a presentation check (what reached the canvas), and a twenty-two-step conformanc
 answer identically. The first eleven are the phase 1a rules. The eleven boundary-2 steps each start from a
 fresh init (with a new canvas) and share no state: `busy` (an overlapping `applyResources` answers
 busy and the first succeeds), `refusal-order` (the first broken rule in command order wins: `failed`
-before `unknown-id` and the reverse), `lods-and-parts` (each LOD and part of a two-LOD, two-part mesh
+before `unknown-id` and the reverse; when the executor lacks one of bc7, astc4x4 and etc2, also a valid 4 x 4 texture
+in the first target it lacks before a release of an unknown id: `failed` naming the target, and `unknown-id` when swapped;
+when it lists all four the step says `unsupported-target case not applicable: every target is supported`), `lods-and-parts` (each LOD and part of a two-LOD, two-part mesh
 at its pixel, a LOD past the last draws the last, a missing part is skipped), `cull` (a back-facing
 quad leaves the background), `textured` (each quadrant of `quad16` within 6 of `shade()`),
 `roles` (each `debugRole` shows its fixture's stored bytes, 255, 0, 255 where the material lacks it),

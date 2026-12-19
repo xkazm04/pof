@@ -11,6 +11,11 @@
  * Two sampler objects (repeat and clamp: trilinear, no anisotropy) are bound per draw by the material's wrap; all five
  * role textures are bound (a 1 x 1 white texture where a role is empty).
  *
+ * Counted in no byte entry: the two sampler objects, the 1 x 1 blank texture (4 bytes) and the linked programs. None
+ * of them is a mesh or texture applied through applyResources (no `ResourceBytes` entry has their scope), and the
+ * runtime's ledger reconciles against `meshGpu` and `textureGpu` only, so leaving them out cannot unbalance it.
+ * Material and decode values are program uniforms set per draw, not buffers, so they hold no bytes of their own.
+ *
  * Drawing. Four programs, one per mesh layout per pass, linked at init (`shaders.ts`). `render` draws colour only
  * into the canvas's default framebuffer (the context has a depth buffer and no antialiasing), at `f.viewport` size:
  * the canvas backing store is resized first when it differs. `capture` draws into an offscreen framebuffer, created on
@@ -78,7 +83,9 @@ export function createGlExecutor(world: RenderWorld): Executor {
   let linked: WebGLProgram[] = [];
   let capturePrograms: Programs | undefined;
   let presentPrograms: Programs | undefined;
-  let samplers: { repeat: WebGLSampler; clamp: WebGLSampler } | undefined;
+  /** The two samplers, each kept as soon as it exists, so a failure creating the second still deletes the first. */
+  let repeatSampler: WebGLSampler | undefined;
+  let clampSampler: WebGLSampler | undefined;
   /** 1 x 1 white RGBA8: bound for a texture role the material leaves empty. */
   let blank: WebGLTexture | undefined;
   let instanceBuffer: WebGLBuffer | undefined;
@@ -308,7 +315,9 @@ export function createGlExecutor(world: RenderWorld): Executor {
   }
 
   function createTexture(g: WebGL2RenderingContext, c: TextureCommand): GlTexture {
-    if (!textureTargets.includes(c.target)) throw new Error(`${c.target} is not one of this device's texture targets (${textureTargets.join(', ')})`);
+    // Not reachable: ledger.check refuses a target outside textureTargets first (R28). Kept so that a target the device
+    // lacks can never reach the WebGL2 API.
+    if (!textureTargets.includes(c.target)) throw new Error(`texture target ${c.target} is not supported by this executor`);
     const fmt = GL_TEXTURE_FORMATS[c.target];
     const internal = c.srgb ? fmt.srgb : fmt.linear;
     const t = g.createTexture();
@@ -381,7 +390,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       const mat = c.material;
       g.uniform4f(p.uvTransform, mat.uv[0], mat.uv[1], mat.uv[2], mat.uv[3]);
       g.uniform1ui(p.flags, materialFlags(mat, srgbOf));
-      const s = mat.wrap === 'repeat' ? samplers!.repeat : samplers!.clamp;
+      const s = mat.wrap === 'repeat' ? repeatSampler! : clampSampler!;
       for (let r = 0; r < TEXTURE_ROLES.length; r++) {
         g.activeTexture(g.TEXTURE0 + r);
         g.bindTexture(g.TEXTURE_2D, textures.get(mat.textures[r])?.texture ?? blank!);
@@ -446,10 +455,8 @@ export function createGlExecutor(world: RenderWorld): Executor {
       if (target) deleteTarget(g, target);
       if (instanceBuffer) g.deleteBuffer(instanceBuffer);
       for (const p of linked) g.deleteProgram(p);
-      if (samplers) {
-        g.deleteSampler(samplers.repeat);
-        g.deleteSampler(samplers.clamp);
-      }
+      if (repeatSampler) g.deleteSampler(repeatSampler);
+      if (clampSampler) g.deleteSampler(clampSampler);
       if (blank) g.deleteTexture(blank);
     }
     meshes.clear();
@@ -462,7 +469,8 @@ export function createGlExecutor(world: RenderWorld): Executor {
     linked = [];
     capturePrograms = undefined;
     presentPrograms = undefined;
-    samplers = undefined;
+    repeatSampler = undefined;
+    clampSampler = undefined;
     blank = undefined;
   }
 
@@ -482,7 +490,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
     const l = lostNow(g);
     if (l) return { ok: false, reason: 'failed', detail: l };
     // Seq, the command rules and every release are checked before anything is created.
-    const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys(), texture: textures.keys() }, { maxTextureSize });
+    const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys(), texture: textures.keys() }, { maxTextureSize, textureTargets });
     if (!checked.ok) return checked;
     drainErrors(g);
     const staged = stageResources(checked.commands, { meshes, materials, textures }, {
@@ -535,7 +543,8 @@ export function createGlExecutor(world: RenderWorld): Executor {
         g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE);
         capturePrograms = programsFor(g, CAPTURE_FRAGMENT_SHADER);
         presentPrograms = programsFor(g, PRESENT_FRAGMENT_SHADER);
-        samplers = { repeat: sampler(g, g.REPEAT), clamp: sampler(g, g.CLAMP_TO_EDGE) };
+        repeatSampler = sampler(g, g.REPEAT);
+        clampSampler = sampler(g, g.CLAMP_TO_EDGE);
         const white = g.createTexture();
         if (!white) throw new Error('createTexture returned null');
         blank = white;

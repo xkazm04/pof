@@ -48,6 +48,10 @@ export const NOT_RUN_BOUNDARY_1 = 'not run: this executor still draws at boundar
 export const COLOURS_NOT_CHECKED = 'colours not checked: zero-filled texels';
 /** Added to the detail of a texture step whose colours were not compared because the executor draws no textures. */
 export const COLOURS_NOT_DRAWN = 'colours not checked: the executor draws no textures';
+/** The detail of `refusal-order` on an executor that lists every texture target, so no target can be refused. */
+export const UNSUPPORTED_NOT_APPLICABLE = 'unsupported-target case not applicable: every target is supported';
+/** The targets `refusal-order` tries, in order, for its unsupported-target case: the first one the executor does not list. */
+const UNSUPPORTED_CANDIDATES = ['bc7', 'astc4x4', 'etc2'] as const;
 const NO_TEXTURES_FEATURE = 'no-textures';
 const BOUNDARY_1_FEATURE = 'boundary-v1-drawing';
 /** The boundary-2 steps that run whatever the executor draws: neither needs boundary-2 drawing. */
@@ -268,12 +272,22 @@ export async function runConformance(
       expect(again.ok && again.seq === 2, `seq 2 sent again after the busy answer answered ${json(again)}`);
     });
     await step('refusal-order', async () => {
-      await fresh();
+      const i = await fresh();
       const a = await ex.applyResources(s.refusalOrder.invalidFirst);
       expect(!a.ok && a.reason === 'failed', `a bad material before a release of an unknown id answered ${json(a)}, not failed`);
       const b = await ex.applyResources(s.refusalOrder.releaseFirst);
       expect(!b.ok && b.reason === 'unknown-id', `the release first answered ${json(b)}, not unknown-id`);
       expect(ex.stats().appliedResourceSeq === 0, `the refused batches moved the seq to ${ex.stats().appliedResourceSeq}`);
+      // A target the executor does not list is a broken rule like any other: the first in command order wins.
+      const missing = UNSUPPORTED_CANDIDATES.find((t) => !i.textureTargets.includes(t));
+      if (missing === undefined) return UNSUPPORTED_NOT_APPLICABLE;
+      const u = s.refusalOrder.unsupported(missing);
+      const c = await ex.applyResources(u.targetFirst);
+      expect(!c.ok && c.reason === 'failed' && c.detail.includes(missing), `a ${missing} texture (not listed) before a release of an unknown id answered ${json(c)}, not failed naming ${missing}`);
+      const d = await ex.applyResources(u.releaseFirst);
+      expect(!d.ok && d.reason === 'unknown-id', `the release before the ${missing} texture answered ${json(d)}, not unknown-id`);
+      expect(ex.stats().appliedResourceSeq === 0, `the refused batches moved the seq to ${ex.stats().appliedResourceSeq}`);
+      return `unsupported-target case: ${missing} first answered failed (${c.ok ? '' : c.detail}); the release first answered unknown-id`;
     });
     await step('lods-and-parts', async () => {
       const d = s.lodsAndParts;

@@ -192,8 +192,9 @@ function meshViolation(c: MeshCommand): string | undefined {
   return undefined;
 }
 
-function textureViolation(c: TextureCommand, limits: { maxTextureSize: number } | undefined): string | undefined {
+function textureViolation(c: TextureCommand, limits: CommandLimits | undefined): string | undefined {
   if (!TEXTURE_TARGETS.includes(c.target)) return `target must be one of ${TEXTURE_TARGETS.join(', ')}`;
+  if (limits?.textureTargets && !limits.textureTargets.includes(c.target)) return `texture target ${c.target} is not supported by this executor`;
   if (!Number.isInteger(c.width) || !Number.isInteger(c.height) || c.width < 1 || c.height < 1) return 'texture sides must be integers of at least 1';
   if (c.levels.length === 0) return 'a texture needs at least one level';
   const chain = fullChain(c.width, c.height);
@@ -220,18 +221,26 @@ function materialViolation(c: MaterialCommand): string | undefined {
 }
 
 /**
+ * An executor's own limits for `commandViolation`: its largest texture side and, when given, the texture targets it
+ * takes (`ExecutorInfo.textureTargets`). A target outside that list breaks a rule like any other, so the first broken
+ * rule in command order still wins when one of the commands names a target the device lacks.
+ */
+export interface CommandLimits { maxTextureSize: number; textureTargets?: readonly TextureTarget[] }
+
+/**
  * The rules every resource command must meet, the same in every executor and in the kernel, checked in this order.
  * Every command: `id` an integer in 1..4294967295 (0 means "none" in a material's texture list, so it names nothing).
  * Mesh: a known layout; `vertices.length` a non-zero multiple of the layout's stride; on `pms1` the ten decode numbers
  * finite; at least one LOD and one part; every LOD the same index width and part count; every part inside its index
- * buffer with a count that is a multiple of 3; every index below the vertex count. Texture: a known target; sides
+ * buffer with a count that is a multiple of 3; every index below the vertex count. Texture: a known target; a target
+ * in `limits.textureTargets` (checked only when that list is given); sides
  * integers of at least 1; at least one level and no more than a full chain; on a block target both sides multiples
  * of 4; sides at most `limits.maxTextureSize` (checked only when `limits` is given); every level exactly `levelBytes`
  * long. Material: factor bytes 0..255, five texture ids (integers 0..4294967295, 0 for none), finite uv numbers, known
  * enumerations. Answers the first broken rule as `command <i>: <rule>`, or undefined when the command is valid. A
  * release has only the id rule here; whether its id is held is the ledger's `unknown-id`.
  */
-export function commandViolation(c: ResourceCommand, i: number, limits?: { maxTextureSize: number }): string | undefined {
+export function commandViolation(c: ResourceCommand, i: number, limits?: CommandLimits): string | undefined {
   const broken = !isId(c.id) ? ID_RULE
     : c.op === 'createMesh' ? meshViolation(c)
       : c.op === 'createTexture' ? textureViolation(c, limits)

@@ -140,7 +140,9 @@ export type ResourceResult =
  *   release: `id` an integer in 1..4294967295. Mesh: a known layout; `vertices.length` a non-zero multiple of the
  *   layout's stride; on `pms1` the ten `decode` numbers finite; at least one LOD and one part; every LOD the same
  *   index width and part count; every part inside its index buffer with a count that is a multiple of 3; every index
- *   below the vertex count. Texture: a known target; sides integers of at least 1; at least one level and no more
+ *   below the vertex count. Texture: a known target; a target the executor lists in `info.textureTargets` (an executor
+ *   passes its list as `textureTargets` to `ResourceLedger.check`, so a batch naming a target the device lacks answers
+ *   `failed` in command order like any other broken rule); sides integers of at least 1; at least one level and no more
  *   than a full chain; on a block target both sides multiples of 4; sides at most `maxTextureSize`; then every level
  *   exactly `levelBytes` long. Material: factor bytes 0..255; five texture ids, integers 0..4294967295 (0 for none);
  *   finite uv numbers; known `wrap`, `vertexColor` and `normalSpace`.

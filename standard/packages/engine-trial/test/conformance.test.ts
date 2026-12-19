@@ -11,7 +11,7 @@ import {
   FIXTURE_TEXELS, FIXTURE_TEXTURES, QUAD16_TEXELS, buildConformanceScene, levelBytes, zeroTextures,
 } from '@pof-std/engine-render3d';
 import type { ConformanceTextures, Executor, FixtureTexture } from '@pof-std/engine-render3d';
-import { BOUNDARY_2_STEPS, CONFORMANCE_STEPS, NOT_RUN_BOUNDARY_1, runConformance } from '../harness/conformance.ts';
+import { BOUNDARY_2_STEPS, CONFORMANCE_STEPS, NOT_RUN_BOUNDARY_1, UNSUPPORTED_NOT_APPLICABLE, runConformance } from '../harness/conformance.ts';
 import { createScriptedExecutor, samplesByFrame, type ScriptKnobs } from './scriptedExecutor.ts';
 
 const INIT = { api: 'cpu', width: 64, height: 64 } as const;
@@ -64,6 +64,8 @@ describe('the conformance sequence', () => {
     // The reference holds no texels, so the four texture steps skip only the colours that need them, and say so.
     for (const name of ['textured', 'roles', 'replace-texture', 'failed-replace']) expect(steps.find((s) => s.name === name)?.detail).toContain('colours not checked');
     expect(steps.find((s) => s.name === 'viewport-differs')?.detail).not.toContain('no canvas'); // the presented size was checked
+    // The reference takes all four targets, so no target can be refused.
+    expect(steps.find((s) => s.name === 'refusal-order')?.detail).toBe(UNSUPPORTED_NOT_APPLICABLE);
   });
 
   it('fails the step whose rule an executor breaks, and only that one', async () => {
@@ -184,6 +186,21 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
     expect(await run({ applyAfterLoss: true })).toEqual(['forced-loss']);
     expect(await run({ keepCanvasSize: true }, CANVAS_INIT)).toEqual(['viewport-differs']);
     expect(await run({ keepCanvasSize: true })).toEqual([]); // without a canvas there is no backing store to check
+  });
+
+  it('refusal-order: a texture target the executor does not list is refused in command order, or the case is not applicable when it lists all four', async () => {
+    const detailOf = async (k: ScriptKnobs) => (await runConformance(async () => scripted(k), INIT, () => fixtureTextures())).find((s) => s.name === 'refusal-order')!;
+    // rgba8 alone: bc7 is the first target it lacks.
+    expect(await detailOf({})).toEqual({
+      name: 'refusal-order', ok: true,
+      detail: 'unsupported-target case: bc7 first answered failed (command 0: texture target bc7 is not supported by this executor); the release first answered unknown-id',
+    });
+    expect((await detailOf({ textureTargets: ['bc7', 'astc4x4', 'rgba8'] })).detail).toMatch(/^unsupported-target case: etc2 first answered failed/);
+    expect(await detailOf({ textureTargets: ['bc7', 'astc4x4', 'etc2', 'rgba8'] })).toEqual({ name: 'refusal-order', ok: true, detail: UNSUPPORTED_NOT_APPLICABLE });
+    // An executor that leaves its list out of the check accepts the texture and answers unknown-id for the release: refusal-order fails, alone.
+    const wrong = await runConformance(async () => scripted({ ignoreTargets: true }), INIT, () => fixtureTextures());
+    expect(wrong.filter((x) => !x.ok).map((x) => x.name)).toEqual(['refusal-order']);
+    expect(wrong.find((x) => x.name === 'refusal-order')!.detail).toMatch(/a bc7 texture \(not listed\) before a release of an unknown id answered .*unknown-id.*, not failed naming bc7/);
   });
 
   it('records the nine drawing steps as not run for boundary-v1-drawing, whatever they would answer', async () => {

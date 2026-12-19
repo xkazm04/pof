@@ -107,6 +107,7 @@ describe('engine-exec-poof at boundary version 2 (installed Chrome, real GPU)', 
           const { state } = await open(mini!, `mode=conformance&world=mini&executor=poof&api=${api}&target=${target}`);
           const r = state.world!;
           process.stdout.write(`poof ${api} conformance: target ${r.target}, info ${JSON.stringify(r.info)}\n`);
+          process.stdout.write(`poof ${api} refusal-order: ${r.conformance!.find((x) => x.name === 'refusal-order')!.detail}\n`);
           expect([target, r.detail]).toEqual([target, '']);
           expect(r).toMatchObject({ mode: 'conformance', status: 'pass', decode: 'worker' });
           if (target === 'rgba8') expect(r.target).toBe('rgba8');

@@ -9,7 +9,7 @@
  * A material may name a texture that is not held, and a held texture may be released while a material names it:
  * neither is a refusal. The presence rule (`planDraw`) makes that material's rows skip instead.
  */
-import type { MaterialCommand, MeshCommand, ResourceBatch, ResourceCommand, TextureCommand } from './resources.ts';
+import type { CommandLimits, MaterialCommand, MeshCommand, ResourceBatch, ResourceCommand, TextureCommand } from './resources.ts';
 import { commandViolation } from './resources.ts';
 
 export type BatchRefusal = { ok: false; reason: 'seq-gap' | 'unknown-id' | 'failed'; detail: string };
@@ -25,9 +25,10 @@ export interface ResourceLedger {
   seq(): number;
   /**
    * Validates `b` against the applied seq, the command rules and the held ids, changing nothing. `limits` is the
-   * executor's own (its `maxTextureSize`); without it the texture side limit is not checked.
+   * executor's own (its `maxTextureSize` and, when given, its `textureTargets`); without it the texture side limit and the
+   * target list are not checked.
    */
-  check(b: ResourceBatch, held: HeldIds, limits?: { maxTextureSize: number }): { ok: true; commands: ResourceCommand[] } | BatchRefusal;
+  check(b: ResourceBatch, held: HeldIds, limits?: CommandLimits): { ok: true; commands: ResourceCommand[] } | BatchRefusal;
   /** Records `b` as applied. Call only after `check` accepted it and its commands were committed. */
   commit(b: ResourceBatch): void;
 }

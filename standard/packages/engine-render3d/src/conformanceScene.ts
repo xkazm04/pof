@@ -166,8 +166,16 @@ export interface ConformanceScene {
   realTexels: boolean;
   /** Two overlapping applyResources: `second` (seq 2) answers busy while `first` (seq 1) has not settled. */
   busy: { first: ResourceBatch; second: ResourceBatch };
-  /** seq 1 both: a bad material before a release of an unknown id (failed), and the same two swapped (unknown-id). */
-  refusalOrder: { invalidFirst: ResourceBatch; releaseFirst: ResourceBatch };
+  /**
+   * seq 1 both: a bad material before a release of an unknown id (failed), and the same two swapped (unknown-id).
+   * `unsupported(target)`: a valid 4 x 4 one-level texture in `target` (one the executor does not list) before a release
+   * of an unknown id (failed, naming the target), and the same two swapped (unknown-id).
+   */
+  refusalOrder: {
+    invalidFirst: ResourceBatch;
+    releaseFirst: ResourceBatch;
+    unsupported(target: TextureTarget): { targetFirst: ResourceBatch; releaseFirst: ResourceBatch };
+  };
   /** A two-LOD, two-part mesh drawn as four rows (each LOD and part once) and a fifth naming part 2, which it lacks. */
   lodsAndParts: DrawnStep & { view: ConformanceView; expect: { instances: 4; skippedInstances: 1 } };
   /** A front-facing quad on the left, a back-facing one on the right that leaves the background. */
@@ -322,6 +330,13 @@ function boundary2Steps(t: ConformanceTextures): Omit<ConformanceScene, keyof Re
     refusalOrder: {
       invalidFirst: { seq: 1, commands: [flatMaterial(1, [256, 0, 0, 255]), { op: 'release', kind: 'mesh', id: 77 }] },
       releaseFirst: { seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 77 }, flatMaterial(1, [256, 0, 0, 255])] },
+      unsupported: (target) => {
+        const texture = (): TextureCommand => ({ op: 'createTexture', id: 1, target, srgb: false, width: 4, height: 4, levels: [new Uint8Array(levelBytes(target, 4, 4, 0))] });
+        return {
+          targetFirst: { seq: 1, commands: [texture(), { op: 'release', kind: 'mesh', id: 77 }] },
+          releaseFirst: { seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 77 }, texture()] },
+        };
+      },
     },
     lodsAndParts: {
       resources: { seq: 1, commands: [lodMesh(1), flatMaterial(1, [...MID_TONE])] },

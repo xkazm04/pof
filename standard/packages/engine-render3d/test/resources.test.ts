@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   LAYOUT_STRIDE, RESOURCES_MAGIC, TEXTURE_ROLES, commandViolation, decodeResources, encodeResources, flatMaterial, levelBytes, materialReady,
-  pms1Mesh, positionsOf, type MeshCommand, type ResourceBatch, type ResourceCommand, type TextureCommand,
+  pms1Mesh, positionsOf, type CommandLimits, type MeshCommand, type ResourceBatch, type ResourceCommand, type TextureCommand,
 } from '../src/index.ts';
 
 /** A terrain mesh: f32 x, y, z, u, v per vertex, one LOD of 32-bit indices in two parts. */
@@ -209,7 +209,7 @@ describe('levelBytes and positionsOf', () => {
 
 describe('commandViolation, one rule at a time', () => {
   const tri = () => pms1Mesh(1, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices: [0, 1, 2] }]);
-  const broken = (c: ResourceCommand, limits?: { maxTextureSize: number }) => commandViolation(c, 4, limits);
+  const broken = (c: ResourceCommand, limits?: CommandLimits) => commandViolation(c, 4, limits);
 
   it('accepts valid commands of every kind, and a release', () => {
     expect(broken(tri())).toBeUndefined();
@@ -272,6 +272,19 @@ describe('commandViolation, one rule at a time', () => {
     expect(broken({ ...block, target: 'rgba8', levels: [new Uint8Array(levelBytes('rgba8', 6, 8, 0))] })).toBeUndefined();
     expect(broken(fiveLevels(1), { maxTextureSize: 8 })).toBe('command 4: texture sides must be at most maxTextureSize 8');
     expect(broken(fiveLevels(1))).toBeUndefined();
+  });
+
+  it('texture: a target outside the executor\'s textureTargets breaks a rule only when the list is given, after the enum check and before the size rules', () => {
+    const bc7: TextureCommand = { op: 'createTexture', id: 1, target: 'bc7', srgb: false, width: 8, height: 8, levels: [new Uint8Array(levelBytes('bc7', 8, 8, 0))] };
+    expect(broken(bc7)).toBeUndefined();
+    expect(broken(bc7, { maxTextureSize: 16, textureTargets: ['bc7', 'rgba8'] })).toBeUndefined();
+    expect(broken(bc7, { maxTextureSize: 16, textureTargets: ['rgba8'] })).toBe('command 4: texture target bc7 is not supported by this executor');
+    // Two rules broken at once: an unknown target string wins over the list; the list wins over every size rule.
+    expect(broken({ ...bc7, target: 'dxt1' as 'bc7' }, { maxTextureSize: 16, textureTargets: ['rgba8'] })).toBe('command 4: target must be one of bc7, astc4x4, etc2, rgba8');
+    const badSides = { ...bc7, width: 6, levels: [new Uint8Array(3)] };
+    expect(broken(badSides, { maxTextureSize: 4, textureTargets: ['bc7'] })).toBe('command 4: on a block target both sides must be multiples of 4');
+    expect(broken(badSides, { maxTextureSize: 4, textureTargets: ['rgba8'] })).toBe('command 4: texture target bc7 is not supported by this executor');
+    expect(broken({ ...bc7, width: 32, levels: [new Uint8Array(1)] }, { maxTextureSize: 16, textureTargets: ['astc4x4'] })).toBe('command 4: texture target bc7 is not supported by this executor');
   });
 
   it('material: factor bytes 0..255, five texture ids, finite uv numbers, known enums', () => {

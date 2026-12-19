@@ -231,7 +231,7 @@ export function createCpuExecutor(): Executor {
         // Settle one microtask later, so a call made before this one returns sees it pending, as on a GPU executor.
         await Promise.resolve();
         if (st.lost) return { ok: false, reason: 'failed', detail: LOST };
-        const checked = st.ledger.check(b, { mesh: st.meshes.keys(), material: st.materials.keys(), texture: st.textures.keys() }, { maxTextureSize: MAX_TEXTURE_SIZE });
+        const checked = st.ledger.check(b, { mesh: st.meshes.keys(), material: st.materials.keys(), texture: st.textures.keys() }, { maxTextureSize: MAX_TEXTURE_SIZE, textureTargets: TEXTURE_TARGETS });
         if (!checked.ok) return checked;
         const staged = stageResources(checked.commands, st, {
           createMesh: (c): Mesh => ({

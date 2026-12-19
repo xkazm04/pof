@@ -13,6 +13,12 @@
  * created with every compressed-texture feature the adapter offers, and a target is reported only when its feature
  * was granted.
  *
+ * Counted in no byte entry: each material's 32-byte uniform, each pms1 mesh's 48-byte decode uniform, the 144-byte
+ * frame uniform, the two samplers, the 1 x 1 blank texture, and the up to 3 bytes of padding that round a vertex or
+ * index buffer up to whole words. None of them is the mesh or texture bytes the boundary delivered (no
+ * `ResourceBytes` entry has their scope), and the runtime's ledger reconciles against `meshGpu` and `textureGpu`, which
+ * count exactly the bytes that arrived, so leaving them out keeps that reconcile exact.
+ *
  * Drawing. Four pipelines, one per mesh layout per pass, built with `createRenderPipelineAsync` at init (`shaders.ts`);
  * nothing is compiled per frame. `render` draws colour only into the canvas's current texture (configured
  * `rgba8unorm`), with a depth32float buffer of its own for the depth test, at `f.viewport` size: the canvas backing
@@ -183,6 +189,8 @@ export function createGpuExecutor(world: RenderWorld): Executor {
   /** Why there is no presentation surface, when there is none. */
   let noSurface: string | undefined;
   let lastRenderError: { frame: number; message: string } | undefined;
+  /** Counts render calls, so a late error of an older frame never overwrites what a newer render said. */
+  let renders = 0;
   let maxTextureSize = 0;
   let textureTargets: TextureTarget[] = ['rgba8'];
   let applying = false;
@@ -251,7 +259,9 @@ export function createGpuExecutor(world: RenderWorld): Executor {
   }
 
   function createTexture(dev: GPUDevice, c: TextureCommand): GpuTexture {
-    if (!textureTargets.includes(c.target)) throw new Error(`${c.target} is not one of this device's texture targets (${textureTargets.join(', ')})`);
+    // Not reachable: ledger.check refuses a target outside textureTargets first (R28). Kept so that a target the device
+    // lacks can never reach the WebGPU API.
+    if (!textureTargets.includes(c.target)) throw new Error(`texture target ${c.target} is not supported by this executor`);
     const fmt = GPU_TEXTURE_FORMATS[c.target];
     const texture = dev.createTexture({
       label: `poof ${c.target}`, size: [c.width, c.height], format: c.srgb ? fmt.srgb : fmt.linear, mipLevelCount: c.levels.length, sampleCount: 1,
@@ -374,7 +384,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
   async function apply(dev: GPUDevice, b: ResourceBatch): Promise<ResourceResult> {
     if (lostMessage !== undefined) return { ok: false, reason: 'failed', detail: lostDetail() };
     // Seq, the command rules and every release are checked before anything is created.
-    const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys(), texture: textures.keys() }, { maxTextureSize });
+    const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys(), texture: textures.keys() }, { maxTextureSize, textureTargets });
     if (!checked.ok) return checked;
     const { value: staged, error } = scoped(dev, ['out-of-memory', 'validation'], () => stageResources(checked.commands, { meshes, materials, textures }, {
       createMesh: (c) => createMesh(dev, c),
@@ -508,6 +518,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
 
     render(f: FrameRequest) {
       const dev = live();
+      const issued = ++renders;
       if (lostMessage !== undefined) return notDrawn(f.frame, lostDetail());
       if (!canvasContext || !canvas) return notDrawn(f.frame, noSurface ?? 'no presentation surface');
       const bad = viewportError(f.viewport, maxTextureSize);
@@ -538,11 +549,12 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       } catch (e) {
         return notDrawn(f.frame, `render threw: ${message(e)}`);
       }
-      // A GPU error surfaces after this call returns: it is remembered for stats().lastRenderError, under the number
-      // of the frame that was submitted, whichever frame is current when it arrives.
+      // A GPU error surfaces after this call returns: it is remembered for stats().lastRenderError under the number of
+      // the frame that was submitted, and only while no newer render has been issued (a newer one, clean or refused,
+      // has said what the last render did).
       const submitted = f.frame;
       void error.then((e) => {
-        if (e !== undefined && lostMessage === undefined) lastRenderError = { frame: submitted, message: `render: ${e}` };
+        if (e !== undefined && lostMessage === undefined && renders === issued) lastRenderError = { frame: submitted, message: `render: ${e}` };
       });
       lastRenderError = undefined;
       return { drawn: true };

@@ -11,7 +11,7 @@ import {
 } from '@pof-std/engine-render3d';
 import type {
   Capture, ConformanceSample, ConformanceScene, Executor, ExecutorInit, ExecutorStats, FrameRequest, RenderWorld, ResourceBatch, ResourceLedger,
-  ResourceResult,
+  ResourceResult, TextureTarget,
 } from '@pof-std/engine-render3d';
 
 export interface ScriptKnobs {
@@ -20,6 +20,10 @@ export interface ScriptKnobs {
   neverBusy?: boolean;
   /** Check every release before any command rule (breaks `refusal-order`). */
   releasesFirst?: boolean;
+  /** The texture targets it reports (default rgba8 alone). */
+  textureTargets?: TextureTarget[];
+  /** Leave its target list out of the ledger's check, so a texture it does not list is accepted (breaks `refusal-order`). */
+  ignoreTargets?: boolean;
   /** Skip the levelBytes rule (breaks `failed-replace`). */
   acceptShortLevels?: boolean;
   /** Clamp a bad viewport to the canvas size instead of refusing it (breaks `viewport-limit`). */
@@ -61,6 +65,7 @@ interface State {
 const MAX = 64;
 
 export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, k: ScriptKnobs = {}): Executor {
+  const targets: readonly TextureTarget[] = k.textureTargets ?? ['rgba8'];
   let s: State | undefined;
   const live = (): State => {
     if (!s) throw notInitialised();
@@ -89,7 +94,7 @@ export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, 
         world: createRenderWorld(64), ledger: createResourceLedger(), meshes: new Map(), materials: new Map(), textures: new Set(), init: o,
         applying: false, lost: false, last: { drawCalls: 0, instances: 0, skippedInstances: 0, ignoredHandles: 0 },
       };
-      return { ok: true, info: { executor: 'cpu', api: o.api, adapter: 'scripted', features: [...(k.features ?? [])], textureTargets: ['rgba8'], maxTextureSize: MAX } };
+      return { ok: true, info: { executor: 'cpu', api: o.api, adapter: 'scripted', features: [...(k.features ?? [])], textureTargets: [...targets], maxTextureSize: MAX } };
     },
 
     async applyResources(b: ResourceBatch): Promise<ResourceResult> {
@@ -106,7 +111,7 @@ export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, 
         const commands = k.acceptShortLevels
           ? b.commands.map((c) => (c.op === 'createTexture' ? { ...c, levels: c.levels.map((_, l) => new Uint8Array(4 * Math.max(1, c.width >> l) * Math.max(1, c.height >> l))) } : c))
           : b.commands;
-        const r = st.ledger.check({ ...b, commands }, { mesh: st.meshes.keys(), material: st.materials.keys(), texture: st.textures }, { maxTextureSize: MAX });
+        const r = st.ledger.check({ ...b, commands }, { mesh: st.meshes.keys(), material: st.materials.keys(), texture: st.textures }, k.ignoreTargets ? { maxTextureSize: MAX } : { maxTextureSize: MAX, textureTargets: targets });
         if (!r.ok) return r;
         for (const c of b.commands) {
           if (c.op === 'createMesh') st.meshes.set(c.id, { lods: c.lods.length, parts: c.lods[0].parts.length / 2 });
