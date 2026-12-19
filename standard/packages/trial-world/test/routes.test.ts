@@ -49,13 +49,39 @@ function coverage(recipe: Recipe, points: P[]): number {
 }
 
 const ASSETS = syntheticAssets();
+const byId = new Map(ASSETS.map((a) => [a.id, a]));
+
+/** A building's footprint corners in the world (yaw 0 looks toward +z; local +x maps to (cos, -sin)). */
+function footprint(s: Site): P[] {
+  const a = byId.get(s.asset);
+  if (a === undefined) throw new Error(s.asset);
+  const y = 2 * Math.atan2(s.r[1], s.r[3]);
+  const c = Math.cos(y), si = Math.sin(y);
+  const [x0, z0] = a.footprint.min, [x1, z1] = a.footprint.max;
+  return ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as P[]).map(([x, z]) => [s.t[0] + (x * c + z * si) * s.s, s.t[2] + (-x * si + z * c) * s.s]);
+}
+
+/** Distance from a point to a convex polygon; 0 inside. */
+function polyDist(q: P, poly: P[]): number {
+  let inside = true;
+  let sign = 0;
+  let d = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const c = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
+    if (sign === 0) sign = Math.sign(c);
+    else if (Math.sign(c) !== sign) inside = false;
+    d = Math.min(d, segDist(q, a, b));
+  }
+  return inside ? 0 : d;
+}
 
 function plan(recipe: Recipe) {
   const fn = createWorldFn(recipe);
   const layout = planLayout(recipe, fn, ASSETS);
   const building = layout.town.buildings.find((b) => b.asset === layout.town.interiorOf) as Site;
   const interior = buildInterior(recipe, building, ASSETS);
-  return { fn, layout, interior, ...planRoutes(recipe, fn, layout, interior) };
+  return { fn, layout, building, interior, ...planRoutes(recipe, fn, layout, interior) };
 }
 
 describe.each([
@@ -114,18 +140,33 @@ describe.each([
     expect(coverage(recipe, pts)).toBeGreaterThanOrEqual(0.88);
   });
 
-  it('closes town-orbit on a circle of orbitRadius round the town centre', () => {
+  it('closes town-orbit on a circle of the layout\'s orbit radius (the recipe\'s unless shrunk) round the town centre', () => {
     const o = route('town-orbit').points;
     expect(o[0]).toEqual(o[o.length - 1]);
-    for (const [x, z] of o) expect(Math.hypot(x - recipe.town.centre[0], z - recipe.town.centre[1])).toBeCloseTo(recipe.routes.orbitRadius, 6);
+    expect(p.layout.town.orbitRadius).toBeLessThanOrEqual(recipe.routes.orbitRadius);
+    expect(p.layout.town.orbitRadius).toBeGreaterThanOrEqual(2);
+    if (recipe !== MINI) expect(p.layout.town.orbitRadius).toBe(recipe.routes.orbitRadius);
+    for (const [x, z] of o) expect(Math.hypot(x - recipe.town.centre[0], z - recipe.town.centre[1])).toBeCloseTo(p.layout.town.orbitRadius, 6);
   });
 
-  it('starts town-approach on road surface at least approachMetres beyond the town and passes the town centre', () => {
+  it('keeps town-approach and town-orbit on dry ground and at least 1 m from every building footprint', () => {
+    const feet = p.layout.town.buildings.map((s) => footprint(s));
+    for (const id of ['town-approach', 'town-orbit']) {
+      for (const sp of samples(route(id).points as P[])) {
+        expect(fn.height(sp[0], sp[1]), `${id} at ${sp.join(', ')}`).toBeGreaterThanOrEqual(fn.waterline + 0.3);
+        for (const f of feet) expect(polyDist(sp, f), `${id} at ${sp.join(', ')}`).toBeGreaterThanOrEqual(1);
+      }
+    }
+  });
+
+  it('starts town-approach on road surface at least approachMetres beyond the town and passes the town centre if it can', () => {
     const a = route('town-approach').points;
     const [x, z] = a[0];
     expect(fn.roadMask(x, z)).toBeGreaterThan(0.5);
     expect(Math.hypot(x - recipe.town.centre[0], z - recipe.town.centre[1])).toBeGreaterThanOrEqual(recipe.town.radius + recipe.routes.approachMetres - 1e-6);
-    expect(a.some(([u, v]) => u === recipe.town.centre[0] && v === recipe.town.centre[1])).toBe(true);
+    // Through the centre when the layout kept an avenue clear (it cannot in the 64 m miniature town).
+    expect(a.some(([u, v]) => u === recipe.town.centre[0] && v === recipe.town.centre[1])).toBe(p.layout.town.cross !== undefined);
+    if (recipe !== MINI) expect(p.layout.town.cross).toBeDefined();
   });
 
   it('has the five teleports inside the grid, each on the ground (the interior on its floor)', () => {
@@ -135,7 +176,7 @@ describe.each([
       expect(t.x).toBeLessThanOrEqual(X1);
       expect(t.z).toBeGreaterThanOrEqual(g.originZ);
       expect(t.z).toBeLessThanOrEqual(Z1);
-      const ground = t.id === 'interior' ? p.interior.door.teleport.y : fn.height(t.x, t.z);
+      const ground = t.id === 'interior' ? p.building.t[1] + 0.1 : fn.height(t.x, t.z);
       expect(Math.abs(t.y - ground), t.id).toBeLessThan(0.01);
     }
     const tp = (id: string) => p.teleports.find((t) => t.id === id) as (typeof p.teleports)[number];
@@ -158,7 +199,8 @@ describe.each([
     expect(look(fc)[0] * toC[0] + look(fc)[1] * toC[1]).toBeCloseTo(Math.hypot(...toC), 6);
     // town-centre: at the centre, looking along a street (towards the loop).
     const tc = tp('town-centre');
-    expect([tc.x, tc.z]).toEqual(recipe.town.centre);
+    if (p.layout.town.cross !== undefined) expect([tc.x, tc.z]).toEqual(recipe.town.centre);
+    else expect(fn.roadMask(tc.x, tc.z)).toBeGreaterThan(0.5);
     // cliff-top: looking down.
     const ct = tp('cliff-top');
     const ahead = fn.height(ct.x + look(ct)[0] * 5, ct.z + look(ct)[1] * 5);
@@ -175,5 +217,15 @@ describe.each([
   it('is deterministic', () => {
     const again = plan(recipe);
     expect(JSON.stringify([again.routes, again.teleports, again.spawn])).toBe(JSON.stringify([p.routes, p.teleports, p.spawn]));
+  });
+});
+
+describe('planRoutes refusing a rural-fast it cannot make', () => {
+  const run = (ruralMetres: [number, number]) => () => plan({ ...FOUR, routes: { ...FOUR.routes, ruralMetres } });
+  it('throws when the shortest covering plan is longer than the bound', () => {
+    expect(run([10, 20])).toThrow(/rural-fast plan reaching .* m, above 20 m/);
+  });
+  it('throws when no plan reaches the minimum length, naming the best coverage and length', () => {
+    expect(run([100_000, 200_000])).toThrow(/no rural-fast plan reaches .* the best plan covers [0-9.]+ % at [0-9]+ m/);
   });
 });

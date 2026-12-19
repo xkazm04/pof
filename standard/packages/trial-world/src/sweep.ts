@@ -13,8 +13,9 @@
  * over the water), split by bank; each bank's lanes visited in order, each entered at its nearer end;
  * lane ends joined by a straight segment when it is allowed, else by an A* path over a conservative
  * mask of the ground, string-pulled against the exact rule. Several lane directions and spacings are
- * tried; the shortest plan that reaches the coverage target and the length's lower bound wins,
- * preferring one within the upper bound.
+ * tried; every plan is checked against the exact rule at 1 m samples and rejected if it breaks it;
+ * the shortest plan that reaches the coverage aim and the length's lower bound wins. When none does,
+ * or the winner is longer than the upper bound, `planSweep` throws naming what was reached.
  */
 import { cellAt } from '@pof-std/engine-world';
 import { polylineLength, segmentDistSq, type Vec2 } from './geometry2d.ts';
@@ -318,30 +319,68 @@ export function planSweep(recipe: Recipe, fn: WorldFn, bridge: Box2): { points: 
     return { points: dedup, length: polylineLength(dedup), coverage: routeCoverage(recipe, dedup) };
   };
 
+  /**
+   * The final rule, checked exactly as the verifier samples (every 1 m of every segment): the margin,
+   * the town radius (segment distance), dry ground outside the bridge box, and one wet run (the
+   * crossing) when the bridge ends lie on different banks. The first violation, or undefined.
+   */
+  const violation = (points: Vec2[]): string | undefined => {
+    const mx0 = g.originX + recipe.routes.margin, mz0 = g.originZ + recipe.routes.margin;
+    const mx1 = g.originX + L - recipe.routes.margin, mz1 = g.originZ + g.cellsZ * g.cellSize - recipe.routes.margin;
+    let runs = 0;
+    let wasWet = false;
+    for (let i = 1; i < points.length; i++) {
+      const [p, q] = [points[i - 1], points[i]];
+      if (segmentDistSq(town[0], town[1], p, q) <= recipe.town.radius ** 2) return `segment ${i} (${p.join(', ')} -> ${q.join(', ')}) enters the town radius`;
+      const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1])));
+      for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+        const x = p[0] + ((q[0] - p[0]) * k) / n, z = p[1] + ((q[1] - p[1]) * k) / n;
+        const at = `sample ${x.toFixed(2)}, ${z.toFixed(2)} (segment ${i})`;
+        if (x < mx0 || x > mx1 || z < mz0 || z > mz1) return `${at} is within the ${recipe.routes.margin} m margin`;
+        const wetHere = fn.height(x, z) < wl + DRY;
+        if (wetHere && !inBridge(x, z)) return `${at} is below waterline + ${DRY} outside the bridge site`;
+        if (wetHere && !wasWet) runs++;
+        wasWet = wetHere;
+      }
+    }
+    const want = bankA !== bankB ? 1 : 0;
+    if (runs > 1 || runs < want) return `the route crosses water ${runs} times, ${want} expected`;
+    return undefined;
+  };
+
   const [lo, hi] = recipe.routes.ruralMetres;
   const cell = g.cellSize;
   const thetas = [0, Math.PI / 2, Math.PI / 4, (3 * Math.PI) / 4, Math.atan2(a[0] - b[0], b[1] - a[1])];
   const spacings = [Infinity, 7, 6.5, 6, 5.5, 5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.75, 0.5, 0.35, 0.25].map((f) => f * cell);
+  // Per direction, the first spacing (widest first) whose plan obeys the rule, reaches the coverage
+  // aim and the minimum length; of those, the shortest.
   let chosen: { points: Vec2[]; length: number; coverage: number } | undefined;
-  let fallback: typeof chosen;
-  const better = (u: NonNullable<typeof chosen>, v: typeof chosen): boolean => {
-    if (v === undefined) return true;
-    const uIn = u.length <= hi, vIn = v.length <= hi;
-    if (uIn !== vIn) return uIn;
-    return u.length < v.length;
-  };
+  let best: { coverage: number; length: number } | undefined;
+  let rejected: string | undefined;
   for (const theta of thetas) {
     for (const spacing of spacings) {
       const plan = build(theta, spacing);
       if (plan === undefined) continue;
-      if (fallback === undefined || plan.coverage > fallback.coverage) fallback = plan;
+      const v = violation(plan.points);
+      if (v !== undefined) {
+        rejected ??= v;
+        continue;
+      }
+      if (best === undefined || plan.coverage > best.coverage || (plan.coverage === best.coverage && plan.length < best.length)) best = plan;
       if (plan.coverage >= AIM && plan.length >= lo) {
-        if (better(plan, chosen)) chosen = plan;
+        if (chosen === undefined || plan.length < chosen.length) chosen = plan;
         break;
       }
     }
   }
-  const result = chosen ?? fallback;
-  if (result === undefined) throw new Error('planSweep: no lane plan could be joined into a route');
-  return result;
+  if (chosen === undefined) {
+    const reached = best === undefined ? 'no plan obeyed the route rule' : `the best plan covers ${(best.coverage * 100).toFixed(1)} % at ${best.length.toFixed(0)} m`;
+    throw new Error(`planSweep: no rural-fast plan reaches ${AIM * 100} % coverage within ${lo}..${hi} m: ${reached}${rejected === undefined ? '' : `; a rejected plan: ${rejected}`}`);
+  }
+  if (chosen.length > hi) {
+    throw new Error(`planSweep: the shortest rural-fast plan reaching ${AIM * 100} % coverage (${(chosen.coverage * 100).toFixed(1)} %) is ${chosen.length.toFixed(0)} m, above ${hi} m`);
+  }
+  const v = violation(chosen.points);
+  if (v !== undefined) throw new Error(`planSweep: rural-fast breaks the route rule: ${v}`);
+  return chosen;
 }

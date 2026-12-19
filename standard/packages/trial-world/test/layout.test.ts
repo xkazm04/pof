@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { planLayout, type Box, type Layout, type Site } from '../src/layout.ts';
 import type { KitAsset } from '../src/kits/kitTypes.ts';
 import type { Recipe } from '../src/recipe.ts';
+import { townStreets } from '../src/streets.ts';
 import { createWorldFn } from '../src/worldFn.ts';
 import { syntheticAssets } from './syntheticAssets.ts';
 import { FOUR, KM, MINI } from './testRecipes.ts';
@@ -100,6 +101,21 @@ describe.each([
       for (let j = i + 1; j < buildings.length; j++) {
         const d = gap(corners(buildings[i], byId.get(buildings[i].asset) as KitAsset), corners(buildings[j], byId.get(buildings[j].asset) as KitAsset));
         expect(d, `${i} - ${j}`).toBeGreaterThanOrEqual(1 - 1e-6);
+      }
+    }
+  });
+
+  it('keeps every building footprint 2 m from the orbit ring and from the avenue through the centre', () => {
+    const c = recipe.town.centre;
+    const r = layout.town.orbitRadius;
+    const avenue = layout.town.cross === undefined ? [] : (townStreets(recipe, fn, layout.town.cross).avenue as P[]);
+    if (recipe !== MINI) expect(layout.town.cross).toBeDefined();
+    for (const b of buildings) {
+      const poly = corners(b, byId.get(b.asset) as KitAsset);
+      for (const q of edgePoints(poly, 0.05)) expect(Math.abs(Math.hypot(q[0] - c[0], q[1] - c[1]) - r), b.asset).toBeGreaterThanOrEqual(2 - 1e-6);
+      for (let i = 1; i < avenue.length; i++) {
+        for (const q of edgePoints([avenue[i - 1], avenue[i]], 0.05)) expect(inside(q, poly)).toBe(false);
+        for (const q of poly) expect(pointSeg(q, avenue[i - 1], avenue[i])).toBeGreaterThanOrEqual(2 - 1e-6);
       }
     }
   });
@@ -220,6 +236,12 @@ describe.each([
     const area = (a: KitAsset): number => (a.footprint.max[0] - a.footprint.min[0]) * (a.footprint.max[1] - a.footprint.min[1]);
     const expected = first?.asset ?? [...buildings].sort((u, v) => area(byId.get(v.asset) as KitAsset) - area(byId.get(u.asset) as KitAsset))[0].asset;
     expect(layout.town.interiorOf).toBe(expected);
+  });
+
+  it('refuses a building range outside 1..63 given an unparsed recipe', () => {
+    for (const buildings of [[0, 0], [20, 64]] as [number, number][]) {
+      expect(() => planLayout({ ...recipe, town: { ...recipe.town, buildings } }, fn, ASSETS)).toThrow(/outside 1\.\.63/);
+    }
   });
 
   it('is deterministic for a recipe and differs for another seed', () => {

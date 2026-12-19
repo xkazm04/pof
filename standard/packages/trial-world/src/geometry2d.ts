@@ -118,6 +118,19 @@ export function segmentPolygonDistance(a: Vec2, b: Vec2, poly: readonly Vec2[]):
   return Math.sqrt(best);
 }
 
+/** The distance from a convex polygon to the circle of radius `r` round `c`; 0 when the circle touches or crosses it. */
+export function ringDistance(poly: readonly Vec2[], c: Vec2, r: number): number {
+  let near = insideConvex(c[0], c[1], poly) ? 0 : Infinity;
+  let far = 0;
+  for (let i = 0; i < poly.length; i++) {
+    if (near > 0) near = Math.min(near, Math.sqrt(segmentDistSq(c[0], c[1], poly[i], poly[(i + 1) % poly.length])));
+    far = Math.max(far, Math.hypot(poly[i][0] - c[0], poly[i][1] - c[1]));
+  }
+  if (r < near) return near - r;
+  if (r > far) return r - far;
+  return 0;
+}
+
 /** The length of a polyline. */
 export function polylineLength(points: readonly Vec2[]): number {
   let n = 0;

@@ -2,15 +2,19 @@
  * `planRoutes`: the world's three scripted routes (the trial's three workloads), its teleports and
  * its spawn.
  *
- * - `town-approach` (8 m/s): from `approachMetres` beyond the town's edge on a road, along that road
- *   to the loop, down the avenue to the town centre and on to the far side of the loop, then two
- *   segments along the loop.
- * - `town-orbit` (4 m/s): a closed circle of radius `orbitRadius` round the town centre; the first
- *   and last points are equal.
+ * - `town-approach` (8 m/s): along a road from `approachMetres` beyond the town's edge, on dry road
+ *   surface only (see `streets.ts`: it never crosses the river, whose bridge has no spans yet), to the
+ *   loop, down the avenue to the town centre and on to the avenue's far vertex
+ *   (`layout.town.cross`), then two segments along the loop. When the layout found no room for an
+ *   avenue (the miniature town), it runs from the junction along two loop segments instead.
+ * - `town-orbit` (4 m/s): a closed circle of radius `layout.town.orbitRadius` (the recipe's
+ *   `orbitRadius` unless the layout had to shrink it to keep clear of the buildings) round the town
+ *   centre; the first and last points are equal.
  * - `rural-fast` (32 m/s): the sweep of `sweep.ts`.
  *
  * Teleports (yaw 0 looks toward +z, positive yaw turns toward +x; `y` is the ground, the interior's
- * its floor): `town-centre` down the avenue; `interior` from the interior; `bridge-west` behind the
+ * its floor): `town-centre` at the centre looking down the avenue (with no avenue, on the loop at the
+ * approach's junction looking along it); `interior` from the interior; `bridge-west` behind the
  * bank with the smaller x, looking across the bridge; `cliff-top` on ground flatter than 15 % with a
  * face steeper than 100 % within 15 m, looking toward the lowest ground within that reach (the
  * standing spot with the deepest such drop; the highest ground when the world has none); `far-corner`
@@ -99,16 +103,20 @@ export function planRoutes(recipe: Recipe, fn: WorldFn, layout: Layout, interior
 } {
   const g = recipe.grid;
   const L = g.cellsX * g.cellSize;
-  const streets = townStreets(recipe, fn);
+  const streets = townStreets(recipe, fn, layout.town.cross);
   const { centre, loop, cross } = streets;
   const at = (id: string, p: Vec2, look: Vec2): Teleport => ({ id, x: p[0], y: fn.height(p[0], p[1]), z: p[1], yaw: yawOf(look[0], look[1]) });
 
   /* -- routes */
-  const approach = dedup([...streets.approach, centre, loop[cross], loop[(cross + 1) % loop.length], loop[(cross + 2) % loop.length]]);
+  // Through the centre on the avenue when the layout kept one clear; else straight on along the loop.
+  const n = loop.length;
+  const via = layout.town.cross === undefined ? [] : [centre];
+  const turn = layout.town.cross === undefined ? streets.junction : cross;
+  const approach = dedup([...streets.approach, ...via, loop[turn], loop[(turn + 1) % n], loop[(turn + 2) % n]]);
   const orbit: Vec2[] = [];
   for (let i = 0; i < ORBIT_POINTS; i++) {
     const t = (i / ORBIT_POINTS) * 2 * Math.PI;
-    orbit.push([centre[0] + Math.cos(t) * recipe.routes.orbitRadius, centre[1] + Math.sin(t) * recipe.routes.orbitRadius]);
+    orbit.push([centre[0] + Math.cos(t) * layout.town.orbitRadius, centre[1] + Math.sin(t) * layout.town.orbitRadius]);
   }
   orbit.push([orbit[0][0], orbit[0][1]]);
   const b = layout.bridge;
@@ -134,7 +142,9 @@ export function planRoutes(recipe: Recipe, fn: WorldFn, layout: Layout, interior
   const far = corners.reduce((best, c) => (Math.hypot(c[0] - centre[0], c[1] - centre[1]) > Math.hypot(best[0] - centre[0], best[1] - centre[1]) ? c : best));
   const gridCentre: Vec2 = [g.originX + L / 2, g.originZ + g.cellsZ * g.cellSize / 2];
   const teleports: World['teleports'] = [
-    at('town-centre', centre, [loop[cross][0] - centre[0], loop[cross][1] - centre[1]]),
+    layout.town.cross === undefined
+      ? at('town-centre', loop[turn], [loop[(turn + 1) % n][0] - loop[turn][0], loop[(turn + 1) % n][1] - loop[turn][1]])
+      : at('town-centre', centre, [loop[cross][0] - centre[0], loop[cross][1] - centre[1]]),
     interior.door.teleport,
     at('bridge-west', westStand, [ux, uz]),
     at('cliff-top', cliff.at, cliff.look),

@@ -41,6 +41,12 @@ describe('parseRecipe', () => {
     expect(refusal(null)).not.toBe('');
   });
 
+  it('refuses a building range outside 1..63 (building 64 would take the abutments\' ids)', () => {
+    expect(refusal(variant(KM, (r) => { r.town.buildings = [0, 30]; }))).toMatch(/^town\.buildings/m);
+    expect(refusal(variant(KM, (r) => { r.town.buildings = [20, 64]; }))).toMatch(/^town\.buildings/m);
+    expect(parseRecipe(variant(KM, (r) => { r.town.buildings = [1, 63]; })).ok).toBe(true);
+  });
+
   it('refuses a non-square grid', () => {
     expect(refusal(variant(KM, (r) => { r.grid.cellsZ = 16; }))).toMatch(/square/);
   });

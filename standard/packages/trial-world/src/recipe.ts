@@ -30,6 +30,9 @@ export interface Recipe {
   routes: { ruralMetres: [number, number]; margin: number; approachMetres: number; orbitRadius: number };
 }
 
+/** The most buildings a town can hold: building n takes entity ids base + 64 n .. + 63, and base + 4096 is the first abutment. */
+export const MAX_BUILDINGS = 63;
+
 /** The largest side of any map the recipe can ask for. */
 export const MAX_MAP_SIDE = 8192;
 
@@ -71,7 +74,8 @@ const RecipeSchema = z
     town: z.strictObject({
       centre: Point,
       radius: z.number().gt(0),
-      buildings: z.tuple([z.number().int().min(0), z.number().int().min(0)]),
+      // Building n is entity reservedEntityBase + 64 n; from n = 64 on that reaches the abutments' ids.
+      buildings: z.tuple([z.number().int().min(1).max(MAX_BUILDINGS), z.number().int().min(1).max(MAX_BUILDINGS)]),
     }),
     bridge: z.strictObject({ a: Point, b: Point }),
     routes: z.strictObject({
