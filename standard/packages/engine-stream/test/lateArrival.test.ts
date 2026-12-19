@@ -10,9 +10,9 @@ import type { ResourceBatch, ResourceCommand, WorldChangeBatch } from '@pof-std/
 import type { TextureResource } from '@pof-std/contracts';
 import { LEVELS_V1, type LevelPolicy } from '@pof-std/engine-world';
 import {
-  cellPose, createDecodeService, createMemoryLedger, createWorldRuntime, estimate, failingExecutor, fakeCodec, lateArrivalSteps, recordingExecutor, runLateArrival,
-  scriptedChunks, shardLoader, syntheticWorld,
-  type ChunkSource, type DecodeService, type FailingExecutor, type FailingPlan, type LateStep, type MemoryLedger, type RecordingExecutor, type RuntimeTrace,
+  cellPose, createDecodeService, createMemoryLedger, createWorldRuntime, estimate, failingExecutor, fakeCodec, lateArrivalSteps, lifecycleProblems, recordingExecutor, runLateArrival,
+  scriptedChunks, shardLoader, stepsThatHeldNothing, syntheticWorld,
+  type ChunkSource, type DecodeService, type FailingExecutor, type FailingPlan, type LateStep, type LateStepResult, type MemoryLedger, type RecordingExecutor, type RuntimeTrace,
   type ScriptedChunks, type SyntheticWorld, type TickReport, type WorldRuntime,
 } from '../src/index.ts';
 import { idOfKey, instantChunks } from './runtimeWorld.ts';
@@ -45,20 +45,8 @@ async function late(sw: SyntheticWorld, o: { plan?: FailingPlan; decode?: Decode
   return { sw, runtime, recording, executor, scripted, ledger };
 }
 
-/** Ruling 11's lifecycle invariants, as what is wrong (empty when they hold). */
-function lifecycle(l: Late): string[] {
-  const out: string[] = [];
-  const total = l.ledger.total();
-  if (total > CEILING) out.push(`the ledger total ${total} is above the ceiling ${CEILING}`);
-  const held = Object.values(l.ledger.held()).reduce((a, b) => a + b, 0);
-  if (held > total) out.push(`the ledger holds ${held} bytes, above its total ${total}`);
-  const gens = l.runtime.generations();
-  const keys = new Set(gens.map((g) => g.key));
-  for (const r of l.ledger.live()) if (!keys.has(r.key)) out.push(`reservation ${r.key} has no live residency generation`);
-  const device = l.runtime.stats().deviceGeneration;
-  for (const g of gens) if (g.deviceGeneration !== device) out.push(`generation ${g.key} is from device ${g.deviceGeneration}, the current one is ${device}`);
-  return out;
-}
+/** Ruling 11's ledger and residency invariants, through the kit's one shared function. */
+const lifecycle = (l: Late): string[] => lifecycleProblems(l.runtime, l.ledger, CEILING);
 
 const cheb = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
 
@@ -79,6 +67,7 @@ const commandKey = (c: ResourceCommand): string => `${c.op}|${'kind' in c ? c.ki
 
 interface Observed {
   steps: LateStep[];
+  results: LateStepResult[];
   ticks: Record<string, number>;
   lifecycle: string[];
   ends: { step: string; settled: boolean; traceSettled: boolean; equal: boolean; cell: { x: number; z: number } }[];
@@ -95,7 +84,7 @@ async function observe(): Promise<Observed> {
   const steps = lateArrivalSteps({ world: sw.world, catalog: sw.catalog, shards: sw.shards, policy: POLICY, start: START });
   const g = sw.world.grid;
   const obs: Observed = {
-    steps, ticks: {}, lifecycle: [], ends: [], parent: [],
+    steps, results: [], ticks: {}, lifecycle: [], ends: [], parent: [],
     cancel: { cancelled: 0, wasted: 0, stray: [] },
     refused: { count: 0, heldEqual: false, traceEqual: false, stagedAfter: 0, creates: 0, resent: false, gap: -1 },
     end: { live: -1, held: [], wasted: 0, batch: 0, pool: -1, refusedAtCeiling: 0, traceSettled: true, instances: -1 },
@@ -119,7 +108,7 @@ async function observe(): Promise<Observed> {
     logBefore = l.scripted.log().length;
     before = { cancelled: l.runtime.stats().cancelled, wasted: l.ledger.counters().wastedBytes };
   };
-  await runLateArrival(steps, {
+  obs.results = await runLateArrival(steps, {
     world: sw.world, runtime: l.runtime, scripted: l.scripted, executor: l.executor,
     onTick(step: string, r: TickReport) {
       if (step !== current) current = step;
@@ -144,7 +133,7 @@ async function observe(): Promise<Observed> {
           const same = (a: Map<number, unknown>, b: Map<number, unknown>): boolean => a.size === b.size && [...a].every(([id, v]) => b.get(id) === v);
           obs.refused.heldEqual = same(prevHeld.meshes, now.meshes) && same(prevHeld.textures, now.textures) && same(prevHeld.materials, now.materials);
           obs.refused.traceEqual = JSON.stringify(l.runtime.trace().resources) === prevTrace;
-          obs.refused.stagedAfter = l.runtime.generations().filter((x) => x.state === 'staged').length;
+          obs.refused.stagedAfter = l.runtime.debug().generations.filter((x) => x.state === 'staged').length;
           obs.refused.creates = refusedBatch.commands.filter((c) => c.op === 'createMesh' || c.op === 'createTexture').length;
         } else if (refusedAt > 0 && obs.refused.gap < 0 && calls > prevCalls) {
           obs.refused.gap = r.tick - refusedAt;
@@ -198,6 +187,16 @@ describe('the late-arrival script on the recording executor', () => {
     expect(obs.steps.map((s) => s.rules.length)).toEqual([0, 1, 2, 1, 0, 0]);
   });
 
+  it('every rule held something (R21 B), and only the first step had a cold start, which ended', () => {
+    expect(stepsThatHeldNothing(obs.results)).toEqual([]);
+    expect(obs.results.map((r) => r.name)).toEqual(obs.steps.map((s) => s.name));
+    for (const r of obs.results.slice(1, 4)) for (const m of r.matches) expect(m, r.name).toBeGreaterThan(0);
+    expect(obs.results[2].matches).toEqual([1, 15]); // the held reply, then the other fifteen in reverse
+    expect(obs.results[0].coldTicks).toBeGreaterThan(0);
+    expect(obs.results[0].coldTicks).toBeLessThan(obs.results[0].ticks);
+    expect(obs.results.slice(1).map((r) => r.coldTicks)).toEqual([0, 0, 0, 0, 0]);
+  });
+
   it('every tick keeps the lifecycle invariants; every step settles and reconciles; releaseAll ends with nothing held', () => {
     expect(obs.lifecycle).toEqual([]);
     expect(Object.keys(obs.ticks)).toEqual(obs.steps.map((s) => s.name));
@@ -221,6 +220,7 @@ describe('the late-arrival script on the recording executor', () => {
     }
     // One of them waited for the reply held ten steps, showing its parent the whole time.
     expect(Math.max(...obs.parent.map((p) => p.pendingTicks))).toBeGreaterThanOrEqual(10);
+    expect(obs.parent.some((p) => p.pendingTicks > 0 && p.violations.length === 0)).toBe(true);
   });
 
   it('a cancelled request releases its reservation and counts wasted bytes', () => {
@@ -355,7 +355,9 @@ describe('failure paths', () => {
     const named = problems.filter((p) => p.includes(root.sha256));
     expect(named).toHaveLength(1);
     expect(named[0]).toMatch(/estimate/);
-    expect(named[0].match(/\d{4,}/g)?.length).toBeGreaterThanOrEqual(2);
+    const numbers = /decoded (\d+) bytes against (\d+) reserved/.exec(named[0]);
+    expect(numbers, named[0]).not.toBeNull();
+    expect(Number(numbers![1])).toBeGreaterThan(Number(numbers![2]));
     expect(calls).toBe(1);
     expect(l.runtime.stats().failures.estimate).toBe(1);
     expect(l.ledger.live().some((x) => idOfKey(x.key) === root.sha256)).toBe(false);
@@ -390,7 +392,7 @@ describe('failure paths', () => {
     expect([...now.meshes.keys()]).toEqual([...held.meshes.keys()]);
     expect(JSON.stringify(l.runtime.trace().resources)).toBe(trace);
     // Every upload of the refused batch is still a staged generation, waiting for the next batch.
-    expect(l.runtime.generations().filter((g) => g.state === 'staged').length).toBeGreaterThanOrEqual(creates);
+    expect(l.runtime.debug().generations.filter((g) => g.state === 'staged').length).toBeGreaterThanOrEqual(creates);
     const accepted = l.recording.accepted.resources.length;
     for (let i = 0; i < 10 && l.recording.accepted.resources.length === accepted; i++) await l.runtime.tick();
     const next = new Set(l.recording.accepted.resources[accepted].commands.map(commandKey));
@@ -451,6 +453,16 @@ describe('failure paths', () => {
         if (callsAtLoss === undefined) callsAtLoss = b.executor.calls();
         else if (JSON.stringify(b.executor.calls()) !== JSON.stringify(callsAtLoss)) violations.push(`tick ${r.tick}: an executor call while lost`);
         if (r.settled) violations.push(`tick ${r.tick}: settled while lost`);
+        if (lostTicks === 1) {
+          // R21 C: settle and releaseAll reject at once, naming the loss, and make no executor call.
+          const s1 = await b.runtime.settle().then(() => 'resolved', (e: unknown) => String(e));
+          const s2 = await b.runtime.releaseAll().then(() => 'resolved', (e: unknown) => String(e));
+          if (!s1.includes(LOSS) || !s2.includes(LOSS)) violations.push(`settle and releaseAll while lost: ${s1} / ${s2}`);
+          if (JSON.stringify(b.executor.calls()) !== JSON.stringify(callsAtLoss)) violations.push('settle or releaseAll called the executor while lost');
+          // At once: neither took a tick, so the next tick is the one after this one, and it too is a loss step.
+          const t = await b.runtime.tick();
+          if (t.tick !== r.tick + 1 || t.settled) violations.push(`settle or releaseAll ticked while lost (next tick ${t.tick}, this one ${r.tick})`);
+        }
         if (++lostTicks === 3) {
           b.executor.destroy();
           const init = await b.executor.init({ api: 'cpu', width: 16, height: 16 });
@@ -470,5 +482,129 @@ describe('failure paths', () => {
     expect(b.runtime.stats().reconcile.equal).toBe(true);
     const strip = (t: RuntimeTrace) => ({ ...t, revision: 0, instances: t.instances.map(({ handle: _h, ...rest }) => rest) });
     expect(strip(b.runtime.trace())).toEqual(strip(a.runtime.trace()));
+  });
+
+  it('a second loss during recovery keeps the admission counters equal to an undisturbed run', async () => {
+    const sw = await world16();
+    const steps = lateArrivalSteps({ world: sw.world, catalog: sw.catalog, shards: sw.shards, policy: POLICY, start: START }).slice(0, 2);
+    const a = await late(sw);
+    await runLateArrival(steps, { world: sw.world, runtime: a.runtime, scripted: a.scripted, executor: a.executor, onTick: () => {} });
+
+    const plan: FailingPlan = {};
+    const b = await late(sw, { plan });
+    await runLateArrival(steps.slice(0, 1), { world: sw.world, runtime: b.runtime, scripted: b.scripted, executor: b.executor, onTick: () => {} });
+    plan.loseAtResourceBatch = b.executor.calls().resources + 2;
+    let losses = 0;
+    let lostTicks = 0;
+    const violations: string[] = [];
+    await runLateArrival(steps.slice(1), {
+      world: sw.world, runtime: b.runtime, scripted: b.scripted, executor: b.executor,
+      async onTick() {
+        violations.push(...lifecycle(b));
+        if (losses >= 2 || !b.executor.isLost() || ++lostTicks < 2) return;
+        b.executor.destroy();
+        const init = await b.executor.init({ api: 'cpu', width: 16, height: 16 });
+        if (!init.ok) throw new Error(init.detail);
+        b.runtime.deviceLost();
+        losses++;
+        lostTicks = 0;
+        // The second loss comes with the first resource batch of the recovery, while most reloads are still to come.
+        if (losses === 1) plan.loseAtResourceBatch = b.executor.calls().resources + 1;
+      },
+    });
+    expect(violations).toEqual([]);
+    expect(losses).toBe(2);
+    expect(b.runtime.stats().deviceGeneration).toBe(3);
+    const [ca, cb] = [a.ledger.counters(), b.ledger.counters()];
+    expect(cb.recoveryBytes).toBeGreaterThan(0);
+    expect(cb.firstAdmissionBytes).toBe(ca.firstAdmissionBytes);
+    expect(cb.repeatedAdmissionBytes).toBe(ca.repeatedAdmissionBytes);
+    expect(b.runtime.stats().reconcile.equal).toBe(true);
+  });
+
+  it('a refusal that only mentions a loss is an ordinary refusal while the executor is not lost', async () => {
+    const sw = await world16();
+    const l = await late(sw, { scripted: false });
+    const apply = l.recording.applyResources.bind(l.recording);
+    let once = true;
+    l.recording.applyResources = (batch) => {
+      if (!once) return apply(batch);
+      once = false;
+      return Promise.resolve({ ok: false, reason: 'failed', detail: 'a texture was lost in transit' });
+    };
+    l.runtime.setCamera(cellPose(sw.world, START));
+    const problems: string[] = [];
+    let settled = false;
+    for (let i = 0; i < 400 && !settled; i++) {
+      const r = await l.runtime.tick();
+      problems.push(...r.problems);
+      settled = r.settled;
+    }
+    expect(settled).toBe(true);
+    expect(problems).not.toContain(LOSS);
+    expect(l.runtime.stats().failures.batch).toBe(1);
+  });
+
+  it('a request that fails after its resource stopped being wanted is cancelled, not counted or paced', async () => {
+    const sw = await world16();
+    const inner = instantChunks(sw.blobs);
+    // A detail map wanted at (1, 1) and not at (8, 8); its fetch fails once the camera has left.
+    const shard = sw.shards.find((x) => x.x === 0 && x.z === 0)!;
+    const cell = shard.cells.find((c) => c.x === 2 && c.z === 2)!;
+    const target = shard.resources[shard.materials[cell.detail.terrain!.material].baseColor!].sha256;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const chunks: ChunkSource = {
+      get(sha256, range) {
+        if (sha256 === target) return gate.then(() => Promise.reject(new Error('missing: gone')));
+        return inner.get(sha256, range);
+      },
+    };
+    const l = await late(sw, { chunks, scripted: false });
+    l.runtime.setCamera(cellPose(sw.world, START));
+    for (let i = 0; i < 200 && !l.runtime.debug().generations.some((g) => g.sha256 === target && g.state === 'fetching'); i++) await l.runtime.tick();
+    expect(l.runtime.debug().generations.some((g) => g.sha256 === target && g.state === 'fetching')).toBe(true);
+    l.runtime.setCamera(cellPose(sw.world, { x: 8, z: 8 }));
+    await l.runtime.tick();
+    const cancelled = l.runtime.stats().cancelled;
+    release();
+    expect((await l.runtime.settle()).settled).toBe(true);
+    expect(l.runtime.stats().failures.fetch).toBe(0);
+    expect(l.runtime.stats().cancelled).toBeGreaterThan(cancelled);
+  });
+
+  it('after a loss a refusal of resource batch 1 is reported again', async () => {
+    const sw = await world16();
+    const plan: FailingPlan = {};
+    const l = await late(sw, { plan, scripted: false });
+    const named = (ps: string[]): number => ps.filter((p) => p.startsWith('the executor refused resource batch 1:')).length;
+    // The same refusal, word for word, before and after the loss.
+    const apply = l.recording.applyResources.bind(l.recording);
+    let armed = true;
+    let refusals = 0;
+    l.recording.applyResources = (batch) => {
+      if (!armed) return apply(batch);
+      armed = false;
+      refusals++;
+      return Promise.resolve({ ok: false, reason: 'failed', detail: 'no room' });
+    };
+    const problems: string[] = [];
+    l.runtime.setCamera(cellPose(sw.world, START));
+    for (let i = 0; i < 20 && refusals === 0; i++) problems.push(...(await l.runtime.tick()).problems);
+    expect(named(problems)).toBe(1);
+    await l.runtime.settle();
+    plan.loseAtResourceBatch = l.executor.calls().resources + 1;
+    l.runtime.setCamera(cellPose(sw.world, { x: 2, z: 2 }));
+    for (let i = 0; i < 200 && !l.executor.isLost(); i++) await l.runtime.tick();
+    l.executor.destroy();
+    await l.executor.init({ api: 'cpu', width: 16, height: 16 });
+    l.runtime.deviceLost();
+    armed = true;
+    const after: string[] = [];
+    for (let i = 0; i < 20 && refusals < 2; i++) after.push(...(await l.runtime.tick()).problems);
+    expect(named(after)).toBe(1);
+    expect((await l.runtime.settle()).settled).toBe(true);
   });
 });

@@ -34,7 +34,7 @@ export function instantChunks(blobs: Map<string, Uint8Array>): ChunkSource {
 export interface Rig { runtime: WorldRuntime; executor: RecordingExecutor; ledger: MemoryLedger }
 
 export async function rig(sw: SyntheticWorld, o: {
-  ceilingBytes?: number; policy?: LevelPolicy; deterministic?: boolean; chunks?: ChunkSource; shards?: CatalogShard[]; concurrency?: number; capacity?: number; terrainReserve?: number; onApply?: (b: ResourceBatch) => void;
+  ceilingBytes?: number; policy?: LevelPolicy; deterministic?: boolean; chunks?: ChunkSource; shards?: CatalogShard[]; concurrency?: number; capacity?: number; terrainReserve?: number; onApply?: (b: ResourceBatch) => void; wait?: RuntimeOptions['wait'];
 } = {}): Promise<Rig> {
   const executor = recordingExecutor(o.onApply ? { onApply: o.onApply } : {});
   const init = await executor.init({ api: 'cpu', width: 16, height: 16, ...(o.capacity === undefined ? {} : { capacity: o.capacity }) });
@@ -48,6 +48,7 @@ export async function rig(sw: SyntheticWorld, o: {
     ...(o.capacity === undefined ? {} : { capacity: o.capacity }),
     ...(o.terrainReserve === undefined ? {} : { terrainReserve: o.terrainReserve }),
     ...(o.deterministic ? { wait: (all: readonly Promise<unknown>[]) => Promise.all(all) } : {}),
+    ...(o.wait ? { wait: o.wait } : {}),
   };
   return { runtime: createWorldRuntime(options), executor, ledger };
 }

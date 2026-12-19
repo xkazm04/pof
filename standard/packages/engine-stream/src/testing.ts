@@ -14,7 +14,9 @@ import { PMS1_MAGIC, encodePhf1, shardCounts, wantedResources, type LevelPolicy 
 import { chunkError, isChunkRequest, type ChunkRequest, type ChunkSource } from './chunks.ts';
 import type { TextureCodec } from './codec.ts';
 import type { CameraPose } from './planner.ts';
+import type { MemoryLedger } from './memoryLedger.ts';
 import type { TickReport, WorldRuntime } from './runtime.ts';
+import type { RuntimeTrace } from './trace.ts';
 
 /** A TextureCodec of zero bytes of the right lengths: `uncompressedBytes` from inflate, `levelBytes` from transcode. */
 export function fakeCodec(): TextureCodec {
@@ -409,6 +411,8 @@ export interface ScriptedChunks {
   log(): { sha256: string; requestedAtStep: number; releasedAtStep: number | 'failed' }[];
   /** Replaces the rules for requests made from now on; requests already made keep the answer they were given. */
   setRules(rules: ChunkRule[]): void;
+  /** Requests this rule decided so far (it was the first rule to match them). */
+  matches(rule: ChunkRule): number;
 }
 
 /**
@@ -427,11 +431,13 @@ export function scriptedChunks(inner: ChunkSource, rules: ChunkRule[]): Scripted
   let order = 0;
   const failures = new Map<ChunkRule, Map<string, number>>();
   let waiting: Entry[] = [];
+  const decided = new Map<ChunkRule, number>();
   const answered: { sha256: string; requestedAtStep: number; releasedAtStep: number | 'failed' }[] = [];
   return {
     source: {
       get(sha256, range) {
         const rule = current.find((r) => r.match(sha256, range));
+        if (rule) decided.set(rule, (decided.get(rule) ?? 0) + 1);
         let fail = false;
         if (rule?.failTimes !== undefined && rule.failTimes > 0) {
           const seen = failures.get(rule) ?? new Map<string, number>();
@@ -479,6 +485,7 @@ export function scriptedChunks(inner: ChunkSource, rules: ChunkRule[]): Scripted
     },
     pending: () => waiting.length,
     log: () => answered.map((e) => ({ ...e })),
+    matches: (rule) => decided.get(rule) ?? 0,
     setRules(next) {
       current = next;
     },
@@ -709,21 +716,50 @@ export interface LateArrivalHooks {
   scripted: ScriptedChunks;
   /** Needed by a step that makes the executor refuse a batch. */
   executor?: FailingExecutor;
-  /** After every tick, the closing `settle()` included. Check the invariants here. */
-  onTick(step: string, report: TickReport): void | Promise<void>;
+  /**
+   * After every tick, the closing `settle()` included. Check the invariants here. `cold` is true only for the ticks of a
+   * `settle-at-start` step before the first tick whose trace covers every cell exactly once: the one place the coverage
+   * rules are exempt (R21 A). The ledger and residency invariants are never exempt.
+   */
+  onTick(step: string, report: TickReport, o: { cold: boolean }): void | Promise<void>;
   /** After the step's closing `settle()`. */
   onSettled?(step: string, report: TickReport): void | Promise<void>;
   /** Ticks one step may take before it must have settled; default 4000. */
   maxTicks?: number;
 }
 
+/** What one step did: its ticks (the closing settle included), how many requests each of its rules matched, and its cold-start ticks. */
+export interface LateStepResult { name: string; ticks: number; matches: number[]; coldTicks: number; note?: string }
+
+/** Every cell of the grid covered by exactly one terrain instance of the trace. */
+export function coversEveryCell(world: World, t: RuntimeTrace): boolean {
+  const g = world.grid;
+  const cover = new Uint32Array(g.cellsX * g.cellsZ);
+  for (const i of t.instances) {
+    if (i.kind !== 'terrain') continue;
+    const whole = i.level === 'root' || i.level === 'shard';
+    const x0 = whole ? i.x * g.shardCells : i.x;
+    const z0 = whole ? i.z * g.shardCells : i.z;
+    const span = whole ? g.shardCells : 1;
+    for (let z = z0; z < Math.min(z0 + span, g.cellsZ); z++) for (let x = x0; x < Math.min(x0 + span, g.cellsX); x++) cover[z * g.cellsX + x]++;
+  }
+  return cover.every((n) => n === 1);
+}
+
+/** The names of steps that carry a rule no request matched and no note: a script step that held nothing is a failure (R21 B). */
+export function stepsThatHeldNothing(results: readonly LateStepResult[]): string[] {
+  return results.filter((r) => r.note === undefined && r.matches.some((m) => m === 0)).map((r) => r.name);
+}
+
 /**
  * Runs late-arrival steps: for each, install its chunk rules, arm the executor, set the camera to the centre of its
  * cell, tick one at a time (calling `onTick` after every tick) until a tick reports settled, applying `thenReturnTo`
- * after the first tick, then `settle()`. Shared by the Node tests and the browser harness.
+ * after the first tick, then `settle()`. Returns what each step did; the caller fails a step that held nothing
+ * (`stepsThatHeldNothing`). Shared by the Node tests and the browser harness.
  */
-export async function runLateArrival(steps: readonly LateStep[], hooks: LateArrivalHooks): Promise<void> {
+export async function runLateArrival(steps: readonly LateStep[], hooks: LateArrivalHooks): Promise<LateStepResult[]> {
   const limit = hooks.maxTicks ?? 4000;
+  const results: LateStepResult[] = [];
   for (const s of steps) {
     hooks.scripted.setRules(s.rules);
     if (s.executor) {
@@ -731,10 +767,19 @@ export async function runLateArrival(steps: readonly LateStep[], hooks: LateArri
       hooks.executor.refuseNext(s.executor === 'refuse-next-resource-batch' ? 'resource' : 'world');
     }
     hooks.runtime.setCamera(cellPose(hooks.world, s.camera));
+    const result: LateStepResult = { name: s.name, ticks: 0, matches: [], coldTicks: 0, ...(s.note === undefined ? {} : { note: s.note }) };
+    // Only the first step's cold start is exempt, and only until the first tick that covers every cell.
+    let cold = s.name === 'settle-at-start';
+    const after = async (r: TickReport): Promise<void> => {
+      result.ticks++;
+      cold &&= !coversEveryCell(hooks.world, hooks.runtime.trace());
+      if (cold) result.coldTicks++;
+      await hooks.onTick(s.name, r, { cold });
+    };
     let last: TickReport | undefined;
     for (let i = 0; i < limit; i++) {
       last = await hooks.runtime.tick();
-      await hooks.onTick(s.name, last);
+      await after(last);
       if (i === 0 && s.thenReturnTo) {
         hooks.runtime.setCamera(cellPose(hooks.world, s.thenReturnTo));
         continue;
@@ -743,7 +788,28 @@ export async function runLateArrival(steps: readonly LateStep[], hooks: LateArri
     }
     if (!last?.settled) throw new Error(`runLateArrival: step ${s.name} did not settle in ${limit} ticks (${last?.pending ?? '?'} pending; ${last?.problems.join('; ') ?? ''})`);
     const final = await hooks.runtime.settle();
-    await hooks.onTick(s.name, final);
+    await after(final);
+    result.matches = s.rules.map((r) => hooks.scripted.matches(r));
+    results.push(result);
     await hooks.onSettled?.(s.name, final);
   }
+  return results;
+}
+
+/**
+ * Ruling 11's ledger and residency invariants, as what is wrong (empty when they hold): the total within the ceiling,
+ * what is held within the total, every live reservation owned by a live residency generation, and no generation from
+ * an older device. Shared by the Node tests and the browser harness.
+ */
+export function lifecycleProblems(runtime: WorldRuntime, ledger: MemoryLedger, ceilingBytes: number): string[] {
+  const out: string[] = [];
+  const total = ledger.total();
+  if (total > ceilingBytes) out.push(`the ledger total ${total} is above the ceiling ${ceilingBytes}`);
+  const held = Object.values(ledger.held()).reduce((a, b) => a + b, 0);
+  if (held > total) out.push(`the ledger holds ${held} bytes, above its total ${total}`);
+  const d = runtime.debug();
+  const keys = new Set(d.generations.map((g) => g.key));
+  for (const r of ledger.live()) if (!keys.has(r.key)) out.push(`reservation ${r.key} has no live residency generation`);
+  for (const g of d.generations) if (g.deviceGeneration !== d.deviceGeneration) out.push(`generation ${g.key} is from device ${g.deviceGeneration}, the current one is ${d.deviceGeneration}`);
+  return out;
 }

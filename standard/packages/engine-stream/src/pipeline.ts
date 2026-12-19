@@ -209,6 +209,7 @@ export interface RequestPipeline {
    * After `residency.deviceLost()`: releases the reservations of the generations it returned as 'lost', drops what was
    * staged and the jobs in flight (their results are ignored when they finish), and remembers `held` (resource id to
    * the base level the old executor held) so the next reservation of each at that level or coarser is a recovery.
+   * Entries left from an earlier loss that were not reloaded yet are kept (the coarser level where both name one).
    */
   deviceLost(lost: readonly Generation[], held: ReadonlyMap<string, number>): void;
   /** Live reservations owned by the pipeline. */
@@ -230,7 +231,7 @@ export function createRequestPipeline(o: {
   /** Consecutive failures per resource and the step before which it may not start again. */
   const streaks = new Map<string, { n: number; notBefore: number }>();
   const broken = new Set<string>();
-  let recover = new Map<string, number>();
+  const recover = new Map<string, number>();
   let staged: Staged[] = [];
   const counts = { fetch: 0, decode: 0, estimate: 0, cancelled: 0 };
 
@@ -356,7 +357,9 @@ export function createRequestPipeline(o: {
           ms += d.out.ms;
           onDecoded(job, d.out, stale, problems);
         } else if (d.kind === 'estimate') defect(job, d.what, d.bytes, d.limit, problems);
-        else if (d.kind === 'fetch' || d.kind === 'decode') fail(job, d.kind, d.error, tick, problems);
+        // A failure of a request no longer wanted is a cancellation: nothing to count or pace.
+        else if (stale.has(job.key)) end(job.key, job.generation, 'cancelled');
+        else fail(job, d.kind, d.error, tick, problems);
       }
       return { ms, count: list.length, problems };
     },
@@ -377,7 +380,6 @@ export function createRequestPipeline(o: {
           admission: gen.sha256, ...(old ? { replaces: old, steadyBytes: promised } : {}), ...(recovery ? { recovery: true } : {}),
         });
         if (!res) break;
-        if (recovery) recover.delete(gen.sha256);
         reservations.set(gen.key, res);
         residency.advance(gen.key, gen.generation, 'reserved');
         residency.advance(gen.key, gen.generation, 'fetching');
@@ -408,6 +410,8 @@ export function createRequestPipeline(o: {
         reservations.get(u.key)?.settle(steadyBytes(u.out, o.retention));
         residency.advance(u.key, u.generation, 'uploaded');
         residency.advance(u.key, u.generation, 'usable', tick);
+        // Reloaded: the recovery entry ends here, not at the reservation, so a reload a second loss cut short stays a recovery.
+        recover.delete(u.resource);
       }
     },
     retire(key, generation) {
@@ -426,7 +430,8 @@ export function createRequestPipeline(o: {
       reservations.clear();
       staged = [];
       jobs.clear();
-      recover = new Map(held);
+      // A second loss during recovery keeps what the first left to reload; for a resource in both, the coarser level.
+      for (const [id, level] of held) recover.set(id, Math.max(level, recover.get(id) ?? level));
     },
     reservations: () => reservations.size,
     broken: () => [...broken].sort(),

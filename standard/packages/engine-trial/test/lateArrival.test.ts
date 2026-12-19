@@ -9,8 +9,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createCpuExecutor } from '@pof-std/engine-exec-cpu';
 import type { Capture } from '@pof-std/engine-render3d';
 import {
-  createDecodeService, createMemoryLedger, createWorldRuntime, failingExecutor, fakeCodec, lateArrivalSteps, runLateArrival, scriptedChunks, shardLoader, syntheticWorld,
-  type ChunkSource, type FailingExecutor, type FailingPlan, type LateStep, type MemoryLedger, type RuntimeTrace, type ScriptedChunks, type SyntheticWorld, type TickReport,
+  createDecodeService, createMemoryLedger, createWorldRuntime, failingExecutor, fakeCodec, lateArrivalSteps, lifecycleProblems, runLateArrival, scriptedChunks, shardLoader, stepsThatHeldNothing, syntheticWorld,
+  type ChunkSource, type FailingExecutor, type FailingPlan, type LateStep, type LateStepResult, type MemoryLedger, type RuntimeTrace, type ScriptedChunks, type SyntheticWorld, type TickReport,
   type WorldRuntime,
 } from '@pof-std/engine-stream';
 import { LEVELS_V1, type LevelPolicy } from '@pof-std/engine-world';
@@ -65,18 +65,8 @@ async function coverage(sw: SyntheticWorld, l: Late): Promise<string[]> {
   return out;
 }
 
-function ledgerProblems(l: Late): string[] {
-  const out: string[] = [];
-  const total = l.ledger.total();
-  if (total > CEILING) out.push(`the ledger total ${total} is above the ceiling`);
-  if (Object.values(l.ledger.held()).reduce((a, b) => a + b, 0) > total) out.push('the ledger holds more than its total');
-  const gens = l.runtime.generations();
-  const keys = new Set(gens.map((g) => g.key));
-  for (const r of l.ledger.live()) if (!keys.has(r.key)) out.push(`reservation ${r.key} has no live generation`);
-  const device = l.runtime.stats().deviceGeneration;
-  for (const g of gens) if (g.deviceGeneration !== device) out.push(`generation ${g.key} is from an older device`);
-  return out;
-}
+/** The ledger and residency invariants, through the kit's one shared function; never exempt. */
+const ledgerProblems = (l: Late): string[] => lifecycleProblems(l.runtime, l.ledger, CEILING);
 
 const cheb = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
 
@@ -95,6 +85,7 @@ function shardLevels(t: RuntimeTrace, shardCells: number, shards: number): strin
 
 interface Observed {
   steps: LateStep[];
+  results: LateStepResult[];
   problems: string[];
   ticks: number;
   coldTicks: number;
@@ -107,18 +98,18 @@ async function observe(): Promise<Observed> {
   const sw = await world16();
   const l = await late(sw);
   const steps = lateArrivalSteps({ world: sw.world, catalog: sw.catalog, shards: sw.shards, policy: POLICY, start: START });
-  const obs: Observed = { steps, problems: [], ticks: 0, coldTicks: 0, ends: [], teleport: undefined, end: { live: -1, meshCpu: -1, textureCpu: -1, instances: -1, wasted: 0, batch: 0, refusedAtCeiling: 0 } };
-  // A cold start has holes until its first terrain is usable; from the first covered frame on, every frame must pass.
-  let covered = false;
+  const obs: Observed = { steps, results: [], problems: [], ticks: 0, coldTicks: 0, ends: [], teleport: undefined, end: { live: -1, meshCpu: -1, textureCpu: -1, instances: -1, wasted: 0, batch: 0, refusedAtCeiling: 0 } };
   let lastStep = '';
-  await runLateArrival(steps, {
+  obs.results = await runLateArrival(steps, {
     world: sw.world, runtime: l.runtime, scripted: l.scripted, executor: l.executor,
-    async onTick(step: string, r: TickReport) {
+    async onTick(step: string, r: TickReport, o: { cold: boolean }) {
       obs.ticks++;
-      const problems = [...await coverage(sw, l), ...ledgerProblems(l)];
-      covered ||= problems.length === 0;
-      if (!covered) obs.coldTicks++;
-      else obs.problems.push(...problems.map((p) => `${step}, tick ${r.tick}: ${p}`));
+      // R21 A: only the first step's cold start (the driver says which ticks) is exempt from coverage; the ledger and
+      // residency invariants are recorded on every tick.
+      const cover = await coverage(sw, l);
+      if (o.cold) obs.coldTicks++;
+      const problems = [...(o.cold ? [] : cover), ...ledgerProblems(l)];
+      obs.problems.push(...problems.map((p) => `${step}, tick ${r.tick}: ${p}`));
       if (step === 'teleport' && lastStep !== 'teleport') obs.teleport = { levels: shardLevels(l.runtime.trace(), sw.world.grid.shardCells, 4), problems };
       lastStep = step;
     },
@@ -145,7 +136,10 @@ describe('the late-arrival script through the CPU reference', () => {
   }, 30_000);
 
   it('LATE_ARRIVAL: every tick passes verifyCoverage with culled: false, and every step ends settled', () => {
-    expect(obs.coldTicks).toBeLessThan(obs.ticks / 4);
+    expect(obs.coldTicks).toBe(obs.results[0].coldTicks);
+    expect(obs.coldTicks).toBeGreaterThan(0);
+    expect(obs.results.slice(1).every((r) => r.coldTicks === 0)).toBe(true);
+    expect(stepsThatHeldNothing(obs.results)).toEqual([]);
     expect(obs.problems).toEqual([]);
     expect(obs.ends.map((e) => [e.step, e.settled, e.problems, e.equal])).toEqual(obs.steps.map((s) => [s.name, true, [], true]));
     expect(obs.end).toMatchObject({ live: 0, meshCpu: 0, textureCpu: 0, instances: 0 });

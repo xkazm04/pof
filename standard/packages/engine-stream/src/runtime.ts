@@ -99,7 +99,8 @@ export interface WorldRuntime {
   /**
    * Ticks until settled; rejects naming what is still pending. Without `maxTicks` the limit (R20) is 2000 + 8 x
    * (wanted resources + held resources), taken again after every tick so it grows with the wanted set; an explicit
-   * `maxTicks` is used as given.
+   * `maxTicks` is used as given. While the executor reports a loss it rejects at once (and as soon as a tick meets one)
+   * with an Error containing `the executor reports a loss`: the caller must destroy, init and call `deviceLost()` first.
    */
   settle(maxTicks?: number): Promise<TickReport>;
   /** The locked frame of the last completed step, for the camera that step used: culled unless `cull` is false, LODs chosen. */
@@ -109,9 +110,13 @@ export interface WorldRuntime {
   stats(): RuntimeStats;
   /** The wanted set by resource id, for tests and tools. */
   wanted(): ReadonlyMap<string, WantedEntry>;
-  /** Every live residency generation, oldest first, for tests and tools. */
-  generations(): Generation[];
-  /** Drops the camera, retires everything, and resolves when the runtime holds nothing; it rejects after the same limit as `settle`. */
+  /** For verification only (tests, the trial harness): the current device generation and every live residency generation, oldest first. Read-only copies. */
+  debug(): { deviceGeneration: number; generations: Generation[] };
+  /**
+   * Drops the camera, retires everything, and resolves when the runtime holds nothing; it rejects after the same limit
+   * as `settle`. While the executor reports a loss it rejects at once with an Error containing `the executor reports a
+   * loss` (nothing can be released through a lost executor): the caller must destroy, init and call `deviceLost()` first.
+   */
   releaseAll(): Promise<void>;
   /**
    * Call after a loss, once the executor has been destroyed and initialised again, between steps. In one synchronous
@@ -299,7 +304,8 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     const upload = now() - t1;
     if (!r.ok) {
       // A loss is not the batch's fault: no pacing and no count; the step stops and rule 5 takes over.
-      if (r.detail.includes('lost')) return { applied: false, lost: true, bytes: 0, delivery, upload };
+      // Only when the executor says so: a refusal that merely mentions the word is an ordinary refusal.
+      if (r.detail.includes('lost') && executorLost()) return { applied: false, lost: true, bytes: 0, delivery, upload };
       failures.batch++;
       batchStreak++;
       batchNotBefore = tickNo + 2 ** Math.min(batchStreak, 5);
@@ -435,6 +441,9 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     };
   }
 
+  /** Rule C (R21): what settle and releaseAll reject with while the executor is lost, instead of ticking to their limit. */
+  const lossError = (what: string): Error => new Error(`${what}: the executor reports a loss; destroy and initialise it, then call deviceLost(), before ${what} can finish`);
+
   /** A step that found the executor lost, or lost it on its batch: no executor call, nothing started, not settled. */
   function lostStep(r?: { applied: boolean; bytes: number; delivery: number; upload: number }, fetchDecode = 0): TickReport {
     if (!lossReported) problems.push('the executor reports a loss');
@@ -481,7 +490,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     // What the world batch stopped drawing may retire next tick, and a refused plan is made again, without waiting.
     if (w.changed || w.failed) dirty = true;
     // A step that saw the camera change is not settled: its levels are the old camera's.
-    settled = cameraGen === stepGen && isSettled(stepCamera);
+    settled = cameraGen === stepGen && !w.failed && isSettled(stepCamera);
     shownCam = stepCam;
     shownPose = stepCamera;
     return report(r, w, h.ms);
@@ -527,11 +536,13 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     },
     tick,
     async settle(maxTicks) {
+      if (executorLost()) throw lossError('settle');
       // R20: without an explicit limit it grows as the wanted set does (a cold start knows it only once shards load).
       let limit = maxTicks ?? tickLimit();
       for (let i = 0; i < limit; i++) {
         const r = await tick();
         if (r.settled) return r;
+        if (lossReported) throw lossError('settle');
         if (maxTicks === undefined) limit = Math.max(limit, tickLimit());
       }
       throw new Error(`settle: not settled after ${limit} ticks; pending: ${describePending()}`);
@@ -580,13 +591,15 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       };
     },
     wanted: () => new Map([...wanted].map(([id, s]) => [id, { kind: s.kind, baseLevel: s.baseLevel, priority: s.priority }])),
-    generations: () => residency.all(),
+    debug: () => ({ deviceGeneration: deviceGen, generations: residency.all() }),
     async releaseAll() {
+      if (executorLost()) throw lossError('releaseAll');
       camera = undefined;
       dirty = true;
       let limit = tickLimit();
       for (let i = 0; i < limit; i++) {
         await tick();
+        if (lossReported) throw lossError('releaseAll');
         limit = Math.max(limit, tickLimit());
         if (requests.reservations() === 0 && requests.running() === 0 && held.size === 0 && materials.size === 0 && binder.live().length === 0 && loadingShards().length === 0) return;
       }
@@ -607,6 +620,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       batchStreak = 0;
       batchNotBefore = 0;
       lossReported = false;
+      seen.clear(); // a new executor: its refusals are new problems, even with the same batch numbers
       settled = false;
       dirty = true;
     },

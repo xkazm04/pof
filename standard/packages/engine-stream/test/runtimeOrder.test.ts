@@ -39,6 +39,20 @@ describe('steps are serialised', () => {
     expect(b.runtime.stats().failures.batch).toBe(0);
   });
 
+  it('a step that rejects does not stop later steps', async () => {
+    const sw = await synthetic();
+    // A wait that rejects once: the step awaiting it rejects (a throw from an executor is now a counted refusal, so
+    // this is how a step still rejects), and the steps queued behind it run.
+    let rejects = 1;
+    const { runtime } = await rig(sw, { wait: (all) => (rejects-- > 0 ? Promise.reject(new Error('the wait broke')) : Promise.race(all)) });
+    runtime.setCamera(poseAt(sw, 1, 1));
+    const results = await Promise.allSettled(Array.from({ length: 40 }, () => runtime.tick()));
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+    expect(results.at(-1)!.status).toBe('fulfilled');
+    expect((await runtime.settle()).settled).toBe(true);
+    expect(runtime.stats().reconcile.equal).toBe(true);
+  });
+
   // Changed by Task 9b (ruling 2): a resource batch that throws is a refusal, counted and paced, so the step no longer
   // rejects. What the test guards is unchanged: one failing step does not stop the steps queued behind it.
   it('a step whose resource batch throws does not stop later steps', async () => {
