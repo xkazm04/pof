@@ -1,7 +1,8 @@
 {
   "format": "pof.trial-evidence/phase1b-world",
   "date": "2026-12-19",
-  "commit": "18aaaa8e9",
+  "cookCommit": "18aaaa8e9",
+  "verifyCommit": "a3a05bb98",
   "machine": "trial PC: Ryzen 7 7800X3D, Windows 11",
   "world": "trial-1km",
   "revision": 1,
@@ -206,13 +207,14 @@
       }
     },
     "transcoded": {
-      "sampled": 200,
+      "sampled": 7806,
       "failed": 0,
       "msPerMegapixel": {
-        "bc7": 22.827551053076675
+        "bc7": 15.86082290728148
       }
     },
-    "viewTexels": 1024
+    "viewTexels": 1024,
+    "textureCheck": "every level of every texture inflated and length-checked; every texture transcoded to BC7 at level 0; duplicates fingerprinted over every texture"
   },
   "content": {
     "placements": {

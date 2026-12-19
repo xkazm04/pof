@@ -11,10 +11,12 @@ the pictures are in `phase1b-views/pilot-*.webp`. Cooked output is not committed
 - **The frozen recipe is `trial-1km.json`: 1280 detail texels per 32 m cell (2.5 cm per texel), zstd
   supercompression.** Projected stored size 5.89 GiB; projected 7.73 memory turnovers on the long route
   at the desktop ceiling.
-- **The cook is deterministic.** Three cooks of the pilot (8 jobs; 3 jobs; 8 jobs again) give the same
-  catalog hash `ab7a81dc…133e2a`.
-- **The verifier passes the pilot**: 1,216 blobs, every one present, hashing to its name and decoding;
-  no container-only duplicates.
+- **The cook is deterministic.** Four cooks of the pilot (8 jobs; 3 jobs; 8 jobs again; 5 jobs after
+  the final review's fixes) give the same catalog hash `ab7a81dc…133e2a`.
+- **The verifier passes the pilot**: 1,216 blobs, every one present and hashing to its name; every
+  mesh and heightfield decodes, every level of all 173 textures inflates to its predicted size and all
+  173 transcode to BC7; no container-only duplicate (checked with the verifier of commit `a3a05bb98`
+  on the fourth cook).
 - **One defect was found and fixed.** The first cook took 2 h 12 min, of which 2 h 8 min was a single
   terrain bake: the whole-world map tested each of its 1.08 million lattice points against all 6,930
   rock and building boxes. The bake now indexes its occluders (commit `e6d3b836c`); the same cook takes
@@ -35,6 +37,7 @@ the pictures are in `phase1b-views/pilot-*.webp`. Cooked output is not committed
 | first (before the fix) | 8 | 52.8 s | 7,840.2 s | 34.7 s | 7,935.5 s |
 | second | 3 | 53.0 s | 20.9 s | 59.6 s | 141.0 s |
 | third | 8 | 49.4 s | 21.0 s | 33.1 s | 110.9 s |
+| fourth (after the final fixes) | 5 | 42.8 s | 17.2 s | 39.9 s | 106.5 s |
 
 Gate findings: 19 `lod-chain` warnings, no refusal. 37 terrain regions baked (16 detail, 16 cell
 coarse, 4 shard coarse, 1 root). Peak resident set 1.7 GiB against a 6 GiB limit.

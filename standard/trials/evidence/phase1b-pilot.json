@@ -69,11 +69,22 @@
       "baked": 37,
       "cached": 0
     },
-    "residentPeakMiB": 1697
+    "residentPeakMiB": 1697,
+    "fourth": {
+      "jobs": 5,
+      "commit": "a3a05bb98",
+      "catalogSha256": "ab7a81dcaba60c078abef50a881cd6765ebc1cba67d9649afd458ab449133e2a",
+      "seconds": {
+        "meshes": 42.8,
+        "bake": 17.2,
+        "encode": 39.9,
+        "total": 106.5
+      }
+    }
   },
   "determinism": {
     "equal": true,
-    "cooks": 3
+    "cooks": 4
   },
   "verify": {
     "ok": true,
@@ -100,7 +111,8 @@
       "storedBytes": 4956936,
       "plusManifestAndCatalog": 4976596,
       "codeAndDecoders": "unmeasured"
-    }
+    },
+    "textureCheck": "fourth cook, verifier of commit a3a05bb98: every level of all 173 textures inflated and length-checked, all 173 transcoded to BC7, duplicates fingerprinted over every texture"
   },
   "supercompression": {
     "none": {

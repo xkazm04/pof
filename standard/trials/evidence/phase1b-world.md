@@ -2,7 +2,8 @@
 
 The world every later phase of the 3D executor trial renders, streams and measures: 1,024 m by 1,024 m,
 1,024 cells of 32 m in 64 shards, cooked from `standard/packages/trial-world/recipes/trial-1km.json`
-(sha256 `00951f69…f7e329`) with the real showcase kits and KTX-Software 4.4.2. Cook and verification of
+(sha256 `00951f69…f7e329`) with the real showcase kits and KTX-Software 4.4.2. Cook (commit `18aaaa8e9`)
+and verification (commit `a3a05bb98`, after the final review's fixes to the verifier) of
 2026-12-19 on the trial PC (Ryzen 7 7800X3D), Node v24.14.0, meshoptimizer 1.1.1, sharp 0.35.6. The
 numbers are in `phase1b-world.json`; the pictures are `phase1b-views/world-*.webp`. How the two open
 settings were chosen is in `phase1b-pilot.md`.
@@ -19,11 +20,11 @@ and tools give the same catalog hash.
 
 | | check | result |
 | --- | --- | --- |
-| 1 | every blob reachable from the profile exists, hashes to its name and decodes | **pass**: 8,915 blobs, no problem, none unreadable |
-| 2 | more than 4 GiB of distinct stored bytes, no container-only duplicate | **pass**: 6,269,544,517 bytes (5.839 GiB), 0 duplicates |
+| 1 | every blob reachable from the profile exists, hashes to its name and decodes | **pass**: 8,915 blobs, no problem, none unreadable. Every mesh and heightfield is decoded; every level of every texture is inflated to the size its descriptor predicts; all 7,806 textures transcode to BC7 at level 0 |
+| 2 | more than 4 GiB of distinct stored bytes, no container-only duplicate | **pass**: 6,269,544,517 bytes (5.839 GiB); 0 duplicates, counted over every blob by its decoded content (for a texture: its size and its inflated level 0) |
 | 3 | every route, the spawn and every teleport valid; interactable targets resolve | **pass**: three routes inside the grid, the spawn and five teleports on the cooked ground (within 2 mm; the interior one 0.10 m above its floor), one interactable resolved |
 | 4 | `rural-fast` turns the desktop ceiling over at least 5.0 times | **pass**: 7.67 |
-| 5 | the pilot's determinism result is equal | **pass**: three pilot cooks, one hash |
+| 5 | the pilot's determinism result is equal | **pass**: four pilot cooks, one hash |
 | 6 | the bootstrap set with manifest and catalog, reported against 4 MiB | **reported: 10.91 MiB, over** (see below); code and decoders unmeasured |
 
 Checks 1 to 5 are the pass conditions. Check 6 is a reported figure, and it is not good news.
@@ -73,8 +74,12 @@ admitted bytes over the ceiling.
 | `town-approach` | 496 | 22 | 242 MiB | 728 MiB | 286 MiB | 0.91 | 1.82 |
 | `town-orbit` | 251 | 10 | 286 MiB | 215 MiB | 298 MiB | 0.27 | 0.54 |
 
-The wanted set never exceeds 298 MiB, so a runtime that holds exactly what it wants stays under both
-ceilings. The test of phase 4 is whether an executor can let 6 GiB pass through that window without
+Resident bytes count a texture at 8 bits per texel, which assumes it is uploaded block-compressed (BC7
+or ASTC 4x4). No executor has uploaded a compressed texture yet (a gap carried from phase 1a); as
+uncompressed RGBA the same textures are four times larger.
+
+On that assumption the wanted set never exceeds 298 MiB, so a runtime that holds exactly what it wants
+stays under both ceilings. The test of phase 4 is whether an executor can let 6 GiB pass through that window without
 stalling or leaking.
 
 ## Bootstrap: over the spec's figure
@@ -103,7 +108,7 @@ levels of detail, and measures code and decoders, which are not counted here at 
 | terrain encode (`ktx`, UASTC + zstd) | 2,246.6 s |
 | peak resident set | 3,360 MiB (limit 6 GiB) |
 | gate findings | 24 `lod-chain` warnings, no refusal |
-| transcode, level 0 to BC7 (200 textures) | 22.8 ms per megapixel, none failed |
+| transcode, level 0 to BC7 (all 7,806 textures) | 15.9 ms per megapixel, none failed |
 
 ## What the views show
 
@@ -122,3 +127,36 @@ nearest sampling, no mip selection).
 One thing visible in them that later phases own: rocks are drawn only where a coarse layer is loaded
 (eight cells in these views) and stop there, because the root layer holds terrain only. An executor needs a far representation for scatter, or the
 edge will show.
+
+## Carried into later phases
+
+Found by the reviews of phase 1b and left open on purpose. None changes a result above.
+
+- **Bootstrap size** (above): 10.91 MiB with whole blobs against the spec's 4 MiB. Phase 2.
+- **One shared rule for levels of detail.** Terrain has a different entity id at each level (cell,
+  shard, root) while a placed asset keeps its id, so the executors cannot be compared on entity ids
+  until they select levels the same way. The root at stride 1 is 524,288 triangles, above the phone
+  floor's 400,000 by itself, so `stride` has to be treated as a floor. Phase 2.
+- **Decoders in each executor.** zstd and UASTC decoding are proven only for the Basis build that ships
+  with three (the verifier). PlayCanvas ships its own build, and the Rust kernel needs both inside a
+  WebAssembly artifact whose size phase 1a already flagged. Phase 2's compressed-texture probe starts
+  there.
+- **Shared browser-safe helpers.** The terrain frame, a ground-height query on the canonical triangles
+  (the verifier's own is bilinear, good enough for placing a camera only) and the PMS1 vertex layout
+  should be exported once from `engine-world` before three executors each write their own. A decoder
+  should take its limits from the descriptor. Phase 2, first task.
+- **A resumed cook after changing the encoder's arguments keeps old terrain textures.** A bake cache
+  entry holds its four encoded textures and its key has no encoder arguments. Until that is fixed: bump
+  `BAKE_VERSION` or cook into a fresh folder. A fresh cook is unaffected.
+- **A recipe whose cell is not a multiple of four height samples** is refused only when the first shard
+  is written, after the asset stage. The packaged recipes are fine.
+- **A texture blob cannot serve two roles** (the writer refuses two descriptors for one sha256). Not
+  reached by this world; generated content in phase 5 will reach it.
+- **No collision box and no baked shadow for the bridge approaches; the furnished room sits inside its
+  building's collision box.** Phases 5 and 6.
+- **Scatter has no far representation** (above): rocks end where the coarse layers end. Phase 3.
+- **The light map is sampled from a lattice of lit-or-not points**, so shadow edges are stair-stepped.
+  Phase 3, with the looks; only the light maps re-encode.
+- **Source meshes from outside the kits** (NaN positions, zero normals, exotic GLB features) are not
+  all gated. None occurs in the 525,749 cooked vertices; phases 5 and 6 feed the cook new sources.
+
