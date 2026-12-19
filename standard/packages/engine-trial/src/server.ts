@@ -18,7 +18,11 @@
  *  - `/codec/*`   three's `basis_transcoder.js` and `basis_transcoder.wasm` (code the frame and its worker need).
  *  - `/fixtures/textures/*` the six KTX2 texture fixtures and `fixtures.json` of `engine-stream/test/fixtures/`.
  *  - `/worker/decode.ts` the decode worker's entry (`engine-stream/src/decodeWorker.ts`), compiled by vite like every
- *                 harness module; the frame starts it as a module worker from a Blob that imports this URL.
+ *                 harness module; the frame starts it from a classic Blob worker that loads this URL with `import()`.
+ *
+ * No route but `/world/` reaches the world: a request by any other route (a root path, `/@fs/`, `/@id/`) whose
+ * file resolves under the served world directory or under the committed mini world fixture is answered 403 with no
+ * CORS header, decided by resolved path, so the frame cannot read the world around the host through vite.
  *
  * The frame is an opaque origin, so every module it loads is a CORS request with `Origin: null`; every
  * response but `/world/*` carries `Access-Control-Allow-Origin: *`. That is a deliberate test-only widening on a
@@ -27,7 +31,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer as netServer } from 'node:net';
-import { dirname, extname, resolve, sep } from 'node:path';
+import { dirname, extname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer, type Plugin, type ViteDevServer } from 'vite';
@@ -51,6 +55,8 @@ const DECODE_WORKER = fileURLToPath(new URL('../../engine-stream/src/decodeWorke
 export const DECODE_WORKER_PATH = '/worker/decode.ts';
 /** The world's files the server serves: the documents, the blobs and the references. */
 const WORLD_PATH = /^(world\.json|catalog\.json|shards\/[^/]+\.json|blobs\/.+|\.refs\/.+)$/;
+/** The committed mini world: never readable around the host, even when a copy of it is the world being served. */
+const MINI_WORLD = fileURLToPath(new URL('../../engine-world/test/fixtures/mini-world/', import.meta.url));
 /** The two harness pages that are the game frame: both are sent with exactly the sandbox CSP. */
 const FRAME_PAGES: ReadonlySet<string> = new Set(['/frame.html', '/world.html']);
 
@@ -89,12 +95,51 @@ function freePort(): Promise<number> {
   });
 }
 
-function trialHeaders(): Plugin {
+/** Windows paths compare without case; elsewhere they compare as written. */
+const fold = (p: string): string => (process.platform === 'win32' ? p.toLowerCase() : p);
+/** True when `file` is `dir` or lies under it, after both are resolved. */
+function within(dir: string, file: string): boolean {
+  const d = fold(resolve(dir));
+  const f = fold(resolve(file));
+  return f === d || f.startsWith(d.endsWith(sep) ? d : d + sep);
+}
+
+/**
+ * The file a request outside `/world/` would make vite read: `/@fs/<abs>` and `/@id/<abs>` name an absolute path, any
+ * other path is relative to the harness root. Undefined for a malformed escape (vite refuses those itself).
+ */
+function viteFileOf(pathname: string): string | undefined {
+  let path = '';
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    return undefined;
+  }
+  for (const prefix of ['/@fs/', '/@id/']) {
+    if (path.startsWith(prefix)) {
+      const rest = path.slice(prefix.length);
+      return resolve(/^[A-Za-z]:/.test(rest) ? rest : `/${rest}`);
+    }
+  }
+  return resolve(HARNESS, `.${path}`);
+}
+
+function trialHeaders(worldDir: string | undefined): Plugin {
+  const guarded = [MINI_WORLD, ...(worldDir === undefined ? [] : [worldDir])];
   return {
     name: 'pof-trial-headers',
     configureServer(server: ViteDevServer) {
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? '/', 'http://x');
+        if (!url.pathname.startsWith('/world/')) {
+          const file = viteFileOf(url.pathname);
+          if (file !== undefined && guarded.some((d) => within(d, file))) {
+            // The world by another route: refused, with no CORS header, whatever the file's name.
+            res.statusCode = 403;
+            res.end('forbidden: the world is served at /world/ only');
+            return;
+          }
+        }
         // The world is the host page's to read: no CORS header, so the opaque frame's fetch of it fails.
         if (!url.pathname.startsWith('/world/')) res.setHeader('access-control-allow-origin', '*');
         res.setHeader('cache-control', 'no-store');
@@ -122,6 +167,13 @@ function fileUnder(dir: string, rel: string): string | undefined {
   const file = resolve(root, `./${path}`);
   if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) return undefined;
   return file;
+}
+
+/** The world file `rel` names: under `dir`, and its path relative to `dir` (with `/`) one of WORLD_PATH's patterns. */
+function worldFile(dir: string, rel: string): string | undefined {
+  const file = fileUnder(dir, rel);
+  if (file === undefined) return undefined;
+  return WORLD_PATH.test(relative(resolve(dir), file).split(sep).join('/')) ? file : undefined;
 }
 
 function notFound(res: ServerResponse): void {
@@ -164,17 +216,12 @@ function staticFiles(worldDir: string | undefined): Plugin {
       server.middlewares.use((req, res, next) => {
         const raw = new URL(req.url ?? '/', 'http://x').pathname;
         if (raw.startsWith('/world/')) {
-          const rel = raw.slice('/world/'.length);
-          let decoded = '';
-          try {
-            decoded = decodeURIComponent(rel);
-          } catch {
-            // malformed: refused below
-          }
-          const file = worldDir === undefined || !WORLD_PATH.test(decoded) ? undefined : fileUnder(worldDir, rel);
-          if (file === undefined) return notFound(res);
+          // The pattern is checked on the resolved file's path inside the world, never on the raw string, so an
+          // escaped separator cannot carry a request from one pattern into another file.
+          const file = worldDir === undefined ? undefined : worldFile(worldDir, raw.slice('/world/'.length));
+          if (file === undefined || worldDir === undefined) return notFound(res);
           const type = extname(file) === '.json' ? 'application/json' : 'application/octet-stream';
-          return sendFile(req, res, file, type, decoded.startsWith('blobs/'));
+          return sendFile(req, res, file, type, relative(resolve(worldDir), file).split(sep)[0] === 'blobs');
         }
         if (raw.startsWith('/codec/')) {
           const name = raw.slice('/codec/'.length);
@@ -243,7 +290,7 @@ export async function startTrialServer(o: TrialServerOptions = {}): Promise<Tria
     },
     resolve: { conditions: CLIENT_CONDITIONS, alias: [{ find: /^@pof-std\/([a-z0-9-]+)$/, replacement: `${PACKAGES}$1/src/index.ts` }] },
     optimizeDeps: { noDiscovery: true, include: [] },
-    plugins: [trialHeaders(), kernelFiles(), staticFiles(o.worldDir)],
+    plugins: [trialHeaders(o.worldDir), kernelFiles(), staticFiles(o.worldDir)],
   });
   try {
     await server.listen();

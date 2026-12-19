@@ -23,6 +23,9 @@ export default defineConfig({
     include: ['packages/*/test/**/*.test.{ts,tsx}', 'test/**/*.test.ts'],
     // Packages that need a DOM opt in per file with `// @vitest-environment jsdom`.
     environment: 'node',
+    // Headless-browser files in the gate compete for the CPU with everything else, and vitest's 5 s default turned
+    // that load into failures of unrelated tests. A test that needs longer still says so itself.
+    testTimeout: 20_000,
     fsModuleCachePath: `${hostModules}.vitest-cache/pof-standard`,
   },
 });

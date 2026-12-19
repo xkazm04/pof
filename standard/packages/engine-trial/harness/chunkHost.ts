@@ -39,9 +39,23 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 const isSha256 = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
 const onlyKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(v).every((k) => keys.includes(k));
-/** A relative path of plain segments: no empty, `.` or `..` segment, no backslash. */
+/**
+ * A relative path of plain segments: no empty, `.` or `..` segment, and no `%`, backslash or NUL anywhere, so no
+ * escape (`%2e%2e`, `..%2f`) can turn into a separator or a parent segment once a URL parser or the server decodes it.
+ */
 const isPlainPath = (v: unknown): v is string =>
-  typeof v === 'string' && v.length > 0 && v.length <= 512 && !v.includes('\\') && v.split('/').every((s) => s !== '' && s !== '.' && s !== '..');
+  typeof v === 'string' && v.length > 0 && v.length <= 512 && !/[%\\\0]/.test(v) && v.split('/').every((s) => s !== '' && s !== '.' && s !== '..');
+
+/**
+ * The URL of `rel` under the service's `prefix` (a server path such as `/world/.refs/`), or undefined. The path rule of
+ * all three services: `rel` must be a plain path (`isPlainPath`), and after the URL parser has normalised it the
+ * pathname must still start with `prefix`.
+ */
+export function serviceUrl(baseUrl: string, prefix: string, rel: string): URL | undefined {
+  if (!isPlainPath(rel)) return undefined;
+  const url = new URL(`.${prefix}${rel}`, new URL('/', baseUrl));
+  return url.pathname.startsWith(prefix) && url.pathname.length > prefix.length ? url : undefined;
+}
 
 export function isDocRequest(v: unknown): v is DocRequest {
   return isRecord(v) && v.kind === 'pof.doc-request' && onlyKeys(v, ['kind', 'id', 'path', 'sha256']) && isId(v.id) && typeof v.path === 'string'
@@ -78,6 +92,7 @@ const message = (e: unknown): string => (e instanceof Error ? e.message : String
 function listen<R extends { id: number }>(
   frame: Window, kind: string, valid: (v: unknown) => v is R, c: ServiceCounters,
   answer: (r: R) => Promise<{ reply: { ok: boolean }; transfer?: Transferable[]; bytes?: number }>,
+  failed: (r: R, detail: string) => { ok: false },
 ): void {
   window.addEventListener('message', (e: MessageEvent) => {
     const data: unknown = e.data;
@@ -86,7 +101,8 @@ function listen<R extends { id: number }>(
       c.ignored++;
       return;
     }
-    void answer(data).then(({ reply, transfer, bytes }) => {
+    // A body that fails mid-read, or any other throw, is answered as a refusal instead of leaving the frame to time out.
+    void answer(data).catch((e: unknown) => ({ reply: failed(data, message(e)), transfer: [], bytes: 0 })).then(({ reply, transfer, bytes }) => {
       c.requests++;
       if (!reply.ok) c.refused++;
       else c.bytes += bytes ?? 0;
@@ -101,7 +117,9 @@ export function serveChunks(frame: Window, baseUrl: string): ServiceCounters {
   const c = counters();
   listen<ChunkRequest>(frame, 'pof.chunk-request', isChunkRequest, c, async (r) => {
     const refuse = (reason: 'missing' | 'hash' | 'range', detail: string) => ({ reply: { kind: 'pof.chunk-reply', id: r.id, ok: false, reason, detail } satisfies ChunkReply });
-    const url = new URL(`world/blobs/${r.sha256.slice(0, 2)}/${r.sha256}`, baseUrl);
+    // The sha256 is 64 lowercase hex characters (the guard), so the path is plain; the prefix rule still applies.
+    const url = serviceUrl(baseUrl, '/world/blobs/', `${r.sha256.slice(0, 2)}/${r.sha256}`);
+    if (url === undefined) return refuse('missing', `${r.sha256}: not a blob path`);
     let res: Response;
     try {
       res = await fetch(url, r.range ? { headers: { range: `bytes=${r.range.offset}-${r.range.offset + r.range.bytes - 1}` } } : {});
@@ -124,30 +142,40 @@ export function serveChunks(frame: Window, baseUrl: string): ServiceCounters {
     const got = await sha256Hex(buf);
     if (got !== r.sha256) return refuse('hash', `${r.sha256}: the blob hashes to ${got}`);
     return { reply: { kind: 'pof.chunk-reply', id: r.id, ok: true, bytes: buf } satisfies ChunkReply, transfer: [buf], bytes: buf.byteLength };
-  });
+  }, (r, detail) => ({ kind: 'pof.chunk-reply', id: r.id, ok: false, reason: 'missing', detail: `${r.sha256}: ${detail}` }) satisfies ChunkReply);
   return c;
 }
 
-/** The document paths the world names: `world.json`, its catalog, and the catalog's shards; read once, on first use. */
+/**
+ * The document paths the world names: `world.json`, its catalog, and the catalog's shards; read on first use and kept
+ * once both reads succeeded. A failed read of `world.json` or the catalog is not kept, so the next request reads again.
+ */
 function documentPaths(baseUrl: string): () => Promise<ReadonlySet<string>> {
   let paths: Promise<ReadonlySet<string>> | undefined;
   const read = async (path: string): Promise<unknown> => {
-    const res = await fetch(new URL(`world/${path}`, baseUrl));
+    const url = serviceUrl(baseUrl, '/world/', path);
+    if (url === undefined) return undefined;
+    const res = await fetch(url);
     return res.ok ? res.json() : undefined;
   };
   return () => (paths ??= (async () => {
     const out = new Set(['world.json']);
+    let complete = false;
     try {
       const world = await read('world.json');
       const catalogPath = isRecord(world) && isRecord(world.catalog) && isPlainPath(world.catalog.path) ? world.catalog.path : undefined;
-      if (catalogPath === undefined) return out;
-      out.add(catalogPath);
-      const catalog = await read(catalogPath);
-      const shards = isRecord(catalog) && Array.isArray(catalog.shards) ? catalog.shards : [];
-      for (const s of shards) if (isRecord(s) && isPlainPath(s.path)) out.add(s.path);
+      if (catalogPath !== undefined) {
+        out.add(catalogPath);
+        const catalog = await read(catalogPath);
+        if (isRecord(catalog) && Array.isArray(catalog.shards)) {
+          for (const s of catalog.shards) if (isRecord(s) && isPlainPath(s.path)) out.add(s.path);
+          complete = true;
+        }
+      }
     } catch {
-      // A world that cannot be read names nothing more; requests for its documents are refused as missing.
+      // A world that cannot be read names nothing more for now; requests for its documents are refused as missing.
     }
+    if (!complete) paths = undefined;
     return out;
   })());
 }
@@ -159,9 +187,11 @@ export function serveDocs(frame: Window, baseUrl: string): ServiceCounters {
   listen<DocRequest>(frame, 'pof.doc-request', isDocRequest, c, async (r) => {
     const refuse = (reason: 'missing' | 'hash', detail: string) => ({ reply: { kind: 'pof.doc-reply', id: r.id, ok: false, reason, detail } satisfies DocReply });
     if (!(await allowed()).has(r.path)) return refuse('missing', `${r.path}: not a document of this world`);
+    const url = serviceUrl(baseUrl, '/world/', r.path);
+    if (url === undefined) return refuse('missing', `${r.path}: not a plain relative path`);
     let buf: ArrayBuffer;
     try {
-      const res = await fetch(new URL(`world/${r.path}`, baseUrl));
+      const res = await fetch(url);
       if (!res.ok) return refuse('missing', `${r.path}: the server answered ${res.status}`);
       buf = await res.arrayBuffer();
     } catch (e) {
@@ -172,7 +202,7 @@ export function serveDocs(frame: Window, baseUrl: string): ServiceCounters {
       if (got !== r.sha256) return refuse('hash', `${r.path} hashes to ${got}, not ${r.sha256}`);
     }
     return { reply: { kind: 'pof.doc-reply', id: r.id, ok: true, text: new TextDecoder().decode(buf) } satisfies DocReply, bytes: buf.byteLength };
-  });
+  }, (r, detail) => ({ kind: 'pof.doc-reply', id: r.id, ok: false, reason: 'missing', detail: `${r.path}: ${detail}` }) satisfies DocReply);
   return c;
 }
 
@@ -181,16 +211,17 @@ export function serveRefs(frame: Window, baseUrl: string): ServiceCounters {
   const c = counters();
   listen<RefRequest>(frame, 'pof.ref-request', isRefRequest, c, async (r) => {
     const refuse = (detail: string) => ({ reply: { kind: 'pof.ref-reply', id: r.id, ok: false, reason: 'missing', detail } satisfies RefReply });
-    if (!isPlainPath(r.path)) return refuse(`${r.path}: not a plain relative path`);
+    const url = serviceUrl(baseUrl, '/world/.refs/', r.path);
+    if (url === undefined) return refuse(`${r.path}: not a plain relative path under .refs/`);
     try {
-      const res = await fetch(new URL(`world/.refs/${r.path}`, baseUrl));
+      const res = await fetch(url);
       if (!res.ok) return refuse(`${r.path}: the server answered ${res.status}`);
       const buf = await res.arrayBuffer();
       return { reply: { kind: 'pof.ref-reply', id: r.id, ok: true, bytes: buf } satisfies RefReply, transfer: [buf], bytes: buf.byteLength };
     } catch (e) {
       return refuse(`${r.path}: ${message(e)}`);
     }
-  });
+  }, (r, detail) => ({ kind: 'pof.ref-reply', id: r.id, ok: false, reason: 'missing', detail: `${r.path}: ${detail}` }) satisfies RefReply);
   return c;
 }
 

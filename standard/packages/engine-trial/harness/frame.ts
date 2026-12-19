@@ -12,6 +12,8 @@
  * decoded by the decode worker for the first of the executor's targets (`worldClient.ts`); post one result;
  * destroy(). Any failed check or step fails the cell; a step not run (`notRun`) does not. A decode worker that does
  * not start fails the cell with `conformance: unsupported: decode worker: <why>` (no silent in-process fallback).
+ * An executor that would compare no texel colour (`no-textures`, or `boundary-v1-drawing`, whose texture steps are not
+ * run) starts no worker and gets zero-filled texels (`defaultTextures`), as before.
  *
  * Test hooks (for the harness's own tests, never used by a real run):
  *  - `hang=1`          use an executor whose `init` never settles, whatever `executor` says (the timeout path);
@@ -26,7 +28,7 @@ import type {
   Executor, ExecutorId, ExecutorInfo, ExecutorStats, FrameRequest, GraphicsApi, ProbeFailure, ProbeSample,
 } from '@pof-std/engine-render3d';
 import type { CellStatus, Presentation } from '../src/report.ts';
-import { runConformance, type ConformanceStep } from './conformance.ts';
+import { defaultTextures, runConformance, type ConformanceStep } from './conformance.ts';
 import { runEnv } from './env.ts';
 import { EXECUTORS, NotBuiltError } from './registry.ts';
 import { fixtureTextures, startDecodeWorker } from './worldClient.ts';
@@ -198,21 +200,24 @@ async function probe(q: URLSearchParams, t0: number): Promise<TrialFrameResult> 
 
     step = 'conformance';
     let conformance: ConformanceStep[] | undefined;
-    const decoder = await startDecodeWorker();
-    if (typeof decoder === 'string') problems.push(`conformance: unsupported: decode worker: ${decoder}`);
+    // A new canvas for every init of the sequence: a context lost on purpose (the forced-loss step) stays lost on its canvas.
+    const conformanceInit = () => ({
+      canvas: canvasOf(CONFORMANCE_SIZE, CONFORMANCE_SIZE), api: api as GraphicsApi, width: CONFORMANCE_SIZE, height: CONFORMANCE_SIZE,
+    });
+    const comparesTexels = !info.features.includes('no-textures') && !info.features.includes('boundary-v1-drawing');
+    const decoder = comparesTexels ? await startDecodeWorker() : undefined;
+    if (decoder === undefined) conformance = await runConformance(factory, conformanceInit, defaultTextures);
+    else if (typeof decoder === 'string') problems.push(`conformance: unsupported: decode worker: ${decoder}`);
     else {
       try {
         const textures = await fixtureTextures(decoder.service, TEXTURE_TARGETS.find((t) => info.textureTargets.includes(t)) ?? 'rgba8');
-        // A new canvas for every init of the sequence: a context lost on purpose (the forced-loss step) stays lost on its canvas.
-        conformance = await runConformance(factory, () => ({
-          canvas: canvasOf(CONFORMANCE_SIZE, CONFORMANCE_SIZE), api: api as GraphicsApi, width: CONFORMANCE_SIZE, height: CONFORMANCE_SIZE,
-        }), () => textures);
+        conformance = await runConformance(factory, conformanceInit, () => textures);
       } finally {
         decoder.close();
       }
-      const broken = conformance.filter((c) => !c.ok);
-      if (broken.length > 0) problems.push(`conformance: ${broken.map((c) => `${c.name}: ${c.detail}`).join('; ')}`);
     }
+    const broken = (conformance ?? []).filter((c) => !c.ok);
+    if (broken.length > 0) problems.push(`conformance: ${broken.map((c) => `${c.name}: ${c.detail}`).join('; ')}`);
 
     const failures = [...first, ...second];
     if (failures.length > 0) {

@@ -149,9 +149,10 @@ replacement one byte short is `failed`: both unchanged), `viewport-differs` (a 4
 `maxTextureSize + 1` is refused with `viewport` by `render` and `capture`), `forced-loss`
 (after `forceLoss` every loss rule holds; destroy, init and replay draw again). For an executor with
 `boundary-v1-drawing` every boundary-2 step but `busy` and `forced-loss` is recorded as not run,
-which the report prints as not run and the phase check does not count against it. The scene's texels are
-the six fixtures' real bytes, decoded by the decode worker for the executor's first texture target; when they
-are zero-filled, or the executor reports `no-textures` (the CPU reference), the four texture steps skip only
+which the report prints as not run and the phase check does not count against it. For an executor that compares
+texel colours (neither `no-textures` nor `boundary-v1-drawing`) the scene's texels are the six fixtures' real bytes,
+decoded by the decode worker for its first texture target; otherwise no worker starts and they are zero-filled.
+When they are zero-filled, or the executor reports `no-textures` (the CPU reference), the four texture steps skip only
 the colours that come from texels (each sample says whether it does) and say so; ids, flat colours and
 255, 0, 255 are always checked. The phase check
 encodes which cells the spec requires: a browser that fails to launch is a failure, and `unsupported`
@@ -166,13 +167,19 @@ targets each API offers the frame independent of any executor (`textureTargets`:
 the same `sandbox allow-scripts` CSP; the host frames it when its query has `mode`). The frame has an opaque
 origin and no storage, and the server sends `/world/*` (the world's `world.json`, catalog, `shards/*.json`,
 `blobs/**` and `.refs/**`, nothing else, never outside its directory; `Range` on blobs answers 206 with
-exactly the range or 416) without a CORS header, so only the same-origin host page can read the world. The
+exactly the range or 416; which of the five kinds a path is, is decided on the resolved file) without a CORS
+header, so only the same-origin host page can read the world. Any other route (a root path, `/@fs/`, `/@id/`)
+whose file resolves under the served world or the committed mini world fixture answers 403, so the frame cannot
+read the world around the host through vite. The
 host page (`harness/chunkHost.ts`) answers three services, each only for messages from the frame's window
 with origin `null`, counting requests, bytes, refusals and ignored messages on `window.__trial.services`:
 chunks (one HTTP request per `ChunkRequest`, a `Range` header for a texture's level suffix, the sha256 of the
 whole blob or of each level checked with `crypto.subtle`, the buffer transferred; refusals `missing`, `hash`,
 `range`), documents (`pof.doc-request` for `world.json`, the catalog the world names and the shards the catalog
-names, the sha256 checked when given) and references (`pof.ref-request` for a file under `.refs/`). The frame's
+names, the sha256 checked when given) and references (`pof.ref-request` for a file under `.refs/`). One path rule
+holds for all three: a path with `%`, a backslash, a NUL or a `.`/`..`/empty segment is refused, and after URL
+normalisation its pathname must still start with the service's own prefix. A request whose body fails mid-read is
+answered `missing` with the reason. The frame's
 clients (`harness/worldClient.ts`) reject a request not answered in 30 s with `missing: timeout`, so the wall
 clock lives in the harness, not the runtime. The decode worker starts from a Blob the frame makes: a module
 worker from such a Blob does not start in Chromium, so the Blob is a classic bootstrap that loads the
@@ -183,10 +190,13 @@ selects that for diagnosis). `openWorld(q)` (`harness/world.ts`) builds the exec
 the 320 x 180 capture size, the texture target (`target=auto`: the first of `TARGET_ORDER` the executor
 lists), the runtime with `LEVELS_V1`, an 800 MiB ledger with 64 MiB headroom and the executor's retention.
 `mode=views` settles one pose (or `view=spawn`, 1.7 m above the spawn cell's sim heightfield) and posts the
-capture's ids and depth with `verifyCoverage` of the culled frame; `mode=late` runs the late-arrival script
-with the same per-tick invariants as the Node test, on a 96 x 54 capture of each tick (on the mini world its radii default to 0, 0, 0, since
-the 2 x 2 grid lies inside every radius of `LEVELS_V1` and two steps would hold nothing; its one shard
-skips step 3 with a note); `mode=conformance` runs the conformance sequence on real texels; `route` and
+capture's ids and depth with `verifyCoverage` of the culled frame. Coverage, in every mode, is checked against
+the shards within `coarseRadiusShards` of the camera's shard, loaded through the document service by a loader of
+its own, never the runtime's, so what the runtime chose to load cannot shrink what is required; a shard that
+cannot be loaded fails the run, naming it. `mode=late` runs the late-arrival script with the same per-tick
+invariants as the Node test, on a 96 x 54 capture of each tick, and also fails when its `refused-batch` step
+refused nothing; the policy is `LEVELS_V1` unless `radii=d,c,k` is given (the mini world's 2 x 2 grid lies inside
+every radius of `LEVELS_V1`, so its tests pass `radii=0,0,0`; its one shard skips step 3 with a note); `mode=conformance` runs the conformance sequence on real texels; `route` and
 `timed` come with Task 15. The frame posts one `TrialWorldResult`, kept on `window.__trial.world`.
 `test/worldHarness.test.ts` proves it in headless Chromium on the mini world: the views capture's ids equal
 a Node run of the same runtime and pose.

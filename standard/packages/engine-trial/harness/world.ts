@@ -9,9 +9,9 @@
  *  - `world=mini|trial`: which world the test or tool started the server on (the server serves one); echoed;
  *  - `target=<TextureTarget>|auto` (default auto: the first of `TARGET_ORDER` the executor lists; a target it does
  *    not list is a `fail` naming it);
- *  - `radii=<detail>,<cell>,<coarse>`: the three radii of the level policy (default those of `LEVELS_V1`). In
- *    `mode=late` on `world=mini` they default to 0,0,0: the mini world's 2x2 cells lie wholly inside every radius of
- *    `LEVELS_V1`, so its late-detail and there-and-back steps would have nothing to hold;
+ *  - `radii=<detail>,<cell>,<coarse>`: the three radii of the level policy (default those of `LEVELS_V1`, in every
+ *    mode and world). The mini world's 2x2 cells lie wholly inside every radius of `LEVELS_V1`, so `mode=late` there
+ *    needs `radii=0,0,0` for its late-detail and there-and-back steps to hold anything; the result names the policy;
  *  - `views`: a pose (`x`, `y`, `z`, `yaw`, `pitch`) or `view=spawn` (the world's spawn at eye height 1.7 m above the
  *    spawn cell's sim heightfield, pitch 0);
  *  - `decode=inprocess`: decode in the frame's own thread instead of the worker (diagnosis only);
@@ -29,7 +29,7 @@ import {
   stepsThatHeldNothing, type CameraPose, type ChunkSource, type DecodeService, type FailingExecutor, type LateStepResult, type MemoryLedger,
   type Retention, type RuntimeOptions, type RuntimeStats, type ScriptedChunks, type WorldRuntime,
 } from '@pof-std/engine-stream';
-import { LEVELS_V1, cellAt, decodePhf1, groundHeightAt, type LevelPolicy } from '@pof-std/engine-world';
+import { LEVELS_V1, cellAt, decodePhf1, groundHeightAt, shardCounts, type LevelPolicy } from '@pof-std/engine-world';
 import { verifyCoverage, type CoverageProblem } from '../src/coverage.ts';
 import type { CellStatus } from '../src/report.ts';
 import { runConformance, type ConformanceStep } from './conformance.ts';
@@ -69,6 +69,10 @@ export interface LateResult {
   problems: string[];
   heldNothing: string[];
   ticks: number;
+  /** `runtime.stats().failures` at the end of the run, before the release. */
+  failures: RuntimeStats['failures'];
+  /** Resource batches refused during the `refused-batch` step (the run fails when it is 0). */
+  refusedInStep: number;
 }
 
 /** The world frame's one message to its parent. Task 15 adds its own mode results beside these. */
@@ -103,10 +107,19 @@ export interface OpenedWorld {
   catalog: Catalog;
   policy: LevelPolicy;
   decode: 'worker' | 'inprocess';
-  /** Loads a shard through the host (cached). */
+  /** The host's document service. */
+  docs: DocClient;
+  /** Loads a shard through the host (cached): the runtime's own loader. */
   shard(sx: number, sz: number): Promise<CatalogShard>;
-  /** The shards loaded so far. */
-  shards(): CatalogShard[];
+  /**
+   * The shards the coverage verifier needs around `cell`: every catalog shard whose Chebyshev shard distance from the
+   * cell's shard is at most the policy's `coarseRadiusShards` (clipped to the grid), loaded through the document
+   * service by a loader of its own, never the runtime's, so what the runtime chose to load cannot shrink what is
+   * required. A shard that cannot be loaded rejects, naming it: a failure of the run, not a smaller requirement.
+   */
+  coverageShards(cell: { x: number; z: number }): Promise<CatalogShard[]>;
+  /** Every catalog shard, through the same independent loader. */
+  allShards(): Promise<CatalogShard[]>;
   close(): Promise<string[]>;
 }
 
@@ -252,7 +265,6 @@ export async function openWorld(q: URLSearchParams, hooks: OpenHooks = {}): Prom
     const world = parsed('world.json', parseWorld(JSON.parse(await docs.get('world.json'))));
     const catalog = parsed(world.catalog.path, parseCatalog(JSON.parse(await docs.get(world.catalog.path, world.catalog.sha256))));
     const loaded = new Map<string, Promise<CatalogShard>>();
-    const done: CatalogShard[] = [];
     const shard = (sx: number, sz: number): Promise<CatalogShard> => {
       const key = `${sx},${sz}`;
       let p = loaded.get(key);
@@ -260,11 +272,7 @@ export async function openWorld(q: URLSearchParams, hooks: OpenHooks = {}): Prom
         const entry = catalog.shards.find((s) => s.x === sx && s.z === sz);
         p = entry === undefined
           ? Promise.reject(new Error(`missing: the catalog names no shard (${sx}, ${sz})`))
-          : docs.get(entry.path, entry.sha256).then((text) => {
-            const s = parsed(entry.path, parseCatalogShard(JSON.parse(text)));
-            done.push(s);
-            return s;
-          });
+          : docs.get(entry.path, entry.sha256).then((text) => parsed(entry.path, parseCatalogShard(JSON.parse(text))));
         loaded.set(key, p);
         // A failed load is tried again on the runtime's next ask.
         p.catch(() => loaded.delete(key));
@@ -278,10 +286,40 @@ export async function openWorld(q: URLSearchParams, hooks: OpenHooks = {}): Prom
       world, catalog, shards: { load: shard }, chunks, decode: decode.service, executor, target, policy, ledger, retention: retentionFor(info),
       ...(hooks.wait === undefined ? {} : { wait: hooks.wait }),
     });
+    // The coverage verifier's own shard loader: separate requests, a separate cache, failures not kept.
+    const verifierCache = new Map<string, Promise<CatalogShard>>();
+    const verifierShard = (entry: Catalog['shards'][number]): Promise<CatalogShard> => {
+      const key = `${entry.x},${entry.z}`;
+      let p = verifierCache.get(key);
+      if (p === undefined) {
+        p = docs.get(entry.path, entry.sha256)
+          .then((text) => parsed(entry.path, parseCatalogShard(JSON.parse(text))))
+          .catch((e: unknown) => {
+            verifierCache.delete(key);
+            throw new Error(`coverage: shard (${entry.x}, ${entry.z}) (${entry.path}) could not be loaded: ${message(e)}`);
+          });
+        verifierCache.set(key, p);
+      }
+      return p;
+    };
+    const counts = shardCounts(world.grid);
+    const coverageShards = (cell: { x: number; z: number }): Promise<CatalogShard[]> => {
+      const cx = Math.floor(cell.x / world.grid.shardCells);
+      const cz = Math.floor(cell.z / world.grid.shardCells);
+      const r = policy.coarseRadiusShards;
+      const wanted: Promise<CatalogShard>[] = [];
+      for (let sz = Math.max(0, cz - r); sz <= Math.min(counts.z - 1, cz + r); sz++) {
+        for (let sx = Math.max(0, cx - r); sx <= Math.min(counts.x - 1, cx + r); sx++) {
+          const entry = catalog.shards.find((e) => e.x === sx && e.z === sz);
+          wanted.push(entry === undefined ? Promise.reject(new Error(`coverage: the catalog names no shard (${sx}, ${sz})`)) : verifierShard(entry));
+        }
+      }
+      return Promise.all(wanted);
+    };
     const ex = executor;
     return {
-      runtime, executor: ex, info, target, chunks, ledger, world, catalog, policy, decode: decode.kind, shard,
-      shards: () => [...done],
+      runtime, executor: ex, info, target, chunks, ledger, world, catalog, policy, decode: decode.kind, docs, shard, coverageShards,
+      allShards: () => Promise.all(catalog.shards.map(verifierShard)),
       async close() {
         const problems: string[] = [];
         try {
@@ -336,11 +374,13 @@ const radiiOf = (p: LevelPolicy) => ({ detailCells: p.detailRadiusCells, cellSha
 const policyRecord = (p: LevelPolicy): NonNullable<TrialWorldResult['policy']> =>
   ({ id: p.id, detailRadiusCells: p.detailRadiusCells, cellRadiusShards: p.cellRadiusShards, coarseRadiusShards: p.coarseRadiusShards });
 
-/** Coverage of a frame and the capture's own account of it. */
-function coverageOf(w: OpenedWorld, frame: ReturnType<WorldRuntime['frame']>, culled: boolean): CoverageProblem[] {
+/** Coverage of a frame and the capture's own account of it, over the shards `coverageShards` loads for the trace's camera cell. */
+async function coverageOf(w: OpenedWorld, frame: ReturnType<WorldRuntime['frame']>, culled: boolean): Promise<CoverageProblem[]> {
   const s = w.executor.stats();
+  const trace = w.runtime.trace();
+  const shards = await w.coverageShards(trace.cameraCell);
   return verifyCoverage({
-    world: w.world, catalog: w.catalog, shards: w.shards(), radii: radiiOf(w.policy), trace: w.runtime.trace(), frame, culled,
+    world: w.world, catalog: w.catalog, shards, radii: radiiOf(w.policy), trace, frame, culled,
     stats: { instances: s.instances, skippedInstances: s.skippedInstances, ignoredHandles: s.ignoredHandles },
   });
 }
@@ -357,7 +397,7 @@ async function views(q: URLSearchParams): Promise<Run> {
     await w.runtime.settle();
     const frame = w.runtime.frame(WORLD_VIEW, { cull: true });
     capture = await w.executor.capture(frame);
-    const coverage = coverageOf(w, frame, true);
+    const coverage = await coverageOf(w, frame, true);
     const lifecycle = lifecycleProblems(w.runtime, w.ledger, LEDGER_CEILING_BYTES);
     const stats = w.runtime.stats();
     const closing = await w.close();
@@ -387,16 +427,17 @@ async function late(q: URLSearchParams): Promise<Run> {
       await scripted!.step();
       await Promise.race([...inFlight, timer(50)]);
     },
-    policy: policyFor(q, q.get('world') === 'mini' ? [0, 0, 0] : undefined),
   });
   const base = { info: w.info, target: w.target, decode: w.decode, policy: policyRecord(w.policy) };
   try {
-    const shards = await Promise.all(w.catalog.shards.map((s) => w.shard(s.x, s.z)));
+    const shards = await w.allShards();
     const start = cellAt(w.world.grid, w.world.spawn.x, w.world.spawn.z);
     if (start === undefined) throw new Error('late: the spawn lies outside the grid');
     const steps = lateArrivalSteps({ world: w.world, catalog: w.catalog, shards, policy: w.policy, start });
     const problems: string[] = [];
     let ticks = 0;
+    /** `failures.batch` at the end of each step, to see that the refused-batch step really refused one. */
+    const batchAtEnd = new Map<string, number>();
     const results = await runLateArrival(steps, {
       world: w.world, runtime: w.runtime, scripted: scripted!, executor: failing!,
       async onTick(step, r, o) {
@@ -406,13 +447,19 @@ async function late(q: URLSearchParams): Promise<Run> {
         const frame = w.runtime.frame(LATE_VIEW, { cull: false });
         await w.executor.capture(frame);
         const s = w.executor.stats();
-        const cover = coverageOf(w, frame, false).map((p) => `${p.rule}: ${p.detail}`);
+        const cover = (await coverageOf(w, frame, false)).map((p) => `${p.rule}: ${p.detail}`);
         if (s.skippedInstances !== 0) cover.push(`the capture skipped ${s.skippedInstances} instances`);
         if (s.ignoredHandles !== 0) cover.push(`the capture ignored ${s.ignoredHandles} handles`);
         const now = [...(o.cold ? [] : cover), ...lifecycleProblems(w.runtime, w.ledger, LEDGER_CEILING_BYTES)];
         problems.push(...now.map((p) => `${step}, tick ${r.tick}: ${p}`));
       },
+      onSettled(step) {
+        batchAtEnd.set(step, w.runtime.stats().failures.batch);
+      },
     });
+    const failures = w.runtime.stats().failures;
+    const at = steps.findIndex((x) => x.name === 'refused-batch');
+    const refusedInStep = at < 0 ? 0 : (batchAtEnd.get('refused-batch') ?? 0) - (at === 0 ? 0 : batchAtEnd.get(steps[at - 1].name) ?? 0);
     const heldNothing = stepsThatHeldNothing(results);
     const closing = await w.close();
     const why = [...problems.slice(0, 20), ...closing];
@@ -420,7 +467,10 @@ async function late(q: URLSearchParams): Promise<Run> {
     const first = results[0];
     if (first !== undefined && !(first.coldTicks < first.ticks)) why.push(`step 1 was cold for all of its ${first.ticks} ticks`);
     if (heldNothing.length > 0) why.push(`steps that held nothing: ${heldNothing.join(', ')}`);
-    return { result: { ...base, status: why.length === 0 ? 'pass' : 'fail', detail: why.join('; '), late: { steps: results, problems, heldNothing, ticks } } };
+    if (refusedInStep === 0) why.push('the refused-batch step ended with failures.batch unchanged: nothing was refused');
+    return {
+      result: { ...base, status: why.length === 0 ? 'pass' : 'fail', detail: why.join('; '), late: { steps: results, problems, heldNothing, ticks, failures, refusedInStep } },
+    };
   } catch (e) {
     await w.close();
     throw e;
@@ -474,8 +524,13 @@ const t0 = performance.now();
 const query = new URLSearchParams(location.search);
 void run(query).then(({ result, transfer }) => {
   const world = query.get('world');
-  const out: TrialWorldResult = {
-    kind: WORLD_RESULT_KIND, mode: query.get('mode') ?? '', origin: self.origin, ...(world === null ? {} : { world }), ...result, ms: performance.now() - t0,
-  };
-  parent.postMessage(out, '*', transfer ?? []);
+  const head = { kind: WORLD_RESULT_KIND, mode: query.get('mode') ?? '', origin: self.origin, ...(world === null ? {} : { world }) } as const;
+  const out: TrialWorldResult = { ...head, ...result, ms: performance.now() - t0 };
+  try {
+    parent.postMessage(out, '*', transfer ?? []);
+  } catch (e) {
+    // A result that cannot be posted (it would not clone, a buffer already detached) still reaches the host, as a fail.
+    const failed: TrialWorldResult = { ...head, status: 'fail', detail: `post: the result could not be posted: ${message(e)}`, ms: performance.now() - t0 };
+    parent.postMessage(failed, '*');
+  }
 });

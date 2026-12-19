@@ -17,6 +17,7 @@ import { createCpuExecutor } from '@pof-std/engine-exec-cpu';
 import { createDecodeService, createMemoryLedger, createTextureCodec, createWorldRuntime, memoryChunks, shardLoader, type CameraPose } from '@pof-std/engine-stream';
 import { LEVELS_V1, cellAt, decodePhf1, groundHeightAt } from '@pof-std/engine-world';
 import { GAME_FRAME_SANDBOX } from '@pof-std/engine-host';
+import { serviceUrl } from '../harness/chunkHost.ts';
 import type { TrialHostState } from '../harness/host.ts';
 import { SWIFTSHADER_ARGS } from '../src/matrix.ts';
 import { startTrialServer, type TrialServer } from '../src/server.ts';
@@ -29,6 +30,8 @@ const TAMPERED = `ab${'0'.repeat(62)}`;
 const DROPPED = 'cd'.repeat(32);
 const REF = new Uint8Array([1, 2, 3, 250, 251, 252]);
 const RESULT_MS = 120_000;
+/** The committed fixture's file `rel` by vite's absolute-path route, as the frame could name it. */
+const fsUrl = (rel: string): string => `/@fs/${MINI.replace(/\\/g, '/').replace(/^\//, '')}${rel}`;
 
 function ok<T>(r: { ok: true; value: T } | { ok: false; issues: unknown }): T {
   if (!r.ok) throw new Error(JSON.stringify(r.issues));
@@ -116,10 +119,10 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
   }, 60_000);
 
   /** Opens the host page on `query` and waits for the frame's one world result. */
-  async function open(query: string, before?: (p: Page) => Promise<void>): Promise<{ page: Page; frame: Frame; state: TrialHostState }> {
+  async function open(query: string, before?: (p: Page) => Promise<void>, on: TrialServer = server): Promise<{ page: Page; frame: Frame; state: TrialHostState }> {
     const page = await browser.newPage();
     await before?.(page);
-    await page.goto(`${server.url}host.html?${query}`);
+    await page.goto(`${on.url}host.html?${query}`);
     await page.waitForFunction(() => window.__trial?.world !== undefined, null, { timeout: RESULT_MS });
     const frame = page.frames().find((f) => f.url().includes('/world.html'));
     if (!frame) throw new Error('no world frame');
@@ -153,8 +156,30 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
     const outside = await rawGet(server.url, `/world/blobs/${tex.sha256.slice(0, 2)}/${tex.sha256}`, { range: `bytes=${whole.length}-${whole.length + 9}` });
     expect(outside.status).toBe(416);
 
-    for (const path of ['/world/..%2f..%2fpackage.json', '/world/blobs/..%2f..%2f..%2fpackage.json', '/world/shards/..%2fworld.json', '/world/provenance.json', '/world/blobs/00/missing']) {
+    for (const path of [
+      '/world/..%2f..%2fpackage.json', '/world/blobs/..%2f..%2f..%2fpackage.json', '/world/provenance.json',
+      '/world/blobs/00/missing', '/world/blobs/..%2fprovenance.json', '/world/.refs/..%2fprovenance.json', '/world/.refs/..%2f..%2fpackage.json',
+    ]) {
       expect([path, (await rawGet(server.url, path)).status]).toEqual([path, 404]);
+    }
+    // The pattern is decided by the resolved file: an escaped separator that lands on world.json serves world.json
+    // (to the host only, like /world/world.json), never a file outside the five patterns.
+    const landed = await rawGet(server.url, '/world/shards/..%2fworld.json');
+    expect([landed.status, landed.headers['access-control-allow-origin']]).toEqual([200, undefined]);
+    expect(landed.body.equals(w.body)).toBe(true);
+    // The committed fixture is unreadable by any other route, even while a copy of it is the world being served.
+    for (const rel of ['world.json', 'catalog.json', `blobs/${tex.sha256.slice(0, 2)}/${tex.sha256}`]) {
+      const r = await rawGet(server.url, fsUrl(rel), { origin: 'null' });
+      expect([rel, r.status, r.headers['access-control-allow-origin']]).toEqual([rel, 403, undefined]);
+    }
+  });
+
+  it('every service path is plain and stays under its own prefix after URL normalisation', () => {
+    const base = 'http://127.0.0.1:1/';
+    expect(serviceUrl(base, '/world/.refs/', 'probe/ref.bin')?.pathname).toBe('/world/.refs/probe/ref.bin');
+    expect(serviceUrl(base, '/world/', 'shards/0_0.json')?.pathname).toBe('/world/shards/0_0.json');
+    for (const rel of ['%2e%2e/world.json', '.%2e/world.json', '%2E%2E/%2E%2E/package.json', '..%2fworld.json', '../world.json', 'a/../../x', 'a\\b', 'a\0b', '', '/abs', 'a//b']) {
+      expect([rel, serviceUrl(base, '/world/.refs/', rel)]).toEqual([rel, undefined]);
     }
   });
 
@@ -200,6 +225,9 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
           neverAnswered: await ignoring,
           ref: await bytes(f.refs.get('probe/ref.bin')),
           refOutside: await settle(f.refs.get('../world.json')),
+          refEscaped: await settle(f.refs.get('%2e%2e/world.json')),
+          refSlash: await settle(f.refs.get('..%2fworld.json')),
+          docEscaped: await settle(f.docs.get('%2e%2e/world.json')),
           directRead: await fetch('/world/world.json').then((x) => `read ${x.type} ${x.status}`, () => 'rejected'),
         };
       }, [field.sha256, tex.sha256, TAMPERED, DROPPED, range, badRange] as const);
@@ -216,6 +244,9 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       expect(answers.neverAnswered).toMatch(/^rejected: missing: timeout/);
       expect(answers.ref).toEqual(Array.from(REF));
       expect(answers.refOutside).toMatch(/^rejected: missing: /);
+      expect(answers.refEscaped).toMatch(/^rejected: missing: .*not a plain relative path/);
+      expect(answers.refSlash).toMatch(/^rejected: missing: .*not a plain relative path/);
+      expect(answers.docEscaped).toMatch(/^rejected: missing: /);
       // The frame cannot read the world itself (no CORS header for an opaque origin); the host page can.
       expect(answers.directRead).toBe('rejected');
       expect(await page.evaluate(() => fetch('/world/world.json').then((r) => r.status))).toBe(200);
@@ -236,16 +267,10 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       // whole, ranged, tampered, bad level, missing (the dropped one never reached the host)
       expect(services.chunks).toMatchObject({ requests: 5, refused: 3 });
       expect(services.chunks.bytes).toBe(mini.blobs.get(field.sha256)!.length + (end - offset));
-      expect(services.docs).toMatchObject({ requests: 3, refused: 2 });
-      expect(services.refs).toMatchObject({ requests: 2, refused: 1 });
-    } finally {
-      await page.close();
-    }
-  }, RESULT_MS);
+      expect(services.docs).toMatchObject({ requests: 4, refused: 3 });
+      expect(services.refs).toMatchObject({ requests: 4, refused: 3 });
 
-  it('the decode worker starts in the opaque frame and answers what the in-process service answers', async () => {
-    const { page, frame } = await open('mode=services&world=mini&executor=cpu');
-    try {
+      // The decode worker, on the same page.
       const r = await frame.evaluate(async () => {
         const f = window.__worldFrame!;
         const proofs = {
@@ -296,7 +321,7 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
   }, RESULT_MS);
 
   it('mode=late on the mini world passes every invariant with the decode worker; step 3 is skipped with its note', async () => {
-    const { page, state } = await open('mode=late&world=mini&executor=cpu');
+    const { page, state } = await open('mode=late&world=mini&executor=cpu&radii=0,0,0');
     try {
       const r = state.world!;
       expect(r.detail).toBe('');
@@ -306,6 +331,9 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       expect(r.late!.steps.map((s) => s.name)).toEqual(['settle-at-start', 'late-detail', 'shard-border', 'there-and-back', 'refused-batch', 'teleport']);
       expect(r.late!.steps[2].note).toBe('skipped: the grid has one shard');
       expect(r.late!.steps[0].coldTicks).toBeLessThan(r.late!.steps[0].ticks);
+      expect(r.policy).toMatchObject({ detailRadiusCells: 0, cellRadiusShards: 0, coarseRadiusShards: 0 });
+      expect(r.late!.refusedInStep).toBeGreaterThan(0);
+      expect(r.late!.failures.batch).toBeGreaterThanOrEqual(r.late!.refusedInStep);
     } finally {
       await page.close();
     }
@@ -331,6 +359,38 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       expect(got.ids).toEqual(Array.from(want));
     } finally {
       await page.close();
+    }
+  }, RESULT_MS);
+
+  it('the committed fixture served in place: the frame cannot read it through vite, and a coverage shard that cannot load fails views', async () => {
+    const inPlace = await startTrialServer({ worldDir: MINI });
+    const shardPath = mini.catalog.shards[0].path;
+    const tex = mini.catalog.resources.find((r) => r.kind === 'texture')!;
+    try {
+      const { page, frame, state } = await open('mode=views&world=mini&executor=cpu&view=spawn&chunkTimeoutMs=800', async (p) => {
+        await p.addInitScript((path: string) => {
+          // The runtime's own load of the shard goes through; the coverage loader's later request for it is dropped.
+          let seen = 0;
+          window.addEventListener('message', (e: MessageEvent) => {
+            const d = e.data as { kind?: string; path?: string } | null;
+            if (d?.kind === 'pof.doc-request' && d.path === path && ++seen > 1) e.stopImmediatePropagation();
+          });
+        }, shardPath);
+      }, inPlace);
+      try {
+        expect(state.world).toMatchObject({ mode: 'views', status: 'fail' });
+        expect(state.world!.detail).toContain(`coverage: shard (0, 0) (${shardPath}) could not be loaded: missing: timeout`);
+        const reads = await frame.evaluate(async (urls: string[]) =>
+          Promise.all(urls.map((u) => fetch(u).then((r) => `read ${r.status}`, () => 'rejected'))), [fsUrl('world.json'), fsUrl('catalog.json'), fsUrl(`blobs/${tex.sha256.slice(0, 2)}/${tex.sha256}`)]);
+        expect(reads).toEqual(['rejected', 'rejected', 'rejected']);
+        const host = await page.evaluate(async (blob: string) =>
+          Promise.all(['/world/world.json', '/world/catalog.json', blob].map((u) => fetch(u).then((r) => r.status))), `/world/blobs/${tex.sha256.slice(0, 2)}/${tex.sha256}`);
+        expect(host).toEqual([200, 200, 200]);
+      } finally {
+        await page.close();
+      }
+    } finally {
+      await inPlace.close();
     }
   }, RESULT_MS);
 });
