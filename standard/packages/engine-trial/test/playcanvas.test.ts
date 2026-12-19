@@ -19,7 +19,7 @@ const AFTER_DESTROY = { instances: 103, triangles: 206, skippedInstances: 0, app
 /** The named byte entries, the same scope as every executor's; libraryGpu is PlayCanvas's device total and overlaps them. */
 function expectBytes(stats: ExecutorStats): void {
   const b = stats.resourceBytes;
-  expect(b).toMatchObject({ captureTargetsGpu: 256 * 256 * 24, presentTargetsGpu: 256 * 256 * 4, worldCpu: 16384 * 84 });
+  expect(b).toMatchObject({ captureTargetsGpu: 256 * 256 * 24, presentTargetsGpu: 256 * 256 * 4, worldCpu: 16384 * 88 });
   expect(b.meshGpu).toBe(48 + 12); // the probe quad: 4 positions, and 6 indices that PlayCanvas stores as 16-bit
   expect(b.meshCpu).toBeGreaterThan(0); // PlayCanvas keeps CPU copies of its buffers
   expect(b.instanceGpu).toBeGreaterThanOrEqual(103 * 68); // one instance buffer per group, 68 bytes an instance
@@ -94,15 +94,15 @@ const IN_PAGE = `async ({ api, base }) => {
   const init = await exec.init({ canvas, api, width: 64, height: 64 });
   if (!init.ok) return { init: { ok: false, detail: init.detail } };
   await exec.applyResources({ seq: 1, commands: [
-    { op: 'createMesh', id: 1, positions: new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) },
-    { op: 'createMaterial', id: 1, baseColor: [128, 64, 200, 255] },
-    { op: 'createMaterial', id: 2, baseColor: [1, 254, 37, 90] },
+    r3.pms1Mesh(1, [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], [{ indices: [0, 1, 2, 0, 2, 3] }]),
+    r3.flatMaterial(1, [128, 64, 200, 255]),
+    r3.flatMaterial(2, [1, 254, 37, 90]),
   ] });
   const world = r3.emptyBatch(1);
   const at = (x) => [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, x, 0, -5, 1];
   world.create = {
     handles: new Uint32Array([1, 2]), entityIds: new Uint32Array([16777217, 4000000000]), meshes: new Uint32Array([1, 1]),
-    materials: new Uint32Array([1, 2]), boundsRadii: new Float32Array([1, 1]), transforms: new Float32Array([...at(-1), ...at(1)]),
+    materials: new Uint32Array([1, 2]), parts: new Uint32Array([0, 0]), boundsRadii: new Float32Array([1, 1]), transforms: new Float32Array([...at(-1), ...at(1)]),
   };
   exec.applyWorld(world);
   // Orthographic, near 1 far 11: the quads at z = -5 sit at depth 0.4.
@@ -124,7 +124,7 @@ const IN_PAGE = `async ({ api, base }) => {
     await new Promise((r) => setTimeout(r, 50));
     let captureError = '';
     try { await exec.capture({ ...frame, frame: 4 }); } catch (e) { captureError = String(e && e.message); }
-    const res = await exec.applyResources({ seq: 2, commands: [{ op: 'createMaterial', id: 3, baseColor: [1, 2, 3, 4] }] });
+    const res = await exec.applyResources({ seq: 2, commands: [r3.flatMaterial(3, [1, 2, 3, 4])] });
     afterLoss = { captureError, resources: res.ok ? 'ok' : res.reason, drawn: exec.render({ ...frame, frame: 5 }).drawn, isLost: exec.isLost() };
   }
   exec.destroy();

@@ -1,13 +1,13 @@
 import type { WorldChangeBatch } from './changes.ts';
 import type { ApplyRefusal } from './world.ts';
-import type { ResourceBatch } from './resources.ts';
+import type { ResourceBatch, TextureTarget } from './resources.ts';
 import type { FrameRequest } from './frame.ts';
 
 export type GraphicsApi = 'webgl2' | 'webgpu' | 'cpu';
 export type ExecutorId = 'playcanvas' | 'poof' | 'wgpu' | 'cpu';
 
-/** The version of the three binary layouts and the executor rules below. A kernel built for another one is refused. */
-export const BOUNDARY_VERSION = 1;
+/** The version of the three binary layouts (PRS2, PWC2, PFR2) and the executor rules below. A kernel built for another one is refused. */
+export const BOUNDARY_VERSION = 2;
 
 /** The maximum number of live instances when `ExecutorInit.capacity` is not given. Every executor uses it. */
 export const DEFAULT_EXECUTOR_CAPACITY = 16384;
@@ -17,6 +17,9 @@ export const NOT_INITIALISED = 'executor is not initialised';
 
 /** The error for a call before a successful `init` or after `destroy`. */
 export const notInitialised = (): Error => new Error(NOT_INITIALISED);
+
+/** The detail of a `busy` answer: `applyResources` while another call on the same executor has not settled. */
+export const BUSY_DETAIL = 'another applyResources on this executor has not settled';
 
 export interface ExecutorInit {
   /** The presentation surface `render` draws to. Without one, `render` answers `{ drawn: false }`. */
@@ -33,6 +36,10 @@ export interface ExecutorInfo {
   api: GraphicsApi;
   adapter: string;
   features: string[];
+  /** The texture targets `createTexture` accepts on this device. */
+  textureTargets: TextureTarget[];
+  /** The largest texture side, and the largest viewport side, this device takes. */
+  maxTextureSize: number;
 }
 
 export type InitResult =
@@ -59,11 +66,15 @@ export interface ResourceBytes {
   meshGpu?: number;
   /** CPU-side copies of that mesh data still held after upload. */
   meshCpu?: number;
+  /** Textures on the GPU for textures applied through applyResources. */
+  textureGpu?: number;
+  /** CPU-side copies of that texture data still held after upload. */
+  textureCpu?: number;
   /** Per-instance buffers on the GPU. */
   instanceGpu?: number;
   /** Per-instance staging held on the CPU side. */
   instanceCpu?: number;
-  /** The render world's own row arrays (handles, entity ids, meshes, materials, bounds, transforms). */
+  /** The render world's own row arrays (handles, entity ids, meshes, materials, parts, bounds, transforms). */
   worldCpu?: number;
   /** Targets render() needs beyond the canvas itself (depth buffer, MSAA). */
   presentTargetsGpu?: number;
@@ -80,28 +91,30 @@ export interface ExecutorStats {
   drawCalls: number;
   triangles: number;
   instances: number;
-  /** Instances not drawn because their mesh or material is not present yet. */
+  /** Rows of the last pass not drawn because their mesh, material or a texture the material names is not held, or their part does not exist. */
   skippedInstances: number;
+  /** Handles of the last pass's locked list that were not live. */
+  ignoredHandles: number;
   resourceBytes: ResourceBytes;
   appliedRevision: number;
   appliedResourceSeq: number;
-  /** Why the last `render` answered `drawn: false`; omitted when it drew. */
-  lastRenderError?: string;
+  /** Why the last `render` answered `drawn: false`, or an asynchronous GPU error, with the frame number it belongs to; omitted when the last render drew cleanly. */
+  lastRenderError?: { frame: number; message: string };
 }
 
 export type ResourceResult =
   | { ok: true; seq: number }
-  | { ok: false; reason: 'seq-gap' | 'unknown-id' | 'failed'; detail: string };
+  | { ok: false; reason: 'seq-gap' | 'unknown-id' | 'failed' | 'busy'; detail: string };
 
 /**
- * The executor contract. Every executor obeys every rule below the same way; the trial's conformance sequence
- * checks them in a real browser.
+ * The executor contract (boundary version 2). Every executor obeys every rule below the same way; the trial's
+ * conformance sequence checks them in a real browser.
  *
  * Lifecycle.
  * - Init first. Before a successful `init` and after `destroy`, every method except `init` and `destroy` fails
  *   the same way: a synchronous method throws `Error('executor is not initialised')` (`NOT_INITIALISED`), a
  *   promise-returning one rejects with it. That covers `applyWorld`, `applyResources`, `render`, `capture`,
- *   `stats` and `isLost`.
+ *   `stats`, `isLost` and `forceLoss`.
  * - One init per life. `init` on an initialised executor answers
  *   `{ ok: false, reason: 'init-failed', detail: 'already initialised' }` and changes nothing.
  * - `api-unavailable` only for a truly absent API, a missing canvas, or a null adapter or context; any other
@@ -114,15 +127,44 @@ export type ResourceResult =
  * rejects with a message containing `lost`; `applyResources` answers `failed` with a detail containing `lost`;
  * `applyWorld` still works (the world is data) and `stats` still answers. An executor does not recover by
  * itself: recovery is `destroy` then `init` then replay, and the spine (the caller) keeps what is needed to
- * replay. A library that restores its device internally does not make the executor un-lost.
+ * replay. A library that restores its device internally does not make the executor un-lost. `forceLoss()` loses
+ * the context or device on purpose (`WEBGL_lose_context`, `device.destroy()`); the rules above then hold, and
+ * `isLost()` is true as soon as `forceLoss` returns.
  *
  * Resources. `applyResources` answers `seq-gap` for a seq that is not the applied seq + 1, `unknown-id` only for
  * a release of an id it does not hold, and `failed` for a command that breaks a rule of `ResourceLedger.check`
- * or a GPU or library object that could not be created. Every refusal, `failed` included, means nothing changed:
- * the objects of a batch are created first and committed only when all of them succeeded.
+ * (`commandViolation`, with the executor's `maxTextureSize`) or a GPU or library object that could not be created.
+ * The first broken rule in command order wins. Every refusal, `failed` included, means nothing changed: the objects
+ * of a batch are created first and committed only when all of them succeeded.
+ * - Rules of `commandViolation`. Mesh: `vertices.length` a non-zero multiple of the layout's stride; at least one
+ *   LOD and one part; every LOD the same index width and part count; every part inside its index buffer with a
+ *   count that is a multiple of 3; every index below the vertex count. Texture: sides at least 1; at least one
+ *   level and no more than a full chain; every level exactly `levelBytes` long; on a block target both sides
+ *   multiples of 4; sides at most `maxTextureSize`. Material: factor bytes 0..255, finite uv numbers.
+ * - One batch at a time. `applyResources` while another call on the same executor has not settled answers `busy`
+ *   (`BUSY_DETAIL`) and changes nothing; the earlier call goes on as if the second had not been made.
+ * - Replacement. Creating a mesh, texture or material under a held id replaces it when the batch commits; until
+ *   then, and after a refused batch, the old one is drawn. Releasing a texture a material still names is allowed
+ *   and makes that material's rows skip.
  *
- * World. `applyWorld` never refuses for a missing resource. `render` and `capture` skip an instance whose mesh
- * or material is not present and count it in `skippedInstances`.
+ * Meshes. `pms1` (24 bytes a vertex, `PMS1_LAYOUT_OFFSETS`): position = `positionOffset + (q / 65535) *
+ * positionScale`, uv = `uvOffset + (q / 65535) * uvScale`, with q the stored u16; normal and tangent are signed
+ * normalised bytes, tangent w is the bitangent's sign (`bitangent = cross(normal, tangent.xyz) * w`), color0 is a
+ * linear multiplier. `terrain` (20 bytes, `TERRAIN_LAYOUT_OFFSETS`): position and uv as stored f32; `decode` is
+ * ignored. A world row draws `parts[row]` of its mesh at the frame's LOD for its handle (LOD 0 without a locked
+ * list); a LOD past the mesh's last draws the last; a part the mesh does not have skips the row and counts it.
+ *
+ * Presence. A row is drawn only when its mesh, its material and every texture the material names are held;
+ * otherwise it is skipped and counted in `skippedInstances`. `applyWorld` never refuses for a missing resource.
+ * A locked handle that is not live is ignored and counted in `ignoredHandles`.
+ *
+ * Vertex stage. `world = model * local`, then `clip = projection * view * world`, with the position invariant
+ * (D6), so two meshes that share an edge in world space produce the same clip positions.
+ *
+ * Shading. The colour is `shade()` of `shading.ts`: the base-colour texel, sampled with trilinear filtering, no
+ * anisotropy and the material's wrap at uv = `mesh uv * scale + offset`, times the material's `baseColor`, times
+ * color0 when `vertexColor` is `tint`. With `FrameRequest.debugRole`, the output is that role's stored texel bytes
+ * as sampled, or 255, 0, 255 where the material has no texture in that role.
  *
  * Drawing. `render(f)` draws colour only, with a depth buffer for the depth test, to the presentation surface
  * (the canvas given at init) at `f.viewport` size, resizing the canvas backing store first when it differs. It
@@ -130,6 +172,13 @@ export type ResourceResult =
  * to the presentation surface; without a canvas, on a loss or a presentation failure it answers
  * `{ drawn: false }` and `stats().lastRenderError` says why. `capture(f)` draws colour, entity ids and depth to
  * offscreen targets (created on the first capture) and reads them back.
+ *
+ * Viewport. A viewport side of 0 or above `maxTextureSize`: `render` answers `drawn: false` with a
+ * `lastRenderError` whose message contains `viewport`, and `capture` rejects with a message containing `viewport`.
+ * Nothing is clamped.
+ *
+ * Errors. `lastRenderError` names the frame number it belongs to; an executor ties an asynchronous GPU error to
+ * the frame it submitted, not to whichever frame is current when the error arrives.
  *
  * Ties. The depth test is strict "nearer wins"; at exactly equal depth the fragment drawn first wins. Draw order
  * is the plan's group order (`planDraw`), then row order within a group. A pixel centre exactly on an edge
@@ -143,5 +192,7 @@ export interface Executor {
   capture(f: FrameRequest): Promise<Capture>;
   stats(): ExecutorStats;
   isLost(): boolean;
+  /** Loses the context or device on purpose; see Loss in the contract above. */
+  forceLoss(): void;
   destroy(): void;
 }

@@ -8,6 +8,7 @@ const create = (rev: number, hs: number[]): WorldChangeBatch => {
     entityIds: Uint32Array.from(hs, (h) => h * 10),
     meshes: Uint32Array.from(hs, () => 1),
     materials: Uint32Array.from(hs, () => 2),
+    parts: Uint32Array.from(hs, (h) => h + 10),
     boundsRadii: Float32Array.from(hs, () => 1),
     transforms: Float32Array.from(hs.flatMap((h) => Array.from({ length: 16 }, (_, i) => h + i / 100))),
   };
@@ -133,7 +134,7 @@ describe('render world', () => {
     const t = emptyBatch(2);
     t.transform = { handles: Uint32Array.of(1), transforms: new Float32Array(32) };
     expect(w.apply(t)).toEqual({ ok: false, refusal: { reason: 'malformed', index: 0 } });
-    for (const field of ['entityIds', 'materials', 'boundsRadii'] as const) {
+    for (const field of ['entityIds', 'materials', 'parts', 'boundsRadii'] as const) {
       const b = create(2, [2]);
       (b.create[field] as Uint32Array | Float32Array) = field === 'boundsRadii' ? new Float32Array(2) : new Uint32Array(0);
       expect(w.apply(b)).toEqual({ ok: false, refusal: { reason: 'malformed', index: 0 } });
@@ -142,7 +143,17 @@ describe('render world', () => {
     expect(w.view().meshes[1]).toBe(0);
     expect(w.revision()).toBe(1);
   });
+  it('keeps each row\'s part with the row when a destroy moves the last row into its place', () => {
+    const w = createRenderWorld(4);
+    w.apply(create(1, [1, 2, 5]));
+    const d = emptyBatch(2);
+    d.destroy = { handles: Uint32Array.of(1) };
+    w.apply(d);
+    const v = w.view();
+    expect(Array.from(v.handles.subarray(0, 2))).toEqual([5, 2]);
+    expect(Array.from(v.parts.subarray(0, 2))).toEqual([15, 12]);
+  });
   it('reports the bytes of its row arrays, sized by capacity', () => {
-    expect(createRenderWorld(10).byteLength()).toBe(10 * (5 * 4 + 64));
+    expect(createRenderWorld(10).byteLength()).toBe(10 * (6 * 4 + 64));
   });
 });

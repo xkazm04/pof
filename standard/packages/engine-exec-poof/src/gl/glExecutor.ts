@@ -12,15 +12,19 @@
  *
  * A null GL object or a GL error while building a resource batch fails the batch, and nothing changes. A lost
  * context is remembered: the backend stays lost until `destroy`, even if the browser restores the context.
+ *
+ * Boundary version 2, phase 1a drawing (`boundary-v1-drawing`, until its own task): float positions from
+ * `positionsOf` are uploaded, LOD 0 only, its indices widened to 32 bits; a row draws its part's index range;
+ * `createTexture` answers `failed`; colour is the material's base colour, flat.
  */
 import type {
-  Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch, ResourceResult, Rgba,
+  Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch, ResourceResult,
 } from '@pof-std/engine-render3d';
-import { createResourceLedger, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
-import { INSTANCE_BYTES, instanceCapacityFor, mul, packInstances } from '../drawGroups.ts';
+import { BUSY_DETAIL, createResourceLedger, notInitialised, planDraw, positionsOf, stageResources } from '@pof-std/engine-render3d';
+import { INSTANCE_BYTES, NO_TEXTURES, instanceCapacityFor, materialEntry, mul, packInstances, type FlatMaterial } from '../drawGroups.ts';
 import { FRAGMENT_SHADER, LOC, PRESENT_FRAGMENT_SHADER, VERTEX_SHADER } from './shaders.ts';
 
-const FEATURES = ['opaque-triangles', 'flat-color', 'instanced', 'no-transparency'];
+const FEATURES = ['opaque-triangles', 'flat-color', 'instanced', 'no-transparency', 'boundary-v1-drawing'];
 /** Bytes per pixel of the three capture attachments: RGBA8 + RG32UI + DEPTH_COMPONENT24 (stored as 4). */
 const CAPTURE_BYTES_PER_PIXEL = 4 + 8 + 4;
 /** Bytes per pixel of the canvas's own 24-bit depth buffer (stored as 4). */
@@ -29,9 +33,10 @@ const PRESENT_DEPTH_BYTES_PER_PIXEL = 4;
 const DEPTH_ONE_BITS = 0x3f800000;
 const LOST = 'the WebGL2 context is lost';
 
-interface GlMesh { vao: WebGLVertexArrayObject; vbo: WebGLBuffer; ibo: WebGLBuffer; indexCount: number; bytes: number }
+/** LOD 0 of a mesh on the GPU; `parts` (first, count pairs) stays on the CPU to choose each draw's index range. */
+interface GlMesh { vao: WebGLVertexArrayObject; vbo: WebGLBuffer; ibo: WebGLBuffer; parts: Uint32Array; bytes: number }
 interface Target { fbo: WebGLFramebuffer; color: WebGLTexture; idDepth: WebGLTexture; depth: WebGLTexture; width: number; height: number }
-interface Pass { drawCalls: number; triangles: number; instances: number; skipped: number }
+interface Pass { drawCalls: number; triangles: number; instances: number; skipped: number; ignored: number }
 interface Program { program: WebGLProgram; viewProj: WebGLUniformLocation | null }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -48,11 +53,15 @@ export function createGlExecutor(world: RenderWorld): Executor {
   let width = 1;
   let height = 1;
   let lost: string | undefined;
-  let lastRenderError: string | undefined;
+  let lastRenderError: { frame: number; message: string } | undefined;
+  let maxTextureSize = 0;
+  let applying = false;
   const meshes = new Map<number, GlMesh>();
-  const materials = new Map<number, Rgba>();
-  const ledger = createResourceLedger();
-  let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0 };
+  const materials = new Map<number, FlatMaterial>();
+  /** Never filled while textures are not supported; the presence rule reads it. */
+  const textures = new Map<number, never>();
+  let ledger = createResourceLedger();
+  let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
   const viewProj = new Float32Array(16);
 
   const live = (): WebGL2RenderingContext => {
@@ -167,7 +176,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
     for (let i = 0; i < 16 && g.getError() !== g.NO_ERROR; i++);
   }
 
-  function createMesh(g: WebGL2RenderingContext, positions: Float32Array, indices: Uint32Array): GlMesh {
+  function createMesh(g: WebGL2RenderingContext, positions: Float32Array, indices: Uint32Array, parts: Uint32Array): GlMesh {
     const vao = g.createVertexArray();
     const vbo = g.createBuffer();
     const ibo = g.createBuffer();
@@ -177,7 +186,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       if (ibo) g.deleteBuffer(ibo);
       throw new Error('GL object creation returned null');
     }
-    const m: GlMesh = { vao, vbo, ibo, indexCount: indices.length, bytes: positions.byteLength + indices.byteLength };
+    const m: GlMesh = { vao, vbo, ibo, parts, bytes: positions.byteLength + indices.byteLength };
     g.bindVertexArray(vao);
     g.bindBuffer(g.ARRAY_BUFFER, vbo);
     g.bufferData(g.ARRAY_BUFFER, positions, g.STATIC_DRAW);
@@ -215,7 +224,10 @@ export function createGlExecutor(world: RenderWorld): Executor {
   function draw(g: WebGL2RenderingContext, f: FrameRequest, p: Program, w: number, h: number): void {
     // Group the drawable rows by (mesh, material), fill the staging copy and upload it once.
     const v = world.view();
-    const plan = planDraw(v, f, (id) => meshes.get(id), (id) => materials.get(id));
+    const plan = planDraw(v, f, (id) => {
+      const m = meshes.get(id);
+      return m && { mesh: m, lods: 1, parts: m.parts.length / 2 };
+    }, (id) => materialEntry(materials.get(id), textures));
     ensureInstances(g, plan.instances);
     const bytes = packInstances(v, plan, staging);
     if (bytes > 0) {
@@ -228,13 +240,15 @@ export function createGlExecutor(world: RenderWorld): Executor {
     g.uniformMatrix4fv(p.viewProj, false, viewProj);
     let triangles = 0;
     for (const c of plan.groups) {
+      const first = c.mesh.parts[c.part * 2];
+      const count = c.mesh.parts[c.part * 2 + 1];
       g.bindVertexArray(c.mesh.vao);
       bindInstances(g, c.first);
-      g.drawElementsInstanced(g.TRIANGLES, c.mesh.indexCount, g.UNSIGNED_INT, 0, c.rows.length);
-      triangles += (c.mesh.indexCount / 3) * c.rows.length;
+      g.drawElementsInstanced(g.TRIANGLES, count, g.UNSIGNED_INT, first * 4, c.rows.length);
+      triangles += (count / 3) * c.rows.length;
     }
     g.bindVertexArray(null);
-    last = { drawCalls: plan.groups.length, triangles, instances: plan.instances, skipped: plan.skipped };
+    last = { drawCalls: plan.groups.length, triangles, instances: plan.instances, skipped: plan.skipped, ignored: plan.ignored };
   }
 
   function fixedState(g: WebGL2RenderingContext): void {
@@ -298,11 +312,40 @@ export function createGlExecutor(world: RenderWorld): Executor {
     f.viewport.width > 0 ? f.viewport.width : width, f.viewport.height > 0 ? f.viewport.height : height,
   ];
 
-  /** Answers drawn: false and remembers why. */
-  const notDrawn = (why: string): { drawn: boolean } => {
-    lastRenderError = why;
+  /** Answers drawn: false and remembers why, for frame `frame`. */
+  const notDrawn = (frame: number, why: string): { drawn: boolean } => {
+    lastRenderError = { frame, message: why };
     return { drawn: false };
   };
+
+  function apply(g: WebGL2RenderingContext, b: ResourceBatch): ResourceResult {
+    const l = lostNow(g);
+    if (l) return { ok: false, reason: 'failed', detail: l };
+    // Seq, the command rules and every release are checked before anything is created.
+    const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys(), texture: textures.keys() }, { maxTextureSize });
+    if (!checked.ok) return checked;
+    if (checked.commands.some((c) => c.op === 'createTexture')) return { ok: false, reason: 'failed', detail: NO_TEXTURES };
+    drainErrors(g);
+    const staged = stageResources(checked.commands, { meshes, materials, textures }, {
+      createMesh: (c) => createMesh(g, positionsOf(c), Uint32Array.from(c.lods[0].indices), c.lods[0].parts.slice()),
+      createMaterial: (c): FlatMaterial => ({ color: [c.baseColor[0], c.baseColor[1], c.baseColor[2], c.baseColor[3]], textures: [...c.textures] }),
+      createTexture: (): never => {
+        throw new Error(NO_TEXTURES);
+      },
+      destroyMesh: (m) => deleteMesh(g, m),
+      destroyMaterial: () => {},
+      destroyTexture: () => {},
+    });
+    if (!staged.ok) return { ok: false, reason: 'failed', detail: lostNow(g) ?? staged.detail };
+    const l2 = lostNow(g);
+    if (l2) {
+      staged.staged.abort();
+      return { ok: false, reason: 'failed', detail: l2 };
+    }
+    staged.staged.commit();
+    ledger.commit(b);
+    return { ok: true, seq: ledger.seq() };
+  }
 
   return {
     async init(o: ExecutorInit): Promise<InitResult> {
@@ -327,6 +370,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
         }
         width = o.width;
         height = o.height;
+        maxTextureSize = g.getParameter(g.MAX_TEXTURE_SIZE) as number;
         captureProgram = link(g, FRAGMENT_SHADER);
         presentProgram = link(g, PRESENT_FRAGMENT_SHADER);
         ensureInstances(g, 0);
@@ -338,39 +382,29 @@ export function createGlExecutor(world: RenderWorld): Executor {
       canvas = o.canvas;
       lost = undefined;
       lastRenderError = undefined;
+      applying = false;
+      ledger = createResourceLedger();
       const dbg = g.getExtension('WEBGL_debug_renderer_info');
       const renderer = dbg ? g.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : null;
       const info: ExecutorInfo = {
         executor: 'poof', api: 'webgl2',
         adapter: typeof renderer === 'string' && renderer !== '' ? renderer : 'webgl2',
-        features: [...FEATURES],
+        features: [...FEATURES], textureTargets: ['rgba8'], maxTextureSize,
       };
       return { ok: true, info };
     },
 
     async applyResources(b: ResourceBatch): Promise<ResourceResult> {
       const g = live();
-      const l = lostNow(g);
-      if (l) return { ok: false, reason: 'failed', detail: l };
-      // Seq, the command rules and every release are checked before anything is created.
-      const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys() });
-      if (!checked.ok) return checked;
-      drainErrors(g);
-      const staged = stageResources(checked.commands, { meshes, materials }, {
-        createMesh: (c) => createMesh(g, c.positions, c.indices),
-        createMaterial: (c): Rgba => [c.baseColor[0], c.baseColor[1], c.baseColor[2], c.baseColor[3]],
-        destroyMesh: (m) => deleteMesh(g, m),
-        destroyMaterial: () => {},
-      });
-      if (!staged.ok) return { ok: false, reason: 'failed', detail: lostNow(g) ?? staged.detail };
-      const l2 = lostNow(g);
-      if (l2) {
-        staged.staged.abort();
-        return { ok: false, reason: 'failed', detail: l2 };
+      if (applying) return { ok: false, reason: 'busy', detail: BUSY_DETAIL };
+      applying = true;
+      try {
+        // Settle one microtask later, so a call made before this one returns sees it pending.
+        await Promise.resolve();
+        return apply(g, b);
+      } finally {
+        applying = false;
       }
-      staged.staged.commit();
-      ledger.commit(b);
-      return { ok: true, seq: ledger.seq() };
     },
 
     applyWorld: (b) => {
@@ -381,7 +415,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
     render(f: FrameRequest) {
       const g = live();
       const l = lostNow(g);
-      if (l) return notDrawn(l);
+      if (l) return notDrawn(f.frame, l);
       const [w, h] = sizeOf(f);
       const c = canvas!;
       if (c.width !== w) c.width = w;
@@ -395,8 +429,8 @@ export function createGlExecutor(world: RenderWorld): Executor {
       draw(g, f, presentProgram!, w, h);
       const error = g.getError();
       const l2 = lostNow(g);
-      if (l2) return notDrawn(l2);
-      if (error !== g.NO_ERROR) return notDrawn(`GL error 0x${error.toString(16)} while drawing to the canvas`);
+      if (l2) return notDrawn(f.frame, l2);
+      if (error !== g.NO_ERROR) return notDrawn(f.frame, `GL error 0x${error.toString(16)} while drawing to the canvas`);
       lastRenderError = undefined;
       return { drawn: true };
     },
@@ -428,6 +462,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       const c = canvas!;
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
+        ignoredHandles: last.ignored,
         resourceBytes: {
           meshGpu,
           meshCpu: 0, // mesh data is uploaded and not kept
@@ -438,7 +473,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
           captureTargetsGpu: target ? target.width * target.height * CAPTURE_BYTES_PER_PIXEL : 0,
         },
         appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(),
-        ...(lastRenderError === undefined ? {} : { lastRenderError }),
+        ...(lastRenderError === undefined ? {} : { lastRenderError: { ...lastRenderError } }),
       };
     },
 
@@ -446,11 +481,17 @@ export function createGlExecutor(world: RenderWorld): Executor {
       return lostNow(live()) !== undefined;
     },
 
+    forceLoss() {
+      const g = live();
+      g.getExtension('WEBGL_lose_context')?.loseContext();
+      lost ??= LOST;
+    },
+
     destroy() {
       releaseAll(gl);
       gl = undefined;
       canvas = undefined;
-      last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0 };
+      last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
     },
   };
 }

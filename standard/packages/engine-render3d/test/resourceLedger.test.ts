@@ -1,14 +1,18 @@
-/** The resource-batch rules both backends share: seq-gap, unknown-id, and a refused batch changing nothing. */
+/** The resource-batch rules every executor shares: seq-gap, unknown-id, failed, three resource kinds, a refused batch changing nothing. */
 import { describe, expect, it } from 'vitest';
 import { createResourceLedger, stageResources } from '../src/resourceLedger.ts';
-import type { ResourceCommand } from '../src/resources.ts';
+import { flatMaterial, levelBytes, pms1Mesh, type ResourceCommand } from '../src/resources.ts';
 
-const held = (mesh: number[], material: number[]) => ({ mesh, material });
-const quad = { op: 'createMesh' as const, id: 1, positions: new Float32Array(9), indices: new Uint32Array([0, 1, 2]) };
+const held = (mesh: number[], material: number[], texture: number[] = []) => ({ mesh, material, texture });
+const tri = (id = 1, indices = [0, 1, 2]) => pms1Mesh(id, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices }]);
+const tex = (id: number, width = 4): Extract<ResourceCommand, { op: 'createTexture' }> => ({
+  op: 'createTexture', id, target: 'rgba8', srgb: false, width, height: 4, levels: [new Uint8Array(levelBytes('rgba8', width, 4, 0))],
+});
 
 describe('resourceLedger', () => {
   it('requires seq = applied + 1, starting at 1', () => {
     const l = createResourceLedger();
+    const quad = tri();
     expect(l.seq()).toBe(0);
     expect(l.check({ seq: 2, commands: [] }, held([], []))).toEqual({ ok: false, reason: 'seq-gap', detail: 'expected seq 1, got 2' });
     expect(l.check({ seq: 0, commands: [] }, held([], []))).toMatchObject({ ok: false, reason: 'seq-gap' });
@@ -19,15 +23,26 @@ describe('resourceLedger', () => {
     expect(l.check({ seq: 1, commands: [] }, held([1], []))).toMatchObject({ ok: false, reason: 'seq-gap', detail: 'expected seq 2, got 1' });
   });
 
-  it('answers unknown-id for a release of an id not held at that point of the batch', () => {
+  it('answers unknown-id for a release of an id not held at that point of the batch, for each of the three kinds', () => {
     const l = createResourceLedger();
-    expect(l.check({ seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 1 }] }, held([], [1])))
+    expect(l.check({ seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 1 }] }, held([], [1], [1])))
       .toEqual({ ok: false, reason: 'unknown-id', detail: 'release of mesh 1, which is not held' });
+    expect(l.check({ seq: 1, commands: [{ op: 'release', kind: 'texture', id: 1 }] }, held([1], [1])))
+      .toEqual({ ok: false, reason: 'unknown-id', detail: 'release of texture 1, which is not held' });
+    expect(l.check({ seq: 1, commands: [{ op: 'release', kind: 'texture', id: 3 }] }, held([], [], [3])).ok).toBe(true);
     // Created earlier in the same batch: held. Released twice: the second is unknown.
-    expect(l.check({ seq: 1, commands: [quad, { op: 'release', kind: 'mesh', id: 1 }] }, held([], [])).ok).toBe(true);
+    expect(l.check({ seq: 1, commands: [tri(), { op: 'release', kind: 'mesh', id: 1 }] }, held([], [])).ok).toBe(true);
+    expect(l.check({ seq: 1, commands: [tex(2), { op: 'release', kind: 'texture', id: 2 }] }, held([], [])).ok).toBe(true);
     expect(l.check({
       seq: 1, commands: [{ op: 'release', kind: 'material', id: 7 }, { op: 'release', kind: 'material', id: 7 }],
     }, held([], [7]))).toMatchObject({ ok: false, reason: 'unknown-id' });
+  });
+
+  it('allows releasing a texture a material still names: the presence rule makes that material skip, the ledger does not refuse', () => {
+    const l = createResourceLedger();
+    const named = { ...flatMaterial(1, [1, 2, 3, 255]), textures: [5, 0, 0, 0, 0] as [number, number, number, number, number] };
+    expect(l.check({ seq: 1, commands: [named, { op: 'release', kind: 'texture', id: 5 }] }, held([], [], [5])).ok).toBe(true);
+    expect(l.check({ seq: 1, commands: [named] }, held([], [])).ok).toBe(true); // naming a texture never created is not a refusal either
   });
 
   it('a refused batch leaves the ledger unchanged and the held ids untouched', () => {
@@ -35,37 +50,36 @@ describe('resourceLedger', () => {
     l.commit({ seq: 1, commands: [] });
     const meshes = new Set([1]);
     const materials = new Set([4]);
+    const textures = new Set([6]);
     const refused = l.check({
-      seq: 2, commands: [{ op: 'release', kind: 'material', id: 4 }, { op: 'release', kind: 'mesh', id: 99 }],
-    }, { mesh: meshes, material: materials });
+      seq: 2, commands: [{ op: 'release', kind: 'texture', id: 6 }, { op: 'release', kind: 'mesh', id: 99 }],
+    }, { mesh: meshes, material: materials, texture: textures });
     expect(refused).toMatchObject({ ok: false, reason: 'unknown-id' });
     expect(l.seq()).toBe(1);
-    expect([...meshes, ...materials]).toEqual([1, 4]);
-    // The same seq is still the next one.
-    expect(l.check({ seq: 2, commands: [{ op: 'release', kind: 'material', id: 4 }] }, { mesh: meshes, material: materials }).ok).toBe(true);
+    expect([...meshes, ...materials, ...textures]).toEqual([1, 4, 6]);
+    expect(l.check({ seq: 2, commands: [{ op: 'release', kind: 'texture', id: 6 }] }, { mesh: meshes, material: materials, texture: textures }).ok).toBe(true);
   });
 
-  it('refuses a command that breaks a rule with failed, naming the command and the rule, and changes nothing', () => {
+  it('refuses a command that breaks a rule with failed, naming the command and the rule; the first broken rule in order wins', () => {
     const l = createResourceLedger();
     const refuse = (commands: ResourceCommand[]) => l.check({ seq: 1, commands }, held([], []));
-    const mesh = (positions: number, indices: number[]): ResourceCommand =>
-      ({ op: 'createMesh', id: 2, positions: new Float32Array(positions), indices: Uint32Array.from(indices) });
-    expect(refuse([quad, { op: 'createMaterial', id: 1, baseColor: [256, 0, 0, 255] }]))
+    expect(refuse([tri(), flatMaterial(1, [256, 0, 0, 255])]))
       .toEqual({ ok: false, reason: 'failed', detail: 'command 1: baseColor must be four integers in 0..255' });
-    for (const bad of [-1, 0.5, Number.NaN]) {
-      expect(refuse([{ op: 'createMaterial', id: 1, baseColor: [0, 0, bad, 255] }])).toMatchObject({ ok: false, reason: 'failed' });
-    }
-    expect(refuse([{ op: 'createMaterial', id: 1, baseColor: [0, 0, 0] as unknown as [number, number, number, number] }]))
-      .toMatchObject({ ok: false, reason: 'failed' });
-    expect(refuse([mesh(0, [])])).toEqual({ ok: false, reason: 'failed', detail: 'command 0: positions must be a non-empty multiple of 3' });
-    expect(refuse([mesh(8, [0, 1, 2])])).toEqual({ ok: false, reason: 'failed', detail: 'command 0: positions must be a non-empty multiple of 3' });
-    expect(refuse([mesh(9, [0, 1])])).toEqual({ ok: false, reason: 'failed', detail: 'command 0: indices must be a multiple of 3' });
-    expect(refuse([mesh(9, [0, 1, 3])])).toEqual({ ok: false, reason: 'failed', detail: 'command 0: index 3 at 2 is not below the vertex count 3' });
-    expect(refuse([mesh(9, [])]).ok).toBe(true); // no triangles is not an error
-    // The first broken rule in command order wins; a seq gap is checked before any command.
-    expect(refuse([{ op: 'release', kind: 'mesh', id: 5 }, mesh(9, [9, 9, 9])])).toMatchObject({ reason: 'unknown-id' });
-    expect(l.check({ seq: 2, commands: [mesh(0, [])] }, held([], []))).toMatchObject({ reason: 'seq-gap' });
+    expect(refuse([tri(2, [0, 1, 3])])).toEqual({ ok: false, reason: 'failed', detail: 'command 0: LOD 0 index 3 at 2 is not below the vertex count 3' });
+    expect(refuse([{ ...tex(3), levels: [new Uint8Array(63)] }])).toEqual({ ok: false, reason: 'failed', detail: 'command 0: level 0 is 63 bytes, levelBytes says 64' });
+    // The order decides: an invalid command before a release of an unknown id is failed; swapped, unknown-id.
+    expect(refuse([tri(2, [9, 9, 9]), { op: 'release', kind: 'mesh', id: 5 }])).toMatchObject({ reason: 'failed' });
+    expect(refuse([{ op: 'release', kind: 'mesh', id: 5 }, tri(2, [9, 9, 9])])).toMatchObject({ reason: 'unknown-id' });
+    expect(l.check({ seq: 2, commands: [tri(2, [9, 9, 9])] }, held([], []))).toMatchObject({ reason: 'seq-gap' });
     expect(l.seq()).toBe(0);
+  });
+
+  it('passes maxTextureSize to the texture rule only when the executor gives it', () => {
+    const l = createResourceLedger();
+    const b = { seq: 1, commands: [tex(1, 8)] };
+    expect(l.check(b, held([], []))).toMatchObject({ ok: true });
+    expect(l.check(b, held([], []), { maxTextureSize: 4 }))
+      .toEqual({ ok: false, reason: 'failed', detail: 'command 0: texture sides must be at most maxTextureSize 4' });
   });
 });
 
@@ -73,58 +87,58 @@ describe('stageResources', () => {
   const ops = () => {
     const log: string[] = [];
     let n = 0;
+    const make = (kind: string) => (c: { id: number }) => {
+      if (c.id === 13) throw new Error('out of memory');
+      const name = `${kind}${c.id}#${++n}`;
+      log.push(`+${name}`);
+      return name;
+    };
     return {
       log,
       ops: {
-        createMesh: (c: { id: number }) => {
-          if (c.id === 13) throw new Error('out of memory');
-          const name = `mesh${c.id}#${++n}`;
-          log.push(`+${name}`);
-          return name;
-        },
-        createMaterial: (c: { id: number }) => {
-          const name = `mat${c.id}#${++n}`;
-          log.push(`+${name}`);
-          return name;
-        },
+        createMesh: make('mesh'), createMaterial: make('mat'), createTexture: make('tex'),
         destroyMesh: (m: string) => log.push(`-${m}`),
         destroyMaterial: (t: string) => log.push(`-${t}`),
+        destroyTexture: (x: string) => log.push(`-${x}`),
       },
     };
   };
-  const mesh = (id: number): ResourceCommand => ({ op: 'createMesh', id, positions: new Float32Array(9), indices: new Uint32Array(0) });
+  const maps = (mesh: [number, string][] = [], mat: [number, string][] = [], tx: [number, string][] = []) =>
+    ({ meshes: new Map(mesh), materials: new Map(mat), textures: new Map(tx) });
 
-  it('changes nothing until commit, then frees what the batch replaced or released', () => {
+  it('changes nothing until commit, then frees what the batch replaced or released, textures included', () => {
     const { log, ops: o } = ops();
-    const maps = { meshes: new Map([[1, 'old1']]), materials: new Map([[4, 'oldmat4']]) };
-    const r = stageResources([mesh(1), mesh(2), { op: 'release', kind: 'material', id: 4 }, mesh(2)], maps, o);
+    const m = maps([[1, 'old1']], [[4, 'oldmat4']], [[6, 'oldtex6'], [7, 'oldtex7']]);
+    const r = stageResources([tri(1), tri(2), { op: 'release', kind: 'material', id: 4 }, tri(2), tex(6), { op: 'release', kind: 'texture', id: 7 }], m, o);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect([...maps.meshes]).toEqual([[1, 'old1']]);
-    expect([...maps.materials]).toEqual([[4, 'oldmat4']]);
+    expect([...m.meshes]).toEqual([[1, 'old1']]);
+    expect([...m.textures]).toEqual([[6, 'oldtex6'], [7, 'oldtex7']]);
     r.staged.commit();
-    expect([...maps.meshes]).toEqual([[1, 'mesh1#1'], [2, 'mesh2#3']]);
-    expect([...maps.materials]).toEqual([]);
-    // The replaced old mesh, the batch-local mesh 2 that was replaced again, and the released material are freed.
-    expect(log.filter((l) => l.startsWith('-')).sort()).toEqual(['-mesh2#2', '-old1', '-oldmat4']);
+    expect([...m.meshes]).toEqual([[1, 'mesh1#1'], [2, 'mesh2#3']]);
+    expect([...m.materials]).toEqual([]);
+    expect([...m.textures]).toEqual([[6, 'tex6#4']]);
+    expect(log.filter((l) => l.startsWith('-')).sort()).toEqual(['-mesh2#2', '-old1', '-oldmat4', '-oldtex6', '-oldtex7']);
   });
 
   it('a create that throws frees everything the batch made, leaves the maps alone and names the command', () => {
     const { log, ops: o } = ops();
-    const maps = { meshes: new Map([[1, 'old1']]), materials: new Map<number, string>() };
-    const r = stageResources([mesh(1), { op: 'createMaterial', id: 3, baseColor: [1, 2, 3, 4] }, mesh(13)], maps, o);
-    expect(r).toEqual({ ok: false, detail: 'command 2: out of memory' });
-    expect(log).toEqual(['+mesh1#1', '+mat3#2', '-mesh1#1', '-mat3#2']);
-    expect([...maps.meshes]).toEqual([[1, 'old1']]);
+    const m = maps([[1, 'old1']]);
+    const r = stageResources([tri(1), flatMaterial(3, [1, 2, 3, 4]), tex(5), tri(13)], m, o);
+    expect(r).toEqual({ ok: false, detail: 'command 3: out of memory' });
+    expect(log).toEqual(['+mesh1#1', '+mat3#2', '+tex5#3', '-mesh1#1', '-mat3#2', '-tex5#3']);
+    expect([...m.meshes]).toEqual([[1, 'old1']]);
+    expect([...m.textures]).toEqual([]);
   });
 
   it('abort frees what the batch made and nothing else', () => {
     const { log, ops: o } = ops();
-    const maps = { meshes: new Map([[1, 'old1']]), materials: new Map<number, string>() };
-    const r = stageResources([mesh(1), { op: 'release', kind: 'mesh', id: 1 }], maps, o);
+    const m = maps([[1, 'old1']], [], [[2, 'oldtex2']]);
+    const r = stageResources([tri(1), { op: 'release', kind: 'mesh', id: 1 }, tex(2)], m, o);
     expect(r.ok).toBe(true);
     if (r.ok) r.staged.abort();
-    expect(log).toEqual(['+mesh1#1', '-mesh1#1']);
-    expect([...maps.meshes]).toEqual([[1, 'old1']]);
+    expect(log).toEqual(['+mesh1#1', '+tex2#2', '-mesh1#1', '-tex2#2']);
+    expect([...m.meshes]).toEqual([[1, 'old1']]);
+    expect([...m.textures]).toEqual([[2, 'oldtex2']]);
   });
 });

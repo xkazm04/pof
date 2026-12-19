@@ -1,86 +1,267 @@
+/** Boundary version 2 resource commands: the PRS2 codec, the size and decode rules, and every rule of commandViolation. */
 import { describe, expect, it } from 'vitest';
-import { decodeResources, encodeResources, type ResourceBatch } from '../src/index.ts';
+import {
+  LAYOUT_STRIDE, RESOURCES_MAGIC, TEXTURE_ROLES, commandViolation, decodeResources, encodeResources, flatMaterial, levelBytes, pms1Mesh,
+  positionsOf, type ResourceBatch, type ResourceCommand,
+} from '../src/index.ts';
+
+type MeshCommand = Extract<ResourceCommand, { op: 'createMesh' }>;
+type TextureCommand = Extract<ResourceCommand, { op: 'createTexture' }>;
+
+/** A terrain mesh: f32 x, y, z, u, v per vertex, one LOD of 32-bit indices in two parts. */
+function terrainMesh(id: number): MeshCommand {
+  const f = new Float32Array([0, 1, 0, 0, 0, 2, 1.5, 0, 1, 0, 2, 1, 2, 1, 1, 0, 0.25, 2, 0, 1]);
+  return {
+    op: 'createMesh', id, layout: 'terrain', vertices: new Uint8Array(f.buffer),
+    decode: { positionOffset: [0, 0, 0], positionScale: [1, 1, 1], uvOffset: [0, 0], uvScale: [1, 1] },
+    lods: [{ indices: Uint32Array.of(0, 1, 2, 0, 2, 3), parts: Uint32Array.of(0, 3, 3, 3) }],
+  };
+}
+
+/** A 16 x 16 rgba8 texture with all five levels, each filled with its level number. */
+function fiveLevels(id: number): TextureCommand {
+  const levels = [0, 1, 2, 3, 4].map((l) => new Uint8Array(levelBytes('rgba8', 16, 16, l)).fill(l + 1));
+  return { op: 'createTexture', id, target: 'rgba8', srgb: true, width: 16, height: 16, levels };
+}
 
 const sample = (): ResourceBatch => ({
   seq: 3,
   commands: [
-    { op: 'createMesh', id: 7, positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: new Uint32Array([0, 1, 2]) },
-    { op: 'createMaterial', id: 9, baseColor: [10, 20, 30, 255] },
+    pms1Mesh(7, [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], [{ indices: [0, 1, 2, 0, 2, 3] }, { indices: [0, 1, 2] }]),
+    terrainMesh(8),
+    fiveLevels(5),
+    {
+      op: 'createMaterial', id: 9, baseColor: [10, 20, 30, 255], textures: [5, 0, 6, 0, 7], uv: [2, 3, 0.25, -0.5],
+      wrap: 'clamp', vertexColor: 'tint', normalSpace: 'world',
+    },
     { op: 'release', kind: 'mesh', id: 7 },
     { op: 'release', kind: 'material', id: 9 },
+    { op: 'release', kind: 'texture', id: 5 },
   ],
 });
 
-describe('resource codec', () => {
-  it('round-trips every command kind', () => {
-    const r = decodeResources(encodeResources(sample()));
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.value.seq).toBe(3);
-    expect(r.value.commands.length).toBe(4);
-    const mesh = r.value.commands[0];
-    expect(mesh.op).toBe('createMesh');
-    if (mesh.op !== 'createMesh') return;
-    expect(mesh.id).toBe(7);
-    expect(Array.from(mesh.positions)).toEqual([0, 0, 0, 1, 0, 0, 0, 1, 0]);
-    expect(Array.from(mesh.indices)).toEqual([0, 1, 2]);
-    expect(r.value.commands[1]).toEqual({ op: 'createMaterial', id: 9, baseColor: [10, 20, 30, 255] });
-    expect(r.value.commands[2]).toEqual({ op: 'release', kind: 'mesh', id: 7 });
-    expect(r.value.commands[3]).toEqual({ op: 'release', kind: 'material', id: 9 });
+const roundTrip = (b: ResourceBatch) => {
+  const r = decodeResources(encodeResources(b));
+  if (!r.ok) throw new Error(`decode failed: ${r.reason}`);
+  return r.value;
+};
+
+describe('PRS2 resource codec', () => {
+  it('round-trips a u16 mesh with two LODs, a u32 terrain mesh, a five-level texture, a material and every release kind', () => {
+    const b = sample();
+    const v = roundTrip(b);
+    expect(v.seq).toBe(3);
+    expect(v.commands).toHaveLength(7);
+    const [m16, m32, tex] = v.commands as [MeshCommand, MeshCommand, TextureCommand];
+    const src16 = b.commands[0] as MeshCommand;
+    expect(m16).toMatchObject({ op: 'createMesh', id: 7, layout: 'pms1', decode: src16.decode });
+    expect(Array.from(m16.vertices)).toEqual(Array.from(src16.vertices));
+    expect(m16.lods.map((l) => [l.indices.constructor.name, Array.from(l.indices), Array.from(l.parts)])).toEqual([
+      ['Uint16Array', [0, 1, 2, 0, 2, 3], [0, 6]],
+      ['Uint16Array', [0, 1, 2], [0, 3]],
+    ]);
+    expect(m32.layout).toBe('terrain');
+    expect(m32.lods[0].indices).toBeInstanceOf(Uint32Array);
+    expect(Array.from(m32.lods[0].parts)).toEqual([0, 3, 3, 3]);
+    expect(Array.from(positionsOf(m32))).toEqual(Array.from(positionsOf(b.commands[1] as MeshCommand)));
+    expect(tex).toMatchObject({ op: 'createTexture', id: 5, target: 'rgba8', srgb: true, width: 16, height: 16 });
+    expect(tex.levels.map((l) => [l.length, l[0]])).toEqual([[1024, 1], [256, 2], [64, 3], [16, 4], [4, 5]]);
+    expect(v.commands.slice(3)).toEqual(b.commands.slice(3));
   });
 
-  it('writes the PRS1 magic, little-endian, and an empty batch is 12 bytes', () => {
+  it('decodes a mesh and its levels as views into the buffer, not copies', () => {
+    const buf = encodeResources(sample());
+    const r = decodeResources(buf);
+    expect(r.ok && (r.value.commands[0] as MeshCommand).vertices.buffer).toBe(buf);
+    expect(r.ok && (r.value.commands[2] as TextureCommand).levels[0].buffer).toBe(buf);
+  });
+
+  it('writes the PRS2 magic little-endian; an empty batch is the 12-byte header', () => {
     const bytes = new Uint8Array(encodeResources({ seq: 1, commands: [] }));
     expect(bytes.length).toBe(12);
-    expect(Array.from(bytes.slice(0, 4))).toEqual([0x50, 0x52, 0x53, 0x31]);
+    expect(Array.from(bytes.slice(0, 4))).toEqual([0x50, 0x52, 0x53, 0x32]);
+    expect(RESOURCES_MAGIC).toBe(0x32535250);
   });
 
-  it('refuses a bad magic', () => {
-    const buf = encodeResources(sample());
-    new DataView(buf).setUint32(0, 0, true);
-    expect(decodeResources(buf)).toEqual({ ok: false, reason: 'bad-magic' });
+  it('keeps every section 4-byte aligned: a u16 LOD of 3 indices is padded to 8 bytes', () => {
+    const one = pms1Mesh(1, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices: [0, 1, 2] }]);
+    // header 12; op, id 8; layout, vertex bytes, index width, LOD count 16; decode 40; vertices 72;
+    // LOD: index count, part count 8, parts 8, indices 6 padded to 8.
+    expect(encodeResources({ seq: 1, commands: [one] }).byteLength).toBe(12 + 8 + 16 + 40 + 72 + 8 + 8 + 8);
   });
 
-  it('refuses truncated buffers at every length', () => {
+  it('refuses a bad magic, a truncated buffer at every length, trailing bytes and an unknown op', () => {
     const buf = encodeResources(sample());
-    for (let n = 0; n < buf.byteLength; n++) {
-      const r = decodeResources(buf.slice(0, n));
-      expect(r.ok).toBe(false);
-    }
+    const bad = buf.slice(0);
+    new DataView(bad).setUint32(0, 0, true);
+    expect(decodeResources(bad)).toEqual({ ok: false, reason: 'bad-magic' });
+    for (let n = 0; n < buf.byteLength; n++) expect(decodeResources(buf.slice(0, n)).ok).toBe(false);
     expect(decodeResources(buf.slice(0, 5))).toEqual({ ok: false, reason: 'truncated' });
-  });
-
-  it('refuses trailing bytes and unknown ops', () => {
-    const buf = encodeResources(sample());
     const longer = new Uint8Array(buf.byteLength + 4);
     longer.set(new Uint8Array(buf));
     expect(decodeResources(longer.buffer)).toEqual({ ok: false, reason: 'bad-length' });
-    const bad = encodeResources({ seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 1 }] });
-    new DataView(bad).setUint32(12, 99, true);
-    expect(decodeResources(bad)).toEqual({ ok: false, reason: 'bad-op' });
+    const op = encodeResources({ seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 1 }] });
+    new DataView(op).setUint32(12, 99, true);
+    expect(decodeResources(op)).toEqual({ ok: false, reason: 'bad-op' });
   });
 
-  it('refuses an unknown release kind with its own reason', () => {
-    const bad = encodeResources({ seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 1 }] });
-    new DataView(bad).setUint32(12 + 8, 3, true);
-    expect(decodeResources(bad)).toEqual({ ok: false, reason: 'bad-kind' });
+  it('refuses every unknown value with its own reason', () => {
+    const one = (c: ResourceCommand) => encodeResources({ seq: 1, commands: [c] });
+    const poke = (buf: ArrayBuffer, at: number, v: number, size: 1 | 4 = 4) => {
+      const dv = new DataView(buf);
+      if (size === 4) dv.setUint32(at, v, true);
+      else dv.setUint8(at, v);
+      return decodeResources(buf);
+    };
+    const C = 12 + 8; // the first command's fields
+    expect(poke(one({ op: 'release', kind: 'mesh', id: 1 }), C, 4)).toEqual({ ok: false, reason: 'bad-kind' });
+    const mesh = pms1Mesh(1, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices: [0, 1, 2] }]);
+    expect(poke(one(mesh), C, 3)).toEqual({ ok: false, reason: 'bad-layout' });
+    expect(poke(one(mesh), C + 8, 8)).toEqual({ ok: false, reason: 'bad-index-width' });
+    const tex = fiveLevels(2);
+    expect(poke(one(tex), C, 5)).toEqual({ ok: false, reason: 'bad-target' });
+    expect(poke(one(tex), C + 4, 2)).toEqual({ ok: false, reason: 'bad-enum' });
+    const mat = flatMaterial(3, [1, 2, 3, 4]);
+    const enums = C + 4 + 20 + 16; // after baseColor, five texture ids and four uv floats
+    expect(poke(one(mat), enums, 2, 1)).toEqual({ ok: false, reason: 'bad-enum' }); // wrap
+    expect(poke(one(mat), enums + 1, 2, 1)).toEqual({ ok: false, reason: 'bad-enum' }); // vertexColor
+    expect(poke(one(mat), enums + 2, 3, 1)).toEqual({ ok: false, reason: 'bad-enum' }); // normalSpace
+    expect(poke(one(mat), enums + 3, 1, 1)).toEqual({ ok: false, reason: 'bad-reserved' });
   });
 
-  it('refuses to encode a colour channel outside 0..255 or not an integer, naming the command, instead of wrapping', () => {
+  it('refuses counts that run past the buffer instead of reading out of range', () => {
+    const mesh = encodeResources({ seq: 1, commands: [pms1Mesh(1, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices: [0, 1, 2] }])] });
+    new DataView(mesh).setUint32(12 + 8 + 4, 0xffffff00, true); // vertex bytes
+    expect(decodeResources(mesh)).toEqual({ ok: false, reason: 'truncated' });
+    const tex = encodeResources({ seq: 1, commands: [fiveLevels(1)] });
+    new DataView(tex).setUint32(12 + 8 + 16, 0xffffffff, true); // level count
+    expect(decodeResources(tex)).toEqual({ ok: false, reason: 'truncated' });
+  });
+
+  it('throws on what the encoding cannot carry, naming the command, and carries what the kernel must refuse itself', () => {
     for (const bad of [256, -1, 1.5, Number.NaN]) {
-      const b: ResourceBatch = { seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 1 }, { op: 'createMaterial', id: 2, baseColor: [0, bad, 0, 255] }] };
+      const b: ResourceBatch = { seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 1 }, flatMaterial(2, [0, bad, 0, 255])] };
       expect(() => encodeResources(b)).toThrow(new RangeError('command 1: baseColor must be four integers in 0..255'));
     }
+    const mixed = pms1Mesh(1, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices: [0, 1, 2] }, { indices: [0, 1, 2] }]);
+    mixed.lods[1] = { indices: Uint32Array.of(0, 1, 2), parts: Uint32Array.of(0, 3) };
+    expect(() => encodeResources({ seq: 1, commands: [mixed] })).toThrow(/command 0: every LOD must have the same index width/);
+    const wrap = { ...flatMaterial(1, [0, 0, 0, 255]), wrap: 'mirror' } as unknown as ResourceCommand;
+    expect(() => encodeResources({ seq: 1, commands: [wrap] })).toThrow(/command 0: wrap/);
+    // Broken rules the encoding can carry: an index past the vertex count, a NaN uv, a level of the wrong size.
+    const pastEnd = pms1Mesh(1, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices: [0, 1, 7] }]);
+    const nanUv = { ...flatMaterial(2, [0, 0, 0, 255]), uv: [Number.NaN, 1, 0, 0] as [number, number, number, number] };
+    const short = { ...fiveLevels(3), levels: [new Uint8Array(3)] };
+    const r = decodeResources(encodeResources({ seq: 1, commands: [pastEnd, nanUv, short] }));
+    expect(r.ok).toBe(true);
+  });
+});
+
+describe('levelBytes and positionsOf', () => {
+  it('counts 16 bytes per 4 x 4 block on a block target and 4 per texel on rgba8, level sides halving to 1', () => {
+    for (const t of ['bc7', 'astc4x4', 'etc2'] as const) {
+      expect([0, 1, 2, 3, 4, 5].map((l) => levelBytes(t, 32, 8, l))).toEqual([256, 64, 32, 16, 16, 16]);
+    }
+    expect([0, 1, 2, 3].map((l) => levelBytes('rgba8', 8, 2, l))).toEqual([64, 16, 8, 4]);
+    expect(levelBytes('rgba8', 1, 1, 0)).toBe(4);
   });
 
-  it('encodes a mesh whose indices break the rules, so the kernel can refuse it itself', () => {
-    const b: ResourceBatch = { seq: 1, commands: [{ op: 'createMesh', id: 1, positions: new Float32Array(9), indices: new Uint32Array([0, 1, 7]) }] };
-    expect(decodeResources(encodeResources(b)).ok).toBe(true);
+  it('decodes pms1 positions with the mesh decode and terrain positions as stored', () => {
+    const quad = pms1Mesh(1, [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], [{ indices: [0, 1, 2, 0, 2, 3] }]);
+    expect(quad.vertices.length).toBe(4 * LAYOUT_STRIDE.pms1);
+    expect(Array.from(positionsOf(quad))).toEqual([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]);
+    // position = positionOffset + (q / 65535) * positionScale, with q the stored u16
+    const v = new Uint8Array(24);
+    new DataView(v.buffer).setUint16(0, 65535, true);
+    new DataView(v.buffer).setUint16(2, 0, true);
+    new DataView(v.buffer).setUint16(4, 32768, true);
+    const m: MeshCommand = {
+      op: 'createMesh', id: 2, layout: 'pms1', vertices: v,
+      decode: { positionOffset: [10, 20, -4], positionScale: [2, 3, 8], uvOffset: [0, 0], uvScale: [1, 1] },
+      lods: [{ indices: Uint16Array.of(), parts: Uint32Array.of(0, 0) }],
+    };
+    expect(Array.from(positionsOf(m))).toEqual([12, 20, Math.fround(-4 + (32768 / 65535) * 8)]);
+    expect(Array.from(positionsOf(terrainMesh(3)))).toEqual([0, 1, 0, 2, 1.5, 0, 2, 1, 2, 0, 0.25, 2]);
+  });
+});
+
+describe('commandViolation, one rule at a time', () => {
+  const tri = () => pms1Mesh(1, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices: [0, 1, 2] }]);
+  const broken = (c: ResourceCommand, limits?: { maxTextureSize: number }) => commandViolation(c, 4, limits);
+
+  it('accepts valid commands of every kind, and a release', () => {
+    expect(broken(tri())).toBeUndefined();
+    expect(broken(terrainMesh(2))).toBeUndefined();
+    expect(broken(fiveLevels(3), { maxTextureSize: 16 })).toBeUndefined();
+    expect(broken(flatMaterial(4, [0, 0, 0, 255]))).toBeUndefined();
+    expect(broken({ op: 'release', kind: 'texture', id: 9 })).toBeUndefined();
   });
 
-  it('refuses a mesh count that runs past the buffer', () => {
-    const buf = encodeResources(sample());
-    new DataView(buf).setUint32(12 + 8, 0xffffff, true);
-    expect(decodeResources(buf)).toEqual({ ok: false, reason: 'truncated' });
+  it('mesh: vertices a non-zero multiple of the layout stride', () => {
+    expect(broken({ ...tri(), vertices: new Uint8Array(0) })).toBe('command 4: vertices must be a non-empty multiple of the pms1 stride 24');
+    expect(broken({ ...tri(), vertices: new Uint8Array(70) })).toBe('command 4: vertices must be a non-empty multiple of the pms1 stride 24');
+    expect(broken({ ...terrainMesh(1), vertices: new Uint8Array(24) })).toBe('command 4: vertices must be a non-empty multiple of the terrain stride 20');
+    expect(broken({ ...tri(), layout: 'quad' as 'pms1' })).toBe('command 4: layout must be pms1 or terrain');
+  });
+
+  it('mesh: at least one LOD and one part, every LOD the same index width and part count', () => {
+    expect(broken({ ...tri(), lods: [] })).toBe('command 4: a mesh needs at least one LOD');
+    expect(broken({ ...tri(), lods: [{ indices: Uint16Array.of(0, 1, 2), parts: Uint32Array.of() }] })).toBe('command 4: LOD 0 needs at least one part');
+    expect(broken({ ...tri(), lods: [{ indices: Uint16Array.of(0, 1, 2), parts: Uint32Array.of(0, 3, 0) }] }))
+      .toBe('command 4: LOD 0 parts must be first, count pairs');
+    const widths = tri();
+    widths.lods.push({ indices: Uint32Array.of(0, 1, 2), parts: Uint32Array.of(0, 3) });
+    expect(broken(widths)).toBe('command 4: every LOD must have the same index width');
+    const counts = tri();
+    counts.lods.push({ indices: Uint16Array.of(0, 1, 2), parts: Uint32Array.of(0, 3, 0, 0) });
+    expect(broken(counts)).toBe('command 4: LOD 1 has 2 parts, LOD 0 has 1');
+  });
+
+  it('mesh: every part inside its index buffer with a count that is a multiple of 3, every index below the vertex count', () => {
+    expect(broken({ ...tri(), lods: [{ indices: Uint16Array.of(0, 1, 2), parts: Uint32Array.of(1, 3) }] }))
+      .toBe('command 4: LOD 0 part 0 runs past its 3 indices');
+    expect(broken({ ...tri(), lods: [{ indices: Uint16Array.of(0, 1, 2, 0), parts: Uint32Array.of(0, 4) }] }))
+      .toBe('command 4: LOD 0 part 0 count 4 is not a multiple of 3');
+    expect(broken({ ...tri(), lods: [{ indices: Uint16Array.of(0, 1, 3), parts: Uint32Array.of(0, 3) }] }))
+      .toBe('command 4: LOD 0 index 3 at 2 is not below the vertex count 3');
+    // An index outside every part still has to name a vertex; a part of no triangles is valid.
+    expect(broken({ ...tri(), lods: [{ indices: Uint16Array.of(0, 1, 2, 9, 9, 9), parts: Uint32Array.of(0, 3) }] }))
+      .toBe('command 4: LOD 0 index 9 at 3 is not below the vertex count 3');
+    expect(broken({ ...tri(), lods: [{ indices: Uint16Array.of(), parts: Uint32Array.of(0, 0) }] })).toBeUndefined();
+  });
+
+  it('texture: sides at least 1, at least one level and no more than a full chain, each level exactly levelBytes', () => {
+    expect(broken({ ...fiveLevels(1), width: 0 })).toBe('command 4: texture sides must be integers of at least 1');
+    expect(broken({ ...fiveLevels(1), height: 1.5 })).toBe('command 4: texture sides must be integers of at least 1');
+    expect(broken({ ...fiveLevels(1), levels: [] })).toBe('command 4: a texture needs at least one level');
+    const six = fiveLevels(1);
+    six.levels.push(new Uint8Array(4));
+    expect(broken(six)).toBe('command 4: 6 levels is more than the full chain of 5');
+    const short = fiveLevels(1);
+    short.levels[2] = new Uint8Array(63);
+    expect(broken(short)).toBe('command 4: level 2 is 63 bytes, levelBytes says 64');
+    expect(broken({ ...fiveLevels(1), target: 'dxt1' as 'bc7' })).toBe('command 4: target must be one of bc7, astc4x4, etc2, rgba8');
+  });
+
+  it('texture: on a block target both sides multiples of 4; sides at most maxTextureSize only when the limit is given', () => {
+    const block: TextureCommand = { op: 'createTexture', id: 1, target: 'bc7', srgb: false, width: 6, height: 8, levels: [new Uint8Array(levelBytes('bc7', 6, 8, 0))] };
+    expect(broken(block)).toBe('command 4: on a block target both sides must be multiples of 4');
+    expect(broken({ ...block, width: 8, levels: [new Uint8Array(levelBytes('bc7', 8, 8, 0))] })).toBeUndefined();
+    expect(broken({ ...block, target: 'rgba8', levels: [new Uint8Array(levelBytes('rgba8', 6, 8, 0))] })).toBeUndefined();
+    expect(broken(fiveLevels(1), { maxTextureSize: 8 })).toBe('command 4: texture sides must be at most maxTextureSize 8');
+    expect(broken(fiveLevels(1))).toBeUndefined();
+  });
+
+  it('material: factor bytes 0..255, five texture ids, finite uv numbers, known enums', () => {
+    expect(broken(flatMaterial(1, [256, 0, 0, 255]))).toBe('command 4: baseColor must be four integers in 0..255');
+    expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), textures: [0, 0, -1, 0, 0] }))
+      .toBe('command 4: textures must be five texture ids (integers 0..4294967295, 0 for none)');
+    for (const bad of [Number.NaN, Infinity, -Infinity]) {
+      expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), uv: [1, 1, bad, 0] })).toBe('command 4: uv must be four finite numbers');
+    }
+    expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), wrap: 'mirror' as 'clamp' })).toBe('command 4: wrap must be repeat or clamp');
+    expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), vertexColor: 'add' as 'tint' })).toBe('command 4: vertexColor must be none or tint');
+    expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), normalSpace: 'object' as 'none' })).toBe('command 4: normalSpace must be tangent, world or none');
+    expect(TEXTURE_ROLES).toEqual(['baseColor', 'normal', 'orm', 'emissive', 'light']);
   });
 });

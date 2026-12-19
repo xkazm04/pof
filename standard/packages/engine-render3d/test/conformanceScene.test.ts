@@ -7,16 +7,17 @@ import {
   CONFORMANCE_SIZE, MID_TONE, WIDE_ID, buildConformanceScene, createRenderWorld, createResourceLedger, decodeFrame, encodeBatch,
   encodeFrame, encodeResources, planDraw,
 } from '../src/index.ts';
+import { screenAreas } from './winding.ts';
 
 describe('conformance scenes', () => {
   it('each resource batch meets or breaks the rule it is named for', () => {
     const s = buildConformanceScene();
     const l = createResourceLedger();
-    const none = { mesh: [], material: [] };
+    const none = { mesh: [], material: [], texture: [] };
     expect(l.check(s.seqGap, none)).toMatchObject({ ok: false, reason: 'seq-gap' });
     expect(l.check(s.resources, none).ok).toBe(true);
     l.commit(s.resources);
-    const held = { mesh: [1], material: [1, 2] };
+    const held = { mesh: [1], material: [1, 2], texture: [] };
     expect(l.check(s.unknownRelease, held)).toMatchObject({ ok: false, reason: 'unknown-id' });
     expect(l.check(s.second, held).ok).toBe(true);
     l.commit(s.second);
@@ -34,17 +35,27 @@ describe('conformance scenes', () => {
     expect(w.revision()).toBe(0);
     expect(w.apply(s.world)).toEqual({ ok: true, revision: 1 });
     expect(() => encodeBatch(s.world)).not.toThrow();
-    const meshOf = (id: number) => (id === 1 ? 'quad' : undefined);
-    const colorOf = (id: number) => (id === 1 ? MID_TONE : id === 2 ? ([10, 200, 30, 255] as const) : undefined);
+    const meshOf = (id: number) => (id === 1 ? { mesh: 'quad', lods: 1, parts: 1 } : undefined);
+    const materialOf = (id: number) => (id === 1 || id === 2 ? { material: id, ready: true } : undefined);
     const plan = (f: typeof s.frame) => {
-      const p = planDraw(w.view(), f, meshOf, colorOf);
-      return { instances: p.instances, skippedInstances: p.skipped, drawCalls: p.groups.length };
+      const p = planDraw(w.view(), f, meshOf, materialOf);
+      return { instances: p.instances, skippedInstances: p.skipped, drawCalls: p.groups.length, ignoredHandles: p.ignored };
     };
     expect(plan(s.frame)).toEqual(s.expect.all);
     expect(plan(s.subsetFrame)).toEqual(s.expect.subset);
     expect(plan(s.staleFrame)).toEqual(s.expect.stale);
+    expect(s.expect.stale.ignoredHandles).toBe(1);
     expect(s.wideId.entityId).toBe(WIDE_ID);
     expect(WIDE_ID).toBeGreaterThan(2 ** 24);
+    const mat = s.resources.commands.find((c) => c.op === 'createMaterial' && c.id === 1);
+    expect(mat?.op === 'createMaterial' && mat.baseColor).toEqual([...MID_TONE]);
+  });
+
+  it('every quad is counter-clockwise seen from the camera (front-facing)', () => {
+    const s = buildConformanceScene();
+    const areas = screenAreas(s.resources, s.world, s.frame);
+    expect(areas).toHaveLength(4); // A and B; M's mesh is never created
+    expect(areas.every((a) => a > 0)).toBe(true);
   });
 
   it('its frames are the conformance size and survive the frame codec', () => {

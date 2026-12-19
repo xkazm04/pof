@@ -40,6 +40,7 @@ export function createPoofExecutor(): Executor {
     capture: async (f: FrameRequest): Promise<Capture> => live().capture(f),
     stats: (): ExecutorStats => live().stats(),
     isLost: () => live().isLost(),
+    forceLoss: () => live().forceLoss(),
 
     destroy() {
       const b = backend;

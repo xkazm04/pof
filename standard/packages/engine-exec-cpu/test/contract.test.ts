@@ -4,18 +4,34 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  NOT_INITIALISED, buildProbeScene, emptyBatch, identity, ortho, translateScale, type FrameRequest, type WorldChangeBatch,
+  BUSY_DETAIL, NOT_INITIALISED, buildProbeScene, emptyBatch, flatMaterial, identity, levelBytes, ortho, pms1Mesh, probeDestroyStep, translateScale,
+  type FrameRequest, type WorldChangeBatch,
 } from '@pof-std/engine-render3d';
 import { createCpuExecutor } from '../src/index.ts';
 import { createTarget, drawTriangle } from '../src/raster.ts';
 
 const INIT = { api: 'cpu', width: 16, height: 16 } as const;
+const QUAD = [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0];
+const FRAME: FrameRequest = {
+  frame: 1, tick: 1, alpha: 0, view: identity(), projection: ortho(-8, 8, -8, 8, 1, 11), viewport: { width: 16, height: 16 }, resetHistory: false,
+};
+
+/** One row per entry: [entity, mesh, material, part, x, y]; scale 4 at depth -5. */
+function rows(list: [number, number, number, number, number, number][]): WorldChangeBatch {
+  const w = emptyBatch(1);
+  w.create = {
+    handles: Uint32Array.from(list, (_, i) => i + 1), entityIds: Uint32Array.from(list, (r) => r[0]), meshes: Uint32Array.from(list, (r) => r[1]),
+    materials: Uint32Array.from(list, (r) => r[2]), parts: Uint32Array.from(list, (r) => r[3]), boundsRadii: new Float32Array(list.length),
+    transforms: Float32Array.from(list.flatMap((r) => [...translateScale(r[4], r[5], -5, 4)])),
+  };
+  return w;
+}
 
 describe('cpu executor lifecycle', () => {
   it('before init and after destroy every method but init and destroy fails with executor is not initialised', async () => {
     const ex = createCpuExecutor();
     const s = buildProbeScene();
-    const syncs = [() => ex.stats(), () => ex.isLost(), () => ex.applyWorld(s.world), () => ex.render(s.frame)];
+    const syncs = [() => ex.stats(), () => ex.isLost(), () => ex.forceLoss(), () => ex.applyWorld(s.world), () => ex.render(s.frame)];
     for (const call of syncs) expect(call).toThrow(NOT_INITIALISED);
     await expect(ex.applyResources(s.resources)).rejects.toThrow(NOT_INITIALISED);
     await expect(ex.capture(s.frame)).rejects.toThrow(NOT_INITIALISED);
@@ -48,7 +64,7 @@ describe('cpu executor lifecycle', () => {
     const b = emptyBatch(1);
     b.create = {
       handles: Uint32Array.of(1, 2, 3), entityIds: new Uint32Array(3), meshes: new Uint32Array(3), materials: new Uint32Array(3),
-      boundsRadii: new Float32Array(3), transforms: new Float32Array(48),
+      parts: new Uint32Array(3), boundsRadii: new Float32Array(3), transforms: new Float32Array(48),
     };
     expect(ex.applyWorld(b)).toEqual({ ok: false, refusal: { reason: 'capacity', index: 2 } });
   });
@@ -62,7 +78,7 @@ describe('cpu executor lifecycle', () => {
     expect(ex.render(s.frame)).toEqual({ drawn: true });
     expect(ex.stats()).toMatchObject({ instances: 104, triangles: 208, drawCalls: 4 });
     expect('lastRenderError' in ex.stats()).toBe(false);
-    expect(ex.stats().resourceBytes).toEqual({ meshCpu: 48 + 24, worldCpu: 16384 * 84 });
+    expect(ex.stats().resourceBytes).toEqual({ meshCpu: 48 + 24, worldCpu: 16384 * 88 });
   });
 
   it('a refused batch, failed included, changes nothing and the same seq is still next', async () => {
@@ -77,13 +93,78 @@ describe('cpu executor lifecycle', () => {
       seq: 2,
       commands: [
         { op: 'release', kind: 'material', id: 1 },
-        { op: 'createMesh', id: 1, positions: new Float32Array(9), indices: Uint32Array.of(0, 1, 3) },
+        pms1Mesh(1, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices: [0, 1, 3] }]),
       ],
     });
-    expect(bad).toEqual({ ok: false, reason: 'failed', detail: 'command 1: index 3 at 2 is not below the vertex count 3' });
+    expect(bad).toEqual({ ok: false, reason: 'failed', detail: 'command 1: LOD 0 index 3 at 2 is not below the vertex count 3' });
     expect(ex.stats()).toMatchObject({ appliedResourceSeq: 1, resourceBytes: bytes });
     expect(await ex.capture(s.frame)).toEqual(before);
     expect(await ex.applyResources({ seq: 2, commands: [] })).toEqual({ ok: true, seq: 2 });
+  });
+});
+
+describe('cpu executor at boundary version 2 (phase 1a drawing)', () => {
+  it('reports rgba8 only, a maxTextureSize, and boundary-v1-drawing', async () => {
+    const r = await createCpuExecutor().init(INIT);
+    expect(r).toMatchObject({ ok: true, info: { textureTargets: ['rgba8'], maxTextureSize: 8192 } });
+    expect(r.ok && r.info.features).toContain('boundary-v1-drawing');
+  });
+
+  it('answers failed for a texture, changing nothing, and skips the rows of a material that names one', async () => {
+    const ex = createCpuExecutor();
+    await ex.init(INIT);
+    const texture = { op: 'createTexture' as const, id: 3, target: 'rgba8' as const, srgb: true, width: 4, height: 4, levels: [new Uint8Array(levelBytes('rgba8', 4, 4, 0))] };
+    expect(await ex.applyResources({ seq: 1, commands: [pms1Mesh(1, QUAD, [{ indices: [0, 1, 2, 0, 2, 3] }]), texture] }))
+      .toEqual({ ok: false, reason: 'failed', detail: 'textures are not supported yet' });
+    expect(ex.stats().appliedResourceSeq).toBe(0);
+    const named = { ...flatMaterial(2, [9, 9, 9, 255]), textures: [3, 0, 0, 0, 0] as [number, number, number, number, number] };
+    expect(await ex.applyResources({ seq: 1, commands: [pms1Mesh(1, QUAD, [{ indices: [0, 1, 2, 0, 2, 3] }]), flatMaterial(1, [255, 0, 0, 255]), named] }))
+      .toEqual({ ok: true, seq: 1 });
+    ex.applyWorld(rows([[10, 1, 1, 0, -4, 0], [20, 1, 2, 0, 4, 0]]));
+    const c = await ex.capture(FRAME);
+    expect(ex.stats()).toMatchObject({ instances: 1, skippedInstances: 1, ignoredHandles: 0 });
+    expect([c.entityIds[8 * 16 + 4], c.entityIds[8 * 16 + 12]]).toEqual([10, 0]);
+  });
+
+  it('draws only the row\'s part of a two-part mesh, skips a part the mesh lacks, and counts ignored handles', async () => {
+    const ex = createCpuExecutor();
+    await ex.init(INIT);
+    // Part 0 is the lower-left triangle of the quad, part 1 the upper-right.
+    await ex.applyResources({ seq: 1, commands: [pms1Mesh(1, QUAD, [{ indices: [0, 1, 3, 1, 2, 3], parts: [0, 3, 3, 3] }]), flatMaterial(1, [255, 0, 0, 255])] });
+    ex.applyWorld(rows([[10, 1, 1, 0, -4, 0], [20, 1, 1, 1, 4, 0], [30, 1, 1, 2, 0, 4]]));
+    const c = await ex.capture({ ...FRAME, draw: { handles: Uint32Array.of(1, 2, 3, 77), lods: Uint8Array.of(0, 3, 0, 0) } });
+    expect(ex.stats()).toMatchObject({ instances: 2, triangles: 2, drawCalls: 2, skippedInstances: 1, ignoredHandles: 1 });
+    const id = (x: number, y: number) => c.entityIds[y * 16 + x];
+    expect([id(3, 9), id(5, 7)]).toEqual([10, 0]); // row 10, part 0: lower left only (y grows downwards)
+    expect([id(13, 7), id(11, 9)]).toEqual([20, 0]); // row 20, part 1: upper right only; its LOD 3 draws the only LOD
+  });
+
+  it('answers busy to an overlapping applyResources, and the first call still succeeds', async () => {
+    const ex = createCpuExecutor();
+    await ex.init(INIT);
+    const first = ex.applyResources({ seq: 1, commands: [flatMaterial(1, [1, 2, 3, 255])] });
+    const second = ex.applyResources({ seq: 2, commands: [flatMaterial(2, [1, 2, 3, 255])] });
+    expect(await second).toEqual({ ok: false, reason: 'busy', detail: BUSY_DETAIL });
+    expect(await first).toEqual({ ok: true, seq: 1 });
+    expect(await ex.applyResources({ seq: 2, commands: [] })).toEqual({ ok: true, seq: 2 });
+  });
+
+  it('after forceLoss: isLost, render draws nothing and says why with the frame, capture rejects, applyResources fails; destroy and init recover', async () => {
+    const ex = createCpuExecutor();
+    const s = buildProbeScene();
+    await ex.init({ api: 'cpu', width: 256, height: 256 });
+    await ex.applyResources(s.resources);
+    ex.applyWorld(s.world);
+    ex.forceLoss();
+    expect(ex.isLost()).toBe(true);
+    expect(ex.render({ ...s.frame, frame: 7 })).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError).toEqual({ frame: 7, message: expect.stringMatching(/lost/) });
+    await expect(ex.capture(s.frame)).rejects.toThrow(/lost/);
+    expect(await ex.applyResources({ seq: 2, commands: [] })).toMatchObject({ ok: false, reason: 'failed', detail: expect.stringMatching(/lost/) });
+    expect(ex.applyWorld(probeDestroyStep(s).world)).toEqual({ ok: true, revision: 2 });
+    ex.destroy();
+    await ex.init({ api: 'cpu', width: 256, height: 256 });
+    expect(ex.isLost()).toBe(false);
   });
 });
 
@@ -91,26 +172,20 @@ describe('cpu executor tie rules', () => {
   it('draws in the plan group order: at equal depth the instance of the first group wins, not the first row', async () => {
     const ex = createCpuExecutor();
     await ex.init(INIT);
-    const quad = { positions: new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), indices: Uint32Array.of(0, 1, 2, 0, 2, 3) };
+    const quad = (id: number) => pms1Mesh(id, QUAD, [{ indices: [0, 1, 2, 0, 2, 3] }]);
     await ex.applyResources({
       seq: 1,
-      commands: [
-        { op: 'createMesh', id: 1, ...quad }, { op: 'createMesh', id: 2, ...quad },
-        { op: 'createMaterial', id: 1, baseColor: [255, 0, 0, 255] }, { op: 'createMaterial', id: 2, baseColor: [0, 0, 255, 255] },
-      ],
+      commands: [quad(1), quad(2), flatMaterial(1, [255, 0, 0, 255]), flatMaterial(2, [0, 0, 255, 255])],
     });
     // Rows: A (mesh 1, far left), B (mesh 2), C (mesh 1). B and C cover the same pixels at the same depth.
     // Groups: (mesh 1: A, C), then (mesh 2: B). C is drawn before B, so C wins although B is the earlier row.
     const w: WorldChangeBatch = emptyBatch(1);
     w.create = {
       handles: Uint32Array.of(1, 2, 3), entityIds: Uint32Array.of(10, 20, 30), meshes: Uint32Array.of(1, 2, 1), materials: Uint32Array.of(1, 2, 1),
-      boundsRadii: new Float32Array(3), transforms: Float32Array.from([...translateScale(-6, 6, -5, 2), ...translateScale(2, 0, -5, 4), ...translateScale(2, 0, -5, 4)]),
+      parts: new Uint32Array(3), boundsRadii: new Float32Array(3), transforms: Float32Array.from([...translateScale(-6, 6, -5, 2), ...translateScale(2, 0, -5, 4), ...translateScale(2, 0, -5, 4)]),
     };
     expect(ex.applyWorld(w).ok).toBe(true);
-    const f: FrameRequest = {
-      frame: 1, tick: 1, alpha: 0, view: identity(), projection: ortho(-8, 8, -8, 8, 1, 11), viewport: { width: 16, height: 16 }, resetHistory: false,
-    };
-    const c = await ex.capture(f);
+    const c = await ex.capture(FRAME);
     expect(c.entityIds[8 * 16 + 10]).toBe(30);
     expect(ex.stats().drawCalls).toBe(2);
   });

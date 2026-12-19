@@ -106,7 +106,7 @@ export async function runConformance(make: () => Promise<Executor>, init: Execut
     await step('no-draw-list', async () => {
       const pick = () => {
         const t = ex.stats();
-        return { instances: t.instances, skippedInstances: t.skippedInstances, drawCalls: t.drawCalls };
+        return { instances: t.instances, skippedInstances: t.skippedInstances, drawCalls: t.drawCalls, ignoredHandles: t.ignoredHandles };
       };
       expect(capture !== undefined, 'no capture of the open frame');
       const all = pick();

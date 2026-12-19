@@ -60,6 +60,7 @@ function hangingExecutor(): Executor {
     capture: never,
     stats: never,
     isLost: never,
+    forceLoss: never,
     destroy: () => {},
   };
 }
@@ -80,7 +81,7 @@ function canvasOf(width: number, height: number): HTMLCanvasElement {
  */
 function checkPresentation(exec: Executor, canvas: HTMLCanvasElement, f: FrameRequest, samples: readonly ProbeSample[]): Presentation {
   const r = exec.render(f);
-  if (!r.drawn) return { status: 'fail', detail: `render: drawn: false: ${exec.stats().lastRenderError ?? 'no reason given'}` };
+  if (!r.drawn) return { status: 'fail', detail: `render: drawn: false: ${exec.stats().lastRenderError?.message ?? 'no reason given'}` };
   const w = canvas.width;
   const h = canvas.height;
   if (w !== f.viewport.width || h !== f.viewport.height) {

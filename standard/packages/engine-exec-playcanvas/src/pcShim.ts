@@ -3,7 +3,9 @@
  * members its type declarations expose without an underscore and without an `@ignore` / `@private` tag
  * (`test/shim.test.ts` enforces this against the pinned `playcanvas.d.ts`). Each function here reads or calls
  * something that is not public, and `SHIM_CALLS` lists it with why it is needed and what it risks, so a PlayCanvas
- * upgrade knows exactly what to re-check. The pinned version is `playcanvas@2.25.0`.
+ * upgrade knows exactly what to re-check. The one exception is `loseWebglContext`: a browser call whose member name
+ * collides with a tagged PlayCanvas one, kept here so the name-based test stays strict. The pinned version is
+ * `playcanvas@2.25.0`.
  */
 import type { AppBase, GraphicsDevice, Layer } from 'playcanvas';
 
@@ -60,13 +62,31 @@ export const SHIM_CALLS: readonly ShimCall[] = [
       'only observable through error scopes on the GPUDevice, which PlayCanvas keeps in WebgpuGraphicsDevice.wgpu ' +
       '(not in the public declarations). applyResources pushes validation and out-of-memory scopes on it around the ' +
       'Mesh / VertexBuffer construction (PlayCanvas creates and writes those GPUBuffers synchronously in Mesh.update ' +
-      'and VertexBuffer.unlock), and render does the same around the frame to remember a presentation failure.',
+      'and VertexBuffer.unlock), and render does the same around the frame to remember a presentation failure. ' +
+      'forceLoss calls destroy() on it, the contract\'s way to lose a WebGPU device on purpose.',
     risk:
       'Internal field with no compatibility promise: it may be renamed, or PlayCanvas may defer buffer creation to ' +
       'the first draw, in which case a scope would see nothing and a failure would surface later. A missing field ' +
-      'answers undefined, and then no scope is pushed (the batch is judged by exceptions alone).',
+      'answers undefined, and then no scope is pushed (the batch is judged by exceptions alone) and forceLoss only marks ' +
+      'the executor lost.',
+  },
+  {
+    name: 'loseWebglContext',
+    why:
+      'forceLoss on WebGL2 loses the context this executor made and handed PlayCanvas, through the browser\'s own ' +
+      'WEBGL_lose_context extension. That is not a PlayCanvas internal, but the call is named loseContext, and ' +
+      'PlayCanvas tags its own GraphicsDevice#loseContext @ignore, so the name-based boundary test would count it; it ' +
+      'lives here so that test stays strict for every other use of the name.',
+    risk:
+      'None from PlayCanvas: the call goes to the browser extension, never to a PlayCanvas object. A browser without ' +
+      'the extension answers null, and then forceLoss only marks the executor lost.',
   },
 ];
+
+/** Loses a WebGL2 context through the browser's WEBGL_lose_context extension (not a PlayCanvas call; see SHIM_CALLS). */
+export function loseWebglContext(gl: WebGL2RenderingContext): void {
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+}
 
 /** Draws one frame through the application's renderer: AppBase#render (@ignore). */
 export function renderFrame(app: AppBase): void {

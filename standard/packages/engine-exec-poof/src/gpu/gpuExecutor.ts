@@ -11,23 +11,29 @@
  *
  * Resource creation runs inside validation and out-of-memory error scopes: a batch with a GPU error is undone and
  * answers `failed`. A device loss is remembered; the backend does not recover by itself.
+ *
+ * Boundary version 2, phase 1a drawing (`boundary-v1-drawing`, until its own task): float positions from
+ * `positionsOf` are uploaded, LOD 0 only, its indices widened to 32 bits; a row draws its part's index range;
+ * `createTexture` answers `failed`; colour is the material's base colour, flat.
  */
 import type {
-  Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch, ResourceResult, Rgba,
+  Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch, ResourceResult,
 } from '@pof-std/engine-render3d';
-import { createResourceLedger, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
-import { INSTANCE_BYTES, instanceCapacityFor, mul, packInstances } from '../drawGroups.ts';
+import { BUSY_DETAIL, createResourceLedger, notInitialised, planDraw, positionsOf, stageResources } from '@pof-std/engine-render3d';
+import { INSTANCE_BYTES, NO_TEXTURES, instanceCapacityFor, materialEntry, mul, packInstances, type FlatMaterial } from '../drawGroups.ts';
 import { LOC, WGSL } from './shaders.ts';
 import {
   BUFFER_USAGE, COLOR_FORMAT, DEPTH_FORMAT, ID_FORMAT, MAP_READ, PRESENT_DEPTH_BYTES_PER_PIXEL, TARGET_BYTES_PER_PIXEL, TEXTURE_USAGE,
   createPresentDepth, createTargets, destroyTargets, encodeReadback, unpackReadback, type Targets,
 } from './targets.ts';
 
-const FEATURES = ['opaque-triangles', 'flat-color', 'instanced', 'no-transparency'];
+const FEATURES = ['opaque-triangles', 'flat-color', 'instanced', 'no-transparency', 'boundary-v1-drawing'];
+const FORCED = 'forceLoss() destroyed the device';
 const UNIFORM_BYTES = 64;
 
-interface GpuMesh { vertex: GPUBuffer; index: GPUBuffer; indexCount: number; bytes: number }
-interface Pass { drawCalls: number; triangles: number; instances: number; skipped: number }
+/** LOD 0 of a mesh on the GPU; `parts` (first, count pairs) stays on the CPU to choose each draw's index range. */
+interface GpuMesh { vertex: GPUBuffer; index: GPUBuffer; parts: Uint32Array; bytes: number }
+interface Pass { drawCalls: number; triangles: number; instances: number; skipped: number; ignored: number }
 interface PresentDepth { texture: GPUTexture; view: GPUTextureView; width: number; height: number }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -79,13 +85,17 @@ export function createGpuExecutor(world: RenderWorld): Executor {
   let canvasContext: GPUCanvasContext | undefined;
   /** Why there is no presentation surface, when there is none. */
   let noSurface: string | undefined;
-  let lastRenderError: string | undefined;
+  let lastRenderError: { frame: number; message: string } | undefined;
   let width = 1;
   let height = 1;
+  let maxTextureSize = 0;
+  let applying = false;
   const meshes = new Map<number, GpuMesh>();
-  const materials = new Map<number, Rgba>();
-  const ledger = createResourceLedger();
-  let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0 };
+  const materials = new Map<number, FlatMaterial>();
+  /** Never filled while textures are not supported; the presence rule reads it. */
+  const textures = new Map<number, never>();
+  let ledger = createResourceLedger();
+  let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
   const viewProj = new Float32Array(16);
 
   const race = <T>(p: Promise<T>): Promise<T> => Promise.race([p, lostRejection]);
@@ -104,12 +114,12 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     instanceCapacity = cap;
   }
 
-  function createMesh(dev: GPUDevice, positions: Float32Array, indices: Uint32Array): GpuMesh {
+  function createMesh(dev: GPUDevice, positions: Float32Array, indices: Uint32Array, parts: Uint32Array): GpuMesh {
     const vertex = dev.createBuffer({ label: 'poof positions', size: align4(positions.byteLength), usage: BUFFER_USAGE.VERTEX | BUFFER_USAGE.COPY_DST });
     const index = dev.createBuffer({ label: 'poof indices', size: Math.max(4, align4(indices.byteLength)), usage: BUFFER_USAGE.INDEX | BUFFER_USAGE.COPY_DST });
     dev.queue.writeBuffer(vertex, 0, positions as Float32Array<ArrayBuffer>);
     if (indices.byteLength > 0) dev.queue.writeBuffer(index, 0, indices as Uint32Array<ArrayBuffer>);
-    return { vertex, index, indexCount: indices.length, bytes: vertex.size + index.size };
+    return { vertex, index, parts, bytes: vertex.size + index.size };
   }
 
   function deleteMesh(m: GpuMesh): void {
@@ -125,7 +135,10 @@ export function createGpuExecutor(world: RenderWorld): Executor {
   function draw(dev: GPUDevice, pass: GPURenderPassEncoder, f: FrameRequest, pipeline: GPURenderPipeline, bindGroup: GPUBindGroup): void {
     // Group the drawable rows by (mesh, material), fill the staging copy and upload it once.
     const v = world.view();
-    const plan = planDraw(v, f, (id) => meshes.get(id), (id) => materials.get(id));
+    const plan = planDraw(v, f, (id) => {
+      const m = meshes.get(id);
+      return m && { mesh: m, lods: 1, parts: m.parts.length / 2 };
+    }, (id) => materialEntry(materials.get(id), textures));
     ensureInstances(dev, plan.instances);
     const bytes = packInstances(v, plan, staging);
     if (bytes > 0) dev.queue.writeBuffer(instanceBuffer!, 0, staging, 0, bytes);
@@ -137,13 +150,15 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     pass.setVertexBuffer(1, instanceBuffer!);
     let triangles = 0;
     for (const c of plan.groups) {
+      const first = c.mesh.parts[c.part * 2];
+      const count = c.mesh.parts[c.part * 2 + 1];
       pass.setVertexBuffer(0, c.mesh.vertex);
       pass.setIndexBuffer(c.mesh.index, 'uint32');
-      if (c.mesh.indexCount > 0) pass.drawIndexed(c.mesh.indexCount, c.rows.length, 0, 0, c.first);
-      triangles += (c.mesh.indexCount / 3) * c.rows.length;
+      if (count > 0) pass.drawIndexed(count, c.rows.length, first, 0, c.first);
+      triangles += (count / 3) * c.rows.length;
     }
     pass.end();
-    last = { drawCalls: plan.groups.length, triangles, instances: plan.instances, skipped: plan.skipped };
+    last = { drawCalls: plan.groups.length, triangles, instances: plan.instances, skipped: plan.skipped, ignored: plan.ignored };
   }
 
   /** Destroys every GPU object this backend created (the device last) and forgets its resources. */
@@ -176,10 +191,46 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     device = undefined;
   }
 
-  const notDrawn = (why: string): { drawn: boolean } => {
-    lastRenderError = why;
+  const notDrawn = (frame: number, why: string): { drawn: boolean } => {
+    lastRenderError = { frame, message: why };
     return { drawn: false };
   };
+
+  async function apply(dev: GPUDevice, b: ResourceBatch): Promise<ResourceResult> {
+    if (lostMessage !== undefined) return { ok: false, reason: 'failed', detail: lostDetail() };
+    // Seq, the command rules and every release are checked before anything is created.
+    const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys(), texture: textures.keys() }, { maxTextureSize });
+    if (!checked.ok) return checked;
+    if (checked.commands.some((c) => c.op === 'createTexture')) return { ok: false, reason: 'failed', detail: NO_TEXTURES };
+    dev.pushErrorScope('out-of-memory');
+    dev.pushErrorScope('validation');
+    const staged = stageResources(checked.commands, { meshes, materials, textures }, {
+      createMesh: (c) => createMesh(dev, positionsOf(c), Uint32Array.from(c.lods[0].indices), c.lods[0].parts.slice()),
+      createMaterial: (c): FlatMaterial => ({ color: [c.baseColor[0], c.baseColor[1], c.baseColor[2], c.baseColor[3]], textures: [...c.textures] }),
+      createTexture: (): never => {
+        throw new Error(NO_TEXTURES);
+      },
+      destroyMesh: deleteMesh,
+      destroyMaterial: () => {},
+      destroyTexture: () => {},
+    });
+    const scopes = Promise.all([dev.popErrorScope(), dev.popErrorScope()]);
+    let error: GPUError | null | undefined;
+    try {
+      error = (await race(scopes)).find((x) => x !== null);
+    } catch {
+      error = undefined; // lost while waiting: reported below
+    }
+    if (!staged.ok) return { ok: false, reason: 'failed', detail: lostMessage !== undefined ? lostDetail() : staged.detail };
+    if (lostMessage !== undefined || error) {
+      staged.staged.abort();
+      const detail = lostMessage !== undefined ? lostDetail() : `a GPU error while creating the batch's buffers: ${error!.message}`;
+      return { ok: false, reason: 'failed', detail };
+    }
+    staged.staged.commit();
+    ledger.commit(b);
+    return { ok: true, seq: ledger.seq() };
+  }
 
   return {
     async init(o: ExecutorInit): Promise<InitResult> {
@@ -207,7 +258,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       lostMessage = undefined;
       lastRenderError = undefined;
       lostRejection = dev.lost.then((info) => {
-        lostMessage = info.message !== '' ? info.message : `reason '${info.reason}'`;
+        lostMessage ??= info.message !== '' ? info.message : `reason '${info.reason}'`;
         throw new Error(lostDetail());
       });
       lostRejection.catch(() => {}); // observed by `race`; this only keeps an unraced loss from being unhandled
@@ -215,6 +266,9 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       try {
         width = o.width;
         height = o.height;
+        maxTextureSize = dev.limits.maxTextureDimension2D;
+        applying = false;
+        ledger = createResourceLedger();
         dev.pushErrorScope('validation');
         uniform = dev.createBuffer({ label: 'poof view-projection', size: UNIFORM_BYTES, usage: BUFFER_USAGE.UNIFORM | BUFFER_USAGE.COPY_DST });
         const module = dev.createShaderModule({ label: 'poof wgsl', code: WGSL });
@@ -253,40 +307,23 @@ export function createGpuExecutor(world: RenderWorld): Executor {
 
       const ai = adapter.info as GPUAdapterInfo | undefined;
       const named = ai ? (ai.description || [ai.vendor, ai.architecture, ai.device].filter((s) => s !== '').join(' ')) : '';
-      const info: ExecutorInfo = { executor: 'poof', api: 'webgpu', adapter: named !== '' ? named : 'webgpu', features: [...FEATURES] };
+      const info: ExecutorInfo = {
+        executor: 'poof', api: 'webgpu', adapter: named !== '' ? named : 'webgpu', features: [...FEATURES], textureTargets: ['rgba8'], maxTextureSize,
+      };
       return { ok: true, info };
     },
 
     async applyResources(b: ResourceBatch): Promise<ResourceResult> {
       const dev = live();
-      if (lostMessage !== undefined) return { ok: false, reason: 'failed', detail: lostDetail() };
-      // Seq, the command rules and every release are checked before anything is created.
-      const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys() });
-      if (!checked.ok) return checked;
-      dev.pushErrorScope('out-of-memory');
-      dev.pushErrorScope('validation');
-      const staged = stageResources(checked.commands, { meshes, materials }, {
-        createMesh: (c) => createMesh(dev, c.positions, c.indices),
-        createMaterial: (c): Rgba => [c.baseColor[0], c.baseColor[1], c.baseColor[2], c.baseColor[3]],
-        destroyMesh: deleteMesh,
-        destroyMaterial: () => {},
-      });
-      const scopes = Promise.all([dev.popErrorScope(), dev.popErrorScope()]);
-      let error: GPUError | null | undefined;
+      if (applying) return { ok: false, reason: 'busy', detail: BUSY_DETAIL };
+      applying = true;
       try {
-        error = (await race(scopes)).find((x) => x !== null);
-      } catch {
-        error = undefined; // lost while waiting: reported below
+        // Settle one microtask later at least, so a call made before this one returns sees it pending.
+        await Promise.resolve();
+        return await apply(dev, b);
+      } finally {
+        applying = false;
       }
-      if (!staged.ok) return { ok: false, reason: 'failed', detail: lostMessage !== undefined ? lostDetail() : staged.detail };
-      if (lostMessage !== undefined || error) {
-        staged.staged.abort();
-        const detail = lostMessage !== undefined ? lostDetail() : `a GPU error while creating the batch's buffers: ${error!.message}`;
-        return { ok: false, reason: 'failed', detail };
-      }
-      staged.staged.commit();
-      ledger.commit(b);
-      return { ok: true, seq: ledger.seq() };
     },
 
     applyWorld: (b) => {
@@ -296,8 +333,8 @@ export function createGpuExecutor(world: RenderWorld): Executor {
 
     render(f: FrameRequest) {
       const dev = live();
-      if (lostMessage !== undefined) return notDrawn(lostDetail());
-      if (!canvasContext || !canvas) return notDrawn(noSurface ?? 'no presentation surface');
+      if (lostMessage !== undefined) return notDrawn(f.frame, lostDetail());
+      if (!canvasContext || !canvas) return notDrawn(f.frame, noSurface ?? 'no presentation surface');
       const [w, h] = sizeOf(f);
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
@@ -305,7 +342,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       try {
         out = canvasContext.getCurrentTexture();
       } catch (e) {
-        return notDrawn(`the canvas gave no current texture: ${message(e)}`);
+        return notDrawn(f.frame, `the canvas gave no current texture: ${message(e)}`);
       }
       if (!presentDepth || presentDepth.width !== w || presentDepth.height !== h) {
         presentDepth?.texture.destroy();
@@ -321,9 +358,11 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       });
       draw(dev, pass, f, presentPipeline!, presentBindGroup!);
       dev.queue.submit([encoder.finish()]);
-      // A validation error surfaces after this call returns: it is remembered for stats().lastRenderError.
+      // A validation error surfaces after this call returns: it is remembered for stats().lastRenderError, under the
+      // number of the frame that was submitted, whichever frame is current when it arrives.
+      const submitted = f.frame;
       dev.popErrorScope().then((e) => {
-        if (e) lastRenderError = `render: ${e.message}`;
+        if (e) lastRenderError = { frame: submitted, message: `render: ${e.message}` };
       }, () => {});
       lastRenderError = undefined;
       return { drawn: true };
@@ -381,6 +420,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       for (const m of meshes.values()) meshGpu += m.bytes;
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
+        ignoredHandles: last.ignored,
         resourceBytes: {
           meshGpu,
           meshCpu: 0, // mesh data is uploaded and not kept
@@ -391,7 +431,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
           captureTargetsGpu: targets ? targets.width * targets.height * TARGET_BYTES_PER_PIXEL : 0,
         },
         appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(),
-        ...(lastRenderError === undefined ? {} : { lastRenderError }),
+        ...(lastRenderError === undefined ? {} : { lastRenderError: { ...lastRenderError } }),
       };
     },
 
@@ -400,9 +440,15 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       return lostMessage !== undefined;
     },
 
+    forceLoss() {
+      const dev = live();
+      lostMessage ??= FORCED;
+      dev.destroy();
+    },
+
     destroy() {
       releaseAll();
-      last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0 };
+      last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
     },
   };
 }

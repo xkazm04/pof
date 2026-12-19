@@ -13,6 +13,7 @@ import type { WorldChangeBatch } from './changes.ts';
 import type { FrameRequest } from './frame.ts';
 import { createHandlePool } from './handles.ts';
 import { identity, ortho, translateScale } from './mat4.ts';
+import { flatMaterial, pms1Mesh } from './resources.ts';
 import type { ResourceBatch } from './resources.ts';
 
 export const CONFORMANCE_SIZE = 64;
@@ -21,6 +22,7 @@ export const MID_TONE: readonly [number, number, number, number] = [128, 64, 200
 /** An entity id past 2^24, so a float path cannot carry it exactly. */
 export const WIDE_ID = 0x01020304;
 
+/** Counter-clockwise seen from the camera on +Z, so the quads are front-facing. */
 const QUAD_POSITIONS = [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0];
 const QUAD_INDICES = [0, 1, 2, 0, 2, 3];
 
@@ -45,7 +47,7 @@ export interface ConformanceScene {
   frame: FrameRequest;
   /** A locked list naming A only (a strict subset). */
   subsetFrame: FrameRequest;
-  /** A locked list naming A and a handle that was never live (ignored and not counted). */
+  /** A locked list naming A and a handle that was never live (ignored, and counted in ignoredHandles). */
   staleFrame: FrameRequest;
   /** Where A is: the colour must be `MID_TONE` exactly. */
   midTone: { x: number; y: number; color: readonly [number, number, number, number] };
@@ -53,14 +55,14 @@ export interface ConformanceScene {
   wideId: { x: number; y: number; entityId: number };
   /** What stats() says after each capture. */
   expect: {
-    all: { instances: 2; skippedInstances: 1; drawCalls: 2 };
-    subset: { instances: 1; skippedInstances: 0; drawCalls: 1 };
-    stale: { instances: 1; skippedInstances: 0; drawCalls: 1 };
+    all: { instances: 2; skippedInstances: 1; drawCalls: 2; ignoredHandles: 0 };
+    subset: { instances: 1; skippedInstances: 0; drawCalls: 1; ignoredHandles: 0 };
+    stale: { instances: 1; skippedInstances: 0; drawCalls: 1; ignoredHandles: 1 };
   };
 }
 
-function quad(id: number): ResourceBatch['commands'][number] {
-  return { op: 'createMesh', id, positions: new Float32Array(QUAD_POSITIONS), indices: new Uint32Array(QUAD_INDICES) };
+function quad(id: number, indices: readonly number[] = QUAD_INDICES): ResourceBatch['commands'][number] {
+  return pms1Mesh(id, QUAD_POSITIONS, [{ indices }]);
 }
 
 export function buildConformanceScene(): ConformanceScene {
@@ -74,13 +76,14 @@ export function buildConformanceScene(): ConformanceScene {
     entityIds: Uint32Array.of(7, WIDE_ID, 9),
     meshes: Uint32Array.of(1, 1, 99),
     materials: Uint32Array.of(1, 2, 1),
+    parts: Uint32Array.of(0, 0, 0),
     boundsRadii: Float32Array.of(Math.SQRT2, Math.SQRT2, Math.SQRT2),
     transforms: Float32Array.from([...at(-1), ...at(1), ...at(0)]),
   };
   const revisionGap = emptyBatch(2);
   revisionGap.create = {
     handles: Uint32Array.of(a), entityIds: Uint32Array.of(7), meshes: Uint32Array.of(1), materials: Uint32Array.of(1),
-    boundsRadii: Float32Array.of(1), transforms: at(-1),
+    parts: Uint32Array.of(0), boundsRadii: Float32Array.of(1), transforms: at(-1),
   };
 
   const frame: FrameRequest = {
@@ -94,16 +97,13 @@ export function buildConformanceScene(): ConformanceScene {
   return {
     resources: {
       seq: 1,
-      commands: [quad(1), { op: 'createMaterial', id: 1, baseColor: [...MID_TONE] }, { op: 'createMaterial', id: 2, baseColor: [10, 200, 30, 255] }],
+      commands: [quad(1), flatMaterial(1, [...MID_TONE]), flatMaterial(2, [10, 200, 30, 255])],
     },
-    seqGap: { seq: 2, commands: [{ op: 'createMaterial', id: 5, baseColor: [1, 2, 3, 255] }] },
+    seqGap: { seq: 2, commands: [flatMaterial(5, [1, 2, 3, 255])] },
     unknownRelease: { seq: 2, commands: [{ op: 'release', kind: 'mesh', id: 77 }] },
-    second: { seq: 2, commands: [{ op: 'createMaterial', id: 3, baseColor: [40, 50, 60, 255] }] },
-    badColour: { seq: 3, commands: [{ op: 'createMaterial', id: 4, baseColor: [256, 0, 0, 255] }] },
-    badIndex: {
-      seq: 3,
-      commands: [{ op: 'createMesh', id: 2, positions: new Float32Array(QUAD_POSITIONS), indices: new Uint32Array([0, 1, 4]) }],
-    },
+    second: { seq: 2, commands: [flatMaterial(3, [40, 50, 60, 255])] },
+    badColour: { seq: 3, commands: [flatMaterial(4, [256, 0, 0, 255])] },
+    badIndex: { seq: 3, commands: [quad(2, [0, 1, 4])] },
     revisionGap,
     world,
     frame,
@@ -112,9 +112,9 @@ export function buildConformanceScene(): ConformanceScene {
     midTone: { x: CONFORMANCE_SIZE / 4, y: CONFORMANCE_SIZE / 2, color: MID_TONE },
     wideId: { x: (CONFORMANCE_SIZE * 3) / 4, y: CONFORMANCE_SIZE / 2, entityId: WIDE_ID },
     expect: {
-      all: { instances: 2, skippedInstances: 1, drawCalls: 2 },
-      subset: { instances: 1, skippedInstances: 0, drawCalls: 1 },
-      stale: { instances: 1, skippedInstances: 0, drawCalls: 1 },
+      all: { instances: 2, skippedInstances: 1, drawCalls: 2, ignoredHandles: 0 },
+      subset: { instances: 1, skippedInstances: 0, drawCalls: 1, ignoredHandles: 0 },
+      stale: { instances: 1, skippedInstances: 0, drawCalls: 1, ignoredHandles: 1 },
     },
   };
 }

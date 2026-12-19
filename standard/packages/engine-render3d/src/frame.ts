@@ -1,5 +1,7 @@
-import { assertLittleEndianHost } from './changes.ts';
+import { LITTLE_ENDIAN_HOST, assertLittleEndianHost } from './changes.ts';
 import type { DecodeResult } from './changes.ts';
+import { TEXTURE_ROLES } from './resources.ts';
+import type { TextureRole } from './resources.ts';
 
 export interface LockedDrawList {
   handles: Uint32Array;
@@ -18,24 +20,32 @@ export interface FrameRequest {
   resetHistory: boolean;
   /** Present: locked execution of exactly this list. Absent: the executor decides what to draw. */
   draw?: LockedDrawList;
+  /** Present: the output is that role's stored texel bytes (255, 0, 255 where the material has no texture in it). */
+  debugRole?: TextureRole;
 }
 
-export const FRAME_MAGIC = 0x31524650; // bytes 'P','F','R','1'
+export const FRAME_MAGIC = 0x32524650; // bytes 'P','F','R','2'
 const FIXED_BYTES = 28 + 128; // header + view + projection
 const FLAG_RESET = 1;
 const FLAG_DRAW = 2;
-const KNOWN_FLAGS = FLAG_RESET | FLAG_DRAW;
+const ROLE_SHIFT = 2;
+const ROLE_MASK = 7 << ROLE_SHIFT;
+const KNOWN_FLAGS = FLAG_RESET | FLAG_DRAW | ROLE_MASK;
 
 const padded = (n: number): number => (n + 3) & ~3;
 
 /**
- * Layout, little-endian: u32 magic, frame, tick; f32 alpha; u32 flags (bit 0 resetHistory, bit 1 has draw list),
- * width, height; view (16 f32); projection (16 f32); then, if flagged, u32 count, handles (u32 each), lods (u8 each)
- * padded to a multiple of 4 bytes. Any other flag bit is refused ('bad-flags'). The arrays are copied in host byte
- * order, and every supported host is little-endian (a big-endian host throws).
+ * Layout PFR2, little-endian: u32 magic, frame, tick; f32 alpha; u32 flags (bit 0 resetHistory, bit 1 has draw list,
+ * bits 2..4 the debug role: 0 for none, else 1 + its index in TEXTURE_ROLES), width, height; view (16 f32);
+ * projection (16 f32); then, if flagged, u32 count, handles (u32 each), lods (u8 each) padded to a multiple of 4
+ * bytes. Any other flag bit, or a role value above 5, is refused ('bad-flags'). A debug role that is not one of
+ * TEXTURE_ROLES throws. The arrays are copied in host byte order, and every supported host is little-endian (`host`
+ * false throws).
  */
-export function encodeFrame(f: FrameRequest): ArrayBuffer {
-  assertLittleEndianHost();
+export function encodeFrame(f: FrameRequest, host: boolean = LITTLE_ENDIAN_HOST): ArrayBuffer {
+  assertLittleEndianHost(host);
+  const role = f.debugRole === undefined ? 0 : TEXTURE_ROLES.indexOf(f.debugRole) + 1;
+  if (role === 0 && f.debugRole !== undefined) throw new RangeError(`debugRole must be one of ${TEXTURE_ROLES.join(', ')}`);
   if (f.view.length !== 16 || f.projection.length !== 16) throw new RangeError('view and projection must have 16 entries');
   const d = f.draw;
   if (d && d.handles.length !== d.lods.length) throw new RangeError('draw list handles and lods disagree');
@@ -46,7 +56,7 @@ export function encodeFrame(f: FrameRequest): ArrayBuffer {
   dv.setUint32(4, f.frame, true);
   dv.setUint32(8, f.tick, true);
   dv.setFloat32(12, f.alpha, true);
-  dv.setUint32(16, (f.resetHistory ? FLAG_RESET : 0) | (d ? FLAG_DRAW : 0), true);
+  dv.setUint32(16, (f.resetHistory ? FLAG_RESET : 0) | (d ? FLAG_DRAW : 0) | (role << ROLE_SHIFT), true);
   dv.setUint32(20, f.viewport.width, true);
   dv.setUint32(24, f.viewport.height, true);
   const bytes = new Uint8Array(buf);
@@ -66,7 +76,8 @@ export function decodeFrame(buf: ArrayBuffer): DecodeResult<FrameRequest> {
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== FRAME_MAGIC) return { ok: false, reason: 'bad-magic' };
   const flags = dv.getUint32(16, true);
-  if ((flags & ~KNOWN_FLAGS) !== 0) return { ok: false, reason: 'bad-flags' };
+  const role = (flags & ROLE_MASK) >>> ROLE_SHIFT;
+  if ((flags & ~KNOWN_FLAGS) !== 0 || role > TEXTURE_ROLES.length) return { ok: false, reason: 'bad-flags' };
   const value: FrameRequest = {
     frame: dv.getUint32(4, true),
     tick: dv.getUint32(8, true),
@@ -76,6 +87,7 @@ export function decodeFrame(buf: ArrayBuffer): DecodeResult<FrameRequest> {
     viewport: { width: dv.getUint32(20, true), height: dv.getUint32(24, true) },
     resetHistory: (flags & FLAG_RESET) !== 0,
   };
+  if (role > 0) value.debugRole = TEXTURE_ROLES[role - 1];
   if (flags & FLAG_DRAW) {
     if (buf.byteLength < FIXED_BYTES + 4) return { ok: false, reason: 'truncated' };
     const n = dv.getUint32(FIXED_BYTES, true);

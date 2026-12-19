@@ -10,12 +10,17 @@ import { chromium } from '@playwright/test';
 import { describe, expect, it } from 'vitest';
 import { SWIFTSHADER_ARGS, runMatrix } from '../src/matrix.ts';
 import { startTrialServer } from '../src/server.ts';
-import { expectAllChecks } from './checks.ts';
 
 const ENABLED = process.env.POF_TRIAL_GPU === '1';
 const PKG = fileURLToPath(new URL('../../../kernels/poof-kernel/pkg/', import.meta.url));
 const BUILT = existsSync(`${PKG}poof_kernel.js`) && existsSync(`${PKG}poof_kernel_bg.wasm`);
 const NOT_BUILT = 'the kernel is not built (standard/kernels/poof-kernel/pkg/ is missing): run npm run trial:kernel';
+/**
+ * Ruling R2 of the phase 2 plan: the adapter speaks boundary version 2 from Task 4 on, and the kernel source stays at
+ * boundary 1 until Task 14, so every built kernel is refused at init as a stale build. The tests below that need a
+ * built kernel to draw expect that refusal instead; Task 14 restores their drawing assertions.
+ */
+const STALE = 'kernel was built for boundary version 1; rebuild with npm run trial:kernel';
 
 describe('engine-exec-wgpu: the kernel files', () => {
   it('the server answers /kernel/ only from pkg/, and 404 for what is not there', async () => {
@@ -45,28 +50,14 @@ describe('engine-exec-wgpu: the kernel files', () => {
 });
 
 describe('engine-exec-wgpu (installed Chrome, real GPU)', () => {
-  it('the kernel on WebGPU passes the probe in installed Chrome', async ({ skip }) => {
+  // R2: until Task 14 the built kernel is stale and the cell fails at init. Task 14 restores the probe assertions this
+  // test had before Task 4 (pass, 103 instances and 206 triangles after the destroy step, the byte entries).
+  it('the kernel on WebGPU is refused at init as a stale build (boundary 1) until Task 14', async ({ skip }) => {
     if (!BUILT) skip(NOT_BUILT);
     if (!ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
     const r = await runMatrix({ browsers: ['chrome-gpu'], apis: ['webgpu'], executors: ['wgpu'], headed: true });
     expect(r.cells).toHaveLength(1);
-    expect(r.cells[0]).toMatchObject({ api: 'webgpu', executor: 'wgpu', status: 'pass', failures: [] });
-    expect(r.cells[0].info).toMatchObject({ executor: 'wgpu', api: 'webgpu' });
-    expect(r.cells[0].info!.adapter).not.toBe('');
-    expect(r.cells[0].info!.features.some((f) => f.startsWith('wasm-memory'))).toBe(false); // now resourceBytes.wasmMemory
-    // The harness reads stats after the destroy step: 104 instances drawn at revision 1, 103 in the last pass.
-    expect(r.cells[0].stats).toMatchObject({
-      instances: 103, triangles: 206, skippedInstances: 0, appliedRevision: 2, appliedResourceSeq: 1,
-    });
-    expect(r.cells[0].stats!.drawCalls).toBe(3); // one per (mesh, material) group: materials 2, 3 and 4 after the destroy step
-    const b = r.cells[0].stats!.resourceBytes;
-    // The probe quad (48 + 24 bytes), 128 instances of 72 bytes, the four 256x256 capture targets (16 bytes a pixel).
-    expect(b).toMatchObject({ meshGpu: 72, meshCpu: 0, instanceGpu: 128 * 72, instanceCpu: 128 * 72, captureTargetsGpu: 256 * 256 * 16 });
-    expect(b.worldCpu).toBeGreaterThanOrEqual(104 * 84); // the kernel's rows grow with use (Vec capacity), not with capacity
-    expect(b.wasmMemory).toBeGreaterThan(0);
-    expect('libraryGpu' in b).toBe(false); // no library total to report
-    expect(b.presentTargetsGpu).toBe(256 * 256 * 4); // render's Depth32Float, at the viewport size
-    expectAllChecks(r.cells[0]);
+    expect(r.cells[0]).toMatchObject({ api: 'webgpu', executor: 'wgpu', status: 'fail', detail: `init: init-failed: ${STALE}` });
   }, 180_000);
 
   it('the kernel on WebGL2 either passes or is recorded with its reason', async ({ skip }) => {
@@ -122,15 +113,15 @@ const IN_PAGE = `async ({ api, base, kernel }) => {
   if (!init.ok) return { init: { ok: false, detail: init.reason + ': ' + init.detail } };
   const compilesAfter = [compiles];
   await exec.applyResources({ seq: 1, commands: [
-    { op: 'createMesh', id: 1, positions: new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) },
-    { op: 'createMaterial', id: 1, baseColor: [128, 64, 200, 255] },
-    { op: 'createMaterial', id: 2, baseColor: [1, 254, 37, 90] },
+    r3.pms1Mesh(1, [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], [{ indices: [0, 1, 2, 0, 2, 3] }]),
+    r3.flatMaterial(1, [128, 64, 200, 255]),
+    r3.flatMaterial(2, [1, 254, 37, 90]),
   ] });
   const world = r3.emptyBatch(1);
   const at = (x) => [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, x, 0, -5, 1];
   world.create = {
     handles: new Uint32Array([1, 2]), entityIds: new Uint32Array([16777217, 4000000000]), meshes: new Uint32Array([1, 1]),
-    materials: new Uint32Array([1, 2]), boundsRadii: new Float32Array([1, 1]), transforms: new Float32Array([...at(-1), ...at(1)]),
+    materials: new Uint32Array([1, 2]), parts: new Uint32Array([0, 0]), boundsRadii: new Float32Array([1, 1]), transforms: new Float32Array([...at(-1), ...at(1)]),
   };
   exec.applyWorld(world);
   // Orthographic, near 1 far 11: the quads at z = -5 sit at depth 0.4.
@@ -151,7 +142,7 @@ const IN_PAGE = `async ({ api, base, kernel }) => {
     await new Promise((r) => setTimeout(r, 50));
     let captureError = '';
     try { await exec.capture({ ...frame, frame: 4 }); } catch (e) { captureError = String(e && e.message ? e.message : e); }
-    const res = await exec.applyResources({ seq: 2, commands: [{ op: 'createMaterial', id: 3, baseColor: [1, 2, 3, 4] }] });
+    const res = await exec.applyResources({ seq: 2, commands: [r3.flatMaterial(3, [1, 2, 3, 4])] });
     afterLoss = { captureError, resources: res.ok ? 'ok' : res.reason, drawn: exec.render({ ...frame, frame: 5 }).drawn, isLost: exec.isLost() };
   }
   exec.destroy();
@@ -192,16 +183,18 @@ function expectExact(r: DirectRun): void {
 }
 
 describe('engine-exec-wgpu writes exactly what it is given', () => {
-  it('on WebGL2 in headless Chromium: mid-tone colours, ids past 2^24, depth, no pipeline after init, and a lost context refuses', async ({ skip }) => {
+  // R2: until Task 14 the built kernel reports boundary 1 and the adapter refuses it at init. Task 14 restores this test
+  // to its drawing assertions: expectExact(r) and a lost context that refuses (see expectExact above).
+  it('on WebGL2 in headless Chromium: the built kernel is refused at init as a stale build until Task 14', async ({ skip }) => {
     if (!BUILT) skip(NOT_BUILT);
     const r = await runDirect('chromium-swiftshader', 'webgl2');
-    expectExact(r);
-    expect(r.afterLoss).toEqual({ captureError: expect.stringMatching(/lost/), resources: 'failed', drawn: false, isLost: true });
+    expect(r).toEqual({ init: { ok: false, detail: `init-failed: ${STALE}` } });
   }, 120_000);
 
-  it('on WebGPU in installed Chrome: the same', async ({ skip }) => {
+  // R2: as above; Task 14 restores expectExact(await runDirect('chrome-gpu', 'webgpu')).
+  it('on WebGPU in installed Chrome: the same refusal until Task 14', async ({ skip }) => {
     if (!BUILT) skip(NOT_BUILT);
     if (!ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
-    expectExact(await runDirect('chrome-gpu', 'webgpu'));
+    expect(await runDirect('chrome-gpu', 'webgpu')).toEqual({ init: { ok: false, detail: `init-failed: ${STALE}` } });
   }, 180_000);
 });

@@ -10,10 +10,14 @@
  * applyResources (a rejected promise), `<reason>:<index>` from applyWorld, `decode: <reason>` from render. A capture
  * that cannot be read rejects; it never returns data. Before init and after destroy every method but init and
  * destroy fails with `executor is not initialised`.
+ *
+ * Boundary version 2: this adapter encodes PRS2, PWC2 and PFR2 and expects a kernel that reports boundary 2 and has
+ * `force_loss`. The kernel source is still at boundary 1 until Task 14, so a built kernel is refused at init as a
+ * stale build. `busy` (an overlapping applyResources) is answered here, before anything reaches the kernel.
  */
 import {
-  BATCH_MAGIC, BOUNDARY_VERSION, DEFAULT_EXECUTOR_CAPACITY, FRAME_MAGIC, RESOURCES_MAGIC, encodeBatch, encodeFrame, encodeResources,
-  notInitialised,
+  BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, FRAME_MAGIC, RESOURCES_MAGIC, encodeBatch, encodeFrame,
+  encodeResources, notInitialised,
 } from '@pof-std/engine-render3d';
 import type {
   ApplyRefusal, Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, ResourceBatch, ResourceResult,
@@ -29,6 +33,8 @@ interface KernelHandle {
   capture(frame: Uint8Array): Promise<unknown>;
   stats(): string;
   is_lost(): boolean;
+  /** Boundary 2: loses the device on purpose (WebGPU `device.destroy()`, WebGL2 `WEBGL_lose_context`). */
+  force_loss(): void;
   release(): void;
   free(): void;
 }
@@ -80,6 +86,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
   let webgpuCanvas: HTMLCanvasElement | OffscreenCanvas | undefined;
   let width = 1;
   let height = 1;
+  let applying = false;
 
   const live = (): KernelHandle => {
     if (!kernel) throw notInitialised();
@@ -91,6 +98,27 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
     if (memory) s.resourceBytes.wasmMemory = memory.buffer.byteLength;
     return s;
   };
+
+  async function apply(k: KernelHandle, b: ResourceBatch): Promise<ResourceResult> {
+    let bytes: ArrayBuffer;
+    try {
+      bytes = encodeResources(b);
+    } catch (e) {
+      // A batch the encoding cannot carry (a colour outside 0..255, an unknown enumeration): refused in the kernel's
+      // order (a loss, then a seq gap, then the rule), and nothing reaches the kernel.
+      if (k.is_lost()) return { ok: false, reason: 'failed', detail: 'the graphics device is lost' };
+      const applied = stats(k).appliedResourceSeq;
+      if (b.seq !== applied + 1) return { ok: false, reason: 'seq-gap', detail: `expected seq ${applied + 1}, got ${b.seq}` };
+      return { ok: false, reason: 'failed', detail: message(e) };
+    }
+    try {
+      return { ok: true, seq: Number(await k.apply_resources(bytesOf(bytes))) };
+    } catch (e) {
+      const [reason, detail] = split(message(e), ': ');
+      if (reason === 'seq-gap' || reason === 'unknown-id') return { ok: false, reason, detail };
+      return { ok: false, reason: 'failed', detail: reason === 'failed' ? detail : message(e) };
+    }
+  }
 
   return {
     async init(i: ExecutorInit): Promise<InitResult> {
@@ -122,29 +150,21 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       webgpuCanvas = i.api === 'webgpu' ? i.canvas : undefined;
       width = i.width;
       height = i.height;
+      applying = false;
       const info = JSON.parse(k.info()) as ExecutorInfo;
       return { ok: true, info };
     },
 
     async applyResources(b: ResourceBatch): Promise<ResourceResult> {
       const k = live();
-      let bytes: ArrayBuffer;
+      if (applying) return { ok: false, reason: 'busy', detail: BUSY_DETAIL };
+      applying = true;
       try {
-        bytes = encodeResources(b);
-      } catch (e) {
-        // A batch the encoding cannot carry (a colour outside 0..255): refused in the kernel's order (a loss, then
-        // a seq gap, then the rule), and nothing reaches the kernel.
-        if (k.is_lost()) return { ok: false, reason: 'failed', detail: 'the graphics device is lost' };
-        const applied = stats(k).appliedResourceSeq;
-        if (b.seq !== applied + 1) return { ok: false, reason: 'seq-gap', detail: `expected seq ${applied + 1}, got ${b.seq}` };
-        return { ok: false, reason: 'failed', detail: message(e) };
-      }
-      try {
-        return { ok: true, seq: Number(await k.apply_resources(bytesOf(bytes))) };
-      } catch (e) {
-        const [reason, detail] = split(message(e), ': ');
-        if (reason === 'seq-gap' || reason === 'unknown-id') return { ok: false, reason, detail };
-        return { ok: false, reason: 'failed', detail: reason === 'failed' ? detail : message(e) };
+        // Settle one microtask later at least, so a call made before this one returns sees it pending.
+        await Promise.resolve();
+        return await apply(k, b);
+      } finally {
+        applying = false;
       }
     },
 
@@ -191,6 +211,8 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
     stats: (): ExecutorStats => stats(live()),
 
     isLost: () => live().is_lost(),
+
+    forceLoss: () => live().force_loss(),
 
     destroy() {
       const k = kernel;

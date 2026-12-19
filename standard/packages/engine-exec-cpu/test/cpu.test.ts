@@ -28,7 +28,8 @@ describe('cpu reference executor', () => {
       ok: true,
       info: {
         executor: 'cpu', api: 'cpu', adapter: 'cpu-reference',
-        features: ['opaque-triangles', 'flat-color', 'no-transparency', 'no-near-clip'],
+        features: ['opaque-triangles', 'flat-color', 'no-transparency', 'no-near-clip', 'boundary-v1-drawing'],
+        textureTargets: ['rgba8'], maxTextureSize: 8192,
       },
     });
   });
@@ -84,7 +85,7 @@ describe('cpu reference executor', () => {
     const extra = emptyBatch(2);
     extra.create = {
       handles: new Uint32Array([200]), entityIds: new Uint32Array([999]), meshes: new Uint32Array([99]),
-      materials: new Uint32Array([1]), boundsRadii: new Float32Array([1]), transforms: s.world.create.transforms.slice(0, 16),
+      materials: new Uint32Array([1]), parts: new Uint32Array(1), boundsRadii: new Float32Array([1]), transforms: s.world.create.transforms.slice(0, 16),
     };
     expect(ex.applyWorld(extra)).toEqual({ ok: true, revision: 2 });
     const frame = { ...s.frame, draw: { handles: new Uint32Array([...s.frame.draw!.handles, 200]), lods: new Uint8Array(105) } };

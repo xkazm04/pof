@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeFrame, encodeFrame, identity, ortho, type FrameRequest } from '../src/index.ts';
+import { FRAME_MAGIC, TEXTURE_ROLES, decodeFrame, encodeFrame, identity, ortho, type FrameRequest, type TextureRole } from '../src/index.ts';
 
 const base = (): FrameRequest => ({
   frame: 12, tick: 34, alpha: 0.5,
@@ -7,7 +7,7 @@ const base = (): FrameRequest => ({
   viewport: { width: 256, height: 128 }, resetHistory: true,
 });
 
-describe('frame codec', () => {
+describe('frame codec (PFR2)', () => {
   it('round-trips a frame without a draw list in 156 bytes', () => {
     const buf = encodeFrame(base());
     expect(buf.byteLength).toBe(156);
@@ -22,6 +22,7 @@ describe('frame codec', () => {
     expect(Array.from(r.value.view)).toEqual(Array.from(identity()));
     expect(Array.from(r.value.projection)).toEqual(Array.from(ortho(-8, 8, -8, 8, 0, 16)));
     expect('draw' in r.value).toBe(false);
+    expect('debugRole' in r.value).toBe(false);
   });
 
   it('round-trips a draw list with a length that needs padding', () => {
@@ -42,8 +43,24 @@ describe('frame codec', () => {
     expect(r.ok && r.value.draw?.handles.length).toBe(0);
   });
 
-  it('writes the PFR1 magic', () => {
-    expect(Array.from(new Uint8Array(encodeFrame(base())).slice(0, 4))).toEqual([0x50, 0x46, 0x52, 0x31]);
+  it('carries every debug role in flag bits 2..4 as 1 + its index, beside the other flags', () => {
+    TEXTURE_ROLES.forEach((role, i) => {
+      const f: FrameRequest = { ...base(), debugRole: role, draw: { handles: Uint32Array.of(1), lods: Uint8Array.of(0) } };
+      const buf = encodeFrame(f);
+      expect(new DataView(buf).getUint32(16, true)).toBe(1 | 2 | ((i + 1) << 2));
+      const r = decodeFrame(buf);
+      expect(r.ok && r.value.debugRole).toBe(role);
+      expect(r.ok && r.value.resetHistory && r.value.draw?.handles[0]).toBe(1);
+    });
+  });
+
+  it('refuses to encode a debug role that is not one of TEXTURE_ROLES', () => {
+    expect(() => encodeFrame({ ...base(), debugRole: 'albedo' as TextureRole })).toThrow(RangeError);
+  });
+
+  it('writes the PFR2 magic', () => {
+    expect(Array.from(new Uint8Array(encodeFrame(base())).slice(0, 4))).toEqual([0x50, 0x46, 0x52, 0x32]);
+    expect(FRAME_MAGIC).toBe(0x32524650);
   });
 
   it('refuses bad magic, truncation and wrong lengths', () => {
@@ -59,11 +76,11 @@ describe('frame codec', () => {
     expect(decodeFrame(new Uint8Array(160).buffer).ok).toBe(false);
   });
 
-  it('refuses an unknown flag bit, whatever else the frame says', () => {
-    for (const bit of [4, 8, 0x80000000]) {
+  it('refuses an unknown flag bit or a role value above 5, whatever else the frame says', () => {
+    for (const bits of [1 << 5, 1 << 8, 0x80000000, 6 << 2, 7 << 2]) {
       const buf = encodeFrame(base());
       const dv = new DataView(buf);
-      dv.setUint32(16, dv.getUint32(16, true) | bit, true);
+      dv.setUint32(16, dv.getUint32(16, true) | bits, true);
       expect(decodeFrame(buf)).toEqual({ ok: false, reason: 'bad-flags' });
     }
   });

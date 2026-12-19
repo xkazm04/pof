@@ -50,7 +50,7 @@ vitest `include` and the boundary test pick it up with no shared-file edit.
 | `@pof-std/engine-host` | yes | both sides of `pof.host/1` + `pof.ai/1`. Host: `createHost` frames the game with `sandbox="allow-scripts"` only (opaque origin), validates every message, answers each request id once, refuses undeclared stores `not-declared`, rate-limits, forwards visibility. Stores: `host` (IndexedDB on the host origin, never overwrites a newer save), `file` (download / pick a `.poofsave.json`). AI: `chainAi` over `bridgeAi` (Poof Bridge) and `keyAi` (stub) in the manifest's `playerProviders` order. Game side: `connectHost` and `createLocalStore`. Save hashes use a pure-TS sha256 (`crypto.subtle` is absent on a LAN http page); `standard/test/engine-save-hash.test.ts` pins it to engine-core's |
 | `@pof-std/engine-play` | no | the dev player: `npm run play -- <gameDir> [--port N] [--lan]` serves the host page (status strip: fps, tier, bridge, stores) and the game at `/game/` (CSP `sandbox allow-scripts`) from a valid `game.poof.json`. Sample game in `engine-play/sample/`; `e2e/browserCheck.ts` drives it in headless Chromium |
 | `@pof-std/bridge` | no | Poof Bridge (`npm run bridge`), see below |
-| `@pof-std/engine-render3d` | yes | the boundary between the 3D spine and whatever draws (an **executor**): generational handles, world-change batches with a binary codec (destroys, then creates, then transforms; a refused batch changes nothing), resource commands, the frame request, the `Executor` interface, the shared executor rules (`createRenderWorld`, `createResourceLedger`, `planDraw`), the fixed probe scene with its expected pixels and the conformance scenes. No WebGL, WebGPU or PlayCanvas type |
+| `@pof-std/engine-render3d` | yes | the boundary between the 3D spine and whatever draws (an **executor**), at boundary version 2: generational handles, world-change batches with a binary codec (destroys, then creates, then transforms; a refused batch changes nothing; each row names the part of its mesh it draws), resource commands (meshes with LODs and parts in the `pms1` or `terrain` layout, textures by level in four targets, materials naming up to five textures), the frame request (with an optional debug role), the `Executor` interface and its contract, the shared executor rules (`createRenderWorld`, `createResourceLedger`, `stageResources`, `planDraw`), the camera and culling helpers (`perspective`, `lookTo`, `multiply`, `sphereInFrustum`), the reference shading equations (`shade`), the fixed probe scene with its expected pixels and the conformance scenes. No WebGL, WebGPU or PlayCanvas type |
 | `@pof-std/engine-exec-cpu` | yes | the CPU reference executor: opaque triangles, flat colour, entity ids and depth in plain TypeScript; the neutral reference for the others and a way to test what is on screen without a GPU |
 | `@pof-std/engine-exec-poof` | yes | executor 2 of the trial: Poof's own renderer, with a WebGL2 backend (`src/gl`) and a WebGPU backend (`src/gpu`) behind one router |
 | `@pof-std/engine-exec-playcanvas` | yes | executor 1 of the trial: PlayCanvas Engine pinned at 2.25.0 behind the boundary. `src/pcShim.ts` is the only door to PlayCanvas internals and lists every such call in `SHIM_CALLS`; `test/shim.test.ts` reads the pinned type declarations to enforce it |
@@ -68,27 +68,67 @@ Poof is choosing who draws its 3D games by measurement. Three executors implemen
 TypeScript renderer, and a Rust/wgpu kernel. A CPU rasteriser is the reference. Design:
 `docs/superpowers/specs/2026-12-18-poof-3d-engine-trial-design.md`.
 
+**Boundary version 2** (`BOUNDARY_VERSION = 2`, phase 2) carries a cooked world. Three binary layouts,
+little-endian, every section 4-byte aligned, each refusing every unknown value with its own reason:
+
+- **PRS2, resource batches.** A mesh command carries its layout (`pms1`, 24 bytes a vertex: quantised
+  u16 position, i8 normal and tangent, u16 uv, u8 colour, decoded with the command's `decode` offsets
+  and scales; or `terrain`, 20 bytes: f32 position and uv as stored), its vertex bytes as they are, one
+  index width (16 or 32) and one or more LODs, each with its indices and its parts (first, count pairs;
+  the same number of parts in every LOD). A texture command carries its target (`bc7`, `astc4x4`,
+  `etc2` or `rgba8`), sRGB flag, size and levels, level 0 first, each exactly `levelBytes` long (16
+  bytes a 4 x 4 block on a block target, 4 a texel on `rgba8`). A material carries its base colour,
+  five texture ids in `TEXTURE_ROLES` order (`baseColor`, `normal`, `orm`, `emissive`, `light`; 0
+  for none), a uv scale and offset, the wrap, whether the vertex colour tints, and the normal space. A
+  release names a mesh, texture or material.
+- **PWC2, world batches.** As PWC1, with a `parts` column after `materials`: the part of its mesh each
+  row draws. `boundsRadii` is the radius of a sphere about the transform's translation.
+- **PFR2, frames.** As PFR1; flag bits 2..4 hold an optional `debugRole` (0 for none, else 1 + the
+  role's index), which makes the output that role's stored texel bytes (255, 0, 255 where the material
+  has no texture in it).
+
+The encoders take the host's endianness as a parameter, so the big-endian refusal is tested. The
+`engine-render3d` layout constants restate `engine-world`'s `PMS1_OFFSETS` and `TERRAIN_STRIDE`
+(the boundary imports no world package). Until each executor's own task, every executor draws the
+phase 1a way and says so with the feature `boundary-v1-drawing`: float positions from `positionsOf`,
+LOD 0 and the row's part, flat base colour, `createTexture` answered `failed` (`textures are not
+supported yet`), `textureTargets: ['rgba8']`. The Rust kernel stays at boundary 1 until its own task,
+so a built kernel is refused at init as a stale build.
+
 **The executor contract** (`engine-render3d/src/executor.ts` states it; every executor obeys it):
 
 - **Lifecycle.** Nothing works before a successful `init` (`executor is not initialised`); a second
   `init` answers `init-failed: already initialised`; `destroy` resets everything and is safe twice.
   Capacity comes from `ExecutorInit.capacity` (default `DEFAULT_EXECUTOR_CAPACITY`, 16384). Loss is
   sticky and read with `isLost()`; an executor never recovers by itself: the caller destroys, inits
-  and replays.
+  and replays. `forceLoss()` loses the context or device on purpose (`WEBGL_lose_context`,
+  `device.destroy()`).
 - **`render` and `capture`.** `render` draws colour only, with a depth buffer, to the canvas at the
   frame's viewport, and answers `drawn: true` only when a frame was submitted; a failure is kept in
-  `stats().lastRenderError`. Entity ids and depth exist only in `capture`, whose targets are created
-  on the first capture.
+  `stats().lastRenderError` as `{ frame, message }`, an asynchronous GPU error under the frame that
+  submitted it. Entity ids and depth exist only in `capture`, whose targets are created on the first
+  capture. A viewport side of 0 or above `maxTextureSize` is refused with `viewport` in the reason,
+  never clamped.
 - **Refusals change nothing.** `RenderWorld.apply` refuses a malformed batch before anything else, the
-  resource ledger validates colours, positions and indices, and `failed` from `applyResources` means
-  no resource changed. GPU executors create a batch's objects under error checks and commit only if
-  none fired.
+  resource ledger checks every command against `commandViolation` (vertex bytes a multiple of the
+  layout's stride, parts inside their index buffers, indices below the vertex count, every level
+  exactly `levelBytes`, block-target sides multiples of 4, sides at most `maxTextureSize`, colour
+  bytes 0..255, finite uv), and `failed` from `applyResources` means no resource changed. GPU
+  executors create a batch's objects under error checks and commit only if none fired. A second
+  `applyResources` while one has not settled answers `busy`. Creating under a held id replaces at
+  commit; the old object is drawn until then.
+- **Presence and drawing.** A row is drawn only when its mesh, its material and every texture the
+  material names are held, else it is skipped and counted; a locked handle that is not live is counted
+  in `ignoredHandles`. A row draws its part at the frame's LOD for it (the last LOD for one past it).
+  The vertex stage is `world = model * local`, then `clip = projection * view * world`, position
+  invariant; colour is `shade()` of `shading.ts` (texel times base colour times vertex tint, in linear
+  space).
 - **Memory.** `stats().resourceBytes` has named entries with the same scope in every executor
-  (`meshGpu`, `meshCpu`, `instanceGpu`, `instanceCpu`, `worldCpu`, `presentTargetsGpu`,
+  (`meshGpu`, `meshCpu`, `textureGpu`, `textureCpu`, `instanceGpu`, `instanceCpu`, `worldCpu`, `presentTargetsGpu`,
   `captureTargetsGpu`, `libraryGpu`, `wasmMemory`). An entry an executor cannot measure is omitted,
   never zero.
-- **Formats.** The three binary layouts refuse unknown flags, operations, kinds and non-zero reserved
-  bytes, each with its own reason. `BOUNDARY_VERSION` is checked against the Rust kernel at init, so a
+- **Formats.** The three binary layouts refuse unknown flags, operations, kinds, layouts, index widths,
+  texture targets, enumerations and non-zero reserved bytes, each with its own reason. `BOUNDARY_VERSION` is checked against the Rust kernel at init, so a
   stale kernel build is refused with the command that rebuilds it.
 
 **The harness** runs, in every browser, graphics API and executor cell: the probe (draw and read back),

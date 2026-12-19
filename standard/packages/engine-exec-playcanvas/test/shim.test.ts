@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import * as shim from '../src/pcShim.ts';
-import { SHIM_CALLS, layerForwardDrawCalls, trackedGpuBytes, webgpuDeviceOf } from '../src/pcShim.ts';
+import { SHIM_CALLS, layerForwardDrawCalls, loseWebglContext, trackedGpuBytes, webgpuDeviceOf } from '../src/pcShim.ts';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 const DTS = fileURLToPath(new URL('../../../../node_modules/playcanvas/build/playcanvas.d.ts', import.meta.url));
@@ -179,5 +179,14 @@ describe('engine-exec-playcanvas shim boundary', () => {
     expect(webgpuDeviceOf({ wgpu: {} } as never)).toBeUndefined();
     const gpuDevice = { pushErrorScope: () => {} };
     expect(webgpuDeviceOf({ wgpu: gpuDevice } as never)).toBe(gpuDevice);
+  });
+
+  it('loseWebglContext asks the browser extension, and does nothing where the extension is absent', () => {
+    let lost = 0;
+    const asked: string[] = [];
+    const gl = (ext: unknown) => ({ getExtension: (n: string) => (asked.push(n), ext) }) as unknown as WebGL2RenderingContext;
+    loseWebglContext(gl({ loseContext: () => lost++ }));
+    loseWebglContext(gl(null));
+    expect([lost, asked]).toEqual([1, ['WEBGL_lose_context', 'WEBGL_lose_context']]);
   });
 });

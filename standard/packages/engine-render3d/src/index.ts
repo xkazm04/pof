@@ -2,6 +2,8 @@ export * from './handles.ts';
 export * from './changes.ts';
 export * from './world.ts';
 export * from './mat4.ts';
+export * from './frustum.ts';
+export * from './shading.ts';
 export * from './resources.ts';
 export * from './frame.ts';
 export * from './executor.ts';

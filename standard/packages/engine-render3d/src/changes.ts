@@ -7,6 +7,9 @@ export interface WorldChangeBatch {
     entityIds: Uint32Array;
     meshes: Uint32Array;
     materials: Uint32Array;
+    /** The part of the mesh each entry draws (an index into every LOD's parts). */
+    parts: Uint32Array;
+    /** Radius of a sphere about the transform's translation that holds the instance. */
     boundsRadii: Float32Array;
     /** 16 per entry, column-major. */
     transforms: Float32Array;
@@ -17,21 +20,28 @@ export interface WorldChangeBatch {
 
 /**
  * Why a buffer does not decode: wrong magic, too short, a length that disagrees with its counts, a non-zero reserved
- * word, an unknown frame flag bit, an unknown resource op, or an unknown release kind. Each layout fails closed.
+ * word, an unknown frame flag bit or debug role, an unknown resource op, an unknown release kind, an unknown mesh
+ * layout, an index width other than 16 or 32, an unknown texture target, or an unknown value of a material or texture
+ * enumeration (wrap, vertexColor, normalSpace, srgb). Each layout fails closed.
  */
-export type DecodeReason = 'bad-magic' | 'truncated' | 'bad-length' | 'bad-reserved' | 'bad-flags' | 'bad-op' | 'bad-kind';
+export type DecodeReason =
+  | 'bad-magic' | 'truncated' | 'bad-length' | 'bad-reserved' | 'bad-flags' | 'bad-op' | 'bad-kind' | 'bad-layout' | 'bad-index-width'
+  | 'bad-target' | 'bad-enum';
 
 export type DecodeResult<T> = { ok: true; value: T } | { ok: false; reason: DecodeReason };
 
 /** true on a little-endian host. The array sections of every layout are copied in host byte order. */
 export const LITTLE_ENDIAN_HOST = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 
-/** The encoders copy typed arrays byte for byte, so they refuse to run where that would not be little-endian. */
-export function assertLittleEndianHost(): void {
-  if (!LITTLE_ENDIAN_HOST) throw new RangeError('the render boundary encodings are little-endian; this host is big-endian');
+/**
+ * The encoders copy typed arrays byte for byte, so they refuse to run where that would not be little-endian. The flag
+ * is a parameter so the refusal can be tested; every encoder passes its own `host` argument (default: this host).
+ */
+export function assertLittleEndianHost(isLittleEndian: boolean = LITTLE_ENDIAN_HOST): void {
+  if (!isLittleEndian) throw new RangeError('the render boundary encodings are little-endian; this host is big-endian');
 }
 
-export const BATCH_MAGIC = 0x31435750; // bytes 'P','W','C','1'
+export const BATCH_MAGIC = 0x32435750; // bytes 'P','W','C','2'
 const HEADER_BYTES = 24;
 
 export function emptyBatch(revision: number): WorldChangeBatch {
@@ -42,6 +52,7 @@ export function emptyBatch(revision: number): WorldChangeBatch {
       entityIds: new Uint32Array(0),
       meshes: new Uint32Array(0),
       materials: new Uint32Array(0),
+      parts: new Uint32Array(0),
       boundsRadii: new Float32Array(0),
       transforms: new Float32Array(0),
     },
@@ -52,21 +63,21 @@ export function emptyBatch(revision: number): WorldChangeBatch {
 
 /** Byte size of an encoded batch with these counts. */
 const sizeOf = (creates: number, transforms: number, destroys: number): number =>
-  HEADER_BYTES + creates * (5 * 4 + 64) + transforms * (4 + 64) + destroys * 4;
+  HEADER_BYTES + creates * (6 * 4 + 64) + transforms * (4 + 64) + destroys * 4;
 
 /**
- * Layout: header of six u32 (magic, revision, create count, transform count, destroy count, zero), then
- * create.handles, create.entityIds, create.meshes, create.materials, create.boundsRadii, create.transforms,
+ * Layout PWC2: header of six u32 (magic, revision, create count, transform count, destroy count, zero), then
+ * create.handles, create.entityIds, create.meshes, create.materials, create.parts, create.boundsRadii, create.transforms,
  * transform.handles, transform.transforms, destroy.handles. Every section is 4-byte aligned. The array sections are
  * written in host byte order, and every supported host is little-endian (a big-endian host throws).
  */
-export function encodeBatch(b: WorldChangeBatch): ArrayBuffer {
-  assertLittleEndianHost();
+export function encodeBatch(b: WorldChangeBatch, host: boolean = LITTLE_ENDIAN_HOST): ArrayBuffer {
+  assertLittleEndianHost(host);
   const c = b.create.handles.length;
   const t = b.transform.handles.length;
   const d = b.destroy.handles.length;
   if (
-    b.create.entityIds.length !== c || b.create.meshes.length !== c || b.create.materials.length !== c ||
+    b.create.entityIds.length !== c || b.create.meshes.length !== c || b.create.materials.length !== c || b.create.parts.length !== c ||
     b.create.boundsRadii.length !== c || b.create.transforms.length !== c * 16 ||
     b.transform.transforms.length !== t * 16
   ) {
@@ -78,7 +89,7 @@ export function encodeBatch(b: WorldChangeBatch): ArrayBuffer {
   const bytes = new Uint8Array(buf);
   let at = HEADER_BYTES;
   for (const a of [
-    b.create.handles, b.create.entityIds, b.create.meshes, b.create.materials, b.create.boundsRadii,
+    b.create.handles, b.create.entityIds, b.create.meshes, b.create.materials, b.create.parts, b.create.boundsRadii,
     b.create.transforms, b.transform.handles, b.transform.transforms, b.destroy.handles,
   ]) {
     bytes.set(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), at);
@@ -113,7 +124,7 @@ export function decodeBatch(buf: ArrayBuffer): DecodeResult<WorldChangeBatch> {
     ok: true,
     value: {
       revision,
-      create: { handles: u32(c), entityIds: u32(c), meshes: u32(c), materials: u32(c), boundsRadii: f32(c), transforms: f32(c * 16) },
+      create: { handles: u32(c), entityIds: u32(c), meshes: u32(c), materials: u32(c), parts: u32(c), boundsRadii: f32(c), transforms: f32(c * 16) },
       transform: { handles: u32(t), transforms: f32(t * 16) },
       destroy: { handles: u32(d) },
     },

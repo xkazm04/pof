@@ -5,8 +5,11 @@ import type { Rgba } from '@pof-std/engine-render3d';
 import { INSTANCE_BYTES, mul, packInstances } from '../src/drawGroups.ts';
 
 const COLORS = new Map<number, Rgba>([[1, [255, 0, 0, 255]], [2, [0, 255, 0, 255]], [3, [0, 0, 255, 255]], [4, [255, 255, 255, 255]]]);
-const meshOf = (id: number) => (id === 1 ? 'quad' : undefined);
-const colorOf = (id: number) => COLORS.get(id);
+const meshOf = (id: number) => (id === 1 ? { mesh: 'quad', lods: 1, parts: 1 } : undefined);
+const colorOf = (id: number) => {
+  const c = COLORS.get(id);
+  return c && { material: c, ready: true };
+};
 
 function probeWorld() {
   const s = buildProbeScene();

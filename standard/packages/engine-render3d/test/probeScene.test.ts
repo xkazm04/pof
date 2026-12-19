@@ -4,9 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   buildProbeScene, checkCapture, createRenderWorld, decodeBatch, decodeFrame, decodeResources, encodeBatch,
-  encodeFrame, encodeResources, identity, ortho, probeDestroyStep, translateScale,
+  encodeFrame, encodeResources, identity, ortho, positionsOf, probeDestroyStep, translateScale,
   type Capture, type ProbeScene,
 } from '../src/index.ts';
+import { screenAreas } from './winding.ts';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
@@ -94,11 +95,11 @@ describe('mat4', () => {
 describe('probe scene', () => {
   it('is deterministic and matches the committed fixtures byte for byte', () => {
     const s = buildProbeScene();
-    expect(new Uint8Array(encodeBatch(s.world))).toEqual(fixture('probe-world.bin', new Uint8Array(encodeBatch(s.world))));
-    expect(new Uint8Array(encodeResources(s.resources))).toEqual(fixture('probe-resources.bin', new Uint8Array(encodeResources(s.resources))));
-    expect(new Uint8Array(encodeFrame(s.frame))).toEqual(fixture('probe-frame.bin', new Uint8Array(encodeFrame(s.frame))));
+    expect(new Uint8Array(encodeBatch(s.world))).toEqual(fixture('probe-world-pwc2.bin', new Uint8Array(encodeBatch(s.world))));
+    expect(new Uint8Array(encodeResources(s.resources))).toEqual(fixture('probe-resources-prs2.bin', new Uint8Array(encodeResources(s.resources))));
+    expect(new Uint8Array(encodeFrame(s.frame))).toEqual(fixture('probe-frame-pfr2.bin', new Uint8Array(encodeFrame(s.frame))));
     expect(s.world.create.handles.length).toBe(104);
-    expect(encodeBatch(s.world).byteLength).toBe(24 + 104 * 84);
+    expect(encodeBatch(s.world).byteLength).toBe(24 + 104 * 88);
     const again = buildProbeScene();
     expect(new Uint8Array(encodeBatch(again.world))).toEqual(new Uint8Array(encodeBatch(s.world)));
   });
@@ -112,11 +113,22 @@ describe('probe scene', () => {
     expect(new Set(c.handles).size).toBe(104);
     expect(c.boundsRadii[0]).toBe(Math.fround(4 * Math.SQRT1_2));
     const mesh = s.resources.commands[0];
-    expect(mesh.op === 'createMesh' && mesh.indices.length / 3 * 104).toBe(s.expectedTriangles);
+    expect(mesh.op === 'createMesh' && mesh.layout).toBe('pms1');
+    expect(mesh.op === 'createMesh' && mesh.lods.map((l) => Array.from(l.parts))).toEqual([[0, 6]]); // one LOD, one part
+    expect(mesh.op === 'createMesh' && (mesh.lods[0].indices.length / 3) * 104).toBe(s.expectedTriangles);
+    expect(mesh.op === 'createMesh' && Array.from(positionsOf(mesh))).toEqual([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]);
+    expect(Array.from(c.parts).every((p) => p === 0)).toBe(true);
     expect(s.expectedInstances).toBe(104);
     expect(s.frame.draw?.handles.length).toBe(104);
     expect(Array.from(s.frame.draw?.lods ?? []).every((l) => l === 0)).toBe(true);
     expect(s.samples.map((x) => x.name)).toEqual(['A', 'B', 'C', 'D-over-C', 'background', 'grid-first', 'grid-last']);
+  });
+
+  it('every quad is counter-clockwise seen from the camera (front-facing), so back-face culling keeps it', () => {
+    const s = buildProbeScene();
+    const areas = screenAreas(s.resources, s.world, s.frame);
+    expect(areas).toHaveLength(208);
+    expect(areas.every((a) => a > 0)).toBe(true);
   });
 
   it('the fixtures decode back to the scene and the world applies', () => {

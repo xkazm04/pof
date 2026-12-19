@@ -11,6 +11,9 @@ export interface RenderWorldView {
   readonly entityIds: Uint32Array;
   readonly meshes: Uint32Array;
   readonly materials: Uint32Array;
+  /** The part of its mesh each row draws. */
+  readonly parts: Uint32Array;
+  /** Radius of a sphere about the transform's translation that holds the instance. */
   readonly boundsRadii: Float32Array;
   readonly transforms: Float32Array;
 }
@@ -28,7 +31,7 @@ export interface RenderWorld {
 function wellFormed(b: WorldChangeBatch): boolean {
   const c = b.create.handles.length;
   const cr = b.create;
-  return cr.entityIds.length === c && cr.meshes.length === c && cr.materials.length === c && cr.boundsRadii.length === c
+  return cr.entityIds.length === c && cr.meshes.length === c && cr.materials.length === c && cr.parts.length === c && cr.boundsRadii.length === c
     && cr.transforms.length === c * 16 && b.transform.transforms.length === b.transform.handles.length * 16;
 }
 
@@ -38,6 +41,7 @@ export function createRenderWorld(capacity: number): RenderWorld {
   const entityIds = new Uint32Array(capacity);
   const meshes = new Uint32Array(capacity);
   const materials = new Uint32Array(capacity);
+  const parts = new Uint32Array(capacity);
   const boundsRadii = new Float32Array(capacity);
   const transforms = new Float32Array(capacity * 16);
   const rowOf = new Map<number, number>();
@@ -48,7 +52,7 @@ export function createRenderWorld(capacity: number): RenderWorld {
     get count() {
       return count;
     },
-    handles, entityIds, meshes, materials, boundsRadii, transforms,
+    handles, entityIds, meshes, materials, parts, boundsRadii, transforms,
   };
 
   const refuse = (reason: ApplyRefusal['reason'], index: number) => ({ ok: false as const, refusal: { reason, index } });
@@ -96,6 +100,7 @@ export function createRenderWorld(capacity: number): RenderWorld {
           entityIds[r] = entityIds[last];
           meshes[r] = meshes[last];
           materials[r] = materials[last];
+          parts[r] = parts[last];
           boundsRadii[r] = boundsRadii[last];
           transforms.copyWithin(r * 16, last * 16, last * 16 + 16);
           rowOf.set(moved, r);
@@ -109,6 +114,7 @@ export function createRenderWorld(capacity: number): RenderWorld {
         entityIds[r] = cr.entityIds[i];
         meshes[r] = cr.meshes[i];
         materials[r] = cr.materials[i];
+        parts[r] = cr.parts[i];
         boundsRadii[r] = cr.boundsRadii[i];
         transforms.set(cr.transforms.subarray(i * 16, i * 16 + 16), r * 16);
       }
@@ -122,6 +128,6 @@ export function createRenderWorld(capacity: number): RenderWorld {
     revision: () => revision,
     view: () => view,
     byteLength: () =>
-      handles.byteLength + entityIds.byteLength + meshes.byteLength + materials.byteLength + boundsRadii.byteLength + transforms.byteLength,
+      handles.byteLength + entityIds.byteLength + meshes.byteLength + materials.byteLength + parts.byteLength + boundsRadii.byteLength + transforms.byteLength,
   };
 }

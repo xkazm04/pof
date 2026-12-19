@@ -1,6 +1,7 @@
 import { createHandlePool } from './handles.ts';
 import { emptyBatch } from './changes.ts';
 import type { WorldChangeBatch } from './changes.ts';
+import { flatMaterial, pms1Mesh } from './resources.ts';
 import type { ResourceBatch } from './resources.ts';
 import type { FrameRequest } from './frame.ts';
 import type { Capture } from './executor.ts';
@@ -56,16 +57,12 @@ export function buildProbeScene(): ProbeScene {
   const resources: ResourceBatch = {
     seq: 1,
     commands: [
-      {
-        op: 'createMesh',
-        id: 1,
-        positions: new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]),
-        indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
-      },
-      { op: 'createMaterial', id: 1, baseColor: [255, 0, 0, 255] },
-      { op: 'createMaterial', id: 2, baseColor: [0, 255, 0, 255] },
-      { op: 'createMaterial', id: 3, baseColor: [0, 0, 255, 255] },
-      { op: 'createMaterial', id: 4, baseColor: [255, 255, 255, 255] },
+      // A unit quad on pms1, one LOD of one part, counter-clockwise seen from +Z (the camera), so it is front-facing.
+      pms1Mesh(1, [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], [{ indices: [0, 1, 2, 0, 2, 3] }]),
+      flatMaterial(1, [255, 0, 0, 255]),
+      flatMaterial(2, [0, 255, 0, 255]),
+      flatMaterial(3, [0, 0, 255, 255]),
+      flatMaterial(4, [255, 255, 255, 255]),
     ],
   };
 
@@ -78,6 +75,7 @@ export function buildProbeScene(): ProbeScene {
     entityIds: new Uint32Array(n),
     meshes: new Uint32Array(n),
     materials: new Uint32Array(n),
+    parts: new Uint32Array(n),
     boundsRadii: new Float32Array(n),
     transforms: new Float32Array(n * 16),
   };

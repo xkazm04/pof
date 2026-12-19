@@ -1,77 +1,114 @@
 /**
  * What a frame draws: rules every executor applies (shared so no two can disagree). With a locked list, draw exactly
- * its live handles; a handle that is not live is ignored and not counted. Without one, draw every live instance. A
- * row whose mesh or material is absent is skipped and counted. The rest are grouped by (mesh, material), first
- * seen first, one draw call per group. No byte layout and no graphics API here: each executor packs and draws.
+ * its live handles, each at the list's LOD for it; a handle that is not live is ignored and counted in `ignored`.
+ * Without one, draw every live instance at LOD 0. A LOD past the mesh's last draws the last. A row is skipped and
+ * counted when its mesh or material is absent, when its material is not ready (a texture it names is not held), or
+ * when it names a part its mesh does not have. The rest are grouped by mesh, then LOD, then part, then material,
+ * first seen first at each level, one draw call per group. No byte layout and no graphics API here: each executor
+ * packs and draws.
  */
 import type { FrameRequest } from './frame.ts';
 import type { RenderWorldView } from './world.ts';
 
 export type Rgba = readonly [number, number, number, number];
 
-/** One draw call: `rows.length` instances of `mesh` in `color`; `first` is the group's first instance index. */
-export interface DrawGroup<M> {
+/** One draw call: `rows.length` instances of part `part` of `mesh` at LOD `lod` with `material`; `first` is the group's first instance index. */
+export interface DrawGroup<M, T> {
   mesh: M;
-  material: number;
-  color: Rgba;
+  lod: number;
+  part: number;
+  material: T;
+  materialId: number;
   first: number;
   rows: number[];
 }
 
-export interface DrawPlan<M> {
-  groups: DrawGroup<M>[];
+export interface DrawPlan<M, T> {
+  groups: DrawGroup<M, T>[];
   /** Instances in the groups. */
   instances: number;
-  /** Live instances the frame asked for whose mesh or material is absent. */
+  /** Live rows the frame asked for that were not drawn: absent mesh or material, material not ready, or no such part. */
   skipped: number;
+  /** Handles of the locked list that are not live. */
+  ignored: number;
+}
+
+/** The rows to draw with each one's requested LOD, and how many listed handles were not live. */
+function listed(view: RenderWorldView, f: FrameRequest): { rows: number[]; lods: number[]; ignored: number } {
+  if (!f.draw) {
+    const rows = Array.from({ length: view.count }, (_, r) => r);
+    return { rows, lods: rows.map(() => 0), ignored: 0 };
+  }
+  const rowOf = new Map<number, number>();
+  for (let r = 0; r < view.count; r++) rowOf.set(view.handles[r], r);
+  const rows: number[] = [];
+  const lods: number[] = [];
+  let ignored = 0;
+  f.draw.handles.forEach((h, i) => {
+    const r = rowOf.get(h);
+    if (r === undefined) {
+      ignored++;
+      return;
+    }
+    rows.push(r);
+    lods.push(f.draw!.lods[i]);
+  });
+  return { rows, lods, ignored };
 }
 
 /** The rows to draw: exactly the live handles of the locked list, in its order, or every live instance. */
 export function rowsToDraw(view: RenderWorldView, f: FrameRequest): number[] {
-  if (!f.draw) return Array.from({ length: view.count }, (_, r) => r);
-  const rowOf = new Map<number, number>();
-  for (let r = 0; r < view.count; r++) rowOf.set(view.handles[r], r);
-  const rows: number[] = [];
-  for (const h of f.draw.handles) {
-    const r = rowOf.get(h);
-    if (r !== undefined) rows.push(r);
-  }
-  return rows;
+  return listed(view, f).rows;
+}
+
+/** Map lookup that creates the entry on first use, keeping first-seen order. */
+function child<K, V>(m: Map<K, V>, k: K, make: () => V): V {
+  let v = m.get(k);
+  if (v === undefined) m.set(k, (v = make()));
+  return v;
 }
 
 /**
- * Groups the frame's rows by mesh, then material, in first-seen order. `meshOf` and `colorOf` answer undefined for
- * an absent resource; such a row is skipped and counted. A handle that is not live is ignored and not counted.
+ * Groups the frame's rows by mesh, LOD, part and material in first-seen order. `meshOf` answers the executor's mesh
+ * with its LOD and part counts, `materialOf` its material and whether every texture it names is held; either answers
+ * undefined for an absent resource.
  */
-export function planDraw<M>(
-  view: RenderWorldView, f: FrameRequest, meshOf: (id: number) => M | undefined, colorOf: (id: number) => Rgba | undefined,
-): DrawPlan<M> {
-  const byMesh = new Map<M, Map<number, DrawGroup<M>>>();
+export function planDraw<M, T>(
+  view: RenderWorldView,
+  f: FrameRequest,
+  meshOf: (id: number) => { mesh: M; lods: number; parts: number } | undefined,
+  materialOf: (id: number) => { material: T; ready: boolean } | undefined,
+): DrawPlan<M, T> {
+  const tree = new Map<M, Map<number, Map<number, Map<number, DrawGroup<M, T>>>>>();
+  const { rows, lods, ignored } = listed(view, f);
   let skipped = 0;
   let instances = 0;
-  for (const r of rowsToDraw(view, f)) {
+  rows.forEach((r, i) => {
     const mesh = meshOf(view.meshes[r]);
-    const color = mesh === undefined ? undefined : colorOf(view.materials[r]);
-    if (mesh === undefined || color === undefined) {
+    const materialId = view.materials[r];
+    const material = mesh === undefined ? undefined : materialOf(materialId);
+    const part = view.parts[r];
+    if (mesh === undefined || material === undefined || !material.ready || part >= mesh.parts) {
       skipped++;
-      continue;
+      return;
     }
-    let byMat = byMesh.get(mesh);
-    if (!byMat) byMesh.set(mesh, (byMat = new Map()));
-    const material = view.materials[r];
-    const g = byMat.get(material);
-    if (g) g.rows.push(r);
-    else byMat.set(material, { mesh, material, color, first: 0, rows: [r] });
+    const lod = Math.min(lods[i], mesh.lods - 1);
+    const byMaterial = child(child(child(tree, mesh.mesh, () => new Map()), lod, () => new Map()), part, () => new Map());
+    child(byMaterial, materialId, () => ({ mesh: mesh.mesh, lod, part, material: material.material, materialId, first: 0, rows: [] })).rows.push(r);
     instances++;
-  }
-  const groups: DrawGroup<M>[] = [];
+  });
+  const groups: DrawGroup<M, T>[] = [];
   let first = 0;
-  for (const byMat of byMesh.values()) {
-    for (const g of byMat.values()) {
-      g.first = first;
-      first += g.rows.length;
-      groups.push(g);
+  for (const byLod of tree.values()) {
+    for (const byPart of byLod.values()) {
+      for (const byMaterial of byPart.values()) {
+        for (const g of byMaterial.values()) {
+          g.first = first;
+          first += g.rows.length;
+          groups.push(g);
+        }
+      }
     }
   }
-  return { groups, instances, skipped };
+  return { groups, instances, skipped, ignored };
 }

@@ -5,7 +5,8 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  BATCH_MAGIC, BOUNDARY_VERSION, FRAME_MAGIC, NOT_INITIALISED, RESOURCES_MAGIC, buildConformanceScene, emptyBatch,
+  BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, FRAME_MAGIC, NOT_INITIALISED, RESOURCES_MAGIC, buildConformanceScene, decodeResources, emptyBatch,
+  flatMaterial,
 } from '@pof-std/engine-render3d';
 import { createWgpuExecutor } from '../src/index.ts';
 
@@ -14,6 +15,8 @@ interface Fake {
   created: unknown[][];
   applied: Uint8Array[];
   seq: number;
+  /** force_loss calls. */
+  losses?: number;
 }
 
 declare global {
@@ -29,13 +32,14 @@ export const Kernel = {
   create: async (...args) => {
     fake().created.push(args);
     return {
-      info: () => JSON.stringify({ executor: 'wgpu', api: args[1], adapter: 'fake', features: [] }),
+      info: () => JSON.stringify({ executor: 'wgpu', api: args[1], adapter: 'fake', features: [], textureTargets: ['rgba8'], maxTextureSize: 8192 }),
       apply_resources: async (bytes) => { fake().applied.push(bytes); return ++fake().seq; },
       apply_world: () => 1,
       render: () => true,
       capture: async () => new Uint8Array(0),
-      stats: () => JSON.stringify({ drawCalls: 0, triangles: 0, instances: 0, skippedInstances: 0, resourceBytes: { meshGpu: 0 }, appliedRevision: 0, appliedResourceSeq: fake().seq }),
-      is_lost: () => false,
+      stats: () => JSON.stringify({ drawCalls: 0, triangles: 0, instances: 0, skippedInstances: 0, ignoredHandles: 0, resourceBytes: { meshGpu: 0 }, appliedRevision: 0, appliedResourceSeq: fake().seq }),
+      is_lost: () => (fake().losses ?? 0) > 0,
+      force_loss: () => { fake().losses = (fake().losses ?? 0) + 1; },
       release: () => {},
       free: () => {},
     };
@@ -81,6 +85,7 @@ describe('engine-exec-wgpu adapter', () => {
     expect(() => ex.isLost()).toThrow(NOT_INITIALISED);
     expect(() => ex.render(s.frame)).toThrow(NOT_INITIALISED);
     expect(() => ex.applyWorld(s.world)).toThrow(NOT_INITIALISED);
+    expect(() => ex.forceLoss()).toThrow(NOT_INITIALISED);
     await expect(ex.applyResources(s.resources)).rejects.toThrow(NOT_INITIALISED);
     await expect(ex.capture(s.frame)).rejects.toThrow(NOT_INITIALISED);
     expect(await ex.init({ ...INIT, capacity: 9 })).toMatchObject({ ok: true });
@@ -123,6 +128,26 @@ describe('engine-exec-wgpu adapter', () => {
     const bad = emptyBatch(1);
     bad.create.handles = Uint32Array.of(1);
     expect(ex.applyWorld(bad)).toEqual({ ok: false, refusal: { reason: 'malformed', index: 0 } });
+    ex.destroy();
+  });
+
+  it('hands the kernel PRS2 bytes, answers busy itself to an overlapping batch, and passes forceLoss to the kernel', async () => {
+    globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 0 };
+    const ex = executor();
+    const init = await ex.init(INIT);
+    expect(init).toMatchObject({ ok: true, info: { textureTargets: ['rgba8'], maxTextureSize: 8192 } });
+    const s = buildConformanceScene();
+    const first = ex.applyResources(s.resources);
+    expect(await ex.applyResources({ seq: 2, commands: [flatMaterial(9, [1, 2, 3, 255])] })).toEqual({ ok: false, reason: 'busy', detail: BUSY_DETAIL });
+    expect(await first).toEqual({ ok: true, seq: 1 });
+    expect(globalThis.__poofFakeKernel.applied).toHaveLength(1); // the busy batch never reached the kernel
+    const sent = globalThis.__poofFakeKernel.applied[0];
+    const decoded = decodeResources(sent.buffer.slice(sent.byteOffset, sent.byteOffset + sent.byteLength) as ArrayBuffer);
+    expect(decoded.ok && decoded.value.commands.map((c) => c.op)).toEqual(['createMesh', 'createMaterial', 'createMaterial']);
+    expect(ex.isLost()).toBe(false);
+    ex.forceLoss();
+    expect(globalThis.__poofFakeKernel.losses).toBe(1);
+    expect(ex.isLost()).toBe(true);
     ex.destroy();
   });
 });
