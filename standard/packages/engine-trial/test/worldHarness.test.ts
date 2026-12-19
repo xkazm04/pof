@@ -4,6 +4,7 @@
  * reference and its decode worker. One server (on a copy of the mini world with one tampered blob, one reference file
  * and the CPU references of its `rural-fast` route added), one browser, one page per mode.
  */
+import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { createRequire } from 'node:module';
@@ -31,6 +32,8 @@ const TAMPERED = `ab${'0'.repeat(62)}`;
 /** A blob the host never answers in the timeout test (an init script drops its request). */
 const DROPPED = 'cd'.repeat(32);
 const REF = new Uint8Array([1, 2, 3, 250, 251, 252]);
+/** The policy id of `radii=2,1,3`: LEVELS_V1's radii, so the walk is the same, but a reference folder of its own. */
+const TAMPERED_POLICY = 'levels-v1-radii-2-1-3';
 const RESULT_MS = 120_000;
 /** The committed fixture's file `rel` by vite's absolute-path route, as the frame could name it. */
 const fsUrl = (rel: string): string => `/@fs/${MINI.replace(/\\/g, '/').replace(/^\//, '')}${rel}`;
@@ -114,6 +117,19 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
     writeFileSync(join(dir, '.refs', 'probe', 'ref.bin'), REF);
     // The CPU references of the mini world's rural-fast route (three poses), as phase2 refs writes them for the trial world.
     await writeReferences({ worldDir: dir, policy: LEVELS_V1, target: 'bc7', what: 'route' });
+    // The same references under the policy `radii=2,1,3` names (LEVELS_V1's own radii under another id), with route-001's
+    // ids changed: a 10 x 10 block of an entity no capture has, and its index sha256 updated, so the frame reads it as a
+    // valid reference that the capture cannot match.
+    const tampered = join(dir, '.refs', TAMPERED_POLICY);
+    cpSync(join(dir, '.refs', LEVELS_V1.id), tampered, { recursive: true });
+    const index = JSON.parse(readFileSync(join(tampered, 'index.json'), 'utf8')) as { policy: string; entries: { id: string; file: string; sha256: string }[] };
+    index.policy = TAMPERED_POLICY;
+    const entry = index.entries.find((e) => e.id === 'route-001')!;
+    const bin = readFileSync(join(tampered, entry.file));
+    for (let y = 80; y < 90; y++) for (let x = 150; x < 160; x++) bin.writeUInt32LE(4_000_000_000, (y * REFERENCE_SIZE.width + x) * 4);
+    writeFileSync(join(tampered, entry.file), bin);
+    entry.sha256 = createHash('sha256').update(bin).digest('hex');
+    writeFileSync(join(tampered, 'index.json'), JSON.stringify(index));
     server = await startTrialServer({ worldDir: dir });
     browser = await chromium.launch({ args: SWIFTSHADER_ARGS });
   }, 60_000);
@@ -358,7 +374,41 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       expect(two.seqAtStart).toBe(one.seqAtEnd);
       expect(two.counters.firstAdmissionBytes).toBe(0);
       expect(route.release).toEqual({ liveReservations: 0, ledgerTotal: 0, meshGpu: 'unmeasured', textureGpu: 'unmeasured', meshCpu: 0, textureCpu: 0, lifecycle: [], zero: true });
+      // The whole mini route, twice; but the CPU reference has no GPU entries, so the 2 % rule is unmeasured and the run
+      // is no exit-check pass although its status is pass.
+      expect(route.exitCheck).toEqual({ complete: true, twoPasses: true, highWaterWithin2Pct: 'unmeasured', refusedAtCeiling: 0, pass: false });
+      expect(one.reconcile).toMatchObject({ equal: true });
+      expect('variantGpu' in one.reconcile).toBe(false);
       expect(route.notes.length).toBeGreaterThan(0);
+    } finally {
+      await page.close();
+    }
+  }, RESULT_MS);
+
+  it('a limited run and a single-pass run answer status pass and are never exit-check passes', async () => {
+    const limited = await open('mode=route&world=mini&executor=cpu&passes=2&limit=2');
+    const single = await open('mode=route&world=mini&executor=cpu&passes=1');
+    await limited.page.close();
+    await single.page.close();
+    expect([limited.state.world!.status, limited.state.world!.detail]).toEqual(['pass', '']);
+    expect(limited.state.world!.route!).toMatchObject({ poses: 2, fullPoses: 3 });
+    expect(limited.state.world!.route!.exitCheck).toMatchObject({ complete: false, twoPasses: true, pass: false });
+    expect([single.state.world!.status, single.state.world!.detail]).toEqual(['pass', '']);
+    expect(single.state.world!.route!.exitCheck).toEqual({ complete: true, twoPasses: false, highWaterWithin2Pct: 'unmeasured', refusedAtCeiling: 0, pass: false });
+  }, RESULT_MS);
+
+  it('mode=route reports a pose whose comparison fails as failing, naming it, while the other poses pass', async () => {
+    const { page, state } = await open('mode=route&world=mini&executor=cpu&passes=1&radii=2,1,3');
+    try {
+      const r = state.world!;
+      expect(r).toMatchObject({ mode: 'route', status: 'fail', policy: { id: TAMPERED_POLICY } });
+      expect(r.detail).toMatch(/^pass 1 route-001: comparison: .*missing entities 4000000000/);
+      const p = r.route!.passes[0];
+      expect(p.transitions.map((t) => [t.id, t.pass])).toEqual([['route-000', true], ['route-001', false], ['route-002', true]]);
+      expect(p.transitions[1].comparison).toMatchObject({ pass: false, missingEntities: [4000000000] });
+      expect(r.route!.exitCheck.pass).toBe(false);
+      // The failing pose sent its capture for diagnosis.
+      expect(r.route!.captures.map((c) => [c.pass, c.id])).toEqual([[1, 'route-001']]);
     } finally {
       await page.close();
     }

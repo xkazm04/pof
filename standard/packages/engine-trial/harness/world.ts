@@ -49,6 +49,7 @@ import { present, timed, type PresentResult, type TimedResult } from './worldTim
 export type * from './worldRoute.ts';
 export type * from './worldTimed.ts';
 export type { BoundaryTimes } from './worldMeter.ts';
+export type { RouteExitCheck } from './routeCheck.ts';
 export {
   LEDGER_CEILING_BYTES, LEDGER_HEADROOM_BYTES, WORLD_VIEW, WorldOpenError, chooseTarget, openWorld, policyFor, retentionFor, type OpenHooks, type OpenedWorld,
 } from './worldOpen.ts';

@@ -173,7 +173,7 @@ describe('the reconcile with wrap variants (R29 follow-up)', () => {
    * `textureGpu` and `textureVariantGpu` (and in `textureCpu` when sources are kept), as PlayCanvas reports a texture
    * held under two wraps. The ledger knows nothing of variants.
    */
-  async function variantRig(retention: Retention, V: number) {
+  async function variantRig(retention: Retention, V: number | undefined) {
     const sw = await synthetic();
     const inner = recordingExecutor();
     const init = await inner.init({ api: 'cpu', width: 16, height: 16 });
@@ -187,7 +187,7 @@ describe('the reconcile with wrap variants (R29 follow-up)', () => {
         return {
           ...s,
           resourceBytes: {
-            meshGpu: mesh, textureGpu: tex + V, textureVariantGpu: V, meshCpu: retention.meshCpu ? mesh : 0, textureCpu: retention.textureCpu ? tex + V : 0,
+            meshGpu: mesh, textureGpu: tex + (V ?? 0), ...(V === undefined ? {} : { textureVariantGpu: V }), meshCpu: retention.meshCpu ? mesh : 0, textureCpu: retention.textureCpu ? tex + (V ?? 0) : 0,
           },
         };
       },
@@ -213,9 +213,12 @@ describe('the reconcile with wrap variants (R29 follow-up)', () => {
     expect([r.equal, r.variantGpu]).toEqual([true, 1000]);
   });
 
-  it('an executor that reports no variants shows 0', async () => {
-    const r = (await variantRig({ gpu: true, meshCpu: false, textureCpu: false }, 0)).stats().reconcile;
-    expect([r.equal, r.variantGpu]).toEqual([true, 0]);
+  it('an executor that omits textureVariantGpu leaves variantGpu out (never 0 for absent); one that reports 0 shows 0', async () => {
+    const r = (await variantRig({ gpu: true, meshCpu: false, textureCpu: false }, undefined)).stats().reconcile;
+    expect(r.equal).toBe(true);
+    expect('variantGpu' in r).toBe(false);
+    const z = (await variantRig({ gpu: true, meshCpu: false, textureCpu: false }, 0)).stats().reconcile;
+    expect([z.equal, z.variantGpu]).toEqual([true, 0]);
   });
 });
 

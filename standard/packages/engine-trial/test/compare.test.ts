@@ -315,6 +315,16 @@ describe('compareCapture', () => {
       paint(less, 40, 50, 1, 16, 5);
       expect(cmp(ref, less).shrunkEntities).toEqual([12]);
     });
+    it('the boundary: an entity of exactly 24 reference pixels is judged by the rule, one of 23 is not', () => {
+      const ref24 = pole(24);
+      const got24 = copy(ref24);
+      paint(got24, 40, 50, 1, 13, 5);
+      expect(cmp(ref24, got24).shrunkEntities).toEqual([12]);
+      const ref23 = pole(23);
+      const got23 = copy(ref23);
+      paint(got23, 40, 50, 1, 13, 5);
+      expect(cmp(ref23, got23).shrunkEntities).toEqual([]);
+    });
     it('the pixels kept are counted by id anywhere in the capture, not in place', () => {
       const ref = pole(30);
       const got = scene();

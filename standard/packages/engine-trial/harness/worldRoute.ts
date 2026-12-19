@@ -22,7 +22,7 @@
  * must all be zero; nothing is verified after the release (ruling 3).
  */
 import type { ResourceBytes } from '@pof-std/engine-render3d';
-import { BYTE_CLASSES, lifecycleProblems, type ByteClass, type CameraPose, type LedgerCounters } from '@pof-std/engine-stream';
+import { BYTE_CLASSES, lifecycleProblems, type ByteClass, type CameraPose, type LedgerCounters, type RuntimeStats } from '@pof-std/engine-stream';
 import THRESHOLDS_JSON from '../../../trials/phase2/thresholds.json';
 import { compareCapture, type Comparison, type Thresholds } from '../src/compare.ts';
 import type { Measured } from '../src/phase2.ts';
@@ -32,6 +32,7 @@ import { routePoses } from '../src/views.ts';
 import { sha256Hex } from './chunkHost.ts';
 import type { Run } from './world.ts';
 import { createMeter, settleMeasured, type BoundaryTimes } from './worldMeter.ts';
+import { routeExitCheck, type RouteExitCheck } from './routeCheck.ts';
 import {
   LEDGER_CEILING_BYTES, WORLD_VIEW, assertCameraCell, coverageOf, intParam, message, openWorld, policyRecord, timeoutOf, type OpenedWorld,
 } from './worldOpen.ts';
@@ -91,9 +92,15 @@ export interface RoutePass {
   transitions: RouteTransition[];
   passed: number;
   failed: number;
-  /** The largest ledger total (the sum of reservations, what the ceiling is compared with) after any tick of the pass. */
+  /**
+   * The largest ledger total (the sum of reservations, what the ceiling is compared with) after any tick of the pass.
+   * Exact: the total rises only when a request reserves, at the end of a step, so the after-tick sample sees every peak.
+   */
   ledgerPeakTotal: number;
-  /** Per class, the largest held bytes after any tick of the pass (each class's own maximum). */
+  /**
+   * Per class, the largest held bytes after any tick of the pass (each class's own maximum). A lower bound: sampled
+   * after each tick; holds made and dropped between ticks (inside asynchronous requests) are missed.
+   */
   ledgerPeakByClass: Record<ByteClass, number>;
   /** `ledger.peak()` at the end of the pass: the ledger's own lifetime peak, so it never falls from one pass to the next. */
   ledgerLifetimePeak: number;
@@ -110,6 +117,8 @@ export interface RoutePass {
   /** The executor's `appliedResourceSeq` at the start and the end of the pass: one executor life continues across passes. */
   seqAtStart: number;
   seqAtEnd: number;
+  /** The runtime's `stats().reconcile` at the end of the pass (ledger against executor, wrap variants shown apart). */
+  reconcile: RuntimeStats['reconcile'];
   /** At the end of the pass. */
   wasmMemory: Measured<number>;
   meshCpu: Measured<number>;
@@ -133,10 +142,16 @@ export interface RouteRelease {
   zero: boolean;
 }
 
+/**
+ * The route mode's result. The `status` of its `TrialWorldResult` keeps its own meaning: every pose that was walked
+ * passed its checks, and the release left nothing; it says nothing about whether the run was the full exit check.
+ * That is `exitCheck.pass` (ruling R32): a limited or single-pass run is never an exit-check pass.
+ */
 export interface RouteResult {
   route: string;
-  /** Poses per pass (`limit`, or transitions 0 to `ROUTE_TRANSITIONS`). */
+  /** Poses per pass (`limit`, or transitions 0 to `ROUTE_TRANSITIONS`), and the poses of the whole route. */
   poses: number;
+  fullPoses: number;
   passes: RoutePass[];
   /** `contentHighWater` of the last pass over the first pass's; `unmeasured` with one pass or no GPU entries. */
   highWaterRatio: Measured<number>;
@@ -146,14 +161,16 @@ export interface RouteResult {
   thresholds: Thresholds;
   /** The first `DIAGNOSIS_CAPTURES` failing poses of each pass. */
   captures: RouteCapture[];
-  /** Known limits of the figures (ruling 6): printed, not fixed. */
+  /** The settled-route part of the phase's exit check (plan decision D16 b), decided in the page so no reader has to rebuild it. */
+  exitCheck: RouteExitCheck;
+  /** Known limits of the figures (ruling 6, as corrected): printed, not fixed. */
   notes: string[];
 }
 
 /** The known limits of ruling 6, carried with every route and timed result. */
 export const FIGURE_NOTES: readonly string[] = [
   'the ledger peak depends on in-flight timing and is reported per pass as observed (294.8 to 309 MiB over three Node runs of the trial world)',
-  'hold({ compressed }) is recorded before the fetch completes, so a fetch that fails before any byte arrives adds its whole size to wastedBytes',
+  'compressed bytes are held when the fetch\'s bytes arrive, not before, so a fetch that fails adds nothing to wastedBytes; a request cancelled or failed after its bytes arrived adds what it held',
   'scratch is held as the estimate of the decode (a texture\'s largest level inflated, 0 for a mesh) from a fetch\'s arrival until its decode answers, never as bytes measured in the decoder; between requests held().scratch reads 0',
   'fetchMs and decodeMs sum the wall time of concurrent requests, so they can exceed the elapsed time',
   'applyResourcesMs ends when the executor returns; GPU uploads complete asynchronously after that and are in no figure',
@@ -177,16 +194,17 @@ export function contentBytes(b: ResourceBytes): number | undefined {
 interface PlannedPose { id: string; cell: { x: number; z: number }; pose: CameraPose; entry: ReferenceEntry }
 
 /** Reads and checks the reference index, and pairs each route pose with its entry. Throws naming the first mismatch. */
-async function plan(w: OpenedWorld, refs: RefClient, routeId: string, limit: number | undefined): Promise<PlannedPose[]> {
+async function plan(w: OpenedWorld, refs: RefClient, routeId: string, limit: number | undefined): Promise<{ planned: PlannedPose[]; fullPoses: number }> {
   const path = `${w.policy.id}/index.json`;
   const index = JSON.parse(new TextDecoder().decode(await refs.get(path))) as ReferenceIndex;
   if (index.catalogSha256 !== w.world.catalog.sha256) throw new Error(`references: ${path} is for catalog ${index.catalogSha256}, the world's is ${w.world.catalog.sha256}`);
   if (index.policy !== w.policy.id) throw new Error(`references: ${path} is for policy ${index.policy}, the run's is ${w.policy.id}`);
   if (index.size?.width !== WORLD_VIEW.width || index.size?.height !== WORLD_VIEW.height) throw new Error(`references: ${path} is ${index.size?.width}x${index.size?.height}, the capture is ${WORLD_VIEW.width}x${WORLD_VIEW.height}`);
   const all = routePoses(w.world, routeId, () => 0);
-  const poses = all.slice(0, limit ?? ROUTE_TRANSITIONS + 1);
+  const fullPoses = Math.min(all.length, ROUTE_TRANSITIONS + 1);
+  const poses = all.slice(0, Math.min(limit ?? fullPoses, fullPoses));
   const byId = new Map(index.entries.map((e) => [e.id, e]));
-  return poses.map((p) => {
+  const planned = poses.map((p) => {
     const id = `route-${pad(p.transition)}`;
     const entry = byId.get(id);
     if (entry === undefined) throw new Error(`references: ${path} has no entry ${id}`);
@@ -196,6 +214,7 @@ async function plan(w: OpenedWorld, refs: RefClient, routeId: string, limit: num
     }
     return { id, cell: p.cell, pose: { ...p.pose, y: e.y, pitch: e.pitch, fovY: e.fovY, near: e.near, far: e.far }, entry };
   });
+  return { planned, fullPoses };
 }
 
 export async function route(q: URLSearchParams): Promise<Run> {
@@ -210,7 +229,7 @@ export async function route(q: URLSearchParams): Promise<Run> {
   const captures: RouteCapture[] = [];
   try {
     const refs = hostRefs(timeoutOf(q));
-    const planned = await plan(w, refs, routeId, limit);
+    const { planned, fullPoses } = await plan(w, refs, routeId, limit);
     const passes: RoutePass[] = [];
     for (let n = 1; n <= passCount; n++) passes.push(await onePass(w, refs, planned, n, meter, cap, colour, captures));
     // After the last pass: release everything, then read what is left. Nothing is verified from here on (ruling 3).
@@ -232,11 +251,15 @@ export async function route(q: URLSearchParams): Promise<Run> {
     if (failing > 10) why.splice(10, failing - 10, `and ${failing - 10} more failing poses`);
     if (!release.zero) why.push(`release left ${release.liveReservations} live reservations, ${release.ledgerTotal} ledger bytes, executor ${JSON.stringify({ meshGpu: b.meshGpu, textureGpu: b.textureGpu, meshCpu: b.meshCpu, textureCpu: b.textureCpu })}${lifecycle.length > 0 ? `, ${lifecycle.join('; ')}` : ''}`);
     why.push(...closing);
+    const status = why.length === 0 ? 'pass' : 'fail';
+    const exitCheck = routeExitCheck({
+      status, poses: planned.length, fullPoses, highWater: passes.map((p) => p.contentHighWater), refused: passes.map((p) => p.counters.refusedAtCeiling),
+    });
     const result: RouteResult = {
-      route: routeId, poses: planned.length, passes, highWaterRatio, release, thresholds: ROUTE_THRESHOLDS, captures, notes: [...FIGURE_NOTES],
+      route: routeId, poses: planned.length, fullPoses, passes, highWaterRatio, release, thresholds: ROUTE_THRESHOLDS, captures, exitCheck, notes: [...FIGURE_NOTES],
     };
     return {
-      result: { ...base, status: why.length === 0 ? 'pass' : 'fail', detail: why.join('; '), route: result },
+      result: { ...base, status, detail: why.join('; '), route: result },
       transfer: captures.flatMap((c) => [c.entityIds.buffer, c.depth.buffer, ...(c.color ? [c.color.buffer] : [])]),
     };
   } catch (e) {
@@ -322,7 +345,7 @@ async function onePass(
   return {
     pass: n, transitions, passed, failed: transitions.length - passed, ledgerPeakTotal, ledgerPeakByClass, ledgerLifetimePeak: w.ledger.peak(), ledgerAtStart,
     contentHighWater: measured(highWater), counters: counterDelta(counters0, w.ledger.counters()), boundaries: meter.take(),
-    seqAtStart, seqAtEnd: end.appliedResourceSeq, wasmMemory: measured(end.resourceBytes.wasmMemory), meshCpu: measured(end.resourceBytes.meshCpu),
+    seqAtStart, seqAtEnd: end.appliedResourceSeq, reconcile: w.runtime.stats().reconcile, wasmMemory: measured(end.resourceBytes.wasmMemory), meshCpu: measured(end.resourceBytes.meshCpu),
     textureCpu: measured(end.resourceBytes.textureCpu), ms: performance.now() - t0,
   };
 }

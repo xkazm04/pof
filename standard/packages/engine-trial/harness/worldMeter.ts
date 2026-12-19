@@ -25,12 +25,18 @@ import type { Measured } from '../src/phase2.ts';
 import type { OpenedWorld } from './worldOpen.ts';
 
 export interface BoundaryTimes {
-  /** (a) Wall time of every chunk request, summed (host fetch, sha256 check, transfer). */
+  /**
+   * (a) Wall time of every chunk request, summed (host fetch, sha256 check, transfer). A sum of concurrent work (up to
+   * eight requests in flight), not elapsed time.
+   */
   fetchMs: number;
   /** Chunk requests that resolved, and their bytes. */
   fetches: number;
   fetchedBytes: number;
-  /** (a) The runtime's decode time (inflate and transcode in the decode worker), summed over decodes. */
+  /**
+   * (a) The runtime's decode time (inflate and transcode in the decode worker, with its round trip and queue), summed
+   * over successful decodes only. A sum of concurrent work, not elapsed time.
+   */
   decodeMs: number;
   /** (b) The spine's assembly of resource batches, summed. */
   deliveryMs: number;
@@ -38,7 +44,11 @@ export interface BoundaryTimes {
   batchCopyBytes: Measured<number>;
   /** (b) Sum of `lastBatchStagedBytes` over accepted resource batches; `unmeasured` when the executor reports none. */
   batchStagedBytes: Measured<number>;
-  /** (c) Wall time of every `applyResources` call, summed. */
+  /**
+   * (c) Wall time of every `applyResources` call, summed. It also holds the executor-side part of (b): serialising
+   * the batch and, for a kernel, copying it into WebAssembly memory. It ends when the call returns, before the GPU has
+   * finished its asynchronous upload.
+   */
   applyResourcesMs: number;
   /** Resource batches the executor accepted, and the upload bytes the runtime sent in them. */
   resourceBatches: number;

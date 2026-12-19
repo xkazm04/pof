@@ -46,12 +46,17 @@ export const ENVELOPES = {
 /** A maximum observed over the traversal, beside each envelope's ceiling for it. */
 export interface EnvelopeFigure { max: Measured<number>; desktop: Ceiling; phoneFloor: Ceiling }
 
+/**
+ * An interval between two animation frames over 100 ms, attributed to the frame whose work filled it: the interval
+ * from frame k's callback to frame k + 1's holds frame k's tick and render, so `frame` is k, and `metres`,
+ * `uploadedBytes` and `batches` are frame k's.
+ */
 export interface SlowFrame {
-  /** 0-based animation frame of the traversal, its time since the previous frame, and how far along the route it was. */
+  /** 0-based animation frame whose tick and render ran in the interval, the interval's length, and where frame k was on the route. */
   frame: number;
   ms: number;
   metres: number;
-  /** That frame's tick: upload bytes and batches (resource plus world) it applied. */
+  /** Frame k's tick: upload bytes and batches (resource plus world) it applied. */
   uploadedBytes: number;
   batches: number;
 }
@@ -83,7 +88,10 @@ export interface TimedResult {
   /** Animation frames of the traversal (the first has no frame time) and the wall time from the first to the last. */
   frames: number;
   ms: number;
-  /** Frame time percentiles over the traversal's frame intervals; `unmeasured` with fewer than two frames. */
+  /**
+   * Frame time percentiles (nearest rank) over every interval between consecutive animation frames of the traversal,
+   * the first frames after the start settle included; `unmeasured` with fewer than two frames.
+   */
   frameMs: { p50: Measured<number>; p95: Measured<number>; p99: Measured<number>; max: Measured<number> };
   /** Every frame over 100 ms. */
   slowFrames: SlowFrame[];
@@ -92,7 +100,9 @@ export interface TimedResult {
   renderError: Measured<string>;
   /**
    * Cells shown from a parent: on each frame where the runtime's `fallbackCells` is above 0, the terrain the trace
-   * draws per cell against `wantedLevels` of the trace's camera cell. `cellFrames` sums cells over frames.
+   * draws per cell against `wantedLevels` of the trace's camera cell. `cellFrames` sums cells over frames; `episodes`
+   * counts every stretch; `longest` holds at most the 50 longest stretches. Terrain only: placements drawn at a coarser
+   * LOD than wanted are not counted.
    */
   parentCells: { episodes: number; cellFrames: number; longest: ParentEpisode[] };
   /** The largest resident and submitted triangles and instances, the runtime's draw groups, and the executor's draw calls of its last pass. */
@@ -268,7 +278,15 @@ export async function timed(q: URLSearchParams): Promise<Run> {
     const first = await nextFrame();
     let previous = first;
     let now = first;
+    /** The previous frame's tick and position: the work that ran inside the interval ending at `now`. */
+    let last: { frame: number; metres: number; tick: TickReport } | undefined;
     for (;;) {
+      if (last !== undefined) {
+        // The interval from the previous animation frame to this one holds the previous frame's tick and render.
+        const ms = now - previous;
+        intervals.push(ms);
+        if (ms > SLOW_FRAME_MS) slowFrames.push({ frame: last.frame, ms, metres: last.metres, uploadedBytes: last.tick.uploadedBytes, batches: last.tick.batches });
+      }
       metres = Math.min(endMetres, (r.speed * (now - first)) / 1000);
       w.runtime.setCamera(poseAt(metres));
       const tick: TickReport = await w.runtime.tick();
@@ -308,11 +326,7 @@ export async function timed(q: URLSearchParams): Promise<Run> {
         }
       }
       if (document.visibilityState !== 'visible') visible = false;
-      if (frames > 0) {
-        const ms = now - previous;
-        intervals.push(ms);
-        if (ms > SLOW_FRAME_MS) slowFrames.push({ frame: frames, ms, metres, uploadedBytes: tick.uploadedBytes, batches: tick.batches });
-      }
+      last = { frame: frames, metres, tick };
       frames++;
       if (metres >= endMetres) break;
       previous = now;
