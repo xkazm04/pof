@@ -43,7 +43,8 @@ Your user may have only an idea, with no folder and no files. Then the chat is y
    The game repo holds only the game and this file. Design decisions, variants and media live in Poof (`~/.pof/games/<id>/`).
 5. **Register and onboard.** Do steps 1 and 2 below from the new folder. When you connect the tools, set `POF_MCP_TOOL_GROUPS=status,decide,council` so the Decision Studio tools come too. Register the folder, then `setMeta`. Write each answer the user already gave in chat as `confirm` with `source: "chat"`, and your own drafts as `propose`. If the user answers several questions in one message, write them all.
 6. **Use the Decision Studio for decisions worth comparing**, such as art, animation and combat feel. Open one with `pof_decide_open`, add variants with `pof_decide_add_round`, or have a council of models make them: `pof_council_presets` lists the seat sets, `pof_council_run` starts one, and each seat costs one model call. Tell the user the link: `http://localhost:3001/decide?g=<id>`. A pick there becomes the decision's answer and reaches you through the inbox.
-7. **The first playable.** On the web engine, run `npm run play -- <game folder>` from the Poof folder. It needs a `game.poof.json` (the engine's content manifest) in the game folder; copy the shape from `standard/packages/engine-play/sample/`.
+7. **Finish onboarding on the Floor Plan.** When the user's onboarding decisions are settled, the Decision Studio offers **Move to the Floor Plan**. The press leaves you a request: fill the seven rooms by [floor-plan-handoff.md](floor-plan-handoff.md), so the Floor Plan opens full instead of empty.
+8. **The first playable.** On the web engine, run `npm run play -- <game folder>` from the Poof folder. It needs a `game.poof.json` (the engine's content manifest) in the game folder; copy the shape from `standard/packages/engine-play/sample/`.
 
 ## Steps, in order
 
