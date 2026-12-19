@@ -1,22 +1,27 @@
 'use client';
 
 /**
- * Review: the drafts one at a time inside the hall. The breadcrumb carries where you are ("3 of 7" over a thin progress
- * line) and previous / next; the body is the draft in the decision sheet (its proposal, source and the confirm / change
- * controls), with the queue beside it (each draft's mark as it stands now, the current one marked; any of them opens
- * in place). Keys: Enter confirms (when focus is not on a control), → next, ← previous, Escape closes. A confirm the
- * server took steps to the next draft. The queue is fixed when Review opens, so a confirmed draft keeps its place and
- * reads as confirmed when you step back to it.
+ * Review: the drafts one at a time, each filling the hall like a /decide question. The breadcrumb carries where you are
+ * ("3 of 7" over a thin progress line) and previous / next. The body is the draft (`ReviewDraft`: kicker, the question
+ * as headline, the draft through /decide's parser, the confirm / change controls, a quiet meta line) and, when the
+ * Studio has an exploration on it, its round as a gallery beside it (`ReviewGallery`; the winner large once picked).
+ * The queue (`ReviewQueue`) is a narrow rail at the right that folds away. Keys: Enter confirms (when focus is not on a
+ * control), → next, ← previous, Escape closes. A confirm the server took steps to the next draft. The queue is fixed
+ * when Review opens, so a confirmed draft keeps its place and reads as confirmed when you step back to it.
  */
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import type { StatusSnapshot } from '@pof-std/contracts';
 import { useSuspendableEffect } from '@/hooks/useSuspend';
-import { MarkGlyph } from '../DecisionMark';
-import { DecisionSheet } from '../DecisionSheet';
-import { MARK_LABEL, planDecisions } from '../model';
+import { planDecisions } from '../model';
 import { roomLabel } from '../planModel';
 import type { GameStatus } from '../useGameStatus';
 import { Breadcrumb, type Crumb } from './Breadcrumb';
+import { ReviewActions, ReviewDraft } from './ReviewDraft';
+import { ReviewGallery } from './ReviewGallery';
+import { isSettledDraft, ReviewQueue } from './ReviewQueue';
+import { useStudioMedia } from './useStudioMedia';
+import '../floorplan-review.css';
 
 const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]');
 
@@ -24,10 +29,13 @@ export function Review({ snap, area, ids, index, act, onIndex, onHome, onRoom }:
   snap: StatusSnapshot; area: string | null; ids: string[]; index: number; act: GameStatus['act'];
   onIndex: (i: number) => void; onHome: () => void; onRoom: (area: string) => void;
 }) {
+  const [queueOpen, setQueueOpen] = useState(true);
+  const { media, refetch } = useStudioMedia(snap.gameId, snap.asOf);
   const at = Math.min(Math.max(0, index), Math.max(0, ids.length - 1));
   const id = ids[at];
   const byId = new Map(planDecisions(snap).map((d) => [d.id, d]));
-  const done = ids.filter((x) => { const s = byId.get(x)?.state; return s !== undefined && s !== 'proposed'; }).length;
+  const d = id ? byId.get(id) : undefined;
+  const done = ids.filter((x) => isSettledDraft(byId.get(x))).length;
   const crumbs: Crumb[] = [{ label: 'What needs you', onClick: onHome }];
   if (area) crumbs.push({ label: roomLabel(area), onClick: () => onRoom(area) });
   crumbs.push({ label: area ? 'Review drafts' : 'Review all drafts' });
@@ -55,44 +63,38 @@ export function Review({ snap, area, ids, index, act, onIndex, onHome, onRoom }:
         disabled={at >= ids.length - 1} onClick={() => onIndex(at + 1)}>
         Next<ChevronRight size={16} aria-hidden />
       </button>
+      <button type="button" className="fp-btn fp-btn-sm fp-btn-quiet focus-ring" aria-expanded={queueOpen} aria-controls={queueOpen ? 'fp-rv-rail' : undefined}
+        aria-label={queueOpen ? 'Hide the queue' : 'Show the queue'} title={queueOpen ? 'Hide the queue' : `Queue: ${done} of ${ids.length} settled`}
+        onClick={() => setQueueOpen((o) => !o)}>
+        {queueOpen ? <PanelRightClose size={15} aria-hidden /> : <PanelRightOpen size={15} aria-hidden />}Queue
+      </button>
     </span>
   );
-  const queue = (
-    <nav className="fp-review-queue" aria-label="The drafts in this review">
-      <h4 className="fp-side-h">Queue <span className="fp-side-aside">{done} of {ids.length} settled</span></h4>
-      <ol>
-        {ids.map((x, i) => {
-          const d = byId.get(x);
-          return (
-            <li key={x}>
-              <button type="button" className="fp-review-item focus-ring" aria-current={i === at ? 'step' : undefined}
-                aria-label={`${i + 1}. ${d?.label ?? x}, ${d ? MARK_LABEL[d.state] : 'gone'}`} onClick={() => onIndex(i)}>
-                <span className="fp-review-n" aria-hidden="true">{i + 1}</span>
-                {d && <MarkGlyph kind={d.mark} size={14} />}
-                <span className="fp-review-label">{d?.label ?? x}</span>
-                {!area && d && <span className="fp-review-area">{roomLabel(d.room)}</span>}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
+  const m = id ? media[id] : undefined;
+  const gallery = d && m && (m.picked || (m.current && m.current.variants.length > 0))
+    ? <ReviewGallery key={`${id}#gallery`} gameId={snap.gameId} dimension={d.id} name={d.label} media={m} onPicked={refetch} />
+    : null;
   return (
     <div className="fp-review" data-testid="fp-review">
       <Breadcrumb crumbs={crumbs} right={nav} onClose={close} closeLabel="Close the review" />
-      {id ? (
-        <div className="fp-split">
-          <div className="fp-split-main fp-hall-pad">
-            <p className="fp-keys" aria-hidden="true"><kbd>Enter</kbd> confirm <kbd>→</kbd> next <kbd>←</kbd> previous <kbd>Esc</kbd> close</p>
-            <DecisionSheet key={id} snap={snap} dimension={id} act={act} layout="single" hotkeys
-              onConfirmed={() => { if (at < ids.length - 1) onIndex(at + 1); }} />
+      <div className="fp-rv" data-queue={queueOpen || undefined}>
+        {id && d ? (
+          <div className="fp-rv-body" data-testid="fp-decision" data-dimension={id} data-media={gallery ? 'true' : undefined}>
+            <ReviewDraft key={id} snap={snap} d={d} act={act} />
+            {gallery}
+            <ReviewActions key={`${id}#act`} snap={snap} d={d} act={act} onConfirmed={() => { if (at < ids.length - 1) onIndex(at + 1); }} />
           </div>
-          <aside className="fp-split-side">{queue}</aside>
-        </div>
-      ) : (
-        <div className="fp-hall-pad"><p className="fp-detail">No drafts are waiting.</p></div>
-      )}
+        ) : (
+          <div className="fp-rv-body fp-hall-pad" data-testid={id ? 'fp-decision' : undefined} data-dimension={id}>
+            <p className="fp-detail" role="status">{id ? `This decision is not in the game’s status (${id}).` : 'No drafts are waiting.'}</p>
+          </div>
+        )}
+        {queueOpen && ids.length > 0 && (
+          <aside id="fp-rv-rail" className="fp-rv-rail">
+            <ReviewQueue ids={ids} at={at} byId={byId} area={area} media={media} onIndex={onIndex} />
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

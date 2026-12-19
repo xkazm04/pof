@@ -345,8 +345,19 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
   room's decisions. **Review** steps through the room's drafts. A decision open: its own
   `hall` view under a compact decision strip (its problems beside it), else the decision sheet (the decision, its
   draft and options on the left; where it came from, its problems and its history, folded, on the right). Review is
-  one draft at a time with the queue beside it; Enter confirms and steps on, arrows step, Escape closes. Escape steps
-  back one level everywhere.
+  one draft at a time, filling the hall like a /decide question (2026-12-19, `hall/Review.tsx` + `ReviewDraft.tsx` /
+  `ReviewGallery.tsx` / `ReviewQueue.tsx`, `floorplan-review.css`): a kicker (mark, area › decision), the question as
+  headline, the draft cut by `draftParts` (first sentence as the lead, the rest and any inline "(1) (2)" list as
+  points) and drawn through /decide's `OptionBullets` with its tone markers, scrolling inside its own block; when the
+  Studio explores it, the round as a gallery beside the text (thin hall tiles on /decide's reading order, since
+  `VariantTile` needs the full variant and its verdict / note state: a row of up to four equal tiles, five or six as
+  two rows of three, picture heads one height; **Pick this** = the /decide submit body, every Pick disabled while one
+  is in flight; **Focus** = the variant large in `FpModal`, a spike live there), and the winner large with "Picked B ·
+  round n" once picked. Under both, one row of the decision controls (`DecisionControls`, same posts) and a quiet meta
+  line (source, who, when, evidence). The queue is a foldable rail (one line per draft: mark, name, room via
+  `roomLabel(d.room)`, a 28 px picture from the pick or the round). The page never scrolls; an overfull round or a long
+  draft scrolls inside itself. Enter confirms and steps on, arrows step, Escape closes (a Focus dialog first). Escape
+  steps back one level everywhere.
 - **The Decision Studio's pictures in the hall** (2026-12-19, spark decide-to-floor-plan): `hall/useStudioMedia.ts`
   reads `GET /api/games/<id>/studio/media` (`pof.studio-media/1`, wire types in `@/lib/decision-studio/media.ts`) once
   per game and status version (a module cache keyed by game, so every hall part shares one read; it reads again when

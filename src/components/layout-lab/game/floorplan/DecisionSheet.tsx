@@ -5,8 +5,8 @@
  * and question; the answer or Claude Code's draft; the owner's options right under it; why. Beside it (under it on a
  * narrow hall) where the answer came from as quiet facts (who, when, the source, whether agents may still change it,
  * the newest evidence), every open problem on it as a problem panel, and what happened here behind a disclosure.
- * The hall's breadcrumb carries the way back; Review reuses this sheet one draft at a time (`layout="single"`, its
- * queue beside it, Enter confirms).
+ * The hall's breadcrumb carries the way back. Review draws its drafts with its own parts (`hall/Review*.tsx`) on the
+ * same `DecisionControls`; `layout="single"` and `hotkeys` stay for any caller that wants this sheet one at a time.
  */
 import { useId, useState, type ReactNode } from 'react';
 import { ChevronDown, FileText } from 'lucide-react';
