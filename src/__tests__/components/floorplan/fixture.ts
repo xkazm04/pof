@@ -182,13 +182,23 @@ export function snapshot(over: Partial<StatusSnapshot> = {}): StatusSnapshot {
 }
 
 /**
- * What the game is made of (`snap.production`), for the Characters / Art / Sound rooms: three acts (Act 2 has no
- * debut), Ines complete, the keeper partial (sound n/a), the harbour master with sound never planned (so never
- * complete, first appearing in Act 1 though listed Act 2 first), the ghost in no act; two art groups and one sound group.
+ * What the game is made of (`snap.production`), for the Story / Characters / Art / Sound / Tech rooms: three acts (the
+ * Prologue's beats all built, Act 1 partly, Act 2 with no beats and no debut), Ines complete, the keeper partial (sound
+ * n/a), the harbour master with sound never planned (so never complete, first appearing in Act 1 though listed Act 2
+ * first), the ghost in no act; two art groups (environments, the Docks with a picture; props) and one sound group
+ * (music); indicators: the engine version, frame rate on two devices (Windows just misses, the Deck misses), the build
+ * size (meets) and a test count (no target).
  */
 export const PRODUCTION: Production = {
   by: 'Claude Code', updatedAt: T,
-  acts: [{ id: 'prologue', label: 'Prologue' }, { id: 'act-1', label: 'Act 1' }, { id: 'act-2', label: 'Act 2' }],
+  acts: [
+    { id: 'prologue', label: 'Prologue', minutes: 10, beats: [{ label: 'Wake at the lighthouse', state: 'done' }, { label: 'Light the lantern', state: 'done' }] },
+    { id: 'act-1', label: 'Act 1', minutes: 40, summary: 'Ines asks the docks who lit the fire.', beats: [
+      { label: 'Talk to the keeper', state: 'done' }, { label: 'Search the docks', state: 'partial', note: 'no night variant' },
+      { label: 'The harbour master lies', state: 'todo' }, { label: 'Cut chase', state: 'na' },
+    ] },
+    { id: 'act-2', label: 'Act 2' },
+  ],
   characters: [
     { id: 'ines', name: 'Ines', role: 'the player', acts: ['prologue', 'act-1'], facets: {
       visual: { items: [{ label: 'Portrait', state: 'done' }, { label: 'Sprite sheet', state: 'done', note: '8 facings' }] },
@@ -207,23 +217,34 @@ export const PRODUCTION: Production = {
     { id: 'ghost', name: 'The ghost', acts: [], facets: { visual: { items: [{ label: 'Concept', state: 'todo' }] } } },
   ],
   inventory: [
-    { id: 'backgrounds', room: 'art', label: 'Backgrounds', items: [
-      { name: 'Docks', state: 'done', act: 'act-1' }, { name: 'Lighthouse', state: 'partial', note: 'no night variant' }, { name: 'Harbour', state: 'todo' },
+    { id: 'backgrounds', room: 'art', kind: 'environments', label: 'Backgrounds', items: [
+      { name: 'Docks', state: 'done', act: 'act-1', image: { path: 'art/docks.png' } }, { name: 'Lighthouse', state: 'partial', note: 'no night variant' }, { name: 'Harbour', state: 'todo' },
     ] },
-    { id: 'props', room: 'art', label: 'Props', items: [{ name: 'Lantern', state: 'done' }] },
-    { id: 'music', room: 'sound', label: 'Music', items: [{ name: 'Main theme', state: 'done' }, { name: 'Night loop', state: 'todo' }] },
+    { id: 'props', room: 'art', kind: 'props', label: 'Props', items: [{ name: 'Lantern', state: 'done' }] },
+    { id: 'music', room: 'sound', kind: 'music', label: 'Music', items: [{ name: 'Main theme', state: 'done' }, { name: 'Night loop', state: 'todo', note: 'needs a composer' }] },
+  ],
+  metrics: [
+    { id: 'engine', label: 'Godot', kind: 'stack', value: '4.7.2', at: T },
+    { id: 'fps-win', label: 'Frame rate', kind: 'perf', value: 58, unit: 'fps', target: 60, better: 'higher', device: 'Windows', at: T,
+      history: [{ at: '2026-12-14T10:00:00.000Z', value: 50 }, { at: '2026-12-15T10:00:00.000Z', value: 55 }] },
+    { id: 'fps-deck', label: 'Frame rate', kind: 'perf', value: 42, unit: 'fps', target: 60, better: 'higher', device: 'Steam Deck', at: T },
+    { id: 'build-size', label: 'Build', kind: 'size', value: 412, unit: 'MB', target: 500, better: 'lower', note: 'export of night 42', at: T,
+      history: [{ at: '2026-12-15T10:00:00.000Z', value: 430 }] },
+    { id: 'tests', label: 'Tests passing', kind: 'quality', value: 118, at: T },
   ],
 };
 
 const AS_OF = '2026-12-17T10:00:00.000Z';
 const before = (min: number) => new Date(Date.parse(AS_OF) - min * 60_000).toISOString();
-/** Work runs against the fixture's `asOf`: one fresh running, one running but silent for 3 h (quiet), one paused, one done today, one failed three days ago. */
+/** Work runs against the fixture's `asOf`: one fresh running, one running but silent for 3 h (quiet), one paused, one done today, one failed three days ago, two planned. */
 export const WORK: WorkRun[] = [
   { id: 'w-run', title: 'Cutting Act 2 sprites', by: 'Claude Code', state: 'running', room: 'art', note: '4 of 9 cut', startedAt: before(90), updatedAt: before(30) },
   { id: 'w-quiet', title: 'Balancing the night shop', by: 'Codex', state: 'running', startedAt: before(400), updatedAt: before(180) },
   { id: 'w-paused', title: 'Voice casting', by: 'Claude Code', state: 'paused', room: 'sound', startedAt: before(600), updatedAt: before(500) },
   { id: 'w-done', title: 'Prologue polish', by: 'Claude Code', state: 'done', startedAt: before(600), updatedAt: before(300), endedAt: before(300) },
   { id: 'w-old', title: 'Deck export', by: 'Claude Code', state: 'failed', note: 'no device', startedAt: before(4400), updatedAt: before(4320), endedAt: before(4320) },
+  { id: 'w-plan2', title: 'Record the night loop', by: 'Claude Code', state: 'planned', room: 'sound', startedAt: before(20), updatedAt: before(20) },
+  { id: 'w-plan1', title: 'Light the Act 2 docks', by: 'Codex', state: 'planned', room: 'art', note: 'after the sprites', startedAt: before(240), updatedAt: before(240) },
 ];
 
 /** The fixture with the production and the work written. */

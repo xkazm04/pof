@@ -1,6 +1,6 @@
 /**
  * Floor Plan v2, deciding without opening: the quick Confirm / Change on the drafts list and on Claude Code's lane, the
- * headline when the owner has nothing to do, an open room's questions (its settle bar), and Review's keys. Every
+ * headline when the owner has nothing to do, an open room's questions (its Decisions dialog), and Review's keys. Every
  * quick click is checked against the body it posts: the same body the decision sheet's controls post.
  */
 import { describe, expect, it } from 'vitest';
@@ -82,12 +82,14 @@ describe('the owner has a move', () => {
 });
 
 describe('an open room asks its questions first', () => {
-  it('an open decision is a question in the settle bar, answered in its sheet or left to Claude Code', async () => {
+  it('an open decision is a question in the Decisions dialog, answered in its sheet or left to Claude Code', async () => {
     const fn = stub(() => ok(snapshot()));
     mount();
     const hall = await openRoom('Vision');
     const settle = within(hall).getByTestId('fp-settle');
-    const q = within(settle).getByRole('button', { name: 'Save and load: answer' });
+    expect(within(settle).getByRole('button', { name: /^All \d+ decisions of Vision/ }).querySelector('.fp-hallacts-flag[data-kind="ask"]')?.textContent).toBe('1');
+    fireEvent.click(within(settle).getByRole('button', { name: /^All \d+ decisions of Vision/ }));
+    const q = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save and load: answer' });
     expect(q.getAttribute('title')).toBe('Save and load?');
     fireEvent.click(q);
     const sheet = await screen.findByTestId('fp-decision');
@@ -110,7 +112,7 @@ describe('review keys', () => {
     const fn = stub(() => ok(snapshot()));
     mount();
     const hall = await openRoom('Vision');
-    fireEvent.click(within(hall).getByRole('button', { name: /drafts · Review/ }));
+    fireEvent.click(within(hall).getByRole('button', { name: /^Review \d+ drafts/ }));
     const review = await screen.findByTestId('fp-review');
     const count = () => within(review).getByTestId('fp-review-count').textContent;
     fireEvent.keyDown(document.body, { key: 'ArrowRight' });

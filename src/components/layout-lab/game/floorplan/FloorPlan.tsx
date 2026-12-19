@@ -29,6 +29,7 @@ import './floorplan-blocks.css';
 import './floorplan-sheet.css';
 import './floorplan-content.css';
 import './floorplan-production.css';
+import './floorplan-shelves.css';
 
 export const ONBOARD_LINE = 'onboard this game into Poof';
 
@@ -74,6 +75,8 @@ function Plan({ snap, title, live, act, gameId, lastVisit, sel, setSel }: {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (e.target instanceof Element && e.target.closest('[role="dialog"]')) return;
+      // A third-layer dialog is open but focus fell to the page: Escape is the dialog's, not the room's.
+      if (document.querySelector('.fp-pop [role="dialog"]')) return;
       if (sel.kind === 'room') setSel({ kind: 'home' });
       else setSel(active ? { kind: 'room', area: active } : { kind: 'home' });
     };

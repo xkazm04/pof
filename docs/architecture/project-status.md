@@ -92,8 +92,9 @@ the agent's settings now (...)`).
 | `importAssets` | `{ assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path? }], by? }` | upsert by id; a re-import of the same records writes nothing (idempotent) |
 | `setMeta` | `{ pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones?, by? }` | sets the given fields; the first write onboards the game. `launchLabel` is 1..60 characters ("Steam Next Fest"); `milestones` is 1..8 `{ label, date: YYYY-MM-DD, done? }`, stored sorted by date (the same set in another order is no change) |
 | `setView` | `{ target, room?, hall?, clear?, by? }` | sets what a room and the hall show (below); history kind `view-set` |
-| `setProduction` | `{ acts?, characters?, inventory?, by? }` | `productionWrites.ts`: each part given replaces that part, the rest is kept; the whole is validated as one (every act a character or item names must exist, ids unique, `{ asset }` portraits imported); the same production again is no change; history kind `production-set` |
-| `logWork` | `{ id?, title?, state, room?, note?, by? }` | no `id`: a new run (`w-<8 hex>`, `title` required); `id`: moves it. `done`/`failed` set `ended_at`. A history line (`work-logged`) when a run starts and when its state changes, never for a note alone |
+| `setProduction` | `{ acts?, characters?, inventory?, metrics?, by? }` | `productionWrites.ts`: each part given replaces that part, the rest is kept; the whole is validated as one (every act a character or item names must exist, ids unique, `{ asset }` portraits and item pictures imported, a group's `kind` one of its room's kinds); the same production again is no change; history kind `production-set` |
+| `logWork` | `{ id?, title?, state, room?, note?, by? }` | no `id`: a new run (`w-<8 hex>`, `title` required), `planned` or started; `id`: moves it. `done`/`failed` set `ended_at`. A history line (`work-logged`) when a run starts and when its state changes, never for a note alone |
+| `recordMetric` | `{ id, label?, kind?, value, unit?, target?, better?, device?, note?, at?, by? }` | `productionWrites.ts`: one tech indicator as just measured, stored in the production's `metrics`. A new id needs `label` and `kind` (stack, perf, size, quality); a known id keeps what is not given and its previous numeric value moves into `history` (last `METRIC_HISTORY_MAX` = 30). A history line (`production-set`) only on the first record and when the indicator crosses its target |
 
 ### Views
 
@@ -259,15 +260,23 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
   (`@pof-std/contracts` `production.ts`): Vision, Story, Characters, Daily run over the hall, Art, Sound, Tech under
   it. Vision gathers the vision, play, systems, ship and rights decisions; look's go to Art, and `ROOM_OF_DIMENSION`
   moves `story.cast` and `look.animation` to Characters, `look.music`, `look.sfx` and `story.dialogue` to Sound
-  (`PlanDecision.room`, `planRoomAreas` in `model.ts`). Decision ids never change. Vision, Story and Tech draw the
-  agent's views; **Characters, Art and Sound draw `snap.production`** and **Daily run draws `snap.work`** plus the
-  history (`productionModel.ts`, pure: every count is derived from the items, never from a stated total). At rest:
-  Characters is a dot matrix (a column per character, a row per facet: done solid, partial half, to do outlined,
-  unplanned dashed) and "N/M complete"; Art and Sound three group tracks and "done/total"; Daily run "N running" with a
-  live dot (a running run silent for `WORK_QUIET_MS` = 2 h is drawn as quiet), the newest run and a 7-day activity
-  column chart.
+  (`PlanDecision.room`, `planRoomAreas` in `model.ts`). Decision ids never change. **Every room has one general
+  source** (`PlanRoomDef.source`, 2026-12-19 round 2, so every game gets the same rooms with nothing game-specific in
+  the UI): Vision the agent's views and the charter; **Story the acts** (`ProductionActSchema`: minutes, summary and
+  `beats`, each a quest or story beat with its state); Characters the characters; **Art and Sound the inventory
+  sorted by kind** (`ART_KINDS`: environments, props, weapons, hud, marketing, effects, other; `SOUND_KINDS`: music,
+  sfx, ambience, voice, other; a group names its `kind`, an art item its `image`); **Tech the indicators**
+  (`TechMetricSchema`, written by `recordMetric`); Daily run `snap.work` plus the history (`productionModel.ts`, pure:
+  every count and verdict is derived from the items, never from a stated total; an indicator is met, near (within
+  10 %), missed or untargeted from `target` + `better`). At rest: Story the act spine as cells filled by beats built,
+  the current act outlined; Characters a dot matrix (a column per character, a row per facet: done solid, partial
+  half, to do outlined, unplanned dashed) and "N/M complete"; Art a filmstrip (the first picture of each kind); Sound
+  three kind tracks and "done/total"; Tech up to four headline indicators with their met mark; Daily run "N running"
+  with a live dot (a running run silent for `WORK_QUIET_MS` = 2 h is drawn as quiet), the newest run and a 7-day
+  activity column chart.
 - **The plan** (`plan/`, `room/`): the first half of the rooms over the hall and the rest under it; no key under them.
-  A room at rest is a tile: its name, what waits on the owner **in words**, only when non-zero (`badgesOf` in
+  A room at rest is a tile whose **label sits on its top wall** (2026-12-19: a header row inside the tile was mostly
+  empty space): its name, what waits on the owner **in words**, only when non-zero (`badgesOf` in
   `planModel.ts`: "1 needs you" = problems only a person can move plus decisions asked of the owner, solid amber
   outline; "4 to confirm" = drafts, dashed outline; the decision counts are the hover text and the room button's name),
   and **one** block of its view (`restBlockOf`: the most visual, progress > tally > trend > figure > steps > bars > swatches >
@@ -278,7 +287,8 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
   (2026-12-18) were dropped: unreadable at that size and they said nothing the words do not. Text, facts, chips and asks never draw at rest; a room with
   nothing drawable shows its decisions' marks (and "Claude Code has not drawn this room yet" when it has no view).
   Nothing is cut mid-word: what does not fit is dropped to the hover text and the screen reader. Settled rooms get
-  heavy walls; the open room gets navy walls and its door drawn into the hall.
+  heavy walls; the open room keeps its walls (a heavy outline buried the label), its label turns solid navy, and its
+  door, in the middle of the wall that faces the hall, is drawn open into it.
 - **Scope blocks** (`blocks/ProgressBlock.tsx`, `TallyBlock.tsx`, pure `scopeWords.ts`, `floorplan-scope.css`).
   `progress { unit, built, designed?, estimate, estimateMax?, firm?, label? }` is one track on one scale: built solid,
   designed-but-unbuilt hatched (`designed` includes `built`), the estimated rest outlined, an `estimateMax` range
@@ -297,8 +307,8 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
 - **What Poof derives** (no clock: every age is against `asOf`; the agent never writes these). The **milestone line**
   (`pulseModel.ts` `timelineOf`, `blocks/MilestoneLine.tsx`), drawn in Vision (which holds ship): `meta.milestones`
   from the first milestone (or onboarding) to `meta.launchAt`, today's place, the next one, and a past-date milestone
-  not done said as late in words. The per-area pulse band (2026-12-18) left with the room redesign: the settle bar says
-  what waits, and the Daily run room shows the activity.
+  not done said as late in words. The per-area pulse band (2026-12-18) left with the room redesign: the room's
+  Decisions button says what waits, and the Daily run room shows the activity.
 - **The hall** (`hall/`): a slim one-line header (live, readiness as a meter, the countdown to `meta.launchAt` with
   `meta.milestones`; no game title, the app's top bar names the game; engine, phase, genre and pitch are its hover
   text). The drawn plan also drops the Cockpit's title + "where it stands" strip: `FloorPlan`'s `intro` prop heads only
@@ -313,18 +323,25 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
   is still a draft carries a quiet Confirm draft / Change). A quick button posts the same body as the decision sheet's
   control (`useActionRunner` → `act`), so it lands in the inbox the same way; a row whose click is pending says
   "Waits for Claude Code". Anything open has a slim breadcrumb. A room open (`hall/RoomHall.tsx`) has no side column (2026-12-19:
-  it took a third of every hall): a **settle bar** (`hall/SettleBar.tsx`) across the top holds its problems and open
-  questions as buttons (each opens its decision), "N drafts · Review", and "All decisions (n)", then the body at full
-  width, by what draws the room: Vision the **charter** (`hall/CharterHall.tsx`: the scope track and the launch line,
+  it took a third of every hall) and no line of tags under its breadcrumb (round 2): **`hall/HallActions.tsx`** sits
+  at the breadcrumb's right, "Review N drafts" and "Decisions n" (with a mark per problem and per question), which
+  opens the third layer with the room's problems and questions (each opens its decision) and every decision as chips.
+  Then the body at full width, by what draws the room: Vision the **charter** (`hall/CharterHall.tsx`: the scope track and the launch line,
   compact, then one card per gathered area with each decision as one line, its mark, label and answer or draft
-  clipped; an area with a hall view has "Detail"); Story and Tech their view (`hallLayoutOf`: the lead block, the rest
-  in a grid, then asks); Characters the **cast per act** (`production/CastHall.tsx`: the cast summary per facet, then
+  clipped; an area with a hall view has "Detail"); Story the **spine** (`production/StoryHall.tsx`: every act in one
+  thin panel with its minutes and beats built; under it the chosen act, the first not done by default, with its
+  summary and its beats as bullet rows; world, canon and bosses are not drawn, the canon is static and the bosses are
+  characters); Tech the **indicator dashboard** (`production/TechHall.tsx`: the stack as chips, then performance,
+  build size and tests as tiles with the value, the target and its mark, the change and a sparkline; a kind measured
+  on several devices is a table with a column per device; shipping is Vision's); Characters the **cast per act** (`production/CastHall.tsx`: the cast summary per facet, then
   one band per act a character first appears in, in play order, the unplaced last, each a grid of tiles with portrait,
-  three facet tracks and a complete mark); Art and Sound the **inventory** (`production/InventoryHall.tsx`: a tile per
-  group with its track and a mark per item); Daily run the runs now, today and this week beside the newest history
-  lines by day (`production/RunHall.tsx`). **The third layer** (`production/FpModal.tsx`, the shared `Modal`
+  three facet tracks and a complete mark); Art and Sound the **inventory by kind** (`production/InventoryHall.tsx`: a
+  shelf per kind with its track; Art a gallery of picture tiles, a dashed "no picture yet" slot where none is written,
+  Sound rows); Daily run **rows**, not cards (`production/RunHall.tsx`: Now, Planned, Finished this week, one bullet
+  row each with its room and when; notes and commit ids open in the third layer) beside the newest history lines by
+  day. **The third layer** (`production/FpModal.tsx`, the shared `Modal`
   portalled into the themed lab root inside `.fp-pop`, which carries the plan's tokens): a character's checklist per
-  facet with notes, a group's every item with act and note, a run's note and times, an area's hall view, all of a
+  facet with notes, an art or sound item with its picture large, group, act and note, an indicator's source and history, a run's note and times, an area's hall view, all of a
   room's decisions. **Review** steps through the room's drafts. A decision open: its own
   `hall` view under a compact decision strip (its problems beside it), else the decision sheet (the decision, its
   draft and options on the left; where it came from, its problems and its history, folded, on the right). Review is

@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * A room's door in the wall that faces the hall: closed at rest (the leaf along the wall, its swing dashed), drawn open
- * into the hall when the room is active (leaf turned out, swing solid). Bottom-row rooms open upward (mirrored). `wall`
+ * A room's door in the middle of the wall that faces the hall (clear of the label on the top wall): closed at rest
+ * (the leaf along the wall, its swing dashed), drawn open into the hall when the room is active (leaf turned out, swing
+ * solid). Bottom-row rooms open upward (mirrored). `wall`
  * is the wall's thickness in px: the gap covers exactly the wall, so the door never paints over the room's content.
  */
 export function Door({ row, open, wall }: { row: 'top' | 'bottom'; open: boolean; wall: number }) {

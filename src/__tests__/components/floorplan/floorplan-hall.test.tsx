@@ -1,6 +1,6 @@
 /**
- * Floor Plan v2, the hall with something open: a room (active, its settle bar, hall blocks, all decisions, Escape), the
- * Vision charter, review stepping
+ * Floor Plan v2, the hall with something open: a room (active, Review and Decisions at the breadcrumb's right, its
+ * problems in the Decisions dialog, Escape), the Vision charter, review stepping
  * with a confirm, a decision with its own view under its strip or the decision sheet, a refusal, and the empty and
  * error states. Every click is checked against the body it posts and the page token it carries.
  */
@@ -13,29 +13,35 @@ import { fail, mount, ok, openRoom, posts, room, sent, stub, setupFloorPlanEnv }
 setupFloorPlanEnv();
 
 describe('a room open', () => {
-  it('makes the room active, dims the rest, and shows its problems in the settle bar, its hall blocks, and all its decisions in a dialog; Escape closes it', async () => {
+  it('makes the room active, dims the rest; Review and Decisions sit in the breadcrumb, and the Decisions dialog lists its problems and all its decisions; Escape closes it', async () => {
     stub(() => ok(snapshot()));
     mount();
     const hall = await openRoom('Tech');
     expect(room('tech').getAttribute('data-active')).toBe('true');
     expect(room('tech').querySelector('.fp-door')?.getAttribute('data-open')).toBe('true');
     expect(room('story').getAttribute('data-dimmed')).toBe('true');
-    expect(within(hall).getByTestId('fp-crumbs').textContent).toContain('Tech');
+    const crumbs = within(hall).getByTestId('fp-crumbs');
+    expect(crumbs.textContent).toContain('Tech');
+    // No "N decisions" meta on the breadcrumb, and no tag bar under it: the actions ride in its right slot.
+    expect(crumbs.querySelector('.fp-crumb-meta')).toBeNull();
+    const settle = within(hall).getByTestId('fp-settle');
+    expect(settle.closest('.fp-crumb-right')).toBeTruthy();
     expect(within(hall).getByRole('button', { name: 'Close Tech' })).toBeTruthy();
     expect(hall.querySelector('aside')).toBeNull();
-    const settle = within(hall).getByTestId('fp-settle');
-    expect([...settle.querySelectorAll('button[aria-label^="Problem"]')].map((b) => b.getAttribute('aria-label'))).toEqual([
+    // Problems are not drawn in the hall itself any more, only behind Decisions.
+    expect(settle.querySelector('button[aria-label^="Problem"]')).toBeNull();
+    expect(within(settle).getByRole('button', { name: /^Review 1 draft/ })).toBeTruthy();
+    const decisions = within(settle).getByRole('button', { name: 'All 3 decisions of Tech; 2 problems' });
+    expect(decisions.querySelector('.fp-hallacts-flag[data-kind="problem"]')?.textContent).toBe('2');
+    expect(decisions.querySelector('.fp-hallacts-flag[data-kind="ask"]')).toBeNull();
+    // Tech draws its indicators, never the tech view's blocks.
+    expect(within(hall).getByTestId('fp-tech-empty')).toBeTruthy();
+    expect(hall.querySelector('.fp-check-line, [data-block]')).toBeNull();
+    fireEvent.click(decisions);
+    const dialog = await screen.findByRole('dialog');
+    expect([...dialog.querySelectorAll('button[aria-label^="Problem"]')].map((b) => b.getAttribute('aria-label'))).toEqual([
       'Problem 1: Linux runs at 42 fps (target 60). Claude Code’s move', 'Problem 4: Nothing has been measured on a real Steam Deck. Your move',
     ]);
-    expect(settle.textContent).toContain('1 draft · Review');
-    const lines = hall.querySelectorAll('.fp-check-line');
-    expect(lines).toHaveLength(5);
-    expect(lines[0].textContent).toContain('Performance inside budget');
-    expect(lines[0].textContent).toContain('Night 42 slowed crowded fights');
-    expect(lines[0].querySelector('.fp-check-problem')?.getAttribute('aria-label')).toBe('Problem 1: Claude Code’s move');
-    expect(hall.querySelector('[data-block="facts"]')?.textContent).toContain('boot/main.tscn');
-    fireEvent.click(within(settle).getByRole('button', { name: 'All decisions (3)' }));
-    const dialog = await screen.findByRole('dialog');
     expect([...dialog.querySelectorAll('.fp-dchip')].map((c) => c.getAttribute('aria-label'))).toEqual([
       'Engine · Confirmed', 'Performance budget · Needs attention, confirmed', 'Platforms · Needs attention, drafted',
     ]);
@@ -54,8 +60,8 @@ describe('a room open', () => {
     mount();
     const hall = await openRoom('Vision');
     const settle = within(hall).getByTestId('fp-settle');
-    expect(settle.textContent).toContain('4 drafts · Review');
-    fireEvent.click(within(settle).getByRole('button', { name: /drafts · Review/ }));
+    expect(settle.textContent).toContain('Review 4 drafts');
+    fireEvent.click(within(settle).getByRole('button', { name: /^Review 4 drafts/ }));
     const review = await screen.findByTestId('fp-review');
     const count = () => within(review).getByTestId('fp-review-count').textContent;
     expect(count()).toBe('1 of 4');
@@ -77,8 +83,8 @@ describe('a room open', () => {
     const charter = within(hall).getByTestId('fp-charter');
     expect([...charter.querySelectorAll('.fp-ccard')].map((c) => c.getAttribute('data-area'))).toEqual(['vision', 'play', 'systems', 'ship', 'rights']);
     expect(charter.querySelector('.fp-charter-lead')).toBeTruthy();
-    // Vision's hall has no "All decisions": the charter lists them all.
-    expect(within(hall).queryByRole('button', { name: /^All decisions/ })).toBeNull();
+    // Vision keeps a Decisions button: its problem and its open question live behind it, not in a tag bar.
+    expect(within(within(hall).getByTestId('fp-settle')).getByRole('button', { name: 'All 11 decisions of Vision; 1 problem, 1 to answer' })).toBeTruthy();
     fireEvent.click(within(charter).getByRole('button', { name: /^Price · Confirmed:/ }));
     expect((await screen.findByTestId('fp-decision')).getAttribute('data-dimension')).toBe('ship.price');
     expect(within(screen.getByTestId('fp-decision-hall')).getByTestId('fp-crumbs').textContent).toMatch(/Vision.*Price/);
@@ -90,15 +96,15 @@ describe('a decision open', () => {
     const fn = stub(() => ok(snapshot()));
     mount();
     const story = await openRoom('Story');
-    expect(story.querySelectorAll('.fp-route-stop')).toHaveLength(4);
-    // The room's figure (the hall has none) opens with it; its spine is not repeated beside the hall's fuller one.
-    expect(story.querySelector('[data-block="figure"] .fp-figure-value')?.textContent).toBe('1');
+    // Story draws the act spine from the production, never the story view: with no acts written it says so.
+    expect(within(story).getByTestId('fp-story-empty')).toBeTruthy();
+    expect(story.querySelector('.fp-route-stop, [data-block]')).toBeNull();
     // story.cast is drawn in Characters (ROOM_OF_DIMENSION): it opens from that room's decisions.
     fireEvent.click(screen.getByRole('button', { name: /^Open Characters:/ }));
     const hall = await screen.findByTestId('fp-room-hall');
     expect(hall.getAttribute('data-area')).toBe('characters');
     expect(within(hall).getByTestId('fp-cast-empty')).toBeTruthy();
-    fireEvent.click(within(hall).getByRole('button', { name: 'All decisions (1)' }));
+    fireEvent.click(within(hall).getByRole('button', { name: /^All 1 decisions of Characters/ }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Characters · Drafted' }));
     const dh = await screen.findByTestId('fp-decision-hall');
     expect(within(dh).getByTestId('fp-crumbs').textContent).toMatch(/Characters.*Characters/);
@@ -118,7 +124,8 @@ describe('a decision open', () => {
     const fn = stub(() => ok(snapshot()));
     mount();
     const hall = await openRoom('Tech');
-    fireEvent.click(within(within(hall).getByTestId('fp-settle')).getByRole('button', { name: /^Problem 1: Linux runs at 42 fps/ }));
+    fireEvent.click(within(within(hall).getByTestId('fp-settle')).getByRole('button', { name: /^All 3 decisions of Tech/ }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Problem 1: Linux runs at 42 fps/ }));
     const sheet = await screen.findByTestId('fp-decision');
     expect(sheet.getAttribute('data-dimension')).toBe('tech.performance');
     expect(within(sheet).getByTestId('fp-source').textContent).toBe('docs/perf.md');

@@ -1,11 +1,12 @@
 /**
  * The Floor Plan's pure reading of what a game is made of (`snap.production`) and of the work on it (`snap.work`,
- * `snap.history`): what the Characters, Art, Sound and Daily run rooms draw. Every count and verdict is derived here
+ * `snap.history`): what the Story, Characters, Art, Sound, Tech and Daily run rooms draw. Every count and verdict is derived here
  * from the items the agent wrote; nothing is taken from a stated total. No React, no clock: ages against `asOf`.
  */
 import {
-  FACETS, WORK_QUIET_MS, type CoverageItem, type CoverageState, type Facet, type InventoryGroup, type Production,
-  type ProductionAct, type ProductionCharacter, type StatusSnapshot, type WorkRun,
+  ART_KINDS, FACETS, INVENTORY_KIND_LABEL, METRIC_KINDS, SOUND_KINDS, WORK_QUIET_MS, type CoverageItem, type CoverageState,
+  type Facet, type InventoryGroup, type InventoryItem, type InventoryKind, type MetricKind, type Production,
+  type ProductionAct, type ProductionCharacter, type StatusSnapshot, type TechMetric, type WorkRun,
 } from '@pof-std/contracts';
 
 /* ------------------------------------------------------------ coverage */
@@ -117,9 +118,93 @@ export function inventoryOf(p: Production | undefined, room: 'art' | 'sound'): G
   });
 }
 
+/** The room's groups sorted into its kinds (`ART_KINDS`, `SOUND_KINDS`), in the kinds' order; empty kinds left out. */
+export interface KindShelf {
+  kind: InventoryKind;
+  label: string;
+  /** Every item of the kind's groups, each with the group it came from. */
+  items: { it: InventoryItem; group: InventoryGroup }[];
+  tally: Tally;
+}
+
+export function shelvesOf(p: Production | undefined, room: 'art' | 'sound'): KindShelf[] {
+  const kinds: readonly InventoryKind[] = room === 'art' ? ART_KINDS : SOUND_KINDS;
+  const groups = (p?.inventory ?? []).filter((g) => g.room === room);
+  return kinds.flatMap((kind) => {
+    const items = groups.filter((g) => (g.kind ?? 'other') === kind).flatMap((group) => group.items.map((it) => ({ it, group })));
+    if (!items.length) return [];
+    return [{ kind, label: INVENTORY_KIND_LABEL[kind], items, tally: tallyOf(items.map((x) => x.it)) }];
+  });
+}
+
+/* ------------------------------------------------------------ story */
+
+export interface ActSpine {
+  act: ProductionAct;
+  beats: NonNullable<ProductionAct['beats']>;
+  tally: Tally;
+  /** `unwritten` when the act has no beats yet. */
+  state: CoverageState | 'unwritten';
+}
+
+/** The acts in play order with their beats' tally. */
+export function spineOf(p: Production | undefined): ActSpine[] {
+  return (p?.acts ?? []).map((act) => {
+    const beats = act.beats ?? [];
+    const tally = tallyOf(beats);
+    return { act, beats, tally, state: beats.length ? stateOfTally(tally) : 'unwritten' };
+  });
+}
+
+/** The act to open first: the first one not done (the one being worked on), else the last. */
+export function currentAct(spine: readonly ActSpine[]): ActSpine | undefined {
+  return spine.find((a) => a.state !== 'done' && a.state !== 'na') ?? spine[spine.length - 1];
+}
+
+/* ------------------------------------------------------------ tech indicators */
+
+/** `met`/`missed` against the target; `near` when missing it by no more than 10 %; `none` with no target. */
+export type MetricVerdict = 'met' | 'near' | 'missed' | 'none';
+
+export interface MetricView {
+  m: TechMetric;
+  verdict: MetricVerdict;
+  /** The change since the previous numeric value, when there is one. */
+  delta?: number;
+  /** Numeric values oldest first, the current one last (for a sparkline). */
+  series: number[];
+}
+
+export function metricViewOf(m: TechMetric): MetricView {
+  const series = [...(m.history ?? []).map((h) => h.value), ...(typeof m.value === 'number' ? [m.value] : [])];
+  const delta = series.length > 1 ? series[series.length - 1] - series[series.length - 2] : undefined;
+  if (typeof m.value !== 'number' || m.target === undefined || !m.better) return { m, verdict: 'none', delta, series };
+  const met = m.better === 'higher' ? m.value >= m.target : m.value <= m.target;
+  const off = Math.abs(m.value - m.target) / Math.max(Math.abs(m.target), 1e-9);
+  return { m, verdict: met ? 'met' : off <= 0.1 ? 'near' : 'missed', delta, series };
+}
+
+export interface MetricShelf { kind: MetricKind; views: MetricView[]; devices: string[] }
+
+/** The indicators by kind, in `METRIC_KINDS` order; each shelf names the devices its indicators were measured on. */
+export function techOf(p: Production | undefined): MetricShelf[] {
+  const all = (p?.metrics ?? []).map(metricViewOf);
+  return METRIC_KINDS.flatMap((kind) => {
+    const views = all.filter((v) => v.m.kind === kind);
+    if (!views.length) return [];
+    return [{ kind, views, devices: [...new Set(views.flatMap((v) => (v.m.device ? [v.m.device] : [])))] }];
+  });
+}
+
+/** "4.7.2", "58 fps", "412 MB": the value with its unit. */
+export function metricText(m: TechMetric): string {
+  const v = typeof m.value === 'number' ? Number(m.value.toFixed(m.value % 1 ? 1 : 0)).toLocaleString('en-US') : m.value;
+  return m.unit ? `${v} ${m.unit}` : String(v);
+}
+
 /* ------------------------------------------------------------ the daily run */
 
-export type RunLook = 'running' | 'quiet' | 'paused' | 'done' | 'failed';
+export type RunLook = 'planned' | 'running' | 'quiet' | 'paused' | 'done' | 'failed';
 
 export interface RunView { w: WorkRun; look: RunLook; /** Minutes since the last update. */ idleMin: number }
 
@@ -135,6 +220,8 @@ export function runViewOf(w: WorkRun, asOf: string): RunView {
 export interface DailyRun {
   /** Running (fresh), then quiet, then paused. */
   now: RunView[];
+  /** Next up, oldest planned first. */
+  planned: RunView[];
   /** Finished in the last 24 hours, newest first. */
   today: RunView[];
   /** Finished earlier in the window the snapshot carries. */
@@ -149,7 +236,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function dailyRunOf(snap: StatusSnapshot): DailyRun {
   const runs = (snap.work ?? []).map((w) => runViewOf(w, snap.asOf));
-  const rank: Record<RunLook, number> = { running: 0, quiet: 1, paused: 2, done: 3, failed: 3 };
+  const rank: Record<RunLook, number> = { running: 0, quiet: 1, paused: 2, done: 3, failed: 3, planned: 4 };
+  const planned = runs.filter((r) => r.look === 'planned').sort((a, b) => a.w.startedAt.localeCompare(b.w.startedAt));
   const now = runs.filter((r) => rank[r.look] < 3).sort((a, b) => rank[a.look] - rank[b.look] || a.idleMin - b.idleMin);
   const asOf = Date.parse(snap.asOf);
   const ended = runs.filter((r) => rank[r.look] === 3);
@@ -163,7 +251,7 @@ export function dailyRunOf(snap: StatusSnapshot): DailyRun {
     const d = byDay.get(h.at.slice(0, 10));
     if (d) d.n += 1;
   }
-  return { now, today: ended.filter(isToday), earlier: ended.filter((r) => !isToday(r)), days, lastAt: snap.history[0]?.at ?? null };
+  return { now, planned, today: ended.filter(isToday), earlier: ended.filter((r) => !isToday(r)), days, lastAt: snap.history[0]?.at ?? null };
 }
 
 /** "just now", "12 min", "3 h", "2 days" since an instant. */
@@ -176,4 +264,4 @@ export function sinceWords(at: string, asOf: string): string {
   return `${Math.round(h / 24)} days ago`;
 }
 
-export const RUN_WORD: Record<RunLook, string> = { running: 'Running', quiet: 'Quiet', paused: 'Paused', done: 'Done', failed: 'Failed' };
+export const RUN_WORD: Record<RunLook, string> = { planned: 'Planned', running: 'Running', quiet: 'Quiet', paused: 'Paused', done: 'Done', failed: 'Failed' };
