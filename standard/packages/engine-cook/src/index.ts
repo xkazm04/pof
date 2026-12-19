@@ -5,3 +5,7 @@ export * from './glb.ts';
 export * from './testing.ts';
 export * from './meshStages.ts';
 export * from './pms1Encode.ts';
+export * from './ktxTool.ts';
+export * from './texture.ts';
+export * from './fakeKtx.ts';
+export * from './verify/transcode.ts';

@@ -1,4 +1,10 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FAKE_KTX_VERSION } from './fakeKtx.ts';
 import type { SourceMesh } from './glb.ts';
+import type { KtxTool } from './ktxTool.ts';
 
 export interface BuildGlbOptions {
   /** Translation put on every mesh node. */
@@ -138,4 +144,29 @@ export function buildGlb(meshes: SourceMesh[], o: BuildGlbOptions = {}): Uint8Ar
     p += c.byteLength;
   }
   return out;
+}
+
+export interface FakeKtxToolOptions {
+  /** Every run exits 1 without writing the output. */
+  fail?: boolean;
+  /** Every run writes a file that is not a KTX2 container. */
+  corrupt?: boolean;
+  /** Every run sleeps this long first. */
+  delayMs?: number;
+}
+
+/**
+ * The stand-in for ktx (src/fakeKtx.ts, run by this Node) as a KtxTool. Each `create` run appends one line,
+ * `<start ms> <end ms> <exit code>` (wall clock), to `<dir>/spawns.log`: count the lines to count runs, compare
+ * the intervals to check overlap. The sha256 is the stand-in source's, so editing the encoder misses the cache.
+ */
+export async function writeFakeKtxTool(dir: string, o: FakeKtxToolOptions = {}): Promise<KtxTool> {
+  await mkdir(dir, { recursive: true });
+  const script = fileURLToPath(new URL('./fakeKtx.ts', import.meta.url));
+  const flags = ['--pof-spawn-log', join(dir, 'spawns.log')];
+  if (o.fail) flags.push('--pof-fail');
+  if (o.corrupt) flags.push('--pof-corrupt');
+  if (o.delayMs !== undefined) flags.push('--pof-delay-ms', String(o.delayMs));
+  const sha256 = createHash('sha256').update(await readFile(script)).digest('hex');
+  return { version: FAKE_KTX_VERSION, sha256, path: process.execPath, launchArgs: [script, ...flags] };
 }
