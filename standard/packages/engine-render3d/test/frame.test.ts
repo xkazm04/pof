@@ -76,6 +76,13 @@ describe('frame codec (PFR2)', () => {
     expect(decodeFrame(new Uint8Array(160).buffer).ok).toBe(false);
   });
 
+  it('refuses a non-zero padding byte after the lods as bad-reserved', () => {
+    const buf = encodeFrame({ ...base(), draw: { handles: Uint32Array.of(5, 6, 7), lods: Uint8Array.of(0, 1, 2) } });
+    expect(decodeFrame(buf).ok).toBe(true);
+    new Uint8Array(buf)[buf.byteLength - 1] = 0xab; // three lods pad to four bytes
+    expect(decodeFrame(buf)).toEqual({ ok: false, reason: 'bad-reserved' });
+  });
+
   it('refuses an unknown flag bit or a role value above 5, whatever else the frame says', () => {
     for (const bits of [1 << 5, 1 << 8, 0x80000000, 6 << 2, 7 << 2]) {
       const buf = encodeFrame(base());

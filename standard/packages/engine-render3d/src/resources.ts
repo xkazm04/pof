@@ -61,8 +61,9 @@ const BLOCK_TARGETS: ReadonlySet<TextureTarget> = new Set(['bc7', 'astc4x4', 'et
 
 /** Bytes of one level: 16 per 4 x 4 block on a block target, 4 per texel on rgba8; a level's sides halve down to 1. */
 export function levelBytes(target: TextureTarget, width: number, height: number, level: number): number {
-  const w = Math.max(1, width >> level);
-  const h = Math.max(1, height >> level);
+  // Division, not a signed shift: sides are u32 on the wire, and `>>` turns a side of 2^31 or more negative.
+  const w = Math.max(1, Math.floor(width / 2 ** level));
+  const h = Math.max(1, Math.floor(height / 2 ** level));
   return BLOCK_TARGETS.has(target) ? Math.ceil(w / 4) * Math.ceil(h / 4) * 16 : w * h * 4;
 }
 
@@ -355,8 +356,8 @@ export function encodeResources(b: ResourceBatch, host: boolean = LITTLE_ENDIAN_
 }
 
 /**
- * Decodes PRS2, refusing every unknown value with its own reason and every count that runs past the buffer as
- * `truncated`. Vertex, index, part and level arrays in the result are views into `buf` (little-endian on every
+ * Decodes PRS2, refusing every unknown value with its own reason, every count that runs past the buffer as
+ * `truncated`, and any non-zero padding byte as `bad-reserved` (so one batch has exactly one encoding). Vertex, index, part and level arrays in the result are views into `buf` (little-endian on every
  * supported host), not copies.
  */
 export function decodeResources(buf: ArrayBuffer): DecodeResult<ResourceBatch> {
@@ -368,6 +369,12 @@ export function decodeResources(buf: ArrayBuffer): DecodeResult<ResourceBatch> {
   const commands: ResourceCommand[] = [];
   let at = HEADER_BYTES;
   const has = (n: number): boolean => at + n <= buf.byteLength;
+  const bytes = new Uint8Array(buf);
+  /** true when the padding after `n` data bytes at `at` (up to `pad4(n)`) is all zero; call after `has(pad4(n))`. */
+  const zeroPadding = (n: number): boolean => {
+    for (let i = at + n; i < at + pad4(n); i++) if (bytes[i] !== 0) return false;
+    return true;
+  };
   const u32 = (): number => {
     const v = dv.getUint32(at, true);
     at += 4;
@@ -393,6 +400,7 @@ export function decodeResources(buf: ArrayBuffer): DecodeResult<ResourceBatch> {
       if (width !== 16 && width !== 32) return refuse('bad-index-width');
       const d = Array.from({ length: 10 }, f32);
       if (!has(pad4(vertexBytes))) return refuse('truncated');
+      if (!zeroPadding(vertexBytes)) return refuse('bad-reserved');
       const vertices = new Uint8Array(buf, at, vertexBytes);
       at += pad4(vertexBytes);
       const lods: MeshLod[] = [];
@@ -405,6 +413,7 @@ export function decodeResources(buf: ArrayBuffer): DecodeResult<ResourceBatch> {
         at += partCount * 8;
         const indexBytes = indexCount * (width / 8);
         if (!has(pad4(indexBytes))) return refuse('truncated');
+        if (!zeroPadding(indexBytes)) return refuse('bad-reserved');
         const indices = width === 16 ? new Uint16Array(buf, at, indexCount) : new Uint32Array(buf, at, indexCount);
         at += pad4(indexBytes);
         lods.push({ indices, parts });
@@ -448,6 +457,7 @@ export function decodeResources(buf: ArrayBuffer): DecodeResult<ResourceBatch> {
         if (!has(4)) return refuse('truncated');
         const length = u32();
         if (!has(pad4(length))) return refuse('truncated');
+        if (!zeroPadding(length)) return refuse('bad-reserved');
         levels.push(new Uint8Array(buf, at, length));
         at += pad4(length);
       }

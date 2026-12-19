@@ -32,13 +32,15 @@ const ROLE_SHIFT = 2;
 const ROLE_MASK = 7 << ROLE_SHIFT;
 const KNOWN_FLAGS = FLAG_RESET | FLAG_DRAW | ROLE_MASK;
 
-const padded = (n: number): number => (n + 3) & ~3;
+/** n rounded up to a multiple of 4; arithmetic, not bitwise, so a hostile u32 count cannot wrap negative. */
+const padded = (n: number): number => Math.ceil(n / 4) * 4;
 
 /**
  * Layout PFR2, little-endian: u32 magic, frame, tick; f32 alpha; u32 flags (bit 0 resetHistory, bit 1 has draw list,
  * bits 2..4 the debug role: 0 for none, else 1 + its index in TEXTURE_ROLES), width, height; view (16 f32);
  * projection (16 f32); then, if flagged, u32 count, handles (u32 each), lods (u8 each) padded to a multiple of 4
- * bytes. Any other flag bit, or a role value above 5, is refused ('bad-flags'). A debug role that is not one of
+ * bytes (the padding is zero; anything else is refused as 'bad-reserved'). Any other flag bit, or a role value above
+ * 5, is refused ('bad-flags'). A debug role that is not one of
  * TEXTURE_ROLES throws. The arrays are copied in host byte order, and every supported host is little-endian (`host`
  * false throws).
  */
@@ -94,6 +96,8 @@ export function decodeFrame(buf: ArrayBuffer): DecodeResult<FrameRequest> {
     const total = FIXED_BYTES + 4 + n * 4 + padded(n);
     if (n > buf.byteLength || total > buf.byteLength) return { ok: false, reason: 'truncated' };
     if (total !== buf.byteLength) return { ok: false, reason: 'bad-length' };
+    const pad = new Uint8Array(buf, FIXED_BYTES + 4 + n * 5, padded(n) - n);
+    if (pad.some((b) => b !== 0)) return { ok: false, reason: 'bad-reserved' };
     value.draw = {
       handles: new Uint32Array(buf, FIXED_BYTES + 4, n),
       lods: new Uint8Array(buf, FIXED_BYTES + 4 + n * 4, n),

@@ -129,6 +129,23 @@ describe('PRS2 resource codec', () => {
     expect(poke(one(mat), enums + 3, 1, 1)).toEqual({ ok: false, reason: 'bad-reserved' });
   });
 
+  it('refuses a non-zero padding byte in every padded section as bad-reserved, so a batch has one encoding', () => {
+    const last = (buf: ArrayBuffer, at = buf.byteLength - 1) => {
+      expect(decodeResources(buf).ok).toBe(true); // all-zero padding decodes
+      new Uint8Array(buf)[at] = 0xab;
+      return decodeResources(buf);
+    };
+    // Index padding: a u16 LOD of 3 indices ends in 2 padding bytes, the last bytes of the batch.
+    expect(last(encodeResources({ seq: 1, commands: [pms1Mesh(1, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices: [0, 1, 2] }])] })))
+      .toEqual({ ok: false, reason: 'bad-reserved' });
+    // Vertex padding: 70 vertex bytes (a broken rule the encoding carries) pad to 72, right after the 40 decode bytes.
+    const odd = { ...terrainMesh(2), vertices: new Uint8Array(70) };
+    expect(last(encodeResources({ seq: 1, commands: [odd] }), 12 + 8 + 16 + 40 + 71)).toEqual({ ok: false, reason: 'bad-reserved' });
+    // Level padding: a 3-byte level (carried; the kernel refuses its size) pads to 4, the last byte of the batch.
+    expect(last(encodeResources({ seq: 1, commands: [{ ...fiveLevels(3), levels: [new Uint8Array(3)] }] })))
+      .toEqual({ ok: false, reason: 'bad-reserved' });
+  });
+
   it('refuses counts that run past the buffer instead of reading out of range', () => {
     const mesh = encodeResources({ seq: 1, commands: [pms1Mesh(1, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices: [0, 1, 2] }])] });
     new DataView(mesh).setUint32(12 + 8 + 4, 0xffffff00, true); // vertex bytes
@@ -164,6 +181,14 @@ describe('levelBytes and positionsOf', () => {
     }
     expect([0, 1, 2, 3].map((l) => levelBytes('rgba8', 8, 2, l))).toEqual([64, 16, 8, 4]);
     expect(levelBytes('rgba8', 1, 1, 0)).toBe(4);
+  });
+
+  it('treats sides as u32: a side of 2^31 or more is not wrapped negative and hidden as 1', () => {
+    expect(levelBytes('rgba8', 2 ** 31, 1, 0)).toBe(2 ** 33);
+    expect(levelBytes('rgba8', 2 ** 32 - 1, 1, 1)).toBe(Math.floor((2 ** 32 - 1) / 2) * 4);
+    expect(levelBytes('bc7', 2 ** 31, 4, 0)).toBe((2 ** 31 / 4) * 16);
+    const huge: TextureCommand = { op: 'createTexture', id: 1, target: 'rgba8', srgb: false, width: 3e9, height: 1, levels: [new Uint8Array(4)] };
+    expect(commandViolation(huge, 0)).toBe('command 0: level 0 is 4 bytes, levelBytes says 12000000000');
   });
 
   it('decodes pms1 positions with the mesh decode and terrain positions as stored', () => {
