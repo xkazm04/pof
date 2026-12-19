@@ -42,7 +42,7 @@ export interface RuntimeOptions {
   wait?: (inFlight: readonly Promise<unknown>[]) => Promise<unknown>;
   /** The executor's instance capacity; default `DEFAULT_EXECUTOR_CAPACITY`. */
   capacity?: number;
-  /** Handles placement groups may not take, so a terrain swap always fits; default 256. */
+  /** Handles placement groups may not take, so a terrain swap always fits; a non-negative integer below the capacity; default 256 (a quarter of a capacity below 1024). */
   terrainReserve?: number;
 }
 
@@ -81,7 +81,7 @@ export interface WorldRuntime {
   tick(): Promise<TickReport>;
   /** Ticks until settled; rejects after maxTicks naming what is still pending. Default (R20): 2000 + 8 x (wanted resources + held resources) at the call. */
   settle(maxTicks?: number): Promise<TickReport>;
-  /** The locked frame for the current camera: culled unless `cull` is false, LODs chosen. */
+  /** The locked frame of the last completed step, for the camera that step used: culled unless `cull` is false, LODs chosen. */
   frame(viewport: { width: number; height: number }, o?: { cull?: boolean; debugRole?: TextureRole }): FrameRequest;
   trace(): RuntimeTrace;
   stats(): RuntimeStats;
@@ -110,8 +110,11 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   const ledger = o.ledger;
   const requests = createRequestPipeline({ residency, ledger, chunks: o.chunks, decode: o.decode, target: o.target, retention, concurrency: o.concurrency ?? 8 });
 
+  /** The camera as last set, and its cell; a step reads both once, at its start. */
   let camera: CameraPose | undefined;
   let cam = { x: 0, z: 0 };
+  /** Counts setCamera calls, so a step can tell the camera changed while it ran. */
+  let cameraGen = 0;
   const shardSlots = new Map<number, ShardSlot>();
   const shardDone: { index: number; shard?: CatalogShard }[] = [];
   /** What the executor holds, by resource id, as the runtime believes it. */
@@ -131,8 +134,9 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   let fallbackCells = 0;
   let desiredCount = 0;
   let waitingGroups = 0;
-  /** The camera cell of the last completed step: what `trace()` reports. */
+  /** The camera of the last completed step: what `trace()` and `frame()` describe. */
   let shownCam = { x: 0, z: 0 };
+  let shownPose: CameraPose | undefined;
   let submitted = { triangles: 0, instances: 0, drawGroups: 0 };
   const failures = { shards: 0, batches: 0 };
   const problems: string[] = [];
@@ -165,7 +169,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     return failed;
   }
 
-  function refreshWanted(failedShards: Set<number>): void {
+  function refreshWanted(failedShards: Set<number>, camera: CameraPose | undefined, cam: { x: number; z: number }): void {
     if (!camera) {
       wanted = new Map();
       wantedMaterials = new Map();
@@ -268,7 +272,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   }
 
   /** One world batch toward the active levels. */
-  function applyWorldStep(): { changed: boolean; ms: number } {
+  function applyWorldStep(cam: { x: number; z: number }): { changed: boolean; ms: number } {
     let desired: ReturnType<typeof binder.desired> = [];
     if (levels) {
       active = activeLevels(g, levels, ready, active);
@@ -321,8 +325,13 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   const pendingCount = (): number => unsatisfied().length + requests.running() + requests.finished() + requests.staged().length + missingShards.length;
 
   /** Every wanted resource satisfied, the levels as wanted, nothing in flight, nothing left to retire or release. */
-  function isSettled(): boolean {
-    return camera !== undefined && missingShards.length === 0 && loadingShards().length === 0 && pendingCount() === 0 && rootReady() && levelsMatch()
+  function isSettled(camera: CameraPose | undefined): boolean {
+    // With no camera, settled means nothing is wanted, held, drawn or in flight (what releaseAll waits for).
+    if (!camera) {
+      return wanted.size === 0 && binder.live().length === 0 && held.size === 0 && materials.size === 0 && requests.running() === 0 && requests.finished() === 0
+        && requests.staged().length === 0 && requests.reservations() === 0 && loadingShards().length === 0;
+    }
+    return missingShards.length === 0 && loadingShards().length === 0 && pendingCount() === 0 && rootReady() && levelsMatch()
       && residency.retirable().length === 0 && residency.stale().length === 0
       && materials.size === wantedMaterials.size && [...wantedMaterials.keys()].every((k) => materials.has(k)) && binder.live().length === desiredCount;
   }
@@ -343,8 +352,13 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     const all = [...loadingShards(), ...requests.inFlight()];
     if (!dirty && requests.finished() === 0 && shardDone.length === 0 && requests.staged().length === 0 && all.length > 0) await wait(all);
     dirty = false;
+    // The step works on the camera as it is now, for everything: wanted set, levels, group ranks, what trace and frame
+    // describe after it. A setCamera while the step is suspended takes effect at the next step.
+    const stepGen = cameraGen;
+    const stepCamera = camera;
+    const stepCam = { ...cam };
     const failedShards = harvestShards();
-    refreshWanted(failedShards);
+    refreshWanted(failedShards, stepCamera, stepCam);
     requests.cancelStale();
     const h = requests.harvest();
     // Rule 14: what is drawn now may not retire. The resource batch comes first, so what it makes usable is drawn by
@@ -356,11 +370,13 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     }
     residency.pin(pins);
     const r = await applyResourceStep();
-    const w = applyWorldStep();
+    const w = applyWorldStep(stepCam);
     requests.start(wanted, (id) => held.get(id)?.key, h.failed);
     if (w.changed) dirty = true; // what the world batch stopped drawing may retire next tick, without waiting
-    settled = isSettled();
-    shownCam = { ...cam };
+    // A step that saw the camera change is not settled: its levels are the old camera's.
+    settled = cameraGen === stepGen && isSettled(stepCamera);
+    shownCam = stepCam;
+    shownPose = stepCamera;
     return {
       tick: tickNo, settled, pending: pendingCount(), batches: (w.changed ? 1 : 0) + (r.applied ? 1 : 0), uploadedBytes: r.bytes, revision,
       ms: { fetchDecode: h.ms, delivery: r.delivery, upload: r.upload + w.ms }, problems: problems.splice(0),
@@ -370,10 +386,17 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   /**
    * One promise chain runs every step, so steps never interleave (two suspended at `applyResources` would make the
    * executor answer busy, and a later step could cancel what an earlier one is uploading). A rejected step does not
-   * poison the chain: the next call runs. The synchronous methods read between steps: while a step is suspended at
-   * `await applyResources`, `trace`, `frame` and `stats` see the last completed step (instances, held resources
-   * and materials change only after the await, together), except that `stats().reconcile.executor` may already count
-   * the batch the executor is applying; `setCamera` takes effect at the next step.
+   * poison the chain: the next call runs. `tick`, `settle` and `releaseAll` each queue one step at a time, so their
+   * steps interleave step by step, never inside a step. A `settle` overtaken by `releaseAll` keeps ticking with no
+   * camera and resolves settled as soon as a step finds nothing wanted, held, drawn or in flight.
+   *
+   * A step reads the camera once, at its start, and uses it for everything. Between steps, `trace`, `frame` and
+   * `stats` describe the last completed step and its camera: `frame` builds its view, projection, culling and LODs
+   * from that camera over that step's instances, so `verifyCoverage` of `trace()` with `frame()` is judged against
+   * the camera both were made for. While a step is suspended at `await applyResources` they still describe the last
+   * completed step (instances, held resources and materials change only after the await, together), except that
+   * `stats().reconcile.executor` may already count the batch being applied. A `setCamera` made meanwhile takes effect
+   * at the next step, and the suspended step reports `settled: false`.
    */
   let chain: Promise<unknown> = Promise.resolve();
   function tick(): Promise<TickReport> {
@@ -395,18 +418,22 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       camera = { ...c };
       const clamp = (v: number, count: number): number => Math.min(count - 1, Math.max(0, v));
       cam = { x: clamp(Math.floor((c.x - g.originX) / g.cellSize), g.cellsX), z: clamp(Math.floor((c.z - g.originZ) / g.cellSize), g.cellsZ) };
+      cameraGen++;
       dirty = true;
     },
     tick,
-    async settle(maxTicks = tickLimit()) {
-      for (let i = 0; i < maxTicks; i++) {
+    async settle(maxTicks) {
+      // R20: without an explicit limit it grows as the wanted set does (a cold start knows it only once shards load).
+      let limit = maxTicks ?? tickLimit();
+      for (let i = 0; i < limit; i++) {
         const r = await tick();
         if (r.settled) return r;
+        if (maxTicks === undefined) limit = Math.max(limit, tickLimit());
       }
-      throw new Error(`settle: not settled after ${maxTicks} ticks; pending: ${describePending()}`);
+      throw new Error(`settle: not settled after ${limit} ticks; pending: ${describePending()}`);
     },
     frame(viewport, fo = {}) {
-      const pose = camera ?? { x: g.originX, y: 100, z: g.originZ, yaw: 0, pitch: -Math.PI / 2, fovY: 1, near: 0.5, far: 4000 };
+      const pose = shownPose ?? { x: g.originX, y: 100, z: g.originZ, yaw: 0, pitch: -Math.PI / 2, fovY: 1, near: 0.5, far: 4000 };
       const live = binder.live();
       const f = planFrame(live, pose, viewport, { frame: frameNo++, tick: tickNo, ...fo });
       const byHandle = new Map(live.map((l) => [l.handle, l]));
@@ -449,9 +476,10 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     async releaseAll() {
       camera = undefined;
       dirty = true;
-      const limit = tickLimit();
+      let limit = tickLimit();
       for (let i = 0; i < limit; i++) {
         await tick();
+        limit = Math.max(limit, tickLimit());
         if (requests.reservations() === 0 && requests.running() === 0 && held.size === 0 && materials.size === 0 && binder.live().length === 0 && loadingShards().length === 0) return;
       }
       throw new Error(`releaseAll: still holding after ${limit} ticks: ${requests.reservations()} reservations, ${held.size} resources, ${binder.live().length} instances`);

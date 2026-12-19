@@ -4,8 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { levelBytes } from '@pof-std/engine-render3d';
-import type { InstanceRecord } from '../src/index.ts';
-import { idOfKey, poseAt, rig, synthetic } from './runtimeWorld.ts';
+import type { Levels } from '@pof-std/engine-world';
+import { createBinder, type InstanceRecord } from '../src/index.ts';
+import { POLICY, idOfKey, poseAt, rig, synthetic, type Rig } from './runtimeWorld.ts';
 
 describe('steps are serialised', () => {
   it('releaseAll while settle is running resolves with nothing held and no busy batch', async () => {
@@ -20,7 +21,8 @@ describe('steps are serialised', () => {
     const held = executor.held();
     expect([held.meshes.size, held.textures.size, held.materials.size, executor.view().count]).toEqual([0, 0, 0, 0]);
     expect(runtime.stats().reconcile.equal).toBe(true);
-    expect(await settling).toContain('not settled'); // the camera is gone, so that settle can only run out
+    // Overtaken by releaseAll, that settle resolves settled with no camera, as soon as a step finds nothing held.
+    expect(await settling).toBe('settled');
   });
 
   it('ten ticks fired without awaiting end in the same state as ten awaited ones', async () => {
@@ -108,5 +110,111 @@ describe('a texture replaced by level', () => {
     for (let k = 1; k <= 9; k++) replaced += levelBytes('bc7', 512, 512, k);
     expect(ledger.counters().repeatedAdmissionBytes - repeated).toBe(replaced);
     expect(runtime.stats().reconcile.equal).toBe(true);
+  });
+});
+
+describe('a step works on the camera it read at its start', () => {
+  it('a setCamera inside applyResources takes effect at the next step, and that step is not settled', async () => {
+    const sw = await synthetic();
+    let armed = false;
+    let fired = false;
+    const box: { runtime?: Rig['runtime'] } = {};
+    const { runtime } = await rig(sw, {
+      onApply: () => {
+        if (!armed) return;
+        armed = false;
+        fired = true;
+        box.runtime!.setCamera(poseAt(sw, 7, 7));
+      },
+    });
+    box.runtime = runtime;
+    runtime.setCamera(poseAt(sw, 2, 2));
+    await runtime.settle();
+    runtime.setCamera(poseAt(sw, 3, 2));
+    armed = true;
+    let report: Awaited<ReturnType<typeof runtime.tick>> | undefined;
+    for (let i = 0; i < 200 && !fired; i++) report = await runtime.tick();
+    expect(fired).toBe(true);
+    expect(report!.settled).toBe(false);
+    expect(runtime.trace().cameraCell).toEqual({ x: 3, z: 2 });
+    expect(runtime.trace().settled).toBe(false);
+    const r = await runtime.settle();
+    expect(r.settled).toBe(true);
+    expect(runtime.trace().cameraCell).toEqual({ x: 7, z: 7 });
+  });
+
+  it('settle never resolves settled for a camera that is no longer current', async () => {
+    const sw = await synthetic();
+    // A reference run counts the batches a settle at (1, 6) takes; the same deterministic run then moves the camera
+    // inside the last of them, the step that would otherwise report settled for (1, 6).
+    const reference = await rig(sw, { deterministic: true });
+    reference.runtime.setCamera(poseAt(sw, 1, 6));
+    await reference.runtime.settle();
+    const last = reference.executor.accepted.resources.length;
+    let applies = 0;
+    const box: { runtime?: Rig['runtime'] } = {};
+    const { runtime } = await rig(sw, {
+      deterministic: true,
+      onApply: () => {
+        if (++applies === last) box.runtime!.setCamera(poseAt(sw, 6, 1));
+      },
+    });
+    box.runtime = runtime;
+    runtime.setCamera(poseAt(sw, 1, 6));
+    const r = await runtime.settle();
+    expect(applies).toBeGreaterThan(last);
+    expect(r.settled).toBe(true);
+    expect(runtime.trace().cameraCell).toEqual({ x: 6, z: 1 });
+  });
+});
+
+describe('the R20 tick limit', () => {
+  it('a cold-start settle grows its limit as the wanted set appears', async () => {
+    const sw = await synthetic();
+    // Radii (3, 2, 2) on the 8 x 8 world want more than 2000 / 8 resources; with a ceiling nothing fits, so the wanted
+    // set appears (once the shards load) and nothing ever loads.
+    const policy = { ...POLICY, id: 'test-3-2-2', detailRadiusCells: 3, cellRadiusShards: 2 };
+    const { runtime } = await rig(sw, { ceilingBytes: 4096, policy });
+    runtime.setCamera(poseAt(sw, 4, 4));
+    const err = await runtime.settle().then(() => undefined, (e: unknown) => String(e));
+    const limit = Number(/after (\d+) ticks/.exec(err ?? '')?.[1]);
+    expect(runtime.wanted().size).toBeGreaterThan(2000 / 8);
+    expect(limit).toBe(2000 + 8 * runtime.wanted().size);
+    // An explicit limit is honoured as given.
+    await expect(runtime.settle(25)).rejects.toThrow('after 25 ticks');
+  });
+});
+
+describe('handle reserve and destroy-only groups', () => {
+  it('terrainReserve must be a non-negative integer below the capacity', async () => {
+    const sw = await synthetic();
+    for (const terrainReserve of [40, 41, -1, 2.5]) {
+      await expect(rig(sw, { capacity: 40, terrainReserve })).rejects.toThrow(RangeError);
+    }
+    await expect(rig(sw, { capacity: 40, terrainReserve: 39 })).resolves.toBeDefined();
+    await expect(rig(sw, { capacity: 40 })).resolves.toBeDefined(); // the default shrinks to a quarter
+  });
+
+  it('a group that only destroys frees its handles for a nearer group in the same batch', async () => {
+    const sw = await synthetic();
+    const binder = createBinder({ world: sw.world, catalog: sw.catalog, policy: POLICY, capacity: 4, terrainReserve: 0 });
+    for (const s of sw.shards) binder.bindShard(s);
+    const n = sw.world.grid.cellsX;
+    const levels = (coarse: [number, number][]): Levels => ({
+      shards: Array.from({ length: 16 }, () => 'root' as const), detail: Array.from({ length: n * n }, () => false),
+      placements: Array.from({ length: n * n }, (_, c) => (coarse.some(([x, z]) => z * n + x === c) ? 'coarse' : 'none')),
+    });
+    const first = binder.plan(binder.desired(levels([[6, 6]]), false, { x: 2, z: 2 }), 1, () => 1);
+    expect([first.waiting, first.batch?.create.handles.length]).toEqual([0, 4]);
+    first.commit();
+    // Far cell (6, 6) goes, near cell (2, 2) comes: four handles in use, four wanted, a capacity of four.
+    const second = binder.plan(binder.desired(levels([[2, 2]]), false, { x: 2, z: 2 }), 2, () => 1);
+    expect(second.waiting).toBe(0);
+    expect([second.batch?.create.handles.length, second.batch?.destroy.handles.length]).toEqual([4, 4]);
+    const reused = new Set(Array.from(second.batch!.create.handles, (h) => h & 0xfffff));
+    expect(Array.from(second.batch!.destroy.handles, (h) => h & 0xfffff).every((slot) => reused.has(slot))).toBe(true);
+    expect(Array.from(second.batch!.create.handles).some((h) => second.batch!.destroy.handles.includes(h))).toBe(false);
+    second.commit();
+    expect(binder.live().every((l) => l.record.kind === 'placement' && l.record.cellX === 2 && l.record.cellZ === 2)).toBe(true);
   });
 });

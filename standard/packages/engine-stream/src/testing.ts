@@ -78,9 +78,10 @@ interface Recording {
  * It enforces the batch sequence and revision rules through `createResourceLedger` and `createRenderWorld`, answers
  * `busy` like every executor, counts bytes as the CPU reference does (`meshCpu` vertex plus index bytes, `textureCpu`
  * the sum of level bytes; no GPU entries), counts a frame's instances, skipped rows and ignored handles with
- * `planDraw`, and answers `capture` with an empty capture.
+ * `planDraw`, and answers `capture` with an empty capture. `onApply`, if given, runs inside every `applyResources` before
+ * it settles, so a test can act while the runtime's step is suspended there.
  */
-export function recordingExecutor(): RecordingExecutor {
+export function recordingExecutor(o: { onApply?: (b: ResourceBatch) => void } = {}): RecordingExecutor {
   let s: Recording | undefined;
   const accepted = { resources: [] as ResourceBatch[], world: [] as WorldChangeBatch[] };
   const live = (): Recording => {
@@ -101,19 +102,20 @@ export function recordingExecutor(): RecordingExecutor {
   };
   return {
     accepted,
-    async init(o) {
+    async init(init) {
       if (s) return { ok: false, reason: 'init-failed', detail: 'already initialised' };
       s = {
-        world: createRenderWorld(o.capacity ?? DEFAULT_EXECUTOR_CAPACITY), ledger: createResourceLedger(), meshes: new Map(), textures: new Map(), materials: new Map(),
+        world: createRenderWorld(init.capacity ?? DEFAULT_EXECUTOR_CAPACITY), ledger: createResourceLedger(), meshes: new Map(), textures: new Map(), materials: new Map(),
         applying: false, lost: false, last: { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 },
       };
-      return { ok: true, info: { executor: 'cpu', api: o.api, adapter: 'recording', features: ['recording'], textureTargets: [...TEXTURE_TARGETS], maxTextureSize: 8192 } };
+      return { ok: true, info: { executor: 'cpu', api: init.api, adapter: 'recording', features: ['recording'], textureTargets: [...TEXTURE_TARGETS], maxTextureSize: 8192 } };
     },
     async applyResources(b) {
       const st = live();
       if (st.applying) return { ok: false, reason: 'busy', detail: BUSY_DETAIL };
       st.applying = true;
       try {
+        o.onApply?.(b);
         await Promise.resolve();
         if (st.lost) return { ok: false, reason: 'failed', detail: 'the recording executor is lost' };
         const checked = st.ledger.check(b, { mesh: st.meshes.keys(), material: st.materials.keys(), texture: st.textures.keys() }, { maxTextureSize: 8192 });

@@ -144,3 +144,34 @@ describe('handles run out by whole groups', () => {
     expect(coverage(t, sw, policy, true)).toEqual([]);
   });
 });
+
+describe('a step works on the camera it read at its start', () => {
+  it('after a setCamera inside applyResources, trace and frame still describe the old cell and pass coverage', async () => {
+    const sw = await syntheticWorld({ cells: 8, shardCells: 2 });
+    const policy: LevelPolicy = { ...LEVELS_V1, id: 'radii-1-1-2', detailRadiusCells: 1, cellRadiusShards: 1, coarseRadiusShards: 2 };
+    const t = await rig(sw, policy, createDecodeService(fakeCodec()));
+    const pose = (x: number, z: number): CameraPose => ({ x: x * 16 + 8, y: 30, z: z * 16 + 8, yaw: Math.PI / 2, pitch: -0.4, fovY: 1, near: 0.5, far: 1000 });
+    t.runtime.setCamera(pose(2, 3));
+    await t.runtime.settle();
+    const apply = t.executor.applyResources.bind(t.executor);
+    let armed = true;
+    t.executor.applyResources = (b) => {
+      if (armed) {
+        armed = false;
+        t.runtime.setCamera(pose(7, 0));
+      }
+      return apply(b);
+    };
+    t.runtime.setCamera(pose(3, 3));
+    let settledAfter = true;
+    for (let i = 0; i < 200 && armed; i++) settledAfter = (await t.runtime.tick()).settled;
+    expect(armed).toBe(false);
+    expect(settledAfter).toBe(false);
+    expect(t.runtime.trace().cameraCell).toEqual({ x: 3, z: 3 });
+    expect(coverage(t, sw, policy, false)).toEqual([]);
+    expect(coverage(t, sw, policy, true)).toEqual([]);
+    expect((await t.runtime.settle()).settled).toBe(true);
+    expect(t.runtime.trace().cameraCell).toEqual({ x: 7, z: 0 });
+    expect(coverage(t, sw, policy, false)).toEqual([]);
+  });
+});

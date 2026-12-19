@@ -175,7 +175,11 @@ function materialSpec(t: Tables, index: number): MaterialSpec | string {
 const LEVEL_RANK: Record<TerrainLevel, number> = { root: 0, shard: 1, 'cell-coarse': 2, 'cell-detail': 3 };
 
 export function createBinder(o: { world: World; catalog: Catalog; policy: LevelPolicy; capacity: number; terrainReserve?: number }): Binder {
-  const reserve = o.terrainReserve ?? 256;
+  // The default leaves room for placements on a small capacity; an explicit reserve must be below the capacity.
+  const reserve = o.terrainReserve ?? Math.min(256, Math.floor(o.capacity / 4));
+  if (!Number.isInteger(reserve) || reserve < 0 || reserve >= Math.max(1, o.capacity)) {
+    throw new RangeError(`terrainReserve ${String(o.terrainReserve)} must be a non-negative integer below the capacity ${o.capacity}`);
+  }
   const g = o.world.grid;
   const n = shardCounts(g);
   const ids = new Map<string, number>();
@@ -426,9 +430,11 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
       // because the pool returns its slot at once under the next generation (a different handle value).
       let free = o.capacity - sorted.length;
       const waitingGroups = new Set<string>();
-      for (const [key, gr] of [...groups].sort((a, b) => compareOrder(a[1].rank, b[1].rank) || (a[0] < b[0] ? -1 : 1))) {
+      // Groups that only destroy always go, first, so the handles they free can serve nearer groups in this batch.
+      for (const gr of groups.values()) if (gr.creates === 0) free += gr.destroys;
+      for (const [key, gr] of [...groups].filter(([, x]) => x.creates > 0).sort((a, b) => compareOrder(a[1].rank, b[1].rank) || (a[0] < b[0] ? -1 : 1))) {
         const after = free + gr.destroys - gr.creates;
-        if (gr.creates === 0 || after >= (gr.terrain ? 0 : reserve)) free = after;
+        if (after >= (gr.terrain ? 0 : reserve)) free = after;
         else waitingGroups.add(key);
       }
       const destroyed = sorted.filter((l) => !want.has(l.key) && !waitingGroups.has(l.group));

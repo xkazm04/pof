@@ -1,5 +1,6 @@
 /** Shared set-up of the runtime tests: the synthetic world, a runtime over the recording executor, and camera poses. */
 import type { CatalogShard } from '@pof-std/contracts';
+import type { ResourceBatch } from '@pof-std/engine-render3d';
 import { LEVELS_V1, type LevelPolicy } from '@pof-std/engine-world';
 import {
   createDecodeService, createMemoryLedger, createWorldRuntime, fakeCodec, memoryChunks, recordingExecutor, shardLoader, syntheticWorld,
@@ -33,9 +34,9 @@ export function instantChunks(blobs: Map<string, Uint8Array>): ChunkSource {
 export interface Rig { runtime: WorldRuntime; executor: RecordingExecutor; ledger: MemoryLedger }
 
 export async function rig(sw: SyntheticWorld, o: {
-  ceilingBytes?: number; policy?: LevelPolicy; deterministic?: boolean; chunks?: ChunkSource; shards?: CatalogShard[]; concurrency?: number; capacity?: number; terrainReserve?: number;
+  ceilingBytes?: number; policy?: LevelPolicy; deterministic?: boolean; chunks?: ChunkSource; shards?: CatalogShard[]; concurrency?: number; capacity?: number; terrainReserve?: number; onApply?: (b: ResourceBatch) => void;
 } = {}): Promise<Rig> {
-  const executor = recordingExecutor();
+  const executor = recordingExecutor(o.onApply ? { onApply: o.onApply } : {});
   const init = await executor.init({ api: 'cpu', width: 16, height: 16, ...(o.capacity === undefined ? {} : { capacity: o.capacity }) });
   if (!init.ok) throw new Error(init.detail);
   const ledger = createMemoryLedger({ ceilingBytes: o.ceilingBytes ?? 1 << 30, headroomBytes: 0 });
