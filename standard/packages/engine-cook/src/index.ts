@@ -9,3 +9,4 @@ export * from './ktxTool.ts';
 export * from './texture.ts';
 export * from './fakeKtx.ts';
 export * from './verify/transcode.ts';
+export * from './catalogWriter.ts';
