@@ -136,11 +136,14 @@ export type ResourceResult =
  * (`commandViolation`, with the executor's `maxTextureSize`) or a GPU or library object that could not be created.
  * The first broken rule in command order wins. Every refusal, `failed` included, means nothing changed: the objects
  * of a batch are created first and committed only when all of them succeeded.
- * - Rules of `commandViolation`. Mesh: `vertices.length` a non-zero multiple of the layout's stride; at least one
- *   LOD and one part; every LOD the same index width and part count; every part inside its index buffer with a
- *   count that is a multiple of 3; every index below the vertex count. Texture: sides at least 1; at least one
- *   level and no more than a full chain; every level exactly `levelBytes` long; on a block target both sides
- *   multiples of 4; sides at most `maxTextureSize`. Material: factor bytes 0..255, finite uv numbers.
+ * - Rules of `commandViolation`, in the order they are checked (the kernel follows this order). Every create and
+ *   release: `id` an integer in 1..4294967295. Mesh: a known layout; `vertices.length` a non-zero multiple of the
+ *   layout's stride; on `pms1` the ten `decode` numbers finite; at least one LOD and one part; every LOD the same
+ *   index width and part count; every part inside its index buffer with a count that is a multiple of 3; every index
+ *   below the vertex count. Texture: a known target; sides integers of at least 1; at least one level and no more
+ *   than a full chain; on a block target both sides multiples of 4; sides at most `maxTextureSize`; then every level
+ *   exactly `levelBytes` long. Material: factor bytes 0..255; five texture ids, integers 0..4294967295 (0 for none);
+ *   finite uv numbers; known `wrap`, `vertexColor` and `normalSpace`.
  * - One batch at a time. `applyResources` while another call on the same executor has not settled answers `busy`
  *   (`BUSY_DETAIL`) and changes nothing; the earlier call goes on as if the second had not been made.
  * - Replacement. Creating a mesh, texture or material under a held id replaces it when the batch commits; until
@@ -154,12 +157,16 @@ export type ResourceResult =
  * ignored. A world row draws `parts[row]` of its mesh at the frame's LOD for its handle (LOD 0 without a locked
  * list); a LOD past the mesh's last draws the last; a part the mesh does not have skips the row and counts it.
  *
- * Presence. A row is drawn only when its mesh, its material and every texture the material names are held;
- * otherwise it is skipped and counted in `skippedInstances`. `applyWorld` never refuses for a missing resource.
- * A locked handle that is not live is ignored and counted in `ignoredHandles`.
+ * Presence. A row is drawn only when its mesh, its material and every texture the material names are held
+ * (`materialReady`); otherwise it is skipped and counted in `skippedInstances`. `applyWorld` never refuses for a
+ * missing resource. A locked handle that is not live is ignored and counted in `ignoredHandles`.
  *
  * Vertex stage. `world = model * local`, then `clip = projection * view * world`, with the position invariant
  * (D6), so two meshes that share an edge in world space produce the same clip positions.
+ *
+ * Facing. A triangle whose vertices are counter-clockwise on screen (x right, y up) is front-facing and drawn; a
+ * clockwise one is back-facing and culled. uv (0, 0) is the first texel of level 0 as stored, and v grows along
+ * the stored rows.
  *
  * Shading. The colour is `shade()` of `shading.ts`: the base-colour texel, sampled with trilinear filtering, no
  * anisotropy and the material's wrap at uv = `mesh uv * scale + offset`, times the material's `baseColor`, times

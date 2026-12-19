@@ -38,7 +38,8 @@ import {
 } from 'playcanvas';
 import type { CameraComponent, GraphicsDevice, RenderTarget, ScopeId } from 'playcanvas';
 import {
-  BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, createRenderWorld, createResourceLedger, notInitialised, planDraw, positionsOf, stageResources,
+  BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, createRenderWorld, createResourceLedger, materialReady, notInitialised, planDraw, positionsOf,
+  stageResources,
 } from '@pof-std/engine-render3d';
 import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch, ResourceLedger,
@@ -220,7 +221,7 @@ export function createPlayCanvasExecutor(): Executor {
       return m && { mesh: m, lods: 1, parts: m.parts.length };
     }, (id) => {
       const m = materials.get(id);
-      return m && { material: m, ready: m.textures.every((t) => t === 0 || textures.has(t)) };
+      return m && { material: m, ready: materialReady(m.textures, textures) };
     });
     const used = new Set<Group>();
     let triangles = 0;

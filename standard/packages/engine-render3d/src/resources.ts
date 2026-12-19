@@ -53,9 +53,17 @@ export interface ResourceBatch {
   commands: ResourceCommand[];
 }
 
-type MeshCommand = Extract<ResourceCommand, { op: 'createMesh' }>;
-type TextureCommand = Extract<ResourceCommand, { op: 'createTexture' }>;
-type MaterialCommand = Extract<ResourceCommand, { op: 'createMaterial' }>;
+export type MeshCommand = Extract<ResourceCommand, { op: 'createMesh' }>;
+export type TextureCommand = Extract<ResourceCommand, { op: 'createTexture' }>;
+export type MaterialCommand = Extract<ResourceCommand, { op: 'createMaterial' }>;
+
+/**
+ * The presence rule for a material: true when every non-zero texture id it names is held. One function, so every
+ * executor (and the kernel, which mirrors it) decides readiness the same way.
+ */
+export function materialReady(textures: readonly number[], held: { has(id: number): boolean }): boolean {
+  return textures.every((t) => t === 0 || held.has(t));
+}
 
 const BLOCK_TARGETS: ReadonlySet<TextureTarget> = new Set(['bc7', 'astc4x4', 'etc2']);
 
@@ -150,10 +158,18 @@ const WRAPS = ['repeat', 'clamp'] as const;
 const VERTEX_COLORS = ['none', 'tint'] as const;
 const NORMAL_SPACES = ['tangent', 'world', 'none'] as const;
 
+const ID_RULE = 'id must be an integer in 1..4294967295';
+const isId = (v: unknown): boolean => isU32(v) && (v as number) >= 1;
+const decodeNumbers = (d: MeshDecode): number[] => [...d.positionOffset, ...d.positionScale, ...d.uvOffset, ...d.uvScale];
+
 function meshViolation(c: MeshCommand): string | undefined {
   if (c.layout !== 'pms1' && c.layout !== 'terrain') return 'layout must be pms1 or terrain';
   const stride = LAYOUT_STRIDE[c.layout];
   if (c.vertices.length === 0 || c.vertices.length % stride !== 0) return `vertices must be a non-empty multiple of the ${c.layout} stride ${stride}`;
+  if (c.layout === 'pms1') {
+    const d = decodeNumbers(c.decode);
+    if (d.length !== 10 || !d.every((v) => typeof v === 'number' && Number.isFinite(v))) return 'decode must be ten finite numbers on pms1';
+  }
   if (c.lods.length === 0) return 'a mesh needs at least one LOD';
   const vertexCount = c.vertices.length / stride;
   const parts0 = c.lods[0].parts.length / 2;
@@ -204,19 +220,22 @@ function materialViolation(c: MaterialCommand): string | undefined {
 }
 
 /**
- * The rules every resource command must meet, the same in every executor and in the kernel. Mesh: a known layout;
- * `vertices.length` a non-zero multiple of the layout's stride; at least one LOD and one part; every LOD the same
- * index width and part count; every part inside its index buffer with a count that is a multiple of 3; every index
- * below the vertex count. Texture: a known target; sides integers of at least 1; at least one level and no more than a
- * full chain; on a block target both sides multiples of 4; sides at most `limits.maxTextureSize` (checked only when
- * `limits` is given); every level exactly `levelBytes` long. Material: factor bytes 0..255, five texture ids, finite uv
- * numbers, known enumerations. Answers the first broken rule as `command <i>: <rule>`, or undefined when the command is
- * valid. A release has no rule here (see the ledger).
+ * The rules every resource command must meet, the same in every executor and in the kernel, checked in this order.
+ * Every command: `id` an integer in 1..4294967295 (0 means "none" in a material's texture list, so it names nothing).
+ * Mesh: a known layout; `vertices.length` a non-zero multiple of the layout's stride; on `pms1` the ten decode numbers
+ * finite; at least one LOD and one part; every LOD the same index width and part count; every part inside its index
+ * buffer with a count that is a multiple of 3; every index below the vertex count. Texture: a known target; sides
+ * integers of at least 1; at least one level and no more than a full chain; on a block target both sides multiples
+ * of 4; sides at most `limits.maxTextureSize` (checked only when `limits` is given); every level exactly `levelBytes`
+ * long. Material: factor bytes 0..255, five texture ids (integers 0..4294967295, 0 for none), finite uv numbers, known
+ * enumerations. Answers the first broken rule as `command <i>: <rule>`, or undefined when the command is valid. A
+ * release has only the id rule here; whether its id is held is the ledger's `unknown-id`.
  */
 export function commandViolation(c: ResourceCommand, i: number, limits?: { maxTextureSize: number }): string | undefined {
-  const broken = c.op === 'createMesh' ? meshViolation(c)
-    : c.op === 'createTexture' ? textureViolation(c, limits)
-      : c.op === 'createMaterial' ? materialViolation(c) : undefined;
+  const broken = !isId(c.id) ? ID_RULE
+    : c.op === 'createMesh' ? meshViolation(c)
+      : c.op === 'createTexture' ? textureViolation(c, limits)
+        : c.op === 'createMaterial' ? materialViolation(c) : undefined;
   return broken === undefined ? undefined : `command ${i}: ${broken}`;
 }
 
@@ -239,9 +258,17 @@ function encodable(c: ResourceCommand, i: number): void {
   const fail = (rule: string): never => {
     throw new RangeError(`command ${i}: ${rule}`);
   };
+  if (!isU32(c.id)) fail('id must be an integer in 0..4294967295'); // 0 is carried; the rules refuse it
   if (c.op === 'createMaterial') {
-    const broken = materialViolation(c);
-    if (broken !== undefined && !broken.startsWith('uv')) fail(broken); // a non-finite uv is an f32 and is carried
+    // Each field the encoding cannot carry is checked here directly; a non-finite uv is an f32 and is carried.
+    if (!(Array.isArray(c.baseColor) && c.baseColor.length === 4 && c.baseColor.every(isByte))) fail('baseColor must be four integers in 0..255');
+    if (!(Array.isArray(c.textures) && c.textures.length === 5 && c.textures.every(isU32))) {
+      fail('textures must be five texture ids (integers 0..4294967295, 0 for none)');
+    }
+    if (!(Array.isArray(c.uv) && c.uv.length === 4)) fail('uv must be four numbers');
+    if (!WRAPS.includes(c.wrap)) fail('wrap must be repeat or clamp');
+    if (!VERTEX_COLORS.includes(c.vertexColor)) fail('vertexColor must be none or tint');
+    if (!NORMAL_SPACES.includes(c.normalSpace)) fail('normalSpace must be tangent, world or none');
   } else if (c.op === 'createMesh') {
     if (!LAYOUTS.includes(c.layout)) fail('layout must be pms1 or terrain');
     if (c.lods.some((l) => (l.indices instanceof Uint16Array) !== (c.lods[0].indices instanceof Uint16Array))) fail('every LOD must have the same index width');
@@ -278,9 +305,10 @@ function commandBytes(c: ResourceCommand): number {
  * - createTexture: u32 target (1 bc7, 2 astc4x4, 3 etc2, 4 rgba8), u32 srgb (0 or 1), u32 width, u32 height, u32
  *   level count; then per level u32 byte length and the bytes as they are, padded.
  * Arrays are copied in host byte order and every supported host is little-endian (`host` false throws). What the
- * encoding cannot carry (a colour channel that is not an integer 0..255, an unknown enumeration, LODs of different
- * index widths, an odd parts array) throws a RangeError naming the command. Every other broken rule is carried, so
- * a decoder (the kernel) must refuse it itself.
+ * encoding cannot carry (an id or texture id that is not a u32, a colour channel that is not an integer 0..255, an
+ * unknown enumeration, LODs of different index widths, an odd parts array) throws a RangeError naming the command.
+ * Every other broken rule (id 0, a non-finite decode or uv number among them) is carried, so a decoder (the kernel)
+ * must refuse it itself.
  */
 export function encodeResources(b: ResourceBatch, host: boolean = LITTLE_ENDIAN_HOST): ArrayBuffer {
   assertLittleEndianHost(host);

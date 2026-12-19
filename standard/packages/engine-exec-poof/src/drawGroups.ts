@@ -3,6 +3,7 @@
  * `@pof-std/engine-render3d`; this packs that plan into the layout both backends upload (72 bytes per instance):
  * model matrix (16 f32), entity id (u32), colour (4 u8). No WebGL or WebGPU type appears here.
  */
+import { materialReady } from '@pof-std/engine-render3d';
 import type { DrawPlan, RenderWorldView, Rgba } from '@pof-std/engine-render3d';
 
 export const INSTANCE_BYTES = 72;
@@ -35,7 +36,7 @@ export const NO_TEXTURES = 'textures are not supported yet';
 
 /** The planDraw view of a held material: its colour, ready only when every texture it names is held. */
 export const materialEntry = (m: FlatMaterial | undefined, textures: ReadonlyMap<number, unknown>): { material: Rgba; ready: boolean } | undefined =>
-  m && { material: m.color, ready: m.textures.every((t) => t === 0 || textures.has(t)) };
+  m && { material: m.color, ready: materialReady(m.textures, textures) };
 
 /** Instances a growing instance buffer holds for `n`: at least 64, a power of two. */
 export const instanceCapacityFor = (n: number): number => Math.max(64, 1 << Math.ceil(Math.log2(Math.max(n, 1))));

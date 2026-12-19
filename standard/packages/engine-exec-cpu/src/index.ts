@@ -14,7 +14,8 @@
  * texture is never ready and its rows skip), and colour is the material's base colour, flat.
  */
 import {
-  BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, createRenderWorld, createResourceLedger, notInitialised, planDraw, positionsOf, stageResources,
+  BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, createRenderWorld, createResourceLedger, materialReady, notInitialised, planDraw, positionsOf,
+  stageResources,
 } from '@pof-std/engine-render3d';
 import type {
   Capture, Executor, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch, ResourceLedger, ResourceResult,
@@ -75,7 +76,7 @@ export function createCpuExecutor(): Executor {
       return m && { mesh: m, lods: 1, parts: m.parts.length / 2 };
     }, (id) => {
       const m = st.materials.get(id);
-      return m && { material: m.color, ready: m.textures.every((t) => t === 0 || st.textures.has(t)) };
+      return m && { material: m.color, ready: materialReady(m.textures, st.textures) };
     });
     // clip = projection * view * model, column-major.
     const pv = mul(f.projection, f.view);

@@ -1,12 +1,9 @@
 /** Boundary version 2 resource commands: the PRS2 codec, the size and decode rules, and every rule of commandViolation. */
 import { describe, expect, it } from 'vitest';
 import {
-  LAYOUT_STRIDE, RESOURCES_MAGIC, TEXTURE_ROLES, commandViolation, decodeResources, encodeResources, flatMaterial, levelBytes, pms1Mesh,
-  positionsOf, type ResourceBatch, type ResourceCommand,
+  LAYOUT_STRIDE, RESOURCES_MAGIC, TEXTURE_ROLES, commandViolation, decodeResources, encodeResources, flatMaterial, levelBytes, materialReady,
+  pms1Mesh, positionsOf, type MeshCommand, type ResourceBatch, type ResourceCommand, type TextureCommand,
 } from '../src/index.ts';
-
-type MeshCommand = Extract<ResourceCommand, { op: 'createMesh' }>;
-type TextureCommand = Extract<ResourceCommand, { op: 'createTexture' }>;
 
 /** A terrain mesh: f32 x, y, z, u, v per vertex, one LOD of 32-bit indices in two parts. */
 function terrainMesh(id: number): MeshCommand {
@@ -288,5 +285,85 @@ describe('commandViolation, one rule at a time', () => {
     expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), vertexColor: 'add' as 'tint' })).toBe('command 4: vertexColor must be none or tint');
     expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), normalSpace: 'object' as 'none' })).toBe('command 4: normalSpace must be tangent, world or none');
     expect(TEXTURE_ROLES).toEqual(['baseColor', 'normal', 'orm', 'emissive', 'light']);
+  });
+
+  it('ids: every create and release id an integer in 1..4294967295, material texture ids in 0..4294967295', () => {
+    const rule = 'command 4: id must be an integer in 1..4294967295';
+    for (const id of [1.5, -1, 0, 2 ** 32, Number.NaN]) {
+      expect(broken({ ...tri(), id })).toBe(rule);
+      expect(broken({ ...fiveLevels(1), id })).toBe(rule);
+      expect(broken(flatMaterial(id, [0, 0, 0, 255]))).toBe(rule);
+      expect(broken({ op: 'release', kind: 'mesh', id })).toBe(rule);
+    }
+    expect(broken({ ...tri(), id: 2 ** 32 - 1 })).toBeUndefined();
+    expect(broken({ op: 'release', kind: 'texture', id: 2 ** 32 - 1 })).toBeUndefined();
+    for (const t of [1.5, -1, 2 ** 32]) {
+      expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), textures: [0, t, 0, 0, 0] }))
+        .toBe('command 4: textures must be five texture ids (integers 0..4294967295, 0 for none)');
+    }
+    expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), textures: [2 ** 32 - 1, 0, 0, 0, 0] })).toBeUndefined();
+  });
+
+  it('mesh: the ten numbers of a pms1 decode are finite; a terrain decode is ignored', () => {
+    for (const bad of [Number.NaN, Infinity, -Infinity]) {
+      const m = tri();
+      m.decode = { ...m.decode, uvScale: [1, bad] };
+      expect(broken(m)).toBe('command 4: decode must be ten finite numbers on pms1');
+      const p = tri();
+      p.decode = { ...p.decode, positionOffset: [bad, 0, 0] };
+      expect(broken(p)).toBe('command 4: decode must be ten finite numbers on pms1');
+      const t = terrainMesh(2);
+      t.decode = { ...t.decode, positionScale: [bad, 1, 1] };
+      expect(broken(t)).toBeUndefined();
+    }
+  });
+
+  it('texture: the rules are checked in the order the contract lists them (sides, levels, block, max size, level bytes)', () => {
+    // Each texture breaks two rules; the earlier one in the contract's order is the answer.
+    const block: TextureCommand = { op: 'createTexture', id: 1, target: 'bc7', srgb: false, width: 6, height: 8, levels: [new Uint8Array(1)] };
+    expect(broken(block, { maxTextureSize: 4 })).toBe('command 4: on a block target both sides must be multiples of 4');
+    const big = { ...fiveLevels(1), levels: [new Uint8Array(1)] };
+    expect(broken(big, { maxTextureSize: 8 })).toBe('command 4: texture sides must be at most maxTextureSize 8');
+    const seven = { ...fiveLevels(1), width: 0, levels: [] };
+    expect(broken(seven)).toBe('command 4: texture sides must be integers of at least 1');
+    const chain = fiveLevels(1);
+    chain.levels.push(new Uint8Array(1));
+    expect(broken({ ...chain, target: 'bc7', width: 18 }, { maxTextureSize: 4 })).toBe('command 4: 6 levels is more than the full chain of 5');
+  });
+});
+
+describe('encodeResources and what it cannot carry', () => {
+  it('checks a material\'s enumerations itself: a NaN uv with a bad wrap throws, it is not written as 0xFF', () => {
+    const nanWrap = { ...flatMaterial(1, [0, 0, 0, 255]), uv: [Number.NaN, 1, 0, 0], wrap: 'mirror' } as unknown as ResourceCommand;
+    expect(() => encodeResources({ seq: 1, commands: [nanWrap] })).toThrow(new RangeError('command 0: wrap must be repeat or clamp'));
+    const nanTint = { ...flatMaterial(1, [0, 0, 0, 255]), uv: [1, Infinity, 0, 0], vertexColor: 'add' } as unknown as ResourceCommand;
+    expect(() => encodeResources({ seq: 1, commands: [nanTint] })).toThrow(new RangeError('command 0: vertexColor must be none or tint'));
+    const nanSpace = { ...flatMaterial(1, [0, 0, 0, 255]), uv: [1, 1, Number.NaN, 0], normalSpace: 'object' } as unknown as ResourceCommand;
+    expect(() => encodeResources({ seq: 1, commands: [nanSpace] })).toThrow(new RangeError('command 0: normalSpace must be tangent, world or none'));
+  });
+
+  it('throws for an id it cannot carry and carries id 0, which the rules refuse', () => {
+    for (const id of [1.5, -1, 2 ** 32, Number.NaN]) {
+      for (const c of [pms1Mesh(id, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices: [0, 1, 2] }]), fiveLevels(id), flatMaterial(id, [0, 0, 0, 255])] as ResourceCommand[]) {
+        expect(() => encodeResources({ seq: 1, commands: [flatMaterial(9, [0, 0, 0, 255]), c] })).toThrow(new RangeError('command 1: id must be an integer in 0..4294967295'));
+      }
+      expect(() => encodeResources({ seq: 1, commands: [{ op: 'release', kind: 'mesh', id }] })).toThrow(new RangeError('command 0: id must be an integer in 0..4294967295'));
+    }
+    const zero = decodeResources(encodeResources({ seq: 1, commands: [flatMaterial(0, [0, 0, 0, 255])] }));
+    expect(zero.ok && zero.value.commands[0].id).toBe(0);
+    expect(commandViolation(flatMaterial(0, [0, 0, 0, 255]), 0)).toBe('command 0: id must be an integer in 1..4294967295');
+    const tex = { ...flatMaterial(1, [0, 0, 0, 255]), textures: [0, 0, 2 ** 32, 0, 0] } as ResourceCommand;
+    expect(() => encodeResources({ seq: 1, commands: [tex] })).toThrow(/command 0: textures must be five texture ids/);
+  });
+});
+
+describe('materialReady', () => {
+  it('is true when every non-zero texture id is held, so a material without textures is always ready', () => {
+    const held = new Set([3, 7]);
+    expect(materialReady([0, 0, 0, 0, 0], held)).toBe(true);
+    expect(materialReady([3, 0, 7, 0, 0], held)).toBe(true);
+    expect(materialReady([3, 0, 8, 0, 0], held)).toBe(false);
+    expect(materialReady([0, 0, 0, 0, 3], new Map([[3, 'gpu texture']]))).toBe(true);
+    expect(materialReady([0, 0, 0, 0, 3], new Set<number>())).toBe(false);
   });
 });

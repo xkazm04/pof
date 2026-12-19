@@ -110,18 +110,23 @@ so a built kernel is refused at init as a stale build.
   capture. A viewport side of 0 or above `maxTextureSize` is refused with `viewport` in the reason,
   never clamped.
 - **Refusals change nothing.** `RenderWorld.apply` refuses a malformed batch before anything else, the
-  resource ledger checks every command against `commandViolation` (vertex bytes a multiple of the
-  layout's stride, parts inside their index buffers, indices below the vertex count, every level
-  exactly `levelBytes`, block-target sides multiples of 4, sides at most `maxTextureSize`, colour
-  bytes 0..255, finite uv), and `failed` from `applyResources` means no resource changed. GPU
+  resource ledger checks every command against `commandViolation` in a fixed order the kernel mirrors
+  (ids integers 1..4294967295; vertex bytes a multiple of the layout's stride, a finite `pms1` decode,
+  parts inside their index buffers, indices below the vertex count; texture sides, level count, block
+  alignment, `maxTextureSize`, then every level exactly `levelBytes`; colour bytes 0..255, texture ids
+  0..4294967295, finite uv, known enumerations), and `failed` from `applyResources` means no resource
+  changed. The encoder throws for what PRS2 cannot carry (a non-u32 id, a colour byte out of range, an
+  unknown enumeration, checked field by field) and carries the rest for the kernel to refuse. GPU
   executors create a batch's objects under error checks and commit only if none fired. A second
   `applyResources` while one has not settled answers `busy`. Creating under a held id replaces at
   commit; the old object is drawn until then.
 - **Presence and drawing.** A row is drawn only when its mesh, its material and every texture the
-  material names are held, else it is skipped and counted; a locked handle that is not live is counted
+  material names are held (`materialReady`, shared by every executor), else it is skipped and counted;
+  a locked handle that is not live is counted
   in `ignoredHandles`. A row draws its part at the frame's LOD for it (the last LOD for one past it).
   The vertex stage is `world = model * local`, then `clip = projection * view * world`, position
-  invariant; colour is `shade()` of `shading.ts` (texel times base colour times vertex tint, in linear
+  invariant; a triangle counter-clockwise on screen is front-facing and a clockwise one is culled; uv
+  (0, 0) is the first stored texel of level 0; colour is `shade()` of `shading.ts` (texel times base colour times vertex tint, in linear
   space).
 - **Memory.** `stats().resourceBytes` has named entries with the same scope in every executor
   (`meshGpu`, `meshCpu`, `textureGpu`, `textureCpu`, `instanceGpu`, `instanceCpu`, `worldCpu`, `presentTargetsGpu`,
