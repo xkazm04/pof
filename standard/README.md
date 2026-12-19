@@ -13,6 +13,7 @@ step, a model broker, a sandbox and a certifier. It runs without the PoF app; th
 | `@pof-std/story-player` | yes | the React player for a story game: stage, shell pages, saves, input, audio, the model seams (`LiveSeam`, `WorldSeam`, `PaintSeam`), and a default frame so it draws a whole game alone |
 | `@pof-std/knowhow` | no (reads files) | framework packs (`pof.framework/1`), the registry of pure checks, and the proposal gate |
 | `@pof-std/engine-render3d` | yes | the boundary between the 3D spine and an executor: handles, world-change batches, resource commands, the frame request, the `Executor` interface, shared executor rules and the probe scene |
+| `@pof-std/engine-world` | yes | how runtimes and tools interpret a cooked world: the cell grid, stable entity ids, checked size arithmetic, blob result types and a KTX2 header reader |
 | `@pof-std/engine-exec-cpu`, `-poof`, `-playcanvas`, `-wgpu` | yes | the executors of the 3D trial: a CPU reference, Poof's own WebGL2 and WebGPU renderer, PlayCanvas 2.25.0 behind a shim, and the adapter for the Rust kernel in `kernels/poof-kernel` |
 | `@pof-std/engine-trial` | no | the trial harness (`npm run trial:probe`, `npm run trial:kernel`); evidence in `trials/evidence/` |
 

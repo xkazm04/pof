@@ -1,0 +1,17 @@
+{
+  "name": "@pof-std/engine-world",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "How every runtime and tool interprets a cooked Poof world: the cell grid, stable entity ids, checked size arithmetic, blob result types and a KTX2 header reader. No node:* import.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0"
+  }
+}
