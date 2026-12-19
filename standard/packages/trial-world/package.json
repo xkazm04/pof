@@ -1,0 +1,21 @@
+{
+  "name": "@pof-std/trial-world",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The generator of the 3D trial's world: the recipe, a deterministic random source, the pure world function (terrain, river, town, roads, ground materials) and the per-cell heightfields.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": false
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0",
+    "@pof-std/engine-cook": "0.1.0",
+    "@pof-std/engine-world": "0.1.0",
+    "sharp": "^0.35.5",
+    "zod": "^4.6.7"
+  }
+}
