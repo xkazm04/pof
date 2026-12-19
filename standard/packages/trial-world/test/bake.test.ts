@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { RawImage } from '@pof-std/engine-cook';
 import { afterAll, describe, expect, it } from 'vitest';
 import { SUN_DIRECTION, bakeRegion, type BakeJob, type TerrainMaps } from '../src/bake.ts';
@@ -6,7 +7,7 @@ import { syntheticGroundSets, type GroundSet } from '../src/groundSets.ts';
 import { lightTexelsFor } from '../src/recipe.ts';
 import { rng } from '../src/rng.ts';
 import { createWorldFn, type WorldFn } from '../src/worldFn.ts';
-import { FOUR, MINI } from './testRecipes.ts';
+import { FOUR, KM, MINI } from './testRecipes.ts';
 
 const MAPS = ['baseColor', 'normal', 'orm', 'light'] as const;
 
@@ -180,6 +181,122 @@ describe('bakeRegion', () => {
     }
   });
 });
+
+/* ------------------------------------------- occluder characterisation and scaling */
+
+type Box = BakeJob['occluders'][number];
+const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Box => ({ min: [x0, y0, z0], max: [x1, y1, z1] });
+const sha = (m: TerrainMaps): string[] => MAPS.map((k) => createHash('sha256').update(m[k].rgba).digest('hex'));
+
+/** `n` seeded boxes over [x0, x1] x [z0, z1], standing on the ground (sides up to `maxSide` metres). */
+function scatter(fn: WorldFn, seed: number, n: number, x0: number, x1: number, z0: number, z1: number, maxSide: number): Box[] {
+  const r = rng(seed);
+  const out: Box[] = [];
+  for (let i = 0; i < n; i++) {
+    const cx = x0 + r() * (x1 - x0);
+    const cz = z0 + r() * (z1 - z0);
+    const hx = 0.1 + r() * maxSide * 0.5;
+    const hz = 0.1 + r() * maxSide * 0.5;
+    const g = fn.height(cx, cz);
+    out.push(box(cx - hx, g - 0.5, cz - hz, cx + hx, g + 0.5 + r() * 8, cz + hz));
+  }
+  return out;
+}
+
+/** A ring of thin boxes whose near edge sits `d` metres outside each side of the square [lo, hi]. */
+function ring(fn: WorldFn, lo: number, hi: number, d: number): Box[] {
+  const out: Box[] = [];
+  const mid = (lo + hi) / 2;
+  const g = (x: number, z: number): number => fn.height(x, z);
+  out.push(box(hi + d, g(hi + d, mid) - 1, mid - 2, hi + d + 1, g(hi + d, mid) + 30, mid + 2));
+  out.push(box(lo - d - 1, g(lo - d, mid) - 1, mid - 2, lo - d, g(lo - d, mid) + 30, mid + 2));
+  out.push(box(mid - 2, g(mid, hi + d) - 1, hi + d, mid + 2, g(mid, hi + d) + 30, hi + d + 1));
+  out.push(box(mid - 2, g(mid, lo - d) - 1, lo - d - 1, mid + 2, g(mid, lo - d) + 30, lo - d));
+  return out;
+}
+
+describe('bakeRegion occluders: the maps are pinned (characterisation)', () => {
+  const four = createWorldFn(FOUR);
+  const sets = syntheticGroundSets();
+
+  it('(a) a detail region (32 m, s = 0.25): boxes inside, one across the edge, one over a node, one buried', () => {
+    const fn = four;
+    const g = (x: number, z: number): number => fn.height(x, z);
+    const boxes = [
+      ...scatter(fn, 41, 12, 2, 30, -30, -2, 3),
+      box(30, g(32, -16) - 1, -18, 34, g(32, -16) + 4, -14), // straddles the region's x edge
+      box(15.9, g(16, -16) - 1, -16.1, 16.1, g(16, -16) + 2, -15.9), // a lattice node (16, -16) under it
+      box(8, g(8, -8) - 3, -9, 10, g(8, -8) - 1, -7), // buried
+    ];
+    const m = bakeRegion(fn, sets, job(0, -32, 32, 128, 8, boxes));
+    expect(sha(m)).toEqual(PINNED.a);
+    // The boxes are seen: sky occlusion and the light map differ from the same region without them.
+    const bare = sha(bakeRegion(fn, sets, job(0, -32, 32, 128, 8)));
+    expect([bare[2] !== PINNED.a[2], bare[3] !== PINNED.a[3]]).toEqual([true, true]);
+  });
+
+  it('(b) a coarse region (128 m, s = 0.5): ~200 boxes in and around it, rings at the sky reach', () => {
+    const fn = four;
+    const boxes = [...scatter(fn, 42, 200, -100, 100, -100, 100, 4)];
+    // The lattice spans the region plus its gutter (8 texels of 0.5 m) and one node.
+    for (const d of [23.9, 24.1, 27.9, 28.1, 28.6, 29.1]) boxes.push(...ring(fn, -64, 64, d));
+    const m = bakeRegion(fn, sets, job(-64, -64, 128, 256, 8, boxes));
+    expect(sha(m)).toEqual(PINNED.b);
+  }, 60_000);
+
+  it('(c) a region with s = 2 (256 m at 128 texels): ~500 boxes of mixed sizes, some 40 m', () => {
+    const fn = createWorldFn(KM);
+    const boxes = [...scatter(fn, 43, 480, -180, 180, -180, 180, 6), ...scatter(fn, 44, 20, -160, 160, -160, 160, 40)];
+    const m = bakeRegion(fn, sets, job(-128, -128, 256, 128, 8, boxes));
+    expect(sha(m)).toEqual(PINNED.c);
+  }, 60_000);
+});
+
+describe('bakeRegion occluders: the cost follows the boxes near a node, not the total', () => {
+  it('3,000 boxes over a 512 m region (s = 4) bake in a small multiple of the time of 5 boxes', () => {
+    const fn = createWorldFn(KM);
+    const sets = syntheticGroundSets();
+    const many = scatter(fn, 45, 3000, -300, 300, -300, 300, 4);
+    const few = many.slice(0, 5);
+    const time = (boxes: Box[]): number => {
+      const t = performance.now();
+      bakeRegion(fn, sets, job(-256, -256, 512, 128, 8, boxes));
+      return performance.now() - t;
+    };
+    time(few); // warm-up: the JIT and the sets' prefiltered levels
+    let tFew = Infinity;
+    let tMany = Infinity;
+    for (let i = 0; i < 3; i++) {
+      tFew = Math.min(tFew, time(few));
+      tMany = Math.min(tMany, time(many));
+    }
+    expect(tMany / tFew).toBeLessThan(SCALING_LIMIT);
+  }, 300_000);
+});
+
+/** The many-to-few time ratio the scaling test allows (the index measures well under a third of it). */
+const SCALING_LIMIT = 8;
+
+const PINNED: Record<'a' | 'b' | 'c', string[]> = {
+  a: [
+    '93af8e0531c32b3eeb201cca53e8e1246c24084e22cc65ff1f92e898b4402c1c',
+    '9b7f3e985394411b7ba34a9d9fe39f4da9c5b301bfa7540cae4e8504d10a94f5',
+    '66ace1b1193ec19c577cc39ba083fc3d98d2068b0e241a3af662ec74c097e488',
+    '7e4cc99082708591dad0b44f07da4f1d7d9e65cae4b0ab4b37155ca9350ece19',
+  ],
+  b: [
+    'f0135f21357c13f921ee66f41af49952bd9e6ce8fcc4ff3642ad5f8a2bb4714e',
+    '8f75ed113c2e0cc1df967c24368759b06e6b816f47cd8eeeb7a1663023f07b07',
+    'c09365c1147f0e5bc66ba05acaad1585b48db019d435d5bf9a158fcf02d5ae0f',
+    'd56cc491f659541138e73ef88110f10e9d2247a06ba7629e94295e62cc9cfdff',
+  ],
+  c: [
+    'f3b63a2b40ab93aa93ebdab1cd0dc5f117f91e6baab10c9a336ef788019b3b72',
+    '6282957b79669fec94573975c2237cd5063fc8c25ba696f70e8f30c1462c6360',
+    '78e35c3858dde8567fb66a30f190b6d8ae22a60fd884138bff53c97e3506e2d0',
+    'd8de2446afe688608f4123c3315c55f4b2c66066c75cef98d14a1390d2c23015',
+  ],
+};
 
 describe('createBakePool', () => {
   let pool: BakePool | undefined;

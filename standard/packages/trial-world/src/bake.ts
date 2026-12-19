@@ -18,6 +18,7 @@
  */
 import type { RawImage } from '@pof-std/engine-cook';
 import type { GroundSet } from './groundSets.ts';
+import { createOccluderIndex } from './occluderIndex.ts';
 import type { WorldFn } from './worldFn.ts';
 
 export interface Occluder {
@@ -63,6 +64,15 @@ const SKY_DISTANCES = [0.25, 0.5, 1, 1.5, 2, 3, 4, 5.5, 7.5, 10, 13, 17, 24];
 /** Sun: horizontal reach of the march (metres), and the ray's start above the ground. */
 const SUN_REACH = 256;
 const SUN_BIAS = 0.05;
+/**
+ * Occluder lookup: lattice nodes are grouped in blocks of about OCCLUDER_BLOCK metres, each with the
+ * boxes that can reach any of its nodes; every reach is padded by OCCLUDER_PAD metres, so a box on
+ * the edge is never lost to rounding (the exact per-box tests still decide). The blocks' boxes come
+ * from a uniform grid of OCCLUDER_CELL metres.
+ */
+const OCCLUDER_BLOCK = 8;
+const OCCLUDER_PAD = 1;
+const OCCLUDER_CELL = 16;
 /** A set whose weight is at most this is not sampled. */
 const WEIGHT_MIN = 1 / 512;
 /** Height blending: luminance as a height, scaled, and the depth of the transition. */
@@ -200,24 +210,73 @@ function valueNoise(x: number, z: number): number {
 
 /* -------------------------------------------------------------- geometry */
 
-/** Whether the ray o + t d meets the box for some t in [0, tMax]. */
-function rayHitsBox(ox: number, oy: number, oz: number, d: readonly number[], tMax: number, b: Occluder): boolean {
+/**
+ * Whether the ray o + t d meets the box [x0, x1] x [y0, y1] x [z0, z1] for some t in [0, tMax]. Scalar
+ * arguments and the three slabs unrolled, x then y then z, so the lattice loop allocates nothing.
+ */
+function rayHitsBox(
+  ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, tMax: number,
+  x0: number, y0: number, z0: number, x1: number, y1: number, z1: number,
+): boolean {
   let t0 = 0;
   let t1 = tMax;
-  const o = [ox, oy, oz];
-  for (let a = 0; a < 3; a++) {
-    if (Math.abs(d[a]) < 1e-12) {
-      if (o[a] < b.min[a] || o[a] > b.max[a]) return false;
-      continue;
-    }
-    let ta = (b.min[a] - o[a]) / d[a];
-    let tb = (b.max[a] - o[a]) / d[a];
-    if (ta > tb) [ta, tb] = [tb, ta];
+  let ta: number, tb: number, u: number;
+  if (Math.abs(dx) < 1e-12) {
+    if (ox < x0 || ox > x1) return false;
+  } else {
+    ta = (x0 - ox) / dx;
+    tb = (x1 - ox) / dx;
+    if (ta > tb) { u = ta; ta = tb; tb = u; }
+    if (ta > t0) t0 = ta;
+    if (tb < t1) t1 = tb;
+    if (t0 > t1) return false;
+  }
+  if (Math.abs(dy) < 1e-12) {
+    if (oy < y0 || oy > y1) return false;
+  } else {
+    ta = (y0 - oy) / dy;
+    tb = (y1 - oy) / dy;
+    if (ta > tb) { u = ta; ta = tb; tb = u; }
+    if (ta > t0) t0 = ta;
+    if (tb < t1) t1 = tb;
+    if (t0 > t1) return false;
+  }
+  if (Math.abs(dz) < 1e-12) {
+    if (oz < z0 || oz > z1) return false;
+  } else {
+    ta = (z0 - oz) / dz;
+    tb = (z1 - oz) / dz;
+    if (ta > tb) { u = ta; ta = tb; tb = u; }
     if (ta > t0) t0 = ta;
     if (tb < t1) t1 = tb;
     if (t0 > t1) return false;
   }
   return true;
+}
+
+/** Flat copies of boxes' coordinates (the same numbers), for the lattice loop. */
+interface BoxArrays {
+  x0: Float64Array; y0: Float64Array; z0: Float64Array;
+  x1: Float64Array; y1: Float64Array; z1: Float64Array;
+}
+function boxArrays(boxes: readonly Occluder[]): BoxArrays {
+  const n = boxes.length;
+  const a: BoxArrays = {
+    x0: new Float64Array(n), y0: new Float64Array(n), z0: new Float64Array(n),
+    x1: new Float64Array(n), y1: new Float64Array(n), z1: new Float64Array(n),
+  };
+  for (let b = 0; b < n; b++) {
+    a.x0[b] = boxes[b].min[0]; a.y0[b] = boxes[b].min[1]; a.z0[b] = boxes[b].min[2];
+    a.x1[b] = boxes[b].max[0]; a.y1[b] = boxes[b].max[1]; a.z1[b] = boxes[b].max[2];
+  }
+  return a;
+}
+
+/** A copy of `a` with room for at least `min` entries. */
+function grow(a: Int32Array<ArrayBuffer>, min: number): Int32Array<ArrayBuffer> {
+  const b = new Int32Array(Math.max(min, a.length * 2));
+  b.set(a);
+  return b;
 }
 
 /** The global texel index of a region corner, refusing a corner off the lattice. */
@@ -362,15 +421,90 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
     dirS[d] = Math.sin((2 * Math.PI * d) / SKY_DIRECTIONS);
   }
   const distances = SKY_DISTANCES.filter((d) => d >= s * 0.999);
+
+  /*
+   * -- per block of nodes, the boxes that can reach one of its nodes. Sky: a box overlapping the square
+   * of SKY_REACH around a node. Sun: a box overlapping the bounding box of the horizontal segment from
+   * a node towards the sun for SUN_REACH metres, and the band across the sun's direction that the
+   * segment sweeps (a point on the ray projects onto the perpendicular where its origin does).
+   */
+  const sky3 = boxArrays(skyBoxes);
+  const sun3 = boxArrays(sunBoxes);
+  const pnx = -suz;
+  const pnz = sux;
+  const sunP0 = new Float64Array(sunBoxes.length);
+  const sunP1 = new Float64Array(sunBoxes.length);
+  for (let b = 0; b < sunBoxes.length; b++) {
+    const a = sun3.x0[b] * pnx, c = sun3.x1[b] * pnx, e = sun3.z0[b] * pnz, f = sun3.z1[b] * pnz;
+    sunP0[b] = Math.min(a, c) + Math.min(e, f);
+    sunP1[b] = Math.max(a, c) + Math.max(e, f);
+  }
+  const B = Math.max(1, Math.round(OCCLUDER_BLOCK / s));
+  const bnx = Math.ceil(nx / B);
+  const bnz = Math.ceil(nz / B);
+  const skyIndex = createOccluderIndex(skyBoxes, OCCLUDER_CELL);
+  const sunIndex = createOccluderIndex(sunBoxes, OCCLUDER_CELL);
+  const skyStart = new Int32Array(bnx * bnz + 1);
+  const sunStart = new Int32Array(bnx * bnz + 1);
+  let skyList = new Int32Array(Math.max(16, skyBoxes.length));
+  let sunList = new Int32Array(Math.max(16, sunBoxes.length));
+  const found = new Int32Array(Math.max(skyBoxes.length, sunBoxes.length));
+  const sunDX = SUN_REACH * sux;
+  const sunDZ = SUN_REACH * suz;
+  for (let bj = 0; bj < bnz; bj++) {
+    const j0 = bj * B;
+    const j1 = Math.min(nz, j0 + B) - 1;
+    const bz0 = (kz0 + j0) * s;
+    const bz1 = (kz0 + j1) * s;
+    let zNeeded = false;
+    for (let j = j0; j <= j1; j++) if (needZ[j]) zNeeded = true;
+    for (let bi = 0; bi < bnx; bi++) {
+      const blk = bj * bnx + bi;
+      const i0 = bi * B;
+      const i1 = Math.min(nx, i0 + B) - 1;
+      const bx0 = (kx0 + i0) * s;
+      const bx1 = (kx0 + i1) * s;
+      const R = SKY_REACH + OCCLUDER_PAD;
+      let n = skyIndex.query(bx0 - R, bx1 + R, bz0 - R, bz1 + R, found);
+      let at = skyStart[blk];
+      if (at + n > skyList.length) skyList = grow(skyList, at + n);
+      skyList.set(found.subarray(0, n), at);
+      skyStart[blk + 1] = at + n;
+
+      let xNeeded = false;
+      for (let i = i0; i <= i1; i++) if (needX[i]) xNeeded = true;
+      at = sunStart[blk];
+      if (zNeeded && xNeeded) {
+        n = sunIndex.query(
+          bx0 + Math.min(0, sunDX) - OCCLUDER_PAD, bx1 + Math.max(0, sunDX) + OCCLUDER_PAD,
+          bz0 + Math.min(0, sunDZ) - OCCLUDER_PAD, bz1 + Math.max(0, sunDZ) + OCCLUDER_PAD, found,
+        );
+        const a = bx0 * pnx, c = bx1 * pnx, e = bz0 * pnz, f = bz1 * pnz;
+        const p0 = Math.min(a, c) + Math.min(e, f) - OCCLUDER_PAD;
+        const p1 = Math.max(a, c) + Math.max(e, f) + OCCLUDER_PAD;
+        if (at + n > sunList.length) sunList = grow(sunList, at + n);
+        for (let q = 0; q < n; q++) {
+          const b = found[q];
+          if (sunP1[b] >= p0 && sunP0[b] <= p1) sunList[at++] = b;
+        }
+      }
+      sunStart[blk + 1] = at;
+    }
+  }
+  const nodeSky = new Int32Array(skyBoxes.length);
+  const sunTMax = SUN_REACH / sh;
+
   const tmp = new Float32Array(K);
   const inv2s = 1 / (2 * s);
   for (let j = 0; j < nz; j++) {
     const kz = kz0 + j;
     const z = kz * s;
+    const blkRow = Math.floor(j / B) * bnx;
     for (let i = 0; i < nx; i++) {
       const kx = kx0 + i;
       const x = kx * s;
       const node = j * nx + i;
+      const blk = blkRow + Math.floor(i / B);
       const w = fn.weights(x, z, tmp);
       let mask = 0;
       for (let k = 0; k < K; k++) {
@@ -384,6 +518,18 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
       slopeX[node] = (near[p + 1] - near[p - 1]) * inv2s;
       slopeZ[node] = (near[p + hw] - near[p - hw]) * inv2s;
 
+      // The block's sky boxes that overlap this node's square of reach (a box outside it is entered
+      // beyond SKY_REACH in every direction, so the exact test below would skip it).
+      let nSky = 0;
+      {
+        const R = SKY_REACH + OCCLUDER_PAD;
+        const qx0 = x - R, qx1 = x + R, qz0 = z - R, qz1 = z + R;
+        for (let p = skyStart[blk], e = skyStart[blk + 1]; p < e; p++) {
+          const b = skyList[p];
+          if (sky3.x1[b] >= qx0 && sky3.x0[b] <= qx1 && sky3.z1[b] >= qz0 && sky3.z0[b] <= qz1) nodeSky[nSky++] = b;
+        }
+      }
+
       // Sky: per direction, the steepest horizon among the terrain samples and the boxes.
       let vis = 0;
       for (let d = 0; d < SKY_DIRECTIONS; d++) {
@@ -394,26 +540,35 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
           const t = (nearAt(kx + (dist * c) / s, kz + (dist * sn) / s) - h0) / dist;
           if (t > maxTan) maxTan = t;
         }
-        for (const b of skyBoxes) {
+        for (let q = 0; q < nSky; q++) {
+          const b = nodeSky[q];
           let t0 = -Infinity;
           let t1 = Infinity;
-          let miss = false;
-          for (const [oa, da, lo, hi] of [[x, c, b.min[0], b.max[0]], [z, sn, b.min[2], b.max[2]]]) {
-            if (Math.abs(da) < 1e-12) {
-              if (oa < lo || oa > hi) miss = true;
-              continue;
-            }
-            let ta = (lo - oa) / da;
-            let tb = (hi - oa) / da;
-            if (ta > tb) [ta, tb] = [tb, ta];
+          let ta: number, tb: number, u: number;
+          // The two slabs, x then z, unrolled; a miss on either skips the box.
+          if (Math.abs(c) < 1e-12) {
+            if (x < sky3.x0[b] || x > sky3.x1[b]) continue;
+          } else {
+            ta = (sky3.x0[b] - x) / c;
+            tb = (sky3.x1[b] - x) / c;
+            if (ta > tb) { u = ta; ta = tb; tb = u; }
             if (ta > t0) t0 = ta;
             if (tb < t1) t1 = tb;
           }
-          if (miss || t0 > t1 || t1 <= 0 || t0 > SKY_REACH) continue;
+          if (Math.abs(sn) < 1e-12) {
+            if (z < sky3.z0[b] || z > sky3.z1[b]) continue;
+          } else {
+            ta = (sky3.z0[b] - z) / sn;
+            tb = (sky3.z1[b] - z) / sn;
+            if (ta > tb) { u = ta; ta = tb; tb = u; }
+            if (ta > t0) t0 = ta;
+            if (tb < t1) t1 = tb;
+          }
+          if (t0 > t1 || t1 <= 0 || t0 > SKY_REACH) continue;
           let t: number;
-          if (t0 > 0) t = (b.max[1] - h0) / t0; // the near top edge
-          else if (b.min[1] <= h0) t = b.max[1] > h0 ? Infinity : 0; // under it (or buried)
-          else t = (b.min[1] - h0) / t1; // overhead: from the far bottom edge up
+          if (t0 > 0) t = (sky3.y1[b] - h0) / t0; // the near top edge
+          else if (sky3.y0[b] <= h0) t = sky3.y1[b] > h0 ? Infinity : 0; // under it (or buried)
+          else t = (sky3.y0[b] - h0) / t1; // overhead: from the far bottom edge up
           if (t > maxTan) maxTan = t;
         }
         vis += maxTan === Infinity ? 0 : 1 - maxTan / Math.sqrt(1 + maxTan * maxTan);
@@ -424,9 +579,13 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
       if (needX[i] && needZ[j]) {
         const y0 = h0 + SUN_BIAS;
         let lit = 1;
-        for (const b of sunBoxes) {
+        // The block's sun boxes; one off this node's band across the sun's direction cannot be hit.
+        const pn = x * pnx + z * pnz;
+        for (let p = sunStart[blk], e = sunStart[blk + 1]; p < e; p++) {
+          const b = sunList[p];
+          if (sunP1[b] < pn - OCCLUDER_PAD || sunP0[b] > pn + OCCLUDER_PAD) continue;
           // Only within the reach, which the sun cache's box (and so the filter) covers for every node.
-          if (rayHitsBox(x, y0, z, SUN_DIRECTION, SUN_REACH / sh, b)) {
+          if (rayHitsBox(x, y0, z, sdx, sdy, sdz, sunTMax, sun3.x0[b], sun3.y0[b], sun3.z0[b], sun3.x1[b], sun3.y1[b], sun3.z1[b])) {
             lit = 0;
             break;
           }
