@@ -1,0 +1,20 @@
+{
+  "name": "@pof-std/engine-cook",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The asset compiler (cook) of the 3D trial: the gate log, the content-addressed blob store, the cook cache and the GLB reader; later stages build on these.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": false
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0",
+    "@pof-std/engine-world": "0.1.0",
+    "meshoptimizer": "1.1.1",
+    "sharp": "^0.35.5"
+  }
+}
