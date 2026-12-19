@@ -91,11 +91,20 @@ function poofPlay(gameDir: string, getGame: () => EngineGame | undefined): Plugi
   };
 }
 
+/**
+ * Inline (empty) PostCSS config. `configFile: false` does not stop vite searching upward for a
+ * postcss.config, and in the Poof repo it finds the studio's Tailwind config at the root; in a light
+ * copy (standard/ only, no root install) that plugin is absent and every page answered 500
+ * (measured 2026-12-19). An inline object ends the search.
+ */
+export const PLAY_CSS = { postcss: { plugins: [] } } as const;
+
 export async function createPlayServer(options: PlayServerOptions): Promise<{ ok: true; server: PlayServer } | { ok: false; problems: string[] }> {
   const gameDir = resolve(options.gameDir);
   let game: EngineGame | undefined;
   const vite = await createServer({
     configFile: false,
+    css: { postcss: { plugins: [...PLAY_CSS.postcss.plugins] } },
     root: WEB_ROOT,
     appType: 'mpa',
     cacheDir: join(REPO, 'node_modules', '.vite', 'pof-engine-play'),

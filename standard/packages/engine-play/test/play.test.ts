@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseEngineGame } from '@pof-std/contracts';
 import { connectHost, createHostCore, createLocalStore, createSaveStore, memoryKv, type ListenTarget } from '@pof-std/engine-host';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DEFAULT_PORT, createPlayServer, parseArgs, readGameManifest, type PlayServer } from '../src/index.ts';
+import { DEFAULT_PORT, PLAY_CSS, createPlayServer, parseArgs, readGameManifest, type PlayServer } from '../src/index.ts';
 import { runSample } from '../sample/sample.ts';
 
 const SAMPLE = fileURLToPath(new URL('../sample', import.meta.url));
@@ -72,6 +72,15 @@ describe('sample game logic against the broker', () => {
       'local: unavailable (IndexedDB is denied in this opaque-origin frame)',
       'ai: refused no-provider (this host has no model provider) -> authored: authored',
     ]);
+  });
+});
+
+describe('engine-play light copy', () => {
+  // A light copy (standard/ only, as START.md fetches it) has no root install, so the studio's Tailwind
+  // PostCSS config at the repo root must never be picked up: the server pins an inline, empty config.
+  // The behavioural proof is standard/packages/start/scripts/light-smoke.mjs (a real sparse clone).
+  it('pins an inline PostCSS config with no plugins', () => {
+    expect(PLAY_CSS).toEqual({ postcss: { plugins: [] } });
   });
 });
 

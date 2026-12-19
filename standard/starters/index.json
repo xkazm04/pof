@@ -1,0 +1,21 @@
+{
+  "format": "pof.starters/1",
+  "starters": [
+    { "genre": "visual-novel", "framework": "decision-story", "dir": "visual-novel", "title": "Visual novel", "pitch": "Meet someone new and choose what to say; three endings wait.", "status": "pending" },
+    { "genre": "tabletop-rpg", "framework": "decision-story", "dir": "tabletop-rpg", "title": "Tabletop RPG", "pitch": "Roll the dice through one short adventure with a party of three.", "status": "pending" },
+    { "genre": "story-rpg", "framework": "decision-story", "dir": "story-rpg", "title": "Story RPG", "pitch": "Lead a hero through choices that change who travels with them.", "status": "pending" },
+    { "genre": "strategy", "framework": "decision-story", "dir": "strategy", "title": "Kingdom strategy", "pitch": "Rule a small kingdom for one season, one hard decision at a time.", "status": "pending" },
+    { "genre": "dating-sim", "framework": "decision-story", "dir": "dating-sim", "title": "Dating sim", "pitch": "Spend a week getting to know two people; who do you call on Sunday?", "status": "pending" },
+    { "genre": "detective", "framework": "decision-story", "dir": "detective", "title": "Detective", "pitch": "Question three suspects and name the culprit before dawn.", "status": "pending" },
+    { "genre": "horror", "framework": "decision-story", "dir": "horror", "title": "Horror", "pitch": "Get out of the house before the lights go out for good.", "status": "pending" },
+    { "genre": "survival", "framework": "decision-story", "dir": "survival", "title": "Survival", "pitch": "Keep your group fed and warm for five days after the storm.", "status": "pending" },
+    { "genre": "crpg", "framework": "web-action", "dir": "crpg", "title": "cRPG", "pitch": "Explore one ruined outpost, talk your way past or fight your way through.", "status": "pending" },
+    { "genre": "jrpg", "framework": "web-action", "dir": "jrpg", "title": "jRPG", "pitch": "Win a turn-based battle with a party of three and their special moves.", "status": "pending" },
+    { "genre": "shooter", "framework": "web-action", "dir": "shooter", "title": "Shooter", "pitch": "Survive three waves in a small arena, then face the big one.", "status": "pending" },
+    { "genre": "tactics", "framework": "web-action", "dir": "tactics", "title": "Turn-based tactics", "pitch": "Move four units across a grid and take the enemy flag.", "status": "pending" },
+    { "genre": "mech", "framework": "web-action", "dir": "mech", "title": "Mech", "pitch": "Pilot a heavy mech, juggle heat and ammo, and win the duel.", "status": "pending" },
+    { "genre": "platformer", "framework": "web-action", "dir": "platformer", "title": "Platformer", "pitch": "Run, jump and dash through one level to the goal.", "status": "pending" },
+    { "genre": "racing", "framework": "web-action", "dir": "racing", "title": "Racing", "pitch": "Race three laps against two rivals on one twisting track.", "status": "pending" },
+    { "genre": "roguelite", "framework": "web-action", "dir": "roguelite", "title": "Roguelite", "pitch": "Clear three rooms, pick an upgrade after each, and beat the guardian.", "status": "pending" }
+  ]
+}
