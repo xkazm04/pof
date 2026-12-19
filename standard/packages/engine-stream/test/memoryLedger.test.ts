@@ -59,7 +59,7 @@ describe('the memory ledger', () => {
     const old = l.reserve('t@3#1', 500)!;
     old.settle({ gpu: 500 });
     expect(l.reserve('plain', 450)).toBeUndefined();
-    const next = l.reserve('t@2#2', 450, { replaces: 't@3#1' });
+    const next = l.reserve('t@2#2', 450, { replaces: 't@3#1', steadyBytes: 450 });
     expect(next).toBeDefined();
     expect(l.total()).toBe(950);
     next!.settle({ gpu: 450 });
@@ -71,9 +71,67 @@ describe('the memory ledger', () => {
   it('replaces only opens the headroom for a live, settled reservation', () => {
     const l = ledger();
     l.reserve('unsettled', 500);
-    expect(l.reserve('x', 450, { replaces: 'unsettled' })).toBeUndefined();
-    expect(l.reserve('y', 450, { replaces: 'nobody' })).toBeUndefined();
+    expect(l.reserve('x', 450, { replaces: 'unsettled', steadyBytes: 0 })).toBeUndefined();
+    expect(l.reserve('y', 450, { replaces: 'nobody', steadyBytes: 0 })).toBeUndefined();
     expect(l.counters().refusedAtCeiling).toBe(2);
+    // Under the soft limit a replacement of nothing is a plain reservation.
+    expect(l.reserve('z', 300, { replaces: 'nobody', steadyBytes: 300 })).toBeDefined();
+  });
+
+  it('a growing replacement may not eat the headroom for good (the reviewer\'s sequence)', () => {
+    const l = ledger();
+    l.reserve('other', 700)!.settle({ gpu: 700 });
+    l.reserve('old', 100)!.settle({ gpu: 100 });
+    // The swap fits under the ceiling (1000), but afterwards 900 would sit above the soft limit of 800.
+    expect(l.reserve('new', 200, { replaces: 'old', steadyBytes: 200 })).toBeUndefined();
+    expect(l.counters().refusedAtCeiling).toBe(1);
+    expect(l.total()).toBe(800);
+  });
+
+  it('a replacement that leaves the soft limit intact is admitted, and a later replacement still proceeds', () => {
+    const l = ledger();
+    const other = l.reserve('other', 600)!;
+    other.settle({ gpu: 600 });
+    const old = l.reserve('old', 100)!;
+    old.settle({ gpu: 100 });
+    const next = l.reserve('new', 200, { replaces: 'old', steadyBytes: 200 })!;
+    expect(next).toBeDefined();
+    old.release('retired');
+    next.settle({ gpu: 200 });
+    expect(l.total()).toBe(800);
+    // The headroom is still free: a plain reservation is refused, a replacement proceeds.
+    expect(l.reserve('plain', 150)).toBeUndefined();
+    expect(l.reserve('newer', 150, { replaces: 'new', steadyBytes: 150 })).toBeDefined();
+    expect(l.total()).toBe(950);
+  });
+
+  it('a replacement must say what it settles at, and settle keeps that promise', () => {
+    const l = ledger();
+    l.reserve('old', 100)!.settle({ gpu: 100 });
+    expect(() => l.reserve('a', 200, { replaces: 'old' })).toThrow(RangeError);
+    expect(() => l.reserve('a', 200, { replaces: 'old', steadyBytes: 201 })).toThrow(RangeError);
+    expect(() => l.reserve('a', 200, { replaces: 'old', steadyBytes: -1 })).toThrow(RangeError);
+    expect(() => l.reserve('a', 200, { replaces: 'old', steadyBytes: 1.5 })).toThrow(RangeError);
+    const r = l.reserve('a', 200, { replaces: 'old', steadyBytes: 120 })!;
+    r.hold({ decoded: 200 });
+    expect(() => r.settle({ gpu: 121 })).toThrow(RangeError);
+    r.settle({ gpu: 120 });
+    expect(l.total()).toBe(220);
+    // Without replaces, steadyBytes is ignored.
+    l.reserve('p', 50, { steadyBytes: 1 })!.settle({ gpu: 50 });
+    expect(l.counters().refusedAtCeiling).toBe(0);
+  });
+
+  it('two replacements in flight at once cannot together exceed the ceiling', () => {
+    const l = ledger();
+    l.reserve('a', 300)!.settle({ gpu: 300 });
+    l.reserve('b', 300)!.settle({ gpu: 300 });
+    expect(l.reserve('a2', 300, { replaces: 'a', steadyBytes: 300 })).toBeDefined();
+    expect(l.total()).toBe(900);
+    expect(l.reserve('b2', 300, { replaces: 'b', steadyBytes: 300 })).toBeUndefined();
+    expect(l.reserve('b2', 100, { replaces: 'b', steadyBytes: 100 })).toBeDefined();
+    expect(l.total()).toBe(1000);
+    expect(l.peak()).toBe(1000);
   });
 
   it('the same key twice throws, while the first is live', () => {
@@ -116,7 +174,7 @@ describe('the memory ledger', () => {
     l.reserve('s@3#2', 100, { admission: 's' })!.settle({ gpu: 100 });
     expect(l.counters()).toMatchObject({ firstAdmissionBytes: 100, repeatedAdmissionBytes: 100 });
     // A finer level of the same content: only the bytes above what was admitted are first.
-    l.reserve('s@2#3', 400, { admission: 's', replaces: 's@3#2' })!.settle({ gpu: 400 });
+    l.reserve('s@2#3', 400, { admission: 's', replaces: 's@3#2', steadyBytes: 400 })!.settle({ gpu: 400 });
     expect(l.counters()).toMatchObject({ firstAdmissionBytes: 400, repeatedAdmissionBytes: 200 });
     // A coarser level after the finer one: all repeated.
     l.reserve('s@4#4', 50, { admission: 's' })!.settle({ gpu: 50 });
@@ -215,7 +273,10 @@ describe('the memory ledger', () => {
     const rand = mulberry32(0x5eed);
     const int = (n: number): number => Math.floor(rand() * n);
     const l = createMemoryLedger({ ceilingBytes: 50_000, headroomBytes: 5_000 });
-    const open: { r: Reservation; reserved: number; settled: boolean }[] = [];
+    const CEILING = 50_000;
+    const SOFT = 45_000;
+    const open: { r: Reservation; reserved: number; settled: boolean; promised?: number }[] = [];
+    const kinds = { plain: 0, plainRefused: 0, replacement: 0, replacementByHeadroom: 0, replacementRefused: 0, hold: 0, settle: 0, retired: 0, cancelled: 0, failed: 0, lost: 0 };
     let n = 0;
     const split = (total: number): Bytes => {
       const out: Bytes = {};
@@ -231,35 +292,59 @@ describe('the memory ledger', () => {
       const op = int(10);
       if (op < 3 || open.length === 0) {
         const settled = open.filter((x) => x.settled);
-        const replaces = settled.length > 0 && rand() < 0.3 ? settled[int(settled.length)].r.key : undefined;
+        const old = settled.length > 0 && rand() < 0.4 ? settled[int(settled.length)] : undefined;
         const peak = int(8_000);
-        const r = l.reserve(`k${n++}`, peak, { admission: `s${int(20)}`, ...(replaces ? { replaces } : {}), ...(rand() < 0.1 ? { recovery: true } : {}) });
-        if (r) open.push({ r, reserved: peak, settled: false });
+        const before = l.total();
+        if (old) {
+          const steadyBytes = int(peak + 1);
+          // The oracle for R16: the swap fits under the ceiling and what remains fits under the soft limit.
+          const expected = before + peak <= CEILING && before - old.reserved + steadyBytes <= SOFT;
+          const r = l.reserve(`k${n++}`, peak, { admission: `s${int(20)}`, replaces: old.r.key, steadyBytes });
+          expect(r !== undefined).toBe(expected);
+          if (r) {
+            open.push({ r, reserved: peak, settled: false, promised: steadyBytes });
+            kinds.replacement++;
+            if (before + peak > SOFT) kinds.replacementByHeadroom++;
+          } else kinds.replacementRefused++;
+        } else {
+          const r = l.reserve(`k${n++}`, peak, { admission: `s${int(20)}`, ...(rand() < 0.1 ? { recovery: true } : {}) });
+          expect(r !== undefined).toBe(before + peak <= SOFT);
+          if (r) {
+            open.push({ r, reserved: peak, settled: false });
+            kinds.plain++;
+          } else kinds.plainRefused++;
+        }
       } else {
         const i = int(open.length);
         const x = open[i];
-        if (op < 6) x.r.hold(split(x.reserved));
-        else if (op < 8 && !x.settled) {
-          const steady = split(int(x.reserved + 1));
+        if (op < 6) {
+          x.r.hold(split(x.reserved));
+          kinds.hold++;
+        } else if (op < 8 && !x.settled) {
+          const steady = split(int((x.promised ?? x.reserved) + 1));
           x.r.settle(steady);
           x.settled = true;
           x.reserved = sum(steady as Record<string, number>);
+          kinds.settle++;
         } else {
-          x.r.release((['retired', 'cancelled', 'failed', 'lost'] as const)[int(4)]);
+          const why = (['retired', 'cancelled', 'failed', 'lost'] as const)[int(4)];
+          x.r.release(why);
           open.splice(i, 1);
+          kinds[why]++;
         }
       }
       const live = l.live();
       expect(l.total()).toBe(live.reduce((a, x) => a + x.reserved, 0));
       expect(sum(l.held())).toBeLessThanOrEqual(l.total());
       expect(l.total()).toBeGreaterThanOrEqual(0);
-      expect(l.total()).toBeLessThanOrEqual(50_000);
+      expect(l.total()).toBeLessThanOrEqual(CEILING);
       expect(l.peak()).toBeGreaterThanOrEqual(l.total());
       for (const v of Object.values(l.held())) expect(v).toBeGreaterThanOrEqual(0);
       for (const x of live) expect(sum(x.held as Record<string, number>)).toBeLessThanOrEqual(x.reserved);
       for (const v of Object.values(l.counters())) expect(v).toBeGreaterThanOrEqual(0);
     }
-    expect(l.counters().refusedAtCeiling).toBeGreaterThan(0);
+    for (const [k, v] of Object.entries(kinds)) expect(v, k).toBeGreaterThan(0);
+    expect(l.counters().refusedAtCeiling).toBe(kinds.plainRefused + kinds.replacementRefused);
     for (const x of open) x.r.release('retired');
     expect(l.total()).toBe(0);
     expect(l.live()).toEqual([]);

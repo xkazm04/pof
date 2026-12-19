@@ -111,7 +111,7 @@ describe('residency', () => {
     expect(r.deviceLost()).toEqual([]);
   });
 
-  it('a finer want creates a second generation, usable() stays true throughout, and the replaced one becomes retirable', () => {
+  it('a finer want creates a second generation; usable() stays true and satisfied() is false until the new one is usable; the replaced one becomes retirable', () => {
     const { r } = setup();
     r.want(wants([A, 3]), 1);
     const old = only(r, A);
@@ -126,9 +126,11 @@ describe('residency', () => {
       // The old, coarser generation keeps serving, and usable() stays true, until the new one is usable.
       expect(r.generationOf(A)?.key).toBe(old.key);
       expect(r.usable(A)).toBe(true);
+      expect(r.satisfied(A)).toBe(false);
       expect(r.advance(fresh.key, 2, to)).toBe(true);
     }
     expect(r.usable(A)).toBe(true);
+    expect(r.satisfied(A)).toBe(true);
     expect(r.generationOf(A)?.key).toBe(fresh.key);
     expect(r.retirable().map((g) => g.key)).toEqual([old.key]);
     // The replaced one retires even while the sha256 is pinned: the finer generation now serves the draw.
@@ -147,6 +149,7 @@ describe('residency', () => {
     r.want(wants([A, 4]), 2);
     expect(only(r, A).baseLevel).toBe(1);
     expect(r.usable(A)).toBe(true);
+    expect(r.satisfied(A)).toBe(true);
     expect(r.retirable()).toEqual([]);
     expect(r.stale()).toEqual([]);
   });
@@ -232,7 +235,8 @@ describe('residency', () => {
     r.advance(only(r, B).key, 1, 'reserved');
     r.want(wants([A, 1]), 2);
     device.n = 2;
-    expect(r.stale().map((g) => g.sha256)).toEqual([B]);
+    // Older device generations belong to deviceLost (released as lost), never to stale (released as cancelled).
+    expect(r.stale()).toEqual([]);
     const lost = r.deviceLost();
     expect(lost.map((g) => [g.key, g.state])).toEqual([[`${A}@1#1`, 'usable'], [`${B}@2#1`, 'reserved']]);
     expect(r.all().map((g) => [g.key, g.state, g.deviceGeneration])).toEqual([[`${A}@1#2`, 'requested', 2]]);
@@ -279,6 +283,75 @@ describe('residency', () => {
     expect(r.generationsOf(A).map((g) => g.state)).toEqual(['reserved', 'retiring']);
   });
 
+  it('usable() answers whether the resource can be drawn, wanted or not; satisfied() is false when not wanted', () => {
+    const { r } = setup();
+    r.want(wants([A, 2]), 1);
+    expect(r.usable(A)).toBe(false);
+    expect(r.satisfied(A)).toBe(false);
+    toUsable(r, only(r, A));
+    expect(r.satisfied(A)).toBe(true);
+    r.want(new Map(), 2);
+    expect(r.usable(A)).toBe(true);
+    expect(r.satisfied(A)).toBe(false);
+    expect(r.satisfied(B)).toBe(false);
+  });
+
+  it('stale() leaves out generations from an older device generation, and next() does not offer them', () => {
+    const { r, device } = setup();
+    r.want(wants([A, 2], [B, 2]), 1);
+    r.advance(only(r, B).key, 1, 'reserved');
+    r.want(wants([A, 2]), 2);
+    expect(r.stale().map((g) => g.sha256)).toEqual([B]);
+    device.n = 2;
+    expect(r.stale()).toEqual([]);
+    expect(r.next(5)).toEqual([]);
+    expect(r.deviceLost().map((g) => g.sha256)).toEqual([A, B]);
+    expect(r.next(5).map((g) => g.key)).toEqual([`${A}@2#2`]);
+  });
+
+  it('retiring the only generation of a wanted sha256 requests a fresh one at once', () => {
+    const { r } = setup();
+    r.want(wants([A, 2]), 1);
+    const g = only(r, A);
+    toUsable(r, g);
+    r.want(new Map(), 2);
+    expect(r.retirable().map((x) => x.key)).toEqual([g.key]);
+    // Wanted again after the caller read retirable(), before it retired the generation.
+    r.want(wants([A, 2]), 3);
+    expect(r.advance(g.key, 1, 'retiring')).toBe(true);
+    expect(r.generationsOf(A).map((x) => [x.key, x.state])).toEqual([[g.key, 'retiring'], [`${A}@2#2`, 'requested']]);
+    expect(r.next(5).map((x) => x.key)).toEqual([`${A}@2#2`]);
+    // Retiring a replaced generation requests nothing: the finer one serves.
+    const { r: r2 } = setup();
+    r2.want(wants([A, 3]), 1);
+    const old = only(r2, A);
+    toUsable(r2, old);
+    r2.want(wants([A, 1]), 2);
+    toUsable(r2, r2.generationsOf(A)[1]);
+    r2.advance(old.key, 1, 'retiring');
+    expect(r2.generationsOf(A).map((x) => x.state)).toEqual(['retiring', 'usable']);
+  });
+
+  it('deviceLost with a replacement in progress and pinned resources drops every old generation and re-requests at the wanted level', () => {
+    const { r, device } = setup();
+    r.want(wants([A, 3], [B, 1]), 1);
+    toUsable(r, only(r, A));
+    toUsable(r, only(r, B));
+    r.want(wants([A, 1], [B, 1]), 2);
+    const fine = r.generationsOf(A)[1];
+    r.advance(fine.key, 2, 'reserved');
+    r.advance(fine.key, 2, 'fetching');
+    r.pin([A, B]);
+    device.n = 2;
+    const lost = r.deviceLost();
+    expect(lost.map((g) => [g.key, g.state])).toEqual([[`${A}@3#1`, 'usable'], [`${B}@1#1`, 'usable'], [`${A}@1#2`, 'fetching']]);
+    expect(r.all().map((g) => [g.key, g.state, g.deviceGeneration])).toEqual([[`${A}@1#3`, 'requested', 2], [`${B}@1#2`, 'requested', 2]]);
+    expect(r.usable(A)).toBe(false);
+    expect(r.usable(B)).toBe(false);
+    expect(r.retirable()).toEqual([]);
+    expect(r.stale()).toEqual([]);
+  });
+
   it('generations handed out are copies', () => {
     const { r } = setup();
     r.want(wants([A, 2]), 1);
@@ -306,11 +379,16 @@ describe('residency', () => {
     const { r, device } = setup();
     let wanted = new Map<string, Want>();
     let rev = 0;
-    const counts = { want: 0, advance: 0, refused: 0, pin: 0, lost: 0, retire: 0, cancel: 0 };
+    const counts = { want: 0, advance: 0, refused: 0, pin: 0, lost: 0, retire: 0, cancel: 0, replaced: 0 };
     for (let step = 0; step < 2000; step++) {
       const op = int(100);
       if (op < 15) {
-        wanted = new Map(shas.filter(() => rand() < 0.5).map((s) => [s, { baseLevel: int(5), priority: int(4) }]));
+        // Half the time a refinement: a wanted sha256 with a usable generation is wanted one level finer (a replacement).
+        const usable = r.all().filter((g) => g.state === 'usable' && g.baseLevel > 0 && wanted.has(g.sha256));
+        if (usable.length > 0 && rand() < 0.5) {
+          const g = usable[int(usable.length)];
+          wanted = new Map(wanted).set(g.sha256, { baseLevel: g.baseLevel - 1, priority: int(4) });
+        } else wanted = new Map(shas.filter(() => rand() < 0.5).map((s) => [s, { baseLevel: int(5), priority: int(4) }]));
         r.want(wanted, ++rev);
         counts.want++;
       } else if (op < 70) {
@@ -324,8 +402,10 @@ describe('residency', () => {
             expect(r.advance(g.key, g.generation + 1, to)).toBe(false);
             counts.refused++;
           } else if (g.state !== 'usable') {
+            const coarser = to === 'usable' && r.generationsOf(g.sha256).some((x) => x.state === 'usable' && x.baseLevel > g.baseLevel);
             expect(r.advance(g.key, g.generation, to, step)).toBe(true);
             counts.advance++;
+            if (coarser) counts.replaced++;
           }
         }
       } else if (op < 80) {
@@ -354,6 +434,10 @@ describe('residency', () => {
       for (const s of shas) {
         const usable = r.generationsOf(s).filter((g) => g.state === 'usable').sort((x, y) => x.generation - y.generation);
         for (let i = 1; i < usable.length; i++) expect(usable[i].baseLevel).toBeLessThan(usable[i - 1].baseLevel);
+        // During a replacement every usable generation but the finest may retire.
+        const retirable = new Set(r.retirable().map((g) => g.key));
+        for (const g of usable.slice(0, -1)) expect(retirable.has(g.key)).toBe(true);
+        if (usable.length > 0) expect(r.usable(s)).toBe(true);
       }
       for (const s of wanted.keys()) expect(r.generationsOf(s).length).toBeGreaterThan(0);
       expect(new Set(all.map((g) => g.key)).size).toBe(all.length);

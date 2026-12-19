@@ -21,13 +21,20 @@ export interface Residency {
   generationsOf(sha256: string): Generation[];
   /** Moves a generation along. Returns false and changes nothing when `generation` is not that key's live generation number or its device generation is stale; throws RangeError for a transition the machine does not have. */
   advance(key: string, generation: number, to: ResidencyState, tick?: number): boolean;
-  /** True when a usable generation exists at a level at or finer than the wanted one, or a coarser one serves while its finer replacement is in flight (the old stays until the new is usable). */
+  /** A usable generation exists, wanted or not: the resource can be drawn (during a finer-level replacement the old one still serves). */
   usable(sha256: string): boolean;
-  /** Generations in state 'requested', by priority then key, at most `limit`. A stale one (see `stale`) is left out: it is to be cancelled, not started. */
+  /** A usable generation exists at the wanted level or finer (what "settled" means). False when the sha256 is not wanted. */
+  satisfied(sha256: string): boolean;
+  /**
+   * Generations in state 'requested', by priority then key, at most `limit`. A stale one (see `stale`) or one from an
+   * older device generation is left out: it is to be cancelled or dropped, not started. A generation the ledger
+   * refuses stays 'requested' (it holds no reservation, so there is nothing to release): the caller does not advance
+   * it and offers it again on a later tick.
+   */
   next(limit: number): Generation[];
   /** Usable generations that may retire now: their sha256 is not wanted at all and not pinned, or a finer generation of the same sha256 is usable (the replaced one). Oldest first. */
   retirable(): Generation[];
-  /** In-flight generations (requested up to uploaded) that are stale: not wanted any more, or superseded, or from an older device generation. The caller cancels them. */
+  /** In-flight generations (requested up to uploaded) of the current device generation that are stale: not wanted any more, or superseded. The caller cancels them. Generations from an older device generation are not listed: `deviceLost()` owns them, so their reservations are released as 'lost', not 'cancelled'. */
   stale(): Generation[];
   /** After a device loss: every generation from an older device generation is dropped; returns them so the caller can release their reservations as 'lost'. Wanted resources get fresh 'requested' generations. */
   deviceLost(): Generation[];
@@ -107,8 +114,8 @@ export function createResidency(o: { deviceGeneration(): number }): Residency {
   const superseded = (g: Live): boolean => liveOf(g.sha256).some((x) => x !== g && x.state !== 'retiring' && x.baseLevel <= g.baseLevel
     && (x.state === 'usable' || x.generation > g.generation));
 
-  const isStale = (g: Live): boolean => IN_FLIGHT.has(g.state)
-    && (!wanted.has(g.sha256) || superseded(g) || g.deviceGeneration < o.deviceGeneration());
+  const oldDevice = (g: Live): boolean => g.deviceGeneration < o.deviceGeneration();
+  const isStale = (g: Live): boolean => IN_FLIGHT.has(g.state) && !oldDevice(g) && (!wanted.has(g.sha256) || superseded(g));
 
   const ordered = (gs: Iterable<Live>): Live[] => [...gs].sort((a, b) => a.seq - b.seq);
 
@@ -139,21 +146,20 @@ export function createResidency(o: { deviceGeneration(): number }): Residency {
       if (!NEXT[g.state].includes(to)) throw new RangeError(`advance ${key}: no transition from '${g.state}' to '${String(to)}'`);
       g.state = to;
       if (to === 'usable' && tick !== undefined) g.readyAtTick = tick;
-      if (to === 'released') {
-        remove(g);
-        reconcile(g.sha256);
-      }
+      if (to === 'released') remove(g);
+      // Retiring or releasing may leave a wanted sha256 with nothing that serves it: request a fresh generation at once.
+      if (to === 'released' || to === 'retiring') reconcile(g.sha256);
       return true;
     },
-    usable(sha256) {
-      // A coarser usable generation is below the wanted level only while its replacement is in flight (reconcile
-      // keeps one working), and it keeps serving until that replacement is usable: so any usable generation counts.
-      return liveOf(sha256).some((g) => g.state === 'usable');
+    usable: (sha256) => liveOf(sha256).some((g) => g.state === 'usable'),
+    satisfied(sha256) {
+      const w = wanted.get(sha256);
+      return w !== undefined && liveOf(sha256).some((g) => g.state === 'usable' && g.baseLevel <= w.baseLevel);
     },
     next(limit) {
       if (!(limit > 0)) return [];
       return [...byKey.values()]
-        .filter((g) => g.state === 'requested' && !isStale(g))
+        .filter((g) => g.state === 'requested' && !isStale(g) && !oldDevice(g))
         .sort((a, b) => a.priority - b.priority || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
         .slice(0, Math.floor(limit))
         .map(copy);

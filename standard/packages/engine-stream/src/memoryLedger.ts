@@ -26,8 +26,17 @@ export interface LedgerCounters {
 export interface LiveReservation { key: string; reserved: number; held: Bytes; settled: boolean }
 
 export interface MemoryLedger {
-  /** Reserves `peakBytes` for one resource generation; undefined when it does not fit (see the rule). */
-  reserve(key: string, peakBytes: number, o?: { admission?: string; replaces?: string; recovery?: boolean }): Reservation | undefined;
+  /**
+   * Reserves `peakBytes` for one resource generation; undefined when it does not fit. A plain reservation fits when
+   * `total() + peakBytes <= ceilingBytes - headroomBytes`. One whose `replaces` names a live, settled reservation
+   * fits when the swap fits under the ceiling (`total() + peakBytes <= ceilingBytes`: the transient may use the
+   * headroom, because the old generation stays until the new one settles) AND what remains once the old one is
+   * released fits under the soft limit (`total() - old + steadyBytes <= ceilingBytes - headroomBytes`), so a growing
+   * replacement can never eat the headroom for good. With `replaces`, `steadyBytes` is required (a non-negative safe
+   * integer no larger than `peakBytes`) and binds `settle`; `replaces` naming a key that is not live or not settled
+   * leaves a plain reservation (the soft limit applies). Without `replaces`, `steadyBytes` is ignored.
+   */
+  reserve(key: string, peakBytes: number, o?: { admission?: string; replaces?: string; steadyBytes?: number; recovery?: boolean }): Reservation | undefined;
   /** The sum of every live reservation (peak until settled, steady after). This is what the ceiling is compared with. */
   total(): number;
   /** What is actually held now, by class, over all live reservations. Never above total(). */
@@ -42,7 +51,7 @@ export interface Reservation {
   readonly key: string;
   /** Records what this generation holds now, by class. Throws RangeError if the sum would exceed its reservation. */
   hold(now: Bytes): void;
-  /** The generation is usable: its reservation drops to `steady`'s sum (never rises; RangeError if it would) and the admission counters are updated. Once only; a second call throws. */
+  /** The generation is usable: its reservation drops to `steady`'s sum (never rises, and never above the `steadyBytes` a replacement promised; RangeError if it would) and the admission counters are updated. Once only; a second call throws. */
   settle(steady: Bytes): void;
   /** Ends this generation and frees its reservation. Safe to call twice (the second does nothing). */
   release(why: 'retired' | 'cancelled' | 'failed' | 'lost'): void;
@@ -70,7 +79,7 @@ function checkBytes(b: Bytes, what: string): { bytes: Bytes; sum: number } {
 
 const sumOf = (b: Bytes): number => Object.values(b).reduce((a, v) => a + (v ?? 0), 0);
 
-interface Entry { key: string; reserved: number; held: Bytes; settled: boolean; released: boolean; admission?: string; recovery: boolean }
+interface Entry { key: string; reserved: number; held: Bytes; settled: boolean; released: boolean; admission?: string; recovery: boolean; /** What a replacement promised to settle at, at most. */ promised?: number }
 
 export function createMemoryLedger(o: { ceilingBytes: number; headroomBytes: number }): MemoryLedger {
   if (!isCount(o.ceilingBytes) || !isCount(o.headroomBytes) || o.headroomBytes > o.ceilingBytes) {
@@ -101,6 +110,7 @@ export function createMemoryLedger(o: { ceilingBytes: number; headroomBytes: num
         if (e.settled) throw new Error(`settle on reservation '${e.key}' which is already settled`);
         const { bytes, sum } = checkBytes(steady, `settle '${e.key}'`);
         if (sum > e.reserved) throw new RangeError(`settle '${e.key}': steady ${sum} bytes exceed the reservation of ${e.reserved}`);
+        if (e.promised !== undefined && sum > e.promised) throw new RangeError(`settle '${e.key}': steady ${sum} bytes exceed the ${e.promised} steadyBytes the replacement promised`);
         total -= e.reserved - sum;
         e.reserved = sum;
         e.held = bytes;
@@ -128,15 +138,23 @@ export function createMemoryLedger(o: { ceilingBytes: number; headroomBytes: num
     reserve(key, peakBytes, opts = {}) {
       if (!isCount(peakBytes)) throw new RangeError(`reserve '${key}': peakBytes must be a non-negative safe integer, got ${peakBytes}`);
       if (live.has(key)) throw new RangeError(`reserve '${key}': the key is already live; each generation has one owner`);
+      const soft = o.ceilingBytes - o.headroomBytes;
+      if (opts.replaces !== undefined && (!isCount(opts.steadyBytes) || opts.steadyBytes > peakBytes)) {
+        throw new RangeError(`reserve '${key}': a replacement needs steadyBytes, a non-negative safe integer no larger than peakBytes ${peakBytes}, got ${opts.steadyBytes}`);
+      }
       const replaced = opts.replaces === undefined ? undefined : live.get(opts.replaces);
-      // A replacement may spend the headroom: the old generation stays until the new one settles, so both count.
-      const limit = replaced?.settled ? o.ceilingBytes : o.ceilingBytes - o.headroomBytes;
-      if (total + peakBytes > limit) {
+      // A replacement may spend the headroom during the swap (the old generation stays until the new one settles),
+      // but what remains after the old one is released must fit under the soft limit, or the headroom is gone.
+      const fits = replaced?.settled
+        ? total + peakBytes <= o.ceilingBytes && total - replaced.reserved + (opts.steadyBytes as number) <= soft
+        : total + peakBytes <= soft;
+      if (!fits) {
         counters.refusedAtCeiling++;
         return undefined;
       }
       const e: Entry = { key, reserved: peakBytes, held: {}, settled: false, released: false, recovery: opts.recovery === true };
       if (opts.admission !== undefined) e.admission = opts.admission;
+      if (opts.replaces !== undefined) e.promised = opts.steadyBytes;
       live.set(key, e);
       total += peakBytes;
       peak = Math.max(peak, total);
