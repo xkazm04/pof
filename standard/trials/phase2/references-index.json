@@ -20667,15 +20667,22 @@
   ],
   "run": {
     "seconds": {
-      "views": 110.7,
-      "route": 237.6
+      "views": 126.4,
+      "route": 220.2
     },
-    "coldSettleTicks": 858,
-    "ledgerPeakBytes": 309897164,
+    "coldSettleTicks": {
+      "views": 858,
+      "route": 775
+    },
+    "ledgerPeakBytes": 309087536,
     "largestResident": {
       "triangles": 6153396,
-      "instances": 5278,
+      "instancesAtThatPose": 5278,
       "at": "route-019"
+    },
+    "largestInstances": {
+      "instances": 6080,
+      "at": "route-020"
     },
     "largestSubmitted": {
       "triangles": 2777246,

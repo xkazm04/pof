@@ -1,36 +1,40 @@
 /**
- * The comparison of a GPU executor's capture with its CPU reference (Task 11, rulings 6 and 7): every case of the
- * brief, `holes`, and each pass condition failing alone on a capture that meets every other one.
+ * The comparison of a GPU executor's capture with its CPU reference (Task 11, rulings 7, R24 and R25): the cases of
+ * the brief, `holes` and `terrainHoles`, each pass condition failing alone on a capture that meets every other one,
+ * the wrong captures the review built by hand (each must fail) and what two correct rasterisers may differ on (each
+ * must pass).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Capture } from '@pof-std/engine-render3d';
-import { compareCapture, holes, linearDepth, terrainHoles, type Thresholds } from '../src/compare.ts';
+import { compareCapture, holes, interiorPixels, linearDepth, terrainHoles, type Thresholds } from '../src/compare.ts';
 
 const T = JSON.parse(readFileSync(new URL('../../../trials/phase2/thresholds.json', import.meta.url), 'utf8')) as Thresholds;
 const CAM = { near: 0.5, far: 2048 };
-const W = 100;
-const H = 60;
-/** Rows above this are sky (id 0), the rest ground (id 5). */
+const W = 200;
+const H = 120;
+/** Rows above this are sky (id 0). */
 const HORIZON = 20;
-/** The ground (5) is terrain; entity 7 is a placement. */
-const TERRAIN: ReadonlySet<number> = new Set([5]);
+/** Ground left of this column is terrain 5, from it on terrain 6. */
+const SPLIT = 100;
+/** A rock (placement 7) as a 10 x 10 block on terrain 6. */
+const ROCK = { x: 120, y: 60, w: 10, h: 10 };
+const TERRAIN: ReadonlySet<number> = new Set([5, 6]);
 
 /** The z / w value whose linear depth is `d` metres. */
 const zOf = (d: number): number => (CAM.far - (CAM.near * CAM.far) / d) / (CAM.far - CAM.near);
 
-/** Sky above the horizon, ground (id 5) below at a depth that grows toward the horizon, entity 7 as a 10 x 10 block. */
 function scene(): Capture {
   const entityIds = new Uint32Array(W * H);
   const depth = new Float32Array(W * H).fill(1);
   for (let y = HORIZON; y < H; y++) {
     for (let x = 0; x < W; x++) {
-      entityIds[y * W + x] = 5;
+      entityIds[y * W + x] = x < SPLIT ? 5 : 6;
       depth[y * W + x] = zOf(10 + (H - y) * 2);
     }
   }
-  for (let y = 40; y < 50; y++) {
-    for (let x = 60; x < 70; x++) {
+  for (let y = ROCK.y; y < ROCK.y + ROCK.h; y++) {
+    for (let x = ROCK.x; x < ROCK.x + ROCK.w; x++) {
       entityIds[y * W + x] = 7;
       depth[y * W + x] = zOf(15);
     }
@@ -41,7 +45,9 @@ const copy = (c: Capture): Capture => ({ ...c, entityIds: c.entityIds.slice(), d
 function paint(c: Capture, x0: number, y0: number, w: number, h: number, id: number): void {
   for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) c.entityIds[y * W + x] = id;
 }
-const fails = (r: { why: string[] }, word: string): boolean => r.why.some((s) => s.includes(word));
+const cmp = (ref: Capture, got: Capture) => compareCapture(ref, got, CAM, T, TERRAIN);
+/** The failed conditions, without the informational notes. */
+const failed = (r: { why: string[] }): string[] => r.why.filter((s) => !s.startsWith('note:'));
 
 describe('linearDepth', () => {
   it('maps 0 to near and 1 to far, and inverts the projection', () => {
@@ -51,7 +57,7 @@ describe('linearDepth', () => {
   });
 });
 
-describe('holes', () => {
+describe('holes and terrainHoles', () => {
   it('sky that reaches the top row is not a hole', () => {
     expect(holes(scene())).toBe(0);
   });
@@ -65,10 +71,7 @@ describe('holes', () => {
     d.entityIds[(HORIZON + 1) * W + 51] = 0;
     expect(holes(d)).toBe(1);
   });
-});
-
-describe('terrainHoles', () => {
-  it('counts enclosed background bordered only by terrain, 8-neighbourhood border', () => {
+  it('terrainHoles counts enclosed background bordered only by terrain, over the 8-neighbourhood border', () => {
     const c = scene();
     paint(c, 10, 30, 3, 2, 0);
     expect(terrainHoles(c, TERRAIN)).toBe(6);
@@ -77,19 +80,26 @@ describe('terrainHoles', () => {
     expect(terrainHoles(c, TERRAIN)).toBe(0);
     expect(holes(c)).toBe(6);
   });
-  it('sky that reaches the top and holes inside a placement are not terrain holes', () => {
+  it('sky enclosed inside a placement is a hole but not a terrain hole', () => {
     const c = scene();
-    c.entityIds[45 * W + 65] = 0;
+    c.entityIds[65 * W + 125] = 0;
     expect(holes(c)).toBe(1);
     expect(terrainHoles(c, TERRAIN)).toBe(0);
-    expect(terrainHoles(c, new Set([5, 7]))).toBe(1);
+    expect(terrainHoles(c, new Set([5, 6, 7]))).toBe(1);
+  });
+  it('interiorPixels counts pixels whose 5 x 5 neighbourhood has one id', () => {
+    const c: Capture = { width: 5, height: 5, color: new Uint8Array(100), entityIds: new Uint32Array(25).fill(3), depth: new Float32Array(25) };
+    expect(interiorPixels(c)).toBe(25);
+    c.entityIds[0] = 4;
+    // Every pixel within Chebyshev 2 of (0, 0): the 3 x 3 block at the corner.
+    expect(interiorPixels(c)).toBe(25 - 9);
   });
 });
 
 describe('the thresholds file', () => {
-  it('holds the starting values, not frozen', () => {
+  it('holds the starting values of R25, not frozen', () => {
     expect(T).toEqual({
-      idDiffMax: 0.005, interiorDiffMax: 0.0005, largestRegionMax: 12, missingEntityMinPixels: 16, depthAbsMetres: 0.02, depthRel: 0.002, depthQuantile: 0.999,
+      idDiffMax: 0.005, interiorDiffMax: 0, largestRegionReport: 12, missingEntityMinPixels: 6, depthAbsMetres: 0.02, depthRel: 0.002, depthQuantile: 0.999,
       frozen: false,
     });
   });
@@ -97,46 +107,30 @@ describe('the thresholds file', () => {
 
 describe('compareCapture', () => {
   it('a capture compared with itself passes with all zeros', () => {
-    const r = compareCapture(scene(), scene(), CAM, T, TERRAIN);
-    expect(r).toEqual({
-      pixels: W * H, idDiff: 0, interiorDiff: 0, largestRegion: 0, missingEntities: [], extraEntities: [], depthOver: 0, holes: 0, referenceHoles: 0, terrainHoles: 0, pass: true, why: [],
+    expect(cmp(scene(), scene())).toEqual({
+      pixels: W * H, idDiff: 0, interiorDiff: 0, largestRegion: 0, missingEntities: [], extraEntities: [], depthOver: 0, holes: 0, referenceHoles: 0, terrainHoles: 0,
+      terrainLost: 0, pass: true, why: [],
     });
   });
 
-  it('a 5 by 5 block of wrong ids in the interior fails on largestRegion and interiorDiff, with idDiff under 0.5 %', () => {
-    const got = copy(scene());
-    paint(got, 20, 30, 5, 5, 7);
-    const r = compareCapture(scene(), got, CAM, T, TERRAIN);
-    expect(r.idDiff).toBeCloseTo(25 / (W * H), 9);
+  it('a 5 by 5 block of wrong ids in the interior fails on interiorDiff, with idDiff under 0.5 %; its size is a note', () => {
+    const got = scene();
+    paint(got, 20, 40, 5, 5, 7);
+    const r = cmp(scene(), got);
     expect(r.idDiff).toBeLessThan(T.idDiffMax);
     expect(r.largestRegion).toBe(25);
     expect(r.interiorDiff).toBeCloseTo(25 / (W * H), 9);
     expect(r.pass).toBe(false);
-    expect(fails(r, 'largestRegion')).toBe(true);
-    expect(fails(r, 'interiorDiff')).toBe(true);
-    expect(fails(r, 'idDiff')).toBe(false);
-  });
-
-  it('a one-pixel shift along a silhouette passes', () => {
-    const ref = scene();
-    const got = scene();
-    // Entity 7 one pixel to the right: its left column becomes ground, a new column to its right becomes 7.
-    paint(got, 60, 40, 1, 10, 5);
-    paint(got, 70, 40, 1, 10, 7);
-    const r = compareCapture(ref, got, CAM, T, TERRAIN);
-    expect(r.idDiff).toBeCloseTo(20 / (W * H), 9);
-    expect(r.interiorDiff).toBe(0);
-    expect(r.largestRegion).toBe(10);
-    expect(r.pass).toBe(true);
+    expect(failed(r)).toEqual([expect.stringContaining('interiorDiff')]);
+    expect(r.why).toContain('note: largestRegion 25 pixels is above 12 (reported, not a condition)');
   });
 
   it('an entity with 20 reference pixels and none in the capture is listed missing', () => {
     const ref = scene();
-    paint(ref, 30, 50, 4, 5, 9);
-    const r = compareCapture(ref, scene(), CAM, T, TERRAIN);
+    paint(ref, 30, 100, 4, 5, 9);
+    const r = cmp(ref, scene());
     expect(r.missingEntities).toEqual([9]);
     expect(r.pass).toBe(false);
-    expect(fails(r, 'missing')).toBe(true);
   });
 
   it('a depth 1 % off on 1 % of matching pixels fails', () => {
@@ -145,75 +139,63 @@ describe('compareCapture', () => {
     const matching = [...ref.entityIds.keys()].filter((i) => ref.entityIds[i] !== 0);
     const off = matching.filter((_, k) => k % 100 === 0);
     for (const i of off) got.depth[i] = zOf(linearDepth(ref.depth[i], CAM.near, CAM.far) * 1.01);
-    const r = compareCapture(ref, got, CAM, T, TERRAIN);
+    const r = cmp(ref, got);
     expect(r.depthOver).toBeCloseTo(off.length / matching.length, 9);
-    expect(r.pass).toBe(false);
-    expect(r.why.length).toBe(1);
-    expect(fails(r, 'depth')).toBe(true);
+    expect(failed(r)).toEqual([expect.stringContaining('depth')]);
   });
 
   it('background pixels are not compared for depth', () => {
     const ref = scene();
     const got = copy(ref);
     for (let i = 0; i < W * HORIZON; i++) got.depth[i] = 0.25;
-    const r = compareCapture(ref, got, CAM, T, TERRAIN);
+    const r = cmp(ref, got);
     expect(r.depthOver).toBe(0);
     expect(r.pass).toBe(true);
   });
 
-  it('enclosed background inside a placement is reported but passes: sky through an opening is not a hole in the world', () => {
-    const got = scene();
-    got.entityIds[45 * W + 65] = 0;
-    const r = compareCapture(scene(), got, CAM, T, TERRAIN);
-    expect([r.holes, r.referenceHoles, r.terrainHoles]).toEqual([1, 0, 0]);
-    expect(r.pass).toBe(true);
-  });
-
-  it('a size mismatch throws', () => {
-    const small: Capture = { width: 2, height: 2, color: new Uint8Array(16), entityIds: new Uint32Array(4), depth: new Float32Array(4).fill(1) };
-    expect(() => compareCapture(scene(), small, CAM, T, TERRAIN)).toThrow(/size/);
+  describe('guards', () => {
+    it('a size mismatch throws', () => {
+      const small: Capture = { width: 2, height: 2, color: new Uint8Array(16), entityIds: new Uint32Array(4), depth: new Float32Array(4).fill(1) };
+      expect(() => cmp(scene(), small)).toThrow(/size/);
+    });
+    it('captures of no pixels throw', () => {
+      const none: Capture = { width: 0, height: 0, color: new Uint8Array(0), entityIds: new Uint32Array(0), depth: new Float32Array(0) };
+      expect(() => cmp(none, none)).toThrow(/no pixels/);
+    });
+    it('an empty terrain list throws when the reference draws something, so the terrain rules cannot be switched off', () => {
+      expect(() => compareCapture(scene(), scene(), CAM, T, new Set())).toThrow(/terrainIds is empty/);
+      const sky: Capture = { width: 4, height: 4, color: new Uint8Array(64), entityIds: new Uint32Array(16), depth: new Float32Array(16).fill(1) };
+      expect(compareCapture(sky, sky, CAM, T, new Set()).pass).toBe(true);
+    });
   });
 
   describe('each rule fails alone', () => {
     const only = (got: Capture, word: string, ref = scene()): void => {
-      const r = compareCapture(ref, got, CAM, T, TERRAIN);
-      expect(r.pass, JSON.stringify(r)).toBe(false);
-      expect(r.why.length, r.why.join(' | ')).toBe(1);
-      expect(r.why[0]).toContain(word);
+      const r = cmp(ref, got);
+      expect(r.pass, JSON.stringify({ ...r, why: r.why })).toBe(false);
+      expect(failed(r), r.why.join(' | ')).toEqual([expect.stringContaining(word)]);
     };
 
-    it('idDiff: the horizon one row lower in every other column', () => {
+    it('idDiff: the horizon two rows lower in every other column', () => {
       const got = scene();
-      for (let x = 0; x < W; x += 2) got.entityIds[HORIZON * W + x] = 0;
+      for (let x = 0; x < W; x += 2) paint(got, x, HORIZON, 1, 2, 0);
       only(got, 'idDiff');
     });
-
-    it('interiorDiff: four single pixels of another entity inside the ground', () => {
+    it('interiorDiff: one pixel of another entity inside the ground', () => {
       const got = scene();
-      for (const [x, y] of [[10, 30], [20, 35], [30, 30], [40, 55]]) got.entityIds[y * W + x] = 7;
+      got.entityIds[60 * W + 30] = 7;
       only(got, 'interiorDiff');
     });
-
-    it('largestRegion: a 13-pixel run of sky along the horizon', () => {
-      const got = scene();
-      paint(got, 5, HORIZON, 13, 1, 0);
-      only(got, 'largestRegion');
-    });
-
-    it('missing: an entity of 16 pixels in two small blocks, drawn as ground', () => {
+    it('missing: an entity of 6 pixels, drawn as ground', () => {
       const ref = scene();
-      paint(ref, 10, 52, 2, 4, 9);
-      paint(ref, 40, 52, 2, 4, 9);
+      paint(ref, 10, 100, 2, 3, 9);
       only(scene(), 'missing', ref);
     });
-
-    it('extra: an entity of 16 pixels the reference does not have, along the horizon', () => {
+    it('extra: an entity of 6 pixels along the horizon that the reference does not have', () => {
       const got = scene();
-      paint(got, 10, HORIZON, 4, 2, 11);
-      paint(got, 40, HORIZON, 4, 2, 11);
+      paint(got, 10, HORIZON, 3, 2, 11);
       only(got, 'extra');
     });
-
     it('depth: 0.5 % of matching pixels a metre too far', () => {
       const ref = scene();
       const got = copy(ref);
@@ -221,11 +203,108 @@ describe('compareCapture', () => {
       matching.filter((_, k) => k % 200 === 0).forEach((i) => { got.depth[i] = zOf(linearDepth(ref.depth[i], CAM.near, CAM.far) + 1); });
       only(got, 'depth');
     });
-
-    it('terrainHoles: one background pixel inside the ground', () => {
+    it('terrainLost: a crack from the sky down the edge between two terrains', () => {
       const got = scene();
-      got.entityIds[45 * W + 20] = 0;
-      only(got, 'terrainHoles');
+      paint(got, SPLIT, HORIZON, 1, 6, 0);
+      only(got, 'terrainLost');
+    });
+    it('terrainHoles: an enclosed crack the reference shares (writeReferences refuses such a reference; the rule still holds)', () => {
+      const ref = scene();
+      ref.entityIds[45 * W + 20] = 0;
+      only(copy(ref), 'terrainHoles', ref);
+    });
+  });
+
+  describe('the wrong captures of the review fail', () => {
+    it('a missing 12-pixel entity', () => {
+      const ref = scene();
+      paint(ref, 10, 100, 3, 4, 9);
+      const r = cmp(ref, scene());
+      expect(r.pass).toBe(false);
+      expect(r.missingEntities).toEqual([9]);
+    });
+    it('a missing 6-pixel entity fails, a missing 5-pixel entity passes', () => {
+      const six = scene();
+      paint(six, 10, 100, 2, 3, 9);
+      expect(cmp(six, scene()).missingEntities).toEqual([9]);
+      const five = copy(six);
+      five.entityIds[100 * W + 10] = 5;
+      const r = cmp(five, scene());
+      expect(r.missingEntities).toEqual([]);
+      expect(r.pass, r.why.join(' | ')).toBe(true);
+    });
+    it('a 3 by 4 block of wrong ids inside a surface', () => {
+      const got = scene();
+      paint(got, 30, 50, 3, 4, 7);
+      const r = cmp(scene(), got);
+      expect(r.pass).toBe(false);
+      expect(failed(r).some((s) => s.includes('interiorDiff'))).toBe(true);
+    });
+    it('one wrong interior pixel', () => {
+      const got = scene();
+      got.entityIds[80 * W + 40] = 6;
+      expect(cmp(scene(), got).pass).toBe(false);
+    });
+    it('an extra 12-pixel entity', () => {
+      const got = scene();
+      paint(got, 30, 100, 3, 4, 11);
+      const r = cmp(scene(), got);
+      expect(r.pass).toBe(false);
+      expect(r.extraEntities).toEqual([11]);
+    });
+    it('a 6-pixel crack reaching the sky between two terrain ids', () => {
+      const got = scene();
+      paint(got, SPLIT, HORIZON, 1, 6, 0);
+      const r = cmp(scene(), got);
+      expect(r.terrainHoles).toBe(0);
+      expect(r.terrainLost).toBe(4);
+      expect(r.pass).toBe(false);
+    });
+    it('the same crack beside a rock, enclosed but not by terrain alone', () => {
+      const got = scene();
+      paint(got, ROCK.x - 1, ROCK.y + 2, 1, 6, 0);
+      const r = cmp(scene(), got);
+      expect(r.holes).toBe(6);
+      expect(r.terrainHoles).toBe(0);
+      expect(r.terrainLost).toBe(6);
+      expect(r.pass).toBe(false);
+    });
+    it('an enclosed crack in the ground', () => {
+      const got = scene();
+      paint(got, 20, 40, 2, 3, 0);
+      const r = cmp(scene(), got);
+      expect([r.terrainHoles, r.terrainLost]).toEqual([6, 6]);
+      expect(r.pass).toBe(false);
+    });
+  });
+
+  describe('what correct rasterisers may differ on passes', () => {
+    it('a one-pixel shift of a 10 by 30 silhouette', () => {
+      const ref = scene();
+      paint(ref, 20, 40, 10, 30, 8);
+      const got = copy(ref);
+      paint(got, 20, 40, 1, 30, 5);
+      paint(got, 30, 40, 1, 30, 8);
+      const r = cmp(ref, got);
+      expect(r.idDiff).toBeCloseTo(60 / (W * H), 9);
+      expect(r.interiorDiff).toBe(0);
+      expect(r.largestRegion).toBe(30);
+      expect(r.pass, r.why.join(' | ')).toBe(true);
+      expect(r.why).toEqual(['note: largestRegion 30 pixels is above 12 (reported, not a condition)']);
+    });
+    it('a one-pixel difference along the terrain sky silhouette', () => {
+      const got = scene();
+      got.entityIds[HORIZON * W + 40] = 0;
+      const r = cmp(scene(), got);
+      expect(r.terrainLost).toBe(0);
+      expect(r.pass).toBe(true);
+    });
+    it('sky enclosed inside a placement, as in the reference', () => {
+      const ref = scene();
+      ref.entityIds[65 * W + 125] = 0;
+      const r = cmp(ref, copy(ref));
+      expect([r.holes, r.referenceHoles, r.terrainHoles]).toEqual([1, 1, 0]);
+      expect(r.pass).toBe(true);
     });
   });
 });

@@ -83,6 +83,24 @@ describe('writeReferences on the mini world', () => {
     expect(r.entries.slice(0, 2)).toEqual(first.entries);
   }, 60_000);
 
+  it('a second route run, one moving runtime again, writes byte-identical files', async () => {
+    const before = snapshot();
+    await writeReferences({ worldDir: dir, policy: LEVELS_V1, target: 'bc7', what: 'route', transitions: 100 });
+    const after = snapshot();
+    expect([...after.keys()]).toEqual([...before.keys()]);
+    for (const [name, bytes] of before) expect(after.get(name)!.equals(bytes), name).toBe(true);
+  }, 60_000);
+
+  it('a run that throws part-way leaves the previous references whole and no temporary folder', async () => {
+    const before = snapshot();
+    const outside: NamedView = { id: 'outside', pose: { ...views[1].pose, x: -500, z: -500 } };
+    await expect(writeReferences({ worldDir: dir, policy: LEVELS_V1, target: 'bc7', what: 'views', poses: [views[0], outside] })).rejects.toThrow(/outside: the pose/);
+    const after = snapshot();
+    expect([...after.keys()]).toEqual([...before.keys()]);
+    for (const [name, bytes] of before) expect(after.get(name)!.equals(bytes), name).toBe(true);
+    expect(readdirSync(join(dir, '.refs'))).toEqual([LEVELS_V1.id]);
+  }, 60_000);
+
   it('refuses a world whose catalog does not hash to the value world.json records', async () => {
     const bad = mkdtempSync(join(tmpdir(), 'pof-refs-bad-'));
     try {

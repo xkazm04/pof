@@ -12,16 +12,15 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS_V1, type LevelPolicy } from '@pof-std/engine-world';
 import { holes, terrainHoles } from '../src/compare.ts';
-import { openReferenceWorld, referenceRig, terrainEntitiesOf, withGround } from '../src/references.ts';
+import { openReferenceWorld, referenceRig, terrainEntitiesOf, withGround, worldDirFromEnv } from '../src/references.ts';
 import { CAMERA } from '../src/views.ts';
 
 const ENABLED = process.env.POF_TRIAL_WORLD === '1';
-const DIR = `${process.env.POOF_TRIAL_WORLD_DIR || 'C:/Users/kazda/kiro/poof-trial-world'}/trial-1km`;
 
 describe('the crack between detail and coarse terrain on trial-1km', () => {
   it('skirts close it: no terrain hole under LEVELS_V1, terrain holes without skirts', async (ctx) => {
     if (!ENABLED) ctx.skip('reads the cooked 1 km world: set POF_TRIAL_WORLD=1 to run it');
-    const w = await openReferenceWorld(DIR);
+    const w = await openReferenceWorld(worldDirFromEnv());
     const g = w.world.grid;
     const pose = await withGround(w, (ground) => {
       const cx = g.originX + 17 * g.cellSize + g.cellSize / 2;
@@ -33,6 +32,8 @@ describe('the crack between detail and coarse terrain on trial-1km', () => {
       const dz = tz - cz;
       return { x: cx, y: cy, z: cz, yaw: Math.atan2(dx, dz), pitch: Math.atan2(ground(tx, tz) - cy, Math.hypot(dx, dz)), fovY: CAMERA.fovY, near: CAMERA.near, far: CAMERA.far };
     });
+    expect(pose.x).toBe(48);
+    expect(pose.z).toBe(-208);
     const count = async (policy: LevelPolicy): Promise<{ all: number; terrain: number }> => {
       const rig = await referenceRig(w, policy, 'bc7');
       try {
@@ -45,8 +46,7 @@ describe('the crack between detail and coarse terrain on trial-1km', () => {
     };
     const skirts = await count(LEVELS_V1);
     const bare = await count({ ...LEVELS_V1, id: 'levels-v1-no-skirt', skirtMetres: 0 });
-    console.log(`crack pose ${JSON.stringify(pose)}: levels-v1 holes ${skirts.all}, terrain ${skirts.terrain}; no skirt holes ${bare.all}, terrain ${bare.terrain}`);
-    expect(skirts.terrain).toBe(0);
-    expect(bare.terrain).toBeGreaterThan(0);
+    // The numbers of the comment above, so a change in them shows here.
+    expect({ skirts, bare }).toEqual({ skirts: { all: 1, terrain: 0 }, bare: { all: 7, terrain: 6 } });
   }, 300_000);
 });

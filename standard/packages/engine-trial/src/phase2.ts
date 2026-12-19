@@ -6,35 +6,40 @@
  * and the policy id. `refs` writes the CPU references under `<world>/.refs/<policy id>/` (`references.ts`), copies the
  * index to `standard/trials/phase2/references-index.json`, and prints the index path, the seconds taken, the largest
  * resident and submitted triangle counts and the ledger peak. A run of `--what all` also records those headline
- * numbers in the committed copy under `run`; a partial run keeps the `run` already there. Both commands refuse a
+ * numbers in the committed copy under `run`; a partial run records only its own seconds and cold settle (see `runRecord`). Both commands refuse a
  * world whose catalog does not hash to `world.json`'s record, and print the catalog hash they used.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LEVELS_V1 } from '@pof-std/engine-world';
-import { openReferenceWorld, referencePoses, writeReferences, type ReferenceIndex, type ReferenceObservation } from './references.ts';
+import { openReferenceWorld, referencePoses, worldDirFromEnv, writeReferences, type ReferenceIndex, type ReferenceObservation } from './references.ts';
 import { CAMERA, REFERENCE_SIZE } from './views.ts';
 
 const USAGE = 'usage: cli.ts phase2 views [--world <dir>] | cli.ts phase2 refs [--what views|route|all] [--transitions N] [--world <dir>]';
 const OUT = fileURLToPath(new URL('../../../trials/phase2/', import.meta.url));
 
+/** A figure the run did not observe is the string "unmeasured", never 0. */
+export type Measured<T> = T | 'unmeasured';
+
 export interface RunRecord {
-  seconds: { views?: number; route?: number };
-  coldSettleTicks: number;
-  ledgerPeakBytes: number;
-  largestResident: { triangles: number; instances: number; at: string };
-  largestSubmitted: { triangles: number; instances: number; at: string };
+  seconds: { views: Measured<number>; route: Measured<number> };
+  /** Ticks of each run's first settle (spawn-eye for the views, route-000 for the route), each on a fresh runtime. */
+  coldSettleTicks: { views: Measured<number>; route: Measured<number> };
+  ledgerPeakBytes: Measured<number>;
+  /** The pose with the most resident triangles, and how many instances were resident there. */
+  largestResident: Measured<{ triangles: number; instancesAtThatPose: number; at: string }>;
+  largestInstances: Measured<{ instances: number; at: string }>;
+  largestSubmitted: Measured<{ triangles: number; instances: number; at: string }>;
 }
 
 interface Io { log(s: string): void; error(s: string): void }
 
-const defaultWorld = (): string => join(process.env.POOF_TRIAL_WORLD_DIR || 'C:/Users/kazda/kiro/poof-trial-world', 'trial-1km');
 const round = (n: number, d = 1): number => Math.round(n * 10 ** d) / 10 ** d;
 
 export async function runPhase2(argv: string[], io: Io): Promise<number> {
   const cmd = argv[0];
-  let world = defaultWorld();
+  let world = worldDirFromEnv();
   let what: 'views' | 'route' | 'all' = 'all';
   let transitions = 100;
   for (let i = 1; i < argv.length; i++) {
@@ -67,39 +72,63 @@ export async function runPhase2(argv: string[], io: Io): Promise<number> {
   }
 
   const runs: ('views' | 'route')[] = what === 'all' ? ['views', 'route'] : [what];
-  const seconds: RunRecord['seconds'] = {};
-  const seen: ReferenceObservation[] = [];
+  const seen: Record<'views' | 'route', ReferenceObservation[]> = { views: [], route: [] };
+  const secs: Partial<Record<'views' | 'route', number>> = {};
   let index: ReferenceIndex | undefined;
   for (const r of runs) {
     const t0 = performance.now();
     index = await writeReferences({
       worldDir: world, policy: LEVELS_V1, target: 'bc7', what: r, transitions,
       observe: (o) => {
-        seen.push(o);
+        seen[r].push(o);
         const problems = o.problems.map((p) => `${p.text} (${p.ticks} ticks)`).join('; ');
         io.log(`${o.id}: ${o.ticks} ticks, settle ${round(o.settleMs / 1000, 2)} s, capture ${round(o.captureMs / 1000, 2)} s, resident ${o.resident.instances}/${o.resident.triangles}, submitted ${o.submitted.instances}/${o.submitted.triangles}${problems ? `, problems: ${problems}` : ''}`);
       },
     });
-    seconds[r] = round((performance.now() - t0) / 1000);
-    io.log(`${r}: ${seconds[r]} s`);
+    secs[r] = round((performance.now() - t0) / 1000);
+    io.log(`${r}: ${secs[r]} s`);
   }
-  const largest = (k: 'resident' | 'submitted') => seen.reduce((a, o) => (o[k].triangles > a.triangles ? { triangles: o[k].triangles, instances: o[k].instances, at: o.id } : a), { triangles: 0, instances: 0, at: '' });
-  const run: RunRecord = {
-    seconds, coldSettleTicks: seen[0]?.ticks ?? 0, ledgerPeakBytes: Math.max(0, ...seen.map((o) => o.ledgerPeak)),
-    largestResident: largest('resident'), largestSubmitted: largest('submitted'),
-  };
-  const indexPath = join(world, '.refs', LEVELS_V1.id, 'index.json');
   const copy = join(OUT, 'references-index.json');
-  const previous = existsSync(copy) ? (JSON.parse(readFileSync(copy, 'utf8')) as { run?: RunRecord }).run : undefined;
-  const keep = what === 'all' ? run : previous;
-  writeFileSync(copy, `${JSON.stringify({ ...index, ...(keep === undefined ? {} : { run: keep }) }, null, 2)}\n`);
-  io.log(`index ${indexPath}`);
-  io.log(`copied to ${copy}${what === 'all' ? ' with the run numbers' : ' (a partial run: the recorded run numbers are kept)'}`);
-  io.log(`seconds ${JSON.stringify(seconds)}; cold settle ${run.coldSettleTicks} ticks; ledger peak ${run.ledgerPeakBytes} bytes (${round(run.ledgerPeakBytes / 1048576)} MiB)`);
-  io.log(`largest resident ${run.largestResident.triangles} triangles, ${run.largestResident.instances} instances (${run.largestResident.at}); largest submitted ${run.largestSubmitted.triangles} triangles, ${run.largestSubmitted.instances} instances (${run.largestSubmitted.at})`);
-  const last = seen[seen.length - 1];
-  if (last) io.log(`ledger counters ${JSON.stringify(last.counters)}`);
+  const old = existsSync(copy) ? (JSON.parse(readFileSync(copy, 'utf8')) as { run?: Partial<RunRecord> }).run : undefined;
+  const run = runRecord(what, seen, secs, old);
+  writeFileSync(copy, `${JSON.stringify({ ...index, run }, null, 2)}\n`);
+  io.log(`index ${join(world, '.refs', LEVELS_V1.id, 'index.json')}`);
+  io.log(`copied to ${copy}${what === 'all' ? ' with the run numbers' : ' (a partial run: only its own seconds and cold settle are new; the rest is kept or "unmeasured")'}`);
+  io.log(`seconds ${JSON.stringify(run.seconds)}; cold settle ticks ${JSON.stringify(run.coldSettleTicks)}; ledger peak ${JSON.stringify(run.ledgerPeakBytes)} bytes`);
+  io.log(`largest resident ${JSON.stringify(run.largestResident)}; largest instances ${JSON.stringify(run.largestInstances)}; largest submitted ${JSON.stringify(run.largestSubmitted)}`);
+  for (const r of runs) {
+    const last = seen[r][seen[r].length - 1];
+    if (last) io.log(`${r} ledger peak ${last.ledgerPeak} bytes (${round(last.ledgerPeak / 1048576)} MiB), counters ${JSON.stringify(last.counters)}`);
+  }
   return 0;
+}
+
+/**
+ * The headline numbers. An `all` run measures every figure. A partial run measures only its own seconds and cold
+ * settle; every other figure is kept from the recorded run when it is there in this shape, else `"unmeasured"`.
+ */
+function runRecord(what: 'views' | 'route' | 'all', seen: Record<'views' | 'route', ReferenceObservation[]>, secs: Partial<Record<'views' | 'route', number>>, old: Partial<RunRecord> | undefined): RunRecord {
+  const kept = <T>(v: T | undefined, ok: (x: T) => boolean): T | 'unmeasured' => (v !== undefined && (v === 'unmeasured' || ok(v)) ? v : 'unmeasured');
+  const isObj = (x: unknown): boolean => typeof x === 'object' && x !== null;
+  const per = (k: 'views' | 'route', mine: number | undefined, prev: Measured<number> | undefined): Measured<number> =>
+    mine !== undefined ? mine : kept(prev, (x) => typeof x === 'number');
+  const all = [...seen.views, ...seen.route];
+  const full = what === 'all';
+  const top = <K extends 'resident' | 'submitted'>(k: K) => all.reduce<ReferenceObservation | undefined>((a, o) => (a === undefined || o[k].triangles > a[k].triangles ? o : a), undefined);
+  const res = top('resident');
+  const sub = top('submitted');
+  const inst = all.reduce<ReferenceObservation | undefined>((a, o) => (a === undefined || o.resident.instances > a.resident.instances ? o : a), undefined);
+  return {
+    seconds: { views: per('views', secs.views, old?.seconds?.views), route: per('route', secs.route, old?.seconds?.route) },
+    coldSettleTicks: {
+      views: per('views', seen.views[0]?.ticks, isObj(old?.coldSettleTicks) ? old?.coldSettleTicks?.views : undefined),
+      route: per('route', seen.route[0]?.ticks, isObj(old?.coldSettleTicks) ? old?.coldSettleTicks?.route : undefined),
+    },
+    ledgerPeakBytes: full && all.length > 0 ? Math.max(...all.map((o) => o.ledgerPeak)) : kept(old?.ledgerPeakBytes, (x) => typeof x === 'number'),
+    largestResident: full && res ? { triangles: res.resident.triangles, instancesAtThatPose: res.resident.instances, at: res.id } : kept(old?.largestResident, (x) => typeof x === 'object' && 'instancesAtThatPose' in x),
+    largestInstances: full && inst ? { instances: inst.resident.instances, at: inst.id } : kept(old?.largestInstances, isObj),
+    largestSubmitted: full && sub ? { triangles: sub.submitted.triangles, instances: sub.submitted.instances, at: sub.id } : kept(old?.largestSubmitted, isObj),
+  };
 }
 
 function bad(io: Io, why: string): number {

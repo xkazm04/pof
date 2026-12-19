@@ -14,12 +14,13 @@
  *
  * Files (ruling 5), an interface the browser harness reads through its reference service:
  * `<worldDir>/.refs/<policy id>/<id>.bin` holds the capture's entity ids (u32 little-endian, row 0 first) followed by
- * its depth (f32 little-endian), and `index.json` the `ReferenceIndex`. A file is written under a temporary name
- * and renamed, and the same command on the same world writes the same bytes. `drawHash` is the sha256 of the frame's
+ * its depth (f32 little-endian), and `index.json` the `ReferenceIndex`. A run is written into a sibling temporary
+ * folder renamed into place at the end, so a run that fails leaves the previous references whole, and the same command
+ * on the same world writes the same bytes. `drawHash` is the sha256 of the frame's
  * draw list as (entity id u32, LOD u32) little-endian pairs in list order; handles are not part of it.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseCatalog, parseCatalogShard, parseWorld, type Catalog, type CatalogShard, type World } from '@pof-std/contracts';
@@ -345,12 +346,6 @@ export function terrainEntitiesOf(trace: RuntimeTrace): number[] {
   return [...new Set(trace.instances.filter((i) => i.kind === 'terrain').map((i) => i.entity))].sort((a, b) => a - b);
 }
 
-function writeAtomic(path: string, bytes: Uint8Array | string): void {
-  const tmp = `${path}.tmp-${process.pid}`;
-  writeFileSync(tmp, bytes);
-  renameSync(tmp, path);
-}
-
 /** Views first in their order, then everything else by id (`route-000` ..). */
 function entryOrder(a: ReferenceEntry, b: ReferenceEntry): number {
   const ia = VIEW_IDS.indexOf(a.id);
@@ -366,10 +361,20 @@ export async function referencePoses(w: ReferenceWorld, what: 'views' | 'route',
   return poses.slice(0, transitions + 1).map((p) => ({ id: `route-${String(p.transition).padStart(3, '0')}`, pose: p.pose }));
 }
 
+/** The cooked trial world's folder: `${POOF_TRIAL_WORLD_DIR ?? 'C:/Users/kazda/kiro/poof-trial-world'}/trial-1km`. */
+export function worldDirFromEnv(): string {
+  return join(process.env.POOF_TRIAL_WORLD_DIR || 'C:/Users/kazda/kiro/poof-trial-world', 'trial-1km');
+}
+
 /**
  * Writes the references of `what` under `<worldDir>/.refs/<policy id>/` and merges them into its `index.json`
  * (entries of the other kind are kept when the index is for the same catalog, policy and size). `route` walks the
  * poses in order with one runtime; `views` uses one runtime and teleports between views. Resolves the index written.
+ *
+ * A run never leaves new files beside an old index: it writes into a sibling folder `<policy id>.tmp-<pid>` (the kept
+ * entries' files copied in, the new ones written, then the index), and only when every pose has passed renames the
+ * old folder aside, renames the new one into place and removes the old. A run that throws removes its temporary
+ * folder and leaves the previous references as they were.
  */
 export async function writeReferences(o: {
   worldDir: string; policy: LevelPolicy; target: TextureTarget; what: 'views' | 'route'; transitions?: number; observe?: (x: ReferenceObservation) => void;
@@ -378,44 +383,62 @@ export async function writeReferences(o: {
 }): Promise<ReferenceIndex> {
   const w = await openReferenceWorld(o.worldDir);
   const poses = o.poses ?? (await referencePoses(w, o.what, o.transitions ?? 100));
-  const out = join(o.worldDir, '.refs', o.policy.id);
-  mkdirSync(out, { recursive: true });
-  const rig = await referenceRig(w, o.policy, o.target);
-  const fresh: ReferenceEntry[] = [];
+  const refs = join(o.worldDir, '.refs');
+  const out = join(refs, o.policy.id);
+  const tmp = join(refs, `${o.policy.id}.tmp-${process.pid}`);
+  const aside = join(refs, `${o.policy.id}.old-${process.pid}`);
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
   try {
-    for (const v of poses) {
-      const shot = await rig.shoot(v.id, v.pose);
-      const terrainEntities = terrainEntitiesOf(shot.trace);
-      const cracks = terrainHoleComponents(shot.capture, new Set(terrainEntities));
-      if (cracks.length > 0) {
-        const n = cracks.reduce((a, k) => a + k.pixels, 0);
-        throw new Error(`${v.id}: the reference capture has ${n} terrain-hole pixels (enclosed background bordered only by terrain), one at (${cracks[0].x}, ${cracks[0].y})`);
+    const rig = await referenceRig(w, o.policy, o.target);
+    const fresh: ReferenceEntry[] = [];
+    try {
+      for (const v of poses) {
+        const shot = await rig.shoot(v.id, v.pose);
+        const terrainEntities = terrainEntitiesOf(shot.trace);
+        const cracks = terrainHoleComponents(shot.capture, new Set(terrainEntities));
+        if (cracks.length > 0) {
+          const n = cracks.reduce((a, k) => a + k.pixels, 0);
+          throw new Error(`${v.id}: the reference capture has ${n} terrain-hole pixels (enclosed background bordered only by terrain), one at (${cracks[0].x}, ${cracks[0].y})`);
+        }
+        const bytes = encodeReference(shot.capture);
+        const file = `${v.id}.bin`;
+        writeFileSync(join(tmp, file), bytes);
+        fresh.push({
+          id: v.id, file, sha256: sha256(bytes), pose: v.pose, cameraCell: { ...shot.trace.cameraCell }, submitted: shot.observation.submitted,
+          resident: shot.observation.resident, drawHash: drawHash(shot.frame, shot.trace), holes: holes(shot.capture), terrainEntities,
+        });
+        o.observe?.(shot.observation);
       }
-      const bytes = encodeReference(shot.capture);
-      const file = `${v.id}.bin`;
-      writeAtomic(join(out, file), bytes);
-      fresh.push({
-        id: v.id, file, sha256: sha256(bytes), pose: v.pose, cameraCell: { ...shot.trace.cameraCell }, submitted: shot.observation.submitted,
-        resident: shot.observation.resident, drawHash: drawHash(shot.frame, shot.trace), holes: holes(shot.capture), terrainEntities,
-      });
-      o.observe?.(shot.observation);
+    } finally {
+      await rig.close();
     }
-  } finally {
-    await rig.close();
-  }
-  const indexPath = join(out, 'index.json');
-  let kept: ReferenceEntry[] = [];
-  if (existsSync(indexPath)) {
-    const old = JSON.parse(await readFile(indexPath, 'utf8')) as ReferenceIndex;
-    if (old.catalogSha256 === w.catalogSha256 && old.policy === o.policy.id && old.size?.width === REFERENCE_SIZE.width && old.size?.height === REFERENCE_SIZE.height) {
-      const ids = new Set(fresh.map((e) => e.id));
-      kept = old.entries.filter((e) => !ids.has(e.id) && !(o.what === 'route' && e.id.startsWith('route-')));
+    const indexPath = join(out, 'index.json');
+    let kept: ReferenceEntry[] = [];
+    if (existsSync(indexPath)) {
+      const old = JSON.parse(await readFile(indexPath, 'utf8')) as ReferenceIndex;
+      if (old.catalogSha256 === w.catalogSha256 && old.policy === o.policy.id && old.size?.width === REFERENCE_SIZE.width && old.size?.height === REFERENCE_SIZE.height) {
+        const ids = new Set(fresh.map((e) => e.id));
+        kept = old.entries.filter((e) => !ids.has(e.id) && !(o.what === 'route' && e.id.startsWith('route-')));
+        for (const e of kept) {
+          const bytes = new Uint8Array(await readFile(join(out, e.file)));
+          if (sha256(bytes) !== e.sha256) throw new Error(`the kept reference ${e.file} no longer hashes to its index entry; run --what all`);
+          copyFileSync(join(out, e.file), join(tmp, e.file));
+        }
+      }
     }
+    const index: ReferenceIndex = {
+      catalogSha256: w.catalogSha256, policy: o.policy.id, size: { width: REFERENCE_SIZE.width, height: REFERENCE_SIZE.height },
+      entries: [...kept, ...fresh].sort(entryOrder),
+    };
+    writeFileSync(join(tmp, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
+    rmSync(aside, { recursive: true, force: true });
+    if (existsSync(out)) renameSync(out, aside);
+    renameSync(tmp, out);
+    rmSync(aside, { recursive: true, force: true });
+    return index;
+  } catch (e) {
+    rmSync(tmp, { recursive: true, force: true });
+    throw e;
   }
-  const index: ReferenceIndex = {
-    catalogSha256: w.catalogSha256, policy: o.policy.id, size: { width: REFERENCE_SIZE.width, height: REFERENCE_SIZE.height },
-    entries: [...kept, ...fresh].sort(entryOrder),
-  };
-  writeAtomic(indexPath, `${JSON.stringify(index, null, 2)}\n`);
-  return index;
 }
