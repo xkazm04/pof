@@ -1,7 +1,7 @@
-import type { MeshResource } from '@pof-std/contracts';
+import { MeshResourceSchema, type MeshResource } from '@pof-std/contracts';
 import { decodePms1, PMS1_FLAGS, pms1Stride, type DecodedMesh } from '@pof-std/engine-world';
 import { describe, expect, it } from 'vitest';
-import { createGateLog, encodePms1, PMS1_CODEC_VERSION, prepareMesh, type PreparedMesh } from '../src/index.ts';
+import { createGateLog, encodePms1, PMS1_CODEC_VERSION, prepareMesh, type MeshRecipe, type PreparedMesh, type SourceMesh } from '../src/index.ts';
 
 /** A deterministic mesh of `n` vertices (n >= 3): scattered positions, one triangle per three vertices plus a closing one. */
 function sample(n: number, opts: { uvs?: [number, number]; colors?: boolean; tangents?: boolean } = {}): PreparedMesh {
@@ -136,13 +136,23 @@ describe('encodePms1', () => {
     expect(descriptor.slots).toEqual(['wall', 'roof']);
     expect(descriptor.slots.length).toBe(h.slotCount);
     expect(descriptor.lods.map((l) => l.indexCount)).toEqual(h.lods.map((l) => l.indexCount));
-    expect(descriptor.lods.map((l) => Math.fround(l.errorMetres))).toEqual(h.lods.map((l) => l.errorMetres));
+    expect(descriptor.lods.map((l) => l.errorMetres)).toEqual(h.lods.map((l) => l.errorMetres));
+    const parsed = MeshResourceSchema.safeParse({ ...descriptor, sha256: 'ab'.repeat(32), bytes: bytes.length });
+    expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
     expect(descriptor.min).toEqual(m!.min);
     expect(descriptor.max).toEqual(m!.max);
     expect(descriptor.min).toEqual([0, 0, 0]);
     expect(descriptor.max).toEqual([1, 1, 1]);
     expect(bytes.length % 4).toBe(0);
     expect(Object.keys(descriptor).sort()).toEqual(['attributes', 'codec', 'codecVersion', 'indexWidth', 'kind', 'lods', 'max', 'min', 'slots', 'vertexCount', 'vertexStride']);
+  });
+
+  it('writes the float32 errorMetres the blob stores into the descriptor', async () => {
+    const m = sample(9);
+    m.lods[0].errorMetres = 0.05;
+    const { d, descriptor } = await decoded(m);
+    expect(descriptor.lods[0].errorMetres).toBe(d.header.lods[0].errorMetres);
+    expect(descriptor.lods[0].errorMetres).toBe(Math.fround(0.05));
   });
 
   it('lists only the attributes present', async () => {
@@ -156,5 +166,81 @@ describe('encodePms1', () => {
     const a = await encodePms1(m);
     const b = await encodePms1(m);
     expect(Buffer.from(a.bytes).equals(Buffer.from(b.bytes))).toBe(true);
+  });
+});
+
+describe('the cook end to end: prepareMesh, encodePms1, decodePms1', () => {
+  /** A w x h vertex grid of 1 m cells in the XZ plane, facing +Y, every vertex referenced. */
+  function gridSource(w: number, h: number, extra: { uv?: (x: number, z: number) => [number, number]; color?: number[] } = {}): SourceMesh {
+    const n = w * h;
+    const positions = new Float32Array(n * 3);
+    const normals = new Float32Array(n * 3);
+    const uvs = extra.uv ? new Float32Array(n * 2) : undefined;
+    const colors = extra.color ? new Float32Array(n * 4) : undefined;
+    for (let z = 0; z < h; z++)
+      for (let x = 0; x < w; x++) {
+        const v = z * w + x;
+        positions.set([x, 0, z], v * 3);
+        normals.set([0, 1, 0], v * 3);
+        if (uvs) uvs.set(extra.uv!(x, z), v * 2);
+        if (colors) colors.set(extra.color!, v * 4);
+      }
+    const indices: number[] = [];
+    for (let z = 0; z + 1 < h; z++)
+      for (let x = 0; x + 1 < w; x++) {
+        const a = z * w + x, b = a + 1, c = a + w, d = c + 1;
+        indices.push(a, c, d, a, d, b);
+      }
+    const p: SourceMesh['primitives'][number] = { slot: 'ground', positions, normals, indices: new Uint32Array(indices) };
+    if (uvs) p.uvs = uvs;
+    if (colors) p.colors = colors;
+    return { name: 'grid', primitives: [p] };
+  }
+
+  async function cook(src: SourceMesh, recipe: Partial<MeshRecipe> = {}) {
+    const log = createGateLog();
+    const m = await prepareMesh(src, { lodErrorsMetres: [0], maxEdgeMetres: 500, wantTangents: false, keepColor: true, ...recipe }, log);
+    expect(log.all()).toEqual([]);
+    const { d } = await decoded(m!);
+    const { positionOffset: po, positionScale: ps, vertexStride: stride } = d.header;
+    const dv = dvOf(d);
+    const grid = (v: number): [number, number] => [0, 2].map((a) => Math.round(po[a] + (dv.getUint16(v * stride + a * 2, true) / 65535) * ps[a])) as [number, number];
+    return { d, dv, stride, grid };
+  }
+
+  it('keeps UVs outside 0..1 (wrapping) within 4 / 65535', async () => {
+    const W = 21, H = 11;
+    const uv = (x: number, z: number): [number, number] => [-1.5 + (4 * x) / (W - 1), 2.5 - (4 * z) / (H - 1)];
+    const { d, dv, stride, grid } = await cook(gridSource(W, H, { uv }));
+    expect(d.header.flags & PMS1_FLAGS.uv0).toBe(PMS1_FLAGS.uv0);
+    const { uvOffset, uvScale } = d.header;
+    let outside = 0;
+    for (let v = 0; v < d.header.vertexCount; v++) {
+      const want = uv(...grid(v));
+      for (let a = 0; a < 2; a++) {
+        const got = uvOffset[a] + (dv.getUint16(v * stride + 12 + a * 2, true) / 65535) * uvScale[a];
+        expect(Math.abs(got - want[a])).toBeLessThanOrEqual(4 / 65535);
+        if (got < 0 || got > 1) outside++;
+      }
+    }
+    expect(outside).toBeGreaterThan(100);
+  });
+
+  it('keeps a vertex colour (255, 128, 0, 255) exactly', async () => {
+    const { d, stride } = await cook(gridSource(5, 5, { color: [1, 128 / 255, 0, 1] }));
+    expect(d.header.flags & PMS1_FLAGS.color0).toBe(PMS1_FLAGS.color0);
+    for (let v = 0; v < d.header.vertexCount; v++) expect([...d.vertices.subarray(v * stride + stride - 4, v * stride + stride)]).toEqual([255, 128, 0, 255]);
+  });
+
+  it('uses 32-bit indices for 70,000 vertices and 16-bit for 65,535', async () => {
+    const big = await cook(gridSource(280, 250));
+    expect(big.d.header.vertexCount).toBe(70_000);
+    expect(big.d.header.flags & PMS1_FLAGS.index32).toBe(PMS1_FLAGS.index32);
+    expect(big.d.indices[0]).toBeInstanceOf(Uint32Array);
+    expect(new Set(big.d.indices[0]).size).toBe(70_000);
+    const edge = await cook(gridSource(255, 257));
+    expect(edge.d.header.vertexCount).toBe(65_535);
+    expect(edge.d.header.flags & PMS1_FLAGS.index32).toBe(0);
+    expect(edge.d.indices[0]).toBeInstanceOf(Uint16Array);
   });
 });

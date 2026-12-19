@@ -136,7 +136,8 @@ export async function encodePms1(m: PreparedMesh): Promise<{ bytes: Uint8Array; 
     attributes,
     indexWidth: width === 4 ? 32 : 16,
     slots: [...m.slots],
-    lods: m.lods.map((l) => ({ indexCount: l.indices.length, errorMetres: l.errorMetres })),
+    // the float32 the blob stores, so the descriptor and the decoded header agree exactly
+    lods: m.lods.map((l) => ({ indexCount: l.indices.length, errorMetres: Math.fround(l.errorMetres) })),
     min: [...m.min],
     max: [...m.max],
   };

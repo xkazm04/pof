@@ -36,6 +36,14 @@ describe('readGlb', () => {
     expect(meshes![0].primitives[0].slot).toBe('Thatch');
   });
 
+  it('treats an empty or whitespace-only material name as no name (slot default)', () => {
+    for (const slot of ['', '   ']) {
+      const { meshes, log } = read(buildGlb([mesh('M', tri({ slot }))]));
+      expect(log.refused()).toBe(false);
+      expect(meshes![0].primitives[0].slot).toBe('default');
+    }
+  });
+
   it('returns a Uint32Array for u8 and u16 indices', () => {
     for (const indexType of ['u8', 'u16', 'u32'] as const) {
       const { meshes } = read(buildGlb([mesh('M')], { indexType }));

@@ -287,7 +287,7 @@ export function readGlb(bytes: Uint8Array, log: GateLog, subject: string): Sourc
         positions[i * 3 + 2] = world[2] * x + world[6] * y + world[10] * z + world[14];
       }
       const slotName = Number.isInteger(prim.material) ? json.materials?.[prim.material]?.name : undefined;
-      const sp: SourcePrimitive = { slot: typeof slotName === 'string' && slotName !== '' ? slotName : 'default', positions, indices: new Uint32Array(0) };
+      const sp: SourcePrimitive = { slot: typeof slotName === 'string' && slotName.trim() !== '' ? slotName : 'default', positions, indices: new Uint32Array(0) };
 
       let bad = false;
       if (attrs.NORMAL !== undefined) {
