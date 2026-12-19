@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { describe, expect, it } from 'vitest';
+import { buildProbeScene, encodeResources } from '@pof-std/engine-render3d';
 import { SWIFTSHADER_ARGS, runMatrix } from '../src/matrix.ts';
 import { startTrialServer } from '../src/server.ts';
 import { expectAllChecks } from './checks.ts';
@@ -69,6 +70,9 @@ describe('engine-exec-wgpu (installed Chrome, real GPU)', () => {
     expect('libraryGpu' in b).toBe(false); // no library total to report
     expect('textureVariantGpu' in b).toBe(false); // a real sampler per material: no wrap copies
     expect(b.presentTargetsGpu).toBe(256 * 256 * 4);
+    // The probe batch crossed into WebAssembly memory once, as encoded; on WebGPU nothing more was copied inside it (the
+    // quad's 96 vertex bytes and 12 index bytes are whole words, written straight from that copy).
+    expect(r.cells[0].stats).toMatchObject({ lastBatchCopyBytes: encodeResources(buildProbeScene().resources).byteLength, lastBatchStagedBytes: 0 });
     expectAllChecks(r.cells[0]);
   }, 180_000);
 
@@ -207,5 +211,89 @@ describe('engine-exec-wgpu writes exactly what it is given', () => {
     if (!BUILT) skip(NOT_BUILT);
     if (!ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
     expectExact(await runDirect('chrome-gpu', 'webgpu'));
+  }, 180_000);
+});
+
+/**
+ * A locked list may repeat a handle, so a frame's instances are bounded only by the list's length. A frame whose
+ * instance buffer would exceed the limit is refused (render: drawn false with lastRenderError; capture rejects), and the
+ * next ordinary frame draws: the executor is not broken for good. The limit is lowered to 100 instances through the
+ * adapter's test-only `maxInstanceBytes`, so the page needs no multi-million-entry list.
+ */
+const LIMIT_IN_PAGE = `async ({ api, base, kernel }) => {
+  const wg = await import('/@fs/' + base + 'engine-exec-wgpu/src/index.ts');
+  const r3 = await import('/@fs/' + base + 'engine-render3d/src/index.ts');
+  const canvas = document.createElement('canvas');
+  canvas.width = 32;
+  canvas.height = 32;
+  document.body.appendChild(canvas);
+  const exec = wg.createWgpuExecutor({ glueUrl: kernel + 'poof_kernel.js', wasmUrl: kernel + 'poof_kernel_bg.wasm', maxInstanceBytes: 72 * 100 });
+  const init = await exec.init({ canvas, api, width: 32, height: 32 });
+  if (!init.ok) return { init: init.reason + ': ' + init.detail };
+  await exec.applyResources({ seq: 1, commands: [
+    r3.pms1Mesh(1, [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], [{ indices: [0, 1, 2, 0, 2, 3] }]),
+    r3.flatMaterial(1, [200, 100, 50, 255]),
+  ] });
+  const world = r3.emptyBatch(1);
+  world.create = {
+    handles: Uint32Array.of(1), entityIds: Uint32Array.of(7), meshes: Uint32Array.of(1), materials: Uint32Array.of(1), parts: Uint32Array.of(0),
+    boundsRadii: Float32Array.of(1), transforms: Float32Array.of(2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, -5, 1),
+  };
+  exec.applyWorld(world);
+  const frame = (n, number) => ({
+    frame: number, tick: 1, alpha: 0, view: r3.identity(), projection: r3.ortho(-2, 2, -2, 2, 1, 11), viewport: { width: 32, height: 32 }, resetHistory: false,
+    draw: { handles: new Uint32Array(n).fill(1), lods: new Uint8Array(n) },
+  });
+  const over = exec.render(frame(101, 10)).drawn;
+  const overError = exec.stats().lastRenderError;
+  let captureError = '';
+  try { await exec.capture(frame(101, 11)); } catch (e) { captureError = String(e && e.message ? e.message : e); }
+  const fits = exec.render(frame(100, 12)).drawn;
+  const afterError = exec.stats().lastRenderError ?? null;
+  const c = await exec.capture(frame(100, 13));
+  const s = exec.stats();
+  exec.destroy();
+  return { init: 'ok', over, overError, captureError, fits, afterError, instances: s.instances, centreId: c.entityIds[16 * 32 + 16] };
+}`;
+
+async function runLimit(browserId: 'chromium-swiftshader' | 'chrome-gpu', api: 'webgl2' | 'webgpu'): Promise<Record<string, unknown>> {
+  const packages = fileURLToPath(new URL('../../', import.meta.url)).replace(/\\/g, '/');
+  const server = await startTrialServer();
+  const browser = browserId === 'chrome-gpu'
+    ? await chromium.launch({ channel: 'chrome', headless: false, args: ['--use-angle=default', '--ignore-gpu-blocklist', '--enable-gpu'] })
+    : await chromium.launch({ headless: true, args: SWIFTSHADER_ARGS });
+  try {
+    const page = await browser.newPage();
+    await page.goto(`${server.url}kernel/size.json`);
+    return (await page.evaluate(`(${LIMIT_IN_PAGE})(${JSON.stringify({ api, base: packages, kernel: `${server.url}kernel/` })})`)) as Record<string, unknown>;
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+}
+
+function expectLimit(r: Record<string, unknown>): void {
+  expect(r).toEqual({
+    init: 'ok',
+    over: false,
+    overError: { frame: 10, message: 'the frame\'s 101 instances need 7272 bytes, over the instance buffer limit of 7200 bytes' },
+    captureError: 'capture failed: the frame\'s 101 instances need 7272 bytes, over the instance buffer limit of 7200 bytes',
+    fits: true,
+    afterError: null,
+    instances: 100,
+    centreId: 7,
+  });
+}
+
+describe('engine-exec-wgpu refuses a frame over the instance buffer limit and draws the next one', () => {
+  it('on WebGL2 in headless Chromium', async ({ skip }) => {
+    if (!BUILT) skip(NOT_BUILT);
+    expectLimit(await runLimit('chromium-swiftshader', 'webgl2'));
+  }, 120_000);
+
+  it('on WebGPU in installed Chrome', async ({ skip }) => {
+    if (!BUILT) skip(NOT_BUILT);
+    if (!ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
+    expectLimit(await runLimit('chrome-gpu', 'webgpu'));
   }, 180_000);
 });

@@ -100,6 +100,10 @@ export interface ExecutorStats {
   resourceBytes: ResourceBytes;
   appliedRevision: number;
   appliedResourceSeq: number;
+  /** Bytes of the last resource batch that crossed into a separate memory (a WebAssembly kernel's linear memory): the encoded batch. Omitted by an executor with no such boundary. */
+  lastBatchCopyBytes?: number;
+  /** Further bytes the last resource batch's uploads copied inside that memory on their way to the GPU, as far as the executor can count them (a lower bound where a library hides its staging). Omitted when there is no such memory. */
+  lastBatchStagedBytes?: number;
   /** Why the last `render` answered `drawn: false`, or an asynchronous GPU error, with the frame number it belongs to; omitted when the last render drew cleanly. */
   lastRenderError?: { frame: number; message: string };
 }

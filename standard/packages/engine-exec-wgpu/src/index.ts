@@ -51,7 +51,7 @@ interface KernelGlue {
   default(o: { module_or_path: string }): Promise<{ memory: WebAssembly.Memory }>;
   /** Absent in a kernel built before the boundary handshake existed. */
   boundary?: () => string;
-  Kernel: { create(canvas: unknown, api: string, width: number, height: number, capacity: number): Promise<KernelHandle> };
+  Kernel: { create(canvas: unknown, api: string, width: number, height: number, capacity: number, maxInstanceBytes: number): Promise<KernelHandle> };
 }
 
 export interface WgpuExecutorOptions {
@@ -59,6 +59,11 @@ export interface WgpuExecutorOptions {
   glueUrl: string;
   /** URL of `pkg/poof_kernel_bg.wasm`. */
   wasmUrl: string;
+  /**
+   * Test-only: an instance buffer limit in bytes below the device's `maxBufferSize`, so a test reaches the limit with a
+   * small frame. Omitted, the device's limit applies.
+   */
+  maxInstanceBytes?: number;
 }
 
 const REFUSALS: readonly string[] = ['malformed', 'revision-gap', 'duplicate-handle', 'stale-handle', 'capacity'];
@@ -108,10 +113,19 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
     return kernel;
   };
 
+  /**
+   * The kernel's stats JSON as ExecutorStats. The adapter adds `wasmMemory` (the instance's memory, a high-water mark)
+   * and fills `lastBatchCopyBytes` and `lastBatchStagedBytes` from the kernel's counts of the last batch that reached it.
+   */
   const stats = (k: KernelHandle): ExecutorStats => {
-    const s = JSON.parse(k.stats()) as ExecutorStats;
+    const raw = JSON.parse(k.stats()) as ExecutorStats & { lastBatchCopyBytes?: unknown; lastBatchStagedBytes?: unknown };
+    const { lastBatchCopyBytes: copied, lastBatchStagedBytes: staged, ...s } = raw;
     if (memory) s.resourceBytes.wasmMemory = memory.buffer.byteLength;
-    return s;
+    return {
+      ...s,
+      ...(typeof copied === 'number' ? { lastBatchCopyBytes: copied } : {}),
+      ...(typeof staged === 'number' ? { lastBatchStagedBytes: staged } : {}),
+    };
   };
 
   /** Records an accepted batch's creates and releases in the held sets, in command order. */
@@ -143,6 +157,9 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       const [reason, detail] = split(message(e), ': ');
       return { ok: false, reason: 'failed', detail: reason === 'failed' ? detail : message(e) };
     }
+    // destroy (and perhaps init) ran while the kernel worked: this batch belongs to a life that is over, so it must not
+    // reach the new life's ledger and held ids.
+    if (kernel !== k) return { ok: false, reason: 'failed', detail: 'the executor was destroyed while the batch was being created' };
     ledger.commit(b);
     remember(b);
     return { ok: true, seq };
@@ -166,12 +183,26 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       if (mismatch !== undefined) return { ok: false, reason: 'init-failed', detail: mismatch };
       let k: KernelHandle;
       try {
-        k = await glue.Kernel.create(i.canvas, i.api, i.width, i.height, i.capacity ?? DEFAULT_EXECUTOR_CAPACITY);
+        k = await glue.Kernel.create(i.canvas, i.api, i.width, i.height, i.capacity ?? DEFAULT_EXECUTOR_CAPACITY, o.maxInstanceBytes ?? 0);
       } catch (e) {
         const [reason, detail] = split(message(e), ': ');
         return reason === 'api-unavailable'
           ? { ok: false, reason: 'api-unavailable', detail }
           : { ok: false, reason: 'init-failed', detail: reason === 'init-failed' ? detail : message(e) };
+      }
+      // A kernel whose info lacks the boundary-2 fields is a stale build that passed the handshake: refuse it whole.
+      let got: ExecutorInfo;
+      try {
+        got = JSON.parse(k.info()) as ExecutorInfo;
+        if (!Array.isArray(got.textureTargets) || typeof got.maxTextureSize !== 'number' || !Array.isArray(got.features)) throw new Error('fields missing');
+      } catch (e) {
+        try {
+          k.release();
+          k.free();
+        } catch {
+          // Already unusable; nothing else holds it.
+        }
+        return { ok: false, reason: 'init-failed', detail: `the kernel's info lacks textureTargets, maxTextureSize or features (${message(e)}); rebuild with npm run trial:kernel` };
       }
       kernel = k;
       memory = mem;
@@ -181,7 +212,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       applying = false;
       ledger = createResourceLedger();
       held = emptyHeld();
-      info = JSON.parse(k.info()) as ExecutorInfo;
+      info = got;
       return { ok: true, info: { ...info, features: [...info.features], textureTargets: [...info.textureTargets] } };
     },
 

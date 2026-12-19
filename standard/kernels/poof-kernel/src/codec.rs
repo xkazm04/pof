@@ -8,8 +8,9 @@
 //! enumeration value. One batch therefore has exactly one encoding.
 //!
 //! The world and frame results are owned copies (they are small). A resource batch borrows its large arrays (vertex
-//! bytes, index bytes, texture levels) from the input, so the kernel uploads them straight from the bytes the adapter
-//! handed over and copies nothing more into WebAssembly memory.
+//! bytes, index bytes, texture levels) from the input, so the decoder copies none of them: the kernel uploads them from
+//! the bytes the adapter handed over. What wgpu copies inside WebAssembly memory on the way to the GPU (on WebGL2, a
+//! staging copy of every upload) is counted separately, as `lastBatchStagedBytes` (see `render.rs`).
 
 use std::fmt;
 

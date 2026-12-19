@@ -511,6 +511,30 @@ fn bump<K: std::hash::Hash + Eq>(counts: &mut HashMap<K, usize>, k: K) -> usize 
 /// Bytes per instance: model matrix (16 f32), entity id (u32), the material's base colour (4 u8).
 pub const INSTANCE_BYTES: usize = 72;
 
+/// The bytes `instances` need in the instance buffer, or why the frame is refused: a locked list may repeat a handle,
+/// so its length alone bounds the instances, and a buffer over `limit` (the device's `max_buffer_size`, or a lower
+/// test limit) would be invalid. Computed in u64, so it cannot wrap.
+pub fn instance_bytes(instances: usize, limit: u64) -> Result<u64, String> {
+    let bytes = (instances as u64).saturating_mul(INSTANCE_BYTES as u64);
+    if bytes > limit {
+        return Err(format!("the frame's {instances} instances need {bytes} bytes, over the instance buffer limit of {limit} bytes"));
+    }
+    Ok(bytes)
+}
+
+/// Instances a growing instance buffer holds for `n`: at least 64 and a power of two, but never more than `limit`
+/// bytes allow; then exactly `n` when `n` fits and the power of two does not. None when even `n` does not fit. Every
+/// step is checked, so it never wraps.
+pub fn instance_capacity(n: usize, limit: u64) -> Option<usize> {
+    let fits = |c: usize| (c as u64).checked_mul(INSTANCE_BYTES as u64).is_some_and(|b| b <= limit);
+    let doubled = n.max(1).checked_next_power_of_two().map(|c| c.max(64));
+    match doubled {
+        Some(c) if fits(c) => Some(c),
+        _ if fits(n) => Some(n.max(1)),
+        _ => None,
+    }
+}
+
 /// Writes the plan's instances into `staging` in group order, each with `color_of(group.material)`; returns the bytes
 /// written (0 if `staging` is short).
 pub fn pack_instances(world: &World, plan: &DrawPlan, color_of: impl Fn(u32) -> [u8; 4], staging: &mut [u8]) -> usize {

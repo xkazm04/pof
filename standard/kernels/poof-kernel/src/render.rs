@@ -41,7 +41,10 @@ use wasm_bindgen::{JsCast, JsValue};
 use crate::codec::{Frame, Kind, Layout, MaterialCommand, MeshCommand, ResourceBatch, ResourceCommand, Target, TextureCommand, VertexColor, Wrap, ROLES};
 use crate::readback::{Readback, ScopeFuture};
 use crate::textures::level_copy;
-use crate::world::{pack_instances, plan_draw, viewport_error, DrawPlan, Held, Ledger, Limits, MeshShape, World, INSTANCE_BYTES};
+use crate::world::{
+    instance_bytes, instance_capacity, material_ready, pack_instances, plan_draw, viewport_error, DrawPlan, Held, Ledger, Limits, MeshShape, World,
+    INSTANCE_BYTES,
+};
 
 const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const ID_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Uint;
@@ -367,8 +370,30 @@ pub struct Gpu {
     pending: bool,
     last: Pass,
     pub limits: Limits,
-    /// Bytes the last resource batch copied into WebAssembly memory (the encoded batch, handed over by wasm-bindgen).
-    pub copy_bytes: usize,
+    /// `lastBatchCopyBytes`: bytes of the last resource batch that reached the kernel and crossed into WebAssembly memory,
+    /// which is the encoded batch wasm-bindgen copied in. The decoder borrows from that copy and copies nothing more.
+    pub copy_bytes: u64,
+    /// `lastBatchStagedBytes`: further bytes the last batch's uploads copied inside WebAssembly memory on their way to
+    /// the GPU, a lower bound. Counted:
+    /// - on both APIs, the kernel's own 4-byte array for the last 1 to 3 bytes of a buffer that is not whole words;
+    /// - on WebGL2 only, wgpu's staging copy of every `Queue::write_buffer` (vertex and index bytes, a pms1 mesh's
+    ///   48-byte decode uniform, those tails): wgpu-core `Queue::write_buffer_inner` copies `data` into a
+    ///   `StagingBuffer` of exactly `data.len()` bytes, which wgpu-hal's GLES backend keeps as a `Vec<u8>` in
+    ///   WebAssembly memory because WebGL2 cannot map a buffer (`gles/device.rs` `create_buffer`, the
+    ///   `EMULATE_BUFFER_MAP` / no `BUFFER_ALLOCATION` branch);
+    /// - on WebGL2 only, wgpu's staging copy of every `Queue::write_texture` level: `write_texture_inner` takes its
+    ///   "copy aligned" path (GLES `buffer_copy_pitch` is 4 and every level's row is a multiple of 4 bytes) and stages
+    ///   `required_bytes_in_copy`, which is the level's `levelBytes`.
+    ///
+    /// Not counted: wgpu's own bookkeeping allocations, zero-fill of buffer bytes nobody wrote (none here: every
+    /// buffer is written whole), and anything the browser copies outside WebAssembly memory. On WebGPU `write_buffer`
+    /// and `write_texture` hand the slice straight to `writeBuffer` / `writeTexture` (wgpu 31 `backend/webgpu.rs`
+    /// `WebQueue::write_buffer` and `write_texture`), so only the tails count.
+    pub staged_bytes: u64,
+    /// wgpu's GLES backend (WebGL2) draws, so uploads are staged in WebAssembly memory.
+    gles: bool,
+    /// The largest instance buffer, in bytes: the device's `max_buffer_size`, or a lower limit given at init (tests).
+    instance_limit: u64,
     pub world: World,
     pub ledger: Ledger,
 }
@@ -444,11 +469,6 @@ fn webgpu_adapter_name(device: &wgpu::Device) -> String {
         .join(" ")
 }
 
-/// Instances a growing instance buffer holds for `n`: at least 64, a power of two.
-fn instance_capacity_for(n: usize) -> usize {
-    n.max(1).next_power_of_two().max(64)
-}
-
 pub(crate) const fn row_bytes_of(width: u32) -> u32 {
     (width * 4).div_ceil(256) * 256
 }
@@ -467,17 +487,30 @@ fn texture(device: &wgpu::Device, label: &str, format: wgpu::TextureFormat, widt
     })
 }
 
-/// A buffer holding `bytes`, allocated in whole 4-byte words and at least 4 bytes.
-fn buffer_with(device: &wgpu::Device, label: &str, bytes: &[u8], usage: wgpu::BufferUsages) -> wgpu::Buffer {
+/// A buffer holding `bytes`, allocated in whole 4-byte words and at least 4 bytes, filled with `Queue::write_buffer`:
+/// the whole words straight from `bytes`, then the last 1 to 3 bytes from a zero-padded 4-byte array (the WebGPU
+/// backend unwraps `writeBuffer`, which throws on a size that is not whole words). Not mapped at creation: on the
+/// WebGPU backend a mapped range is first copied into a `Vec` in WebAssembly memory and back (wgpu 31
+/// `backend/webgpu.rs` `WebBufferMappedRange::write_slice` and its `Drop`), while `write_buffer` hands the slice to
+/// `writeBuffer` as it is (`WebQueue::write_buffer`). Adds to `staged` the bytes copied inside WebAssembly memory on the
+/// way, as `Gpu::staged_bytes` describes.
+fn buffer_with(device: &wgpu::Device, queue: &wgpu::Queue, label: &str, bytes: &[u8], usage: wgpu::BufferUsages, gles: bool, staged: &mut u64) -> wgpu::Buffer {
     let size = (bytes.len() as u64).div_ceil(4).max(1) * 4;
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage, mapped_at_creation: true });
-    if !bytes.is_empty() {
-        if let Ok(mut range) = buffer.get_mapped_range_mut(..) {
-            // The mapping is at least bytes.len() long (size rounds it up), so this slice is exactly bytes.len().
-            range.slice(..bytes.len()).copy_from_slice(bytes);
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage: usage | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+    let whole = bytes.len() / 4 * 4;
+    if whole > 0 {
+        queue.write_buffer(&buffer, 0, &bytes[..whole]);
+        if gles {
+            *staged += whole as u64;
         }
     }
-    buffer.unmap();
+    if whole < bytes.len() {
+        let mut tail = [0u8; 4];
+        tail[..bytes.len() - whole].copy_from_slice(&bytes[whole..]);
+        queue.write_buffer(&buffer, whole as u64, &tail);
+        // The kernel's own 4-byte array, plus, on WebGL2, wgpu's staging copy of it.
+        *staged += if gles { 8 } else { 4 };
+    }
     buffer
 }
 
@@ -589,7 +622,9 @@ fn surface_texture_failure(t: &wgpu::CurrentSurfaceTexture) -> &'static str {
 
 impl Gpu {
     /// Creates the device and the four pipelines. Err is `api-unavailable: ...` or `init-failed: ...`.
-    pub async fn create(canvas: JsValue, api: &str, width: u32, height: u32, capacity: usize) -> Result<Gpu, String> {
+    /// `max_instance_bytes` lowers the instance buffer limit below the device's `max_buffer_size` (0 keeps the device's);
+    /// tests use it to reach the limit with a small frame.
+    pub async fn create(canvas: JsValue, api: &str, width: u32, height: u32, capacity: usize, max_instance_bytes: u64) -> Result<Gpu, String> {
         let (api, backends): (&'static str, wgpu::Backends) = match api {
             "webgpu" => ("webgpu", wgpu::Backends::BROWSER_WEBGPU),
             "webgl2" => ("webgl2", wgpu::Backends::GL),
@@ -727,7 +762,9 @@ impl Gpu {
             wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
         );
         let blank_view = blank.create_view(&Default::default());
-        let cap = instance_capacity_for(0);
+        let max_buffer = device.limits().max_buffer_size;
+        let instance_limit = if max_instance_bytes > 0 { max_instance_bytes.min(max_buffer) } else { max_buffer };
+        let cap = instance_capacity(0, instance_limit.max(64 * INSTANCE_BYTES as u64)).unwrap_or(64);
         let instance_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("kernel instances"),
             size: (cap * INSTANCE_BYTES) as u64,
@@ -808,6 +845,9 @@ impl Gpu {
             last: Pass::default(),
             limits,
             copy_bytes: 0,
+            staged_bytes: 0,
+            gles: api == "webgl2",
+            instance_limit,
             world: World::new(capacity),
             ledger: Ledger::new(),
         })
@@ -863,12 +903,16 @@ impl Gpu {
                 }
             }
         }
+        self.staged_bytes = 0;
         let oom = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let mut items = Vec::with_capacity(b.commands.len());
         for c in &b.commands {
             items.push(match c {
-                ResourceCommand::CreateMesh(m) => Staged::Mesh(m.id, self.create_mesh(m)),
+                ResourceCommand::CreateMesh(m) => {
+                    let made = self.create_mesh(m);
+                    Staged::Mesh(m.id, made)
+                }
                 ResourceCommand::CreateTexture(t) => {
                     let made = self.create_texture(t);
                     Staged::Texture(t.id, made)
@@ -930,13 +974,15 @@ impl Gpu {
         s.destroy();
     }
 
-    fn create_mesh(&self, c: &MeshCommand<'_>) -> GpuMesh {
-        let vertex = buffer_with(&self.device, "kernel vertices", c.vertices, wgpu::BufferUsages::VERTEX);
+    fn create_mesh(&mut self, c: &MeshCommand<'_>) -> GpuMesh {
+        let (device, queue, gles) = (&self.device, &self.queue, self.gles);
+        let staged = &mut self.staged_bytes;
+        let vertex = buffer_with(device, queue, "kernel vertices", c.vertices, wgpu::BufferUsages::VERTEX, gles, staged);
         let lods = c
             .lods
             .iter()
             .map(|l| GpuLod {
-                index: buffer_with(&self.device, "kernel indices", l.index_bytes, wgpu::BufferUsages::INDEX),
+                index: buffer_with(device, queue, "kernel indices", l.index_bytes, wgpu::BufferUsages::INDEX, gles, staged),
                 format: if c.wide { wgpu::IndexFormat::Uint32 } else { wgpu::IndexFormat::Uint16 },
                 parts: l.parts.clone(),
             })
@@ -948,8 +994,8 @@ impl Gpu {
             for (k, v) in values.iter().enumerate() {
                 bytes[k * 4..k * 4 + 4].copy_from_slice(&v.to_le_bytes());
             }
-            let buffer = buffer_with(&self.device, "kernel decode", &bytes, wgpu::BufferUsages::UNIFORM);
-            let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            let buffer = buffer_with(device, queue, "kernel decode", &bytes, wgpu::BufferUsages::UNIFORM, gles, staged);
+            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("kernel decode"),
                 layout: &self.decode_layout,
                 entries: &[wgpu::BindGroupEntry { binding: 0, resource: buffer.as_entire_binding() }],
@@ -980,6 +1026,9 @@ impl Gpu {
                 wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(copy.bytes_per_row), rows_per_image: Some(copy.rows) },
                 wgpu::Extent3d { width: copy.width, height: copy.height, depth_or_array_layers: 1 },
             );
+            if self.gles {
+                self.staged_bytes += data.len() as u64;
+            }
         }
         let view = texture.create_view(&Default::default());
         let serial = self.next_serial;
@@ -1037,38 +1086,53 @@ impl Gpu {
         }
     }
 
-    fn ensure_instances(&mut self, n: usize) {
+    /// Grows the instance buffer and its staging to hold `n` instances. Nothing changes unless the new size is known to be
+    /// valid: the capacity is computed with checked arithmetic under `instance_limit`, and the staging is reserved
+    /// fallibly (an allocation failure would otherwise abort the instance) before the old buffer is replaced.
+    fn ensure_instances(&mut self, n: usize) -> Result<(), String> {
         if n <= self.instance_cap {
-            return;
+            return Ok(());
         }
-        let cap = instance_capacity_for(n);
+        let cap = instance_capacity(n, self.instance_limit).ok_or_else(|| format!("{n} instances do not fit the instance buffer limit of {} bytes", self.instance_limit))?;
+        let bytes = cap * INSTANCE_BYTES; // instance_capacity checked cap * INSTANCE_BYTES <= instance_limit in u64
+        let mut staging = Vec::new();
+        staging.try_reserve_exact(bytes).map_err(|e| format!("the instance staging of {bytes} bytes could not be allocated: {e}"))?;
+        staging.resize(bytes, 0);
         self.instance_buf.destroy();
         self.instance_buf = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("kernel instances"),
-            size: (cap * INSTANCE_BYTES) as u64,
+            size: bytes as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        self.staging = vec![0; cap * INSTANCE_BYTES];
+        self.staging = staging;
         self.instance_cap = cap;
+        Ok(())
     }
 
-    /// Plans the frame, builds the bind groups it needs, and uploads its instances and frame uniform.
-    fn prepare(&mut self, f: &Frame) -> DrawPlan {
+    /// What the frame draws, or why it cannot be drawn: a frame whose instances would need an instance buffer over the
+    /// limit is refused here, before any GPU call, and the executor stays usable for the next frame.
+    fn plan_frame(&self, f: &Frame) -> Result<DrawPlan, String> {
         let (meshes, materials, textures) = (&self.meshes, &self.materials, &self.textures);
         let list = f.draw.as_ref().map(|d| (d.handles.as_slice(), d.lods.as_slice()));
         let plan = plan_draw(
             &self.world,
             list,
             |id| meshes.get(&id).map(|m| MeshShape { lods: m.lods.len(), parts: m.lods.first().map_or(0, |l| l.parts.len() / 2) }),
-            |id| materials.get(&id).map(|m| m.textures.iter().all(|t| *t == 0 || textures.contains_key(t))),
+            |id| materials.get(&id).map(|m| material_ready(&m.textures, |t| textures.contains_key(&t))),
         );
+        instance_bytes(plan.instances, self.instance_limit)?;
+        Ok(plan)
+    }
+
+    /// Builds the bind groups the plan needs and uploads its instances and the frame uniform.
+    fn upload(&mut self, f: &Frame, plan: &DrawPlan) -> Result<(), String> {
         for g in &plan.groups {
             self.ensure_material_group(g.material);
         }
-        self.ensure_instances(plan.instances);
+        self.ensure_instances(plan.instances)?;
         let materials = &self.materials;
-        let bytes = pack_instances(&self.world, &plan, |id| materials.get(&id).map_or([0; 4], |m| m.color), &mut self.staging);
+        let bytes = pack_instances(&self.world, plan, |id| materials.get(&id).map_or([0; 4], |m| m.color), &mut self.staging);
         if let Some(data) = self.staging.get(..bytes).filter(|d| !d.is_empty()) {
             self.queue.write_buffer(&self.instance_buf, 0, data);
         }
@@ -1079,7 +1143,7 @@ impl Gpu {
         let role: i32 = f.debug_role.map_or(-1, |r| r as i32);
         frame[128..132].copy_from_slice(&role.to_le_bytes());
         self.queue.write_buffer(&self.frame_uniform, 0, &frame);
-        plan
+        Ok(())
     }
 
     /// Records the plan's draws into `pass` with `pipelines`; returns what was drawn.
@@ -1134,8 +1198,12 @@ impl Gpu {
         if let Some(e) = viewport_error(f.width, f.height, self.limits.max_texture_size) {
             return Err(e);
         }
+        let plan = self.plan_frame(f)?;
         let (w, h) = (f.width, f.height);
         let device = self.device.clone();
+        // The scope opens before the canvas resize, the surface configure, the depth texture and get_current_texture, so
+        // an error from any of them reaches lastRenderError (if this call returns early, the guard's drop pops it).
+        let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let Some(p) = self.presenter.as_mut() else { return Err("no presentation surface".to_string()) };
         if (p.config.width, p.config.height) != (w, h) || p.canvas.width() != w || p.canvas.height() != h {
             p.canvas.set_width(w);
@@ -1156,8 +1224,7 @@ impl Gpu {
         };
         let Some(zv) = p.depth.as_ref().map(|d| d.create_view(&Default::default())) else { return Err("render's depth buffer is missing".to_string()) };
 
-        let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let plan = self.prepare(f);
+        self.upload(f, &plan)?;
         let view = out.texture.create_view(&Default::default());
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("kernel render") });
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -1205,6 +1272,7 @@ impl Gpu {
         if let Some(e) = viewport_error(f.width, f.height, self.limits.max_texture_size) {
             return Err(format!("capture failed: {e}"));
         }
+        let plan = self.plan_frame(f).map_err(|e| format!("capture failed: {e}"))?;
         let (w, h) = (f.width, f.height);
         let oom = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
@@ -1214,7 +1282,7 @@ impl Gpu {
             }
             self.capture = Some(create_targets(&self.device, w, h));
         }
-        let plan = self.prepare(f);
+        self.upload(f, &plan).map_err(|e| format!("capture failed: {e}"))?;
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("kernel capture") });
         let Some(t) = self.capture.as_ref() else { return Err("capture failed: no targets".to_string()) };
         let (cv, iv, dv, zv) = (
@@ -1298,8 +1366,8 @@ impl Gpu {
         )
     }
 
-    /// JSON of ExecutorStats (without wasmMemory, which the adapter reads from the instance's memory), with one extra key
-    /// `features`: `copy-bytes:<n>`, the bytes the last resource batch copied into WebAssembly memory.
+    /// JSON of ExecutorStats (without wasmMemory, which the adapter reads from the instance's memory), with
+    /// `lastBatchCopyBytes` and `lastBatchStagedBytes` as the fields `copy_bytes` and `staged_bytes` describe.
     pub fn stats_json(&self) -> String {
         let mesh_gpu: u64 = self.meshes.values().map(|m| m.bytes).sum();
         let texture_gpu: u64 = self.textures.values().map(|t| t.bytes).sum();
@@ -1311,7 +1379,7 @@ impl Gpu {
         let capture = self.capture.as_ref().map_or(0, |t| u64::from(t.width) * u64::from(t.height) * CAPTURE_BYTES_PER_PIXEL);
         let error = self.errors.last.borrow().clone();
         format!(
-            "{{\"drawCalls\":{},\"triangles\":{},\"instances\":{},\"skippedInstances\":{},\"ignoredHandles\":{},\"resourceBytes\":{{\"meshGpu\":{},\"meshCpu\":0,\"textureGpu\":{},\"textureCpu\":0,\"instanceGpu\":{},\"instanceCpu\":{},\"worldCpu\":{},\"presentTargetsGpu\":{},\"captureTargetsGpu\":{}}},\"appliedRevision\":{},\"appliedResourceSeq\":{},\"features\":[\"copy-bytes:{}\"]{}}}",
+            "{{\"drawCalls\":{},\"triangles\":{},\"instances\":{},\"skippedInstances\":{},\"ignoredHandles\":{},\"resourceBytes\":{{\"meshGpu\":{},\"meshCpu\":0,\"textureGpu\":{},\"textureCpu\":0,\"instanceGpu\":{},\"instanceCpu\":{},\"worldCpu\":{},\"presentTargetsGpu\":{},\"captureTargetsGpu\":{}}},\"appliedRevision\":{},\"appliedResourceSeq\":{},\"lastBatchCopyBytes\":{},\"lastBatchStagedBytes\":{}{}}}",
             self.last.draw_calls,
             self.last.triangles,
             self.last.instances,
@@ -1327,6 +1395,7 @@ impl Gpu {
             self.world.revision(),
             self.ledger.seq(),
             self.copy_bytes,
+            self.staged_bytes,
             error.map_or(String::new(), |(frame, message)| format!(",\"lastRenderError\":{{\"frame\":{frame},\"message\":{}}}", crate::json_string(&message)))
         )
     }

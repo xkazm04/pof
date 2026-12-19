@@ -67,9 +67,10 @@ mod bindings {
     #[wasm_bindgen]
     impl Kernel {
         /// Err is the string `api-unavailable: <detail>` or `init-failed: <detail>`. `capacity` bounds the live instances.
-        pub async fn create(canvas: JsValue, api: String, width: u32, height: u32, capacity: u32) -> Result<Kernel, JsValue> {
+        /// `max_instance_bytes` lowers the instance buffer limit below the device's (0 keeps the device's; for tests).
+        pub async fn create(canvas: JsValue, api: String, width: u32, height: u32, capacity: u32, max_instance_bytes: f64) -> Result<Kernel, JsValue> {
             std::panic::set_hook(Box::new(|p| web_sys::console::error_1(&JsValue::from_str(&format!("poof kernel panic: {p}")))));
-            let gpu = Gpu::create(canvas, &api, width, height, capacity as usize).await.map_err(|e| JsValue::from_str(&e))?;
+            let gpu = Gpu::create(canvas, &api, width, height, capacity as usize, if max_instance_bytes.is_finite() && max_instance_bytes >= 1.0 { max_instance_bytes as u64 } else { 0 }).await.map_err(|e| JsValue::from_str(&e))?;
             Ok(Kernel { gpu: Rc::new(RefCell::new(Some(gpu))) })
         }
 
@@ -81,14 +82,14 @@ mod bindings {
         /// Resolves to the new seq. Rejects with `failed: <detail>`: a buffer that does not decode, a broken rule of the
         /// kernel's own ledger (the adapter checks the same rules first), a GPU error, or a loss. The batch's objects are created inside error scopes and committed only when both come back clean, so a
         /// rejection means nothing changed. A promise (not an `async fn`) so no borrow of the kernel spans the wait.
-        /// wasm-bindgen copies `bytes` into WebAssembly memory once; the decoder borrows from that copy and the GPU
-        /// objects are created from it before this call returns, so that copy is all the batch costs in WebAssembly
-        /// memory (`copy-bytes` in stats).
+        /// wasm-bindgen copies `bytes` into WebAssembly memory once (`lastBatchCopyBytes` in stats); the decoder borrows
+        /// from that copy and the GPU objects are created from it before this call returns. What the uploads copy inside
+        /// WebAssembly memory on the way is `lastBatchStagedBytes` (see `Gpu::staged_bytes`).
         pub fn apply_resources(&mut self, bytes: &[u8]) -> js_sys::Promise {
             let staged = match self.gpu.borrow_mut().as_mut() {
                 None => Err("failed: the kernel was released".to_string()),
                 Some(g) => {
-                    g.copy_bytes = bytes.len();
+                    g.copy_bytes = bytes.len() as u64;
                     match decode_resources(bytes) {
                         Err(e) => Err(format!("failed: resource batch does not decode: {e}")),
                         Ok(b) => g.stage_resources(&b),

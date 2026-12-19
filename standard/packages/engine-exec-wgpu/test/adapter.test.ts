@@ -20,6 +20,14 @@ interface Fake {
   losses?: number;
   /** When set, apply_resources rejects with this message. */
   reject?: string;
+  /** When set, apply_resources waits for this promise before it settles. */
+  hold?: Promise<void>;
+  /** When set, info() answers this JSON instead of a complete one. */
+  info?: string;
+  /** Kernels released. */
+  released?: number;
+  /** Extra keys of the stats JSON. */
+  stats?: Record<string, unknown>;
 }
 
 declare global {
@@ -35,15 +43,15 @@ export const Kernel = {
   create: async (...args) => {
     fake().created.push(args);
     return {
-      info: () => JSON.stringify({ executor: 'wgpu', api: args[1], adapter: 'fake', features: [], textureTargets: ['rgba8'], maxTextureSize: 8192 }),
-      apply_resources: async (bytes) => { fake().applied.push(bytes); if (fake().reject !== undefined) throw fake().reject; return ++fake().seq; },
+      info: () => fake().info ?? JSON.stringify({ executor: 'wgpu', api: args[1], adapter: 'fake', features: [], textureTargets: ['rgba8'], maxTextureSize: 8192 }),
+      apply_resources: async (bytes) => { fake().applied.push(bytes); if (fake().hold) await fake().hold; if (fake().reject !== undefined) throw fake().reject; return ++fake().seq; },
       apply_world: () => 1,
       render: () => true,
       capture: async () => new Uint8Array(0),
-      stats: () => JSON.stringify({ drawCalls: 0, triangles: 0, instances: 0, skippedInstances: 0, ignoredHandles: 0, resourceBytes: { meshGpu: 0 }, appliedRevision: 0, appliedResourceSeq: fake().seq }),
+      stats: () => JSON.stringify({ drawCalls: 0, triangles: 0, instances: 0, skippedInstances: 0, ignoredHandles: 0, resourceBytes: { meshGpu: 0 }, appliedRevision: 0, appliedResourceSeq: fake().seq, ...(fake().stats ?? {}) }),
       is_lost: () => (fake().losses ?? 0) > 0,
       force_loss: () => { fake().losses = (fake().losses ?? 0) + 1; },
-      release: () => {},
+      release: () => { fake().released = (fake().released ?? 0) + 1; },
       free: () => {},
     };
   },
@@ -92,7 +100,7 @@ describe('engine-exec-wgpu adapter', () => {
     await expect(ex.applyResources(s.resources)).rejects.toThrow(NOT_INITIALISED);
     await expect(ex.capture(s.frame)).rejects.toThrow(NOT_INITIALISED);
     expect(await ex.init({ ...INIT, capacity: 9 })).toMatchObject({ ok: true });
-    expect(globalThis.__poofFakeKernel.created[0].slice(1)).toEqual(['webgpu', 64, 64, 9]);
+    expect(globalThis.__poofFakeKernel.created[0].slice(1)).toEqual(['webgpu', 64, 64, 9, 0]); // no instance limit given
     expect(await ex.init(INIT)).toEqual({ ok: false, reason: 'init-failed', detail: 'already initialised' });
     expect(ex.stats().resourceBytes).toEqual({ meshGpu: 0, wasmMemory: 65536 * 17 });
     ex.destroy();
@@ -201,6 +209,54 @@ describe('engine-exec-wgpu adapter', () => {
     ex.forceLoss();
     expect(globalThis.__poofFakeKernel.losses).toBe(1);
     expect(ex.isLost()).toBe(true);
+    ex.destroy();
+  });
+
+  it('passes the kernel\'s two batch figures through as typed stats entries, and an instance limit through to create', async () => {
+    globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 0, stats: { lastBatchCopyBytes: 408, lastBatchStagedBytes: 0 } };
+    const ex = createWgpuExecutor({ glueUrl: `${GLUE}%2F%2F${n++}`, wasmUrl: 'unused.wasm', maxInstanceBytes: 7200 });
+    expect((await ex.init(INIT)).ok).toBe(true);
+    expect(globalThis.__poofFakeKernel.created[0][5]).toBe(7200);
+    expect(ex.stats()).toMatchObject({ lastBatchCopyBytes: 408, lastBatchStagedBytes: 0 });
+    expect('features' in ex.stats()).toBe(false);
+    // A kernel that reports neither: both entries are omitted, never zeroed.
+    globalThis.__poofFakeKernel.stats = { lastBatchCopyBytes: 'x' };
+    expect('lastBatchCopyBytes' in ex.stats() || 'lastBatchStagedBytes' in ex.stats()).toBe(false);
+    ex.destroy();
+  });
+
+  it('a batch still pending when destroy and init run answers failed naming the destroy, and never reaches the new life\'s ledger', async () => {
+    let release = (): void => {};
+    globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 0, hold: new Promise<void>((r) => { release = r; }) };
+    const ex = executor();
+    expect((await ex.init(INIT)).ok).toBe(true);
+    const s = buildConformanceScene(zeroTextures('rgba8'));
+    const pending = ex.applyResources(s.resources);
+    await new Promise((r) => setTimeout(r, 0)); // the batch has reached the kernel
+    expect(globalThis.__poofFakeKernel.applied).toHaveLength(1);
+    ex.destroy();
+    expect((await ex.init(INIT)).ok).toBe(true);
+    release();
+    expect(await pending).toMatchObject({ ok: false, reason: 'failed', detail: expect.stringMatching(/destroyed/) });
+    globalThis.__poofFakeKernel.hold = undefined;
+    // The new life starts at seq 0 with nothing held: seq 1 is accepted, and mesh 1 (the old batch's) is not held.
+    expect(await ex.applyResources({ seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 1 }] })).toMatchObject({ ok: false, reason: 'unknown-id' });
+    expect(await ex.applyResources({ seq: 1, commands: [flatMaterial(3, [1, 2, 3, 255])] })).toMatchObject({ ok: true });
+    ex.destroy();
+  });
+
+  it('a kernel whose info lacks the boundary-2 fields is refused at init with the rebuild hint and released', async () => {
+    globalThis.__poofFakeKernel = {
+      boundary: CURRENT, created: [], applied: [], seq: 0, info: JSON.stringify({ executor: 'wgpu', api: 'webgpu', adapter: 'fake', features: [] }),
+    };
+    const ex = executor();
+    expect(await ex.init(INIT)).toMatchObject({ ok: false, reason: 'init-failed', detail: expect.stringMatching(/textureTargets.*rebuild with npm run trial:kernel/) });
+    expect(globalThis.__poofFakeKernel.released).toBe(1);
+    expect(() => ex.stats()).toThrow(NOT_INITIALISED); // no half-initialised kernel
+    globalThis.__poofFakeKernel.info = 'not json';
+    expect(await ex.init(INIT)).toMatchObject({ ok: false, reason: 'init-failed' });
+    globalThis.__poofFakeKernel.info = undefined;
+    expect((await ex.init(INIT)).ok).toBe(true);
     ex.destroy();
   });
 });

@@ -442,3 +442,29 @@ fn pack_writes_each_group_with_its_materials_colour() {
     assert_eq!(f32::from_le_bytes(staging[72..76].try_into().unwrap()), 3.0); // handle 3's transform
     assert_eq!(pack_instances(&w, &p, |_| [0; 4], &mut [0u8; 8]), 0);
 }
+
+#[test]
+fn a_frame_whose_instances_exceed_the_instance_buffer_limit_is_refused() {
+    use poof_kernel::world::instance_bytes;
+    assert_eq!(instance_bytes(100, 7200), Ok(7200));
+    assert_eq!(instance_bytes(101, 7200).unwrap_err(), "the frame's 101 instances need 7272 bytes, over the instance buffer limit of 7200 bytes");
+    // 256 MiB, the default max_buffer_size: about 3.7 million instances fit.
+    let max = 256u64 << 20;
+    assert!(instance_bytes(3_728_270, max).is_ok());
+    assert!(instance_bytes(3_728_271, max).is_err());
+    assert!(instance_bytes(usize::MAX, u64::MAX - 1).is_err()); // saturates, never wraps
+}
+
+#[test]
+fn the_instance_capacity_never_wraps_and_never_exceeds_the_limit() {
+    use poof_kernel::world::instance_capacity;
+    assert_eq!(instance_capacity(0, 1 << 20), Some(64));
+    assert_eq!(instance_capacity(65, 1 << 20), Some(128));
+    // The power of two would exceed the limit: exactly n.
+    assert_eq!(instance_capacity(100, 72 * 100), Some(100));
+    assert_eq!(instance_capacity(101, 72 * 100), None);
+    let max = 256u64 << 20;
+    assert_eq!(instance_capacity(3_000_000, max), Some(3_000_000)); // 2^22 * 72 is over 256 MiB
+    assert_eq!(instance_capacity(usize::MAX, u64::MAX), None); // next_power_of_two would wrap; n * 72 does not fit
+    assert_eq!(instance_capacity(usize::MAX / 2 + 2, u64::MAX), None);
+}
