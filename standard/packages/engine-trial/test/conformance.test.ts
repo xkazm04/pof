@@ -54,8 +54,8 @@ describe('the conformance sequence', () => {
     expect(BOUNDARY_2_STEPS).toEqual(CONFORMANCE_STEPS.slice(11));
   });
 
-  it('on the cpu reference: all twenty-two steps run and pass, none marked not run', async () => {
-    const steps = await runConformance(async () => createCpuExecutor(), INIT);
+  it('on the cpu reference with a canvas: all twenty-two steps run and pass, none marked not run, no step skipped but the texel colours', async () => {
+    const steps = await runConformance(async () => createCpuExecutor(), CANVAS_INIT);
     expect(steps.map((s) => s.name)).toEqual([...CONFORMANCE_STEPS]);
     expect(steps).toHaveLength(22);
     expect(steps.filter((s) => !s.ok)).toEqual([]);
@@ -63,7 +63,7 @@ describe('the conformance sequence', () => {
     expect(steps.find((s) => s.name === 'bad-resource')?.detail).toMatch(/baseColor.*; .*vertex count/);
     // The reference holds no texels, so the four texture steps skip only the colours that need them, and say so.
     for (const name of ['textured', 'roles', 'replace-texture', 'failed-replace']) expect(steps.find((s) => s.name === name)?.detail).toContain('colours not checked');
-    expect(steps.find((s) => s.name === 'viewport-differs')?.detail).toContain('no canvas');
+    expect(steps.find((s) => s.name === 'viewport-differs')?.detail).not.toContain('no canvas'); // the presented size was checked
   });
 
   it('fails the step whose rule an executor breaks, and only that one', async () => {

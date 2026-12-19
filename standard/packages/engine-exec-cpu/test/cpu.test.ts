@@ -253,3 +253,89 @@ describe('cpu executor at boundary version 2 (full reference)', () => {
     for (let x = 0; x < 320; x++) expect(c.entityIds[179 * 320 + x]).toBe(4242);
   }, 120_000);
 });
+
+describe('cpu executor rules every later comparison rests on', () => {
+  /** One terrain-layout quad, local x and z 0..32, every vertex at height 45.538. */
+  function terrainQuad(id: number) {
+    const vertices = new Uint8Array(4 * 20);
+    const dv = new DataView(vertices.buffer);
+    [[0, 0], [32, 0], [32, 32], [0, 32]].forEach(([x, z], i) => {
+      dv.setFloat32(i * 20, x, true);
+      dv.setFloat32(i * 20 + 4, 45.538, true);
+      dv.setFloat32(i * 20 + 8, z, true);
+    });
+    return {
+      op: 'createMesh' as const, id, layout: 'terrain' as const, vertices,
+      decode: { positionOffset: [0, 0, 0], positionScale: [1, 1, 1], uvOffset: [0, 0], uvScale: [1, 1] } as never,
+      // Counter-clockwise seen from above (+y).
+      lods: [{ indices: Uint16Array.of(0, 2, 1, 0, 3, 2), parts: Uint32Array.of(0, 6) }],
+    };
+  }
+
+  /** Two quads side by side whose shared edge is at world x = -480 (plus `gap` for the second); the rows both span, as a list of ids. */
+  async function sideBySide(gap: number): Promise<{ ids: number[]; both: number }> {
+    const ex = createCpuExecutor();
+    await ex.init({ api: 'cpu', width: 320, height: 180 });
+    await ex.applyResources({ seq: 1, commands: [terrainQuad(1), flatMaterial(1, [200, 100, 50, 255])] });
+    const w = emptyBatch(1);
+    w.create = {
+      handles: Uint32Array.of(1, 2), entityIds: Uint32Array.of(11, 22), meshes: Uint32Array.of(1, 1), materials: Uint32Array.of(1, 1), parts: new Uint32Array(2),
+      boundsRadii: new Float32Array(2), transforms: Float32Array.from([...translateScale(-512, 0, 0, 1), ...translateScale(-480 + gap, 0, 0, 1)]),
+    };
+    ex.applyWorld(w);
+    // Eye 1.5 m over the surface, 8 m beyond the quads' near side, looking across the shared edge, nearly flat.
+    const c = await ex.capture({
+      frame: 1, tick: 1, alpha: 0, resetHistory: false, view: lookTo([-480, 47.038, 40], [0, -0.02, -1], [0, 1, 0]),
+      projection: perspective(0.4, 320 / 180, 0.1, 1000), viewport: { width: 320, height: 180 },
+    });
+    // The band: the columns astride the edge, on every row where the quads are drawn well to both sides of it.
+    const rowsDrawn: number[] = [];
+    for (let y = 0; y < 180; y++) if (c.entityIds[y * 320 + 120] !== 0 && c.entityIds[y * 320 + 200] !== 0) rowsDrawn.push(y);
+    const ids: number[] = [];
+    for (let y = rowsDrawn[0]; y <= rowsDrawn[rowsDrawn.length - 1]; y++) ids.push(c.entityIds[y * 320 + 159], c.entityIds[y * 320 + 160]);
+    return { ids, both: rowsDrawn.length };
+  }
+
+  it('two meshes that share an edge in float32 world space leave no gap along it (D6)', async () => {
+    const { ids, both } = await sideBySide(0);
+    expect(both).toBeGreaterThan(10);
+    expect(ids.every((id) => id === 11 || id === 22)).toBe(true);
+    expect(new Set(ids)).toEqual(new Set([11, 22]));
+  });
+
+  it('and the test can fail: a gap of 0.01 m between them shows background in that band (1e-3 m is below a pixel here and does not)', async () => {
+    const { ids } = await sideBySide(0.01);
+    expect(ids.includes(0)).toBe(true);
+  });
+
+  it('draws nothing beyond the far plane: ids 0 and depth 1 there, depth below 1 and the id before it', async () => {
+    const ex = createCpuExecutor();
+    await ex.init({ api: 'cpu', width: 64, height: 64 });
+    // A ground quad from 5 m to 105 m ahead; far is 50 m.
+    const g = [-20, 0, -5, 20, 0, -5, 20, 0, -105, -20, 0, -105];
+    await ex.applyResources({ seq: 1, commands: [pms1Mesh(1, g, [{ indices: [0, 1, 2, 0, 2, 3] }]), flatMaterial(1, [10, 200, 30, 255])] });
+    const w = emptyBatch(1);
+    w.create = {
+      handles: Uint32Array.of(1), entityIds: Uint32Array.of(9), meshes: Uint32Array.of(1), materials: Uint32Array.of(1), parts: new Uint32Array(1),
+      boundsRadii: new Float32Array(1), transforms: translateScale(0, 0, 0, 1),
+    };
+    ex.applyWorld(w);
+    const c = await ex.capture({
+      frame: 1, tick: 1, alpha: 0, resetHistory: false, view: lookTo([0, 5, 0], [0, -0.1, -1], [0, 1, 0]),
+      projection: perspective(1, 1, 0.1, 50), viewport: { width: 64, height: 64 },
+    });
+    let near = 0;
+    for (let p = 0; p < 64 * 64; p++) {
+      if (c.entityIds[p] === 9) {
+        near++;
+        expect(c.depth[p]).toBeLessThan(1);
+      } else {
+        expect(c.entityIds[p]).toBe(0);
+        expect(c.depth[p]).toBe(1);
+      }
+    }
+    expect(near).toBeGreaterThan(100); // the near part is drawn
+    expect(c.entityIds[40 * 64 + 32]).toBe(9);
+    expect(c.entityIds[30 * 64 + 32]).toBe(0); // on the ground, 50 to 105 m out: beyond far, kept empty
+  });
+});
