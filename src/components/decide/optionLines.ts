@@ -25,6 +25,7 @@ const TURNS_CON = /^(costly|expensive|risky|work|complex|fragile|demanding)\b/i;
 
 const LABEL = /^([A-Za-z][A-Za-z-]*(?: [A-Za-z][A-Za-z-]*)?)\s*:\s+(.+)$/;
 const FIRST_WORD = /^([A-Za-z][A-Za-z-]*)\b(.*)$/;
+const BOLD_LABEL = /^(?:\*\*([^*]+?):\*\*|\*\*([^*]+?)\*\*:)\s+/;
 
 function toneOf(word: string, after: string): BulletTone {
   const w = word.toLowerCase();
@@ -36,7 +37,8 @@ function toneOf(word: string, after: string): BulletTone {
 /** One body line as a bullet: a label cue ("Risk: x") becomes marker "Risk" + "x"; a first-word cue stays in the line. */
 export function classifyLine(raw: string): Bullet {
   const line = raw.trim().replace(/^[-*•]\s+/, '');
-  const label = LABEL.exec(line);
+  // A bold label ("**Risk:** x" or "**Risk**: x") reads as the plain label for the cue; a neutral line keeps its bold.
+  const label = LABEL.exec(line.replace(BOLD_LABEL, '$1$2: '));
   if (label) {
     // "Risk: x", "Most costly: x", "Main risk: x": the label's first word sets the tone, else its last.
     const [head, ...tail] = label[1].split(' ');
@@ -50,6 +52,64 @@ export function classifyLine(raw: string): Bullet {
     if (tone !== 'neutral') return { tone, cue: first[1], label: false, text: first[2] };
   }
   return { tone: 'neutral', text: line };
+}
+
+/** What a body line is, for drawing it: a subheading, a typed list item, or a plain line. */
+export type LineKind = 'heading' | 'item' | 'text';
+
+export interface BodyLine extends Bullet {
+  kind: LineKind;
+  /** A blank line came before it: it opens a new group. */
+  gap?: boolean;
+  /** An ordered item's number ("1."), kept so the order still reads. */
+  ordinal?: string;
+  /** The line as written, without its list marker or heading marks (prose views draw this, cue included). */
+  src: string;
+}
+
+/** A subheading line: `#` to `###`, or a line that is only bold (`**Works**`, `__Works__`, an optional trailing colon). */
+const HEADING = /^(?:#{1,3}\s+(.+?)\s*#*|\*\*([^*]+?)\*\*:?|__([^_]+?)__:?)$/;
+const ITEM = /^[-*•]\s+(.+)$/;
+const ORDERED = /^(\d{1,3}[.)])\s+(.+)$/;
+
+/** One trimmed, non-empty line as a BodyLine (no gap). */
+export function lineOf(line: string): BodyLine {
+  const h = HEADING.exec(line);
+  if (h) {
+    const text = (h[1] ?? h[2] ?? h[3]).trim();
+    return { kind: 'heading', tone: 'neutral', text, src: text };
+  }
+  const o = ORDERED.exec(line);
+  if (o) return { ...classifyLine(o[2]), kind: 'item', ordinal: o[1], src: o[2] };
+  const item = ITEM.exec(line);
+  return { ...classifyLine(line), kind: item ? 'item' : 'text', src: item ? item[1] : line };
+}
+
+/** The body's lines with their kind; a blank line marks the next line as opening a group. */
+export function bodyLines(body: string | undefined): BodyLine[] {
+  const out: BodyLine[] = [];
+  let gap = false;
+  for (const raw of (body ?? '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) { gap = out.length > 0; continue; }
+    out.push(gap ? { ...lineOf(line), gap: true } : lineOf(line));
+    gap = false;
+  }
+  return out;
+}
+
+/** The first `limit` non-heading lines, with the headings that lead into them (never a trailing heading). */
+export function limitLines(lines: BodyLine[], limit: number | undefined): BodyLine[] {
+  if (limit === undefined) return lines;
+  const out: BodyLine[] = [];
+  let n = 0;
+  for (const l of lines) {
+    if (n >= limit) break;
+    out.push(l);
+    if (l.kind !== 'heading') n++;
+  }
+  while (out.length && out[out.length - 1].kind === 'heading') out.pop();
+  return out;
 }
 
 /** The body's non-empty lines as bullets. */

@@ -12,6 +12,8 @@ import { shortcutFor, TileTags, type VariantTileProps } from './tileParts';
 import { useBoxSize } from './useBoxSize';
 import { VariantActions } from './VariantActions';
 import { SPIKE_H, SPIKE_W, VariantMedia } from './VariantMedia';
+import { BodyBlocks } from './OptionText';
+import { Inline, plainInline } from './inlineMarkdown';
 
 export { sourceText, type VariantTileProps } from './tileParts';
 
@@ -46,13 +48,13 @@ function MediaTile(p: VariantTileProps) {
     >
       <header className="dc-tile-head">
         <span className="dc-callout" aria-hidden="true">{v.label}</span>
-        <p className="dc-tile-summary" title={v.summary}>{v.summary}</p>
+        <p className="dc-tile-summary" title={plainInline(v.summary)}><Inline text={v.summary} /></p>
         <TileTags {...p} />
       </header>
       <div className="dc-tile-media">
         <VariantMedia variant={v} url={p.url} onOpen={p.onFocus} />
       </div>
-      {side && v.body && <div className="dc-tile-body" tabIndex={0} aria-label={`Variant ${v.label}, details`}>{v.body}</div>}
+      {side && v.body && <BodyBlocks body={v.body} className="dc-tile-body" tabbable label={`Variant ${v.label}, details`} />}
       <footer className="dc-tile-foot">
         <VariantActions
           label={v.label}

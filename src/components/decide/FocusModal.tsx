@@ -14,7 +14,8 @@ import { VariantActions } from './VariantActions';
 import { SpikeFrame } from './VariantMedia';
 import { firstImage } from './OptionCard';
 import { sourceText } from './tileParts';
-import { OptionBullets, OptionHeadline } from './OptionText';
+import { BodyBlocks, OptionBullets, OptionHeadline } from './OptionText';
+import { Inline } from './inlineMarkdown';
 
 export interface FocusModalProps {
   variant: Variant | null;
@@ -70,7 +71,7 @@ export function FocusModal(p: FocusModalProps) {
               // eslint-disable-next-line @next/next/no-img-element -- a sandboxed Studio file, not an optimisable asset
               <img src={p.url(firstImage(v.files) as string)} alt={`Example for option ${v.label}`} />
             )}
-            {v.kind === 'text' && (v.body ? <OptionBullets body={v.body} className="dc-text dc-focus-bullets" label={`Option ${v.label}, details`} /> : <div className="dc-text">{v.summary}</div>)}
+            {v.kind === 'text' && (v.body ? <OptionBullets body={v.body} className="dc-text dc-focus-bullets" label={`Option ${v.label}, details`} /> : <div className="dc-text"><Inline text={v.summary} /></div>)}
           </div>
           <div className="dc-focus-info">
             {onStep && position && position.total > 1 && (
@@ -88,7 +89,7 @@ export function FocusModal(p: FocusModalProps) {
             )}
             <OptionHeadline summary={v.summary} className="dc-focus-summary" as="p" />
             {sourceText(v) && <p className="dc-source" data-testid="variant-source">{sourceText(v)}</p>}
-            {v.kind !== 'text' && v.body && <p className="dc-focus-body">{v.body}</p>}
+            {v.kind !== 'text' && v.body && <BodyBlocks body={v.body} className="dc-focus-body" />}
             {v.kind === 'spike' && v.files?.[0] && (
               <p className="dc-focus-links">
                 <button type="button" className="dc-link focus-ring" onClick={() => setReload((n) => n + 1)}>Restart the spike</button>

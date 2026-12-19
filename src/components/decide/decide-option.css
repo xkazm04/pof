@@ -147,3 +147,25 @@
   .dc-tiles[data-kind='text']:not([data-images]) > .dc-option > .dc-option-head { padding-top: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .dc-root .dc-option { transition: none; } }
+
+/* Markdown in variant text (inlineMarkdown.tsx, OptionText.tsx): a bold-only or # line is a small subheading inside the
+   bullets (no marker), a blank line opens a group, code is set mono on the tint, links read as the page's links */
+.dc-bullets > li.dc-md-head { padding-left: 0; margin-bottom: -3px; font: 700 12px/16px var(--dc-font); letter-spacing: .05em; text-transform: uppercase;
+  color: var(--lab-ink-deep); }
+.dc-bullets > li.dc-md-head::before { content: none; }
+.dc-bullets > li.dc-md-head:not(:first-child) { margin-top: 6px; }
+.dc-bullets > li[data-gap]:not(.dc-md-head) { margin-top: 6px; }
+.dc-bullets > li[data-tone='neutral']:has(> .dc-ordinal)::before { content: none; }
+.dc-ordinal { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--lab-ink-deep); }
+.dc-code { padding: 0 4px; font: 500 .9em/1 var(--lab-font-mono); background: var(--fp-tint); color: var(--lab-ink-deep); overflow-wrap: anywhere; }
+.dc-md-link { color: var(--lab-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.dc-md { white-space: normal; }
+.dc-md > * + * { margin-top: 6px; }
+.dc-md > [data-gap] { margin-top: 12px; }
+.dc-md > .dc-md-head { font: 700 12px/16px var(--dc-font); letter-spacing: .05em; text-transform: uppercase; color: var(--lab-ink-deep); }
+.dc-md > .dc-md-head + * { margin-top: 3px; }
+.dc-md > ul, .dc-md > ol { padding-left: 1.25em; }
+.dc-md > ul { list-style: disc; }
+.dc-md > ol { list-style: decimal; }
+.dc-md li + li { margin-top: 3px; }
+.dc-md li::marker { color: var(--fp-pencil); }

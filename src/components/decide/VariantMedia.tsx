@@ -7,6 +7,7 @@
 import { useRef } from 'react';
 import type { Variant } from '@/lib/decision-studio/types';
 import { useBoxSize } from './useBoxSize';
+import { BodyBlocks } from './OptionText';
 
 /** The size a spike page is drawn at before scaling (the council's spike pages are a 520 x 640 canvas under two bars). */
 export const SPIKE_W = 560;
@@ -48,7 +49,7 @@ export function ImageMedia({ files, url, label, onOpen }: { files: string[]; url
 
 export function TextMedia({ variant }: { variant: Variant }) {
   return variant.body
-    ? <div className="dc-text" tabIndex={0} aria-label={`Variant ${variant.label}, full text`}>{variant.body}</div>
+    ? <BodyBlocks body={variant.body} className="dc-text" tabbable label={`Variant ${variant.label}, full text`} />
     : <p className="dc-media-empty">The summary is the whole answer.</p>;
 }
 
