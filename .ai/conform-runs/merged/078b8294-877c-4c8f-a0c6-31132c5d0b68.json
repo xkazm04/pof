@@ -1,0 +1,60 @@
+{
+ "schema": "conform-run/1",
+ "worker": "078b8294-877c-4c8f-a0c6-31132c5d0b68",
+ "subject": "render-submission-economy",
+ "evaluatedAt": "2026-12-19T22:13:57.008565+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "level-flow-editor",
+   "subject": "render-submission-economy",
+   "bundle": "game-production",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/content/level-design/LevelFlowEditor/index.tsx:106 The flow editor draws a few dozen room nodes as React-managed SVG DOM inside a desktop authoring page. There is no GPU frame loop, render thread, texture page or device frame budget for the subject to govern: a search of content/level-design for WebGL, requestAnimationFrame, useFrame, drawCall and atlas found nothing, and the only getContext user (ProcgenPreviewCanvas.tsx) sits outside this context's files.",
+   "techniques": [
+    {
+     "technique": "cull-before-submission",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/content/level-design/LevelFlowEditor/index.tsx:161 Every room is rendered whatever the pan, but these are SVG DOM nodes in a desktop editor, not draws submitted to a constrained GPU each frame."
+    },
+    {
+     "technique": "batch-by-page-where-order-is-invisible",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/content/level-design/LevelFlowEditor/index.tsx:120 The backdrop is an SVG pattern. There are no sprite batches or texture pages to group by."
+    }
+   ],
+   "absenceTerms": [
+    "WebGL",
+    "requestAnimationFrame",
+    "useFrame",
+    "drawCall",
+    "atlas"
+   ]
+  }
+ ],
+ "declined": [
+  {
+   "subject": "render-submission-economy",
+   "context": "material-lab",
+   "reason": "conformant with fewer than two techniques shown realized"
+  }
+ ],
+ "consults": [
+  {
+   "ts": "2026-12-19T22:13:57.008565+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "render-submission-economy"
+   ],
+   "techniques": [
+    "batch-by-page-where-order-is-invisible",
+    "cull-before-submission"
+   ],
+   "deviations": 0,
+   "context": "level-flow-editor",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

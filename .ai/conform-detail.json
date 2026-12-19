@@ -28573,6 +28573,27 @@
         "at": "2026-12-18T22:02:51.913122+00:00",
         "reason": "reviewer (sonnet): Every anchor sits in sibling level-design files (PacingReportPanel, DifficultyArcChart, RoomDetailPanel/constants), none in the context's ProceduralLevelWizard files. The cited lines are incidental: PacingReportPanel.tsx:35 is a useMemo calling lintLevelPacing, and line 97 is generic UI. The wizard'"
       }
+    },
+    "7041e335-744f-454d-9814-b474b9f31c37/render-submission-economy": {
+      "context": "level-flow-editor",
+      "subject": "render-submission-economy",
+      "bundle": "game-production",
+      "state": "not-applicable",
+      "evaluatedAt": "2026-12-19",
+      "evaluatedTs": "2026-12-19T22:13:57.008Z",
+      "worker": "078b8294-877c-4c8f-a0c6-31132c5d0b68",
+      "techniques": [
+        {
+          "technique": "cull-before-submission",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/level-design/LevelFlowEditor/index.tsx:161 Every room is rendered whatever the pan, but these are SVG DOM nodes in a desktop editor, not draws submitted to a constrained GPU each frame."
+        },
+        {
+          "technique": "batch-by-page-where-order-is-invisible",
+          "verdict": "not-applicable",
+          "evidence": "src/components/modules/content/level-design/LevelFlowEditor/index.tsx:120 The backdrop is an SVG pattern. There are no sprite batches or texture pages to group by."
+        }
+      ]
     }
   }
 }

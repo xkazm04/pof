@@ -18831,8 +18831,12 @@
           "revision": 4,
           "changedAt": "2026-10-16",
           "confidence": "probable",
-          "state": "unknown",
-          "priorNotApplicable": 2
+          "state": "not-applicable",
+          "priorNotApplicable": 2,
+          "evidence": "src/components/modules/content/level-design/LevelFlowEditor/index.tsx:106 The flow editor draws a few dozen room nodes as React-managed SVG DOM inside a desktop authoring page. There is no GPU frame loop, render thread, texture page or device frame budget for the subject to govern: a search of content/level-design for WebGL, requestAnimationFrame, useFrame, drawCall and atlas found nothing, and the only getContext user (ProcgenPreviewCanvas.tsx) sits outside this context's files.",
+          "evaluatedAt": "2026-12-19",
+          "evaluatedAgainst": "sha256-b2:c500c3d488c46c84",
+          "evaluatedRevision": 5
         },
         {
           "subject": "model-composed-workspace",
