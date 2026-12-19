@@ -3,9 +3,14 @@
  *
  * The recipe (its private input), a deterministic random source, the pure world function that
  * defines the terrain, the river, the town, the roads and the ground materials, and the per-cell
- * heightfields sampled on the global lattice.
+ * heightfields sampled on the global lattice; the tiling ground sets from the showcase kits and the
+ * terrain bake (base colour, world normal, occlusion/roughness, sun visibility), direct or on a pool
+ * of worker threads.
  */
 export { MAX_MAP_SIDE, lightGutterFor, lightTexelsFor, parseRecipe, type Recipe } from './recipe.ts';
 export { rng } from './rng.ts';
 export { GROUND_MATERIALS, createWorldFn, type GroundMaterial, type RoadPolyline, type WorldFn } from './worldFn.ts';
 export { cellHeightfield } from './terrain.ts';
+export { DEFAULT_KITS_ROOT, loadGroundSets, syntheticGroundSets, type GroundSet } from './groundSets.ts';
+export { SUN_DIRECTION, bakeRegion, type BakeJob, type Occluder, type TerrainMaps } from './bake.ts';
+export { createBakePool, type BakePool } from './bakePool.ts';
