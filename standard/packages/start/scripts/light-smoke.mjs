@@ -42,7 +42,11 @@ writeFileSync(join(tmp, 'gitconfig'), '[user]\n\tname = Poof Light Smoke\n\temai
 env.GIT_CONFIG_GLOBAL = join(tmp, 'gitconfig');
 
 function run(cmd, args, cwd, label) {
-  const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8', shell: process.platform === 'win32' && cmd === 'npm', windowsHide: true });
+  // npm is npm.cmd on Windows and needs a shell; give the shell one fixed command string (no user input in it).
+  const shell = process.platform === 'win32' && cmd === 'npm';
+  const r = shell
+    ? spawnSync([cmd, ...args].join(' '), { cwd, env, encoding: 'utf8', shell: true, windowsHide: true })
+    : spawnSync(cmd, args, { cwd, env, encoding: 'utf8', windowsHide: true });
   if (r.status !== 0) throw new Error(`${label} failed (exit ${r.status}):\n${r.stderr || r.stdout || r.error}`);
   return r;
 }
@@ -86,15 +90,29 @@ async function waitFor200(url, ms) {
   return false;
 }
 
-function loadPlaywright() {
-  for (const base of [join(clone, 'standard', 'package.json'), join(HOST_REPO, 'package.json')]) {
+/**
+ * A launched headless Chromium from the host repo's Playwright, else the clone's. A Playwright whose browser
+ * build is not downloaded on this machine is skipped for the next one.
+ */
+async function launchChromium() {
+  const notes = [];
+  // The host repo's first: Playwright refuses to load a second copy into one process, and the host's is the
+  // one whose browsers this machine has downloaded; the clone's fresh install may want a newer build.
+  for (const base of [join(HOST_REPO, 'package.json'), join(clone, 'standard', 'package.json')]) {
+    let chromium;
     try {
-      return { chromium: createRequire(base)('@playwright/test').chromium, from: base };
-    } catch {
-      /* try the next */
+      chromium = createRequire(base)('@playwright/test').chromium;
+    } catch (e) {
+      notes.push(`no @playwright/test from ${base}: ${String(e instanceof Error ? e.message : e).split('\n')[0]}`);
+      continue;
+    }
+    try {
+      return { browser: await chromium.launch({ headless: true }), from: base, notes };
+    } catch (e) {
+      notes.push(`Playwright from ${base} could not launch: ${String(e instanceof Error ? e.message : e).split('\n')[0]}`);
     }
   }
-  return null;
+  return { browser: null, notes };
 }
 
 let child;
@@ -143,10 +161,11 @@ try {
   if (!ok) throw new Error(`${url} never answered 200`);
   log(`HTTP 200: ${url}`);
 
-  const pw = loadPlaywright();
-  if (pw === null) log('browser step SKIPPED: @playwright/test does not resolve from the clone or the host repo');
+  const pw = await launchChromium();
+  for (const n of pw.notes) log(`note: ${n}`);
+  const browser = pw.browser;
+  if (browser === null) log('browser step SKIPPED: no Playwright with a downloaded Chromium (see the notes above)');
   else {
-    const browser = await pw.chromium.launch({ headless: true });
     try {
       const page = await browser.newPage();
       const errors = [];
