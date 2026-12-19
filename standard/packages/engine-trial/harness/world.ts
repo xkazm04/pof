@@ -5,7 +5,8 @@
  *
  * Query:
  *  - `executor=<ExecutorId>`, `api=<GraphicsApi>` (default `cpu` for the cpu executor, else `webgl2`);
- *  - `mode=views|route|late|timed|conformance`; `route` and `timed` answer `fail` until Task 15 writes them;
+ *  - `mode=views|route|late|timed|present|conformance`; `route` is in `worldRoute.ts`, `timed` and `present` in
+ *    `worldTimed.ts`, each file documenting its own query;
  *  - `world=mini|trial`: which world the test or tool started the server on (the server serves one); echoed;
  *  - `target=<TextureTarget>|auto` (default auto: the first of `TARGET_ORDER` the executor lists; a target it does
  *    not list is a `fail` naming it);
@@ -18,42 +19,46 @@
  *    reference camera, so a capture can be compared with a reference; no lens number is typed in the harness. After
  *    `settle()` the run fails when the runtime's `trace().cameraCell` is not the pose's cell (clamped to the grid).
  *    `colour=1` adds the capture's RGBA colour to the result;
- *  - `decode=inprocess`: decode in the frame's own thread instead of the worker (diagnosis only);
+ *  - `decode=inprocess`: decode in the frame's own thread instead of the worker (diagnosis only). A decode worker that
+ *    does not start is a `fail` on every page: `unsupported` is only for an API the browser lacks;
  *  - `chunkTimeoutMs=<n>`: the services' wall-clock timeout (default 30 000; the tests shorten it).
  *
  * Test hook (the harness's own tests only): `mode=services` sets up the clients, exposes them on
  * `window.__worldFrame`, and posts a `pass` result at once, so a test can drive the hand-off from Playwright.
  *
- * Posts one `TrialWorldResult` to the parent, its large buffers transferred.
+ * Posts one `TrialWorldResult` to the parent, its large buffers transferred. What every mode opens is in `worldOpen.ts`.
  */
-import { parseCatalog, parseCatalogShard, parseWorld, type Catalog, type CatalogShard, type World } from '@pof-std/contracts';
-import type { Capture, Executor, ExecutorId, ExecutorInfo, GraphicsApi, TextureTarget } from '@pof-std/engine-render3d';
+import type { Capture, ExecutorInfo, TextureTarget } from '@pof-std/engine-render3d';
 import {
-  TARGET_ORDER, createMemoryLedger, createWorldRuntime, failingExecutor, lateArrivalSteps, lifecycleProblems, runLateArrival, scriptedChunks,
-  stepsThatHeldNothing, type CameraPose, type ChunkSource, type DecodeService, type FailingExecutor, type LateStepResult, type MemoryLedger,
-  type Retention, type RuntimeOptions, type RuntimeStats, type ScriptedChunks, type WorldRuntime,
+  failingExecutor, lateArrivalSteps, lifecycleProblems, runLateArrival, scriptedChunks, stepsThatHeldNothing, type CameraPose, type FailingExecutor,
+  type ChunkSource, type LateStepResult, type RuntimeStats, type ScriptedChunks,
 } from '@pof-std/engine-stream';
-import { LEVELS_V1, cellAt, decodePhf1, groundHeightAt, shardCounts, type LevelPolicy } from '@pof-std/engine-world';
-import { verifyCoverage, type CoverageProblem } from '../src/coverage.ts';
-import { CAMERA, REFERENCE_SIZE } from '../src/views.ts';
+import { cellAt, decodePhf1, groundHeightAt } from '@pof-std/engine-world';
+import type { CoverageProblem } from '../src/coverage.ts';
 import type { CellStatus } from '../src/report.ts';
+import { CAMERA } from '../src/views.ts';
 import { runConformance, type ConformanceStep } from './conformance.ts';
-import { EXECUTORS, NotBuiltError } from './registry.ts';
+import { fixture, fixtureTextures, hostChunks, hostDocs, hostRefs, inProcessDecode, startDecodeWorker, type DocClient, type RefClient } from './worldClient.ts';
 import {
-  DEFAULT_TIMEOUT_MS, fixture, fixtureTextures, hostChunks, hostDocs, hostRefs, inProcessDecode, startDecodeWorker,
-  type DocClient, type RefClient,
-} from './worldClient.ts';
+  LEDGER_CEILING_BYTES, LENS, WORLD_VIEW, WorldOpenError, assertCameraCell, canvasOf, chooseTarget, coverageOf, factoryOf, initExecutor, message, openDecode,
+  openWorld, policyRecord, timeoutOf, type OpenedWorld, type PolicyRecord,
+} from './worldOpen.ts';
+import { route, type RouteResult } from './worldRoute.ts';
+import { present, timed, type PresentResult, type TimedResult } from './worldTimed.ts';
+
+export type * from './worldRoute.ts';
+export type * from './worldTimed.ts';
+export type { BoundaryTimes } from './worldMeter.ts';
+export {
+  LEDGER_CEILING_BYTES, LEDGER_HEADROOM_BYTES, WORLD_VIEW, WorldOpenError, chooseTarget, openWorld, policyFor, retentionFor, type OpenHooks, type OpenedWorld,
+} from './worldOpen.ts';
 
 export const WORLD_RESULT_KIND = 'pof.trial-world-result';
-/** The capture size of every world mode: the reference size, so a capture compares with a reference. */
-export const WORLD_VIEW = REFERENCE_SIZE;
 /**
  * The capture of every late-arrival tick: the invariants read the trace and the executor's counts, not pixels, so a
  * small capture checks the same and costs a fraction of a 320 x 180 one on every tick.
  */
 export const LATE_VIEW = { width: 96, height: 54 } as const;
-export const LEDGER_CEILING_BYTES = 838_860_800;
-export const LEDGER_HEADROOM_BYTES = 67_108_864;
 
 export interface ViewsResult {
   pose: CameraPose;
@@ -82,7 +87,7 @@ export interface LateResult {
   refusedInStep: number;
 }
 
-/** The world frame's one message to its parent. Task 15 adds its own mode results beside these. */
+/** The world frame's one message to its parent: one mode's result beside the fields every mode fills. */
 export interface TrialWorldResult {
   kind: typeof WORLD_RESULT_KIND;
   mode: string;
@@ -95,57 +100,14 @@ export interface TrialWorldResult {
   info?: ExecutorInfo;
   target?: TextureTarget;
   decode?: 'worker' | 'inprocess';
-  policy?: { id: string; detailRadiusCells: number; cellRadiusShards: number; coarseRadiusShards: number };
+  policy?: PolicyRecord;
   views?: ViewsResult;
   late?: LateResult;
   conformance?: ConformanceStep[];
+  route?: RouteResult;
+  timed?: TimedResult;
+  present?: PresentResult;
   ms: number;
-}
-
-/** What `openWorld` gives a mode. `close()` answers the problems it met (a `releaseAll` that rejected). */
-export interface OpenedWorld {
-  runtime: WorldRuntime;
-  executor: Executor;
-  info: ExecutorInfo;
-  target: TextureTarget;
-  chunks: ChunkSource;
-  ledger: MemoryLedger;
-  world: World;
-  catalog: Catalog;
-  policy: LevelPolicy;
-  decode: 'worker' | 'inprocess';
-  /** The host's document service. */
-  docs: DocClient;
-  /** Loads a shard through the host (cached): the runtime's own loader. */
-  shard(sx: number, sz: number): Promise<CatalogShard>;
-  /**
-   * The shards the coverage verifier needs around `cell`: every catalog shard whose Chebyshev shard distance from the
-   * cell's shard is at most the policy's `coarseRadiusShards` (clipped to the grid), loaded through the document
-   * service by a loader of its own, never the runtime's, so what the runtime chose to load cannot shrink what is
-   * required. A shard that cannot be loaded rejects, naming it: a failure of the run, not a smaller requirement.
-   */
-  coverageShards(cell: { x: number; z: number }): Promise<CatalogShard[]>;
-  /** Every catalog shard, through the same independent loader. */
-  allShards(): Promise<CatalogShard[]>;
-  close(): Promise<string[]>;
-}
-
-/** Lets a mode wrap what the runtime is built from (the late script wraps the chunks and the executor). */
-export interface OpenHooks {
-  chunks?: (c: ChunkSource) => ChunkSource;
-  executor?: (e: Executor) => Executor;
-  wait?: RuntimeOptions['wait'];
-  policy?: LevelPolicy;
-}
-
-/** A failure of `openWorld` that is not `fail`: the executor or the decode worker is not there. */
-export class WorldOpenError extends Error {
-  override name = 'WorldOpenError';
-  status: CellStatus;
-  constructor(status: CellStatus, detail: string) {
-    super(detail);
-    this.status = status;
-  }
 }
 
 /** Test hooks of `mode=services` (the harness's own tests). */
@@ -163,199 +125,6 @@ declare global {
     __worldFrame?: WorldFrameHooks;
   }
 }
-
-const EXECUTOR_IDS: readonly string[] = ['playcanvas', 'poof', 'wgpu', 'cpu'];
-const APIS: readonly string[] = ['webgl2', 'webgpu', 'cpu'];
-const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-
-function parsed<T>(what: string, r: { ok: true; value: T } | { ok: false; issues: unknown }): T {
-  if (!r.ok) throw new Error(`${what} does not parse: ${JSON.stringify(r.issues).slice(0, 300)}`);
-  return r.value;
-}
-
-/** The copies an executor keeps (ruling 5). */
-export function retentionFor(info: ExecutorInfo): Retention {
-  if (info.executor === 'cpu') return { gpu: false, meshCpu: true, textureCpu: true };
-  if (info.executor === 'playcanvas') return { gpu: true, meshCpu: true, textureCpu: !info.features.includes('release-sources') };
-  return { gpu: true, meshCpu: false, textureCpu: false };
-}
-
-/** `target=auto` (or absent): the first of TARGET_ORDER the executor lists; an explicit target must be listed. */
-export function chooseTarget(q: URLSearchParams, info: ExecutorInfo): TextureTarget {
-  const asked = q.get('target') ?? 'auto';
-  if (asked === 'auto') return TARGET_ORDER.find((t) => info.textureTargets.includes(t)) ?? 'rgba8';
-  const t = TARGET_ORDER.find((x) => x === asked);
-  if (t === undefined || !info.textureTargets.includes(t)) throw new Error(`target: ${asked} is not one of the executor's texture targets (${info.textureTargets.join(', ')})`);
-  return t;
-}
-
-/** LEVELS_V1 with the query's `radii=d,c,k`, or `fallback` radii when the query names none. */
-export function policyFor(q: URLSearchParams, fallback?: [number, number, number]): LevelPolicy {
-  const raw = q.get('radii');
-  const r = raw === null ? fallback : raw.split(',').map(Number);
-  if (r === undefined) return LEVELS_V1;
-  if (r.length !== 3 || !r.every((n) => Number.isInteger(n) && n >= 0)) throw new Error(`radii: '${raw ?? ''}' is not three non-negative integers`);
-  return { ...LEVELS_V1, id: `levels-v1-radii-${r.join('-')}`, detailRadiusCells: r[0], cellRadiusShards: r[1], coarseRadiusShards: r[2] };
-}
-
-function timeoutOf(q: URLSearchParams): number {
-  const n = Number(q.get('chunkTimeoutMs'));
-  return Number.isInteger(n) && n > 0 ? n : DEFAULT_TIMEOUT_MS;
-}
-
-function canvasOf(width: number, height: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  document.body.appendChild(canvas);
-  return canvas;
-}
-
-function factoryOf(q: URLSearchParams): { id: ExecutorId; api: GraphicsApi; make: () => Promise<Executor> } {
-  const id = q.get('executor') ?? '';
-  const factory = EXECUTOR_IDS.includes(id) ? EXECUTORS[id as ExecutorId] : undefined;
-  if (!factory) throw new WorldOpenError('not-built', 'executor not registered');
-  const api = q.get('api') ?? (id === 'cpu' ? 'cpu' : 'webgl2');
-  if (!APIS.includes(api)) throw new Error(`query: unknown api '${api}'`);
-  const make = async (): Promise<Executor> => {
-    try {
-      return await factory();
-    } catch (e) {
-      if (e instanceof NotBuiltError) throw new WorldOpenError('not-built', e.message);
-      throw e;
-    }
-  };
-  return { id: id as ExecutorId, api: api as GraphicsApi, make };
-}
-
-/** Creates and inits an executor on a canvas of `width` x `height`. */
-async function initExecutor(make: () => Promise<Executor>, api: GraphicsApi, width: number, height: number): Promise<{ executor: Executor; info: ExecutorInfo }> {
-  const executor = await make();
-  const init = await executor.init({ canvas: canvasOf(width, height), api, width, height });
-  if (!init.ok) {
-    executor.destroy();
-    if (init.reason === 'api-unavailable') throw new WorldOpenError('unsupported', init.detail.trim() === '' ? 'init: api-unavailable' : init.detail);
-    throw new Error(`init: init-failed: ${init.detail}`);
-  }
-  return { executor, info: init.info };
-}
-
-/** The decode worker, or in-process with `decode=inprocess`; a worker that does not start is `unsupported`. */
-async function openDecode(q: URLSearchParams): Promise<{ service: DecodeService; kind: 'worker' | 'inprocess'; close(): void }> {
-  if (q.get('decode') === 'inprocess') {
-    const service = await inProcessDecode();
-    return { service, kind: 'inprocess', close: () => service.close() };
-  }
-  const w = await startDecodeWorker();
-  if (typeof w === 'string') throw new WorldOpenError('unsupported', `decode worker: ${w}`);
-  return { service: w.service, kind: 'worker', close: () => w.close() };
-}
-
-/**
- * Opens the world the host serves: the executor from the registry inited on a canvas of the capture size, the texture
- * target, `world.json` and the catalog through the host (parsed with the contract parsers), and the runtime with the
- * level policy, a ledger of 800 MiB with 64 MiB headroom, and the executor's retention. `close()` releases everything,
- * destroys the executor and terminates the decode worker. Throws `WorldOpenError` for `not-built` and `unsupported`.
- */
-export async function openWorld(q: URLSearchParams, hooks: OpenHooks = {}): Promise<OpenedWorld> {
-  const { api, make } = factoryOf(q);
-  const timeout = timeoutOf(q);
-  const docs = hostDocs(timeout);
-  const host = hostChunks(timeout);
-  const decode = await openDecode(q);
-  let executor: Executor | undefined;
-  try {
-    const made = await initExecutor(make, api, WORLD_VIEW.width, WORLD_VIEW.height);
-    executor = hooks.executor ? hooks.executor(made.executor) : made.executor;
-    const info = made.info;
-    const target = chooseTarget(q, info);
-    const world = parsed('world.json', parseWorld(JSON.parse(await docs.get('world.json'))));
-    const catalog = parsed(world.catalog.path, parseCatalog(JSON.parse(await docs.get(world.catalog.path, world.catalog.sha256))));
-    const loaded = new Map<string, Promise<CatalogShard>>();
-    const shard = (sx: number, sz: number): Promise<CatalogShard> => {
-      const key = `${sx},${sz}`;
-      let p = loaded.get(key);
-      if (p === undefined) {
-        const entry = catalog.shards.find((s) => s.x === sx && s.z === sz);
-        p = entry === undefined
-          ? Promise.reject(new Error(`missing: the catalog names no shard (${sx}, ${sz})`))
-          : docs.get(entry.path, entry.sha256).then((text) => parsed(entry.path, parseCatalogShard(JSON.parse(text))));
-        loaded.set(key, p);
-        // A failed load is tried again on the runtime's next ask.
-        p.catch(() => loaded.delete(key));
-      }
-      return p;
-    };
-    const chunks = hooks.chunks ? hooks.chunks(host) : host;
-    const policy = hooks.policy ?? policyFor(q);
-    const ledger = createMemoryLedger({ ceilingBytes: LEDGER_CEILING_BYTES, headroomBytes: LEDGER_HEADROOM_BYTES });
-    const runtime = createWorldRuntime({
-      world, catalog, shards: { load: shard }, chunks, decode: decode.service, executor, target, policy, ledger, retention: retentionFor(info),
-      ...(hooks.wait === undefined ? {} : { wait: hooks.wait }),
-    });
-    // The coverage verifier's own shard loader: separate requests, a separate cache, failures not kept.
-    const verifierCache = new Map<string, Promise<CatalogShard>>();
-    const verifierShard = (entry: Catalog['shards'][number]): Promise<CatalogShard> => {
-      const key = `${entry.x},${entry.z}`;
-      let p = verifierCache.get(key);
-      if (p === undefined) {
-        p = docs.get(entry.path, entry.sha256)
-          .then((text) => parsed(entry.path, parseCatalogShard(JSON.parse(text))))
-          .catch((e: unknown) => {
-            verifierCache.delete(key);
-            throw new Error(`coverage: shard (${entry.x}, ${entry.z}) (${entry.path}) could not be loaded: ${message(e)}`);
-          });
-        verifierCache.set(key, p);
-      }
-      return p;
-    };
-    const counts = shardCounts(world.grid);
-    const coverageShards = (cell: { x: number; z: number }): Promise<CatalogShard[]> => {
-      const cx = Math.floor(cell.x / world.grid.shardCells);
-      const cz = Math.floor(cell.z / world.grid.shardCells);
-      const r = policy.coarseRadiusShards;
-      const wanted: Promise<CatalogShard>[] = [];
-      for (let sz = Math.max(0, cz - r); sz <= Math.min(counts.z - 1, cz + r); sz++) {
-        for (let sx = Math.max(0, cx - r); sx <= Math.min(counts.x - 1, cx + r); sx++) {
-          const entry = catalog.shards.find((e) => e.x === sx && e.z === sz);
-          wanted.push(entry === undefined ? Promise.reject(new Error(`coverage: the catalog names no shard (${sx}, ${sz})`)) : verifierShard(entry));
-        }
-      }
-      return Promise.all(wanted);
-    };
-    const ex = executor;
-    return {
-      runtime, executor: ex, info, target, chunks, ledger, world, catalog, policy, decode: decode.kind, docs, shard, coverageShards,
-      allShards: () => Promise.all(catalog.shards.map(verifierShard)),
-      async close() {
-        const problems: string[] = [];
-        try {
-          await runtime.releaseAll();
-        } catch (e) {
-          problems.push(`releaseAll rejected: ${message(e)}`);
-        }
-        try {
-          ex.destroy();
-        } catch (e) {
-          problems.push(`destroy threw: ${message(e)}`);
-        }
-        decode.close();
-        return problems;
-      },
-    };
-  } catch (e) {
-    try {
-      executor?.destroy();
-    } catch {
-      // the open failed already; that is what is reported
-    }
-    decode.close();
-    throw e;
-  }
-}
-
-/** The reference camera's lens, added to every pose the harness builds. */
-const LENS = { fovY: CAMERA.fovY, near: CAMERA.near, far: CAMERA.far };
 
 /** The world's spawn at `CAMERA.eyeHeight` above the spawn cell's sim heightfield, pitch 0, with the reference lens. */
 async function spawnPose(w: OpenedWorld): Promise<CameraPose> {
@@ -380,29 +149,8 @@ function queryPose(q: URLSearchParams): CameraPose {
   return { x: n('x'), y: n('y'), z: n('z'), yaw: n('yaw'), pitch: n('pitch'), ...LENS };
 }
 
-/** The cell of a pose, clamped to the grid (a pose outside it uses the nearest cell). */
-function poseCell(world: World, pose: CameraPose): { x: number; z: number } {
-  const g = world.grid;
-  const clamp = (v: number, n: number): number => Math.min(n - 1, Math.max(0, v));
-  return { x: clamp(Math.floor((pose.x - g.originX) / g.cellSize), g.cellsX), z: clamp(Math.floor((pose.z - g.originZ) / g.cellSize), g.cellsZ) };
-}
-
-const radiiOf = (p: LevelPolicy) => ({ detailCells: p.detailRadiusCells, cellShards: p.cellRadiusShards, coarseShards: p.coarseRadiusShards });
-const policyRecord = (p: LevelPolicy): NonNullable<TrialWorldResult['policy']> =>
-  ({ id: p.id, detailRadiusCells: p.detailRadiusCells, cellRadiusShards: p.cellRadiusShards, coarseRadiusShards: p.coarseRadiusShards });
-
-/** Coverage of a frame and the capture's own account of it, over the shards `coverageShards` loads for the trace's camera cell. */
-async function coverageOf(w: OpenedWorld, frame: ReturnType<WorldRuntime['frame']>, culled: boolean): Promise<CoverageProblem[]> {
-  const s = w.executor.stats();
-  const trace = w.runtime.trace();
-  const shards = await w.coverageShards(trace.cameraCell);
-  return verifyCoverage({
-    world: w.world, catalog: w.catalog, shards, radii: radiiOf(w.policy), trace, frame, culled,
-    stats: { instances: s.instances, skippedInstances: s.skippedInstances, ignoredHandles: s.ignoredHandles },
-  });
-}
-
-type Run = { result: Omit<TrialWorldResult, 'kind' | 'mode' | 'origin' | 'ms'>; transfer?: Transferable[] };
+/** What a mode answers: its part of the result and the buffers to transfer. */
+export type Run = { result: Omit<TrialWorldResult, 'kind' | 'mode' | 'origin' | 'ms'>; transfer?: Transferable[] };
 
 async function views(q: URLSearchParams): Promise<Run> {
   const w = await openWorld(q);
@@ -413,9 +161,7 @@ async function views(q: URLSearchParams): Promise<Run> {
     w.runtime.setCamera(pose);
     await w.runtime.settle();
     // The coverage helper and the verifier centre on the cell the runtime reports, so that report is checked first.
-    const want = poseCell(w.world, pose);
-    const got = w.runtime.trace().cameraCell;
-    if (got.x !== want.x || got.z !== want.z) throw new Error(`views: the runtime reports camera cell (${got.x}, ${got.z}), the pose's cell is (${want.x}, ${want.z})`);
+    assertCameraCell(w, pose, 'views');
     const frame = w.runtime.frame(WORLD_VIEW, { cull: true });
     capture = await w.executor.capture(frame);
     const coverage = await coverageOf(w, frame, true);
@@ -537,7 +283,9 @@ async function run(q: URLSearchParams): Promise<Run> {
     if (mode === 'late') return await late(q);
     if (mode === 'conformance') return await conformance(q);
     if (mode === 'services') return services(q);
-    if (mode === 'route' || mode === 'timed') return { result: { status: 'fail', detail: 'mode not implemented until task 15' } };
+    if (mode === 'route') return await route(q);
+    if (mode === 'timed') return await timed(q);
+    if (mode === 'present') return await present(q);
     return { result: { status: 'fail', detail: `query: unknown mode '${mode}'` } };
   } catch (e) {
     if (e instanceof WorldOpenError) return { result: { status: e.status, detail: e.message } };

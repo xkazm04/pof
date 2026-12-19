@@ -151,7 +151,8 @@ import(${JSON.stringify(entryUrl)}).then(() => {
 
 /**
  * Starts the decode worker and waits for its first answer. Resolves with the service, or with the reason it did not
- * start (a string): the caller reports `unsupported: decode worker: <reason>` and does not fall back.
+ * start (a string): the caller fails the page naming the decode worker and does not fall back (a worker that does
+ * not start is never `unsupported`, which is only for an API the browser lacks).
  */
 export async function startDecodeWorker(timeoutMs = WORKER_START_MS): Promise<DecodeWorker | string> {
   if (typeof Worker === 'undefined') return 'Worker is absent in the frame';

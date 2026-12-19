@@ -206,7 +206,7 @@ describe('engine-exec-playcanvas at boundary version 2 (installed Chrome, real G
         const shot = await rig.shoot(`mini-${p.label}`, views!.pose);
         const c = compareCapture(shot.capture, views!, { near: views!.pose.near, far: views!.pose.far }, THRESHOLDS, new Set(terrainEntitiesOf(shot.trace)));
         record(`${api} mini ${p.label}${extra === '' ? '' : ` (${extra.slice(1)})`}`, c);
-        expect(c.why.filter((x) => !x.startsWith('note:'))).toEqual([]);
+        expect(c.why).toEqual([]);
         expect(c.pass).toBe(true);
       } finally {
         await rig.close();

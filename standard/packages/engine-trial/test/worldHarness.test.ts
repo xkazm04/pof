@@ -1,8 +1,8 @@
 /**
  * The world harness end to end in headless Chromium on SwiftShader (no GPU, no window): the host page fetches and
  * verifies every byte of the world and hands it to the sandboxed frame, which runs the stream runtime with the CPU
- * reference and its decode worker. One server (on a copy of the mini world with one tampered blob and one reference
- * file added), one browser, one page per mode.
+ * reference and its decode worker. One server (on a copy of the mini world with one tampered blob, one reference file
+ * and the CPU references of its `rural-fast` route added), one browser, one page per mode.
  */
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
@@ -20,6 +20,7 @@ import { GAME_FRAME_SANDBOX } from '@pof-std/engine-host';
 import { serviceUrl } from '../harness/chunkHost.ts';
 import type { TrialHostState } from '../harness/host.ts';
 import { SWIFTSHADER_ARGS } from '../src/matrix.ts';
+import { writeReferences } from '../src/references.ts';
 import { startTrialServer, type TrialServer } from '../src/server.ts';
 import { CAMERA, REFERENCE_SIZE } from '../src/views.ts';
 
@@ -111,6 +112,8 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
     writeFileSync(join(dir, 'blobs', 'ab', TAMPERED), 'these bytes do not hash to their name');
     mkdirSync(join(dir, '.refs', 'probe'), { recursive: true });
     writeFileSync(join(dir, '.refs', 'probe', 'ref.bin'), REF);
+    // The CPU references of the mini world's rural-fast route (three poses), as phase2 refs writes them for the trial world.
+    await writeReferences({ worldDir: dir, policy: LEVELS_V1, target: 'bc7', what: 'route' });
     server = await startTrialServer({ worldDir: dir });
     browser = await chromium.launch({ args: SWIFTSHADER_ARGS });
   }, 60_000);
@@ -304,7 +307,7 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
     }
   }, RESULT_MS);
 
-  it('mode=conformance runs every step on fixtures decoded by the worker; route waits for task 15', async () => {
+  it('mode=conformance runs every step on fixtures decoded by the worker', async () => {
     const { page, state } = await open('mode=conformance&world=mini&executor=cpu');
     try {
       const r = state.world!;
@@ -317,10 +320,63 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
     } finally {
       await page.close();
     }
-    // route and timed share one branch; one page shows it.
-    const later = await open('mode=route&world=mini&executor=cpu');
-    await later.page.close();
-    expect(later.state.world).toMatchObject({ mode: 'route', status: 'fail', detail: 'mode not implemented until task 15' });
+  }, RESULT_MS);
+
+  it('mode=route walks the route twice with one executor life, every pose matching its reference, and leaves nothing after the release', async () => {
+    const { page, state } = await open('mode=route&world=mini&executor=cpu&passes=2');
+    try {
+      const r = state.world!;
+      expect(r.detail).toBe('');
+      expect(r).toMatchObject({ mode: 'route', status: 'pass', origin: 'null', decode: 'worker', target: 'bc7' });
+      const route = r.route!;
+      expect(route).toMatchObject({ route: 'rural-fast', poses: 3, highWaterRatio: 'unmeasured', captures: [] });
+      expect(route.thresholds.frozen).toBe(false);
+      expect(route.passes.map((p) => [p.pass, p.passed, p.failed])).toEqual([[1, 3, 0], [2, 3, 0]]);
+      for (const p of route.passes) {
+        expect(p.transitions.map((t) => t.id)).toEqual(['route-000', 'route-001', 'route-002']);
+        for (const t of p.transitions) {
+          expect([t.id, t.why]).toEqual([t.id, []]);
+          expect(t).toMatchObject({ pass: true, settled: true, coverage: [], coverageProblems: 0, drawHashEqual: true, lifecycle: [] });
+          expect(t.comparison).toMatchObject({ pass: true, why: [], idDiff: 0, shrunkEntities: [] });
+          expect(t.ticks).toBeGreaterThan(0);
+          expect(t.ledgerTotal).toBeGreaterThan(0);
+          expect(t.resourceBytes.meshCpu).toBeGreaterThan(0);
+        }
+        // The CPU reference reports no GPU entries and no kernel: those figures are absent, never zero.
+        expect(p).toMatchObject({ contentHighWater: 'unmeasured', wasmMemory: 'unmeasured' });
+        expect(p.boundaries).toMatchObject({ batchCopyBytes: 'unmeasured', batchStagedBytes: 'unmeasured' });
+        expect(p.ledgerPeakTotal).toBeGreaterThan(0);
+        expect(p.ledgerPeakTotal).toBeLessThanOrEqual(838_860_800);
+      }
+      const [one, two] = route.passes;
+      // Pass 1 starts cold and loads everything; pass 2 continues the same executor and runtime with nothing released.
+      expect(one.ledgerAtStart).toBe(0);
+      expect(one.boundaries.fetches).toBeGreaterThan(0);
+      expect(one.boundaries.resourceBatches).toBeGreaterThan(0);
+      expect(one.counters.firstAdmissionBytes).toBeGreaterThan(0);
+      expect(two.ledgerAtStart).toBeGreaterThan(0);
+      expect(two.seqAtStart).toBe(one.seqAtEnd);
+      expect(two.counters.firstAdmissionBytes).toBe(0);
+      expect(route.release).toEqual({ liveReservations: 0, ledgerTotal: 0, meshGpu: 'unmeasured', textureGpu: 'unmeasured', meshCpu: 0, textureCpu: 0, lifecycle: [], zero: true });
+      expect(route.notes.length).toBeGreaterThan(0);
+    } finally {
+      await page.close();
+    }
+  }, RESULT_MS);
+
+  it('mode=route reports a pass whose pose cannot settle as failing, naming the pose, and still releases everything', async () => {
+    const { page, state } = await open('mode=route&world=mini&executor=cpu&passes=1&limit=2&settleTicks=1');
+    try {
+      const r = state.world!;
+      expect(r).toMatchObject({ mode: 'route', status: 'fail' });
+      expect(r.detail).toMatch(/^pass 1 route-000: did not settle: not settled after 1 ticks/);
+      const p = r.route!.passes[0];
+      expect(p.transitions[0]).toMatchObject({ id: 'route-000', pass: false, settled: false, ticks: 1, comparison: 'unmeasured', coverage: 'unmeasured', drawHashEqual: 'unmeasured' });
+      expect(p.failed).toBeGreaterThan(0);
+      expect(r.route!.release).toMatchObject({ liveReservations: 0, ledgerTotal: 0, zero: true });
+    } finally {
+      await page.close();
+    }
   }, RESULT_MS);
 
   it('mode=late on the mini world passes every invariant with the decode worker; step 3 is skipped with its note', async () => {

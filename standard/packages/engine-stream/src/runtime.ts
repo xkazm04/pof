@@ -78,8 +78,14 @@ export interface RuntimeStats {
   counters: LedgerCounters;
   /** Cells whose terrain is drawn coarser than wanted. */
   fallbackCells: number;
-  /** R4: what the ledger holds as gpu and cpuRetained against what the executor reports for the kept copies. */
-  reconcile: { ledger: number; executor: number; equal: boolean };
+  /**
+   * R4: what the ledger holds as gpu and cpuRetained against what the executor reports for the kept copies. The
+   * executor side leaves out wrap variants (R29 follow-up): `textureVariantGpu` is taken from `textureGpu`, and from
+   * `textureCpu` too when texture sources are kept, because an executor that keeps sources keeps a variant's copy of the
+   * same bytes (`engine-exec-playcanvas`: textureCpu equals textureGpu). The ledger knows nothing of variants, so a
+   * world with a texture under two wraps reconciles equal and `variantGpu` still shows what the variants cost.
+   */
+  reconcile: { ledger: number; executor: number; equal: boolean; /** `textureVariantGpu` as the executor reports it; 0 when it reports none. */ variantGpu: number };
   /** Failures by kind: fetches and decodes that rejected, resource and world batches the executor refused or threw on, shard loads, estimates found too small. */
   failures: { fetch: number; decode: number; batch: number; world: number; shards: number; estimate: number };
   /** Requests released as 'cancelled'. */
@@ -579,13 +585,15 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       const live = binder.live();
       const lh = ledger.held();
       const rb = o.executor.stats().resourceBytes;
-      const executor = (retention.gpu ? (rb.meshGpu ?? 0) + (rb.textureGpu ?? 0) : 0) + (retention.meshCpu ? rb.meshCpu ?? 0 : 0) + (retention.textureCpu ? rb.textureCpu ?? 0 : 0);
+      const variantGpu = rb.textureVariantGpu ?? 0;
+      const executor = (retention.gpu ? (rb.meshGpu ?? 0) + (rb.textureGpu ?? 0) - variantGpu : 0) + (retention.meshCpu ? rb.meshCpu ?? 0 : 0)
+        + (retention.textureCpu ? (rb.textureCpu ?? 0) - variantGpu : 0);
       const fromLedger = lh.gpu + lh.cpuRetained;
       const c = requests.counts();
       return {
         resident: { instances: live.length, triangles: live.reduce((a, l) => a + trianglesOf(l.resource, l.lod, l.record.part), 0) },
         submitted: { ...submitted }, ledger: lh, counters: ledger.counters(), fallbackCells,
-        reconcile: { ledger: fromLedger, executor, equal: fromLedger === executor },
+        reconcile: { ledger: fromLedger, executor, equal: fromLedger === executor, variantGpu },
         failures: { fetch: c.fetch, decode: c.decode, batch: failures.batch, world: failures.world, shards: failures.shards, estimate: c.estimate },
         cancelled: c.cancelled, handles: { pool: binder.handlesLive(), live: live.length }, deviceGeneration: deviceGen,
       };

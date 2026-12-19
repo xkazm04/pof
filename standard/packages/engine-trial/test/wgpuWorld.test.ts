@@ -287,7 +287,7 @@ describe('engine-exec-wgpu: the kernel at boundary version 2 (installed Chrome, 
               const shot = await rig.shoot(`mini-${p.label}`, views!.pose);
               const c = compareCapture(shot.capture, views!, { near: views!.pose.near, far: views!.pose.far }, THRESHOLDS, new Set(terrainEntitiesOf(shot.trace)));
               print(`${api} mini ${p.label} (reconcile ${JSON.stringify(views!.reconcile)})`, c);
-              expect(c.why.filter((x) => !x.startsWith('note:'))).toEqual([]);
+              expect(c.why).toEqual([]);
               expect(c.pass).toBe(true);
             } finally {
               await rig.close();

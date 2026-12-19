@@ -15,6 +15,9 @@
  *     coverage or lifecycle problem and reconciles; its comparison with the committed reference is printed, not
  *     asserted (a later task calibrates the thresholds). With `POF_TRIAL_DUMP=<dir>` each capture is also written there
  *     in the reference `.bin` layout, for a look at where it differs.
+ *  f. `mode=route&limit=5&passes=2` on the trial world passes: every pose of both passes matches its reference in the
+ *     frame, pass 2's content high-water mark is within 2 % of pass 1's, and the release leaves nothing.
+ *  g. `mode=timed&seconds=5` completes on the trial world, and `mode=present` at `cliff-top-oblique` answers.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -150,7 +153,7 @@ describe('engine-exec-poof at boundary version 2 (installed Chrome, real GPU)', 
             const shot = await rig.shoot(`mini-${p.label}`, views!.pose);
             const c = compareCapture(shot.capture, views!, { near: views!.pose.near, far: views!.pose.far }, THRESHOLDS, new Set(terrainEntitiesOf(shot.trace)));
             record(`${api} mini ${p.label}`, c);
-            expect(c.why.filter((x) => !x.startsWith('note:'))).toEqual([]);
+            expect(c.why).toEqual([]);
             expect(c.pass).toBe(true);
           } finally {
             await rig.close();
@@ -191,6 +194,34 @@ describe('engine-exec-poof at boundary version 2 (installed Chrome, real GPU)', 
           }
         }
       }, RESULT_MS * 3);
+
+      it(`f. ${api}: mode=route with limit=5 and passes=2 on the trial world passes and releases to zero`, async ({ skip }) => {
+        if (!GPU) skip(NEEDS_GPU);
+        if (!WORLD) skip(NEEDS_WORLD);
+        const { state } = await open(trial!, `mode=route&world=trial&executor=poof&api=${api}&limit=5&passes=2`);
+        const r = state.world!;
+        const route = r.route!;
+        process.stdout.write(`poof ${api} route: ${JSON.stringify(route.passes.map((p) => ({ pass: p.pass, passed: p.passed, ledgerPeakTotal: p.ledgerPeakTotal, contentHighWater: p.contentHighWater, boundaries: p.boundaries })))}\n`);
+        expect(r.detail).toBe('');
+        expect(r).toMatchObject({ mode: 'route', status: 'pass' });
+        expect(route.passes.map((p) => [p.passed, p.failed])).toEqual([[5, 0], [5, 0]]);
+        expect(route.highWaterRatio).toBeLessThanOrEqual(1.02);
+        expect(route.release).toMatchObject({ liveReservations: 0, ledgerTotal: 0, meshGpu: 0, textureGpu: 0, zero: true });
+      }, RESULT_MS);
+
+      it(`g. ${api}: mode=timed for five seconds completes and mode=present answers on the trial world`, async ({ skip }) => {
+        if (!GPU) skip(NEEDS_GPU);
+        if (!WORLD) skip(NEEDS_WORLD);
+        const t = (await open(trial!, `mode=timed&world=trial&executor=poof&api=${api}&seconds=5`)).state.world!;
+        const { notes: _notes, parentCells, ...shown } = t.timed!;
+        process.stdout.write(`poof ${api} timed: ${JSON.stringify({ ...shown, parentCells: { episodes: parentCells.episodes, cellFrames: parentCells.cellFrames } })}\n`);
+        expect([t.status, t.detail]).toEqual(['pass', '']);
+        expect(t.timed!.frames).toBeGreaterThan(1);
+        expect(t.timed!.undrawnFrames).toBe(0);
+        const p = (await open(trial!, `mode=present&world=trial&executor=poof&api=${api}&view=cliff-top-oblique&width=640&height=360`)).state.world!;
+        expect([p.status, p.detail]).toEqual(['pass', '']);
+        expect(p.present).toMatchObject({ view: 'cliff-top-oblique', width: 640, height: 360, drawn: true });
+      }, RESULT_MS);
     });
   }
 });

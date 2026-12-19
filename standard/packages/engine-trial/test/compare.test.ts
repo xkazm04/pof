@@ -46,8 +46,8 @@ function paint(c: Capture, x0: number, y0: number, w: number, h: number, id: num
   for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) c.entityIds[y * W + x] = id;
 }
 const cmp = (ref: Capture, got: Capture) => compareCapture(ref, got, CAM, T, TERRAIN);
-/** The failed conditions, without the informational notes. */
-const failed = (r: { why: string[] }): string[] => r.why.filter((s) => !s.startsWith('note:'));
+/** The failed conditions: `why` holds failures only (R26); notes are in `notes`. */
+const failed = (r: { why: string[] }): string[] => r.why;
 
 describe('linearDepth', () => {
   it('maps 0 to near and 1 to far, and inverts the projection', () => {
@@ -97,10 +97,10 @@ describe('holes and terrainHoles', () => {
 });
 
 describe('the thresholds file', () => {
-  it('holds the starting values of R25, not frozen', () => {
+  it('holds the starting values of R25 and the shrunk-entity rule of R26, not frozen', () => {
     expect(T).toEqual({
       idDiffMax: 0.005, interiorDiffMax: 0, largestRegionReport: 12, missingEntityMinPixels: 6, depthAbsMetres: 0.02, depthRel: 0.002, depthQuantile: 0.999,
-      frozen: false,
+      shrunkEntityMinPixels: 24, shrunkEntityKeep: 0.5, frozen: false,
     });
   });
 });
@@ -108,8 +108,8 @@ describe('the thresholds file', () => {
 describe('compareCapture', () => {
   it('a capture compared with itself passes with all zeros', () => {
     expect(cmp(scene(), scene())).toEqual({
-      pixels: W * H, idDiff: 0, interiorDiff: 0, largestRegion: 0, missingEntities: [], extraEntities: [], depthOver: 0, holes: 0, referenceHoles: 0, terrainHoles: 0,
-      terrainLost: 0, pass: true, why: [],
+      pixels: W * H, idDiff: 0, interiorDiff: 0, largestRegion: 0, missingEntities: [], extraEntities: [], shrunkEntities: [], depthOver: 0, holes: 0, referenceHoles: 0, terrainHoles: 0,
+      terrainLost: 0, pass: true, why: [], notes: [],
     });
   });
 
@@ -122,7 +122,7 @@ describe('compareCapture', () => {
     expect(r.interiorDiff).toBeCloseTo(25 / (W * H), 9);
     expect(r.pass).toBe(false);
     expect(failed(r)).toEqual([expect.stringContaining('interiorDiff')]);
-    expect(r.why).toContain('note: largestRegion 25 pixels is above 12 (reported, not a condition)');
+    expect(r.notes).toEqual(['largestRegion 25 pixels is above 12 (reported, not a condition)']);
   });
 
   it('an entity with 20 reference pixels and none in the capture is listed missing', () => {
@@ -208,6 +208,15 @@ describe('compareCapture', () => {
       paint(got, SPLIT, HORIZON, 1, 6, 0);
       only(got, 'terrainLost');
     });
+    it('shrunk: the rock keeps 36 of its 100 reference pixels (its two-pixel rim drawn as ground)', () => {
+      const got = scene();
+      // Only the rim within two pixels of the rock's edge is not interior, so no interior pixel changes.
+      paint(got, ROCK.x, ROCK.y, ROCK.w, 2, 6);
+      paint(got, ROCK.x, ROCK.y + 8, ROCK.w, 2, 6);
+      paint(got, ROCK.x, ROCK.y + 2, 2, 6, 6);
+      paint(got, ROCK.x + 8, ROCK.y + 2, 2, 6, 6);
+      only(got, 'shrunk');
+    });
     it('terrainHoles: an enclosed crack the reference shares (writeReferences refuses such a reference; the rule still holds)', () => {
       const ref = scene();
       ref.entityIds[45 * W + 20] = 0;
@@ -278,6 +287,51 @@ describe('compareCapture', () => {
     });
   });
 
+  describe('the shrunk-entity rule (R26)', () => {
+    /** A thin pole: an entity one pixel wide and `h` tall on terrain 5, at column 40 from row 50. */
+    const pole = (h: number): Capture => {
+      const c = scene();
+      paint(c, 40, 50, 1, h, 12);
+      return c;
+    };
+    it('a thin entity of 30 pixels mostly missing fails, listed under shrunkEntities, while its idDiff and interiorDiff pass', () => {
+      const ref = pole(30);
+      const got = copy(ref);
+      paint(got, 40, 50, 1, 20, 5);
+      const r = cmp(ref, got);
+      expect(r.idDiff).toBeLessThan(T.idDiffMax);
+      expect(r.interiorDiff).toBe(0);
+      expect(r.missingEntities).toEqual([]);
+      expect(r.shrunkEntities).toEqual([12]);
+      expect(r.pass).toBe(false);
+      expect(r.why).toEqual([expect.stringContaining('shrunk entities 12')]);
+    });
+    it('half kept passes; one pixel fewer than half fails', () => {
+      const ref = pole(30);
+      const half = copy(ref);
+      paint(half, 40, 50, 1, 15, 5);
+      expect(cmp(ref, half).pass, cmp(ref, half).why.join(' | ')).toBe(true);
+      const less = copy(ref);
+      paint(less, 40, 50, 1, 16, 5);
+      expect(cmp(ref, less).shrunkEntities).toEqual([12]);
+    });
+    it('the pixels kept are counted by id anywhere in the capture, not in place', () => {
+      const ref = pole(30);
+      const got = scene();
+      paint(got, 60, 50, 1, 30, 12);
+      const r = cmp(ref, got);
+      expect(r.shrunkEntities).toEqual([]);
+    });
+    it('an entity below 24 reference pixels is not judged by the rule; an entity with none left is missing, not shrunk', () => {
+      const ref = pole(23);
+      const got = copy(ref);
+      paint(got, 40, 50, 1, 22, 5);
+      expect(cmp(ref, got).shrunkEntities).toEqual([]);
+      const gone = cmp(pole(30), scene());
+      expect([gone.missingEntities, gone.shrunkEntities]).toEqual([[12], []]);
+    });
+  });
+
   describe('what correct rasterisers may differ on passes', () => {
     it('a one-pixel shift of a 10 by 30 silhouette', () => {
       const ref = scene();
@@ -290,7 +344,9 @@ describe('compareCapture', () => {
       expect(r.interiorDiff).toBe(0);
       expect(r.largestRegion).toBe(30);
       expect(r.pass, r.why.join(' | ')).toBe(true);
-      expect(r.why).toEqual(['note: largestRegion 30 pixels is above 12 (reported, not a condition)']);
+      // A note never makes why non-empty (R26): why.length === 0 means passed.
+      expect(r.why).toEqual([]);
+      expect(r.notes).toEqual(['largestRegion 30 pixels is above 12 (reported, not a condition)']);
     });
     it('a one-pixel difference along the terrain sky silhouette', () => {
       const got = scene();

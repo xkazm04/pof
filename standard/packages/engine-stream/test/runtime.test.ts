@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { baseLevelFor, wantedResources } from '@pof-std/engine-world';
 import type { CatalogShard, TextureResource } from '@pof-std/contracts';
-import { bootstrapResources, memoryChunks, type ChunkSource } from '../src/index.ts';
+import {
+  bootstrapResources, createDecodeService, createMemoryLedger, createWorldRuntime, fakeCodec, memoryChunks, recordingExecutor, shardLoader, type ChunkSource, type Retention,
+} from '../src/index.ts';
 import { POLICY, idOfKey, poseAt, rig, synthetic } from './runtimeWorld.ts';
 
 const ids = (keys: Iterable<string>): string[] => [...keys].sort();
@@ -162,6 +164,58 @@ describe('settling', () => {
     expect(runtime.stats().failures).toMatchObject({ fetch: 2, decode: 0 });
     expect(ledger.counters().wastedBytes).toBe(0);
     expect(runtime.stats().reconcile.equal).toBe(true);
+  });
+});
+
+describe('the reconcile with wrap variants (R29 follow-up)', () => {
+  /**
+   * The recording executor's bytes moved to the entries of a GPU executor, plus `V` bytes of wrap variants counted in
+   * `textureGpu` and `textureVariantGpu` (and in `textureCpu` when sources are kept), as PlayCanvas reports a texture
+   * held under two wraps. The ledger knows nothing of variants.
+   */
+  async function variantRig(retention: Retention, V: number) {
+    const sw = await synthetic();
+    const inner = recordingExecutor();
+    const init = await inner.init({ api: 'cpu', width: 16, height: 16 });
+    if (!init.ok) throw new Error(init.detail);
+    const executor: typeof inner = {
+      ...inner,
+      stats() {
+        const s = inner.stats();
+        const mesh = s.resourceBytes.meshCpu ?? 0;
+        const tex = s.resourceBytes.textureCpu ?? 0;
+        return {
+          ...s,
+          resourceBytes: {
+            meshGpu: mesh, textureGpu: tex + V, textureVariantGpu: V, meshCpu: retention.meshCpu ? mesh : 0, textureCpu: retention.textureCpu ? tex + V : 0,
+          },
+        };
+      },
+    };
+    const runtime = createWorldRuntime({
+      world: sw.world, catalog: sw.catalog, shards: shardLoader(sw.shards), chunks: memoryChunks(sw.blobs), decode: createDecodeService(fakeCodec()),
+      executor, target: 'bc7', policy: POLICY, ledger: createMemoryLedger({ ceilingBytes: 1 << 30, headroomBytes: 0 }), retention,
+    });
+    runtime.setCamera(poseAt(sw, 4, 4));
+    await runtime.settle();
+    return runtime;
+  }
+
+  it('the executor side is textureGpu minus textureVariantGpu, so it reconciles equal and still shows the variant bytes', async () => {
+    const r = (await variantRig({ gpu: true, meshCpu: false, textureCpu: false }, 4096)).stats().reconcile;
+    expect(r.equal).toBe(true);
+    expect(r.variantGpu).toBe(4096);
+    expect(r.executor).toBe(r.ledger);
+  });
+
+  it('with texture sources kept, the variant copy in textureCpu is left out the same way', async () => {
+    const r = (await variantRig({ gpu: true, meshCpu: true, textureCpu: true }, 1000)).stats().reconcile;
+    expect([r.equal, r.variantGpu]).toEqual([true, 1000]);
+  });
+
+  it('an executor that reports no variants shows 0', async () => {
+    const r = (await variantRig({ gpu: true, meshCpu: false, textureCpu: false }, 0)).stats().reconcile;
+    expect([r.equal, r.variantGpu]).toEqual([true, 0]);
   });
 });
 

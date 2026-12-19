@@ -32,6 +32,7 @@ import {
 } from '@pof-std/engine-stream';
 import { cellAt, decodePhf1, groundHeightAt, shardCounts, type Heightfield, type LevelPolicy } from '@pof-std/engine-world';
 import { holes, terrainHoleComponents } from './compare.ts';
+import { drawListBytes, encodeReference } from './referenceFormat.ts';
 import { verifyCoverage } from './coverage.ts';
 import { REFERENCE_SIZE, VIEW_IDS, outdoorViews, routePoses, type NamedView } from './views.ts';
 
@@ -74,6 +75,8 @@ export interface ReferenceObservation {
   submitted: { instances: number; triangles: number };
   handles: { pool: number; live: number };
 }
+
+export { encodeReference, readReference } from './referenceFormat.ts';
 
 const sha256 = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -303,42 +306,9 @@ export async function referenceRig(w: ReferenceWorld, policy: LevelPolicy, targe
   };
 }
 
-/** The `.bin` layout: entity ids as u32 then depth as f32, both little-endian, row 0 first. */
-export function encodeReference(c: Pick<Capture, 'width' | 'height' | 'entityIds' | 'depth'>): Uint8Array {
-  const n = c.width * c.height;
-  const out = new Uint8Array(n * 8);
-  const dv = new DataView(out.buffer);
-  for (let i = 0; i < n; i++) dv.setUint32(i * 4, c.entityIds[i], true);
-  for (let i = 0; i < n; i++) dv.setFloat32(n * 4 + i * 4, c.depth[i], true);
-  return out;
-}
-
-/** Reads a `.bin` back; throws when its length does not fit the size. */
-export function readReference(bytes: Uint8Array, size: { width: number; height: number }): Pick<Capture, 'width' | 'height' | 'entityIds' | 'depth'> {
-  const n = size.width * size.height;
-  if (bytes.length !== n * 8) throw new RangeError(`a ${size.width}x${size.height} reference is ${n * 8} bytes, got ${bytes.length}`);
-  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const entityIds = new Uint32Array(n);
-  const depth = new Float32Array(n);
-  for (let i = 0; i < n; i++) entityIds[i] = dv.getUint32(i * 4, true);
-  for (let i = 0; i < n; i++) depth[i] = dv.getFloat32(n * 4 + i * 4, true);
-  return { width: size.width, height: size.height, entityIds, depth };
-}
-
-/** sha256 of the draw list as (entity id, LOD) u32 little-endian pairs in list order. */
+/** sha256 of the draw list as (entity id, LOD) u32 little-endian pairs in list order (`drawListBytes`). */
 export function drawHash(frame: FrameRequest, trace: RuntimeTrace): string {
-  const draw = frame.draw;
-  if (!draw) throw new Error('drawHash: the frame has no locked draw list');
-  const entity = new Map(trace.instances.map((i) => [i.handle, i.entity]));
-  const out = new Uint8Array(draw.handles.length * 8);
-  const dv = new DataView(out.buffer);
-  draw.handles.forEach((h, k) => {
-    const e = entity.get(h);
-    if (e === undefined) throw new Error(`drawHash: listed handle ${h} is not a live instance`);
-    dv.setUint32(k * 8, e, true);
-    dv.setUint32(k * 8 + 4, draw.lods[k], true);
-  });
-  return sha256(out);
+  return sha256(drawListBytes(frame, trace));
 }
 
 /** The entity ids of every live terrain instance, sorted, without duplicates. */

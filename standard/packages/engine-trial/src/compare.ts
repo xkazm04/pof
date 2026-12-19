@@ -9,6 +9,10 @@
  *    rasterisation difference, so the starting threshold allows none.
  *  - `missingEntities` / `extraEntities`: ids (never 0) with at least `missingEntityMinPixels` pixels in one capture
  *    and none in the other.
+ *  - `shrunkEntities` (ruling R26): ids with at least `shrunkEntityMinPixels` reference pixels of which the capture,
+ *    counting the id anywhere, keeps fewer than `shrunkEntityKeep` of that count. A thin entity (a pole, a fence) that
+ *    loses most of its pixels changes too few pixels to fail `idDiff` and none of them is interior, so without this
+ *    rule it would pass. An entity with no pixel left is `missing`, not also shrunk.
  *  - `terrainLost`: pixels where the capture is background, the reference is terrain and no reference pixel within
  *    Chebyshev distance 2 is background. Terrain turned to sky anywhere but along the reference's own sky silhouette
  *    is a crack or missing ground, enclosed or not; it must be 0.
@@ -20,16 +24,17 @@
  *    pixel, is reported as information only: sky through an opening of a building or a sliver between a rock and the
  *    ground is enclosed too, and a missing building is caught by the entity and interior rules (ruling R24).
  *  - `largestRegion`, the largest 8-connected set of differing pixels, is reported only: a one-pixel shift along a
- *    long edge is a large region and correct. Above `largestRegionReport` `why` carries a line starting `note:` that
- *    does not fail the comparison.
+ *    long edge is a large region and correct. Above `largestRegionReport` `notes` carries a line that does not fail
+ *    the comparison.
  *
- * `pass` needs every condition; `why` names each failed condition with its numbers. The comparison refuses (throws)
+ * `pass` needs every condition; `why` names each failed condition with its numbers and holds nothing else, so
+ * `why.length === 0` is the same as `pass`. Information that is not a condition goes to `notes` (R26). The comparison refuses (throws)
  * captures of different sizes or of no pixels, and a reference that draws something while `terrainIds` is empty, so a
  * missing terrain list cannot switch the terrain rules off. Pure, no I/O.
  */
 import type { Capture } from '@pof-std/engine-render3d';
 
-export interface Thresholds { idDiffMax: number; interiorDiffMax: number; largestRegionReport: number; missingEntityMinPixels: number; depthAbsMetres: number; depthRel: number; depthQuantile: number; frozen: boolean }
+export interface Thresholds { idDiffMax: number; interiorDiffMax: number; largestRegionReport: number; missingEntityMinPixels: number; shrunkEntityMinPixels: number; shrunkEntityKeep: number; depthAbsMetres: number; depthRel: number; depthQuantile: number; frozen: boolean }
 
 export interface Comparison {
   pixels: number;
@@ -39,6 +44,8 @@ export interface Comparison {
   largestRegion: number;
   missingEntities: number[];
   extraEntities: number[];
+  /** Entities with at least `shrunkEntityMinPixels` reference pixels that kept fewer than `shrunkEntityKeep` of them (R26). */
+  shrunkEntities: number[];
   depthOver: number;
   /** Enclosed background of the compared capture and of the reference: information, not a pass condition. */
   holes: number;
@@ -48,7 +55,10 @@ export interface Comparison {
   /** Terrain in the reference, background in the capture, away from the reference's sky silhouette: must be 0. */
   terrainLost: number;
   pass: boolean;
+  /** The failed conditions only: empty exactly when `pass`. */
   why: string[];
+  /** Reported, never a condition (today: `largestRegion` above `largestRegionReport`). */
+  notes: string[];
 }
 
 type Ids = Pick<Capture, 'width' | 'height' | 'entityIds'>;
@@ -284,6 +294,9 @@ export function compareCapture(reference: IdsDepth, got: IdsDepth, camera: { nea
   const gotCounts = pixelCounts(ids);
   const missingEntities = [...refCounts].filter(([id, c]) => c >= t.missingEntityMinPixels && !gotCounts.has(id)).map(([id]) => id).sort((a, b) => a - b);
   const extraEntities = [...gotCounts].filter(([id, c]) => c >= t.missingEntityMinPixels && !refCounts.has(id)).map(([id]) => id).sort((a, b) => a - b);
+  const shrunkEntities = [...refCounts]
+    .filter(([id, c]) => c >= t.shrunkEntityMinPixels && gotCounts.has(id) && gotCounts.get(id)! < c * t.shrunkEntityKeep)
+    .map(([id]) => id).sort((a, b) => a - b);
   const idDiff = differing / n;
   const interiorDiff = interiorDiffering / n;
   const largestRegion = largestComponent(diff, w, h);
@@ -298,12 +311,17 @@ export function compareCapture(reference: IdsDepth, got: IdsDepth, camera: { nea
   if (interiorDiff > t.interiorDiffMax) why.push(`interiorDiff ${pct(interiorDiff)} (${interiorDiffering} pixels) is above ${pct(t.interiorDiffMax)}`);
   if (missingEntities.length > 0) why.push(`missing entities ${missingEntities.join(', ')} (at least ${t.missingEntityMinPixels} reference pixels, none in the capture)`);
   if (extraEntities.length > 0) why.push(`extra entities ${extraEntities.join(', ')} (at least ${t.missingEntityMinPixels} pixels, none in the reference)`);
+  if (shrunkEntities.length > 0) {
+    const kept = shrunkEntities.slice(0, 5).map((id) => `${id} (${gotCounts.get(id)} of ${refCounts.get(id)})`).join(', ');
+    why.push(`shrunk entities ${shrunkEntities.join(', ')}: fewer than ${t.shrunkEntityKeep * 100} % of their reference pixels (at least ${t.shrunkEntityMinPixels}) kept: ${kept}`);
+  }
   if (depthOver > 1 - t.depthQuantile) why.push(`depth off on ${pct(depthOver)} of ${compared} matching pixels (${over}), above ${pct(1 - t.depthQuantile)}`);
   if (terrainLost > 0) why.push(`terrainLost ${terrainLost} pixels: terrain in the reference is background in the capture away from the reference's sky silhouette`);
   if (gotTerrainHoles > 0) why.push(`terrainHoles ${gotTerrainHoles} pixels in ${terrain.length} components bordered only by terrain, the first at (${terrain[0].x}, ${terrain[0].y})`);
   const pass = why.length === 0;
-  if (largestRegion > t.largestRegionReport) why.push(`note: largestRegion ${largestRegion} pixels is above ${t.largestRegionReport} (reported, not a condition)`);
+  const notes: string[] = [];
+  if (largestRegion > t.largestRegionReport) notes.push(`largestRegion ${largestRegion} pixels is above ${t.largestRegionReport} (reported, not a condition)`);
   return {
-    pixels: n, idDiff, interiorDiff, largestRegion, missingEntities, extraEntities, depthOver, holes: gotHoles, referenceHoles, terrainHoles: gotTerrainHoles, terrainLost, pass, why,
+    pixels: n, idDiff, interiorDiff, largestRegion, missingEntities, extraEntities, shrunkEntities, depthOver, holes: gotHoles, referenceHoles, terrainHoles: gotTerrainHoles, terrainLost, pass, why, notes,
   };
 }

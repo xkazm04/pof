@@ -6,5 +6,7 @@
   "depthAbsMetres": 0.02,
   "depthRel": 0.002,
   "depthQuantile": 0.999,
+  "shrunkEntityMinPixels": 24,
+  "shrunkEntityKeep": 0.5,
   "frozen": false
 }

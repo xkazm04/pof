@@ -73,11 +73,25 @@ window.addEventListener('message', (e: MessageEvent) => {
   else state.ignored++;
 });
 
-const worldMode = new URLSearchParams(location.search).has('mode');
+const query = new URLSearchParams(location.search);
+const worldMode = query.has('mode');
 if (worldMode) {
-  // The capture size of the world modes, so a presenting executor's canvas is shown whole.
-  iframe.width = '320';
-  iframe.height = '180';
+  // The size of the frame's canvas, so a presenting executor's canvas is shown whole: the capture size, or for the
+  // modes that render to the visible canvas (`timed`, `present`) the query's width and height or their defaults.
+  const mode = query.get('mode');
+  const visible = mode === 'timed' ? { width: 1280, height: 720 } : mode === 'present' ? { width: 1920, height: 1080 } : { width: 320, height: 180 };
+  const side = (k: 'width' | 'height'): string => {
+    const n = Number(query.get(k));
+    return mode !== 'timed' && mode !== 'present' ? String(visible[k]) : Number.isSafeInteger(n) && n > 0 ? String(n) : String(visible[k]);
+  };
+  iframe.width = side('width');
+  iframe.height = side('height');
+  if (mode === 'timed' || mode === 'present') {
+    // The frame at the page's origin as a block, so a viewport of the canvas's size shows it whole with no scrollbar.
+    iframe.style.border = '0';
+    iframe.style.display = 'block';
+    document.body.style.margin = '0';
+  }
 }
 iframe.src = `./${worldMode ? 'world' : 'frame'}.html${location.search}`;
 document.body.appendChild(iframe);
