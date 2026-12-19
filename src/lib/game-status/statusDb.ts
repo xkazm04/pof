@@ -122,6 +122,26 @@ export function ensureStatusTables(db: Database.Database): void {
       updated_at TEXT NOT NULL,
       PRIMARY KEY (game_id, target)
     );
+    CREATE TABLE IF NOT EXISTS gs_production (
+      game_id TEXT PRIMARY KEY,
+      body_json TEXT NOT NULL,
+      by TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS gs_work (
+      game_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      by TEXT NOT NULL,
+      state TEXT NOT NULL,
+      room TEXT,
+      note TEXT,
+      started_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      ended_at TEXT,
+      PRIMARY KEY (game_id, id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_gs_work_game ON gs_work(game_id, updated_at);
   `);
   addMissingMetaColumns(db);
   migrateDimensionIds(db);
@@ -205,6 +225,11 @@ export interface HistoryRow {
 export interface InboxRow {
   id: string; game_id: string; created_at: string; kind: string; dimension: string | null; problem_id: string | null;
   payload_json: string; state: string; expires_at: string; settled_at: string | null; settled_note: string | null;
+}
+export interface ProductionRow { game_id: string; body_json: string; by: string; updated_at: string }
+export interface WorkRow {
+  game_id: string; id: string; title: string; by: string; state: string; room: string | null; note: string | null;
+  started_at: string; updated_at: string; ended_at: string | null;
 }
 export interface ViewRow {
   game_id: string; target: string; room_json: string | null; hall_json: string | null; by: string; updated_at: string;

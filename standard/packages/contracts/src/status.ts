@@ -10,7 +10,7 @@
  * as typed blocks Poof draws (a key figure, a checklist, a story spine, images, cast cards, bars, swatches).
  *
  * /4 (2026-12-17) over /3: eight areas (`dimensions.ts` `DIMENSION_RENAMES`), `views`, and `meta.launchLabel` +
- * `meta.milestones`.
+ * `meta.milestones`. Added within /4 (2026-12-19, optional keys): `production` and `work` (`production.ts`).
  *
  * Absent values are OMITTED keys, never `null` or `0` (the `common.ts` rule).
  *
@@ -23,6 +23,7 @@
 import { z } from 'zod';
 import { IsoTime, Slug, runParse, type ParseResult } from './common.ts';
 import { DimensionId, DimensionWhoSchema } from './dimensions.ts';
+import { ProductionSchema, ViewImageRefSchema, WorkRunSchema } from './production.ts';
 
 export const STATUS_SNAPSHOT_FORMAT = 'pof.status-snapshot/4' as const;
 
@@ -56,7 +57,7 @@ export const HistoryKindSchema = z.enum([
   'decision-asked', 'decision-proposed', 'decision-confirmed', 'decision-changed', 'decision-locked',
   'decision-na', 'decision-blocked', 'decision-reopened', 'proven', 'evidence-added',
   'problem-opened', 'problem-fixed', 'assets-imported', 'meta-set', 'view-set',
-  'owner-action', 'inbox-settled', 'inbox-expired',
+  'owner-action', 'inbox-settled', 'inbox-expired', 'production-set', 'work-logged',
 ]);
 export type HistoryKind = z.infer<typeof HistoryKindSchema>;
 
@@ -261,17 +262,7 @@ export const ViewItemStateSchema = z.enum(['done', 'partial', 'todo', 'failing',
 export type ViewItemState = z.infer<typeof ViewItemStateSchema>;
 
 const Short = (max: number) => z.string().min(1).max(max);
-const RelImagePath = z.string().max(400).regex(
-  /^(?![\\/])(?!.*(?:^|[\\/])\.\.(?:[\\/]|$))[^:*?"<>|]+\.(?:png|jpe?g|webp|gif)$/i,
-  'must be a path inside the game folder to a .png, .jpg, .webp or .gif, with no ".." and no leading slash',
-);
-
-/** An image Poof serves from the game's own folder: an imported asset by id, or a path relative to the game root. */
-export const ViewImageRefSchema = z.union([
-  z.strictObject({ asset: z.string().min(1).max(256) }),
-  z.strictObject({ path: RelImagePath }),
-]);
-export type ViewImageRef = z.infer<typeof ViewImageRefSchema>;
+/** `ViewImageRefSchema` lives in `production.ts` (the production's portraits use it too). */
 
 const Title = Short(80).optional();
 
@@ -451,6 +442,10 @@ export const StatusSnapshotSchema = z
     assets: AssetSummarySchema,
     /** Keyed by view target (area or dimension id); `{}` when the agent has written none. */
     views: z.record(ViewTargetSchema, StatusViewSchema),
+    /** What the game is made of (acts, characters, art and sound), when the agent has written it (`production.ts`). */
+    production: ProductionSchema.optional(),
+    /** Agent work: running and paused runs, then the rest of the last week, newest first; omitted when none. */
+    work: z.array(WorkRunSchema).min(1).optional(),
   })
   .superRefine((s, ctx) => {
     s.blockers.forEach((b, i) => {

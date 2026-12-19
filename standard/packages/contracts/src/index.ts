@@ -12,6 +12,7 @@ export * from './game.ts';
 export * from './framework.ts';
 export * from './certification.ts';
 export * from './dimensions.ts';
+export * from './production.ts';
 export * from './status.ts';
 export * from './engineGame.ts';
 export * from './save.ts';

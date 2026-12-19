@@ -9,6 +9,8 @@
  *  - `importAssets`   `{ assets: [...], by? }`
  *  - `setMeta`        `{ pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones?, by? }`
  *  - `setView`        `{ target, room?, hall?, clear?, by? }` (blocks: `ViewBlockSchema` in `@pof-std/contracts`)
+ *  - `setProduction`  `{ acts?, characters?, inventory?, by? }` (each part replaces that part; `ProductionSchema`)
+ *  - `logWork`        `{ id?, title?, state, room?, note?, by? }` (start a work run, or move one by id)
  * A refused or failed write answers an error envelope (400 / 404 / 409 / 500) and changes nothing.
  */
 import type { NextRequest } from 'next/server';
@@ -20,10 +22,11 @@ import {
   addEvidence, fixProblem, importAssets, openProblem, setMeta, setView, writeDecision,
   type AssetInput, type DecisionWrite, type MetaInput, type ProblemInput, type ViewInput, type WriteResult,
 } from '@/lib/game-status/writes';
+import { logWork, setProduction, type ProductionInput, type WorkInput } from '@/lib/game-status/productionWrites';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView'] as const;
+const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork'] as const;
 
 type Body = Record<string, unknown>;
 
@@ -35,6 +38,8 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   importAssets: (g, b) => importAssets(g, b.assets as AssetInput[], typeof b.by === 'string' ? { by: b.by } : {}),
   setMeta: (g, b) => setMeta(g, b as MetaInput),
   setView: (g, b) => setView(g, b as unknown as ViewInput),
+  setProduction: (g, b) => setProduction(g, b as ProductionInput),
+  logWork: (g, b) => logWork(g, b as unknown as WorkInput),
 };
 
 export async function POST(req: NextRequest, ctx: Ctx) {

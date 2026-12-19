@@ -17,18 +17,20 @@
  *    retired id as its home), so history lines written before the eight-area change (never rewritten) stay valid.
  *  - Views: one per `gs_views` row, keyed by target; a row that no longer parses against `StatusViewSchema` (or
  *    whose target left the set) is skipped, never fatal. Meta milestones that no longer parse are omitted.
+ *  - Production (`gs_production`, one row) and work runs (`gs_work`): read the same way, skipped when they no longer parse.
  */
 import type Database from 'better-sqlite3';
 import {
   DEFAULT_DIMENSIONS, DIMENSION_RENAMES, MilestoneSchema, PROBLEM_IMPACT, RETIRED_DIMENSIONS, STATUS_RANKING_RULE,
   STATUS_SNAPSHOT_FORMAT, StatusViewSchema, UNLISTED_PROBLEM_IMPACT, orderedDimensions, readinessPct,
+  ProductionSchema, WORK_MAX, WORK_WINDOW_MS, WorkRunSchema, type Production, type WorkRun,
   type AreaRollup, type AreaStatus, type Blocker, type DecisionState, type DecisionView, type Dominant, type HistoryEntry,
   type HistoryKind, type Milestone, type ProblemAction, type Provenance, type StatusSnapshot, type StatusView,
 } from '@pof-std/contracts';
 import { expireInbox } from './writes';
 import {
   ensureStatusTables, getStatusDb, type DecisionRow, type EvidenceRow, type HistoryRow, type MetaRow, type ProblemRow,
-  type ViewRow,
+  type ViewRow, type ProductionRow, type WorkRow,
 } from './statusDb';
 
 /** How many history lines the snapshot carries (newest first). The store keeps every line. */
@@ -70,6 +72,29 @@ export function readViews(rows: readonly ViewRow[]): Record<string, StatusView> 
     if (v.success && (v.data.room || v.data.hall)) out[target] = v.data;
   }
   return out;
+}
+
+/** The stored production; a row that no longer parses is skipped (the agent rewrites it). */
+export function readProduction(row: ProductionRow | undefined): Production | undefined {
+  if (!row) return undefined;
+  const body = parseJson(row.body_json);
+  if (body === BROKEN || !body || typeof body !== 'object') return undefined;
+  const p = ProductionSchema.safeParse({ ...(body as object), by: row.by, updatedAt: row.updated_at });
+  return p.success ? p.data : undefined;
+}
+
+/** Running and paused runs, then the others updated within `WORK_WINDOW_MS`, newest first, at most `WORK_MAX`. */
+export function readWork(rows: readonly WorkRow[], now: Date): WorkRun[] | undefined {
+  const since = now.getTime() - WORK_WINDOW_MS;
+  const keep = rows.filter((r) => r.state === 'running' || r.state === 'paused' || Date.parse(r.updated_at) >= since);
+  const out = keep.slice(0, WORK_MAX).flatMap((r) => {
+    const w = WorkRunSchema.safeParse(compact({
+      id: r.id, title: r.title, by: r.by, state: r.state, room: r.room ?? undefined, note: r.note ?? undefined,
+      startedAt: r.started_at, updatedAt: r.updated_at, endedAt: r.ended_at ?? undefined,
+    }));
+    return w.success ? [w.data] : [];
+  });
+  return out.length ? out : undefined;
 }
 
 function readMilestones(text: string | null): Milestone[] | undefined {
@@ -217,5 +242,7 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
     }),
     assets: { total: assetRows.length, byStage: tally('stage'), byCategory: tally('category') },
     views: readViews(db.prepare('SELECT * FROM gs_views WHERE game_id = ? ORDER BY target').all(gameId) as ViewRow[]),
+    production: readProduction(db.prepare('SELECT * FROM gs_production WHERE game_id = ?').get(gameId) as ProductionRow | undefined),
+    work: readWork(db.prepare('SELECT * FROM gs_work WHERE game_id = ? ORDER BY updated_at DESC').all(gameId) as WorkRow[], now),
   });
 }

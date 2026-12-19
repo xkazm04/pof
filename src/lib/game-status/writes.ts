@@ -59,7 +59,7 @@ class Refusal extends Error {
   constructor(message: string, readonly status: WriteStatus) { super(message); }
 }
 
-function refuse(msg: string, status: WriteStatus = 400): never { throw new Refusal(msg, status); }
+export function refuse(msg: string, status: WriteStatus = 400): never { throw new Refusal(msg, status); }
 
 function text(v: unknown, field: string, required: true): string;
 function text(v: unknown, field: string, required?: false): string | undefined;
@@ -72,7 +72,7 @@ function text(v: unknown, field: string, required = false): string | undefined {
   return t;
 }
 
-function byOf(v: unknown): string {
+export function byOf(v: unknown): string {
   if (v === undefined) return DECIDED_BY_AGENT;
   const r = DecidedBySchema.safeParse(typeof v === 'string' ? v.trim() : v);
   return r.success ? r.data : refuse('by must be "you", a person\'s name or "Claude Code" (1..80 characters)');
@@ -93,13 +93,13 @@ function dimensionOf(v: unknown): string {
 
 const labelOf = (dim: string) => DIMENSION_LABEL.get(dim) ?? dim;
 
-interface Change<T> { value: T; changed: boolean }
+export interface Change<T> { value: T; changed: boolean }
 
 /**
  * Validate the game id, then run `body` in one transaction. A `Refusal` (or any throw) rolls everything back.
  * `status.changed` is published after the commit, and only when the body changed something.
  */
-function run<T>(gameId: string, opts: WriteOpts, body: (db: Database.Database, at: string) => Change<T>): WriteResult<T> {
+export function run<T>(gameId: string, opts: WriteOpts, body: (db: Database.Database, at: string) => Change<T>): WriteResult<T> {
   if (!isWellFormedGameId(gameId)) return { ok: false, error: `"${gameId}" is not a game id`, status: 400 };
   const db = opts.db ?? getStatusDb();
   if (opts.db) ensureStatusTables(db);
@@ -115,16 +115,16 @@ function run<T>(gameId: string, opts: WriteOpts, body: (db: Database.Database, a
   return { ok: true, data: out.value };
 }
 
-function touchMeta(db: Database.Database, gameId: string, at: string): boolean {
+export function touchMeta(db: Database.Database, gameId: string, at: string): boolean {
   const existed = db.prepare('SELECT 1 FROM gs_meta WHERE game_id = ?').get(gameId) !== undefined;
   db.prepare(`INSERT INTO gs_meta (game_id, onboarded_at, updated_at) VALUES (?, ?, ?)
     ON CONFLICT(game_id) DO UPDATE SET updated_at = excluded.updated_at`).run(gameId, at, at);
   return !existed;
 }
 
-interface HistoryLine { who: string; kind: HistoryKind; dimension?: string; from?: string | null; to?: string | null; what: string }
+export interface HistoryLine { who: string; kind: HistoryKind; dimension?: string; from?: string | null; to?: string | null; what: string }
 
-function appendHistory(db: Database.Database, gameId: string, at: string, h: HistoryLine): number {
+export function appendHistory(db: Database.Database, gameId: string, at: string, h: HistoryLine): number {
   const r = db.prepare(`INSERT INTO gs_history (game_id, at, who, kind, dimension, from_val, to_val, what)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(gameId, at, h.who, h.kind, h.dimension ?? null, h.from || null, h.to || null, h.what);
   return Number(r.lastInsertRowid);
@@ -414,7 +414,7 @@ export const LAUNCH_LABEL_MAX = 60;
 const MilestonesSchema = z.array(MilestoneSchema).min(1).max(8);
 
 /** Each issue as `path: message`, the zod message word for word. */
-function issuesText(prefix: string, issues: { path: string; message: string }[]): string {
+export function issuesText(prefix: string, issues: { path: string; message: string }[]): string {
   const at = (p: string) => (prefix && p ? `${prefix}.${p}` : prefix || p || 'value');
   return issues.map((i) => `${at(i.path)}: ${i.message}`).join('; ');
 }
