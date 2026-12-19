@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poof! Behind the Build · Cut review</title>
+<link rel="icon" href="art/poof.svg">
+<style>
+@font-face{font-family:Press;src:url(fonts/anton-normal.woff2)}
+@font-face{font-family:Grotesk;src:url(fonts/space-grotesk-normal.woff2);font-weight:300 700}
+:root{color-scheme:dark;--cream:#fff8e4;--ink:#121115;--red:#ff552b;--yellow:#efff08}
+*{box-sizing:border-box}
+body{margin:0;color:var(--cream);background:var(--ink);font:500 14px Grotesk,system-ui,sans-serif}
+main{width:min(97%,1380px,max(945px,calc((100dvh - 244px)*16/9)));margin:auto;padding:9px 0 14px}
+header,.controls,footer,nav,.clock{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{margin-bottom:8px;gap:20px}
+header img{width:93px;height:48px;object-fit:contain}
+h1{font:400 23px Press,sans-serif;letter-spacing:.055em;transform:skewX(-7deg);margin:0;text-transform:uppercase}
+nav{margin-left:auto;background:#29272b;border:1px solid #474549;padding:3px;gap:2px}
+button,select{font:inherit;border:1px solid #514f53;color:inherit;background:#262428;min-height:35px;padding:5px 13px;border-radius:2px;cursor:pointer}
+button:hover,select:hover{border-color:var(--cream);color:white}
+button:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+nav button{border-color:transparent;background:none;font-weight:bold}
+nav [aria-pressed=true],#play{background:var(--yellow);color:var(--ink);font-weight:bold}
+#play{min-width:76px}
+#loop[aria-pressed=true]{color:var(--yellow);border-color:var(--yellow)}
+.clock{display:grid;margin-left:auto;justify-items:end;gap:0;min-width:170px;font:13px Consolas,monospace}
+#onset{white-space:pre}
+#onset:empty{display:none}
+#frame{letter-spacing:.01em;font-size:14px}
+video{display:block;width:100%;height:auto;max-height:calc(100dvh - 245px);min-height:275px;aspect-ratio:16/9;object-fit:contain;background:#08080a;cursor:pointer}
+.controls{margin:8px 0}
+#scene{max-width:235px;flex:1}
+.track{position:relative}
+.track i{position:absolute;top:0;left:0;height:100%;width:2.4px;background:var(--cream);pointer-events:none;will-change:transform}
+#ghost{width:1px;opacity:.56}
+#scrub{width:100%;height:74px;display:block;touch-action:none;cursor:crosshair}
+footer{justify-content:space-between;font-size:13px;margin-top:8px;color:#c1bdbe}
+.keys{display:flex;align-items:center;gap:3px}
+.key{white-space:nowrap;font-size:13px;border:1px solid transparent;background:none;padding:2px 6px;min-height:28px}
+.key:hover,.key.picked{border-color:var(--dot);color:var(--dot)}
+.key::before{content:'';display:inline-block;background:var(--dot);width:7px;height:12px;vertical-align:-1px;margin-right:6px}
+#hint{font:13px Consolas,monospace;color:var(--cream)}
+#message{font-weight:bold;text-align:center;color:var(--red)}
+@media(min-width:741px) and (max-width:935px){
+.controls{gap:4px;font-size:13px}
+.controls :is(button,select){padding-inline:6px}
+#scene{min-width:180px}
+#play{min-width:57px}
+.clock{min-width:155px;font-size:12px}
+}
+@media(max-width:740px){
+main{width:100%;padding:6px 0}
+h1{font-size:18px}
+nav{margin:0 auto}
+header,footer{justify-content:center;gap:8px}
+.controls,footer{margin:8px 9px}
+.controls{display:grid;grid-template-columns:1.28fr .7fr .7fr 1fr 1.18fr .7fr;
+ grid-template-areas:'play prev next sound speed expand' 'scene scene scene scene loop loop' 'clock clock clock clock clock clock';gap:6px}
+.controls :is(button,select){padding-inline:4px;min-width:0;max-width:none;white-space:nowrap}
+#play{grid-area:play}
+#previous{grid-area:prev}
+#next{grid-area:next}
+#sound{grid-area:sound}
+#speed{grid-area:speed}
+#expand{grid-area:expand}
+#scene{grid-area:scene;max-width:none;min-width:0}
+#loop{grid-area:loop}
+.clock{grid-area:clock;display:flex;margin:0;justify-content:space-between}
+#frame{order:1;margin-left:auto}
+.key{min-height:35px}
+video{min-height:0;max-height:none}
+}
+@media(max-width:365px){
+.controls{font-size:12px;gap:5px}
+.clock,#frame,.key{font-size:11px}
+.key{padding-inline:4px}
+}
+@media(max-height:540px) and (orientation:landscape){
+main{padding:0 0 10px}
+video{height:100dvh;min-height:0;max-height:100dvh}
+}
+</style>
+<main>
+<header>
+  <img src="art/poof.svg" alt="Poof!">
+  <h1>Behind the Build</h1>
+  <nav aria-label="Edition">
+    <button id="short" aria-pressed="true">90s release</button>
+    <button id="long" aria-pressed="false">112s slot review</button>
+  </nav>
+</header>
+<video id="film" playsinline preload="auto" aria-label="Behind the Build"></video>
+<div class="controls">
+  <button id="play">Play</button>
+  <button id="previous" aria-label="Previous frame" title="Previous frame (Left)">◀</button>
+  <button id="next" aria-label="Next frame" title="Next frame (Right)">▶</button>
+  <select id="scene" aria-label="Jump to scene"></select>
+  <button id="loop" aria-pressed="false">Loop splice</button>
+  <button id="sound">Mute</button>
+  <select id="speed" aria-label="Playback speed">
+    <option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option>
+  </select>
+  <button id="expand" aria-label="Full screen" title="Full screen">⛶</button>
+  <div class="clock">
+    <output id="frame" aria-live="off" aria-label="Current timecode"></output>
+    <output id="onset" aria-label="Selected hit on the original track"></output>
+  </div>
+</div>
+<div class="track">
+<canvas id="scrub" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="2699" aria-label="Seek by frame"></canvas>
+<i aria-hidden="true" id="ghost" hidden></i><i aria-hidden="true" id="cursor"></i>
+</div>
+<footer>
+  <div class="keys" role="group" aria-label="Jump to next hit. Hold Shift to go back.">
+    <button class="key" style="--dot:#efff08" data-kind="kick" title="Next kick · Shift for previous">Kick</button>
+    <button class="key" style="--dot:#ff734e" data-kind="snap" title="Next sharp accent · Shift for previous">Sharp accent</button>
+    <button class="key" style="--dot:#b6bafa" data-kind="soft" title="Next quiet note · Shift for previous">Quiet note</button>
+  </div>
+  <output id="hint" aria-live="off"></output>
+  <span>← → step · Shift for one second · [ ] jump by hit</span>
+</footer>
+<div id="message" role="alert"></div>
+</main>
+<script src="score.js"></script>
+<script src="timeline.js"></script>
+<script src="review.js"></script>
+</html>

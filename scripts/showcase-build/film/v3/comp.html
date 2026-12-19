@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Poof! • Behind the build</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Press;src:url(fonts/anton-normal.woff2)}
+@font-face{font-family:Grotesk;src:url(fonts/space-grotesk-normal.woff2);font-weight:300 700}
+html,body{background:#101010;margin:0;overflow:hidden}
+canvas{display:block;width:min(100vw,177.7777778vh);height:auto;margin:auto}
+</style>
+<canvas id="film" width="1920" height="1080"></canvas>
+<script src="stage.js"></script>
+<script src="letters.js"></script>
+<script src="ink.js"></script>
+<script src="studio.js"></script>
+<script src="rack.js"></script>
+<script src="accents.js"></script>
+<script src="drawing.js"></script>
+<script src="compare.js"></script>
+<script src="performance.js"></script>
+<script src="express.js"></script>
+<script src="notebook.js"></script>
+<script src="mosaic.js"></script>
+<script src="engines.js"></script>
+<script src="finale.js"></script>
+<script src="score.js"></script>
+<script src="timeline.js"></script>
+<script src="compositor.js"></script>
+<script src="booth.js"></script>
+<script src="floe.js"></script>
+<script src="salvo.js"></script>
+<script src="lagoon.js"></script>
+<script src="tusklands.js"></script>
+<script src="chess.js"></script>
+<script src="midnight.js"></script>
+<script src="iris.js"></script>
+<script src="reel.js"></script>
+<script>
+// Manual review only. The batch renderer owns the canvas on all other URLs.
+if (new URLSearchParams(location.search).has('frame')) {
+  const url = new URL(location.href)
+  let target = clamp(round(Number(url.searchParams.get('frame')) || 0), 0, totalFrames(fullCut)-1)
+  let busy = false
+  async function inspect() {
+    if (busy) return
+    busy = true
+    try {
+      let drawn
+      do {
+        drawn = target
+        await window.render(drawn / 30)
+        url.searchParams.set('frame', String(drawn))
+        history.replaceState(null, '', url.href)
+        document.title = 'Poof! • Frame ' + drawn + ' • ' + (drawn / 30).toFixed(3) + ' s'
+      } while (drawn !== target)
+    } finally { busy = false }
+  }
+  addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    const delta = {ArrowLeft:-1, ArrowRight:1}[event.key]
+    if (!delta) return
+    event.preventDefault()
+    target = clamp(target + delta * (event.shiftKey ? 30 : 1), 0, totalFrames(fullCut)-1)
+    inspect()
+  })
+  inspect()
+}
+</script>
