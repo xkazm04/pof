@@ -2,7 +2,7 @@
 
 /**
  * Floor Plan v2 as the Cockpit Overview of a registered game: reads the game's project status live (`useGameStatus`)
- * and draws the plan (eight rooms around the hall). What the hall shows is component state: "What needs you" (home), an
+ * and draws the plan (seven rooms around the hall, `PLAN_ROOMS`). What the hall shows is component state: "What needs you" (home), an
  * open room, a decision, or the review of drafts. Escape steps back (decision or review to its room, a room to home).
  * No status yet (404): the empty state with the line to tell the agent. A failed read: the reason with Retry, over the
  * `fallback` (the registered game's facts). A failed RE-read keeps the last plan on screen and says it is stale.
@@ -10,7 +10,7 @@
  * bar already names the game, and the plan takes the height.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import type { StatusSnapshot } from '@pof-std/contracts';
+import { roomOfDecision, type StatusSnapshot } from '@pof-std/contracts';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
@@ -28,6 +28,7 @@ import './floorplan-hall.css';
 import './floorplan-blocks.css';
 import './floorplan-sheet.css';
 import './floorplan-content.css';
+import './floorplan-production.css';
 
 export const ONBOARD_LINE = 'onboard this game into Poof';
 
@@ -41,7 +42,7 @@ export function FloorPlanEmpty({ title }: { title: string }) {
         <CopyButton text={ONBOARD_LINE} size="sm" tooltip="Copy the line" aria-label="Copy the line to tell your agent" />
       </p>
       <p className="fp-muted">
-        It reads {title} and fills in its plan: eight rooms with every design decision in them, what is in the way, ranked,
+        It reads {title} and fills in its plan: seven rooms with every design decision, character and asset in them, what is in the way, ranked,
         and the next move. This page shows it the moment the agent writes.
       </p>
     </section>
@@ -50,7 +51,7 @@ export function FloorPlanEmpty({ title }: { title: string }) {
 
 function activeArea(sel: Selection, snap: StatusSnapshot): string | null {
   if (sel.kind === 'room') return sel.area;
-  if (sel.kind === 'decision') return snap.dimensions[sel.dimension]?.area ?? null;
+  if (sel.kind === 'decision') { const d = snap.dimensions[sel.dimension]; return d ? roomOfDecision(sel.dimension, d.area) : null; }
   return sel.kind === 'review' ? sel.area : null;
 }
 
@@ -81,7 +82,7 @@ function Plan({ snap, title, live, act, gameId, lastVisit, sel, setSel }: {
   }, [sel, active, setSel]);
   return (
     <BlockEnvContext.Provider value={env}>
-      <PlanView rooms={rooms} active={active} title={title}
+      <PlanView rooms={rooms} snap={snap} active={active} title={title}
         onRoom={(area) => setSel(sel.kind === 'room' && sel.area === area ? { kind: 'home' } : { kind: 'room', area })}
         hall={<Hall snap={snap} title={title} live={live} act={act} sel={sel} rooms={rooms} lastVisit={lastVisit} nav={nav} />} />
     </BlockEnvContext.Provider>

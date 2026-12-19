@@ -4,6 +4,7 @@
  * on a decision or problem still waits for the agent. Ported from the tested renderer (`model.mjs`, `chrome.mjs`) so the
  * page shows what the four golden-path rounds measured. No React, no clock: every age is measured against `asOf`.
  */
+import { PLAN_ROOMS, roomOfDecision, type PlanRoomDef, type PlanRoomId } from '@pof-std/contracts';
 import type { AreaRollup, Blocker, DecisionState, DecisionView, HistoryEntry, StatusSnapshot } from '@pof-std/contracts';
 
 export const AGENT = 'Claude Code';
@@ -23,7 +24,8 @@ export const KEY_ORDER: MarkKind[] = ['open', 'asked', 'proposed', 'confirmed', 
 const SETTLED: ReadonlySet<DecisionState> = new Set(['confirmed', 'locked', 'evidenced']);
 export const isSettled = (s: DecisionState) => SETTLED.has(s);
 
-export interface PlanDecision extends DecisionView { id: string; mark: MarkKind; problems: Blocker[] }
+/** `room`: the plan room the decision is drawn in (`roomOfDecision`); `area` stays its decision area. */
+export interface PlanDecision extends DecisionView { id: string; room: PlanRoomId; mark: MarkKind; problems: Blocker[] }
 
 /** The worst open problem on a decision draws over its state; a `blocked` state draws as blocked. */
 export function markOf(d: DecisionView, problems: Blocker[]): MarkKind {
@@ -41,7 +43,7 @@ export function markName(d: PlanDecision): string {
 export function planDecisions(snap: StatusSnapshot): PlanDecision[] {
   return Object.entries(snap.dimensions).map(([id, d]) => {
     const problems = snap.blockers.filter((b) => b.dimension === id);
-    return { ...d, id, problems, mark: markOf(d, problems) };
+    return { ...d, id, room: roomOfDecision(id, d.area), problems, mark: markOf(d, problems) };
   });
 }
 
@@ -50,18 +52,38 @@ export type WallMode = 'ink' | 'pencil' | 'open' | 'ghost';
 
 export interface PlanArea extends AreaRollup { decisions: PlanDecision[]; mode: WallMode; flag: 'blocked' | 'attention' | null; problems: Blocker[] }
 
-export function planAreas(snap: StatusSnapshot, decisions: PlanDecision[]): PlanArea[] {
-  return snap.areas.map((a) => {
-    const ds = decisions.filter((d) => d.area === a.id);
+/** The room a problem is drawn in: its decision's room. */
+export function roomOfProblem(snap: StatusSnapshot, b: Blocker): PlanRoomId {
+  return roomOfDecision(b.dimension, snap.dimensions[b.dimension]?.area ?? b.area);
+}
+
+/**
+ * The plan's rooms (`PLAN_ROOMS`) as areas: each holds the decisions drawn in it and the problems on them, rolled up
+ * the way an area is. A room with no decisions (Daily run) has none.
+ */
+export interface PlanRoomArea extends PlanArea { def: PlanRoomDef }
+
+export function planRoomAreas(snap: StatusSnapshot, decisions: PlanDecision[]): PlanRoomArea[] {
+  return PLAN_ROOMS.map((def) => {
+    const ds = decisions.filter((d) => d.room === def.id);
+    const counts: AreaRollup['counts'] = { open: 0, asked: 0, proposed: 0, confirmed: 0, locked: 0, evidenced: 0, blocked: 0 };
+    for (const d of ds) if (d.state !== 'na') counts[d.state] += 1;
+    const problems = snap.blockers.filter((b) => roomOfProblem(snap, b) === def.id);
     const live = ds.filter((d) => d.state !== 'na');
-    const n = live.length;
-    const set = live.filter((d) => isSettled(d.state)).length;
-    const pen = live.filter((d) => d.state === 'proposed').length;
-    const mode: WallMode = !n ? 'ghost' : set > n / 2 ? 'ink' : set + pen > n / 2 ? 'pencil' : 'open';
-    const problems = snap.blockers.filter((b) => b.area === a.id);
-    const flag = ds.some((d) => d.mark === 'blocked') ? 'blocked' : ds.some((d) => d.mark === 'attention') ? 'attention' : null;
-    return { ...a, decisions: ds, mode, flag, problems };
+    const status: AreaRollup['status'] = !live.length ? 'na' : problems.some((b) => b.severity === 'blocked') ? 'blocked'
+      : problems.length ? 'attention' : counts.asked ? 'asked' : live.every((d) => isSettled(d.state)) ? 'done' : 'partial';
+    return { ...rollupArea({ id: def.id, label: def.label, status, dimensions: ds.length, counts }, ds, problems), def };
   });
+}
+
+function rollupArea(a: AreaRollup, ds: PlanDecision[], problems: Blocker[]): PlanArea {
+  const live = ds.filter((d) => d.state !== 'na');
+  const n = live.length;
+  const set = live.filter((d) => isSettled(d.state)).length;
+  const pen = live.filter((d) => d.state === 'proposed').length;
+  const mode: WallMode = !n ? 'ghost' : set > n / 2 ? 'ink' : set + pen > n / 2 ? 'pencil' : 'open';
+  const flag = ds.some((d) => d.mark === 'blocked') ? 'blocked' : ds.some((d) => d.mark === 'attention') ? 'attention' : null;
+  return { ...a, decisions: ds, mode, flag, problems };
 }
 
 /* ------------------------------------------------------------ who has the move */

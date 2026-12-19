@@ -2,7 +2,7 @@
    tokens (lab-tokens.css), so the plan reads as a light engineering drawing in Blueprint and stays legible in the dark
    Studio theme. No hex here; the progress and tally blocks are in blocks/floorplan-scope.css, the hall is in floorplan-hall.css, the view blocks in floorplan-blocks.css, the decision
    sheet in floorplan-sheet.css. */
-.fp {
+.fp, .fp-pop {
   --fp-sheet: var(--lab-on-accent);
   --fp-paper: color-mix(in srgb, var(--lab-on-accent) 80%, var(--lab-bg));
   --fp-wash: color-mix(in srgb, var(--lab-accent-bg) 45%, var(--fp-sheet));
@@ -15,6 +15,8 @@
   --fp-edge: var(--lab-ink);
   /* --lab-font-body is computed at :root, where --font-inter (set on the lab root) does not exist yet; re-derive it. */
   --fp-font: var(--font-inter, system-ui), system-ui, sans-serif;
+}
+.fp {
   container-type: inline-size;
   flex: 1; min-height: 0; overflow: auto;
   padding: var(--lab-s4) var(--lab-s5) var(--lab-s7);
@@ -22,10 +24,10 @@
   font: 400 14px/1.4 var(--fp-font); color: var(--lab-text);
   background-color: var(--lab-bg); background-image: var(--lab-grid-image); background-size: var(--lab-grid-size);
 }
-:where(.fp) :is(h3, h4, h5, h6, p, ul, ol, dl, dd, figure, blockquote) { margin: 0; }
-:where(.fp) :is(ul, ol) { list-style: none; padding: 0; }
-:where(.fp) button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; text-align: inherit; }
-:where(.fp) button:disabled { cursor: not-allowed; opacity: .6; }
+:where(.fp, .fp-pop) :is(h3, h4, h5, h6, p, ul, ol, dl, dd, figure, blockquote) { margin: 0; }
+:where(.fp, .fp-pop) :is(ul, ol) { list-style: none; padding: 0; }
+:where(.fp, .fp-pop) button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; text-align: inherit; }
+:where(.fp, .fp-pop) button:disabled { cursor: not-allowed; opacity: .6; }
 .fp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fp-caps { font: 600 12px/1.3 var(--lab-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--lab-ink-deep); }
 .fp-caps-sm { font: 600 12px/16px var(--lab-font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--lab-ink); }

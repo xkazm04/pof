@@ -14,7 +14,7 @@ import { useSuspendableEffect } from '@/hooks/useSuspend';
 import { MarkGlyph } from '../DecisionMark';
 import { DecisionSheet } from '../DecisionSheet';
 import { MARK_LABEL, planDecisions } from '../model';
-import { areaLabel } from '../planModel';
+import { roomLabel } from '../planModel';
 import type { GameStatus } from '../useGameStatus';
 import { Breadcrumb, type Crumb } from './Breadcrumb';
 
@@ -29,7 +29,7 @@ export function Review({ snap, area, ids, index, act, onIndex, onHome, onRoom }:
   const byId = new Map(planDecisions(snap).map((d) => [d.id, d]));
   const done = ids.filter((x) => { const s = byId.get(x)?.state; return s !== undefined && s !== 'proposed'; }).length;
   const crumbs: Crumb[] = [{ label: 'What needs you', onClick: onHome }];
-  if (area) crumbs.push({ label: areaLabel(snap, area), onClick: () => onRoom(area) });
+  if (area) crumbs.push({ label: roomLabel(area), onClick: () => onRoom(area) });
   crumbs.push({ label: area ? 'Review drafts' : 'Review all drafts' });
   const close = () => (area ? onRoom(area) : onHome());
 
@@ -70,7 +70,7 @@ export function Review({ snap, area, ids, index, act, onIndex, onHome, onRoom }:
                 <span className="fp-review-n" aria-hidden="true">{i + 1}</span>
                 {d && <MarkGlyph kind={d.mark} size={14} />}
                 <span className="fp-review-label">{d?.label ?? x}</span>
-                {!area && d && <span className="fp-review-area">{areaLabel(snap, d.area)}</span>}
+                {!area && d && <span className="fp-review-area">{roomLabel(d.room)}</span>}
               </button>
             </li>
           );

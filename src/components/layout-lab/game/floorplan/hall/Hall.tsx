@@ -38,7 +38,7 @@ export function Hall({ snap, title, live, act, sel, rooms, lastVisit, nav }: {
       {sel.kind === 'home' || (sel.kind === 'room' && !room) ? (
         <Home snap={snap} act={act} lastVisit={lastVisit} onOpen={nav.open} onReview={nav.review} />
       ) : sel.kind === 'room' && room ? (
-        <RoomHall snap={snap} room={room} act={act} onHome={nav.home} onOpen={nav.open} onReview={nav.review} />
+        <RoomHall snap={snap} room={room} onHome={nav.home} onOpen={nav.open} onReview={nav.review} />
       ) : sel.kind === 'decision' ? (
         <DecisionHall snap={snap} dimension={sel.dimension} act={act} onHome={nav.home} onRoom={nav.room} onOpen={nav.open} />
       ) : sel.kind === 'review' ? (

@@ -111,7 +111,7 @@ Without the tools, read the same text from `tools/pof-mcp/src/tools/status.ts` (
 
 #### After drafting: fill the rooms and the countdown
 
-Once the decisions are drafted, write a room view for each of the eight areas with `poof_status_write { op: "setView", target: "<area>", room: [...] }`, built from the game's own facts (the actual engine and what it still needs, real images from imported assets, the story spine, the core loop). Then set the countdown: `{ op: "setMeta", launchAt, launchLabel, milestones }`. The guide's "Views" section has the block catalogue and the rules (honest labels, a real gap marked `missing`, no invented numbers).
+Once the decisions are drafted, write the views for Vision, Story and Tech with `poof_status_write { op: "setView", target: "<area>", room: [...], hall: [...] }` (a short hall each for play, systems, ship and rights, which Vision's hall shows), built from the game's own facts. Then write the production, which draws the Characters, Art and Sound rooms: `{ op: "setProduction", acts, characters, inventory }`, every character with its visual, animation and sound items and every state from a file you opened. Log each piece of work you start with `{ op: "logWork", title, state: "running" }` and finish it the same way (the Daily run room). Then set the countdown: `{ op: "setMeta", launchAt, launchLabel, milestones }`. The guide's "Views" section has the block catalogue and the rules (honest labels, a real gap marked `missing`, no invented numbers).
 
 **A game that is already built into Poof** (`pof`, `gtai`) is still onboarded this way, under a new id of its own, for example `rtai-uprising`. Poof refuses the built-in ids for registration. The built-in wiring is older and has no project status.
 

@@ -1,16 +1,16 @@
 'use client';
 
 /**
- * The hall with a decision open ("<Area> › <Decision>"). When the agent drew it a view (a cast sheet for Characters):
+ * The hall with a decision open ("<Room> › <Decision>"). When the agent drew it a view (a cast sheet for Characters):
  * the compact decision strip over that view, with the problems on it and the room's other decisions in a side
  * column. Else the full decision sheet, the room's other decisions at the foot of its side column.
  */
-import type { StatusSnapshot } from '@pof-std/contracts';
+import { roomOfDecision, type StatusSnapshot } from '@pof-std/contracts';
 import { HallBlocks } from '../blocks/Block';
 import { DecisionSheet } from '../DecisionSheet';
 import { ProblemPanel } from '../ProblemPanel';
 import { decisionClick, planDecisions } from '../model';
-import { areaLabel } from '../planModel';
+import { roomLabel } from '../planModel';
 import type { GameStatus } from '../useGameStatus';
 import { Breadcrumb } from './Breadcrumb';
 import { DecisionChips } from './DecisionChips';
@@ -22,9 +22,9 @@ export function DecisionHall({ snap, dimension, act, onHome, onRoom, onOpen }: {
 }) {
   const all = planDecisions(snap);
   const d = all.find((x) => x.id === dimension);
-  const areaId = d?.area ?? dimension.split('.')[0];
-  const area = areaLabel(snap, areaId);
-  const room = all.filter((x) => x.area === areaId);
+  const areaId: string = d?.room ?? roomOfDecision(dimension, dimension.split('.')[0]);
+  const area = roomLabel(areaId);
+  const room = all.filter((x) => x.room === areaId);
   const pending = new Set(room.filter((x) => decisionClick(snap, x.id, x.label)?.state === 'pending').map((x) => x.id));
   const view = snap.views?.[dimension]?.hall;
   const chips = room.length > 1

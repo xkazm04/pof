@@ -10,16 +10,32 @@
  * nothing is open or drafted, pencil otherwise; the active room is walled in heavy navy with its door open into the
  * hall, and the others dim. The whole room is one button (an overlay, so the drawing stays plain content).
  */
+import type { StatusSnapshot } from '@pof-std/contracts';
 import { Block } from '../blocks/Block';
 import { useBlockEnv } from '../blocks/blockContext';
 import { MilestoneLine } from '../blocks/MilestoneLine';
 import { badgesOf, type Room as RoomModel } from '../planModel';
+import { CastGlyph } from '../production/CastGlyph';
+import { InventoryGlyph } from '../production/InventoryGlyph';
+import { RunGlyph } from '../production/RunGlyph';
 import { Door } from './Door';
 import { RoomFallback } from './RoomFallback';
 import { StatusStrip, segmentSentence } from './StatusStrip';
 
-export function Room({ room, row, active, dimmed, onOpen }: {
-  room: RoomModel; row: 'top' | 'bottom'; active: boolean; dimmed: boolean; onOpen: (area: string) => void;
+/** What the room draws at rest when the production or the work draws it (Characters, Art, Sound, Daily run). */
+function SourceRest({ room, snap }: { room: RoomModel; snap: StatusSnapshot }) {
+  const p = snap.production;
+  switch (room.area.def.source) {
+    case 'characters': return p && p.characters.length ? <CastGlyph p={p} /> : <p className="fp-rest-empty">No cast tracked yet</p>;
+    case 'art': return <InventoryGlyph p={p} room="art" />;
+    case 'sound': return <InventoryGlyph p={p} room="sound" />;
+    case 'run': return <RunGlyph snap={snap} />;
+    default: return null;
+  }
+}
+
+export function Room({ room, snap, row, active, dimmed, onOpen }: {
+  room: RoomModel; snap: StatusSnapshot; row: 'top' | 'bottom'; active: boolean; dimmed: boolean; onOpen: (area: string) => void;
 }) {
   const { area } = room;
   const { asOf } = useBlockEnv();
@@ -33,12 +49,13 @@ export function Room({ room, row, active, dimmed, onOpen }: {
         <h4 id={id} className="fp-room-name">{area.label}</h4>
         <StatusStrip room={room} />
       </div>
-      <div className="fp-room-body" data-rest={room.timeline && asOf ? 'milestones' : room.rest?.type}>
-        {room.timeline && asOf ? <MilestoneLine t={room.timeline} asOf={asOf} density="room" />
+      <div className="fp-room-body" data-rest={area.def.source !== 'views' ? area.def.source : room.timeline && asOf ? 'milestones' : room.rest?.type}>
+        {area.def.source !== 'views' ? <SourceRest room={room} snap={snap} />
+          : room.timeline && asOf ? <MilestoneLine t={room.timeline} asOf={asOf} density="room" />
           : room.rest ? <Block b={room.rest} density="room" /> : <RoomFallback decisions={area.decisions} drawn={!!room.view?.room} />}
       </div>
       <button type="button" className="fp-room-hit focus-ring" aria-expanded={active} aria-controls="fp-hall"
-        aria-label={`${active ? 'Close' : 'Open'} ${area.label}: ${area.decisions.length} decisions, ${segmentSentence(room.segments)}${problems}${waiting}`}
+        aria-label={`${active ? 'Close' : 'Open'} ${area.label}${area.decisions.length ? `: ${area.decisions.length} decisions, ${segmentSentence(room.segments)}` : ''}${problems}${waiting}`}
         onClick={() => onOpen(area.id)} />
       <Door row={row} open={active} wall={active ? 6 : room.settled ? 4 : 1.3} />
     </section>

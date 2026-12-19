@@ -35,6 +35,8 @@ Both contract modules are exported from `@pof-std/contracts` and browser-safe.
 | `gs_history` | autoincrement id | at, who, kind, dimension, from_val, to_val, what. **Append-only**: no code updates or deletes it, and two triggers make the database refuse it. |
 | `gs_inbox` | `id` (uuid) | game_id, created_at, kind, dimension, problem_id, payload_json, state, expires_at, settled_at, settled_note |
 | `gs_views` | `game_id, target` | room_json, hall_json (each a `ViewBlock[]`, or null), by, updated_at. `target` is an area id or a current dimension id. |
+| `gs_production` | `game_id` | body_json (`{ acts, characters, inventory }`, `ProductionSchema` in `@pof-std/contracts` `production.ts`), by, updated_at |
+| `gs_work` | `game_id, id` | title, by, state (`running`/`paused`/`done`/`failed`), room, note, started_at, updated_at, ended_at |
 
 All times are ISO-8601 UTC instants; the UI computes ages. Absent values are omitted keys in every wire shape.
 
@@ -90,6 +92,8 @@ the agent's settings now (...)`).
 | `importAssets` | `{ assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path? }], by? }` | upsert by id; a re-import of the same records writes nothing (idempotent) |
 | `setMeta` | `{ pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones?, by? }` | sets the given fields; the first write onboards the game. `launchLabel` is 1..60 characters ("Steam Next Fest"); `milestones` is 1..8 `{ label, date: YYYY-MM-DD, done? }`, stored sorted by date (the same set in another order is no change) |
 | `setView` | `{ target, room?, hall?, clear?, by? }` | sets what a room and the hall show (below); history kind `view-set` |
+| `setProduction` | `{ acts?, characters?, inventory?, by? }` | `productionWrites.ts`: each part given replaces that part, the rest is kept; the whole is validated as one (every act a character or item names must exist, ids unique, `{ asset }` portraits imported); the same production again is no change; history kind `production-set` |
+| `logWork` | `{ id?, title?, state, room?, note?, by? }` | no `id`: a new run (`w-<8 hex>`, `title` required); `id`: moves it. `done`/`failed` set `ended_at`. A history line (`work-logged`) when a run starts and when its state changes, never for a note alone |
 
 ### Views
 
@@ -250,7 +254,19 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
 - **One screen.** At 1440x900 and up the plan fits the cockpit with no page scroll: the rooms are compact tiles, the
   hall takes the height left and scrolls inside itself (a column of it, or the open room's body). Below that (a narrow
   container stacks the rooms two by two) the page scrolls instead.
-- **The plan** (`plan/`, `room/`): four rooms over the hall and four under it, in area order; no key under them.
+- **Rooms are a presentation over the areas** (2026-12-19, owner's direction: play, systems, ship and rights are
+  metadata that moves rarely; character coverage and live agent work are what a developer needs daily). `PLAN_ROOMS`
+  (`@pof-std/contracts` `production.ts`): Vision, Story, Characters, Daily run over the hall, Art, Sound, Tech under
+  it. Vision gathers the vision, play, systems, ship and rights decisions; look's go to Art, and `ROOM_OF_DIMENSION`
+  moves `story.cast` and `look.animation` to Characters, `look.music`, `look.sfx` and `story.dialogue` to Sound
+  (`PlanDecision.room`, `planRoomAreas` in `model.ts`). Decision ids never change. Vision, Story and Tech draw the
+  agent's views; **Characters, Art and Sound draw `snap.production`** and **Daily run draws `snap.work`** plus the
+  history (`productionModel.ts`, pure: every count is derived from the items, never from a stated total). At rest:
+  Characters is a dot matrix (a column per character, a row per facet: done solid, partial half, to do outlined,
+  unplanned dashed) and "N/M complete"; Art and Sound three group tracks and "done/total"; Daily run "N running" with a
+  live dot (a running run silent for `WORK_QUIET_MS` = 2 h is drawn as quiet), the newest run and a 7-day activity
+  column chart.
+- **The plan** (`plan/`, `room/`): the first half of the rooms over the hall and the rest under it; no key under them.
   A room at rest is a tile: its name, what waits on the owner **in words**, only when non-zero (`badgesOf` in
   `planModel.ts`: "1 needs you" = problems only a person can move plus decisions asked of the owner, solid amber
   outline; "4 to confirm" = drafts, dashed outline; the decision counts are the hover text and the room button's name),
@@ -276,17 +292,13 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
 - **Trend and asks** (`blocks/TrendBlock.tsx` over the pure `blocks/trendModel.ts`, `blocks/AsksBlock.tsx`). A trend
   is a line over its dated points with the `target` as a rule; `readTrend` derives the newest value, its age against
   `asOf` (stale past `STALE_DAYS`), whether it meets the target in the `better` direction, and the direction over the
-  series (mean of the last third vs the first). An `asks` block leads an open room's side column: each question with
+  series (mean of the last third vs the first). An `asks` block closes an open room's view: each question with
   what it unlocks, and, when it names a decision, that decision's state and a button that opens it to answer in place.
-- **What Poof derives** (`pulseModel.ts`, no clock: every age is against `asOf`; the agent never writes these). An
-  open room's **pulse band** (`hall/PulseBand.tsx`, four cells across the top of the hall): Decisions (settled /
-  drafted / open as a meter and in words), Problems (how many open and blocked, the oldest's age, how many need the
-  owner), Evidence (checks passing, failing ones, the newest one's age; "stale" past `STALE_DAYS` = 14, never shown as
-  current; "none measured yet" when nothing was), Changes (one column per day over `PULSE_DAYS` = 14 from the area's
-  history lines and its `view-set` lines, the total, the newest in words). The **Ship room's milestone line**
-  (`timelineOf`, `blocks/MilestoneLine.tsx`): `meta.milestones` from the first milestone (or onboarding) to
-  `meta.launchAt`, today's place, the next one, and a past-date milestone not done said as late in words. It leads
-  over any block the agent wrote for Ship, so the agent keeps `meta.milestones` + `launchAt` current instead.
+- **What Poof derives** (no clock: every age is against `asOf`; the agent never writes these). The **milestone line**
+  (`pulseModel.ts` `timelineOf`, `blocks/MilestoneLine.tsx`), drawn in Vision (which holds ship): `meta.milestones`
+  from the first milestone (or onboarding) to `meta.launchAt`, today's place, the next one, and a past-date milestone
+  not done said as late in words. The per-area pulse band (2026-12-18) left with the room redesign: the settle bar says
+  what waits, and the Daily run room shows the activity.
 - **The hall** (`hall/`): a slim one-line header (live, readiness as a meter, the countdown to `meta.launchAt` with
   `meta.milestones`; no game title, the app's top bar names the game; engine, phase, genre and pitch are its hover
   text). The drawn plan also drops the Cockpit's title + "where it stands" strip: `FloorPlan`'s `intro` prop heads only
@@ -300,17 +312,26 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
   by kind); beside it the two lanes "Your move" (each choice a button) and "Claude Code's move" (a row whose decision
   is still a draft carries a quiet Confirm draft / Change). A quick button posts the same body as the decision sheet's
   control (`useActionRunner` → `act`), so it lands in the inbox the same way; a row whose click is pending says
-  "Waits for Claude Code". Anything open has a slim breadcrumb and two columns that each scroll inside the hall (one
-  column on a narrow hall). A room open: its full view at hall size (`openBlocksOf`: the room blocks the hall does
-  not already draw in a fuller form, a block of the same kind, then the `hall` blocks; long checklist groups fold)
-  beside a side column of what the owner can settle there: its open and asked decisions as questions answered in place
-  (or "Decide for me"; an answer is how the owner tells the agent what to fill in), its problems, its drafts with the
-  quick buttons, and every decision as a chip; **Review** steps through the room's drafts. A decision open: its own
+  "Waits for Claude Code". Anything open has a slim breadcrumb. A room open (`hall/RoomHall.tsx`) has no side column (2026-12-19:
+  it took a third of every hall): a **settle bar** (`hall/SettleBar.tsx`) across the top holds its problems and open
+  questions as buttons (each opens its decision), "N drafts · Review", and "All decisions (n)", then the body at full
+  width, by what draws the room: Vision the **charter** (`hall/CharterHall.tsx`: the scope track and the launch line,
+  compact, then one card per gathered area with each decision as one line, its mark, label and answer or draft
+  clipped; an area with a hall view has "Detail"); Story and Tech their view (`hallLayoutOf`: the lead block, the rest
+  in a grid, then asks); Characters the **cast per act** (`production/CastHall.tsx`: the cast summary per facet, then
+  one band per act a character first appears in, in play order, the unplaced last, each a grid of tiles with portrait,
+  three facet tracks and a complete mark); Art and Sound the **inventory** (`production/InventoryHall.tsx`: a tile per
+  group with its track and a mark per item); Daily run the runs now, today and this week beside the newest history
+  lines by day (`production/RunHall.tsx`). **The third layer** (`production/FpModal.tsx`, the shared `Modal`
+  portalled into the themed lab root inside `.fp-pop`, which carries the plan's tokens): a character's checklist per
+  facet with notes, a group's every item with act and note, a run's note and times, an area's hall view, all of a
+  room's decisions. **Review** steps through the room's drafts. A decision open: its own
   `hall` view under a compact decision strip (its problems beside it), else the decision sheet (the decision, its
   draft and options on the left; where it came from, its problems and its history, folded, on the right). Review is
   one draft at a time with the queue beside it; Enter confirms and steps on, arrows step, Escape closes. Escape steps
   back one level everywhere.
-- **For the agent:** the guide's views section says a room draws ONE block at rest (write it as one visual block) and
+- **For the agent:** the guide's Rooms, Production and Daily run sections say which room draws what, how to write the
+  production (`setProduction`, every state from a file) and to log each lane or task with `logWork`. The views section says a room draws ONE block at rest (write it as one visual block) and
   the detail belongs in the hall. `VIEW_ROOM_MAX` stays 3, so views written before stay valid. Since 2026-12-18 it
   also carries a content model per area (vision: a playtime `progress` with `parts` per act and `was` when the
   estimate moved; play: the loop cycle and a playtest tally; story: quests per act as a `tally`; systems: a checklist

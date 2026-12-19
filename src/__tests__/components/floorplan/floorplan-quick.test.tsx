@@ -1,6 +1,6 @@
 /**
  * Floor Plan v2, deciding without opening: the quick Confirm / Change on the drafts list and on Claude Code's lane, the
- * headline when the owner has nothing to do, an open room's questions answered in place, and Review's keys. Every
+ * headline when the owner has nothing to do, an open room's questions (its settle bar), and Review's keys. Every
  * quick click is checked against the body it posts: the same body the decision sheet's controls post.
  */
 import { describe, expect, it } from 'vitest';
@@ -82,17 +82,21 @@ describe('the owner has a move', () => {
 });
 
 describe('an open room asks its questions first', () => {
-  it('an open decision is a question answered in place, or left to Claude Code', async () => {
+  it('an open decision is a question in the settle bar, answered in its sheet or left to Claude Code', async () => {
     const fn = stub(() => ok(snapshot()));
     mount();
-    const hall = await openRoom('Systems');
-    const side = within(hall).getByRole('complementary', { name: 'What you can settle in Systems' });
-    expect(side.textContent).toContain('A question for you');
-    expect(side.textContent).toContain('Save and load?');
-    await act(async () => { fireEvent.click(within(side).getByRole('button', { name: 'Let Claude Code decide Save and load' })); });
-    fireEvent.click(within(side).getByRole('button', { name: 'Answer Save and load' }));
-    fireEvent.change(within(side).getByLabelText('Your answer to Save and load'), { target: { value: 'Three slots, autosave' } });
-    await act(async () => { fireEvent.click(within(side).getByRole('button', { name: 'Save' })); });
+    const hall = await openRoom('Vision');
+    const settle = within(hall).getByTestId('fp-settle');
+    const q = within(settle).getByRole('button', { name: 'Save and load: answer' });
+    expect(q.getAttribute('title')).toBe('Save and load?');
+    fireEvent.click(q);
+    const sheet = await screen.findByTestId('fp-decision');
+    expect(sheet.getAttribute('data-dimension')).toBe('systems.save');
+    const controls = within(sheet).getByTestId('fp-controls');
+    await act(async () => { fireEvent.click(within(controls).getByRole('button', { name: 'Decide for me' })); });
+    fireEvent.click(within(controls).getByRole('button', { name: 'Answer' }));
+    fireEvent.change(within(controls).getByLabelText('Your answer to Save and load'), { target: { value: 'Three slots, autosave' } });
+    await act(async () => { fireEvent.click(within(controls).getByRole('button', { name: 'Save answer' })); });
     await waitFor(() => expect(posts(fn)).toHaveLength(2));
     expect(sent(fn).map((x) => x.body)).toEqual([
       { kind: 'decide-for-me', dimension: 'systems.save' },
@@ -105,17 +109,17 @@ describe('review keys', () => {
   it('→ and ← step; Enter confirms the draft and steps on', async () => {
     const fn = stub(() => ok(snapshot()));
     mount();
-    const hall = await openRoom('World and story');
-    fireEvent.click(within(hall).getByRole('button', { name: 'Review' }));
+    const hall = await openRoom('Vision');
+    fireEvent.click(within(hall).getByRole('button', { name: /drafts · Review/ }));
     const review = await screen.findByTestId('fp-review');
     const count = () => within(review).getByTestId('fp-review-count').textContent;
     fireEvent.keyDown(document.body, { key: 'ArrowRight' });
-    expect(count()).toBe('2 of 2');
+    expect(count()).toBe('2 of 4');
     fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
-    expect(count()).toBe('1 of 2');
+    expect(count()).toBe('1 of 4');
     await act(async () => { fireEvent.keyDown(document.body, { key: 'Enter' }); });
-    await waitFor(() => expect(count()).toBe('2 of 2'));
-    expect(sent(fn)).toEqual([{ body: { kind: 'move', dimension: 'story.cast', value: 'confirmed' }, gate: 'tok-1' }]);
-    expect(within(review).getByRole('button', { name: /^1\. Characters/ })).toBeTruthy();
+    await waitFor(() => expect(count()).toBe('2 of 4'));
+    expect(sent(fn)).toEqual([{ body: { kind: 'move', dimension: 'vision.audience', value: 'confirmed' }, gate: 'tok-1' }]);
+    expect(within(review).getByRole('button', { name: /^1\. Audience/ })).toBeTruthy();
   });
 });

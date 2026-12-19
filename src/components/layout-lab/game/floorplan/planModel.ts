@@ -3,8 +3,8 @@
  * heavy, which view blocks it shows, what the hall headlines when nothing is selected (the top move), the two lanes of
  * problems, and the review queue of drafts. No React, no clock: ages and countdowns are measured against `asOf`.
  */
-import type { Blocker, Dominant, StatusSnapshot, StatusView, ViewBlock } from '@pof-std/contracts';
-import { isSettled, moverOf, planAreas, planDecisions, type PlanArea, type PlanDecision } from './model';
+import { PLAN_ROOMS, type Blocker, type Dominant, type StatusSnapshot, type StatusView, type ViewBlock } from '@pof-std/contracts';
+import { isSettled, moverOf, planDecisions, planRoomAreas, type PlanDecision, type PlanRoomArea } from './model';
 import { timelineOf, type Timeline } from './pulseModel';
 
 /** A decision's segment in a room's status strip; attention = a decision with an open problem on it. */
@@ -68,7 +68,8 @@ export function hallLayoutOf(view: StatusView | undefined): { lead: ViewBlock | 
 }
 
 export interface Room {
-  area: PlanArea;
+  /** The plan room (`PLAN_ROOMS`) rolled up as an area: its decisions and the problems on them. */
+  area: PlanRoomArea;
   /** One per decision that applies, in strip order. */
   segments: Segment[];
   drafts: number;
@@ -78,25 +79,26 @@ export interface Room {
   view: StatusView | undefined;
   /** The one block the room draws at rest (`restBlockOf`); none: the room draws its decisions' marks. */
   rest: ViewBlock | undefined;
-  /** Ship only: the milestone line Poof draws itself from `meta.milestones` (it leads over any written block). */
+  /** Vision only (it holds ship): the milestone line Poof draws itself from `meta.milestones` (it leads over any written block). */
   timeline: Timeline | null;
 }
 
-export function roomOf(area: PlanArea, view: StatusView | undefined, timeline: Timeline | null = null): Room {
+export function roomOf(area: PlanRoomArea, view: StatusView | undefined, timeline: Timeline | null = null): Room {
   const segs = area.decisions.map(segmentOf).filter((s): s is Segment => s !== null);
   const segments = SEGMENT_ORDER.flatMap((k) => segs.filter((s) => s === k));
   const live = area.decisions.filter((d) => d.state !== 'na');
   const drafts = live.filter((d) => d.state === 'proposed').length;
   const open = live.filter((d) => d.state === 'open' || d.state === 'asked').length;
   return {
-    area, segments, drafts, open, view, rest: restBlockOf(view?.room), timeline: area.id === 'ship' ? timeline : null,
+    area, segments, drafts, open, view, rest: restBlockOf(view?.room), timeline: area.id === 'vision' ? timeline : null,
     settled: live.length > 0 && live.every((d) => isSettled(d.state)),
   };
 }
 
 export function planRooms(snap: StatusSnapshot): Room[] {
   const timeline = timelineOf(snap);
-  return planAreas(snap, planDecisions(snap)).map((a) => roomOf(a, snap.views?.[a.id], timeline));
+  // Only the rooms drawn by views read one (vision, story and tech are also area ids); the others draw the production or the work.
+  return planRoomAreas(snap, planDecisions(snap)).map((a) => roomOf(a, a.def.source === 'views' ? snap.views?.[a.id] : undefined, timeline));
 }
 
 /** "6 drafts · 1 open", "all settled", "not needed". */
@@ -122,9 +124,9 @@ export function badgesOf(r: Room): Badge[] {
   return out;
 }
 
-/** The drafted decisions waiting for the owner, in plan order (one area, or all). */
-export function draftIds(snap: StatusSnapshot, area?: string): string[] {
-  return planDecisions(snap).filter((d) => d.state === 'proposed' && (!area || d.area === area)).map((d) => d.id);
+/** The drafted decisions waiting for the owner, in plan order (one room, or all). */
+export function draftIds(snap: StatusSnapshot, room?: string): string[] {
+  return planDecisions(snap).filter((d) => d.state === 'proposed' && (!room || d.room === room)).map((d) => d.id);
 }
 
 /* ------------------------------------------------------------ the hall at home */
@@ -156,6 +158,11 @@ export function rankWords(lane: Blocker[], total: number): string {
 
 export function areaLabel(snap: StatusSnapshot, id: string): string {
   return snap.areas.find((a) => a.id === id)?.label ?? id;
+}
+
+/** A plan room's name ("Characters"); an unknown id is said as given. */
+export function roomLabel(id: string): string {
+  return PLAN_ROOMS.find((r) => r.id === id)?.label ?? id;
 }
 
 /* ------------------------------------------------------------ dates */

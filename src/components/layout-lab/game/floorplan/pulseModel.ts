@@ -1,71 +1,13 @@
 /**
- * What Poof derives about one area by itself, from the snapshot alone (the agent never writes these): the area's
- * decisions by state, its open problems with their age and who moves them, how fresh its evidence is, and what changed
- * in it over the last two weeks. Also the Ship room's milestone line, drawn from `meta.milestones` + `meta.launchAt`.
+ * The milestone line Poof draws itself (in Vision, which holds ship) from `meta.milestones` + `meta.launchAt`. The
+ * per-area pulse that lived here left with the 2026-12-19 room redesign (the settle bar says what waits instead).
  * No React, no clock: every age is measured against the snapshot's `asOf`.
  */
-import type { HistoryEntry, StatusSnapshot } from '@pof-std/contracts';
-import { isSettled, moverOf, type PlanArea } from './model';
+import type { StatusSnapshot } from '@pof-std/contracts';
 
-const DAY = 86_400_000;
-/** Evidence older than this is stale: shown as such, never as current. */
+/** Evidence or a measurement older than this is stale: shown as such, never as current. */
 export const STALE_DAYS = 14;
-/** The change histogram's window. */
-export const PULSE_DAYS = 14;
 
-export interface Pulse {
-  decisions: { settled: number; drafted: number; open: number; total: number };
-  problems: { open: number; blocked: number; mine: number; oldestDays: number | null };
-  /** Decisions in the area that carry evidence; failing = the newest evidence did not pass. */
-  evidence: { checks: number; failing: number; newestDays: number | null; stale: boolean };
-  /** One count per day, oldest first (`PULSE_DAYS` long), the total, and the newest change. */
-  changes: { days: number[]; total: number; last: HistoryEntry | null };
-}
-
-const daysAgo = (at: string, asOf: string) => {
-  const ms = Date.parse(asOf) - Date.parse(at);
-  return Number.isFinite(ms) ? Math.max(0, Math.floor(ms / DAY)) : null;
-};
-
-/** A history line belongs to an area when its decision does, or when it set that area's view. */
-export function inArea(h: HistoryEntry, snap: StatusSnapshot, area: PlanArea): boolean {
-  if (h.dimension) return snap.dimensions[h.dimension]?.area === area.id;
-  return h.kind === 'view-set' && h.what.startsWith(`View set: ${area.label} (`);
-}
-
-export function pulseOf(snap: StatusSnapshot, area: PlanArea): Pulse {
-  const live = area.decisions.filter((d) => d.state !== 'na');
-  const settled = live.filter((d) => isSettled(d.state)).length;
-  const drafted = live.filter((d) => d.state === 'proposed').length;
-  const ages = area.problems.map((b) => daysAgo(b.openedAt, snap.asOf)).filter((n): n is number => n !== null);
-  const ev = area.decisions.map((d) => d.provenance?.evidence).filter((e) => !!e);
-  const evAges = ev.map((e) => daysAgo(e.at, snap.asOf)).filter((n): n is number => n !== null);
-  const newestDays = evAges.length ? Math.min(...evAges) : null;
-  const days = Array.from({ length: PULSE_DAYS }, () => 0);
-  let total = 0;
-  let last: HistoryEntry | null = null;
-  for (const h of snap.history) {
-    if (!inArea(h, snap, area)) continue;
-    const d = daysAgo(h.at, snap.asOf);
-    if (d === null || d >= PULSE_DAYS) continue;
-    days[PULSE_DAYS - 1 - d] += 1;
-    total += 1;
-    if (!last || Date.parse(h.at) > Date.parse(last.at)) last = h;
-  }
-  return {
-    decisions: { settled, drafted, open: live.length - settled - drafted, total: live.length },
-    problems: {
-      open: area.problems.length,
-      blocked: area.problems.filter((b) => b.severity === 'blocked').length,
-      mine: area.problems.filter((b) => moverOf(b).needsHuman).length,
-      oldestDays: ages.length ? Math.max(...ages) : null,
-    },
-    evidence: { checks: ev.length, failing: ev.filter((e) => !e.passed).length, newestDays, stale: newestDays !== null && newestDays > STALE_DAYS },
-    changes: { days, total, last },
-  };
-}
-
-/** "today", "yesterday", "5 days", "3 weeks", "4 months": an age in whole units. */
 export function ageWords(days: number): string {
   if (days <= 0) return 'today';
   if (days === 1) return 'yesterday';

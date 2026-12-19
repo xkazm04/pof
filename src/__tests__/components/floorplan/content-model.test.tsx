@@ -1,7 +1,7 @@
 /**
- * The Floor Plan's room content: what Poof derives per area (`pulseOf`: decisions, problems, evidence age, changes;
- * `timelineOf`: Ship's milestone line), the `trend` block (Poof reads the points; stale points never pass for current),
- * scope `parts` and drift, the agent's `asks` (side column only, never at rest), and the open room's layout.
+ * The Floor Plan's room content: which room each decision and problem is drawn in (`planRoomAreas` over `PLAN_ROOMS`),
+ * `timelineOf` (the ship milestone line, drawn in Vision), the `trend` block (Poof reads the points; stale points never pass for current),
+ * scope `parts` and drift, the agent's `asks` (after the open room's blocks, never at rest), and the open room's layout.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
@@ -11,8 +11,8 @@ import { BlockEnvContext } from '@/components/layout-lab/game/floorplan/blocks/b
 import { readTrend, type TrendB } from '@/components/layout-lab/game/floorplan/blocks/trendModel';
 import { driftWords, partSpans, type ProgressB } from '@/components/layout-lab/game/floorplan/blocks/scopeWords';
 import { hallLayoutOf, planRooms, restBlockOf } from '@/components/layout-lab/game/floorplan/planModel';
-import { planAreas, planDecisions } from '@/components/layout-lab/game/floorplan/model';
-import { pulseOf, timelineOf } from '@/components/layout-lab/game/floorplan/pulseModel';
+import { planDecisions, planRoomAreas } from '@/components/layout-lab/game/floorplan/model';
+import { timelineOf } from '@/components/layout-lab/game/floorplan/pulseModel';
 import { snapshot } from './fixture';
 
 afterEach(cleanup);
@@ -75,7 +75,7 @@ describe('scope parts and drift', () => {
 });
 
 describe('asks', () => {
-  it('never draws at rest, and goes to the side column of an open room', () => {
+  it('never draws at rest, and goes after the blocks of an open room', () => {
     expect(restBlockOf([asks])).toBeUndefined();
     const lay = hallLayoutOf({ room: [scope], hall: [asks, scope, fps], by: 'Claude Code', updatedAt: '2027-08-15T00:00:00.000Z' });
     expect(lay.asks).toHaveLength(1);
@@ -84,18 +84,36 @@ describe('asks', () => {
   });
 });
 
-describe('the derived pulse', () => {
-  it('counts the area decisions, problems, evidence and recent changes from the snapshot alone', () => {
+describe('the rooms over the decision areas', () => {
+  it('gathers the charter in Vision, moves the ROOM_OF_DIMENSION decisions, and draws each problem in its decision’s room', () => {
     const snap = snapshot();
-    const areas = planAreas(snap, planDecisions(snap));
-    const tech = areas.find((a) => a.id === 'tech')!;
-    const p = pulseOf(snap, tech);
-    expect(p.decisions.total).toBe(tech.decisions.filter((d) => d.state !== 'na').length);
-    expect(p.problems.open).toBe(tech.problems.length);
-    expect(p.changes.days).toHaveLength(14);
-    expect(p.changes.days.reduce((s, n) => s + n, 0)).toBe(p.changes.total);
+    const rooms = planRoomAreas(snap, planDecisions(snap));
+    expect(rooms.map((r) => r.id)).toEqual(['vision', 'story', 'characters', 'run', 'art', 'sound', 'tech']);
+    const of = (id: string) => rooms.find((r) => r.id === id)!;
+    const ids = (id: string) => of(id).decisions.map((d) => d.id);
+    expect(ids('vision')).toEqual([
+      'vision.pitch', 'vision.scope', 'vision.audience', 'play.genre', 'play.loop', 'systems.save', 'systems.combat',
+      'ship.storePage', 'ship.price', 'rights.ip', 'rights.licences',
+    ]);
+    expect(ids('story')).toEqual(['story.setting', 'story.structure']);
+    expect(ids('characters')).toEqual(['story.cast']);
+    expect(ids('sound')).toEqual(['story.dialogue']);
+    expect(ids('art')).toEqual(['look.art', 'look.sources']);
+    expect(ids('run')).toEqual([]);
+    expect(of('run').status).toBe('na');
+    expect(of('run').mode).toBe('ghost');
+    expect(of('characters').decisions[0].room).toBe('characters');
+    expect(of('characters').decisions[0].area).toBe('story');
+    expect(of('sound').problems.map((b) => b.id)).toEqual(['p-voice']);
+    expect(of('story').problems).toEqual([]);
+    expect(of('vision').problems.map((b) => b.id)).toEqual(['p-trailer']);
+    expect(of('tech').problems.map((b) => b.id)).toEqual(['p-fps', 'p-deck']);
+    expect(of('tech').counts).toMatchObject({ confirmed: 2, proposed: 1 });
+    expect(of('art').status).toBe('asked');
   });
+});
 
+describe('the ship milestone line', () => {
   it('draws Ship from meta milestones, with today placed and a passed undone milestone late', () => {
     const base = snapshot();
     const snap: StatusSnapshot = {
@@ -107,8 +125,9 @@ describe('the derived pulse', () => {
     expect(t.marks.map((m) => m.late)).toEqual([false, true, false]);
     expect(t.today).toBeGreaterThan(0);
     expect(t.today).toBeLessThan(100);
-    expect(planRooms(snap).find((r) => r.area.id === 'ship')?.timeline).toBeTruthy();
-    expect(planRooms(snap).find((r) => r.area.id === 'vision')?.timeline).toBeNull();
+    // Vision holds ship, so it carries the line; no other room does.
+    expect(planRooms(snap).find((r) => r.area.id === 'vision')?.timeline).toBeTruthy();
+    expect(planRooms(snap).filter((r) => r.timeline).map((r) => r.area.id)).toEqual(['vision']);
     expect(timelineOf({ ...base, meta: { ...base.meta, milestones: undefined } })).toBeNull();
   });
 });

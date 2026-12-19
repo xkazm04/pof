@@ -6,7 +6,9 @@
  * (room images + provider cards, hall images, cards, swatches, bars) and `story.cast` (a cast sheet in the hall).
  * Vision has no view, so its room falls back to decision chips. Validated against the contract in the tests.
  */
-import { readinessPct, type Blocker, type DecisionView, type HistoryEntry, type StatusSnapshot, type StatusView } from '@pof-std/contracts';
+import {
+  readinessPct, type Blocker, type DecisionView, type HistoryEntry, type Production, type StatusSnapshot, type StatusView, type WorkRun,
+} from '@pof-std/contracts';
 
 export const AREAS: [string, string][] = [
   ['vision', 'Vision'], ['play', 'Play'], ['story', 'World and story'], ['systems', 'Systems'],
@@ -178,3 +180,51 @@ export function snapshot(over: Partial<StatusSnapshot> = {}): StatusSnapshot {
     ...over,
   };
 }
+
+/**
+ * What the game is made of (`snap.production`), for the Characters / Art / Sound rooms: three acts (Act 2 has no
+ * debut), Ines complete, the keeper partial (sound n/a), the harbour master with sound never planned (so never
+ * complete, first appearing in Act 1 though listed Act 2 first), the ghost in no act; two art groups and one sound group.
+ */
+export const PRODUCTION: Production = {
+  by: 'Claude Code', updatedAt: T,
+  acts: [{ id: 'prologue', label: 'Prologue' }, { id: 'act-1', label: 'Act 1' }, { id: 'act-2', label: 'Act 2' }],
+  characters: [
+    { id: 'ines', name: 'Ines', role: 'the player', acts: ['prologue', 'act-1'], facets: {
+      visual: { items: [{ label: 'Portrait', state: 'done' }, { label: 'Sprite sheet', state: 'done', note: '8 facings' }] },
+      animation: { items: [{ label: 'Walk', state: 'done' }] },
+      sound: { items: [{ label: 'Voice lines', state: 'done', note: '23 lines' }] },
+    } },
+    { id: 'keeper', name: 'The keeper', role: 'antagonist', acts: ['act-1'], facets: {
+      visual: { items: [{ label: 'Portrait', state: 'partial', note: 'TEMP' }, { label: 'Sprite sheet', state: 'todo' }] },
+      animation: { items: [{ label: 'Idle', state: 'todo' }] },
+      sound: { items: [{ label: 'Voice', state: 'na' }] },
+    } },
+    { id: 'harbour-master', name: 'The harbour master', acts: ['act-2', 'act-1'], facets: {
+      visual: { items: [{ label: 'Portrait', state: 'done' }] },
+      animation: { items: [{ label: 'Idle', state: 'done' }] },
+    } },
+    { id: 'ghost', name: 'The ghost', acts: [], facets: { visual: { items: [{ label: 'Concept', state: 'todo' }] } } },
+  ],
+  inventory: [
+    { id: 'backgrounds', room: 'art', label: 'Backgrounds', items: [
+      { name: 'Docks', state: 'done', act: 'act-1' }, { name: 'Lighthouse', state: 'partial', note: 'no night variant' }, { name: 'Harbour', state: 'todo' },
+    ] },
+    { id: 'props', room: 'art', label: 'Props', items: [{ name: 'Lantern', state: 'done' }] },
+    { id: 'music', room: 'sound', label: 'Music', items: [{ name: 'Main theme', state: 'done' }, { name: 'Night loop', state: 'todo' }] },
+  ],
+};
+
+const AS_OF = '2026-12-17T10:00:00.000Z';
+const before = (min: number) => new Date(Date.parse(AS_OF) - min * 60_000).toISOString();
+/** Work runs against the fixture's `asOf`: one fresh running, one running but silent for 3 h (quiet), one paused, one done today, one failed three days ago. */
+export const WORK: WorkRun[] = [
+  { id: 'w-run', title: 'Cutting Act 2 sprites', by: 'Claude Code', state: 'running', room: 'art', note: '4 of 9 cut', startedAt: before(90), updatedAt: before(30) },
+  { id: 'w-quiet', title: 'Balancing the night shop', by: 'Codex', state: 'running', startedAt: before(400), updatedAt: before(180) },
+  { id: 'w-paused', title: 'Voice casting', by: 'Claude Code', state: 'paused', room: 'sound', startedAt: before(600), updatedAt: before(500) },
+  { id: 'w-done', title: 'Prologue polish', by: 'Claude Code', state: 'done', startedAt: before(600), updatedAt: before(300), endedAt: before(300) },
+  { id: 'w-old', title: 'Deck export', by: 'Claude Code', state: 'failed', note: 'no device', startedAt: before(4400), updatedAt: before(4320), endedAt: before(4320) },
+];
+
+/** The fixture with the production and the work written. */
+export const producedSnapshot = (over: Partial<StatusSnapshot> = {}) => snapshot({ production: PRODUCTION, work: WORK, ...over });

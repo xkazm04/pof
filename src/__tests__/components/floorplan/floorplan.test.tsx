@@ -1,6 +1,6 @@
 /**
- * Floor Plan v2, the plan and the home hall: eight rooms from a /4 fixture (each drawing ONE graphical block of its view
- * at rest, or its decisions' marks when it has none), readiness and the countdown, the top move, the two lanes, since your last visit, drafts.
+ * Floor Plan v2, the plan and the home hall: seven rooms (`PLAN_ROOMS`) from a /4 fixture (a views room drawing ONE
+ * graphical block of its view at rest, Vision the milestone line, or its decisions' marks when it has neither), readiness and the countdown, the top move, the two lanes, since your last visit, drafts.
  */
 import { describe, expect, it } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -19,17 +19,24 @@ describe('the fixture', () => {
 });
 
 describe('the plan at rest', () => {
-  it('draws eight rooms, four over the hall and four under it, each saying in words what waits on the owner', async () => {
+  it('draws seven rooms, four over the hall and three under it, each saying in words what waits on the owner', async () => {
     stub(() => ok(snapshot()));
     const { container } = mount();
     await screen.findByTestId('fp-plan');
-    expect(container.querySelectorAll('section.fp-room')).toHaveLength(8);
+    expect(container.querySelectorAll('section.fp-room')).toHaveLength(7);
     const rows = [...container.querySelectorAll('.fp-row')].map((r) => [...r.querySelectorAll('section.fp-room')].map((s) => s.getAttribute('data-testid')));
     expect(rows).toEqual([
-      ['fp-room-vision', 'fp-room-play', 'fp-room-story', 'fp-room-systems'],
-      ['fp-room-look', 'fp-room-tech', 'fp-room-ship', 'fp-room-rights'],
+      ['fp-room-vision', 'fp-room-story', 'fp-room-characters', 'fp-room-run'],
+      ['fp-room-art', 'fp-room-sound', 'fp-room-tech'],
     ]);
-    expect([...container.querySelectorAll('[data-testid^="fp-strip-"]')].some((d) => d.getAttribute('title')?.startsWith('4 decisions:'))).toBe(true);
+    expect([...room('vision').querySelectorAll('.fp-room-name')].map((h) => h.textContent)).toEqual(['Vision']);
+    expect(room('run').querySelector('.fp-room-name')?.textContent).toBe('Daily run');
+    // Vision gathers the charter: 11 decisions, the trailer problem (Tom's), four drafts.
+    expect(within(room('vision')).getByTestId('fp-strip-vision').getAttribute('title')).toMatch(/^11 decisions:/);
+    expect([...within(room('vision')).getByTestId('fp-strip-vision').querySelectorAll('.fp-badge')].map((b) => b.textContent)).toEqual(['1 needs you', '4 to confirm']);
+    // The voice problem sits on story.dialogue, which is drawn in Sound.
+    expect([...within(room('sound')).getByTestId('fp-strip-sound').querySelectorAll('.fp-badge')].map((b) => b.textContent)).toEqual(['1 needs you']);
+    expect(room('run').querySelector('[data-testid^="fp-strip-"]')).toBeNull();
     expect(container.querySelector('.fp-segbar, [data-testid="fp-key"]')).toBeNull();
     expect(container.querySelector('.fp-dim-text')).toBeNull();
     expect(container.querySelector('[aria-label$="the hall"]')).toBeTruthy();
@@ -47,7 +54,10 @@ describe('the plan at rest', () => {
   });
 
   it('draws ONE graphical block per room at rest, the most visual one: figure before checklist and steps, images before cards', async () => {
-    stub(() => ok(snapshot()));
+    const snap = snapshot();
+    // Art draws the inventory now, so the images-before-cards case rides on Story's view (no figure in it).
+    snap.views = { ...snap.views, story: { ...snap.views!.story, room: snap.views!.look.room } };
+    stub(() => ok(snap));
     const { container } = mount();
     await screen.findByTestId('fp-plan');
     for (const r of container.querySelectorAll('section.fp-room')) expect(r.querySelectorAll('[data-block]').length).toBeLessThanOrEqual(1);
@@ -56,8 +66,7 @@ describe('the plan at rest', () => {
     expect(tech.querySelector('[data-block="checklist"]')).toBeNull();
     expect([...within(tech).getByTestId('fp-strip-tech').querySelectorAll('.fp-badge')].map((b) => b.textContent)).toEqual(['1 needs you', '1 to confirm']);
     expect(within(tech).getByTestId('fp-strip-tech').querySelector('svg')).toBeNull();
-    expect(room('story').querySelector('[data-block]')?.getAttribute('data-block')).toBe('figure');
-    const look = room('look');
+    const look = room('story');
     expect(look.querySelector('[data-block]')?.getAttribute('data-block')).toBe('images');
     const img = look.querySelector('img');
     expect(img?.getAttribute('src')).toBe('/api/games/lanternfall/files/image?asset=ines-portrait');
@@ -66,6 +75,18 @@ describe('the plan at rest', () => {
     expect(img?.getAttribute('width')).toBe('58');
     expect(look.querySelectorAll('img')[1]?.getAttribute('src')).toBe('/api/games/lanternfall/files/image?path=art%2Fghost.png');
     expect(look.textContent).not.toContain('Image model');
+    // The look view never leaks into Art: with no production written, Art says nothing is tracked.
+    expect(room('art').querySelector('[data-block]')).toBeNull();
+    expect(room('art').textContent).toContain('Nothing tracked yet');
+  });
+
+  it('Vision draws the ship milestone line at rest when the meta has milestones', async () => {
+    stub(() => ok(snapshot()));
+    mount();
+    await screen.findByTestId('fp-plan');
+    expect(room('vision').querySelector('.fp-room-body')?.getAttribute('data-rest')).toBe('milestones');
+    expect(room('story').querySelector('[data-block]')?.getAttribute('data-block')).toBe('figure');
+    expect(room('characters').textContent).toContain('No cast tracked yet');
   });
 
   it('a room draws a spine as one bar with its stop names for a screen reader, and a checklist as a meter', async () => {
@@ -85,12 +106,16 @@ describe('the plan at rest', () => {
   });
 
   it('a room without a view shows its decisions as marks and one quiet line, never an empty box', async () => {
-    stub(() => ok(snapshot()));
+    const base = snapshot();
+    // Without milestones Vision has no line to draw, and no view: its decisions' marks.
+    stub(() => ok({ ...base, meta: { ...base.meta, milestones: undefined } }));
     mount();
     await screen.findByTestId('fp-plan');
     const fallback = within(room('vision')).getByTestId('fp-room-fallback');
     expect([...fallback.querySelectorAll('.fp-marks li')].map((c) => c.textContent)).toEqual([
-      'Pitch (Confirmed)', 'Scope (Locked)', 'Audience (Drafted)',
+      'Pitch (Confirmed)', 'Scope (Locked)', 'Audience (Drafted)', 'Genre and type (Proven)', 'Core loop (Drafted)',
+      'Save and load (Open)', 'Combat (Not needed)', 'Store page (Needs attention)', 'Price (Confirmed)',
+      'Original or fan work (Not needed)', 'Licences (Drafted)',
     ]);
     expect(fallback.querySelector('.fp-marks li')?.getAttribute('title')).toBe('Pitch: Confirmed');
     expect(fallback.textContent).toContain('Claude Code has not drawn this room yet');
