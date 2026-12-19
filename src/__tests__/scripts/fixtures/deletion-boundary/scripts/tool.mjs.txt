@@ -1,0 +1,2 @@
+import { scriptOnly } from '../src/lib/scriptOnly.ts';
+export const s = scriptOnly;

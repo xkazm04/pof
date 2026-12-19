@@ -1,0 +1,2 @@
+import Shell from '@/components/old/Shell';
+export default function Legacy() { return Shell(); }

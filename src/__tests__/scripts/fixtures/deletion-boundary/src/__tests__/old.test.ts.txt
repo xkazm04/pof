@@ -1,0 +1,3 @@
+import Shell from '@/components/old/Shell';
+import { testOnly } from '@/lib/testOnly';
+export const t = [Shell, testOnly, fetch('/api/orphan')];

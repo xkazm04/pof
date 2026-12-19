@@ -1,0 +1,5 @@
+// import '@/lib/dead'  <- a comment must never become an edge
+import { Card } from './Card';
+import Tendril from '@/components/old/Tendril';
+const s = "import x from '@/lib/dead'";
+export default function Home() { return [Card(), Tendril(), s]; }

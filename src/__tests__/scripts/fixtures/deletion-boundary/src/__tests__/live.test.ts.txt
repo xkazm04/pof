@@ -1,0 +1,2 @@
+import { Card } from '@/components/live/Card';
+export const t = Card;

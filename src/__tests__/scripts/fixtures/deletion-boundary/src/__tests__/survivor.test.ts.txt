@@ -1,0 +1,2 @@
+import { survivor } from '../lib/survivor';
+export const t = survivor;

@@ -1,0 +1,3 @@
+const BASE = process.env.POF_URL ?? 'http://localhost:3001';
+export const getKept = (id: string) => fetch(`${BASE}/api/kept/${id}`);
+export const getOld = () => fetch(BASE + '/api/old-thing');

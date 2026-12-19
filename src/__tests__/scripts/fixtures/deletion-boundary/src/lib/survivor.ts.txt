@@ -1,0 +1,1 @@
+export { survivorDep as survivor } from './survivorDep';

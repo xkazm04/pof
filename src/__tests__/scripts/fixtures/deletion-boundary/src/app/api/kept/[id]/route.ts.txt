@@ -1,0 +1,2 @@
+import { routeDep } from '@/lib/routeDep';
+export async function GET() { return new Response(routeDep); }
