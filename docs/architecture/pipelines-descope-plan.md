@@ -1,121 +1,116 @@
-# Pipelines descope plan
+# Decommission plan: the legacy shell and the catalog pipelines
 
-**Status: a plan, not started.** The owner's decision (2026-12-19): keep ALL old catalog-pipeline code
-until thoughts ([dispatch.md](dispatch.md)) are implemented and the owner has tested them. Retirement
-starts only on **the owner's go after testing thoughts on two games**. Until then nothing below is
-deleted or hidden. This file is the ready-to-run list for that day; re-measure before running it,
-because every number here is a snapshot.
+**Status: Track A under way (A0-A2 built 2026-12-19); Track B next; Track C waits for the owner.**
+Designed in `/spark legacy-and-blueprint-decommission` (2026-12-19, vault note `Spark/ideas/legacy-and-blueprint-decommission`).
+It extends the earlier pipelines-only descope plan, whose measurements are kept below where they still hold.
+Every number is a snapshot: re-measure before acting on it, with `scripts/deletion-boundary.mjs`.
 
-## Why
+## The three layers
 
-Thoughts replace the catalog model (a fixed 31-catalog, ~12-step UE ARPG sheet per row) with a
-recipe per kind that a game fits to itself, worked by one agent in the game's own worktree and
-reviewed by the owner. The old system's ideas are good; most of its code is bound to the UE ARPG
-sheet and to Poof's DB as the place content lives.
-
-## Usage evidence (measured 2026-12-19)
-
-`pipeline_artifacts` in `~/.pof/pof.db`, opened `readonly: true, fileMustExist: true`. The table has
-only `updated_at` (no creation time), so months are months of the **last write** to a row.
-
-| Month (last write) | Rows | Catalogs |
+| Layer | What it is | Fate |
 |---|---|---|
-| 2026-07 | 126 | 24 |
-| 2026-08 | 251 | 31 |
-| 2026-09 | 414 | 32 |
-| 2026-10 | 10 | 1 (`input-schemes`, entity `input-gamepad`/`input-kbm`) |
-| 2026-11 | 5 | 1 (`contracts`, entity `gtai-collect-call`) |
-| 2026-12 | 0 | 0 |
+| 1. Legacy shell | `AppShell` + `components/layout/**` + `components/modules/**` (~1,600 files, ~193k lines measured 2026-12-19). Renders only behind `?legacy=1` / `localStorage pof.shell=legacy`. | Harvest know-how, then delete (Track A). |
+| 2. Workflow lab | `/layout` lab chrome, Production tab (Catalogs/Matrix/Canon/Baseline), `layout-lab/steps/**`, Studio, one-shot, `game/blueprint`, built-in `gtai` rooms, `lib/catalog/**`, pipeline APIs + pof-mcp pipeline tools. | Untangle now; retire after the owner tests thoughts (Track C). |
+| 3. Floor Plan + `/decide` | `layout-lab/game/floorplan/**`, `components/decide/**`, dispatch/thoughts, `lib/games`, `lib/decision-studio`. | The one way of building games; becomes `/` (Track B). |
 
-- 806 rows in all: 467 pass, 247 pending, 90 deferred, 2 fail; tiers L0 588, L1 48, L2 108, L3 42, L4 20.
-- Largest catalogs: affixes 150, bestiary 150, items 119 (all three last written 2026-09-24/25,
-  i.e. seed and batch-drain runs on the Poof ARPG sample, not a shipped game).
-- **Real-game rows: 5**, all `contracts / gtai-collect-call` (Plan L0, Guards L0, Council L2,
-  Package L2 pass; In-game L3 deferred), written 2026-11-02 by the GTAI quest sync. Every other row
-  belongs to the built-in `pof` sample.
-- No pipeline row has been written since 2026-11-02.
+**Kept, out of scope:** `/status` (all tabs) and `/story` are frozen for their own redesign sessions (owner, 2026-12-19). Everything
+they import stays until those sessions decide what they read. Also kept: `lib/harness` + pof-mcp harness tools, CLI plumbing
+(`lib/claude-terminal`, `cli-task.ts`, `lib/prompts` shared parts), the sims libs (`lib/combat`, `lib/economy`, `lib/balance`),
+`module-registry.ts`, `feature-definitions.ts` and `evaluator/module-eval-prompts.ts` (harness, pof-mcp and deep-eval read them),
+and every API route that pof-mcp (`tools/pof-mcp`) calls over HTTP, whatever happens to its old UI.
 
-## Inventory (measured 2026-12-19, `.ts`/`.tsx`/`.mjs` lines in the spark worktree)
+## Decisions (owner, 2026-12-19)
 
-| Subsystem | Size | What renders / calls it | Verdict |
-|---|---|---|---|
-| `src/lib/catalog/**` (all) | 313 files, 70.0k lines | 345 non-test importers | split below |
-| ├ `pipelines/` (31 catalogs + generated registry) | 43 files, 21.9k | layout-lab, `/api/catalog/*`, pof-mcp pipeline tools | RETIRE (recipes replace them) |
-| ├ `pipelines/contracts/` (GTAI quest mirror) | 5 files | `/api/games/gtai/quests[/sync]`, `/gta --quest` | MIGRATE AS CODE (see below) |
-| ├ `acceptance/` | 42 files, 5.4k | step `accept()`, drain, regrade | MIGRATE `types.ts`+`combinators.ts`+`deferred.ts`; RETIRE the checkers |
-| ├ `reference/` | 103 files, 31.8k | ARPG reference values for steps | RETIRE (game-specific to the sample) |
-| ├ `canon/` | 12 files, 982 | Canon tab; `games/registry.ts` (`DEFAULT_CANON_PROFILE`), floorplan `ProjectFacts` | KEEP `canon/profiles` (move under `lib/games/`), RETIRE the rest |
-| ├ `genHistory.ts` | 250 | generative steps' re-roll gallery | RETIRE (Decision Studio rounds cover it) |
-| └ `seed-*.ts`, `stepSpec.ts`, `stepPrompt.ts`, `recipe.ts`, ... | rest | lab, seeding | RETIRE |
-| `src/lib/judge/` (+ `status/judge-verdicts-db.ts`) | 12 files, 1.7k | strict step judge, evaluator views | MIGRATE AS PRINCIPLE; `siblingContext.ts` AS CODE |
-| `src/components/layout-lab/steps/**` | 57 files, 6.6k | Production > Catalogs step views | RETIRE |
-| Production tab (`LayoutLab.tsx` Catalogs/Matrix/Canon, `Baseline/`, `Matrix*`, `Canon*`, `CatalogMatrix`/`CatalogTree`, `matrix*.ts`, `one-shot/`) | about 4.1k of layout-lab's 35.1k (plus `steps/`) | `/layout` Production view | RETIRE |
-| `src/components/layout-lab/game/**` | 12.9k | **the Floor Plan, Cockpit, decisions, voice** | KEEP (not part of pipelines) |
-| `src/lib/one-shot/` | 13 files, 921 (+1.2k UI, 2 routes) | `OneShotPanel` on `/layout` | RETIRE (a thought is the one-shot) |
-| `src/lib/status/` + `/status` page | 11 files, 2.8k | `StatusDashboard` (pipeline health map) | RETIRE (the Floor Plan is the status surface) |
-| `module-registry.ts` / `feature-definitions.ts` / `evaluator/module-eval-prompts.ts` | 1.3k / 1.2k / 0.5k | module checklists, NBA, evaluator; 75 importers of the registry | KEEP for now (UE module tooling, not catalog pipelines); review separately |
-| `src/lib/prompts/` + `cli-task.ts` (TaskFactory) | 19 files 3.1k / 1.1k; 60 importers | every module CLI launch, `useModuleCLI` | KEEP (shared CLI plumbing); retire only `TaskFactory` methods whose callers die |
-| `src/lib/harness/` | 24 files, 8.6k; 20 importers | `/harness`, pof-mcp harness tools, UE + Godot gates | KEEP (serves UE/Godot verification, not catalogs) |
-| pof-mcp `tools/pipeline.ts` | 205 lines, 9 tools (`pof_list_catalogs`, `pof_list_entities`, `pof_get_pipeline`, `pof_preview_hydrate`, `pof_get_step`, `pof_submit_artifact`, `pof_get_acceptance`, `pof_gate_evidence`, `pof_drain_gates`) | headless pipeline runs | RETIRE with stage 3 |
-| e2e walker `e2e/catalog-pipeline-walker.spec.ts` + guards `pipeline-e2e-coverage`, `pipeline-spec-linter`, `pipeline-produce-accept` tests | 123 lines + 3 tests | CLAUDE.md Rule 5 | RETIRE with stage 2 |
-| Tests | 348 test files under a `catalog` path, 239 under `layout-lab`, 37 one-shot, 68 `status` (excl. game-status) | | delete with their stage |
-| Docs | `docs/catalog/` 11 files, `docs/features/` 34, `.claude/rules/catalog-pipeline.md`, CLAUDE.md "Catalog Pipeline Step Authoring" | | rewrite/delete with stage 4 |
+- **Timing.** Behaviour-free moves and the Layer 1 deletion happen now. Layer 2 surfaces go only after the owner's thoughts test
+  (the 2026-12-19 fleet decision stands).
+- **Human surfaces kept:** 3D asset preview (inline in the Floor Plan) and the simulators (one linked page). UE/engine connection
+  (bridge strip, `/harness` panel) and spend become agent-only: pof-mcp tools, shown as Floor Plan Tech indicators.
+- **Shell.** `/` becomes a game picker plus the Floor Plan of a registered game; a first run lands on "register a game". Lab
+  chrome, Studio and Blueprint retire; built-in `gtai` retires in favour of the registered `rtai`.
+- **The `pof` sample** (the UE ARPG all pipeline rows belong to) is deleted near the end; it was never functional.
+- **Built-in GTAI rooms** fold into Floor Plan rooms: Art rounds into Art, Voice into Sound; Night and Decisions are dropped
+  (thoughts and `/decide` replace them); Combat lab joins the simulators page.
+- **Ported workflow UX:** the who-picked stamp (AUTO or HUMAN pick plus tool), the stale-evidence chip, the readiness ladder legend.
+  Dropped and kept only as written know-how: CandidateGallery, StepFrame, Baseline, CatalogTree, the revision dry-run grade,
+  OneShotPanel, the live run log.
+- **Know-how.** UE5-specific reference goes to `docs/knowledge/ue5/`, genre templates to `docs/knowledge/genre-templates/`,
+  engine-neutral rules to the ai-registry as leads. `standard/knowhow` is not a target: it admits only gate-proven rules.
 
-## What moves into thoughts
+## Method (registry: software-engineering / dead-code / deletion-protocols)
 
-**As principle** (written into the recipe README, the runner prompt and the review form, no code copied):
-1. **The truth ladder** L0-L4 (static, data, packaged, runtime, visual), with **pending vs deferred**:
-   pending = not done; deferred = cannot be graded here, always with a reason naming what would grade it.
-2. **The server grades, never the producer.** An item's check is run by Poof or by the game's own
-   `apply.gates`, never self-reported by the agent.
-3. **Human pick checkpoints before expensive work** -> `pick: n` items and `review` gates placed before
-   `auto` parts that spend (3D, animation, audio).
-4. **Provenance per item**: which tool, which prompt or source, which files.
-5. **Gallery history with an AUTO/HUMAN pick stamp** -> Decision Studio rounds record who picked.
-6. **Sibling context with a cap** -> a part's agent sees earlier parts' items, bounded.
+Every deletion ships with a boundary report from `node scripts/deletion-boundary.mjs --delete <globs>`: files in the set still
+reachable from a live root (keep or re-point), files outside it newly unreachable (the closure), tests referencing the set, and API
+routes left without callers. One island per change; the change names what it deliberately did NOT delete and why; the undo is
+the commit itself. `--dead` lists today's unreachable files and keeps running after the cleanup.
 
-**As code** (file -> destination):
-- `catalog/acceptance/types.ts` + `combinators.ts` + `deferred.ts` -> an item-check helper used by
-  `submitPart` (tier, status, reason; combine many checks into one verdict).
-- `judge/siblingContext.ts` -> the bounded earlier-parts projection in the runner prompt.
-- `catalog/pipelines/contracts/*` disk-is-truth pattern (read derives from the game folder on every
-  read; a sync only mirrors) -> the rule for thought items that point at game files. The GTAI quest
-  ledger itself keeps working until GTAI quests run as `quest` thoughts.
-- `catalog/canon/profiles.ts` -> `src/lib/games/canonProfiles.ts` (the game registry and floorplan
-  `ProjectFacts` import it).
-- `catalog/acceptance/ueStaticCheckers.ts` `resolveUeRoot`/`ueRootExists` -> `src/lib/games/ueBinding.ts`
-  (it imports them today).
-- `catalog/genHistory.ts`: not migrated; Decision Studio explorations already keep every round.
+## Track A - now (Layer 1)
 
-## Retirement stages (each lands as one change with its own gate)
+- **A0 Boundary tool** - `scripts/deletion-boundary.mjs` (+ fixture test).
+- **A1 Move the keepers** (no behaviour change) - `InlineErrorRetry` to `components/ui/`; `ChartPanel`, `DataTable` and the lab
+  controls to `layout-lab/ui/`; `GlbViewer` + `GlbPreviewPanel` to `components/ui/three/`; module seed data to `lib/seed-data/`;
+  pure types/constants that lib, prompts, hooks and routes import out of `components/modules`; canon profiles to
+  `lib/games/canonProfiles.ts` (old path re-exports); `resolveUeRoot`/`ueRootExists` into `lib/games/ueBinding.ts`.
+- **A2 Harvest know-how** - `docs/knowledge/ue5/` and `docs/knowledge/genre-templates/`; registry leads.
+- **A3a Delete the legacy UI** (one island) - `AppShell`, `components/layout/**`, `components/modules/**`, `components/blender-mcp`,
+  legacy-only stores, the `shell-pref` legacy branch. Waits for B1 (the SetupWizard replacement). Component dependencies still to
+  resolve first: `SetupWizard` (NewHome), `TestHarnessPanel` (/harness), `visual-gen/asset-viewer` (/3d), `useForgeStore`
+  (lab activity), `useBlenderStore` (`lib/blender-mcp/dispatch`), `audioEventCatalogStore` (`hooks/useAudioScene`).
+- **A3b Delete the legacy backends** (one island) - routes whose only callers died in A3a (about 53 measured 2026-12-19), their
+  newly unreachable libs and db files (`audio-scene-db`, `evaluator-results-db` expected), the `/harness` and `/3d` pages. Tables
+  are exported to JSON under `~/.pof/archive/` before any drop.
 
-Gate for every stage: `npx tsgo --noEmit -p .`, `npm run lint`, `npm run test`, `npm run check:standard`
-green; `grep` for the stage's import roots returns nothing outside the deleted set.
+## Track B - now (Floor Plan)
 
-1. **Move the keepers.** Canon profiles, UE-root helpers, acceptance types/combinators/deferred,
-   sibling context move to their new homes; old paths re-export. No behaviour change. Tests move with them.
-2. **Retire the surfaces.** Production tab (Catalogs/Matrix/Canon, Baseline, one-shot panel),
-   `layout-lab/steps/**`, `/status` page + `StatusDashboard`, `src/lib/one-shot`, `src/lib/status`
-   (except `judge-verdicts-db.ts` if the evaluator still reads it). Delete their tests, the e2e walker,
-   `pipeline-e2e-coverage`, `pipeline-spec-linter`, `pipeline-produce-accept`; routes `/api/one-shot/*`.
-3. **Retire the pipeline API and MCP.** `/api/catalog/*` (7 routes), `/api/pipeline` and
-   `/api/pipeline-artifacts/*` (18 routes; `/api/localization-pipeline` is unrelated and stays), `/api/catalog-entities` once nothing reads it; the 9
-   pof-mcp pipeline tools and their group entry; `test-gate-runner/drain*`.
-4. **Retire the catalog library and its docs.** `src/lib/catalog/{pipelines,reference,acceptance checkers,seed-*,...}`,
-   `scripts/gen-pipeline-registry.mjs` and `npm run gen:pipelines`; `docs/catalog/`, `docs/features/`,
-   `.claude/rules/catalog-pipeline.md`, the CLAUDE.md pipeline section; this file's status line.
-5. **Data.** Export `pipeline_artifacts` and `catalog_entities` to a JSON file under `~/.pof/archive/`,
-   then drop the tables (the 5 GTAI rows are re-derivable from the game folder).
+- **B1 Shell** - `/` = game picker + Floor Plan; register-a-game first run; `/decide` in `lib/shell/surfaces.ts`; `/layout` keeps the
+  lab untouched until C1 as the fallback.
+- **B2 3D inline** - `.glb` items in ReviewGallery tiles, the Art room, thought items and `FpModal`, through the moved viewer.
+- **B3 Simulators page** - `/sim?g=&kind=combat|economy|balance` over the existing sim routes, Floor Plan tokens, linked from the Tech
+  room; GTAI combat-lab tables as a section; optional `href` on a Tech metric.
+- **B4 Provenance + ladder** - who-picked stamp, stale-evidence chip, readiness legend from `lib/status/readiness`.
+- **B5 Fold the GTAI rooms** - Art and Voice into Art and Sound hall levels (Voice after the in-flight casting work lands).
+
+## Track C - after the owner's go
+
+- **C1 Retire the lab** - Production tab, `steps/**`, Blueprint + `lib/games/blueprint`, Studio + `lib/studio`, one-shot (6 routes +
+  `lib/one-shot`), `LabBridgeStrip`, LayoutLab chrome, built-in `gtai`, `/layout` redirects to `/`; the e2e walker, the
+  `pipeline-e2e-coverage` / `pipeline-spec-linter` / `pipeline-produce-accept` guards and CLAUDE.md Rule 5 rewritten together;
+  marketplace `apps/marketplace/src/content/facts.ts` legacy-pipeline facts.
+- **C2 Retire the pipeline API and MCP** - the 9 pof-mcp pipeline tools, the drain runner, and the `/api/catalog/*` (6 routes) and
+  `/api/pipeline*` (18 routes) that `/status` does not read.
+- **C3 Catalog library and docs** - BLOCKED on the `/status` redesign: `lib/catalog/{pipelines,reference,acceptance checkers,
+  seed-*,...}`, `scripts/gen-pipeline-registry.mjs`, `docs/catalog/`, `docs/features/`, `.claude/rules/catalog-pipeline.md`.
+- **C4 Data and the `pof` sample** - BLOCKED on the `/status` redesign (its pipelines tab shows the sample's rows): export
+  `pipeline_artifacts` and `catalog_entities` to `~/.pof/archive/`, drop them, delete the sample game.
+
+## Corrections to the earlier pipelines-only plan (measured 2026-12-19 at 4c2bf1b4f)
+
+- **`src/lib/status` is NOT retired.** `lib/games/blueprint/server/{production,reviews}.ts`, `game/blueprint/Evidence.tsx`,
+  `lib/craft`, `lib/judge`, `lib/evaluator`, `lib/prompt-evolution`, `lib/test-gate-runner` and four API routes import it, and
+  `/status` is kept. Only `StatusDashboard` would have gone, and `/status` now stays whole.
+- `/api/catalog` has 6 routes (not 7); `/api/one-shot` has 6 (not 2).
+- Keepers imported `steps/shared/{ChartPanel,DataTable,GlbViewer,GlbPreviewPanel}` and `steps/controls` - moved by A1.
+- `lib/games` (blueprint server, intake, registry, ueBinding), `lib/{dispatch,decision-studio,game-status,council}` and
+  `app/api/games/[gameId]/{intake,quests,story}` import `lib/catalog` (canon, seed, sections, pipeline-registry, contracts,
+  ueStaticCheckers, judgeBridge, catalog-db): C3 must re-home each before the library goes.
+
+## What moves into thoughts (unchanged from the pipelines-only plan)
+
+As principle: the truth ladder L0-L4 with pending vs deferred; the server grades, never the producer; human pick checkpoints
+before expensive work; provenance per item; gallery history with an AUTO/HUMAN stamp; bounded sibling context.
+As code: `catalog/acceptance/{types,combinators,deferred}.ts` -> an item-check helper used by `submitPart`;
+`judge/siblingContext.ts` -> the runner's earlier-parts projection; the `contracts` disk-is-truth pattern -> the rule for thought
+items that point at game files (the GTAI quest ledger keeps working until quests run as `quest` thoughts).
+
+## Usage evidence for the pipelines (measured 2026-12-19)
+
+`pipeline_artifacts` (806 rows; months are of the last write): 2026-07 126, 2026-08 251, 2026-09 414, 2026-10 10, 2026-11 5, 2026-12 0.
+Real-game rows: 5 (`contracts / gtai-collect-call`, 2026-11-02); every other row belongs to the built-in `pof` sample.
+Studio: 1 thread ever (2026-12-13).
 
 ## Risks
 
-- **UE projects.** The Poof UE sample and the Jedi/Star Wars streams were built through pipelines;
-  their UE content stays, but L3/L4 drains (`test-gate-runner`) stop. Keep the harness (UE gates).
-- **GTAI quests.** `/gta --quest` calls `POST /api/games/gtai/quests/sync`; retire `contracts` only after
-  quests run as thoughts, or stage 3 breaks that skill.
-- **Marketplace.** `apps/marketplace/src/content/facts.ts` describes "legacy pipelines" and a boss
-  pipeline as product facts; rewrite those facts in the same change as stage 2.
-- **Shared plumbing.** `cli-task.ts`, `module-registry.ts`, `lib/prompts` and `layout-lab/game/**` are
-  imported far beyond pipelines; delete only proven-dead exports.
-- **The e2e walker** is a CLAUDE.md rule (Rule 5); removing it without editing CLAUDE.md leaves a rule
-  that cannot be followed.
+- **GTAI quests.** `/gta --quest` calls `POST /api/games/gtai/quests/sync`; `contracts` retires only after quests run as thoughts.
+- **UE projects.** The UE sample and the Jedi/Star Wars streams were built through pipelines; their UE content stays, L3/L4 drains stop.
+- **Shared plumbing.** `cli-task.ts`, `module-registry.ts`, `lib/prompts` and `layout-lab/{ui,theme}` reach far beyond both layers;
+  delete only what a boundary report proves dead.
+- **The e2e walker** is CLAUDE.md Rule 5; removing it without editing CLAUDE.md leaves a rule nobody can follow.
