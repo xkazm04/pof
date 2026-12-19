@@ -4,7 +4,8 @@
 import type { Metadata } from 'next';
 import { getShowcase } from '@m/data/showcase';
 import { Headline } from '@m/shelf/parts';
-import { ShelfPage } from '@m/shelf/ShelfPage';
+import { genreHandoff } from '@m/shelf/agent/handoff';
+import { catalog, ShelfPage } from '@m/shelf/ShelfPage';
 import { playableIds } from '@m/shelf/showcase/playable';
 import { Showcase } from '@m/shelf/showcase/Showcase';
 
@@ -17,6 +18,9 @@ export default function ShowcasePage() {
   const s = getShowcase();
   const playable = playableIds(s.games.map((g) => g.id));
   const hours = Math.round(s.games.reduce((sum, g) => sum + g.hours, 0) / s.games.length);
+  // What "Make your own game" hands the agent for each game: its starter genre, inspired by the game itself.
+  const shelf = catalog();
+  const handoffs = Object.fromEntries(s.games.map((g) => [g.id, genreHandoff(shelf, g.starterGenre, g.title)] as const));
   return (
     <ShelfPage stage="A" view="home" mastCurrent="showcase">
       <div className="sc-intro">
@@ -26,7 +30,15 @@ export default function ShowcasePage() {
           start your own.
         </p>
       </div>
-      <Showcase games={s.games} featured={s.featured} agent={s.agent} engine={s.engine} split={s.split} playable={playable} />
+      <Showcase
+        games={s.games}
+        featured={s.featured}
+        agent={s.agent}
+        engine={s.engine}
+        split={s.split}
+        playable={playable}
+        handoffs={handoffs}
+      />
     </ShelfPage>
   );
 }

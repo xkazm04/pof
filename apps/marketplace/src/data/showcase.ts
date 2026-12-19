@@ -7,6 +7,11 @@ export interface ShowcaseGame {
   readonly id: string;
   readonly title: string;
   readonly genre: string;
+  /**
+   * The marketplace genre (`data/genres.json` id) whose starter "Make your own game" hands the agent for this game.
+   * `test/agent-handoff.test.ts` checks every one exists.
+   */
+  readonly starterGenre: string;
   /** One line about the game, for a first-time visitor. */
   readonly logline: string;
   /** The agent's working time on the game, in hours (one decimal). */

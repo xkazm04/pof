@@ -41,11 +41,7 @@ export default async function MakeGenre({ params }: PageProps<'/make/[framework]
     <ShelfPage
       stage="A"
       view="idea"
-      agentSource={{
-        kind: 'genre',
-        framework: { id: s.framework.id, name: s.framework.name },
-        genre: { name: s.genre.name, hook: s.genre.hook, ask: s.genre.ask, knows: s.genre.knows },
-      }}
+      agentSource={{ genre: { id: s.genre.id, title: s.genre.name }, framework: { id: s.framework.id, title: s.framework.name } }}
       prevHref={`${base}${s.prev.id}/`}
       nextHref={`${base}${s.next.id}/`}
     >

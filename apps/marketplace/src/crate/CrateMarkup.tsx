@@ -251,7 +251,7 @@ export function CrateMarkup({ stage }: { stage: ReactNode }) {
               <a className="btn big" href="#agent">Take Poof to your agent</a>
               <a className="btn plain" href="#top" data-top>Play it again</a>
             </div>
-            <p className="fine">A preview. Poof is open source by plan and not published yet.</p>
+            <p className="fine">Your agent sets Poof up from its GitHub repository.</p>
           </section>
         </main>
 

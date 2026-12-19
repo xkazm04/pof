@@ -3,6 +3,7 @@
 // door to the window stack. Server-rendered pages put <ShelfRuntime> around their content; islands read
 // this with useShelf().
 import { createContext, useContext } from 'react';
+import type { HandoffContext } from '../agent/handoff';
 import type { Catalog } from '../format';
 import type { LayerKey } from '../layers/types';
 import type { ShelfGame, Stage } from '../types';
@@ -20,6 +21,11 @@ export interface ShelfContextValue {
   open(key: LayerKey, arg: string, origin?: Element | null): void;
   /** Subscribe to window-stack events; returns the unsubscribe. */
   on(listener: (e: ShelfEvent) => void): () => void;
+  /**
+   * Narrow what the page's `data-act="agent"` buttons hand to the agent while an island knows more than the page
+   * (the store with one genre filtered). `undefined` restores the page's own context.
+   */
+  setAgentSource(source: HandoffContext | undefined): void;
 }
 
 export const ShelfContext = createContext<ShelfContextValue | null>(null);

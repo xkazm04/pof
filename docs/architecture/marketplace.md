@@ -1,7 +1,7 @@
 # The Poof marketplace front (`apps/marketplace/`)
 
-Poof's public marketplace front: the page a visitor sees before Poof is published. It shows what
-Poof does, sends a creator to their agent with Poof's onboarding files, and previews a marketplace
+Poof's public marketplace front. It shows what Poof does, hands a creator ONE sentence to paste into
+their AI coding agent (which sets Poof up from the public repository and opens their game), and previews a marketplace
 with 240 **sample** games. It is a separate Next.js 16 app inside this repo, exported as static
 HTML (`output: 'export'`), with no server and no API.
 
@@ -67,9 +67,41 @@ apps/marketplace/
 
 The prototype's visible `STAGE A · B · C` switch is not ported (A is home, B and C are preview
 routes). The dynamic routes use `generateStaticParams` from the data and `dynamicParams = false`.
-The onboarding dialog (`#agent` in the prototype: SKILL.md / AGENTS.md / a prompt) is a component
-(`src/shelf/agent/AgentDialog.tsx`, `openAgent()`), the one CTA target of the Crate and Ink. The
-shelf's long-form "What Poof does" page is retired.
+The agent hand-off dialog (`#agent` in the prototype) is a component (`src/shelf/agent/AgentDialog.tsx`,
+`openAgent()`), the one CTA target of the shelf, the Crate and Ink (see [The agent hand-off](#the-agent-hand-off)).
+The shelf's long-form "What Poof does" page is retired.
+
+## The agent hand-off
+
+Owner decision 2026-12-19: the public repository is the address, and the hand-off is one sentence, not files.
+
+- **The sentence**: `src/shelf/agent/handoff.ts` (pure, no data import, no DOM) `startSentence(ctx: HandoffContext)`,
+  `HandoffContext = { genre?: { id, title }, framework?: { id, title }, inspiration?: { title } }`. Four shapes; an absent
+  value drops its clause, never an empty slot:
+  - genre: `Set up Poof from https://github.com/xkazm04/pof by following START.md, then start my {genre} game with the {framework} starter.`
+    (+ `, inspired by {inspiration}` before the full stop);
+  - framework only: `... then help me pick one of its {framework} starters.`;
+  - nothing: `... then help me pick one of its 16 game starters.` (`STARTER_COUNT`, equal to the 16 marketplace genres).
+  Genre titles are `data/genres.json` `name`; framework titles `data/platform.json` `name` ("Decision story", "Web action").
+  `genreHandoff(catalog, genreId, inspiration?)` resolves a genre id to that context with the genre's own framework (server
+  data or the shelf's client catalog); `frameworkHandoff(framework)` for a spread. The repository address is
+  `POOF_REPO_URL` in `src/content/facts.ts`, never a literal in a page.
+- **The dialog** (`AgentDialog.tsx`, own CSS module): title "Start with an agent"; one plain line (paste this into your AI
+  coding agent, such as Claude Code or OpenAI Codex; it sets up Poof and opens your game, playable); the label of what the
+  sentence carries (`handoffLabel`: `Like {game} · {genre} · {framework}`); the sentence in a read-only box (`user-select:
+  all`) with a primary Copy button (Clipboard API, falling back to a hidden textarea + `execCommand`; "Copied" state and a
+  `role="status"` line); a secondary block "Using Claude Code? Add Poof as a plugin" with `PLUGIN_COMMANDS`
+  (`/plugin marketplace add xkazm04/pof`, `/plugin install poof@poof`) and its own copy button; a disclosure "What your agent
+  will do" listing `AGENT_STEPS` (START.md's steps in plain words). No file downloads. Modal `<dialog>`, focus on Back,
+  Escape / backdrop / browser Back close it (`layerHistory`), focus returns to the opener.
+- **What each entry point carries** (`openAgent({ source?: HandoffContext, expanded? })`): a genre scene its genre +
+  framework, a framework spread its framework (both through `ShelfPage agentSource`, used by every `data-act="agent"`
+  button on that page, the masthead's included); `/showcase/` the game on show (its `starterGenre`, inspired by its title;
+  both buttons call `openAgent` directly, `data-agent="showcase"`); the store (`/preview/browse/`) the one filtered genre
+  (incl. `?genre=`), through `useShelf().setAgentSource()`, which narrows the page's `data-act="agent"` buttons while
+  set; the Crate, Ink, the home masthead and the back cover nothing (the general sentence).
+- **Tests**: `test/agent-handoff.test.ts` (the four shapes exactly, the showcase mapping, the dialog in jsdom: sentence,
+  both copy buttons, clipboard content, the disclosure, no download).
 
 ## Data and facts
 
@@ -93,8 +125,9 @@ shelf's long-form "What Poof does" page is retired.
   In development, Planned, Being designed). Craft library 83 subjects / 547 techniques, 67 status
   decisions in 10 areas, 27 Steam milestones (none done), image and audio providers as
   `{ name, status }`, the legacy pipelines (incl. the quest and story-decision stages), tests by
-  status, pricing (free; never claim hosting, cloud saves or a paid tier). `POOF_REPO_URL` stays the
-  literal placeholder `'POOF_REPO_URL'`.
+  status, pricing (free; never claim hosting, cloud saves or a paid tier). `POOF_REPO_URL` is the public
+  repository, `https://github.com/xkazm04/pof` (owner decision 2026-12-19; it was the literal placeholder before);
+  `POOF_REPO_SHORT` drops the scheme for the Crate's drawn shipping label (`src/crate/paperInk.ts`).
 
 ## The showcase (`/showcase/`)
 
@@ -105,14 +138,17 @@ make their own dream game; it does not sell the ten. Built on prototype "A. The 
 
 - **Data**: `data/showcase.json` (tracked): `featured`, `agent`, `engine`, `split` and per game `id`, `title`, `genre`,
   `logline` (the prototype's G array), `hours` (agent time), `commits`, `fps` (measured at 1080p) and `controls` (each game's
-  `REPORT.json`). These are the only numbers the page shows. Loader: `src/data/showcase.ts` `getShowcase()`.
+  `REPORT.json`). These are the only numbers the page shows. Each game also carries `starterGenre`, the marketplace genre
+  (`data/genres.json` id) whose starter "Make your own game" hands the agent (`test/agent-handoff.test.ts` checks every one
+  exists). Loader: `src/data/showcase.ts` `getShowcase()`.
 - **Page**: `app/showcase/page.tsx` (server) renders `ShelfPage stage="A"` with `mastCurrent="showcase"`: the masthead (`src/shelf/Masthead.tsx`)
   carries a Showcase link on every shelf page (Create / First collection / Browse, Showcase, What Poof does, In development)
   and marks it current here. At 420 px and below the last link reads "In development" (its accessible name stays "A game in
   development") so the four links keep a gap down to 360 px. The page also renders the client island
   `src/shelf/showcase/Showcase.tsx` (styles `src/shelf/styles/showcase.css`, all `sc-*`). The header shows one game: looping clip
   with a Pause/Play clip button, the approved concept picture pinned on it, title, genre, cover, "made by one AI agent ... in about N
-  hours, from one approved picture", the three facts, Play and "Make your own game" (`data-act="agent"`, the agent dialog). A grid
+  hours, from one approved picture", the three facts, Play and "Make your own game" (the agent dialog, carrying the game on show: its `starterGenre`, inspired
+  by its title; so does the page's closing "Start with an agent"). A grid
   card (button, `aria-pressed`; Enter/Space) moves the header to its game, scrolls it into view and focuses its title; hovering or
   focusing a card plays its clip (not under reduced motion).
 - **Play**: an iframe in the header (`/play/<id>/index.html`), focused on start and on load, with a bar holding Full screen and
@@ -235,8 +271,8 @@ No art is base64 in code: the boundary test fails on any `data:image/...;base64,
   (a 320 px screen on `/preview/featured/` still touches).
 - First-timer words are shared across the three surfaces: agents named "your AI coding agent (such as
   Claude Code or OpenAI Codex)", pricing "free, on your computer, your own AI subscription or key", no
-  "open-source" claim in the present tense (the release is planned), no literal `POOF_REPO_URL` outside
-  the copyable agent prompt; guarded by `test/shelf-copy-words.test.ts`, `test/ink-copy-words.test.ts`
+  "open-source" claim in the present tense, no repository address as a literal in a page (it reaches the page
+  only through the hand-off sentence), no "not published / nothing installs" copy any more; guarded by `test/shelf-copy-words.test.ts`, `test/ink-copy-words.test.ts`
   and `test/crate-copy-words.test.ts`.
 
 ## How the surface packages fit
@@ -255,8 +291,8 @@ route stubs:
   to Life with parity to the Crate's six chapters and facts, lazy images, an idle-stopping loop.
 
 The three meet in one place: `@m/shelf/agent/AgentDialog` (mounted once per page, no props) and
-`openAgent({ source?, expanded? })` from `@m/shelf/agent/openAgent`, which dispatches the window
-event `poof:open-agent`. Every "Take Poof to your agent" CTA opens it. The device split runs in
+`openAgent({ source?: HandoffContext, expanded? })` from `@m/shelf/agent/openAgent`, which dispatches the window
+event `poof:open-agent` (`expanded` opens "What your agent will do"). Every "Take Poof to your agent" CTA opens it. The device split runs in
 both directions: the Crate sends phones (max-width 760 px) and devices without WebGL2 to
 `/what-poof-does/phone/` before any art loads, and Ink's "Desktop version" link carries `?stay=1`,
 which keeps a narrow screen on the Crate (a missing WebGL2 still redirects). Measured 2026-12-17:

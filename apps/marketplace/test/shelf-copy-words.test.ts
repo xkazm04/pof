@@ -1,6 +1,7 @@
 // The shelf's words for a visitor who never heard of Poof: no insider terms with nothing near them, no
 // placeholder address in visible text, no "open source" stated as a present fact (it is planned), and the
-// decision techniques stay unnamed. The agent prompt may carry POOF_REPO_URL (copyable text, intended).
+// decision techniques stay unnamed. The repository address reaches the page only through the hand-off sentence
+// (src/shelf/agent/handoff.ts), never as a literal in a page.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -36,9 +37,10 @@ describe('shelf copy for a first-time visitor', () => {
     (re) => { expect(visible).not.toMatch(re); },
   );
 
-  it('names what an agent is in the dialog, and labels each file button with its action', () => {
+  it('names what an agent is in the dialog, and hands over one sentence instead of files', () => {
     expect(files.dialog).toMatch(/AI coding agent \(such as Claude Code or OpenAI Codex\)/);
-    expect(files.dialog).toMatch(/a\.action[^\n]*a\.file/);
+    expect(files.dialog).not.toMatch(/SKILL\.md|AGENTS\.md|download/i);
+    expect(visible).not.toMatch(/isn[’']t published|not published yet|nothing installs/i);
   });
 
   it('uses the leaves-the-site arrow only for links that leave the site', () => {

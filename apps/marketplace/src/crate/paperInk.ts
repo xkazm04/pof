@@ -1,6 +1,7 @@
 /* Everything drawn by code: the floor plan, the crate's printed sides, the title letters, the browser window, the stamps,
    the canvas modules and their signs, the test boards, the gears, the jump arcs and the sound bars.
    Lifted from the Crate prototype's ink.js; behaviour unchanged, colours from @m/tokens. */
+import { POOF_REPO_SHORT } from '@m/content/facts';
 import { COLORS, INKS } from '@m/tokens';
 import { D, H, NET, W } from './engine';
 
@@ -95,7 +96,10 @@ export function crateSide(base: CanvasImageSource & { readonly height: number },
     const lw = c.width * .41, x = c.width * .49, y = c.height * .70; g.save(); g.translate(x, y); g.rotate(.02);
     g.fillStyle = INK; g.fillRect(5, 6, lw, h * .135); g.fillStyle = PAPER; g.fillRect(0, 0, lw, h * .135); g.strokeStyle = INK; g.lineWidth = h * .006; g.strokeRect(0, 0, lw, h * .135);
     g.fillStyle = RED; g.fillRect(0, 0, h * .06, h * .135);
-    g.fillStyle = INK; g.font = `700 ${h * .04}px Space, Arial`; g.fillText('FROM  POOF_REPO_URL', h * .08, h * .055); g.fillText('TO       YOUR AGENT', h * .08, h * .108); g.restore();
+    /* the repository address is longer than the old placeholder: a size that fits it (measured 2026-12-19, Chromium:
+       520 px of text in a 525 px room at h = 900), and fillText's maxWidth as the guard for other fonts */
+    const room = lw - h * .1;
+    g.fillStyle = INK; g.font = `700 ${h * .037}px Space, Arial`; g.fillText(`FROM  ${POOF_REPO_SHORT}`, h * .08, h * .055, room); g.fillText('TO       YOUR AGENT', h * .08, h * .108, room); g.restore();
   } else {
     g.save(); g.translate(c.width * .5, c.height * .5); g.fillStyle = INK; g.globalAlpha = .92;
     for (const s of [-1, 1]) { g.save(); g.translate(s * c.width * .2, 0); const u = h * .1; g.beginPath(); g.moveTo(0, -1.9 * u); g.lineTo(1.05 * u, -.5 * u); g.lineTo(.42 * u, -.5 * u); g.lineTo(.42 * u, 1.1 * u); g.lineTo(-.42 * u, 1.1 * u); g.lineTo(-.42 * u, -.5 * u); g.lineTo(-1.05 * u, -.5 * u); g.fill(); g.restore(); }

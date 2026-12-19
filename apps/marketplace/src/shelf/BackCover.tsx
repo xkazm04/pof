@@ -26,8 +26,8 @@ export function BackCover({ stage }: { stage: Stage }) {
           </button>
         </div>
         <p className="bc-fine">
-          A preview. Every game shown is a sample with stylised gameplay art, and nothing installs. Poof has no public download address yet, so
-          the instructions you can save from this page carry a placeholder where that address will go.
+          A preview. Every game shown is a sample with stylised gameplay art. Start with an agent gives you one sentence for your AI coding agent,
+          which then sets Poof up on your computer from its GitHub repository.
         </p>
       </div>
     </footer>

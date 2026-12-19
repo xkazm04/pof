@@ -8,6 +8,7 @@
 // so a filtered shelf can be linked. The rest of the filters live in the page, as in the prototype.
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { FRAMEWORK_COPY } from '@m/content/frameworks';
+import { genreHandoff } from '../../agent/handoff';
 import { isAdult } from '../../format';
 import { GenreIcon, Icon } from '../../icons';
 import { Duo, Headline, type DuoPanel } from '../../parts';
@@ -85,6 +86,13 @@ export function Store({ panels }: { panels: readonly [DuoPanel, DuoPanel] }) {
     const url = `${location.pathname}${s ? `?${s}` : ''}${location.hash}`;
     if (url !== `${location.pathname}${location.search}${location.hash}`) window.history.replaceState(window.history.state, '', url);
   }, [filters.genre, view]);
+
+  // One genre filtered: the page's "Start with an agent" buttons hand the agent that genre's starter.
+  const { setAgentSource } = shelf;
+  useEffect(() => {
+    setAgentSource(filters.genre ? genreHandoff(catalog, filters.genre) : undefined);
+    return () => setAgentSource(undefined);
+  }, [catalog, filters.genre, setAgentSource]);
 
   // The filter bar casts a shadow once it has stuck; the reader sits below it, however tall it is.
   useEffect(() => {

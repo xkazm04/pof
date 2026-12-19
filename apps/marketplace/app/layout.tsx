@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     template: '%s · Poof',
   },
   description:
-    'You direct. Your AI agents build. Poof is a game studio that runs on your own machine. A preview: Poof is not published yet.',
+    'You direct. Your AI agents build. Poof is a game studio that runs on your own machine. Start with one sentence for your AI coding agent.',
   icons: { icon: '/art/poof.svg' },
 };
 

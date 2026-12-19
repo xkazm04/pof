@@ -1,50 +1,33 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- static export (images.unoptimized); art is pre-sized by scripts/import-art.mjs */
-// The agent onboarding dialog (prototype studio.js `agentPage`, `reading`, `share`): SKILL.md for Claude
-// Code, AGENTS.md for OpenAI Codex, a prompt for any agent; download, copy, read. Mount it once per page;
-// open it with openAgent() from ./openAgent. Self-contained: its own stylesheet, no page styles needed.
+// The agent hand-off dialog: one sentence to paste into any AI coding agent (it names the public repository and
+// START.md, and carries the page's genre, framework or inspiration), the Claude Code plugin commands, and what the
+// agent will do. Mount it once per page; open it with openAgent() from ./openAgent. Self-contained: its own
+// stylesheet, no page styles needed.
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Icon } from '../icons';
 import { closeEntry, openEntry } from '../runtime/layerHistory';
 import { prefersReducedMotion, puff, slideIn } from '../runtime/motion';
 import styles from './AgentDialog.module.css';
-import { AGENTS, directionLabel, instructions, type AgentSource } from './instructions';
+import { AGENT_STEPS, handoffLabel, PLUGIN_COMMANDS, startSentence, type HandoffContext } from './handoff';
 import { OPEN_AGENT_EVENT, type OpenAgentOptions } from './openAgent';
 
-type FileIndex = 0 | 1 | 2;
-const TOP_STATUS = 'Download a file or copy the prompt.';
-const READER_STATUS = 'Preview · Nothing installs';
-/** How long a downloaded file's object URL is kept before it is revoked (prototype: 3.5 s). */
-const REVOKE_MS = 3500;
+type Copyable = 'sentence' | 'plugin';
+const SENTENCE_ID = 'agent-sentence';
+const PLUGIN_ID = 'agent-plugin';
 
 interface State {
-  readonly source: AgentSource | undefined;
+  readonly source: HandoffContext | undefined;
   readonly expanded: boolean;
-  readonly reader: FileIndex;
-  readonly topStatus: string;
-  readonly readerStatus: string;
-  readonly prepared: FileIndex | null;
+  /** Which copy button last succeeded (its label reads "Copied"). */
+  readonly copied: Copyable | null;
+  /** The live line under the sentence or the commands. */
+  readonly status: { readonly of: Copyable; readonly text: string } | null;
 }
 
-const fresh = (o: OpenAgentOptions): State => ({
-  source: o.source,
-  expanded: !!o.expanded,
-  reader: 0,
-  topStatus: TOP_STATUS,
-  readerStatus: READER_STATUS,
-  prepared: null,
-});
+const fresh = (o: OpenAgentOptions): State => ({ source: o.source, expanded: !!o.expanded, copied: null, status: null });
 
-function download(name: string, content: string): void {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([content], { type: 'text/markdown;charset=utf-8' }));
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(a.href), REVOKE_MS);
-}
-
+/** The Clipboard API, falling back to a hidden textarea and execCommand where it is refused. */
 async function copyText(content: string, host: HTMLElement, button: HTMLElement): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(content);
@@ -69,7 +52,7 @@ async function copyText(content: string, host: HTMLElement, button: HTMLElement)
 
 export function AgentDialog() {
   const dialog = useRef<HTMLDialogElement>(null);
-  const readerRef = useRef<HTMLDivElement>(null);
+  const stepsRef = useRef<HTMLOListElement>(null);
   const entry = useRef<number | null>(null);
   const returnFocus = useRef<Element | null>(null);
   const [state, setState] = useState<State | null>(null);
@@ -135,7 +118,7 @@ export function AgentDialog() {
   useEffect(() => {
     if (!expanded) return;
     const id = requestAnimationFrame(() =>
-      readerRef.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' }),
+      stepsRef.current?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' }),
     );
     return () => cancelAnimationFrame(id);
   }, [expanded]);
@@ -147,38 +130,31 @@ export function AgentDialog() {
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) requestClose();
   };
 
-  const press = (e: MouseEvent<HTMLButtonElement>) => {
-    if (e.detail) puff(e.clientX, e.clientY, 64, styles.puff);
-  };
-
-  const share = async (i: FileIndex, button: HTMLElement, where: 'top' | 'reader') => {
+  const copy = async (what: Copyable, e: MouseEvent<HTMLButtonElement>) => {
     if (!state) return;
-    const content = instructions(i, state.source);
-    let text: string;
-    let expand = false;
-    if (i !== 2) {
-      download(AGENTS[i].file, content);
-      text = i
-        ? 'Put AGENTS.md in your game’s project folder, the folder Codex works in.'
-        : 'Put SKILL.md in a folder named poof, inside your skills folder (.claude/skills/ in your project).';
-    } else {
-      const copied = await copyText(content, button.parentElement ?? document.body, button);
-      text = copied ? 'Prompt copied. Paste it into your agent.' : 'Select and copy the prompt below.';
-      expand = !copied;
-    }
-    setState((s) => {
-      if (!s) return s;
-      const next = { ...s, reader: i, expanded: s.expanded || expand };
-      if (where === 'reader') return { ...next, readerStatus: text };
-      // A press in the top group re-reads the reader for the chosen file (its status starts over).
-      return { ...next, topStatus: text, prepared: i, readerStatus: READER_STATUS };
-    });
+    if (e.detail) puff(e.clientX, e.clientY, 64, styles.puff);
+    const button = e.currentTarget;
+    const content = what === 'sentence' ? startSentence(state.source) : PLUGIN_COMMANDS.join('\n');
+    const ok = await copyText(content, button.parentElement ?? document.body, button);
+    const text = ok
+      ? what === 'sentence'
+        ? 'Copied. Paste it into your agent.'
+        : 'Copied. Paste them into Claude Code, one at a time.'
+      : what === 'sentence'
+        ? 'Copy did not work here: select the sentence above and copy it.'
+        : 'Copy did not work here: select the commands above and copy them.';
+    setState((s) => (s ? { ...s, copied: ok ? what : null, status: { of: what, text } } : s));
   };
 
-  const label = directionLabel(state?.source);
+  const label = handoffLabel(state?.source);
+  const status = (of: Copyable) => (
+    <span role="status" className={styles.report}>
+      {state?.status?.of === of ? state.status.text : ''}
+    </span>
+  );
 
   return (
-    <dialog ref={dialog} className={styles.dialog} aria-label="Agent preview" data-view="agent" onClick={onBackdrop}>
+    <dialog ref={dialog} className={styles.dialog} aria-label="Start with an agent" data-view="agent" onClick={onBackdrop}>
       {state && (
         <>
           <div className={styles.nav}>
@@ -186,7 +162,7 @@ export function AgentDialog() {
               <Icon name="left" />
               Back
             </button>
-            <span>Agent preview</span>
+            <span>Your agent</span>
             <button type="button" title="Close window" aria-label="Close window" onClick={requestClose}>
               <Icon name="close" size={20} />
             </button>
@@ -200,8 +176,8 @@ export function AgentDialog() {
               <div className={styles.copy}>
                 <h2>Start with an agent</h2>
                 <p>
-                  An agent is your AI coding agent (such as Claude Code or OpenAI Codex), the assistant that builds the game on your computer. Poof isn’t published
-                  yet: save the instructions for later. Nothing installs in this preview.
+                  Paste this into your AI coding agent (such as Claude Code or OpenAI Codex). It sets up Poof and opens your game, playable, in about a
+                  minute.
                 </p>
                 {label && (
                   <div className={styles.direction}>
@@ -209,73 +185,60 @@ export function AgentDialog() {
                     {label}
                   </div>
                 )}
-                <div className={styles.transfers}>
-                  {AGENTS.map((a, i) => (
+                <div className={styles.handoff}>
+                  <p id={SENTENCE_ID} className={styles.sentence} data-handoff="sentence">
+                    {startSentence(state.source)}
+                  </p>
+                  <div className={styles.copyRow}>
                     <button
-                      key={a.file}
                       type="button"
-                      className={`${styles.agentButton}${state.prepared === i ? ` ${styles.prepared}` : ''}`}
-                      aria-label={`${a.name} · ${a.action}${i === 2 ? '' : ` ${a.file}`}`}
-                      onClick={(e) => {
-                        press(e);
-                        void share(i as FileIndex, e.currentTarget, 'top');
-                      }}
+                      className={styles.primary}
+                      aria-label={state.copied === 'sentence' ? 'Copied the sentence' : 'Copy the sentence'}
+                      aria-describedby={SENTENCE_ID}
+                      data-copy="sentence"
+                      onClick={(e) => void copy('sentence', e)}
                     >
-                      <strong>{a.name}</strong>
-                      <span>{i === 2 ? a.action : `${a.action} · ${a.file}`}</span>
-                      <Icon name={a.icon} size={22} />
+                      <Icon name={state.copied === 'sentence' ? 'check' : 'copy'} />
+                      {state.copied === 'sentence' ? 'Copied' : 'Copy'}
                     </button>
-                  ))}
-                  <div className={styles.report}>
-                    <span role="status">{state.topStatus}</span>
+                    {status('sentence')}
+                  </div>
+                </div>
+                <div className={styles.plugin}>
+                  <h3>Using Claude Code? Add Poof as a plugin</h3>
+                  <pre id={PLUGIN_ID} className={styles.commands} tabIndex={0}>
+                    {PLUGIN_COMMANDS.join('\n')}
+                  </pre>
+                  <div className={styles.copyRow}>
+                    <button
+                      type="button"
+                      className={styles.secondary}
+                      aria-label={state.copied === 'plugin' ? 'Copied the plugin commands' : 'Copy the plugin commands'}
+                      aria-describedby={PLUGIN_ID}
+                      data-copy="plugin"
+                      onClick={(e) => void copy('plugin', e)}
+                    >
+                      <Icon name={state.copied === 'plugin' ? 'check' : 'copy'} />
+                      {state.copied === 'plugin' ? 'Copied' : 'Copy commands'}
+                    </button>
+                    {status('plugin')}
                   </div>
                 </div>
                 <button
                   type="button"
                   className={styles.textLink}
                   aria-expanded={state.expanded}
-                  onClick={() => setState((s) => (s ? { ...s, expanded: !s.expanded, readerStatus: READER_STATUS } : s))}
+                  aria-controls="agent-steps"
+                  onClick={() => setState((s) => (s ? { ...s, expanded: !s.expanded } : s))}
                 >
-                  Read instructions <Icon name="down" />
+                  What your agent will do <Icon name="down" />
                 </button>
+                <ol id="agent-steps" ref={stepsRef} className={styles.steps} hidden={!state.expanded}>
+                  {AGENT_STEPS.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
               </div>
-            </div>
-            <div className={styles.reader} ref={readerRef} hidden={!state.expanded}>
-              {state.expanded && (
-                <>
-                  <div className={styles.reading}>
-                    {AGENTS.map((a, i) => (
-                      <button
-                        key={a.file}
-                        type="button"
-                        aria-pressed={state.reader === i}
-                        onClick={() => setState((s) => (s ? { ...s, reader: i as FileIndex, readerStatus: READER_STATUS } : s))}
-                      >
-                        {a.name}
-                      </button>
-                    ))}
-                  </div>
-                  <pre className={styles.pre} tabIndex={0}>
-                    {instructions(state.reader, state.source)}
-                  </pre>
-                  <div className={`${styles.transfers} ${styles.readerAction}`}>
-                    <button
-                      type="button"
-                      className={styles.primary}
-                      onClick={(e) => {
-                        press(e);
-                        void share(state.reader, e.currentTarget, 'reader');
-                      }}
-                    >
-                      <Icon name={AGENTS[state.reader].icon} />
-                      {state.reader === 2 ? 'Copy prompt' : `Download ${AGENTS[state.reader].file}`}
-                    </button>
-                    <div className={styles.report}>
-                      <span role="status">{state.readerStatus}</span>
-                    </div>
-                  </div>
-                </>
-              )}
             </div>
           </div>
         </>

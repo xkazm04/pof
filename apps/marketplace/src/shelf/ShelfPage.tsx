@@ -1,7 +1,7 @@
 // The frame every shelf route shares: the shelf's stylesheets (in the prototype's order), the client
 // runtime around the server-rendered page, the masthead and <main>. Server component.
 import type { ReactNode } from 'react';
-import type { AgentSource } from './agent/instructions';
+import type { HandoffContext } from './agent/handoff';
 import { realGame, shelfArtSet, shelfFrameworks, shelfGenres } from './data';
 import type { Catalog } from './format';
 import { Masthead, type MastCurrent } from './Masthead';
@@ -39,7 +39,7 @@ export interface ShelfPageProps {
   readonly stage: Stage;
   readonly view: View;
   readonly games?: readonly ShelfGame[];
-  readonly agentSource?: AgentSource;
+  readonly agentSource?: HandoffContext;
   readonly prevHref?: string;
   readonly nextHref?: string;
   /** The masthead link marked current: the stage's first link (default) or 'showcase' on /showcase/. */

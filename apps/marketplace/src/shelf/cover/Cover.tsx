@@ -65,7 +65,7 @@ export function Cover({ frameworks, panels }: { frameworks: readonly [ShelfFrame
             </li>
           ))}
         </ol>
-        <p className="fine-print">This page is a preview of Poof. Poof is not published yet, so nothing here installs anything.</p>
+        <p className="fine-print">This page is a preview of Poof, and its games are samples. Poof itself comes from its GitHub repository, set up by your agent.</p>
       </section>
     </>
   );

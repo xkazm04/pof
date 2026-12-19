@@ -18,10 +18,13 @@ export const STATUS_LABEL: Readonly<Record<Status, string>> = {
 };
 
 /**
- * The placeholder the prototypes print where the public repository address will go. Poof is not
- * published: the agent files say "stop until POOF_REPO_URL is a real address". Keep it literal.
+ * Poof's public repository: the address the agent hand-off sentence names (owner decision 2026-12-19).
+ * The one place it is written; the Crate's shipping label prints `POOF_REPO_SHORT`.
  */
-export const POOF_REPO_URL = 'POOF_REPO_URL';
+export const POOF_REPO_URL = 'https://github.com/xkazm04/pof';
+
+/** The repository address without its scheme (`github.com/xkazm04/pof`), for drawn labels. */
+export const POOF_REPO_SHORT = POOF_REPO_URL.replace(/^https?:\/\//, '');
 
 export interface Provider {
   readonly name: string;

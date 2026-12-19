@@ -7,6 +7,8 @@
 // exits too (inside the iframe the keys belong to the game, so the Exit button stays visible).
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ShowcaseGame } from '@m/data/showcase';
+import type { HandoffContext } from '@m/shelf/agent/handoff';
+import { openAgent } from '@m/shelf/agent/openAgent';
 import { Icon } from '@m/shelf/icons';
 import { Starlets } from '@m/shelf/parts';
 import { ShelfLink } from '@m/shelf/runtime/ShelfLink';
@@ -21,6 +23,8 @@ export interface ShowcaseProps {
   readonly split: { readonly eveningHours: number; readonly overnightHours: number };
   /** Ids whose playable build is present (public/play/<id>/); the rest show their clip and a note. */
   readonly playable: readonly string[];
+  /** What the agent hand-off carries per game id (its starter genre, inspired by the game); absent = the general sentence. */
+  readonly handoffs?: Readonly<Record<string, HandoffContext | undefined>>;
 }
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
@@ -40,7 +44,7 @@ function useReducedMotion(): boolean {
   );
 }
 
-export function Showcase({ games, featured, agent, engine, split, playable }: ShowcaseProps) {
+export function Showcase({ games, featured, agent, engine, split, playable, handoffs = {} }: ShowcaseProps) {
   const [id, setId] = useState(featured);
   const [playing, setPlaying] = useState(false);
   const [peek, setPeek] = useState<string | null>(null);
@@ -118,6 +122,12 @@ export function Showcase({ games, featured, agent, engine, split, playable }: Sh
   };
 
   const hours = Math.round(game.hours);
+
+  /** Both "make your own" buttons hand the agent the game on show: its starter genre, inspired by it. */
+  const handOff = () => {
+    const source = handoffs[game.id];
+    openAgent(source ? { source } : {});
+  };
 
   return (
     <>
@@ -238,7 +248,7 @@ export function Showcase({ games, featured, agent, engine, split, playable }: Sh
                 <Icon name="play" size={20} /> Play {game.title}
               </button>
             )}
-            <button type="button" className="secondary" data-act="agent">
+            <button type="button" className="secondary" data-agent="showcase" onClick={handOff}>
               Make your own game <Icon name="right" size={20} />
             </button>
           </div>
@@ -314,7 +324,7 @@ export function Showcase({ games, featured, agent, engine, split, playable }: Sh
           build from there. You direct; your agents build. Poof is free, on your computer, with your own AI subscription or key.
         </p>
         <div className="sc-actions">
-          <button type="button" className="primary" data-act="agent">
+          <button type="button" className="primary" data-agent="showcase" onClick={handOff}>
             Start with an agent <Icon name="right" size={20} />
           </button>
           <ShelfLink className="secondary as-btn" href="/" data-turn="ink">
@@ -322,8 +332,8 @@ export function Showcase({ games, featured, agent, engine, split, playable }: Sh
           </ShelfLink>
         </div>
         <p className="sc-fine">
-          Poof is a preview and is not published yet, so nothing here installs anything. The ten games are real: the clips are recorded from them and the
-          playable builds are the games themselves.
+          The ten games are real: the clips are recorded from them and the playable builds are the games themselves. Your agent sets Poof up on your
+          computer from its GitHub repository; this page installs nothing by itself.
         </p>
       </section>
     </>

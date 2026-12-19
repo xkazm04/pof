@@ -2,6 +2,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getFrameworkIds } from '@m/data/load';
+import { frameworkHandoff } from '@m/shelf/agent/handoff';
 import { shelfGenres } from '@m/shelf/data';
 import { Spread } from '@m/shelf/make/Spread';
 import { frameworkPair, ShelfPage } from '@m/shelf/ShelfPage';
@@ -31,7 +32,7 @@ export default async function MakeFramework({ params }: PageProps<'/make/[framew
   const f = find(framework);
   if (!f) notFound();
   return (
-    <ShelfPage stage="A" view="spread" agentSource={{ kind: 'framework', framework: { id: f.framework.id, name: f.framework.name } }}>
+    <ShelfPage stage="A" view="spread" agentSource={frameworkHandoff(f.framework)}>
       <Spread index={f.i} framework={f.framework} other={f.other} genres={shelfGenres(f.framework.id)} />
     </ShelfPage>
   );

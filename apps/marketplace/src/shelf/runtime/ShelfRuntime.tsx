@@ -8,7 +8,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AgentDialog } from '../agent/AgentDialog';
-import type { AgentSource } from '../agent/instructions';
+import type { HandoffContext } from '../agent/handoff';
 import { openAgent } from '../agent/openAgent';
 import { isAdult, type Catalog } from '../format';
 import { LayerDialog } from '../layers/LayerDialog';
@@ -28,8 +28,8 @@ export interface ShelfRuntimeProps {
   /** The games whose windows can open on this page (none on stage A). */
   readonly games?: readonly ShelfGame[];
   readonly real: RealGame;
-  /** What the agent dialog carries when opened from this page (a genre scene, a spread). */
-  readonly agentSource?: AgentSource;
+  /** What the agent hand-off carries when opened from this page (a genre scene, a spread). */
+  readonly agentSource?: HandoffContext;
   /** Arrow-key neighbours on a genre scene. */
   readonly prevHref?: string;
   readonly nextHref?: string;
@@ -68,6 +68,11 @@ export function ShelfRuntime({ stage, view, catalog, games = [], real, agentSour
   const [adult, setAdult] = useState(false);
   const listeners = useRef(new Set<(e: ShelfEvent) => void>());
   const gameMap = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
+  /** An island's narrower hand-off context (the store's genre filter); wins over the page's while set. */
+  const islandSource = useRef<HandoffContext | undefined>(undefined);
+  const setAgentSource = useCallback((source: HandoffContext | undefined) => {
+    islandSource.current = source;
+  }, []);
 
   useLayoutEffect(() => {
     routeCommitted(pathname);
@@ -102,8 +107,9 @@ export function ShelfRuntime({ stage, view, catalog, games = [], real, agentSour
         listeners.current.add(l);
         return () => listeners.current.delete(l);
       },
+      setAgentSource,
     }),
-    [adult, catalog, gameMap, open, stage],
+    [adult, catalog, gameMap, open, setAgentSource, stage],
   );
 
     // Delegated actions of the server-rendered markup, and page links that turn the page.
@@ -115,7 +121,10 @@ export function ShelfRuntime({ stage, view, catalog, games = [], real, agentSour
       const actor = target?.closest<HTMLElement>('[data-act]');
       if (actor) {
         const [key, arg = ''] = (actor.dataset.act ?? '').split(':');
-        if (key === 'agent') openAgent({ source: agentSource });
+        if (key === 'agent') {
+          const source = islandSource.current ?? agentSource;
+          openAgent(source ? { source } : {});
+        }
         else if (key === 'real') open('real', arg || '0', actor);
         else if (key === 'cert') open('cert', arg, actor);
         else if (key === 'top') window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'instant' : 'smooth' });

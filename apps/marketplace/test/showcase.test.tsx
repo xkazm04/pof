@@ -169,7 +169,8 @@ describe('the showcase header', () => {
     expect(html).toContain('Made by <b>one AI agent</b>, <span class="sc-nb">GPT 6.3 Astra</span>, in about <b>12 hours</b>, from <b>one approved picture</b>.');
     expect(html).toContain(`src="${showcaseMedia.concept('browser-strategy')}"`);
     expect(html).toContain('Make your own game');
-    expect(html).toContain('data-act="agent"');
+    // Both "make your own" buttons hand the agent the game on show (not the page-wide data-act="agent").
+    expect(html.match(/data-agent="showcase"/g)).toHaveLength(2);
     // The ten cases, the featured one pressed.
     expect(html.match(/class="sc-case"/g)).toHaveLength(10);
     expect(html.match(/class="sc-case" aria-pressed="true"/g)?.length).toBe(1);
