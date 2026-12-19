@@ -68,8 +68,11 @@ export function defaultTextures(info: ExecutorInfo): ConformanceTextures {
   return zeroTextures(TEXTURE_TARGETS.find((t) => info.textureTargets.includes(t)) ?? 'rgba8');
 }
 
-/** What differs between a capture and a view: its size, then each sample's id (exact) and colour (when `colours`). */
-export function compareView(c: Capture, v: ConformanceView, colours: boolean): string[] {
+/**
+ * What differs between a capture and a view: its size, then each sample's id (exact) and colour. A colour that needs
+ * texels (`needsTexels`) is compared only when `realTexels`; every other colour always is.
+ */
+export function compareView(c: Capture, v: ConformanceView, realTexels: boolean): string[] {
   const { width, height } = v.frame.viewport;
   if (c.width !== width || c.height !== height || c.color.length !== width * height * 4 || c.entityIds.length !== width * height) {
     return [`the capture is ${c.width}x${c.height}, not ${width}x${height}`];
@@ -79,7 +82,7 @@ export function compareView(c: Capture, v: ConformanceView, colours: boolean): s
     const i = p.y * width + p.x;
     if (c.entityIds[i] !== p.entityId) off.push(`${p.name} entity ${c.entityIds[i]}, not ${p.entityId}`);
     const got = [c.color[i * 4], c.color[i * 4 + 1], c.color[i * 4 + 2]];
-    if (colours && got.some((g, k) => Math.abs(g - p.color[k]) > CONFORMANCE_COLOR_TOLERANCE)) {
+    if ((realTexels || !p.needsTexels) && got.some((g, k) => Math.abs(g - p.color[k]) > CONFORMANCE_COLOR_TOLERANCE)) {
       off.push(`${p.name} colour ${got.join(',')}, not ${p.color.join(',')} within ${CONFORMANCE_COLOR_TOLERANCE}`);
     }
   }
@@ -149,9 +152,9 @@ export async function runConformance(
     expect(w.ok, `the step's world answered ${json(w)}`);
     return i;
   };
-  const look = async (v: ConformanceView, colours: boolean, label = ''): Promise<Capture> => {
+  const look = async (v: ConformanceView, realTexels: boolean, label = ''): Promise<Capture> => {
     const c = await ex.capture(v.frame);
-    const off = compareView(c, v, colours);
+    const off = compareView(c, v, realTexels);
     expect(off.length === 0, `${label}${off.join('; ')}`);
     return c;
   };

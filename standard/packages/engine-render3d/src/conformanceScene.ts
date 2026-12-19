@@ -94,13 +94,18 @@ export function zeroTextures(target: TextureTarget): ConformanceTextures {
   };
 }
 
-/** One pixel of a capture: its entity id exactly, its colour within `CONFORMANCE_COLOR_TOLERANCE`. */
+/**
+ * One pixel of a capture: its entity id exactly, its colour within `CONFORMANCE_COLOR_TOLERANCE`. `needsTexels` marks
+ * a colour that comes from texture bytes, so it is compared only when the scene's texels are the fixtures'
+ * (`realTexels`); every other colour (a flat factor, the background, 255, 0, 255 for an absent role) always is.
+ */
 export interface ConformanceSample {
   name: string;
   x: number;
   y: number;
   entityId: number;
   color: readonly [number, number, number];
+  needsTexels?: true;
 }
 
 /** A frame and what its capture must show. */
@@ -236,6 +241,9 @@ function worldOf(rows: readonly Row[]): { world: WorldChangeBatch; handles: numb
 
 const sample = (name: string, x: number, y: number, entityId: number, color: readonly [number, number, number]): ConformanceSample =>
   ({ name, x, y, entityId, color });
+/** A sample whose colour comes from texture bytes. */
+const texelSample = (name: string, x: number, y: number, entityId: number, color: readonly [number, number, number]): ConformanceSample =>
+  ({ name, x, y, entityId, color, needsTexels: true });
 const flat = (c: readonly number[]): [number, number, number] => shade(undefined, c, undefined);
 
 /** A texture command of fixture `name` from the caller's levels, `levels` replaced when given. */
@@ -254,8 +262,8 @@ function replaceStep(t: ConformanceTextures, entities: [number, number], frames:
   const view = (frame: number, texel: readonly number[]): ConformanceView => ({
     frame: baseFrame(frame),
     samples: [
-      sample('white', 16, 32, entities[0], shade(texel, WHITE, undefined)),
-      sample('tinted', 48, 32, entities[1], shade(texel, TINTED, undefined)),
+      texelSample('white', 16, 32, entities[0], shade(texel, WHITE, undefined)),
+      texelSample('tinted', 48, 32, entities[1], shade(texel, TINTED, undefined)),
     ],
   });
   return {
@@ -340,10 +348,10 @@ function boundary2Steps(t: ConformanceTextures): Omit<ConformanceScene, keyof Re
       view: {
         frame: baseFrame(221),
         samples: [
-          sample('top-left', 16, 16, 61, texel('tl')),
-          sample('top-right', 48, 16, 61, texel('tr')),
-          sample('bottom-left', 16, 48, 61, texel('bl')),
-          sample('bottom-right', 48, 48, 61, texel('br')),
+          texelSample('top-left', 16, 16, 61, texel('tl')),
+          texelSample('top-right', 48, 16, 61, texel('tr')),
+          texelSample('bottom-left', 16, 48, 61, texel('bl')),
+          texelSample('bottom-right', 48, 48, 61, texel('br')),
         ],
       },
     },
@@ -360,7 +368,7 @@ function boundary2Steps(t: ConformanceTextures): Omit<ConformanceScene, keyof Re
       world: roles.world,
       views: TEXTURE_ROLES.map((role, i) => ({
         frame: { ...baseFrame(231 + i), debugRole: role },
-        samples: [sample(`${role} held`, 16, 32, 71, FIXTURE_TEXELS[ROLE_FIXTURES[role]]), sample(`${role} absent`, 48, 32, 72, NO_ROLE_COLOR)],
+        samples: [texelSample(`${role} held`, 16, 32, 71, FIXTURE_TEXELS[ROLE_FIXTURES[role]]), sample(`${role} absent`, 48, 32, 72, NO_ROLE_COLOR)],
       })),
     },
     replaceTexture: replaceStep(t, [81, 82], [241, 242], t.levelsOf('emissive'), true),
@@ -368,8 +376,16 @@ function boundary2Steps(t: ConformanceTextures): Omit<ConformanceScene, keyof Re
     viewportDiffers: {
       resources: flatResources(),
       world: differs.world,
-      // At 48 x 32 the left-half quad covers x 0..24 and y 8..24.
-      view: { frame: baseFrame(261, { width: 48, height: 32 }), samples: [sample('inside', 12, 16, 91, mid), sample('outside', 36, 16, 0, BACKGROUND)] },
+      // At 48 x 32 the left-half quad covers x 0..24 and rows 8..24. Drawn at the 64 x 64 canvas size instead and read
+      // as its top-left 48 x 32 it would cover x 0..32 and rows 16..48; read as its bottom-left (a GL origin slip),
+      // x 0..32 and rows 0..16. 'right of it' and 'above the 64 x 64 one' tell those from the right drawing.
+      view: {
+        frame: baseFrame(261, { width: 48, height: 32 }),
+        samples: [
+          sample('inside', 12, 16, 91, mid), sample('outside', 36, 16, 0, BACKGROUND), sample('right of it', 28, 16, 0, BACKGROUND),
+          sample('above the 64 x 64 one', 12, 10, 91, mid),
+        ],
+      },
     },
     viewportLimit: {
       resources: flatResources(),

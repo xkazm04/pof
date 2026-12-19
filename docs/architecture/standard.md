@@ -156,7 +156,8 @@ replacement one byte short is `failed`: both unchanged), `viewport-differs` (a 4
 (after `forceLoss` every loss rule holds; destroy, init and replay draw again). For an executor with
 `boundary-v1-drawing` every boundary-2 step but `busy` and `forced-loss` is recorded as not run,
 which the report prints as not run and the phase check does not count against it; while the scene's
-texels are zero-filled the four texture steps check ids but not colours, and say so. The phase check
+texels are zero-filled the four texture steps skip only the colours that come from texels (each
+sample says whether it does) and say so; ids, flat colours and 255, 0, 255 are always checked. The phase check
 encodes which cells the spec requires: a browser that fails to launch is a failure, and `unsupported`
 blocks when another executor passed in the same cell or the environment shows the API. Only a full
 default run writes the committed evidence; a filtered run (`--only`, `--browsers`) writes

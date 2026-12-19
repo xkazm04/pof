@@ -146,6 +146,17 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
     expect(zero.find((s) => s.name === 'cull')?.detail).not.toContain('not checked');
   });
 
+  it('check 255, 0, 255 for an absent role even with zero-filled texels: a wrong one fails roles alone', async () => {
+    const table = TABLE();
+    const v = buildConformanceScene(zeroTextures('rgba8')).roles.views[2];
+    const samples = table.get(v.frame.frame)!;
+    const absent = samples.findIndex((p) => p.name.endsWith('absent'));
+    samples[absent] = { ...samples[absent], color: [255, 255, 255] }; // the flat white material, not the no-role colour
+    const steps = await runConformance(async () => scripted({}, table), INIT); // zeroTextures: realTexels false
+    expect(steps.filter((s) => !s.ok).map((s) => s.name)).toEqual(['roles']);
+    expect(steps.find((s) => s.name === 'roles')?.detail).toMatch(/debugRole orm: orm absent colour 255,255,255, not 255,0,255/);
+  });
+
   it('fail at a wrong sample: each drawing step fails alone when one of its pixels is off', async () => {
     const s = buildConformanceScene(zeroTextures('rgba8'));
     const frameOf: Record<string, number> = {

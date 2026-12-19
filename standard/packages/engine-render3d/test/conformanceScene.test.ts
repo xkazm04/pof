@@ -260,14 +260,104 @@ describe('conformance scenes: the boundary-2 steps', () => {
     expect(short.levels.slice(1).map((l) => l.length)).toEqual([1, 2, 3].map((l) => levelBytes('rgba8', 8, 8, l)));
   });
 
+  it('marks exactly the texture-derived colours as needing texels; flat, background and 255, 0, 255 never do', () => {
+    const s = zero();
+    const needs = (v: ConformanceView) => v.samples.map((p) => p.needsTexels === true);
+    expect(needs(s.textured.view)).toEqual([true, true, true, true]);
+    for (const v of s.roles.views) expect(needs(v)).toEqual([true, false]);
+    for (const v of [s.replaceTexture.before, s.replaceTexture.after, s.failedReplace.before, s.failedReplace.after]) expect(needs(v)).toEqual([true, true]);
+    for (const v of [s.lodsAndParts.view, s.cull.view, s.viewportDiffers.view, s.viewportLimit.view, s.forcedLoss.view]) {
+      expect(needs(v).every((n) => !n)).toBe(true);
+    }
+  });
+
   it('viewport-differs draws at 48 x 32; forced-loss and viewport-limit check a drawn sample', () => {
     const s = zero();
     expect(s.viewportDiffers.view.frame.viewport).toEqual({ width: 48, height: 32 });
-    expect(s.viewportDiffers.view.samples.map((p) => p.entityId)).toEqual([91, 0]);
+    expect(s.viewportDiffers.view.samples.map((p) => p.entityId)).toEqual([91, 0, 0, 91]);
     expect(s.viewportLimit.view.samples[0].entityId).toBe(95);
     expect(s.forcedLoss.view.samples.map((p) => p.entityId)).toEqual([101, 0]);
     expect(s.forcedLoss.view.samples[0].color).toEqual(shade(undefined, MID_TONE, undefined));
     expect(s.forcedLoss.lostResources.seq).toBe(2);
     expect(s.realTexels).toBe(false);
+  });
+});
+
+/**
+ * Each drawing step's samples tell a likely wrong drawing from the right one: drawn the wrong way (with `entityAt`'s
+ * mistakes, a wrong crop, or a wrong colour rule), at least one sample of the step reads differently.
+ */
+describe('conformance scenes: every drawing step catches a wrong drawing', () => {
+  type Pick = (x: number, y: number) => number;
+  /** True when some sample's entity id differs from what the wrong drawing puts there. */
+  const caught = (v: ConformanceView, wrong: Pick): boolean => v.samples.some((p) => wrong(p.x, p.y) !== p.entityId);
+  const far = (a: readonly number[], b: readonly number[]): boolean => a.some((c, k) => Math.abs(c - b[k]) > 6);
+
+  it('the right drawing reads exactly as every step expects (the baseline the mistakes are measured against)', () => {
+    for (const { data, view } of views(zero())) expect(caught(view, (x, y) => entityAt(data.resources, data.world, view.frame, x, y))).toBe(false);
+  });
+
+  it('lods-and-parts: always LOD 0, always part 0, and the whole index buffer each read differently', () => {
+    const d = zero().lodsAndParts;
+    for (const mistake of [{ lod: 'always-0' }, { part: 'always-0' }, { part: 'whole-index-buffer' }] as const) {
+      expect(caught(d.view, (x, y) => entityAt(d.resources, d.world, d.view.frame, x, y, mistake)), JSON.stringify(mistake)).toBe(true);
+    }
+  });
+
+  it('cull: culling off and the wrong winding culled each read differently', () => {
+    const d = zero().cull;
+    for (const cull of ['off', 'front'] as const) {
+      expect(caught(d.view, (x, y) => entityAt(d.resources, d.world, d.view.frame, x, y, { cull })), cull).toBe(true);
+    }
+  });
+
+  it('viewport-differs: drawn at the 64 x 64 canvas size and read as its top-left or bottom-left 48 x 32, it reads differently', () => {
+    const d = zero().viewportDiffers;
+    const canvasFrame = { ...d.view.frame, viewport: { width: 64, height: 64 } };
+    const crop = (dy: number): Pick => (x, y) => entityAt(d.resources, d.world, canvasFrame, x, y + dy);
+    expect(caught(d.view, crop(0)), 'top-left crop').toBe(true);
+    expect(caught(d.view, crop(64 - 32)), 'bottom-left crop (a GL origin slip)').toBe(true);
+    // The step's first two samples alone did not catch the top-left crop (review finding 1)...
+    expect(caught({ ...d.view, samples: d.view.samples.slice(0, 2) }, crop(0))).toBe(false);
+    // ...the two separating samples each catch it on their own.
+    for (const name of ['right of it', 'above the 64 x 64 one']) {
+      const p = d.view.samples.find((q) => q.name === name)!;
+      expect(crop(0)(p.x, p.y), name).not.toBe(p.entityId);
+    }
+  });
+
+  it('textured: a texture mirrored in v or in u (a row-order or uv slip) shows another quadrant at every sample', () => {
+    const q = QUAD16_TEXELS;
+    const shaded = (t: readonly number[]) => shade(t, WHITE, undefined);
+    const [tl, tr, bl, br] = zero().textured.view.samples.map((p) => p.color);
+    for (const [right, mirroredV, mirroredU] of [[tl, q.bl, q.tr], [tr, q.br, q.tl], [bl, q.tl, q.br], [br, q.tr, q.bl]] as const) {
+      expect(far(right, shaded(mirroredV)) && far(right, shaded(mirroredU))).toBe(true);
+    }
+  });
+
+  it('roles: a wrong role, the shaded colour instead of the stored bytes, or a texel where the role is absent each read differently', () => {
+    const s = zero().roles;
+    const held = s.views.map((v) => v.samples[0].color);
+    held.forEach((c, i) => held.forEach((o, j) => i !== j && expect(far(c, o), `${TEXTURE_ROLES[i]} vs ${TEXTURE_ROLES[j]}`).toBe(true)));
+    // debugRole ignored: the frame is shaded as usual, the base texel times white.
+    for (const v of s.views.slice(1)) expect(far(v.samples[0].color, shade(FIXTURE_TEXELS.base, WHITE, undefined))).toBe(true);
+    // The absent role drawn as the flat white material, or as black, instead of 255, 0, 255.
+    for (const v of s.views) expect(far(v.samples[1].color, [255, 255, 255]) && far(v.samples[1].color, [0, 0, 0])).toBe(true);
+  });
+
+  it('replace-texture and failed-replace: a replacement ignored, or a refused one applied, reads differently', () => {
+    const s = zero();
+    s.replaceTexture.after.samples.forEach((p, i) => expect(far(p.color, s.replaceTexture.before.samples[i].color)).toBe(true));
+    // A refused replacement applied anyway would show the replacement's colours, as replace-texture's after does.
+    s.failedReplace.after.samples.forEach((p, i) => expect(far(p.color, s.replaceTexture.after.samples[i].color)).toBe(true));
+  });
+
+  it('viewport-limit and forced-loss: nothing drawn (a lost or stuck executor) reads differently', () => {
+    const s = zero();
+    expect(caught(s.viewportLimit.view, () => 0)).toBe(true);
+    expect(caught(s.forcedLoss.view, () => 0)).toBe(true);
+    // forced-loss's replay drawn at the wrong place (the right half) reads differently too.
+    const d = s.forcedLoss;
+    expect(caught(d.view, (x, y) => entityAt(d.resources, d.world, d.view.frame, 63 - x, y))).toBe(true);
   });
 });
