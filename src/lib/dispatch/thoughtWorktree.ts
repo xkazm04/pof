@@ -178,6 +178,14 @@ export async function removeThoughtWorktree(paths: ThoughtPaths, worktree: strin
   try { unlinkTopLevelLinks(worktree); } catch (e) {
     return err(`cannot read ${worktree}: ${e instanceof Error ? e.message : 'readdir failed'}`);
   }
-  const removed = await git(paths.gameRoot, ['worktree', 'remove', worktree]);
+  // Uncommitted work would be lost with the folder: refuse, as the Studio does (links are gone by now, so a
+  // junctioned node_modules does not count as a change).
+  const status = await git(worktree, ['status', '--porcelain']);
+  if (!status.ok) return status;
+  const dirty = status.data.split(/\r?\n/).filter((l) => l.trim()).length;
+  if (dirty) return err(`the worktree holds ${dirty} uncommitted change${dirty === 1 ? '' : 's'}; commit them on the thought's branch first or they would be lost`);
+  // `--force` is what lets git remove a worktree with submodules (a game like RTAI has them; found by the seam run).
+  // Safe only because the links to shared folders (a junctioned node_modules) were unlinked just above.
+  const removed = await git(paths.gameRoot, ['worktree', 'remove', '--force', worktree]);
   return removed.ok ? ok({ removed: worktree }) : removed;
 }

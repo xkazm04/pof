@@ -45,7 +45,7 @@ export const TITLE_WORDS = 8;
 
 /** The Daily run entry's state (and note) for each thought state. */
 const WORK_MIRROR: Readonly<Record<ThoughtState, WorkState>> = {
-  running: 'running', review: 'running', applying: 'running', stuck: 'paused', interrupted: 'paused',
+  running: 'running', review: 'paused', applying: 'running', stuck: 'paused', interrupted: 'paused',
   done: 'done', failed: 'failed', cancelled: 'failed',
 };
 

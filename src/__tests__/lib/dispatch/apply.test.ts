@@ -128,7 +128,7 @@ describe('thought worktree', () => {
     fs.writeFileSync(path.join(shared, 'keep.txt'), 'shared\n');
     fs.symlinkSync(shared, path.join(first.data.worktree, 'node_modules'), 'junction');
     fs.writeFileSync(path.join(first.data.worktree, '.git-info-exclude-check'), '');
-    // An untracked file blocks a plain remove (never --force): the reason is returned.
+    // An untracked file blocks the remove (uncommitted work would be lost): the reason is returned.
     const refused = await removeThoughtWorktree(paths, first.data.worktree);
     expect(refused.ok).toBe(false);
     fs.rmSync(path.join(first.data.worktree, '.git-info-exclude-check'));

@@ -126,7 +126,7 @@ describe('submitPart', () => {
     expect(r.thought).toMatchObject({ state: 'review', title: 'Sir Aldric, the turncoat knight' });
     expect(r.thought.parts[0]).toMatchObject({ state: 'review', items: [lore, art] });
     const run = buildSnapshot(G, at(6), { db })?.work?.[0];
-    expect(run).toMatchObject({ state: 'running', note: 'Waiting for your review: Lore, voice, art concept' });
+    expect(run).toMatchObject({ state: 'paused', note: 'Waiting for your review: Lore, voice, art concept' });
     expect(history('thought-part').map((h) => h.what)).toEqual(['Part ready for your review: Lore, Art concept (Sir Aldric, the turncoat knight)']);
   });
 
