@@ -4,7 +4,7 @@
  * The page's slim top bar: the game, where you are (area › decision) with the decision's state, the last submit's
  * confirmation, "Answered x of N" over a thin progress line, "n with your agent" (skipped by the stepping), the "All
  * decisions" jump menu, then "n of N" with previous / next through the decisions waiting on the owner (waiting on you
- * or a new round) and the way back to the Floor Plan.
+ * or a new round), "Finish onboarding" / "Finish (n open)" (the completion sheet) and the way back to the Floor Plan.
  * ← / → step (not while typing or in a dialog).
  */
 import { useEffect, type ReactNode } from 'react';
@@ -38,9 +38,13 @@ interface DecisionBarProps {
   status?: DecisionStatus;
   /** Decisions with the agent or generating: skipped by the stepping, counted here. */
   withAgent?: number;
+  /** Decisions not yet settled across the whole game (all of them, explored or not); with `onFinish`, shows the Finish control. */
+  openCount?: number;
+  /** Opens the completion sheet. */
+  onFinish?: () => void;
 }
 
-export function DecisionBar({ games, gameId, onGame, areaLabel, row, steps, onStep, jump, answered, flash, status, withAgent }: DecisionBarProps) {
+export function DecisionBar({ games, gameId, onGame, areaLabel, row, steps, onStep, jump, answered, flash, status, withAgent, openCount, onFinish }: DecisionBarProps) {
   const at = row ? steps.findIndex((r) => r.dimension === row.dimension) : -1;
   const prev = at > 0 ? steps[at - 1] : undefined;
   const next = at < 0 ? steps[0] : steps[at + 1];
@@ -97,6 +101,12 @@ export function DecisionBar({ games, gameId, onGame, areaLabel, row, steps, onSt
             Next<ChevronRight size={16} aria-hidden />
           </button>
         </span>
+        {onFinish && openCount !== undefined && (
+          <button type="button" className="dc-btn dc-btn-sm dc-finish focus-ring" data-testid="dc-finish" aria-haspopup="dialog"
+            data-ready={openCount === 0 || undefined} onClick={onFinish}>
+            {openCount === 0 ? 'Finish onboarding' : `Finish (${openCount} open)`}
+          </button>
+        )}
         {gameId && <Link className="dc-link focus-ring" href={decideUrls.floorPlan(gameId)}>Floor Plan</Link>}
       </span>
     </header>

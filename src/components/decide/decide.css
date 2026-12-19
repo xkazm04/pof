@@ -137,8 +137,33 @@
 .dc-field-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .dc-start :is(input[type='text'], textarea) { font: 400 14px var(--dc-font); color: var(--lab-text); background: var(--fp-sheet); border: 1px solid var(--lab-line); padding: 7px 10px; }
 
+/* the completion sheet (the end of onboarding): per-area counts, the open list, the move */
+.dc-finish[data-ready] { background: var(--lab-ink); border-color: var(--lab-ink); color: var(--lab-on-accent); }
+.dc-finish[data-ready]:hover:not(:disabled) { background: var(--lab-ink-deep); }
+.dc-root .dc-complete { background: var(--fp-sheet); color: var(--lab-text); border: 1.5px solid var(--lab-ink-deep); border-radius: 0; box-shadow: 6px 6px 0 var(--fp-tint); }
+.dc-root .dc-complete h2 { font: 800 18px/1.2 var(--dc-font); letter-spacing: -.01em; color: var(--lab-ink-deep); }
+.dc-complete-body { display: grid; gap: 14px; }
+.dc-complete-lead { font: 500 14px/20px var(--dc-font); color: var(--lab-text); }
+.dc-complete-lead b { color: var(--lab-ink-deep); }
+.dc-complete-areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+.dc-complete-areas li { display: grid; grid-template-columns: minmax(0, 1fr) auto 20px; align-items: center; gap: 10px; min-height: 34px; border-bottom: 1px solid var(--fp-tint); }
+.dc-complete-area { font: 600 13.5px/18px var(--dc-font); color: var(--lab-ink-deep); }
+.dc-complete-count { font: 600 12.5px/18px var(--lab-font-mono); color: var(--lab-muted); }
+.dc-complete-areas li[data-complete] .dc-complete-count { color: var(--dc-ok-text); }
+.dc-complete-check { display: inline-flex; color: var(--dc-ok-text); }
+.dc-complete-head { font: 700 11px/1 var(--dc-font); letter-spacing: .08em; text-transform: uppercase; color: var(--lab-muted); margin-bottom: 6px; }
+/* a long open list scrolls inside itself; the actions stay in view */
+.dc-complete-open { display: grid; gap: 4px; max-height: min(30dvh, 280px); overflow: auto; overscroll-behavior: contain; }
+.dc-complete-open li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; min-height: 26px; }
+.dc-complete-sub { font: 500 12px/16px var(--dc-font); color: var(--lab-muted); }
+.dc-complete-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid var(--fp-tint); }
+.dc-complete-actions a.dc-btn { text-decoration: none; }
+@media (max-width: 760px) { .dc-complete-areas { grid-template-columns: minmax(0, 1fr); } }
+
 /* a laptop window: the bar stays one line (the brand and the progress line go first; the count stays) */
 @media (max-width: 1439px) and (min-width: 761px) { .dc-brand { display: none; } .dc-progress { display: none; } .dc-bar { gap: 6px 12px; } }
+/* 1440-1599: the Finish control takes the progress line's room */
+@media (max-width: 1599px) and (min-width: 1440px) { .dc-progress { display: none; } }
 /* the phone and narrow windows: the page scrolls, the sheet grows with its content */
 @media (max-width: 760px) {
   .dc-root { height: auto; min-height: 100dvh; overflow: visible; }

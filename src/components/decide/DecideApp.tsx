@@ -11,6 +11,8 @@
  * area order; the top bar counts "Answered x of N" and "n with your agent". Each decision's status
  * (`decisionStatus.ts`: waiting on you / new round / with your agent / generating / answered / decide later) drives
  * the stepping (only the first two), the popover's marks and the stage banner.
+ * The end of onboarding: when no decision is left waiting on the owner, the completion sheet (`CompletionSheet.tsx`)
+ * opens with what is settled per area and "Move to the Floor Plan"; the top bar's Finish control opens it any time.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -18,7 +20,9 @@ import { LoadingRow } from '@/components/ui/LoadingRow';
 import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
 import { labFontVars } from '@/components/layout-lab/fonts';
 import { UI_TIMEOUTS } from '@/lib/constants';
+import { completionOf, isPastOnboarding } from '@/lib/decision-studio/completion';
 import type { StudioSubmit } from '@/lib/decision-studio/types';
+import { CompletionSheet } from './CompletionSheet';
 import { DecisionBar } from './DecisionBar';
 import { savedText, type Draft } from './draft';
 import { settledDecisions } from './handoff';
@@ -81,11 +85,14 @@ export function DecideApp() {
     const t = window.setTimeout(() => setFlash(null), UI_TIMEOUTS.toast);
     return () => window.clearTimeout(t);
   }, [flash]);
+  // The completion sheet: opened by the end of the flow (no next decision) or the top bar's Finish control.
+  const [sheet, setSheet] = useState(false);
   const moveOn = (saved: string | null) => {
     if (!row) return;
     const next = nextExploring(groups, row.dimension, waitsOnYou);
-    setFlash(saved ?? (next ? null : 'No other decision is waiting on you'));
+    setFlash(saved);
     if (next) select(next.dimension);
+    else setSheet(true);
   };
   const onSaved = (sent: StudioSubmit) => {
     if (!row?.exploration) return;
@@ -98,6 +105,7 @@ export function DecideApp() {
   const [live, setLive] = useState<{ exId: string; draft: Draft } | null>(null);
   const pending = openEx && live?.exId === openEx.id ? live.draft : undefined;
   const snapshot = read.kind === 'ok' ? read.snap : null;
+  const completion = read.kind === 'ok' ? completionOf(snapshot) : null;
   const handoff = gameId && row && question ? {
     gameId,
     gameTitle: games?.find((x) => x.id === gameId)?.title ?? gameId,
@@ -125,6 +133,8 @@ export function DecideApp() {
         flash={flash}
         status={openStatus}
         withAgent={withAgentCount(statuses)}
+        openCount={completion?.open.length}
+        onFinish={gameId && completion ? () => setSheet(true) : undefined}
         jump={read.kind === 'ok' && (
           <JumpMenu snap={read.snap} explorations={read.studio.explorations} seen={seen} selected={dimension ?? undefined}
             total={rows.length} statuses={openStatus && row ? { ...statuses, [row.dimension]: openStatus } : statuses} onSelect={select} />
@@ -156,6 +166,10 @@ export function DecideApp() {
           <p className="dc-empty">{dimension ? `This game has no decision ${dimension}.` : 'No decision is being explored yet. Open one from All decisions.'}</p>
         ))}
       </main>
+      {gameId && completion && (
+        <CompletionSheet open={sheet} onClose={() => setSheet(false)} gameId={gameId} completion={completion}
+          handedOff={isPastOnboarding(snapshot)} onOpenDecision={(d) => { setSheet(false); select(d); }} />
+      )}
     </div>
   );
 }

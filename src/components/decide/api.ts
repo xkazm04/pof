@@ -1,17 +1,20 @@
 /**
  * The Decision Studio page's client calls. Talks to the routes only (the studio, council and status libraries are
- * server-only); imports wire TYPES only. Every call answers a `Result`, never throws.
+ * server-only); imports wire TYPES only, plus the pure URL helpers (`@/lib/decision-studio/urls`). Every call answers a `Result`, never throws.
  *
  *  - reads: `GET /api/games`, `GET /api/games/<g>/status`, `GET /api/games/<g>/studio`, `GET /api/council/presets`,
  *    `GET /api/council/runs/<id>`;
  *  - writes: `POST .../studio/submit` (human gate: a fresh page token from `GET .../status/gate` sent as
- *    `x-poof-gate`, the Floor Plan's approach) and `POST .../studio/explorations` (`requireOperator`: a same-origin
+ *    `x-poof-gate`, the Floor Plan's approach), `POST .../studio/handoff` (the same human gate: the move to the Floor
+ *    Plan) and `POST .../studio/explorations` (`requireOperator`: a same-origin
  *    browser fetch passes in local mode; with `POF_OPERATOR_TOKEN` set the page is refused and says so).
  */
 import type { StatusSnapshot } from '@pof-std/contracts';
 import type { CouncilPreset, CouncilRun } from '@/lib/council/types';
 import type { Exploration, StudioRequest, StudioSubmit } from '@/lib/decision-studio/types';
 import type { GamesList } from '@/lib/games/gameSummary';
+import type { HandoffResult } from '@/lib/decision-studio/media';
+import { floorPlanUrl, studioFileUrl } from '@/lib/decision-studio/urls';
 import { err, ok, type Result } from '@/types/result';
 
 /** Client-safe twin of `STATUS_GATE_HEADER` (`@/lib/game-status/gate`). */
@@ -28,9 +31,8 @@ export const decideUrls = {
   presets: () => '/api/council/presets',
   run: (runId: string) => `/api/council/runs/${encodeURIComponent(runId)}`,
   /** A round's file (`<explorationId>/<roundId>/<file...>`), each segment encoded, `/` kept. */
-  file: (id: string, explorationId: string, roundId: string, file: string) =>
-    `${g(id)}/studio/file/${[explorationId, roundId, ...file.split('/')].map(encodeURIComponent).join('/')}`,
-  floorPlan: (id: string) => `/layout?v=cockpit&g=${encodeURIComponent(id)}`,
+  file: (id: string, explorationId: string, roundId: string, file: string) => studioFileUrl(id, explorationId, roundId, file),
+  floorPlan: (id: string) => floorPlanUrl(id),
   media: (id: string) => `${g(id)}/studio/media`,
   handoff: (id: string) => `${g(id)}/studio/handoff`,
   /** /decide opened on one decision. */
@@ -98,4 +100,11 @@ export async function postExploration(id: string, dimension: string, question: s
   const r = await call<{ exploration: Exploration }>(decideUrls.explorations(id), json({ dimension, question }));
   if (r.ok || r.status !== 401) return r;
   return err(`${r.error} (this server sets POF_OPERATOR_TOKEN, so only the agent can open an exploration: ask it in chat)`);
+}
+
+/** "Move to the Floor Plan": phase, the planned fill run and the agent's request, once (a repeat answers `already`). */
+export async function postHandoff(id: string): Promise<Result<HandoffResult, string>> {
+  const t = await gateToken(id);
+  if (!t.ok) return t;
+  return call<HandoffResult>(decideUrls.handoff(id), json({}, { [GATE_HEADER]: t.data }));
 }

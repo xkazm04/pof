@@ -115,3 +115,36 @@ the top bar counts "n with your agent"; a slim stage banner names the status and
 latest reply once; Submit warns when the agent already has a note; the Saved line says where the
 submit went (Floor Plan answer vs note to the agent). `GET /studio` carries `recentRequests` (the
 last 50 in any state, with `settledAt`).
+
+## Decide -> Floor Plan (2026-12-19, spark decide-to-floor-plan)
+
+- **Studio media** (`GET /api/games/[gameId]/studio/media`, read-only, not guarded;
+  `src/lib/decision-studio/media.ts`, `pof.studio-media/1`): per dimension with an exploration, the
+  NEWEST exploration that is not parked speaks: `picked` (the picked variant plus its round number)
+  or `exploring` (`current`: the newest round's variants). Each `MediaItem` carries `thumb` (file URL
+  of the variant's first png/jpg/jpeg/webp/gif) and, for a spike, `entry` (its first .html). No
+  `source` ever (blind rounds stay blind). Optional keys are omitted, never null. The file URLs come
+  from `src/lib/decision-studio/urls.ts`, the one encoding `decideUrls.file` / `decideUrls.floorPlan`
+  also use, so a server-built URL equals the page's. The Floor Plan hall reads it.
+- **Completion** (`src/lib/decision-studio/completion.ts`, pure, client-safe): `completionOf(snapshot)`
+  over EVERY decision (the 65 of `DEFAULT_DIMENSIONS`, plus any a genre pack adds), explored or not;
+  settled = `confirmed | locked | evidenced | na`, a decision the snapshot lacks is `open`. Answers
+  `{ total, settled, open[], byArea[] }` in area order.
+- **The completion sheet** (`src/components/decide/CompletionSheet.tsx`, the shared `ui/Modal`):
+  opens by itself when the flow finds no other decision waiting on the owner (this replaced the
+  "No other decision is waiting on you" line), and from the top bar's "Finish onboarding" (nothing
+  open) / "Finish (n open)". Per-area settled of total with a check, the open list (each opens that
+  decision in /decide), "Keep deciding" and "Move to the Floor Plan". Moving with open decisions is
+  allowed. A game past onboarding (`isPastOnboarding`: phase set and not `concept`, or the fill run is
+  in `snapshot.work`) gets "Open the Floor Plan", a plain link that writes nothing.
+- **Handoff** (`POST /api/games/[gameId]/studio/handoff` `{}`, human-gated with the `x-poof-gate`
+  page token like submit; `src/lib/decision-studio/floorPlanHandoff.ts`): in one transaction,
+  `setMeta { phase: 'production' }` only when the phase is empty or `concept` (a later phase is
+  kept), `logWork { title: 'Fill the Floor Plan rooms', state: 'planned' }` by the agent (an existing
+  run with that title is reused), and a `studio_requests` row with `kind = 'handoff'` and
+  `exploration_id = ''` whose direction tells the agent to run `docs/agents/floor-plan-handoff.md`
+  for the game, move the run, and settle the request naming the rooms that stayed empty. Answers
+  `HandoffResult { floorPlanUrl, phase, workId, requestId }`; the page then opens the Floor Plan.
+  **Idempotent: "already handed off" is remembered by that `kind = 'handoff'` request** (any
+  state): a repeat answers the same refs with `already: true` and writes nothing. The work row is not
+  the record (an agent may log or finish one itself); it is only reused.
