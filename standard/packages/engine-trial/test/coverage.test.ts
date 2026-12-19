@@ -107,6 +107,70 @@ describe('verifyCoverage on a hand-built 8 x 8 world of 2 x 2-cell shards, radii
     expect(rules(verifyCoverage(inputOf(built, RADII, trace, lods)))).toEqual(['wrong-entity']);
   });
 
+  describe('a catalog placement whose mesh index names no mesh', () => {
+    const cellOf = (b: typeof built, x: number, z: number) => b.shards.flatMap((s) => s.cells).find((c) => c.x === x && c.z === z)!;
+
+    it('an out-of-range index is one dependency and nothing else, even with a lying lods in the trace', () => {
+      const b = structuredClone(built);
+      const p = cellOf(b, 3, 3).detail.placements[0]!;
+      p.mesh = 99;
+      const { trace, lods } = correctTrace(b, RADII, CAMERA);
+      for (const i of trace.instances) {
+        if (isPlacement(i) && i.entity === p.entity) {
+          i.lods = 1; // a lying record: drawn at LOD 2 would pass a clamp that trusted it
+          lods.set(i.handle, 2);
+        }
+      }
+      const out = verifyCoverage(inputOf(b, RADII, trace, lods));
+      expect(out).toHaveLength(1);
+      expect(out[0]!.rule).toBe('dependency');
+      expect(out[0]!.detail).toContain(`entity ${p.entity} in cell (3, 3)`);
+      expect(out[0]!.detail).toContain('mesh index 99 names nothing');
+    });
+
+    it('an index naming a texture is one dependency and nothing else', () => {
+      const b = structuredClone(built);
+      const shard = b.shards.find((s) => s.cells.some((c) => c.x === 3 && c.z === 3))!;
+      shard.resources.push({
+        kind: 'texture', sha256: 'f'.repeat(64), bytes: 64, codecVersion: 1, codec: 'ktx2-uastc', width: 4, height: 4,
+        supercompression: 'none', channels: 'rgb', transfer: 'srgb', role: 'baseColor', gutter: 0,
+        levels: [{ offset: 0, bytes: 16, sha256: 'e'.repeat(64) }],
+      });
+      const p = cellOf(b, 3, 3).detail.placements[0]!;
+      p.mesh = shard.resources.length - 1;
+      const { trace, lods } = correctTrace(b, RADII, CAMERA);
+      const out = verifyCoverage(inputOf(b, RADII, trace, lods));
+      expect(out).toHaveLength(1);
+      expect(out[0]!.rule).toBe('dependency');
+      expect(out[0]!.detail).toContain(`names a texture`);
+    });
+
+    it('is reported even when the placement has no live instance', () => {
+      const b = structuredClone(built);
+      // Cell (6, 6) is outside the detail ring: only its coarse entry is drawn; its detail entry is broken.
+      cellOf(b, 6, 6).detail.placements[0]!.mesh = 99;
+      const { trace, lods } = correctTrace(b, RADII, CAMERA);
+      const out = verifyCoverage(inputOf(b, RADII, trace, lods));
+      expect(rules(out)).toEqual(['dependency']);
+      expect(out).toHaveLength(1);
+      expect(out[0]!.detail).toContain('detail entry');
+    });
+  });
+
+  it('coarse and detail entries naming different meshes: counts come from the entry the rule requires', () => {
+    const b = structuredClone(built);
+    // Cell (6, 6), outside the detail ring: its coarse entry is a one-slot, one-LOD mesh; its detail entry stays three-slot.
+    const c = b.shards.flatMap((s) => s.cells).find((x) => x.x === 6 && x.z === 6)!;
+    const p = c.coarse.placements[0]!;
+    p.mesh = 2;
+    p.lod = 0;
+    p.materials = [0];
+    const { trace, lods } = correctTrace(b, RADII, CAMERA);
+    expect(trace.instances.filter((i) => i.entity === p.entity)).toHaveLength(1);
+    expect(verifyCoverage(inputOf(b, RADII, trace, lods))).toEqual([]);
+    expect(verifyCoverage(inputOf(b, RADII, { ...trace, settled: false }, lods))).toEqual([]);
+  });
+
   it('a material naming a texture not in resources gives dependency', () => {
     const { trace, lods } = fresh();
     trace.resources.find((r) => r.kind === 'material')!.textures = [RES.texture, 99];

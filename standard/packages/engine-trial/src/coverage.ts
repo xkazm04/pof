@@ -22,8 +22,10 @@
  * be in the list (a missing one is `terrain-hole` or `placement-missing`); with `culled: true` the planner's
  * frustum culling may leave instances out, but a placement is culled whole (one bounding sphere for all its
  * slots), so a placement with some slots listed and others not is `placement-partial`. Slot and LOD counts
- * come from the catalog mesh, never the trace (a record that disagrees is `wrong-entity`), and a drawn LOD
- * is clamped to the catalog mesh's last LOD before comparing, as executors clamp. An empty trace over a grid gives one `terrain-hole` per cell,
+ * come from the catalog mesh of the entry the rule requires for the cell (detail or room in the ring, coarse
+ * outside), never the trace (a record that disagrees is `wrong-entity`), and a drawn LOD is clamped to that
+ * mesh's last LOD before comparing, as executors clamp. A catalog placement whose mesh index names no mesh is
+ * one `dependency` problem, live or not, and gets no slot or LOD judgement from the trace. An empty trace over a grid gives one `terrain-hole` per cell,
  * never a pass. A malformed trace is reported under the nearest rule; this function does not throw.
  */
 import type { Catalog, CatalogShard, CellEntry, Placement, ResourceDescriptor, World } from '@pof-std/contracts';
@@ -73,13 +75,16 @@ const RULE_ORDER: readonly CoverageRule[] = [
 type TerrainRecord = Extract<InstanceRecord, { kind: 'terrain' }>;
 type PlacementRecord = Extract<InstanceRecord, { kind: 'placement' }>;
 
-/** Where a catalog placement sits in its cell: the layer and that entry's lod. */
-interface CatalogPlacement {
-  layer: 'coarse' | 'detail' | 'room';
+/** One catalog entry of a placement: its lod and its mesh's counts (undefined when its mesh index names no mesh). */
+interface CatalogEntry {
   lod: number;
-  slots: number;
-  /** The catalog mesh's LOD count; undefined when the placement's mesh index names no mesh. */
-  lods: number | undefined;
+  mesh: { slots: number; lods: number } | undefined;
+}
+
+/** A placement of a cell in the catalog: its coarse entry and its detail or room entry, either may be absent. */
+interface CatalogPlacement {
+  coarse?: CatalogEntry;
+  fine?: CatalogEntry & { room: boolean };
 }
 
 const ENTITY_SPAN = 4_294_967_296;
@@ -118,33 +123,58 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
   const cellAt = new Map<number, CellEntry>();
   /** Key: cell index * 2^32 + entity. */
   const placementAt = new Map<number, CatalogPlacement>();
-  const meshOf = (shard: CatalogShard, p: Placement): { slots: number; lods: number | undefined } => {
-    const mesh: ResourceDescriptor | undefined = shard.resources[p.mesh];
-    return mesh && mesh.kind === 'mesh' ? { slots: mesh.slots.length, lods: mesh.lods.length } : { slots: p.materials.length, lods: undefined };
-  };
+  /** Catalog entries whose mesh index names no mesh descriptor, by placement key: one `dependency` per placement. */
+  const brokenMesh = new Map<number, { name: string; notes: string[] }>();
   for (const shard of shards) {
     if (inShards(shard.x, shard.z)) shardAt.set(shard.z * shardsX + shard.x, shard);
     for (const c of shard.cells) {
       if (!inCells(c.x, c.z)) continue;
       const ci = c.z * cellsX + c.x;
       cellAt.set(ci, c);
-      const add = (p: Placement, layer: CatalogPlacement['layer']): void => {
+      const add = (p: Placement, layer: 'coarse' | 'detail' | 'room'): void => {
         const key = ci * ENTITY_SPAN + p.entity;
-        const prev = placementAt.get(key);
-        // Coarse and detail list the same entity; the detail entry wins so the room/detail lod is the one kept.
-        if (!prev || layer !== 'coarse') placementAt.set(key, { layer, lod: p.lod, ...meshOf(shard, p) });
+        const found: ResourceDescriptor | undefined = shard.resources[p.mesh];
+        const mesh = found && found.kind === 'mesh' ? { slots: found.slots.length, lods: found.lods.length } : undefined;
+        if (!mesh) {
+          const what = found ? `a ${found.kind}` : `nothing (the shard has ${shard.resources.length} resources)`;
+          const b = brokenMesh.get(key) ?? { name: `catalog placement entity ${p.entity} in ${cellName(c.x, c.z)}`, notes: [] };
+          b.notes.push(`its ${layer} entry's mesh index ${p.mesh} names ${what}`);
+          brokenMesh.set(key, b);
+        }
+        const at = placementAt.get(key) ?? {};
+        if (layer === 'coarse') at.coarse ??= { lod: p.lod, mesh };
+        else at.fine ??= { lod: p.lod, mesh, room: layer === 'room' };
+        placementAt.set(key, at);
       };
       for (const p of c.coarse.placements) add(p, 'coarse');
       for (const p of c.detail.placements) add(p, 'detail');
       for (const room of c.rooms ?? []) for (const p of room.detail.placements) add(p, 'room');
     }
   }
-  /** The coarse entry's lod for a placement, kept apart since the map above keeps the detail entry. */
-  const coarseLod = new Map<number, number>();
-  for (const c of cellAt.values()) {
-    const ci = c.z * cellsX + c.x;
-    for (const p of c.coarse.placements) coarseLod.set(ci * ENTITY_SPAN + p.entity, p.lod);
-  }
+  // A broken catalog must not pass silently, live instances or not; the verifier makes no judgement from the
+  // trace's own counts for such an entry, so this problem stands for it.
+  for (const b of brokenMesh.values()) report('dependency', `${b.name}: ${b.notes.join('; ')}`);
+
+  /* ------------------------------------------------------------ the camera rule */
+
+  const cam = trace.cameraCell;
+  const camOk = !!cam && inCells(cam.x, cam.z);
+  const camSx = camOk ? Math.floor(cam.x / shardCells) : 0;
+  const camSz = camOk ? Math.floor(cam.z / shardCells) : 0;
+  const shardDist = (cx: number, cz: number): number => cheb(Math.floor(cx / shardCells), Math.floor(cz / shardCells), camSx, camSz);
+  const inDetail = (cx: number, cz: number): boolean => camOk && cheb(cx, cz, cam.x, cam.z) <= radii.detailCells;
+  /**
+   * The catalog entry the rule requires for a placement of cell (cx, cz): the detail or room entry in the
+   * detail ring, the coarse entry (never a room) in other cells of shards within `coarseShards`. `none`: it must
+   * not be drawn. Undefined: not a placement of that cell, or no valid camera cell.
+   */
+  const requiredEntry = (key: number, cx: number, cz: number): CatalogEntry | 'none' | undefined => {
+    const at = placementAt.get(key);
+    if (!at || !camOk) return undefined;
+    if (inDetail(cx, cz)) return at.fine ?? 'none';
+    if (shardDist(cx, cz) > radii.coarseShards) return 'none';
+    return at.coarse ?? 'none';
+  };
 
   /* ------------------------------------------------------------- the draw list */
 
@@ -252,18 +282,25 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
       report('placement-missing', `placement entity ${p.entity} slot ${p.slot}, handle ${p.handle}, is live but not in the draw list`);
     }
   }
+  /**
+   * The catalog entry whose mesh a live placement is judged against: settled, the entry the rule requires
+   * for its cell; otherwise (levels may lag) the detail/room or coarse entry whose mesh has the records'
+   * slot count, else the detail/room entry. Undefined when the placement is not in the catalog.
+   */
+  const judgedEntry = (key: number, g: PlacementRecord[]): CatalogEntry | undefined => {
+    const at = placementAt.get(key);
+    if (!at) return undefined;
+    const first = g[0]!;
+    if (trace.settled) {
+      const r = requiredEntry(key, first.cellX, first.cellZ);
+      if (r && r !== 'none') return r;
+    }
+    const candidates = [at.fine, at.coarse].filter((e): e is CatalogEntry => e !== undefined);
+    return candidates.find((e) => e.mesh?.slots === first.slots) ?? candidates[0];
+  };
   for (const [key, g] of groups) {
     const first = g[0]!;
     const name = `placement entity ${first.entity} in ${cellName(first.cellX, first.cellZ)}`;
-    const at = placementAt.get(key);
-    if (at) {
-      // The trace's mesh counts are the runtime's belief; the catalog's are the truth the clamp and slot checks use.
-      const off = g.filter((p) => p.slots !== at.slots || (at.lods !== undefined && p.lods !== at.lods));
-      if (off.length > 0) {
-        const o = off[0]!;
-        report('wrong-entity', `${name}: handle ${o.handle} records ${o.slots} slots and ${o.lods} lods, the catalog mesh has ${at.slots} and ${String(at.lods)}${off.length > 1 ? ` (${off.length} records disagree)` : ''}`);
-      }
-    }
     if (culled && draw) {
       // The planner culls a placement by one sphere for all its slots, so the list holds every slot or none.
       const inList = g.filter((p) => listedLod.has(p.handle));
@@ -272,7 +309,20 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
         report('placement-partial', `${name}: culled in part, only slots ${listedSlots.join(', ')} of its ${g.length} live instances are in the draw list`);
       }
     }
-    const slots = at?.slots ?? first.slots;
+    const entry = judgedEntry(key, g);
+    // The trace's mesh counts are the runtime's belief; the catalog's are the truth the slot and LOD checks use.
+    // A placement whose judged entry has no valid mesh gets no count judgement: its `dependency` problem stands.
+    const mesh = entry?.mesh;
+    if (entry && !mesh) continue;
+    if (mesh) {
+      const off = g.filter((p) => p.slots !== mesh.slots || p.lods !== mesh.lods);
+      if (off.length > 0) {
+        const o = off[0]!;
+        report('wrong-entity', `${name}: handle ${o.handle} records ${o.slots} slots and ${o.lods} lods, the catalog mesh has ${mesh.slots} and ${mesh.lods}${off.length > 1 ? ` (${off.length} records disagree)` : ''}`);
+      }
+    }
+    // No catalog entry (already wrong-entity): the trace's own count is all there is to check wholeness against.
+    const slots = mesh ? mesh.slots : first.slots;
     if (!isInt(slots) || slots < 1) {
       report('placement-partial', `${name}: slot count ${String(slots)} is not a positive integer`);
       continue;
@@ -295,14 +345,9 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
   /* ------------------------------------------------- rule 3: settled levels and lods */
 
   if (trace.settled) {
-    const cam = trace.cameraCell;
-    if (!cam || !inCells(cam.x, cam.z)) {
+    if (!camOk) {
       report('wrong-lod', `the camera cell (${String(cam?.x)}, ${String(cam?.z)}) is outside the grid, so no level can be checked`);
     } else {
-      const camSx = Math.floor(cam.x / shardCells);
-      const camSz = Math.floor(cam.z / shardCells);
-      const shardDist = (cx: number, cz: number): number => cheb(Math.floor(cx / shardCells), Math.floor(cz / shardCells), camSx, camSz);
-      const inDetail = (cx: number, cz: number): boolean => cheb(cx, cz, cam.x, cam.z) <= radii.detailCells;
       const requiredLevel = (cx: number, cz: number): TerrainLevel => {
         const sd = shardDist(cx, cz);
         if (sd <= radii.cellShards) return inDetail(cx, cz) ? 'cell-detail' : 'cell-coarse';
@@ -317,38 +362,33 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
         if (found !== want) report('wrong-lod', `${cellName(x, z)} requires ${want} terrain, found ${found}`);
       }
 
-      /** The lod a placement must be drawn at, or undefined when it must not be drawn. */
-      const requiredLod = (key: number, cx: number, cz: number): number | undefined => {
-        const at = placementAt.get(key);
-        if (!at) return undefined;
-        if (inDetail(cx, cz)) return at.lod;
-        if (at.layer === 'room' || shardDist(cx, cz) > radii.coarseShards) return undefined;
-        return coarseLod.get(key);
-      };
       for (const [key, g] of groups) {
         const first = g[0]!;
-        if (!placementAt.has(key)) continue; // already wrong-entity
+        const want = requiredEntry(key, first.cellX, first.cellZ);
+        if (want === undefined) continue; // not in the catalog: already wrong-entity
         const name = `placement entity ${first.entity} in ${cellName(first.cellX, first.cellZ)}`;
-        const want = requiredLod(key, first.cellX, first.cellZ);
-        if (want === undefined) {
+        if (want === 'none') {
           report('wrong-lod', `${name} is drawn but should not be drawn at this camera`);
           continue;
         }
+        // No valid catalog mesh: no LOD judgement; the entry's `dependency` problem stands for it.
+        const mesh = want.mesh;
+        if (!mesh) continue;
         const wrong = new Set<number>();
         for (const p of g) {
           const drawn = listedLod.get(p.handle);
           if (drawn === undefined) continue;
-          const lodCount = placementAt.get(key)!.lods ?? p.lods;
-          const clamped = isInt(lodCount) && lodCount >= 1 ? Math.min(drawn, lodCount - 1) : drawn;
-          if (clamped !== want) wrong.add(clamped);
+          const clamped = Math.min(drawn, mesh.lods - 1);
+          if (clamped !== want.lod) wrong.add(clamped);
         }
-        if (wrong.size > 0) report('wrong-lod', `${name} is drawn at lod ${[...wrong].sort((a, b) => a - b).join(', ')}, the rule requires ${want}`);
+        if (wrong.size > 0) report('wrong-lod', `${name} is drawn at lod ${[...wrong].sort((a, b) => a - b).join(', ')}, the rule requires ${want.lod}`);
       }
       for (const c of cellAt.values()) {
         const ci = c.z * cellsX + c.x;
         const need = (p: Placement): void => {
           const key = ci * ENTITY_SPAN + p.entity;
-          if (!groups.has(key) && requiredLod(key, c.x, c.z) !== undefined) {
+          const r = groups.has(key) ? undefined : requiredEntry(key, c.x, c.z);
+          if (r !== undefined && r !== 'none') {
             report('placement-missing', `placement entity ${p.entity} in ${cellName(c.x, c.z)} is required and has no instance`);
           }
         };

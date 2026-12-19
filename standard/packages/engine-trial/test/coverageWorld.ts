@@ -135,8 +135,11 @@ export function correctTrace(b: Built, radii: Radii, camera: { x: number; z: num
     instances.push({ handle: h, entity, kind: 'terrain', level, x, z, mesh: RES.terrainMesh, part: 0, material: RES.material });
     lods.set(h, 0);
   };
-  const placed = (cx: number, cz: number, p: Placement, lodCount: number): void => {
-    const slots = p.materials.length;
+  const placed = (shard: CatalogShard, cx: number, cz: number, p: Placement): void => {
+    // Counts come from the catalog mesh when the index names one (a broken index keeps the material count and 3 lods).
+    const mesh = shard.resources[p.mesh];
+    const slots = mesh && mesh.kind === 'mesh' ? mesh.slots.length : p.materials.length;
+    const lodCount = mesh && mesh.kind === 'mesh' ? mesh.lods.length : 3;
     for (let s = 0; s < slots; s++) {
       const h = handle++;
       instances.push({
@@ -159,10 +162,10 @@ export function correctTrace(b: Built, radii: Radii, camera: { x: number; z: num
         else terrain('cell-coarse', c.x, c.z, c.coarse.terrain!.entity);
       }
       if (detail) {
-        for (const p of c.detail.placements) placed(c.x, c.z, p, 3);
-        for (const r of c.rooms ?? []) for (const p of r.detail.placements) placed(c.x, c.z, p, 1);
+        for (const p of c.detail.placements) placed(shard, c.x, c.z, p);
+        for (const r of c.rooms ?? []) for (const p of r.detail.placements) placed(shard, c.x, c.z, p);
       } else if (sd <= radii.coarseShards) {
-        for (const p of c.coarse.placements) placed(c.x, c.z, p, 3);
+        for (const p of c.coarse.placements) placed(shard, c.x, c.z, p);
       }
     }
   }
