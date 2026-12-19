@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createGateLog, type GateLog, type RawImage } from '@pof-std/engine-cook';
@@ -107,6 +107,55 @@ describe.skipIf(!PRESENT)(`kit adapters on the showcase kits${PRESENT ? '' : ` (
     const rocks = vale.filter((a) => a.kind === 'rock');
     expect(rocks.length).toBeGreaterThanOrEqual(9);
     for (const r of rocks) expect(Math.max(...size(r)), r.id).toBeLessThan(6);
+  });
+
+  it('the vale: roughness and metallic match the game table read as [tile, roughness, metalness, bump, brightness]', async () => {
+    const src = await readFile(join(ROOT, 'hex-tbs/src/models.js'), 'utf8');
+    const row = (name: string): string[] => {
+      const m = new RegExp(`\\b${name}:\\[([^\\]]*)\\]`).exec(src);
+      expect(m, `${name} row in hex-tbs/src/models.js`).not.toBeNull();
+      return m![1].split(',').map((s) => s.trim());
+    };
+    const [, , graniteMetal] = row('granite').map(Number);
+    const [, heathRough, heathMetal] = row('heath').map(Number);
+    const g6 = vale.find((a) => a.id === 'granite6')!;
+    /** [min, max] of channel c of an image. */
+    const range = (img: RawImage, c: number): [number, number] => {
+      let lo = 255;
+      let hi = 0;
+      for (let i = c; i < img.rgba.length; i += 4) {
+        lo = Math.min(lo, img.rgba[i]);
+        hi = Math.max(hi, img.rgba[i]);
+      }
+      return [lo, hi];
+    };
+    const near = (img: RawImage, c: number, want: number): void => {
+      for (const v of range(img, c)) expect(Math.abs(v - want * 255), `channel ${c}`).toBeLessThanOrEqual(1);
+    };
+    // Metalness is the third column; granite.js leaves it alone.
+    near(g6.materials.granite.orm!, 2, graniteMetal);
+    // granite.js replaces the roughness code with mix(.839, .432, quartz), so the table's .88 never applies.
+    const [lo, hi] = range(g6.materials.granite.orm!, 1);
+    expect(lo).toBeGreaterThanOrEqual(Math.floor(0.432 * 255));
+    expect(hi).toBeLessThanOrEqual(Math.ceil(0.839 * 255));
+    near(g6.materials.heath.orm!, 1, heathRough);
+    near(g6.materials.heath.orm!, 2, heathMetal);
+  });
+
+  it('the vale: vertex colours are scaled into range by the adapter, not left for the cook', () => {
+    for (const a of vale) {
+      for (const p of a.mesh.primitives) {
+        let max = 0;
+        for (let i = 0; i < (p.colors?.length ?? 0); i++) max = Math.max(max, p.colors![i]);
+        expect(max, `${a.id} ${p.slot}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('two loads share no image object', async () => {
+    const again = await loadVale(ROOT, createGateLog());
+    const first = new Set(vale.flatMap(images));
+    for (const img of again.flatMap(images)) expect(first.has(img)).toBe(false);
   });
 
   it('the fallout kit: an abutment and a span, at least four furniture pieces under 2.5 m', () => {
