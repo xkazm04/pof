@@ -22,7 +22,10 @@ export const GATE_HEADER = 'x-voice-gate';
 /** A page token lives 10 minutes; the room refreshes it at half-life. */
 export const GATE_TTL_MS = 10 * 60 * 1000;
 
-const SECRET = randomBytes(32);
+// One secret per server PROCESS, not per module instance: the dev server can evaluate this module more than once
+// (one copy per route bundle after a hot reload), and a token minted by one gate route must verify in another.
+const gateGlobal = globalThis as typeof globalThis & { __pofGateSecret?: Buffer };
+const SECRET = (gateGlobal.__pofGateSecret ??= randomBytes(32));
 
 type Headers = { get(name: string): string | null };
 
