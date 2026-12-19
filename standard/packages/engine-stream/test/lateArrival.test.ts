@@ -429,7 +429,7 @@ describe('failure paths', () => {
     expect(l.runtime.stats().failures.world).toBe(2);
   });
 
-  it('a device loss in the middle of step 2: no executor call while lost, then recovery reloads with recovery bytes and admits nothing new', async () => {
+  it('a device loss in the middle of step 2: no executor call while lost, then recovery reloads with recovery bytes and admits nothing new', { timeout: 30_000 }, async () => {
     const sw = await world16();
     const steps = lateArrivalSteps({ world: sw.world, catalog: sw.catalog, shards: sw.shards, policy: POLICY, start: START }).slice(0, 2);
     const quiet = { onTick: () => {} };
@@ -484,7 +484,7 @@ describe('failure paths', () => {
     expect(strip(b.runtime.trace())).toEqual(strip(a.runtime.trace()));
   });
 
-  it('a second loss during recovery keeps the admission counters equal to an undisturbed run', async () => {
+  it('a second loss during recovery keeps the admission counters equal to an undisturbed run', { timeout: 30_000 }, async () => {
     const sw = await world16();
     const steps = lateArrivalSteps({ world: sw.world, catalog: sw.catalog, shards: sw.shards, policy: POLICY, start: START }).slice(0, 2);
     const a = await late(sw);

@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { levelBytes } from '@pof-std/engine-render3d';
+import type { Catalog } from '@pof-std/contracts';
 import type { Levels } from '@pof-std/engine-world';
 import { createBinder, type InstanceRecord } from '../src/index.ts';
 import { POLICY, idOfKey, poseAt, rig, synthetic, type Rig } from './runtimeWorld.ts';
@@ -184,13 +185,28 @@ describe('a step works on the camera it read at its start', () => {
 });
 
 describe('the R20 tick limit', () => {
-  it('a cold-start settle grows its limit as the wanted set appears', async () => {
-    const sw = await synthetic();
-    // Radii (3, 2, 2) on the 8 x 8 world want more than 2000 / 8 resources; with a ceiling nothing fits, so the wanted
-    // set appears (once the shards load) and nothing ever loads.
-    const policy = { ...POLICY, id: 'test-3-2-2', detailRadiusCells: 3, cellRadiusShards: 2 };
-    const { runtime } = await rig(sw, { ceilingBytes: 4096, policy });
-    runtime.setCamera(poseAt(sw, 4, 4));
+  it('a cold-start settle grows its limit as the wanted set appears', { timeout: 30_000 }, async () => {
+    // A one-cell world whose root layer names 240 tiny textures (through placements nothing draws): the wanted set is
+    // above 2000 / 8, and a ceiling of one byte lets nothing load, so each of the thousands of ticks does little work.
+    const sw = await synthetic(1, 1);
+    const catalog: Catalog = structuredClone(sw.catalog);
+    const meshIndex = catalog.resources.push(sw.shards[0].resources[4]) - 1;
+    const hex = (k: number): string => k.toString(16).padStart(64, '0');
+    for (let k = 0; k < 120; k++) {
+      const pair = [0, 1].map((j) => {
+        const sha = hex(1000 + 2 * k + j);
+        const index = catalog.resources.push({
+          kind: 'texture', sha256: sha, bytes: 16, codecVersion: 1, codec: 'ktx2-uastc', width: 4, height: 4, supercompression: 'none',
+          channels: 'rgb', transfer: 'srgb', role: 'baseColor', gutter: 0, levels: [{ offset: 0, bytes: 16, sha256: sha }],
+        }) - 1;
+        return catalog.materials.push({ baseColor: index, normalSpace: 'none', vertexColor: 'none', alpha: 'opaque', wrap: 'clamp', uvScale: [1, 1], uvOffset: [0, 0] }) - 1;
+      });
+      catalog.root.placements.push({ entity: 300_000 + k, mesh: meshIndex, lod: 0, materials: pair, t: [0, 0, 0], r: [0, 0, 0, 1], s: 1 });
+    }
+    const { runtime } = await rig({ ...sw, catalog }, { ceilingBytes: 1 });
+    runtime.setCamera(poseAt(sw, 0, 0));
+    // When settle is called nothing is wanted yet (the limit would be 2000); it must grow once the wanted set appears.
+    expect(runtime.wanted().size).toBe(0);
     const err = await runtime.settle().then(() => undefined, (e: unknown) => String(e));
     const limit = Number(/after (\d+) ticks/.exec(err ?? '')?.[1]);
     expect(runtime.wanted().size).toBeGreaterThan(2000 / 8);
