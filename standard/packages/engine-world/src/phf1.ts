@@ -14,15 +14,16 @@ export interface Heightfield {
   heights: Uint16Array;
 }
 
-function pad4(n: number): number {
-  return (n + 3) & ~3;
+function pad4(n: number): number | undefined {
+  const p = checkedAdd(n, 3);
+  return p === undefined ? undefined : p - (p % 4);
 }
 
 /** Writes the PHF1 blob. Throws RangeError when the field is not representable (a caller error). */
 export function encodePhf1(h: Heightfield): Uint8Array {
   if (!Number.isInteger(h.samples) || h.samples < 2) throw new RangeError(`samples ${h.samples} must be an integer >= 2`);
   if (h.heights.length !== h.samples * h.samples) throw new RangeError(`heights has ${h.heights.length} values, expected ${h.samples * h.samples}`);
-  const dataBytes = pad4(h.heights.length * 2);
+  const dataBytes = h.heights.length * 2 + ((4 - ((h.heights.length * 2) % 4)) % 4);
   const out = new Uint8Array(HEADER_BYTES + dataBytes);
   const dv = new DataView(out.buffer);
   dv.setUint32(0, PHF1_MAGIC, true);

@@ -133,3 +133,19 @@ describe('PMS1', () => {
     expect(await reason(bytes)).toBe('bad-value');
   });
 });
+
+describe('PMS1 check order and checked lengths', () => {
+  it('refuses a vertexBytes that wraps 32 bits as truncated', async () => {
+    const { bytes } = build({ indices: [[0, 1, 2]], slots: 1, ranges: [[{ first: 0, count: 3 }]] });
+    const b = bytes.slice();
+    new DataView(b.buffer).setUint32(20, 0xffffffff, true);
+    expect(await reason(b)).toBe('truncated');
+  });
+
+  it('reports a later LOD reserved word before an earlier LOD range error', async () => {
+    const { bytes } = build({ indices: QUAD, ranges: [[{ first: 0, count: 3 }, { first: 3, count: 0 }], [{ first: 0, count: 3 }, { first: 3, count: 0 }]] });
+    const b = bytes.slice();
+    new DataView(b.buffer).setUint32(68 + 32 + 12, 1, true);
+    expect(await reason(b)).toBe('bad-reserved');
+  });
+});

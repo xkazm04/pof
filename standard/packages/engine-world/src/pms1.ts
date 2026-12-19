@@ -49,7 +49,8 @@ interface Layout {
 
 type Fail = { ok: false; reason: BlobReason; detail: string };
 const fail = (reason: BlobReason, detail: string): Fail => ({ ok: false, reason, detail });
-const pad4 = (n: number): number => (n + 3) & ~3;
+/** Rounds up to a multiple of 4 without 32-bit wraparound; undefined when not a safe integer. */
+const pad4 = (n: number): number | undefined => { const p = checkedAdd(n, 3); return p === undefined ? undefined : p - (p % 4); };
 
 function parse(bytes: Uint8Array, limits: DecodeLimits): { ok: true; value: Layout } | Fail {
   if (bytes.length < HEADER_BYTES) return fail('truncated', `${bytes.length} bytes is shorter than the ${HEADER_BYTES}-byte header`);
@@ -90,17 +91,25 @@ function parse(bytes: Uint8Array, limits: DecodeLimits): { ok: true; value: Layo
     return fail('truncated', `the LOD table of ${lodCount} LODs x ${slotCount} slots does not fit in ${bytes.length} bytes`);
   }
   const indexWidth: 2 | 4 = flags & PMS1_FLAGS.index32 ? 4 : 2;
-  const lods: Pms1Header['lods'] = [];
-  const indexBytes: number[] = [];
+  const lodAt = (l: number): number => HEADER_BYTES + l * lodBytes;
   for (let l = 0; l < lodCount; l++) {
-    const at = HEADER_BYTES + l * lodBytes;
-    const indexCount = u32(at);
-    const errorMetres = f32(at + 8);
-    if (u32(at + 12) !== 0) return fail('bad-reserved', `LOD ${l} reserved word is not 0`);
+    if (u32(lodAt(l) + 12) !== 0) return fail('bad-reserved', `LOD ${l} reserved word is not 0`);
+  }
+  for (let l = 0; l < lodCount; l++) {
+    const errorMetres = f32(lodAt(l) + 8);
     if (!Number.isFinite(errorMetres) || errorMetres < 0) return fail('bad-value', `LOD ${l} errorMetres ${errorMetres} is not a finite non-negative number`);
+  }
+  for (let l = 0; l < lodCount; l++) {
+    const indexCount = u32(lodAt(l));
     if (indexCount > limits.maxIndices) return fail('too-large', `LOD ${l} indexCount ${indexCount} exceeds the limit ${limits.maxIndices}`);
     const decoded = checkedMul(indexCount, indexWidth);
     if (decoded === undefined || decoded > limits.maxBytes) return fail('too-large', `LOD ${l} decoded indices exceed the ${limits.maxBytes}-byte limit`);
+  }
+  const lods: Pms1Header['lods'] = [];
+  const indexBytes: number[] = [];
+  for (let l = 0; l < lodCount; l++) {
+    const at = lodAt(l);
+    const indexCount = u32(at);
     indexBytes.push(u32(at + 4));
     const ranges: { first: number; count: number }[] = [];
     let next = 0;
@@ -112,23 +121,26 @@ function parse(bytes: Uint8Array, limits: DecodeLimits): { ok: true; value: Layo
       ranges.push({ first, count });
     }
     if (next !== indexCount) return fail('bad-length', `LOD ${l} slot ranges cover ${next} indices, indexCount is ${indexCount}`);
-    lods.push({ indexCount, errorMetres, ranges });
+    lods.push({ indexCount, errorMetres: f32(at + 8), ranges });
   }
   let cursor = tableEnd;
   const vertexStart = cursor;
   const streamLengths = [vertexBytes, ...indexBytes];
   const indexStarts: number[] = [];
+  const paddedEnds: number[] = [];
   for (let i = 0; i < streamLengths.length; i++) {
     if (i > 0) indexStarts.push(cursor);
-    const next = checkedAdd(cursor, pad4(streamLengths[i]));
+    const padded = pad4(streamLengths[i]);
+    const next = padded === undefined ? undefined : checkedAdd(cursor, padded);
     if (next === undefined) return fail('bad-length', 'stream lengths overflow');
+    paddedEnds.push(next);
     cursor = next;
   }
   if (bytes.length < cursor) return fail('truncated', `${bytes.length} bytes, the header accounts for ${cursor}`);
   if (bytes.length > cursor) return fail('bad-length', `${bytes.length} bytes, the header accounts for ${cursor}`);
   const starts = [vertexStart, ...indexStarts];
   for (let i = 0; i < streamLengths.length; i++) {
-    for (let p = starts[i] + streamLengths[i]; p < starts[i] + pad4(streamLengths[i]); p++) {
+    for (let p = starts[i] + streamLengths[i]; p < paddedEnds[i]; p++) {
       if (bytes[p] !== 0) return fail('bad-reserved', 'stream padding byte is not 0');
     }
   }

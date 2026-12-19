@@ -44,3 +44,12 @@ describe('PHF1', () => {
     expect(() => heightfieldTriangles(5, 3)).toThrow(RangeError);
   });
 });
+
+describe('PHF1 with a large maxSamples', () => {
+  it('does not wrap the padded size at 32 bits', () => {
+    const b = encodePhf1(field()).slice(0, 24);
+    new DataView(b.buffer).setUint32(4, 46341, true); // 46341^2 * 2 wraps a 32-bit pad
+    const r = decodePhf1(b, { maxVertices: 1, maxIndices: 1, maxSamples: 100000, maxBytes: 1e12 });
+    expect(r.ok ? 'ok' : r.reason).toBe('truncated');
+  });
+});
