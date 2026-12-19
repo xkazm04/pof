@@ -57,6 +57,22 @@ const sha256Of = (b: Uint8Array): string => createHash('sha256').update(b).diges
 const okSide = (n: number): boolean => Number.isInteger(n) && n >= 4 && n <= MAX_SIDE && n % 4 === 0;
 const lastLine = (s: string): string => s.trim().split('\n').pop()?.trim() ?? '';
 
+/**
+ * A texture's cache key: the pixels' sha256 and shape, the job, the tool's sha256, the full argument list
+ * `args` builds for it (placeholder file names) and `TEXTURE_CODEC_VERSION`. `args` is a seam for tests.
+ */
+export function textureCacheKey(
+  job: { pixels: string; width: number; height: number } & Omit<TextureJob, 'image'>,
+  toolSha256: string,
+  args: typeof ktxArgs = ktxArgs,
+): unknown {
+  const { pixels, width, height, role, channels, supercompression } = job;
+  return {
+    stage: 'texture', pixels, width, height, role, channels, supercompression, toolSha256, codecVersion: TEXTURE_CODEC_VERSION,
+    args: args({ role, channels, supercompression, gutter: job.gutter }, 'input.png', 'output.ktx2'),
+  };
+}
+
 export function createTextureCooker(o: TextureCookerOptions): TextureCooker {
   const pool = createLimiter(o.jobs);
   const timeoutMs = o.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -131,7 +147,7 @@ export function createTextureCooker(o: TextureCookerOptions): TextureCooker {
     if (rgba.length !== width * height * 4) throw refuse('texture-pixels', subject, `rgba holds ${rgba.length} bytes, ${width}x${height} needs ${width * height * 4}`);
     if (!Number.isInteger(job.gutter) || job.gutter < 0) throw refuse('texture-job', subject, `gutter ${job.gutter} is not a non-negative integer`);
 
-    const key = { stage: 'texture', pixels: sha256Of(rgba), width, height, role: job.role, channels: job.channels, supercompression: job.supercompression, toolSha256: o.tool.sha256, codecVersion: TEXTURE_CODEC_VERSION };
+    const key = textureCacheKey({ pixels: sha256Of(rgba), width, height, role: job.role, channels: job.channels, supercompression: job.supercompression, gutter: job.gutter }, o.tool.sha256);
     const hit = TextureResourceSchema.safeParse(await o.cache.get(key));
     if (hit.success && (await o.store.has(hit.data.sha256))) return { ...hit.data, gutter: job.gutter };
 

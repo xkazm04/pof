@@ -14,7 +14,7 @@
 import { createHash } from 'node:crypto';
 import { MeshResourceSchema, type MeshResource, type TextureResource } from '@pof-std/contracts';
 import {
-  PMS1_CODEC_VERSION, encodePms1, prepareMesh,
+  PMS1_CODEC_VERSION, encodePms1, meshCodeDigest, prepareMesh,
   type BlobStore, type CookCache, type GateFinding, type GateLog, type MaterialDraft, type MeshRecipe, type RawImage,
   type SourceMesh, type TextureCooker,
 } from '@pof-std/engine-cook';
@@ -57,6 +57,11 @@ export interface AssetCookerOptions {
 }
 
 const ceil4 = (n: number): number => Math.max(4, Math.ceil(n / 4) * 4);
+
+/** A mesh's cache key: the stage version, the codec version, the recipe, the source's hash and the mesh code's digest. */
+export function meshCacheKey(recipe: MeshRecipe, source: string, code: string = meshCodeDigest()): unknown {
+  return { stage: 'mesh', version: MESH_STAGE_VERSION, codecVersion: PMS1_CODEC_VERSION, recipe, source, code };
+}
 
 /** A new image of at most `max` on the larger side (aspect kept, sides multiples of 4); the input itself when it already fits. */
 export async function fitImage(img: RawImage, max: number): Promise<RawImage> {
@@ -126,7 +131,7 @@ export function createAssetCooker(o: AssetCookerOptions): AssetCooker {
       wantTangents: used.some((m) => m.normal !== undefined),
       keepColor: used.some((m) => m.vertexColor !== 'none'),
     };
-    const key = { stage: 'mesh', version: MESH_STAGE_VERSION, codecVersion: PMS1_CODEC_VERSION, recipe, source: meshSourceHash(src) };
+    const key = meshCacheKey(recipe, meshSourceHash(src));
     const hit = (await o.cache.get(key)) as { descriptor?: unknown; findings?: GateFinding[] } | undefined;
     const parsed = MeshResourceSchema.safeParse(hit?.descriptor);
     if (parsed.success && Array.isArray(hit?.findings) && (await o.store.has(parsed.data.sha256))) {

@@ -6,11 +6,15 @@ import { TextureResourceSchema } from '@pof-std/contracts';
 import { readKtx2Info, uastcLevelBytes } from '@pof-std/engine-world';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  canonicalJson,
   createGateLog,
   createTextureCooker,
+  ktxArgs,
   openBlobStore,
   openCookCache,
   repack,
+  TEXTURE_CODEC_VERSION,
+  textureCacheKey,
   writeFakeKtxTool,
   type FakeKtxToolOptions,
   type GateLog,
@@ -244,6 +248,25 @@ describe('createTextureCooker (stand-in tool)', () => {
     expect(done).toBe(true);
     await running;
     await expect(cooker.cook(job(noise(8, 8, 9)))).rejects.toThrow(/closed/);
+  });
+});
+
+describe('textureCacheKey', () => {
+  const job = { pixels: 'p'.repeat(64), width: 16, height: 16, role: 'baseColor' as const, channels: 'rgb' as const, supercompression: 'zstd' as const, gutter: 0 };
+
+  it('holds the full argument list ktxArgs builds, besides the tool sha256 and the codec version', () => {
+    const key = textureCacheKey(job, 't'.repeat(64)) as { args: string[]; toolSha256: string; codecVersion: number };
+    expect(key.args).toEqual(ktxArgs(job, 'input.png', 'output.ktx2'));
+    expect(key.args).toContain('--zstd');
+    expect([key.toolSha256, key.codecVersion]).toEqual(['t'.repeat(64), TEXTURE_CODEC_VERSION]);
+  });
+
+  it('changes when the arguments change, with the same tool and codec version', () => {
+    const tool = 't'.repeat(64);
+    const base = canonicalJson(textureCacheKey(job, tool));
+    const other = (j: Parameters<typeof ktxArgs>[0], i: string, o: string) => [...ktxArgs(j, i, o), '--uastc-rdo'];
+    expect(canonicalJson(textureCacheKey(job, tool, other))).not.toBe(base);
+    expect(canonicalJson(textureCacheKey(job, tool))).toBe(base);
   });
 });
 

@@ -5,22 +5,28 @@
  * A bake is the expensive step, so its result (the four texture descriptors) is cached under a key of
  * everything that determines its pixels and their encoding: the recipe fields the world function and
  * the planners read, a hash of the ground sets' decoded content, the region, the texel counts, the
- * gutter, the occluder boxes within reach, the codec settings and `BAKE_VERSION`. A hit counts only
+ * gutter, the occluder boxes within reach, the codec settings, `BAKE_VERSION` and the digest of the code the bake
+ * worker runs (`BAKE_CODE_FILES`), so an edit of the bake or the world function misses. A hit counts only
  * when all four blobs are still in the store; the blobs land before the cache entry that names them.
  * The bake pool is started on the first miss, so a finished cook resumes without starting it.
  */
 import { createHash } from 'node:crypto';
 import { TextureResourceSchema, type HeightfieldResource, type TextureResource } from '@pof-std/contracts';
-import { TEXTURE_CODEC_VERSION, type BlobStore, type CookCache, type KtxTool, type MaterialDraft, type TextureCooker } from '@pof-std/engine-cook';
+import { sourceDigest, TEXTURE_CODEC_VERSION, type BlobStore, type CookCache, type KtxTool, type MaterialDraft, type TextureCooker } from '@pof-std/engine-cook';
 import { encodePhf1, type Grid, type Heightfield } from '@pof-std/engine-world';
-import type { Occluder, TerrainMaps } from './bake.ts';
+import type { BakeJob, Occluder, TerrainMaps } from './bake.ts';
 import { createBakePool, type BakePool } from './bakePool.ts';
 import type { GroundSet } from './groundSets.ts';
 import { lightGutterFor, lightTexelsFor, type Recipe } from './recipe.ts';
 import type { WorldFn } from './worldFn.ts';
 
-/** Bump when the bake's output for the same key changes (bake.ts, the ground-set binding). */
+/** Bump when the bake's output for the same key changes in a way the code digest cannot see. */
 export const BAKE_VERSION = 1;
+/** Every file the bake worker runs (bakeWorkerMain.ts and what it imports); a bake cache key holds their digest. */
+export const BAKE_CODE_FILES: readonly URL[] = ['./bake.ts', './bakeWorkerMain.ts', './groundSets.ts', './occluderIndex.ts', './rng.ts', './worldFn.ts']
+  .map((f) => new URL(f, import.meta.url));
+/** `sourceDigest(BAKE_CODE_FILES)`. */
+export const bakeCodeDigest = (): string => sourceDigest(BAKE_CODE_FILES);
 /** Metres around a region within which a box can shade it: the sun's reach (256), the sky's (24), the caches' margins. */
 const OCCLUDER_REACH = 300;
 export const PHF1_CODEC_VERSION = 1;
@@ -62,6 +68,19 @@ export function regionHeightfield(fn: WorldFn, grid: Grid, minX: number, minZ: n
 export async function putHeightfield(store: BlobStore, h: Heightfield): Promise<HeightfieldResource> {
   const put = await store.put(encodePhf1(h));
   return { kind: 'heightfield', sha256: put.sha256, bytes: put.bytes, codecVersion: PHF1_CODEC_VERSION, codec: 'phf1', samples: h.samples, spacing: h.spacing };
+}
+
+/** A bake's cache key: see the header. `code` defaults to `bakeCodeDigest()`. */
+export function bakeCacheKey(recipe: Recipe, groundKey: string, job: BakeJob, toolSha256: string, code: string = bakeCodeDigest()): unknown {
+  return {
+    stage: 'bake',
+    version: BAKE_VERSION,
+    code,
+    world: { seed: recipe.seed, grid: recipe.grid, heightSpacing: recipe.heightSpacing, town: recipe.town, bridge: recipe.bridge, routes: recipe.routes },
+    ground: groundKey,
+    job,
+    encode: { supercompression: recipe.supercompression, toolSha256, codecVersion: TEXTURE_CODEC_VERSION },
+  };
 }
 
 /** A hash of what the bake reads from the ground sets: names, tiling and every texel. */
@@ -120,14 +139,7 @@ export function createTerrainCooker(o: TerrainCookerOptions): TerrainCooker {
     o.occluders.filter((b) => b.max[0] >= r.minX - OCCLUDER_REACH && b.min[0] <= r.minX + r.size + OCCLUDER_REACH
       && b.max[2] >= r.minZ - OCCLUDER_REACH && b.min[2] <= r.minZ + r.size + OCCLUDER_REACH);
   const job = (r: Region) => ({ minX: r.minX, minZ: r.minZ, size: r.size, texels: r.texels, gutter: recipe.gutter, occluders: near(r), lightTexels: lightTexelsFor(r.texels) });
-  const keyOf = (r: Region) => ({
-    stage: 'bake',
-    version: BAKE_VERSION,
-    world: { seed: recipe.seed, grid: recipe.grid, heightSpacing: recipe.heightSpacing, town: recipe.town, bridge: recipe.bridge, routes: recipe.routes },
-    ground: o.groundKey,
-    job: job(r),
-    encode: { supercompression: recipe.supercompression, toolSha256: o.tool.sha256, codecVersion: TEXTURE_CODEC_VERSION },
-  });
+  const keyOf = (r: Region) => bakeCacheKey(recipe, o.groundKey, job(r), o.tool.sha256);
 
   return {
     async lookup(r) {

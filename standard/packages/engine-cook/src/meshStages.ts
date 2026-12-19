@@ -3,7 +3,14 @@ import { MeshoptEncoder } from 'meshoptimizer/encoder';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import type { GateLog } from './gates.ts';
 import type { SourceMesh, SourcePrimitive } from './glb.ts';
+import { sourceDigest } from './cache.ts';
 import { computeTangents } from './meshTangents.ts';
+
+/** The code that decides a cooked mesh's bytes from its source and recipe; a mesh cache key holds its digest. */
+export const MESH_CODE_FILES: readonly URL[] = ['./meshStages.ts', './meshTangents.ts', './pms1Encode.ts'].map((f) => new URL(f, import.meta.url));
+
+/** `sourceDigest(MESH_CODE_FILES)`. */
+export const meshCodeDigest = (): string => sourceDigest(MESH_CODE_FILES);
 
 export interface MeshRecipe {
   /** e.g. [0, 0.05, 0.25]: the first must be 0, the rest strictly increasing. Each is the simplifier's target error bound. */
