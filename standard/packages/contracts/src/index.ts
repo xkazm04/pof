@@ -17,3 +17,5 @@ export * from './engineGame.ts';
 export * from './save.ts';
 export * from './host.ts';
 export * from './bridge.ts';
+export * from './world.ts';
+export * from './catalog.ts';

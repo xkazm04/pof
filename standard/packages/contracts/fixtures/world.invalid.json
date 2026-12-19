@@ -1,0 +1,86 @@
+{
+  "format": "pof.world/1",
+  "id": "trial-world",
+  "revision": 1,
+  "seed": 20261218,
+  "grid": {
+    "originX": 0,
+    "originZ": 0,
+    "cellSize": 16,
+    "cellsX": 64,
+    "cellsZ": 64,
+    "shardCells": 8,
+    "heightMin": -10,
+    "heightMax": 120
+  },
+  "profile": {
+    "id": "web-v1",
+    "capabilities": [
+      "webgl2-v1",
+      "webgpu-v1"
+    ],
+    "textureCodec": "ktx2-uastc",
+    "meshCodec": "pms1",
+    "heightCodec": "phf1"
+  },
+  "catalog": {
+    "path": "catalog.json",
+    "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "bytes": 5000
+  },
+  "bootstrap": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  ],
+  "spawn": {
+    "x": 512,
+    "y": 2,
+    "z": 512,
+    "yaw": 0
+  },
+  "routes": [
+    {
+      "id": "walk-a",
+      "speed": 6,
+      "points": [
+        [
+          512,
+          512
+        ]
+      ]
+    }
+  ],
+  "teleports": [
+    {
+      "id": "tp-north",
+      "x": 100,
+      "y": 5,
+      "z": 900,
+      "yaw": 1.57
+    }
+  ],
+  "mutationSites": [
+    {
+      "id": "bridge-1",
+      "kind": "bridge",
+      "min": [
+        300,
+        0,
+        300
+      ],
+      "max": [
+        310,
+        6,
+        320
+      ],
+      "firstEntity": 1000,
+      "entityCount": 4
+    }
+  ],
+  "toolchain": {
+    "node": "24.0.0",
+    "ktx": "4.4.2",
+    "meshoptimizer": "1.1.1",
+    "sharp": "0.34.0"
+  }
+}

@@ -14,6 +14,9 @@ import {
   parseSave,
   parseHostMessage,
   parseBridgeAiResponse,
+  parseWorld,
+  parseCatalog,
+  parseCatalogShard,
   type ParseResult,
 } from '@pof-std/contracts';
 import { fixtureNames, loadFixture } from './loadFixture.ts';
@@ -42,6 +45,9 @@ const FAMILIES: Family[] = [
   { name: 'save', parse: parseSave, invalid: { rule: 'slot is auto-N, quick-N or manual-N', path: 'slot' } },
   { name: 'host-message', parse: parseHostMessage, invalid: { rule: "save.get reads only the host store (local never crosses the channel)", path: 'store' } },
   { name: 'bridge-ai', parse: parseBridgeAiResponse, invalid: { rule: 'provider is one of the bridge providers', path: 'provider' } },
+  { name: 'world', parse: parseWorld, invalid: { rule: 'a route has at least two points', path: 'routes.0.points' } },
+  { name: 'catalog', parse: parseCatalog, invalid: { rule: 'shards are unique by (x, z)', path: 'shards.1' } },
+  { name: 'catalog-shard', parse: parseCatalogShard, invalid: { rule: "a placement's materials match its mesh's slots", path: 'cells.0.detail.placements.0.materials' } },
 ];
 
 function issuesOf(r: ParseResult<unknown>): { path: string; message: string }[] {
@@ -49,8 +55,8 @@ function issuesOf(r: ParseResult<unknown>): { path: string; message: string }[] 
 }
 
 describe('fixtures', () => {
-  it('covers fourteen families, each with a valid and an invalid fixture, and nothing unaccounted for', () => {
-    expect(FAMILIES.length).toBe(14);
+  it('covers seventeen families, each with a valid and an invalid fixture, and nothing unaccounted for', () => {
+    expect(FAMILIES.length).toBe(17);
     const expected = new Set(FAMILIES.flatMap((f) => [`${f.name}.valid.json`, `${f.name}.invalid.json`]));
     expected.add('godot-evidence.legacy.json');
     expect(fixtureNames()).toEqual([...expected].sort());

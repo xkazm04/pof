@@ -19,6 +19,9 @@ import {
   parseKnowhowProposal,
   parsePackageManifest,
   parseTranscript,
+  parseWorld,
+  parseCatalog,
+  parseCatalogShard,
   type ParseResult,
 } from '@pof-std/contracts';
 import { loadFixture, mutableFixture } from './loadFixture.ts';
@@ -325,5 +328,174 @@ describe('primitives', () => {
     expect(accepts(HttpsUrl, 'https://example.org/x')).toBe(true);
     expect(accepts(HttpsUrl, 'http://example.org')).toBe(false);
     expect(accepts(HttpsUrl, 'example.org')).toBe(false);
+  });
+});
+
+describe('World and catalog rules', () => {
+  const shard = () => mutableFixture('catalog-shard.valid.json');
+  const catalog = () => mutableFixture('catalog.valid.json');
+  const world = () => mutableFixture('world.valid.json');
+  const detail = (s: Record<string, any>) => s.cells[0].detail;
+
+  it('the valid fixtures parse', () => {
+    expect(pathsOf(parseWorld(world()))).toEqual([]);
+    expect(parseWorld(world()).ok).toBe(true);
+    expect(parseCatalog(catalog()).ok).toBe(true);
+    expect(parseCatalogShard(shard()).ok).toBe(true);
+  });
+
+  it('world: shardCells must divide both cell counts', () => {
+    const w = world();
+    w.grid.shardCells = 5;
+    expect(pathsOf(parseWorld(w))).toContain('grid.shardCells');
+  });
+
+  it('world: heightMax must exceed heightMin', () => {
+    const w = world();
+    w.grid.heightMax = w.grid.heightMin;
+    expect(pathsOf(parseWorld(w))).toContain('grid.heightMax');
+  });
+
+  it('world: duplicate route ids, capabilities and bootstrap blobs are refused', () => {
+    const w = world();
+    w.routes.push(structuredClone(w.routes[0]));
+    w.profile.capabilities = ['webgl2-v1', 'webgl2-v1'];
+    w.bootstrap = [w.bootstrap[0], w.bootstrap[0]];
+    const paths = pathsOf(parseWorld(w));
+    expect(paths).toContain('routes.1.id');
+    expect(paths).toContain('profile.capabilities.1');
+    expect(paths).toContain('bootstrap.1');
+  });
+
+  it('world: a mutation site entity range may not exceed 4294967295', () => {
+    const w = world();
+    w.mutationSites[0].firstEntity = 4294967295;
+    w.mutationSites[0].entityCount = 2;
+    expect(pathsOf(parseWorld(w))).toContain('mutationSites.0.entityCount');
+  });
+
+  it('a bytes of 2 ** 53 is refused', () => {
+    const w = world();
+    w.catalog.bytes = 2 ** 53;
+    expect(pathsOf(parseWorld(w))).toContain('catalog.bytes');
+    const s = shard();
+    s.resources[2].bytes = 2 ** 53;
+    expect(pathsOf(parseCatalogShard(s))).toContain('resources.2.bytes');
+  });
+
+  it('a texture width of 1022 is refused', () => {
+    const s = shard();
+    s.resources[0].width = 1022;
+    expect(pathsOf(parseCatalogShard(s))).toContain('resources.0.width');
+  });
+
+  it('an unknown key anywhere is refused', () => {
+    const w = world();
+    w.grid.extra = 1;
+    expect(parseWorld(w).ok).toBe(false);
+    const s = shard();
+    detail(s).placements[0].extra = 1;
+    expect(pathsOf(parseCatalogShard(s))).toContain('cells.0.detail.placements.0');
+    const c = catalog();
+    c.resources[1].lods[0].extra = 1;
+    expect(parseCatalog(c).ok).toBe(false);
+  });
+
+  it('an index outside its table is refused', () => {
+    const s = shard();
+    detail(s).placements[0].mesh = 9;
+    detail(s).placements[0].materials = [7];
+    s.materials[0].baseColor = 12;
+    s.cells[0].sim.heightfield = 20;
+    const paths = pathsOf(parseCatalogShard(s));
+    expect(paths).toContain('cells.0.detail.placements.0.mesh');
+    expect(paths).toContain('cells.0.detail.placements.0.materials.0');
+    expect(paths).toContain('materials.0.baseColor');
+    expect(paths).toContain('cells.0.sim.heightfield');
+  });
+
+  it('a heightfield resource used as a placement mesh is refused at the placement', () => {
+    const s = shard();
+    detail(s).placements[0].mesh = 2;
+    expect(pathsOf(parseCatalogShard(s))).toContain('cells.0.detail.placements.0.mesh');
+  });
+
+  it('a material texture index must point at a texture', () => {
+    const s = shard();
+    s.materials[0].normal = 1;
+    expect(pathsOf(parseCatalogShard(s))).toContain('materials.0.normal');
+  });
+
+  it('a terrain or sim heightfield must point at a heightfield', () => {
+    const s = shard();
+    detail(s).terrain.heightfield = 1;
+    s.cells[0].sim.heightfield = 0;
+    const paths = pathsOf(parseCatalogShard(s));
+    expect(paths).toContain('cells.0.detail.terrain.heightfield');
+    expect(paths).toContain('cells.0.sim.heightfield');
+  });
+
+  it('a placement materials length must equal its mesh slots length', () => {
+    const s = shard();
+    detail(s).placements[0].materials = [];
+    expect(pathsOf(parseCatalogShard(s))).toContain('cells.0.detail.placements.0.materials');
+  });
+
+  it('a placement lod must be below its mesh lods length', () => {
+    const s = shard();
+    detail(s).placements[0].lod = 2;
+    expect(pathsOf(parseCatalogShard(s))).toEqual(['cells.0.detail.placements.0.lod']);
+  });
+
+  it('texture levels may not run past the resource or overlap', () => {
+    const s = shard();
+    s.resources[0].levels[1].offset = 600;
+    expect(pathsOf(parseCatalogShard(s))).toContain('resources.0.levels.1');
+    const t = shard();
+    t.resources[0].levels[1].bytes = 400;
+    expect(pathsOf(parseCatalogShard(t))).toContain('resources.0.levels.1');
+  });
+
+  it('sha256 values inside one resources table are unique', () => {
+    const s = shard();
+    s.resources[1].sha256 = s.resources[0].sha256;
+    expect(pathsOf(parseCatalogShard(s))).toContain('resources.1.sha256');
+  });
+
+  it('mesh lods must not decrease in error, attributes are unique', () => {
+    const s = shard();
+    s.resources[1].lods[1].errorMetres = -0;
+    s.resources[1].lods[0].errorMetres = 0.5;
+    s.resources[1].attributes = ['uv0', 'uv0'];
+    const paths = pathsOf(parseCatalogShard(s));
+    expect(paths).toContain('resources.1.lods.1.errorMetres');
+    expect(paths).toContain('resources.1.attributes.1');
+  });
+
+  it('catalog: shards are unique by (x, z)', () => {
+    const c = catalog();
+    c.shards[1].x = 0;
+    expect(pathsOf(parseCatalog(c))).toContain('shards.1');
+  });
+
+  it('a layer resources list must contain every resource the layer uses', () => {
+    const s = shard();
+    // mesh missing from the detail layer
+    detail(s).resources = [0, 2];
+    expect(pathsOf(parseCatalogShard(s))).toEqual(['cells.0.detail.placements.0.mesh']);
+    // texture of the terrain material missing
+    const t = shard();
+    detail(t).resources = [1, 2];
+    expect(pathsOf(parseCatalogShard(t))).toEqual([
+      'cells.0.detail.terrain.material',
+      'cells.0.detail.placements.0.materials.0',
+    ]);
+    // heightfield missing from a room's layer, and from the catalog root
+    const u = shard();
+    u.cells[0].rooms[0].detail.resources = [0, 1];
+    expect(pathsOf(parseCatalogShard(u))).toContain('cells.0.rooms.0.detail.terrain.heightfield');
+    const c = catalog();
+    c.root.resources = [0, 1];
+    expect(pathsOf(parseCatalog(c))).toContain('root.terrain.heightfield');
   });
 });

@@ -235,6 +235,17 @@ game frame and its host (hello/welcome, lifecycle, save list/get/put/delete/impo
 with a closed refusal list; `pof.ai/1` rides the same channel). `pof.bridge/1`: Poof Bridge's HTTP
 protocol (status, pair, ai).
 
+**World and catalog.** `pof.world/1`: the manifest of a cooked world: the cell grid (origin,
+`cellSize` metres, cell counts up to 1024, `shardCells` dividing both), the codec profile
+(`ktx2-uastc`, `pms1`, `phf1`), the catalog by path, hash and size, the bootstrap blobs, spawn, routes,
+teleports, mutation sites and the toolchain. `pof.catalog/1` is the catalog root: the shard list
+(unique by `(x, z)`), the whole-world coarse layer and its own resource and material tables.
+`pof.catalog-shard/1` is one self-contained shard: its resource descriptors (texture, mesh,
+heightfield, content-addressed by sha256), materials, a coarse layer and the cells (sim data plus
+coarse, detail and room layers). A layer's `resources` list must name every resource it draws; a
+placement names a mesh, a `lod` below the mesh's LOD count and one material per mesh slot; indices
+must be in range and of the right kind. Sizes are safe integers.
+
 **Certification.** `pof.challenge/1` binds a package hash to a fresh 32-byte nonce (base64url),
 a suite and an expiry; `issuer: 'local'` is self-issued. `pof.transcript/1` is the runner's answer:
 every check with its tier (`security`, `playability`, `originality`, `analysis`) and status, a

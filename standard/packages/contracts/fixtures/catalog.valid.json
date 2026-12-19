@@ -1,0 +1,147 @@
+{
+  "format": "pof.catalog/1",
+  "world": "trial-world",
+  "revision": 1,
+  "shards": [
+    {
+      "x": 0,
+      "z": 0,
+      "path": "shards/0-0.json",
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "bytes": 3000
+    },
+    {
+      "x": 1,
+      "z": 0,
+      "path": "shards/1-0.json",
+      "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "bytes": 3100
+    }
+  ],
+  "root": {
+    "resources": [
+      0,
+      1,
+      2
+    ],
+    "terrain": {
+      "heightfield": 2,
+      "stride": 2,
+      "material": 0,
+      "entity": 1
+    },
+    "placements": [
+      {
+        "entity": 2,
+        "mesh": 1,
+        "lod": 0,
+        "materials": [
+          0
+        ],
+        "t": [
+          4,
+          0,
+          4
+        ],
+        "r": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "s": 1
+      }
+    ]
+  },
+  "resources": [
+    {
+      "kind": "texture",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bytes": 1000,
+      "codec": "ktx2-uastc",
+      "codecVersion": 1,
+      "width": 256,
+      "height": 256,
+      "supercompression": "zstd",
+      "channels": "rgba",
+      "transfer": "srgb",
+      "role": "baseColor",
+      "gutter": 4,
+      "levels": [
+        {
+          "offset": 0,
+          "bytes": 700,
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "offset": 700,
+          "bytes": 300,
+          "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+        }
+      ]
+    },
+    {
+      "kind": "mesh",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "bytes": 4096,
+      "codec": "pms1",
+      "codecVersion": 1,
+      "vertexCount": 120,
+      "vertexStride": 16,
+      "attributes": [
+        "normal",
+        "uv0"
+      ],
+      "indexWidth": 16,
+      "slots": [
+        "wall"
+      ],
+      "lods": [
+        {
+          "indexCount": 300,
+          "errorMetres": 0
+        },
+        {
+          "indexCount": 90,
+          "errorMetres": 0.05
+        }
+      ],
+      "min": [
+        -1,
+        0,
+        -1
+      ],
+      "max": [
+        1,
+        3,
+        1
+      ]
+    },
+    {
+      "kind": "heightfield",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "bytes": 8450,
+      "codec": "phf1",
+      "codecVersion": 1,
+      "samples": 65,
+      "spacing": 1
+    }
+  ],
+  "materials": [
+    {
+      "baseColor": 0,
+      "normalSpace": "none",
+      "vertexColor": "none",
+      "alpha": "opaque",
+      "wrap": "repeat",
+      "uvScale": [
+        1,
+        1
+      ],
+      "uvOffset": [
+        0,
+        0
+      ]
+    }
+  ]
+}
