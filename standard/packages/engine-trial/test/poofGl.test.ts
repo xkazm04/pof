@@ -18,9 +18,9 @@ describe('engine-exec-poof on WebGL2 (headless Chromium, SwiftShader)', () => {
       instances: 103, triangles: 206, skippedInstances: 0, appliedRevision: 2, appliedResourceSeq: 1,
     });
     expect(r.cells[0].stats!.drawCalls).toBe(3); // one per (mesh, material) group: materials 2, 3 and 4 after the destroy step
-    // The probe quad (48 + 24 bytes), 128 instances of 72 bytes, the world at the default capacity, the 256x256 capture targets.
+    // The probe quad as it arrived (4 pms1 vertices of 24 bytes, 6 u16 indices), no texture, 128 instances of 72 bytes, the world at the default capacity, the 256x256 capture targets.
     expect(r.cells[0].stats!.resourceBytes).toMatchObject({
-      meshGpu: 72, meshCpu: 0, instanceGpu: 128 * 72, instanceCpu: 128 * 72, worldCpu: 16384 * 88, captureTargetsGpu: 256 * 256 * 16,
+      meshGpu: 96 + 12, meshCpu: 0, textureGpu: 0, textureCpu: 0, instanceGpu: 128 * 72, instanceCpu: 128 * 72, worldCpu: 16384 * 88, captureTargetsGpu: 256 * 256 * 16,
       presentTargetsGpu: 256 * 256 * 4, // the canvas's own depth buffer, at the viewport size
     });
     expectAllChecks(r.cells[0]);

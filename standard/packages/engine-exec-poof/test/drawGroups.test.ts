@@ -1,15 +1,18 @@
-/** Poof's per-instance packing of a draw plan, and the backends' matrix multiply. */
+/** Poof's per-instance packing of a draw plan, its draw ranges by LOD and part, and its material flags. */
 import { describe, expect, it } from 'vitest';
-import { buildProbeScene, createRenderWorld, identity, planDraw, translateScale } from '@pof-std/engine-render3d';
-import type { Rgba } from '@pof-std/engine-render3d';
-import { INSTANCE_BYTES, mul, packInstances } from '../src/drawGroups.ts';
+import { buildProbeScene, createRenderWorld, emptyBatch, flatMaterial, identity, ortho, planDraw, translateScale } from '@pof-std/engine-render3d';
+import type { FrameRequest, MaterialCommand } from '@pof-std/engine-render3d';
+import {
+  FLAG, INSTANCE_BYTES, drawRange, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, viewportError, type PoofMaterial,
+} from '../src/drawGroups.ts';
 
-const COLORS = new Map<number, Rgba>([[1, [255, 0, 0, 255]], [2, [0, 255, 0, 255]], [3, [0, 0, 255, 255]], [4, [255, 255, 255, 255]]]);
-const meshOf = (id: number) => (id === 1 ? { mesh: 'quad', lods: 1, parts: 1 } : undefined);
-const colorOf = (id: number) => {
-  const c = COLORS.get(id);
-  return c && { material: c, ready: true };
-};
+const COLORS = new Map<number, PoofMaterial>([1, 2, 3, 4].map((id) => {
+  const c: [number, number, number, number][] = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [255, 255, 255, 255]];
+  return [id, poofMaterial(flatMaterial(id, c[id - 1]))];
+}));
+const quad = { lods: [{ parts: Uint32Array.of(0, 6) }] };
+const meshOf = (id: number) => meshEntry(id === 1 ? quad : undefined);
+const colorOf = (id: number) => materialEntry(COLORS.get(id), new Map());
 
 function probeWorld() {
   const s = buildProbeScene();
@@ -19,7 +22,7 @@ function probeWorld() {
 }
 
 describe('drawGroups', () => {
-  it('packs each instance as model matrix, entity id and colour at its group offset', () => {
+  it('packs each instance as model matrix, entity id and base colour at its group offset', () => {
     const { s, world } = probeWorld();
     const v = world.view();
     const p = planDraw(v, s.frame, meshOf, colorOf);
@@ -32,12 +35,65 @@ describe('drawGroups', () => {
     expect(Array.from(new Uint8Array(staging, o + 68, 4))).toEqual([255, 255, 255, 255]);
   });
 
-  it('mul multiplies column-major 4x4 matrices', () => {
-    const out = new Float32Array(16);
-    const m = translateScale(1, 2, 3, 4);
-    mul(out, identity(), m);
-    expect(Array.from(out)).toEqual(Array.from(m));
-    mul(out, translateScale(1, 0, 0, 1), translateScale(0, 2, 0, 3)); // translate after scale-translate
-    expect([out[0], out[12], out[13]]).toEqual([3, 1, 2]);
+  it('draws each row\'s part at the frame\'s LOD (past the last draws the last), skips a part the mesh lacks, groups by mesh, LOD, part and material', () => {
+    // Two LODs of two parts: LOD 0 parts at 0 (6 indices) and 6 (12), LOD 1 parts at 0 (3) and 3 (3).
+    const mesh = { lods: [{ parts: Uint32Array.of(0, 6, 6, 12) }, { parts: Uint32Array.of(0, 3, 3, 3) }] };
+    const world = createRenderWorld(16);
+    const b = emptyBatch(1);
+    const rows = [
+      { part: 0, material: 1 }, { part: 1, material: 1 }, { part: 0, material: 1 }, { part: 1, material: 2 }, { part: 2, material: 1 }, { part: 1, material: 1 },
+    ];
+    b.create = {
+      handles: Uint32Array.from(rows, (_, i) => i + 1),
+      entityIds: Uint32Array.from(rows, (_, i) => 41 + i),
+      meshes: Uint32Array.from(rows, () => 1),
+      materials: Uint32Array.from(rows, (r) => r.material),
+      parts: Uint32Array.from(rows, (r) => r.part),
+      boundsRadii: Float32Array.from(rows, () => 1),
+      transforms: Float32Array.from(rows.flatMap(() => [...identity()])),
+    };
+    expect(world.apply(b).ok).toBe(true);
+    const f: FrameRequest = {
+      frame: 1, tick: 1, alpha: 0, view: identity(), projection: ortho(-1, 1, -1, 1, 0, 1), viewport: { width: 8, height: 8 }, resetHistory: true,
+      draw: { handles: Uint32Array.of(1, 2, 3, 4, 5, 6), lods: Uint8Array.of(0, 0, 1, 5, 0, 1) },
+    };
+    const plan = planDraw(world.view(), f, () => meshEntry(mesh), colorOf);
+    expect([plan.instances, plan.skipped]).toEqual([5, 1]);
+    const calls = plan.groups.map((g) => ({ lod: g.lod, part: g.part, material: g.materialId, rows: g.rows.length, first: g.first, ...drawRange(g.mesh, g.lod, g.part) }));
+    expect(calls).toEqual([
+      { lod: 0, part: 0, material: 1, rows: 1, first: 0, from: 0, count: 6 },
+      { lod: 0, part: 1, material: 1, rows: 1, first: 1, from: 6, count: 12 },
+      { lod: 1, part: 0, material: 1, rows: 1, first: 2, from: 0, count: 3 },
+      { lod: 1, part: 1, material: 2, rows: 1, first: 3, from: 3, count: 3 },
+      { lod: 1, part: 1, material: 1, rows: 1, first: 4, from: 3, count: 3 },
+    ]);
+    expect(meshEntry(undefined)).toBeUndefined();
+  });
+
+  it('a material naming a texture is ready only when the texture is held', () => {
+    const named = poofMaterial({ ...flatMaterial(5, [1, 2, 3, 255]), textures: [9, 0, 0, 0, 0] });
+    expect(materialEntry(named, new Map())).toEqual({ material: named, ready: false });
+    expect(materialEntry(named, new Map([[9, {}]]))).toEqual({ material: named, ready: true });
+    expect(materialEntry(undefined, new Map())).toBeUndefined();
+  });
+
+  it('keeps the material\'s colour, textures, uv transform, wrap and tint, and flags tint, the roles it fills and which are sRGB', () => {
+    const c: MaterialCommand = {
+      op: 'createMaterial', id: 3, baseColor: [10, 20, 30, 255], textures: [4, 0, 6, 7, 0], uv: [2, 3, 0.5, 0.25], wrap: 'clamp', vertexColor: 'tint', normalSpace: 'none',
+    };
+    const m = poofMaterial(c);
+    expect(m).toEqual({ color: [10, 20, 30, 255], textures: [4, 0, 6, 7, 0], uv: [2, 3, 0.5, 0.25], wrap: 'clamp', tint: true });
+    const srgb = new Map([[4, true], [6, false], [7, true]]);
+    expect(materialFlags(m, (id) => srgb.get(id))).toBe(FLAG.tint | FLAG.present(0) | FLAG.present(2) | FLAG.present(3) | FLAG.srgb(0) | FLAG.srgb(3));
+    expect(materialFlags(poofMaterial(flatMaterial(1, [1, 1, 1, 255])), () => true)).toBe(0);
+    expect([FLAG.tint, FLAG.present(0), FLAG.present(4), FLAG.srgb(0), FLAG.srgb(4)]).toEqual([1, 2, 32, 64, 1024]);
+  });
+
+  it('refuses a viewport side of 0 or above the device limit, naming the viewport', () => {
+    const at = (width: number, height: number) => viewportError({ width, height }, 4096);
+    expect(at(1, 1)).toBeUndefined();
+    expect(at(4096, 4096)).toBeUndefined();
+    expect(at(0, 64)).toMatch(/viewport 0x64 is outside 1\.\.4096/);
+    expect(at(64, 4097)).toMatch(/viewport/);
   });
 });

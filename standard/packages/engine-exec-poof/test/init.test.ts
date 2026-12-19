@@ -1,25 +1,31 @@
 /**
- * The init paths that need no GPU: node has no DOM, no canvas and no WebGL2, so every one of these must answer
- * `api-unavailable` with a detail naming what is missing (an exception is `init-failed`), and none may throw. The drawing itself is proven in a
- * real browser by `engine-trial/test/poofGl.test.ts`.
+ * The backends' paths that need no GPU, on fake WebGL2 contexts and fake WebGPU devices: init answers, loss handling,
+ * texture uploads level by level, the byte accounting, the viewport rule, init cleanup and error scopes. Node has no
+ * DOM, no canvas and no GPU, so an absent API answers `api-unavailable` with a detail naming what is missing (an
+ * exception is `init-failed`), and none may throw. The drawing itself is proven in a real browser by
+ * `engine-trial/test/poofGl.test.ts`, `poofGpu.test.ts` and `poofWorld.test.ts`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BUSY_DETAIL, NOT_INITIALISED, buildProbeScene, flatMaterial, levelBytes, probeDestroyStep } from '@pof-std/engine-render3d';
+import {
+  BUSY_DETAIL, NOT_INITIALISED, buildProbeScene, flatMaterial, levelBytes, probeDestroyStep,
+} from '@pof-std/engine-render3d';
+import type { ResourceCommand, TextureCommand, TextureTarget } from '@pof-std/engine-render3d';
 import { createPoofExecutor } from '../src/index.ts';
 
 type FakeCanvas = HTMLCanvasElement;
+type Method = (...a: never[]) => unknown;
 
 /**
  * A minimal fake WebGL2 context: UPPER_CASE names are distinct constants, every call succeeds, readPixels writes
  * nothing (as on a lost context). It only needs to carry init through to a held context; `own` overrides methods.
  */
-function fakeGl(own: Record<string, (...a: never[]) => unknown> = {}): object {
+function fakeGl(own: Record<string, Method> = {}): Record<string, unknown> {
   const constants = new Map<string, number>();
   const constant = (name: string): number => {
     if (!constants.has(name)) constants.set(name, 0x1000 + constants.size);
     return constants.get(name)!;
   };
-  const methods: Record<string, (...a: never[]) => unknown> = {
+  const methods: Record<string, Method> = {
     isContextLost: () => false,
     checkFramebufferStatus: () => constant('FRAMEBUFFER_COMPLETE'),
     getParameter: () => 8,
@@ -36,9 +42,62 @@ function fakeGl(own: Record<string, (...a: never[]) => unknown> = {}): object {
       if (/^[A-Z0-9_]+$/.test(name)) return constant(name);
       return methods[name] ?? (() => ({}));
     },
-  });
+  }) as Record<string, unknown>;
 }
 const canvasWith = (getContext: () => unknown): FakeCanvas => ({ width: 256, height: 256, getContext }) as unknown as FakeCanvas;
+
+/**
+ * A fake WebGL2 context that records what it is asked: every GL object it creates and deletes, the calls named in
+ * `RECORDED`, the extensions it was asked for, and `loseContext`. `extensions` are the ones it has; link number
+ * `failLinkAt` fails.
+ */
+const RECORDED = ['texStorage2D', 'compressedTexSubImage2D', 'texSubImage2D', 'texParameteri', 'drawElementsInstanced', 'bindSampler', 'samplerParameteri'];
+function recordingGl(o: { extensions?: string[]; failLinkAt?: number; maxTextureSize?: number } = {}) {
+  const calls: { name: string; args: unknown[] }[] = [];
+  const created: object[] = [];
+  const deleted: object[] = [];
+  let links = 0;
+  let lost = 0;
+  const own: Record<string, Method> = {};
+  for (const kind of ['Program', 'Shader', 'Buffer', 'Texture', 'Sampler', 'VertexArray', 'Framebuffer']) {
+    own[`create${kind}`] = () => {
+      const x = { kind, n: created.length };
+      created.push(x);
+      return x;
+    };
+    own[`delete${kind}`] = ((x: object) => {
+      deleted.push(x);
+    }) as Method;
+  }
+  own.getExtension = ((name: string) => {
+    if (name === 'WEBGL_lose_context') return { loseContext: () => lost++ };
+    return o.extensions?.includes(name) ? {} : null;
+  }) as Method;
+  own.getProgramParameter = () => ++links !== o.failLinkAt;
+  own.getShaderParameter = () => true;
+  own.getParameter = () => o.maxTextureSize ?? 4096;
+  for (const name of RECORDED) {
+    own[name] = ((...args: unknown[]) => {
+      calls.push({ name, args });
+    }) as Method;
+  }
+  const gl = fakeGl(own);
+  return { gl, calls, created, deleted, lost: () => lost, c: (name: string) => gl[name] as number };
+}
+
+/** Level byte arrays of `target` at `width` x `height`, `levels` of them, each filled with its level number. */
+function levelsOf(target: TextureTarget, width: number, height: number, levels: number): Uint8Array[] {
+  return Array.from({ length: levels }, (_, l) => new Uint8Array(levelBytes(target, width, height, l)).fill(l));
+}
+function texture(id: number, target: TextureTarget, width: number, height: number, levels: number, srgb = false): TextureCommand {
+  return { op: 'createTexture', id, target, srgb, width, height, levels: levelsOf(target, width, height, levels) };
+}
+/** A terrain mesh: three vertices of 20 bytes, two LODs of u32 indices (3 each). */
+const TERRAIN: ResourceCommand = {
+  op: 'createMesh', id: 1, layout: 'terrain', vertices: new Uint8Array(60),
+  decode: { positionOffset: [0, 0, 0], positionScale: [1, 1, 1], uvOffset: [0, 0], uvScale: [1, 1] },
+  lods: [{ indices: Uint32Array.of(0, 1, 2), parts: Uint32Array.of(0, 3) }, { indices: Uint32Array.of(0, 2, 1), parts: Uint32Array.of(0, 3) }],
+};
 
 describe('engine-exec-poof init without a GPU', () => {
   it('answers api-unavailable without a canvas and never throws', async () => {
@@ -70,7 +129,7 @@ describe('engine-exec-poof init without a GPU', () => {
 
   it('after a context loss: isLost, capture rejects, applyResources fails, render draws nothing, the world and stats still answer', async () => {
     let lost = false;
-    const fake = fakeGl({ isContextLost: () => lost });
+    const fake = fakeGl({ isContextLost: () => lost, getParameter: () => 4096 });
     const ex = createPoofExecutor();
     const s = buildProbeScene();
     const canvas = canvasWith(() => fake);
@@ -93,23 +152,27 @@ describe('engine-exec-poof init without a GPU', () => {
     ex.destroy();
   });
 
-  it('at boundary version 2: reports rgba8 and MAX_TEXTURE_SIZE, refuses textures, answers busy, and forceLoss loses the context', async () => {
+  it('at boundary version 2: reports rgba8 alone without extensions, takes rgba8 textures, refuses a target it lacks, answers busy, and forceLoss loses the context', async () => {
     let loseCalls = 0;
     const fake = fakeGl({ getExtension: (name) => (name === 'WEBGL_lose_context' ? { loseContext: () => loseCalls++ } : null), getParameter: () => 4096 });
     const ex = createPoofExecutor();
     const r = await ex.init({ api: 'webgl2', width: 256, height: 256, canvas: canvasWith(() => fake) });
     expect(r).toMatchObject({ ok: true, info: { textureTargets: ['rgba8'], maxTextureSize: 4096 } });
-    expect(r.ok && r.info.features).toContain('boundary-v1-drawing');
+    expect(r.ok && r.info.features).not.toContain('boundary-v1-drawing');
     const s = buildProbeScene();
     const first = ex.applyResources(s.resources);
     expect(await ex.applyResources({ seq: 2, commands: [] })).toEqual({ ok: false, reason: 'busy', detail: BUSY_DETAIL });
     expect(await first).toEqual({ ok: true, seq: 1 });
-    const texture = { op: 'createTexture' as const, id: 1, target: 'rgba8' as const, srgb: false, width: 2, height: 2, levels: [new Uint8Array(levelBytes('rgba8', 2, 2, 0))] };
-    expect(await ex.applyResources({ seq: 2, commands: [texture] })).toEqual({ ok: false, reason: 'failed', detail: 'textures are not supported yet' });
-    // A material naming a texture is held but never ready: its rows skip.
+    const bc7 = await ex.applyResources({ seq: 2, commands: [texture(1, 'bc7', 8, 8, 1)] });
+    expect(bc7).toMatchObject({ ok: false, reason: 'failed', detail: expect.stringMatching(/bc7 is not one of this device's texture targets/) });
+    expect(await ex.applyResources({ seq: 2, commands: [texture(1, 'rgba8', 2, 2, 1)] })).toEqual({ ok: true, seq: 2 });
+    // A material naming a held texture is ready; once the texture is released its rows skip.
     const named = { ...flatMaterial(4, [255, 255, 255, 255]), textures: [1, 0, 0, 0, 0] as [number, number, number, number, number] };
-    expect(await ex.applyResources({ seq: 2, commands: [named] })).toEqual({ ok: true, seq: 2 });
+    expect(await ex.applyResources({ seq: 3, commands: [named] })).toEqual({ ok: true, seq: 3 });
     ex.applyWorld(s.world);
+    ex.render(s.frame);
+    expect(ex.stats()).toMatchObject({ instances: 104, skippedInstances: 0, ignoredHandles: 0 });
+    expect(await ex.applyResources({ seq: 4, commands: [{ op: 'release', kind: 'texture', id: 1 }] })).toEqual({ ok: true, seq: 4 });
     ex.render(s.frame);
     expect(ex.stats()).toMatchObject({ instances: 103, skippedInstances: 1, ignoredHandles: 0 });
     expect(ex.isLost()).toBe(false);
@@ -140,11 +203,130 @@ describe('engine-exec-poof init without a GPU', () => {
   });
 });
 
+describe('engine-exec-poof WebGL2 resources on a recording context', () => {
+  it('reports each compressed target whose extension is present', async () => {
+    const all = recordingGl({ extensions: ['EXT_texture_compression_bptc', 'WEBGL_compressed_texture_astc', 'WEBGL_compressed_texture_etc'] });
+    const r = await createPoofExecutor().init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => all.gl) });
+    expect(r).toMatchObject({ ok: true, info: { textureTargets: ['bc7', 'astc4x4', 'etc2', 'rgba8'] } });
+    const etc = recordingGl({ extensions: ['WEBGL_compressed_texture_etc'] });
+    const r2 = await createPoofExecutor().init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => etc.gl) });
+    expect(r2).toMatchObject({ ok: true, info: { textureTargets: ['etc2', 'rgba8'] } });
+  });
+
+  it('uploads every level with its own size into exactly that many levels, in the sRGB format when srgb, with TEXTURE_MAX_LEVEL the last level', async () => {
+    const f = recordingGl({ extensions: ['EXT_texture_compression_bptc'] });
+    const ex = createPoofExecutor();
+    expect(await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) })).toMatchObject({ ok: true });
+    f.calls.length = 0;
+    expect(await ex.applyResources({ seq: 1, commands: [texture(1, 'bc7', 8, 8, 4, true), texture(2, 'rgba8', 4, 2, 3)] })).toEqual({ ok: true, seq: 1 });
+    const T2D = f.c('TEXTURE_2D');
+    const named = (n: string) => f.calls.filter((x) => x.name === n).map((x) => x.args.map((a) => (a instanceof Uint8Array ? `${a.length} bytes of ${a[0]}` : a)));
+    expect(named('texStorage2D')).toEqual([[T2D, 4, 0x8e8d, 8, 8], [T2D, 3, 0x8058, 4, 2]]);
+    expect(named('compressedTexSubImage2D')).toEqual([
+      [T2D, 0, 0, 0, 8, 8, 0x8e8d, '64 bytes of 0'],
+      [T2D, 1, 0, 0, 4, 4, 0x8e8d, '16 bytes of 1'],
+      [T2D, 2, 0, 0, 2, 2, 0x8e8d, '16 bytes of 2'],
+      [T2D, 3, 0, 0, 1, 1, 0x8e8d, '16 bytes of 3'],
+    ]);
+    const [RGBA, UB] = [f.c('RGBA'), f.c('UNSIGNED_BYTE')];
+    expect(named('texSubImage2D')).toEqual([
+      [T2D, 0, 0, 0, 4, 2, RGBA, UB, '32 bytes of 0'],
+      [T2D, 1, 0, 0, 2, 1, RGBA, UB, '8 bytes of 1'],
+      [T2D, 2, 0, 0, 1, 1, RGBA, UB, '4 bytes of 2'],
+    ]);
+    const maxLevel = named('texParameteri').filter((a) => a[1] === f.c('TEXTURE_MAX_LEVEL')).map((a) => a[2]);
+    expect(maxLevel).toEqual([3, 2]);
+    expect(ex.stats().resourceBytes).toMatchObject({ textureGpu: 64 + 16 * 3 + 32 + 8 + 4, meshGpu: 0 });
+    ex.destroy();
+  });
+
+  it('counts meshGpu as vertex plus every LOD\'s index bytes and textureGpu as the level bytes held, after create, replace and release', async () => {
+    const f = recordingGl();
+    const ex = createPoofExecutor();
+    expect(await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    expect(await ex.applyResources({ seq: 1, commands: [...s.resources.commands, texture(1, 'rgba8', 8, 8, 4)] })).toEqual({ ok: true, seq: 1 });
+    // The probe quad: 4 vertices of 24 bytes, 6 u16 indices.
+    expect(ex.stats().resourceBytes).toMatchObject({ meshGpu: 96 + 12, textureGpu: 256 + 64 + 16 + 4 });
+    const before = f.deleted.length;
+    expect(await ex.applyResources({ seq: 2, commands: [TERRAIN, texture(1, 'rgba8', 4, 4, 1)] })).toEqual({ ok: true, seq: 2 });
+    expect(ex.stats().resourceBytes).toMatchObject({ meshGpu: 60 + 12 + 12, textureGpu: 64 });
+    expect(f.deleted.length).toBeGreaterThan(before); // the replaced mesh and texture were deleted at commit
+    // A refused batch changes nothing.
+    expect(await ex.applyResources({ seq: 3, commands: [texture(2, 'rgba8', 4, 4, 1), { op: 'release', kind: 'mesh', id: 9 }] })).toMatchObject({ ok: false, reason: 'unknown-id' });
+    expect(ex.stats().resourceBytes).toMatchObject({ meshGpu: 84, textureGpu: 64 });
+    expect(await ex.applyResources({ seq: 3, commands: [{ op: 'release', kind: 'texture', id: 1 }, { op: 'release', kind: 'mesh', id: 1 }] })).toEqual({ ok: true, seq: 3 });
+    expect(ex.stats().resourceBytes).toMatchObject({ meshGpu: 0, textureGpu: 0 });
+    ex.destroy();
+  });
+
+  it('draws a row\'s part at its LOD with the index width it arrived with, and culls back faces', async () => {
+    const f = recordingGl();
+    const ex = createPoofExecutor();
+    expect(await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    await ex.applyResources(s.resources);
+    ex.applyWorld(s.world);
+    f.calls.length = 0;
+    ex.render(s.frame);
+    const draws = f.calls.filter((x) => x.name === 'drawElementsInstanced').map((x) => x.args);
+    // Materials 1, 2, 4, 3 in first-seen order; 6 u16 indices from offset 0 each.
+    expect(draws).toEqual([1, 101, 1, 1].map((n) => [f.c('TRIANGLES'), 6, f.c('UNSIGNED_SHORT'), 0, n]));
+    await ex.applyResources({ seq: 2, commands: [TERRAIN] });
+    f.calls.length = 0;
+    ex.render({ ...s.frame, draw: { handles: s.frame.draw!.handles, lods: new Uint8Array(s.frame.draw!.handles.length).fill(7) } });
+    const terrain = f.calls.filter((x) => x.name === 'drawElementsInstanced').map((x) => x.args);
+    expect(terrain[0]).toEqual([f.c('TRIANGLES'), 3, f.c('UNSIGNED_INT'), 0, 1]);
+    ex.destroy();
+  });
+
+  it('refuses a viewport side of 0 or above MAX_TEXTURE_SIZE: render answers drawn: false naming it, capture rejects, nothing is resized', async () => {
+    const f = recordingGl({ maxTextureSize: 512 });
+    const ex = createPoofExecutor();
+    const canvas = canvasWith(() => f.gl);
+    expect(await ex.init({ api: 'webgl2', width: 64, height: 64, canvas })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    for (const viewport of [{ width: 0, height: 64 }, { width: 64, height: 513 }]) {
+      expect(ex.render({ ...s.frame, frame: 7, viewport })).toEqual({ drawn: false });
+      expect(ex.stats().lastRenderError).toEqual({ frame: 7, message: expect.stringMatching(/viewport/) });
+      await expect(ex.capture({ ...s.frame, viewport })).rejects.toThrow(/viewport/);
+      expect([canvas.width, canvas.height]).toEqual([256, 256]);
+    }
+    expect(ex.render({ ...s.frame, frame: 8, viewport: { width: 512, height: 512 } })).toEqual({ drawn: true });
+    expect(ex.stats().lastRenderError).toBeUndefined();
+    ex.destroy();
+  });
+
+  it('an init that fails part-way deletes every GL object it created and releases the context before answering', async () => {
+    const f = recordingGl({ failLinkAt: 3 });
+    const r = await createPoofExecutor().init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) });
+    expect(r).toMatchObject({ ok: false, reason: 'init-failed', detail: expect.stringMatching(/link/) });
+    expect(f.created.length).toBeGreaterThan(0);
+    expect(f.created.filter((x) => !f.deleted.includes(x))).toEqual([]);
+    expect(f.lost()).toBe(1);
+  });
+
+  it('destroy deletes every GL object and releases the context, so a page can make many executors in a row', async () => {
+    const f = recordingGl();
+    const ex = createPoofExecutor();
+    expect(await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    await ex.applyResources({ seq: 1, commands: [...s.resources.commands, texture(1, 'rgba8', 4, 4, 3)] });
+    ex.applyWorld(s.world);
+    await ex.capture(s.frame);
+    ex.destroy();
+    expect(f.created.filter((x) => !f.deleted.includes(x))).toEqual([]);
+    expect(f.lost()).toBe(1);
+    ex.destroy(); // safe twice
+    expect(f.lost()).toBe(1);
+  });
+});
+
 /**
  * WebGPU without a GPU: `navigator.gpu` is stubbed per test and restored afterwards. The fake device is an object
  * whose every method succeeds and returns another such object, never thenable, with `lost` under the test's
- * control. It cannot draw, so these tests prove the paths around drawing: init answers, loss handling and the
- * counting in `stats()`. The drawing itself is proven on a real GPU by `engine-trial/test/poofGpu.test.ts`.
+ * control. It cannot draw, so these tests prove the paths around drawing: init answers, loss handling, uploads, error
+ * scopes and the counting in `stats()`.
  */
 type Anything = Record<string, unknown>;
 function anything(own: Anything = {}): Anything {
@@ -163,20 +345,34 @@ interface FakeGpu {
   calls: { pipelinesAsync: number; pipelinesSync: number };
   /** How many times the device was destroyed. */
   destroyed(): number;
+  /** Error scopes pushed and popped so far. */
+  scopes: { pushed: number; popped: number };
+  textures: { descriptor: GPUTextureDescriptor; destroyed: boolean }[];
+  writes: { mipLevel: number; bytes: number; layout: GPUTexelCopyBufferLayout; size: number[] }[];
 }
 
-function fakeDevice(o: { pipeline?: Promise<unknown>; mapAsync?: () => Promise<void> } = {}): FakeGpu {
+function fakeDevice(o: {
+  pipeline?: Promise<unknown>; mapAsync?: () => Promise<void>; features?: string[]; pop?: (n: number) => Promise<GPUError | null>;
+} = {}): FakeGpu {
   let lose!: (info: { reason: string; message: string }) => void;
   const lost = new Promise<{ reason: string; message: string }>((r) => (lose = r));
   const calls = { pipelinesAsync: 0, pipelinesSync: 0 };
+  const scopes = { pushed: 0, popped: 0 };
+  const textures: FakeGpu['textures'] = [];
+  const writes: FakeGpu['writes'] = [];
   let destroyed = 0;
   const device = anything({
     lost,
+    features: new Set(o.features ?? []),
     limits: { maxTextureDimension2D: 8192 },
     destroy: () => {
       destroyed++;
     },
-    queue: anything(),
+    queue: anything({
+      writeTexture: (dst: { mipLevel: number }, data: Uint8Array, layout: GPUTexelCopyBufferLayout, size: number[]) => {
+        writes.push({ mipLevel: dst.mipLevel, bytes: data.byteLength, layout, size: [...size] });
+      },
+    }),
     createRenderPipelineAsync: () => {
       calls.pipelinesAsync++;
       return o.pipeline ?? Promise.resolve(anything());
@@ -185,17 +381,28 @@ function fakeDevice(o: { pipeline?: Promise<unknown>; mapAsync?: () => Promise<v
       calls.pipelinesSync++;
       return anything();
     },
+    createTexture: (descriptor: GPUTextureDescriptor) => {
+      const t = { descriptor, destroyed: false };
+      textures.push(t);
+      return anything({ destroy: () => (t.destroyed = true) });
+    },
     createBuffer: (d: { size: number }) =>
       anything({ size: d.size, mapAsync: o.mapAsync ?? (async () => {}), getMappedRange: () => new ArrayBuffer(d.size) }),
-    popErrorScope: async () => null,
+    pushErrorScope: () => {
+      scopes.pushed++;
+    },
+    popErrorScope: () => {
+      scopes.popped++;
+      return o.pop ? o.pop(scopes.popped) : Promise.resolve(null);
+    },
   });
-  return { device, calls, lose: (message) => lose({ reason: 'unknown', message }), destroyed: () => destroyed };
+  return { device, calls, lose: (message) => lose({ reason: 'unknown', message }), destroyed: () => destroyed, scopes, textures, writes };
 }
 
 const gpuWith = (requestAdapter: () => Promise<unknown>) => ({ gpu: { requestAdapter } });
-const adapterFor = (device: Anything | (() => Promise<Anything>)) => ({
+const adapterFor = (device: Anything | ((d?: GPUDeviceDescriptor) => Promise<Anything>), features: string[] = []) => ({
   info: { vendor: 'fake', architecture: 'test', device: '', description: 'Fake GPU' },
-  features: new Set<string>(),
+  features: new Set<string>(features),
   requestDevice: typeof device === 'function' ? device : async () => device,
 });
 /** A canvas whose webgpu context accepts everything (an `anything()` object). */
@@ -245,20 +452,35 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     const r = await pending;
     expect(r).toMatchObject({ ok: false, reason: 'init-failed' });
     expect(!r.ok && r.detail).toMatch(/driver reset during init/);
+    expect(fake.scopes.pushed).toBe(fake.scopes.popped);
   });
 
-  it('reports the adapter, creates its two pipelines (capture, present) asynchronously at init, and none per frame', async () => {
+  it('requests each compressed feature the adapter offers and reports a target only when the device has it', async () => {
+    const fake = fakeDevice({ features: ['texture-compression-bc'] });
+    let asked: GPUDeviceDescriptor | undefined;
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(async (d?: GPUDeviceDescriptor) => {
+      asked = d;
+      return fake.device;
+    }, ['texture-compression-bc', 'texture-compression-astc', 'shader-f16'])));
+    const r = await createPoofExecutor().init(WEBGPU);
+    expect(asked?.requiredFeatures).toEqual(['texture-compression-bc', 'texture-compression-astc']);
+    // The device granted bc only.
+    expect(r).toMatchObject({ ok: true, info: { textureTargets: ['bc7', 'rgba8'] } });
+    expect(r.ok && r.info.features).not.toContain('boundary-v1-drawing');
+  });
+
+  it('reports the adapter, creates its four pipelines (two layouts, capture and present) asynchronously at init, and none per frame', async () => {
     const fake = fakeDevice();
     vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
     const ex = createPoofExecutor();
     const r = await ex.init({ ...WEBGPU, canvas: gpuCanvas() });
-    expect(r).toMatchObject({ ok: true, info: { executor: 'poof', api: 'webgpu', adapter: 'Fake GPU' } });
+    expect(r).toMatchObject({ ok: true, info: { executor: 'poof', api: 'webgpu', adapter: 'Fake GPU', textureTargets: ['rgba8'] } });
     const s = buildProbeScene();
     expect(await ex.applyResources(s.resources)).toEqual({ ok: true, seq: 1 });
     ex.applyWorld(s.world);
     for (let i = 0; i < 3; i++) expect(ex.render(s.frame)).toEqual({ drawn: true });
     await ex.capture(s.frame);
-    expect(fake.calls).toEqual({ pipelinesAsync: 2, pipelinesSync: 0 });
+    expect(fake.calls).toEqual({ pipelinesAsync: 4, pipelinesSync: 0 });
     expect(await ex.init(WEBGPU)).toEqual({ ok: false, reason: 'init-failed', detail: 'already initialised' });
     ex.destroy();
   });
@@ -293,17 +515,69 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     ex.render(s.frame);
     // Entity 101 was material 1's only instance, so its group (and draw call) goes too.
     expect(ex.stats()).toMatchObject({ drawCalls: 2, instances: 102, triangles: 204, skippedInstances: 1, appliedRevision: 2 });
-    // A list naming a strict subset draws only that subset (handles 2..11: 102, 104 without material, 103, 1000..1006);
-    // without a list the same world draws every live instance.
     const subset = s.frame.draw!.handles.slice(1, 11);
     ex.render({ ...s.frame, draw: { handles: subset, lods: new Uint8Array(subset.length) } });
     expect(ex.stats()).toMatchObject({ drawCalls: 2, instances: 9, skippedInstances: 1 });
     ex.render({ ...s.frame, draw: undefined });
     expect(ex.stats()).toMatchObject({ drawCalls: 2, instances: 102, skippedInstances: 1 });
     expect(ex.stats().resourceBytes).toEqual({
-      meshGpu: 48 + 24, meshCpu: 0, instanceGpu: 128 * 72, instanceCpu: 128 * 72, worldCpu: 16384 * 88,
+      meshGpu: 96 + 12, meshCpu: 0, textureGpu: 0, textureCpu: 0, instanceGpu: 128 * 72, instanceCpu: 128 * 72, worldCpu: 16384 * 88,
       presentTargetsGpu: 256 * 256 * 4, captureTargetsGpu: 0, // no capture yet: its targets do not exist
     });
+    ex.destroy();
+  });
+
+  it('uploads every level with its own layout into a texture of exactly that many levels, in the sRGB format when srgb', async () => {
+    const fake = fakeDevice({ features: ['texture-compression-bc'] });
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device, ['texture-compression-bc'])));
+    const ex = createPoofExecutor();
+    expect(await ex.init(WEBGPU)).toMatchObject({ ok: true, info: { textureTargets: ['bc7', 'rgba8'] } });
+    const at = fake.textures.length;
+    const writesAt = fake.writes.length; // init wrote the 1 x 1 blank texture
+    expect(await ex.applyResources({ seq: 1, commands: [texture(1, 'bc7', 8, 8, 4, true), texture(2, 'rgba8', 4, 2, 3)] })).toEqual({ ok: true, seq: 1 });
+    const made = fake.textures.slice(at).map((t) => t.descriptor);
+    expect(made.map((d) => [d.format, d.mipLevelCount, d.size])).toEqual([['bc7-rgba-unorm-srgb', 4, [8, 8]], ['rgba8unorm', 3, [4, 2]]]);
+    expect(fake.writes.slice(writesAt).map((w) => [w.mipLevel, w.bytes, w.layout.bytesPerRow, w.layout.rowsPerImage, w.size])).toEqual([
+      [0, 64, 32, 2, [8, 8]], [1, 16, 16, 1, [4, 4]], [2, 16, 16, 1, [4, 4]], [3, 16, 16, 1, [4, 4]],
+      [0, 32, 16, 2, [4, 2]], [1, 8, 8, 1, [2, 1]], [2, 4, 4, 1, [1, 1]],
+    ]);
+    expect(ex.stats().resourceBytes).toMatchObject({ textureGpu: 112 + 44 });
+    // A target the device lacks is refused, and nothing changes.
+    expect(await ex.applyResources({ seq: 2, commands: [texture(3, 'astc4x4', 8, 8, 1)] })).toMatchObject({
+      ok: false, reason: 'failed', detail: expect.stringMatching(/astc4x4 is not one of this device's texture targets/),
+    });
+    expect(ex.stats().resourceBytes).toMatchObject({ textureGpu: 156 });
+    ex.destroy();
+  });
+
+  it('counts meshGpu and textureGpu exactly after create, replace and release, and destroys what it replaced', async () => {
+    const fake = fakeDevice();
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor();
+    expect(await ex.init(WEBGPU)).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    expect(await ex.applyResources({ seq: 1, commands: [...s.resources.commands, texture(1, 'rgba8', 8, 8, 4)] })).toEqual({ ok: true, seq: 1 });
+    expect(ex.stats().resourceBytes).toMatchObject({ meshGpu: 108, textureGpu: 340 });
+    const first = fake.textures[fake.textures.length - 1];
+    expect(await ex.applyResources({ seq: 2, commands: [TERRAIN, texture(1, 'rgba8', 4, 4, 1)] })).toEqual({ ok: true, seq: 2 });
+    expect(ex.stats().resourceBytes).toMatchObject({ meshGpu: 84, textureGpu: 64 });
+    expect(first.destroyed).toBe(true);
+    expect(await ex.applyResources({ seq: 3, commands: [{ op: 'release', kind: 'texture', id: 1 }, { op: 'release', kind: 'mesh', id: 1 }] })).toEqual({ ok: true, seq: 3 });
+    expect(ex.stats().resourceBytes).toMatchObject({ meshGpu: 0, textureGpu: 0 });
+    ex.destroy();
+  });
+
+  it('refuses a viewport side of 0 or above maxTextureDimension2D: render answers drawn: false naming it, capture rejects', async () => {
+    const fake = fakeDevice();
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor();
+    expect(await ex.init({ ...WEBGPU, canvas: gpuCanvas() })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    for (const viewport of [{ width: 0, height: 64 }, { width: 8193, height: 64 }]) {
+      expect(ex.render({ ...s.frame, frame: 3, viewport })).toEqual({ drawn: false });
+      expect(ex.stats().lastRenderError).toEqual({ frame: 3, message: expect.stringMatching(/viewport/) });
+      await expect(ex.capture({ ...s.frame, viewport })).rejects.toThrow(/viewport/);
+    }
     ex.destroy();
   });
 
@@ -337,19 +611,16 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     ex.destroy();
   });
 
-  it('at boundary version 2: reports rgba8 and the device limit, refuses textures, answers busy, and forceLoss destroys the device', async () => {
+  it('at boundary version 2: answers busy, and forceLoss destroys the device', async () => {
     const fake = fakeDevice();
     vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
     const ex = createPoofExecutor();
     const r = await ex.init({ ...WEBGPU, canvas: gpuCanvas() });
     expect(r).toMatchObject({ ok: true, info: { textureTargets: ['rgba8'], maxTextureSize: 8192 } });
-    expect(r.ok && r.info.features).toContain('boundary-v1-drawing');
     const s = buildProbeScene();
     const first = ex.applyResources(s.resources);
     expect(await ex.applyResources({ seq: 2, commands: [] })).toEqual({ ok: false, reason: 'busy', detail: BUSY_DETAIL });
     expect(await first).toEqual({ ok: true, seq: 1 });
-    const texture = { op: 'createTexture' as const, id: 1, target: 'rgba8' as const, srgb: false, width: 2, height: 2, levels: [new Uint8Array(16)] };
-    expect(await ex.applyResources({ seq: 2, commands: [texture] })).toEqual({ ok: false, reason: 'failed', detail: 'textures are not supported yet' });
     ex.applyWorld(s.world);
     const stale = { ...s.frame, draw: { handles: Uint32Array.of(...s.frame.draw!.handles, 999_999), lods: new Uint8Array(105) } };
     ex.render(stale);
@@ -365,18 +636,55 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
   });
 
   it('a GPU error while creating a batch fails it and changes nothing', async () => {
-    const fake = fakeDevice();
-    let scopes = 0;
-    fake.device.popErrorScope = async () => (++scopes === 3 ? { message: 'out of memory' } : null); // init pops one
+    const fake = fakeDevice({ pop: (n) => Promise.resolve(n === 3 ? ({ message: 'out of memory' } as GPUError) : null) }); // init pops one
     vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
     const ex = createPoofExecutor();
     expect(await ex.init(WEBGPU)).toMatchObject({ ok: true });
     const s = buildProbeScene();
     expect(await ex.applyResources(s.resources)).toEqual({
-      ok: false, reason: 'failed', detail: "a GPU error while creating the batch's buffers: out of memory",
+      ok: false, reason: 'failed', detail: "a GPU error while creating the batch's objects: out of memory",
     });
     expect(ex.stats()).toMatchObject({ appliedResourceSeq: 0, resourceBytes: { meshGpu: 0 } });
     expect(await ex.applyResources(s.resources)).toEqual({ ok: true, seq: 1 });
+    ex.destroy();
+  });
+
+  it('a rejected popErrorScope that is not a loss fails the batch and is reported in lastRenderError for the frame it belongs to', async () => {
+    let reject = false;
+    const fake = fakeDevice({ pop: () => (reject ? Promise.reject(new Error('OperationError: no error scope')) : Promise.resolve(null)) });
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor();
+    expect(await ex.init({ ...WEBGPU, canvas: gpuCanvas() })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    expect(await ex.applyResources(s.resources)).toEqual({ ok: true, seq: 1 });
+    ex.applyWorld(s.world);
+    reject = true;
+    expect(await ex.applyResources({ seq: 2, commands: [flatMaterial(9, [1, 2, 3, 255])] })).toMatchObject({
+      ok: false, reason: 'failed', detail: expect.stringMatching(/popErrorScope rejected: OperationError: no error scope/),
+    });
+    expect(ex.render({ ...s.frame, frame: 12 })).toEqual({ drawn: true });
+    await tick();
+    expect(ex.stats().lastRenderError).toEqual({ frame: 12, message: expect.stringMatching(/popErrorScope rejected: OperationError/) });
+    await expect(ex.capture(s.frame)).rejects.toThrow(/popErrorScope rejected/);
+    ex.destroy();
+  });
+
+  it('a throw between pushing and popping error scopes leaves no scope pushed', async () => {
+    const fake = fakeDevice();
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor();
+    expect(await ex.init({ ...WEBGPU, canvas: gpuCanvas() })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    await ex.applyResources(s.resources);
+    ex.applyWorld(s.world);
+    fake.device.createCommandEncoder = () => {
+      throw new Error('encoder exploded');
+    };
+    await expect(ex.capture(s.frame)).rejects.toThrow(/encoder exploded/);
+    expect(fake.scopes.pushed).toBe(fake.scopes.popped);
+    expect(ex.render({ ...s.frame, frame: 4 })).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError).toEqual({ frame: 4, message: expect.stringMatching(/encoder exploded/) });
+    expect(fake.scopes.pushed).toBe(fake.scopes.popped);
     ex.destroy();
   });
 

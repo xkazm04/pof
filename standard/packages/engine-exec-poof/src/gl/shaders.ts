@@ -1,62 +1,145 @@
-/** GLSL ES 3.00 source for the WebGL2 backend. Compiled once at init, never per frame. */
+/**
+ * GLSL ES 3.00 source for the WebGL2 backend: one vertex shader per mesh layout and one fragment shader per pass,
+ * linked into four programs at init, never per frame.
+ *
+ * Vertex stage (plan decision D6): `world = model * local` first, then `clip = projection * (view * world)`, in 32-bit
+ * float, with `invariant gl_Position`, so two meshes that share an edge in world space get identical clip positions.
+ * The frame's projection maps depth to 0 (near) .. 1 (far), but WebGL clips z to -w..w and maps it to window depth
+ * (z/w + 1) / 2; rewriting z as 2z - w makes the window depth equal the projection's own 0..1 depth and clips exactly
+ * at its near and far planes.
+ *
+ * `pms1` reads its position and uv as normalised u16 and applies the mesh's decode (offset + q * scale) here, and its
+ * vertex colour as normalised u8; `terrain` reads float position and uv and has no vertex colour (white).
+ */
 
-/** Attribute locations shared by the shader and the vertex-array setup. */
+/** Attribute locations shared by the shaders and the vertex-array setup. */
 export const LOC = {
   position: 0,
   /** Four consecutive vec4 columns of the model matrix: 1, 2, 3, 4. */
   model: 1,
+  /** The material's base colour, per instance. */
   color: 5,
   entity: 6,
+  uv: 7,
+  /** pms1's vertex colour. */
+  tint: 8,
 } as const;
 
-/**
- * clip = viewProj * model * position. The frame's projection maps depth to 0 (near) .. 1 (far), but WebGL clips
- * z to -w..w and maps it to window depth (z/w + 1) / 2. Rewriting z as 2z - w makes the window depth equal the
- * projection's own 0..1 depth and clips exactly at its near and far planes.
- */
-export const VERTEX_SHADER = `#version 300 es
-layout(location = 0) in vec3 a_position;
+/** Sampler uniforms, one per texture role, bound to texture units 0..4. */
+export const ROLE_SAMPLERS = ['u_t0', 'u_t1', 'u_t2', 'u_t3', 'u_t4'] as const;
+
+const VERTEX_HEAD = `#version 300 es
+invariant gl_Position;
 layout(location = 1) in vec4 a_model0;
 layout(location = 2) in vec4 a_model1;
 layout(location = 3) in vec4 a_model2;
 layout(location = 4) in vec4 a_model3;
 layout(location = 5) in vec4 a_color;
 layout(location = 6) in uint a_entity;
-uniform mat4 u_viewProj;
-flat out vec4 v_color;
+uniform mat4 u_view;
+uniform mat4 u_projection;
+uniform vec4 u_uvTransform;
+out vec2 v_uv;
+out vec4 v_tint;
+flat out vec4 v_factor;
 flat out uint v_entity;
-void main() {
-  vec4 clip = u_viewProj * mat4(a_model0, a_model1, a_model2, a_model3) * vec4(a_position, 1.0);
+void place(vec3 local, vec2 uv, vec4 tint) {
+  vec4 world = mat4(a_model0, a_model1, a_model2, a_model3) * vec4(local, 1.0);
+  vec4 clip = u_projection * (u_view * world);
   clip.z = 2.0 * clip.z - clip.w;
   gl_Position = clip;
-  v_color = a_color;
+  v_uv = uv * u_uvTransform.xy + u_uvTransform.zw;
+  v_tint = tint;
+  v_factor = a_color;
   v_entity = a_entity;
 }
 `;
 
+export const PMS1_VERTEX_SHADER = `${VERTEX_HEAD}
+layout(location = 0) in vec4 a_position;
+layout(location = 7) in vec2 a_uv;
+layout(location = 8) in vec4 a_tint;
+uniform vec3 u_positionOffset;
+uniform vec3 u_positionScale;
+uniform vec4 u_uvDecode;
+void main() {
+  place(u_positionOffset + a_position.xyz * u_positionScale, u_uvDecode.xy + a_uv * u_uvDecode.zw, a_tint);
+}
+`;
+
+export const TERRAIN_VERTEX_SHADER = `${VERTEX_HEAD}
+layout(location = 0) in vec3 a_position;
+layout(location = 7) in vec2 a_uv;
+void main() {
+  place(a_position, a_uv, vec4(1.0));
+}
+`;
+
 /**
- * Target 0: the colour as given (RGBA8 unorm, n/255 in and out, so exact). Target 1 (RG32UI): the entity id and
- * the window depth's float bits, both read back exactly.
+ * The shading rule (`shade()` of engine-render3d): encode(linear(base texel, white without one) * linear(factor) *
+ * tint), written to an 8-bit target as encoded sRGB values. An sRGB texture is decoded by the sampler; a linear one
+ * holding base colour is decoded here. With `u_role` (the frame's debugRole, -1 for none) the output is that role's
+ * stored bytes (an sRGB sample encoded back), or 255, 0, 255 where the material has no texture in the role. Every
+ * branch below depends on uniforms only, so the samples sit in uniform control flow. `u_flags`: see `FLAG`.
  */
-export const FRAGMENT_SHADER = `#version 300 es
+const FRAGMENT_HEAD = `#version 300 es
 precision highp float;
 precision highp int;
-flat in vec4 v_color;
+in vec2 v_uv;
+in vec4 v_tint;
+flat in vec4 v_factor;
 flat in uint v_entity;
+uniform sampler2D u_t0;
+uniform sampler2D u_t1;
+uniform sampler2D u_t2;
+uniform sampler2D u_t3;
+uniform sampler2D u_t4;
+uniform int u_role;
+uniform uint u_flags;
+vec3 toLinear(vec3 c) {
+  return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+vec3 toSrgb(vec3 l) {
+  l = clamp(l, 0.0, 1.0);
+  return mix(l * 12.92, 1.055 * pow(l, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), l));
+}
+vec4 sampleRole(int r) {
+  if (r == 0) return texture(u_t0, v_uv);
+  if (r == 1) return texture(u_t1, v_uv);
+  if (r == 2) return texture(u_t2, v_uv);
+  if (r == 3) return texture(u_t3, v_uv);
+  return texture(u_t4, v_uv);
+}
+vec4 shaded() {
+  if (u_role < 0) {
+    vec3 base = vec3(1.0);
+    if ((u_flags & 2u) != 0u) {
+      vec3 t = texture(u_t0, v_uv).rgb;
+      base = (u_flags & 64u) != 0u ? t : toLinear(t);
+    }
+    vec3 tint = (u_flags & 1u) != 0u ? v_tint.rgb : vec3(1.0);
+    return vec4(toSrgb(base * toLinear(v_factor.rgb) * tint), 1.0);
+  }
+  if ((u_flags & (2u << uint(u_role))) == 0u) return vec4(1.0, 0.0, 1.0, 1.0);
+  vec3 s = sampleRole(u_role).rgb;
+  return vec4((u_flags & (64u << uint(u_role))) != 0u ? toSrgb(s) : s, 1.0);
+}
+`;
+
+/** capture: target 0 the colour (RGBA8), target 1 (RG32UI) the entity id and the window depth's float bits, both read back exactly. */
+export const CAPTURE_FRAGMENT_SHADER = `${FRAGMENT_HEAD}
 layout(location = 0) out vec4 o_color;
 layout(location = 1) out uvec4 o_idDepth;
 void main() {
-  o_color = v_color;
+  o_color = shaded();
   o_idDepth = uvec4(v_entity, floatBitsToUint(gl_FragCoord.z), 0u, 0u);
 }
 `;
 
-/** render's fragment shader: the colour only, to the canvas (no id target, no readable depth). */
-export const PRESENT_FRAGMENT_SHADER = `#version 300 es
-precision highp float;
-flat in vec4 v_color;
+/** render: the colour only, to the canvas (no id target, no readable depth). */
+export const PRESENT_FRAGMENT_SHADER = `${FRAGMENT_HEAD}
 layout(location = 0) out vec4 o_color;
 void main() {
-  o_color = v_color;
+  o_color = shaded();
 }
 `;

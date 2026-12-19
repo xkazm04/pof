@@ -12,10 +12,11 @@
  */
 import type { Capture } from '@pof-std/engine-render3d';
 
-/** GPUTextureUsage / GPUBufferUsage / GPUMapMode bits, spelled out so nothing reads a browser global. */
-export const TEXTURE_USAGE = { COPY_SRC: 0x01, COPY_DST: 0x02, RENDER_ATTACHMENT: 0x10 } as const;
+/** GPUTextureUsage / GPUBufferUsage / GPUMapMode / GPUShaderStage bits, spelled out so nothing reads a browser global. */
+export const TEXTURE_USAGE = { COPY_SRC: 0x01, COPY_DST: 0x02, TEXTURE_BINDING: 0x04, RENDER_ATTACHMENT: 0x10 } as const;
 export const BUFFER_USAGE = { MAP_READ: 0x01, COPY_SRC: 0x04, COPY_DST: 0x08, INDEX: 0x10, VERTEX: 0x20, UNIFORM: 0x40 } as const;
 export const MAP_READ = 0x01;
+export const SHADER_STAGE = { VERTEX: 0x1, FRAGMENT: 0x2 } as const;
 
 export const COLOR_FORMAT: GPUTextureFormat = 'rgba8unorm';
 export const ID_FORMAT: GPUTextureFormat = 'r32uint';
