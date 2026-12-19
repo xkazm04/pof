@@ -3,9 +3,11 @@
 /**
  * The hall's header, one slim line: the live line and the clicks still waiting for Claude Code, then readiness and the
  * launch countdown as compact meters. No game title: the app's top bar names the game (its GAME selector). The engine,
- * phase, genre and pitch ride on the header as a tooltip (and for screen readers).
+ * phase, genre and pitch ride on the header as a tooltip (and for screen readers). At the right, **Thought**: the owner
+ * sends Claude Code something to work on (`thoughts/ThoughtButton`).
  */
 import type { StatusSnapshot } from '@pof-std/contracts';
+import { ThoughtButton } from '../thoughts/ThoughtButton';
 import { Countdown } from './Countdown';
 import { Readiness } from './Readiness';
 
@@ -23,6 +25,7 @@ export function HallHeader({ snap, live }: { snap: StatusSnapshot; live: boolean
       </p>
       <Readiness snap={snap} />
       <Countdown snap={snap} />
+      <ThoughtButton snap={snap} />
     </header>
   );
 }

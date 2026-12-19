@@ -1,0 +1,97 @@
+/* Floor Plan: the owner's thoughts (spark floor-plan-dispatch). The header's Thought button and its composer, the room
+   badges "to review" / "working", a room's "Working on" strip, home's "Ready for your review", and the thought hall.
+   Tokens only (--fp-*, --lab-*); 12 px text floor; a state is a shape as well as a colour. */
+
+/* the header button and its "Sending…" line */
+.fp-thought-btn-wrap { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.fp-thought-btn { gap: 5px; min-height: 26px; padding: 0 10px; font-size: 12.5px; }
+.fp-thought-sending { font: 500 12px/16px var(--fp-font); color: var(--lab-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32ch; }
+
+/* the composer (in the third layer: .fp-pop carries the tokens) */
+.fp-tc { display: grid; gap: 10px; }
+.fp-tc-kinds { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fp-tc-label { font: 700 13px/18px var(--fp-font); color: var(--lab-ink-deep); padding: 0; }
+.fp-tc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fp-tc-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; cursor: pointer;
+  border: 1px solid var(--lab-line); border-radius: var(--lab-r-sm); font: 600 13px/1 var(--fp-font); color: var(--lab-ink); background: var(--fp-sheet); }
+.fp-tc-chip[data-on] { border: 1.5px solid var(--lab-ink); background: var(--fp-wash); color: var(--lab-ink-deep); }
+.fp-tc-chip input { margin: 0; accent-color: var(--lab-ink); }
+.fp-tc-text { width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; font: 400 14px/1.45 var(--fp-font); color: var(--lab-text);
+  background: var(--fp-sheet); border: 1.5px solid var(--lab-line); border-radius: var(--lab-r-sm); }
+.fp-tc-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* room badges: "to review" dashed like to-confirm, heavier; "working" with a live dot */
+.fp-badge[data-kind="review"] { border: 1.5px dashed var(--lab-ink-deep); font-weight: 700; }
+.fp-badge[data-kind="working"] { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--lab-ok); }
+.fp-badge[data-kind="working"] .fp-live-dot { width: 7px; height: 7px; border-color: var(--lab-ok); background: var(--lab-ok); animation: fp-live 1.6s ease-in-out infinite; }
+
+/* the state mark: running a pulsing dot, applying a solid dot, review a hollow ring, stuck/interrupted a hollow square, failed a solid square */
+.fp-tmark { display: inline-block; width: 9px; height: 9px; flex: none; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--lab-ink); }
+.fp-tmark[data-state="running"] { border-color: var(--lab-ok); background: var(--lab-ok); animation: fp-live 1.6s ease-in-out infinite; }
+.fp-tmark[data-state="applying"] { border-color: var(--lab-ok); background: var(--lab-ok); }
+.fp-tmark[data-state="review"] { border: 2px solid var(--lab-ink-deep); }
+.fp-tmark:is([data-state="stuck"], [data-state="interrupted"]) { border-radius: 0; border-color: var(--lab-warn); }
+.fp-tmark[data-state="failed"] { border-radius: 0; border-color: var(--lab-bad); background: var(--lab-bad); }
+.fp-tmark:is([data-state="done"], [data-state="cancelled"]) { border-color: var(--fp-pencil); background: var(--fp-pencil); }
+@media (prefers-reduced-motion: reduce) { .fp-tmark, .fp-badge .fp-live-dot { animation: none !important; } }
+
+/* a room's "Working on" strip, under the breadcrumb */
+.fp-tstrip { display: flex; align-items: baseline; gap: 4px 14px; padding: 6px 24px; border-bottom: 1px solid var(--fp-tint); background: var(--fp-paper); }
+.fp-tstrip-h { flex: none; font: 600 12px/18px var(--lab-font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--lab-ink); }
+.fp-tstrip ul { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.fp-tline-hit { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 2px 0; font-size: 12.5px; }
+.fp-tline-title { font-weight: 650; color: var(--lab-ink-deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fp-tline-part { color: var(--lab-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fp-tline-when { margin-left: auto; flex: none; font: 500 12px/16px var(--fp-font); color: var(--lab-muted); }
+.fp-tline-hit:hover .fp-tline-title { text-decoration: underline; text-underline-offset: 3px; }
+
+/* home: Ready for your review */
+.fp-trows { display: grid; }
+.fp-trow { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--fp-tint); min-width: 0; }
+.fp-trow-text { display: grid; min-width: 0; flex: 1; }
+.fp-trow-text b { font: 650 13.5px/18px var(--fp-font); color: var(--lab-ink-deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-trow-sub { font: 400 12.5px/17px var(--fp-font); color: var(--lab-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-trow-kind { color: var(--lab-muted); }
+.fp-trow-acts { display: inline-flex; gap: 6px; flex: none; }
+.fp-trow .fp-btn-sm { min-height: 30px; padding: 0 10px; font-size: 12.5px; }
+
+/* the thought hall */
+.fp-hall > .fp-thall { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.fp-thall-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.fp-thall-head { display: grid; gap: 6px; }
+.fp-thall-title { font: 800 20px/1.25 var(--fp-font); letter-spacing: -.02em; color: var(--lab-ink-deep); }
+.fp-thall-text { margin: 0; padding: 6px 0 6px 12px; border-left: 3px solid var(--fp-tint); font: 400 13.5px/1.5 var(--fp-font); color: var(--lab-text);
+  white-space: pre-wrap; max-width: 86ch; }
+.fp-thall-text[data-folded] { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fp-thall-reason { font: 600 13px/18px var(--fp-font); color: var(--fp-warn-text); }
+.fp-ttimeline { display: flex; flex-wrap: wrap; gap: 6px; }
+.fp-ttimeline-hit { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 6px 10px; min-width: 150px;
+  border: 1px solid var(--lab-line); border-radius: var(--lab-r-sm); background: var(--fp-sheet); }
+.fp-ttimeline-hit[aria-pressed="true"] { border: 1.5px solid var(--lab-ink); background: var(--fp-wash); }
+.fp-ttimeline li[data-current] .fp-ttimeline-n { background: var(--lab-ink-deep); color: var(--fp-sheet); }
+.fp-ttimeline-n { grid-row: span 2; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--lab-ink-deep);
+  font: 700 12px/1 var(--lab-font-mono); color: var(--lab-ink-deep); }
+.fp-ttimeline-hit b { font: 650 13px/17px var(--fp-font); color: var(--lab-ink-deep); }
+.fp-ttimeline-hit span:last-child { font: 500 12px/16px var(--fp-font); color: var(--lab-muted); }
+.fp-ttimeline li[data-state="approved"] .fp-ttimeline-n { border-style: solid; background: var(--fp-tint); }
+.fp-ttimeline li[data-state="todo"] .fp-ttimeline-n { border-style: dashed; }
+.fp-tpart { display: grid; gap: 10px; }
+.fp-tpart-note { font: 500 12.5px/18px var(--fp-font); color: var(--lab-text); padding: 6px 10px; border: 1px dashed var(--lab-line); }
+.fp-titems { display: grid; gap: 14px; }
+.fp-titem { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--fp-tint); min-width: 0; }
+.fp-titem-label { font: 700 14px/18px var(--fp-font); color: var(--lab-ink-deep); }
+.fp-titem-md, .fp-titem-sum { font: 400 13px/1.5 var(--fp-font); color: var(--lab-text); max-width: 86ch; }
+.fp-titem-audio { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--lab-text); }
+.fp-titem-files { display: grid; gap: 2px; font-size: 12px; color: var(--lab-text); }
+.fp-titem-note { font-size: 12.5px; color: var(--lab-muted); }
+.fp-titem-picks ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.fp-titem-pick { display: grid; gap: 6px; justify-items: stretch; }
+.fp-titem-pick[data-picked] .fp-vtile { outline: 2px solid var(--lab-ink-deep); outline-offset: 1px; }
+.fp-tsendback { display: grid; gap: 8px; max-width: 70ch; }
+.fp-thall-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fp-thall-cancel { margin-left: auto; }
+.fp-titem-img { display: block; max-width: 100%; height: auto; object-fit: contain; background: var(--fp-wash); outline: 1px solid var(--lab-line); }
+.fp-titem-audio { flex-wrap: wrap; }
+.fp-titem-audio audio { height: 32px; max-width: 320px; }
+/* the room's working/review badges name the thoughts in their title: let the pointer reach them (the strip is otherwise inert under the room button) */
+.fp-badge[data-kind="working"], .fp-badge[data-kind="review"] { pointer-events: auto; cursor: help; }

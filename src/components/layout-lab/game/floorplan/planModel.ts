@@ -3,9 +3,10 @@
  * heavy, which view blocks it shows, what the hall headlines when nothing is selected (the top move), the two lanes of
  * problems, and the review queue of drafts. No React, no clock: ages and countdowns are measured against `asOf`.
  */
-import { PLAN_ROOMS, type Blocker, type Dominant, type StatusSnapshot, type StatusView, type ViewBlock } from '@pof-std/contracts';
+import { PLAN_ROOMS, type Blocker, type Dominant, type StatusSnapshot, type StatusView, type Thought, type ViewBlock } from '@pof-std/contracts';
 import { isSettled, moverOf, planDecisions, planRoomAreas, type PlanDecision, type PlanRoomArea } from './model';
 import { timelineOf, type Timeline } from './pulseModel';
+import { titleLines, toReviewOf, workingOf } from './thoughts/thoughtModel';
 
 /** A decision's segment in a room's status strip; attention = a decision with an open problem on it. */
 export type Segment = 'confirmed' | 'drafted' | 'open' | 'attention';
@@ -81,16 +82,18 @@ export interface Room {
   rest: ViewBlock | undefined;
   /** Vision only (it holds ship): the milestone line Poof draws itself from `meta.milestones` (it leads over any written block). */
   timeline: Timeline | null;
+  /** The owner's thoughts drawn in this room (`snap.thoughts` by `room`), newest first. */
+  thoughts: Thought[];
 }
 
-export function roomOf(area: PlanRoomArea, view: StatusView | undefined, timeline: Timeline | null = null): Room {
+export function roomOf(area: PlanRoomArea, view: StatusView | undefined, timeline: Timeline | null = null, thoughts: Thought[] = []): Room {
   const segs = area.decisions.map(segmentOf).filter((s): s is Segment => s !== null);
   const segments = SEGMENT_ORDER.flatMap((k) => segs.filter((s) => s === k));
   const live = area.decisions.filter((d) => d.state !== 'na');
   const drafts = live.filter((d) => d.state === 'proposed').length;
   const open = live.filter((d) => d.state === 'open' || d.state === 'asked').length;
   return {
-    area, segments, drafts, open, view, rest: restBlockOf(view?.room), timeline: area.id === 'vision' ? timeline : null,
+    area, segments, drafts, open, view, rest: restBlockOf(view?.room), timeline: area.id === 'vision' ? timeline : null, thoughts,
     settled: live.length > 0 && live.every((d) => isSettled(d.state)),
   };
 }
@@ -98,7 +101,9 @@ export function roomOf(area: PlanRoomArea, view: StatusView | undefined, timelin
 export function planRooms(snap: StatusSnapshot): Room[] {
   const timeline = timelineOf(snap);
   // Only the rooms drawn by views read one (vision, story and tech are also area ids); the others draw the production or the work.
-  return planRoomAreas(snap, planDecisions(snap)).map((a) => roomOf(a, a.def.source === 'views' ? snap.views?.[a.id] : undefined, timeline));
+  const thoughts = snap.thoughts ?? [];
+  return planRoomAreas(snap, planDecisions(snap)).map((a) => roomOf(a, a.def.source === 'views' ? snap.views?.[a.id] : undefined, timeline,
+    thoughts.filter((t) => t.room === a.id)));
 }
 
 /** "6 drafts · 1 open", "all settled", "not needed". */
@@ -113,13 +118,22 @@ export function stripWords(r: Room): string {
  * decisions asked of them) and the drafts waiting to be confirmed. Replaces the decision segbar and problem keynote
  * glyphs that nobody could read at that size.
  */
-export interface Badge { kind: 'you' | 'confirm'; n: number; text: string }
+/**
+ * The owner's thoughts add two: "1 to review" (a part waits for their review, dashed like to-confirm) and "2 working"
+ * (the agent works them now, with a live dot); their `title` lists each thought and its current part. Order: you,
+ * review, working, confirm.
+ */
+export interface Badge { kind: 'you' | 'review' | 'working' | 'confirm'; n: number; text: string; title?: string }
 
 export function badgesOf(r: Room): Badge[] {
   const asked = r.area.decisions.filter((d) => d.state === 'asked').length;
   const you = r.area.problems.filter((b) => moverOf(b).needsHuman).length + asked;
+  const review = toReviewOf(r.thoughts ?? []);
+  const working = workingOf(r.thoughts ?? []);
   const out: Badge[] = [];
   if (you > 0) out.push({ kind: 'you', n: you, text: `${you} ${you === 1 ? 'needs' : 'need'} you` });
+  if (review.length) out.push({ kind: 'review', n: review.length, text: `${review.length} to review`, title: titleLines(review) });
+  if (working.length) out.push({ kind: 'working', n: working.length, text: `${working.length} working`, title: titleLines(working) });
   if (r.drafts > 0) out.push({ kind: 'confirm', n: r.drafts, text: `${r.drafts} to confirm` });
   return out;
 }

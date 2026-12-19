@@ -2,7 +2,7 @@
 
 /**
  * The hall between the two rows of rooms: its header strip (title, pitch, readiness, countdown), then by selection
- * "What needs you" (nothing open), an open room, a decision, or the review of drafts.
+ * "What needs you" (nothing open), an open room, a decision, the review of drafts, or one of the owner's thoughts.
  */
 import type { StatusSnapshot } from '@pof-std/contracts';
 import type { Room } from '../planModel';
@@ -12,12 +12,15 @@ import { HallHeader } from './HallHeader';
 import { Home } from './Home';
 import { Review } from './Review';
 import { RoomHall } from './RoomHall';
+import { ThoughtHall } from '../thoughts/ThoughtHall';
 
 export type Selection =
   | { kind: 'home' }
   | { kind: 'room'; area: string }
   | { kind: 'decision'; dimension: string }
-  | { kind: 'review'; area: string | null; ids: string[]; index: number };
+  | { kind: 'review'; area: string | null; ids: string[]; index: number }
+  /** An owner's thought open (`ThoughtHall`); `back` is where Escape returns (home, or the room it was opened from). */
+  | { kind: 'thought'; id: string; back: { kind: 'home' } | { kind: 'room'; area: string } };
 
 export interface HallNav {
   home: () => void;
@@ -25,6 +28,7 @@ export interface HallNav {
   open: (dimension: string) => void;
   review: (area: string | null) => void;
   step: (index: number) => void;
+  thought: (id: string) => void;
 }
 
 export function Hall({ snap, title, live, act, sel, rooms, lastVisit, nav }: {
@@ -36,9 +40,11 @@ export function Hall({ snap, title, live, act, sel, rooms, lastVisit, nav }: {
     <section id="fp-hall" className="fp-hall" data-testid="fp-hall" data-view={sel.kind} aria-label={`${title}: the hall`}>
       <HallHeader snap={snap} live={live} />
       {sel.kind === 'home' || (sel.kind === 'room' && !room) ? (
-        <Home snap={snap} act={act} lastVisit={lastVisit} onOpen={nav.open} onReview={nav.review} />
+        <Home snap={snap} act={act} lastVisit={lastVisit} onOpen={nav.open} onReview={nav.review} onThought={nav.thought} />
       ) : sel.kind === 'room' && room ? (
-        <RoomHall snap={snap} room={room} onHome={nav.home} onOpen={nav.open} onReview={nav.review} />
+        <RoomHall snap={snap} room={room} onHome={nav.home} onOpen={nav.open} onReview={nav.review} onThought={nav.thought} />
+      ) : sel.kind === 'thought' ? (
+        <ThoughtHall snap={snap} id={sel.id} onHome={nav.home} onRoom={nav.room} />
       ) : sel.kind === 'decision' ? (
         <DecisionHall snap={snap} dimension={sel.dimension} act={act} onHome={nav.home} onRoom={nav.room} onOpen={nav.open} />
       ) : sel.kind === 'review' ? (

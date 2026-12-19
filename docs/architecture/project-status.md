@@ -278,7 +278,10 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
   A room at rest is a tile whose **label sits on its top wall** (2026-12-19: a header row inside the tile was mostly
   empty space): its name, what waits on the owner **in words**, only when non-zero (`badgesOf` in
   `planModel.ts`: "1 needs you" = problems only a person can move plus decisions asked of the owner, solid amber
-  outline; "4 to confirm" = drafts, dashed outline; the decision counts are the hover text and the room button's name),
+  outline; "1 to review" = the owner's thoughts with a part waiting for review, heavier dashed outline; "2 working" =
+  thoughts the agent works now (running or merging), with a live dot; "4 to confirm" = drafts, dashed outline; in
+  that order; the two thought badges list each thought and its current part as their `title`; the decision counts
+  are the hover text and the room button's name, which also carries every badge's words),
   and **one** block of its view (`restBlockOf`: the most visual, progress > tally > trend > figure > steps > bars > swatches >
   images > checklist > cards with pictures; a tally only when a group has something designed), drawn in the `room`
   density of `blocks/`: a scope track with "9 of ~274 min built", act tiles with "built/designed", a big number, a loop
@@ -374,6 +377,31 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
   (`inlineMarkdown.tsx`, `OptionText` `BodyBlocks`); charter rows are buttons, so they show its plain text
   (`plainInline`). The top move's controls run through `useOnceRunner`, a synchronous in-flight guard over
   `useActionRunner`, so one click posts once.
+- **The owner's thoughts** (2026-12-19, spark floor-plan-dispatch; `floorplan/thoughts/`, `floorplan-thoughts.css`;
+  wire in `@pof-std/contracts` `dispatch.ts`, `snap.thoughts`). **Thought** at the right of the hall header
+  (`ThoughtButton`) opens the composer in `FpModal` (`ThoughtComposer`: the kind as a radio group of chips from
+  `THOUGHT_KINDS`, character first; "What should Claude Code work on?"; Send off while empty or in flight; a refusal
+  stays in the dialog with the server's reason and Retry). On success the dialog closes and the header says
+  "Sending… <first words>" until the snapshot carries the thought. The pure `thoughtModel.ts` derives what a room
+  works on (running / applying), what waits for review, what is stuck (stuck / interrupted / failed), the words
+  ("Part 2 of 3: Animations", "Waiting for you: Quest outline") and the parts timeline. Rooms carry the two badges
+  above (`badgesOf`, `Room.thoughts`). An open room with live thoughts has a thin **Working on** strip under its
+  breadcrumb (`ThoughtLine`: state mark, title, part or reason, since when; a line opens the thought). Home shows
+  **Ready for your review** above the drafts, only when something waits (`ReadySection`: thoughts in review, then
+  stuck / interrupted / failed ones with their reason; Resume on stuck and interrupted, Open on all); it sits in the
+  home's main column, which scrolls inside the hall, so the landing keeps its one screen (the drafts list shows one
+  row fewer while it is there). **The thought hall** (`ThoughtHall`, selection kind `thought`, Escape returns to the
+  home or room it was opened from): breadcrumb "What needs you › <room> › <title>", the kind, the state in words and
+  the owner's own text (folded after three lines), the parts as a timeline (title, "you review" / "runs without
+  you", state; an earlier part opens read-only), then the part's items (`ThoughtItems`): text as Markdown through
+  /decide's `BodyBlocks`, a picture through `ViewImage`, audio as its path, the files changed as a list, and a
+  `pick` item's variants from the Decision Studio (`useStudioMedia`, found by `explorationId`) as Studio tiles whose
+  **Pick this** posts the thought's review pick, not the Studio's submit. On a part in review: **Approve**, **Send
+  back** (a note is required) and the picks; a stuck or interrupted thought shows its reason with **Resume**; any live
+  thought can be cancelled behind a `ConfirmDialog`. Every move (`useThoughtMoves`) posts to
+  `/api/games/<id>/thoughts[/<tid>/{review,cancel,resume}]` with a page token minted for the click from
+  `/status/gate` as `x-poof-gate` (the Decision Studio's `postSubmit` approach); nothing on screen changes until the
+  snapshot does.
 - **For the agent:** the guide's Rooms, Production and Daily run sections say which room draws what, how to write the
   production (`setProduction`, every state from a file) and to log each lane or task with `logWork`. The views section says a room draws ONE block at rest (write it as one visual block) and
   the detail belongs in the hall. `VIEW_ROOM_MAX` stays 3, so views written before stay valid. Since 2026-12-18 it

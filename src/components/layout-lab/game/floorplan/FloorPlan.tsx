@@ -3,7 +3,8 @@
 /**
  * Floor Plan v2 as the Cockpit Overview of a registered game: reads the game's project status live (`useGameStatus`)
  * and draws the plan (seven rooms around the hall, `PLAN_ROOMS`). What the hall shows is component state: "What needs you" (home), an
- * open room, a decision, or the review of drafts. Escape steps back (decision or review to its room, a room to home).
+ * open room, a decision, the review of drafts, or an owner's thought. Escape steps back (decision or review to its
+ * room, a thought to where it was opened from, a room to home).
  * No status yet (404): the empty state with the line to tell the agent. A failed read: the reason with Retry, over the
  * `fallback` (the registered game's facts). A failed RE-read keeps the last plan on screen and says it is stale.
  * `intro` (the Cockpit's title + "where it stands" strip) heads every state EXCEPT the drawn plan: there the app's top
@@ -30,6 +31,7 @@ import './floorplan-sheet.css';
 import './floorplan-content.css';
 import './floorplan-production.css';
 import './floorplan-shelves.css';
+import './floorplan-thoughts.css';
 
 export const ONBOARD_LINE = 'onboard this game into Poof';
 
@@ -53,6 +55,7 @@ export function FloorPlanEmpty({ title }: { title: string }) {
 function activeArea(sel: Selection, snap: StatusSnapshot): string | null {
   if (sel.kind === 'room') return sel.area;
   if (sel.kind === 'decision') { const d = snap.dimensions[sel.dimension]; return d ? roomOfDecision(sel.dimension, d.area) : null; }
+  if (sel.kind === 'thought') return snap.thoughts?.find((t) => t.id === sel.id)?.room ?? (sel.back.kind === 'room' ? sel.back.area : null);
   return sel.kind === 'review' ? sel.area : null;
 }
 
@@ -69,6 +72,7 @@ function Plan({ snap, title, live, act, gameId, lastVisit, sel, setSel }: {
     open: (dimension) => setSel({ kind: 'decision', dimension }),
     review: (area) => setSel({ kind: 'review', area, ids: draftIds(snap, area ?? undefined), index: 0 }),
     step: (index) => { if (sel.kind === 'review') setSel({ ...sel, index }); },
+    thought: (id) => setSel({ kind: 'thought', id, back: sel.kind === 'room' ? { kind: 'room', area: sel.area } : { kind: 'home' } }),
   };
   useSuspendableEffect(() => {
     if (sel.kind === 'home') return;
@@ -78,6 +82,7 @@ function Plan({ snap, title, live, act, gameId, lastVisit, sel, setSel }: {
       // A third-layer dialog is open but focus fell to the page: Escape is the dialog's, not the room's.
       if (document.querySelector('.fp-pop [role="dialog"]')) return;
       if (sel.kind === 'room') setSel({ kind: 'home' });
+      else if (sel.kind === 'thought') setSel(sel.back);
       else setSel(active ? { kind: 'room', area: active } : { kind: 'home' });
     };
     document.addEventListener('keydown', onKey);

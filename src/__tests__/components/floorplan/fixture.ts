@@ -7,7 +7,7 @@
  * Vision has no view, so its room falls back to decision chips. Validated against the contract in the tests.
  */
 import {
-  readinessPct, type Blocker, type DecisionView, type HistoryEntry, type Production, type StatusSnapshot, type StatusView, type WorkRun,
+  readinessPct, type Blocker, type DecisionView, type HistoryEntry, type Production, type StatusSnapshot, type StatusView, type Thought, type WorkRun,
 } from '@pof-std/contracts';
 
 export const AREAS: [string, string][] = [
@@ -249,3 +249,41 @@ export const WORK: WorkRun[] = [
 
 /** The fixture with the production and the work written. */
 export const producedSnapshot = (over: Partial<StatusSnapshot> = {}) => snapshot({ production: PRODUCTION, work: WORK, ...over });
+
+/**
+ * The owner's thoughts (spark floor-plan-dispatch): Sir Aldric running in Characters (part 2 of 3, part 1 approved),
+ * the lighthouse quest waiting for review in Story (one text item and one pick item over Decision Studio exploration
+ * `ex-quest-art`), and a stuck device thought in Tech (its turn budget ran out).
+ */
+export const THOUGHTS: Thought[] = [
+  {
+    id: 't-0000000a', kind: 'character', text: 'A knight who switches sides in Act 2, with his own sword and a voice.', title: 'Sir Aldric, the turncoat knight',
+    room: 'characters', state: 'running', partIndex: 1, workRunId: 'w-t-a', createdAt: before(120), updatedAt: before(15),
+    parts: [
+      { index: 0, id: 'concept', title: 'Concept', gate: 'review', state: 'approved', updatedAt: before(60),
+        items: [{ id: 'lore', label: 'Lore idea', type: 'text', text: 'A knight of the **harbour guard**.\n- Loyal to the keeper\n- Turns in Act 2' }] },
+      { index: 1, id: 'animations', title: 'Animations', gate: 'auto', state: 'running', items: [], updatedAt: before(15) },
+      { index: 2, id: 'in-game', title: 'In the game', gate: 'review', state: 'todo', items: [], updatedAt: before(120) },
+    ],
+  },
+  {
+    id: 't-0000000b', kind: 'quest', text: 'A quest where Ines relights the old lighthouse.\nShe needs the keeper\'s key.\nThe fog lifts after.\nThen the ships return.',
+    title: 'Relight the old lighthouse', room: 'story', state: 'review', partIndex: 0, workRunId: 'w-t-b', createdAt: before(300), updatedAt: before(40),
+    parts: [
+      { index: 0, id: 'outline', title: 'Quest outline', gate: 'review', state: 'review', updatedAt: before(40), items: [
+        { id: 'beats', label: 'Beats', type: 'text', text: '## Beats\n1. Find the key\n2. Climb the tower\n3. Light the lamp' },
+        { id: 'art', label: 'Art concept', type: 'image', text: 'Three takes on the lit tower', explorationId: 'ex-quest-art' },
+      ] },
+      { index: 1, id: 'build', title: 'Build the quest', gate: 'review', state: 'todo', items: [], updatedAt: before(300) },
+    ],
+  },
+  {
+    id: 't-0000000c', kind: 'device', text: 'Make the game run on the Steam Deck at 60 fps.', title: 'Steam Deck at 60 fps', room: 'tech',
+    state: 'stuck', partIndex: 0, reason: 'Part 1 used its 40 turns without handing anything in.', workRunId: 'w-t-c',
+    createdAt: before(500), updatedAt: before(200),
+    parts: [{ index: 0, id: 'fit', title: 'Fit the recipe', gate: 'review', state: 'stuck', items: [], updatedAt: before(200) }],
+  },
+];
+
+/** The produced fixture with the three thoughts in the snapshot. */
+export const thoughtSnapshot = (over: Partial<StatusSnapshot> = {}) => producedSnapshot({ thoughts: THOUGHTS, ...over });
