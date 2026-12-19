@@ -1,0 +1,4 @@
+# The cook cache and the verifier's outputs never belong to the fixture.
+.cache/
+views/
+verify-report.json

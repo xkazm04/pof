@@ -1,0 +1,68 @@
+/**
+ * The provenance stage of the cook: `provenance.json` beside the world, naming every source file the
+ * cooked world was made from (path relative to the kits root, sha256, licence, and the assets and
+ * ground sets made from it) and what the generator made itself (synthetic stand-ins, the interior's
+ * room shell). Not a wire format; no timestamps and no absolute paths, so the same cook writes the same
+ * file.
+ */
+import { createHash } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { canonicalJson } from '@pof-std/engine-cook';
+import type { GroundSet } from './groundSets.ts';
+import type { KitAsset } from './kits/kitTypes.ts';
+
+export interface ProvenanceFile {
+  kit: string;
+  /** Relative to the kits root, `/`-separated. */
+  path: string;
+  sha256: string;
+  licence: string;
+  assets: string[];
+  groundSets: string[];
+}
+
+export interface Provenance {
+  world: string;
+  synthetic: boolean;
+  files: ProvenanceFile[];
+  /** Assets and ground sets the generator made itself. */
+  generated: { assets: string[]; groundSets: string[] };
+}
+
+export async function buildProvenance(o: {
+  world: string;
+  synthetic: boolean;
+  kitsRoot: string;
+  /** The assets the world places. */
+  assets: Pick<KitAsset, 'id' | 'provenance'>[];
+  groundSets: Pick<GroundSet, 'name' | 'source'>[];
+  /** Ids of meshes the generator built (the room shell). */
+  generatedAssets: string[];
+}): Promise<Provenance> {
+  const files = new Map<string, ProvenanceFile>();
+  const generated = { assets: [...o.generatedAssets], groundSets: [] as string[] };
+  const fileOf = (kit: string, path: string, licence: string): ProvenanceFile => {
+    let f = files.get(path);
+    if (!f) files.set(path, (f = { kit, path, sha256: '', licence, assets: [], groundSets: [] }));
+    return f;
+  };
+  for (const a of o.assets) {
+    if (o.synthetic || a.provenance.kit === 'synthetic') generated.assets.push(a.id);
+    else fileOf(a.provenance.kit, `${a.provenance.kit}/${a.provenance.file}`.replace(/\\/g, '/'), a.provenance.licence).assets.push(a.id);
+  }
+  for (const s of o.groundSets) {
+    if (o.synthetic || s.source.files.length === 0) generated.groundSets.push(s.name);
+    for (const file of o.synthetic ? [] : s.source.files) fileOf(s.source.kit, file.replace(/\\/g, '/'), s.source.licence).groundSets.push(s.name);
+  }
+  const list = [...files.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  for (const f of list) f.sha256 = createHash('sha256').update(await readFile(join(o.kitsRoot, f.path))).digest('hex');
+  generated.assets.sort();
+  return { world: o.world, synthetic: o.synthetic, files: list, generated };
+}
+
+export async function writeProvenance(root: string, p: Provenance): Promise<string> {
+  const path = join(root, 'provenance.json');
+  await writeFile(path, canonicalJson(p));
+  return path;
+}

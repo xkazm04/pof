@@ -1,0 +1,17 @@
+{
+  "id": "mini",
+  "seed": 7,
+  "grid": { "originX": 0, "originZ": 0, "cellSize": 32, "cellsX": 2, "cellsZ": 2, "shardCells": 2, "heightMin": -16, "heightMax": 48 },
+  "heightSpacing": 0.5,
+  "detailTexels": 64,
+  "coarseTexels": 16,
+  "shardTexels": 32,
+  "rootTexels": 32,
+  "gutter": 8,
+  "assetTexelsMax": 128,
+  "supercompression": "none",
+  "jobs": 2,
+  "town": { "centre": [18, 44], "radius": 14, "buildings": [1, 1] },
+  "bridge": { "a": [40, 26], "b": [52, 14] },
+  "routes": { "ruralMetres": [100, 200], "margin": 4, "approachMetres": 20, "orbitRadius": 6 }
+}
