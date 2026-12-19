@@ -79,6 +79,34 @@ describe('verifyCoverage on a hand-built 8 x 8 world of 2 x 2-cell shards, radii
     expect(verifyCoverage(inputOf(built, RADII, trace, lods))).toEqual([]);
   });
 
+  it('the clamp uses the catalog mesh LOD count, not the record: lods 1 drawn at LOD 2 in the detail ring is wrong-lod and wrong-entity', () => {
+    const { trace, lods } = fresh();
+    for (const i of trace.instances) {
+      if (isPlacement(i) && i.cellX === 3 && i.cellZ === 3 && i.slots === 3) {
+        i.lods = 1;
+        lods.set(i.handle, 2);
+      }
+    }
+    const p = verifyCoverage(inputOf(built, RADII, trace, lods));
+    expect(rules(p).sort()).toEqual(['wrong-entity', 'wrong-lod']);
+    expect(p.find((x) => x.rule === 'wrong-entity')!.detail).toContain('1 lods');
+  });
+
+  it('a truthful lods: 3 drawn at LOD 2 in the detail ring gives wrong-lod alone', () => {
+    const { trace, lods } = fresh();
+    for (const i of trace.instances) if (isPlacement(i) && i.cellX === 3 && i.cellZ === 3 && i.slots === 3) lods.set(i.handle, 2);
+    const p = verifyCoverage(inputOf(built, RADII, trace, lods));
+    expect(rules(p)).toEqual(['wrong-lod']);
+    expect(p).toHaveLength(1);
+  });
+
+  it('a record whose slot count disagrees with the catalog mesh gives wrong-entity', () => {
+    const { trace, lods } = fresh();
+    const victim = trace.instances.find((i) => isPlacement(i) && i.slots === 3)!;
+    if (isPlacement(victim)) victim.slots = 4;
+    expect(rules(verifyCoverage(inputOf(built, RADII, trace, lods)))).toEqual(['wrong-entity']);
+  });
+
   it('a material naming a texture not in resources gives dependency', () => {
     const { trace, lods } = fresh();
     trace.resources.find((r) => r.kind === 'material')!.textures = [RES.texture, 99];
@@ -200,9 +228,32 @@ describe('verifyCoverage on a hand-built 8 x 8 world of 2 x 2-cell shards, radii
     expect(rules(p)).toEqual(['wrong-entity']);
   });
 
-  it('culled: true with half the instances missing from the list passes; culled: false names them', () => {
+  it('culled: true with one slot of a three-slot placement missing from the list gives placement-partial; all three missing, no problem', () => {
     const { trace, lods } = fresh();
-    const kept = trace.instances.filter((_, k) => k % 2 === 0).map((i) => i.handle);
+    const victim = trace.instances.find((i) => isPlacement(i) && i.slots === 3 && i.cellX === 3 && i.cellZ === 3)!;
+    const slotsOf = trace.instances.filter((i) => i.entity === victim.entity);
+    expect(slotsOf).toHaveLength(3);
+    const listWithout = (drop: InstanceRecord[]) => {
+      const kept = trace.instances.filter((i) => !drop.includes(i)).map((i) => i.handle);
+      const input = inputOf(built, RADII, trace, lods, true);
+      input.frame = frameOf(kept, lods);
+      input.stats.instances = kept.length;
+      return input;
+    };
+    const p = verifyCoverage(listWithout([slotsOf[1]!]));
+    expect(rules(p)).toEqual(['placement-partial']);
+    expect(p).toHaveLength(1);
+    expect(p[0]!.detail).toContain(`entity ${victim.entity}`);
+    expect(p[0]!.detail).toContain('slots 0, 2');
+    expect(verifyCoverage(listWithout(slotsOf))).toEqual([]);
+  });
+
+  it('culled: true with half the terrain and half the placements culled whole passes; culled: false names them', () => {
+    const { trace, lods } = fresh();
+    const entities = [...new Set(trace.instances.map((i) => i.entity))];
+    const keptEntities = new Set(entities.filter((_, k) => k % 2 === 0));
+    const kept = trace.instances.filter((i) => keptEntities.has(i.entity)).map((i) => i.handle);
+    expect(kept.length).toBeLessThan(trace.instances.length * 0.75);
     const input = inputOf(built, RADII, trace, lods, true);
     input.frame = frameOf(kept, lods);
     input.stats.instances = kept.length;

@@ -20,7 +20,10 @@
  * live (`placement-missing`); (4) every mesh, material and named texture is live (`dependency`); (5) the
  * executor's account matches the list (`draw-account`). With `culled: false` every trace instance must also
  * be in the list (a missing one is `terrain-hole` or `placement-missing`); with `culled: true` the planner's
- * frustum culling may leave instances out. An empty trace over a grid gives one `terrain-hole` per cell,
+ * frustum culling may leave instances out, but a placement is culled whole (one bounding sphere for all its
+ * slots), so a placement with some slots listed and others not is `placement-partial`. Slot and LOD counts
+ * come from the catalog mesh, never the trace (a record that disagrees is `wrong-entity`), and a drawn LOD
+ * is clamped to the catalog mesh's last LOD before comparing, as executors clamp. An empty trace over a grid gives one `terrain-hole` per cell,
  * never a pass. A malformed trace is reported under the nearest rule; this function does not throw.
  */
 import type { Catalog, CatalogShard, CellEntry, Placement, ResourceDescriptor, World } from '@pof-std/contracts';
@@ -75,6 +78,8 @@ interface CatalogPlacement {
   layer: 'coarse' | 'detail' | 'room';
   lod: number;
   slots: number;
+  /** The catalog mesh's LOD count; undefined when the placement's mesh index names no mesh. */
+  lods: number | undefined;
 }
 
 const ENTITY_SPAN = 4_294_967_296;
@@ -113,9 +118,9 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
   const cellAt = new Map<number, CellEntry>();
   /** Key: cell index * 2^32 + entity. */
   const placementAt = new Map<number, CatalogPlacement>();
-  const slotCount = (shard: CatalogShard, p: Placement): number => {
+  const meshOf = (shard: CatalogShard, p: Placement): { slots: number; lods: number | undefined } => {
     const mesh: ResourceDescriptor | undefined = shard.resources[p.mesh];
-    return mesh && mesh.kind === 'mesh' ? mesh.slots.length : p.materials.length;
+    return mesh && mesh.kind === 'mesh' ? { slots: mesh.slots.length, lods: mesh.lods.length } : { slots: p.materials.length, lods: undefined };
   };
   for (const shard of shards) {
     if (inShards(shard.x, shard.z)) shardAt.set(shard.z * shardsX + shard.x, shard);
@@ -127,7 +132,7 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
         const key = ci * ENTITY_SPAN + p.entity;
         const prev = placementAt.get(key);
         // Coarse and detail list the same entity; the detail entry wins so the room/detail lod is the one kept.
-        if (!prev || layer !== 'coarse') placementAt.set(key, { layer, lod: p.lod, slots: slotCount(shard, p) });
+        if (!prev || layer !== 'coarse') placementAt.set(key, { layer, lod: p.lod, ...meshOf(shard, p) });
       };
       for (const p of c.coarse.placements) add(p, 'coarse');
       for (const p of c.detail.placements) add(p, 'detail');
@@ -250,7 +255,24 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
   for (const [key, g] of groups) {
     const first = g[0]!;
     const name = `placement entity ${first.entity} in ${cellName(first.cellX, first.cellZ)}`;
-    const slots = placementAt.get(key)?.slots ?? first.slots;
+    const at = placementAt.get(key);
+    if (at) {
+      // The trace's mesh counts are the runtime's belief; the catalog's are the truth the clamp and slot checks use.
+      const off = g.filter((p) => p.slots !== at.slots || (at.lods !== undefined && p.lods !== at.lods));
+      if (off.length > 0) {
+        const o = off[0]!;
+        report('wrong-entity', `${name}: handle ${o.handle} records ${o.slots} slots and ${o.lods} lods, the catalog mesh has ${at.slots} and ${String(at.lods)}${off.length > 1 ? ` (${off.length} records disagree)` : ''}`);
+      }
+    }
+    if (culled && draw) {
+      // The planner culls a placement by one sphere for all its slots, so the list holds every slot or none.
+      const inList = g.filter((p) => listedLod.has(p.handle));
+      if (inList.length > 0 && inList.length < g.length) {
+        const listedSlots = inList.map((p) => p.slot).sort((a, b) => a - b);
+        report('placement-partial', `${name}: culled in part, only slots ${listedSlots.join(', ')} of its ${g.length} live instances are in the draw list`);
+      }
+    }
+    const slots = at?.slots ?? first.slots;
     if (!isInt(slots) || slots < 1) {
       report('placement-partial', `${name}: slot count ${String(slots)} is not a positive integer`);
       continue;
@@ -316,7 +338,8 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
         for (const p of g) {
           const drawn = listedLod.get(p.handle);
           if (drawn === undefined) continue;
-          const clamped = isInt(p.lods) && p.lods >= 1 ? Math.min(drawn, p.lods - 1) : drawn;
+          const lodCount = placementAt.get(key)!.lods ?? p.lods;
+          const clamped = isInt(lodCount) && lodCount >= 1 ? Math.min(drawn, lodCount - 1) : drawn;
           if (clamped !== want) wrong.add(clamped);
         }
         if (wrong.size > 0) report('wrong-lod', `${name} is drawn at lod ${[...wrong].sort((a, b) => a - b).join(', ')}, the rule requires ${want}`);
