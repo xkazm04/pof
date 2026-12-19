@@ -1,0 +1,33 @@
+/**
+ * `POST /api/games/[gameId]/thoughts/[id]/resume` - HUMAN GATED (`statusGateRefusal`): the owner presses Resume on a
+ * thought that is `stuck` (its part ran out of turns) or `interrupted` (the server restarted under it). The runner
+ * runs it on (`continueThought(..., 'resume')`) and moves its state. Answers `{ thought, runner? }`: a runner that
+ * refuses leaves the thought as it was and says why. Any other state is a 409.
+ */
+import type { NextRequest } from 'next/server';
+import { apiError, apiSuccess } from '@/lib/api-utils';
+import { isWellFormedGameId } from '@/lib/games/types';
+import { statusGateRefusal } from '@/lib/game-status/gate';
+import { getThought } from '@/lib/dispatch/thoughtStore';
+import { continueThought } from '@/lib/dispatch/runner';
+
+type Ctx = { params: Promise<{ gameId: string; id: string }> };
+
+export async function POST(req: NextRequest, ctx: Ctx) {
+  try {
+    const { gameId, id } = await ctx.params;
+    if (!isWellFormedGameId(gameId)) return apiError('Unknown game', 404);
+    const refusal = statusGateRefusal(req.headers);
+    if (refusal) return apiError(refusal, 403);
+    const cur = getThought(gameId, id);
+    if (!cur) return apiError(`no thought ${JSON.stringify(id)} for ${gameId}`, 404);
+    if (cur.state !== 'stuck' && cur.state !== 'interrupted') {
+      return apiError(`only a stuck or interrupted thought can be resumed (this one is ${cur.state})`, 409);
+    }
+    const c = continueThought(gameId, id, 'resume');
+    const thought = getThought(gameId, id) ?? cur;
+    return apiSuccess({ thought, ...(c.ok ? {} : { runner: c.error }) });
+  } catch (e) {
+    return apiError(e instanceof Error ? e.message : 'resuming the thought failed', 500);
+  }
+}

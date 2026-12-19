@@ -3,40 +3,237 @@
  * (`src/lib/game-status/writes.ts`): validated first, one transaction, a history line, `status.changed` after the
  * commit; a refusal changes nothing. Tables `gs_thoughts` + `gs_thought_parts` live in the status DB.
  *
- * STUB (spark floor-plan-dispatch): the Director committed these signatures before the fan-out; WP1 builds them.
- * The runner (`runner.ts`, WP2) and the routes call ONLY these functions.
+ * The runner (`runner.ts`) and the routes call ONLY these functions. The rules (`docs/architecture/dispatch.md`):
+ *  - A thought's parts come from the game's recipe of its kind (`recipes.ts` `gameRecipe`); with none, the thought is
+ *    a FIT: one part 0 "Fit the recipe" (`fit`, gate review, one `text` item `recipe`). The agent stores the fitted
+ *    recipe with `setRecipe`; approving part 0 saves it in the game folder (`saveGameRecipe`) and appends its parts
+ *    as indices 1..n.
+ *  - Each thought has one Daily run entry (`gs_work`, `thoughtId`), created in the same transaction and moved with
+ *    every state change of the thought (`WORK_MIRROR`); its own `work-logged` lines are skipped, the thought writes
+ *    `thought-*` history lines in the owner's words instead.
+ *  - A part's turn count (`turns`) resets when the thought moves to another part or the part is sent back.
  */
-import type {
-  CreateThoughtBody, Recipe, ReviewThoughtBody, SetRecipeBody, SubmitPartBody, Thought, ThoughtProgressBody,
-  ThoughtState, PartState,
+import { randomBytes } from 'node:crypto';
+import type Database from 'better-sqlite3';
+import type { z } from 'zod';
+import {
+  CreateThoughtBodySchema, DECIDED_BY_OWNER, RECIPE_DEFAULT_BUDGET, RecipeSchema, ReviewThoughtBodySchema, SetRecipeBodySchema,
+  SubmitPartBodySchema, THOUGHT_ENDED, THOUGHT_KIND_ROOM, THOUGHT_MAX, THOUGHT_WINDOW_MS, ThoughtProgressBodySchema,
+  ThoughtSchema, runParse,
+  type CreateThoughtBody, type PartState, type Recipe, type RecipePart, type ReviewThoughtBody, type SetRecipeBody,
+  type SubmitPartBody, type Thought, type ThoughtItem, type ThoughtPart, type ThoughtProgressBody, type ThoughtState,
+  type WorkState,
 } from '@pof-std/contracts';
-import type { WriteOpts, WriteResult } from '@/lib/game-status/writes';
-
-const NOT_BUILT = { ok: false as const, error: 'thoughts are not built yet', status: 500 as const };
+import { appendHistory, byOf, issuesText, refuse, run, type WriteOpts, type WriteResult } from '@/lib/game-status/writes';
+import { writeWork } from '@/lib/game-status/productionWrites';
+import { ensureStatusTables, getStatusDb, type ThoughtPartRow, type ThoughtRow } from '@/lib/game-status/statusDb';
+import { gameRecipe, saveGameRecipe } from '@/lib/dispatch/recipes';
 
 /** What happens after a write, for the caller to hand to the runner. */
 export type NextStep = 'wait' | 'continue' | 'apply' | 'none';
+
+/** Part 0 of a thought whose game has no recipe of its kind yet. */
+export const FIT_PART: RecipePart = {
+  id: 'fit',
+  title: 'Fit the recipe',
+  gate: 'review',
+  produces: [{ id: 'recipe', label: 'Recipe for this game', type: 'text', brief: 'Poof\'s default recipe for this kind, fitted to this game' }],
+};
+
+/** How many words of the owner's text make the first title. */
+export const TITLE_WORDS = 8;
+
+/** The Daily run entry's state (and note) for each thought state. */
+const WORK_MIRROR: Readonly<Record<ThoughtState, WorkState>> = {
+  running: 'running', review: 'running', applying: 'running', stuck: 'paused', interrupted: 'paused',
+  done: 'done', failed: 'failed', cancelled: 'failed',
+};
+
+/* ------------------------------------------------------------ helpers */
+
+function parsed<T>(schema: z.ZodType<T>, body: unknown): T {
+  const r = runParse(schema, body);
+  return r.ok ? r.value : refuse(issuesText('', r.issues));
+}
+
+export function titleOf(text: string): string {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const head = words.slice(0, TITLE_WORDS).join(' ');
+  const t = words.length > TITLE_WORDS ? `${head}...` : head;
+  return t.length > 120 ? `${t.slice(0, 117)}...` : t;
+}
+
+function newId(db: Database.Database, gameId: string): string {
+  for (;;) {
+    const id = `t-${randomBytes(4).toString('hex')}`;
+    if (!db.prepare('SELECT 1 FROM gs_thoughts WHERE game_id = ? AND id = ?').get(gameId, id)) return id;
+  }
+}
+
+function dbOf(opts: WriteOpts): Database.Database {
+  const db = opts.db ?? getStatusDb();
+  if (opts.db) ensureStatusTables(db);
+  return db;
+}
+
+function parseJson<T>(text: string | null): T | null {
+  if (text === null) return null;
+  try { return JSON.parse(text) as T; } catch { return null; }
+}
+
+function storedRecipe(row: ThoughtRow): Recipe | null {
+  const r = RecipeSchema.safeParse(parseJson(row.recipe_json));
+  return r.success ? r.data : null;
+}
+
+/** The recipe part a stored part index stands for (part 0 of a fit is `FIT_PART`). */
+function specOf(row: ThoughtRow, index: number): RecipePart | undefined {
+  if (row.fitting && index === 0) return FIT_PART;
+  return storedRecipe(row)?.parts[index - (row.fitting ? 1 : 0)];
+}
+
+function partRows(db: Database.Database, gameId: string, id: string): ThoughtPartRow[] {
+  return db.prepare('SELECT * FROM gs_thought_parts WHERE game_id = ? AND thought_id = ? ORDER BY idx').all(gameId, id) as ThoughtPartRow[];
+}
+
+function toPart(p: ThoughtPartRow): ThoughtPart {
+  return {
+    index: p.idx, id: p.part_id, title: p.title, gate: p.gate as ThoughtPart['gate'], state: p.state as PartState,
+    items: parseJson<ThoughtItem[]>(p.items_json) ?? [], ...(p.note ? { note: p.note } : {}), updatedAt: p.updated_at,
+  };
+}
+
+/** The wire shape; `undefined` when a stored row no longer parses (skipped, never fatal). */
+function toThought(row: ThoughtRow, parts: ThoughtPartRow[]): Thought | undefined {
+  const t = ThoughtSchema.safeParse({
+    id: row.id, kind: row.kind, text: row.text, title: row.title, room: row.room, state: row.state,
+    parts: parts.map(toPart), partIndex: row.part_index,
+    ...(row.reason ? { reason: row.reason } : {}), ...(row.branch ? { branch: row.branch } : {}),
+    workRunId: row.work_run_id, createdAt: row.created_at, updatedAt: row.updated_at,
+    ...(row.ended_at ? { endedAt: row.ended_at } : {}),
+  });
+  return t.success ? t.data : undefined;
+}
+
+function readRow(db: Database.Database, gameId: string, id: string): ThoughtRow | undefined {
+  return db.prepare('SELECT * FROM gs_thoughts WHERE game_id = ? AND id = ?').get(gameId, id) as ThoughtRow | undefined;
+}
+
+function mustRow(db: Database.Database, gameId: string, id: unknown): ThoughtRow {
+  const row = typeof id === 'string' ? readRow(db, gameId, id) : undefined;
+  return row ?? refuse(`no thought ${JSON.stringify(id)} for ${gameId}`, 404);
+}
+
+function mustLive(row: ThoughtRow): void {
+  if (THOUGHT_ENDED.has(row.state as ThoughtState)) refuse(`thought ${row.id} has ended (${row.state}); nothing more can change on it`, 409);
+}
+
+function assemble(db: Database.Database, gameId: string, id: string): Thought {
+  const row = readRow(db, gameId, id);
+  const t = row ? toThought(row, partRows(db, gameId, id)) : undefined;
+  return t ?? refuse(`thought ${id} no longer reads back as a thought`, 500);
+}
+
+function insertPart(db: Database.Database, gameId: string, id: string, index: number, spec: RecipePart, state: PartState, at: string): void {
+  db.prepare(`INSERT INTO gs_thought_parts (game_id, thought_id, idx, part_id, title, gate, state, items_json, note, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, '[]', NULL, ?)`).run(gameId, id, index, spec.id, spec.title, spec.gate, state, at);
+}
+
+function setPart(db: Database.Database, gameId: string, id: string, index: number, fields: { state?: PartState; items?: ThoughtItem[]; note?: string | null }, at: string): void {
+  const sets: string[] = ['updated_at = ?'];
+  const vals: unknown[] = [at];
+  if (fields.state !== undefined) { sets.push('state = ?'); vals.push(fields.state); }
+  if (fields.items !== undefined) { sets.push('items_json = ?'); vals.push(JSON.stringify(fields.items)); }
+  if (fields.note !== undefined) { sets.push('note = ?'); vals.push(fields.note); }
+  db.prepare(`UPDATE gs_thought_parts SET ${sets.join(', ')} WHERE game_id = ? AND thought_id = ? AND idx = ?`).run(...vals, gameId, id, index);
+}
+
+interface RowPatch {
+  state?: ThoughtState; part_index?: number; reason?: string | null; branch?: string; title?: string; room?: string;
+  recipe_json?: string; session_id?: string; worktree?: string; turns?: number;
+}
+
+function setRow(db: Database.Database, row: ThoughtRow, patch: RowPatch, at: string): void {
+  const sets: string[] = ['updated_at = ?'];
+  const vals: unknown[] = [at];
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) continue;
+    sets.push(`${k} = ?`);
+    vals.push(v);
+  }
+  if (patch.state !== undefined) {
+    sets.push('ended_at = ?');
+    vals.push(THOUGHT_ENDED.has(patch.state) ? (row.ended_at ?? at) : null);
+  }
+  db.prepare(`UPDATE gs_thoughts SET ${sets.join(', ')} WHERE game_id = ? AND id = ?`).run(...vals, row.game_id, row.id);
+}
+
+/** Move the thought's Daily run entry: its state from `WORK_MIRROR`, and a note on what is happening. */
+function mirror(db: Database.Database, gameId: string, row: ThoughtRow, state: ThoughtState, note: string, at: string): void {
+  writeWork(db, gameId, at, { id: row.work_run_id, state: WORK_MIRROR[state], note: note.slice(0, 400) }, { history: false });
+}
+
+const labels = (items: { label: string }[]) => items.map((i) => i.label).join(', ');
+
+/* ------------------------------------------------------------ owner moves */
 
 /**
  * The owner sends a thought: a `t-<8hex>` row in state `running`, its parts from the game's recipe of that kind (or a
  * single part 0 "Fit the recipe" when the game has none yet), and a linked Daily run entry (`logWork`, `thoughtId`).
  */
-export function createThought(_gameId: string, _body: CreateThoughtBody, _opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
-  return NOT_BUILT;
+export function createThought(gameId: string, body: CreateThoughtBody, opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
+  return run(gameId, opts, (db, at) => {
+    const b = parsed(CreateThoughtBodySchema, body);
+    const recipe = gameRecipe(gameId, b.kind);
+    const specs = recipe ? recipe.parts : [FIT_PART];
+    const id = newId(db, gameId);
+    const title = titleOf(b.text);
+    const room = recipe?.room ?? THOUGHT_KIND_ROOM[b.kind];
+    const work = writeWork(db, gameId, at, {
+      title, state: 'running', room, by: DECIDED_BY_OWNER, thoughtId: id, note: `Working on: ${specs[0].title}`,
+    }, { history: false });
+    db.prepare(`INSERT INTO gs_thoughts (game_id, id, kind, text, title, room, state, part_index, reason, branch, work_run_id,
+      fitting, recipe_json, session_id, worktree, turns, created_at, updated_at, ended_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'running', 0, NULL, NULL, ?, ?, ?, NULL, NULL, 0, ?, ?, NULL)`)
+      .run(gameId, id, b.kind, b.text.trim(), title, room, work.value.id, recipe ? 0 : 1, recipe ? JSON.stringify(recipe) : null, at, at);
+    specs.forEach((s, i) => insertPart(db, gameId, id, i, s, i === 0 ? 'running' : 'todo', at));
+    appendHistory(db, gameId, at, { who: DECIDED_BY_OWNER, kind: 'thought-sent', to: 'running', what: `Thought sent: ${title}` });
+    return { value: { thought: assemble(db, gameId, id) }, changed: true };
+  });
 }
 
-export function getThought(_gameId: string, _id: string, _opts: WriteOpts = {}): Thought | undefined {
-  return undefined;
+export function getThought(gameId: string, id: string, opts: WriteOpts = {}): Thought | undefined {
+  const db = dbOf(opts);
+  const row = readRow(db, gameId, id);
+  return row ? toThought(row, partRows(db, gameId, id)) : undefined;
 }
+
+const ENDED_LIST = [...THOUGHT_ENDED].map((s) => `'${s}'`).join(', ');
 
 /** Live thoughts (not done, failed or cancelled), every game when `gameId` is omitted: the runner's restart scan. */
-export function listLiveThoughts(_gameId?: string, _opts: WriteOpts = {}): Thought[] {
-  return [];
+export function listLiveThoughts(gameId?: string, opts: WriteOpts = {}): Thought[] {
+  const db = dbOf(opts);
+  const rows = (gameId === undefined
+    ? db.prepare(`SELECT * FROM gs_thoughts WHERE state NOT IN (${ENDED_LIST}) ORDER BY updated_at DESC`).all()
+    : db.prepare(`SELECT * FROM gs_thoughts WHERE game_id = ? AND state NOT IN (${ENDED_LIST}) ORDER BY updated_at DESC`).all(gameId)) as ThoughtRow[];
+  return rows.flatMap((r) => { const t = toThought(r, partRows(db, r.game_id, r.id)); return t ? [t] : []; });
+}
+
+/** The game a live thought belongs to, for the runner's all-games scan (`listLiveThoughts()` carries no game id). */
+export function liveThoughtGames(opts: WriteOpts = {}): { gameId: string; id: string }[] {
+  const db = dbOf(opts);
+  return (db.prepare(`SELECT game_id, id FROM gs_thoughts WHERE state NOT IN (${ENDED_LIST}) ORDER BY updated_at DESC`).all() as { game_id: string; id: string }[])
+    .map((r) => ({ gameId: r.game_id, id: r.id }));
 }
 
 /** The snapshot's list: live thoughts plus those changed within `THOUGHT_WINDOW_MS`, newest first, at most `THOUGHT_MAX`. */
-export function readThoughts(_gameId: string, _now: Date, _opts: WriteOpts = {}): Thought[] | undefined {
-  return undefined;
+export function readThoughts(gameId: string, now: Date, opts: WriteOpts = {}): Thought[] | undefined {
+  const db = dbOf(opts);
+  const since = new Date(now.getTime() - THOUGHT_WINDOW_MS).toISOString();
+  const rows = db.prepare(`SELECT * FROM gs_thoughts WHERE game_id = ? AND (state NOT IN (${ENDED_LIST}) OR updated_at >= ?)
+    ORDER BY updated_at DESC, created_at DESC LIMIT ?`).all(gameId, since, THOUGHT_MAX) as ThoughtRow[];
+  const out = rows.flatMap((r) => { const t = toThought(r, partRows(db, gameId, r.id)); return t ? [t] : []; });
+  return out.length ? out : undefined;
 }
 
 /**
@@ -45,28 +242,169 @@ export function readThoughts(_gameId: string, _now: Date, _opts: WriteOpts = {})
  * then `running` again (`continue`); `pick` -> stores the variant on the item (`wait`). Approving part 0 of a fit
  * saves the recipe in the game folder (`saveGameRecipe`) and appends the recipe's parts.
  */
-export function reviewThought(_gameId: string, _id: string, _body: ReviewThoughtBody, _opts: WriteOpts = {}): WriteResult<{ thought: Thought; next: NextStep }> {
-  return NOT_BUILT;
+export function reviewThought(gameId: string, id: string, body: ReviewThoughtBody, opts: WriteOpts = {}): WriteResult<{ thought: Thought; next: NextStep }> {
+  return run(gameId, opts, (db, at) => {
+    const b = parsed(ReviewThoughtBodySchema, body);
+    if (b.action === 'send-back' && !b.note?.trim()) refuse('send-back needs a note: what should change');
+    if (b.action === 'pick' && (!b.itemId || !b.variantId)) refuse('pick needs itemId and variantId');
+    const row = mustRow(db, gameId, id);
+    mustLive(row);
+    const parts = partRows(db, gameId, row.id);
+    const part = parts.find((p) => p.idx === row.part_index);
+    if (b.partIndex !== row.part_index || part?.state !== 'review') {
+      refuse(`part ${b.partIndex} is not waiting for your review (the current part is ${row.part_index}, ${part?.state ?? 'missing'})`, 409);
+    }
+    const items = parseJson<ThoughtItem[]>(part.items_json) ?? [];
+    const you = DECIDED_BY_OWNER;
+
+    if (b.action === 'pick') {
+      const i = items.findIndex((it) => it.id === b.itemId);
+      if (i < 0) refuse(`part ${part.idx} has no item ${JSON.stringify(b.itemId)} (items: ${items.map((it) => it.id).join(', ')})`, 404);
+      if (!items[i].variants && !items[i].explorationId) refuse(`item ${b.itemId} has no variants to pick from`, 409);
+      if (items[i].variants && !items[i].variants!.some((v) => v.id === b.variantId)) {
+        refuse(`variant ${JSON.stringify(b.variantId)} is not one of ${items[i].variants!.map((v) => v.id).join(', ')}`, 400);
+      }
+      items[i] = { ...items[i], picked: b.variantId };
+      setPart(db, gameId, row.id, part.idx, { items }, at);
+      setRow(db, row, {}, at);
+      appendHistory(db, gameId, at, { who: you, kind: 'thought-reviewed', what: `You picked a variant for ${items[i].label}: ${row.title}` });
+      return { value: { thought: assemble(db, gameId, row.id), next: 'wait' as NextStep }, changed: true };
+    }
+
+    if (b.action === 'send-back') {
+      const note = (b.note as string).trim();
+      setPart(db, gameId, row.id, part.idx, { state: 'sent-back', note }, at);
+      setRow(db, row, { state: 'running', turns: 0, reason: null }, at);
+      mirror(db, gameId, row, 'running', `Redoing ${part.title}: ${note}`, at);
+      appendHistory(db, gameId, at, { who: you, kind: 'thought-reviewed', from: 'review', to: 'sent-back', what: `You sent back ${part.title}: ${note}` });
+      return { value: { thought: assemble(db, gameId, row.id), next: 'continue' as NextStep }, changed: true };
+    }
+
+    // approve
+    const unpicked = items.filter((it) => (it.variants || it.explorationId) && !it.picked);
+    if (unpicked.length) refuse(`pick a variant first for: ${labels(unpicked)}`, 409);
+    setPart(db, gameId, row.id, part.idx, { state: 'approved' }, at);
+    let lastIndex = parts[parts.length - 1].idx;
+    let room: string | undefined;
+    if (row.fitting && part.idx === 0) {
+      const recipe = storedRecipe(row);
+      if (!recipe) refuse('the agent has not stored the fitted recipe yet (setRecipe); send the part back or wait', 409);
+      const saved = saveGameRecipe(gameId, recipe);
+      if (!saved.ok) refuse(`the recipe could not be saved in the game folder: ${saved.error}`, 500);
+      recipe.parts.forEach((s, i) => insertPart(db, gameId, row.id, i + 1, s, 'todo', at));
+      lastIndex = recipe.parts.length;
+      room = recipe.room;
+    }
+    appendHistory(db, gameId, at, { who: you, kind: 'thought-reviewed', from: 'review', to: 'approved', what: `You approved ${part.title}: ${row.title}` });
+    if (part.idx < lastIndex) {
+      const nextIndex = part.idx + 1;
+      setPart(db, gameId, row.id, nextIndex, { state: 'running' }, at);
+      setRow(db, row, { state: 'running', part_index: nextIndex, turns: 0, reason: null, room }, at);
+      const nextTitle = partRows(db, gameId, row.id).find((p) => p.idx === nextIndex)?.title ?? '';
+      mirror(db, gameId, row, 'running', `Working on: ${nextTitle}`, at);
+      return { value: { thought: assemble(db, gameId, row.id), next: 'continue' as NextStep }, changed: true };
+    }
+    setRow(db, row, { state: 'applying', reason: null }, at);
+    mirror(db, gameId, row, 'applying', 'Applying: running the checks and merging', at);
+    return { value: { thought: assemble(db, gameId, row.id), next: 'apply' as NextStep }, changed: true };
+  });
 }
 
-export function cancelThought(_gameId: string, _id: string, _opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
-  return NOT_BUILT;
+export function cancelThought(gameId: string, id: string, opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
+  return run(gameId, opts, (db, at) => {
+    const row = mustRow(db, gameId, id);
+    mustLive(row);
+    setRow(db, row, { state: 'cancelled' }, at);
+    mirror(db, gameId, row, 'cancelled', 'Cancelled by you', at);
+    appendHistory(db, gameId, at, { who: DECIDED_BY_OWNER, kind: 'thought-ended', from: row.state, to: 'cancelled', what: `Thought cancelled: ${row.title}` });
+    return { value: { thought: assemble(db, gameId, row.id) }, changed: true };
+  });
+}
+
+/* ------------------------------------------------------------ agent ops */
+
+/** The live thought and its current part, which must be being worked (`running` or `sent-back`). */
+function workedPart(db: Database.Database, gameId: string, thoughtId: string, partIndex: number): { row: ThoughtRow; part: ThoughtPartRow } {
+  const row = mustRow(db, gameId, thoughtId);
+  mustLive(row);
+  const part = partRows(db, gameId, row.id).find((p) => p.idx === row.part_index);
+  if (partIndex !== row.part_index || (part?.state !== 'running' && part?.state !== 'sent-back')) {
+    refuse(`part ${partIndex} is not being worked (the current part is ${row.part_index}, ${part?.state ?? 'missing'})`, 409);
+  }
+  return { row, part };
 }
 
 /** Agent op `submitPart`: the current part's items; a `review` part -> `review` (thought `review`), an `auto` part -> `approved` and the next part `running`. */
-export function submitPart(_gameId: string, _body: SubmitPartBody, _opts: WriteOpts = {}): WriteResult<{ thought: Thought; next: NextStep }> {
-  return NOT_BUILT;
+export function submitPart(gameId: string, body: SubmitPartBody, opts: WriteOpts = {}): WriteResult<{ thought: Thought; next: NextStep }> {
+  return run(gameId, opts, (db, at) => {
+    const b = parsed(SubmitPartBodySchema, body);
+    const who = byOf(b.by);
+    const { row, part } = workedPart(db, gameId, b.thoughtId, b.partIndex);
+    const spec = specOf(row, part.idx);
+    if (!spec) refuse(`thought ${row.id} has no recipe part ${part.idx}`, 500);
+    if (row.fitting && part.idx === 0 && !storedRecipe(row)) refuse('store the fitted recipe with setRecipe before you submit part 0', 409);
+    const expected = spec.produces.map((p) => p.id);
+    const ids = b.items.map((i) => i.id);
+    const unknown = ids.filter((i) => !expected.includes(i));
+    const dup = ids.filter((i, n) => ids.indexOf(i) !== n);
+    const missing = expected.filter((e) => !ids.includes(e));
+    if (unknown.length || dup.length || missing.length) {
+      refuse(`items must be exactly the part's: ${expected.join(', ')}`
+        + `${unknown.length ? `; unknown ${unknown.join(', ')}` : ''}${dup.length ? `; repeated ${dup.join(', ')}` : ''}${missing.length ? `; missing ${missing.join(', ')}` : ''}`);
+    }
+    const wrongType = b.items.filter((i) => spec.produces.find((p) => p.id === i.id)?.type !== i.type);
+    if (wrongType.length) refuse(`wrong type for ${wrongType.map((i) => `${i.id} (expected ${spec.produces.find((p) => p.id === i.id)?.type})`).join(', ')}`);
+    const noVariants = b.items.filter((i) => spec.produces.find((p) => p.id === i.id)?.pick && !i.variants && !i.explorationId);
+    if (noVariants.length) refuse(`these items are picks: give them variants (or an explorationId): ${noVariants.map((i) => i.id).join(', ')}`);
+    const title = b.title?.trim() || undefined;
+    const name = title ?? row.title;
+    if (spec.gate === 'review') {
+      setPart(db, gameId, row.id, part.idx, { state: 'review', items: b.items }, at);
+      setRow(db, row, { state: 'review', title }, at);
+      mirror(db, gameId, row, 'review', `Waiting for your review: ${part.title}`, at);
+      appendHistory(db, gameId, at, { who, kind: 'thought-part', from: part.state, to: 'review', what: `Part ready for your review: ${labels(b.items)} (${name})` });
+      return { value: { thought: assemble(db, gameId, row.id), next: 'wait' as NextStep }, changed: true };
+    }
+    const nextIndex = part.idx + 1;
+    const next = partRows(db, gameId, row.id).find((p) => p.idx === nextIndex);
+    if (!next) refuse(`part ${part.idx} runs on by itself but no part follows it (a recipe must end in review)`, 500);
+    setPart(db, gameId, row.id, part.idx, { state: 'approved', items: b.items }, at);
+    setPart(db, gameId, row.id, nextIndex, { state: 'running' }, at);
+    setRow(db, row, { state: 'running', part_index: nextIndex, turns: 0, title }, at);
+    mirror(db, gameId, row, 'running', `Working on: ${next.title}`, at);
+    appendHistory(db, gameId, at, { who, kind: 'thought-part', from: part.state, to: 'approved', what: `Part done: ${part.title}, next ${next.title} (${name})` });
+    return { value: { thought: assemble(db, gameId, row.id), next: 'continue' as NextStep }, changed: true };
+  });
 }
 
 /** Agent op `thoughtProgress`: a heartbeat note mirrored to the Daily run entry; never a state change, no history line. */
-export function thoughtProgress(_gameId: string, _body: ThoughtProgressBody, _opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
-  return NOT_BUILT;
+export function thoughtProgress(gameId: string, body: ThoughtProgressBody, opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
+  return run(gameId, opts, (db, at) => {
+    const b = parsed(ThoughtProgressBodySchema, body);
+    if (b.by !== undefined) byOf(b.by);
+    const row = mustRow(db, gameId, b.thoughtId);
+    mustLive(row);
+    setRow(db, row, {}, at);
+    mirror(db, gameId, row, row.state as ThoughtState, b.note.trim(), at);
+    return { value: { thought: assemble(db, gameId, row.id) }, changed: true };
+  });
 }
 
 /** Agent op `setRecipe`: the recipe fitted to the game, stored on the thought until part 0 is approved. */
-export function setRecipe(_gameId: string, _body: SetRecipeBody, _opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
-  return NOT_BUILT;
+export function setRecipe(gameId: string, body: SetRecipeBody, opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
+  return run(gameId, opts, (db, at) => {
+    const b = parsed(SetRecipeBodySchema, body);
+    if (b.by !== undefined) byOf(b.by);
+    const row = mustRow(db, gameId, b.thoughtId);
+    if (!row.fitting) refuse(`thought ${row.id} already follows the game's recipe; setRecipe is for part 0 of a fit`, 409);
+    workedPart(db, gameId, row.id, 0);
+    if (b.recipe.kind !== row.kind) refuse(`the recipe is for ${b.recipe.kind}, the thought is ${row.kind}`);
+    setRow(db, row, { recipe_json: JSON.stringify(b.recipe) }, at);
+    return { value: { thought: assemble(db, gameId, row.id) }, changed: true };
+  });
 }
+
+/* ------------------------------------------------------------ the runner's door */
 
 /** The runner's private state of a thought (never in the snapshot). */
 export interface ThoughtRunState {
@@ -77,8 +415,21 @@ export interface ThoughtRunState {
   turns: number;
 }
 
-export function getRunState(_gameId: string, _id: string, _opts: WriteOpts = {}): ThoughtRunState | undefined {
-  return undefined;
+export function getRunState(gameId: string, id: string, opts: WriteOpts = {}): ThoughtRunState | undefined {
+  const row = readRow(dbOf(opts), gameId, id);
+  if (!row) return undefined;
+  return {
+    recipe: storedRecipe(row),
+    ...(row.session_id ? { sessionId: row.session_id } : {}),
+    ...(row.worktree ? { worktree: row.worktree } : {}),
+    turns: row.turns,
+  };
+}
+
+/** The turn budget of a thought's current part (`budgetTurns`, else `RECIPE_DEFAULT_BUDGET`). */
+export function partBudget(gameId: string, id: string, opts: WriteOpts = {}): number {
+  const row = readRow(dbOf(opts), gameId, id);
+  return (row && specOf(row, row.part_index)?.budgetTurns) || RECIPE_DEFAULT_BUDGET;
 }
 
 /** The runner moves a thought: state, reason, branch, session, worktree, turns, the current part's state. History line on a state change. */
@@ -92,6 +443,47 @@ export interface ThoughtPatch {
   partState?: PartState;
 }
 
-export function patchThought(_gameId: string, _id: string, _patch: ThoughtPatch, _opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
-  return NOT_BUILT;
+const RUNNER = 'Poof';
+
+function patchLine(state: ThoughtState, title: string, reason: string | undefined): { kind: 'thought-ended' | 'thought-part'; what: string } {
+  const why = reason ? ` (${reason})` : '';
+  switch (state) {
+    case 'done': return { kind: 'thought-ended', what: `Thought merged: ${title}` };
+    case 'failed': return { kind: 'thought-ended', what: `Thought failed: ${title}${why}` };
+    case 'cancelled': return { kind: 'thought-ended', what: `Thought cancelled: ${title}` };
+    case 'stuck': return { kind: 'thought-part', what: `Thought stuck, it needs you: ${title}${why}` };
+    case 'interrupted': return { kind: 'thought-part', what: `Thought interrupted, press Resume: ${title}${why}` };
+    case 'applying': return { kind: 'thought-part', what: `Applying: ${title}` };
+    case 'review': return { kind: 'thought-part', what: `Waiting for your review: ${title}` };
+    default: return { kind: 'thought-part', what: `Thought running again: ${title}` };
+  }
+}
+
+export function patchThought(gameId: string, id: string, patch: ThoughtPatch, opts: WriteOpts = {}): WriteResult<{ thought: Thought }> {
+  return run(gameId, opts, (db, at) => {
+    const row = mustRow(db, gameId, id);
+    mustLive(row);
+    const p = patch ?? {};
+    if (p.turns !== undefined && (!Number.isInteger(p.turns) || p.turns < 0)) refuse('turns must be a whole number >= 0');
+    if (p.reason !== undefined && p.reason !== null && (typeof p.reason !== 'string' || p.reason.length > 400)) refuse('reason must be at most 400 characters');
+    if (p.branch !== undefined && (typeof p.branch !== 'string' || !p.branch || p.branch.length > 120)) refuse('branch must be 1..120 characters');
+    const rowPatch: RowPatch = {
+      state: p.state, reason: p.reason === undefined ? undefined : (p.reason?.trim() || null), branch: p.branch,
+      session_id: p.sessionId, worktree: p.worktree, turns: p.turns,
+    };
+    setRow(db, row, rowPatch, at);
+    if (p.partState !== undefined) setPart(db, gameId, row.id, row.part_index, { state: p.partState }, at);
+    const thought = assemble(db, gameId, row.id);
+    if (p.state !== undefined && p.state !== row.state) {
+      const reason = rowPatch.reason ?? undefined;
+      const line = patchLine(p.state, row.title, reason);
+      const part = thought.parts.find((x) => x.index === thought.partIndex);
+      const note = p.state === 'review' ? `Waiting for your review: ${part?.title ?? ''}`
+        : p.state === 'running' ? `Working on: ${part?.title ?? ''}`
+          : line.what;
+      mirror(db, gameId, row, p.state, note, at);
+      appendHistory(db, gameId, at, { who: RUNNER, kind: line.kind, from: row.state, to: p.state, what: line.what });
+    }
+    return { value: { thought }, changed: true };
+  });
 }

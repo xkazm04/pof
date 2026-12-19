@@ -11,7 +11,8 @@
  *  - Every value Poof derives (counts, what waits on the owner) is derived; an absent value is an omitted key.
  *
  * Owner moves arrive through `POST /api/games/[gameId]/thoughts` (create) and `.../thoughts/[id]/{review,cancel,resume}`;
- * the agent writes through the status write door (`submitPart`, `thoughtProgress`, `setRecipe`).
+ * the agent writes through the status write door (`submitPart`, `thoughtProgress`, `setRecipe`). A thought's files
+ * (pictures, audio) are served from its worktree by `GET .../thoughts/[id]/file?path=` until the merge.
  */
 import { z } from 'zod';
 import { IsoTime } from './common.ts';
@@ -102,6 +103,17 @@ export const PART_STATES = ['todo', 'running', 'review', 'approved', 'sent-back'
 export const PartStateSchema = z.enum(PART_STATES);
 export type PartState = z.infer<typeof PartStateSchema>;
 
+/** One of a `pick` item's variants, carried on the item itself (the owner picks one in the hall). */
+export const ThoughtVariantSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'must be a lowercase id'),
+  label: Short(60),
+  /** Markdown: what this take is. */
+  text: Short(2000).optional(),
+  /** A picture, served from the thought's worktree until the merge (`/thoughts/<id>/file?path=`). */
+  image: ViewImageRefSchema.optional(),
+});
+export type ThoughtVariant = z.infer<typeof ThoughtVariantSchema>;
+
 /** One produced item, as the agent submitted it. */
 export const ThoughtItemSchema = z.strictObject({
   id: StepId,
@@ -114,9 +126,11 @@ export const ThoughtItemSchema = z.strictObject({
   audio: Short(400).optional(),
   /** Files the item changed, relative to the worktree. */
   files: z.array(Short(400)).max(60).optional(),
-  /** A Decision Studio exploration holding the variants of a `pick` item. */
+  /** A `pick` item's variants (2-6); the owner picks one. The usual home of variants. */
+  variants: z.array(ThoughtVariantSchema).min(2).max(6).optional(),
+  /** Or: a Decision Studio exploration holding the variants (when the agent made them there). */
   explorationId: Short(80).optional(),
-  /** The variant the owner picked (Decision Studio variant id). */
+  /** The variant the owner picked: a `variants` id, or the Decision Studio variant id. */
   picked: Short(80).optional(),
 });
 export type ThoughtItem = z.infer<typeof ThoughtItemSchema>;

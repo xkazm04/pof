@@ -6,8 +6,9 @@
  *  - `setProduction { acts?, characters?, inventory?, by? }`: each part given replaces that part whole; parts left out
  *    keep what is stored. The result is validated as one (every act a character or an item names must exist). Writing
  *    the same production again changes nothing and appends no history.
- *  - `logWork { id?, title?, state, room?, note?, by? }`: start or plan a run (no id: a new one, `title` required) or
- *    move one (`id`). A run that reaches `done` or `failed` gets its end time; a history line is written when a run
+ *  - `logWork { id?, title?, state, room?, note?, by?, thoughtId? }`: start or plan a run (no id: a new one, `title`
+ *    required) or move one (`id`); `thoughtId` links the run to the owner's thought it works (`writeWork` is the same
+ *    body for a caller already in a transaction, the thoughts store). A run that reaches `done` or `failed` gets its end time; a history line is written when a run
  *    starts and when its state changes, never for a note alone (a heartbeat).
  *  - `recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at?, by? }`: record one tech
  *    indicator as just measured. A new id needs label and kind; a known id keeps what is not given, and its previous
@@ -93,6 +94,8 @@ export interface WorkInput {
   room?: string;
   note?: string;
   by?: string;
+  /** The owner's thought this run works (`t-<8 hex>`); kept when an update leaves it out. */
+  thoughtId?: string;
 }
 
 const TERMINAL: ReadonlySet<WorkState> = new Set(['done', 'failed']);
@@ -105,38 +108,52 @@ const short = (v: unknown, field: string, max: number): string | undefined => {
 
 export interface WorkWriteResult { id: string; state: WorkState; historyId?: number }
 
+const THOUGHT_ID = /^t-[0-9a-f]{8}$/;
+
 export function logWork(gameId: string, input: WorkInput, opts: WriteOpts = {}): WriteResult<WorkWriteResult> {
-  return run<WorkWriteResult>(gameId, opts, (db, at) => {
-    const st = WorkStateSchema.safeParse(input?.state);
-    if (!st.success) refuse(`state must be one of: ${WorkStateSchema.options.join(', ')}`);
-    const state = st.data as WorkState;
-    const title = short(input.title, 'title', 120);
-    const note = short(input.note, 'note', 400);
-    const room = input.room === undefined ? undefined
-      : (PLAN_ROOM_IDS as readonly string[]).includes(input.room) ? input.room : refuse(`room must be one of: ${PLAN_ROOM_IDS.join(', ')}`);
-    const ended = TERMINAL.has(state) ? at : null;
-    if (input.id === undefined) {
-      if (!title) refuse('title is required to start a run (give id to update one)');
-      const who = byOf(input.by);
-      const id = `w-${randomUUID().slice(0, 8)}`;
-      db.prepare(`INSERT INTO gs_work (game_id, id, title, by, state, room, note, started_at, updated_at, ended_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(gameId, id, title, who, state, room ?? null, note ?? null, at, at, ended);
-      touchMeta(db, gameId, at);
-      const historyId = appendHistory(db, gameId, at, { who, kind: 'work-logged', to: state, what: `Work ${state === 'running' ? 'started' : state}: ${title}` });
-      return { value: { id, state, historyId }, changed: true };
-    }
-    const cur = db.prepare('SELECT * FROM gs_work WHERE game_id = ? AND id = ?').get(gameId, input.id) as WorkRow | undefined;
-    if (!cur) refuse(`no work run ${JSON.stringify(input.id)} for ${gameId}`, 404);
-    const who = input.by === undefined ? cur.by : byOf(input.by);
-    db.prepare(`UPDATE gs_work SET title = ?, by = ?, state = ?, room = ?, note = ?, updated_at = ?, ended_at = ? WHERE game_id = ? AND id = ?`)
-      .run(title ?? cur.title, who, state, room ?? cur.room, note ?? cur.note, at, TERMINAL.has(state) ? (TERMINAL.has(cur.state as WorkState) && cur.ended_at ? cur.ended_at : at) : null, gameId, cur.id);
+  return run<WorkWriteResult>(gameId, opts, (db, at) => writeWork(db, gameId, at, input));
+}
+
+/**
+ * `logWork`'s body, for a caller already inside a status transaction (the thoughts store mirrors a thought onto its
+ * run in the same transaction). `history: false` skips the `work-logged` line: the caller writes its own.
+ */
+export function writeWork(
+  db: Database.Database, gameId: string, at: string, input: WorkInput, opts: { history?: boolean } = {},
+): { value: WorkWriteResult; changed: true } {
+  const withHistory = opts.history !== false;
+  const st = WorkStateSchema.safeParse(input?.state);
+  if (!st.success) refuse(`state must be one of: ${WorkStateSchema.options.join(', ')}`);
+  const state = st.data as WorkState;
+  const title = short(input.title, 'title', 120);
+  const note = short(input.note, 'note', 400);
+  const room = input.room === undefined ? undefined
+    : (PLAN_ROOM_IDS as readonly string[]).includes(input.room) ? input.room : refuse(`room must be one of: ${PLAN_ROOM_IDS.join(', ')}`);
+  const thoughtId = input.thoughtId === undefined ? undefined
+    : typeof input.thoughtId === 'string' && THOUGHT_ID.test(input.thoughtId) ? input.thoughtId : refuse('thoughtId must be t-<8 hex>');
+  const ended = TERMINAL.has(state) ? at : null;
+  if (input.id === undefined) {
+    if (!title) refuse('title is required to start a run (give id to update one)');
+    const who = byOf(input.by);
+    const id = `w-${randomUUID().slice(0, 8)}`;
+    db.prepare(`INSERT INTO gs_work (game_id, id, title, by, state, room, note, started_at, updated_at, ended_at, thought_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(gameId, id, title, who, state, room ?? null, note ?? null, at, at, ended, thoughtId ?? null);
     touchMeta(db, gameId, at);
-    if (cur.state === state) return { value: { id: cur.id, state }, changed: true };
-    const historyId = appendHistory(db, gameId, at, {
-      who, kind: 'work-logged', from: cur.state, to: state, what: `Work ${state}: ${title ?? cur.title}${note && TERMINAL.has(state) ? ` (${note})` : ''}`,
-    });
-    return { value: { id: cur.id, state, historyId }, changed: true };
+    if (!withHistory) return { value: { id, state }, changed: true };
+    const historyId = appendHistory(db, gameId, at, { who, kind: 'work-logged', to: state, what: `Work ${state === 'running' ? 'started' : state}: ${title}` });
+    return { value: { id, state, historyId }, changed: true };
+  }
+  const cur = db.prepare('SELECT * FROM gs_work WHERE game_id = ? AND id = ?').get(gameId, input.id) as WorkRow | undefined;
+  if (!cur) refuse(`no work run ${JSON.stringify(input.id)} for ${gameId}`, 404);
+  const who = input.by === undefined ? cur.by : byOf(input.by);
+  db.prepare(`UPDATE gs_work SET title = ?, by = ?, state = ?, room = ?, note = ?, updated_at = ?, ended_at = ?, thought_id = ? WHERE game_id = ? AND id = ?`)
+    .run(title ?? cur.title, who, state, room ?? cur.room, note ?? cur.note, at, TERMINAL.has(state) ? (TERMINAL.has(cur.state as WorkState) && cur.ended_at ? cur.ended_at : at) : null, thoughtId ?? cur.thought_id, gameId, cur.id);
+  touchMeta(db, gameId, at);
+  if (cur.state === state || !withHistory) return { value: { id: cur.id, state }, changed: true };
+  const historyId = appendHistory(db, gameId, at, {
+    who, kind: 'work-logged', from: cur.state, to: state, what: `Work ${state}: ${title ?? cur.title}${note && TERMINAL.has(state) ? ` (${note})` : ''}`,
   });
+  return { value: { id: cur.id, state, historyId }, changed: true };
 }
 
 export interface MetricInput {

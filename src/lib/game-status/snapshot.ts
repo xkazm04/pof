@@ -17,7 +17,9 @@
  *    retired id as its home), so history lines written before the eight-area change (never rewritten) stay valid.
  *  - Views: one per `gs_views` row, keyed by target; a row that no longer parses against `StatusViewSchema` (or
  *    whose target left the set) is skipped, never fatal. Meta milestones that no longer parse are omitted.
- *  - Production (`gs_production`, one row) and work runs (`gs_work`): read the same way, skipped when they no longer parse.
+ *  - Production (`gs_production`, one row) and work runs (`gs_work`, with the `thoughtId` they work): read the same way,
+ *    skipped when they no longer parse. Thoughts (`gs_thoughts` + parts, `readThoughts`): live ones and those changed
+ *    within `THOUGHT_WINDOW_MS`, newest first, omitted when none.
  */
 import type Database from 'better-sqlite3';
 import {
@@ -28,6 +30,7 @@ import {
   type HistoryKind, type Milestone, type ProblemAction, type Provenance, type StatusSnapshot, type StatusView,
 } from '@pof-std/contracts';
 import { expireInbox } from './writes';
+import { readThoughts } from '@/lib/dispatch/thoughtStore';
 import {
   ensureStatusTables, getStatusDb, type DecisionRow, type EvidenceRow, type HistoryRow, type MetaRow, type ProblemRow,
   type ViewRow, type ProductionRow, type WorkRow,
@@ -89,7 +92,7 @@ export function readWork(rows: readonly WorkRow[], now: Date): WorkRun[] | undef
   const keep = rows.filter((r) => r.state === 'planned' || r.state === 'running' || r.state === 'paused' || Date.parse(r.updated_at) >= since);
   const out = keep.slice(0, WORK_MAX).flatMap((r) => {
     const w = WorkRunSchema.safeParse(compact({
-      id: r.id, title: r.title, by: r.by, state: r.state, room: r.room ?? undefined, note: r.note ?? undefined,
+      id: r.id, title: r.title, by: r.by, state: r.state, room: r.room ?? undefined, note: r.note ?? undefined, thoughtId: r.thought_id ?? undefined,
       startedAt: r.started_at, updatedAt: r.updated_at, endedAt: r.ended_at ?? undefined,
     }));
     return w.success ? [w.data] : [];
@@ -244,5 +247,6 @@ export function buildSnapshot(gameId: string, now: Date = new Date(), opts: { db
     views: readViews(db.prepare('SELECT * FROM gs_views WHERE game_id = ? ORDER BY target').all(gameId) as ViewRow[]),
     production: readProduction(db.prepare('SELECT * FROM gs_production WHERE game_id = ?').get(gameId) as ProductionRow | undefined),
     work: readWork(db.prepare('SELECT * FROM gs_work WHERE game_id = ? ORDER BY updated_at DESC').all(gameId) as WorkRow[], now),
+    thoughts: readThoughts(gameId, now, { db }),
   });
 }

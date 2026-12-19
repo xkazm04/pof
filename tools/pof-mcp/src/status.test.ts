@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   STATUS_TOOLS, STATUS_WRITE_OPS, DECISION_ACTIONS, GAME_ID_PATTERN, LIST_CAP, STATUS_GUIDE, AREA_IDS, VIEW_BLOCK_TYPES, PLAN_ROOM_IDS, WORK_STATES,
-  ART_KINDS, SOUND_KINDS, METRIC_KINDS,
+  ART_KINDS, SOUND_KINDS, METRIC_KINDS, THOUGHT_ENDED,
   VIEW_ROOM_MAX, VIEW_HALL_MAX, summarizeSnapshot, phraseInboxItem,
 } from './tools/status.js';
 import { TOOLS, groupOf } from './tools/index.js';
@@ -110,6 +110,8 @@ test('the mirrored write ops, decision actions and game id rule equal the app\'s
   const blockSchema = status.slice(status.indexOf('export const ViewBlockSchema'), status.indexOf('export type ViewBlock '));
   assert.deepEqual([...VIEW_BLOCK_TYPES], [...blockSchema.matchAll(/type: z\.literal\('([a-z]+)'\)/g)].map((m) => m[1]), 'VIEW_BLOCK_TYPES drifted from status.ts');
   assert.ok(status.includes(`export const VIEW_ROOM_MAX = ${VIEW_ROOM_MAX};`) && status.includes(`export const VIEW_HALL_MAX = ${VIEW_HALL_MAX};`), 'view limits drifted from status.ts');
+  const dispatch = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'dispatch.ts'), 'utf8');
+  assert.deepEqual([...THOUGHT_ENDED], [...(dispatch.match(/THOUGHT_ENDED[^=]*= new Set\(\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1]), 'THOUGHT_ENDED drifted from dispatch.ts');
   const types = fs.readFileSync(path.join(REPO, 'src', 'lib', 'games', 'types.ts'), 'utf8');
   assert.ok(types.includes(`export const GAME_ID_PATTERN = ${GAME_ID_PATTERN.toString()};`), 'GAME_ID_PATTERN drifted from src/lib/games/types.ts');
 });
@@ -182,6 +184,19 @@ test('setView and the setMeta countdown pass through as written', async () => {
   for (const k of ['target', 'clear', 'launchLabel', 'milestones']) assert.ok(props[k], `${k} missing from the write schema`);
 });
 
+test('the thought ops pass through with their fields, which the write schema declares', async () => {
+  const { pof, calls } = mock(() => ({ next: 'wait' }));
+  const items = [{ id: 'lore', label: 'Lore', type: 'text', text: 'A turncoat knight.' }];
+  await tool('poof_status_write').handler({ gameId: 'demo', op: 'submitPart', thoughtId: 't-0123abcd', partIndex: 0, items, title: 'Sir Aldric' }, pof);
+  await tool('poof_status_write').handler({ gameId: 'demo', op: 'thoughtProgress', thoughtId: 't-0123abcd', note: 'Drafting' }, pof);
+  assert.deepEqual(calls.map((c) => c.body), [
+    { op: 'submitPart', thoughtId: 't-0123abcd', partIndex: 0, items, title: 'Sir Aldric' },
+    { op: 'thoughtProgress', thoughtId: 't-0123abcd', note: 'Drafting' },
+  ]);
+  const props = (tool('poof_status_write').inputSchema as { properties: Record<string, unknown> }).properties;
+  for (const k of ['thoughtId', 'partIndex', 'items', 'recipe']) assert.ok(props[k], `${k} missing from the write schema`);
+});
+
 test('a route refusal comes back word for word', async () => {
   const msg = 'vision.pitch is locked by the owner; an agent may not change it (the owner can move it on the Floor Plan)';
   const { pof } = mock(() => { throw new PofApiError(msg, 409); });
@@ -235,6 +250,21 @@ test('poof_status_get with a dimension returns that decision in full, its proble
   assert.ok(out.history.items.every((h: { dimension: string }) => h.dimension === 'vision.item0'));
   assert.equal(out.history.items.length, LIST_CAP);
   await assert.rejects(tool('poof_status_get').handler({ gameId: 'demo', dimension: 'vision.nope' }, pof), /not a decision of this game's set/);
+});
+
+test('poof_status_get lists live thoughts with their current part, never the items or ended ones', () => {
+  const part = (index: number, state: string) => ({ index, id: `p${index}`, title: `Part ${index}`, gate: 'review', state, items: [{ id: 'x', label: 'X', type: 'text', text: 'z'.repeat(300) }], updatedAt: 'T' });
+  const out = summarizeSnapshot({ ...snapshot(), thoughts: [
+    { id: 't-00000001', kind: 'character', title: 'Sir Aldric', state: 'review', partIndex: 1, parts: [part(0, 'approved'), part(1, 'review')] },
+    { id: 't-00000002', kind: 'quest', title: 'Old', state: 'done', partIndex: 0, parts: [part(0, 'approved')] },
+    { id: 't-00000003', kind: 'device', title: 'Stuck one', state: 'stuck', reason: 'ran out of turns', partIndex: 0, parts: [part(0, 'stuck')] },
+  ] }) as Record<string, any>;
+  assert.deepEqual(out.thoughts, [
+    { id: 't-00000001', kind: 'character', title: 'Sir Aldric', state: 'review', part: { index: 1, id: 'p1', title: 'Part 1', state: 'review' } },
+    { id: 't-00000003', kind: 'device', title: 'Stuck one', state: 'stuck', part: { index: 0, id: 'p0', title: 'Part 0', state: 'stuck' }, reason: 'ran out of turns' },
+  ]);
+  assert.ok(!JSON.stringify(out).includes('z'.repeat(100)), 'thought items must not be returned in the summary');
+  assert.deepEqual((summarizeSnapshot(snapshot()) as Record<string, any>).thoughts, []);
 });
 
 test('a partial or odd snapshot never crashes the summary', () => {
@@ -317,6 +347,7 @@ test('the guide covers (a)-(j) and the views, stays under ~1500 words and names 
   // 2026-12-18 for the trend and asks blocks, the progress/tally fields, the per-area content model and the
   // derive/ask rules (~245 tokens, most of them the two new one-line examples). Kept at 2000 on 2026-12-19: the block
   // catalogue went to one line so the rooms, production and daily-run sections fit.
+  // Kept at 2000 on 2026-12-19 for ## Thoughts (~130 tokens), paid for by tightening the intro, (b), (d), (i) and (j).
   assert.ok(words <= 2000, `the guide is ${words} words`);
   for (const t of ['parts?', 'wasOn', 'estimate?', 'unlocks', 'Never restate what Poof derives', 'Ask, never invent']) {
     assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
@@ -324,5 +355,7 @@ test('the guide covers (a)-(j) and the views, stays under ~1500 words and names 
   assert.ok(STATUS_GUIDE.includes('## (a0) A game that does not exist yet'), 'the new-game section is missing');
   for (const t of ['web-action', 'decision-story', 'npm run play', 'pof_decide_open', '/decide?g=']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   assert.doesNotMatch(STATUS_GUIDE, /gtai|rivet|uprising/i, 'the guide must stay game-agnostic');
+  assert.ok(STATUS_GUIDE.includes('## Thoughts'), 'the thoughts section is missing');
+  for (const t of ['submitPart', 'thoughtProgress', 'setRecipe', 'subagents', 'Fit the recipe', 'variants']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   for (const t of ['poof_game_register', 'poof_status_get', 'poof_status_write', 'poof_inbox', 'poof_inbox_ack']) assert.ok(STATUS_GUIDE.includes(t), `the guide never names ${t}`);
 });

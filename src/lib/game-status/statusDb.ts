@@ -9,7 +9,8 @@
  * code path that tried would fail its whole transaction instead of rewriting the record.
  *
  * Upgrades run here, idempotently, on every fresh handle (each is a no-op once applied):
- *  - `gs_meta.launch_label` / `gs_meta.milestones_json` are added when `PRAGMA table_info` lacks them;
+ *  - `gs_meta.launch_label` / `gs_meta.milestones_json` and `gs_work.thought_id` are added when `PRAGMA table_info`
+ *    lacks them (`gs_thoughts` / `gs_thought_parts` are the thoughts' tables, `docs/architecture/dispatch.md`);
  *  - the eight-area rename (2026-12-17, `DIMENSION_RENAMES` / `RETIRED_DIMENSIONS`): decision rows move to the new
  *    id (a row already under the new id wins and the old one is deleted); problems, evidence and inbox items are
  *    rewritten to the current id (a retired id goes to its home). Rows for retired decisions stay in `gs_decisions`
@@ -142,8 +143,45 @@ export function ensureStatusTables(db: Database.Database): void {
       PRIMARY KEY (game_id, id)
     );
     CREATE INDEX IF NOT EXISTS idx_gs_work_game ON gs_work(game_id, updated_at);
+    CREATE TABLE IF NOT EXISTS gs_thoughts (
+      game_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      text TEXT NOT NULL,
+      title TEXT NOT NULL,
+      room TEXT NOT NULL,
+      state TEXT NOT NULL,
+      part_index INTEGER NOT NULL,
+      reason TEXT,
+      branch TEXT,
+      work_run_id TEXT NOT NULL,
+      fitting INTEGER NOT NULL,
+      recipe_json TEXT,
+      session_id TEXT,
+      worktree TEXT,
+      turns INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      ended_at TEXT,
+      PRIMARY KEY (game_id, id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_gs_thoughts_game ON gs_thoughts(game_id, updated_at);
+    CREATE TABLE IF NOT EXISTS gs_thought_parts (
+      game_id TEXT NOT NULL,
+      thought_id TEXT NOT NULL,
+      idx INTEGER NOT NULL,
+      part_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      gate TEXT NOT NULL,
+      state TEXT NOT NULL,
+      items_json TEXT NOT NULL,
+      note TEXT,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (game_id, thought_id, idx)
+    );
   `);
   addMissingMetaColumns(db);
+  addMissingWorkColumns(db);
   migrateDimensionIds(db);
 }
 
@@ -151,6 +189,12 @@ function addMissingMetaColumns(db: Database.Database): void {
   const cols = new Set((db.prepare('PRAGMA table_info(gs_meta)').all() as { name: string }[]).map((c) => c.name));
   if (!cols.has('launch_label')) db.exec('ALTER TABLE gs_meta ADD COLUMN launch_label TEXT');
   if (!cols.has('milestones_json')) db.exec('ALTER TABLE gs_meta ADD COLUMN milestones_json TEXT');
+}
+
+/** `gs_work.thought_id` (spark floor-plan-dispatch, 2026-12-19): the owner's thought a run works, when it is one. */
+function addMissingWorkColumns(db: Database.Database): void {
+  const cols = new Set((db.prepare('PRAGMA table_info(gs_work)').all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has('thought_id')) db.exec('ALTER TABLE gs_work ADD COLUMN thought_id TEXT');
 }
 
 /** Old id -> current id, for every rename and every retired decision (a retired id goes to its home). */
@@ -229,7 +273,16 @@ export interface InboxRow {
 export interface ProductionRow { game_id: string; body_json: string; by: string; updated_at: string }
 export interface WorkRow {
   game_id: string; id: string; title: string; by: string; state: string; room: string | null; note: string | null;
-  started_at: string; updated_at: string; ended_at: string | null;
+  started_at: string; updated_at: string; ended_at: string | null; thought_id: string | null;
+}
+export interface ThoughtRow {
+  game_id: string; id: string; kind: string; text: string; title: string; room: string; state: string; part_index: number;
+  reason: string | null; branch: string | null; work_run_id: string; fitting: number; recipe_json: string | null;
+  session_id: string | null; worktree: string | null; turns: number; created_at: string; updated_at: string; ended_at: string | null;
+}
+export interface ThoughtPartRow {
+  game_id: string; thought_id: string; idx: number; part_id: string; title: string; gate: string; state: string;
+  items_json: string; note: string | null; updated_at: string;
 }
 export interface ViewRow {
   game_id: string; target: string; room_json: string | null; hall_json: string | null; by: string; updated_at: string;

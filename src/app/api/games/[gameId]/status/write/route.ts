@@ -10,8 +10,11 @@
  *  - `setMeta`        `{ pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones?, by? }`
  *  - `setView`        `{ target, room?, hall?, clear?, by? }` (blocks: `ViewBlockSchema` in `@pof-std/contracts`)
  *  - `setProduction`  `{ acts?, characters?, inventory?, metrics?, by? }` (each part replaces that part; `ProductionSchema`)
- *  - `logWork`        `{ id?, title?, state, room?, note?, by? }` (plan or start a work run, or move one by id)
+ *  - `logWork`        `{ id?, title?, state, room?, note?, by?, thoughtId? }` (plan or start a work run, or move one by id)
  *  - `recordMetric`   `{ id, label?, kind?, value, unit?, target?, better?, device?, note?, at?, by? }` (one tech indicator)
+ *  - `submitPart`     `{ thoughtId, partIndex, items, title?, by? }` (a thought's current part; `@/lib/dispatch/thoughtStore`)
+ *  - `thoughtProgress` `{ thoughtId, note, by? }` (a heartbeat while a part runs)
+ *  - `setRecipe`      `{ thoughtId, recipe, by? }` (the recipe fitted to the game, part 0 of a fit)
  * A refused or failed write answers an error envelope (400 / 404 / 409 / 500) and changes nothing.
  */
 import type { NextRequest } from 'next/server';
@@ -24,10 +27,12 @@ import {
   type AssetInput, type DecisionWrite, type MetaInput, type ProblemInput, type ViewInput, type WriteResult,
 } from '@/lib/game-status/writes';
 import { logWork, recordMetric, setProduction, type MetricInput, type ProductionInput, type WorkInput } from '@/lib/game-status/productionWrites';
+import { setRecipe, submitPart, thoughtProgress } from '@/lib/dispatch/thoughtStore';
+import type { SetRecipeBody, SubmitPartBody, ThoughtProgressBody } from '@pof-std/contracts';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric'] as const;
+const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe'] as const;
 
 type Body = Record<string, unknown>;
 
@@ -42,6 +47,9 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   setProduction: (g, b) => setProduction(g, b as ProductionInput),
   logWork: (g, b) => logWork(g, b as unknown as WorkInput),
   recordMetric: (g, b) => recordMetric(g, b as unknown as MetricInput),
+  submitPart: (g, b) => submitPart(g, b as unknown as SubmitPartBody),
+  thoughtProgress: (g, b) => thoughtProgress(g, b as unknown as ThoughtProgressBody),
+  setRecipe: (g, b) => setRecipe(g, b as unknown as SetRecipeBody),
 };
 
 export async function POST(req: NextRequest, ctx: Ctx) {

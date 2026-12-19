@@ -23,7 +23,7 @@ import { type ToolDef, reqStr, optStr, obj, STR, BOOL, readOnly, writes, qs } fr
 // ── Mirrors (guarded by status.test.ts) ────────────────────────────────────────────────────────────────
 
 /** Mirrors `STATUS_WRITE_OPS` in the write route. */
-export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric'] as const;
+export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric', 'submitPart', 'thoughtProgress', 'setRecipe'] as const;
 /** Mirrors `DECISION_ACTIONS` in `src/lib/game-status/writes.ts`. */
 export const DECISION_ACTIONS = ['ask', 'propose', 'confirm', 'change', 'lock', 'na', 'evidence', 'block', 'reopen'] as const;
 /** Mirrors `GAME_ID_PATTERN` (the `pof.game/1` slug rule). */
@@ -38,6 +38,8 @@ export const VIEW_BLOCK_TYPES = ['figure', 'text', 'facts', 'chips', 'steps', 'c
 /** The Floor Plan's rooms (`PLAN_ROOM_IDS`, `@pof-std/contracts` `production.ts`) and the work states. */
 export const PLAN_ROOM_IDS = ['vision', 'story', 'characters', 'run', 'art', 'sound', 'tech'] as const;
 export const WORK_STATES = ['planned', 'running', 'paused', 'done', 'failed'] as const;
+/** Mirrors `THOUGHT_ENDED` in `dispatch.ts`: a thought in one of these states is finished. */
+export const THOUGHT_ENDED = ['done', 'failed', 'cancelled'] as const;
 /** Mirrors `ART_KINDS`, `SOUND_KINDS` and `METRIC_KINDS` in `production.ts`. */
 export const ART_KINDS = ['environments', 'props', 'weapons', 'hud', 'marketing', 'effects', 'other'] as const;
 export const SOUND_KINDS = ['music', 'sfx', 'ambience', 'voice', 'other'] as const;
@@ -132,6 +134,7 @@ export function summarizeSnapshot(snap: unknown): Rec {
     production: productionSummary(s.production),
     work: arr(s.work).filter(isObj).filter((w) => w.state === 'running' || w.state === 'paused')
       .map((w) => ({ id: w.id, title: w.title, by: w.by, state: w.state, updatedAt: w.updatedAt })),
+    thoughts: thoughtsSummary(s.thoughts),
     note:
       (typeof inbox.pending === 'number' && inbox.pending > 0 ? `${inbox.pending} owner click(s) are pending: call poof_inbox first. ` : '')
       + 'Pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and history).',
@@ -234,7 +237,7 @@ export function phraseInboxItem(item: Rec, snap?: unknown): Rec {
 
 export const STATUS_GUIDE = `# Poof project status: onboarding and upkeep
 
-You keep a game's project status in Poof: its design decisions, its open problems, the evidence behind them and its assets. The owner sees it on the Floor Plan page and can click there; every click waits for you in an inbox. Work in this order.
+You keep a game's project status in Poof: its decisions, problems, evidence and assets. The owner sees it on the Floor Plan and clicks there; every click waits for you in an inbox. Work in this order.
 
 ## (a0) A game that does not exist yet
 With only an idea, the chat is your source. Before (a):
@@ -247,20 +250,20 @@ With only an idea, the chat is your source. Before (a):
 
 ## (a) Register the game
 1. Make sure the game's root folder has a \`pof.game.json\` (format \`pof.game/1\`): \`{ "format": "pof.game/1", "id": "<slug>", "title": "...", "framework": "<slug>", "engine": { "kind": "ue5|godot|web|story", "version": "..." }, "designDir"?: "<relative path>", "evidenceDir"?: "<relative path>" }\`. If it is missing, propose its full contents to the user and write it only after they agree.
-2. Register the folder with \`poof_game_register { root: "<absolute path>" }\`. Re-registering is harmless.
+2. Register the folder with \`poof_game_register { root: "<absolute path>" }\`.
 3. \`poof_status_get { gameId }\` answers "no project status yet" until your first write. \`poof_status_write { op: "setMeta", pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }\` onboards it.
 
 The status has eight areas: vision, play, story, systems, look, tech, ship, rights. Old ids still work and mean their new one (\`knowhow.tests\` is \`tech.tests\`, \`knowhow.playtest\` is \`play.playtest\`, \`knowhow.certification\` is \`ship.certification\`, every \`production.*\` is \`ship.*\`). \`knowhow.framework\` and \`knowhow.rules\` are gone: they are your settings, not decisions.
 
 ## (b) Read before you write
-Read the game's docs and machine-readable files first. Prefer generated sources (status files, evidence JSON, version pins, CI) over narrative docs, which go stale. When two sources disagree, trust the newer generated one and record the disagreement as a problem (d).
+Read the game's files first. Prefer generated sources (status files, evidence JSON, version pins, CI) over narrative docs, which go stale. When two sources disagree, trust the newer generated one and record the disagreement as a problem (d).
 
 ## (c) Draft decisions from files
 \`poof_status_get { gameId }\` lists every decision that is open, asked or proposed, by id. For each one a file answers, write \`{ op: "writeDecision", dimension, action: "propose", proposal, reason?, source }\`. \`source\` is the repo-relative path plus a line or key (\`docs/pitch.md:12\`). Keep proposals short, in the game's own words.
 Never confirm, change or lock a decision on the owner's behalf. Those are the owner's moves; "decide for me" in the inbox is the one exception.
 
 ## (d) Flag problems
-Stale or contradictory facts become problems: \`{ op: "openProblem", kind, dimension, severity: "blocked"|"attention", title, detail?, cause, action }\`. Typical causes: files disagree, evidence older than its claim, a question answered elsewhere, red CI. \`kind\` is a short slug (\`buildfail\`, \`stale-doc\`, ...).
+Stale or contradictory facts become problems: \`{ op: "openProblem", kind, dimension, severity: "blocked"|"attention", title, detail?, cause, action }\`. \`kind\` is a short slug (\`buildfail\`, \`stale-doc\`, ...).
 Every problem gets \`action: { who, what, needsHuman, choices }\`. Set \`needsHuman: true\` only when a person must act. When the owner must choose, give 2-3 \`choices: [{ label, then }]\`, where \`then\` says in a few words what happens next. Otherwise use \`choices: []\`. Use \`severity: "blocked"\` only when the decision cannot move until the problem is solved. Close a problem with \`{ op: "fixProblem", id, note }\` when it is solved.
 
 ## (e) Import evidence
@@ -280,18 +283,17 @@ After drafting, ask the user in chat about decisions no file answers. Ask one qu
 If the user answers in batches, ask several related questions at once and write every answer they give. A decision worth comparing goes to the Decision Studio instead: the \`decide\` tools (\`pof_decide_open\`, \`pof_decide_add_round\`; \`council\` tools make variants) and the page \`/decide?g=<gameId>\`. The owner's pick comes back as an answer in the inbox (i).
 
 ## (i) Every turn: the inbox first
-At the start of every turn, before anything else, call \`poof_inbox { gameId }\` (a hook may have listed the pending clicks already). For each click:
+Start every turn with \`poof_inbox { gameId }\`. For each click:
 1. Do what its \`todo\` says: bring the decisions that depend on it, the problems about it and the game's files into line.
 2. Settle it with \`poof_inbox_ack { gameId, id, state: "applied", note }\`, where the note says in one line what you changed.
 3. If you cannot apply it, use \`state: "failed"\` and give the reason.
 An unacked click expires after 7 days. A 409 on ack means it was already settled (superseded or expired); move on.
 
 ## (j) Tell the user what they will see
-After a pass, tell the user in a few lines what the Floor Plan now shows: readiness, which areas are done, partial or waiting, the top problem and its choices, what waits for their confirmation, and which question comes next.
-Point them to the Floor Plan to confirm, change, lock or answer. Their clicks reach you through the inbox.
+After a pass, tell the user in a few lines what the Floor Plan now shows: readiness, area states, the top problem and its choices, what waits for them, the next question. Their clicks reach you through the inbox.
 
 ## Rooms
-Seven rooms, the same for every game: Vision, Story, Characters, Daily run (top), Art, Sound, Tech (bottom); the hall between them shows the open room or decision. Each room is drawn from ONE general source, so fill the source, not a custom view:
+Seven rooms: Vision, Story, Characters, Daily run (top), Art, Sound, Tech (bottom); the hall between them shows the open room or decision. Each room is drawn from ONE general source, so fill the source, not a custom view:
 - **Vision**: the charter (vision, play, systems, ship, rights decisions, which move rarely) plus your views (below).
 - **Story**: \`acts\` with their beats. **Characters**: \`characters\`. **Art**, **Sound**: \`inventory\` by kind. **Tech**: indicators (\`recordMetric\`). **Daily run**: work runs (\`logWork\`).
 Decisions: look's sit in Art and Sound, \`story.cast\` and \`look.animation\` in Characters; each room's Review and Decisions buttons list them.
@@ -321,10 +323,29 @@ Plan: \`{ op: "logWork", title, state: "planned", room? }\`. Start: \`{ op: "log
 
 For the countdown and the ship timeline, set \`{ op: "setMeta", launchAt, launchLabel: "Steam Next Fest", milestones: [{ label, date: "YYYY-MM-DD", done? }] }\` (1 to 8 milestones).
 
+## Thoughts
+The owner sends thoughts from the Floor Plan; Poof runs each in its own worktree and names the thought and its current recipe part in your prompt. In that run:
+1. Work the current part only: what it \`produces\`, each item's \`brief\`. Use subagents for independent items. A \`pick: n\` item carries n \`variants: [{ id, label, text?, image? }]\`.
+2. While you work, \`{ op: "thoughtProgress", thoughtId, note }\` is the heartbeat.
+3. Part 0 "Fit the recipe": adapt Poof's default recipe to this game, store it with \`{ op: "setRecipe", thoughtId, recipe }\`, then submit it as the \`recipe\` text item.
+4. Finish with \`{ op: "submitPart", thoughtId, partIndex, items, title? }\`, one item per produced id. Then stop: the owner reviews, or Poof starts the next part. A part sent back carries the owner's note: redo it with that.
+
 ## Rules
 - Errors from a write come back word for word. Fix the call; do not retry it unchanged. A locked decision refuses every action but \`evidence\` (409).
 - Every write lands in the game's history: write only what you can cite.
 `;
+
+/** Live thoughts only (not done, failed or cancelled): id, title, state and the current part, never the items. */
+function thoughtsSummary(t: unknown) {
+  return arr(t).filter(isObj).filter((x) => !(THOUGHT_ENDED as readonly unknown[]).includes(x.state)).map((x) => {
+    const part = arr(x.parts).filter(isObj).find((p) => p.index === x.partIndex);
+    return {
+      id: x.id, kind: x.kind, title: x.title, state: x.state,
+      part: part ? { index: part.index, id: part.id, title: part.title, state: part.state } : { index: x.partIndex },
+      ...(x.reason ? { reason: x.reason } : {}),
+    };
+  });
+}
 
 /** Counts only: acts (with beats), characters (complete when every item of every facet is done or na), inventory groups, indicators. */
 function productionSummary(p: unknown) {
@@ -375,11 +396,11 @@ const WRITE_FIELDS: Record<string, unknown> = {
   id: { type: 'string', description: 'openProblem (optional, default p-<8 hex>) / fixProblem (required): the problem id. logWork: the run id. recordMetric: the indicator id ("fps-low", "build-size").' },
   kind: { type: 'string', description: `openProblem: a lowercase slug (buildfail, desync, fps, stale-doc, ...). recordMetric: ${METRIC_KINDS.join(', ')}.` },
   severity: { type: 'string', enum: ['blocked', 'attention'], description: 'openProblem.' },
-  title: { type: 'string', description: 'openProblem: one line.' },
+  title: { type: 'string', description: 'openProblem: one line. logWork: the run. submitPart: a better title for the thought.' },
   detail: STR,
   cause: { type: 'string', description: 'openProblem: why it is a problem (two files disagree, stale evidence, red CI, ...).' },
   owner: STR,
-  note: { type: 'string', description: 'fixProblem: how it was fixed.' },
+  note: { type: 'string', description: 'fixProblem: how it was fixed. logWork / thoughtProgress: what is happening now.' },
   name: { type: 'string', description: 'addEvidence: the check\'s name.' },
   passed: { type: 'boolean', description: 'addEvidence: did the check pass.' },
   runRef: { type: 'string', description: 'addEvidence: a run id or report path.' },
@@ -432,6 +453,19 @@ const WRITE_FIELDS: Record<string, unknown> = {
     items: { type: 'object' },
   },
   state: { type: 'string', enum: [...WORK_STATES], description: 'logWork: the run\'s state.' },
+  thoughtId: { type: 'string', description: 'submitPart / thoughtProgress / setRecipe: the thought (t-<8 hex>) your run works. logWork: links a run to a thought.' },
+  partIndex: { type: 'integer', minimum: 0, maximum: 8, description: 'submitPart: the thought\'s current part index.' },
+  items: {
+    type: 'array', minItems: 1, maxItems: 12,
+    description: 'submitPart: one item per id the recipe part produces, exactly those ids: { id, label, type: text|image|audio|file|production, text? (markdown), image?: { path } | { asset }, audio?, files?, variants? (a pick item: [{ id, label, text?, image? }], 2-6) }.',
+    items: { type: 'object', properties: { id: STR, label: STR, type: { type: 'string', enum: ['text', 'image', 'audio', 'file', 'production'] }, text: STR, variants: { type: 'array', items: { type: 'object' } } }, required: ['id', 'label', 'type'] },
+  },
+  recipe: {
+    type: 'object',
+    description: 'setRecipe: the recipe fitted to this game (pof.recipe/1): { format: "pof.recipe/1", kind, title, room, summary?, parts: [{ id, title, gate: review|auto, budgetTurns?, produces: [{ id, label, type, pick?, brief? }] }], apply: { gates: [shell commands] } }; the last part must be gate review.',
+    properties: { format: { type: 'string', enum: ['pof.recipe/1'] }, kind: STR, title: STR, room: STR, parts: { type: 'array', items: { type: 'object' } }, apply: { type: 'object' } },
+    required: ['format', 'kind', 'title', 'room', 'parts', 'apply'],
+  },
 };
 
 // ── tools ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -450,7 +484,7 @@ export const STATUS_TOOLS: ToolDef[] = [
     name: 'poof_status_get',
     annotations: readOnly('Poof status: read'),
     description:
-      'A bounded summary of a game\'s project status: readiness, the eight areas with counts, the dominant item, the decisions that are asked, proposed or open (by id), the ranked open problems, the pending inbox count, and which view targets are set (and which areas still show no room). '
+      'A bounded summary of a game\'s project status: readiness, the eight areas with counts, the dominant item, the decisions that are asked, proposed or open (by id), the ranked open problems, the pending inbox count, which view targets are set (and which areas still show no room), and the owner\'s live thoughts (id, title, state, current part). '
       + 'Never lists every decision in full; pass `dimension` to read one decision in full (answer, proposal, reason, provenance, its problems and its history). '
       + 'A game with nothing written yet answers an error "<id> has no project status yet".',
     inputSchema: obj({ gameId: GAME_ID, dimension: DIMENSION }, ['gameId']),
@@ -473,7 +507,8 @@ export const STATUS_TOOLS: ToolDef[] = [
       + 'fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; '
       + 'setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? }; '
       + 'setProduction { acts?, characters?, inventory?, metrics? } (each part replaces that part); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); '
-      + 'recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured). '
+      + 'recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); '
+      + 'for a thought run: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit). '
       + 'A refusal comes back as an error with the app\'s message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.',
     inputSchema: obj({ gameId: GAME_ID, op: { type: 'string', enum: [...STATUS_WRITE_OPS], description: 'Which write.' }, ...WRITE_FIELDS }, ['gameId', 'op']),
     handler: async (args, pof) => {
