@@ -1,0 +1,159 @@
+/**
+ * The apply step and the thought worktree (spark floor-plan-dispatch, WP2) on a temp game repo: gates in the
+ * worktree, the merge from the main checkout, worktree removal without --force, the branch kept.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { continueThought, setRunnerDeps, thoughtRunSettled } from '@/lib/dispatch/runner';
+import { boundedReason } from '@/lib/dispatch/apply';
+import { prepareThoughtWorktree, removeThoughtWorktree, thoughtPathsFor, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
+import { FakeExecutor, FakeStore, GAME, RECIPE, makeRepos, pathsDeps, type Repos } from './dispatchFixture';
+
+let repos: Repos;
+let paths: ThoughtPaths;
+let restoreDeps: (() => void) | undefined;
+beforeAll(async () => {
+  repos = makeRepos();
+  const p = await thoughtPathsFor(GAME, { env: { POF_GAME_ROOT_DEMO: repos.game }, repoRoot: repos.pof });
+  if (!p.ok) throw new Error(p.error);
+  paths = p.data;
+});
+afterAll(() => repos.restore());
+afterEach(() => { restoreDeps?.(); restoreDeps = undefined; });
+
+const ok = (cmd: string) => `node -e "${cmd}"`;
+
+/** A thought waiting to apply, with a worktree holding one committed and one uncommitted file. */
+async function applyingThought(store: FakeStore, gates: string[]): Promise<{ id: string; worktree: string }> {
+  const t = store.add({ ...RECIPE, apply: { gates } }, { partIndex: 2, state: 'applying' });
+  t.parts[2].state = 'approved';
+  const wt = await prepareThoughtWorktree(paths, t.id);
+  if (!wt.ok) throw new Error(wt.error);
+  fs.writeFileSync(path.join(wt.data.worktree, `${t.id}-lore.md`), 'lore\n');
+  repos.git(wt.data.worktree, 'add', '.');
+  repos.git(wt.data.worktree, 'commit', '-q', '-m', 'lore');
+  fs.writeFileSync(path.join(wt.data.worktree, `${t.id}-voice.md`), 'voice\n');
+  restoreDeps = setRunnerDeps({ ...store.deps(), ...new FakeExecutor(() => {}).deps(), ...pathsDeps(repos) });
+  return { id: t.id, worktree: wt.data.worktree };
+}
+
+async function apply(id: string): Promise<void> {
+  const r = continueThought(GAME, id, 'apply');
+  expect(r.ok).toBe(true);
+  await thoughtRunSettled(GAME, id);
+}
+
+const branchExists = (id: string) => repos.git(repos.game, 'branch', '--list', `thought/${id}`).trim() !== '';
+
+describe('apply', () => {
+  it('green gates: commits the worktree, merges into main, removes the worktree, keeps the branch', async () => {
+    const store = new FakeStore();
+    const { id, worktree } = await applyingThought(store, [ok('process.exit(0)')]);
+    await apply(id);
+    const t = store.get(id).thought;
+    expect(t.state).toBe('done');
+    expect(t.reason).toBeUndefined();
+    expect(fs.existsSync(path.join(repos.game, `${id}-lore.md`))).toBe(true);
+    expect(fs.existsSync(path.join(repos.game, `${id}-voice.md`))).toBe(true);
+    expect(repos.git(repos.game, 'branch', '--show-current').trim()).toBe('main');
+    expect(repos.git(repos.game, 'status', '--porcelain').trim()).toBe('');
+    expect(fs.existsSync(worktree)).toBe(false);
+    expect(branchExists(id)).toBe(true);
+    expect(store.problems).toHaveLength(0);
+  });
+
+  it('a red gate: failed with the command and its output, branch and worktree kept, a problem opened', async () => {
+    const store = new FakeStore();
+    const { id, worktree } = await applyingThought(store, [ok('process.exit(0)'), ok("console.log('boom-at-the-gate');process.exit(3)")]);
+    const mainBefore = repos.git(repos.game, 'rev-parse', 'HEAD').trim();
+    await apply(id);
+    const t = store.get(id).thought;
+    expect(t.state).toBe('failed');
+    expect(t.reason).toContain('exited 3');
+    expect(t.reason).toContain('boom-at-the-gate');
+    expect((t.reason ?? '').length).toBeLessThanOrEqual(400);
+    expect(repos.git(repos.game, 'rev-parse', 'HEAD').trim()).toBe(mainBefore);
+    expect(fs.existsSync(worktree)).toBe(true);
+    expect(branchExists(id)).toBe(true);
+    expect(store.problems.map((p) => p.kind)).toEqual(['thought-apply']);
+  });
+
+  it('a dirty main checkout: failed with the reason, nothing merged', async () => {
+    const store = new FakeStore();
+    const { id } = await applyingThought(store, []);
+    const readme = path.join(repos.game, 'README.md');
+    fs.writeFileSync(readme, 'game, edited by hand\n');
+    try {
+      const mainBefore = repos.git(repos.game, 'rev-parse', 'HEAD').trim();
+      await apply(id);
+      const t = store.get(id).thought;
+      expect(t.state).toBe('failed');
+      expect(t.reason).toBe(`the game's main checkout is not clean; branch thought/${id} is ready to merge`);
+      expect(repos.git(repos.game, 'rev-parse', 'HEAD').trim()).toBe(mainBefore);
+      expect(branchExists(id)).toBe(true);
+    } finally {
+      repos.git(repos.game, 'checkout', '--', 'README.md');
+    }
+  });
+
+  it('refuses to apply a thought that is not applying', () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { state: 'review' });
+    restoreDeps = setRunnerDeps({ ...store.deps(), ...pathsDeps(repos) });
+    const r = continueThought(GAME, t.id, 'apply');
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe('thought worktree', () => {
+  it('resolves the paths of any game root: <root>-wt, main branch detected', () => {
+    expect(paths.worktreesDir).toBe(`${repos.game}-wt`);
+    expect(paths.mainBranch).toBe('main');
+    expect(paths.gameRoot).toBe(repos.game);
+  });
+
+  it('reuses an existing worktree, and removal unlinks a junction instead of following it', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE);
+    const first = await prepareThoughtWorktree(paths, t.id);
+    if (!first.ok) throw new Error(first.error);
+    expect(first.data.reused).toBe(false);
+    const again = await prepareThoughtWorktree(paths, t.id);
+    expect(again.ok && again.data.reused).toBe(true);
+
+    // A shared folder linked in as node_modules: removal must not delete through it.
+    const shared = path.join(repos.root, 'shared-node-modules');
+    fs.mkdirSync(shared, { recursive: true });
+    fs.writeFileSync(path.join(shared, 'keep.txt'), 'shared\n');
+    fs.symlinkSync(shared, path.join(first.data.worktree, 'node_modules'), 'junction');
+    fs.writeFileSync(path.join(first.data.worktree, '.git-info-exclude-check'), '');
+    // An untracked file blocks a plain remove (never --force): the reason is returned.
+    const refused = await removeThoughtWorktree(paths, first.data.worktree);
+    expect(refused.ok).toBe(false);
+    fs.rmSync(path.join(first.data.worktree, '.git-info-exclude-check'));
+    const removed = await removeThoughtWorktree(paths, first.data.worktree);
+    expect(removed.ok).toBe(true);
+    expect(fs.existsSync(first.data.worktree)).toBe(false);
+    expect(fs.readFileSync(path.join(shared, 'keep.txt'), 'utf8')).toBe('shared\n');
+    expect(branchExists(t.id)).toBe(true);
+
+    // A kept branch with no worktree gets one again.
+    const back = await prepareThoughtWorktree(paths, t.id);
+    expect(back.ok && back.data.reused).toBe(true);
+  });
+
+  it('refuses to remove a folder that is not a thought worktree', async () => {
+    const r = await removeThoughtWorktree(paths, repos.game);
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe('boundedReason', () => {
+  it('keeps the head and the tail of the output within 400 characters', () => {
+    const r = boundedReason('gate `npm test` exited 1', `${'x'.repeat(1000)} the last line`);
+    expect(r.length).toBeLessThanOrEqual(400);
+    expect(r.startsWith('gate `npm test` exited 1: ...')).toBe(true);
+    expect(r.endsWith('the last line')).toBe(true);
+  });
+});

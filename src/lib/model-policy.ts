@@ -23,6 +23,7 @@ export type TaskClass =
   | 'judge-visual'          // strict visual judge (Opus vision, WS2)
   | 'fix-content'           // repair a failed content step
   | 'author-ue-test'        // author a UE automation test / C++ rules
+  | 'agent-session'         // a resumable multi-turn agent session working in a game worktree (Studio, thoughts)
   | 'benchmark';            // the WS3 benchmark harness itself
 
 export interface ModelChoice {
@@ -61,6 +62,7 @@ export const DEFAULT_POLICY: Record<TaskClass, ModelChoice> = {
   'judge-visual': { model: 'opus', effort: 'high' },
   'fix-content': { model: 'sonnet', effort: 'medium' },
   'author-ue-test': { model: 'opus', effort: 'medium' },
+  'agent-session': { model: 'opus', effort: 'medium' },
   'benchmark': { model: 'sonnet', effort: 'medium' },
 };
 
@@ -129,6 +131,11 @@ export function taskClassForDispatchType(taskType: string | undefined | null): T
     case 'generate-gas-effects':
     case 'run-ai-tests':
       return 'author-ue-test';
+    // Long agent sessions in a game worktree: a Studio thread's turn (threadRunner already asked for
+    // 'studio-turn' and ran unpinned because it was missing here) and a thought's part (dispatch runner).
+    case 'studio-turn':
+    case 'thought-part':
+      return 'agent-session';
     default:
       // checklist, quick-action, ask-claude, interactive, wbp-starter, procgen-dungeon,
       // biome-scatter, mixamo-import, character-setup, audio-import, unknown → no pin.

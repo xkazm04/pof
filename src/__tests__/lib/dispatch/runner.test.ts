@@ -1,0 +1,176 @@
+/**
+ * The thought runner (spark floor-plan-dispatch, WP2) with an injected fake executor and an in-memory store, on temp
+ * git repos (the worktree and the fence are real git). No Claude run is spawned.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  BUDGET_REASON, INTERRUPTED_REASON, continueThought, liveThoughtTurns, markInterruptedThoughts, setRunnerDeps,
+  startThought, stopThought, thoughtRunSettled,
+} from '@/lib/dispatch/runner';
+import { taskClassForDispatchType } from '@/lib/model-policy';
+import { FakeExecutor, FakeStore, GAME, RECIPE, makeRepos, pathsDeps, type Repos, type TurnScript } from './dispatchFixture';
+
+let repos: Repos;
+let restoreDeps: (() => void) | undefined;
+beforeAll(() => { repos = makeRepos(); });
+afterAll(() => repos.restore());
+afterEach(() => { restoreDeps?.(); restoreDeps = undefined; });
+
+function wire(store: FakeStore, script: TurnScript): FakeExecutor {
+  const exec = new FakeExecutor(script);
+  restoreDeps = setRunnerDeps({ ...store.deps(), ...exec.deps(), ...pathsDeps(repos) });
+  return exec;
+}
+
+async function settled(id: string): Promise<void> {
+  const p = thoughtRunSettled(GAME, id);
+  expect(p).toBeDefined();
+  await p;
+}
+
+describe('thought runner: turns', () => {
+  it('runs part by part: brief, auto chain, stop at review, next turn after approval', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE);
+    const exec = wire(store, (turn) => { if (turn <= 3) store.submit(t.id); });
+
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    await settled(t.id);
+    // Turn 1: the first-turn brief with the owner's words and the part's produces; turn 2 chained by the auto part.
+    expect(exec.spawns).toHaveLength(2);
+    const [s1, s2] = exec.spawns;
+    expect(s1.prompt).toContain('A turncoat knight who sells the castle gate');
+    expect(s1.prompt).toContain('`lore-idea` "Lore idea"');
+    expect(s1.prompt).toContain('submitPart');
+    expect(s1.resume).toBeUndefined();
+    expect(s1.cwd).toBe(path.join(`${repos.game}-wt`, `thought-${t.id}`));
+    expect(s1.opts.mcpConfigPath).toBe('C:/fake/mcp.json');
+    expect(s1.opts.logDir).toBe('C:/fake/logs');
+    expect(s1.opts.attribution?.taskType).toBe('thought-part');
+    expect(s2.resume).toBe('s-1');
+    expect(s2.prompt).toContain('`concept` "Art concept"');
+    expect(s2.prompt).toContain('Make 3 distinct variants');
+    // The review part was submitted: the run waits.
+    expect(store.get(t.id).thought.state).toBe('review');
+    expect(store.get(t.id).thought.branch).toBe(`thought/${t.id}`);
+    expect(repos.git(s1.cwd, 'branch', '--show-current').trim()).toBe(`thought/${t.id}`);
+
+    store.approve(t.id);
+    expect(continueThought(GAME, t.id, 'approved').ok).toBe(true);
+    await settled(t.id);
+    expect(exec.spawns).toHaveLength(3);
+    expect(exec.spawns[2].prompt).toContain('`voice-line` "Voice line"');
+    expect(exec.spawns[2].resume).toBe('s-1');
+    expect(store.get(t.id).thought.state).toBe('review');
+  });
+
+  it('a part never submitted takes turns until its budget, then the thought is stuck', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 }); // the art part: budgetTurns 3
+    const exec = wire(store, () => {});
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    await settled(t.id);
+    expect(exec.spawns).toHaveLength(3);
+    expect(exec.spawns[1].prompt).toContain('Submit the part with submitPart');
+    const after = store.get(t.id).thought;
+    expect(after.state).toBe('stuck');
+    expect(after.reason).toBe(BUDGET_REASON);
+    expect(after.parts[1].state).toBe('stuck');
+
+    // Resume resets the part's turns and runs again.
+    let resumed = 0;
+    restoreDeps?.();
+    const exec2 = wire(store, () => { resumed++; store.submit(t.id); });
+    expect(continueThought(GAME, t.id, 'resume').ok).toBe(true);
+    await settled(t.id);
+    expect(resumed).toBe(1);
+    expect(exec2.spawns[0].prompt).toContain('pressed Resume');
+    expect(store.get(t.id).thought.state).toBe('review');
+  });
+
+  it('the door refuses a second run of the same thought and counts live turns', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    wire(store, () => { store.submit(t.id); });
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    const again = startThought(GAME, t.id);
+    expect(again.ok).toBe(false);
+    if (!again.ok) expect(again.error).toContain('already running');
+    expect(liveThoughtTurns(GAME)).toBe(1);
+    expect(liveThoughtTurns('other-game')).toBe(0);
+    await settled(t.id);
+    expect(liveThoughtTurns()).toBe(0);
+  });
+
+  it('a fence breach (the main checkout changed) stops the thought and opens a problem', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    const stray = path.join(repos.game, 'STRAY.md');
+    const exec = wire(store, () => { fs.writeFileSync(stray, 'outside the worktree\n'); store.submit(t.id); });
+    try {
+      expect(startThought(GAME, t.id).ok).toBe(true);
+      await settled(t.id);
+    } finally {
+      fs.rmSync(stray, { force: true });
+    }
+    expect(exec.spawns).toHaveLength(1);
+    const after = store.get(t.id).thought;
+    expect(after.state).toBe('stuck');
+    expect(after.reason).toContain('Fence breach');
+    expect(after.reason).toContain('STRAY.md');
+    expect(store.problems).toHaveLength(1);
+    expect(store.problems[0].kind).toBe('thought-fence');
+    expect(store.problems[0].detail).toContain('STRAY.md');
+  });
+
+  it('stopThought aborts the live turn and keeps the worktree', async () => {
+    const store = new FakeStore();
+    const t = store.add(RECIPE, { partIndex: 1 });
+    const exec = wire(store, () => 'hang');
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    while (exec.spawns.length === 0) await new Promise((r) => setTimeout(r, 10));
+    const stopped = await stopThought(GAME, t.id);
+    expect(stopped).toEqual({ ok: true, data: { stopped: true } });
+    expect(liveThoughtTurns(GAME)).toBe(0);
+    expect(fs.existsSync(exec.spawns[0].cwd)).toBe(true);
+    expect(store.get(t.id).thought.state).toBe('running'); // the route cancels in the store
+    expect(await stopThought(GAME, t.id)).toEqual({ ok: true, data: { stopped: false } });
+  });
+
+  it('a thought with no recipe gets the fit brief (default recipe, setRecipe, part 0)', async () => {
+    const store = new FakeStore();
+    const t = store.add(null);
+    const exec = wire(store, () => { store.submit(t.id); });
+    expect(startThought(GAME, t.id).ok).toBe(true);
+    await settled(t.id);
+    const p = exec.spawns[0].prompt;
+    expect(p).toContain('fit the recipe');
+    expect(p).toContain('op: "setRecipe"');
+    expect(p).toContain('"format": "pof.recipe/1"');
+    expect(store.get(t.id).thought.state).toBe('review');
+  });
+});
+
+describe('markInterruptedThoughts', () => {
+  it('flips running and applying thoughts with no live turn, and nothing else', () => {
+    const store = new FakeStore();
+    const running = store.add(RECIPE);
+    const applying = store.add(RECIPE, { state: 'applying' });
+    const review = store.add(RECIPE, { state: 'review' });
+    wire(store, () => {});
+    expect(markInterruptedThoughts()).toBe(2);
+    expect(store.get(running.id).thought.state).toBe('interrupted');
+    expect(store.get(running.id).thought.reason).toBe(INTERRUPTED_REASON);
+    expect(store.get(applying.id).thought.state).toBe('interrupted');
+    expect(store.get(review.id).thought.state).toBe('review');
+  });
+});
+
+describe('model policy', () => {
+  it('thought parts and Studio turns resolve a pinned task class', () => {
+    expect(taskClassForDispatchType('thought-part')).toBe('agent-session');
+    expect(taskClassForDispatchType('studio-turn')).toBe('agent-session');
+  });
+});

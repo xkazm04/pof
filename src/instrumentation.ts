@@ -1,4 +1,5 @@
-// Next.js server instrumentation. Registers three server-startup hooks:
+// Next.js server instrumentation. Registers four server-startup hooks (the fourth, the thoughts restart scan, is
+// described where it runs):
 //   1. the nightly-build cron — a 1-minute interval that asks the scheduler
 //      whether a build is due and starts it if so, and (self-throttled to once
 //      per TTL window) purges expired request_log idempotency entries so that
@@ -38,6 +39,17 @@ export async function register(): Promise<void> {
     registerGateNotifier();
   } catch (err) {
     logger.warn(`[gate-notifier] registration failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  // Thoughts (spark floor-plan-dispatch): a thought left `running`/`applying` by the previous process has no live
+  // turn now, so it becomes `interrupted` with Resume. Once per process (behind the same guard as the cron);
+  // isolated: a broken status DB must not stop the cron.
+  try {
+    const { markInterruptedThoughts } = await import('@/lib/dispatch/runner');
+    const flipped = markInterruptedThoughts();
+    if (flipped > 0) logger.info(`[dispatch] ${flipped} thought${flipped === 1 ? '' : 's'} marked interrupted after the restart`);
+  } catch (err) {
+    logger.warn(`[dispatch] restart scan failed: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   const timer = setInterval(() => {

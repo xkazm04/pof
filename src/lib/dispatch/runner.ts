@@ -7,31 +7,367 @@
  * budget, then `stuck`. After the last approval: the apply step (the recipe's gates in the worktree, merge to the
  * game's main branch when green, else `failed` with the branch kept and a problem opened).
  *
- * STUB (spark floor-plan-dispatch): the Director committed these signatures before the fan-out; WP2 builds them.
+ * The lock: a run (a chain of turns, or the apply) is registered SYNCHRONOUSLY in the door, before any await, so a
+ * second door call for the same thought refuses. Every collaborator sits in `RunnerDeps`, so tests inject a fake
+ * executor and an in-memory store (`setRunnerDeps`).
  */
-import { err, type Result } from '@/types/result';
+import type { Recipe, Thought, ThoughtKind } from '@pof-std/contracts';
+import { RECIPE_DEFAULT_BUDGET } from '@pof-std/contracts';
+import path from 'node:path';
+import {
+  abortExecution as cliAbort, getExecution, startExecution as cliStart, type CLIExecutionEvent, type StartExecutionOptions,
+} from '@/lib/claude-terminal/cli-service';
+import { getRunState, getThought, listLiveThoughts, patchThought, type ThoughtPatch, type ThoughtRunState } from '@/lib/dispatch/thoughtStore';
+import { defaultRecipe as recipeDefault } from '@/lib/dispatch/recipes';
+import { applyThought, boundedReason, runGateCommand, type GateRun } from '@/lib/dispatch/apply';
+import {
+  buildThoughtFirstPrompt, buildThoughtLaterPrompt, recipePartFor, type BriefContext, type LaterTurn,
+} from '@/lib/dispatch/thoughtBrief';
+import { prepareThoughtWorktree, removeThoughtWorktree, thoughtPathsFor, type ThoughtPaths } from '@/lib/dispatch/thoughtWorktree';
+import { openProblem, type ProblemInput, type WriteOpts, type WriteResult } from '@/lib/game-status/writes';
+import { checkThoughtFence, snapshotThoughtFence } from '@/lib/dispatch/thoughtFence';
+import { studioMcpConfigForTurn } from '@/lib/studio/studioMcp';
+import { runGit, type GitRun } from '@/lib/studio/worktree';
+import { resolveDbPath } from '@/lib/db';
+import { resolveGame, listRegisteredGames } from '@/lib/games/registered/registeredGames';
+import { BUILT_IN_GAME_IDS } from '@/lib/games/types';
+import { resolveDispatchModelChoice } from '@/lib/model-policy';
+import { logger } from '@/lib/logger';
+import { ok, err, type Result } from '@/types/result';
+
+/** Who the runner writes as (history lines, problems). */
+export const RUNNER_BY = 'poof-runner';
+export const INTERRUPTED_REASON = 'Poof restarted while this thought ran';
+export const BUDGET_REASON = 'turn budget reached';
+
+/** Where thought sessions' terminal logs go (never inside the game worktree): `~/.pof/dispatch/logs` by default. */
+export function dispatchLogDir(env: Readonly<Record<string, string | undefined>> = process.env): string {
+  return path.join(path.dirname(resolveDbPath(env)), 'dispatch', 'logs');
+}
+
+/* ------------------------------------------------------------ collaborators */
+
+export interface RunnerDeps {
+  getThought: (gameId: string, id: string) => Thought | undefined;
+  getRunState: (gameId: string, id: string) => ThoughtRunState | undefined;
+  patchThought: (gameId: string, id: string, patch: ThoughtPatch) => WriteResult<{ thought: Thought }>;
+  listLiveThoughts: (gameId: string) => Thought[];
+  openProblem: (gameId: string, input: ProblemInput, opts?: WriteOpts) => WriteResult<{ id: string; historyId: number }>;
+  startExecution: (cwd: string, prompt: string, resumeSessionId: string | undefined, onEvent: (e: CLIExecutionEvent) => void, opts: StartExecutionOptions) => string;
+  abortExecution: (executionId: string) => boolean;
+  /** Call `cb` once when the execution's process closes (a clean exit with no result line emits no event). */
+  onExecutionClose: (executionId: string, cb: () => void) => void;
+  thoughtPaths: (gameId: string) => Promise<Result<ThoughtPaths, string>>;
+  git: GitRun;
+  runGate: GateRun;
+  mcpConfigPath: () => Result<string, string>;
+  logDir: () => string;
+  modelChoice: () => { model?: string; effort?: string };
+  gameTitle: (gameId: string) => string;
+  defaultRecipe: (kind: ThoughtKind) => Recipe | null;
+  /** Every game id the restart scan visits (built-in + registered). */
+  listGameIds: () => string[];
+}
+
+function defaultDeps(): RunnerDeps {
+  return {
+    getThought: (g, id) => getThought(g, id),
+    getRunState: (g, id) => getRunState(g, id),
+    patchThought: (g, id, p) => patchThought(g, id, p),
+    listLiveThoughts: (g) => listLiveThoughts(g),
+    openProblem,
+    startExecution: (cwd, prompt, resume, onEvent, opts) => cliStart(cwd, prompt, resume, onEvent, opts),
+    abortExecution: cliAbort,
+    onExecutionClose: (id, cb) => { getExecution(id)?.process?.once('close', () => setImmediate(cb)); },
+    thoughtPaths: (g) => thoughtPathsFor(g),
+    git: runGit,
+    runGate: runGateCommand,
+    mcpConfigPath: () => studioMcpConfigForTurn(),
+    logDir: () => dispatchLogDir(),
+    modelChoice: () => resolveDispatchModelChoice({ taskType: 'thought-part' }),
+    gameTitle: (g) => { const r = resolveGame(g); return r.ok ? r.data.title : g; },
+    defaultRecipe: recipeDefault,
+    listGameIds: () => [...BUILT_IN_GAME_IDS, ...listRegisteredGames().map((e) => e.id)],
+  };
+}
+
+let deps: RunnerDeps = defaultDeps();
+
+/** Tests: replace collaborators; returns the restore. */
+export function setRunnerDeps(over: Partial<RunnerDeps>): () => void {
+  const before = deps;
+  deps = { ...deps, ...over };
+  return () => { deps = before; };
+}
+
+/* ------------------------------------------------------------ the live runs */
+
+interface RunCtx {
+  gameId: string;
+  thoughtId: string;
+  job: 'turns' | 'apply';
+  executionId?: string;
+  stopping: boolean;
+  done: Promise<void>;
+  resolveDone: () => void;
+}
+
+const g = globalThis as typeof globalThis & { __pofThoughtRuns?: Map<string, RunCtx> };
+const runs: Map<string, RunCtx> = (g.__pofThoughtRuns ??= new Map());
+const keyOf = (gameId: string, id: string) => `${gameId}/${id}`;
+
+/** Resolves when the thought's live run (its chain of turns, or the apply) has fully ended; undefined when none is live. */
+export function thoughtRunSettled(gameId: string, thoughtId: string): Promise<void> | undefined {
+  return runs.get(keyOf(gameId, thoughtId))?.done;
+}
+
+/** How many thought turns run right now (the admission door's count), for one game or all. An apply counts as one. */
+export function liveThoughtTurns(gameId?: string): number {
+  let n = 0;
+  for (const r of runs.values()) if (gameId === undefined || r.gameId === gameId) n++;
+  return n;
+}
+
+/* ------------------------------------------------------------ the door */
+
+function lock(gameId: string, thoughtId: string, job: RunCtx['job']): RunCtx {
+  let resolveDone = () => {};
+  const done = new Promise<void>((r) => { resolveDone = r; });
+  const ctx: RunCtx = { gameId, thoughtId, job, stopping: false, done, resolveDone };
+  runs.set(keyOf(gameId, thoughtId), ctx);
+  return ctx;
+}
+
+function release(ctx: RunCtx): void {
+  if (runs.get(keyOf(ctx.gameId, ctx.thoughtId)) === ctx) runs.delete(keyOf(ctx.gameId, ctx.thoughtId));
+  ctx.resolveDone();
+}
+
+/** Take the lock, apply the opening patch (if any), run `job` in the background. */
+function admit(t: Thought, gameId: string, job: RunCtx['job'], open: ThoughtPatch | null, why: LaterTurn): Result<{ started: true }, string> {
+  const ctx = lock(gameId, t.id, job);
+  if (open) {
+    const p = deps.patchThought(gameId, t.id, open);
+    if (!p.ok) { release(ctx); return err(`could not start the thought: ${p.error}`); }
+  }
+  const work = job === 'apply' ? runApply(ctx) : runTurns(ctx, why);
+  void work.catch((e) => {
+    logger.error('[dispatch] thought run crashed', e);
+    const reason = boundedReason('the run failed inside Poof', e instanceof Error ? e.message : String(e));
+    deps.patchThought(gameId, t.id, job === 'apply' ? { state: 'failed', reason } : { state: 'stuck', reason, partState: 'stuck' });
+  }).finally(() => release(ctx));
+  return ok({ started: true });
+}
+
+function doorThought(gameId: string, thoughtId: string): Result<Thought, string> {
+  if (runs.has(keyOf(gameId, thoughtId))) return err('a turn is already running for this thought');
+  const t = deps.getThought(gameId, thoughtId);
+  return t ? ok(t) : err(`no thought ${thoughtId} for ${gameId}`);
+}
 
 /** Start a newly created thought's first part in the background. Returns at once. */
-export function startThought(_gameId: string, _thoughtId: string): Result<{ started: true }, string> {
-  return err('the thought runner is not built yet');
+export function startThought(gameId: string, thoughtId: string): Result<{ started: true }, string> {
+  const d = doorThought(gameId, thoughtId);
+  if (!d.ok) return d;
+  if (d.data.state !== 'running') return err(`the thought is ${d.data.state}, not running`);
+  return admit(d.data, gameId, 'turns', null, { kind: 'next-part' });
 }
 
 /** Run the thought on after the owner approved or sent back a part, or pressed Resume. Returns at once. */
-export function continueThought(_gameId: string, _thoughtId: string, _why: 'approved' | 'sent-back' | 'resume' | 'apply'): Result<{ started: true }, string> {
-  return err('the thought runner is not built yet');
+export function continueThought(gameId: string, thoughtId: string, why: 'approved' | 'sent-back' | 'resume' | 'apply'): Result<{ started: true }, string> {
+  const d = doorThought(gameId, thoughtId);
+  if (!d.ok) return d;
+  const t = d.data;
+  const part = t.parts[t.partIndex];
+  switch (why) {
+    case 'approved':
+    case 'sent-back': {
+      if (t.state !== 'running') return err(`the thought is ${t.state}, not running`);
+      const later: LaterTurn = why === 'approved' ? { kind: 'next-part' } : { kind: 'sent-back', note: part?.note ?? '' };
+      return admit(t, gameId, 'turns', { turns: 0 }, later);
+    }
+    case 'apply':
+      if (t.state !== 'applying') return err(`the thought is ${t.state}, not applying`);
+      return admit(t, gameId, 'apply', null, { kind: 'resume' });
+    case 'resume': {
+      if (t.state !== 'stuck' && t.state !== 'interrupted') return err(`the thought is ${t.state}; only a stuck or interrupted thought resumes`);
+      const last = t.parts.length - 1;
+      if (t.partIndex === last && part?.state === 'approved') return admit(t, gameId, 'apply', { state: 'applying', reason: null }, { kind: 'resume' });
+      if (part?.state === 'review') return err('the part waits for your review');
+      return admit(t, gameId, 'turns', { state: 'running', reason: null, turns: 0, partState: 'running' }, { kind: 'resume' });
+    }
+  }
 }
 
 /** Stop a running thought (cancel): abort the live turn, keep the worktree and branch. */
-export async function stopThought(_gameId: string, _thoughtId: string): Promise<Result<{ stopped: boolean }, string>> {
-  return err('the thought runner is not built yet');
-}
-
-/** How many thought turns run right now (the admission door's count), for one game or all. */
-export function liveThoughtTurns(_gameId?: string): number {
-  return 0;
+export async function stopThought(gameId: string, thoughtId: string): Promise<Result<{ stopped: boolean }, string>> {
+  const ctx = runs.get(keyOf(gameId, thoughtId));
+  if (!ctx) return ok({ stopped: false });
+  if (ctx.job === 'apply') return err('the thought is applying (checks and merge); it cannot be stopped half-way');
+  ctx.stopping = true;
+  if (ctx.executionId) deps.abortExecution(ctx.executionId);
+  await ctx.done;
+  return ok({ stopped: true });
 }
 
 /** On server start: every thought left `running` or `applying` without a live turn becomes `interrupted`. Returns how many. */
 export function markInterruptedThoughts(): number {
-  return 0;
+  let n = 0;
+  let games: string[];
+  try { games = deps.listGameIds(); } catch (e) {
+    logger.warn('[dispatch] cannot list games for the restart scan', e);
+    return 0;
+  }
+  for (const gameId of games) {
+    let live: Thought[];
+    try { live = deps.listLiveThoughts(gameId); } catch (e) {
+      logger.warn(`[dispatch] cannot list live thoughts of ${gameId}`, e);
+      continue;
+    }
+    for (const t of live) {
+      if ((t.state !== 'running' && t.state !== 'applying') || runs.has(keyOf(gameId, t.id))) continue;
+      const p = deps.patchThought(gameId, t.id, { state: 'interrupted', reason: INTERRUPTED_REASON });
+      if (p.ok) n++;
+      else logger.warn(`[dispatch] could not mark ${gameId}/${t.id} interrupted: ${p.error}`);
+    }
+  }
+  return n;
+}
+
+/* ------------------------------------------------------------ a turn */
+
+type TurnOutcome = { ok: true } | { ok: false; error: string };
+
+function runOneTurn(ctx: RunCtx, cwd: string, prompt: string, resume: string | undefined, label: string, mcpConfigPath: string): Promise<TurnOutcome> {
+  return new Promise((resolve) => {
+    let finished = false;
+    const finish = (o: TurnOutcome) => { if (!finished) { finished = true; resolve(o); } };
+    const onEvent = (e: CLIExecutionEvent) => {
+      if (e.type === 'init' || e.type === 'result') {
+        const sid = e.data.sessionId;
+        if (typeof sid === 'string' && sid && deps.getRunState(ctx.gameId, ctx.thoughtId)?.sessionId !== sid) {
+          // Kept at once: a turn stopped mid-way still resumes the same session next time.
+          deps.patchThought(ctx.gameId, ctx.thoughtId, { sessionId: sid });
+        }
+      }
+      if (e.type === 'result') finish(e.data.isError === true ? { ok: false, error: 'the session reported an error result' } : { ok: true });
+      else if (e.type === 'error') finish({ ok: false, error: String(e.data.message ?? 'unknown error') });
+    };
+    let executionId: string;
+    try {
+      executionId = deps.startExecution(cwd, prompt, resume, onEvent, {
+        mcpConfigPath, logDir: deps.logDir(), ...deps.modelChoice(),
+        attribution: { taskType: 'thought-part', taskLabel: label, sessionKey: keyOf(ctx.gameId, ctx.thoughtId) },
+      });
+    } catch (e) {
+      finish({ ok: false, error: e instanceof Error ? e.message : 'the session did not start' });
+      return;
+    }
+    ctx.executionId = executionId;
+    if (ctx.stopping) deps.abortExecution(executionId);
+    deps.onExecutionClose(executionId, () => finish(ctx.stopping ? { ok: false, error: 'stopped' } : { ok: false, error: 'the session ended without a result' }));
+  });
+}
+
+function stuck(ctx: RunCtx, reason: string): void {
+  const p = deps.patchThought(ctx.gameId, ctx.thoughtId, { state: 'stuck', reason: boundedReason(reason), partState: 'stuck' });
+  if (!p.ok) logger.warn(`[dispatch] could not mark ${ctx.thoughtId} stuck (${reason}): ${p.error}`);
+}
+
+function problem(ctx: RunCtx, kind: 'thought-fence' | 'thought-apply', title: string, detail: string): void {
+  const r = deps.openProblem(ctx.gameId, {
+    kind, dimension: kind === 'thought-fence' ? 'ship.agents' : 'tech.tests',
+    severity: kind === 'thought-fence' ? 'blocked' : 'attention', title: title.slice(0, 200), detail: detail.slice(0, 4000), by: RUNNER_BY,
+  });
+  if (!r.ok) logger.warn(`[dispatch] could not open the ${kind} problem for ${ctx.thoughtId}: ${r.error}`);
+}
+
+async function runTurns(ctx: RunCtx, firstWhy: LaterTurn): Promise<void> {
+  const paths = await deps.thoughtPaths(ctx.gameId);
+  if (!paths.ok) return stuck(ctx, `the thought cannot start: ${paths.error}`);
+  let why = firstWhy;
+  for (;;) {
+    if (ctx.stopping) return;
+    const t = deps.getThought(ctx.gameId, ctx.thoughtId);
+    if (!t || t.state !== 'running') return;
+    const rs = deps.getRunState(ctx.gameId, ctx.thoughtId);
+    if (!rs) return stuck(ctx, 'the runner state of the thought is missing');
+
+    const wt = await prepareThoughtWorktree(paths.data, t.id, deps.git);
+    if (!wt.ok) return stuck(ctx, `could not prepare the worktree: ${wt.error}`);
+    for (const w of wt.data.warnings) logger.warn(`[dispatch] ${t.id}: ${w}`);
+    if (rs.worktree !== wt.data.worktree || t.branch !== wt.data.branch) {
+      deps.patchThought(ctx.gameId, t.id, { worktree: wt.data.worktree, branch: wt.data.branch });
+    }
+    const roots = { gameRoot: paths.data.gameRoot, worktree: wt.data.worktree };
+    const snap = await snapshotThoughtFence(roots, deps.git);
+    if (!snap.ok) return stuck(ctx, `the fence snapshot failed: ${snap.error}`);
+    if (ctx.stopping) return;
+    const mcp = deps.mcpConfigPath();
+    if (!mcp.ok) return stuck(ctx, `the turn did not start: ${mcp.error}`);
+
+    const startIndex = t.partIndex;
+    const part = t.parts[startIndex];
+    const budget = recipePartFor(rs.recipe, part)?.budgetTurns ?? RECIPE_DEFAULT_BUDGET;
+    const turnNo = rs.turns + 1;
+    const bctx: BriefContext = {
+      gameId: ctx.gameId, gameTitle: deps.gameTitle(ctx.gameId), thought: t, recipe: rs.recipe,
+      defaultRecipe: deps.defaultRecipe(t.kind), worktree: wt.data.worktree, branch: wt.data.branch,
+      mainBranch: paths.data.mainBranch, budget,
+    };
+    const prompt = rs.sessionId ? buildThoughtLaterPrompt(bctx, why) : buildThoughtFirstPrompt(bctx);
+    deps.patchThought(ctx.gameId, t.id, { turns: turnNo });
+    const outcome = await runOneTurn(ctx, wt.data.worktree, prompt, rs.sessionId, t.title, mcp.data);
+    ctx.executionId = undefined;
+
+    const breaches = await checkThoughtFence(roots, snap.data, wt.data.branch, deps.git);
+    if (breaches.length) {
+      const detail = `Fence breach: ${breaches.join(' | ')}`;
+      problem(ctx, 'thought-fence', `Thought ${t.id} changed files outside its worktree`, detail);
+      if (!ctx.stopping) stuck(ctx, detail);
+      return;
+    }
+    if (ctx.stopping) return;
+    if (!outcome.ok) return stuck(ctx, `the turn failed: ${outcome.error}`);
+
+    const after = deps.getThought(ctx.gameId, t.id);
+    if (!after || after.state !== 'running') return; // review, cancelled, ...: wait for the owner
+    if (after.partIndex !== startIndex) {
+      // An auto part was approved inside the turn: the next part, with a fresh budget.
+      deps.patchThought(ctx.gameId, t.id, { turns: 0 });
+      why = { kind: 'next-part' };
+      continue;
+    }
+    const cur = after.parts[after.partIndex];
+    if (cur?.state !== 'running' && cur?.state !== 'sent-back') return;
+    if (turnNo >= budget) return stuck(ctx, BUDGET_REASON);
+    why = { kind: 'nudge', turn: turnNo + 1 };
+  }
+}
+
+/* ------------------------------------------------------------ apply */
+
+async function runApply(ctx: RunCtx): Promise<void> {
+  const fail = (reason: string, detail = reason) => {
+    const r = boundedReason(reason);
+    deps.patchThought(ctx.gameId, ctx.thoughtId, { state: 'failed', reason: r });
+    problem(ctx, 'thought-apply', `Thought ${ctx.thoughtId} did not merge`, detail);
+  };
+  const t = deps.getThought(ctx.gameId, ctx.thoughtId);
+  const rs = deps.getRunState(ctx.gameId, ctx.thoughtId);
+  if (!t || !rs) return fail('the thought or its runner state is missing');
+  if (!rs.recipe) return fail('the thought has no recipe, so there are no checks to run before the merge');
+  const paths = await deps.thoughtPaths(ctx.gameId);
+  if (!paths.ok) return fail(`cannot apply: ${paths.error}`);
+  const wt = await prepareThoughtWorktree(paths.data, t.id, deps.git);
+  if (!wt.ok) return fail(`could not open the worktree: ${wt.error}`);
+  const out = await applyThought(
+    { paths: paths.data, thoughtId: t.id, thoughtTitle: t.title, worktree: wt.data.worktree, gates: rs.recipe.apply.gates },
+    { git: deps.git, runGate: deps.runGate },
+  );
+  if (!out.merged) return fail(out.reason);
+  const done = deps.patchThought(ctx.gameId, t.id, { state: 'done', reason: null });
+  if (!done.ok) logger.warn(`[dispatch] ${t.id} merged but could not be marked done: ${done.error}`);
+  const removed = await removeThoughtWorktree(paths.data, wt.data.worktree, deps.git);
+  if (!removed.ok) logger.warn(`[dispatch] ${t.id} merged; the worktree stays: ${removed.error}`);
 }
