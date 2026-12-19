@@ -12,7 +12,7 @@ import { routeDemand, type DemandPolicy, type DemandResult } from '@pof-std/engi
 import { canonicalJson } from '../cache.ts';
 import { checkHeightfield, checkMesh, checkTextureContainer, sha256Of } from './blobChecks.ts';
 import { loadTranscoder, type Transcoder } from './transcode.ts';
-import { renderViews } from './views.ts';
+import { renderViews, type ViewPoint } from './views.ts';
 
 export interface VerifyOptions {
   root: string;
@@ -21,6 +21,10 @@ export interface VerifyOptions {
   views: boolean;
   /** Default `<root>/views`. */
   viewsDir?: string;
+  /** The texture target the views sample at (default 256); views only. */
+  viewTexels?: number;
+  /** Extra viewpoints: `at-<k>-eye.png` and `at-<k>-oblique.png` per point; one outside the grid is a `world` problem. */
+  viewAt?: ViewPoint[];
 }
 
 type Kind = 'texture' | 'mesh' | 'heightfield';
@@ -383,7 +387,8 @@ async function verifyInto(o: VerifyOptions, report: VerifyReport, add: Add): Pro
 
   if (o.views) {
     try {
-      await renderViews({ root: o.root, world, catalog, shards, dir: o.viewsDir ?? join(o.root, 'views') });
+      const r = await renderViews({ root: o.root, world, catalog, shards, dir: o.viewsDir ?? join(o.root, 'views'), viewTexels: o.viewTexels, viewAt: o.viewAt });
+      for (const detail of r.problems) add('world', detail);
     } catch (e) {
       add('world', `the views could not be rendered: ${message(e)}`);
     }

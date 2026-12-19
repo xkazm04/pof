@@ -15,8 +15,13 @@ const USAGE = `poof-cook: the asset compiler of the 3D trial
 usage:
   cook inspect <file.glb>   print each mesh's vertex and triangle counts and every gate finding (exit 1 when refused)
   cook verify --world <dir> [--transcode-sample N] [--views] [--views-dir <dir>]
+              [--view-texels N] [--view-at <x>,<z>,<yawDegrees>]...
                             verify a cooked world from its files alone: print the report, write <dir>/verify-report.json
                             (default sample 32 textures; views go to <dir>/views) (exit 1 when any problem)
+                            --view-texels: the texture target the views sample at, 64 to 4096 (default 256)
+                            --view-at: one more viewpoint standing on the ground at world (x, z), yaw in degrees
+                            (0 looks toward +z, positive toward +x); repeatable, writes at-<k>-eye.png and
+                            at-<k>-oblique.png; both need --views
   cook help                 print this text
 
 exit codes: 0 ok, 1 refused or failed, 2 bad arguments`;
@@ -45,6 +50,8 @@ async function verify(args: string[], out: CliOut): Promise<number> {
   let transcodeSample = 32;
   let views = false;
   let viewsDir: string | undefined;
+  let viewTexels: number | undefined;
+  const viewAt: { x: number; z: number; yawDegrees: number }[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     const value = (): string | undefined => (i + 1 < args.length ? args[++i] : undefined);
@@ -63,6 +70,22 @@ async function verify(args: string[], out: CliOut): Promise<number> {
         out.error(`--transcode-sample takes a non-negative integer, got ${v ?? 'nothing'}`);
         return 2;
       }
+    } else if (a === '--view-texels') {
+      const v = value();
+      viewTexels = v !== undefined && /^\d+$/.test(v) ? Number(v) : NaN;
+      if (!(viewTexels >= 64 && viewTexels <= 4096)) {
+        out.error(`--view-texels takes an integer from 64 to 4096, got ${v ?? 'nothing'}`);
+        return 2;
+      }
+    } else if (a === '--view-at') {
+      const v = value();
+      const parts = v === undefined ? [] : v.split(',');
+      const n = parts.map((p) => (p.trim() === '' ? NaN : Number(p)));
+      if (n.length !== 3 || !n.every(Number.isFinite)) {
+        out.error(`--view-at takes <x>,<z>,<yawDegrees> (three finite numbers), got ${v ?? 'nothing'}`);
+        return 2;
+      }
+      viewAt.push({ x: n[0], z: n[1], yawDegrees: n[2] });
     } else {
       out.error(`verify: unknown argument ${a}`);
       return 2;
@@ -72,7 +95,11 @@ async function verify(args: string[], out: CliOut): Promise<number> {
     out.error('verify needs --world <dir>');
     return 2;
   }
-  const report = await verifyWorld({ root, transcodeSample, views, viewsDir });
+  if (!views && (viewTexels !== undefined || viewAt.length > 0)) {
+    out.error('--view-at and --view-texels need --views');
+    return 2;
+  }
+  const report = await verifyWorld({ root, transcodeSample, views, viewsDir, viewTexels, viewAt: viewAt.length > 0 ? viewAt : undefined });
   out.log(reportMarkdown(report));
   // Write the JSON only into a folder that exists: verifying a path that is not there must not create it.
   const isDir = await stat(root).then((s) => s.isDirectory(), () => false);

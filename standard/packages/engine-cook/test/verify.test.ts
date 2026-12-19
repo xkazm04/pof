@@ -238,4 +238,34 @@ describe('cook verify', () => {
     expect(await runCli(['verify', '--world', empty, '--transcode-sample', 'x'], out)).toBe(2);
     expect(await runCli(['verify', '--world', empty, '--bogus'], out)).toBe(2);
   });
+
+  it('renders views at a texture target and extra viewpoints: --view-texels and --view-at', async () => {
+    const root = await world();
+    const views = join(base, 'cli-views');
+    const { out } = capture();
+    expect(await runCli(['verify', '--world', root, '--transcode-sample', '0', '--views', '--views-dir', views, '--view-texels', '512', '--view-at', '8,8,0', '--view-at', '-0.5e1,20,-90'], out)).toBe(1);
+    // The second point (-5, 20) is outside the 32 m grid: a problem, and its views are not written.
+    const json = JSON.parse(await readFile(join(root, 'verify-report.json'), 'utf8')) as VerifyReport;
+    expect(json.problems).toEqual([{ where: 'world', detail: expect.stringContaining('(-5, 20)') }]);
+    const files = await readdir(views);
+    expect(files).toContain('at-1-eye.png');
+    expect(files).toContain('at-1-oblique.png');
+    expect(files).not.toContain('at-2-eye.png');
+  });
+
+  it('refuses a bad --view-texels or --view-at, or either without --views, with exit 2', async () => {
+    const root = join(base, 'never-read');
+    const usage = async (args: string[], message: string) => {
+      const { lines, out } = capture();
+      expect(await runCli(['verify', '--world', root, ...args], out), args.join(' ')).toBe(2);
+      expect(lines.join('\n')).toContain(message);
+    };
+    for (const v of ['63', '4097', '256.5', 'x', '1e3', '']) await usage(['--views', '--view-texels', v], `--view-texels takes an integer from 64 to 4096, got ${v}`);
+    await usage(['--views', '--view-texels'], '--view-texels takes an integer from 64 to 4096, got nothing');
+    for (const v of ['1,2', '1,2,3,4', '1,x,3', '1,,3', 'Infinity,0,0', '1,2,NaN']) await usage(['--views', '--view-at', v], `--view-at takes <x>,<z>,<yawDegrees> (three finite numbers), got ${v}`);
+    await usage(['--views', '--view-at'], '--view-at takes <x>,<z>,<yawDegrees> (three finite numbers), got nothing');
+    await usage(['--view-at', '1,2,3'], '--view-at and --view-texels need --views');
+    await usage(['--view-texels', '512'], '--view-at and --view-texels need --views');
+    expect(existsSync(root)).toBe(false);
+  });
 });

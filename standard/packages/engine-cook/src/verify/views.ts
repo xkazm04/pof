@@ -7,12 +7,16 @@
  * Yaw 0 looks toward +z; positive yaw turns toward +x. A teleport view draws the detail and room layers of
  * cells within 2 cells of the camera's cell, the coarse layers of the other cells within 8, and the root
  * beyond that.
+ * Extra viewpoints (`viewAt`, k from 1) add `at-<k>-eye.png` and `at-<k>-oblique.png`, built like a teleport's two
+ * views from a point standing on the ground: the sim heightfield of the cell holding it, bilinear between samples.
+ * `viewTexels` (default 256) is the texture target every view samples at (see `textureLevel`).
  */
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { createRaster, type Camera, type Raster, type Vec3 } from './raster.ts';
-import { ASSET_CACHE_BUDGET_BYTES, drawLayer, openAssets, type Assets, type WorldData } from './sceneFromCatalog.ts';
+import { heightAt, type Heightfield } from '@pof-std/engine-world';
+import { ASSET_CACHE_BUDGET_BYTES, drawLayer, openAssets, TEXTURE_TARGET, type Assets, type WorldData } from './sceneFromCatalog.ts';
 import { loadTranscoder } from './transcode.ts';
 
 export const VIEW_WIDTH = 960;
@@ -87,8 +91,58 @@ async function fromCamera(w: WorldData, assets: Assets, camera: Camera): Promise
   return raster;
 }
 
+/**
+ * Ground height in metres at (x, z) metres from the heightfield's first sample: bilinear between the four
+ * samples around the point; the last row and column interpolate inside the final span. Clamped to the field.
+ */
+export function groundHeight(h: Heightfield, x: number, z: number): number {
+  const last = h.samples - 1;
+  const fx = Math.min(Math.max(x / h.spacing, 0), last);
+  const fz = Math.min(Math.max(z / h.spacing, 0), last);
+  const ix = Math.min(Math.floor(fx), last - 1);
+  const iz = Math.min(Math.floor(fz), last - 1);
+  const [tx, tz] = [fx - ix, fz - iz];
+  const row = (k: number) => heightAt(h, ix, k) * (1 - tx) + heightAt(h, ix + 1, k) * tx;
+  return row(iz) * (1 - tz) + row(iz + 1) * tz;
+}
+
+export interface ViewPoint {
+  x: number;
+  z: number;
+  /** 0 looks toward +z; positive turns toward +x. */
+  yawDegrees: number;
+}
+
+export interface ViewsOptions {
+  dir: string;
+  cacheBudgetBytes?: number;
+  /** The texture target every view samples at (default 256). */
+  viewTexels?: number;
+  viewAt?: ViewPoint[];
+}
+
+/** The ground height under a viewpoint from the cooked sim heightfield, or why it cannot be read. */
+async function groundUnder(w: WorldData, assets: Assets, p: ViewPoint): Promise<{ y: number } | { problem: string }> {
+  const g = w.world.grid;
+  const [maxX, maxZ] = [g.originX + g.cellsX * g.cellSize, g.originZ + g.cellsZ * g.cellSize];
+  if (!(p.x >= g.originX && p.x <= maxX && p.z >= g.originZ && p.z <= maxZ)) return { problem: 'is outside the grid' };
+  const cx = Math.min(Math.floor((p.x - g.originX) / g.cellSize), g.cellsX - 1);
+  const cz = Math.min(Math.floor((p.z - g.originZ) / g.cellSize), g.cellsZ - 1);
+  for (const s of w.shards) {
+    const c = s.cells.find((c) => c.x === cx && c.z === cz);
+    if (!c) continue;
+    const d = s.resources[c.sim.heightfield];
+    const h = d && d.kind === 'heightfield' ? await assets.heightfield(d.sha256) : undefined;
+    if (!h) return { problem: `lies in cell ${cx},${cz}, whose sim heightfield cannot be read` };
+    return { y: groundHeight(h, p.x - (g.originX + cx * g.cellSize), p.z - (g.originZ + cz * g.cellSize)) };
+  }
+  return { problem: `lies in cell ${cx},${cz}, which is not in the catalog` };
+}
+
 export interface ViewsResult {
   files: string[];
+  /** Why an extra viewpoint was not rendered, one line each; the verifier reports them at `world`. */
+  problems: string[];
   /** Over all views: the largest decoded-asset cache any one view held, and the evictions summed. */
   cache: { peakBytes: number; budgetBytes: number; evictions: number };
 }
@@ -97,13 +151,14 @@ export interface ViewsResult {
  * Renders every view into `dir`. Each view opens its own asset cache (bounded by `cacheBudgetBytes`, default
  * ASSET_CACHE_BUDGET_BYTES) and drops it when the view is written, so nothing decoded outlives its view.
  */
-export async function renderViews(w: WorldData & { dir: string; cacheBudgetBytes?: number }): Promise<ViewsResult> {
+export async function renderViews(w: WorldData & ViewsOptions): Promise<ViewsResult> {
   await mkdir(w.dir, { recursive: true });
   const transcoder = await loadTranscoder();
   const budgetBytes = w.cacheBudgetBytes ?? ASSET_CACHE_BUDGET_BYTES;
-  const result: ViewsResult = { files: [], cache: { peakBytes: 0, budgetBytes, evictions: 0 } };
+  const texels = w.viewTexels ?? TEXTURE_TARGET;
+  const result: ViewsResult = { files: [], problems: [], cache: { peakBytes: 0, budgetBytes, evictions: 0 } };
   const view = async (name: string, draw: (assets: Assets) => Promise<Raster>) => {
-    const assets = openAssets(w.root, transcoder, budgetBytes);
+    const assets = openAssets(w.root, transcoder, budgetBytes, texels);
     const raster = await draw(assets);
     const path = join(w.dir, name);
     await writePng(raster, path);
@@ -113,10 +168,17 @@ export async function renderViews(w: WorldData & { dir: string; cacheBudgetBytes
     result.cache.evictions += st.evictions;
   };
   await view('overview.png', (a) => overview(w, a));
-  for (const t of w.world.teleports) {
-    await view(`${t.id}-eye.png`, (a) => fromCamera(w, a, headingCamera([t.x, t.y + EYE_HEIGHT, t.z], t.yaw, 0)));
-    const back: Vec3 = [t.x - OBLIQUE_BACK * Math.sin(t.yaw), t.y + OBLIQUE_UP, t.z - OBLIQUE_BACK * Math.cos(t.yaw)];
-    await view(`${t.id}-oblique.png`, (a) => fromCamera(w, a, headingCamera(back, t.yaw, Math.PI / 4)));
+  /** A standing point's two views: the eye above it along its yaw, the oblique above and behind it. */
+  const pair = async (name: string, x: number, y: number, z: number, yaw: number) => {
+    await view(`${name}-eye.png`, (a) => fromCamera(w, a, headingCamera([x, y + EYE_HEIGHT, z], yaw, 0)));
+    const back: Vec3 = [x - OBLIQUE_BACK * Math.sin(yaw), y + OBLIQUE_UP, z - OBLIQUE_BACK * Math.cos(yaw)];
+    await view(`${name}-oblique.png`, (a) => fromCamera(w, a, headingCamera(back, yaw, Math.PI / 4)));
+  };
+  for (const t of w.world.teleports) await pair(t.id, t.x, t.y, t.z, t.yaw);
+  for (const [i, p] of (w.viewAt ?? []).entries()) {
+    const ground = await groundUnder(w, openAssets(w.root, transcoder, budgetBytes, texels), p);
+    if ('problem' in ground) result.problems.push(`view point ${i + 1} at (${p.x}, ${p.z}) ${ground.problem}`);
+    else await pair(`at-${i + 1}`, p.x, ground.y, p.z, (p.yawDegrees * Math.PI) / 180);
   }
   return result;
 }

@@ -5,17 +5,20 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parseCatalog, parseCatalogShard, parseWorld, type CatalogShard } from '@pof-std/contracts';
 import { verifyWorld } from '../src/index.ts';
-import { ASSET_CACHE_BUDGET_BYTES } from '../src/verify/sceneFromCatalog.ts';
-import { renderViews } from '../src/verify/views.ts';
-import { buildWorld, cookKit, type Kit } from './verifyFixture.ts';
+import { encodePhf1, decodePhf1 } from '@pof-std/engine-world';
+import { ASSET_CACHE_BUDGET_BYTES, textureLevel } from '../src/verify/sceneFromCatalog.ts';
+import { groundHeight, renderViews } from '../src/verify/views.ts';
+import { buildWorld, cookChecker, cookKit, type Kit } from './verifyFixture.ts';
 
 let base: string;
 let views: string;
 let kit: Kit;
+let redWorld: string;
 beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), 'cook-views-'));
   kit = await cookKit(join(base, 'kit'));
   const root = await buildWorld(kit, join(base, 'world'), { cells: 1, redRoot: true });
+  redWorld = root;
   views = join(base, 'views');
   const r = await verifyWorld({ root, transcodeSample: 0, views: true, viewsDir: views });
   expect(r.problems).toEqual([]);
@@ -87,5 +90,92 @@ describe('the views asset cache', () => {
     for (const name of ['overview.png', 'gate-eye.png', 'gate-oblique.png']) {
       expect(await readFile(join(base, 'tight', name))).toEqual(await readFile(join(base, 'roomy', name)));
     }
+  });
+});
+
+describe('the views texture target', () => {
+  it('picks min(levels - 1, max(0, floor(log2(max(width, height) / target))))', () => {
+    expect([256, 512, 1024, 4096].map((n) => textureLevel(1040, 1040, 11, n))).toEqual([2, 1, 0, 0]);
+    expect(textureLevel(16, 16, 5, 256)).toBe(0);
+    expect(textureLevel(16, 16, 5, 64)).toBe(0);
+    // Never past the last level the container holds.
+    expect(textureLevel(4096, 4096, 3, 64)).toBe(2);
+  });
+
+  it('samples a 512-texel terrain at its finest level with a larger target, and keeps the default output unchanged', async () => {
+    const checker = await cookChecker(join(base, 'checker'));
+    const data = await load(await buildWorld(kit, join(base, 'checker-world'), { cells: 1, redRoot: true, detailTexture: checker }));
+    await renderViews({ ...data, dir: join(base, 'tex-default') });
+    await renderViews({ ...data, dir: join(base, 'tex-256'), viewTexels: 256 });
+    await renderViews({ ...data, dir: join(base, 'tex-512'), viewTexels: 512 });
+    const png = (d: string) => readFile(join(base, d, 'gate-eye.png'));
+    expect(await png('tex-256')).toEqual(await png('tex-default'));
+    expect(await png('tex-512')).not.toEqual(await png('tex-default'));
+    // At 256 the checker is sampled at level 1, averaged to grey; at 512 the black and white squares show.
+    const spread = async (d: string) => {
+      const { data: px, info } = await sharp(join(base, d, 'gate-eye.png')).raw().toBuffer({ resolveWithObject: true });
+      const row = info.height - 10;
+      const values = Array.from({ length: info.width }, (_, x) => px[(row * info.width + x) * info.channels]);
+      return Math.max(...values) - Math.min(...values);
+    };
+    expect(await spread('tex-default')).toBeLessThan(40);
+    expect(await spread('tex-512')).toBeGreaterThan(100);
+  });
+});
+
+describe('the ground height under a viewpoint', () => {
+  // 3 samples 2 m apart; height rises 1 m per metre in x and 0.5 m per metre in z (0..6 m over 0..65535 * 6 / 6).
+  const sloped = (() => {
+    const heights = new Uint16Array(9);
+    for (let iz = 0; iz < 3; iz++) for (let ix = 0; ix < 3; ix++) heights[iz * 3 + ix] = ((ix * 2 + iz * 2 * 0.5) * 65535) / 6;
+    const r = decodePhf1(encodePhf1({ samples: 3, spacing: 2, heightMin: 0, heightMax: 6, heights }));
+    if (!r.ok) throw new Error(r.detail);
+    return r.value;
+  })();
+  const close = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(1e-3);
+
+  it('is exact at the samples', () => {
+    close(groundHeight(sloped, 0, 0), 0);
+    close(groundHeight(sloped, 2, 0), 2);
+    close(groundHeight(sloped, 0, 2), 1);
+    close(groundHeight(sloped, 2, 2), 3);
+  });
+
+  it('is bilinear between samples', () => {
+    close(groundHeight(sloped, 1, 0), 1);
+    close(groundHeight(sloped, 1, 1), 1.5);
+    close(groundHeight(sloped, 2.5, 3.5), 4.25);
+  });
+
+  it('is correct in the last row and column of the cell', () => {
+    close(groundHeight(sloped, 4, 4), 6);
+    close(groundHeight(sloped, 4, 1), 4.5);
+    close(groundHeight(sloped, 3, 4), 5);
+  });
+});
+
+describe('extra viewpoints', () => {
+  it('writes at-<k>-eye.png and at-<k>-oblique.png built exactly like a teleport standing on the ground', async () => {
+    const data = await load(redWorld);
+    const dir = join(base, 'at');
+    // The teleport gate stands at (8, 0, 8) with yaw 0 on flat ground at 0: the same viewpoint gives the same pixels.
+    const r = await renderViews({ ...data, dir, viewAt: [{ x: 8, z: 8, yawDegrees: 0 }, { x: 4, z: 12, yawDegrees: 90 }] });
+    expect(r.problems).toEqual([]);
+    expect(r.files.map((f) => f.slice(dir.length + 1))).toEqual([
+      'overview.png', 'gate-eye.png', 'gate-oblique.png', 'at-1-eye.png', 'at-1-oblique.png', 'at-2-eye.png', 'at-2-oblique.png',
+    ]);
+    expect(await readFile(join(dir, 'at-1-eye.png'))).toEqual(await readFile(join(dir, 'gate-eye.png')));
+    expect(await readFile(join(dir, 'at-1-oblique.png'))).toEqual(await readFile(join(dir, 'gate-oblique.png')));
+    expect(await readFile(join(dir, 'at-2-eye.png'))).not.toEqual(await readFile(join(dir, 'gate-eye.png')));
+  });
+
+  it('reports a point outside the grid as one world problem and still writes the other views', async () => {
+    const dir = join(base, 'at-outside');
+    const r = await verifyWorld({ root: redWorld, transcodeSample: 0, views: true, viewsDir: dir, viewAt: [{ x: 40, z: 5, yawDegrees: 0 }, { x: 8, z: 8, yawDegrees: 45 }] });
+    expect(r.problems).toEqual([{ where: 'world', detail: expect.stringContaining('(40, 5)') }]);
+    for (const name of ['overview.png', 'gate-eye.png', 'gate-oblique.png', 'at-2-eye.png', 'at-2-oblique.png']) {
+      expect((await sharp(join(dir, name)).metadata()).width).toBe(960);
+    }
+    await expect(readFile(join(dir, 'at-1-eye.png'))).rejects.toThrow();
   });
 });

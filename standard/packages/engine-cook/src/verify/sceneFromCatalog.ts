@@ -1,7 +1,7 @@
 /**
  * Turns catalog layers into raster batches from decoded cooked blobs only: terrains from PHF1 heightfields in
  * the one `heightfieldTriangles` order, placements from PMS1 meshes at their LOD with their transform, base
- * colour and world-space normal textures transcoded from KTX2 at a level near 256 texels.
+ * colour and world-space normal textures transcoded from KTX2 at a level near 256 texels (or the caller's target).
  */
 import type { Catalog, CatalogShard, LayerEntry, MaterialEntry, ResourceDescriptor, TextureResource, World } from '@pof-std/contracts';
 import { decodePhf1, decodePms1Lod, heightAt, heightfieldTriangles, PMS1_FLAGS, type DecodedMesh, type Heightfield } from '@pof-std/engine-world';
@@ -37,11 +37,18 @@ export interface Assets {
   stats(): AssetCacheStats;
 }
 
-const TEXTURE_TARGET = 256;
+/** The texels a side the views aim for by default. */
+export const TEXTURE_TARGET = 256;
+
+/** The level a view samples: the finest whose larger side is still at least `target`, never past the last level. */
+export function textureLevel(width: number, height: number, levels: number, target: number): number {
+  return Math.min(levels - 1, Math.max(0, Math.floor(Math.log2(Math.max(width, height) / target))));
+}
+
 /** 512 MiB of decoded heightfields, meshes and textures per view. */
 export const ASSET_CACHE_BUDGET_BYTES = 536_870_912;
 
-export function openAssets(root: string, transcoder: Transcoder, budgetBytes = ASSET_CACHE_BUDGET_BYTES): Assets {
+export function openAssets(root: string, transcoder: Transcoder, budgetBytes = ASSET_CACHE_BUDGET_BYTES, textureTarget = TEXTURE_TARGET): Assets {
   const resolver = looseResolver(root);
   /** Map order is recency order (oldest first); `bytes` is set once the entry has resolved and is kept. */
   const memo = new Map<string, { promise: Promise<unknown>; bytes?: number }>();
@@ -90,7 +97,7 @@ export function openAssets(root: string, transcoder: Transcoder, budgetBytes = A
       return r.ok ? r.value : undefined;
     }, (m) => m.vertices.byteLength + m.indices.reduce((n, i) => n + i.byteLength, 0)),
     texture: (d) => once(`t${d.sha256}`, async () => {
-      const level = Math.min(d.levels.length - 1, Math.max(0, Math.floor(Math.log2(Math.max(d.width, d.height) / TEXTURE_TARGET))));
+      const level = textureLevel(d.width, d.height, d.levels.length, textureTarget);
       const r = transcoder.transcode(await resolver.get(d.sha256), level, 'rgba32');
       return r.ok ? { width: r.width, height: r.height, rgba: r.data } : undefined;
     }, (t) => t.rgba.byteLength),

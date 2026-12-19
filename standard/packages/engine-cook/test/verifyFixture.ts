@@ -74,7 +74,36 @@ export async function cookKit(dir: string): Promise<Kit> {
   return { dir, red, green, mesh: await mesh(1), meshTwin: await mesh(2), cellHf: await hf(4), rootHf: await hf(8) };
 }
 
+/** A texture cooked into its own store, for worlds that need it (`WorldOptions.detailTexture`). */
+export interface ExtraTexture {
+  dir: string;
+  texture: TextureResource;
+}
+
+/**
+ * A 512 x 512 black and white checker of 4-texel squares. Level 0 keeps the squares; from level 1 on the
+ * stand-in encoder's 4x4 block means average them to grey, so the level a view samples is visible.
+ */
+export async function cookChecker(dir: string): Promise<ExtraTexture> {
+  const size = 512;
+  const px = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const v = ((x >> 2) + (y >> 2)) % 2 === 0 ? 255 : 0;
+      px.set([v, v, v, 255], (y * size + x) * 4);
+    }
+  }
+  const cooker = createTextureCooker({
+    tool: await writeFakeKtxTool(join(dir, 'tool')), store: openBlobStore(dir), cache: openCookCache(join(dir, 'cache')), jobs: 1, tmpDir: join(dir, 'tmp'), log: createGateLog(),
+  });
+  const texture = await cooker.cook({ image: { width: size, height: size, rgba: px }, role: 'baseColor', channels: 'rgb', supercompression: 'none', gutter: 0 });
+  await cooker.close();
+  return { dir, texture };
+}
+
 export interface WorldOptions {
+  /** Every cell's detail terrain uses this texture instead of red; its blob is copied in too. */
+  detailTexture?: ExtraTexture;
   /** Cells per side, one cell per shard (default 2). */
   cells?: 1 | 2;
   /** Added to the mesh descriptor's `bytes` (the blob stays intact). */
@@ -102,6 +131,7 @@ const material = (baseColor: TextureResource): MaterialDraft => ({
 export async function buildWorld(kit: Kit, dir: string, o: WorldOptions = {}): Promise<string> {
   await mkdir(dir, { recursive: true });
   await cp(join(kit.dir, 'blobs'), join(dir, 'blobs'), { recursive: true });
+  if (o.detailTexture) await cp(join(o.detailTexture.dir, 'blobs'), join(dir, 'blobs'), { recursive: true });
   const n = o.cells ?? 2;
   const grid: World['grid'] = { originX: 0, originZ: 0, cellSize: 16, cellsX: n, cellsZ: n, shardCells: 1, heightMin: 0, heightMax: 10 };
   const mesh: MeshResource = { ...kit.mesh, vertexCount: kit.mesh.vertexCount + (o.vertexCountDelta ?? 0), bytes: kit.mesh.bytes + (o.meshBytesDelta ?? 0) };
@@ -110,7 +140,7 @@ export async function buildWorld(kit: Kit, dir: string, o: WorldOptions = {}): P
   for (let z = 0; z < n; z++) {
     for (let x = 0; x < n; x++) {
       const id = (local: number) => cellEntityId(grid, x, z, local);
-      const detail: LayerDraft = { resources: [], terrain: { heightfield: kit.cellHf, stride: 1, material: red, entity: id(0) }, placements: [] };
+      const detail: LayerDraft = { resources: [], terrain: { heightfield: kit.cellHf, stride: 1, material: o.detailTexture ? material(o.detailTexture.texture) : red, entity: id(0) }, placements: [] };
       const place = (m: MeshResource, entity: number, at: number): LayerDraft['placements'][number] => ({
         entity, mesh: m, lod: 0, materials: [red], t: [x * 16 + at, 0.5, z * 16 + 4], r: [0, 0, 0, 1], s: 1,
       });
