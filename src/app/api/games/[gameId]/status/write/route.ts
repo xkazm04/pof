@@ -9,8 +9,9 @@
  *  - `importAssets`   `{ assets: [...], by? }`
  *  - `setMeta`        `{ pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones?, by? }`
  *  - `setView`        `{ target, room?, hall?, clear?, by? }` (blocks: `ViewBlockSchema` in `@pof-std/contracts`)
- *  - `setProduction`  `{ acts?, characters?, inventory?, by? }` (each part replaces that part; `ProductionSchema`)
- *  - `logWork`        `{ id?, title?, state, room?, note?, by? }` (start a work run, or move one by id)
+ *  - `setProduction`  `{ acts?, characters?, inventory?, metrics?, by? }` (each part replaces that part; `ProductionSchema`)
+ *  - `logWork`        `{ id?, title?, state, room?, note?, by? }` (plan or start a work run, or move one by id)
+ *  - `recordMetric`   `{ id, label?, kind?, value, unit?, target?, better?, device?, note?, at?, by? }` (one tech indicator)
  * A refused or failed write answers an error envelope (400 / 404 / 409 / 500) and changes nothing.
  */
 import type { NextRequest } from 'next/server';
@@ -22,11 +23,11 @@ import {
   addEvidence, fixProblem, importAssets, openProblem, setMeta, setView, writeDecision,
   type AssetInput, type DecisionWrite, type MetaInput, type ProblemInput, type ViewInput, type WriteResult,
 } from '@/lib/game-status/writes';
-import { logWork, setProduction, type ProductionInput, type WorkInput } from '@/lib/game-status/productionWrites';
+import { logWork, recordMetric, setProduction, type MetricInput, type ProductionInput, type WorkInput } from '@/lib/game-status/productionWrites';
 
 type Ctx = { params: Promise<{ gameId: string }> };
 
-const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork'] as const;
+const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric'] as const;
 
 type Body = Record<string, unknown>;
 
@@ -40,6 +41,7 @@ const HANDLERS: Record<(typeof STATUS_WRITE_OPS)[number], (gameId: string, b: Bo
   setView: (g, b) => setView(g, b as unknown as ViewInput),
   setProduction: (g, b) => setProduction(g, b as ProductionInput),
   logWork: (g, b) => logWork(g, b as unknown as WorkInput),
+  recordMetric: (g, b) => recordMetric(g, b as unknown as MetricInput),
 };
 
 export async function POST(req: NextRequest, ctx: Ctx) {

@@ -83,10 +83,10 @@ export function readProduction(row: ProductionRow | undefined): Production | und
   return p.success ? p.data : undefined;
 }
 
-/** Running and paused runs, then the others updated within `WORK_WINDOW_MS`, newest first, at most `WORK_MAX`. */
+/** Planned, running and paused runs, then the others updated within `WORK_WINDOW_MS`, newest first, at most `WORK_MAX`. */
 export function readWork(rows: readonly WorkRow[], now: Date): WorkRun[] | undefined {
   const since = now.getTime() - WORK_WINDOW_MS;
-  const keep = rows.filter((r) => r.state === 'running' || r.state === 'paused' || Date.parse(r.updated_at) >= since);
+  const keep = rows.filter((r) => r.state === 'planned' || r.state === 'running' || r.state === 'paused' || Date.parse(r.updated_at) >= since);
   const out = keep.slice(0, WORK_MAX).flatMap((r) => {
     const w = WorkRunSchema.safeParse(compact({
       id: r.id, title: r.title, by: r.by, state: r.state, room: r.room ?? undefined, note: r.note ?? undefined,

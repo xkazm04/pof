@@ -6,14 +6,19 @@
  *  - `setProduction { acts?, characters?, inventory?, by? }`: each part given replaces that part whole; parts left out
  *    keep what is stored. The result is validated as one (every act a character or an item names must exist). Writing
  *    the same production again changes nothing and appends no history.
- *  - `logWork { id?, title?, state, room?, note?, by? }`: start a run (no id: a new one, `title` required) or move one
- *    (`id`). A run that reaches `done` or `failed` gets its end time; a history line is written when a run starts and
- *    when its state changes, never for a note alone (a heartbeat).
+ *  - `logWork { id?, title?, state, room?, note?, by? }`: start or plan a run (no id: a new one, `title` required) or
+ *    move one (`id`). A run that reaches `done` or `failed` gets its end time; a history line is written when a run
+ *    starts and when its state changes, never for a note alone (a heartbeat).
+ *  - `recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at?, by? }`: record one tech
+ *    indicator as just measured. A new id needs label and kind; a known id keeps what is not given, and its previous
+ *    numeric value moves into `history` (the last `METRIC_HISTORY_MAX`). A history line is written when an indicator
+ *    is first recorded or crosses its target, never for a routine re-measure.
  */
 import { randomUUID } from 'node:crypto';
+import type Database from 'better-sqlite3';
 import {
-  PLAN_ROOM_IDS, ProductionBodySchema, WorkStateSchema, refineProduction, runParse,
-  type InventoryGroup, type ProductionAct, type ProductionCharacter, type WorkState,
+  METRIC_HISTORY_MAX, PLAN_ROOM_IDS, ProductionBodySchema, WorkStateSchema, refineProduction, runParse,
+  type InventoryGroup, type ProductionAct, type ProductionCharacter, type TechMetric, type WorkState,
 } from '@pof-std/contracts';
 import { appendHistory, byOf, issuesText, refuse, run, touchMeta, type WriteOpts, type WriteResult } from './writes';
 import type { ProductionRow, WorkRow } from './statusDb';
@@ -22,41 +27,58 @@ export interface ProductionInput {
   acts?: ProductionAct[];
   characters?: ProductionCharacter[];
   inventory?: InventoryGroup[];
+  metrics?: TechMetric[];
   by?: string;
 }
 
 const ProductionInputSchema = ProductionBodySchema.superRefine(refineProduction);
-const PARTS = ['acts', 'characters', 'inventory'] as const;
-const EMPTY = { acts: [], characters: [], inventory: [] };
+const PARTS = ['acts', 'characters', 'inventory', 'metrics'] as const;
+const EMPTY = { acts: [], characters: [], inventory: [], metrics: [] };
+type Body = ReturnType<typeof ProductionInputSchema.parse>;
+
+/** Every `{ asset }` image the production names must be an imported asset of the game. */
+function checkAssets(db: Database.Database, gameId: string, body: Body): void {
+  const refs = [...new Set([
+    ...body.characters.map((c) => c.image),
+    ...body.inventory.flatMap((g) => g.items.map((i) => i.image)),
+  ].flatMap((im) => (im && 'asset' in im ? [im.asset] : [])))];
+  if (!refs.length) return;
+  const known = new Set((db.prepare(`SELECT id FROM gs_assets WHERE game_id = ? AND id IN (${refs.map(() => '?').join(', ')})`)
+    .all(gameId, ...refs) as { id: string }[]).map((r) => r.id));
+  const unknown = refs.filter((r) => !known.has(r));
+  if (unknown.length) refuse(`unknown asset id ${unknown.map((u) => JSON.stringify(u)).join(', ')}: import it with importAssets first, or use { path }`);
+}
+
+function readBody(db: Database.Database, gameId: string): { old?: ProductionRow; base: Record<string, unknown> } {
+  const old = db.prepare('SELECT * FROM gs_production WHERE game_id = ?').get(gameId) as ProductionRow | undefined;
+  return { old, base: old ? { ...EMPTY, ...(JSON.parse(old.body_json) as object) } : { ...EMPTY } };
+}
+
+function storeBody(db: Database.Database, gameId: string, json: string, who: string, at: string): void {
+  db.prepare(`INSERT INTO gs_production (game_id, body_json, by, updated_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT(game_id) DO UPDATE SET body_json = excluded.body_json, by = excluded.by, updated_at = excluded.updated_at`).run(gameId, json, who, at);
+  touchMeta(db, gameId, at);
+}
 
 export interface ProductionWriteResult { changed: string[]; historyId?: number }
 
 export function setProduction(gameId: string, input: ProductionInput, opts: WriteOpts = {}): WriteResult<ProductionWriteResult> {
   return run<ProductionWriteResult>(gameId, opts, (db, at) => {
     const given = PARTS.filter((k) => input?.[k] !== undefined);
-    if (!given.length) refuse('give acts, characters, inventory or any of them (each replaces that part whole)');
+    if (!given.length) refuse('give acts, characters, inventory, metrics or any of them (each replaces that part whole)');
     const who = byOf(input.by);
-    const old = db.prepare('SELECT * FROM gs_production WHERE game_id = ?').get(gameId) as ProductionRow | undefined;
-    const base = old ? { ...EMPTY, ...(JSON.parse(old.body_json) as object) } : EMPTY;
+    const { old, base } = readBody(db, gameId);
     const next = { ...base, ...Object.fromEntries(given.map((k) => [k, input[k]])) };
     const parsed = runParse(ProductionInputSchema, next);
     if (!parsed.ok) return refuse(issuesText('', parsed.issues));
     const body = parsed.value;
-    const refs = [...new Set(body.characters.flatMap((c) => (c.image && 'asset' in c.image ? [c.image.asset] : [])))];
-    if (refs.length) {
-      const known = new Set((db.prepare(`SELECT id FROM gs_assets WHERE game_id = ? AND id IN (${refs.map(() => '?').join(', ')})`)
-        .all(gameId, ...refs) as { id: string }[]).map((r) => r.id));
-      const unknown = refs.filter((r) => !known.has(r));
-      if (unknown.length) refuse(`unknown asset id ${unknown.map((u) => JSON.stringify(u)).join(', ')}: import it with importAssets first, or use { path }`);
-    }
+    checkAssets(db, gameId, body);
     const json = JSON.stringify(body);
     if (old && old.body_json === json && old.by === who) return { value: { changed: [] }, changed: false };
     const before = old ? (JSON.parse(old.body_json) as Record<string, unknown>) : {};
     const changed = PARTS.filter((k) => JSON.stringify(before[k] ?? []) !== JSON.stringify(body[k]));
-    db.prepare(`INSERT INTO gs_production (game_id, body_json, by, updated_at) VALUES (?, ?, ?, ?)
-      ON CONFLICT(game_id) DO UPDATE SET body_json = excluded.body_json, by = excluded.by, updated_at = excluded.updated_at`).run(gameId, json, who, at);
-    touchMeta(db, gameId, at);
-    const counts = `${body.acts.length} acts, ${body.characters.length} characters, ${body.inventory.length} groups`;
+    storeBody(db, gameId, json, who, at);
+    const counts = `${body.acts.length} acts, ${body.characters.length} characters, ${body.inventory.length} groups, ${body.metrics.length} indicators`;
     const historyId = appendHistory(db, gameId, at, {
       who, kind: 'production-set', what: `Production set: ${changed.length ? changed.join(', ') : 'unchanged parts rewritten'} (${counts})`,
     });
@@ -114,5 +136,60 @@ export function logWork(gameId: string, input: WorkInput, opts: WriteOpts = {}):
       who, kind: 'work-logged', from: cur.state, to: state, what: `Work ${state}: ${title ?? cur.title}${note && TERMINAL.has(state) ? ` (${note})` : ''}`,
     });
     return { value: { id: cur.id, state, historyId }, changed: true };
+  });
+}
+
+export interface MetricInput {
+  id: string;
+  label?: string;
+  kind?: TechMetric['kind'];
+  value: number | string;
+  unit?: string;
+  target?: number;
+  better?: 'higher' | 'lower';
+  device?: string;
+  note?: string;
+  /** When it was measured; defaults to now. */
+  at?: string;
+  by?: string;
+}
+
+export interface MetricWriteResult { id: string; met?: boolean; historyId?: number }
+
+/** Whether a numeric indicator meets its target; undefined when it has no target or no direction. */
+export function metricMet(m: Pick<TechMetric, 'value' | 'target' | 'better'>): boolean | undefined {
+  if (typeof m.value !== 'number' || m.target === undefined || !m.better) return undefined;
+  return m.better === 'higher' ? m.value >= m.target : m.value <= m.target;
+}
+
+export function recordMetric(gameId: string, input: MetricInput, opts: WriteOpts = {}): WriteResult<MetricWriteResult> {
+  return run<MetricWriteResult>(gameId, opts, (db, at) => {
+    if (typeof input?.id !== 'string' || !input.id) refuse('id is required (e.g. "fps-low")');
+    if (input.value === undefined) refuse('value is required');
+    const who = byOf(input.by);
+    const { base } = readBody(db, gameId);
+    const metrics = [...((base.metrics as TechMetric[] | undefined) ?? [])];
+    const i = metrics.findIndex((m) => m.id === input.id);
+    const cur = i >= 0 ? metrics[i] : undefined;
+    if (!cur && (!input.label || !input.kind)) refuse(`a new indicator needs label and kind (one of stack, perf, size, quality)`);
+    const history = cur ? [...(cur.history ?? [])] : [];
+    if (cur && typeof cur.value === 'number') history.push({ at: cur.at, value: cur.value });
+    const pick = <K extends keyof MetricInput>(k: K) => (input[k] !== undefined ? input[k] : cur?.[k as keyof TechMetric]);
+    const next = Object.fromEntries(Object.entries({
+      id: input.id, label: pick('label'), kind: pick('kind'), value: input.value, unit: pick('unit'), target: pick('target'),
+      better: pick('better'), device: pick('device'), note: pick('note'), at: input.at ?? at,
+      history: history.length ? history.slice(-METRIC_HISTORY_MAX) : undefined,
+    }).filter(([, v]) => v !== undefined)) as TechMetric;
+    if (i >= 0) metrics[i] = next; else metrics.push(next);
+    const parsed = runParse(ProductionInputSchema, { ...base, metrics });
+    if (!parsed.ok) return refuse(issuesText('', parsed.issues));
+    storeBody(db, gameId, JSON.stringify(parsed.value), who, at);
+    const met = metricMet(next);
+    const was = cur ? metricMet(cur) : undefined;
+    if (cur && met === was) return { value: { id: next.id, met }, changed: true };
+    const value = `${next.value}${next.unit ? ` ${next.unit}` : ''}`;
+    const what = !cur ? `Indicator recorded: ${next.label} ${value}` : `${next.label} ${met ? 'meets' : 'misses'} its target: ${value}`;
+    const historyId = appendHistory(db, gameId, at, { who, kind: 'production-set', what });
+    return { value: { id: next.id, met, historyId }, changed: true };
   });
 }

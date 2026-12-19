@@ -1,13 +1,15 @@
 /**
  * The agent's writes to what a game is made of and the work on it (`productionWrites.ts`): `setProduction` replaces
  * each part given and keeps the rest, refuses what the contract refuses (unknown act, duplicate id, unknown asset) and
- * is idempotent; `logWork` starts, moves and ends runs; `buildSnapshot` carries both (a finished run only for a week).
+ * is idempotent; `recordMetric` records one indicator with its history (capped) and a history line only when it is
+ * new or crosses its target; `logWork` plans, starts, moves and ends runs; `buildSnapshot` carries both (a finished run
+ * only for a week, a planned or running one always).
  * Every test runs on its own in-memory store (`opts.db`) at a fixed instant.
  */
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { parseStatusSnapshot, type ProductionCharacter } from '@pof-std/contracts';
-import { logWork, setProduction } from '@/lib/game-status/productionWrites';
+import { METRIC_HISTORY_MAX, parseStatusSnapshot, type ProductionCharacter, type TechMetric } from '@pof-std/contracts';
+import { logWork, metricMet, recordMetric, setProduction } from '@/lib/game-status/productionWrites';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { importAssets, setMeta } from '@/lib/game-status/writes';
 
@@ -44,10 +46,10 @@ describe('setProduction', () => {
     const r = must(setProduction(G, { inventory }, { db, now: at(2) }));
     expect(r.changed).toEqual(['inventory']);
     expect(r.historyId).toBeGreaterThan(0);
-    expect(stored()).toEqual({ acts, characters: [ines], inventory });
+    expect(stored()).toEqual({ acts, characters: [ines], inventory, metrics: [] });
     const lines = history('production-set');
     expect(lines).toHaveLength(2);
-    expect(lines[1].what).toBe('Production set: inventory (2 acts, 1 characters, 1 groups)');
+    expect(lines[1].what).toBe('Production set: inventory (2 acts, 1 characters, 1 groups, 0 indicators)');
   });
 
   it('writing the same production again changes nothing and adds no history', () => {
@@ -96,7 +98,127 @@ describe('setProduction', () => {
   it('refuses a write that gives no part', () => {
     onboard();
     const r = setProduction(G, {}, { db, now: at(1) });
-    expect(r.ok ? '' : r.error).toMatch(/give acts, characters, inventory/);
+    expect(r.ok ? '' : r.error).toMatch(/give acts, characters, inventory, metrics/);
+  });
+
+  it('replaces the metrics part like any other, keeping the rest', () => {
+    onboard();
+    must(setProduction(G, { acts, characters: [ines], inventory }, { db, now: at(1) }));
+    const metrics: TechMetric[] = [{ id: 'engine', label: 'Godot', kind: 'stack', value: '4.7.2', at: at(1).toISOString() }];
+    expect(must(setProduction(G, { metrics }, { db, now: at(2) })).changed).toEqual(['metrics']);
+    expect(stored()).toEqual({ acts, characters: [ines], inventory, metrics });
+    expect(history('production-set').at(-1)?.what).toBe('Production set: metrics (2 acts, 1 characters, 1 groups, 1 indicators)');
+    const dup = setProduction(G, { metrics: [...metrics, { ...metrics[0], label: 'Again' }] }, { db, now: at(3) });
+    expect(dup.ok ? '' : dup.error).toContain('duplicate metric id "engine"');
+  });
+
+  it('takes a group kind of its own room and refuses a kind of the other room', () => {
+    onboard();
+    must(setProduction(G, { acts, inventory: [{ ...inventory[0], kind: 'props' }] }, { db, now: at(1) }));
+    const r = setProduction(G, { inventory: [{ id: 'music', room: 'sound', kind: 'props', label: 'Music', items: [{ name: 'Theme', state: 'done' }] }] }, { db, now: at(2) });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.status).toBe(400);
+      expect(r.error).toContain('kind "props" is not one of the sound kinds: music, sfx, ambience, voice, other');
+      expect(r.error).toMatch(/inventory\.0\.kind/);
+    }
+    const art = setProduction(G, { inventory: [{ ...inventory[0], kind: 'music' }] }, { db, now: at(3) });
+    expect(art.ok ? '' : art.error).toContain('kind "music" is not one of the art kinds');
+    expect(stored().inventory[0].kind).toBe('props');
+  });
+
+  it('refuses an inventory picture by an asset id that was never imported, and takes it once imported', () => {
+    onboard();
+    const withPic = [{ ...inventory[0], items: [{ name: 'Lantern', state: 'done' as const, image: { asset: 'lantern-sprite' } }] }];
+    const r = setProduction(G, { acts, inventory: withPic }, { db, now: at(1) });
+    expect(r.ok ? '' : r.error).toMatch(/^unknown asset id "lantern-sprite"/);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM gs_production').get()).toEqual({ n: 0 });
+    // A { path } picture needs no import.
+    must(setProduction(G, { acts, inventory: [{ ...inventory[0], items: [{ name: 'Lantern', state: 'done', image: { path: 'art/lantern.png' } }] }] }, { db, now: at(2) }));
+    must(importAssets(G, [{ id: 'lantern-sprite', name: 'Lantern' }], { db, now: at(3) }));
+    expect(must(setProduction(G, { inventory: withPic }, { db, now: at(4) })).changed).toEqual(['inventory']);
+    expect(stored().inventory[0].items[0].image).toEqual({ asset: 'lantern-sprite' });
+  });
+});
+
+describe('recordMetric', () => {
+  const fps = { id: 'fps-low', label: 'Frame rate', kind: 'perf' as const, unit: 'fps', target: 60, better: 'higher' as const };
+  const metric = (id: string) => (stored().metrics as TechMetric[]).find((m) => m.id === id)!;
+  const lines = () => history('production-set').map((h) => h.what);
+
+  it('needs an id and a value; a new indicator needs label and kind', () => {
+    onboard();
+    expect((() => { const r = recordMetric(G, { value: 1 } as never, { db, now: at(1) }); return r.ok ? '' : r.error; })()).toMatch(/^id is required/);
+    expect((() => { const r = recordMetric(G, { id: 'fps-low' } as never, { db, now: at(1) }); return r.ok ? '' : r.error; })()).toBe('value is required');
+    const r = recordMetric(G, { id: 'fps-low', value: 58 }, { db, now: at(1) });
+    expect(r.ok ? '' : r.error).toMatch(/^a new indicator needs label and kind/);
+    const k = recordMetric(G, { id: 'fps-low', label: 'Frame rate', value: 58 }, { db, now: at(1) });
+    expect(k.ok).toBe(false);
+    const bad = recordMetric(G, { id: 'fps-low', label: 'Frame rate', kind: 'speed' as never, value: 58 }, { db, now: at(1) });
+    expect(bad.ok).toBe(false);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM gs_production').get()).toEqual({ n: 0 });
+    expect(lines()).toEqual([]);
+  });
+
+  it('records a new indicator next to the production it keeps, with a history line', () => {
+    onboard();
+    must(setProduction(G, { acts, characters: [ines] }, { db, now: at(1) }));
+    const r = must(recordMetric(G, { ...fps, value: 58, note: 'night 42 capture' }, { db, now: at(2) }));
+    expect(r).toMatchObject({ id: 'fps-low', met: false });
+    expect(r.historyId).toBeGreaterThan(0);
+    expect(metric('fps-low')).toEqual({ ...fps, value: 58, note: 'night 42 capture', at: at(2).toISOString() });
+    expect(stored()).toMatchObject({ acts, characters: [ines] });
+    expect(lines().at(-1)).toBe('Indicator recorded: Frame rate 58 fps');
+    // `at` is when it was measured, when given.
+    must(recordMetric(G, { id: 'size', label: 'Build', kind: 'size', value: 412, at: '2026-12-18T22:00:00.000Z' }, { db, now: at(3) }));
+    expect(metric('size').at).toBe('2026-12-18T22:00:00.000Z');
+  });
+
+  it('a re-measure keeps what is not given and moves the previous value into history; a line only when it crosses its target', () => {
+    onboard();
+    must(recordMetric(G, { ...fps, value: 50 }, { db, now: at(1) }));
+    const same = must(recordMetric(G, { id: 'fps-low', value: 55 }, { db, now: at(2) }));
+    expect(same).toEqual({ id: 'fps-low', met: false });
+    expect(metric('fps-low')).toMatchObject({ ...fps, value: 55, at: at(2).toISOString(), history: [{ at: at(1).toISOString(), value: 50 }] });
+    expect(lines()).toEqual(['Indicator recorded: Frame rate 50 fps']);
+    const up = must(recordMetric(G, { id: 'fps-low', value: 61 }, { db, now: at(3) }));
+    expect(up.met).toBe(true);
+    expect(up.historyId).toBeGreaterThan(0);
+    must(recordMetric(G, { id: 'fps-low', value: 62 }, { db, now: at(4) }));
+    must(recordMetric(G, { id: 'fps-low', value: 40, note: 'fog pass' }, { db, now: at(5) }));
+    expect(lines()).toEqual([
+      'Indicator recorded: Frame rate 50 fps', 'Frame rate meets its target: 61 fps', 'Frame rate misses its target: 40 fps',
+    ]);
+    expect(metric('fps-low').history?.map((h) => h.value)).toEqual([50, 55, 61, 62]);
+    expect(metric('fps-low').note).toBe('fog pass');
+  });
+
+  it('keeps at most METRIC_HISTORY_MAX previous values, dropping the oldest', () => {
+    onboard();
+    must(recordMetric(G, { ...fps, value: 0 }, { db, now: at(0) }));
+    for (let i = 1; i <= METRIC_HISTORY_MAX + 5; i++) must(recordMetric(G, { id: 'fps-low', value: i }, { db, now: at(i) }));
+    const h = metric('fps-low').history!;
+    expect(h).toHaveLength(METRIC_HISTORY_MAX);
+    expect(h[0]).toEqual({ at: at(5).toISOString(), value: 5 });
+    expect(h.at(-1)).toEqual({ at: at(METRIC_HISTORY_MAX + 4).toISOString(), value: METRIC_HISTORY_MAX + 4 });
+    expect(metric('fps-low').value).toBe(METRIC_HISTORY_MAX + 5);
+  });
+
+  it('a text value is never put into the numeric history', () => {
+    onboard();
+    must(recordMetric(G, { id: 'engine', label: 'Godot', kind: 'stack', value: '4.7.1' }, { db, now: at(1) }));
+    must(recordMetric(G, { id: 'engine', value: '4.7.2' }, { db, now: at(2) }));
+    expect(metric('engine')).toEqual({ id: 'engine', label: 'Godot', kind: 'stack', value: '4.7.2', at: at(2).toISOString() });
+  });
+
+  it('metricMet: higher or lower against the target; undefined without a number, a target or a direction', () => {
+    expect(metricMet({ value: 60, target: 60, better: 'higher' })).toBe(true);
+    expect(metricMet({ value: 59, target: 60, better: 'higher' })).toBe(false);
+    expect(metricMet({ value: 500, target: 500, better: 'lower' })).toBe(true);
+    expect(metricMet({ value: 501, target: 500, better: 'lower' })).toBe(false);
+    expect(metricMet({ value: 60, target: 60 })).toBeUndefined();
+    expect(metricMet({ value: 60, better: 'higher' })).toBeUndefined();
+    expect(metricMet({ value: '60', target: 60, better: 'higher' })).toBeUndefined();
   });
 });
 
@@ -150,8 +272,27 @@ describe('logWork', () => {
     const room = logWork(G, { title: 'X', state: 'running', room: 'kitchen' }, { db, now: at(1) });
     expect(room.ok ? '' : room.error).toBe('room must be one of: vision, story, characters, run, art, sound, tech');
     const state = logWork(G, { title: 'X', state: 'sleeping' as never }, { db, now: at(1) });
-    expect(state.ok ? '' : state.error).toMatch(/^state must be one of: running, paused, done, failed/);
+    expect(state.ok ? '' : state.error).toMatch(/^state must be one of: planned, running, paused, done, failed/);
     expect(history('work-logged')).toHaveLength(0);
+  });
+});
+
+describe('a planned run', () => {
+  it('is written with its own history line and starts later like any run', () => {
+    onboard();
+    const { id } = must(logWork(G, { title: 'Record the night loop', state: 'planned', room: 'sound' }, { db, now: at(1) }));
+    must(logWork(G, { id, state: 'running' }, { db, now: at(30) }));
+    expect(history('work-logged').map((h) => h.what)).toEqual(['Work planned: Record the night loop', 'Work running: Record the night loop']);
+    const row = db.prepare('SELECT * FROM gs_work WHERE id = ?').get(id) as Record<string, string | null>;
+    expect(row).toMatchObject({ state: 'running', ended_at: null });
+  });
+
+  it('stays in the snapshot however long ago it was planned', () => {
+    onboard();
+    const { id } = must(logWork(G, { title: 'Light the Act 2 docks', state: 'planned' }, { db, now: at(-20 * DAY_MIN) }));
+    const s = buildSnapshot(G, T0, { db })!;
+    expect(parseStatusSnapshot(s)).toMatchObject({ ok: true });
+    expect(s.work?.map((w) => [w.id, w.state])).toEqual([[id, 'planned']]);
   });
 });
 

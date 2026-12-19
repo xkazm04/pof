@@ -9,7 +9,8 @@
  *  - `ProductionSchema`: the acts, the characters (each with its visual, animation and sound coverage, per item) and
  *    the inventory of everything else that is made (art and sound groups). The agent writes it from the game's files;
  *    Poof derives every count and percentage, so a room never shows a verdict nobody can check.
- *  - `WorkRunSchema`: one piece of agent work (a lane, a night, a fix), started, updated and finished by the agent.
+ *  - `WorkRunSchema`: one piece of agent work (a lane, a night, a fix), planned, started, updated and finished by the agent.
+ *  - `TechMetricSchema`: the measured indicators the Tech room shows as a dashboard.
  *
  * Also the image reference every view and the production use (`ViewImageRefSchema`): a file the game serves.
  */
@@ -41,19 +42,27 @@ export interface PlanRoomDef {
   label: string;
   /** Decision areas whose decisions live here (unless `ROOM_OF_DIMENSION` moves one). */
   areas: string[];
-  /** What draws the room: the agent's views of its areas, the production, or the work runs. */
-  source: 'views' | 'characters' | 'art' | 'sound' | 'run';
+  /**
+   * What draws the room. Every source is a GENERAL shape any game fills, so a new game gets the same rooms:
+   *  - `views`: the agent's views of the room's areas (Vision: the charter);
+   *  - `story`: the acts in play order, each with its quests or beats (`ProductionActSchema`);
+   *  - `characters`: the cast with visual, animation and sound coverage;
+   *  - `art`, `sound`: the inventory groups of that room, sorted by their kind (`ART_KINDS`, `SOUND_KINDS`);
+   *  - `run`: the work runs (now, planned, finished);
+   *  - `tech`: the measured indicators (`TechMetricSchema`: stack, performance, build size, tests).
+   */
+  source: 'views' | 'story' | 'characters' | 'art' | 'sound' | 'run' | 'tech';
 }
 
 /** In plan order: the first half is the top row, the rest the bottom row. */
 export const PLAN_ROOMS: readonly PlanRoomDef[] = [
   { id: 'vision', label: 'Vision', areas: ['vision', 'play', 'systems', 'ship', 'rights'], source: 'views' },
-  { id: 'story', label: 'Story', areas: ['story'], source: 'views' },
+  { id: 'story', label: 'Story', areas: ['story'], source: 'story' },
   { id: 'characters', label: 'Characters', areas: [], source: 'characters' },
   { id: 'run', label: 'Daily run', areas: [], source: 'run' },
   { id: 'art', label: 'Art', areas: ['look'], source: 'art' },
   { id: 'sound', label: 'Sound', areas: [], source: 'sound' },
-  { id: 'tech', label: 'Tech', areas: ['tech'], source: 'views' },
+  { id: 'tech', label: 'Tech', areas: ['tech'], source: 'tech' },
 ];
 
 /** Decisions that live in another room than their area's. */
@@ -78,7 +87,25 @@ export type CoverageState = z.infer<typeof CoverageStateSchema>;
 
 const ItemId = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/, 'must be a lowercase id: letters, digits and "-", starting with a letter');
 
-export const ProductionActSchema = z.strictObject({ id: ItemId, label: Short(40) });
+/** One quest or story beat of an act, as far as it is built. */
+export const StoryBeatSchema = z.strictObject({
+  label: Short(80),
+  /** Built and playable (`done`), exists but incomplete (`partial`), only written (`todo`), cut (`na`). */
+  state: CoverageStateSchema,
+  note: Short(120).optional(),
+});
+export type StoryBeat = z.infer<typeof StoryBeatSchema>;
+
+/** An act of the story spine, in play order: the Story room draws the spine, an act opens its beats. */
+export const ProductionActSchema = z.strictObject({
+  id: ItemId,
+  label: Short(40),
+  /** Planned play time in minutes. */
+  minutes: z.number().positive().max(600).optional(),
+  /** What happens, in one line. */
+  summary: Short(160).optional(),
+  beats: z.array(StoryBeatSchema).max(24).optional(),
+});
 export type ProductionAct = z.infer<typeof ProductionActSchema>;
 
 export const CoverageItemSchema = z.strictObject({
@@ -111,16 +138,65 @@ export const InventoryItemSchema = z.strictObject({
   /** The act the piece belongs to, when it belongs to one. */
   act: ItemId.optional(),
   note: Short(120).optional(),
+  /** What the piece looks like: the Art room is a gallery, so every art item should carry one. */
+  image: ViewImageRefSchema.optional(),
 });
 export type InventoryItem = z.infer<typeof InventoryItemSchema>;
+
+/**
+ * The categories a room sorts its groups into, in the order the hall draws them. General on purpose: every game's
+ * art and sound falls into these, so a group names its `kind` and the hall needs nothing game-specific.
+ */
+export const ART_KINDS = ['environments', 'props', 'weapons', 'hud', 'marketing', 'effects', 'other'] as const;
+export const SOUND_KINDS = ['music', 'sfx', 'ambience', 'voice', 'other'] as const;
+export type InventoryKind = (typeof ART_KINDS)[number] | (typeof SOUND_KINDS)[number];
+export const INVENTORY_KIND_LABEL: Readonly<Record<InventoryKind, string>> = {
+  environments: 'Districts and environments', props: 'Props and vehicles', weapons: 'Weapons', hud: 'HUD and menus',
+  marketing: 'Store and marketing art', effects: 'Effects', music: 'Music', sfx: 'Sound effects', ambience: 'Ambience',
+  voice: 'Voice lines', other: 'Other',
+};
 
 export const InventoryGroupSchema = z.strictObject({
   id: ItemId,
   room: z.enum(['art', 'sound']),
+  /** One of the room's kinds (`ART_KINDS` or `SOUND_KINDS`); left out, the group sorts under `other`. */
+  kind: z.enum([...new Set<InventoryKind>([...ART_KINDS, ...SOUND_KINDS])] as [InventoryKind, ...InventoryKind[]]).optional(),
   label: Short(60),
   items: z.array(InventoryItemSchema).min(1).max(60),
 });
 export type InventoryGroup = z.infer<typeof InventoryGroupSchema>;
+
+/* ------------------------------------------------------------ tech indicators */
+
+/** What an indicator measures, in the order the Tech room draws them. */
+export const METRIC_KINDS = ['stack', 'perf', 'size', 'quality'] as const;
+export type MetricKind = (typeof METRIC_KINDS)[number];
+export const METRIC_KIND_LABEL: Readonly<Record<MetricKind, string>> = {
+  stack: 'Stack', perf: 'Performance', size: 'Build size', quality: 'Tests',
+};
+export const METRIC_HISTORY_MAX = 30;
+
+/**
+ * One measured indicator of the build: a version, a frame rate, a response time, a size, a pass count. The agent
+ * records it each time it measures (`recordMetric`); Poof keeps the previous numeric values as `history` and derives
+ * met / near / missed from `target` and `better`. A game on several devices records one indicator per device
+ * (`device`), and the room lays them out side by side.
+ */
+export const TechMetricSchema = z.strictObject({
+  id: ItemId,
+  label: Short(40),
+  kind: z.enum(METRIC_KINDS),
+  value: z.union([z.number().finite(), Short(40)]),
+  unit: Short(12).optional(),
+  target: z.number().finite().optional(),
+  better: z.enum(['higher', 'lower']).optional(),
+  device: Short(40).optional(),
+  /** Where the number comes from: the run, the commit, the file. */
+  note: Short(160).optional(),
+  at: IsoTime,
+  history: z.array(z.strictObject({ at: IsoTime, value: z.number().finite() })).max(METRIC_HISTORY_MAX).optional(),
+});
+export type TechMetric = z.infer<typeof TechMetricSchema>;
 
 const unique = (ids: string[], path: string, what: string, ctx: z.RefinementCtx) => {
   const seen = new Set<string>();
@@ -134,6 +210,7 @@ export const ProductionBodySchema = z.strictObject({
   acts: z.array(ProductionActSchema).max(12),
   characters: z.array(ProductionCharacterSchema).max(80),
   inventory: z.array(InventoryGroupSchema).max(24),
+  metrics: z.array(TechMetricSchema).max(40).default([]),
 });
 
 /** Every act a character or an item names must be one of `acts`; ids are unique. */
@@ -141,6 +218,11 @@ export function refineProduction(p: z.infer<typeof ProductionBodySchema>, ctx: z
   unique(p.acts.map((a) => a.id), 'acts', 'act', ctx);
   unique(p.characters.map((c) => c.id), 'characters', 'character', ctx);
   unique(p.inventory.map((g) => g.id), 'inventory', 'group', ctx);
+  unique(p.metrics.map((m) => m.id), 'metrics', 'metric', ctx);
+  p.inventory.forEach((g, i) => {
+    const kinds: readonly string[] = g.room === 'art' ? ART_KINDS : SOUND_KINDS;
+    if (g.kind && !kinds.includes(g.kind)) ctx.addIssue({ code: 'custom', path: ['inventory', i, 'kind'], message: `kind ${JSON.stringify(g.kind)} is not one of the ${g.room} kinds: ${kinds.join(', ')}` });
+  });
   const acts = new Set(p.acts.map((a) => a.id));
   const known = acts.size ? `: one of ${[...acts].join(', ')}` : ': write acts first';
   p.characters.forEach((c, i) => c.acts.forEach((a, j) => {
@@ -156,7 +238,8 @@ export type Production = z.infer<typeof ProductionSchema>;
 
 /* ------------------------------------------------------------ work runs */
 
-export const WorkStateSchema = z.enum(['running', 'paused', 'done', 'failed']);
+/** `planned`: next up, not started; the Daily run lists it under the plan. */
+export const WorkStateSchema = z.enum(['planned', 'running', 'paused', 'done', 'failed']);
 export type WorkState = z.infer<typeof WorkStateSchema>;
 
 export const WorkRunSchema = z.strictObject({
