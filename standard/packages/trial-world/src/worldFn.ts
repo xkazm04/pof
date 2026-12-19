@@ -10,8 +10,9 @@
  *     angles, a bed below the waterline, banks that reach `bank` metres above it exactly at the
  *     bridge ends, and valley sides that rise into the hills;
  *  3. the roads: a loop inside the town, a road from the loop over the bridge to the far edge, and
- *     spurs from the loop to the map's edges; a road levels its corridor to the low-frequency ground
- *     at its centreline, lowered a little;
+ *     spurs from the loop to the map's edges; the roads level their corridors to the low-frequency
+ *     ground at their centrelines, lowered a little, blended over every nearby segment so the level
+ *     is continuous at bends and junctions;
  *  4. the town: a flat disc at the low-frequency height of its centre, blended out beyond its radius.
  *
  * Cost: `height` does no allocation; the road network is indexed at construction in a coarse grid of
@@ -119,14 +120,24 @@ export function createWorldFn(recipe: Recipe): WorldFn {
   const detailInv = 1 / Math.max(L / 128, 8 * recipe.heightSpacing);
   const hillInv = 4 / L; // base wavelength L / 4
   const cliffInv = 4 / L;
-  const patchInv = 24 / L;
-  const rockInv = 12 / L;
+  // Material selectors (weights only): read at a domain-warped position so outlines are irregular.
+  const warpInv = 16 / L; // 64 m on the 1 km world
+  const warpAmp = L / 48; // about 21 m
+  const warpFineInv = 96 / L; // about 11 m
+  const warpFineAmp = L / 256; // 4 m
+  const patchInv = 40 / L; // 25.6 m, then octaves at x2.3 and x5.3
+  const rockInv = 20 / L;
+  const bandInv = 10 / L; // the valley bands wander over about 100 m
 
   const hillSeeds = [seedFrom(seed, 1, 0), seedFrom(seed, 1, 1), seedFrom(seed, 1, 2), seedFrom(seed, 1, 3)];
   const detailSeed = seedFrom(seed, 2);
   const cliffSeed = seedFrom(seed, 3);
   const patchSeed = seedFrom(seed, 4);
   const rockSeed = seedFrom(seed, 5);
+  const warpSeeds = [seedFrom(seed, 8, 0), seedFrom(seed, 8, 1), seedFrom(seed, 8, 2), seedFrom(seed, 8, 3)];
+  const patchSeeds = [patchSeed, seedFrom(seed, 4, 1), seedFrom(seed, 4, 2)];
+  const rockSeeds = [rockSeed, seedFrom(seed, 5, 1), seedFrom(seed, 5, 2)];
+  const bandSeeds = [seedFrom(seed, 9, 0), seedFrom(seed, 9, 1)];
 
   /* -- the meander: tc(s) = A1 (1 - cos k1 s) - A2 (1 - cos k2 s): zero offset and zero slope at the
    *    bridge, so the river crosses the bridge segment at its midpoint at right angles. Tabulated. */
@@ -246,18 +257,21 @@ export function createWorldFn(recipe: Recipe): WorldFn {
   binStart[bins * bins] = binList.length;
   const binSegs = new Int32Array(binList);
 
-  // Outputs of roadAt.
-  let rdDist = Infinity;
-  let rdX = 0;
-  let rdZ = 0;
-  function roadAt(x: number, z: number): void {
+  /** The bin of candidate segments for (x, z), clamped to the grid. */
+  function binOf(x: number, z: number): number {
     let bi = Math.floor((x - X0) * binInv);
     let bj = Math.floor((z - Z0) * binInv);
     if (bi < 0) bi = 0;
     else if (bi >= bins) bi = bins - 1;
     if (bj < 0) bj = 0;
     else if (bj >= bins) bj = bins - 1;
-    const b = bj * bins + bi;
+    return bj * bins + bi;
+  }
+
+  // Output of roadAt: the distance to the nearest road centreline.
+  let rdDist = Infinity;
+  function roadAt(x: number, z: number): void {
+    const b = binOf(x, z);
     let best = Infinity;
     for (let k = binStart[b], end = binStart[b + 1]; k < end; k++) {
       const o = binSegs[k] * 4;
@@ -269,13 +283,45 @@ export function createWorldFn(recipe: Recipe): WorldFn {
       else if (t > 1) t = 1;
       const px = sx + ex * t, pz = sz + ez * t;
       const d2 = (x - px) * (x - px) + (z - pz) * (z - pz);
-      if (d2 < best) {
-        best = d2;
-        rdX = px;
-        rdZ = pz;
-      }
+      if (d2 < best) best = d2;
     }
     rdDist = best === Infinity ? Infinity : Math.sqrt(best);
+  }
+
+  /**
+   * The level the roads give (x, z): every segment within 3 half-widths proposes the smooth ground at
+   * its own nearest centreline point (lowered a little), weighted by 1 - smoothstep(half, 3 half, d).
+   * Each proposal and weight is continuous in (x, z), so the blend is too; taking only the nearest
+   * segment's level would jump along the bisector on the inside of a bend. Outputs: rlLevel, rlWeight
+   * (the largest weight, the share the roads take of the height).
+   */
+  let rlLevel = 0;
+  let rlWeight = 0;
+  function roadLevel(x: number, z: number): void {
+    const b = binOf(x, z);
+    const reach = 3 * roadHalf;
+    let sumW = 0;
+    let sumL = 0;
+    let maxW = 0;
+    for (let k = binStart[b], end = binStart[b + 1]; k < end; k++) {
+      const o = binSegs[k] * 4;
+      const sx = segA[o], sz = segA[o + 1];
+      const ex = segA[o + 2] - sx, ez = segA[o + 3] - sz;
+      const len2 = ex * ex + ez * ez;
+      let t = len2 > 0 ? ((x - sx) * ex + (z - sz) * ez) / len2 : 0;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+      const px = sx + ex * t, pz = sz + ez * t;
+      const d = Math.sqrt((x - px) * (x - px) + (z - pz) * (z - pz));
+      if (d >= reach) continue;
+      const w = 1 - smoothstep(roadHalf, reach, d);
+      if (w <= 0) continue;
+      sumW += w;
+      sumL += w * (lowFreq(px, pz) - roadLower);
+      if (w > maxW) maxW = w;
+    }
+    rlWeight = maxW;
+    rlLevel = sumW > 0 ? sumL / sumW : 0;
   }
 
   /** 1 where the road surface lies, before the river cut-out. */
@@ -325,11 +371,11 @@ export function createWorldFn(recipe: Recipe): WorldFn {
     }
     // Roads level their corridor to the smooth ground at the centreline, a little lower.
     if (rd < 3 * roadHalf) {
-      const k = (1 - smoothstep(roadHalf, 3 * roadHalf, rd)) * overLand(r);
-      if (k > 0) {
-        const px = rdX, pz = rdZ;
-        const level = lowFreq(px, pz) - roadLower;
-        h += (level - h) * k;
+      const land = overLand(r);
+      if (land > 0) {
+        roadLevel(x, z);
+        const k = rlWeight * land;
+        if (k > 0) h += (rlLevel - h) * k;
       }
     }
     // The town is a flat disc, blended out to 1.6 radii, never into the river.
@@ -370,6 +416,13 @@ export function createWorldFn(recipe: Recipe): WorldFn {
   // Top layer first: each layer takes its coverage of what the layers above left over; grass gets the rest.
   const ORDER = [BLACKTOP, FLAGSTONE, RUT, ARROYO, WASH, STRATA, GRANITE, STONE, SANDSTONE, SOIL, EARTH];
 
+  /** Three octaves at non-power-of-two ratios (1, 2.3, 5.3) at the warped position; about [-1, 1]. */
+  function patchNoise(seeds: number[], inv: number, wx: number, wz: number): number {
+    return 0.6 * vnoise(seeds[0], wx * inv, wz * inv)
+      + 0.28 * vnoise(seeds[1], wx * inv * 2.3 + 17.1, wz * inv * 2.3 - 5.7)
+      + 0.12 * vnoise(seeds[2], wx * inv * 5.3 - 3.3, wz * inv * 5.3 + 11.9);
+  }
+
   function weights(x: number, z: number, out?: Float32Array): Float32Array {
     const w = out ?? new Float32Array(GROUND_MATERIALS.length);
     normalAt(x, z);
@@ -383,12 +436,27 @@ export function createWorldFn(recipe: Recipe): WorldFn {
     const road = surface(stRoadD) * land;
     const above = stH - waterline - bank; // metres above the bank level
     const cliffy = smoothstep(0.05, 0.3, stCliff);
+    // The warped position the selectors read: a coarse and a fine displacement.
+    const wx = x + warpAmp * vnoise(warpSeeds[0], x * warpInv, z * warpInv)
+      + warpFineAmp * vnoise(warpSeeds[2], x * warpFineInv, z * warpFineInv);
+    const wz = z + warpAmp * vnoise(warpSeeds[1], x * warpInv + 7.3, z * warpInv - 2.9)
+      + warpFineAmp * vnoise(warpSeeds[3], x * warpFineInv - 4.1, z * warpFineInv + 8.6);
+    // Two noises that move the valley bands' edges along and across the flow.
+    const nb = vnoise(bandSeeds[0], wx * bandInv, wz * bandInv);
+    const nb2 = vnoise(bandSeeds[1], wx * bandInv * 2.7 + 3.1, wz * bandInv * 2.7 - 6.2);
+    // Value noise sits mostly within +-0.5, so the mixes are doubled and clamped to use the full range.
+    const bandA = Math.max(-1, Math.min(1, 2 * (0.65 * nb + 0.35 * nb2)));
+    const bandB = Math.max(-1, Math.min(1, 2 * (0.65 * nb2 - 0.35 * nb)));
 
     cover[BLACKTOP] = road;
     cover[FLAGSTONE] = town;
     cover[RUT] = (1 - smoothstep(roadHalf * 1.5, roadHalf * 2.5, stRoadD)) * land * (1 - town);
-    cover[ARROYO] = smoothstep(0, 0.3 * depth, waterline - stH);
-    cover[WASH] = smoothstep(0.8 * water, water, r) * (1 - smoothstep(water + 0.4 * (hb - water), water + 0.7 * (hb - water), r));
+    // The bed is arroyo everywhere below the waterline; in places it creeps a little up the bank.
+    const creep = smoothstep(0, 0.8, bandB) * 0.6 * bank;
+    cover[ARROYO] = smoothstep(0, 0.3 * depth, waterline + creep - stH);
+    // Gravel bars whose outer edge wanders between a tenth and nine tenths of the bank.
+    const washOut = water + (0.5 + 0.4 * bandA) * (hb - water);
+    cover[WASH] = smoothstep(0.8 * water, water, r) * (1 - smoothstep(washOut - 0.15 * (hb - water), washOut + 0.15 * (hb - water), r));
     // Cliff faces are layered by height: strata in the upper part of every half step, granite between.
     const band = stH / (0.5 * step) - Math.floor(stH / (0.5 * step));
     cover[STRATA] = steep * cliffy * smoothstep(0.25, 0.4, band);
@@ -397,11 +465,17 @@ export function createWorldFn(recipe: Recipe): WorldFn {
     cover[GRANITE] = Math.max(steep, smoothstep(0.92, 1.05, above / (1.2 * relief)));
     // Scree and rocky ground: moderate slopes below the faces, and rocky patches high on the hills.
     const scree = smoothstep(0.45, 0.8, slope) * (1 - steep);
-    const rocky = smoothstep(0.35, 0.6, vnoise(rockSeed, x * rockInv, z * rockInv)) * smoothstep(0.35, 0.6, above / (1.2 * relief));
+    const high = smoothstep(0.35, 0.6, above / (1.2 * relief));
+    const rocky = high > 0 ? smoothstep(0.3, 0.5, patchNoise(rockSeeds, rockInv, wx, wz)) * high : 0;
     cover[STONE] = Math.max(scree, rocky);
-    cover[SANDSTONE] = smoothstep(0.08, 0.3, tv) * (1 - smoothstep(0.7, 0.92, tv)) * (1 - steep) * 0.95;
-    cover[SOIL] = (1 - smoothstep(hb, hb + 0.35 * valley, r)) * smoothstep(0.9 * water, water * 1.1, r) * 0.95;
-    cover[EARTH] = smoothstep(0.2, 0.45, vnoise(patchSeed, x * patchInv, z * patchInv)) * 0.9;
+    // The valley sides: both edges of the sandstone band wander.
+    const sLo = 0.14 + 0.1 * bandA;
+    const sHi = 0.78 + 0.12 * bandB;
+    cover[SANDSTONE] = smoothstep(sLo - 0.06, sLo + 0.06, tv) * (1 - smoothstep(sHi - 0.08, sHi + 0.08, tv)) * (1 - steep) * 0.95;
+    // Damp ground whose reach from the river varies from a fifth to nearly twice its mean along the flow.
+    const soilOut = hb + 0.35 * valley * (1 + 0.8 * bandB);
+    cover[SOIL] = (1 - smoothstep(soilOut - 0.1 * valley, soilOut + 0.1 * valley, r)) * smoothstep(0.9 * water, water * 1.1, r) * 0.95;
+    cover[EARTH] = smoothstep(0.15, 0.4, patchNoise(patchSeeds, patchInv, wx, wz)) * 0.9;
 
     let rest = 1;
     for (const m of ORDER) {

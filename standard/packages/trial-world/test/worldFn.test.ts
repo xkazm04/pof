@@ -132,6 +132,45 @@ describe.each([
     expect(changes).toBe(2);
   });
 
+  it('has no step in height or roadMask around any road vertex or junction', () => {
+    // Lines across the neighbourhood of every vertex (spurs and the bridge road start on loop
+    // vertices, so junctions are vertices too), sampled every 4 mm. A continuous surface with slope
+    // below MAX_SLOPE moves less than MAX_SLOPE * STEP between samples; a step does not.
+    const STEP = 0.004;
+    const MAX_SLOPE = 6;
+    const MAX_MASK_SLOPE = 5;
+    const half = Math.min(3, Math.max(0.75, 0.004 * g.cellsX * g.cellSize)); // the road half-width
+    const reach = 3.5 * half;
+    const steps = Math.round((2 * reach) / STEP);
+    let worstH = 0;
+    let worstM = 0;
+    for (const road of fn.roads) {
+      for (const [vx, vz] of road.points) {
+        for (const o of [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]) {
+          for (const alongX of [true, false]) {
+            let ph = NaN;
+            let pm = NaN;
+            for (let i = 0; i <= steps; i++) {
+              const a = -reach + i * STEP;
+              const x = alongX ? vx + a : vx + o * half;
+              const z = alongX ? vz + o * half : vz + a;
+              const h = fn.height(x, z);
+              const m = fn.roadMask(x, z);
+              if (i > 0) {
+                worstH = Math.max(worstH, Math.abs(h - ph));
+                worstM = Math.max(worstM, Math.abs(m - pm));
+              }
+              ph = h;
+              pm = m;
+            }
+          }
+        }
+      }
+    }
+    expect(worstH).toBeLessThan(MAX_SLOPE * STEP);
+    expect(worstM).toBeLessThan(MAX_MASK_SLOPE * STEP);
+  }, 60_000);
+
   it('keeps the town dry', () => {
     const [cx, cz] = recipe.town.centre;
     expect(fn.height(cx, cz)).toBeGreaterThan(fn.waterline);
@@ -158,6 +197,23 @@ describe('the 1 km world', () => {
     }
     const dead = GROUND_MATERIALS.filter((_m, k) => !(best[k] > 0.5));
     expect(dead).toEqual([]);
+  });
+
+  it('lets no material but grass dominate more than 30 % of the map', () => {
+    const dominant = new Array<number>(GROUND_MATERIALS.length).fill(0);
+    const out = new Float32Array(GROUND_MATERIALS.length);
+    const r = rng(14, 2);
+    const n = 120;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        fn.weights(g.originX + ((i + r()) / n) * size, g.originZ + ((j + r()) / n) * size, out);
+        let b = 0;
+        for (let k = 1; k < out.length; k++) if (out[k] > out[b]) b = k;
+        dominant[b]++;
+      }
+    }
+    const over = GROUND_MATERIALS.filter((m, k) => m !== 'grass' && dominant[k] / (n * n) > 0.3);
+    expect(over).toEqual([]);
   });
 
   it('has relief: hills, a valley and at least one cliff face', () => {
