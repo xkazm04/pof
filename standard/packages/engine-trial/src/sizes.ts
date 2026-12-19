@@ -1,6 +1,6 @@
 /**
- * `cli.ts phase2 sizes`: what a game on each executor downloads before play, code and content listed apart and summed
- * per executor against 4,194,304 bytes (4 MiB).
+ * `cli.ts phase2 sizes`: what a first load on each executor fetches before the bootstrap set (plan decision D11) is in
+ * at the spawn, code and content listed apart and summed per executor against 4,194,304 bytes (4 MiB).
  *
  * Code, as Brotli quality 11 bytes (what a server would send):
  *  - one vite production bundle per executor (`bundleEntry`, minified, the `production` resolve condition as the
@@ -14,8 +14,14 @@
  *    `standard/kernels/poof-kernel/pkg/size.json` (git-ignored; `unmeasured` with the build hint when absent). The
  *    WebGPU-only build is listed, never summed: it is not served.
  *
- * Content: `bootstrapResources` (engine-stream, plan decision D11) on the cooked world at its spawn: the bytes fetched
- * before play, for a block-compressed target (block-aligned levels) and for rgba8. The larger of the two is summed.
+ * Content (ruling R35):
+ *  - the documents a first load reads: `world.json`, the catalog and the spawn cell's shard document, raw as stored and
+ *    Brotli-11 as they would be served; the Brotli figure is summed, as for code;
+ *  - the bootstrap blobs: `bootstrapResources` (engine-stream, D11) at the spawn, as stored (blobs are already
+ *    compressed: KTX2 with zstd, meshopt), for a block-compressed target (block-aligned levels) and for rgba8; the larger
+ *    is summed.
+ * The world's catalog sha256 is recorded beside them. This is the D11 bootstrap set, not the whole first settled frame:
+ * settling at the spawn then loads the shard documents and the detail around it as well, which are not in the sum.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -114,16 +120,26 @@ export interface SizesReport {
   basisWasm: ByteSize;
   /** `glue` is `pkg/poof_kernel.js`; `full` the served wasm (both backends); `webgpuOnly` a measurement only, never summed. */
   kernel: { glue: Measured<ByteSize>; full: Measured<ByteSize>; webgpuOnly: Measured<ByteSize>; hint?: string };
-  /** Bytes `bootstrapResources` fetches before play at the world's spawn. */
-  bootstrap: { world: string; blockAligned: Measured<number>; rgba8: Measured<number> };
+  /**
+   * The content of a first load at the spawn: the documents (each raw and Brotli-11; Brotli summed) and the bootstrap
+   * blobs as stored (the larger of block-aligned and rgba8 summed), with the world's catalog sha256.
+   */
+  bootstrap: {
+    world: string;
+    catalogSha256: Measured<string>;
+    documents: Measured<{ files: ({ name: string } & ByteSize)[]; rawBytes: number; brotliBytes: number }>;
+    blockAligned: Measured<number>;
+    rgba8: Measured<number>;
+  };
 }
 
 export interface SizeTotal { executor: Phase2Executor; codeBrotli: Measured<number>; contentBytes: Measured<number>; total: Measured<number>; within: Measured<boolean> }
 
-/** Per executor: code (Brotli) plus content (the larger bootstrap figure) against `BUDGET_BYTES`. */
+/** Per executor: code (Brotli) plus content (documents as Brotli, plus the larger bootstrap blob figure as stored) against `BUDGET_BYTES`. */
 export function totalsOf(r: SizesReport): SizeTotal[] {
-  const content: Measured<number> = r.bootstrap.blockAligned === 'unmeasured' || r.bootstrap.rgba8 === 'unmeasured'
-    ? 'unmeasured' : Math.max(r.bootstrap.blockAligned, r.bootstrap.rgba8);
+  const b = r.bootstrap;
+  const content: Measured<number> = b.blockAligned === 'unmeasured' || b.rgba8 === 'unmeasured' || b.documents === 'unmeasured'
+    ? 'unmeasured' : b.documents.brotliBytes + Math.max(b.blockAligned, b.rgba8);
   return r.executors.map((e) => {
     const shared = e.bundle.brotliBytes + r.decodeWorker.brotliBytes + r.basisJs.brotliBytes + r.basisWasm.brotliBytes;
     const codeBrotli: Measured<number> = e.executor !== 'wgpu'
@@ -148,13 +164,20 @@ function kernelSizes(): SizesReport['kernel'] {
 
 async function bootstrapBytes(worldDir: string): Promise<SizesReport['bootstrap']> {
   const name = worldDir.replace(/\\/g, '/').split('/').filter(Boolean).pop() ?? worldDir;
-  if (!existsSync(join(worldDir, 'world.json'))) return { world: name, blockAligned: 'unmeasured', rgba8: 'unmeasured' };
+  if (!existsSync(join(worldDir, 'world.json'))) return { world: name, catalogSha256: 'unmeasured', documents: 'unmeasured', blockAligned: 'unmeasured', rgba8: 'unmeasured' };
   const w = await openReferenceWorld(worldDir);
   const at = cellAt(w.world.grid, w.world.spawn.x, w.world.spawn.z);
   if (at === undefined) throw new Error('sizes: the spawn lies outside the grid');
-  const shard = await w.shardLoader().load(Math.floor(at.x / w.world.grid.shardCells), Math.floor(at.z / w.world.grid.shardCells));
+  const sx = Math.floor(at.x / w.world.grid.shardCells);
+  const sz = Math.floor(at.z / w.world.grid.shardCells);
+  const shard = await w.shardLoader().load(sx, sz);
+  const shardEntry = w.catalog.shards.find((e) => e.x === sx && e.z === sz);
+  if (shardEntry === undefined) throw new Error(`sizes: the catalog names no shard (${sx}, ${sz})`);
+  const files = ['world.json', w.world.catalog.path, shardEntry.path].map((p) => ({ name: p, ...measureBytes(new Uint8Array(readFileSync(join(worldDir, p)))) }));
   return {
     world: name,
+    catalogSha256: w.catalogSha256,
+    documents: { files, rawBytes: files.reduce((a, f) => a + f.rawBytes, 0), brotliBytes: files.reduce((a, f) => a + f.brotliBytes, 0) },
     blockAligned: bootstrapResources(w.world, w.catalog, shard, true).bytes,
     rgba8: bootstrapResources(w.world, w.catalog, shard, false).bytes,
   };
@@ -196,8 +219,15 @@ export function sizesMarkdown(r: SizesReport): string {
     `| kernel wasm, WebGPU only | ${pairText(r.kernel.webgpuOnly)} | a measurement only, never served or summed |`,
     ...(r.kernel.hint ? ['', `Kernel: ${r.kernel.hint}.`] : []),
     '', '## Content', '',
-    `Bootstrap content on ${r.bootstrap.world} (\`bootstrapResources\` at the spawn: the root layer and the spawn cell's coarse layer, textures capped as D11 says), as fetched: ${n(r.bootstrap.blockAligned)} bytes for a block-compressed target, ${n(r.bootstrap.rgba8)} bytes for rgba8. The larger is summed.`,
+    `World ${r.bootstrap.world}, catalog sha256 ${r.bootstrap.catalogSha256}. The first load's documents (summed as Brotli-11, as they would be served) and the D11 bootstrap blobs (\`bootstrapResources\` at the spawn: the root layer and the spawn cell's coarse layer, textures capped as D11 says; summed as stored, since blobs are already compressed). Not included: the further shard documents and the detail a settle at the spawn loads after the bootstrap set.`,
+    '',
+    '| content | raw bytes | Brotli-11 bytes | summed |', '| --- | ---: | ---: | ---: |',
+    ...(r.bootstrap.documents === 'unmeasured' ? ['| documents | unmeasured | unmeasured | unmeasured |'] : r.bootstrap.documents.files.map((f) => `| document ${f.name} | ${n(f.rawBytes)} | ${n(f.brotliBytes)} | ${n(f.brotliBytes)} |`)),
+    `| bootstrap blobs, block-compressed target | ${n(r.bootstrap.blockAligned)} | (stored compressed) | ${r.bootstrap.blockAligned !== 'unmeasured' && r.bootstrap.rgba8 !== 'unmeasured' && r.bootstrap.blockAligned >= r.bootstrap.rgba8 ? n(r.bootstrap.blockAligned) : '-'} |`,
+    `| bootstrap blobs, rgba8 target | ${n(r.bootstrap.rgba8)} | (stored compressed) | ${r.bootstrap.blockAligned !== 'unmeasured' && r.bootstrap.rgba8 !== 'unmeasured' && r.bootstrap.rgba8 > r.bootstrap.blockAligned ? n(r.bootstrap.rgba8) : '-'} |`,
     '', '## Per executor', '',
+    'Code: the executor bundle, the decode worker and the two Basis files (and for wgpu the kernel glue and the served wasm), each as Brotli-11. Content: the documents as Brotli-11 plus the larger bootstrap blob figure as stored.',
+    '',
     '| executor | code (Brotli-11) | content | sum | within 4,194,304 |', '| --- | ---: | ---: | ---: | --- |',
     ...totalsOf(r).map((t) => `| ${t.executor} | ${n(t.codeBrotli)} | ${n(t.contentBytes)} | ${n(t.total)} | ${t.within === 'unmeasured' ? 'unmeasured' : t.within ? 'yes' : 'NO'} |`),
   ];

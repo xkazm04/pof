@@ -60,16 +60,16 @@ const late = (o: { status?: 'pass' | 'fail'; zero?: boolean | 'unmeasured'; prob
   } as unknown as LateRecord,
 });
 
-const timed = (visible = true): ModeRecord<TimedRecord> => {
+const timed = (visible = true, o: { renderError?: string; problems?: string[] } = {}): ModeRecord<TimedRecord> => {
   const fig = (max: number | 'unmeasured') => ({ max, desktop: 'not declared' as const, phoneFloor: 160 });
   return {
     status: 'pass', detail: '', ms: 210_000,
     result: {
       route: 'rural-fast', speed: 32, lengthMetres: 6448.6, metres: 6448.6, secondsCap: 'unmeasured', width: 1280, height: 720, startTicks: 397, frames: 12_000, ms: 201_000,
-      frameMs: { p50: 16.7, p95: 16.9, p99: 33.4, max: 50.1 }, slowFrames: [], undrawnFrames: 0, renderError: 'unmeasured',
+      frameMs: { p50: 16.7, p95: 16.9, p99: 33.4, max: 50.1 }, slowFrames: [], undrawnFrames: 0, renderError: o.renderError ?? 'unmeasured',
       parentCells: { episodes: 0, cellFrames: 0, longest: [] },
       envelope: { residentTriangles: fig(5_210_012), submittedTriangles: fig(2_609_390), residentInstances: fig(5275), submittedInstances: fig(2577), drawGroups: fig(172), drawCalls: fig(172), ledgerTotal: fig(269_668_235) },
-      frameGates: { desktopP95Ms: 16.7, desktopP99Ms: 25 }, visibleThroughout: visible, problems: [], notes: [], valid: visible,
+      frameGates: { desktopP95Ms: 16.7, desktopP99Ms: 25 }, visibleThroughout: visible, problems: o.problems ?? [], notes: [], valid: visible,
     } as TimedRecord,
   };
 };
@@ -83,7 +83,8 @@ const cell = (k: CellKey2, over: Partial<Phase2Cell> = {}): Phase2Cell => ({
 const report = (cells: Phase2Cell[], over: Partial<Phase2Report> = {}): Phase2Report => ({
   format: 'pof.trial-phase2/1', at: '2026-12-19T00:00:00.000Z', commit: 'abc', partial: false, filters: [],
   machine: { os: 'Windows_NT 10.0 x64', cpu: 'cpu', gpu: 'gpu' }, browsers: [{ id: 'chrome-gpu', version: '144.0', renderer: 'ANGLE' }],
-  thresholds: THRESHOLDS, world: { name: 'trial-1km', catalogSha256: 'abc', policy: 'levels-v1' }, ms: 1, cells, ...over,
+  thresholds: THRESHOLDS, world: { name: 'trial-1km', catalogSha256: 'abc', policy: 'levels-v1' },
+  references: { catalogSha256: 'abc', policy: 'levels-v1', size: { width: 320, height: 180 }, indexSha256: 'def' }, worldResults: 60, ms: 1, cells, ...over,
 });
 
 const key = (browser: CellKey2['browser'], api: CellKey2['api'], executor: CellKey2['executor'], config: CellKey2['config'] = 'default'): CellKey2 => ({ browser, api, executor, config });
@@ -170,6 +171,23 @@ describe('phase 2 phaseCheck', () => {
     expect(notRun.reasons).toEqual(['firefox / webgpu / wgpu: late: not run (filtered out by --modes)']);
   });
 
+  it('a required cell missing one of the twelve views blocks, naming it', () => {
+    const v = views();
+    const r = v.result as ViewsRecord;
+    r.views = r.views.filter((x) => x.id !== 'rural-fast-50');
+    r.passed = 11;
+    expect(phaseCheck(report(replace(full(), key('chrome-gpu', 'webgpu', 'poof'), { views: v }))).reasons)
+      .toEqual(['chrome-gpu / webgpu / poof: views: 1 of the twelve views absent (rural-fast-50)']);
+  });
+
+  it('a required mode whose page timed out (fail with no result) blocks', () => {
+    const timedOut = { status: 'fail' as const, detail: 'timeout after 1020 s', ms: 1_020_000, result: 'unmeasured' as const };
+    expect(phaseCheck(report(replace(full(), key('chrome-gpu', 'webgl2', 'playcanvas'), { route: timedOut }))).reasons)
+      .toEqual(['chrome-gpu / webgl2 / playcanvas: route: fail, no result (timeout after 1020 s)']);
+    expect(phaseCheck(report(replace(full(), key('chrome-gpu', 'webgl2', 'playcanvas'), { late: timedOut }))).reasons)
+      .toEqual(['chrome-gpu / webgl2 / playcanvas: late: fail, no result (timeout after 1020 s)']);
+  });
+
   it('a required cell off the common texture target blocks', () => {
     const v = phaseCheck(report(replace(full(), key('firefox', 'webgpu', 'wgpu'), { target: 'rgba8', onCommonTarget: false })));
     expect(v.reasons).toEqual(['firefox / webgpu / wgpu: ran texture target rgba8, not the common target bc7']);
@@ -209,6 +227,21 @@ describe('phase 2 Markdown', () => {
     const md = phase2Markdown(report([cell(key('chrome-gpu', 'webgpu', 'poof'), { timed: timed(false) })]));
     expect(md).toContain('INVALID (page hidden)');
     expect(md).toMatch(/\| chrome-gpu \/ webgpu \/ poof \| INVALID \(page hidden\) \| 12,000 \|/);
+  });
+
+  it('prints the timed result\'s render error and problems, and none when there are none', () => {
+    const md = phase2Markdown(report([
+      cell(key('chrome-gpu', 'webgpu', 'poof'), { timed: timed(true, { renderError: 'render: device lost', problems: ['chunk abc: hash'] }) }),
+      cell(key('chrome-gpu', 'webgl2', 'poof')),
+    ]));
+    expect(md).toMatch(/\| chrome-gpu \/ webgpu \/ poof \| yes \|.*\| render: device lost \| chunk abc: hash \|/);
+    expect(md).toMatch(/\| chrome-gpu \/ webgl2 \/ poof \| yes \|.*\| none \| none \|/);
+  });
+
+  it('records the world and its references apart', () => {
+    const md = phase2Markdown(report(full()));
+    expect(md).toContain('catalog sha256 abc (from the world\'s own documents)');
+    expect(md).toContain('- references: catalog sha256 abc; policy levels-v1; size 320 x 180; index.json sha256 def');
   });
 
   it('a no-verdict report says so and lists what would block', () => {

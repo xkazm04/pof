@@ -217,6 +217,29 @@ async function plan(w: OpenedWorld, refs: RefClient, routeId: string, limit: num
   return { planned, fullPoses };
 }
 
+/**
+ * Releases everything, then reads what is left: live reservations, the ledger total, the executor's entries and the
+ * lifecycle problems. Shared by `route` and `late`; nothing may be verified after it (ruling 3).
+ */
+export async function releaseFigures(w: OpenedWorld): Promise<RouteRelease> {
+  await w.runtime.releaseAll();
+  const b = w.executor.stats().resourceBytes;
+  const lifecycle = lifecycleProblems(w.runtime, w.ledger, LEDGER_CEILING_BYTES);
+  const live = w.ledger.live().length;
+  const total = w.ledger.total();
+  return {
+    liveReservations: live, ledgerTotal: total,
+    meshGpu: measured(b.meshGpu), textureGpu: measured(b.textureGpu), meshCpu: measured(b.meshCpu), textureCpu: measured(b.textureCpu), lifecycle,
+    zero: live === 0 && total === 0 && [b.meshGpu, b.textureGpu, b.meshCpu, b.textureCpu].every((v) => (v ?? 0) === 0) && lifecycle.length === 0,
+  };
+}
+
+/** A release that left something, in one line. */
+export function releaseProblem(r: RouteRelease): string {
+  const bytes = { meshGpu: r.meshGpu, textureGpu: r.textureGpu, meshCpu: r.meshCpu, textureCpu: r.textureCpu };
+  return `release left ${r.liveReservations} live reservations, ${r.ledgerTotal} ledger bytes, executor ${JSON.stringify(bytes)}${r.lifecycle.length > 0 ? `, ${r.lifecycle.join('; ')}` : ''}`;
+}
+
 export async function route(q: URLSearchParams): Promise<Run> {
   const routeId = q.get('route') ?? 'rural-fast';
   const passCount = intParam(q, 'passes', 2);
@@ -233,14 +256,7 @@ export async function route(q: URLSearchParams): Promise<Run> {
     const passes: RoutePass[] = [];
     for (let n = 1; n <= passCount; n++) passes.push(await onePass(w, refs, planned, n, meter, cap, colour, captures));
     // After the last pass: release everything, then read what is left. Nothing is verified from here on (ruling 3).
-    await w.runtime.releaseAll();
-    const b = w.executor.stats().resourceBytes;
-    const lifecycle = lifecycleProblems(w.runtime, w.ledger, LEDGER_CEILING_BYTES);
-    const release: RouteRelease = {
-      liveReservations: w.ledger.live().length, ledgerTotal: w.ledger.total(),
-      meshGpu: measured(b.meshGpu), textureGpu: measured(b.textureGpu), meshCpu: measured(b.meshCpu), textureCpu: measured(b.textureCpu), lifecycle,
-      zero: w.ledger.live().length === 0 && w.ledger.total() === 0 && [b.meshGpu, b.textureGpu, b.meshCpu, b.textureCpu].every((v) => (v ?? 0) === 0) && lifecycle.length === 0,
-    };
+    const release = await releaseFigures(w);
     const closing = await w.close();
     const first = passes[0]?.contentHighWater;
     const last = passes[passes.length - 1]?.contentHighWater;
@@ -249,7 +265,7 @@ export async function route(q: URLSearchParams): Promise<Run> {
     for (const p of passes) for (const t of p.transitions) if (!t.pass) why.push(`pass ${p.pass} ${t.id}: ${t.why.join(', ')}`);
     const failing = why.length;
     if (failing > 10) why.splice(10, failing - 10, `and ${failing - 10} more failing poses`);
-    if (!release.zero) why.push(`release left ${release.liveReservations} live reservations, ${release.ledgerTotal} ledger bytes, executor ${JSON.stringify({ meshGpu: b.meshGpu, textureGpu: b.textureGpu, meshCpu: b.meshCpu, textureCpu: b.textureCpu })}${lifecycle.length > 0 ? `, ${lifecycle.join('; ')}` : ''}`);
+    if (!release.zero) why.push(releaseProblem(release));
     why.push(...closing);
     const status = why.length === 0 ? 'pass' : 'fail';
     const exitCheck = routeExitCheck({

@@ -4,3 +4,5 @@ phase1a-probe.partial.md
 # Filtered phase 2 runs (any of --only, --browsers, --apis, --passes, --modes, --route-limit, --timed-seconds) write these.
 phase2-static.partial.json
 phase2-static.partial.md
+# A phase 2 run rewrites this after every cell mode and renames it at the end; one left behind is an interrupted run.
+phase2-static*.inprogress.json

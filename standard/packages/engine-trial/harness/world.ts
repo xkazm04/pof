@@ -43,7 +43,7 @@ import {
   LEDGER_CEILING_BYTES, LENS, WORLD_VIEW, WorldOpenError, assertCameraCell, canvasOf, chooseTarget, coverageOf, factoryOf, initExecutor, message, openDecode,
   openWorld, policyRecord, timeoutOf, type OpenedWorld, type PolicyRecord,
 } from './worldOpen.ts';
-import { route, type RouteResult } from './worldRoute.ts';
+import { releaseFigures, releaseProblem, route, type RouteRelease, type RouteResult } from './worldRoute.ts';
 import { present, timed, type PresentResult, type TimedResult } from './worldTimed.ts';
 
 export type * from './worldRoute.ts';
@@ -86,6 +86,8 @@ export interface LateResult {
   failures: RuntimeStats['failures'];
   /** Resource batches refused during the `refused-batch` step (the run fails when it is 0). */
   refusedInStep: number;
+  /** What `releaseAll` left after the last step (the route's release figures); the run fails unless `zero`. */
+  release: RouteRelease;
 }
 
 /** The world frame's one message to its parent: one mode's result beside the fields every mode fills. */
@@ -233,6 +235,8 @@ async function late(q: URLSearchParams): Promise<Run> {
     const at = steps.findIndex((x) => x.name === 'refused-batch');
     const refusedInStep = at < 0 ? 0 : (batchAtEnd.get('refused-batch') ?? 0) - (at === 0 ? 0 : batchAtEnd.get(steps[at - 1].name) ?? 0);
     const heldNothing = stepsThatHeldNothing(results);
+    // After the last step: release everything and read what is left; nothing is verified from here on (ruling 3).
+    const release = await releaseFigures(w);
     const closing = await w.close();
     const why = [...problems.slice(0, 20), ...closing];
     if (problems.length > 20) why.push(`and ${problems.length - 20} more problems`);
@@ -240,8 +244,9 @@ async function late(q: URLSearchParams): Promise<Run> {
     if (first !== undefined && !(first.coldTicks < first.ticks)) why.push(`step 1 was cold for all of its ${first.ticks} ticks`);
     if (heldNothing.length > 0) why.push(`steps that held nothing: ${heldNothing.join(', ')}`);
     if (refusedInStep === 0) why.push('the refused-batch step ended with failures.batch unchanged: nothing was refused');
+    if (!release.zero) why.push(releaseProblem(release));
     return {
-      result: { ...base, status: why.length === 0 ? 'pass' : 'fail', detail: why.join('; '), late: { steps: results, problems, heldNothing, ticks, failures, refusedInStep } },
+      result: { ...base, status: why.length === 0 ? 'pass' : 'fail', detail: why.join('; '), late: { steps: results, problems, heldNothing, ticks, failures, refusedInStep, release } },
     };
   } catch (e) {
     await w.close();

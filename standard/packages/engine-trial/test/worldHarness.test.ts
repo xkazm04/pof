@@ -442,6 +442,10 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       expect(r.late!.steps[0].coldTicks).toBeLessThan(r.late!.steps[0].ticks);
       expect(r.policy).toMatchObject({ detailRadiusCells: 0, cellRadiusShards: 0, coarseRadiusShards: 0 });
       expect(r.late!.refusedInStep).toBeGreaterThan(0);
+      // The release after the last step left nothing (the CPU executor omits the GPU entries: unmeasured, held 0).
+      expect(r.late!.release).toEqual({
+        liveReservations: 0, ledgerTotal: 0, meshGpu: 'unmeasured', textureGpu: 'unmeasured', meshCpu: 0, textureCpu: 0, lifecycle: [], zero: true,
+      });
       expect(r.late!.failures.batch).toBeGreaterThanOrEqual(r.late!.refusedInStep);
     } finally {
       await page.close();

@@ -69,7 +69,8 @@ export interface ViewRecord {
   coverageProblems: Measured<number>;
   lifecycle: Measured<string[]>;
   reconcile: Measured<RuntimeStats['reconcile']>;
-  ms: number;
+  /** The view page's wall time; `unmeasured` when no page ran for it. */
+  ms: Measured<number>;
 }
 
 export interface ViewsRecord { views: ViewRecord[]; passed: number; failed: number }
@@ -78,9 +79,9 @@ export interface ViewsRecord { views: ViewRecord[]; passed: number; failed: numb
 export type RouteRecord = Omit<RouteResult, 'captures'> & { captures: { pass: number; id: string }[] };
 
 /**
- * The late-arrival result, and whether the run ended with zero live reservations. The page's late mode reports the
- * ledger's lifecycle problems per tick but not the reservations left after its release, so that figure is
- * `unmeasured` until the page reports it (and an unmeasured figure never passes the phase check).
+ * The late-arrival result, and whether the run ended with zero live reservations: the page's `release.zero` (what
+ * `releaseAll` left after the last step). `unmeasured` only for a result without release figures, and an unmeasured
+ * figure never passes the phase check.
  */
 export type LateRecord = LateResult & { zeroLiveAtEnd: Measured<boolean> };
 
@@ -123,7 +124,15 @@ export interface Phase2Report {
   browsers: Phase2Browser[];
   /** `standard/trials/phase2/thresholds.json` as the run read it; without `frozen: true` there is no verdict. */
   thresholds: Thresholds;
+  /** The world as its own documents say: the catalog sha256 `world.json` records (the catalog checked against it), and the level policy every page uses. */
   world: { name: string; catalogSha256: Measured<string>; policy: Measured<string> };
+  /**
+   * The references the views were compared with, recorded apart from the world: the index's catalog, policy and size
+   * (each must equal the world's, or the run is refused before a browser launches) and the sha256 of `index.json`.
+   */
+  references: { catalogSha256: Measured<string>; policy: Measured<string>; size: Measured<{ width: number; height: number }>; indexSha256: Measured<string> };
+  /** World pages that answered a result; a full run with none writes no evidence. */
+  worldResults: number;
   /** Wall time of the whole run. */
   ms: number;
   cells: Phase2Cell[];
@@ -398,15 +407,15 @@ function timedLines(cells: readonly Phase2Cell[]): string[] {
     '', '## Timed traversal (recorded, never a pass condition)', '',
     'Frame time: nearest-rank percentiles over the intervals between consecutive animation frames (ms), the first frames after the start settle included; the desktop envelope\'s gates are p95 16.7 ms and p99 25 ms. A traversal from a page that was hidden on some frame is INVALID: a hidden page throttles animation frames. Slow frames: intervals over 100 ms, with the upload bytes and batches of the tick that filled them. Cells from a parent: terrain drawn coarser than the policy wants at that distance (episodes; cell-frames summed).',
     '',
-    '| cell | valid | frames | metres | p50 | p95 | p99 | max | slow frames | undrawn | parent episodes / cell-frames | longest parent stretch |',
-    '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- |',
+    '| cell | valid | frames | metres | p50 | p95 | p99 | max | slow frames | undrawn | render error | problems | parent episodes / cell-frames | longest parent stretch |',
+    '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- | --- | ---: | --- |',
   ];
   for (const c of rows) {
     const t = timedOf(c)!;
     const slow = t.slowFrames.length === 0 ? '0' : `${t.slowFrames.length}: ${t.slowFrames.slice(0, 3).map((s) => `${num(Math.round(s.ms))} ms at ${num(Math.round(s.metres))} m (${num(s.uploadedBytes)} B, ${s.batches} batches)`).join('; ')}`;
     const long = t.parentCells.longest[0];
     const longText = long === undefined ? '-' : `cell (${long.cell.x}, ${long.cell.z}) ${long.frames} frames, wanted rank ${long.wanted}, shown ${long.shown}`;
-    out.push(`| ${label(c)} | ${t.valid ? 'yes' : 'INVALID (page hidden)'} | ${num(t.frames)} | ${num(Math.round(t.metres))} / ${num(Math.round(t.lengthMetres))} | ${num(t.frameMs.p50, 'ms')} | ${num(t.frameMs.p95, 'ms')} | ${num(t.frameMs.p99, 'ms')} | ${num(t.frameMs.max, 'ms')} | ${slow} | ${t.undrawnFrames} | ${num(t.parentCells.episodes)} / ${num(t.parentCells.cellFrames)} | ${longText} |`);
+    out.push(`| ${label(c)} | ${t.valid ? 'yes' : 'INVALID (page hidden)'} | ${num(t.frames)} | ${num(Math.round(t.metres))} / ${num(Math.round(t.lengthMetres))} | ${num(t.frameMs.p50, 'ms')} | ${num(t.frameMs.p95, 'ms')} | ${num(t.frameMs.p99, 'ms')} | ${num(t.frameMs.max, 'ms')} | ${slow} | ${t.undrawnFrames} | ${t.renderError === 'unmeasured' ? 'none' : esc(t.renderError).slice(0, 160)} | ${t.problems.length === 0 ? 'none' : esc(t.problems.join('; ')).slice(0, 200)} | ${num(t.parentCells.episodes)} / ${num(t.parentCells.cellFrames)} | ${longText} |`);
   }
   out.push('', '## Envelopes (maxima over the timed traversal beside each envelope\'s ceiling)', '');
   out.push('Triangles and instances are counts; draw groups are the runtime\'s planned groups; draw calls are the executor\'s last colour pass; ledger total in bytes. `not declared`: the envelope names no ceiling for that figure.', '');
@@ -476,7 +485,9 @@ export function phase2Markdown(r: Phase2Report): string {
     `- phase check: ${head}; ${v.reasons.length} blocking condition(s) in required cells, ${v.missing.length} required cell(s) missing`,
     `- at: ${r.at}; commit: ${r.commit}; wall time ${secs(r.ms)}`,
     `- machine: ${esc(r.machine.os)}; cpu ${esc(r.machine.cpu)}; gpu ${esc(r.machine.gpu)}`,
-    `- world: ${r.world.name}; catalog sha256 ${r.world.catalogSha256}; level policy ${r.world.policy}`,
+    `- world: ${r.world.name}; catalog sha256 ${r.world.catalogSha256} (from the world's own documents); level policy ${r.world.policy}`,
+    `- references: catalog sha256 ${r.references.catalogSha256}; policy ${r.references.policy}; size ${r.references.size === 'unmeasured' ? 'unmeasured' : `${r.references.size.width} x ${r.references.size.height}`}; index.json sha256 ${r.references.indexSha256}`,
+    `- world pages that answered: ${r.worldResults}`,
     `- thresholds: ${r.thresholds.frozen ? 'frozen' : 'NOT frozen'} (${esc(JSON.stringify(r.thresholds))})`,
     ...(r.partial ? [`- filters: ${r.filters.join(', ')}`] : []),
     ...r.browsers.map((b) => `- ${b.id}: ${b.version}; WebGL renderer ${esc(String(b.renderer))}`),

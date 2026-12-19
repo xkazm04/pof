@@ -33,14 +33,21 @@ describe('sizes', () => {
       ],
       decodeWorker: part(26_000), basisJs: part(20_000), basisWasm: part(200_000),
       kernel: { glue: 'unmeasured', full: 'unmeasured', webgpuOnly: 'unmeasured', hint: 'run npm run trial:kernel' },
-      bootstrap: { world: 'trial-1km', blockAligned: 1_000_000, rgba8: 1_100_000 },
+      bootstrap: {
+        world: 'trial-1km', catalogSha256: 'cafe', blockAligned: 1_000_000, rgba8: 1_100_000,
+        documents: { files: [{ name: 'world.json', rawBytes: 6000, brotliBytes: 1000 }, { name: 'catalog.json', rawBytes: 14_000, brotliBytes: 2000 }], rawBytes: 20_000, brotliBytes: 3000 },
+      },
     };
     const t = totalsOf(r);
-    expect(t.find((x) => x.executor === 'poof')).toEqual({ executor: 'poof', codeBrotli: 276_000, contentBytes: 1_100_000, total: 1_376_000, within: true });
+    expect(t.find((x) => x.executor === 'poof')).toEqual({ executor: 'poof', codeBrotli: 276_000, contentBytes: 1_103_000, total: 1_379_000, within: true });
     expect(t.find((x) => x.executor === 'wgpu')).toMatchObject({ codeBrotli: 'unmeasured', total: 'unmeasured', within: 'unmeasured' });
     const md = sizesMarkdown(r);
     expect(md).toContain(`${BUDGET_BYTES.toLocaleString('en-US')}`);
-    expect(md).toMatch(/\| wgpu \| unmeasured \| 1,100,000 \| unmeasured \| unmeasured \|/);
+    expect(md).toMatch(/\| wgpu \| unmeasured \| 1,103,000 \| unmeasured \| unmeasured \|/);
     expect(md).toContain('run npm run trial:kernel');
+    expect(md).toContain('catalog sha256 cafe');
+    expect(md).toContain('| document catalog.json | 14,000 | 2,000 | 2,000 |');
+    expect(md).toContain('| bootstrap blobs, rgba8 target | 1,100,000 | (stored compressed) | 1,100,000 |');
+    expect(md).toContain('| bootstrap blobs, block-compressed target | 1,000,000 | (stored compressed) | - |');
   });
 });
