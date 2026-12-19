@@ -1,7 +1,8 @@
 /**
  * The provenance stage of the cook: `provenance.json` beside the world, naming every source file the
- * cooked world was made from (path relative to the kits root, sha256, licence, and the assets and
- * ground sets made from it) and what the generator made itself (synthetic stand-ins, the interior's
+ * cooked world was made from (each asset's mesh file and the image files of its materials, each ground
+ * set's images: path relative to the kits root, sha256, licence, and the assets and ground sets made
+ * from it) and what the generator made itself (synthetic stand-ins, the interior's
  * room shell). Not a wire format; no timestamps and no absolute paths, so the same cook writes the same
  * file.
  */
@@ -48,8 +49,15 @@ export async function buildProvenance(o: {
     return f;
   };
   for (const a of o.assets) {
-    if (o.synthetic || a.provenance.kit === 'synthetic') generated.assets.push(a.id);
-    else fileOf(a.provenance.kit, `${a.provenance.kit}/${a.provenance.file}`.replace(/\\/g, '/'), a.provenance.licence).assets.push(a.id);
+    if (o.synthetic || a.provenance.kit === 'synthetic') {
+      generated.assets.push(a.id);
+      continue;
+    }
+    // The mesh file, then every image file the asset's materials were made from.
+    for (const rel of [a.provenance.file, ...a.provenance.images]) {
+      const f = fileOf(a.provenance.kit, `${a.provenance.kit}/${rel}`.replace(/\\/g, '/'), a.provenance.licence);
+      if (!f.assets.includes(a.id)) f.assets.push(a.id);
+    }
   }
   for (const s of o.groundSets) {
     if (o.synthetic || s.source.files.length === 0) generated.groundSets.push(s.name);

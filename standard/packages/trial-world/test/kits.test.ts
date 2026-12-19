@@ -38,6 +38,11 @@ function checkCommon(assets: KitAsset[], log: GateLog): void {
     expect(a.provenance.licence.length, a.id).toBeGreaterThan(0);
     expect(a.provenance.file.length, a.id).toBeGreaterThan(0);
     expect(a.provenance.node.length, a.id).toBeGreaterThan(0);
+    // An asset with a textured slot (an image not generated as a flat 4 x 4) names the image files it came from.
+    const textured = Object.values(a.materials).some((m) => [m.baseColor, m.normal, m.orm].some((i) => i !== undefined && i.width * i.height > 16));
+    if (textured) expect(a.provenance.images.length, `${a.id} images`).toBeGreaterThan(0);
+    expect([...a.provenance.images].sort(), a.id).toEqual(a.provenance.images);
+    for (const f of a.provenance.images) expect(existsSync(join(ROOT, a.provenance.kit, f)), `${a.id}: ${f}`).toBe(true);
     expect(a.mesh.primitives.length, a.id).toBeGreaterThan(0);
     for (const p of a.mesh.primitives) {
       const m = a.materials[p.slot];

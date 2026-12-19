@@ -105,6 +105,7 @@ async function generate(args: string[], out: CliOut): Promise<number> {
   for (const [k, n] of [...counts].sort()) out.log(`gate ${k}: ${n}`);
   for (const f of r.gates.filter((g) => g.state === 'refuse')) out.error(`refused ${f.gate} ${f.subject}: ${f.detail}`);
   const s = r.seconds;
+  out.log(`bakes: ${r.bakes.baked} baked, ${r.bakes.cached} from the cache`);
   out.log(`seconds: meshes ${s.meshes.toFixed(1)}, bake ${s.bake.toFixed(1)}, encode ${s.encode.toFixed(1)}, total ${s.total.toFixed(1)}`);
   if (r.catalogSha256 === '') {
     out.error('the cook stopped before writing the world');

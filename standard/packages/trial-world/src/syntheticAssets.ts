@@ -30,7 +30,7 @@ export function boxAsset(id: string, kind: KitKind, w: number, h: number, d: num
     mesh: boxMesh(id, w, h, d),
     materials: { body: MATERIAL },
     footprint: { min: [-w / 2, -d / 2], max: [w / 2, d / 2] },
-    provenance: { kit, file: 'synthetic', node: id, licence: 'CC0-1.0' },
+    provenance: { kit, file: 'synthetic', node: id, licence: 'CC0-1.0', images: [] },
     ...extra,
   };
 }

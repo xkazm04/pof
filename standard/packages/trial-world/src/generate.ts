@@ -62,6 +62,8 @@ export interface GenerateResult {
   gates: GateFinding[];
   /** `meshes`: the asset stage (meshes and their textures); `bake` and `encode`: the terrain's. */
   seconds: { bake: number; encode: number; meshes: number; total: number };
+  /** Terrain regions baked in this run, and regions whose four textures came from the bake cache. */
+  bakes: { baked: number; cached: number };
 }
 
 /** The cook stops above this resident set (Global Constraints). */
@@ -97,9 +99,10 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
   const started = performance.now();
   const log = createGateLog();
   const seconds = { bake: 0, encode: 0, meshes: 0, total: 0 };
+  const bakes = { baked: 0, cached: 0 };
   const result = (catalogSha256 = ''): GenerateResult => {
     seconds.total = (performance.now() - started) / 1000;
-    return { worldPath: join(o.out, 'world.json'), catalogSha256, provenancePath: join(o.out, 'provenance.json'), cells, gates: log.all(), seconds };
+    return { worldPath: join(o.out, 'world.json'), catalogSha256, provenancePath: join(o.out, 'provenance.json'), cells, gates: log.all(), seconds, bakes };
   };
   let cells = 0;
 
@@ -168,7 +171,7 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
 
     /* -- the shards */
     const writer = openCatalogWriter(o.out, recipe.id, 1, g);
-    const ctx: ShardContext = { recipe, fn, store, terrain, layout, interior, interiorSite, room, assets, sitesByCell, selected, seconds };
+    const ctx: ShardContext = { recipe, fn, store, terrain, layout, interior, interiorSite, room, assets, sitesByCell, selected, seconds, bakes };
     const spawnCell = cellAt(g, plan.spawn.x, plan.spawn.z);
     let spawnBlobs: string[] = [];
     const [shardsX, shardsZ] = [g.cellsX / g.shardCells, g.cellsZ / g.shardCells];
@@ -225,8 +228,10 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
     await writeProvenance(o.out, provenance);
     return result(done.catalogSha256);
   } catch (e) {
-    // A refusal the texture cooker logged surfaces as a rejection: report the findings, not a crash.
-    if (log.refused()) return result();
+    // A refusal the texture cooker logged surfaces as a rejection carrying its detail: report the findings.
+    // Anything else is a defect, even after an unrelated refusal: it propagates.
+    const message = e instanceof Error ? e.message : String(e);
+    if (log.all().some((f) => f.state === 'refuse' && message.endsWith(f.detail))) return result();
     throw e;
   } finally {
     await terrain.close();

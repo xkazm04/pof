@@ -87,7 +87,8 @@ const BASE = { vertexColor: 'tint', alpha: 'opaque', wrap: 'clamp', flipV: true 
 
 /** The stock material (surfaces.js, stock.js), baked per texel of materials.png in game UVs. */
 async function stockMaterial(load: (f: string) => Promise<RawImage>): Promise<KitMaterial> {
-  const [colors, surface] = await Promise.all([load(`${KIT}/art/materials.png`), load(`${KIT}/art/surface.png`)]);
+  const sources = [`${KIT}/art/materials.png`, `${KIT}/art/surface.png`];
+  const [colors, surface] = await Promise.all(sources.map(load));
   const W = colors.width;
   const H = colors.height;
   const emissive = new Uint8Array(W * H * 4);
@@ -141,20 +142,22 @@ async function stockMaterial(load: (f: string) => Promise<RawImage>): Promise<Ki
     out[o] = Math.round(255 * 0.93 * clamp((s[o + 3] / 255) * 1.28 - 0.195, 0.441, 0.94));
   });
   const orm = await repack([{ image: flatImage(255, 255, 255), from: 0 }, { image: rough, from: 0 }], surface.width, surface.height);
-  return { ...BASE, baseColor, normal: scaledNormal(surface, 0.89), orm, emissive: { width: W, height: H, rgba: emissive } };
+  return { ...BASE, baseColor, normal: scaledNormal(surface, 0.89), orm, emissive: { width: W, height: H, rgba: emissive }, sources };
 }
 
 /** coating.js with the limewash maps. */
 async function limewashMaterial(load: (f: string) => Promise<RawImage>): Promise<KitMaterial> {
   // limewash.png has no alpha channel, so the decoded image's alpha is already 255.
-  const [baseColor, surface] = await Promise.all([load(`${KIT}/art/limewash.png`), load(`${KIT}/art/limewashSurface.png`)]);
+  const sources = [`${KIT}/art/limewash.png`, `${KIT}/art/limewashSurface.png`];
+  const [baseColor, surface] = await Promise.all(sources.map(load));
   const orm = await repack([{ image: flatImage(255, 255, 255), from: 0 }, { image: surface, from: 3 }], surface.width, surface.height);
-  return { ...BASE, baseColor, normal: scaledNormal(surface, 1), orm };
+  return { ...BASE, baseColor, normal: scaledNormal(surface, 1), orm, sources };
 }
 
 /** sailcloth.js `tensionedCloth()`; `tint` is the sail's mean vertex colour, for the emissive term. */
 async function linenMaterial(load: (f: string) => Promise<RawImage>, tint: [number, number, number]): Promise<KitMaterial> {
-  const [colors, surface] = await Promise.all([load(`${KIT}/art/materials.png`), load(`${KIT}/art/surface.png`)]);
+  const sources = [`${KIT}/art/materials.png`, `${KIT}/art/surface.png`];
+  const [colors, surface] = await Promise.all(sources.map(load));
   const W = colors.width;
   const H = colors.height;
   const emissive = new Uint8Array(W * H * 4);
@@ -168,7 +171,7 @@ async function linenMaterial(load: (f: string) => Promise<RawImage>, tint: [numb
     }
     emissive[o + 3] = 255;
   });
-  return { ...BASE, baseColor, normal: scaledNormal(surface, 0.32), orm: flatImage(255, Math.round(0.91 * 255), 0), emissive: { width: W, height: H, rgba: emissive } };
+  return { ...BASE, baseColor, normal: scaledNormal(surface, 0.32), orm: flatImage(255, Math.round(0.91 * 255), 0), emissive: { width: W, height: H, rgba: emissive }, sources };
 }
 
 /** The game's UV rewrite (shipyard.js) and slot binding for one node's primitives. */

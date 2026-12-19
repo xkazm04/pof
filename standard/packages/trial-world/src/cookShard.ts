@@ -43,16 +43,24 @@ export interface ShardContext {
   sitesByCell: Map<number, Site[]>;
   selected(x: number, z: number): boolean;
   seconds: { bake: number; encode: number };
+  /** Regions baked, and regions whose textures came from the bake cache. */
+  bakes: { baked: number; cached: number };
 }
 
 const empty = (): LayerDraft => ({ resources: [], placements: [] });
 
-/** Bakes (or finds in the cache) and encodes every region, in two timed phases. */
-export async function cookRegions(c: Pick<ShardContext, 'terrain' | 'seconds'>, regions: Region[]): Promise<TerrainTextures[]> {
+/** Bakes (or finds in the cache) and encodes every region, in two timed phases, counting bakes and cache hits. */
+export async function cookRegions(c: Pick<ShardContext, 'terrain' | 'seconds' | 'bakes'>, regions: Region[]): Promise<TerrainTextures[]> {
   let t = performance.now();
   const baked = await Promise.all(regions.map(async (r) => {
     const hit = await c.terrain.lookup(r);
-    return hit ? { hit } : { maps: await c.terrain.bake(r) };
+    if (hit) {
+      c.bakes.cached++;
+      return { hit };
+    }
+    const maps = await c.terrain.bake(r);
+    c.bakes.baked++;
+    return { maps };
   }));
   c.seconds.bake += (performance.now() - t) / 1000;
   t = performance.now();

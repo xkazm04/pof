@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdtemp, readFile, readdir, rm, unlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +8,7 @@ import { parseCatalog, parseCatalogShard, parseWorld, type CatalogShard } from '
 import { verifyWorld, writeFakeKtxTool, type KtxTool } from '@pof-std/engine-cook';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GROUND_MATERIALS, createWorldFn, generateWorld, parseRecipe, planLayout, planRoutes, buildInterior, rng, runCli, type GenerateResult, type Recipe } from '../src/index.ts';
+import { buildProvenance } from '../src/provenance.ts';
 import { syntheticAssets } from '../src/syntheticAssets.ts';
 
 const RECIPES = fileURLToPath(new URL('../recipes/', import.meta.url));
@@ -159,7 +161,10 @@ describe('generateWorld on the synthetic miniature world', () => {
     const again = await generateWorld({ recipe: { ...recipe('mini'), jobs: 3 }, out, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
     expect(await spawns(toolDir)).toBe(before);
     expect(again.catalogSha256).toBe(first.catalogSha256);
-    expect(again.seconds.encode).toBeLessThan(first.seconds.encode + 1);
+    // Ten regions: one shard coarse, two per cell, the root. On mini the root is the same region (0, 0, 64 m,
+    // 32 texels) as the one shard's, so even the first run takes it from the bake cache.
+    expect(first.bakes).toEqual({ baked: 9, cached: 1 });
+    expect(again.bakes).toEqual({ baked: 0, cached: 10 });
   }, MINUTE);
 
   it('gives byte-identical files with one job and with three', async () => {
@@ -169,6 +174,20 @@ describe('generateWorld on the synthetic miniature world', () => {
     expect(await shardFiles(other)).toEqual(await shardFiles(out));
     expect(await readFile(join(other, 'world.json'))).toEqual(await readFile(join(out, 'world.json')));
     expect(await readFile(join(other, 'provenance.json'))).toEqual(await readFile(join(out, 'provenance.json')));
+  }, 2 * MINUTE);
+
+  it('gives byte-identical files with one job and with three on a world of four shards', async () => {
+    const four = { ...recipe('mini'), grid: { ...recipe('mini').grid, shardCells: 1 } };
+    const [one, three] = [join(tmp, 'four-1'), join(tmp, 'four-3')];
+    const a = await generateWorld({ recipe: { ...four, jobs: 1 }, out: one, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
+    const b = await generateWorld({ recipe: { ...four, jobs: 3 }, out: three, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
+    expect(a.gates.filter((f) => f.state === 'refuse')).toEqual([]);
+    expect(b.catalogSha256).toBe(a.catalogSha256);
+    const files = await shardFiles(one);
+    expect([...files.keys()]).toEqual(['0_0.json', '0_1.json', '1_0.json', '1_1.json']);
+    expect(await shardFiles(three)).toEqual(files);
+    expect(await readFile(join(three, 'world.json'))).toEqual(await readFile(join(one, 'world.json')));
+    expect((await verifyWorld({ root: three, transcodeSample: 0, views: false })).problems).toEqual([]);
   }, 2 * MINUTE);
 
   it('with cells covering one cell cooks detail for that cell only and sim layers for all four', async () => {
@@ -198,8 +217,26 @@ describe('generateWorld on the synthetic miniature world', () => {
     const again = await generateWorld({ recipe: recipe('mini'), out, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
     expect(existsSync(path)).toBe(true);
     expect(await spawns(toolDir)).toBe(before + 1);
+    // Only the region whose map was deleted is baked again.
+    expect(again.bakes).toEqual({ baked: 1, cached: 9 });
     expect(again.catalogSha256).toBe(first.catalogSha256);
     expect((await verifyWorld({ root: out, transcodeSample: 0, views: false })).ok).toBe(true);
+  }, MINUTE);
+
+  it('reports an encoder refusal as findings, and lets any other error through', async () => {
+    const broken = await writeFakeKtxTool(join(tmp, 'ktx-fail'), { fail: true });
+    const r = await generateWorld({ recipe: { ...recipe('mini'), cells: { x0: 0, z0: 0, x1: 0, z1: 0 } }, out: join(tmp, 'e'), kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool: broken });
+    expect(r.gates.some((f) => f.gate === 'texture-encode' && f.state === 'refuse')).toBe(true);
+    expect(r.catalogSha256).toBe('');
+    expect(existsSync(join(tmp, 'e', 'world.json'))).toBe(false);
+    // A defect (here thrown by the progress callback) is not a refusal: it propagates.
+    const run = generateWorld({
+      recipe: recipe('mini'), out: join(tmp, 'b'), kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool,
+      onProgress: () => {
+        throw new Error('a defect in the cook');
+      },
+    });
+    await expect(run).rejects.toThrow('a defect in the cook');
   }, MINUTE);
 
   it('without a usable ktx refuses once, encodes nothing and writes no world', async () => {
@@ -211,6 +248,34 @@ describe('generateWorld on the synthetic miniature world', () => {
     expect(r.catalogSha256).toBe('');
     expect(await spawns(toolDir)).toBe(before);
     expect(existsSync(join(other, 'world.json'))).toBe(false);
+  });
+});
+
+describe('buildProvenance', () => {
+  it('lists each asset\'s mesh file and image files, hashed, with the assets made from them', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'pof-provenance-'));
+    try {
+      await mkdir(join(root, 'kit', 'art'), { recursive: true });
+      for (const f of ['town.glb', 'art/a.png', 'art/b.png']) await writeFile(join(root, 'kit', f), f);
+      const licence = 'self-made';
+      const p = await buildProvenance({
+        world: 'w', synthetic: false, kitsRoot: root,
+        assets: [
+          { id: 'inn', provenance: { kit: 'kit', file: 'town.glb', node: 'Inn', licence, images: ['art/a.png', 'art/b.png'] } },
+          { id: 'mill', provenance: { kit: 'kit', file: 'town.glb', node: 'Mill', licence, images: ['art/a.png'] } },
+        ],
+        groundSets: [], generatedAssets: ['room'],
+      });
+      const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+      expect(p.files.map((f) => [f.path, f.sha256, f.assets])).toEqual([
+        ['kit/art/a.png', sha('art/a.png'), ['inn', 'mill']],
+        ['kit/art/b.png', sha('art/b.png'), ['inn']],
+        ['kit/town.glb', sha('town.glb'), ['inn', 'mill']],
+      ]);
+      expect(p.generated.assets).toEqual(['room']);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });
 

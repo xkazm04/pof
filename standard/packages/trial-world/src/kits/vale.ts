@@ -64,7 +64,8 @@ const ENTRIES: { id: string; nodes: string[] }[] = [
 ].sort((a, b) => a.id.localeCompare(b.id));
 
 async function graniteMaterial(load: (f: string) => Promise<RawImage>): Promise<KitMaterial> {
-  const [map, normal] = await Promise.all([load(`${KIT}/public/maps/granite.webp`), load(`${KIT}/public/maps/granite-normal.webp`)]);
+  const sources = [`${KIT}/public/maps/granite.webp`, `${KIT}/public/maps/granite-normal.webp`];
+  const [map, normal] = await Promise.all(sources.map(load));
   const rough = new Uint8Array(map.width * map.height * 4);
   const baseColor = mapTexels(map, (s, o, out) => {
     const r = SRGB_TO_LINEAR[s[o]];
@@ -93,7 +94,7 @@ async function graniteMaterial(load: (f: string) => Promise<RawImage>): Promise<
     map.width,
     map.height,
   );
-  return { baseColor, normal: scaledNormal(normal, 0.64, true), orm, vertexColor: 'tint', alpha: 'opaque', wrap: 'repeat', flipV: false };
+  return { baseColor, normal: scaledNormal(normal, 0.64, true), orm, vertexColor: 'tint', alpha: 'opaque', wrap: 'repeat', flipV: false, sources };
 }
 
 /** Built per call, so no image object is shared between `loadVale` calls. */

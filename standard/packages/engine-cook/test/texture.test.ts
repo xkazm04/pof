@@ -46,6 +46,13 @@ const job = (image: RawImage, o: Partial<Omit<TextureJob, 'image'>> = {}): Textu
   ...o,
 });
 
+/**
+ * Each of these tests starts the stand-in tool (a Node process importing sharp) one to five times. Unloaded they
+ * take 0.1 to 1.3 s; with the whole Standard suite running in parallel four sequential starts have passed the 5 s
+ * default (measured 2026-12-19), so they get 30 s.
+ */
+const SPAWNS = { timeout: 30_000 };
+
 interface Run {
   start: number;
   end: number;
@@ -110,7 +117,7 @@ describe('createTextureCooker (stand-in tool)', () => {
     expect(await runs()).toEqual([]);
   });
 
-  it('returns a descriptor whose levels match the stored blob and pass the contract', async () => {
+  it('returns a descriptor whose levels match the stored blob and pass the contract', SPAWNS, async () => {
     const { cooker, store } = await setup();
     const d = await cooker.cook(job(noise(16, 8, 1), { role: 'emissive', channels: 'rgba', gutter: 2 }));
     expect(TextureResourceSchema.safeParse(d).success).toBe(true);
@@ -138,7 +145,7 @@ describe('createTextureCooker (stand-in tool)', () => {
     }
   });
 
-  it('describes a zstd texture by its stored (compressed) level bytes, linear for a data role', async () => {
+  it('describes a zstd texture by its stored (compressed) level bytes, linear for a data role', SPAWNS, async () => {
     const { cooker, store } = await setup();
     const d = await cooker.cook(job(noise(32, 32, 2), { role: 'normal', supercompression: 'zstd' }));
     expect(TextureResourceSchema.safeParse(d).success).toBe(true);
@@ -152,7 +159,7 @@ describe('createTextureCooker (stand-in tool)', () => {
     for (const l of d.levels) expect(l.sha256).toBe(sha(blob.subarray(l.offset, l.offset + l.bytes)));
   });
 
-  it('does not start the tool again for the same pixels while the blob is in the store', async () => {
+  it('does not start the tool again for the same pixels while the blob is in the store', SPAWNS, async () => {
     const { cooker, store } = await setup();
     const image = noise(8, 8, 3);
     const a = await cooker.cook(job(image));
@@ -167,7 +174,7 @@ describe('createTextureCooker (stand-in tool)', () => {
     expect((await runs()).length).toBe(2);
   });
 
-  it('cooks a different role, channel count or supercompression of the same pixels anew', async () => {
+  it('cooks a different role, channel count or supercompression of the same pixels anew', SPAWNS, async () => {
     const { cooker } = await setup();
     const image = noise(8, 8, 4);
     await cooker.cook(job(image));
@@ -177,7 +184,7 @@ describe('createTextureCooker (stand-in tool)', () => {
     expect((await runs()).length).toBe(4);
   });
 
-  it('gives two different images of the same size different sha256', async () => {
+  it('gives two different images of the same size different sha256', SPAWNS, async () => {
     const { cooker } = await setup();
     const a = await cooker.cook(job(solid(8, 8, [255, 0, 0, 255])));
     const b = await cooker.cook(job(solid(8, 8, [0, 0, 255, 255])));
@@ -185,17 +192,20 @@ describe('createTextureCooker (stand-in tool)', () => {
     expect(a.levels[0].sha256).not.toBe(b.levels[0].sha256);
   });
 
-  it('never has more than `jobs` tool processes alive', async () => {
-    const { cooker } = await setup({ jobs: 2, tool: { delayMs: 250 } });
+  it('never has more than `jobs` tool processes alive', SPAWNS, async () => {
+    // Each run sleeps 1 s after starting, so two started together overlap even when process start-up is slow.
+    const { cooker } = await setup({ jobs: 2, tool: { delayMs: 1000 } });
     await Promise.all([1, 2, 3, 4, 5].map((s) => cooker.cook(job(noise(8, 8, 10 + s)))));
     const r = await runs();
     expect(r.length).toBe(5);
     let peak = 0;
     for (const a of r) peak = Math.max(peak, r.filter((b) => b.start <= a.start && a.start < b.end).length);
-    expect(peak).toBe(2);
+    // Never more than two alive, and the limit is used.
+    expect(peak).toBeLessThanOrEqual(2);
+    expect(peak).toBeGreaterThanOrEqual(2);
   });
 
-  it('rejects naming the role and size when the tool exits 1, and leaves nothing behind', async () => {
+  it('rejects naming the role and size when the tool exits 1, and leaves nothing behind', SPAWNS, async () => {
     const { cooker, tmpDir } = await setup({ tool: { fail: true } });
     const image = noise(8, 8, 5);
     await expect(cooker.cook(job(image, { role: 'normal' }))).rejects.toThrow(/normal.*8x8/);
@@ -207,7 +217,7 @@ describe('createTextureCooker (stand-in tool)', () => {
     await expect(readdir(join(dir, 'cache'))).rejects.toThrow();
   });
 
-  it('rejects when the tool writes a file that is not a KTX2 container', async () => {
+  it('rejects when the tool writes a file that is not a KTX2 container', SPAWNS, async () => {
     const { cooker, tmpDir } = await setup({ tool: { corrupt: true } });
     await expect(cooker.cook(job(noise(8, 8, 6), { role: 'orm' }))).rejects.toThrow(/orm.*8x8/);
     expect(log.all().filter((f) => f.state === 'refuse').length).toBe(1);
@@ -215,14 +225,14 @@ describe('createTextureCooker (stand-in tool)', () => {
     await expect(readdir(join(dir, 'world', 'blobs'))).rejects.toThrow();
   });
 
-  it('rejects when the tool runs past the timeout', async () => {
+  it('rejects when the tool runs past the timeout', SPAWNS, async () => {
     const { cooker, tmpDir } = await setup({ tool: { delayMs: 5000 }, timeoutMs: 300 });
     await expect(cooker.cook(job(noise(8, 8, 7), { role: 'light' }))).rejects.toThrow(/light.*8x8.*timed out/);
     expect(log.all().filter((f) => f.state === 'refuse').length).toBe(1);
     expect(await readdir(tmpDir)).toEqual([]);
   });
 
-  it('close waits for running jobs and rejects new ones', async () => {
+  it('close waits for running jobs and rejects new ones', SPAWNS, async () => {
     const { cooker } = await setup({ tool: { delayMs: 200 } });
     let done = false;
     const running = cooker.cook(job(noise(8, 8, 8))).then((d) => {

@@ -35,6 +35,8 @@ export interface KitMaterial {
   alpha: 'opaque' | 'mask';
   wrap: 'repeat' | 'clamp';
   flipV: boolean;
+  /** The image files (relative to the kits root) the images were made from; absent for generated images. */
+  sources?: string[];
 }
 
 export interface KitAsset {
@@ -46,8 +48,11 @@ export interface KitAsset {
   materials: Record<string /* slot */, KitMaterial>;
   /** The x/z bounding rectangle in the asset's frame: min = [x, z], max = [x, z]. */
   footprint: { min: [number, number]; max: [number, number] };
-  /** `file` is relative to the game's folder under the kits root; `licence` is from its ASSETS.md. */
-  provenance: { kit: string; file: string; node: string; licence: string };
+  /**
+   * `file` is relative to the game's folder under the kits root; `licence` is from its ASSETS.md; `images` are
+   * the image files (relative to the game's folder, sorted) the materials were made from.
+   */
+  provenance: { kit: string; file: string; node: string; licence: string; images: string[] };
 }
 
 /** Reads one kit GLB (`kit/file` under the kits root); a missing file is a `kit-file-missing` warn. */
@@ -91,7 +96,8 @@ export function makeAsset(o: {
   bridgeRole?: 'abutment' | 'span';
   parts: SourceMesh[];
   materials: Record<string, KitMaterial>;
-  provenance: KitAsset['provenance'];
+  /** `images` is filled from the materials' `sources`. */
+  provenance: Omit<KitAsset['provenance'], 'images'>;
 }): KitAsset {
   const prims = o.parts.flatMap((m) => m.primitives);
   const lo = [Infinity, Infinity, Infinity];
@@ -117,10 +123,19 @@ export function makeAsset(o: {
     mesh: { name: o.id, primitives },
     materials: o.materials,
     footprint: { min: [-half[0], -half[1]], max: [half[0], half[1]] },
-    provenance: o.provenance,
+    provenance: { ...o.provenance, images: imagesOf(o.provenance.kit, o.materials) },
   };
   if (o.bridgeRole !== undefined) asset.bridgeRole = o.bridgeRole;
   return asset;
+}
+
+/** The image files of the materials, relative to the kit's folder, sorted, each once. */
+export function imagesOf(kit: string, materials: Record<string, KitMaterial>): string[] {
+  const files = new Set<string>();
+  for (const m of Object.values(materials)) {
+    for (const f of m.sources ?? []) files.add(f.startsWith(`${kit}/`) ? f.slice(kit.length + 1) : f);
+  }
+  return [...files].sort();
 }
 
 /** Width (x), height (y) and depth (z) of an asset's mesh in metres. */

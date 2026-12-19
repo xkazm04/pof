@@ -78,7 +78,8 @@ const FINISH: Record<Slot, Finish> = {
 
 async function finishMaterial(load: (f: string) => Promise<RawImage>, f: Finish): Promise<KitMaterial> {
   const dir = `${KIT}/public/maps/${f.maps}`;
-  const [map, normal, ormSrc] = await Promise.all([load(`${dir}.webp`), load(`${dir}-n.webp`), load(`${dir}-orm.webp`)]);
+  const sources = [`${dir}.webp`, `${dir}-n.webp`, `${dir}-orm.webp`];
+  const [map, normal, ormSrc] = await Promise.all(sources.map(load));
   const hidden = (x: number, y: number, W: number, H: number): boolean => {
     if (!f.cargoCloth) return false;
     const u = (x + 0.5) / W;
@@ -98,7 +99,7 @@ async function finishMaterial(load: (f: string) => Promise<RawImage>, f: Finish)
     out[o + 1] = Math.round(255 * rough);
     out[o + 2] = Math.round(f.metalness * s[o + 2]);
   });
-  return { baseColor, normal: scaledNormal(normal, f.normalScale), orm, vertexColor: 'tint', alpha: 'opaque', wrap: 'clamp', flipV: false };
+  return { baseColor, normal: scaledNormal(normal, f.normalScale), orm, vertexColor: 'tint', alpha: 'opaque', wrap: 'clamp', flipV: false, sources };
 }
 
 /** The triangles of `p` that `keep` accepts, with only the vertices they use. */
