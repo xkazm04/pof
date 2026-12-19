@@ -1,0 +1,10 @@
+{
+  "idDiffMax": 0.005,
+  "interiorDiffMax": 0.0005,
+  "largestRegionMax": 12,
+  "missingEntityMinPixels": 16,
+  "depthAbsMetres": 0.02,
+  "depthRel": 0.002,
+  "depthQuantile": 0.999,
+  "frozen": false
+}

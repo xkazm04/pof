@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
  * `node standard/packages/engine-trial/src/cli.ts probe [--headed] [--only executor=<id>] [--browsers a,b]`
+ * `node standard/packages/engine-trial/src/cli.ts phase2 views|refs ...` (see `phase2.ts`)
  *
  * Runs the probe matrix, then the environment probes in the same browsers (`runEnvProbes`; a browser whose
  * environment probing fails is left out of `env` and its error goes to the console).
@@ -17,6 +18,23 @@ import type { ExecutorId } from '@pof-std/engine-render3d';
 import { runEnvProbes } from './envProbes.ts';
 import { runMatrix, type MatrixOptions } from './matrix.ts';
 import { BROWSER_ORDER, EXECUTOR_ORDER, phaseCheck, toMarkdown, type BrowserId, type KernelSize } from './report.ts';
+import { installResolveHook } from './resolveHook.ts';
+
+// `phase2 views|refs` (phase2.ts): the fixed views and the CPU references. It loads the stream runtime, so it installs
+// the `@pof-std/<name>` resolver first; the probe below does not need it and is unchanged.
+if (process.argv[2] === 'phase2') {
+  installResolveHook();
+  const { runPhase2 } = (await import('./phase2.ts')) as typeof import('./phase2.ts');
+  let code = 1;
+  try {
+    code = await runPhase2(process.argv.slice(3), { log: (s) => process.stdout.write(`${s}\n`), error: (s) => process.stderr.write(`${s}\n`) });
+  } catch (e) {
+    process.stderr.write(`phase2: ${e instanceof Error ? e.message : String(e)}\n`);
+  }
+  // Let the output drain, then leave, so the probe never runs for a phase2 command.
+  await new Promise<void>((r) => process.stdout.write('', () => r()));
+  process.exit(code);
+}
 
 const USAGE = 'usage: cli.ts probe [--headed] [--only executor=<id>] [--browsers a,b]';
 

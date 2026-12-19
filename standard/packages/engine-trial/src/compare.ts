@@ -1,0 +1,260 @@
+/**
+ * Does a GPU executor's capture agree with the CPU reference's capture of the same frame? Entity ids decide what is
+ * where; depth decides whether it is at the right distance. The rules (Task 11, ruling 7) tolerate what two correct
+ * rasterisers may differ on, a pixel along a silhouette, and nothing else:
+ *
+ *  - `idDiff`: the fraction of pixels whose id differs.
+ *  - `interiorDiff`: the fraction of all pixels that differ and are interior, a pixel being interior when every
+ *    reference pixel within Chebyshev distance 2 has its reference id. A wrong id away from every edge is never a
+ *    rasterisation difference.
+ *  - `largestRegion`: the largest 8-connected set of differing pixels, so a wrong block cannot hide under the
+ *    fraction.
+ *  - `missingEntities` / `extraEntities`: ids (never 0) with at least `missingEntityMinPixels` pixels in one capture
+ *    and none in the other.
+ *  - depth, over pixels whose ids match and are not background: `depthOver` is the fraction whose linear depth is off
+ *    by more than `max(depthAbsMetres, depthRel * d)` from the reference's `d`; it passes at most `1 - depthQuantile`.
+ *  - `terrainHoles`: pixels of enclosed background (not 4-connected through background to the top row) whose whole
+ *    border is terrain. A heightfield seen from a camera without roll cannot enclose sky, so such a component is a
+ *    crack between terrain levels or ground cut away; the capture may have none. `holes`, every enclosed background
+ *    pixel, is reported as information only: sky through an opening of a building or a sliver between a rock and the
+ *    ground is enclosed too, and a missing building is caught by the entity and region rules (ruling R24).
+ *
+ * `pass` needs all of them; `why` names each failed condition with its numbers. Pure, no I/O.
+ */
+import type { Capture } from '@pof-std/engine-render3d';
+
+export interface Thresholds { idDiffMax: number; interiorDiffMax: number; largestRegionMax: number; missingEntityMinPixels: number; depthAbsMetres: number; depthRel: number; depthQuantile: number; frozen: boolean }
+
+export interface Comparison {
+  pixels: number;
+  idDiff: number;
+  interiorDiff: number;
+  largestRegion: number;
+  missingEntities: number[];
+  extraEntities: number[];
+  depthOver: number;
+  /** Enclosed background of the compared capture and of the reference: information, not a pass condition. */
+  holes: number;
+  referenceHoles: number;
+  /** Enclosed background bordered only by terrain, in the compared capture: must be 0. */
+  terrainHoles: number;
+  pass: boolean;
+  why: string[];
+}
+
+type Ids = Pick<Capture, 'width' | 'height' | 'entityIds'>;
+type IdsDepth = Pick<Capture, 'width' | 'height' | 'entityIds' | 'depth'>;
+
+/** Metres along the view axis for a depth-buffer value z (0 at near, 1 at far) of the shared perspective projection. */
+export function linearDepth(z: number, near: number, far: number): number {
+  return (near * far) / (far - z * (far - near));
+}
+
+/** Background pixels (id 0) not connected through background (4-connected) to the top row. */
+export function holes(c: Ids): number {
+  const mask = holeMask(c);
+  let n = 0;
+  for (const b of mask) n += b;
+  return n;
+}
+
+/** The first pixel (row-major) of each terrain-hole component, with its size; see `terrainHoles`. */
+export function terrainHoleComponents(c: Ids, terrainIds: ReadonlySet<number>): { x: number; y: number; pixels: number }[] {
+  const { width: w, height: h, entityIds: ids } = c;
+  const mask = holeMask(c);
+  const done = new Uint8Array(w * h);
+  const out: { x: number; y: number; pixels: number }[] = [];
+  const stack: number[] = [];
+  for (let s = 0; s < w * h; s++) {
+    if (mask[s] === 0 || done[s] === 1) continue;
+    done[s] = 1;
+    stack.push(s);
+    let pixels = 0;
+    let border = 0;
+    let terrainOnly = true;
+    while (stack.length > 0) {
+      const i = stack.pop()!;
+      pixels++;
+      const x = i % w;
+      const y = (i - x) / w;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= w || (dx === 0 && dy === 0)) continue;
+          const j = yy * w + xx;
+          const id = ids[j];
+          if (id !== 0) {
+            border++;
+            if (!terrainIds.has(id)) terrainOnly = false;
+          } else if (mask[j] === 1 && done[j] === 0 && (dx === 0 || dy === 0)) {
+            done[j] = 1;
+            stack.push(j);
+          }
+        }
+      }
+    }
+    if (terrainOnly && border > 0) out.push({ x: s % w, y: Math.floor(s / w), pixels });
+  }
+  return out;
+}
+
+/**
+ * Pixels of the 4-connected components of enclosed background whose 8-neighbourhood border is not empty and holds
+ * only ids in `terrainIds`: cracks between terrain levels and ground cut away.
+ */
+export function terrainHoles(c: Ids, terrainIds: ReadonlySet<number>): number {
+  return terrainHoleComponents(c, terrainIds).reduce((a, k) => a + k.pixels, 0);
+}
+
+/** 1 where a background pixel is not 4-connected through background to the top row. */
+function holeMask(c: Ids): Uint8Array {
+  const { width: w, height: h, entityIds: ids } = c;
+  const seen = new Uint8Array(w * h);
+  const stack: number[] = [];
+  for (let x = 0; x < w; x++) {
+    if (ids[x] === 0) {
+      seen[x] = 1;
+      stack.push(x);
+    }
+  }
+  while (stack.length > 0) {
+    const i = stack.pop()!;
+    const x = i % w;
+    const visit = (j: number): void => {
+      if (seen[j] === 0 && ids[j] === 0) {
+        seen[j] = 1;
+        stack.push(j);
+      }
+    };
+    if (x > 0) visit(i - 1);
+    if (x < w - 1) visit(i + 1);
+    if (i >= w) visit(i - w);
+    if (i + w < w * h) visit(i + w);
+  }
+  const out = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) if (ids[i] === 0 && seen[i] === 0) out[i] = 1;
+  return out;
+}
+
+/** The largest 8-connected component of set pixels in `mask`. */
+function largestComponent(mask: Uint8Array, w: number, h: number): number {
+  const seen = new Uint8Array(w * h);
+  const stack: number[] = [];
+  let best = 0;
+  for (let s = 0; s < w * h; s++) {
+    if (mask[s] === 0 || seen[s] === 1) continue;
+    seen[s] = 1;
+    stack.push(s);
+    let size = 0;
+    while (stack.length > 0) {
+      const i = stack.pop()!;
+      size++;
+      const x = i % w;
+      const y = (i - x) / w;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= w || (dx === 0 && dy === 0)) continue;
+          const j = yy * w + xx;
+          if (mask[j] === 1 && seen[j] === 0) {
+            seen[j] = 1;
+            stack.push(j);
+          }
+        }
+      }
+    }
+    if (size > best) best = size;
+  }
+  return best;
+}
+
+/** True where every reference pixel within Chebyshev distance 2 has the pixel's own reference id. */
+function interiorMask(c: Ids): Uint8Array {
+  const { width: w, height: h, entityIds: ids } = c;
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const id = ids[y * w + x];
+      let interior = 1;
+      for (let dy = -2; dy <= 2 && interior; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= h) continue;
+        for (let dx = -2; dx <= 2; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= w) continue;
+          if (ids[yy * w + xx] !== id) {
+            interior = 0;
+            break;
+          }
+        }
+      }
+      out[y * w + x] = interior;
+    }
+  }
+  return out;
+}
+
+function pixelCounts(ids: Uint32Array): Map<number, number> {
+  const m = new Map<number, number>();
+  for (const id of ids) if (id !== 0) m.set(id, (m.get(id) ?? 0) + 1);
+  return m;
+}
+
+const pct = (f: number): string => `${(f * 100).toFixed(4)} %`;
+
+/** Compares `got` with `reference` (same size, or it throws); `terrainIds` are the reference entry's terrain entities. */
+export function compareCapture(reference: IdsDepth, got: IdsDepth, camera: { near: number; far: number }, t: Thresholds, terrainIds: ReadonlySet<number>): Comparison {
+  if (reference.width !== got.width || reference.height !== got.height) {
+    throw new RangeError(`compareCapture: size ${got.width}x${got.height} differs from the reference's ${reference.width}x${reference.height}`);
+  }
+  const { width: w, height: h } = reference;
+  const n = w * h;
+  const ref = reference.entityIds;
+  const ids = got.entityIds;
+  const interior = interiorMask(reference);
+  const diff = new Uint8Array(n);
+  let differing = 0;
+  let interiorDiffering = 0;
+  let compared = 0;
+  let over = 0;
+  for (let i = 0; i < n; i++) {
+    if (ref[i] !== ids[i]) {
+      diff[i] = 1;
+      differing++;
+      if (interior[i] === 1) interiorDiffering++;
+    } else if (ref[i] !== 0) {
+      compared++;
+      const d = linearDepth(reference.depth[i], camera.near, camera.far);
+      const g = linearDepth(got.depth[i], camera.near, camera.far);
+      if (!(Math.abs(g - d) <= Math.max(t.depthAbsMetres, t.depthRel * d))) over++;
+    }
+  }
+  const refCounts = pixelCounts(ref);
+  const gotCounts = pixelCounts(ids);
+  const missingEntities = [...refCounts].filter(([id, c]) => c >= t.missingEntityMinPixels && !gotCounts.has(id)).map(([id]) => id).sort((a, b) => a - b);
+  const extraEntities = [...gotCounts].filter(([id, c]) => c >= t.missingEntityMinPixels && !refCounts.has(id)).map(([id]) => id).sort((a, b) => a - b);
+  const idDiff = differing / n;
+  const interiorDiff = interiorDiffering / n;
+  const largestRegion = largestComponent(diff, w, h);
+  const depthOver = compared === 0 ? 0 : over / compared;
+  const gotHoles = holes(got);
+  const referenceHoles = holes(reference);
+  const terrain = terrainHoleComponents(got, terrainIds);
+  const gotTerrainHoles = terrain.reduce((a, k) => a + k.pixels, 0);
+
+  const why: string[] = [];
+  if (idDiff > t.idDiffMax) why.push(`idDiff ${pct(idDiff)} (${differing} pixels) is above ${pct(t.idDiffMax)}`);
+  if (interiorDiff > t.interiorDiffMax) why.push(`interiorDiff ${pct(interiorDiff)} (${interiorDiffering} pixels) is above ${pct(t.interiorDiffMax)}`);
+  if (largestRegion > t.largestRegionMax) why.push(`largestRegion ${largestRegion} pixels is above ${t.largestRegionMax}`);
+  if (missingEntities.length > 0) why.push(`missing entities ${missingEntities.join(', ')} (at least ${t.missingEntityMinPixels} reference pixels, none in the capture)`);
+  if (extraEntities.length > 0) why.push(`extra entities ${extraEntities.join(', ')} (at least ${t.missingEntityMinPixels} pixels, none in the reference)`);
+  if (depthOver > 1 - t.depthQuantile) why.push(`depth off on ${pct(depthOver)} of ${compared} matching pixels (${over}), above ${pct(1 - t.depthQuantile)}`);
+  if (gotTerrainHoles > 0) why.push(`terrainHoles ${gotTerrainHoles} pixels in ${terrain.length} components bordered only by terrain, the first at (${terrain[0].x}, ${terrain[0].y})`);
+  return {
+    pixels: n, idDiff, interiorDiff, largestRegion, missingEntities, extraEntities, depthOver, holes: gotHoles, referenceHoles, terrainHoles: gotTerrainHoles, pass: why.length === 0, why,
+  };
+}
