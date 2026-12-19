@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BlobResolver } from '@pof-std/engine-world';
+import { retryTransient } from './retry.ts';
 
 export interface BlobStore {
   put(bytes: Uint8Array): Promise<{ sha256: string; bytes: number; existed: boolean }>;
@@ -30,7 +31,12 @@ async function isFile(path: string): Promise<boolean> {
   }
 }
 
-export function openBlobStore(root: string): BlobStore {
+export interface BlobStoreOptions {
+  /** Test seam: called after the temporary file is fully written and before it is linked to its final name. */
+  beforeCommit?: () => void | Promise<void>;
+}
+
+export function openBlobStore(root: string, options: BlobStoreOptions = {}): BlobStore {
   const pathOf = (sha256: string): string => {
     checkName(sha256);
     return join(root, 'blobs', sha256.slice(0, 2), sha256);
@@ -44,15 +50,21 @@ export function openBlobStore(root: string): BlobStore {
       await mkdir(join(root, 'blobs', sha256.slice(0, 2)), { recursive: true });
       const tmp = `${final}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
       await writeFile(tmp, bytes);
+      await options.beforeCommit?.();
+      // link() fails atomically with EEXIST where rename() would silently replace: EEXIST means another writer
+      // landed the same content first.
+      let existed = false;
       try {
-        await rename(tmp, final);
+        await retryTransient(`blob ${sha256}`, () => link(tmp, final));
       } catch (err) {
-        // Another writer may have landed the same blob first (Windows refuses to rename onto it).
-        await unlink(tmp).catch(() => {});
-        if (await isFile(final)) return { sha256, bytes: bytes.byteLength, existed: true };
-        throw err;
+        if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') {
+          await unlink(tmp).catch(() => {});
+          throw err;
+        }
+        existed = true;
       }
-      return { sha256, bytes: bytes.byteLength, existed: false };
+      await unlink(tmp).catch(() => {});
+      return { sha256, bytes: bytes.byteLength, existed };
     },
     async has(sha256) {
       return isFile(pathOf(sha256));

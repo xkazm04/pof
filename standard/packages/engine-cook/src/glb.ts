@@ -228,9 +228,12 @@ export function readGlb(bytes: Uint8Array, log: GateLog, subject: string): Sourc
   const out: SourceMesh[] = [];
   const nodes: Json[] = Array.isArray(json.nodes) ? json.nodes : [];
 
+  const seen = new Set<number>();
   const visit = (idx: unknown, parent: Mat, path: string[], depth: number): void => {
     const node = Number.isInteger(idx) ? nodes[idx as number] : undefined;
     if (node === undefined || node === null) return void fail('glb-container', `scene refers to missing node ${String(idx)}`);
+    if (seen.has(idx as number)) return void fail('glb-container', `node ${String(idx)} has more than one parent or is its own ancestor`);
+    seen.add(idx as number);
     if (depth > MAX_DEPTH) return void fail('glb-container', 'node hierarchy is deeper than 64 levels or cyclic');
     const local = localMatrix(node);
     if (local === undefined) return void fail('glb-container', `node ${String(idx)} has a malformed transform`);

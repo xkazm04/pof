@@ -126,6 +126,24 @@ describe('readGlb', () => {
     expect(b.log.all()[0].gate).toBe('glb-extension');
   });
 
+  it('refuses a node listed twice as a child, promptly', () => {
+    const bytes = buildGlb([mesh('M')], { json: (j) => {
+      j.nodes.push({ name: 'P', children: [2, 2] }, { name: 'C' });
+      j.scenes[0].nodes.push(1);
+    },
+    });
+    const { meshes, log } = read(bytes);
+    expect(meshes).toBeUndefined();
+    expect(log.all().some((f) => f.gate === 'glb-container' && f.state === 'refuse')).toBe(true);
+  });
+
+  it('refuses a node that is its own descendant', () => {
+    const bytes = buildGlb([mesh('M')], { json: (j) => void (j.nodes[0].children = [0]) });
+    const { meshes, log } = read(bytes);
+    expect(meshes).toBeUndefined();
+    expect(log.all()[0].gate).toBe('glb-container');
+  });
+
   it('refuses a truncated file, bad magic and a missing BIN chunk', () => {
     const bytes = buildGlb([mesh('M')]);
     const t = read(bytes.subarray(0, bytes.byteLength - 8));

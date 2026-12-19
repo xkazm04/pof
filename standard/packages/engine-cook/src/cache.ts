@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { retryTransient } from './retry.ts';
 
 export interface CookCache {
   get(key: unknown): Promise<unknown | undefined>;
@@ -55,7 +56,7 @@ export function openCookCache(root: string): CookCache {
       await mkdir(root, { recursive: true });
       const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
       await writeFile(tmp, canonicalJson({ value }));
-      await rename(tmp, file);
+      await retryTransient(`cache entry ${file}`, () => rename(tmp, file));
     },
   };
 }

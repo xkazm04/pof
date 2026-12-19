@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -38,16 +38,39 @@ describe('blob store', () => {
     await expect(store.get(SHA)).rejects.toThrow();
   });
 
-  it('writes to a temporary name and renames; a leftover temp file is not a blob', async () => {
-    const store = openBlobStore(root);
-    const pending = store.put(new Uint8Array([1, 2, 3]));
-    expect(existsSync(store.pathOf(SHA))).toBe(false); // nothing at the final name before the write lands
-    await pending;
-    expect(existsSync(store.pathOf(SHA))).toBe(true);
-    expect((await readdir(dirname(store.pathOf(SHA)))).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+  it('writes to a temporary sibling and links it only at the end', async () => {
+    let seen: { finalExists: boolean; siblings: string[] } | undefined;
+    const store = openBlobStore(root, {
+      beforeCommit: async () => {
+        const files = await readdir(dirname(store.pathOf(SHA)));
+        seen = { finalExists: existsSync(store.pathOf(SHA)), siblings: files };
+      },
+    });
+    await store.put(new Uint8Array([1, 2, 3]));
+    expect(seen?.finalExists).toBe(false);
+    expect(seen?.siblings).toHaveLength(1);
+    expect(seen?.siblings[0]).toMatch(new RegExp(`^${SHA}\\.\\d+\\.[0-9a-f]+\\.tmp$`));
+    expect(await readdir(dirname(store.pathOf(SHA)))).toEqual([SHA]);
+  });
 
-    const other = openBlobStore(join(root, 'second'));
-    const { mkdir } = await import('node:fs/promises');
+  it('answers existed for exactly one of two racing puts of the same bytes', async () => {
+    let arrived = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const store = openBlobStore(root, {
+      beforeCommit: async () => {
+        if (++arrived === 2) release();
+        await gate;
+      },
+    });
+    const results = await Promise.all([store.put(new Uint8Array([1, 2, 3])), store.put(new Uint8Array([1, 2, 3]))]);
+    expect(results.map((r) => r.existed).sort()).toEqual([false, true]);
+    expect(await readdir(dirname(store.pathOf(SHA)))).toEqual([SHA]);
+    expect(Array.from(await store.get(SHA))).toEqual([1, 2, 3]);
+  });
+
+  it('does not count a leftover temporary file as a blob', async () => {
+    const other = openBlobStore(root);
     await mkdir(dirname(other.pathOf(SHA)), { recursive: true });
     await writeFile(`${other.pathOf(SHA)}.123.abcdef.tmp`, new Uint8Array([1, 2, 3]));
     expect(await other.has(SHA)).toBe(false);
