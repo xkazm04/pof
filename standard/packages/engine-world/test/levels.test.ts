@@ -66,6 +66,39 @@ describe('activeLevels', () => {
     expect(stuckGone.shards[shardIdx(3, 3)]).toBe('root');
   });
 
+  it('a shard that wants cells shows its coarse layer, not the root, after a jump', () => {
+    const root = { ...want, shards: want.shards.map(() => 'root' as const) };
+    const notAll = ready({ cellCoarseTerrain: (x, z) => !(x === 16 && z === 16) });
+    expect(activeLevels(grid, want, notAll, root).shards[shardIdx(4, 4)]).toBe('shard');
+    expect(activeLevels(grid, want, ready({ ...notAll, shardCoarse: () => false }), root).shards[shardIdx(4, 4)]).toBe('root');
+  });
+
+  it('a shard that wants cells from shard stays on shard until all sixteen cells are ready', () => {
+    const prev = { ...want, shards: want.shards.map(() => 'shard' as const) };
+    const notAll = ready({ cellCoarseTerrain: (x, z) => !(x === 16 && z === 16) });
+    expect(activeLevels(grid, want, notAll, prev).shards[shardIdx(4, 4)]).toBe('shard');
+    expect(activeLevels(grid, want, ready({ ...notAll, shardCoarse: () => false }), prev).shards[shardIdx(4, 4)]).toBe('root');
+  });
+
+  it('a shard that wants the root takes it at once, with no hold', () => {
+    const far = wantedLevels(grid, { x: 0, z: 0 }, LEVELS_V1);
+    const i = shardIdx(7, 7);
+    expect(far.shards[i]).toBe('root');
+    for (const was of ['cells', 'shard'] as const) {
+      const prev = { ...far, shards: far.shards.map(() => was) };
+      expect(activeLevels(grid, far, ready(), prev).shards[i]).toBe('root');
+    }
+  });
+
+  it('placements are the wanted state if ready, else coarse if ready, else none, whatever was previous', () => {
+    const c = cellIndex(grid, 16, 16);
+    const coarseWant = { ...want, placements: want.placements.map(() => 'coarse' as const) };
+    expect(activeLevels(grid, coarseWant, ready({ cellPlacements: () => 'detail' }), undefined).placements[c]).toBe('coarse');
+    expect(activeLevels(grid, want, ready({ cellPlacements: () => 'coarse' }), undefined).placements[c]).toBe('coarse');
+    const prev = activeLevels(grid, want, ready(), undefined);
+    expect(activeLevels(grid, want, ready({ cellPlacements: () => 'none' }), prev).placements[c]).toBe('none');
+  });
+
   it('a cell refines to detail alone inside a refined shard', () => {
     const only = (x: number, z: number): boolean => x === 16 && z === 16;
     const a = activeLevels(grid, want, ready({ cellDetail: only }), undefined);

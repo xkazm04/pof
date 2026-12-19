@@ -76,13 +76,24 @@ export interface Readiness {
   shardCoarse(sx: number, sz: number): boolean;
   cellCoarseTerrain(x: number, z: number): boolean;
   cellDetail(x: number, z: number): boolean;
-  /** 'detail' when the cell's placements are ready at LOD 0 with full textures, 'coarse' at the last LOD. */
+  /**
+   * The best state the cell's placements are ready at. States are ordered none < coarse < detail: 'coarse' means the last LOD
+   * is ready, 'detail' means LOD 0 with full textures is ready and the last LOD is ready too. A runtime must not report
+   * 'detail' before the last LOD has loaded.
+   */
   cellPlacements(x: number, z: number): PlacementState;
 }
 
+const SHARD_RANK: Record<ShardState, number> = { root: 0, shard: 1, cells: 2 };
 const RANK: Record<PlacementState, number> = { none: 0, coarse: 1, detail: 2 };
 
-/** What is drawn now. `previous` is the last result (undefined at the start); the root is always ready. */
+/**
+ * What is drawn now. `previous` is the last result (undefined at the start); the root is always ready. Shard states are
+ * ordered root < shard < cells. A shard takes its wanted state when that is ready; otherwise its previous state when that is
+ * finer than the wanted one and still ready (a coarsening shard holds its cells until the coarser level is usable); otherwise
+ * the finest ready state coarser than the wanted one. Placements have no hold: a cell shows the wanted state if ready at it,
+ * else 'coarse' if ready at it, else 'none'.
+ */
 export function activeLevels(g: Grid, wanted: Levels, ready: Readiness, previous: Levels | undefined): Levels {
   const n = shardCounts(g);
   const shardReady = (state: ShardState, sx: number, sz: number): boolean => {
@@ -99,10 +110,11 @@ export function activeLevels(g: Grid, wanted: Levels, ready: Readiness, previous
   for (let sz = 0; sz < n.z; sz++) {
     for (let sx = 0; sx < n.x; sx++) {
       const i = sz * n.x + sx;
-      const candidates: ShardState[] = [wanted.shards[i]];
+      const want = wanted.shards[i];
       const before = previous?.shards[i];
-      if (before !== undefined) candidates.push(before);
-      candidates.push('shard', 'root');
+      const candidates: ShardState[] = [want];
+      if (before !== undefined && SHARD_RANK[before] > SHARD_RANK[want]) candidates.push(before);
+      candidates.push(...(['shard', 'root'] as const).filter((s) => SHARD_RANK[s] < SHARD_RANK[want]));
       shards.push(candidates.find((s) => shardReady(s, sx, sz)) ?? 'root');
     }
   }
@@ -115,10 +127,8 @@ export function activeLevels(g: Grid, wanted: Levels, ready: Readiness, previous
       detail.push(inRefined && wanted.detail[c] && ready.cellDetail(x, z));
       const got = RANK[ready.cellPlacements(x, z)];
       const want = wanted.placements[c];
-      const before = previous?.placements[c];
       if (RANK[want] <= got) placements.push(want);
       else if (got >= RANK.coarse) placements.push('coarse');
-      else if (before !== undefined && RANK[before] <= got) placements.push(before);
       else placements.push('none');
     }
   }
