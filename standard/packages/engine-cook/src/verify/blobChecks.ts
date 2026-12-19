@@ -3,8 +3,9 @@
  * with the catalog descriptor. Each check returns the mismatches as sentences and a decoded-content fingerprint.
  */
 import { createHash } from 'node:crypto';
+import { zstdDecompressSync } from 'node:zlib';
 import type { HeightfieldResource, MeshResource, TextureResource } from '@pof-std/contracts';
-import { decodePhf1, decodePms1, PMS1_FLAGS, readKtx2Info } from '@pof-std/engine-world';
+import { decodePhf1, decodePms1, PMS1_FLAGS, readKtx2Info, uastcLevelBytes } from '@pof-std/engine-world';
 
 export interface BlobCheck {
   mismatches: string[];
@@ -81,7 +82,42 @@ export async function checkMesh(bytes: Uint8Array, d: MeshResource): Promise<Blo
   return { mismatches: out, fingerprint };
 }
 
-/** Header and level index against the descriptor, and every level's sha256. No fingerprint: that needs a transcode. */
+/**
+ * Inflates one stored level (zstd, or as stored for `none`) and holds it to the length a UASTC level of that size
+ * is. Returns the inflated bytes, or undefined after pushing why not.
+ */
+function inflateLevel(out: string[], stored: Uint8Array, d: TextureResource, i: number): Uint8Array | undefined {
+  const expected = uastcLevelBytes(d.width, d.height, i);
+  const size = `a ${d.width}x${d.height} UASTC level ${i}`;
+  let level = stored;
+  if (d.supercompression === 'zstd') {
+    try {
+      // One byte of room past the expected length tells "too long" from "exact" without inflating a bomb.
+      const b = zstdDecompressSync(stored, { maxOutputLength: expected + 1 });
+      level = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+    } catch (e) {
+      const tooLarge = (e as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE';
+      out.push(tooLarge ? `level ${i} inflates to more than the ${expected} bytes ${size} is` : `level ${i} does not inflate: ${e instanceof Error ? e.message : String(e)}`);
+      return undefined;
+    }
+  }
+  if (level.length > expected) {
+    out.push(`level ${i} inflates to more than the ${expected} bytes ${size} is`);
+    return undefined;
+  }
+  if (level.length !== expected) {
+    out.push(`level ${i} inflates to ${level.length} bytes, ${size} is ${expected}`);
+    return undefined;
+  }
+  return level;
+}
+
+/**
+ * Header and level index against the descriptor, every level's sha256, and every level inflated (zstd, or as stored
+ * for `none`) to exactly the length a UASTC level of the descriptor's size is. The fingerprint is the sha256 of the
+ * container's width, height and inflated level 0: equal pixels in different containers (another supercompression,
+ * another key-value block) fingerprint alike. Only the fingerprint outlives the call.
+ */
 export function checkTextureContainer(bytes: Uint8Array, d: TextureResource): BlobCheck {
   const r = readKtx2Info(bytes);
   if (!r.ok) return { mismatches: [`is not a readable KTX2 container (${r.reason}): ${r.detail}`] };
@@ -99,5 +135,11 @@ export function checkTextureContainer(bytes: Uint8Array, d: TextureResource): Bl
     compare(out, `level ${i} stored length`, l.bytes, got.bytes);
     if (got.offset === l.offset && got.bytes === l.bytes) compare(out, `level ${i} sha256`, l.sha256, sha256Of(bytes.subarray(got.offset, got.offset + got.bytes)));
   });
-  return { mismatches: out };
+  let fingerprint: string | undefined;
+  k.levels.forEach((got, i) => {
+    compare(out, `level ${i} uncompressed length`, uastcLevelBytes(d.width, d.height, i), got.uncompressedBytes);
+    const level = inflateLevel(out, bytes.subarray(got.offset, got.offset + got.bytes), d, i);
+    if (i === 0 && level) fingerprint = sha256Of(new Uint8Array(new Uint32Array([k.width, k.height]).buffer), level);
+  });
+  return fingerprint === undefined ? { mismatches: out } : { mismatches: out, fingerprint };
 }

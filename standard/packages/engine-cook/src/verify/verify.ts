@@ -1,7 +1,8 @@
 /**
  * The independent verifier of a cooked world. It reads only the files under the world folder and re-derives
- * everything: file hashes, the grid, entity uniqueness, every blob decoded and compared with its descriptor,
- * stored bytes, the bootstrap set and route demand. It imports no encoder, no writer and no generator
+ * everything: file hashes, the grid, entity uniqueness, every heightfield against its frame, every blob decoded
+ * (meshes and heightfields whole, every texture level inflated to its UASTC length) and compared with its
+ * descriptor, stored bytes, the bootstrap set and route demand; a seeded sample of textures is transcoded. It imports no encoder, no writer and no generator
  * (test/verifyIndependence.test.ts holds that line).
  */
 import { readFile } from 'node:fs/promises';
@@ -43,6 +44,7 @@ export interface VerifyReport {
   /** Blobs missing, unreadable or failing their hash: left out of every total, never counted as zero. */
   unreadableBlobs: number;
   byKind: Record<Kind, { blobs: number; storedBytes: number }>;
+  /** Blobs whose decoded content (texture: size and inflated level 0) equals another blob's, over every blob. */
   containerOnlyDuplicates: number;
   passesFourGiB: boolean;
   bootstrap: { blobs: number; storedBytes: number; plusManifestAndCatalog: number; codeAndDecoders: 'unmeasured' };
@@ -294,7 +296,6 @@ async function checkBlob(root: string, sha: string, ref: Ref, sampled: boolean, 
       out.transcode = { ok: false };
     } else {
       out.transcode = { ok: true, msPerMegapixel: bc7.ms / ((bc7.width * bc7.height) / 1e6) };
-      out.fingerprint = sha256Of(new Uint8Array(new Uint32Array([rgba.width, rgba.height]).buffer), rgba.data);
     }
   }
   return out;

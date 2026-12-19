@@ -24,8 +24,10 @@ export function reportMarkdown(r: VerifyReport): string {
   lines.push(`| over 4 GiB (4,294,967,296 bytes) | ${r.passesFourGiB ? 'yes' : 'no'} |`);
   lines.push(`| container-only duplicates | ${int(r.containerOnlyDuplicates)} |`, '');
   lines.push(
-    'Container-only duplicates are blobs with different sha256 but equal decoded content. Meshes and heightfields are always',
-    'fingerprinted; a texture is fingerprinted only when it is in the transcode sample, so texture duplicates outside the sample are not counted.',
+    'Container-only duplicates are blobs with different sha256 but equal decoded content, counted over every blob: a mesh by its',
+    'quantised vertices and LOD 0 indices, a heightfield by its samples, a texture by its size and its level 0 inflated from the',
+    'container (zstd or as stored), so the same UASTC blocks in two containers count. Every texture level is inflated and held to',
+    'its UASTC length; the transcode sample below is what is decoded to pixels.',
     '',
   );
 

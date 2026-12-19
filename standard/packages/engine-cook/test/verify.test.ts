@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { zstdCompressSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cellEntityId } from '@pof-std/engine-world';
+import type { TextureResource } from '@pof-std/contracts';
+import { cellEntityId, readKtx2Info, uastcLevelBytes } from '@pof-std/engine-world';
+import { encodeFakeKtx2 } from '../src/fakeKtx.ts';
 import { reportMarkdown, verifyWorld, type VerifyReport } from '../src/index.ts';
 import { runCli } from '../src/main.ts';
 import { heightfieldFrameProblems } from '../src/verify/verify.ts';
@@ -27,13 +30,14 @@ const blobPath = (root: string, sha: string) => join(root, 'blobs', sha.slice(0,
 const problemsFor = (r: VerifyReport, re: RegExp) => r.problems.filter((p) => re.test(`${p.where} ${p.detail}`));
 
 const sha256 = (b: Uint8Array | string) => createHash('sha256').update(b).digest('hex');
-/** Rewrites catalog.json through `edit` and fixes its listing in world.json. */
-async function editCatalog(root: string, edit: (c: Record<string, any>) => void): Promise<void> {
+/** Rewrites catalog.json through `edit` and fixes its listing in world.json (after `editWorld`, if given). */
+async function editCatalog(root: string, edit: (c: Record<string, any>) => void, editWorld?: (w: Record<string, any>) => void): Promise<void> {
   const c = JSON.parse(await readFile(join(root, 'catalog.json'), 'utf8'));
   edit(c);
   const text = JSON.stringify(c);
   await writeFile(join(root, 'catalog.json'), text);
   const w = JSON.parse(await readFile(join(root, 'world.json'), 'utf8'));
+  editWorld?.(w);
   w.catalog.sha256 = sha256(text);
   w.catalog.bytes = Buffer.byteLength(text);
   await writeFile(join(root, 'world.json'), JSON.stringify(w));
@@ -51,6 +55,44 @@ async function editShard(root: string, x: number, z: number, edit: (s: Record<st
     e.bytes = Buffer.byteLength(text);
   });
 }
+
+/** Puts `bytes` into the world's store and returns the descriptor the cook would write for it (16x16 base colour). */
+async function putTexture(root: string, bytes: Uint8Array, supercompression: 'none' | 'zstd'): Promise<TextureResource> {
+  const sha = sha256(bytes);
+  await mkdir(join(root, 'blobs', sha.slice(0, 2)), { recursive: true });
+  await writeFile(blobPath(root, sha), bytes);
+  const info = readKtx2Info(bytes);
+  if (!info.ok) throw new Error(info.detail);
+  return {
+    kind: 'texture', sha256: sha, bytes: bytes.length, codec: 'ktx2-uastc', codecVersion: 1, width: info.value.width, height: info.value.height,
+    supercompression, channels: 'rgb', transfer: 'srgb', role: 'baseColor', gutter: 0,
+    levels: info.value.levels.map((l) => ({ offset: l.offset, bytes: l.bytes, sha256: sha256(bytes.subarray(l.offset, l.offset + l.bytes)) })),
+  };
+}
+
+/** A minimal KTX2 container (header and level index, no data format descriptor) holding `stored` level 0 first, zstd scheme. */
+function zstdContainer(width: number, height: number, stored: Uint8Array[]): Uint8Array {
+  const at0 = 80 + stored.length * 24;
+  const out = new Uint8Array(at0 + stored.reduce((n, l) => n + l.length, 0));
+  const dv = new DataView(out.buffer);
+  out.set([0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a]);
+  [0, 1, width, height, 0, 0, 1, stored.length, 2].forEach((w, i) => dv.setUint32(12 + i * 4, w, true));
+  let at = at0;
+  stored.forEach((l, i) => {
+    dv.setBigUint64(80 + i * 24, BigInt(at), true);
+    dv.setBigUint64(88 + i * 24, BigInt(l.length), true);
+    dv.setBigUint64(96 + i * 24, BigInt(uastcLevelBytes(width, height, i)), true);
+    out.set(l, at);
+    at += l.length;
+  });
+  return out;
+}
+
+const solid16 = (rgb: [number, number, number]) => {
+  const rgba = new Uint8Array(16 * 16 * 4);
+  for (let i = 0; i < 256; i++) rgba.set([...rgb, 255], i * 4);
+  return { width: 16, height: 16, rgba };
+};
 
 async function blobLengths(root: string): Promise<number[]> {
   const out: number[] = [];
@@ -264,6 +306,64 @@ describe('verifyWorld', () => {
     expect(heightfieldFrameProblems({ ...hf, spacing: 3 }, 16, 16, 2)).toEqual(['heightfield spans 12 m ((5 - 1) x 3 m), the frame is 16 x 16 m']);
     expect(heightfieldFrameProblems(undefined, 16, 16, 1)).toEqual(['the heightfield index names no resource']);
     expect(heightfieldFrameProblems({ ...kit.red }, 16, 16, 1)).toEqual(['the heightfield index names a texture']);
+  });
+
+  it('names the texture and a layer that uses it when its descriptor lies about the width, a level length or a level sha256', async () => {
+    const lies: [string, (d: Record<string, any>) => void, RegExp][] = [
+      ['width', (d) => { d.width = 20; }, /^texture width: the descriptor says 20, the blob holds 16$/],
+      ['level length', (d) => { d.levels[0].bytes -= 4; }, /^texture level 0 stored length: the descriptor says \d+, the blob holds \d+$/],
+      ['level sha256', (d) => { d.levels[0].sha256 = 'f'.repeat(64); }, /^texture level 0 sha256: the descriptor says f{64}/],
+    ];
+    for (const [name, lie, expected] of lies) {
+      const root = await world({ cells: 1 });
+      await editShard(root, 0, 0, (s) => lie(s.resources.find((d: { sha256: string }) => d.sha256 === kit.red.sha256)));
+      const r = await verify(root);
+      expect(r.ok, name).toBe(false);
+      const mine = r.problems.filter((p) => p.blob === kit.red.sha256 && expected.test(p.detail));
+      expect(mine.map((p) => p.where), name).toEqual(['cell 0,0 detail']);
+    }
+  });
+
+  it('inflates every texture level: a zstd level of the wrong length or a truncated stream is a problem at that texture', async () => {
+    // 16x16: levels of 256, 64, 16, 16 and 16 bytes.
+    const raw = [0, 1, 2, 3, 4].map((i) => new Uint8Array(uastcLevelBytes(16, 16, i)).fill(i + 1));
+    const z = (b: Uint8Array) => new Uint8Array(zstdCompressSync(b));
+    const cases: [string, Uint8Array[], RegExp][] = [
+      ['short level', raw.map((l, i) => z(i === 1 ? l.subarray(0, 48) : l)), /^texture level 1 inflates to 48 bytes, a 16x16 UASTC level 1 is 64$/],
+      ['long level', raw.map((l, i) => z(i === 2 ? new Uint8Array(32) : l)), /^texture level 2 inflates to more than the 16 bytes a 16x16 UASTC level 2 is$/],
+      // Node 24 hands back what it inflated before the cut (nothing, here) rather than throwing; either way it is named.
+      ['truncated stream', raw.map((l, i) => (i === 0 ? z(l).subarray(0, z(l).length - 3) : z(l))), /^texture level 0 (does not inflate: |inflates to \d+ bytes, a 16x16 UASTC level 0 is 256$)/],
+    ];
+    for (const [name, stored, expected] of cases) {
+      const root = await world({ cells: 1 });
+      const d = await putTexture(root, zstdContainer(16, 16, stored), 'zstd');
+      await editShard(root, 0, 0, (s) => {
+        s.resources[s.resources.findIndex((q: { sha256: string }) => q.sha256 === kit.red.sha256)] = d;
+      });
+      const r = await verify(root);
+      expect(r.problems.filter((p) => p.blob === d.sha256), name).toEqual([{ blob: d.sha256, where: 'cell 0,0 detail', detail: expect.stringMatching(expected) }]);
+    }
+  });
+
+  it('counts the same pixels stored once with none and once with zstd as container-only duplicates', async () => {
+    const root = await world({ cells: 1 });
+    const image = solid16([200, 30, 30]);
+    const plain = await putTexture(root, encodeFakeKtx2(image, { channels: 'rgb', transfer: 'srgb' }), 'none');
+    const packed = await putTexture(root, encodeFakeKtx2(image, { channels: 'rgb', transfer: 'srgb', zstdLevel: 3 }), 'zstd');
+    expect(plain.sha256).not.toBe(packed.sha256);
+    // The shard's red becomes the plain container, the root's green the zstd one.
+    await editShard(root, 0, 0, (s) => {
+      s.resources[s.resources.findIndex((q: { sha256: string }) => q.sha256 === kit.red.sha256)] = plain;
+    });
+    await editCatalog(root, (c) => {
+      c.resources[c.resources.findIndex((q: { sha256: string }) => q.sha256 === kit.green.sha256)] = packed;
+    }, (w) => {
+      w.bootstrap = w.bootstrap.map((sha: string) => (sha === kit.green.sha256 ? packed.sha256 : sha));
+    });
+    const r = await verify(root);
+    expect(r.problems).toEqual([]);
+    expect(r.byKind.texture.blobs).toBe(2);
+    expect(r.containerOnlyDuplicates).toBe(2);
   });
 
   it('answers a folder without world.json with one problem at world', async () => {
