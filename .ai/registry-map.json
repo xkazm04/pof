@@ -14321,7 +14321,11 @@
           "revision": 4,
           "changedAt": "2026-10-09",
           "confidence": "probable",
-          "state": "unknown"
+          "state": "conformant",
+          "evidence": "src/components/modules/game-systems/SquadChoreographyEditor/index.tsx:30 The context's only production-prompt path is the squad editor's onBuild hand-off, which does not write a prompt itself: buildSquadBuildPrompt keeps the ai-5 checklist text verbatim, appends the designer's numbers plus a 'reuse these EQS defaults, do not invent' block, and sends it through the shared checklist task assembler. None of the checked techniques is violated.",
+          "evaluatedAt": "2026-12-19",
+          "evaluatedAgainst": "sha256-b2:362452d77ed8b45b",
+          "evaluatedRevision": 5
         },
         {
           "subject": "agent-memory",

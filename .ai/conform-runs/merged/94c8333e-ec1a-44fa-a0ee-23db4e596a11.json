@@ -1,0 +1,65 @@
+{
+ "schema": "conform-run/1",
+ "worker": "94c8333e-ec1a-44fa-a0ee-23db4e596a11",
+ "subject": "production-prompt-architecture",
+ "evaluatedAt": "2026-12-19T22:05:36.000555+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "eqs-squad-combat-spatial",
+   "subject": "production-prompt-architecture",
+   "bundle": "game-production",
+   "state": "conformant",
+   "evidence": "src/components/modules/game-systems/SquadChoreographyEditor/index.tsx:30 The context's only production-prompt path is the squad editor's onBuild hand-off, which does not write a prompt itself: buildSquadBuildPrompt keeps the ai-5 checklist text verbatim, appends the designer's numbers plus a 'reuse these EQS defaults, do not invent' block, and sends it through the shared checklist task assembler. None of the checked techniques is violated.",
+   "techniques": [
+    {
+     "technique": "acceptance-criteria-appended-not-replaced",
+     "verdict": "conformant",
+     "evidence": "src/lib/ai-director/squad-build-prompt.ts:92 The baseline checklist prompt (which owns the design and definition of done) is kept whole and the per-squad block is appended, never substituted. This is the append-only rule applied to the task baseline rather than to a separate criteria list."
+    },
+    {
+     "technique": "scanned-project-state-do-not-recreate",
+     "verdict": "conformant",
+     "evidence": "src/lib/ai-director/squad-build-prompt.ts:88 Names the existing EQS system and tells the producer to reuse it, and line 79 forbids a new commander/director class. Caveat: the values come from the hand-synced mirror eqs-defaults.ts, which its own header says to 'Keep this in lockstep', not from a live scan."
+    },
+    {
+     "technique": "fixed-section-order",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/game-systems/AIBehaviorView/EqsSquadTab.tsx:61 The squad prompt fills in the checklist task section and goes through the shared checklist assembler. There is no second hand-written assembler (the decision rule is to fill in a section, not fork the assembler)."
+    },
+    {
+     "technique": "domain-scoped-knowledge-injection",
+     "verdict": "conformant",
+     "evidence": "src/components/modules/game-systems/AIBehaviorView/EqsSquadTab.tsx:62 The task is tagged with module ai-behavior, which the shared builder uses to pick domain knowledge. The scoping itself is done in the repo-wide cli-task.ts, so see notes."
+    },
+    {
+     "technique": "platform-shell-conventions-in-the-baseline",
+     "verdict": "not-applicable",
+     "evidence": "src/lib/ai-director/squad-build-prompt.ts:3 The producer builds one subsystem inside an existing UE project, not a whole playable program, so platform shell conventions do not come into it."
+    }
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-12-19T22:05:36.000555+00:00",
+   "bundle": "game-production",
+   "subjects": [
+    "production-prompt-architecture"
+   ],
+   "techniques": [
+    "acceptance-criteria-appended-not-replaced",
+    "domain-scoped-knowledge-injection",
+    "fixed-section-order",
+    "platform-shell-conventions-in-the-baseline",
+    "scanned-project-state-do-not-recreate"
+   ],
+   "deviations": 0,
+   "context": "eqs-squad-combat-spatial",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}

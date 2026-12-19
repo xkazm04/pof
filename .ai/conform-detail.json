@@ -26615,22 +26615,37 @@
       "context": "eqs-squad-combat-spatial",
       "subject": "production-prompt-architecture",
       "bundle": "game-production",
-      "state": "unknown",
-      "evaluatedAt": "2026-11-12",
-      "evaluatedTs": "2026-11-12T22:31:04.217Z",
+      "state": "conformant",
+      "evaluatedAt": "2026-12-19",
+      "evaluatedTs": "2026-12-19T22:05:36.000Z",
+      "worker": "94c8333e-ec1a-44fa-a0ee-23db4e596a11",
       "techniques": [
         {
+          "technique": "acceptance-criteria-appended-not-replaced",
+          "verdict": "conformant",
+          "evidence": "src/lib/ai-director/squad-build-prompt.ts:92 The baseline checklist prompt (which owns the design and definition of done) is kept whole and the per-squad block is appended, never substituted. This is the append-only rule applied to the task baseline rather than to a separate criteria list."
+        },
+        {
+          "technique": "scanned-project-state-do-not-recreate",
+          "verdict": "conformant",
+          "evidence": "src/lib/ai-director/squad-build-prompt.ts:88 Names the existing EQS system and tells the producer to reuse it, and line 79 forbids a new commander/director class. Caveat: the values come from the hand-synced mirror eqs-defaults.ts, which its own header says to 'Keep this in lockstep', not from a live scan."
+        },
+        {
           "technique": "fixed-section-order",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/game-systems/AIBehaviorView/EqsSquadTab.tsx:61 The squad prompt fills in the checklist task section and goes through the shared checklist assembler. There is no second hand-written assembler (the decision rule is to fill in a section, not fork the assembler)."
+        },
+        {
+          "technique": "domain-scoped-knowledge-injection",
+          "verdict": "conformant",
+          "evidence": "src/components/modules/game-systems/AIBehaviorView/EqsSquadTab.tsx:62 The task is tagged with module ai-behavior, which the shared builder uses to pick domain knowledge. The scoping itself is done in the repo-wide cli-task.ts, so see notes."
+        },
+        {
+          "technique": "platform-shell-conventions-in-the-baseline",
           "verdict": "not-applicable",
-          "evidence": "src/components/modules/game-systems/SquadChoreographyEditor/CodeGenView.tsx:12 Code is produced by a template literal, not by an LLM producer given an assembled prompt."
+          "evidence": "src/lib/ai-director/squad-build-prompt.ts:3 The producer builds one subsystem inside an existing UE project, not a whole playable program, so platform shell conventions do not come into it."
         }
-      ],
-      "withdrawn": {
-        "worker": "e80e4c84-e881-45b0-b4b1-2d04c19151d6",
-        "state": "not-applicable",
-        "at": "2026-11-12T22:31:39.358065+00:00",
-        "reason": "reviewer (sonnet): The context's SquadChoreographyEditor/index.tsx:136 exposes a Build button that calls onBuild(config). The host EqsSquadTab.tsx:56-62 turns that into buildSquadBuildPrompt(config, item.prompt) and runs it through squadCli.execute(TaskFactory.checklist(...)), so a prompt is handed to an automated pro"
-      }
+      ]
     },
     "0b31785f-a922-4da7-ac3f-bcf06c56f97f/remote-capability-probing": {
       "context": "ue5-state-sync",
