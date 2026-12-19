@@ -1,28 +1,59 @@
 /**
- * The executor conformance sequence: the eleven steps of the executor contract (`Executor` in
- * `@pof-std/engine-render3d`), run on a fresh executor of the cell's kind after the probe. Pure: no DOM is touched
- * here; the caller makes the executor and gives the init options (its canvas included). Every step is recorded,
- * whatever the earlier ones answered, and a step that throws is a failed step with the error as its detail.
+ * The executor conformance sequence: the steps of the executor contract (`Executor` in `@pof-std/engine-render3d`),
+ * run on a fresh executor of the cell's kind after the probe. Pure: no DOM is touched here; the caller makes the
+ * executor and gives the init options (its canvas included). Every step is recorded, whatever the earlier ones
+ * answered, and a step that throws is a failed step with the error as its detail.
+ *
+ * The first eleven steps (phase 1a) share one executor life. The eleven boundary-2 steps after them share no state:
+ * each starts from a fresh init (destroy, then init with new options, so a new canvas when the caller makes one per
+ * call) and applies its own batches from `buildConformanceScene`, so this file only applies and compares. For an
+ * executor that reports `boundary-v1-drawing`, every boundary-2 step but `busy` and `forced-loss` is recorded as not
+ * run (`notRun`), which is neither a pass nor a failure. When the scene's texels are not the fixtures'
+ * (`realTexels` false), the four texture steps check everything but the colours that need texels, and say so.
  */
-import { NOT_INITIALISED, buildConformanceScene } from '@pof-std/engine-render3d';
-import type { Executor, ExecutorInit, ResourceBytes } from '@pof-std/engine-render3d';
+import {
+  CONFORMANCE_COLOR_TOLERANCE, NOT_INITIALISED, TEXTURE_TARGETS, buildConformanceScene, zeroTextures,
+} from '@pof-std/engine-render3d';
+import type {
+  Capture, ConformanceScene, ConformanceTextures, ConformanceView, DrawnStep, Executor, ExecutorInfo, ExecutorInit, FrameRequest,
+  ResourceBytes,
+} from '@pof-std/engine-render3d';
 
 export interface ConformanceStep {
   name: string;
   ok: boolean;
   detail: string;
+  /** The step was not run because the executor does not do yet what it checks; `ok` is true, and it is not a pass. */
+  notRun?: true;
 }
 
-export const CONFORMANCE_STEPS = [
+export const PHASE_1A_STEPS = [
   'not-initialised', 'seq-gap', 'unknown-id', 'bad-resource', 'revision-gap', 'missing-mesh', 'no-draw-list', 'mid-tone',
   'wide-id', 'second-init', 'destroy-then-use',
 ] as const;
+
+export const BOUNDARY_2_STEPS = [
+  'busy', 'refusal-order', 'lods-and-parts', 'cull', 'textured', 'roles', 'replace-texture', 'failed-replace', 'viewport-differs',
+  'viewport-limit', 'forced-loss',
+] as const;
+
+export const CONFORMANCE_STEPS = [...PHASE_1A_STEPS, ...BOUNDARY_2_STEPS] as const;
+type StepName = (typeof CONFORMANCE_STEPS)[number];
+
+/** The detail of a boundary-2 step not run on an executor that still draws the phase 1a way. */
+export const NOT_RUN_BOUNDARY_1 = 'not run: this executor still draws at boundary 1';
+/** Added to the detail of a texture step whose colours were not compared because the texels are zero-filled. */
+export const COLOURS_NOT_CHECKED = 'colours not checked: zero-filled texels';
+const BOUNDARY_1_FEATURE = 'boundary-v1-drawing';
+/** The boundary-2 steps that run whatever the executor draws: neither needs boundary-2 drawing. */
+const RUN_AT_BOUNDARY_1: ReadonlySet<StepName> = new Set(['busy', 'forced-loss']);
+const BOUNDARY_2: ReadonlySet<StepName> = new Set(BOUNDARY_2_STEPS);
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const json = (v: unknown): string => JSON.stringify(v);
 
 /** Throws `want`'s message when `ok` is false. */
-function expect(ok: boolean, want: string): void {
+function expect(ok: boolean, want: string): asserts ok {
   if (!ok) throw new Error(want);
 }
 
@@ -32,15 +63,51 @@ function owned(b: ResourceBytes): string {
   return json(rest);
 }
 
-/** Runs the sequence on `make()`'s executor; destroys it at the end, whatever happened. */
-export async function runConformance(make: () => Promise<Executor>, init: ExecutorInit): Promise<ConformanceStep[]> {
+/** Zero-filled fixtures in the first target the executor takes, in the order a run prefers them. */
+export function defaultTextures(info: ExecutorInfo): ConformanceTextures {
+  return zeroTextures(TEXTURE_TARGETS.find((t) => info.textureTargets.includes(t)) ?? 'rgba8');
+}
+
+/** What differs between a capture and a view: its size, then each sample's id (exact) and colour (when `colours`). */
+export function compareView(c: Capture, v: ConformanceView, colours: boolean): string[] {
+  const { width, height } = v.frame.viewport;
+  if (c.width !== width || c.height !== height || c.color.length !== width * height * 4 || c.entityIds.length !== width * height) {
+    return [`the capture is ${c.width}x${c.height}, not ${width}x${height}`];
+  }
+  const off: string[] = [];
+  for (const p of v.samples) {
+    const i = p.y * width + p.x;
+    if (c.entityIds[i] !== p.entityId) off.push(`${p.name} entity ${c.entityIds[i]}, not ${p.entityId}`);
+    const got = [c.color[i * 4], c.color[i * 4 + 1], c.color[i * 4 + 2]];
+    if (colours && got.some((g, k) => Math.abs(g - p.color[k]) > CONFORMANCE_COLOR_TOLERANCE)) {
+      off.push(`${p.name} colour ${got.join(',')}, not ${p.color.join(',')} within ${CONFORMANCE_COLOR_TOLERANCE}`);
+    }
+  }
+  return off;
+}
+
+/**
+ * Runs the sequence on `make()`'s executor; destroys it at the end, whatever happened. `init` is the init options, or
+ * a function that makes them for each init (a new canvas each time). `textures` gives the scene's texture bytes once
+ * the executor's info is known (default: `defaultTextures`).
+ */
+export async function runConformance(
+  make: () => Promise<Executor>, init: ExecutorInit | (() => ExecutorInit), textures: (info: ExecutorInfo) => ConformanceTextures = defaultTextures,
+): Promise<ConformanceStep[]> {
   const steps: ConformanceStep[] = [];
-  const s = buildConformanceScene();
+  const options = typeof init === 'function' ? init : () => init;
+  let s: ConformanceScene = buildConformanceScene(zeroTextures('rgba8'));
   const ex = await make();
   let initFailure: string | undefined = 'init was not called';
-  const step = async (name: (typeof CONFORMANCE_STEPS)[number], run: () => Promise<string | void> | string | void): Promise<void> => {
+  let info: ExecutorInfo | undefined;
+  let current: ExecutorInit = options();
+  const step = async (name: StepName, run: () => Promise<string | void> | string | void): Promise<void> => {
     try {
       if (name !== 'not-initialised' && initFailure !== undefined) throw new Error(`not run: ${initFailure}`);
+      if (BOUNDARY_2.has(name) && !RUN_AT_BOUNDARY_1.has(name) && info?.features.includes(BOUNDARY_1_FEATURE)) {
+        steps.push({ name, ok: true, notRun: true, detail: NOT_RUN_BOUNDARY_1 });
+        return;
+      }
       steps.push({ name, ok: true, detail: (await run()) ?? '' });
     } catch (e) {
       steps.push({ name, ok: false, detail: message(e) });
@@ -56,12 +123,50 @@ export async function runConformance(make: () => Promise<Executor>, init: Execut
     expect(thrown !== undefined, `${what} did not throw`);
     expect(message(thrown) === NOT_INITIALISED, `${what} threw '${message(thrown)}', not '${NOT_INITIALISED}'`);
   };
+  /** The message a promise rejects with, or undefined when it resolves. */
+  const rejection = async (p: () => Promise<unknown>): Promise<string | undefined> => {
+    try {
+      await p();
+      return undefined;
+    } catch (e) {
+      return message(e);
+    }
+  };
+
+  // Boundary-2 helpers: a fresh life, a fresh life with a step's resources and world, and a capture compared with a view.
+  const fresh = async (): Promise<ExecutorInfo> => {
+    ex.destroy();
+    current = options();
+    const r = await ex.init(current);
+    expect(r.ok, `the step's fresh init failed: ${json(r)}`);
+    return r.info;
+  };
+  const setUp = async (d: DrawnStep): Promise<ExecutorInfo> => {
+    const i = await fresh();
+    const r = await ex.applyResources(d.resources);
+    expect(r.ok, `the step's resources answered ${json(r)}`);
+    const w = ex.applyWorld(d.world);
+    expect(w.ok, `the step's world answered ${json(w)}`);
+    return i;
+  };
+  const look = async (v: ConformanceView, colours: boolean, label = ''): Promise<Capture> => {
+    const c = await ex.capture(v.frame);
+    const off = compareView(c, v, colours);
+    expect(off.length === 0, `${label}${off.join('; ')}`);
+    return c;
+  };
+  /** The step's detail when its colours could not be checked. */
+  const texelNote = (): string => (s.realTexels ? '' : COLOURS_NOT_CHECKED);
 
   try {
     await step('not-initialised', () => throwsNotInitialised(() => ex.stats(), 'stats() before init'));
     // Init is between the steps, not one of them: if it fails, every later step records why it did not run.
     try {
-      const r = await ex.init(init);
+      const r = await ex.init(current);
+      if (r.ok) {
+        info = r.info;
+        s = buildConformanceScene(textures(r.info));
+      }
       initFailure = r.ok ? undefined : `init failed: ${r.reason}: ${r.detail}`;
     } catch (e) {
       initFailure = `init threw: ${message(e)}`;
@@ -88,14 +193,14 @@ export async function runConformance(make: () => Promise<Executor>, init: Execut
       const after = ex.stats();
       expect(after.appliedResourceSeq === 2, `the refused batches moved the seq to ${after.appliedResourceSeq}`);
       expect(owned(after.resourceBytes) === before, `the refused batches changed resourceBytes: ${before} -> ${owned(after.resourceBytes)}`);
-      return `${!colour.ok ? colour.detail : ''}; ${!index.ok ? index.detail : ''}`;
+      return `${colour.detail}; ${index.detail}`;
     });
     await step('revision-gap', () => {
       const r = ex.applyWorld(s.revisionGap);
       expect(!r.ok && r.refusal.reason === 'revision-gap', `revision 2 first answered ${json(r)}, not revision-gap`);
       expect(ex.stats().appliedRevision === 0, `the world moved to revision ${ex.stats().appliedRevision}`);
     });
-    let capture: Awaited<ReturnType<Executor['capture']>> | undefined;
+    let capture: Capture | undefined;
     await step('missing-mesh', async () => {
       const r = ex.applyWorld(s.world);
       expect(r.ok, `revision 1 answered ${json(r)}`);
@@ -120,24 +225,142 @@ export async function runConformance(make: () => Promise<Executor>, init: Execut
     });
     await step('mid-tone', () => {
       const c = capture;
-      if (!c) throw new Error('no capture of the open frame');
+      expect(c !== undefined, 'no capture of the open frame');
       const p = s.midTone.y * c.width + s.midTone.x;
       const got = Array.from(c.color.subarray(p * 4, p * 4 + 4));
       expect(json(got) === json(s.midTone.color), `colour at (${s.midTone.x}, ${s.midTone.y}) is ${got.join(',')}, not ${s.midTone.color.join(',')}`);
     });
     await step('wide-id', () => {
       const c = capture;
-      if (!c) throw new Error('no capture of the open frame');
+      expect(c !== undefined, 'no capture of the open frame');
       const got = c.entityIds[s.wideId.y * c.width + s.wideId.x];
       expect(got === s.wideId.entityId, `entity id at (${s.wideId.x}, ${s.wideId.y}) is ${got}, not ${s.wideId.entityId}`);
     });
     await step('second-init', async () => {
-      const r = await ex.init(init);
+      const r = await ex.init(current);
       expect(!r.ok && r.reason === 'init-failed' && r.detail === 'already initialised', `a second init answered ${json(r)}`);
     });
     await step('destroy-then-use', () => {
       ex.destroy();
       throwsNotInitialised(() => ex.stats(), 'stats() after destroy');
+    });
+
+    // Boundary version 2. Each step below starts with a fresh init; none depends on another.
+    await step('busy', async () => {
+      await fresh();
+      const first = ex.applyResources(s.busy.first);
+      const second = ex.applyResources(s.busy.second);
+      const [a, b] = await Promise.all([first, second]);
+      expect(!b.ok && b.reason === 'busy', `the overlapping call answered ${json(b)}, not busy`);
+      expect(a.ok && a.seq === 1, `the first call answered ${json(a)}`);
+      expect(ex.stats().appliedResourceSeq === 1, `after the busy answer the seq is ${ex.stats().appliedResourceSeq}, not 1`);
+      const again = await ex.applyResources(s.busy.second);
+      expect(again.ok && again.seq === 2, `seq 2 sent again after the busy answer answered ${json(again)}`);
+    });
+    await step('refusal-order', async () => {
+      await fresh();
+      const a = await ex.applyResources(s.refusalOrder.invalidFirst);
+      expect(!a.ok && a.reason === 'failed', `a bad material before a release of an unknown id answered ${json(a)}, not failed`);
+      const b = await ex.applyResources(s.refusalOrder.releaseFirst);
+      expect(!b.ok && b.reason === 'unknown-id', `the release first answered ${json(b)}, not unknown-id`);
+      expect(ex.stats().appliedResourceSeq === 0, `the refused batches moved the seq to ${ex.stats().appliedResourceSeq}`);
+    });
+    await step('lods-and-parts', async () => {
+      const d = s.lodsAndParts;
+      await setUp(d);
+      await look(d.view, true);
+      const t = ex.stats();
+      const got = { instances: t.instances, skippedInstances: t.skippedInstances };
+      expect(json(got) === json(d.expect), `stats ${json(got)}, not ${json(d.expect)}`);
+    });
+    await step('cull', async () => {
+      await setUp(s.cull);
+      await look(s.cull.view, true);
+    });
+    await step('textured', async () => {
+      await setUp(s.textured);
+      await look(s.textured.view, s.realTexels);
+      return texelNote();
+    });
+    await step('roles', async () => {
+      await setUp(s.roles);
+      for (const v of s.roles.views) await look(v, s.realTexels, `debugRole ${v.frame.debugRole}: `);
+      return texelNote();
+    });
+    await step('replace-texture', async () => {
+      const d = s.replaceTexture;
+      await setUp(d);
+      await look(d.before, s.realTexels, 'before: ');
+      const r = await ex.applyResources(d.replace);
+      expect(r.ok && r.seq === 2, `the replacement answered ${json(r)}`);
+      await look(d.after, s.realTexels, 'after: ');
+      return texelNote();
+    });
+    await step('failed-replace', async () => {
+      const d = s.failedReplace;
+      await setUp(d);
+      const before = await look(d.before, s.realTexels, 'before: ');
+      const r = await ex.applyResources(d.replace);
+      expect(!r.ok && r.reason === 'failed', `a level one byte short answered ${json(r)}, not failed`);
+      expect(ex.stats().appliedResourceSeq === 1, `the refused replacement moved the seq to ${ex.stats().appliedResourceSeq}`);
+      const after = await look(d.after, s.realTexels, 'after: ');
+      // Unchanged against the capture before, which holds whatever the texels are.
+      const moved = d.after.samples.filter((p) => {
+        const i = (p.y * after.width + p.x) * 4;
+        return [0, 1, 2].some((k) => Math.abs(after.color[i + k] - before.color[i + k]) > CONFORMANCE_COLOR_TOLERANCE);
+      });
+      expect(moved.length === 0, `the refused replacement changed ${moved.map((p) => p.name).join(', ')}`);
+      return texelNote();
+    });
+    await step('viewport-differs', async () => {
+      const d = s.viewportDiffers;
+      await setUp(d);
+      await look(d.view, true);
+      const canvas = current.canvas;
+      if (!canvas) return 'no canvas: the presented size was not checked';
+      const r = ex.render(d.view.frame);
+      expect(r.drawn, `render answered drawn: false: ${ex.stats().lastRenderError?.message ?? 'no reason given'}`);
+      const { width, height } = d.view.frame.viewport;
+      expect(canvas.width === width && canvas.height === height, `render left the canvas at ${canvas.width}x${canvas.height}, not ${width}x${height}`);
+    });
+    await step('viewport-limit', async () => {
+      const d = s.viewportLimit;
+      const { maxTextureSize } = await setUp(d);
+      const sides = [{ width: 0, height: d.view.frame.viewport.height }, { width: d.view.frame.viewport.width, height: maxTextureSize + 1 }];
+      for (const [k, viewport] of sides.entries()) {
+        const f: FrameRequest = { ...d.view.frame, frame: d.view.frame.frame + 1 + k, viewport };
+        const what = `viewport ${viewport.width}x${viewport.height}`;
+        expect(!ex.render(f).drawn, `render drew a ${what}`);
+        const e = ex.stats().lastRenderError;
+        expect(e !== undefined && e.frame === f.frame && /viewport/.test(e.message), `render of a ${what}: lastRenderError is ${json(e)}`);
+        const why = await rejection(() => ex.capture(f));
+        expect(why !== undefined && /viewport/.test(why), `capture of a ${what} ${why === undefined ? 'resolved' : `rejected with '${why}'`}`);
+      }
+      // A valid frame afterwards draws, and a clean render clears the error.
+      await look(d.view, true, 'the valid frame after: ');
+      const r = ex.render(d.view.frame);
+      expect(r.drawn || current.canvas === undefined, `render of the valid frame after answered drawn: false`);
+      if (r.drawn) expect(ex.stats().lastRenderError === undefined, `a clean render left lastRenderError ${json(ex.stats().lastRenderError)}`);
+    });
+    await step('forced-loss', async () => {
+      const d = s.forcedLoss;
+      await setUp(d);
+      await look(d.view, true, 'before the loss: ');
+      ex.forceLoss();
+      expect(ex.isLost(), 'isLost() is false after forceLoss()');
+      expect(!ex.render(d.view.frame).drawn, 'render drew after the loss');
+      const e = ex.stats().lastRenderError;
+      expect(e !== undefined && e.frame === d.view.frame.frame, `render after the loss: lastRenderError is ${json(e)}`);
+      const why = await rejection(() => ex.capture(d.view.frame));
+      expect(why !== undefined && /lost/.test(why), `capture after the loss ${why === undefined ? 'resolved' : `rejected with '${why}'`}`);
+      const a = await ex.applyResources(d.lostResources);
+      expect(!a.ok && a.reason === 'failed' && /lost/.test(a.detail), `applyResources after the loss answered ${json(a)}`);
+      const w = ex.applyWorld(d.lostWorld);
+      expect(w.ok, `applyWorld after the loss answered ${json(w)}`);
+      // Recovery is the caller's: destroy, init, replay.
+      await setUp(d);
+      expect(!ex.isLost(), 'isLost() is still true after destroy, init and the replay');
+      await look(d.view, true, 'after the replay: ');
     });
   } finally {
     try {

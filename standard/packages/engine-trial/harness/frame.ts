@@ -8,7 +8,8 @@
  * destroy step (revision 2), capture, check against its samples; then the presentation check: `render` the same
  * frame and, in the same task, read the canvas back through a 2D canvas and compare the samples' colours (not
  * applicable to the cpu executor, which presents nothing); then the conformance sequence (`conformance.ts`) on a
- * fresh executor of the same kind; post one result; destroy(). Any failed check or step fails the cell.
+ * fresh executor of the same kind, with a new canvas for each of its inits; post one result; destroy(). Any failed
+ * check or step fails the cell; a step not run (`notRun`) does not.
  *
  * Test hooks (for the harness's own tests, never used by a real run):
  *  - `hang=1`          use an executor whose `init` never settles, whatever `executor` says (the timeout path);
@@ -193,9 +194,10 @@ async function probe(q: URLSearchParams, t0: number): Promise<TrialFrameResult> 
     exec.destroy();
 
     step = 'conformance';
-    const conformance = await runConformance(factory, {
+    // A new canvas for every init of the sequence: a context lost on purpose (the forced-loss step) stays lost on its canvas.
+    const conformance = await runConformance(factory, () => ({
       canvas: canvasOf(CONFORMANCE_SIZE, CONFORMANCE_SIZE), api: api as GraphicsApi, width: CONFORMANCE_SIZE, height: CONFORMANCE_SIZE,
-    });
+    }));
     const broken = conformance.filter((c) => !c.ok);
     if (broken.length > 0) problems.push(`conformance: ${broken.map((c) => `${c.name}: ${c.detail}`).join('; ')}`);
 

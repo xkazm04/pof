@@ -1,0 +1,184 @@
+/**
+ * Test helper: an executor that follows the resource, world, busy, loss and viewport rules for real (the shared
+ * ledger, render world and `planDraw`) but draws nothing. Its captures are hand-built: the background everywhere,
+ * and at each sample pixel of the frame's number the colour and entity id a table says. That lets the harness's
+ * boundary-2 steps be run end to end in Node before any executor draws at boundary 2 (Task 5 onwards): drawing
+ * LODs, culling, textures and debug roles for real would mean a texture sampler, far more than a test fake should
+ * hold. Knobs break one rule each, so a test can show that the step checking it fails and no other.
+ */
+import {
+  BUSY_DETAIL, createRenderWorld, createResourceLedger, materialReady, notInitialised, planDraw,
+} from '@pof-std/engine-render3d';
+import type {
+  Capture, ConformanceSample, ConformanceScene, Executor, ExecutorInit, ExecutorStats, FrameRequest, RenderWorld, ResourceBatch, ResourceLedger,
+  ResourceResult,
+} from '@pof-std/engine-render3d';
+
+export interface ScriptKnobs {
+  features?: string[];
+  /** Answer an overlapping applyResources as if it were alone (breaks `busy`). */
+  neverBusy?: boolean;
+  /** Check every release before any command rule (breaks `refusal-order`). */
+  releasesFirst?: boolean;
+  /** Skip the levelBytes rule (breaks `failed-replace`). */
+  acceptShortLevels?: boolean;
+  /** Clamp a bad viewport to the canvas size instead of refusing it (breaks `viewport-limit`). */
+  clampViewport?: boolean;
+  /** Keep accepting resources after a loss (breaks `forced-loss`). */
+  applyAfterLoss?: boolean;
+  /** Leave the canvas backing store as it is in render (breaks `viewport-differs` on an executor with a canvas). */
+  keepCanvasSize?: boolean;
+}
+
+/** Every sample pixel by frame number: the eleven steps' mid-tone and wide-id pixels and every boundary-2 view. */
+export function samplesByFrame(s: ConformanceScene): Map<number, ConformanceSample[]> {
+  const m = new Map<number, ConformanceSample[]>();
+  m.set(s.frame.frame, [
+    { name: 'mid-tone', x: s.midTone.x, y: s.midTone.y, entityId: 7, color: [s.midTone.color[0], s.midTone.color[1], s.midTone.color[2]] },
+    { name: 'wide-id', x: s.wideId.x, y: s.wideId.y, entityId: s.wideId.entityId, color: [10, 200, 30] },
+  ]);
+  const views = [
+    s.lodsAndParts.view, s.cull.view, s.textured.view, ...s.roles.views, s.replaceTexture.before, s.replaceTexture.after, s.failedReplace.before,
+    s.failedReplace.after, s.viewportDiffers.view, s.viewportLimit.view, s.forcedLoss.view,
+  ];
+  for (const v of views) m.set(v.frame.frame, v.samples.map((p) => ({ ...p })));
+  return m;
+}
+
+interface State {
+  world: RenderWorld;
+  ledger: ResourceLedger;
+  meshes: Map<number, { lods: number; parts: number }>;
+  materials: Map<number, readonly number[]>;
+  textures: Set<number>;
+  init: ExecutorInit;
+  applying: boolean;
+  lost: boolean;
+  last: Pick<ExecutorStats, 'drawCalls' | 'instances' | 'skippedInstances' | 'ignoredHandles'>;
+  lastRenderError?: { frame: number; message: string };
+}
+
+const MAX = 64;
+
+export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, k: ScriptKnobs = {}): Executor {
+  let s: State | undefined;
+  const live = (): State => {
+    if (!s) throw notInitialised();
+    return s;
+  };
+  const badViewport = (f: FrameRequest): string | undefined => {
+    const { width, height } = f.viewport;
+    if (k.clampViewport) return undefined;
+    return width < 1 || height < 1 || width > MAX || height > MAX ? `viewport ${width}x${height} is outside 1..${MAX}` : undefined;
+  };
+  const plan = (st: State, f: FrameRequest): void => {
+    const p = planDraw(st.world.view(), f, (id) => {
+      const m = st.meshes.get(id);
+      return m && { mesh: id, ...m };
+    }, (id) => {
+      const t = st.materials.get(id);
+      return t && { material: id, ready: materialReady(t, st.textures) };
+    });
+    st.last = { drawCalls: p.groups.length, instances: p.instances, skippedInstances: p.skipped, ignoredHandles: p.ignored };
+  };
+
+  return {
+    async init(o) {
+      if (s) return { ok: false, reason: 'init-failed', detail: 'already initialised' };
+      s = {
+        world: createRenderWorld(64), ledger: createResourceLedger(), meshes: new Map(), materials: new Map(), textures: new Set(), init: o,
+        applying: false, lost: false, last: { drawCalls: 0, instances: 0, skippedInstances: 0, ignoredHandles: 0 },
+      };
+      return { ok: true, info: { executor: 'cpu', api: o.api, adapter: 'scripted', features: [...(k.features ?? [])], textureTargets: ['rgba8'], maxTextureSize: MAX } };
+    },
+
+    async applyResources(b: ResourceBatch): Promise<ResourceResult> {
+      const st = live();
+      if (st.applying && !k.neverBusy) return { ok: false, reason: 'busy', detail: BUSY_DETAIL };
+      st.applying = true;
+      try {
+        await Promise.resolve();
+        if (st.lost && !k.applyAfterLoss) return { ok: false, reason: 'failed', detail: 'the scripted executor is lost' };
+        if (k.releasesFirst) {
+          const gone = b.commands.find((c) => c.op === 'release' && !(c.kind === 'mesh' ? st.meshes.has(c.id) : c.kind === 'material' ? st.materials.has(c.id) : st.textures.has(c.id)));
+          if (gone) return { ok: false, reason: 'unknown-id', detail: 'a release first' };
+        }
+        const commands = k.acceptShortLevels
+          ? b.commands.map((c) => (c.op === 'createTexture' ? { ...c, levels: c.levels.map((_, l) => new Uint8Array(4 * Math.max(1, c.width >> l) * Math.max(1, c.height >> l))) } : c))
+          : b.commands;
+        const r = st.ledger.check({ ...b, commands }, { mesh: st.meshes.keys(), material: st.materials.keys(), texture: st.textures }, { maxTextureSize: MAX });
+        if (!r.ok) return r;
+        for (const c of b.commands) {
+          if (c.op === 'createMesh') st.meshes.set(c.id, { lods: c.lods.length, parts: c.lods[0].parts.length / 2 });
+          else if (c.op === 'createMaterial') st.materials.set(c.id, [...c.textures]);
+          else if (c.op === 'createTexture') st.textures.add(c.id);
+          else if (c.kind === 'mesh') st.meshes.delete(c.id);
+          else if (c.kind === 'material') st.materials.delete(c.id);
+          else st.textures.delete(c.id);
+        }
+        st.ledger.commit(b);
+        return { ok: true, seq: st.ledger.seq() };
+      } finally {
+        st.applying = false;
+      }
+    },
+
+    applyWorld: (b) => live().world.apply(b),
+
+    render(f) {
+      const st = live();
+      const why = st.lost ? 'the scripted executor is lost' : badViewport(f);
+      if (why !== undefined) {
+        st.lastRenderError = { frame: f.frame, message: why };
+        return { drawn: false };
+      }
+      const c = st.init.canvas;
+      if (c && !k.keepCanvasSize) {
+        c.width = f.viewport.width;
+        c.height = f.viewport.height;
+      }
+      plan(st, f);
+      delete st.lastRenderError;
+      return { drawn: true };
+    },
+
+    async capture(f): Promise<Capture> {
+      const st = live();
+      if (st.lost) throw new Error('capture failed: the scripted executor is lost');
+      const why = badViewport(f);
+      if (why !== undefined) throw new Error(`capture failed: ${why}`);
+      plan(st, f);
+      const width = f.viewport.width > 0 && f.viewport.width <= MAX ? f.viewport.width : CANVAS;
+      const height = f.viewport.height > 0 && f.viewport.height <= MAX ? f.viewport.height : CANVAS;
+      const color = new Uint8Array(width * height * 4);
+      for (let p = 3; p < color.length; p += 4) color[p] = 255;
+      const entityIds = new Uint32Array(width * height);
+      const depth = new Float32Array(width * height).fill(1);
+      for (const p of table.get(f.frame) ?? []) {
+        const i = p.y * width + p.x;
+        color.set(p.color, i * 4);
+        entityIds[i] = p.entityId;
+        depth[i] = 0.4;
+      }
+      return { width, height, color, entityIds, depth };
+    },
+
+    stats(): ExecutorStats {
+      const st = live();
+      return {
+        ...st.last, triangles: 0, resourceBytes: {}, appliedRevision: st.world.revision(), appliedResourceSeq: st.ledger.seq(),
+        ...(st.lastRenderError === undefined ? {} : { lastRenderError: { ...st.lastRenderError } }),
+      };
+    },
+
+    isLost: () => live().lost,
+    forceLoss() {
+      live().lost = true;
+    },
+    destroy() {
+      s = undefined;
+    },
+  };
+}
+
+const CANVAS = 64;

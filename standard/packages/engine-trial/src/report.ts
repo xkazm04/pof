@@ -28,7 +28,10 @@ export interface ProbeCell {
   info?: ExecutorInfo;
   stats?: ExecutorStats;
   presentation?: Presentation;
-  /** The conformance sequence on a fresh executor, one entry per step; any failed step fails the cell. */
+  /**
+   * The conformance sequence on a fresh executor, one entry per step; any failed step fails the cell. A step marked
+   * `notRun` (the executor does not do yet what it checks) neither passes nor fails: it is printed as not run.
+   */
   conformance?: ConformanceStep[];
   /** Load-and-probe time of the cell (page load, init, the checks, the conformance sequence): not a benchmark. */
   ms: number;
@@ -281,6 +284,26 @@ function memoryTable(cells: readonly ProbeCell[]): string[] {
   return out;
 }
 
+/** The conformance column: steps passed out of all, and how many were not run (never counted as passed). */
+function conformanceText(steps: readonly ConformanceStep[] | undefined): string {
+  if (!steps) return '-';
+  const notRun = steps.filter((x) => x.notRun).length;
+  const passed = steps.filter((x) => x.ok && !x.notRun).length;
+  return `${passed}/${steps.length}${notRun > 0 ? `, ${notRun} not run` : ''}`;
+}
+
+/** One line per cell with conformance steps that were not run: their names and why. */
+function notRunLines(cells: readonly ProbeCell[]): string[] {
+  const out: string[] = [];
+  for (const c of cells) {
+    const skipped = (c.conformance ?? []).filter((x) => x.notRun);
+    if (skipped.length === 0) continue;
+    const why = [...new Set(skipped.map((x) => x.detail))].join('; ');
+    out.push(`- ${c.browser} / ${c.api} / ${c.executor}: ${skipped.map((x) => x.name).join(', ')} (${esc(why)})`);
+  }
+  return out.length === 0 ? [] : ['', '## Conformance steps not run', '', 'A step not run is neither a pass nor a failure: the executor does not do yet what it checks.', '', ...out];
+}
+
 /** One row per cell: the presentation check, the conformance steps passed, and the load-and-probe time. */
 function checksTable(cells: readonly ProbeCell[]): string[] {
   const out = [
@@ -292,10 +315,9 @@ function checksTable(cells: readonly ProbeCell[]): string[] {
   ];
   for (const c of cells) {
     const p = c.presentation ? c.presentation.status : '-';
-    const k = c.conformance ? `${c.conformance.filter((x) => x.ok).length}/${c.conformance.length}` : '-';
-    out.push(`| ${c.browser} | ${c.api} | ${c.executor} | ${p} | ${k} | ${Math.round(c.ms)} |`);
+    out.push(`| ${c.browser} | ${c.api} | ${c.executor} | ${p} | ${conformanceText(c.conformance)} | ${Math.round(c.ms)} |`);
   }
-  return out;
+  return [...out, ...notRunLines(cells)];
 }
 
 /**

@@ -1,17 +1,49 @@
 /**
  * The conformance scenes are what they say, checked with the boundary's own rules (no executor here; the CPU
- * executor runs the whole sequence in `engine-exec-cpu/test/conformance.test.ts`).
+ * executor runs the whole sequence in `engine-exec-cpu/test/conformance.test.ts`, the harness in
+ * `engine-trial/test/conformance.test.ts`).
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  CONFORMANCE_SIZE, MID_TONE, WIDE_ID, buildConformanceScene, createRenderWorld, createResourceLedger, decodeFrame, encodeBatch,
-  encodeFrame, encodeResources, planDraw,
+  CONFORMANCE_SIZE, FIXTURE_TEXELS, FIXTURE_TEXTURES, MID_TONE, NO_ROLE_COLOR, QUAD16_TEXELS, ROLE_FIXTURES, TEXTURE_ROLES, TEXTURE_TARGETS,
+  WIDE_ID, buildConformanceScene, createRenderWorld, createResourceLedger, decodeFrame, encodeBatch, encodeFrame, encodeResources, levelBytes,
+  planDraw, shade, zeroTextures, type ConformanceScene, type ConformanceView, type DrawnStep, type FixtureTexture, type ResourceBatch,
+  type TextureCommand,
 } from '../src/index.ts';
+import { entityAt } from './coverage.ts';
 import { screenAreas } from './winding.ts';
 
-describe('conformance scenes', () => {
+const zero = (): ConformanceScene => buildConformanceScene(zeroTextures('rgba8'));
+
+interface FixtureJson { descriptor: { width: number; height: number; transfer: string; levels: unknown[] }; rgb: unknown }
+const FIXTURES = JSON.parse(
+  readFileSync(new URL('../../engine-stream/test/fixtures/textures/fixtures.json', import.meta.url), 'utf8'),
+) as Record<FixtureTexture, FixtureJson>;
+
+/** Every view of the boundary-2 steps with the step data it is drawn from (the replacement applied for an `after`). */
+function views(s: ConformanceScene): { step: string; data: DrawnStep; view: ConformanceView }[] {
+  const out: { step: string; data: DrawnStep; view: ConformanceView }[] = [
+    { step: 'lods-and-parts', data: s.lodsAndParts, view: s.lodsAndParts.view },
+    { step: 'cull', data: s.cull, view: s.cull.view },
+    { step: 'textured', data: s.textured, view: s.textured.view },
+    ...s.roles.views.map((view) => ({ step: 'roles', data: s.roles, view })),
+    { step: 'replace-texture', data: s.replaceTexture, view: s.replaceTexture.before },
+    { step: 'replace-texture', data: s.replaceTexture, view: s.replaceTexture.after },
+    { step: 'failed-replace', data: s.failedReplace, view: s.failedReplace.before },
+    { step: 'failed-replace', data: s.failedReplace, view: s.failedReplace.after },
+    { step: 'viewport-differs', data: s.viewportDiffers, view: s.viewportDiffers.view },
+    { step: 'viewport-limit', data: s.viewportLimit, view: s.viewportLimit.view },
+    { step: 'forced-loss', data: s.forcedLoss, view: s.forcedLoss.view },
+  ];
+  return out;
+}
+
+const WHITE = [255, 255, 255];
+
+describe('conformance scenes: the first eleven steps', () => {
   it('each resource batch meets or breaks the rule it is named for', () => {
-    const s = buildConformanceScene();
+    const s = zero();
     const l = createResourceLedger();
     const none = { mesh: [], material: [], texture: [] };
     expect(l.check(s.seqGap, none)).toMatchObject({ ok: false, reason: 'seq-gap' });
@@ -29,7 +61,7 @@ describe('conformance scenes', () => {
   });
 
   it('the world refuses the gap, applies revision 1, and plans what the steps expect', () => {
-    const s = buildConformanceScene();
+    const s = zero();
     const w = createRenderWorld(16);
     expect(w.apply(s.revisionGap)).toEqual({ ok: false, refusal: { reason: 'revision-gap', index: 0 } });
     expect(w.revision()).toBe(0);
@@ -49,21 +81,193 @@ describe('conformance scenes', () => {
     expect(WIDE_ID).toBeGreaterThan(2 ** 24);
     const mat = s.resources.commands.find((c) => c.op === 'createMaterial' && c.id === 1);
     expect(mat?.op === 'createMaterial' && mat.baseColor).toEqual([...MID_TONE]);
+    expect(entityAt(s.resources, s.world, s.frame, s.midTone.x, s.midTone.y)).toBe(7);
+    expect(entityAt(s.resources, s.world, s.frame, s.wideId.x, s.wideId.y)).toBe(WIDE_ID);
   });
 
   it('every quad is counter-clockwise seen from the camera (front-facing)', () => {
-    const s = buildConformanceScene();
+    const s = zero();
     const areas = screenAreas(s.resources, s.world, s.frame);
     expect(areas).toHaveLength(4); // A and B; M's mesh is never created
     expect(areas.every((a) => a > 0)).toBe(true);
   });
 
   it('its frames are the conformance size and survive the frame codec', () => {
-    const s = buildConformanceScene();
+    const s = zero();
     for (const f of [s.frame, s.subsetFrame, s.staleFrame]) {
       expect(f.viewport).toEqual({ width: CONFORMANCE_SIZE, height: CONFORMANCE_SIZE });
       expect(decodeFrame(encodeFrame(f)).ok).toBe(true);
     }
     expect('draw' in s.frame).toBe(false);
+  });
+});
+
+describe('conformance scenes: the texture fixtures', () => {
+  it('restates the sizes, transfers and colours fixtures.json states', () => {
+    for (const name of Object.keys(FIXTURE_TEXTURES) as FixtureTexture[]) {
+      const j = FIXTURES[name];
+      expect(FIXTURE_TEXTURES[name]).toEqual({
+        width: j.descriptor.width, height: j.descriptor.height, levels: j.descriptor.levels.length, srgb: j.descriptor.transfer === 'srgb',
+      });
+      if (name === 'quad16') expect(QUAD16_TEXELS).toEqual(j.rgb);
+      else expect(FIXTURE_TEXELS[name]).toEqual(j.rgb);
+    }
+    expect(Object.keys(FIXTURES).sort()).toEqual(Object.keys(FIXTURE_TEXTURES).sort());
+  });
+
+  it('zeroTextures gives zero-filled levels of the levelBytes length in every target, and says the texels are not real', () => {
+    for (const target of TEXTURE_TARGETS) {
+      const t = zeroTextures(target);
+      expect(t).toMatchObject({ target, realTexels: false });
+      for (const name of Object.keys(FIXTURE_TEXTURES) as FixtureTexture[]) {
+        const f = FIXTURE_TEXTURES[name];
+        const levels = t.levelsOf(name);
+        expect(levels.map((l) => l.length)).toEqual(Array.from({ length: f.levels }, (_, i) => levelBytes(target, f.width, f.height, i)));
+        expect(levels.every((l) => l.every((b) => b === 0))).toBe(true);
+      }
+    }
+    expect(zeroTextures('bc7').levelsOf('quad16').map((l) => l.length)).toEqual([256, 64, 16, 16, 16]);
+  });
+
+  it('builds its texture commands from the caller\'s levels, target and the fixtures\' sizes and transfers', () => {
+    const levels = new Map<FixtureTexture, Uint8Array[]>();
+    const t = { target: 'bc7' as const, levelsOf: (n: FixtureTexture) => levels.get(n) ?? (levels.set(n, zeroTextures('bc7').levelsOf(n)), levels.get(n)!) };
+    const s = buildConformanceScene(t);
+    expect(s.realTexels).toBe(true); // absent realTexels means the bytes are the fixtures'
+    const textures = (b: ResourceBatch) => b.commands.filter((c): c is TextureCommand => c.op === 'createTexture');
+    const [q] = textures(s.textured.resources);
+    expect(q).toMatchObject({ target: 'bc7', srgb: true, width: 16, height: 16 });
+    expect(q.levels).toBe(levels.get('quad16'));
+    expect(textures(s.roles.resources).map((c) => [c.id, c.srgb, c.levels === levels.get(ROLE_FIXTURES[TEXTURE_ROLES[c.id - 1]])])).toEqual([
+      [1, true, true], [2, false, true], [3, false, true], [4, true, true], [5, false, true],
+    ]);
+  });
+});
+
+describe('conformance scenes: the boundary-2 steps', () => {
+  it('every step\'s own batches are valid, and the refusals refuse for the reason the step names', () => {
+    const s = zero();
+    const none = { mesh: [], material: [], texture: [] };
+    const limits = { maxTextureSize: 16 };
+    const steps = [s.lodsAndParts, s.cull, s.textured, s.roles, s.replaceTexture, s.failedReplace, s.viewportDiffers, s.viewportLimit, s.forcedLoss];
+    for (const d of steps) {
+      expect(d.resources.seq).toBe(1);
+      expect(createResourceLedger().check(d.resources, none, limits)).toMatchObject({ ok: true });
+      expect(createRenderWorld(16).apply(d.world)).toEqual({ ok: true, revision: 1 });
+      expect(() => encodeResources(d.resources)).not.toThrow();
+    }
+    const after = (b: ResourceBatch, next: ResourceBatch) => {
+      const l = createResourceLedger();
+      l.commit(b);
+      return l.check(next, { mesh: [1], material: [1, 2], texture: [1] }, limits);
+    };
+    expect(after(s.replaceTexture.resources, s.replaceTexture.replace)).toMatchObject({ ok: true });
+    expect(after(s.failedReplace.resources, s.failedReplace.replace)).toMatchObject({ ok: false, reason: 'failed', detail: expect.stringMatching(/level 0/) });
+    expect(after(s.busy.first, s.busy.second)).toMatchObject({ ok: true });
+    expect(createResourceLedger().check(s.busy.first, none)).toMatchObject({ ok: true });
+    expect(createResourceLedger().check(s.refusalOrder.invalidFirst, none)).toMatchObject({ ok: false, reason: 'failed' });
+    expect(createResourceLedger().check(s.refusalOrder.releaseFirst, none)).toMatchObject({ ok: false, reason: 'unknown-id' });
+    expect(after(s.forcedLoss.resources, s.forcedLoss.lostResources)).toMatchObject({ ok: true });
+    const w = createRenderWorld(16);
+    w.apply(s.forcedLoss.world);
+    expect(w.apply(s.forcedLoss.lostWorld)).toEqual({ ok: true, revision: 2 });
+  });
+
+  it('every sample is inside its viewport and shows the entity the geometry puts there', () => {
+    const all = views(zero());
+    expect(all).toHaveLength(15);
+    for (const { step, data, view } of all) {
+      for (const p of view.samples) {
+        expect(p.x >= 0 && p.x < view.frame.viewport.width && p.y >= 0 && p.y < view.frame.viewport.height, `${step} ${p.name}`).toBe(true);
+        expect(entityAt(data.resources, data.world, view.frame, p.x, p.y), `${step} ${p.name}`).toBe(p.entityId);
+      }
+    }
+  });
+
+  it('gives every boundary-2 frame its own number and keeps it through the frame codec', () => {
+    const frames = views(zero()).map((v) => v.view.frame);
+    expect(new Set(frames.map((f) => f.frame)).size).toBe(frames.length);
+    for (const f of frames) {
+      const d = decodeFrame(encodeFrame(f));
+      expect(d.ok && d.value.debugRole).toBe(f.debugRole ?? undefined);
+    }
+  });
+
+  it('cull: its back-facing quad is clockwise from the camera, every other quad of every step counter-clockwise', () => {
+    const s = zero();
+    for (const { step, data, view } of views(s)) {
+      const areas = screenAreas(data.resources, data.world, view.frame);
+      const back = step === 'cull' ? areas.slice(2) : [];
+      const front = step === 'cull' ? areas.slice(0, 2) : areas;
+      expect(front.length > 0 && front.every((a) => a > 0), step).toBe(true);
+      expect(back.every((a) => a < 0), step).toBe(true);
+    }
+    expect(screenAreas(s.cull.resources, s.cull.world, s.cull.view.frame).filter((a) => a < 0)).toHaveLength(2);
+    expect(s.cull.view.samples.map((p) => p.entityId)).toEqual([51, 0]); // something drawn, and the background where the back face is
+  });
+
+  it('lods-and-parts: four rows, one per LOD and part, a LOD past the last, and a row naming a missing part', () => {
+    const s = zero().lodsAndParts;
+    expect(Array.from(s.view.frame.draw!.lods)).toEqual([0, 0, 1, 5, 0]);
+    expect(Array.from(s.world.create.parts)).toEqual([0, 1, 0, 1, 2]);
+    const mesh = s.resources.commands[0];
+    expect(mesh.op === 'createMesh' && mesh.lods.map((l) => Array.from(l.parts))).toEqual([[0, 6, 6, 6], [0, 6, 6, 6]]);
+    const w = createRenderWorld(16);
+    w.apply(s.world);
+    const p = planDraw(w.view(), s.view.frame, () => ({ mesh: 1, lods: 2, parts: 2 }), () => ({ material: 1, ready: true }));
+    expect({ instances: p.instances, skippedInstances: p.skipped }).toEqual(s.expect);
+    expect(p.groups.map((g) => [g.lod, g.part])).toEqual([[0, 0], [0, 1], [1, 0], [1, 1]]);
+  });
+
+  it('textured: each quadrant sample is shade() of its quad16 texel with a white factor, away from the quadrant edges', () => {
+    const s = zero().textured;
+    const q = QUAD16_TEXELS;
+    expect(s.view.samples.map((p) => [p.x, p.y, p.color])).toEqual([
+      [16, 16, shade(q.tl, WHITE, undefined)], [48, 16, shade(q.tr, WHITE, undefined)],
+      [16, 48, shade(q.bl, WHITE, undefined)], [48, 48, shade(q.br, WHITE, undefined)],
+    ]);
+    const mat = s.resources.commands.find((c) => c.op === 'createMaterial');
+    expect(mat).toMatchObject({ baseColor: [255, 255, 255, 255], textures: [1, 0, 0, 0, 0] });
+    // A 16-texel texture over 64 pixels: a sample at pixel 16 or 48 reads texel 4.125 or 12.125, at least 3 texels
+    // from a quadrant edge, so bilinear filtering cannot reach across one.
+    for (const p of s.view.samples) for (const c of [p.x, p.y]) expect(Math.abs(((c + 0.5) / 64) * 16 - 8)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('roles: one view per role, its stored bytes where the material has it and 255, 0, 255 where it has none', () => {
+    const s = zero().roles;
+    expect(s.views.map((v) => v.frame.debugRole)).toEqual([...TEXTURE_ROLES]);
+    for (const v of s.views) {
+      expect(v.samples.map((p) => p.color)).toEqual([FIXTURE_TEXELS[ROLE_FIXTURES[v.frame.debugRole!]], NO_ROLE_COLOR]);
+    }
+    expect(s.resources.commands.filter((c) => c.op === 'createMaterial').map((c) => c.op === 'createMaterial' && c.textures)).toEqual([
+      [1, 2, 3, 4, 5], [0, 0, 0, 0, 0],
+    ]);
+  });
+
+  it('replace-texture changes both samples; failed-replace leaves both as they were', () => {
+    const s = zero();
+    const r = s.replaceTexture;
+    const tint = [255, 160, 96];
+    expect(r.before.samples.map((p) => p.color)).toEqual([shade(FIXTURE_TEXELS.base, WHITE, undefined), shade(FIXTURE_TEXELS.base, tint, undefined)]);
+    expect(r.after.samples.map((p) => p.color)).toEqual([shade(FIXTURE_TEXELS.emissive, WHITE, undefined), shade(FIXTURE_TEXELS.emissive, tint, undefined)]);
+    r.before.samples.forEach((p, i) => expect(Math.max(...p.color.map((c, k) => Math.abs(c - r.after.samples[i].color[k])))).toBeGreaterThan(6));
+    const mats = r.resources.commands.filter((c) => c.op === 'createMaterial');
+    expect(mats.map((c) => c.op === 'createMaterial' && c.textures[0])).toEqual([1, 1]); // the two materials share texture 1
+    const f = s.failedReplace;
+    expect(f.after.samples.map((p) => p.color)).toEqual(f.before.samples.map((p) => p.color));
+    const [short] = f.replace.commands as TextureCommand[];
+    expect(short.levels[0].length).toBe(levelBytes('rgba8', 8, 8, 0) - 1);
+    expect(short.levels.slice(1).map((l) => l.length)).toEqual([1, 2, 3].map((l) => levelBytes('rgba8', 8, 8, l)));
+  });
+
+  it('viewport-differs draws at 48 x 32; forced-loss and viewport-limit check a drawn sample', () => {
+    const s = zero();
+    expect(s.viewportDiffers.view.frame.viewport).toEqual({ width: 48, height: 32 });
+    expect(s.viewportDiffers.view.samples.map((p) => p.entityId)).toEqual([91, 0]);
+    expect(s.viewportLimit.view.samples[0].entityId).toBe(95);
+    expect(s.forcedLoss.view.samples.map((p) => p.entityId)).toEqual([101, 0]);
+    expect(s.forcedLoss.view.samples[0].color).toEqual(shade(undefined, MID_TONE, undefined));
+    expect(s.forcedLoss.lostResources.seq).toBe(2);
+    expect(s.realTexels).toBe(false);
   });
 });

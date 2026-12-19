@@ -166,6 +166,19 @@ describe('toMarkdown', () => {
     expect(partial).toMatch(/phase check: \*\*does not apply\*\* \(a partial run/);
     expect(partial).not.toContain('## Why the phase is blocked');
   });
+
+  it('shows a not-run conformance step as not run, never as a pass, and does not block the phase for it', () => {
+    const notRun = { name: 'textured', ok: true, notRun: true as const, detail: 'not run: this executor still draws at boundary 1' };
+    const steps = [{ name: 'seq-gap', ok: true, detail: '' }, notRun, { ...notRun, name: 'roles' }];
+    const r = report(full());
+    r.cells = r.cells.map((c) => (c.browser === 'chrome-gpu' && c.api === 'webgl2' && c.executor === 'poof' ? { ...c, conformance: steps } : c));
+    expect(phaseCheck(r).pass).toBe(true);
+    const md = toMarkdown(r);
+    expect(md).toContain('| chrome-gpu | webgl2 | poof | - | 1/3, 2 not run | 12 |');
+    expect(md).toContain('## Conformance steps not run');
+    expect(md).toContain('- chrome-gpu / webgl2 / poof: textured, roles (not run: this executor still draws at boundary 1)');
+    expect(md).not.toContain('3/3');
+  });
 });
 
 describe('toMarkdown: the environment table', () => {

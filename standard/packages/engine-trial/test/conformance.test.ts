@@ -1,22 +1,69 @@
 /**
  * The conformance runner (`harness/conformance.ts`) in Node against the CPU reference, and against executors that
- * break one rule each, so the sequence is shown to bite. The browser runs are in `harness.test.ts` and the
- * executor-specific trial tests.
+ * break one rule each, so the sequence is shown to bite. The boundary-2 drawing steps run on no in-tree executor
+ * yet (each still reports `boundary-v1-drawing`), so they are shown to bite on a scripted executor whose captures
+ * are hand-built (`scriptedExecutor.ts`). The browser runs are in `harness.test.ts` and the executor-specific trial
+ * tests.
  */
 import { describe, expect, it } from 'vitest';
 import { createCpuExecutor } from '@pof-std/engine-exec-cpu';
-import type { Executor } from '@pof-std/engine-render3d';
-import { CONFORMANCE_STEPS, runConformance } from '../harness/conformance.ts';
+import {
+  FIXTURE_TEXELS, FIXTURE_TEXTURES, QUAD16_TEXELS, buildConformanceScene, levelBytes, zeroTextures,
+} from '@pof-std/engine-render3d';
+import type { ConformanceTextures, Executor, FixtureTexture } from '@pof-std/engine-render3d';
+import { BOUNDARY_2_STEPS, CONFORMANCE_STEPS, NOT_RUN_BOUNDARY_1, runConformance } from '../harness/conformance.ts';
+import { createScriptedExecutor, samplesByFrame, type ScriptKnobs } from './scriptedExecutor.ts';
 
 const INIT = { api: 'cpu', width: 64, height: 64 } as const;
 const failed = async (ex: Executor) => (await runConformance(async () => ex, INIT)).filter((s) => !s.ok).map((s) => s.name);
 
+/** rgba8 levels that hold the colours the fixtures are stated to hold (each level a box-filtered copy of level 0). */
+function fixtureTextures(): ConformanceTextures {
+  return {
+    target: 'rgba8',
+    levelsOf: (name: FixtureTexture) => {
+      const f = FIXTURE_TEXTURES[name];
+      return Array.from({ length: f.levels }, (_, l) => {
+        const w = Math.max(1, f.width >> l);
+        const h = Math.max(1, f.height >> l);
+        const out = new Uint8Array(levelBytes('rgba8', f.width, f.height, l));
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const q = name === 'quad16' ? QUAD16_TEXELS[`${y < h / 2 ? 't' : 'b'}${x < w / 2 ? 'l' : 'r'}` as 'tl'] : FIXTURE_TEXELS[name];
+            out.set([...q, 255], (y * w + x) * 4);
+          }
+        }
+        return out;
+      });
+    },
+  };
+}
+
+const TABLE = () => samplesByFrame(buildConformanceScene(zeroTextures('rgba8')));
+const scripted = (k: ScriptKnobs = {}, table = TABLE()) => createScriptedExecutor(table, k);
+const CANVAS_INIT = () => ({ ...INIT, canvas: { width: 64, height: 64 } as unknown as HTMLCanvasElement });
+const DRAWING = BOUNDARY_2_STEPS.filter((n) => n !== 'busy' && n !== 'forced-loss');
+
 describe('the conformance sequence', () => {
-  it('passes every step on the cpu reference, in order', async () => {
+  it('names the eleven phase 1a steps, then the eleven boundary-2 steps', () => {
+    expect(CONFORMANCE_STEPS).toHaveLength(22);
+    expect(CONFORMANCE_STEPS.slice(11)).toEqual([
+      'busy', 'refusal-order', 'lods-and-parts', 'cull', 'textured', 'roles', 'replace-texture', 'failed-replace', 'viewport-differs',
+      'viewport-limit', 'forced-loss',
+    ]);
+    expect(BOUNDARY_2_STEPS).toEqual(CONFORMANCE_STEPS.slice(11));
+  });
+
+  it('on the cpu reference (boundary-v1-drawing): the eleven, busy and forced-loss pass; the other nine are not run', async () => {
     const steps = await runConformance(async () => createCpuExecutor(), INIT);
     expect(steps.map((s) => s.name)).toEqual([...CONFORMANCE_STEPS]);
     expect(steps.filter((s) => !s.ok)).toEqual([]);
     expect(steps.find((s) => s.name === 'bad-resource')?.detail).toMatch(/baseColor.*; .*vertex count/);
+    const notRun = steps.filter((s) => s.notRun);
+    expect(notRun.map((s) => s.name)).toEqual(DRAWING);
+    expect(notRun.every((s) => s.ok && s.detail === NOT_RUN_BOUNDARY_1)).toBe(true);
+    expect(NOT_RUN_BOUNDARY_1).toBe('not run: this executor still draws at boundary 1');
+    for (const name of ['busy', 'forced-loss']) expect(steps.find((s) => s.name === name)).toEqual({ name, ok: true, detail: expect.any(String) });
   });
 
   it('fails the step whose rule an executor breaks, and only that one', async () => {
@@ -45,6 +92,26 @@ describe('the conformance sequence', () => {
       };
     };
     expect(await failed(wraps())).toEqual(['mid-tone']);
+
+    const neverBusy = (): Executor => {
+      const ex = createCpuExecutor();
+      // Queues an overlapping call behind the first instead of answering busy.
+      const queued = async (b: Parameters<Executor['applyResources']>[0]) => {
+        for (;;) {
+          const r = await ex.applyResources(b);
+          if (r.ok || r.reason !== 'busy') return r;
+          await new Promise((done) => setTimeout(done, 0));
+        }
+      };
+      return { ...ex, applyResources: queued };
+    };
+    expect(await failed(neverBusy())).toEqual(['busy']);
+
+    const keepsDrawing = (): Executor => {
+      const ex = createCpuExecutor();
+      return { ...ex, forceLoss: () => {} };
+    };
+    expect(await failed(keepsDrawing())).toEqual(['forced-loss']);
   });
 
   it('records every later step as not run when init fails', async () => {
@@ -52,5 +119,65 @@ describe('the conformance sequence', () => {
     expect(steps[0]).toMatchObject({ name: 'not-initialised', ok: true });
     expect(steps.slice(1).every((s) => !s.ok && /^not run: init failed: api-unavailable: /.test(s.detail))).toBe(true);
     expect(steps).toHaveLength(CONFORMANCE_STEPS.length);
+  });
+});
+
+describe('the boundary-2 steps on a scripted executor (hand-built captures)', () => {
+  it('pass, every one run, with real texels and a canvas', async () => {
+    const steps = await runConformance(async () => scripted(), CANVAS_INIT, () => fixtureTextures());
+    expect(steps.map((s) => s.name)).toEqual([...CONFORMANCE_STEPS]);
+    expect(steps.filter((s) => !s.ok)).toEqual([]);
+    expect(steps.filter((s) => s.notRun)).toEqual([]);
+    expect(steps.filter((s) => /not checked/.test(s.detail))).toEqual([]);
+  });
+
+  it('check every colour with real texels; with zero-filled texels skip the colours that need them and say so', async () => {
+    const table = TABLE();
+    const tex = table.get(buildConformanceScene(zeroTextures('rgba8')).textured.view.frame.frame)!;
+    tex[0] = { ...tex[0], color: [tex[0].color[0] + 7, tex[0].color[1], tex[0].color[2]] };
+    const real = await runConformance(async () => scripted({}, table), INIT, () => fixtureTextures());
+    expect(real.filter((s) => !s.ok).map((s) => s.name)).toEqual(['textured']);
+    expect(real.find((s) => s.name === 'textured')?.detail).toMatch(/top-left colour/);
+    const zero = await runConformance(async () => scripted({}, table), INIT);
+    expect(zero.filter((s) => !s.ok)).toEqual([]);
+    for (const name of ['textured', 'roles', 'replace-texture', 'failed-replace']) {
+      expect(zero.find((s) => s.name === name)?.detail).toContain('colours not checked: zero-filled texels');
+    }
+    expect(zero.find((s) => s.name === 'cull')?.detail).not.toContain('not checked');
+  });
+
+  it('fail at a wrong sample: each drawing step fails alone when one of its pixels is off', async () => {
+    const s = buildConformanceScene(zeroTextures('rgba8'));
+    const frameOf: Record<string, number> = {
+      'lods-and-parts': s.lodsAndParts.view.frame.frame, cull: s.cull.view.frame.frame, textured: s.textured.view.frame.frame,
+      roles: s.roles.views[3].frame.frame, 'replace-texture': s.replaceTexture.after.frame.frame, 'failed-replace': s.failedReplace.after.frame.frame,
+      'viewport-differs': s.viewportDiffers.view.frame.frame, 'viewport-limit': s.viewportLimit.view.frame.frame, 'forced-loss': s.forcedLoss.view.frame.frame,
+    };
+    for (const [step, frame] of Object.entries(frameOf)) {
+      const table = TABLE();
+      const samples = table.get(frame)!;
+      const last = samples.length - 1;
+      samples[last] = { ...samples[last], entityId: samples[last].entityId + 1000 };
+      const steps = await runConformance(async () => scripted({}, table), INIT, () => fixtureTextures());
+      expect(steps.filter((x) => !x.ok).map((x) => x.name), step).toEqual([step]);
+    }
+  });
+
+  it('fail at a broken rule: each knob fails only the step that checks it', async () => {
+    const run = async (k: ScriptKnobs, init: Parameters<typeof runConformance>[1] = INIT) =>
+      (await runConformance(async () => scripted(k), init, () => fixtureTextures())).filter((s) => !s.ok).map((s) => s.name);
+    expect(await run({ neverBusy: true })).toEqual(['busy']);
+    expect(await run({ releasesFirst: true })).toEqual(['refusal-order']);
+    expect(await run({ acceptShortLevels: true })).toEqual(['failed-replace']);
+    expect(await run({ clampViewport: true })).toEqual(['viewport-limit']);
+    expect(await run({ applyAfterLoss: true })).toEqual(['forced-loss']);
+    expect(await run({ keepCanvasSize: true }, CANVAS_INIT)).toEqual(['viewport-differs']);
+    expect(await run({ keepCanvasSize: true })).toEqual([]); // without a canvas there is no backing store to check
+  });
+
+  it('records the nine drawing steps as not run for boundary-v1-drawing, whatever they would answer', async () => {
+    const steps = await runConformance(async () => scripted({ features: ['boundary-v1-drawing'], releasesFirst: true, clampViewport: true }), INIT);
+    expect(steps.filter((s) => !s.ok)).toEqual([]);
+    expect(steps.filter((s) => s.notRun).map((s) => s.name)).toEqual(DRAWING);
   });
 });

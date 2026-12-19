@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, FRAME_MAGIC, NOT_INITIALISED, RESOURCES_MAGIC, buildConformanceScene, decodeResources, emptyBatch,
-  flatMaterial,
+  flatMaterial, zeroTextures,
 } from '@pof-std/engine-render3d';
 import { createWgpuExecutor } from '../src/index.ts';
 
@@ -80,7 +80,7 @@ describe('engine-exec-wgpu adapter', () => {
   it('passes the capacity to the kernel, keeps one init per life, and fails every call uninitialised', async () => {
     globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 0 };
     const ex = executor();
-    const s = buildConformanceScene();
+    const s = buildConformanceScene(zeroTextures('rgba8'));
     expect(() => ex.stats()).toThrow(NOT_INITIALISED);
     expect(() => ex.isLost()).toThrow(NOT_INITIALISED);
     expect(() => ex.render(s.frame)).toThrow(NOT_INITIALISED);
@@ -119,7 +119,7 @@ describe('engine-exec-wgpu adapter', () => {
     globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 1 };
     const ex = executor();
     expect((await ex.init(INIT)).ok).toBe(true);
-    const s = buildConformanceScene();
+    const s = buildConformanceScene(zeroTextures('rgba8'));
     expect(await ex.applyResources(s.badColour)).toMatchObject({ ok: false, reason: 'seq-gap' }); // seq 3, applied 1
     expect(await ex.applyResources({ ...s.badColour, seq: 2 })).toEqual({
       ok: false, reason: 'failed', detail: 'command 0: baseColor must be four integers in 0..255',
@@ -136,7 +136,7 @@ describe('engine-exec-wgpu adapter', () => {
     const ex = executor();
     const init = await ex.init(INIT);
     expect(init).toMatchObject({ ok: true, info: { textureTargets: ['rgba8'], maxTextureSize: 8192 } });
-    const s = buildConformanceScene();
+    const s = buildConformanceScene(zeroTextures('rgba8'));
     const first = ex.applyResources(s.resources);
     expect(await ex.applyResources({ seq: 2, commands: [flatMaterial(9, [1, 2, 3, 255])] })).toEqual({ ok: false, reason: 'busy', detail: BUSY_DETAIL });
     expect(await first).toEqual({ ok: true, seq: 1 });

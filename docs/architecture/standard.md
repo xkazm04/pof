@@ -50,7 +50,7 @@ vitest `include` and the boundary test pick it up with no shared-file edit.
 | `@pof-std/engine-host` | yes | both sides of `pof.host/1` + `pof.ai/1`. Host: `createHost` frames the game with `sandbox="allow-scripts"` only (opaque origin), validates every message, answers each request id once, refuses undeclared stores `not-declared`, rate-limits, forwards visibility. Stores: `host` (IndexedDB on the host origin, never overwrites a newer save), `file` (download / pick a `.poofsave.json`). AI: `chainAi` over `bridgeAi` (Poof Bridge) and `keyAi` (stub) in the manifest's `playerProviders` order. Game side: `connectHost` and `createLocalStore`. Save hashes use a pure-TS sha256 (`crypto.subtle` is absent on a LAN http page); `standard/test/engine-save-hash.test.ts` pins it to engine-core's |
 | `@pof-std/engine-play` | no | the dev player: `npm run play -- <gameDir> [--port N] [--lan]` serves the host page (status strip: fps, tier, bridge, stores) and the game at `/game/` (CSP `sandbox allow-scripts`) from a valid `game.poof.json`. Sample game in `engine-play/sample/`; `e2e/browserCheck.ts` drives it in headless Chromium |
 | `@pof-std/bridge` | no | Poof Bridge (`npm run bridge`), see below |
-| `@pof-std/engine-render3d` | yes | the boundary between the 3D spine and whatever draws (an **executor**), at boundary version 2: generational handles, world-change batches with a binary codec (destroys, then creates, then transforms; a refused batch changes nothing; each row names the part of its mesh it draws), resource commands (meshes with LODs and parts in the `pms1` or `terrain` layout, textures by level in four targets, materials naming up to five textures), the frame request (with an optional debug role), the `Executor` interface and its contract, the shared executor rules (`createRenderWorld`, `createResourceLedger`, `stageResources`, `planDraw`), the camera and culling helpers (`perspective`, `lookTo`, `multiply`, `sphereInFrustum`), the reference shading equations (`shade`), the fixed probe scene with its expected pixels and the conformance scenes. No WebGL, WebGPU or PlayCanvas type |
+| `@pof-std/engine-render3d` | yes | the boundary between the 3D spine and whatever draws (an **executor**), at boundary version 2: generational handles, world-change batches with a binary codec (destroys, then creates, then transforms; a refused batch changes nothing; each row names the part of its mesh it draws), resource commands (meshes with LODs and parts in the `pms1` or `terrain` layout, textures by level in four targets, materials naming up to five textures), the frame request (with an optional debug role), the `Executor` interface and its contract, the shared executor rules (`createRenderWorld`, `createResourceLedger`, `stageResources`, `planDraw`, `materialReady`), the camera and culling helpers (`perspective`, `lookTo`, `multiply`, `sphereInFrustum`), the reference shading equations (`shade`), the fixed probe scene with its expected pixels and the conformance scenes (built from caller-given texture levels; the texture fixtures' stated colours are constants here, and `zeroTextures` gives zero-filled levels until real bytes are wired). No WebGL, WebGPU or PlayCanvas type |
 | `@pof-std/engine-exec-cpu` | yes | the CPU reference executor: opaque triangles, flat colour, entity ids and depth in plain TypeScript; the neutral reference for the others and a way to test what is on screen without a GPU |
 | `@pof-std/engine-exec-poof` | yes | executor 2 of the trial: Poof's own renderer, with a WebGL2 backend (`src/gl`) and a WebGPU backend (`src/gpu`) behind one router |
 | `@pof-std/engine-exec-playcanvas` | yes | executor 1 of the trial: PlayCanvas Engine pinned at 2.25.0 behind the boundary. `src/pcShim.ts` is the only door to PlayCanvas internals and lists every such call in `SHIM_CALLS`; `test/shim.test.ts` reads the pinned type declarations to enforce it |
@@ -92,7 +92,10 @@ The encoders take the host's endianness as a parameter, so the big-endian refusa
 (the boundary imports no world package). Until each executor's own task, every executor draws the
 phase 1a way and says so with the feature `boundary-v1-drawing`: float positions from `positionsOf`,
 LOD 0 and the row's part, flat base colour, `createTexture` answered `failed` (`textures are not
-supported yet`), `textureTargets: ['rgba8']`. The Rust kernel stays at boundary 1 until its own task,
+supported yet`), `textureTargets: ['rgba8']`. Such an executor does not yet draw a LOD other than 0,
+cull back faces, sample or shade a texture, answer `debugRole`, or apply the viewport rule (a side of 0
+or above `maxTextureSize` may be clamped instead of refused); the conformance steps that check those
+are recorded as not run for it. The Rust kernel stays at boundary 1 until its own task,
 so a built kernel is refused at init as a stale build.
 
 **The executor contract** (`engine-render3d/src/executor.ts` states it; every executor obeys it):
@@ -137,8 +140,23 @@ so a built kernel is refused at init as a stale build.
   stale kernel build is refused with the command that rebuilds it.
 
 **The harness** runs, in every browser, graphics API and executor cell: the probe (draw and read back),
-a presentation check (what reached the canvas), and an eleven-step conformance sequence
-(`engine-trial/harness/conformance.ts`) that every executor must answer identically. The phase check
+a presentation check (what reached the canvas), and a twenty-two-step conformance sequence
+(`engine-trial/harness/conformance.ts`, scenes from `buildConformanceScene`) that every executor must
+answer identically. The first eleven are the phase 1a rules. The eleven boundary-2 steps each start from a
+fresh init (with a new canvas) and share no state: `busy` (an overlapping `applyResources` answers
+busy and the first succeeds), `refusal-order` (the first broken rule in command order wins: `failed`
+before `unknown-id` and the reverse), `lods-and-parts` (each LOD and part of a two-LOD, two-part mesh
+at its pixel, a LOD past the last draws the last, a missing part is skipped), `cull` (a back-facing
+quad leaves the background), `textured` (each quadrant of `quad16` within 6 of `shade()`),
+`roles` (each `debugRole` shows its fixture's stored bytes, 255, 0, 255 where the material lacks it),
+`replace-texture` (a texture two materials share is replaced: both change), `failed-replace` (a
+replacement one byte short is `failed`: both unchanged), `viewport-differs` (a 48 x 32 viewport on a
+64 canvas: the capture and the presented canvas have that size), `viewport-limit` (a side of 0 or
+`maxTextureSize + 1` is refused with `viewport` by `render` and `capture`), `forced-loss`
+(after `forceLoss` every loss rule holds; destroy, init and replay draw again). For an executor with
+`boundary-v1-drawing` every boundary-2 step but `busy` and `forced-loss` is recorded as not run,
+which the report prints as not run and the phase check does not count against it; while the scene's
+texels are zero-filled the four texture steps check ids but not colours, and say so. The phase check
 encodes which cells the spec requires: a browser that fails to launch is a failure, and `unsupported`
 blocks when another executor passed in the same cell or the environment shows the API. Only a full
 default run writes the committed evidence; a filtered run (`--only`, `--browsers`) writes
