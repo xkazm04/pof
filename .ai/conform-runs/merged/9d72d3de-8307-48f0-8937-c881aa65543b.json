@@ -1,0 +1,47 @@
+{
+ "schema": "conform-run/1",
+ "worker": "9d72d3de-8307-48f0-8937-c881aa65543b",
+ "subject": "agent-memory",
+ "evaluatedAt": "2026-12-19T22:10:23.585020+00:00",
+ "provider": "claude",
+ "model": "claude-opus-5-5",
+ "pairs": [
+  {
+   "context": "crash-analysis",
+   "subject": "agent-memory",
+   "bundle": "software-engineering",
+   "state": "not-applicable",
+   "evidence": "src/components/modules/evaluator/CrashAnalyzerView/AiDiagnosisCard.tsx:19 The view shows hand-written diagnoses that are moved between crashes by signature matching, and it hands the fix prompt to the clipboard. No model in this context reads a remembered store into its context, so the working/episodic/consolidated memory pipeline does not apply. A grep of these files for memory vocabulary found only crash jargon (access violation, OOM, the Blackboard glossary entry) and none of the absence terms.",
+   "techniques": [
+    {
+     "technique": "recall-injection",
+     "verdict": "not-applicable",
+     "evidence": "src/components/modules/evaluator/CrashAnalyzerView/AiDiagnosisCard.tsx:82 The prompt is copied to the clipboard for the operator. Nothing recalled is injected into an agent's context under a budget."
+    }
+   ],
+   "absenceTerms": [
+    "agentMemory",
+    "episodic",
+    "recallBudget",
+    "memory_items"
+   ]
+  }
+ ],
+ "declined": [],
+ "consults": [
+  {
+   "ts": "2026-12-19T22:10:23.585020+00:00",
+   "bundle": "software-engineering",
+   "subjects": [
+    "agent-memory"
+   ],
+   "techniques": [
+    "recall-injection"
+   ],
+   "deviations": 0,
+   "context": "crash-analysis",
+   "via": "curator-multi:claude",
+   "model": "claude-opus-5-5"
+  }
+ ]
+}
