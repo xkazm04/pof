@@ -12,7 +12,8 @@
  * Test hooks (the harness's own tests only): `envHang=<field>` makes that probe never settle,
  * `envThrow=<field>` makes it throw `test hook: <field> threw`.
  */
-import type { EnvFrameProbes } from '../src/report.ts';
+import type { TextureTarget } from '@pof-std/engine-render3d';
+import type { EnvFrameProbes, TextureTargetsProbe } from '../src/report.ts';
 import { envWorkerSource, type EnvWorkerAnswer, type EnvWorkerCommand } from './envWorker.ts';
 
 export const ENV_RESULT_KIND = 'pof.trial-env-result';
@@ -166,6 +167,39 @@ async function webgpu(): Promise<EnvFrameProbes['webgpu']> {
   return { vendor: info?.vendor ?? '', architecture: info?.architecture ?? '', features: [...adapter.features].sort() };
 }
 
+/** The order a run prefers texture targets (engine-stream's TARGET_ORDER, restated: the probe imports no runtime). */
+const TARGETS: readonly TextureTarget[] = ['bc7', 'astc4x4', 'etc2', 'rgba8'];
+const GL_EXTENSIONS: readonly [string, TextureTarget][] = [
+  ['EXT_texture_compression_bptc', 'bc7'], ['WEBGL_compressed_texture_astc', 'astc4x4'], ['WEBGL_compressed_texture_etc', 'etc2'],
+];
+const GPU_FEATURES: readonly [string, TextureTarget][] = [
+  ['texture-compression-bc', 'bc7'], ['texture-compression-astc', 'astc4x4'], ['texture-compression-etc2', 'etc2'],
+];
+const inOrder = (found: ReadonlySet<TextureTarget>): TextureTarget[] => TARGETS.filter((t) => found.has(t));
+
+/**
+ * The texture targets each API offers in this frame: WebGL2 from raw `getExtension` calls (rgba8 always, when there is
+ * a context; none without one), WebGPU from the adapter's features (rgba8 always), or 'no-adapter'.
+ */
+async function textureTargets(): Promise<TextureTargetsProbe> {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  const webgl2 = new Set<TextureTarget>();
+  if (gl !== null) {
+    try {
+      webgl2.add('rgba8');
+      for (const [ext, t] of GL_EXTENSIONS) if (gl.getExtension(ext) !== null) webgl2.add(t);
+    } finally {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  }
+  const gpu = (navigator as Partial<Navigator>).gpu;
+  const adapter = gpu === undefined ? null : await gpu.requestAdapter();
+  if (adapter === null) return { webgl2: inOrder(webgl2), webgpu: 'no-adapter' };
+  const webgpu = new Set<TextureTarget>(['rgba8']);
+  for (const [feature, t] of GPU_FEATURES) if (adapter.features.has(feature)) webgpu.add(t);
+  return { webgl2: inOrder(webgl2), webgpu: inOrder(webgpu) };
+}
+
 export async function runEnv(q: URLSearchParams): Promise<TrialEnvResult> {
   const t0 = performance.now();
   const hooks: Hooks = {};
@@ -186,6 +220,7 @@ export async function runEnv(q: URLSearchParams): Promise<TrialEnvResult> {
     offscreenWebgpuInWorker: await guarded('offscreenWebgpuInWorker', hooks, offscreenWebgpuInWorker),
     webgl2: await guarded('webgl2', hooks, webgl2),
     webgpu: await guarded('webgpu', hooks, webgpu),
+    textureTargets: await guarded('textureTargets', hooks, textureTargets),
   };
   return { kind: ENV_RESULT_KIND, probes, ms: performance.now() - t0 };
 }

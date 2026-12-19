@@ -8,8 +8,10 @@
  * destroy step (revision 2), capture, check against its samples; then the presentation check: `render` the same
  * frame and, in the same task, read the canvas back through a 2D canvas and compare the samples' colours (not
  * applicable to the cpu executor, which presents nothing); then the conformance sequence (`conformance.ts`) on a
- * fresh executor of the same kind, with a new canvas for each of its inits; post one result; destroy(). Any failed
- * check or step fails the cell; a step not run (`notRun`) does not.
+ * fresh executor of the same kind, with a new canvas for each of its inits, and the six texture fixtures' real texels
+ * decoded by the decode worker for the first of the executor's targets (`worldClient.ts`); post one result;
+ * destroy(). Any failed check or step fails the cell; a step not run (`notRun`) does not. A decode worker that does
+ * not start fails the cell with `conformance: unsupported: decode worker: <why>` (no silent in-process fallback).
  *
  * Test hooks (for the harness's own tests, never used by a real run):
  *  - `hang=1`          use an executor whose `init` never settles, whatever `executor` says (the timeout path);
@@ -19,7 +21,7 @@
  *
  * A factory that throws `NotBuiltError` (an executor whose build output is missing) also makes the cell `not-built`.
  */
-import { CONFORMANCE_SIZE, PROBE_COLOR_TOLERANCE, buildProbeScene, checkCapture, probeDestroyStep } from '@pof-std/engine-render3d';
+import { CONFORMANCE_SIZE, PROBE_COLOR_TOLERANCE, TEXTURE_TARGETS, buildProbeScene, checkCapture, probeDestroyStep } from '@pof-std/engine-render3d';
 import type {
   Executor, ExecutorId, ExecutorInfo, ExecutorStats, FrameRequest, GraphicsApi, ProbeFailure, ProbeSample,
 } from '@pof-std/engine-render3d';
@@ -27,6 +29,7 @@ import type { CellStatus, Presentation } from '../src/report.ts';
 import { runConformance, type ConformanceStep } from './conformance.ts';
 import { runEnv } from './env.ts';
 import { EXECUTORS, NotBuiltError } from './registry.ts';
+import { fixtureTextures, startDecodeWorker } from './worldClient.ts';
 
 export const RESULT_KIND = 'pof.trial-probe-result';
 
@@ -194,18 +197,28 @@ async function probe(q: URLSearchParams, t0: number): Promise<TrialFrameResult> 
     exec.destroy();
 
     step = 'conformance';
-    // A new canvas for every init of the sequence: a context lost on purpose (the forced-loss step) stays lost on its canvas.
-    const conformance = await runConformance(factory, () => ({
-      canvas: canvasOf(CONFORMANCE_SIZE, CONFORMANCE_SIZE), api: api as GraphicsApi, width: CONFORMANCE_SIZE, height: CONFORMANCE_SIZE,
-    }));
-    const broken = conformance.filter((c) => !c.ok);
-    if (broken.length > 0) problems.push(`conformance: ${broken.map((c) => `${c.name}: ${c.detail}`).join('; ')}`);
+    let conformance: ConformanceStep[] | undefined;
+    const decoder = await startDecodeWorker();
+    if (typeof decoder === 'string') problems.push(`conformance: unsupported: decode worker: ${decoder}`);
+    else {
+      try {
+        const textures = await fixtureTextures(decoder.service, TEXTURE_TARGETS.find((t) => info.textureTargets.includes(t)) ?? 'rgba8');
+        // A new canvas for every init of the sequence: a context lost on purpose (the forced-loss step) stays lost on its canvas.
+        conformance = await runConformance(factory, () => ({
+          canvas: canvasOf(CONFORMANCE_SIZE, CONFORMANCE_SIZE), api: api as GraphicsApi, width: CONFORMANCE_SIZE, height: CONFORMANCE_SIZE,
+        }), () => textures);
+      } finally {
+        decoder.close();
+      }
+      const broken = conformance.filter((c) => !c.ok);
+      if (broken.length > 0) problems.push(`conformance: ${broken.map((c) => `${c.name}: ${c.detail}`).join('; ')}`);
+    }
 
     const failures = [...first, ...second];
     if (failures.length > 0) {
       problems.unshift(`checkCapture: ${first.length} failure(s) at revision 1, ${second.length} after the destroy step`);
     }
-    const extra = { info, stats, presentation, conformance, failures };
+    const extra = { info, stats, presentation, failures, ...(conformance === undefined ? {} : { conformance }) };
     return problems.length === 0 ? done('pass', '', extra) : done('fail', problems.join('; '), extra);
   } catch (e) {
     // A registered executor whose build output is missing is not built, not a failure.

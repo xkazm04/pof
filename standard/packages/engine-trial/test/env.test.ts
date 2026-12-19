@@ -57,6 +57,13 @@ describe('environment probes (headless Chromium, SwiftShader)', () => {
       expect(r.blobWorker).toBe('yes');
       // SwiftShader serves WebGL2 to the frame.
       expect(r.webgl2).toMatchObject({ renderer: expect.stringMatching(/\S/) });
+      // The texture targets, independent of any executor: rgba8 always with a WebGL2 context, WebGPU measured or 'no-adapter'.
+      const t = r.textureTargets;
+      expect(t !== undefined && !('error' in t), JSON.stringify(t)).toBe(true);
+      if (t !== undefined && !('error' in t)) {
+        expect(t.webgl2).toContain('rgba8');
+        expect(t.webgpu === 'no-adapter' || t.webgpu.includes('rgba8')).toBe(true);
+      }
     }
     // Without cross-origin isolation the constructor is withheld: shared memory is absent, not an error.
     expect(plain.sharedArrayBuffer).toBe('no');

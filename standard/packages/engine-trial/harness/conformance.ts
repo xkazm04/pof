@@ -9,7 +9,9 @@
  * call) and applies its own batches from `buildConformanceScene`, so this file only applies and compares. For an
  * executor that reports `boundary-v1-drawing`, every boundary-2 step but `busy` and `forced-loss` is recorded as not
  * run (`notRun`), which is neither a pass nor a failure. When the scene's texels are not the fixtures'
- * (`realTexels` false), the four texture steps check everything but the colours that need texels, and say so.
+ * (`realTexels` false), or the executor reports `no-textures` (the CPU reference, which draws flat colours), the four
+ * texture steps check everything but the colours that need texels, and say so. The harness passes the fixtures' real
+ * texels, decoded by the decode worker for the executor's target (`worldClient.ts`).
  */
 import {
   CONFORMANCE_COLOR_TOLERANCE, NOT_INITIALISED, TEXTURE_TARGETS, buildConformanceScene, zeroTextures,
@@ -44,6 +46,9 @@ type StepName = (typeof CONFORMANCE_STEPS)[number];
 export const NOT_RUN_BOUNDARY_1 = 'not run: this executor still draws at boundary 1';
 /** Added to the detail of a texture step whose colours were not compared because the texels are zero-filled. */
 export const COLOURS_NOT_CHECKED = 'colours not checked: zero-filled texels';
+/** Added to the detail of a texture step whose colours were not compared because the executor draws no textures. */
+export const COLOURS_NOT_DRAWN = 'colours not checked: the executor draws no textures';
+const NO_TEXTURES_FEATURE = 'no-textures';
 const BOUNDARY_1_FEATURE = 'boundary-v1-drawing';
 /** The boundary-2 steps that run whatever the executor draws: neither needs boundary-2 drawing. */
 const RUN_AT_BOUNDARY_1: ReadonlySet<StepName> = new Set(['busy', 'forced-loss']);
@@ -158,8 +163,10 @@ export async function runConformance(
     expect(off.length === 0, `${label}${off.join('; ')}`);
     return c;
   };
+  /** Whether the colours that need texels are compared: real texels, and an executor that draws textures. */
+  const texels = (): boolean => s.realTexels && info?.features.includes(NO_TEXTURES_FEATURE) !== true;
   /** The step's detail when its colours could not be checked. */
-  const texelNote = (): string => (s.realTexels ? '' : COLOURS_NOT_CHECKED);
+  const texelNote = (): string => (!s.realTexels ? COLOURS_NOT_CHECKED : texels() ? '' : COLOURS_NOT_DRAWN);
 
   try {
     await step('not-initialised', () => throwsNotInitialised(() => ex.stats(), 'stats() before init'));
@@ -282,31 +289,31 @@ export async function runConformance(
     });
     await step('textured', async () => {
       await setUp(s.textured);
-      await look(s.textured.view, s.realTexels);
+      await look(s.textured.view, texels());
       return texelNote();
     });
     await step('roles', async () => {
       await setUp(s.roles);
-      for (const v of s.roles.views) await look(v, s.realTexels, `debugRole ${v.frame.debugRole}: `);
+      for (const v of s.roles.views) await look(v, texels(), `debugRole ${v.frame.debugRole}: `);
       return texelNote();
     });
     await step('replace-texture', async () => {
       const d = s.replaceTexture;
       await setUp(d);
-      await look(d.before, s.realTexels, 'before: ');
+      await look(d.before, texels(), 'before: ');
       const r = await ex.applyResources(d.replace);
       expect(r.ok && r.seq === 2, `the replacement answered ${json(r)}`);
-      await look(d.after, s.realTexels, 'after: ');
+      await look(d.after, texels(), 'after: ');
       return texelNote();
     });
     await step('failed-replace', async () => {
       const d = s.failedReplace;
       await setUp(d);
-      const before = await look(d.before, s.realTexels, 'before: ');
+      const before = await look(d.before, texels(), 'before: ');
       const r = await ex.applyResources(d.replace);
       expect(!r.ok && r.reason === 'failed', `a level one byte short answered ${json(r)}, not failed`);
       expect(ex.stats().appliedResourceSeq === 1, `the refused replacement moved the seq to ${ex.stats().appliedResourceSeq}`);
-      const after = await look(d.after, s.realTexels, 'after: ');
+      const after = await look(d.after, texels(), 'after: ');
       // Unchanged against the capture before, which holds whatever the texels are.
       const moved = d.after.samples.filter((p) => {
         const i = (p.y * after.width + p.x) * 4;

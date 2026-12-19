@@ -2,7 +2,7 @@
  * The probe report (`pof.trial-probe/1`) and its two readings: the phase verdict and a Markdown table.
  * Pure: no Node, no browser.
  */
-import type { ExecutorId, ExecutorInfo, ExecutorStats, GraphicsApi, ProbeFailure, ResourceBytes } from '@pof-std/engine-render3d';
+import type { ExecutorId, ExecutorInfo, ExecutorStats, GraphicsApi, ProbeFailure, ResourceBytes, TextureTarget } from '@pof-std/engine-render3d';
 import type { ConformanceStep } from '../harness/conformance.ts';
 
 export type { ConformanceStep };
@@ -50,6 +50,14 @@ export type Availability = 'yes' | 'no' | { no: NoReason } | { error: string };
 export type EnvIsolation = 'none' | 'document-isolation-policy';
 
 /**
+ * The texture targets each graphics API offers the frame, independent of any executor: WebGL2 from raw `getExtension`
+ * calls (`EXT_texture_compression_bptc` bc7, `WEBGL_compressed_texture_astc` astc4x4, `WEBGL_compressed_texture_etc`
+ * etc2, rgba8 always; empty without a WebGL2 context), WebGPU from the adapter's features (`texture-compression-bc`,
+ * `-astc`, `-etc2`, rgba8 always) or 'no-adapter'. In the order a run prefers them.
+ */
+export interface TextureTargetsProbe { webgl2: TextureTarget[]; webgpu: TextureTarget[] | 'no-adapter' }
+
+/**
  * The environment of the sandboxed game frame in one browser and isolation variant. Every probe catches its own
  * error, so webgl2 and webgpu also carry `{ error }` (a throw or a timeout) beside their value and 'no'.
  */
@@ -71,6 +79,8 @@ export interface EnvProbe {
   offscreenWebgpuInWorker: 'yes' | { no: NoReason } | { error: string };
   webgl2: { renderer: string; parallelShaderCompile: boolean } | 'no' | { error: string };
   webgpu: { vendor: string; architecture: string; features: string[] } | { no: 'api-absent' | 'no-adapter' } | { error: string };
+  /** Absent in reports made before the probe existed (phase 1a). */
+  textureTargets?: TextureTargetsProbe | { error: string };
 }
 
 /** What the frame measures; the Node side adds the browser, its version and the isolation variant. */
@@ -214,12 +224,27 @@ const ENV_ERROR_CHARS = 60;
 const isError = (v: unknown): v is { error: string } =>
   typeof v === 'object' && v !== null && typeof (v as { error?: unknown }).error === 'string';
 
-function envText(v: EnvFrameProbes[keyof EnvFrameProbes]): string {
+function envText(v: EnvFrameProbes[(typeof ENV_FIELDS)[number]]): string {
   if (isError(v)) return `error: ${v.error.slice(0, ENV_ERROR_CHARS)}`;
   if (typeof v === 'string' || typeof v === 'boolean') return String(v);
   if ('no' in v) return `no (${v.no})`;
   if ('renderer' in v) return `${v.renderer}; parallel compile: ${v.parallelShaderCompile ? 'yes' : 'no'}`;
   return `${v.vendor || '?'} / ${v.architecture || '?'}; features: ${v.features.join(', ') || 'none'}`;
+}
+
+/** One row per probe record that measured texture targets: what WebGL2 and WebGPU offer, independent of any executor. */
+function targetsTable(env: readonly EnvProbe[]): string[] {
+  const rows = env.filter((e) => e.textureTargets !== undefined);
+  if (rows.length === 0) return [];
+  const list = (v: TextureTarget[] | 'no-adapter'): string => (v === 'no-adapter' ? 'no adapter' : v.join(', ') || 'none');
+  const out = ['', '## Texture targets', '', '| browser | isolation | webgl2 | webgpu |', '| --- | --- | --- | --- |'];
+  for (const e of rows) {
+    const t = e.textureTargets!;
+    out.push(isError(t)
+      ? `| ${e.browser} | ${e.isolation} | error: ${esc(t.error.slice(0, ENV_ERROR_CHARS))} | - |`
+      : `| ${e.browser} | ${e.isolation} | ${list(t.webgl2)} | ${list(t.webgpu)} |`);
+  }
+  return out;
 }
 
 /** One row per browser and isolation, a column per field; `{ error }` as its message cut to 60 characters. */
@@ -380,6 +405,6 @@ export function toMarkdown(r: ProbeReport, o: { partial?: boolean } = {}): strin
     for (const why of verdict.reasons) out.push(`- ${esc(why)}`);
     for (const m of verdict.missing) out.push(`- ${m.browser} / ${m.api} / ${m.executor}: required, missing from the report`);
   }
-  if (r.env.length > 0) out.push('', ...envTable(r.env));
+  if (r.env.length > 0) out.push('', ...envTable(r.env), ...targetsTable(r.env));
   return `${out.join('\n')}\n`;
 }

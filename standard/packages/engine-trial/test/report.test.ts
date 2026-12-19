@@ -234,6 +234,29 @@ describe('toMarkdown: the environment table', () => {
     expect(phaseCheck(r).blocking).toEqual([]);
   });
 
+  it('prints the texture targets of the records that measured them, after the environment table', () => {
+    const r: ProbeReport = {
+      ...report([cell({})]),
+      env: [
+        env({}),
+        env({ textureTargets: { webgl2: ['bc7', 'rgba8'], webgpu: ['bc7', 'rgba8'] } }),
+        env({ browser: 'firefox', textureTargets: { webgl2: ['etc2', 'rgba8'], webgpu: 'no-adapter' } }),
+        env({ browser: 'firefox', isolation: 'document-isolation-policy', textureTargets: { error: 'timeout' } }),
+      ],
+    };
+    const lines = toMarkdown(r).split('\n');
+    const at = lines.indexOf('## Texture targets');
+    expect(at).toBeGreaterThan(lines.indexOf('## Environment'));
+    expect(lines.slice(at + 2, at + 7)).toEqual([
+      '| browser | isolation | webgl2 | webgpu |',
+      '| --- | --- | --- | --- |',
+      '| chrome-gpu | none | bc7, rgba8 | bc7, rgba8 |',
+      '| firefox | none | etc2, rgba8 | no adapter |',
+      '| firefox | document-isolation-policy | error: timeout | - |',
+    ]);
+    expect(toMarkdown({ ...r, env: [env({})] })).not.toContain('## Texture targets');
+  });
+
   it('prints no environment section when there are no records', () => {
     expect(toMarkdown(report([cell({})]))).not.toContain('## Environment');
   });
