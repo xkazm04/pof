@@ -5,7 +5,8 @@
  *
  * - The path is relative to `<explore root>`: `<explorationId>/<roundId>/<file>`. `..`, an absolute path and a file
  *   whose real path (links followed) leaves the area are 400; a missing file is 404.
- * - Only the types below, at most 128 MB. Every answer carries `X-Content-Type-Options: nosniff`.
+ * - Only the types below, at most 128 MB. Every answer carries `X-Content-Type-Options: nosniff` and
+ *   `Access-Control-Allow-Origin: *` (a sandboxed spike's module scripts and textures are CORS loads from "null").
  * - Active content (html, js, svg) carries `Content-Security-Policy: sandbox allow-scripts`: opened directly or framed,
  *   it runs in an opaque origin and cannot reach the app (cookies, storage, same-origin APIs). The page frames spikes
  *   in `sandbox="allow-scripts"` iframes, the same rule as the engine host.
@@ -41,6 +42,10 @@ export async function serveStudioFile(gameId: string, rel: string | null): Promi
     'Content-Length': String(stat.size),
     'Cache-Control': 'private, max-age=60',
     'X-Content-Type-Options': 'nosniff',
+    // A spike runs in an opaque origin ("null"), and module scripts, fetch() and WebGL textures are CORS requests:
+    // without this a built game (Vite output: type="module" chunks) cannot load its own files. No credentials are
+    // ever honoured, so this grants a framed spike read access to its own round's files and nothing of the app's.
+    'Access-Control-Allow-Origin': '*',
   };
   if (ACTIVE.has(ext)) headers['Content-Security-Policy'] = SPIKE_CSP;
   const body = Readable.toWeb(fs.createReadStream(where.data)) as ReadableStream<Uint8Array>;
