@@ -1,6 +1,9 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createGateLog } from './gates.ts';
 import { readGlb } from './glb.ts';
+import { reportMarkdown } from './verify/report.ts';
+import { verifyWorld } from './verify/verify.ts';
 
 export interface CliOut {
   log(s: string): void;
@@ -11,6 +14,9 @@ const USAGE = `poof-cook: the asset compiler of the 3D trial
 
 usage:
   cook inspect <file.glb>   print each mesh's vertex and triangle counts and every gate finding (exit 1 when refused)
+  cook verify --world <dir> [--transcode-sample N] [--views] [--views-dir <dir>]
+                            verify a cooked world from its files alone: print the report, write <dir>/verify-report.json
+                            (default sample 32 textures; views go to <dir>/views) (exit 1 when any problem)
   cook help                 print this text
 
 exit codes: 0 ok, 1 refused or failed, 2 bad arguments`;
@@ -34,6 +40,45 @@ async function inspect(path: string, out: CliOut): Promise<number> {
   return log.refused() ? 1 : 0;
 }
 
+async function verify(args: string[], out: CliOut): Promise<number> {
+  let root: string | undefined;
+  let transcodeSample = 32;
+  let views = false;
+  let viewsDir: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    const value = (): string | undefined => (i + 1 < args.length ? args[++i] : undefined);
+    if (a === '--world') root = value();
+    else if (a === '--views') views = true;
+    else if (a === '--views-dir') {
+      viewsDir = value();
+      if (viewsDir === undefined) {
+        out.error('--views-dir takes a directory');
+        return 2;
+      }
+    } else if (a === '--transcode-sample') {
+      const v = value();
+      transcodeSample = v !== undefined && /^\d+$/.test(v) ? Number(v) : NaN;
+      if (!Number.isSafeInteger(transcodeSample)) {
+        out.error(`--transcode-sample takes a non-negative integer, got ${v ?? 'nothing'}`);
+        return 2;
+      }
+    } else {
+      out.error(`verify: unknown argument ${a}`);
+      return 2;
+    }
+  }
+  if (root === undefined) {
+    out.error('verify needs --world <dir>');
+    return 2;
+  }
+  const report = await verifyWorld({ root, transcodeSample, views, viewsDir });
+  out.log(reportMarkdown(report));
+  await mkdir(root, { recursive: true });
+  await writeFile(join(root, 'verify-report.json'), `${JSON.stringify(report, null, 2)}\n`);
+  return report.ok ? 0 : 1;
+}
+
 /** Runs a command; returns the exit code and never exits the process. */
 export async function runCli(argv: string[], out: CliOut): Promise<number> {
   const [command, ...rest] = argv;
@@ -48,6 +93,8 @@ export async function runCli(argv: string[], out: CliOut): Promise<number> {
         return 2;
       }
       return inspect(rest[0], out);
+    case 'verify':
+      return verify(rest, out);
     default:
       out.error(command === undefined ? USAGE : `unknown command: ${command}\n\n${USAGE}`);
       return 2;

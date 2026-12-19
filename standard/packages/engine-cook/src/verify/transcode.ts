@@ -8,7 +8,8 @@ import { dirname } from 'node:path';
 import { runInThisContext } from 'node:vm';
 
 export type TranscodeTarget = 'rgba32' | 'bc7';
-export type TranscodeResult = { ok: true; width: number; height: number; data: Uint8Array } | { ok: false; detail: string };
+/** `ms`: wall time of startTranscoding plus transcodeImage (the container parse is not counted). */
+export type TranscodeResult = { ok: true; width: number; height: number; data: Uint8Array; ms: number } | { ok: false; detail: string };
 
 export interface Transcoder {
   /** Transcodes one level (0 is the largest) of layer 0, face 0. Never throws. */
@@ -60,16 +61,22 @@ export async function loadTranscoder(): Promise<Transcoder> {
   const basis = await loading;
   return {
     transcode(ktx2, level, target) {
-      const file = new basis.KTX2File(ktx2);
+      let file: Ktx2FileHandle;
+      try {
+        file = new basis.KTX2File(ktx2);
+      } catch (e) {
+        return { ok: false, detail: `the Basis transcoder refused the bytes: ${e instanceof Error ? e.message : String(e)}` };
+      }
       try {
         if (!file.isValid()) return { ok: false, detail: 'not a valid KTX2 file for the Basis transcoder' };
         const levels = file.getLevels();
         if (!Number.isInteger(level) || level < 0 || level >= levels) return { ok: false, detail: `level ${level} is outside the ${levels} levels` };
+        const start = performance.now();
         if (!file.startTranscoding()) return { ok: false, detail: 'startTranscoding failed' };
         const info = file.getImageLevelInfo(level, 0, 0);
         const data = new Uint8Array(file.getImageTranscodedSizeInBytes(level, 0, 0, FORMAT[target]));
         if (!file.transcodeImage(data, level, 0, 0, FORMAT[target], 0, -1, -1)) return { ok: false, detail: `transcodeImage failed at level ${level} to ${target}` };
-        return { ok: true, width: info.origWidth, height: info.origHeight, data };
+        return { ok: true, width: info.origWidth, height: info.origHeight, data, ms: performance.now() - start };
       } finally {
         file.close();
         file.delete();

@@ -1,0 +1,179 @@
+/**
+ * Turns catalog layers into raster batches from decoded cooked blobs only: terrains from PHF1 heightfields in
+ * the one `heightfieldTriangles` order, placements from PMS1 meshes at their LOD with their transform, base
+ * colour and world-space normal textures transcoded from KTX2 at a level near 256 texels.
+ */
+import type { Catalog, CatalogShard, LayerEntry, MaterialEntry, ResourceDescriptor, TextureResource, World } from '@pof-std/contracts';
+import { decodePhf1, decodePms1Lod, heightAt, heightfieldTriangles, PMS1_FLAGS, type DecodedMesh, type Heightfield } from '@pof-std/engine-world';
+import { looseResolver } from '../store.ts';
+import type { Batch, Camera, Raster, Sampler, Shader } from './raster.ts';
+import type { Transcoder } from './transcode.ts';
+
+export interface WorldData {
+  root: string;
+  world: World;
+  catalog: Catalog;
+  shards: CatalogShard[];
+}
+
+/** Decoded blobs, each fetched (hash-checked) and decoded once; a blob that fails is skipped (`undefined`). */
+export interface Assets {
+  heightfield(sha: string): Promise<Heightfield | undefined>;
+  mesh(sha: string, lod: number): Promise<DecodedMesh | undefined>;
+  texture(d: TextureResource): Promise<Omit<Sampler, 'repeat'> | undefined>;
+}
+
+const TEXTURE_TARGET = 256;
+
+export function openAssets(root: string, transcoder: Transcoder): Assets {
+  const resolver = looseResolver(root);
+  const memo = new Map<string, Promise<unknown>>();
+  const once = <T>(key: string, make: () => Promise<T | undefined>): Promise<T | undefined> => {
+    let p = memo.get(key) as Promise<T | undefined> | undefined;
+    if (!p) {
+      p = make().catch(() => undefined);
+      memo.set(key, p);
+    }
+    return p;
+  };
+  return {
+    heightfield: (sha) => once(`h${sha}`, async () => {
+      const r = decodePhf1(await resolver.get(sha));
+      return r.ok ? r.value : undefined;
+    }),
+    mesh: (sha, lod) => once(`m${sha}:${lod}`, async () => {
+      const r = await decodePms1Lod(await resolver.get(sha), lod);
+      return r.ok ? r.value : undefined;
+    }),
+    texture: (d) => once(`t${d.sha256}`, async () => {
+      const level = Math.min(d.levels.length - 1, Math.max(0, Math.floor(Math.log2(Math.max(d.width, d.height) / TEXTURE_TARGET))));
+      const r = transcoder.transcode(await resolver.get(d.sha256), level, 'rgba32');
+      return r.ok ? { width: r.width, height: r.height, rgba: r.data } : undefined;
+    }),
+  };
+}
+
+/** Where a layer's terrain lies: its minimum corner and extent in metres. */
+export interface TerrainFrame {
+  minX: number;
+  minZ: number;
+  sizeX: number;
+  sizeZ: number;
+}
+
+export interface LayerFilter {
+  /** Keep a terrain triangle whose centroid is at (x, z). */
+  terrain?(x: number, z: number): boolean;
+  /** Keep a placement at this translation. */
+  placement?(t: [number, number, number]): boolean;
+}
+
+async function shaderOf(assets: Assets, m: MaterialEntry | undefined, table: readonly ResourceDescriptor[]): Promise<Shader> {
+  const texture = async (i: number | undefined): Promise<Sampler | undefined> => {
+    const d = i === undefined ? undefined : table[i];
+    if (!d || d.kind !== 'texture') return undefined;
+    const t = await assets.texture(d);
+    return t && { ...t, repeat: m?.wrap !== 'clamp' };
+  };
+  if (!m) return { tint: false, mask: false };
+  return {
+    base: await texture(m.baseColor),
+    worldNormal: m.normalSpace === 'world' ? await texture(m.normal) : undefined,
+    tint: m.vertexColor === 'tint',
+    mask: m.alpha === 'mask',
+  };
+}
+
+const transformUv = (u: number, v: number, m: MaterialEntry | undefined, out: Float32Array, i: number) => {
+  out[i * 2] = u * (m?.uvScale[0] ?? 1) + (m?.uvOffset[0] ?? 0);
+  out[i * 2 + 1] = v * (m?.uvScale[1] ?? 1) + (m?.uvOffset[1] ?? 0);
+};
+
+async function drawTerrain(raster: Raster, camera: Camera, assets: Assets, layer: LayerEntry, table: readonly ResourceDescriptor[], materials: readonly MaterialEntry[], frame: TerrainFrame, filter?: LayerFilter): Promise<void> {
+  const t = layer.terrain!;
+  const d = table[t.heightfield];
+  const h = d && (await assets.heightfield(d.sha256));
+  if (!h) return;
+  let tris: Uint32Array;
+  try {
+    tris = heightfieldTriangles(h.samples, t.stride);
+  } catch {
+    return;
+  }
+  const m = materials[t.material];
+  const n = h.samples;
+  const positions = new Float32Array(n * n * 3);
+  const uvs = new Float32Array(n * n * 2);
+  for (let iz = 0; iz < n; iz++) {
+    for (let ix = 0; ix < n; ix++) {
+      const i = iz * n + ix;
+      const x = frame.minX + ix * h.spacing;
+      const z = frame.minZ + iz * h.spacing;
+      positions.set([x, heightAt(h, ix, iz), z], i * 3);
+      transformUv((x - frame.minX) / frame.sizeX, (z - frame.minZ) / frame.sizeZ, m, uvs, i);
+    }
+  }
+  if (filter?.terrain) {
+    const keep: number[] = [];
+    for (let k = 0; k < tris.length; k += 3) {
+      const [a, b, c] = [tris[k], tris[k + 1], tris[k + 2]];
+      const cx = (positions[a * 3] + positions[b * 3] + positions[c * 3]) / 3;
+      const cz = (positions[a * 3 + 2] + positions[b * 3 + 2] + positions[c * 3 + 2]) / 3;
+      if (filter.terrain(cx, cz)) keep.push(a, b, c);
+    }
+    tris = Uint32Array.from(keep);
+  }
+  raster.draw(camera, { positions, uvs, indices: tris, first: 0, count: tris.length }, await shaderOf(assets, m, table));
+}
+
+/** v' = v + 2w (q x v) + 2 q x (q x v), for a unit quaternion (x, y, z, w). */
+function rotate(q: readonly number[], x: number, y: number, z: number): [number, number, number] {
+  const [qx, qy, qz, qw] = q;
+  const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x);
+  return [x + qw * tx + (qy * tz - qz * ty), y + qw * ty + (qz * tx - qx * tz), z + qw * tz + (qx * ty - qy * tx)];
+}
+
+async function drawPlacement(raster: Raster, camera: Camera, assets: Assets, p: LayerEntry['placements'][number], table: readonly ResourceDescriptor[], materials: readonly MaterialEntry[]): Promise<void> {
+  const d = table[p.mesh];
+  const mesh = d && (await assets.mesh(d.sha256, p.lod));
+  if (!mesh) return;
+  const h = mesh.header;
+  const dv = new DataView(mesh.vertices.buffer, mesh.vertices.byteOffset, mesh.vertices.byteLength);
+  let o = 8;
+  const at = (flag: number) => (h.flags & flag ? (o += 4) - 4 : -1);
+  const [normalAt, , uvAt, colorAt] = [at(PMS1_FLAGS.normal), at(PMS1_FLAGS.tangent), at(PMS1_FLAGS.uv0), at(PMS1_FLAGS.color0)];
+  const n = h.vertexCount;
+  const positions = new Float32Array(n * 3);
+  const normals = normalAt >= 0 ? new Float32Array(n * 3) : undefined;
+  const baseUv = new Float32Array(n * 2);
+  const colors = colorAt >= 0 ? new Uint8Array(n * 4) : undefined;
+  for (let v = 0; v < n; v++) {
+    const b = v * h.vertexStride;
+    const local = [0, 1, 2].map((a) => (h.positionOffset[a] + (dv.getUint16(b + a * 2, true) / 65535) * h.positionScale[a]) * p.s);
+    const w = rotate(p.r, local[0], local[1], local[2]);
+    positions.set([w[0] + p.t[0], w[1] + p.t[1], w[2] + p.t[2]], v * 3);
+    if (normals) normals.set(rotate(p.r, dv.getInt8(b + normalAt) / 127, dv.getInt8(b + normalAt + 1) / 127, dv.getInt8(b + normalAt + 2) / 127), v * 3);
+    if (uvAt >= 0) {
+      baseUv[v * 2] = h.uvOffset[0] + (dv.getUint16(b + uvAt, true) / 65535) * h.uvScale[0];
+      baseUv[v * 2 + 1] = h.uvOffset[1] + (dv.getUint16(b + uvAt + 2, true) / 65535) * h.uvScale[1];
+    }
+    if (colors) colors.set(mesh.vertices.subarray(b + colorAt, b + colorAt + 4), v * 4);
+  }
+  const ranges = h.lods[p.lod]?.ranges ?? [];
+  for (const [slot, range] of ranges.entries()) {
+    const m = materials[p.materials[slot]];
+    const uvs = new Float32Array(n * 2);
+    for (let v = 0; v < n; v++) transformUv(baseUv[v * 2], baseUv[v * 2 + 1], m, uvs, v);
+    const batch: Batch = { positions, normals, uvs, colors, indices: mesh.indices[0], first: range.first, count: range.count };
+    raster.draw(camera, batch, await shaderOf(assets, m, table));
+  }
+}
+
+/** Draws a layer's terrain (framed by `frame`) and its placements. */
+export async function drawLayer(raster: Raster, camera: Camera, assets: Assets, layer: LayerEntry, table: readonly ResourceDescriptor[], materials: readonly MaterialEntry[], frame: TerrainFrame, filter?: LayerFilter): Promise<void> {
+  if (layer.terrain) await drawTerrain(raster, camera, assets, layer, table, materials, frame, filter);
+  for (const p of layer.placements) {
+    if (filter?.placement && !filter.placement(p.t)) continue;
+    await drawPlacement(raster, camera, assets, p, table, materials);
+  }
+}

@@ -5,3 +5,4 @@ export * from './blob.ts';
 export * from './ktx2.ts';
 export * from './phf1.ts';
 export * from './pms1.ts';
+export * from './demand.ts';
