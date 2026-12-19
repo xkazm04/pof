@@ -55,7 +55,7 @@ export function buildTerrainMesh(h: Heightfield, o: { stride: number; skirtMetre
   });
 
   // Surface indices, reordered into parts: the strided vertex ids are those of heightfieldTriangles, remapped.
-  const surfaceIndices = (n === 0 ? [] : full).length;
+  const surfaceIndices = full.length;
   const remap = (id: number): number => (Math.floor(id / h.samples) / o.stride) * side + (id % h.samples) / o.stride;
   const skirtCount = ring.length * 6;
   const indexTotal = surfaceIndices + skirtCount;
