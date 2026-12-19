@@ -6,7 +6,9 @@
  * heightfields sampled on the global lattice; the tiling ground sets from the showcase kits and the
  * terrain bake (base colour, world normal, occlusion/roughness, sun visibility), direct or on a pool
  * of worker threads; the kit adapters that turn the showcase games' buildings, rocks, bridge pieces and
- * furniture, with their in-game material logic, into plain renderer-neutral assets.
+ * furniture, with their in-game material logic, into plain renderer-neutral assets; and the planners:
+ * the layout of the town, the rocks and the bridge site, one walkable interior, and the routes,
+ * teleports and spawn.
  */
 export { MAX_MAP_SIDE, lightGutterFor, lightTexelsFor, parseRecipe, type Recipe } from './recipe.ts';
 export { rng } from './rng.ts';
@@ -19,3 +21,7 @@ export type { KitAsset, KitKind, KitMaterial } from './kits/kitTypes.ts';
 export { loadStrategyTown } from './kits/strategyTown.ts';
 export { loadVale } from './kits/vale.ts';
 export { loadFallout } from './kits/fallout.ts';
+export { planLayout, type Box, type Layout, type Site } from './layout.ts';
+export { buildInterior, type Interior } from './interior.ts';
+export { planRoutes } from './routes.ts';
+export { RURAL_COVERAGE, routeCoverage } from './sweep.ts';
