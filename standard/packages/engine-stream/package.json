@@ -1,0 +1,19 @@
+{
+  "name": "@pof-std/engine-stream",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The runtime that draws a cooked Poof world through an executor: the decode path, the hand-off of chunks from the host page, the memory ledger and residency, the binder and the frame planner. No node:* import.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0",
+    "@pof-std/engine-render3d": "0.1.0",
+    "@pof-std/engine-world": "0.1.0"
+  }
+}

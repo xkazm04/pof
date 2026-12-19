@@ -1,0 +1,282 @@
+{
+  "base": {
+    "descriptor": {
+      "kind": "texture",
+      "codec": "ktx2-uastc",
+      "codecVersion": 1,
+      "width": 8,
+      "height": 8,
+      "supercompression": "zstd",
+      "channels": "rgb",
+      "transfer": "srgb",
+      "role": "baseColor",
+      "gutter": 0,
+      "levels": [
+        {
+          "offset": 407,
+          "bytes": 25,
+          "sha256": "e6069c82dff792e9214cda2ab1a5b4d94d90d70e4248a301ee8e93850652dfe4"
+        },
+        {
+          "offset": 382,
+          "bytes": 25,
+          "sha256": "9eeedbd610895087feba786b20678540f330a204ec6bdf71fdf055959326a919"
+        },
+        {
+          "offset": 357,
+          "bytes": 25,
+          "sha256": "9eeedbd610895087feba786b20678540f330a204ec6bdf71fdf055959326a919"
+        },
+        {
+          "offset": 332,
+          "bytes": 25,
+          "sha256": "9eeedbd610895087feba786b20678540f330a204ec6bdf71fdf055959326a919"
+        }
+      ],
+      "sha256": "e6acec231c2f06b68efcda625ae851db87eff0c644cd6fdfcc1b519a605da4b4",
+      "bytes": 432
+    },
+    "rgb": [
+      200,
+      60,
+      40
+    ]
+  },
+  "normal": {
+    "descriptor": {
+      "kind": "texture",
+      "codec": "ktx2-uastc",
+      "codecVersion": 1,
+      "width": 8,
+      "height": 8,
+      "supercompression": "zstd",
+      "channels": "rgb",
+      "transfer": "linear",
+      "role": "normal",
+      "gutter": 0,
+      "levels": [
+        {
+          "offset": 407,
+          "bytes": 26,
+          "sha256": "226f3892c98fb779ac55d36bde5063ae191ffbb921bc4316dbdf2b60e22919d9"
+        },
+        {
+          "offset": 382,
+          "bytes": 25,
+          "sha256": "e2aab4144a3d76991ab0dc71b28b69efc824cac9e76bec2b87fb1b4a9fcb56a8"
+        },
+        {
+          "offset": 357,
+          "bytes": 25,
+          "sha256": "e2aab4144a3d76991ab0dc71b28b69efc824cac9e76bec2b87fb1b4a9fcb56a8"
+        },
+        {
+          "offset": 332,
+          "bytes": 25,
+          "sha256": "e2aab4144a3d76991ab0dc71b28b69efc824cac9e76bec2b87fb1b4a9fcb56a8"
+        }
+      ],
+      "sha256": "cd04c7d1c08ae7d07efce1d946503e96d48c68f31cf3950e6d561ab7ae5f4e3f",
+      "bytes": 433
+    },
+    "rgb": [
+      128,
+      128,
+      255
+    ]
+  },
+  "orm": {
+    "descriptor": {
+      "kind": "texture",
+      "codec": "ktx2-uastc",
+      "codecVersion": 1,
+      "width": 8,
+      "height": 8,
+      "supercompression": "zstd",
+      "channels": "rgb",
+      "transfer": "linear",
+      "role": "orm",
+      "gutter": 0,
+      "levels": [
+        {
+          "offset": 407,
+          "bytes": 25,
+          "sha256": "a97544ea65a88d1f61507ad4531d13d8731d2a85b825796faf957f11c4964c73"
+        },
+        {
+          "offset": 382,
+          "bytes": 25,
+          "sha256": "2ac01b2be18a65030a4308cb330565229b068f27cc86e0c5bace26b69b406d57"
+        },
+        {
+          "offset": 357,
+          "bytes": 25,
+          "sha256": "2ac01b2be18a65030a4308cb330565229b068f27cc86e0c5bace26b69b406d57"
+        },
+        {
+          "offset": 332,
+          "bytes": 25,
+          "sha256": "2ac01b2be18a65030a4308cb330565229b068f27cc86e0c5bace26b69b406d57"
+        }
+      ],
+      "sha256": "439a82c443fd271c9bc7a8a07c6cd1fe73bf2f23c9ccfb18fb6d4556ac4a4ace",
+      "bytes": 432
+    },
+    "rgb": [
+      240,
+      120,
+      20
+    ]
+  },
+  "emissive": {
+    "descriptor": {
+      "kind": "texture",
+      "codec": "ktx2-uastc",
+      "codecVersion": 1,
+      "width": 8,
+      "height": 8,
+      "supercompression": "zstd",
+      "channels": "rgb",
+      "transfer": "srgb",
+      "role": "emissive",
+      "gutter": 0,
+      "levels": [
+        {
+          "offset": 407,
+          "bytes": 26,
+          "sha256": "b4a1dcca57ccf41333f8f715253d9dea829d44a405aef7b529ab5c7cd5231ffe"
+        },
+        {
+          "offset": 382,
+          "bytes": 25,
+          "sha256": "12ee7675d4452261cd4300337329c5ef82b90fb6f44b04afabe990ef0219d406"
+        },
+        {
+          "offset": 357,
+          "bytes": 25,
+          "sha256": "12ee7675d4452261cd4300337329c5ef82b90fb6f44b04afabe990ef0219d406"
+        },
+        {
+          "offset": 332,
+          "bytes": 25,
+          "sha256": "12ee7675d4452261cd4300337329c5ef82b90fb6f44b04afabe990ef0219d406"
+        }
+      ],
+      "sha256": "ee3446024a5d4f0365ee257f14d2db85e0f833bc671890b57b39f2604c73172e",
+      "bytes": 433
+    },
+    "rgb": [
+      30,
+      200,
+      220
+    ]
+  },
+  "light": {
+    "descriptor": {
+      "kind": "texture",
+      "codec": "ktx2-uastc",
+      "codecVersion": 1,
+      "width": 8,
+      "height": 8,
+      "supercompression": "zstd",
+      "channels": "rgb",
+      "transfer": "linear",
+      "role": "light",
+      "gutter": 0,
+      "levels": [
+        {
+          "offset": 407,
+          "bytes": 26,
+          "sha256": "8118c2ba517b8500e6bc8a6fffb1cf3130fee9d156ca92a69379fcf29d9d7bc8"
+        },
+        {
+          "offset": 382,
+          "bytes": 25,
+          "sha256": "423c45ceed810f1d136d0f4b4c276056996020ac02517d81a78fb01115aa121a"
+        },
+        {
+          "offset": 357,
+          "bytes": 25,
+          "sha256": "423c45ceed810f1d136d0f4b4c276056996020ac02517d81a78fb01115aa121a"
+        },
+        {
+          "offset": 332,
+          "bytes": 25,
+          "sha256": "423c45ceed810f1d136d0f4b4c276056996020ac02517d81a78fb01115aa121a"
+        }
+      ],
+      "sha256": "8459e0e831e1d421ca5a74df35e53a6aaaf1b34b0ce07069d8464b00d682b54b",
+      "bytes": 433
+    },
+    "rgb": [
+      180,
+      180,
+      180
+    ]
+  },
+  "quad16": {
+    "descriptor": {
+      "kind": "texture",
+      "codec": "ktx2-uastc",
+      "codecVersion": 1,
+      "width": 16,
+      "height": 16,
+      "supercompression": "zstd",
+      "channels": "rgb",
+      "transfer": "srgb",
+      "role": "baseColor",
+      "gutter": 0,
+      "levels": [
+        {
+          "offset": 504,
+          "bytes": 69,
+          "sha256": "48afaad09779d6dc2146ace802d9d17ffb6d0b8563f0851f856edd91a42a88ee"
+        },
+        {
+          "offset": 431,
+          "bytes": 73,
+          "sha256": "513f22b7d4ab2bb930cd532d102e008584f221e96912c8f52d6997693a26c674"
+        },
+        {
+          "offset": 406,
+          "bytes": 25,
+          "sha256": "c6f11f3620fa78813133933b49fa7a5b1d7e1cf6b688fdce6747b46294251627"
+        },
+        {
+          "offset": 381,
+          "bytes": 25,
+          "sha256": "210d07641a2852a321c8e70f69f1f088a2037bca4898e62887763528252e59ec"
+        },
+        {
+          "offset": 356,
+          "bytes": 25,
+          "sha256": "b985d7127b66e3d60a6e2859068e1df194ff34416f7b991e7446621293e9c390"
+        }
+      ],
+      "sha256": "940df661ea5d30c3f6ae6bd362d7efdfbe51462e6d9b34996420b8798f1fc3e9",
+      "bytes": 573
+    },
+    "rgb": {
+      "tl": [
+        220,
+        40,
+        40
+      ],
+      "tr": [
+        40,
+        200,
+        60
+      ],
+      "bl": [
+        40,
+        80,
+        220
+      ],
+      "br": [
+        230,
+        230,
+        60
+      ]
+    }
+  }
+}
