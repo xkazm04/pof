@@ -1,0 +1,1 @@
+Time now {now}; {left} minutes left (finish turn at {finishAt}). Keep improving the starter, do not summarise. Run `node tools/check.mjs game` and take fresh shots of the first 10 seconds, the middle and the ending. Open them, write the three weakest moments into game/NOTES.md as a strict art director and a first-time player would, fix them, shoot again, commit in game/.
