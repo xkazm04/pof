@@ -95,6 +95,15 @@ async function loadKits(kitsRoot: string, log: ReturnType<typeof createGateLog>)
   return [...(await loadStrategyTown(kitsRoot, log)), ...(await loadVale(kitsRoot, log)), ...(await loadFallout(kitsRoot, log))];
 }
 
+/**
+ * True when `e` is the rejection of a refusal already in the log: its message ends with that finding's detail.
+ * A finding with an empty detail matches nothing (every message ends with the empty string).
+ */
+export function refusalReported(e: unknown, findings: readonly GateFinding[]): boolean {
+  const message = e instanceof Error ? e.message : String(e);
+  return findings.some((f) => f.state === 'refuse' && f.detail !== '' && message.endsWith(f.detail));
+}
+
 export async function generateWorld(o: GenerateOptions): Promise<GenerateResult> {
   const started = performance.now();
   const log = createGateLog();
@@ -230,8 +239,7 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
   } catch (e) {
     // A refusal the texture cooker logged surfaces as a rejection carrying its detail: report the findings.
     // Anything else is a defect, even after an unrelated refusal: it propagates.
-    const message = e instanceof Error ? e.message : String(e);
-    if (log.all().some((f) => f.state === 'refuse' && message.endsWith(f.detail))) return result();
+    if (refusalReported(e, log.all())) return result();
     throw e;
   } finally {
     await terrain.close();

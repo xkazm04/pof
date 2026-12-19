@@ -33,6 +33,15 @@ export interface Recipe {
 /** The most buildings a town can hold: building n takes entity ids base + 64 n .. + 63, and base + 4096 is the first abutment. */
 export const MAX_BUILDINGS = 63;
 
+/** Coarse heightfields (shard and root) sample the world every 2 m, on the lattice through the world's 0. */
+export const COARSE_SPACING = 2;
+
+/**
+ * The most shards a grid may have: shard terrain takes entity ids `reservedEntityBase + 8192 + shardIndex` and the
+ * root `reservedEntityBase + 16383` (cookShard.ts), so shard index 8191 would be the root's.
+ */
+export const MAX_SHARDS = 8191;
+
 /** The largest side of any map the recipe can ask for. */
 export const MAX_MAP_SIDE = 8192;
 
@@ -100,6 +109,14 @@ const RecipeSchema = z
         issue(['cells'], `cells ${c.x0},${c.z0}..${c.x1},${c.z1} is outside the ${g.cellsX} x ${g.cellsZ} grid`);
       }
     }
+    const shards = (g.cellsX / g.shardCells) * (g.cellsZ / g.shardCells);
+    if (shards > MAX_SHARDS) issue(['grid', 'shardCells'], `the grid has ${shards} shards, more than the ${MAX_SHARDS} the reserved shard terrain entity range holds`);
+    // The shard coarse and root heightfields sample the 2 m lattice from each region's minimum corner.
+    const onLattice = (v: number) => Number.isInteger(v / COARSE_SPACING);
+    if (!onLattice(g.originX)) issue(['grid', 'originX'], `originX ${g.originX} is off the ${COARSE_SPACING} m coarse lattice`);
+    if (!onLattice(g.originZ)) issue(['grid', 'originZ'], `originZ ${g.originZ} is off the ${COARSE_SPACING} m coarse lattice`);
+    const shardSize = g.shardCells * g.cellSize;
+    if (!onLattice(shardSize)) issue(['grid', 'shardCells'], `shard size ${shardSize} m (shardCells x cellSize) is off the ${COARSE_SPACING} m coarse lattice`);
     const perCell = g.cellSize / r.heightSpacing;
     if (!Number.isInteger(perCell)) issue(['heightSpacing'], `cellSize ${g.cellSize} / heightSpacing ${r.heightSpacing} must be an integer`);
 

@@ -1,5 +1,7 @@
 import { decodePhf1, encodePhf1, heightfieldTriangles, type Heightfield } from '@pof-std/engine-world';
 import { describe, expect, it } from 'vitest';
+import { regionHeightfield } from '../src/cookTerrain.ts';
+import { COARSE_SPACING } from '../src/recipe.ts';
 import { cellHeightfield } from '../src/terrain.ts';
 import { createWorldFn } from '../src/worldFn.ts';
 import { FOUR, KM } from './testRecipes.ts';
@@ -59,6 +61,44 @@ describe('cellHeightfield', () => {
     for (let iz = 0; iz < 17; iz++) {
       for (let ix = 0; ix < 17; ix++) expect(at(coarse, ix, iz)).toBe(at(h, ix * 4, iz * 4));
     }
+  });
+
+  it('agrees with the root and every shard coarse heightfield at every shared lattice point', () => {
+    const g = FOUR.grid;
+    const size = g.cellsX * g.cellSize;
+    const shardSize = g.shardCells * g.cellSize;
+    const root = regionHeightfield(fn, g, g.originX, g.originZ, size, COARSE_SPACING);
+    const step = COARSE_SPACING / FOUR.heightSpacing; // cell samples per coarse sample
+    const per = g.cellSize / FOUR.heightSpacing;
+    let compared = 0;
+    for (let sz = 0; sz < cells / g.shardCells; sz++) {
+      for (let sx = 0; sx < cells / g.shardCells; sx++) {
+        const shard = regionHeightfield(fn, g, g.originX + sx * shardSize, g.originZ + sz * shardSize, shardSize, COARSE_SPACING);
+        const offX = (shardSize / COARSE_SPACING) * sx;
+        const offZ = (shardSize / COARSE_SPACING) * sz;
+        for (let j = 0; j < shard.samples; j++) {
+          for (let i = 0; i < shard.samples; i++) {
+            expect(at(shard, i, j)).toBe(at(root, offX + i, offZ + j));
+            compared++;
+          }
+        }
+      }
+    }
+    for (let z = 0; z < cells; z++) {
+      for (let x = 0; x < cells; x++) {
+        const h = fields[z][x];
+        for (let j = 0; j <= per; j += step) {
+          for (let i = 0; i <= per; i += step) {
+            const rx = (x * per + i) / step;
+            const rz = (z * per + j) / step;
+            expect(at(h, i, j)).toBe(at(root, rx, rz));
+            compared++;
+          }
+        }
+      }
+    }
+    expect(root.samples).toBe(size / COARSE_SPACING + 1);
+    expect(compared).toBe(4 * 33 * 33 + 16 * 17 * 17);
   });
 
   it('round-trips exactly through PHF1', () => {

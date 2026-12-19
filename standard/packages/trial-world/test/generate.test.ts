@@ -8,6 +8,7 @@ import { parseCatalog, parseCatalogShard, parseWorld, type CatalogShard } from '
 import { verifyWorld, writeFakeKtxTool, type KtxTool } from '@pof-std/engine-cook';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GROUND_MATERIALS, createWorldFn, generateWorld, parseRecipe, planLayout, planRoutes, buildInterior, rng, runCli, type GenerateResult, type Recipe } from '../src/index.ts';
+import { refusalReported } from '../src/generate.ts';
 import { buildProvenance } from '../src/provenance.ts';
 import { syntheticAssets } from '../src/syntheticAssets.ts';
 
@@ -33,6 +34,21 @@ const shardFiles = async (root: string): Promise<Map<string, Buffer>> => {
   return out;
 };
 const json = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
+
+describe('refusalReported', () => {
+  const refusal = (detail: string) => ({ gate: 'texture-encode', state: 'refuse' as const, subject: 'baseColor 16x16', detail });
+
+  it('matches a rejection whose message ends with a logged refusal detail, and nothing else', () => {
+    expect(refusalReported(new Error('texture baseColor 16x16: ktx exited with 1: bad'), [refusal('ktx exited with 1: bad')])).toBe(true);
+    expect(refusalReported(new Error('a defect'), [refusal('ktx exited with 1: bad')])).toBe(false);
+    expect(refusalReported(new Error('ktx exited with 1: bad'), [{ ...refusal('ktx exited with 1: bad'), state: 'warn' as const }])).toBe(false);
+  });
+
+  it('never matches on an empty detail: an unrelated defect still propagates', () => {
+    expect(refusalReported(new Error('a defect'), [refusal('')])).toBe(false);
+    expect(refusalReported('a thrown string', [refusal('')])).toBe(false);
+  });
+});
 
 describe('the packaged recipes', () => {
   it('mini and pilot parse', () => {

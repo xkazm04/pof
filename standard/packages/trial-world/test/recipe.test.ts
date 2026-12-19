@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { lightGutterFor, lightTexelsFor, parseRecipe, type Recipe } from '../src/recipe.ts';
+import { ROOT_TERRAIN_OFFSET, SHARD_TERRAIN_OFFSET } from '../src/cookShard.ts';
+import { lightGutterFor, lightTexelsFor, MAX_SHARDS, parseRecipe, type Recipe } from '../src/recipe.ts';
 import { KM, MINI } from './testRecipes.ts';
 
 /** A deep copy of `base` with `patch` applied by the caller. */
@@ -60,6 +61,22 @@ describe('parseRecipe', () => {
     expect(refusal(variant(KM, (r) => { r.cells = { x0: 30, z0: 0, x1: 32, z1: 3 }; }))).toMatch(/cells/);
     expect(refusal(variant(KM, (r) => { r.cells = { x0: 5, z0: 0, x1: 4, z1: 3 }; }))).toMatch(/cells/);
     expect(refusal(variant(KM, (r) => { r.cells = { x0: 0, z0: 3, x1: 4, z1: 2 }; }))).toMatch(/cells/);
+  });
+
+  it('refuses a grid origin or a shard size off the 2 m coarse lattice', () => {
+    expect(refusal(variant(KM, (r) => { r.grid.originX = -511; }))).toMatch(/^grid\.originX: .*2 m/m);
+    expect(refusal(variant(KM, (r) => { r.grid.originZ = -512.5; }))).toMatch(/^grid\.originZ: .*2 m/m);
+    // 33 m cells (66 samples apart at 0.5 m) make 33 m shards at shardCells 1, 99 m at 3.
+    expect(refusal(variant(KM, (r) => { r.grid.cellSize = 33; r.grid.shardCells = 1; }))).toMatch(/^grid\.shardCells: .*shard size 33 m.*2 m/m);
+    expect(parseRecipe(variant(KM, (r) => { r.grid.cellSize = 33; r.grid.shardCells = 2; })).ok).toBe(true);
+    expect(parseRecipe(variant(KM, (r) => { r.grid.originX = -510; })).ok).toBe(true);
+  });
+
+  it('refuses a grid of more than 8,191 shards (the reserved shard terrain entity range)', () => {
+    const grid = (cells: number) => variant(KM, (r) => { r.grid.cellsX = cells; r.grid.cellsZ = cells; r.grid.shardCells = 1; });
+    expect(MAX_SHARDS).toBe(ROOT_TERRAIN_OFFSET - SHARD_TERRAIN_OFFSET);
+    expect(parseRecipe(grid(90)).ok).toBe(true); // 8,100 shards
+    expect(refusal(grid(91))).toMatch(/^grid\.shardCells: .*8281 shards.*8191/m);
   });
 
   it('refuses a height spacing that does not divide the cell', () => {

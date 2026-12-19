@@ -104,8 +104,8 @@ export function createTextureCooker(o: TextureCookerOptions): TextureCooker {
         const buf = await readFile(out);
         return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
       } finally {
-        await rm(png, { force: true });
-        await rm(out, { force: true });
+        // A leftover temporary file must never fail a texture or mask the refusal being reported.
+        await Promise.all([png, out].map((f) => rm(f, { force: true, maxRetries: 3 }).catch(() => {})));
       }
     });
 

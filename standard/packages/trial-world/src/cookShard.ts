@@ -15,12 +15,11 @@ import type { CookedAsset } from './cookAssets.ts';
 import { putHeightfield, regionHeightfield, terrainMaterial, type Region, type TerrainCooker, type TerrainTextures } from './cookTerrain.ts';
 import type { Interior } from './interior.ts';
 import type { Layout, Site } from './layout.ts';
-import type { Recipe } from './recipe.ts';
+import { COARSE_SPACING, type Recipe } from './recipe.ts';
 import { cellHeightfield } from './terrain.ts';
 import type { WorldFn } from './worldFn.ts';
 
-/** Coarse heightfields (shard and root) sample the world every 2 m. */
-export const COARSE_SPACING = 2;
+export { COARSE_SPACING } from './recipe.ts';
 /** A cell's coarse layer draws its heightfield at this stride. */
 export const CELL_COARSE_STRIDE = 4;
 /** The interior's room shell: the building's entity plus this. */

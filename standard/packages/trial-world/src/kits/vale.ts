@@ -61,7 +61,7 @@ const ENTRIES: { id: string; nodes: string[] }[] = [
   ...[0, 1, 2, 3, 4, 5, 7, 8].map((i) => ({ id: `granite${i}`, nodes: [`granite${i}`] })),
   { id: 'granite6', nodes: ['granite6', 'stonecrop'] },
   { id: 'waystone', nodes: ['waystone'] },
-].sort((a, b) => a.id.localeCompare(b.id));
+].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); // code-point order: no locale reaches the layout
 
 async function graniteMaterial(load: (f: string) => Promise<RawImage>): Promise<KitMaterial> {
   const sources = [`${KIT}/public/maps/granite.webp`, `${KIT}/public/maps/granite-normal.webp`];
