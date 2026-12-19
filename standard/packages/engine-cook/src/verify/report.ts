@@ -15,9 +15,12 @@ export function reportMarkdown(r: VerifyReport): string {
   if (r.catalogSha256) lines.push(`Catalog sha256 \`${r.catalogSha256}\`.`, '');
 
   lines.push('## World', '');
+  if (r.unreadableBlobs > 0) {
+    lines.push(`**The totals exclude ${int(r.unreadableBlobs)} unreadable blobs** (missing, unreadable or failing their hash): stored bytes, the per-kind table and the bootstrap size are not the world's, and the 4 GiB check cannot pass.`, '');
+  }
   lines.push('| measure | value |', '| --- | --- |');
   lines.push(`| shards | ${int(r.shards)} |`, `| cells | ${int(r.cells)} |`, `| distinct entities | ${int(r.entities)} |`);
-  lines.push(`| distinct blobs | ${int(r.blobs)} |`, `| stored bytes | ${int(r.storedBytes)} (${bytes(r.storedBytes)}) |`);
+  lines.push(`| distinct blobs | ${int(r.blobs)} |`, `| unreadable blobs (excluded) | ${int(r.unreadableBlobs)} |`, `| stored bytes | ${int(r.storedBytes)} (${bytes(r.storedBytes)}) |`);
   lines.push(`| over 4 GiB (4,294,967,296 bytes) | ${r.passesFourGiB ? 'yes' : 'no'} |`);
   lines.push(`| container-only duplicates | ${int(r.containerOnlyDuplicates)} |`, '');
   lines.push(

@@ -33,8 +33,11 @@ export interface VerifyReport {
   ok: boolean;
   /** `where`: `world`, `catalog`, `shard <x>,<z>`, `cell <x>,<z> detail|coarse|sim|room <id>` or `root`. */
   problems: { blob?: string; where: string; detail: string }[];
+  /** Distinct blobs read whole with a matching sha256; the totals below count only these. */
   blobs: number;
   storedBytes: number;
+  /** Blobs missing, unreadable or failing their hash: left out of every total, never counted as zero. */
+  unreadableBlobs: number;
   byKind: Record<Kind, { blobs: number; storedBytes: number }>;
   containerOnlyDuplicates: number;
   passesFourGiB: boolean;
@@ -53,7 +56,8 @@ const BLOB_CONCURRENCY = 8;
 
 type Add = (where: string, detail: string, blob?: string) => void;
 interface Ref { d: ResourceDescriptor; where: string }
-interface Outcome { length?: number; fingerprint?: string; transcode?: { ok: boolean; msPerMegapixel?: number } }
+/** `length` only when the blob was read and hashes to its name. */
+interface Outcome { unreadable?: boolean; length?: number; fingerprint?: string; transcode?: { ok: boolean; msPerMegapixel?: number } }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -211,31 +215,40 @@ function seededSample(hashes: string[], seed: number, n: number): Set<string> {
   return new Set(list.slice(0, Math.max(0, n)));
 }
 
+/** Runs `fn` over the items, at most `limit` at once. After a rejection no new item starts, every running one settles, then the first error is thrown. */
 async function eachLimit<T>(items: T[], limit: number, fn: (t: T) => Promise<void>): Promise<void> {
   let next = 0;
+  let failed: { error: unknown } | undefined;
   const worker = async () => {
-    while (next < items.length) await fn(items[next++]);
+    while (!failed && next < items.length) {
+      try {
+        await fn(items[next++]);
+      } catch (error) {
+        failed ??= { error };
+      }
+    }
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  if (failed) throw failed.error;
 }
 
 async function checkBlob(root: string, sha: string, ref: Ref, sampled: boolean, transcoder: Transcoder | undefined, add: Add): Promise<Outcome> {
   const fail = (detail: string) => add(ref.where, detail, sha);
-  const notTranscoded: Outcome = sampled ? { transcode: { ok: false } } : {};
+  const unreadable: Outcome = sampled ? { unreadable: true, transcode: { ok: false } } : { unreadable: true };
   const f = await readBytes(join(root, 'blobs', sha.slice(0, 2), sha));
   if (!f.ok) {
     fail(f.detail === 'missing' ? `missing: no file at blobs/${sha.slice(0, 2)}/${sha}` : f.detail);
-    return notTranscoded;
+    return unreadable;
   }
   const bytes = f.bytes;
-  const out: Outcome = { length: bytes.length };
   const d = ref.d;
   if (bytes.length !== d.bytes) fail(`${d.kind} is ${bytes.length} bytes, the descriptor says ${d.bytes}`);
   const actual = sha256Of(bytes);
   if (actual !== sha) {
     fail(`${d.kind} content hashes to ${actual}, not to its name`);
-    return { ...out, ...notTranscoded };
+    return unreadable;
   }
+  const out: Outcome = { length: bytes.length };
   const check = d.kind === 'heightfield' ? checkHeightfield(bytes, d) : d.kind === 'mesh' ? await checkMesh(bytes, d) : checkTextureContainer(bytes, d);
   for (const m of check.mismatches) fail(`${d.kind} ${m}`);
   out.fingerprint = check.fingerprint;
@@ -257,7 +270,7 @@ function blankReport(problems: VerifyReport['problems']): VerifyReport {
   const zero = () => ({ blobs: 0, storedBytes: 0 });
   return {
     format: 'pof.cook-verify/1', world: '', revision: 0, catalogSha256: '', ok: false, problems,
-    blobs: 0, storedBytes: 0, byKind: { texture: zero(), mesh: zero(), heightfield: zero() },
+    blobs: 0, storedBytes: 0, unreadableBlobs: 0, byKind: { texture: zero(), mesh: zero(), heightfield: zero() },
     containerOnlyDuplicates: 0, passesFourGiB: false,
     bootstrap: { blobs: 0, storedBytes: 0, plusManifestAndCatalog: 0, codeAndDecoders: 'unmeasured' },
     demand: {}, transcoded: { sampled: 0, failed: 0, msPerMegapixel: 'unmeasured' }, cells: 0, shards: 0, entities: 0,
@@ -268,22 +281,35 @@ export async function verifyWorld(o: VerifyOptions): Promise<VerifyReport> {
   const problems: VerifyReport['problems'] = [];
   const report = blankReport(problems);
   const add: Add = (where, detail, blob) => problems.push(blob === undefined ? { where, detail } : { blob, where, detail });
+  await verifyInto(o, report, add);
+  // Workers finish in any order: sort so the same world always gives the same report.
+  const key = (p: VerifyReport['problems'][number]) => [p.where, p.blob ?? '', p.detail];
+  problems.sort((a, b) => {
+    const [x, y] = [key(a), key(b)];
+    for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+    return 0;
+  });
+  report.ok = problems.length === 0;
+  return report;
+}
 
+/** Fills `report`; returns early when a file the rest depends on cannot be read. */
+async function verifyInto(o: VerifyOptions, report: VerifyReport, add: Add): Promise<void> {
   const wf = await readBytes(join(o.root, 'world.json'));
   if (!wf.ok) {
     add('world', `world.json is ${wf.detail}`);
-    return report;
+    return;
   }
   const world = parseJson(wf.bytes, parseWorld, 'world.json', (d) => add('world', d));
-  if (!world) return report;
+  if (!world) return;
   report.world = world.id;
   report.revision = world.revision;
 
   const cf = await listedFile(o.root, world.catalog.path, world.catalog.bytes, world.catalog.sha256, (d) => add('catalog', d));
-  if (!cf) return report;
+  if (!cf) return;
   report.catalogSha256 = sha256Of(cf);
   const catalog = parseJson(cf, parseCatalog, world.catalog.path, (d) => add('catalog', d));
-  if (!catalog) return report;
+  if (!catalog) return;
   if (catalog.world !== world.id || catalog.revision !== world.revision) {
     add('catalog', `belongs to ${catalog.world} r${catalog.revision}, the world is ${world.id} r${world.revision}`);
   }
@@ -305,13 +331,20 @@ export async function verifyWorld(o: VerifyOptions): Promise<VerifyReport> {
   }
   const outcomes = new Map<string, Outcome>();
   await eachLimit([...refs.keys()].sort(), BLOB_CONCURRENCY, async (sha) => {
-    outcomes.set(sha, await checkBlob(o.root, sha, refs.get(sha)!, sample.has(sha), transcoder, add));
+    const ref = refs.get(sha)!;
+    try {
+      outcomes.set(sha, await checkBlob(o.root, sha, ref, sample.has(sha), transcoder, add));
+    } catch (e) {
+      add(ref.where, `${ref.d.kind} check failed: ${message(e)}`, sha);
+      outcomes.set(sha, { unreadable: true, transcode: sample.has(sha) ? { ok: false } : undefined });
+    }
   });
 
   const fingerprints = new Map<string, number>();
   const rates: number[] = [];
   for (const [sha, out] of outcomes) {
     const kind = refs.get(sha)!.d.kind;
+    if (out.unreadable) report.unreadableBlobs++;
     if (out.length !== undefined) {
       report.blobs++;
       report.storedBytes += out.length;
@@ -321,7 +354,8 @@ export async function verifyWorld(o: VerifyOptions): Promise<VerifyReport> {
     if (out.fingerprint) fingerprints.set(`${kind}:${out.fingerprint}`, (fingerprints.get(`${kind}:${out.fingerprint}`) ?? 0) + 1);
     if (out.transcode?.ok) rates.push(out.transcode.msPerMegapixel!);
   }
-  report.passesFourGiB = report.storedBytes > FOUR_GIB;
+  // A total with blobs left out is not a measurement of the world, so it cannot pass.
+  report.passesFourGiB = report.unreadableBlobs === 0 && report.storedBytes > FOUR_GIB;
   for (const n of fingerprints.values()) if (n > 1) report.containerOnlyDuplicates += n;
   report.transcoded = {
     sampled: sample.size,
@@ -354,6 +388,4 @@ export async function verifyWorld(o: VerifyOptions): Promise<VerifyReport> {
       add('world', `the views could not be rendered: ${message(e)}`);
     }
   }
-  report.ok = problems.length === 0;
-  return report;
 }

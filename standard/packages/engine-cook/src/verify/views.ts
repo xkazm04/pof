@@ -12,7 +12,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { createRaster, type Camera, type Raster, type Vec3 } from './raster.ts';
-import { drawLayer, openAssets, type Assets, type WorldData } from './sceneFromCatalog.ts';
+import { ASSET_CACHE_BUDGET_BYTES, drawLayer, openAssets, type Assets, type WorldData } from './sceneFromCatalog.ts';
 import { loadTranscoder } from './transcode.ts';
 
 export const VIEW_WIDTH = 960;
@@ -87,21 +87,36 @@ async function fromCamera(w: WorldData, assets: Assets, camera: Camera): Promise
   return raster;
 }
 
-/** Renders every view into `dir`; returns the file paths written. */
-export async function renderViews(w: WorldData & { dir: string }): Promise<string[]> {
+export interface ViewsResult {
+  files: string[];
+  /** Over all views: the largest decoded-asset cache any one view held, and the evictions summed. */
+  cache: { peakBytes: number; budgetBytes: number; evictions: number };
+}
+
+/**
+ * Renders every view into `dir`. Each view opens its own asset cache (bounded by `cacheBudgetBytes`, default
+ * ASSET_CACHE_BUDGET_BYTES) and drops it when the view is written, so nothing decoded outlives its view.
+ */
+export async function renderViews(w: WorldData & { dir: string; cacheBudgetBytes?: number }): Promise<ViewsResult> {
   await mkdir(w.dir, { recursive: true });
-  const assets = openAssets(w.root, await loadTranscoder());
-  const written: string[] = [];
-  const save = async (raster: Raster, name: string) => {
+  const transcoder = await loadTranscoder();
+  const budgetBytes = w.cacheBudgetBytes ?? ASSET_CACHE_BUDGET_BYTES;
+  const result: ViewsResult = { files: [], cache: { peakBytes: 0, budgetBytes, evictions: 0 } };
+  const view = async (name: string, draw: (assets: Assets) => Promise<Raster>) => {
+    const assets = openAssets(w.root, transcoder, budgetBytes);
+    const raster = await draw(assets);
     const path = join(w.dir, name);
     await writePng(raster, path);
-    written.push(path);
+    result.files.push(path);
+    const st = assets.stats();
+    result.cache.peakBytes = Math.max(result.cache.peakBytes, st.peakBytes);
+    result.cache.evictions += st.evictions;
   };
-  await save(await overview(w, assets), 'overview.png');
+  await view('overview.png', (a) => overview(w, a));
   for (const t of w.world.teleports) {
-    await save(await fromCamera(w, assets, headingCamera([t.x, t.y + EYE_HEIGHT, t.z], t.yaw, 0)), `${t.id}-eye.png`);
+    await view(`${t.id}-eye.png`, (a) => fromCamera(w, a, headingCamera([t.x, t.y + EYE_HEIGHT, t.z], t.yaw, 0)));
     const back: Vec3 = [t.x - OBLIQUE_BACK * Math.sin(t.yaw), t.y + OBLIQUE_UP, t.z - OBLIQUE_BACK * Math.cos(t.yaw)];
-    await save(await fromCamera(w, assets, headingCamera(back, t.yaw, Math.PI / 4)), `${t.id}-oblique.png`);
+    await view(`${t.id}-oblique.png`, (a) => fromCamera(w, a, headingCamera(back, t.yaw, Math.PI / 4)));
   }
-  return written;
+  return result;
 }

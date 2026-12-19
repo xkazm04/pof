@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createGateLog } from './gates.ts';
 import { readGlb } from './glb.ts';
@@ -74,8 +74,9 @@ async function verify(args: string[], out: CliOut): Promise<number> {
   }
   const report = await verifyWorld({ root, transcodeSample, views, viewsDir });
   out.log(reportMarkdown(report));
-  await mkdir(root, { recursive: true });
-  await writeFile(join(root, 'verify-report.json'), `${JSON.stringify(report, null, 2)}\n`);
+  // Write the JSON only into a folder that exists: verifying a path that is not there must not create it.
+  const isDir = await stat(root).then((s) => s.isDirectory(), () => false);
+  if (isDir) await writeFile(join(root, 'verify-report.json'), `${JSON.stringify(report, null, 2)}\n`);
   return report.ok ? 0 : 1;
 }
 

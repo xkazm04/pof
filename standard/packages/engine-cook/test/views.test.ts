@@ -1,16 +1,20 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { parseCatalog, parseCatalogShard, parseWorld, type CatalogShard } from '@pof-std/contracts';
 import { verifyWorld } from '../src/index.ts';
-import { buildWorld, cookKit } from './verifyFixture.ts';
+import { ASSET_CACHE_BUDGET_BYTES } from '../src/verify/sceneFromCatalog.ts';
+import { renderViews } from '../src/verify/views.ts';
+import { buildWorld, cookKit, type Kit } from './verifyFixture.ts';
 
 let base: string;
 let views: string;
+let kit: Kit;
 beforeAll(async () => {
   base = await mkdtemp(join(tmpdir(), 'cook-views-'));
-  const kit = await cookKit(join(base, 'kit'));
+  kit = await cookKit(join(base, 'kit'));
   const root = await buildWorld(kit, join(base, 'world'), { cells: 1, redRoot: true });
   views = join(base, 'views');
   const r = await verifyWorld({ root, transcodeSample: 0, views: true, viewsDir: views });
@@ -49,5 +53,39 @@ describe('software views', () => {
     // At eye level, looking along the horizon over a 16 m world: the top of the frame is sky.
     const eye = await read('gate-eye.png');
     expect(near(eye.at(480, 5), [255, 0, 0], 60)).toBe(false);
+  });
+});
+
+/** The parsed documents of a world folder, as the verifier hands them to the views. */
+async function load(root: string) {
+  const json = async (rel: string) => JSON.parse(await readFile(join(root, rel), 'utf8'));
+  const unwrap = <T>(r: { ok: true; value: T } | { ok: false }): T => {
+    if (!r.ok) throw new Error('fixture document fails its contract');
+    return r.value;
+  };
+  const world = unwrap(parseWorld(await json('world.json')));
+  const catalog = unwrap(parseCatalog(await json('catalog.json')));
+  const shards: CatalogShard[] = [];
+  for (const e of catalog.shards) shards.push(unwrap(parseCatalogShard(await json(e.path))));
+  return { root, world, catalog, shards };
+}
+
+describe('the views asset cache', () => {
+  it('never holds more decoded bytes than its budget while a multi-cell world is drawn, and evicts to stay inside it', async () => {
+    const data = await load(await buildWorld(kit, join(base, 'multi'), { room: true }));
+    // A 16x16 texture decodes to 1,024 bytes; with a heightfield and two meshes one view needs more than 1,100.
+    const tight = await renderViews({ ...data, dir: join(base, 'tight'), cacheBudgetBytes: 1100 });
+    expect(tight.files).toHaveLength(3);
+    expect(tight.cache.budgetBytes).toBe(1100);
+    expect(tight.cache.peakBytes).toBeGreaterThan(0);
+    expect(tight.cache.peakBytes).toBeLessThanOrEqual(1100);
+    expect(tight.cache.evictions).toBeGreaterThan(0);
+    // The default is 512 MiB; the same world fits whole, so nothing is evicted and the views are the same pixels.
+    const roomy = await renderViews({ ...data, dir: join(base, 'roomy') });
+    expect(roomy.cache).toEqual({ peakBytes: expect.any(Number), budgetBytes: ASSET_CACHE_BUDGET_BYTES, evictions: 0 });
+    expect(ASSET_CACHE_BUDGET_BYTES).toBe(536_870_912);
+    for (const name of ['overview.png', 'gate-eye.png', 'gate-oblique.png']) {
+      expect(await readFile(join(base, 'tight', name))).toEqual(await readFile(join(base, 'roomy', name)));
+    }
   });
 });

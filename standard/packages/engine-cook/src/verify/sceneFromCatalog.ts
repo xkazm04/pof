@@ -16,40 +16,85 @@ export interface WorldData {
   shards: CatalogShard[];
 }
 
-/** Decoded blobs, each fetched (hash-checked) and decoded once; a blob that fails is skipped (`undefined`). */
+export interface AssetCacheStats {
+  /** Decoded bytes the cache holds now. */
+  bytes: number;
+  /** The most it ever held; never above `budgetBytes`. */
+  peakBytes: number;
+  budgetBytes: number;
+  evictions: number;
+}
+
+/**
+ * Decoded blobs, fetched (hash-checked) and decoded on demand; a blob that fails is skipped (`undefined`).
+ * Decoded results are kept in a least-recently-used cache bounded by decoded bytes: an entry larger than
+ * the budget is handed to its caller and not kept. The bound covers the cache, not the one batch being drawn.
+ */
 export interface Assets {
   heightfield(sha: string): Promise<Heightfield | undefined>;
   mesh(sha: string, lod: number): Promise<DecodedMesh | undefined>;
   texture(d: TextureResource): Promise<Omit<Sampler, 'repeat'> | undefined>;
+  stats(): AssetCacheStats;
 }
 
 const TEXTURE_TARGET = 256;
+/** 512 MiB of decoded heightfields, meshes and textures per view. */
+export const ASSET_CACHE_BUDGET_BYTES = 536_870_912;
 
-export function openAssets(root: string, transcoder: Transcoder): Assets {
+export function openAssets(root: string, transcoder: Transcoder, budgetBytes = ASSET_CACHE_BUDGET_BYTES): Assets {
   const resolver = looseResolver(root);
-  const memo = new Map<string, Promise<unknown>>();
-  const once = <T>(key: string, make: () => Promise<T | undefined>): Promise<T | undefined> => {
-    let p = memo.get(key) as Promise<T | undefined> | undefined;
-    if (!p) {
-      p = make().catch(() => undefined);
-      memo.set(key, p);
+  /** Map order is recency order (oldest first); `bytes` is set once the entry has resolved and is kept. */
+  const memo = new Map<string, { promise: Promise<unknown>; bytes?: number }>();
+  let bytes = 0;
+  let peakBytes = 0;
+  let evictions = 0;
+
+  const once = <T>(key: string, make: () => Promise<T | undefined>, sizeOf: (v: T) => number): Promise<T | undefined> => {
+    const hit = memo.get(key);
+    if (hit) {
+      memo.delete(key);
+      memo.set(key, hit);
+      return hit.promise as Promise<T | undefined>;
     }
-    return p;
+    const entry: { promise: Promise<unknown>; bytes?: number } = { promise: Promise.resolve(undefined) };
+    const promise = make()
+      .catch(() => undefined)
+      .then((v) => {
+        const size = v === undefined ? 0 : sizeOf(v);
+        for (const [k, e] of memo) {
+          if (bytes + size <= budgetBytes) break;
+          if (e.bytes === undefined) continue; // still decoding: holds nothing yet
+          memo.delete(k);
+          bytes -= e.bytes;
+          evictions++;
+        }
+        if (bytes + size > budgetBytes) memo.delete(key);
+        else {
+          entry.bytes = size;
+          bytes += size;
+          peakBytes = Math.max(peakBytes, bytes);
+        }
+        return v;
+      });
+    entry.promise = promise;
+    memo.set(key, entry);
+    return promise;
   };
   return {
     heightfield: (sha) => once(`h${sha}`, async () => {
       const r = decodePhf1(await resolver.get(sha));
       return r.ok ? r.value : undefined;
-    }),
+    }, (h) => h.heights.byteLength),
     mesh: (sha, lod) => once(`m${sha}:${lod}`, async () => {
       const r = await decodePms1Lod(await resolver.get(sha), lod);
       return r.ok ? r.value : undefined;
-    }),
+    }, (m) => m.vertices.byteLength + m.indices.reduce((n, i) => n + i.byteLength, 0)),
     texture: (d) => once(`t${d.sha256}`, async () => {
       const level = Math.min(d.levels.length - 1, Math.max(0, Math.floor(Math.log2(Math.max(d.width, d.height) / TEXTURE_TARGET))));
       const r = transcoder.transcode(await resolver.get(d.sha256), level, 'rgba32');
       return r.ok ? { width: r.width, height: r.height, rgba: r.data } : undefined;
-    }),
+    }, (t) => t.rgba.byteLength),
+    stats: () => ({ bytes, peakBytes, budgetBytes, evictions }),
   };
 }
 

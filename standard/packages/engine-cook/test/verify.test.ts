@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, readFile, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -44,6 +45,7 @@ describe('verifyWorld', () => {
     expect(r.byKind.texture).toEqual({ blobs: 2, storedBytes: kit.red.bytes + kit.green.bytes });
     expect(r.byKind.heightfield).toEqual({ blobs: 2, storedBytes: kit.cellHf.bytes + kit.rootHf.bytes });
     expect(r.passesFourGiB).toBe(false);
+    expect(r.unreadableBlobs).toBe(0);
     expect(r.containerOnlyDuplicates).toBe(0);
     expect(r.bootstrap.codeAndDecoders).toBe('unmeasured');
     expect(r.bootstrap.blobs).toBe(2);
@@ -130,6 +132,68 @@ describe('verifyWorld', () => {
     expect(problemsFor(r, /^shard 1,0 /).length).toBeGreaterThan(0);
   });
 
+  it('names a blob truncated on disk and the cell that needs it, and leaves it out of the totals', async () => {
+    const root = await world();
+    const path = blobPath(root, kit.mesh.sha256);
+    await writeFile(path, (await readFile(path)).subarray(0, kit.mesh.bytes - 9));
+    const r = await verify(root);
+    expect(r.ok).toBe(false);
+    const mine = r.problems.filter((q) => q.blob === kit.mesh.sha256);
+    expect(mine.map((q) => q.where)).toEqual(['cell 0,0 detail', 'cell 0,0 detail']);
+    expect(mine.map((q) => q.detail).join(' ')).toMatch(new RegExp(`${kit.mesh.bytes - 9} bytes, the descriptor says ${kit.mesh.bytes}`));
+    expect(r.unreadableBlobs).toBe(1);
+    expect(r.byKind.mesh).toEqual({ blobs: 0, storedBytes: 0 });
+  });
+
+  it('names a descriptor whose bytes lie while the blob is intact', async () => {
+    const r = await verify(await world({ meshBytesDelta: 7 }));
+    expect(r.ok).toBe(false);
+    expect(r.problems).toEqual([
+      { blob: kit.mesh.sha256, where: 'cell 0,0 detail', detail: `mesh is ${kit.mesh.bytes} bytes, the descriptor says ${kit.mesh.bytes + 7}` },
+    ]);
+    expect(r.unreadableBlobs).toBe(0);
+  });
+
+  it('names the room for a corrupt blob reachable only from a room, and root for one reachable only from the root', async () => {
+    const root = await world({ room: true });
+    for (const sha of [kit.meshTwin.sha256, kit.rootHf.sha256]) {
+      const bytes = await readFile(blobPath(root, sha));
+      bytes[bytes.length - 1] ^= 0x01;
+      await writeFile(blobPath(root, sha), bytes);
+    }
+    const r = await verify(root);
+    expect(r.ok).toBe(false);
+    expect(r.problems.find((q) => q.blob === kit.meshTwin.sha256)?.where).toBe('cell 1,1 room vault');
+    expect(r.problems.find((q) => q.blob === kit.rootHf.sha256)?.where).toBe('root');
+  });
+
+  it('gives the same sorted problems on every run of the same broken world', async () => {
+    const root = await world({ room: true, target: 'nowhere' });
+    for (const sha of [kit.mesh.sha256, kit.meshTwin.sha256, kit.rootHf.sha256]) {
+      const bytes = await readFile(blobPath(root, sha));
+      bytes[0] ^= 0xff;
+      await writeFile(blobPath(root, sha), bytes);
+    }
+    await unlink(blobPath(root, kit.red.sha256));
+    const a = await verify(root, 32);
+    const b = await verify(root, 32);
+    expect(a.problems.length).toBeGreaterThan(4);
+    expect(b.problems).toEqual(a.problems);
+    const order = (p: VerifyReport['problems'][number]) => [p.where, p.blob ?? '', p.detail].join('\u0000');
+    expect(a.problems.map(order)).toEqual(a.problems.map(order).sort());
+  });
+
+  it('counts unreadable blobs instead of treating them as zero: they are left out, named, and the 4 GiB check cannot pass', async () => {
+    const root = await world();
+    await unlink(blobPath(root, kit.red.sha256));
+    const r = await verify(root);
+    expect(r.unreadableBlobs).toBe(1);
+    expect(r.blobs).toBe(4);
+    expect(r.passesFourGiB).toBe(false);
+    expect(reportMarkdown(r)).toMatch(/totals exclude 1 unreadable blobs/i);
+    expect(reportMarkdown(await verify(await world()))).not.toMatch(/totals exclude/i);
+  });
+
   it('answers a folder without world.json with one problem at world', async () => {
     const r = await verify(join(base, 'empty'));
     expect(r.ok).toBe(false);
@@ -164,10 +228,12 @@ describe('cook verify', () => {
     expect(json.transcoded.sampled).toBe(1);
   });
 
-  it('exits 1 for a folder without world.json and 2 for bad arguments', async () => {
+  it('exits 1 for a folder that does not exist without creating it, and 2 for bad arguments', async () => {
     const empty = join(base, 'empty-cli');
-    const { out } = capture();
+    const { lines, out } = capture();
     expect(await runCli(['verify', '--world', empty], out)).toBe(1);
+    expect(existsSync(empty)).toBe(false);
+    expect(lines.join('\n')).toContain('`world`');
     expect(await runCli(['verify'], out)).toBe(2);
     expect(await runCli(['verify', '--world', empty, '--transcode-sample', 'x'], out)).toBe(2);
     expect(await runCli(['verify', '--world', empty, '--bogus'], out)).toBe(2);

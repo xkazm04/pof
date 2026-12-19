@@ -77,6 +77,10 @@ export async function cookKit(dir: string): Promise<Kit> {
 export interface WorldOptions {
   /** Cells per side, one cell per shard (default 2). */
   cells?: 1 | 2;
+  /** Added to the mesh descriptor's `bytes` (the blob stays intact). */
+  meshBytesDelta?: number;
+  /** Cell (1, 1) gets room `vault` placing `meshTwin`, so that blob is reachable only from the room. */
+  room?: boolean;
   /** Added to the mesh descriptor's vertexCount. */
   vertexCountDelta?: number;
   /** Cell (1, 0) also places an entity cell (0, 0) places (a duplicate across two shards). */
@@ -100,7 +104,7 @@ export async function buildWorld(kit: Kit, dir: string, o: WorldOptions = {}): P
   await cp(join(kit.dir, 'blobs'), join(dir, 'blobs'), { recursive: true });
   const n = o.cells ?? 2;
   const grid: World['grid'] = { originX: 0, originZ: 0, cellSize: 16, cellsX: n, cellsZ: n, shardCells: 1, heightMin: 0, heightMax: 10 };
-  const mesh: MeshResource = { ...kit.mesh, vertexCount: kit.mesh.vertexCount + (o.vertexCountDelta ?? 0) };
+  const mesh: MeshResource = { ...kit.mesh, vertexCount: kit.mesh.vertexCount + (o.vertexCountDelta ?? 0), bytes: kit.mesh.bytes + (o.meshBytesDelta ?? 0) };
   const red = material(kit.red);
   const w = openCatalogWriter(dir, 'verify-world', 1, grid);
   for (let z = 0; z < n; z++) {
@@ -113,7 +117,9 @@ export async function buildWorld(kit: Kit, dir: string, o: WorldOptions = {}): P
       if (x === 0 && z === 0) for (let k = 1; k <= 5; k++) detail.placements.push(place(mesh, id(k), 2 * k));
       if (o.duplicateEntity && x === 1 && z === 0) detail.placements.push(place(mesh, cellEntityId(grid, 0, 0, 1), 2));
       if (o.twin && x === 1 && z === 1) detail.placements.push(place(kit.meshTwin, id(1), 2));
+      const rooms = o.room && x === 1 && z === 1 ? [{ id: 'vault', detail: { resources: [], placements: [place(kit.meshTwin, id(6), 8)] } }] : undefined;
       const cell: CellProducts = {
+        rooms,
         x, z, coarse: { resources: [], placements: [] }, detail,
         sim: {
           heightfield: kit.cellHf, boxes: [],
