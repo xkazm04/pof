@@ -47,10 +47,3 @@ export const FOUR: Recipe = {
   bridge: { a: [20, 0], b: [40, -20] },
 };
 
-/** Seeded points in [min, min + size) on both axes. */
-export function seededPoints(seed: number, n: number, min: number, size: number, next: (s: number) => () => number): [number, number][] {
-  const r = next(seed);
-  const out: [number, number][] = [];
-  for (let i = 0; i < n; i++) out.push([min + r() * size, min + r() * size]);
-  return out;
-}
