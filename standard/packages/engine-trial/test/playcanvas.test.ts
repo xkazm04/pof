@@ -20,8 +20,9 @@ const AFTER_DESTROY = { instances: 103, triangles: 206, skippedInstances: 0, app
 function expectBytes(stats: ExecutorStats): void {
   const b = stats.resourceBytes;
   expect(b).toMatchObject({ captureTargetsGpu: 256 * 256 * 24, presentTargetsGpu: 256 * 256 * 4, worldCpu: 16384 * 88 });
-  expect(b.meshGpu).toBe(48 + 12); // the probe quad: 4 positions, and 6 indices that PlayCanvas stores as 16-bit
-  expect(b.meshCpu).toBeGreaterThan(0); // PlayCanvas keeps CPU copies of its buffers
+  // The probe quad as it arrived: 4 pms1 vertices of 24 bytes and 6 u16 indices, uploaded as they are; no texture.
+  expect(b).toMatchObject({ meshGpu: 96 + 12, textureGpu: 0, textureCpu: 0 });
+  expect(b.meshCpu).toBe(b.meshGpu); // PlayCanvas keeps a CPU copy of every vertex and index buffer
   expect(b.instanceGpu).toBeGreaterThanOrEqual(103 * 68); // one instance buffer per group, 68 bytes an instance
   expect(b.instanceCpu).toBe(b.instanceGpu);
   expect(b.libraryGpu).toBeGreaterThan(256 * 256 * 24); // at least the capture textures
@@ -57,7 +58,7 @@ describe('engine-exec-playcanvas', () => {
 /**
  * What the probe cannot see: its colours are all 0 or 255, which gamma and tone mapping leave unchanged, and its ids
  * are small. This drives the executor directly in a page of the trial server (not sandboxed: it only needs the
- * served modules) with mid-tone colours, a translucent alpha, ids past 2^24 and a known depth, and counts the
+ * served modules) with mid-tone colours, a translucent factor alpha (the output alpha is 1), ids past 2^24 and a known depth, and counts the
  * shader compiles and pipeline creations on the browser's own API objects frame by frame.
  */
 interface Pixel { rgba: number[]; id: number; depth: number }
@@ -154,9 +155,10 @@ async function runDirect(browserId: 'chromium-swiftshader' | 'chrome-gpu', api: 
 
 function expectExact(r: DirectRun): void {
   expect(r.init).toEqual({ ok: true });
-  // Written as given: no gamma, no tone mapping, no sRGB, alpha untouched.
+  // shade() of the factor alone: its sRGB bytes decoded and encoded again come out as given; no PlayCanvas gamma or
+  // tone mapping touches them. The output alpha is 1, as every executor writes it.
   expect(r.left).toEqual({ rgba: [128, 64, 200, 255], id: 16777217, depth: expect.closeTo(0.4, 3) });
-  expect(r.right).toEqual({ rgba: [1, 254, 37, 90], id: 4000000000, depth: expect.closeTo(0.4, 3) });
+  expect(r.right).toEqual({ rgba: [1, 254, 37, 255], id: 4000000000, depth: expect.closeTo(0.4, 3) });
   expect(r.corner).toEqual({ rgba: [0, 0, 0, 255], id: 0, depth: 1 });
   // PlayCanvas compiles lazily, on the first draw of each pass; after that, no frame compiles anything.
   const [afterRender, afterCapture1, afterCapture2, afterRender2] = r.compiles!;

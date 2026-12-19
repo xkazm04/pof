@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import * as shim from '../src/pcShim.ts';
-import { SHIM_CALLS, layerForwardDrawCalls, loseWebglContext, trackedGpuBytes, webgpuDeviceOf } from '../src/pcShim.ts';
+import { SHIM_CALLS, layerForwardDrawCalls, limitWebglMipLevels, loseWebglContext, releaseTextureSources, trackedGpuBytes, webgpuDeviceOf } from '../src/pcShim.ts';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 const DTS = fileURLToPath(new URL('../../../../node_modules/playcanvas/build/playcanvas.d.ts', import.meta.url));
@@ -33,15 +33,19 @@ const EXEMPT: Record<string, string> = {
   apply: 'RenderWorld#apply from @pof-std/engine-render3d; no PlayCanvas receiver',
   decRefCount: 'Mesh (RefCountedObject#decRefCount), public',
   incRefCount: 'Mesh (RefCountedObject#incRefCount), public',
-  destroy: 'destroy() on Mesh, MeshInstance, VertexBuffer, GraphNode, Material, Texture, RenderTarget, AppBase, GraphicsDevice: all public',
+  destroyed: 'BatchGate#destroyed from src/lives.ts; no PlayCanvas receiver',
+  destroy: 'destroy() on MeshInstance, VertexBuffer, IndexBuffer, Material, Texture, RenderTarget, AppBase, GraphicsDevice: all public',
+  end: 'Lives#end from src/lives.ts; no PlayCanvas receiver',
   get: 'Map#get on this executor\'s own maps; no PlayCanvas receiver',
   getExtension: 'WebGL2RenderingContext#getExtension, the browser API on the context this executor creates',
   init: 'AppBase#init, public',
   isContextLost: 'WebGL2RenderingContext#isContextLost, the browser API on the context this executor creates',
+  map: 'Array#map on boundary command arrays; no PlayCanvas receiver',
   on: 'GraphicsDevice (EventHandler#on), public',
   removeMeshInstances: 'Layer#removeMeshInstances, public',
   renderTarget: 'CameraComponent#renderTarget setter, public',
   resolve: 'ScopeSpace#resolve (device.scope), public',
+  srgb: 'FLAG.srgb from src/shaders.ts (a role bit); no PlayCanvas receiver',
   update: 'Mesh#update and Material#update, public',
   view: 'RenderWorld#view from @pof-std/engine-render3d; no PlayCanvas receiver',
 };
@@ -188,5 +192,30 @@ describe('engine-exec-playcanvas shim boundary', () => {
     loseWebglContext(gl({ loseContext: () => lost++ }));
     loseWebglContext(gl(null));
     expect([lost, asked]).toEqual([1, ['WEBGL_lose_context', 'WEBGL_lose_context']]);
+  });
+
+  it('releaseTextureSources asks PlayCanvas to drop the texture\'s level sources once uploaded, and reports whether it could', () => {
+    let asked = 0;
+    expect(releaseTextureSources({ setReleaseSourceAfterUpload: () => asked++ } as never)).toBe(true);
+    expect(asked).toBe(1);
+    expect(releaseTextureSources({} as never)).toBe(false);
+  });
+
+  it('limitWebglMipLevels sets base 0 and max levels - 1 on the texture\'s own GL object and restores the 2D binding', () => {
+    const calls: unknown[][] = [];
+    const glTexture = { gl: 'mine' };
+    const before = { gl: 'pcs' };
+    const gl = {
+      TEXTURE_2D: 1, TEXTURE_BINDING_2D: 2, TEXTURE_BASE_LEVEL: 3, TEXTURE_MAX_LEVEL: 4,
+      getParameter: (p: number) => (calls.push(['get', p]), before),
+      bindTexture: (t: number, x: unknown) => calls.push(['bind', t, x]),
+      texParameteri: (t: number, p: number, v: number) => calls.push(['param', t, p, v]),
+    } as unknown as WebGL2RenderingContext;
+    expect(limitWebglMipLevels(gl, { impl: { _glTexture: glTexture } } as never, 3)).toBe(true);
+    expect(calls).toEqual([['get', 2], ['bind', 1, glTexture], ['param', 1, 3, 0], ['param', 1, 4, 2], ['bind', 1, before]]);
+    calls.length = 0;
+    expect(limitWebglMipLevels(gl, { impl: {} } as never, 3)).toBe(false);
+    expect(limitWebglMipLevels(gl, {} as never, 3)).toBe(false);
+    expect(calls).toEqual([]);
   });
 });

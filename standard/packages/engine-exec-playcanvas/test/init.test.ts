@@ -1,11 +1,12 @@
 /**
  * The init paths that need no GPU: node has no DOM, no canvas, no WebGL2 and no WebGPU, so each of these must
  * answer `api-unavailable` with a detail naming what is missing (an exception is `init-failed`), and none may throw. The drawing itself is proven
- * in a real browser by `engine-trial/test/playcanvas.test.ts`.
+ * in a real browser by `engine-trial/test/playcanvas.test.ts` and `engine-trial/test/playcanvasWorld.test.ts`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NOT_INITIALISED, buildProbeScene } from '@pof-std/engine-render3d';
-import { createPlayCanvasExecutor } from '../src/index.ts';
+import { RELEASE_SOURCES_FEATURE, createPlayCanvasExecutor } from '../src/index.ts';
+import { featuresOf } from '../src/pcExecutor.ts';
 
 type FakeCanvas = HTMLCanvasElement;
 const canvasWith = (getContext: () => unknown): FakeCanvas => ({ width: 256, height: 256, getContext }) as unknown as FakeCanvas;
@@ -87,5 +88,16 @@ describe('engine-exec-playcanvas init without a GPU', () => {
     expect((await exec.init({ api: 'webgl2', width: 256, height: 256 })).ok).toBe(false); // no canvas: still uninitialised
     await check();
     exec.destroy();
+  });
+
+  it('reports boundary-2 drawing, never boundary-v1-drawing, and release-sources only in that configuration', async () => {
+    expect(featuresOf()).not.toContain('boundary-v1-drawing');
+    expect(featuresOf()).toEqual(expect.arrayContaining(['unlit-textured', 'back-face-cull', 'playcanvas@2.25.0']));
+    expect(featuresOf()).not.toContain(RELEASE_SOURCES_FEATURE);
+    expect(featuresOf({ releaseSources: false })).not.toContain(RELEASE_SOURCES_FEATURE);
+    expect(featuresOf({ releaseSources: true })).toContain('release-sources');
+    // The configured executor keeps the same init paths.
+    const r = await createPlayCanvasExecutor({ releaseSources: true }).init({ api: 'webgl2', width: 256, height: 256 });
+    expect(r).toMatchObject({ ok: false, reason: 'api-unavailable' });
   });
 });

@@ -14,7 +14,10 @@ export class NotBuiltError extends Error {
 export const EXECUTORS: Partial<Record<ExecutorId, () => Promise<Executor>>> = {
   cpu: async () => (await import('@pof-std/engine-exec-cpu')).createCpuExecutor(),
   poof: async () => (await import('@pof-std/engine-exec-poof')).createPoofExecutor(),
-  playcanvas: async () => (await import('@pof-std/engine-exec-playcanvas')).createPlayCanvasExecutor(),
+  // `executorConfig=release-sources` in the page's query: PlayCanvas drops each texture's sources once uploaded.
+  playcanvas: async () => (await import('@pof-std/engine-exec-playcanvas')).createPlayCanvasExecutor({
+    releaseSources: new URLSearchParams(location.search).get('executorConfig') === 'release-sources',
+  }),
   wgpu: async () => {
     // The server serves standard/kernels/poof-kernel/pkg/ at /kernel/; it answers 404 until the kernel is built.
     const glueUrl = new URL('/kernel/poof_kernel.js', location.href).href;
