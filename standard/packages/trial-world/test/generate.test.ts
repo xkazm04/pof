@@ -41,6 +41,12 @@ describe('the packaged recipes', () => {
     expect(recipe('pilot').cells).toEqual({ x0: 11, z0: 21, x1: 14, z1: 24 });
   });
 
+  it('trial-1km is the pilot without its block, at the frozen density and supercompression', () => {
+    expect(parseRecipe(recipeFile('trial-1km')).ok).toBe(true);
+    const { cells: _block, ...pilot } = recipe('pilot');
+    expect(recipe('trial-1km')).toEqual({ ...pilot, id: 'trial-1km', detailTexels: 1280, supercompression: 'zstd' });
+  });
+
   it('on the pilot world every ground material weighs above 0.5 somewhere', () => {
     const r = recipe('pilot');
     const fn = createWorldFn(r);
@@ -290,14 +296,14 @@ describe('the command line', () => {
   it('lists the packaged recipes', async () => {
     const r = await run(['recipes']);
     expect(r.code).toBe(0);
-    expect(r.lines.map((l) => l.split(':')[0])).toEqual(['mini', 'pilot']);
+    expect(r.lines.map((l) => l.split(':')[0])).toEqual(['mini', 'pilot', 'trial-1km']);
   });
 
   it('exits 2 for bad arguments and for a recipe not packaged yet', async () => {
     expect((await run(['generate'])).code).toBe(2);
     expect((await run(['generate', '--recipe', 'mini', '--jobs', '0'])).code).toBe(2);
     expect((await run(['generate', '--recipe', 'mini', '--bogus'])).code).toBe(2);
-    const later = await run(['generate', '--recipe', 'trial-1km']);
+    const later = await run(['generate', '--recipe', 'trial-9km']);
     expect(later.code).toBe(2);
     expect(later.errors.join('\n')).toContain('not packaged yet');
     expect((await run(['frobnicate'])).code).toBe(2);

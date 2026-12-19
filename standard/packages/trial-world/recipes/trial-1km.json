@@ -1,0 +1,17 @@
+{
+  "id": "trial-1km",
+  "seed": 20261218,
+  "grid": { "originX": -512, "originZ": -512, "cellSize": 32, "cellsX": 32, "cellsZ": 32, "shardCells": 4, "heightMin": -64, "heightMax": 192 },
+  "heightSpacing": 0.5,
+  "detailTexels": 1280,
+  "coarseTexels": 128,
+  "shardTexels": 256,
+  "rootTexels": 1024,
+  "gutter": 8,
+  "assetTexelsMax": 1024,
+  "supercompression": "zstd",
+  "jobs": 8,
+  "town": { "centre": [-150, 160], "radius": 90, "buildings": [20, 30] },
+  "bridge": { "a": [60, -10], "b": [100, -60] },
+  "routes": { "ruralMetres": [6000, 8000], "margin": 48, "approachMetres": 300, "orbitRadius": 40 }
+}

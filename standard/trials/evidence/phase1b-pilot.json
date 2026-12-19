@@ -1,0 +1,604 @@
+{
+  "format": "pof.trial-evidence/phase1b-pilot",
+  "date": "2026-12-19",
+  "commit": "e4cbd1359",
+  "machine": "trial PC: Ryzen 7 7800X3D, Windows 11",
+  "toolchain": {
+    "ktx": "4.4.2",
+    "meshoptimizer": "1.1.1",
+    "node": "v24.14.0",
+    "sharp": "0.35.6"
+  },
+  "recipes": {
+    "pilot": {
+      "sha256": "3e1b0a9d4795e1d9fba02498b4217602aec2ef0150bac36403ab701cee5d447f",
+      "block": {
+        "x0": 11,
+        "z0": 21,
+        "x1": 14,
+        "z1": 24
+      },
+      "detailCells": 16
+    },
+    "trial-1km": {
+      "sha256": "00951f69f70374d95a38877aa520e6c716753d0079949775dc6ed0c372f7e329"
+    }
+  },
+  "cook": {
+    "first": {
+      "jobs": 8,
+      "commit": "e87febd94",
+      "catalogSha256": "ab7a81dcaba60c078abef50a881cd6765ebc1cba67d9649afd458ab449133e2a",
+      "seconds": {
+        "meshes": 52.8,
+        "bake": 7840.2,
+        "encode": 34.7,
+        "total": 7935.5
+      },
+      "note": "before the occluder index: one root bake took about 7,700 s"
+    },
+    "second": {
+      "jobs": 3,
+      "commit": "e6d3b836c",
+      "catalogSha256": "ab7a81dcaba60c078abef50a881cd6765ebc1cba67d9649afd458ab449133e2a",
+      "seconds": {
+        "meshes": 53,
+        "bake": 20.9,
+        "encode": 59.6,
+        "total": 141
+      }
+    },
+    "third": {
+      "jobs": 8,
+      "commit": "e6d3b836c",
+      "catalogSha256": "ab7a81dcaba60c078abef50a881cd6765ebc1cba67d9649afd458ab449133e2a",
+      "seconds": {
+        "meshes": 49.4,
+        "bake": 21,
+        "encode": 33.1,
+        "total": 110.9
+      }
+    },
+    "gates": {
+      "lod-chain": {
+        "warn": 19
+      },
+      "refuse": 0
+    },
+    "bakes": {
+      "baked": 37,
+      "cached": 0
+    },
+    "residentPeakMiB": 1697
+  },
+  "determinism": {
+    "equal": true,
+    "cooks": 3
+  },
+  "verify": {
+    "ok": true,
+    "problems": 0,
+    "blobs": 1216,
+    "storedBytes": 120679304,
+    "byKind": {
+      "texture": {
+        "blobs": 173,
+        "storedBytes": 106276720
+      },
+      "mesh": {
+        "blobs": 27,
+        "storedBytes": 5273080
+      },
+      "heightfield": {
+        "blobs": 1016,
+        "storedBytes": 9129504
+      }
+    },
+    "containerOnlyDuplicates": 0,
+    "bootstrap": {
+      "blobs": 6,
+      "storedBytes": 4956936,
+      "plusManifestAndCatalog": 4976596,
+      "codeAndDecoders": "unmeasured"
+    }
+  },
+  "supercompression": {
+    "none": {
+      "catalogSha256": "ab7a81dcaba60c078abef50a881cd6765ebc1cba67d9649afd458ab449133e2a",
+      "storedBytes": 120679304,
+      "textureBytes": 106276720,
+      "seconds": {
+        "meshes": 49.4,
+        "bake": 21,
+        "encode": 33.1,
+        "total": 110.9
+      },
+      "transcodeMsPerMegapixelBc7": [
+        51.69,
+        48.2,
+        49.55
+      ],
+      "detailBytesPerCell": {
+        "baseColor": 1443536,
+        "normal": 1443536,
+        "orm": 1443536,
+        "light": 91488
+      },
+      "projectedStoredBytes": 4684070216
+    },
+    "zstd": {
+      "catalogSha256": "ce22d145ebcd7aa4bd3ae0275db21a14bf8252bc31ab23da2510d4815d2a4bc5",
+      "storedBytes": 105048588,
+      "textureBytes": 90646004,
+      "seconds": {
+        "meshes": 52.5,
+        "bake": 20.5,
+        "encode": 33.4,
+        "total": 113.7
+      },
+      "transcodeMsPerMegapixelBc7": [
+        49.47,
+        49.19,
+        44.15
+      ],
+      "detailBytesPerCell": {
+        "town": {
+          "baseColor": 1396946,
+          "normal": 1315570,
+          "orm": 1113831,
+          "light": 2523
+        },
+        "open": {
+          "baseColor": 1399804,
+          "normal": 1347704,
+          "orm": 1109583,
+          "light": 3496
+        }
+      }
+    },
+    "savedFraction": 0.1295,
+    "transcodeSample": 120,
+    "chosen": "zstd"
+  },
+  "ladder": [
+    {
+      "detailTexels": 256,
+      "textureSide": 272,
+      "metresPerTexel": 0.125,
+      "catalogSha256": "c6b2ca68b8958a99cf8fb86342eee6f3e80f71f83fd45ad1d636ad558a606f81",
+      "verifyOk": true,
+      "pilotStoredBytes": 47786249,
+      "seconds": {
+        "meshes": 48.7,
+        "bake": 18.2,
+        "encode": 7.2,
+        "total": 80.5
+      },
+      "detailBytesPerCell": {
+        "town": 260344,
+        "open": 271221
+      },
+      "detailBytesPerCellByRole": {
+        "town": {
+          "baseColor": 95656,
+          "normal": 79507,
+          "orm": 83946,
+          "light": 1235
+        },
+        "open": {
+          "baseColor": 95650,
+          "normal": 91222,
+          "orm": 83056,
+          "light": 1293
+        }
+      },
+      "projected": {
+        "storedBytes": 415997141,
+        "gib": 0.387,
+        "overFourGiB": false,
+        "meetsTarget": false,
+        "demand": {
+          "rural-fast": {
+            "desktop": {
+              "initialBytes": 51214698,
+              "admittedBytes": 394179222,
+              "peakBytes": 132957338,
+              "turnovers": 0.4699
+            },
+            "phoneFloor": {
+              "initialBytes": 51214698,
+              "admittedBytes": 394179222,
+              "peakBytes": 132957338,
+              "turnovers": 0.9398
+            }
+          },
+          "town-approach": {
+            "desktop": {
+              "initialBytes": 82339122,
+              "admittedBytes": 88866660,
+              "peakBytes": 121113236,
+              "turnovers": 0.1059
+            },
+            "phoneFloor": {
+              "initialBytes": 82339122,
+              "admittedBytes": 88866660,
+              "peakBytes": 121113236,
+              "turnovers": 0.2119
+            }
+          },
+          "town-orbit": {
+            "desktop": {
+              "initialBytes": 121121686,
+              "admittedBytes": 21286578,
+              "peakBytes": 132881288,
+              "turnovers": 0.0254
+            },
+            "phoneFloor": {
+              "initialBytes": 121121686,
+              "admittedBytes": 21286578,
+              "peakBytes": 132881288,
+              "turnovers": 0.0508
+            }
+          }
+        }
+      }
+    },
+    {
+      "detailTexels": 512,
+      "textureSide": 528,
+      "metresPerTexel": 0.0625,
+      "catalogSha256": "5a4da9fdfb01d910da0014e122b9e6ea834280cc2a461461bf06ced104e93fa1",
+      "verifyOk": true,
+      "pilotStoredBytes": 59446695,
+      "seconds": {
+        "meshes": 48,
+        "bake": 25.6,
+        "encode": 14.5,
+        "total": 95.6
+      },
+      "detailBytesPerCell": {
+        "town": 984638,
+        "open": 1004568
+      },
+      "detailBytesPerCellByRole": {
+        "town": {
+          "baseColor": 359185,
+          "normal": 323275,
+          "orm": 300341,
+          "light": 1837
+        },
+        "open": {
+          "baseColor": 359716,
+          "normal": 345190,
+          "orm": 297360,
+          "light": 2303
+        }
+      },
+      "projected": {
+        "storedBytes": 1166708272,
+        "gib": 1.087,
+        "overFourGiB": false,
+        "meetsTarget": false,
+        "demand": {
+          "rural-fast": {
+            "desktop": {
+              "initialBytes": 67957098,
+              "admittedBytes": 1170985590,
+              "peakBytes": 153885338,
+              "turnovers": 1.3959
+            },
+            "phoneFloor": {
+              "initialBytes": 67957098,
+              "admittedBytes": 1170985590,
+              "peakBytes": 153885338,
+              "turnovers": 2.7918
+            }
+          },
+          "town-approach": {
+            "desktop": {
+              "initialBytes": 103267122,
+              "admittedBytes": 174211908,
+              "peakBytes": 142000244,
+              "turnovers": 0.2077
+            },
+            "phoneFloor": {
+              "initialBytes": 103267122,
+              "admittedBytes": 174211908,
+              "peakBytes": 142000244,
+              "turnovers": 0.4154
+            }
+          },
+          "town-orbit": {
+            "desktop": {
+              "initialBytes": 142008694,
+              "admittedBytes": 47237298,
+              "peakBytes": 153809288,
+              "turnovers": 0.0563
+            },
+            "phoneFloor": {
+              "initialBytes": 142008694,
+              "admittedBytes": 47237298,
+              "peakBytes": 153809288,
+              "turnovers": 0.1126
+            }
+          }
+        }
+      }
+    },
+    {
+      "detailTexels": 1024,
+      "textureSide": 1040,
+      "metresPerTexel": 0.03125,
+      "catalogSha256": "45ebd44392f085313d580e892910a6318315bbb69418568c868a80a3f7ddbef4",
+      "verifyOk": true,
+      "pilotStoredBytes": 105048588,
+      "seconds": {
+        "meshes": 50,
+        "bake": 19.7,
+        "encode": 33,
+        "total": 110.4
+      },
+      "detailBytesPerCell": {
+        "town": 3828869,
+        "open": 3860587
+      },
+      "detailBytesPerCellByRole": {
+        "town": {
+          "baseColor": 1396946,
+          "normal": 1315570,
+          "orm": 1113831,
+          "light": 2523
+        },
+        "open": {
+          "baseColor": 1399804,
+          "normal": 1347704,
+          "orm": 1109583,
+          "light": 3496
+        }
+      },
+      "projected": {
+        "storedBytes": 4090964523,
+        "gib": 3.81,
+        "overFourGiB": false,
+        "meetsTarget": false,
+        "demand": {
+          "rural-fast": {
+            "desktop": {
+              "initialBytes": 133554538,
+              "admittedBytes": 4214572150,
+              "peakBytes": 235882138,
+              "turnovers": 5.0242
+            },
+            "phoneFloor": {
+              "initialBytes": 133554538,
+              "admittedBytes": 4214572150,
+              "peakBytes": 235882138,
+              "turnovers": 10.0483
+            }
+          },
+          "town-approach": {
+            "desktop": {
+              "initialBytes": 185263922,
+              "admittedBytes": 508624196,
+              "peakBytes": 223862388,
+              "turnovers": 0.6063
+            },
+            "phoneFloor": {
+              "initialBytes": 185263922,
+              "admittedBytes": 508624196,
+              "peakBytes": 223862388,
+              "turnovers": 1.2127
+            }
+          },
+          "town-orbit": {
+            "desktop": {
+              "initialBytes": 223870838,
+              "admittedBytes": 148913330,
+              "peakBytes": 235806088,
+              "turnovers": 0.1775
+            },
+            "phoneFloor": {
+              "initialBytes": 223870838,
+              "admittedBytes": 148913330,
+              "peakBytes": 235806088,
+              "turnovers": 0.355
+            }
+          }
+        }
+      }
+    },
+    {
+      "detailTexels": 1280,
+      "textureSide": 1296,
+      "metresPerTexel": 0.025,
+      "catalogSha256": "b7f9f89f0b36a9905696952df4623ec2ff4e130a9544f440b850bf7fce41ab27",
+      "verifyOk": true,
+      "pilotStoredBytes": 139210167,
+      "seconds": {
+        "meshes": 50.9,
+        "bake": 22.3,
+        "encode": 48.8,
+        "total": 129.5
+      },
+      "detailBytesPerCell": {
+        "town": 5914499,
+        "open": 6045155
+      },
+      "detailBytesPerCellByRole": {
+        "town": {
+          "baseColor": 2165535,
+          "normal": 2046193,
+          "orm": 1699449,
+          "light": 3322
+        },
+        "open": {
+          "baseColor": 2174446,
+          "normal": 2105894,
+          "orm": 1759855,
+          "light": 4960
+        }
+      },
+      "projected": {
+        "storedBytes": 6325390250,
+        "gib": 5.891,
+        "overFourGiB": true,
+        "meetsTarget": true,
+        "demand": {
+          "rural-fast": {
+            "desktop": {
+              "initialBytes": 182415978,
+              "admittedBytes": 6481642710,
+              "peakBytes": 296958938,
+              "turnovers": 7.7267
+            },
+            "phoneFloor": {
+              "initialBytes": 182415978,
+              "admittedBytes": 6481642710,
+              "peakBytes": 296958938,
+              "turnovers": 15.4534
+            }
+          },
+          "town-approach": {
+            "desktop": {
+              "initialBytes": 246340722,
+              "admittedBytes": 757717284,
+              "peakBytes": 284838932,
+              "turnovers": 0.9033
+            },
+            "phoneFloor": {
+              "initialBytes": 246340722,
+              "admittedBytes": 757717284,
+              "peakBytes": 284838932,
+              "turnovers": 1.8065
+            }
+          },
+          "town-orbit": {
+            "desktop": {
+              "initialBytes": 284847382,
+              "admittedBytes": 224648562,
+              "peakBytes": 296882888,
+              "turnovers": 0.2678
+            },
+            "phoneFloor": {
+              "initialBytes": 284847382,
+              "admittedBytes": 224648562,
+              "peakBytes": 296882888,
+              "turnovers": 0.5356
+            }
+          }
+        }
+      }
+    },
+    {
+      "detailTexels": 1536,
+      "textureSide": 1552,
+      "metresPerTexel": 0.02083,
+      "catalogSha256": "b520a251a3f539d40ceb8da2389d3bed747f320ab9f23d48fef69006e6667c36",
+      "verifyOk": true,
+      "pilotStoredBytes": 181207414,
+      "seconds": {
+        "meshes": 49.5,
+        "bake": 23.1,
+        "encode": 67.4,
+        "total": 147.3
+      },
+      "detailBytesPerCell": {
+        "town": 8565710,
+        "open": 8643602
+      },
+      "detailBytesPerCellByRole": {
+        "town": {
+          "baseColor": 3115736,
+          "normal": 2954561,
+          "orm": 2491718,
+          "light": 3695
+        },
+        "open": {
+          "baseColor": 3123454,
+          "normal": 3020554,
+          "orm": 2493736,
+          "light": 5858
+        }
+      },
+      "projected": {
+        "storedBytes": 8987572080,
+        "gib": 8.37,
+        "overFourGiB": true,
+        "meetsTarget": true,
+        "demand": {
+          "rural-fast": {
+            "desktop": {
+              "initialBytes": 241970538,
+              "admittedBytes": 9244852470,
+              "peakBytes": 371402138,
+              "turnovers": 11.0207
+            },
+            "phoneFloor": {
+              "initialBytes": 241970538,
+              "admittedBytes": 9244852470,
+              "peakBytes": 371402138,
+              "turnovers": 22.0414
+            }
+          },
+          "town-approach": {
+            "desktop": {
+              "initialBytes": 320783922,
+              "admittedBytes": 1061323716,
+              "peakBytes": 359160308,
+              "turnovers": 1.2652
+            },
+            "phoneFloor": {
+              "initialBytes": 320783922,
+              "admittedBytes": 1061323716,
+              "peakBytes": 359160308,
+              "turnovers": 2.5304
+            }
+          },
+          "town-orbit": {
+            "desktop": {
+              "initialBytes": 359168758,
+              "admittedBytes": 316958130,
+              "peakBytes": 371326088,
+              "turnovers": 0.3778
+            },
+            "phoneFloor": {
+              "initialBytes": 359168758,
+              "admittedBytes": 316958130,
+              "peakBytes": 371326088,
+              "turnovers": 0.7557
+            }
+          }
+        }
+      }
+    }
+  ],
+  "ladderViews": {
+    "viewTexels": 4096,
+    "points": [
+      {
+        "name": "at-1 (town)",
+        "x": -150,
+        "z": 170,
+        "yawDegrees": 45
+      },
+      {
+        "name": "at-2 (open country)",
+        "x": -40,
+        "z": 280,
+        "yawDegrees": -135
+      }
+    ]
+  },
+  "projectionMethod": "measured pilot bytes, plus for every cell outside the block the mean detail and coarse terrain bytes of the pilot cells of its kind (8 town, 8 open country), plus the mean shard coarse terrain for the 60 other shards; placed assets outside the block are not added (the projection is low by that much); demand from engine-world routeDemand over the same synthesised cells, resident (uncompressed UASTC) bytes",
+  "thresholds": {
+    "fourGiB": 4294967296,
+    "targetBytes": 4939212390,
+    "desktopCeilingBytes": 838860800,
+    "phoneFloorCeilingBytes": 419430400,
+    "minTurnoversRuralFastDesktop": 5
+  },
+  "frozen": {
+    "detailTexels": 1280,
+    "supercompression": "zstd"
+  }
+}
