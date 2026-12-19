@@ -167,9 +167,8 @@ export interface ScenarioSpec {
  * end-to-end (and a user-authored judge rubric would be a hole: a subject who can edit the
  * judge's instructions can write "answer pass").
  */
-export type VisualCheckMode = 'hud' | 'texture' | 'lighting' | 'character';
-
-export const VISUAL_CHECK_MODES: readonly VisualCheckMode[] = ['character', 'hud', 'lighting', 'texture'];
+import type { VisualCheckMode } from './visual-modes';
+export { VISUAL_CHECK_MODES, type VisualCheckMode } from './visual-modes';
 
 /** Verdict status. `deferred` = the judge could not run — NOT an observed failure. */
 export type VerdictStatus = 'pass' | 'fail' | 'deferred';
