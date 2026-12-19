@@ -1,4 +1,4 @@
-export type BlobReason = 'bad-magic' | 'truncated' | 'bad-length' | 'bad-reserved' | 'bad-flags' | 'bad-codec' | 'too-large';
+export type BlobReason = 'bad-magic' | 'truncated' | 'bad-length' | 'bad-reserved' | 'bad-flags' | 'bad-codec' | 'too-large' | 'bad-value';
 export type BlobResult<T> = { ok: true; value: T } | { ok: false; reason: BlobReason; detail: string };
 
 /** Explicit ceilings a decoder checks, with checked arithmetic, before it allocates. */

@@ -12,6 +12,7 @@
     "browser": true
   },
   "dependencies": {
-    "@pof-std/contracts": "0.1.0"
+    "@pof-std/contracts": "0.1.0",
+    "meshoptimizer": "1.1.1"
   }
 }
