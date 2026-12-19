@@ -9,3 +9,5 @@ export * from './codec.ts';
 export * from './decodeService.ts';
 export * from './chunks.ts';
 export * from './testing.ts';
+export * from './memoryLedger.ts';
+export * from './residency.ts';
