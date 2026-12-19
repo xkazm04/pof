@@ -5,7 +5,8 @@
  * defines the terrain, the river, the town, the roads and the ground materials, and the per-cell
  * heightfields sampled on the global lattice; the tiling ground sets from the showcase kits and the
  * terrain bake (base colour, world normal, occlusion/roughness, sun visibility), direct or on a pool
- * of worker threads.
+ * of worker threads; the kit adapters that turn the showcase games' buildings, rocks, bridge pieces and
+ * furniture, with their in-game material logic, into plain renderer-neutral assets.
  */
 export { MAX_MAP_SIDE, lightGutterFor, lightTexelsFor, parseRecipe, type Recipe } from './recipe.ts';
 export { rng } from './rng.ts';
@@ -14,3 +15,7 @@ export { cellHeightfield } from './terrain.ts';
 export { DEFAULT_KITS_ROOT, loadGroundSets, syntheticGroundSets, type GroundSet } from './groundSets.ts';
 export { SUN_DIRECTION, bakeRegion, type BakeJob, type Occluder, type TerrainMaps } from './bake.ts';
 export { createBakePool, type BakePool } from './bakePool.ts';
+export type { KitAsset, KitKind, KitMaterial } from './kits/kitTypes.ts';
+export { loadStrategyTown } from './kits/strategyTown.ts';
+export { loadVale } from './kits/vale.ts';
+export { loadFallout } from './kits/fallout.ts';
