@@ -8,6 +8,9 @@
  * resident and submitted triangle counts and the ledger peak. A run of `--what all` also records those headline
  * numbers in the committed copy under `run`; a partial run records only its own seconds and cold settle (see `runRecord`). Both commands refuse a
  * world whose catalog does not hash to `world.json`'s record, and print the catalog hash they used.
+ *
+ * `run`, `sizes` and `shots` (the browser run and its report, the download sizes, the look screenshots) are
+ * `phase2Run.ts`'s.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,7 +19,7 @@ import { LEVELS_V1 } from '@pof-std/engine-world';
 import { openReferenceWorld, referencePoses, worldDirFromEnv, writeReferences, type ReferenceIndex, type ReferenceObservation } from './references.ts';
 import { CAMERA, REFERENCE_SIZE } from './views.ts';
 
-const USAGE = 'usage: cli.ts phase2 views [--world <dir>] | cli.ts phase2 refs [--what views|route|all] [--transitions N] [--world <dir>]';
+const USAGE = 'usage: cli.ts phase2 views [--world <dir>] | cli.ts phase2 refs [--what views|route|all] [--transitions N] [--world <dir>] | cli.ts phase2 run|sizes|shots ... (see phase2Run.ts)';
 const OUT = fileURLToPath(new URL('../../../trials/phase2/', import.meta.url));
 
 /** A figure the run did not observe is the string "unmeasured", never 0. */
@@ -39,6 +42,11 @@ const round = (n: number, d = 1): number => Math.round(n * 10 ** d) / 10 ** d;
 
 export async function runPhase2(argv: string[], io: Io): Promise<number> {
   const cmd = argv[0];
+  // The browser run, the download sizes and the screenshots live in phase2Run.ts (Playwright and vite load only for them).
+  if (cmd === 'run' || cmd === 'sizes' || cmd === 'shots') {
+    const { runPhase2Command } = await import('./phase2Run.ts');
+    return runPhase2Command(argv, io, { worldDir: worldDirFromEnv() });
+  }
   let world = worldDirFromEnv();
   let what: 'views' | 'route' | 'all' = 'all';
   let transitions = 100;

@@ -69,7 +69,8 @@ export const firstLine = (e: unknown): string => {
 
 const isTimeout = (e: unknown): boolean => e instanceof Error && e.name === 'TimeoutError';
 
-function commit(): string {
+/** The repository's HEAD commit, or 'unmeasured' when git cannot say. */
+export function gitCommit(): string {
   try {
     const repo = fileURLToPath(new URL('../../../../', import.meta.url));
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -253,7 +254,7 @@ export async function runMatrix(o: MatrixOptions = {}): Promise<ProbeReport> {
   return {
     format: 'pof.trial-probe/1',
     at,
-    commit: commit(),
+    commit: gitCommit(),
     machine: { os: `${type()} ${release()} ${arch()}`, cpu: cpus()[0]?.model.trim() || UNMEASURED, gpu },
     cells,
     env: [],

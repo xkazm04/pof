@@ -2,6 +2,7 @@
 /**
  * `node standard/packages/engine-trial/src/cli.ts probe [--headed] [--only executor=<id>] [--browsers a,b]`
  * `node standard/packages/engine-trial/src/cli.ts phase2 views|refs ...` (see `phase2.ts`)
+ * `node standard/packages/engine-trial/src/cli.ts phase2 run|sizes|shots ...` (see `phase2Run.ts`)
  *
  * Runs the probe matrix, then the environment probes in the same browsers (`runEnvProbes`; a browser whose
  * environment probing fails is left out of `env` and its error goes to the console).
@@ -20,7 +21,7 @@ import { runMatrix, type MatrixOptions } from './matrix.ts';
 import { BROWSER_ORDER, EXECUTOR_ORDER, phaseCheck, toMarkdown, type BrowserId, type KernelSize } from './report.ts';
 import { installResolveHook } from './resolveHook.ts';
 
-// `phase2 views|refs` (phase2.ts): the fixed views and the CPU references. It loads the stream runtime, so it installs
+// `phase2 views|refs|run|sizes|shots` (phase2.ts, phase2Run.ts). It loads the stream runtime, so it installs
 // the `@pof-std/<name>` resolver first; the probe below does not need it and is unchanged.
 if (process.argv[2] === 'phase2') {
   installResolveHook();

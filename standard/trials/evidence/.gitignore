@@ -1,3 +1,6 @@
 # Filtered runs of the probe (--only, --browsers) write these; only a full default run writes the committed evidence.
 phase1a-probe.partial.json
 phase1a-probe.partial.md
+# Filtered phase 2 runs (any of --only, --browsers, --apis, --passes, --modes, --route-limit, --timed-seconds) write these.
+phase2-static.partial.json
+phase2-static.partial.md
