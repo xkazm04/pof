@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { MicroLabel } from '@/components/ui/MicroLabel';
-import { LabButton } from '@/components/layout-lab/steps/controls';
+import { LabButton } from '@/components/layout-lab/ui/controls';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { QueueEntry, VoiceRow } from '@/lib/voice/types';
 import { fmtMs, postVoice, previewAudioUrl } from './voiceRoomData';

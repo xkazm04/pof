@@ -7,7 +7,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { EncountersTab } from '@/components/modules/core-engine/sub_bestiary/encounters/EncountersTab';
-import { TIER_GLOW_COLORS, ALL_TIERS, EXPANDED_WAVES } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { TIER_GLOW_COLORS, ALL_TIERS, EXPANDED_WAVES } from '@/lib/seed-data/sub_bestiary/data';
 import { STATUS_ERROR } from '@/lib/chart-colors';
 
 afterEach(cleanup);

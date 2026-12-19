@@ -11,7 +11,7 @@ vi.mock('framer-motion', async (importOriginal) => {
 import { DensityLevelGroup } from '@/components/modules/core-engine/sub_world/density/DensityLevelGroup';
 import { PlaytimeBreakdownTable } from '@/components/modules/core-engine/sub_world/playtime/PlaytimeBreakdownTable';
 import { ProgressionTimeline } from '@/components/modules/core-engine/sub_world/travel/ProgressionTimeline';
-import { ZONES, STATIC_WORLD } from '@/components/modules/core-engine/sub_world/_shared/data';
+import { ZONES, STATIC_WORLD } from '@/lib/seed-data/sub_world/data';
 
 const widths = (c: HTMLElement) =>
   Array.from(c.querySelectorAll<HTMLElement>('.absolute.top-0.bottom-0.rounded-md')).map((e) => e.style.width);

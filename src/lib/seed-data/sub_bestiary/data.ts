@@ -6,9 +6,9 @@ import type { EnemyArchetype } from '@/types/combat-simulator';
 import type { EntityMetadata } from '@/types/game-metadata';
 import { sameStatAxis, statAxisOf, ueAttributeOf } from '@/lib/bestiary/elite-stat-axes';
 import { renderModifierInfo } from '@/lib/gas-codegen';
-import { EXPANDED_ARCHETYPES } from './data-expanded';
-export type { BtTreeNode, ExpandedWaveConfig } from './data-expanded';
-export { BT_TREE, EXPANDED_WAVES } from './data-expanded';
+import { EXPANDED_ARCHETYPES } from '@/lib/seed-data/sub_bestiary/data-expanded';
+export type { BtTreeNode, ExpandedWaveConfig } from '@/lib/seed-data/sub_bestiary/data-expanded';
+export { BT_TREE, EXPANDED_WAVES } from '@/lib/seed-data/sub_bestiary/data-expanded';
 import {
   ACCENT_RED, ACCENT_CYAN, ACCENT_PURPLE, ACCENT_EMERALD,
   STATUS_WARNING, STATUS_INFO, ACCENT_ORANGE, ACCENT_PINK,

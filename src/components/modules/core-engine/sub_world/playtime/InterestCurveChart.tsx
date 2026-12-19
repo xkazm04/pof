@@ -10,7 +10,7 @@ import {
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
 import type { WorldModel } from '@/lib/world/world-model';
-import { formatPlaytime, type PlaytimePathMode } from '../_shared/data';
+import { formatPlaytime, type PlaytimePathMode } from '@/lib/seed-data/sub_world/data';
 import {
   buildInterestPoints, detectPacingRegions,
   GRIND_THRESHOLD, DEAD_THRESHOLD,

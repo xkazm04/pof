@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 vi.mock('next/font/google', () => { const f = () => ({ className: 'm' }); return { IBM_Plex_Mono: f, Inter: f, JetBrains_Mono: f }; });
-import { GlbPreviewPanel, GLB_PREVIEW_LABEL } from '@/components/layout-lab/steps/shared/GlbPreviewPanel';
+import { GlbPreviewPanel, GLB_PREVIEW_LABEL } from '@/components/ui/three/GlbPreviewPanel';
 import { LAB_THEMES } from '@/components/layout-lab/theme';
 
 const t = LAB_THEMES[0];

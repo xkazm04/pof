@@ -1,8 +1,8 @@
 import { type NextRequest } from 'next/server';
 import { apiSuccess, apiError } from '@/lib/api-utils';
 import { readJsonObject, MALFORMED_BODY_ERROR } from '@/app/api/blender-mcp/_lib/body';
-import type { AnalyzedProperties } from '@/components/modules/content/materials/MaterialStyleTransfer';
-import type { SurfaceType, RenderFeature } from '@/components/modules/content/materials/MaterialParameterConfigurator';
+import type { AnalyzedProperties } from '@/lib/legacy-types/material-style-transfer/types';
+import type { SurfaceType, RenderFeature } from '@/lib/legacy-types/material-configurator/types';
 import { STYLE_RULES, matchesStyleKeyword } from '@/lib/visual-gen/style-keywords';
 
 // ── POST — analyze reference ────────────────────────────────────────────────

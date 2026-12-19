@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { Badge } from '@/components/ui/Badge';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { useEconomySimulatorStore } from '@/stores/economySimulatorStore';
 import { driftDirection } from '@/lib/balance/baseline';
 import { MOTION } from '@/lib/constants';

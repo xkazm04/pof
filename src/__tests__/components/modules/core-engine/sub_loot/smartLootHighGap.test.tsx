@@ -2,7 +2,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { SmartLoot } from '@/components/modules/core-engine/sub_loot/economy/SmartLoot';
-import { SMART_LOOT_DATA } from '@/components/modules/core-engine/sub_loot/_shared/data-binding';
+import { SMART_LOOT_DATA } from '@/lib/seed-data/sub_loot/data-binding';
 import { smartLootLift } from '@/components/modules/core-engine/sub_loot/simulation/lootSimEngine';
 
 afterEach(() => {

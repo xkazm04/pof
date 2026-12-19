@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 
 afterEach(cleanup);
 

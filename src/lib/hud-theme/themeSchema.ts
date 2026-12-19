@@ -3,7 +3,7 @@ import {
   STATUS_SUCCESS, STATUS_WARNING, STATUS_INFO,
   ACCENT_CYAN, ACCENT_VIOLET,
 } from '@/lib/chart-colors';
-import type { HudTheme, RGBA } from './types';
+import type { HudTheme, RGBA } from '@/lib/hud-theme/types';
 
 // ── One HUD theme parameter table ───────────────────────────────────────────
 //

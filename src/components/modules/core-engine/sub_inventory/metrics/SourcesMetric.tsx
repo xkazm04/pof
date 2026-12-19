@@ -1,6 +1,6 @@
 'use client';
 
-import { CRYSTAL_STAFF_SOURCES, ACCENT } from '../_shared/data';
+import { CRYSTAL_STAFF_SOURCES, ACCENT } from '@/lib/seed-data/sub_inventory/data';
 import { withOpacity, OPACITY_50 } from '@/lib/chart-colors';
 
 const sourceTypes = new Set(CRYSTAL_STAFF_SOURCES.map(s => s.type));

@@ -5,7 +5,7 @@ import { Network } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { MODULE_COLORS, ACCENT_RED, OVERLAY_WHITE, withOpacity, OPACITY_12, OPACITY_20, OPACITY_25, OPACITY_40 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { TAG_DEP_CATEGORIES } from '../_shared/data';
+import { TAG_DEP_CATEGORIES } from '@/lib/seed-data/sub_ability/data';
 import { useSpellbookData } from '../_shared/context';
 
 export function TagDepsSection() {

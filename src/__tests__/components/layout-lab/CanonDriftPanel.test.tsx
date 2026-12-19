@@ -10,7 +10,7 @@ import { CanonDriftPanel } from '@/components/layout-lab/CanonDriftPanel';
 import { CanonView } from '@/components/layout-lab/CanonView';
 import { useCanonStore } from '@/components/layout-lab/canonStore';
 import { LIGHT } from '@/components/layout-lab/theme';
-import { CANON_PROFILES } from '@/lib/catalog/canon/profiles';
+import { CANON_PROFILES } from '@/lib/games/canonProfiles';
 import type { CanonDrift, CanonFinding } from '@/lib/catalog/canon/canonSync';
 
 const finding = (id: string, verdict: CanonFinding['verdict']): CanonFinding => ({

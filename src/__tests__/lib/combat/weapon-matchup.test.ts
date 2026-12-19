@@ -6,7 +6,7 @@ import {
 } from '@/lib/combat/weapon-matchup';
 import { weaponDps, weaponRoster } from '@/lib/combat/weapon-throughput';
 import { ENEMY_ARCHETYPES } from '@/lib/combat/definitions';
-import { WEAPONS } from '@/components/modules/core-engine/sub_combat/_shared/data-metrics';
+import { WEAPONS } from '@/lib/seed-data/sub_combat/data-metrics';
 
 // Compare weapons against an enemy (scan-sweep --challenge combat-metrics/B):
 // time-to-kill on the one weapon-DPS law (weapon-throughput, canon armour) graded

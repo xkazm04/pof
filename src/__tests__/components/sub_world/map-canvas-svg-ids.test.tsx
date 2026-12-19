@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { ZoneMapCanvas } from '@/components/modules/core-engine/sub_world/map/MapCanvas';
-import { ZONES } from '@/components/modules/core-engine/sub_world/_shared/data';
+import { ZONES } from '@/lib/seed-data/sub_world/data';
 
 afterEach(cleanup);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { SPAWN_POINTS } from '../_shared/data';
+import { SPAWN_POINTS } from '@/lib/seed-data/sub_bestiary/data';
 import { MODULE_COLORS, withOpacity, OPACITY_50 } from '@/lib/chart-colors';
 
 const ACCENT = MODULE_COLORS.content;

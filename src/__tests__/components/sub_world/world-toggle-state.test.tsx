@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { CollapsibleGroup } from '@/components/modules/core-engine/sub_world/_shared/CollapsibleGroup';
 import { PlaytimeTopologyOverlay } from '@/components/modules/core-engine/sub_world/playtime/PlaytimeTopologyOverlay';
-import { STATIC_WORLD } from '@/components/modules/core-engine/sub_world/_shared/data';
+import { STATIC_WORLD } from '@/lib/seed-data/sub_world/data';
 
 afterEach(cleanup);
 

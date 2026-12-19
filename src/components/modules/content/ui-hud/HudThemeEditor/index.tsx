@@ -8,9 +8,9 @@ import {
   ACCENT_CYAN,
   OPACITY_10,
 } from '@/lib/chart-colors';
-import { DEFAULT_THEME } from './constants';
+import { DEFAULT_THEME } from '@/lib/hud-theme/constants';
 import { generateUE5Config } from './helpers';
-import { writeParam, type HudThemeParam } from './themeSchema';
+import { writeParam, type HudThemeParam } from '@/lib/hud-theme/themeSchema';
 import { useAnimationLoop } from './useAnimationLoop';
 import { LivePreviewScene } from './LivePreviewScene';
 import { ParameterEditor } from './ParameterEditor';
@@ -22,7 +22,7 @@ import { copyToClipboard } from '@/lib/clipboard';
 import { downloadBlob } from '@/lib/download';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { useProjectStore } from '@/stores/projectStore';
-import type { HudTheme, RGBA } from './types';
+import type { HudTheme, RGBA } from '@/lib/hud-theme/types';
 
 // ── Main component ─────────────────────────────────────────────────────────
 

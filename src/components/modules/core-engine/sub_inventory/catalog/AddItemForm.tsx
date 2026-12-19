@@ -3,7 +3,7 @@
 import { Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { BlueprintPanel } from '../../unique-tabs/_design';
-import { ACCENT, RARITY_COLORS, ALL_ITEM_TYPES, type ItemData } from '../_shared/data';
+import { ACCENT, RARITY_COLORS, ALL_ITEM_TYPES, type ItemData } from '@/lib/seed-data/sub_inventory/data';
 import { withOpacity, OPACITY_12, OPACITY_25 } from '@/lib/chart-colors';
 import { focusRingStyle } from '@/lib/ui/focus-ring';
 

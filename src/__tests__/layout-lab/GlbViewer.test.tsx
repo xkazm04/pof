@@ -13,7 +13,7 @@ vi.mock('@react-three/drei', () => ({
   useGLTF: (url: string) => { if (url.includes('broken')) throw new Error('404'); return { scene: { url } }; },
 }));
 
-import { GlbViewer } from '@/components/layout-lab/steps/shared/GlbViewer';
+import { GlbViewer } from '@/components/ui/three/GlbViewer';
 
 afterEach(cleanup);
 

@@ -9,7 +9,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { ItemComparisonPanel } from '@/components/modules/core-engine/sub_inventory/catalog/ItemComparisonPanel';
 import { buildComparison, formatDelta, describeDelta } from '@/components/modules/core-engine/sub_inventory/catalog/itemComparison';
-import type { ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 
 afterEach(cleanup);
 

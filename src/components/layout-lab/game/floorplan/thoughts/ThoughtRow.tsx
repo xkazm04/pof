@@ -11,7 +11,7 @@
 import { useState } from 'react';
 import type { Thought } from '@pof-std/contracts';
 import { THOUGHT_KIND_LABEL } from '@pof-std/contracts';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { sinceWords } from '../productionModel';
 import { RESUMABLE, STATE_WORD, TROUBLE, currentPart, partWords, reasonOf, toReviewOf, troubleOf } from './thoughtModel';
 import { useThoughtMoves } from './useThoughtMoves';

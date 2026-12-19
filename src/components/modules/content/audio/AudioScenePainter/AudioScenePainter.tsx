@@ -13,7 +13,7 @@ import { ListenerLayer } from './ListenerLayer';
 import { AuditionReadout } from './AuditionReadout';
 import { ZoomCluster } from './ZoomCluster';
 import { DesktopCanvasNotice } from '@/components/ui/DesktopCanvasNotice';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 
 export function AudioScenePainter(props: AudioScenePainterProps) {
   const {

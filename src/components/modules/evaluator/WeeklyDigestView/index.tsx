@@ -13,7 +13,7 @@ import { UI_TIMEOUTS } from '@/lib/constants';
 import { formatDuration } from '@/lib/format';
 import { STATUS_INFO, MODULE_COLORS, ACCENT_VIOLET, STATUS_SUCCESS, STATUS_ERROR, ACCENT_ORANGE } from '@/lib/chart-colors';
 import { FetchError } from '@/components/modules/shared/FetchError';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { CompletionLedger } from '@/lib/roadmap/completion-ledger';
 import { EMPTY_PROGRESS } from './constants';
 import { formatDateRange, formatDigestMarkdown, renderDigestToCanvas, successRateText, successRateDelta } from './helpers';

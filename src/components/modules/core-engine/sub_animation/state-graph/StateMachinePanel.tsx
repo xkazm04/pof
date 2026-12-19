@@ -5,7 +5,7 @@ import { Activity, ChevronDown } from 'lucide-react';
 import { STATUS_WARNING, withOpacity, OPACITY_8 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
 import { STATUS_COLORS } from '../../unique-tabs/_shared';
-import { ACCENT, STATE_GROUPS, STATE_NODES, type StateNode } from '../_shared/data';
+import { ACCENT, STATE_GROUPS, STATE_NODES, type StateNode } from '@/lib/seed-data/sub_animation/data';
 import type { FeatureStatus, FeatureRow } from '@/types/feature-matrix';
 import { GRAPH_EDGES } from './state-machine-graph-data';
 import { StateMachineSvg } from './StateMachineSvg';

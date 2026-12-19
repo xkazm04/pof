@@ -10,7 +10,7 @@ import { allCatalogPipelines } from '@/lib/catalog/pipeline-registry';
 import { GTAI_GAME, GTAI_OMITTED } from '@/lib/games/gtai';
 import { catalogsForGame } from '@/lib/games/registry';
 import type { ManifestEntry } from '@/lib/games/types';
-import { CANON_PROFILES } from '@/lib/catalog/canon/profiles';
+import { CANON_PROFILES } from '@/lib/games/canonProfiles';
 import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
 
 const registered = allCatalogPipelines().map((p) => p.catalogId);

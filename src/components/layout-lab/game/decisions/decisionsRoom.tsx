@@ -7,7 +7,7 @@
  */
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { LoadingRow } from '@/components/ui/LoadingRow';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import { DecisionCard } from './decisionCard';
 import { useDecisionsBoard, useDecisionsGate } from './decisionsData';

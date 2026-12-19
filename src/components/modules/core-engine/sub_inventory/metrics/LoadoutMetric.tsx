@@ -1,6 +1,6 @@
 'use client';
 
-import { LOADOUT_SLOTS, ACCENT } from '../_shared/data';
+import { LOADOUT_SLOTS, ACCENT } from '@/lib/seed-data/sub_inventory/data';
 import { withOpacity, OPACITY_15, OPACITY_50 } from '@/lib/chart-colors';
 
 const total = LOADOUT_SLOTS.length;

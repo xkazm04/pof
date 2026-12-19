@@ -9,7 +9,7 @@ import {
   GLOW_SM, GLOW_MD, GLOW_LG, ACCENT_BLUE_BOLD, OVERLAY_WHITE,
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { arpgPreviewLayout } from '@/components/modules/core-engine/sub_ui/_shared/hudRegistry';
+import { arpgPreviewLayout } from '@/lib/seed-data/sub_ui/hudRegistry';
 
 const ACCENT = ACCENT_PINK;
 

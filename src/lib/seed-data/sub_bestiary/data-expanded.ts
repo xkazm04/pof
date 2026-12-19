@@ -4,7 +4,7 @@ import {
   STATUS_SUCCESS, STATUS_NEUTRAL, STATUS_SUBDUED,
   MODULE_COLORS, ACCENT_PURPLE_BOLD,
 } from '@/lib/chart-colors';
-import type { ArchetypeConfig, ArchetypeIconKey, EnemyRole, EnemyCategory, EnemyTier } from './data';
+import type { ArchetypeConfig, ArchetypeIconKey, EnemyRole, EnemyCategory, EnemyTier } from '@/lib/seed-data/sub_bestiary/data';
 
 /* ── Compact builder ──────────────────────────────────────────────────── */
 

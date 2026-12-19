@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import {
   MODULE_COLORS, ACCENT_EMERALD_DARK,
 } from '@/lib/chart-colors';
-import { COMBO_ABILITIES } from './_shared/data';
+import { COMBO_ABILITIES } from '@/lib/seed-data/sub_ability/data';
 import { useSpellbookData } from './_shared/context';
 import { SECTIONS } from './_shared/constants';
 import type { SpellbookView } from './_shared/types';

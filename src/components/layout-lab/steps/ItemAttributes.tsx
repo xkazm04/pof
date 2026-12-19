@@ -1,9 +1,9 @@
 'use client';
 
-import { Lbl } from './controls';
+import { Lbl } from '@/components/layout-lab/ui/controls';
 import { StaticStepFrame } from './StaticStepFrame';
 import { CliProduce } from './shared/CliProduce';
-import { DataTable } from './shared/DataTable';
+import { DataTable } from '@/components/layout-lab/ui/DataTable';
 import { ITEM_ATTR_SCHEMA } from './itemsSteps';
 import type { StepProps } from './stepProps';
 

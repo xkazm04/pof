@@ -10,7 +10,7 @@ import { render, cleanup } from '@testing-library/react';
 import { AddItemForm, type NewItemState } from '@/components/modules/core-engine/sub_inventory/catalog/AddItemForm';
 import { EditorTab } from '@/components/modules/core-engine/sub_inventory/dna-genome/EditorTab';
 import { PRESET_GENOMES, genomeToRadar } from '@/components/modules/core-engine/sub_inventory/dna-genome/data';
-import { ALL_ITEM_TYPES } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { ALL_ITEM_TYPES } from '@/lib/seed-data/sub_inventory/data';
 
 afterEach(cleanup);
 

@@ -9,8 +9,8 @@ import { ACCENT_PINK, STATUS_WARNING,
 import { BlueprintPanel } from '../../unique-tabs/_design';
 import { STATUS_COLORS } from '../../unique-tabs/_shared';
 import type { FeatureRow, FeatureStatus } from '@/types/feature-matrix';
-import type { ScreenNode, InputMode } from '../_shared/data';
-import { INPUT_MODE_COLORS } from '../_shared/data';
+import type { ScreenNode, InputMode } from '@/lib/seed-data/sub_ui/data';
+import { INPUT_MODE_COLORS } from '@/lib/seed-data/sub_ui/data';
 import type { ScreenEntry } from '@/lib/catalog/types';
 import { ScreenLifecycle } from '@/components/modules/core-engine/sub_ui/flow/ScreenLifecycle';
 

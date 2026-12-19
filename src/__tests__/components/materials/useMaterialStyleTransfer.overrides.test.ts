@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { useMaterialStyleTransfer } from '@/components/modules/content/materials/MaterialStyleTransfer/useMaterialStyleTransfer';
-import type { AnalyzedProperties, StyleTransferConfig } from '@/components/modules/content/materials/MaterialStyleTransfer/types';
+import type { AnalyzedProperties, StyleTransferConfig } from '@/lib/legacy-types/material-style-transfer/types';
 
 afterEach(() => {
   cleanup();

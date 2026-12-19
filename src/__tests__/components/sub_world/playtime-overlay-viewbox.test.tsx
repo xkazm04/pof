@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { PlaytimeTopologyOverlay } from '@/components/modules/core-engine/sub_world/playtime/PlaytimeTopologyOverlay';
-import { STATIC_WORLD, TOPOLOGY_NODES } from '@/components/modules/core-engine/sub_world/_shared/data';
+import { STATIC_WORLD, TOPOLOGY_NODES } from '@/lib/seed-data/sub_world/data';
 
 afterEach(cleanup);
 

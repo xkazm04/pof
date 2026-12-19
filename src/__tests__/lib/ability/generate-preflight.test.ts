@@ -7,7 +7,7 @@ import { deriveDefaultSpec } from '@/lib/ability/spec';
 import type { EditorAttribute, EditorEffect } from '@/lib/gas-codegen';
 import { MELEE_COMBO, GAS_TEMPLATES } from '@/components/modules/core-engine/sub_ability/blueprint/templates';
 import { SEED_ATTRIBUTES } from '@/components/modules/core-engine/sub_ability/blueprint/data';
-import { SPELLBOOK_ABILITIES } from '@/components/modules/core-engine/sub_ability/_shared/data';
+import { SPELLBOOK_ABILITIES } from '@/lib/seed-data/sub_ability/data';
 import { cppFloat } from '@/lib/genome/codegen';
 
 /** Fireball's catalog scalars — the ones the binding sends with every generate. */

@@ -10,7 +10,7 @@ import { AddItemForm, type NewItemState } from '@/components/modules/core-engine
 import { CatalogFiltersBar } from '@/components/modules/core-engine/sub_inventory/catalog/CatalogFiltersBar';
 import { TraitSlider } from '@/components/modules/core-engine/sub_inventory/dna-genome/TraitSlider';
 import { AXIS_CONFIGS } from '@/components/modules/core-engine/sub_inventory/dna-genome/data';
-import { ALL_ITEM_TYPES } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { ALL_ITEM_TYPES } from '@/lib/seed-data/sub_inventory/data';
 import type { TraitGene } from '@/types/item-genome';
 
 afterEach(cleanup);

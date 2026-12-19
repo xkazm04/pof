@@ -1,7 +1,7 @@
 import type { GenerationStep } from '@/lib/catalog/recipe';
 import type { ScreenEntry } from '@/lib/catalog/types';
 import { nextGenerationStep } from '@/lib/catalog/generationPlan';
-import { SCREEN_TO_FLOW } from '@/components/modules/core-engine/sub_ui/_shared/data';
+import { SCREEN_TO_FLOW } from '@/lib/seed-data/sub_ui/data';
 
 /**
  * The Screen Flow tab's link to its catalog: which screen-flow entity a row

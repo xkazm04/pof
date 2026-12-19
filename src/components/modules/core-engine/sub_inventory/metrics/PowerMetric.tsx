@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo } from 'react';
-import { ACCENT } from '../_shared/data';
-import { useInventoryItems } from '../_shared/useInventoryItems';
+import { ACCENT } from '@/lib/seed-data/sub_inventory/data';
+import { useInventoryItems } from '@/hooks/useInventoryItems';
 import { withOpacity, OPACITY_15, OPACITY_50 } from '@/lib/chart-colors';
 
 export function PowerMetric() {

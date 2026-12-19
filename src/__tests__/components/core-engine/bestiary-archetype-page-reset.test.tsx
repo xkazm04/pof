@@ -10,8 +10,8 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { ACCENT_ORANGE } from '@/lib/chart-colors';
 
-vi.mock('@/components/modules/core-engine/sub_bestiary/_shared/data', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/components/modules/core-engine/sub_bestiary/_shared/data')>();
+vi.mock('@/lib/seed-data/sub_bestiary/data', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/seed-data/sub_bestiary/data')>();
   const ARCHETYPES = actual.ARCHETYPES.map((a, i) => ({
     ...a,
     role: i < 30 ? 'melee' : i < 60 ? 'ranged' : 'tank',

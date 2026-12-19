@@ -1,6 +1,6 @@
 import { buildProjectContextHeader, getModuleName, type ProjectContext } from '@/lib/prompt-context';
 import { GENERATE_ALL_DIRECTLY } from '@/lib/prompts/_shared';
-import type { MenuFlowConfig, ScreenNode, ScreenTransition, ScreenType } from '@/components/modules/content/ui-hud/MenuFlowDiagram';
+import type { MenuFlowConfig, ScreenNode, ScreenTransition, ScreenType } from '@/lib/legacy-types/menu-flow/types';
 import { moduleKnowledge } from '@/lib/prompts/module-knowledge';
 
 const SCREEN_TYPE_OWNERSHIP: Record<ScreenType, string> = {

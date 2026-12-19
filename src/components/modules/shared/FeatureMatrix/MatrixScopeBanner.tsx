@@ -3,7 +3,7 @@
 import { STATUS_TOKENS } from '@/lib/status-token';
 import { StatusTag } from '@/components/ui/StatusTag';
 import type { ProjectScopeReport } from '@/lib/feature-matrix-db';
-import { describeMatrixScope } from './matrixScope';
+import { describeMatrixScope } from '@/lib/feature-matrix/matrixScope';
 
 /**
  * Says what the active project's scope let a feature-matrix read see.

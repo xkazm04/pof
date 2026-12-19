@@ -1,4 +1,4 @@
-import type { ClassNode } from '../_shared/data';
+import type { ClassNode } from '@/lib/seed-data/sub_character/data';
 
 export function countNodes(node: ClassNode): number {
   let count = 1;

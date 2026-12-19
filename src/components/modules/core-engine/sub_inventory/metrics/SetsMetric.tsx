@@ -1,6 +1,6 @@
 'use client';
 
-import { ITEM_SETS, ACCENT } from '../_shared/data';
+import { ITEM_SETS, ACCENT } from '@/lib/seed-data/sub_inventory/data';
 import { withOpacity, OPACITY_25, OPACITY_50 } from '@/lib/chart-colors';
 
 const setCount = ITEM_SETS.length;

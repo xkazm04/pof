@@ -17,7 +17,7 @@
 import { computeHit, type DamageType, type Defense } from '@/lib/combat/canon-kernel';
 import {
   COMBO_ABILITY_MAP, type ComboAbility, type ComboChain,
-} from '@/components/modules/core-engine/sub_ability/_shared/data';
+} from '@/lib/seed-data/sub_ability/data';
 
 export interface ComboScheduleOptions {
   /** Ability table to resolve ids against (defaults to the builder's COMBO_ABILITY_MAP). */

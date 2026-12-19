@@ -14,7 +14,7 @@ import {
   ELITE_MODIFIERS,
   applyModifiers,
   type EliteModifier,
-} from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+} from '@/lib/seed-data/sub_bestiary/data';
 import { statAxisOf, inertStatMods } from '@/lib/bestiary/elite-stat-axes';
 
 const mod = (id: string): EliteModifier => {

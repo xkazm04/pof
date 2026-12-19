@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { seedBestiaryEntries } from '@/lib/catalog/seed-bestiary';
 import { jsonUnsafeKeys } from '@/lib/catalog/entityPayload';
-import { ARCHETYPES, ARCHETYPE_ICONS, archetypeIcon } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { ARCHETYPES, ARCHETYPE_ICONS, archetypeIcon } from '@/lib/seed-data/sub_bestiary/data';
 import { ArchetypeIconGlyph } from '@/components/modules/core-engine/sub_bestiary/archetypes/ArchetypeIconGlyph';
 
 describe('bestiary entities are persistable (G1)', () => {

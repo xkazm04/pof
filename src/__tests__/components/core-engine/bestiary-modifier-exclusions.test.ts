@@ -7,7 +7,7 @@
  * the relation must hold from both sides.
  */
 import { describe, it, expect } from 'vitest';
-import { ELITE_MODIFIERS } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { ELITE_MODIFIERS } from '@/lib/seed-data/sub_bestiary/data';
 
 describe('ELITE_MODIFIERS exclusions', () => {
   const ids = new Set(ELITE_MODIFIERS.map((m) => m.id));

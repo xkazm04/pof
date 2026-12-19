@@ -7,7 +7,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Modal } from '@/components/ui/Modal';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { Button } from '@/components/layout-lab/ui/Button';
 import type { ArtRound } from '@/lib/games/art/artTypes';
 import { postArtVerdicts, type GateState } from '../cockpitData';

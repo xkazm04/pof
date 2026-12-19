@@ -7,7 +7,7 @@ import { motionSafe } from '@/lib/motion';
 import { useTabFeatures } from '@/hooks/useTabFeatures';
 import { TabHeader, LoadingSpinner, SubTabNavigation, type SubTab } from '../unique-tabs/_shared';
 import type { SubModuleId } from '@/types/modules';
-import { ACCENT, SUBTABS, type ItemCatalogSubtab } from './_shared/data';
+import { ACCENT, SUBTABS, type ItemCatalogSubtab } from '@/lib/seed-data/sub_inventory/data';
 import { CatalogGearTab } from './catalog/CatalogGearTab';
 import { EconomySourcingTab } from './economy/EconomySourcingTab';
 import { MechanicsScalingTab } from './mechanics/MechanicsScalingTab';

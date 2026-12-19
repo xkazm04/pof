@@ -12,7 +12,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Check, Lock, LockOpen, Pencil, RotateCcw, Sparkles, X } from 'lucide-react';
 import type { DecisionView } from '@pof-std/contracts';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { useSuspendableEffect } from '@/hooks/useSuspend';
 import { isSettled } from './model';
 import { useActionRunner } from './useActionRunner';

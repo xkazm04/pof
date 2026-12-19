@@ -7,7 +7,7 @@ import {
   FeatureCard as SharedFeatureCard, PipelineFlow,
 } from '../../unique-tabs/_shared';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { GAS_STEPS } from '../_shared/data';
+import { GAS_STEPS } from '@/lib/seed-data/sub_ability/data';
 import type { SectionProps } from '../_shared/types';
 
 const ACCENT = MODULE_COLORS.systems;

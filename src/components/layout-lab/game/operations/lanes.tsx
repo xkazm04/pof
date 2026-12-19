@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { LoadingRow } from '@/components/ui/LoadingRow';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { LanesBoard, RunnerRootView } from '@/lib/games/runners/runnerTypes';

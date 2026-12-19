@@ -3,7 +3,7 @@
 import { motion } from 'framer-motion';
 import { STATUS_WARNING, withOpacity, OPACITY_8, OPACITY_20 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { ACCENT, BUDGET_LIMITS } from '../_shared/data';
+import { ACCENT, BUDGET_LIMITS } from '@/lib/seed-data/sub_animation/data';
 
 /* ── Budget Tracker ────────────────────────────────────────────────────────── */
 

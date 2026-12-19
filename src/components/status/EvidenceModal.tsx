@@ -22,7 +22,7 @@ import { EvidenceEntityLedger, EntityVerdict } from './EvidenceEntityLedger';
 import { readProvenance, describeProducer } from '@/lib/provenance';
 import { CalibrationLabelBar } from './CalibrationLabelBar';
 
-const GlbViewer = dynamic(() => import('@/components/layout-lab/steps/shared/GlbViewer').then((m) => m.GlbViewer), {
+const GlbViewer = dynamic(() => import('@/components/ui/three/GlbViewer').then((m) => m.GlbViewer), {
   ssr: false,
   loading: () => <div style={{ height: 300, display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--lab-muted)' }}>Loading 3D viewer…</div>,
 });

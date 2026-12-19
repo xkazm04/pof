@@ -8,7 +8,7 @@ import {
   withOpacity,
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { ZONE_CONNECTIONS, TRANSITION_COLORS } from '../_shared/data';
+import { ZONE_CONNECTIONS, TRANSITION_COLORS } from '@/lib/seed-data/sub_world/data';
 
 export function ConnectionTable() {
   return (

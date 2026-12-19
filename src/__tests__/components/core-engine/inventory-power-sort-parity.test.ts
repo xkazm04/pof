@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DUMMY_ITEMS } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { DUMMY_ITEMS } from '@/lib/seed-data/sub_inventory/data';
 import { itemPower } from '@/components/modules/core-engine/sub_inventory/catalog/itemComparison';
 
 /**

@@ -4,7 +4,7 @@ import { BarChart3, Activity } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { BlueprintPanel, SectionHeader, NeonBar } from '../../unique-tabs/_design';
 import { ACCENT, KPI_CARDS } from '../_shared/data';
-import { WEAPON_ROSTER } from '../_shared/data-metrics';
+import { WEAPON_ROSTER } from '@/lib/seed-data/sub_combat/data-metrics';
 import { StatInfluencePanel } from './StatInfluencePanel';
 import { AbilityQuickPicker } from '../../sub_character/input/AbilityQuickPicker';
 import { CumulativeDamageSvg } from './CumulativeDamageSvg';

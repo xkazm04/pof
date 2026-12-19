@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { DEFAULT_ENEMY_LOOT_BINDINGS, DEFAULT_RARITY_GOLD } from './data-binding';
+import { DEFAULT_ENEMY_LOOT_BINDINGS, DEFAULT_RARITY_GOLD } from '@/lib/seed-data/sub_loot/data-binding';
 import { initialTunerState, tunerReducer, type TunerAction, type TunerState } from './bindingTuner';
 
 /** The shipped pity threshold: the Pity tab's slider and the Feature Map read it here. */

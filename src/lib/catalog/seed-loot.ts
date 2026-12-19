@@ -1,7 +1,7 @@
 import {
   DEFAULT_ENEMY_LOOT_BINDINGS,
   type EnemyLootBinding,
-} from '@/components/modules/core-engine/sub_loot/_shared/data-binding';
+} from '@/lib/seed-data/sub_loot/data-binding';
 import { lootTierOf } from '@/lib/loot/economy';
 import type { LootTableEntry } from './types';
 

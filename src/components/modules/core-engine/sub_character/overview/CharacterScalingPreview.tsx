@@ -5,7 +5,7 @@ import { Scaling } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { ACCENT_VIOLET, OPACITY_5, OPACITY_12, OPACITY_25, GLOW_MD, withOpacity } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader, NeonBar } from '../_shared/design';
-import { SCALING_PROPS } from '../_shared/data';
+import { SCALING_PROPS } from '@/lib/seed-data/sub_character/data';
 
 export function CharacterScalingPreview() {
   const [scalingLevel, setScalingLevel] = useState(1);

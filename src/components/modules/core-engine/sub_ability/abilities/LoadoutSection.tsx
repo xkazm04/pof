@@ -8,7 +8,7 @@ import { RadarChart } from '../../unique-tabs/_shared';
 import { BlueprintPanel, SectionHeader, GlowStat } from '../../unique-tabs/_design';
 import {
   OPTIMAL_LOADOUT, LOADOUT_RADAR, LOADOUT_SCORE, ALTERNATIVE_LOADOUTS,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_ability/data';
 
 export function LoadoutSection() {
   const [selectedLoadoutAbility, setSelectedLoadoutAbility] = useState(0);

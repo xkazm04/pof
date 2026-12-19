@@ -5,7 +5,7 @@
  * frames.json as thumbnails (served by the frame route, which reads only files a frames.json lists), and the choice
  * to point the build-health panel at this lane's worktree evidence.
  */
-import { DataTable } from '@/components/layout-lab/steps/shared/DataTable';
+import { DataTable } from '@/components/layout-lab/ui/DataTable';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import { ageText } from '@/lib/games/godot/buildHealthTypes';

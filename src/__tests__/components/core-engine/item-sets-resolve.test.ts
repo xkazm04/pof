@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ITEM_SETS, DUMMY_ITEMS } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { ITEM_SETS, DUMMY_ITEMS } from '@/lib/seed-data/sub_inventory/data';
 
 describe('ITEM_SETS pieces', () => {
   it('every set piece names an item that exists in the catalog', () => {

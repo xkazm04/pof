@@ -12,7 +12,7 @@
  */
 import type { ReactNode } from 'react';
 import { LoadingRow } from '@/components/ui/LoadingRow';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { MarkdownProse } from '@/components/ui/MarkdownProse';
 import { CodeViewer } from '@/components/ui/CodeViewer';
 import type { LabTheme } from '@/components/layout-lab/theme';

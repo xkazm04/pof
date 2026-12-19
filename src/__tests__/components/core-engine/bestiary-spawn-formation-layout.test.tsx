@@ -10,7 +10,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { SpawnFormationViz, type SpawnFormation } from '@/components/modules/core-engine/sub_bestiary/encounters/SpawnFormationViz';
-import { SPAWN_POINTS } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { SPAWN_POINTS } from '@/lib/seed-data/sub_bestiary/data';
 
 afterEach(cleanup);
 

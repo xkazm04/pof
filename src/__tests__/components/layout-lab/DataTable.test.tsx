@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 vi.mock('next/font/google', () => { const f = () => ({ className: 'm' }); return { IBM_Plex_Mono: f, Inter: f, JetBrains_Mono: f }; });
-import { DataTable } from '@/components/layout-lab/steps/shared/DataTable';
+import { DataTable } from '@/components/layout-lab/ui/DataTable';
 import { ArchetypeStep } from '@/components/layout-lab/steps/ArchetypeStep';
 import { useLabPipelineStore } from '@/components/layout-lab/labPipelineStore';
 import { LAB_THEMES } from '@/components/layout-lab/theme';

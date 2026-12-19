@@ -1,7 +1,7 @@
 'use client';
 
 import type { LabTheme } from './theme';
-import { LabButton } from './steps/controls';
+import { LabButton } from '@/components/layout-lab/ui/controls';
 import { useCatalogStore } from '@/stores/catalogStore';
 import type { SeedFinding, SeedFindingVerdict } from '@/lib/catalog/seedSync';
 

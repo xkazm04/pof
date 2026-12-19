@@ -1,6 +1,6 @@
 import { MODULE_COLORS, OPACITY_20 } from '@/lib/chart-colors';
 import type { AnimBPScanResult } from '@/app/api/filesystem/scan-animbp/route';
-import { ANIM_ACCENT } from './constants';
+import { ANIM_ACCENT } from '@/lib/legacy-types/animation-state-machine/constants';
 
 interface StateMachineDetailsProps {
   scanResult: AnimBPScanResult | null;

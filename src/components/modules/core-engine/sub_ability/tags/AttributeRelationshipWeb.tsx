@@ -6,7 +6,7 @@ import {
   STATUS_IMPROVED, ACCENT_EMERALD_DARK, MODULE_COLORS,
   withOpacity, OPACITY_12,
 } from '@/lib/chart-colors';
-import { ATTR_WEB_NODES, ATTR_WEB_EDGES, type AttrEdge } from '../_shared/data';
+import { ATTR_WEB_NODES, ATTR_WEB_EDGES, type AttrEdge } from '@/lib/seed-data/sub_ability/data';
 import { useSpellbookData } from '../_shared/context';
 
 export function AttributeRelationshipWeb() {

@@ -13,7 +13,7 @@ import { doneHeadline, type DoneProvenance } from './coachProvenance';
 import { statusColor } from './statusLanguage';
 import { Panel } from './ui/Panel';
 import { Button } from './ui/Button';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 
 interface NextStepCoachProps {
   t: LabTheme;

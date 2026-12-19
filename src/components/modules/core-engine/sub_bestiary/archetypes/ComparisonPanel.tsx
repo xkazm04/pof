@@ -4,8 +4,8 @@ import { motion } from 'framer-motion';
 import { Target } from 'lucide-react';
 import { BlueprintPanel, SectionHeader, NeonBar } from '../../unique-tabs/_design';
 import { RadarChart } from '../../unique-tabs/_shared';
-import type { ArchetypeConfig } from '../_shared/data';
-import { RADAR_DATA } from '../_shared/data';
+import type { ArchetypeConfig } from '@/lib/seed-data/sub_bestiary/data';
+import { RADAR_DATA } from '@/lib/seed-data/sub_bestiary/data';
 import { ArchetypeIconGlyph } from './ArchetypeIconGlyph';
 import { sameStatScale } from '@/lib/bestiary/stat-vocabulary';
 

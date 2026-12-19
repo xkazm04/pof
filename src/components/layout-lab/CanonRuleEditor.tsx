@@ -15,7 +15,7 @@ import { validateRuleDraft } from '@/lib/catalog/canon/validation';
 import type { ProjectRule, RuleCategory } from '@/lib/catalog/canon/types';
 import type { Result } from '@/types/result';
 import type { LabTheme } from './theme';
-import { Lbl, LabButton, LabInput, LabTextarea } from './steps/controls';
+import { Lbl, LabButton, LabInput, LabTextarea } from '@/components/layout-lab/ui/controls';
 
 export const CANON_CATEGORIES: RuleCategory[] = ['game', 'art', 'project'];
 

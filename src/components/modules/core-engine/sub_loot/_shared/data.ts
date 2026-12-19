@@ -4,7 +4,7 @@ import type { GaugeMetric, DiffEntry, HeatmapCell } from '@/types/unique-tab-imp
 import type { EntityMetadata } from '@/types/game-metadata';
 import { Layers, FlaskConical, Dices, Shield, DollarSign } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { ARCHETYPES } from '../../sub_bestiary/_shared/data';
+import { ARCHETYPES } from '@/lib/seed-data/sub_bestiary/data';
 import { rarityColor } from './rarityBadge';
 
 export const ACCENT = ACCENT_ORANGE;
@@ -368,9 +368,9 @@ export const DROUGHT_RARITY_OPTIONS = RARITY_TIERS.map(t => ({
 export {
   BEACON_CONFIGS, ECONOMY_SURPLUS, SMART_LOOT_DATA,
   DEFAULT_ENEMY_LOOT_BINDINGS, DEFAULT_RARITY_GOLD,
-} from './data-binding';
+} from '@/lib/seed-data/sub_loot/data-binding';
 
 export type {
   BeaconConfig, SmartLootSlot, EnemyLootBinding, EVResult,
   UE5LootEntry, UE5LootTableJson, SimulatedDrop,
-} from './data-binding';
+} from '@/lib/seed-data/sub_loot/data-binding';

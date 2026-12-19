@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { Download, Copy, Check, ClipboardPaste } from 'lucide-react';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { STATUS_SUCCESS, STATUS_WARNING, STATUS_ERROR } from '@/lib/chart-colors';
-import { exportStats } from './themeSchema';
+import { exportStats } from '@/lib/hud-theme/themeSchema';
 import { parseUE5Config, type HudImportResult } from './helpers';
-import type { HudTheme } from './types';
+import type { HudTheme } from '@/lib/hud-theme/types';
 
 export type CopyState = 'idle' | 'copied' | 'failed';
 

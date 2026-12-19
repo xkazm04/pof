@@ -1,6 +1,6 @@
 'use client';
 
-import { AGGRO_TABLE } from '../_shared/data';
+import { AGGRO_TABLE } from '@/lib/seed-data/sub_bestiary/data';
 import { ACCENT_RED, withOpacity, OPACITY_50 } from '@/lib/chart-colors';
 
 const threatCount = AGGRO_TABLE.length;

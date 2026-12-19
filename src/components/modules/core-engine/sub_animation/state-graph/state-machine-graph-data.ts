@@ -2,7 +2,7 @@ import {
   STATUS_SUCCESS, STATUS_ERROR, STATUS_WARNING,
   ACCENT_CYAN, ACCENT_EMERALD,
 } from '@/lib/chart-colors';
-import { ACCENT, STATE_GROUPS, STATE_NODES } from '../_shared/data';
+import { ACCENT, STATE_GROUPS, STATE_NODES } from '@/lib/seed-data/sub_animation/data';
 
 /* ── Module-scope graph data for SVG visualization ────────────────────────── */
 

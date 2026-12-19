@@ -12,7 +12,7 @@ import {
 import { MOTION_CONFIG, motionSafe } from '@/lib/motion';
 import { useNavigationStore } from '@/stores/navigationStore';
 import { BlueprintPanel, SectionHeader, CornerBrackets } from '../_shared/design';
-import { CLASS_TREE, type ClassNode } from '../_shared/data';
+import { CLASS_TREE, type ClassNode } from '@/lib/seed-data/sub_character/data';
 
 export function ClassHierarchy() {
   return (

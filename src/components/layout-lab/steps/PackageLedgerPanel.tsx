@@ -6,8 +6,8 @@ import { StatusTag } from '@/components/ui/StatusTag';
 import type { StatusLevel } from '@/lib/status-token';
 import type { PackageManifest } from '@/lib/catalog/packaging/packageArtifacts';
 import type { LedgerBlocker, LedgerState, LedgerUnverified, PackageLedger } from '@/lib/catalog/packaging/packageLedger';
-import { DataTable } from './shared/DataTable';
-import { LabButton } from './controls';
+import { DataTable } from '@/components/layout-lab/ui/DataTable';
+import { LabButton } from '@/components/layout-lab/ui/controls';
 import type { LabTheme } from '../theme';
 
 /** What `GET /api/pipeline-artifacts/package` returns. */

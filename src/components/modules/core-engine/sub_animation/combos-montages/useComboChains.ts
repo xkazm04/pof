@@ -7,7 +7,7 @@ import {
   deriveComboChains, COMBO_TARGET_SEC,
   type ComboChain, type ComboLink, type ComboLinkVerdict, type SkippedMontage,
 } from '@/lib/animation/combo-links';
-import { COMBO_CHAIN_NODES, COMBO_CHAIN_EDGES } from '../_shared/data';
+import { COMBO_CHAIN_NODES, COMBO_CHAIN_EDGES } from '@/lib/seed-data/sub_animation/data';
 
 /** One drawn node: a montage, a section, or (template) a fixture attack. */
 export interface ComboGraphNode {

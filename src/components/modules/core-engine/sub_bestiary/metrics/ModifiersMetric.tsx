@@ -1,6 +1,6 @@
 'use client';
 
-import { ELITE_MODIFIERS } from '../_shared/data';
+import { ELITE_MODIFIERS } from '@/lib/seed-data/sub_bestiary/data';
 import { ACCENT_ORANGE, withOpacity, OPACITY_50 } from '@/lib/chart-colors';
 
 const modCount = ELITE_MODIFIERS.length;

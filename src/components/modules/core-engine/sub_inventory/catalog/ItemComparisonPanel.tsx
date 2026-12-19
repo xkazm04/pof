@@ -6,9 +6,9 @@ import { STATUS_SUCCESS, STATUS_ERROR, STATUS_MUTED,
   withOpacity, OPACITY_20, OPACITY_12, OPACITY_30, OPACITY_10,
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { ACCENT, RARITY_COLORS, ALL_ITEM_TYPES, type ItemData } from '../_shared/data';
+import { ACCENT, RARITY_COLORS, ALL_ITEM_TYPES, type ItemData } from '@/lib/seed-data/sub_inventory/data';
 import { buildComparison, formatDelta, describeDelta } from './itemComparison';
-import { useInventoryItems } from '../_shared/useInventoryItems';
+import { useInventoryItems } from '@/hooks/useInventoryItems';
 
 /* ── Same-Type Item Comparison Panel (2-3 items) ────────────────────────── */
 

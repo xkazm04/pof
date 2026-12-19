@@ -7,7 +7,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { CompareHint } from '@/components/modules/core-engine/sub_bestiary/archetypes/CompareHint';
 import { ArchetypeGrid } from '@/components/modules/core-engine/sub_bestiary/archetypes/ArchetypeGrid';
-import { ARCHETYPES } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { ARCHETYPES } from '@/lib/seed-data/sub_bestiary/data';
 
 afterEach(cleanup);
 const noop = () => {};

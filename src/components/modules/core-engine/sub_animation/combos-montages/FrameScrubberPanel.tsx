@@ -5,7 +5,7 @@ import { useSuspendableEffect } from '@/hooks/useSuspend';
 import { Play, ChevronDown } from 'lucide-react';
 import { OVERLAY_WHITE, withOpacity, OPACITY_5, OPACITY_8, OPACITY_12, OPACITY_25, OPACITY_37 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { ACCENT, SCRUBBER_LANES, ALL_MONTAGES, MONTAGE_CATEGORIES, type MontageCategory, type MontageEntry } from '../_shared/data';
+import { ACCENT, SCRUBBER_LANES, ALL_MONTAGES, MONTAGE_CATEGORIES, type MontageCategory, type MontageEntry } from '@/lib/seed-data/sub_animation/data';
 import { useSafeMontage } from './useSafeMontage';
 
 /** Group montages by category for dropdown. */

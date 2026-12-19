@@ -3,7 +3,7 @@
 import { Zap, CircleDot, BookOpen, Info, Check, Ban } from 'lucide-react';
 import { MODULE_COLORS } from '@/lib/constants';
 import { STATUS_ERROR } from '@/lib/chart-colors';
-import type { MaterialConfiguratorConfig } from './types';
+import type { MaterialConfiguratorConfig } from '@/lib/legacy-types/material-configurator/types';
 import { SURFACES, FEATURES, GLOSSARY } from './constants';
 import { useMaterialParameterConfigurator } from './useMaterialParameterConfigurator';
 import { ParametersSection } from './ParametersSection';
@@ -16,7 +16,7 @@ export type {
   MaterialOutputType,
   ParameterRange,
   MaterialConfiguratorConfig,
-} from './types';
+} from '@/lib/legacy-types/material-configurator/types';
 
 // ── Component ──
 

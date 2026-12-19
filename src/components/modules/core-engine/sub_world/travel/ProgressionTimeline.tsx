@@ -10,7 +10,7 @@ import {
   withOpacity,
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { ZONE_PROGRESSION, TOTAL_ESTIMATED_DAYS, CURRENT_DAY } from '../_shared/data';
+import { ZONE_PROGRESSION, TOTAL_ESTIMATED_DAYS, CURRENT_DAY } from '@/lib/seed-data/sub_world/data';
 
 export function ProgressionTimeline() {
   const prefersReduced = useReducedMotion();

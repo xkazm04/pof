@@ -26,7 +26,7 @@ import {
   type BindingOverrides,
   type ResolvedBindings,
 } from '@/lib/character/input-bindings';
-import { INPUT_BINDINGS } from '@/components/modules/core-engine/sub_character/_shared/data';
+import { INPUT_BINDINGS } from '@/lib/seed-data/sub_character/data';
 
 /* ── Sub-tab → UE file mapping ─────────────────────────────────────────────── */
 

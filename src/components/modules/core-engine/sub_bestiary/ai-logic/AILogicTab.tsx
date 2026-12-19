@@ -9,7 +9,7 @@ import { MODULE_COLORS, ACCENT_CYAN, STATUS_SUCCESS,
 import type { FeatureRow, FeatureStatus } from '@/types/feature-matrix';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
 import { STATUS_COLORS, PipelineFlow } from '../../unique-tabs/_shared';
-import { AI_PIPELINE, ARCHETYPES, DETECTED_ENTITIES } from '../_shared/data';
+import { AI_PIPELINE, ARCHETYPES, DETECTED_ENTITIES } from '@/lib/seed-data/sub_bestiary/data';
 import { DEFAULT_SENSE, detectEntities, senseProfileFor } from '@/lib/bestiary/sense-profile';
 import { BTFlowchart } from './BTFlowchart';
 import { PerceptionConeViz } from './PerceptionConeViz';

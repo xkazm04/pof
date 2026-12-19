@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import {
   describeChangeRow, describeChanges, describeShift, describeSince, rankChanges, regressionQueue, type StepIndexOf,
 } from './labCatalogChanges';

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import { TACTICS_CONFIG, TACTICS_ENEMIES } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { TACTICS_CONFIG, TACTICS_ENEMIES } from '@/lib/seed-data/sub_bestiary/data';
 import { TacticsLegend } from '@/components/modules/core-engine/sub_bestiary/encounters/EncountersSubparts';
 
 afterEach(cleanup);

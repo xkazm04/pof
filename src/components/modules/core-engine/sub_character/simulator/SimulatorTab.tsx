@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { ComparisonMatrix } from './ComparisonMatrix';
 import { ArchetypeBalanceRadar } from './ArchetypeBalanceRadar';
 import { PredictiveBalanceSimulator } from './predictive/PredictiveBalanceSimulator';
-import { COMPARISON_CHARACTERS, computeBalanceScores } from '../_shared/data';
+import { COMPARISON_CHARACTERS, computeBalanceScores } from '@/lib/seed-data/sub_character/data';
 
 /** Number of characters selected by default — wide enough to see meaningful balance comparisons. */
 const DEFAULT_COMPARISON_COUNT = 4;

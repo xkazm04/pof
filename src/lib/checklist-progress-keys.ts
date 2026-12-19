@@ -23,8 +23,8 @@
  */
 
 import { getModuleChecklist } from '@/lib/module-registry';
-import { ANIMATION_STEPS } from '@/components/modules/content/animations/AnimationChecklist/constants';
-import { FALLBACK_STATES } from '@/components/modules/content/animations/AnimationStateMachine/constants';
+import { ANIMATION_STEPS } from '@/lib/legacy-types/animation-checklist/constants';
+import { FALLBACK_STATES } from '@/lib/legacy-types/animation-state-machine/constants';
 import type { SubModuleId } from '@/types/modules';
 
 /** A non-checklist surface that legitimately owns progress keys of its own. */

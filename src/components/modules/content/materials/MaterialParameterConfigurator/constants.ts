@@ -1,7 +1,7 @@
 import { Gem, Shirt, User, Droplets, Flame, Leaf, Blocks } from 'lucide-react';
 import { ACCENT_VIOLET, STATUS_BLOCKER, STATUS_IMPROVED, ACCENT_ORANGE, STATUS_SUCCESS, STATUS_WARNING, STATUS_MUTED, ACCENT_CYAN_LIGHT } from '@/lib/chart-colors';
 import { SURFACE_SPEC } from '@/lib/materials/surface-spec';
-import type { SurfaceDef, FeatureDef, ParamDef, GlossaryEntry } from './types';
+import type { SurfaceDef, FeatureDef, ParamDef, GlossaryEntry } from '@/lib/legacy-types/material-configurator/types';
 
 // ── Static Data ── (defaultFeatures come from the one surface spec; colours, icons and copy stay here)
 

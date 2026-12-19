@@ -6,7 +6,7 @@
  * Roster (`castingRoster.tsx`), the owner's pick on 2026-11-06 over the Dossier and Spotlight prototypes.
  */
 import { LoadingRow } from '@/components/ui/LoadingRow';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { CastingCharacter } from '@/lib/voice/castingTypes';
 import type { CastingView } from '@/lib/voice/castingView';

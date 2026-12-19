@@ -3,7 +3,7 @@ import { render, cleanup, fireEvent } from '@testing-library/react';
 import { SpatialStashGrid } from '@/components/modules/core-engine/sub_inventory/catalog/spatial-stash/SpatialStashGrid';
 import { SpatialStashPalette } from '@/components/modules/core-engine/sub_inventory/catalog/spatial-stash/SpatialStashPalette';
 import { setDragIntent } from '@/components/modules/core-engine/sub_inventory/catalog/spatial-stash/spatialDragState';
-import { getInventoryItems } from '@/components/modules/core-engine/sub_inventory/_shared/useInventoryItems';
+import { getInventoryItems } from '@/hooks/useInventoryItems';
 import { useSpatialInventoryStore } from '@/stores/spatialInventoryStore';
 import { getItemFootprint } from '@/lib/spatial-inventory';
 

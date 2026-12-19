@@ -1,7 +1,7 @@
 'use client';
 import { Zap, Volume2 } from 'lucide-react';
 import { useModuleCLI } from '@/hooks/useModuleCLI';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { ACCENT_VIOLET, OPACITY_15, OPACITY_30 } from '@/lib/chart-colors';
 import type { AudioSceneDocument, AudioZone } from '@/types/audio-scene';
 import { useDebouncedCommit } from './useDebouncedCommit';

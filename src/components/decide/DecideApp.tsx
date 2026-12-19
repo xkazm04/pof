@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { LoadingRow } from '@/components/ui/LoadingRow';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { labFontVars } from '@/components/layout-lab/fonts';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { completionOf, isPastOnboarding } from '@/lib/decision-studio/completion';

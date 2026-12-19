@@ -1,10 +1,10 @@
 import { Check, AlertTriangle, Sparkles } from 'lucide-react';
 import { ACCENT_ORANGE, STATUS_SUCCESS, MODULE_COLORS } from '@/lib/chart-colors';
 import { SchematicPanel } from '@/components/ui/SchematicPanel';
-import { ANIM_ACCENT } from './constants';
+import { ANIM_ACCENT } from '@/lib/legacy-types/animation-state-machine/constants';
 import { StateMachineEdges } from './StateMachineEdges';
 import { StateMachineNodes } from './StateMachineNodes';
-import type { StateNode, StateNodeView, TransitionEdge } from './types';
+import type { StateNode, StateNodeView, TransitionEdge } from '@/lib/legacy-types/animation-state-machine/types';
 
 interface StateMachineDiagramProps {
   displayStates: StateNode[];

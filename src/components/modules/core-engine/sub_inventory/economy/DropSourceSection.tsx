@@ -9,7 +9,7 @@ import { BlueprintPanel, SectionHeader, NeonBar } from '@/components/modules/cor
 import {
   ACCENT, RARITY_COLORS,
   CRYSTAL_STAFF_SOURCES,
-} from '@/components/modules/core-engine/sub_inventory/_shared/data';
+} from '@/lib/seed-data/sub_inventory/data';
 
 /* ── Drop Source Section ───────────────────────────────────────────────── */
 

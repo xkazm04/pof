@@ -46,7 +46,7 @@ vi.mock('@/components/modules/core-engine/unique-tabs/FeatureMapTab', () => ({
 }));
 
 import { ItemCatalog } from '@/components/modules/core-engine/sub_inventory';
-import { SUBTABS } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { SUBTABS } from '@/lib/seed-data/sub_inventory/data';
 import { useItemGenomeStore } from '@/stores/itemGenomeStore';
 
 beforeAll(() => {

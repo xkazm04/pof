@@ -7,7 +7,7 @@ import {
 } from '@/components/modules/content/ui-hud/MenuFlowDiagram/menuFlowLint';
 import { DEFAULT_MENU_FLOW } from '@/components/modules/content/ui-hud/MenuFlowDiagram/constants';
 import { screenIdentifier, buildMenuFlowPrompt } from '@/lib/prompts/menu-flow';
-import type { MenuFlowConfig, ScreenNode, ScreenTransition } from '@/components/modules/content/ui-hud/MenuFlowDiagram/types';
+import type { MenuFlowConfig, ScreenNode, ScreenTransition } from '@/lib/legacy-types/menu-flow/types';
 
 /**
  * Menu Flow lint: a topology that cannot compile (duplicate or invalid UCLASS / UENUM

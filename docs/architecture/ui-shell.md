@@ -1009,9 +1009,21 @@ All generic controls live in `src/components/layout-lab/ui/` and consume the tok
 | `IconButton` | Square variant of Button for icon-only actions (required `ariaLabel` → `aria-label`) |
 | `Chip` | Inline status badge; color via token name |
 | `Stat` | Label+value pair used in the composition-screen header strip |
-| `Field` / `Input` / `Textarea` | Labeled form controls; min font-size `var(--lab-fs-sm)` (≥ 14 px). `Input`/`Textarea` carry `focus-ring-inset` and merge the caller's className, so `steps/controls.tsx` `LabInput`/`LabTextarea` ride them as the themed adapter (name required: `label` or `ariaLabel`) |
+| `Field` / `Input` / `Textarea` | Labeled form controls; min font-size `var(--lab-fs-sm)` (≥ 14 px). `Input`/`Textarea` carry `focus-ring-inset` and merge the caller's className, so `ui/controls.tsx` `LabInput`/`LabTextarea` ride them as the themed adapter (name required: `label` or `ariaLabel`) |
+| `controls` / `ChartPanel` / `DataTable` | `Lbl`/`LabButton`/`LabInput`/`LabTextarea`, the shared chart (bars/scatter/histogram/waveform) and the key·value/row table. Moved here from `steps/controls.tsx` and `steps/shared/` (2026-12-19) because surfaces that outlive the workflow lab import them |
 | `Rail` | Titled scrollable column shell used by the catalog tree and pipeline timeline |
 | `VisuallyHidden` | SR-only text utility (no production importer today; `IconButton` names itself via `aria-label`) |
+
+**Keeper homes (decommission prep, 2026-12-19).** Shared pieces that the surviving surfaces (Floor Plan,
+`/decide`, `/status`, `/story`, lib, hooks, stores, API routes) imported from the doomed trees now live outside them:
+`src/components/ui/InlineErrorRetry.tsx` (was `modules/shared/`), `src/components/ui/three/` (`GlbViewer`, `GlbPreviewPanel`,
+was `layout-lab/steps/shared/`), `src/components/layout-lab/ui/` (`ChartPanel`, `DataTable`, `controls`), `src/lib/seed-data/<sub_module>/`
+(the modules' `_shared/data*.ts` seed tables + `sub_ui/hudRegistry`), `src/lib/legacy-types/<area>/` (pure types/constants
+lifted from module folders), `src/lib/hud-theme/` (HUD theme schema/diff/defaults), `src/lib/game-director/findingFix.ts`,
+`src/lib/feature-matrix/matrixScope.ts`, `src/hooks/useInventoryItems.ts`, and `src/lib/games/canonProfiles.ts`
+(`lib/catalog/canon/profiles.ts` is a one-line re-export until the catalog tree goes). `resolveUeRoot`/`ueRootExists` are owned by
+`src/lib/games/ueBinding.ts` (re-exported by `ueStaticCheckers`), with the lazy server-only fs accessor in `src/lib/server-node-modules.ts`.
+New code imports these homes, never the old module paths.
 
 Every interactive primitive carries `.focus-ring` (text controls: `.focus-ring-inset`) so keyboard focus is styled by the unified global
 token (`var(--focus-accent)` → `var(--lab-accent)` inside `[data-lab-root]`). No lab source may set `outline: 'none'` — the guard

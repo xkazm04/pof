@@ -3,8 +3,8 @@
 import { useMemo } from 'react';
 import { ListFilter, Eye, FileCode } from 'lucide-react';
 import { useActiveRuleset } from '@/stores/lootFilterStore';
-import { ACCENT } from '../_shared/data';
-import { useInventoryItems } from '../_shared/useInventoryItems';
+import { ACCENT } from '@/lib/seed-data/sub_inventory/data';
+import { useInventoryItems } from '@/hooks/useInventoryItems';
 import { evaluateRuleset } from '@/lib/loot-filter/engine';
 import { analyzeRuleset } from '@/lib/loot-filter/impact';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';

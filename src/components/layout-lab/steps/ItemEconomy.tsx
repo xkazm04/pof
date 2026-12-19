@@ -1,9 +1,9 @@
 'use client';
 
-import { Lbl } from './controls';
+import { Lbl } from '@/components/layout-lab/ui/controls';
 import { StaticStepFrame } from './StaticStepFrame';
 import { CliProduce } from './shared/CliProduce';
-import { ChartPanel } from './shared/ChartPanel';
+import { ChartPanel } from '@/components/layout-lab/ui/ChartPanel';
 import { expectedPrice, priceRatio, priceInBand } from './itemsSteps';
 import type { StepProps } from './stepProps';
 

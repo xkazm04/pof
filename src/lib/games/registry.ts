@@ -10,7 +10,7 @@
  * (`catalogsForGame`, `gamePipelineRows` via `scope.ts`, `authoringProfileOrNull`) answer for a well-formed
  * registered id by `REGISTERED_GAME_SHAPE`: a registered game declares no canon profile and no pipelines yet.
  */
-import { DEFAULT_CANON_PROFILE } from '@/lib/catalog/canon/profiles';
+import { DEFAULT_CANON_PROFILE } from '@/lib/games/canonProfiles';
 import type { BuiltInGameId, GameCatalogSplit, GameDef, GameId } from './types';
 import { BUILT_IN_GAME_IDS, isWellFormedGameId } from './types';
 import { POF_GAME } from './pof';

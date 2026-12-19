@@ -4,8 +4,8 @@ import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Bug, ChevronDown } from 'lucide-react';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { DECISION_LOG } from '../_shared/data';
-import type { DecisionEntry } from '../_shared/data';
+import { DECISION_LOG } from '@/lib/seed-data/sub_bestiary/data';
+import type { DecisionEntry } from '@/lib/seed-data/sub_bestiary/data';
 import { STATUS_WARNING, STATUS_INFO, STATUS_SUCCESS,
   withOpacity, OPACITY_15,
 } from '@/lib/chart-colors';

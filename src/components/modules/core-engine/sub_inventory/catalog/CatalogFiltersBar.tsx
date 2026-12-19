@@ -2,7 +2,7 @@
 
 import { Search, Plus, X } from 'lucide-react';
 import { BlueprintPanel } from '../../unique-tabs/_design';
-import { ACCENT, ALL_ITEM_TYPES } from '../_shared/data';
+import { ACCENT, ALL_ITEM_TYPES } from '@/lib/seed-data/sub_inventory/data';
 import { withOpacity, OPACITY_12, OPACITY_30 } from '@/lib/chart-colors';
 import { focusRingStyle } from '@/lib/ui/focus-ring';
 

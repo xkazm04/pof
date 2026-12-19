@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ARCHETYPES, KILL_DEATH_STATS, DIFFICULTY_SERIES } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { ARCHETYPES, KILL_DEATH_STATS, DIFFICULTY_SERIES } from '@/lib/seed-data/sub_bestiary/data';
 
 const byId = (id: string) => ARCHETYPES.find(a => a.id === id);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { DIFFICULTY_BRUTE } from '../_shared/data';
+import { DIFFICULTY_BRUTE } from '@/lib/seed-data/sub_bestiary/data';
 import { STATUS_ERROR, withOpacity, OPACITY_50 } from '@/lib/chart-colors';
 
 const points = DIFFICULTY_BRUTE;

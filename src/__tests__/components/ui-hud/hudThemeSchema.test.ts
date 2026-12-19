@@ -9,10 +9,10 @@ import {
   formatExportLine,
   formatCategoryLine,
   cppFixedFloat,
-} from '@/components/modules/content/ui-hud/HudThemeEditor/themeSchema';
+} from '@/lib/hud-theme/themeSchema';
 import { generateUE5Config, parseUE5Config } from '@/components/modules/content/ui-hud/HudThemeEditor/helpers';
-import { DEFAULT_THEME } from '@/components/modules/content/ui-hud/HudThemeEditor/constants';
-import type { HudTheme } from '@/components/modules/content/ui-hud/HudThemeEditor/types';
+import { DEFAULT_THEME } from '@/lib/hud-theme/constants';
+import type { HudTheme } from '@/lib/hud-theme/types';
 
 /**
  * One HUD theme parameter table. Each of the 20 UE UPROPERTYs the HUD Theme Editor
@@ -81,7 +81,7 @@ describe('themeDefaults', () => {
     expect(themeDefaults()).toEqual(BASE_DEFAULT_THEME);
     expect(DEFAULT_THEME).toEqual(themeDefaults());
     const constantsSrc = fs.readFileSync(
-      path.join(process.cwd(), 'src', 'components', 'modules', 'content', 'ui-hud', 'HudThemeEditor', 'constants.ts'),
+      path.join(process.cwd(), 'src', 'lib', 'hud-theme', 'constants.ts'),
       'utf8',
     );
     expect(constantsSrc).toMatch(/DEFAULT_THEME\s*:\s*HudTheme\s*=\s*themeDefaults\(\)/);

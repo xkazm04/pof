@@ -12,7 +12,7 @@ import { MoonStar } from 'lucide-react';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { MicroLabel } from '@/components/ui/MicroLabel';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { NightSummary } from '@/lib/games/nights/nightTypes';
 import { cockpitUrls, isNightPage, isNightsList, useApiRead } from '../cockpitData';

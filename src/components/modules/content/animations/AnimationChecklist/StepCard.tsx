@@ -9,8 +9,8 @@ import {
   ACCENT_VIOLET, ACCENT_CYAN, STATUS_SUCCESS, MODULE_COLORS,
   OPACITY_10, OPACITY_12, OPACITY_15, OPACITY_20, OPACITY_30,
 } from '@/lib/chart-colors';
-import type { ChecklistStep } from './types';
-import { ACCENT } from './constants';
+import type { ChecklistStep } from '@/lib/legacy-types/animation-checklist/types';
+import { ACCENT } from '@/lib/legacy-types/animation-checklist/constants';
 
 // ── Step Card ──
 

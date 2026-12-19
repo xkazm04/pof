@@ -1,6 +1,6 @@
 import { readoutDecimals } from '@/lib/format';
 import { ParamCue } from '@/components/modules/evaluator/ParamCue';
-import type { ParamDef, SurfaceDef } from './types';
+import type { ParamDef, SurfaceDef } from '@/lib/legacy-types/material-configurator/types';
 
 interface ParametersSectionProps {
   applicableParams: ParamDef[];

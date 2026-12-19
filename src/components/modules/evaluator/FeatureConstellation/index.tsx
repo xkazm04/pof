@@ -7,10 +7,10 @@ import { MODULE_LABELS } from '@/lib/module-registry';
 import { layoutModuleConstellation } from '@/lib/constellation/layout';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingRow } from '@/components/ui/LoadingRow';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { useFeatureStatuses } from '@/hooks/useFeatureStatuses';
 import { MatrixScopeBanner } from '@/components/modules/shared/FeatureMatrix/MatrixScopeBanner';
-import { countModuleRows } from '@/components/modules/shared/FeatureMatrix/matrixScope';
+import { countModuleRows } from '@/lib/feature-matrix/matrixScope';
 import type { SubModuleId } from '@/types/modules';
 import type { FeatureStatus } from '@/types/feature-matrix';
 import {

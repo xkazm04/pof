@@ -7,8 +7,8 @@ import type { AnimTransition } from '@/app/api/filesystem/scan-animbp/route';
 import { useBlenderMCPStore } from '@/stores/blenderMCPStore';
 import { logger } from '@/lib/logger';
 import { exportStatesToBlenderNLA } from '../shared/state-machine-shared';
-import type { StateNode, TransitionEdge, AnimationStateMachineProps } from './types';
-import { EMPTY_PROGRESS, FALLBACK_STATES, FALLBACK_TRANSITIONS } from './constants';
+import type { StateNode, TransitionEdge, AnimationStateMachineProps } from '@/lib/legacy-types/animation-state-machine/types';
+import { EMPTY_PROGRESS, FALLBACK_STATES, FALLBACK_TRANSITIONS } from '@/lib/legacy-types/animation-state-machine/constants';
 import { layoutStates, findReachableStates, findDeadEnds } from './helpers';
 import { useAnimBpScan } from './useAnimBpScan';
 

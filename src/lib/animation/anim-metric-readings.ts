@@ -13,7 +13,7 @@
  */
 
 import type { AssetManifest, AnimAssetEntry } from '@/types/pof-bridge';
-import { BUDGET_LIMITS } from '@/components/modules/core-engine/sub_animation/_shared/data';
+import { BUDGET_LIMITS } from '@/lib/seed-data/sub_animation/data';
 
 /** The animation Feature Map section ids that carry a tile (feature-map-config order). */
 export const ANIM_METRIC_IDS = [

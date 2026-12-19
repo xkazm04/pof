@@ -2,7 +2,7 @@ import type { Cpu } from 'lucide-react';
 import type { FeatureRow } from '@/types/feature-matrix';
 import type {
   TagNode, TagDepNode, TagDepEdge, AuditCategory, TagDetail, SpellbookAbility, GameplayEffectEntry,
-} from './data';
+} from '@/lib/seed-data/sub_ability/data';
 import type { TagAuditBreakdown } from '@/lib/ability/tag-audit';
 
 export type SpellbookSubtab =

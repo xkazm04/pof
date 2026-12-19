@@ -6,7 +6,7 @@ vi.mock('@/hooks/useModuleCLI', () => ({
 }));
 
 import { MechanicsScalingTab } from '@/components/modules/core-engine/sub_inventory/mechanics/MechanicsScalingTab';
-import { SCALING_LINES } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { SCALING_LINES } from '@/lib/seed-data/sub_inventory/data';
 import { buildBalancePrompt } from '@/components/modules/core-engine/sub_inventory/_shared/balance-prompt';
 import type { SubModuleId } from '@/types/modules';
 

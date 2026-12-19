@@ -9,10 +9,10 @@ import { ScreenEditor } from './ScreenEditor';
 import { TransitionList } from './TransitionList';
 import { FlowLintPanel } from './FlowLintPanel';
 import { exportBlockers, type MenuFlowSeverity } from './menuFlowLint';
-import type { MenuFlowConfig } from './types';
+import type { MenuFlowConfig } from '@/lib/legacy-types/menu-flow/types';
 
 // ── Re-exports (preserve original public surface) ──
-export type { ScreenType, ScreenNode, ScreenTransition, MenuFlowConfig } from './types';
+export type { ScreenType, ScreenNode, ScreenTransition, MenuFlowConfig } from '@/lib/legacy-types/menu-flow/types';
 export { DEFAULT_MENU_FLOW } from './constants';
 
 // ── Props ──

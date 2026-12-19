@@ -1,11 +1,11 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import type { LabTheme } from '../../theme';
+import type { LabTheme } from '@/components/layout-lab/theme';
 
 // three/r3f is client + WebGL only — load the .glb viewer lazily so it never hits SSR
 // and only pulls the 3D bundle for steps that actually render a mesh.
-const GlbViewer = dynamic(() => import('./GlbViewer').then((m) => m.GlbViewer), {
+const GlbViewer = dynamic(() => import('@/components/ui/three/GlbViewer').then((m) => m.GlbViewer), {
   ssr: false,
   loading: () => <div style={{ height: 260, display: 'grid', placeItems: 'center', fontSize: 12, opacity: 0.6 }}>Loading 3D viewer…</div>,
 });

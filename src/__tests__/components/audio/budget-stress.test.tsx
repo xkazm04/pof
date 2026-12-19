@@ -3,8 +3,8 @@ import { render, screen, cleanup, fireEvent, act, within } from '@testing-librar
 import { SettingsTab } from '@/components/modules/content/audio/AudioView/SettingsTab';
 import { BudgetStressPanel } from '@/components/modules/content/audio/AudioView/BudgetStressPanel';
 import { useAudioEventCatalogStore } from '@/components/modules/content/audio/audioEventCatalogStore';
-import { DEFAULT_EVENTS } from '@/components/modules/content/audio/AudioEventCatalog/constants';
-import type { AudioEvent } from '@/components/modules/content/audio/AudioEventCatalog/types';
+import { DEFAULT_EVENTS } from '@/lib/legacy-types/audio-event-catalog/constants';
+import type { AudioEvent } from '@/lib/legacy-types/audio-event-catalog/types';
 import type { AudioSceneDocument } from '@/types/audio-scene';
 
 /**

@@ -5,7 +5,7 @@ import {
 import { CRIT_MULTIPLIER } from '@/lib/combat/canon-kernel';
 import {
   WEAPONS, WEAPON_GROUPINGS, parseDamageMidpoint,
-} from '@/components/modules/core-engine/sub_combat/_shared/data-metrics';
+} from '@/lib/seed-data/sub_combat/data-metrics';
 
 // One weapon-DPS law on the canon kernel (scan-sweep --challenge combat-metrics/A):
 // the Combat Metrics tab, chart, STR/DEX sliders and Feature Map tiles all read

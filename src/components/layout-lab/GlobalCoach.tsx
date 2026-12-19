@@ -8,7 +8,7 @@ import { useGlobalCoach, GLOBAL_COACH_TOP_N } from './hooks/useGlobalCoach';
 import { COACH_HINT, type CoachCandidate, type CoachPriority } from './globalCoachModel';
 import { useOneShotLabStore } from '@/stores/oneShotLabStore';
 import { retryArtifacts } from './labArtifactCache';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 
 interface Props {
   t: LabTheme;

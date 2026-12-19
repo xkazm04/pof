@@ -6,7 +6,7 @@
  * "not recorded", never 0. A file with none of them shows its top-level values instead, so a schema this reader
  * does not know yet is still visible rather than silently empty.
  */
-import { DataTable } from '@/components/layout-lab/steps/shared/DataTable';
+import { DataTable } from '@/components/layout-lab/ui/DataTable';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import { METRIC_LABEL, type SessionMetric, type TelemetrySession } from '@/lib/games/combatLab/combatTypes';
 import { formatDuration } from '@/lib/format';

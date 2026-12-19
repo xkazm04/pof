@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { ProbabilityEntry } from '@/types/unique-tab-improvements';
-import { ACCENT } from '../_shared/data';
+import { ACCENT } from '@/lib/seed-data/sub_inventory/data';
 import { STATUS_SUBDUED,
   withOpacity, OPACITY_12, OPACITY_25, OPACITY_37,
 } from '@/lib/chart-colors';

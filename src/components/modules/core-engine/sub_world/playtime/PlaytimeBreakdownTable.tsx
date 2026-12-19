@@ -12,8 +12,8 @@ import {
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
 import { computeZonePlaytime, computeCumulativePath, type WorldModel } from '@/lib/world/world-model';
-import { formatPlaytime } from '../_shared/data';
-import type { PlaytimePathMode } from '../_shared/data';
+import { formatPlaytime } from '@/lib/seed-data/sub_world/data';
+import type { PlaytimePathMode } from '@/lib/seed-data/sub_world/data';
 
 /** Per-zone time bars for `world` (the what-if scenario, or the baseline when nothing is applied). */
 export function PlaytimeBreakdownTable({ mode, world }: { mode: PlaytimePathMode; world: WorldModel }) {

@@ -3,7 +3,7 @@ import {
   findingFixModuleId,
   buildFindingFixFeature,
   findingFixSessionKey,
-} from '@/components/modules/game-director/findingFix';
+} from '@/lib/game-director/findingFix';
 import type { PlaytestFinding } from '@/types/game-director';
 
 function makeFinding(overrides: Partial<PlaytestFinding> = {}): PlaytestFinding {

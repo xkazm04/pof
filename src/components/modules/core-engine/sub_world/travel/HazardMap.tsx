@@ -12,7 +12,7 @@ import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
 import {
   ENV_HAZARDS, HAZARD_TYPE_COLORS, HAZARD_WARNING_COLORS,
   ZONE_DANGER_SCORES,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_world/data';
 
 /* Severity glyphs — the warning level and the danger score both used to be
    carried by hue alone; each now leads with a distinct shape. */

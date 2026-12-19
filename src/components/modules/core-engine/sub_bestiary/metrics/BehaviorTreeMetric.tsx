@@ -1,6 +1,6 @@
 'use client';
 
-import { BT_TREE } from '../_shared/data';
+import { BT_TREE } from '@/lib/seed-data/sub_bestiary/data';
 import { ACCENT_EMERALD, withOpacity, OPACITY_50 } from '@/lib/chart-colors';
 
 const nodeCount = BT_TREE.length;

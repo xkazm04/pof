@@ -2,8 +2,8 @@ import { getModuleName, type ProjectContext } from '@/lib/prompt-context';
 import { getEngineFacts, type EngineFacts } from '@/lib/engine-facts';
 import { PromptBuilder } from '@/lib/prompts/prompt-builder';
 import { GENERATE_ALL_DIRECTLY, USE_MATERIAL_BEST_PRACTICES, MATERIAL_UPROPERTY_TUNING } from '@/lib/prompts/_shared';
-import type { MaterialConfiguratorConfig } from '@/components/modules/content/materials/MaterialParameterConfigurator';
-import type { ParentMaterialRef, ParentScalar } from '@/components/modules/content/materials/MaterialParameterConfigurator/types';
+import type { MaterialConfiguratorConfig } from '@/lib/legacy-types/material-configurator/types';
+import type { ParentMaterialRef, ParentScalar } from '@/lib/legacy-types/material-configurator/types';
 import { moduleKnowledge } from '@/lib/prompts/module-knowledge';
 import {
   SURFACE_SPEC, resolveShadingModel, shadingModelLabel, substrateQualifier, type RenderFeature,

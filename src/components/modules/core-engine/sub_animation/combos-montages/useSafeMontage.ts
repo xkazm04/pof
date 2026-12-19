@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import type { MontageEntry, NotifyLane } from '../_shared/data';
-import { SCRUBBER_TOTAL_FRAMES } from '../_shared/data';
+import type { MontageEntry, NotifyLane } from '@/lib/seed-data/sub_animation/data';
+import { SCRUBBER_TOTAL_FRAMES } from '@/lib/seed-data/sub_animation/data';
 
 export interface SafeMontageState {
   isEmpty: boolean;

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { Badge } from '@/components/ui/Badge';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { ACCENT_EMERALD, ACCENT_INDIGO, STATUS_WARNING, STATUS_ERROR } from '@/lib/chart-colors';
 import { TEXT_SCALE } from '@/lib/typography-scale';
 import { focusRingStyle, FOCUS_RING_CLASS } from '@/lib/ui/focus-ring';

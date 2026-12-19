@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import '@/lib/catalog/pipelines/registry.generated';
 import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
-import { CANON_PROFILES, DEFAULT_CANON_PROFILE } from '@/lib/catalog/canon/profiles';
+import { CANON_PROFILES, DEFAULT_CANON_PROFILE } from '@/lib/games/canonProfiles';
 import { ELEMENTS_BY_PROFILE, ELEMENTS_DEFAULT_PROFILE, elementsOf } from '@/lib/catalog/canon/elements';
 import { requiredFieldsOf } from '@/lib/catalog/acceptance/requiredFields';
 import { stepContractBlock } from '@/lib/catalog/contractPrompt';

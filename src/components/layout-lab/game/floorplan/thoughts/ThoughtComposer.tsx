@@ -9,7 +9,7 @@
 import { useId, useState } from 'react';
 import { Send } from 'lucide-react';
 import { THOUGHT_KINDS, THOUGHT_KIND_LABEL, type ThoughtKind } from '@pof-std/contracts';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { FpModal } from '../production/FpModal';
 import type { ThoughtAck, ThoughtMoves } from './useThoughtMoves';
 

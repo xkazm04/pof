@@ -4,8 +4,8 @@ import { render, screen, cleanup } from '@testing-library/react';
 /* The "Trajectories" stat must count the data it draws, as MovementMetrics
  * already does (`DODGE_TRAJECTORIES.length`). A sixth trajectory is the
  * control: a hand-typed "5" cannot follow it. */
-vi.mock('@/components/modules/core-engine/sub_character/_shared/data', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/components/modules/core-engine/sub_character/_shared/data')>();
+vi.mock('@/lib/seed-data/sub_character/data', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/seed-data/sub_character/data')>();
   return {
     ...real,
     DODGE_TRAJECTORIES: [

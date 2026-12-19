@@ -5,7 +5,7 @@ import {
 import type { BudgetBar } from '@/types/unique-tab-improvements';
 import type {
   AnimTransition, BreakpointWidget, HudContext, WidgetBinding, WidgetPlacement, ZLayer,
-} from '@/components/modules/core-engine/sub_ui/_shared/data';
+} from '@/lib/seed-data/sub_ui/data';
 
 /**
  * The one owner of HUD widget identity in the UI designer module. Each widget

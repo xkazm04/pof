@@ -7,7 +7,7 @@ import {
   buildLiveTagTree, buildLiveTagDeps, buildLiveTagDetailMap, buildLiveTagUsageFrequency,
   buildLiveTagAudit, buildLiveTagAuditCategories, buildLiveAttributes,
   type SpellbookAbility, type TagDetail, type TagNode,
-} from './data';
+} from '@/lib/seed-data/sub_ability/data';
 import type {
   SpellbookCooldownRow, SpellbookDatasetKey, SpellbookProvenance, SpellbookView,
 } from './types';

@@ -13,7 +13,7 @@ import { useModuleStore } from '@/stores/moduleStore';
 import { TaskFactory } from '@/lib/cli-task';
 import { getAppOrigin } from '@/lib/constants';
 import { AnimationStateMachine } from './AnimationStateMachine';
-import { EMPTY_PROGRESS } from './AnimationStateMachine/constants';
+import { EMPTY_PROGRESS } from '@/lib/legacy-types/animation-state-machine/constants';
 import { AnimationChecklist } from './AnimationChecklist';
 import { StateMachineEditorTab } from './StateMachineEditor/EditorTab';
 import { AIComboChoreographer } from './AIComboChoreographer';

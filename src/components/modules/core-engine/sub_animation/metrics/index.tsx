@@ -6,7 +6,7 @@ import { useManifest } from '@/hooks/useManifest';
 import {
   readAnimMetrics, isAnimMetricId, type AnimMetricId, type AnimMetricReading,
 } from '@/lib/animation/anim-metric-readings';
-import { ACCENT } from '../_shared/data';
+import { ACCENT } from '@/lib/seed-data/sub_animation/data';
 
 /**
  * Feature Map tiles for the Animation module. Each tile is ONE reading of the

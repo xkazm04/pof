@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { archetypeToEntry, seedBestiaryEntries } from '@/lib/catalog/seed-bestiary';
-import { ARCHETYPES } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
-import { DEFAULT_ENEMY_LOOT_BINDINGS } from '@/components/modules/core-engine/sub_loot/_shared/data-binding';
+import { ARCHETYPES } from '@/lib/seed-data/sub_bestiary/data';
+import { DEFAULT_ENEMY_LOOT_BINDINGS } from '@/lib/seed-data/sub_loot/data-binding';
 import { seedLootEntries } from '@/lib/catalog/seed-loot';
 
 describe('archetypeToEntry', () => {

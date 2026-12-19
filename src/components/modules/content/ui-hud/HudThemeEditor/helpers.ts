@@ -1,10 +1,10 @@
-import { CYCLE_DURATION } from './constants';
-import type { HudTheme, RGBA, DamageEvent } from './types';
+import { CYCLE_DURATION } from '@/lib/hud-theme/constants';
+import type { HudTheme, RGBA, DamageEvent } from '@/lib/hud-theme/types';
 import {
   HUD_THEME_PARAMS, HUD_PARAM_BY_UE_NAME, EXPORT_BLOCKS,
   formatCategoryLine, formatExportLine, writeParam,
   type ExportBlock,
-} from './themeSchema';
+} from '@/lib/hud-theme/themeSchema';
 
 // ── Utility ────────────────────────────────────────────────────────────────
 

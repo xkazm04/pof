@@ -22,7 +22,7 @@ import { PlatformBreakdown } from './PlatformBreakdown';
 import { HistoryTab } from './HistoryTab';
 import { describeBuildScope } from './buildScope';
 import { BuildScopeBanner } from './BuildScopeBanner';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 
 // ---------- Dashboard ----------
 

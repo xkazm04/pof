@@ -1,6 +1,6 @@
 'use client';
 
-import { ARCHETYPES, ENEMY_ROLE_COLORS } from '../_shared/data';
+import { ARCHETYPES, ENEMY_ROLE_COLORS } from '@/lib/seed-data/sub_bestiary/data';
 import { ACCENT_RED, withOpacity, OPACITY_50 } from '@/lib/chart-colors';
 
 const total = ARCHETYPES.length;

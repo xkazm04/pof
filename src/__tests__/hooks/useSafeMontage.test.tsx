@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useSafeMontage } from '@/components/modules/core-engine/sub_animation/combos-montages/useSafeMontage';
-import { SCRUBBER_TOTAL_FRAMES, type MontageEntry, type NotifyLane } from '@/components/modules/core-engine/sub_animation/_shared/data';
+import { SCRUBBER_TOTAL_FRAMES, type MontageEntry, type NotifyLane } from '@/lib/seed-data/sub_animation/data';
 
 function montage(id: string, totalFrames: number): MontageEntry {
   return { id, name: id, category: 'Attack', totalFrames, fps: 30, memorySizeMB: 1, hasRootMotion: false, blendInTime: 0.1 };

@@ -9,7 +9,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import type { AnimationEntry, StoredCatalogEntity } from '@/lib/catalog/types';
-import { ALL_MONTAGES } from '@/components/modules/core-engine/sub_animation/_shared/data';
+import { ALL_MONTAGES } from '@/lib/seed-data/sub_animation/data';
 
 afterEach(cleanup);
 

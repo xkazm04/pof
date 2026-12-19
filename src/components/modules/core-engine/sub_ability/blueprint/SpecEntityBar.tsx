@@ -6,7 +6,7 @@ import {
   ACCENT_CYAN, ACCENT_VIOLET, STATUS_SUCCESS, STATUS_ERROR,
   withOpacity, OPACITY_10, OPACITY_20, OPACITY_25,
 } from '@/lib/chart-colors';
-import { SPELLBOOK_ABILITIES } from '../_shared/data';
+import { SPELLBOOK_ABILITIES } from '@/lib/seed-data/sub_ability/data';
 import { CodegenStatusLine } from '../_shared/CodegenStatusLine';
 import { GeneratePreflight } from './GeneratePreflight';
 import { ACCENT } from './data';

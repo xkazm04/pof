@@ -3,7 +3,7 @@ import { apiSuccess, apiError } from '@/lib/api-utils';
 import { buildStepRecipe, CatalogNotFoundError } from '@/lib/catalog/headless';
 import { listRules } from '@/lib/project-rules-db';
 import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
-import { allShippedRules } from '@/lib/catalog/canon/profiles';
+import { allShippedRules } from '@/lib/games/canonProfiles';
 
 /**
  * GET /api/catalog/step-recipe?catalogId=&entityId=&step=[&direction=] → StepRecipe

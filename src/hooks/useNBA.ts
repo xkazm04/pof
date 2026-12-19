@@ -7,7 +7,7 @@ import { useFeatureStatuses } from '@/hooks/useFeatureStatuses';
 import { useModuleRunEvidence } from '@/hooks/useModuleRunEvidence';
 import { useMilestoneDeadlines } from '@/hooks/useMilestoneDeadlines';
 import { invalidateFeatureData } from '@/hooks/useModuleAggregates';
-import { countModuleRows } from '@/components/modules/shared/FeatureMatrix/matrixScope';
+import { countModuleRows } from '@/lib/feature-matrix/matrixScope';
 import type { ProjectScopeReport } from '@/lib/feature-matrix-db';
 import type { ImplementationPattern } from '@/types/pattern-library';
 import type { SubModuleId } from '@/types/modules';

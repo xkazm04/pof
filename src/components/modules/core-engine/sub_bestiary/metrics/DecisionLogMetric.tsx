@@ -1,6 +1,6 @@
 'use client';
 
-import { DECISION_LOG } from '../_shared/data';
+import { DECISION_LOG } from '@/lib/seed-data/sub_bestiary/data';
 import { ACCENT_PURPLE, withOpacity, OPACITY_50 } from '@/lib/chart-colors';
 
 const decisionCount = DECISION_LOG.length;

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { logger } from '@/lib/logger';
 import { LoadingRow } from '@/components/ui/LoadingRow';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { fetchHistory, fetchRun, deleteRun } from './client';

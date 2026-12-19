@@ -4,7 +4,7 @@ import { render, screen, cleanup, fireEvent, within } from '@testing-library/rea
 import { MetricsTab } from '@/components/modules/core-engine/sub_combat/metrics/MetricsTab';
 import {
   COMBO_SEQUENCES, WEAPON_ROSTER, comboDerivedDps,
-} from '@/components/modules/core-engine/sub_combat/_shared/data-metrics';
+} from '@/lib/seed-data/sub_combat/data-metrics';
 
 // One DPS meaning per surface (scan-sweep 2026-11-08, combat-metrics): Related Combos
 // sit beside weapon DPS, so they read the weapon-DPS law, not the authored 190-350 score.

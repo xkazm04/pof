@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
 import { ACCENT_RED, withOpacity, OPACITY_5, OPACITY_15 } from '@/lib/chart-colors';
 import { TimelineStrip } from '../../unique-tabs/_shared';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { EFFECT_TIMELINE_EVENTS } from '../_shared/data';
+import { EFFECT_TIMELINE_EVENTS } from '@/lib/seed-data/sub_ability/data';
 import type { TimelineEvent } from '@/types/unique-tab-improvements';
 
 const clampPct = (n: number) => Math.max(0, Math.min(100, n));

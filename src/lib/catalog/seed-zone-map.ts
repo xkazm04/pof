@@ -1,7 +1,7 @@
 import {
   ZONES,
   type ZoneRecord,
-} from '@/components/modules/core-engine/sub_world/_shared/data';
+} from '@/lib/seed-data/sub_world/data';
 import type { ZoneEntry } from './types';
 
 /** Convert one ZoneRecord into a Zone Map entry. */

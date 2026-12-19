@@ -4,7 +4,7 @@ import { Package, Search } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TradingCard } from './TradingCard';
 import { CatalogLifecycleCell } from '@/components/catalog/CatalogLifecycleCell';
-import type { ItemData } from '../_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import type { ItemEntry } from '@/lib/catalog/types';
 
 interface Props {

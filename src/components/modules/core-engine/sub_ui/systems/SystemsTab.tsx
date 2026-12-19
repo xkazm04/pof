@@ -7,7 +7,7 @@ import { ACCENT_PINK, STATUS_SUCCESS, STATUS_WARNING, STATUS_ERROR } from '@/lib
 import { BlueprintPanel, SectionHeader, NeonBar } from '../../unique-tabs/_design';
 import { HudCompositor } from '../hud-compositor';
 import { ArpgHudPreview } from './ArpgHudPreview';
-import { PERFORMANCE_BUDGETS, Z_LAYERS } from '../_shared/data';
+import { PERFORMANCE_BUDGETS, Z_LAYERS } from '@/lib/seed-data/sub_ui/data';
 
 const ACCENT = ACCENT_PINK;
 

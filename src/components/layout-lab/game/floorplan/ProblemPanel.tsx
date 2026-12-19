@@ -8,7 +8,7 @@
  */
 import { Network, Sparkles, User } from 'lucide-react';
 import type { Blocker, StatusSnapshot } from '@pof-std/contracts';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { MarkGlyph, PencilGlyph } from './DecisionMark';
 import { isAgentChoice, openFor, moverOf, problemClick, sevShort, sevWord, type ClickNote } from './model';
 import { useActionRunner, type ActionRunner } from './useActionRunner';

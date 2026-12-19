@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from 'react';
 import { Library, Check, X } from 'lucide-react';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { useAudioSetLibrary, type AudioSetOption } from './useAudioSetLibrary';
 

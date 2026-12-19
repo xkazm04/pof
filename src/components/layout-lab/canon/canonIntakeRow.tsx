@@ -4,8 +4,8 @@ import type { LabTheme } from '../theme';
 import type { IntakeDecision, IntakeStatus, StoredIntakeProposal } from '@/lib/games/intake/types';
 import type { StatusLevel } from '@/lib/status-token';
 import { StatusTag } from '@/components/ui/StatusTag';
-import { DataTable } from '../steps/shared/DataTable';
-import { LabButton } from '../steps/controls';
+import { DataTable } from '@/components/layout-lab/ui/DataTable';
+import { LabButton } from '@/components/layout-lab/ui/controls';
 
 const STATUS_LEVEL: Record<IntakeStatus, StatusLevel> = { pending: 'warn', accepted: 'ok', rejected: 'bad' };
 

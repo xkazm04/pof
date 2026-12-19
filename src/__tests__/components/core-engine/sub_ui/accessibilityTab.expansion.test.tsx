@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { AccessibilityTab, expansionBar } from '@/components/modules/core-engine/sub_ui/accessibility/AccessibilityTab';
-import { LANGUAGES } from '@/components/modules/core-engine/sub_ui/_shared/data';
+import { LANGUAGES } from '@/lib/seed-data/sub_ui/data';
 
 /**
  * scan-sweep night 2026-11-08 game-ui-hud: the localization expansion bar must

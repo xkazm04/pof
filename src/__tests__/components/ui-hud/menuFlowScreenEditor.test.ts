@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createElement } from 'react';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { ScreenEditor } from '@/components/modules/content/ui-hud/MenuFlowDiagram/ScreenEditor';
-import type { ScreenNode } from '@/components/modules/content/ui-hud/MenuFlowDiagram/types';
+import type { ScreenNode } from '@/lib/legacy-types/menu-flow/types';
 
 /**
  * Each widget becomes a UPROPERTY(meta=(BindWidget)) member of the screen's class, and

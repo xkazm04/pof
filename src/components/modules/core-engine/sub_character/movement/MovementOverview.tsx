@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
 import { ACCENT_EMERALD, ACCENT_ORANGE, OPACITY_25, GLOW_SM, withOpacity } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader, NeonBar } from '../_shared/design';
 import { DonutChart, AccelCurve } from '../../unique-tabs/charts';
-import { MOVEMENT_STATE_DISTRIBUTION } from '../_shared/data';
+import { MOVEMENT_STATE_DISTRIBUTION } from '@/lib/seed-data/sub_character/data';
 import { FEEL_PRESETS, type FeelProfile } from '@/lib/character-feel-optimizer';
 import { resolveStack } from '@/lib/feel-adjustment-layers';
 import { encodeCurves } from '@/lib/character/feel-curve-codec';

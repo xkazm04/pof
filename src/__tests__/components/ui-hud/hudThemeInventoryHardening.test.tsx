@@ -100,7 +100,7 @@ describe('HUD theme slider readouts print the precision the .h export writes', (
 describe('preview damage numbers live their full DamageLifetime across the loop wrap', () => {
   it('the 6.2s heal at DamageLifetime 3.0 is still alive 2.3s later (0.5s into the next loop)', async () => {
     const { getCombatEvents } = await import('@/components/modules/content/ui-hud/HudThemeEditor/helpers');
-    const { DEFAULT_THEME, CYCLE_DURATION } = await import('@/components/modules/content/ui-hud/HudThemeEditor/constants');
+    const { DEFAULT_THEME, CYCLE_DURATION } = await import('@/lib/hud-theme/constants');
     const theme = { ...DEFAULT_THEME, damageLifetime: 3.0 };
     const t = CYCLE_DURATION + 0.5;
     const heal = getCombatEvents(t, theme).damageEvents.find((e) => e.amount === 350);
@@ -110,7 +110,7 @@ describe('preview damage numbers live their full DamageLifetime across the loop 
 
   it('an event keeps one id for its whole life, even after an earlier one expires', async () => {
     const { getCombatEvents } = await import('@/components/modules/content/ui-hud/HudThemeEditor/helpers');
-    const { DEFAULT_THEME } = await import('@/components/modules/content/ui-hud/HudThemeEditor/constants');
+    const { DEFAULT_THEME } = await import('@/lib/hud-theme/constants');
     const fireId = (t: number) => getCombatEvents(t, DEFAULT_THEME).damageEvents.find((e) => e.amount === 892)!.id;
     // 1.3s: Physical (0.5s) still alive; 1.6s: it has expired (lifetime 1.0).
     expect(fireId(1.6)).toBe(fireId(1.3));
@@ -119,7 +119,7 @@ describe('preview damage numbers live their full DamageLifetime across the loop 
 
 describe('HUD theme colour picker keeps the colour alpha', () => {
   it('picking a new hue on a 0.5-alpha HealthBarColor keeps A = 0.50', async () => {
-    const { DEFAULT_THEME } = await import('@/components/modules/content/ui-hud/HudThemeEditor/constants');
+    const { DEFAULT_THEME } = await import('@/lib/hud-theme/constants');
     useHudDesignStore.getState().setThemeDraft('C:/P1', { ...DEFAULT_THEME, healthyColor: { r: 0.1, g: 0.8, b: 0.1, a: 0.5 } });
     render(<HudThemeEditor />);
     const swatch = screen.getByText('Healthy Color').parentElement!.querySelector('input[type="color"]') as HTMLInputElement;

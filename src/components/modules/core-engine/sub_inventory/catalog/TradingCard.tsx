@@ -8,8 +8,8 @@ import { OVERLAY_WHITE, STATUS_SUCCESS, STATUS_ERROR, STATUS_SUBDUED,
 } from '@/lib/chart-colors';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BlueprintPanel } from '../../unique-tabs/_design';
-import type { ItemData } from '../_shared/data';
-import { RARITY_COLORS, ITEM_SETS } from '../_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
+import { RARITY_COLORS, ITEM_SETS } from '@/lib/seed-data/sub_inventory/data';
 import { TradingCardTooltip } from './TradingCardTooltip';
 import { itemPower } from './itemComparison';
 import { logger } from '@/lib/logger';

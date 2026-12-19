@@ -8,7 +8,7 @@
  * Enter submits when something is set (not while typing).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { Exploration, StudioSubmit } from '@/lib/decision-studio/types';
 import { postSubmit, type SubmitAck } from './api';
 import { buildSubmit, draftProblem, type Draft } from './draft';

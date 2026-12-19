@@ -7,7 +7,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { BTFlowchart } from '@/components/modules/core-engine/sub_bestiary/ai-logic/BTFlowchart';
-import { BT_TREE } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { BT_TREE } from '@/lib/seed-data/sub_bestiary/data';
 
 afterEach(cleanup);
 

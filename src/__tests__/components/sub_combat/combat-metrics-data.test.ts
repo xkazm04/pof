@@ -3,8 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import {
   EFFECTIVENESS_DATA, DMG_TYPES, ARMOR_TYPES,
-} from '@/components/modules/core-engine/sub_combat/_shared/data-metrics';
-import * as dataMetrics from '@/components/modules/core-engine/sub_combat/_shared/data-metrics';
+} from '@/lib/seed-data/sub_combat/data-metrics';
+import * as dataMetrics from '@/lib/seed-data/sub_combat/data-metrics';
 
 // Shared combat-metrics data is internally consistent: what one field says, the
 // others agree with (scan-sweep night 2026-11-08, combat-metrics).
@@ -110,7 +110,7 @@ describe('combat-flow sankey conserves flow', () => {
 describe('hitstop scale', () => {
   it('MAX_HITSTOP is the largest authored hitstop, derived not re-typed', () => {
     expect(dataMetrics.MAX_HITSTOP).toBe(Math.max(...dataMetrics.HITSTOP_ABILITIES.map((a) => a.hitstop)));
-    const src = fs.readFileSync(path.join(process.cwd(), 'src', 'components', 'modules', 'core-engine', 'sub_combat', '_shared', 'data-metrics.ts'), 'utf8')
+    const src = fs.readFileSync(path.join(process.cwd(), 'src', 'lib', 'seed-data', 'sub_combat', 'data-metrics.ts'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     expect(src).not.toMatch(/export const MAX_HITSTOP\s*=\s*[\d.]+\s*;/);
   });

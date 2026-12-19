@@ -26,7 +26,7 @@ import { requireOperator } from '@/lib/api-auth';
 import { listEntities, listAllEntities, getEntity, upsertEntity, deleteEntity, type CatalogEntitySource } from '@/lib/catalog-db';
 import { codeSeededEntities, entityCollisions } from '@/lib/catalog/seed';
 import type { AuthoredProvenance, EntityProvenance, StoredCatalogEntity } from '@/lib/catalog/types';
-import { CANON_PROFILES } from '@/lib/catalog/canon/profiles';
+import { CANON_PROFILES } from '@/lib/games/canonProfiles';
 import type { Result } from '@/types/result';
 
 /**

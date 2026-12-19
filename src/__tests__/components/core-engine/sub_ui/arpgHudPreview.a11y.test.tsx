@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { ArpgHudPreview } from '@/components/modules/core-engine/sub_ui/systems/ArpgHudPreview';
-import { arpgPreviewLayout } from '@/components/modules/core-engine/sub_ui/_shared/hudRegistry';
+import { arpgPreviewLayout } from '@/lib/seed-data/sub_ui/hudRegistry';
 import { STATUS_WARNING } from '@/lib/chart-colors';
 
 /**

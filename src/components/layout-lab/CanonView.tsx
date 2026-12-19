@@ -3,12 +3,12 @@
 import { useEffect, useState } from 'react';
 import type { LabTheme } from './theme';
 import type { ProjectRule, RuleCategory } from '@/lib/catalog/canon/types';
-import { CANON_PROFILES, DEFAULT_CANON_PROFILE, profileOfRule } from '@/lib/catalog/canon/profiles';
+import { CANON_PROFILES, DEFAULT_CANON_PROFILE, profileOfRule } from '@/lib/games/canonProfiles';
 import { TabBar } from '@/components/ui/TabBar';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useCanonStore } from './canonStore';
 import { CanonDriftPanel, driftCount } from './CanonDriftPanel';
-import { LabButton } from './steps/controls';
+import { LabButton } from '@/components/layout-lab/ui/controls';
 import { CANON_CATEGORIES as CATEGORIES, CanonRuleEditor } from './CanonRuleEditor';
 import { CanonIntakePanel } from './canon/canonIntakePanel';
 import { useActiveGameStore } from '@/stores/activeGameStore';

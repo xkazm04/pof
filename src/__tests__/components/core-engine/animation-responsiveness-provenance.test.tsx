@@ -27,7 +27,7 @@ import {
   computeResponsiveness, timingsFromManifest, stateFromMontageName,
   RESPONSIVENESS_GRADE_THRESHOLDS, getGrade,
   type DerivedMontageTiming,
-} from '@/components/modules/core-engine/sub_animation/_shared/data';
+} from '@/lib/seed-data/sub_animation/data';
 
 const MS = /\d+\s*ms\b/;
 const GRADE_WORDS = RESPONSIVENESS_GRADE_THRESHOLDS.map((t) => t.label);

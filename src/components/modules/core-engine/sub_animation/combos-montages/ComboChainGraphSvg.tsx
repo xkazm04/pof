@@ -2,7 +2,7 @@
 
 import { useId, useMemo } from 'react';
 import { STATUS_ERROR, ACCENT_CYAN, withOpacity, OPACITY_8, OPACITY_20, OPACITY_30 } from '@/lib/chart-colors';
-import { ACCENT } from '../_shared/data';
+import { ACCENT } from '@/lib/seed-data/sub_animation/data';
 import { VERDICT_COLOR, type ComboGraph, type ComboGraphEdge } from './useComboChains';
 
 interface ComboChainGraphSvgProps {

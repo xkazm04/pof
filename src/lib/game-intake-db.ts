@@ -21,7 +21,7 @@ import { intakeContextFor, parseIntakeCallback } from '@/lib/games/intake/parse'
 import { upsertGameEntityFile, upsertGameRuleFile } from '@/lib/games/intake/files';
 import type { IntakeDecision, IntakeProposal, IntakeStatus, StoredIntakeProposal } from '@/lib/games/intake/types';
 import type { StoredCatalogEntity } from '@/lib/catalog/types';
-import { profileOfRule } from '@/lib/catalog/canon/profiles';
+import { profileOfRule } from '@/lib/games/canonProfiles';
 import type { Result } from '@/types/result';
 
 let ensuredDb: Database.Database | null = null;

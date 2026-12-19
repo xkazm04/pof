@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, screen } from '@testing-library/react';
 import { AffixSlotPanels } from '@/components/modules/core-engine/sub_inventory/catalog/AffixSlotPanels';
 import { SetBonusSection } from '@/components/modules/core-engine/sub_inventory/catalog/SetBonusSection';
-import { ITEM_SETS } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { ITEM_SETS } from '@/lib/seed-data/sub_inventory/data';
 
 afterEach(cleanup);
 

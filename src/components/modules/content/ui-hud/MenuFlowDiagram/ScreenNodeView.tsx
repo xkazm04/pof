@@ -3,7 +3,7 @@
 import { STATUS_ERROR, STATUS_WARNING } from '@/lib/chart-colors';
 import { NODE_W, NODE_H, SCREEN_TYPES } from './constants';
 import type { MenuFlowSeverity } from './menuFlowLint';
-import type { ScreenNode } from './types';
+import type { ScreenNode } from '@/lib/legacy-types/menu-flow/types';
 
 interface ScreenNodeViewProps {
   scr: ScreenNode;

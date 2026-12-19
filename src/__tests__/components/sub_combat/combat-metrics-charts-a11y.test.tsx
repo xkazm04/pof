@@ -3,7 +3,7 @@ import { render, cleanup } from '@testing-library/react';
 import { GroupedDpsBarChart } from '@/components/modules/core-engine/sub_combat/metrics/GroupedDpsBarChart';
 import { ProportionalSankey } from '@/components/modules/core-engine/sub_combat/metrics/ProportionalSankey';
 import { CumulativeDamageSvg } from '@/components/modules/core-engine/sub_combat/metrics/CumulativeDamageSvg';
-import { WEAPON_ROSTER } from '@/components/modules/core-engine/sub_combat/_shared/data-metrics';
+import { WEAPON_ROSTER } from '@/lib/seed-data/sub_combat/data-metrics';
 
 // Chart values are reachable without a mouse (scan-sweep 2026-11-08, accessibility-checker):
 // every weapon bar carries its name and DPS as a <title>, every metrics svg is a named image.

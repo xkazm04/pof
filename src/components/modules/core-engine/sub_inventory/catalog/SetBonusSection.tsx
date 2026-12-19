@@ -4,7 +4,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { Crown, ChevronDown, Filter } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { ACCENT, ITEM_SETS } from '../_shared/data';
+import { ACCENT, ITEM_SETS } from '@/lib/seed-data/sub_inventory/data';
 import { STATUS_SUBDUED, STATUS_ERROR, STATUS_SUCCESS,
   withOpacity, OPACITY_5, OPACITY_10, OPACITY_12, OPACITY_25, OPACITY_30, OPACITY_37,
 } from '@/lib/chart-colors';

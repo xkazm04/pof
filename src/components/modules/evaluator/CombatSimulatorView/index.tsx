@@ -9,7 +9,7 @@ import { ProgressRing } from '@/components/ui/ProgressRing';
 import { DashboardHeader } from '@/components/ui/DashboardHeader';
 import { MetricLabel } from '@/components/ui/MetricLabel';
 import { ABComparisonPanel } from '@/components/modules/evaluator/ABComparisonPanel';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { useCombatSimulatorStore } from '@/stores/combatSimulatorStore';
 import { STATUS_NEUTRAL, STATUS_ERROR } from '@/lib/chart-colors';

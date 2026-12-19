@@ -16,7 +16,7 @@ import {
   DEFAULT_GRID_ROWS,
   type PlacedItem,
 } from '@/lib/spatial-inventory';
-import type { ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 
 function makeItem(over: Partial<ItemData> = {}): ItemData {
   return {

@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { cockpitUrls, isArtBoard, isArtRound, useApiRead } from '../cockpitData';
 import { CockpitRoster } from '../cockpitRoster';
 import { useDecisionsGate } from '../../decisions/decisionsData';

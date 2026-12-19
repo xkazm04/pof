@@ -1,6 +1,6 @@
 'use client';
 
-import { EXPANDED_WAVES } from '../_shared/data';
+import { EXPANDED_WAVES } from '@/lib/seed-data/sub_bestiary/data';
 import { STATUS_WARNING, withOpacity, OPACITY_50 } from '@/lib/chart-colors';
 
 const waveCount = EXPANDED_WAVES.length;

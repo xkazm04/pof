@@ -1,5 +1,5 @@
 import { ACCENT_VIOLET } from '@/lib/chart-colors';
-import type { StateNode, TransitionEdge } from './types';
+import type { StateNode, TransitionEdge } from '@/lib/legacy-types/animation-state-machine/types';
 
 export const ANIM_ACCENT = ACCENT_VIOLET;
 

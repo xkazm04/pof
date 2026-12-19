@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PRIORITY_CONFIG } from '@/components/modules/content/audio/AudioEventCatalog/constants';
+import { PRIORITY_CONFIG } from '@/lib/legacy-types/audio-event-catalog/constants';
 import { withOpacity, OPACITY_10 } from '@/lib/chart-colors';
 
 /**

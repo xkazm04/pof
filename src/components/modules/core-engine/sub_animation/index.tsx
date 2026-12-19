@@ -8,7 +8,7 @@ import { useCatalogEntities } from '@/stores/catalogStore';
 import { useGeneration } from '@/hooks/useGeneration';
 import { CatalogLifecycleCell } from '@/components/catalog/CatalogLifecycleCell';
 import type { AnimationEntry, StoredCatalogEntity } from '@/lib/catalog/types';
-import { ALL_MONTAGES } from './_shared/data';
+import { ALL_MONTAGES } from '@/lib/seed-data/sub_animation/data';
 import {
   TabHeader,
   LoadingSpinner,
@@ -18,7 +18,7 @@ import {
   type SubTab,
 } from '../unique-tabs/_shared';
 import type { SubModuleId } from '@/types/modules';
-import { ACCENT, ANIM_SUBTABS, type AnimSubtab } from './_shared/data';
+import { ACCENT, ANIM_SUBTABS, type AnimSubtab } from '@/lib/seed-data/sub_animation/data';
 import { VisibleSection } from '../unique-tabs/VisibleSection';
 import FeatureMapTab from '../unique-tabs/FeatureMapTab';
 import { renderAnimMetric } from './metrics';

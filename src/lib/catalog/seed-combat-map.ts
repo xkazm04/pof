@@ -1,7 +1,7 @@
 import {
   COMBO_SEQUENCES,
   type ComboSequence,
-} from '@/components/modules/core-engine/sub_combat/_shared/data-metrics';
+} from '@/lib/seed-data/sub_combat/data-metrics';
 import type { CombatInteractionEntry, ArenaSliceEntry } from './types';
 import { ARENA_SLICES, type ArenaSliceSpec } from './arena-slice';
 

@@ -16,7 +16,7 @@
  *  - {@link resolveStepJump} — a jump that names a step by LABEL resolves its index against
  *    the TARGET entity's own list, never a position in another list.
  */
-import { labIdentityOf } from '@/lib/catalog/canon/profiles';
+import { labIdentityOf } from '@/lib/games/canonProfiles';
 import { getCatalogPipeline } from '@/lib/catalog/pipeline-registry';
 import { stepLabelsForProfile } from '@/lib/catalog/stepScope';
 import type { CatalogEntityBase } from '@/lib/catalog/types';

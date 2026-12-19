@@ -6,7 +6,7 @@
  * sanity findings. Pure (facets render the output).
  */
 
-import { DEFAULT_RARITY_GOLD } from '@/components/modules/core-engine/sub_loot/_shared/data-binding';
+import { DEFAULT_RARITY_GOLD } from '@/lib/seed-data/sub_loot/data-binding';
 
 /** Rarity tiers in the order `rarityWeights` indices map to. */
 export const RARITY_ORDER = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'] as const;

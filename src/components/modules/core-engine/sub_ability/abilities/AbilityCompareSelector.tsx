@@ -8,7 +8,7 @@ import { ScalableSelector } from '@/components/shared/ScalableSelector';
 import {
   ELEMENT_COLORS,
   type SpellbookAbility, type AbilityElement,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_ability/data';
 
 interface Props {
   abilities: SpellbookAbility[];

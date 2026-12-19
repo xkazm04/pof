@@ -11,7 +11,7 @@ import { BestiaryFilters } from '@/components/modules/core-engine/sub_bestiary/a
 import { RadarComparison } from '@/components/modules/core-engine/sub_bestiary/archetypes/RadarComparison';
 import { ArchetypeCard } from '@/components/modules/core-engine/sub_bestiary/archetypes/ArchetypeCard';
 import { BTFlowchart } from '@/components/modules/core-engine/sub_bestiary/ai-logic/BTFlowchart';
-import { ARCHETYPES } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { ARCHETYPES } from '@/lib/seed-data/sub_bestiary/data';
 
 afterEach(cleanup);
 const noop = () => {};

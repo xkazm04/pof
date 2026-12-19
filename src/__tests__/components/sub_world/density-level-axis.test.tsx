@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import { DensityLevelGroup } from '@/components/modules/core-engine/sub_world/density/DensityLevelGroup';
-import { LEVEL_RANGE_BARS } from '@/components/modules/core-engine/sub_world/_shared/data';
+import { LEVEL_RANGE_BARS } from '@/lib/seed-data/sub_world/data';
 
 describe('DensityLevelGroup level axis scaling', () => {
   it('scales the axis to the highest zone level instead of the frozen MAX_LEVEL=7', () => {

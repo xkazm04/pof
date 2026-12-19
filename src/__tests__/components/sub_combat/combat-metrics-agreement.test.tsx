@@ -81,7 +81,7 @@ describe('combat metrics agree on one weapon-DPS law', () => {
       }
     }
     const data = fs.readFileSync(
-      path.join(ROOT, 'src', 'components', 'modules', 'core-engine', 'sub_combat', '_shared', 'data-metrics.ts'), 'utf8');
+      path.join(ROOT, 'src', 'lib', 'seed-data', 'sub_combat', 'data-metrics.ts'), 'utf8');
     expect(data).not.toMatch(/export const DPS_STRATEGIES\b/);
     expect(data).not.toMatch(/export const DPS_MAX\b/);
     const model = fs.readFileSync(path.join(ROOT, 'src', 'lib', 'combat', 'weapon-throughput.ts'), 'utf8');

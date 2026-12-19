@@ -1,5 +1,5 @@
-import type { HudTheme } from './types';
-import { themeDefaults } from './themeSchema';
+import type { HudTheme } from '@/lib/hud-theme/types';
+import { themeDefaults } from '@/lib/hud-theme/themeSchema';
 
 // ── Defaults (matching C++ UPROPERTYs) ─────────────────────────────────────
 

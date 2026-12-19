@@ -11,7 +11,7 @@ import { tryApiFetch } from '@/lib/api-utils';
 import { useProjectStore } from '@/stores/projectStore';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { ACCENT } from '../_shared/data';
+import { ACCENT } from '@/lib/seed-data/sub_animation/data';
 
 /* ── The ledger the route returns (mirrors src/lib/animation/reality-ledger.mjs) ─ */
 

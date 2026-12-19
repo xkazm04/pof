@@ -14,7 +14,7 @@
  * (mounted once per surface) mirrors them into the URL `g` param.
  */
 import { useId } from 'react';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { GAMES } from '@/lib/games/registry';
 import { GAME_IDS, type GameId } from '@/lib/games/types';
 import { useActiveGame, useActiveGameStore } from '@/stores/activeGameStore';

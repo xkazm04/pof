@@ -4,8 +4,8 @@ import { useMemo, useState } from 'react';
 import { useAudioEventCatalogStore, selectSceneEvents } from '@/components/modules/content/audio/audioEventCatalogStore';
 import {
   DEFAULT_EVENTS, PRIORITY_CONFIG, MAX_EVENT_CONCURRENCY, clampEventConcurrency,
-} from '@/components/modules/content/audio/AudioEventCatalog/constants';
-import type { AudioEvent } from '@/components/modules/content/audio/AudioEventCatalog/types';
+} from '@/lib/legacy-types/audio-event-catalog/constants';
+import type { AudioEvent } from '@/lib/legacy-types/audio-event-catalog/types';
 import { MAX_EVENT_COOLDOWN_MS, clampEventCooldown } from '@/components/modules/content/audio/AudioEventCatalog/EventEditor';
 import { useAudioSetLibrary } from '@/components/modules/content/audio/AudioPropertyPanel/useAudioSetLibrary';
 import { eventBudget } from '@/lib/audio-runtime-contract';

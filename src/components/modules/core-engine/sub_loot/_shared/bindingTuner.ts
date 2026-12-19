@@ -14,7 +14,7 @@ import {
   type EconomyFinding, type LootTier,
 } from '@/lib/loot/economy';
 import { solveWeightsForTargetEV } from '@/lib/loot/auto-balancer';
-import { DEFAULT_RARITY_GOLD, type EnemyLootBinding } from './data-binding';
+import { DEFAULT_RARITY_GOLD, type EnemyLootBinding } from '@/lib/seed-data/sub_loot/data-binding';
 
 type RarityGold = Record<string, number>;
 

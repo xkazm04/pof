@@ -3,7 +3,7 @@ import { useManifest } from '@/hooks/useManifest';
 import type { MaterialEntry } from '@/types/pof-bridge';
 import type {
   SurfaceType, RenderFeature, MaterialOutputType, ParameterRange, MaterialConfiguratorConfig, ParentMaterialRef,
-} from './types';
+} from '@/lib/legacy-types/material-configurator/types';
 import { SURFACE_SPEC, refusalFor } from '@/lib/materials/surface-spec';
 import { SURFACES } from './constants';
 import { surfaceParamDefaults, getApplicableParams } from './helpers';

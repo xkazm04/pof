@@ -11,7 +11,7 @@
  *     • trailing item  → negative (its gap to the best)
  *     • tied for best  → 0
  */
-import type { ItemData } from '../_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 
 export interface ComparisonValue {
   numericValue: number;

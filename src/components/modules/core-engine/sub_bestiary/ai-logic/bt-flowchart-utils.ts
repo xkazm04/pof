@@ -1,5 +1,5 @@
-import type { BtTreeNode } from '../_shared/data';
-import { BT_TREE } from '../_shared/data';
+import type { BtTreeNode } from '@/lib/seed-data/sub_bestiary/data';
+import { BT_TREE } from '@/lib/seed-data/sub_bestiary/data';
 
 export const SHAPE_LABELS: Record<BtTreeNode['shape'], string> = {
   diamond: 'Selector',

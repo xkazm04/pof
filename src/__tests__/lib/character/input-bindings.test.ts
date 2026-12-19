@@ -6,7 +6,7 @@ import {
 } from '@/lib/character/input-bindings';
 import {
   CHARACTER_ABILITIES, INPUT_BINDINGS, KEYBOARD_ROWS,
-} from '@/components/modules/core-engine/sub_character/_shared/data';
+} from '@/lib/seed-data/sub_character/data';
 import { buildBindingsApplyPrompt } from '@/components/modules/core-engine/sub_character/input/build-bindings-apply-prompt';
 
 const SUB = join(process.cwd(), 'src/components/modules/core-engine/sub_character');
@@ -34,9 +34,12 @@ describe('input bindings - one pure resolver over (defaults, overrides)', () => 
 
     const lib = readFileSync(join(process.cwd(), 'src/lib/character/input-bindings.ts'), 'utf8');
     expect(lib.match(WASD_SPELLED)).toHaveLength(1);
-    for (const f of ['_shared/data.ts', 'input/InputBindingsRow.tsx', 'input/InputBindingsTable.tsx']) {
+    for (const f of ['input/InputBindingsRow.tsx', 'input/InputBindingsTable.tsx']) {
       expect(readFileSync(join(SUB, f), 'utf8').match(WASD_SPELLED), f).toBeNull();
     }
+    // The module's seed data moved from `_shared/data.ts` to lib/seed-data (2026-12-19).
+    const seed = 'src/lib/seed-data/sub_character/data.ts';
+    expect(readFileSync(join(process.cwd(), seed), 'utf8').match(WASD_SPELLED), seed).toBeNull();
   });
 
   it('case 5: Apply is gated off at defaults and on conflicts, on for a clean change', () => {

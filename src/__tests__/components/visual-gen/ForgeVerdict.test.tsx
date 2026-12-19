@@ -11,7 +11,7 @@ import type { MeshMetrics } from '@/lib/visual-gen/mesh-critique';
 
 // The lab's 3D viewer is WebGL-only (three/r3f behind next/dynamic). We assert the
 // forge WIRES it with the right served URL; rendering three in jsdom is not the point.
-vi.mock('@/components/layout-lab/steps/shared/GlbPreviewPanel', () => ({
+vi.mock('@/components/ui/three/GlbPreviewPanel', () => ({
   GLB_PREVIEW_LABEL: '3D preview (orbit / zoom)',
   GlbPreviewPanel: ({ url }: { url: string }) => <div data-testid="glb-viewer-stub">{url}</div>,
 }));

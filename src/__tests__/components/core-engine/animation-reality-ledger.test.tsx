@@ -16,7 +16,7 @@ vi.mock('@/stores/projectStore', () => ({
 
 import { AnimationRealityLedger } from '@/components/modules/core-engine/sub_animation/budget/AnimationRealityLedger';
 import { BudgetTracker } from '@/components/modules/core-engine/sub_animation/budget/BudgetCoveragePanels';
-import * as animData from '@/components/modules/core-engine/sub_animation/_shared/data';
+import * as animData from '@/lib/seed-data/sub_animation/data';
 
 const LEDGER = {
   projectPath: 'C:/proj',
@@ -170,6 +170,8 @@ describe('Animation Budget Tracker provenance', () => {
 /* ── Guard: the fabricated notify-coverage fixtures reach no rendered surface ── */
 
 const ANIM_DIR = path.join(process.cwd(), 'src', 'components', 'modules', 'core-engine', 'sub_animation');
+/** The module's seed data moved out of `_shared/data.ts` to lib/seed-data (2026-12-19); still guarded. */
+const ANIM_DATA_FILE = path.join(process.cwd(), 'src', 'lib', 'seed-data', 'sub_animation', 'data.ts');
 
 function walkTs(dir: string, acc: string[] = []): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -185,7 +187,7 @@ describe('guard: fabricated notify-coverage fixtures are unreachable', () => {
 
   it('no file in sub_animation/ references them — including _shared/data.ts itself', () => {
     const offenders: string[] = [];
-    for (const file of walkTs(ANIM_DIR)) {
+    for (const file of [...walkTs(ANIM_DIR), ANIM_DATA_FILE]) {
       const src = fs.readFileSync(file, 'utf8');
       for (const name of FABRICATED) {
         if (new RegExp(`\\b${name}\\b`).test(src)) {

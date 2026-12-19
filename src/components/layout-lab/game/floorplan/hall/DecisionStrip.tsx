@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { clipWords } from './clip';
 import { Check, Pencil, X } from 'lucide-react';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { MarkGlyph } from '../DecisionMark';
 import { ClickNoteLine } from '../ProblemPanel';
 import { MARK_LABEL, isSettled, isYou, type ClickNote, type PlanDecision } from '../model';

@@ -15,7 +15,7 @@
  *    `SoundCue: NONE — PLACEHOLDER …` with the reason. Never an invented path.
  */
 
-import type { AudioEvent, EventCategory } from '@/components/modules/content/audio/AudioEventCatalog/types';
+import type { AudioEvent, EventCategory } from '@/lib/legacy-types/audio-event-catalog/types';
 import type { AudioAssetBindings } from '@/lib/audio-codegen';
 
 /** One library set as a binding decision sees it (structurally `AudioSetOption`). */

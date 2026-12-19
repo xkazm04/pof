@@ -38,7 +38,7 @@ vi.mock('framer-motion', async (importOriginal) => {
 
 import { PerceptionConeViz } from '@/components/modules/core-engine/sub_bestiary/ai-logic/PerceptionConeViz';
 import { AILogicTab } from '@/components/modules/core-engine/sub_bestiary/ai-logic/AILogicTab';
-import { ARCHETYPES, DETECTED_ENTITIES } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { ARCHETYPES, DETECTED_ENTITIES } from '@/lib/seed-data/sub_bestiary/data';
 import { senseProfileFor, detectEntities } from '@/lib/bestiary/sense-profile';
 
 const RAKGHOUL = ARCHETYPES.find(a => a.id === 'rakghoul')!;

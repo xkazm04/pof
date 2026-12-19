@@ -13,7 +13,7 @@ import {
   SPAWN_POINTS,
   TACTICS_ENEMIES, TACTICS_ROLE_COLORS,
   EXPANDED_WAVES, TIER_GLOW_COLORS, ALL_TIERS,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_bestiary/data';
 import { DifficultyChart } from './DifficultyChart';
 import { TacticsMap } from './TacticsMap';
 import { SpawnFormationViz } from './SpawnFormationViz';

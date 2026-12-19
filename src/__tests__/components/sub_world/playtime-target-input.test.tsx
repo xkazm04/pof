@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { PlaytimeBudgetTargeter } from '@/components/modules/core-engine/sub_world/playtime/PlaytimeBudgetTargeter';
-import { STATIC_WORLD } from '@/components/modules/core-engine/sub_world/_shared/data';
+import { STATIC_WORLD } from '@/lib/seed-data/sub_world/data';
 
 afterEach(cleanup);
 

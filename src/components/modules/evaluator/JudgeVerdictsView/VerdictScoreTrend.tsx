@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { tryApiFetch } from '@/lib/api-utils';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { StatusTag } from '@/components/ui/StatusTag';
-import { ChartPanel } from '@/components/layout-lab/steps/shared/ChartPanel';
+import { ChartPanel } from '@/components/layout-lab/ui/ChartPanel';
 import { scoreBandToken, STATUS_SUCCESS, STATUS_WARNING, STATUS_ERROR } from '@/lib/chart-colors';
 import { buildVerdictTrend, trendPointLabel, trendSummary, VERDICT_HISTORY_LIMIT } from '@/lib/judge/verdictTrend';
 import type { JudgeVerdict } from '@/lib/status/judge-verdicts-db';

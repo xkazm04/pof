@@ -16,8 +16,8 @@ import { getModuleName, getModuleDomainContext, type ProjectContext } from '@/li
 import { getEngineFacts } from '@/lib/engine-facts';
 import { PromptBuilder } from '@/lib/prompts/prompt-builder';
 import { GENERATE_ALL_DIRECTLY, MIXAMO_DOWNLOAD_CONTRACT } from '@/lib/prompts/_shared';
-import type { ChecklistStep } from '@/components/modules/content/animations/AnimationChecklist/types';
-import { ANIMATION_STEPS } from '@/components/modules/content/animations/AnimationChecklist/constants';
+import type { ChecklistStep } from '@/lib/legacy-types/animation-checklist/types';
+import { ANIMATION_STEPS } from '@/lib/legacy-types/animation-checklist/constants';
 import { moduleKnowledge } from '@/lib/prompts/module-knowledge';
 
 /**

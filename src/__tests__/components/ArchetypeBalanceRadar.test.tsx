@@ -1,13 +1,13 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 
-vi.mock('@/components/modules/core-engine/sub_character/_shared/data', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/components/modules/core-engine/sub_character/_shared/data')>();
+vi.mock('@/lib/seed-data/sub_character/data', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/seed-data/sub_character/data')>();
   return { ...actual, DEVIATION_THRESHOLDS: { balanced: 0.15, outlier: 0.3 } };
 });
 
 import { ArchetypeBalanceRadar } from '@/components/modules/core-engine/sub_character/simulator/ArchetypeBalanceRadar';
-import { COMPARISON_STATS, type BalanceResult } from '@/components/modules/core-engine/sub_character/_shared/data';
+import { COMPARISON_STATS, type BalanceResult } from '@/lib/seed-data/sub_character/data';
 
 afterEach(cleanup);
 

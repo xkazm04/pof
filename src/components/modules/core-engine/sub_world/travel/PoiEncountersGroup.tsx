@@ -8,7 +8,7 @@ import {
   withOpacity,
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { POI_ICONS, ZONE_POIS } from '../_shared/data';
+import { POI_ICONS, ZONE_POIS } from '@/lib/seed-data/sub_world/data';
 import { ConnectionTable } from './ConnectionTable';
 import { BossArenaCards } from './BossArenaCards';
 import { HazardMap } from './HazardMap';

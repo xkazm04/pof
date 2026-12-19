@@ -5,7 +5,7 @@ import {
   STATUS_ERROR, ACCENT_EMERALD, STATUS_INFO, ACCENT_VIOLET, STATUS_WARNING,
   STATUS_MUTED, MODULE_COLORS,
 } from '@/lib/chart-colors';
-import type { EventCategory, PriorityLevel, AudioEvent } from './types';
+import type { EventCategory, PriorityLevel, AudioEvent } from '@/lib/legacy-types/audio-event-catalog/types';
 
 export const ACCENT = MODULE_COLORS.content;
 

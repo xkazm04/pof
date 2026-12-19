@@ -1,8 +1,8 @@
 import { Check, AlertTriangle, Sparkles } from 'lucide-react';
 import { STATUS_SUCCESS, MODULE_COLORS, STATUS_IMPROVED, ACCENT_ORANGE } from '@/lib/chart-colors';
 import { STATE_TYPE_COLORS } from '../shared/state-machine-shared';
-import { ANIM_ACCENT, NODE_W, NODE_H } from './constants';
-import type { StateNodeView } from './types';
+import { ANIM_ACCENT, NODE_W, NODE_H } from '@/lib/legacy-types/animation-state-machine/constants';
+import type { StateNodeView } from '@/lib/legacy-types/animation-state-machine/types';
 
 interface StateMachineNodesProps {
   stateNodes: StateNodeView[];

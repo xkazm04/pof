@@ -10,7 +10,7 @@ import {
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../_shared/design';
 import { useResolvedBindings } from '@/stores/characterBlueprintStore';
-import { KEYBOARD_ROWS, type KeyDef } from '../_shared/data';
+import { KEYBOARD_ROWS, type KeyDef } from '@/lib/seed-data/sub_character/data';
 import { isMouseKey } from '@/lib/character/input-bindings';
 
 const DRAWN_KEYS = new Set(KEYBOARD_ROWS.flat().map((k) => k.key));

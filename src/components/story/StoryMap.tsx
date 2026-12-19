@@ -5,7 +5,7 @@ import { GitBranch } from 'lucide-react';
 import { tryApiFetch } from '@/lib/api-utils';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { OrreryView, type OrreryDataset, type OrreryExtraContext } from '@/components/story/orrery/OrreryView';
 import { WalkControl } from '@/components/story/WalkControl';
 import type { WalkResult } from '@/components/story/useStoryWalk';

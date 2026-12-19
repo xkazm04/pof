@@ -1,15 +1,15 @@
 import type { PillItem } from '@/components/ui/InteractivePill';
-import { HUD_CONTEXTS } from '../_shared/data';
-import type { WidgetPlacement } from '../_shared/data';
+import { HUD_CONTEXTS } from '@/lib/seed-data/sub_ui/data';
+import type { WidgetPlacement } from '@/lib/seed-data/sub_ui/data';
 
-export type { HudContext, WidgetPlacement } from '../_shared/data';
+export type { HudContext, WidgetPlacement } from '@/lib/seed-data/sub_ui/data';
 export {
   HUD_CONTEXTS,
   WIDGET_PLACEMENTS,
   WIDGET_Z_COLOR,
   Z_DEPTH_LABELS,
   Z_LAYERS,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_ui/data';
 
 /* ── Constants ─────────────────────────────────────────────────────────────── */
 

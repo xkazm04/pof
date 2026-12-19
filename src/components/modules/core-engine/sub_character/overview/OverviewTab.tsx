@@ -9,7 +9,7 @@ import { VisibleSection } from '../../unique-tabs/VisibleSection';
 import { BlueprintPanel, SectionHeader } from '../_shared/design';
 import {
   ACCENT, CHARACTER_FEATURES, COMPARISON_CHARACTERS, type SelectableCharacter,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_character/data';
 import { ClassHierarchy } from './ClassHierarchy';
 import { CameraProfileComparison } from './CameraProfileComparison';
 import { CharacterScalingPreview } from './CharacterScalingPreview';

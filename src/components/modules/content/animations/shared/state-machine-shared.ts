@@ -16,7 +16,8 @@ import type { Result } from '@/types/result';
 // editor to this union is behavior-identical because the extra `montage` color
 // is simply never produced there.
 
-export type StateType = 'locomotion' | 'combat' | 'reaction' | 'montage' | 'other';
+import type { StateType } from '@/lib/legacy-types/animation-state-machine/types';
+export type { StateType };
 
 export const STATE_TYPE_COLORS: Record<StateType, string> = {
   locomotion: MODULE_COLORS.core,

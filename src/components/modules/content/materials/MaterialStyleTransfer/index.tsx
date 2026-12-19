@@ -10,9 +10,9 @@ import { EXAMPLE_REFERENCES } from './constants';
 import { AnalysisMiniPreview } from './AnalysisMiniPreview';
 import { AnalysisResults } from './AnalysisResults';
 import { useMaterialStyleTransfer } from './useMaterialStyleTransfer';
-import type { StyleTransferConfig } from './types';
+import type { StyleTransferConfig } from '@/lib/legacy-types/material-style-transfer/types';
 
-export type { AnalyzedProperties, StyleTransferConfig } from './types';
+export type { AnalyzedProperties, StyleTransferConfig } from '@/lib/legacy-types/material-style-transfer/types';
 
 // ── Component ──
 

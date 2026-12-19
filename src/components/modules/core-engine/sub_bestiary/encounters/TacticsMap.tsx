@@ -1,7 +1,7 @@
 'use client';
 
 import { useId } from 'react';
-import type { TacticsEnemy } from '../_shared/data';
+import type { TacticsEnemy } from '@/lib/seed-data/sub_bestiary/data';
 
 import { ACCENT_RED, OVERLAY_WHITE, MODULE_COLORS, withOpacity, OPACITY_12, OPACITY_20, OPACITY_25, OPACITY_30, OPACITY_40, OPACITY_8, OPACITY_3 } from '@/lib/chart-colors';
 interface TacticsMapProps {

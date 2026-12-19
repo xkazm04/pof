@@ -1,6 +1,6 @@
 'use client';
 
-import type { ScreenTransition } from './types';
+import type { ScreenTransition } from '@/lib/legacy-types/menu-flow/types';
 
 interface TransitionArrowProps {
   tr: ScreenTransition;

@@ -6,7 +6,7 @@
  */
 import type Database from 'better-sqlite3';
 import type { StyleDna } from './style-dna';
-import { CANON_PROFILES, DEFAULT_CANON_PROFILE } from '@/lib/catalog/canon/profiles';
+import { CANON_PROFILES, DEFAULT_CANON_PROFILE } from '@/lib/games/canonProfiles';
 import type { SubjectClass } from '@/lib/catalog/canon/subjectClass';
 import { logger } from '@/lib/logger';
 

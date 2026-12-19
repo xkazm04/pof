@@ -19,7 +19,7 @@ import { decideUrls, postSubmit } from '@/components/decide/api';
 import { Inline, plainInline } from '@/components/decide/inlineMarkdown';
 import { BodyBlocks } from '@/components/decide/OptionText';
 import { SpikeFrame } from '@/components/decide/VariantMedia';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { FpModal } from '../production/FpModal';
 import { StudioThumb } from './StudioThumb';
 import '../floorplan-studio.css';

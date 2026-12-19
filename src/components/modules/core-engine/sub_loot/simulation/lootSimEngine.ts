@@ -6,8 +6,8 @@
 
 import { mcStats } from './monte-carlo-utils';
 import { exactEV } from '../_shared/bindingTuner';
-import { SMART_LOOT_DATA } from '../_shared/data-binding';
-import type { EnemyLootBinding } from '../_shared/data-binding';
+import { SMART_LOOT_DATA } from '@/lib/seed-data/sub_loot/data-binding';
+import type { EnemyLootBinding } from '@/lib/seed-data/sub_loot/data-binding';
 import { LOOT_TIERS, lootTierOf, type LootTier } from '@/lib/loot/economy';
 
 export type Rng = () => number;

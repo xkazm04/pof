@@ -21,8 +21,8 @@
  * length, is NOT MEASURED — never reported as passing.
  */
 
-import { PRIORITY_CONFIG } from '@/components/modules/content/audio/AudioEventCatalog/constants';
-import type { EventCategory, PriorityLevel } from '@/components/modules/content/audio/AudioEventCatalog/types';
+import { PRIORITY_CONFIG } from '@/lib/legacy-types/audio-event-catalog/constants';
+import type { EventCategory, PriorityLevel } from '@/lib/legacy-types/audio-event-catalog/types';
 
 export interface BudgetEvent {
   id: string;

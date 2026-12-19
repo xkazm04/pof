@@ -18,7 +18,7 @@ import type {
 } from '@/types/regression-tracker';
 import { STATUS_ERROR } from '@/lib/chart-colors';
 import { FetchError } from '../../shared/FetchError';
-import { InlineErrorRetry } from '../../shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { ACCENT } from './constants';
 import type { SubTab, FailedAction } from './types';
 import { DashboardTab } from './DashboardTab';

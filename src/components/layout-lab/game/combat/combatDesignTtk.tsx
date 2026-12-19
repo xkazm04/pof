@@ -6,7 +6,7 @@
  * beside the MEASURED chart rather than replacing it. Without a weapons table (or its `targets`) it says what is missing.
  */
 import { useState } from 'react';
-import { ChartPanel } from '@/components/layout-lab/steps/shared/ChartPanel';
+import { ChartPanel } from '@/components/layout-lab/ui/ChartPanel';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { CombatTable } from '@/lib/games/combatLab/combatTypes';
 import { PREDICT_RANGES, predictTtk } from '@/lib/games/combatLab/predictTtk';

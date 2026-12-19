@@ -1,8 +1,8 @@
 'use client';
 
-import { CYCLE_DURATION } from './constants';
+import { CYCLE_DURATION } from '@/lib/hud-theme/constants';
 import { getCombatEvents, enemyBarAlpha as enemyBarAlphaAt, lerpColor, clamp, rgbaToCSS } from './helpers';
-import type { HudTheme } from './types';
+import type { HudTheme } from '@/lib/hud-theme/types';
 
 // ── Live preview scene ─────────────────────────────────────────────────────
 

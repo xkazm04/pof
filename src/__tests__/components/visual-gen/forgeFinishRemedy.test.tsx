@@ -8,7 +8,7 @@ import { render, cleanup, screen, fireEvent, within, act } from '@testing-librar
 import { GenerationQueue } from '@/components/modules/visual-gen/asset-forge/GenerationQueue';
 import { useForgeStore, type GenerationJob } from '@/components/modules/visual-gen/asset-forge/useForgeStore';
 
-vi.mock('@/components/layout-lab/steps/shared/GlbPreviewPanel', () => ({
+vi.mock('@/components/ui/three/GlbPreviewPanel', () => ({
   GLB_PREVIEW_LABEL: '3D preview (orbit / zoom)',
   GlbPreviewPanel: ({ url }: { url: string }) => <div data-testid="glb-viewer-stub">{url}</div>,
 }));

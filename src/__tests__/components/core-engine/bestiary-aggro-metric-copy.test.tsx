@@ -6,7 +6,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { AggroMetric } from '@/components/modules/core-engine/sub_bestiary/metrics/AggroMetric';
-import { AGGRO_TABLE } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { AGGRO_TABLE } from '@/lib/seed-data/sub_bestiary/data';
 
 afterEach(cleanup);
 

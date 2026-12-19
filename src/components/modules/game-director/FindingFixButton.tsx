@@ -7,7 +7,7 @@ import { useModuleCLI } from '@/hooks/useModuleCLI';
 import { getAppOrigin } from '@/lib/constants';
 import { ACCENT_ORANGE, STATUS_SUCCESS } from '@/lib/chart-colors';
 import type { PlaytestFinding } from '@/types/game-director';
-import { buildFindingFixFeature, findingFixModuleId, findingFixSessionKey } from './findingFix';
+import { buildFindingFixFeature, findingFixModuleId, findingFixSessionKey } from '@/lib/game-director/findingFix';
 
 const ACCENT = ACCENT_ORANGE;
 

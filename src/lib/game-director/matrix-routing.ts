@@ -34,7 +34,7 @@
 import type { FeatureRow } from '@/types/feature-matrix';
 import type { SubModuleId } from '@/types/modules';
 import type { PlaytestFinding, SessionSource } from '@/types/game-director';
-import { findingRouteModuleId } from '@/components/modules/game-director/findingFix';
+import { findingRouteModuleId } from '@/lib/game-director/findingFix';
 import { ok, err, type Result } from '@/types/result';
 
 /** The full-row upsert shape the feature-matrix POST accepts. */

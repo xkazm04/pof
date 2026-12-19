@@ -4,7 +4,7 @@ import { useState, type KeyboardEvent } from 'react';
 import { ACCENT_RED, STATUS_SUCCESS, STATUS_NEUTRAL, OVERLAY_WHITE,
   withOpacity, OPACITY_15, OPACITY_6, OPACITY_8, OPACITY_30, OPACITY_40, OPACITY_50,
 } from '@/lib/chart-colors';
-import type { DifficultyPoint } from '../_shared/data';
+import type { DifficultyPoint } from '@/lib/seed-data/sub_bestiary/data';
 
 interface DifficultySeriesItem {
   label: string;

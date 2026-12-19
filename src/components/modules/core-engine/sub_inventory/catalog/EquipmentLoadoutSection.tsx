@@ -8,10 +8,10 @@ import { ScalableSelector } from '@/components/shared/ScalableSelector';
 import {
   ACCENT, RARITY_COLORS, LOADOUT_SLOTS, LOADOUT_SLOT_POSITIONS,
   SLOT_SUBTYPES,
-} from '../_shared/data';
-import { useInventoryItems } from '../_shared/useInventoryItems';
+} from '@/lib/seed-data/sub_inventory/data';
+import { useInventoryItems } from '@/hooks/useInventoryItems';
 import { SpatialStashSection } from './spatial-stash/SpatialStashSection';
-import type { ItemData } from '../_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import type { LoadoutSlot } from '@/types/unique-tab-improvements';
 import { STATUS_SUBDUED, STATUS_LOCKED_STROKE, OVERLAY_WHITE,
   withOpacity, OPACITY_5, OPACITY_12, OPACITY_25, OPACITY_37, OPACITY_50, GLOW_MD,

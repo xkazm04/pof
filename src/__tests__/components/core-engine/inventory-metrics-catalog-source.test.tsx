@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { useCatalogStore } from '@/stores/catalogStore';
 import type { ItemEntry } from '@/lib/catalog/types';
-import type { ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import { renderItemMetric } from '@/components/modules/core-engine/sub_inventory/metrics';
 
 /**

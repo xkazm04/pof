@@ -9,7 +9,7 @@
  * so the LLM can match existing code style and tag conventions.
  */
 
-import type { ComboAbility } from '@/components/modules/core-engine/sub_ability/_shared/AbilitySpellbook.data';
+import type { ComboAbility } from '@/lib/seed-data/sub_ability/data';
 import { type ProjectContext } from '@/lib/prompt-context';
 import { PromptBuilder } from '@/lib/prompts/prompt-builder';
 import { GENERATE_ALL_DIRECTLY } from '@/lib/prompts/_shared';

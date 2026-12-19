@@ -2,7 +2,7 @@
 
 import { motion } from 'framer-motion';
 import { OVERLAY_WHITE, OPACITY_6, withOpacity } from '@/lib/chart-colors';
-import { GROWTH_BUILDS } from '../_shared/data';
+import { GROWTH_BUILDS } from '@/lib/seed-data/sub_ability/data';
 
 export function AttributeGrowthChart() {
   const w = 500;

@@ -1,6 +1,6 @@
 'use client';
 
-import { WEAPONS } from '../_shared/data-metrics';
+import { WEAPONS } from '@/lib/seed-data/sub_combat/data-metrics';
 import { MATCHUP_TARGETS, rankForTarget } from '@/lib/combat/weapon-matchup';
 
 /** First enemy archetype: the fixed target the tile quotes (the dummy has no HP, so no TTK). */

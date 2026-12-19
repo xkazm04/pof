@@ -13,7 +13,7 @@ import { useBatchReview } from '@/hooks/useBatchReview';
 import { useProjectStore } from '@/stores/projectStore';
 import { selectStaleModuleIds } from '@/lib/evaluator/stale-review-plan';
 import { MatrixScopeBanner } from '@/components/modules/shared/FeatureMatrix/MatrixScopeBanner';
-import { countAggregateRows } from '@/components/modules/shared/FeatureMatrix/matrixScope';
+import { countAggregateRows } from '@/lib/feature-matrix/matrixScope';
 import type { SubModuleId } from '@/types/modules';
 import { ALL_MODULE_IDS, daysSince } from './helpers';
 import type { CellData, Props } from './types';

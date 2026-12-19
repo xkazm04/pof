@@ -3,7 +3,7 @@ import { render, screen, cleanup, act } from '@testing-library/react';
 import { AudioEventCatalog } from '@/components/modules/content/audio/AudioEventCatalog';
 import { BudgetStressPanel } from '@/components/modules/content/audio/AudioView/BudgetStressPanel';
 import { useAudioEventCatalogStore } from '@/components/modules/content/audio/audioEventCatalogStore';
-import type { AudioEvent } from '@/components/modules/content/audio/AudioEventCatalog/types';
+import type { AudioEvent } from '@/lib/legacy-types/audio-event-catalog/types';
 
 /** The stress panel must stress exactly the catalog the editor shows, for every store state. */
 

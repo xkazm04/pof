@@ -4,7 +4,7 @@ import '@/lib/catalog/pipelines/registry.generated';
 import { useMemo, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { useCachedArtifacts, retryArtifacts } from './labArtifactCache';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { useLabPipelineStore } from './labPipelineStore';
 import { useCatalogStore } from '@/stores/catalogStore';
 import { useLabDetail } from './useLabCatalogData';

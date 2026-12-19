@@ -1,5 +1,5 @@
 import { RARITY_COLORS } from '@/lib/chart-colors';
-import { ALL_ITEM_TYPES } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { ALL_ITEM_TYPES } from '@/lib/seed-data/sub_inventory/data';
 import type { AffixAxis, FilterAction, LootFilterRule, LootFilterRuleset } from './types';
 
 /** Authoring option lists for the rule editor. */

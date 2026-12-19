@@ -1,7 +1,7 @@
 'use client';
 
 import { STATUS_SUCCESS, ACCENT_CYAN, ACCENT_VIOLET, OPACITY_10, OPACITY_20 } from '@/lib/chart-colors';
-import type { HudTheme } from './types';
+import type { HudTheme } from '@/lib/hud-theme/types';
 
 // ── Fade Timeline sub-component ────────────────────────────────────────────
 

@@ -14,7 +14,7 @@ import { StatusTag } from '@/components/ui/StatusTag';
 import { STATUS_TOKENS, type StatusLevel } from '@/lib/status-token';
 import { RadarChart } from '../../unique-tabs/_shared';
 import { BlueprintPanel, SectionHeader, CornerBrackets } from '../_shared/design';
-import { COMPARISON_STATS, DEVIATION_THRESHOLDS, deviationColor, type BalanceResult } from '../_shared/data';
+import { COMPARISON_STATS, DEVIATION_THRESHOLDS, deviationColor, type BalanceResult } from '@/lib/seed-data/sub_character/data';
 
 const TOP_N = 5;
 const pctLabel = (fraction: number) => `${+(fraction * 100).toFixed(1)}`;

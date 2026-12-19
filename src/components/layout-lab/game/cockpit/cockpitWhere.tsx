@@ -6,7 +6,7 @@
  * as one quiet line. A figure whose room this game has is a link into that room.
  */
 import type { ReactNode } from 'react';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { RoomId } from '@/lib/games/rooms';
 import type { WhereItStands } from '@/lib/games/whereTypes';
 import { Skeleton } from '@/components/layout-lab/ui/Skeleton';

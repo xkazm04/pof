@@ -7,7 +7,7 @@ import {
   withOpacity, OPACITY_8, OPACITY_20, OPACITY_37,
 } from '@/lib/chart-colors';
 import { PipelineFlow } from '../../unique-tabs/_shared';
-import type { TagDetail } from '../_shared/data';
+import type { TagDetail } from '@/lib/seed-data/sub_ability/data';
 
 /* ── Tag Quick-View Popover ────────────────────────────────────────────── */
 

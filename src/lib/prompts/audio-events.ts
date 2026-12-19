@@ -14,7 +14,7 @@ import type {
   AudioEventCatalogConfig,
   AudioEvent,
   EventCategory,
-} from '@/components/modules/content/audio/AudioEventCatalog';
+} from '@/lib/legacy-types/audio-event-catalog/types';
 
 const CATEGORY_LABELS: Record<EventCategory, string> = {
   combat: 'Combat',

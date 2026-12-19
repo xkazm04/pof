@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { createStashTab, type StashTab } from '@/lib/spatial-inventory';
 import { SpatialStashGrid } from '@/components/modules/core-engine/sub_inventory/catalog/spatial-stash/SpatialStashGrid';
-import { getInventoryItems } from '@/components/modules/core-engine/sub_inventory/_shared/useInventoryItems';
+import { getInventoryItems } from '@/hooks/useInventoryItems';
 
 afterEach(cleanup);
 

@@ -20,7 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import sharp from 'sharp';
 import '../../src/lib/catalog/pipelines/registry.generated';
 import { seededEntities } from '../../src/lib/catalog/seed';
-import { labIdentityOf } from '../../src/lib/catalog/canon/profiles';
+import { labIdentityOf } from '@/lib/games/canonProfiles';
 import { listArtifacts } from '../../src/lib/pipeline-artifacts-db';
 import { submitStepArtifact } from '../../src/lib/catalog/headless';
 import { styleDnaForProfile } from '../../src/lib/visual-gen/style-dna-db';

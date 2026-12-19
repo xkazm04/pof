@@ -4,7 +4,7 @@ import {
   STATUS_WARNING,
   withOpacity, OPACITY_20, OPACITY_25,
 } from '@/lib/chart-colors';
-import { TACTICS_ENEMIES, TACTICS_ROLE_COLORS, TACTICS_CONFIG } from '../_shared/data';
+import { TACTICS_ENEMIES, TACTICS_ROLE_COLORS, TACTICS_CONFIG } from '@/lib/seed-data/sub_bestiary/data';
 
 /* ── Tactics Legend ───────────────────────────────────────────────────── */
 

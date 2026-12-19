@@ -7,7 +7,7 @@ import {
   type TunerState,
 } from '@/components/modules/core-engine/sub_loot/_shared/bindingTuner';
 import { computeExpectedValue, lintLootEconomy, lootTierOf } from '@/lib/loot/economy';
-import { DEFAULT_ENEMY_LOOT_BINDINGS } from '@/components/modules/core-engine/sub_loot/_shared/data-binding';
+import { DEFAULT_ENEMY_LOOT_BINDINGS } from '@/lib/seed-data/sub_loot/data-binding';
 
 // Tune an enemy's drops to a gold target: the pure reducer behind the Core-tab
 // tuner. Goal-seek reuses the closed-form solver, lint runs against same-tier

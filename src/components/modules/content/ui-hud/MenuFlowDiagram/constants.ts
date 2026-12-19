@@ -1,5 +1,5 @@
 import { STATUS_INFO, ACCENT_VIOLET, STATUS_WARNING, ACCENT_EMERALD, ACCENT_PINK, STATUS_BLOCKER, STATUS_SUBDUED } from '@/lib/chart-colors';
-import type { ScreenType, ScreenNode, ScreenTransition, MenuFlowConfig } from './types';
+import type { ScreenType, ScreenNode, ScreenTransition, MenuFlowConfig } from '@/lib/legacy-types/menu-flow/types';
 
 // ── Constants ──
 

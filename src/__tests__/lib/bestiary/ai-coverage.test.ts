@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { lintAiCoverage } from '@/lib/bestiary/ai-coverage';
-import { ARCHETYPES } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { ARCHETYPES } from '@/lib/seed-data/sub_bestiary/data';
 
 describe('lintAiCoverage', () => {
   it('reports all core behaviors covered when btSummary has them', () => {

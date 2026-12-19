@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { MODULE_COLORS, OVERLAY_WHITE,
   withOpacity, OPACITY_15, OPACITY_10, OPACITY_30, OPACITY_40,
 } from '@/lib/chart-colors';
-import type { SpawnPoint } from '../_shared/data';
+import type { SpawnPoint } from '@/lib/seed-data/sub_bestiary/data';
 
 export type SpawnFormation = 'Circle' | 'Line' | 'Ambush';
 

@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { STATUS_SUCCESS, STATUS_WARNING, withOpacity, OPACITY_10, OPACITY_30 } from '@/lib/chart-colors';
 import { lintAiCoverage } from '@/lib/bestiary/ai-coverage';
 import type { SenseProfile } from '@/lib/bestiary/sense-profile';
-import { ARCHETYPES, type ArchetypeConfig } from '../_shared/data';
+import { ARCHETYPES, type ArchetypeConfig } from '@/lib/seed-data/sub_bestiary/data';
 import { BlueprintPanel } from '../../unique-tabs/_design';
 
 const SOURCE_LABEL: Record<SenseProfile['source'], string> = {

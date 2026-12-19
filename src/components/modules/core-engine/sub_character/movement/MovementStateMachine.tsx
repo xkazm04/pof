@@ -7,7 +7,7 @@ import { motionSafe } from '@/lib/motion';
 import { OPACITY_5, OPACITY_15, withOpacity } from '@/lib/chart-colors';
 import { TEXT_SCALE } from '@/lib/typography-scale';
 import { BlueprintPanel, SectionHeader } from '../_shared/design';
-import { MOVEMENT_STATES } from '../_shared/data';
+import { MOVEMENT_STATES } from '@/lib/seed-data/sub_character/data';
 import {
   STATE_POSITIONS, STATE_TRANSITIONS,
   NODE_RX, NODE_RY, edgeEndpoints,

@@ -17,7 +17,7 @@
 
 import type { AnimAssetEntry, AnimNotify } from '@/types/pof-bridge';
 import { DEFAULT_COMBAT } from '@/lib/genome/defaults';
-import { isComboWindowNotify } from '@/components/modules/core-engine/sub_animation/_shared/data';
+import { isComboWindowNotify } from '@/lib/seed-data/sub_animation/data';
 import { buildMontagePrompt } from '@/lib/animation/montage-prompt';
 
 export type ComboLinkVerdict = 'chains' | 'no-window' | 'opens-before-hit' | 'too-short' | 'unread';

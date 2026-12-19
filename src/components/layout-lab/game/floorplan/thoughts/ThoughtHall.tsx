@@ -11,7 +11,7 @@
 import { useRef, useState } from 'react';
 import { THOUGHT_ENDED, THOUGHT_KIND_LABEL, type StatusSnapshot, type Thought } from '@pof-std/contracts';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { Breadcrumb } from '../hall/Breadcrumb';
 import { useStudioMedia } from '../hall/useStudioMedia';
 import { roomLabel } from '../planModel';

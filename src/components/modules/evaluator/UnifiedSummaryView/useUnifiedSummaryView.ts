@@ -14,7 +14,7 @@ import { tryApiFetch } from '@/lib/api-utils';
 import { useFeatureStatuses } from '@/hooks/useFeatureStatuses';
 import { useModuleAggregates } from '@/hooks/useModuleAggregates';
 import { useEvaluatorStore } from '@/stores/evaluatorStore';
-import { countAggregateRows } from '@/components/modules/shared/FeatureMatrix/matrixScope';
+import { countAggregateRows } from '@/lib/feature-matrix/matrixScope';
 import { rankModuleLifts, topProjectLifts, type HealthLift } from '@/lib/evaluator/health-lifts';
 import { MODULE_FEATURE_DEFINITIONS } from '@/lib/feature-definitions';
 import { getAppOrigin } from '@/lib/constants';

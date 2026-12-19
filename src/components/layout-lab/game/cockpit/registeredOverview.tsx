@@ -7,7 +7,7 @@
  * dropped). Status reads through the shared `StatusTag` (glyph + word) and the failure through `InlineErrorRetry`.
  */
 import type { CSSProperties, ReactNode } from 'react';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { engineStateOf } from '@/lib/games/scope';

@@ -1,4 +1,4 @@
-import { FLOW_NODES } from '@/components/modules/core-engine/sub_ui/_shared/data';
+import { FLOW_NODES } from '@/lib/seed-data/sub_ui/data';
 import type { GraphNode } from '@/types/unique-tab-improvements';
 import type { ScreenEntry } from './types';
 

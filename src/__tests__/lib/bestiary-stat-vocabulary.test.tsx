@@ -8,7 +8,7 @@ import { render, cleanup } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ArchetypeCard } from '@/components/modules/core-engine/sub_bestiary/archetypes/ArchetypeCard';
-import { ARCHETYPES } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { ARCHETYPES } from '@/lib/seed-data/sub_bestiary/data';
 import { statVocabulary, sameStatScale, mixedScaleStatLabels } from '@/lib/bestiary/stat-vocabulary';
 
 afterEach(cleanup);

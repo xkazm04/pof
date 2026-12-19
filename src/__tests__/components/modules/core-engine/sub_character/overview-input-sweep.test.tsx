@@ -1,14 +1,14 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, act, waitFor } from '@testing-library/react';
 import { AbilityQuickPicker } from '@/components/modules/core-engine/sub_character/input/AbilityQuickPicker';
-import { COMBO_ABILITIES } from '@/components/modules/core-engine/sub_ability/_shared/data';
+import { COMBO_ABILITIES } from '@/lib/seed-data/sub_ability/data';
 
 import { PropertiesMetric } from '@/components/modules/core-engine/sub_character/metrics/BlueprintMetrics';
 import { OptimizerMetric, DodgeMetric } from '@/components/modules/core-engine/sub_character/metrics/MovementMetrics';
 import { useCharacterBlueprintStore } from '@/stores/characterBlueprintStore';
 import { FEEL_PRESETS } from '@/lib/character-feel-optimizer';
 import { resolveBindings, normalizeKeyEvent } from '@/lib/character/input-bindings';
-import { INPUT_BINDINGS, KEY_FREQUENCY_MAP, HITBOX_ZONES } from '@/components/modules/core-engine/sub_character/_shared/data';
+import { INPUT_BINDINGS, KEY_FREQUENCY_MAP, HITBOX_ZONES } from '@/lib/seed-data/sub_character/data';
 vi.mock('@/hooks/useModuleCLI', () => ({
   useModuleCLI: () => ({ execute: vi.fn(), sendPrompt: vi.fn(), isRunning: false }),
 }));

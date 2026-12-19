@@ -1,5 +1,5 @@
 import { createElement, type CSSProperties } from 'react';
-import { archetypeIcon } from '../_shared/data';
+import { archetypeIcon } from '@/lib/seed-data/sub_bestiary/data';
 
 /**
  * Renders an archetype's icon from its `iconKey`. The component is looked up at render time

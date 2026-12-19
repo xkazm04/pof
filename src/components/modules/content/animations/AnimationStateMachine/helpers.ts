@@ -1,7 +1,7 @@
 import type { StateType } from '../shared/state-machine-shared';
-import type { StateNode, TransitionEdge } from './types';
-import { LOCOMOTION_KEYWORDS, COMBAT_KEYWORDS, REACTION_KEYWORDS } from './constants';
-import type { GraphProvenance } from './constants';
+import type { StateNode, TransitionEdge } from '@/lib/legacy-types/animation-state-machine/types';
+import { LOCOMOTION_KEYWORDS, COMBAT_KEYWORDS, REACTION_KEYWORDS } from '@/lib/legacy-types/animation-state-machine/constants';
+import type { GraphProvenance } from '@/lib/legacy-types/animation-state-machine/constants';
 
 // ── Graph provenance ──
 

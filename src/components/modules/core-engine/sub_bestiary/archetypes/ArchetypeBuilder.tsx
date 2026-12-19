@@ -6,7 +6,7 @@ import { ACCENT_PURPLE_BOLD, ACCENT_EMERALD, ACCENT_RED, STATUS_SUCCESS, STATUS_
   withOpacity, OPACITY_12, OPACITY_37, OPACITY_10, OPACITY_25, OPACITY_30,
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader, NeonBar } from '../../unique-tabs/_design';
-import { ABILITY_POOL, BT_PRESETS, ELITE_MODIFIERS, applyModifiers } from '../_shared/data';
+import { ABILITY_POOL, BT_PRESETS, ELITE_MODIFIERS, applyModifiers } from '@/lib/seed-data/sub_bestiary/data';
 import { isModifierExcluded, toggleModifier } from '@/lib/bestiary/modifier-exclusion';
 
 export function ArchetypeBuilder() {

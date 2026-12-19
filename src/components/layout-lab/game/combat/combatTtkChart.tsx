@@ -5,7 +5,7 @@
  * bars: one row per weapon at a range, the fastest at each range highlighted). With no session it says so and where
  * the file is expected; it never draws a table-derived guess or a zero.
  */
-import { ChartPanel, type BarsRow } from '@/components/layout-lab/steps/shared/ChartPanel';
+import { ChartPanel, type BarsRow } from '@/components/layout-lab/ui/ChartPanel';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { TelemetrySession, TtkPoint } from '@/lib/games/combatLab/combatTypes';
 

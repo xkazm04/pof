@@ -1,5 +1,5 @@
 import { screenIdentifier } from '@/lib/prompts/menu-flow';
-import type { MenuFlowConfig, ScreenNode, ScreenTransition } from './types';
+import type { MenuFlowConfig, ScreenNode, ScreenTransition } from '@/lib/legacy-types/menu-flow/types';
 
 // ── Menu Flow lint ──
 //

@@ -13,7 +13,7 @@
  */
 import { useEffect, useState } from 'react';
 import { tryApiFetch } from '@/lib/api-utils';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { PolicyEntry } from '@/lib/model-policy';
 import type { BenchmarkAgg } from '@/lib/benchmark-db';
 

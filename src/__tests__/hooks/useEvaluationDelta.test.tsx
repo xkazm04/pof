@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
-import type { ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import type { FilterEvaluation, LootFilterRuleset } from '@/lib/loot-filter/types';
 import { evaluateRuleset } from '@/lib/loot-filter/engine';
 import { useEvaluationDelta } from '@/components/modules/core-engine/sub_inventory/loot-filter/useEvaluationDelta';

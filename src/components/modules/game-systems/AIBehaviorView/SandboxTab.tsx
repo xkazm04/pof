@@ -6,7 +6,7 @@ import {
   FlaskConical,
 } from 'lucide-react';
 import { FetchError } from '@/components/modules/shared/FetchError';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { AITestingSandbox } from '@/components/modules/game-systems/AITestingSandbox';
 import { STATUS_SUCCESS, STATUS_ERROR } from '@/lib/chart-colors';
 import type { TestScenario } from '@/types/ai-testing';

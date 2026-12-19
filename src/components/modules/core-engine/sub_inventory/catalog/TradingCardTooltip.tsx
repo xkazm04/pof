@@ -4,7 +4,7 @@ import { AFFIX_CATEGORY_COLORS,
   withOpacity, OPACITY_37, OPACITY_10, OPACITY_20, OPACITY_5, OPACITY_8,
 } from '@/lib/chart-colors';
 import { motion } from 'framer-motion';
-import type { ItemData } from '../_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 
 /* ── Tooltip ───────────────────────────────────────────────────────────── */
 

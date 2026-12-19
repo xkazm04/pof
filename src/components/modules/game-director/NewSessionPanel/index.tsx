@@ -10,7 +10,7 @@ import type { CreateSessionPayload, TestCategory, PlaytestConfig } from '@/types
 import type { PlaytestSession } from '@/types/game-director';
 import { OPACITY_8, OPACITY_15, OPACITY_20 } from '@/lib/chart-colors';
 import { RangeSlider } from '@/components/ui/RangeSlider';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { tryApiFetch } from '@/lib/api-utils';
 import { useProjectStore } from '@/stores/projectStore';
 import { derivePrioritySystems, type AggregateRow, type PrioritySuggestion } from '@/lib/game-director/matrix-routing';

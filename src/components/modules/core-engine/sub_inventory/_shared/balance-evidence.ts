@@ -1,4 +1,4 @@
-import type { ItemData } from './data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import type { ItemEconomyResult } from '@/lib/economy/item-economy-engine';
 import type { ItemRarity } from '@/types/economy-simulator';
 

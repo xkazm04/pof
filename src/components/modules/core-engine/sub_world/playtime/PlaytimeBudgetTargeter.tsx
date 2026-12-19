@@ -11,7 +11,7 @@ import {
 import { computeCumulativePath, type WorldModel } from '@/lib/world/world-model';
 import type { ScenarioAction, WorldLever } from '@/lib/world/playtime-scenario';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { formatPlaytime, type PlaytimePathMode } from '../_shared/data';
+import { formatPlaytime, type PlaytimePathMode } from '@/lib/seed-data/sub_world/data';
 import {
   DEFAULT_TARGET_SEC, TARGET_MIN_SEC, TARGET_MAX_SEC, BUDGET_TOLERANCE,
   classifyZone, buildBudgetReport, type ZoneFlag,

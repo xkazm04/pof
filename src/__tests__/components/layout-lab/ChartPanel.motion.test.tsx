@@ -16,7 +16,7 @@ vi.mock('framer-motion', async () => {
   };
 });
 
-import { ChartPanel } from '@/components/layout-lab/steps/shared/ChartPanel';
+import { ChartPanel } from '@/components/layout-lab/ui/ChartPanel';
 import { LIGHT } from '@/components/layout-lab/theme';
 
 afterEach(() => { cleanup(); motionState.reduced = false; });

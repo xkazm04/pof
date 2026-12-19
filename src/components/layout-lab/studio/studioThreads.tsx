@@ -11,7 +11,7 @@ import { StatusDot, type StatusDotState } from '@/components/ui/StatusDot';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { MicroLabel } from '@/components/ui/MicroLabel';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { Button } from '@/components/layout-lab/ui/Button';
 import { Input } from '@/components/layout-lab/ui/Field';
 import type { LabTheme } from '@/components/layout-lab/theme';

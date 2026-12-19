@@ -24,7 +24,7 @@ import { useBlenderMCPStore } from '@/stores/blenderMCPStore';
 import { resolveAssetClass } from '@/lib/visual-gen/polycount-presets';
 
 // The lab's 3D viewer is WebGL-only; the queue assertions here are about words.
-vi.mock('@/components/layout-lab/steps/shared/GlbPreviewPanel', () => ({
+vi.mock('@/components/ui/three/GlbPreviewPanel', () => ({
   GLB_PREVIEW_LABEL: '3D preview (orbit / zoom)',
   GlbPreviewPanel: ({ url }: { url: string }) => <div data-testid="glb-viewer-stub">{url}</div>,
 }));

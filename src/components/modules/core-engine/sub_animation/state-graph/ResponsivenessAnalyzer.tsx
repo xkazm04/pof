@@ -11,7 +11,7 @@ import { BlueprintPanel, SectionHeader, GlowStat } from '../../unique-tabs/_desi
 import {
   ACCENT, getGrade, computeResponsiveness, timingsFromManifest,
   type AnimStateName, type ResponsivenessResult, type ManifestTimingRead,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_animation/data';
 
 const SUMMARY_STATES: AnimStateName[] = ['Locomotion', 'Attacking', 'Dodging', 'HitReact'];
 

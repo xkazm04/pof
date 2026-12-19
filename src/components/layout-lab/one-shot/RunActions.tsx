@@ -3,7 +3,7 @@
 import { useOneShotJobStore } from '@/stores/oneShotJobStore';
 import { failedStepCount, nextActions, remainingStepCount, type NextAction } from '@/lib/one-shot/next-actions';
 import type { LabTheme } from '../theme';
-import { LabButton } from '../steps/controls';
+import { LabButton } from '@/components/layout-lab/ui/controls';
 
 interface Props {
   t: LabTheme;

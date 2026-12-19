@@ -9,7 +9,7 @@
  */
 import { useMemo, useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { Button } from '@/components/layout-lab/ui/Button';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import { NIGHT_CHOICE_LABEL, type NightChoice, type NightPage } from '@/lib/games/nights/nightTypes';

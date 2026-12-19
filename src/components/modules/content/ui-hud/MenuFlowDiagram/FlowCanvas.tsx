@@ -4,7 +4,7 @@ import { Plus, Link, Unlink } from 'lucide-react';
 import { TransitionArrow } from './TransitionArrow';
 import { ScreenNodeView } from './ScreenNodeView';
 import type { MenuFlowSeverity } from './menuFlowLint';
-import type { ScreenNode, ScreenTransition } from './types';
+import type { ScreenNode, ScreenTransition } from '@/lib/legacy-types/menu-flow/types';
 
 interface FlowCanvasProps {
   screens: ScreenNode[];

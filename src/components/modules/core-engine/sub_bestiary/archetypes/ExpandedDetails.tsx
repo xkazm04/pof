@@ -5,8 +5,8 @@ import { STATUS_WARNING, OVERLAY_WHITE,
   withOpacity, OPACITY_25, OPACITY_20, OPACITY_30, OPACITY_12, OPACITY_37, OPACITY_8, OPACITY_5, GLOW_MD,
 } from '@/lib/chart-colors';
 import type { FeatureRow } from '@/types/feature-matrix';
-import type { ArchetypeConfig, EliteModifier } from '../_shared/data';
-import { ELITE_MODIFIERS } from '../_shared/data';
+import type { ArchetypeConfig, EliteModifier } from '@/lib/seed-data/sub_bestiary/data';
+import { ELITE_MODIFIERS } from '@/lib/seed-data/sub_bestiary/data';
 import { inertStatMods } from '@/lib/bestiary/elite-stat-axes';
 import { isModifierExcluded } from '@/lib/bestiary/modifier-exclusion';
 

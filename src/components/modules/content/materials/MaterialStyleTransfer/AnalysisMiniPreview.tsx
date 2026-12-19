@@ -1,5 +1,5 @@
 import { SURFACE_LABELS, SURFACE_COLORS } from './constants';
-import type { AnalyzedProperties } from './types';
+import type { AnalyzedProperties } from '@/lib/legacy-types/material-style-transfer/types';
 
 export function AnalysisMiniPreview({ analysis }: { analysis: AnalyzedProperties }) {
   return (

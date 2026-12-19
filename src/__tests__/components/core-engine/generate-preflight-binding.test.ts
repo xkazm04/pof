@@ -14,7 +14,7 @@ vi.mock('@/hooks/useModuleCLI', () => ({
 import { useAbilitySpecBinding, type SpecBinding } from '@/components/modules/core-engine/sub_ability/blueprint/useAbilitySpecBinding';
 import { SpecEntityBar } from '@/components/modules/core-engine/sub_ability/blueprint/SpecEntityBar';
 import { SEED_ATTRIBUTES } from '@/components/modules/core-engine/sub_ability/blueprint/data';
-import { SPELLBOOK_ABILITIES } from '@/components/modules/core-engine/sub_ability/_shared/data';
+import { SPELLBOOK_ABILITIES } from '@/lib/seed-data/sub_ability/data';
 import { useAbilitySpecStore } from '@/stores/abilitySpecStore';
 
 function envelope<T>(data: T) {

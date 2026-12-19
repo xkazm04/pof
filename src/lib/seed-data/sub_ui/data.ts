@@ -7,7 +7,7 @@ import type { PillItem } from '@/components/ui/InteractivePill';
 import {
   SCREEN_TRIGGERS, triggerLabel, screenTrigger, performanceBudgets, breakpointWidgets, widgetBindings,
   animCatalog, zLayers, canonicalContexts, widgetPlacements, widgetZColor, zDepthLabels,
-} from '@/components/modules/core-engine/sub_ui/_shared/hudRegistry';
+} from '@/lib/seed-data/sub_ui/hudRegistry';
 
 /*
  * Widget identity (ids, z-depths, placements, bindings, animations,

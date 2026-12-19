@@ -1,4 +1,5 @@
-import type { StateType } from '../shared/state-machine-shared';
+/** State category shared by the editor and the read-only graph (re-exported by the module's state-machine-shared). */
+export type StateType = 'locomotion' | 'combat' | 'reaction' | 'montage' | 'other';
 
 // ── Hardcoded fallback states ──
 

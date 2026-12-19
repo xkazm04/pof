@@ -4,7 +4,7 @@ import {
 import { Package, FlaskConical, TrendingUp, ListFilter, Activity, Dna } from 'lucide-react';
 import type { LoadoutSlot } from '@/types/unique-tab-improvements';
 import type { EntityMetadata } from '@/types/game-metadata';
-import { EXPANDED_ITEMS } from './data-items';
+import { EXPANDED_ITEMS } from '@/lib/seed-data/sub_inventory/data-items';
 
 /* ── Re-exports from split data files ─────────────────────────────────── */
 
@@ -14,14 +14,14 @@ export {
   INVENTORY_GROUPS, INVENTORY_TOTAL, INVENTORY_USED, INVENTORY_GOLD_VALUE,
   INVENTORY_BY_RARITY, CLEANUP_SUGGESTIONS,
   RARITY_DIST,
-} from './data-economy';
-export type { CraftMaterial, CraftRecipe, DropSource, InventorySlotGroup, RarityDistEntry } from './data-economy';
+} from '@/lib/seed-data/sub_inventory/data-economy';
+export type { CraftMaterial, CraftRecipe, DropSource, InventorySlotGroup, RarityDistEntry } from '@/lib/seed-data/sub_inventory/data-economy';
 export {
   POWER_BUDGET_AXES, IRON_LONGSWORD_RADAR, VOID_DAGGERS_RADAR,
   AFFIX_PROB_TREE, SCALING_LINES,
-} from './data-mechanics';
-export type { ScalingLine } from './data-mechanics';
-export { RARITY_ORDER } from './data-items';
+} from '@/lib/seed-data/sub_inventory/data-mechanics';
+export type { ScalingLine } from '@/lib/seed-data/sub_inventory/data-mechanics';
+export { RARITY_ORDER } from '@/lib/seed-data/sub_inventory/data-items';
 
 /* ── Accent ────────────────────────────────────────────────────────────── */
 

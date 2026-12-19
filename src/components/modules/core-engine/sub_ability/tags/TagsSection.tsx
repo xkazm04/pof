@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { MODULE_COLORS, withOpacity, OPACITY_10, OPACITY_15, OPACITY_5, OPACITY_25 } from '@/lib/chart-colors';
 import { FeatureCard as SharedFeatureCard } from '../../unique-tabs/_shared';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import type { TagNode } from '../_shared/data';
+import type { TagNode } from '@/lib/seed-data/sub_ability/data';
 import { useSpellbookData } from '../_shared/context';
 import type { SectionProps } from '../_shared/types';
 

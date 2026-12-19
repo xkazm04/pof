@@ -13,8 +13,8 @@ import {
   DMG_TYPES, ARMOR_TYPES, EFFECTIVENESS_DATA,
   PROJECTILE_PATHS,
 } from '../_shared/data';
-import { WEAPONS, WEAPON_CATEGORIES } from '../_shared/data-metrics';
-import type { Weapon } from '../_shared/data-metrics';
+import { WEAPONS, WEAPON_CATEGORIES } from '@/lib/seed-data/sub_combat/data-metrics';
+import type { Weapon } from '@/lib/seed-data/sub_combat/data-metrics';
 
 const WEAPONS_BY_CAT = WEAPON_CATEGORIES.map(cat => ({
   category: cat,

@@ -2,7 +2,7 @@
 
 import { useReducedMotion, motion } from 'framer-motion';
 import type { CSSProperties } from 'react';
-import type { LabTheme } from '../../theme';
+import type { LabTheme } from '@/components/layout-lab/theme';
 
 /**
  * Shared chart primitive used by every catalog pipeline step (CLAUDE.md →

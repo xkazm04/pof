@@ -11,7 +11,7 @@ import {
   buildSoundscapeNarrativePrompt,
 } from '@/lib/prompts/audio-scene';
 import { buildAudioEventPrompt } from '@/lib/prompts/audio-events';
-import { DEFAULT_EVENTS } from '@/components/modules/content/audio/AudioEventCatalog/constants';
+import { DEFAULT_EVENTS } from '@/lib/legacy-types/audio-event-catalog/constants';
 import type { ProjectContext } from '@/lib/prompt-context';
 import type { AudioSceneDocument, AudioZone } from '@/types/audio-scene';
 

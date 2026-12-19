@@ -9,7 +9,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { CardsMetric } from '@/components/modules/core-engine/sub_bestiary/metrics/CardsMetric';
-import * as data from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import * as data from '@/lib/seed-data/sub_bestiary/data';
 
 afterEach(cleanup);
 

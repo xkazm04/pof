@@ -5,7 +5,7 @@ import {
   eventVoice,
   type BudgetEvent,
 } from '@/lib/audio-event-budget';
-import { DEFAULT_EVENTS } from '@/components/modules/content/audio/AudioEventCatalog/constants';
+import { DEFAULT_EVENTS } from '@/lib/legacy-types/audio-event-catalog/constants';
 
 /**
  * The budget stress test applies the three rules the generated event router is

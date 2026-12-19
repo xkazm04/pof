@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useMemo } from 'react';
 import { NODE_W, NODE_H, DEFAULT_SCREENS, DEFAULT_TRANSITIONS } from './constants';
 import { lintMenuFlow, applyMenuFlowFix, defaultTrigger, nextScreenName, type MenuFlowIssue } from './menuFlowLint';
-import type { ScreenNode, ScreenTransition, MenuFlowConfig } from './types';
+import type { ScreenNode, ScreenTransition, MenuFlowConfig } from '@/lib/legacy-types/menu-flow/types';
 
 export function useMenuFlowDiagram() {
   const [screens, setScreens] = useState<ScreenNode[]>(() => structuredClone(DEFAULT_SCREENS));

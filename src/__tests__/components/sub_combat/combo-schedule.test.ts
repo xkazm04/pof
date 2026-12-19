@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PRESET_COMBOS } from '@/components/modules/core-engine/sub_ability/_shared/data';
+import { PRESET_COMBOS } from '@/lib/seed-data/sub_ability/data';
 import { computeComboStats } from '@/components/modules/core-engine/sub_combat/combos/helpers';
 import {
   scheduleCombo, sustainedCycle, rankCombos,

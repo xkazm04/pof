@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { SpatialStashGrid } from '@/components/modules/core-engine/sub_inventory/catalog/spatial-stash/SpatialStashGrid';
-import { getInventoryItems } from '@/components/modules/core-engine/sub_inventory/_shared/useInventoryItems';
+import { getInventoryItems } from '@/hooks/useInventoryItems';
 import { useSpatialInventoryStore } from '@/stores/spatialInventoryStore';
 import { getItemFootprint } from '@/lib/spatial-inventory';
 

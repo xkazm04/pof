@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { matchCondition, evaluateItem, evaluateRuleset } from '@/lib/loot-filter/engine';
-import type { ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import type { LootFilterRule, LootFilterRuleset } from '@/lib/loot-filter/types';
 
 const item = (over: Partial<ItemData> = {}): ItemData => ({

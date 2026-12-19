@@ -8,7 +8,7 @@ import { STATUS_ERROR, ACCENT_CYAN, OVERLAY_WHITE, OPACITY_4, OPACITY_5, OPACITY
 } from '@/lib/chart-colors';
 import { MOTION_CONFIG } from '@/lib/motion';
 import { BlueprintPanel, SectionHeader, CornerBrackets } from '../_shared/design';
-import { HITBOX_ZONES } from '../_shared/data';
+import { HITBOX_ZONES } from '@/lib/seed-data/sub_character/data';
 
 const ZONE_DESCRIPTIONS: Record<string, string> = {
   Hurtbox: 'Damageable body regions — head, torso, limbs',

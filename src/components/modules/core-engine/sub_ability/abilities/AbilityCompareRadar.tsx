@@ -11,7 +11,7 @@ import { SectionLabel, RadarChart } from '../../unique-tabs/_shared';
 import {
   ABILITY_RADAR_AXES, ELEMENT_COLORS,
   type SpellbookAbility, type AbilityElement,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_ability/data';
 import { useSpellbookEntries } from '@/stores/catalogStore';
 import { LifecycleBadge } from '@/components/catalog/LifecycleBadge';
 import type { LifecycleState, StoredCatalogEntity } from '@/lib/catalog/types';

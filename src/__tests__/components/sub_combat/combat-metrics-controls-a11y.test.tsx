@@ -3,7 +3,7 @@ import type React from 'react';
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import { StatInfluencePanel } from '@/components/modules/core-engine/sub_combat/metrics/StatInfluencePanel';
 import { WeaponMatchupPanel } from '@/components/modules/core-engine/sub_combat/metrics/WeaponMatchupPanel';
-import { WEAPONS } from '@/components/modules/core-engine/sub_combat/_shared/data-metrics';
+import { WEAPONS } from '@/lib/seed-data/sub_combat/data-metrics';
 
 // combat-metrics controls carry an accessible name and expose their state
 // (scan-sweep night 2026-11-08, accessibility-checker).

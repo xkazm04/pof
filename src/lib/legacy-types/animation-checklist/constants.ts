@@ -2,7 +2,7 @@ import {
   Download, FolderInput, Workflow, Clapperboard, Bell, Terminal,
 } from 'lucide-react';
 import { ACCENT_VIOLET } from '@/lib/chart-colors';
-import type { ChecklistStep } from './types';
+import type { ChecklistStep } from '@/lib/legacy-types/animation-checklist/types';
 
 export const ACCENT = ACCENT_VIOLET;
 

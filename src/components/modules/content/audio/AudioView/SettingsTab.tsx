@@ -1,6 +1,6 @@
 'use client';
 import { useCallback } from 'react';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { REVERB_PRESETS } from '@/components/modules/content/audio/AudioPropertyPanel/constants';
 import type { AudioSceneDocument } from '@/types/audio-scene';
 import { useDebouncedCommit } from './useDebouncedCommit';

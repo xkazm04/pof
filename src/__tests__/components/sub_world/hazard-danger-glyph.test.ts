@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { dangerGlyph } from '@/components/modules/core-engine/sub_world/travel/HazardMap';
-import { ENV_HAZARDS, ZONE_DANGER_SCORES } from '@/components/modules/core-engine/sub_world/_shared/data';
+import { ENV_HAZARDS, ZONE_DANGER_SCORES } from '@/lib/seed-data/sub_world/data';
 import { STATUS_SUCCESS } from '@/lib/chart-colors';
 
 const scoreOf = (zone: string) => ZONE_DANGER_SCORES.find((z) => z.zone === zone)!.score;

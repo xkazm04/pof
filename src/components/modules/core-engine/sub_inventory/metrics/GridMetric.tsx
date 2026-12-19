@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo } from 'react';
-import { EQUIPMENT_SLOTS, ACCENT, ALL_ITEM_TYPES, type ItemData } from '../_shared/data';
-import { useInventoryItems } from '../_shared/useInventoryItems';
+import { EQUIPMENT_SLOTS, ACCENT, ALL_ITEM_TYPES, type ItemData } from '@/lib/seed-data/sub_inventory/data';
+import { useInventoryItems } from '@/hooks/useInventoryItems';
 import { withOpacity, OPACITY_50, STATUS_ERROR, STATUS_INFO, STATUS_SUCCESS, STATUS_WARNING, ACCENT_PURPLE, ACCENT_ORANGE } from '@/lib/chart-colors';
 
 const slotCount = EQUIPMENT_SLOTS.length;

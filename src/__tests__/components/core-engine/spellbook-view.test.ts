@@ -7,7 +7,7 @@ import { buildSpellbookSearchIndex } from '@/components/modules/core-engine/sub_
 import { useSpellbookData } from '@/components/modules/core-engine/sub_ability/_shared/context';
 import {
   EXPANDED_EFFECTS, buildLiveTagAudit, buildLiveTagAuditCategories,
-} from '@/components/modules/core-engine/sub_ability/_shared/data';
+} from '@/lib/seed-data/sub_ability/data';
 import { seedSpellbookEntries, abilityToEntry } from '@/lib/catalog/seed-spellbook';
 import type { ParsedAbility, ParsedTag, ParsedUE5Data } from '@/lib/ue5-source-parser';
 

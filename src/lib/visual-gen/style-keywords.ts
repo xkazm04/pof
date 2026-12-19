@@ -1,7 +1,7 @@
 /* eslint-disable no-restricted-syntax -- the hex literals below are material
    reference color-palette DATA fed to the heuristic analyzer, not UI theme
    colors; they are not styling and have no chart-colors equivalent. */
-import type { SurfaceType, RenderFeature } from '@/components/modules/content/materials/MaterialParameterConfigurator';
+import type { SurfaceType, RenderFeature } from '@/lib/legacy-types/material-configurator/types';
 
 /**
  * Single source of truth for the plain-English → material-property keyword

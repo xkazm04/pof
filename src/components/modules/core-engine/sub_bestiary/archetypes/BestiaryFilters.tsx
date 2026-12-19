@@ -1,8 +1,8 @@
 'use client';
 
 import { Search } from 'lucide-react';
-import type { GroupBy, EnemyRole, ArchetypeConfig } from '../_shared/data';
-import { ARCHETYPES, ALL_AREAS, ALL_CATEGORIES, ALL_TIERS, ALL_ROLES } from '../_shared/data';
+import type { GroupBy, EnemyRole, ArchetypeConfig } from '@/lib/seed-data/sub_bestiary/data';
+import { ARCHETYPES, ALL_AREAS, ALL_CATEGORIES, ALL_TIERS, ALL_ROLES } from '@/lib/seed-data/sub_bestiary/data';
 
 interface BestiaryFiltersProps {
   searchTerm: string;

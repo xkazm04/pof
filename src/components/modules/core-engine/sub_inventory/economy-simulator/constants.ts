@@ -8,7 +8,7 @@ import {
 import { RARITY_COLOR_MAP } from '@/lib/economy/definitions';
 import type { SubTab } from '../../unique-tabs/_shared';
 import type { ItemRarity } from '@/types/economy-simulator';
-import { RARITY_TIERS } from '../_shared/data-items';
+import { RARITY_TIERS } from '@/lib/seed-data/sub_inventory/data-items';
 
 /* ── Accent ───────────────────────────────────────────────────────────── */
 

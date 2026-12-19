@@ -10,8 +10,8 @@ import {
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
 import { PipelineFlow, FeatureGrid } from '../../unique-tabs/_shared';
-import { ZONES, ASSET_FEATURES, ZONE_TYPE_FEATURES } from '../_shared/data';
-import type { ZoneRecord } from '../_shared/data';
+import { ZONES, ASSET_FEATURES, ZONE_TYPE_FEATURES } from '@/lib/seed-data/sub_world/data';
+import type { ZoneRecord } from '@/lib/seed-data/sub_world/data';
 import type { FeatureRow } from '@/types/feature-matrix';
 import { ZoneMapCanvas } from './MapCanvas';
 import { FeatureList } from './FeatureList';

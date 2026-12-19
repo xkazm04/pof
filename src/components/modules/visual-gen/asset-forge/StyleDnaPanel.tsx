@@ -7,7 +7,7 @@ import { formatBytes, formatDuration } from '@/lib/format';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import type { StyleDnaProfile } from '@/lib/visual-gen/style-dna-db';
 import { STYLE_DNA_REACH } from '@/lib/visual-gen/style-dna';
-import { InlineErrorRetry } from '../../shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { useForgeStore } from './useForgeStore';
 import { DnaStrip, StyleDnaEditor } from '@/components/modules/visual-gen/asset-forge/StyleDnaEditor';
 

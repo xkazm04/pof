@@ -14,8 +14,8 @@ import { CountUp } from './_shared/CountUp';
 import { RipplePulse } from './_shared/RipplePulse';
 import { TabHeader, LoadingSpinner, SubTabNavigation, type SubTab } from '../unique-tabs/_shared';
 import type { SubModuleId } from '@/types/modules';
-import type { PlaytimePathMode } from './_shared/data';
-import { ZONES, STATIC_WORLD } from './_shared/data';
+import type { PlaytimePathMode } from '@/lib/seed-data/sub_world/data';
+import { ZONES, STATIC_WORLD } from '@/lib/seed-data/sub_world/data';
 import { applyLevers, scenarioReducer, EMPTY_SCENARIO } from '@/lib/world/playtime-scenario';
 
 import { CollapsibleGroup } from './_shared/CollapsibleGroup';

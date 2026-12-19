@@ -7,7 +7,7 @@ import { motionSafe } from '@/lib/motion';
 import { useGenreEvolution } from '@/hooks/useGenreEvolution';
 import { useProjectStore } from '@/stores/projectStore';
 import { logger } from '@/lib/logger';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { GenreDnaTimeline } from '@/components/modules/core-engine/GenreDnaTimeline';
 import { ACCENT } from './constants';
 import { EmptyState } from './EmptyState';

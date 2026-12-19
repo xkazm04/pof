@@ -9,11 +9,11 @@
  * hyphenated archetype still finds its table and an unbound one yields null.
  * Loot-table ids stay PascalCase — no catalog entity id moves. Pure, no IO.
  */
-import { ARCHETYPES } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { ARCHETYPES } from '@/lib/seed-data/sub_bestiary/data';
 import {
   DEFAULT_ENEMY_LOOT_BINDINGS,
   type EnemyLootBinding,
-} from '@/components/modules/core-engine/sub_loot/_shared/data-binding';
+} from '@/lib/seed-data/sub_loot/data-binding';
 
 const LOOT_TABLE_PREFIX = 'lt-';
 

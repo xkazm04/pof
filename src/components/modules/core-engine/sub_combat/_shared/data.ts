@@ -5,7 +5,7 @@ import {
 } from '@/lib/chart-colors';
 
 /* Re-export metrics data so consumers can import everything from './data' */
-export * from './data-metrics';
+export * from '@/lib/seed-data/sub_combat/data-metrics';
 
 export const ACCENT = ACCENT_RED;
 

@@ -6,7 +6,7 @@ import {
 } from '@/lib/chart-colors';
 import type { AbilityHitRow } from '@/lib/ability/ability-hit-preview';
 import { SectionHeader } from '../../unique-tabs/_design';
-import { ELEMENT_COLORS, type AbilityElement } from '../_shared/data';
+import { ELEMENT_COLORS, type AbilityElement } from '@/lib/seed-data/sub_ability/data';
 
 const TOP_N = 10;
 

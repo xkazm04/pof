@@ -8,7 +8,7 @@ import { BlueprintPanel, SectionHeader, NeonBar } from '@/components/modules/cor
 import {
   ACCENT, RARITY_COLORS,
   SAMPLE_RECIPE,
-} from '@/components/modules/core-engine/sub_inventory/_shared/data';
+} from '@/lib/seed-data/sub_inventory/data';
 
 /* ── Crafting Recipe Section ───────────────────────────────────────────── */
 

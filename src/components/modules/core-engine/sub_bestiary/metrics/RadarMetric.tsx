@@ -1,6 +1,6 @@
 'use client';
 
-import { ARCHETYPES, RADAR_DATA, RADAR_AXES } from '../_shared/data';
+import { ARCHETYPES, RADAR_DATA, RADAR_AXES } from '@/lib/seed-data/sub_bestiary/data';
 import { ACCENT_RED, ACCENT_CYAN, withOpacity, OPACITY_50 } from '@/lib/chart-colors';
 
 const SIZE = 24;

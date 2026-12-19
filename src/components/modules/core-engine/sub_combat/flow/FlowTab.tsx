@@ -12,8 +12,8 @@ import { ComboChainDiagram } from './ComboChainDiagram';
 import { SwimLaneDiagram } from './SwimLaneDiagram';
 import { SequenceDiagram } from './SequenceDiagram';
 import { ACCENT, LANES } from '../_shared/data';
-import { WEAPONS } from '../_shared/data-metrics';
-import type { Weapon } from '../_shared/data-metrics';
+import { WEAPONS } from '@/lib/seed-data/sub_combat/data-metrics';
+import type { Weapon } from '@/lib/seed-data/sub_combat/data-metrics';
 
 import { withOpacity, OPACITY_8, OPACITY_20 } from '@/lib/chart-colors';
 

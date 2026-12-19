@@ -3,7 +3,7 @@ import { suggestAdoptTargets, previewAdopt } from '@/lib/ability/adopt-preview';
 import { forgedAbilityToSpec } from '@/lib/ability/forge-adopt';
 import { deriveDefaultSpec, type EnrichedAbilitySpec, type CodegenReport } from '@/lib/ability/spec';
 import type { ForgedAbility } from '@/lib/prompts/ability-forge';
-import { SPELLBOOK_ABILITIES } from '@/components/modules/core-engine/sub_ability/_shared/data';
+import { SPELLBOOK_ABILITIES } from '@/lib/seed-data/sub_ability/data';
 
 const iceForged: ForgedAbility = {
   className: 'GA_IceLance',

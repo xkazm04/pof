@@ -9,7 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { FeatureStatus, FeatureRow } from '@/types/feature-matrix';
 import { STATUS_COLORS } from '../../unique-tabs/_shared';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { ACCENT, RARITY_COLORS, EQUIPMENT_SLOTS, AFFIX_EXAMPLES } from '../_shared/data';
+import { ACCENT, RARITY_COLORS, EQUIPMENT_SLOTS, AFFIX_EXAMPLES } from '@/lib/seed-data/sub_inventory/data';
 
 /* ── Affix Table + Equipment Slots ─────────────────────────────────────── */
 

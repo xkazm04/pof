@@ -17,7 +17,7 @@ import {
   ELITE_MODIFIERS,
   generateModifierGE,
   type EliteModifier,
-} from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+} from '@/lib/seed-data/sub_bestiary/data';
 import { generateEffectsCode } from '@/components/modules/core-engine/sub_ability/blueprint/codegen';
 import type { EditorEffect } from '@/lib/gas-codegen';
 import ueSchema from '@/lib/catalog/ue-schema.generated.json';

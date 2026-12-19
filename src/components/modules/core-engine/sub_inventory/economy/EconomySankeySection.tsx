@@ -7,7 +7,7 @@ import { STATUS_SUCCESS, STATUS_WARNING, STATUS_ERROR, STATUS_INFO,
   withOpacity, OPACITY_12, OPACITY_25, OPACITY_37,
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '@/components/modules/core-engine/unique-tabs/_design';
-import { ACCENT } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { ACCENT } from '@/lib/seed-data/sub_inventory/data';
 
 /* ── Economy Sankey Flow ──────────────────────────────────────────────── */
 

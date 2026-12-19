@@ -3,7 +3,7 @@
 import { useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { FeatureCard } from '../../unique-tabs/_shared';
-import { ACCENT, ASSET_FEATURES } from '../_shared/data';
+import { ACCENT, ASSET_FEATURES } from '@/lib/seed-data/sub_animation/data';
 import type { FeatureRow } from '@/types/feature-matrix';
 import { MontageAssetBrowser } from './MontageAssetBrowser';
 import { BudgetTracker } from './BudgetCoveragePanels';

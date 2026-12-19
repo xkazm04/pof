@@ -3,7 +3,7 @@
 import {
   ENEMY_DENSITY_CONFIG, ZONE_POIS, ZONE_DANGER_SCORES,
   LEVEL_RANGE_BARS, ENV_HAZARDS, STATIC_WORLD,
-} from './data';
+} from '@/lib/seed-data/sub_world/data';
 import type { StatComparison } from '@/types/unique-tab-improvements';
 
 /* ── Zone Comparison Helpers ────────────────────────────────────────────── */

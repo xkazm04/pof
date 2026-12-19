@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Copy, Code } from 'lucide-react';
-import type { EliteModifier } from '../_shared/data';
-import { generateModifierGE } from '../_shared/data';
+import type { EliteModifier } from '@/lib/seed-data/sub_bestiary/data';
+import { generateModifierGE } from '@/lib/seed-data/sub_bestiary/data';
 import { Modal } from '@/components/ui/Modal';
 import { copyToClipboard } from '@/lib/clipboard';
 import { UI_TIMEOUTS } from '@/lib/constants';

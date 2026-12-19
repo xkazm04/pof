@@ -6,8 +6,8 @@ import {
   withOpacity, OPACITY_10, OPACITY_20, OPACITY_30, OPACITY_50,
 } from '@/lib/chart-colors';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
-import type { AudioEvent, EventCategory } from './types';
-import { CATEGORY_CONFIG, PRIORITY_CONFIG } from './constants';
+import type { AudioEvent, EventCategory } from '@/lib/legacy-types/audio-event-catalog/types';
+import { CATEGORY_CONFIG, PRIORITY_CONFIG } from '@/lib/legacy-types/audio-event-catalog/constants';
 import { StatusTag } from '@/components/ui/StatusTag';
 import type { EventSoundStatus } from '@/lib/audio-event-sound';
 

@@ -6,7 +6,7 @@ import {
 import {
   computeZonePlaytime, computeCumulativePath, type ZonePlaytimeEstimate,
 } from '@/lib/world/world-model';
-import { STATIC_WORLD } from '@/components/modules/core-engine/sub_world/_shared/data';
+import { STATIC_WORLD } from '@/lib/seed-data/sub_world/data';
 import {
   allocateZoneBudgets, suggestLevers, buildInterestPoints,
 } from '@/components/modules/core-engine/sub_world/playtime/playtime-target';

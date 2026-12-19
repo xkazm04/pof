@@ -6,7 +6,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { PerceptionConeViz } from '@/components/modules/core-engine/sub_bestiary/ai-logic/PerceptionConeViz';
-import type { DetectedEntity } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import type { DetectedEntity } from '@/lib/seed-data/sub_bestiary/data';
 import { DEFAULT_SENSE } from '@/lib/bestiary/sense-profile';
 import { ACCENT_RED, STATUS_SUCCESS, STATUS_NEUTRAL } from '@/lib/chart-colors';
 

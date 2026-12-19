@@ -5,7 +5,7 @@ import { useSuspendableEffect, useSuspendableSelector } from '@/hooks/useSuspend
 import { Clock, CheckCircle, AlertCircle, HelpCircle, Loader2, Trash2, X, Download, RotateCcw, ExternalLink, Link2, PackageCheck } from 'lucide-react';
 import { MeterBar } from '@/components/ui/MeterBar';
 import { StatusTag } from '@/components/ui/StatusTag';
-import { GlbPreviewPanel, GLB_PREVIEW_LABEL } from '@/components/layout-lab/steps/shared/GlbPreviewPanel';
+import { GlbPreviewPanel, GLB_PREVIEW_LABEL } from '@/components/ui/three/GlbPreviewPanel';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import { useForgeStore, mcpReattachable, runnerRecoverable, type GenerationJob } from './useForgeStore';
 import { jobOutcome, meshPreview, type ForgeOutcome } from '@/lib/visual-gen/forgeJobStatus';

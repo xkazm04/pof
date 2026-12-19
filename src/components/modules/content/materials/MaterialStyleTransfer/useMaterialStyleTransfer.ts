@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useMemo } from 'react';
 import { formatBytes } from '@/lib/format';
 import { logger } from '@/lib/logger';
 import type { ApiResponse } from '@/types/api';
-import type { AnalyzedProperties, StyleOverrides, StyleTransferConfig } from './types';
+import type { AnalyzedProperties, StyleOverrides, StyleTransferConfig } from '@/lib/legacy-types/material-style-transfer/types';
 
 /** Upload ceiling advertised on the drop zone — rejections must say so, not fail mute. */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;

@@ -1,4 +1,4 @@
-import type { ItemData, ItemAffix } from './data';
+import type { ItemData, ItemAffix } from '@/lib/seed-data/sub_inventory/data';
 
 /* ── The rarity ladder, stated once ──────────────────────────────────────── */
 

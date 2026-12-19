@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { motionSafe } from '@/lib/motion';
-import type { DetectedEntity } from '../_shared/data';
+import type { DetectedEntity } from '@/lib/seed-data/sub_bestiary/data';
 import { DEFAULT_SENSE, SENSE_EYE, senseGeometry, type SenseProfile } from '@/lib/bestiary/sense-profile';
 import { ACCENT_CYAN, OVERLAY_WHITE, withOpacity, OPACITY_25, OPACITY_12, OPACITY_50, OPACITY_4, OPACITY_30 } from '@/lib/chart-colors';
 

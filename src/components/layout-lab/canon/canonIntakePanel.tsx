@@ -9,8 +9,8 @@ import { tryApiFetch } from '@/lib/api-utils';
 import type { Result } from '@/types/result';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { LoadingRow } from '@/components/ui/LoadingRow';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
-import { LabButton } from '../steps/controls';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
+import { LabButton } from '@/components/layout-lab/ui/controls';
 import { useCanonStore } from '../canonStore';
 import { CanonIntakeRow } from './canonIntakeRow';
 

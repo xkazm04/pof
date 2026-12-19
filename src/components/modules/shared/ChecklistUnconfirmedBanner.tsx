@@ -1,6 +1,6 @@
 'use client';
 
-import { InlineErrorRetry } from './InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { UseChecklistCLIResult } from '@/hooks/useChecklistCLI';
 
 /**

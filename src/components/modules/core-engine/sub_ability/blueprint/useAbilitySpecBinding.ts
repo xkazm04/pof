@@ -17,7 +17,7 @@ import {
 import type { EditorState } from './types';
 import type { AbilityRef } from '@/lib/ability/logic-prompts';
 import { useAbilitySpecStore } from '@/stores/abilitySpecStore';
-import { SPELLBOOK_ABILITIES, type SpellbookAbility } from '../_shared/data';
+import { SPELLBOOK_ABILITIES, type SpellbookAbility } from '@/lib/seed-data/sub_ability/data';
 import { useCodegenStatus, type CodegenStatus } from '../_shared/useCodegenStatus';
 import { ACCENT } from './data';
 

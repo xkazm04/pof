@@ -2,7 +2,7 @@
 
 import { useId, type ReactNode } from 'react';
 import { Input, Textarea } from '@/components/layout-lab/ui/Field';
-import type { LabTheme } from '../theme';
+import type { LabTheme } from '@/components/layout-lab/theme';
 
 /**
  * The lab's themed controls — the kit the Shared Component Manifest sends every step author to.

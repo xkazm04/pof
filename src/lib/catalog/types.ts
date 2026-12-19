@@ -1,12 +1,12 @@
-import type { SpellbookAbility } from '@/components/modules/core-engine/sub_ability/_shared/data';
-import type { ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
-import type { EnemyLootBinding } from '@/components/modules/core-engine/sub_loot/_shared/data-binding';
-import type { ArchetypeConfig } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
-import type { ComboSequence } from '@/components/modules/core-engine/sub_combat/_shared/data-metrics';
+import type { SpellbookAbility } from '@/lib/seed-data/sub_ability/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
+import type { EnemyLootBinding } from '@/lib/seed-data/sub_loot/data-binding';
+import type { ArchetypeConfig } from '@/lib/seed-data/sub_bestiary/data';
+import type { ComboSequence } from '@/lib/seed-data/sub_combat/data-metrics';
 import type { ArenaSliceSpec } from './arena-slice';
 import type { GraphNode } from '@/types/unique-tab-improvements';
-import type { ZoneRecord } from '@/components/modules/core-engine/sub_world/_shared/data';
-import type { MontageEntry } from '@/components/modules/core-engine/sub_animation/_shared/data';
+import type { ZoneRecord } from '@/lib/seed-data/sub_world/data';
+import type { MontageEntry } from '@/lib/seed-data/sub_animation/data';
 
 /**
  * Where a catalog entity is in the generate-into-UE pipeline — the ONE declaration. The forward

@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { buildAudioEventPrompt } from '@/lib/prompts/audio-events';
-import { DEFAULT_EVENTS } from '@/components/modules/content/audio/AudioEventCatalog/constants';
-import type { AudioEvent } from '@/components/modules/content/audio/AudioEventCatalog/types';
+import { DEFAULT_EVENTS } from '@/lib/legacy-types/audio-event-catalog/constants';
+import type { AudioEvent } from '@/lib/legacy-types/audio-event-catalog/types';
 import type { ProjectContext } from '@/lib/prompt-context';
 import { STANDALONE_BUILDERS } from './builder-fixtures';
 

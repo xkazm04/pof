@@ -1,7 +1,7 @@
 'use client';
 
 import { Loader2, Wrench } from 'lucide-react';
-import { GlbPreviewPanel, GLB_PREVIEW_LABEL } from '@/components/layout-lab/steps/shared/GlbPreviewPanel';
+import { GlbPreviewPanel, GLB_PREVIEW_LABEL } from '@/components/ui/three/GlbPreviewPanel';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import { useForgeStore, type GenerationJob } from './useForgeStore';
 import { meshPreview } from '@/lib/visual-gen/forgeJobStatus';

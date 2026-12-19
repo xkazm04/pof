@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { SpatialStashPalette } from '@/components/modules/core-engine/sub_inventory/catalog/spatial-stash/SpatialStashPalette';
-import { getInventoryItems } from '@/components/modules/core-engine/sub_inventory/_shared/useInventoryItems';
+import { getInventoryItems } from '@/hooks/useInventoryItems';
 
 afterEach(cleanup);
 

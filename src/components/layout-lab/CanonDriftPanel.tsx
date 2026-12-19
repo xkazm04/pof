@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { LabTheme } from './theme';
 import { useCanonStore } from './canonStore';
-import { LabButton } from './steps/controls';
+import { LabButton } from '@/components/layout-lab/ui/controls';
 import { FINDING_VERDICTS, type CanonFinding, type FindingVerdict } from '@/lib/catalog/canon/canonSync';
 
 /** What each verdict means to the operator — the closed vocabulary of `canonSync.ts`. */

@@ -9,7 +9,7 @@ vi.mock('next/font/google', () => {
 import { CanonView } from '@/components/layout-lab/CanonView';
 import { useCanonStore } from '@/components/layout-lab/canonStore';
 import { LIGHT } from '@/components/layout-lab/theme';
-import { CANON_PROFILES } from '@/lib/catalog/canon/profiles';
+import { CANON_PROFILES } from '@/lib/games/canonProfiles';
 import type { ProjectRule } from '@/lib/catalog/canon/types';
 
 const originalInheritedIds = CANON_PROFILES.diablo1.inheritsPof;

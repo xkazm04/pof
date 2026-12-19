@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { AffixSunburst } from '@/components/modules/core-engine/sub_inventory/catalog/AffixSunburst';
-import { AFFIX_PROB_TREE } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { AFFIX_PROB_TREE } from '@/lib/seed-data/sub_inventory/data';
 
 afterEach(cleanup);
 

@@ -13,7 +13,7 @@ import {
 } from '../../unique-tabs/_shared';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
 import { useSpellbookData } from '../_shared/context';
-import { ALL_CORE_ATTRIBUTES, ALL_DERIVED_ATTRIBUTES } from '../_shared/data';
+import { ALL_CORE_ATTRIBUTES, ALL_DERIVED_ATTRIBUTES } from '@/lib/seed-data/sub_ability/data';
 import type { SectionProps } from '../_shared/types';
 import { AttributeRelationshipWeb } from './AttributeRelationshipWeb';
 import { AttributeGrowthChart } from './AttributeGrowthChart';

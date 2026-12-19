@@ -2,8 +2,8 @@
 
 import { useState, type ComponentType } from 'react';
 import { MicroLabel } from '@/components/ui/MicroLabel';
-import { LabButton } from '../controls';
-import { DataTable } from '../shared/DataTable';
+import { LabButton } from '@/components/layout-lab/ui/controls';
+import { DataTable } from '@/components/layout-lab/ui/DataTable';
 import { SIBLING_CAP, type PromptReach, type SiblingReconcile, type SiblingRow } from './siblingReconcile';
 import type { LabStepArtifact } from '../../labPipelineStore';
 import type { ViewDescriptor } from '@/lib/catalog/stepSpec';

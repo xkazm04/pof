@@ -18,7 +18,7 @@ import { ProduceLogPanel } from '../ProduceLogPanel';
 import { RefreshFromServer } from '../RefreshFromServer';
 import { StepCrashBoundary, type AdoptOutcome } from '../StepCrashBoundary';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { Button } from '../ui/Button';
 import { Rail } from '../ui/Rail';
 import { Stat } from '../ui/Stat';

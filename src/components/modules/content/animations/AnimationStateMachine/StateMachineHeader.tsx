@@ -4,9 +4,9 @@ import {
   withOpacity, OPACITY_10, OPACITY_12, OPACITY_20, OPACITY_40,
 } from '@/lib/chart-colors';
 import { ExplainToggle } from '@/components/animations/explain';
-import { ANIM_ACCENT, GRAPH_PROVENANCE } from './constants';
+import { ANIM_ACCENT, GRAPH_PROVENANCE } from '@/lib/legacy-types/animation-state-machine/constants';
 import { resolveGraphProvenance } from './helpers';
-import type { StateNode } from './types';
+import type { StateNode } from '@/lib/legacy-types/animation-state-machine/types';
 
 interface StateMachineHeaderProps {
   useBridgeData: boolean;

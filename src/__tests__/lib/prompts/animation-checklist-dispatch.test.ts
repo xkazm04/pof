@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { TaskFactory, buildTaskPrompt } from '@/lib/cli-task';
 import { MIXAMO_DOWNLOAD_CONTRACT } from '@/lib/prompts/_shared';
 import { findAnimationChecklistStep } from '@/lib/prompts/animation-checklist';
-import { ANIMATION_STEPS } from '@/components/modules/content/animations/AnimationChecklist/constants';
+import { ANIMATION_STEPS } from '@/lib/legacy-types/animation-checklist/constants';
 import { getModuleChecklist } from '@/lib/module-registry';
 import type { ProjectContext } from '@/lib/prompt-context';
 

@@ -10,7 +10,7 @@ import { useResolvedBindings } from '@/stores/characterBlueprintStore';
 import {
   type AbilityCategory, type AbilityMeta, type AbilitySortKey, type AbilitySortDir,
   ABILITY_CATEGORY_MAP, sortAbilities,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_character/data';
 
 const TIER_DOT_COUNT = 5;
 

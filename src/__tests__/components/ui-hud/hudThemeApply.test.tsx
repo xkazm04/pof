@@ -14,8 +14,8 @@ vi.mock('@/hooks/useModuleCLI', () => ({
 
 import { HudThemeEditor } from '@/components/modules/content/ui-hud/HudThemeEditor';
 import { InventoryGridDesigner } from '@/components/modules/content/ui-hud/InventoryGridDesigner';
-import { DEFAULT_THEME } from '@/components/modules/content/ui-hud/HudThemeEditor/constants';
-import { diffThemeExport, applyStatus } from '@/components/modules/content/ui-hud/HudThemeEditor/themeDiff';
+import { DEFAULT_THEME } from '@/lib/hud-theme/constants';
+import { diffThemeExport, applyStatus } from '@/lib/hud-theme/themeDiff';
 import { THEME_APPLY_SESSION_KEY } from '@/components/modules/content/ui-hud/HudThemeEditor/ApplyToProjectBar';
 import { buildHudThemeApplyPrompt } from '@/lib/prompts/hud-theme';
 import { buildProjectContextHeader, type ProjectContext } from '@/lib/prompt-context';

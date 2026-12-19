@@ -14,13 +14,13 @@ import { ItemDetailDrawer } from '../catalog/ItemDetailDrawer';
 import { buildBalancePrompt } from '../_shared/balance-prompt';
 import { useItemEconomySessionStore } from '@/stores/itemEconomySessionStore';
 import { evidenceLevel } from '@/lib/economy/item-economy-session';
-import { useInventoryItems } from '../_shared/useInventoryItems';
-import type { ItemData } from '../_shared/data';
+import { useInventoryItems } from '@/hooks/useInventoryItems';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import {
   ACCENT, RARITY_COLORS, SYSTEM_PIPELINE, POWER_BUDGET_AXES,
   IRON_LONGSWORD_RADAR, VOID_DAGGERS_RADAR, AFFIX_PROB_TREE,
   SCALING_LINES, ALL_ITEM_TYPES,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_inventory/data';
 import { STATUS_SUCCESS, STATUS_ERROR as DELTA_NEG, withOpacity, OVERLAY_WHITE, OPACITY_2, OPACITY_25, OPACITY_8, OPACITY_12 } from '@/lib/chart-colors';
 import { BalanceAdvisorPanel } from './BalanceAdvisorPanel';
 

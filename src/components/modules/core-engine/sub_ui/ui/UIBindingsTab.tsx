@@ -13,8 +13,8 @@ import {
   BREAKPOINTS, BREAKPOINT_PILLS, BREAKPOINT_WIDGETS,
   SM_NODES, SM_EDGES, INPUT_MODE_COLORS,
   WIDGET_BINDINGS, ANIM_CATALOG,
-} from '../_shared/data';
-import type { InputMode } from '../_shared/data';
+} from '@/lib/seed-data/sub_ui/data';
+import type { InputMode } from '@/lib/seed-data/sub_ui/data';
 
 const ACCENT = ACCENT_PINK;
 

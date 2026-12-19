@@ -11,7 +11,7 @@ import type { ImageProviderCapability } from '@/lib/visual-gen/image-providers';
 import { SHEET_DEFAULTS, SHEET_PROVIDER_ID, iconCoverage, planIconSet, sheetPrompt, type IconSetEntity } from '@/lib/visual-gen/icon-set-plan';
 import { useForgeStore } from '@/components/modules/visual-gen/asset-forge/useForgeStore';
 import { runIconSet, type IconSheetOutcome } from '@/components/modules/visual-gen/asset-forge/iconSetRun';
-import { InlineErrorRetry } from '../../shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 
 /**
  * Icon Set mode — see which entities of a (catalog, step) lack art of their own, plan the

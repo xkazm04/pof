@@ -4,12 +4,12 @@ import { useState, useCallback } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Workflow } from 'lucide-react';
 import { ExplainToggle } from '@/components/animations/explain';
-import { ANIMATION_STEPS, ACCENT } from './constants';
+import { ANIMATION_STEPS, ACCENT } from '@/lib/legacy-types/animation-checklist/constants';
 import { StepCard } from './StepCard';
-import type { ChecklistStep } from './types';
+import type { ChecklistStep } from '@/lib/legacy-types/animation-checklist/types';
 
-export type { StepType, ChecklistStep } from './types';
-export { ANIMATION_STEPS } from './constants';
+export type { StepType, ChecklistStep } from '@/lib/legacy-types/animation-checklist/types';
+export { ANIMATION_STEPS } from '@/lib/legacy-types/animation-checklist/constants';
 
 // ── Component ──
 

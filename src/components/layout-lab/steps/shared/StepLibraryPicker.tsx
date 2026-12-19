@@ -2,9 +2,9 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { tryApiFetch } from '@/lib/api-utils';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { LoadingRow } from '@/components/ui/LoadingRow';
-import { LabInput } from '../controls';
+import { LabInput } from '@/components/layout-lab/ui/controls';
 import type { LibraryAsset, AssetCategory } from '@/types/asset-library';
 import type { LabTheme } from '../../theme';
 

@@ -2,7 +2,7 @@
 
 import { StaticStepFrame } from './StaticStepFrame';
 import { CliProduce } from './shared/CliProduce';
-import { ChartPanel } from './shared/ChartPanel';
+import { ChartPanel } from '@/components/layout-lab/ui/ChartPanel';
 import { AssetTarget } from './shared/assetHonesty';
 import { MeterBar } from '@/components/ui/MeterBar';
 import { entitySlug, formatGpuMs, DEFAULT_ANIM_CLIPS, DEFAULT_VFX_VARIANTS, DEFAULT_SFX_CUES } from './itemsSteps';

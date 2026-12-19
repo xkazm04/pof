@@ -13,7 +13,7 @@ import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import { useForgeStore, type GenerationJob } from '@/components/modules/visual-gen/asset-forge/useForgeStore';
 import { GenerationQueue } from '@/components/modules/visual-gen/asset-forge/GenerationQueue';
 
-vi.mock('@/components/layout-lab/steps/shared/GlbPreviewPanel', () => ({
+vi.mock('@/components/ui/three/GlbPreviewPanel', () => ({
   GLB_PREVIEW_LABEL: '3D preview (orbit / zoom)',
   GlbPreviewPanel: () => null,
 }));

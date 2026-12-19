@@ -26,7 +26,7 @@ const h = vi.hoisted(() => ({ useFeatureMatrix: vi.fn() }));
 vi.mock('@/hooks/useFeatureMatrix', () => ({ useFeatureMatrix: h.useFeatureMatrix }));
 
 import { FeatureMatrix } from '@/components/modules/shared/FeatureMatrix';
-import { describeMatrixScope, shortProjectLabel } from '@/components/modules/shared/FeatureMatrix/matrixScope';
+import { describeMatrixScope, shortProjectLabel } from '@/lib/feature-matrix/matrixScope';
 
 const PROJECT = 'c:/users/kazda/documents/unreal projects/pof';
 

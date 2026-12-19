@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { ACCENT_CYAN, ACCENT_EMERALD, ACCENT_VIOLET, ACCENT_ORANGE, OPACITY_5, OPACITY_15, withOpacity, GLOW_SM } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader, GlowStat } from '../_shared/design';
 import { DodgeTrajectoryMap } from '../../unique-tabs/charts';
-import { ACCENT, DODGE_TRAJECTORIES } from '../_shared/data';
+import { ACCENT, DODGE_TRAJECTORIES } from '@/lib/seed-data/sub_character/data';
 
 export function DodgeTrajectorySection() {
   return (

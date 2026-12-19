@@ -13,7 +13,7 @@ import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
 import {
   EXPANDED_EFFECTS, EFFECT_TYPE_COLORS,
   type EffectDurationType, type GameplayEffectEntry,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_ability/data';
 import type { SectionProps } from '../_shared/types';
 import { TEXT_SCALE } from '@/lib/typography-scale';
 

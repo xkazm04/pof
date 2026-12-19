@@ -4,7 +4,7 @@ import { withOpacity, OPACITY_5, OPACITY_10, OPACITY_20, OPACITY_30 } from '@/li
 import { HeatmapGrid, CollapsibleSection } from '../unique-tabs/_shared';
 import type { SubModuleId } from '@/types/modules';
 import type { FeatureRow } from '@/types/feature-matrix';
-import { ACCENT, HEATMAP_STATE_NAMES, HEATMAP_CELLS } from './_shared/data';
+import { ACCENT, HEATMAP_STATE_NAMES, HEATMAP_CELLS } from '@/lib/seed-data/sub_animation/data';
 import { BlueprintPanel, SectionHeader } from '../unique-tabs/_design';
 import { StateMachinePanel } from './state-graph/StateMachinePanel';
 import { BlendSpacePanel } from './budget/BlendSpacePanel';

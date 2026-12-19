@@ -12,7 +12,7 @@ import {
   ACCENT,
   ALL_MONTAGES, MONTAGE_CATEGORIES, MONTAGE_CATEGORY_COUNTS, MONTAGE_CATEGORY_MEMORY, TOTAL_MONTAGE_MEMORY,
   type MontageCategory,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_animation/data';
 
 const ROW_HEIGHT = 28;
 const OVERSCAN = 5;

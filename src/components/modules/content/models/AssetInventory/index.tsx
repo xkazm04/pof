@@ -6,7 +6,7 @@ import {
   Search, ScanLine, Loader2, FolderOpen, ArrowUpDown,
 } from 'lucide-react';
 import { STATUS_ERROR } from '@/lib/chart-colors';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { AssetType } from '@/app/api/filesystem/scan-assets/route';
 import { ACCENT, TYPE_CONFIG } from './constants';
 import { formatBytes } from '@/lib/format';

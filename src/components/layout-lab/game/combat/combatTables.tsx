@@ -5,7 +5,7 @@
  * the source it was read from. A table that is not there says where it is expected; one that cannot be read says why.
  * Never a fake empty grid.
  */
-import { DataTable } from '@/components/layout-lab/steps/shared/DataTable';
+import { DataTable } from '@/components/layout-lab/ui/DataTable';
 import { StatusTag } from '@/components/ui/StatusTag';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { CombatTable } from '@/lib/games/combatLab/combatTypes';

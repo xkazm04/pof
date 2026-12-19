@@ -1,8 +1,8 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import { DUMMY_ITEMS, ALL_ITEM_TYPES } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { DUMMY_ITEMS, ALL_ITEM_TYPES } from '@/lib/seed-data/sub_inventory/data';
 
-vi.mock('@/components/modules/core-engine/sub_inventory/_shared/useInventoryItems', () => ({
+vi.mock('@/hooks/useInventoryItems', () => ({
   useInventoryItems: () => DUMMY_ITEMS,
 }));
 

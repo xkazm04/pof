@@ -14,7 +14,7 @@ import {
   COMPARISON_CHARACTERS,
   computeBalanceScores,
   ACCENT,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_character/data';
 import { useCharacterBlueprintStore } from '@/stores/characterBlueprintStore';
 import { findBasePreset } from '@/lib/character/inspector-fields';
 import { resolveStack } from '@/lib/feel-adjustment-layers';

@@ -5,7 +5,7 @@
  * roster entry is "Dark Side Marauder" - 23 of 24 waves resolved).
  */
 import { describe, it, expect } from 'vitest';
-import { ARCHETYPES, EXPANDED_WAVES } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { ARCHETYPES, EXPANDED_WAVES } from '@/lib/seed-data/sub_bestiary/data';
 
 describe('EXPANDED_WAVES ↔ ARCHETYPES parity', () => {
   const byLabel = new Map(ARCHETYPES.map(a => [a.label, a]));

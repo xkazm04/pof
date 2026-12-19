@@ -1,5 +1,5 @@
 import type { MaterialEntry, MaterialParameter } from '@/types/pof-bridge';
-import type { ParamDef, ParentMaterialRef, ParentScalar } from './types';
+import type { ParamDef, ParentMaterialRef, ParentScalar } from '@/lib/legacy-types/material-configurator/types';
 import { BASE_PARAMS } from './constants';
 
 /**

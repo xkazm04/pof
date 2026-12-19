@@ -2,7 +2,7 @@
 
 import { Plug, Check, X } from 'lucide-react';
 import type { MaterialEntry } from '@/types/pof-bridge';
-import type { ParentMaterialRef } from './types';
+import type { ParentMaterialRef } from '@/lib/legacy-types/material-configurator/types';
 
 /**
  * The live project's master materials (from the UE bridge manifest), each a

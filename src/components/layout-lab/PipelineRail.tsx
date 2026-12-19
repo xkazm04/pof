@@ -2,7 +2,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useRovingFocus } from './hooks/useRovingFocus';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { StepSource } from './catalogManifest';
 
 type NodeStatus = 'pass' | 'fail' | 'deferred' | 'pending' | 'unproduced';

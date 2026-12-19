@@ -8,8 +8,8 @@ import {
   GLOW_MD, withOpacity,
 } from '@/lib/chart-colors';
 import type { ResolvedBinding } from '@/lib/character/input-bindings';
-import type { KeyDef } from '../_shared/data';
-import { abilityCategoryColorForAction } from '../_shared/data';
+import type { KeyDef } from '@/lib/seed-data/sub_character/data';
+import { abilityCategoryColorForAction } from '@/lib/seed-data/sub_character/data';
 
 interface Props {
   kd: KeyDef;

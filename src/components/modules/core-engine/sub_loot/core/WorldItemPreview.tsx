@@ -3,7 +3,7 @@
 import { Package } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { WORLD_ITEMS } from '../_shared/data';
-import { DUMMY_ITEMS } from '../../sub_inventory/_shared/data';
+import { DUMMY_ITEMS } from '@/lib/seed-data/sub_inventory/data';
 import { BlueprintPanel, SectionHeader } from '../_shared/design';
 import { RarityDot } from '../_shared/rarityBadge';
 

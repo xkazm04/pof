@@ -1,8 +1,8 @@
 'use client';
 
 import { MicroLabel } from '@/components/ui/MicroLabel';
-import { LabButton } from '../controls';
-import { DataTable } from '../shared/DataTable';
+import { LabButton } from '@/components/layout-lab/ui/controls';
+import { DataTable } from '@/components/layout-lab/ui/DataTable';
 import { formatPriceFigure as fmt, type PriceLawCheck, type TermVerdict } from './economyPriceLaw';
 import type { LabTheme } from '../../theme';
 

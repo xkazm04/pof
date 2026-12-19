@@ -21,7 +21,7 @@ import {
   describeMatrixScope,
   shortProjectLabel,
   type MatrixScopeState,
-} from '@/components/modules/shared/FeatureMatrix/matrixScope';
+} from '@/lib/feature-matrix/matrixScope';
 
 export interface BuildScopeDescription {
   state: MatrixScopeState;

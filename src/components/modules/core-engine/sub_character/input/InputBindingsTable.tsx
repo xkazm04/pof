@@ -13,7 +13,7 @@ import { TaskFactory } from '@/lib/cli-task';
 import type { FeatureRow } from '@/types/feature-matrix';
 import type { SubModuleId } from '@/types/modules';
 import { BlueprintPanel, SectionHeader } from '../_shared/design';
-import { ACCENT } from '../_shared/data';
+import { ACCENT } from '@/lib/seed-data/sub_character/data';
 import { InputBindingsBanner } from './InputBindingsBanner';
 import { InputBindingsRow } from './InputBindingsRow';
 import { buildBindingsApplyPrompt } from './build-bindings-apply-prompt';

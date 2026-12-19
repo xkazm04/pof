@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight, Skull } from 'lucide-react';
 import { withOpacity, OPACITY_37, OPACITY_25 } from '@/lib/chart-colors';
 import type { FeatureRow } from '@/types/feature-matrix';
-import type { ArchetypeConfig, EliteModifier, GroupBy } from '../_shared/data';
+import type { ArchetypeConfig, EliteModifier, GroupBy } from '@/lib/seed-data/sub_bestiary/data';
 import { ArchetypeCard } from './ArchetypeCard';
 
 interface ArchetypeGridProps {

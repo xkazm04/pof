@@ -3,7 +3,7 @@
 import { useId } from 'react';
 import { Zap, Monitor, ChevronDown } from 'lucide-react';
 import { CATEGORY_META } from './constants';
-import type { MaterialPattern } from './types';
+import type { MaterialPattern } from '@/lib/legacy-types/material-pattern-catalog/types';
 
 // ── Pattern Card ──
 

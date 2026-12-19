@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { renderHook, act, cleanup } from '@testing-library/react';
 
 import { useMaterialStyleTransfer } from '@/components/modules/content/materials/MaterialStyleTransfer/useMaterialStyleTransfer';
-import type { AnalyzedProperties } from '@/components/modules/content/materials/MaterialStyleTransfer/types';
+import type { AnalyzedProperties } from '@/lib/legacy-types/material-style-transfer/types';
 
 afterEach(() => {
   cleanup();

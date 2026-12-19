@@ -5,8 +5,8 @@ import {
   eventCueLine,
   type EventSoundOption,
 } from '@/lib/audio-event-sound';
-import { DEFAULT_EVENTS } from '@/components/modules/content/audio/AudioEventCatalog/constants';
-import type { AudioEvent } from '@/components/modules/content/audio/AudioEventCatalog/types';
+import { DEFAULT_EVENTS } from '@/lib/legacy-types/audio-event-catalog/constants';
+import type { AudioEvent } from '@/lib/legacy-types/audio-event-catalog/types';
 
 /**
  * The Event Catalog authors event classes whose generated C++ struct has a

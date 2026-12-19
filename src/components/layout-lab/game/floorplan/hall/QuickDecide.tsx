@@ -9,7 +9,7 @@
  */
 import { useState } from 'react';
 import { Check, Pencil, Sparkles, X } from 'lucide-react';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { isSettled, type ClickNote, type PlanDecision } from '../model';
 import { useActionRunner } from '../useActionRunner';
 import type { GameStatus } from '../useGameStatus';

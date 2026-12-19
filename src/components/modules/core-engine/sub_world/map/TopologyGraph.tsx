@@ -10,7 +10,7 @@ import { ANIMATION_PRESETS, motionSafe } from '@/lib/motion';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
 import {
   TOPOLOGY_NODES, TOPOLOGY_EDGES, EDGE_STYLE_MAP, TOPO_LEVEL_RANGES,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_world/data';
 
 const ACCENT = ACCENT_CYAN;
 

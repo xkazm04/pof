@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import { pickerItemsFor } from '@/components/modules/core-engine/sub_inventory/catalog/EquipmentLoadoutSection';
-import { getInventoryItems } from '@/components/modules/core-engine/sub_inventory/_shared/useInventoryItems';
+import { getInventoryItems } from '@/hooks/useInventoryItems';
 import { useCatalogStore } from '@/stores/catalogStore';
 import { itemToEntry } from '@/lib/catalog/seed-items';
 

@@ -15,7 +15,7 @@ import {
   HITBOX_ZONES,
   INPUT_BINDINGS,
   ACCENT,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_character/data';
 import { countNodes, countLeafTypes } from './metric-helpers';
 
 /** "{types} types / {classes} classes" */

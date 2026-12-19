@@ -7,7 +7,7 @@ import { LoadingRow } from '@/components/ui/LoadingRow';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { StatusDot } from '@/components/ui/StatusDot';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { useSuspendableEffect } from '@/hooks/useSuspend';
 import { tryApiFetch } from '@/lib/api-utils';
 import { UI_TIMEOUTS } from '@/lib/constants';

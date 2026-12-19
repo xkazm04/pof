@@ -10,9 +10,9 @@ import { executeViaMCP } from '@/lib/blender-mcp/dispatch';
 import { logger } from '@/lib/logger';
 import { CATEGORY_META, SHADER_SCRIPT_MAP, MATERIAL_PATTERNS } from './constants';
 import { PatternCard } from './PatternCard';
-import type { MaterialCategory, MaterialPattern } from './types';
+import type { MaterialCategory, MaterialPattern } from '@/lib/legacy-types/material-pattern-catalog/types';
 
-export type { MaterialCategory, MaterialPattern, MaterialPatternCatalogConfig } from './types';
+export type { MaterialCategory, MaterialPattern, MaterialPatternCatalogConfig } from '@/lib/legacy-types/material-pattern-catalog/types';
 export { MATERIAL_PATTERNS } from './constants';
 
 // ── Component ──

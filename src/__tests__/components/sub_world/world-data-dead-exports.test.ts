@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import * as data from '@/components/modules/core-engine/sub_world/_shared/data';
+import * as data from '@/lib/seed-data/sub_world/data';
 
 describe('sub_world data exports', () => {
   it('computes no module-load tables that nothing reads', () => {

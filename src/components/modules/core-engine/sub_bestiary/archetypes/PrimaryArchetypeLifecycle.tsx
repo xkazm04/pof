@@ -5,7 +5,7 @@ import { useCatalogEntities } from '@/stores/catalogStore';
 import { useGeneration } from '@/hooks/useGeneration';
 import { CatalogLifecycleCell } from '@/components/catalog/CatalogLifecycleCell';
 import type { BestiaryEntry, StoredCatalogEntity } from '@/lib/catalog/types';
-import type { ArchetypeConfig } from '../_shared/data';
+import type { ArchetypeConfig } from '@/lib/seed-data/sub_bestiary/data';
 
 interface PrimaryArchetypeLifecycleProps {
   expandedArchetype: string | null;

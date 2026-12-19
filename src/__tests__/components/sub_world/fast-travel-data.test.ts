@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { FAST_TRAVEL_COVERAGE, FAST_TRAVEL_NODES } from '@/components/modules/core-engine/sub_world/_shared/data';
+import { FAST_TRAVEL_COVERAGE, FAST_TRAVEL_NODES } from '@/lib/seed-data/sub_world/data';
 
 describe('fast travel data', () => {
   it('reports coverage only for zones that have a travel node', () => {

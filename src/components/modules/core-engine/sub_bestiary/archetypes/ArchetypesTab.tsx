@@ -3,8 +3,8 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { FeatureRow } from '@/types/feature-matrix';
-import type { ArchetypeConfig, GroupBy, EliteModifier, EnemyRole } from '../_shared/data';
-import { ARCHETYPES, RADAR_DATA } from '../_shared/data';
+import type { ArchetypeConfig, GroupBy, EliteModifier, EnemyRole } from '@/lib/seed-data/sub_bestiary/data';
+import { ARCHETYPES, RADAR_DATA } from '@/lib/seed-data/sub_bestiary/data';
 import { ComparisonPanel } from './ComparisonPanel';
 import { RadarComparison } from './RadarComparison';
 import { KillDeathStats } from '../encounters/KillDeathStats';

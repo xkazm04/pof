@@ -5,7 +5,7 @@ import { tryApiFetch } from '@/lib/api-utils';
 import type { Result } from '@/types/result';
 import type { ProjectRule } from '@/lib/catalog/canon/types';
 import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
-import { allShippedRules } from '@/lib/catalog/canon/profiles';
+import { allShippedRules } from '@/lib/games/canonProfiles';
 import type { CanonDrift } from '@/lib/catalog/canon/canonSync';
 
 interface CanonState {

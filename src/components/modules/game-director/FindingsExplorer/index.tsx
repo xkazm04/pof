@@ -10,7 +10,7 @@ import type {
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { SEVERITY_TOKENS, TRIAGE_TOKENS } from '@/lib/game-director-styles';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { SeverityLegend } from '../SeverityLegend';
 import { FindingFixButton } from '../FindingFixButton';
 import { ACCENT, TRIAGE_FILTER_LABELS, type TriageFilter } from './constants';

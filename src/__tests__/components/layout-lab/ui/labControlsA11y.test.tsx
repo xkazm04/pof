@@ -16,7 +16,7 @@ vi.mock('next/font/google', () => {
 vi.mock('@/components/layout-lab/steps/shared/useDispatchPlan', () => ({ useDispatchPlan: () => null }));
 
 import '@/lib/catalog/pipelines/registry.generated';
-import { LabButton, LabInput, LabTextarea } from '@/components/layout-lab/steps/controls';
+import { LabButton, LabInput, LabTextarea } from '@/components/layout-lab/ui/controls';
 import { CliProduce } from '@/components/layout-lab/steps/shared/CliProduce';
 import { CanonRuleEditor } from '@/components/layout-lab/CanonRuleEditor';
 import { StepLibraryPicker } from '@/components/layout-lab/steps/shared/StepLibraryPicker';

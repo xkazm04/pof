@@ -21,7 +21,7 @@ import {
   type LibraryFilter,
 } from '@/lib/audio-library/filter';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { WaveformThumbnail } from './WaveformThumbnail';
 import { AudioUsageMeter } from './AudioUsageMeter';
 import { AudioImportStatus } from './AudioImportStatus';

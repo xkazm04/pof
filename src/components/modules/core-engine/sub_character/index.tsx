@@ -9,7 +9,7 @@ import {
   type SubTab, type NarrativeBreadcrumbStep,
 } from '../unique-tabs/_shared';
 import type { SubModuleId } from '@/types/modules';
-import { ACCENT, SUBTABS, type BlueprintSubtab } from './_shared/data';
+import { ACCENT, SUBTABS, type BlueprintSubtab } from '@/lib/seed-data/sub_character/data';
 import { FeaturesTab } from './features/FeaturesTab';
 import { OverviewTab } from './overview/OverviewTab';
 import { InputTab } from './input/InputTab';

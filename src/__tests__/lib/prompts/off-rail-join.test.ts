@@ -13,7 +13,7 @@ import { buildTaskPrompt, TaskFactory } from '@/lib/cli-task';
 import { getFeatureInitPrompt } from '@/components/modules/core-engine/unique-tabs/feature-init-prompts';
 import { buildStackApplyPrompt } from '@/components/modules/core-engine/sub_character/ai-feel/build-apply-prompt';
 import { buildBalancePrompt } from '@/components/modules/core-engine/sub_inventory/_shared/balance-prompt';
-import { DUMMY_ITEMS } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { DUMMY_ITEMS } from '@/lib/seed-data/sub_inventory/data';
 import { FEEL_PRESETS } from '@/lib/character-feel-optimizer';
 import type { EvalFinding } from '@/lib/evaluator/finding-collector';
 import type { ModuleArea, GamePlan, ProgressEntry } from '@/lib/harness/types';

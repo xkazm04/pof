@@ -3,7 +3,7 @@
 import { StyledSlider } from '@/components/ui/StyledSlider';
 import { ACCENT_CYAN } from '@/lib/chart-colors';
 import { rgbaToHex, hexToRGBA } from './helpers';
-import type { RGBA } from './types';
+import type { RGBA } from '@/lib/hud-theme/types';
 
 // ── Sub-components ─────────────────────────────────────────────────────────
 

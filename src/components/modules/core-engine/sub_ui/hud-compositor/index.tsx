@@ -17,7 +17,7 @@ import type { WidgetPlacement } from './data';
 import { HudWidgetSummary } from './HudWidgetSummary';
 import {
   HUD_REGISTRY, contextPlacements, placementsForContext, validateHudRegistry,
-} from '@/components/modules/core-engine/sub_ui/_shared/hudRegistry';
+} from '@/lib/seed-data/sub_ui/hudRegistry';
 
 /* ── Registry-resolved placements ──────────────────────────────────────────── */
 

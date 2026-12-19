@@ -1,7 +1,7 @@
 import { buildProjectContextHeader, getModuleName, type ProjectContext } from '@/lib/prompt-context';
 import { GENERATE_ALL_DIRECTLY } from '@/lib/prompts/_shared';
 import { moduleKnowledge } from '@/lib/prompts/module-knowledge';
-import type { ThemeChange } from '@/components/modules/content/ui-hud/HudThemeEditor/themeDiff';
+import type { ThemeChange } from '@/lib/hud-theme/themeDiff';
 
 /**
  * "Apply to project" for the HUD Theme Editor: set exactly the UPROPERTY defaults

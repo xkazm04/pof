@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { MaterialStyleTransfer } from '@/components/modules/content/materials/MaterialStyleTransfer';
-import type { AnalyzedProperties } from '@/components/modules/content/materials/MaterialStyleTransfer/types';
+import type { AnalyzedProperties } from '@/lib/legacy-types/material-style-transfer/types';
 import { blendOver, contrastRatio, WCAG_AA_TEXT } from '@/lib/contrast';
 
 afterEach(() => {

@@ -8,7 +8,7 @@ vi.mock('@/components/modules/core-engine/sub_inventory/catalog/CatalogGearTab',
 vi.mock('@/components/modules/core-engine/sub_inventory/economy/EconomySourcingTab', () => ({ EconomySourcingTab: () => <div>sourcing-stub</div> }));
 
 import { ItemCatalog } from '@/components/modules/core-engine/sub_inventory';
-import { SUBTABS } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { SUBTABS } from '@/lib/seed-data/sub_inventory/data';
 
 afterEach(cleanup);
 

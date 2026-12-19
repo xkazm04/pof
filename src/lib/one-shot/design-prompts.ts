@@ -3,7 +3,7 @@ import { pluginFor } from '@/lib/catalog/gap-analysis/plugins';
 import { gapTargetLine, type GapTargetSpec } from '@/lib/catalog/gap-analysis/rankGaps';
 import { arpgLawsRelevantTo } from './arpg-laws-map';
 import { canonContextFor } from '@/lib/catalog/canon/canonContext';
-import { DEFAULT_CANON_PROFILE, rulesForProfile } from '@/lib/catalog/canon/profiles';
+import { DEFAULT_CANON_PROFILE, rulesForProfile } from '@/lib/games/canonProfiles';
 import { useCanonStore } from '@/components/layout-lab/canonStore';
 import type { OneShotProposal } from '@/stores/oneShotJobStore';
 

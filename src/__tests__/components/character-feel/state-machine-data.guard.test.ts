@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MOVEMENT_STATES } from '@/components/modules/core-engine/sub_character/_shared/data';
+import { MOVEMENT_STATES } from '@/lib/seed-data/sub_character/data';
 import {
   STATE_POSITIONS, STATE_TRANSITIONS,
 } from '@/components/modules/core-engine/sub_character/movement/state-machine-data';

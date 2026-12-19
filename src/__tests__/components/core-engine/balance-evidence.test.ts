@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { DUMMY_ITEMS, type ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { DUMMY_ITEMS, type ItemData } from '@/lib/seed-data/sub_inventory/data';
 import { buildBalancePrompt } from '@/components/modules/core-engine/sub_inventory/_shared/balance-prompt';
 import {
   deriveAffixPool, itemCombatProfile, deriveDpsTable, rarityEvidence,
 } from '@/components/modules/core-engine/sub_inventory/_shared/balance-evidence';
-import { mergeInventoryItems } from '@/components/modules/core-engine/sub_inventory/_shared/useInventoryItems';
+import { mergeInventoryItems } from '@/hooks/useInventoryItems';
 import { runItemEconomySim, DEFAULT_ITEM_ECON_CONFIG } from '@/lib/economy/item-economy-engine';
 import type { ItemEntry } from '@/lib/catalog/types';
 

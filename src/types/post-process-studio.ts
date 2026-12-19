@@ -2,7 +2,7 @@
 
 /**
  * The kind of tiny visual cue rendered next to a parameter in explain mode.
- * Each kind is drawn by {@link '@/components/modules/evaluator/ParamCue'} and
+ * Each kind is drawn by the evaluator module's `ParamCue` component and
  * animates against the parameter's normalized 0-1 value, so a non-technical
  * user can *see* what a slider does without knowing the UE term behind it.
  */

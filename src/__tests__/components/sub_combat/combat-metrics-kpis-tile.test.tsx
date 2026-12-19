@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { renderCombatMetric } from '@/components/modules/core-engine/sub_combat/metrics';
-import { WEAPONS } from '@/components/modules/core-engine/sub_combat/_shared/data-metrics';
+import { WEAPONS } from '@/lib/seed-data/sub_combat/data-metrics';
 import { MATCHUP_TARGETS, rankForTarget } from '@/lib/combat/weapon-matchup';
 
 // The KPIs tile carries one computed figure instead of three constant lights

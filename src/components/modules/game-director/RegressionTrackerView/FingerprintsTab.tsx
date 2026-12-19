@@ -20,7 +20,7 @@ import {
 import { SEVERITY_TOKENS, REGRESSION_STATUS_TOKENS } from '@/lib/game-director-styles';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { InlineErrorRetry } from '../../shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { ACCENT } from './constants';
 
 // ─── Fingerprints Tab ─────────────────────────────────────────────────────────

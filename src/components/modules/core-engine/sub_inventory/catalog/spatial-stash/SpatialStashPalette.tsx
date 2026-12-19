@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
-import { RARITY_COLORS, type ItemData } from '../../_shared/data';
-import { useInventoryItems } from '../../_shared/useInventoryItems';
+import { RARITY_COLORS, type ItemData } from '@/lib/seed-data/sub_inventory/data';
+import { useInventoryItems } from '@/hooks/useInventoryItems';
 import { getItemFootprint } from '@/lib/spatial-inventory';
 import { getDragIntent, setDragIntent } from './spatialDragState';
 import {

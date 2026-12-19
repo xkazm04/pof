@@ -8,7 +8,7 @@ import { useIsMounted } from '@/hooks/useIsMounted';
 import { StatusTag } from '@/components/ui/StatusTag';
 import type { ImageProviderCapability, TwoDGenerateResult } from '@/lib/visual-gen/image-providers';
 import type { StyleOutcome } from '@/lib/visual-gen/style-apply';
-import { InlineErrorRetry } from '../../shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { useForgeStore } from '@/components/modules/visual-gen/asset-forge/useForgeStore';
 import { stageImage2DForMesh } from '@/components/modules/visual-gen/asset-forge/referenceHandoff';
 

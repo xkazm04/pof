@@ -3,8 +3,8 @@ import { render, screen, cleanup, fireEvent, act, within } from '@testing-librar
 import { EventEditor } from '@/components/modules/content/audio/AudioEventCatalog/EventEditor';
 import { BudgetStressPanel } from '@/components/modules/content/audio/AudioView/BudgetStressPanel';
 import { useAudioEventCatalogStore } from '@/components/modules/content/audio/audioEventCatalogStore';
-import { DEFAULT_EVENTS } from '@/components/modules/content/audio/AudioEventCatalog/constants';
-import type { AudioEvent } from '@/components/modules/content/audio/AudioEventCatalog/types';
+import { DEFAULT_EVENTS } from '@/lib/legacy-types/audio-event-catalog/constants';
+import type { AudioEvent } from '@/lib/legacy-types/audio-event-catalog/types';
 
 /**
  * An event's concurrency is a COUNT of voices (the catalog row's unit). Both

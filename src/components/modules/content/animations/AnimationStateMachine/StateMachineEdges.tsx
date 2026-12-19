@@ -1,7 +1,7 @@
 import { ACCENT_ORANGE, STATUS_SUCCESS, STATUS_WARNING } from '@/lib/chart-colors';
 import { computeEdgeGeometry } from '@/components/ui/svg/graph-edges';
-import { ANIM_ACCENT } from './constants';
-import type { StateNodeView, TransitionEdge } from './types';
+import { ANIM_ACCENT } from '@/lib/legacy-types/animation-state-machine/constants';
+import type { StateNodeView, TransitionEdge } from '@/lib/legacy-types/animation-state-machine/types';
 
 interface StateMachineEdgesProps {
   displayTransitions: TransitionEdge[];

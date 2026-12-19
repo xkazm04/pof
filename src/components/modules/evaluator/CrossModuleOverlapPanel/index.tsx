@@ -12,7 +12,7 @@ import { apiFetch } from '@/lib/api-utils';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { KPICard } from '@/components/ui/KPICard';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { OverlapReport, OverlapPair } from '@/lib/overlap-detection';
 import type { SourceState } from '@/lib/evaluator/nexus-signals';
 import { buildTwinRows, classifyTwin, splitTwinKey } from '@/lib/evaluator/overlap-twins';

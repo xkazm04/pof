@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { RARITY_TIERS, RARITY_ORDER, rarityTier } from '@/components/modules/core-engine/sub_inventory/_shared/data-items';
-import { DUMMY_ITEMS } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { RARITY_TIERS, RARITY_ORDER, rarityTier } from '@/lib/seed-data/sub_inventory/data-items';
+import { DUMMY_ITEMS } from '@/lib/seed-data/sub_inventory/data';
 import { RARITY_LABELS } from '@/components/modules/core-engine/sub_inventory/economy-simulator/constants';
 
 describe('rarity ladder is stated once', () => {

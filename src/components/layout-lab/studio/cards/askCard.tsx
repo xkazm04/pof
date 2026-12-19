@@ -7,7 +7,7 @@
  * server-side; nothing here starts a turn itself.
  */
 import { LoadingRow } from '@/components/ui/LoadingRow';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { DecisionCard } from '@/components/layout-lab/game/decisions/decisionCard';
 import { useDecisionsBoard } from '@/components/layout-lab/game/decisions/decisionsData';
 import type { CardProps } from './cardTypes';

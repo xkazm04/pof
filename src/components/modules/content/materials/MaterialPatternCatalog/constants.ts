@@ -3,7 +3,7 @@ import { ACCENT_ORANGE, ACCENT_VIOLET, STATUS_IMPROVED } from '@/lib/chart-color
 import { waterShaderScript } from '@/lib/blender-mcp/scripts/shader-patterns/water';
 import { fireShaderScript } from '@/lib/blender-mcp/scripts/shader-patterns/fire';
 import { dissolveShaderScript } from '@/lib/blender-mcp/scripts/shader-patterns/dissolve';
-import type { MaterialCategory, MaterialPattern } from './types';
+import type { MaterialCategory, MaterialPattern } from '@/lib/legacy-types/material-pattern-catalog/types';
 
 // ── Static Pattern Data ──
 

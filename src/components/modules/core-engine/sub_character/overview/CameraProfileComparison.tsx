@@ -8,7 +8,7 @@ import { TEXT_SCALE } from '@/lib/typography-scale';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { RadarChart } from '../../unique-tabs/_shared';
 import { BlueprintPanel, SectionHeader, CornerBrackets } from '../_shared/design';
-import { CAMERA_PROFILES } from '../_shared/data';
+import { CAMERA_PROFILES } from '@/lib/seed-data/sub_character/data';
 
 /* ── Viewport Mockup ────────────────────────────────────────────────────── */
 

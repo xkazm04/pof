@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { SCREEN_TRIGGERS } from '@/components/modules/core-engine/sub_ui/_shared/hudRegistry';
-import { HUD_CHILDREN, SCREEN_TO_FLOW } from '@/components/modules/core-engine/sub_ui/_shared/data';
+import { SCREEN_TRIGGERS } from '@/lib/seed-data/sub_ui/hudRegistry';
+import { HUD_CHILDREN, SCREEN_TO_FLOW } from '@/lib/seed-data/sub_ui/data';
 import {
   flowIdForScreenNode, screenNodeForFlow,
 } from '@/components/modules/core-engine/sub_ui/flow/screenWorklist';
@@ -12,7 +12,7 @@ import {
  * child rows). SCREEN_TO_FLOW is a projection, never a second hand table.
  */
 
-const DATA_SRC = resolve(__dirname, '../../../../components/modules/core-engine/sub_ui/_shared/data.ts');
+const DATA_SRC = resolve(__dirname, '../../../../lib/seed-data/sub_ui/data.ts');
 
 /** The source text of the SCREEN_TO_FLOW declaration. */
 function screenToFlowSource(): string {

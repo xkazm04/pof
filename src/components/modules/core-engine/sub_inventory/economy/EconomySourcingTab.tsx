@@ -12,8 +12,8 @@ import { ItemDetailDrawer } from '@/components/modules/core-engine/sub_inventory
 import {
   ACCENT, DUMMY_ITEMS, RARITY_COLORS, ALL_ITEM_TYPES,
   INVENTORY_GOLD_VALUE, CLEANUP_SUGGESTIONS,
-} from '@/components/modules/core-engine/sub_inventory/_shared/data';
-import type { ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+} from '@/lib/seed-data/sub_inventory/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import { CraftingRecipeSection, DropSourceSection, RarityDistributionSection, EconomySankeySection } from './EconomySections';
 import { aggregateMetrics, type PackingMetrics } from '@/lib/spatial-inventory';
 import { spatialItemLookup, useAllStashTabs } from '@/stores/spatialInventoryStore';

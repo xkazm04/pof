@@ -1,6 +1,6 @@
 import type { PerformanceFinding, ProfileSourceType, TriageResult } from '@/types/performance-profiling';
 import type { SessionComparisonResponse } from '@/lib/profiling/session-compare';
-import type { FindingFixFeature } from '@/components/modules/game-director/findingFix';
+import type { FindingFixFeature } from '@/lib/game-director/findingFix';
 
 // ── Debug tab optimization queue ────────────────────────────────────────────
 // Pure: the newest capture's triage, ranked, with a verification state that

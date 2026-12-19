@@ -5,7 +5,7 @@ import {
 } from '@/components/modules/core-engine/sub_loot/simulation/lootSimEngine';
 import { mcStats, buildBins } from '@/components/modules/core-engine/sub_loot/simulation/monte-carlo-utils';
 import { exactEV } from '@/components/modules/core-engine/sub_loot/_shared/bindingTuner';
-import { DEFAULT_ENEMY_LOOT_BINDINGS, DEFAULT_RARITY_GOLD } from '@/components/modules/core-engine/sub_loot/_shared/data-binding';
+import { DEFAULT_ENEMY_LOOT_BINDINGS, DEFAULT_RARITY_GOLD } from '@/lib/seed-data/sub_loot/data-binding';
 
 const equal = (dropChance: number) => ({ dropChance, rarityWeights: [20, 20, 20, 20, 20] });
 

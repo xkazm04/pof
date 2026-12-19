@@ -1,5 +1,5 @@
-import { HUD_THEME_PARAMS, formatExportLine, type HudWidget } from './themeSchema';
-import type { HudTheme } from './types';
+import { HUD_THEME_PARAMS, formatExportLine, type HudWidget } from '@/lib/hud-theme/themeSchema';
+import type { HudTheme } from '@/lib/hud-theme/types';
 
 // ── Theme diff: what an apply would change in the project ───────────────────
 //

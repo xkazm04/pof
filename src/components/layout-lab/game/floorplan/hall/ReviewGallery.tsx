@@ -17,7 +17,7 @@ import { decideUrls, postSubmit } from '@/components/decide/api';
 import { plainInline } from '@/components/decide/inlineMarkdown';
 import { BodyBlocks, OptionHeadline } from '@/components/decide/OptionText';
 import { SpikeFrame } from '@/components/decide/VariantMedia';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { FpModal } from '../production/FpModal';
 import { pickedLabel, type Picked } from './StudioThumb';
 

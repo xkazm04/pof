@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { InterestCurveChart } from '@/components/modules/core-engine/sub_world/playtime/InterestCurveChart';
-import { STATIC_WORLD } from '@/components/modules/core-engine/sub_world/_shared/data';
+import { STATIC_WORLD } from '@/lib/seed-data/sub_world/data';
 
 afterEach(cleanup);
 

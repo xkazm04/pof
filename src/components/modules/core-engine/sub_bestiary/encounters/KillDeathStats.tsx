@@ -3,7 +3,7 @@
 import { motion } from 'framer-motion';
 import { BarChart3 } from 'lucide-react';
 import { BlueprintPanel, SectionHeader, NeonBar } from '../../unique-tabs/_design';
-import { KILL_DEATH_STATS, MAX_KILLS_ON_PLAYER, DEATH_CAUSES } from '../_shared/data';
+import { KILL_DEATH_STATS, MAX_KILLS_ON_PLAYER, DEATH_CAUSES } from '@/lib/seed-data/sub_bestiary/data';
 import { STATUS_ERROR,
   withOpacity, OPACITY_20, OPACITY_10, OPACITY_25,
 } from '@/lib/chart-colors';

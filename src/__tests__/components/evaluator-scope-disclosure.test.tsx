@@ -139,7 +139,7 @@ import { RoadmapChecklist } from '@/components/modules/shared/RoadmapChecklist';
 import { useNBA } from '@/hooks/useNBA';
 import {
   describeMatrixScope, countModuleRows, countAggregateRows,
-} from '@/components/modules/shared/FeatureMatrix/matrixScope';
+} from '@/lib/feature-matrix/matrixScope';
 
 // ── The classifier, extended for project-wide reports ────────────────────────
 

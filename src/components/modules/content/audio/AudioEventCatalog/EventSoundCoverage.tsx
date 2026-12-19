@@ -2,13 +2,13 @@
 
 import { Library, Wand2 } from 'lucide-react';
 import { withOpacity, OPACITY_10, OPACITY_50 } from '@/lib/chart-colors';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { StatusTag } from '@/components/ui/StatusTag';
 import type {
   EventSoundCoverage as Coverage, EventSoundOption, EventSoundSuggestions,
 } from '@/lib/audio-event-sound';
-import type { AudioEvent } from './types';
-import { ACCENT } from './constants';
+import type { AudioEvent } from '@/lib/legacy-types/audio-event-catalog/types';
+import { ACCENT } from '@/lib/legacy-types/audio-event-catalog/constants';
 
 interface EventSoundCoverageProps {
   coverage: Coverage;

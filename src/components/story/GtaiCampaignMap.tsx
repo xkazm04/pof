@@ -12,7 +12,7 @@ import { tryApiFetch } from '@/lib/api-utils';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { StatusTag } from '@/components/ui/StatusTag';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { OrreryView } from '@/components/story/orrery/OrreryView';
 import type { StatusLevel } from '@/lib/status-token';
 import type { CampaignActView, CampaignBeatView, CampaignMap } from '@/lib/games/story/campaignMap';

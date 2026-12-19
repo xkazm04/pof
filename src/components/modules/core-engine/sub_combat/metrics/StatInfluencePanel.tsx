@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Sliders } from 'lucide-react';
 import { BlueprintPanel, SectionHeader, NeonBar } from '../../unique-tabs/_design';
 import { ACCENT } from '../_shared/data';
-import { WEAPONS, WEAPON_CATEGORIES } from '../_shared/data-metrics';
+import { WEAPONS, WEAPON_CATEGORIES } from '@/lib/seed-data/sub_combat/data-metrics';
 import { weaponRoster, weaponThroughput } from '@/lib/combat/weapon-throughput';
 
 import { OVERLAY_WHITE, withOpacity, OPACITY_5, OPACITY_8, OPACITY_15 } from '@/lib/chart-colors';

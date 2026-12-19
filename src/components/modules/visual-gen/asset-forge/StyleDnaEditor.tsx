@@ -6,7 +6,7 @@ import { tryApiFetch } from '@/lib/api-utils';
 import type { StyleDna } from '@/lib/visual-gen/style-dna';
 import type { StyleDnaProfile } from '@/lib/visual-gen/style-dna-db';
 import { editDna, styleFragmentPreview, validateStyleDna, type DnaEdit, type StyleDnaDim } from '@/lib/visual-gen/style-dna-edit';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 
 const DNA_ROWS: Array<{ key: StyleDnaDim; label: string }> = [
   { key: 'palette', label: 'Palette' },

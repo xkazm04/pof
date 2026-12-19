@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, act, within } from '@testing-library/react';
-import type { ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import { useCatalogStore } from '@/stores/catalogStore';
 import { itemToEntry } from '@/lib/catalog/seed-items';
 import { spatialItemLookup, useSpatialInventoryStore } from '@/stores/spatialInventoryStore';

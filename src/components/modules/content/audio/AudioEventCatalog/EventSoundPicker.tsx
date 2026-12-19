@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { Check, X } from 'lucide-react';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { CATEGORY_KINDS, type EventSoundOption } from '@/lib/audio-event-sound';
-import type { EventCategory } from './types';
+import type { EventCategory } from '@/lib/legacy-types/audio-event-catalog/types';
 
 export interface EventSoundLibrary {
   /** `null` while the library is loading or unreadable. */

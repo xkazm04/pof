@@ -22,7 +22,7 @@ import { PLATFORM_ICONS } from './constants';
 import { ProfileEditor } from './ProfileEditor';
 import { AddPlatformButtons } from './AddPlatformButtons';
 import { PreflightGateBlock } from './PreflightGateBlock';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { packageFlow, INITIAL_PACKAGE_FLOW, type PackageFlowEvent, type PackageFlowState } from '@/lib/packaging/package-flow';
 
 // ---------- Main component ----------

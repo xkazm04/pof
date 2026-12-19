@@ -6,7 +6,7 @@
  * direction is given, ask for round 1 through the gated submit (`more`).
  */
 import { useState } from 'react';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { CouncilPreset, OutputKind } from '@/lib/council/types';
 import { postExploration, postSubmit } from './api';
 

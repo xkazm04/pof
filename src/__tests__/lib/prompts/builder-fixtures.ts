@@ -39,7 +39,7 @@ import { toStackSpec, type PostProcessStackSpec } from '@/lib/post-process-studi
 import { buildStyleTransferPrompt } from '@/lib/prompts/style-transfer';
 import { buildGenerateTestsPrompt } from '@/lib/prompts/ai-testing';
 import { buildHudThemeApplyPrompt } from '@/lib/prompts/hud-theme';
-import type { ThemeChange } from '@/components/modules/content/ui-hud/HudThemeEditor/themeDiff';
+import type { ThemeChange } from '@/lib/hud-theme/themeDiff';
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
 

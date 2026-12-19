@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ACCENT_CYAN, STATUS_SUCCESS, STATUS_NEUTRAL,
   withOpacity, OPACITY_20, OPACITY_25, OPACITY_50,
 } from '@/lib/chart-colors';
-import { BT_TREE, DETECTED_ENTITIES, type DetectedEntity } from '../_shared/data';
+import { BT_TREE, DETECTED_ENTITIES, type DetectedEntity } from '@/lib/seed-data/sub_bestiary/data';
 import { DEFAULT_SENSE, type SenseProfile } from '@/lib/bestiary/sense-profile';
 
 /* ── Perception Legend ────────────────────────────────────────────────── */

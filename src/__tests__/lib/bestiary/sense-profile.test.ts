@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   senseProfileFor, detectEntities, brainSubject, DEFAULT_SENSE,
 } from '@/lib/bestiary/sense-profile';
-import { ARCHETYPES, DETECTED_ENTITIES } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { ARCHETYPES, DETECTED_ENTITIES } from '@/lib/seed-data/sub_bestiary/data';
 
 /**
  * 'Give Them Brains' follows the picked enemy (scan-sweep --challenge,

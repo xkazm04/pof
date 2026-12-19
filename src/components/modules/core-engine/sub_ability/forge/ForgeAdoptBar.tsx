@@ -6,7 +6,7 @@ import {
   ACCENT_CYAN, STATUS_SUCCESS, STATUS_ERROR,
   withOpacity, OPACITY_10, OPACITY_20, OPACITY_50,
 } from '@/lib/chart-colors';
-import { SPELLBOOK_ABILITIES } from '../_shared/data';
+import { SPELLBOOK_ABILITIES } from '@/lib/seed-data/sub_ability/data';
 import { CodegenStatusLine } from '../_shared/CodegenStatusLine';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { AdoptPreview, adoptPreviewLines } from './AdoptPreview';

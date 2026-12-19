@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { Scale, Loader2 } from 'lucide-react';
 import { BlueprintPanel, SectionHeader, GlowStat } from '../../unique-tabs/_design';
-import { ACCENT, ITEM_SETS, SCALING_LINES, type ItemData } from '../_shared/data';
+import { ACCENT, ITEM_SETS, SCALING_LINES, type ItemData } from '@/lib/seed-data/sub_inventory/data';
 import { deriveAffixPool, deriveDpsTable } from '../_shared/balance-evidence';
 import type { ItemEconomyResult } from '@/lib/economy/item-economy-engine';
 import { withOpacity, OPACITY_8, OPACITY_10, OPACITY_12, OPACITY_25, OPACITY_37 } from '@/lib/chart-colors';

@@ -5,7 +5,7 @@
  * in what and how much it exposes. A count the file does not carry reads `— not in file`, never 0; no files at all
  * says where they are expected.
  */
-import { DataTable } from '@/components/layout-lab/steps/shared/DataTable';
+import { DataTable } from '@/components/layout-lab/ui/DataTable';
 import { StatusTag } from '@/components/ui/StatusTag';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { StationsRead } from '@/lib/games/combatLab/combatTypes';

@@ -10,7 +10,7 @@ import {
   withOpacity,
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { BOSS_ARENAS } from '../_shared/data';
+import { BOSS_ARENAS } from '@/lib/seed-data/sub_world/data';
 
 export function BossArenaCards() {
   return (

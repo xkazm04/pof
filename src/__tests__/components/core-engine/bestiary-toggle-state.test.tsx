@@ -9,7 +9,7 @@ import { render, cleanup, within } from '@testing-library/react';
 import { BestiaryFilters } from '@/components/modules/core-engine/sub_bestiary/archetypes/BestiaryFilters';
 import { DecisionDebugger } from '@/components/modules/core-engine/sub_bestiary/ai-logic/DecisionDebugger';
 import { ArchetypeGrid } from '@/components/modules/core-engine/sub_bestiary/archetypes/ArchetypeGrid';
-import { ARCHETYPES } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { ARCHETYPES } from '@/lib/seed-data/sub_bestiary/data';
 
 afterEach(cleanup);
 const noop = () => {};

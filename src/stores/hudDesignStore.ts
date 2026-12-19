@@ -2,8 +2,8 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { DEFAULT_THEME } from '@/components/modules/content/ui-hud/HudThemeEditor/constants';
-import type { HudTheme } from '@/components/modules/content/ui-hud/HudThemeEditor/types';
+import { DEFAULT_THEME } from '@/lib/hud-theme/constants';
+import type { HudTheme } from '@/lib/hud-theme/types';
 import { DEFAULT_CONFIG as INVENTORY_DEFAULTS, type InventoryConfig } from '@/lib/prompts/inventory';
 
 /**

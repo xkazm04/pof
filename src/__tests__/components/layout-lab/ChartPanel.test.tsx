@@ -6,7 +6,7 @@ vi.mock('next/font/google', () => {
   return { IBM_Plex_Mono: f, Inter: f, JetBrains_Mono: f };
 });
 
-import { ChartPanel, scaleLinear } from '@/components/layout-lab/steps/shared/ChartPanel';
+import { ChartPanel, scaleLinear } from '@/components/layout-lab/ui/ChartPanel';
 import { LIGHT } from '@/components/layout-lab/theme';
 
 afterEach(cleanup);

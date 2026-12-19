@@ -13,10 +13,10 @@ import {
 import { useAudioEventCatalogStore } from '@/components/modules/content/audio/audioEventCatalogStore';
 import type {
   EventCategory, AudioEvent, AudioEventCatalogConfig,
-} from './types';
+} from '@/lib/legacy-types/audio-event-catalog/types';
 import {
   ACCENT, CATEGORY_CONFIG, CATEGORIES, DEFAULT_EVENTS,
-} from './constants';
+} from '@/lib/legacy-types/audio-event-catalog/constants';
 import { CategoryGroup } from './CategoryGroup';
 import { EventEditor } from './EventEditor';
 import { EventSoundCoverage } from './EventSoundCoverage';
@@ -28,7 +28,7 @@ import {
 
 export type {
   EventCategory, SpatialMode, PriorityLevel, AudioEvent, AudioEventCatalogConfig,
-} from './types';
+} from '@/lib/legacy-types/audio-event-catalog/types';
 
 /**
  * Why a row would put a blank or doubled binding in the generated manager. A

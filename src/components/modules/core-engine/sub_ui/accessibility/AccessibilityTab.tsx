@@ -11,7 +11,7 @@ import { InteractivePill } from '@/components/ui/InteractivePill';
 import {
   LANGUAGES, LANGUAGE_PILLS,
   A11Y_OVERALL_GRADE, A11Y_OVERALL_SCORE, A11Y_CATEGORIES,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_ui/data';
 
 const ACCENT = ACCENT_PINK;
 

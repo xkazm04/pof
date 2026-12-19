@@ -4,7 +4,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { Swords, ArrowUp, ArrowDown, Crosshair } from 'lucide-react';
 import { BlueprintPanel, SectionHeader, NeonBar } from '../../unique-tabs/_design';
 import { ACCENT } from '../_shared/data';
-import { WEAPONS, COMBO_SEQUENCES, WEAPON_CATEGORIES, comboDerivedDps } from '../_shared/data-metrics';
+import { WEAPONS, COMBO_SEQUENCES, WEAPON_CATEGORIES, comboDerivedDps } from '@/lib/seed-data/sub_combat/data-metrics';
 import {
   MATCHUP_TARGETS, DUMMY_TARGET, rankForTarget, outOfBand, severityTone,
 } from '@/lib/combat/weapon-matchup';

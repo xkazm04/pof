@@ -5,7 +5,7 @@ import { Target, Search } from 'lucide-react';
 import { MODULE_COLORS, ACCENT_ORANGE } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
 import { RadarChart } from '../../unique-tabs/_shared';
-import { ARCHETYPES, RADAR_PLAYER, RADAR_AXES } from '../_shared/data';
+import { ARCHETYPES, RADAR_PLAYER, RADAR_AXES } from '@/lib/seed-data/sub_bestiary/data';
 
 interface RadarComparisonProps {
   radarOverlays: Record<string, boolean>;

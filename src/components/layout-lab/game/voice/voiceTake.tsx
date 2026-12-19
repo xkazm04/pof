@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { MicroLabel } from '@/components/ui/MicroLabel';
-import { LabButton, LabTextarea } from '@/components/layout-lab/steps/controls';
+import { LabButton, LabTextarea } from '@/components/layout-lab/ui/controls';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { TakeView } from '@/lib/voice/room';
 import { READBACK_FLAG_WER, SILENCE_FLAG_MS, STALE_REASON_WORDS, type TakeVerdict } from '@/lib/voice/types';

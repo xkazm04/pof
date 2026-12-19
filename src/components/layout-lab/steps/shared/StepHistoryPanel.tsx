@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { tryApiFetch, apiFetch } from '@/lib/api-utils';
 import { StatusTag } from '@/components/ui/StatusTag';
 import { LoadingRow } from '@/components/ui/LoadingRow';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { readProduceDirection } from '@/lib/catalog/produceDirection';
 import type { ArtifactRevision } from '@/lib/pipeline-artifacts-db';
 import { useLabStep } from '../../labPipelineStore';

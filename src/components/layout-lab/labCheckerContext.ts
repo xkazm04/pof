@@ -1,6 +1,6 @@
 'use client';
 
-import { canonProfileOf } from '@/lib/catalog/canon/profiles';
+import { canonProfileOf } from '@/lib/games/canonProfiles';
 import { useLabPipelineStore, type LabStepArtifact } from './labPipelineStore';
 import { useCatalogStore } from '@/stores/catalogStore';
 import { resolveAccept } from './labAcceptance';

@@ -14,7 +14,7 @@ import type { Result } from '@/types/result';
 import type { AbilityRef } from '@/lib/ability/logic-prompts';
 import { useAbilitySpecStore, useEntityAbilitySpec } from '@/stores/abilitySpecStore';
 import type { ForgedAbility } from '@/lib/prompts/ability-forge';
-import { SPELLBOOK_ABILITIES, type SpellbookAbility } from '../_shared/data';
+import { SPELLBOOK_ABILITIES, type SpellbookAbility } from '@/lib/seed-data/sub_ability/data';
 import { useCodegenStatus, type CodegenStatus } from '../_shared/useCodegenStatus';
 import { ACCENT } from './constants';
 

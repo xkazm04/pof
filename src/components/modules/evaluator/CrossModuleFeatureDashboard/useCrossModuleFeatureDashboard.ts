@@ -11,7 +11,7 @@ import { usePlanDispatch } from '@/hooks/usePlanDispatch';
 import { useNavigationStore } from '@/stores/navigationStore';
 import { generatePlan, type PlanItem } from '@/lib/implementation-planner/plan-generator';
 import { drillCell, buildableNow } from '@/lib/evaluator/feature-cell-drill';
-import { countAggregateRows } from '@/components/modules/shared/FeatureMatrix/matrixScope';
+import { countAggregateRows } from '@/lib/feature-matrix/matrixScope';
 import type { SubModuleId } from '@/types/modules';
 import { ALL_MODULE_IDS, MODULE_CATEGORIES, type StatusKey, type SortKey } from './constants';
 import type { CellData, SelectedCell } from './types';

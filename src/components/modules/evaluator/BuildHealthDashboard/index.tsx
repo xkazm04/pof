@@ -15,7 +15,7 @@ import { KPICard } from '@/components/ui/KPICard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
 import { FetchError } from '../../shared/FetchError';
-import { InlineErrorRetry } from '../../shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { BuildDurationTrendChart } from '../BuildDurationTrendChart';
 import {
   STATUS_SUCCESS, STATUS_ERROR, STATUS_INFO, STATUS_STALE, successRateColor,

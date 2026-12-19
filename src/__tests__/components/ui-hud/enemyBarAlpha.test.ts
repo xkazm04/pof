@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { enemyBarAlpha } from '@/components/modules/content/ui-hud/HudThemeEditor/helpers';
-import { DEFAULT_THEME } from '@/components/modules/content/ui-hud/HudThemeEditor/constants';
+import { DEFAULT_THEME } from '@/lib/hud-theme/constants';
 
 const grid = (delay: number) => {
   const theme = { ...DEFAULT_THEME, fadeOutDelay: delay };

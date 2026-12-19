@@ -12,7 +12,7 @@ import { describe, it, expect } from 'vitest';
 import '@/lib/catalog/pipelines/registry.generated';
 import { allCatalogPipelines } from '@/lib/catalog/pipeline-registry';
 import { CANON_SEED } from '@/lib/catalog/canon/canon-seed';
-import { CANON_PROFILES, allShippedRules } from '@/lib/catalog/canon/profiles';
+import { CANON_PROFILES, allShippedRules } from '@/lib/games/canonProfiles';
 import { validateRuleDraft } from '@/lib/catalog/canon/validation';
 import type { ProjectRule } from '@/lib/catalog/canon/types';
 

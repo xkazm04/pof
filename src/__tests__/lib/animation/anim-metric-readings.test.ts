@@ -22,7 +22,7 @@ vi.mock('@/hooks/useManifest', () => ({
 
 import { readAnimMetrics, ANIM_METRIC_IDS } from '@/lib/animation/anim-metric-readings';
 import { renderAnimMetric } from '@/components/modules/core-engine/sub_animation/metrics';
-import * as animData from '@/components/modules/core-engine/sub_animation/_shared/data';
+import * as animData from '@/lib/seed-data/sub_animation/data';
 
 function asset(over: Partial<AnimAssetEntry> & Pick<AnimAssetEntry, 'path' | 'assetType'>): AnimAssetEntry {
   return { skeletonPath: '/Game/Chars/SK_Hero', crossReferences: [], contentHash: 'h', ...over };

@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useHudDesignStore, HUD_DESIGN_STORAGE_KEY } from '@/stores/hudDesignStore';
-import { DEFAULT_THEME } from '@/components/modules/content/ui-hud/HudThemeEditor/constants';
-import { diffThemeExport } from '@/components/modules/content/ui-hud/HudThemeEditor/themeDiff';
+import { DEFAULT_THEME } from '@/lib/hud-theme/constants';
+import { diffThemeExport } from '@/lib/hud-theme/themeDiff';
 import { DEFAULT_CONFIG as INVENTORY_DEFAULTS } from '@/lib/prompts/inventory';
-import type { HudTheme } from '@/components/modules/content/ui-hud/HudThemeEditor/types';
+import type { HudTheme } from '@/lib/hud-theme/types';
 
 /**
  * hudDesignStore: the HUD Theme Editor's and the Inventory Designer's drafts live

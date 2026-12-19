@@ -13,7 +13,7 @@ import { GenerationQueue } from '@/components/modules/visual-gen/asset-forge/Gen
 import { useForgeStore } from '@/components/modules/visual-gen/asset-forge/useForgeStore';
 import { mcpGateProjection } from '@/lib/blender-mcp/mcp-gate';
 
-vi.mock('@/components/layout-lab/steps/shared/GlbPreviewPanel', () => ({
+vi.mock('@/components/ui/three/GlbPreviewPanel', () => ({
   GLB_PREVIEW_LABEL: '3D preview (orbit / zoom)',
   GlbPreviewPanel: ({ url }: { url: string }) => <div data-testid="glb-viewer-stub">{url}</div>,
 }));

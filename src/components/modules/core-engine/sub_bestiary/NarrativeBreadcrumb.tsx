@@ -2,7 +2,7 @@
 
 import { ACCENT_ORANGE, withOpacity, OPACITY_10 } from '@/lib/chart-colors';
 import { MicroLabel } from '@/components/ui/MicroLabel';
-import { BESTIARY_SUBTABS, type BestiarySubtab } from './_shared/data';
+import { BESTIARY_SUBTABS, type BestiarySubtab } from '@/lib/seed-data/sub_bestiary/data';
 
 const ACCENT = ACCENT_ORANGE;
 const FEATURES_STEP = { key: 'features' as BestiarySubtab, narrative: 'Catalog' };

@@ -12,8 +12,8 @@ import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
 import { computeCumulativePath, DEFAULT_PLAYTIME_COSTS, type WorldModel } from '@/lib/world/world-model';
 import {
   TOPOLOGY_NODES, TOPOLOGY_EDGES, EDGE_STYLE_MAP, formatPlaytime,
-} from '../_shared/data';
-import type { PlaytimePathMode } from '../_shared/data';
+} from '@/lib/seed-data/sub_world/data';
+import type { PlaytimePathMode } from '@/lib/seed-data/sub_world/data';
 
 const TOPO_OX = 50;
 const TOPO_OY = 20;

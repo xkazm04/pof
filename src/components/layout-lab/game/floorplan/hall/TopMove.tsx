@@ -14,7 +14,7 @@
 import { useCallback, useId, useRef, useState } from 'react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import type { StatusSnapshot } from '@pof-std/contracts';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { Keynote, MarkGlyph } from '../DecisionMark';
 import { ChoiceButtons, ClickNoteLine } from '../ProblemPanel';
 import { decisionClick, moverOf, problemClick } from '../model';

@@ -3,7 +3,7 @@
 import { STATUS_INFO, STATUS_WARNING, ACCENT_EMERALD } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
 import { TimelineStrip } from '../../unique-tabs/_shared';
-import { ACCENT, ANIMATION_TIMELINE_EVENTS } from '../_shared/data';
+import { ACCENT, ANIMATION_TIMELINE_EVENTS } from '@/lib/seed-data/sub_animation/data';
 
 export function EventTimelinePanel() {
   return (

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DUMMY_ITEMS, SLOT_SUBTYPES, LOADOUT_SLOTS, LOADOUT_SLOT_POSITIONS } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import { DUMMY_ITEMS, SLOT_SUBTYPES, LOADOUT_SLOTS, LOADOUT_SLOT_POSITIONS } from '@/lib/seed-data/sub_inventory/data';
 
 describe('wearable item subtypes have an equipment slot', () => {
   it('every Weapon/Armor/Accessory subtype is accepted by some slot (derived from the items)', () => {

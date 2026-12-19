@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
   HUD_REGISTRY, validateHudRegistry, placementsForContext, resolveWidgetId,
   arpgPreviewLayout, performanceBudgets,
-} from '@/components/modules/core-engine/sub_ui/_shared/hudRegistry';
+} from '@/lib/seed-data/sub_ui/hudRegistry';
 import {
   Z_LAYERS, Z_DEPTH_LABELS, WIDGET_PLACEMENTS, WIDGET_Z_COLOR, HUD_OVERLAYS, FLOW_EDGES,
   PERFORMANCE_BUDGETS, HUD_CONTEXTS, LANGUAGES,
-} from '@/components/modules/core-engine/sub_ui/_shared/data';
+} from '@/lib/seed-data/sub_ui/data';
 import { STATUS_ERROR } from '@/lib/chart-colors';
 
 /**

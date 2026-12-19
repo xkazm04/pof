@@ -6,7 +6,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { CodegenModal } from '@/components/modules/core-engine/sub_bestiary/archetypes/CodegenModal';
-import { ELITE_MODIFIERS } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { ELITE_MODIFIERS } from '@/lib/seed-data/sub_bestiary/data';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 

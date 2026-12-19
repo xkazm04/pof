@@ -10,7 +10,7 @@ import {
 import { STATUS_COLORS } from '../../unique-tabs/_shared';
 import { NeonBar } from '../_shared/design';
 import { expandKey, type ResolvedBinding } from '@/lib/character/input-bindings';
-import { KEY_FREQUENCY_MAP, heatColor } from '../_shared/data';
+import { KEY_FREQUENCY_MAP, heatColor } from '@/lib/seed-data/sub_character/data';
 import type { FeatureStatus } from '@/types/feature-matrix';
 
 interface Props {

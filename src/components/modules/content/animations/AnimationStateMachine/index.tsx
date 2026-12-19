@@ -10,14 +10,14 @@ import {
 } from '@/lib/chart-colors';
 import { SchematicPanel } from '@/components/ui/SchematicPanel';
 import { JargonText } from '@/components/animations/explain';
-import { ANIM_ACCENT } from './constants';
-import type { AnimationStateMachineProps } from './types';
+import { ANIM_ACCENT } from '@/lib/legacy-types/animation-state-machine/constants';
+import type { AnimationStateMachineProps } from '@/lib/legacy-types/animation-state-machine/types';
 import { useAnimationStateMachine } from './useAnimationStateMachine';
 import { StateMachineHeader } from './StateMachineHeader';
 import { StateMachineDiagram } from './StateMachineDiagram';
 import { StateMachineDetails } from './StateMachineDetails';
 
-export type { AnimationStateMachineProps } from './types';
+export type { AnimationStateMachineProps } from '@/lib/legacy-types/animation-state-machine/types';
 
 export function AnimationStateMachine({ onSelectState, isRunning, activeStateId }: AnimationStateMachineProps) {
   const {

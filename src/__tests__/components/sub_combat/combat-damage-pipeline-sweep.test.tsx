@@ -7,12 +7,12 @@ import { DirectHealthFlow } from '@/components/modules/core-engine/sub_combat/da
 import { FeedbackTab } from '@/components/modules/core-engine/sub_combat/polish/FeedbackTab';
 import { FEEDBACK_PARAMS } from '@/components/modules/core-engine/sub_combat/_shared/data';
 import { ComboChainBuilder } from '@/components/modules/core-engine/sub_combat/combos';
-import { PRESET_COMBOS } from '@/components/modules/core-engine/sub_ability/_shared/data';
+import { PRESET_COMBOS } from '@/lib/seed-data/sub_ability/data';
 import { UE_EXECUTION_STEPS } from '@/lib/combat/ue-damage-execution';
 import { HitsTab } from '@/components/modules/core-engine/sub_combat/hits/HitsTab';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { WEAPON_CATEGORIES } from '@/components/modules/core-engine/sub_combat/_shared/data-metrics';
+import { WEAPON_CATEGORIES } from '@/lib/seed-data/sub_combat/data-metrics';
 import { DIRECT_PIPELINE } from '@/components/modules/core-engine/sub_combat/damage-pipeline/pipeline-data';
 
 // scan-sweep night 2026-11-08, combat-damage-pipeline: one block per landed finding.

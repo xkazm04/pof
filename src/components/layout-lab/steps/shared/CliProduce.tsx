@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LabButton, LabTextarea, LabToggle } from '../controls';
+import { LabButton, LabTextarea, LabToggle } from '@/components/layout-lab/ui/controls';
 import { useLiveProduceMode, type ProduceOutcome } from '@/components/layout-lab/labProduceMode';
 import { useDispatchPlan } from './useDispatchPlan';
 import { describeDispatchPlan, ONE_SHOT_STEP_TASK_TYPE } from '@/lib/cli-spend/dispatchPlan';

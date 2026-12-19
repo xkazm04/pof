@@ -11,7 +11,7 @@
  */
 
 import { RARITY_ORDER, computeExpectedValue, type LootBindingLike } from './economy';
-import { DEFAULT_RARITY_GOLD } from '@/components/modules/core-engine/sub_loot/_shared/data-binding';
+import { DEFAULT_RARITY_GOLD } from '@/lib/seed-data/sub_loot/data-binding';
 
 type RarityGold = Record<string, number>;
 

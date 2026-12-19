@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { useLootFilterStore } from '@/stores/lootFilterStore';
-import { useInventoryItems } from '../_shared/useInventoryItems';
+import { useInventoryItems } from '@/hooks/useInventoryItems';
 import { RARITY_COLORS, AFFIX_CATEGORY_COLORS, withOpacity, OPACITY_25 } from '@/lib/chart-colors';
 import { RARITIES, ITEM_TYPES, AFFIX_AXES, FILTER_SOUNDS, STYLE_COLOR_PRESETS } from '@/lib/loot-filter/defaults';
 import type { AffixAxis, LootFilterRule } from '@/lib/loot-filter/types';

@@ -10,7 +10,7 @@ import { ACCENT_VIOLET, STATUS_BLOCKER, STATUS_WARNING } from '@/lib/chart-color
 import { SURFACE_LABELS, SURFACE_COLORS, FEATURE_LABELS } from './constants';
 import { PropertyBar } from './PropertyBar';
 import { AdjustSlider } from './AdjustSlider';
-import type { AnalyzedProperties, StyleOverrides } from './types';
+import type { AnalyzedProperties, StyleOverrides } from '@/lib/legacy-types/material-style-transfer/types';
 
 interface AnalysisResultsProps {
   analysis: AnalyzedProperties;

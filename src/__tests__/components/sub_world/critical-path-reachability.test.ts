@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { STATIC_WORLD } from '@/components/modules/core-engine/sub_world/_shared/data';
+import { STATIC_WORLD } from '@/lib/seed-data/sub_world/data';
 
 function unreachableCriticalSources(): string[] {
   const crit = STATIC_WORLD.edges.filter((e) => e.criticalPath);

@@ -6,7 +6,7 @@ import { STATUS_WARNING, OPACITY_25, withOpacity } from '@/lib/chart-colors';
 import { useCharacterBlueprintStore } from '@/stores/characterBlueprintStore';
 import { findBasePreset, inspectorRows, INSPECTOR_LAYER_ID } from '@/lib/character/inspector-fields';
 import { BlueprintPanel, SectionHeader, NeonBar } from '../_shared/design';
-import { ACCENT, PROPERTY_CATEGORIES, PROPERTY_CAT_COLORS } from '../_shared/data';
+import { ACCENT, PROPERTY_CATEGORIES, PROPERTY_CAT_COLORS } from '@/lib/seed-data/sub_character/data';
 import { PropertyColumn } from './PropertyColumn';
 
 /**

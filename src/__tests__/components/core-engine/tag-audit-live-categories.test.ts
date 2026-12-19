@@ -3,7 +3,7 @@ import { computeTagAudit } from '@/lib/ability/tag-audit';
 import {
   buildLiveTagAudit, buildLiveTagAuditCategories,
   TAG_AUDIT_CATEGORIES as STATIC_TAG_AUDIT_CATEGORIES,
-} from '@/components/modules/core-engine/sub_ability/_shared/data';
+} from '@/lib/seed-data/sub_ability/data';
 import type { ParsedAbility, ParsedTag } from '@/lib/ue5-source-parser';
 
 function tag(tagString: string): ParsedTag {

@@ -10,7 +10,7 @@ import { BlueprintPanel, SectionHeader } from '../_shared/design';
 import {
   ABILITY_CATEGORIES, CHARACTER_ABILITIES,
   type AbilitySortKey, type AbilitySortDir,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_character/data';
 import { AbilityCategoryGroup } from './AbilityCategoryGroup';
 import { InputBindingsTable } from './InputBindingsTable';
 import { KeyboardVisualization } from './KeyboardVisualization';

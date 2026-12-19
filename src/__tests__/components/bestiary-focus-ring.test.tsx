@@ -11,7 +11,7 @@ import type { FeatureRow } from '@/types/feature-matrix';
 import { AILogicTab } from '@/components/modules/core-engine/sub_bestiary/ai-logic/AILogicTab';
 import { DecisionDebugger } from '@/components/modules/core-engine/sub_bestiary/ai-logic/DecisionDebugger';
 import { ArchetypeBuilder } from '@/components/modules/core-engine/sub_bestiary/archetypes/ArchetypeBuilder';
-import { DECISION_LOG } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import { DECISION_LOG } from '@/lib/seed-data/sub_bestiary/data';
 import { STATUS_INFO } from '@/lib/chart-colors';
 
 afterEach(cleanup);

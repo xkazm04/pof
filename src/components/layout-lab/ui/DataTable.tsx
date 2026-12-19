@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, type ReactNode } from 'react';
-import type { LabTheme } from '../../theme';
+import type { LabTheme } from '@/components/layout-lab/theme';
 
 /**
  * Shared attribute / manifest table (CLAUDE.md → Shared Component Manifest).

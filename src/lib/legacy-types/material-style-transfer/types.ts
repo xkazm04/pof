@@ -1,4 +1,4 @@
-import type { SurfaceType, RenderFeature } from '../MaterialParameterConfigurator';
+import type { SurfaceType, RenderFeature } from '@/lib/legacy-types/material-configurator/types';
 
 // ── Types ──
 

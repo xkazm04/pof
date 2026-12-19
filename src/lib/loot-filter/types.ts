@@ -1,4 +1,4 @@
-import type { ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 
 /** What a matching rule does to a drop — mirrors PoE / Last Epoch Show / Hide / Highlight. */
 export type FilterAction = 'show' | 'hide' | 'highlight';

@@ -3,7 +3,7 @@
 import { useState, useCallback, useMemo, useRef, useLayoutEffect } from 'react';
 import { Search } from 'lucide-react';
 import { STATUS_SUCCESS } from '@/lib/chart-colors';
-import { BT_TREE } from '../_shared/data';
+import { BT_TREE } from '@/lib/seed-data/sub_bestiary/data';
 import {
   NODE_MAP, getDescendants, type FlatRow,
 } from './bt-flowchart-utils';

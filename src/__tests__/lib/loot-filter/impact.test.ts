@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import type { LootFilterRule } from '@/lib/loot-filter/types';
 import { evaluateRuleset } from '@/lib/loot-filter/engine';
 import { analyzeRuleset, diffEvaluations } from '@/lib/loot-filter/impact';

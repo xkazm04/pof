@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseUE5Config } from '@/components/modules/content/ui-hud/HudThemeEditor/helpers';
-import { DEFAULT_THEME } from '@/components/modules/content/ui-hud/HudThemeEditor/constants';
+import { DEFAULT_THEME } from '@/lib/hud-theme/constants';
 
 describe('parseUE5Config unknown names', () => {
   it('reports a repeated unknown name once, in first-seen order', () => {

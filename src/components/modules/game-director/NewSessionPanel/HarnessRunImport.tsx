@@ -5,7 +5,7 @@ import { Loader2, Download, ExternalLink, History } from 'lucide-react';
 import type { HarnessRunOption } from '@/lib/game-director/harness-import';
 import type { UseGameDirectorResult, HarnessRunPreviewResult } from '@/hooks/useGameDirector';
 import { HarnessImportError } from '@/hooks/useGameDirector';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { OPACITY_8, OPACITY_20, STATUS_WARNING } from '@/lib/chart-colors';
 import { ACCENT } from './constants';
 

@@ -10,7 +10,7 @@ import { logger } from '@/lib/logger';
 import type { Recommendation } from '@/types/evaluator';
 import type { SubModuleId } from '@/types/modules';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { EVAL_ACCENT, RADAR_R } from './constants';
 import { alignToAxes, polarToXY, scoreColor } from './helpers';
 import type { ProjectHealthDashboardProps } from './types';

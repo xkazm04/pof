@@ -1,6 +1,6 @@
 'use client';
 
-import type { ArchetypeConfig } from '../_shared/data';
+import type { ArchetypeConfig } from '@/lib/seed-data/sub_bestiary/data';
 
 interface CompareHintProps {
   compareIds: string[];

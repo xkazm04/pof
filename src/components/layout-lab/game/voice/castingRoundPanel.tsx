@@ -6,7 +6,7 @@
  */
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { StatusTag } from '@/components/ui/StatusTag';
-import { LabButton } from '@/components/layout-lab/steps/controls';
+import { LabButton } from '@/components/layout-lab/ui/controls';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { RoundView } from '@/lib/voice/castingDb';
 import { useRoundDraft } from './castingDraft';

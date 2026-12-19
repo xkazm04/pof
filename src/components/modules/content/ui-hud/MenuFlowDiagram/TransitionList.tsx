@@ -2,7 +2,7 @@
 
 import { Link, Unlink, X } from 'lucide-react';
 import { SCREEN_TYPES } from './constants';
-import type { ScreenNode, ScreenTransition } from './types';
+import type { ScreenNode, ScreenTransition } from '@/lib/legacy-types/menu-flow/types';
 
 interface TransitionListProps {
   screens: ScreenNode[];

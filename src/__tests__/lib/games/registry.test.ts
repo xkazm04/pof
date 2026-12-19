@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { GAMES, getGame, gameOfEntity, gameOfProfile, authoringProfileOf, DEFAULT_GAME } from '@/lib/games/registry';
 import { GAME_IDS } from '@/lib/games/types';
-import { CANON_PROFILES } from '@/lib/catalog/canon/profiles';
+import { CANON_PROFILES } from '@/lib/games/canonProfiles';
 
 describe('gameOfEntity', () => {
   it('maps a code seed (no provenance) to pof', () => {

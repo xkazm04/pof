@@ -10,9 +10,9 @@ import { useCLIPanelStore } from '@/components/cli/store/cliPanelStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useHudDesignStore } from '@/stores/hudDesignStore';
 import { buildHudThemeApplyPrompt } from '@/lib/prompts/hud-theme';
-import { HUD_THEME_PARAMS } from './themeSchema';
-import { diffThemeExport, applyStatus } from './themeDiff';
-import type { HudTheme } from './types';
+import { HUD_THEME_PARAMS } from '@/lib/hud-theme/themeSchema';
+import { diffThemeExport, applyStatus } from '@/lib/hud-theme/themeDiff';
+import type { HudTheme } from '@/lib/hud-theme/types';
 
 export const THEME_APPLY_SESSION_KEY = 'ui-hud-theme';
 

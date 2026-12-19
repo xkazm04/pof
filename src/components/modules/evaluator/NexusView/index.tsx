@@ -9,7 +9,7 @@ import { STATUS_BLOCKER, MODULE_COLORS, ACCENT_VIOLET } from '@/lib/chart-colors
 import type { SourceStatus } from '@/lib/evaluator/nexus-signals';
 import { LAYERS } from './constants';
 import type { LayerConfig } from './constants';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { useNexusView } from './useNexusView';
 import { NexusGraph, PATTERN_HEAT_BANDS } from './NexusGraph';
 import { NodeDeepDivePanel } from './NodeDeepDivePanel';

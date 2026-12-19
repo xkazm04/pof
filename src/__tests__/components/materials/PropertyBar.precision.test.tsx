@@ -4,7 +4,7 @@ import { Sun, Gem } from 'lucide-react';
 
 import { PropertyBar } from '@/components/modules/content/materials/MaterialStyleTransfer/PropertyBar';
 import { AnalysisMiniPreview } from '@/components/modules/content/materials/MaterialStyleTransfer/AnalysisMiniPreview';
-import type { AnalyzedProperties } from '@/components/modules/content/materials/MaterialStyleTransfer/types';
+import type { AnalyzedProperties } from '@/lib/legacy-types/material-style-transfer/types';
 import { STATUS_WARNING } from '@/lib/chart-colors';
 
 afterEach(cleanup);

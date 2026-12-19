@@ -3,7 +3,7 @@
 import { useState, useCallback } from 'react';
 import { Plus, X, ChevronDown } from 'lucide-react';
 import { SCREEN_TYPES } from './constants';
-import type { ScreenNode, ScreenType } from './types';
+import type { ScreenNode, ScreenType } from '@/lib/legacy-types/menu-flow/types';
 
 // ── Screen Editor Sub-component ──
 

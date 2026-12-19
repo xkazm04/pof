@@ -10,7 +10,7 @@ import { NewSessionPanel } from './NewSessionPanel';
 import { SessionDetail } from './SessionDetail';
 import { FindingsExplorer } from './FindingsExplorer';
 import { RegressionTrackerView } from './RegressionTrackerView';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { TabBar, type TabItem } from '@/components/ui/TabBar';
 import { ACCENT_ORANGE, STATUS_ERROR, STATUS_BLOCKER } from '@/lib/chart-colors';
 

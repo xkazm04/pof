@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { TabBar } from '@/components/ui/TabBar';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import { LoadingRow } from '@/components/ui/LoadingRow';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { LabTheme } from '@/components/layout-lab/theme';
 import type { QueueEntry } from '@/lib/voice/types';
 import { VoiceQueue, nextToJudge, type ExportNote } from './voiceQueue';

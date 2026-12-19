@@ -5,7 +5,7 @@ import { Search, Loader2 } from 'lucide-react';
 import { useAssetBrowserStore } from './useAssetBrowserStore';
 import { AssetCard } from './AssetCard';
 import { VariantPicker } from './VariantPicker';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { VISUAL_GEN_FOCUS_RING } from '@/lib/visual-gen/ui';
 import type { AssetSearchResult, AssetSource, AssetCategory } from '@/lib/visual-gen/asset-sources';
 

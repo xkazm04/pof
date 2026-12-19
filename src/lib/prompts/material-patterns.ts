@@ -1,6 +1,6 @@
 import { buildProjectContextHeader, getModuleName, type ProjectContext } from '@/lib/prompt-context';
 import { GENERATE_ALL_DIRECTLY } from '@/lib/prompts/_shared';
-import type { MaterialPattern } from '@/components/modules/content/materials/MaterialPatternCatalog';
+import type { MaterialPattern } from '@/lib/legacy-types/material-pattern-catalog/types';
 import { moduleKnowledge } from '@/lib/prompts/module-knowledge';
 
 export function buildMaterialPatternPrompt(pattern: MaterialPattern, ctx: ProjectContext): string {

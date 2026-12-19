@@ -1,4 +1,4 @@
-import type { ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import { matchCondition } from './engine';
 import type { FilterAction, FilterEvaluation, LootFilterRule } from './types';
 

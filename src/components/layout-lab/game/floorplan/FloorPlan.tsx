@@ -14,7 +14,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { roomOfDecision, type StatusSnapshot } from '@pof-std/contracts';
 import { LoadingRow } from '@/components/ui/LoadingRow';
 import { CopyButton } from '@/components/ui/CopyButton';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { useSuspendableEffect } from '@/hooks/useSuspend';
 import { BlockEnvContext } from './blocks/blockContext';
 import { Hall, type HallNav, type Selection } from './hall/Hall';

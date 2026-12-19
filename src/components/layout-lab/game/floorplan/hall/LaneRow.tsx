@@ -8,7 +8,7 @@
  */
 import { ArrowRight } from 'lucide-react';
 import type { Blocker, StatusSnapshot } from '@pof-std/contracts';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { Keynote } from '../DecisionMark';
 import { decisionClick, isAgentChoice, moverOf, problemClick } from '../model';
 import { areaLabel } from '../planModel';

@@ -1,78 +1,21 @@
 import type { AcceptanceResult } from './types';
+import { serverModules } from '@/lib/server-node-modules';
+import { resolveUeRoot, ueRootExists } from '@/lib/games/ueBinding';
 
 /**
- * node:fs / node:path are SERVER-ONLY here.
+ * node:fs / node:path are SERVER-ONLY here, reached lazily through `serverModules()`
+ * (`@/lib/server-node-modules`): this module is transitively imported by client components (the
+ * lab shell side-effect-imports the pipeline registry barrel, and every pipeline file imports the
+ * `cppSymbolExists` / `seedRowPresent` builders below for its `staticChecks`). The builders only RUN
+ * server-side (the L3/L4 drain runner + the pipeline-artifacts API routes).
  *
- * This module is transitively imported by client components: the lab shell
- * (`Baseline.tsx`) side-effect-imports the pipeline registry barrel so
- * `getCatalogPipeline()` resolves client-side, and every pipeline file imports
- * the `cppSymbolExists` / `seedRowPresent` builders below for its `staticChecks`.
- *
- * The builders only RUN server-side (the L3/L4 drain runner + the
- * pipeline-artifacts API routes). But a static `import ... from 'node:fs'` would
- * drag the Node module into the client bundle, and Next 16's Turbopack dev
- * bundler hard-rejects external Node modules in a client chunk:
- *   "the chunking context does not support external modules (request: node:fs)".
- *
- * So we resolve fs/path lazily through an indirected `require` the bundler
- * cannot statically follow, guarded so a stray client-side call fails loudly
- * instead of silently shipping Node code to the browser.
+ * `resolveUeRoot` / `ueRootExists` live in `@/lib/games/ueBinding` (the surviving engine-binding
+ * home) and are re-exported here so existing importers keep resolving.
  */
-type NodeFs = typeof import('node:fs');
-type NodePath = typeof import('node:path');
-
-let _fs: NodeFs | undefined;
-let _path: NodePath | undefined;
-
-function serverModules(): { fs: NodeFs; path: NodePath } {
-  if (!_fs || !_path) {
-    // Resolve fs/path at runtime, server-only, WITHOUT a static import (which would drag
-    // node:fs into the client bundle — Turbopack rejects that). `process.getBuiltinModule`
-    // is a synchronous builtin accessor (Node 20.16+/22.3+) that works in CJS *and* ESM,
-    // so it also runs under vitest (incl. its jsdom env, which still executes on Node) —
-    // unlike the old `typeof window` guard + indirected `require`, which threw in tests.
-    const proc = (globalThis as {
-      process?: { getBuiltinModule?: <T>(id: string) => T; versions?: { node?: string } };
-    }).process;
-    const getBuiltin = proc?.getBuiltinModule;
-    if (typeof getBuiltin === 'function') {
-      _fs = getBuiltin<NodeFs>('node:fs');
-      _path = getBuiltin<NodePath>('node:path');
-    } else if (proc?.versions?.node) {
-      // Older Node server runtime (no getBuiltinModule): the CJS require, still kept out of
-      // the client graph by the indirection.
-      const req = Function('return require')() as NodeRequire;
-      _fs = req('node:fs');
-      _path = req('node:path');
-    } else {
-      // No Node runtime at all = a real browser bundle. Filesystem checks are server-only.
-      throw new Error('ueStaticCheckers: filesystem checks are server-only (called in the browser)');
-    }
-  }
-  // Non-null: a branch above always assigns both, or throws.
-  return { fs: _fs!, path: _path! };
-}
+export { resolveUeRoot, ueRootExists };
 
 /** A UE-static checker is parameterised, then takes the UE project root. */
 export type UeChecker = (ueRoot: string | null) => AcceptanceResult;
-
-export function resolveUeRoot(): string | null {
-  const { fs } = serverModules();
-  const env = process.env.POF_UE_ROOT;
-  if (env && fs.existsSync(env)) return env;
-  // No per-user literal: the Unreal Launcher's default project folder under the CURRENT user's home.
-  // Anywhere else, set POF_UE_ROOT (a null here is reported by the callers as "UE root not found").
-  const { path } = serverModules();
-  const home = process.env.USERPROFILE || process.env.HOME;
-  if (!home) return null;
-  const fallback = path.join(home, 'Documents', 'Unreal Projects', 'PoF');
-  return fs.existsSync(fallback) ? fallback : null;
-}
-
-/** Whether a configured engine-project root exists on disk (server-only, same lazy fs as the checkers). */
-export function ueRootExists(root: string): boolean {
-  return serverModules().fs.existsSync(root);
-}
 
 /**
  * Collect files ending in `ext`. An entry that cannot be stat'd or listed (a dangling link, a locked

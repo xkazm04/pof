@@ -5,7 +5,7 @@ import { Wrench, X } from 'lucide-react';
 import { withOpacity, OPACITY_8, OPACITY_20, OPACITY_30 } from '@/lib/chart-colors';
 import { useModuleCLI } from '@/hooks/useModuleCLI';
 import { buildComboLinkFixPrompt, type ComboLink } from '@/lib/animation/combo-links';
-import { ACCENT } from '../_shared/data';
+import { ACCENT } from '@/lib/seed-data/sub_animation/data';
 import { VERDICT_COLOR } from './useComboChains';
 
 const sec = (v: number | undefined) => (v === undefined ? '—' : `${v.toFixed(2)}s`);

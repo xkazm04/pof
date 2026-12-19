@@ -15,8 +15,8 @@ import {
   subscribeDragIntent,
 } from './spatialDragState';
 import { useSpatialInventoryStore } from '@/stores/spatialInventoryStore';
-import { useInventoryItemLookup } from '../../_shared/useInventoryItems';
-import { RARITY_COLORS } from '../../_shared/data';
+import { useInventoryItemLookup } from '@/hooks/useInventoryItems';
+import { RARITY_COLORS } from '@/lib/seed-data/sub_inventory/data';
 import {
   withOpacity, OPACITY_8, OPACITY_15, OPACITY_25, OPACITY_50,
   STATUS_SUCCESS, STATUS_ERROR, STATUS_SUBDUED, OVERLAY_WHITE,

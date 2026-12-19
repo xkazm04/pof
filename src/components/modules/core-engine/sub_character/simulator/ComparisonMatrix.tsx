@@ -11,7 +11,7 @@ import {
 import { MOTION_CONFIG } from '@/lib/motion';
 import { ScalableSelector } from '@/components/shared/ScalableSelector';
 import { BlueprintPanel, SectionHeader, NeonBar } from '../_shared/design';
-import { COMPARISON_STATS, COMPARISON_CHARACTERS, type SelectableCharacter } from '../_shared/data';
+import { COMPARISON_STATS, COMPARISON_CHARACTERS, type SelectableCharacter } from '@/lib/seed-data/sub_character/data';
 
 const MIN_COMPARE = 2;
 const EMPTY_COMPARE_HINT = 'Pick at least two characters to compare';

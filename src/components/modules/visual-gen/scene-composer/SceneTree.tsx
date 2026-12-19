@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Box, Eye, EyeOff, Trash2, Copy, RefreshCw } from 'lucide-react';
-import { InlineErrorRetry } from '../../shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { useSceneComposerStore } from './useSceneComposerStore';

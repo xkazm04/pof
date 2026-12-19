@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { AudioSceneDocument } from '@/types/audio-scene';
-import { DEFAULT_EVENTS } from '@/components/modules/content/audio/AudioEventCatalog/constants';
+import { DEFAULT_EVENTS } from '@/lib/legacy-types/audio-event-catalog/constants';
 
 /**
  * "Generate Audio Manager" used to build the event prompt from the catalog and

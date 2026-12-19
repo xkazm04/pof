@@ -1,6 +1,6 @@
 'use client';
 
-import { SCALING_LINES, ACCENT } from '../_shared/data';
+import { SCALING_LINES, ACCENT } from '@/lib/seed-data/sub_inventory/data';
 import { withOpacity, OPACITY_50 } from '@/lib/chart-colors';
 
 const LINE = SCALING_LINES[0];

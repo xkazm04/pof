@@ -2,7 +2,7 @@
 
 import { ACCENT_CYAN, STATUS_WARNING, OVERLAY_WHITE, withOpacity, OPACITY_5, OPACITY_8, OPACITY_12, OPACITY_25 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { ACCENT, BLEND_CLIPS, BLEND_CURRENT } from '../_shared/data';
+import { ACCENT, BLEND_CLIPS, BLEND_CURRENT } from '@/lib/seed-data/sub_animation/data';
 
 /** The 3 clips closest to the current blend position — forms the blend triangle. */
 const BLEND_TRIANGLE = (() => {

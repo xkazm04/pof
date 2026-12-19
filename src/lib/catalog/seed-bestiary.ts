@@ -1,7 +1,7 @@
 import {
   ARCHETYPES,
   type ArchetypeConfig,
-} from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+} from '@/lib/seed-data/sub_bestiary/data';
 import { lootTableIdForArchetype } from '@/lib/loot/enemy-loot-join';
 import { spellbookIdForName } from './seed-spellbook';
 import type { BestiaryEntry, CatalogLink } from './types';

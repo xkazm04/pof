@@ -4,7 +4,7 @@ import { Gem } from 'lucide-react';
 
 import { ParametersSection } from '@/components/modules/content/materials/MaterialParameterConfigurator/ParametersSection';
 import { BASE_PARAMS } from '@/components/modules/content/materials/MaterialParameterConfigurator/constants';
-import type { ParamDef, SurfaceDef } from '@/components/modules/content/materials/MaterialParameterConfigurator/types';
+import type { ParamDef, SurfaceDef } from '@/lib/legacy-types/material-configurator/types';
 
 afterEach(cleanup);
 

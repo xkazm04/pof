@@ -11,7 +11,7 @@ import {
 } from '@/lib/world/zone-graph-generator';
 import { worldFromZones, computeCumulativePath, formatPlaytime } from '@/lib/world/world-model';
 import { useCRUD } from '@/hooks/useCRUD';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { ZoneGraphPin } from '@/types/procgen';
 
 const ACCENT = ACCENT_VIOLET;

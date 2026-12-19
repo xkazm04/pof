@@ -19,7 +19,7 @@ import type { AbilityRef } from '@/lib/ability/logic-prompts';
 import type { EditorEffect, TagRule } from '@/lib/ability/spec';
 import type { TestSuite } from '@/types/ai-testing';
 import type { LevelDesignDocument } from '@/types/level-design';
-import type { MaterialConfiguratorConfig } from '@/components/modules/content/materials/MaterialParameterConfigurator';
+import type { MaterialConfiguratorConfig } from '@/lib/legacy-types/material-configurator/types';
 import type { PostProcessStackSpec } from '@/lib/post-process-studio/stack-spec';
 import { taskPromptHandlers } from '@/lib/cli-task-handlers';
 import { logger } from '@/lib/logger';

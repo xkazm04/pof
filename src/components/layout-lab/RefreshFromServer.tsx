@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from './ui/Button';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import type { RefreshOutcome } from './labPipelineStore';
 import type { LabTheme } from './theme';
 

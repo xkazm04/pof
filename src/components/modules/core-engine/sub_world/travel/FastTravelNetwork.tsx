@@ -8,7 +8,7 @@ import {
   withOpacity,
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { FAST_TRAVEL_NODES, FAST_TRAVEL_COVERAGE } from '../_shared/data';
+import { FAST_TRAVEL_NODES, FAST_TRAVEL_COVERAGE } from '@/lib/seed-data/sub_world/data';
 
 const ACCENT = ACCENT_CYAN;
 

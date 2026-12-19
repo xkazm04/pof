@@ -3,7 +3,7 @@ import {
   computeZonePlaytime, computeCumulativePath, worldFromZones,
   type WorldModel, type ZonePlaytimeEstimate,
 } from '@/lib/world/world-model';
-import { STATIC_WORLD } from '@/components/modules/core-engine/sub_world/_shared/data';
+import { STATIC_WORLD } from '@/lib/seed-data/sub_world/data';
 import { getZoneStats, buildZoneComparisons } from '@/components/modules/core-engine/sub_world/_shared/helpers';
 import { suggestLevers } from '@/components/modules/core-engine/sub_world/playtime/playtime-target';
 import { generateZoneGraph } from '@/lib/world/zone-graph-generator';

@@ -5,8 +5,8 @@ import { handleRovingTabKeyDown } from '@/components/ui/rovingTab';
 import { OPACITY_10 } from '@/lib/chart-colors';
 import { ColorPickerField, SliderField } from './Fields';
 import { FadeTimeline } from './FadeTimeline';
-import { sectionParams, readColor, type HudSection, type HudThemeParam } from './themeSchema';
-import type { HudTheme, RGBA } from './types';
+import { sectionParams, readColor, type HudSection, type HudThemeParam } from '@/lib/hud-theme/themeSchema';
+import type { HudTheme, RGBA } from '@/lib/hud-theme/types';
 
 type SectionId = HudSection;
 

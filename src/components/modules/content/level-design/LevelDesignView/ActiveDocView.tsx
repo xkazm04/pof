@@ -6,7 +6,7 @@ import {
 import { MODULE_COLORS } from '@/lib/constants';
 import { STATUS_ERROR, STATUS_WARNING, STATUS_INFO } from '@/lib/chart-colors';
 import { useState } from 'react';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ScrollableTabBar, TabButton } from './TabBar';
 import { LevelTabContent } from './LevelTabContent';

@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { MODULE_COLORS } from '@/lib/chart-colors';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { TYPE_META } from './constants';
 import { SearchResultRow } from './SearchResultRow';
 import { useGlobalSearchPanel } from './useGlobalSearchPanel';

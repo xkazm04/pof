@@ -3,7 +3,7 @@
 import { Link2, Loader2 } from 'lucide-react';
 import { MODULE_COLORS as CHART_MODULE_COLORS } from '@/lib/chart-colors';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import { useDependencyGraph } from './useDependencyGraph';
 import { GraphControls } from './GraphControls';
 import { GraphCanvas } from './GraphCanvas';

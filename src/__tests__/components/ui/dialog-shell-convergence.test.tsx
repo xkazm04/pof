@@ -27,7 +27,7 @@ import { ImportScenarioModal } from '@/components/modules/core-engine/sub_abilit
 import { ACCENT } from '@/components/modules/core-engine/sub_ability/gas-balance/data';
 import { ProfileEditor } from '@/components/modules/game-systems/BuildConfigSelector/ProfileEditor';
 import { CodegenModal } from '@/components/modules/core-engine/sub_bestiary/archetypes/CodegenModal';
-import type { EliteModifier } from '@/components/modules/core-engine/sub_bestiary/_shared/data';
+import type { EliteModifier } from '@/lib/seed-data/sub_bestiary/data';
 import { TemplatePicker } from '@/components/modules/core-engine/sub_ability/blueprint/TemplatePicker';
 import { GAS_TEMPLATES } from '@/components/modules/core-engine/sub_ability/blueprint/templates';
 import { WriteToProjectButton } from '@/components/modules/game-systems/blueprint-transpiler/BlueprintTranspilerView/WriteToProjectButton';

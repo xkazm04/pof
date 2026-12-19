@@ -7,7 +7,7 @@ import { ACCENT_PINK, OVERLAY_WHITE,
   withOpacity, OPACITY_50, OPACITY_25, OPACITY_12, OPACITY_20, GLOW_SM,
 } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { FLOW_NODES, FLOW_EDGES, FLOW_GROUP_COLORS } from '../_shared/data';
+import { FLOW_NODES, FLOW_EDGES, FLOW_GROUP_COLORS } from '@/lib/seed-data/sub_ui/data';
 
 const ACCENT = ACCENT_PINK;
 

@@ -7,8 +7,8 @@ import { AFFIX_CATEGORY_COLORS, STATUS_SUBDUED,
   withOpacity, OPACITY_30, OPACITY_25, OPACITY_8, OPACITY_20, OPACITY_5,
 } from '@/lib/chart-colors';
 import { BlueprintPanel, NeonBar } from '../../unique-tabs/_design';
-import type { ItemData } from '../_shared/data';
-import { RARITY_COLORS } from '../_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
+import { RARITY_COLORS } from '@/lib/seed-data/sub_inventory/data';
 
 interface ItemDetailDrawerProps {
   item: ItemData | null;

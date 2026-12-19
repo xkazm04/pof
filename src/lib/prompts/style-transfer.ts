@@ -1,6 +1,6 @@
 import { buildProjectContextHeader, getModuleName, type ProjectContext } from '@/lib/prompt-context';
 import { GENERATE_ALL_DIRECTLY, USE_MATERIAL_BEST_PRACTICES, MATERIAL_UPROPERTY_TUNING } from '@/lib/prompts/_shared';
-import type { StyleTransferConfig, AnalyzedProperties } from '@/components/modules/content/materials/MaterialStyleTransfer';
+import type { StyleTransferConfig, AnalyzedProperties } from '@/lib/legacy-types/material-style-transfer/types';
 import { moduleKnowledge } from '@/lib/prompts/module-knowledge';
 
 const SURFACE_SHADING: Record<string, string> = {

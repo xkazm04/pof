@@ -19,7 +19,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 import type { ProjectScopeCounts } from '@/lib/project-id';
-import { describeMatrixScope } from '@/components/modules/shared/FeatureMatrix/matrixScope';
+import { describeMatrixScope } from '@/lib/feature-matrix/matrixScope';
 import { BuildHistoryDashboard } from '@/components/modules/game-systems/BuildHistoryDashboard';
 import { describeBuildScope, emptyHistoryCopy } from '@/components/modules/game-systems/BuildHistoryDashboard/buildScope';
 import { useProjectStore } from '@/stores/projectStore';

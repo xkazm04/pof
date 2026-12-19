@@ -13,7 +13,7 @@ import { HeatmapGrid } from '../../unique-tabs/_shared';
 import {
   ENEMY_DENSITY_CONFIG, LEVEL_RANGE_BARS, PLAYER_LEVEL, MAX_LEVEL,
   STREAMING_BUDGETS,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_world/data';
 
 const ACCENT = ACCENT_CYAN;
 

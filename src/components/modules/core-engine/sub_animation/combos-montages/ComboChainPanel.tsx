@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { STATUS_SUCCESS, STATUS_WARNING } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
-import { ACCENT } from '../_shared/data';
+import { ACCENT } from '@/lib/seed-data/sub_animation/data';
 import { ComboChainGraphSvg } from './ComboChainGraphSvg';
 import { ComboLinkDetail } from './ComboLinkDetail';
 import type { ComboChainsView } from './useComboChains';

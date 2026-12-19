@@ -8,7 +8,7 @@ import { BlueprintPanel, SectionHeader } from '../../unique-tabs/_design';
 import { PipelineFlow } from '../../unique-tabs/_shared';
 import {
   ACCENT, RETARGET_PIPELINE_STEPS, ROOT_MOTION_PATHS,
-} from '../_shared/data';
+} from '@/lib/seed-data/sub_animation/data';
 
 export function RetargetingTab() {
   return (

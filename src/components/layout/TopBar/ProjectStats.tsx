@@ -4,7 +4,7 @@ import { useCallback, useMemo } from 'react';
 import { useModuleStore } from '@/stores/moduleStore';
 import { CheckCircle2 } from 'lucide-react';
 import { MODULE_COLORS } from '@/lib/chart-colors';
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 import {
   MODULE_CHECKLIST_COUNTS,
   TOTAL_CHECKLIST_ITEMS,

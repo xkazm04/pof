@@ -10,8 +10,8 @@ import {
   useStashTabList,
 } from '@/stores/spatialInventoryStore';
 import { computePackingMetrics } from '@/lib/spatial-inventory';
-import { ACCENT, RARITY_COLORS } from '../../_shared/data';
-import { useInventoryItemLookup } from '../../_shared/useInventoryItems';
+import { ACCENT, RARITY_COLORS } from '@/lib/seed-data/sub_inventory/data';
+import { useInventoryItemLookup } from '@/hooks/useInventoryItems';
 import { SpatialStashGrid } from './SpatialStashGrid';
 import { SpatialStashPalette } from './SpatialStashPalette';
 import {

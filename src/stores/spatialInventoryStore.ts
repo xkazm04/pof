@@ -14,11 +14,11 @@ import {
   type StashTab,
   type PlacedItem,
 } from '@/lib/spatial-inventory';
-import type { ItemData } from '@/components/modules/core-engine/sub_inventory/_shared/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import {
   getInventoryItems,
   resolveInventoryItem,
-} from '@/components/modules/core-engine/sub_inventory/_shared/useInventoryItems';
+} from '@/hooks/useInventoryItems';
 
 interface SpatialInventoryState {
   tabsById: Record<string, StashTab>;

@@ -7,10 +7,10 @@ import {
   withOpacity, OPACITY_10, OPACITY_50,
 } from '@/lib/chart-colors';
 import { SurfaceCard } from '@/components/ui/SurfaceCard';
-import type { AudioEvent, EventCategory, PriorityLevel, SpatialMode } from './types';
+import type { AudioEvent, EventCategory, PriorityLevel, SpatialMode } from '@/lib/legacy-types/audio-event-catalog/types';
 import {
   CATEGORY_CONFIG, PRIORITY_CONFIG, CATEGORIES, MAX_EVENT_CONCURRENCY, clampEventConcurrency,
-} from './constants';
+} from '@/lib/legacy-types/audio-event-catalog/constants';
 import { EventSoundPicker, type EventSoundLibrary } from './EventSoundPicker';
 
 /** Upper bound for a retrigger gap: a minute is already "once per scene beat"; more is a typo. */

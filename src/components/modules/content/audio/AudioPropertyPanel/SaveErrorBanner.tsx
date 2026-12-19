@@ -1,6 +1,6 @@
 'use client';
 
-import { InlineErrorRetry } from '@/components/modules/shared/InlineErrorRetry';
+import { InlineErrorRetry } from '@/components/ui/InlineErrorRetry';
 
 /**
  * The property panel's failed-write surface. A refused commit used to vanish

@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useCatalogStore } from '@/stores/catalogStore';
 import type { CatalogEntityBase, ItemEntry } from '@/lib/catalog/types';
-import type { ItemData } from './data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 
 /**
  * Merge a base item list with catalog entries: a catalog entry wins on an id

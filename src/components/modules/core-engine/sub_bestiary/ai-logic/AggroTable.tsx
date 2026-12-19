@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Swords } from 'lucide-react';
 import { ACCENT_RED, ACCENT_EMERALD } from '@/lib/chart-colors';
 import { BlueprintPanel, SectionHeader, NeonBar } from '../../unique-tabs/_design';
-import { AGGRO_TABLE, AGGRO_EVENTS } from '../_shared/data';
+import { AGGRO_TABLE, AGGRO_EVENTS } from '@/lib/seed-data/sub_bestiary/data';
 
 export function AggroTable() {
   return (

@@ -1,5 +1,5 @@
-import { SCALING_LINES, RARITY_DIST, ITEM_SETS } from './data';
-import type { ItemData } from './data';
+import { SCALING_LINES, RARITY_DIST, ITEM_SETS } from '@/lib/seed-data/sub_inventory/data';
+import type { ItemData } from '@/lib/seed-data/sub_inventory/data';
 import type { ItemEconomyResult } from '@/lib/economy/item-economy-engine';
 import type { ItemRarity } from '@/types/economy-simulator';
 import { deriveAffixPool, deriveDpsTable, rarityEvidence } from './balance-evidence';

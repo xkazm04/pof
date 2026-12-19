@@ -1,5 +1,5 @@
 import { SURFACE_SPEC } from '@/lib/materials/surface-spec';
-import type { SurfaceType, ParamDef } from './types';
+import type { SurfaceType, ParamDef } from '@/lib/legacy-types/material-configurator/types';
 import { BASE_PARAMS } from './constants';
 
 // ── Helpers ── (per-surface values come from the one surface spec)

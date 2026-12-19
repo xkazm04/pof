@@ -11,7 +11,7 @@ import { BlueprintPanel, SectionHeader, NeonBar } from '@/components/modules/cor
 import {
   ACCENT,
   RARITY_DIST,
-} from '@/components/modules/core-engine/sub_inventory/_shared/data';
+} from '@/lib/seed-data/sub_inventory/data';
 
 /** The design-target level the analyzer reads (matches the Balance Advisor's default). */
 const ANALYZER_LEVEL = 14;
