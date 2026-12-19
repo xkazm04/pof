@@ -1,0 +1,39 @@
+{
+  "format": "pof.recipe/1",
+  "kind": "quest",
+  "title": "A new quest",
+  "room": "story",
+  "summary": "Takes a quest from a premise to a playable package: the outline is reviewed first, then the lines, encounters and package are built and the production plan updated. Use the game's existing tools; when a tool is missing, say so in the item instead of inventing output.",
+  "parts": [
+    {
+      "id": "outline",
+      "title": "Outline",
+      "gate": "review",
+      "produces": [
+        { "id": "premise", "label": "Premise and beats", "type": "text", "brief": "The quest's premise and its beats in order, each beat one line, in the game's own tone." },
+        { "id": "placement", "label": "Where it sits", "type": "text", "brief": "Where the quest sits in the acts: what must come before it, what it unlocks, and which characters it uses." }
+      ]
+    },
+    {
+      "id": "build",
+      "title": "Build",
+      "gate": "auto",
+      "produces": [
+        { "id": "dialogue", "label": "Dialogue lines", "type": "file", "brief": "The quest's dialogue in the game's own dialogue format, written with its existing story tools." },
+        { "id": "encounters", "label": "Encounters and objectives", "type": "file", "brief": "The encounters and objectives in the game's own data format, each tied to a beat." },
+        { "id": "package", "label": "Quest package", "type": "file", "brief": "The quest packaged the way the game loads quests; run the game's own validator when it has one and report the result." },
+        { "id": "production", "label": "Production update", "type": "production", "brief": "The act's beats updated in setProduction so the plan shows the new quest." }
+      ]
+    },
+    {
+      "id": "final",
+      "title": "Final review",
+      "gate": "review",
+      "produces": [
+        { "id": "summary", "label": "Summary", "type": "text", "brief": "Everything made in this thought, what is still missing and why, and how to play the quest." },
+        { "id": "files", "label": "Files", "type": "file", "brief": "Every file this thought added or changed in the game." }
+      ]
+    }
+  ],
+  "apply": { "gates": [] }
+}

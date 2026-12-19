@@ -1,0 +1,40 @@
+{
+  "format": "pof.recipe/1",
+  "kind": "character",
+  "title": "A new character",
+  "room": "characters",
+  "summary": "Takes a character from an idea to a packaged member of the cast: concept first (the owner picks the look), then the files the game needs, then a summary. Use the game's existing tools; when a tool is missing, say so in the item instead of inventing output.",
+  "parts": [
+    {
+      "id": "concept",
+      "title": "Concept",
+      "gate": "review",
+      "produces": [
+        { "id": "lore", "label": "Lore idea", "type": "text", "brief": "Who the character is, what they want, and where they enter the story, in the game's own tone." },
+        { "id": "voice", "label": "Voice", "type": "audio", "brief": "A voice direction and one sample line read with the game's voice tool; with no voice tool, write the direction and say the tool is missing." },
+        { "id": "art-concept", "label": "Art concept", "type": "image", "pick": 3, "brief": "Concept art in the game's art direction, made with the game's image tool; three distinct takes for the owner to pick from." }
+      ]
+    },
+    {
+      "id": "package",
+      "title": "Package",
+      "gate": "auto",
+      "produces": [
+        { "id": "animation-set", "label": "Animation set", "type": "file", "brief": "The animation set the game's rig needs for this character, built with the game's animation tools; name any clip a missing tool blocked." },
+        { "id": "production-entry", "label": "Poof production entry", "type": "production", "brief": "The character in setProduction with its visual, animation and sound facets, each pointing at the files made." },
+        { "id": "character-sheet", "label": "Character sheet", "type": "image", "brief": "The picked look as a set or sheet in the format the game already uses for its cast." },
+        { "id": "lore-impact", "label": "Lore impact", "type": "text", "brief": "What this character changes in the story: which acts, which scenes, which other characters." }
+      ]
+    },
+    {
+      "id": "final",
+      "title": "Final review",
+      "gate": "review",
+      "produces": [
+        { "id": "summary", "label": "Summary", "type": "text", "brief": "Everything made in this thought, what is still missing and why, and what the owner should check." },
+        { "id": "files", "label": "Files", "type": "file", "brief": "Every file this thought added or changed in the game." }
+      ]
+    }
+  ],
+  "apply": { "gates": [] }
+}

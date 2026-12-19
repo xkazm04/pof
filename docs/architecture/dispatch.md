@@ -1,0 +1,173 @@
+# Thoughts: the owner's directions, worked by an agent run
+
+The owner sends a **thought** (a character, quest, gameplay idea, device or other) from the Thought button in the Floor
+Plan's hall header. Poof starts a headless agent run for it in its own game worktree, driven by a **recipe** (data,
+`pof.recipe/1`): ordered parts, each ending in the owner's review (`gate: review`) or running on by itself
+(`gate: auto`), then an apply step that merges the branch into the game after the recipe's gates pass.
+
+The wire names live in one place, `standard/packages/contracts/src/dispatch.ts` (`RecipeSchema`, `ThoughtSchema`, the
+owner-move bodies and the agent-op bodies). The server side is three modules under `src/lib/dispatch/`:
+`thoughtStore.ts` (the data, this page), `runner.ts` (the runs) and `recipes.ts` (where a recipe comes from). The
+runner and the routes call only the store's functions; nothing else writes the thoughts tables.
+
+## Data
+
+Two tables in the status DB (`src/lib/game-status/statusDb.ts`, created by `ensureStatusTables` like every `gs_*`
+table), keyed by `game_id`:
+
+| Table | Row | Notes |
+| --- | --- | --- |
+| `gs_thoughts` | one thought: `id` (`t-<8 hex>`), `kind`, `text`, `title`, `room`, `state`, `part_index`, `reason`, `branch`, `work_run_id`, `created_at`, `updated_at`, `ended_at` | plus the runner's private columns, never in the snapshot: `fitting` (1 when part 0 is the recipe fit), `recipe_json` (the recipe the thought follows; a fit's stays empty until `setRecipe`), `session_id`, `worktree`, `turns` (agent turns spent on the current part) |
+| `gs_thought_parts` | one part: `idx`, `part_id`, `title`, `gate`, `state`, `items_json`, `note`, `updated_at` | `note` is the owner's send-back note |
+
+`gs_work` gained `thought_id` (added by `PRAGMA table_info` check on existing databases): every thought has exactly
+one Daily run entry, created in the same transaction as the thought and moved with it.
+
+Rules the store keeps (`thoughtStore.ts`):
+
+- **Same door rules as every status write** (`writes.ts` `run`): validated first (the contract schemas), one
+  transaction, a history line, `status.changed` after the commit. A refusal is `{ ok: false, error, status }` with
+  400 (malformed), 404 (no such thought), 409 (conflicts with the stored state) or 500, and changes nothing.
+- **Parts come from the recipe.** `createThought` asks `recipes.ts` `gameRecipe(gameId, kind)`. With a game recipe,
+  the parts are its parts (first `running`, the rest `todo`) and `room` is the recipe's. With none the thought is a
+  **fit**: one part 0 `fit` "Fit the recipe" (gate review, one `text` item `recipe`, "Recipe for this game"), and the
+  room is `THOUGHT_KIND_ROOM[kind]`. Approving part 0 of a fit needs the fitted recipe stored (`setRecipe`), saves it
+  in the game folder (`saveGameRecipe`; a refusal there refuses the approval) and appends the recipe's parts as
+  indices 1..n.
+- **Title**: the first eight words of the owner's text (`titleOf`) until the agent gives a better one with
+  `submitPart { title }`.
+- **The Daily run entry mirrors the thought** (`writeWork` from `productionWrites.ts`, inside the same transaction,
+  with its own `work-logged` line skipped): `running`, `review` and `applying` -> `running` (note "Working on: <part>",
+  "Waiting for your review: <part>", "Applying: ..."); `stuck`, `interrupted` -> `paused`; `done` -> `done`; `failed`
+  and `cancelled` -> `failed` ("Cancelled by you"). A `thoughtProgress` note lands on the run's note.
+- **Turns reset** to 0 whenever the thought moves to another part or a part is sent back; each part's budget is its
+  `budgetTurns`, else `RECIPE_DEFAULT_BUDGET` (`partBudget`).
+- **History** uses the four thought kinds, in the owner's words: `thought-sent` ("Thought sent: ..."), `thought-part`
+  ("Part ready for your review: Lore, Art concept (...)", "Part done: ...", "Thought stuck, it needs you: ..."),
+  `thought-reviewed` ("You approved ...", "You sent back ...: <note>", "You picked a variant for ..."),
+  `thought-ended` ("Thought merged: ...", "Thought failed: ...", "Thought cancelled: ...").
+- **An ended thought** (`done`, `failed`, `cancelled`) refuses every further move with a 409.
+
+## Owner moves
+
+Four routes, each HUMAN GATED exactly like `.../status/actions`: a browser fetch carrying the Floor Plan's page token
+in `x-poof-gate` (`statusGateRefusal`), else 403. Bodies are validated with the contract schemas. Each calls the store,
+then the runner; **a runner refusal never fails the route**: the store write stands and the answer carries
+`runner: "<why>"`.
+
+| Route | Body | Store | Then the runner |
+| --- | --- | --- | --- |
+| `POST /api/games/[gameId]/thoughts` | `CreateThoughtBody { kind, text }` | `createThought` (the game must resolve) | `startThought` |
+| `POST .../thoughts/[id]/review` | `ReviewThoughtBody { action, partIndex, note?, itemId?, variantId? }` | `reviewThought` | on `next` `continue` / `apply`: `continueThought(gameId, id, 'apply' \| 'sent-back' \| 'approved')` |
+| `POST .../thoughts/[id]/cancel` | none | `cancelThought` (after the stop) | `stopThought` first (the worktree and branch stay) |
+| `POST .../thoughts/[id]/resume` | none | only a `stuck` or `interrupted` thought, else 409 | `continueThought(gameId, id, 'resume')` |
+
+Review rules (`reviewThought`): the part must be the thought's current part and in `review`, else 409.
+- `approve`: every pick item (one with `variants` or an `explorationId`) must have a `picked` variant first (409). The part becomes
+  `approved`; the next part `running` (`next: 'continue'`), or after the last part the thought becomes `applying`
+  (`next: 'apply'`).
+- `send-back`: a note is required (400). The part becomes `sent-back` with the note, the thought `running`
+  (`next: 'continue'`); the agent reruns that part.
+- `pick`: `itemId` + `variantId` (400 without them); the item must exist and carry `variants` (the variant must be one of them, else 400) or an `explorationId`. The variant is
+  stored as the item's `picked` (`next: 'wait'`).
+
+Answers: `{ thought, next?, runner? }`. The page client is
+`src/components/layout-lab/game/floorplan/thoughts/useThoughtMoves.ts`.
+
+## Agent ops
+
+The agent writes through the status write door (`POST /api/games/[gameId]/status/write`, `requireOperator`), as
+three more ops of `STATUS_WRITE_OPS`; pof-mcp's `poof_status_write` mirrors the list (guarded by its test) and passes
+them through, and `poof_status_guide` carries a `## Thoughts` section on how a thought run works.
+
+| Op | Body | Effect |
+| --- | --- | --- |
+| `submitPart` | `{ thoughtId, partIndex, items, title?, by? }` | The current part, in `running` or `sent-back` (else 409). Items must be exactly the recipe part's `produces` ids, with their types (400 names the expected ids). A fit's part 0 needs `setRecipe` first (409). Gate `review` -> part and thought `review` (`next: 'wait'`); gate `auto` -> part `approved`, next part `running` (`next: 'continue'`). |
+| `thoughtProgress` | `{ thoughtId, note, by? }` | A heartbeat: the note goes on the Daily run entry. No state change, no history line. |
+| `setRecipe` | `{ thoughtId, recipe, by? }` | Only on a fit thought, while part 0 is being worked; the recipe's kind must be the thought's. Stored on the thought until part 0 is approved. |
+
+`logWork` also takes an optional `thoughtId` (a run linked to a thought keeps it when an update leaves it out).
+
+The runner's own door is `patchThought(gameId, id, { state?, reason?, branch?, sessionId?, worktree?, turns?, partState? })`
+(history line on a state change, written by `Poof`), `getRunState` (recipe, session, worktree, turns),
+`listLiveThoughts(gameId?)` and `liveThoughtGames()` (the game id of every live thought, for the restart scan; a
+`Thought` carries no game id).
+
+## Files
+
+`GET /api/games/[gameId]/thoughts/[id]/file?path=` serves a thought's pictures and audio (`.png .jpg .jpeg .webp .gif .mp3 .wav .ogg .m4a`, at most 16 MB) from its worktree until the merge, then from the game folder; the same path guards as `files/image` (relative, no `..`, inside the root after links are followed). The hall's package review reads item and variant pictures and the audio player through it.
+
+## Snapshot
+
+`buildSnapshot` (`src/lib/game-status/snapshot.ts`) adds `thoughts: readThoughts(gameId, now)`: the live thoughts and
+those changed within `THOUGHT_WINDOW_MS` (a week), newest first (`updated_at`), at most `THOUGHT_MAX`; the key is
+omitted when there are none. A stored row that no longer parses against `ThoughtSchema` is skipped. Work runs carry
+their `thoughtId`. pof-mcp's `poof_status_get` summary lists the live thoughts only (id, kind, title, state, the
+current part, the reason), never their items.
+
+## Runner
+
+`src/lib/dispatch/runner.ts` runs thoughts; `thoughtWorktree.ts`, `thoughtBrief.ts` and `apply.ts` are its parts.
+
+- **One door.** `startThought` / `continueThought(why)` are the only entry points. The door registers the run
+  synchronously (before any await), so a second call for the same thought refuses ("a turn is already running").
+  `liveThoughtTurns(gameId?)` counts live runs (an apply counts as one). No cap: each part's `budgetTurns`
+  (default `RECIPE_DEFAULT_BUDGET` = 40) is the bound.
+- **Worktree.** `<game root>-wt/thought-<id>` on branch `thought/<id>`, cut from the game's main branch (Studio
+  `base`, else `main`, else `master`, else the main checkout's branch). Any game: `gameRootFor` covers built-in and
+  `pof.game.json` games. A kept branch with no worktree gets one again; an existing worktree is reused.
+- **A turn.** Prepare the worktree, snapshot the fence (`thoughtFence.ts`: the game's main checkout's uncommitted changes and the worktree's branch only; not the Poof repo, which parallel sessions edit, and not the game's HEAD, which other thoughts' merges move), build the brief, spawn with cli-service
+  `startExecution`: cwd = worktree, `--resume <sessionId>` after the first turn, the Studio MCP config (pof-mcp only,
+  `--strict-mcp-config`), logs in `~/.pof/dispatch/logs` (beside the DB, never in the worktree), model from
+  `resolveDispatchModelChoice({ taskType: 'thought-part' })` (task class `agent-session`, opus/medium; Studio's
+  `studio-turn` maps there too). The session id is saved on `init`; `turns + 1` before each spawn.
+- **After a turn.** Fence breach -> `stuck` with the paths named + problem `thought-fence` (dimension `ship.agents`).
+  A turn that errors or ends without a result -> `stuck`. Else read the thought: part in `review` -> wait; the part
+  index moved (an auto part approved inside the turn) -> next part at once, fresh budget; part still
+  `running`/`sent-back` -> another turn with a nudge until the budget, then `stuck` "turn budget reached".
+- **Brief.** First turn: who the agent is, the owner's words, the recipe, the current part with its `produces`
+  (pick n -> n variants as a Decision Studio exploration, explorationId on the item), `thoughtProgress` /
+  `submitPart` through `poof_status_write`, subagents for independent items, work and commit only in the worktree.
+  No recipe yet: the fit brief (Poof's default recipe as JSON, `setRecipe`, then `submitPart` part 0 with item
+  `recipe`). Later turns: the next part, the owner's send-back note, Resume, or the budget nudge.
+- **Resume** (`stuck`/`interrupted`): turns reset, part `running`; a thought whose last part is approved re-applies.
+- **Apply** (`continueThought(id, 'apply')`, thought `applying`): each `recipe.apply.gates` command runs in the
+  worktree through the shell (15 min each); a non-zero exit -> `failed` (first failing command + output tail,
+  <= 400 chars) + problem `thought-apply`. Green: uncommitted worktree changes are committed on the branch, then the
+  branch merges into the main branch FROM the main checkout (fast-forward when possible, else a merge commit; a
+  conflict is aborted) only when that checkout is on the main branch with no tracked change, else `failed` "the
+  game's main checkout is not clean; branch thought/<id> is ready to merge". Merged -> `done`, the worktree is
+  removed (top-level junctions unlinked first, never `--force`), the branch is kept.
+- **Stop** (`stopThought`): aborts the live execution and waits for the run to end; the worktree stays; the route
+  cancels in the store. An apply cannot be stopped half-way.
+- **Restart.** `instrumentation.ts` calls `markInterruptedThoughts()` once per process: every `running`/`applying`
+  thought with no live run (all games, built-in + registered) -> `interrupted` "Poof restarted while this thought ran".
+- Honest limits: the fence detects after the turn, it does not prevent; another process changing the game's main
+  checkout or the Poof tree during a turn reads as a breach too.
+
+## Recipes
+
+A thought follows a **recipe**: data (`pof.recipe/1`, `RecipeSchema` in `standard/packages/contracts/src/dispatch.ts`),
+never code. Ordered parts, each listing the items it produces (`text`, `image`, `audio`, `file`, `production`, each
+with a one-line `brief`); a part's `gate` is `review` (the run stops for the owner) or `auto` (the next part starts);
+the schema refuses a recipe whose last part is not `review`. `pick: n` on an item shows n variants through Decision
+Studio. `budgetTurns` bounds a part (default `RECIPE_DEFAULT_BUDGET` = 40). `apply.gates` are shell commands run in the
+thought's worktree before the merge.
+
+- **Defaults** ship in `standard/knowhow/recipes/<kind>.json` for `character`, `quest`, `gameplay`, `device`
+  (`other` has none: the agent plans it as part 0). They carry `apply.gates: []`; rules in that folder's README.
+- **Game recipes** live in `<game root>/poof/recipes/<kind>.json` and win. The game root is `gameRootFor(id)`
+  (`POF_GAME_ROOT_<ID>`, a built-in game's engine root, or a registered game's folder).
+- `src/lib/dispatch/recipes.ts` (server-only): `defaultRecipe(kind)`, `gameRecipe(gameId, kind)`,
+  `recipeFor(gameId, kind)` -> `{ source: 'game' | 'default' | 'none' }`, `saveGameRecipe(gameId, recipe)` (validates,
+  `mkdir -p`, pretty JSON, returns the path; an unbound game or a bad recipe is an error naming why),
+  `validateRecipe(input)`. Reads never throw: a missing, unparseable, invalid or wrong-kind file reads as `null`
+  (logged), so a broken game recipe falls back to the default and is fitted again.
+- **First thought of a kind in a game**: part 0 "Fit the recipe": the agent adapts the default to the game's
+  tools and formats and fills `apply.gates` with the game's own checks, submitting it with `setRecipe`. Approved, Poof
+  calls `saveGameRecipe`; later thoughts of that kind skip the fit.
+- Default shapes: character `concept` (review: lore, voice, art concept pick 3) -> `package` (auto: animation set,
+  production entry, character sheet, lore impact) -> `final` (review); quest `outline` -> `build` -> `final`;
+  gameplay `pitch` -> `spike` -> `final`; device `plan` -> `support` (measured performance via `recordMetric` with
+  `device`) -> `final`.
+- Tests: `src/__tests__/lib/dispatch/recipes.test.ts`, `standard/packages/knowhow/test/recipes.test.ts`.

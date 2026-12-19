@@ -1,0 +1,37 @@
+{
+  "format": "pof.recipe/1",
+  "kind": "device",
+  "title": "Support a device",
+  "room": "tech",
+  "summary": "Plans what supporting a device means, gets the owner's go, then makes the input and display changes and measures performance on the device. Use the game's existing tools; when a tool is missing, say so in the item instead of inventing output.",
+  "parts": [
+    {
+      "id": "plan",
+      "title": "Plan",
+      "gate": "review",
+      "produces": [
+        { "id": "support", "label": "What support means", "type": "text", "brief": "What support means on this device: input, resolution and aspect, and the performance budget to hold." },
+        { "id": "risks", "label": "Risks and costs", "type": "text", "brief": "What it costs and what could block it: missing hardware, engine limits, store rules, and what must be measured." }
+      ]
+    },
+    {
+      "id": "support",
+      "title": "Support",
+      "gate": "auto",
+      "produces": [
+        { "id": "changes", "label": "Input and display changes", "type": "file", "brief": "The input and display changes the device needs, made in the game's own code and settings." },
+        { "id": "performance", "label": "Measured performance", "type": "text", "brief": "Performance measured on the device and recorded with recordMetric and its device; with no device or tool to measure, say so." }
+      ]
+    },
+    {
+      "id": "final",
+      "title": "Final review",
+      "gate": "review",
+      "produces": [
+        { "id": "summary", "label": "Summary", "type": "text", "brief": "What now works on the device, the measured numbers against the budget, and what is still missing and why." },
+        { "id": "files", "label": "Files", "type": "file", "brief": "Every file this thought added or changed in the game." }
+      ]
+    }
+  ],
+  "apply": { "gates": [] }
+}

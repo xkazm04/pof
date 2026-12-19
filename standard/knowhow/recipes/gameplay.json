@@ -1,0 +1,38 @@
+{
+  "format": "pof.recipe/1",
+  "kind": "gameplay",
+  "title": "A gameplay idea",
+  "room": "vision",
+  "summary": "Works a gameplay idea out on paper, gets the owner's go, then builds a small playable spike in the thought's worktree. Use the game's existing tools; when a tool is missing, say so in the item instead of inventing output.",
+  "parts": [
+    {
+      "id": "pitch",
+      "title": "Pitch",
+      "gate": "review",
+      "produces": [
+        { "id": "idea", "label": "The idea worked out", "type": "text", "brief": "The idea as the player would meet it: what they do, what it feels like, and how it fits the game's core loop." },
+        { "id": "decisions", "label": "Decisions it touches", "type": "text", "brief": "The project decisions this idea changes or depends on, each named by its decision id, and how." },
+        { "id": "risks", "label": "Risks", "type": "text", "brief": "What could go wrong: scope, feel, balance, and what the spike must prove first." }
+      ]
+    },
+    {
+      "id": "spike",
+      "title": "Spike",
+      "gate": "auto",
+      "produces": [
+        { "id": "spike", "label": "Playable spike", "type": "file", "brief": "The smallest playable version of the idea in the worktree, built in the game's own engine and conventions." },
+        { "id": "how-to-try", "label": "How to try it", "type": "text", "brief": "How to run the spike and what to try, step by step, and what is faked or left out." }
+      ]
+    },
+    {
+      "id": "final",
+      "title": "Final review",
+      "gate": "review",
+      "produces": [
+        { "id": "summary", "label": "Summary", "type": "text", "brief": "What the spike proved and did not, what is still missing and why, and the recommended next step." },
+        { "id": "files", "label": "Files", "type": "file", "brief": "Every file this thought added or changed in the game." }
+      ]
+    }
+  ],
+  "apply": { "gates": [] }
+}
