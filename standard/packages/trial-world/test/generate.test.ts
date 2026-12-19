@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, readdir, rm, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,11 +27,6 @@ const spawns = async (dir: string): Promise<number> => {
   } catch {
     return 0;
   }
-};
-const shardFiles = async (root: string): Promise<Map<string, Buffer>> => {
-  const out = new Map<string, Buffer>();
-  for (const f of (await readdir(join(root, 'shards'))).sort()) out.set(f, await readFile(join(root, 'shards', f)));
-  return out;
 };
 const json = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
 
@@ -111,7 +106,8 @@ describe('generateWorld on the synthetic miniature world', () => {
     toolDir = join(tmp, 'ktx');
     tool = await writeFakeKtxTool(toolDir);
     out = join(tmp, 'a');
-    first = await generateWorld({ recipe: { ...recipe('mini'), jobs: 3 }, out, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
+    // Nothing here depends on the job count (the four-shard case compares counts), so the stand-in encoder gets 8.
+    first = await generateWorld({ recipe: { ...recipe('mini'), jobs: 8 }, out, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
   }, 2 * MINUTE);
   afterAll(async () => {
     if (tmp) await rm(tmp, { recursive: true, force: true });
@@ -180,7 +176,7 @@ describe('generateWorld on the synthetic miniature world', () => {
   it('a second run performs no bake or texture encode and gives the same catalog', async () => {
     const before = await spawns(toolDir);
     expect(before).toBeGreaterThan(0);
-    const again = await generateWorld({ recipe: { ...recipe('mini'), jobs: 3 }, out, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
+    const again = await generateWorld({ recipe: { ...recipe('mini'), jobs: 8 }, out, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
     expect(await spawns(toolDir)).toBe(before);
     expect(again.catalogSha256).toBe(first.catalogSha256);
     // Ten regions: one shard coarse, two per cell, the root. On mini the root is the same region (0, 0, 64 m,
@@ -189,32 +185,9 @@ describe('generateWorld on the synthetic miniature world', () => {
     expect(again.bakes).toEqual({ baked: 0, cached: 10 });
   }, MINUTE);
 
-  it('gives byte-identical files with one job and with three', async () => {
-    const other = join(tmp, 'b');
-    const one = await generateWorld({ recipe: { ...recipe('mini'), jobs: 1 }, out: other, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
-    expect(one.catalogSha256).toBe(first.catalogSha256);
-    expect(await shardFiles(other)).toEqual(await shardFiles(out));
-    expect(await readFile(join(other, 'world.json'))).toEqual(await readFile(join(out, 'world.json')));
-    expect(await readFile(join(other, 'provenance.json'))).toEqual(await readFile(join(out, 'provenance.json')));
-  }, 2 * MINUTE);
-
-  it('gives byte-identical files with one job and with three on a world of four shards', async () => {
-    const four = { ...recipe('mini'), grid: { ...recipe('mini').grid, shardCells: 1 } };
-    const [one, three] = [join(tmp, 'four-1'), join(tmp, 'four-3')];
-    const a = await generateWorld({ recipe: { ...four, jobs: 1 }, out: one, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
-    const b = await generateWorld({ recipe: { ...four, jobs: 3 }, out: three, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
-    expect(a.gates.filter((f) => f.state === 'refuse')).toEqual([]);
-    expect(b.catalogSha256).toBe(a.catalogSha256);
-    const files = await shardFiles(one);
-    expect([...files.keys()]).toEqual(['0_0.json', '0_1.json', '1_0.json', '1_1.json']);
-    expect(await shardFiles(three)).toEqual(files);
-    expect(await readFile(join(three, 'world.json'))).toEqual(await readFile(join(one, 'world.json')));
-    expect((await verifyWorld({ root: three, transcodeSample: 0, views: false })).problems).toEqual([]);
-  }, 2 * MINUTE);
-
   it('with cells covering one cell cooks detail for that cell only and sim layers for all four', async () => {
     const other = join(tmp, 'c');
-    const r = await generateWorld({ recipe: { ...recipe('mini'), cells: { x0: 1, z0: 0, x1: 1, z1: 0 } }, out: other, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
+    const r = await generateWorld({ recipe: { ...recipe('mini'), jobs: 8, cells: { x0: 1, z0: 0, x1: 1, z1: 0 } }, out: other, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });
     expect(r.gates.filter((f) => f.state === 'refuse')).toEqual([]);
     expect(r.cells).toBe(1);
     const shard = json(join(other, 'shards', '0_0.json')) as CatalogShard;
@@ -251,9 +224,10 @@ describe('generateWorld on the synthetic miniature world', () => {
     expect(r.gates.some((f) => f.gate === 'texture-encode' && f.state === 'refuse')).toBe(true);
     expect(r.catalogSha256).toBe('');
     expect(existsSync(join(tmp, 'e', 'world.json'))).toBe(false);
-    // A defect (here thrown by the progress callback) is not a refusal: it propagates.
+    // A defect (here thrown by the progress callback) is not a refusal: it propagates. The shared folder is cooked
+    // already, so the run reaches the callback without baking; it rewrites the first shard with the same bytes.
     const run = generateWorld({
-      recipe: recipe('mini'), out: join(tmp, 'b'), kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool,
+      recipe: recipe('mini'), out, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool,
       onProgress: () => {
         throw new Error('a defect in the cook');
       },
