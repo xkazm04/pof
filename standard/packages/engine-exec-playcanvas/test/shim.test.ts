@@ -4,7 +4,7 @@
  * declarations of the pinned `playcanvas@2.25.0`:
  *  - an underscore-prefixed member, by dot (`x._foo`) or by bracket with a string literal (`x['_foo']`);
  *  - `.impl`, `.wgpu`, `.passEncoder`, `setReleaseSourceAfterUpload`, `initFromGpuDevice`;
- *  - an export, or a member called or assigned by name, that `playcanvas.d.ts` tags `@ignore` or `@private` (or
+ *  - an export, or a member read, called or assigned by name, that `playcanvas.d.ts` tags `@ignore` or `@private` (or
  *    declares `private`). The member check is by name, not by type: a name tagged on one class and public on the
  *    class this package actually calls it on is listed in `EXEMPT` with that receiver, checked by hand.
  */
@@ -28,6 +28,7 @@ const UNDERSCORE_BRACKET = /\[\s*'_'/;
  * declaration is public (each checked in playcanvas.d.ts 2.25.0), or on a receiver that is not PlayCanvas at all.
  */
 const EXEMPT: Record<string, string> = {
+  buffer: 'ArrayBufferView#buffer (the typed arrays of instance storage and readback); no PlayCanvas receiver',
   add: 'Set#add on this executor\'s own sets; no PlayCanvas receiver',
   addComponent: 'Entity#addComponent, public',
   apply: 'RenderWorld#apply from @pof-std/engine-render3d; no PlayCanvas receiver',
@@ -36,17 +37,23 @@ const EXEMPT: Record<string, string> = {
   destroyed: 'BatchGate#destroyed from src/lives.ts; no PlayCanvas receiver',
   destroy: 'destroy() on MeshInstance, VertexBuffer, IndexBuffer, Material, Texture, RenderTarget, AppBase, GraphicsDevice: all public',
   end: 'Lives#end from src/lives.ts; no PlayCanvas receiver',
+  frame: 'FrameRequest#frame from @pof-std/engine-render3d; no PlayCanvas receiver',
   get: 'Map#get on this executor\'s own maps; no PlayCanvas receiver',
   getExtension: 'WebGL2RenderingContext#getExtension, the browser API on the context this executor creates',
+  id: 'Layer#id (public), and the ids of boundary commands and of this executor\'s draw groups (its id-pass MeshInstance)',
   init: 'AppBase#init, public',
   isContextLost: 'WebGL2RenderingContext#isContextLost, the browser API on the context this executor creates',
   map: 'Array#map on boundary command arrays; no PlayCanvas receiver',
   on: 'GraphicsDevice (EventHandler#on), public',
   removeMeshInstances: 'Layer#removeMeshInstances, public',
   renderTarget: 'CameraComponent#renderTarget setter, public',
+  scene: 'AppBase#scene, public',
+  scope: 'GraphicsDevice#scope (readonly, public)',
   resolve: 'ScopeSpace#resolve (device.scope), public',
   srgb: 'FLAG.srgb from src/shaders.ts (a role bit); no PlayCanvas receiver',
+  textures: 'MaterialCommand#textures (engine-render3d) and this executor\'s own material record; no PlayCanvas receiver',
   update: 'Mesh#update and Material#update, public',
+  viewport: 'FrameRequest#viewport from @pof-std/engine-render3d; no PlayCanvas receiver',
   view: 'RenderWorld#view from @pof-std/engine-render3d; no PlayCanvas receiver',
 };
 
@@ -122,7 +129,8 @@ function offences(src: string, internals = INTERNALS): string[] {
   codeOnly(src).split('\n').forEach((line, i) => {
     if (UNDERSCORE_ACCESS.test(line)) out.push(`${i + 1}: ${line.trim()}`);
     for (const f of FORBIDDEN) if (line.includes(f)) out.push(`${i + 1}: ${line.trim()} (${f})`);
-    for (const m of line.matchAll(/\.\s*([A-Za-z$][\w$]*)\s*(\(|=(?!=))/g)) {
+    // Every member access by name, read, call or assignment alike (`device.gl` is as internal as `app.render()`).
+    for (const m of line.matchAll(/(?<!\.)\.\s*([A-Za-z$][\w$]*)/g)) {
       if (internals.members.has(m[1]) && !Object.hasOwn(EXEMPT, m[1])) {
         out.push(`${i + 1}: ${line.trim()} (.${m[1]} is tagged @ignore/@private in playcanvas.d.ts)`);
       }
@@ -154,7 +162,12 @@ describe('engine-exec-playcanvas shim boundary', () => {
     for (const f of FORBIDDEN) expect(offences(`x${f.startsWith('.') ? f : `.${f}`}(y);`).length).toBeGreaterThan(0);
     expect(offences("import { AppBase, pixelFormatInfo } from 'playcanvas';")).toHaveLength(1);
     expect(offences("import type { ForwardRenderer } from 'playcanvas';")).toHaveLength(1);
-    expect(offences('g.app.render();')).toHaveLength(1);
+    expect(offences('g.app.render();')).toHaveLength(2); // .app (tagged on another class) and .render (AppBase#render)
+    // Reads count as much as calls and assignments.
+    expect(offences('const gl = device.gl;')).toHaveLength(1);
+    expect(offences('const f = texture.releaseSources;')).toHaveLength(1);
+    expect(offences('const n = device?.gl.drawingBufferWidth;')).toHaveLength(1);
+    expect(offences('const xs = [...rest]; const h = 0.5;')).toEqual([]);
     expect(offences('mesh.update(); layer.removeMeshInstances([mi]);')).toEqual([]);
     expect(offences("const s = 'a._b .impl x[\"_y\"]'; // x._y app.render()")).toEqual([]);
   });

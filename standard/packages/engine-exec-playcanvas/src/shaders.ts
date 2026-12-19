@@ -15,10 +15,12 @@
  * the entity id as a u32 (ATTR15).
  *
  * Vertex stage (plan decision D6): `world = model * local` first, then `clip = projection * (view * world)`, in 32-bit
- * float. GLSL marks the position `invariant gl_Position`. WGSL cannot: PlayCanvas 2.25 writes the VertexOutput struct
- * itself (`@builtin(position) position : vec4f`, WebgpuShaderProcessorWGSL.processVaryings) and offers no way to add
- * `@invariant` to it. Every draw of a layout runs the same program, so two terrain meshes that share an edge still run
- * the same code on the same inputs. The frame's projection maps depth to 0 (near) .. 1 (far); WebGPU clips z to 0..w
+ * float. GLSL marks the position `invariant gl_Position`. In WGSL, PlayCanvas 2.25 generates a VertexOutput struct whose
+ * position is not `@invariant` (WebgpuShaderProcessorWGSL.processVaryings), but it passes the rest of the source through
+ * unchanged, entry signature included. So each vertex shader keeps its `varying` lines (they give the fragment its
+ * FragmentInput, at locations 0, 1, ... in declaration order) and returns its own `PoofVertexOut` with the same
+ * locations and `@invariant @builtin(position)`; the generated VertexOutput goes unused. `test/shaders.test.ts` checks the
+ * locations match the varying order. The frame's projection maps depth to 0 (near) .. 1 (far); WebGPU clips z to 0..w
  * and takes it as is, WebGL clips z to -w..w and maps it to (z/w + 1) / 2, so GLSL rewrites z as 2z - w.
  *
  * Colour: `shade()` of engine-render3d, written to an 8-bit target as encoded sRGB values:
@@ -202,8 +204,13 @@ ${layout === 'pms1' ? 'attribute aTint: vec4f;' : ''}
 uniform poof_uv: vec4f;
 varying vUv: vec2f;
 varying vTint: vec4f;
-@vertex fn vertexMain(input: VertexInput) -> VertexOutput {
-  var output: VertexOutput;${WGSL_CLIP(layout)}
+struct PoofVertexOut {
+  @location(0) vUv: vec2f,
+  @location(1) vTint: vec4f,
+  @invariant @builtin(position) position: vec4f,
+};
+@vertex fn vertexMain(input: VertexInput) -> PoofVertexOut {
+  var output: PoofVertexOut;${WGSL_CLIP(layout)}
   output.vUv = (${uv}) * uniform.poof_uv.xy + uniform.poof_uv.zw;
   output.vTint = ${tint};
   return output;
@@ -268,8 +275,12 @@ function wgslIdVertex(layout: MeshLayout): string {
   return `${WGSL_HEAD}${layout === 'pms1' ? WGSL_PMS1 : WGSL_TERRAIN}
 attribute aEntity: u32;
 varying @interpolate(flat) vEntity: u32;
-@vertex fn vertexMain(input: VertexInput) -> VertexOutput {
-  var output: VertexOutput;${WGSL_CLIP(layout)}
+struct PoofVertexOut {
+  @location(0) @interpolate(flat) vEntity: u32,
+  @invariant @builtin(position) position: vec4f,
+};
+@vertex fn vertexMain(input: VertexInput) -> PoofVertexOut {
+  var output: PoofVertexOut;${WGSL_CLIP(layout)}
   output.vEntity = input.aEntity;
   return output;
 }

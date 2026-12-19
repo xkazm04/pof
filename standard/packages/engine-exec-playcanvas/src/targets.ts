@@ -49,7 +49,10 @@ export const PC_TEXTURE_FORMATS: Readonly<Record<TextureTarget, PcTextureFormat>
 };
 
 /** The PlayCanvas pixel format of a target, in its sRGB form when `srgb`. */
-export const pcTextureFormat = (target: TextureTarget, srgb: boolean): number => (srgb ? PC_TEXTURE_FORMATS[target].srgb : PC_TEXTURE_FORMATS[target].linear);
+export function pcTextureFormat(target: TextureTarget, srgb: boolean): number {
+  const { linear, srgb: srgbFormat } = PC_TEXTURE_FORMATS[target];
+  return srgb ? srgbFormat : linear;
+}
 
 /** The targets a WebGL2 context takes, in TEXTURE_TARGETS order; `extension(name)` is `gl.getExtension(name) !== null`. */
 export function webglTextureTargets(extension: (name: string) => boolean): TextureTarget[] {
@@ -72,7 +75,7 @@ export interface Targets {
   height: number;
   color: Texture;
   ids: Texture;
-  depth: Texture;
+  sharedDepth: Texture;
   colorTarget: RenderTarget;
   idTarget: RenderTarget;
 }
@@ -93,7 +96,7 @@ export function createTargets(device: GraphicsDevice, width: number, height: num
   const common = { depthBuffer: depth, samples: 1, origin: RENDERTARGET_ORIGIN_NATIVE };
   const colorTarget = new RenderTarget({ name: 'poof-capture-color', colorBuffer: color, ...common });
   const idTarget = new RenderTarget({ name: 'poof-capture-ids', colorBuffer: ids, ...common });
-  return { width, height, color, ids, depth, colorTarget, idTarget };
+  return { width, height, color, ids, sharedDepth: depth, colorTarget, idTarget };
 }
 
 export function destroyTargets(t: Targets): void {
@@ -101,7 +104,7 @@ export function destroyTargets(t: Targets): void {
   t.idTarget.destroy();
   t.color.destroy();
   t.ids.destroy();
-  t.depth.destroy();
+  t.sharedDepth.destroy();
 }
 
 /** Reads both targets back. Both reads are issued before either is awaited. */

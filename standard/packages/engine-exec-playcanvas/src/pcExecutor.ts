@@ -28,11 +28,19 @@
  * Textures. A Texture with `numLevels` equal to the levels given and those levels, in the PlayCanvas pixel format of
  * the target (`targets.ts`), the sRGB format when `srgb`: PlayCanvas generates no mip (it does only when a level is
  * missing) and uploads the levels at construction. Trilinear, anisotropy 1. On WebGL2 PlayCanvas never sets
- * TEXTURE_MAX_LEVEL, so `pcShim.limitWebglMipLevels` does. PlayCanvas keeps the sampler state on the texture, not on the
- * material: each pass sets a texture's address mode to the wrap of the material that draws it. A texture drawn in one
- * pass by a `repeat` material and a `clamp` material at once cannot have both through PlayCanvas's public API; neither
- * the mini world nor the 1 km world does that (no texture of either is named by materials of both wraps), and this
- * executor then draws every row of that texture with the wrap of the last group that set it.
+ * TEXTURE_MAX_LEVEL, so `pcShim.limitWebglMipLevels` does.
+ *
+ * Wrap variants (ruling R29; feature `wrap-per-texture`). PlayCanvas keeps the sampler state on the texture
+ * (`Texture#addressU/V`), not on a material or mesh instance. A texture that held materials name under one wrap gets
+ * that address mode. When held materials name one texture under both wraps, the executor keeps a second Texture of
+ * the same levels for the second wrap (a wrap variant), made in the batch that first creates the conflict and
+ * destroyed by the batch after which no held material needs it, and binds each material to the copy with its wrap.
+ * The variant's bytes are counted in `textureGpu` (and in `textureCpu` while PlayCanvas keeps its sources) and shown
+ * on their own as `textureVariantGpu`. The runtime's ledger knows nothing of variants, so its reconcile is unequal
+ * exactly while one exists: that is the signal, not hidden. A variant needs the level bytes: for a texture of the same
+ * batch they are the arriving bytes; for a held one, the sources PlayCanvas kept. With `releaseSources` those are gone,
+ * so a conflict that first arises in a later batch than the texture's own answers `failed` naming the texture. Neither
+ * the mini world nor the 1 km world names a texture under both wraps.
  *
  * What PlayCanvas keeps on the CPU, measured each `stats()`, never assumed: a VertexBuffer or IndexBuffer keeps the
  * array it was given as `storage` (meshCpu), a Texture keeps the levels it was given (textureCpu, from `getSource`).
@@ -80,11 +88,19 @@ export interface PlayCanvasExecutorOptions {
 /** The feature string of the `releaseSources` configuration; the harness derives its retention from it. */
 export const RELEASE_SOURCES_FEATURE = 'release-sources';
 
+/** Always reported: it describes the library (sampler state per texture), whether or not a variant exists. */
+export const WRAP_PER_TEXTURE_FEATURE = 'wrap-per-texture';
+
+/** Whether the options ask for released sources (destructured: `Texture#releaseSources` is @ignore, so this package reads no member of that name). */
+const released = ({ releaseSources = false }: PlayCanvasExecutorOptions): boolean => releaseSources;
+
 /** The features an executor of these options reports. */
 export function featuresOf(o: PlayCanvasExecutorOptions = {}): string[] {
   return [
     'opaque-triangles', 'unlit-textured', 'instanced', 'back-face-cull', 'no-transparency', `playcanvas@${version}`,
-    ...(o.releaseSources === true ? [RELEASE_SOURCES_FEATURE] : []),
+    // PlayCanvas keeps sampler state per texture: a texture named under both wraps costs a second GPU copy (R29).
+    WRAP_PER_TEXTURE_FEATURE,
+    ...(released(o) ? [RELEASE_SOURCES_FEATURE] : []),
   ];
 }
 
@@ -97,28 +113,37 @@ const DEVICE_TIMEOUT_MS = 20_000;
 const LAYOUTS: readonly MeshLayout[] = ['pms1', 'terrain'];
 
 const DRAW_COUNTER_UNAVAILABLE = 'PlayCanvas draw-call counter is unavailable; this executor is pinned to playcanvas 2.25.0';
+const NO_RELEASE = 'release-sources: PlayCanvas offered no way to release a texture\'s sources (see SHIM_CALLS releaseTextureSources)';
+const RELEASED_VARIANT = 'release-sources: cannot make a wrap variant of a texture whose source was released';
 const NO_MIP_LIMIT = 'PlayCanvas exposed no WebGL texture to limit to its levels (see SHIM_CALLS limitWebglMipLevels)';
 
 const CLEAR_COLOUR = new Color(0, 0, 0, 1);
 const CLEAR_IDS = new Color(0, DEPTH_ONE_BITS, 0, 0);
 
 /** One (LOD, part) of a mesh: a PlayCanvas Mesh over the mesh's vertex buffer and the LOD's index buffer. */
-interface Drawable { mesh: Mesh; count: number }
+interface Drawable { pcMesh: Mesh; indexCount: number }
 interface PcLod { ib: IndexBuffer; parts: Drawable[] }
 interface PcMesh { layout: MeshLayout; vb: VertexBuffer; lods: PcLod[]; decode: MeshDecode; bytes: number }
-interface PcTexture { texture: Texture; srgb: boolean; bytes: number; levels: number }
+interface PcTexture {
+  pcTexture: Texture; srgb: boolean; bytes: number; levels: number;
+  /** The same levels for the other wrap, while held materials name this texture under both (R29). */
+  variant?: { pcTexture: Texture; wrap: number };
+  /** The arriving levels, kept only while the texture's own batch is staged, so a variant can be made from them. */
+  pending?: Uint8Array[];
+  command: Pick<TextureCommand, 'target' | 'srgb' | 'width' | 'height'>;
+}
 interface PcMaterial { factor: Float32Array; uv: Float32Array; textures: readonly number[]; wrap: number; tint: boolean }
 interface Group { vb: VertexBuffer; capacity: number; colour: MeshInstance; id: MeshInstance }
 interface Pass { drawCalls: number; triangles: number; instances: number; skipped: number; ignored: number }
 
 interface Gpu {
   api: 'webgl2' | 'webgpu';
-  device: GraphicsDevice;
+  pcDevice: GraphicsDevice;
   canvas: HTMLCanvasElement;
   /** The WebGL2 context this executor made and handed PlayCanvas (WebGL2 only): its error flag is checked. */
-  gl?: WebGL2RenderingContext;
-  app: AppBase;
-  camera: CameraComponent;
+  glContext?: WebGL2RenderingContext;
+  application: AppBase;
+  cameraComponent: CameraComponent;
   colourLayer: Layer;
   idLayer: Layer;
   /** The node every draw group's MeshInstances hang from: identity, never moved (the model matrix is per instance). */
@@ -129,7 +154,7 @@ interface Gpu {
   instanceFormat: VertexFormat;
   /** 1 x 1 white RGBA8: bound for a texture role the material leaves empty. */
   blank: Texture;
-  scope: { view: ScopeId; projection: ScopeId; role: ScopeId };
+  uniforms: { view: ScopeId; projection: ScopeId; role: ScopeId };
   textureTargets: TextureTarget[];
   maxTextureSize: number;
   /** Set once the device is lost and never cleared, even when PlayCanvas restores the device. */
@@ -187,7 +212,7 @@ function shaderMaterial(layout: MeshLayout, ids: boolean): ShaderMaterial {
 }
 
 export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Executor {
-  const releaseSources = o.releaseSources === true;
+  const releaseSources = released(o);
   let world: RenderWorld | undefined;
   let ledger: ResourceLedger = createResourceLedger();
   const meshes = new Map<number, PcMesh>();
@@ -222,7 +247,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       for (const d of lod.parts) {
         for (const group of groups.get(d)?.values() ?? []) destroyGroup(g, group);
         groups.delete(d);
-        d.mesh.decRefCount(); // dropped, never destroyed: Mesh#destroy would destroy the shared buffers
+        d.pcMesh.decRefCount(); // dropped, never destroyed: Mesh#destroy would destroy the shared buffers
       }
       lod.ib.destroy();
     }
@@ -240,7 +265,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
   }
 
   function makeInstanceBuffer(g: Gpu, capacity: number): VertexBuffer {
-    return new VertexBuffer(g.device, g.instanceFormat, capacity, { usage: BUFFER_DYNAMIC });
+    return new VertexBuffer(g.pcDevice, g.instanceFormat, capacity, { usage: BUFFER_DYNAMIC });
   }
 
   function groupFor(g: Gpu, m: PcMesh, d: Drawable, material: PcMaterial, n: number): Group {
@@ -250,8 +275,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     if (!group) {
       const capacity = capacityFor(n);
       const vb = makeInstanceBuffer(g, capacity);
-      const colour = new MeshInstance(d.mesh, g.colourMaterials[m.layout], g.node);
-      const id = new MeshInstance(d.mesh, g.idMaterials[m.layout], g.node);
+      const colour = new MeshInstance(d.pcMesh, g.colourMaterials[m.layout], g.node);
+      const id = new MeshInstance(d.pcMesh, g.idMaterials[m.layout], g.node);
       for (const mi of [colour, id]) {
         mi.setInstancing(vb, false);
         mi.castShadows = false;
@@ -288,6 +313,16 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     return f;
   }
 
+  function setWrap(t: Texture, wrap: number): void {
+    if (t.addressU !== wrap) t.addressU = wrap;
+    if (t.addressV !== wrap) t.addressV = wrap;
+  }
+
+  function destroyTexture(t: PcTexture): void {
+    t.pcTexture.destroy();
+    t.variant?.pcTexture.destroy();
+  }
+
   /** Sets the colour MeshInstance's material parameters from what is held now, and each texture's address mode to the material's wrap. */
   function bindMaterial(g: Gpu, mi: MeshInstance, m: PcMaterial): void {
     mi.setParameter('poof_factor', m.factor);
@@ -295,11 +330,10 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     mi.setParameter('poof_flags', flagsOf(m));
     for (let r = 0; r < TEXTURE_ROLES.length; r++) {
       const t = m.textures[r] === 0 ? undefined : textures.get(m.textures[r]);
-      if (t) {
-        if (t.texture.addressU !== m.wrap) t.texture.addressU = m.wrap;
-        if (t.texture.addressV !== m.wrap) t.texture.addressV = m.wrap;
-      }
-      mi.setParameter(ROLE_TEXTURES[r], t?.texture ?? g.blank);
+      let bound = t?.pcTexture;
+      if (t?.variant && t.variant.wrap === m.wrap) bound = t.variant.pcTexture;
+      else if (t && !t.variant) setWrap(t.pcTexture, m.wrap); // one wrap among the held materials: the texture takes it
+      mi.setParameter(ROLE_TEXTURES[r], bound ?? g.blank);
     }
   }
 
@@ -317,14 +351,15 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     const ids: MeshInstance[] = [];
     let triangles = 0;
     for (const dg of plan.groups) {
-      const n = dg.rows.length;
-      const d = dg.mesh.lods[dg.lod].parts[dg.part];
-      const group = groupFor(g, dg.mesh, d, dg.material, n);
+      const { rows, mesh: held, lod, part, material } = dg;
+      const n = rows.length;
+      const d = held.lods[lod].parts[part];
+      const group = groupFor(g, held, d, material, n);
       const storage = group.vb.lock();
       const buf = ArrayBuffer.isView(storage) ? storage.buffer : storage;
       const f32 = new Float32Array(buf);
       const u32 = new Uint32Array(buf);
-      dg.rows.forEach((r, i) => {
+      rows.forEach((r, i) => {
         const at = i * INSTANCE_FLOATS;
         f32.set(v.transforms.subarray(r * 16, r * 16 + 16), at);
         u32[at + 16] = v.entityIds[r];
@@ -332,24 +367,24 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       group.vb.unlock(0, n * INSTANCE_BYTES);
       group.colour.instancingCount = n;
       group.id.instancingCount = n;
-      bindMaterial(g, group.colour, dg.material);
+      bindMaterial(g, group.colour, material);
       colours.push(group.colour);
       ids.push(group.id);
-      triangles += (d.count / 3) * n;
+      triangles += (d.indexCount / 3) * n;
     }
     g.colourLayer.clearMeshInstances();
     g.colourLayer.addMeshInstances(colours, true);
     g.idLayer.clearMeshInstances();
     g.idLayer.addMeshInstances(ids, true);
-    g.scope.view.setValue(f.view);
-    g.scope.projection.setValue(f.projection);
-    g.scope.role.setValue(f.debugRole === undefined ? -1 : TEXTURE_ROLES.indexOf(f.debugRole));
+    g.uniforms.view.setValue(f.view);
+    g.uniforms.projection.setValue(f.projection);
+    g.uniforms.role.setValue(f.debugRole === undefined ? -1 : TEXTURE_ROLES.indexOf(f.debugRole));
     return { triangles, instances: plan.instances, skipped: plan.skipped, ignored: plan.ignored };
   }
 
   /** Points the one camera at a target (null: the canvas back buffer) and a layer, changing only what differs. */
   function aim(g: Gpu, target: RenderTarget | null, layer: Layer, clear: Color): void {
-    const cam = g.camera;
+    const cam = g.cameraComponent;
     if (cam.renderTarget !== target) cam.renderTarget = target;
     if (cam.layers.length !== 1 || cam.layers[0] !== layer.id) cam.layers = [layer.id];
     if (!cam.clearColor.equals(clear)) cam.clearColor = clear;
@@ -359,7 +394,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
   function colourPass(g: Gpu, w: RenderWorld, f: FrameRequest, target: RenderTarget | null): Pass {
     const pass = prepare(g, w, f);
     aim(g, target, g.colourLayer, CLEAR_COLOUR);
-    renderFrame(g.app);
+    renderFrame(g.application);
     // PlayCanvas's own count of this layer's draws. init refused to start without it, so it is never guessed.
     const drawCalls = layerForwardDrawCalls(g.colourLayer);
     if (drawCalls === undefined) throw new Error(DRAW_COUNTER_UNAVAILABLE);
@@ -372,7 +407,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       try {
         for (const m of meshes.values()) releaseMesh(g, m);
         for (const m of materials.values()) releaseMaterial(g, m);
-        for (const t of textures.values()) t.texture.destroy();
+        for (const t of textures.values()) destroyTexture(t);
         if (targets) destroyTargets(targets);
         g.blank.destroy();
         for (const layout of LAYOUTS) {
@@ -383,12 +418,12 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
         // An object a lost device already took cannot be freed twice; the application and the device go below anyway.
       }
       try {
-        g.app.destroy(); // destroys the scene, the renderer and the graphics device
+        g.application.destroy(); // destroys the scene, the renderer and the graphics device
       } catch {
         // A device already torn down by a loss leaves nothing more to free here.
       }
       // PlayCanvas does not release the WebGL2 context it was handed; release it so a page can make many executors.
-      if (g.gl && !g.gl.isContextLost()) loseWebglContext(g.gl);
+      if (g.glContext && !g.glContext.isContextLost()) loseWebglContext(g.glContext);
     }
     meshes.clear();
     materials.clear();
@@ -412,10 +447,16 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     }
     let textureGpu = 0;
     let textureCpu = 0;
+    let textureVariantGpu = 0;
     for (const t of textures.values()) {
       textureGpu += t.bytes;
       // What PlayCanvas still holds of the levels it was given (null once released).
-      for (let l = 0; l < t.levels; l++) textureCpu += byteLengthOf(t.texture.getSource(l) as unknown);
+      for (let l = 0; l < t.levels; l++) textureCpu += byteLengthOf(t.pcTexture.getSource(l) as unknown);
+      if (t.variant) {
+        textureGpu += t.bytes;
+        textureVariantGpu += t.bytes;
+        for (let l = 0; l < t.levels; l++) textureCpu += byteLengthOf(t.variant.pcTexture.getSource(l) as unknown);
+      }
     }
     let instanceGpu = 0;
     let instanceCpu = 0;
@@ -428,9 +469,9 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     // PlayCanvas's own tracked total for this executor's device, read again on every call, after a loss too. It
     // includes the uniform buffers PlayCanvas allocates for itself (on WebGPU its pool of dynamic uniform buffers, which
     // grows with the draws of a frame), so it overlaps the entries above and is not their sum. Omitted when unreadable.
-    const libraryGpu = trackedGpuBytes(g.device);
+    const libraryGpu = trackedGpuBytes(g.pcDevice);
     return {
-      meshGpu, meshCpu, textureGpu, textureCpu, instanceGpu, instanceCpu, worldCpu: w.byteLength(),
+      meshGpu, meshCpu, textureGpu, textureCpu, textureVariantGpu, instanceGpu, instanceCpu, worldCpu: w.byteLength(),
       presentTargetsGpu: g.canvas.width * g.canvas.height * PRESENT_DEPTH_BYTES_PER_PIXEL, // an estimate: see PRESENT_DEPTH_BYTES_PER_PIXEL
       captureTargetsGpu: targets ? targets.width * targets.height * CAPTURE_BYTES_PER_PIXEL : 0,
       ...(libraryGpu === undefined ? {} : { libraryGpu }),
@@ -438,7 +479,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
   }
 
   async function createDevice(o: ExecutorInit, canvas: HTMLCanvasElement):
-    Promise<{ ok: true; device: GraphicsDevice; adapter: string; gl?: WebGL2RenderingContext } | { ok: false; result: InitResult }> {
+    Promise<{ ok: true; pcDevice: GraphicsDevice; adapter: string; glContext?: WebGL2RenderingContext } | { ok: false; result: InitResult }> {
     const unavailable = (detail: string) => ({ ok: false as const, result: { ok: false as const, reason: 'api-unavailable' as const, detail } });
     const failed = (detail: string) => ({ ok: false as const, result: { ok: false as const, reason: 'init-failed' as const, detail } });
     if (o.api === 'webgl2') {
@@ -458,7 +499,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
         const device = new WebglGraphicsDevice(canvas, { gl, antialias: false, alpha: true, depth: true, stencil: false });
         const dbg = gl.getExtension('WEBGL_debug_renderer_info');
         const renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : null;
-        return { ok: true, device, gl, adapter: typeof renderer === 'string' && renderer !== '' ? renderer : 'webgl2' };
+        return { ok: true, pcDevice: device, glContext: gl, adapter: typeof renderer === 'string' && renderer !== '' ? renderer : 'webgl2' };
       } catch (e) {
         return failed(`PlayCanvas WebglGraphicsDevice failed on the WebGL2 context: ${message(e)}`);
       }
@@ -472,8 +513,9 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       return failed(`navigator.gpu.requestAdapter threw: ${message(e)}`);
     }
     if (!probe) return unavailable('navigator.gpu.requestAdapter returned no adapter');
-    const ai = probe.info as GPUAdapterInfo | undefined;
-    const named = ai ? (ai.description || [ai.vendor, ai.architecture, ai.device].filter((s) => s !== '').join(' ')) : '';
+    // Destructured: `device` is a tagged PlayCanvas member name, and this is the browser's GPUAdapterInfo.
+    const { description = '', vendor = '', architecture = '', device: chip = '' } = (probe.info as GPUAdapterInfo | undefined) ?? {};
+    const named = description || [vendor, architecture, chip].filter((s) => s !== '').join(' ');
     let device: WebgpuGraphicsDevice | undefined;
     try {
       // PlayCanvas requests every compressed-texture feature the adapter offers (WebgpuGraphicsDevice#_applyFeatures).
@@ -490,7 +532,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       }
       return failed(`PlayCanvas could not create its WebGPU device: ${message(e)}`);
     }
-    return { ok: true, device, adapter: named !== '' ? named : 'webgpu' };
+    return { ok: true, pcDevice: device, adapter: named !== '' ? named : 'webgpu' };
   }
 
   /** Builds everything on `device`; on any failure it frees what it made, the device included, and rethrows. */
@@ -545,11 +587,11 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       ? webglTextureTargets((name) => gl.getExtension(name) !== null)
       : webgpuTextureTargets(device as WebgpuGraphicsDevice);
     const g: Gpu = {
-      api, device, canvas, ...(gl ? { gl } : {}), app, camera, colourLayer, idLayer, node: new GraphNode('poof-draw-groups'),
+      api, pcDevice: device, canvas, ...(gl ? { glContext: gl } : {}), application: app, cameraComponent: camera, colourLayer, idLayer, node: new GraphNode('poof-draw-groups'),
       colourMaterials: { pms1: shaderMaterial('pms1', false), terrain: shaderMaterial('terrain', false) },
       idMaterials: { pms1: shaderMaterial('pms1', true), terrain: shaderMaterial('terrain', true) },
       vertexFormats, instanceFormat, blank,
-      scope: { view: device.scope.resolve('poof_view'), projection: device.scope.resolve('poof_projection'), role: device.scope.resolve('poof_role') },
+      uniforms: { view: device.scope.resolve('poof_view'), projection: device.scope.resolve('poof_projection'), role: device.scope.resolve('poof_role') },
       textureTargets, maxTextureSize: device.maxTextureSize,
       lostRejection: new Promise<never>(() => {}),
     };
@@ -565,7 +607,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
 
   /** The loss, remembered from the first time it is seen (PlayCanvas may restore the device; this does not forget). */
   function lostNow(g: Gpu): string | undefined {
-    if (g.lost === undefined && (g.device.contextLost || g.gl?.isContextLost())) g.lost = 'the graphics context is lost';
+    if (g.lost === undefined && (g.pcDevice.contextLost || g.glContext?.isContextLost())) g.lost = 'the graphics context is lost';
     return g.lost;
   }
 
@@ -584,20 +626,20 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     try {
       const format = g.vertexFormats[c.layout];
       // A copy of exactly the bytes that arrived: PlayCanvas keeps what it is given as the buffer's storage.
-      const vb = new VertexBuffer(g.device, format, c.vertices.byteLength / format.size, { usage: BUFFER_STATIC, data: c.vertices.slice() });
+      const vb = new VertexBuffer(g.pcDevice, format, c.vertices.byteLength / format.size, { usage: BUFFER_STATIC, data: c.vertices.slice() });
       made.push(vb);
       const lods = c.lods.map((l): PcLod => {
         const wide = l.indices instanceof Uint32Array;
-        const ib = new IndexBuffer(g.device, wide ? INDEXFORMAT_UINT32 : INDEXFORMAT_UINT16, l.indices.length, BUFFER_STATIC, l.indices.slice());
+        const ib = new IndexBuffer(g.pcDevice, wide ? INDEXFORMAT_UINT32 : INDEXFORMAT_UINT16, l.indices.length, BUFFER_STATIC, l.indices.slice());
         made.push(ib);
         const parts: Drawable[] = [];
         for (let p = 0; p < l.parts.length / 2; p++) {
-          const mesh = new Mesh(g.device);
+          const mesh = new Mesh(g.pcDevice);
           mesh.vertexBuffer = vb;
           mesh.indexBuffer[0] = ib;
           mesh.primitive[0] = { type: PRIMITIVE_TRIANGLES, base: l.parts[p * 2], baseVertex: 0, count: l.parts[p * 2 + 1], indexed: true };
           mesh.incRefCount(); // this executor's own reference: destroying a MeshInstance must not destroy the drawable
-          parts.push({ mesh, count: l.parts[p * 2 + 1] });
+          parts.push({ pcMesh: mesh, indexCount: l.parts[p * 2 + 1] });
         }
         return { ib, parts };
       });
@@ -609,27 +651,84 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     }
   }
 
-  function createTexture(g: Gpu, c: TextureCommand): PcTexture {
-    // Not reachable: ledger.check refuses a target outside textureTargets first (R28). Kept so a target the device lacks
-    // can never reach PlayCanvas.
-    if (!g.textureTargets.includes(c.target)) throw new Error(`texture target ${c.target} is not supported by this executor`);
-    const texture = new Texture(g.device, {
+  /** One PlayCanvas Texture of `levels` (copied), with the address mode `wrap`; sources released in that configuration. */
+  function makeTexture(g: Gpu, c: Pick<TextureCommand, 'target' | 'srgb' | 'width' | 'height'>, levels: readonly Uint8Array[], wrap: number): Texture {
+    const texture = new Texture(g.pcDevice, {
       name: `poof-${c.target}`, width: c.width, height: c.height, format: pcTextureFormat(c.target, c.srgb),
       // mipmaps must stay true for numLevels above 1 to count (Texture#_updateNumLevels); with every level given PlayCanvas generates none.
-      mipmaps: true, numLevels: c.levels.length,
-      minFilter: FILTER_LINEAR_MIPMAP_LINEAR, magFilter: FILTER_LINEAR, anisotropy: 1, addressU: ADDRESS_CLAMP_TO_EDGE, addressV: ADDRESS_CLAMP_TO_EDGE,
+      mipmaps: true, numLevels: levels.length,
+      minFilter: FILTER_LINEAR_MIPMAP_LINEAR, magFilter: FILTER_LINEAR, anisotropy: 1, addressU: wrap, addressV: wrap,
       // Copies of exactly the bytes that arrived: PlayCanvas keeps what it is given.
-      levels: c.levels.map((l) => l.slice()),
+      levels: levels.map((l) => l.slice()),
     });
     try {
-      if (texture.numLevels !== c.levels.length) throw new Error(`PlayCanvas made ${texture.numLevels} levels of ${c.levels.length}`);
-      if (g.gl && !limitWebglMipLevels(g.gl, texture, c.levels.length)) throw new Error(NO_MIP_LIMIT);
-      if (releaseSources) releaseTextureSources(texture);
+      if (texture.numLevels !== levels.length) throw new Error(`PlayCanvas made ${texture.numLevels} levels of ${levels.length}`);
+      if (g.glContext && !limitWebglMipLevels(g.glContext, texture, levels.length)) throw new Error(NO_MIP_LIMIT);
+      // Never report release-sources while keeping the sources.
+      if (releaseSources && !releaseTextureSources(texture)) throw new Error(NO_RELEASE);
     } catch (e) {
       texture.destroy();
       throw e;
     }
-    return { texture, srgb: c.srgb, bytes: c.levels.reduce((n, l) => n + l.byteLength, 0), levels: c.levels.length };
+    return texture;
+  }
+
+  function createTexture(g: Gpu, c: TextureCommand): PcTexture {
+    // Not reachable: ledger.check refuses a target outside textureTargets first (R28). Kept so a target the device lacks
+    // can never reach PlayCanvas.
+    if (!g.textureTargets.includes(c.target)) throw new Error(`texture target ${c.target} is not supported by this executor`);
+    const texture = makeTexture(g, c, c.levels, ADDRESS_CLAMP_TO_EDGE);
+    return {
+      pcTexture: texture, srgb: c.srgb, bytes: c.levels.reduce((n, l) => n + l.byteLength, 0), levels: c.levels.length, pending: c.levels,
+      command: { target: c.target, srgb: c.srgb, width: c.width, height: c.height },
+    };
+  }
+
+  /** What the held state after `commands` needs in wrap variants (R29): the variants to make, and the textures whose variant goes. */
+  interface VariantPlan { make: { t: PcTexture; pcTexture: Texture; wrap: number; other: number }[]; drop: PcTexture[] }
+
+  /**
+   * Walks the batch over the held maps to the state it commits, finds every texture its materials then name under both
+   * wraps, and makes the missing variants (from the arriving bytes for a texture of this batch, else from the sources
+   * PlayCanvas kept). Throws naming the texture when a variant cannot be made; the caller frees what was made.
+   */
+  function planVariants(g: Gpu, commands: readonly ResourceBatch['commands'][number][], created: ReadonlyMap<number, PcTexture>, plan: VariantPlan): void {
+    const wrapsOf = new Map<number, { wrap: number; textures: readonly number[] }>();
+    for (const [id, m] of materials) wrapsOf.set(id, { wrap: m.wrap, textures: m.textures });
+    const next = new Map<number, PcTexture>(textures);
+    commands.forEach((c, i) => {
+      if (c.op === 'createMaterial') wrapsOf.set(c.id, { wrap: c.wrap === 'repeat' ? ADDRESS_REPEAT : ADDRESS_CLAMP_TO_EDGE, textures: c.textures });
+      else if (c.op === 'createTexture') next.set(c.id, created.get(i)!);
+      else if (c.op === 'release' && c.kind === 'material') wrapsOf.delete(c.id);
+      else if (c.op === 'release' && c.kind === 'texture') next.delete(c.id);
+    });
+    const needed = new Map<number, Set<number>>();
+    for (const m of wrapsOf.values()) {
+      for (const id of m.textures) {
+        if (id === 0) continue;
+        let set = needed.get(id);
+        if (!set) needed.set(id, (set = new Set()));
+        set.add(m.wrap);
+      }
+    }
+    for (const [id, t] of next) {
+      const both = (needed.get(id)?.size ?? 0) > 1;
+      if (!both) {
+        if (t.variant) plan.drop.push(t);
+        continue;
+      }
+      if (t.variant) continue;
+      // The primary keeps its address mode; the variant takes the other wrap.
+      const other = t.pcTexture.addressU === ADDRESS_REPEAT ? ADDRESS_REPEAT : ADDRESS_CLAMP_TO_EDGE;
+      const wrap = other === ADDRESS_REPEAT ? ADDRESS_CLAMP_TO_EDGE : ADDRESS_REPEAT;
+      let levels: Uint8Array[] | undefined = t.pending;
+      if (!levels) {
+        const kept = Array.from({ length: t.levels }, (_, l) => t.pcTexture.getSource(l) as unknown);
+        if (kept.every((x): x is Uint8Array => x instanceof Uint8Array)) levels = kept;
+      }
+      if (!levels) throw new Error(`texture ${id}: ${releaseSources ? RELEASED_VARIANT : 'PlayCanvas kept no sources to make a wrap variant from'}`);
+      plan.make.push({ t, pcTexture: makeTexture(g, t.command, levels, wrap), wrap, other });
+    }
   }
 
   function createMaterial(c: MaterialCommand): PcMaterial {
@@ -649,21 +748,35 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     const held = { mesh: meshes.keys(), material: materials.keys(), texture: textures.keys() };
     const checked = ledger.check(b, held, { maxTextureSize: g.maxTextureSize, textureTargets: g.textureTargets });
     if (!checked.ok) return checked;
-    const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.device) : undefined;
-    drainGlErrors(g.gl);
+    const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.pcDevice) : undefined;
+    drainGlErrors(g.glContext);
     gpuDevice?.pushErrorScope('out-of-memory');
     gpuDevice?.pushErrorScope('validation');
     let staged: ReturnType<typeof stageResources<PcMesh, PcMaterial, PcTexture>>;
     let errors: Promise<string | undefined> | undefined;
+    const created = new Map<number, PcTexture>();
+    const variants: VariantPlan = { make: [], drop: [] };
+    let variantError: string | undefined;
     try {
       staged = stageResources(checked.commands, { meshes, materials, textures }, {
         createMesh: (c) => createMesh(g, c),
         createMaterial,
-        createTexture: (c) => createTexture(g, c),
+        createTexture: (c, i) => {
+          const t = createTexture(g, c);
+          created.set(i, t);
+          return t;
+        },
         destroyMesh: (m) => releaseMesh(g, m),
         destroyMaterial: (m) => releaseMaterial(g, m),
-        destroyTexture: (t) => t.texture.destroy(),
+        destroyTexture,
       });
+      if (staged.ok) {
+        try {
+          planVariants(g, checked.commands, created, variants);
+        } catch (e) {
+          variantError = message(e);
+        }
+      }
     } finally {
       // Popped whatever happened, so no scope is left pushed.
       if (gpuDevice) errors = popScopes(gpuDevice, 2);
@@ -675,22 +788,43 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       } catch {
         // lost while waiting: reported below
       }
-    } else if (g.gl) {
-      const error = g.gl.getError();
-      if (error !== g.gl.NO_ERROR) gpuError = `GL error 0x${error.toString(16)}`;
+    } else if (g.glContext) {
+      const error = g.glContext.getError();
+      if (error !== g.glContext.NO_ERROR) gpuError = `GL error 0x${error.toString(16)}`;
     }
+    for (const t of created.values()) delete t.pending; // the arriving bytes are kept only while the batch is staged
+    /** Frees what this batch made and changes nothing else; never throws, so applyResources always answers. */
+    const undo = (): void => {
+      try {
+        for (const v of variants.make) v.pcTexture.destroy();
+        if (staged.ok) staged.staged.abort();
+      } catch {
+        // An object a lost or destroyed device already took cannot be freed twice.
+      }
+    };
     // The life may have ended while the error scopes were popped: nothing of this batch may reach the next life.
     if (!alive()) {
-      if (staged.ok) staged.staged.abort();
+      undo();
       return gate.destroyed();
     }
     if (!staged.ok) return { ok: false, reason: 'failed', detail: lostNow(g) ?? `PlayCanvas failed to build a resource: ${staged.detail}` };
     const lostAfter = lostNow(g);
-    if (lostAfter || gpuError !== undefined) {
-      staged.staged.abort();
-      return { ok: false, reason: 'failed', detail: lostAfter ?? `a GPU error while PlayCanvas built the batch: ${gpuError}` };
+    if (lostAfter || gpuError !== undefined || variantError !== undefined) {
+      undo();
+      return { ok: false, reason: 'failed', detail: lostAfter ?? (variantError !== undefined ? variantError : `a GPU error while PlayCanvas built the batch: ${gpuError}`) };
     }
     staged.staged.commit();
+    for (const v of variants.make) {
+      v.t.variant = { pcTexture: v.pcTexture, wrap: v.wrap };
+      setWrap(v.t.pcTexture, v.other);
+    }
+    for (const t of variants.drop) {
+      // A texture the batch retired was destroyed whole by the commit; only a held one still has its variant to free.
+      if (t.variant && [...textures.values()].includes(t)) {
+        t.variant.pcTexture.destroy();
+        delete t.variant;
+      }
+    }
     ledger.commit(b);
     return { ok: true, seq: ledger.seq() };
   }
@@ -718,7 +852,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       if (!made.ok) return made.result;
       let g: Gpu;
       try {
-        g = build(i.api, made.device, canvas, made.gl);
+        g = build(i.api, made.pcDevice, canvas, made.glContext);
       } catch (e) {
         return { ok: false, reason: 'init-failed', detail: `PlayCanvas setup failed: ${message(e)}` };
       }
@@ -760,8 +894,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       // PlayCanvas sizes its back buffer from the canvas (GraphicsDevice#width is canvas.width).
       if (g.canvas.width !== w) g.canvas.width = w;
       if (g.canvas.height !== h) g.canvas.height = h;
-      const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.device) : undefined;
-      drainGlErrors(g.gl);
+      const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.pcDevice) : undefined;
+      drainGlErrors(g.glContext);
       gpuDevice?.pushErrorScope('validation');
       let error: Promise<string | undefined> | undefined;
       try {
@@ -779,8 +913,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       });
       const lostAfter = lostNow(g);
       if (lostAfter) return notDrawn(f.frame, lostAfter);
-      const glError = g.gl ? g.gl.getError() : 0;
-      if (g.gl && glError !== g.gl.NO_ERROR) return notDrawn(f.frame, `GL error 0x${glError.toString(16)} while drawing to the canvas`);
+      const glError = g.glContext ? g.glContext.getError() : 0;
+      if (g.glContext && glError !== g.glContext.NO_ERROR) return notDrawn(f.frame, `GL error 0x${glError.toString(16)} while drawing to the canvas`);
       lastRenderError = undefined;
       return { drawn: true };
     },
@@ -793,8 +927,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       const bad = viewportError(f.viewport, g.maxTextureSize);
       if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       const { width: w, height: h } = f.viewport;
-      const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.device) : undefined;
-      drainGlErrors(g.gl);
+      const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.pcDevice) : undefined;
+      drainGlErrors(g.glContext);
       gpuDevice?.pushErrorScope('out-of-memory');
       gpuDevice?.pushErrorScope('validation');
       let scopes: Promise<string | undefined> | undefined;
@@ -803,17 +937,17 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
         if (!targets || targets.width !== w || targets.height !== h) {
           if (targets) destroyTargets(targets);
           targets = undefined;
-          targets = createTargets(g.device, w, h);
+          targets = createTargets(g.pcDevice, w, h);
         }
         t = targets;
         last = colourPass(g, world!, f, t.colorTarget);
         aim(g, t.idTarget, g.idLayer, CLEAR_IDS);
-        renderFrame(g.app);
+        renderFrame(g.application);
       } finally {
         if (gpuDevice) scopes = popScopes(gpuDevice, 2);
       }
-      const glError = g.gl ? g.gl.getError() : 0;
-      if (g.gl && glError !== g.gl.NO_ERROR) throw new Error(`capture failed: GL error 0x${glError.toString(16)} while drawing`);
+      const glError = g.glContext ? g.glContext.getError() : 0;
+      if (g.glContext && glError !== g.glContext.NO_ERROR) throw new Error(`capture failed: GL error 0x${glError.toString(16)} while drawing`);
       let raw: { color: Uint8Array; ids: Uint32Array };
       try {
         const [read, scope] = await Promise.race([Promise.all([readTargets(t), scopes]), g.lostRejection]);
@@ -845,8 +979,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     forceLoss() {
       const g = live();
       // WebGL2: the context this executor made and handed PlayCanvas; WebGPU: the device under PlayCanvas's (shim).
-      if (g.gl) loseWebglContext(g.gl);
-      else webgpuDeviceOf(g.device)?.destroy();
+      if (g.glContext) loseWebglContext(g.glContext);
+      else webgpuDeviceOf(g.pcDevice)?.destroy();
       // Sticky, set here and never cleared. On WebGPU it is what makes this forced loss visible at all: PlayCanvas fires
       // no 'devicelost' for a loss whose reason is 'destroyed' (WebgpuGraphicsDevice treats that as its own teardown),
       // and device.contextLost stays false, so lostNow would otherwise never see it.

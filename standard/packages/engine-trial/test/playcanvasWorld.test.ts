@@ -4,7 +4,7 @@
  * trial-world case also needs the cooked 1 km world and runs only with `POF_TRIAL_WORLD=1` as well. Otherwise each case
  * is skipped with its reason. For each API:
  *
- *  a. `mode=conformance`: all twenty-two steps pass, none is not run, and the texture steps compared real texels.
+ *  a. `mode=conformance`: all twenty-three steps pass, none is not run, and the texture steps compared real texels.
  *  b. The phase 1a probe still passes (`runMatrix`).
  *  c. `mode=views` on the mini world at the spawn and at a look down from 60 m above its centre: the ids and depth pass
  *     `compareCapture` with the starting thresholds against the CPU reference run in Node at the same pose, with the
@@ -18,6 +18,9 @@
  *  f. The `release-sources` configuration (`executorConfig=release-sources`): after the mini world settles PlayCanvas
  *     holds no texture source (`textureCpu` 0), the views still match the reference and the ledger reconciles under the
  *     retention the harness derives from the feature string; in the stock configuration `textureCpu` equals `textureGpu`.
+ *  g. Wrap variants (ruling R29): a texture named under both wraps gets a second copy, counted in `textureGpu` and
+ *     `textureVariantGpu` and dropped when no held material needs it; with `release-sources` a conflict in the
+ *     texture's own batch is served and a later one answers failed naming the texture.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -48,7 +51,7 @@ const THRESHOLDS = JSON.parse(readFileSync(join(PHASE2, 'thresholds.json'), 'utf
 const TRIAL_VIEWS = ['spawn-eye', 'cliff-top-oblique', 'town-centre-eye'] as const;
 const APIS = ['webgl2', 'webgpu'] as const;
 const RESULT_MS = 300_000;
-const TEXTURE_STEPS = ['textured', 'roles', 'replace-texture', 'failed-replace'];
+const TEXTURE_STEPS = ['textured', 'roles', 'replace-texture', 'shared-texture-wraps', 'failed-replace'];
 const RELEASE = 'executorConfig=release-sources';
 
 interface Views {
@@ -72,6 +75,36 @@ const HELD_IN_FRAME = `async ({ api, pose }) => {
   } finally {
     await o.close();
   }
+}`;
+
+const PACKAGES = fileURLToPath(new URL('../../', import.meta.url)).replace(/\\/g, '/');
+
+/** Runs in a page of the trial server: drives the executor directly through the variant cases (plain JavaScript). */
+const VARIANTS_IN_PAGE = `async ({ api, base, releaseSources }) => {
+  const pc = await import('/@fs/' + base + 'engine-exec-playcanvas/src/index.ts');
+  const r3 = await import('/@fs/' + base + 'engine-render3d/src/index.ts');
+  const tex = (id) => ({ op: 'createTexture', id, target: 'rgba8', srgb: false, width: 4, height: 4, levels: [new Uint8Array(64), new Uint8Array(16), new Uint8Array(4)] });
+  const mat = (id, texture, wrap) => ({ ...r3.flatMaterial(id, [255, 255, 255, 255]), textures: [texture, 0, 0, 0, 0], wrap });
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  document.body.appendChild(canvas);
+  const ex = pc.createPlayCanvasExecutor({ releaseSources });
+  const init = await ex.init({ canvas, api, width: 64, height: 64 });
+  if (!init.ok) return { init };
+  const pick = () => { const b = ex.stats().resourceBytes; return { textureGpu: b.textureGpu, textureCpu: b.textureCpu, textureVariantGpu: b.textureVariantGpu }; };
+  const out = { features: init.info.features, steps: [] };
+  const step = async (name, commands) => {
+    const r = await ex.applyResources({ seq: ex.stats().appliedResourceSeq + 1, commands });
+    out.steps.push({ name, result: r.ok ? 'ok' : r.reason + ': ' + r.detail, bytes: pick() });
+  };
+  await step('one wrap', [tex(1), mat(1, 1, 'repeat')]);
+  await step('a later batch names it under the other wrap', [mat(2, 1, 'clamp')]);
+  await step('the clamp material released', [{ op: 'release', kind: 'material', id: 2 }]);
+  await step("both wraps in the texture's own batch", [tex(2), mat(3, 2, 'repeat'), mat(4, 2, 'clamp')]);
+  await step('the texture released', [{ op: 'release', kind: 'texture', id: 2 }]);
+  ex.destroy();
+  return out;
 }`;
 
 describe('engine-exec-playcanvas at boundary version 2 (installed Chrome, real GPU)', () => {
@@ -116,6 +149,17 @@ describe('engine-exec-playcanvas at boundary version 2 (installed Chrome, real G
         ...raw, entityIds: Uint32Array.from(raw.ids), depth: Float32Array.from(raw.depth), color: raw.color ? Uint8Array.from(raw.color) : undefined,
       };
       return views ? { state, views } : { state };
+    } finally {
+      await page.close();
+    }
+  }
+
+  async function variants(api: string, releaseSources: boolean): Promise<{ features: string[]; steps: { name: string; result: string; bytes: Record<string, number> }[] }> {
+    const page: Page = await browser!.newPage({ viewport: { width: 400, height: 260 } });
+    try {
+      await page.goto(`${mini!.url}host.html`);
+      // A string, not a function: vitest would rewrite a function's import() into its own loader.
+      return (await page.evaluate(`(${VARIANTS_IN_PAGE})(${JSON.stringify({ api, base: PACKAGES, releaseSources })})`)) as never;
     } finally {
       await page.close();
     }
@@ -173,7 +217,7 @@ describe('engine-exec-playcanvas at boundary version 2 (installed Chrome, real G
 
   for (const api of APIS) {
     describe(api, () => {
-      it(`a. ${api}: mode=conformance passes all twenty-two steps with real texels, in the first target and in rgba8`, async ({ skip }) => {
+      it(`a. ${api}: mode=conformance passes all twenty-three steps with real texels, in the first target and in rgba8`, async ({ skip }) => {
         if (!GPU) skip(NEEDS_GPU);
         for (const target of ['auto', 'rgba8']) {
           const { state } = await open(mini!, `mode=conformance&world=mini&executor=playcanvas&api=${api}&target=${target}`);
@@ -261,6 +305,36 @@ describe('engine-exec-playcanvas at boundary version 2 (installed Chrome, real G
         expect(stock.resourceBytes.textureCpu).toBe(stock.resourceBytes.textureGpu);
         expect(stock.resourceBytes.meshCpu).toBe(stock.resourceBytes.meshGpu);
         expect(stock.reconcile.equal).toBe(true);
+      }, RESULT_MS);
+
+      it(`g. ${api}: a texture named under both wraps gets a counted wrap variant; release-sources serves it only in the texture's own batch`, async ({ skip }) => {
+        if (!GPU) skip(NEEDS_GPU);
+        const T = 64 + 16 + 4; // one 4 x 4 rgba8 texture of three levels
+        const stock = await variants(api, false);
+        process.stdout.write(`playcanvas ${api} variants stock: ${JSON.stringify(stock)}\n`);
+        expect(stock.features).toContain('wrap-per-texture');
+        expect(stock.steps).toEqual([
+          { name: 'one wrap', result: 'ok', bytes: { textureGpu: T, textureCpu: T, textureVariantGpu: 0 } },
+          { name: 'a later batch names it under the other wrap', result: 'ok', bytes: { textureGpu: 2 * T, textureCpu: 2 * T, textureVariantGpu: T } },
+          { name: 'the clamp material released', result: 'ok', bytes: { textureGpu: T, textureCpu: T, textureVariantGpu: 0 } },
+          { name: 'both wraps in the texture\'s own batch', result: 'ok', bytes: { textureGpu: 3 * T, textureCpu: 3 * T, textureVariantGpu: T } },
+          { name: 'the texture released', result: 'ok', bytes: { textureGpu: T, textureCpu: T, textureVariantGpu: 0 } },
+        ]);
+        const released = await variants(api, true);
+        process.stdout.write(`playcanvas ${api} variants release-sources: ${JSON.stringify(released)}\n`);
+        expect(released.features).toEqual(expect.arrayContaining(['wrap-per-texture', 'release-sources']));
+        expect(released.steps).toEqual([
+          { name: 'one wrap', result: 'ok', bytes: { textureGpu: T, textureCpu: 0, textureVariantGpu: 0 } },
+          {
+            name: 'a later batch names it under the other wrap',
+            result: 'failed: texture 1: release-sources: cannot make a wrap variant of a texture whose source was released',
+            bytes: { textureGpu: T, textureCpu: 0, textureVariantGpu: 0 },
+          },
+          // Refused, so seq 2 is sent again by the next step: the release of a material never created is unknown-id.
+          { name: 'the clamp material released', result: 'unknown-id: release of material 2, which is not held', bytes: { textureGpu: T, textureCpu: 0, textureVariantGpu: 0 } },
+          { name: 'both wraps in the texture\'s own batch', result: 'ok', bytes: { textureGpu: 3 * T, textureCpu: 0, textureVariantGpu: T } },
+          { name: 'the texture released', result: 'ok', bytes: { textureGpu: T, textureCpu: 0, textureVariantGpu: 0 } },
+        ]);
       }, RESULT_MS);
     });
   }

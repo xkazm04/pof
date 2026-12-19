@@ -85,9 +85,12 @@ export const SHIM_CALLS: readonly ShimCall[] = [
       'it cannot drop levels that were not uploaded yet.',
     risk:
       'An @ignore method with no compatibility promise: it may be renamed or removed, or stop releasing typed arrays. ' +
-      'A missing method answers false and the texture keeps its sources; textureCpu is measured from getSource either way, ' +
-      'so the figure stays true. Released sources cannot be re-uploaded: a PlayCanvas context restore would bring the ' +
-      'texture back empty, which this executor never relies on (a loss is final until destroy and init).',
+      'textureCpu is measured from getSource either way, so the figure stays true. Released sources cannot be re-uploaded: a PlayCanvas context restore would bring the ' +
+      'texture back empty, which this executor never relies on (a loss is final until destroy and init). A wrap ' +
+      'variant (R29) needs the levels: in this configuration one is made only in the texture\'s own batch, from the ' +
+      'arriving bytes; a later batch whose material names a released-source texture under its other wrap answers failed ' +
+      '(\'release-sources: cannot make a wrap variant of a texture whose source was released\'). A missing method fails ' +
+      'every texture batch in this configuration rather than report release-sources while keeping the sources.',
   },
   {
     name: 'limitWebglMipLevels',
