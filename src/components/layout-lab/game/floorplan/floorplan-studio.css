@@ -1,0 +1,55 @@
+/* Floor Plan v2: the Decision Studio's pictures in the hall (hall/StudioThumb, hall/VariantStrip) and the shared
+   Markdown classes (`dc-md`, `dc-code`, `dc-md-link`) as the hall draws them. Tokens only. */
+
+/* the winning variant: a 16:9 cover thumbnail, a label chip, Open in Decide */
+.fp-sthumb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.fp-sthumb-img { flex: none; height: 96px; aspect-ratio: 16 / 9; object-fit: cover; border: 1.3px solid var(--lab-ink-deep); background: var(--fp-paper); }
+.fp-sthumb[data-size="sm"] .fp-sthumb-img { height: 40px; border-width: 1px; }
+.fp-sthumb-live { flex: none; display: inline-grid; place-items: center; height: 96px; aspect-ratio: 16 / 9; box-sizing: border-box;
+  border: 1.3px dashed var(--lab-ink); font: 700 12px/16px var(--fp-font); letter-spacing: .06em; text-transform: uppercase; color: var(--lab-ink); background: var(--fp-wash); }
+.fp-sthumb[data-size="sm"] .fp-sthumb-live { height: 22px; aspect-ratio: auto; padding: 0 6px; font-size: 11px; }
+.fp-sthumb-chip { padding: 1px 7px; border: 1px solid var(--lab-line); font: 600 12px/18px var(--fp-font); color: var(--lab-ink-deep); background: var(--fp-paper); white-space: nowrap; }
+.fp-sthumb-link { display: inline-flex; align-items: center; gap: 4px; font: 600 12.5px/18px var(--fp-font); color: var(--lab-ink); text-decoration: underline; text-underline-offset: 2px; }
+.fp-sthumb[data-size="sm"] .fp-sthumb-link { padding: 3px; }
+
+/* the live round: up to six tiles */
+.fp-vstrip { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.fp-vstrip ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; flex: 1 1 auto; min-width: 0; }
+.fp-vstrip[data-compact] ul { display: flex; flex-wrap: wrap; gap: 4px; }
+.fp-vtile { display: grid; gap: 4px; width: 100%; padding: 5px; text-align: left; border: 1px solid var(--lab-line); background: var(--fp-sheet); }
+.fp-vtile:hover { background: var(--fp-wash); border-color: var(--lab-ink); }
+.fp-vtile-img, .fp-vtile-icon { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--fp-paper); }
+.fp-vtile-icon { display: grid; place-items: center; color: var(--lab-muted); }
+.fp-vtile-label { display: inline-flex; align-items: center; gap: 4px; font: 700 12px/16px var(--fp-font); color: var(--lab-ink-deep); }
+.fp-vtile-sum { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 400 12px/16px var(--fp-font); color: var(--lab-text); }
+.fp-vstrip[data-compact] .fp-vtile { grid-template-columns: auto auto; align-items: center; width: auto; padding: 2px 6px 2px 2px; gap: 5px; }
+.fp-vstrip[data-compact] .fp-vtile-img, .fp-vstrip[data-compact] .fp-vtile-icon { width: auto; height: 32px; }
+.fp-vstrip-more { align-self: center; font: 600 12px/16px var(--lab-font-mono); color: var(--lab-muted); }
+
+/* the variant in the third layer */
+.fp-vdialog { display: grid; gap: 14px; }
+.fp-vdialog-img { width: 100%; max-height: 62dvh; object-fit: contain; background: var(--fp-paper); border: 1px solid var(--lab-line); }
+.fp-vdialog-spike { height: min(62dvh, 640px); }
+.fp-vdialog-spike .dc-spike { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.fp-vdialog-spike .dc-spike-fit { flex: none; position: relative; overflow: hidden; box-shadow: 0 0 0 1px var(--lab-line); }
+.fp-vdialog-spike .dc-spike-fit iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: var(--lab-ink-deep); }
+.fp-vdialog-text { font: 400 14px/20px var(--fp-font); color: var(--lab-text); }
+.fp-vdialog-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fp-vdialog-actions a.fp-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+
+/* where a decision's media sits */
+.fp-dmedia { display: grid; gap: 6px; min-width: 0; }
+.fp-qrow .fp-sthumb, .fp-qrow .fp-vstrip { padding-left: 22px; }
+.fp-ccard li > .fp-sthumb, .fp-ccard li > .fp-vstrip { padding: 0 10px 6px 33px; }
+
+/* Markdown drawn by the shared parser (src/components/decide), in hall text */
+:is(.fp-hall, .fp-pop) .dc-code { padding: 0 4px; font: 500 .9em/1 var(--lab-font-mono); background: var(--fp-tint); color: var(--lab-ink-deep); overflow-wrap: anywhere; }
+:is(.fp-hall, .fp-pop) .dc-md-link { color: var(--lab-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+:is(.fp-hall, .fp-pop) .dc-md { white-space: normal; }
+:is(.fp-hall, .fp-pop) .dc-md > * + * { margin-top: 6px; }
+:is(.fp-hall, .fp-pop) .dc-md > [data-gap] { margin-top: 12px; }
+:is(.fp-hall, .fp-pop) .dc-md > .dc-md-head { font: 700 12px/16px var(--fp-font); letter-spacing: .05em; text-transform: uppercase; color: var(--lab-ink-deep); }
+:is(.fp-hall, .fp-pop) .dc-md > ul, :is(.fp-hall, .fp-pop) .dc-md > ol { padding-left: 1.25em; }
+:is(.fp-hall, .fp-pop) .dc-md > ul { list-style: disc; }
+:is(.fp-hall, .fp-pop) .dc-md > ol { list-style: decimal; }
+:is(.fp-hall, .fp-pop) .dc-md li + li { margin-top: 3px; }

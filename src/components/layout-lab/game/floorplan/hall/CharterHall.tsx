@@ -6,18 +6,25 @@
  * decision area the room gathers (vision, play, systems, ship, rights): each decision as a line (mark, label, the
  * answer or draft in one clipped line), every line opening its decision. An area the agent drew a hall for has a
  * "Detail" button that opens that view in the third layer, so the charter stays one screen.
+ * A line's text is read through /decide's Markdown parser as plain text (marks dropped: the line is a button, and a
+ * link inside a button would be a control inside a control). A decision with a Decision Studio exploration carries
+ * its picture under its line: the winning variant at 40 px with Open in Decide, or the live round's tiles.
  */
 import { useState } from 'react';
 import type { StatusSnapshot } from '@pof-std/contracts';
+import { plainInline } from '@/components/decide/inlineMarkdown';
 import { Block, HallBlocks } from '../blocks/Block';
 import { MilestoneLine } from '../blocks/MilestoneLine';
 import { MarkGlyph } from '../DecisionMark';
 import { markName } from '../model';
 import { areaLabel, hallLayoutOf, type Room } from '../planModel';
 import { FpModal } from '../production/FpModal';
+import { useStudioMedia } from './useStudioMedia';
+import { DecisionMedia } from './VariantStrip';
 
 export function CharterHall({ snap, room, onOpen }: { snap: StatusSnapshot; room: Room; onOpen: (dimension: string) => void }) {
   const [detail, setDetail] = useState<string | null>(null);
+  const { media, refetch } = useStudioMedia(snap.gameId, snap.asOf);
   const { lead } = hallLayoutOf(room.view);
   const areas = room.area.def.areas;
   const detailBlocks = detail ? (snap.views?.[detail]?.hall ?? snap.views?.[detail]?.room ?? []) : [];
@@ -42,7 +49,7 @@ export function CharterHall({ snap, room, onOpen }: { snap: StatusSnapshot; room
               </h4>
               <ul>
                 {ds.map((d) => {
-                  const text = d.answer ?? d.proposal ?? (d.state === 'na' ? d.reason ?? 'Not needed' : d.question);
+                  const text = plainInline(d.answer ?? d.proposal ?? (d.state === 'na' ? d.reason ?? 'Not needed' : d.question));
                   return (
                     <li key={d.id}>
                       <button type="button" className="fp-ccard-row focus-ring" onClick={() => onOpen(d.id)} aria-label={`${markName(d)}: ${text}`}>
@@ -50,6 +57,7 @@ export function CharterHall({ snap, room, onOpen }: { snap: StatusSnapshot; room
                         <b>{d.label}</b>
                         <span title={text}>{text}</span>
                       </button>
+                      <DecisionMedia gameId={snap.gameId} dimension={d.id} name={d.label} media={media[d.id]} size="sm" onPicked={refetch} />
                     </li>
                   );
                 })}

@@ -3,7 +3,9 @@
 /**
  * The hall with a decision open ("<Room> › <Decision>"). When the agent drew it a view (a cast sheet for Characters):
  * the compact decision strip over that view, with the problems on it and the room's other decisions in a side
- * column. Else the full decision sheet, the room's other decisions at the foot of its side column.
+ * column. Else the full decision sheet, the room's other decisions at the foot of its side column. Either way, when the
+ * decision has a Decision Studio exploration, its picture leads: the winning variant (96 px, "Picked B · round 3",
+ * Open in Decide) or the live round's tiles, each opening the variant with Pick this.
  */
 import { roomOfDecision, type StatusSnapshot } from '@pof-std/contracts';
 import { HallBlocks } from '../blocks/Block';
@@ -15,6 +17,8 @@ import type { GameStatus } from '../useGameStatus';
 import { Breadcrumb } from './Breadcrumb';
 import { DecisionChips } from './DecisionChips';
 import { DecisionStrip } from './DecisionStrip';
+import { useStudioMedia } from './useStudioMedia';
+import { DecisionMedia } from './VariantStrip';
 
 export function DecisionHall({ snap, dimension, act, onHome, onRoom, onOpen }: {
   snap: StatusSnapshot; dimension: string; act: GameStatus['act'];
@@ -27,6 +31,13 @@ export function DecisionHall({ snap, dimension, act, onHome, onRoom, onOpen }: {
   const room = all.filter((x) => x.room === areaId);
   const pending = new Set(room.filter((x) => decisionClick(snap, x.id, x.label)?.state === 'pending').map((x) => x.id));
   const view = snap.views?.[dimension]?.hall;
+  const { media, refetch } = useStudioMedia(snap.gameId, snap.asOf);
+  const m = media[dimension];
+  const pictures = m ? (
+    <div className="fp-dmedia" data-testid="fp-decision-media">
+      <DecisionMedia gameId={snap.gameId} dimension={dimension} name={d?.label ?? dimension} media={m} onPicked={refetch} />
+    </div>
+  ) : null;
   const chips = room.length > 1
     ? <DecisionChips decisions={room} current={dimension} pending={pending} onOpen={onOpen} title={`${area} decisions`} /> : null;
   return (
@@ -37,6 +48,7 @@ export function DecisionHall({ snap, dimension, act, onHome, onRoom, onOpen }: {
         <div className="fp-split">
           <div className="fp-split-main fp-hall-pad">
             <DecisionStrip key={dimension} d={d} act={act} note={decisionClick(snap, dimension, d.label)} />
+            {pictures}
             <HallBlocks blocks={view} />
           </div>
           {(d.problems.length > 0 || chips) && (
@@ -48,6 +60,7 @@ export function DecisionHall({ snap, dimension, act, onHome, onRoom, onOpen }: {
         </div>
       ) : (
         <div className="fp-hall-pad fp-hall-scroll">
+          {pictures}
           <DecisionSheet key={dimension} snap={snap} dimension={dimension} act={act} side={chips} />
         </div>
       )}

@@ -347,6 +347,22 @@ target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five board
   draft and options on the left; where it came from, its problems and its history, folded, on the right). Review is
   one draft at a time with the queue beside it; Enter confirms and steps on, arrows step, Escape closes. Escape steps
   back one level everywhere.
+- **The Decision Studio's pictures in the hall** (2026-12-19, spark decide-to-floor-plan): `hall/useStudioMedia.ts`
+  reads `GET /api/games/<id>/studio/media` (`pof.studio-media/1`, wire types in `@/lib/decision-studio/media.ts`) once
+  per game and status version (a module cache keyed by game, so every hall part shares one read; it reads again when
+  the snapshot's `asOf` moves, i.e. on each `status.changed` re-read, or after a pick). Loading and every failure are
+  "no media": the hall stays text, silently. A decision whose exploration is **picked** shows `hall/StudioThumb.tsx`:
+  the picked variant's first image as a 16:9 cover (96 px on the decision page, 40 px in a draft or charter row), a
+  "Live" chip for a spike with no still, the chip "Picked B · round 3" and **Open in Decide** (`decideUrls.decide`); in
+  a row a text pick draws nothing (the row already says the answer). One still **exploring** shows
+  `hall/VariantStrip.tsx`: up to six tiles of the newest round (image or kind glyph, label, summary clipped; compact in
+  rows); a tile opens the variant in `FpModal` (image large, or the spike in the same `sandbox="allow-scripts"` frame
+  as /decide's `SpikeFrame`), its summary as Markdown blocks, **Pick this** (posts `{ explorationId, verdicts: [],
+  pickVariantId }` to `/studio/submit` with a fresh `x-poof-gate` token, exactly what /decide sends for a pick with no
+  note; off while in flight) and Open in Decide. Draft and question text in the hall goes through /decide's parser
+  (`inlineMarkdown.tsx`, `OptionText` `BodyBlocks`); charter rows are buttons, so they show its plain text
+  (`plainInline`). The top move's controls run through `useOnceRunner`, a synchronous in-flight guard over
+  `useActionRunner`, so one click posts once.
 - **For the agent:** the guide's Rooms, Production and Daily run sections say which room draws what, how to write the
   production (`setProduction`, every state from a file) and to log each lane or task with `logWork`. The views section says a room draws ONE block at rest (write it as one visual block) and
   the detail belongs in the hall. `VIEW_ROOM_MAX` stays 3, so views written before stay valid. Since 2026-12-18 it
