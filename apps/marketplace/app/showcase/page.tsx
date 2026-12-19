@@ -18,7 +18,7 @@ export default function ShowcasePage() {
   const playable = playableIds(s.games.map((g) => g.id));
   const hours = Math.round(s.games.reduce((sum, g) => sum + g.hours, 0) / s.games.length);
   return (
-    <ShelfPage stage="A" view="home" mastHere={false}>
+    <ShelfPage stage="A" view="home" mastCurrent="showcase">
       <div className="sc-intro">
         <Headline lead="Make your" word="dream game" />
         <p>

@@ -106,8 +106,10 @@ make their own dream game; it does not sell the ten. Built on prototype "A. The 
 - **Data**: `data/showcase.json` (tracked): `featured`, `agent`, `engine`, `split` and per game `id`, `title`, `genre`,
   `logline` (the prototype's G array), `hours` (agent time), `commits`, `fps` (measured at 1080p) and `controls` (each game's
   `REPORT.json`). These are the only numbers the page shows. Loader: `src/data/showcase.ts` `getShowcase()`.
-- **Page**: `app/showcase/page.tsx` (server) renders `ShelfPage stage="A"` with `mastHere={false}` (the masthead marks no link as
-  current; the masthead's links are code, not data, so it has no Showcase link yet) and the client island
+- **Page**: `app/showcase/page.tsx` (server) renders `ShelfPage stage="A"` with `mastCurrent="showcase"`: the masthead (`src/shelf/Masthead.tsx`)
+  carries a Showcase link on every shelf page (Create / First collection / Browse, Showcase, What Poof does, In development)
+  and marks it current here. At 420 px and below the last link reads "In development" (its accessible name stays "A game in
+  development") so the four links keep a gap down to 360 px. The page also renders the client island
   `src/shelf/showcase/Showcase.tsx` (styles `src/shelf/styles/showcase.css`, all `sc-*`). The header shows one game: looping clip
   with a Pause/Play clip button, the approved concept picture pinned on it, title, genre, cover, "made by one AI agent ... in about N
   hours, from one approved picture", the three facts, Play and "Make your own game" (`data-act="agent"`, the agent dialog). A grid
@@ -125,10 +127,15 @@ make their own dream game; it does not sell the ten. Built on prototype "A. The 
   repo's sibling `../poof-showcase`) writes `public/art/showcase/` with sharp: covers 800 w + 400 w webp (2:3), gameplay frames
   1280 w (clip posters), concept pictures 640 w, clips copied as is; idempotent, prunes, and fails over a 25 MB budget. Measured
   2026-12-18: 50 files, 20.2 MiB (clips 15.2 MiB). It also copies each `games/<id>/dist` into `public/play/<id>/` (17 to 177 MB
-  each, about 700 MB in all), which `apps/marketplace/.gitignore` keeps out of git. A static export made while `public/play` is
-  present copies the builds into `out/play/`; one made without it has no Play buttons.
+  each, about 700 MB in all), which `apps/marketplace/.gitignore` keeps out of git.
+- **Not hosted (owner decision 2026-12-19)**: the playable builds are not exposed while the site and Poof are early; storage for
+  marketplace games will be designed later. `playEnabled()` in `playable.ts` turns Play off in a production build unless
+  `SHOWCASE_PLAY=1` (under `next dev` Play stays on for local review), and `npm run build` ends with `scripts/strip-play.mjs`,
+  which deletes `out/play/` (the export copies `public/`) unless `SHOWCASE_PLAY=1`. A normal build therefore shows each game's
+  clip and the no-build note, and ships no game files.
 - **Tests**: `test/showcase.test.tsx` (facts equal the brief's table, no nulls, every media file exists, the media budget,
-  `public/play/` ignored, `playableIds`, and the island rendered with and without builds).
+  `public/play/` ignored, `playableIds`, `playEnabled` and the build's strip step, the masthead's Showcase link, and the island
+  rendered with and without builds).
 
 ## Tokens and fonts
 

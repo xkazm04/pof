@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { AgentSource } from './agent/instructions';
 import { realGame, shelfArtSet, shelfFrameworks, shelfGenres } from './data';
 import type { Catalog } from './format';
-import { Masthead } from './Masthead';
+import { Masthead, type MastCurrent } from './Masthead';
 import type { DuoPanel } from './parts';
 import { ShelfRuntime } from './runtime/ShelfRuntime';
 import type { ShelfFramework, ShelfGame, Stage, View } from './types';
@@ -42,14 +42,14 @@ export interface ShelfPageProps {
   readonly agentSource?: AgentSource;
   readonly prevHref?: string;
   readonly nextHref?: string;
-  /** False on a page that is not the masthead's first link (the showcase): no link is marked current. */
-  readonly mastHere?: boolean;
+  /** The masthead link marked current: the stage's first link (default) or 'showcase' on /showcase/. */
+  readonly mastCurrent?: MastCurrent;
   /** Rendered before the masthead (the cover's arrival veil). */
   readonly before?: ReactNode;
   readonly children: ReactNode;
 }
 
-export function ShelfPage({ stage, view, games, agentSource, prevHref, nextHref, mastHere = true, before, children }: ShelfPageProps) {
+export function ShelfPage({ stage, view, games, agentSource, prevHref, nextHref, mastCurrent = 'first', before, children }: ShelfPageProps) {
   return (
     <ShelfRuntime
       stage={stage}
@@ -62,7 +62,7 @@ export function ShelfPage({ stage, view, games, agentSource, prevHref, nextHref,
       {...(nextHref ? { nextHref } : {})}
     >
       {before}
-      <Masthead stage={stage} home={view === 'home'} here={mastHere} />
+      <Masthead stage={stage} home={view === 'home'} current={mastCurrent} />
       <main id="main" tabIndex={-1}>
         {children}
       </main>

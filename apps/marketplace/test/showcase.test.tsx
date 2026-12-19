@@ -9,7 +9,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { getShowcase } from '@m/data/showcase';
 import { showcaseMedia } from '@m/shelf/showcase/media';
-import { playableIds } from '@m/shelf/showcase/playable';
+import { Masthead } from '@m/shelf/Masthead';
+import { playEnabled, playableIds } from '@m/shelf/showcase/playable';
 import { Showcase } from '@m/shelf/showcase/Showcase';
 
 // The island's one router dependency (ShelfLink: next/link + prefetch on intent) needs a mounted app router.
@@ -105,6 +106,40 @@ describe('playable builds', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('offers no Play in a production build unless SHOWCASE_PLAY=1 (the builds are not hosted yet)', () => {
+    expect(playEnabled({ NODE_ENV: 'development' })).toBe(true);
+    expect(playEnabled({ NODE_ENV: 'test' })).toBe(true);
+    expect(playEnabled({ NODE_ENV: 'production' })).toBe(false);
+    expect(playEnabled({ NODE_ENV: 'production', SHOWCASE_PLAY: '1' })).toBe(true);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poof-showcase-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'play', 'jrpg'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'play', 'jrpg', 'index.html'), '<!doctype html>');
+      expect(playableIds(['jrpg'], dir, false)).toEqual([]);
+      expect(playableIds(['jrpg'], dir, true)).toEqual(['jrpg']);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('the build drops out/play/ after the export', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(APP, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+    expect(pkg.scripts.build).toMatch(/node scripts\/strip-play\.mjs$/);
+  });
+});
+
+describe('the masthead', () => {
+  // ShelfLink is mocked above (href + class only), so "current" is read from the selected class.
+  const links = (html: string) => [...html.matchAll(/<a href="([^"]+)" class="([^"]*)">([^<]+)<\/a>/g)].map((m) => ({ href: m[1], cls: m[2], text: m[3] }));
+  it('links to the showcase from every stage and marks it current only on /showcase/', () => {
+    for (const stage of ['A', 'B', 'C'] as const) {
+      const nav = links(renderToStaticMarkup(<Masthead stage={stage} home={false} />));
+      expect(nav.find((l) => l.text === 'Showcase')).toEqual({ href: '/showcase/', cls: 'as-btn', text: 'Showcase' });
+    }
+    const nav = links(renderToStaticMarkup(<Masthead stage="A" home current="showcase" />));
+    expect(nav.filter((l) => l.cls.includes('selected')).map((l) => l.text)).toEqual(['Showcase']);
   });
 });
 
