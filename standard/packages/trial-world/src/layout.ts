@@ -10,7 +10,6 @@
  *   loop and on a lattice inside it, then thinned evenly to a seeded count within
  *   `recipe.town.buildings` (1..63). Building `n` is entity `reservedEntityBase + 64 n` (its
  *   interior's props follow it). When the town cannot hold its minimum that way, the avenue is tried
- *   towards each other loop vertex (nearest the opposite first), and then, still with the avenue
  *   towards each other loop vertex (nearest the opposite first), then without an avenue (the
  *   approach then keeps to the loop and does not enter the centre); then the same again with the
  *   orbit radius moved to the nearest value (0.25 m steps, 2 m to the town radius) that stays 2 m

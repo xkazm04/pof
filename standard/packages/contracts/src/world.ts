@@ -47,6 +47,7 @@ export const WorldSchema = z
     catalog: z.strictObject({ path: RelPath, sha256: Sha256, bytes: Count }),
     /** The blobs a cold start needs before play. */
     bootstrap: z.array(Sha256),
+    /** `yaw` in radians: 0 looks toward +z, positive turns toward +x. */
     spawn: z.strictObject({ x: Num, y: Num, z: Num, yaw: Num }),
     routes: z
       .array(
@@ -58,6 +59,7 @@ export const WorldSchema = z
         }),
       )
       .min(1),
+    /** `yaw` in radians: 0 looks toward +z, positive turns toward +x; `y` is the ground. */
     teleports: z.array(z.strictObject({ id: Slug, x: Num, y: Num, z: Num, yaw: Num })),
     mutationSites: z.array(
       z.strictObject({

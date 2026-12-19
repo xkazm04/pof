@@ -108,10 +108,15 @@ export type ResourceDescriptor = z.infer<typeof ResourceDescriptorSchema>;
 /* ------------------------------------------------------ materials and layers */
 
 export const MaterialEntrySchema = z.strictObject({
+  /** sRGB reflectance; alpha matters only with `alpha: 'mask'`. */
   baseColor: Index.optional(),
+  /** Linear, `rgb = n * 0.5 + 0.5`: world space (terrain) or tangent space with +Y toward image row 0, per `normalSpace`. */
   normal: Index.optional(),
+  /** Linear: r occlusion (255 = open), g roughness, b metal. */
   orm: Index.optional(),
+  /** sRGB emitted colour, no intensity. */
   emissive: Index.optional(),
+  /** Linear: r sun visibility (255 = lit) for the sun direction the generator baked (terrain only). */
   light: Index.optional(),
   normalSpace: z.enum(['tangent', 'world', 'none']),
   vertexColor: z.enum(['none', 'tint', 'ao']),
@@ -131,8 +136,11 @@ export const PlacementSchema = z.strictObject({
   lod: Index,
   /** One material index per primitive slot of the mesh. */
   materials: z.array(Index),
+  /** World = translate(t) * rotate(r) * scale(s) * asset-local: scale, then rotate, then translate. */
   t: Vec3,
+  /** Unit quaternion in x, y, z, w order. */
   r: Vec4,
+  /** Uniform scale. */
   s: z.number().gt(0),
 });
 export type Placement = z.infer<typeof PlacementSchema>;
@@ -140,6 +148,11 @@ export type Placement = z.infer<typeof PlacementSchema>;
 export const LayerEntrySchema = z.strictObject({
   /** Everything that must be resident for the layer. */
   resources: z.array(Index),
+  /**
+   * The heightfield's first sample sits at the minimum corner of the layer's cell, shard or grid and its
+   * `(samples - 1) * spacing` spans it; drawn as `heightfieldTriangles(samples, stride)` (stride divides
+   * samples - 1); UV = (position - min) / extent, then the material's `uvScale` / `uvOffset`.
+   */
   terrain: z.strictObject({ heightfield: Index, stride: Count, material: Index, entity: EntityId }).optional(),
   placements: z.array(PlacementSchema),
 });

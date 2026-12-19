@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The generator of the 3D trial's world: the recipe, a deterministic random source, the pure world function (terrain, river, town, roads, ground materials) and the per-cell heightfields.",
+  "description": "The generator of the 3D trial's world: the recipe, the world function, heightfields, the terrain bake, the kit adapters, the layout, interior and route planners, and generateWorld with its command line.",
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts"
