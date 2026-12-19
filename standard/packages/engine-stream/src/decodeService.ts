@@ -6,7 +6,7 @@
  */
 import type { HeightfieldResource, MeshResource, TextureResource } from '@pof-std/contracts';
 import type { MeshDecode, MeshLod, ResourceCommand, TextureTarget } from '@pof-std/engine-render3d';
-import { buildTerrainMesh, canonicalVertices, decodePhf1, decodePms1, levelSize, limitsFor, suffixRange, uastcLevelBytes, type DecodeLimits } from '@pof-std/engine-world';
+import { buildTerrainMesh, canonicalVertices, decodePhf1, decodePms1, levelSize, limitsFor, suffixRange, uastcLevelBytes } from '@pof-std/engine-world';
 import { createTextureCodec, type CodecBinaries, type TextureCodec } from './codec.ts';
 
 export interface DecodedTexture {
@@ -28,17 +28,25 @@ export interface DecodedMeshes {
 
 export interface TerrainOptions { stride: number; skirtMetres: number; partCells?: number }
 
+/**
+ * Every call may detach its input bytes (`range` or `blob`): the worker implementation transfers them when the view
+ * covers its whole ArrayBuffer. Callers must not read the input after the call, whichever implementation they hold.
+ * Descriptors are not parsed here (a worker receives them unvalidated), so the service checks what it relies on.
+ */
 export interface DecodeService {
   /**
    * `range` holds the bytes of levels base..last (`suffixRange(d, base)`, `whole` false) or the whole blob (`whole`
-   * true). Rejects, naming the texture's sha256 and the level, when `base` is outside the levels, when the target is
-   * a block target and level `base` is not a multiple of 4 on both sides, when `range` has the wrong length or a level
-   * lies outside it, and when a level does not inflate to its UASTC size. Never reads past `range`.
+   * true). Rejects, naming the texture's sha256 and a level, when the descriptor's sides are not integers in 4..8192
+   * that are multiples of 4, when it lists more levels than the full mip chain, when its supercompression is not
+   * `none` or `zstd`, when `base` is outside the levels, when the target is a block target and level `base` is not a
+   * multiple of 4 on both sides, when `range` has the wrong length or a level lies outside it, when a level does not
+   * inflate to its UASTC size, and when Basis cannot transcode a level. Never reads past `range`. The input may be
+   * detached by the call.
    */
   texture(range: Uint8Array, whole: boolean, d: TextureResource, base: number, target: TextureTarget): Promise<DecodedTexture>;
-  /** Every LOD of a PMS1 blob, one part per slot; rejects with the decoder's reason and detail. */
+  /** Every LOD of a PMS1 blob, one part per slot; rejects with the decoder's reason and detail. The input may be detached. */
   mesh(blob: Uint8Array, d: MeshResource): Promise<DecodedMeshes>;
-  /** One LOD built by `buildTerrainMesh` from a PHF1 blob. */
+  /** One LOD built by `buildTerrainMesh` from a PHF1 blob. The input may be detached. */
   terrain(blob: Uint8Array, d: HeightfieldResource, o: TerrainOptions): Promise<DecodedMeshes>;
   /** Rejects every pending and later call. */
   close(): void;
@@ -54,16 +62,9 @@ function boxRadius(min: readonly number[], max: readonly number[]): number {
   return Math.hypot(...[0, 1, 2].map((a) => Math.max(Math.abs(min[a]), Math.abs(max[a]))));
 }
 
-/**
- * `limitsFor(d)` with a byte ceiling the decoded arrays can meet. `limitsFor` sets `maxBytes` to the stored blob
- * size, and the PMS1 decoder holds the decoded vertex and index bytes to that same ceiling, so a meshopt-compressed
- * blob (decoded larger than stored) would be refused. The stored size is still held to `d.bytes`: the decoder's own
- * first check is `bytes.length > maxBytes`, so `mesh` checks it before the call.
- */
-function meshLimits(d: MeshResource): DecodeLimits {
-  const indexBytes = d.indexWidth / 8;
-  return { ...limitsFor(d), maxBytes: Math.max(d.bytes, d.vertexCount * d.vertexStride, ...d.lods.map((l) => l.indexCount * indexBytes)) };
-}
+/** Levels in a full chain from `width` x `height` down to 1 x 1. */
+const fullChain = (width: number, height: number): number => Math.floor(Math.log2(Math.max(width, height))) + 1;
+const isTextureSide = (n: unknown): boolean => Number.isInteger(n) && (n as number) >= 4 && (n as number) <= 8192 && (n as number) % 4 === 0;
 
 /** Decodes in the calling thread (Node tests, the reference run). */
 export function createDecodeService(codec: TextureCodec): DecodeService {
@@ -74,7 +75,12 @@ export function createDecodeService(codec: TextureCodec): DecodeService {
     const fail = (level: number, why: string): never => {
       throw new Error(`texture ${d.sha256} level ${level}: ${why}`);
     };
+    if (!isTextureSide(d.width) || !isTextureSide(d.height)) fail(0, `sides ${String(d.width)}x${String(d.height)} must be integers in 4..8192 that are multiples of 4`);
+    if (!Array.isArray(d.levels) || d.levels.length === 0) fail(0, 'the descriptor lists no levels');
     const last = d.levels.length - 1;
+    const chain = fullChain(d.width, d.height);
+    if (d.levels.length > chain) fail(last, `${d.levels.length} levels is more than the full chain of ${chain} for ${d.width}x${d.height}`);
+    if (d.supercompression !== 'none' && d.supercompression !== 'zstd') fail(0, `supercompression ${String(d.supercompression)} is not none or zstd`);
     if (!Number.isInteger(base) || base < 0 || base > last) fail(base, `the base is outside the ${d.levels.length} levels`);
     const size = levelSize(d.width, d.height, base);
     if (BLOCK_TARGETS.has(target) && (size.width % 4 !== 0 || size.height % 4 !== 0)) {
@@ -97,7 +103,7 @@ export function createDecodeService(codec: TextureCodec): DecodeService {
       const lv = d.levels[k];
       const start = lv.offset - origin;
       const end = start + lv.bytes;
-      if (!(start >= 0 && end <= range.length)) fail(k, `bytes ${start}..${end} lie outside the ${range.length}-byte range`);
+      if (!(Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && end <= range.length)) fail(k, `bytes ${start}..${end} lie outside the ${range.length}-byte range`);
       const s = levelSize(d.width, d.height, k);
       try {
         const t0 = performance.now();
@@ -116,9 +122,10 @@ export function createDecodeService(codec: TextureCodec): DecodeService {
 
   async function mesh(blob: Uint8Array, d: MeshResource): Promise<DecodedMeshes> {
     if (closed) throw closedError();
+    // limitsFor's maxBytes also bounds the decoded arrays, so it no longer holds the stored size to d.bytes: check it here.
     if (blob.length > d.bytes) throw new Error(`mesh ${d.sha256}: too-large: ${blob.length} bytes exceeds the descriptor's ${d.bytes}`);
     const t0 = performance.now();
-    const r = await decodePms1(blob, meshLimits(d));
+    const r = await decodePms1(blob, limitsFor(d));
     if (!r.ok) throw new Error(`mesh ${d.sha256}: ${r.reason}: ${r.detail}`);
     const m = r.value;
     const vertices = canonicalVertices(m);
@@ -170,7 +177,12 @@ export function createDecodeService(codec: TextureCodec): DecodeService {
 /** The part of a DOM `Worker` (page side) or worker scope (`self`) the protocol uses, so a Node test can stand in. */
 export interface WorkerLike {
   postMessage(message: unknown, transfer?: Transferable[]): void;
-  addEventListener(type: 'message', listener: (e: { data: unknown }) => void): void;
+  /**
+   * `message` carries the data. A page-side worker also fires `error` (the worker died or its script failed to load)
+   * and `messageerror` (a reply that would not deserialise); the client listens for both. The worker side listens for
+   * `message` only.
+   */
+  addEventListener(type: 'message' | 'error' | 'messageerror', listener: (e: { data?: unknown; message?: unknown }) => void): void;
 }
 
 /** The worker's first message: the codec binaries. */
@@ -201,15 +213,31 @@ export function initDecodeWorker(worker: WorkerLike, b: CodecBinaries): void {
 
 /**
  * A DecodeService whose work runs in `worker` (which must run `serveDecodeRequests` and have had `initDecodeWorker`).
- * Same answers as `createDecodeService`. The input's buffer is transferred to the worker, so the caller's `range` or
- * `blob` is detached (length 0) once the call returns, together with every other view of the same ArrayBuffer: pass
- * a copy to keep the bytes. The answer's buffers are transferred back. `close()` rejects what is pending and every later
- * call; terminating the worker is the caller's.
+ * Same answers as `createDecodeService`. Input: a view that covers its whole ArrayBuffer is transferred, so the
+ * caller's `range` or `blob` is detached (length 0) once the call returns; a view of part of a buffer (a subarray) is
+ * copied first and the copy transferred, so bytes the caller did not pass are never detached. The answer's buffers are
+ * transferred back. An `error` or `messageerror` event marks the service failed: every pending call rejects with an
+ * Error naming the event, and every later call rejects at once with the same reason, so a runtime reports the worker
+ * as dead instead of waiting on it. `close()` rejects what is pending and every later call; terminating the worker is
+ * the caller's.
  */
 export function connectDecodeWorker(worker: WorkerLike): DecodeService {
   let next = 1;
   let closed = false;
+  let failure: string | undefined;
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+  const failAll = (why: string): void => {
+    for (const p of pending.values()) p.reject(new Error(why));
+    pending.clear();
+  };
+  const onFailure = (type: 'error' | 'messageerror') => (e: { message?: unknown }): void => {
+    if (failure !== undefined) return;
+    const detail = typeof e?.message === 'string' && e.message !== '' ? `: ${e.message}` : '';
+    failure = `the decode worker failed (${type}${detail})`;
+    failAll(failure);
+  };
+  worker.addEventListener('error', onFailure('error'));
+  worker.addEventListener('messageerror', onFailure('messageerror'));
   worker.addEventListener('message', (e) => {
     const r = e.data as DecodeReply | undefined;
     if (r === null || typeof r !== 'object' || typeof r.id !== 'number') return;
@@ -219,12 +247,17 @@ export function connectDecodeWorker(worker: WorkerLike): DecodeService {
     if (r.ok === true) p.resolve(r.result);
     else p.reject(new Error(typeof r.error === 'string' ? r.error : 'the decode worker failed without a message'));
   });
-  function call<T>(request: DecodeRequest, input: Uint8Array): Promise<T> {
+  /** The bytes to send: the view itself when it covers its whole buffer (transferred), else a copy of just its bytes. */
+  const sendable = (input: Uint8Array): Uint8Array => (input.byteOffset === 0 && input.byteLength === input.buffer.byteLength ? input : input.slice());
+  function call<T>(build: (bytes: Uint8Array) => DecodeRequest, input: Uint8Array): Promise<T> {
     if (closed) return Promise.reject(closedError());
+    if (failure !== undefined) return Promise.reject(new Error(failure));
+    const bytes = sendable(input);
+    const request = build(bytes);
     return new Promise<T>((resolve, reject) => {
       pending.set(request.id, { resolve: resolve as (v: unknown) => void, reject });
       try {
-        worker.postMessage(request, buffersOf([input]));
+        worker.postMessage(request, buffersOf([bytes]));
       } catch (e) {
         pending.delete(request.id);
         reject(e instanceof Error ? e : new Error(String(e)));
@@ -232,13 +265,12 @@ export function connectDecodeWorker(worker: WorkerLike): DecodeService {
     });
   }
   return {
-    texture: (range, whole, d, base, target) => call<DecodedTexture>({ id: next++, op: 'texture', range, whole, d, base, target }, range),
-    mesh: (blob, d) => call<DecodedMeshes>({ id: next++, op: 'mesh', blob, d }, blob),
-    terrain: (blob, d, o) => call<DecodedMeshes>({ id: next++, op: 'terrain', blob, d, o }, blob),
+    texture: (range, whole, d, base, target) => call<DecodedTexture>((bytes) => ({ id: next++, op: 'texture', range: bytes, whole, d, base, target }), range),
+    mesh: (blob, d) => call<DecodedMeshes>((bytes) => ({ id: next++, op: 'mesh', blob: bytes, d }), blob),
+    terrain: (blob, d, o) => call<DecodedMeshes>((bytes) => ({ id: next++, op: 'terrain', blob: bytes, d, o }), blob),
     close() {
       closed = true;
-      for (const p of pending.values()) p.reject(new Error('the decode service was closed with this request pending'));
-      pending.clear();
+      failAll('the decode service was closed with this request pending');
     },
   };
 }
@@ -254,7 +286,19 @@ const isInit = (m: unknown): m is DecodeWorkerInit =>
  */
 export function serveDecodeRequests(scope: WorkerLike, o?: { nodeRequire?: unknown }): void {
   let service: Promise<DecodeService> | undefined;
-  const reply = (r: DecodeReply, transfer: Transferable[] = []): void => scope.postMessage(r, transfer);
+  /** Posts a reply; never throws. A result that cannot be posted (it will not clone) is answered as a failure instead. */
+  const reply = (r: DecodeReply, transfer: Transferable[] = []): void => {
+    try {
+      scope.postMessage(r, transfer);
+    } catch (e) {
+      if (!r.ok) return; // even a plain error reply could not be posted: nothing more can be sent
+      try {
+        scope.postMessage({ id: r.id, ok: false, error: `the decode worker could not post its answer: ${message(e)}` } satisfies DecodeReply);
+      } catch {
+        // the scope itself refuses messages; there is no channel left to report on
+      }
+    }
+  };
   async function answer(m: DecodeRequest): Promise<void> {
     const id = m.id;
     try {

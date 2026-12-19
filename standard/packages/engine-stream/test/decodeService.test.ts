@@ -69,6 +69,37 @@ describe('textures', () => {
     await expect(createDecodeService(fakeCodec()).texture(new Uint8Array(d.bytes), true, outside, 0, 'bc7')).rejects.toThrow(/level 0/);
   });
 
+  it('leaves its input intact in process', async () => {
+    const d = textures.quad16.descriptor;
+    const blob = textureBlob('quad16');
+    const before = blob.slice();
+    await service.texture(blob, true, d, 0, 'bc7');
+    expect(blob).toEqual(before);
+    const m = blobOf(building);
+    await service.mesh(m, building);
+    expect(m.byteLength).toBe(building.bytes);
+  });
+
+  it('refuses a descriptor it cannot trust: too many levels, bad sides, unknown supercompression', async () => {
+    const d = textures.quad16.descriptor;
+    const fake = createDecodeService(fakeCodec());
+    const eight: TextureResource = { ...d, levels: [...d.levels, d.levels[4], d.levels[4], d.levels[4]] };
+    await expect(fake.texture(new Uint8Array(d.bytes), true, eight, 0, 'rgba8')).rejects.toThrow(new RegExp(`${d.sha256} level 7: 8 levels is more than the full chain of 5`));
+    for (const width of [15, 0, 8196, 1.5, 'x']) {
+      await expect(fake.texture(new Uint8Array(d.bytes), true, { ...d, width } as unknown as TextureResource, 0, 'rgba8')).rejects.toThrow(new RegExp(`${d.sha256} level 0: sides`));
+    }
+    await expect(fake.texture(new Uint8Array(d.bytes), true, { ...d, supercompression: 'lz' } as unknown as TextureResource, 0, 'rgba8')).rejects.toThrow(new RegExp(`${d.sha256} level 0: supercompression lz`));
+  });
+
+  it('refuses a zstd level of garbage and a level Basis cannot transcode, naming the texture and level', async () => {
+    const d = textures.quad16.descriptor;
+    const garbage = textureBlob('quad16');
+    garbage.fill(0x55, d.levels[1].offset, d.levels[1].offset + d.levels[1].bytes);
+    await expect(service.texture(garbage, true, d, 0, 'bc7')).rejects.toThrow(new RegExp(`${d.sha256} level 1: inflated level size`));
+    const refusing: TextureCodec = { ...fakeCodec(), transcode: () => { throw new Error('Basis could not transcode a 4x4 UASTC level to bc7'); } };
+    await expect(createDecodeService(refusing).texture(textureBlob('quad16'), true, d, 2, 'bc7')).rejects.toThrow(new RegExp(`${d.sha256} level 2: Basis could not transcode`));
+  });
+
   it('reports inflate and transcode time separately', async () => {
     const spin = (ms: number): void => {
       const end = performance.now() + ms;

@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { ResourceDescriptor, TextureResource } from '@pof-std/contracts';
 import { describe, expect, it } from 'vitest';
-import { baseLevelFor, DEFAULT_LIMITS, levelSize, limitsFor, residentTextureBytes, suffixRange } from '../src/index.ts';
-import { shard } from './fixtureWorld.ts';
+import { baseLevelFor, decodePms1, DEFAULT_LIMITS, levelSize, limitsFor, residentTextureBytes, suffixRange } from '../src/index.ts';
+import { blob, shard } from './fixtureWorld.ts';
 
 const quad16 = (JSON.parse(readFileSync(fileURLToPath(new URL('../../engine-stream/test/fixtures/textures/fixtures.json', import.meta.url)), 'utf8')) as { quad16: { descriptor: TextureResource } }).quad16.descriptor;
 
@@ -63,7 +63,17 @@ describe('limitsFor', () => {
   it('a mesh descriptor', () => {
     const d = shard.resources.find((r) => r.kind === 'mesh' && r.lods.length >= 2);
     if (d?.kind !== 'mesh') throw new Error('no mesh with two LODs');
-    expect(limitsFor(d)).toEqual({ ...DEFAULT_LIMITS, maxVertices: d.vertexCount, maxIndices: d.lods.reduce((n, x) => n + x.indexCount, 0), maxBytes: d.bytes });
+    const maxBytes = Math.max(d.bytes, d.vertexCount * d.vertexStride, Math.max(...d.lods.map((x) => x.indexCount)) * (d.indexWidth / 8));
+    expect(limitsFor(d)).toEqual({ ...DEFAULT_LIMITS, maxVertices: d.vertexCount, maxIndices: d.lods.reduce((n, x) => n + x.indexCount, 0), maxBytes });
+  });
+  it('lets every mesh of the miniature world decode, the building among them, whose vertices decode larger than its blob', async () => {
+    const meshes = shard.resources.filter((r) => r.kind === 'mesh');
+    const building = meshes.reduce((a, b) => (b.max[0] - b.min[0] > a.max[0] - a.min[0] ? b : a));
+    expect(building.vertexCount * building.vertexStride).toBeGreaterThan(building.bytes);
+    for (const d of meshes) {
+      const r = await decodePms1(blob(d), limitsFor(d));
+      expect(r.ok, r.ok ? '' : `${d.sha256}: ${r.reason} ${r.detail}`).toBe(true);
+    }
   });
   it('a heightfield and a texture descriptor', () => {
     const h = byKind('heightfield');

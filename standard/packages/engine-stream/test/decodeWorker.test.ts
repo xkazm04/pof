@@ -5,12 +5,28 @@ import {
   TARGET_ORDER, connectDecodeWorker, createDecodeService, createTextureCodec, initDecodeWorker, serveDecodeRequests,
   type DecodeService, type WorkerLike,
 } from '../src/index.ts';
+import { suffixRange } from '@pof-std/engine-world';
 import { basisBinaries, blobOf, copy, nodeRequire, shard, textureBlob, textures } from './helpers.ts';
+
+/** A WorkerLike whose events the test fires by hand. */
+function handWorker(): WorkerLike & { fire(type: 'message' | 'error' | 'messageerror', e: { data?: unknown; message?: unknown }): void; sent: unknown[] } {
+  const listeners = new Map<string, ((e: { data?: unknown; message?: unknown }) => void)[]>();
+  const sent: unknown[] = [];
+  return {
+    sent,
+    postMessage: (m) => void sent.push(m),
+    addEventListener: (type, l) => void listeners.set(type, [...(listeners.get(type) ?? []), l]),
+    fire: (type, e) => listeners.get(type)?.forEach((l) => l(e)),
+  };
+}
 
 /** A Node MessagePort as the structural worker the service speaks to. */
 const asWorker = (p: MessagePort): WorkerLike => ({
   postMessage: (m, transfer) => p.postMessage(m, transfer as never),
-  addEventListener: (type, listener) => p.on(type, (data: unknown) => listener({ data })),
+  addEventListener: (type, listener) => {
+    if (type === 'message') p.on('message', (data: unknown) => listener({ data }));
+    else if (type === 'messageerror') p.on('messageerror', (e: unknown) => listener({ message: e instanceof Error ? e.message : String(e) }));
+  },
 });
 
 const mesh = shard.resources.find((r): r is MeshResource => r.kind === 'mesh' && r.lods.length > 1) as MeshResource;
@@ -64,11 +80,26 @@ describe('the decode worker', () => {
     }
   });
 
-  it('transfers the input buffer to the worker', async () => {
+  it('transfers an input that covers its whole buffer', async () => {
     const blob = blobOf(mesh);
     const pending = remote.mesh(blob, mesh);
     expect(blob.byteLength).toBe(0);
     await pending;
+  });
+
+  it('copies an input that covers part of its buffer, so the rest is never detached', async () => {
+    const blob = textureBlob('quad16');
+    const before = blob.slice();
+    const s = suffixRange(quad, 1);
+    if (!s) throw new Error('no suffix');
+    const view = blob.subarray(s.offset, s.offset + s.bytes);
+    expect(view.byteOffset).toBeGreaterThan(0);
+    const b = await remote.texture(view, false, quad, 1, 'bc7');
+    expect(blob).toEqual(before);
+    expect(view.byteLength).toBe(s.bytes);
+    const a = await local.texture(blob.slice(s.offset, s.offset + s.bytes), false, quad, 1, 'bc7');
+    expect(b.levels).toEqual(a.levels);
+    expect([b.width, b.height]).toEqual([8, 8]);
   });
 
   it('rejects a failing request with its message, and the next request still works', async () => {
@@ -104,6 +135,46 @@ describe('the decode worker', () => {
     expect(rc.status === 'fulfilled' && rc.value.width).toBe(ids[2]);
     expect(rb.status === 'rejected' && (rb.reason as Error).message).toBe(`request ${ids[1]} failed`);
     s.close();
+  });
+
+  it('an error or messageerror event rejects what is pending and every later call with the event', async () => {
+    for (const type of ['error', 'messageerror'] as const) {
+      const w = handWorker();
+      const s = connectDecodeWorker(w);
+      const p = s.mesh(blobOf(mesh), mesh);
+      const q = s.texture(copy(textureBlob('quad16')), true, quad, 0, 'bc7');
+      w.fire(type, { message: 'boom' });
+      const want = `the decode worker failed (${type}: boom)`;
+      await expect(p).rejects.toThrow(want);
+      await expect(q).rejects.toThrow(want);
+      await expect(s.terrain(blobOf(field), field, { stride: 4, skirtMetres: 4 })).rejects.toThrow(want);
+      expect(w.sent.length).toBe(2); // the later call never reached the dead worker
+      // A late reply to a failed request is ignored.
+      w.fire('message', { data: { id: 1, ok: true, result: {} } });
+    }
+  });
+
+  it('the worker side answers a reply that cannot be posted as a failure, and never throws out of its handler', async () => {
+    const posts: unknown[] = [];
+    const w = handWorker();
+    w.postMessage = (m) => {
+      if ((m as { ok?: boolean }).ok === true) throw new Error('DataCloneError: refused');
+      posts.push(m);
+    };
+    serveDecodeRequests(w, { nodeRequire });
+    w.fire('message', { data: { kind: 'init', ...basisBinaries() } });
+    w.fire('message', { data: { id: 7, op: 'terrain', blob: blobOf(field), d: field, o: { stride: 4, skirtMetres: 4 } } });
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0]).toEqual({ id: 7, ok: false, error: 'the decode worker could not post its answer: DataCloneError: refused' });
+
+    // A scope that refuses every message: the request before init cannot even be answered, and nothing escapes.
+    const dead = handWorker();
+    dead.postMessage = () => {
+      throw new Error('closed');
+    };
+    serveDecodeRequests(dead);
+    dead.fire('message', { data: { id: 1, op: 'mesh', blob: new Uint8Array(4), d: mesh } });
+    await new Promise((r) => setTimeout(r, 10));
   });
 
   it('close() rejects what is still pending, and later calls', async () => {

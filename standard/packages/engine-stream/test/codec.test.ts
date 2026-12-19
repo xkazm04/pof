@@ -91,6 +91,18 @@ describe('the texture codec', () => {
     expect(codec.inflate(raw, 'none', 16)).toBe(raw);
   });
 
+  it('inflate refuses an unknown supercompression and a zstd level of garbage', () => {
+    expect(() => codec.inflate(new Uint8Array(16), 'lz' as never, 16)).toThrow(/supercompression lz/);
+    expect(() => codec.inflate(new Uint8Array(25).fill(0x55), 'zstd', 256)).toThrow(/expected 256 bytes/);
+  });
+
+  it('transcode throws when Basis answers false', () => {
+    // A block whose mode bits name no UASTC mode (found by a seeded search over random blocks; Basis refuses it on
+    // every target). Fixed fills (all 0x00, 0xff, 0xaa) all transcode, so random bytes are not a reliable refusal.
+    const reserved = Uint8Array.from([103, 90, 231, 213, 168, 48, 120, 245, 115, 210, 142, 200, 185, 129, 161, 196]);
+    for (const target of TARGET_ORDER) expect(() => codec.transcode(reserved, 4, 4, target)).toThrow(new RegExp(`could not transcode a 4x4 UASTC level to ${target}`));
+  });
+
   it('transcode refuses UASTC bytes of the wrong length', () => {
     expect(() => codec.transcode(new Uint8Array(15), 4, 4, 'bc7')).toThrow(/16/);
   });

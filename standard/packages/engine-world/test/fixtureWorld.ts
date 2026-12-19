@@ -17,7 +17,7 @@ export const world = ok(parseWorld(jsonOf('world.json')));
 export const catalog = ok(parseCatalog(jsonOf(world.catalog.path)));
 export const shard: CatalogShard = ok(parseCatalogShard(jsonOf(catalog.shards[0].path)));
 
-const blob = (d: ResourceDescriptor): Uint8Array => bytesOf(join('blobs', d.sha256.slice(0, 2), d.sha256));
+export const blob = (d: ResourceDescriptor): Uint8Array => bytesOf(join('blobs', d.sha256.slice(0, 2), d.sha256));
 
 export function heightfieldOf(index: number): Heightfield {
   const r = decodePhf1(blob(shard.resources[index]));

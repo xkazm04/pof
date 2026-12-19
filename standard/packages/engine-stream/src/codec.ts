@@ -38,6 +38,7 @@ export async function createTextureCodec(b: CodecBinaries, o?: { nodeRequire?: u
   basis.initializeBasis();
   return {
     inflate(level, supercompression, uncompressedBytes) {
+      if (supercompression !== 'none' && supercompression !== 'zstd') throw new Error(`supercompression ${String(supercompression)} is not none or zstd`);
       const out = supercompression === 'zstd' ? zstd.decode(level, uncompressedBytes) : level;
       if (out.length !== uncompressedBytes) {
         throw new Error(`${supercompression === 'zstd' ? 'inflated' : 'stored'} level size: expected ${uncompressedBytes} bytes, got ${out.length}`);
