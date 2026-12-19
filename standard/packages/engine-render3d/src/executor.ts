@@ -70,6 +70,8 @@ export interface ResourceBytes {
   textureGpu?: number;
   /** CPU-side copies of that texture data still held after upload. */
   textureCpu?: number;
+  /** Extra GPU copies a library needed to honour per-material sampler state; included in textureGpu. */
+  textureVariantGpu?: number;
   /** Per-instance buffers on the GPU. */
   instanceGpu?: number;
   /** Per-instance staging held on the CPU side. */

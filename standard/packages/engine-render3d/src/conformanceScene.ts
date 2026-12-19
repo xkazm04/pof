@@ -10,7 +10,7 @@
  *  - M, entity 9, mesh 99, which is never created: skipped and counted.
  * The quads meet at x = 0, a pixel boundary, so no sample pixel sits on a shared edge.
  *
- * The eleven boundary-2 steps after them (`busy` .. `forced-loss`) share no state: each starts from a fresh init and
+ * The twelve boundary-2 steps after them (`busy` .. `forced-loss`) share no state: each starts from a fresh init and
  * carries its own batches from seq 1 and revision 1, its frames and its expected samples, so the harness only applies
  * and compares, and one failing step cannot make the next one fail. Every frame of those steps has its own frame
  * number. Texture bytes come from the caller (`ConformanceTextures`); the colours the fixtures are stated to hold are
@@ -186,6 +186,12 @@ export interface ConformanceScene {
   roles: DrawnStep & { views: ConformanceView[] };
   /** Two materials share texture 1 (`base`); seq 2 replaces it with `emissive`: both samples change. */
   replaceTexture: ReplaceStep;
+  /**
+   * `quad16` shared by two materials of uv scale 2 (the quad spans uv 0..2), `repeat` on the left quad and `clamp` on the
+   * right. At uv (1.25, 0.25) `repeat` shows the top-left quadrant and `clamp` the top-right one (the edge texel); at uv
+   * (0.25, 0.25) both show the top-left quadrant. One wrap used for both quads reads wrong on one side.
+   */
+  sharedTextureWraps: DrawnStep & { view: ConformanceView };
   /** As `replaceTexture`, but the replacement's level 0 is one byte short: failed, and both samples are unchanged. */
   failedReplace: ReplaceStep;
   /** Canvas 64, viewport 48 x 32: the capture has that size and the picture is drawn into it. */
@@ -297,7 +303,7 @@ function lodMesh(id: number): ResourceCommand {
   ]);
 }
 
-/** The data of the eleven boundary-2 steps; see `ConformanceScene`. */
+/** The data of the twelve boundary-2 steps; see `ConformanceScene`. */
 function boundary2Steps(t: ConformanceTextures): Omit<ConformanceScene, keyof ReturnType<typeof phase1Steps>> {
   const flatResources = (): ResourceBatch => ({ seq: 1, commands: [quad(1), flatMaterial(1, [...MID_TONE])] });
   const mid = flat(MID_TONE);
@@ -317,6 +323,8 @@ function boundary2Steps(t: ConformanceTextures): Omit<ConformanceScene, keyof Re
   const differs = worldOf([{ entity: 91, mesh: 1, material: 1, at: LEFT() }]);
   const limit = worldOf([{ entity: 95, mesh: 1, material: 1, at: LEFT() }]);
   const loss = worldOf([{ entity: 101, mesh: 1, material: 1, at: LEFT() }]);
+  const wraps = worldOf([{ entity: 111, mesh: 1, material: 1, at: LEFT() }, { entity: 112, mesh: 1, material: 2, at: RIGHT() }]);
+  const scaled = (id: number, wrap: 'repeat' | 'clamp'): MaterialCommand => ({ ...texturedMaterial(id, [1, 0, 0, 0, 0]), uv: [2, 2, 0, 0], wrap });
 
   const short = t.levelsOf('emissive').map((l, i) => (i === 0 ? l.slice(0, l.length - 1) : l));
   const texel = (q: keyof typeof QUAD16_TEXELS): [number, number, number] => shade(QUAD16_TEXELS[q], WHITE, undefined);
@@ -388,6 +396,22 @@ function boundary2Steps(t: ConformanceTextures): Omit<ConformanceScene, keyof Re
     },
     replaceTexture: replaceStep(t, [81, 82], [241, 242], t.levelsOf('emissive'), true),
     failedReplace: replaceStep(t, [86, 87], [251, 252], short, false),
+    sharedTextureWraps: {
+      resources: { seq: 1, commands: [texturedQuad(1), fixture(1, 'quad16', t), scaled(1, 'repeat'), scaled(2, 'clamp')] },
+      world: wraps.world,
+      // Each half quad spans 32 x 32 pixels (x 0..32 or 32..64, rows 16..48) and uv 0..2, one texel of quad16 per pixel.
+      // Pixel x 20 (centre 20.5) is uv 1.28 and x 4 is uv 0.28 across the quad; row 20 is uv 0.28 down it, four texels
+      // from any quadrant edge.
+      view: {
+        frame: baseFrame(256),
+        samples: [
+          texelSample('repeat at uv 1.25', 20, 20, 111, texel('tl')),
+          texelSample('clamp at uv 1.25', 52, 20, 112, texel('tr')),
+          texelSample('repeat at uv 0.25', 4, 20, 111, texel('tl')),
+          texelSample('clamp at uv 0.25', 36, 20, 112, texel('tl')),
+        ],
+      },
+    },
     viewportDiffers: {
       resources: flatResources(),
       world: differs.world,

@@ -1,6 +1,6 @@
 /**
  * Shared assertions of the trial tests: a passing cell also passed its presentation check and every conformance step
- * it ran. An executor that still reports `boundary-v1-drawing` ran `busy` and `forced-loss` and not the other nine
+ * it ran. An executor that still reports `boundary-v1-drawing` ran `busy` and `forced-loss` and not the other ten
  * boundary-2 steps; any other executor ran them all.
  */
 import { expect } from 'vitest';

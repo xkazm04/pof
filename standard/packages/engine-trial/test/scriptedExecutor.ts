@@ -42,7 +42,7 @@ export function samplesByFrame(s: ConformanceScene): Map<number, ConformanceSamp
     { name: 'wide-id', x: s.wideId.x, y: s.wideId.y, entityId: s.wideId.entityId, color: [10, 200, 30] },
   ]);
   const views = [
-    s.lodsAndParts.view, s.cull.view, s.textured.view, ...s.roles.views, s.replaceTexture.before, s.replaceTexture.after, s.failedReplace.before,
+    s.lodsAndParts.view, s.cull.view, s.textured.view, ...s.roles.views, s.replaceTexture.before, s.replaceTexture.after, s.sharedTextureWraps.view, s.failedReplace.before,
     s.failedReplace.after, s.viewportDiffers.view, s.viewportLimit.view, s.forcedLoss.view,
   ];
   for (const v of views) m.set(v.frame.frame, v.samples.map((p) => ({ ...p })));

@@ -30,6 +30,7 @@ function views(s: ConformanceScene): { step: string; data: DrawnStep; view: Conf
     ...s.roles.views.map((view) => ({ step: 'roles', data: s.roles, view })),
     { step: 'replace-texture', data: s.replaceTexture, view: s.replaceTexture.before },
     { step: 'replace-texture', data: s.replaceTexture, view: s.replaceTexture.after },
+    { step: 'shared-texture-wraps', data: s.sharedTextureWraps, view: s.sharedTextureWraps.view },
     { step: 'failed-replace', data: s.failedReplace, view: s.failedReplace.before },
     { step: 'failed-replace', data: s.failedReplace, view: s.failedReplace.after },
     { step: 'viewport-differs', data: s.viewportDiffers, view: s.viewportDiffers.view },
@@ -149,7 +150,7 @@ describe('conformance scenes: the boundary-2 steps', () => {
     const s = zero();
     const none = { mesh: [], material: [], texture: [] };
     const limits = { maxTextureSize: 16 };
-    const steps = [s.lodsAndParts, s.cull, s.textured, s.roles, s.replaceTexture, s.failedReplace, s.viewportDiffers, s.viewportLimit, s.forcedLoss];
+    const steps = [s.lodsAndParts, s.cull, s.textured, s.roles, s.replaceTexture, s.sharedTextureWraps, s.failedReplace, s.viewportDiffers, s.viewportLimit, s.forcedLoss];
     for (const d of steps) {
       expect(d.resources.seq).toBe(1);
       expect(createResourceLedger().check(d.resources, none, limits)).toMatchObject({ ok: true });
@@ -185,7 +186,7 @@ describe('conformance scenes: the boundary-2 steps', () => {
 
   it('every sample is inside its viewport and shows the entity the geometry puts there', () => {
     const all = views(zero());
-    expect(all).toHaveLength(15);
+    expect(all).toHaveLength(16);
     for (const { step, data, view } of all) {
       for (const p of view.samples) {
         expect(p.x >= 0 && p.x < view.frame.viewport.width && p.y >= 0 && p.y < view.frame.viewport.height, `${step} ${p.name}`).toBe(true);
@@ -274,10 +275,34 @@ describe('conformance scenes: the boundary-2 steps', () => {
     const s = zero();
     const needs = (v: ConformanceView) => v.samples.map((p) => p.needsTexels === true);
     expect(needs(s.textured.view)).toEqual([true, true, true, true]);
+    expect(needs(s.sharedTextureWraps.view)).toEqual([true, true, true, true]);
     for (const v of s.roles.views) expect(needs(v)).toEqual([true, false]);
     for (const v of [s.replaceTexture.before, s.replaceTexture.after, s.failedReplace.before, s.failedReplace.after]) expect(needs(v)).toEqual([true, true]);
     for (const v of [s.lodsAndParts.view, s.cull.view, s.viewportDiffers.view, s.viewportLimit.view, s.forcedLoss.view]) {
       expect(needs(v).every((n) => !n)).toBe(true);
+    }
+  });
+
+  it('shared-texture-wraps: one quad16 under a repeat and a clamp material of uv scale 2; each sample away from a quadrant edge', () => {
+    const s = zero().sharedTextureWraps;
+    const q = QUAD16_TEXELS;
+    expect(s.view.samples.map((p) => [p.name, p.color])).toEqual([
+      ['repeat at uv 1.25', shade(q.tl, WHITE, undefined)], ['clamp at uv 1.25', shade(q.tr, WHITE, undefined)],
+      ['repeat at uv 0.25', shade(q.tl, WHITE, undefined)], ['clamp at uv 0.25', shade(q.tl, WHITE, undefined)],
+    ]);
+    const mats = s.resources.commands.filter((c) => c.op === 'createMaterial');
+    expect(mats.map((c) => c.op === 'createMaterial' && [c.textures[0], c.uv, c.wrap])).toEqual([[1, [2, 2, 0, 0], 'repeat'], [1, [2, 2, 0, 0], 'clamp']]);
+    expect(s.resources.commands.filter((c) => c.op === 'createTexture').map((c) => c.id)).toEqual([1]); // one texture, shared
+    // Each half quad spans 32 pixels from x 0 or 32 and rows 16..48, uv 0..2: the material uv at each sample, then the
+    // texel it reads under its wrap; at least 3 texels from a quadrant edge (texel 8) and inside the texture.
+    for (const p of s.view.samples) {
+      const repeat = p.entityId === 111;
+      const u = ((p.x + 0.5 - (repeat ? 0 : 32)) / 32) * 2;
+      const v = ((p.y + 0.5 - 16) / 32) * 2;
+      expect(Math.abs(u - (p.name.includes('1.25') ? 1.25 : 0.25))).toBeLessThan(0.05);
+      expect(Math.abs(v - 0.25)).toBeLessThan(0.05);
+      const texel = (t: number): number => (repeat ? (t % 1) * 16 : Math.min(t, 1) * 16 - (t >= 1 ? 0.5 : 0));
+      for (const c of [texel(u), texel(v)]) expect(Math.abs(c - 8)).toBeGreaterThanOrEqual(3);
     }
   });
 
@@ -360,6 +385,14 @@ describe('conformance scenes: every drawing step catches a wrong drawing', () =>
     s.replaceTexture.after.samples.forEach((p, i) => expect(far(p.color, s.replaceTexture.before.samples[i].color)).toBe(true));
     // A refused replacement applied anyway would show the replacement's colours, as replace-texture's after does.
     s.failedReplace.after.samples.forEach((p, i) => expect(far(p.color, s.replaceTexture.after.samples[i].color)).toBe(true));
+  });
+
+  it('shared-texture-wraps: one wrap for both quads (repeat or clamp) reads differently at a uv 1.25 sample', () => {
+    const [repeatFar, clampFar] = zero().sharedTextureWraps.view.samples;
+    const shaded = (t: readonly number[]) => shade(t, WHITE, undefined);
+    // Both drawn repeat: the clamp quad shows the top-left quadrant at uv 1.25. Both drawn clamp: the repeat quad shows the top-right.
+    expect(far(clampFar.color, shaded(QUAD16_TEXELS.tl))).toBe(true);
+    expect(far(repeatFar.color, shaded(QUAD16_TEXELS.tr))).toBe(true);
   });
 
   it('viewport-limit and forced-loss: nothing drawn (a lost or stuck executor) reads differently', () => {

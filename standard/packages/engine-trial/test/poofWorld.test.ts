@@ -4,7 +4,7 @@
  * also needs the cooked 1 km world and runs only with `POF_TRIAL_WORLD=1` as well. Otherwise each case is skipped with
  * its reason. For each API:
  *
- *  a. `mode=conformance`: all twenty-two steps pass, none is not run, and the texture steps compared real texels.
+ *  a. `mode=conformance`: all twenty-three steps pass, none is not run, and the texture steps compared real texels.
  *  b. The phase 1a probe still passes (`runMatrix`).
  *  c. `mode=views` on the mini world at the spawn and at a look down from 60 m above its centre: the ids and depth pass
  *     `compareCapture` with the starting thresholds against the CPU reference run in Node at the same pose (the pose the
@@ -44,7 +44,7 @@ const THRESHOLDS = JSON.parse(readFileSync(join(PHASE2, 'thresholds.json'), 'utf
 const TRIAL_VIEWS = ['spawn-eye', 'cliff-top-oblique', 'town-centre-eye'] as const;
 const APIS = ['webgl2', 'webgpu'] as const;
 const RESULT_MS = 300_000;
-const TEXTURE_STEPS = ['textured', 'roles', 'replace-texture', 'failed-replace'];
+const TEXTURE_STEPS = ['textured', 'roles', 'replace-texture', 'shared-texture-wraps', 'failed-replace'];
 
 interface Views { pose: CameraPose; width: number; height: number; entityIds: Uint32Array; depth: Float32Array; coverage: unknown[]; lifecycle: string[]; reconcile: { ledger: number; executor: number; equal: boolean } }
 
@@ -101,7 +101,7 @@ describe('engine-exec-poof at boundary version 2 (installed Chrome, real GPU)', 
 
   for (const api of APIS) {
     describe(api, () => {
-      it(`a. ${api}: mode=conformance passes all twenty-two steps with real texels, in the first target and in rgba8`, async ({ skip }) => {
+      it(`a. ${api}: mode=conformance passes all twenty-three steps with real texels, in the first target and in rgba8`, async ({ skip }) => {
         if (!GPU) skip(NEEDS_GPU);
         for (const target of ['auto', 'rgba8']) {
           const { state } = await open(mini!, `mode=conformance&world=mini&executor=poof&api=${api}&target=${target}`);

@@ -4,12 +4,12 @@
  * executor and gives the init options (its canvas included). Every step is recorded, whatever the earlier ones
  * answered, and a step that throws is a failed step with the error as its detail.
  *
- * The first eleven steps (phase 1a) share one executor life. The eleven boundary-2 steps after them share no state:
+ * The first eleven steps (phase 1a) share one executor life. The twelve boundary-2 steps after them share no state:
  * each starts from a fresh init (destroy, then init with new options, so a new canvas when the caller makes one per
  * call) and applies its own batches from `buildConformanceScene`, so this file only applies and compares. For an
  * executor that reports `boundary-v1-drawing`, every boundary-2 step but `busy` and `forced-loss` is recorded as not
  * run (`notRun`), which is neither a pass nor a failure. When the scene's texels are not the fixtures'
- * (`realTexels` false), or the executor reports `no-textures` (the CPU reference, which draws flat colours), the four
+ * (`realTexels` false), or the executor reports `no-textures` (the CPU reference, which draws flat colours), the five
  * texture steps check everything but the colours that need texels, and say so. The harness passes the fixtures' real
  * texels, decoded by the decode worker for the executor's target (`worldClient.ts`).
  */
@@ -35,8 +35,8 @@ export const PHASE_1A_STEPS = [
 ] as const;
 
 export const BOUNDARY_2_STEPS = [
-  'busy', 'refusal-order', 'lods-and-parts', 'cull', 'textured', 'roles', 'replace-texture', 'failed-replace', 'viewport-differs',
-  'viewport-limit', 'forced-loss',
+  'busy', 'refusal-order', 'lods-and-parts', 'cull', 'textured', 'roles', 'replace-texture', 'shared-texture-wraps', 'failed-replace',
+  'viewport-differs', 'viewport-limit', 'forced-loss',
 ] as const;
 
 export const CONFORMANCE_STEPS = [...PHASE_1A_STEPS, ...BOUNDARY_2_STEPS] as const;
@@ -318,6 +318,12 @@ export async function runConformance(
       const r = await ex.applyResources(d.replace);
       expect(r.ok && r.seq === 2, `the replacement answered ${json(r)}`);
       await look(d.after, texels(), 'after: ');
+      return texelNote();
+    });
+    await step('shared-texture-wraps', async () => {
+      const d = s.sharedTextureWraps;
+      await setUp(d);
+      await look(d.view, texels());
       return texelNote();
     });
     await step('failed-replace', async () => {

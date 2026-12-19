@@ -45,24 +45,24 @@ const CANVAS_INIT = () => ({ ...INIT, canvas: { width: 64, height: 64 } as unkno
 const DRAWING = BOUNDARY_2_STEPS.filter((n) => n !== 'busy' && n !== 'forced-loss');
 
 describe('the conformance sequence', () => {
-  it('names the eleven phase 1a steps, then the eleven boundary-2 steps', () => {
-    expect(CONFORMANCE_STEPS).toHaveLength(22);
+  it('names the eleven phase 1a steps, then the twelve boundary-2 steps', () => {
+    expect(CONFORMANCE_STEPS).toHaveLength(23);
     expect(CONFORMANCE_STEPS.slice(11)).toEqual([
-      'busy', 'refusal-order', 'lods-and-parts', 'cull', 'textured', 'roles', 'replace-texture', 'failed-replace', 'viewport-differs',
-      'viewport-limit', 'forced-loss',
+      'busy', 'refusal-order', 'lods-and-parts', 'cull', 'textured', 'roles', 'replace-texture', 'shared-texture-wraps', 'failed-replace',
+      'viewport-differs', 'viewport-limit', 'forced-loss',
     ]);
     expect(BOUNDARY_2_STEPS).toEqual(CONFORMANCE_STEPS.slice(11));
   });
 
-  it('on the cpu reference with a canvas: all twenty-two steps run and pass, none marked not run, no step skipped but the texel colours', async () => {
+  it('on the cpu reference with a canvas: all twenty-three steps run and pass, none marked not run, no step skipped but the texel colours', async () => {
     const steps = await runConformance(async () => createCpuExecutor(), CANVAS_INIT);
     expect(steps.map((s) => s.name)).toEqual([...CONFORMANCE_STEPS]);
-    expect(steps).toHaveLength(22);
+    expect(steps).toHaveLength(23);
     expect(steps.filter((s) => !s.ok)).toEqual([]);
     expect(steps.filter((s) => s.notRun)).toEqual([]);
     expect(steps.find((s) => s.name === 'bad-resource')?.detail).toMatch(/baseColor.*; .*vertex count/);
-    // The reference holds no texels, so the four texture steps skip only the colours that need them, and say so.
-    for (const name of ['textured', 'roles', 'replace-texture', 'failed-replace']) expect(steps.find((s) => s.name === name)?.detail).toContain('colours not checked');
+    // The reference holds no texels, so the five texture steps skip only the colours that need them, and say so.
+    for (const name of ['textured', 'roles', 'replace-texture', 'shared-texture-wraps', 'failed-replace']) expect(steps.find((s) => s.name === name)?.detail).toContain('colours not checked');
     expect(steps.find((s) => s.name === 'viewport-differs')?.detail).not.toContain('no canvas'); // the presented size was checked
     // The reference takes all four targets, so no target can be refused.
     expect(steps.find((s) => s.name === 'refusal-order')?.detail).toBe(UNSUPPORTED_NOT_APPLICABLE);
@@ -142,10 +142,21 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
     expect(real.find((s) => s.name === 'textured')?.detail).toMatch(/top-left colour/);
     const zero = await runConformance(async () => scripted({}, table), INIT);
     expect(zero.filter((s) => !s.ok)).toEqual([]);
-    for (const name of ['textured', 'roles', 'replace-texture', 'failed-replace']) {
+    for (const name of ['textured', 'roles', 'replace-texture', 'shared-texture-wraps', 'failed-replace']) {
       expect(zero.find((s) => s.name === name)?.detail).toContain('colours not checked: zero-filled texels');
     }
     expect(zero.find((s) => s.name === 'cull')?.detail).not.toContain('not checked');
+  });
+
+  it('shared-texture-wraps: one wrap for both quads (the clamp quad drawn repeat) fails that step alone, with real texels', async () => {
+    const table = TABLE();
+    const v = buildConformanceScene(zeroTextures('rgba8')).sharedTextureWraps.view;
+    const samples = table.get(v.frame.frame)!;
+    const clamp = samples.findIndex((p) => p.name === 'clamp at uv 1.25');
+    samples[clamp] = { ...samples[clamp], color: samples.find((p) => p.name === 'repeat at uv 1.25')!.color }; // the top-left quadrant
+    const steps = await runConformance(async () => scripted({}, table), INIT, () => fixtureTextures());
+    expect(steps.filter((s) => !s.ok).map((s) => s.name)).toEqual(['shared-texture-wraps']);
+    expect(steps.find((s) => s.name === 'shared-texture-wraps')?.detail).toMatch(/clamp at uv 1.25 colour/);
   });
 
   it('check 255, 0, 255 for an absent role even with zero-filled texels: a wrong one fails roles alone', async () => {
@@ -163,7 +174,8 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
     const s = buildConformanceScene(zeroTextures('rgba8'));
     const frameOf: Record<string, number> = {
       'lods-and-parts': s.lodsAndParts.view.frame.frame, cull: s.cull.view.frame.frame, textured: s.textured.view.frame.frame,
-      roles: s.roles.views[3].frame.frame, 'replace-texture': s.replaceTexture.after.frame.frame, 'failed-replace': s.failedReplace.after.frame.frame,
+      roles: s.roles.views[3].frame.frame, 'replace-texture': s.replaceTexture.after.frame.frame,
+      'shared-texture-wraps': s.sharedTextureWraps.view.frame.frame, 'failed-replace': s.failedReplace.after.frame.frame,
       'viewport-differs': s.viewportDiffers.view.frame.frame, 'viewport-limit': s.viewportLimit.view.frame.frame, 'forced-loss': s.forcedLoss.view.frame.frame,
     };
     for (const [step, frame] of Object.entries(frameOf)) {
@@ -203,7 +215,7 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
     expect(wrong.find((x) => x.name === 'refusal-order')!.detail).toMatch(/a bc7 texture \(not listed\) before a release of an unknown id answered .*unknown-id.*, not failed naming bc7/);
   });
 
-  it('records the nine drawing steps as not run for boundary-v1-drawing, whatever they would answer', async () => {
+  it('records the ten drawing steps as not run for boundary-v1-drawing, whatever they would answer', async () => {
     const steps = await runConformance(async () => scripted({ features: ['boundary-v1-drawing'], releasesFirst: true, clampViewport: true }), INIT);
     expect(steps.filter((s) => !s.ok)).toEqual([]);
     expect(steps.filter((s) => s.notRun).map((s) => s.name)).toEqual(DRAWING);
