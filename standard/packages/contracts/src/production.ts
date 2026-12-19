@@ -251,6 +251,8 @@ export const WorkRunSchema = z.strictObject({
   room: PlanRoomIdSchema.optional(),
   /** What is happening now, or how it ended. */
   note: Short(400).optional(),
+  /** The owner's thought this run works (`dispatch.ts`), when it is one. */
+  thoughtId: z.string().regex(/^t-[0-9a-f]{8}$/).optional(),
   startedAt: IsoTime,
   updatedAt: IsoTime,
   endedAt: IsoTime.optional(),

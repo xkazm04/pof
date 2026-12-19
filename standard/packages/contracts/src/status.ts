@@ -24,6 +24,7 @@ import { z } from 'zod';
 import { IsoTime, Slug, runParse, type ParseResult } from './common.ts';
 import { DimensionId, DimensionWhoSchema } from './dimensions.ts';
 import { ProductionSchema, ViewImageRefSchema, WorkRunSchema } from './production.ts';
+import { ThoughtSchema } from './dispatch.ts';
 
 export const STATUS_SNAPSHOT_FORMAT = 'pof.status-snapshot/4' as const;
 
@@ -58,6 +59,7 @@ export const HistoryKindSchema = z.enum([
   'decision-na', 'decision-blocked', 'decision-reopened', 'proven', 'evidence-added',
   'problem-opened', 'problem-fixed', 'assets-imported', 'meta-set', 'view-set',
   'owner-action', 'inbox-settled', 'inbox-expired', 'production-set', 'work-logged',
+  'thought-sent', 'thought-part', 'thought-reviewed', 'thought-ended',
 ]);
 export type HistoryKind = z.infer<typeof HistoryKindSchema>;
 
@@ -446,6 +448,8 @@ export const StatusSnapshotSchema = z
     production: ProductionSchema.optional(),
     /** Agent work: running and paused runs, then the rest of the last week, newest first; omitted when none. */
     work: z.array(WorkRunSchema).min(1).optional(),
+    /** The owner's thoughts being worked or changed within a week (`dispatch.ts`), newest first; omitted when none. */
+    thoughts: z.array(ThoughtSchema).min(1).optional(),
   })
   .superRefine((s, ctx) => {
     s.blockers.forEach((b, i) => {
