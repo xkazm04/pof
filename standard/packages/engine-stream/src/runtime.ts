@@ -42,6 +42,8 @@ export interface RuntimeOptions {
   wait?: (inFlight: readonly Promise<unknown>[]) => Promise<unknown>;
   /** The executor's instance capacity; default `DEFAULT_EXECUTOR_CAPACITY`. */
   capacity?: number;
+  /** Handles placement groups may not take, so a terrain swap always fits; default 256. */
+  terrainReserve?: number;
 }
 
 export interface TickReport {
@@ -77,7 +79,7 @@ export interface WorldRuntime {
   setCamera(c: CameraPose): void;
   /** One step. Never throws for a failed request: it is retried on a later tick and counted. */
   tick(): Promise<TickReport>;
-  /** Ticks until settled; rejects after maxTicks (default 2000) naming what is still pending. */
+  /** Ticks until settled; rejects after maxTicks naming what is still pending. Default (R20): 2000 + 8 x (wanted resources + held resources) at the call. */
   settle(maxTicks?: number): Promise<TickReport>;
   /** The locked frame for the current camera: culled unless `cull` is false, LODs chosen. */
   frame(viewport: { width: number; height: number }, o?: { cull?: boolean; debugRole?: TextureRole }): FrameRequest;
@@ -85,7 +87,7 @@ export interface WorldRuntime {
   stats(): RuntimeStats;
   /** The wanted set by resource id, for tests and tools. */
   wanted(): ReadonlyMap<string, WantedEntry>;
-  /** Drops the camera, retires everything, and resolves when the runtime holds nothing. */
+  /** Drops the camera, retires everything, and resolves when the runtime holds nothing; it rejects after the same limit as `settle`. */
   releaseAll(): Promise<void>;
   deviceLost(): void;
 }
@@ -102,7 +104,8 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   const retention = o.retention ?? { gpu: true, meshCpu: false, textureCpu: false };
   const budget = o.uploadBytesPerTick ?? 33_554_432;
   const wait = o.wait ?? ((all: readonly Promise<unknown>[]) => Promise.race(all));
-  const binder = createBinder({ world: o.world, catalog: o.catalog, policy: o.policy, capacity: o.capacity ?? DEFAULT_EXECUTOR_CAPACITY });
+  const capacity = o.capacity ?? DEFAULT_EXECUTOR_CAPACITY;
+  const binder = createBinder({ world: o.world, catalog: o.catalog, policy: o.policy, capacity, ...(o.terrainReserve === undefined ? {} : { terrainReserve: o.terrainReserve }) });
   const residency = createResidency({ deviceGeneration: () => 1 });
   const ledger = o.ledger;
   const requests = createRequestPipeline({ residency, ledger, chunks: o.chunks, decode: o.decode, target: o.target, retention, concurrency: o.concurrency ?? 8 });
@@ -127,6 +130,9 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   let dirty = true;
   let fallbackCells = 0;
   let desiredCount = 0;
+  let waitingGroups = 0;
+  /** The camera cell of the last completed step: what `trace()` reports. */
+  let shownCam = { x: 0, z: 0 };
   let submitted = { triangles: 0, instances: 0, drawGroups: 0 };
   const failures = { shards: 0, batches: 0 };
   const problems: string[] = [];
@@ -266,7 +272,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     let desired: ReturnType<typeof binder.desired> = [];
     if (levels) {
       active = activeLevels(g, levels, ready, active);
-      desired = binder.desired(active, rootReady());
+      desired = binder.desired(active, rootReady(), cam);
       fallbackCells = 0;
       for (let z = 0; z < g.cellsZ; z++) {
         for (let x = 0; x < g.cellsX; x++) {
@@ -278,6 +284,9 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     } else active = undefined;
     desiredCount = desired.length;
     const plan = binder.plan(desired, revision + 1, (id) => held.get(id)?.radius ?? 0);
+    waitingGroups = plan.waiting;
+    // Said every tick it happens, not once: a settle that can never fit must say why in its last report.
+    if (plan.waiting > 0) problems.push(`${plan.waiting} instance groups are waiting for handles (capacity ${capacity}, ${binder.live().length} live)`);
     if (!plan.batch) {
       plan.commit();
       return { changed: false, ms: 0 };
@@ -292,7 +301,6 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     }
     revision = r.revision;
     plan.commit();
-    if (binder.live().length < desired.length) problem(`the instance capacity is full: ${desired.length} instances wanted`);
     return { changed: true, ms };
   }
 
@@ -325,11 +333,11 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     return [
       `${u.length} wanted resources not satisfied${u.length > 0 ? ` (${named}${u.length > 6 ? ', ...' : ''})` : ''}`,
       `${requests.running()} requests in flight`, `${requests.staged().length} staged`, `${missingShards.length} shards not loaded`,
-      `${ledger.counters().refusedAtCeiling} refusals at the ceiling`, levelsMatch() ? 'levels match' : 'levels differ from the wanted levels',
+      `${ledger.counters().refusedAtCeiling} refusals at the ceiling`, `${waitingGroups} instance groups waiting for handles`, levelsMatch() ? 'levels match' : 'levels differ from the wanted levels',
     ].join('; ');
   }
 
-  async function tick(): Promise<TickReport> {
+  async function step(): Promise<TickReport> {
     tickNo++;
     // Rule 9: never spin. With nothing finished and nothing else to do, await work already started.
     const all = [...loadingShards(), ...requests.inFlight()];
@@ -352,11 +360,29 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     requests.start(wanted, (id) => held.get(id)?.key, h.failed);
     if (w.changed) dirty = true; // what the world batch stopped drawing may retire next tick, without waiting
     settled = isSettled();
+    shownCam = { ...cam };
     return {
       tick: tickNo, settled, pending: pendingCount(), batches: (w.changed ? 1 : 0) + (r.applied ? 1 : 0), uploadedBytes: r.bytes, revision,
       ms: { fetchDecode: h.ms, delivery: r.delivery, upload: r.upload + w.ms }, problems: problems.splice(0),
     };
   }
+
+  /**
+   * One promise chain runs every step, so steps never interleave (two suspended at `applyResources` would make the
+   * executor answer busy, and a later step could cancel what an earlier one is uploading). A rejected step does not
+   * poison the chain: the next call runs. The synchronous methods read between steps: while a step is suspended at
+   * `await applyResources`, `trace`, `frame` and `stats` see the last completed step (instances, held resources
+   * and materials change only after the await, together), except that `stats().reconcile.executor` may already count
+   * the batch the executor is applying; `setCamera` takes effect at the next step.
+   */
+  let chain: Promise<unknown> = Promise.resolve();
+  function tick(): Promise<TickReport> {
+    const run = chain.then(step);
+    chain = run.catch(() => undefined);
+    return run;
+  }
+  /** R20: room for about one tick per resource to load and per resource to retire, on top of the brief's 2000. */
+  const tickLimit = (): number => 2000 + 8 * (wanted.size + held.size);
 
   const trianglesOf = (resource: string, lod: number, part: number): number => {
     const t = held.get(resource)?.triangles;
@@ -372,7 +398,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       dirty = true;
     },
     tick,
-    async settle(maxTicks = 2000) {
+    async settle(maxTicks = tickLimit()) {
       for (let i = 0; i < maxTicks; i++) {
         const r = await tick();
         if (r.settled) return r;
@@ -401,7 +427,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       for (const m of materials.values()) resources.push({ id: m.id, kind: 'material', textures: [...m.textures] });
       resources.sort((a, b) => a.id - b.id);
       return {
-        revision, cameraCell: { ...cam }, settled,
+        revision, cameraCell: { ...shownCam }, settled,
         instances: binder.live().map((l) => ({ handle: l.handle, ...l.record }) as RuntimeTrace['instances'][number]), resources,
       };
     },
@@ -423,11 +449,12 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     async releaseAll() {
       camera = undefined;
       dirty = true;
-      for (let i = 0; i < 2000; i++) {
+      const limit = tickLimit();
+      for (let i = 0; i < limit; i++) {
         await tick();
         if (requests.reservations() === 0 && requests.running() === 0 && held.size === 0 && materials.size === 0 && binder.live().length === 0 && loadingShards().length === 0) return;
       }
-      throw new Error(`releaseAll: still holding after 2000 ticks: ${requests.reservations()} reservations, ${held.size} resources, ${binder.live().length} instances`);
+      throw new Error(`releaseAll: still holding after ${limit} ticks: ${requests.reservations()} reservations, ${held.size} resources, ${binder.live().length} instances`);
     },
     deviceLost() {
       throw new Error('deviceLost: implemented in task 9b');

@@ -257,7 +257,8 @@ async function twoSlotMesh(): Promise<{ bytes: Uint8Array; d: Omit<MeshResource,
  * step (real PHF1 bytes), one two-slot two-LOD mesh, and fake textures whose blobs hold a seeded byte pattern with
  * every level's real sha256, laid out smallest level first as one contiguous range, so `suffixRange` and
  * `memoryChunks` work and `fakeCodec` serves them. Every cell has two placements in both layers (coarse lod 1,
- * detail lod 0); cell (1, 1) (or (0, 0) in a one-cell world) has one room with one placement. Sizes: the root map is
+ * detail lod 0); cell (1, 1) (or (0, 0) in a one-cell world) has one room with one placement; the last cell's first
+ * placement uses a 512-texel map of its own (one texture wanted at two levels during a walk). Sizes: the root map is
  * 520 texels (capped at 260 by the bootstrap), the two asset maps 512 (256 for coarse placements), shard maps 64,
  * cell coarse maps 32 and cell detail maps 64. It is not meant to pass the contract parsers, only what the runtime,
  * `wantedResources` and the coverage verifier read.
@@ -331,8 +332,16 @@ export async function syntheticWorld(o: { cells: number; shardCells: number }): 
           materials.push(material(r0 + 1), material(r0 + 2));
           const minX = x * CELL_SIZE;
           const minZ = z * CELL_SIZE;
+          // The far corner cell's first placement has a map of its own, above the coarse cap: it is wanted at level 1 while
+          // the cell is coarse and at level 0 once it is in the detail ring, so a walk there replaces a texture by level.
+          let first = [1, 2];
+          if (x === cells - 1 && z === cells - 1) {
+            resources.push(await texture(512, 'baseColor'));
+            materials.push(material(resources.length - 1));
+            first = [materials.length - 1, 2];
+          }
           const placements = (lod: number): Placement[] => [
-            { entity: ci * 8 + 2, mesh: 4, lod, materials: [1, 2], t: [minX + 4, 0, minZ + 4], r: [0, 0, 0, 1], s: 1 },
+            { entity: ci * 8 + 2, mesh: 4, lod, materials: first, t: [minX + 4, 0, minZ + 4], r: [0, 0, 0, 1], s: 1 },
             { entity: ci * 8 + 3, mesh: 4, lod, materials: [2, 1], t: [minX + 12, 1, minZ + 10], r: [0, 0.3826834323650898, 0, 0.9238795325112867], s: 1.5 },
           ];
           const layer = (stride: number, mat: number, lod: number): LayerEntry => ({

@@ -41,13 +41,13 @@ const mini = (() => {
 const radii = (r: number): LevelPolicy => ({ ...LEVELS_V1, id: `radii-${r}`, detailRadiusCells: r, cellRadiusShards: r, coarseRadiusShards: r });
 
 interface Rig { runtime: WorldRuntime; executor: Executor }
-async function rig(w: { world: World; catalog: Catalog; shards: CatalogShard[]; blobs: Map<string, Uint8Array> }, policy: LevelPolicy, decode: DecodeService): Promise<Rig> {
+async function rig(w: { world: World; catalog: Catalog; shards: CatalogShard[]; blobs: Map<string, Uint8Array> }, policy: LevelPolicy, decode: DecodeService, limits: { capacity?: number; terrainReserve?: number } = {}): Promise<Rig> {
   const executor = createCpuExecutor();
-  const init = await executor.init({ api: 'cpu', width: VIEW.width, height: VIEW.height });
+  const init = await executor.init({ api: 'cpu', width: VIEW.width, height: VIEW.height, ...(limits.capacity === undefined ? {} : { capacity: limits.capacity }) });
   if (!init.ok) throw new Error(init.detail);
   const runtime = createWorldRuntime({
     world: w.world, catalog: w.catalog, shards: shardLoader(w.shards), chunks: memoryChunks(w.blobs), decode, executor, target: 'bc7', policy,
-    ledger: createMemoryLedger({ ceilingBytes: 256 << 20, headroomBytes: 0 }), retention: CPU_RETENTION,
+    ledger: createMemoryLedger({ ceilingBytes: 256 << 20, headroomBytes: 0 }), retention: CPU_RETENTION, ...limits,
   });
   return { runtime, executor };
 }
@@ -110,5 +110,37 @@ describe('the synthetic world walked edge to edge through the CPU reference', ()
       expect(coverage(t, sw, policy, true), `camera cell (${x}, 3), culled`).toEqual([]);
       expect(t.runtime.stats().reconcile.equal).toBe(true);
     }
+  });
+});
+
+describe('handles run out by whole groups', () => {
+  it('with a small capacity the far cells wait for handles, and every frame on the way passes coverage', async () => {
+    const sw = await syntheticWorld({ cells: 8, shardCells: 2 });
+    const policy: LevelPolicy = { ...LEVELS_V1, id: 'radii-1-1-2', detailRadiusCells: 1, cellRadiusShards: 1, coarseRadiusShards: 2 };
+    const capacity = 120;
+    const t = await rig(sw, policy, createDecodeService(fakeCodec()), { capacity, terrainReserve: 40 });
+    t.runtime.setCamera({ x: 3 * 16 + 8, y: 30, z: 3 * 16 + 8, yaw: 0, pitch: -0.4, fovY: 1, near: 0.5, far: 1000 });
+    let waitingSeen = false;
+    let covered = false;
+    for (let i = 0; i < 400; i++) {
+      const r = await t.runtime.tick();
+      if (r.problems.some((p) => p.includes('waiting for handles'))) waitingSeen = true;
+      // A cold start has holes until the first terrain arrives; from the first frame that covers every cell on, every
+      // frame must pass.
+      const problems = coverage(t, sw, policy, false);
+      covered ||= problems.length === 0;
+      if (covered) expect(problems, `tick ${r.tick}`).toEqual([]);
+      expect(r.settled).toBe(false);
+      if (r.pending === 0 && r.batches === 0 && waitingSeen) break;
+    }
+    expect(waitingSeen).toBe(true);
+    expect(covered).toBe(true);
+    const instances = t.runtime.trace().instances;
+    expect(instances.length).toBeLessThanOrEqual(capacity);
+    // Terrain first, nearest placements first: the detail ring is drawn whole, far cells wait.
+    const cells = new Set(instances.flatMap((i) => (i.kind === 'placement' ? [`${i.cellX},${i.cellZ}`] : [])));
+    for (let z = 2; z <= 4; z++) for (let x = 2; x <= 4; x++) expect(cells.has(`${x},${z}`), `cell (${x}, ${z})`).toBe(true);
+    expect(cells.has('7,7')).toBe(false);
+    expect(coverage(t, sw, policy, true)).toEqual([]);
   });
 });

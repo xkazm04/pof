@@ -33,10 +33,10 @@ export function instantChunks(blobs: Map<string, Uint8Array>): ChunkSource {
 export interface Rig { runtime: WorldRuntime; executor: RecordingExecutor; ledger: MemoryLedger }
 
 export async function rig(sw: SyntheticWorld, o: {
-  ceilingBytes?: number; policy?: LevelPolicy; deterministic?: boolean; chunks?: ChunkSource; shards?: CatalogShard[]; concurrency?: number;
+  ceilingBytes?: number; policy?: LevelPolicy; deterministic?: boolean; chunks?: ChunkSource; shards?: CatalogShard[]; concurrency?: number; capacity?: number; terrainReserve?: number;
 } = {}): Promise<Rig> {
   const executor = recordingExecutor();
-  const init = await executor.init({ api: 'cpu', width: 16, height: 16 });
+  const init = await executor.init({ api: 'cpu', width: 16, height: 16, ...(o.capacity === undefined ? {} : { capacity: o.capacity }) });
   if (!init.ok) throw new Error(init.detail);
   const ledger = createMemoryLedger({ ceilingBytes: o.ceilingBytes ?? 1 << 30, headroomBytes: 0 });
   const options: RuntimeOptions = {
@@ -44,6 +44,8 @@ export async function rig(sw: SyntheticWorld, o: {
     chunks: o.chunks ?? (o.deterministic ? instantChunks(sw.blobs) : memoryChunks(sw.blobs)),
     decode: createDecodeService(fakeCodec()), executor, target: 'bc7', policy: o.policy ?? POLICY, ledger, retention: CPU_RETENTION,
     ...(o.concurrency === undefined ? {} : { concurrency: o.concurrency }),
+    ...(o.capacity === undefined ? {} : { capacity: o.capacity }),
+    ...(o.terrainReserve === undefined ? {} : { terrainReserve: o.terrainReserve }),
     ...(o.deterministic ? { wait: (all: readonly Promise<unknown>[]) => Promise.all(all) } : {}),
   };
   return { runtime: createWorldRuntime(options), executor, ledger };

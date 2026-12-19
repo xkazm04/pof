@@ -84,12 +84,21 @@ export interface InstanceSpec {
   cullGroup: string;
   cullable: boolean;
   lod: number;
+  /**
+   * The group it is created and destroyed with, all or nothing: every terrain instance of one shard (so exactly one
+   * representation covers each cell through a swap), or every placement slot of one cell (D9, R12).
+   */
+  group: string;
+  /** Groups are planned in this order: terrain before placements, nearer the camera first. */
+  groupRank: number[];
 }
 export interface LiveInstance extends InstanceSpec { handle: number; radius: number }
 
 export interface WorldPlan {
   /** Undefined when nothing is created or destroyed (a LOD change only). */
   batch: WorldChangeBatch | undefined;
+  /** Groups left for a later tick because the handles they need are not free. */
+  waiting: number;
   commit(): void;
   abort(): void;
 }
@@ -104,8 +113,12 @@ export interface Binder {
   idOf(resource: string): number;
   materialId(key: string): number;
   /** The wanted instances for these active levels, in canonical order. */
-  desired(active: Levels, rootReady: boolean): InstanceSpec[];
-  /** The world batch from the live instances to `desired`; nothing changes until `commit`. */
+  desired(active: Levels, rootReady: boolean, cam: { x: number; z: number }): InstanceSpec[];
+  /**
+   * The world batch from the live instances toward `desired`; nothing changes until `commit`. Groups go in whole or
+   * wait: a terrain group fits when the free handles, counting those its own destroys give back, cover its creates; a
+   * placement group must also leave `terrainReserve` handles free. A group that only destroys always goes.
+   */
   plan(desired: readonly InstanceSpec[], revision: number, radiusOf: (resource: string) => number): WorldPlan;
   /** Live instances in canonical order. */
   live(): readonly LiveInstance[];
@@ -161,7 +174,8 @@ function materialSpec(t: Tables, index: number): MaterialSpec | string {
 
 const LEVEL_RANK: Record<TerrainLevel, number> = { root: 0, shard: 1, 'cell-coarse': 2, 'cell-detail': 3 };
 
-export function createBinder(o: { world: World; catalog: Catalog; policy: LevelPolicy; capacity: number }): Binder {
+export function createBinder(o: { world: World; catalog: Catalog; policy: LevelPolicy; capacity: number; terrainReserve?: number }): Binder {
+  const reserve = o.terrainReserve ?? 256;
   const g = o.world.grid;
   const n = shardCounts(g);
   const ids = new Map<string, number>();
@@ -343,13 +357,16 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
       if (id === undefined) throw new Error(`no boundary id for material ${key}: it was never bound`);
       return id;
     },
-    desired(active, rootReady) {
+    desired(active, rootReady, cam) {
       const out: InstanceSpec[] = [];
-      const terrain = (t: TerrainSpec, part: number, cullable: boolean, key: string): void => {
+      const camShard = { x: Math.floor(cam.x / g.shardCells), z: Math.floor(cam.z / g.shardCells) };
+      const cheb = (ax: number, az: number, bx: number, bz: number): number => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
+      const terrain = (t: TerrainSpec, part: number, cullable: boolean, key: string, sx: number, sz: number): void => {
         out.push({
           key, order: [0, LEVEL_RANK[t.level], t.z, t.x],
           record: { entity: t.entity, kind: 'terrain', level: t.level, x: t.x, z: t.z, mesh: ids.get(t.resource)!, part, material: ids.get(materialKey(t.material.key))! },
           resource: t.resource, material: t.material, transform: translation(t.origin), centre: t.origin, scale: 1, cullGroup: key, cullable, lod: 0,
+          group: `terrain|${sx}|${sz}`, groupRank: [0, cheb(sx, sz, camShard.x, camShard.z), sz, sx],
         });
       };
       for (let sz = 0; sz < n.z; sz++) {
@@ -357,14 +374,14 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
           const state = active.shards[sz * n.x + sx];
           const bound = shards.get(sz * n.x + sx);
           if (state === 'root') {
-            if (root && rootReady) terrain({ ...root, x: sx, z: sz }, sz * n.x + sx, false, `root|${sx}|${sz}`);
+            if (root && rootReady) terrain({ ...root, x: sx, z: sz }, sz * n.x + sx, false, `root|${sx}|${sz}`, sx, sz);
           } else if (state === 'shard') {
-            if (bound?.coarse) terrain(bound.coarse, 0, true, `shard|${sx}|${sz}`);
+            if (bound?.coarse) terrain(bound.coarse, 0, true, `shard|${sx}|${sz}`, sx, sz);
           } else if (bound) {
             for (const cell of bound.cells.values()) {
               const ci = cell.z * g.cellsX + cell.x;
               const t = active.detail[ci] && cell.detail ? cell.detail : cell.coarse;
-              if (t) terrain(t, 0, true, `${t.level}|${cell.x}|${cell.z}`);
+              if (t) terrain(t, 0, true, `${t.level}|${cell.x}|${cell.z}`, sx, sz);
             }
           }
         }
@@ -373,18 +390,20 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
         for (const cell of bound.cells.values()) {
           const state = active.placements[cell.z * g.cellsX + cell.x];
           if (state === 'none' || state === undefined) continue;
+          const group = `cell|${cell.x}|${cell.z}`;
+          const groupRank = [1, cheb(cell.x, cell.z, cam.x, cam.z), cell.z, cell.x];
           for (const p of cell.placements) {
             const lod = state === 'detail' ? p.fineLod : p.coarseLod;
             if (lod === undefined) continue;
-            const group = `placement|${cell.x}|${cell.z}|${p.entity}`;
+            const cullGroup = `placement|${cell.x}|${cell.z}|${p.entity}`;
             p.materials.forEach((m, slot) => {
               out.push({
-                key: `${group}|${slot}`, order: [1, cell.z, cell.x, p.entity, slot],
+                key: `${cullGroup}|${slot}`, order: [1, cell.z, cell.x, p.entity, slot],
                 record: {
                   entity: p.entity, kind: 'placement', cellX: cell.x, cellZ: cell.z, slot, slots: p.mesh.slots.length, lods: p.mesh.lods.length,
                   meshSha: p.mesh.sha256, mesh: ids.get(p.mesh.sha256)!, part: slot, material: ids.get(materialKey(m.key))!,
                 },
-                resource: p.mesh.sha256, material: m, transform: p.transform, centre: p.t, scale: p.s, cullGroup: group, cullable: true, lod,
+                resource: p.mesh.sha256, material: m, transform: p.transform, centre: p.t, scale: p.s, cullGroup, cullable: true, lod, group, groupRank,
               });
             });
           }
@@ -394,14 +413,32 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
     },
     plan(desired, revision, radiusOf) {
       const want = new Map(desired.map((d) => [d.key, d]));
-      const destroyed = sorted.filter((l) => !want.has(l.key));
+      interface Group { rank: number[]; terrain: boolean; creates: number; destroys: number }
+      const groups = new Map<string, Group>();
+      const groupOf = (s: InstanceSpec): Group => {
+        let gr = groups.get(s.group);
+        if (!gr) groups.set(s.group, (gr = { rank: s.groupRank, terrain: s.record.kind === 'terrain', creates: 0, destroys: 0 }));
+        return gr;
+      };
+      for (const d of desired) if (!live.has(d.key)) groupOf(d).creates++;
+      for (const l of sorted) if (!want.has(l.key)) groupOf(l).destroys++;
+      // Capacity counts the binder's own live instances; a handle a destroy gives back is free for the same batch,
+      // because the pool returns its slot at once under the next generation (a different handle value).
+      let free = o.capacity - sorted.length;
+      const waitingGroups = new Set<string>();
+      for (const [key, gr] of [...groups].sort((a, b) => compareOrder(a[1].rank, b[1].rank) || (a[0] < b[0] ? -1 : 1))) {
+        const after = free + gr.destroys - gr.creates;
+        if (gr.creates === 0 || after >= (gr.terrain ? 0 : reserve)) free = after;
+        else waitingGroups.add(key);
+      }
+      const destroyed = sorted.filter((l) => !want.has(l.key) && !waitingGroups.has(l.group));
+      for (const l of destroyed) handles.free(l.handle);
       const created: LiveInstance[] = [];
-      const allocated: number[] = [];
       for (const d of desired) {
-        if (live.has(d.key)) continue;
+        if (live.has(d.key) || waitingGroups.has(d.group)) continue;
         const handle = handles.alloc();
-        if (handle === 0) break; // over capacity: the rest wait; the runtime reports it
-        allocated.push(handle);
+        // The pool never holds more live slots than the binder has instances, so this cannot happen within capacity.
+        if (handle === 0) throw new Error(`the handle pool is exhausted below the capacity of ${o.capacity}`);
         created.push({ ...d, handle, radius: radiusOf(d.resource) * d.scale });
       }
       let batch: WorldChangeBatch | undefined;
@@ -417,21 +454,27 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
         b.destroy = { handles: Uint32Array.from(destroyed, (x) => x.handle) };
         batch = b;
       }
+      const gone = new Set(destroyed.map((l) => l.key));
       return {
         batch,
+        waiting: waitingGroups.size,
         commit() {
           const next = new Map<string, LiveInstance>();
           for (const l of sorted) {
+            if (gone.has(l.key)) continue;
             const d = want.get(l.key);
-            if (d) next.set(l.key, { ...l, lod: d.lod });
-            else handles.free(l.handle);
+            // A waiting group keeps its old state whole, LODs included.
+            next.set(l.key, d && !waitingGroups.has(l.group) ? { ...l, lod: d.lod } : l);
           }
           for (const c of created) next.set(c.key, c);
           live = next;
           sorted = [...live.values()].sort((a, b) => compareOrder(a.order, b.order));
         },
         abort() {
-          for (const h of allocated) handles.free(h);
+          // The destroyed handles went back to the pool when the batch was planned; their instances stay live. That
+          // only costs pool bookkeeping: their slots come back under new generations, and capacity is counted from
+          // the binder's own instances, never from the pool.
+          for (const c of created) handles.free(c.handle);
         },
       };
     },
