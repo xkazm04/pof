@@ -23,7 +23,7 @@ import { type ToolDef, reqStr, optStr, obj, STR, BOOL, readOnly, writes, qs } fr
 // ── Mirrors (guarded by status.test.ts) ────────────────────────────────────────────────────────────────
 
 /** Mirrors `STATUS_WRITE_OPS` in the write route. */
-export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork'] as const;
+export const STATUS_WRITE_OPS = ['writeDecision', 'openProblem', 'fixProblem', 'addEvidence', 'importAssets', 'setMeta', 'setView', 'setProduction', 'logWork', 'recordMetric'] as const;
 /** Mirrors `DECISION_ACTIONS` in `src/lib/game-status/writes.ts`. */
 export const DECISION_ACTIONS = ['ask', 'propose', 'confirm', 'change', 'lock', 'na', 'evidence', 'block', 'reopen'] as const;
 /** Mirrors `GAME_ID_PATTERN` (the `pof.game/1` slug rule). */
@@ -37,7 +37,11 @@ export const AREA_IDS = ['vision', 'play', 'story', 'systems', 'look', 'tech', '
 export const VIEW_BLOCK_TYPES = ['figure', 'text', 'facts', 'chips', 'steps', 'checklist', 'images', 'cards', 'bars', 'swatches', 'progress', 'tally', 'trend', 'asks'] as const;
 /** The Floor Plan's rooms (`PLAN_ROOM_IDS`, `@pof-std/contracts` `production.ts`) and the work states. */
 export const PLAN_ROOM_IDS = ['vision', 'story', 'characters', 'run', 'art', 'sound', 'tech'] as const;
-export const WORK_STATES = ['running', 'paused', 'done', 'failed'] as const;
+export const WORK_STATES = ['planned', 'running', 'paused', 'done', 'failed'] as const;
+/** Mirrors `ART_KINDS`, `SOUND_KINDS` and `METRIC_KINDS` in `production.ts`. */
+export const ART_KINDS = ['environments', 'props', 'weapons', 'hud', 'marketing', 'effects', 'other'] as const;
+export const SOUND_KINDS = ['music', 'sfx', 'ambience', 'voice', 'other'] as const;
+export const METRIC_KINDS = ['stack', 'perf', 'size', 'quality'] as const;
 export const VIEW_ROOM_MAX = 3;
 export const VIEW_HALL_MAX = 12;
 
@@ -287,32 +291,33 @@ After a pass, tell the user in a few lines what the Floor Plan now shows: readin
 Point them to the Floor Plan to confirm, change, lock or answer. Their clicks reach you through the inbox.
 
 ## Rooms
-The Floor Plan has seven rooms: Vision, Story, Characters, Daily run (top), Art, Sound, Tech (bottom); the hall between them shows the open room or decision. Vision gathers the charter (the vision, play, systems, ship and rights decisions, which move rarely); look's decisions sit in Art and Sound, \`story.cast\` and \`look.animation\` in Characters.
-- **Vision, Story, Tech** draw your views (below).
-- **Characters, Art, Sound** draw the production (below).
-- **Daily run** draws your work runs (below).
-Never restate what Poof derives: decisions by state, problems (age, who moves), evidence freshness, recent changes, the timeline from \`meta.milestones\` + \`launchAt\`. **Ask, never invent**: every number comes from a file, a count or a check.
+Seven rooms, the same for every game: Vision, Story, Characters, Daily run (top), Art, Sound, Tech (bottom); the hall between them shows the open room or decision. Each room is drawn from ONE general source, so fill the source, not a custom view:
+- **Vision**: the charter (vision, play, systems, ship, rights decisions, which move rarely) plus your views (below).
+- **Story**: \`acts\` with their beats. **Characters**: \`characters\`. **Art**, **Sound**: \`inventory\` by kind. **Tech**: indicators (\`recordMetric\`). **Daily run**: work runs (\`logWork\`).
+Decisions: look's sit in Art and Sound, \`story.cast\` and \`look.animation\` in Characters; each room's Review and Decisions buttons list them.
+Never restate what Poof derives: decisions by state, problems, evidence freshness, recent changes, the timeline from \`meta.milestones\` + \`launchAt\`. **Ask, never invent**: every number comes from a file, a count or a check.
 
-## Views
-\`{ op: "setView", target, room?, hall? }\`: \`target\` is an area id or a decision id; a room holds at most ${VIEW_ROOM_MAX} blocks, the hall ${VIEW_HALL_MAX}; a decision has a hall only; each write replaces the view, \`clear: true\` deletes it. A room at rest draws ONE block, the most visual: \`progress\`, \`tally\`, \`trend\`, \`figure\`, \`steps\`, \`bars\`, \`swatches\`, \`images\`, \`checklist\`, \`cards\` with pictures (never \`text\`, \`facts\`, \`chips\`, \`asks\`); the detail goes in the hall.
+## Views (Vision only)
+\`{ op: "setView", target, room?, hall? }\`: \`target\` an area id or a decision id; a room holds at most ${VIEW_ROOM_MAX} blocks, the hall ${VIEW_HALL_MAX}; each write replaces the view, \`clear: true\` deletes it. The room at rest draws ONE block, the most visual (\`progress\`, \`tally\`, \`trend\`, \`figure\`, \`steps\`, \`bars\`, \`checklist\`, \`images\`, \`cards\`).
 - **vision**: a \`progress\` of playtime toward the estimated whole, \`parts\` per act; when the estimate moves keep the old one as \`was\` + \`wasOn\`.
-- **story**: a \`tally\` of quests per act (one item per act with something designed, its \`estimate\` when known, entries with a \`note\`); hall: the spine and the detail.
-- **tech**: a \`trend\` of frame time against its \`target\` once dated runs exist, else a \`checklist\` of what a production-ready project on the engine still needs (\`source\`, each line's \`evidence\` and \`problem\`).
-- **play, systems, ship, rights**: a short hall each (a core-loop \`steps\` cycle, a systems \`checklist\`, the store \`checklist\`, provenance \`facts\`): Vision's hall shows them. **look**: no view.
+- **play, systems, ship, rights**: a short hall each (a core-loop \`steps\` cycle, a systems \`checklist\`, the store \`checklist\`, provenance \`facts\`).
 - What you cannot estimate goes in the hall's \`asks\`: \`{ question, unlocks, dimension? }\`.
 Blocks (every block takes \`title\`; item \`state\`: done, partial, todo, failing, decided, missing, info):
-\`figure { value, unit?, label? }\` · \`text { text, quote? }\` · \`facts { rows: [{ label, value }] }\` · \`chips { items: [{ label, state? }] }\` · \`steps { shape: cycle|spine, items: [{ label, state?, note?, image?, steps? }] }\` · \`checklist { source?, items: [{ label, state, evidence?, problem? }] }\` · \`images { items: [{ ref: { asset } | { path }, label?, tag }] }\` · \`cards { items: [{ name, role?, image?, tag?, lines?, state? }] }\` · \`bars { unit?, items: [{ label, value, highlight? }] }\` · \`swatches { items: [{ name, color: "#rrggbb", rule? }] }\` · \`progress { unit, verb?, built, designed?, estimate, estimateMax?, firm?, parts?, was?, wasOn? }\` (designed includes built) · \`tally { unit?, verb?, items: [{ label, designed, built, estimate?, note?, entries? }] }\` · \`trend { unit, better: up|down, target?, points: [{ at: "YYYY-MM-DD", value, fail? }] }\` (write no verdict) · \`asks { items: [{ question, unlocks, dimension? }] }\`.
-Tag an image \`"in game"\` only when it is in the build, else \`"art target"\`; an \`{ asset }\` is an imported asset id, a \`{ path }\` is relative to the game folder.
+\`figure { value, unit?, label? }\` · \`text { text }\` · \`facts { rows: [{ label, value }] }\` · \`chips { items: [{ label, state? }] }\` · \`swatches { items: [{ name, color: "#rrggbb" }] }\` · \`steps { shape: cycle|spine, items: [{ label, state?, note? }] }\` · \`checklist { source?, items: [{ label, state, evidence?, problem? }] }\` · \`images { items: [{ ref, label?, tag }] }\` · \`cards { items: [{ name, role?, image?, lines? }] }\` · \`bars { unit?, items: [{ label, value }] }\` · \`progress { unit, built, designed?, estimate, estimateMax?, parts?, was?, wasOn? }\` · \`tally { unit?, items: [{ label, designed, built, estimate?, note? }] }\` · \`trend { unit, better: up|down, target?, points: [{ at, value }] }\` · \`asks { items: [{ question, unlocks, dimension? }] }\`.
+An image \`ref\` is \`{ asset }\` (an imported asset id) or \`{ path }\` (relative to the game folder); tag it \`"in game"\` only when it is in the build, else \`"art target"\`.
 
 ## Production
-\`{ op: "setProduction", acts?, characters?, inventory? }\`: each part given replaces that part; Poof counts everything.
-- \`acts\`: in play order, \`[{ id: "prologue", label: "Prologue" }]\`.
-- \`characters\`: every designed character, \`{ id, name, role?, image?: { path }, acts: [actId], facets: { visual?, animation?, sound? } }\`; a facet is \`{ items: [{ label, state, note? }] }\`, what the character needs (card art, facings; rig, idle, walk, attacks, death; voice, lines, barks). \`state\`: done (in the game), partial (TEMP or incomplete), todo, na. Complete = every item done or na. The hall groups characters by the act they first appear in.
-- \`inventory\`: everything else made, \`{ id, room: "art"|"sound", label, items: [{ name, state, act?, note? }] }\` (districts, props, UI, VFX; music, SFX, ambience, voice lines). A count may be one item.
+\`{ op: "setProduction", acts?, characters?, inventory?, metrics? }\`: each part given replaces that part; Poof counts everything. \`state\` everywhere: done (in the game), partial (TEMP or incomplete), todo, na.
+- \`acts\`: the story spine in play order, \`[{ id: "prologue", label, minutes?, summary?, beats: [{ label, state, note? }] }]\`: every quest or story beat of the act. Bosses are characters; static canon stays in the docs.
+- \`characters\`: every designed character, \`{ id, name, role?, image?: { path }, acts: [actId], facets: { visual?, animation?, sound? } }\`; a facet is \`{ items: [{ label, state, note? }] }\` (card art, facings; rig, idle, walk, attacks, death; voice, lines, barks). Complete = every item done or na.
+- \`inventory\`: everything else made, \`{ id, room: "art"|"sound", kind, label, items: [{ name, state, act?, note?, image?: { path } }] }\`. Art kinds: ${ART_KINDS.join(', ')}; sound kinds: ${SOUND_KINDS.join(', ')}. The Art room is a gallery: give every art item an \`image\` (a sprite, a concept, or an in-game capture).
 Rewrite the part that changed when work lands, from files you opened.
 
+## Tech indicators
+Each time you measure, \`{ op: "recordMetric", id, label, kind, value, unit?, target?, better?: "higher"|"lower", device?, note, at? }\` (kind: ${METRIC_KINDS.join(', ')}). Record the engine and toolchain versions (stack), frame rate and frame time or test response times (perf, one indicator per \`device\` when you measure several), the exported build size (size) and test pass counts (quality). Poof keeps the history and derives met or missed; \`note\` names the run, commit or file.
+
 ## Daily run
-At the start of a piece of work: \`{ op: "logWork", title, state: "running", room?, note? }\` returns its \`id\`. Update with \`{ op: "logWork", id, state, note }\` (a note is a heartbeat; a run silent for 2 hours is drawn as quiet); finish with \`done\` or \`failed\` and a note on what landed. One run per lane or task.
+Plan: \`{ op: "logWork", title, state: "planned", room? }\`. Start: \`{ op: "logWork", title, state: "running", room?, note? }\` (or move a planned id to running); it returns the \`id\`. Update with \`{ op: "logWork", id, state, note }\` (a heartbeat; a run silent for 2 hours is drawn as quiet); finish with \`done\` or \`failed\` and a note on what landed. One run per lane or task.
 
 For the countdown and the ship timeline, set \`{ op: "setMeta", launchAt, launchLabel: "Steam Next Fest", milestones: [{ label, date: "YYYY-MM-DD", done? }] }\` (1 to 8 milestones).
 
@@ -321,7 +326,7 @@ For the countdown and the ship timeline, set \`{ op: "setMeta", launchAt, launch
 - Every write lands in the game's history: write only what you can cite.
 `;
 
-/** Counts only: acts, characters (complete when every item of every facet is done or na), inventory groups. */
+/** Counts only: acts (with beats), characters (complete when every item of every facet is done or na), inventory groups, indicators. */
 function productionSummary(p: unknown) {
   if (!isObj(p)) return { written: false };
   const chars = arr(p.characters).filter(isObj);
@@ -329,7 +334,9 @@ function productionSummary(p: unknown) {
   const complete = chars.filter((c) => { const it = items(c); return it.length > 0 && it.every((i) => i.state === 'done' || i.state === 'na'); }).length;
   return {
     written: true, updatedAt: p.updatedAt, acts: arr(p.acts).length, characters: chars.length, charactersComplete: complete,
-    inventory: arr(p.inventory).filter(isObj).map((g) => ({ id: g.id, room: g.room, items: arr(g.items).length })),
+    beats: arr(p.acts).filter(isObj).reduce((n, a) => n + arr(a.beats).length, 0),
+    inventory: arr(p.inventory).filter(isObj).map((g) => ({ id: g.id, room: g.room, kind: g.kind, items: arr(g.items).length })),
+    metrics: arr(p.metrics).filter(isObj).map((m) => ({ id: m.id, value: m.value, unit: m.unit, at: m.at })),
   };
 }
 
@@ -359,14 +366,14 @@ const WRITE_FIELDS: Record<string, unknown> = {
     description: `writeDecision: one of ${DECISION_ACTIONS.join(' | ')}. openProblem: the problem's action { who, what, needsHuman, choices[{ label, then }] }.`,
     anyOf: [{ type: 'string', enum: [...DECISION_ACTIONS] }, PROBLEM_ACTION],
   },
-  value: { type: 'string', description: 'writeDecision confirm/change/lock: the answer.' },
+  value: { description: 'writeDecision confirm/change/lock: the answer. recordMetric: the measured number, or a version string.', anyOf: [{ type: 'string' }, { type: 'number' }] },
   proposal: { type: 'string', description: 'writeDecision propose (or ask): the drafted answer.' },
   reason: { type: 'string', description: 'writeDecision: why (required for na and block).' },
   source: { type: 'string', description: 'writeDecision: where the answer came from, a repo-relative path plus line or key, or "chat". Kept when omitted.' },
   by: { type: 'string', description: 'Who decided: "Claude Code" (the default), "you" (the owner) or a person\'s name.' },
   evidence: { ...obj({ name: STR, passed: BOOL, runRef: STR, checked: STR }, ['name', 'passed']), description: 'writeDecision evidence: the proof.' },
-  id: { type: 'string', description: 'openProblem (optional, default p-<8 hex>) / fixProblem (required): the problem id.' },
-  kind: { type: 'string', description: 'openProblem: a lowercase slug (buildfail, desync, fps, stale-doc, ...).' },
+  id: { type: 'string', description: 'openProblem (optional, default p-<8 hex>) / fixProblem (required): the problem id. logWork: the run id. recordMetric: the indicator id ("fps-low", "build-size").' },
+  kind: { type: 'string', description: `openProblem: a lowercase slug (buildfail, desync, fps, stale-doc, ...). recordMetric: ${METRIC_KINDS.join(', ')}.` },
   severity: { type: 'string', enum: ['blocked', 'attention'], description: 'openProblem.' },
   title: { type: 'string', description: 'openProblem: one line.' },
   detail: STR,
@@ -393,7 +400,12 @@ const WRITE_FIELDS: Record<string, unknown> = {
     description: 'setMeta: the steps to launch; stored sorted by date.',
     items: obj({ label: STR, date: { type: 'string', description: 'YYYY-MM-DD' }, done: BOOL }, ['label', 'date']),
   },
-  target: { type: 'string', description: `setView: an area id (${AREA_IDS.join(', ')}) or a decision id ("story.cast").` },
+  target: { description: `setView: an area id (${AREA_IDS.join(', ')}) or a decision id ("story.cast"). recordMetric: the number to meet.`, anyOf: [{ type: 'string' }, { type: 'number' }] },
+  label: { type: 'string', description: 'recordMetric: the indicator\'s name ("FPS 1% low"); required the first time.' },
+  unit: { type: 'string', description: 'recordMetric: "fps", "ms", "MB", "%"...' },
+  better: { type: 'string', enum: ['higher', 'lower'], description: 'recordMetric: which way is better (with target).' },
+  device: { type: 'string', description: 'recordMetric: where it was measured ("Windows desktop", "Steam Deck").' },
+  at: { type: 'string', description: 'recordMetric: when it was measured (ISO instant); defaults to now.' },
   room: {
     description: `setView: the room at rest (an area target only), 1..${VIEW_ROOM_MAX} blocks. logWork: the room the work is for (${PLAN_ROOM_IDS.join(', ')}).`,
     anyOf: [VIEW_BLOCKS(VIEW_ROOM_MAX), { type: 'string', enum: [...PLAN_ROOM_IDS] }],
@@ -402,7 +414,7 @@ const WRITE_FIELDS: Record<string, unknown> = {
   clear: { type: 'boolean', description: 'setView: true deletes the target\'s view (give it alone).' },
   acts: {
     type: 'array', maxItems: 12, description: 'setProduction: the acts in play order (replaces the stored acts).',
-    items: obj({ id: { type: 'string', description: 'lowercase id: "prologue", "act1"' }, label: STR }, ['id', 'label']),
+    items: { type: 'object', properties: { id: { type: 'string', description: 'lowercase id: "prologue", "act1"' }, label: STR, minutes: { type: 'number' }, summary: STR, beats: { type: 'array', items: { type: 'object' } } }, required: ['id', 'label'] },
   },
   characters: {
     type: 'array', maxItems: 80,
@@ -411,8 +423,13 @@ const WRITE_FIELDS: Record<string, unknown> = {
   },
   inventory: {
     type: 'array', maxItems: 24,
-    description: 'setProduction: what else is made, grouped (replaces the stored groups): { id, room: "art"|"sound", label, items: [{ name, state: done|partial|todo|na, act?, note? }] }.',
-    items: { type: 'object', properties: { id: STR, room: { type: 'string', enum: ['art', 'sound'] }, label: STR, items: { type: 'array', items: { type: 'object' } } }, required: ['id', 'room', 'label', 'items'] },
+    description: 'setProduction: what else is made, grouped (replaces the stored groups): { id, room: "art"|"sound", kind, label, items: [{ name, state: done|partial|todo|na, act?, note?, image? }] }.',
+    items: { type: 'object', properties: { id: STR, room: { type: 'string', enum: ['art', 'sound'] }, kind: { type: 'string', enum: [...new Set([...ART_KINDS, ...SOUND_KINDS])] }, label: STR, items: { type: 'array', items: { type: 'object' } } }, required: ['id', 'room', 'label', 'items'] },
+  },
+  metrics: {
+    type: 'array', maxItems: 40,
+    description: 'setProduction: every tech indicator at once (replaces them; prefer recordMetric per measure).',
+    items: { type: 'object' },
   },
   state: { type: 'string', enum: [...WORK_STATES], description: 'logWork: the run\'s state.' },
 };
@@ -455,7 +472,8 @@ export const STATUS_TOOLS: ToolDef[] = [
       + `(action: ${DECISION_ACTIONS.join(', ')}); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; `
       + 'fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; '
       + 'setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? }; '
-      + 'setProduction { acts?, characters?, inventory? } (each part replaces that part); logWork { id?, title?, state, room?, note? } (no id starts a run and returns its id). '
+      + 'setProduction { acts?, characters?, inventory?, metrics? } (each part replaces that part); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); '
+      + 'recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured). '
       + 'A refusal comes back as an error with the app\'s message word for word: fix the call, do not retry it unchanged. Read poof_status_guide first.',
     inputSchema: obj({ gameId: GAME_ID, op: { type: 'string', enum: [...STATUS_WRITE_OPS], description: 'Which write.' }, ...WRITE_FIELDS }, ['gameId', 'op']),
     handler: async (args, pof) => {

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   STATUS_TOOLS, STATUS_WRITE_OPS, DECISION_ACTIONS, GAME_ID_PATTERN, LIST_CAP, STATUS_GUIDE, AREA_IDS, VIEW_BLOCK_TYPES, PLAN_ROOM_IDS, WORK_STATES,
+  ART_KINDS, SOUND_KINDS, METRIC_KINDS,
   VIEW_ROOM_MAX, VIEW_HALL_MAX, summarizeSnapshot, phraseInboxItem,
 } from './tools/status.js';
 import { TOOLS, groupOf } from './tools/index.js';
@@ -101,6 +102,10 @@ test('the mirrored write ops, decision actions and game id rule equal the app\'s
   const production = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'production.ts'), 'utf8');
   assert.deepEqual([...PLAN_ROOM_IDS], appArray(production, 'PLAN_ROOM_IDS'), 'PLAN_ROOM_IDS drifted from production.ts');
   assert.deepEqual([...WORK_STATES], [...(production.match(/WorkStateSchema = z\.enum\(\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1]), 'WORK_STATES drifted');
+  assert.deepEqual([...ART_KINDS], appArray(production, 'ART_KINDS'), 'ART_KINDS drifted from production.ts');
+  assert.deepEqual([...SOUND_KINDS], appArray(production, 'SOUND_KINDS'), 'SOUND_KINDS drifted from production.ts');
+  assert.deepEqual([...METRIC_KINDS], appArray(production, 'METRIC_KINDS'), 'METRIC_KINDS drifted from production.ts');
+  assert.deepEqual([...WORK_STATES], ['planned', 'running', 'paused', 'done', 'failed'], 'WORK_STATES lost a state');
   const status = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'status.ts'), 'utf8');
   const blockSchema = status.slice(status.indexOf('export const ViewBlockSchema'), status.indexOf('export type ViewBlock '));
   assert.deepEqual([...VIEW_BLOCK_TYPES], [...blockSchema.matchAll(/type: z\.literal\('([a-z]+)'\)/g)].map((m) => m[1]), 'VIEW_BLOCK_TYPES drifted from status.ts');
