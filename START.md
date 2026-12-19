@@ -10,8 +10,8 @@ file to finish it.
 - **How long:** about a minute from a fresh machine to a playable game (the download and install take about 20 to
   40 seconds on a good connection).
 - **What it installs, and where:**
-  - the light copy of Poof in `~/poof` (only the `standard/` and `docs/knowledge/` folders, about 320 MB of npm
-    packages in `~/poof/standard/node_modules`);
+  - the light copy of Poof in `~/poof` (only the `standard/` and `docs/knowledge/` folders: about 40 MB to download,
+    most of it the art of the 16 starters, plus about 320 MB of npm packages in `~/poof/standard/node_modules`);
   - the user's game in `~/poof-games/<name>`, with its own git history.
   - Nothing else. No system software, no global npm packages.
 
