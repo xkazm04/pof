@@ -49,7 +49,7 @@ describe('cpu executor on the conformance scenes', () => {
     expect(() => ex.stats()).toThrow(NOT_INITIALISED);
   });
 
-  it('passes busy and forced-loss, the two boundary-2 steps it runs while it draws at boundary 1', async () => {
+  it('passes busy and forced-loss, two of the boundary-2 steps', async () => {
     const s = buildConformanceScene(zeroTextures('rgba8'));
     const ex = createCpuExecutor();
     expect((await ex.init(INIT)).ok).toBe(true);

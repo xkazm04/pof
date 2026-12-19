@@ -51,7 +51,7 @@ vitest `include` and the boundary test pick it up with no shared-file edit.
 | `@pof-std/engine-play` | no | the dev player: `npm run play -- <gameDir> [--port N] [--lan]` serves the host page (status strip: fps, tier, bridge, stores) and the game at `/game/` (CSP `sandbox allow-scripts`) from a valid `game.poof.json`. Sample game in `engine-play/sample/`; `e2e/browserCheck.ts` drives it in headless Chromium |
 | `@pof-std/bridge` | no | Poof Bridge (`npm run bridge`), see below |
 | `@pof-std/engine-render3d` | yes | the boundary between the 3D spine and whatever draws (an **executor**), at boundary version 2: generational handles, world-change batches with a binary codec (destroys, then creates, then transforms; a refused batch changes nothing; each row names the part of its mesh it draws), resource commands (meshes with LODs and parts in the `pms1` or `terrain` layout, textures by level in four targets, materials naming up to five textures), the frame request (with an optional debug role), the `Executor` interface and its contract, the shared executor rules (`createRenderWorld`, `createResourceLedger`, `stageResources`, `planDraw`, `materialReady`), the camera and culling helpers (`perspective`, `lookTo`, `multiply`, `sphereInFrustum`), the reference shading equations (`shade`), the fixed probe scene with its expected pixels and the conformance scenes (built from caller-given texture levels; the texture fixtures' stated colours are constants here, and `zeroTextures` gives zero-filled levels until real bytes are wired). No WebGL, WebGPU or PlayCanvas type |
-| `@pof-std/engine-exec-cpu` | yes | the CPU reference executor: opaque triangles, flat colour, entity ids and depth in plain TypeScript; the neutral reference for the others and a way to test what is on screen without a GPU |
+| `@pof-std/engine-exec-cpu` | yes | the CPU reference executor (boundary version 2): opaque triangles with LOD and part selection, near-plane clipping, back-face culling and the viewport limit, in plain TypeScript, with float64 vertices rounded to float32 world positions and float32 depth; colour is the material factor only (it holds no texels, so no sampling, vertex colour or lighting; `debugRole` gives 255, 0, 255 or 0, 0, 0); the neutral reference the GPU executors are compared with on entity ids and depth, and a way to test what is on screen without a GPU |
 | `@pof-std/engine-exec-poof` | yes | executor 2 of the trial: Poof's own renderer, with a WebGL2 backend (`src/gl`) and a WebGPU backend (`src/gpu`) behind one router |
 | `@pof-std/engine-exec-playcanvas` | yes | executor 1 of the trial: PlayCanvas Engine pinned at 2.25.0 behind the boundary. `src/pcShim.ts` is the only door to PlayCanvas internals and lists every such call in `SHIM_CALLS`; `test/shim.test.ts` reads the pinned type declarations to enforce it |
 | `@pof-std/engine-exec-wgpu` | yes | executor 3 of the trial: the loader and adapter for the Rust kernel in `standard/kernels/poof-kernel` (wgpu 31, one WebAssembly build for WebGPU and WebGL2). Build with `npm run trial:kernel`; `target/` and `pkg/` are git-ignored |
@@ -89,13 +89,7 @@ little-endian, every section 4-byte aligned, each refusing every unknown value w
 
 The encoders take the host's endianness as a parameter, so the big-endian refusal is tested. The
 `engine-render3d` layout constants restate `engine-world`'s `PMS1_OFFSETS` and `TERRAIN_STRIDE`
-(the boundary imports no world package). Until each executor's own task, every executor draws the
-phase 1a way and says so with the feature `boundary-v1-drawing`: float positions from `positionsOf`,
-LOD 0 and the row's part, flat base colour, `createTexture` answered `failed` (`textures are not
-supported yet`), `textureTargets: ['rgba8']`. Such an executor does not yet draw a LOD other than 0,
-cull back faces, sample or shade a texture, answer `debugRole`, or apply the viewport rule (a side of 0
-or above `maxTextureSize` may be clamped instead of refused); the conformance steps that check those
-are recorded as not run for it. The Rust kernel stays at boundary 1 until its own task,
+(the boundary imports no world package). The CPU reference now draws all of boundary 2 and reports no `boundary-v1-drawing`; an executor that still reports that feature (the three GPU executors until their own tasks) draws the phase 1a way: LOD 0 and the row's part, flat base colour, no texture, no culling, and may clamp the viewport. The conformance steps that check what it does not do are recorded as not run for it. The Rust kernel stays at boundary 1 until its own task,
 so a built kernel is refused at init as a stale build.
 
 **The executor contract** (`engine-render3d/src/executor.ts` states it; every executor obeys it):

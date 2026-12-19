@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  BUSY_DETAIL, NOT_INITIALISED, buildProbeScene, emptyBatch, flatMaterial, identity, levelBytes, ortho, pms1Mesh, probeDestroyStep, translateScale,
+  BUSY_DETAIL, NOT_INITIALISED, buildProbeScene, emptyBatch, flatMaterial, identity, ortho, pms1Mesh, probeDestroyStep, translateScale,
   type FrameRequest, type WorldChangeBatch,
 } from '@pof-std/engine-render3d';
 import { createCpuExecutor } from '../src/index.ts';
@@ -78,7 +78,7 @@ describe('cpu executor lifecycle', () => {
     expect(ex.render(s.frame)).toEqual({ drawn: true });
     expect(ex.stats()).toMatchObject({ instances: 104, triangles: 208, drawCalls: 4 });
     expect('lastRenderError' in ex.stats()).toBe(false);
-    expect(ex.stats().resourceBytes).toEqual({ meshCpu: 48 + 24, worldCpu: 16384 * 88 });
+    expect(ex.stats().resourceBytes).toEqual({ meshCpu: 96 + 12, textureCpu: 0, worldCpu: 16384 * 88 });
   });
 
   it('a refused batch, failed included, changes nothing and the same seq is still next', async () => {
@@ -103,29 +103,7 @@ describe('cpu executor lifecycle', () => {
   });
 });
 
-describe('cpu executor at boundary version 2 (phase 1a drawing)', () => {
-  it('reports rgba8 only, a maxTextureSize, and boundary-v1-drawing', async () => {
-    const r = await createCpuExecutor().init(INIT);
-    expect(r).toMatchObject({ ok: true, info: { textureTargets: ['rgba8'], maxTextureSize: 8192 } });
-    expect(r.ok && r.info.features).toContain('boundary-v1-drawing');
-  });
-
-  it('answers failed for a texture, changing nothing, and skips the rows of a material that names one', async () => {
-    const ex = createCpuExecutor();
-    await ex.init(INIT);
-    const texture = { op: 'createTexture' as const, id: 3, target: 'rgba8' as const, srgb: true, width: 4, height: 4, levels: [new Uint8Array(levelBytes('rgba8', 4, 4, 0))] };
-    expect(await ex.applyResources({ seq: 1, commands: [pms1Mesh(1, QUAD, [{ indices: [0, 1, 2, 0, 2, 3] }]), texture] }))
-      .toEqual({ ok: false, reason: 'failed', detail: 'textures are not supported yet' });
-    expect(ex.stats().appliedResourceSeq).toBe(0);
-    const named = { ...flatMaterial(2, [9, 9, 9, 255]), textures: [3, 0, 0, 0, 0] as [number, number, number, number, number] };
-    expect(await ex.applyResources({ seq: 1, commands: [pms1Mesh(1, QUAD, [{ indices: [0, 1, 2, 0, 2, 3] }]), flatMaterial(1, [255, 0, 0, 255]), named] }))
-      .toEqual({ ok: true, seq: 1 });
-    ex.applyWorld(rows([[10, 1, 1, 0, -4, 0], [20, 1, 2, 0, 4, 0]]));
-    const c = await ex.capture(FRAME);
-    expect(ex.stats()).toMatchObject({ instances: 1, skippedInstances: 1, ignoredHandles: 0 });
-    expect([c.entityIds[8 * 16 + 4], c.entityIds[8 * 16 + 12]]).toEqual([10, 0]);
-  });
-
+describe('cpu executor at boundary version 2', () => {
   it('draws only the row\'s part of a two-part mesh, skips a part the mesh lacks, and counts ignored handles', async () => {
     const ex = createCpuExecutor();
     await ex.init(INIT);

@@ -41,7 +41,9 @@ const topLeft = (ax: number, ay: number, bx: number, by: number): boolean => (by
  * pixel centres with edge functions and the top-left fill rule GPUs use, so a centre exactly on an edge shared by
  * two triangles belongs to exactly one of them; either winding is drawn. Depth is interpolated, rounded to float32
  * and stored as float32, and a pixel is written only where the triangle is strictly nearer than what is there, so
- * at equal depth the first drawn wins. No clipping beyond the viewport.
+ * at equal depth the first drawn wins. No clipping beyond the viewport; a pixel whose depth is not below the cleared 1
+ * (the far plane) is never written. With `cullBack`, a triangle that is clockwise on screen as seen (area > 0 in
+ * these y-down coordinates, counter-clockwise with y up) is not drawn: the contract's Facing rule. Allocation-free.
  */
 export function drawTriangle(
   t: Target,
@@ -50,12 +52,16 @@ export function drawTriangle(
   x2: number, y2: number, z2: number,
   rgba: readonly [number, number, number, number],
   entityId: number,
+  cullBack = false,
 ): void {
   let area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
   if (!(Math.abs(area) > 1e-12)) return;
+  if (area > 0 && cullBack) return;
   if (area < 0) {
     // Make the vertices run clockwise on screen, so "inside" is every edge function positive.
-    [x1, y1, z1, x2, y2, z2] = [x2, y2, z2, x1, y1, z1];
+    const sx = x1, sy = y1, sz = z1;
+    x1 = x2; y1 = y2; z1 = z2;
+    x2 = sx; y2 = sy; z2 = sz;
     area = -area;
   }
   const tl0 = topLeft(x1, y1, x2, y2); // edge v1 -> v2, weight of v0

@@ -1,7 +1,7 @@
 /**
  * The conformance runner (`harness/conformance.ts`) in Node against the CPU reference, and against executors that
  * break one rule each, so the sequence is shown to bite. The boundary-2 drawing steps run on no in-tree executor
- * yet (each still reports `boundary-v1-drawing`), so they are shown to bite on a scripted executor whose captures
+ * yet (the three GPU executors are not in this tree yet), so they are shown to bite on a scripted executor whose captures
  * are hand-built (`scriptedExecutor.ts`). The browser runs are in `harness.test.ts` and the executor-specific trial
  * tests.
  */
@@ -54,16 +54,16 @@ describe('the conformance sequence', () => {
     expect(BOUNDARY_2_STEPS).toEqual(CONFORMANCE_STEPS.slice(11));
   });
 
-  it('on the cpu reference (boundary-v1-drawing): the eleven, busy and forced-loss pass; the other nine are not run', async () => {
+  it('on the cpu reference: all twenty-two steps run and pass, none marked not run', async () => {
     const steps = await runConformance(async () => createCpuExecutor(), INIT);
     expect(steps.map((s) => s.name)).toEqual([...CONFORMANCE_STEPS]);
+    expect(steps).toHaveLength(22);
     expect(steps.filter((s) => !s.ok)).toEqual([]);
+    expect(steps.filter((s) => s.notRun)).toEqual([]);
     expect(steps.find((s) => s.name === 'bad-resource')?.detail).toMatch(/baseColor.*; .*vertex count/);
-    const notRun = steps.filter((s) => s.notRun);
-    expect(notRun.map((s) => s.name)).toEqual(DRAWING);
-    expect(notRun.every((s) => s.ok && s.detail === NOT_RUN_BOUNDARY_1)).toBe(true);
-    expect(NOT_RUN_BOUNDARY_1).toBe('not run: this executor still draws at boundary 1');
-    for (const name of ['busy', 'forced-loss']) expect(steps.find((s) => s.name === name)).toEqual({ name, ok: true, detail: expect.any(String) });
+    // The reference holds no texels, so the four texture steps skip only the colours that need them, and say so.
+    for (const name of ['textured', 'roles', 'replace-texture', 'failed-replace']) expect(steps.find((s) => s.name === name)?.detail).toContain('colours not checked');
+    expect(steps.find((s) => s.name === 'viewport-differs')?.detail).toContain('no canvas');
   });
 
   it('fails the step whose rule an executor breaks, and only that one', async () => {

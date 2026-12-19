@@ -1,58 +1,104 @@
 /**
- * The neutral reference executor: opaque flat-coloured triangles, drawn on the CPU. It is the reference the GPU
- * executors are checked against, so it follows the shared rules exactly: `createResourceLedger` for resource
- * batches, `planDraw` for what a frame draws, in the plan's group order, the depth test as float32 with "nearer
- * wins" and the top-left fill rule (see `raster.ts`).
+ * The neutral reference executor (boundary version 2): opaque triangles drawn on the CPU. It is the reference the GPU
+ * executors are compared with on entity ids and depth, so it follows the shared rules exactly: `createResourceLedger`
+ * for resource batches, `planDraw` for what a frame draws (LOD, part, presence, ignored handles) in the plan's group
+ * order, the depth test as float32 with "nearer wins" and the top-left fill rule (see `raster.ts`).
+ *
+ * Vertex stage: per vertex, `world = model * local` in float64 rounded to float32 (`Math.fround`, as a GPU holds
+ * it), then `clip = projection * view * world` in float64, so two vertices with equal float32 world positions get
+ * identical clip positions. A triangle whose three vertices are outside one clip plane is dropped, the rest are
+ * clipped against the near plane only (`clip.ts`, before the divide), a triangle that is clockwise on screen is
+ * culled, and a pixel whose depth (z / w, interpolated linearly in screen space, float32) is not below 1 is not written.
+ *
+ * Colour: the reference holds no texels. A drawn pixel's colour is the material's `baseColor` factor bytes as they
+ * are (RGBA); it does not model texture sampling, vertex colour or any lighting. With `frame.debugRole` set the colour
+ * is 255, 0, 255 where the material has no texture in that role, and 0, 0, 0 where it has one (the texel is unknown
+ * to the reference). `createTexture` is accepted when it meets `commandViolation`, for every texture target; only the
+ * id, the size and the sum of the level byte lengths are kept, never the bytes.
  *
  * It has no presentation surface: `render` rasterises colour (with a depth buffer) into an internal buffer of the
- * viewport size, presents nothing, and answers `{ drawn: true }`. `capture` draws colour, ids and depth into a
- * separate target created on the first capture. It has no GPU; `forceLoss` marks it lost so the loss rules can be
- * exercised on the reference too.
+ * viewport size, presents nothing (a canvas given at init only has its backing store resized to the viewport), and answers `{ drawn: true }`. `capture` draws colour, ids and depth into a
+ * separate target created on the first capture. A viewport side of 0 or above `maxTextureSize` is refused as the
+ * contract says. It has no GPU; `forceLoss` marks it lost so the loss rules can be exercised on the reference too.
  *
- * Boundary version 2, phase 1a drawing (`boundary-v1-drawing`, until Task 5): positions come from `positionsOf`,
- * every mesh is drawn at LOD 0 with the row's part, `createTexture` answers `failed` (so a material that names a
- * texture is never ready and its rows skip), and colour is the material's base colour, flat.
+ * Speed: the per-triangle path allocates nothing (scratch typed arrays are reused across triangles and frames), and
+ * each mesh's positions are decoded once when it is created.
  */
 import {
-  BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, createRenderWorld, createResourceLedger, materialReady, notInitialised, planDraw, positionsOf,
-  stageResources,
+  BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, TEXTURE_ROLES, TEXTURE_TARGETS, createRenderWorld, createResourceLedger, materialReady, notInitialised,
+  planDraw, positionsOf, stageResources,
 } from '@pof-std/engine-render3d';
 import type {
   Capture, Executor, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch, ResourceLedger, ResourceResult,
   Rgba,
 } from '@pof-std/engine-render3d';
+import { clipTriangle } from './clip.ts';
 import { clearTarget, createTarget, drawTriangle } from './raster.ts';
 import type { Target } from './raster.ts';
 
-const FEATURES = ['opaque-triangles', 'flat-color', 'no-transparency', 'no-near-clip', 'boundary-v1-drawing'];
+const FEATURES = ['opaque-triangles', 'flat-color', 'near-clip', 'back-face-cull', 'no-textures'];
 /**
  * The reference has no device limit; it takes WebGPU's guaranteed `maxTextureDimension2D`, so it never accepts a
- * texture side a conforming device may refuse.
+ * texture side a conforming device may refuse. The viewport limit is the same number.
  */
 const MAX_TEXTURE_SIZE = 8192;
-const NO_TEXTURES = 'textures are not supported yet';
 const LOST = 'the cpu executor is lost (forceLoss)';
+const NO_ROLE_COLOR: Rgba = [255, 0, 255, 255];
+const TEXTURED_ROLE_COLOR: Rgba = [0, 0, 0, 255];
 
-/** LOD 0 of a mesh: decoded positions, its indices and its parts (first, count pairs). */
-interface Mesh { positions: Float32Array; indices: Uint32Array; parts: Uint32Array }
+interface Lod { indices: Uint32Array; parts: Uint32Array }
+/** Decoded positions once, every LOD, and the bytes the mesh held when it was created. */
+interface Mesh { positions: Float32Array; lods: Lod[]; bytes: number }
 interface Material { color: Rgba; textures: readonly number[] }
+/** Only what accounting needs: the reference keeps no texels. */
+interface Texture { bytes: number }
 interface Pass { drawCalls: number; triangles: number; instances: number; skipped: number; ignored: number }
+
+/** Reused across triangles, rows and frames; grown only when a mesh has more vertices than any before. */
+interface Scratch {
+  cx: Float64Array; cy: Float64Array; cz: Float64Array; cw: Float64Array;
+  px: Float64Array; py: Float64Array; pz: Float64Array;
+  code: Uint8Array;
+  tri: Float64Array;
+  clipped: Float64Array;
+}
 
 interface State {
   world: RenderWorld;
   ledger: ResourceLedger;
   meshes: Map<number, Mesh>;
   materials: Map<number, Material>;
-  /** Never filled while textures are not supported; the presence rule reads it. */
-  textures: Map<number, never>;
+  textures: Map<number, Texture>;
+  scratch: Scratch;
   width: number;
   height: number;
   present?: Target;
   capture?: Target;
   last: Pass;
+  /** The canvas given at init, if any: `render` only sizes its backing store, it never draws to it. */
+  canvas?: HTMLCanvasElement | OffscreenCanvas;
   lost: boolean;
   applying: boolean;
   lastRenderError?: { frame: number; message: string };
+}
+
+function makeScratch(n: number): Scratch {
+  return {
+    cx: new Float64Array(n), cy: new Float64Array(n), cz: new Float64Array(n), cw: new Float64Array(n),
+    px: new Float64Array(n), py: new Float64Array(n), pz: new Float64Array(n), code: new Uint8Array(n),
+    tri: new Float64Array(12), clipped: new Float64Array(24),
+  };
+}
+
+/** Outside-plane bits of a clip vertex; bit 16 (z < 0) is the near plane, which is clipped rather than dropped. */
+const NEAR = 16;
+const MIN_W = 1e-9;
+
+/** The message for a viewport the executor refuses, or undefined for a valid one. */
+function viewportError(f: FrameRequest): string | undefined {
+  const { width, height } = f.viewport;
+  if (width >= 1 && width <= MAX_TEXTURE_SIZE && height >= 1 && height <= MAX_TEXTURE_SIZE) return undefined;
+  return `viewport ${width}x${height} is outside 1..${MAX_TEXTURE_SIZE}`;
 }
 
 export function createCpuExecutor(): Executor {
@@ -63,50 +109,90 @@ export function createCpuExecutor(): Executor {
     return s;
   };
 
-  /** Draws the frame into `target` (resized to the viewport first); returns the target drawn. */
+  /** Draws the frame into `target` (resized to the viewport first); returns the target drawn. The viewport is valid. */
   function draw(st: State, f: FrameRequest, target: Target | undefined, withIds: boolean): Target {
-    const w = f.viewport.width > 0 ? f.viewport.width : st.width;
-    const h = f.viewport.height > 0 ? f.viewport.height : st.height;
+    const w = f.viewport.width;
+    const h = f.viewport.height;
     const t = target && target.width === w && target.height === h ? target : createTarget(w, h, withIds);
     if (t === target) clearTarget(t);
 
     const v = st.world.view();
     const plan = planDraw(v, f, (id) => {
       const m = st.meshes.get(id);
-      return m && { mesh: m, lods: 1, parts: m.parts.length / 2 };
+      return m && { mesh: m, lods: m.lods.length, parts: m.lods[0].parts.length / 2 };
     }, (id) => {
       const m = st.materials.get(id);
-      return m && { material: m.color, ready: materialReady(m.textures, st.textures) };
+      return m && { material: m, ready: materialReady(m.textures, st.textures) };
     });
-    // clip = projection * view * model, column-major.
+    const role = f.debugRole === undefined ? -1 : TEXTURE_ROLES.indexOf(f.debugRole);
+    // clip = projection * view * world, column-major, float64.
     const pv = mul(f.projection, f.view);
-    const model = new Float32Array(16);
+    const m = v.transforms;
     let triangles = 0;
     for (const g of plan.groups) {
       const mesh = g.mesh;
+      const lod = mesh.lods[g.lod];
       const count = mesh.positions.length / 3;
-      const px = new Float64Array(count);
-      const py = new Float64Array(count);
-      const pz = new Float64Array(count);
-      const ok = new Uint8Array(count);
+      if (st.scratch.cx.length < count) st.scratch = makeScratch(count);
+      const sc = st.scratch;
+      const color: Rgba = role < 0 ? g.material.color : g.material.textures[role] !== 0 ? TEXTURED_ROLE_COLOR : NO_ROLE_COLOR;
+      const partFirst = lod.parts[g.part * 2];
+      const partCount = lod.parts[g.part * 2 + 1];
       for (const r of g.rows) {
-        model.set(v.transforms.subarray(r * 16, r * 16 + 16));
-        const m = mul(pv, model);
+        const o = r * 16;
+        const m0 = m[o], m1 = m[o + 1], m2 = m[o + 2], m4 = m[o + 4], m5 = m[o + 5], m6 = m[o + 6];
+        const m8 = m[o + 8], m9 = m[o + 9], m10 = m[o + 10], m12 = m[o + 12], m13 = m[o + 13], m14 = m[o + 14];
+        const p0 = pv[0], p1 = pv[1], p2 = pv[2], p3 = pv[3], p4 = pv[4], p5 = pv[5], p6 = pv[6], p7 = pv[7];
+        const p8 = pv[8], p9 = pv[9], p10 = pv[10], p11 = pv[11], p12 = pv[12], p13 = pv[13], p14 = pv[14], p15 = pv[15];
+        const pos = mesh.positions;
         for (let i = 0; i < count; i++) {
-          const x = mesh.positions[i * 3], y = mesh.positions[i * 3 + 1], z = mesh.positions[i * 3 + 2];
-          const cw = m[3] * x + m[7] * y + m[11] * z + m[15];
-          ok[i] = cw > 1e-9 ? 1 : 0; // behind the eye: the triangle is dropped, not clipped
-          if (!ok[i]) continue;
-          px[i] = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / cw * 0.5 + 0.5) * t.width;
-          py[i] = (1 - ((m[1] * x + m[5] * y + m[9] * z + m[13]) / cw * 0.5 + 0.5)) * t.height;
-          pz[i] = (m[2] * x + m[6] * y + m[10] * z + m[14]) / cw;
+          const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+          const wx = Math.fround(m0 * x + m4 * y + m8 * z + m12);
+          const wy = Math.fround(m1 * x + m5 * y + m9 * z + m13);
+          const wz = Math.fround(m2 * x + m6 * y + m10 * z + m14);
+          const cx = p0 * wx + p4 * wy + p8 * wz + p12;
+          const cy = p1 * wx + p5 * wy + p9 * wz + p13;
+          const cz = p2 * wx + p6 * wy + p10 * wz + p14;
+          const cw = p3 * wx + p7 * wy + p11 * wz + p15;
+          sc.cx[i] = cx; sc.cy[i] = cy; sc.cz[i] = cz; sc.cw[i] = cw;
+          let code = (cx < -cw ? 1 : 0) | (cx > cw ? 2 : 0) | (cy < -cw ? 4 : 0) | (cy > cw ? 8 : 0) | (cz < 0 ? NEAR : 0) | (cz > cw ? 32 : 0);
+          if (cw > MIN_W) {
+            sc.px[i] = (cx / cw * 0.5 + 0.5) * t.width;
+            sc.py[i] = (1 - (cy / cw * 0.5 + 0.5)) * t.height;
+            sc.pz[i] = cz / cw;
+          } else {
+            code |= NEAR; // no usable divide: the clip path decides
+          }
+          sc.code[i] = code;
         }
-        const partFirst = mesh.parts[g.part * 2];
-        const partCount = mesh.parts[g.part * 2 + 1];
-        for (let k = partFirst; k + 2 < partFirst + partCount; k += 3) {
-          const a = mesh.indices[k], b = mesh.indices[k + 1], c = mesh.indices[k + 2];
-          if (!ok[a] || !ok[b] || !ok[c]) continue;
-          drawTriangle(t, px[a], py[a], pz[a], px[b], py[b], pz[b], px[c], py[c], pz[c], g.material, v.entityIds[r]);
+        const indices = lod.indices;
+        const end = partFirst + partCount;
+        for (let k = partFirst; k + 2 < end; k += 3) {
+          const a = indices[k], b = indices[k + 1], c = indices[k + 2];
+          const ca = sc.code[a], cb = sc.code[b], cc = sc.code[c];
+          if ((ca & cb & cc & ~NEAR) !== 0) continue; // all outside one of x, y or the far plane
+          if (((ca | cb | cc) & NEAR) === 0) {
+            drawTriangle(t, sc.px[a], sc.py[a], sc.pz[a], sc.px[b], sc.py[b], sc.pz[b], sc.px[c], sc.py[c], sc.pz[c], color, v.entityIds[r], true);
+            continue;
+          }
+          if ((ca & cb & cc & NEAR) !== 0) continue; // all behind the near plane
+          const tri = sc.tri;
+          tri[0] = sc.cx[a]; tri[1] = sc.cy[a]; tri[2] = sc.cz[a]; tri[3] = sc.cw[a];
+          tri[4] = sc.cx[b]; tri[5] = sc.cy[b]; tri[6] = sc.cz[b]; tri[7] = sc.cw[b];
+          tri[8] = sc.cx[c]; tri[9] = sc.cy[c]; tri[10] = sc.cz[c]; tri[11] = sc.cw[c];
+          const n = clipTriangle(tri, sc.clipped);
+          const q = sc.clipped;
+          for (let j = 0; j < n; j++) {
+            const e = j * 12;
+            if (!(q[e + 3] > MIN_W && q[e + 7] > MIN_W && q[e + 11] > MIN_W)) continue;
+            drawTriangle(
+              t,
+              (q[e] / q[e + 3] * 0.5 + 0.5) * t.width, (1 - (q[e + 1] / q[e + 3] * 0.5 + 0.5)) * t.height, q[e + 2] / q[e + 3],
+              (q[e + 4] / q[e + 7] * 0.5 + 0.5) * t.width, (1 - (q[e + 5] / q[e + 7] * 0.5 + 0.5)) * t.height, q[e + 6] / q[e + 7],
+              (q[e + 8] / q[e + 11] * 0.5 + 0.5) * t.width, (1 - (q[e + 9] / q[e + 11] * 0.5 + 0.5)) * t.height, q[e + 10] / q[e + 11],
+              color, v.entityIds[r], true,
+            );
+          }
         }
         triangles += partCount / 3;
       }
@@ -127,12 +213,13 @@ export function createCpuExecutor(): Executor {
         return { ok: false, reason: 'init-failed', detail: `capacity: ${e instanceof Error ? e.message : String(e)}` };
       }
       s = {
-        world, ledger: createResourceLedger(), meshes: new Map(), materials: new Map(), textures: new Map<number, never>(), width: o.width, height: o.height,
+        world, ledger: createResourceLedger(), meshes: new Map(), materials: new Map(), textures: new Map(), scratch: makeScratch(0), width: o.width, height: o.height,
         last: { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 }, lost: false, applying: false,
+        ...(o.canvas ? { canvas: o.canvas } : {}),
       };
       return {
         ok: true,
-        info: { executor: 'cpu', api: 'cpu', adapter: 'cpu-reference', features: [...FEATURES], textureTargets: ['rgba8'], maxTextureSize: MAX_TEXTURE_SIZE },
+        info: { executor: 'cpu', api: 'cpu', adapter: 'cpu-reference', features: [...FEATURES], textureTargets: [...TEXTURE_TARGETS], maxTextureSize: MAX_TEXTURE_SIZE },
       };
     },
 
@@ -146,13 +233,14 @@ export function createCpuExecutor(): Executor {
         if (st.lost) return { ok: false, reason: 'failed', detail: LOST };
         const checked = st.ledger.check(b, { mesh: st.meshes.keys(), material: st.materials.keys(), texture: st.textures.keys() }, { maxTextureSize: MAX_TEXTURE_SIZE });
         if (!checked.ok) return checked;
-        if (checked.commands.some((c) => c.op === 'createTexture')) return { ok: false, reason: 'failed', detail: NO_TEXTURES };
         const staged = stageResources(checked.commands, st, {
-          createMesh: (c): Mesh => ({ positions: positionsOf(c), indices: Uint32Array.from(c.lods[0].indices), parts: c.lods[0].parts.slice() }),
+          createMesh: (c): Mesh => ({
+            positions: positionsOf(c),
+            lods: c.lods.map((l) => ({ indices: l.indices instanceof Uint32Array ? l.indices.slice() : Uint32Array.from(l.indices), parts: l.parts.slice() })),
+            bytes: c.vertices.byteLength + c.lods.reduce((n, l) => n + l.indices.byteLength, 0),
+          }),
           createMaterial: (c): Material => ({ color: [c.baseColor[0], c.baseColor[1], c.baseColor[2], c.baseColor[3]], textures: [...c.textures] }),
-          createTexture: (): never => {
-            throw new Error(NO_TEXTURES);
-          },
+          createTexture: (c): Texture => ({ bytes: c.levels.reduce((n, l) => n + l.byteLength, 0) }),
           destroyMesh: () => {},
           destroyMaterial: () => {},
           destroyTexture: () => {},
@@ -174,7 +262,16 @@ export function createCpuExecutor(): Executor {
         st.lastRenderError = { frame: f.frame, message: LOST };
         return { drawn: false };
       }
+      const bad = viewportError(f);
+      if (bad !== undefined) {
+        st.lastRenderError = { frame: f.frame, message: bad };
+        return { drawn: false };
+      }
       st.present = draw(st, f, st.present, false);
+      if (st.canvas && (st.canvas.width !== f.viewport.width || st.canvas.height !== f.viewport.height)) {
+        st.canvas.width = f.viewport.width;
+        st.canvas.height = f.viewport.height;
+      }
       delete st.lastRenderError;
       return { drawn: true };
     },
@@ -182,6 +279,8 @@ export function createCpuExecutor(): Executor {
     async capture(f: FrameRequest): Promise<Capture> {
       const st = live();
       if (st.lost) throw new Error(`capture failed: ${LOST}`);
+      const bad = viewportError(f);
+      if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       const t = (st.capture = draw(st, f, st.capture, true));
       return {
         width: t.width, height: t.height,
@@ -192,13 +291,15 @@ export function createCpuExecutor(): Executor {
     stats(): ExecutorStats {
       const st = live();
       let meshCpu = 0;
-      // The part table is bookkeeping (like an index count), not mesh data: it is not counted.
-      for (const m of st.meshes.values()) meshCpu += m.positions.byteLength + m.indices.byteLength;
+      for (const m of st.meshes.values()) meshCpu += m.bytes;
+      // An accounting figure: the reference keeps no texels, only the sizes the bytes would have taken.
+      let textureCpu = 0;
+      for (const x of st.textures.values()) textureCpu += x.bytes;
       return {
         drawCalls: st.last.drawCalls, triangles: st.last.triangles, instances: st.last.instances, skippedInstances: st.last.skipped,
         ignoredHandles: st.last.ignored,
-        // No GPU: only the CPU-side entries exist. The render and capture buffers have no named entry.
-        resourceBytes: { meshCpu, worldCpu: st.world.byteLength() },
+        // No GPU: the GPU entries are omitted. The render and capture buffers have no named entry.
+        resourceBytes: { meshCpu, textureCpu, worldCpu: st.world.byteLength() },
         appliedRevision: st.world.revision(), appliedResourceSeq: st.ledger.seq(),
         ...(st.lastRenderError === undefined ? {} : { lastRenderError: { ...st.lastRenderError } }),
       };
@@ -218,7 +319,7 @@ export function createCpuExecutor(): Executor {
   };
 }
 
-/** a * b, column-major 4x4. */
+/** a * b, column-major 4x4, in float64. */
 function mul(a: ArrayLike<number>, b: ArrayLike<number>): Float64Array {
   const o = new Float64Array(16);
   for (let c = 0; c < 4; c++) {

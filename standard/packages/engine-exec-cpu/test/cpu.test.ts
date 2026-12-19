@@ -1,6 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { buildProbeScene, checkCapture, emptyBatch, probeDestroyStep } from '@pof-std/engine-render3d';
+import {
+  buildProbeScene, checkCapture, emptyBatch, flatMaterial, identity, levelBytes, lookTo, ortho, perspective, pms1Mesh, probeDestroyStep, translateScale,
+} from '@pof-std/engine-render3d';
+import type { FrameRequest, WorldChangeBatch } from '@pof-std/engine-render3d';
 import { createCpuExecutor } from '../src/index.ts';
+
+const INIT = { api: 'cpu', width: 16, height: 16 } as const;
+const QUAD = [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0];
+const FRAME: FrameRequest = {
+  frame: 1, tick: 1, alpha: 0, view: identity(), projection: ortho(-8, 8, -8, 8, 1, 11), viewport: { width: 16, height: 16 }, resetHistory: false,
+};
+
+/** One row per entry: [entity, mesh, material, part, x, y]; scale 4 at depth -5. */
+function rows(list: [number, number, number, number, number, number][]): WorldChangeBatch {
+  const w = emptyBatch(1);
+  w.create = {
+    handles: Uint32Array.from(list, (_, i) => i + 1), entityIds: Uint32Array.from(list, (r) => r[0]), meshes: Uint32Array.from(list, (r) => r[1]),
+    materials: Uint32Array.from(list, (r) => r[2]), parts: Uint32Array.from(list, (r) => r[3]), boundsRadii: new Float32Array(list.length),
+    transforms: Float32Array.from(list.flatMap((r) => [...translateScale(r[4], r[5], -5, 4)])),
+  };
+  return w;
+}
 
 async function ready() {
   const ex = createCpuExecutor();
@@ -28,8 +48,8 @@ describe('cpu reference executor', () => {
       ok: true,
       info: {
         executor: 'cpu', api: 'cpu', adapter: 'cpu-reference',
-        features: ['opaque-triangles', 'flat-color', 'no-transparency', 'no-near-clip', 'boundary-v1-drawing'],
-        textureTargets: ['rgba8'], maxTextureSize: 8192,
+        features: ['opaque-triangles', 'flat-color', 'near-clip', 'back-face-cull', 'no-textures'],
+        textureTargets: ['bc7', 'astc4x4', 'etc2', 'rgba8'], maxTextureSize: 8192,
       },
     });
   });
@@ -72,9 +92,9 @@ describe('cpu reference executor', () => {
     expect(unknown.ok).toBe(false);
     if (!unknown.ok) expect(unknown.reason).toBe('unknown-id');
     expect(ex.stats().appliedResourceSeq).toBe(1);
-    expect(ex.stats().resourceBytes.meshCpu).toBe(72); // the probe quad: 12 positions and 6 indices
+    expect(ex.stats().resourceBytes.meshCpu).toBe(108); // the probe quad: 4 vertices of 24 bytes and 6 16-bit indices
     expect(await ex.applyResources({ seq: 2, commands: [{ op: 'release', kind: 'material', id: 4 }] })).toEqual({ ok: true, seq: 2 });
-    expect(ex.stats().resourceBytes.meshCpu).toBe(72); // a material holds no mesh bytes
+    expect(ex.stats().resourceBytes.meshCpu).toBe(108); // a material holds no mesh bytes
     expect(await ex.applyResources({ seq: 3, commands: [{ op: 'release', kind: 'mesh', id: 1 }] })).toEqual({ ok: true, seq: 3 });
     expect(ex.stats().resourceBytes.meshCpu).toBe(0);
   });
@@ -92,4 +112,144 @@ describe('cpu reference executor', () => {
     expect(checkCapture(await ex.capture(frame), s.samples)).toEqual([]);
     expect(ex.stats()).toMatchObject({ skippedInstances: 1, instances: 104 });
   });
+});
+
+describe('cpu executor at boundary version 2 (full reference)', () => {
+  const lookDown = (fovY = Math.PI / 3, w = 320, h = 180) => ({
+    view: lookTo([0, 1.7, 0], [0, 0, -1], [0, 1, 0]), projection: perspective(fovY, w / h, 0.1, 1000), viewport: { width: w, height: h },
+  });
+  const frameOf = (c: { view: Float32Array; projection: Float32Array; viewport: { width: number; height: number } }): FrameRequest => ({
+    frame: 1, tick: 1, alpha: 0, resetHistory: false, ...c,
+  });
+
+  it('a ground quad passing under the camera fills the bottom rows', async () => {
+    const ex = createCpuExecutor();
+    await ex.init({ api: 'cpu', width: 320, height: 180 });
+    // 100 m square at y = 0, counter-clockwise seen from above (+y); part of it is behind the eye.
+    const g = [-50, 0, 50, 50, 0, 50, 50, 0, -50, -50, 0, -50];
+    await ex.applyResources({ seq: 1, commands: [pms1Mesh(1, g, [{ indices: [0, 1, 2, 0, 2, 3] }]), flatMaterial(1, [10, 200, 30, 255])] });
+    const w = emptyBatch(1);
+    w.create = {
+      handles: Uint32Array.of(1), entityIds: Uint32Array.of(77), meshes: Uint32Array.of(1), materials: Uint32Array.of(1), parts: new Uint32Array(1),
+      boundsRadii: new Float32Array(1), transforms: translateScale(0, 0, 0, 1),
+    };
+    ex.applyWorld(w);
+    const c = await ex.capture(frameOf(lookDown()));
+    for (const row of [179, 178]) for (let x = 0; x < 320; x++) expect(c.entityIds[row * 320 + x]).toBe(77);
+    expect(c.entityIds[0]).toBe(0); // the sky
+    expect(Array.from(c.color.subarray(179 * 320 * 4, 179 * 320 * 4 + 4))).toEqual([10, 200, 30, 255]);
+    expect(c.depth[179 * 320 + 160]).toBeLessThan(1);
+  });
+
+  it('culls a back-facing triangle and draws the same one wound the other way', async () => {
+    const ex = createCpuExecutor();
+    await ex.init(INIT);
+    await ex.applyResources({
+      seq: 1,
+      commands: [pms1Mesh(1, QUAD, [{ indices: [0, 1, 2] }]), pms1Mesh(2, QUAD, [{ indices: [0, 2, 1] }]), flatMaterial(1, [255, 0, 0, 255])],
+    });
+    ex.applyWorld(rows([[10, 1, 1, 0, -4, 0], [20, 2, 1, 0, 4, 0]]));
+    const c = await ex.capture(FRAME);
+    expect([c.entityIds[9 * 16 + 4], c.entityIds[9 * 16 + 12]]).toEqual([10, 0]);
+  });
+
+  it('draws the LOD and part the frame names', async () => {
+    const ex = createCpuExecutor();
+    await ex.init(INIT);
+    // LOD 0 is the whole quad in two parts; LOD 1 only the lower-left triangle.
+    const m = pms1Mesh(1, QUAD, [{ indices: [0, 1, 3, 1, 2, 3], parts: [0, 3, 3, 3] }, { indices: [0, 1, 3, 0, 1, 3], parts: [0, 3, 3, 3] }]);
+    await ex.applyResources({ seq: 1, commands: [m, flatMaterial(1, [255, 0, 0, 255])] });
+    ex.applyWorld(rows([[10, 1, 1, 1, -4, 0], [20, 1, 1, 1, 4, 0]]));
+    const c = await ex.capture({ ...FRAME, draw: { handles: Uint32Array.of(1, 2), lods: Uint8Array.of(0, 1) } });
+    const id = (x: number, y: number) => c.entityIds[y * 16 + x];
+    expect([id(5, 7), id(3, 9)]).toEqual([10, 0]); // LOD 0, part 1: upper right
+    expect([id(13, 7), id(11, 9)]).toEqual([0, 20]); // LOD 1, part 1: the lower left again
+    expect(ex.stats()).toMatchObject({ instances: 2, drawCalls: 2, triangles: 2 });
+  });
+
+  it('skips a row whose material names an absent texture, and draws it once the texture is held', async () => {
+    const ex = createCpuExecutor();
+    await ex.init(INIT);
+    const named = { ...flatMaterial(1, [9, 9, 9, 255]), textures: [3, 0, 0, 0, 0] as [number, number, number, number, number] };
+    await ex.applyResources({ seq: 1, commands: [pms1Mesh(1, QUAD, [{ indices: [0, 1, 2, 0, 2, 3] }]), named] });
+    ex.applyWorld(rows([[10, 1, 1, 0, 0, 0]]));
+    await ex.capture(FRAME);
+    expect(ex.stats()).toMatchObject({ instances: 0, skippedInstances: 1 });
+    const texture = { op: 'createTexture' as const, id: 3, target: 'rgba8' as const, srgb: true, width: 4, height: 4, levels: [new Uint8Array(levelBytes('rgba8', 4, 4, 0))] };
+    expect(await ex.applyResources({ seq: 2, commands: [texture] })).toEqual({ ok: true, seq: 2 });
+    const c = await ex.capture(FRAME);
+    expect(ex.stats()).toMatchObject({ instances: 1, skippedInstances: 0 });
+    expect(c.entityIds[8 * 16 + 8]).toBe(10);
+    expect(Array.from(c.color.subarray((8 * 16 + 8) * 4, (8 * 16 + 8) * 4 + 4))).toEqual([9, 9, 9, 255]); // the factor: the reference holds no texels
+    const d = await ex.capture({ ...FRAME, debugRole: 'baseColor' });
+    expect(Array.from(d.color.subarray((8 * 16 + 8) * 4, (8 * 16 + 8) * 4 + 4))).toEqual([0, 0, 0, 255]); // a texture there, texel unknown
+    const e = await ex.capture({ ...FRAME, debugRole: 'normal' });
+    expect(Array.from(e.color.subarray((8 * 16 + 8) * 4, (8 * 16 + 8) * 4 + 4))).toEqual([255, 0, 255, 255]); // no texture in that role
+  });
+
+  it('answers a viewport side of 0 or above maxTextureSize with drawn false and viewport in the error; a later frame clears it', async () => {
+    const ex = createCpuExecutor();
+    await ex.init(INIT);
+    for (const [i, viewport] of [{ width: 0, height: 16 }, { width: 16, height: 8193 }].entries()) {
+      const f = { ...FRAME, frame: 5 + i, viewport };
+      expect(ex.render(f)).toEqual({ drawn: false });
+      expect(ex.stats().lastRenderError).toEqual({ frame: 5 + i, message: expect.stringContaining('viewport') });
+      await expect(ex.capture(f)).rejects.toThrow(/viewport/);
+    }
+    expect(ex.render(FRAME)).toEqual({ drawn: true });
+    expect('lastRenderError' in ex.stats()).toBe(false);
+  });
+
+  it('accepts all four texture targets and reports bytes: textureCpu is the level sum, no GPU entries', async () => {
+    const ex = createCpuExecutor();
+    const r = await ex.init(INIT);
+    expect(r.ok && r.info.textureTargets).toEqual(['bc7', 'astc4x4', 'etc2', 'rgba8']);
+    const bc = { op: 'createTexture' as const, id: 1, target: 'bc7' as const, srgb: false, width: 8, height: 8, levels: [new Uint8Array(levelBytes('bc7', 8, 8, 0))] };
+    expect(await ex.applyResources({ seq: 1, commands: [bc] })).toEqual({ ok: true, seq: 1 });
+    expect(ex.stats().resourceBytes).toEqual({ meshCpu: 0, textureCpu: 64, worldCpu: 16384 * 88 });
+  });
+
+  it('draws a 1000 x 1000 grid ground plane (2,000,000 triangles) at 320 x 180', async () => {
+    const n = 1000;
+    const stride = n + 1;
+    const vertices = new Uint8Array(stride * stride * 20);
+    const dv = new DataView(vertices.buffer);
+    for (let j = 0; j <= n; j++) {
+      for (let i = 0; i <= n; i++) {
+        const o = (j * stride + i) * 20;
+        dv.setFloat32(o, -50 + i * 0.1, true);
+        dv.setFloat32(o + 8, -50 + j * 0.1, true);
+      }
+    }
+    const indices = new Uint32Array(n * n * 6);
+    let k = 0;
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const a = j * stride + i;
+        // Counter-clockwise seen from above: +x right, +z towards the viewer when the camera looks down -z.
+        indices.set([a, a + stride, a + stride + 1, a, a + stride + 1, a + 1], k);
+        k += 6;
+      }
+    }
+    const mesh = {
+      op: 'createMesh' as const, id: 1, layout: 'terrain' as const, vertices,
+      decode: { positionOffset: [0, 0, 0], positionScale: [1, 1, 1], uvOffset: [0, 0], uvScale: [1, 1] } as never,
+      lods: [{ indices, parts: Uint32Array.of(0, indices.length) }],
+    };
+    const ex = createCpuExecutor();
+    await ex.init({ api: 'cpu', width: 320, height: 180 });
+    expect(await ex.applyResources({ seq: 1, commands: [mesh, flatMaterial(1, [90, 90, 90, 255])] })).toEqual({ ok: true, seq: 1 });
+    const w = emptyBatch(1);
+    w.create = {
+      handles: Uint32Array.of(1), entityIds: Uint32Array.of(4242), meshes: Uint32Array.of(1), materials: Uint32Array.of(1), parts: new Uint32Array(1),
+      boundsRadii: new Float32Array(1), transforms: translateScale(0, 0, 0, 1),
+    };
+    ex.applyWorld(w);
+    const t0 = performance.now();
+    const c = await ex.capture(frameOf(lookDown()));
+    const ms = Math.round(performance.now() - t0);
+    console.info(`cpu reference: ${indices.length / 3} triangles at 320x180 in ${ms} ms`);
+    expect(ex.stats().triangles).toBe(2_000_000);
+    for (let x = 0; x < 320; x++) expect(c.entityIds[179 * 320 + x]).toBe(4242);
+  }, 120_000);
 });
