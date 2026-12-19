@@ -154,13 +154,17 @@ export function useActiveGameUrlSync(): void {
     const target = arrivalGame(window.location.search, st.gameId, known());
     if (target === pending) pending = null;
     if (target !== st.gameId) st.setGame(target);
-    else writeGame(target);
+    // Leave a pending `g` in the address until the list confirms it: rewriting it now to the remembered game loses it
+    // when this effect runs again before the list arrives (React's dev double-run re-reads the address).
+    else if (!pending) writeGame(target);
     const unsubscribe = useActiveGameStore.subscribe((s, prev) => {
       if (s.gameId !== prev.gameId) writeGame(s.gameId);
     });
     // When the registered-games list arrives: adopt a pending `g` it names; drop a remembered id it does not.
     const reconcile = () => {
       const { status, registered } = useGamesListStore.getState();
+      // A list that cannot be read never confirms a pending `g`: correct the address to the game being served.
+      if (status === 'error' && pending) { pending = null; writeGame(useActiveGameStore.getState().gameId); return; }
       if (status !== 'ok') return;
       const ids = registeredIds(registered);
       const g = pending;
@@ -168,6 +172,8 @@ export function useActiveGameUrlSync(): void {
       if (g && ids.includes(g)) { useActiveGameStore.getState().setGame(g); return; }
       const current = useActiveGameStore.getState().gameId;
       if (!isBuiltInGameId(current) && !ids.includes(current)) useActiveGameStore.getState().setGame(DEFAULT_GAME);
+      // A pending `g` the list does not name was left in the address on arrival: correct it now.
+      else if (g) writeGame(current);
     };
     const unsubscribeList = useGamesListStore.subscribe((s, prev) => { if (s.status !== prev.status || s.registered !== prev.registered) reconcile(); });
     reconcile();

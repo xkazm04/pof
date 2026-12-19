@@ -78,6 +78,7 @@ import { useCatalogStore } from '@/stores/catalogStore';
 import {
   arrivalGame, gameUrl, parseGameParam, useActiveGameStore, useActiveGameUrlSync,
 } from '@/stores/activeGameStore';
+import { useGamesListStore } from '@/stores/gamesListStore';
 
 const MANIFEST = [...(h.manifest as { catalogId: string }[])];
 /** Today's lab grouping (category → catalogs, first-seen category order) — what pof must still show. */
@@ -119,6 +120,8 @@ describe('active game — URL and memory', () => {
 
   it('an invalid g falls back to the remembered game and the address is corrected', () => {
     useActiveGameStore.setState({ gameId: 'gtai' });
+    // A well-formed unknown g waits in the address for the registered list, then is corrected when the list answers.
+    useGamesListStore.setState({ status: 'ok', registered: [] });
     window.history.replaceState({}, '', '/?c=items&g=bogus');
     renderHook(() => useActiveGameUrlSync());
     expect(useActiveGameStore.getState().gameId).toBe('gtai');
