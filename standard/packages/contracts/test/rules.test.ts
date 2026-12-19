@@ -498,4 +498,65 @@ describe('World and catalog rules', () => {
     c.root.resources = [0, 1];
     expect(pathsOf(parseCatalog(c))).toContain('root.terrain.heightfield');
   });
+
+  it('a terrain stride must divide its heightfield samples - 1', () => {
+    // The fixture's heightfield has 65 samples: 64 intervals.
+    for (const stride of [7, 1000]) {
+      const s = shard();
+      detail(s).terrain.stride = stride;
+      expect(pathsOf(parseCatalogShard(s))).toEqual(['cells.0.detail.terrain.stride']);
+      const c = catalog();
+      c.root.terrain.stride = stride;
+      expect(pathsOf(parseCatalog(c))).toEqual(['root.terrain.stride']);
+    }
+    for (const stride of [1, 4, 64]) {
+      const s = shard();
+      s.coarse.terrain.stride = stride;
+      expect(pathsOf(parseCatalogShard(s))).toEqual([]);
+    }
+    // No stride rule when the heightfield index does not resolve: only the index is reported.
+    const t = shard();
+    detail(t).terrain.heightfield = 1;
+    detail(t).terrain.stride = 7;
+    expect(pathsOf(parseCatalogShard(t))).toEqual(['cells.0.detail.terrain.heightfield']);
+  });
+
+  it('entity ids are 32-bit: 4294967295 is accepted, 4294967296 refused', () => {
+    const ok = shard();
+    detail(ok).placements[0].entity = 4294967295;
+    detail(ok).terrain.entity = 4294967295;
+    ok.cells[0].sim.boxes[0].entity = 4294967295;
+    expect(pathsOf(parseCatalogShard(ok))).toEqual([]);
+    const s = shard();
+    detail(s).placements[0].entity = 4294967296;
+    detail(s).terrain.entity = 4294967296;
+    s.cells[0].sim.boxes[0].entity = 4294967296;
+    expect(pathsOf(parseCatalogShard(s)).sort()).toEqual([
+      'cells.0.detail.placements.0.entity',
+      'cells.0.detail.terrain.entity',
+      'cells.0.sim.boxes.0.entity',
+    ]);
+    const c = catalog();
+    c.root.terrain.entity = 4294967296;
+    c.root.placements[0].entity = 4294967296;
+    expect(pathsOf(parseCatalog(c)).sort()).toEqual(['root.placements.0.entity', 'root.terrain.entity']);
+  });
+
+  it('a layer resources index outside the table is refused', () => {
+    const s = shard();
+    detail(s).resources = [0, 1, 2, 3];
+    expect(pathsOf(parseCatalogShard(s))).toEqual(['cells.0.detail.resources.3']);
+  });
+
+  it('a terrain material outside the materials table is refused', () => {
+    const s = shard();
+    detail(s).terrain.material = 1;
+    expect(pathsOf(parseCatalogShard(s))).toEqual(['cells.0.detail.terrain.material']);
+  });
+
+  it('a duplicate index in a layer resources list is refused', () => {
+    const s = shard();
+    detail(s).resources = [0, 1, 2, 1];
+    expect(pathsOf(parseCatalogShard(s))).toEqual(['cells.0.detail.resources.3']);
+  });
 });

@@ -169,6 +169,15 @@ describe('extra viewpoints', () => {
     expect(await readFile(join(dir, 'at-2-eye.png'))).not.toEqual(await readFile(join(dir, 'gate-eye.png')));
   });
 
+  it('reports a terrain that cannot be triangulated as one problem at its layer, not silently', async () => {
+    const data = await load(redWorld);
+    // 5 samples, 4 intervals: stride 3 does not divide them, so heightfieldTriangles throws a RangeError.
+    data.shards[0].cells[0].detail.terrain!.stride = 3;
+    const r = await renderViews({ ...data, dir: join(base, 'bad-stride') });
+    expect(r.problems).toEqual([{ where: 'cell 0,0 detail', detail: expect.stringMatching(/^terrain cannot be triangulated: .*stride 3/) }]);
+    expect(r.files).toHaveLength(3);
+  });
+
   it('reports a point outside the grid as one world problem and still writes the other views', async () => {
     const dir = join(base, 'at-outside');
     const r = await verifyWorld({ root: redWorld, transcodeSample: 0, views: true, viewsDir: dir, viewAt: [{ x: 40, z: 5, yawDegrees: 0 }, { x: 8, z: 8, yawDegrees: 45 }] });

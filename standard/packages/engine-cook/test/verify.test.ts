@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, readFile, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -6,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cellEntityId } from '@pof-std/engine-world';
 import { reportMarkdown, verifyWorld, type VerifyReport } from '../src/index.ts';
 import { runCli } from '../src/main.ts';
+import { heightfieldFrameProblems } from '../src/verify/verify.ts';
 import { buildWorld, cookKit, type Kit, type WorldOptions } from './verifyFixture.ts';
 
 let base: string;
@@ -23,6 +25,32 @@ const world = (o: WorldOptions = {}) => buildWorld(kit, join(base, `w${worlds++}
 const verify = (root: string, transcodeSample = 0) => verifyWorld({ root, transcodeSample, views: false });
 const blobPath = (root: string, sha: string) => join(root, 'blobs', sha.slice(0, 2), sha);
 const problemsFor = (r: VerifyReport, re: RegExp) => r.problems.filter((p) => re.test(`${p.where} ${p.detail}`));
+
+const sha256 = (b: Uint8Array | string) => createHash('sha256').update(b).digest('hex');
+/** Rewrites catalog.json through `edit` and fixes its listing in world.json. */
+async function editCatalog(root: string, edit: (c: Record<string, any>) => void): Promise<void> {
+  const c = JSON.parse(await readFile(join(root, 'catalog.json'), 'utf8'));
+  edit(c);
+  const text = JSON.stringify(c);
+  await writeFile(join(root, 'catalog.json'), text);
+  const w = JSON.parse(await readFile(join(root, 'world.json'), 'utf8'));
+  w.catalog.sha256 = sha256(text);
+  w.catalog.bytes = Buffer.byteLength(text);
+  await writeFile(join(root, 'world.json'), JSON.stringify(w));
+}
+/** Rewrites shard (x, z) through `edit` and fixes its listing in the catalog (and the catalog's in world.json). */
+async function editShard(root: string, x: number, z: number, edit: (s: Record<string, any>) => void): Promise<void> {
+  const path = join(root, 'shards', `${x}_${z}.json`);
+  const s = JSON.parse(await readFile(path, 'utf8'));
+  edit(s);
+  const text = JSON.stringify(s);
+  await writeFile(path, text);
+  await editCatalog(root, (c) => {
+    const e = c.shards.find((q: { x: number; z: number }) => q.x === x && q.z === z);
+    e.sha256 = sha256(text);
+    e.bytes = Buffer.byteLength(text);
+  });
+}
 
 async function blobLengths(root: string): Promise<number[]> {
   const out: number[] = [];
@@ -192,6 +220,50 @@ describe('verifyWorld', () => {
     expect(r.passesFourGiB).toBe(false);
     expect(reportMarkdown(r)).toMatch(/totals exclude 1 unreadable blobs/i);
     expect(reportMarkdown(await verify(await world()))).not.toMatch(/totals exclude/i);
+  });
+
+  it('refuses a heightfield whose extent is not its frame: one problem per layer or sim field that uses it', async () => {
+    // Cell (1, 0)'s heightfield claims 3 m spacing: 12 m over a 16 m cell (the blob holds 4 m, so its own check fails too).
+    const root = await world();
+    await editShard(root, 1, 0, (s) => {
+      s.resources.find((d: { kind: string }) => d.kind === 'heightfield').spacing = 3;
+    });
+    const r = await verify(root);
+    const extent = r.problems.filter((p) => /spans 12 m/.test(p.detail));
+    expect(extent.map((p) => p.where)).toEqual(['cell 1,0 detail', 'cell 1,0 sim']);
+    expect(extent.every((p) => p.blob === kit.cellHf.sha256 && /the frame is 16 x 16 m/.test(p.detail))).toBe(true);
+    // The root's heightfield (5 samples, 8 m) spans the 32 m grid; at 4 m it spans 16.
+    const rootWorld = await world();
+    await editCatalog(rootWorld, (c) => {
+      c.resources.find((d: { kind: string }) => d.kind === 'heightfield').spacing = 4;
+    });
+    const rr = await verify(rootWorld);
+    expect(rr.problems.filter((p) => /spans 16 m/.test(p.detail))).toEqual([
+      { blob: kit.rootHf.sha256, where: 'root', detail: expect.stringMatching(/the frame is 32 x 32 m/) },
+    ]);
+  });
+
+  it('refuses a terrain stride that does not divide its heightfield (the contract refuses the shard first)', async () => {
+    const root = await world();
+    await editShard(root, 0, 1, (s) => {
+      s.cells[0].detail.terrain.stride = 3;
+    });
+    const r = await verify(root);
+    expect(r.ok).toBe(false);
+    expect(problemsFor(r, /^shard 0,1 .*stride/)).toHaveLength(1);
+  });
+
+  it('heightfieldFrameProblems: extent against the frame and stride against the intervals, without the contract', () => {
+    const hf = { kind: 'heightfield', sha256: 'a'.repeat(64), bytes: 100, codec: 'phf1', codecVersion: 1, samples: 5, spacing: 4 } as const;
+    expect(heightfieldFrameProblems(hf, 16, 16, 1)).toEqual([]);
+    expect(heightfieldFrameProblems(hf, 16, 16, 4)).toEqual([]);
+    expect(heightfieldFrameProblems(hf, 16, 16)).toEqual([]);
+    expect(heightfieldFrameProblems(hf, 16, 16, 3)).toEqual(['stride 3 does not divide the heightfield\'s 4 intervals']);
+    expect(heightfieldFrameProblems(hf, 16, 16, 1000)).toEqual(['stride 1000 does not divide the heightfield\'s 4 intervals']);
+    expect(heightfieldFrameProblems(hf, 32, 16)).toEqual(['heightfield spans 16 m ((5 - 1) x 4 m), the frame is 32 x 16 m']);
+    expect(heightfieldFrameProblems({ ...hf, spacing: 3 }, 16, 16, 2)).toEqual(['heightfield spans 12 m ((5 - 1) x 3 m), the frame is 16 x 16 m']);
+    expect(heightfieldFrameProblems(undefined, 16, 16, 1)).toEqual(['the heightfield index names no resource']);
+    expect(heightfieldFrameProblems({ ...kit.red }, 16, 16, 1)).toEqual(['the heightfield index names a texture']);
   });
 
   it('answers a folder without world.json with one problem at world', async () => {

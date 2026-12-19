@@ -16,7 +16,10 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { createRaster, type Camera, type Raster, type Vec3 } from './raster.ts';
 import { heightAt, type Heightfield } from '@pof-std/engine-world';
-import { ASSET_CACHE_BUDGET_BYTES, drawLayer, openAssets, TEXTURE_TARGET, type Assets, type WorldData } from './sceneFromCatalog.ts';
+import { ASSET_CACHE_BUDGET_BYTES, drawLayer, openAssets, TEXTURE_TARGET, type Assets, type LayerProblem, type WorldData } from './sceneFromCatalog.ts';
+
+/** Collects a layer's drawing problems under the layer's name (the verifier's `where`). */
+type Problems = (where: string) => LayerProblem;
 import { loadTranscoder } from './transcode.ts';
 
 export const VIEW_WIDTH = 960;
@@ -44,7 +47,7 @@ async function writePng(raster: Raster, path: string): Promise<void> {
   await sharp(Buffer.from(rgb.buffer, rgb.byteOffset, rgb.byteLength), { raw: { width: raster.width, height: raster.height, channels: 3 } }).png().toFile(path);
 }
 
-async function overview(w: WorldData, assets: Assets): Promise<Raster> {
+async function overview(w: WorldData, assets: Assets, problems: Problems): Promise<Raster> {
   const g = w.world.grid;
   const [sizeX, sizeZ] = [g.cellsX * g.cellSize, g.cellsZ * g.cellSize];
   const camera: Camera = {
@@ -59,13 +62,13 @@ async function overview(w: WorldData, assets: Assets): Promise<Raster> {
   // Shard coarse first: where it and the root coincide, the first drawn wins the depth tie.
   for (const s of w.shards) {
     const frame = { minX: g.originX + s.x * shardSize, minZ: g.originZ + s.z * shardSize, sizeX: shardSize, sizeZ: shardSize };
-    await drawLayer(raster, camera, assets, s.coarse, s.resources, s.materials, frame);
+    await drawLayer(raster, camera, assets, s.coarse, s.resources, s.materials, frame, undefined, problems(`shard ${s.x},${s.z}`));
   }
-  await drawLayer(raster, camera, assets, w.catalog.root, w.catalog.resources, w.catalog.materials, { minX: g.originX, minZ: g.originZ, sizeX, sizeZ });
+  await drawLayer(raster, camera, assets, w.catalog.root, w.catalog.resources, w.catalog.materials, { minX: g.originX, minZ: g.originZ, sizeX, sizeZ }, undefined, problems('root'));
   return raster;
 }
 
-async function fromCamera(w: WorldData, assets: Assets, camera: Camera): Promise<Raster> {
+async function fromCamera(w: WorldData, assets: Assets, camera: Camera, problems: Problems): Promise<Raster> {
   const g = w.world.grid;
   const raster = createRaster(VIEW_WIDTH, VIEW_HEIGHT);
   const cx = Math.floor((camera.eye[0] - g.originX) / g.cellSize);
@@ -76,10 +79,11 @@ async function fromCamera(w: WorldData, assets: Assets, camera: Camera): Promise
       const d = distance(c.x, c.z);
       if (d > COARSE_CELLS) continue;
       const frame = { minX: g.originX + c.x * g.cellSize, minZ: g.originZ + c.z * g.cellSize, sizeX: g.cellSize, sizeZ: g.cellSize };
+      const cw = `cell ${c.x},${c.z}`;
       if (d <= DETAIL_CELLS) {
-        await drawLayer(raster, camera, assets, c.detail, s.resources, s.materials, frame);
-        for (const room of c.rooms ?? []) await drawLayer(raster, camera, assets, room.detail, s.resources, s.materials, frame);
-      } else await drawLayer(raster, camera, assets, c.coarse, s.resources, s.materials, frame);
+        await drawLayer(raster, camera, assets, c.detail, s.resources, s.materials, frame, undefined, problems(`${cw} detail`));
+        for (const room of c.rooms ?? []) await drawLayer(raster, camera, assets, room.detail, s.resources, s.materials, frame, undefined, problems(`${cw} room ${room.id}`));
+      } else await drawLayer(raster, camera, assets, c.coarse, s.resources, s.materials, frame, undefined, problems(`${cw} coarse`));
     }
   }
   const beyond = (x: number, z: number) => distance(Math.floor((x - g.originX) / g.cellSize), Math.floor((z - g.originZ) / g.cellSize)) > COARSE_CELLS;
@@ -87,7 +91,7 @@ async function fromCamera(w: WorldData, assets: Assets, camera: Camera): Promise
   await drawLayer(raster, camera, assets, w.catalog.root, w.catalog.resources, w.catalog.materials, root, {
     terrain: beyond,
     placement: (t) => beyond(t[0], t[2]),
-  });
+  }, problems('root'));
   return raster;
 }
 
@@ -141,8 +145,11 @@ async function groundUnder(w: WorldData, assets: Assets, p: ViewPoint): Promise<
 
 export interface ViewsResult {
   files: string[];
-  /** Why an extra viewpoint was not rendered, one line each; the verifier reports them at `world`. */
-  problems: string[];
+  /**
+   * Why an extra viewpoint was not rendered (at `world`) or a layer could not be drawn (at the layer, as the
+   * verifier names it), each once however many views met it.
+   */
+  problems: { where: string; detail: string }[];
   /** Over all views: the largest decoded-asset cache any one view held, and the evictions summed. */
   cache: { peakBytes: number; budgetBytes: number; evictions: number };
 }
@@ -157,6 +164,14 @@ export async function renderViews(w: WorldData & ViewsOptions): Promise<ViewsRes
   const budgetBytes = w.cacheBudgetBytes ?? ASSET_CACHE_BUDGET_BYTES;
   const texels = w.viewTexels ?? TEXTURE_TARGET;
   const result: ViewsResult = { files: [], problems: [], cache: { peakBytes: 0, budgetBytes, evictions: 0 } };
+  const seen = new Set<string>();
+  const problem = (where: string, detail: string) => {
+    const key = `${where}\0${detail}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.problems.push({ where, detail });
+  };
+  const problems: Problems = (where) => (detail) => problem(where, detail);
   const view = async (name: string, draw: (assets: Assets) => Promise<Raster>) => {
     const assets = openAssets(w.root, transcoder, budgetBytes, texels);
     const raster = await draw(assets);
@@ -167,17 +182,17 @@ export async function renderViews(w: WorldData & ViewsOptions): Promise<ViewsRes
     result.cache.peakBytes = Math.max(result.cache.peakBytes, st.peakBytes);
     result.cache.evictions += st.evictions;
   };
-  await view('overview.png', (a) => overview(w, a));
+  await view('overview.png', (a) => overview(w, a, problems));
   /** A standing point's two views: the eye above it along its yaw, the oblique above and behind it. */
   const pair = async (name: string, x: number, y: number, z: number, yaw: number) => {
-    await view(`${name}-eye.png`, (a) => fromCamera(w, a, headingCamera([x, y + EYE_HEIGHT, z], yaw, 0)));
+    await view(`${name}-eye.png`, (a) => fromCamera(w, a, headingCamera([x, y + EYE_HEIGHT, z], yaw, 0), problems));
     const back: Vec3 = [x - OBLIQUE_BACK * Math.sin(yaw), y + OBLIQUE_UP, z - OBLIQUE_BACK * Math.cos(yaw)];
-    await view(`${name}-oblique.png`, (a) => fromCamera(w, a, headingCamera(back, yaw, Math.PI / 4)));
+    await view(`${name}-oblique.png`, (a) => fromCamera(w, a, headingCamera(back, yaw, Math.PI / 4), problems));
   };
   for (const t of w.world.teleports) await pair(t.id, t.x, t.y, t.z, t.yaw);
   for (const [i, p] of (w.viewAt ?? []).entries()) {
     const ground = await groundUnder(w, openAssets(w.root, transcoder, budgetBytes, texels), p);
-    if ('problem' in ground) result.problems.push(`view point ${i + 1} at (${p.x}, ${p.z}) ${ground.problem}`);
+    if ('problem' in ground) problem('world', `view point ${i + 1} at (${p.x}, ${p.z}) ${ground.problem}`);
     else await pair(`at-${i + 1}`, p.x, ground.y, p.z, (p.yawDegrees * Math.PI) / 180);
   }
   return result;

@@ -113,6 +113,9 @@ export interface TerrainFrame {
   sizeZ: number;
 }
 
+/** Receives why part of a layer could not be drawn (for example a terrain that cannot be triangulated). */
+export type LayerProblem = (detail: string) => void;
+
 export interface LayerFilter {
   /** Keep a terrain triangle whose centroid is at (x, z). */
   terrain?(x: number, z: number): boolean;
@@ -141,7 +144,7 @@ const transformUv = (u: number, v: number, m: MaterialEntry | undefined, out: Fl
   out[i * 2 + 1] = v * (m?.uvScale[1] ?? 1) + (m?.uvOffset[1] ?? 0);
 };
 
-async function drawTerrain(raster: Raster, camera: Camera, assets: Assets, layer: LayerEntry, table: readonly ResourceDescriptor[], materials: readonly MaterialEntry[], frame: TerrainFrame, filter?: LayerFilter): Promise<void> {
+async function drawTerrain(raster: Raster, camera: Camera, assets: Assets, layer: LayerEntry, table: readonly ResourceDescriptor[], materials: readonly MaterialEntry[], frame: TerrainFrame, filter?: LayerFilter, problem?: LayerProblem): Promise<void> {
   const t = layer.terrain!;
   const d = table[t.heightfield];
   const h = d && (await assets.heightfield(d.sha256));
@@ -149,7 +152,9 @@ async function drawTerrain(raster: Raster, camera: Camera, assets: Assets, layer
   let tris: Uint32Array;
   try {
     tris = heightfieldTriangles(h.samples, t.stride);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
+    problem?.(`terrain cannot be triangulated: ${e.message}`);
     return;
   }
   const m = materials[t.material];
@@ -221,9 +226,9 @@ async function drawPlacement(raster: Raster, camera: Camera, assets: Assets, p: 
   }
 }
 
-/** Draws a layer's terrain (framed by `frame`) and its placements. */
-export async function drawLayer(raster: Raster, camera: Camera, assets: Assets, layer: LayerEntry, table: readonly ResourceDescriptor[], materials: readonly MaterialEntry[], frame: TerrainFrame, filter?: LayerFilter): Promise<void> {
-  if (layer.terrain) await drawTerrain(raster, camera, assets, layer, table, materials, frame, filter);
+/** Draws a layer's terrain (framed by `frame`) and its placements; what cannot be drawn goes to `problem`. */
+export async function drawLayer(raster: Raster, camera: Camera, assets: Assets, layer: LayerEntry, table: readonly ResourceDescriptor[], materials: readonly MaterialEntry[], frame: TerrainFrame, filter?: LayerFilter, problem?: LayerProblem): Promise<void> {
+  if (layer.terrain) await drawTerrain(raster, camera, assets, layer, table, materials, frame, filter, problem);
   for (const p of layer.placements) {
     if (filter?.placement && !filter.placement(p.t)) continue;
     await drawPlacement(raster, camera, assets, p, table, materials);

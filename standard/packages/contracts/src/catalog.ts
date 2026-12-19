@@ -15,6 +15,8 @@ export const CATALOG_SHARD_FORMAT = 'pof.catalog-shard/1' as const;
 /** Index into a `resources` or `materials` table. */
 const Index = z.number().int().min(0);
 const Count = z.number().int().min(1);
+/** An entity id: a positive 32-bit number (plan D9; the kernel stores it as a u32). */
+const EntityId = z.number().int().min(1).max(4_294_967_295);
 const Num = z.number();
 const Vec2 = z.tuple([Num, Num]);
 const Vec3 = z.tuple([Num, Num, Num]);
@@ -123,7 +125,7 @@ export type MaterialEntry = z.infer<typeof MaterialEntrySchema>;
 const TEXTURE_SLOTS = ['baseColor', 'normal', 'orm', 'emissive', 'light'] as const;
 
 export const PlacementSchema = z.strictObject({
-  entity: Count,
+  entity: EntityId,
   mesh: Index,
   /** Which LOD of the mesh this placement draws. */
   lod: Index,
@@ -138,7 +140,7 @@ export type Placement = z.infer<typeof PlacementSchema>;
 export const LayerEntrySchema = z.strictObject({
   /** Everything that must be resident for the layer. */
   resources: z.array(Index),
-  terrain: z.strictObject({ heightfield: Index, stride: Count, material: Index, entity: Count }).optional(),
+  terrain: z.strictObject({ heightfield: Index, stride: Count, material: Index, entity: EntityId }).optional(),
   placements: z.array(PlacementSchema),
 });
 export type LayerEntry = z.infer<typeof LayerEntrySchema>;
@@ -148,7 +150,7 @@ export const CellEntrySchema = z.strictObject({
   z: Index,
   sim: z.strictObject({
     heightfield: Index,
-    boxes: z.array(z.strictObject({ min: Vec3, max: Vec3, entity: Count })),
+    boxes: z.array(z.strictObject({ min: Vec3, max: Vec3, entity: EntityId })),
     interactables: z.array(
       z.strictObject({ id: Slug, kind: z.enum(['door', 'teleport']), at: Vec3, target: Slug.optional() }),
     ),
@@ -238,6 +240,10 @@ function checkLayer(
   if (t) {
     if (expectKind(ctx, resources, t.heightfield, 'heightfield', [...at, 'terrain', 'heightfield'])) {
       needResident(t.heightfield, [...at, 'terrain', 'heightfield']);
+      const intervals = (resources[t.heightfield] as HeightfieldResource).samples - 1;
+      if (intervals % t.stride !== 0) {
+        issue(ctx, [...at, 'terrain', 'stride'], `stride ${t.stride} does not divide the heightfield's ${intervals} intervals`);
+      }
     }
     useMaterial(t.material, [...at, 'terrain', 'material']);
   }

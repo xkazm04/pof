@@ -124,7 +124,29 @@ async function loadShards(root: string, world: World, catalog: Catalog, add: Add
 
 const LEVELS = ['root', 'shard coarse', 'cell coarse', 'detail'] as const;
 
-/** Grid coverage, entity uniqueness per level of detail, interactable targets, positions; collects every reachable resource. */
+/**
+ * A heightfield against the frame it must span (cell, shard or grid, `sizeX` by `sizeZ` metres):
+ * `(samples - 1) * spacing` must equal both sides, and a terrain's `stride` must divide `samples - 1`.
+ * Read off the descriptor alone, so it holds whether or not the contract has run.
+ */
+export function heightfieldFrameProblems(d: ResourceDescriptor | undefined, sizeX: number, sizeZ: number, stride?: number): string[] {
+  if (!d) return ['the heightfield index names no resource'];
+  if (d.kind !== 'heightfield') return [`the heightfield index names a ${d.kind}`];
+  const out: string[] = [];
+  const intervals = d.samples - 1;
+  const extent = intervals * d.spacing;
+  const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
+  if (!near(extent, sizeX) || !near(extent, sizeZ)) {
+    out.push(`heightfield spans ${extent} m ((${d.samples} - 1) x ${d.spacing} m), the frame is ${sizeX} x ${sizeZ} m`);
+  }
+  if (stride !== undefined && intervals % stride !== 0) out.push(`stride ${stride} does not divide the heightfield's ${intervals} intervals`);
+  return out;
+}
+
+/**
+ * Grid coverage, entity uniqueness per level of detail, interactable targets, positions, every heightfield against
+ * its frame (`heightfieldFrameProblems`); collects every reachable resource.
+ */
 function checkStructure(world: World, catalog: Catalog, shards: CatalogShard[], add: Add) {
   const g = world.grid;
   const refs = new Map<string, Ref>();
@@ -136,8 +158,15 @@ function checkStructure(world: World, catalog: Catalog, shards: CatalogShard[], 
   };
   const owners = new Map<(typeof LEVELS)[number], Map<number, string>>(LEVELS.map((l) => [l, new Map()]));
   const entities = new Set<number>();
-  const layer = (l: LayerEntry, table: readonly ResourceDescriptor[], level: (typeof LEVELS)[number], where: string) => {
+  const frame = (d: ResourceDescriptor | undefined, size: [number, number], where: string, stride?: number) => {
+    for (const p of heightfieldFrameProblems(d, size[0], size[1], stride)) add(where, p, d?.sha256);
+  };
+  const cellFrame: [number, number] = [g.cellSize, g.cellSize];
+  const shardFrame: [number, number] = [g.shardCells * g.cellSize, g.shardCells * g.cellSize];
+  const gridFrame: [number, number] = [g.cellsX * g.cellSize, g.cellsZ * g.cellSize];
+  const layer = (l: LayerEntry, table: readonly ResourceDescriptor[], level: (typeof LEVELS)[number], where: string, size: [number, number]) => {
     for (const i of l.resources) ref(table[i], where);
+    if (l.terrain) frame(table[l.terrain.heightfield], size, where, l.terrain.stride);
     const ids = l.placements.map((p) => p.entity);
     if (l.terrain) ids.unshift(l.terrain.entity);
     const seen = owners.get(level)!;
@@ -162,17 +191,18 @@ function checkStructure(world: World, catalog: Catalog, shards: CatalogShard[], 
       if (cells.has(key)) add(sw, `${cw} appears again (first in ${cells.get(key)})`);
       else cells.set(key, sw);
       ref(s.resources[c.sim.heightfield], `${cw} sim`);
+      frame(s.resources[c.sim.heightfield], cellFrame, `${cw} sim`);
       for (const it of c.sim.interactables) if (it.target !== undefined) targets.push({ where: `${cw} sim`, id: it.id, target: it.target });
-      layer(c.detail, s.resources, 'detail', `${cw} detail`);
+      layer(c.detail, s.resources, 'detail', `${cw} detail`, cellFrame);
       for (const room of c.rooms ?? []) {
         rooms.add(room.id);
-        layer(room.detail, s.resources, 'detail', `${cw} room ${room.id}`);
+        layer(room.detail, s.resources, 'detail', `${cw} room ${room.id}`, cellFrame);
       }
-      layer(c.coarse, s.resources, 'cell coarse', `${cw} coarse`);
+      layer(c.coarse, s.resources, 'cell coarse', `${cw} coarse`, cellFrame);
     }
-    layer(s.coarse, s.resources, 'shard coarse', sw);
+    layer(s.coarse, s.resources, 'shard coarse', sw, shardFrame);
   }
-  layer(catalog.root, catalog.resources, 'root', 'root');
+  layer(catalog.root, catalog.resources, 'root', 'root', gridFrame);
 
   const loaded = new Set(shards.map((s) => `${s.x},${s.z}`));
   for (let z = 0; z < g.cellsZ; z++) {
@@ -388,7 +418,7 @@ async function verifyInto(o: VerifyOptions, report: VerifyReport, add: Add): Pro
   if (o.views) {
     try {
       const r = await renderViews({ root: o.root, world, catalog, shards, dir: o.viewsDir ?? join(o.root, 'views'), viewTexels: o.viewTexels, viewAt: o.viewAt });
-      for (const detail of r.problems) add('world', detail);
+      for (const p of r.problems) add(p.where, p.detail);
     } catch (e) {
       add('world', `the views could not be rendered: ${message(e)}`);
     }
