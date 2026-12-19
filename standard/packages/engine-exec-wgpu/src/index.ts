@@ -1,26 +1,34 @@
 /**
- * The Rust/wgpu kernel (`standard/kernels/poof-kernel`) behind the render boundary. This file is the loader and the
- * adapter: `init` imports the wasm-bindgen glue, instantiates the `.wasm`, checks that the kernel was built for this
- * boundary (`BOUNDARY_VERSION` and the three magics) and creates the kernel for `api`; every other call encodes its
- * argument with the render boundary's binary encodings (`encodeResources`, `encodeBatch`, `encodeFrame`) and hands
- * the bytes to the kernel, so the trial measures the real boundary cost. The world, the resource ledger and the draw
- * plan live in the kernel, ported from `@pof-std/engine-render3d`.
+ * The Rust/wgpu kernel (`standard/kernels/poof-kernel`) behind the render boundary, at boundary version 2. This file is
+ * the loader and the adapter: `init` imports the wasm-bindgen glue, instantiates the `.wasm`, checks that the kernel was
+ * built for this boundary (`BOUNDARY_VERSION` and the three magics) and creates the kernel for `api`; every other call
+ * encodes its argument with the render boundary's binary encodings (`encodeResources` PRS2, `encodeBatch` PWC2,
+ * `encodeFrame` PFR2) and hands the bytes to the kernel, so the trial measures the real boundary cost. The world, the
+ * draw plan and every GPU object live in the kernel.
  *
- * Error strings from the kernel: `api-unavailable: ...` / `init-failed: ...` from create, `<reason>: <detail>` from
+ * Which rules are enforced where.
+ * - Here, in TypeScript: `busy` (an overlapping applyResources), then a lost kernel (`failed` naming the loss), then the
+ *   shared `createResourceLedger().check` with the kernel's `{ maxTextureSize, textureTargets }`, against the ids of each
+ *   kind this adapter has seen accepted. So `seq-gap`, `unknown-id` and `failed` and their order are identical to every
+ *   other executor by construction, and a batch refused here never reaches the kernel. A world batch whose arrays
+ *   disagree with their counts (which PWC2 cannot carry) is `malformed` here, as the world would say.
+ * - In the kernel, in Rust: every refusal of the three decoders, and every rule of `commandViolation` and the ledger again
+ *   (ids, sizes, indices below the vertex count, parts inside their index buffers, level lengths, the seq), because it
+ *   must be memory-safe whatever it is given. A refusal from the kernel reaches the caller as `failed` with the kernel's
+ *   reason; with this adapter in front it can only mean a GPU object could not be created or the two copies of the
+ *   rules disagree. A kernel driven without this adapter has the ordering rules only from its own ledger (phase 4).
+ *
+ * Error strings from the kernel: `api-unavailable: ...` / `init-failed: ...` from create, `failed: <detail>` from
  * applyResources (a rejected promise), `<reason>:<index>` from applyWorld, `decode: <reason>` from render. A capture
- * that cannot be read rejects; it never returns data. Before init and after destroy every method but init and
- * destroy fails with `executor is not initialised`.
- *
- * Boundary version 2: this adapter encodes PRS2, PWC2 and PFR2 and expects a kernel that reports boundary 2 and has
- * `force_loss`. The kernel source is still at boundary 1 until Task 14, so a built kernel is refused at init as a
- * stale build. `busy` (an overlapping applyResources) is answered here, before anything reaches the kernel.
+ * that cannot be read rejects; it never returns data. Before init and after destroy every method but init and destroy
+ * fails with `executor is not initialised`.
  */
 import {
-  BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, FRAME_MAGIC, RESOURCES_MAGIC, encodeBatch, encodeFrame,
+  BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, FRAME_MAGIC, RESOURCES_MAGIC, createResourceLedger, encodeBatch, encodeFrame,
   encodeResources, notInitialised,
 } from '@pof-std/engine-render3d';
 import type {
-  ApplyRefusal, Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, ResourceBatch, ResourceResult,
+  ApplyRefusal, Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, ResourceBatch, ResourceLedger, ResourceResult,
   WorldChangeBatch,
 } from '@pof-std/engine-render3d';
 
@@ -33,7 +41,7 @@ interface KernelHandle {
   capture(frame: Uint8Array): Promise<unknown>;
   stats(): string;
   is_lost(): boolean;
-  /** Boundary 2: loses the device on purpose (WebGPU `device.destroy()`, WebGL2 `WEBGL_lose_context`). */
+  /** Loses the device on purpose (WebGPU `device.destroy()`, WebGL2 `WEBGL_lose_context`). */
   force_loss(): void;
   release(): void;
   free(): void;
@@ -79,14 +87,21 @@ function boundaryMismatch(glue: KernelGlue): string | undefined {
   return `kernel was built for boundary version ${version}${magics}; rebuild with npm run trial:kernel`;
 }
 
+/** The ids of each kind the kernel holds, as this adapter has seen batches accepted. */
+interface HeldSets { mesh: Set<number>; material: Set<number>; texture: Set<number> }
+const emptyHeld = (): HeldSets => ({ mesh: new Set(), material: new Set(), texture: new Set() });
+
 export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
   let kernel: KernelHandle | undefined;
   let memory: WebAssembly.Memory | undefined;
+  let info: ExecutorInfo | undefined;
   /** The canvas the kernel presents to on WebGPU: its context is unconfigured at destroy (wgpu does not). */
   let webgpuCanvas: HTMLCanvasElement | OffscreenCanvas | undefined;
   let width = 1;
   let height = 1;
   let applying = false;
+  let ledger: ResourceLedger = createResourceLedger();
+  let held = emptyHeld();
 
   const live = (): KernelHandle => {
     if (!kernel) throw notInitialised();
@@ -99,25 +114,38 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
     return s;
   };
 
-  async function apply(k: KernelHandle, b: ResourceBatch): Promise<ResourceResult> {
+  /** Records an accepted batch's creates and releases in the held sets, in command order. */
+  function remember(b: ResourceBatch): void {
+    for (const c of b.commands) {
+      if (c.op === 'createMesh') held.mesh.add(c.id);
+      else if (c.op === 'createMaterial') held.material.add(c.id);
+      else if (c.op === 'createTexture') held.texture.add(c.id);
+      else held[c.kind].delete(c.id);
+    }
+  }
+
+  async function apply(k: KernelHandle, i: ExecutorInfo, b: ResourceBatch): Promise<ResourceResult> {
+    if (k.is_lost()) return { ok: false, reason: 'failed', detail: `the ${i.api} device is lost` };
+    const checked = ledger.check(b, held, { maxTextureSize: i.maxTextureSize, textureTargets: i.textureTargets });
+    if (!checked.ok) return checked;
     let bytes: ArrayBuffer;
     try {
       bytes = encodeResources(b);
     } catch (e) {
-      // A batch the encoding cannot carry (a colour outside 0..255, an unknown enumeration): refused in the kernel's
-      // order (a loss, then a seq gap, then the rule), and nothing reaches the kernel.
-      if (k.is_lost()) return { ok: false, reason: 'failed', detail: 'the graphics device is lost' };
-      const applied = stats(k).appliedResourceSeq;
-      if (b.seq !== applied + 1) return { ok: false, reason: 'seq-gap', detail: `expected seq ${applied + 1}, got ${b.seq}` };
+      // Not reachable once the ledger accepted the batch (every rule the encoding needs is one of its rules); kept so
+      // that an encoding failure is reported with its own reason.
       return { ok: false, reason: 'failed', detail: message(e) };
     }
+    let seq: number;
     try {
-      return { ok: true, seq: Number(await k.apply_resources(bytesOf(bytes))) };
+      seq = Number(await k.apply_resources(bytesOf(bytes)));
     } catch (e) {
       const [reason, detail] = split(message(e), ': ');
-      if (reason === 'seq-gap' || reason === 'unknown-id') return { ok: false, reason, detail };
       return { ok: false, reason: 'failed', detail: reason === 'failed' ? detail : message(e) };
     }
+    ledger.commit(b);
+    remember(b);
+    return { ok: true, seq };
   }
 
   return {
@@ -151,18 +179,21 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       width = i.width;
       height = i.height;
       applying = false;
-      const info = JSON.parse(k.info()) as ExecutorInfo;
-      return { ok: true, info };
+      ledger = createResourceLedger();
+      held = emptyHeld();
+      info = JSON.parse(k.info()) as ExecutorInfo;
+      return { ok: true, info: { ...info, features: [...info.features], textureTargets: [...info.textureTargets] } };
     },
 
     async applyResources(b: ResourceBatch): Promise<ResourceResult> {
       const k = live();
+      const i = info!;
       if (applying) return { ok: false, reason: 'busy', detail: BUSY_DETAIL };
       applying = true;
       try {
         // Settle one microtask later at least, so a call made before this one returns sees it pending.
         await Promise.resolve();
-        return await apply(k, b);
+        return await apply(k, i, b);
       } finally {
         applying = false;
       }
@@ -198,6 +229,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
 
     async capture(f: FrameRequest): Promise<Capture> {
       const bytes = await live().capture(bytesOf(encodeFrame(f)));
+      // The kernel refuses a viewport side of 0 (the viewport rule), so the frame's viewport is the capture's size.
       const w = f.viewport.width > 0 ? f.viewport.width : width;
       const h = f.viewport.height > 0 ? f.viewport.height : height;
       const n = w * h;
@@ -219,8 +251,11 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       const canvas = webgpuCanvas;
       kernel = undefined;
       memory = undefined;
+      info = undefined;
       webgpuCanvas = undefined;
       if (!k) return;
+      // The kernel destroys its GPU objects and the device, and on WebGL2 loses its context through
+      // WEBGL_lose_context, so the browser can reuse the context's slot.
       k.release();
       k.free();
       // wgpu leaves the canvas's WebGPU context configured on a destroyed device. Firefox then stops producing

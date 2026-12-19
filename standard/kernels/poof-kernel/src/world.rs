@@ -1,8 +1,17 @@
 //! The executor rules every Poof executor applies, ported from `@pof-std/engine-render3d`:
-//! - `World`: the render world's batch rules (`world.ts`);
-//! - `Ledger`: the resource-batch rules (`resourceLedger.ts`);
-//! - `plan_draw`: what a frame draws and how it is grouped (`drawPlan.ts`);
+//! - `World`: the render world's batch rules (`world.ts`), with the part column of boundary version 2;
+//! - `command_violation` and `Ledger`: the resource-batch rules (`resources.ts` `commandViolation`,
+//!   `resourceLedger.ts`), in the same order, worded the same way;
+//! - `plan_draw`: what a frame draws and how it is grouped (`drawPlan.ts` `planDraw`);
 //! - `pack_instances`: the 72-byte per-instance layout the renderer uploads.
+//!
+//! Which rules are enforced where. With the TypeScript adapter (`engine-exec-wgpu`), the order of the resource-batch
+//! refusals (`seq-gap`, then the first of `failed` and `unknown-id` in command order) is decided in TypeScript by the
+//! shared `createResourceLedger().check` before a batch is encoded, so it is identical to every other executor by
+//! construction. The kernel checks every batch again with `Ledger` here (the same rules in the same order), because it
+//! must never trust its input for memory safety or consistency; with the adapter in front a refusal from here can only
+//! be a disagreement between the two copies, and it reaches the caller as `failed` with this module's reason. A kernel
+//! driven without that adapter gets the ordering rules from `Ledger` alone.
 //!
 //! No GPU and no WebAssembly dependency here, so all of it is tested natively. Nothing indexes by an input value
 //! without a check.
@@ -10,7 +19,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use crate::codec::{ResourceBatch, ResourceCommand, WorldBatch};
+use crate::codec::{Kind, Layout, MaterialCommand, MeshCommand, ResourceBatch, ResourceCommand, Target, TextureCommand, WorldBatch};
+use crate::textures::{full_chain, level_bytes};
 
 /// A refused world batch: `reason` and the index within its own section. Displays as `<reason>:<index>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +45,7 @@ pub struct World {
     entity_ids: Vec<u32>,
     meshes: Vec<u32>,
     materials: Vec<u32>,
+    parts: Vec<u32>,
     bounds_radii: Vec<f32>,
     transforms: Vec<f32>,
     row_of: HashMap<u32, usize>,
@@ -44,8 +55,8 @@ fn refuse<T>(reason: &'static str, index: usize) -> Result<T, Refusal> {
     Err(Refusal { reason, index })
 }
 
-/// The 16 floats of entry `i` of a transforms section, or zeros if the section is short (a decoded
-/// batch never is; a hand-built one must not panic).
+/// The 16 floats of entry `i` of a transforms section, or zeros if the section is short (a decoded batch never is; a
+/// hand-built one must not panic).
 fn matrix(src: &[f32], i: usize) -> [f32; 16] {
     let mut m = [0.0f32; 16];
     if let Some(s) = i.checked_mul(16).and_then(|a| src.get(a..a.checked_add(16)?)) {
@@ -63,6 +74,7 @@ impl World {
             entity_ids: Vec::new(),
             meshes: Vec::new(),
             materials: Vec::new(),
+            parts: Vec::new(),
             bounds_radii: Vec::new(),
             transforms: Vec::new(),
             row_of: HashMap::new(),
@@ -94,6 +106,10 @@ impl World {
         &self.materials
     }
 
+    pub fn parts(&self) -> &[u32] {
+        &self.parts
+    }
+
     /// Row `r`'s model matrix, column-major; zeros for a row that does not exist.
     pub fn transform(&self, r: usize) -> [f32; 16] {
         matrix(&self.transforms, r)
@@ -104,9 +120,10 @@ impl World {
     }
 
     /// Bytes of the world's row arrays (allocated, so the capacity of each), for `resourceBytes.worldCpu`. The
-    /// handle-to-row index is not counted, as in the TypeScript world.
+    /// handle-to-row index is not counted, as in the TypeScript world. The rows grow with use, where the TypeScript
+    /// world allocates for its capacity: compare `worldCpu` across executors only at the same fill.
     pub fn bytes(&self) -> usize {
-        let rows = self.handles.capacity() + self.entity_ids.capacity() + self.meshes.capacity() + self.materials.capacity();
+        let rows = self.handles.capacity() + self.entity_ids.capacity() + self.meshes.capacity() + self.materials.capacity() + self.parts.capacity();
         rows * 4 + self.bounds_radii.capacity() * 4 + self.transforms.capacity() * 4
     }
 
@@ -118,7 +135,7 @@ impl World {
     /// but a batch built by hand through this API can be.
     pub fn apply(&mut self, b: &WorldBatch) -> Result<u32, Refusal> {
         let c = b.create_handles.len();
-        let well_formed = [b.create_entity_ids.len(), b.create_meshes.len(), b.create_materials.len(), b.create_bounds_radii.len()]
+        let well_formed = [b.create_entity_ids.len(), b.create_meshes.len(), b.create_materials.len(), b.create_parts.len(), b.create_bounds_radii.len()]
             .iter()
             .all(|n| *n == c)
             && Some(b.create_transforms.len()) == c.checked_mul(16)
@@ -161,6 +178,7 @@ impl World {
                 self.entity_ids.swap_remove(r);
                 self.meshes.swap_remove(r);
                 self.materials.swap_remove(r);
+                self.parts.swap_remove(r);
                 self.bounds_radii.swap_remove(r);
                 let last = self.handles.len();
                 if r != last {
@@ -178,6 +196,7 @@ impl World {
             self.entity_ids.push(b.create_entity_ids.get(i).copied().unwrap_or(0));
             self.meshes.push(b.create_meshes.get(i).copied().unwrap_or(0));
             self.materials.push(b.create_materials.get(i).copied().unwrap_or(0));
+            self.parts.push(b.create_parts.get(i).copied().unwrap_or(0));
             self.bounds_radii.push(b.create_bounds_radii.get(i).copied().unwrap_or(0.0));
             self.transforms.extend_from_slice(&matrix(&b.create_transforms, i));
         }
@@ -193,10 +212,128 @@ impl World {
     }
 }
 
-/// The resource-batch rules, as `resourceLedger.ts`: `seq` is the applied seq + 1 starting at 1 ('seq-gap'); each
+// ---- resource rules ----------------------------------------------------------------------------------------------------
+
+/// An executor's own limits for `command_violation` (`CommandLimits`): its largest texture side and the texture
+/// targets its device takes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Limits {
+    pub max_texture_size: u32,
+    pub texture_targets: Vec<Target>,
+}
+
+const ID_RULE: &str = "id must be an integer in 1..4294967295";
+
+fn mesh_violation(c: &MeshCommand<'_>) -> Option<String> {
+    let stride = c.layout.stride();
+    if c.vertices.is_empty() || !c.vertices.len().is_multiple_of(stride) {
+        return Some(format!("vertices must be a non-empty multiple of the {} stride {stride}", c.layout.name()));
+    }
+    if c.layout == Layout::Pms1 && !c.decode.iter().all(|v| v.is_finite()) {
+        return Some("decode must be ten finite numbers on pms1".to_string());
+    }
+    if c.lods.is_empty() {
+        return Some("a mesh needs at least one LOD".to_string());
+    }
+    let vertex_count = (c.vertices.len() / stride) as u64;
+    let parts0 = c.lods[0].parts.len() / 2;
+    for (k, lod) in c.lods.iter().enumerate() {
+        // One index width per mesh on the wire, so "every LOD the same index width" holds by construction.
+        if lod.parts.is_empty() {
+            return Some(format!("LOD {k} needs at least one part"));
+        }
+        if k > 0 && lod.parts.len() / 2 != parts0 {
+            return Some(format!("LOD {k} has {} parts, LOD 0 has {parts0}", lod.parts.len() / 2));
+        }
+        let n = u64::from(lod.index_count);
+        for (p, pair) in lod.parts.chunks_exact(2).enumerate() {
+            let (first, count) = (u64::from(pair[0]), u64::from(pair[1]));
+            if first + count > n {
+                return Some(format!("LOD {k} part {p} runs past its {n} indices"));
+            }
+            if count % 3 != 0 {
+                return Some(format!("LOD {k} part {p} count {count} is not a multiple of 3"));
+            }
+        }
+        for j in 0..lod.index_count as usize {
+            let index = lod.index(c.wide, j).unwrap_or(u32::MAX);
+            if u64::from(index) >= vertex_count {
+                return Some(format!("LOD {k} index {index} at {j} is not below the vertex count {vertex_count}"));
+            }
+        }
+    }
+    None
+}
+
+fn texture_violation(c: &TextureCommand<'_>, limits: Option<&Limits>) -> Option<String> {
+    if let Some(l) = limits {
+        if !l.texture_targets.contains(&c.target) {
+            return Some(format!("texture target {} is not supported by this executor", c.target.name()));
+        }
+    }
+    if c.width < 1 || c.height < 1 {
+        return Some("texture sides must be integers of at least 1".to_string());
+    }
+    if c.levels.is_empty() {
+        return Some("a texture needs at least one level".to_string());
+    }
+    let chain = full_chain(c.width, c.height);
+    if c.levels.len() as u64 > u64::from(chain) {
+        return Some(format!("{} levels is more than the full chain of {chain}", c.levels.len()));
+    }
+    if c.target.block() && (!c.width.is_multiple_of(4) || !c.height.is_multiple_of(4)) {
+        return Some("on a block target both sides must be multiples of 4".to_string());
+    }
+    if let Some(l) = limits {
+        if c.width > l.max_texture_size || c.height > l.max_texture_size {
+            return Some(format!("texture sides must be at most maxTextureSize {}", l.max_texture_size));
+        }
+    }
+    for (level, data) in c.levels.iter().enumerate() {
+        let want = level_bytes(c.target, c.width, c.height, level as u32);
+        if data.len() as u64 != want {
+            return Some(format!("level {level} is {} bytes, levelBytes says {want}", data.len()));
+        }
+    }
+    None
+}
+
+/// Colour bytes, texture ids and enumerations are in range by construction once decoded; only the uv rule remains.
+fn material_violation(c: &MaterialCommand) -> Option<String> {
+    if !c.uv.iter().all(|v| v.is_finite()) {
+        return Some("uv must be four finite numbers".to_string());
+    }
+    None
+}
+
+/// The rules every resource command must meet, worded and ordered as `commandViolation`. Answers the first broken
+/// rule as `command <i>: <rule>`, or None when the command is valid. Without `limits` the target list and the side
+/// limit are not checked, as in TypeScript.
+pub fn command_violation(c: &ResourceCommand<'_>, i: usize, limits: Option<&Limits>) -> Option<String> {
+    let broken = if c.id() == 0 {
+        Some(ID_RULE.to_string())
+    } else {
+        match c {
+            ResourceCommand::CreateMesh(m) => mesh_violation(m),
+            ResourceCommand::CreateTexture(t) => texture_violation(t, limits),
+            ResourceCommand::CreateMaterial(m) => material_violation(m),
+            ResourceCommand::Release { .. } => None,
+        }
+    };
+    broken.map(|b| format!("command {i}: {b}"))
+}
+
+/// The ids an executor holds, by kind.
+#[derive(Debug, Clone, Default)]
+pub struct Held {
+    pub meshes: HashSet<u32>,
+    pub materials: HashSet<u32>,
+    pub textures: HashSet<u32>,
+}
+
+/// The resource-batch rules, as `createResourceLedger`: `seq` is the applied seq + 1 starting at 1 ('seq-gap'); each
 /// command meets `command_violation` ('failed'); a release of an id not held at that point of the batch is
-/// 'unknown-id'. The first broken rule in command order wins. `check` only reads; the caller applies, then
-/// `commit`s.
+/// 'unknown-id'. The first broken rule in command order wins. `check` only reads; the caller applies, then `commit`s.
 #[derive(Default)]
 pub struct Ledger {
     applied: u32,
@@ -212,29 +349,34 @@ impl Ledger {
     }
 
     /// Err is (reason, detail).
-    pub fn check(&self, b: &ResourceBatch, held_meshes: &[u32], held_materials: &[u32]) -> Result<(), (&'static str, String)> {
-        let expected = self.applied.wrapping_add(1);
-        if b.seq != expected {
+    pub fn check(&self, b: &ResourceBatch<'_>, held: &Held, limits: Option<&Limits>) -> Result<(), (&'static str, String)> {
+        let expected = u64::from(self.applied) + 1;
+        if u64::from(b.seq) != expected {
             return Err(("seq-gap", format!("expected seq {expected}, got {}", b.seq)));
         }
-        let mut meshes: HashSet<u32> = held_meshes.iter().copied().collect();
-        let mut materials: HashSet<u32> = held_materials.iter().copied().collect();
+        let mut shadow = held.clone();
         for (i, c) in b.commands.iter().enumerate() {
-            if let Some(broken) = command_violation(c, i) {
+            if let Some(broken) = command_violation(c, i, limits) {
                 return Err(("failed", broken));
             }
             match c {
-                ResourceCommand::CreateMesh { id, .. } => {
-                    meshes.insert(*id);
+                ResourceCommand::CreateMesh(m) => {
+                    shadow.meshes.insert(m.id);
                 }
-                ResourceCommand::CreateMaterial { id, .. } => {
-                    materials.insert(*id);
+                ResourceCommand::CreateTexture(t) => {
+                    shadow.textures.insert(t.id);
                 }
-                ResourceCommand::Release { mesh, id } => {
-                    let held = if *mesh { &mut meshes } else { &mut materials };
-                    if !held.remove(id) {
-                        let kind = if *mesh { "mesh" } else { "material" };
-                        return Err(("unknown-id", format!("release of {kind} {id}, which is not held")));
+                ResourceCommand::CreateMaterial(m) => {
+                    shadow.materials.insert(m.id);
+                }
+                ResourceCommand::Release { kind, id } => {
+                    let set = match kind {
+                        Kind::Mesh => &mut shadow.meshes,
+                        Kind::Material => &mut shadow.materials,
+                        Kind::Texture => &mut shadow.textures,
+                    };
+                    if !set.remove(id) {
+                        return Err(("unknown-id", format!("release of {} {id}, which is not held", kind.name())));
                     }
                 }
             }
@@ -242,37 +384,38 @@ impl Ledger {
         Ok(())
     }
 
-    pub fn commit(&mut self, b: &ResourceBatch) {
+    pub fn commit(&mut self, b: &ResourceBatch<'_>) {
         self.applied = b.seq;
     }
+
+    /// `commit` for a batch whose seq is all that is left of it (the renderer stages a batch and commits it later).
+    pub fn commit_seq(&mut self, seq: u32) {
+        self.applied = seq;
+    }
 }
 
-/// The rules every resource command must meet, worded as `commandViolation` in `resources.ts`: a mesh's positions
-/// are a non-empty multiple of 3, its indices a multiple of 3, and every index is below its vertex count. A
-/// material's colour is four u8 by construction, so it always meets the 0..255 rule. None when the command is valid.
-pub fn command_violation(c: &ResourceCommand, i: usize) -> Option<String> {
-    let ResourceCommand::CreateMesh { positions, indices, .. } = c else { return None };
-    if positions.is_empty() || positions.len() % 3 != 0 {
-        return Some(format!("command {i}: positions must be a non-empty multiple of 3"));
-    }
-    if indices.len() % 3 != 0 {
-        return Some(format!("command {i}: indices must be a multiple of 3"));
-    }
-    let vertices = positions.len() / 3;
-    for (k, idx) in indices.iter().enumerate() {
-        if usize::try_from(*idx).map_or(true, |v| v >= vertices) {
-            return Some(format!("command {i}: index {idx} at {k} is not below the vertex count {vertices}"));
-        }
-    }
-    None
+/// The presence rule of a material (`materialReady`): true when every non-zero texture id it names is held.
+pub fn material_ready(textures: &[u32], has_texture: impl Fn(u32) -> bool) -> bool {
+    textures.iter().all(|t| *t == 0 || has_texture(*t))
 }
 
-/// One draw call: `rows.len()` instances of `mesh` in `color`; `first` is the group's first instance index.
+// ---- the draw plan -------------------------------------------------------------------------------------------------------
+
+/// What `plan_draw` needs of a held mesh: its LOD count and its part count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MeshShape {
+    pub lods: usize,
+    pub parts: usize,
+}
+
+/// One draw call: `rows.len()` instances of part `part` of `mesh` at LOD `lod` with `material`; `first` is the group's
+/// first instance index.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DrawGroup {
     pub mesh: u32,
+    pub lod: usize,
+    pub part: usize,
     pub material: u32,
-    pub color: [u8; 4],
     pub first: usize,
     pub rows: Vec<usize>,
 }
@@ -280,65 +423,103 @@ pub struct DrawGroup {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct DrawPlan {
     pub groups: Vec<DrawGroup>,
+    /// Instances in the groups.
     pub instances: usize,
+    /// Live rows the frame asked for that were not drawn: absent mesh or material, material not ready, or no such part.
     pub skipped: usize,
+    /// Handles of the locked list that are not live.
+    pub ignored: usize,
 }
 
-/// With a locked list, exactly its live handles in its order (a handle that is not live is ignored and not
-/// counted); without one, every live row. A row whose mesh or material is absent is skipped and counted. The rest
-/// are grouped by mesh, then material, first seen first; one draw call per group.
+/// `planDraw`. With a locked list (`handles`, `lods`), draw exactly its live handles in its order, each at the list's
+/// LOD for it; a handle that is not live is ignored and counted. Without one, every live row at LOD 0. A row is skipped
+/// and counted when its mesh or material is absent (`mesh_of` / `material_of` answer None), when its material is not
+/// ready (`material_of` answers Some(false)), or when it names a part its mesh does not have. A LOD past the mesh's last
+/// draws the last. The rest are grouped by mesh, then LOD, then part, then material, first seen first at each level, one
+/// draw call per group, rows in order within a group.
 pub fn plan_draw(
-    world: &World, draw: Option<&[u32]>, has_mesh: impl Fn(u32) -> bool, color_of: impl Fn(u32) -> Option<[u8; 4]>,
+    world: &World, draw: Option<(&[u32], &[u8])>, mesh_of: impl Fn(u32) -> Option<MeshShape>, material_of: impl Fn(u32) -> Option<bool>,
 ) -> DrawPlan {
-    let rows: Vec<usize> = match draw {
-        None => (0..world.count()).collect(),
-        Some(list) => list.iter().filter_map(|h| world.row_of(*h)).collect(),
-    };
-    let mut mesh_order: Vec<(u32, Vec<DrawGroup>)> = Vec::new();
     let mut plan = DrawPlan::default();
-    for r in rows {
-        let (Some(&mesh), Some(&material)) = (world.meshes.get(r), world.materials.get(r)) else { continue };
-        let color = if has_mesh(mesh) { color_of(material) } else { None };
-        let Some(color) = color else {
+    let mut listed: Vec<(usize, usize)> = Vec::new();
+    match draw {
+        None => listed.extend((0..world.count()).map(|r| (r, 0))),
+        Some((handles, lods)) => {
+            for (i, h) in handles.iter().enumerate() {
+                match world.row_of(*h) {
+                    Some(r) => listed.push((r, usize::from(lods.get(i).copied().unwrap_or(0)))),
+                    None => plan.ignored += 1,
+                }
+            }
+        }
+    }
+    // First-seen rank at each level: a mesh among meshes, a LOD within its mesh, a part within its (mesh, LOD), a
+    // material within its (mesh, LOD, part). Sorting groups by the four ranks gives planDraw's nested first-seen order.
+    let mut mesh_rank: HashMap<u32, usize> = HashMap::new();
+    let mut lod_rank: HashMap<(u32, usize), usize> = HashMap::new();
+    let mut part_rank: HashMap<(u32, usize, usize), usize> = HashMap::new();
+    let mut lod_count: HashMap<u32, usize> = HashMap::new();
+    let mut part_count: HashMap<(u32, usize), usize> = HashMap::new();
+    let mut material_count: HashMap<(u32, usize, usize), usize> = HashMap::new();
+    let mut group_of: HashMap<(u32, usize, usize, u32), usize> = HashMap::new();
+    let mut keyed: Vec<([usize; 4], DrawGroup)> = Vec::new();
+    for (r, requested) in listed {
+        let (Some(&mesh_id), Some(&material_id), Some(&part)) = (world.meshes.get(r), world.materials.get(r), world.parts.get(r)) else { continue };
+        let shape = mesh_of(mesh_id);
+        let ready = shape.and_then(|_| material_of(material_id));
+        let part = part as usize;
+        let (Some(shape), Some(true)) = (shape, ready) else {
             plan.skipped += 1;
             continue;
         };
-        let at = match mesh_order.iter().position(|(m, _)| *m == mesh) {
-            Some(at) => at,
-            None => {
-                mesh_order.push((mesh, Vec::new()));
-                mesh_order.len() - 1
-            }
-        };
-        if let Some((_, groups)) = mesh_order.get_mut(at) {
-            match groups.iter_mut().find(|g| g.material == material) {
-                Some(g) => g.rows.push(r),
-                None => groups.push(DrawGroup { mesh, material, color, first: 0, rows: vec![r] }),
-            }
+        if part >= shape.parts {
+            plan.skipped += 1;
+            continue;
+        }
+        let lod = requested.min(shape.lods.saturating_sub(1));
+        let key = (mesh_id, lod, part, material_id);
+        if let Some(&g) = group_of.get(&key) {
+            keyed[g].1.rows.push(r);
+        } else {
+            let next = mesh_rank.len();
+            let m = *mesh_rank.entry(mesh_id).or_insert(next);
+            let l = *lod_rank.entry((mesh_id, lod)).or_insert_with(|| bump(&mut lod_count, mesh_id));
+            let p = *part_rank.entry((mesh_id, lod, part)).or_insert_with(|| bump(&mut part_count, (mesh_id, lod)));
+            let t = bump(&mut material_count, (mesh_id, lod, part));
+            group_of.insert(key, keyed.len());
+            keyed.push(([m, l, p, t], DrawGroup { mesh: mesh_id, lod, part, material: material_id, first: 0, rows: vec![r] }));
         }
         plan.instances += 1;
     }
+    keyed.sort_by_key(|(k, _)| *k);
     let mut first = 0;
-    for (_, groups) in mesh_order {
-        for mut g in groups {
-            g.first = first;
-            first += g.rows.len();
-            plan.groups.push(g);
-        }
+    for (_, mut g) in keyed {
+        g.first = first;
+        first += g.rows.len();
+        plan.groups.push(g);
     }
     plan
 }
 
-/// Bytes per instance: model matrix (16 f32), entity id (u32), colour (4 u8).
+/// Answers the count stored under `k` and increments it.
+fn bump<K: std::hash::Hash + Eq>(counts: &mut HashMap<K, usize>, k: K) -> usize {
+    let n = counts.entry(k).or_insert(0);
+    *n += 1;
+    *n - 1
+}
+
+/// Bytes per instance: model matrix (16 f32), entity id (u32), the material's base colour (4 u8).
 pub const INSTANCE_BYTES: usize = 72;
 
-/// Writes the plan's instances into `staging` in group order; returns the bytes written (0 if `staging` is short).
-pub fn pack_instances(world: &World, plan: &DrawPlan, staging: &mut [u8]) -> usize {
+/// Writes the plan's instances into `staging` in group order, each with `color_of(group.material)`; returns the bytes
+/// written (0 if `staging` is short).
+pub fn pack_instances(world: &World, plan: &DrawPlan, color_of: impl Fn(u32) -> [u8; 4], staging: &mut [u8]) -> usize {
     let total = plan.instances * INSTANCE_BYTES;
     if staging.len() < total {
         return 0;
     }
     for g in &plan.groups {
+        let color = color_of(g.material);
         for (k, r) in g.rows.iter().enumerate() {
             let o = (g.first + k) * INSTANCE_BYTES;
             let Some(out) = staging.get_mut(o..o + INSTANCE_BYTES) else { return 0 };
@@ -346,19 +527,19 @@ pub fn pack_instances(world: &World, plan: &DrawPlan, staging: &mut [u8]) -> usi
                 out[c * 4..c * 4 + 4].copy_from_slice(&v.to_le_bytes());
             }
             out[64..68].copy_from_slice(&world.entity_ids.get(*r).copied().unwrap_or(0).to_le_bytes());
-            out[68..72].copy_from_slice(&g.color);
+            out[68..72].copy_from_slice(&color);
         }
     }
     total
 }
 
-/// out = a * b, column-major 4x4.
-pub fn mul(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
-    let mut out = [0.0f32; 16];
-    for c in 0..4 {
-        for r in 0..4 {
-            out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
-        }
+/// The contract's viewport rule: a side of 0 or above the device's largest texture side is refused, never clamped.
+/// The message is the TypeScript executors' (`viewportError`).
+pub fn viewport_error(width: u32, height: u32, max_texture_size: u32) -> Option<String> {
+    let ok = |n: u32| n >= 1 && n <= max_texture_size;
+    if ok(width) && ok(height) {
+        None
+    } else {
+        Some(format!("viewport {width}x{height} is outside 1..{max_texture_size}"))
     }
-    out
 }

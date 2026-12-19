@@ -1,26 +1,39 @@
-//! Decoders of the three little-endian binary layouts of `@pof-std/engine-render3d` (`changes.ts`, `resources.ts`,
-//! `frame.ts`). Every read is checked and every size is computed in u64, so no input can panic or overflow: a bad
-//! buffer is an `Err`, never an abort of the WebAssembly instance. The results are owned copies.
+//! Decoders of the three little-endian binary layouts of boundary version 2 of `@pof-std/engine-render3d`: `PWC2`
+//! (`changes.ts`), `PRS2` (`resources.ts`) and `PFR2` (`frame.ts`). Every read is checked and every size is computed in
+//! u64, so no input can panic or overflow: a bad buffer is an `Err`, never an abort of the WebAssembly instance.
 //!
-//! Byte order: the TypeScript encoders copy their array sections in host byte order, and every supported host is
-//! little-endian (they throw on a big-endian one); this decoder reads every field as little-endian explicitly.
-//! Each layout fails closed on meaning too: a non-zero reserved word, an unknown frame flag, an unknown resource op
-//! and an unknown release kind each have their own error.
+//! Each decoder gives the same refusal as its TypeScript twin, checked in the same order: wrong magic, a buffer too
+//! short (`truncated`), a length that disagrees with the counts, a non-zero reserved word or padding byte, an unknown
+//! frame flag or debug role, an unknown resource op, release kind, mesh layout, index width, texture target or
+//! enumeration value. One batch therefore has exactly one encoding.
+//!
+//! The world and frame results are owned copies (they are small). A resource batch borrows its large arrays (vertex
+//! bytes, index bytes, texture levels) from the input, so the kernel uploads them straight from the bytes the adapter
+//! handed over and copies nothing more into WebAssembly memory.
 
 use std::fmt;
 
-pub const BATCH_MAGIC: u32 = 0x3143_5750; // 'P','W','C','1'
-pub const RESOURCES_MAGIC: u32 = 0x3153_5250; // 'P','R','S','1'
-pub const FRAME_MAGIC: u32 = 0x3152_4650; // 'P','F','R','1'
+pub const BATCH_MAGIC: u32 = 0x3243_5750; // 'P','W','C','2'
+pub const RESOURCES_MAGIC: u32 = 0x3253_5250; // 'P','R','S','2'
+pub const FRAME_MAGIC: u32 = 0x3252_4650; // 'P','F','R','2'
 /// The boundary version this kernel was built for: `BOUNDARY_VERSION` of `@pof-std/engine-render3d`.
-pub const BOUNDARY_VERSION: u32 = 1;
+pub const BOUNDARY_VERSION: u32 = 2;
 
 const BATCH_HEADER: u64 = 24;
 const RESOURCES_HEADER: usize = 12;
 const FRAME_FIXED: usize = 28 + 128;
 const FLAG_RESET: u32 = 1;
 const FLAG_DRAW: u32 = 2;
-const KNOWN_FLAGS: u32 = FLAG_RESET | FLAG_DRAW;
+const ROLE_SHIFT: u32 = 2;
+const ROLE_MASK: u32 = 7 << ROLE_SHIFT;
+const KNOWN_FLAGS: u32 = FLAG_RESET | FLAG_DRAW | ROLE_MASK;
+/// Texture roles, in `TEXTURE_ROLES` order.
+pub const ROLES: usize = 5;
+pub const ROLE_NAMES: [&str; ROLES] = ["baseColor", "normal", "orm", "emissive", "light"];
+/// createMesh after op and id: layout, vertex byte length, index width, LOD count, then 10 f32 of decode.
+const MESH_FIXED: usize = 16 + 40;
+/// createMaterial after op and id: four colour bytes, five texture ids, four uv f32, four enumeration bytes.
+const MATERIAL_BYTES: usize = 4 + 20 + 16 + 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DecodeError {
@@ -31,6 +44,10 @@ pub enum DecodeError {
     BadFlags,
     BadOp,
     BadKind,
+    BadLayout,
+    BadIndexWidth,
+    BadTarget,
+    BadEnum,
 }
 
 impl fmt::Display for DecodeError {
@@ -43,8 +60,17 @@ impl fmt::Display for DecodeError {
             DecodeError::BadFlags => "bad-flags",
             DecodeError::BadOp => "bad-op",
             DecodeError::BadKind => "bad-kind",
+            DecodeError::BadLayout => "bad-layout",
+            DecodeError::BadIndexWidth => "bad-index-width",
+            DecodeError::BadTarget => "bad-target",
+            DecodeError::BadEnum => "bad-enum",
         })
     }
+}
+
+/// n rounded up to a multiple of 4, in u64 so a u32 count cannot wrap.
+const fn pad4(n: u64) -> u64 {
+    n.div_ceil(4) * 4
 }
 
 /// A checked little-endian reader over a byte slice.
@@ -54,8 +80,13 @@ struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
-    fn new(buf: &'a [u8], at: usize) -> Self {
-        Reader { buf, at }
+    fn new(buf: &'a [u8]) -> Self {
+        Reader { buf, at: 0 }
+    }
+
+    /// true when `n` more bytes are there.
+    fn has(&self, n: u64) -> bool {
+        (self.at as u64).checked_add(n).is_some_and(|end| end <= self.buf.len() as u64)
     }
 
     fn bytes(&mut self, n: usize) -> Result<&'a [u8], DecodeError> {
@@ -65,25 +96,41 @@ impl<'a> Reader<'a> {
         Ok(s)
     }
 
-    fn quad(&mut self) -> Result<[u8; 4], DecodeError> {
-        <[u8; 4]>::try_from(self.bytes(4)?).map_err(|_| DecodeError::Truncated)
+    fn u8(&mut self) -> Result<u8, DecodeError> {
+        Ok(self.bytes(1)?[0])
     }
 
     fn u32(&mut self) -> Result<u32, DecodeError> {
-        Ok(u32::from_le_bytes(self.quad()?))
+        let b = self.bytes(4)?;
+        Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    }
+
+    fn f32(&mut self) -> Result<f32, DecodeError> {
+        Ok(f32::from_bits(self.u32()?))
     }
 
     fn u32s(&mut self, n: usize) -> Result<Vec<u32>, DecodeError> {
         let len = n.checked_mul(4).ok_or(DecodeError::Truncated)?;
-        // chunks_exact(4) yields only 4-byte chunks, so the conversion cannot fail.
-        Ok(self.bytes(len)?.chunks_exact(4).map(|c| u32::from_le_bytes(<[u8; 4]>::try_from(c).unwrap_or_default())).collect())
+        Ok(self.bytes(len)?.chunks_exact(4).map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
     }
 
     fn f32s(&mut self, n: usize) -> Result<Vec<f32>, DecodeError> {
-        let len = n.checked_mul(4).ok_or(DecodeError::Truncated)?;
-        Ok(self.bytes(len)?.chunks_exact(4).map(|c| f32::from_le_bytes(<[u8; 4]>::try_from(c).unwrap_or_default())).collect())
+        Ok(self.u32s(n)?.into_iter().map(f32::from_bits).collect())
+    }
+
+    /// `n` data bytes followed by their zero padding up to a multiple of 4; a non-zero padding byte is `bad-reserved`.
+    /// The caller has checked `has(pad4(n))`.
+    fn padded(&mut self, n: usize) -> Result<&'a [u8], DecodeError> {
+        let data = self.bytes(n)?;
+        let pad = (pad4(n as u64) - n as u64) as usize;
+        if self.bytes(pad)?.iter().any(|b| *b != 0) {
+            return Err(DecodeError::BadReserved);
+        }
+        Ok(data)
     }
 }
+
+// ---- PWC2 ------------------------------------------------------------------------------------------------------------
 
 /// One tick's world changes (`WorldChangeBatch`); transforms are 16 f32 per entry, column-major.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -93,6 +140,7 @@ pub struct WorldBatch {
     pub create_entity_ids: Vec<u32>,
     pub create_meshes: Vec<u32>,
     pub create_materials: Vec<u32>,
+    pub create_parts: Vec<u32>,
     pub create_bounds_radii: Vec<f32>,
     pub create_transforms: Vec<f32>,
     pub transform_handles: Vec<u32>,
@@ -100,12 +148,13 @@ pub struct WorldBatch {
     pub destroy_handles: Vec<u32>,
 }
 
-/// Header of six u32 (magic, revision, creates, transforms, destroys, zero), then the nine sections in order.
+/// PWC2: header of six u32 (magic, revision, creates, transforms, destroys, zero), then the ten sections in order.
+/// Refusals in the order of `decodeBatch`: truncated, bad-magic, bad-reserved, bad-length.
 pub fn decode_world(buf: &[u8]) -> Result<WorldBatch, DecodeError> {
-    let mut r = Reader::new(buf, 0);
     if (buf.len() as u64) < BATCH_HEADER {
         return Err(DecodeError::Truncated);
     }
+    let mut r = Reader::new(buf);
     if r.u32()? != BATCH_MAGIC {
         return Err(DecodeError::BadMagic);
     }
@@ -116,7 +165,7 @@ pub fn decode_world(buf: &[u8]) -> Result<WorldBatch, DecodeError> {
     if r.u32()? != 0 {
         return Err(DecodeError::BadReserved);
     }
-    let size = BATCH_HEADER + c * (5 * 4 + 64) + t * (4 + 64) + d * 4;
+    let size = BATCH_HEADER + c * (6 * 4 + 64) + t * (4 + 64) + d * 4;
     if size != buf.len() as u64 {
         return Err(DecodeError::BadLength);
     }
@@ -128,6 +177,7 @@ pub fn decode_world(buf: &[u8]) -> Result<WorldBatch, DecodeError> {
         create_entity_ids: r.u32s(c)?,
         create_meshes: r.u32s(c)?,
         create_materials: r.u32s(c)?,
+        create_parts: r.u32s(c)?,
         create_bounds_radii: r.f32s(c)?,
         create_transforms: r.f32s(c * 16)?,
         transform_handles: r.u32s(t)?,
@@ -136,29 +186,189 @@ pub fn decode_world(buf: &[u8]) -> Result<WorldBatch, DecodeError> {
     })
 }
 
+// ---- PRS2 ------------------------------------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Pms1,
+    Terrain,
+}
+
+impl Layout {
+    /// Bytes per vertex.
+    pub const fn stride(self) -> usize {
+        match self {
+            Layout::Pms1 => 24,
+            Layout::Terrain => 20,
+        }
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Layout::Pms1 => "pms1",
+            Layout::Terrain => "terrain",
+        }
+    }
+}
+
+/// The four texture targets, in `TEXTURE_TARGETS` order (wire code = index + 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Target {
+    Bc7,
+    Astc4x4,
+    Etc2,
+    Rgba8,
+}
+
+impl Target {
+    pub const ALL: [Target; 4] = [Target::Bc7, Target::Astc4x4, Target::Etc2, Target::Rgba8];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Target::Bc7 => "bc7",
+            Target::Astc4x4 => "astc4x4",
+            Target::Etc2 => "etc2",
+            Target::Rgba8 => "rgba8",
+        }
+    }
+
+    /// A 4 x 4 block format of 16 bytes a block.
+    pub const fn block(self) -> bool {
+        !matches!(self, Target::Rgba8)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Mesh,
+    Material,
+    Texture,
+}
+
+impl Kind {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Kind::Mesh => "mesh",
+            Kind::Material => "material",
+            Kind::Texture => "texture",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wrap {
+    Repeat,
+    Clamp,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VertexColor {
+    None,
+    Tint,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NormalSpace {
+    Tangent,
+    World,
+    None,
+}
+
+/// One LOD of a mesh: its indices as they arrived (u16 or u32 little-endian, `index_count` of them) and its parts as
+/// first, count pairs.
 #[derive(Debug, Clone, PartialEq)]
-pub enum ResourceCommand {
-    /// Positions are xyz f32 triples.
-    CreateMesh { id: u32, positions: Vec<f32>, indices: Vec<u32> },
-    /// Base colour, 0..255 each.
-    CreateMaterial { id: u32, color: [u8; 4] },
-    /// `mesh` true for a mesh, false for a material.
-    Release { mesh: bool, id: u32 },
+pub struct Lod<'a> {
+    pub index_bytes: &'a [u8],
+    pub index_count: u32,
+    pub parts: Vec<u32>,
+}
+
+impl Lod<'_> {
+    /// Index `j` of this LOD (`wide` is the mesh's index width of 32), or None past the end.
+    pub fn index(&self, wide: bool, j: usize) -> Option<u32> {
+        if wide {
+            let b = self.index_bytes.get(j.checked_mul(4)?..j.checked_mul(4)?.checked_add(4)?)?;
+            Some(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        } else {
+            let b = self.index_bytes.get(j.checked_mul(2)?..j.checked_mul(2)?.checked_add(2)?)?;
+            Some(u32::from(u16::from_le_bytes([b[0], b[1]])))
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct ResourceBatch {
+pub struct MeshCommand<'a> {
+    pub id: u32,
+    pub layout: Layout,
+    pub vertices: &'a [u8],
+    /// positionOffset x3, positionScale x3, uvOffset x2, uvScale x2.
+    pub decode: [f32; 10],
+    /// 32-bit indices (else 16-bit), the same in every LOD.
+    pub wide: bool,
+    pub lods: Vec<Lod<'a>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextureCommand<'a> {
+    pub id: u32,
+    pub target: Target,
+    pub srgb: bool,
+    pub width: u32,
+    pub height: u32,
+    /// Level 0 first.
+    pub levels: Vec<&'a [u8]>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MaterialCommand {
+    pub id: u32,
+    pub base_color: [u8; 4],
+    /// Texture ids in `ROLE_NAMES` order, 0 for none.
+    pub textures: [u32; ROLES],
+    /// scale x, y, offset x, y.
+    pub uv: [f32; 4],
+    pub wrap: Wrap,
+    pub vertex_color: VertexColor,
+    pub normal_space: NormalSpace,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ResourceCommand<'a> {
+    CreateMesh(MeshCommand<'a>),
+    CreateTexture(TextureCommand<'a>),
+    CreateMaterial(MaterialCommand),
+    Release { kind: Kind, id: u32 },
+}
+
+impl ResourceCommand<'_> {
+    pub fn id(&self) -> u32 {
+        match self {
+            ResourceCommand::CreateMesh(c) => c.id,
+            ResourceCommand::CreateTexture(c) => c.id,
+            ResourceCommand::CreateMaterial(c) => c.id,
+            ResourceCommand::Release { id, .. } => *id,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResourceBatch<'a> {
     pub seq: u32,
-    pub commands: Vec<ResourceCommand>,
+    pub commands: Vec<ResourceCommand<'a>>,
 }
 
-/// Header of three u32 (magic, seq, count); per command u32 op and u32 id, then op 1 (mesh) u32 vertices, u32
-/// indices, positions, indices; op 2 (material) four u8; op 3 (release) u32 kind (1 mesh, 2 material).
-pub fn decode_resources(buf: &[u8]) -> Result<ResourceBatch, DecodeError> {
+const OP_MESH: u32 = 1;
+const OP_MATERIAL: u32 = 2;
+const OP_RELEASE: u32 = 3;
+const OP_TEXTURE: u32 = 4;
+
+/// PRS2 (see `encodeResources`): header of three u32 (magic, seq, command count), then per command u32 op and u32 id
+/// and the op's body, every section 4-byte aligned with zero padding. Refusals in the order of `decodeResources`.
+pub fn decode_resources(buf: &[u8]) -> Result<ResourceBatch<'_>, DecodeError> {
     if buf.len() < RESOURCES_HEADER {
         return Err(DecodeError::Truncated);
     }
-    let mut r = Reader::new(buf, 0);
+    let mut r = Reader::new(buf);
     if r.u32()? != RESOURCES_MAGIC {
         return Err(DecodeError::BadMagic);
     }
@@ -166,34 +376,30 @@ pub fn decode_resources(buf: &[u8]) -> Result<ResourceBatch, DecodeError> {
     let count = r.u32()?;
     let mut commands = Vec::new();
     for _ in 0..count {
-        if buf.len().saturating_sub(r.at) < 12 {
+        if !r.has(8) {
             return Err(DecodeError::Truncated);
         }
         let op = r.u32()?;
         let id = r.u32()?;
-        match op {
-            1 => {
-                let v = r.u32()? as u64;
-                let i = r.u32()? as u64;
-                if (r.at as u64) + v * 12 + i * 4 > buf.len() as u64 {
+        let command = match op {
+            OP_MESH => ResourceCommand::CreateMesh(mesh(&mut r, id)?),
+            OP_MATERIAL => ResourceCommand::CreateMaterial(material(&mut r, id)?),
+            OP_RELEASE => {
+                if !r.has(4) {
                     return Err(DecodeError::Truncated);
                 }
-                let positions = r.f32s(v as usize * 3)?;
-                let indices = r.u32s(i as usize)?;
-                commands.push(ResourceCommand::CreateMesh { id, positions, indices });
+                let kind = match r.u32()? {
+                    1 => Kind::Mesh,
+                    2 => Kind::Material,
+                    3 => Kind::Texture,
+                    _ => return Err(DecodeError::BadKind),
+                };
+                ResourceCommand::Release { kind, id }
             }
-            2 => {
-                commands.push(ResourceCommand::CreateMaterial { id, color: r.quad()? });
-            }
-            3 => {
-                let kind = r.u32()?;
-                if kind != 1 && kind != 2 {
-                    return Err(DecodeError::BadKind);
-                }
-                commands.push(ResourceCommand::Release { mesh: kind == 1, id });
-            }
+            OP_TEXTURE => ResourceCommand::CreateTexture(texture(&mut r, id)?),
             _ => return Err(DecodeError::BadOp),
-        }
+        };
+        commands.push(command);
     }
     if r.at != buf.len() {
         return Err(DecodeError::BadLength);
@@ -201,8 +407,127 @@ pub fn decode_resources(buf: &[u8]) -> Result<ResourceBatch, DecodeError> {
     Ok(ResourceBatch { seq, commands })
 }
 
-/// A frame request (`FrameRequest`). `draw` is the locked list's handles when present (lods are read and dropped:
-/// this kernel has one level of detail).
+fn mesh<'a>(r: &mut Reader<'a>, id: u32) -> Result<MeshCommand<'a>, DecodeError> {
+    if !r.has(MESH_FIXED as u64) {
+        return Err(DecodeError::Truncated);
+    }
+    let layout = r.u32()?;
+    let vertex_bytes = r.u32()?;
+    let width = r.u32()?;
+    let lod_count = r.u32()?;
+    let layout = match layout {
+        1 => Layout::Pms1,
+        2 => Layout::Terrain,
+        _ => return Err(DecodeError::BadLayout),
+    };
+    let wide = match width {
+        16 => false,
+        32 => true,
+        _ => return Err(DecodeError::BadIndexWidth),
+    };
+    let mut decode = [0.0f32; 10];
+    for d in &mut decode {
+        *d = r.f32()?;
+    }
+    if !r.has(pad4(u64::from(vertex_bytes))) {
+        return Err(DecodeError::Truncated);
+    }
+    let vertices = r.padded(vertex_bytes as usize)?;
+    let mut lods = Vec::new();
+    for _ in 0..lod_count {
+        if !r.has(8) {
+            return Err(DecodeError::Truncated);
+        }
+        let index_count = r.u32()?;
+        let part_count = r.u32()?;
+        if !r.has(u64::from(part_count) * 8) {
+            return Err(DecodeError::Truncated);
+        }
+        let parts = r.u32s(part_count as usize * 2)?;
+        let index_bytes = u64::from(index_count) * if wide { 4 } else { 2 };
+        if !r.has(pad4(index_bytes)) {
+            return Err(DecodeError::Truncated);
+        }
+        let index_bytes = r.padded(index_bytes as usize)?;
+        lods.push(Lod { index_bytes, index_count, parts });
+    }
+    Ok(MeshCommand { id, layout, vertices, decode, wide, lods })
+}
+
+fn material(r: &mut Reader<'_>, id: u32) -> Result<MaterialCommand, DecodeError> {
+    if !r.has(MATERIAL_BYTES as u64) {
+        return Err(DecodeError::Truncated);
+    }
+    let base_color = [r.u8()?, r.u8()?, r.u8()?, r.u8()?];
+    let mut textures = [0u32; ROLES];
+    for t in &mut textures {
+        *t = r.u32()?;
+    }
+    let uv = [r.f32()?, r.f32()?, r.f32()?, r.f32()?];
+    let (wrap, vertex_color, normal_space, reserved) = (r.u8()?, r.u8()?, r.u8()?, r.u8()?);
+    let wrap = match wrap {
+        0 => Some(Wrap::Repeat),
+        1 => Some(Wrap::Clamp),
+        _ => None,
+    };
+    let vertex_color = match vertex_color {
+        0 => Some(VertexColor::None),
+        1 => Some(VertexColor::Tint),
+        _ => None,
+    };
+    let normal_space = match normal_space {
+        0 => Some(NormalSpace::Tangent),
+        1 => Some(NormalSpace::World),
+        2 => Some(NormalSpace::None),
+        _ => None,
+    };
+    let (Some(wrap), Some(vertex_color), Some(normal_space)) = (wrap, vertex_color, normal_space) else {
+        return Err(DecodeError::BadEnum);
+    };
+    if reserved != 0 {
+        return Err(DecodeError::BadReserved);
+    }
+    Ok(MaterialCommand { id, base_color, textures, uv, wrap, vertex_color, normal_space })
+}
+
+fn texture<'a>(r: &mut Reader<'a>, id: u32) -> Result<TextureCommand<'a>, DecodeError> {
+    if !r.has(20) {
+        return Err(DecodeError::Truncated);
+    }
+    let target = r.u32()?;
+    let srgb = r.u32()?;
+    let width = r.u32()?;
+    let height = r.u32()?;
+    let level_count = r.u32()?;
+    let target = match target {
+        1..=4 => Target::ALL[(target - 1) as usize],
+        _ => return Err(DecodeError::BadTarget),
+    };
+    if srgb > 1 {
+        return Err(DecodeError::BadEnum);
+    }
+    // Each level takes at least its 4-byte length, so a count the buffer cannot hold is refused before any loop.
+    if !r.has(u64::from(level_count) * 4) {
+        return Err(DecodeError::Truncated);
+    }
+    let mut levels = Vec::new();
+    for _ in 0..level_count {
+        if !r.has(4) {
+            return Err(DecodeError::Truncated);
+        }
+        let length = r.u32()?;
+        if !r.has(pad4(u64::from(length))) {
+            return Err(DecodeError::Truncated);
+        }
+        levels.push(r.padded(length as usize)?);
+    }
+    Ok(TextureCommand { id, target, srgb: srgb == 1, width, height, levels })
+}
+
+// ---- PFR2 ------------------------------------------------------------------------------------------------------------
+
+/// A frame request (`FrameRequest`). `draw` is the locked list (handles and the LOD of each) when present;
+/// `debug_role` is the role's index in `ROLE_NAMES`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Frame {
     pub frame: u32,
@@ -213,48 +538,75 @@ pub struct Frame {
     pub height: u32,
     pub view: [f32; 16],
     pub projection: [f32; 16],
-    pub draw: Option<Vec<u32>>,
+    pub draw: Option<DrawList>,
+    pub debug_role: Option<usize>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawList {
+    pub handles: Vec<u32>,
+    pub lods: Vec<u8>,
 }
 
 fn mat(r: &mut Reader<'_>) -> Result<[f32; 16], DecodeError> {
-    <[f32; 16]>::try_from(r.f32s(16)?.as_slice()).map_err(|_| DecodeError::Truncated)
+    let mut m = [0.0f32; 16];
+    for v in &mut m {
+        *v = r.f32()?;
+    }
+    Ok(m)
 }
 
-/// u32 magic, frame, tick; f32 alpha; u32 flags, width, height; view and projection (16 f32 each); then, when
-/// flagged, u32 count, handles (u32 each), lods (u8 each) padded to a multiple of 4.
+/// PFR2: u32 magic, frame, tick; f32 alpha; u32 flags (bit 0 reset, bit 1 draw list, bits 2..4 the debug role, 0 for
+/// none), width, height; view and projection (16 f32 each); then, when flagged, u32 count, handles (u32 each), lods
+/// (u8 each) padded with zeros to a multiple of 4. Refusals in the order of `decodeFrame`.
 pub fn decode_frame(buf: &[u8]) -> Result<Frame, DecodeError> {
     if buf.len() < FRAME_FIXED {
         return Err(DecodeError::Truncated);
     }
-    let mut r = Reader::new(buf, 0);
+    let mut r = Reader::new(buf);
     if r.u32()? != FRAME_MAGIC {
         return Err(DecodeError::BadMagic);
     }
     let frame = r.u32()?;
     let tick = r.u32()?;
-    let alpha = f32::from_bits(r.u32()?);
+    let alpha = r.f32()?;
     let flags = r.u32()?;
-    if flags & !KNOWN_FLAGS != 0 {
+    let role = (flags & ROLE_MASK) >> ROLE_SHIFT;
+    if flags & !KNOWN_FLAGS != 0 || role as usize > ROLES {
         return Err(DecodeError::BadFlags);
     }
     let width = r.u32()?;
     let height = r.u32()?;
     let view = mat(&mut r)?;
     let projection = mat(&mut r)?;
-    let mut out = Frame { frame, tick, alpha, reset_history: flags & FLAG_RESET != 0, width, height, view, projection, draw: None };
+    let mut out = Frame {
+        frame,
+        tick,
+        alpha,
+        reset_history: flags & FLAG_RESET != 0,
+        width,
+        height,
+        view,
+        projection,
+        draw: None,
+        debug_role: if role == 0 { None } else { Some(role as usize - 1) },
+    };
     if flags & FLAG_DRAW != 0 {
         if buf.len() < FRAME_FIXED + 4 {
             return Err(DecodeError::Truncated);
         }
-        let n = r.u32()? as u64;
-        let total = FRAME_FIXED as u64 + 4 + n * 4 + ((n + 3) & !3);
+        let n = u64::from(r.u32()?);
+        let total = FRAME_FIXED as u64 + 4 + n * 4 + pad4(n);
         if total > buf.len() as u64 {
             return Err(DecodeError::Truncated);
         }
         if total != buf.len() as u64 {
             return Err(DecodeError::BadLength);
         }
-        out.draw = Some(r.u32s(n as usize)?);
+        let n = n as usize;
+        let handles = r.u32s(n)?;
+        let lods = r.padded(n)?.to_vec();
+        out.draw = Some(DrawList { handles, lods });
     } else if buf.len() != FRAME_FIXED {
         return Err(DecodeError::BadLength);
     }

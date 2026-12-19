@@ -10,17 +10,12 @@ import { chromium } from '@playwright/test';
 import { describe, expect, it } from 'vitest';
 import { SWIFTSHADER_ARGS, runMatrix } from '../src/matrix.ts';
 import { startTrialServer } from '../src/server.ts';
+import { expectAllChecks } from './checks.ts';
 
 const ENABLED = process.env.POF_TRIAL_GPU === '1';
 const PKG = fileURLToPath(new URL('../../../kernels/poof-kernel/pkg/', import.meta.url));
 const BUILT = existsSync(`${PKG}poof_kernel.js`) && existsSync(`${PKG}poof_kernel_bg.wasm`);
 const NOT_BUILT = 'the kernel is not built (standard/kernels/poof-kernel/pkg/ is missing): run npm run trial:kernel';
-/**
- * Ruling R2 of the phase 2 plan: the adapter speaks boundary version 2 from Task 4 on, and the kernel source stays at
- * boundary 1 until Task 14, so every built kernel is refused at init as a stale build. The tests below that need a
- * built kernel to draw expect that refusal instead; Task 14 restores their drawing assertions.
- */
-const STALE = 'kernel was built for boundary version 1; rebuild with npm run trial:kernel';
 
 describe('engine-exec-wgpu: the kernel files', () => {
   it('the server answers /kernel/ only from pkg/, and 404 for what is not there', async () => {
@@ -50,14 +45,31 @@ describe('engine-exec-wgpu: the kernel files', () => {
 });
 
 describe('engine-exec-wgpu (installed Chrome, real GPU)', () => {
-  // R2: until Task 14 the built kernel is stale and the cell fails at init. Task 14 restores the probe assertions this
-  // test had before Task 4 (pass, 103 instances and 206 triangles after the destroy step, the byte entries).
-  it('the kernel on WebGPU is refused at init as a stale build (boundary 1) until Task 14', async ({ skip }) => {
+  it('the kernel on WebGPU passes the probe in installed Chrome', async ({ skip }) => {
     if (!BUILT) skip(NOT_BUILT);
     if (!ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
     const r = await runMatrix({ browsers: ['chrome-gpu'], apis: ['webgpu'], executors: ['wgpu'], headed: true });
     expect(r.cells).toHaveLength(1);
-    expect(r.cells[0]).toMatchObject({ api: 'webgpu', executor: 'wgpu', status: 'fail', detail: `init: init-failed: ${STALE}` });
+    expect(r.cells[0]).toMatchObject({ api: 'webgpu', executor: 'wgpu', status: 'pass', failures: [] });
+    expect(r.cells[0].info).toMatchObject({ executor: 'wgpu', api: 'webgpu' });
+    expect(r.cells[0].info!.adapter).not.toBe('');
+    expect(r.cells[0].info!.features).not.toContain('boundary-v1-drawing');
+    expect(r.cells[0].info!.features.some((f) => f.startsWith('wasm-memory'))).toBe(false); // resourceBytes.wasmMemory
+    // The harness reads stats after the destroy step: 104 instances drawn at revision 1, 103 in the last pass.
+    expect(r.cells[0].stats).toMatchObject({
+      instances: 103, triangles: 206, skippedInstances: 0, appliedRevision: 2, appliedResourceSeq: 1,
+    });
+    expect(r.cells[0].stats!.drawCalls).toBe(3); // one per (mesh, LOD, part, material) group: materials 2, 4 and 3 after the destroy step
+    const b = r.cells[0].stats!.resourceBytes;
+    // The probe quad as it arrived (4 pms1 vertices of 24 bytes, 6 u16 indices), 128 instances of 72 bytes, the four
+    // 256x256 capture targets (16 bytes a pixel), render's Depth32Float at the viewport size; no texture.
+    expect(b).toMatchObject({ meshGpu: 96 + 12, meshCpu: 0, textureGpu: 0, textureCpu: 0, instanceGpu: 128 * 72, instanceCpu: 128 * 72, captureTargetsGpu: 256 * 256 * 16 });
+    expect(b.worldCpu).toBeGreaterThanOrEqual(104 * 88); // the kernel's rows grow with use (Vec capacity), not with capacity
+    expect(b.wasmMemory).toBeGreaterThan(0);
+    expect('libraryGpu' in b).toBe(false); // no library total to report
+    expect('textureVariantGpu' in b).toBe(false); // a real sampler per material: no wrap copies
+    expect(b.presentTargetsGpu).toBe(256 * 256 * 4);
+    expectAllChecks(r.cells[0]);
   }, 180_000);
 
   it('the kernel on WebGL2 either passes or is recorded with its reason', async ({ skip }) => {
@@ -172,9 +184,10 @@ async function runDirect(browserId: 'chromium-swiftshader' | 'chrome-gpu', api: 
 
 function expectExact(r: DirectRun): void {
   expect(r.init).toEqual({ ok: true });
-  // Written as given: no gamma, no tone mapping, no sRGB, alpha untouched; ids exact past 2^24.
+  // shade() of the factor alone: its sRGB bytes decoded and encoded again come out as given; ids exact past 2^24. The
+  // output alpha is 1, as every executor writes it.
   expect(r.left).toEqual({ rgba: [128, 64, 200, 255], id: 16777217, depth: expect.closeTo(0.4, 3) });
-  expect(r.right).toEqual({ rgba: [1, 254, 37, 90], id: 4000000000, depth: expect.closeTo(0.4, 3) });
+  expect(r.right).toEqual({ rgba: [1, 254, 37, 255], id: 4000000000, depth: expect.closeTo(0.4, 3) });
   expect(r.corner).toEqual({ rgba: [0, 0, 0, 255], id: 0, depth: 1 });
   // The pipeline is created at init; no render or capture creates another.
   const [afterInit, ...afterFrames] = r.compiles!;
@@ -183,18 +196,16 @@ function expectExact(r: DirectRun): void {
 }
 
 describe('engine-exec-wgpu writes exactly what it is given', () => {
-  // R2: until Task 14 the built kernel reports boundary 1 and the adapter refuses it at init. Task 14 restores this test
-  // to its drawing assertions: expectExact(r) and a lost context that refuses (see expectExact above).
-  it('on WebGL2 in headless Chromium: the built kernel is refused at init as a stale build until Task 14', async ({ skip }) => {
+  it('on WebGL2 in headless Chromium: mid-tone colours, ids past 2^24, depth, no pipeline after init, and a lost context refuses', async ({ skip }) => {
     if (!BUILT) skip(NOT_BUILT);
     const r = await runDirect('chromium-swiftshader', 'webgl2');
-    expect(r).toEqual({ init: { ok: false, detail: `init-failed: ${STALE}` } });
+    expectExact(r);
+    expect(r.afterLoss).toEqual({ captureError: expect.stringMatching(/lost/), resources: 'failed', drawn: false, isLost: true });
   }, 120_000);
 
-  // R2: as above; Task 14 restores expectExact(await runDirect('chrome-gpu', 'webgpu')).
-  it('on WebGPU in installed Chrome: the same refusal until Task 14', async ({ skip }) => {
+  it('on WebGPU in installed Chrome: the same', async ({ skip }) => {
     if (!BUILT) skip(NOT_BUILT);
     if (!ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
-    expect(await runDirect('chrome-gpu', 'webgpu')).toEqual({ init: { ok: false, detail: `init-failed: ${STALE}` } });
+    expectExact(await runDirect('chrome-gpu', 'webgpu'));
   }, 180_000);
 });

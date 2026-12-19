@@ -1,7 +1,8 @@
 /**
  * The adapter's own rules, against a fake kernel module (no wasm, no GPU): the boundary handshake at init, the
- * lifecycle, and the refusals it answers itself because the encoding cannot carry the input. The kernel itself is
- * proven in a real browser by `engine-trial/test/wgpu.test.ts`.
+ * lifecycle, the resource-batch refusals it answers with the shared ledger before anything is encoded (so their order
+ * is every executor's), and how a refusal from the kernel reaches the caller. The kernel itself is proven in a real
+ * browser by `engine-trial/test/wgpu.test.ts` and `wgpuWorld.test.ts`.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -17,6 +18,8 @@ interface Fake {
   seq: number;
   /** force_loss calls. */
   losses?: number;
+  /** When set, apply_resources rejects with this message. */
+  reject?: string;
 }
 
 declare global {
@@ -33,7 +36,7 @@ export const Kernel = {
     fake().created.push(args);
     return {
       info: () => JSON.stringify({ executor: 'wgpu', api: args[1], adapter: 'fake', features: [], textureTargets: ['rgba8'], maxTextureSize: 8192 }),
-      apply_resources: async (bytes) => { fake().applied.push(bytes); return ++fake().seq; },
+      apply_resources: async (bytes) => { fake().applied.push(bytes); if (fake().reject !== undefined) throw fake().reject; return ++fake().seq; },
       apply_world: () => 1,
       render: () => true,
       capture: async () => new Uint8Array(0),
@@ -115,19 +118,69 @@ describe('engine-exec-wgpu adapter', () => {
     expect(asked).toEqual(['webgpu']);
   });
 
-  it('answers what the encoding cannot carry itself: a bad colour is failed (a seq gap first), a malformed world is malformed', async () => {
-    globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 1 };
+  it('refuses with the shared ledger in its order before encoding: seq-gap, then the first of failed and unknown-id, and an unsupported target', async () => {
+    globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 0 };
     const ex = executor();
     expect((await ex.init(INIT)).ok).toBe(true);
     const s = buildConformanceScene(zeroTextures('rgba8'));
-    expect(await ex.applyResources(s.badColour)).toMatchObject({ ok: false, reason: 'seq-gap' }); // seq 3, applied 1
-    expect(await ex.applyResources({ ...s.badColour, seq: 2 })).toEqual({
+    expect(await ex.applyResources(s.badColour)).toEqual({ ok: false, reason: 'seq-gap', detail: 'expected seq 1, got 3' });
+    expect(await ex.applyResources({ ...s.badColour, seq: 1 })).toEqual({
       ok: false, reason: 'failed', detail: 'command 0: baseColor must be four integers in 0..255',
     });
+    // The carried gap of phase 1a: a release of an unknown id before a batch the encoding cannot carry is unknown-id.
+    expect(await ex.applyResources(s.refusalOrder.releaseFirst)).toEqual({ ok: false, reason: 'unknown-id', detail: 'release of mesh 77, which is not held' });
+    expect(await ex.applyResources(s.refusalOrder.invalidFirst)).toMatchObject({ ok: false, reason: 'failed', detail: expect.stringMatching(/^command 0: baseColor/) });
+    // The fake lists rgba8 only, so a bc7 texture breaks a rule in command order (R28).
+    const u = s.refusalOrder.unsupported('bc7');
+    expect(await ex.applyResources(u.targetFirst)).toEqual({ ok: false, reason: 'failed', detail: 'command 0: texture target bc7 is not supported by this executor' });
+    expect(await ex.applyResources(u.releaseFirst)).toMatchObject({ ok: false, reason: 'unknown-id' });
+    // The side limit is the kernel's maxTextureSize (8192 in the fake).
+    const huge = { op: 'createTexture' as const, id: 1, target: 'rgba8' as const, srgb: false, width: 8193, height: 1, levels: [new Uint8Array(8193 * 4)] };
+    expect(await ex.applyResources({ seq: 1, commands: [huge] })).toEqual({ ok: false, reason: 'failed', detail: 'command 0: texture sides must be at most maxTextureSize 8192' });
     expect(globalThis.__poofFakeKernel.applied).toEqual([]); // nothing reached the kernel
+    expect(ex.stats().appliedResourceSeq).toBe(0);
     const bad = emptyBatch(1);
     bad.create.handles = Uint32Array.of(1);
     expect(ex.applyWorld(bad)).toEqual({ ok: false, refusal: { reason: 'malformed', index: 0 } });
+    ex.destroy();
+  });
+
+  it('tracks the held ids of each kind across accepted batches only, and a kernel refusal is failed with the kernel\'s reason', async () => {
+    globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 0 };
+    const ex = executor();
+    expect((await ex.init(INIT)).ok).toBe(true);
+    const s = buildConformanceScene(zeroTextures('rgba8'));
+    const fake = globalThis.__poofFakeKernel;
+    // A batch the kernel refuses changes nothing: the seq stays, and what it created is not held.
+    fake.reject = 'failed: a GPU error while creating the batch\'s objects: out of memory';
+    expect(await ex.applyResources(s.resources)).toEqual({ ok: false, reason: 'failed', detail: 'a GPU error while creating the batch\'s objects: out of memory' });
+    fake.reject = 'something the kernel never says';
+    expect(await ex.applyResources(s.resources)).toEqual({ ok: false, reason: 'failed', detail: 'something the kernel never says' });
+    expect(await ex.applyResources({ seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 1 }] })).toMatchObject({ ok: false, reason: 'unknown-id' });
+    fake.reject = undefined;
+    expect(await ex.applyResources(s.resources)).toEqual({ ok: true, seq: 1 });
+    // Now mesh 1 and materials 1 and 2 are held: releasing them reaches the kernel, releasing them twice does not.
+    const release = (seq: number, kind: 'mesh' | 'material' | 'texture', id: number) => ({ seq, commands: [{ op: 'release' as const, kind, id }] });
+    expect(await ex.applyResources(release(2, 'material', 2))).toEqual({ ok: true, seq: 2 });
+    expect(await ex.applyResources(release(3, 'material', 2))).toEqual({ ok: false, reason: 'unknown-id', detail: 'release of material 2, which is not held' });
+    expect(await ex.applyResources(release(3, 'texture', 1))).toMatchObject({ ok: false, reason: 'unknown-id' });
+    expect(fake.applied).toHaveLength(4); // the two refused by the kernel, then seq 1 and seq 2
+    // After destroy and init the ledger starts again from seq 0 with nothing held.
+    ex.destroy();
+    fake.seq = 0;
+    expect((await ex.init(INIT)).ok).toBe(true);
+    expect(await ex.applyResources(release(1, 'mesh', 1))).toMatchObject({ ok: false, reason: 'unknown-id' });
+    ex.destroy();
+  });
+
+  it('answers failed naming the loss once the kernel is lost, before the ledger, and sends nothing', async () => {
+    globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 0 };
+    const ex = executor();
+    expect((await ex.init(INIT)).ok).toBe(true);
+    ex.forceLoss();
+    const s = buildConformanceScene(zeroTextures('rgba8'));
+    expect(await ex.applyResources({ ...s.resources, seq: 9 })).toMatchObject({ ok: false, reason: 'failed', detail: expect.stringMatching(/lost/) });
+    expect(globalThis.__poofFakeKernel.applied).toEqual([]);
     ex.destroy();
   });
 

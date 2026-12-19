@@ -1,8 +1,9 @@
 //! Poof's 3D trial kernel. `codec` decodes the three binary layouts of `@pof-std/engine-render3d`, `world` holds the
-//! executor rules (world batches, resource batches, the draw plan); both build and test natively. `render` (wgpu)
-//! and the wasm-bindgen surface below exist only for `wasm32`.
+//! executor rules (world batches, resource batches, the draw plan), `textures` the level rules; all three build and
+//! test natively. `render` (wgpu) and the wasm-bindgen surface below exist only for `wasm32`.
 
 pub mod codec;
+pub mod textures;
 pub mod world;
 
 #[cfg(target_arch = "wasm32")]
@@ -49,8 +50,7 @@ mod bindings {
     use wasm_bindgen::prelude::*;
 
     use crate::codec::{decode_frame, decode_resources, decode_world};
-    use crate::json_string;
-    use crate::render::{Gpu, FEATURES};
+    use crate::render::Gpu;
 
     /// The boundary this kernel was built for (see `boundary_json`).
     #[wasm_bindgen]
@@ -73,28 +73,27 @@ mod bindings {
             Ok(Kernel { gpu: Rc::new(RefCell::new(Some(gpu))) })
         }
 
-        /// JSON of ExecutorInfo.
+        /// JSON of ExecutorInfo, with the texture targets the device was granted and its largest texture side.
         pub fn info(&self) -> String {
-            let g = self.gpu.borrow();
-            let Some(g) = g.as_ref() else { return "{}".to_string() };
-            let mut features: Vec<String> = FEATURES.iter().map(|f| json_string(f)).collect();
-            features.push(json_string(&format!("wgpu-backend:{}", g.backend)));
-            format!(
-                "{{\"executor\":\"wgpu\",\"api\":{},\"adapter\":{},\"features\":[{}]}}",
-                json_string(g.api),
-                json_string(&g.adapter),
-                features.join(",")
-            )
+            self.gpu.borrow().as_ref().map(|g| g.info_json()).unwrap_or_else(|| "{}".to_string())
         }
 
-        /// Resolves to the new seq. Rejects with `<reason>: <detail>`, reason one of seq-gap, unknown-id, failed.
-        /// The batch's buffers are created inside error scopes and committed only when both come back clean, so a
+        /// Resolves to the new seq. Rejects with `failed: <detail>`: a buffer that does not decode, a broken rule of the
+        /// kernel's own ledger (the adapter checks the same rules first), a GPU error, or a loss. The batch's objects are created inside error scopes and committed only when both come back clean, so a
         /// rejection means nothing changed. A promise (not an `async fn`) so no borrow of the kernel spans the wait.
+        /// wasm-bindgen copies `bytes` into WebAssembly memory once; the decoder borrows from that copy and the GPU
+        /// objects are created from it before this call returns, so that copy is all the batch costs in WebAssembly
+        /// memory (`copy-bytes` in stats).
         pub fn apply_resources(&mut self, bytes: &[u8]) -> js_sys::Promise {
-            let staged = match (self.gpu.borrow_mut().as_mut(), decode_resources(bytes)) {
-                (None, _) => Err("failed: the kernel was released".to_string()),
-                (_, Err(e)) => Err(format!("failed: resource batch does not decode: {e}")),
-                (Some(g), Ok(b)) => g.stage_resources(b),
+            let staged = match self.gpu.borrow_mut().as_mut() {
+                None => Err("failed: the kernel was released".to_string()),
+                Some(g) => {
+                    g.copy_bytes = bytes.len();
+                    match decode_resources(bytes) {
+                        Err(e) => Err(format!("failed: resource batch does not decode: {e}")),
+                        Ok(b) => g.stage_resources(&b),
+                    }
+                }
             };
             let gpu = self.gpu.clone();
             wasm_bindgen_futures::future_to_promise(async move {
@@ -160,7 +159,14 @@ mod bindings {
             self.gpu.borrow().as_ref().is_none_or(|g| g.lost().is_some())
         }
 
-        /// Destroys every GPU object and the device. The adapter calls `free()` after it.
+        /// Loses the device on purpose (WebGPU `device.destroy()`, WebGL2 `WEBGL_lose_context`); `is_lost` is true after.
+        pub fn force_loss(&mut self) {
+            if let Some(g) = self.gpu.borrow_mut().as_mut() {
+                g.force_loss();
+            }
+        }
+
+        /// Destroys every GPU object and the device (and loses a WebGL2 context). The adapter calls `free()` after it.
         pub fn release(&mut self) {
             if let Some(mut g) = self.gpu.borrow_mut().take() {
                 g.release();

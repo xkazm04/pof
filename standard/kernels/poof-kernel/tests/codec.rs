@@ -1,297 +1,241 @@
-//! Native tests of the kernel's decoders, world rules, resource rules and draw plan (no browser, no GPU).
-//! The fixtures are the bytes the TypeScript encoders of `@pof-std/engine-render3d` write.
+//! Native tests of the kernel's three decoders against bytes the TypeScript encoders wrote (`tests/fixtures.mjs`
+//! writes `tests/fixtures/`): every valid fixture decodes to what the TypeScript decoder read back from it
+//! (`expected.json`), and every malformed one is refused with the TypeScript decoder's reason.
 
-use poof_kernel::codec::{decode_frame, decode_resources, decode_world, DecodeError, ResourceCommand, WorldBatch};
-use poof_kernel::world::{pack_instances, plan_draw, Ledger, World, INSTANCE_BYTES};
+use std::fs;
+use std::path::PathBuf;
 
-const WORLD: &[u8] = include_bytes!("../../../packages/engine-render3d/test/fixtures/probe-world.bin");
-const RESOURCES: &[u8] = include_bytes!("../../../packages/engine-render3d/test/fixtures/probe-resources.bin");
-const FRAME: &[u8] = include_bytes!("../../../packages/engine-render3d/test/fixtures/probe-frame.bin");
+use poof_kernel::codec::{
+    decode_frame, decode_resources, decode_world, DecodeError, Kind, Layout, NormalSpace, ResourceCommand, Target, VertexColor, Wrap, ROLE_NAMES,
+};
+
+mod json;
+use json::Value;
+
+fn fixtures() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
+}
+
+fn read(name: &str) -> Vec<u8> {
+    fs::read(fixtures().join(name)).unwrap_or_else(|e| panic!("{name}: {e} (run node tests/fixtures.mjs)"))
+}
+
+fn expected() -> Value {
+    json::parse(&String::from_utf8(read("expected.json")).unwrap()).unwrap()
+}
+
+/// FNV-1a, as `fixtures.mjs` hashes byte arrays.
+fn fnv(bytes: &[u8]) -> u32 {
+    bytes.iter().fold(0x811c_9dc5u32, |h, b| (h ^ u32::from(*b)).wrapping_mul(0x0100_0193))
+}
+
+fn blob(bytes: &[u8], want: &Value, what: &str) {
+    assert_eq!(bytes.len() as f64, want["length"].num(), "{what}: length");
+    assert_eq!(f64::from(fnv(bytes)), want["hash"].num(), "{what}: hash");
+}
+
+fn u32s(v: &Value) -> Vec<u32> {
+    v.arr().iter().map(|x| x.num() as u32).collect()
+}
+
+fn f32s(v: &Value) -> Vec<f32> {
+    v.arr().iter().map(|x| x.num() as f32).collect()
+}
 
 #[test]
-fn decodes_the_typescript_fixtures() {
-    let w = decode_world(WORLD).unwrap();
-    assert_eq!(w.revision, 1);
-    assert_eq!(w.create_handles.len(), 104);
-    assert_eq!(w.create_entity_ids[0], 101);
-    assert_eq!(w.create_entity_ids[103], 1099);
-    assert_eq!(w.create_transforms.len(), 104 * 16);
-    assert!(w.transform_handles.is_empty() && w.destroy_handles.is_empty());
+fn the_resource_batch_decodes_to_what_typescript_read() {
+    let bytes = read("resources.bin");
+    let b = decode_resources(&bytes).unwrap();
+    let want = &expected()["valid"]["resources"];
+    assert_eq!(f64::from(b.seq), want["seq"].num());
+    let commands = want["commands"].arr();
+    assert_eq!(b.commands.len(), commands.len());
+    let mut seen = Vec::new();
+    for (c, w) in b.commands.iter().zip(commands) {
+        assert_eq!(f64::from(c.id()), w["id"].num());
+        match c {
+            ResourceCommand::CreateMesh(m) => {
+                assert_eq!(w["op"].str(), "createMesh");
+                assert_eq!(m.layout.name(), w["layout"].str());
+                blob(m.vertices, &w["vertices"], "vertices");
+                assert_eq!(m.decode.to_vec(), f32s(&w["decode"]));
+                assert_eq!(if m.wide { 32.0 } else { 16.0 }, w["indexWidth"].num());
+                let lods = w["lods"].arr();
+                assert_eq!(m.lods.len(), lods.len());
+                for (l, lw) in m.lods.iter().zip(lods) {
+                    let indices: Vec<u32> = (0..l.index_count as usize).map(|j| l.index(m.wide, j).unwrap()).collect();
+                    assert_eq!(indices, u32s(&lw["indices"]));
+                    assert_eq!(l.parts, u32s(&lw["parts"]));
+                }
+                seen.push(format!("mesh-{}-{}-{}", m.layout.name(), if m.wide { 32 } else { 16 }, m.lods.len()));
+            }
+            ResourceCommand::CreateTexture(t) => {
+                assert_eq!(w["op"].str(), "createTexture");
+                assert_eq!(t.target.name(), w["target"].str());
+                assert_eq!(t.srgb, w["srgb"].bool());
+                assert_eq!((f64::from(t.width), f64::from(t.height)), (w["width"].num(), w["height"].num()));
+                let levels = w["levels"].arr();
+                assert_eq!(t.levels.len(), levels.len());
+                for (k, (l, lw)) in t.levels.iter().zip(levels).enumerate() {
+                    blob(l, lw, &format!("{} level {k}", t.target.name()));
+                }
+                seen.push(format!("texture-{}", t.target.name()));
+            }
+            ResourceCommand::CreateMaterial(m) => {
+                assert_eq!(w["op"].str(), "createMaterial");
+                assert_eq!(m.base_color.iter().map(|v| f64::from(*v)).collect::<Vec<_>>(), w["baseColor"].arr().iter().map(Value::num).collect::<Vec<_>>());
+                assert_eq!(m.textures.to_vec(), u32s(&w["textures"]));
+                assert_eq!(m.uv.to_vec(), f32s(&w["uv"]));
+                let wrap = match m.wrap {
+                    Wrap::Repeat => "repeat",
+                    Wrap::Clamp => "clamp",
+                };
+                let tint = match m.vertex_color {
+                    VertexColor::None => "none",
+                    VertexColor::Tint => "tint",
+                };
+                let normals = match m.normal_space {
+                    NormalSpace::Tangent => "tangent",
+                    NormalSpace::World => "world",
+                    NormalSpace::None => "none",
+                };
+                assert_eq!((wrap, tint, normals), (w["wrap"].str(), w["vertexColor"].str(), w["normalSpace"].str()));
+                seen.push(format!("material-{wrap}-{tint}-{normals}"));
+            }
+            ResourceCommand::Release { kind, .. } => {
+                assert_eq!(w["op"].str(), "release");
+                assert_eq!(kind.name(), w["kind"].str());
+                seen.push(format!("release-{}", kind.name()));
+            }
+        }
+    }
+    // What the fixture is meant to cover is really in it.
+    for must in [
+        "mesh-pms1-16-1", "mesh-pms1-32-1", "mesh-pms1-16-3", "mesh-terrain-16-1", "texture-bc7", "texture-astc4x4", "texture-etc2", "texture-rgba8",
+        "material-clamp-tint-world", "material-repeat-none-tangent", "material-repeat-none-none", "release-mesh", "release-material", "release-texture",
+    ] {
+        assert!(seen.iter().any(|s| s == must), "the fixture has no {must}: {seen:?}");
+    }
+    // The large arrays are views into the input, not copies.
+    let range = bytes.as_ptr_range();
+    for c in &b.commands {
+        if let ResourceCommand::CreateTexture(t) = c {
+            assert!(t.levels.iter().all(|l| range.contains(&l.as_ptr())));
+        }
+        if let ResourceCommand::CreateMesh(m) = c {
+            assert!(range.contains(&m.vertices.as_ptr()));
+        }
+    }
+}
 
-    let r = decode_resources(RESOURCES).unwrap();
+#[test]
+fn the_world_batch_decodes_with_its_parts() {
+    let b = decode_world(&read("world.bin")).unwrap();
+    let want = &expected()["valid"]["world"];
+    let c = &want["create"];
+    assert_eq!(f64::from(b.revision), want["revision"].num());
+    assert_eq!(b.create_handles, u32s(&c["handles"]));
+    assert_eq!(b.create_entity_ids, u32s(&c["entityIds"]));
+    assert_eq!(b.create_meshes, u32s(&c["meshes"]));
+    assert_eq!(b.create_materials, u32s(&c["materials"]));
+    assert_eq!(b.create_parts, u32s(&c["parts"]));
+    assert_eq!(b.create_parts, vec![0, 2, 1]);
+    assert_eq!(b.create_bounds_radii, f32s(&c["boundsRadii"]));
+    assert_eq!(b.create_transforms, f32s(&c["transforms"]));
+    assert_eq!(b.transform_handles, u32s(&want["transform"]["handles"]));
+    assert_eq!(b.transform_transforms, f32s(&want["transform"]["transforms"]));
+    assert_eq!(b.destroy_handles, u32s(&want["destroy"]["handles"]));
+}
+
+#[test]
+fn every_frame_decodes_with_its_list_and_debug_role() {
+    let all = expected();
+    let mut roles = Vec::new();
+    for name in ["frame-plain", "frame-list", "frame-role-baseColor", "frame-role-normal", "frame-role-orm", "frame-role-emissive", "frame-role-light"] {
+        let f = decode_frame(&read(&format!("{name}.bin"))).unwrap();
+        let w = &all["valid"][name];
+        assert_eq!((f64::from(f.frame), f64::from(f.tick), f64::from(f.alpha)), (w["frame"].num(), w["tick"].num(), w["alpha"].num()), "{name}");
+        assert_eq!((f64::from(f.width), f64::from(f.height), f.reset_history), (w["width"].num(), w["height"].num(), w["resetHistory"].bool()), "{name}");
+        assert_eq!(f.view.to_vec(), f32s(&w["view"]), "{name}");
+        assert_eq!(f.projection.to_vec(), f32s(&w["projection"]), "{name}");
+        match (&f.draw, &w["draw"]) {
+            (None, Value::Null) => {}
+            (Some(d), list) => {
+                assert_eq!(d.handles, u32s(&list["handles"]), "{name}");
+                assert_eq!(d.lods.iter().map(|v| u32::from(*v)).collect::<Vec<_>>(), u32s(&list["lods"]), "{name}");
+            }
+            (None, _) => panic!("{name}: the list is missing"),
+        }
+        match (f.debug_role, &w["debugRole"]) {
+            (None, Value::Null) => {}
+            (Some(r), role) => {
+                assert_eq!(ROLE_NAMES[r], role.str(), "{name}");
+                roles.push(r);
+            }
+            (None, _) => panic!("{name}: the debug role is missing"),
+        }
+    }
+    assert_eq!(roles, vec![0, 1, 2, 3, 4]);
+}
+
+#[test]
+fn every_malformed_fixture_is_refused_with_the_typescript_reason() {
+    let all = expected();
+    let cases = all["malformed"].arr();
+    assert!(cases.len() >= 30);
+    let mut reasons = std::collections::BTreeSet::new();
+    for case in cases {
+        let bytes = read(case["file"].str());
+        let got: Result<(), DecodeError> = match case["layout"].str() {
+            "world" => decode_world(&bytes).map(|_| ()),
+            "resources" => decode_resources(&bytes).map(|_| ()),
+            "frame" => decode_frame(&bytes).map(|_| ()),
+            other => panic!("unknown layout {other}"),
+        };
+        let reason = got.err().map(|e| e.to_string()).unwrap_or_else(|| "ok".to_string());
+        assert_eq!(reason, case["reason"].str(), "{}", case["file"].str());
+        reasons.insert(format!("{} {}", case["layout"].str(), reason));
+    }
+    // One refusal per reason each layout can give.
+    for must in [
+        "world truncated", "world bad-magic", "world bad-reserved", "world bad-length", "resources truncated", "resources bad-magic", "resources bad-length",
+        "resources bad-reserved", "resources bad-op", "resources bad-kind", "resources bad-layout", "resources bad-index-width", "resources bad-target",
+        "resources bad-enum", "frame truncated", "frame bad-magic", "frame bad-flags", "frame bad-length", "frame bad-reserved",
+    ] {
+        assert!(reasons.contains(must), "no malformed fixture for {must}");
+    }
+}
+
+#[test]
+fn no_prefix_of_any_fixture_panics_a_decoder() {
+    let mut names: Vec<String> = ["resources", "world", "frame-plain", "frame-list", "frame-role-orm"].iter().map(|n| format!("{n}.bin")).collect();
+    names.extend(expected()["malformed"].arr().iter().map(|c| c["file"].str().to_string()));
+    for name in names {
+        let bytes = read(&name);
+        for n in 0..=bytes.len() {
+            let _ = decode_world(&bytes[..n]);
+            let _ = decode_resources(&bytes[..n]);
+            let _ = decode_frame(&bytes[..n]);
+        }
+    }
+}
+
+#[test]
+fn the_boundary_two_probe_fixtures_decode() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../packages/engine-render3d/test/fixtures");
+    let w = decode_world(&fs::read(dir.join("probe-world-pwc2.bin")).unwrap()).unwrap();
+    assert_eq!((w.revision, w.create_handles.len(), w.create_entity_ids[0], w.create_entity_ids[103]), (1, 104, 101, 1099));
+    assert!(w.create_parts.iter().all(|p| *p == 0));
+    let bytes = fs::read(dir.join("probe-resources-prs2.bin")).unwrap();
+    let r = decode_resources(&bytes).unwrap();
     assert_eq!(r.seq, 1);
-    assert_eq!(r.commands.len(), 5);
-    match &r.commands[0] {
-        ResourceCommand::CreateMesh { id, positions, indices } => {
-            assert_eq!(*id, 1);
-            assert_eq!(positions.len(), 12);
-            assert_eq!(indices, &vec![0, 1, 2, 0, 2, 3]);
-        }
-        other => panic!("expected createMesh, got {other:?}"),
-    }
-    assert!(matches!(r.commands[1], ResourceCommand::CreateMaterial { id: 1, color: [255, 0, 0, 255] }));
-
-    let f = decode_frame(FRAME).unwrap();
-    assert_eq!((f.width, f.height), (256, 256));
-    assert!(f.reset_history);
-    assert_eq!(f.draw.as_ref().map(|d| d.len()), Some(104));
-}
-
-#[test]
-fn refuses_truncated_and_corrupt_buffers_without_panicking() {
-    assert!(decode_world(&[1, 2, 3]).is_err());
-    let mut b = WORLD.to_vec();
-    b.truncate(b.len() - 4);
-    assert_eq!(decode_world(&b).err(), Some(DecodeError::BadLength));
-    let mut bad = WORLD.to_vec();
-    bad[0] ^= 0xff;
-    assert_eq!(decode_world(&bad).err(), Some(DecodeError::BadMagic));
-    // Counts near u32::MAX must not overflow the size arithmetic.
-    let mut huge = WORLD[..24].to_vec();
-    huge[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
-    assert!(decode_world(&huge).is_err());
-
-    // Every prefix of every fixture decodes or refuses; none panics.
-    for fixture in [WORLD, RESOURCES, FRAME] {
-        for n in 0..fixture.len() {
-            let _ = decode_world(&fixture[..n]);
-            let _ = decode_resources(&fixture[..n]);
-            let _ = decode_frame(&fixture[..n]);
-        }
-    }
-    let mut r = RESOURCES.to_vec();
-    r[20..24].copy_from_slice(&u32::MAX.to_le_bytes()); // the mesh's vertex count
-    assert_eq!(decode_resources(&r).err(), Some(DecodeError::Truncated));
-    let mut f = FRAME.to_vec();
-    f[156..160].copy_from_slice(&u32::MAX.to_le_bytes()); // the draw-list count
-    assert_eq!(decode_frame(&f).err(), Some(DecodeError::Truncated));
-}
-
-fn batch(revision: u32) -> WorldBatch {
-    WorldBatch { revision, ..WorldBatch::default() }
-}
-
-fn create(b: &mut WorldBatch, handle: u32, entity: u32, mesh: u32, material: u32) {
-    b.create_handles.push(handle);
-    b.create_entity_ids.push(entity);
-    b.create_meshes.push(mesh);
-    b.create_materials.push(material);
-    b.create_bounds_radii.push(1.0);
-    let mut t = [0.0f32; 16];
-    t[0] = handle as f32;
-    b.create_transforms.extend_from_slice(&t);
-}
-
-#[test]
-fn world_refuses_a_revision_gap_and_stays_unchanged() {
-    let mut w = World::new(8);
-    let mut b = batch(2);
-    create(&mut b, 1, 10, 1, 1);
-    assert_eq!(w.apply(&b).unwrap_err().to_string(), "revision-gap:0");
-    assert_eq!((w.revision(), w.count()), (0, 0));
-    let mut b1 = batch(1);
-    create(&mut b1, 1, 10, 1, 1);
-    assert_eq!(w.apply(&b1).unwrap(), 1);
-    assert_eq!(w.apply(&b1).unwrap_err().to_string(), "revision-gap:0");
-    assert_eq!((w.revision(), w.count()), (1, 1));
-}
-
-#[test]
-fn world_applies_destroys_then_creates_then_transforms() {
-    let mut w = World::new(2);
-    let mut b1 = batch(1);
-    create(&mut b1, 1, 10, 1, 1);
-    create(&mut b1, 2, 20, 1, 1);
-    w.apply(&b1).unwrap();
-    // Full: destroying 1 makes room for 3 in the same batch, and 3 may be transformed in it.
-    let mut b2 = batch(2);
-    b2.destroy_handles.push(1);
-    create(&mut b2, 3, 30, 1, 1);
-    b2.transform_handles.push(3);
-    b2.transform_transforms.extend_from_slice(&[7.0; 16]);
-    assert_eq!(w.apply(&b2).unwrap(), 2);
-    assert_eq!(w.count(), 2);
-    let rows: Vec<u32> = (0..w.count()).map(|r| w.handles()[r]).collect();
-    assert_eq!(rows, vec![2, 3]);
-    assert_eq!(w.transform(1)[0], 7.0);
-    assert_eq!(w.entity_ids()[0], 20);
-}
-
-#[test]
-fn world_refusals_name_their_section_index_and_change_nothing() {
-    let mut w = World::new(3);
-    let mut b1 = batch(1);
-    create(&mut b1, 1, 10, 1, 1);
-    create(&mut b1, 2, 20, 1, 1);
-    w.apply(&b1).unwrap();
-
-    let mut dup = batch(2);
-    dup.destroy_handles.push(1);
-    create(&mut dup, 5, 50, 1, 1);
-    create(&mut dup, 1, 11, 1, 1);
-    assert_eq!(w.apply(&dup).unwrap_err().to_string(), "duplicate-handle:1");
-
-    let mut live_dup = batch(2);
-    create(&mut live_dup, 2, 21, 1, 1);
-    assert_eq!(w.apply(&live_dup).unwrap_err().to_string(), "duplicate-handle:0");
-
-    let mut stale_t = batch(2);
-    stale_t.destroy_handles.push(2);
-    stale_t.transform_handles.extend_from_slice(&[1, 2]);
-    stale_t.transform_transforms.extend_from_slice(&[0.0; 32]);
-    assert_eq!(w.apply(&stale_t).unwrap_err().to_string(), "stale-handle:1");
-
-    let mut zero = batch(2);
-    create(&mut zero, 0, 1, 1, 1);
-    assert_eq!(w.apply(&zero).unwrap_err().to_string(), "stale-handle:0");
-
-    let mut stale_d = batch(2);
-    stale_d.destroy_handles.extend_from_slice(&[1, 9]);
-    assert_eq!(w.apply(&stale_d).unwrap_err().to_string(), "stale-handle:1");
-
-    let mut cap = batch(2);
-    create(&mut cap, 3, 30, 1, 1);
-    create(&mut cap, 4, 40, 1, 1);
-    assert_eq!(w.apply(&cap).unwrap_err().to_string(), "capacity:1");
-
-    assert_eq!((w.revision(), w.count()), (1, 2));
-    assert_eq!(&w.handles()[..2], &[1, 2]);
-    assert_eq!(w.entity_ids()[0], 10);
-}
-
-#[test]
-fn ledger_checks_seq_and_releases_against_held_ids() {
-    let mut l = Ledger::new();
-    let held_mesh = [1u32];
-    let held_mat: [u32; 0] = [];
-    let r = decode_resources(RESOURCES).unwrap();
-    let mut gap = r.clone();
-    gap.seq = 2;
-    assert_eq!(l.check(&gap, &held_mesh, &held_mat).unwrap_err().0, "seq-gap");
-    assert!(l.check(&r, &held_mesh, &held_mat).is_ok());
-    let mut rel = r.clone();
-    rel.commands.push(ResourceCommand::Release { mesh: false, id: 9 });
-    assert_eq!(l.check(&rel, &held_mesh, &held_mat).unwrap_err().0, "unknown-id");
-    // A release of an id created earlier in the same batch is accepted.
-    let mut ok = r.clone();
-    ok.commands.push(ResourceCommand::Release { mesh: false, id: 4 });
-    assert!(l.check(&ok, &held_mesh, &held_mat).is_ok());
-    l.commit(&r);
-    assert_eq!(l.seq(), 1);
-}
-
-#[test]
-fn draw_plan_follows_the_shared_rules() {
-    let mut w = World::new(8);
-    let mut b = batch(1);
-    create(&mut b, 1, 10, 1, 1); // drawn
-    create(&mut b, 2, 20, 1, 2); // drawn, second group
-    create(&mut b, 3, 30, 9, 1); // mesh absent: skipped
-    create(&mut b, 4, 40, 1, 1); // drawn, first group
-    create(&mut b, 5, 50, 1, 7); // material absent: skipped
-    w.apply(&b).unwrap();
-    let has_mesh = |m: u32| m == 1;
-    let color_of = |m: u32| match m {
-        1 => Some([255, 0, 0, 255]),
-        2 => Some([0, 255, 0, 255]),
-        _ => None,
-    };
-    let all = plan_draw(&w, None, has_mesh, color_of);
-    assert_eq!((all.instances, all.skipped, all.groups.len()), (3, 2, 2));
-    assert_eq!(all.groups[0].rows, vec![0, 3]);
-    assert_eq!((all.groups[1].first, all.groups[1].material), (2, 2));
-
-    // A locked list: exactly its live handles; 99 is not live, ignored and not counted.
-    let list = [4u32, 99, 3];
-    let locked = plan_draw(&w, Some(&list), has_mesh, color_of);
-    assert_eq!((locked.instances, locked.skipped, locked.groups.len()), (1, 1, 1));
-    assert_eq!(locked.groups[0].rows, vec![3]);
-
-    let mut staging = vec![0u8; all.instances * INSTANCE_BYTES];
-    assert_eq!(pack_instances(&w, &all, &mut staging), 3 * INSTANCE_BYTES);
-    assert_eq!(u32::from_le_bytes([staging[64], staging[65], staging[66], staging[67]]), 10);
-    assert_eq!(&staging[68..72], &[255, 0, 0, 255]);
-    assert_eq!(u32::from_le_bytes([staging[72 + 64], staging[72 + 65], staging[72 + 66], staging[72 + 67]]), 40);
-}
-
-#[test]
-fn each_layout_fails_closed_on_meaning_with_its_own_reason() {
-    let mut reserved = WORLD.to_vec();
-    reserved[20..24].copy_from_slice(&1u32.to_le_bytes());
-    assert_eq!(decode_world(&reserved).err(), Some(DecodeError::BadReserved));
-
-    for bit in [4u32, 8, 0x8000_0000] {
-        let mut f = FRAME.to_vec();
-        let flags = u32::from_le_bytes([f[16], f[17], f[18], f[19]]) | bit;
-        f[16..20].copy_from_slice(&flags.to_le_bytes());
-        assert_eq!(decode_frame(&f).err(), Some(DecodeError::BadFlags));
-    }
-
-    // One release command: header (magic, seq 1, count 1), then op, id, kind.
-    let release = |op: u32, kind: u32| -> Vec<u8> {
-        [0x3153_5250u32, 1, 1, op, 7, kind].iter().flat_map(|v| v.to_le_bytes()).collect()
-    };
-    assert!(decode_resources(&release(3, 1)).is_ok());
-    assert_eq!(decode_resources(&release(9, 1)).err(), Some(DecodeError::BadOp));
-    assert_eq!(decode_resources(&release(3, 3)).err(), Some(DecodeError::BadKind));
-    let names: Vec<String> = [DecodeError::BadReserved, DecodeError::BadFlags, DecodeError::BadOp, DecodeError::BadKind]
-        .iter()
-        .map(|e| e.to_string())
-        .collect();
-    assert_eq!(names, vec!["bad-reserved", "bad-flags", "bad-op", "bad-kind"]);
-}
-
-#[test]
-fn ledger_refuses_rule_breaking_commands_with_failed_and_the_typescript_wording() {
-    let l = Ledger::new();
-    let mesh = |positions: usize, indices: Vec<u32>| ResourceCommand::CreateMesh { id: 2, positions: vec![0.0; positions], indices };
-    let check = |commands: Vec<ResourceCommand>| {
-        l.check(&poof_kernel::codec::ResourceBatch { seq: 1, commands }, &[], &[]).map_err(|(r, d)| format!("{r}: {d}"))
-    };
-    assert_eq!(check(vec![mesh(0, vec![])]).unwrap_err(), "failed: command 0: positions must be a non-empty multiple of 3");
-    assert_eq!(check(vec![mesh(8, vec![0, 1, 2])]).unwrap_err(), "failed: command 0: positions must be a non-empty multiple of 3");
-    assert_eq!(check(vec![mesh(9, vec![0, 1])]).unwrap_err(), "failed: command 0: indices must be a multiple of 3");
-    assert_eq!(
-        check(vec![ResourceCommand::CreateMaterial { id: 1, color: [1, 2, 3, 4] }, mesh(9, vec![0, 1, 3])]).unwrap_err(),
-        "failed: command 1: index 3 at 2 is not below the vertex count 3"
-    );
-    assert_eq!(check(vec![mesh(9, vec![0, 1, u32::MAX])]).unwrap_err(), "failed: command 0: index 4294967295 at 2 is not below the vertex count 3");
-    assert!(check(vec![mesh(9, vec![])]).is_ok());
-    // The first broken rule in command order wins.
-    assert!(check(vec![ResourceCommand::Release { mesh: true, id: 5 }, mesh(0, vec![])]).unwrap_err().starts_with("unknown-id"));
-    assert_eq!(l.seq(), 0);
-}
-
-#[test]
-fn world_refuses_malformed_and_the_three_boundary_cases_and_changes_nothing() {
-    let mut w = World::new(4);
-    let mut b1 = batch(1);
-    create(&mut b1, 1, 10, 1, 1);
-    create(&mut b1, 2, 20, 1, 1);
-    w.apply(&b1).unwrap();
-
-    let mut short = batch(2);
-    create(&mut short, 3, 30, 1, 1);
-    short.create_meshes.clear();
-    assert_eq!(w.apply(&short).unwrap_err().to_string(), "malformed:0");
-    let mut gap_and_short = batch(9);
-    gap_and_short.transform_handles.push(1);
-    assert_eq!(w.apply(&gap_and_short).unwrap_err().to_string(), "malformed:0");
-
-    let mut zero = batch(2);
-    create(&mut zero, 3, 30, 1, 1);
-    create(&mut zero, 0, 1, 1, 1);
-    assert_eq!(w.apply(&zero).unwrap_err().to_string(), "stale-handle:1");
-
-    let mut twice = batch(2);
-    twice.destroy_handles.extend_from_slice(&[1, 1]);
-    assert_eq!(w.apply(&twice).unwrap_err().to_string(), "stale-handle:1");
-
-    let mut dup = batch(2);
-    create(&mut dup, 3, 30, 1, 1);
-    create(&mut dup, 3, 31, 1, 1);
-    assert_eq!(w.apply(&dup).unwrap_err().to_string(), "duplicate-handle:1");
-
-    assert_eq!((w.revision(), w.count()), (1, 2));
-    assert_eq!(&w.handles()[..2], &[1, 2]);
+    let ResourceCommand::CreateMesh(m) = &r.commands[0] else { panic!("expected a mesh first") };
+    assert_eq!((m.layout, m.wide, m.vertices.len(), m.lods.len(), m.lods[0].index_count, m.lods[0].parts.clone()), (Layout::Pms1, false, 96, 1, 6, vec![0, 6]));
+    assert!(r.commands.iter().skip(1).all(|c| matches!(c, ResourceCommand::CreateMaterial(_))));
+    let f = decode_frame(&fs::read(dir.join("probe-frame-pfr2.bin")).unwrap()).unwrap();
+    assert_eq!((f.width, f.height, f.reset_history, f.debug_role), (256, 256, true, None));
+    assert_eq!(f.draw.map(|d| d.handles.len()), Some(104));
+    // Codes the fixtures cannot be wrong about.
+    assert_eq!(Target::ALL.map(Target::name), ["bc7", "astc4x4", "etc2", "rgba8"]);
+    assert_eq!([Kind::Mesh, Kind::Material, Kind::Texture].map(Kind::name), ["mesh", "material", "texture"]);
 }
