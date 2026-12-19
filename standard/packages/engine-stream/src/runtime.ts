@@ -4,9 +4,15 @@
  * wanted, pin what is drawn, send at most one resource batch within the upload budget (retirements, uploads, and
  * materials whose textures are held), apply one world batch toward `activeLevels` (an instance exists exactly while
  * its representation is active and every resource it needs is usable, D9), then start what may start under the memory
- * ceiling (`pipeline.ts`). A failed request is released as 'failed', counted and requested again on a later tick; a
- * request no longer wanted when it finishes is released as 'cancelled'. The runtime's account of what is live is
- * `trace()`, which the trial's coverage verifier checks.
+ * ceiling (`pipeline.ts`). The runtime's account of what is live is `trace()`, which the trial's coverage verifier checks.
+ *
+ * When things go wrong (Task 9b) the world on screen stays whole. A failed fetch or decode is released as 'failed',
+ * counted and started again after `2 ** min(n, 5)` steps; a request no longer wanted when it finishes is released as
+ * 'cancelled'. A resource batch the executor refuses (or that throws) applied nothing: its uploads stay staged, its
+ * retirements pending, and the next batch waits the same pacing. A world batch the executor refuses (or that throws)
+ * aborts its plan, so no handle leaks, and the plan is made again next step. While `executor.isLost()` a step makes no
+ * executor call and starts nothing; `deviceLost()`, called once the executor has been destroyed and initialised again,
+ * forgets what the old one held so the next steps load it again as a recovery.
  */
 import type { Catalog, CatalogShard, World } from '@pof-std/contracts';
 import { DEFAULT_EXECUTOR_CAPACITY, type Executor, type FrameRequest, type ResourceCommand, type TextureRole, type TextureTarget } from '@pof-std/engine-render3d';
@@ -17,7 +23,7 @@ import type { DecodeService } from './decodeService.ts';
 import type { ByteClass, LedgerCounters, MemoryLedger } from './memoryLedger.ts';
 import { createRequestPipeline, type Retention, type WantSpec } from './pipeline.ts';
 import { planFrame, type CameraPose } from './planner.ts';
-import { createResidency } from './residency.ts';
+import { createResidency, type Generation } from './residency.ts';
 import type { ResourceRecord, RuntimeTrace } from './trace.ts';
 import { computeWanted } from './wanted.ts';
 
@@ -48,6 +54,11 @@ export interface RuntimeOptions {
 
 export interface TickReport {
   tick: number;
+  /**
+   * Every wanted resource satisfied, the levels as wanted, nothing in flight, for the camera this step read and still
+   * current. With no camera (after `releaseAll`) it is true once nothing is wanted, held, drawn or in flight, which is
+   * what lets a `settle` overtaken by `releaseAll` resolve; `trace().settled` is false whenever there is no camera.
+   */
   settled: boolean;
   /** Wanted resources not yet satisfied, plus requests and shard loads in flight or staged. */
   pending: number;
@@ -55,7 +66,7 @@ export interface TickReport {
   uploadedBytes: number;
   revision: number;
   ms: { fetchDecode: number; delivery: number; upload: number };
-  /** What could not be bound or applied, each reported once. */
+  /** What could not be bound or applied, each reported once: unbindable placements, refused batches, a resource that failed 3 times in a row, an estimate found too small, a device loss. */
   problems: string[];
 }
 
@@ -69,26 +80,46 @@ export interface RuntimeStats {
   fallbackCells: number;
   /** R4: what the ledger holds as gpu and cpuRetained against what the executor reports for the kept copies. */
   reconcile: { ledger: number; executor: number; equal: boolean };
-  failures: { requests: number; shards: number; batches: number };
+  /** Failures by kind: fetches and decodes that rejected, resource and world batches the executor refused or threw on, shard loads, estimates found too small. */
+  failures: { fetch: number; decode: number; batch: number; world: number; shards: number; estimate: number };
+  /** Requests released as 'cancelled'. */
   cancelled: number;
+  /** Live handles in the binder's pool and live instances; equal between steps. */
+  handles: { pool: number; live: number };
+  /** Starts at 1; `deviceLost()` adds 1. */
+  deviceGeneration: number;
 }
 
 export interface WantedEntry { kind: WantSpec['kind']; baseLevel: number; priority: number }
 
 export interface WorldRuntime {
   setCamera(c: CameraPose): void;
-  /** One step. Never throws for a failed request: it is retried on a later tick and counted. */
+  /** One step. Never throws for a failed request or a refused batch: each is counted and tried again on a later step. */
   tick(): Promise<TickReport>;
-  /** Ticks until settled; rejects after maxTicks naming what is still pending. Default (R20): 2000 + 8 x (wanted resources + held resources) at the call. */
+  /**
+   * Ticks until settled; rejects naming what is still pending. Without `maxTicks` the limit (R20) is 2000 + 8 x
+   * (wanted resources + held resources), taken again after every tick so it grows with the wanted set; an explicit
+   * `maxTicks` is used as given.
+   */
   settle(maxTicks?: number): Promise<TickReport>;
   /** The locked frame of the last completed step, for the camera that step used: culled unless `cull` is false, LODs chosen. */
   frame(viewport: { width: number; height: number }, o?: { cull?: boolean; debugRole?: TextureRole }): FrameRequest;
+  /** The last completed step's account; with no camera `settled` is false and `instances` is empty. */
   trace(): RuntimeTrace;
   stats(): RuntimeStats;
   /** The wanted set by resource id, for tests and tools. */
   wanted(): ReadonlyMap<string, WantedEntry>;
+  /** Every live residency generation, oldest first, for tests and tools. */
+  generations(): Generation[];
   /** Drops the camera, retires everything, and resolves when the runtime holds nothing; it rejects after the same limit as `settle`. */
   releaseAll(): Promise<void>;
+  /**
+   * Call after a loss, once the executor has been destroyed and initialised again, between steps. In one synchronous
+   * step: the device generation goes up by one; every residency generation of the old device is dropped and its
+   * reservation released as 'lost'; what the old executor held (resources, materials, instances, handles) is
+   * forgotten; the world revision and resource sequence restart at 0. The camera is kept. Later steps load everything
+   * wanted again; what was held at the loss reserves with `recovery: true`.
+   */
   deviceLost(): void;
 }
 
@@ -106,9 +137,13 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   const wait = o.wait ?? ((all: readonly Promise<unknown>[]) => Promise.race(all));
   const capacity = o.capacity ?? DEFAULT_EXECUTOR_CAPACITY;
   const binder = createBinder({ world: o.world, catalog: o.catalog, policy: o.policy, capacity, ...(o.terrainReserve === undefined ? {} : { terrainReserve: o.terrainReserve }) });
-  const residency = createResidency({ deviceGeneration: () => 1 });
+  /** Goes up by one at every `deviceLost()`; generations and jobs of an older one are dead. */
+  let deviceGen = 1;
+  const residency = createResidency({ deviceGeneration: () => deviceGen });
   const ledger = o.ledger;
-  const requests = createRequestPipeline({ residency, ledger, chunks: o.chunks, decode: o.decode, target: o.target, retention, concurrency: o.concurrency ?? 8 });
+  const requests = createRequestPipeline({
+    residency, ledger, chunks: o.chunks, decode: o.decode, target: o.target, retention, concurrency: o.concurrency ?? 8, device: () => deviceGen,
+  });
 
   /** The camera as last set, and its cell; a step reads both once, at its start. */
   let camera: CameraPose | undefined;
@@ -138,7 +173,12 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   let shownCam = { x: 0, z: 0 };
   let shownPose: CameraPose | undefined;
   let submitted = { triangles: 0, instances: 0, drawGroups: 0 };
-  const failures = { shards: 0, batches: 0 };
+  const failures = { shards: 0, batch: 0, world: 0 };
+  /** Rule 2: consecutive refused resource batches, and the step before which no resource batch is sent. */
+  let batchStreak = 0;
+  let batchNotBefore = 0;
+  /** The loss of the current device has been reported (rule 5: once per loss). */
+  let lossReported = false;
   const problems: string[] = [];
   const seen = new Set<string>();
   const problem = (s: string): void => {
@@ -218,9 +258,14 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     },
   };
 
-  /** At most one resource batch: material releases, retirements, uploads within the budget, material creates. */
-  async function applyResourceStep(): Promise<{ applied: boolean; bytes: number; delivery: number; upload: number }> {
+  /**
+   * At most one resource batch: material releases, retirements, uploads within the budget, material creates. A batch
+   * the executor refuses or throws on applied nothing (rule 2): nothing here changes, so its uploads stay staged and
+   * its retirements pending, and the next batch waits `2 ** min(n, 5)` steps. `lost` when the refusal names a loss.
+   */
+  async function applyResourceStep(): Promise<{ applied: boolean; lost: boolean; bytes: number; delivery: number; upload: number }> {
     const t0 = now();
+    if (tickNo < batchNotBefore) return { applied: false, lost: false, bytes: 0, delivery: 0, upload: 0 };
     const used = new Set(binder.live().map((l) => l.material.key));
     // Rule 8: read fresh in the tick that retires; only the generation the executor holds is released by command.
     const retire = residency.retirable().filter((gen) => held.get(gen.sha256)?.key === gen.key);
@@ -242,16 +287,26 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       });
     }
     const delivery = now() - t0;
-    if (commands.length === 0) return { applied: false, bytes: 0, delivery, upload: 0 };
+    if (commands.length === 0) return { applied: false, lost: false, bytes: 0, delivery, upload: 0 };
     const t1 = now();
-    // Rule 10: awaited, so the executor never sees a second batch while one is pending.
-    const r = await o.executor.applyResources({ seq: seq + 1, commands });
+    // Rule 10: awaited, so the executor never sees a second batch while one is pending. A throw is a refusal.
+    let r: Awaited<ReturnType<Executor['applyResources']>>;
+    try {
+      r = await o.executor.applyResources({ seq: seq + 1, commands });
+    } catch (e) {
+      r = { ok: false, reason: 'failed', detail: `it threw: ${e instanceof Error ? e.message : String(e)}` };
+    }
     const upload = now() - t1;
     if (!r.ok) {
-      failures.batches++;
+      // A loss is not the batch's fault: no pacing and no count; the step stops and rule 5 takes over.
+      if (r.detail.includes('lost')) return { applied: false, lost: true, bytes: 0, delivery, upload };
+      failures.batch++;
+      batchStreak++;
+      batchNotBefore = tickNo + 2 ** Math.min(batchStreak, 5);
       problem(`the executor refused resource batch ${seq + 1}: ${r.reason}: ${r.detail}`);
-      return { applied: false, bytes: 0, delivery, upload };
+      return { applied: false, lost: false, bytes: 0, delivery, upload };
     }
+    batchStreak = 0;
     seq = r.seq;
     for (const k of dropMaterials) materials.delete(k);
     for (const gen of retire) {
@@ -268,11 +323,11 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     // A finer level replaced its texture under the same id in this batch: the old generation is gone from the executor.
     for (const gen of residency.retirable()) if (held.get(gen.sha256)?.key !== gen.key) requests.retire(gen.key, gen.generation);
     for (const m of newMaterials) materials.set(m.key, { id: binder.materialId(m.key), textures: texIds(m) });
-    return { applied: true, bytes: uploads.reduce((a, u) => a + u.out.uploadBytes, 0), delivery, upload };
+    return { applied: true, lost: false, bytes: uploads.reduce((a, u) => a + u.out.uploadBytes, 0), delivery, upload };
   }
 
   /** One world batch toward the active levels. */
-  function applyWorldStep(cam: { x: number; z: number }): { changed: boolean; ms: number } {
+  function applyWorldStep(cam: { x: number; z: number }): { changed: boolean; failed: boolean; ms: number } {
     let desired: ReturnType<typeof binder.desired> = [];
     if (levels) {
       active = activeLevels(g, levels, ready, active);
@@ -293,19 +348,33 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     if (plan.waiting > 0) problems.push(`${plan.waiting} instance groups are waiting for handles (capacity ${capacity}, ${binder.live().length} live)`);
     if (!plan.batch) {
       plan.commit();
-      return { changed: false, ms: 0 };
+      return { changed: false, failed: false, ms: 0 };
     }
     const t0 = now();
-    const r = o.executor.applyWorld(plan.batch);
-    const ms = now() - t0;
-    if (!r.ok) {
-      plan.abort();
-      problem(`the executor refused world batch ${plan.batch.revision}: ${r.refusal.reason} at ${r.refusal.index}`);
-      return { changed: false, ms };
+    // Rule 3: the plan ends here in every case. Only an accepted batch commits; a refusal or a throw aborts it, so the
+    // pool gives back the created handles and the binder keeps its instances as the executor still has them.
+    let committed = false;
+    try {
+      let r: ReturnType<Executor['applyWorld']>;
+      try {
+        r = o.executor.applyWorld(plan.batch);
+      } catch (e) {
+        failures.world++;
+        problem(`the executor threw on world batch ${plan.batch.revision}: ${e instanceof Error ? e.message : String(e)}`);
+        return { changed: false, failed: true, ms: now() - t0 };
+      }
+      if (!r.ok) {
+        failures.world++;
+        problem(`the executor refused world batch ${plan.batch.revision}: ${r.refusal.reason} at ${r.refusal.index}`);
+        return { changed: false, failed: true, ms: now() - t0 };
+      }
+      revision = r.revision;
+      plan.commit();
+      committed = true;
+      return { changed: true, failed: false, ms: now() - t0 };
+    } finally {
+      if (!committed) plan.abort();
     }
-    revision = r.revision;
-    plan.commit();
-    return { changed: true, ms };
   }
 
   function levelsMatch(): boolean {
@@ -339,15 +408,44 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   function describePending(): string {
     const u = unsatisfied();
     const named = u.slice(0, 6).map((id) => `${id} ${residency.generationOf(id)?.state ?? 'none'}`).join(', ');
+    const broken = requests.broken();
     return [
       `${u.length} wanted resources not satisfied${u.length > 0 ? ` (${named}${u.length > 6 ? ', ...' : ''})` : ''}`,
+      ...(broken.length > 0 ? [`never started again because their estimate was too small: ${broken.join(', ')}`] : []),
+      ...(lossReported ? ['the executor reports a loss'] : []),
       `${requests.running()} requests in flight`, `${requests.staged().length} staged`, `${missingShards.length} shards not loaded`,
-      `${ledger.counters().refusedAtCeiling} refusals at the ceiling`, `${waitingGroups} instance groups waiting for handles`, levelsMatch() ? 'levels match' : 'levels differ from the wanted levels',
+      `${ledger.counters().refusedAtCeiling} refusals at the ceiling`, `${failures.batch} refused resource batches`, `${waitingGroups} instance groups waiting for handles`,
+      levelsMatch() ? 'levels match' : 'levels differ from the wanted levels',
     ].join('; ');
+  }
+
+  /** Rule 5: the executor reports a loss (a destroyed executor counts as lost until it is initialised again). */
+  function executorLost(): boolean {
+    try {
+      return o.executor.isLost();
+    } catch {
+      return true;
+    }
+  }
+
+  function report(r: { applied: boolean; bytes: number; delivery: number; upload: number } | undefined, w: { changed: boolean; ms: number } | undefined, fetchDecode: number): TickReport {
+    return {
+      tick: tickNo, settled, pending: pendingCount(), batches: (w?.changed ? 1 : 0) + (r?.applied ? 1 : 0), uploadedBytes: r?.bytes ?? 0, revision,
+      ms: { fetchDecode, delivery: r?.delivery ?? 0, upload: (r?.upload ?? 0) + (w?.ms ?? 0) }, problems: problems.splice(0),
+    };
+  }
+
+  /** A step that found the executor lost, or lost it on its batch: no executor call, nothing started, not settled. */
+  function lostStep(r?: { applied: boolean; bytes: number; delivery: number; upload: number }, fetchDecode = 0): TickReport {
+    if (!lossReported) problems.push('the executor reports a loss');
+    lossReported = true;
+    settled = false;
+    return report(r, undefined, fetchDecode);
   }
 
   async function step(): Promise<TickReport> {
     tickNo++;
+    if (executorLost()) return lostStep();
     // Rule 9: never spin. With nothing finished and nothing else to do, await work already started.
     const all = [...loadingShards(), ...requests.inFlight()];
     if (!dirty && requests.finished() === 0 && shardDone.length === 0 && requests.staged().length === 0 && all.length > 0) await wait(all);
@@ -360,7 +458,8 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     const failedShards = harvestShards();
     refreshWanted(failedShards, stepCamera, stepCam);
     requests.cancelStale();
-    const h = requests.harvest();
+    const h = requests.harvest(tickNo);
+    problems.push(...h.problems);
     // Rule 14: what is drawn now may not retire. The resource batch comes first, so what it makes usable is drawn by
     // this tick's world batch; what that batch stops drawing retires on the next tick (rule 8: destroy, then release).
     const pins = new Set<string>();
@@ -369,18 +468,23 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       for (const t of l.material.textures) if (t !== '') pins.add(t);
     }
     residency.pin(pins);
+    const epoch = deviceGen;
     const r = await applyResourceStep();
+    // deviceLost() ran while this step waited on the old executor: everything below belongs to the old device.
+    if (deviceGen !== epoch) {
+      settled = false;
+      return report(undefined, undefined, h.ms);
+    }
+    if (r.lost) return lostStep(r, h.ms);
     const w = applyWorldStep(stepCam);
-    requests.start(wanted, (id) => held.get(id)?.key, h.failed);
-    if (w.changed) dirty = true; // what the world batch stopped drawing may retire next tick, without waiting
+    requests.start(wanted, (id) => held.get(id)?.key, tickNo);
+    // What the world batch stopped drawing may retire next tick, and a refused plan is made again, without waiting.
+    if (w.changed || w.failed) dirty = true;
     // A step that saw the camera change is not settled: its levels are the old camera's.
     settled = cameraGen === stepGen && isSettled(stepCamera);
     shownCam = stepCam;
     shownPose = stepCamera;
-    return {
-      tick: tickNo, settled, pending: pendingCount(), batches: (w.changed ? 1 : 0) + (r.applied ? 1 : 0), uploadedBytes: r.bytes, revision,
-      ms: { fetchDecode: h.ms, delivery: r.delivery, upload: r.upload + w.ms }, problems: problems.splice(0),
-    };
+    return report(r, w, h.ms);
   }
 
   /**
@@ -453,9 +557,11 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       for (const h of held.values()) resources.push(h.kind === 'texture' ? { id: h.id, kind: 'texture', sha256: h.sha256, baseLevel: h.baseLevel } : { id: h.id, kind: 'mesh', sha256: h.sha256 });
       for (const m of materials.values()) resources.push({ id: m.id, kind: 'material', textures: [...m.textures] });
       resources.sort((a, b) => a.id - b.id);
+      // Rule 7: with no camera nothing is drawn and nothing is settled, whatever is still being released.
+      const shown = shownPose !== undefined;
       return {
-        revision, cameraCell: { ...shownCam }, settled,
-        instances: binder.live().map((l) => ({ handle: l.handle, ...l.record }) as RuntimeTrace['instances'][number]), resources,
+        revision, cameraCell: { ...shownCam }, settled: shown && settled,
+        instances: shown ? binder.live().map((l) => ({ handle: l.handle, ...l.record }) as RuntimeTrace['instances'][number]) : [], resources,
       };
     },
     stats() {
@@ -469,10 +575,12 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
         resident: { instances: live.length, triangles: live.reduce((a, l) => a + trianglesOf(l.resource, l.lod, l.record.part), 0) },
         submitted: { ...submitted }, ledger: lh, counters: ledger.counters(), fallbackCells,
         reconcile: { ledger: fromLedger, executor, equal: fromLedger === executor },
-        failures: { requests: c.failed, shards: failures.shards, batches: failures.batches }, cancelled: c.cancelled,
+        failures: { fetch: c.fetch, decode: c.decode, batch: failures.batch, world: failures.world, shards: failures.shards, estimate: c.estimate },
+        cancelled: c.cancelled, handles: { pool: binder.handlesLive(), live: live.length }, deviceGeneration: deviceGen,
       };
     },
     wanted: () => new Map([...wanted].map(([id, s]) => [id, { kind: s.kind, baseLevel: s.baseLevel, priority: s.priority }])),
+    generations: () => residency.all(),
     async releaseAll() {
       camera = undefined;
       dirty = true;
@@ -485,7 +593,22 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       throw new Error(`releaseAll: still holding after ${limit} ticks: ${requests.reservations()} reservations, ${held.size} resources, ${binder.live().length} instances`);
     },
     deviceLost() {
-      throw new Error('deviceLost: implemented in task 9b');
+      // What the old executor held, by resource id and level: reloading it at that level or coarser is a recovery.
+      const was = new Map([...held].map(([id, h]) => [id, h.baseLevel]));
+      deviceGen++;
+      requests.deviceLost(residency.deviceLost(), was);
+      held.clear();
+      materials.clear();
+      binder.reset();
+      revision = 0;
+      seq = 0;
+      active = undefined;
+      desiredCount = 0;
+      batchStreak = 0;
+      batchNotBefore = 0;
+      lossReported = false;
+      settled = false;
+      dirty = true;
     },
   };
 }

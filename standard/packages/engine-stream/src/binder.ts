@@ -122,6 +122,10 @@ export interface Binder {
   plan(desired: readonly InstanceSpec[], revision: number, radiusOf: (resource: string) => number): WorldPlan;
   /** Live instances in canonical order. */
   live(): readonly LiveInstance[];
+  /** Live handles in the pool; equal to `live().length` between plans (a committed or aborted plan leaks none). */
+  handlesLive(): number;
+  /** After a device loss: no live instance, and a fresh handle pool (a new executor knows no handle). Ids are kept. */
+  reset(): void;
 }
 
 const compareOrder = (a: readonly number[], b: readonly number[]): number => {
@@ -184,7 +188,11 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
   const n = shardCounts(g);
   const ids = new Map<string, number>();
   let nextId = 1;
-  const handles = createHandlePool(o.capacity);
+  // Twice the capacity: a plan allocates its creates while the handles of its destroys are still live, and frees those
+  // only at commit, so an aborted plan gives back exactly what it took (the pool cannot take a freed handle back). The
+  // executor's capacity is still counted from the binder's own instances, never from the pool.
+  const poolSize = Math.min(2 * o.capacity, 0xfffff);
+  let handles = createHandlePool(poolSize);
   const shards = new Map<number, BoundShard>();
   let live = new Map<string, LiveInstance>();
   let sorted: LiveInstance[] = [];
@@ -426,8 +434,9 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
       };
       for (const d of desired) if (!live.has(d.key)) groupOf(d).creates++;
       for (const l of sorted) if (!want.has(l.key)) groupOf(l).destroys++;
-      // Capacity counts the binder's own live instances; a handle a destroy gives back is free for the same batch,
-      // because the pool returns its slot at once under the next generation (a different handle value).
+      // Capacity counts the binder's own live instances; a destroy makes room for a create in the same batch (the
+      // executor checks the net count). The pool is larger than the capacity, so the creates get handles of their own
+      // while the destroyed ones are freed only at commit.
       let free = o.capacity - sorted.length;
       const waitingGroups = new Set<string>();
       // Groups that only destroy always go, first, so the handles they free can serve nearer groups in this batch.
@@ -438,13 +447,12 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
         else waitingGroups.add(key);
       }
       const destroyed = sorted.filter((l) => !want.has(l.key) && !waitingGroups.has(l.group));
-      for (const l of destroyed) handles.free(l.handle);
       const created: LiveInstance[] = [];
       for (const d of desired) {
         if (live.has(d.key) || waitingGroups.has(d.group)) continue;
         const handle = handles.alloc();
-        // The pool never holds more live slots than the binder has instances, so this cannot happen within capacity.
-        if (handle === 0) throw new Error(`the handle pool is exhausted below the capacity of ${o.capacity}`);
+        // The pool holds at most the live instances plus one plan's creates, at most twice the capacity.
+        if (handle === 0) throw new Error(`the handle pool of ${poolSize} is exhausted (capacity ${o.capacity})`);
         created.push({ ...d, handle, radius: radiusOf(d.resource) * d.scale });
       }
       let batch: WorldChangeBatch | undefined;
@@ -461,10 +469,17 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
         batch = b;
       }
       const gone = new Set(destroyed.map((l) => l.key));
+      let ended = false;
+      const end = (): void => {
+        if (ended) throw new Error('a world plan is committed or aborted once');
+        ended = true;
+      };
       return {
         batch,
         waiting: waitingGroups.size,
         commit() {
+          end();
+          for (const l of destroyed) handles.free(l.handle);
           const next = new Map<string, LiveInstance>();
           for (const l of sorted) {
             if (gone.has(l.key)) continue;
@@ -477,13 +492,18 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
           sorted = [...live.values()].sort((a, b) => compareOrder(a.order, b.order));
         },
         abort() {
-          // The destroyed handles went back to the pool when the batch was planned; their instances stay live. That
-          // only costs pool bookkeeping: their slots come back under new generations, and capacity is counted from
-          // the binder's own instances, never from the pool.
+          // The destroyed instances stay live with their handles (never freed); the created ones give theirs back.
+          end();
           for (const c of created) handles.free(c.handle);
         },
       };
     },
     live: () => sorted,
+    handlesLive: () => handles.liveCount(),
+    reset() {
+      live = new Map();
+      sorted = [];
+      handles = createHandlePool(poolSize);
+    },
   };
 }

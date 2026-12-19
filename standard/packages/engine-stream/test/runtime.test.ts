@@ -140,6 +140,8 @@ describe('settling', () => {
     expect((await runtime.settle()).settled).toBe(true);
   });
 
+  // Changed by Task 9b: failures are counted by kind, and a fetch that never delivered wastes nothing (ruling 4: the
+  // compressed bytes are held when they arrive, no longer when the fetch starts).
   it('a failed request is counted, never thrown, and retried on a later tick', async () => {
     const sw = await synthetic();
     const inner = memoryChunks(sw.blobs);
@@ -157,15 +159,9 @@ describe('settling', () => {
     const { runtime, ledger } = await rig(sw, { chunks: flaky });
     runtime.setCamera(poseAt(sw, 4, 4));
     expect((await runtime.settle()).settled).toBe(true);
-    expect(runtime.stats().failures.requests).toBe(2);
-    expect(ledger.counters().wastedBytes).toBeGreaterThan(0);
+    expect(runtime.stats().failures).toMatchObject({ fetch: 2, decode: 0 });
+    expect(ledger.counters().wastedBytes).toBe(0);
     expect(runtime.stats().reconcile.equal).toBe(true);
-  });
-
-  it('deviceLost is left to task 9b', async () => {
-    const sw = await synthetic();
-    const { runtime } = await rig(sw);
-    expect(() => runtime.deviceLost()).toThrow('deviceLost: implemented in task 9b');
   });
 });
 

@@ -1,6 +1,8 @@
 /**
  * Test doubles: a codec that loads no Basis, a chunk source over memory, an executor that records what it was given,
- * and a small synthetic world the fake codec can serve. No Node import: they run in a page as well as in a test.
+ * a small synthetic world the fake codec can serve, and the adversity kit of Task 9b: a chunk source that answers on
+ * a script, an executor wrapper that refuses or loses on cue, the late-arrival script and its driver. No Node import:
+ * they run in a page as well as in a test, so the browser harness can run the same script.
  */
 import type { Catalog, CatalogShard, CellEntry, HeightfieldResource, LayerEntry, MaterialEntry, MeshResource, Placement, TextureResource, World } from '@pof-std/contracts';
 import {
@@ -8,9 +10,11 @@ import {
   type Capture, type Executor, type ExecutorStats, type MaterialCommand, type MeshCommand, type RenderWorld, type RenderWorldView, type ResourceBatch,
   type ResourceLedger, type TextureCommand, type WorldChangeBatch,
 } from '@pof-std/engine-render3d';
-import { PMS1_MAGIC, encodePhf1 } from '@pof-std/engine-world';
-import { chunkError, isChunkRequest, type ChunkSource } from './chunks.ts';
+import { PMS1_MAGIC, encodePhf1, shardCounts, wantedResources, type LevelPolicy } from '@pof-std/engine-world';
+import { chunkError, isChunkRequest, type ChunkRequest, type ChunkSource } from './chunks.ts';
 import type { TextureCodec } from './codec.ts';
+import type { CameraPose } from './planner.ts';
+import type { TickReport, WorldRuntime } from './runtime.ts';
 
 /** A TextureCodec of zero bytes of the right lengths: `uncompressedBytes` from inflate, `levelBytes` from transcode. */
 export function fakeCodec(): TextureCodec {
@@ -379,4 +383,367 @@ export async function syntheticWorld(o: { cells: number; shardCells: number }): 
     teleports: [], mutationSites: [], toolchain: { node: 'synthetic', ktx: 'synthetic', meshoptimizer: 'synthetic', sharp: 'synthetic' },
   };
   return { world, catalog, shards, blobs };
+}
+
+/* ------------------------------------------------------------------ the scripted chunk source */
+
+/**
+ * How the scripted source answers a request it matches: `holdSteps` calls of `step()` after the request (0 or absent:
+ * the next one), rejected with a `missing` reason the first `failTimes` times it sees each sha256, and, with
+ * `releaseOrder: 'reverse'`, the requests it releases on one step resolved in the reverse of the order they were made.
+ */
+export interface ChunkRule {
+  match(sha256: string, range?: ChunkRequest['range']): boolean;
+  holdSteps?: number;
+  failTimes?: number;
+  releaseOrder?: 'reverse';
+}
+
+export interface ScriptedChunks {
+  source: ChunkSource;
+  /** Releases what is due, then resolves after the released promises have had a turn to settle. */
+  step(): Promise<void>;
+  /** Requests made and not yet answered. */
+  pending(): number;
+  /** Answered requests, in the order they were answered. */
+  log(): { sha256: string; requestedAtStep: number; releasedAtStep: number | 'failed' }[];
+  /** Replaces the rules for requests made from now on; requests already made keep the answer they were given. */
+  setRules(rules: ChunkRule[]): void;
+}
+
+/**
+ * A ChunkSource that answers only when `step()` is called, so a test decides when each reply arrives. The first rule
+ * that matches a request decides its answer; a request no rule matches is answered on the next step. Give the runtime
+ * `wait: () => scripted.step()`: a tick with nothing finished then advances the script by exactly one step and cannot
+ * hang. The inner source is asked at once and its answer (or failure) is passed on at release.
+ */
+export function scriptedChunks(inner: ChunkSource, rules: ChunkRule[]): ScriptedChunks {
+  interface Entry {
+    sha256: string; requestedAtStep: number; due: number; order: number; rule: ChunkRule | undefined; fail: boolean; answer: Promise<Uint8Array> | undefined;
+    resolve: (b: Uint8Array) => void; reject: (e: Error) => void;
+  }
+  let current = rules;
+  let steps = 0;
+  let order = 0;
+  const failures = new Map<ChunkRule, Map<string, number>>();
+  let waiting: Entry[] = [];
+  const answered: { sha256: string; requestedAtStep: number; releasedAtStep: number | 'failed' }[] = [];
+  return {
+    source: {
+      get(sha256, range) {
+        const rule = current.find((r) => r.match(sha256, range));
+        let fail = false;
+        if (rule?.failTimes !== undefined && rule.failTimes > 0) {
+          const seen = failures.get(rule) ?? new Map<string, number>();
+          const n = seen.get(sha256) ?? 0;
+          fail = n < rule.failTimes;
+          seen.set(sha256, n + 1);
+          failures.set(rule, seen);
+        }
+        const answer = fail ? undefined : inner.get(sha256, range);
+        answer?.catch(() => undefined); // passed on at release
+        return new Promise<Uint8Array>((resolve, reject) => {
+          waiting.push({ sha256, requestedAtStep: steps, due: steps + Math.max(1, rule?.holdSteps ?? 0), order: order++, rule, fail, answer, resolve, reject });
+        });
+      },
+    },
+    async step() {
+      steps++;
+      const due = waiting.filter((e) => e.due <= steps).sort((a, b) => a.order - b.order);
+      waiting = waiting.filter((e) => e.due > steps);
+      // A reversing rule's requests take each other's places in reverse order; the others keep theirs.
+      for (const rule of new Set(due.flatMap((e) => (e.rule?.releaseOrder === 'reverse' ? [e.rule] : [])))) {
+        const at = due.flatMap((e, i) => (e.rule === rule ? [i] : []));
+        const mine = at.map((i) => due[i]).reverse();
+        at.forEach((i, k) => {
+          due[i] = mine[k];
+        });
+      }
+      for (const e of due) {
+        if (e.fail || !e.answer) {
+          answered.push({ sha256: e.sha256, requestedAtStep: e.requestedAtStep, releasedAtStep: 'failed' });
+          e.reject(chunkError('missing', `the script fails ${e.sha256} here`));
+          continue;
+        }
+        try {
+          const bytes = await e.answer;
+          answered.push({ sha256: e.sha256, requestedAtStep: e.requestedAtStep, releasedAtStep: steps });
+          e.resolve(bytes);
+        } catch (err) {
+          answered.push({ sha256: e.sha256, requestedAtStep: e.requestedAtStep, releasedAtStep: 'failed' });
+          e.reject(err instanceof Error ? err : new Error(String(err)));
+        }
+      }
+      // One macrotask: every continuation of the released promises runs before the caller goes on.
+      await new Promise<void>((r) => setTimeout(r, 0));
+    },
+    pending: () => waiting.length,
+    log: () => answered.map((e) => ({ ...e })),
+    setRules(next) {
+      current = next;
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ the failing executor */
+
+export interface FailingPlan {
+  /** `applyResources` call numbers (1-based, over the wrapper's life) answered `failed` without reaching the inner executor. */
+  refuseResourceBatches?: number[];
+  /** `applyWorld` call numbers refused without reaching the inner executor. */
+  refuseWorldBatches?: number[];
+  /** `applyWorld` call numbers that throw without reaching the inner executor. */
+  throwOnWorldBatch?: number[];
+  /** From this `applyResources` call on, `isLost()` is true and every `applyResources` answers `failed` with `lost`, until `destroy()` then `init()`. */
+  loseAtResourceBatch?: number;
+}
+
+export interface FailingExecutor extends Executor {
+  /** Calls made so far, per method. */
+  calls(): { resources: number; world: number };
+  /** Refuses (or throws on) the next call of that method, or with `when` the next call whose batch it accepts. */
+  refuseNext(kind: 'resource' | 'world', o?: { throw?: boolean; when?: (b: ResourceBatch | WorldChangeBatch) => boolean }): void;
+  /** Batches it refused or threw on, in order. */
+  readonly refused: { resources: ResourceBatch[]; world: WorldChangeBatch[] };
+}
+
+/**
+ * Wraps an executor so tests can make it refuse a batch, throw on one, or lose its device. The plan is read at every
+ * call, so a test may fill it in as it goes. A refusal or throw never reaches the inner executor, so the inner state is
+ * exactly as it was. After a loss `render` draws nothing and `capture` rejects with `lost`, as the contract says; the
+ * world still applies. `destroy()` then `init()` give the inner executor a clean start and end the loss.
+ */
+export function failingExecutor(inner: Executor, plan: FailingPlan): FailingExecutor {
+  let resources = 0;
+  let world = 0;
+  let lost = false;
+  type Armed = { how: 'refuse' | 'throw'; when?: (b: ResourceBatch | WorldChangeBatch) => boolean };
+  const next: { resource?: Armed; world?: Armed } = {};
+  const refused = { resources: [] as ResourceBatch[], world: [] as WorldChangeBatch[] };
+  const take = (kind: 'resource' | 'world', b: ResourceBatch | WorldChangeBatch): 'refuse' | 'throw' | undefined => {
+    const v = next[kind];
+    if (!v || (v.when && !v.when(b))) return undefined;
+    delete next[kind];
+    return v.how;
+  };
+  return {
+    refused,
+    calls: () => ({ resources, world }),
+    refuseNext(kind, o = {}) {
+      next[kind] = { how: o.throw ? 'throw' : 'refuse', ...(o.when ? { when: o.when } : {}) };
+    },
+    async init(o) {
+      const r = await inner.init(o);
+      if (r.ok) lost = false;
+      return r;
+    },
+    async applyResources(b) {
+      const n = ++resources;
+      if (plan.loseAtResourceBatch === n) lost = true;
+      if (lost) return { ok: false, reason: 'failed', detail: 'the device is lost' };
+      const how = take('resource', b) ?? (plan.refuseResourceBatches?.includes(n) ? 'refuse' : undefined);
+      if (how !== undefined) {
+        refused.resources.push(b);
+        if (how === 'throw') throw new Error(`resource batch call ${n} throws on purpose`);
+        return { ok: false, reason: 'failed', detail: `resource batch call ${n} refused on purpose` };
+      }
+      return inner.applyResources(b);
+    },
+    applyWorld(b) {
+      const n = ++world;
+      const how = take('world', b) ?? (plan.throwOnWorldBatch?.includes(n) ? 'throw' : plan.refuseWorldBatches?.includes(n) ? 'refuse' : undefined);
+      if (how !== undefined) {
+        refused.world.push(b);
+        if (how === 'throw') throw new Error(`world batch call ${n} throws on purpose`);
+        return { ok: false, refusal: { reason: 'malformed', index: 0 } };
+      }
+      return inner.applyWorld(b);
+    },
+    render(f) {
+      return lost ? { drawn: false } : inner.render(f);
+    },
+    capture(f) {
+      return lost ? Promise.reject(new Error('capture failed: the device is lost')) : inner.capture(f);
+    },
+    stats: () => inner.stats(),
+    isLost() {
+      const l = inner.isLost(); // throws when not initialised, as the contract says
+      return lost || l;
+    },
+    forceLoss() {
+      inner.isLost();
+      lost = true;
+    },
+    destroy() {
+      inner.destroy();
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ the late-arrival script */
+
+/** One step of the late-arrival script: where the camera goes (a cell), how the chunk source answers, and what the executor does. */
+export interface LateStep {
+  name: string;
+  camera: { x: number; z: number };
+  rules: ChunkRule[];
+  executor?: 'refuse-next-resource-batch' | 'refuse-next-world-batch';
+  /** Set the camera here after exactly one tick of the step. */
+  thenReturnTo?: { x: number; z: number };
+  note?: string;
+}
+
+const chebyshev = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
+const manhattan = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
+
+/**
+ * The late-arrival sequence of D16(c) as a function of the world, so the same script runs on the synthetic world in
+ * Node and on a cooked world in a browser. Six steps, from `start`:
+ * 1. `settle-at-start`: the start cell, no rule.
+ * 2. `late-detail`: one cell toward the grid's centre (diagonal when both axes differ); the textures newly wanted at
+ *    level 0 are held 3 steps.
+ * 3. `shard-border`: the nearest cell in another shard whose crossing refines a shard (Chebyshev, then Manhattan, then
+ *    z, x); that refined shard (the nearest of them) has its cells' coarse terrain heightfields answered in reverse
+ *    order, and the one of the cell nearest the camera held 10 steps. Skipped, with a note and no camera change, when
+ *    the grid has one shard or no crossing refines one.
+ * 4. `there-and-back`: two cells forward (the direction of the last move, reversed when that leaves the grid) with every
+ *    newly wanted resource held 4 steps, then back to the previous cell after one tick.
+ * 5. `refused-batch`: one cell forward; the executor refuses the next resource batch.
+ * 6. `teleport`: the grid corner farthest from the current cell (Chebyshev, then Manhattan), no rule.
+ * `blockAligned` (default true) only changes which texture levels count as level 0 for step 2.
+ */
+export function lateArrivalSteps(input: { world: World; catalog: Catalog; shards: CatalogShard[]; policy: LevelPolicy; start: { x: number; z: number }; blockAligned?: boolean }): LateStep[] {
+  const g = input.world.grid;
+  const n = shardCounts(g);
+  const src = { get: (sx: number, sz: number) => input.shards.find((s) => s.x === sx && s.z === sz) };
+  const clamp = (c: { x: number; z: number }) => ({ x: Math.min(g.cellsX - 1, Math.max(0, Math.floor(c.x))), z: Math.min(g.cellsZ - 1, Math.max(0, Math.floor(c.z))) });
+  const inGrid = (c: { x: number; z: number }): boolean => c.x >= 0 && c.z >= 0 && c.x < g.cellsX && c.z < g.cellsZ;
+  const shardOf = (c: { x: number; z: number }) => ({ x: Math.floor(c.x / g.shardCells), z: Math.floor(c.z / g.shardCells) });
+  const wantedAt = (c: { x: number; z: number }) => wantedResources(input.world, input.catalog, src, c, input.policy, input.blockAligned ?? true).resources;
+  /** `by` from `c`, or the other way when that leaves the grid. */
+  const toward = (c: { x: number; z: number }, d: { x: number; z: number }, k: number) => {
+    const ahead = { x: c.x + d.x * k, z: c.z + d.z * k };
+    return clamp(inGrid(ahead) ? ahead : { x: c.x - d.x * k, z: c.z - d.z * k });
+  };
+  const steps: LateStep[] = [];
+
+  let cur = clamp(input.start);
+  steps.push({ name: 'settle-at-start', camera: cur, rules: [] });
+
+  let dir = { x: Math.sign((g.cellsX - 1) / 2 - cur.x), z: Math.sign((g.cellsZ - 1) / 2 - cur.z) };
+  if (dir.x === 0 && dir.z === 0) dir = { x: 1, z: 0 };
+  const near = toward(cur, dir, 1);
+  const before = wantedAt(cur);
+  const late = new Set([...wantedAt(near)].filter(([sha, w]) => w.descriptor.kind === 'texture' && w.baseLevel === 0 && before.get(sha)?.baseLevel !== 0).map(([sha]) => sha));
+  steps.push({ name: 'late-detail', camera: near, rules: [{ match: (sha) => late.has(sha), holdSteps: 3 }] });
+  cur = near;
+
+  const refinedBy = (c: { x: number; z: number }) => {
+    const [a, b] = [shardOf(cur), shardOf(c)];
+    const out: { x: number; z: number }[] = [];
+    for (let sz = 0; sz < n.z; sz++) {
+      for (let sx = 0; sx < n.x; sx++) {
+        const s = { x: sx, z: sz };
+        if (chebyshev(s, b) <= input.policy.cellRadiusShards && chebyshev(s, a) > input.policy.cellRadiusShards) out.push(s);
+      }
+    }
+    return out.sort((p, q) => chebyshev(p, b) - chebyshev(q, b) || p.z - q.z || p.x - q.x);
+  };
+  let border: { cell: { x: number; z: number }; shard: { x: number; z: number } } | undefined;
+  if (n.x * n.z > 1) {
+    for (let r = 1; r < Math.max(g.cellsX, g.cellsZ) && !border; r++) {
+      const ring: { x: number; z: number }[] = [];
+      for (let z = cur.z - r; z <= cur.z + r; z++) {
+        for (let x = cur.x - r; x <= cur.x + r; x++) {
+          const c = { x, z };
+          if (!inGrid(c) || chebyshev(c, cur) !== r) continue;
+          const s = shardOf(c);
+          if ((s.x !== shardOf(cur).x || s.z !== shardOf(cur).z) && refinedBy(c).length > 0) ring.push(c);
+        }
+      }
+      ring.sort((p, q) => manhattan(p, cur) - manhattan(q, cur) || p.z - q.z || p.x - q.x);
+      if (ring.length > 0) border = { cell: ring[0], shard: refinedBy(ring[0])[0] };
+    }
+  }
+  const shard = border && src.get(border.shard.x, border.shard.z);
+  if (!border || !shard) {
+    steps.push({ name: 'shard-border', camera: cur, rules: [], note: n.x * n.z === 1 ? 'skipped: the grid has one shard' : 'skipped: no shard border crossing refines a shard' });
+  } else {
+    const cells = shard.cells.filter((c) => c.coarse.terrain !== undefined)
+      .sort((p, q) => chebyshev(p, border.cell) - chebyshev(q, border.cell) || manhattan(p, border.cell) - manhattan(q, border.cell) || p.z - q.z || p.x - q.x);
+    const shas = new Set(cells.map((c) => shard.resources[c.coarse.terrain!.heightfield].sha256));
+    const held = cells.length > 0 ? shard.resources[cells[0].coarse.terrain!.heightfield].sha256 : '';
+    steps.push({
+      name: 'shard-border', camera: border.cell,
+      rules: [{ match: (sha) => sha === held, holdSteps: 10 }, { match: (sha) => shas.has(sha), releaseOrder: 'reverse' }],
+      note: `refines shard (${shard.x}, ${shard.z}); the coarse terrain of cell (${cells[0]?.x}, ${cells[0]?.z}) is held 10 steps`,
+    });
+    dir = { x: Math.sign(border.cell.x - cur.x), z: Math.sign(border.cell.z - cur.z) };
+    cur = border.cell;
+  }
+
+  const ahead = toward(cur, dir, 2);
+  const now = wantedAt(cur);
+  const fresh = new Set([...wantedAt(ahead).keys()].filter((sha) => !now.has(sha)));
+  steps.push({ name: 'there-and-back', camera: ahead, rules: [{ match: (sha) => fresh.has(sha), holdSteps: 4 }], thenReturnTo: cur });
+
+  const next = toward(cur, dir, 1);
+  steps.push({ name: 'refused-batch', camera: next, rules: [], executor: 'refuse-next-resource-batch' });
+  cur = next;
+
+  const corners = [{ x: 0, z: 0 }, { x: g.cellsX - 1, z: 0 }, { x: 0, z: g.cellsZ - 1 }, { x: g.cellsX - 1, z: g.cellsZ - 1 }];
+  corners.sort((p, q) => chebyshev(q, cur) - chebyshev(p, cur) || manhattan(q, cur) - manhattan(p, cur) || p.z - q.z || p.x - q.x);
+  steps.push({ name: 'teleport', camera: corners[0], rules: [] });
+  return steps;
+}
+
+/** The camera above the centre of a cell at eye height (1.7 m above the grid's highest ground), looking ahead and down. */
+export function cellPose(world: World, cell: { x: number; z: number }): CameraPose {
+  const g = world.grid;
+  return { x: g.originX + (cell.x + 0.5) * g.cellSize, y: g.heightMax + 1.7, z: g.originZ + (cell.z + 0.5) * g.cellSize, yaw: 0, pitch: -0.35, fovY: 1, near: 0.1, far: 4000 };
+}
+
+export interface LateArrivalHooks {
+  world: World;
+  runtime: WorldRuntime;
+  scripted: ScriptedChunks;
+  /** Needed by a step that makes the executor refuse a batch. */
+  executor?: FailingExecutor;
+  /** After every tick, the closing `settle()` included. Check the invariants here. */
+  onTick(step: string, report: TickReport): void | Promise<void>;
+  /** After the step's closing `settle()`. */
+  onSettled?(step: string, report: TickReport): void | Promise<void>;
+  /** Ticks one step may take before it must have settled; default 4000. */
+  maxTicks?: number;
+}
+
+/**
+ * Runs late-arrival steps: for each, install its chunk rules, arm the executor, set the camera to the centre of its
+ * cell, tick one at a time (calling `onTick` after every tick) until a tick reports settled, applying `thenReturnTo`
+ * after the first tick, then `settle()`. Shared by the Node tests and the browser harness.
+ */
+export async function runLateArrival(steps: readonly LateStep[], hooks: LateArrivalHooks): Promise<void> {
+  const limit = hooks.maxTicks ?? 4000;
+  for (const s of steps) {
+    hooks.scripted.setRules(s.rules);
+    if (s.executor) {
+      if (!hooks.executor) throw new Error(`runLateArrival: step ${s.name} needs a failing executor`);
+      hooks.executor.refuseNext(s.executor === 'refuse-next-resource-batch' ? 'resource' : 'world');
+    }
+    hooks.runtime.setCamera(cellPose(hooks.world, s.camera));
+    let last: TickReport | undefined;
+    for (let i = 0; i < limit; i++) {
+      last = await hooks.runtime.tick();
+      await hooks.onTick(s.name, last);
+      if (i === 0 && s.thenReturnTo) {
+        hooks.runtime.setCamera(cellPose(hooks.world, s.thenReturnTo));
+        continue;
+      }
+      if (last.settled) break;
+    }
+    if (!last?.settled) throw new Error(`runLateArrival: step ${s.name} did not settle in ${limit} ticks (${last?.pending ?? '?'} pending; ${last?.problems.join('; ') ?? ''})`);
+    const final = await hooks.runtime.settle();
+    await hooks.onTick(s.name, final);
+    await hooks.onSettled?.(s.name, final);
+  }
 }

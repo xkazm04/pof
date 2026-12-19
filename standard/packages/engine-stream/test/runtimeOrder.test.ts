@@ -16,7 +16,7 @@ describe('steps are serialised', () => {
     const settling = runtime.settle(400).then(() => 'settled', (e: unknown) => String(e));
     for (let i = 0; i < 5; i++) await runtime.tick();
     await runtime.releaseAll();
-    expect(runtime.stats().failures.batches).toBe(0);
+    expect(runtime.stats().failures.batch).toBe(0);
     expect(ledger.live()).toEqual([]);
     const held = executor.held();
     expect([held.meshes.size, held.textures.size, held.materials.size, executor.view().count]).toEqual([0, 0, 0, 0]);
@@ -36,21 +36,22 @@ describe('steps are serialised', () => {
     expect(reports.map((r) => r.tick)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(b.runtime.trace()).toEqual(a.runtime.trace());
     expect(b.executor.accepted).toEqual(a.executor.accepted);
-    expect(b.runtime.stats().failures.batches).toBe(0);
+    expect(b.runtime.stats().failures.batch).toBe(0);
   });
 
-  it('a step that rejects does not stop later steps', async () => {
+  // Changed by Task 9b (ruling 2): a resource batch that throws is a refusal, counted and paced, so the step no longer
+  // rejects. What the test guards is unchanged: one failing step does not stop the steps queued behind it.
+  it('a step whose resource batch throws does not stop later steps', async () => {
     const sw = await synthetic();
     const { runtime, executor } = await rig(sw);
-    // An executor that throws (instead of refusing) once: the step that called it rejects.
     const apply = executor.applyResources.bind(executor);
     let throws = 1;
     executor.applyResources = (b) => (throws-- > 0 ? Promise.reject(new Error('the device went away')) : apply(b));
     runtime.setCamera(poseAt(sw, 1, 1));
-    // Fired together: the one that meets the throw rejects, the ones queued behind it still run.
+    // Fired together: the one that meets the throw counts it, the ones queued behind it still run.
     const results = await Promise.allSettled(Array.from({ length: 40 }, () => runtime.tick()));
-    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
-    expect(results.at(-1)!.status).toBe('fulfilled');
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(0);
+    expect(runtime.stats().failures.batch).toBe(1);
     expect((await runtime.settle()).settled).toBe(true);
     expect(runtime.stats().reconcile.equal).toBe(true);
   });
@@ -195,6 +196,8 @@ describe('handle reserve and destroy-only groups', () => {
     await expect(rig(sw, { capacity: 40 })).resolves.toBeDefined(); // the default shrinks to a quarter
   });
 
+  // Changed by Task 9b (ruling 3): destroyed handles are freed at commit, so an aborted plan leaks none. The creates
+  // therefore get fresh slots instead of the destroyed ones; the room the destroys make in the same batch is unchanged.
   it('a group that only destroys frees its handles for a nearer group in the same batch', async () => {
     const sw = await synthetic();
     const binder = createBinder({ world: sw.world, catalog: sw.catalog, policy: POLICY, capacity: 4, terrainReserve: 0 });
@@ -211,10 +214,30 @@ describe('handle reserve and destroy-only groups', () => {
     const second = binder.plan(binder.desired(levels([[2, 2]]), false, { x: 2, z: 2 }), 2, () => 1);
     expect(second.waiting).toBe(0);
     expect([second.batch?.create.handles.length, second.batch?.destroy.handles.length]).toEqual([4, 4]);
-    const reused = new Set(Array.from(second.batch!.create.handles, (h) => h & 0xfffff));
-    expect(Array.from(second.batch!.destroy.handles, (h) => h & 0xfffff).every((slot) => reused.has(slot))).toBe(true);
     expect(Array.from(second.batch!.create.handles).some((h) => second.batch!.destroy.handles.includes(h))).toBe(false);
+    expect(binder.handlesLive()).toBe(8); // until the commit, the destroyed handles are still live
     second.commit();
+    expect(binder.handlesLive()).toBe(4);
     expect(binder.live().every((l) => l.record.kind === 'placement' && l.record.cellX === 2 && l.record.cellZ === 2)).toBe(true);
+  });
+
+  it('an aborted plan gives back exactly the handles it took', async () => {
+    const sw = await synthetic();
+    const binder = createBinder({ world: sw.world, catalog: sw.catalog, policy: POLICY, capacity: 4, terrainReserve: 0 });
+    for (const s of sw.shards) binder.bindShard(s);
+    const n = sw.world.grid.cellsX;
+    const levels = (cell: number): Levels => ({
+      shards: Array.from({ length: 16 }, () => 'root' as const), detail: Array.from({ length: n * n }, () => false),
+      placements: Array.from({ length: n * n }, (_, c) => (c === cell ? 'coarse' : 'none')),
+    });
+    const first = binder.plan(binder.desired(levels(6 * n + 6), false, { x: 2, z: 2 }), 1, () => 1);
+    first.commit();
+    const before = binder.live().map((l) => l.handle);
+    const second = binder.plan(binder.desired(levels(2 * n + 2), false, { x: 2, z: 2 }), 2, () => 1);
+    expect([second.batch?.create.handles.length, second.batch?.destroy.handles.length]).toEqual([4, 4]);
+    second.abort();
+    expect(binder.handlesLive()).toBe(binder.live().length);
+    expect(binder.live().map((l) => l.handle)).toEqual(before);
+    expect(() => second.commit()).toThrow();
   });
 });
