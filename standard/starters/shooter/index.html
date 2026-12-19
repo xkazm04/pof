@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Shooter</title>
+  <link rel="stylesheet" href="./game.css">
+</head>
+<body>
+  <main id="stage" hidden>
+    <canvas id="world" aria-label="Shooter arena"></canvas>
+    <div id="hurt"></div>
+    <div id="labels"></div>
+    <div id="hud">
+      <section id="player">
+        <div id="portrait"><img id="face" alt=""></div>
+        <div id="vitals"><b id="name"></b><div id="hearts"></div></div>
+      </section>
+      <section id="round">
+        <div id="wing"><span id="wave"></span></div>
+        <div id="progress"><div id="fill"></div></div>
+        <div id="status"></div>
+      </section>
+      <div id="tools">
+        <div id="scorebox"><img src="./art/badge.webp" alt="Score"><span id="score"></span></div>
+        <button id="audio" aria-label="Mute sound" title="Sound (M)">
+          <svg viewBox="0 0 32 32"><path d="M3 11H9L17 4V28L9 21H3Z"/>
+            <g stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none">
+              <path id="sound" d="M21 11Q26 16 21 21M25 6Q34 16 25 26"/>
+              <path id="mute" d="M22 12L29 20M29 12L22 20"/>
+            </g>
+          </svg>
+        </button>
+        <button id="pause" aria-label="Pause" title="Pause (P)">
+          <svg viewBox="0 0 32 32"><path d="M6 5H13V27H6ZM19 5H26V27H19Z"/></svg>
+        </button>
+      </div>
+      <div id="combo"></div>
+      <section id="help">
+        <span class="desktop"><kbd>WASD</kbd> Move</span>
+        <span class="desktop"><svg viewBox="0 0 26 34"><rect x="2" y="2" width="22" height="30" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><path d="M13 1V15H1V11Q1 1 13 1Z"/></svg> Hold to aim</span>
+        <span class="mobile">Drag to move</span>
+        <span id="automatic">Auto-fire</span>
+      </section>
+      <button id="dash">
+        <div><kbd class="desktop">Space</kbd><b id="dashlabel"></b></div>
+        <div id="energy"><div id="charge"></div></div>
+        <div id="medal"><img src="./art/bolt.webp" alt=""></div>
+      </button>
+      <div id="stick" hidden><div></div></div>
+      <section id="intro">
+        <h1 id="logo"></h1>
+        <div id="goal"></div>
+      </section>
+      <div id="prompt"></div>
+      <div id="callout" hidden></div>
+    </div>
+    <section id="overlay" hidden>
+      <div id="result"><img id="pose" alt=""></div>
+      <div id="overline"></div>
+      <h2 id="headline"></h2>
+      <div id="detail"></div>
+      <div id="options">
+        <button id="first"><kbd>1</kbd><img alt=""><b></b><small></small></button>
+        <button id="second"><kbd>2</kbd><img alt=""><b></b><small></small></button>
+      </div>
+      <div id="summary"></div>
+      <button id="again"></button>
+    </section>
+  </main>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+{
+  "format": "pof.starter-theme/1",
+  "palette": {
+    "background": "#071325",
+    "ink": "#10172b",
+    "paper": "#fff3d4",
+    "accent": "#ffd276",
+    "fire": "#44fff4",
+    "danger": "#ff4556",
+    "heal": "#94ff9a",
+    "heroTint": "#ffffff",
+    "arenaTint": "#ffffff"
+  },
+  "names": {
+    "game": "Foxfire Shrine",
+    "hero": "Kohaku",
+    "guardian": "The Ash Shogun",
+    "goal": "Clear {rooms} rooms and defeat the guardian",
+    "win": "The shrine is free",
+    "ending": "{hero} freed the sun spirit from {guardian}.",
+    "loss": "Your flame went out",
+    "upgrade": "Choose a blessing",
+    "dash": "Dash",
+    "attack": "Foxfire"
+  },
+  "hero": {
+    "sprite": "fox",
+    "size": 102,
+    "speed": 295,
+    "hearts": 6,
+    "damage": 12,
+    "fireInterval": 0.43,
+    "boltSpeed": 670,
+    "dashLength": 195,
+    "dashCooldown": 1.45,
+    "dashDamage": 28,
+    "invulnerableSeconds": 1.2
+  },
+  "tuning": {
+    "enemyHealth": 1,
+    "enemySpeed": 1,
+    "warningTime": 1,
+    "projectileSpeed": 260,
+    "restorePerRoom": 1,
+    "heartEvery": 5,
+    "enrageAt": 0.54,
+    "fireWall": true,
+    "shake": 1,
+    "sound": true
+  },
+  "twist": {
+    "reflect": true,
+    "reflectRadius": 90,
+    "reflectDamage": 32,
+    "slowSeconds": 0.24,
+    "hint": "Dash through fireballs to send them back"
+  },
+  "enemies": {
+    "imp":     { "name": "Club imp", "hp": 46, "speed": 105, "warning": 0.78, "size": 82 },
+    "lantern": { "name": "Lantern", "hp": 54, "speed": 78, "warning": 0.9, "size": 78 },
+    "brute":   { "name": "Blue oni", "hp": 104, "speed": 87, "warning": 1, "size": 113 },
+    "shogun":  { "name": "Guardian", "hp": 936, "speed": 93, "warning": 0.92, "size": 206 }
+  },
+  "rooms": [
+    { "name": "Maple Gate", "art": "maple", "waves": [
+      ["imp", "imp", "imp", "imp"],
+      ["imp", "imp", "imp"],
+      ["imp", "imp", "imp"]
+    ] },
+    { "name": "Firefly Garden", "art": "bamboo", "waves": [
+      ["lantern", "lantern"],
+      ["imp", "lantern", "imp", "imp"],
+      ["lantern", "imp", "imp", "lantern"]
+    ] },
+    { "name": "Winter Bell", "art": "snow", "waves": [
+      ["brute", "brute"],
+      ["imp", "lantern", "imp", "brute"],
+      ["brute", "lantern", "brute", "imp"]
+    ] }
+  ],
+  "finale": { "name": "Eclipse Throne", "art": "eclipse" },
+  "blessings": {
+    "twin":  { "name": "Twin Flames", "text": "Fire a second flame every {every} shots.", "every": 2 },
+    "bolt":  { "name": "Thunderbolt", "text": "Every {every} hits, deal {multiplier}× damage.", "every": 3, "multiplier": 3 },
+    "fan":   { "name": "Gale Fan", "text": "Fire {percent}% faster.", "percent": 40 },
+    "blade": { "name": "Jade Edge", "text": "Dash strikes deal {multiplier}× damage.", "multiplier": 3 },
+    "wind":  { "name": "Wind Step", "text": "Reduce dash cooldown by {percent}%.", "percent": 50 },
+    "frost": { "name": "Snow Star", "text": "End each dash with an icy blast that slows foes.", "damage": 18, "radius": 162, "seconds": 1.2 },
+    "peach": { "name": "Life Peach", "text": "Gain {hearts} extra hearts and heal to full.", "hearts": 2 },
+    "moon":  { "name": "Moon Ward", "text": "Block one hit every {seconds} seconds.", "seconds": 8 },
+    "cub":   { "name": "Little Sun", "text": "A spirit cub follows you and fires golden bolts.", "interval": 0.88 }
+  },
+  "variant": "default",
+  "variants": [
+    { "id": "default", "label": "Autumn", "palette": {} },
+    { "id": "dream", "label": "Dream", "palette": { "accent": "#f8baff", "fire": "#ff86ff", "heroTint": "#ffcaff", "arenaTint": "#dda9ff" } },
+    { "id": "moon", "label": "Moonlight", "palette": { "accent": "#abe5ff", "fire": "#ffc755", "heroTint": "#96eaff", "arenaTint": "#8fcbff" } }
+  ]
+}

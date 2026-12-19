@@ -1,0 +1,84 @@
+{
+  "format": "pof.starter-theme/1",
+  "names": {
+    "game": "Heatbreak",
+    "hero": "Kestrel",
+    "rival": "Ironjaw",
+    "special": "Heat lance"
+  },
+  "palette": {
+    "background": "#0a0b20",
+    "accent": "#36f5ec",
+    "rival": "#ff4557",
+    "heat": "#ffbd3e",
+    "repair": "#68ffc0",
+    "armor": "#f6f7ff",
+    "skyTint": "#ffffff",
+    "deckTint": "#ffffff"
+  },
+  "tuning": {
+    "seconds": 99,
+    "hull": 120,
+    "rivalHull": 2400,
+    "speed": 326,
+    "jumpHeight": 207,
+    "magazine": 12,
+    "shotDamage": 10,
+    "shotInterval": 0.26,
+    "heatPerShot": 10,
+    "cooling": 16,
+    "reloadSeconds": 1.2,
+    "overheatSeconds": 2.8,
+    "damageTaken": 1,
+    "attackRate": 1,
+    "missileRadius": 88,
+    "phaseAt": 0.5,
+    "coreMultiplier": 1.4,
+    "coreSeconds": 1.2,
+    "dodgeBonusSeconds": 0.5,
+    "repair": 16,
+    "supplyEvery": 19
+  },
+  "goal": {
+    "mode": "destroy",
+    "objective": "Destroy {rival}",
+    "victory": "Victory",
+    "defeat": "Defeat"
+  },
+  "twist": {
+    "hotAt": 70,
+    "lanceDamage": 33,
+    "damagePerRound": 3,
+    "lanceRecovery": 1.72,
+    "lanceHeal": 0,
+    "doubleJump": false
+  },
+  "attacks": {
+    "first": ["burst", "missile", "burst", "missile", "beam", "burst", "missile"],
+    "second": ["beam", "crossfire", "burst", "missile", "crossfire"],
+    "burst": { "warning": 1.35, "damage": 8, "cycle": 4.3 },
+    "missile": { "warning": 1.85, "damage": 9, "cycle": 4.65 },
+    "beam": { "warning": 1.6, "damage": 12, "cycle": 4.6 },
+    "crossfire": { "warning": 1.7, "damage": 10, "cycle": 4.8 }
+  },
+  "variant": "standard",
+  "variants": [
+    { "id": "standard", "label": "Standard" },
+    {
+      "id": "bulwark",
+      "label": "Bulwark",
+      "names": { "hero": "Bulwark", "special": "Siphon" },
+      "palette": { "accent": "#9bff85", "armor": "#e0e9cb" },
+      "tuning": { "speed": 247, "hull": 155, "shotDamage": 13, "shotInterval": 0.33, "heatPerShot": 12, "magazine": 10 },
+      "twist": { "lanceDamage": 32, "lanceHeal": 3 }
+    },
+    {
+      "id": "wisp",
+      "label": "Wisp",
+      "names": { "hero": "Wisp" },
+      "palette": { "accent": "#d391ff", "armor": "#f8deff", "skyTint": "#b2b9ff", "deckTint": "#bfbcff" },
+      "tuning": { "speed": 410, "hull": 80, "magazine": 16, "shotDamage": 7, "shotInterval": 0.18, "heatPerShot": 8 },
+      "twist": { "doubleJump": true, "lanceDamage": 29, "lanceRecovery": 1.67 }
+    }
+  ]
+}

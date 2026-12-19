@@ -1,0 +1,8 @@
+{
+  "format": "pof.engine-game/1",
+  "id": "roguelite",
+  "title": "Foxfire Shrine",
+  "version": "1.0.0",
+  "data": ["theme.json"],
+  "saves": { "stores": ["host"] }
+}

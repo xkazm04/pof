@@ -1,0 +1,226 @@
+* { box-sizing: border-box }
+:root { --background: #0b1026; --accent: #ffd578; --text: #fff6df; --fine: #b7c8e3; --title: Georgia, 'Times New Roman', serif }
+html, body { height: 100%; margin: 0; background: var(--background); color: var(--text); overflow: hidden; overscroll-behavior: none }
+body { font: 17px 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; touch-action: none }
+button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; padding: 0 }
+button:focus-visible { outline: 2px solid white; outline-offset: -5px }
+img { pointer-events: none; -webkit-user-drag: none }
+[hidden] { display: none !important }
+#boot { position: absolute; inset: 0; display: grid; place-items: center; background: var(--background); color: var(--accent); font-size: 4rem }
+#game { position: absolute; overflow: hidden; transform-origin: 0 0; isolation: isolate; --deck: 194px; outline: none }
+#arena { position: absolute; inset: 0 0 calc(var(--deck) - 32px); overflow: hidden; background: var(--background); z-index: -1; mask-image: linear-gradient(black calc(100% - 44px),transparent) }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+#arena::after { content: ''; pointer-events: none; position: absolute; inset: 0; background: linear-gradient(180deg, #04082291, transparent 26%, transparent 76%, #03061a87) }
+#effects, #banner { z-index: 1 }
+#banner { position: absolute; left: 50%; top: 73%; transform: translate(-50%, -50%); background: url('./art/frame.webp') center / 100% 100% no-repeat; width: 480px; padding: 27px 45px; text-align: center; font: bold 34px var(--title); color: var(--accent); filter: drop-shadow(0 6px 12px #02061b88) }
+#chorus { position: absolute; inset: 27% -7% 29%; display: flex; transform: skew(-18deg) rotate(-2deg); z-index: 1; background: #070a20eb; box-shadow: 0 0 70px 38px #050827a1 }
+#chorus > div { flex: 1; position: relative; overflow: hidden; border: 3px solid var(--ink); box-shadow: 0 0 22px var(--ink) }
+#chorus img { position: absolute; width: 126%; height: 100%; left: -10%; object-fit: cover; object-position: 50% 43%; transform: skew(18deg) translateX(var(--drift)) }
+#chorus div:first-child img { left: 3%; width: 121% }
+#chorus > div::after { content: ''; position: absolute; inset: 0; background: linear-gradient(170deg, var(--ink), transparent 25%, transparent 62%, var(--ink)); mix-blend-mode: screen }
+#hud { position: absolute; inset: 0 0 auto; height: 114px; text-shadow: 0 2px 3px #010219, 0 0 9px #0e113c }
+#enemy { position: absolute; left: 0; top: 12px; width: 494px; height: 73px; padding: 8px 40px 10px 24px; display: flex; gap: 13px; align-items: center; background: linear-gradient(90deg, #060923ec, #0b1029cc 80%, transparent) }
+#enemy img { width: 67px; filter: drop-shadow(0 3px 4px #0008) }
+#enemy-info { position: relative; flex: 1; min-width: 0 }
+.line { display: flex; align-items: baseline; justify-content: space-between; gap: 5px }
+#boss { font: bold 25px var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+#boss-hp { white-space: nowrap; font-size: 18px; font-weight: 700 }
+.bar { position: relative; height: 12px; background: #070a1d; box-shadow: 0 0 0 1px #050613, 0 0 0 2px #b29d7e, 0 2px 4px #0008; transform: skew(-15deg); margin: 8px 2px 2px }
+.bar i, .bar b { position: absolute; inset: 0; background: white; transform-origin: left center; transition: transform 620ms ease-out }
+.bar b { background: linear-gradient(#ffffff55, transparent 40%, #0003), var(--hp); transition-duration: 140ms }
+.bar u { position: absolute; top: 0; height: 100%; background: repeating-linear-gradient(-50deg,#110d2a4d 0 4px,#110d2a10 4px 8px); transition: width 180ms ease-out, left 180ms ease-out }
+.bar u.lethal { background: repeating-linear-gradient(-50deg,#ff7c6599 0 4px,#260f36aa 4px 8px) }
+#enemy b, .low .bar b { background-color: var(--danger) }
+#plan { position: absolute; top: 61px; left: -13px; display: flex; align-items: center; white-space: nowrap; gap: 10px; height: 33px; background: linear-gradient(95deg,#090b1feb 78%,transparent); padding: 2px 42px 2px 12px; font-weight: 600; font-size: 17px; border-left: 3px solid var(--danger) }
+em, small, .tag, #eyebrow { font: bold 14px 'Segoe UI', sans-serif; letter-spacing: 1.6px; color: var(--accent); text-transform: uppercase }
+#plan em { color: #ffafb2; font-size: 13px }
+#plan.risk { background: linear-gradient(95deg, #6e0a26f5 70%, transparent) }
+#plan.risk em { color: #fff; text-shadow: 0 0 5px var(--danger) }
+#round { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 108px; height: 90px; text-align: center; padding-top: 9px; background: linear-gradient(180deg, #111633, #070a21ee); clip-path: polygon(0 0, 100% 0, 97% 74%, 50% 100%, 3% 74%); filter: drop-shadow(0 3px 2px #0006) }
+#round::before, #round::after { content: ''; position: absolute; width: 60%; height: 118%; border: 2px solid var(--accent); opacity: .8; pointer-events: none; bottom: 3px; transform-origin: 100% 100%; transform: skew(2deg,25deg); right: 50%; border-right: 0 }
+#round::after { transform-origin: 0 100%; transform: skew(-2deg,-25deg); left: 50%; border-left: 0 }
+#round span { display: block; font: bold 34px var(--title); margin-top: 2px }
+#round small { letter-spacing: 2.4px; font-size: 13px }
+#link { position: absolute; top: 12px; right: 0; height: 73px; text-align: right; padding: 8px 94px 8px 70px; background: linear-gradient(270deg, #060923e6, #0b1029bb 72%, transparent) }
+#link-title { display: flex; justify-content: flex-end; align-items: center; gap: 19px; margin-bottom: 4px; font: 25px var(--title) }
+#link-hint { font-weight: 500; font-size: 16px }
+#seals, .gems { display: flex; gap: 14px; align-items: center; margin: 0 5px }
+#seals b, .gems i { display: block; position: relative; width: 18px; height: 18px; transform: rotate(45deg); background: #10152b; border: 2px solid #e6ca88; box-shadow: inset 0 0 0 2px #030724, 0 0 3px #030724 }
+#seals b::before { content: ''; position: absolute; inset: 2px; background: var(--ink); opacity: .45 }
+#seals .last { box-shadow: inset 0 0 0 2px #030724, 0 0 13px var(--ink) }
+#seals .lit, .gems .lit { background: linear-gradient(125deg,#fff,var(--ink) 45%,color-mix(in srgb,var(--ink),#111734 50%)); box-shadow: 0 0 9px var(--ink); border-color: #fff2c4 }
+#pause { position: absolute; top: 23px; right: 25px; width: 48px; height: 48px; border: 1px solid #ffe6a9c7; border-radius: 50%; background: #10152ec2; display: flex; gap: 5px; align-items: center; justify-content: center }
+#pause i { width: 5px; height: 18px; background: var(--text) }
+#pause:hover { background: var(--panel); box-shadow: 0 0 12px #ffcf793b }
+#deck { position: absolute; left: 0; right: 0; bottom: 0; height: var(--deck); background: linear-gradient(to top, var(--background) 20%, color-mix(in srgb, var(--background) 96%,transparent) 67%, transparent) }
+#party { position: absolute; top: 19px; left: 482px; right: 23px; height: 134px; display: flex; gap: 9px }
+.card { --edge: #94a4cb; position: relative; flex: 1; min-width: 0; background: linear-gradient(115deg, var(--edge), #2d3557 50%, #7586a4); transform: skew(-9deg); box-shadow: 0 6px 13px #03051e9e; transition: transform 180ms ease-out }
+.inner { position: absolute; inset: 2px; overflow: hidden; background: linear-gradient(135deg, var(--panel), var(--background)) }
+.portrait { position: absolute; inset: 0 auto 0 -12px; width: 145px; transform: skew(9deg); mask-image: linear-gradient(90deg, black 64%, transparent) }
+.portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 31% 42% }
+.card-info { position: absolute; width: 127px; right: 12px; top: 14px; text-shadow: 0 2px 3px #06051c }
+.card-info strong { display: block; font: bold 26px/1.1 var(--title); white-space: nowrap; margin-bottom: 7px; transform: skew(9deg); overflow: hidden; text-overflow: ellipsis }
+.card-info .line { font-weight: 700; font-size: 18px; transform: skew(9deg); white-space: nowrap }
+.hp small, .mp small { color: var(--hp); letter-spacing: 1px }
+.low .hp small, .low .hp { color: var(--danger) }
+.card-info .bar { height: 9px; margin: 4px 1px 10px; transform: none; box-shadow: 0 0 0 1px #03061b, 0 0 0 2px #93a6c38c }
+.mp.line { justify-content: flex-start; align-items: center; gap: 13px }
+.mp small { color: var(--mp) }
+.gems { --ink: var(--mp); gap: 11px }
+.gems i { width: 13px; height: 13px; border: 1px solid #6983a9 }
+.gems .lit { border-color: #cff7ff; box-shadow: 0 0 5px color-mix(in srgb,var(--mp),transparent 55%) }
+.card.current { transform: translateY(-10px) skew(-9deg); background: linear-gradient(130deg,var(--accent),#fff1c1,var(--accent)); box-shadow: 0 0 18px color-mix(in srgb,var(--accent),transparent 62%), 0 8px 13px #03051e }
+.current .inner { inset: 3px; background: linear-gradient(120deg,var(--panel),color-mix(in srgb, var(--accent) 15%, var(--panel))) }
+.current strong { color: var(--accent) }
+.tag { position: absolute; top: -25px; left: 0; height: 26px; background: var(--accent); color: var(--background); font-size: 13px; line-height: 26px; padding: 0 15px; letter-spacing: 1.3px; white-space: nowrap }
+.down .inner { opacity: .7; filter: grayscale(1) }
+.revived, .revived .tag { background: var(--hp); box-shadow: 0 0 19px var(--hp) }
+#commands, #playback { position: absolute; left: 30px; top: 3px; height: 151px; width: 416px; transform: skew(-9deg); display: flex; flex-direction: column; gap: 4px }
+.command { flex: 1; min-height: 0; position: relative; background: linear-gradient(110deg, #0d142ef7, var(--panel)); border: 1px solid #7283a7; text-align: left; box-shadow: 0 3px 6px #03051e88 }
+.command > span { display: flex; align-items: center; transform: skew(9deg); gap: 10px; padding: 0 14px }
+.command img { width: 39px; height: 39px; object-fit: contain; filter: drop-shadow(1px 2px 2px #0b0a23aa) }
+.command strong { font: bold 23px var(--title); white-space: nowrap; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.effect { font-size: 16px; font-weight: 600; color: #e0e7f8 }
+.cost { font-size: 16px; font-weight: 700; color: var(--mp); text-align: right; min-width: 57px }
+kbd { font: 600 14px 'Segoe UI', sans-serif; display: inline-block; line-height: 21px; padding: 0 5px; min-width: 23px; text-align: center; border-radius: 4px; border: 1px solid currentColor; box-shadow: 0 1px 0 currentColor; vertical-align: 1px }
+.command.selected { color: #281933; background: linear-gradient(110deg,#fff2c5,var(--accent)); border-color: #fff3d4; box-shadow: inset 0 0 0 2px #8e511753, 0 0 15px #f6b45049 }
+.selected .effect { color: #382342 }
+.selected .cost { color: #174b81 }
+.command[aria-disabled=true] { opacity: .58 }
+.finisher { border-color: var(--accent); box-shadow: 0 0 12px #ffd9835e, inset 0 0 9px #ffd9834f }
+.finisher:not(.selected) strong { color: var(--accent) }
+#playback { justify-content: center; align-items: center; background: linear-gradient(105deg, var(--background),var(--panel)); border: 1px solid var(--accent); text-align: center; box-shadow: 0 3px 12px #0007 }
+#playback > * { transform: skew(9deg) }
+#cast-name { font: bold 30px var(--title); white-space: nowrap }
+#cue { font-weight: 600; margin-top: 4px }
+#cue[data-grade=perfect] { color: var(--accent); text-shadow: 0 0 10px var(--accent) }
+#cue[data-grade=clean] { color: var(--hp) }
+#timing { width: 335px; margin: 10px 0 6px }
+#track { height: 14px; position: relative; background: #04061b; border: 1px solid #aaa2a6 }
+#track i, #track b { position: absolute; inset: 0 auto 0 0; background: var(--accent) }
+#track b { background: #fffde3 }
+#track span { position: absolute; width: 7px; top: -8px; bottom: -8px; background: white; border: 2px solid #13122c; box-shadow: 0 0 6px #fff; transform: translateX(-50%) }
+#message { position: absolute; top: -52px; left: 24px; padding: 9px 16px; background: var(--background); border-left: 3px solid var(--accent); font-weight: 600 }
+footer { position: absolute; inset: auto 0 0; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 27px; color: var(--fine); font-size: 16px }
+footer kbd { font-size: 13px; margin-right: 4px; line-height: 18px }
+footer kbd:nth-of-type(3) { margin-left: 13px }
+#controls span { margin-left: 8px }
+#controls #focus-keys { margin: 0 16px 0 0 }
+#game:focus-within #focus-keys { display: none }
+#goal { font-weight: 600; color: var(--text) }
+#goal::before { content: '✦'; margin-right: 10px; color: var(--accent) }
+#overlay { position: absolute; z-index: 5; inset: 0; display: grid; place-items: center; background: #05071bb0 }
+#dialog { width: 572px; text-align: center; padding: 32px 38px; background: radial-gradient(ellipse at top, var(--panel), var(--background)); border: 2px solid var(--accent); box-shadow: inset 0 0 0 5px var(--background), inset 0 0 0 6px #f9db9170, 0 10px 50px #010219bb }
+#eyebrow { letter-spacing: 4px }
+h1 { margin: 10px auto; font: bold 50px var(--title); color: var(--accent) }
+p { font-size: 21px; margin: 10px auto }
+#details { margin: 18px auto 26px; font-size: 18px; line-height: 1.5; color: var(--fine) }
+#reason, #details, #advice { text-wrap: balance }
+#advice { margin: 0 auto 20px; color: var(--accent); font-size: 19px }
+#options { display: flex; flex-direction: column; align-items: center; gap: 9px }
+#options button { width: 72%; padding: 9px; background: var(--panel); border: 1px solid #8791ae; font: bold 21px var(--title) }
+#options .selected { color: #171333; background: var(--accent); border-color: #fff3bc }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+@media (pointer: coarse) {
+  #controls { font-size: 0 }
+  #controls kbd { display: none }
+  #controls::after { content: 'Tap a move'; font-size: 18px }
+}
+
+/* Stack the party above the full-width command strip on upright screens. */
+#game.portrait-mode { --deck: 48% }
+.portrait-mode #hud { height: 100%; pointer-events: none }
+.portrait-mode #pause { pointer-events: auto; width: 61px; height: 61px; background: #10152edb; top: 21px; right: 18px }
+.portrait-mode #pause i { width: 6px; height: 22px }
+.portrait-mode #enemy { width: 555px; height: 90px; top: 5px; padding-left: 14px; padding-right: 56px }
+.portrait-mode #boss { font-size: 26px }
+.portrait-mode #boss-hp { font-size: 22px }
+.portrait-mode #enemy img { width: 74px }
+.portrait-mode #round { left: 565px; height: 99px }
+.portrait-mode #round small { font-size: 17px }
+.portrait-mode #round span { font-size: 39px }
+.portrait-mode #plan { top: 73px; font-size: 22px; height: 43px }
+.portrait-mode #plan em { font-size: 18px }
+.portrait-mode #link { top: calc(100% - var(--deck)); right: auto; width: 100%; height: 65px; padding: 0 25px; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(180deg,transparent,var(--background) 32%); border-bottom: 1px solid #ffd48070 }
+.portrait-mode #link-title { margin: 0; font-size: 28px }
+.portrait-mode #link-hint { font-size: 21px }
+.portrait-mode #banner { width: 440px; top: 68% }
+.portrait-mode #chorus { inset: 36% -6% 38%; transform: skew(-12deg) rotate(-2deg) }
+.portrait-mode #chorus img { transform: skew(12deg) translateX(var(--drift)) }
+.portrait-mode #party { top: 15%; left: 21px; right: 21px; height: 36%; gap: 12px }
+.portrait-mode .card { transform: none }
+.portrait-mode .card.current { transform: translateY(-4px) }
+.portrait-mode .tag { top: -25px; left: 0; width: 100%; text-align: center; font-size: 17px; line-height: 27px }
+.portrait-mode .portrait { width: 100%; left: 0; bottom: 86px; mask-image: linear-gradient(black 74%,transparent); transform: none }
+.portrait-mode .portrait img { object-position: 50% 35% }
+.portrait-mode .card-info { top: auto; bottom: 10px; left: 12px; right: 12px; width: auto }
+.portrait-mode .card-info strong { font-size: 30px; text-shadow: 0 1px 3px #010219,0 1px 7px #010219,0 1px 12px #010219; transform: none; margin-bottom: 3px }
+.portrait-mode .card-info .line { transform: none; font-size: 23px }
+.portrait-mode .card-info small { font-size: 18px }
+.portrait-mode .gems { gap: 17px }
+.portrait-mode .gems i { width: 17px; height: 17px }
+.portrait-mode #commands, .portrait-mode #playback { top: 54%; height: 37%; left: 30px; width: 660px; transform: skew(-4deg); gap: 8px }
+.portrait-mode .command > span, .portrait-mode #playback > * { transform: skew(4deg); gap: 16px; padding: 0 19px }
+.portrait-mode .command kbd { font-size: 23px; line-height: 30px; min-width: 33px }
+.portrait-mode .command strong { font-size: 33px }
+.portrait-mode .command img { width: 58px; height: 58px }
+.portrait-mode .effect, .portrait-mode .cost { font-size: 24px }
+.portrait-mode .cost { min-width: 92px }
+.portrait-mode #cue { font-size: 25px }
+.portrait-mode #cast-by { font-size: 20px }
+.portrait-mode #cast-name { font-size: 39px }
+.portrait-mode #timing { width: 88% }
+.portrait-mode #track { height: 20px }
+.portrait-mode footer { height: 9%; font-size: 21px; justify-content: center; gap: 25px }
+.portrait-mode #controls { font-size: 0 }
+.portrait-mode kbd { display: none }
+.portrait-mode #controls::after { content: 'Tap a move'; font-size: 21px }
+.portrait-mode #message { top: -59px; width: 665px; text-align: center; font-size: 24px }
+.portrait-mode #tip { font-size: 19px }
+.portrait-mode #dialog { width: 640px; padding: 48px }
+.portrait-mode #details { font-size: 25px }
+.portrait-mode #reason { font-size: 26px }
+.portrait-mode #options button { padding: 15px; font-size: 28px; width: 92% }
+.compact #link { height: 44px }
+.compact #party { height: 33%; top: 16% }
+.compact .portrait { width: 52%; bottom: 0; mask-image: linear-gradient(90deg,black 74%,transparent) }
+.compact .portrait img { object-position: 30% center }
+.compact .card-info { left: 43%; right: 9px; bottom: 12% }
+.compact .card-info .line { font-size: 17px; gap: 2px }
+.compact .card-info strong { font-size: 25px }
+.compact .card-info small { font-size: 14px }
+.compact .mp.line { gap: 4px }
+.compact .gems { gap: 7px }
+.compact .gems i { width: 12px; height: 12px }
+.compact #commands, .compact #playback { height: 40%; top: 51% }
+.compact .command img { width: 45px; height: 45px }
+.compact .command strong { font-size: 28px }
+.compact #cast-name { font-size: 34px }
+
+/* Keep the party and the returning sun in view at the end of the fight. */
+#game.ended :is(#hud,#deck) { visibility: hidden }
+#game.ended #overlay {
+  align-items: end;
+  background: linear-gradient(transparent 46%,color-mix(in srgb,var(--background) 78%,transparent) 67%,var(--background) 80%);
+}
+#game.ended #dialog { width: 100%; padding: 18px 30px 24px; background: none; box-shadow: none; border: 0; text-shadow: 0 2px 6px #03061d }
+#game.ended #heading { font-size: 57px; letter-spacing: 3px; margin: 0 auto }
+#game.ended #heading::before, #game.ended #heading::after {
+  content: '✦'; font-size: .5em; vertical-align: 9px; margin: 0 26px;
+}
+#game.ended #reason { margin: 4px auto; font-family: var(--title); font-size: 24px }
+#game.ended #details { margin: 9px auto 16px; white-space: pre-wrap }
+#game.ended #options button { width: 280px; border: 0; padding: 13px; background: linear-gradient(105deg, var(--accent), #fff0c1, var(--accent)); clip-path: polygon(0 50%,6% 0,94% 0,100% 50%,94% 100%,6% 100%) }
+#game.ended #options button:hover { filter: brightness(1.13) }
+#game:is([data-result=defeat],[data-result=timeout]) #heading { color: #ff998d }
+#game:is([data-result=defeat],[data-result=timeout]) #arena { filter: saturate(.48) brightness(.77) }
+#game.portrait-mode.ended #overlay { align-items: center; padding-top: 0; grid-template-rows: 49% 51%; background: linear-gradient(transparent 35%, var(--background) 55%) }
+#game.portrait-mode.ended #dialog { grid-row: 2 }
+#game.portrait-mode.ended #heading { font-size: 80px; margin: 22px 0 }
+#game.portrait-mode.ended #reason { font-size: 30px }
+#game.portrait-mode.ended #details { margin: 28px auto }
+#game.portrait-mode.ended #advice { margin: 0 auto 32px; font-size: 25px }
+#game.portrait-mode.ended #options button { width: 380px; padding: 20px }
+#game.compact.ended #heading { font-size: 64px; margin: 12px auto }
+#game.compact.ended #details { margin: 12px auto }

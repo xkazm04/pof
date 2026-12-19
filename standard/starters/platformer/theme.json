@@ -1,0 +1,55 @@
+{
+  "format": "pof.starter-theme/1",
+  "names": {
+    "game": "Lantern Leap",
+    "hero": "Yuzu",
+    "goal": "Moon Gate",
+    "pickup": "flame",
+    "pickups": "flames"
+  },
+  "palette": {
+    "background": "#ffffff",
+    "ink": "#14223b",
+    "accent": "#ffd578",
+    "fur": "#ffffff",
+    "scarf": "#f83323",
+    "trail": "#53f5f2",
+    "flame": "#ffae0a",
+    "heart": "#ed2542"
+  },
+  "tuning": {
+    "hearts": 4,
+    "seconds": 115,
+    "runSpeed": 320,
+    "jumpSpeed": 780,
+    "tapStrength": 0.62,
+    "gravity": 2050,
+    "dashLength": 210,
+    "graceFrames": 7,
+    "requiredFlames": 0
+  },
+  "twist": {
+    "healEvery": 12,
+    "flamesRefillDash": false,
+    "windSpeed": 950,
+    "nightfall": 0.52
+  },
+  "variant": "valley",
+  "variants": [
+    { "id": "valley", "label": "Maple Valley" },
+    {
+      "id": "breeze",
+      "label": "Gentle breeze",
+      "palette": { "scarf": "#009caa", "accent": "#94fff4" },
+      "tuning": { "hearts": 6, "seconds": 150, "graceFrames": 12, "tapStrength": 0.74 },
+      "twist": { "healEvery": 6, "flamesRefillDash": true }
+    },
+    {
+      "id": "night",
+      "label": "Midnight run",
+      "palette": { "fur": "#ffca84", "scarf": "#ba57ff", "accent": "#ffb5fd", "trail": "#f68dff", "flame": "#83dcff" },
+      "tuning": { "hearts": 2, "seconds": 85 },
+      "twist": { "nightfall": 0, "healEvery": 0 }
+    }
+  ]
+}

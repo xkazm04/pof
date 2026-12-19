@@ -1,0 +1,14 @@
+{
+  "format": "pof.engine-game/1",
+  "id": "tactics",
+  "title": "Acorn Guard",
+  "version": "1.0.0",
+  "data": [
+    "theme.json"
+  ],
+  "saves": {
+    "stores": [
+      "host"
+    ]
+  }
+}

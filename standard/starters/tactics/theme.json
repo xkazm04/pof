@@ -1,0 +1,75 @@
+{
+  "format": "pof.starter-theme/1",
+  "palette": {
+    "background": "#182d21",
+    "accent": "#ffd369",
+    "allies": "#2468ef",
+    "enemies": "#ed3935",
+    "move": "#56c7ff",
+    "meadow": "#c2cf79",
+    "shade": "#78a551",
+    "sky": "#ffffff"
+  },
+  "names": {
+    "game": "Acorn Guard",
+    "hero": "Pip",
+    "archer": "Briar",
+    "heavy": "Flint",
+    "mage": "Clover",
+    "banner": "enemy flag",
+    "pickup": "Golden acorn",
+    "allies": "Acorn Guard",
+    "enemies": "Redcloaks",
+    "field": "Oakbridge"
+  },
+  "tuning": {
+    "turns": 7,
+    "enemies": 4,
+    "enemyPower": 0,
+    "guardRadius": 2
+  },
+  "goal": "capture",
+  "twist": {
+    "extraMove": true,
+    "healing": 2
+  },
+  "squad": [
+    { "name": "hero",   "role": "Knight", "art": "mouse",  "hp": 6, "move": 2, "power": 2, "reach": 1 },
+    { "name": "archer", "role": "Archer", "art": "fox",    "hp": 4, "move": 2, "power": 2, "reach": 3 },
+    { "name": "heavy",  "role": "Guard",  "art": "badger", "hp": 7, "move": 2, "power": 3, "reach": 1 },
+    { "name": "mage",   "role": "Mage",   "art": "hare",   "hp": 3, "move": 3, "power": 2, "reach": 2 }
+  ],
+  "raiders": [
+    { "name": "Rook",  "role": "Bandit", "art": "bandit", "hp": 4, "move": 2, "power": 2, "reach": 1 },
+    { "name": "Soot",  "role": "Archer", "art": "crow",   "hp": 3, "move": 1, "power": 2, "reach": 3 },
+    { "name": "Ash",   "role": "Warlock","art": "wolf",   "hp": 4, "move": 1, "power": 2, "reach": 2 },
+    { "name": "Tusk",  "role": "Captain","art": "boar",   "hp": 6, "move": 1, "power": 3, "reach": 1, "guard": true }
+  ],
+  "map": [
+    "...T...b.",
+    "2....aR..",
+    ".1.*B...F",
+    "..R.T..d.",
+    ".3...*c..",
+    "4..B...R."
+  ],
+  "variant": "day",
+  "variants": [
+    {
+      "id": "dusk",
+      "label": "Night watch",
+      "goal": "rout",
+      "palette": { "sky": "#6864c4", "meadow": "#4c7fc9", "shade": "#225499", "move": "#62f2d4", "accent": "#ffe294" },
+      "tuning": { "turns": 6, "enemyPower": 1 },
+      "twist": { "extraMove": false, "healing": 4 },
+      "map": [
+        "..R.b....",
+        ".2..*.T.d",
+        "...T...F.",
+        ".1...a.R.",
+        "4..R..c..",
+        ".3..*B..."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Bellwatch</title>
+    <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./touch.css">
+  </head>
+  <body>
+    <main id="stage" aria-label="Courtyard">
+      <canvas id="view" width="1280" height="720" aria-hidden="true"></canvas>
+      <div id="vignette"></div>
+      <div id="hud"></div>
+      <section id="events" aria-live="polite"></section>
+      <section id="overlay"></section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

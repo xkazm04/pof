@@ -1,0 +1,203 @@
+/* The courtyard keeps its coordinates. Portrait screens put the controls below it. */
+.touch-targets, .reason, .mobile-title { display: none }
+.vertical {
+  --bar: clamp(74px, 11vh, 105px);
+  --h: calc(720px * var(--mapScale));
+  --end: calc(var(--bar) + var(--h));
+  --unit: clamp(15px, min(4.15vw, 2.45vh), 22px);
+}
+#stage.vertical {
+  inset: 0; width: 100%; height: 100%; font-size: var(--unit);
+  background: radial-gradient(ellipse at 42% 60%, #29325a66, transparent 70%), var(--background);
+}
+.vertical #view, .vertical #vignette { top: var(--bar); height: var(--h); width: 100% }
+.vertical #vignette { background: linear-gradient(transparent 85%, #08091488); box-shadow: inset 0 1px var(--line) }
+.vertical .spots {
+  position: absolute; width: 1280px; height: 720px; left: 0; top: var(--bar);
+  transform-origin: 0 0; transform: scale(var(--mapScale));
+}
+.vertical .spot { min-width: 133px; min-height: 135px }
+.vertical .spot .tag { font-size: 31px; border-width: 2px; padding: 8px 15px }
+.vertical .spot .marker { scale: 1.65; margin-bottom: 15px }
+.vertical .profile, .vertical .rival {
+  height: var(--bar); left: 0; top: 0; padding: 0 4px 0 12px; min-width: 0;
+  width: 57%; gap: clamp(9px, 3vw, 21px); filter: none
+}
+.vertical .card .portrait { width: min(14vw, var(--bar) * .68); height: auto; aspect-ratio: 1 }
+.vertical .card::before { content: none }
+.vertical .head { gap: 5px }
+.vertical .head strong { font-size: 1.16em }
+.vertical .head small { font-size: .6em; letter-spacing: 1px }
+.vertical .life { height: 16px; margin: 5px 0 }
+.vertical .life b { font-size: .75em; line-height: 14px }
+.vertical .stats { gap: 5px; justify-content: start; column-gap: 8px }
+.vertical .stat { font-size: .74em; gap: 2px }
+.vertical .stat .icon { zoom: .78 }
+.vertical .tools { height: var(--bar); top: 0; right: 7px; align-items: center; gap: 3px }
+.vertical .tool { width: min(12.5vw, var(--bar)*.68); height: auto; aspect-ratio: 1 }
+.vertical .tool .icon { zoom: .8 }
+.vertical .tool::before { border-width: 10px }
+.vertical .location, .vertical .help, .vertical kbd, .vertical .menu footer { display: none }
+.vertical .mobile-title { height: var(--bar); display: grid; place-items: center }
+.vertical :is([data-page="map"],[data-page="combat"]) .mobile-title { display: none }
+.vertical .ribbon { font-size: .93em; gap: 9px; letter-spacing: 2px }
+.vertical .ribbon::after, .vertical .ribbon::before { width: 12vw }
+.vertical .bottom {
+  position: absolute; top: var(--end); padding: 0 5vw; flex-direction: column; justify-content: space-evenly;
+  background: none; box-shadow: none; border-top: 1px solid var(--line); gap: 1vh
+}
+.vertical .quest { align-self: stretch; justify-content: center; gap: 3vw }
+.vertical .quest strong { font-size: 1.44em }
+.vertical .quest span span { font-size: .95em }
+.vertical .quest .icon { zoom: .88 }
+.vertical .reason { display: block; text-align: center; max-width: 29em; font: 1.07em/1.4 var(--display); color: var(--soft) }
+.vertical .touch-targets { display: flex; flex-direction: column; align-self: stretch; gap: 2vh }
+.destinations { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: min(1.5vh, 14px) 2.4vw }
+.destination {
+  display: flex; align-items: center; justify-content: start; text-align: left; gap: 2.5vw;
+  border: 1px solid var(--line); border-radius: 2px; padding: 0 2.8vw;
+  background: linear-gradient(120deg, #f8cf8130, #56495522 70%); min-height: clamp(53px,8.5vh,93px);
+}
+.destination span { color: var(--soft); font-size: .85em }
+.destination b { display: block; font: bold 1.22em/1.35 var(--display); color: var(--ink) }
+.touch-help { color: var(--soft); text-align: center; font-size: .85em }
+.vertical .dialog-back { display: none }
+.vertical :is(.dialogue,.ending,.menu) {
+  padding: clamp(22px, 4vh, 38px) 6.5vw; width: calc(100% - 12px); max-width: 700px;
+  max-height: 98%; overflow: auto; overscroll-behavior: contain; touch-action: pan-y
+}
+.vertical .dialogue, .vertical .ending {
+  display: block; top: calc((100% + var(--end))/2); bottom: auto; transform: translate(-50%, -50%)
+}
+.vertical .panel:is(.dialogue,.ending,.menu)::before { border-width: 23px }
+.vertical .dialogue .portrait { position: absolute; height: 3.8em; width: 3.8em; margin: 0 }
+.vertical .dialogue h2 {
+  min-height: 2.8em; display: flex; flex-direction: column; align-items: start; justify-content: center;
+  font-size: 1.38em; margin: 0 5vw 0 3.4em; gap: 4px;
+}
+.vertical h2 small { margin: 0; font-size: .53em }
+.vertical .speech p, .vertical .menu p, .vertical .ending p { font-size: 1.13em; margin: 1em 0; line-height: 1.34 }
+.vertical .choices { gap: 1.3vh }
+.vertical .choice { padding: .6em .7em; line-height: 1.25; min-height: 3.26em; font-size: .95em; gap: .55em }
+.vertical .choice b { font-size: .85em; white-space: normal; text-align: right }
+.vertical .close { top: 6px; right: 6px; width: 44px; height: 44px; font-size: 32px }
+.vertical .ending h1 { font-size: 1.78em }
+.vertical .primary { justify-content: center; min-height: 45px }
+.vertical .summary { font-size: .85em }
+.vertical .notice {
+  top: calc(var(--bar) + 10px); width: max-content; white-space: normal; max-width: 94%;
+  font-size: .95em; padding: 8px 14px
+}
+.vertical .menu { max-width: 540px; display: flex; flex-direction: column }
+.vertical .menu ul { overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; touch-action: pan-y }
+.vertical .menu li { padding: 1.5vh 0; gap: 10px; line-height: 1.16 }
+.vertical .menu li b { font-size: 1em }
+.vertical .menu li span { font-size: .88em }
+.vertical .menu h2 { font-size: 1.3em }
+.vertical .sheet { margin: 22px 2px; gap: 14px }
+.vertical .sheet .portrait { width: 3.3em; height: 3.3em }
+.vertical .sheet .stats { flex-wrap: wrap }
+.vertical .pause h2 { margin-bottom: 20px }
+
+/* Duel controls stay within thumb reach. */
+.vertical [data-page="combat"] .profile, .vertical .rival { width: 49%; gap: 2.4vw }
+.vertical [data-page="combat"] .portrait, .vertical .rival .portrait { width: min(11vw, var(--bar)*.68) }
+.vertical [data-page="combat"] .head small { display: none }
+.vertical .card.rival { left: auto; right: 0; padding: 0 12px 0 3px }
+.vertical .rival .head { margin-bottom: 5px }
+.vertical .duel-pause { left: auto; right: 5px; top: calc(var(--bar) + 4px); width: 40px; height: 40px }
+.vertical .round { top: calc(var(--bar) + 9px); font-size: .83em }
+.vertical .round h2 { font-size: 1.36em; margin-top: 1px }
+.vertical .intent, .vertical .blocks {
+  top: calc(var(--end) - 46px); bottom: auto; white-space: normal; z-index: 1;
+  font-size: .84em; gap: 5px; padding: 6px 10px
+}
+.vertical .intent { left: auto; right: 5px; transform: none }
+.vertical .blocks { left: 5px; transform: none }
+.vertical .intent .icon, .vertical .blocks .icon { zoom: .73 }
+.vertical .moves {
+  width: 100%; top: var(--end); bottom: 0; max-width: 700px; flex-wrap: wrap;
+  align-content: space-evenly; gap: 1.25vh 2.6vw; padding: 13px 4vw
+}
+.vertical .move { width: calc(50% - 1.5vw); font-size: .97em; height: clamp(70px,11vh,116px); padding: 10px; gap: 7px }
+.vertical .move b { font-size: 1.08em }
+.vertical .move span span { font-size: .83em }
+.vertical .move .icon { zoom: .77 }
+.vertical .move i:last-child { top: .36em; font-size: .71em; right: .6em }
+.vertical .move span span { display: block; margin-top: 0 }
+.vertical .points, .vertical .hint { position: static; width: 100%; text-align: center }
+.vertical .points b { font-size: 1.4em }
+.vertical .hint { width: 96%; font-size: .94em }
+.vertical .float { top: calc(var(--bar) + var(--h)*.38); font-size: 1.24em }
+.vertical .float.left { left: 21% }
+.vertical .float.right { left: 79% }
+.vertical .round .ribbon { white-space: nowrap }
+.vertical .intent { white-space: nowrap }
+@media (max-width: 366px) {
+  .vertical [data-page="combat"] .stats, .vertical .head small { display: none }
+  .vertical .intent, .vertical .blocks { font-size: .79em; padding: 6px }
+  .vertical .intent .icon { display: none }
+  .vertical .intent { max-width: 67%; white-space: normal; gap: 6px }
+  .vertical .intent b { white-space: nowrap }
+  .vertical .profile .stats { gap: 5px }
+  .vertical .tool .icon { zoom: .67 }
+  .vertical .destination { gap: 4px }
+  .vertical .destination .icon { zoom: .8 }
+  .vertical .move { padding: 7px; gap: 5px }
+  .vertical .move i:last-child { top: .15em; right: .35em }
+  .vertical .move .icon { zoom: .65 }
+}
+@media (max-aspect-ratio: 1/1) and (min-aspect-ratio: 53/100), (max-height: 700px) {
+  .vertical .bottom { gap: 4px }
+  .vertical .reason, .vertical .touch-help, .vertical .points span { display: none }
+  .vertical .touch-targets { gap: 1vh }
+  .vertical .destination { min-height: 50px }
+  .vertical .dialogue, .vertical .ending { top: auto; bottom: 4px; transform: translateX(-50%); padding-block: 18px }
+  .vertical .speech p { font-size: 1.05em; margin: .65em 0 }
+  .vertical .choice { padding-block: .48em; min-height: 2.9em }
+  .vertical .choices { gap: 5px }
+  .vertical .move { height: 61px }
+}
+@media (max-height: 570px) and (max-width: 480px) {
+  .vertical .menu { padding: 18px 5.5vw }
+  .vertical .menu h2 { margin-top: 9px }
+  .vertical .menu p { margin: 8px 0; font-size: 1em; line-height: 1.22 }
+  .vertical .menu li { padding-block: 5px; gap: 7px; line-height: 1.12 }
+  .vertical .menu li .icon { zoom: .73 }
+}
+@media (max-aspect-ratio: 1/1) and (min-aspect-ratio: 3/4) {
+  .vertical { --bar: 84px }
+  .vertical .bottom { top: auto; min-height: max(215px, 100% - var(--end)); background: var(--film) }
+  .vertical .moves { top: auto; min-height: max(240px, 100% - var(--end)); padding-block: 14px; gap: 7px }
+  .vertical .intent, .vertical .blocks { top: auto; bottom: max(248px, 100% - var(--end) + 8px) }
+}
+@media (max-height: 510px) and (min-aspect-ratio: 1/1) {
+  .dialogue { width: 1130px; bottom: 10px; padding: 24px 44px 26px 37px }
+  .speech p { font-size: 25px; margin: 6px 0 11px }
+  .choice { min-height: 68px; font-size: 24px }
+  .choice b, .hint, .move span span { font-size: 19px }
+  .close { font-size: 47px; width: 76px; height: 76px }
+  .primary { min-height: 68px; font-size: 24px }
+  .primary kbd { font-size: 20px; min-height: 33px }
+  .intent, .blocks, .stat, .points span { font-size: 20px }
+  .life { height: 24px }
+  .life b { font-size: 18px; line-height: 22px }
+  .quest strong { font-size: 29px }
+  .quest span span { font-size: 22px }
+  .move { height: 86px }
+  .move b { font-size: 24px }
+  .move i:last-child { font-size: 15px }
+  .move kbd, .tool kbd { display: none }
+  .tool, .duel-pause { height: 74px; width: 74px }
+  .pause-icon { height: 23px; width: 20px; border-width: 6px }
+  .menu { width: 770px }
+  .menu li span { font-size: 20px }
+  .menu li { padding-block: 8px }
+  .pause { width: 570px }
+}
+@media (pointer: coarse) {
+  .help .mouse, .help span:not(:first-child), .spot .tag kbd, .choice kbd { display: none }
+  .help span:first-child { font-size: 0 }
+  .help span:first-child::before { content: 'Tap to walk or interact'; font-size: 22px }
+  .help span:first-child { gap: 0 }
+}

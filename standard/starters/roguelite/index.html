@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Foxfire Shrine</title>
+  <link rel="stylesheet" href="./game.css">
+  <link rel="stylesheet" href="./panels.css">
+  <link rel="stylesheet" href="./portrait.css">
+</head>
+<body>
+  <main id="stage">
+    <canvas id="world" width="1280" height="720" tabindex="0" aria-label="Shrine courtyard"></canvas>
+    <div id="floats"></div>
+    <div id="hud">
+      <section id="vitals" class="ink">
+        <div class="portrait"><div><img id="avatar" alt=""></div></div>
+        <div>
+          <strong id="hero"></strong>
+          <div id="hearts"></div>
+        </div>
+      </section>
+      <section id="location" class="banner">
+        <span class="kicker" id="room"></span>
+        <strong id="name"></strong>
+        <div id="boss" hidden><div id="bossBar"></div></div>
+      </section>
+      <section id="tools">
+        <div id="score" class="ink">
+          <div class="mask"><img src="./art/imp.webp" alt=""></div>
+          <strong id="tally"></strong>
+        </div>
+        <button class="round" id="sound" title="Sound (M)" aria-label="Toggle sound">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path fill="currentColor" d="M3 11H9L16 5V27L9 21H3Z"/>
+            <g stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none">
+              <path class="on" d="M20 11Q25 16 20 21M24 7Q33 16 24 25"/>
+              <path class="off" d="M21 12L29 20M29 12L21 20"/>
+            </g>
+          </svg>
+        </button>
+        <button class="round" id="pause" title="Pause (Esc)" aria-label="Pause">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M8 6H14V26H8ZM19 6H25V26H19Z"/></svg>
+        </button>
+      </section>
+      <div id="you">You</div>
+      <div id="notice"></div>
+      <div id="inventory"></div>
+      <div id="controls" class="ink"></div>
+      <button id="dash" title="Dash (Space)" aria-label="Dash"><img src="./art/blade.webp" alt=""><span></span></button>
+      <div id="stick" hidden><div></div></div>
+    </div>
+    <section id="overlay" hidden>
+      <div id="reward" hidden>
+        <div class="kicker" id="cleared"></div>
+        <h1 id="choose"></h1>
+        <div id="cards"></div>
+        <div id="next"></div>
+      </div>
+      <div id="panel" hidden>
+        <div id="crest"></div>
+        <div class="kicker" id="status"></div>
+        <h1 id="headline"></h1>
+        <p id="reason"></p>
+        <div id="summary"></div>
+        <div id="loadout"></div>
+        <button class="banner" id="continue"></button>
+        <div id="hint"></div>
+      </div>
+    </section>
+    <div id="curtain"></div>
+  </main>
+  <div id="loading" role="status">Lighting the lanterns…</div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

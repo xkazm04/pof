@@ -9,13 +9,13 @@
     { "genre": "detective", "framework": "decision-story", "dir": "detective", "title": "Detective", "pitch": "The Velvet Line: question three suspects and find the sapphire before the border.", "status": "ready" },
     { "genre": "horror", "framework": "decision-story", "dir": "horror", "title": "Horror", "pitch": "Last Call: get out of the house before the lights go out for good.", "status": "ready" },
     { "genre": "survival", "framework": "decision-story", "dir": "survival", "title": "Survival", "pitch": "Frostline: keep your crew fed and warm for five days after the storm.", "status": "ready" },
-    { "genre": "crpg", "framework": "web-action", "dir": "crpg", "title": "cRPG", "pitch": "Explore one ruined outpost, talk your way past or fight your way through.", "status": "pending" },
-    { "genre": "jrpg", "framework": "web-action", "dir": "jrpg", "title": "jRPG", "pitch": "Win a turn-based battle with a party of three and their special moves.", "status": "pending" },
-    { "genre": "shooter", "framework": "web-action", "dir": "shooter", "title": "Shooter", "pitch": "Survive three waves in a small arena, then face the big one.", "status": "pending" },
-    { "genre": "tactics", "framework": "web-action", "dir": "tactics", "title": "Turn-based tactics", "pitch": "Move four units across a grid and take the enemy flag.", "status": "pending" },
-    { "genre": "mech", "framework": "web-action", "dir": "mech", "title": "Mech", "pitch": "Pilot a heavy mech, juggle heat and ammo, and win the duel.", "status": "pending" },
-    { "genre": "platformer", "framework": "web-action", "dir": "platformer", "title": "Platformer", "pitch": "Run, jump and dash through one level to the goal.", "status": "pending" },
-    { "genre": "racing", "framework": "web-action", "dir": "racing", "title": "Racing", "pitch": "Race three laps against two rivals on one twisting track.", "status": "pending" },
-    { "genre": "roguelite", "framework": "web-action", "dir": "roguelite", "title": "Roguelite", "pitch": "Clear three rooms, pick an upgrade after each, and beat the guardian.", "status": "pending" }
+    { "genre": "crpg", "framework": "web-action", "dir": "crpg", "title": "cRPG", "pitch": "Bellwatch: talk or fight your way past the last warden and ring the Dusk Bell.", "status": "ready" },
+    { "genre": "jrpg", "framework": "web-action", "dir": "jrpg", "title": "jRPG", "pitch": "Dawnchord: three heroes have nine rounds to beat Veyr, the Sun-Eater.", "status": "ready" },
+    { "genre": "shooter", "framework": "web-action", "dir": "shooter", "title": "Shooter", "pitch": "Jackshot: survive three waves in a scrapyard canyon, then crack King Clank's core.", "status": "ready" },
+    { "genre": "tactics", "framework": "web-action", "dir": "tactics", "title": "Turn-based tactics", "pitch": "Acorn Guard: move four woodland heroes and take the enemy flag in seven turns.", "status": "ready" },
+    { "genre": "mech", "framework": "web-action", "dir": "mech", "title": "Mech", "pitch": "Heatbreak: pilot Kestrel, juggle heat and ammo, and beat Ironjaw before the clock runs out.", "status": "ready" },
+    { "genre": "platformer", "framework": "web-action", "dir": "platformer", "title": "Platformer", "pitch": "Lantern Leap: run, jump and dash across Maple Valley to the Moon Gate.", "status": "ready" },
+    { "genre": "racing", "framework": "web-action", "dir": "racing", "title": "Racing", "pitch": "Coast Rush: race two rivals for three laps around Sapphire Bay.", "status": "ready" },
+    { "genre": "roguelite", "framework": "web-action", "dir": "roguelite", "title": "Roguelite", "pitch": "Foxfire Shrine: clear three haunted courtyards, take a blessing after each, and beat the Ash Shogun.", "status": "ready" }
   ]
 }

@@ -1,0 +1,96 @@
+{
+  "format": "pof.starter-theme/1",
+  "palette": {
+    "background": "#2b1222",
+    "ink": "#240f21",
+    "cream": "#fff2c7",
+    "gold": "#ffce43",
+    "accent": "#36f2dd",
+    "danger": "#eb1543",
+    "sand": "#ffffff",
+    "showdown": "#c297c1",
+    "scarf": "#ff4515",
+    "armor": "#f03d27"
+  },
+  "names": {
+    "game": "Jackshot",
+    "hero": "Jack",
+    "boss": "King Clank",
+    "claw": "Scrapper",
+    "sting": "Stinger",
+    "ram": "Ironhog",
+    "dash": "Dash",
+    "super": "Super dash",
+    "parry": "Parry",
+    "pickup": "Carrot",
+    "victory": "Canyon saved!",
+    "defeat": "Out of luck!"
+  },
+  "hero": { "costume": "hare", "weapon": "repeater" },
+  "goal": {
+    "objective": "Survive {waves} waves and beat {boss}",
+    "bossSeconds": 43,
+    "mode": "defeat"
+  },
+  "tuning": {
+    "hearts": 5,
+    "speed": 295,
+    "fireRate": 6,
+    "aimBonus": 1.22,
+    "shotSpeed": 960,
+    "dashDistance": 168,
+    "dashCooldown": 1.65,
+    "invincibleSeconds": 1.8,
+    "carrotEvery": 9,
+    "enemySpeed": 1,
+    "enemyShotSpeed": 236,
+    "bossArmor": 87,
+    "bossCore": 118,
+    "choiceSeconds": 5,
+    "shake": 1,
+    "volume": 0.45,
+    "seed": 462
+  },
+  "twist": {
+    "effect": "ricochet",
+    "hitsToCharge": 22,
+    "burstShots": 18,
+    "burstDamage": 3,
+    "parryPoints": 250,
+    "reflect": true
+  },
+  "enemies": {
+    "claw":  { "health": 3, "speed": 112, "points": 100 },
+    "sting": { "health": 4, "speed": 104, "points": 200 },
+    "ram":   { "health": 8, "speed": 94, "points": 300 }
+  },
+  "waves": [
+    { "seconds": 16, "packs": ["ccccc", "cccc", "ccc", "ccccc", "cccc", "cccc", "ccccc", "ccccc"] },
+    { "seconds": 18, "packs": ["ss", "ccc", "sccc", "cccs", "sscc", "cccc", "sccc", "ssccc", "ccs"] },
+    { "seconds": 19, "packs": ["rr", "cccc", "srcc", "csccc", "rrc", "ssccc", "crcc", "ssr", "ccrcc", "csccc"] }
+  ],
+  "upgrades": [
+    [
+      { "id": "twin", "label": "Double tap", "detail": "Every third shot fires twice", "icon": "bullet" },
+      { "id": "heart", "label": "Big heart", "detail": "Gain two extra hearts", "icon": "heart" }
+    ],
+    [
+      { "id": "rapid", "label": "Quick draw", "detail": "Fire 25% faster", "icon": "gun" },
+      { "id": "charge", "label": "Live wire", "detail": "Charge twice as fast", "icon": "bolt" }
+    ]
+  ],
+  "variant": "sunny",
+  "variants": [
+    { "id": "sunny", "label": "High noon" },
+    {
+      "id": "sheriff", "label": "Sheriff's patrol",
+      "hero": { "costume": "fox", "weapon": "scatter" },
+      "names": { "hero": "Pepper" },
+      "palette": { "accent": "#99ff76", "scarf": "#13bfa8" }
+    },
+    {
+      "id": "dusk", "label": "After sundown",
+      "palette": { "sand": "#ae9fde", "showdown": "#8f7abf", "gold": "#ffc666", "accent": "#9cfcff", "scarf": "#20dedc", "armor": "#ef247d" }
+    }
+  ]
+}

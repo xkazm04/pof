@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Acorn Guard</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas tabindex="0" aria-label="Battlefield. Use arrows to aim and Enter to act. H opens help."></canvas>
+  <div id="shade"></div>
+  <section id="setup" role="alert" hidden>
+    <h2>Check the battle settings</h2>
+    <p></p>
+    Edit theme.json and reload. SHAPE.md lists the map symbols and settings.
+  </section>
+  <div id="ui" hidden>
+    <header>
+      <div id="title"><img id="crest" alt=""><h1></h1></div>
+      <div id="mission"><img id="banner" alt=""><b></b></div>
+      <div id="tools">
+        <div id="round"><strong></strong><span></span></div>
+        <button data-command="restart" class="disc" title="Restart battle (R)" aria-label="Restart battle">
+          <svg viewBox="0 0 24 24"><path d="M3 9a9 9 0 1 1 1 8M3 3v6h6"/></svg>
+        </button>
+        <button data-command="help" class="disc" title="How to play (H)" aria-label="How to play">?</button>
+      </div>
+    </header>
+    <div id="forecast"></div>
+    <div id="effects"></div>
+    <div id="turn"></div>
+    <section id="controls">
+      <nav aria-label="Squad"></nav>
+      <div id="unit">
+        <div><strong></strong> <span></span></div>
+        <div id="stats">
+          <span title="Health"><svg viewBox="0 0 24 24" fill="#fd6963"><path d="M12 21 3 12C-4 4 7-1 12 6 17-1 28 4 21 12Z"/></svg><b></b></span>
+          <span title="Movement"><svg viewBox="0 0 24 24" fill="#90dbff"><path d="M5 5h11l-1 8c0 3 8 2 7 7H3v-6l2-3zM4 1h14v3H4zM3 21h19v2H3z"/></svg><b></b></span>
+          <span title="Damage"><svg viewBox="0 0 24 24" fill="#ffd183"><path d="m3 13 3-2 2 2L19 2l4-1-1 5-11 10 2 2-2 3-3-3-5 5-2-2 5-5z"/></svg><b></b></span>
+          <span title="Attack range"><svg viewBox="0 0 24 24" fill="none" stroke="#ffe0a2" stroke-width="2.5"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M1 12h5m12 0h5M12 1v5m0 12v5"/></svg><b></b></span>
+        </div>
+      </div>
+      <div id="hint" aria-live="polite"><strong></strong><small></small></div>
+      <div id="orders">
+        <button data-command="undo" class="disc" title="Undo last order (Z)" aria-label="Undo">
+          <svg viewBox="0 0 24 24"><path d="m9 4-6 6 6 6M3 10h10q8 0 8 7v3"/></svg>
+        </button>
+        <button data-command="end" class="gold" title="End turn (E)"><span>End Turn</span><kbd>E</kbd></button>
+      </div>
+    </section>
+    <div id="overlay" hidden>
+      <article tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="heading">
+        <img id="medal" alt="">
+        <div id="party" aria-hidden="true"></div>
+        <h2 id="heading"></h2>
+        <div id="message"></div>
+        <div id="actions"></div>
+      </article>
+    </div>
+  </div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

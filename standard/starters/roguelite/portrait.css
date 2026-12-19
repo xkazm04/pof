@@ -1,0 +1,75 @@
+/* Wide and tall canvases share the same scale within each layout. */
+.tall #vitals { top: 10px; left: 10px; gap: 5px }
+.tall #hero { font-size: 30px; max-width: 217px }
+.tall #tools { top: 24px; right: 16px; gap: 14px }
+.tall .round { width: 65px; height: 65px }
+.tall .round svg { width: 36px }
+.tall #location {
+  top: 103px;
+  height: 72px;
+  width: 374px;
+}
+.tall #location.final { top: 93px; height: 93px; width: 452px }
+.tall #location { transition: opacity .16s }
+.tall #location.overlap { opacity: .16 }
+.tall #score { min-width: 137px; gap: 5px; padding: 0 15px }
+.tall #score strong { font-size: 29px }
+.tall #you { top: 567px; font-size: 23px }
+.tall #controls {
+  font-size: 24px;
+  width: calc(100% - 194px);
+  height: 122px;
+  left: 34px;
+  bottom: 23px;
+  transform: none;
+  padding: 14px 12px;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+.tall #controls kbd { font-size: 20px }
+.tall .focus-tip { display: none }
+.tall #controls span span { display: none }
+.tall #controls kbd + span { text-transform: capitalize }
+.tall #controls img + span { font-size: 23px; white-space: normal; max-width: calc(100% - 42px); text-align: center; text-wrap: balance }
+.tall #controls.teaching img { display: none }
+.tall #controls.teaching span { max-width: 100% }
+.tall #controls::before { inset: -4px -19px }
+.tall #controls i:last-of-type { width: 100%; background: none; height: 1px }
+.tall #notice { font-size: 28px; bottom: 162px }
+.tall #dash { width: 125px; height: 125px; bottom: 23px; right: 21px }
+.tall #dash span { font-size: 33px }
+.tall #inventory { left: 20px; bottom: 174px; flex-direction: column-reverse }
+.tall .show-tip #inventory { bottom: 240px }
+.tall #hearts { max-width: 217px }
+.tall #hearts img { min-width: 0 }
+.tall .token { width: 53px; height: 53px }
+.tall #overlay { background: radial-gradient(ellipse 95% 70%, #071021b0, #040811ed) }
+.tall h1 { width: 94%; margin: 12px auto; font-size: 58px; text-wrap: balance }
+.tall #overlay .kicker { font-size: 25px }
+.tall #panel p { width: 85%; font-size: 29px; text-wrap: balance; margin: 20px auto }
+.tall #summary { font-size: 25px; gap: 20px }
+.tall #loadout { flex-direction: column }
+.tall #loadout .item { font-size: 25px }
+.tall #loadout img { width: 48px; height: 48px }
+.tall #continue { margin-top: 37px; width: 500px; height: 110px; font-size: 37px }
+.tall #cards { align-items: center; flex-direction: column; margin: 45px auto }
+.tall #cards button {
+  width: 94%;
+  height: 224px;
+  padding: 32px 74px 32px 182px;
+  text-align: left;
+  background-image: url('./art/banner.webp');
+  align-items: flex-start;
+  justify-content: center;
+}
+.tall #cards img { position: absolute; left: 58px; width: 111px }
+.tall #cards strong { font-size: 35px }
+.tall #cards span { font-size: 29px; line-height: 1.12 }
+.tall #cards kbd { position: absolute; right: 62px; top: 18px; bottom: auto }
+.touch #cards kbd { display: none }
+.tall #next, .tall #hint { font-size: 25px }
+.touch:not(.tall) .round { width: 64px; height: 64px }
+.touch:not(.tall) #dash { width: 126px; height: 126px }
+.touch:not(.tall) #controls { font-size: 22px }
+.touch #cards button:not(:focus-visible) { transform: none }
+.touch #cards.picked button.selected { transform: scale(1.05) }

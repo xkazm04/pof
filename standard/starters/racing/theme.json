@@ -1,0 +1,72 @@
+{
+  "format": "pof.starter-theme/1",
+  "palette": {
+    "background": "#128bff",
+    "ink": "#09193b",
+    "accent": "#ffdf36",
+    "turbo": "#27ffef",
+    "hero": "#ff182e",
+    "rival1": "#ffbd0a",
+    "rival2": "#ac40ff",
+    "road": "#515869",
+    "curb": "#ff4547",
+    "grass": "#83c93b",
+    "daylight": "#ffffff"
+  },
+  "names": {
+    "game": "Coast Rush",
+    "track": "Sapphire Bay",
+    "hero": "Ace",
+    "rival1": "Jett",
+    "rival2": "Luna",
+    "turbo": "Nitro"
+  },
+  "tuning": {
+    "laps": 3,
+    "winPlace": 1,
+    "finishGrace": 18,
+    "topSpeed": 216,
+    "acceleration": 64,
+    "rivalPace": 1.05,
+    "steering": 1,
+    "cornerPull": 1,
+    "offRoadSpeed": 0.62,
+    "boostSpeed": 1.33,
+    "boostSeconds": 2.2,
+    "padCharge": 0.5,
+    "draftCharge": 0.36,
+    "shake": 1
+  },
+  "twist": {
+    "rearView": true,
+    "drafting": true,
+    "lastLapDouble": true,
+    "mirror": false
+  },
+  "variant": "summer",
+  "variants": [
+    { "id": "summer", "label": "High noon" },
+    {
+      "id": "sorbet",
+      "label": "Sorbet sunset",
+      "palette": {
+        "accent": "#ffb336",
+        "turbo": "#fe88ff",
+        "grass": "#da9e5d",
+        "road": "#604a65",
+        "daylight": "#ffb09f"
+      }
+    },
+    {
+      "id": "dusk",
+      "label": "Blue hour",
+      "palette": {
+        "accent": "#73fdf3",
+        "turbo": "#ff77ca",
+        "grass": "#407768",
+        "road": "#33334e",
+        "daylight": "#8074ce"
+      }
+    }
+  ]
+}

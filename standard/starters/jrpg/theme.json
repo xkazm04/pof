@@ -1,0 +1,79 @@
+{
+  "format": "pof.starter-theme/1",
+  "palette": {
+    "background": "#0b1026",
+    "panel": "#182344",
+    "accent": "#ffd578",
+    "text": "#fff6df",
+    "hp": "#54e1ac",
+    "mp": "#6dcfff",
+    "danger": "#ff6269",
+    "blade": "#ff7044",
+    "star": "#c393ff",
+    "bloom": "#50ffe0"
+  },
+  "dyes": { "hero": "", "mage": "", "healer": "", "boss": "" },
+  "names": {
+    "game": "Dawnchord",
+    "hero": "Aria",
+    "mage": "Lyra",
+    "healer": "Fen",
+    "boss": "Veyr",
+    "epithet": "the Sun-Eater",
+    "attack": "Attack",
+    "guard": "Guard",
+    "blade": "Flare Edge",
+    "star": "Starfall",
+    "bloom": "Bloom",
+    "chorus": "Dawn Chorus",
+    "phase": "Blood Eclipse"
+  },
+  "goal": {
+    "objective": "Defeat {boss} in {rounds} rounds",
+    "victory": "Sunlight returns to the floating city.",
+    "defeat": "The party fell to {boss}.",
+    "timeout": "The eclipse swallowed the last light."
+  },
+  "tuning": {
+    "rounds": 9,
+    "bossHP": 960,
+    "bossPower": 1,
+    "phaseAt": 0.5,
+    "maxMP": 3,
+    "specialCost": 2,
+    "attackGain": 1,
+    "guardGain": 2,
+    "guardBlock": 0.75,
+    "chorusDamage": 100,
+    "hero":   { "hp": 120, "mp": 2, "attack": 28, "special": 72 },
+    "mage":   { "hp":  88, "mp": 1, "attack": 22, "special": 88 },
+    "healer": { "hp": 100, "mp": 1, "attack": 18, "special": 42 },
+    "timing": {
+      "windup": 66, "perfect": 4, "clean": 10, "assistScale": 1.65,
+      "goodBoost": 1.15, "perfectBoost": 1.35,
+      "goodBlock": 0.35, "perfectBlock": 0.65
+    }
+  },
+  "attacks": {
+    "sunset": [
+      { "name": "Rending Claw", "target": "hero", "power": 48 },
+      { "name": "Firestorm", "target": "all", "power": 32 },
+      { "name": "Fang Rush", "target": "mage", "power": 82 },
+      { "name": "Ash Rain", "target": "all", "power": 43 }
+    ],
+    "eclipse": [
+      { "name": "Solar Flare", "target": "all", "power": 64 },
+      { "name": "Night Fang", "target": "healer", "power": 96 },
+      { "name": "Cinderfall", "target": "all", "power": 46 }
+    ]
+  },
+  "twist": { "chorusStuns": true, "bloomRevives": true },
+  "variant": "standard",
+  "variants": [
+    { "id": "standard", "label": "Standard" },
+    { "id": "mercy", "label": "Gentle", "tuning": { "rounds": 11, "bossPower": 0.65 } },
+    { "id": "umbra", "label": "Eclipse", "tuning": { "rounds": 8, "bossPower": 1.15, "bossHP": 1040 },
+      "palette": { "accent": "#f0acff", "panel": "#302049" }, "dyes": { "boss": "#a648ff" },
+      "twist": { "chorusStuns": false } }
+  ]
+}

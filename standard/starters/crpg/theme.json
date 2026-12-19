@@ -1,0 +1,110 @@
+{
+  "format": "pof.starter-theme/1",
+  "palette": {
+    "background": "#0d1021",
+    "ink": "#fff5db",
+    "accent": "#ffd483",
+    "health": "#df4853",
+    "spirit": "#7ff0db",
+    "scarf": "#e32a39",
+    "sunlight": "#ffac54",
+    "world": "#ffffff"
+  },
+  "names": {
+    "game": "Bellwatch",
+    "outpost": "Bellwatch Keep",
+    "hero": "Lark",
+    "calling": "Courier",
+    "warden": "Sir Alden",
+    "elder": "Merrin",
+    "village": "Oakhollow",
+    "bell": "Dusk Bell",
+    "blade": "Ashwood sword",
+    "pin": "Wing of the Watch",
+    "potion": "Rowan tonic"
+  },
+  "goal": {
+    "title": "Ring the {bell}",
+    "start": "Talk or fight your way past the warden.",
+    "ready": "Return to {warden} and make your case.",
+    "seek": "Search the keep or speak with {elder}.",
+    "open": "Climb the steps and pull the rope.",
+    "reason": "The fog has swallowed the road to {village}. Guide the villagers home before dark.",
+    "plea": "The villagers are lost. Let me ring the bell.",
+    "argument": "You swore to protect those people.",
+    "atRope": "The rope is warm in your hands. One toll will guide the living through the fog.",
+    "ring": "Ring once for the village.",
+    "ending": "The road home",
+    "epilogue": "One by one, lamps appear on the road to {village}. The last is a child carrying a jar of fireflies."
+  },
+  "tuning": {
+    "walkSpeed": 230,
+    "maxHp": 12,
+    "voice": 2,
+    "steel": 3,
+    "voiceCheck": 5,
+    "elderBonus": 2,
+    "graveBonus": 1,
+    "pinBonus": 1,
+    "bladeBonus": 1,
+    "startTonics": 0,
+    "chestTonics": 1,
+    "heal": 6,
+    "wardenHp": 24,
+    "block": 4,
+    "counter": 2,
+    "heavyBonus": 1,
+    "intents": [
+      { "name": "Cut", "damage": 4 },
+      { "name": "Overhead cleave", "damage": 8 },
+      { "name": "Catch breath", "damage": 0 },
+      { "name": "Sweep", "damage": 6 },
+      { "name": "Last stand", "damage": 9 }
+    ]
+  },
+  "twist": {
+    "enabled": true,
+    "needsElder": true,
+    "hint": "Ask {elder} about the second toll.",
+    "secret": "One toll guides the living. Mother used to say a second would bring the dead home too.",
+    "choice": "Ring twice. Bring the Watch home.",
+    "ending": "The hundredth rider",
+    "epilogue": "A hundred pale riders cross the sky above the village lanterns. At the back of the line, {warden} lifts a hand in farewell."
+  },
+  "story": {
+    "elder": "They call him the warden. I called him Father. He still counts the riders at dusk, like he did when I was small.",
+    "elderClue": "Look under the sword by the wall. He needs to hear the name on that stone.",
+    "elderProof": "He turned when you said his name. For one little moment he looked right at me. I’m as old as his mother now.",
+    "elderVoice": "When I was small, my father carried me across that bridge on his shoulders. You reminded him why he took the oath.",
+    "elderDuel": "I used to polish that helm while Father told me stories. It’s been so long since I saw him put his sword down.",
+    "grave": "A sword marks the grave. Wax runs down the stone and pools in the cuts of a half-hidden name.",
+    "inscription": "Here lies {warden}, last to leave the pass. He held the bridge alone so ninety-nine could cross.",
+    "chest": "A rider’s field kit. Choose one keepsake and leave the other. The badge may help the warden remember.",
+    "guard": "Stand back. A hundred riders left this keep. I counted ninety-nine home. Until the last returns, no one touches the rope.",
+    "appeal": "I hear them in the fog, {hero}. Give me one good reason to break my oath.",
+    "proof": "You’re the last rider. This badge is yours.",
+    "recognition": "My own name? All these years I’ve stood here, waiting for myself. Go on, {hero}. I think I can let go now.",
+    "persuaded": "You’re right. The living still have a road to walk. I’ll count them instead.",
+    "parting": "You have my word, {hero}. The rope is yours.",
+    "defeated": "He bows his empty helm over the pommel. A hundred years of rust settle on the stones.",
+    "loss": "The warden lowers his blade. Far below, the last lantern goes dark."
+  },
+  "variant": "dusk",
+  "variants": [
+    { "id": "dusk", "label": "Autumn dusk", "weather": "leaves" },
+    {
+      "id": "frost",
+      "label": "Winter vigil",
+      "weather": "snow",
+      "palette": { "accent": "#b2efff", "scarf": "#1fc8bf", "world": "#abbffc", "sunlight": "#bbe3ff" },
+      "tuning": { "maxHp": 10, "wardenHp": 29, "startTonics": 1 }
+    },
+    {
+      "id": "story",
+      "label": "Storyteller",
+      "weather": "fireflies",
+      "palette": { "accent": "#ccffa6", "scarf": "#54bb52" },
+      "tuning": { "voice": 4, "maxHp": 18, "wardenHp": 18 }
+    }
+  ]
+}

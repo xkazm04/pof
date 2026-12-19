@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Coast Rush</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="view" aria-label="Race three laps against two rivals"></canvas>
+  <div id="hud" hidden>
+    <div id="tags"><span class="tag" id="rival1"></span><span class="tag" id="rival2"></span></div>
+    <div class="score">
+      <div class="tile rank">
+        <small>Position</small>
+        <div><b id="rank">3</b><i>/</i>3</div>
+      </div>
+      <div class="tile">
+        <small><span class="checks"></span> Lap</small>
+        <div><b id="lap">1</b><i>/</i><span id="laps">3</span></div>
+      </div>
+    </div>
+    <div class="tools">
+      <div id="timer"><span class="clock"></span><span id="time">00:00.00</span></div>
+      <button id="sound" data-action="cancel" title="Sound (M)" aria-label="Toggle sound">
+        <svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z" fill="currentColor"/><path id="waves" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path id="mute" d="M16 9L22 15M22 9L16 15"/></svg>
+      </button>
+      <button id="pause" data-action="pause" title="Pause (P)" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><path stroke-width="4.3" stroke-linecap="square" d="M8 6V18M16 6V18"/></svg>
+      </button>
+    </div>
+    <div id="goal"></div>
+    <div id="mirror"><canvas id="rear" width="520" height="132" aria-label="Rear-view mirror"></canvas></div>
+    <div id="best"></div>
+    <div id="map"><canvas id="route" width="460" height="270"></canvas><div id="track"></div></div>
+    <div id="instruments">
+      <div id="dial">
+        <canvas id="tach" width="388" height="306"></canvas>
+        <div id="speed">0</div>
+        <small>km/h</small>
+      </div>
+      <button id="boost" data-action="press">
+        <span class="bolt"></span>
+        <span class="meter"><span id="fuel"></span></span>
+        <span class="turbo"></span>
+      </button>
+    </div>
+    <div id="start">
+      <button class="race-button" data-action="confirm"><kbd class="up"></kbd>Start race<span class="fast"></span></button>
+    </div>
+    <div id="help">
+      <div><kbd class="left" data-action="menuLeft"></kbd><kbd class="right" data-action="menuRight"></kbd>Steer</div>
+      <div><kbd class="down" data-action="menuDown"></kbd>Brake</div>
+      <div><kbd data-action="press">Space</kbd><span class="turbo"></span></div>
+    </div>
+    <div id="touch">
+      <button class="left" data-action="menuLeft" aria-label="Left"></button>
+      <button class="right" data-action="menuRight" aria-label="Right"></button>
+      <button class="down" data-action="menuDown" aria-label="Brake"></button>
+      <button class="fire" data-action="press"><span class="bolt"></span><span class="turbo"></span></button>
+    </div>
+    <div id="call" role="status"><strong></strong><div></div></div>
+    <div id="modal" hidden>
+      <section>
+        <small id="where"></small>
+        <h1></h1>
+        <p id="reason"></p>
+        <div id="splits"></div>
+        <button id="again" class="race-button" data-action="confirm"></button>
+      </section>
+    </div>
+  </div>
+  <!-- The player maps game URLs when requested, after Vite's HTML warm-up. -->
+  <script type="module" src="./main.ts" vite-ignore></script>
+</body>
+</html>

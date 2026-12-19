@@ -1,0 +1,14 @@
+{
+  "format": "pof.engine-game/1",
+  "id": "mech",
+  "title": "Heatbreak",
+  "version": "1.0.0",
+  "data": [
+    "theme.json"
+  ],
+  "saves": {
+    "stores": [
+      "host"
+    ]
+  }
+}

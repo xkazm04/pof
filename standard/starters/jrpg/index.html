@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dawnchord</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game" tabindex="0" aria-label="Turn-based battle">
+    <section id="arena" aria-label="Battlefield">
+      <canvas id="world"></canvas>
+      <canvas id="effects"></canvas>
+      <div id="chorus" aria-hidden="true" hidden></div>
+      <div id="banner" hidden></div>
+    </section>
+    <div id="hud">
+      <section id="enemy">
+        <img src="./art/icon-fang.webp" alt="">
+        <div id="enemy-info">
+          <div class="line"><strong id="boss"></strong><span id="boss-hp"></span></div>
+          <div class="bar"><i></i><b></b></div>
+          <div id="plan"><em>Next</em><span id="intent"></span></div>
+        </div>
+      </section>
+      <div id="round"><small>Round</small><span></span></div>
+      <div id="link">
+        <div id="link-title"><strong></strong><div id="seals"></div></div>
+        <span id="link-hint"></span>
+      </div>
+      <button id="pause" aria-label="Pause and options" title="Pause (Esc)"><i></i><i></i></button>
+    </div>
+    <section id="deck">
+      <div id="party" aria-label="Party in turn order"></div>
+      <div id="commands" aria-label="Choose a move"></div>
+      <div id="playback" aria-live="polite" hidden>
+        <small id="cast-by"></small><strong id="cast-name"></strong>
+        <div id="timing" hidden><div id="track"><i></i><b></b><span></span></div></div>
+        <span id="cue"></span>
+      </div>
+      <div id="message" role="status" hidden></div>
+      <footer>
+        <div id="controls"><span id="focus-keys"><kbd>Tab</kbd> Focus</span><kbd>↑</kbd><kbd>↓</kbd> Select <kbd>Space</kbd> Confirm <span>or click a move</span></div>
+        <div id="tip" hidden></div>
+        <span id="goal"></span>
+      </footer>
+    </section>
+    <div id="overlay" hidden>
+      <section id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading" aria-describedby="reason details advice">
+        <div id="eyebrow"></div>
+        <h1 id="heading"></h1>
+        <p id="reason"></p>
+        <div id="details"></div>
+        <div id="advice" hidden></div>
+        <div id="options"></div>
+      </section>
+    </div>
+    <p id="announce" class="sr" aria-live="polite"></p>
+  </main>
+  <div id="boot">✦</div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
