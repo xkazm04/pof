@@ -1,5 +1,7 @@
 # AGENTS.md: Poof
 
+**To start a NEW game from a marketplace genre:** follow [START.md](START.md).
+
 **Bringing a user's game into Poof?** Read [docs/agents/bring-a-game-into-poof.md](docs/agents/bring-a-game-into-poof.md)
 first: start Poof on port 3001, connect its MCP tools, then follow `poof_status_guide`.
 

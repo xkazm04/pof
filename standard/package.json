@@ -10,7 +10,9 @@
   "scripts": {
     "typecheck": "tsgo -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "validate": "npm run typecheck && npm run test"
+    "validate": "npm run typecheck && npm run test",
+    "start-game": "node packages/start/src/cli.ts",
+    "play": "node packages/engine-play/src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

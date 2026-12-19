@@ -1,0 +1,21 @@
+{
+  "name": "@pof-std/start",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "poof-start: create a new game in its own folder from a genre starter (standard/starters), with its own git and pof.game.json, then open it in the light player.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "poof-start": "./src/cli.ts"
+  },
+  "pofStd": {
+    "browser": false
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0",
+    "@pof-std/engine-play": "0.1.0"
+  }
+}

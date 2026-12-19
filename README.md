@@ -1,5 +1,7 @@
 # Pillars of Fortune (PoF)
 
+> **To start a NEW game from a marketplace genre:** follow [START.md](START.md).
+
 > **Are you an agent asked to bring a user's game into Poof?** Read
 > [docs/agents/bring-a-game-into-poof.md](docs/agents/bring-a-game-into-poof.md) first: how to start
 > Poof, connect its tools, and onboard the game. Everything below describes the app itself.
