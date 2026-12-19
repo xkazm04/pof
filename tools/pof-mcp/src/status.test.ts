@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  STATUS_TOOLS, STATUS_WRITE_OPS, DECISION_ACTIONS, GAME_ID_PATTERN, LIST_CAP, STATUS_GUIDE, AREA_IDS, VIEW_BLOCK_TYPES,
+  STATUS_TOOLS, STATUS_WRITE_OPS, DECISION_ACTIONS, GAME_ID_PATTERN, LIST_CAP, STATUS_GUIDE, AREA_IDS, VIEW_BLOCK_TYPES, PLAN_ROOM_IDS, WORK_STATES,
   VIEW_ROOM_MAX, VIEW_HALL_MAX, summarizeSnapshot, phraseInboxItem,
 } from './tools/status.js';
 import { TOOLS, groupOf } from './tools/index.js';
@@ -98,6 +98,9 @@ test('the mirrored write ops, decision actions and game id rule equal the app\'s
   const areaBlock = dims.match(/const DEFAULT_AREAS[^=]*= \[([\s\S]*?)\];/);
   assert.ok(areaBlock, 'DEFAULT_AREAS not found');
   assert.deepEqual([...AREA_IDS], [...areaBlock![1].matchAll(/id: '([a-z0-9]+)'/g)].map((m) => m[1]), 'AREA_IDS drifted from dimensions.ts');
+  const production = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'production.ts'), 'utf8');
+  assert.deepEqual([...PLAN_ROOM_IDS], appArray(production, 'PLAN_ROOM_IDS'), 'PLAN_ROOM_IDS drifted from production.ts');
+  assert.deepEqual([...WORK_STATES], [...(production.match(/WorkStateSchema = z\.enum\(\[([^\]]*)\]/)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1]), 'WORK_STATES drifted');
   const status = fs.readFileSync(path.join(REPO, 'standard', 'packages', 'contracts', 'src', 'status.ts'), 'utf8');
   const blockSchema = status.slice(status.indexOf('export const ViewBlockSchema'), status.indexOf('export type ViewBlock '));
   assert.deepEqual([...VIEW_BLOCK_TYPES], [...blockSchema.matchAll(/type: z\.literal\('([a-z]+)'\)/g)].map((m) => m[1]), 'VIEW_BLOCK_TYPES drifted from status.ts');
@@ -169,7 +172,7 @@ test('setView and the setMeta countdown pass through as written', async () => {
     { op: 'setMeta', launchAt: '2027-06-09T17:00:00.000Z', launchLabel: 'Steam Next Fest', milestones },
   ]);
   const props = (tool('poof_status_write').inputSchema as { properties: Record<string, { maxItems?: number }> }).properties;
-  assert.equal(props.room.maxItems, VIEW_ROOM_MAX);
+  assert.equal((props.room as unknown as { anyOf: { maxItems?: number }[] }).anyOf[0].maxItems, VIEW_ROOM_MAX);
   assert.equal(props.hall.maxItems, VIEW_HALL_MAX);
   for (const k of ['target', 'clear', 'launchLabel', 'milestones']) assert.ok(props[k], `${k} missing from the write schema`);
 });
@@ -296,19 +299,21 @@ test('the guide covers (a)-(j) and the views, stays under ~1500 words and names 
   const text = await tool('poof_status_guide').handler({}, mock().pof);
   assert.equal(text, STATUS_GUIDE);
   for (const step of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']) assert.ok(STATUS_GUIDE.includes(`## (${step})`), `step (${step}) missing`);
-  assert.ok(STATUS_GUIDE.includes('## Views: what the rooms and the hall show'), 'the views section is missing');
-  for (const b of VIEW_BLOCK_TYPES) assert.ok(STATUS_GUIDE.includes(`type: "${b}"`), `the guide has no example of the ${b} block`);
+  for (const h of ['## Rooms', '## Views', '## Production', '## Daily run']) assert.ok(STATUS_GUIDE.includes(h), `the ${h} section is missing`);
+  for (const b of VIEW_BLOCK_TYPES) assert.ok(STATUS_GUIDE.includes(`\`${b} {`), `the guide has no line for the ${b} block`);
+  for (const t of ['setProduction', 'logWork', 'facets', 'inventory', 'heartbeat']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   for (const a of AREA_IDS) assert.ok(STATUS_GUIDE.includes(a), `the guide never names the ${a} area`);
-  for (const t of ['launchLabel', 'milestones', 'state: "missing"', '"in game"', '"art target"', 'knowhow.tests']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
+  for (const t of ['launchLabel', 'milestones', 'missing', '"in game"', '"art target"', 'knowhow.tests']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   const words = STATUS_GUIDE.split(/\s+/).filter(Boolean).length;
   // 900 before the views section (2026-12-17). The section is ~890 whitespace-separated tokens, most of them the
   // block catalogue's one-line examples (each brace and field counts), so the bound moved to 1500; 1530 on 2026-12-18
   // for the one-line caption rule (meters count only done, a bars room never shows a sum); 1750 on 2026-12-18 for
   // (a0), a game that does not exist yet (~170 tokens), and the batch + Decision Studio lines in (h); 2000 on
   // 2026-12-18 for the trend and asks blocks, the progress/tally fields, the per-area content model and the
-  // derive/ask rules (~245 tokens, most of them the two new one-line examples).
+  // derive/ask rules (~245 tokens, most of them the two new one-line examples). Kept at 2000 on 2026-12-19: the block
+  // catalogue went to one line so the rooms, production and daily-run sections fit.
   assert.ok(words <= 2000, `the guide is ${words} words`);
-  for (const t of ['parts?:', 'wasOn', 'estimate?:', 'unlocks', 'verb: "playtested"', 'Never restate what Poof derives', 'Ask, never invent']) {
+  for (const t of ['parts?', 'wasOn', 'estimate?', 'unlocks', 'Never restate what Poof derives', 'Ask, never invent']) {
     assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   }
   assert.ok(STATUS_GUIDE.includes('## (a0) A game that does not exist yet'), 'the new-game section is missing');
