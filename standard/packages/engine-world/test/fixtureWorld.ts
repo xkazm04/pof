@@ -14,7 +14,7 @@ function ok<T>(r: { ok: true; value: T } | { ok: false; issues: unknown }): T {
 }
 
 export const world = ok(parseWorld(jsonOf('world.json')));
-const catalog = ok(parseCatalog(jsonOf(world.catalog.path)));
+export const catalog = ok(parseCatalog(jsonOf(world.catalog.path)));
 export const shard: CatalogShard = ok(parseCatalogShard(jsonOf(catalog.shards[0].path)));
 
 const blob = (d: ResourceDescriptor): Uint8Array => bytesOf(join('blobs', d.sha256.slice(0, 2), d.sha256));
