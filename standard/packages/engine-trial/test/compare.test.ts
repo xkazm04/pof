@@ -97,10 +97,10 @@ describe('holes and terrainHoles', () => {
 });
 
 describe('the thresholds file', () => {
-  it('holds the starting values of R25 and the shrunk-entity rule of R26, not frozen', () => {
+  it('holds the starting values of R25 and the shrunk-entity rule of R26, frozen after the calibration of Task 16', () => {
     expect(T).toEqual({
       idDiffMax: 0.005, interiorDiffMax: 0, largestRegionReport: 12, missingEntityMinPixels: 6, depthAbsMetres: 0.02, depthRel: 0.002, depthQuantile: 0.999,
-      shrunkEntityMinPixels: 24, shrunkEntityKeep: 0.5, frozen: false,
+      shrunkEntityMinPixels: 24, shrunkEntityKeep: 0.5, frozen: true,
     });
   });
 });

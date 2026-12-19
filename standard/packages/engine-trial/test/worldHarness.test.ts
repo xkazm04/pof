@@ -346,7 +346,7 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       expect(r).toMatchObject({ mode: 'route', status: 'pass', origin: 'null', decode: 'worker', target: 'bc7' });
       const route = r.route!;
       expect(route).toMatchObject({ route: 'rural-fast', poses: 3, highWaterRatio: 'unmeasured', captures: [] });
-      expect(route.thresholds.frozen).toBe(false);
+      expect(route.thresholds.frozen).toBe(true);
       expect(route.passes.map((p) => [p.pass, p.passed, p.failed])).toEqual([[1, 3, 0], [2, 3, 0]]);
       for (const p of route.passes) {
         expect(p.transitions.map((t) => t.id)).toEqual(['route-000', 'route-001', 'route-002']);

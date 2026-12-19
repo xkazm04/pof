@@ -290,8 +290,9 @@ large region and correct. It throws for captures of different sizes or of no pix
 something but `terrainIds` is empty, so a missing terrain list cannot switch the terrain rules off. The thresholds
 live in `standard/trials/phase2/thresholds.json` (starting values `idDiffMax` 0.005, `interiorDiffMax` 0,
 `largestRegionReport` 12, `missingEntityMinPixels` 6, 0.02 m, 0.002, 0.999, `shrunkEntityMinPixels` 24,
-`shrunkEntityKeep` 0.5, `"frozen": false`; Task 16 calibrates
-them against real GPU captures and may loosen one only with a written reason). `interiorPixels(capture)` counts
+`shrunkEntityKeep` 0.5). They are frozen (`"frozen": true`) since the calibration of 2026-12-20: on a real GPU the twelve
+views differ from the reference on at most 12 isolated silhouette pixels, so the starting values were kept; a value
+changes only with a written reason. `interiorPixels(capture)` counts
 what the interior rule protects: on the 113 references, drawn interior pixels are 24.8 % to 98.1 % of the picture,
 median 49.4 %.
 `test/crack.test.ts` (only with `POF_TRIAL_WORLD=1`) looks across the edge between a detail and a coarse cell of
