@@ -4,7 +4,7 @@
  * colour and world-space normal textures transcoded from KTX2 at a level near 256 texels (or the caller's target).
  */
 import type { Catalog, CatalogShard, LayerEntry, MaterialEntry, ResourceDescriptor, TextureResource, World } from '@pof-std/contracts';
-import { decodePhf1, decodePms1Lod, heightAt, heightfieldTriangles, PMS1_FLAGS, type DecodedMesh, type Heightfield } from '@pof-std/engine-world';
+import { decodePhf1, decodePms1Lod, heightAt, heightfieldTriangles, pms1OffsetsOf, type DecodedMesh, type Heightfield, type TerrainFrame } from '@pof-std/engine-world';
 import { looseResolver } from '../store.ts';
 import type { Batch, Camera, Raster, Sampler, Shader } from './raster.ts';
 import type { Transcoder } from './transcode.ts';
@@ -105,14 +105,6 @@ export function openAssets(root: string, transcoder: Transcoder, budgetBytes = A
   };
 }
 
-/** Where a layer's terrain lies: its minimum corner and extent in metres. */
-export interface TerrainFrame {
-  minX: number;
-  minZ: number;
-  sizeX: number;
-  sizeZ: number;
-}
-
 /** Receives why part of a layer could not be drawn (for example a terrain that cannot be triangulated). */
 export type LayerProblem = (detail: string) => void;
 
@@ -196,9 +188,7 @@ async function drawPlacement(raster: Raster, camera: Camera, assets: Assets, p: 
   if (!mesh) return;
   const h = mesh.header;
   const dv = new DataView(mesh.vertices.buffer, mesh.vertices.byteOffset, mesh.vertices.byteLength);
-  let o = 8;
-  const at = (flag: number) => (h.flags & flag ? (o += 4) - 4 : -1);
-  const [normalAt, , uvAt, colorAt] = [at(PMS1_FLAGS.normal), at(PMS1_FLAGS.tangent), at(PMS1_FLAGS.uv0), at(PMS1_FLAGS.color0)];
+  const { normal: normalAt, uv0: uvAt, color0: colorAt } = pms1OffsetsOf(h.flags);
   const n = h.vertexCount;
   const positions = new Float32Array(n * 3);
   const normals = normalAt >= 0 ? new Float32Array(n * 3) : undefined;

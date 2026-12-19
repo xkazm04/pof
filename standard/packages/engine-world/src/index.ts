@@ -6,3 +6,7 @@ export * from './ktx2.ts';
 export * from './phf1.ts';
 export * from './pms1.ts';
 export * from './demand.ts';
+export * from './pms1Layout.ts';
+export * from './terrainMesh.ts';
+export * from './ground.ts';
+export * from './textureLevels.ts';

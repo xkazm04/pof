@@ -15,7 +15,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { createRaster, type Camera, type Raster, type Vec3 } from './raster.ts';
-import { heightAt, type Heightfield } from '@pof-std/engine-world';
+import { heightAt, layerFrame, type Heightfield } from '@pof-std/engine-world';
 import { ASSET_CACHE_BUDGET_BYTES, drawLayer, openAssets, TEXTURE_TARGET, type Assets, type LayerProblem, type WorldData } from './sceneFromCatalog.ts';
 
 /** Collects a layer's drawing problems under the layer's name (the verifier's `where`). */
@@ -58,13 +58,12 @@ async function overview(w: WorldData, assets: Assets, problems: Problems): Promi
     projection: { kind: 'ortho', metresPerPixel: Math.max(sizeX / VIEW_WIDTH, sizeZ / VIEW_HEIGHT) },
   };
   const raster = createRaster(VIEW_WIDTH, VIEW_HEIGHT);
-  const shardSize = g.shardCells * g.cellSize;
   // Shard coarse first: where it and the root coincide, the first drawn wins the depth tie.
   for (const s of w.shards) {
-    const frame = { minX: g.originX + s.x * shardSize, minZ: g.originZ + s.z * shardSize, sizeX: shardSize, sizeZ: shardSize };
+    const frame = layerFrame(g, 'shard', s.x, s.z);
     await drawLayer(raster, camera, assets, s.coarse, s.resources, s.materials, frame, undefined, problems(`shard ${s.x},${s.z}`));
   }
-  await drawLayer(raster, camera, assets, w.catalog.root, w.catalog.resources, w.catalog.materials, { minX: g.originX, minZ: g.originZ, sizeX, sizeZ }, undefined, problems('root'));
+  await drawLayer(raster, camera, assets, w.catalog.root, w.catalog.resources, w.catalog.materials, layerFrame(g, 'root', 0, 0), undefined, problems('root'));
   return raster;
 }
 
@@ -78,7 +77,7 @@ async function fromCamera(w: WorldData, assets: Assets, camera: Camera, problems
     for (const c of s.cells) {
       const d = distance(c.x, c.z);
       if (d > COARSE_CELLS) continue;
-      const frame = { minX: g.originX + c.x * g.cellSize, minZ: g.originZ + c.z * g.cellSize, sizeX: g.cellSize, sizeZ: g.cellSize };
+      const frame = layerFrame(g, 'cell', c.x, c.z);
       const cw = `cell ${c.x},${c.z}`;
       if (d <= DETAIL_CELLS) {
         await drawLayer(raster, camera, assets, c.detail, s.resources, s.materials, frame, undefined, problems(`${cw} detail`));
@@ -87,7 +86,7 @@ async function fromCamera(w: WorldData, assets: Assets, camera: Camera, problems
     }
   }
   const beyond = (x: number, z: number) => distance(Math.floor((x - g.originX) / g.cellSize), Math.floor((z - g.originZ) / g.cellSize)) > COARSE_CELLS;
-  const root = { minX: g.originX, minZ: g.originZ, sizeX: g.cellsX * g.cellSize, sizeZ: g.cellsZ * g.cellSize };
+  const root = layerFrame(g, 'root', 0, 0);
   await drawLayer(raster, camera, assets, w.catalog.root, w.catalog.resources, w.catalog.materials, root, {
     terrain: beyond,
     placement: (t) => beyond(t[0], t[2]),
