@@ -154,7 +154,7 @@ export interface RouteResult {
 export const FIGURE_NOTES: readonly string[] = [
   'the ledger peak depends on in-flight timing and is reported per pass as observed (294.8 to 309 MiB over three Node runs of the trial world)',
   'hold({ compressed }) is recorded before the fetch completes, so a fetch that fails before any byte arrives adds its whole size to wastedBytes',
-  'scratch is never held: held().scratch reads 0',
+  'scratch is held as the estimate of the decode (a texture\'s largest level inflated, 0 for a mesh) from a fetch\'s arrival until its decode answers, never as bytes measured in the decoder; between requests held().scratch reads 0',
   'fetchMs and decodeMs sum the wall time of concurrent requests, so they can exceed the elapsed time',
   'applyResourcesMs ends when the executor returns; GPU uploads complete asynchronously after that and are in no figure',
 ];
