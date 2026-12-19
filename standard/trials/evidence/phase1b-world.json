@@ -1,0 +1,377 @@
+{
+  "format": "pof.trial-evidence/phase1b-world",
+  "date": "2026-12-19",
+  "commit": "18aaaa8e9",
+  "machine": "trial PC: Ryzen 7 7800X3D, Windows 11",
+  "world": "trial-1km",
+  "revision": 1,
+  "catalogSha256": "9a1665ef7353b61262b16a495127e3b9dd878f4f83b3c53e6b64db059c2bc543",
+  "recipeSha256": "00951f69f70374d95a38877aa520e6c716753d0079949775dc6ed0c372f7e329",
+  "recipe": {
+    "id": "trial-1km",
+    "seed": 20261218,
+    "grid": {
+      "originX": -512,
+      "originZ": -512,
+      "cellSize": 32,
+      "cellsX": 32,
+      "cellsZ": 32,
+      "shardCells": 4,
+      "heightMin": -64,
+      "heightMax": 192
+    },
+    "heightSpacing": 0.5,
+    "detailTexels": 1280,
+    "coarseTexels": 128,
+    "shardTexels": 256,
+    "rootTexels": 1024,
+    "gutter": 8,
+    "assetTexelsMax": 1024,
+    "supercompression": "zstd",
+    "jobs": 8,
+    "town": {
+      "centre": [
+        -150,
+        160
+      ],
+      "radius": 90,
+      "buildings": [
+        20,
+        30
+      ]
+    },
+    "bridge": {
+      "a": [
+        60,
+        -10
+      ],
+      "b": [
+        100,
+        -60
+      ]
+    },
+    "routes": {
+      "ruralMetres": [
+        6000,
+        8000
+      ],
+      "margin": 48,
+      "approachMetres": 300,
+      "orbitRadius": 40
+    }
+  },
+  "toolchain": {
+    "ktx": "4.4.2",
+    "meshoptimizer": "1.1.1",
+    "node": "v24.14.0",
+    "sharp": "0.35.6"
+  },
+  "cook": {
+    "jobs": 8,
+    "seconds": {
+      "meshes": 57.8,
+      "bake": 274.1,
+      "encode": 2246.6,
+      "total": 2590.9
+    },
+    "wallSeconds": 2592,
+    "residentPeakMiB": 3360,
+    "bakes": {
+      "baked": 2113,
+      "cached": 0
+    },
+    "gates": {
+      "lod-chain": {
+        "warn": 24
+      },
+      "refuse": 0
+    }
+  },
+  "verify": {
+    "ok": true,
+    "problems": 0,
+    "shards": 64,
+    "cells": 1024,
+    "entities": 8053,
+    "blobs": 8915,
+    "unreadableBlobs": 0,
+    "storedBytes": 6269544517,
+    "storedGiB": 5.839,
+    "passesFourGiB": true,
+    "containerOnlyDuplicates": 0,
+    "byKind": {
+      "texture": {
+        "blobs": 7806,
+        "storedBytes": 6251682657
+      },
+      "mesh": {
+        "blobs": 33,
+        "storedBytes": 8223796
+      },
+      "heightfield": {
+        "blobs": 1076,
+        "storedBytes": 9638064
+      }
+    },
+    "byLayer": {
+      "terrain: shard coarse maps": {
+        "blobs": 256,
+        "storedBytes": 16940798
+      },
+      "terrain: cell detail maps": {
+        "blobs": 3749,
+        "storedBytes": 6124939487
+      },
+      "terrain: cell coarse maps": {
+        "blobs": 3766,
+        "storedBytes": 78960470
+      },
+      "terrain: root maps": {
+        "blobs": 4,
+        "storedBytes": 3674113
+      },
+      "heightfields": {
+        "blobs": 1076,
+        "storedBytes": 9638064
+      },
+      "meshes": {
+        "blobs": 33,
+        "storedBytes": 8223796
+      },
+      "asset textures": {
+        "blobs": 31,
+        "storedBytes": 27167789
+      }
+    },
+    "bootstrap": {
+      "blobs": 20,
+      "storedBytes": 11421689,
+      "plusManifestAndCatalog": 11442361,
+      "codeAndDecoders": "unmeasured"
+    },
+    "demand": {
+      "rural-fast": {
+        "desktop": {
+          "routeMetres": 6448.623184760315,
+          "initialBytes": 199243694,
+          "admittedBytes": 6431369782,
+          "peakBytes": 312770902,
+          "turnovers": 7.666790225505829,
+          "distinctCells": 258
+        },
+        "phoneFloor": {
+          "routeMetres": 6448.623184760315,
+          "initialBytes": 199243694,
+          "admittedBytes": 6431369782,
+          "peakBytes": 312770902,
+          "turnovers": 15.333580451011658,
+          "distinctCells": 258
+        }
+      },
+      "town-approach": {
+        "desktop": {
+          "routeMetres": 496.32284164803207,
+          "initialBytes": 253815904,
+          "admittedBytes": 762843102,
+          "peakBytes": 299875752,
+          "turnovers": 0.9093798422813415,
+          "distinctCells": 22
+        },
+        "phoneFloor": {
+          "routeMetres": 496.32284164803207,
+          "initialBytes": 253815904,
+          "admittedBytes": 762843102,
+          "peakBytes": 299875752,
+          "turnovers": 1.818759684562683,
+          "distinctCells": 22
+        }
+      },
+      "town-orbit": {
+        "desktop": {
+          "routeMetres": 251.2264925563803,
+          "initialBytes": 299875752,
+          "admittedBytes": 224949502,
+          "peakBytes": 312629734,
+          "turnovers": 0.26816070318222046,
+          "distinctCells": 10
+        },
+        "phoneFloor": {
+          "routeMetres": 251.2264925563803,
+          "initialBytes": 299875752,
+          "admittedBytes": 224949502,
+          "peakBytes": 312629734,
+          "turnovers": 0.5363214063644409,
+          "distinctCells": 10
+        }
+      }
+    },
+    "transcoded": {
+      "sampled": 200,
+      "failed": 0,
+      "msPerMegapixel": {
+        "bc7": 22.827551053076675
+      }
+    },
+    "viewTexels": 1024
+  },
+  "content": {
+    "placements": {
+      "detail": 6958,
+      "coarse": 6958,
+      "rooms": 6
+    },
+    "interactables": 1,
+    "simBoxes": 8054,
+    "mutationSites": 1,
+    "points": [
+      {
+        "id": "spawn",
+        "inGrid": true,
+        "cell": [
+          3,
+          11
+        ],
+        "y": 45.538,
+        "groundY": 45.537,
+        "above": 0.001
+      },
+      {
+        "id": "town-centre",
+        "inGrid": true,
+        "cell": [
+          11,
+          21
+        ],
+        "y": 51.912,
+        "groundY": 51.912,
+        "above": 0
+      },
+      {
+        "id": "interior",
+        "inGrid": true,
+        "cell": [
+          13,
+          21
+        ],
+        "y": 52.012,
+        "groundY": 51.912,
+        "above": 0.1
+      },
+      {
+        "id": "bridge-west",
+        "inGrid": true,
+        "cell": [
+          17,
+          16
+        ],
+        "y": 14.933,
+        "groundY": 14.935,
+        "above": -0.002
+      },
+      {
+        "id": "cliff-top",
+        "inGrid": true,
+        "cell": [
+          11,
+          3
+        ],
+        "y": 64.212,
+        "groundY": 64.213,
+        "above": -0.001
+      },
+      {
+        "id": "far-corner",
+        "inGrid": true,
+        "cell": [
+          30,
+          1
+        ],
+        "y": 26.285,
+        "groundY": 26.287,
+        "above": -0.001
+      }
+    ],
+    "routes": [
+      {
+        "id": "rural-fast",
+        "points": 22,
+        "inGrid": true
+      },
+      {
+        "id": "town-approach",
+        "points": 7,
+        "inGrid": true
+      },
+      {
+        "id": "town-orbit",
+        "points": 65,
+        "inGrid": true
+      }
+    ]
+  },
+  "phaseCheck": {
+    "1 ok": true,
+    "2 over 4 GiB with no container-only duplicate": true,
+    "3 routes, spawn, teleports and interactable targets valid": true,
+    "4 rural-fast desktop turnovers >= 5.0": true,
+    "5 pilot determinism equal": true,
+    "6 bootstrap reported against 4 MiB": {
+      "bytes": 11442361,
+      "limitBytes": 4194304,
+      "within": false,
+      "codeAndDecoders": "unmeasured"
+    }
+  },
+  "projectionCheck": {
+    "projectedStoredBytes": 6325390250,
+    "actualStoredBytes": 6269544517,
+    "projectedTurnovers": 7.73,
+    "actualTurnovers": 7.67
+  },
+  "views": [
+    {
+      "file": "world-bridge-west-eye.webp",
+      "bytes": 78034
+    },
+    {
+      "file": "world-bridge-west-oblique.webp",
+      "bytes": 125256
+    },
+    {
+      "file": "world-cliff-top-eye.webp",
+      "bytes": 59176
+    },
+    {
+      "file": "world-cliff-top-oblique.webp",
+      "bytes": 169716
+    },
+    {
+      "file": "world-far-corner-eye.webp",
+      "bytes": 88484
+    },
+    {
+      "file": "world-far-corner-oblique.webp",
+      "bytes": 152698
+    },
+    {
+      "file": "world-interior-eye.webp",
+      "bytes": 11816
+    },
+    {
+      "file": "world-interior-oblique.webp",
+      "bytes": 149582
+    },
+    {
+      "file": "world-overview.webp",
+      "bytes": 36492
+    },
+    {
+      "file": "world-town-centre-eye.webp",
+      "bytes": 63872
+    },
+    {
+      "file": "world-town-centre-oblique.webp",
+      "bytes": 168560
+    }
+  ]
+}

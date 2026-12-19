@@ -145,4 +145,9 @@ result; each matters once the executors hold real content.
 - **PlayCanvas's tracked GPU total** includes its dynamic uniform-buffer pool, can grow with frames, and
   is stale after a device loss.
 - **Init-failure paths** in Poof's WebGL2 backend can leak the GL objects created before the failure.
+- **Compressed textures have never been uploaded by any executor.** Neither Poof's WebGPU executor nor
+  the kernel requests the `texture-compression-bc` feature, and wgpu's WebGL2 backend advertises BC
+  support only when four extensions are present together. Phase 2 starts with a compressed-texture
+  capability probe and an upload, sample and read-back fixture, and locked execution must name the
+  common target it used. (Found in the review of the phase 1b plan.)
 - One test (`changes.test.ts`, the little-endian host check) cannot fail on any machine that runs it.

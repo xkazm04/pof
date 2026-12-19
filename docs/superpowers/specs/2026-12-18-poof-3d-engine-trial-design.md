@@ -395,8 +395,12 @@ cooked content after deduplication** (variants, padding and source files do not 
 traversal turns the resident set over at least five times. Representative portions exist in both looks.
 
 Source material: the ten showcase kits in `C:/Users/kazda/kiro/poof-showcase/games/` (each holds
-roughly 50 to 80 MB of models and textures; wasteland-racing, hex-tbs and browser-strategy have
-terrain, scatter and a town) and their headless Blender builders. The gap to 4 GiB is closed by
+roughly 50 to 80 MB of models and textures). The inventory for phase 1b found that the kits supply
+pieces, not places: browser-strategy has a town's buildings and a ground atlas, hex-tbs has rocks and
+four tiling ground sets, crpg-fallout has boulders, a viaduct, furniture and three ground sets, and
+mech-shooter has two ground sets. No kit holds terrain or a laid-out town at this scale, so the
+heights, the river, the roads and the town's layout come from the generator, which reads the kits'
+built models and textures only (no Blender). The gap to 4 GiB is closed by
 procedural variation and by unique per-cell baked data (terrain colour, lightmaps), which is real
 unique content for a streaming test. How the generator does this is the builder's design.
 
