@@ -31,6 +31,10 @@ export const decideUrls = {
   file: (id: string, explorationId: string, roundId: string, file: string) =>
     `${g(id)}/studio/file/${[explorationId, roundId, ...file.split('/')].map(encodeURIComponent).join('/')}`,
   floorPlan: (id: string) => `/layout?v=cockpit&g=${encodeURIComponent(id)}`,
+  media: (id: string) => `${g(id)}/studio/media`,
+  handoff: (id: string) => `${g(id)}/studio/handoff`,
+  /** /decide opened on one decision. */
+  decide: (id: string, dimension?: string) => `/decide?g=${encodeURIComponent(id)}${dimension ? `&d=${encodeURIComponent(dimension)}` : ''}`,
 };
 
 /** The studio read (`pof.studio/1`). `councilRuns` rows are the Studio's own view of the runs it started. */
