@@ -184,7 +184,7 @@ the 320 x 180 capture size, the texture target (`target=auto`: the first of `TAR
 lists), the runtime with `LEVELS_V1`, an 800 MiB ledger with 64 MiB headroom and the executor's retention.
 `mode=views` settles one pose (or `view=spawn`, 1.7 m above the spawn cell's sim heightfield) and posts the
 capture's ids and depth with `verifyCoverage` of the culled frame; `mode=late` runs the late-arrival script
-with the same per-tick invariants as the Node test (on the mini world its radii default to 0, 0, 0, since
+with the same per-tick invariants as the Node test, on a 96 x 54 capture of each tick (on the mini world its radii default to 0, 0, 0, since
 the 2 x 2 grid lies inside every radius of `LEVELS_V1` and two steps would hold nothing; its one shard
 skips step 3 with a note); `mode=conformance` runs the conformance sequence on real texels; `route` and
 `timed` come with Task 15. The frame posts one `TrialWorldResult`, kept on `window.__trial.world`.

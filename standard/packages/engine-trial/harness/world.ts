@@ -42,6 +42,11 @@ import {
 export const WORLD_RESULT_KIND = 'pof.trial-world-result';
 /** The capture size of every world mode. */
 export const WORLD_VIEW = { width: 320, height: 180 } as const;
+/**
+ * The capture of every late-arrival tick: the invariants read the trace and the executor's counts, not pixels, so a
+ * small capture checks the same and costs a fraction of a 320 x 180 one on every tick.
+ */
+export const LATE_VIEW = { width: 96, height: 54 } as const;
 export const LEDGER_CEILING_BYTES = 838_860_800;
 export const LEDGER_HEADROOM_BYTES = 67_108_864;
 
@@ -398,7 +403,7 @@ async function late(q: URLSearchParams): Promise<Run> {
         ticks++;
         // The invariants of engine-trial/test/lateArrival.test.ts: coverage of the unculled frame with the capture's
         // own counts (exempt only in step 1's cold start), and the ledger and residency invariants, never exempt.
-        const frame = w.runtime.frame(WORLD_VIEW, { cull: false });
+        const frame = w.runtime.frame(LATE_VIEW, { cull: false });
         await w.executor.capture(frame);
         const s = w.executor.stats();
         const cover = coverageOf(w, frame, false).map((p) => `${p.rule}: ${p.detail}`);

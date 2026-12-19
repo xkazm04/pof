@@ -112,8 +112,8 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
   afterAll(async () => {
     await browser?.close();
     await server?.close();
-    if (dir !== '') rmSync(dir, { recursive: true, force: true });
-  });
+    if (dir !== '') rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  }, 60_000);
 
   /** Opens the host page on `query` and waits for the frame's one world result. */
   async function open(query: string, before?: (p: Page) => Promise<void>): Promise<{ page: Page; frame: Frame; state: TrialHostState }> {
