@@ -1,0 +1,92 @@
+{
+  "format": "pof.starter-theme/1",
+  "palette": {
+    "background": "#152035",
+    "button": "#233653",
+    "accent": "#aa3044",
+    "gold": "#f8ce78",
+    "ink": "#43251d",
+    "gain": "#95f4b2",
+    "cost": "#ff9685",
+    "bars": { "gold": "#ffbd3c", "grain": "#91c85a", "trust": "#f35661" }
+  },
+  "names": {
+    "game": "Bramblekeep",
+    "hero": "Queen Rowan",
+    "season": "Autumn",
+    "gold": "Gold",
+    "grain": "Grain",
+    "trust": "Trust",
+    "fox": "Hazel",
+    "badger": "Sir Bracken",
+    "owl": "Orris",
+    "hare": "Finn"
+  },
+  "court": {
+    "fox": { "office": "Harvest Keeper", "portrait": "fox" },
+    "badger": { "office": "Guard Captain", "portrait": "badger" },
+    "owl": { "office": "Chancellor", "portrait": "owl" },
+    "hare": { "office": "River Pilot", "portrait": "hare" }
+  },
+  "goal": {
+    "title": "Reach winter",
+    "minimum": 1,
+    "lanternAt": 5
+  },
+  "twist": {
+    "name": "Early frost",
+    "week": 6,
+    "grainPerWeek": 1
+  },
+  "tuning": {
+    "gold": 7,
+    "grain": 5,
+    "trust": 6,
+    "capacity": 10,
+    "effects": {
+      "hire":       { "gold": -3, "grain": 4 },
+      "levy":       { "trust": -2, "grain": 3 },
+      "sale":       { "grain": -2, "gold": 3 },
+
+      "toll":       { "trust": -3, "gold": 3 },
+      "stone":      { "gold": -3, "trust": 2 },
+      "ferry":      { "grain": -2, "trust": 1 },
+
+      "soup":       { "grain": -3, "trust": 3 },
+      "stalls":     { "trust": -2, "gold": 3 },
+      "supply":     { "gold": -3, "grain": 3 },
+
+      "crew":       { "gold": -3, "trust": 2 },
+      "cargo":      { "grain": -3, "gold": 2 },
+      "recall":     { "trust": -3, "grain": 2 },
+
+      "mill":       { "gold": -2, "grain": 2 },
+      "plant":      { "grain": -2, "trust": 2 },
+      "reapers":    { "grain": -2, "gold": 4 },
+      "families":   { "gold": -2, "trust": 3 },
+      "buyer":      { "trust": -2, "grain": 4 },
+
+      "stores":     { "trust": -2, "grain": 4 },
+      "beds":       { "gold": -2, "trust": 2 },
+      "booth":      { "grain": -1, "trust": 3 },
+      "caravan":    { "trust": -2, "gold": 4 },
+      "catch":      { "gold": -1, "grain": 4 },
+
+      "bell":       { "trust": -2, "gold": 3 },
+      "bronze":     { "gold": -2, "trust": 3 },
+      "kitchen":    { "trust": -1, "grain": 4 },
+      "guild":      { "gold": -2, "grain": 5 },
+      "grist":      { "grain": -1, "gold": 3 },
+
+      "lanterns":   { "gold": -3, "trust": 2 },
+      "sleds":      { "grain": -2, "trust": 3 },
+      "rescue":     { "trust": -2, "grain": 3 },
+      "flotilla":   { "trust": -3, "gold": 2 },
+      "outpost":    { "trust": -3, "grain": 2 }
+    }
+  },
+  "variants": [
+    { "id": "standard", "label": "Harvest", "palette": {}, "tuning": {} },
+    { "id": "lean", "label": "Lean year", "palette": { "accent": "#365370", "button": "#26334b" }, "tuning": { "gold": 5, "grain": 4, "trust": 5 } }
+  ]
+}

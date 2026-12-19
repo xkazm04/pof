@@ -1,0 +1,282 @@
+/* Tablets and short landscape windows */
+@media (min-aspect-ratio: 2/1) {
+  #backdrop { background-size: 100% 100%, cover }
+}
+@media (max-aspect-ratio: 6/5) {
+  :root { --size: min(1.42vw, 1.55vh); --card: min(28vw, 34vh) }
+  .board { grid-template-rows: auto auto auto; padding-top: 8vh; align-content: space-evenly }
+  .headline { width: 95vw }
+  .headline p { max-width: 40em; font-size: max(17px, 2.1vw) }
+  .spread { gap: 3vw }
+  .commands { align-self: start; padding-top: 3vh }
+  .resolution { width: min(76vw, 630px); margin-right: 0 }
+  .final { justify-items: center }
+}
+@media (max-width: 990px), (max-height: 625px) {
+  header { inset: 14px 18px auto }
+  .clock { font-size: 15px }
+  .journal { font-size: 16px }
+  .clock span { font-size: 12px }
+  .headline { gap: 4px; padding-block: 9px 16px }
+  .headline p { max-width: 87vw }
+  .caption small { letter-spacing: .11em }
+  .dialogue.panel { padding: 22px }
+  .dialogue .actions { margin-top: 14px }
+  .dialogue .action span { padding-inline: .65em; gap: .38em }
+  .exhibit { gap: .95em }
+  blockquote { font-size: 20px; min-height: 0; margin: .62em 0 }
+  .resolution { width: min(64vw, 530px); padding: 22px; gap: 9px; margin-right: 0 }
+  .resolution h1 { font-size: 2em }
+}
+@media (min-width: 621px) and (max-width: 840px) {
+  .conversation { grid-template-columns: 27% 1fr }
+  .dialogue .actions { gap: 6px }
+  .dialogue .action { font-size: 15px }
+  .dialogue .action span { padding-inline: .62em }
+  .portrait { --card: 23vw }
+  .resolution { width: 72vw }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  :root { --size: min(1.88vh, 1.14vw); --card: min(22vw, 38vh) }
+  header { inset: 7px 14px auto }
+  .clock { font-size: 13px }
+  .journal { font-size: 15px }
+  .clock span { font-size: 11px }
+  .headline { padding: 4px 0 11px; gap: 3px }
+  .headline p { margin: 0; font-size: clamp(13px, 3.45vh, 16px); max-width: 95vw }
+  .crest { display: none }
+  h1 { font-size: min(4.3vw, 8.5vh) }
+  .commands { gap: 4px; padding-block: 15px 3px }
+  .action { font-size: 15px }
+  .action span { min-height: 33px; padding: 3px .8em }
+  .caption strong { font-size: max(16px, 1.18em) }
+  .caption small { font-size: max(10px, .55em); letter-spacing: .06em }
+  .number { font-size: max(12px, .8em) }
+  .hint, kbd { font-size: 11px }
+  .interview { padding: 55px 8px 12px }
+  .portrait { width: min(26vw, 49vh); justify-self: center; --card: min(26vw, 49vh) }
+  .conversation { grid-template-columns: auto 1fr; width: min(96vw, 920px); gap: 2vw }
+  .dialogue.panel { padding: 16px 21px }
+  .question { font-size: 15px; margin-top: 1px }
+  .eyebrow, .speaker { font-size: 10px }
+  blockquote { font-size: clamp(15px, 3.9vh, 20px); margin: .5em 0 }
+  .exhibit { padding-block: 6px }
+  .exhibit img { height: 54px; width: 15% }
+  .exhibit p { font-size: 14px; margin-top: 1px }
+  .tip { margin-top: 6px; font-size: 12px }
+  .dialogue .actions { margin-top: 10px }
+  .final { padding: 10px 2vw }
+  .resolution { width: min(73vw, 580px); font-size: 14px; padding: 15px 20px; gap: 6px }
+  .resolution .culprit { position: absolute; top: 5%; left: -26%; width: 22% }
+  .resolution .summary { padding-block: 7px }
+  .resolution .actions { margin-top: .2em }
+  #notice { font-size: 12px; bottom: auto; top: 9px; padding: .5em 1em }
+  dialog { width: min(94vw, 940px) }
+  article { padding: 16px 21px }
+  h2 { font-size: 1.65em }
+  li img { width: 3em; height: 3em }
+}
+@media (max-width: 740px) and (max-height: 580px) {
+  .journal img, .clock img, .journal kbd { display: none }
+  .exhibit img { height: 44px }
+  .dialogue .action kbd { display: none }
+  .board { padding-top: 0 }
+}
+@media (orientation: landscape) and (max-height: 370px) {
+  :root { --card: min(22vw, 36vh) }
+  .hint { display: none }
+  .dialogue.panel { padding: 13px 15px }
+  .tip { font-size: 11px }
+  blockquote { margin: 6px 0; line-height: 1.25 }
+  .dialogue .actions { margin-top: 7px }
+  .headline { padding-bottom: 5px }
+  .headline p { max-width: 71vw }
+  .spread .card { --angle: 0deg }
+  .caption { bottom: 13% }
+  .number { bottom: -6% }
+  .interview { padding-top: 44px; padding-bottom: 7px }
+  .exhibit p { font-size: 13px }
+  .exhibit { padding-block: 4px }
+  .dialogue .action { font-size: 15px }
+  .conversation { gap: 1vw }
+  .action span { min-height: 31px }
+  .panel::before, .panel::after { height: .5em }
+  .resolution { padding: 12px; font-size: 13px; gap: 4px }
+}
+@media (orientation: landscape) and (max-height: 320px) {
+  :root { --card: min(22vw, 33vh) }
+  .clock span { font-size: 10px }
+  header { inset: 3px 8px auto }
+  .clock strong { font-size: 16px }
+  .caption strong { font-size: 14px }
+  .caption small { font-size: 9px }
+  .commands { padding-top: 14px }
+  .headline { padding-top: 5px }
+  .headline p { max-width: 70vw; font-size: 12px }
+  .question { font-size: 14px }
+  .exhibit p { line-height: 1.2 }
+  .interview { padding: 40px 4px 8px }
+  .dialogue .actions { margin-top: 5px }
+  .dialogue.panel { padding: 10px 13px }
+  .final { padding: 6px 1vw }
+  .resolution { width: 75vw; padding: 10px 14px; gap: 4px }
+  .resolution .summary { padding: 4px 0 }
+  .resolution p, .resolution .summary { line-height: 1.18 }
+  .portrait { width: 42vh }
+  .tip { margin-top: 3px; font-size: 10px }
+  #notice { top: 3px }
+}
+
+/* Portrait phones use a stack of three wide, fully tappable name cards. */
+@media (max-width: 620px) and (min-height: 480px) {
+  :root { --size: min(2.4vw, 1.25vh); --card: min(87vw, 410px) }
+  #backdrop {
+    background-size: 100% 100%, auto 100%;
+    background-position: left 16% center;
+  }
+  header { inset: 10px 14px auto }
+  .clock, .journal { font-size: 15px; gap: .37em }
+  .clock span { margin-top: 2px }
+  .clock img, .journal img { width: 2em }
+  .journal kbd { display: none }
+  .board { padding: 56px 10px 0; grid-template-rows: auto auto auto; align-content: space-evenly }
+  h1 { font-size: min(9.8vw, 5.2vh) }
+  .headline h1 { text-wrap: balance }
+  .headline { gap: 5px; padding: 5px 0 12px; width: 96vw }
+  .headline p { font-size: clamp(14px, 2vh, 17px); max-width: 94vw }
+  .crest { font-size: 12px }
+  .spread { flex-direction: column; gap: min(1.6vh, 15px); perspective: none }
+  .card {
+    aspect-ratio: auto;
+    height: clamp(86px, (100dvh - 350px) / 3, 172px);
+    font-size: clamp(16px, 5.3vw, 24px);
+    --cut: polygon(3% 2%, 97% 2%, 99% 11%, 99% 88%, 97% 97%, 3% 97%, 1% 88%, 1% 11%);
+  }
+  .spread .card, .spread .card:hover { transform: none }
+  .spread .card[aria-pressed=true] { transform: translateX(1%) scale(1.015) }
+  .frame { width: 100%; height: 100%; object-fit: fill; color: transparent; opacity: 0 }
+  .card::after {
+    background: linear-gradient(90deg, transparent 26%, var(--panel) 49%, transparent 90%);
+    border: 3px double var(--accent);
+    outline: 1px solid var(--background); outline-offset: -6px;
+    clip-path: polygon(2% 0,98% 0,100% 6%,100% 94%,98% 100%,2% 100%,0 94%,0 6%);
+    width: auto; height: auto;
+  }
+  .card[aria-pressed=true]::after { border: 3px solid var(--accent) }
+  .face { width: 50%; left: 3px; object-fit: cover; object-position: center 24%; mask-image: linear-gradient(90deg, black 80%, transparent) }
+  .caption { top: 50%; bottom: auto; right: 4%; width: 52%; transform: translateY(-50%) }
+  .caption small { font-size: .56em; letter-spacing: .1em }
+  .number { inset: 50% 0 auto auto; transform: translate(32%, -50%); font-size: 15px }
+  .ribbon { left: 4%; right: auto; font-size: 13px }
+  .object { left: 4%; width: 38%; height: 78%; top: 11% }
+  .commands { align-self: center; gap: 9px; padding: 13px 0 10px }
+  .actions { gap: 8px }
+  .actions .action { font-size: 16px }
+  .actions .action span { padding: .25em .75em; white-space: normal }
+  .actions .action:not(:only-child) { max-width: 45vw }
+  .actions .action:not(:only-child) kbd { display: none }
+  .hint { font-size: 12px; gap: .45em }
+  .hint b { margin-inline: .4em }
+  .conversation { display: flex; flex-direction: column; gap: 13px; width: min(94vw, 430px) }
+  .interview { padding: 65px 6px 23px }
+  .portrait { transform: none; --card: 100%; width: 100%; height: clamp(91px, 100vh - 560px, 188px) }
+  .portrait .face { object-position: center 22% }
+  .dialogue.panel { padding: clamp(18px, 4vw, 24px); width: 100% }
+  .exhibit { padding: 12px 0 }
+  .exhibit img { height: 72px; width: 22% }
+  .exhibit p { font-size: 15px }
+  .exhibit .eyebrow, .speaker { font-size: 11px }
+  blockquote { font-size: clamp(18px, 2.6vh, 21px) }
+  .tip { font-size: 13px; margin-top: 9px }
+  .dialogue .actions .action span { min-height: 49px }
+  .resolution { width: min(92vw, 435px) }
+  .final { padding: 18px 6px; place-items: center }
+  [data-view=ending] #backdrop { background-position: 12% center }
+  dialog { width: 95vw }
+  article { padding: 23px 20px }
+  .columns { grid-template-columns: 1fr; gap: 1em }
+  .columns li, .pairs li > div { gap: .8em }
+  .compare { min-height: 44px }
+  .pairs li { grid-template-columns: auto; gap: 3px }
+  .pairs li i, .pairs li:nth-child(2) i {
+    margin: 0 0 0 1.5em; width: 2px; height: 1.36em; transform: rotate(6deg);
+  }
+  .pairs i::before, .pairs i::after { top: 0; left: 50%; transform: translate(-50%, -50%) }
+  .pairs i::after { top: 100% }
+  li img { width: 3em; height: 3em }
+  #notice { font-size: 12px; bottom: 4px; padding: .5em .9em }
+}
+@media (max-width: 620px) and (max-height: 670px) and (min-height: 480px) {
+  .crest { display: none }
+  .board { padding-top: 50px }
+  .card { height: max(76px, (100dvh - 278px) / 3) }
+  .portrait { height: max(65px, 100dvh - 470px) }
+  .interview { padding-top: 54px; padding-bottom: 10px }
+  .dialogue.panel { padding: 15px }
+  .dialogue .actions { margin-top: 9px }
+  .tip { font-size: 12px }
+  .exhibit { padding: 5px 0 }
+  .exhibit img { width: 17%; height: 51px }
+  .exhibit .eyebrow { font-size: 10px; letter-spacing: .07em }
+  .question { font-size: 15px }
+  .actions .action { font-size: 15px }
+  .actions .action span { padding-inline: .62em }
+  .dialogue .actions .action span { min-height: 40px }
+  blockquote { font-size: 16px; margin: 7px 0; line-height: 1.25 }
+  .exhibit p { font-size: 14px; margin-top: 2px }
+  .journal { min-height: 40px }
+  .caption small { font-size: 10px }
+  .caption strong { font-size: 1.05em }
+  .hint { font-size: 11px }
+  .hint .active-keys kbd { display: none }
+  .culprit { width: 78px }
+  .resolution { font-size: 14px; padding: 13px; gap: 5px }
+  .final { padding-block: 10px }
+  .resolution .summary { padding: 8px 0 }
+  #notice { bottom: auto; top: 45px }
+}
+@media (pointer: coarse) {
+  kbd, .hint kbd { display: none }
+  .journal { min-height: 44px }
+}
+
+/* A photograph stamped at the border */
+.stamp { display: none }
+@media (min-width: 760px) and (min-height: 460px) {
+  .final { justify-items: end }
+  .resolution {
+    width: min(52vw, 55 * var(--size)); margin: 0 4vw 0 0;
+    padding: max(24px, 3 * var(--size)); gap: max(12px, 1.27 * var(--size));
+  }
+  .resolution .culprit {
+    position: absolute;
+    top: 50%; left: -9%;
+    transform: translate(-100%, -50%) rotate(-7deg);
+    width: min(26vw, 44vh, 500px);
+    border: max(7px, 1.05 * var(--size)) solid var(--paper);
+    border-bottom-width: max(24px, 2.9 * var(--size));
+    box-shadow: 0 15px 26px #0e0a09b3;
+    background: var(--paper);
+  }
+  .culprit img:first-child { border: 0; border-radius: 0; display: block; aspect-ratio: 4 / 5 }
+  .culprit .recovered { width: 41%; bottom: -19%; right: -17% }
+  .stamp {
+    display: block;
+    position: absolute;
+    width: max-content;
+    left: 3%; bottom: -3%;
+    background: #f7eacd;
+    color: #a02211;
+    border: .14em double;
+    transform: rotate(-6deg);
+    font: 900 min(3.2vw, 5vh)/1.13 Georgia, serif;
+    text-transform: uppercase;
+    padding: 0 .23em;
+    box-shadow: 0 0 0 3px #f7eacd, 0 5px 6px #0007;
+  }
+  .caught .stamp { color: #146352 }
+  .resolution h1 { font-size: min(3.75vw, 6vh); text-wrap: balance }
+}
+@media (min-width: 760px) and (max-width: 990px) and (min-height: 460px) {
+  .resolution { width: 56vw; margin-right: 1vw; padding: 22px; font-size: 15px }
+}

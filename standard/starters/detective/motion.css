@@ -1,0 +1,111 @@
+/* Night train and physical feedback */
+#weather, #weather::after { position: absolute; inset: 0; overflow: hidden }
+#weather::after {
+  content: '';
+  background: radial-gradient(circle at 7.5% 64%, #ffad3540, transparent 10%),
+    radial-gradient(circle at 92.5% 64%, #ffad3540, transparent 10%);
+  animation: glow 5s ease-in-out infinite alternate;
+}
+#weather i { position: absolute; opacity: 0; animation: rain linear infinite }
+#weather .drop {
+  width: 1px; height: 6vh; transform-origin: top;
+  background: linear-gradient(transparent, #a4d5ffb3 85%, white);
+}
+#weather .mote {
+  animation-name: drift;
+  width: 3px; height: 3px; border-radius: 50%;
+  box-shadow: 0 0 5px var(--accent); background: var(--accent);
+}
+[data-view=ending] #weather { display: none }
+@keyframes rain {
+  0% { transform: translate(1vw, 0) rotate(7deg); opacity: 0 }
+  24% { opacity: .44 }
+  72%, 100% { transform: translate(-2.2vw, 44vh) rotate(7deg); opacity: 0 }
+}
+@keyframes drift {
+  0% { transform: translate(0, 0); opacity: 0 }
+  50% { opacity: .8 }
+  100% { transform: translate(3vw, -26vh); opacity: 0 }
+}
+@keyframes glow { from { opacity: .28 } to { opacity: .98 } }
+@keyframes deal {
+  from { opacity: 0; translate: 0 22px; scale: .92; rotate: -3deg }
+  68% { opacity: 1; translate: 0 -3px }
+  to { translate: 0 0; scale: 1; rotate: 0deg }
+}
+@keyframes arrive {
+  from { opacity: 0; translate: 0 12px }
+  to { opacity: 1; translate: 0 0 }
+}
+@keyframes slide {
+  0% { opacity: 0; translate: -12px 0 }
+  100% { opacity: 1; translate: 0 0 }
+}
+@keyframes drop {
+  from { opacity: 0; scale: 1.45; rotate: -14deg }
+  65% { opacity: 1; scale: .92 }
+  to { scale: 1; rotate: 0deg }
+}
+@keyframes shimmer {
+  0%, 74% { filter: drop-shadow(0 0 10px #0eacfb77) }
+  82% { filter: drop-shadow(0 0 9px #0da7ff) brightness(1.6) }
+  96%, 100% { filter: drop-shadow(0 0 10px #0eacfb77) }
+}
+.crest img { animation: shimmer 5s infinite }
+.spread .card { animation: deal .38s cubic-bezier(.15,.55,.31,1) backwards }
+.spread .card:nth-child(2) { animation-delay: .045s }
+.spread .card:nth-child(3) { animation-delay: .09s }
+.portrait { animation: slide .25s ease-out backwards }
+.exhibit img { animation: drop .36s .13s ease-out backwards }
+.dialogue, dialog[open] { animation: arrive .25s ease-out backwards }
+@keyframes thread { from { clip-path: inset(0 100% 100% 0) } to { clip-path: inset(-8px) } }
+.pairs i { animation: thread .38s ease-out backwards }
+.pairs li:nth-child(2) i { animation-delay: .08s }
+.pairs li:nth-child(3) i { animation-delay: .16s }
+blockquote { animation: slide .27s .09s ease-out backwards }
+.burst { position: fixed; z-index: 8; pointer-events: none }
+.spark {
+  position: absolute;
+  width: 10px; height: 10px;
+  background: var(--light);
+  clip-path: polygon(0 50%, 40% 40%, 50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%);
+}
+.spark:nth-child(odd) { background: var(--accent); width: 6px; height: 6px }
+.exposure {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  background: radial-gradient(circle, var(--panel), var(--background) 72%);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: expose 1.28s linear both;
+}
+.exposure > img, .discovery { grid-area: 1 / 1; width: min(41vw, 41vh); filter: drop-shadow(0 9px 10px #0009) }
+.exposure > img { animation: search .65s ease-in-out forwards }
+.discovery {
+  width: min(29vw, 29vh);
+  animation: drop .32s ease-out .42s backwards;
+  filter: drop-shadow(0 0 20px #009dff);
+}
+.discovery img { display: block; width: 100% }
+.empty-bag .discovery {
+  color: var(--warning); border: .1em double; font: bold 6vh/1.1 var(--type);
+  width: auto; padding: .12em .5em; text-transform: uppercase;
+  background: var(--background); transform: rotate(-9deg); filter: none;
+}
+@keyframes expose {
+  0% { opacity: .86 }
+  20%, 72% { opacity: 1 }
+  100% { opacity: 0 }
+}
+@keyframes search {
+  0% { scale: .8 }
+  34%, 62% { rotate: 6deg; scale: 1.05 }
+  48%, 72% { rotate: -7deg }
+  100% { rotate: 0deg; scale: 1.3; opacity: .18; filter: brightness(1.7) blur(4px) }
+}
+.paused *, body:has(dialog[open]) #weather * { animation-play-state: paused }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important }
+}

@@ -1,0 +1,53 @@
+{
+  "format": "pof.starter-theme/1",
+  "names": {
+    "game": "Frostline",
+    "hero": "Mara",
+    "role": "mountain guide",
+    "cook": "Otis",
+    "scout": "Nell",
+    "dog": "Pip",
+    "lake": "Lark Lake",
+    "food": "Food",
+    "warmth": "Warmth",
+    "morale": "Morale"
+  },
+  "goal": {
+    "opening": "After the Storm",
+    "mission": "The pass is buried, {hero}. Keep your crew fed and warm for {days} days until help arrives.",
+    "days": 5
+  },
+  "palette": {
+    "background": "#0e1c25",
+    "surface": "#213541",
+    "ink": "#fff3d8",
+    "accent": "#ffbf65",
+    "text": "#d6e0df",
+    "food": "#a7d182",
+    "warmth": "#ff9f50",
+    "morale": "#ef8580",
+    "gain": "#a9dfa0",
+    "loss": "#ff9480",
+    "skyTint": "#00000000",
+    "coatTint": "#00000000"
+  },
+  "tuning": {
+    "food": 5,
+    "warmth": 6,
+    "morale": 5,
+    "capacity": 10,
+    "gather": 3,
+    "nightCost": 2,
+    "blizzardCost": 3,
+    "finalCost": 3
+  },
+  "twist": {
+    "visitor": "A husky in a snapped harness scratches at the door. A brass tag reads “{dog}”.",
+    "feedCost": 2,
+    "trailBonus": 2
+  },
+  "variants": [
+    { "id": "squall", "label": "Whiteout", "palette": { "accent": "#99deff", "skyTint": "#477cbb38" }, "tuning": { "food": 4, "warmth": 5, "morale": 4, "blizzardCost": 4 } },
+    { "id": "thaw", "label": "Early thaw", "palette": { "accent": "#ffd98e", "skyTint": "#ffb55519" }, "tuning": { "food": 7, "warmth": 7, "morale": 7, "nightCost": 1 } }
+  ]
+}

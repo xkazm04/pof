@@ -1,0 +1,8 @@
+{
+  "format": "pof.engine-game/1",
+  "id": "visual-novel",
+  "title": "Starfall Express",
+  "version": "1.0.0",
+  "data": ["theme.json"],
+  "saves": { "stores": ["host"] }
+}

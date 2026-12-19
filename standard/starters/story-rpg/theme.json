@@ -1,0 +1,74 @@
+{
+  "format": "pof.starter-theme/1",
+  "names": {
+    "game": "The Ember Trail",
+    "hero": "Rowan",
+    "role": "Lantern keeper",
+    "fox": "Lumi",
+    "owl": "Bram",
+    "ferry": "Redwing"
+  },
+  "goal": {
+    "title": "Light the beacon",
+    "opening": "The last ferry is drifting toward the rocks. Your beacon can cut through the fog.",
+    "mission": "Get the ferry home before the current carries it past the harbor.",
+    "victory": "Ferry saved",
+    "defeat": "Ferry lost"
+  },
+  "palette": {
+    "background": "#111022",
+    "card": "#282240",
+    "accent": "#ffd483",
+    "text": "#fff4db",
+    "muted": "#c4bbd6",
+    "gain": "#88edce",
+    "cost": "#ff9f91"
+  },
+  "tuning": {
+    "startingSparks": 3,
+    "capacity": 5,
+    "foxCost": 1,
+    "owlCost": 1,
+    "forage": 1,
+    "crystalYield": 1,
+    "foxBonus": 1,
+    "campYield": 2,
+    "signalCost": 1,
+    "stormCost": 2,
+    "buoyCost": 1,
+    "soloCost": 3,
+    "sharedCost": 2,
+    "prismCost": 4
+  },
+  "twist": {
+    "curse": true,
+    "warning": "“Light the beacon alone and you’ll grow fur. Three keepers can break the spell.”",
+    "lastOffer": "The wick is too cold. The tower offers a bargain. You can become its flame.",
+    "watch": "The Endless Watch",
+    "transformed": "The Scarlet Hare",
+    "released": "The New Keeper"
+  },
+  "look": {
+    "hero": "hero",
+    "cloakHue": 0,
+    "skyHue": 0,
+    "variant": "sunset"
+  },
+  "variants": [
+    { "id": "sunset", "label": "Sunset", "palette": {} },
+    {
+      "id": "glacier",
+      "label": "Glacier",
+      "palette": { "accent": "#94eefa", "background": "#09172a", "card": "#162f4b", "gain": "#bcf998" },
+      "skyHue": -55,
+      "cloakHue": -155
+    },
+    {
+      "id": "blossom",
+      "label": "Blossom",
+      "palette": { "accent": "#ffb5ce", "background": "#241225", "card": "#41223c", "cost": "#ffbd83" },
+      "skyHue": -19,
+      "cloakHue": -43
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "format": "pof.starter-theme/1",
+  "palette": {
+    "background": "#07191c",
+    "accent": "#ffd684",
+    "paper": "#fff3d3",
+    "ink": "#281503",
+    "panel": "#113837",
+    "good": "#9ae4a7",
+    "bad": "#ff9782",
+    "fox": "#ffac74",
+    "raccoon": "#9bdfb0",
+    "owl": "#d2b1ff"
+  },
+  "names": {
+    "game": "Briarbell",
+    "hero": "Rowan",
+    "scout": "Pip",
+    "mage": "Oona",
+    "village": "Fernwick",
+    "goal": "Ring the bell before dusk",
+    "peril": "At nightfall the briars will swallow {village}. Only the tower bell can hold them back."
+  },
+  "party": [
+    { "role": "Knight", "skill": "Might", "portrait": "fox", "hue": 0, "bio": "Won a sword fight with a soup ladle. Still carries it." },
+    { "role": "Rogue", "skill": "Agility", "portrait": "raccoon", "hue": 0, "bio": "Keeps a lockpick in each boot and a spare in {hero}’s." },
+    { "role": "Mage", "skill": "Magic", "portrait": "owl", "hue": 0, "bio": "Learned the language of storms. Sneezes sparks." }
+  ],
+  "look": { "sceneHue": 0, "saturation": 1, "tint": "#00000000", "frameHue": 0, "weather": "leaves" },
+  "tuning": {
+    "hearts": 3,
+    "luck": 1,
+    "difficulty": 0,
+    "bonus": [4, 3, 5],
+    "assist": 6,
+    "targets": {
+      "bridge": [12, 9, 15],
+      "wolf": [13, 9, 16],
+      "mill": [12, 14, 11],
+      "stair": [11, 13, 15],
+      "gate": [17, 15, 17],
+      "bell": [14, 16, 19]
+    },
+    "seed": 0
+  },
+  "twist": {
+    "repeatPenalty": 4,
+    "reveal": "The clapper blinks. A tiny dragon hangs by a silver chain. Every chime costs it a scale.",
+    "finalMoves": ["Strike the bell", "Pick the silver lock", "Teach it a new song"],
+    "endings": {
+      "ring": { "title": "One More Dawn", "text": "The bell rings. The thorns retreat. A single gold scale floats down into {hero}’s paw. Tomorrow, the three of you will come back with a file." },
+      "free": { "title": "On Golden Wings", "text": "The chain falls. On its first flight, the little dragon rings every weather vane in {village}. The briars shrivel all the way to their roots." },
+      "song": { "title": "A Thousand Bells", "text": "The dragon sings one clear note. From every kitchen in {village}, spoons and kettles sing it back. The chain snaps. Roses open on every thorn." },
+      "lost": { "title": "A Long Night", "text": "The last light slips behind the ridge. Briars close over {village}. Somewhere beneath them a tiny voice starts counting the hours until spring." }
+    }
+  },
+  "variant": "classic",
+  "variants": [
+    { "id": "gentle", "label": "Spring", "palette": { "accent": "#a9f6c2", "panel": "#0b573b" }, "look": { "sceneHue": 18, "frameHue": 84, "tint": "#34bd701c", "weather": "petals" }, "tuning": { "hearts": 4, "difficulty": -2 } },
+    { "id": "classic", "label": "Autumn", "palette": {}, "look": {}, "tuning": {} },
+    { "id": "hard", "label": "Frost", "palette": { "accent": "#bce6ff", "panel": "#1b3754" }, "look": { "sceneHue": 8, "saturation": 0.85, "tint": "#5885cc99", "frameHue": 172, "weather": "snow" }, "tuning": { "luck": 0, "difficulty": 2 } }
+  ]
+}

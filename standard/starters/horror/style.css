@@ -1,0 +1,309 @@
+* { box-sizing: border-box }
+:root {
+  color-scheme: dark;
+  --background: #0b0b0c;
+  --paper: #f4ede0;
+  --accent: #e44035;
+  --light: #ffdda0;
+  --dim: color-mix(in srgb, var(--paper) 66%, var(--background));
+  --line: color-mix(in srgb, var(--paper) 24%, transparent);
+  --wash: color-mix(in srgb, var(--accent) var(--ink, 78%), #230405);
+  --mono: 'Courier New', monospace;
+  --serif: Georgia, 'Times New Roman', serif;
+  font: clamp(13px, min(1.25vw, 2.32vh), 26px) var(--serif);
+  color: var(--paper);
+  background: var(--background);
+}
+body, h1, h2, p { margin: 0 }
+body { overflow-x: hidden; overscroll-behavior: none }
+button, select, input { color: inherit; font: inherit; cursor: pointer; touch-action: manipulation }
+button { position: relative; border: 0; background: none; padding: 0 }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--light); outline-offset: 3px }
+button:active { scale: .975 }
+svg {
+  display: block; width: 1.48rem; height: 1.48rem; stroke: currentColor;
+  fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;
+}
+.defs { position: absolute; width: 0; height: 0 }
+#game { position: relative; isolation: isolate; overflow: hidden; user-select: none }
+#stage, #picture, .edges, #dust, #flash { position: absolute; inset: 0; pointer-events: none }
+#stage { z-index: -1; overflow: hidden }
+#flash { opacity: 0 }
+#picture { transition: opacity .25s }
+.plate {
+  position: absolute; inset: 0 0 0 auto; height: 100%; width: max(59%, 90vh);
+  overflow: hidden; container-type: size; --x: 50%; --y: 50%;
+  mask-image: linear-gradient(90deg, transparent, #000 21%);
+}
+.plate.hall {
+  width: 100%; --x: 72%; --y: 48%; mask-image: none;
+}
+.plate.trade { --y: 0% }
+.artwork {
+  position: absolute; width: max(100cqw, 100cqh); aspect-ratio: 1;
+  left: var(--x); top: var(--y); translate: calc(-1 * var(--x)) calc(-1 * var(--y));
+  background: var(--plate) center / cover no-repeat;
+}
+.hall .artwork { width: max(100cqw, 177.684cqh); aspect-ratio: 1672 / 941 }
+.edges {
+  background:
+    linear-gradient(90deg, var(--background) 0%, transparent 58%),
+    linear-gradient(#060608d6, transparent 22%, transparent 78%, #060608a6);
+}
+#game:not([data-art="hall"]) .edges {
+  background:
+    linear-gradient(90deg, var(--background) 30%, transparent 58%),
+    linear-gradient(#060608e0, transparent 21%, transparent 75%, #060608ac);
+}
+.layout {
+  display: flex; flex-direction: column; justify-content: space-between;
+  min-height: 100dvh; padding: 2rem 4.5% 1.9rem 6.1%;
+}
+header, #power, nav, footer, footer span, .tag, .actions, label { display: flex; align-items: center }
+header { gap: 1.75rem }
+nav { margin-left: auto; gap: .55rem }
+nav button, #close {
+  display: grid; place-items: center; width: 2.65rem; height: 2.65rem;
+  color: var(--paper); filter: drop-shadow(0 1px 5px #000); transition: color .18s;
+}
+nav button:hover, #close:hover { color: var(--light) }
+.print {
+  display: inline-block; width: 3.35rem; aspect-ratio: 1; background: currentColor;
+  mask: url("./art/symbols.webp") 0 0 / 200% 200% no-repeat;
+}
+.bulb { color: var(--light); filter: drop-shadow(0 0 5px var(--light)) }
+#power { color: var(--light); margin-left: -.55rem; gap: .45rem }
+.gauge { width: 8.6rem }
+.tag { font: bold .85rem/1.1 var(--mono); letter-spacing: .16em; text-transform: uppercase }
+#amount { margin-left: auto; letter-spacing: .07em; font-weight: normal; white-space: nowrap }
+#bars { display: flex; gap: .21rem; height: .55rem; margin-top: .42rem }
+#bars i { background: #37302c; flex: 1; transform: skew(-9deg) }
+#bars .on { background: var(--light); box-shadow: 0 0 .76rem color-mix(in srgb, var(--light) 26%, transparent) }
+.mission { border-left: 1px solid var(--line); padding-left: 1.65rem }
+#objective { color: var(--dim); font-size: .73rem }
+#goal { font-size: 1.08rem; margin-top: .28rem }
+#story { width: 28rem; max-width: 100%; margin: 1.7rem 0; container-type: inline-size }
+#place, #eyebrow { color: var(--accent); gap: .8rem; letter-spacing: .19em }
+#place::before, #eyebrow::before {
+  content: ''; width: 3rem; height: .38rem; background: currentColor;
+  mask: url("./art/slash.webp") center / 100% 100% no-repeat;
+}
+h1 {
+  --size: 4.1rem;
+  position: relative; font: bold min(var(--size), var(--fit, 100cqw))/.98 'Times New Roman', serif; text-transform: uppercase;
+  width: 114%; letter-spacing: -.004em; word-spacing: .045em; transform-origin: left; transform: scaleX(.88);
+  margin: .55rem 0 1.5rem -.04em; overflow-wrap: anywhere;
+}
+[data-art="hall"] h1 { --size: 5.64rem; letter-spacing: -.012em }
+h1 span { display: inline-block; max-width: 100%; mask: var(--wear, none) repeat; text-wrap: balance }
+h1::after {
+  content: ''; position: absolute; bottom: -.57rem; left: .04em; height: .84rem; width: 63%;
+  background: var(--accent); mask: url("./art/slash.webp") center / 100% 100% no-repeat;
+  transform: rotate(1.5deg);
+}
+#copy { font-size: 1.31rem; line-height: 1.45; text-wrap: pretty; text-shadow: 0 2px 6px #000 }
+#copy em { color: var(--paper) }
+[data-art="hall"] #copy em { display: block }
+#choices { display: grid; gap: .78rem; margin-top: 1.85rem }
+.choice {
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: 1rem;
+  width: 100%; min-height: 3.48rem; padding: .6rem 1.23rem; background: #0d0e10b0;
+  text-align: left; font-size: 1.18rem; transition: translate .14s, scale .12s;
+}
+.choice::before, .choice::after {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+}
+.choice::before {
+  inset: -50% -4.7%; clip-path: inset(19% 1%);
+  background: color-mix(in srgb, var(--paper) 46%, transparent);
+  mask: url("./art/frame.webp") center / 100% 100% no-repeat;
+}
+.choice::after {
+  inset: -9% -2%; opacity: 0; transition: opacity .13s;
+  background: linear-gradient(105deg, var(--wash), color-mix(in srgb, var(--wash) 67%, #140505));
+  mask: url("./art/paint.webp") center / 100% 100% no-repeat;
+}
+.choice.selected { translate: .38rem 0; color: #fff9ee; text-shadow: 0 1px 3px #32030a }
+.choice.selected::before { opacity: 0 }
+.choice.selected::after { opacity: 1 }
+.choice b {
+  display: grid; place-items: center; flex: 0 0 1.68rem; height: 1.68rem;
+  border: 1px solid currentColor; font: bold 1.04rem/1 var(--mono); color: var(--dim);
+}
+.selected b { border-color: #ffffff99; color: inherit }
+.price { margin-left: auto; color: var(--light); display: flex; align-items: center; gap: .25rem; font: 1rem var(--mono) }
+.price svg { width: 1rem; height: 1.14rem }
+.selected .price { color: inherit }
+footer { gap: 1.55rem; font: .81rem var(--mono); color: var(--dim) }
+#game.focused #focus-hint { display: none }
+#game:focus-visible, .choice:focus-visible { outline: none }
+#game:focus-visible .selected b, .choice:focus-visible b {
+  background: var(--paper); color: var(--background); text-shadow: none;
+  outline: 1px solid var(--paper); outline-offset: 2px;
+}
+#focus-hint { color: var(--light) }
+kbd {
+  border-radius: 2px; border: 1px solid #8785818c; font: .85rem var(--mono);
+  padding: .16rem .33rem; text-align: center; min-width: 1.46rem; margin-right: .25rem;
+}
+kbd:last-child { margin-right: .52rem }
+
+/* Journal and controls */
+dialog {
+  width: min(94vw, 29rem); max-height: 88dvh; padding: 2rem;
+  color: var(--paper); background: var(--background); border: 1px solid var(--line);
+  box-shadow: 0 1rem 5rem #000; overscroll-behavior: contain;
+}
+dialog::backdrop { background: #020205bf }
+#close { position: absolute; right: .6rem; top: .6rem }
+#close:focus-visible { outline-offset: -5px }
+#eyebrow { margin-right: 1.8rem; overflow-wrap: anywhere }
+h2 { font-size: 2.45rem; margin: .55rem 0 1rem; overflow-wrap: anywhere }
+#panel p, #inventory { font: 1.08rem/1.5 var(--serif); color: var(--paper); padding-bottom: 1rem }
+#inventory { color: var(--light) }
+#trail, #endings { margin: 0; padding: 0; list-style: none }
+#trail li, #endings li { display: flex; align-items: baseline; gap: .75rem; font-size: 1.04rem; padding: .56rem 0; border-top: 1px solid var(--line) }
+#trail b, #endings b { font: bold .82rem var(--mono); color: var(--dim) }
+.tabs { display: flex; margin: 0 0 1rem }
+.tabs button {
+  flex: 1; min-height: max(42px, 2.6rem); font: bold .9rem var(--mono);
+  color: var(--dim); border-bottom: 1px solid var(--line);
+}
+.tabs [aria-pressed=true] { color: #fff; background: var(--wash); mask: url("./art/paint.webp") center / 100% 100% }
+.tabs [aria-pressed=true]:focus-visible { text-decoration: underline }
+#trail:empty::after { content: 'No choices made yet.'; color: var(--dim); font-style: italic }
+#endings li { align-items: center; padding: .51rem 0; font-size: .99rem; color: var(--dim) }
+#endings li:first-child { border-top: none }
+#endings strong { display: block; color: var(--paper); margin-bottom: .14rem; font-size: 1.15rem }
+#endings b { margin-right: .64rem }
+#endings [aria-current] strong, #endings [aria-current] b { color: var(--light) }
+.thumbnail {
+  display: grid; place-items: center; flex: 0 0 4.2rem; height: 3.55rem;
+  background: #070707 center 42% / cover; border: 1px solid var(--line);
+  filter: hue-rotate(var(--hue)); font-size: 1.7rem; font-style: italic;
+}
+label { justify-content: space-between; font-size: 1.13rem; min-height: 3.25rem; border-top: 1px solid var(--line) }
+select { padding: .35rem; background: var(--background); border: 1px solid var(--line); font-size: 1rem }
+input { accent-color: var(--accent); width: 1.3rem; height: 1.3rem }
+.actions { gap: .8rem; margin-top: 1.15rem }
+.actions button { flex: 1; min-height: 2.9rem; border: 1px solid var(--line); font-size: 1.08rem }
+.actions button:hover, #resume { background: var(--wash); color: #fff }
+#receipt {
+  position: absolute; bottom: 1.8rem; right: 5%; pointer-events: none; opacity: 0;
+  color: var(--light); background: #0a0909ed; padding: .7rem 1rem;
+  font: bold .9rem var(--mono); letter-spacing: .07em; text-transform: uppercase;
+}
+
+@media (min-aspect-ratio: 21/10) {
+  .plate { width: 106vh; right: 3%; mask-image: linear-gradient(90deg, transparent, black 18%, black 91%, transparent) }
+  .plate.hall { width: 211vh; right: 0; mask-image: linear-gradient(90deg, transparent 25%, black 50%) }
+  .layout { padding-inline: 8% }
+}
+@media (max-aspect-ratio: 3/2) {
+  .plate { width: 61%; height: auto; top: 50%; translate: 0 -50%; aspect-ratio: 1; bottom: auto;
+    mask-image: linear-gradient(90deg, transparent, black 25%), linear-gradient(transparent, black 11%, black 85%, transparent); mask-composite: intersect }
+  .plate.hall { width: 100%; aspect-ratio: 1.52; --x: 76%; --y: 45%;
+    mask-image: linear-gradient(transparent, black 13%, black 83%, transparent) }
+  #story { width: min(45vw, 29rem) }
+  .choice { padding-inline: .88rem; gap: .69rem }
+  .layout { padding-inline: 4.8% }
+}
+@media (max-aspect-ratio: 1), (max-width: 685px) and (min-height: 550px) {
+  :root { font-size: clamp(14px, min(3.9vw, 1.84vh), 20px) }
+  .layout { padding: .85rem 6% 1.35rem; justify-content: flex-start }
+  header { gap: .5rem; flex-wrap: wrap }
+  nav { gap: .15rem }
+  nav button { width: max(44px, 2.65rem); height: max(44px, 2.8rem) }
+  #power { gap: .12rem }
+  .bulb { width: 2.85rem }
+  .gauge { width: 6.7rem }
+  #bars { height: .4rem; margin-top: .23rem }
+  .mission { order: 3; border: 0; padding: 0; width: 100%; text-shadow: 0 1px 5px #000 }
+  #objective { display: none }
+  #goal { font-size: 1rem; margin: 0 }
+  #game .edges {
+    background: linear-gradient(#060608, #06060898 12%, transparent 25%, transparent 34%, var(--background) 54%) !important;
+  }
+  .plate, .plate.hall {
+    width: 100%; height: 52dvh; translate: 0; top: 1.6rem; bottom: auto;
+    --x: 90%; --y: 37%; mask: none;
+  }
+  .plate:not(.hall) { --x: 50%; --y: 42% }
+  #story { width: 100%; max-width: 34rem; margin: auto auto 0; padding-top: 28dvh }
+  #place { text-shadow: 0 1px 3px #000; font-size: .79rem }
+  h1, [data-art="hall"] h1 { --size: 3rem; margin: .3rem 0 .93rem }
+  h1::after { height: .61rem; bottom: -.37rem }
+  #copy { font-size: 1.13rem; line-height: 1.37 }
+  #choices { margin-top: 1.15rem; gap: .67rem }
+  .choice { font-size: 1.05rem; min-height: max(44px, 3.19rem); gap: .7rem; padding: .5rem .76rem }
+  .choice.selected { translate: 0 0 }
+  .price { font-size: .91rem }
+  footer { display: none }
+  #receipt { bottom: auto; top: 15%; right: 6%; font-size: .79rem }
+  dialog { padding: 1.5rem }
+  #close { top: .52rem; right: .52rem; width: 44px; height: 44px }
+  h2 { font-size: 2.08rem }
+  .tabs button { font-size: .85rem }
+  #endings strong { font-size: 1.1rem }
+}
+@media (max-height: 635px) and (max-aspect-ratio: 1) {
+  :root { font-size: 13px }
+  .layout { padding: .3rem 5% .78rem }
+  header { gap: .05rem }
+  #story { padding-top: 18dvh }
+  #copy { line-height: 1.28 }
+  h1, [data-art="hall"] h1 { --size: 2.65rem }
+  #choices { gap: .5rem; margin-top: .8rem }
+  #game .edges { background: linear-gradient(#060608ed, transparent 25%, #0003 32%, var(--background) 47%) !important }
+  .plate, .plate.hall { height: 44dvh; top: .45rem }
+  .plate:not(.hall) { --y: 46% }
+  .plate.nell, .plate.trade { --y: 0% }
+  dialog { padding: 1.12rem }
+  h2 { font-size: 1.92rem; margin: .87rem 0 .58rem }
+  .tabs { margin-bottom: .5rem }
+  #endings li { padding: .38rem 0 }
+  #close { top: 0; right: 0 }
+}
+@media (max-height: 580px) and (min-aspect-ratio: 11/10) {
+  :root { font-size: clamp(11px, 2.45vh, 13px) }
+  .layout { padding: .9rem 4%; justify-content: flex-start }
+  #story { margin: auto 0; padding-block: .35rem; width: min(48vw, 31rem) }
+  h1, [data-art="hall"] h1 { --size: 3.4rem; margin: .25rem 0 .8rem }
+  h1::after { height: .4rem; bottom: -.32rem }
+  #copy { font-size: 1.23rem; line-height: 1.23 }
+  #choices { gap: .57rem; margin-top: .85rem }
+  .choice { min-height: 3.18rem; padding: .42rem .7rem; gap: .6rem }
+  header { gap: 1rem }
+  .mission { padding-left: 1rem }
+  nav { gap: .25rem }
+  #goal { font-size: 1.1rem }
+  footer { display: none }
+}
+@media (min-aspect-ratio: 11/10) and (max-height: 580px) and (min-height: 420px) {
+  .layout { padding: 1.65rem 4% }
+  h1, [data-art="hall"] h1 { --size: 4.3rem; margin: .42rem 0 1.2rem }
+  #story { width: 43vw }
+  #copy { font-size: 1.32rem; line-height: 1.4 }
+  #choices { gap: .8rem; margin-top: 1.42rem }
+  .choice { min-height: 3.48rem }
+  footer { display: flex }
+}
+@media (min-aspect-ratio: 11/10) and (max-height: 315px) {
+  :root { font-size: 10.5px }
+  .layout { padding: .42rem 4% }
+  .bulb { width: 2.85rem }
+  #story { padding: .12rem 0 }
+  #copy { line-height: 1.17 }
+  h1, [data-art="hall"] h1 { --size: 3rem; margin: .13rem 0 .58rem }
+  #choices { gap: .45rem; margin-top: .65rem }
+  .choice { min-height: 2.95rem }
+}
+
+.plate { filter: hue-rotate(var(--hue)) }
+#power.low, .low .bulb, .price.danger { color: color-mix(in srgb, var(--accent) 84%, white) }
+.low #bars .on { background: currentColor; box-shadow: 0 0 .92rem var(--accent) }
+.selected .price.danger { color: inherit }
+.danger::after {
+  content: '!'; display: grid; place-items: center; width: 1.1em; height: 1.1em;
+  line-height: 1; border: 1px solid currentColor; border-radius: 50%; font-weight: bold
+}

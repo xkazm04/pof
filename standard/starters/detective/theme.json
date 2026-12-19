@@ -1,0 +1,97 @@
+{
+  "format": "pof.starter-theme/1",
+  "palette": {
+    "background": "#061118",
+    "panel": "#0b222a",
+    "accent": "#f7ca78",
+    "paper": "#fff2d6",
+    "success": "#8fdfc2",
+    "warning": "#ff9d80"
+  },
+  "names": {
+    "game": "The Velvet Line",
+    "hero": "Inspector Finch",
+    "jewel": "Midnight Sapphire",
+    "fox": "Ruby Vale",
+    "cat": "Felix Noir",
+    "badger": "Otto Briggs",
+    "hatbox": "Hatbox",
+    "violin": "Violin case",
+    "mailbag": "Mailbag"
+  },
+  "tuning": {
+    "questions": 5,
+    "dawnHour": 6
+  },
+  "goal": "The {jewel} is missing. Question all three and catch the thief before dawn.",
+  "brief": "At midnight someone took the {jewel} from the vault. The only three suspects helped search the luggage. Each checked a different bag.",
+  "twist": "Only the thief lies. Their alibi is false and the bag they checked holds the jewel.",
+  "variants": [
+    { "id": "moon", "label": "Moonrise", "culprit": "cat", "bags": ["mailbag", "hatbox", "violin"] },
+    { "id": "encore", "label": "Encore", "culprit": "fox", "bags": ["violin", "hatbox", "mailbag"] },
+    { "id": "sleeper", "label": "Nightfall", "culprit": "badger", "bags": ["hatbox", "violin", "mailbag"] }
+  ],
+  "suspects": {
+    "fox": {
+      "role": "The Singer",
+      "alibi": "At midnight? In the recording booth, darling. I sang my new waltz straight onto wax in a single take.",
+      "claim": "Cutting a record at midnight.",
+      "exhibit": "ticket",
+      "checks": "badger",
+      "supports": "The last passenger boarded Coach Nine. The conductor punched this fare at midnight.",
+      "contradicts": "Coach Nine was left at the depot. Tonight’s tickets only run up to Eight.",
+      "confront": "You’ll recognize this record. Which bag did you check?",
+      "aside": "{fox.first} hums along as you turn the record over.",
+      "tell": "{fox.first} slides a thumb over the recording time.",
+      "confession": "“The club wanted the price of a grand piano to let me out of my contract. I thought I’d give them a stone.”",
+      "explanation": "The recording ended before midnight. {fox} had time to slip into the vault."
+    },
+    "cat": {
+      "role": "The Illusionist",
+      "alibi": "I was out on the rear deck. At the stroke of twelve I watched the moon split into a hundred pieces on the lake.",
+      "claim": "Watching the moon on the lake at midnight.",
+      "exhibit": "record",
+      "checks": "fox",
+      "supports": "The studio’s only take tonight ran from 11:56 PM to 12:04 AM. One uninterrupted waltz.",
+      "contradicts": "The studio’s only take tonight ended at 11:40 PM. The booth was locked at 11:45.",
+      "confront": "Keep an eye on this route log. Which bag did you check?",
+      "aside": "{cat.first} traces the curve of the lake with one claw.",
+      "tell": "{cat.first} folds the map right down the tunnel.",
+      "confession": "“I could make a coin disappear at six. I wanted to know what it felt like to keep it.”",
+      "explanation": "At midnight the train was inside a tunnel. {cat} couldn’t have seen the moon."
+    },
+    "badger": {
+      "role": "The Conductor",
+      "alibi": "Coach Nine. Last carriage on the train. I punched the final fare just as my watch struck twelve.",
+      "claim": "Punching a ticket in Coach Nine at midnight.",
+      "exhibit": "route",
+      "checks": "cat",
+      "supports": "We crossed the lakeside viaduct at midnight. Clear skies all the way to the tunnel.",
+      "contradicts": "The train entered Blackpine Tunnel at 11:53 PM and emerged at 12:07 AM.",
+      "confront": "Take a look at this fare. Which bag did you check?",
+      "aside": "{badger.first} fits the punch neatly over the hole.",
+      "tell": "The ticket shakes as {badger.first} tries to pocket it.",
+      "confession": "“Forty years on this line. They gave me a watch and a week’s pay. I took my pension.”",
+      "explanation": "The train ended at Coach Eight. {badger} invented a whole carriage for an alibi."
+    }
+  },
+  "exhibits": {
+    "ticket": "Passenger ticket",
+    "record": "Studio recording",
+    "route": "Route log"
+  },
+  "luggage": {
+    "hatbox": {
+      "answer": "I undid the ribbon on the {hatbox}. A hatpin, some tissue, a dead moth. No jewel in there.",
+      "hidingPlace": "under the satin lining of the {hatbox}"
+    },
+    "violin": {
+      "answer": "I ran a finger round every seam of the {violin}. Just rosin dust and a snapped string. No jewel.",
+      "hidingPlace": "inside the hollow handle of the {violin}"
+    },
+    "mailbag": {
+      "answer": "I emptied the {mailbag} onto the table. Three hundred letters, one rather sweet postcard. No jewel.",
+      "hidingPlace": "in a waxed envelope at the bottom of the {mailbag}"
+    }
+  }
+}

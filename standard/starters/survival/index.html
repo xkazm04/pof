@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1c25">
+  <title>Survival</title>
+  <link rel="preload" href="./art/dawn.webp" as="image" crossorigin="anonymous">
+  <link rel="stylesheet" href="./game.css">
+</head>
+<body>
+  <main tabindex="0" aria-label="Survival game">
+    <header>
+      <div class="brand"><span id="emblem"></span><span id="name"></span></div>
+      <section id="meters" aria-label="Crew condition"></section>
+      <nav aria-label="Game menu">
+        <button id="journal" title="Journal (J)" aria-label="Journal"></button>
+        <button id="help" title="How to play and difficulty (?)" aria-label="How to play and difficulty"></button>
+      </nav>
+    </header>
+    <div id="landscape" aria-hidden="true">
+      <div id="pictures"></div>
+      <canvas id="weather"></canvas>
+      <div id="tint"></div>
+      <div id="seam"></div>
+    </div>
+    <section id="story" aria-labelledby="heading">
+      <div id="chapter" aria-live="polite" aria-atomic="true">
+        <div id="phase" class="eyebrow"></div>
+        <h1 id="heading"></h1>
+        <p id="prose"></p>
+        <span id="condition" class="sr"></span>
+      </div>
+      <div id="actions" role="group" aria-label="Choose your action"></div>
+      <footer id="hint"></footer>
+    </section>
+  </main>
+  <dialog aria-labelledby="panelTitle">
+    <div class="paper">
+      <div class="panel-top">
+        <h2 id="panelTitle"></h2>
+        <button id="close" aria-label="Close" title="Close (Esc)"></button>
+      </div>
+      <div id="panel"></div>
+    </div>
+  </dialog>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

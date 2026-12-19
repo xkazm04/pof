@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Call Me Sunday</title>
+  <link rel="preload" href="./art/rooftop.webp" as="image">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./motion.css">
+  <link rel="stylesheet" href="./sizes.css">
+</head>
+<body>
+  <main id="game" tabindex="0">
+    <div id="view" aria-hidden="true"></div>
+    <div id="weather" aria-hidden="true"></div>
+    <header>
+      <div class="date chip">
+        <img src="./art/calendar.webp" alt="">
+        <div><strong id="day"></strong><div id="week"></div></div>
+      </div>
+      <div class="brand">
+        <h1></h1>
+        <div id="goal"></div>
+      </div>
+      <nav>
+        <button id="journal" class="chip" aria-label="Diary" title="Diary (D)">
+          <img src="./art/diary.webp" alt=""><span>Diary</span>
+        </button>
+        <button id="menu" class="chip" aria-label="Menu" title="Menu (Esc)"><i></i></button>
+      </nav>
+    </header>
+    <div id="stage" aria-hidden="true"></div>
+    <section id="story" aria-live="polite" aria-atomic="true">
+      <div id="meters"></div>
+      <div class="frame">
+        <div id="words"></div>
+        <div id="actions"></div>
+      </div>
+    </section>
+    <footer></footer>
+    <div id="effects" aria-hidden="true"></div>
+  </main>
+  <dialog aria-labelledby="modal-title">
+    <section class="frame">
+      <button class="chip close" aria-label="Close">×</button>
+      <h2 id="modal-title"></h2>
+      <div id="pages"></div>
+    </section>
+  </dialog>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

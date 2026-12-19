@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Starfall Express</title>
+  <link rel="stylesheet" href="./game.css">
+</head>
+<body>
+  <svg width="0" height="0" class="icons" aria-hidden="true">
+    <defs>
+      <path id="spark" d="M12 0C13.5 9.5 14.5 10 24 12C14.5 14 13.5 14.5 12 24C10.5 14.5 9.5 14 0 12C9.5 10 10.5 9.5 12 0Z" fill="currentColor" stroke="none"/>
+      <path id="star" d="M12 1.6l3.05 6.78 7.4.83-5.5 5.01 1.52 7.37L12 17.82l-6.47 3.77 1.52-7.37-5.5-5.01 7.4-.83Z"/>
+      <g id="book"><path d="M12 6Q8 3 2 4.5v14Q8 17 12 20q4-3 10-1.5v-14Q16 3 12 6v14"/><path d="M5 8q2-.3 4 .5M5 11.5q2-.3 4 .5M15 8.5q2-.8 4-.5M15 12q2-.8 4-.5"/></g>
+      <g id="cog"><path d="m9.5 4 .65-2h3.7l.65 2 2.2 1.3 2.1-.5 1.9 3.1-1.6 1.8v2.6l1.6 1.8-1.9 3.2-2.1-.6-2.2 1.3-.65 2h-3.7l-.65-2-2.2-1.3-2.1.6-1.9-3.2 1.6-1.8V9.7L3.3 7.9l1.9-3.1 2.1.5Z" transform="translate(0 1)"/><circle cx="12" cy="12" r="3.3"/></g>
+      <g id="watch"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></g>
+      <g id="back"><path d="M9 5 3 11l6 6M4 11h10q6 0 7 8"/></g>
+      <g id="close"><path d="m5 5 14 14m0-14L5 19"/></g>
+      <g id="lock"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 15v2"/></g>
+      <g id="arrow"><path d="M3 12h17m-7-7 7 7-7 7"/></g>
+      <g id="train"><rect x="5" y="2" width="14" height="16" rx="4"/><path d="M5 11h14M5.5 6h13M12 6v5M9 18l-3 4m9-4 3 4m-10-2h8M9 14.5h.2m5.6 0h.2"/></g>
+    </defs>
+  </svg>
+
+  <main id="stage">
+    <div id="view" aria-hidden="true">
+      <img class="landscape" id="platform" src="./art/platform.webp" alt="">
+      <img class="landscape" id="postcard" alt="" hidden>
+      <div id="lights"></div>
+      <div id="cast"><img id="portrait" src="./art/offer.webp" alt=""></div>
+      <div class="shade"></div>
+      <div id="flare"></div>
+    </div>
+
+    <header>
+      <div class="brand">
+        <svg class="crest" viewBox="0 0 68 62" aria-hidden="true">
+          <g fill="currentColor">
+            <path d="M26 17Q12 16 0 10Q1 20 24 22L5 20Q9 27 23 27L10 26Q15 33 26 31ZM42 17Q56 16 68 10Q67 20 44 22L63 20Q59 27 45 27L58 26Q53 33 42 31Z"/>
+            <path d="M34 0L39 19 52 24 39 29 34 47 29 29 16 24 29 19Z"/>
+            <path d="M34 4V24L38 20ZM34 44V24L30 28ZM20 24H34L29 20ZM48 24H34L39 28Z" fill="#946134"/>
+          </g>
+          <path d="M11 33Q34 61 57 33" stroke="currentColor" stroke-width="1.5" fill="none"/>
+          <use href="#spark" transform="translate(29 49) scale(.42)"/>
+        </svg>
+        <div>
+          <h1 id="title"></h1>
+          <div class="where">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#train"/></svg><span id="place"></span>
+            <i></i>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#watch"/></svg><time id="clock"></time>
+          </div>
+        </div>
+      </div>
+      <div class="tools">
+        <button id="meter" aria-haspopup="dialog">
+          <span id="stat"></span><span id="stars" aria-hidden="true"></span>
+          <span id="change" aria-hidden="true"></span>
+        </button>
+        <button id="log" class="round" title="Travel journal (L)" aria-label="Travel journal" aria-haspopup="dialog">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#book"/></svg>
+        </button>
+        <button id="options" class="round" title="Settings (Esc)" aria-label="Settings" aria-haspopup="dialog">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#cog"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="dialogue" class="frame" aria-label="Dialogue">
+      <h2 id="ribbon">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#spark"/></svg><span id="speaker"></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#spark"/></svg>
+      </h2>
+      <p id="line" aria-live="polite" aria-atomic="true"></p>
+      <span id="objective"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#spark"/></svg><span></span></span>
+      <div class="hints">
+        <button id="undo" title="Previous choice (Backspace)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#back"/></svg>Back</button>
+        <span id="instructions"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> or click to choose</span>
+      </div>
+    </section>
+    <section id="actions" aria-label="Your reply"></section>
+    <span class="sr" id="announce" role="status"></span>
+  </main>
+
+  <dialog id="panel" class="frame" aria-labelledby="heading">
+    <div class="panel-top">
+      <h2 id="heading"></h2>
+      <button id="dismiss" class="round" aria-label="Close" title="Close (Esc)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+    <div id="content"></div>
+  </dialog>
+  <dialog id="gallery" aria-labelledby="picture-title">
+    <img id="picture" alt="">
+    <div>
+      <h2 id="picture-title"></h2>
+      <button id="leave-picture" class="round" aria-label="Close illustration" title="Close (Esc)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#close"/></svg></button>
+    </div>
+  </dialog>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

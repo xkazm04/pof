@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <title>Bramblekeep</title>
+    <link rel="preload" href="./art/vista.webp" as="image">
+    <link rel="preload" href="./art/fox.webp" as="image">
+    <link rel="preload" href="./art/parchment.webp" as="image">
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <div id="kingdom">
+      <div class="landscape" aria-hidden="true">
+        <div class="valley"></div>
+        <div class="winter"></div>
+        <div class="shade"></div>
+        <div id="weather"></div>
+        <div id="festival"></div>
+      </div>
+      <header>
+        <div class="realm">
+          <div class="standard"><img src="./art/crown.webp" alt=""></div>
+          <div><h1></h1><div id="hero"></div></div>
+        </div>
+        <div id="stocks" role="group" aria-label="Kingdom resources"></div>
+        <nav aria-label="Court">
+          <button id="book" class="square" title="Royal chronicle (C)" aria-label="Royal chronicle" aria-keyshortcuts="c" aria-haspopup="dialog"><img src="./art/book.webp" alt=""></button>
+          <button id="options" class="square" title="Settings (Esc)" aria-label="Settings" aria-keyshortcuts="Escape" aria-haspopup="dialog"><img src="./art/gear.webp" alt=""></button>
+        </nav>
+      </header>
+      <main>
+        <div id="actor"></div>
+        <section class="audience" aria-labelledby="title">
+          <div class="paper" id="petition">
+            <div class="ribbon"><div id="date"></div></div>
+            <div class="words">
+              <h2 id="title"></h2>
+              <div class="flourish" aria-hidden="true"><i></i></div>
+              <p id="speech"></p>
+            </div>
+            <div id="decrees"></div>
+          </div>
+          <div id="objective"></div>
+        </section>
+      </main>
+      <div id="announcement" class="sr" role="status" aria-atomic="true"></div>
+    </div>
+    <dialog aria-labelledby="modal-heading">
+      <div class="paper">
+        <button id="close" class="square" aria-label="Close">×</button>
+        <h2 id="modal-heading"></h2>
+        <div class="flourish" aria-hidden="true"><i></i></div>
+        <div id="pages" tabindex="0" role="region" aria-labelledby="modal-heading"></div>
+      </div>
+    </dialog>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

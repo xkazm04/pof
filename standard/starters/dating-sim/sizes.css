@@ -1,0 +1,138 @@
+/* Tablets and taller windows. */
+@media (max-aspect-ratio: 3/2) {
+  #stage, #story { width: 94vw }
+  .actor { max-height: 65vw; bottom: -19% }
+  #game:not(.pair) .actor { max-height: 81vw; bottom: -26% }
+  .prop { left: 80% }
+  .meter { font-size: clamp(17px, 2.4vw, 36px) }
+  .frame { padding-block: 3.3vw }
+  #words { min-height: 3em }
+  .choice { padding-inline: .5em; gap: .45em }
+  .choice img { height: 1.45em }
+  .ending #stage { align-items: end; padding-bottom: 4vh }
+  .keepsake { width: min(93%,146cqh) }
+}
+@media (max-width: 760px) and (min-aspect-ratio: 1/1) {
+  #journal span { display: none }
+  #journal { padding-inline: .6em }
+}
+@media (max-aspect-ratio: 1/1) {
+  :root { --pixel: clamp(2px, .54vw, 4px) }
+  body { font-size: clamp(18px, 3.6vw, 29px) }
+  header { position: relative; grid-template-columns: 1fr auto; padding: 2.4vh 4vw 0; row-gap: 2.4vh }
+  .brand { grid-area: 1/1/2/-1; gap: .65em }
+  h1 { font-size: clamp(27px, 7.4vw, 54px); max-width: 92vw }
+  #goal { font-size: max(.88em, 15px) }
+  .chip { font-size: clamp(16px, 3vw, 24px) }
+  #stage { container-type: size; flex-basis: 152px }
+  .actor { max-height: 77vw; bottom: max(-13vw,-16%) }
+  #game:not(.pair) .actor { height: 110%; max-height: 96vw; bottom: max(-24vw,-16%) }
+  .pair .actor.music { left: 22% }
+  .pair .actor.photo { left: 78% }
+  .prop img { width: 14vw }
+  .prop.phone img { width: 12vw }
+  .pair .prop { top: 28%; bottom: auto }
+  .prop { top: 48%; left: 84% }
+  #story { width: 96vw }
+  #meters { translate: 0 -82% }
+  .meter { font-size: clamp(17px, 3.3vw, 26px); flex-direction: column; min-width: 0; gap: .19em; padding: .5em 1em .45em }
+  .gain { top: -69%; right: 3% }
+  .frame { padding: 1.3em 1.4em 1.25em; gap: 1em }
+  .frame { --rim: 1.65em }
+  #words { min-height: 3.9em; width: 100% }
+  .choice { font-size: .92em; min-height: 3.4em; gap: .5em }
+  #actions { gap: .5em }
+  footer { padding: .65em .2em .85em; font-size: .88em }
+  .ending .brand { display: none }
+  .ending #stage { align-items: center; padding-top: 0 }
+  .ending .actor { max-height: 90vw }
+  .keepsake { width: min(96%,139cqh) }
+}
+@media (min-width: 591px) and (max-aspect-ratio: 1/1) {
+  #actions:has(> :nth-child(3)) .choice { font-size: .8em; gap: .35em }
+}
+@media (max-width: 590px) and (max-aspect-ratio: 1/1) {
+  .chip { padding-inline: .66em; gap: .35em }
+  #journal { padding-inline: .65em }
+  nav { gap: .3em }
+  #stage { flex-basis: 140px }
+  .frame { padding: 1.3em 1.08em 1.14em; gap: .8em }
+  #words { width: 96% }
+  #actions { flex-direction: column; gap: .46em }
+  .choice, .choice.forward { flex: 1; min-height: 2.96em; font-size: .87em }
+  .choice:not(.forward) { justify-content: flex-start; text-align: left; padding-left: .85em; gap: .65em; text-wrap: pretty }
+  .choice span { flex: 1 }
+  .choice img { width: 1.7em }
+  dialog .frame { padding: 1.5em .9em }
+  .close { right: 1em }
+  #pages { padding: .25em .6em }
+  .tabs { gap: .1em; padding-inline: 0 }
+  .page { padding-inline: .3em }
+  .person { gap: .55em }
+  .portrait { width: 3.2em; height: 3.2em }
+  .ending-link, .locked { gap: .5em; font-size: .88em }
+}
+@media (max-height: 735px) and (max-aspect-ratio: 1/1) {
+  header { padding-top: .58em; row-gap: .55em }
+  .brand { grid-area: 2 / 1 / 3 / -1 }
+  h1, #journal span { display: none }
+  #stage { flex-basis: 120px }
+  #game:not(.ending) .actor { bottom: -15%; max-height: min(80vw, 110cqh) }
+  .frame { padding-block: 1.1em; gap: .57em }
+  .meter { flex-direction: row; font-size: 15px; padding-inline: .7em; gap: .4em }
+  .hearts { font-size: .78em }
+  #words { min-height: 0; font-size: .94em }
+  .choice, .choice.forward { min-height: 2.8em }
+}
+@media (max-height: 595px) and (max-aspect-ratio: 1/1) {
+  header { padding-top: .46em; row-gap: .35em }
+  .frame { padding: .96em .96em .9em; gap: .54em }
+  #words { font-size: 15px; line-height: 1.25; width: 95% }
+  .choice, .choice.forward { font-size: 14px; padding-block: .39em .62em }
+  .choice img { display: none }
+  .chip { font-size: 14px }
+  footer { padding-block: .54em; font-size: 14px }
+  .meter { font-size: 14px }
+  .pair .phone { top: 33% }
+  .pair .phone img { width: 8vw }
+}
+@media (max-height: 525px) and (min-aspect-ratio: 1/1) {
+  body { font-size: clamp(14px, 3.9vh, 18px) }
+  .brand { gap: .4em }
+  #goal { font-size: .86em }
+  h1 { font-size: 5.9vh }
+  #stage { flex-basis: 155px }
+  .chip { font-size: .95em }
+  .meter { font-size: .95em }
+  .frame { padding: 1.15em 2em .98em; gap: .45em }
+  #words { min-height: 2.6em }
+  .choice, .choice.forward { min-height: 2.85em; font-size: .92em }
+  footer { padding: .33em; font-size: .88em }
+  .ending #stage { padding: 0; align-items: center }
+  .ending .actor { max-height: 71vh }
+  dialog .frame { padding-block: .96em }
+  #pages { max-height: calc(90dvh - 5em) }
+}
+@media (max-height: 395px) and (min-aspect-ratio: 1/1) {
+  #stage { flex-basis: 135px }
+  #story { width: min(94vw, 200vh) }
+  #words { min-height: 0; line-height: 1.18 }
+  .choice { gap: .4em; padding-inline: .5em }
+  .chip { padding-inline: .6em }
+  .frame { padding-block: 1.08em 1em }
+  .meter { padding-block: .5em }
+}
+@media (max-height: 320px) and (min-aspect-ratio: 1/1) {
+  h1 { display: none }
+  header { padding-block-start: 1.8vh }
+  .brand { margin-top: .42em }
+  #stage { flex-basis: 110px }
+  .actor { height: 101%; bottom: -27% }
+  #game:not(.pair) .actor { height: 99% }
+  .frame { padding-block: .88em .85em; gap: .3em }
+  .choice, .choice.forward { padding-block: .44em .55em }
+  #words p { text-wrap: pretty; line-height: 1.15 }
+  h2 { font-size: 1.14em }
+  .meter { font-size: 12px }
+  footer { padding-block: .24em; font-size: 12px }
+}

@@ -1,0 +1,75 @@
+{
+  "format": "pof.starter-theme/1",
+  "names": {
+    "game": "Starfall Express",
+    "hero": "Ren",
+    "conductor": "Mira",
+    "platform": "Platform 7",
+    "destination": "Bellhaven",
+    "meter": "Trust",
+    "together": "Two for Tomorrow",
+    "trade": "The New Conductor",
+    "alone": "Six Minutes to Midnight"
+  },
+  "opening": "{hero}? You dropped this. It’s a ticket for tomorrow’s train. Trouble is, tonight’s the last one.",
+  "home": {
+    "bakery": {
+      "reply": "Dad’s bakery. Want a bun?",
+      "memory": "You offer me that bun every time. I’ve put you on this train {repeatCount} times, {hero}. At midnight we jump back six minutes.",
+      "together": "You buy three buns. One each, plus one for the gull.",
+      "trade": "She’s brought a box of warm buns from Dad’s bakery."
+    },
+    "pier": {
+      "reply": "A sunrise swim at the pier.",
+      "memory": "I’d love to see a sunrise. I’ve put you on this train {repeatCount} times. Every midnight we jump back six minutes.",
+      "together": "Her cap lands on the pier. She beats you to the buoy by a length.",
+      "trade": "She tosses you a beach towel. “Race you to the pier?”"
+    },
+    "job": {
+      "reply": "A job. I can’t be late.",
+      "memory": "You’ve caught this train {repeatCount} times, {hero}. At midnight we jump back six minutes. I’m the only one who remembers.",
+      "together": "You’re late for work. She teaches you to skip stones.",
+      "trade": "“I covered your shifts. I could use a day off.”"
+    }
+  },
+  "goal": "Win {conductor}’s trust before midnight",
+  "twist": {
+    "message": "Don’t leave her on the platform.",
+    "signature": "{hero}, tomorrow",
+    "repeatCount": 37,
+    "sharedFare": true
+  },
+  "palette": {
+    "background": "#111633",
+    "accent": "#aa384f",
+    "gold": "#ffda8c",
+    "paper": "#fff0d6",
+    "ink": "#29213a",
+    "text": "#fff7e7"
+  },
+  "tuning": {
+    "trustNeeded": 4,
+    "startingTrust": 0,
+    "letterDelayMs": 15,
+    "fireflies": 26,
+    "skyHue": 0,
+    "uniformHue": 0
+  },
+  "variants": [
+    { "id": "sunset", "label": "Sunset", "palette": {} },
+    {
+      "id": "moonrise",
+      "label": "Moonrise",
+      "palette": { "accent": "#44508c", "gold": "#ceebff", "paper": "#e6f4ff", "background": "#101339" },
+      "skyHue": -39,
+      "brightness": 0.64
+    },
+    {
+      "id": "rose",
+      "label": "Wild rose",
+      "palette": { "accent": "#732b5e", "gold": "#ffd0cc", "paper": "#ffe0e4", "background": "#301331" },
+      "skyHue": 27,
+      "brightness": 0.9
+    }
+  ]
+}

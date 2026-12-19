@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Briarbell</title>
+  <link rel="preload" as="image" href="./art/bridge.webp">
+  <link rel="stylesheet" href="./game.css">
+</head>
+<body>
+  <div id="board" data-scene="bridge">
+    <div id="world" aria-hidden="true"><img src="./art/bridge.webp" alt=""></div>
+    <div class="shade"></div>
+    <div id="air" aria-hidden="true"></div>
+    <header>
+      <div class="brand">
+        <img src="./art/bell.webp" alt="">
+        <div><strong id="title"></strong><span id="goal"></span></div>
+      </div>
+      <div id="tools">
+        <button id="supply" data-do="rules" aria-label="Party health and luck. Show rules."></button>
+        <button class="tool" data-do="journal" title="Journal (J)" aria-label="Adventure journal">
+          <img src="./art/journal.webp" alt="">
+        </button>
+        <button class="tool" data-do="rules" title="How to play (?)" aria-label="How to play">?</button>
+      </div>
+    </header>
+    <main id="play" tabindex="-1"></main>
+    <div id="flash" aria-hidden="true"></div>
+    <div id="effects" aria-hidden="true"></div>
+    <div id="status" role="status" class="sr"></div>
+  </div>
+  <div id="veil" hidden>
+    <section role="dialog" aria-modal="true" aria-labelledby="book-title" id="book" tabindex="-1"></section>
+  </div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

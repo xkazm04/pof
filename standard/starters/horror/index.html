@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Last Call</title>
+  <link rel="preload" as="image" href="./art/hall.webp">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./effects.css">
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="speaker" viewBox="0 0 24 24">
+      <path d="M3 9h4l5-4v14l-5-4H3z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14"/>
+    </symbol>
+    <symbol id="muted" viewBox="0 0 24 24">
+      <path d="M3 9h4l5-4v14l-5-4H3z M16 9l6 6 M16 15l6-6"/>
+    </symbol>
+    <symbol id="book" viewBox="0 0 24 24">
+      <path d="M12 6C8.5 4 5 4 2 4.5v13c3-.5 7-.5 10 1.5 3-2 7-2 10-1.5v-13C19 4 15.5 4 12 6v13 M18 4.4v7l-1.6-1.6-1.6 1.6V5.2"/>
+    </symbol>
+    <symbol id="pause" viewBox="0 0 24 24">
+      <path d="M5 6h15 M5 12h15 M5 18h15"/>
+    </symbol>
+    <symbol id="cross" viewBox="0 0 24 24">
+      <path d="M5 5l14 14m0-14L5 19"/>
+    </symbol>
+    <symbol id="lamp" viewBox="0 0 24 24">
+      <path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9z M9 20h6 M11 23h2 M12 16v-6l-2-2m2 2 2-2"/>
+    </symbol>
+  </svg>
+  <main id="game" tabindex="0" aria-labelledby="title">
+    <div id="stage" aria-hidden="true">
+      <div id="picture"></div>
+      <div class="edges"></div>
+      <div id="dust"></div>
+      <div id="flash"></div>
+    </div>
+    <div class="layout">
+      <header>
+        <div id="power">
+          <span class="print bulb"></span>
+          <div class="gauge">
+            <div class="tag">Light <span id="amount"></span></div>
+            <div id="bars" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="mission">
+          <div class="tag" id="objective">Objective</div>
+          <div id="goal"></div>
+        </div>
+        <nav aria-label="Game controls">
+          <button id="journal" title="Journal (J)" aria-label="Journal">
+            <svg><use href="#book"/></svg>
+          </button>
+          <button id="sound" title="Turn sound on (M)" aria-label="Sound" aria-pressed="false">
+            <svg><use href="#muted"/></svg>
+          </button>
+          <button id="menu" title="Menu (Esc)" aria-label="Menu">
+            <svg><use href="#pause"/></svg>
+          </button>
+        </nav>
+      </header>
+      <section id="story" aria-live="polite" aria-atomic="true">
+        <div class="tag" id="place"></div>
+        <h1 id="title"></h1>
+        <div id="copy"></div>
+        <div id="choices" aria-label="Choices" role="group"></div>
+      </section>
+      <footer>
+        <span id="focus-hint"><kbd>Tab</kbd> Focus game</span>
+        <span><kbd>↑</kbd><kbd>↓</kbd> Select</span>
+        <span><kbd>Enter</kbd> Choose</span>
+        <span><kbd>J</kbd> Journal</span>
+      </footer>
+    </div>
+    <div id="receipt" role="status"></div>
+  </main>
+
+  <dialog id="panel" aria-labelledby="heading">
+    <button id="close" aria-label="Close" title="Close (Esc)"><svg><use href="#cross"/></svg></button>
+    <div id="eyebrow" class="tag"></div>
+    <h2 id="heading"></h2>
+    <section id="log" hidden>
+      <div class="tabs" role="group" aria-label="Journal pages">
+        <button id="recent" aria-controls="record">This run</button>
+        <button id="found" aria-controls="endings"></button>
+      </div>
+      <div id="record">
+        <div id="inventory"></div>
+        <ol id="trail"></ol>
+      </div>
+      <ul id="endings" hidden></ul>
+    </section>
+    <section id="settings" hidden>
+      <p id="help"></p>
+      <label>Ink colour <select id="style"></select></label>
+      <label>Reduce motion <input id="still" type="checkbox"></label>
+      <label>Sound <input id="music" type="checkbox"></label>
+      <div class="actions">
+        <button id="resume">Resume</button>
+        <button id="restart">Start over</button>
+      </div>
+    </section>
+  </dialog>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

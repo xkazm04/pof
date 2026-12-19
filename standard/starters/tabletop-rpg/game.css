@@ -1,0 +1,526 @@
+/* One rem is about 16px in the 1280 × 720 light player. */
+:root {
+  --background: #07191c;
+  --accent: #ffd684;
+  --paper: #fff3d3;
+  --panel: #113837;
+  --book: "Palatino Linotype", Palatino, Georgia, serif;
+  --prose: Georgia, "Times New Roman", serif;
+  --ui: "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
+  --line: color-mix(in srgb, var(--accent) 48%, transparent);
+  --left: min(5.4vw, 10dvh);
+  --column: min(40vw, 30rem);
+  font-size: clamp(11px, min(2.3dvh, 1.4vw), 25px);
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+body {
+  background: var(--background); color: var(--paper);
+  font: 1rem/1.4 var(--ui);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  background: none; border: 0; padding: 0;
+  color: inherit; font: inherit; cursor: pointer;
+  touch-action: manipulation;
+  transition: filter .14s, transform .14s;
+}
+button:focus-visible { outline: 2px solid var(--paper); outline-offset: 4px }
+button:active { transform: translateY(2px) scale(.98) }
+img { pointer-events: none; display: block }
+[hidden] { display: none !important }
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden }
+#board {
+  position: relative; height: 100dvh; min-height: 42rem;
+  overflow: hidden; isolation: isolate;
+  display: flex; align-items: center;
+}
+#world, .shade, #air, #flash, #effects {
+  position: absolute; inset: 0; pointer-events: none;
+}
+#world { z-index: -3; overflow: hidden }
+#world::after { content: ""; position: absolute; inset: 0; background: var(--tint); mix-blend-mode: color }
+#world img {
+  position: absolute; width: 100%; height: 100%;
+  object-fit: cover; object-position: 76% 32%;
+  filter: hue-rotate(var(--scene-hue)) saturate(var(--saturation));
+}
+.shade {
+  z-index: -2;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--background) 96%, transparent),
+      color-mix(in srgb, var(--background) 82%, transparent) 25%,
+      color-mix(in srgb, var(--background) 70%, transparent) 37%,
+      transparent 55%),
+    linear-gradient(#080b1255, transparent 17%, transparent 83%, #0c0b1536);
+}
+#air { z-index: -1 }
+header {
+  position: absolute; top: 0; width: 100%; padding: 1.1rem 2.25rem 0 calc(var(--left) - .55rem);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.brand, #tools, #supply, #hearts, #luck, .tool { display: flex; align-items: center }
+.brand { gap: .75rem; text-shadow: 0 .15rem .3rem #030e13 }
+.brand img { width: 3.25rem; transform: rotate(-12deg); filter: drop-shadow(0 .15rem .2rem #0007) }
+.brand strong {
+  display: block; font: bold 1.65rem/1 var(--book);
+  letter-spacing: .09em; text-transform: uppercase; color: var(--accent);
+}
+.brand span { display: block; margin-top: .18rem; font-size: 1rem; font-weight: 500 }
+#tools { gap: .72rem }
+.tool, #supply {
+  border-radius: 100px; height: 3rem;
+  background: linear-gradient(#0b2426eb, #071619f7);
+  border: 1px solid var(--line); box-shadow: inset 0 0 0 2px #030c0f, 0 3px 10px #0007;
+}
+#supply { gap: .9rem; padding: 0 1.15rem }
+#hearts { gap: .22rem }
+#hearts img { width: 1.82rem }
+#luck {
+  padding-left: .85rem; gap: .36rem;
+  border-left: 1px solid var(--line);
+  font: bold 1.42rem/1 var(--book);
+}
+#luck img { width: 1.5rem }
+.spent { filter: grayscale(1); opacity: .35 }
+.tool {
+  justify-content: center; width: 3rem;
+  font: bold 1.7rem/1 var(--book); color: var(--accent);
+}
+.tool img { width: 1.84rem }
+#play {
+  margin: 4.55rem 0 0 var(--left); width: var(--column);
+  text-shadow: 0 2px 6px #000a; outline: none;
+}
+.eyebrow {
+  display: flex; align-items: center; gap: 1rem;
+  font: bold .85rem/1.2 var(--ui); color: var(--accent);
+  text-transform: uppercase; letter-spacing: .17em;
+}
+.track { width: 8.5rem; display: flex; align-items: center; justify-content: space-between; position: relative }
+.track::before { content: ""; height: 1px; background: var(--line); position: absolute; width: 100% }
+.track i {
+  transform: rotate(45deg); background: var(--background);
+  width: .47rem; height: .47rem; border: 1px solid var(--accent);
+}
+.track i.past { background: var(--accent) }
+.track i.current {
+  width: .59rem; height: .59rem; background: var(--accent);
+  outline: 1px solid var(--accent); outline-offset: 2px; box-shadow: 0 0 10px var(--accent);
+}
+h1 {
+  font: bold 3.25rem/1.16 var(--book); letter-spacing: -.035em;
+  margin: .34rem 0 .5rem; text-wrap: balance;
+}
+.story { max-width: 99%; font: 1.24rem/1.42 var(--prose); color: var(--paper); text-wrap: balance }
+.cards { display: grid; gap: .86rem; margin-top: 1.55rem }
+.card {
+  height: 5.09rem; position: relative;
+  padding: 0 2.1rem 0 5.94rem;
+  display: flex; align-items: center; justify-content: space-between;
+  text-shadow: 0 2px .3rem #061015; text-align: left;
+  isolation: isolate; transition: transform .18s, filter .18s;
+}
+.card::before, .card::after {
+  content: ""; position: absolute; inset: 0; z-index: -2;
+  background: url('./art/card.webp') center / 100% 100% no-repeat;
+  filter: hue-rotate(var(--frame-hue)) saturate(.62) brightness(.77) drop-shadow(0 3px 5px #0008);
+}
+.card::after {
+  background: linear-gradient(95deg, var(--panel), color-mix(in srgb, var(--panel) 70%, transparent));
+  clip-path: polygon(3% 12%,96% 12%,97% 50%,96% 86%,3% 86%);
+  filter: none; opacity: .54; z-index: -1;
+}
+.card[aria-pressed=true] { transform: translateX(.48rem) }
+.card[aria-pressed=true]::before {
+  background-image: url('./art/selected.webp');
+  filter: hue-rotate(var(--frame-hue)) drop-shadow(0 0 .52rem color-mix(in srgb, var(--accent) 36%, transparent)) brightness(1.13);
+}
+.card[aria-pressed=true]::after {
+  background: linear-gradient(100deg, var(--panel), color-mix(in srgb, var(--accent) 24%, var(--panel)), var(--panel));
+  opacity: .53;
+}
+.card[aria-pressed=true] .action { color: var(--accent) }
+.face.hero { filter: hue-rotate(var(--hero-hue)) }
+.face.scout { filter: hue-rotate(var(--scout-hue)) }
+.face.mage { filter: hue-rotate(var(--mage-hue)) }
+.portrait {
+  position: absolute; width: 5.32rem; left: -.42rem;
+  border-radius: 50%; box-shadow: 0 .15rem .45rem #000a;
+  transition: transform .23s;
+}
+.card[aria-pressed=true] .portrait { transform: scale(1.055); outline: .1rem solid var(--accent) }
+kbd {
+  display: inline-flex; align-items: center; justify-content: center;
+  font: bold .78rem/1 var(--ui); letter-spacing: .04em; text-transform: uppercase;
+  border: 1px solid currentColor; border-radius: .32rem; padding: .3rem .44rem;
+}
+.card kbd {
+  position: absolute; left: -.6rem; bottom: -.06rem;
+  font-size: .9rem; color: var(--accent); background: var(--background);
+  width: 1.56rem; height: 1.56rem; border-radius: .35rem; box-shadow: 0 1px 3px #0009;
+}
+.who { display: flex; flex-direction: column; min-width: 0; gap: .25rem }
+.byline {
+  display: flex; align-items: center; gap: .46rem;
+  font: 600 .94rem/1.2 var(--ui); color: #e6e5d7;
+}
+.byline b { color: var(--identity, var(--accent)); font-weight: 700 }
+.byline i { background: var(--accent); width: .24rem; height: .24rem; transform: rotate(45deg) }
+.action { font: bold 1.33rem/1.12 var(--book); letter-spacing: -.015em }
+.tired { font-weight: bold; color: var(--bad); font-size: .8rem }
+.aid { width: 1.65rem; margin-block: -.3rem; filter: drop-shadow(0 1px 3px #000b) }
+.odds {
+  width: 4.2rem; padding-left: .78rem; flex-shrink: 0;
+  text-align: center; border-left: 1px solid var(--line);
+}
+.odds strong { font: bold 1.46rem/1.15 var(--book); color: var(--accent) }
+.odds span { display: block; font: 600 .8rem/1.4 var(--ui); letter-spacing: .03em }
+#stake {
+  min-height: 3.74rem; display: flex; gap: .46rem; align-items: center;
+  font: italic 1.06rem/1.26 var(--prose); color: var(--paper);
+}
+#stake i { font-style: normal; color: var(--accent) }
+#stake small, .prize small { display: block; font: 600 .87rem/1.35 var(--ui); color: var(--paper) }
+#stake small { color: var(--accent) }
+.primary {
+  position: relative; isolation: isolate;
+  width: 100%; height: 4.17rem;
+  color: var(--ink); font: bold 1.61rem/1 var(--book); letter-spacing: .01em;
+  text-shadow: 0 1px 1px #fff7;
+  filter: drop-shadow(0 .2rem .4rem #0008);
+  display: flex; align-items: center; justify-content: center;
+}
+.primary::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: url('./art/gold.webp') center / 100% 100% no-repeat;
+  filter: hue-rotate(var(--frame-hue));
+}
+.primary kbd { position: absolute; right: 3.1rem; background: #ffeda84d; color: #492709; padding: .25rem .4rem }
+.die { position: relative; display: block; aspect-ratio: 424/451 }
+.die img { width: 100%; filter: drop-shadow(0 .2rem .26rem #0008) }
+.die b {
+  position: absolute; top: 43%; left: 50%; transform: translate(-50%,-50%);
+  color: #fff2bd; font: bold 1.32rem/1 Georgia, serif;
+  text-shadow: 0 .06em .1em #230c03;
+}
+.primary .die { position: absolute; width: 5.1rem; left: 2.25rem; transform: rotate(-10deg); transition: transform .2s }
+@media (hover: hover) {
+  button:hover { filter: brightness(1.15) }
+  .card:not([aria-pressed=true]):hover { transform: translateX(.23rem) }
+  .primary:hover .die { transform: rotate(6deg) scale(1.08) }
+}
+
+/* Check, prize and epilogue */
+.actor, .cast, .prize, .actions, .reroll, .stats, .link { display: flex; align-items: center }
+.actor { gap: .95rem; margin-top: 1.6rem }
+.actor img, .stats img { width: 4.5rem; border-radius: 50%; box-shadow: 0 .25rem .4rem #0007 }
+.actor b { color: var(--accent) }
+h2 { font: bold 1.64rem/1.26 var(--book) }
+.cast {
+  gap: 1.6rem; padding: 1.3rem 0;
+  border-block: 1px solid var(--line); margin: 1.3rem 0;
+}
+.toss { width: 9.8rem; flex-shrink: 0 }
+.toss .die b { font-size: 2.45rem }
+.sum { font: 1.32rem/1.3 var(--ui); font-variant-numeric: tabular-nums }
+.sum span { margin-left: .2rem; font-size: 1.04rem; opacity: .94 }
+.cast h1 { margin-top: 0; font-size: 2.8rem }
+.hit .cast h1 { color: var(--good) }
+.miss .cast h1 { color: var(--bad) }
+.prize {
+  font: 600 1.1rem/1.3 var(--ui); margin: .85rem 0 1.3rem; min-height: 1.55rem;
+  color: var(--good); gap: .5rem;
+}
+.miss .prize { color: var(--bad) }
+.prize img { width: 1.42rem }
+.prize img.treasure { width: 2.98rem; margin-block: -.28rem }
+.collection { margin-bottom: 1.15em }
+.collection div { display: flex; align-items: center; gap: .72em; margin: .64em 0; font-size: .92em }
+.collection img { width: 3em }
+.result { min-height: 32rem }
+.rolling .consequence { visibility: hidden }
+.rolling .toss .die { opacity: 0 }
+.actions { gap: .85rem }
+.actions:has(.reroll) .primary { font-size: 1.2rem }
+.actions:has(.reroll) .primary kbd { display: none }
+.reroll {
+  flex-shrink: 0; color: var(--paper); width: 13rem; height: 4rem;
+  background: url('./art/card.webp') center / 100% 100% no-repeat;
+  font: bold 1.35rem/1.1 var(--book); gap: .55rem; justify-content: center;
+}
+.reroll img { width: 1.8rem }
+.stats { gap: 1rem; text-align: center; margin: 2rem auto; justify-content: space-evenly }
+.stats img { width: 5.2rem; margin: 0 auto .45rem }
+.stats span, .stats b { display: block }
+.stats b { font: bold 1.26rem/1.4 var(--book); color: var(--accent) }
+.link { margin: 1.2rem auto 0; font-weight: 600; gap: .75rem; color: var(--accent) }
+#veil {
+  position: fixed; inset: 0; background: #020b10ba;
+  z-index: 20; display: grid; place-items: center; backdrop-filter: blur(5px);
+}
+#book {
+  width: min(94vw, 36rem); border: 1px solid var(--accent);
+  background: linear-gradient(140deg, var(--panel), var(--background) 72%);
+  box-shadow: 0 0 0 3px var(--background), 0 0 0 4px var(--line), 0 1rem 5rem #000b;
+  max-height: 88dvh; display: flex; flex-direction: column; outline: none;
+  border-radius: .65rem; font-size: max(1rem, 15px);
+}
+#book-title { color: var(--accent); font-size: 1.9em }
+.book-head, .book-foot {
+  display: flex; justify-content: space-between; gap: .5em; padding: .9em 1.4em; align-items: center;
+}
+.book-head { border-bottom: 1px solid var(--line) }
+.book-foot { border-top: 1px solid var(--line) }
+#book .close { font-size: 1.75em; line-height: 1; width: 1.2em; aspect-ratio: 1 }
+.book-pages { overflow: auto; padding: .95em 1.5em 1.25em; scrollbar-color: var(--line) transparent }
+.book-pages p { margin: .4em 0 .85em }
+.book-pages h3 { margin: .25em 0; font: bold 1.3em/1.2 var(--book); color: var(--accent) }
+.book-pages b, .book-foot button { color: var(--accent) }
+.book-foot button { padding: .5em; font-weight: bold }
+details { border-bottom: 1px solid var(--line); margin-bottom: .6em }
+details:last-of-type { margin-bottom: 1.1em }
+summary {
+  display: flex; align-items: center; gap: .75em; padding: .15em 0 .65em; cursor: pointer;
+  font: bold 1.1em/1.3 var(--book);
+}
+summary img {
+  width: 4.65em; aspect-ratio: 1.85; object-fit: cover; border: 1px solid var(--line);
+  border-radius: .24em; filter: hue-rotate(var(--scene-hue)) saturate(var(--saturation));
+}
+summary::after { content: "+"; color: var(--accent); margin-left: auto }
+details[open] summary::after { content: "−" }
+details p { font-family: var(--prose) }
+.entry { padding: .85em 0 .25em; border-top: 1px solid var(--line) }
+.entry p { font-family: var(--prose) }
+.bio { display: flex; align-items: flex-start }
+.entry img { width: 3.2em; margin-right: .9em; border-radius: 50% }
+.presets { display: flex; flex-wrap: wrap; gap: .55em; margin: .55em 0 }
+.presets button {
+  flex: 1; padding: .55em .9em; border: 1px solid var(--line); border-radius: .3em;
+  color: var(--paper); font-weight: 600; background: var(--background);
+}
+.presets button[aria-pressed=true] { color: var(--ink); background: var(--accent) }
+.settings { font-size: .92em }
+.rule { display: flex; gap: .85em; align-items: flex-start; margin-top: .75em }
+.rule img { width: 2em; filter: drop-shadow(0 .15em .24em #0009) }
+.rule p { margin: 0 }
+.entry .ok { color: var(--good) }
+.entry .fail { color: var(--bad) }
+
+/* Tall tables put the painting above a full-width hand of cards. */
+@media (max-aspect-ratio: 11/10), (width < 460px) {
+  :root { font-size: clamp(11px, min(3.28vw, 1.73dvh), 20px) }
+  #board { flex-direction: column; min-height: 47rem }
+  #world { height: calc(100% - 25rem) }
+  #world img { object-position: 76% 32% }
+  #board:is([data-scene=ring],[data-scene=lost]) #world img { object-position: 97% 35% }
+  .shade {
+    background: linear-gradient(180deg, #020b10ed 0, #020b106e 4.6rem,
+      transparent 8rem, transparent max(8rem, 100% - 42rem),
+      color-mix(in srgb, var(--background) 88%, transparent) calc(100% - 32rem),
+      var(--background) calc(100% - 25rem));
+  }
+  #play { width: min(91%, 33rem); margin: auto auto 0; padding-bottom: max(1.7rem, env(safe-area-inset-bottom)) }
+  header { padding: .95rem 3.2% }
+  .brand { gap: .42rem }
+  .brand img { width: 2.45rem }
+  .brand strong { font-size: 1.33rem }
+  .brand span { font-size: .89rem }
+  #tools { gap: .3rem }
+  .tool, #supply { height: 2.85rem }
+  .tool { width: 2.85rem }
+  #supply { padding: 0 .58rem; gap: .42rem }
+  #hearts { gap: .08rem }
+  #hearts img { width: 1.4rem }
+  #luck { padding-left: .38rem; font-size: 1.2rem; gap: .1rem }
+  #luck img { width: 1.15rem }
+  h1 { font-size: 2.68rem; margin: .28rem 0 }
+  .story { font-size: 1.27rem; line-height: 1.3; text-wrap: balance }
+  .cards { margin-top: 1.15rem; gap: .75rem }
+  .card { padding-right: 7.3%; padding-left: 5.55rem; height: 4.85rem }
+  .portrait { width: 5.1rem }
+  .action { font-size: 1.24rem }
+  .byline { gap: .32rem }
+  .card[aria-pressed=true] { transform: translateX(.2rem) }
+  .odds { width: 3.7rem; padding-left: .4rem }
+  #stake { font-size: 1.08rem; min-height: 3.55rem }
+  #stake:has(small) { padding-block: .28rem }
+  .primary { height: 4.35rem }
+  .primary .die { left: 1.9rem; width: 4.8rem }
+  .primary kbd { right: 2.64rem }
+  .result, .ending { min-height: 32rem }
+  .result .toss { width: 8.3rem }
+  .result .cast { gap: 1rem }
+  .result .die b { font-size: 2.1rem }
+  .result .sum { font-size: 1.21rem }
+  .result h1 { font-size: 2.42rem }
+  .result .reroll { width: 11.6rem }
+  .result .story, .ending .story { line-height: 1.42 }
+  .result:has(.treasure) .prize { margin: .85rem 0 }
+}
+@media (max-width: 480px) {
+  .brand img { display: none }
+  .brand { min-width: 0 }
+  .brand span { text-wrap: balance; font-size: .96rem }
+  .primary kbd { display: none }
+  .primary:has(.die) { padding-left: 2.6rem }
+  .tool { width: 3.05rem }
+  #hearts:has(:nth-child(4)) img { width: 1.16rem }
+}
+@media (max-width: 350px) {
+  #board { min-height: 44.6rem }
+  .brand strong { font-size: 1.17rem }
+  .card { padding-left: 5.25rem }
+  .action { font-size: 1.18rem }
+  .portrait { width: 4.85rem }
+  .byline { gap: .24rem }
+}
+/* Compact frames leave room for the player's wrapping toolbar. */
+@media (max-height: 516px) and (max-aspect-ratio: 11/10), (max-height: 516px) and (width < 460px) {
+  :root { font-size: clamp(10.3px, 2.4dvh, 11px) }
+  #board { min-height: 35rem }
+  #world { top: 1.6rem; height: calc(100% - 21rem) }
+  .shade { background: linear-gradient(#020b10b0, #020b1026 5rem, var(--background) calc(100% - 21rem)) }
+  header { padding-block: .52rem }
+  #play { padding-bottom: max(1.05rem, env(safe-area-inset-bottom)) }
+  h1 { font-size: 2.3rem; margin-block: .12rem }
+  .story { font-size: 1.21rem; line-height: 1.24 }
+  .cards { margin-top: .75rem; gap: .52rem }
+  .card { height: 4.42rem; padding-left: 5rem }
+  .portrait { width: 4.52rem }
+  #stake { min-height: 3.1rem }
+  .primary { height: 3.9rem }
+  .primary .die { width: 4.2rem }
+  .result, .ending { min-height: 27.5rem }
+  .actor { margin-top: .55rem }
+  .actor img { width: 3.7rem }
+  .result .toss { width: 6.2rem }
+  .result .die b { font-size: 1.7rem }
+  .result .cast { padding: .62rem 0; margin: .55rem 0 }
+  .result .prize { margin: .72rem 0 }
+  .stats { margin: 1.25rem 0 }
+}
+@media (max-height: 490px) and (aspect-ratio > 11/10) and (min-width: 460px),
+       (max-width: 760px) and (aspect-ratio > 11/10) and (min-width: 460px) {
+  :root { font-size: clamp(8.35px, min(2.57dvh, 1.65vw), 13px); --left: 4.5vw; --column: min(46vw, 35rem) }
+  #board { min-height: 36.8rem }
+  #play { margin-top: 4.2rem }
+  header { padding-top: .55rem }
+  h1 { font-size: 2.7rem; margin: 0 }
+  .story { font-size: 1.32rem; line-height: 1.23 }
+  .cards { margin-top: .85rem; gap: .55rem }
+  .card { height: 4.7rem; padding-right: 2.4rem }
+  .portrait { width: 4.93rem }
+  #stake { min-height: 2.7rem; font-size: 1.17rem }
+  .primary { height: 3.85rem }
+  .primary .die { width: 4.3rem }
+  .actor { margin-top: .55rem }
+  .cast { padding: .65rem 0; margin: .65rem 0 }
+  .result { min-height: 28rem }
+  .result .toss { width: 8.6rem }
+  .result .prize { margin: .72rem 0 }
+  .tool, #supply { height: 3.65rem }
+  .tool { width: 3.65rem }
+}
+@media (max-height: 312px) and (min-width: 460px) {
+  #board { min-height: 31rem }
+  .eyebrow { position: absolute; right: 2rem; bottom: 1rem; background: #041518df; padding: .8rem 1rem }
+  #play { margin-top: 4.6rem }
+  .actor { margin: 0 }
+  .actor img { width: 3.65rem }
+  .card { height: 4.22rem }
+  .portrait { width: 4.45rem }
+  .primary { height: 3.7rem }
+  .result { min-height: 25.5rem }
+  .result .toss { width: 7.3rem }
+  .stats { margin: 1rem 0 }
+}
+@media (460px <= width <= 540px) and (aspect-ratio > 11/10) {
+  :root { --column: 49vw }
+  .card { padding-inline: 5.3rem 2rem }
+  .action { font-size: 1.23rem }
+  .byline { gap: .3rem }
+  .odds { width: 3.8rem; padding-left: .45rem }
+  .story { font-size: 1.24rem }
+  #stake { font-size: 1.05rem }
+}
+@media (min-aspect-ratio: 22/10) {
+  #world img { object-position: 76% 18% }
+  #board:is([data-scene=ring],[data-scene=lost]) #world img { object-position: 76% 81% }
+}
+
+/* Motion is layered over the illustration and never blocks input. */
+#air i, #effects i, .float { position: absolute; pointer-events: none; display: block }
+.mote, .spark {
+  width: .22rem; height: .22rem; background: currentColor;
+  color: #ffde72; border-radius: 50%; box-shadow: 0 0 .4rem currentColor, 0 0 .12rem currentColor;
+}
+.spark { border-radius: 1px; width: .35rem; height: .35rem }
+.glint {
+  width: .92rem; height: 1.1rem;
+  clip-path: polygon(50% 0,60% 41%,100% 50%,60% 59%,50% 100%,40% 59%,0 50%,40% 41%);
+}
+.leaf {
+  color: #f65c18; top: -1.5rem; width: .69rem; height: .97rem; background: linear-gradient(110deg,currentColor,#a62806);
+  clip-path: polygon(46% 0,61% 29%,88% 14%,82% 52%,100% 44%,88% 76%,54% 83%,49% 100%,45% 84%,8% 82%,0 50%,22% 55%,9% 13%,35% 31%);
+}
+.leaf:nth-child(even) { color: #fbb33d }
+.flake {
+  top: -1.5rem; width: .26rem; height: .26rem; border-radius: 50%;
+  background: #e9f9ff; box-shadow: 0 0 .28rem #b1edff;
+}
+.petal {
+  top: -1.5rem; width: .62rem; height: .78rem; border-radius: 50% 4% 72% 25%;
+  background: linear-gradient(120deg, #fff5c3, #ff6899 65%, #ce1547);
+}
+.petal:nth-child(even) { background: linear-gradient(120deg, #fff, #ff9f9a) }
+.tumbling { pointer-events: none; position: fixed; z-index: 4; filter: drop-shadow(.2rem .55rem .5rem #0009) }
+.chime {
+  width: 90vmax; height: 90vmax; margin: -45vmax;
+  border-radius: 50%; border: .2rem solid #fff4bb;
+  box-shadow: 0 0 3rem #fff5a9, inset 0 0 2rem #ffd972;
+  top: 37%; left: 73%; opacity: 0;
+}
+#hearts, #luck { position: relative }
+.float {
+  top: 100%; left: 25%; font: bold 1.7rem/1 var(--book);
+  text-shadow: 0 0 .32rem black, 0 .1rem .1rem black;
+}
+.die b { top: 47% }
+@media (prefers-reduced-motion: no-preference) {
+  .decision, .ending { animation: arrive .38s cubic-bezier(.15,.55,.3,1) both }
+  .card { animation: fan .37s cubic-bezier(.17,.79,.43,1.04) both }
+  .card:nth-child(2) { animation-delay: 50ms }
+  .card:nth-child(3) { animation-delay: 100ms }
+  .card .aid { animation: aid .72s .48s cubic-bezier(.15,.55,.3,1) both }
+  #hearts img:first-child:not(.spent):has(+ .spent) { animation: heartbeat 2.2s ease-out infinite }
+  .result:not(.rolling) .cast h1 { animation: stamp .39s ease-out }
+  .result:not(.rolling) .consequence { animation: arrive .26s ease-out both }
+  .result:not(.rolling) .toss { animation: stamp .34s cubic-bezier(.18,.67,.4,.99) both }
+  .result.hit .toss { filter: drop-shadow(0 0 .8rem #ffcc495c) }
+  .result.miss .toss { filter: drop-shadow(0 0 .8rem #ff1b0059) }
+  .card[aria-pressed=true] kbd::after {
+    content: ""; pointer-events: none; position: absolute;
+    top: -3.72rem; left: 8rem; height: 1.62rem; width: 1.62rem;
+    background: radial-gradient(ellipse at center, #fff, transparent 39%);
+    box-shadow: 0 0 1.2rem #fff9a8; clip-path: polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);
+    animation: twinkle 3s ease-in-out infinite;
+  }
+  #book { animation: arrive .2s ease-out }
+}
+@keyframes arrive { from { opacity: .15; translate: 0 .65rem } }
+@keyframes fan { from { translate: -1.4rem 0; opacity: .12 } }
+@keyframes stamp { 0% { transform: scale(1.13) } 42% { transform: scale(.97) } 68% { transform: scale(1.025) } }
+@keyframes aid {
+  0% { transform: scale(.2) rotate(-35deg); opacity: 0 }
+  36% { transform: scale(1.5) rotate(10deg); opacity: 1; filter: drop-shadow(0 0 .52rem var(--accent)) }
+}
+@keyframes heartbeat {
+  0%,32%,100% { transform: scale(1) }
+  10%,23% { transform: scale(1.15); filter: drop-shadow(0 0 .32rem #ff4422) }
+}
+@keyframes twinkle { 0%,35%,100% { opacity: 0; transform: scale(.3) } 15% { opacity: .95; transform: scale(1.45) } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important } }

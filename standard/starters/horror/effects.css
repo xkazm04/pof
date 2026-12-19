@@ -1,0 +1,104 @@
+/* Live details are pinned to features within each original illustration. */
+.layout { pointer-events: none }
+header, #story > *, footer { pointer-events: auto }
+.hotspot {
+  position: absolute; pointer-events: auto; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.handset {
+  top: 46%; left: 61%; width: 34%; height: 44%;
+  clip-path: polygon(5% 21%, 20% 9%, 46% 0, 68% 3%, 94% 14%, 99% 41%, 92% 43%, 92% 87%, 66% 100%, 0 91%, 2% 72%, 19% 46%, 2% 43%);
+}
+.west, .east { width: 29%; top: 22%; height: 48% }
+.west { left: 24% }
+.east { left: 64% }
+.glow, .ring, .gleam, .eye, .spark {
+  position: absolute; translate: -50% -50%; aspect-ratio: 1;
+  pointer-events: none;
+}
+.glow {
+  width: 14%; animation: current 7.7s ease-in-out infinite;
+  background: radial-gradient(closest-side, #fff8dfda, #fff5 17%, transparent 98%);
+  mix-blend-mode: screen;
+}
+.lock .glow { width: 10%; opacity: .63 }
+.alone .glow { width: 17%; mix-blend-mode: color-dodge; background: radial-gradient(closest-side,#e32621ae,transparent) }
+.dawn .glow { width: 58%; animation: sunrise 6s ease-out both }
+@keyframes current {
+  0%, 6%, 25%, 28%, 31%, 91%, 95%, 100% { opacity: .85 }
+  26%, 30%, 59%, 94% { opacity: .2 }
+  64%, 71% { opacity: .56 }
+}
+@keyframes sunrise { from { opacity: .12; scale: .54 } to { opacity: .63; scale: 1.15 } }
+.eye {
+  background: radial-gradient(closest-side, #fff 5%, #ffebcfb0 18%, #fdc6ab55 34%, transparent);
+  width: 1.4%; animation: watch 6.7s ease-in-out infinite;
+}
+.echo .eye { width: 5%; animation-delay: -4s }
+@keyframes watch {
+  0%, 30%, 43%, 65%, 100% { opacity: .12 }
+  36%, 76%, 83% { opacity: 1 }
+}
+.ring {
+  width: 37%; aspect-ratio: 2; border-radius: 50%;
+  background: radial-gradient(closest-side, #ec301e55, #d62e1752 39%, transparent);
+  mix-blend-mode: screen; animation: ring 5.4s ease-in-out infinite;
+}
+.hall:has(.handset:hover) .ring { opacity: 1; animation: none }
+@keyframes ring {
+  0%, 7%, 15%, 24%, 31%, 100% { opacity: 0 }
+  4%, 11%, 20%, 27% { opacity: .78 }
+}
+.gleam {
+  width: 10%; background: radial-gradient(closest-side, #fffdc9b0, transparent);
+  animation: shine 3.8s ease-in-out infinite;
+}
+.gleam::before, .gleam::after {
+  content: ''; position: absolute; inset: 49% 0;
+  background: linear-gradient(90deg, transparent, white, transparent);
+  box-shadow: 0 0 7px #fff3;
+}
+.gleam::after { rotate: 90deg }
+@keyframes shine {
+  0%, 42%, 100% { opacity: 0; scale: .1; rotate: -20deg }
+  17% { opacity: 1; scale: 1; rotate: 18deg }
+}
+.spark { width: 2px; background: var(--light); opacity: 0; box-shadow: 0 0 4px var(--light) }
+.knock {
+  position: absolute; width: 10%; aspect-ratio: 1; pointer-events: none;
+  border: 2px solid var(--light); border-radius: 50%; opacity: 0;
+  box-shadow: 0 0 1rem #fff5, inset 0 0 1rem #fff7;
+}
+.scratch {
+  position: absolute; width: max(28px, 8%); height: max(5.5px, 1.15%); translate: -50% -50%; rotate: 108deg;
+  pointer-events: none; filter: drop-shadow(0 0 2px black) drop-shadow(0 0 5px #ad1a0e);
+}
+.scratch::before {
+  content: ''; position: absolute; inset: 0; background: #ffe4b1;
+  mask: url("./art/slash.webp") center / 100% 100% no-repeat;
+}
+#dust i { position: absolute; aspect-ratio: 1; background: var(--paper); animation: rise 14s linear infinite; opacity: 0 }
+@keyframes rise {
+  0%, 100% { opacity: 0 }
+  20%, 72% { opacity: .58 }
+  50% { translate: 1.4rem -3rem; opacity: .3 }
+  100% { translate: -.7rem -6.5rem }
+}
+#receipt { display: flex; align-items: center; gap: .6rem }
+#receipt .print { width: 1.75rem }
+.print.key { mask-position: 100% 0 }
+.print.fuse { mask-position: 0 100% }
+.print.book { mask-position: 100% 100% }
+#bars .spent { animation: burnOut .6s ease-out }
+@keyframes burnOut {
+  0%, 15% { background: var(--light); box-shadow: 0 0 .85rem var(--light) }
+  42% { background: var(--accent); transform: skew(-9deg) scaleY(.35) }
+  100% { background: #37302c }
+}
+#bars .relit { animation: relight .75s ease-out }
+@keyframes relight {
+  0% { opacity: .25 }
+  35% { background: white; box-shadow: 0 0 1.5rem .3rem var(--light); transform: skew(-9deg) scaleY(1.38) }
+}
+.still *, .still *::before, .still *::after { animation: none !important; transition: none !important }
+.still .glow, .still .ring, .still .eye { opacity: .35 }

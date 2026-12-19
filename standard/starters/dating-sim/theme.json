@@ -1,0 +1,57 @@
+{
+  "format": "pof.starter-theme/1",
+  "names": {
+    "game": "Call Me Sunday",
+    "hero": "Alex",
+    "music": "Mina",
+    "photo": "Ren",
+    "cafe": "Sunset Café"
+  },
+  "hero": {
+    "role": "The new barista at {cafe}",
+    "opening": "Your first shift at {cafe} is over. Who do you walk home with?"
+  },
+  "goal": {
+    "hint": "Fill {hearts} hearts for a Sunday date",
+    "date": "the meteor shower",
+    "question": "Tonight’s {date}. You’ve got the roof to yourself. Who do you call?"
+  },
+  "palette": {
+    "background": "#291735",
+    "ink": "#36193e",
+    "paper": "#fff3de",
+    "accent": "#ff72ab",
+    "music": "#ff94b1",
+    "photo": "#70e3da",
+    "star": "#ffda75"
+  },
+  "tuning": {
+    "hearts": 5,
+    "startingHearts": 1,
+    "memoryBonus": 2,
+    "rainBonus": 1,
+    "groupHearts": 4,
+    "answerMs": 3600
+  },
+  "twist": {
+    "fridayEncore": true,
+    "groupCall": true
+  },
+  "variant": "sunset",
+  "variants": [
+    { "id": "sunset", "label": "Peach sunset" },
+    {
+      "id": "lilac",
+      "label": "Lilac skies",
+      "palette": {
+        "background": "#231638",
+        "ink": "#301c51",
+        "paper": "#faf4ff",
+        "accent": "#c19cff",
+        "music": "#e9abf9",
+        "photo": "#95cfff",
+        "star": "#ffe495"
+      }
+    }
+  ]
+}
