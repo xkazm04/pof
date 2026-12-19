@@ -21,6 +21,7 @@ import { serviceUrl } from '../harness/chunkHost.ts';
 import type { TrialHostState } from '../harness/host.ts';
 import { SWIFTSHADER_ARGS } from '../src/matrix.ts';
 import { startTrialServer, type TrialServer } from '../src/server.ts';
+import { CAMERA, REFERENCE_SIZE } from '../src/views.ts';
 
 const nodeRequire = createRequire(import.meta.url);
 const MINI = fileURLToPath(new URL('../../engine-world/test/fixtures/mini-world/', import.meta.url));
@@ -50,7 +51,9 @@ const mini = (() => {
   return { world, catalog, shards, blobs };
 })();
 
-/** The spawn pose of `view=spawn`: eye height 1.7 m above the spawn cell's sim heightfield, pitch 0. */
+const LENS = { fovY: CAMERA.fovY, near: CAMERA.near, far: CAMERA.far };
+
+/** The spawn pose of `view=spawn`: `CAMERA.eyeHeight` above the spawn cell's sim heightfield, pitch 0, the reference lens. */
 function spawnPose(): CameraPose {
   const { world, shards } = mini;
   const g = world.grid;
@@ -59,8 +62,8 @@ function spawnPose(): CameraPose {
   const cell = shard.cells.find((c) => c.x === at.x && c.z === at.z)!;
   const h = decodePhf1(mini.blobs.get(shard.resources[cell.sim.heightfield].sha256)!);
   if (!h.ok) throw new Error(h.detail);
-  const y = groundHeightAt(h.value, world.spawn.x - (g.originX + at.x * g.cellSize), world.spawn.z - (g.originZ + at.z * g.cellSize)) + 1.7;
-  return { x: world.spawn.x, y, z: world.spawn.z, yaw: world.spawn.yaw, pitch: 0, fovY: 1, near: 0.1, far: 4000 };
+  const y = groundHeightAt(h.value, world.spawn.x - (g.originX + at.x * g.cellSize), world.spawn.z - (g.originZ + at.z * g.cellSize)) + CAMERA.eyeHeight;
+  return { x: world.spawn.x, y, z: world.spawn.z, yaw: world.spawn.yaw, pitch: 0, ...LENS };
 }
 
 /** The same runtime as the frame's, in Node: CPU reference, LEVELS_V1, the real codec, the capture of the settled pose. */
@@ -69,7 +72,7 @@ async function nodeReference(pose: CameraPose): Promise<Uint32Array> {
   const wasm = readFileSync(nodeRequire.resolve('three/examples/jsm/libs/basis/basis_transcoder.wasm'));
   const decode = createDecodeService(await createTextureCodec({ basisScript: script, basisWasm: new Uint8Array(wasm) }, { nodeRequire }));
   const executor = createCpuExecutor();
-  const init = await executor.init({ api: 'cpu', width: 320, height: 180 });
+  const init = await executor.init({ api: 'cpu', width: REFERENCE_SIZE.width, height: REFERENCE_SIZE.height });
   if (!init.ok) throw new Error(init.detail);
   const runtime = createWorldRuntime({
     world: mini.world, catalog: mini.catalog, shards: shardLoader(mini.shards), chunks: memoryChunks(mini.blobs), decode, executor, target: 'bc7',
@@ -78,7 +81,7 @@ async function nodeReference(pose: CameraPose): Promise<Uint32Array> {
   });
   runtime.setCamera(pose);
   await runtime.settle();
-  const c = await executor.capture(runtime.frame({ width: 320, height: 180 }, { cull: true }));
+  const c = await executor.capture(runtime.frame(REFERENCE_SIZE, { cull: true }));
   return c.entityIds;
 }
 
@@ -354,8 +357,27 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       expect(got.pose).toEqual(pose);
       expect(got.coverage).toEqual([]);
       expect(got.lifecycle).toEqual([]);
-      expect(got.depth).toBe(320 * 180);
+      expect(got.depth).toBe(REFERENCE_SIZE.width * REFERENCE_SIZE.height);
       expect(got.ids.filter((e) => e !== 0).length).toBeGreaterThan(0);
+      expect(got.ids).toEqual(Array.from(want));
+    } finally {
+      await page.close();
+    }
+  }, RESULT_MS);
+
+  it('mode=views takes a query pose as given and adds the reference lens; colour=1 carries the colour', async () => {
+    // The numbers of an outdoor-views.json pose: position, yaw and pitch in radians; the harness adds the lens.
+    const q = { x: 40.5, y: 30.25, z: 20.75, yaw: 0.4, pitch: -0.6 };
+    const want = await nodeReference({ ...q, ...LENS });
+    const { page, state } = await open(`mode=views&world=mini&executor=cpu&colour=1&x=${q.x}&y=${q.y}&z=${q.z}&yaw=${q.yaw}&pitch=${q.pitch}`);
+    try {
+      expect(state.world).toMatchObject({ mode: 'views', status: 'pass', detail: '' });
+      const got = await page.evaluate(() => {
+        const v = window.__trial!.world!.views!;
+        return { pose: v.pose, ids: Array.from(v.entityIds), color: v.color?.length };
+      });
+      expect(got.pose).toEqual({ ...q, fovY: CAMERA.fovY, near: CAMERA.near, far: CAMERA.far });
+      expect(got.color).toBe(REFERENCE_SIZE.width * REFERENCE_SIZE.height * 4);
       expect(got.ids).toEqual(Array.from(want));
     } finally {
       await page.close();

@@ -187,10 +187,13 @@ worker entry (`/worker/decode.ts`) with dynamic `import()` and holds early messa
 receives three's Basis files (served at `/codec/`) in its init message, and a worker that does not start
 is reported `unsupported: decode worker`, never replaced silently by in-process decoding (`decode=inprocess`
 selects that for diagnosis). `openWorld(q)` (`harness/world.ts`) builds the executor from the registry at
-the 320 x 180 capture size, the texture target (`target=auto`: the first of `TARGET_ORDER` the executor
+the reference capture size (`REFERENCE_SIZE` of `src/views.ts`, 320 x 180), the texture target (`target=auto`: the first of `TARGET_ORDER` the executor
 lists), the runtime with `LEVELS_V1`, an 800 MiB ledger with 64 MiB headroom and the executor's retention.
-`mode=views` settles one pose (or `view=spawn`, 1.7 m above the spawn cell's sim heightfield) and posts the
-capture's ids and depth with `verifyCoverage` of the culled frame. Coverage, in every mode, is checked against
+`mode=views` settles one pose (`x`, `y`, `z`, `yaw`, `pitch` as `outdoor-views.json` gives them, or `view=spawn`,
+`CAMERA.eyeHeight` above the spawn cell's sim heightfield) with the reference camera's lens (`CAMERA` of
+`src/views.ts`; no lens number is typed in the harness), fails when the runtime's camera cell is not the pose's,
+and posts the pose it used, the capture's ids and depth (and colour with `colour=1`) with `verifyCoverage` of
+the culled frame. Coverage, in every mode, is checked against
 the shards within `coarseRadiusShards` of the camera's shard, loaded through the document service by a loader of
 its own, never the runtime's, so what the runtime chose to load cannot shrink what is required; a shard that
 cannot be loaded fails the run, naming it. `mode=late` runs the late-arrival script with the same per-tick

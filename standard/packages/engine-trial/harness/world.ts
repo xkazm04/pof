@@ -12,8 +12,12 @@
  *  - `radii=<detail>,<cell>,<coarse>`: the three radii of the level policy (default those of `LEVELS_V1`, in every
  *    mode and world). The mini world's 2x2 cells lie wholly inside every radius of `LEVELS_V1`, so `mode=late` there
  *    needs `radii=0,0,0` for its late-detail and there-and-back steps to hold anything; the result names the policy;
- *  - `views`: a pose (`x`, `y`, `z`, `yaw`, `pitch`) or `view=spawn` (the world's spawn at eye height 1.7 m above the
- *    spawn cell's sim heightfield, pitch 0);
+ *  - `views`: a pose (`x`, `y`, `z`, `yaw`, `pitch` in radians, the numbers of `trials/phase2/outdoor-views.json`'s
+ *    `pose`) or `view=spawn` (the world's spawn at `CAMERA.eyeHeight` above the spawn cell's sim heightfield, pitch 0).
+ *    The lens (`fovY`, `near`, `far`) is always `CAMERA`'s and the capture `REFERENCE_SIZE` (`../src/views.ts`), the
+ *    reference camera, so a capture can be compared with a reference; no lens number is typed in the harness. After
+ *    `settle()` the run fails when the runtime's `trace().cameraCell` is not the pose's cell (clamped to the grid).
+ *    `colour=1` adds the capture's RGBA colour to the result;
  *  - `decode=inprocess`: decode in the frame's own thread instead of the worker (diagnosis only);
  *  - `chunkTimeoutMs=<n>`: the services' wall-clock timeout (default 30 000; the tests shorten it).
  *
@@ -31,6 +35,7 @@ import {
 } from '@pof-std/engine-stream';
 import { LEVELS_V1, cellAt, decodePhf1, groundHeightAt, shardCounts, type LevelPolicy } from '@pof-std/engine-world';
 import { verifyCoverage, type CoverageProblem } from '../src/coverage.ts';
+import { CAMERA, REFERENCE_SIZE } from '../src/views.ts';
 import type { CellStatus } from '../src/report.ts';
 import { runConformance, type ConformanceStep } from './conformance.ts';
 import { EXECUTORS, NotBuiltError } from './registry.ts';
@@ -40,8 +45,8 @@ import {
 } from './worldClient.ts';
 
 export const WORLD_RESULT_KIND = 'pof.trial-world-result';
-/** The capture size of every world mode. */
-export const WORLD_VIEW = { width: 320, height: 180 } as const;
+/** The capture size of every world mode: the reference size, so a capture compares with a reference. */
+export const WORLD_VIEW = REFERENCE_SIZE;
 /**
  * The capture of every late-arrival tick: the invariants read the trace and the executor's counts, not pixels, so a
  * small capture checks the same and costs a fraction of a 320 x 180 one on every tick.
@@ -56,6 +61,8 @@ export interface ViewsResult {
   height: number;
   /** The capture of the settled frame (culled), transferred. */
   entityIds: Uint32Array;
+  /** The capture's RGBA colour, transferred; only with `colour=1`. */
+  color?: Uint8Array;
   depth: Float32Array;
   /** `verifyCoverage` of the trace and that frame with `culled: true` and the capture's own counts. */
   coverage: CoverageProblem[];
@@ -347,7 +354,10 @@ export async function openWorld(q: URLSearchParams, hooks: OpenHooks = {}): Prom
   }
 }
 
-/** The world's spawn at eye height 1.7 m above the spawn cell's sim heightfield, pitch 0. */
+/** The reference camera's lens, added to every pose the harness builds. */
+const LENS = { fovY: CAMERA.fovY, near: CAMERA.near, far: CAMERA.far };
+
+/** The world's spawn at `CAMERA.eyeHeight` above the spawn cell's sim heightfield, pitch 0, with the reference lens. */
 async function spawnPose(w: OpenedWorld): Promise<CameraPose> {
   const g = w.world.grid;
   const at = cellAt(g, w.world.spawn.x, w.world.spawn.z);
@@ -357,8 +367,8 @@ async function spawnPose(w: OpenedWorld): Promise<CameraPose> {
   if (cell === undefined) throw new Error(`view=spawn: shard (${shard.x}, ${shard.z}) has no cell (${at.x}, ${at.z})`);
   const h = decodePhf1(await w.chunks.get(shard.resources[cell.sim.heightfield].sha256));
   if (!h.ok) throw new Error(`view=spawn: the sim heightfield: ${h.reason}: ${h.detail}`);
-  const y = groundHeightAt(h.value, w.world.spawn.x - (g.originX + at.x * g.cellSize), w.world.spawn.z - (g.originZ + at.z * g.cellSize)) + 1.7;
-  return { x: w.world.spawn.x, y, z: w.world.spawn.z, yaw: w.world.spawn.yaw, pitch: 0, fovY: 1, near: 0.1, far: 4000 };
+  const y = groundHeightAt(h.value, w.world.spawn.x - (g.originX + at.x * g.cellSize), w.world.spawn.z - (g.originZ + at.z * g.cellSize)) + CAMERA.eyeHeight;
+  return { x: w.world.spawn.x, y, z: w.world.spawn.z, yaw: w.world.spawn.yaw, pitch: 0, ...LENS };
 }
 
 function queryPose(q: URLSearchParams): CameraPose {
@@ -367,7 +377,14 @@ function queryPose(q: URLSearchParams): CameraPose {
     if (q.get(k) === null || !Number.isFinite(v)) throw new Error(`views: the pose needs a finite ${k} (or view=spawn)`);
     return v;
   };
-  return { x: n('x'), y: n('y'), z: n('z'), yaw: n('yaw'), pitch: n('pitch'), fovY: 1, near: 0.1, far: 4000 };
+  return { x: n('x'), y: n('y'), z: n('z'), yaw: n('yaw'), pitch: n('pitch'), ...LENS };
+}
+
+/** The cell of a pose, clamped to the grid (a pose outside it uses the nearest cell). */
+function poseCell(world: World, pose: CameraPose): { x: number; z: number } {
+  const g = world.grid;
+  const clamp = (v: number, n: number): number => Math.min(n - 1, Math.max(0, v));
+  return { x: clamp(Math.floor((pose.x - g.originX) / g.cellSize), g.cellsX), z: clamp(Math.floor((pose.z - g.originZ) / g.cellSize), g.cellsZ) };
 }
 
 const radiiOf = (p: LevelPolicy) => ({ detailCells: p.detailRadiusCells, cellShards: p.cellRadiusShards, coarseShards: p.coarseRadiusShards });
@@ -395,6 +412,10 @@ async function views(q: URLSearchParams): Promise<Run> {
     const pose = q.get('view') === 'spawn' ? await spawnPose(w) : queryPose(q);
     w.runtime.setCamera(pose);
     await w.runtime.settle();
+    // The coverage helper and the verifier centre on the cell the runtime reports, so that report is checked first.
+    const want = poseCell(w.world, pose);
+    const got = w.runtime.trace().cameraCell;
+    if (got.x !== want.x || got.z !== want.z) throw new Error(`views: the runtime reports camera cell (${got.x}, ${got.z}), the pose's cell is (${want.x}, ${want.z})`);
     const frame = w.runtime.frame(WORLD_VIEW, { cull: true });
     capture = await w.executor.capture(frame);
     const coverage = await coverageOf(w, frame, true);
@@ -404,10 +425,14 @@ async function views(q: URLSearchParams): Promise<Run> {
     const problems = [
       ...coverage.map((p) => `coverage ${p.rule}: ${p.detail}`), ...lifecycle.map((p) => `lifecycle: ${p}`), ...closing,
     ];
-    const v: ViewsResult = { pose, width: capture.width, height: capture.height, entityIds: capture.entityIds, depth: capture.depth, coverage, lifecycle, stats };
+    const colour = q.get('colour') === '1';
+    const v: ViewsResult = {
+      pose, width: capture.width, height: capture.height, entityIds: capture.entityIds, depth: capture.depth, coverage, lifecycle, stats,
+      ...(colour ? { color: capture.color } : {}),
+    };
     return {
       result: { ...base, status: problems.length === 0 ? 'pass' : 'fail', detail: problems.join('; '), views: v },
-      transfer: [capture.entityIds.buffer, capture.depth.buffer],
+      transfer: [capture.entityIds.buffer, capture.depth.buffer, ...(colour ? [capture.color.buffer] : [])],
     };
   } catch (e) {
     await w.close();
