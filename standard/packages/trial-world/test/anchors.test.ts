@@ -6,11 +6,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { anchorTeleports, resolveAnchors, worldTeleports } from '../src/anchors.ts';
+import { BANK_RISE_MIN, anchorTeleports, bankRise, resolveAnchors, worldTeleports } from '../src/anchors.ts';
 import { insideConvex, segmentDistSq, yawOf, type Vec2 } from '../src/geometry2d.ts';
 import { buildInterior } from '../src/interior.ts';
 import { planLayout } from '../src/layout.ts';
-import { parseRecipe, type Recipe } from '../src/recipe.ts';
+import { cellSelected, parseRecipe, selectedCells, type Recipe } from '../src/recipe.ts';
+import { cellAt } from '@pof-std/engine-world';
 import { ROUTE_SPEEDS, planRoutes } from '../src/routes.ts';
 import { squareDistance } from '../src/townGrid.ts';
 import { createWorldFn } from '../src/worldFn.ts';
@@ -46,12 +47,46 @@ describe('resolveAnchors on the r2 recipe', () => {
   const w = world(R2);
   const { fn, layout, anchors } = w;
   const plan = layout.town.plan!;
-  const wanted = Object.entries(REVIEW.anchors).filter(([, a]) => ['town', 'terrain', 'rocks'].includes(a.source)).map(([id, a]) => ({ id, ...a }));
+  const wanted = Object.entries(REVIEW.anchors).filter(([, a]) => ['town', 'terrain', 'rocks', 'river'].includes(a.source)).map(([id, a]) => ({ id, ...a }));
 
-  it('resolves every town, terrain and rocks anchor of the committed review set, and no other source yet', () => {
-    expect(wanted.length).toBe(13);
+  it('resolves every town, terrain, rocks and river anchor of the committed review set, and no other source yet', () => {
+    expect(wanted.length).toBe(16);
     for (const a of wanted) expect(anchors.has(a.id), a.id).toBe(true);
-    for (const id of anchors.keys()) expect(['town', 'terrain', 'rocks'], id).toContain(REVIEW.anchors[id]?.source);
+    for (const id of anchors.keys()) expect(['town', 'terrain', 'rocks', 'river'], id).toContain(REVIEW.anchors[id]?.source);
+  });
+
+  it('places the river anchors as their words say', () => {
+    const river = fn.river;
+    const W = river.waterHalfWidth;
+    const townSide = Math.sign(river.across(TX, TZ));
+    const dir = (yaw: number): Vec2 => [Math.sin(yaw), Math.cos(yaw)];
+    // river-bank-1: on the town's bank, 1.5 m back from the water's edge, on a steep bank, facing across the river.
+    const bank = anchors.get('river-bank-1')!;
+    expect(Math.sign(river.across(bank.x, bank.z))).toBe(townSide);
+    expect(Math.abs(river.across(bank.x, bank.z)) - W).toBeCloseTo(1.5, 2);
+    expect(bank.y).toBeGreaterThan(fn.waterline);
+    expect(bankRise(fn, bank.x, bank.z)).toBeGreaterThanOrEqual(BANK_RISE_MIN);
+    const f = dir(bank.yaw);
+    expect(Math.abs(river.across(bank.x + f[0] * 10, bank.z + f[1] * 10))).toBeLessThan(Math.abs(river.across(bank.x, bank.z)) - 9);
+    // bridge-approach: on the road's centre line 12 m before the west end of the bridge, facing along it.
+    const [a, b] = R2.bridge.a[0] <= R2.bridge.b[0] ? [R2.bridge.a, R2.bridge.b] : [R2.bridge.b, R2.bridge.a];
+    const ap = anchors.get('bridge-approach')!;
+    expect(Math.hypot(ap.x - a[0], ap.z - a[1])).toBeCloseTo(12, 6);
+    expect(angle(ap.yaw, yawOf(b[0] - a[0], b[1] - a[1]))).toBeLessThan(1e-9);
+    const road = fn.roads.find((r) => r.id === 'bridge')!;
+    const onRoad = Math.min(...road.points.slice(1).map((q, i) => Math.sqrt(segmentDistSq(ap.x, ap.z, road.points[i], q))));
+    expect(onRoad).toBeLessThan(1e-6);
+    // river-bend-1: on the high bank (the bank top) on the outside of a bend, facing downstream (+ along the river).
+    const bend = anchors.get('river-bend-1')!;
+    expect(Math.abs(river.across(bend.x, bend.z))).toBeCloseTo(river.bankHalfWidth, 2);
+    const s = river.along(bend.x, bend.z);
+    const d = river.direction(s);
+    expect(angle(bend.yaw, yawOf(d[0], d[1]))).toBeLessThan(0.15);
+    // The outside of the bend: the centreline curves away from the anchor's side.
+    const c0 = river.centre(s - 20), c1 = river.centre(s + 20), cm = river.centre(s);
+    const chordMid: Vec2 = [(c0[0] + c1[0]) / 2, (c0[1] + c1[1]) / 2];
+    const bulge: Vec2 = [cm[0] - chordMid[0], cm[1] - chordMid[1]];
+    expect(bulge[0] * (bend.x - cm[0]) + bulge[1] * (bend.z - cm[1])).toBeGreaterThan(0);
   });
 
   it('places the rock anchors as their words say', () => {
@@ -79,7 +114,9 @@ describe('resolveAnchors on the r2 recipe', () => {
       const p = anchors.get(a.id)!;
       if (a.source === 'town') expect(Math.hypot(p.x - TX, p.z - TZ), a.id).toBeLessThan(R2.town.radius);
       expect(p.y, a.id).toBe(fn.height(p.x, p.z));
-      expect(p.y, a.id).toBeGreaterThanOrEqual(fn.waterline + 0.3);
+      // river-bank-1 stands where its words put it, 1.5 m from the water's edge, on the bank's gentle foot: dry, but low.
+      if (a.id === 'river-bank-1') expect(p.y, a.id).toBeGreaterThan(fn.waterline);
+      else expect(p.y, a.id).toBeGreaterThanOrEqual(fn.waterline + 0.3);
       for (const l of plan.lots) expect(insideConvex(p.x, p.z, l.poly), `${a.id} in ${l.asset}`).toBe(false);
       for (const q of plan.props) expect(insideConvex(p.x, p.z, q.poly), `${a.id} in a prop`).toBe(false);
     }
@@ -152,6 +189,26 @@ describe('resolveAnchors on the r2 recipe', () => {
     expect(end[1]).toBeLessThan(g.originZ + g.cellsZ * g.cellSize);
   });
 
+  it('the pilot (pilot-r2) holds every pilot anchor with a margin of 2 cells on every side', () => {
+    const pilot = load('pilot-r2');
+    const g = pilot.grid;
+    const pilotAnchors = Object.entries(REVIEW.anchors).filter(([, a]) => a.pilot);
+    // Only the figure's anchors (no resolver yet; they stand on the square and beside doorway-1) are not resolved.
+    for (const [id, a] of pilotAnchors) if (!anchors.has(id)) expect(a.source, id).toBe('figure');
+    let checked = 0;
+    for (const [id] of pilotAnchors) {
+      const p = anchors.get(id);
+      if (p === undefined) continue;
+      const c = cellAt(g, p.x, p.z)!;
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) expect(cellSelected(pilot, c.x + dx, c.z + dz), `${id} cell ${c.x + dx},${c.z + dz}`).toBe(true);
+      checked++;
+    }
+    expect(checked).toBe(pilotAnchors.length - 2);
+    // A list of blocks: the bounding rectangle of the anchors' blocks would hold more than 200 cells.
+    expect(Array.isArray(pilot.cells)).toBe(true);
+    expect(selectedCells(pilot).length).toBeLessThan(200);
+  });
+
   it('is deterministic, and writes every anchor as a teleport with its id', () => {
     const again = world(R2).anchors;
     expect([...again]).toEqual([...anchors]);
@@ -165,7 +222,7 @@ describe('resolveAnchors on the r2 recipe', () => {
 
   it('resolves no town anchor for a recipe without a plan', () => {
     const { plan: _p, ...town } = R2.town;
-    const { rocks: _r, ...rest } = R2;
+    const { rocks: _r, water: _w, ...rest } = R2;
     const r1: Recipe = { ...rest, town };
     const fn1 = createWorldFn(r1);
     const layout1 = planLayout(r1, fn1, ASSETS);

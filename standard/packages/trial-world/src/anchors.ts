@@ -40,6 +40,19 @@
  *   (slope under 0.3, dry, off roads) whose ground shadow (away from the sun, from its radius out to where its
  *   box top's shadow falls on flat ground, as wide as the rock) every other rock keeps `SHADOW_PAD` clear of,
  *   with the 36 m orbit circle inside the route margin: at the rock's centre, facing down the sun's direction.
+ *
+ * `river` (only with `recipe.water`; the river frame `fn.river`, every metre of the river inside the grid):
+ * - `river-bank-1`: of the points on the town's bank 1.5 m back from the water's edge (`|across| = waterHalfWidth +
+ *   1.5`), inside the route margin, off roads and outside the bridge site, nearest the town first, the first where the
+ *   bank is steep: the ground rises at least `BANK_RISE_MIN` (8 m) over the `BANK_RISE_METRES` (40 m) away from the
+ *   water (the river's own bank is the same gentle profile everywhere, so what varies is the foot of the valley side);
+ *   facing the river's centreline, across it.
+ * - `river-bend-1`: of the bends (local maxima of the centreline's curvature, 2 m steps), the sharpest whose bank top
+ *   on the outside of the bend (`|across| = bankHalfWidth`, the bank's highest point) is inside the route margin, off
+ *   roads and outside the bridge site, with 150 m of river ahead of it inside the grid; facing downstream. The river is
+ *   level, so downstream is a convention: the river frame's + s direction.
+ * - `bridge-approach`: 12 m before the bridge's west end (the bridge point with the smaller x, where the west abutment
+ *   stands) along the bridge's axis, which is the bridge road's centre line there; facing along the bridge.
  */
 import type { World } from '@pof-std/contracts';
 import { SUN_DIRECTION } from './bake.ts';
@@ -63,6 +76,15 @@ export type AnchorSource = 'town' | 'terrain' | 'rocks' | 'river' | 'figure';
 type Resolver = (w: AnchorWorld) => Map<string, Pose>;
 
 const THRESHOLD = 0.15;
+/** river-bank-1 stands this far back from the water's edge. */
+const BANK_BACK = 1.5;
+/** A bank is steep when the ground rises at least BANK_RISE_MIN over the BANK_RISE_METRES from the point away from the water. */
+export const BANK_RISE_METRES = 40;
+export const BANK_RISE_MIN = 8;
+/** bridge-approach stands this far before the bridge's west end. */
+const APPROACH_BACK = 12;
+/** river-bend-1 keeps this much river ahead of it inside the grid (the high view looks 150 m downstream). */
+const BEND_VIEW = 150;
 /** Metres another rock keeps from orbit-1's ground shadow. */
 const SHADOW_PAD = 0.2;
 const EYE = 1.7;
@@ -259,8 +281,94 @@ function rockAnchors({ recipe, fn, layout }: AnchorWorld): Map<string, Pose> {
   return out;
 }
 
+/** The rise of the ground over the `BANK_RISE_METRES` from (x, z) straight away from the water (across the river). */
+export function bankRise(fn: WorldFn, x: number, z: number): number {
+  const river = fn.river;
+  const [dx, dz] = river.direction(river.along(x, z));
+  const side = Math.sign(river.across(x, z));
+  // The direction across the river toward the point's side: the across distance grows along it.
+  let [nx, nz] = [-dz, dx];
+  if (river.across(x + nx, z + nz) * side < river.across(x, z) * side) [nx, nz] = [-nx, -nz];
+  return fn.height(x + nx * BANK_RISE_METRES, z + nz * BANK_RISE_METRES) - fn.height(x, z);
+}
+
+/** The point at signed distance `target` across the river from its centreline at `s` (a few Newton steps on `across`). */
+function acrossPoint(fn: WorldFn, s: number, target: number): Vec2 {
+  const river = fn.river;
+  const c = river.centre(s);
+  const [dx, dz] = river.direction(s);
+  let [nx, nz] = [-dz, dx];
+  if (river.across(c[0] + nx, c[1] + nz) < river.across(c[0], c[1])) [nx, nz] = [-nx, -nz];
+  let p: Vec2 = [c[0] + nx * target, c[1] + nz * target];
+  for (let k = 0; k < 6; k++) {
+    const e = target - river.across(p[0], p[1]);
+    p = [p[0] + nx * e, p[1] + nz * e];
+  }
+  return p;
+}
+
+function riverAnchors({ recipe, fn, layout }: AnchorWorld): Map<string, Pose> {
+  const out = new Map<string, Pose>();
+  if (recipe.water === undefined) return out;
+  const river = fn.river;
+  const g = recipe.grid;
+  const L = g.cellsX * g.cellSize;
+  const m = recipe.routes.margin;
+  const inGrid = (p: Vec2, pad = m): boolean =>
+    p[0] >= g.originX + pad && p[0] <= g.originX + L - pad && p[1] >= g.originZ + pad && p[1] <= g.originZ + g.cellsZ * g.cellSize - pad;
+  const b = layout.bridge;
+  const offBridge = (p: Vec2): boolean => p[0] < b.min[0] || p[0] > b.max[0] || p[1] < b.min[2] || p[1] > b.max[2];
+  const [tx, tz] = recipe.town.centre;
+  const W = river.waterHalfWidth;
+  // The river's stretch inside the grid, every metre along it.
+  const along: number[] = [];
+  for (let s = -L; s <= L; s += 1) if (inGrid(river.centre(s), 0)) along.push(s);
+
+  /* -- bridge-approach */
+  const [west, east] = recipe.bridge.a[0] <= recipe.bridge.b[0] ? [recipe.bridge.a, recipe.bridge.b] : [recipe.bridge.b, recipe.bridge.a];
+  const span = Math.hypot(east[0] - west[0], east[1] - west[1]);
+  const u: Vec2 = [(east[0] - west[0]) / span, (east[1] - west[1]) / span];
+  out.set('bridge-approach', pose(fn, [west[0] - u[0] * APPROACH_BACK, west[1] - u[1] * APPROACH_BACK], u));
+
+  /* -- river-bank-1 */
+  const side = Math.sign(river.across(tx, tz)) || 1;
+  const shore = along.map((s) => acrossPoint(fn, s, side * (W + BANK_BACK)))
+    .filter((p) => inGrid(p) && offBridge(p) && fn.roadMask(p[0], p[1]) < 0.5 && fn.height(p[0], p[1]) > fn.waterline)
+    .sort((p, q) => Math.hypot(p[0] - tx, p[1] - tz) - Math.hypot(q[0] - tx, q[1] - tz));
+  const steep = shore.find((p) => bankRise(fn, p[0], p[1]) >= BANK_RISE_MIN);
+  if (steep !== undefined) {
+    const c = river.centre(river.along(steep[0], steep[1]));
+    out.set('river-bank-1', pose(fn, steep, [c[0] - steep[0], c[1] - steep[1]]));
+  }
+
+  /* -- river-bend-1 */
+  const curvature = (s: number): number => {
+    const [ax, az] = river.direction(s - 1);
+    const [bx, bz] = river.direction(s + 1);
+    return (ax * bz - az * bx) / 2;
+  };
+  let best: { s: number; k: number; p: Vec2 } | undefined;
+  for (let i = 2; i < along.length - 2; i += 2) {
+    const s = along[i];
+    const k = Math.abs(curvature(s));
+    if (!(k >= Math.abs(curvature(s - 2)) && k > Math.abs(curvature(s + 2)))) continue;
+    if (best !== undefined && k <= best.k) continue;
+    // The outside of the bend: the side the centreline bulges toward.
+    const c0 = river.centre(s - 20), c1 = river.centre(s + 20), c = river.centre(s);
+    const bulge: Vec2 = [c[0] - (c0[0] + c1[0]) / 2, c[1] - (c0[1] + c1[1]) / 2];
+    const plus = acrossPoint(fn, s, river.bankHalfWidth);
+    const outer = (plus[0] - c[0]) * bulge[0] + (plus[1] - c[1]) * bulge[1] > 0 ? plus : acrossPoint(fn, s, -river.bankHalfWidth);
+    const [dx, dz] = river.direction(s);
+    const ahead: Vec2 = [outer[0] + dx * BEND_VIEW, outer[1] + dz * BEND_VIEW];
+    if (!inGrid(outer) || !inGrid(ahead, 0) || !offBridge(outer) || fn.roadMask(outer[0], outer[1]) >= 0.5) continue;
+    best = { s, k, p: outer };
+  }
+  if (best !== undefined) out.set('river-bend-1', pose(fn, best.p, river.direction(best.s)));
+  return out;
+}
+
 /** The resolvers by source; later tasks add theirs. */
-export const ANCHOR_RESOLVERS: Partial<Record<AnchorSource, Resolver>> = { town: townAnchors, terrain: terrainAnchors, rocks: rockAnchors };
+export const ANCHOR_RESOLVERS: Partial<Record<AnchorSource, Resolver>> = { town: townAnchors, terrain: terrainAnchors, rocks: rockAnchors, river: riverAnchors };
 const SOURCES: AnchorSource[] = ['town', 'terrain', 'rocks', 'river', 'figure'];
 
 /** Every anchor the registered resolvers can place in this world, in source order. */
