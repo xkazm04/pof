@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseCatalog, parseCatalogShard, parseWorld } from '@pof-std/contracts';
 import type { Catalog, CatalogShard, LayerEntry, ResourceDescriptor, World } from '@pof-std/contracts';
-import { routeDemand, type DemandPolicy, type DemandResult } from '@pof-std/engine-world';
+import { catalogShardMismatch, routeDemand, type DemandPolicy, type DemandResult } from '@pof-std/engine-world';
 import { canonicalJson } from '../cache.ts';
 import { checkHeightfield, checkMesh, checkTextureContainer, sha256Of } from './blobChecks.ts';
 import { loadTranscoder, type Transcoder } from './transcode.ts';
@@ -116,6 +116,8 @@ async function loadShards(root: string, world: World, catalog: Catalog, add: Add
     const s = parseJson(bytes, parseCatalogShard, e.path, (d) => add(where, d));
     if (!s) continue;
     if (s.x !== e.x || s.z !== e.z) add(where, `${e.path} holds shard ${s.x},${s.z}`);
+    const mixed = catalogShardMismatch(catalog, world.catalog.path, s, e.path);
+    if (mixed !== undefined) add(where, mixed);
     if (s.world !== world.id || s.revision !== world.revision) add(where, `belongs to ${s.world} r${s.revision}, the world is ${world.id} r${world.revision}`);
     out.push(s);
   }

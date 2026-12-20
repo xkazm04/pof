@@ -16,7 +16,10 @@ export interface TerrainMesh {
  * A terrain cell as a triangle mesh in local metres: position (ix * spacing, height, iz * spacing), uv across the whole field.
  * `stride` keeps every stride-th sample. A skirt hangs a wall `skirtMetres` below the border so neighbours of
  * different detail leave no crack. `partCells` cuts the surface into square pieces of that many strided cells
- * (row-major, no skirt allowed); without it there is one part holding every index.
+ * (row-major, no skirt allowed); without it there is one part holding every index. A skirted mesh has two parts:
+ * part 0 is every index, surface first, then the skirt (the colour and id passes draw it), and part 1 is the surface
+ * alone, the leading `surfaceTriangles * 3` indices (a shadow pass draws it, because a skirt must cast no shadow). The
+ * two ranges overlap.
  */
 export function buildTerrainMesh(h: Heightfield, o: { stride: number; skirtMetres: number; partCells?: number }): TerrainMesh {
   const full = heightfieldTriangles(h.samples, o.stride); // validates samples and stride
@@ -61,7 +64,8 @@ export function buildTerrainMesh(h: Heightfield, o: { stride: number; skirtMetre
   const indexTotal = surfaceIndices + skirtCount;
   const idx = total <= 65535 ? new Uint16Array(indexTotal) : new Uint32Array(indexTotal);
   const partsPerSide = n / partCells;
-  const parts = new Uint32Array(partsPerSide * partsPerSide * 2);
+  // A skirted mesh has one surface part (partCells is refused with a skirt), so its second pair is free for the surface.
+  const parts = new Uint32Array(ring.length > 0 ? 4 : partsPerSide * partsPerSide * 2);
   let w = 0;
   for (let pz = 0; pz < partsPerSide; pz++) {
     for (let px = 0; px < partsPerSide; px++) {
@@ -87,6 +91,8 @@ export function buildTerrainMesh(h: Heightfield, o: { stride: number; skirtMetre
   if (ring.length > 0) {
     parts[0] = 0;
     parts[1] = indexTotal;
+    parts[2] = 0;
+    parts[3] = surfaceIndices;
   }
 
   let r2 = 0;

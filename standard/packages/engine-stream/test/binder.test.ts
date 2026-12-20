@@ -1,8 +1,8 @@
 /** The binder through the runtime: deterministic ids and handles, one instance per slot, refusal of a split placement. */
 import { describe, expect, it } from 'vitest';
 import type { CatalogShard, Placement } from '@pof-std/contracts';
-import { placementTransform, type InstanceRecord } from '../src/index.ts';
-import { poseAt, rig, synthetic } from './runtimeWorld.ts';
+import { createBinder, placementTransform, type InstanceRecord } from '../src/index.ts';
+import { POLICY, poseAt, rig, synthetic } from './runtimeWorld.ts';
 
 type PlacementRecord = Extract<InstanceRecord, { kind: 'placement' }>;
 const placements = (records: readonly InstanceRecord[]): PlacementRecord[] => records.filter((r): r is PlacementRecord => r.kind === 'placement');
@@ -43,6 +43,32 @@ describe('placementTransform', () => {
 
   it('the identity quaternion with scale 1 is a pure translation', () => {
     expect(Array.from(placementTransform([1, 2, 3], [0, 0, 0, 1], 1))).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 2, 3, 1]);
+  });
+});
+
+describe('the binder reads the revision 2 fields', () => {
+  it('a material kind, family and cutoff, a placement tint and light, through the readers with their defaults; ids are unchanged', async () => {
+    const sw = await synthetic();
+    const plain = createBinder({ world: sw.world, catalog: sw.catalog, policy: POLICY, capacity: 4096 });
+    const shards: CatalogShard[] = structuredClone(sw.shards);
+    const s = shards[0];
+    const cell = s.cells.find((c) => c.x === 0 && c.z === 0)!;
+    const [a, b] = [cell.detail.placements[0], cell.coarse.placements[0]];
+    for (const p of [a, b]) {
+      p.tint = [10, 20, 30, 255];
+      p.light = { sun: 40, sky: 200 };
+    }
+    // Material 2 serves slot 1 of the first placement; it becomes water with a family and a mask.
+    s.materials[2] = { ...s.materials[2], kind: 'water', family: 'stone', alpha: 'mask', alphaCutoff: 0.25 };
+    const read = createBinder({ world: sw.world, catalog: sw.catalog, policy: POLICY, capacity: 4096 });
+    const before = plain.bindShard(sw.shards[0]).bound.cells.get(0)!;
+    const after = read.bindShard(s).bound.cells.get(0)!;
+    expect(before.placements[0]).toMatchObject({ tint: [255, 255, 255, 255], light: { sun: 255, sky: 255 } });
+    expect(before.placements[0].materials[0]).toMatchObject({ kind: 'standard', family: undefined, alphaCutoff: undefined });
+    expect(after.placements[0]).toMatchObject({ tint: [10, 20, 30, 255], light: { sun: 40, sky: 200 } });
+    expect(after.placements[0].materials[1]).toMatchObject({ kind: 'water', family: 'stone', alphaCutoff: 0.25 });
+    // Boundary version 2 has no place for them: the material key, and so every boundary id, stays as it was.
+    expect(after.placements[0].materials.map((m) => m.key)).toEqual(before.placements[0].materials.map((m) => m.key));
   });
 });
 

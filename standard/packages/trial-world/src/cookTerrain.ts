@@ -96,14 +96,17 @@ export function groundSetsKey(sets: GroundSet[]): string {
   return h.digest('hex');
 }
 
-/** A terrain material over a region's four maps: the UV transform addresses the interior, inside the gutter. */
+/**
+ * A terrain material over a region's four maps: the UV transform addresses the interior, inside the gutter. Every
+ * terrain material is of the `ground` family.
+ */
 export function terrainMaterial(t: TerrainTextures, texels: number, gutter: number): MaterialDraft {
   const side = texels + 2 * gutter;
   const scale = texels / side;
   const offset = gutter / side;
   return {
     ...t,
-    normalSpace: 'world', vertexColor: 'none', alpha: 'opaque', wrap: 'clamp',
+    kind: 'standard', family: 'ground', normalSpace: 'world', vertexColor: 'none', alpha: 'opaque', wrap: 'clamp',
     uvScale: [scale, scale], uvOffset: [offset, offset],
   };
 }

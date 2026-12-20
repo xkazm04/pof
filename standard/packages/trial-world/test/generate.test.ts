@@ -173,6 +173,30 @@ describe('generateWorld on the synthetic miniature world', () => {
     expect(readFileSync(first.worldPath, 'utf8')).not.toContain('\n');
   });
 
+  it('writes catalog format revision 2: terrain materials are ground, the synthetic body has no family, no default is written', () => {
+    const catalog = json(join(out, 'catalog.json')) as { format: string; materials: Record<string, unknown>[]; root: { terrain?: { material: number } } };
+    const shard = json(join(out, 'shards', '0_0.json')) as CatalogShard;
+    expect(catalog.format).toBe('pof.catalog/2');
+    expect(shard.format).toBe('pof.catalog-shard/2');
+    expect(catalog.materials[catalog.root.terrain!.material]).toMatchObject({ kind: 'standard', family: 'ground' });
+    const terrain = new Set<number>();
+    const placed = new Set<number>();
+    const layers = [shard.coarse, ...shard.cells.flatMap((c) => [c.coarse, c.detail, ...(c.rooms ?? []).map((r) => r.detail)])];
+    for (const l of layers) {
+      if (l.terrain) terrain.add(l.terrain.material);
+      for (const p of l.placements) {
+        p.materials.forEach((m) => placed.add(m));
+        expect('tint' in p || 'light' in p, `placement ${p.entity}`).toBe(false);
+      }
+    }
+    expect(terrain.size).toBeGreaterThan(0);
+    for (const i of terrain) expect(shard.materials[i], `terrain material ${i}`).toMatchObject({ kind: 'standard', family: 'ground' });
+    // The synthetic stand-ins have the one slot 'body' (no family); the room shell's slots are timber and plaster.
+    const families = [...placed].map((i) => shard.materials[i].family ?? 'none').sort();
+    expect(new Set(families)).toEqual(new Set(['none', 'plaster', 'timber']));
+    for (const m of shard.materials) expect(m.kind).toBe('standard');
+  });
+
   it('a second run performs no bake or texture encode and gives the same catalog', async () => {
     const before = await spawns(toolDir);
     expect(before).toBeGreaterThan(0);

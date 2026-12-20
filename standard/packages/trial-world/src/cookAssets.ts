@@ -10,6 +10,8 @@
  * - Images are resized (never in place: kit images are shared and read-only) to at most
  *   `assetTexelsMax` on the larger side, keeping the aspect, each side rounded up to a multiple of 4,
  *   at least 4.
+ * - Every material is kind `standard`, with the family its slot name has in `kits/families.ts` (a slot in neither of
+ *   its tables is refused); a mask material cuts at `DEFAULT_MASK_CUTOFF`.
  */
 import { createHash } from 'node:crypto';
 import { MeshResourceSchema, type MeshResource, type TextureResource } from '@pof-std/contracts';
@@ -18,7 +20,9 @@ import {
   type BlobStore, type CookCache, type GateFinding, type GateLog, type MaterialDraft, type MeshRecipe, type RawImage,
   type SourceMesh, type TextureCooker,
 } from '@pof-std/engine-cook';
+import { DEFAULT_MASK_CUTOFF } from '@pof-std/engine-world';
 import sharp from 'sharp';
+import { kitMaterialFamily } from './kits/families.ts';
 import type { KitMaterial } from './kits/kitTypes.ts';
 
 export const MESH_LOD_ERRORS = [0, 0.05, 0.25];
@@ -157,6 +161,10 @@ export function createAssetCooker(o: AssetCookerOptions): AssetCooker {
           o.log.add({ gate: 'asset-material', state: 'refuse', subject: a.id, detail: `slot ${p.slot} has no material` });
           return undefined;
         }
+        if (kitMaterialFamily(p.slot) === undefined) {
+          o.log.add({ gate: 'asset-material', state: 'refuse', subject: a.id, detail: `slot ${p.slot} has no family and is not in the no-family list (kits/families.ts)` });
+          return undefined;
+        }
       }
       const m = await mesh(a);
       if (!m) return undefined;
@@ -166,6 +174,8 @@ export function createAssetCooker(o: AssetCookerOptions): AssetCooker {
         m.slots.map(async (slot): Promise<MaterialDraft> => {
           const km = a.materials[slot];
           const draft: MaterialDraft = {
+            kind: 'standard',
+            ...kitMaterialFamily(slot),
             normalSpace: km.normal !== undefined && tangents ? 'tangent' : 'none',
             vertexColor: colors ? km.vertexColor : 'none',
             alpha: km.alpha,
@@ -173,6 +183,7 @@ export function createAssetCooker(o: AssetCookerOptions): AssetCooker {
             uvScale: [1, 1],
             uvOffset: [0, 0],
           };
+          if (km.alpha === 'mask') draft.alphaCutoff = DEFAULT_MASK_CUTOFF;
           for (const role of ROLES) {
             const img = km[role];
             if (img === undefined || (role === 'normal' && draft.normalSpace !== 'tangent')) continue;

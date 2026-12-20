@@ -52,7 +52,8 @@ function terrainBytes(h: HeightfieldResource, o: TerrainOptions): { arrays: numb
   const ring = o.skirtMetres > 0 ? 4 * n : 0;
   const vertices = (n + 1) * (n + 1) + ring;
   const indices = n * n * 6 + ring * 6;
-  const parts = o.partCells === undefined ? 1 : (n / o.partCells) ** 2;
+  // A skirted mesh carries a second, surface-only part; a root mesh one part per piece.
+  const parts = o.partCells !== undefined ? (n / o.partCells) ** 2 : ring > 0 ? 2 : 1;
   return { arrays: vertices * TERRAIN_STRIDE + indices * (vertices <= 65535 ? 2 : 4), parts: parts * 8 };
 }
 

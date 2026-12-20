@@ -1,5 +1,5 @@
 {
-  "format": "pof.catalog-shard/1",
+  "format": "pof.catalog-shard/2",
   "world": "trial-world",
   "revision": 1,
   "x": 0,
@@ -92,7 +92,9 @@
       "uvOffset": [
         0,
         0
-      ]
+      ],
+      "kind": "standard",
+      "family": "ground"
     }
   ],
   "coarse": {

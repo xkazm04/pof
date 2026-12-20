@@ -30,7 +30,7 @@ import {
   chunkError, createDecodeService, createMemoryLedger, createWorldRuntime, fakeCodec, type CameraPose, type ChunkSource, type DecodeService, type LedgerCounters,
   type MemoryLedger, type RuntimeTrace, type WorldRuntime,
 } from '@pof-std/engine-stream';
-import { cellAt, decodePhf1, groundHeightAt, shardCounts, type Heightfield, type LevelPolicy } from '@pof-std/engine-world';
+import { catalogShardMismatch, cellAt, decodePhf1, groundHeightAt, shardCounts, type Heightfield, type LevelPolicy } from '@pof-std/engine-world';
 import { holes, terrainHoleComponents } from './compare.ts';
 import { drawListBytes, encodeReference } from './referenceFormat.ts';
 import { verifyCoverage } from './coverage.ts';
@@ -158,7 +158,10 @@ export async function openReferenceWorld(dir: string): Promise<ReferenceWorld> {
             const bytes = new Uint8Array(await readFile(join(dir, entry.path)));
             const got = sha256(bytes);
             if (got !== entry.sha256) throw new Error(`shard ${entry.path} hashes to ${got}, the catalog says ${entry.sha256}`);
-            return ok(parseCatalogShard(JSON.parse(new TextDecoder().decode(bytes))), entry.path);
+            const shard = ok(parseCatalogShard(JSON.parse(new TextDecoder().decode(bytes))), entry.path);
+            const mixed = catalogShardMismatch(catalog, world.catalog.path, shard, entry.path);
+            if (mixed !== undefined) throw new Error(mixed);
+            return shard;
           })();
           cache.set(key, p);
         }

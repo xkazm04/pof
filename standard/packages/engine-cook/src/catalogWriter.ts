@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { CATALOG_FORMAT, CATALOG_SHARD_FORMAT, WORLD_FORMAT, parseCatalog, parseCatalogShard, parseWorld } from '@pof-std/contracts';
-import type { CatalogShard, CellEntry, LayerEntry, MaterialEntry, ResourceDescriptor, World } from '@pof-std/contracts';
+import type { CatalogShard, CellEntry, LayerEntry, MaterialEntry, MaterialKind, Placement, ResourceDescriptor, World } from '@pof-std/contracts';
 import { shardOf } from '@pof-std/engine-world';
 import type { Grid } from '@pof-std/engine-world';
 import { canonicalJson } from './cache.ts';
@@ -15,7 +15,9 @@ export interface SimDraft {
   interactables: CellEntry['sim']['interactables'];
 }
 
-export type MaterialDraft = Omit<MaterialEntry, 'baseColor' | 'normal' | 'orm' | 'emissive' | 'light'> & {
+/** A material with its textures as descriptors. `kind` is required: the writer writes format revision 2. */
+export type MaterialDraft = Omit<MaterialEntry, 'baseColor' | 'normal' | 'orm' | 'emissive' | 'light' | 'kind'> & {
+  kind: MaterialKind;
   baseColor?: ResourceDescriptor;
   normal?: ResourceDescriptor;
   orm?: ResourceDescriptor;
@@ -35,6 +37,9 @@ export interface LayerDraft {
     t: [number, number, number];
     r: [number, number, number, number];
     s: number;
+    /** Written only when it is not the default (white; light 255 and 255). */
+    tint?: [number, number, number, number];
+    light?: { sun: number; sky: number };
   }[];
 }
 
@@ -86,7 +91,10 @@ class Tables {
       entry[slot] = i;
       textures.push(i);
     }
-    for (const k of ['normalSpace', 'vertexColor', 'alpha', 'wrap', 'uvScale', 'uvOffset'] as const) entry[k] = m[k];
+    for (const k of ['normalSpace', 'vertexColor', 'alpha', 'wrap', 'uvScale', 'uvOffset', 'kind'] as const) entry[k] = m[k];
+    // Optional keys are omitted, never written as null or undefined.
+    if (m.family !== undefined) entry.family = m.family;
+    if (m.alphaCutoff !== undefined) entry.alphaCutoff = m.alphaCutoff;
     const key = canonicalJson(entry);
     let index = this.materialAt.get(key);
     if (index === undefined) {
@@ -126,7 +134,11 @@ class Tables {
         m.textures.forEach(need);
         return m.index;
       });
-      entry.placements.push({ entity: p.entity, mesh, lod: p.lod, materials, t: p.t, r: p.r, s: p.s });
+      const placed: Placement = { entity: p.entity, mesh, lod: p.lod, materials, t: p.t, r: p.r, s: p.s };
+      // Defaults are omitted: a world has thousands of placements, and readers supply the default.
+      if (p.tint !== undefined && p.tint.some((v) => v !== 255)) placed.tint = p.tint;
+      if (p.light !== undefined && (p.light.sun !== 255 || p.light.sky !== 255)) placed.light = p.light;
+      entry.placements.push(placed);
       entities.push(p.entity);
     }
     const seen = new Set<number>();
@@ -220,7 +232,7 @@ export function openCatalogWriter(root: string, worldId: string, revision: numbe
         resources: tables.resources, materials: tables.materials, coarse: shardCoarse.entry, cells: entries,
       };
       const parsed = parseCatalogShard(shard);
-      if (!parsed.ok) throw new Error(`${where} fails pof.catalog-shard/1: ${issueText(parsed.issues)}`);
+      if (!parsed.ok) throw new Error(`${where} fails ${CATALOG_SHARD_FORMAT}: ${issueText(parsed.issues)}`);
       const bytes = new TextEncoder().encode(canonicalJson(shard));
       const path = `shards/${x}_${z}.json`;
       await writeAtomic(join(root, path), bytes);
@@ -247,7 +259,7 @@ export function openCatalogWriter(root: string, worldId: string, revision: numbe
         root: rootLayer.entry, resources: tables.resources, materials: tables.materials,
       };
       const pc = parseCatalog(catalog);
-      if (!pc.ok) throw new Error(`catalog fails pof.catalog/1: ${issueText(pc.issues)}`);
+      if (!pc.ok) throw new Error(`catalog fails ${CATALOG_FORMAT}: ${issueText(pc.issues)}`);
       const catalogBytes = new TextEncoder().encode(canonicalJson(catalog));
       const catalogSha256 = sha256Of(catalogBytes);
 

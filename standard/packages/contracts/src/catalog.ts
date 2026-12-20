@@ -1,16 +1,39 @@
 /**
- * `pof.catalog/1` and `pof.catalog-shard/1`: the catalog of a cooked world.
+ * `pof.catalog/2` and `pof.catalog-shard/2` (and revision 1 of both, still read): the catalog of a cooked world.
  *
  * The catalog root lists the shards and carries the whole-world coarse visual; each shard is
  * self-contained: every index inside it refers to that shard's own `resources` or `materials`
  * (a resource shared by many shards is described in each). Resources are content-addressed blobs
  * (`sha256`); a layer's `resources` list names everything that must be resident to draw it.
+ *
+ * The format revision is the number in `format` (not the document's `revision`, which counts the world's content
+ * revisions). Revision 2 adds what lighting needs: a material's `kind`, `family` and `alphaCutoff`, and a placement's
+ * `tint` and `light` sample. A writer writes revision 2 only. Revision 1 (the cooked control world) still parses and
+ * refuses every revision 2 field, so nothing can write a half-new `/1`; readers take its defaults (kind `standard`, no
+ * family, white tint, light 255 and 255) from `@pof-std/engine-world`'s readers. A world's root catalog and its shards
+ * are one revision; that is checked where a world is opened, because one document cannot see the other.
  */
 import { z } from 'zod';
 import { RelPath, Sha256, Slug, addDuplicateIssues, runParse, type ParseResult } from './common.ts';
 
-export const CATALOG_FORMAT = 'pof.catalog/1' as const;
-export const CATALOG_SHARD_FORMAT = 'pof.catalog-shard/1' as const;
+/** What a writer writes. */
+export const CATALOG_FORMAT = 'pof.catalog/2' as const;
+export const CATALOG_SHARD_FORMAT = 'pof.catalog-shard/2' as const;
+/** Revision 1, read only: the phase 2 worlds, the cooked control world among them. */
+export const CATALOG_FORMAT_R1 = 'pof.catalog/1' as const;
+export const CATALOG_SHARD_FORMAT_R1 = 'pof.catalog-shard/1' as const;
+
+/** What a material is drawn as. */
+export const MATERIAL_KINDS = ['standard', 'water'] as const;
+export type MaterialKind = (typeof MATERIAL_KINDS)[number];
+/** The look family of a material: it picks look parameters, never a pipeline. Defined here once for every package. */
+export const MATERIAL_FAMILIES = ['ground', 'stone', 'timber', 'plaster', 'fabric', 'metal', 'vegetation', 'painted'] as const;
+export type MaterialFamily = (typeof MATERIAL_FAMILIES)[number];
+
+/** The format revision of a catalog or shard document. */
+export function catalogRevision(doc: { format: string }): 1 | 2 {
+  return doc.format === CATALOG_FORMAT_R1 || doc.format === CATALOG_SHARD_FORMAT_R1 ? 1 : 2;
+}
 
 /** Index into a `resources` or `materials` table. */
 const Index = z.number().int().min(0);
@@ -116,7 +139,11 @@ export const MaterialEntrySchema = z.strictObject({
   orm: Index.optional(),
   /** sRGB emitted colour, no intensity. */
   emissive: Index.optional(),
-  /** Linear: r sun visibility (255 = lit) for the sun direction the generator baked (terrain only). */
+  /**
+   * Linear, terrain only, for the sun direction the generator baked (255 = lit): r is sun visibility from the terrain
+   * alone, g from the terrain and the static occluders that stay drawn at distance. Until the occluders are baked into g
+   * a writer may write r into both.
+   */
   light: Index.optional(),
   normalSpace: z.enum(['tangent', 'world', 'none']),
   vertexColor: z.enum(['none', 'tint', 'ao']),
@@ -124,8 +151,18 @@ export const MaterialEntrySchema = z.strictObject({
   wrap: z.enum(['repeat', 'clamp']),
   uvScale: Vec2,
   uvOffset: Vec2,
+  /** Revision 2, required there. */
+  kind: z.enum(MATERIAL_KINDS).optional(),
+  /** Revision 2; absent when no family fits. */
+  family: z.enum(MATERIAL_FAMILIES).optional(),
+  /** Revision 2: base colour alpha below it is cut. Required with `alpha: 'mask'`, refused with `'opaque'`. */
+  alphaCutoff: z.number().gt(0).lt(1).optional(),
 });
 export type MaterialEntry = z.infer<typeof MaterialEntrySchema>;
+
+const R2_MATERIAL_FIELDS = ['kind', 'family', 'alphaCutoff'] as const;
+const R2_PLACEMENT_FIELDS = ['tint', 'light'] as const;
+const Byte = z.number().int().min(0).max(255);
 
 const TEXTURE_SLOTS = ['baseColor', 'normal', 'orm', 'emissive', 'light'] as const;
 
@@ -142,6 +179,10 @@ export const PlacementSchema = z.strictObject({
   r: Vec4,
   /** Uniform scale. */
   s: z.number().gt(0),
+  /** Revision 2: multiplies the base colour, r g b a. Default (and omitted by a writer) 255, 255, 255, 255. */
+  tint: z.tuple([Byte, Byte, Byte, Byte]).optional(),
+  /** Revision 2: the sun visibility and sky openness at the placement (255 = open). Default (and omitted) 255 and 255. */
+  light: z.strictObject({ sun: Byte, sky: Byte }).optional(),
 });
 export type Placement = z.infer<typeof PlacementSchema>;
 
@@ -179,9 +220,24 @@ export type CellEntry = z.infer<typeof CellEntrySchema>;
 type Path = (string | number)[];
 const issue = (ctx: z.RefinementCtx, path: Path, message: string) => ctx.addIssue({ code: 'custom', path, message });
 
+/** A revision 1 document's refusal of a revision 2 field. */
+const notInR1 = (format: string, field: string): string => `${format} has no ${field}: it is a revision 2 field`;
+
+/** The material rules that depend on the format revision. */
+function checkMaterialRevision(ctx: z.RefinementCtx, format: string, m: MaterialEntry, at: Path): void {
+  if (catalogRevision({ format }) === 1) {
+    for (const f of R2_MATERIAL_FIELDS) if (m[f] !== undefined) issue(ctx, [...at, f], notInR1(format, f));
+    return;
+  }
+  if (m.kind === undefined) issue(ctx, [...at, 'kind'], `${format} requires kind on every material`);
+  if (m.alpha === 'mask' && m.alphaCutoff === undefined) issue(ctx, [...at, 'alphaCutoff'], "alpha 'mask' requires alphaCutoff");
+  if (m.alpha === 'opaque' && m.alphaCutoff !== undefined) issue(ctx, [...at, 'alphaCutoff'], "alpha 'opaque' takes no alphaCutoff");
+}
+
 /** Resource-table and material-table rules; the tables are the ones every index in the document refers to. */
 function checkTables(
   ctx: z.RefinementCtx,
+  format: string,
   resources: readonly ResourceDescriptor[],
   materials: readonly MaterialEntry[],
 ): void {
@@ -203,6 +259,7 @@ function checkTables(
       const idx = m[slot];
       if (idx !== undefined) expectKind(ctx, resources, idx, 'texture', ['materials', i, slot]);
     }
+    checkMaterialRevision(ctx, format, m, ['materials', i]);
   });
 }
 
@@ -228,6 +285,7 @@ function expectKind(
 
 function checkLayer(
   ctx: z.RefinementCtx,
+  format: string,
   layer: LayerEntry,
   at: Path,
   resources: readonly ResourceDescriptor[],
@@ -272,6 +330,9 @@ function checkLayer(
       }
     }
     p.materials.forEach((m, k) => useMaterial(m, [...here, 'materials', k]));
+    if (catalogRevision({ format }) === 1) {
+      for (const f of R2_PLACEMENT_FIELDS) if (p[f] !== undefined) issue(ctx, [...here, f], notInR1(format, f));
+    }
   });
 }
 
@@ -292,7 +353,7 @@ function checkMeshes(ctx: z.RefinementCtx, resources: readonly ResourceDescripto
 
 export const CatalogShardSchema = z
   .strictObject({
-    format: z.literal(CATALOG_SHARD_FORMAT),
+    format: z.enum([CATALOG_SHARD_FORMAT_R1, CATALOG_SHARD_FORMAT]),
     world: Slug,
     revision: Count,
     x: Index,
@@ -303,16 +364,16 @@ export const CatalogShardSchema = z
     cells: z.array(CellEntrySchema),
   })
   .superRefine((s, ctx) => {
-    checkTables(ctx, s.resources, s.materials);
+    checkTables(ctx, s.format, s.resources, s.materials);
     checkMeshes(ctx, s.resources);
-    checkLayer(ctx, s.coarse, ['coarse'], s.resources, s.materials);
+    checkLayer(ctx, s.format, s.coarse, ['coarse'], s.resources, s.materials);
     s.cells.forEach((c, i) => {
       const at: Path = ['cells', i];
       expectKind(ctx, s.resources, c.sim.heightfield, 'heightfield', [...at, 'sim', 'heightfield']);
-      checkLayer(ctx, c.coarse, [...at, 'coarse'], s.resources, s.materials);
-      checkLayer(ctx, c.detail, [...at, 'detail'], s.resources, s.materials);
+      checkLayer(ctx, s.format, c.coarse, [...at, 'coarse'], s.resources, s.materials);
+      checkLayer(ctx, s.format, c.detail, [...at, 'detail'], s.resources, s.materials);
       (c.rooms ?? []).forEach((room, k) => {
-        checkLayer(ctx, room.detail, [...at, 'rooms', k, 'detail'], s.resources, s.materials);
+        checkLayer(ctx, s.format, room.detail, [...at, 'rooms', k, 'detail'], s.resources, s.materials);
       });
     });
   });
@@ -326,7 +387,7 @@ export function parseCatalogShard(input: unknown): ParseResult<CatalogShard> {
 
 export const CatalogSchema = z
   .strictObject({
-    format: z.literal(CATALOG_FORMAT),
+    format: z.enum([CATALOG_FORMAT_R1, CATALOG_FORMAT]),
     world: Slug,
     revision: Count,
     shards: z.array(z.strictObject({ x: Index, z: Index, path: RelPath, sha256: Sha256, bytes: Count })),
@@ -342,9 +403,9 @@ export const CatalogSchema = z
       if (seen.has(key)) issue(ctx, ['shards', i], `duplicate shard (${s.x}, ${s.z})`);
       seen.add(key);
     });
-    checkTables(ctx, c.resources, c.materials);
+    checkTables(ctx, c.format, c.resources, c.materials);
     checkMeshes(ctx, c.resources);
-    checkLayer(ctx, c.root, ['root'], c.resources, c.materials);
+    checkLayer(ctx, c.format, c.root, ['root'], c.resources, c.materials);
   });
 export type Catalog = z.infer<typeof CatalogSchema>;
 

@@ -124,7 +124,7 @@ export interface WorldOptions {
 }
 
 const material = (baseColor: TextureResource): MaterialDraft => ({
-  baseColor, normalSpace: 'none', vertexColor: 'none', alpha: 'opaque', wrap: 'repeat', uvScale: [1, 1], uvOffset: [0, 0],
+  kind: 'standard', baseColor, normalSpace: 'none', vertexColor: 'none', alpha: 'opaque', wrap: 'repeat', uvScale: [1, 1], uvOffset: [0, 0],
 });
 
 /** Writes a world under `dir` from the kit's blobs; returns `dir`. */

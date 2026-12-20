@@ -11,9 +11,13 @@
  * placement whose coarse and detail (or room) entries disagree on mesh, slot count, transform or materials cannot be
  * kept that way; it is not bound and is reported once.
  */
-import type { Catalog, CatalogShard, HeightfieldResource, LayerEntry, MaterialEntry, MeshResource, Placement, ResourceDescriptor, World } from '@pof-std/contracts';
+import type {
+  Catalog, CatalogShard, HeightfieldResource, LayerEntry, MaterialEntry, MaterialFamily, MaterialKind, MeshResource, Placement, ResourceDescriptor, World,
+} from '@pof-std/contracts';
 import { createHandlePool, emptyBatch, type MaterialCommand, type WorldChangeBatch } from '@pof-std/engine-render3d';
-import { layerFrame, shardCounts, type LevelPolicy, type Levels } from '@pof-std/engine-world';
+import {
+  layerFrame, materialAlphaCutoff, materialFamily, materialKind, placementLight, placementTint, shardCounts, type LevelPolicy, type Levels,
+} from '@pof-std/engine-world';
 import type { TerrainOptions } from './decodeService.ts';
 import type { InstanceRecord, TerrainLevel } from './trace.ts';
 
@@ -33,6 +37,13 @@ export interface MaterialSpec {
   wrap: MaterialCommand['wrap'];
   vertexColor: MaterialCommand['vertexColor'];
   normalSpace: MaterialCommand['normalSpace'];
+  /**
+   * Catalog revision 2, read through the `engine-world` readers (a revision 1 material reads as `standard`, no family).
+   * Boundary version 2 has no place for them, so they are not part of `key` and reach no executor yet.
+   */
+  kind: MaterialKind;
+  family: MaterialFamily | undefined;
+  alphaCutoff: number | undefined;
 }
 
 export interface TerrainSpec {
@@ -61,6 +72,9 @@ export interface PlacementSpec {
   t: [number, number, number];
   s: number;
   transform: Float32Array;
+  /** Catalog revision 2, with the readers' defaults (white, 255 and 255); read, not yet sent to the executor. */
+  tint: [number, number, number, number];
+  light: { sun: number; sky: number };
 }
 
 export interface BoundCell { x: number; z: number; coarse?: TerrainSpec; detail?: TerrainSpec; placements: PlacementSpec[] }
@@ -174,7 +188,10 @@ function materialSpec(t: Tables, index: number): MaterialSpec | string {
   const uv: [number, number, number, number] = [m.uvScale[0], m.uvScale[1], m.uvOffset[0], m.uvOffset[1]];
   // The boundary has no 'ao' vertex colour: phase 2 is unlit, so it draws as 'none'.
   const vertexColor = m.vertexColor === 'tint' ? 'tint' : 'none';
-  return { key: JSON.stringify([textures, uv, m.wrap, vertexColor, m.normalSpace]), textures, uv, wrap: m.wrap, vertexColor, normalSpace: m.normalSpace };
+  return {
+    key: JSON.stringify([textures, uv, m.wrap, vertexColor, m.normalSpace]), textures, uv, wrap: m.wrap, vertexColor, normalSpace: m.normalSpace,
+    kind: materialKind(m), family: materialFamily(m), alphaCutoff: materialAlphaCutoff(m),
+  };
 }
 
 const LEVEL_RANK: Record<TerrainLevel, number> = { root: 0, shard: 1, 'cell-coarse': 2, 'cell-detail': 3 };
@@ -289,7 +306,7 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
       }
       out.push({
         cellX: cx, cellZ: cz, entity, mesh, materials: mats as MaterialSpec[], t: [first.t[0], first.t[1], first.t[2]], s: first.s,
-        transform: placementTransform(first.t, first.r, first.s),
+        transform: placementTransform(first.t, first.r, first.s), tint: placementTint(first), light: placementLight(first),
         ...(coarse ? { coarseLod: coarse.lod } : {}), ...(fine ? { fineLod: fine.lod } : {}),
       });
     }

@@ -30,7 +30,8 @@ describe('buildTerrainMesh', () => {
     const m = buildTerrainMesh(h, { stride: 4, skirtMetres: 4 });
     expect(m.surfaceTriangles).toBe(512);
     expect(m.skirtTriangles).toBe(128);
-    expect([...m.parts]).toEqual([0, 640 * 3]);
+    // Part 0 is every index (what the colour and id passes draw); part 1 the surface alone (no skirt casts a shadow).
+    expect([...m.parts]).toEqual([0, 640 * 3, 0, 512 * 3]);
     const grid = 17 * 17;
     const surface = new Set<string>();
     for (let v = 0; v < grid; v++) surface.add(vx(m, v).join());
@@ -58,6 +59,14 @@ describe('buildTerrainMesh', () => {
     const m = buildTerrainMesh(field(65), { stride: 1, skirtMetres: 4 });
     expect(m.surfaceTriangles).toBe(8192);
     expect(m.skirtTriangles).toBe(512);
+    expect([...m.parts]).toEqual([0, (8192 + 512) * 3, 0, 8192 * 3]);
+  });
+
+  it('the surface part holds exactly the indices of the same field drawn without a skirt', () => {
+    const h = field(33);
+    const skirted = buildTerrainMesh(h, { stride: 2, skirtMetres: 4 });
+    const bare = buildTerrainMesh(h, { stride: 2, skirtMetres: 0 });
+    expect([...skirted.indices.subarray(skirted.parts[2], skirted.parts[2] + skirted.parts[3])]).toEqual([...bare.indices]);
   });
 
   it('cuts the root into 64 parts', () => {

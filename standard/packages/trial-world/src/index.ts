@@ -22,6 +22,7 @@ export type { KitAsset, KitKind, KitMaterial } from './kits/kitTypes.ts';
 export { loadStrategyTown } from './kits/strategyTown.ts';
 export { loadVale } from './kits/vale.ts';
 export { loadFallout } from './kits/fallout.ts';
+export { KIT_MATERIAL_FAMILIES, NO_FAMILY, kitMaterialFamily } from './kits/families.ts';
 export { planLayout, type Box, type Layout, type Site } from './layout.ts';
 export { buildInterior, type Interior } from './interior.ts';
 export { planRoutes } from './routes.ts';

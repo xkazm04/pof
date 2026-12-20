@@ -10,7 +10,7 @@ import {
   DEFAULT_CONCURRENCY, TARGET_ORDER, createMemoryLedger, createWorldRuntime, type CameraPose, type ChunkSource, type DecodeService, type MemoryLedger, type Retention,
   type RuntimeOptions, type WorldRuntime,
 } from '@pof-std/engine-stream';
-import { LEVELS_V1, shardCounts, type LevelPolicy } from '@pof-std/engine-world';
+import { LEVELS_V1, catalogShardMismatch, shardCounts, type LevelPolicy } from '@pof-std/engine-world';
 import { verifyCoverage, type CoverageProblem } from '../src/coverage.ts';
 import { CAMERA, REFERENCE_SIZE } from '../src/views.ts';
 import type { CellStatus } from '../src/report.ts';
@@ -89,6 +89,13 @@ export const message = (e: unknown): string => (e instanceof Error ? e.message :
 export function parsed<T>(what: string, r: { ok: true; value: T } | { ok: false; issues: unknown }): T {
   if (!r.ok) throw new Error(`${what} does not parse: ${JSON.stringify(r.issues).slice(0, 300)}`);
   return r.value;
+}
+
+/** The shard, when it is of the catalog's format revision; throws naming both files otherwise. */
+function sameRevision(catalog: Catalog, catalogPath: string, shardPath: string, shard: CatalogShard): CatalogShard {
+  const mixed = catalogShardMismatch(catalog, catalogPath, shard, shardPath);
+  if (mixed !== undefined) throw new Error(mixed);
+  return shard;
 }
 
 /** The copies an executor keeps (ruling 5). */
@@ -223,7 +230,7 @@ export async function openWorld(q: URLSearchParams, hooks: OpenHooks = {}): Prom
         const entry = catalog.shards.find((s) => s.x === sx && s.z === sz);
         p = entry === undefined
           ? Promise.reject(new Error(`missing: the catalog names no shard (${sx}, ${sz})`))
-          : docs.get(entry.path, entry.sha256).then((text) => parsed(entry.path, parseCatalogShard(JSON.parse(text))));
+          : docs.get(entry.path, entry.sha256).then((text) => sameRevision(catalog, world.catalog.path, entry.path, parsed(entry.path, parseCatalogShard(JSON.parse(text)))));
         loaded.set(key, p);
         // A failed load is tried again on the runtime's next ask.
         p.catch(() => loaded.delete(key));
@@ -245,7 +252,7 @@ export async function openWorld(q: URLSearchParams, hooks: OpenHooks = {}): Prom
       let p = verifierCache.get(key);
       if (p === undefined) {
         p = docs.get(entry.path, entry.sha256)
-          .then((text) => parsed(entry.path, parseCatalogShard(JSON.parse(text))))
+          .then((text) => sameRevision(catalog, world.catalog.path, entry.path, parsed(entry.path, parseCatalogShard(JSON.parse(text)))))
           .catch((e: unknown) => {
             verifierCache.delete(key);
             throw new Error(`coverage: shard (${entry.x}, ${entry.z}) (${entry.path}) could not be loaded: ${message(e)}`);

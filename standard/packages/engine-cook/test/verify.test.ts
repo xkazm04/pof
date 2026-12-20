@@ -202,6 +202,25 @@ describe('verifyWorld', () => {
     expect(problemsFor(r, /^shard 1,0 /).length).toBeGreaterThan(0);
   });
 
+  it('refuses a shard of another format revision than the catalog, naming both, and passes the world all revision 1', async () => {
+    const root = await world();
+    const toR1 = (d: Record<string, any>, format: string): void => {
+      d.format = format;
+      for (const m of d.materials) {
+        delete m.kind;
+        delete m.family;
+        delete m.alphaCutoff;
+      }
+    };
+    await editShard(root, 1, 0, (s) => toR1(s, 'pof.catalog-shard/1'));
+    const mixed = await verify(root);
+    expect(problemsFor(mixed, /pof\.catalog-shard\/1.*pof\.catalog\/2/).map((p) => p.where)).toEqual(['shard 1,0']);
+    for (const [x, z] of [[0, 0], [0, 1], [1, 1]]) await editShard(root, x, z, (s) => toR1(s, 'pof.catalog-shard/1'));
+    await editCatalog(root, (c) => toR1(c, 'pof.catalog/1'));
+    const r1 = await verify(root);
+    expect(r1.problems).toEqual([]);
+  });
+
   it('names a blob truncated on disk and the cell that needs it, and leaves it out of the totals', async () => {
     const root = await world();
     const path = blobPath(root, kit.mesh.sha256);

@@ -48,7 +48,7 @@ describe('writeReferences on the mini world', () => {
     first = await writeReferences({ worldDir: dir, policy: LEVELS_V1, target: 'bc7', what: 'views', poses: views });
     expect(first.policy).toBe(LEVELS_V1.id);
     expect(first.size).toEqual(REFERENCE_SIZE);
-    expect(first.catalogSha256).toBe('4c65def8a1c2adc28b05e734470a3cb695d07bac990487102a3d5a5baf514983');
+    expect(first.catalogSha256).toBe('e0193a2337efc135372a0bc647e43482ad6c12034d7453ef96aa66fcd72e0849');
     expect(first.entries.map((e) => e.id)).toEqual(IDS);
     const files = snapshot();
     expect(JSON.parse(files.get('index.json')!.toString('utf8'))).toEqual(first);

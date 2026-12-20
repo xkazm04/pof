@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import type { Catalog, CatalogShard, MaterialEntry, Placement } from '@pof-std/contracts';
+import {
+  DEFAULT_MASK_CUTOFF, catalogShardMismatch, materialAlphaCutoff, materialFamily, materialKind, placementLight, placementTint,
+} from '../src/index.ts';
+
+const material = (over: Partial<MaterialEntry> = {}): MaterialEntry => ({
+  normalSpace: 'none', vertexColor: 'none', alpha: 'opaque', wrap: 'clamp', uvScale: [1, 1], uvOffset: [0, 0], ...over,
+});
+const placement = (over: Partial<Placement> = {}): Placement => ({
+  entity: 1, mesh: 0, lod: 0, materials: [0], t: [0, 0, 0], r: [0, 0, 0, 1], s: 1, ...over,
+});
+
+describe('catalog field readers', () => {
+  it('a material without kind (revision 1) is standard; a kind given is returned', () => {
+    expect(materialKind(material())).toBe('standard');
+    expect(materialKind(material({ kind: 'water' }))).toBe('water');
+  });
+
+  it('a material without family has none', () => {
+    expect(materialFamily(material())).toBeUndefined();
+    expect(materialFamily(material({ kind: 'standard', family: 'timber' }))).toBe('timber');
+  });
+
+  it('the alpha cutoff: none when opaque, the default for a revision 1 mask, the given value otherwise', () => {
+    expect(DEFAULT_MASK_CUTOFF).toBe(0.5);
+    expect(materialAlphaCutoff(material())).toBeUndefined();
+    expect(materialAlphaCutoff(material({ alpha: 'mask' }))).toBe(0.5);
+    expect(materialAlphaCutoff(material({ alpha: 'mask', alphaCutoff: 0.3 }))).toBe(0.3);
+  });
+
+  it('a placement without tint is white, without light fully lit', () => {
+    expect(placementTint(placement())).toEqual([255, 255, 255, 255]);
+    expect(placementTint(placement({ tint: [1, 2, 3, 4] }))).toEqual([1, 2, 3, 4]);
+    expect(placementLight(placement())).toEqual({ sun: 255, sky: 255 });
+    expect(placementLight(placement({ light: { sun: 7, sky: 9 } }))).toEqual({ sun: 7, sky: 9 });
+  });
+
+  it('the defaults handed out are copies: changing one does not change the next', () => {
+    const t = placementTint(placement()) as number[];
+    t[0] = 0;
+    expect(placementTint(placement())).toEqual([255, 255, 255, 255]);
+    const l = placementLight(placement()) as { sun: number };
+    l.sun = 0;
+    expect(placementLight(placement())).toEqual({ sun: 255, sky: 255 });
+  });
+});
+
+describe('catalogShardMismatch', () => {
+  const catalog = (format: Catalog['format']) => ({ format }) as Catalog;
+  const shard = (format: CatalogShard['format']) => ({ format }) as CatalogShard;
+
+  it('answers undefined when the catalog and its shard are the same revision', () => {
+    expect(catalogShardMismatch(catalog('pof.catalog/1'), 'catalog.json', shard('pof.catalog-shard/1'), 'shards/0_0.json')).toBeUndefined();
+    expect(catalogShardMismatch(catalog('pof.catalog/2'), 'catalog.json', shard('pof.catalog-shard/2'), 'shards/0_0.json')).toBeUndefined();
+  });
+
+  it('names both files and both formats when they differ', () => {
+    const m = catalogShardMismatch(catalog('pof.catalog/2'), 'catalog.json', shard('pof.catalog-shard/1'), 'shards/1_0.json');
+    expect(m).toBeDefined();
+    for (const part of ['catalog.json', 'pof.catalog/2', 'shards/1_0.json', 'pof.catalog-shard/1']) expect(m).toContain(part);
+  });
+});

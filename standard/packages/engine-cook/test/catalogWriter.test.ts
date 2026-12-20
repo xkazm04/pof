@@ -43,7 +43,7 @@ async function blobs(root = dir): Promise<Fx> {
 }
 
 const mat = (f: Fx, extra: Partial<MaterialDraft> = {}): MaterialDraft => ({
-  baseColor: f.tex, normalSpace: 'none', vertexColor: 'none', alpha: 'opaque', wrap: 'repeat',
+  kind: 'standard', baseColor: f.tex, normalSpace: 'none', vertexColor: 'none', alpha: 'opaque', wrap: 'repeat',
   uvScale: [1, 1], uvOffset: [0, 0], ...extra,
 });
 const place = (f: Fx, entity: number, m: MaterialDraft = mat(f)): LayerDraft['placements'][number] => ({
@@ -98,6 +98,48 @@ describe('catalog writer', () => {
     expect(shard.materials).toHaveLength(1);
     expect(shard.cells[0].detail.resources).toEqual([1, 2]);
     expect(shard.materials[0]).not.toHaveProperty('normal');
+  });
+
+  it('writes format revision 2: kind, family and cutoff on materials; tint and light only when not the default', async () => {
+    const f = await blobs();
+    const g = grid();
+    const w = openCatalogWriter(dir, 'trial-world', 1, g);
+    const masked = mat(f, { family: 'vegetation', alpha: 'mask', alphaCutoff: 0.4 });
+    await oneShard(w, f, {
+      resources: [],
+      terrain: { heightfield: f.hf, stride: 1, material: mat(f, { family: 'ground' }), entity: 1 },
+      placements: [
+        { ...place(f, 2), tint: [255, 255, 255, 255], light: { sun: 255, sky: 255 } },
+        { ...place(f, 3, masked), tint: [200, 100, 50, 255], light: { sun: 40, sky: 255 } },
+        place(f, 4),
+      ],
+    });
+    await w.finish({ world: worldDraft(g), root: empty() });
+    const cat = await read('catalog.json');
+    const shard = await read('shards/0_0.json');
+    expect(cat.format).toBe('pof.catalog/2');
+    expect(shard.format).toBe('pof.catalog-shard/2');
+    expect(shard.materials).toEqual([
+      expect.objectContaining({ kind: 'standard', family: 'ground', alpha: 'opaque' }),
+      expect.objectContaining({ kind: 'standard', alpha: 'opaque' }),
+      expect.objectContaining({ kind: 'standard', family: 'vegetation', alpha: 'mask', alphaCutoff: 0.4 }),
+    ]);
+    expect(shard.materials[0]).not.toHaveProperty('alphaCutoff');
+    expect(shard.materials[1]).not.toHaveProperty('family');
+    const [white, tinted, plain] = shard.cells[0].detail.placements;
+    // Defaults are omitted, never written: there are thousands of placements.
+    expect(white).not.toHaveProperty('tint');
+    expect(white).not.toHaveProperty('light');
+    expect(tinted.tint).toEqual([200, 100, 50, 255]);
+    expect(tinted.light).toEqual({ sun: 40, sky: 255 });
+    expect(plain).not.toHaveProperty('tint');
+    expect(plain).not.toHaveProperty('light');
+  });
+
+  it('refuses a mask material without a cutoff, naming the revision 2 rule', async () => {
+    const f = await blobs();
+    const w = openCatalogWriter(dir, 'trial-world', 1, grid());
+    await expect(oneShard(w, f, { resources: [], placements: [place(f, 2, mat(f, { alpha: 'mask' }))] })).rejects.toThrow(/pof\.catalog-shard\/2.*alphaCutoff/);
   });
 
   it('writes identical bytes for identical input', async () => {

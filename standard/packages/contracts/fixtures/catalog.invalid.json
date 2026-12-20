@@ -1,5 +1,5 @@
 {
-  "format": "pof.catalog/1",
+  "format": "pof.catalog/2",
   "world": "trial-world",
   "revision": 1,
   "shards": [
@@ -141,7 +141,9 @@
       "uvOffset": [
         0,
         0
-      ]
+      ],
+      "kind": "standard",
+      "family": "ground"
     }
   ]
 }

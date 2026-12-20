@@ -4,7 +4,11 @@
  * a script, an executor wrapper that refuses or loses on cue, the late-arrival script and its driver. No Node import:
  * they run in a page as well as in a test, so the browser harness can run the same script.
  */
-import type { Catalog, CatalogShard, CellEntry, HeightfieldResource, LayerEntry, MaterialEntry, MeshResource, Placement, TextureResource, World } from '@pof-std/contracts';
+import {
+  CATALOG_FORMAT, CATALOG_SHARD_FORMAT,
+  type Catalog, type CatalogShard, type CellEntry, type HeightfieldResource, type LayerEntry, type MaterialEntry, type MeshResource, type Placement,
+  type TextureResource, type World,
+} from '@pof-std/contracts';
 import {
   BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, TEXTURE_TARGETS, createRenderWorld, createResourceLedger, levelBytes, materialReady, notInitialised, planDraw, stageResources,
   type Capture, type Executor, type ExecutorStats, type MaterialCommand, type MeshCommand, type RenderWorld, type RenderWorldView, type ResourceBatch,
@@ -310,7 +314,7 @@ export async function syntheticWorld(o: { cells: number; shardCells: number }): 
     };
   };
   const material = (baseColor: number, vertexColor: MaterialEntry['vertexColor'] = 'none'): MaterialEntry => ({
-    baseColor, normalSpace: 'none', vertexColor, alpha: 'opaque', wrap: 'clamp', uvScale: [1, 1], uvOffset: [0, 0],
+    kind: 'standard', baseColor, normalSpace: 'none', vertexColor, alpha: 'opaque', wrap: 'clamp', uvScale: [1, 1], uvOffset: [0, 0],
   });
 
   const mesh = await twoSlotMesh();
@@ -365,14 +369,14 @@ export async function syntheticWorld(o: { cells: number; shardCells: number }): 
         }
       }
       shards.push({
-        format: 'pof.catalog-shard/1', world: 'synthetic', revision: 1, x: sx, z: sz, resources, materials,
+        format: CATALOG_SHARD_FORMAT, world: 'synthetic', revision: 1, x: sx, z: sz, resources, materials,
         coarse: { resources: [0, 1], terrain: { heightfield: 0, stride: 1, material: 0, entity: SHARD_ENTITY + sz * shardsPerSide + sx }, placements: [] },
         cells: cellEntries,
       });
     }
   }
   const catalog: Catalog = {
-    format: 'pof.catalog/1', world: 'synthetic', revision: 1,
+    format: CATALOG_FORMAT, world: 'synthetic', revision: 1,
     shards: shards.map((s) => ({ x: s.x, z: s.z, path: `shards/${s.x}_${s.z}.json`, sha256: '0'.repeat(64), bytes: 1 })),
     root: { resources: [0, 1], terrain: { heightfield: 0, stride: 1, material: 0, entity: ROOT_ENTITY }, placements: [] },
     resources: [rootHf, rootTex], materials: [material(1)],
