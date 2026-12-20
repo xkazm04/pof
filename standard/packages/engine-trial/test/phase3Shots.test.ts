@@ -38,6 +38,9 @@ describe('parseShotsArgs', () => {
       worldDir: 'w', views: ['a', 'b'], pilot: false, executors: ['wgpu', 'poof'], apis: ['webgl2', 'webgpu'], outDir: 'o', size: { width: 640, height: 360 },
     });
     expect(parseShotsArgs(['--world', 'w', '--pilot'])).toMatchObject({ pilot: true });
+    // A look, with the runtime's shadow block or without it.
+    expect(parseShotsArgs(['--world', 'w', '--look', 'stylised-v1'])).toMatchObject({ lighting: { look: 'stylised-v1', shadows: true } });
+    expect(parseShotsArgs(['--world', 'w', '--no-shadows', '--look', 'realistic-v1'])).toMatchObject({ lighting: { look: 'realistic-v1', shadows: false } });
   });
 
   it('refuses a bad value, naming the option', () => {
@@ -48,7 +51,9 @@ describe('parseShotsArgs', () => {
     expect(parseShotsArgs(['--world', 'w', '--views', ','])).toEqual({ error: '--views expects a comma list of view ids' });
     expect(parseShotsArgs(['--world', 'w', '--views', 'a', '--pilot'])).toEqual({ error: 'give --views or --pilot, not both' });
     expect(parseShotsArgs(['--world', '--pilot'])).toEqual({ error: '--world expects a value, not --pilot' });
-    expect(parseShotsArgs(['--world', 'w', '--look', 'storm'])).toEqual({ error: 'unknown argument --look' });
+    expect(parseShotsArgs(['--world', 'w', '--look', 'storm'])).toEqual({ error: '--look expects one of realistic-v1, stylised-v1, not storm' });
+    expect(parseShotsArgs(['--world', 'w', '--no-shadows'])).toEqual({ error: '--no-shadows needs --look: an unlit frame carries no shadow block' });
+    expect(parseShotsArgs(['--world', 'w', '--lit'])).toEqual({ error: 'unknown argument --lit' });
   });
 });
 

@@ -879,7 +879,8 @@ export async function presentShots(o: { worldDir: string; size: { width: number;
             const w = await page.evaluate(() => ({ status: window.__trial!.world!.status, detail: window.__trial!.world!.detail, present: window.__trial!.world!.present }));
             if (w.status !== 'pass') return { ok: false, detail: `${w.status}: ${w.detail}` };
             await page.frameLocator('iframe').locator('canvas').screenshot({ path: shot.file });
-            return { ok: true, detail: `${w.present?.drawCalls ?? '?'} draw calls, ${w.present?.triangles ?? '?'} triangles` };
+            const pipelines = w.present?.pipelines === undefined ? '' : `, ${w.present.pipelines} pipelines`;
+            return { ok: true, detail: `${w.present?.drawCalls ?? '?'} draw calls, ${w.present?.triangles ?? '?'} triangles${pipelines}` };
           });
         } catch (e) {
           r = { ok: false, detail: isTimeout(e) ? 'timeout' : firstLine(e) };

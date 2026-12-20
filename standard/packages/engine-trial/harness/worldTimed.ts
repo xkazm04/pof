@@ -20,7 +20,10 @@
  * and once more one frame after the last.
  *
  * `present` (query `view=<id>`, an entry id of the reference index such as `cliff-top-oblique` or `route-050`, or a
- * pose `x`, `y`, `z`, `yaw`, `pitch` as for `views`; `width`/`height` default 1920 x 1080): settles at the pose,
+ * pose `x`, `y`, `z`, `yaw`, `pitch` as for `views`; `width`/`height` default 1920 x 1080; `look=<id>` gives the
+ * runtime that look before it settles (`setLighting`, every other light value the look's and the bake's, so a look this
+ * build lacks, or a world of catalog revision 1, fails by name), and `shadows=0` with it turns the shadow block off;
+ * without `look` the frames are unlit): settles at the pose,
  * renders to the visible canvas at that size for at least ten animation frames, answers, and keeps the page and the
  * executor alive so the runner can screenshot the canvas. Nothing is released. It fails on a frame not drawn and on a
  * late GPU error.
@@ -30,6 +33,7 @@
  *
  * Tests only: `noFrameMs=<n>` shortens the watchdog and `refreshFrames=<n>` the display sample.
  */
+import type { LookId } from '@pof-std/engine-materials';
 import type { CameraPose, TickReport } from '@pof-std/engine-stream';
 import { decodePhf1, groundHeightAt, wantedLevels, type Heightfield } from '@pof-std/engine-world';
 import type { Measured } from '../src/phase2.ts';
@@ -216,6 +220,10 @@ export interface PresentResult {
   drawCalls: number;
   triangles: number;
   instances: number;
+  /** The look the frames were drawn in (`look=`); omitted for unlit frames. */
+  look?: string;
+  /** Pipelines or programs the executor compiled in its life (`stats().pipelines`); omitted when it does not count them. */
+  pipelines?: number;
 }
 
 const SLOW_FRAME_MS = 100;
@@ -615,6 +623,8 @@ export async function present(q: URLSearchParams): Promise<Run> {
   const base = { info: w.info, target: w.target, decode: w.decode, policy: policyRecord(w.policy) };
   try {
     const { view, pose } = await presentPose(q, w);
+    const look = q.get('look');
+    if (look !== null) w.runtime.setLighting({ look: look as LookId, shadows: q.get('shadows') !== '0' });
     w.runtime.setCamera(pose);
     const s = await settleMeasured(w, () => {}, undefined, `present: the settle at ${view}`);
     if (!s.settled) throw new Error(`present: ${view} did not settle: ${s.detail}`);
@@ -645,6 +655,7 @@ export async function present(q: URLSearchParams): Promise<Run> {
     const result: PresentResult = {
       view, pose, width: size.width, height: size.height, ticks: s.ticks, frames: PRESENT_FRAMES, drawn, renderError: renderError ?? 'unmeasured', lateErrors,
       drawCalls: es.drawCalls, triangles: es.triangles, instances: es.instances,
+      ...(look === null ? {} : { look }), ...(es.pipelines === undefined ? {} : { pipelines: es.pipelines }),
     };
     const why = [...(drawn ? [] : [`render: ${renderError ?? ''}`]), ...(lateErrors.length === 0 ? [] : [`a late GPU error after a frame answered as drawn: ${lateErrors[0]}`])];
     // The page, the executor and the world stay alive for the screenshot: nothing is released here.

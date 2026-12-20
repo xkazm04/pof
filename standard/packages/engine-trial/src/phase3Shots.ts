@@ -1,12 +1,15 @@
 /**
- * `cli.ts phase3 shots`: pictures of a cooked world at the review set's views (3D trial, phase 3, Task 16a), drawn as
- * the executor draws today (unlit, boundary version 2 drawing).
+ * `cli.ts phase3 shots`: pictures of a cooked world at the review set's views (3D trial, phase 3, Task 16a). Without
+ * `--look` they are drawn unlit; with `--look <id>` the runtime is given that look (`WorldRuntime.setLighting`, every
+ * light value the look's own and the sun the bake's), and `--no-shadows` turns the runtime's shadow block off (an
+ * executor before phase 3 Task 10b draws no shadow map and refuses a frame that carries one).
  *
  * The anchors are the world's `world.json` teleports (the cook writes each resolved review anchor there under its id);
  * the ground is the cooked cells' sim heightfields (`withGround`). Each view is resolved on its own
  * (`resolveReviewView`), so a view whose anchor the world lacks, or whose cell a partial pilot cook does not hold, is
  * reported and the others go on. Each resolved view is shot through the world page's `present` mode with the pose in
- * the query (`presentShots`, shared with phase 2's `shots`), saved as `<executor>-<api>-<view>.png`.
+ * the query (`presentShots`, shared with phase 2's `shots`), saved as `<executor>-<api>-<view>.png`, or
+ * `<executor>-<api>-<look>-<view>.png` with a look.
  *
  * Which views: `--views` names them and `--pilot` takes the set's `pilotViews`; every one of those must be written.
  * Without either, every view that resolves in this world is requested, and the rest are listed as not taken without
@@ -14,12 +17,13 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { LOOK_IDS, type LookId } from '@pof-std/engine-materials';
 import { PHASE2_APIS, PHASE2_EXECUTORS, type Phase2Api, type Phase2Executor } from './phase2Report.ts';
 import { SHOT_SIZE, presentShots, type PresentShot } from './phase2Run.ts';
 import { openReferenceWorld, withGround } from './references.ts';
 import { pilotViews, resolveReviewView, type AnchorPose, type ReviewSet } from './reviewSet.ts';
 
-export const SHOTS_USAGE = 'usage: cli.ts phase3 shots --world <dir> [--views id,id | --pilot] [--only executor=<id>[,<id>]] [--apis webgl2,webgpu] [--out <dir>] [--size WxH]';
+export const SHOTS_USAGE = `usage: cli.ts phase3 shots --world <dir> [--views id,id | --pilot] [--only executor=<id>[,<id>]] [--apis webgl2,webgpu] [--out <dir>] [--size WxH] [--look <${LOOK_IDS.join('|')}> [--no-shadows]]`;
 /** Where pictures for a human to look at go (the plan's rules name this scratchpad). */
 export const DEFAULT_SHOTS_OUT = 'C:/Users/kazda/AppData/Local/Temp/claude/52b62bcdf8cdbb73/4fb48789-4cc4-430d-9850-c46a8e3f05c2/scratchpad/phase3-shots';
 
@@ -32,7 +36,12 @@ export interface ShotsArgs {
   apis: Phase2Api[];
   outDir: string;
   size: { width: number; height: number };
+  /** With `--look`: the look the runtime is given, and whether its frames carry a shadow block (false with `--no-shadows`). Absent: unlit. */
+  lighting?: ShotLighting;
 }
+
+/** The light a shot is drawn under: a look, with or without the runtime's shadow block. */
+export interface ShotLighting { look: LookId; shadows: boolean }
 
 /** A comma list, each value once; undefined when empty or holding a value `allowed` lacks. */
 function list<T extends string>(raw: string, allowed?: readonly T[]): T[] | undefined {
@@ -43,16 +52,23 @@ function list<T extends string>(raw: string, allowed?: readonly T[]): T[] | unde
 /** Parses the options after `shots`. An option that takes a value refuses a missing one and one that starts with `--`. */
 export function parseShotsArgs(argv: readonly string[]): ShotsArgs | { error: string } {
   let worldDir: string | undefined;
+  let look: LookId | undefined;
+  let shadows = true;
   const out: Omit<ShotsArgs, 'worldDir'> = { pilot: false, executors: ['poof'], apis: ['webgpu'], outDir: DEFAULT_SHOTS_OUT, size: { ...SHOT_SIZE } };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--pilot') { out.pilot = true; continue; }
-    if (!['--world', '--views', '--only', '--apis', '--out', '--size'].includes(a)) return { error: `unknown argument ${a}` };
+    if (a === '--no-shadows') { shadows = false; continue; }
+    if (!['--world', '--views', '--only', '--apis', '--out', '--size', '--look'].includes(a)) return { error: `unknown argument ${a}` };
     const v = argv[i + 1];
     if (v === undefined || v.startsWith('--')) return { error: `${a} expects a value${v === undefined ? '' : `, not ${v}`}` };
     i++;
     if (a === '--world') worldDir = v;
     else if (a === '--out') out.outDir = v;
+    else if (a === '--look') {
+      if (!(LOOK_IDS as readonly string[]).includes(v)) return { error: `--look expects one of ${LOOK_IDS.join(', ')}, not ${v}` };
+      look = v as LookId;
+    }
     else if (a === '--views') {
       const xs = list(v);
       if (!xs) return { error: '--views expects a comma list of view ids' };
@@ -74,7 +90,8 @@ export function parseShotsArgs(argv: readonly string[]): ShotsArgs | { error: st
   }
   if (out.views !== undefined && out.pilot) return { error: 'give --views or --pilot, not both' };
   if (worldDir === undefined) return { error: '--world expects a folder' };
-  return { worldDir, ...out };
+  if (!shadows && look === undefined) return { error: '--no-shadows needs --look: an unlit frame carries no shadow block' };
+  return { worldDir, ...out, ...(look === undefined ? {} : { lighting: { look, shadows } }) };
 }
 
 export interface ReviewShot { id: string; ok: boolean; detail: string; file?: string; executor?: Phase2Executor; api?: Phase2Api }
@@ -86,7 +103,7 @@ export interface ReviewShot { id: string; ok: boolean; detail: string; file?: st
  */
 export async function reviewShots(o: {
   worldDir: string; set: ReviewSet; ids?: readonly string[]; executors: readonly Phase2Executor[]; apis: readonly Phase2Api[]; outDir: string;
-  size: { width: number; height: number }; log?: (s: string) => void;
+  size: { width: number; height: number }; lighting?: ShotLighting; log?: (s: string) => void;
 }): Promise<ReviewShot[]> {
   const log = o.log ?? (() => {});
   const w = await openReferenceWorld(o.worldDir);
@@ -101,9 +118,15 @@ export async function reviewShots(o: {
       try {
         const pose = await withGround(w, (ground) => resolveReviewView(o.set, view, anchors, ground));
         const at = { x: String(pose.x), y: String(pose.y), z: String(pose.z), yaw: String(pose.yaw), pitch: String(pose.pitch) };
+        const l = o.lighting;
+        const lit: Record<string, string> = l === undefined ? {} : { look: l.look, ...(l.shadows ? {} : { shadows: '0' }) };
+        const named = l === undefined ? '' : `-${l.look}`;
         for (const executor of o.executors) {
           for (const api of o.apis) {
-            shots.push({ id, executor, api, label: `${id} (${executor} / ${api})`, file: join(o.outDir, `${executor}-${api}-${id}.png`), query: new URLSearchParams({ world: 'trial', executor, api, ...at }) });
+            shots.push({
+              id, executor, api, label: `${id} (${executor} / ${api}${l === undefined ? '' : ` / ${l.look}`})`, file: join(o.outDir, `${executor}-${api}${named}-${id}.png`),
+              query: new URLSearchParams({ world: 'trial', executor, api, ...at, ...lit }),
+            });
           }
         }
         continue;
@@ -131,7 +154,10 @@ export async function runShotsCommand(argv: readonly string[], io: Io, set: Revi
     return 2;
   }
   const ids = args.views ?? (args.pilot ? pilotViews(set).map((v) => v.id) : undefined);
-  const r = await reviewShots({ worldDir: args.worldDir, set, ...(ids ? { ids } : {}), executors: args.executors, apis: args.apis, outDir: args.outDir, size: args.size, log: io.log });
+  const r = await reviewShots({
+    worldDir: args.worldDir, set, ...(ids ? { ids } : {}), executors: args.executors, apis: args.apis, outDir: args.outDir, size: args.size,
+    ...(args.lighting ? { lighting: args.lighting } : {}), log: io.log,
+  });
   const taken = r.filter((s) => s.executor !== undefined);
   if (ids === undefined && taken.length === 0) {
     io.log('no view of the review set resolves in this world: nothing written');
