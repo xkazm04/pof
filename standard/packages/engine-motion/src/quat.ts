@@ -142,23 +142,31 @@ export function affineCompose(out: AffineArray, o: number, q: Readonly<Quat>, t:
   out[o + 11] = t[2];
 }
 
-/** `out = a * b`: the transform that applies `b`, then `a`. */
+/**
+ * `out = a * b`: the transform that applies `b`, then `a`. It allocates nothing (the pose core calls it for every
+ * joint every tick): both inputs are read into locals before the first write, so `out` may alias either.
+ */
 export function affineMultiply(out: AffineArray, o: number, a: ArrayLike<number>, ao: number, b: ArrayLike<number>, bo: number): void {
   const a0 = a[ao], a1 = a[ao + 1], a2 = a[ao + 2];
   const a3 = a[ao + 3], a4 = a[ao + 4], a5 = a[ao + 5];
   const a6 = a[ao + 6], a7 = a[ao + 7], a8 = a[ao + 8];
   const a9 = a[ao + 9], a10 = a[ao + 10], a11 = a[ao + 11];
-  const r = new Array<number>(12);
-  for (let c = 0; c < 4; c++) {
-    const b0 = b[bo + c * 3], b1 = b[bo + c * 3 + 1], b2 = b[bo + c * 3 + 2];
-    r[c * 3] = a0 * b0 + a3 * b1 + a6 * b2;
-    r[c * 3 + 1] = a1 * b0 + a4 * b1 + a7 * b2;
-    r[c * 3 + 2] = a2 * b0 + a5 * b1 + a8 * b2;
-  }
-  r[9] += a9;
-  r[10] += a10;
-  r[11] += a11;
-  for (let k = 0; k < 12; k++) out[o + k] = r[k];
+  const b0 = b[bo], b1 = b[bo + 1], b2 = b[bo + 2];
+  const b3 = b[bo + 3], b4 = b[bo + 4], b5 = b[bo + 5];
+  const b6 = b[bo + 6], b7 = b[bo + 7], b8 = b[bo + 8];
+  const b9 = b[bo + 9], b10 = b[bo + 10], b11 = b[bo + 11];
+  out[o] = a0 * b0 + a3 * b1 + a6 * b2;
+  out[o + 1] = a1 * b0 + a4 * b1 + a7 * b2;
+  out[o + 2] = a2 * b0 + a5 * b1 + a8 * b2;
+  out[o + 3] = a0 * b3 + a3 * b4 + a6 * b5;
+  out[o + 4] = a1 * b3 + a4 * b4 + a7 * b5;
+  out[o + 5] = a2 * b3 + a5 * b4 + a8 * b5;
+  out[o + 6] = a0 * b6 + a3 * b7 + a6 * b8;
+  out[o + 7] = a1 * b6 + a4 * b7 + a7 * b8;
+  out[o + 8] = a2 * b6 + a5 * b7 + a8 * b8;
+  out[o + 9] = a0 * b9 + a3 * b10 + a6 * b11 + a9;
+  out[o + 10] = a1 * b9 + a4 * b10 + a7 * b11 + a10;
+  out[o + 11] = a2 * b9 + a5 * b10 + a8 * b11 + a11;
 }
 
 /** `out = a^-1` for an affine with an invertible 3x3 part (a rigid transform in practice). */

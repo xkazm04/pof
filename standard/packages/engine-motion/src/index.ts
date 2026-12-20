@@ -3,8 +3,16 @@
  *
  * Bodies come from engine-character and motion from our own action data, solvers and published biomechanics numbers
  * written in code with their source named; no third-party body, clip or motion capture enters (the owner's decision
- * of 2026-12-20). This package starts with the humanoid rig and its maths; the pose core, solvers, gait, action
- * language and the motion contract arrive with their tasks (docs/superpowers/plans/2026-12-20-poof-3d-trial-character-motion.md).
+ * of 2026-12-20). So far: the humanoid rig and its maths, the pose core (forward kinematics and the skinning palette),
+ * timing curves, the damped spring and the skeleton of the motion contract; the solvers, gait and action language
+ * arrive with their tasks (docs/superpowers/plans/2026-12-20-poof-3d-trial-character-motion.md).
+ *
+ * `previewNode.ts` (the capsule preview) is Node only, because it draws with engine-cook's rasteriser, and is not
+ * exported here: import it by path.
  */
 export * from './quat.ts';
 export * from './rig.ts';
+export * from './pose.ts';
+export * from './curves.ts';
+export * from './spring.ts';
+export * from './motion.ts';

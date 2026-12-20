@@ -3,12 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The owned motion of the 3D trial's characters: the humanoid rig derived from body measurements (joints, limits, sockets, landmarks), quaternion and transform maths, and from later tasks the pose core, solvers, gait, action language and the motion contract. No node:* import.",
+  "description": "The owned motion of the 3D trial's characters: the humanoid rig derived from body measurements (joints, limits, sockets, landmarks), quaternion and transform maths, the pose core (forward kinematics and the skinning palette), timing curves with stop and through keys, one damped spring and the skeleton of the motion contract (advanceMotion, samplePose), and from later tasks the solvers, gait and action language. No node:* import; src/previewNode.ts, the capsule preview, is Node only (it draws with engine-cook) and is not exported by the index.",
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts"
   },
   "pofStd": {
     "browser": true
+  },
+  "dependencies": {
+    "@pof-std/engine-cook": "0.1.0"
   }
 }
