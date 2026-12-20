@@ -3,12 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The Poof 3D render boundary: generational handles, binary world-change batches and a dense render world. No renderer library; executors decode the same bytes.",
+  "description": "The Poof 3D render boundary, version 3: generational handles, the three binary layouts (resources, world changes, frames), a dense render world, and the rules every executor applies alike. No renderer library; executors decode the same bytes.",
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts"
   },
   "pofStd": {
     "browser": true
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0",
+    "@pof-std/engine-materials": "0.1.0"
   }
 }

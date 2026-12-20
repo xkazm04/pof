@@ -1,0 +1,446 @@
+/**
+ * The version 3 conformance scene as data: every expected colour is `shadeLit` of `@pof-std/engine-materials` (no colour
+ * is a number typed into the scene), every step isolates the one thing it names, every batch and frame is valid, and
+ * every sample sits where the step says, well inside its quad.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  LOOKS, bandLight, fogAmount, hemisphereAmbient, lookHash, referenceLight, shadeLit, sunLight, toByte, type LightInputs, type SurfaceInputs, type Vec3,
+} from '@pof-std/engine-materials';
+import {
+  BOUNDARY_VERSION, CONFORMANCE_COLOR_TOLERANCE, MID_TONE, ROW_PART, buildBoundary3Scene, buildConformanceScene, createRenderWorld, createResourceLedger, decodeBatch,
+  decodeFrame, decodeResources, encodeBatch, encodeFrame, encodeResources, frameViolation, materialReady, pixelAt, planDraw, srgbToLinear, zeroTextures,
+  type Boundary3Scene, type ConformanceView, type DrawnStep, type LitStep, type MaterialCommand, type MeshCommand, type ResourceCommand,
+} from '../src/index.ts';
+
+const scene = buildBoundary3Scene();
+const LIT: [string, LitStep][] = [
+  ['diffuse', scene.diffuse], ['specular', scene.specular], ['environment', scene.environment], ['ambient', scene.ambient], ['emissive', scene.emissive],
+  ['fog', scene.fog], ['displayCurve', scene.displayCurve], ['stylisedBands', scene.stylisedBands], ['stylisedShade', scene.stylisedShade],
+  ['sunVisibility', scene.sunVisibility], ['rowTint', scene.rowTint], ['debugOutputs', scene.debugOutputs], ['stylisedSuppression', scene.stylisedSuppression],
+  ['shadow', scene.shadow], ['shadowPart', scene.shadowPart],
+];
+const DRAWN: [string, DrawnStep, ConformanceView[]][] = [
+  ...LIT.map(([name, s]): [string, DrawnStep, ConformanceView[]] => [name, s, s.views]),
+  ['maskedCoverage', scene.maskedCoverage, scene.maskedCoverage.views],
+  ['setAttributes', scene.setAttributes, [scene.setAttributes.before, scene.setAttributes.after]],
+  ['unknownLook', scene.unknownLook, [scene.unknownLook.valid]],
+  ['wrongLookHash', scene.wrongLookHash, [scene.wrongLookHash.valid]],
+];
+const LIMITS = { maxTextureSize: 4096 };
+const lin = srgbToLinear;
+const luma = (c: Vec3): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const far = (a: readonly number[], b: readonly number[]): number => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+const bytes = (v: readonly number[]): number[] => v.map(toByte);
+/** The colours of a step's first view, in sample order. */
+const colours = (s: LitStep, view = 0): (readonly number[])[] => s.views[view].samples.map((p) => p.color);
+const fragments = (s: LitStep, view = 0) => s.views[view].samples.map((p) => p.fragment);
+
+/** A world and the held resources of a step, as an executor would have them after its two batches. */
+function applied(d: DrawnStep) {
+  const ledger = createResourceLedger();
+  const checked = ledger.check(d.resources, { mesh: [], material: [], texture: [] }, LIMITS);
+  if (!checked.ok) throw new Error(checked.detail);
+  const world = createRenderWorld(16);
+  const r = world.apply(d.world);
+  if (!r.ok) throw new Error(JSON.stringify(r));
+  const meshes = new Map<number, MeshCommand>();
+  const materials = new Map<number, MaterialCommand>();
+  const textures = new Set<number>();
+  for (const c of d.resources.commands as ResourceCommand[]) {
+    if (c.op === 'createMesh') meshes.set(c.id, c);
+    else if (c.op === 'createMaterial') materials.set(c.id, c);
+    else if (c.op === 'createTexture') textures.add(c.id);
+  }
+  const plan = (f: ConformanceView['frame']) => planDraw(world.view(), f, (id) => {
+    const m = meshes.get(id);
+    return m && { mesh: m, lods: m.lods.length, parts: m.lods[0].parts.length / 2 };
+  }, (id) => {
+    const m = materials.get(id);
+    return m && { material: m, ready: materialReady(m.textures, textures), masked: m.coverage === 'masked', baseColorReady: textures.has(m.textures[0]) };
+  });
+  return { world, plan };
+}
+
+describe('the version 3 scene is valid data', () => {
+  it('is part of the conformance scene, whatever texture bytes the caller has', () => {
+    expect(BOUNDARY_VERSION).toBe(3);
+    const s = buildConformanceScene(zeroTextures('bc7'));
+    expect(Object.keys(s.boundary3).sort()).toEqual(Object.keys(scene).sort());
+    expect(s.boundary3.diffuse.views[0].samples.map((p) => p.color)).toEqual(colours(scene.diffuse));
+  });
+
+  it('every step\'s resources pass the shared rules, its world applies, and both survive their codecs', () => {
+    for (const [name, d] of DRAWN) {
+      expect(() => applied(d), name).not.toThrow();
+      const r = decodeResources(encodeResources(d.resources));
+      expect(r.ok && r.value.commands.length, name).toBe(d.resources.commands.length);
+      const w = decodeBatch(encodeBatch(d.world));
+      expect(w.ok && w.value, name).toEqual(d.world);
+      // Only rgba8, the one target every executor takes: the scene writes its own texels.
+      for (const c of d.resources.commands) if (c.op === 'createTexture') expect(c.target, name).toBe('rgba8');
+    }
+  });
+
+  it('every frame passes the frame rules and its codec, and no two frames share a number', () => {
+    const frames = DRAWN.flatMap(([, , views]) => views.map((v) => v.frame));
+    for (const f of frames) {
+      expect(frameViolation(f, LIMITS), `frame ${f.frame}`).toBeUndefined();
+      const d = decodeFrame(encodeFrame(f));
+      expect(d.ok && d.value.lighting?.look, `frame ${f.frame}`).toBe(f.lighting?.look);
+      expect(d.ok && d.value.debugOutput).toEqual(f.debugOutput);
+    }
+    const numbers = [...frames.map((f) => f.frame), scene.unknownLook.refused.frame, scene.wrongLookHash.refused.frame];
+    expect(new Set(numbers).size).toBe(numbers.length);
+    const phase2 = buildConformanceScene(zeroTextures('rgba8'));
+    expect(numbers.includes(phase2.frame.frame) || numbers.includes(phase2.viewportLimit.view.frame.frame)).toBe(false);
+  });
+
+  it('every sample is drawn by its frame, inside its row and four pixels or more from the row\'s edge', () => {
+    for (const [name, d, views] of DRAWN) {
+      const { world, plan } = applied(d);
+      for (const v of views) {
+        const p = plan(v.frame);
+        expect(p.skipped, name).toBe(0);
+        expect(p.ignored, name).toBe(0);
+        const rows = p.groups.flatMap((g) => g.rows);
+        for (const s of v.samples) {
+          const row = rows.find((r) => world.view().entityIds[r] === s.entityId);
+          expect(row, `${name}: ${s.name}`).toBeDefined();
+          const t = world.view().transforms.subarray(row! * 16, row! * 16 + 16);
+          const [x, y] = pixelAt(s.x, s.y, t[14]);
+          const margin = (4 * 4) / 64; // four pixels, in world units
+          expect(Math.abs(x - t[12]) <= t[0] / 2 - margin, `${name}: ${s.name} x`).toBe(true);
+          expect(Math.abs(y - t[13]) <= t[0] / 2 - margin, `${name}: ${s.name} y`).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+describe('every lit expectation is shadeLit of the look, never a number of the scene\'s own', () => {
+  it('each sample\'s colour is toByte of shadeLit over the surface and the light recorded with it', () => {
+    for (const [name, step] of LIT) {
+      for (const v of step.views) {
+        if (v.frame.debugOutput !== undefined) continue; // the debug views are checked below
+        for (const s of v.samples) {
+          const look = LOOKS[v.frame.lighting!.look];
+          expect(s.color, `${name}: ${s.name}`).toEqual(bytes(shadeLit(look, s.fragment.surface, s.fragment.light).display));
+          expect(s.fragment.light.sunDirection, name).toEqual(v.frame.lighting!.sunDirection);
+          expect(s.fragment.light.exposure, name).toBe(v.frame.lighting!.exposure);
+        }
+      }
+    }
+  });
+
+  it('the diffuse step, worked out here from the fixture alone: plaster, fully rough, the reference sun, the view of each pixel', () => {
+    const look = LOOKS['realistic-v1'];
+    const ref = referenceLight(look);
+    const plaster: Vec3 = [lin(233), lin(227), lin(213)];
+    const normals: Vec3[] = [[0, 0, 1], [0, 76 / 127, 102 / 127]]; // what the stored bytes of (0, 0.6, 0.8) decode to
+    scene.diffuse.views[0].samples.forEach((s, k) => {
+      const p = pixelAt(s.x, s.y, -5);
+      const l = Math.hypot(...normals[k]);
+      const n: Vec3 = [normals[k][0] / l, normals[k][1] / l, normals[k][2] / l];
+      const surface: SurfaceInputs = { baseColor: plaster, baseColorCoarse: plaster, normal: n, geometricNormal: n, roughness: 1, metallic: 0, occlusion: 1, emissive: [0, 0, 0] };
+      const light: LightInputs = {
+        ...ref, skyZenith: [0, 0, 0], skyHorizon: [0, 0, 0], ground: [0, 0, 0], fogDensity: 0, sunVisibility: 1,
+        view: [-p[0], -p[1], -p[2]], distance: Math.hypot(...p), height: p[1], cameraHeight: 0,
+      };
+      expect(s.color, s.name).toEqual(bytes(shadeLit(look, surface, light).display));
+    });
+  });
+
+  it('the stylised bands, worked out here: the palette colour times the sun times bandLight of the stored normal\'s cosine', () => {
+    const look = LOOKS['stylised-v1'];
+    const sun = referenceLight(look).sunDirection;
+    for (const f of fragments(scene.stylisedBands)) {
+      const n = f.surface.geometricNormal;
+      const q = n[0] * sun[0] + n[1] * sun[1] + n[2] * sun[2];
+      const want = f.surface.baseColor.map((c, i) => c * sunLight(look, f.light)[i] * bandLight(look, q));
+      f.result.terms.direct.forEach((v, i) => expect(v).toBeCloseTo(want[i], 9));
+    }
+  });
+});
+
+describe('each lit step isolates what it names', () => {
+  it('diffuse: no ambient, and the specular lobe is under 2 % of the diffuse; the two angles differ', () => {
+    for (const f of fragments(scene.diffuse)) {
+      expect(f.result.terms.ambient).toEqual([0, 0, 0]);
+      expect(luma(f.result.terms.specular)).toBeLessThan(0.02 * luma(f.result.terms.direct));
+      expect(f.result.terms.fog).toBe(0);
+    }
+    expect(far(colours(scene.diffuse)[0], colours(scene.diffuse)[1])).toBeGreaterThan(3 * CONFORMANCE_COLOR_TOLERANCE);
+  });
+
+  it('specular: no diffuse and no ambient, only the lobe: bright at its peak, clearly dimmer and not black on its shoulder, neither clipped', () => {
+    const [peak, off] = fragments(scene.specular);
+    for (const f of [peak, off]) {
+      expect(f.result.terms.direct).toEqual([0, 0, 0]);
+      expect(f.result.terms.ambient).toEqual([0, 0, 0]);
+    }
+    expect(luma(peak.result.terms.specular)).toBeGreaterThan(3 * luma(off.result.terms.specular));
+    const [a, b] = colours(scene.specular);
+    expect(Math.max(...a)).toBeLessThan(250);
+    expect(far(a, b)).toBeGreaterThan(5 * CONFORMANCE_COLOR_TOLERANCE);
+    expect(Math.min(...b)).toBeGreaterThan(4 * CONFORMANCE_COLOR_TOLERANCE);
+    // The peak quad's normal is the half vector at its pixel, as far as signed bytes can say it.
+    const n = peak.surface.normal;
+    const v = peak.light.view;
+    const l = peak.light.sunDirection;
+    const len = Math.hypot(...v);
+    const h = [l[0] + v[0] / len, l[1] + v[1] / len, l[2] + v[2] / len];
+    const hl = Math.hypot(...h);
+    expect(n[0] * h[0] / hl + n[1] * h[1] / hl + n[2] * h[2] / hl).toBeGreaterThan(0.9999);
+  });
+
+  it('environment: no sun and no diffuse, only the reflected dome, and the two directions reflect different sky', () => {
+    for (const f of fragments(scene.environment)) {
+      expect(f.result.terms.direct).toEqual([0, 0, 0]);
+      expect(luma(f.result.terms.ambient)).toBe(0);
+      expect(luma(f.result.terms.specular)).toBeGreaterThan(0.05);
+    }
+    expect(far(colours(scene.environment)[0], colours(scene.environment)[1])).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
+  });
+
+  it('ambient: no sun; the ambient term is nine tenths of the light or more; down differs from up; both occlusions darken alike', () => {
+    const f = fragments(scene.ambient);
+    for (const x of f) {
+      expect(x.result.terms.direct).toEqual([0, 0, 0]);
+      expect(luma(x.result.terms.ambient)).toBeGreaterThan(0.9 * luma(x.result.linear));
+    }
+    const up = hemisphereAmbient(f[0].light, f[0].surface.normal);
+    f[0].result.terms.ambient.forEach((v, i) => expect(v).toBeCloseTo(f[0].surface.baseColor[i] * up[i], 9));
+    const c = colours(scene.ambient);
+    expect(far(c[0], c[1])).toBeGreaterThan(CONFORMANCE_COLOR_TOLERANCE);
+    expect(far(c[0], c[2])).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
+    expect(f[2].surface.occlusion).toBeCloseTo(128 / 255, 12); // from the ORM texel
+    expect(f[3].surface.occlusion).toBeCloseTo(128 / 255, 12); // from the row's sky sample
+    expect(c[3]).toEqual(c[2]);
+  });
+
+  it('emissive: nothing reflected, the radiance is the texel decoded; without the texture it is black', () => {
+    const [lit, none] = fragments(scene.emissive);
+    for (const term of [lit.result.terms.direct, lit.result.terms.ambient, lit.result.terms.specular]) expect(term).toEqual([0, 0, 0]);
+    expect(lit.result.linear).toEqual([lin(30), lin(200), lin(220)]);
+    expect(colours(scene.emissive)[1]).toEqual([0, 0, 0]);
+    expect(none.result.linear).toEqual([0, 0, 0]);
+  });
+
+  it('fog: the same surface at two distances, the fog share is what fogAmount says and it decides the difference', () => {
+    const [near, away] = fragments(scene.fog);
+    expect(near.light.distance).toBeGreaterThan(3);
+    expect(near.light.distance).toBeLessThan(3.2);
+    expect(away.light.distance).toBeGreaterThan(9);
+    expect(near.result.terms.fog).toBe(fogAmount(near.light));
+    expect(near.result.terms.fog).toBeGreaterThan(0.3);
+    expect(away.result.terms.fog).toBeGreaterThan(near.result.terms.fog + 0.25);
+    expect(away.result.terms.fog).toBeLessThan(0.9);
+    expect(far(colours(scene.fog)[0], colours(scene.fog)[1])).toBeGreaterThan(3 * CONFORMANCE_COLOR_TOLERANCE);
+  });
+
+  it('display curve: the exposed values sit on the bend, where a straight sRGB encode would be off by far more than the tolerance', () => {
+    const f = fragments(scene.displayCurve);
+    const straight = (v: number): number => toByte(v <= 0.0031308 ? 12.92 * v : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055);
+    f.forEach((x, k) => {
+      const exposed = x.result.linear[0] * x.light.exposure;
+      expect(exposed).toBeGreaterThan(0.3);
+      expect(Math.abs(colours(scene.displayCurve)[k][0] - straight(exposed))).toBeGreaterThan(CONFORMANCE_COLOR_TOLERANCE);
+    });
+    expect(f[0].result.linear[0] * f[0].light.exposure).toBe(2);
+    expect(colours(scene.displayCurve)[0][0]).toBeLessThan(255); // bright, and still not clipped
+  });
+
+  it('stylised bands: nothing but the sun\'s bands: black below the first, then the middle level, between, then the top level', () => {
+    const look = LOOKS['stylised-v1'];
+    const f = fragments(scene.stylisedBands);
+    const band = f.map((x) => luma(x.result.terms.direct) / luma(x.surface.baseColor.map((c, i) => c * sunLight(look, x.light)[i]) as unknown as Vec3));
+    for (const x of f) {
+      expect(x.result.terms.ambient).toEqual([0, 0, 0]);
+      expect(x.result.terms.specular).toEqual([0, 0, 0]);
+    }
+    const [mid, top] = look.params.bandLevels;
+    expect(band[0]).toBe(0);
+    expect(band[1]).toBeCloseTo(mid, 6);
+    expect(band[2]).toBeGreaterThan(mid + 0.1 * (top - mid));
+    expect(band[2]).toBeLessThan(top - 0.1 * (top - mid));
+    expect(band[3]).toBeCloseTo(top, 6);
+    const c = colours(scene.stylisedBands);
+    expect(c[0]).toEqual([0, 0, 0]);
+    for (let k = 1; k < 4; k++) expect(far(c[k], c[k - 1])).toBeGreaterThan(CONFORMANCE_COLOR_TOLERANCE);
+  });
+
+  it('stylised shade: no sun reaches the rows, and the sky-facing tone differs from the wall\'s', () => {
+    for (const f of fragments(scene.stylisedShade)) {
+      expect(f.light.sunVisibility).toBe(0);
+      expect(f.result.terms.direct).toEqual([0, 0, 0]);
+      expect(luma(f.result.terms.ambient)).toBeGreaterThan(0.05);
+    }
+    expect(far(colours(scene.stylisedShade)[0], colours(scene.stylisedShade)[1])).toBeGreaterThan(CONFORMANCE_COLOR_TOLERANCE);
+  });
+
+  it('stylised suppression: the coarse colour differs from the fine one, and the family changes how far the colour moves', () => {
+    const [none, plaster] = fragments(scene.stylisedSuppression);
+    expect(scene.stylisedSuppression.needs).toEqual(['texture-levels']);
+    expect(far(none.surface.baseColor.map((v) => v * 255), none.surface.baseColorCoarse.map((v) => v * 255))).toBeGreaterThan(50);
+    expect([none.surface.family, plaster.surface.family]).toEqual([undefined, 'plaster']);
+    expect(far(colours(scene.stylisedSuppression)[0], colours(scene.stylisedSuppression)[1])).toBeGreaterThan(CONFORMANCE_COLOR_TOLERANCE);
+    // The texture: level 0 one colour, every other level another, one texel a pixel on a 32-pixel quad.
+    const t = scene.stylisedSuppression.resources.commands.find((c) => c.op === 'createTexture')!;
+    expect(t.op === 'createTexture' && [t.width, t.height, t.levels.length]).toEqual([32, 32, 6]);
+    expect(t.op === 'createTexture' && [Array.from(t.levels[0].subarray(0, 4)), Array.from(t.levels[1].subarray(0, 4)), Array.from(t.levels[5])]).toEqual([[200, 60, 40, 255], [40, 80, 220, 255], [40, 80, 220, 255]]);
+  });
+
+  it('sun visibility: 1, 128/255 and 0 from the row, and the light texture\'s g channel over the row\'s sample', () => {
+    const f = fragments(scene.sunVisibility);
+    expect(f.map((x) => x.light.sunVisibility)).toEqual([1, 128 / 255, 0, 200 / 255]);
+    const c = colours(scene.sunVisibility);
+    expect(c[2]).toEqual([0, 0, 0]);
+    expect(far(c[0], c[1])).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
+    expect(far(c[0], c[3])).toBeGreaterThan(CONFORMANCE_COLOR_TOLERANCE);
+    expect(far(c[1], c[3])).toBeGreaterThan(CONFORMANCE_COLOR_TOLERANCE);
+  });
+
+  it('row tint: the tinted row\'s base colour is the untinted one times the tint decoded from sRGB', () => {
+    const [plain, tinted] = fragments(scene.rowTint);
+    const tint = [255, 160, 96];
+    tinted.surface.baseColor.forEach((v, i) => expect(v).toBeCloseTo(plain.surface.baseColor[i] * lin(tint[i]), 12));
+    expect(far(colours(scene.rowTint)[0], colours(scene.rowTint)[1])).toBeGreaterThan(3 * CONFORMANCE_COLOR_TOLERANCE);
+  });
+
+  it('debug outputs: one view per output, each the stated encoding of what the full colour was computed from', () => {
+    const s = scene.debugOutputs;
+    expect(s.views.map((v) => v.frame.debugOutput)).toEqual([{ kind: 'normal' }, { kind: 'visibility' }, { kind: 'ambient' }, { kind: 'roughness' }, { kind: 'radiance', max: 2 }]);
+    // The tangent-space texel (200, 90, 220) on a quad with N = +Z, T = +X, B = +Y is that vector, normalised.
+    const v = [200, 90, 220].map((b) => (b / 255) * 2 - 1);
+    const l = Math.hypot(...v);
+    expect(colours(s, 0)[0]).toEqual(v.map((x) => Math.round(((x / l) * 0.5 + 0.5) * 255)));
+    const w = [128, 230, 160].map((b) => (b / 255) * 2 - 1);
+    const wl = Math.hypot(...w);
+    expect(colours(s, 0)[1]).toEqual(w.map((x) => Math.round(((x / wl) * 0.5 + 0.5) * 255)));
+    expect(colours(s, 1)).toEqual([[255, 255, 255], [128, 128, 128]]); // the rows' sun samples
+    expect(colours(s, 3)).toEqual([[120, 120, 120], [255, 255, 255]]); // the ORM texel's g, and 1 without the texture
+    fragments(s, 2).forEach((f, k) => expect(colours(s, 2)[k]).toEqual(bytes(f.result.terms.ambient)));
+    fragments(s, 4).forEach((f, k) => expect(colours(s, 4)[k]).toEqual(bytes(f.result.linear.map((x) => x / 2))));
+    // Nothing is saturated, so the range and the encoding are both seen.
+    for (const view of [2, 4]) for (const c of colours(s, view)) expect(Math.max(...c)).toBeLessThan(255);
+    for (const view of [2, 4]) for (const c of colours(s, view)) expect(Math.max(...c)).toBeGreaterThan(20);
+  });
+});
+
+describe('the steps that are not one shading term', () => {
+  it('masked coverage: the colour, the id and the depth of the front quad where alpha is 255, of the quad behind where it is 0', () => {
+    const s = scene.maskedCoverage;
+    const [cut, disagree] = s.views;
+    expect(cut.samples.map((p) => [p.x, p.entityId, p.depth])).toEqual([[16, 841, 0.4], [48, 842, 0.6]]);
+    expect(cut.samples[0].color).toEqual([MID_TONE[0], MID_TONE[1], MID_TONE[2]]);
+    expect(far(cut.samples[0].color, cut.samples[1].color)).toBeGreaterThan(50);
+    // Coverage that disagrees with its texture: both rows cover every sample, at the front depth.
+    expect(disagree.samples.map((p) => [p.entityId, p.depth])).toEqual([[843, 0.4], [844, 0.4], [844, 0.4]]);
+    const materials = s.resources.commands.filter((c): c is MaterialCommand => c.op === 'createMaterial');
+    expect(materials.map((m) => [m.coverage, m.alphaCutoff, m.textures[0]])).toEqual([['masked', 0.5, 1], ['opaque', undefined, 0], ['masked', 0.5, 2], ['opaque', undefined, 1]]);
+    const half = s.resources.commands.find((c) => c.op === 'createTexture' && c.id === 1)!;
+    const alphaOf = (x: number): number => (half.op === 'createTexture' ? half.levels[0][x * 4 + 3] : -1);
+    expect([0, 3, 4, 7].map(alphaOf)).toEqual([255, 255, 0, 0]);
+    const whole = s.resources.commands.find((c) => c.op === 'createTexture' && c.id === 2)!;
+    expect(whole.op === 'createTexture' && whole.levels.every((l) => l.every((b) => b === 255))).toBe(true);
+    // Every sample is eight pixels or more from the alpha edge of the texture as its quad shows it.
+    expect(cut.samples.every((p) => Math.abs(p.x + 0.5 - 32) >= 8)).toBe(true);
+    expect(disagree.samples.slice(1).every((p) => Math.abs(p.x + 0.5 - 48) >= 7.5)).toBe(true);
+    // Both views are unlit: coverage is not a lighting rule.
+    expect(s.views.every((v) => v.frame.lighting === undefined)).toBe(true);
+  });
+
+  it('setAttributes: the unknown handle is refused whole, the change retints the left row only, and neither frame is lit', () => {
+    const s = scene.setAttributes;
+    const world = createRenderWorld(16);
+    expect(world.apply(s.world).ok).toBe(true);
+    expect(world.apply(s.unknownHandle)).toEqual({ ok: false, refusal: { reason: 'stale-handle', index: 1 } });
+    expect(Array.from(world.view().tints.subarray(0, 8))).toEqual([255, 255, 255, 255, 255, 255, 255, 255]);
+    expect(world.apply(s.change)).toEqual({ ok: true, revision: 2 });
+    expect(Array.from(world.view().tints.subarray(0, 8))).toEqual([255, 160, 96, 255, 255, 255, 255, 255]);
+    expect(s.before.samples.map((p) => p.color)).toEqual([[200, 200, 200], [200, 200, 200]]);
+    expect(s.after.samples[1].color).toEqual([200, 200, 200]);
+    expect(far(s.after.samples[0].color, s.before.samples[0].color)).toBeGreaterThan(3 * CONFORMANCE_COLOR_TOLERANCE);
+    expect(s.after.samples[0].color[0]).toBe(200); // the tint's red is 255
+    expect(s.before.frame.lighting ?? s.after.frame.lighting).toBeUndefined();
+    const again = decodeBatch(encodeBatch(s.change));
+    expect(again.ok && again.value).toEqual(s.change);
+  });
+
+  it('the look refusals: an id no build has, and a known id with another hash, each refused by the shared rule; the frame after is valid and unlit', () => {
+    const own = lookHash(LOOKS['realistic-v1']);
+    expect(frameViolation(scene.unknownLook.refused, LIMITS)).toMatch(/^look 'no-such-look' is not a look this executor was built with/);
+    expect(scene.wrongLookHash.refused.lighting).toMatchObject({ look: 'realistic-v1', lookHash: (own ^ 1) >>> 0 });
+    const why = frameViolation(scene.wrongLookHash.refused, LIMITS)!;
+    expect(why).toMatch(/^look 'realistic-v1' is not the definition this executor was built with/);
+    expect(why).toContain(`0x${own.toString(16).padStart(8, '0')}`);
+    expect(why).toContain(`0x${((own ^ 1) >>> 0).toString(16).padStart(8, '0')}`);
+    // Both refused frames are carried by the frame codec, so a kernel sees them and refuses them itself.
+    for (const s of [scene.unknownLook, scene.wrongLookHash]) {
+      const d = decodeFrame(encodeFrame(s.refused));
+      expect(d.ok && d.value.lighting?.look).toBe(s.refused.lighting!.look);
+      expect(frameViolation(s.valid.frame, LIMITS)).toBeUndefined();
+      expect(s.valid.frame.lighting).toBeUndefined();
+    }
+  });
+
+  it('shadow: the map\'s answer inside the map and the blend toward the baked value in the fade band, on a row and on a light-textured surface, four texels and more from every edge', () => {
+    const s = scene.shadow;
+    const f = fragments(s);
+    const baked = 128 / 255;
+    const fade = 0.46875; // pixel 8 or 55 of 64: 0.734 of the way to the map's edge, and the fade starts at 0.5
+    expect(f.map((x) => +x.light.sunVisibility.toFixed(6))).toEqual([
+      // The placed row: the map alone, then the blend toward its sun sample.
+      0, 1, +(baked * fade).toFixed(6), +(1 - fade + baked * fade).toFixed(6),
+      // The light-textured surface: min(r, map), then the blend toward g.
+      0, 0.4, +(0.4 * (1 - fade) + 0.8 * fade).toFixed(6),
+    ]);
+    const c = colours(s);
+    expect(c[0]).toEqual([0, 0, 0]);
+    expect(c[4]).toEqual([0, 0, 0]);
+    for (const [a, b] of [[1, 3], [3, 2], [2, 0], [1, 5], [6, 5], [5, 4]]) expect(far(c[a], c[b])).toBeGreaterThan(CONFORMANCE_COLOR_TOLERANCE);
+    const shadow = s.views[0].frame.shadow!;
+    expect([shadow.mapSize, shadow.texelWorld, shadow.fadeStart]).toEqual([64, 0.0625, 0.5]);
+    // One texel is one pixel: the caster's edges are at x = 32 and at rows 16 and 48, the map's at 0 and 64.
+    for (const p of s.views[0].samples) {
+      for (const edge of [0, 32, 64]) expect(Math.abs(p.x + 0.5 - edge), p.name).toBeGreaterThanOrEqual(4);
+      for (const edge of [0, 16, 32, 48, 64]) expect(Math.abs(p.y + 0.5 - edge), p.name).toBeGreaterThanOrEqual(4);
+    }
+    // The fade starts at half the way to the edge: pixels 16 to 48 are inside it, the rest in the band.
+    expect(s.views[0].samples.map((p) => Math.abs((p.x + 0.5) / 32 - 1) < 0.5)).toEqual([true, true, false, false, true, true, false]);
+    const { world, plan } = applied(s);
+    const p = plan(s.views[0].frame);
+    expect(p.instances).toBe(2); // the two receivers; the caster is not in the colour list
+    expect(p.shadow).toMatchObject({ instances: s.expect.casters, skipped: 0, ignored: 0 });
+    expect(p.shadow!.groups.flatMap((g) => g.rows).map((r) => world.view().entityIds[r])).toEqual([810]);
+    // The shading sun is not along the map's axis: the frame's projection decides where the shadow falls.
+    expect(s.views[0].frame.lighting!.sunDirection).toEqual([0, 0.6, 0.8]);
+  });
+
+  it('shadow part: the listed part casts, not the row\'s own, which would shade every sample; the other caster casts through its own', () => {
+    const s = scene.shadowPart;
+    expect(fragments(s).map((x) => x.light.sunVisibility)).toEqual([0, 1, 0]);
+    const draw = s.views[0].frame.shadow!.draw;
+    expect(Array.from(draw.parts)).toEqual([1, ROW_PART]);
+    const { world, plan } = applied(s);
+    const p = plan(s.views[0].frame);
+    expect(p.shadow).toMatchObject({ instances: 2, skipped: 0, ignored: 0 });
+    expect(p.shadow!.groups.map((g) => [g.part, g.rows.map((r) => world.view().entityIds[r])])).toEqual([[1, [822]], [0, [823]]]);
+    // The row of the first caster names part 0, the whole square.
+    const row = Array.from(world.view().entityIds.subarray(0, world.view().count)).indexOf(822);
+    expect(world.view().parts[row]).toBe(0);
+    // Its listed part is wound clockwise: it faces away from the light, and casts.
+    const mesh = s.resources.commands.find((c) => c.op === 'createMesh' && c.id === 9)!;
+    expect(mesh.op === 'createMesh' && Array.from(mesh.lods[0].indices.subarray(6, 12))).toEqual([0, 5, 4, 0, 3, 5]);
+    for (const q of s.views[0].samples) for (const edge of [0, 32, 64]) expect(Math.abs(q.x + 0.5 - edge)).toBeGreaterThanOrEqual(4);
+  });
+
+  it('says which steps need a shadow map or texture levels, so an executor without them records them as not run', () => {
+    const needs = Object.fromEntries(LIT.filter(([, s]) => s.needs).map(([name, s]) => [name, s.needs]));
+    expect(needs).toEqual({ stylisedSuppression: ['texture-levels'], shadow: ['shadow-map'], shadowPart: ['shadow-map'] });
+  });
+});
+
+/** Shared by the type only: the scene's shape is what the harness reads. */
+export type { Boundary3Scene };

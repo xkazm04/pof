@@ -1,0 +1,183 @@
+/**
+ * `frameViolation`: the frame rules every executor applies before it draws (the plan's Review Focus 2 among them).
+ * Each rule has a frame that breaks it alone, so removing the rule from `frameRules.ts` fails its case here.
+ */
+import { describe, expect, it } from 'vitest';
+import { LOOKS, LOOK_IDS, lookHash } from '@pof-std/engine-materials';
+import {
+  ROW_PART, frameViolation, identity, ortho, type DebugOutput, type FrameLighting, type FrameRequest, type FrameShadow,
+} from '../src/index.ts';
+
+const LIMITS = { maxTextureSize: 4096 };
+
+const lighting = (look: FrameLighting['look'] = 'realistic-v1'): FrameLighting => ({
+  look, lookHash: lookHash(LOOKS[look]),
+  sunDirection: [0, 0.6, 0.8], sunRadiance: [3, 2.5, 2], skyZenith: [0.25, 0.5, 1], skyHorizon: [0.75, 1, 1.25], ground: [0.5, 0.25, 0.125],
+  fogDensity: 0.001, fogHeightFalloff: 0.004, exposure: 0.25,
+});
+const shadow = (): FrameShadow => ({
+  viewProjection: ortho(-32, 32, -32, 32, 1, 200), mapSize: 1024, texelWorld: 0.0625, depthBias: 0.05, normalBias: 0.03, fadeStart: 0.75,
+  draw: { handles: Uint32Array.of(9, 8), lods: Uint8Array.of(0, 1), parts: Uint16Array.of(ROW_PART, 1) },
+});
+const base = (): FrameRequest => ({
+  frame: 1, tick: 1, alpha: 0, view: identity(), projection: ortho(-2, 2, -2, 2, 1, 11), viewport: { width: 64, height: 64 }, resetHistory: false,
+});
+const lit = (): FrameRequest => ({ ...base(), lighting: lighting(), shadow: shadow() });
+const hex = (n: number): string => `0x${n.toString(16).padStart(8, '0')}`;
+
+describe('frameViolation', () => {
+  it('accepts an unlit frame, a lit one in each look, a lit one with a shadow, and every debug output', () => {
+    expect(frameViolation(base(), LIMITS)).toBeUndefined();
+    for (const look of LOOK_IDS) expect(frameViolation({ ...base(), lighting: lighting(look) }, LIMITS)).toBeUndefined();
+    expect(frameViolation(lit(), LIMITS)).toBeUndefined();
+    expect(frameViolation({ ...base(), draw: { handles: Uint32Array.of(1, 1), lods: Uint8Array.of(0, 9) } }, LIMITS)).toBeUndefined();
+    const outputs: DebugOutput[] = [{ kind: 'role', role: 'orm' }, { kind: 'normal' }, { kind: 'visibility' }, { kind: 'ambient' }, { kind: 'roughness' }, { kind: 'radiance', max: 4 }];
+    for (const debugOutput of outputs) expect(frameViolation({ ...lit(), debugOutput }, LIMITS), debugOutput.kind).toBeUndefined();
+    // A stored texture role needs no lighting: it is version 2's output.
+    expect(frameViolation({ ...base(), debugOutput: { kind: 'role', role: 'light' } }, LIMITS)).toBeUndefined();
+  });
+
+  it('refuses a viewport side that is not an integer in 1..maxTextureSize, in the words every executor used before', () => {
+    for (const [width, height] of [[0, 64], [64, 0], [64.5, 64], [4097, 64], [64, 4097], [-1, 64], [Number.NaN, 64], [64, Infinity]]) {
+      expect(frameViolation({ ...base(), viewport: { width, height } }, LIMITS)).toBe(`viewport ${width}x${height} is outside 1..4096`);
+    }
+    expect(frameViolation({ ...base(), viewport: { width: 4096, height: 1 } }, LIMITS)).toBeUndefined();
+  });
+
+  it('refuses a look id it was not built with, naming the id, the looks it has and the frame\'s hash', () => {
+    const f: FrameRequest = { ...base(), lighting: { ...lighting(), look: 'realistic-v9' as FrameLighting['look'], lookHash: 0x1234abcd } };
+    expect(frameViolation(f, LIMITS)).toBe(
+      'look \'realistic-v9\' is not a look this executor was built with (it has realistic-v1, stylised-v1): the frame names hash 0x1234abcd and this executor has none for that id',
+    );
+  });
+
+  it('refuses a look whose hash differs from the one this build computes, naming the id and both hashes', () => {
+    for (const look of LOOK_IDS) {
+      const own = lookHash(LOOKS[look]);
+      const other = (own ^ 1) >>> 0;
+      const f: FrameRequest = { ...base(), lighting: { ...lighting(look), lookHash: other } };
+      expect(frameViolation(f, LIMITS)).toBe(`look '${look}' is not the definition this executor was built with: the frame names hash ${hex(other)}, this executor has ${hex(own)}`);
+    }
+    // The other look's hash is a wrong hash too: an id never vouches for another definition.
+    const crossed: FrameRequest = { ...base(), lighting: { ...lighting('realistic-v1'), lookHash: lookHash(LOOKS['stylised-v1']) } };
+    expect(frameViolation(crossed, LIMITS)).toMatch(/^look 'realistic-v1' is not the definition/);
+  });
+
+  it('refuses a shadow block without a lighting block', () => {
+    expect(frameViolation({ ...base(), shadow: shadow() }, LIMITS)).toBe('shadow needs lighting: the frame has a shadow block and no lighting block');
+  });
+
+  it('refuses a sun direction that is not a unit vector within 0.001', () => {
+    for (const sunDirection of [[0, 0, 0], [0, 0.6, 0.81], [0, 2, 0], [0, 0.599, 0.799]] as const) {
+      expect(frameViolation({ ...base(), lighting: { ...lighting(), sunDirection } }, LIMITS)).toMatch(/^lighting\.sunDirection must be a unit vector \(its length within 0\.001 of 1\): its length is /);
+    }
+    for (const sunDirection of [[0, 0.6, 0.8005], [0, 0, 1], [0, -1, 0]] as const) {
+      expect(frameViolation({ ...base(), lighting: { ...lighting(), sunDirection } }, LIMITS)).toBeUndefined();
+    }
+  });
+
+  it('refuses a number that is not finite as float32, anywhere in the frame', () => {
+    const broken: [string, (f: FrameRequest) => void][] = [
+      ['alpha', (f) => { f.alpha = Number.NaN; }],
+      ['view', (f) => { f.view = identity(); f.view[5] = Infinity; }],
+      ['projection', (f) => { f.projection[10] = Number.NaN; }],
+      ['lighting.sunDirection', (f) => { f.lighting!.sunDirection = [0, Number.NaN, 1]; }],
+      ['lighting.sunRadiance', (f) => { f.lighting!.sunRadiance = [1, 1e39, 1]; }],
+      ['lighting.skyZenith', (f) => { f.lighting!.skyZenith = [Infinity, 0, 0]; }],
+      ['lighting.skyHorizon', (f) => { f.lighting!.skyHorizon = [0, 0, -Infinity]; }],
+      ['lighting.ground', (f) => { f.lighting!.ground = [0, Number.NaN, 0]; }],
+      ['lighting.fogDensity', (f) => { f.lighting!.fogDensity = Infinity; }],
+      ['lighting.fogHeightFalloff', (f) => { f.lighting!.fogHeightFalloff = Number.NaN; }],
+      ['lighting.exposure', (f) => { f.lighting!.exposure = 1e39; }],
+      ['shadow.viewProjection', (f) => { f.shadow!.viewProjection[3] = Number.NaN; }],
+      ['shadow.texelWorld', (f) => { f.shadow!.texelWorld = Infinity; }],
+      ['shadow.depthBias', (f) => { f.shadow!.depthBias = Number.NaN; }],
+      ['shadow.normalBias', (f) => { f.shadow!.normalBias = Infinity; }],
+      ['shadow.fadeStart', (f) => { f.shadow!.fadeStart = Number.NaN; }],
+    ];
+    for (const [field, edit] of broken) {
+      const f = lit();
+      edit(f);
+      const why = frameViolation(f, LIMITS);
+      expect(why, field).toBeDefined();
+      expect(why!.startsWith(field), `${field}: ${why}`).toBe(true);
+    }
+  });
+
+  it('refuses a list whose arrays differ in length: the locked draw list and the caster list', () => {
+    expect(frameViolation({ ...base(), draw: { handles: new Uint32Array(2), lods: new Uint8Array(3) } }, LIMITS)).toBe('draw list handles and lods disagree');
+    const s = shadow();
+    for (const draw of [{ ...s.draw, lods: new Uint8Array(1) }, { ...s.draw, parts: new Uint16Array(3) }, { ...s.draw, handles: new Uint32Array(0) }]) {
+      expect(frameViolation({ ...lit(), shadow: { ...s, draw } }, LIMITS)).toBe('shadow caster list handles, lods and parts disagree');
+    }
+  });
+
+  it('holds each shadow field to its bounds', () => {
+    const cases: [Partial<FrameShadow>, string | undefined][] = [
+      [{ mapSize: 0 }, 'shadow.mapSize must be an integer in 1..4096'],
+      [{ mapSize: 4097 }, 'shadow.mapSize must be an integer in 1..4096'],
+      [{ mapSize: 512.5 }, 'shadow.mapSize must be an integer in 1..4096'],
+      [{ mapSize: 4096 }, undefined],
+      [{ mapSize: 1 }, undefined],
+      [{ texelWorld: 0 }, 'shadow.texelWorld must be above 0'],
+      [{ texelWorld: -0.1 }, 'shadow.texelWorld must be above 0'],
+      [{ depthBias: -0.01 }, 'shadow.depthBias must be at least 0'],
+      [{ depthBias: 0 }, undefined],
+      [{ normalBias: -1 }, 'shadow.normalBias must be at least 0'],
+      [{ normalBias: 0 }, undefined],
+      [{ fadeStart: -0.1 }, 'shadow.fadeStart must be at least 0 and below 1'],
+      [{ fadeStart: 1 }, 'shadow.fadeStart must be at least 0 and below 1'],
+      [{ fadeStart: 0 }, undefined],
+      [{ fadeStart: 0.999 }, undefined],
+    ];
+    for (const [over, want] of cases) expect(frameViolation({ ...lit(), shadow: { ...shadow(), ...over } }, LIMITS), JSON.stringify(over)).toBe(want);
+  });
+
+  it('holds the debug output to its rules: a known kind and role, a radiance range above 0, and lighting for every output but a role', () => {
+    expect(frameViolation({ ...lit(), debugOutput: { kind: 'depth' } as unknown as DebugOutput }, LIMITS)).toBe('debugOutput.kind must be one of role, normal, visibility, ambient, roughness, radiance');
+    expect(frameViolation({ ...lit(), debugOutput: { kind: 'role', role: 'albedo' } as unknown as DebugOutput }, LIMITS)).toBe('debugOutput.role must be one of baseColor, normal, orm, emissive, light');
+    for (const max of [0, -1, Number.NaN, Infinity]) {
+      expect(frameViolation({ ...lit(), debugOutput: { kind: 'radiance', max } }, LIMITS)).toBe('debugOutput.max must be a finite number above 0');
+    }
+    for (const kind of ['normal', 'visibility', 'ambient', 'roughness'] as const) {
+      expect(frameViolation({ ...base(), debugOutput: { kind } }, LIMITS)).toBe(`debugOutput '${kind}' needs lighting: it is an output of the lit path`);
+    }
+    expect(frameViolation({ ...base(), debugOutput: { kind: 'radiance', max: 1 } }, LIMITS)).toBe('debugOutput \'radiance\' needs lighting: it is an output of the lit path');
+  });
+
+  it('answers the first broken rule in its stated order: viewport, then numbers, then lists, then the debug output, then the look, then the shadow', () => {
+    const all = lit();
+    all.viewport = { width: 0, height: 64 };
+    all.alpha = Number.NaN;
+    all.draw = { handles: new Uint32Array(1), lods: new Uint8Array(2) };
+    all.debugOutput = { kind: 'radiance', max: 0 };
+    all.lighting = { ...all.lighting!, lookHash: 1 };
+    all.shadow = { ...all.shadow!, fadeStart: 2 };
+    const steps = [/^viewport /, /^alpha /, /^draw list /, /^debugOutput\.max /, /^look '/, /^shadow\.fadeStart /];
+    const fixes: ((f: FrameRequest) => void)[] = [
+      (f) => { f.viewport = { width: 64, height: 64 }; },
+      (f) => { f.alpha = 0; },
+      (f) => { delete f.draw; },
+      (f) => { delete f.debugOutput; },
+      (f) => { f.lighting = lighting(); },
+      (f) => { f.shadow = shadow(); },
+    ];
+    steps.forEach((want, i) => {
+      expect(frameViolation(all, LIMITS)).toMatch(want);
+      fixes[i](all);
+    });
+    expect(frameViolation(all, LIMITS)).toBeUndefined();
+  });
+
+  it('answers malformed for a frame that is not shaped as its type says, and never throws', () => {
+    const cases: unknown[] = [
+      null, 7, {}, { ...base(), viewport: undefined }, { ...base(), view: [1, 2, 3] }, { ...lit(), lighting: 5 }, { ...lit(), shadow: { mapSize: 4 } },
+      { ...lit(), lighting: { ...lighting(), sunRadiance: 'bright' } }, { ...base(), draw: {} },
+    ];
+    for (const c of cases) {
+      let why: string | undefined;
+      expect(() => { why = frameViolation(c as FrameRequest, LIMITS); }).not.toThrow();
+      expect(why, JSON.stringify(c)).toMatch(/^malformed: /);
+    }
+  });
+});

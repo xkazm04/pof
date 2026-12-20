@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRenderWorld, emptyBatch, type WorldChangeBatch } from '../src/index.ts';
+import { createRenderWorld, defaultLights, defaultTints, emptyBatch, type WorldChangeBatch } from '../src/index.ts';
 
 const create = (rev: number, hs: number[]): WorldChangeBatch => {
   const b = emptyBatch(rev);
@@ -11,6 +11,8 @@ const create = (rev: number, hs: number[]): WorldChangeBatch => {
     parts: Uint32Array.from(hs, (h) => h + 10),
     boundsRadii: Float32Array.from(hs, () => 1),
     transforms: Float32Array.from(hs.flatMap((h) => Array.from({ length: 16 }, (_, i) => h + i / 100))),
+    tints: Uint8Array.from(hs.flatMap((h) => [h, h + 1, h + 2, h + 3])),
+    lights: Uint8Array.from(hs.flatMap((h) => [100 + h, 200 + h])),
   };
   return b;
 };
@@ -153,7 +155,62 @@ describe('render world', () => {
     expect(Array.from(v.handles.subarray(0, 2))).toEqual([5, 2]);
     expect(Array.from(v.parts.subarray(0, 2))).toEqual([15, 12]);
   });
+  it('stores each row\'s tint and light sample, and keeps them with the row when a destroy moves the last row into its place', () => {
+    const w = createRenderWorld(4);
+    w.apply(create(1, [1, 2, 5]));
+    const v = w.view();
+    expect(Array.from(v.tints.subarray(0, 12))).toEqual([1, 2, 3, 4, 2, 3, 4, 5, 5, 6, 7, 8]);
+    expect(Array.from(v.lights.subarray(0, 6))).toEqual([101, 201, 102, 202, 105, 205]);
+    const d = emptyBatch(2);
+    d.destroy = { handles: Uint32Array.of(1) };
+    w.apply(d);
+    expect(Array.from(v.handles.subarray(0, 2))).toEqual([5, 2]);
+    expect(Array.from(v.tints.subarray(0, 8))).toEqual([5, 6, 7, 8, 2, 3, 4, 5]);
+    expect(Array.from(v.lights.subarray(0, 4))).toEqual([105, 205, 102, 202]);
+  });
+  it('setAttributes changes the tint and light sample of live rows and nothing else, after the batch\'s creates', () => {
+    const w = createRenderWorld(4);
+    w.apply(create(1, [1, 2]));
+    const b = create(2, [3]);
+    b.setAttributes = { handles: Uint32Array.of(2, 3), tints: Uint8Array.of(9, 8, 7, 6, 90, 80, 70, 60), lights: Uint8Array.of(11, 12, 13, 14) };
+    expect(w.apply(b)).toEqual({ ok: true, revision: 2 });
+    const v = w.view();
+    expect(Array.from(v.tints.subarray(0, 12))).toEqual([1, 2, 3, 4, 9, 8, 7, 6, 90, 80, 70, 60]);
+    expect(Array.from(v.lights.subarray(0, 6))).toEqual([101, 201, 11, 12, 13, 14]);
+    expect(Array.from(v.entityIds.subarray(0, 3))).toEqual([10, 20, 30]);
+    expect(Array.from(v.parts.subarray(0, 3))).toEqual([11, 12, 13]);
+  });
+  it('refuses setAttributes on a handle that is not live, or that the same batch destroys, as stale-handle with its index, and changes nothing', () => {
+    const w = createRenderWorld(4);
+    w.apply(create(1, [1, 2]));
+    const unknown = emptyBatch(2);
+    unknown.setAttributes = { handles: Uint32Array.of(1, 77), tints: defaultTints(2), lights: defaultLights(2) };
+    expect(w.apply(unknown)).toEqual({ ok: false, refusal: { reason: 'stale-handle', index: 1 } });
+    const destroyed = emptyBatch(2);
+    destroyed.destroy = { handles: Uint32Array.of(2) };
+    destroyed.setAttributes = { handles: Uint32Array.of(2), tints: defaultTints(1), lights: defaultLights(1) };
+    expect(w.apply(destroyed)).toEqual({ ok: false, refusal: { reason: 'stale-handle', index: 0 } });
+    expect(w.revision()).toBe(1);
+    expect(live(w)).toEqual([1, 2]);
+    expect(Array.from(w.view().tints.subarray(0, 8))).toEqual([1, 2, 3, 4, 2, 3, 4, 5]);
+  });
+  it('refuses tints, lights and attribute arrays that disagree with their handle counts as malformed', () => {
+    const w = createRenderWorld(4);
+    w.apply(create(1, [1]));
+    const edits: ((b: WorldChangeBatch) => void)[] = [
+      (b) => { b.create.tints = new Uint8Array(7); },
+      (b) => { b.create.lights = new Uint8Array(4); },
+      (b) => { b.setAttributes = { handles: Uint32Array.of(1), tints: new Uint8Array(8), lights: defaultLights(1) }; },
+      (b) => { b.setAttributes = { handles: Uint32Array.of(1), tints: defaultTints(1), lights: new Uint8Array(1) }; },
+    ];
+    for (const edit of edits) {
+      const b = create(2, [2]);
+      edit(b);
+      expect(w.apply(b)).toEqual({ ok: false, refusal: { reason: 'malformed', index: 0 } });
+    }
+    expect(live(w)).toEqual([1]);
+  });
   it('reports the bytes of its row arrays, sized by capacity', () => {
-    expect(createRenderWorld(10).byteLength()).toBe(10 * (6 * 4 + 64));
+    expect(createRenderWorld(10).byteLength()).toBe(10 * (6 * 4 + 64 + 4 + 2));
   });
 });

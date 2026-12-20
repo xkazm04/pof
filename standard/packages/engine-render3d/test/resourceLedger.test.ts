@@ -1,7 +1,7 @@
 /** The resource-batch rules every executor shares: seq-gap, unknown-id, failed, three resource kinds, a refused batch changing nothing. */
 import { describe, expect, it } from 'vitest';
 import { createResourceLedger, stageResources } from '../src/resourceLedger.ts';
-import { flatMaterial, levelBytes, pms1Mesh, type ResourceCommand } from '../src/resources.ts';
+import { flatMaterial, levelBytes, pms1Mesh, type ResourceCommand } from '../src/index.ts';
 
 const held = (mesh: number[], material: number[], texture: number[] = []) => ({ mesh, material, texture });
 const tri = (id = 1, indices = [0, 1, 2]) => pms1Mesh(id, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices }]);

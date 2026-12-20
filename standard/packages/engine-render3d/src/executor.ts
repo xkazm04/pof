@@ -6,8 +6,28 @@ import type { FrameRequest } from './frame.ts';
 export type GraphicsApi = 'webgl2' | 'webgpu' | 'cpu';
 export type ExecutorId = 'playcanvas' | 'poof' | 'wgpu' | 'cpu';
 
-/** The version of the three binary layouts (PRS2, PWC2, PFR2) and the executor rules below. A kernel built for another one is refused. */
-export const BOUNDARY_VERSION = 2;
+/**
+ * The version of the three binary layouts (PRS3, PWC3, PFR3) and the executor rules below. There is one version at a
+ * time: a decoder refuses a buffer of another version by its magic, and a kernel built for another one is refused at
+ * init with a message naming both versions.
+ */
+export const BOUNDARY_VERSION = 3;
+
+/**
+ * The feature string of an executor that compiles against this version and still draws as version 2 did: unlit base
+ * colour, every material opaque, no tint, no light sample, no shadow pass, and of the debug outputs the stored roles
+ * only. It accepts the new fields and ignores them, and it applies every refusal of `frameViolation`, the look check
+ * among them. The conformance sequence records the steps that need version 3 drawing as not run for it. An executor
+ * drops the string when its lit drawing lands; from then on no rule below is optional for it.
+ */
+export const BOUNDARY_2_DRAWING = 'boundary-v2-drawing';
+
+/**
+ * Feature strings of an executor that draws lit but has no shadow map, or samples no texture levels (the CPU reference
+ * has neither): the conformance steps that need one are recorded as not run for it, with the string as the reason.
+ */
+export const NO_SHADOW_MAP = 'no-shadow-map';
+export const NO_TEXTURE_LEVELS = 'no-texture-levels';
 
 /** The maximum number of live instances when `ExecutorInit.capacity` is not given. Every executor uses it. */
 export const DEFAULT_EXECUTOR_CAPACITY = 16384;
@@ -23,10 +43,14 @@ export const BUSY_DETAIL = 'another applyResources on this executor has not sett
 
 export interface ExecutorInit {
   /**
-   * The presentation surface `render` draws to. An executor that needs it to create its context (every executor on
-   * WebGL2, and PlayCanvas on WebGPU too) answers `api-unavailable` at `init` without one. An executor that creates its
-   * device without it (Poof and the kernel on WebGPU) initialises: `capture` works and `render` answers
-   * `{ drawn: false }`. The CPU reference presents nothing, with or without one.
+   * The presentation surface `render` draws to. Whether `init` needs one depends on the executor and the API, and
+   * there are exactly three cases:
+   *  - It is needed to create the context (every executor on WebGL2, and PlayCanvas on WebGPU too): without one `init`
+   *    answers `api-unavailable`.
+   *  - The device is created without it (Poof and the kernel on WebGPU): without one `init` succeeds, `capture` works
+   *    and `render` answers `{ drawn: false }` with a `lastRenderError` saying there is no surface.
+   *  - There is nothing to present to (the CPU reference): `init` succeeds with or without one, and `render` draws into
+   *    the executor's own buffer and answers `{ drawn: true }`.
    */
   canvas?: HTMLCanvasElement | OffscreenCanvas;
   api: GraphicsApi;
@@ -40,10 +64,11 @@ export interface ExecutorInfo {
   executor: ExecutorId;
   api: GraphicsApi;
   adapter: string;
+  /** What the executor does and does not do, as strings a harness reads; `BOUNDARY_2_DRAWING` is one of them. */
   features: string[];
   /** The texture targets `createTexture` accepts on this device. */
   textureTargets: TextureTarget[];
-  /** The largest texture side, and the largest viewport side, this device takes. */
+  /** The largest texture side, viewport side and shadow map side this device takes. */
   maxTextureSize: number;
 }
 
@@ -81,31 +106,54 @@ export interface ResourceBytes {
   instanceGpu?: number;
   /** Per-instance staging held on the CPU side. */
   instanceCpu?: number;
-  /** The render world's own row arrays (handles, entity ids, meshes, materials, parts, bounds, transforms). */
+  /** The render world's own row arrays (handles, entity ids, meshes, materials, parts, bounds, transforms, tints, light samples). */
   worldCpu?: number;
   /** Targets render() needs beyond the canvas itself (depth buffer, MSAA). */
   presentTargetsGpu?: number;
   /** Targets only capture() uses. */
   captureTargetsGpu?: number;
+  /** The shadow map: its depth texture at the size of the last frame that carried a shadow block. 0 before the first such frame. */
+  shadowMapGpu?: number;
   /** A device-wide total tracked by an adopted library; overlaps the entries above. */
   libraryGpu?: number;
   /** Current size of the WebAssembly memory. */
   wasmMemory?: number;
 }
 
+/** What one pass of the last frame submitted. */
+export interface PassStats {
+  drawCalls: number;
+  triangles: number;
+  instances: number;
+}
+
 export interface ExecutorStats {
   /**
-   * Draw calls, triangles and instances are of the last colour pass (render or capture). `drawCalls` is the executor's
-   * own count and is not comparable across executors: the CPU reference, Poof and the kernel count their plan's draw
-   * groups (a group whose part has no indices included), PlayCanvas reports what its library submitted.
+   * Draw calls, triangles and instances are of the last colour pass (render or capture): the same figures as
+   * `passes.colour`. `drawCalls` is the executor's own count and is not comparable across executors: the CPU reference,
+   * Poof and the kernel count their plan's draw groups (a group whose part has no indices included), PlayCanvas reports
+   * what its library submitted.
    */
   drawCalls: number;
   triangles: number;
   instances: number;
-  /** Rows of the last pass not drawn because their mesh, material or a texture the material names is not held, or their part does not exist. */
+  /** Rows of the last colour pass not drawn because their mesh, material or a texture the material names is not held, or their part does not exist. */
   skippedInstances: number;
-  /** Handles of the last pass's locked list that were not live. */
+  /** Handles of the last colour pass's locked list that were not live. */
   ignoredHandles: number;
+  /**
+   * The last frame, pass by pass: `colour`, `shadow` (the shadow map, drawn only for a frame with a shadow block) and
+   * `id` (the entity id pass of a capture). A pass that did not run is omitted, never zeroed: `render` runs no id pass,
+   * a frame without a shadow block no shadow pass, and an executor that writes ids in the pass that writes colour has no
+   * id pass to report. Empty before the first frame.
+   */
+  passes: { colour?: PassStats; shadow?: PassStats; id?: PassStats };
+  /**
+   * Pipelines compiled (WebGPU) or programs linked (WebGL2) so far in this life, each counted once when it is created,
+   * so the budget of 24 to 30 compiled combinations per look is counted and not estimated. Omitted by an executor that
+   * cannot count them; 0 for one that compiles none.
+   */
+  pipelines?: number;
   resourceBytes: ResourceBytes;
   appliedRevision: number;
   appliedResourceSeq: number;
@@ -126,8 +174,10 @@ export type ResourceResult =
   | { ok: false; reason: 'seq-gap' | 'unknown-id' | 'failed' | 'busy'; detail: string };
 
 /**
- * The executor contract (boundary version 2). Every executor obeys every rule below the same way; the trial's
- * conformance sequence checks them in a real browser.
+ * The executor contract (boundary version 3). Every executor obeys every rule below the same way; the trial's
+ * conformance sequence checks them in a real browser. The principle: the spine decides and the executor obeys. What is
+ * drawn, in which look, under which light, with which shadow projection and which casters all arrive in the locked
+ * frame, and an executor has no default for any of it.
  *
  * Lifecycle.
  * - Init first. Before a successful `init` and after `destroy`, every method except `init` and `destroy` fails
@@ -136,10 +186,11 @@ export type ResourceResult =
  *   `stats`, `isLost` and `forceLoss`.
  * - One init per life. `init` on an initialised executor answers
  *   `{ ok: false, reason: 'init-failed', detail: 'already initialised' }` and changes nothing.
- * - `api-unavailable` only for a truly absent API, a canvas the executor needs and was not given (see
- *   `ExecutorInit.canvas`: needed on WebGL2 and by PlayCanvas; without one a WebGPU device of Poof or the kernel still
- *   initialises and only `render` answers `{ drawn: false }`), or a null adapter or context; any other exception
- *   during device creation answers `init-failed`.
+ * - `api-unavailable` only for a truly absent API, a canvas the executor needs to create its context and was not given
+ *   (the first case of `ExecutorInit.canvas`), or a null adapter or context; any other exception during device creation
+ *   answers `init-failed`. A missing canvas is never both: where the context needs it `init` refuses, and where it does
+ *   not `init` succeeds and only `render` answers `{ drawn: false }` (the second case), or draws into the executor's own
+ *   buffer (the CPU reference, the third).
  * - `destroy()` releases every GPU and library object, the world, the resource ledger and any kernel object, and
  *   is safe to call twice and before init. After it `init` may be called again and starts from revision 0, seq 0.
  *   On WebGL2 `destroy` loses the canvas's context (that is how its objects are released), and a lost context does
@@ -170,23 +221,54 @@ export type ResourceResult =
  *   `failed` in command order like any other broken rule); sides integers of at least 1; at least one level and no more
  *   than a full chain; on a block target both sides multiples of 4; sides at most `maxTextureSize`; then every level
  *   exactly `levelBytes` long. Material: factor bytes 0..255; five texture ids, integers 0..4294967295 (0 for none);
- *   finite uv numbers; known `wrap`, `vertexColor` and `normalSpace`.
+ *   finite uv numbers; known `wrap`, `vertexColor` and `normalSpace`; a known `kind`; `family` omitted or known; a known
+ *   `coverage`; on a `masked` material an `alphaCutoff` above 0 and below 1, then a base-colour texture named; on an
+ *   `opaque` material no `alphaCutoff`.
  * - One batch at a time. `applyResources` while another call on the same executor has not settled answers `busy`
  *   (`BUSY_DETAIL`) and changes nothing; the earlier call goes on as if the second had not been made.
  * - Replacement. Creating a mesh, texture or material under a held id replaces it when the batch commits; until
  *   then, and after a refused batch, the old one is drawn. Releasing a texture a material still names is allowed
  *   and makes that material's rows skip.
  *
+ * World. `applyWorld` applies one batch atomically (`createRenderWorld`): destroys, then creates, then transforms, then
+ * `setAttributes`. A row carries, beside its mesh, material, part and transform, a tint (four bytes, r g b a) and a
+ * light sample (two bytes, sun and sky); `setAttributes` replaces both for a live row and recreates nothing. A handle it
+ * names that is not live is refused as `stale-handle`, like any other unknown handle, and the refused batch changes
+ * nothing.
+ *
  * Meshes. `pms1` (24 bytes a vertex, `PMS1_LAYOUT_OFFSETS`): position = `positionOffset + (q / 65535) *
  * positionScale`, uv = `uvOffset + (q / 65535) * uvScale`, with q the stored u16; normal and tangent are signed
  * normalised bytes, tangent w is the bitangent's sign (`bitangent = cross(normal, tangent.xyz) * w`), color0 is a
  * linear multiplier. `terrain` (20 bytes, `TERRAIN_LAYOUT_OFFSETS`): position and uv as stored f32; `decode` is
- * ignored. A world row draws `parts[row]` of its mesh at the frame's LOD for its handle (LOD 0 without a locked
- * list); a LOD past the mesh's last draws the last; a part the mesh does not have skips the row and counts it.
+ * ignored; it has no vertex normal. A world row draws `parts[row]` of its mesh at the frame's LOD for its handle (LOD 0
+ * without a locked list); a LOD past the mesh's last draws the last; a part the mesh does not have skips the row and
+ * counts it.
  *
  * Presence. A row is drawn only when its mesh, its material and every texture the material names are held
  * (`materialReady`); otherwise it is skipped and counted in `skippedInstances`. `applyWorld` never refuses for a
  * missing resource. A locked handle that is not live is ignored and counted in `ignoredHandles`.
+ *
+ * Lists. A locked list may name a handle more than once: the row is drawn once per occurrence, so the instances of a
+ * frame are bounded by the list's length and not by `capacity`. A frame that asks for more instances than the executor's
+ * instance buffer can hold is refused whole: `render` answers `{ drawn: false }` with a `lastRenderError` naming the
+ * instance count, the bytes needed and the limit, `capture` rejects with the same message, nothing of the frame is
+ * drawn, and the next frame that fits draws. The same holds for the caster list. (As built at the end of phase 2 only the
+ * kernel refuses; the two TypeScript executors grow their buffers and have no limit check: finding S1-M5, theirs to
+ * close with their lit drawing.)
+ *
+ * Frames. Before it draws, an executor asks `frameViolation(f, { maxTextureSize })` and obeys the answer: for a frame
+ * that breaks a rule `render` answers `{ drawn: false }` with the answer as `lastRenderError` (and its frame number),
+ * and `capture` rejects with a message that contains the answer. The rules, in order: the viewport rule below; `alpha`,
+ * `view` and `projection` finite; the locked list's arrays of one length; a known debug output, with lighting for every
+ * output but a stored role; no shadow block without a lighting block; the look check; the shadow block's bounds. Nothing
+ * is clamped, truncated, wrapped or replaced by a default.
+ * - The look check. `lighting.look` must be a look this build of the executor has, and `lighting.lookHash` exactly the
+ *   hash this build computes for it (`lookHash(LOOKS[look])`). Otherwise the frame is not drawn, and the message names
+ *   the id and both hashes: the frame's and this build's (or says this build has none for the id). An executor never
+ *   draws a look it was not built with, and never a default look in its place.
+ * - Viewport. A viewport side must be an integer in 1..`maxTextureSize`. For any other (0, a fraction, above the
+ *   limit) the message contains `viewport`. `encodeFrame` refuses a side that is not an integer in 0..4294967295, so a
+ *   kernel never receives a size nobody asked for.
  *
  * Vertex stage. `world = model * local`, then `clip = projection * view * world`, with the position invariant
  * (D6), so two meshes that share an edge in world space produce the same clip positions.
@@ -195,10 +277,62 @@ export type ResourceResult =
  * clockwise one is back-facing and culled. uv (0, 0) is the first texel of level 0 as stored, and v grows along
  * the stored rows.
  *
- * Shading. The colour is `shade()` of `shading.ts`: the base-colour texel, sampled with trilinear filtering, no
- * anisotropy and the material's wrap at uv = `mesh uv * scale + offset`, times the material's `baseColor`, times
- * color0 when `vertexColor` is `tint`. With `FrameRequest.debugRole`, the output is that role's stored texel bytes
- * as sampled, or 255, 0, 255 where the material has no texture in that role.
+ * Shading inputs (`litRules.ts` states each as a function; the conformance scene's expected colours are computed by
+ * them). Every texture is sampled with trilinear filtering, no anisotropy and the material's wrap at
+ * uv = `mesh uv * scale + offset`.
+ * - Base colour, linear: the base-colour texel, the material's `baseColor` factor and the row's tint, each decoded from
+ *   sRGB bytes, multiplied, times color0 (a linear multiplier) when `vertexColor` is `tint`. No texture counts as white.
+ *   Alpha is `texel.a x factor.a x tint.a`; the vertex colour's alpha is not an alpha (water carries its depth there).
+ * - Coverage. An `opaque` material covers every fragment and ignores alpha, whatever its texture stores. A `masked`
+ *   material cuts a fragment whose alpha is below `alphaCutoff`, in the colour pass, the id and depth targets and the
+ *   shadow pass alike, lit or unlit. Every texture target stores four channels, so there is always an alpha to read: a
+ *   texture cooked from a picture without alpha holds 255 there and nothing of it is cut.
+ * - Occlusion, roughness, metallic: the ORM texel's r, g and b (linear); without an ORM texture 1, 1 and 0. Occlusion
+ *   is then multiplied by the row's sky sample over 255.
+ * - Emissive: the emissive texel decoded from sRGB bytes, as radiance, with no intensity; black without the texture.
+ * - Normal, world space. A normal texel is `bytes / 255 * 2 - 1`. `normalSpace: 'world'`: the texel, normalised, as it
+ *   is. `tangent`: `normalize(T x + B y + N z)` with the vertex normal N, the vertex tangent T and `B = cross(N, T) * w`.
+ *   `none`, or no normal texture: the vertex normal, or world up on `terrain`, which has none. The geometric normal the
+ *   stylised look blends with is the vertex normal, or the shading normal itself on `terrain`.
+ * - The look's sampling controls. A look with `normalMipBias` (the stylised one) samples the normal texture with that
+ *   much added to the level of detail, and takes its coarse base colour (`baseColorCoarse`) from the base-colour texture
+ *   sampled with the same bias; `colourSuppression` and `normalDetail` are then arithmetic of `engine-materials`. A look
+ *   without the parameter adds 0, and its coarse colour is the fine one.
+ * - Sun visibility, 0 to 1 (`sunVisibilityOf`). A material with a light texture (terrain) has two baked values: r,
+ *   from the terrain alone, and g, from the terrain and the occluders that stay drawn at distance; a material without
+ *   one has the row's sun sample over 255 for both. Without a shadow block visibility is the far baked value (g, or the
+ *   row's sample). With one, the map decides near the camera: `min(r, map)` under a light texture, the map alone without
+ *   one; that value blends linearly to the far baked value from `fadeStart` to 1 of `max(|x|, |y|)` of the fragment's
+ *   shadow clip position, and beyond the map's edge it is the far baked value.
+ * - The shadow map. One square depth map of `mapSize` texels a side, drawn from `shadow.draw` under
+ *   `shadow.viewProjection` (the shadow plan of `planDraw`), with masked casters cut as in the colour pass. A receiver is
+ *   first moved `normalBias` metres along its geometric normal and compared `depthBias` metres nearer the light (metres
+ *   become depth through the length of the projection's depth row). The map's answer is a fixed 3 by 3 percentage-closer
+ *   filter: nine depth comparisons at whole-texel offsets, averaged. The shadow pass culls no face: a triangle casts
+ *   whichever way it faces the light.
+ * - The camera. Its position is the view matrix's (`eyeOf`: the matrix is a rotation and a translation), whatever the
+ *   projection is: `view` is the unit vector from the fragment to it, `distance` the length of that segment, `height`
+ *   the fragment's world y and `cameraHeight` the camera's.
+ * - Scene-wide inputs are the frame's lighting block as it is.
+ *
+ * Shading. With `lighting` the colour is `shadeLit(LOOKS[look], surface, light)` of `@pof-std/engine-materials` over
+ * those inputs, written as `toByte(display)` per channel (`litFragment`). That package is the normative arithmetic and
+ * each term is checked on its own by a conformance step, within 6 of 255. Two things a shader port must do to agree
+ * with it: declare `precision highp float;` in fragment shaders (WebGL2's default there is `mediump`, which the
+ * specular lobe, the fog exponentials and the water accent do not survive); and write the GGX denominator without
+ * cancellation, `d = dot(cross(N, H), cross(N, H)) + N.H^2 alpha^2`, because `1 - N.H^2` loses its digits near the
+ * lobe's peak. Without `lighting` the colour is the base colour alone, encoded back to sRGB bytes (`unlitFragment`): it
+ * is version 2's `shade()` times the row's tint, so a white tint draws what version 2 drew. A material of kind `water`
+ * takes the water path (`waterColor`; its depth is the vertex colour's alpha times `WATER_DEPTH_RANGE_METRES` of
+ * `@pof-std/contracts`), whose other inputs are stated with the water fixtures, the third stage of an executor's lit work; material time, the one clock of
+ * anything animated in a material, is `materialTime(tick, alpha)` of the frame and nothing else.
+ *
+ * Debug outputs. With `FrameRequest.debugOutput` the output is that instead of the colour, each an 8-bit encoding:
+ * `role`, that role's stored texel bytes as sampled, or 255, 0, 255 where the material has no texture in the role;
+ * `normal`, the shading normal as `n * 0.5 + 0.5`; `visibility`, the sun visibility, grey; `ambient`, the ambient term's
+ * linear radiance; `roughness`, the roughness, grey; `radiance`, the linear radiance after fog divided by `max`. Every
+ * value but a stored role is clamped to 0..1, multiplied by 255 and rounded to nearest (`toByte`), with no exposure, no
+ * display curve and no sRGB transfer.
  *
  * Drawing. `render(f)` draws colour only, with a depth buffer for the depth test, to the presentation surface
  * (the canvas given at init) at `f.viewport` size, resizing the canvas backing store first when it differs. It
@@ -206,12 +340,12 @@ export type ResourceResult =
  * to the presentation surface; without a canvas (where `init` succeeded without one), on a loss or a presentation
  * failure it answers `{ drawn: false }` and `stats().lastRenderError` says why. The CPU reference has no
  * presentation surface: it draws into its own buffer and answers `{ drawn: true }`. `capture(f)` draws colour, entity ids and depth to
- * offscreen targets (created on the first capture) and reads them back.
+ * offscreen targets (created on the first capture) and reads them back. A frame with a shadow block draws the shadow
+ * map first, in `render` and in `capture` alike.
  *
- * Viewport. A viewport side must be an integer in 1..`maxTextureSize`. For any other (0, a fraction, above the
- * limit): `render` answers `drawn: false` with a `lastRenderError` whose message contains `viewport`, and `capture`
- * rejects with a message containing `viewport`. Nothing is clamped, truncated or wrapped: `encodeFrame` refuses a
- * side that is not an integer in 0..4294967295, so a kernel never receives a size nobody asked for.
+ * Stats. `stats().passes` reports the last frame pass by pass (colour, shadow, id), a pass that did not run omitted;
+ * the top-level `drawCalls`, `triangles` and `instances` stay the colour pass's. `pipelines` counts the pipelines or
+ * programs compiled so far in this life. `resourceBytes.shadowMapGpu` is the shadow map.
  *
  * Errors. `lastRenderError` names the frame number it belongs to; an executor ties an asynchronous GPU error to
  * the frame it submitted, not to whichever frame is current when the error arrives. A late error is kept only

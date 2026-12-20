@@ -1,7 +1,7 @@
 /** What a frame draws, as every executor decides it: rows, grouping by (mesh, LOD, part, material), skip and ignore counting. */
 import { describe, expect, it } from 'vitest';
 import {
-  buildProbeScene, createRenderWorld, emptyBatch, encodeFrame, identity, planDraw, probeDestroyStep, rowsToDraw, type FrameRequest, type Rgba,
+  buildProbeScene, createRenderWorld, defaultLights, defaultTints, emptyBatch, encodeFrame, identity, planDraw, probeDestroyStep, rowsToDraw, type FrameRequest, type Rgba,
 } from '../src/index.ts';
 
 const COLORS = new Map<number, Rgba>([[1, [255, 0, 0, 255]], [2, [0, 255, 0, 255]], [3, [0, 0, 255, 255]], [4, [255, 255, 255, 255]]]);
@@ -76,7 +76,7 @@ describe('planDraw with LODs and parts', () => {
     b.create = {
       handles: Uint32Array.of(1, 2, 3, 4, 5), entityIds: Uint32Array.of(10, 20, 30, 40, 50), meshes: Uint32Array.of(1, 1, 1, 1, 1),
       materials: Uint32Array.of(1, 1, 2, 1, 1), parts: Uint32Array.of(0, 1, 0, 2, 1), boundsRadii: new Float32Array(5),
-      transforms: new Float32Array(80),
+      transforms: new Float32Array(80), tints: defaultTints(5), lights: defaultLights(5),
     };
     expect(w.apply(b).ok).toBe(true);
     return w;

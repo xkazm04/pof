@@ -9,7 +9,7 @@ import {
   CONFORMANCE_SIZE, FIXTURE_TEXELS, FIXTURE_TEXTURES, MID_TONE, NO_ROLE_COLOR, QUAD16_TEXELS, ROLE_FIXTURES, TEXTURE_ROLES, TEXTURE_TARGETS,
   WIDE_ID, buildConformanceScene, createRenderWorld, createResourceLedger, decodeFrame, encodeBatch, encodeFrame, encodeResources, levelBytes,
   planDraw, shade, zeroTextures, type ConformanceScene, type ConformanceView, type DrawnStep, type FixtureTexture, type ResourceBatch,
-  type TextureCommand,
+  type FrameRequest, type TextureCommand, type TextureRole,
 } from '../src/index.ts';
 import { entityAt } from './coverage.ts';
 import { screenAreas } from './winding.ts';
@@ -200,7 +200,7 @@ describe('conformance scenes: the boundary-2 steps', () => {
     expect(new Set(frames.map((f) => f.frame)).size).toBe(frames.length);
     for (const f of frames) {
       const d = decodeFrame(encodeFrame(f));
-      expect(d.ok && d.value.debugRole).toBe(f.debugRole ?? undefined);
+      expect(d.ok && d.value.debugOutput).toEqual(f.debugOutput);
     }
   });
 
@@ -246,9 +246,10 @@ describe('conformance scenes: the boundary-2 steps', () => {
 
   it('roles: one view per role, its stored bytes where the material has it and 255, 0, 255 where it has none', () => {
     const s = zero().roles;
-    expect(s.views.map((v) => v.frame.debugRole)).toEqual([...TEXTURE_ROLES]);
+    const roleOf = (f: FrameRequest): TextureRole => (f.debugOutput?.kind === 'role' ? f.debugOutput.role : (undefined as never));
+    expect(s.views.map((v) => roleOf(v.frame))).toEqual([...TEXTURE_ROLES]);
     for (const v of s.views) {
-      expect(v.samples.map((p) => p.color)).toEqual([FIXTURE_TEXELS[ROLE_FIXTURES[v.frame.debugRole!]], NO_ROLE_COLOR]);
+      expect(v.samples.map((p) => p.color)).toEqual([FIXTURE_TEXELS[ROLE_FIXTURES[roleOf(v.frame)]], NO_ROLE_COLOR]);
     }
     expect(s.resources.commands.filter((c) => c.op === 'createMaterial').map((c) => c.op === 'createMaterial' && c.textures)).toEqual([
       [1, 2, 3, 4, 5], [0, 0, 0, 0, 0],

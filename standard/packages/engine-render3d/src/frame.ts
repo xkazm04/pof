@@ -1,6 +1,11 @@
-import { LITTLE_ENDIAN_HOST, assertLittleEndianHost } from './changes.ts';
-import type { DecodeResult } from './changes.ts';
-import { TEXTURE_ROLES } from './resources.ts';
+/**
+ * A frame of boundary version 3: everything that decides one picture. The spine decides and the executor obeys, so the
+ * frame carries what is drawn (the locked list), how it is lit (the look by id and hash, the sun, the sky, fog and
+ * exposure), what casts into the shadow map and under which projection, and which debug output replaces the colour. An
+ * executor chooses none of it and has no default for any of it: `frameViolation` (`frameRules.ts`) refuses a frame it
+ * cannot honour. The PFR3 codec is in `frameCodec.ts`.
+ */
+import type { LookId, Vec3 } from '@pof-std/engine-materials';
 import type { TextureRole } from './resources.ts';
 
 export interface LockedDrawList {
@@ -8,11 +13,87 @@ export interface LockedDrawList {
   lods: Uint8Array;
 }
 
+/** In a caster list's `parts`: draw the part the caster's world row names. */
+export const ROW_PART = 0xffff;
+
+/**
+ * The shadow pass's locked list, one entry per caster: its handle, the LOD to draw and the mesh part to draw. `parts[i]`
+ * is `ROW_PART` (0xffff) for the row's own part, or a part index that replaces it: terrain casts through its
+ * surface-only part, which is not the part its colour row draws. A handle may be listed that the colour list does not
+ * draw, and a colour row that is not listed casts nothing.
+ */
+export interface ShadowCasterList {
+  handles: Uint32Array;
+  lods: Uint8Array;
+  parts: Uint16Array;
+}
+
+/**
+ * How the frame is lit: the scene-wide members of `LightInputs` (`@pof-std/engine-materials`). The per-pixel ones (sun
+ * visibility, view, distance, height, the camera's height) come from the geometry, the light data and the view matrix.
+ */
+export interface FrameLighting {
+  /** The look every lit pixel of the frame is shaded in. The codec carries any id of 1 to 16 printable ASCII characters; `frameViolation` refuses one this build does not have. */
+  look: LookId;
+  /** `lookHash` of the definition the frame was built for, a u32. An executor built with another definition refuses the frame. */
+  lookHash: number;
+  /** A unit vector pointing TOWARD the sun, world space. */
+  sunDirection: Vec3;
+  /** Linear RGB: the radiance a white diffuse surface facing the sun reflects. */
+  sunRadiance: Vec3;
+  /** Linear RGB radiances of the dome: overhead, at the horizon (fog goes toward it), and of the lit ground. */
+  skyZenith: Vec3;
+  skyHorizon: Vec3;
+  ground: Vec3;
+  /** Fog density per metre at world height 0, and how fast it falls with height, per metre. */
+  fogDensity: number;
+  fogHeightFalloff: number;
+  /** Multiplies linear radiance before the look's display curve. */
+  exposure: number;
+}
+
+/** The one shadow map of the frame: its projection and its casters. It needs `lighting`. Without it, sun visibility is the baked value alone. */
+export interface FrameShadow {
+  /** Column-major 4x4, world to shadow clip: x and y in -1..1 across the map, depth 0 at the light's near plane and 1 at its far plane. */
+  viewProjection: Float32Array;
+  /** Texels per side of the square map. */
+  mapSize: number;
+  /** Metres of world per texel. */
+  texelWorld: number;
+  /** Metres: the receiver is compared this much nearer the light, and moved this far along its geometric normal first. */
+  depthBias: number;
+  normalBias: number;
+  /**
+   * Where the map's answer starts to give way to the baked value, as a share of the way from the map's centre to its
+   * edge (`max(|x|, |y|)` of the shadow clip position): at least 0 and below 1. From `fadeStart` to 1 visibility blends
+   * linearly to the baked value; beyond the edge it is the baked value.
+   */
+  fadeStart: number;
+  draw: ShadowCasterList;
+}
+
+/** The kinds of debug output, in the order of their codes after the five texture roles. */
+export const DEBUG_KINDS = ['role', 'normal', 'visibility', 'ambient', 'roughness', 'radiance'] as const;
+export type DebugKind = (typeof DEBUG_KINDS)[number];
+
+/**
+ * What a frame shows instead of its colour; each is an 8-bit encoding every executor writes alike (`litRules.ts`
+ * computes them). `role`: that texture role's stored texel bytes as sampled, 255, 0, 255 where the material has no
+ * texture in it (version 2's `debugRole`). The others are outputs of the lit path and need `lighting`: `normal` the
+ * shading normal in world space as `n * 0.5 + 0.5`; `visibility` the direct sun visibility, grey; `ambient` the ambient
+ * term's linear radiance; `roughness` the roughness, grey; `radiance` the linear radiance after fog, divided by `max`.
+ * Each value is clamped to 0..1, times 255, rounded to nearest; alpha is 255.
+ */
+export type DebugOutput =
+  | { kind: 'role'; role: TextureRole }
+  | { kind: 'normal' | 'visibility' | 'ambient' | 'roughness' }
+  | { kind: 'radiance'; max: number };
+
 export interface FrameRequest {
   frame: number;
   tick: number;
   alpha: number;
-  /** Column-major 4x4. */
+  /** Column-major 4x4. The camera's position, and so its height, is this matrix's: the frame does not repeat them. */
   view: Float32Array;
   /** Column-major 4x4; depth 0 (near) to 1 (far). */
   projection: Float32Array;
@@ -21,98 +102,26 @@ export interface FrameRequest {
   resetHistory: boolean;
   /** Present: locked execution of exactly this list. Absent: every live instance is drawn at LOD 0 (`planDraw`); no executor chooses. */
   draw?: LockedDrawList;
-  /** Present: the output is that role's stored texel bytes (255, 0, 255 where the material has no texture in it). */
-  debugRole?: TextureRole;
+  /** Present: the frame is lit in this look. Absent: it is drawn unlit, the base colour alone, as version 2 drew. */
+  lighting?: FrameLighting;
+  /** Present: sun visibility near the camera comes from a shadow map drawn from this list. Needs `lighting`. */
+  shadow?: FrameShadow;
+  /** Present: the output is this instead of the colour. */
+  debugOutput?: DebugOutput;
 }
 
-export const FRAME_MAGIC = 0x32524650; // bytes 'P','F','R','2'
-const FIXED_BYTES = 28 + 128; // header + view + projection
-const FLAG_RESET = 1;
-const FLAG_DRAW = 2;
-const ROLE_SHIFT = 2;
-const ROLE_MASK = 7 << ROLE_SHIFT;
-const KNOWN_FLAGS = FLAG_RESET | FLAG_DRAW | ROLE_MASK;
-
-/** n rounded up to a multiple of 4; arithmetic, not bitwise, so a hostile u32 count cannot wrap negative. */
-const padded = (n: number): number => Math.ceil(n / 4) * 4;
+/** Ticks after which material time starts again: one minute at 60 ticks a second. */
+export const MATERIAL_TIME_PERIOD_TICKS = 3600;
+/** The fixed tick rate material time is counted at. */
+export const MATERIAL_TICKS_PER_SECOND = 60;
 
 /**
- * Layout PFR2, little-endian: u32 magic, frame, tick; f32 alpha; u32 flags (bit 0 resetHistory, bit 1 has draw list,
- * bits 2..4 the debug role: 0 for none, else 1 + its index in TEXTURE_ROLES), width, height; view (16 f32);
- * projection (16 f32); then, if flagged, u32 count, handles (u32 each), lods (u8 each) padded to a multiple of 4
- * bytes (the padding is zero; anything else is refused as 'bad-reserved'). Any other flag bit, or a role value above
- * 5, is refused ('bad-flags'). A debug role that is not one of
- * TEXTURE_ROLES throws. A viewport side that is not an integer in 0..4294967295 throws a RangeError whose message
- * contains `viewport`: the layout carries a u32, so a fraction would be truncated and 2^32 + 64 would arrive as 64, and
- * the executor behind the encoding would draw a size nobody asked for. A side of 0, or above the executor's
- * `maxTextureSize`, is carried: the viewport rule refuses those in the executor, which knows its limit. The arrays are
- * copied in host byte order, and every supported host is little-endian (`host` false throws).
+ * The one clock of anything animated in a material (water), in seconds from 0 up to, not including, 60:
+ * `(((tick mod 3600) + alpha) mod 3600) / 60`, which is `((tick + alpha) mod 3600) / 60` with the tick reduced as an
+ * integer first, so no tick a u32 can hold costs the interpolation factor its digits, in float32 either. There is no
+ * second clock: an executor derives this from the frame's `tick` and `alpha` and reads no time of its own. Whatever is
+ * animated must repeat with the period (a whole number of cycles in 60 seconds), so the wrap cannot be seen.
  */
-export function encodeFrame(f: FrameRequest, host: boolean = LITTLE_ENDIAN_HOST): ArrayBuffer {
-  assertLittleEndianHost(host);
-  const role = f.debugRole === undefined ? 0 : TEXTURE_ROLES.indexOf(f.debugRole) + 1;
-  if (role === 0 && f.debugRole !== undefined) throw new RangeError(`debugRole must be one of ${TEXTURE_ROLES.join(', ')}`);
-  if (f.view.length !== 16 || f.projection.length !== 16) throw new RangeError('view and projection must have 16 entries');
-  for (const side of [f.viewport.width, f.viewport.height]) {
-    if (!Number.isInteger(side) || side < 0 || side > 0xffffffff) {
-      throw new RangeError(`viewport ${f.viewport.width}x${f.viewport.height}: each side must be an integer in 0..4294967295 to be encoded`);
-    }
-  }
-  const d = f.draw;
-  if (d && d.handles.length !== d.lods.length) throw new RangeError('draw list handles and lods disagree');
-  const n = d ? d.handles.length : 0;
-  const buf = new ArrayBuffer(FIXED_BYTES + (d ? 4 + n * 4 + padded(n) : 0));
-  const dv = new DataView(buf);
-  dv.setUint32(0, FRAME_MAGIC, true);
-  dv.setUint32(4, f.frame, true);
-  dv.setUint32(8, f.tick, true);
-  dv.setFloat32(12, f.alpha, true);
-  dv.setUint32(16, (f.resetHistory ? FLAG_RESET : 0) | (d ? FLAG_DRAW : 0) | (role << ROLE_SHIFT), true);
-  dv.setUint32(20, f.viewport.width, true);
-  dv.setUint32(24, f.viewport.height, true);
-  const bytes = new Uint8Array(buf);
-  bytes.set(new Uint8Array(f.view.buffer, f.view.byteOffset, 64), 28);
-  bytes.set(new Uint8Array(f.projection.buffer, f.projection.byteOffset, 64), 92);
-  if (d) {
-    dv.setUint32(FIXED_BYTES, n, true);
-    bytes.set(new Uint8Array(d.handles.buffer, d.handles.byteOffset, n * 4), FIXED_BYTES + 4);
-    bytes.set(d.lods, FIXED_BYTES + 4 + n * 4);
-  }
-  return buf;
-}
-
-/** The arrays in the result are views into `buf`, not copies. */
-export function decodeFrame(buf: ArrayBuffer): DecodeResult<FrameRequest> {
-  if (buf.byteLength < FIXED_BYTES) return { ok: false, reason: 'truncated' };
-  const dv = new DataView(buf);
-  if (dv.getUint32(0, true) !== FRAME_MAGIC) return { ok: false, reason: 'bad-magic' };
-  const flags = dv.getUint32(16, true);
-  const role = (flags & ROLE_MASK) >>> ROLE_SHIFT;
-  if ((flags & ~KNOWN_FLAGS) !== 0 || role > TEXTURE_ROLES.length) return { ok: false, reason: 'bad-flags' };
-  const value: FrameRequest = {
-    frame: dv.getUint32(4, true),
-    tick: dv.getUint32(8, true),
-    alpha: dv.getFloat32(12, true),
-    view: new Float32Array(buf, 28, 16),
-    projection: new Float32Array(buf, 92, 16),
-    viewport: { width: dv.getUint32(20, true), height: dv.getUint32(24, true) },
-    resetHistory: (flags & FLAG_RESET) !== 0,
-  };
-  if (role > 0) value.debugRole = TEXTURE_ROLES[role - 1];
-  if (flags & FLAG_DRAW) {
-    if (buf.byteLength < FIXED_BYTES + 4) return { ok: false, reason: 'truncated' };
-    const n = dv.getUint32(FIXED_BYTES, true);
-    const total = FIXED_BYTES + 4 + n * 4 + padded(n);
-    if (n > buf.byteLength || total > buf.byteLength) return { ok: false, reason: 'truncated' };
-    if (total !== buf.byteLength) return { ok: false, reason: 'bad-length' };
-    const pad = new Uint8Array(buf, FIXED_BYTES + 4 + n * 5, padded(n) - n);
-    if (pad.some((b) => b !== 0)) return { ok: false, reason: 'bad-reserved' };
-    value.draw = {
-      handles: new Uint32Array(buf, FIXED_BYTES + 4, n),
-      lods: new Uint8Array(buf, FIXED_BYTES + 4 + n * 4, n),
-    };
-  } else if (buf.byteLength !== FIXED_BYTES) {
-    return { ok: false, reason: 'bad-length' };
-  }
-  return { ok: true, value };
+export function materialTime(tick: number, alpha: number): number {
+  return (((tick % MATERIAL_TIME_PERIOD_TICKS) + alpha) % MATERIAL_TIME_PERIOD_TICKS) / MATERIAL_TICKS_PER_SECOND;
 }

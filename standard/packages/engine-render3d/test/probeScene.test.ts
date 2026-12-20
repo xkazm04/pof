@@ -93,13 +93,15 @@ describe('mat4', () => {
 });
 
 describe('probe scene', () => {
+  // The version 2 files beside these (probe-world-pwc2.bin and its two siblings) are no longer written by any encoder: the
+  // kernel's Rust tests read them until the kernel is ported to boundary version 3 (the phase 3 plan's Task 13).
   it('is deterministic and matches the committed fixtures byte for byte', () => {
     const s = buildProbeScene();
-    expect(new Uint8Array(encodeBatch(s.world))).toEqual(fixture('probe-world-pwc2.bin', new Uint8Array(encodeBatch(s.world))));
-    expect(new Uint8Array(encodeResources(s.resources))).toEqual(fixture('probe-resources-prs2.bin', new Uint8Array(encodeResources(s.resources))));
-    expect(new Uint8Array(encodeFrame(s.frame))).toEqual(fixture('probe-frame-pfr2.bin', new Uint8Array(encodeFrame(s.frame))));
+    expect(new Uint8Array(encodeBatch(s.world))).toEqual(fixture('probe-world-pwc3.bin', new Uint8Array(encodeBatch(s.world))));
+    expect(new Uint8Array(encodeResources(s.resources))).toEqual(fixture('probe-resources-prs3.bin', new Uint8Array(encodeResources(s.resources))));
+    expect(new Uint8Array(encodeFrame(s.frame))).toEqual(fixture('probe-frame-pfr3.bin', new Uint8Array(encodeFrame(s.frame))));
     expect(s.world.create.handles.length).toBe(104);
-    expect(encodeBatch(s.world).byteLength).toBe(24 + 104 * 88);
+    expect(encodeBatch(s.world).byteLength).toBe(24 + 104 * (88 + 4 + 2)); // 104 rows: 88 bytes as in version 2, a tint and a light sample
     const again = buildProbeScene();
     expect(new Uint8Array(encodeBatch(again.world))).toEqual(new Uint8Array(encodeBatch(s.world)));
   });

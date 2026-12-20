@@ -9,8 +9,9 @@
  * A material may name a texture that is not held, and a held texture may be released while a material names it:
  * neither is a refusal. The presence rule (`planDraw`) makes that material's rows skip instead.
  */
-import type { CommandLimits, MaterialCommand, MeshCommand, ResourceBatch, ResourceCommand, TextureCommand } from './resources.ts';
-import { commandViolation } from './resources.ts';
+import type { MaterialCommand, MeshCommand, ResourceBatch, ResourceCommand, TextureCommand } from './resources.ts';
+import { commandViolation } from './resourceRules.ts';
+import type { CommandLimits } from './resourceRules.ts';
 
 export type BatchRefusal = { ok: false; reason: 'seq-gap' | 'unknown-id' | 'failed'; detail: string };
 

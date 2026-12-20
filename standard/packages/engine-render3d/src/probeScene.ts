@@ -1,7 +1,7 @@
 import { createHandlePool } from './handles.ts';
-import { emptyBatch } from './changes.ts';
+import { defaultLights, defaultTints, emptyBatch } from './changes.ts';
 import type { WorldChangeBatch } from './changes.ts';
-import { flatMaterial, pms1Mesh } from './resources.ts';
+import { flatMaterial, pms1Mesh } from './sceneBuilders.ts';
 import type { ResourceBatch } from './resources.ts';
 import type { FrameRequest } from './frame.ts';
 import type { Capture } from './executor.ts';
@@ -78,6 +78,8 @@ export function buildProbeScene(): ProbeScene {
     parts: new Uint32Array(n),
     boundsRadii: new Float32Array(n),
     transforms: new Float32Array(n * 16),
+    tints: defaultTints(n),
+    lights: defaultLights(n),
   };
   list.forEach((inst, k) => {
     world.create.handles[k] = pool.alloc();

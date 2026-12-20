@@ -1,4 +1,4 @@
-/** Boundary version 2 resource commands: the PRS2 codec, the size and decode rules, and every rule of commandViolation. */
+/** Boundary version 3 resource commands: the PRS3 codec, the size and decode rules, and every rule of commandViolation. */
 import { describe, expect, it } from 'vitest';
 import {
   LAYOUT_STRIDE, RESOURCES_MAGIC, TEXTURE_ROLES, commandViolation, decodeResources, encodeResources, flatMaterial, levelBytes, materialReady,
@@ -29,7 +29,7 @@ const sample = (): ResourceBatch => ({
     fiveLevels(5),
     {
       op: 'createMaterial', id: 9, baseColor: [10, 20, 30, 255], textures: [5, 0, 6, 0, 7], uv: [2, 3, 0.25, -0.5],
-      wrap: 'clamp', vertexColor: 'tint', normalSpace: 'world',
+      wrap: 'clamp', vertexColor: 'tint', normalSpace: 'world', kind: 'water', family: 'stone', coverage: 'masked', alphaCutoff: 0.5,
     },
     { op: 'release', kind: 'mesh', id: 7 },
     { op: 'release', kind: 'material', id: 9 },
@@ -43,7 +43,7 @@ const roundTrip = (b: ResourceBatch) => {
   return r.value;
 };
 
-describe('PRS2 resource codec', () => {
+describe('PRS3 resource codec', () => {
   it('round-trips a u16 mesh with two LODs, a u32 terrain mesh, a five-level texture, a material and every release kind', () => {
     const b = sample();
     const v = roundTrip(b);
@@ -73,11 +73,11 @@ describe('PRS2 resource codec', () => {
     expect(r.ok && (r.value.commands[2] as TextureCommand).levels[0].buffer).toBe(buf);
   });
 
-  it('writes the PRS2 magic little-endian; an empty batch is the 12-byte header', () => {
+  it('writes the PRS3 magic little-endian; an empty batch is the 12-byte header', () => {
     const bytes = new Uint8Array(encodeResources({ seq: 1, commands: [] }));
     expect(bytes.length).toBe(12);
-    expect(Array.from(bytes.slice(0, 4))).toEqual([0x50, 0x52, 0x53, 0x32]);
-    expect(RESOURCES_MAGIC).toBe(0x32535250);
+    expect(Array.from(bytes.slice(0, 4))).toEqual([0x50, 0x52, 0x53, 0x33]);
+    expect(RESOURCES_MAGIC).toBe(0x33535250);
   });
 
   it('keeps every section 4-byte aligned: a u16 LOD of 3 indices is padded to 8 bytes', () => {

@@ -15,24 +15,29 @@
  * and compares, and one failing step cannot make the next one fail. Every frame of those steps has its own frame
  * number. Texture bytes come from the caller (`ConformanceTextures`); the colours the fixtures are stated to hold are
  * restated here as constants (a test compares them with `engine-stream`'s fixture JSON).
+ *
+ * The nineteen steps of boundary version 3 are `boundary3`, built in `conformanceLit.ts` and
+ * `conformanceBoundary3.ts`; what the scenes share (the quad, the base frame, a sample) is in `conformanceParts.ts`.
  */
-import { emptyBatch } from './changes.ts';
+import { defaultLights, defaultTints, emptyBatch } from './changes.ts';
 import type { WorldChangeBatch } from './changes.ts';
+import {
+  BACKGROUND, CONFORMANCE_SIZE, FULL, LEFT, MID_TONE, QUAD_INDICES, RIGHT, WHITE, baseFrame, quad, sample, texelSample, texturedQuad, worldOf,
+} from './conformanceParts.ts';
+import type { ConformanceView, DrawnStep } from './conformanceParts.ts';
+import { buildBoundary3Scene } from './conformanceBoundary3.ts';
+import type { Boundary3Scene } from './conformanceBoundary3.ts';
 import type { FrameRequest } from './frame.ts';
 import { createHandlePool } from './handles.ts';
-import { identity, ortho, translateScale } from './mat4.ts';
-import { TEXTURE_ROLES, flatMaterial, levelBytes, pms1Mesh } from './resources.ts';
+import { translateScale } from './mat4.ts';
+import { TEXTURE_ROLES, levelBytes } from './resources.ts';
 import type { MaterialCommand, ResourceBatch, ResourceCommand, TextureCommand, TextureRole, TextureTarget } from './resources.ts';
+import { flatMaterial, pms1Mesh } from './sceneBuilders.ts';
 import { shade } from './shading.ts';
 
-export const CONFORMANCE_SIZE = 64;
-/** A colour no gamma, tone mapping or sRGB step leaves unchanged; captured with tolerance 0. */
-export const MID_TONE: readonly [number, number, number, number] = [128, 64, 200, 255];
 /** An entity id past 2^24, so a float path cannot carry it exactly. */
 export const WIDE_ID = 0x01020304;
-/** Per channel, for every colour sample of the boundary-2 steps. Entity ids are compared exactly. */
-export const CONFORMANCE_COLOR_TOLERANCE = 6;
-/** What `debugRole` shows where the material has no texture in that role. */
+/** What a `role` debug output shows where the material has no texture in that role. */
 export const NO_ROLE_COLOR: readonly [number, number, number] = [255, 0, 255];
 
 /** The texture fixtures of `engine-stream/test/fixtures/textures`. */
@@ -92,32 +97,6 @@ export function zeroTextures(target: TextureTarget): ConformanceTextures {
       return Array.from({ length: f.levels }, (_, l) => new Uint8Array(levelBytes(target, f.width, f.height, l)));
     },
   };
-}
-
-/**
- * One pixel of a capture: its entity id exactly, its colour within `CONFORMANCE_COLOR_TOLERANCE`. `needsTexels` marks
- * a colour that comes from texture bytes, so it is compared only when the scene's texels are the fixtures'
- * (`realTexels`); every other colour (a flat factor, the background, 255, 0, 255 for an absent role) always is.
- */
-export interface ConformanceSample {
-  name: string;
-  x: number;
-  y: number;
-  entityId: number;
-  color: readonly [number, number, number];
-  needsTexels?: true;
-}
-
-/** A frame and what its capture must show. */
-export interface ConformanceView {
-  frame: FrameRequest;
-  samples: ConformanceSample[];
-}
-
-/** A step's resources (seq 1) and world (revision 1), applied after its fresh init. */
-export interface DrawnStep {
-  resources: ResourceBatch;
-  world: WorldChangeBatch;
 }
 
 /** A texture replaced under a material pair (`replace-texture`, `failed-replace`). */
@@ -200,64 +179,18 @@ export interface ConformanceScene {
   viewportLimit: DrawnStep & { view: ConformanceView };
   /** A view checked before `forceLoss` and again after destroy, init and the replay of `resources` and `world`. */
   forcedLoss: DrawnStep & { view: ConformanceView; lostResources: ResourceBatch; lostWorld: WorldChangeBatch };
+  /** The steps of boundary version 3 (`conformanceLit.ts`, `conformanceBoundary3.ts`): they need no caller's texture bytes. */
+  boundary3: Boundary3Scene;
 }
 
-/** Counter-clockwise seen from the camera on +Z, so the quads are front-facing. */
-const QUAD_POSITIONS = [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0];
-const QUAD_INDICES = [0, 1, 2, 0, 2, 3];
-/** The same quad clockwise seen from the camera: back-facing. */
+/** The unit quad clockwise seen from the camera: back-facing. */
 const BACK_INDICES = [0, 2, 1, 0, 3, 2];
-/** uv (0, 0) at the top-left corner on screen, so a texture shows as stored (row 0 at the top). */
-const QUAD_UVS = [0, 1, 1, 1, 1, 0, 0, 0];
-const WHITE: [number, number, number, number] = [255, 255, 255, 255];
-const BACKGROUND: readonly [number, number, number] = [0, 0, 0];
-
-function quad(id: number, indices: readonly number[] = QUAD_INDICES): ResourceCommand {
-  return pms1Mesh(id, QUAD_POSITIONS, [{ indices }]);
-}
-
-const texturedQuad = (id: number): ResourceCommand => pms1Mesh(id, QUAD_POSITIONS, [{ indices: QUAD_INDICES }], QUAD_UVS);
 
 /** A material naming `textures` in TEXTURE_ROLES order, factor `baseColor`, clamped. */
 function texturedMaterial(id: number, textures: [number, number, number, number, number], baseColor = WHITE): MaterialCommand {
   return { ...flatMaterial(id, baseColor), textures, wrap: 'clamp' };
 }
 
-/** The base frame of the steps: identity view, `ortho(-2, 2, -2, 2, 1, 11)`, 64 x 64, no draw list. */
-function baseFrame(frame: number, viewport = { width: CONFORMANCE_SIZE, height: CONFORMANCE_SIZE }): FrameRequest {
-  return { frame, tick: frame, alpha: 0, view: identity(), projection: ortho(-2, 2, -2, 2, 1, 11), viewport, resetHistory: true };
-}
-
-/** The whole viewport, its left half and its right half (both 32 pixels tall, rows 16..48), at depth 0.4. */
-const FULL = (): Float32Array => translateScale(0, 0, -5, 4);
-const LEFT = (): Float32Array => translateScale(-1, 0, -5, 2);
-const RIGHT = (): Float32Array => translateScale(1, 0, -5, 2);
-
-interface Row { entity: number; mesh: number; material: number; part?: number; at: Float32Array }
-
-/** Revision 1 creating `rows`; answers the batch and the handles in row order. */
-function worldOf(rows: readonly Row[]): { world: WorldChangeBatch; handles: number[] } {
-  const pool = createHandlePool(16);
-  const handles = rows.map(() => pool.alloc());
-  const world = emptyBatch(1);
-  world.create = {
-    handles: Uint32Array.from(handles),
-    entityIds: Uint32Array.from(rows, (r) => r.entity),
-    meshes: Uint32Array.from(rows, (r) => r.mesh),
-    materials: Uint32Array.from(rows, (r) => r.material),
-    parts: Uint32Array.from(rows, (r) => r.part ?? 0),
-    // A quad of side s centred on the translation: its corners are s / sqrt(2) away.
-    boundsRadii: Float32Array.from(rows, (r) => r.at[0] * Math.SQRT1_2),
-    transforms: Float32Array.from(rows.flatMap((r) => [...r.at])),
-  };
-  return { world, handles };
-}
-
-const sample = (name: string, x: number, y: number, entityId: number, color: readonly [number, number, number]): ConformanceSample =>
-  ({ name, x, y, entityId, color });
-/** A sample whose colour comes from texture bytes. */
-const texelSample = (name: string, x: number, y: number, entityId: number, color: readonly [number, number, number]): ConformanceSample =>
-  ({ name, x, y, entityId, color, needsTexels: true });
 const flat = (c: readonly number[]): [number, number, number] => shade(undefined, c, undefined);
 
 /** A texture command of fixture `name` from the caller's levels, `levels` replaced when given. */
@@ -304,7 +237,7 @@ function lodMesh(id: number): ResourceCommand {
 }
 
 /** The data of the twelve boundary-2 steps; see `ConformanceScene`. */
-function boundary2Steps(t: ConformanceTextures): Omit<ConformanceScene, keyof ReturnType<typeof phase1Steps>> {
+function boundary2Steps(t: ConformanceTextures): Omit<ConformanceScene, keyof ReturnType<typeof phase1Steps> | 'boundary3'> {
   const flatResources = (): ResourceBatch => ({ seq: 1, commands: [quad(1), flatMaterial(1, [...MID_TONE])] });
   const mid = flat(MID_TONE);
 
@@ -390,7 +323,7 @@ function boundary2Steps(t: ConformanceTextures): Omit<ConformanceScene, keyof Re
       },
       world: roles.world,
       views: TEXTURE_ROLES.map((role, i) => ({
-        frame: { ...baseFrame(231 + i), debugRole: role },
+        frame: { ...baseFrame(231 + i), debugOutput: { kind: 'role', role } },
         samples: [texelSample(`${role} held`, 16, 32, 71, FIXTURE_TEXELS[ROLE_FIXTURES[role]]), sample(`${role} absent`, 48, 32, 72, NO_ROLE_COLOR)],
       })),
     },
@@ -456,11 +389,12 @@ function phase1Steps() {
     parts: Uint32Array.of(0, 0, 0),
     boundsRadii: Float32Array.of(Math.SQRT2, Math.SQRT2, Math.SQRT2),
     transforms: Float32Array.from([...at(-1), ...at(1), ...at(0)]),
+    tints: defaultTints(3), lights: defaultLights(3),
   };
   const revisionGap = emptyBatch(2);
   revisionGap.create = {
     handles: Uint32Array.of(a), entityIds: Uint32Array.of(7), meshes: Uint32Array.of(1), materials: Uint32Array.of(1),
-    parts: Uint32Array.of(0), boundsRadii: Float32Array.of(1), transforms: at(-1),
+    parts: Uint32Array.of(0), boundsRadii: Float32Array.of(1), transforms: at(-1), tints: defaultTints(1), lights: defaultLights(1),
   };
 
   const frame = baseFrame(1);
@@ -495,5 +429,5 @@ function phase1Steps() {
 
 /** Every step's data. `textures` gives the fixture bytes the texture steps upload (`zeroTextures` until real bytes are wired). */
 export function buildConformanceScene(textures: ConformanceTextures): ConformanceScene {
-  return { ...phase1Steps(), ...boundary2Steps(textures) };
+  return { ...phase1Steps(), ...boundary2Steps(textures), boundary3: buildBoundary3Scene() };
 }
