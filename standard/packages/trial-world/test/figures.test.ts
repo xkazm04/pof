@@ -12,13 +12,14 @@ import { reservedEntityBase } from '@pof-std/engine-world';
 import { describe, expect, it } from 'vitest';
 import { resolveAnchors } from '../src/anchors.ts';
 import { farSet, farTurnedOccluders, SHARD_TERRAIN_OFFSET } from '../src/cookShard.ts';
-import { FIGURE_OFFSET, FIGURE_STRIDE, MAX_FIGURES, figureAssetId, figureKitAssets, figureSites } from '../src/figures.ts';
+import { FIGURE_OFFSET, FIGURE_STRIDE, MAX_FIGURES, figureAssetId, figureKitAssets, figureSites, planFigures } from '../src/figures.ts';
+import { rockGround } from '../src/grounding.ts';
 import { insideConvex, segmentDistSq, yawOf, type Vec2 } from '../src/geometry2d.ts';
 import { ABUTMENT_OFFSET, BRIDGE_SPAN_COUNT, BRIDGE_SPAN_OFFSET, planLayout, type Layout } from '../src/layout.ts';
 import { createGateLog } from '@pof-std/engine-cook';
 import { loadKits } from '../src/generate.ts';
 import { DEFAULT_KITS_ROOT } from '../src/groundSets.ts';
-import { SEGMENTS } from '../src/mannequin.ts';
+import { SEGMENTS, mannequin } from '../src/mannequin.ts';
 import { quatMul, posedSegments } from '../src/mannequinPoses.ts';
 import { lightSites } from '../src/placementLight.ts';
 import { parseRecipe, type Recipe } from '../src/recipe.ts';
@@ -202,5 +203,32 @@ describe('the figures in the r2 world', () => {
     }
     // The two costumes share every mesh.
     expect(a[0].mesh).toBe(a[SEGMENTS.length].mesh);
+  });
+});
+
+describe("the miller's boots on the drawn ground (Task 12, R48)", () => {
+  it('stands both boots of both figures, in both poses, within 1 cm of the terrain the runtime draws', () => {
+    // mannequinPoses.ts grounds the lower boot only; this reads every sole vertex of both boots, placed in the world,
+    // against the drawn triangles. Measured: stand 0.04 cm both boots; carry left 0.04 cm, right 0.46 cm (its toe raised).
+    for (const recipe of [R2, load('pilot-r2')]) {
+      const fn = createWorldFn(recipe);
+      const ground = rockGround(fn, recipe);
+      const layout = planLayout(recipe, fn, ASSETS);
+      const figures = planFigures(recipe, fn, layout.town.plan)!;
+      expect(figures.map((f) => f.pose)).toEqual(['stand', 'carry']);
+      for (const f of figures) {
+        for (const s of f.sites) {
+          const seg = SEGMENTS.find((q) => s.asset === figureAssetId(q, f.costume))!;
+          if (seg !== 'boot-l' && seg !== 'boot-r') continue;
+          const pos = mannequin().segments.find((q) => q.name === seg)!.positions;
+          let gap = Infinity;
+          for (let i = 0; i < pos.length; i += 3) {
+            const p = rotateByQuat(s.r, pos[i], pos[i + 1], pos[i + 2]);
+            gap = Math.min(gap, p[1] + s.t[1] - ground.drawnHeight(p[0] + s.t[0], p[2] + s.t[2]));
+          }
+          expect(Math.abs(gap), `${recipe.id} ${f.id} ${seg}: sole ${(gap * 100).toFixed(2)} cm from the ground`).toBeLessThan(0.01);
+        }
+      }
+    }
   });
 });
