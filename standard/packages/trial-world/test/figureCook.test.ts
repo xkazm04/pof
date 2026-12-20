@@ -33,7 +33,8 @@ const r2 = ((): Recipe => {
 /** pilot-r2 on the synthetic boxes, with small maps, cooking only the cells the figures stand in. */
 const RECIPE: Recipe = (() => {
   const base: Recipe = {
-    ...r2, id: 'test-figure', detailTexels: 64, coarseTexels: 16, shardTexels: 32, rootTexels: 64, supercompression: 'none',
+    // The placeholder, committed and small, on both figures: this world is about the cook, not the real artwork.
+    ...r2, id: 'test-figure', figure: { costume: 'placeholder' }, detailTexels: 64, coarseTexels: 16, shardTexels: 32, rootTexels: 64, supercompression: 'none',
     town: { ...r2.town, buildings: [12, 20], plan: { ...r2.town.plan!, landmark: { asset: 'mill', scale: 1 } } },
   };
   const layout = planLayout(base, createWorldFn(base), syntheticAssets());

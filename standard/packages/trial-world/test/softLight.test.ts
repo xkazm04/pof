@@ -8,6 +8,7 @@
  * before (bake.test.ts pins it).
  */
 import { describe, expect, it } from 'vitest';
+import { BAKED_SUN_DIRECTION } from '@pof-std/engine-world';
 import { bakeRegion, type BakeJob, type Occluder } from '../src/bake.ts';
 import { syntheticGroundSets } from '../src/groundSets.ts';
 import type { TurnedBox } from '../src/occluderIndex.ts';
@@ -166,5 +167,18 @@ describe('the two-channel softened light map', () => {
     const one = bakeRegion(flat, sets, job(0, 0, 128, [b], [b])).light.rgba;
     const two = bakeRegion(flat, sets, job(0, 0, 128, [b], [b])).light.rgba;
     expect(Buffer.from(one).equals(Buffer.from(two))).toBe(true);
+  });
+});
+
+describe('the sun the bake uses and the sun lit drawing uses', () => {
+  it('SUN_DIRECTION is normalize(0.45, 0.70, 0.55) and equals engine-world\'s BAKED_SUN_DIRECTION, each component to float32', () => {
+    const l = Math.hypot(0.45, 0.7, 0.55);
+    const want = [0.45 / l, 0.7 / l, 0.55 / l];
+    expect(SUN_DIRECTION.length).toBe(3);
+    expect(BAKED_SUN_DIRECTION.length).toBe(3);
+    for (let c = 0; c < 3; c++) {
+      expect(Math.fround(SUN_DIRECTION[c]), `component ${c}`).toBe(Math.fround(want[c]));
+      expect(Math.fround(SUN_DIRECTION[c]), `component ${c}`).toBe(Math.fround(BAKED_SUN_DIRECTION[c]));
+    }
   });
 });

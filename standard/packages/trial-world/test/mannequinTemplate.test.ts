@@ -4,7 +4,7 @@
  * placeholder costume is versioned with its hash and the template's, passes the validator and is what the code makes;
  * the validator refuses artwork off the mannequin's layout.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { costumeTemplate, decodePng, encodePng, GUIDE_COLOUR, padIslands, templateImages, validateCostume, type RawImage } from '@pof-std/engine-cook';
 import { describe, expect, it } from 'vitest';
@@ -177,11 +177,21 @@ describe('the validator on pale costumes and on real artwork (fix round 2)', () 
     expect(validateCostume(img, template)).toEqual({ ok: true, problems: [] });
   });
 
-  it('passes the real image-model costume miller-linen, when it is installed', async (ctx) => {
-    const path = join(COSTUMES_DIR, 'miller-linen.png');
-    if (!existsSync(path)) ctx.skip('miller-linen.png is not installed in the costumes folder');
-    expect(validateCostume(await decodePng(read(path)), template)).toEqual({ ok: true, problems: [] });
+  it('holds every installed costume as a valid source asset: its file\'s hash, the committed template\'s, and the validator', async () => {
+    const ids = readdirSync(COSTUMES_DIR).filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5)).sort();
+    // The two real costumes an image model painted, and the placeholder made by code.
+    expect(ids).toEqual(expect.arrayContaining(['miller-indigo', 'miller-linen', 'placeholder']));
+    const templateSha = await templatePixelsSha256(MANNEQUIN_DIR);
+    for (const id of ids) {
+      const png = read(join(COSTUMES_DIR, `${id}.png`));
+      const meta = JSON.parse(readFileSync(join(COSTUMES_DIR, `${id}.json`), 'utf8')) as CostumeMeta;
+      expect(meta.id, id).toBe(id);
+      expect(meta.sha256, `${id}.png was changed after it was installed`).toBe(sha256Hex(png));
+      expect(meta.templateSha256, id).toBe(templateSha);
+      expect(validateCostume(await decodePng(png), template), id).toEqual({ ok: true, problems: [] });
+    }
   });
+
 });
 
 describe('loft', () => {

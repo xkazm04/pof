@@ -37,12 +37,14 @@ const load = (name: string): Recipe => {
 const R2 = load('trial-1km-r2');
 const ASSETS = kitShapedAssets();
 const angle = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-const ASSETS_FIG = new Map(figureKitAssets(['placeholder']).map((a) => [a.id, a]));
+/** The costumes the committed r2 recipe names: the square's figure's, then the doorway's. */
+const COSTUMES = [R2.figure!.costume, R2.figure!.doorwayCostume ?? R2.figure!.costume];
+const ASSETS_FIG = new Map(figureKitAssets([...new Set(COSTUMES)]).map((a) => [a.id, a]));
 
 describe('the recipe\'s figure block', () => {
-  it('is in the two r2 recipes, naming the placeholder costume, and not in the control world\'s', () => {
-    expect(R2.figure).toEqual({ costume: 'placeholder' });
-    expect(load('pilot-r2').figure).toEqual({ costume: 'placeholder' });
+  it('is in the two r2 recipes, the square\'s figure in miller-linen and the doorway\'s in miller-indigo, and not in the control world\'s', () => {
+    expect(R2.figure).toEqual({ costume: 'miller-linen', doorwayCostume: 'miller-indigo' });
+    expect(load('pilot-r2').figure).toEqual(R2.figure);
     expect(load('trial-1km').figure).toBeUndefined();
   });
 
@@ -101,7 +103,7 @@ describe('the figures in the r2 world', () => {
   const [square] = figures;
 
   it('places two figures, one per pose, and leaves every other site as without the block', () => {
-    expect(figures.map((f) => [f.id, f.pose, f.costume])).toEqual([['mannequin-square', 'stand', 'placeholder'], ['mannequin-doorway', 'carry', 'placeholder']]);
+    expect(figures.map((f) => [f.id, f.pose, f.costume])).toEqual([['mannequin-square', 'stand', COSTUMES[0]], ['mannequin-doorway', 'carry', COSTUMES[1]]]);
     const { figure: _f, ...rest } = R2;
     const without = planLayout(rest, createWorldFn(rest), ASSETS);
     expect(without.figures).toBeUndefined();

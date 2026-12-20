@@ -70,7 +70,7 @@ describe('parseRecipe', () => {
     expect(pilotRest).toEqual(r2Rest);
     expect(cells).toBeDefined();
     // r2 is r1 plus the three blocks and the building range: same grid, seed and texel sizes.
-    expect(r2.value.figure).toEqual({ costume: 'placeholder' });
+    expect(r2.value.figure).toEqual({ costume: 'miller-linen', doorwayCostume: 'miller-indigo' });
     const { id: _c, town: t1, ...r1Rest } = r1.value;
     const { id: _d, town: t2, rocks: _r, water: _w, figure: _f, ...r2Same } = r2.value;
     expect(r2Same).toEqual(r1Rest);
