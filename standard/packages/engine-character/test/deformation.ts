@@ -5,6 +5,8 @@
  */
 import { skinDirections, skinPositions } from '@pof-std/engine-render3d';
 import {
+  DEFORMING_JOINTS,
+  HUMANOID_RIG,
   JOINT_INDEX,
   REST_ANGLES,
   localRotation,
@@ -90,6 +92,26 @@ export function trianglesLabelled(mesh: SkinnedMesh, labels: readonly number[]):
   const out: number[] = [];
   for (let t = 0; t < mesh.indices.length / 3; t++) {
     if ([0, 1, 2].every((k) => want.has(mesh.labels[mesh.indices[t * 3 + k]]))) out.push(t);
+  }
+  return out;
+}
+
+/**
+ * The triangles a pose of the given joints can move: those with a corner influenced by one of them or by a joint below
+ * them. Every other triangle keeps the identity palette, so it cannot fold; checking only these is exact and fast.
+ */
+export function trianglesMovedBy(mesh: SkinnedMesh, joints: readonly JointName[]): number[] {
+  const moved = new Set<JointName>(joints);
+  for (const j of HUMANOID_RIG.joints) if (j.parent !== null && moved.has(j.parent)) moved.add(j.name);
+  const slots = new Set([...moved].map((j) => DEFORMING_JOINTS.indexOf(j)));
+  const out: number[] = [];
+  for (let t = 0; t < mesh.indices.length / 3; t++) {
+    let hit = false;
+    for (let k = 0; k < 3 && !hit; k++) {
+      const v = mesh.indices[t * 3 + k];
+      for (let i = 0; i < 4; i++) if (mesh.weights[v * 4 + i] > 0 && slots.has(mesh.joints[v * 4 + i])) hit = true;
+    }
+    if (hit) out.push(t);
   }
   return out;
 }

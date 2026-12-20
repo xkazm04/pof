@@ -1,7 +1,7 @@
 import { DEFORMING_JOINTS, JOINT_INDEX, restPose, rigFor, type JointName, type RigInstance, type Vec3 } from '@pof-std/engine-motion';
 import { describe, expect, it } from 'vitest';
 import { APPRENTICE, BODY_TOPOLOGY, LABELS, LABEL_JOINTS, MILLER, buildBody, scaled, type BodyMeasurements, type Label, type SkinnedMesh } from '../src/index.ts';
-import { coneVolume, invertedTriangles, jointAt, loopArea, poseWith, skinned, trianglesLabelled } from './deformation.ts';
+import { coneVolume, invertedTriangles, jointAt, loopArea, poseWith, skinned, trianglesLabelled, trianglesMovedBy } from './deformation.ts';
 
 const BODIES: [string, BodyMeasurements][] = [['miller', MILLER], ['apprentice', APPRENTICE], ['miller x1.1', scaled(MILLER, 1.1)]];
 const built = new Map<string, { mesh: SkinnedMesh; rig: RigInstance }>();
@@ -15,7 +15,6 @@ function body(name: string): { mesh: SkinnedMesh; rig: RigInstance } {
   }
   return b;
 }
-const allTriangles = (m: SkinnedMesh): number[] => Array.from({ length: m.indices.length / 3 }, (_, i) => i);
 const label = (name: string): number => LABELS.indexOf(name as (typeof LABELS)[number]);
 const restAt = (r: RigInstance, name: JointName): Vec3 => {
   const o = JOINT_INDEX[name] * 12;
@@ -113,10 +112,17 @@ describe('deformation at the extremes (CPU linear blend skinning)', () => {
     }
   });
 
-  it('hip flexion 0 to 120 degrees (the thigh at its limit): no inverted triangle anywhere', () => {
+  it('hip flexion 0 to 120 degrees, one thigh alone and both thighs together, abducted 0, 6 and 15: no inverted triangle', () => {
     for (const [n] of BODIES) {
       const { mesh, rig } = body(n);
-      for (let a = 0; a <= 120; a += 10) expect(invertedTriangles(mesh, rig, poseWith(rig, { 'thigh.l': [a, 0, 0] }), allTriangles(mesh)), `${n} hip ${a}`).toEqual([]);
+      const one = trianglesMovedBy(mesh, ['thigh.l']);
+      const two = trianglesMovedBy(mesh, ['thigh.l', 'thigh.r']);
+      for (const ab of [0, 6, 15]) {
+        for (let a = 0; a <= 120; a += 2) {
+          expect(invertedTriangles(mesh, rig, poseWith(rig, { 'thigh.l': [a, ab, 0] }), one), `${n} one thigh ${a}/${ab}`).toEqual([]);
+          expect(invertedTriangles(mesh, rig, poseWith(rig, { 'thigh.l': [a, ab, 0], 'thigh.r': [a, ab, 0] }), two), `${n} both thighs ${a}/${ab}`).toEqual([]);
+        }
+      }
     }
   });
 
@@ -135,16 +141,21 @@ describe('deformation at the extremes (CPU linear blend skinning)', () => {
     }
   });
 
-  it('arm raised forward: no inverted triangle to 50 degrees, at most 3 from 60 to 90 (the front armpit crease; reported)', () => {
+  it('arm raised forward, every degree from 0 to 90: no inverted triangle below 55, at most 3 from 55 (the front armpit crease; reported)', () => {
+    // Measured onsets: the apprentice folds 1 triangle from 55 degrees, 2 from 85; the miller and the 10 % taller
+    // miller 1 from 73, 2 from 82, 3 from 87. A clean forward raise needs a shoulder helper joint (Task 6b).
     for (const [n] of BODIES) {
       const { mesh, rig } = body(n);
-      const counts: string[] = [];
-      for (let a = 0; a <= 90; a += 10) {
-        const folded = invertedTriangles(mesh, rig, poseWith(rig, { 'upperarm.l': [a, 0, 0] }), allTriangles(mesh)).length;
-        counts.push(`${a}: ${folded}`);
-        expect(folded, `${n} forward ${a}`).toBeLessThanOrEqual(a <= 50 ? 0 : 3);
+      const arm = trianglesMovedBy(mesh, ['upperarm.l']);
+      const onsets: string[] = [];
+      let last = 0;
+      for (let a = 0; a <= 90; a++) {
+        const folded = invertedTriangles(mesh, rig, poseWith(rig, { 'upperarm.l': [a, 0, 0] }), arm).length;
+        if (folded !== last) onsets.push(`${folded} from ${a}`);
+        last = folded;
+        expect(folded, `${n} forward ${a}`).toBeLessThanOrEqual(a < 55 ? 0 : 3);
       }
-      console.log(`[forward raise] ${n}: inverted triangles by angle ${counts.join(', ')}`);
+      console.log(`[forward raise] ${n}: inverted triangles ${onsets.join(', ') || 'none'}`);
     }
   });
 

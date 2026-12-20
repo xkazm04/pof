@@ -324,11 +324,13 @@ export function cageWeights(rig: RigInstance, sites: readonly WeightSite[], crea
     let w: W;
     if (part === 'torso') w = torsoWeights(k, site);
     else if (site.ring === 'crotch') {
-      // The crotch chain (front, bottom, back) follows each thigh by the full hip rule, up to half the vertex each (the
-      // thighs meet here, so one thigh flexing alone must carry the crotch as far as it carries the inner thigh beside
-      // it): the front by the groin's crease profile, the back by the buttock's window, the bottom as the hip's side.
+      // The crotch chain (front, bottom, back) follows each thigh by 0.6 of the hip rule (the front by the groin's
+      // crease profile, the back by the buttock's window, the bottom as the hip's side), up to half the vertex each.
+      // The thighs meet here, so the crotch must sit between two cases: one thigh flexing alone moves it by 0.6 of
+      // the share, both together by 1.2. From 0.5 to 0.7 both cases fold nothing to 120 degrees on every body (0.8
+      // folds the apprentice's two thighs at 120); 0.6 is the middle (design).
       w = new Map();
-      const each = Math.min(0.5, thighShare(k, site.p, [0, 90, 180][site.index]));
+      const each = Math.min(0.5, 0.6 * thighShare(k, site.p, [0, 90, 180][site.index]));
       w.set('pelvis', 1 - 2 * each);
       w.set('thigh.l', each);
       w.set('thigh.r', each);
