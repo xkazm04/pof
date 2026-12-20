@@ -1,8 +1,9 @@
 /**
  * Catalog format revision 2 through the phase 2 runtime (phase 3, Task 2): the committed mini world is revision 2; the
  * same world written back as revision 1 (the `/1` format ids, none of the revision 2 fields) is what phase 2 drew. Both
- * open, settle and capture to the same entity ids and depth, bit for bit, through the binder and the CPU reference. A
- * world whose catalog and shard are of different revisions is refused where its shards are opened, naming both.
+ * open, settle and capture to the same entity ids and depth, bit for bit, through the binder and the CPU reference, and
+ * draw the same instances with the same counts. A world whose catalog and shard are of different revisions is refused
+ * where its shards are opened, naming both.
  */
 import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CATALOG_FORMAT_R1, CATALOG_SHARD_FORMAT_R1 } from '@pof-std/contracts';
 import { LEVELS_V1 } from '@pof-std/engine-world';
 import { captureDifference } from '../src/cullCheck.ts';
-import { openReferenceWorld, referencePoses, referenceRig, withGround } from '../src/references.ts';
+import { openReferenceWorld, referencePoses, referenceRig, withGround, type ReferenceShot } from '../src/references.ts';
 import { CAMERA, REFERENCE_SIZE, type NamedView } from '../src/views.ts';
 
 const MINI = fileURLToPath(new URL('../../engine-world/test/fixtures/mini-world/', import.meta.url));
@@ -58,6 +59,18 @@ function rewrittenCopy(dir: string, o: { catalog: boolean; shards: boolean }): v
   writeFileSync(join(dir, 'world.json'), JSON.stringify(world));
 }
 
+/** The drawn instances of a shot by what they are (entity, terrain level and place or placement mesh, cell and slot, part, LOD), sorted. */
+function drawnInstances(shot: ReferenceShot): string[] {
+  const byHandle = new Map(shot.trace.instances.map((i) => [i.handle, i]));
+  const draw = shot.frame.draw!;
+  return Array.from(draw.handles, (h, k) => {
+    const i = byHandle.get(h);
+    if (i === undefined) throw new Error(`drawn handle ${h} is not in the trace`);
+    const what = i.kind === 'terrain' ? `terrain|${i.level}|${i.x}|${i.z}` : `placement|${i.meshSha}|${i.cellX}|${i.cellZ}|${i.slot}`;
+    return `${i.entity}|${what}|part ${i.part}|lod ${draw.lods[k]}`;
+  }).sort();
+}
+
 let tmp: string;
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'pof-catalog-revision-'));
@@ -65,7 +78,7 @@ beforeAll(() => {
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 describe('the mini world as revision 2 and as revision 1', () => {
-  it('captures every pose to the same entity ids and depth, with the same draw list', async () => {
+  it('captures every pose to the same entity ids and depth, drawing the same instances with the same counts', async () => {
     const r1Dir = join(tmp, 'r1');
     rewrittenCopy(r1Dir, { catalog: true, shards: true });
     const r2 = await openReferenceWorld(MINI);
@@ -87,7 +100,9 @@ describe('the mini world as revision 2 and as revision 1', () => {
         const [a, b] = [await rigs[0].shoot(v.id, v.pose), await rigs[1].shoot(v.id, v.pose)];
         expect(a.capture.entityIds.some((id) => id !== 0), `${v.id} draws something`).toBe(true);
         expect(captureDifference(a.capture, b.capture, REFERENCE_SIZE.width), v.id).toBeUndefined();
-        expect(Array.from(a.frame.draw!.handles), v.id).toEqual(Array.from(b.frame.draw!.handles));
+        // Handle values depend on which tick each group's resources became ready (timing under load), so the draw list is
+        // compared as the multiset of what each drawn instance is, never by handle.
+        expect(drawnInstances(b), v.id).toEqual(drawnInstances(a));
         expect(a.observation.submitted, v.id).toEqual(b.observation.submitted);
         expect(a.observation.resident, v.id).toEqual(b.observation.resident);
       }
