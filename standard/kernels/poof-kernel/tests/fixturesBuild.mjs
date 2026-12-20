@@ -242,7 +242,8 @@ export function build() {
   })());
   malformed('resources', 'bad-op', 'op-9', mutate(one(materials[1]), (dv) => dv.setUint32(12, 9, true)));
   malformed('resources', 'bad-kind', 'kind-4', mutate(one(releases[0]), (dv) => dv.setUint32(20, 4, true)));
-  malformed('resources', 'bad-layout', 'layout-3', mutate(one(u16Mesh), (dv) => dv.setUint32(20, 3, true)));
+  // Code 3 is skin1 (skinning, additive to version 3): 4 is the first code no layout has.
+  malformed('resources', 'bad-layout', 'layout-4', mutate(one(u16Mesh), (dv) => dv.setUint32(20, 4, true)));
   malformed('resources', 'bad-index-width', 'width-8', mutate(one(u16Mesh), (dv) => dv.setUint32(28, 8, true)));
   malformed('resources', 'bad-target', 'target-5', mutate(one(textures[0]), (dv) => dv.setUint32(20, 5, true)));
   malformed('resources', 'bad-target', 'target-0', mutate(one(textures[0]), (dv) => dv.setUint32(20, 0, true)));

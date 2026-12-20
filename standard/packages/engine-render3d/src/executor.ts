@@ -2,6 +2,7 @@ import type { WorldChangeBatch } from './changes.ts';
 import type { ApplyRefusal } from './world.ts';
 import type { ResourceBatch, TextureTarget } from './resources.ts';
 import type { FrameRequest } from './frame.ts';
+import type { PoseBatch, PoseResult } from './skinning.ts';
 
 export type GraphicsApi = 'webgl2' | 'webgpu' | 'cpu';
 export type ExecutorId = 'playcanvas' | 'poof' | 'wgpu' | 'cpu';
@@ -99,6 +100,16 @@ export interface ExecutorInfo {
    * presented and a replay can refuse to compare a multisampled presentation with a locked one.
    */
   presentSamples?: number;
+  /**
+   * What the executor can draw beyond every rule of the contract, each stated true or false (never omitted, so a
+   * harness tells "cannot" from "did not say"). `skinning`: it draws `skin1` meshes and takes `applyPoses` (see
+   * Skinning in the contract below); false, it refuses a `skin1` mesh as `unsupported-layout`.
+   */
+  capabilities: ExecutorCapabilities;
+}
+
+export interface ExecutorCapabilities {
+  skinning: boolean;
 }
 
 export type InitResult =
@@ -186,6 +197,8 @@ export interface ExecutorStats {
   resourceBytes: ResourceBytes;
   appliedRevision: number;
   appliedResourceSeq: number;
+  /** The last applied pose batch's seq, 0 before the first. Omitted by an executor without the skinning capability. */
+  appliedPoseSeq?: number;
   /** Bytes of the last resource batch that crossed into a separate memory (a WebAssembly kernel's linear memory): the encoded batch. Omitted by an executor with no such boundary. */
   lastBatchCopyBytes?: number;
   /** Further bytes the last resource batch's uploads copied inside that memory on their way to the GPU, as far as the executor can count them (a lower bound where a library hides its staging). Omitted when there is no such memory. */
@@ -212,7 +225,7 @@ export type ResourceResult =
  * - Init first. Before a successful `init` and after `destroy`, every method except `init` and `destroy` fails
  *   the same way: a synchronous method throws `Error('executor is not initialised')` (`NOT_INITIALISED`), a
  *   promise-returning one rejects with it. That covers `applyWorld`, `applyResources`, `render`, `capture`,
- *   `stats`, `isLost` and `forceLoss`.
+ *   `stats`, `isLost`, `forceLoss` and `applyPoses` where there is one.
  * - One init per life. `init` on an initialised executor answers
  *   `{ ok: false, reason: 'init-failed', detail: 'already initialised' }` and changes nothing.
  * - `api-unavailable` only for a truly absent API, a canvas the executor needs to create its context and was not given
@@ -248,9 +261,10 @@ export type ResourceResult =
  * The first broken rule in command order wins. Every refusal, `failed` included, means nothing changed: the objects
  * of a batch are created first and committed only when all of them succeeded.
  * - Rules of `commandViolation`, in the order they are checked (the kernel follows this order). Every create and
- *   release: `id` an integer in 1..4294967295. Mesh: a known layout; `vertices.length` a non-zero multiple of the
- *   layout's stride; on `pms1` the ten `decode` numbers finite as float32, the width the boundary carries (a number
- *   that overflows float32 is refused like infinity, here and in the material's uv); at least one LOD and one part; every LOD the same
+ *   release: `id` an integer in 1..4294967295. Mesh: a known layout; on `skin1` an executor that draws it (see
+ *   Skinning); `vertices.length` a non-zero multiple of the layout's stride; on `pms1` and `skin1` the ten `decode`
+ *   numbers finite as float32, the width the boundary carries (a number that overflows float32 is refused like
+ *   infinity, here and in the material's uv); on `skin1` every vertex's weights totalling 255; at least one LOD and one part; every LOD the same
  *   index width and part count; every part inside its index buffer with a count that is a multiple of 3; every index
  *   below the vertex count. Texture: a known target; a target the executor lists in `info.textureTargets` (an executor
  *   passes its list as `textureTargets` to `ResourceLedger.check`, so a batch naming a target the device lacks answers
@@ -455,11 +469,47 @@ export type ResourceResult =
  * Ties. The depth test is strict "nearer wins"; at exactly equal depth the fragment drawn first wins. Draw order
  * is the plan's group order (`planDraw`), then row order within a group. A pixel centre exactly on an edge
  * shared by two triangles belongs to one of them (the top-left fill rule).
+ *
+ * Skinning (`skinning.ts`; additive: it changes no byte of PRS3, PWC3 or PFR3 and no rule above, and `BOUNDARY_VERSION`
+ * stays 3). An executor states it in `info.capabilities.skinning`; a caller checks that before it sends a `skin1` mesh or
+ * calls `applyPoses`, which is optional on `Executor`.
+ * - The layout. `skin1` (32 bytes a vertex, `SKIN1_LAYOUT_OFFSETS`) is `pms1`'s 24 bytes, decoded as `pms1` is, then four
+ *   joint indices (u8) at 24 and four weights (unorm8) at 28 that total 255 at every vertex (a rule of
+ *   `commandViolation`, after the decode numbers). PRS3 carries it as layout code 3. An executor without the capability
+ *   refuses a `skin1` mesh as `failed` with a detail naming `unsupported-layout`, in command order like any broken
+ *   rule (`CommandLimits.skinning` omitted or false); nothing of the batch is applied.
+ * - The pose. `applyPoses(b)` gives rows their palettes: per entry a handle, its mesh's joint count and 12 floats per
+ *   joint, each the joint's transform in the row's object space times its inverse bind, column-major rotation then
+ *   translation (a row transform without its last row, `paletteOf`), and the radius of a sphere about the row's
+ *   translation that holds the posed geometry. The binary form is PPP1 (`encodePoses`, `decodePoses`), a layout of its
+ *   own whose digit is its own version. The palette belongs to the row, not the mesh: two rows may share one `skin1`
+ *   mesh under different palettes. `seq` follows the resource batch's rule (the applied seq + 1, starting at 1; 0 again
+ *   after `destroy` and `init`), and `stats().appliedPoseSeq` is the last one applied.
+ * - The rules (`createPoseTable`, the same in every executor), in this order: arrays that disagree with their counts
+ *   `malformed`; a seq that is not the next `seq-gap`; then per entry a handle that is not live `stale-handle`, a handle
+ *   already in the batch `duplicate-handle`, a row whose mesh is not held or not `skin1` `not-skinned`, a joint count
+ *   other than the mesh's largest joint index + 1 over every slot `joint-count`, a palette float or radius that is NaN or
+ *   infinite `non-finite`, a radius below 0 `negative-bounds`. The first broken rule wins and a refused batch changes
+ *   nothing: every row keeps its previous pose and the seq stays. Poses are data, like the world: `applyPoses` works on
+ *   a lost executor. A destroyed row's pose is dropped with it.
+ * - Drawing. A skinned position is `model x p'` with `p' = p + sum_i (w_i / 255) (P[j_i] x p - p)` over the vertex's four
+ *   influences (`skinPositions`). That is the weighted sum of the palette's images, because the weights total 255, and
+ *   it leaves a vertex whose joints have the identity palette exactly where it was: such a row draws byte-identically to
+ *   the same mesh as `pms1`. The normal and the tangent use the same matrices, `n' = n + sum_i (w_i / 255) (R[j_i] x n -
+ *   n)` (`skinDirections`), then `normalize(mat3(model) x n')` as for any row. Palettes are rigid or uniformly scaled, as
+ *   row transforms are, so no inverse transpose is needed; nothing is refused on that ground. A `skin1` row with no pose,
+ *   or whose pose's joint count no longer matches its mesh (the mesh was replaced), draws its bind pose (the identity
+ *   palette). Skinning applies in every pass the executor draws: colour, depth, entity id and the shadow map.
+ * - Bounds. A row's effective bounds radius is the larger of its create-time radius and its latest pose's
+ *   (`effectiveBoundsRadius`). Whatever culls a row or chooses the casters by its bounds (the runtime, an executor that
+ *   culls) uses it, so a raised limb that leaves the rest-pose sphere is neither culled nor dropped from the shadow map.
  */
 export interface Executor {
   init(o: ExecutorInit): Promise<InitResult>;
   applyResources(b: ResourceBatch): Promise<ResourceResult>;
   applyWorld(b: WorldChangeBatch): { ok: true; revision: number } | { ok: false; refusal: ApplyRefusal };
+  /** Only on an executor whose `info.capabilities.skinning` is true; see Skinning in the contract above. */
+  applyPoses?(b: PoseBatch): PoseResult;
   render(f: FrameRequest): { drawn: boolean };
   capture(f: FrameRequest): Promise<Capture>;
   stats(): ExecutorStats;

@@ -113,7 +113,9 @@ describe('PRS3 resource codec', () => {
     const C = 12 + 8; // the first command's fields
     expect(poke(one({ op: 'release', kind: 'mesh', id: 1 }), C, 4)).toEqual({ ok: false, reason: 'bad-kind' });
     const mesh = pms1Mesh(1, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices: [0, 1, 2] }]);
-    expect(poke(one(mesh), C, 3)).toEqual({ ok: false, reason: 'bad-layout' });
+    // Code 3 is skin1 (skinning.test.ts); 4 is the first code no layout has.
+    expect(poke(one(mesh), C, 4)).toEqual({ ok: false, reason: 'bad-layout' });
+    expect(poke(one(mesh), C, 0)).toEqual({ ok: false, reason: 'bad-layout' });
     expect(poke(one(mesh), C + 8, 8)).toEqual({ ok: false, reason: 'bad-index-width' });
     const tex = fiveLevels(2);
     expect(poke(one(tex), C, 5)).toEqual({ ok: false, reason: 'bad-target' });
@@ -223,7 +225,7 @@ describe('commandViolation, one rule at a time', () => {
     expect(broken({ ...tri(), vertices: new Uint8Array(0) })).toBe('command 4: vertices must be a non-empty multiple of the pms1 stride 24');
     expect(broken({ ...tri(), vertices: new Uint8Array(70) })).toBe('command 4: vertices must be a non-empty multiple of the pms1 stride 24');
     expect(broken({ ...terrainMesh(1), vertices: new Uint8Array(24) })).toBe('command 4: vertices must be a non-empty multiple of the terrain stride 20');
-    expect(broken({ ...tri(), layout: 'quad' as 'pms1' })).toBe('command 4: layout must be pms1 or terrain');
+    expect(broken({ ...tri(), layout: 'quad' as 'pms1' })).toBe('command 4: layout must be pms1, terrain or skin1');
   });
 
   it('mesh: at least one LOD and one part, every LOD the same index width and part count', () => {

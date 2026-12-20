@@ -86,7 +86,7 @@ export interface Boundary3Scene extends LitColourSteps {
 }
 
 /** A shift of the shadow map against the pixels, in texels along its columns and its rows. */
-type MapShift = readonly [number, number];
+export type MapShift = readonly [number, number];
 const ALIGNED: MapShift = [0, 0];
 
 /**
@@ -95,14 +95,14 @@ const ALIGNED: MapShift = [0, 0];
  * centre is no longer a texel centre: the receiver's place in its texel is then not 0, and the filter's weights depend
  * on it.
  */
-function shadowBlock(fadeStart: number, depthBias = 0.05, normalBias = 0.02, shift: MapShift = ALIGNED): Omit<FrameShadow, 'draw'> {
+export function shadowBlock(fadeStart: number, depthBias = 0.05, normalBias = 0.02, shift: MapShift = ALIGNED): Omit<FrameShadow, 'draw'> {
   const dx = -shift[0] * (4 / 64);
   const dy = shift[1] * (4 / 64);
   return { viewProjection: ortho(-2 + dx, 2 + dx, -2 + dy, 2 + dy, CONFORMANCE_NEAR, CONFORMANCE_FAR), mapSize: 64, texelWorld: 4 / 64, depthBias, normalBias, fadeStart };
 }
 
 /** A caster of a shadow step as the map sees it: a square facing the light at view z, and where its coverage cuts it. */
-interface MapCaster {
+export interface MapCaster {
   x: number;
   y: number;
   half: number;
@@ -115,7 +115,7 @@ interface MapCaster {
  * The shadow map the casters leave under `shadowBlock`: at each texel the depth of the nearest caster over the texel's
  * centre, 1 where there is none. The depth is the projection's own, so the fixture stores what an executor's map stores.
  */
-function shadowMapOf(casters: readonly MapCaster[], shift: MapShift = ALIGNED): (tx: number, ty: number) => number {
+export function shadowMapOf(casters: readonly MapCaster[], shift: MapShift = ALIGNED): (tx: number, ty: number) => number {
   const m = shadowBlock(0, 0.05, 0.02, shift).viewProjection;
   return (tx, ty) => {
     const x = ((tx + 0.5) / 64) * 4 - 2 - shift[0] * (4 / 64);
@@ -132,7 +132,7 @@ function shadowMapOf(casters: readonly MapCaster[], shift: MapShift = ALIGNED): 
  * The light of the shadow steps: no sky and no fog, the sun at (0, 0.6, 0.8). The map itself looks straight down -Z:
  * the frame gives the projection, and an executor that derived one from the sun's direction would shade other pixels.
  */
-const SHADOW_LIGHT: Partial<FrameLighting> = { ...SUN_ONLY, sunDirection: [0, 0.6, 0.8] };
+export const SHADOW_LIGHT: Partial<FrameLighting> = { ...SUN_ONLY, sunDirection: [0, 0.6, 0.8] };
 const NO_CASTERS: FrameShadow['draw'] = { handles: new Uint32Array(0), lods: new Uint8Array(0), parts: new Uint16Array(0) };
 
 const PLASTER: Rgba = [233, 227, 213, 255];

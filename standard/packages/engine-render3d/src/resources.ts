@@ -1,5 +1,5 @@
 /**
- * Resource commands of boundary version 3: meshes with LODs and parts in one of two vertex layouts, textures by level
+ * Resource commands of boundary version 3: meshes with LODs and parts in one of three vertex layouts, textures by level
  * in one of four targets, and materials that name up to five textures and say what they are drawn as (kind, family,
  * coverage). This file holds the types, the level size rule (`levelBytes`), the presence rule (`materialReady`) and the
  * reference decodes of a mesh (`positionsOf`, `uvsOf`, `normalsOf`). The rules are in `resourceRules.ts`, the PRS3
@@ -12,8 +12,20 @@ export type TextureTarget = 'bc7' | 'astc4x4' | 'etc2' | 'rgba8';
 export const TEXTURE_TARGETS: readonly TextureTarget[] = ['bc7', 'astc4x4', 'etc2', 'rgba8'];
 export const TEXTURE_ROLES = ['baseColor', 'normal', 'orm', 'emissive', 'light'] as const;
 export type TextureRole = (typeof TEXTURE_ROLES)[number];
-export type MeshLayout = 'pms1' | 'terrain';
-export const LAYOUT_STRIDE: Record<MeshLayout, number> = { pms1: 24, terrain: 20 };
+/**
+ * The vertex layouts: `pms1` (a placed mesh), `terrain` (a terrain patch) and `skin1` (a skinned mesh: `pms1`'s 24 bytes
+ * followed by four joint indices and four weights, see `skinning.ts`). An executor that does not report
+ * `capabilities.skinning` refuses a `skin1` mesh (`unsupported-layout`).
+ */
+export type MeshLayout = 'pms1' | 'terrain' | 'skin1';
+export const LAYOUT_STRIDE: Record<MeshLayout, number> = { pms1: 24, terrain: 20, skin1: 32 };
+/**
+ * The layouts an executor without the skinning capability holds: its own tables are keyed by these, since its ledger
+ * refuses a `skin1` mesh before any of them is read.
+ */
+export type UnskinnedLayout = Exclude<MeshLayout, 'skin1'>;
+/** Every layout, in the order of its PRS3 code (code = index + 1). */
+export const MESH_LAYOUTS: readonly MeshLayout[] = ['pms1', 'terrain', 'skin1'];
 
 /**
  * The boundary's own tables of material kinds and families, in the order of their wire codes (a kind's code is its
@@ -33,6 +45,13 @@ export type Coverage = (typeof COVERAGES)[number];
  * here because the boundary imports no world package; the two must stay equal.
  */
 export const PMS1_LAYOUT_OFFSETS = { position: 0, normal: 8, tangent: 12, uv0: 16, color0: 20 } as const;
+/**
+ * Byte offsets in a `skin1` vertex: those of `pms1` for its first 24 bytes, then the four joint indices (u8 x4) at 24 and
+ * their four weights (unorm8 x4) at 28, the weights of every vertex summing to 255.
+ */
+export const SKIN1_LAYOUT_OFFSETS = { ...PMS1_LAYOUT_OFFSETS, joints: 24, weights: 28 } as const;
+/** true for a layout whose position and uv are stored as u16 under the mesh's `decode` (`pms1` and `skin1`). */
+export const layoutIsQuantised = (layout: MeshLayout): boolean => layout === 'pms1' || layout === 'skin1';
 /** Byte offsets in a `terrain` vertex: position f32 x3, uv f32 x2. The twin of `TERRAIN_STRIDE` in `engine-world/src/terrainMesh.ts`. */
 export const TERRAIN_LAYOUT_OFFSETS = { position: 0, uv0: 12 } as const;
 
@@ -95,7 +114,7 @@ export function needsTangent(m: { normalSpace: 'tangent' | 'world' | 'none'; tex
 }
 
 /** true for a layout whose vertices carry a normal and a tangent. */
-export const layoutHasTangents = (layout: MeshLayout): boolean => layout === 'pms1';
+export const layoutHasTangents = (layout: MeshLayout): boolean => layout === 'pms1' || layout === 'skin1';
 
 /** Targets whose levels are 4 x 4 blocks of 16 bytes. */
 export const BLOCK_TARGETS: ReadonlySet<TextureTarget> = new Set(['bc7', 'astc4x4', 'etc2']);
@@ -109,7 +128,7 @@ export function levelBytes(target: TextureTarget, width: number, height: number,
 }
 
 /**
- * The decoded xyz of every vertex, for the reference and for tests: `pms1` positions are
+ * The decoded xyz of every vertex, for the reference and for tests: `pms1` and `skin1` positions are
  * `positionOffset + (q / 65535) * positionScale` with q the stored u16, `terrain` positions are the stored f32.
  */
 export function positionsOf(c: MeshCommand): Float32Array {
@@ -119,7 +138,7 @@ export function positionsOf(c: MeshCommand): Float32Array {
   const out = new Float32Array(n * 3);
   for (let v = 0; v < n; v++) {
     for (let a = 0; a < 3; a++) {
-      out[v * 3 + a] = c.layout === 'pms1'
+      out[v * 3 + a] = layoutIsQuantised(c.layout)
         ? c.decode.positionOffset[a] + (dv.getUint16(v * stride + PMS1_LAYOUT_OFFSETS.position + a * 2, true) / 65535) * c.decode.positionScale[a]
         : dv.getFloat32(v * stride + TERRAIN_LAYOUT_OFFSETS.position + a * 4, true);
     }
@@ -128,7 +147,7 @@ export function positionsOf(c: MeshCommand): Float32Array {
 }
 
 /**
- * The decoded uv of every vertex, before the material's scale and offset: `pms1` uv is `uvOffset + (q / 65535) *
+ * The decoded uv of every vertex, before the material's scale and offset: `pms1` and `skin1` uv is `uvOffset + (q / 65535) *
  * uvScale` with q the stored u16, `terrain` uv is the stored f32.
  */
 export function uvsOf(c: MeshCommand): Float32Array {
@@ -138,7 +157,7 @@ export function uvsOf(c: MeshCommand): Float32Array {
   const out = new Float32Array(n * 2);
   for (let v = 0; v < n; v++) {
     for (let a = 0; a < 2; a++) {
-      out[v * 2 + a] = c.layout === 'pms1'
+      out[v * 2 + a] = layoutIsQuantised(c.layout)
         ? c.decode.uvOffset[a] + (dv.getUint16(v * stride + PMS1_LAYOUT_OFFSETS.uv0 + a * 2, true) / 65535) * c.decode.uvScale[a]
         : dv.getFloat32(v * stride + TERRAIN_LAYOUT_OFFSETS.uv0 + a * 4, true);
     }
@@ -147,12 +166,12 @@ export function uvsOf(c: MeshCommand): Float32Array {
 }
 
 /**
- * The decoded normal of every `pms1` vertex, as stored (not normalised again): each signed byte b is `max(b / 127, -1)`,
+ * The decoded normal of every `pms1` and `skin1` vertex, as stored (not normalised again): each signed byte b is `max(b / 127, -1)`,
  * the signed-normalised rule of WebGL2 and WebGPU. A `terrain` vertex has no normal: undefined.
  */
 export function normalsOf(c: MeshCommand): Float32Array | undefined {
-  if (c.layout !== 'pms1') return undefined;
-  const stride = LAYOUT_STRIDE.pms1;
+  if (!layoutIsQuantised(c.layout)) return undefined;
+  const stride = LAYOUT_STRIDE[c.layout];
   const n = Math.floor(c.vertices.length / stride);
   const dv = new DataView(c.vertices.buffer, c.vertices.byteOffset, c.vertices.byteLength);
   const out = new Float32Array(n * 3);

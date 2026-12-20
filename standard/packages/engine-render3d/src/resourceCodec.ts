@@ -2,7 +2,7 @@
 import { LITTLE_ENDIAN_HOST, assertLittleEndianHost, magicRefusal } from './changes.ts';
 import type { DecodeReason, DecodeResult } from './changes.ts';
 import { isByte, isU32, pad4 } from './checks.ts';
-import { COVERAGES, MATERIAL_FAMILY_CODES, MATERIAL_KIND_CODES, TEXTURE_TARGETS } from './resources.ts';
+import { COVERAGES, MATERIAL_FAMILY_CODES, MATERIAL_KIND_CODES, MESH_LAYOUTS, TEXTURE_TARGETS } from './resources.ts';
 import type { MeshLayout, MeshLod, ResourceBatch, ResourceCommand } from './resources.ts';
 import { MATERIAL_RULES, NORMAL_SPACES, RELEASE_KINDS, VERTEX_COLORS, WRAPS } from './resourceRules.ts';
 
@@ -12,8 +12,9 @@ const OP_MESH = 1;
 const OP_MATERIAL = 2;
 const OP_RELEASE = 3;
 const OP_TEXTURE = 4;
-const LAYOUT_CODE: Record<MeshLayout, number> = { pms1: 1, terrain: 2 };
-const LAYOUTS: readonly MeshLayout[] = ['pms1', 'terrain'];
+/** A layout's code is 1 + its index in `MESH_LAYOUTS`: pms1 1, terrain 2, skin1 3 (added with skinning; the first two unchanged). */
+const LAYOUT_CODE: Record<MeshLayout, number> = { pms1: 1, terrain: 2, skin1: 3 };
+const LAYOUTS = MESH_LAYOUTS;
 const MESH_FIXED = 16 + 40; // layout, vertex bytes, index width, LOD count; 10 f32 of decode
 /** baseColor, five texture ids, four uv f32, four enum bytes (version 2's), then kind, family, coverage, reserved, then the cutoff. */
 const MATERIAL_BYTES = 4 + 20 + 16 + 4 + 4 + 4;
@@ -42,7 +43,7 @@ function encodable(c: ResourceCommand, i: number): void {
     if (c.coverage === 'opaque' && c.alphaCutoff !== undefined) fail(MATERIAL_RULES.opaqueCutoff);
     if (c.coverage === 'masked' && typeof c.alphaCutoff !== 'number') fail('a masked material needs alphaCutoff, a number');
   } else if (c.op === 'createMesh') {
-    if (!LAYOUTS.includes(c.layout)) fail('layout must be pms1 or terrain');
+    if (!LAYOUTS.includes(c.layout)) fail('layout must be pms1, terrain or skin1');
     if (c.lods.some((l) => (l.indices instanceof Uint16Array) !== (c.lods[0].indices instanceof Uint16Array))) fail('every LOD must have the same index width');
     if (c.lods.some((l) => l.parts.length % 2 !== 0)) fail('parts must be first, count pairs');
   } else if (c.op === 'createTexture') {
@@ -68,7 +69,7 @@ function commandBytes(c: ResourceCommand): number {
  * Layout PRS3, little-endian, every section 4-byte aligned (padding is zero): header of three u32 (magic, seq,
  * command count); then per command u32 op (1 createMesh, 2 createMaterial, 3 release, 4 createTexture) and u32 id,
  * followed by
- * - createMesh: u32 layout (1 pms1, 2 terrain), u32 vertex byte length, u32 index width (16 or 32), u32 LOD count;
+ * - createMesh: u32 layout (1 pms1, 2 terrain, 3 skin1), u32 vertex byte length, u32 index width (16 or 32), u32 LOD count;
  *   f32 positionOffset x3, positionScale x3, uvOffset x2, uvScale x2; the vertex bytes as they are, padded; then per
  *   LOD u32 index count, u32 part count, the parts (u32 first, count per part), the indices (u16 or u32), padded.
  * - createMaterial (52 bytes): u8 baseColor x4; u32 textures x5; f32 uv x4; u8 wrap (0 repeat, 1 clamp), u8 vertexColor
@@ -211,7 +212,7 @@ export function decodeResources(buf: ArrayBuffer): DecodeResult<ResourceBatch> {
       const vertexBytes = u32();
       const width = u32();
       const lodCount = u32();
-      if (layoutCode !== 1 && layoutCode !== 2) return refuse('bad-layout');
+      if (layoutCode < 1 || layoutCode > LAYOUTS.length) return refuse('bad-layout');
       if (width !== 16 && width !== 32) return refuse('bad-index-width');
       const d = Array.from({ length: 10 }, f32);
       if (!has(pad4(vertexBytes))) return refuse('truncated');

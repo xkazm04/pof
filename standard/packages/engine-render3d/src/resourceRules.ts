@@ -3,7 +3,7 @@
  * codec and no graphics API here; `ResourceLedger.check` applies them in command order.
  */
 import { isByte, isFiniteF32, isU32 } from './checks.ts';
-import { BLOCK_TARGETS, COVERAGES, MATERIAL_FAMILY_CODES, MATERIAL_KIND_CODES, LAYOUT_STRIDE, TEXTURE_TARGETS, levelBytes } from './resources.ts';
+import { BLOCK_TARGETS, COVERAGES, MATERIAL_FAMILY_CODES, MATERIAL_KIND_CODES, LAYOUT_STRIDE, MESH_LAYOUTS, SKIN1_LAYOUT_OFFSETS, TEXTURE_TARGETS, layoutIsQuantised, levelBytes } from './resources.ts';
 import type { MaterialCommand, MeshCommand, MeshDecode, ResourceCommand, TextureCommand, TextureTarget } from './resources.ts';
 
 export const WRAPS = ['repeat', 'clamp'] as const;
@@ -19,13 +19,25 @@ const decodeNumbers = (d: MeshDecode): number[] => [...d.positionOffset, ...d.po
 /** Levels in a full chain from `width` x `height` down to 1 x 1. */
 const fullChain = (width: number, height: number): number => Math.floor(Math.log2(Math.max(width, height))) + 1;
 
-function meshViolation(c: MeshCommand): string | undefined {
-  if (c.layout !== 'pms1' && c.layout !== 'terrain') return 'layout must be pms1 or terrain';
+/** The words of the refusal of a `skin1` mesh by an executor without the skinning capability. */
+export const UNSUPPORTED_LAYOUT = 'unsupported-layout';
+
+function meshViolation(c: MeshCommand, limits: CommandLimits | undefined): string | undefined {
+  if (!MESH_LAYOUTS.includes(c.layout)) return 'layout must be pms1, terrain or skin1';
+  if (c.layout === 'skin1' && limits && limits.skinning !== true) return `${UNSUPPORTED_LAYOUT}: this executor does not draw skin1 meshes (capabilities.skinning is false)`;
   const stride = LAYOUT_STRIDE[c.layout];
   if (c.vertices.length === 0 || c.vertices.length % stride !== 0) return `vertices must be a non-empty multiple of the ${c.layout} stride ${stride}`;
-  if (c.layout === 'pms1') {
+  if (layoutIsQuantised(c.layout)) {
     const d = decodeNumbers(c.decode);
-    if (d.length !== 10 || !d.every(isFiniteF32)) return 'decode must be ten finite numbers on pms1';
+    if (d.length !== 10 || !d.every(isFiniteF32)) return `decode must be ten finite numbers on ${c.layout}`;
+  }
+  if (c.layout === 'skin1') {
+    // Each vertex's four weights are unorm8 that total 255 exactly, so they need no normalising and an identity palette
+    // leaves the vertex where it is (`skinning.ts`).
+    for (let v = 0, o = SKIN1_LAYOUT_OFFSETS.weights; o < c.vertices.length; v++, o += stride) {
+      const sum = c.vertices[o] + c.vertices[o + 1] + c.vertices[o + 2] + c.vertices[o + 3];
+      if (sum !== 255) return `vertex ${v} weights sum to ${sum}, not 255`;
+    }
   }
   if (c.lods.length === 0) return 'a mesh needs at least one LOD';
   const vertexCount = c.vertices.length / stride;
@@ -108,13 +120,23 @@ function materialViolation(c: MaterialCommand): string | undefined {
  * takes (`ExecutorInfo.textureTargets`). A target outside that list breaks a rule like any other, so the first broken
  * rule in command order still wins when one of the commands names a target the device lacks.
  */
-export interface CommandLimits { maxTextureSize: number; textureTargets?: readonly TextureTarget[] }
+export interface CommandLimits {
+  maxTextureSize: number;
+  textureTargets?: readonly TextureTarget[];
+  /**
+   * true when the executor draws `skin1` meshes (`ExecutorInfo.capabilities.skinning`). Omitted or false, a `skin1` mesh
+   * breaks the rule `unsupported-layout` (`UNSUPPORTED_LAYOUT`), so an executor that passes its limits and has not taken
+   * up skinning refuses such a mesh by name without code of its own.
+   */
+  skinning?: boolean;
+}
 
 /**
  * The rules every resource command must meet, the same in every executor and in the kernel, checked in this order.
  * Every command: `id` an integer in 1..4294967295 (0 means "none" in a material's texture list, so it names nothing).
- * Mesh: a known layout; `vertices.length` a non-zero multiple of the layout's stride; on `pms1` the ten decode numbers
- * finite; at least one LOD and one part; every LOD the same index width and part count; every part inside its index
+ * Mesh: a known layout; on `skin1`, when `limits` is given, an executor that draws it (`limits.skinning`, else
+ * `unsupported-layout`); `vertices.length` a non-zero multiple of the layout's stride; on `pms1` and `skin1` the ten
+ * decode numbers finite; on `skin1` every vertex's four weights summing to 255; at least one LOD and one part; every LOD the same index width and part count; every part inside its index
  * buffer with a count that is a multiple of 3; every index below the vertex count. "Finite" means finite as float32, the
  * width the boundary carries (`Math.fround`): 1e39 is refused like infinity. Texture: a known target; a target
  * in `limits.textureTargets` (checked only when that list is given); sides
@@ -140,7 +162,7 @@ export function commandViolation(c: ResourceCommand, i: number, limits?: Command
     if (typeof c !== 'object' || c === null) broken = 'malformed: not a command object';
     else if (!OPS.includes(c.op)) broken = `malformed: op must be one of ${OPS.join(', ')}`;
     else if (!isId(c.id)) broken = ID_RULE;
-    else if (c.op === 'createMesh') broken = meshViolation(c);
+    else if (c.op === 'createMesh') broken = meshViolation(c, limits);
     else if (c.op === 'createTexture') broken = textureViolation(c, limits);
     else if (c.op === 'createMaterial') broken = materialViolation(c);
     else if (!(RELEASE_KINDS as readonly string[]).includes(c.kind)) broken = 'malformed: release kind must be mesh, texture or material';

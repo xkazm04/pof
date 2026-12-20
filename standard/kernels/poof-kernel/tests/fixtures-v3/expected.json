@@ -2135,7 +2135,7 @@
    "reason": "bad-kind"
   },
   {
-   "file": "malformed/resources-layout-3.bin",
+   "file": "malformed/resources-layout-4.bin",
    "layout": "resources",
    "reason": "bad-layout"
   },
