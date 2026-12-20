@@ -19,8 +19,9 @@ export function blockoutMetrics(rows: number[][]) {
   });
   const drift = plants.filter(p => p.end >= 0 && p.start <= LAST).map(p => {
     function slide(key: 'heel' | 'toeTip' | 'ball', until: number) {
-      if (until <= Math.max(p.start, 0)) return 'unmeasured';
-      const points = worlds.slice(Math.max(p.start, 0), until + 1).map(w => attachmentPosition(w, rig.landmarks[`${key}.${p.side}`]));
+      const start = Math.max(0, key === 'heel' ? p.start : p.settle ?? p.start);
+      if (until <= start) return 'unmeasured';
+      const points = worlds.slice(start, until + 1).map(w => attachmentPosition(w, rig.landmarks[`${key}.${p.side}`]));
       if (points.length < 2) return 'unmeasured';
       return Math.max(...points.flatMap(a => points.map(b => Math.hypot(a[0] - b[0], a[2] - b[2]))));
     }

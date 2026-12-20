@@ -3,6 +3,17 @@
  * A row may constrain a pose or the change in a channel between nearby poses. That
  * locality keeps the normal equations narrow, even for a long performance.
  */
+export interface DifferenceLimit {
+  readonly channel: number;
+  /** A change ending at this tick, or a second difference centred at this tick. */
+  readonly order: 1 | 2;
+  readonly from: number;
+  readonly to: number;
+  readonly min: number;
+  readonly max: number;
+  readonly tolerance: number;
+}
+
 export interface TrajectoryProblem {
   /** One vector of controls per tick. The solver leaves the original action untouched. */
   readonly seed: readonly (readonly number[])[];
@@ -10,6 +21,7 @@ export interface TrajectoryProblem {
   errors(tick: number, controls: readonly number[]): readonly number[];
   /** Allowed change in each channel over a tick, in each order of difference. */
   readonly speed?: readonly number[];
+  readonly limits?: readonly DifferenceLimit[];
   readonly acceleration: readonly number[];
   readonly jerk?: readonly number[];
 }
@@ -109,6 +121,20 @@ function differencing(p: TrajectoryProblem, frames: number[][], matrix?: NormalM
   if (p.speed) apply(p.speed, [-1, 1]);
   apply(p.acceleration, [1, -2, 1]);
   if (p.jerk) apply(p.jerk, [-1, 3, -3, 1]);
+  for (const bound of p.limits ?? []) {
+    const { channel, order, from, to, min, max, tolerance } = bound;
+    const coeff = order === 1 ? [-1, 1] : [1, -2, 1];
+    for (let t = Math.max(1, from); t <= Math.min(frames.length - order, to); t++) {
+      const first = t - 1;
+      let v = 0;
+      for (let k = 0; k < coeff.length; k++) v += frames[first + k][channel] * coeff[k];
+      const violation = v - Math.min(max, Math.max(min, v));
+      if (violation === 0) continue;
+      const e = violation / tolerance;
+      sum += e * e;
+      matrix?.difference(first * d + channel, d, coeff, e, 1 / tolerance);
+    }
+  }
   return sum;
 }
 
@@ -121,6 +147,12 @@ export function fitTrajectory(
   if (!d || frames.some(row => row.length !== d)) throw new RangeError('A trajectory needs equally sized frames');
   for (const w of [problem.speed, problem.acceleration, problem.jerk]) {
     if (w && (w.length !== d || w.some(v => !(v > 0)))) throw new RangeError('Expected a positive tolerance per channel');
+  }
+  for (const b of problem.limits ?? []) {
+    if (!Number.isInteger(b.channel) || b.channel < 0 || b.channel >= d || !(b.min <= b.max) ||
+      !(b.tolerance > 0) || !Number.isInteger(b.from) || !Number.isInteger(b.to) || b.to < b.from) {
+      throw new RangeError('Expected a valid channel, interval and tolerance for each difference limit');
+    }
   }
   let damping = 0.02;
   const h = 0.01;

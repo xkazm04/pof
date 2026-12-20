@@ -1,8 +1,9 @@
 import {
-  attachmentPosition, fitTrajectory, jointPosition, jointRotation, quatRotate, worldJoints,
-  type FitStep, type JointName, type Vec3, type WorldJoints,
+  attachmentPosition, fitTrajectory, GRAVITY, jointPosition, jointRotation, quatRotate, worldJoints,
+  type DifferenceLimit, type FitStep, type JointName, type Vec3, type WorldJoints,
 } from '@pof-std/engine-motion';
-import { armBase, COURIER, LAST, legBase, poseAt, rig, score, SIDES, type Side } from './rollScore.ts';
+import { armBase, COURIER, course, LAST, legBase, poseAt, rig, score, SIDES, type Side } from './rollScore.ts';
+import { point, separations } from './rollClearance.ts';
 
 export interface Contact {
   part: string;
@@ -14,13 +15,13 @@ export const contacts: Contact[] = [
   { part: 'foot.r', from: 27, to: 38 },
   { part: 'palm.r', from: 39, to: 43 },
   { part: 'palm.l', from: 40, to: 45 },
-  { part: 'blade.r', from: 46, to: 49 },
+  { part: 'blade.r', from: 47, to: 49 },
   { part: 'back.upper', from: 50, to: 51 },
   { part: 'back.middle', from: 52, to: 53 },
   { part: 'back.lower', from: 54, to: 55 },
   { part: 'seat.l', from: 56, to: 59 },
-  { part: 'foot.r', from: 61, to: 76 },
-  { part: 'foot.l', from: 65, to: 68 },
+  { part: 'foot.r', from: 60, to: 75 },
+  { part: 'foot.l', from: 63, to: 66 },
 ];
 
 export interface Plant {
@@ -30,6 +31,8 @@ export interface Plant {
   end: number;
   x: number;
   z: number;
+  settle?: number;
+  yaw?: number;
 }
 
 /** Heel lock and forefoot pivot. X and Z denote the ankle with the sole flat. */
@@ -37,20 +40,14 @@ export const plants: Plant[] = [
   { side: 'r', start: -10, lift: -3, end: 1, x: -0.09, z: -1.84 },
   { side: 'l', start: 8, lift: 15, end: 20, x: 0.091, z: -0.78 },
   { side: 'r', start: 27, lift: 33, end: 38, x: -0.121, z: 0.335 },
-  { side: 'r', start: 61, lift: 70, end: 76, x: -0.135, z: 2.822 },
-  { side: 'l', start: 65, lift: 64, end: 68, x: 0.17, z: 2.361 },
+  { side: 'r', start: 60, lift: 68, end: 75, x: -0.135, z: 2.819, settle: 62, yaw: -5 },
+  { side: 'l', start: 63, lift: 62, end: 66, x: 0.185, z: 2.411, yaw: 16 },
   { side: 'l', start: 82, lift: 89, end: 95, x: 0.098, z: 3.893 },
   { side: 'r', start: 101, lift: 108, end: 113, x: -0.088, z: 5.017 },
 ];
 
 const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-export const distance = (a: Vec3, b: Vec3) => Math.hypot(...minus(a,b));
 const between = (t: number, a: number, b: number) => t >= a && t <= b;
-
-export function point(w: WorldJoints, j: JointName, x: number, y: number, z: number): Vec3 {
-  return plus(jointPosition(w, j), quatRotate(jointRotation(w, j), [x, y, z]));
-}
 
 export interface Probe {
   part: string;
@@ -102,8 +99,8 @@ export function heights(balls: Probe[]): Record<string, number> {
   return out;
 }
 
-const legTolerance = [9, 5, 6, 12, 9, 5, 14];
-const armTolerance = [5, 5, 12, 11, 14, 14, 21, 17, 7];
+const legTolerance = [11, 5, 6, 12, 9, 5, 14];
+const armTolerance = [6, 6, 13, 14, 17, 16, 21, 17, 7];
 const poseTolerance = [
   2.8, 6, 5, 7, 7, 6, 8, 8, 9, 11,
   ...legTolerance, ...legTolerance, ...armTolerance, ...armTolerance,
@@ -111,7 +108,7 @@ const poseTolerance = [
 const legAcc = [1.4, 0.72, 0.8, 2.0, 1.5, 1, 2.6];
 const armAcc = [0.85, 0.85, 1.7, 1.2, 1.5, 1.8, 1.9, 1.7, 1.1];
 const acceleration = [
-  0.35, 0.72, 0.60, 0.75, 0.92, 0.79, 0.98, 1.4, 1.2, 1.5,
+  0.24, 0.72, 0.60, 0.75, 0.92, 0.79, 0.98, 1.4, 1.2, 1.5,
   ...legAcc, ...legAcc, ...armAcc, ...armAcc,
 ];
 
@@ -150,10 +147,10 @@ function objective(t: number, row: readonly number[], source: readonly number[],
 
   for (const [part, gap] of Object.entries(y)) {
     const cushion = /^(head|neck)/.test(part) ? 0.036 : /^(elbow|arm|forearm|knee|calf|thigh)/.test(part) ? 0.018 : 0;
-    fit(Math.min(0, gap - cushion), (cushion ? 0.004 : 0.002) * precision);
+    fit(Math.min(0, gap - cushion - (part.startsWith('fingers') ? 0.004 : 0)), (cushion ? 0.004 : 0.002) * precision);
   }
   for (const c of contacts) {
-    if (between(t, c.from, c.to)) fit(y[c.part] - 0.002, 0.003 * precision);
+    if (between(t, c.from, c.to)) fit(y[c.part] - 0.002, 0.0019 * precision);
   }
   for (const p of plants) {
     const s = p.side;
@@ -161,16 +158,25 @@ function objective(t: number, row: readonly number[], source: readonly number[],
     const ball = attachmentPosition(world, rig.landmarks[`ball.${s}`]);
     const tip = attachmentPosition(world, rig.landmarks[`toeTip.${s}`]);
     const delta = Math.max(0, p.start - t, t - p.end);
+    if (delta > 0 && delta <= 5) {
+      const rise = [0, 0.016, 0.035, 0.055, 0.067, 0.075][delta];
+      fit(Math.min(0, y[`foot.${s}`] - rise), 0.003 * precision);
+    }
     if (delta <= 3) {
-      const sigma = delta === 0 ? 0.0028 * precision : 0.015 * delta * delta;
+      const sigma = delta === 0 ? 0.0023 * precision : 0.006 * delta * delta;
+      const yaw = (p.yaw ?? 0) * Math.PI / 180;
       const to = (point: Vec3, z: number, flat: boolean) => {
-        fit(point[0] - p.x, sigma);
-        fit(point[2] - p.z - z * COURIER.footLength, sigma);
+        fit(point[0] - p.x - Math.sin(yaw) * z * COURIER.footLength, sigma);
+        fit(point[2] - p.z - Math.cos(yaw) * z * COURIER.footLength, sigma);
         if (flat) fit(point[1] - 0.002, sigma);
       };
       if (t <= p.lift) to(heel, -0.22, delta === 0);
-      to(ball, 0.51, delta === 0);
-      to(tip, 0.78, delta === 0);
+      if (!p.settle || t >= p.settle) {
+        to(ball, 0.51, delta === 0);
+        to(tip, 0.78, delta === 0);
+      } else {
+        fit(tip[1] - (p.settle - t) * 0.04, 0.026 * precision);
+      }
       if (delta === 0) fit(row[legBase(s) + 5], 2.0 * precision);
     }
   }
@@ -185,10 +191,13 @@ function objective(t: number, row: readonly number[], source: readonly number[],
     const finger = point(world, joint, 0, -0.18, 0);
     const palm = point(world, joint, -sign * 0.05, 0, 0);
     const delta = Math.max(0, start - t, t - end);
+    if (delta > 0 && delta <= 4) {
+      fit(Math.min(0, y[`fingers.${s}`] - [0, 0.015, 0.036, 0.063, 0.09][delta]), 0.003 * precision);
+    }
     if (delta <= 3) {
-      const tolerance = delta === 0 ? 0.006 * precision : 0.026 * delta * delta;
-      fit(base[0] - (right ? -0.157 : 0.223), tolerance);
-      fit(base[2] - (right ? 1.362 : 1.455), tolerance);
+      const tolerance = delta === 0 ? 0.0038 * precision : 0.017 * delta * delta;
+      fit(base[0] - (right ? -0.228 : 0.302), tolerance);
+      fit(base[2] - (right ? 1.385 : 1.48), tolerance);
       if (!delta) {
         fit(base[1] - 0.033, 0.003 * precision);
         fit(finger[1] - 0.017, 0.004 * precision);
@@ -198,15 +207,65 @@ function objective(t: number, row: readonly number[], source: readonly number[],
       }
     }
   }
+  // Keep the hands outside the knees as they sweep past the temple.
+  for (const s of SIDES) {
+    const sign = s === 'r' ? -1 : 1;
+    const wrist = jointPosition(world, `hand.${s}`);
+    const elbow = jointPosition(world, `forearm.${s}`);
+    const knee = jointPosition(world, `shin.${s}`);
+    if (between(t, 47, 60)) {
+      fit(Math.min(0, sign * wrist[0] - 0.29), 0.042);
+      fit(Math.min(0, sign * elbow[0] - 0.34), 0.029);
+      fit(Math.max(0, sign * knee[0] - 0.21), 0.036);
+    }
+    if (t <= 22 || t >= 80) fit(Math.min(0, sign * wrist[0] - 0.225), 0.025);
+  }
+  separations(world, (a, b, d) => {
+    const soft = a.section === 1 && b.section === 6;
+    fit(Math.min(0, d - (soft ? -0.002 : 0.012)), (soft ? 0.006 : 0.0045) * precision);
+  });
+  if (between(t, 60, 76)) {
+    fit(row[1] + row[4] - source[1] - source[4], 4);
+  }
+  if (between(t, 47, 49)) fit(Math.min(0, y['blade.l'] - y['blade.r'] - 0.11), 0.008);
+  if (between(t, 56, 59)) fit(Math.min(0, y['seat.r'] - y['seat.l'] - 0.046), 0.003);
+  if (between(t, 43, 48)) {
+    // At push-off the right leg unfolds behind the dive before the heel chases the hip.
+    fit(Math.max(0, row[13] - 33 - 3 * (t - 43)), 6);
+  }
+  if (between(t, 52, 57)) fit(Math.min(0, row[17] - 126), 1.65);
+  if (t <= 25 || t >= 78) fit(row[0] - source[0], 0.62);
+  if (between(t, 29, 38)) {
+    const ideal = Math.min(0.45, 0.25 + 0.032 * (t - 29));
+    for (const s of SIDES) {
+      const z = jointPosition(world, `hand.${s}`)[2] - course(t)[2];
+      fit(Math.min(0, z - ideal), 0.043);
+    }
+  }
   return e;
+}
+
+function motionLimits(scale: number): DifferenceLimit[] {
+  const limits: DifferenceLimit[] = [];
+  // Gravity in centimetres per tick squared. The feet can only push upwards.
+  const g = GRAVITY * 100 / 3600;
+  limits.push({ channel: 0, order: 2, from: 1, to: LAST - 1, min: -g, max: 1.05, tolerance: 0.022 * scale });
+  for (const [from,to] of [[2,7], [21,26], [76,81], [96,99]]) {
+    limits.push({ channel: 0, order: 2, from, to, min: -g, max: -g, tolerance: 0.035 * scale });
+  }
+  for (const channel of [1, 10, 13, 17, 20, 26, 29, 35, 38]) {
+    const max = channel === 1 ? 11.55 : channel === 26 || channel === 35 ? 10.8 : 11.6;
+    limits.push({ channel, order: 1, from: 1, to: LAST, min: -max, max, tolerance: (channel === 1 ? 0.11 : 0.23) * scale });
+  }
+  return limits;
 }
 
 export function rehearse(iterations: number, log?: (step: FitStep) => void): number[][] {
   const action = Array.from({ length: LAST + 1 }, (_, t) => score(t));
   let seed = action;
-  for (const precision of [4, 1]) {
+  for (const precision of [4, 1.8, 0.78]) {
     seed = fitTrajectory({
-      seed, acceleration, jerk: acceleration.map(x => x * 0.85),
+      seed, acceleration, limits: motionLimits(precision), jerk: acceleration.map(x => x * 0.85),
       speed: acceleration.map(x => x * 12),
       errors: (t, row) => objective(t, row, action[t], precision),
     }, iterations, log);

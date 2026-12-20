@@ -27,6 +27,21 @@ describe('offline contact fitting', () => {
     expect(result[10][0]).toBeLessThan(2.2);
   });
 
+  it('applies velocity limits at an interval and acceleration at its centre', () => {
+    const seed = [[0], [1], [4], [9], [16]];
+    const path = fitTrajectory({
+      seed, acceleration: [Infinity],
+      limits: [
+        { channel: 0, order: 1, from: 1, to: 1, min: 0, max: 0, tolerance: 0.001 },
+        { channel: 0, order: 2, from: 3, to: 3, min: -1, max: 0, tolerance: 0.001 },
+      ],
+      errors: (t, [x]) => [x - seed[t][0]],
+    }, 8);
+    expect(path[0][0]).toBeCloseTo(0.5, 4);
+    expect(path[1][0]).toBeCloseTo(0.5, 4);
+    expect(path[2][0] - 2 * path[3][0] + path[4][0]).toBeCloseTo(0, 4);
+  });
+
   it('refuses invalid channel shapes and unstable residual counts', () => {
     const basic = { seed: [[0]], acceleration: [1], errors: () => [1] };
     expect(() => fitTrajectory({ ...basic, acceleration: [] }, 1)).toThrow(/tolerance/);
