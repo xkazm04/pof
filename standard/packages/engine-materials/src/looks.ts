@@ -1,0 +1,250 @@
+/**
+ * The two looks as data. A look is an id and a flat record of numbers and lists of numbers: every value that
+ * differs between the looks, and the shared ones that are tuned with them (sun and sky defaults, exposure, the
+ * display curve, fog, water). The shading functions read nothing else, so a look and its hash say everything
+ * about how a frame is shaded.
+ *
+ * Units and conventions:
+ *  - Colours are linear, scene-referred RGB with sRGB primaries.
+ *  - `sunRadiance` is the radiance a white diffuse surface facing the sun reflects (the sun's irradiance over pi).
+ *    Sky and ground colours are radiances of the dome. With both in the same unit, a diffuse surface is
+ *    `albedo x (sun x cosine + ambient)` with no pi anywhere.
+ *  - A per-family table has `FAMILY_SLOTS` entries: slot 0 is a material with no family, then one slot per entry
+ *    of `MATERIAL_FAMILIES` in its order. `paletteTint` has three numbers a slot.
+ *
+ * The values are tunable until the phase's Task 12 freezes them. A changed value is a changed hash.
+ */
+import { MATERIAL_FAMILIES, type MaterialFamily } from '@pof-std/contracts';
+import type { Vec3 } from './vec.ts';
+
+/** The looks the trial builds. `-v1` is part of the id: a changed look is a new id or a new hash, never a silent edit. */
+export const LOOK_IDS = ['realistic-v1', 'stylised-v1'] as const;
+export type LookId = (typeof LOOK_IDS)[number];
+
+/** Slots in a per-family table: one for "no family", then one per material family. */
+export const FAMILY_SLOTS = MATERIAL_FAMILIES.length + 1;
+
+/** The slot of a family in a per-family table: 0 without a family, else 1 + its position in `MATERIAL_FAMILIES`. */
+export function familyIndex(family: MaterialFamily | undefined): number {
+  return family === undefined ? 0 : MATERIAL_FAMILIES.indexOf(family) + 1;
+}
+
+/** What both looks carry. */
+export type SharedLookParams = {
+  /** Toward the sun. The terrain bake's fixed direction, as the bake states it (not yet a unit vector). */
+  readonly sunDirection: Vec3;
+  readonly sunRadiance: Vec3;
+  readonly skyZenith: Vec3;
+  readonly skyHorizon: Vec3;
+  /** The radiance of the lit ground, as the lower half of the dome. */
+  readonly ground: Vec3;
+  /** The sun's light fades in between these two values of its direction's y (see `sunElevationFade`). */
+  readonly sunFade: readonly [number, number];
+  /** Multiplies linear radiance before the display curve. */
+  readonly exposure: number;
+  /** `a, b, c, d, e` of the display curve `x(ax + b) / (x(cx + d) + e)`. */
+  readonly displayCurve: readonly [number, number, number, number, number];
+  /** Fog density per metre at world height 0. */
+  readonly fogDensity: number;
+  /** How fast the density falls with height, per metre: `density x exp(-falloff x y)`. */
+  readonly fogHeightFalloff: number;
+  /** Multiplies the horizon colour to give the fog colour. */
+  readonly fogTint: Vec3;
+  /** The sky gradient's exponent on the direction's y. Below 1 the horizon band is narrow. */
+  readonly skyExponent: number;
+  /** Half the width, in direction y, of the blend from ground to sky across the horizon. */
+  readonly horizonSoftness: number;
+  /** The sun glow in the sky, as a share of `sunRadiance`. */
+  readonly sunGlowStrength: number;
+  /** The glow's exponent on the cosine to the sun: higher is tighter. */
+  readonly sunGlowExponent: number;
+  /** Water over a bed at depth 0: its diffuse colour. */
+  readonly waterShallow: Vec3;
+  /** Water over a deep bed: its diffuse colour. */
+  readonly waterDeep: Vec3;
+  /** Per metre: the shallow colour's share is `exp(-extinction x depth)`. */
+  readonly waterExtinction: number;
+  /** Per metre: reflection and glint fade in from the shore as `1 - exp(-fade x depth)`. */
+  readonly waterShoreFade: number;
+  /** Water's reflectance looking straight down. */
+  readonly waterF0: number;
+};
+
+/** What only the realistic look carries. */
+export type RealisticParams = SharedLookParams & {
+  /** The lowest roughness the specular lobe is evaluated at: below it the highlight aliases. */
+  readonly roughnessFloor: number;
+  /** The reflectance of a non-metal looking straight on. */
+  readonly dielectricF0: number;
+  /** How much of the occlusion applies to the environment specular (0 none, 1 all). */
+  readonly specularOcclusion: number;
+  /** Water's roughness for the sun glint. */
+  readonly waterRoughness: number;
+};
+
+/** What only the stylised look carries. */
+export type StylisedParams = SharedLookParams & {
+  /** How far the band normal bends from the geometric normal toward the mapped one (0 none, 1 all). */
+  readonly normalDetail: number;
+  /** Extra mip bias an executor applies when it samples the normal map. Only carried here. */
+  readonly normalMipBias: number;
+  /** Per family: how far the colour moves from the fine sample to the coarse one. */
+  readonly colourSuppression: readonly number[];
+  /** Per family: saturation about the luma (1 unchanged). */
+  readonly paletteSaturation: readonly number[];
+  /** Per family, three numbers: a colour multiplier after the saturation. */
+  readonly paletteTint: readonly number[];
+  /** The two values of N.L where the bands change. */
+  readonly bandThresholds: readonly [number, number];
+  /** The sun's share in the middle band and in the top band (the lowest band has none). */
+  readonly bandLevels: readonly [number, number];
+  /** Half the width, in N.L, of the softened step between two bands. */
+  readonly bandSoftness: number;
+  /** The sun visibility where a cast shadow's edge sits. */
+  readonly shadowEdge: number;
+  /** Half the width, in visibility, of the softened shadow edge. */
+  readonly shadowSoftness: number;
+  /** The hue of shade, as a colour multiplier on the ambient's luma. */
+  readonly shadeTint: Vec3;
+  /** How far the shade light moves from the plain ambient to the tinted one. */
+  readonly shadeTintAmount: number;
+  /** How much of the occlusion applies to the shade light. */
+  readonly occlusionStrength: number;
+  /** How much of its colour a full metal keeps in the diffuse bands. */
+  readonly metalBody: number;
+  /** Per family: the strength of the specular accent. Zero for most. */
+  readonly accentStrength: readonly number[];
+  /** The value of N.H at the accent's edge, for roughness 0 and for roughness 1. */
+  readonly accentEdge: readonly [number, number];
+  /** Half the width, in N.H, of the accent's soft edge. */
+  readonly accentSoftness: number;
+  /** How many planes the fog amount is grouped into. */
+  readonly fogPlanes: number;
+  /** Half the width of the softened step between two planes, as a share of one plane (at most 0.5). */
+  readonly fogPlaneSoftness: number;
+  /** The strength of the sun accent on water. */
+  readonly waterAccent: number;
+  /** The value of N.H at the edge of the water accent. Water is flat, so it sits much nearer 1 than `accentEdge`. */
+  readonly waterAccentEdge: number;
+  /** Half the width, in N.H, of the water accent's soft edge. */
+  readonly waterAccentSoftness: number;
+};
+
+export interface RealisticLook {
+  readonly id: 'realistic-v1';
+  readonly params: RealisticParams;
+}
+
+export interface StylisedLook {
+  readonly id: 'stylised-v1';
+  readonly params: StylisedParams;
+}
+
+/**
+ * A look: an id and its parameters. The id says which of the two shading paths reads them. As data it is a flat
+ * `Record<string, number | readonly number[]>`, which is how `lookHash` and an executor's uniform packer read it.
+ */
+export type LookDefinition = RealisticLook | StylisedLook;
+
+/** Freezes a look, its parameter record and every list in it. */
+function frozen<T extends LookDefinition>(look: T): T {
+  for (const value of Object.values(look.params)) Object.freeze(value);
+  Object.freeze(look.params);
+  return Object.freeze(look);
+}
+
+/**
+ * Grounded realism. Sun, sky, exposure and curve are set together against the reference materials: the sun is
+ * about five times the open-shade ambient on a surface facing it, and the curve is the ACES fit with its second
+ * coefficient raised from 0.03 to 0.08, a lifted toe, so dark materials in shade keep their colour instead of
+ * crushing to black.
+ */
+const REALISTIC: RealisticLook = frozen({
+  id: 'realistic-v1',
+  params: {
+    sunDirection: [0.45, 0.7, 0.55],
+    sunRadiance: [3, 2.82, 2.5],
+    skyZenith: [0.41, 0.6, 1],
+    skyHorizon: [0.9, 0.98, 1.1],
+    ground: [0.46, 0.44, 0.36],
+    sunFade: [-0.02, 0.12],
+    exposure: 0.22,
+    displayCurve: [2.51, 0.08, 2.43, 0.59, 0.14],
+    fogDensity: 0.0007,
+    fogHeightFalloff: 0.004,
+    fogTint: [1, 1, 1],
+    skyExponent: 0.45,
+    horizonSoftness: 0.04,
+    sunGlowStrength: 0.25,
+    sunGlowExponent: 24,
+    waterShallow: [0.16, 0.2, 0.15],
+    waterDeep: [0.02, 0.06, 0.07],
+    waterExtinction: 0.9,
+    waterShoreFade: 4,
+    waterF0: 0.02,
+    roughnessFloor: 0.08,
+    dielectricF0: 0.04,
+    specularOcclusion: 0.6,
+    waterRoughness: 0.12,
+  },
+});
+
+/**
+ * The stylised look. Its own sky (cleaner blue, darker ground, so shade is lighter on top than below), a display
+ * curve with a slope of 1 at black and a soft shoulder (colours stay clean through the mid-tones), violet shade
+ * against the warm sun, and denser fog so the four distance planes all fall inside a 1 km view.
+ * Per-family tables, in slot order: none, ground, stone, timber, plaster, fabric, metal, vegetation, painted.
+ */
+const STYLISED: StylisedLook = frozen({
+  id: 'stylised-v1',
+  params: {
+    sunDirection: [0.45, 0.7, 0.55],
+    sunRadiance: [3, 2.82, 2.5],
+    skyZenith: [0.25, 0.45, 1],
+    skyHorizon: [0.8, 0.95, 1.15],
+    ground: [0.32, 0.29, 0.22],
+    sunFade: [-0.02, 0.12],
+    exposure: 0.3,
+    displayCurve: [1.6, 0.35, 1.5, 0.5, 0.35],
+    fogDensity: 0.0011,
+    fogHeightFalloff: 0.004,
+    fogTint: [0.8, 0.88, 1.1],
+    skyExponent: 0.6,
+    horizonSoftness: 0.04,
+    sunGlowStrength: 0.2,
+    sunGlowExponent: 12,
+    waterShallow: [0.14, 0.24, 0.2],
+    waterDeep: [0.02, 0.08, 0.12],
+    waterExtinction: 0.9,
+    waterShoreFade: 4,
+    waterF0: 0.02,
+    normalDetail: 0.35,
+    normalMipBias: 2,
+    colourSuppression: [0.5, 0.7, 0.6, 0.5, 0.8, 0.5, 0.3, 0.7, 0.5],
+    paletteSaturation: [1, 1.1, 1, 1.15, 0.95, 1.2, 0.9, 1.1, 1.15],
+    paletteTint: [1, 1, 1, 1.04, 1.02, 0.9, 0.97, 0.98, 1.05, 1.08, 0.98, 0.88, 1.05, 1.02, 0.96, 1, 1, 1, 0.95, 1, 1.08, 0.95, 1.06, 0.85, 1.05, 1, 0.94],
+    bandThresholds: [0.05, 0.55],
+    bandLevels: [0.5, 0.9],
+    bandSoftness: 0.06,
+    shadowEdge: 0.5,
+    shadowSoftness: 0.15,
+    shadeTint: [1.1, 0.98, 1.56],
+    shadeTintAmount: 0.85,
+    occlusionStrength: 0.5,
+    metalBody: 0.45,
+    accentStrength: [0, 0, 0, 0, 0, 0, 1, 0, 0],
+    accentEdge: [0.97, 0.8],
+    accentSoftness: 0.02,
+    fogPlanes: 4,
+    fogPlaneSoftness: 0.25,
+    waterAccent: 0.8,
+    waterAccentEdge: 0.998,
+    waterAccentSoftness: 0.0015,
+  },
+});
+
+/** The two looks, frozen. */
+export const LOOKS: { readonly 'realistic-v1': RealisticLook; readonly 'stylised-v1': StylisedLook } = Object.freeze({
+  'realistic-v1': REALISTIC,
+  'stylised-v1': STYLISED,
+});

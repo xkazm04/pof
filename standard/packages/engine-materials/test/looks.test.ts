@@ -1,9 +1,141 @@
+import { MATERIAL_FAMILIES } from '@pof-std/contracts';
 import { describe, expect, it } from 'vitest';
-import { LOOK_IDS } from '../src/index.ts';
+import { FAMILY_SLOTS, LOOK_IDS, lookHash, LOOKS, type LookId } from '../src/index.ts';
+
+type Params = Readonly<Record<string, number | readonly number[]>>;
+/** The shape the plan gives a look: an id and a flat record of numbers and lists of numbers. */
+const generic = (id: LookId): { readonly id: LookId; readonly params: Params } => LOOKS[id];
+
+/** The next float32 above `v`: the smallest change a shader uniform can see. */
+function nudge(v: number): number {
+  const f = new Float32Array([v]);
+  const bits = new Uint32Array(f.buffer);
+  bits[0] += v < 0 ? -1 : 1;
+  return f[0];
+}
 
 describe('the looks', () => {
   it('are two, and each id carries its version', () => {
     expect(LOOK_IDS).toEqual(['realistic-v1', 'stylised-v1']);
     for (const id of LOOK_IDS) expect(id).toMatch(/-v\d+$/);
+  });
+
+  it('are data: an id and a record of finite numbers and lists of finite numbers', () => {
+    for (const id of LOOK_IDS) {
+      const look = generic(id);
+      expect(look.id).toBe(id);
+      expect(Object.keys(look.params).length).toBeGreaterThan(10);
+      for (const [key, value] of Object.entries(look.params)) {
+        const numbers = typeof value === 'number' ? [value] : value;
+        expect(numbers.length, key).toBeGreaterThan(0);
+        for (const n of numbers) expect(Number.isFinite(n), key).toBe(true);
+      }
+    }
+  });
+
+  it('are frozen all the way down', () => {
+    expect(Object.isFrozen(LOOKS)).toBe(true);
+    for (const id of LOOK_IDS) {
+      const look = generic(id);
+      expect(Object.isFrozen(look)).toBe(true);
+      expect(Object.isFrozen(look.params)).toBe(true);
+      for (const value of Object.values(look.params)) expect(Object.isFrozen(value)).toBe(true);
+      expect(() => {
+        (look.params as Record<string, unknown>).exposure = 9;
+      }).toThrow(TypeError);
+    }
+  });
+
+  it('give every family table one slot for "no family" and one per material family', () => {
+    expect(FAMILY_SLOTS).toBe(MATERIAL_FAMILIES.length + 1);
+    const s = LOOKS['stylised-v1'].params;
+    expect(s.colourSuppression).toHaveLength(FAMILY_SLOTS);
+    expect(s.paletteSaturation).toHaveLength(FAMILY_SLOTS);
+    expect(s.accentStrength).toHaveLength(FAMILY_SLOTS);
+    expect(s.paletteTint).toHaveLength(FAMILY_SLOTS * 3);
+  });
+
+  it('keep every softness above zero, so no smoothstep divides by zero, and the plane softness within its step', () => {
+    const s = LOOKS['stylised-v1'].params;
+    for (const w of [s.bandSoftness, s.shadowSoftness, s.accentSoftness, s.waterAccentSoftness, s.fogPlaneSoftness]) expect(w).toBeGreaterThan(0);
+    expect(s.fogPlaneSoftness).toBeLessThanOrEqual(0.5);
+    expect(s.fogPlanes).toBeGreaterThanOrEqual(1);
+    expect(s.bandThresholds[0]).toBeLessThan(s.bandThresholds[1]);
+    expect(s.bandLevels[0]).toBeGreaterThan(0); // the accent gate divides by it
+    expect(s.bandLevels[0]).toBeLessThan(s.bandLevels[1]);
+    for (const id of LOOK_IDS) {
+      const p = LOOKS[id].params;
+      expect(p.horizonSoftness).toBeGreaterThan(0);
+      expect(p.sunFade[0]).toBeLessThan(p.sunFade[1]);
+      expect(p.displayCurve[4]).toBeGreaterThan(0); // the curve's denominator at 0
+    }
+  });
+
+  it('carry the three controls an executor needs for sampling', () => {
+    const s = LOOKS['stylised-v1'].params;
+    expect(s.normalDetail).toBeGreaterThanOrEqual(0);
+    expect(s.normalDetail).toBeLessThanOrEqual(1);
+    expect(s.normalMipBias).toBeGreaterThanOrEqual(0);
+    for (const v of s.colourSuppression) {
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+describe('lookHash', () => {
+  it('is FNV-1a over the canonical encoding: a pinned value, the same on every run', () => {
+    // Worked out outside this package: the id and each key as UTF-16 code units (low byte first) with a zero
+    // terminator, keys in ascending order, each followed by a tag byte (0 a number, 1 a list), the count as a
+    // little-endian u32 and the numbers as little-endian float32; 40 bytes for this definition.
+    const def = { id: 'x-v1', params: { b: 1, a: [0.5, 2] } };
+    expect(lookHash(def)).toBe(0xce467ea8);
+    expect(lookHash(def)).toBe(lookHash(def));
+  });
+
+  it('is an unsigned 32-bit integer for both looks, and the looks differ', () => {
+    for (const id of LOOK_IDS) {
+      const h = lookHash(LOOKS[id]);
+      expect(Number.isInteger(h)).toBe(true);
+      expect(h).toBeGreaterThanOrEqual(0);
+      expect(h).toBeLessThanOrEqual(0xffffffff);
+    }
+    expect(lookHash(LOOKS['realistic-v1'])).not.toBe(lookHash(LOOKS['stylised-v1']));
+  });
+
+  it('does not depend on the order the keys were written in', () => {
+    for (const id of LOOK_IDS) {
+      const look = generic(id);
+      const reversed = Object.fromEntries(Object.entries(look.params).reverse());
+      expect(Object.keys(reversed)[0]).not.toBe(Object.keys(look.params)[0]);
+      expect(lookHash({ id, params: reversed })).toBe(lookHash(look));
+    }
+  });
+
+  it('changes when any single number changes by the smallest float32 step', () => {
+    for (const id of LOOK_IDS) {
+      const look = generic(id);
+      const base = lookHash(look);
+      let changed = 0;
+      for (const [key, value] of Object.entries(look.params)) {
+        const numbers = typeof value === 'number' ? [value] : value;
+        for (let i = 0; i < numbers.length; i++) {
+          const moved = typeof value === 'number' ? nudge(value) : numbers.map((n, j) => (j === i ? nudge(n) : n));
+          expect(lookHash({ id, params: { ...look.params, [key]: moved } }), `${id} ${key}[${i}]`).not.toBe(base);
+          changed++;
+        }
+      }
+      expect(changed).toBeGreaterThan(30);
+    }
+  });
+
+  it('changes with the id, with a renamed key, and tells a number from a list of one', () => {
+    const params = { a: 1, b: [2, 3] };
+    const base = lookHash({ id: 'x-v1', params });
+    expect(lookHash({ id: 'x-v2', params })).not.toBe(base);
+    expect(lookHash({ id: 'x-v1', params: { a: 1, c: [2, 3] } })).not.toBe(base);
+    expect(lookHash({ id: 'x-v1', params: { a: [1], b: [2, 3] } })).not.toBe(base);
+    // A number that moves from one list to the next key is a different look.
+    expect(lookHash({ id: 'x-v1', params: { a: [1, 2], b: [3] } })).not.toBe(lookHash({ id: 'x-v1', params: { a: [1], b: [2, 3] } }));
   });
 });
