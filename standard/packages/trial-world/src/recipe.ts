@@ -109,6 +109,9 @@ export interface RockRecipe {
 /** The most buildings a town can hold: building n takes entity ids base + 64 n .. + 63, and base + 4096 is the first abutment. */
 export const MAX_BUILDINGS = 63;
 
+/** A cell's coarse layer draws the cell's heightfield at this stride (cookShard.ts). */
+export const CELL_COARSE_STRIDE = 4;
+
 /** Coarse heightfields (shard and root) sample the world every 2 m, on the lattice through the world's 0. */
 export const COARSE_SPACING = 2;
 

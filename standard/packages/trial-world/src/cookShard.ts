@@ -15,7 +15,7 @@ import type { CookedAsset } from './cookAssets.ts';
 import { putHeightfield, regionHeightfield, terrainMaterial, type Region, type TerrainCooker, type TerrainTextures } from './cookTerrain.ts';
 import type { Interior } from './interior.ts';
 import { ABUTMENT_OFFSET, BRIDGE_SPAN_OFFSET, type Box, type Layout, type Site } from './layout.ts';
-import { COARSE_SPACING, type Recipe } from './recipe.ts';
+import { CELL_COARSE_STRIDE, COARSE_SPACING, type Recipe } from './recipe.ts';
 import { cellHeightfield } from './terrain.ts';
 import { rotate, twistYaw } from './geometry2d.ts';
 import type { KitAsset } from './kits/kitTypes.ts';
@@ -24,8 +24,8 @@ import { waterEntity } from './water.ts';
 import type { WorldFn } from './worldFn.ts';
 
 export { COARSE_SPACING } from './recipe.ts';
-/** A cell's coarse layer draws its heightfield at this stride. */
-export const CELL_COARSE_STRIDE = 4;
+/** A cell's coarse layer draws its heightfield at this stride (recipe.ts; the river surface's shore rule reads it too). */
+export { CELL_COARSE_STRIDE };
 /** The interior's room shell: the building's entity plus this. */
 export const ROOM_SHELL_OFFSET = 63;
 export const SHARD_TERRAIN_OFFSET = 8192;

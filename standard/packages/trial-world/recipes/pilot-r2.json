@@ -14,7 +14,7 @@
   "jobs": 8,
   "town": { "centre": [-150, 160], "radius": 90, "buildings": [40, 60], "plan": { "squareSide": 28, "streets": 4, "streetWidth": 6, "ringLane": true, "setbackMax": 1.5, "landmark": { "asset": "Stone_mill", "scale": 1.5 }, "enclosureMin": 0.6 } },
   "rocks": { "clusterSpacing": 12, "clusterRocks": [3, 9], "dominantScaleMax": 3, "tiltMaxDegrees": 25, "burial": [0.1, 0.25] },
-  "water": { "cellStep": 1.5, "fallbackStep": 8, "bankReach": 1, "tileMetres": 8 },
+  "water": { "cellStep": 0.5, "fallbackStep": 8, "bankReach": 1, "tileMetres": 8 },
   "figure": { "costume": "miller-linen", "doorwayCostume": "miller-indigo" },
   "bridge": { "a": [60, -10], "b": [100, -60] },
   "routes": { "ruralMetres": [6000, 8000], "margin": 48, "approachMetres": 300, "orbitRadius": 40 }

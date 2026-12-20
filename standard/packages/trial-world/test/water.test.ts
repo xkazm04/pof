@@ -6,21 +6,21 @@
  */
 import { WATER_DEPTH_RANGE_METRES } from '@pof-std/contracts';
 import { encodePms1 } from '@pof-std/engine-cook';
-import { cellBounds, cellEntityId, decodePms1, ENTITIES_PER_CELL, reservedEntityBase } from '@pof-std/engine-world';
+import { cellBounds, cellEntityId, decodePms1, ENTITIES_PER_CELL, groundHeightAt, reservedEntityBase } from '@pof-std/engine-world';
 import { describe, expect, it } from 'vitest';
 import { ROOT_TERRAIN_OFFSET, SHARD_TERRAIN_OFFSET } from '../src/cookShard.ts';
 import { rockGround } from '../src/grounding.ts';
 import { ABUTMENT_OFFSET, BRIDGE_SPAN_COUNT, BRIDGE_SPAN_OFFSET } from '../src/layout.ts';
-import type { Recipe } from '../src/recipe.ts';
+import { CELL_COARSE_STRIDE, type Recipe } from '../src/recipe.ts';
 import { MAX_PROPS, PROP_OFFSET } from '../src/townPlan.ts';
 import {
-  WATER_FALLBACK_DROP, WATER_FALLBACK_OFFSET, WATER_LOCAL, preparedWater, waterCellMesh, waterEntity, waterFallbackMesh, waterImages,
-  waveNormalImage, type WaterMesh,
+  OPEN_BLOCK, SHORE_MARGIN, WATER_FALLBACK_DROP, WATER_FALLBACK_OFFSET, WATER_LOCAL, preparedWater, waterCellMesh, waterEntity, waterFallbackMesh,
+  waterImages, waveNormalImage, type WaterMesh,
 } from '../src/water.ts';
 import { createWorldFn } from '../src/worldFn.ts';
 import { KM } from './testRecipes.ts';
 
-const R: Recipe = { ...KM, water: { cellStep: 1.5, fallbackStep: 8, bankReach: 1, tileMetres: 8 } };
+const R: Recipe = { ...KM, water: { cellStep: 0.5, fallbackStep: 8, bankReach: 1, tileMetres: 8 } };
 const fn = createWorldFn(R);
 const ground = rockGround(fn, R);
 const g = R.grid;
@@ -183,6 +183,92 @@ describe('the river surface of a cell', () => {
       expect(Math.abs(step - R.water!.cellStep)).toBeLessThan(0.1);
     }
     expect(wet).toBeGreaterThan(500);
+  });
+
+  it('ends under the bank: every outline edge lies on drawn terrain at least SHORE_MARGIN above the waterline (R48)', () => {
+    // The outline of the whole river: edges only one triangle of all the cell meshes has (an edge on a border between
+    // two water cells is in both meshes, so it is not counted once), minus the grid's own edge.
+    const count = new Map<string, [number, number, number, number, number]>();
+    for (const m of cells.values()) {
+      for (let k = 0; k < m.indices.length; k += 3) {
+        for (let e = 0; e < 3; e++) {
+          const [p, q] = [world(m, m.indices[k + e]), world(m, m.indices[k + ((e + 1) % 3)])].sort((u, w) => u[0] - w[0] || u[1] - w[1]);
+          const key = `${p[0]},${p[1]};${q[0]},${q[1]}`;
+          const c = count.get(key);
+          count.set(key, c === undefined ? [p[0], p[1], q[0], q[1], 1] : [p[0], p[1], q[0], q[1], c[4] + 1]);
+        }
+      }
+    }
+    // The coarse layer's terrain: the cell heightfield at stride 4, engine-world's canonical triangles on a 2 m patch of
+    // the quantised nodes (read back from the detail terrain at the nodes, where it is the node's own value).
+    const s = CELL_COARSE_STRIDE * R.heightSpacing;
+    const q = (h: number): number => Math.round(((h - g.heightMin) * 65535) / (g.heightMax - g.heightMin));
+    const coarse = (x: number, z: number): number => {
+      const i = Math.floor((x - g.originX) / s), j = Math.floor((z - g.originZ) / s);
+      const at = (a: number, b: number): number => q(ground.drawnHeight(g.originX + (i + a) * s, g.originZ + (j + b) * s));
+      const patch = { samples: 2, spacing: s, heightMin: g.heightMin, heightMax: g.heightMax, heights: new Uint16Array([at(0, 0), at(1, 0), at(0, 1), at(1, 1)]) };
+      return groundHeightAt(patch, x - (g.originX + i * s), z - (g.originZ + j * s));
+    };
+    const edgeOfGrid = (v: number): boolean => v === g.originX || v === g.originX + L;
+    let edges = 0, detail = Infinity, far = Infinity;
+    for (const [ax, az, bx, bz, n] of count.values()) {
+      if (n !== 1 || (ax === bx && edgeOfGrid(ax)) || (az === bz && edgeOfGrid(az))) continue;
+      edges++;
+      for (let k = 0; k <= 16; k++) {
+        const x = ax + ((bx - ax) * k) / 16, z = az + ((bz - az) * k) / 16;
+        detail = Math.min(detail, ground.drawnHeight(x, z) - fn.waterline);
+        far = Math.min(far, coarse(x, z) - fn.waterline);
+      }
+    }
+    expect(edges).toBeGreaterThan(1000);
+    expect(SHORE_MARGIN).toBe(0.05);
+    expect(detail).toBeGreaterThanOrEqual(SHORE_MARGIN - 1e-9);
+    expect(far).toBeGreaterThanOrEqual(SHORE_MARGIN - 1e-9);
+  });
+
+  it('is 0.5 m near the banks and OPEN_BLOCK squares in the deep open water, without a T-junction', () => {
+    const step = g.cellSize / Math.round(g.cellSize / R.water!.cellStep);
+    expect(step).toBe(0.5);
+    expect(OPEN_BLOCK).toBe(4);
+    let open = 0, fine = 0;
+    for (const [key, m] of cells) {
+      const [x, z] = key.split(',').map(Number);
+      // The vertices of this mesh and of its four neighbours' (border vertices must match across cells too).
+      const used = new Set<string>();
+      for (const [nx, nz] of [[x, z], [x - 1, z], [x + 1, z], [x, z - 1], [x, z + 1]]) {
+        const o = cells.get(`${nx},${nz}`);
+        if (o === undefined) continue;
+        for (let k = 0; k < o.indices.length; k++) {
+          const w = world(o, o.indices[k]);
+          used.add(`${w[0]},${w[1]}`);
+        }
+      }
+      for (let k = 0; k < m.indices.length; k += 3) {
+        const v = [0, 1, 2].map((e) => world(m, m.indices[k + e]));
+        // Every triangle faces up (its xz winding as the terrain's).
+        const cross = (v[1][1] - v[0][1]) * (v[2][0] - v[0][0]) - (v[1][0] - v[0][0]) * (v[2][1] - v[0][1]);
+        expect(cross, `${key} triangle ${k / 3}`).toBeGreaterThan(0);
+        let longest = 0;
+        for (let e = 0; e < 3; e++) {
+          const [p, q] = [v[e], v[(e + 1) % 3]];
+          const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          longest = Math.max(longest, len);
+          // No lattice point strictly inside an edge is a vertex of this mesh or a neighbour's.
+          const steps = Math.round(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])) / step);
+          for (let s = 1; s < steps; s++) {
+            const t = `${p[0] + ((q[0] - p[0]) * s) / steps},${p[1] + ((q[1] - p[1]) * s) / steps}`;
+            expect(used.has(t), `${key}: T-junction at ${t}`).toBe(false);
+          }
+        }
+        if (longest > 1) {
+          open++;
+          // An open block lies where the depth saturates, so the coarse triangles carry exactly what the fine ones would.
+          for (let e = 0; e < 3; e++) expect(m.depth[m.indices[k + e]]).toBe(255);
+        } else fine++;
+      }
+    }
+    expect(open).toBeGreaterThan(1000);
+    expect(fine).toBeGreaterThan(open);
   });
 });
 

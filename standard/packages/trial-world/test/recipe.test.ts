@@ -62,7 +62,7 @@ describe('parseRecipe', () => {
     expect(r2.value.rocks).toEqual({ clusterSpacing: 12, clusterRocks: [3, 9], dominantScaleMax: 3, tiltMaxDegrees: 25, burial: [0.1, 0.25] });
     expect(r2.value.town.buildings).toEqual([40, 60]);
     expect(r1.value.water).toBeUndefined();
-    expect(r2.value.water).toEqual({ cellStep: 1.5, fallbackStep: 8, bankReach: 1, tileMetres: 8 });
+    expect(r2.value.water).toEqual({ cellStep: 0.5, fallbackStep: 8, bankReach: 1, tileMetres: 8 });
     // The pilot is the same world restricted to a rectangle of cells: every other key equals r2's, so its blobs
     // are the full cook's and the cook cache reuses them.
     const { id: _a, cells, ...pilotRest } = pilot.value;
