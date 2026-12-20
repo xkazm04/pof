@@ -7,7 +7,7 @@
  * scalars. Nothing here comes from a look: a look's parameters are constants of its shaders (`lookConstants.ts`), and
  * the light is whatever the frame says.
  */
-import { DEBUG_KINDS, eyeOf, invert, multiply64 } from '@pof-std/engine-render3d';
+import { DEBUG_KINDS, eyeOf, invert, materialTime, multiply64 } from '@pof-std/engine-render3d';
 import type { FrameLighting, FrameRequest } from '@pof-std/engine-render3d';
 
 /**
@@ -15,11 +15,13 @@ import type { FrameLighting, FrameRequest } from '@pof-std/engine-render3d';
  * through; `eye` the camera's world position (w unused); `viewport` width and height in pixels; `fog` the density, the
  * height falloff and the exposure; `debug` the output's code (`debugCode`) and the range of a `radiance` output;
  * `shadowMatrix` the shadow block's `viewProjection` as it is (identity without a block) and `shadow` its `mapSize`,
- * `depthBias`, `normalBias` and `fadeStart` as they are, `mapSize` 0 when the frame has no shadow block.
+ * `depthBias`, `normalBias` and `fadeStart` as they are, `mapSize` 0 when the frame has no shadow block; `material`
+ * x the frame's material time (`materialTime(tick, alpha)`, seconds, computed here in double precision).
  */
 export const FRAME_BLOCK = [
   ['projection', 'mat4'], ['view', 'mat4'], ['skyInverse', 'mat4'], ['eye', 'vec4'], ['viewport', 'vec4'], ['sunDirection', 'vec4'], ['sunRadiance', 'vec4'],
   ['skyZenith', 'vec4'], ['skyHorizon', 'vec4'], ['ground', 'vec4'], ['fog', 'vec4'], ['debug', 'vec4'], ['shadowMatrix', 'mat4'], ['shadow', 'vec4'],
+  ['material', 'vec4'],
 ] as const;
 
 export type FrameBlockMember = (typeof FRAME_BLOCK)[number][0];
@@ -35,8 +37,8 @@ export const FRAME_BLOCK_OFFSETS: Readonly<Record<FrameBlockMember, number>> = /
   return out;
 })();
 
-/** Floats in the block: four matrices and ten vectors. */
-export const FRAME_BLOCK_FLOATS = 4 * 16 + 10 * 4;
+/** Floats in the block: four matrices and eleven vectors. */
+export const FRAME_BLOCK_FLOATS = 4 * 16 + 11 * 4;
 export const FRAME_BLOCK_BYTES = FRAME_BLOCK_FLOATS * 4;
 
 /** The code of a lit frame's output in `debug.x`: 0 the look's colour, else the position of the debug kind in `DEBUG_KINDS`. A stored role never reaches a lit shader. */
@@ -72,4 +74,5 @@ export function packFrameBlock(f: FrameRequest, out: Float32Array): void {
   const s = f.shadow;
   out.set(s ? s.viewProjection : IDENTITY, o.shadowMatrix);
   out.set(s ? [s.mapSize, s.depthBias, s.normalBias, s.fadeStart] : [0, 0, 0, 0], o.shadow);
+  out.set([materialTime(f.tick, f.alpha), 0, 0, 0], o.material);
 }

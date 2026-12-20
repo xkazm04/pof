@@ -5,8 +5,7 @@
  *
  * What is NOT here, on purpose: the sun's direction and radiance, the sky, the ground, fog density and falloff and the
  * exposure. A look carries defaults for them, and the frame's lighting block carries what is drawn: the shaders read
- * the frame and have no default. `anisotropy` is the sampler's (`lookAnisotropy`), and the water parameters wait for the
- * water path. `accounted` lists every parameter name with where it went, so a test fails when a look gains one that
+ * the frame and have no default. `anisotropy` is the sampler's (`lookAnisotropy`). `accounted` lists every parameter name with where it went, so a test fails when a look gains one that
  * nothing reads.
  */
 import type { LookDefinition } from '@pof-std/engine-materials';
@@ -26,21 +25,21 @@ type Declared = readonly (readonly [string, ConstantShape])[];
 /** Read by both looks' shaders. */
 const SHARED: Declared = [
   ['sunFade', 'vec2'], ['displayCurve', 'floats'], ['fogTint', 'vec3'], ['skyExponent', 'float'], ['horizonSoftness', 'float'], ['sunGlowStrength', 'float'],
-  ['sunGlowExponent', 'float'], ['colourMipBias', 'float'],
+  ['sunGlowExponent', 'float'], ['colourMipBias', 'float'], ['waterShallow', 'vec3'], ['waterDeep', 'vec3'], ['waterExtinction', 'float'],
+  ['waterShoreFade', 'float'], ['waterF0', 'float'],
 ];
-const REALISTIC: Declared = [['roughnessFloor', 'float'], ['dielectricF0', 'float'], ['specularOcclusion', 'float']];
+const REALISTIC: Declared = [['roughnessFloor', 'float'], ['dielectricF0', 'float'], ['specularOcclusion', 'float'], ['waterRoughness', 'float']];
 const STYLISED: Declared = [
   ['normalDetail', 'float'], ['normalMipBias', 'float'], ['colourSuppression', 'floats'], ['paletteSaturation', 'floats'], ['paletteTint', 'vec3s'],
   ['bandThresholds', 'vec2'], ['bandLevels', 'vec2'], ['bandSoftness', 'float'], ['shadowEdge', 'float'], ['shadowSoftness', 'float'], ['shadeTint', 'vec3'],
   ['shadeTintAmount', 'float'], ['occlusionStrength', 'float'], ['shadeFormThreshold', 'float'], ['shadeFormSoftness', 'float'], ['shadeFormLevels', 'vec2'],
   ['shadeFormGroundTint', 'vec3'], ['shadeFormSkyTint', 'vec3'], ['metalBody', 'float'], ['accentStrength', 'floats'], ['accentEdge', 'vec2'],
-  ['accentSoftness', 'float'], ['fogPlanes', 'float'], ['fogPlaneSoftness', 'float'],
+  ['accentSoftness', 'float'], ['fogPlanes', 'float'], ['fogPlaneSoftness', 'float'], ['waterAccent', 'float'], ['waterAccentEdge', 'float'],
+  ['waterAccentSoftness', 'float'],
 ];
 
 /** Parameters the frame's lighting block carries: a look holds only their defaults, and no shader reads them from the look. */
 export const FRAME_CARRIED = ['sunDirection', 'sunRadiance', 'skyZenith', 'skyHorizon', 'ground', 'exposure', 'fogDensity', 'fogHeightFalloff'] as const;
-/** Parameters of the water path, which part 10b draws. */
-export const WATER_PARAMS = ['waterShallow', 'waterDeep', 'waterExtinction', 'waterShoreFade', 'waterF0', 'waterRoughness', 'waterAccent', 'waterAccentEdge', 'waterAccentSoftness'] as const;
 /** Parameters of the sampler, not of a shader. */
 export const SAMPLER_PARAMS = ['anisotropy'] as const;
 
@@ -65,15 +64,14 @@ export function lookConstants(look: LookDefinition): LookConstant[] {
   });
 }
 
-/** Every parameter name of `look`, with what reads it: a shader constant, the frame, the sampler, or the water path. */
-export function accounted(look: LookDefinition): Record<string, 'shader' | 'frame' | 'sampler' | 'water' | 'unread'> {
+/** Every parameter name of `look`, with what reads it: a shader constant, the frame or the sampler. */
+export function accounted(look: LookDefinition): Record<string, 'shader' | 'frame' | 'sampler' | 'unread'> {
   const shader = new Set(lookConstants(look).map((c) => c.name));
-  const out: Record<string, 'shader' | 'frame' | 'sampler' | 'water' | 'unread'> = {};
+  const out: Record<string, 'shader' | 'frame' | 'sampler' | 'unread'> = {};
   for (const name of Object.keys(look.params)) {
     out[name] = shader.has(name) ? 'shader'
       : (FRAME_CARRIED as readonly string[]).includes(name) ? 'frame'
-        : (SAMPLER_PARAMS as readonly string[]).includes(name) ? 'sampler'
-          : (WATER_PARAMS as readonly string[]).includes(name) ? 'water' : 'unread';
+        : (SAMPLER_PARAMS as readonly string[]).includes(name) ? 'sampler' : 'unread';
   }
   return out;
 }

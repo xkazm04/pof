@@ -10,8 +10,8 @@
  * the shadow map near the camera, received as `shadowReceive` states and faded to the bake), fog, exposure and the
  * display curve, the sky where nothing is drawn, masked coverage in colour, id, depth and the shadow pass, and every
  * debug output. A frame with a shadow block draws the shadow map first, in a render pass of its own in the same command
- * encoder (`shadowPass.ts`). Not yet: the water path, so a row whose material is of kind `water` is skipped and counted
- * in a lit frame and never drawn as something else. No look parameter is a default here: the light is the frame's lighting block (`frameBlock.ts`), and a
+ * encoder (`shadowPass.ts`). A row whose material is of kind `water` takes the water path in a lit frame
+ * (`waterModuleWgsl`, the twin of the WebGL2 backend's). No look parameter is a default here: the light is the frame's lighting block (`frameBlock.ts`), and a
  * look's own numbers are constants of the modules compiled for it (`lookConstants.ts`).
  *
  * Resources. A mesh keeps its vertex bytes as they arrive in one buffer and each LOD's indices, at the width they
@@ -28,7 +28,7 @@
  * offers, and a target is reported only when its feature was granted.
  *
  * Counted in no byte entry: each material's 32-byte uniform, each pms1 mesh's 48-byte decode uniform, the 144-byte
- * frame uniform and the 416-byte frame block of a lit frame, the samplers, the 1 x 1 blank texture, the 1 x 1 depth
+ * frame uniform and the 432-byte frame block of a lit frame, the samplers, the 1 x 1 blank texture, the 1 x 1 depth
  * placeholder of the lit frame group, and the up to 3 bytes of padding that round a vertex or index buffer up to whole
  * words. The shadow map is `shadowMapGpu`. None of them is the mesh or texture bytes the
  * boundary delivered (no `ResourceBytes` entry has their scope), and the runtime's ledger reconciles against `meshGpu`
@@ -397,7 +397,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
     const v = world.view();
     const shading = shadingOf(f);
     const lit = f.lighting !== undefined;
-    const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures, shading !== 'unlit'));
+    const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures));
     const casters = plan.shadow?.instances ?? 0;
     ensureInstances(dev, plan.instances + casters);
     let bytes = packInstances(v, plan, staging);
@@ -442,7 +442,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
     let triangles = 0;
     for (const c of plan.groups) {
       const m = c.mesh;
-      const p = pipelines!.get({ layout: m.layout, coverage: c.material.masked ? 'masked' : 'opaque', shading, pass: drawPass });
+      const p = pipelines!.get({ layout: m.layout, coverage: c.material.masked ? 'masked' : 'opaque', shading, pass: drawPass, ...(c.material.water && shading !== 'unlit' ? { water: true as const } : {}) });
       if (p !== current) {
         pass.setPipeline(p);
         current = p;

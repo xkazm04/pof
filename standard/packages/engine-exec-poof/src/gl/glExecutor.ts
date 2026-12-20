@@ -9,8 +9,9 @@
  * bake, the light texture's channels or the row's sun sample, and with a shadow block the shadow map near the camera,
  * received as `shadowReceive` states and faded to the bake), fog, exposure and the display curve, the sky where nothing
  * is drawn, masked coverage in colour, id, depth and the shadow pass, and every debug output. A frame with a shadow
- * block draws the shadow map first (`shadowPass.ts`). Not yet: the water path, so a row whose material is of kind
- * `water` is skipped and counted in a lit frame and never drawn as something else. No look parameter is a default here:
+ * block draws the shadow map first (`shadowPass.ts`). A row whose material is of kind `water` takes the water path in a
+ * lit frame (`waterFragmentGlsl`: two scrolling samples of its wave normal texture at material time, the whiteout blend
+ * turned by the row's tangent frame, the depth from the vertex colour's alpha, `waterColor`). No look parameter is a default here:
  * the light is the frame's lighting block (`frameBlock.ts`), and a look's own numbers are constants of the shaders
  * compiled for it (`lookConstants.ts`).
  *
@@ -27,7 +28,7 @@
  * pointed again only when its group starts at another instance than the last time that vertex array was drawn (WebGL2
  * has no base instance, so the offset lives in the attribute pointers, which the vertex array remembers across frames).
  *
- * Counted in no byte entry: the sampler objects, the 1 x 1 blank texture (4 bytes), the 416-byte frame block of a lit
+ * Counted in no byte entry: the sampler objects, the 1 x 1 blank texture (4 bytes), the 432-byte frame block of a lit
  * frame and the linked programs. The shadow map is `shadowMapGpu`. None
  * of them is a mesh or texture applied through applyResources (no `ResourceBytes` entry has their scope), and the
  * runtime's ledger reconciles against `meshGpu` and `textureGpu` only, so leaving them out cannot unbalance it.
@@ -475,7 +476,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
     const v = world.view();
     const shading = shadingOf(f);
     const lit = f.lighting !== undefined;
-    const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures, shading !== 'unlit'));
+    const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures));
     const casters = plan.shadow?.instances ?? 0;
     ensureInstances(g, plan.instances + casters);
     let bytes = packInstances(v, plan, staging);
@@ -514,7 +515,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
     for (const c of plan.groups) {
       const m = c.mesh;
       const mat = c.material;
-      const p = programs!.get({ layout: m.layout, coverage: mat.masked ? 'masked' : 'opaque', shading, pass });
+      const p = programs!.get({ layout: m.layout, coverage: mat.masked ? 'masked' : 'opaque', shading, pass, ...(mat.water && shading !== 'unlit' ? { water: true as const } : {}) });
       if (p !== current) {
         g.useProgram(p.program);
         current = p;

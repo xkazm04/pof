@@ -14,7 +14,7 @@ import type { MeshLayout } from '@pof-std/engine-render3d';
 import { PMS1_LAYOUT_OFFSETS } from '@pof-std/engine-render3d';
 import { INSTANCE_BYTES, INSTANCE_OFFSETS } from '../drawGroups.ts';
 import { INIT_VARIANTS, shadowKey, skyKey, variantKey, type DrawPass, type Variant } from '../lit/variants.ts';
-import { LIT_LOC, litModuleWgsl, skyModuleWgsl } from './litShaders.ts';
+import { LIT_LOC, litModuleWgsl, skyModuleWgsl, waterModuleWgsl } from './litShaders.ts';
 import { LOC, WGSL } from './shaders.ts';
 import { SHADOW_FORMAT, shadowModuleWgsl } from './shadowPass.ts';
 import { COLOR_FORMAT, DEPTH_FORMAT, ID_FORMAT } from './targets.ts';
@@ -148,9 +148,11 @@ export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present:
   /** The descriptor of a surface variant. */
   function descriptor(v: Variant): GPURenderPipelineDescriptor {
     const lit = v.shading !== 'unlit';
-    const module = lit
-      ? dev.createShaderModule({ label: `poof ${variantKey(v)}`, code: litModuleWgsl({ look: v.shading as LookId, layout: v.layout, masked: v.coverage === 'masked', pass: v.pass }) })
-      : unlitModule();
+    const masked = v.coverage === 'masked';
+    const litCode = (): string => (v.water
+      ? waterModuleWgsl({ look: v.shading as LookId, masked, pass: v.pass })
+      : litModuleWgsl({ look: v.shading as LookId, layout: v.layout, masked, pass: v.pass }));
+    const module = lit ? dev.createShaderModule({ label: `poof ${variantKey(v)}`, code: litCode() }) : unlitModule();
     return {
       label: `poof ${variantKey(v)}`,
       layout: lit ? layouts.lit[v.layout] : layouts.pipelines[v.layout],

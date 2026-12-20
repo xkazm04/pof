@@ -1,6 +1,6 @@
 /**
- * The variants a backend compiles: one program (WebGL2) or pipeline (WebGPU) per mesh layout, coverage, shading and
- * pass that a frame actually uses. A look is a variant, never a branch per pixel. The four unlit, opaque variants are
+ * The variants a backend compiles: one program (WebGL2) or pipeline (WebGPU) per mesh layout, coverage, shading, pass
+ * and path (the standard one, or water's in a lit frame) that a frame actually uses. A look is a variant, never a branch per pixel. The four unlit, opaque variants are
  * compiled at init, as they were before the executor drew lit, so an unlit frame of opaque materials compiles nothing;
  * every other variant, each look's sky and each shadow variant (`shadowKey`) is compiled the first time a frame needs
  * it and counted in `stats().pipelines`. No WebGL or WebGPU type here.
@@ -18,9 +18,11 @@ export interface Variant {
   coverage: Coverage;
   shading: Shading;
   pass: DrawPass;
+  /** A material of kind `water` in a frame shaded in a look: the water path (`waterFragment` of the contract). */
+  water?: true;
 }
 
-export const variantKey = (v: Variant): string => `${v.shading}/${v.layout}/${v.coverage}/${v.pass}`;
+export const variantKey = (v: Variant): string => `${v.shading}/${v.layout}/${v.coverage}/${v.pass}${v.water ? '/water' : ''}`;
 export const skyKey = (look: LookId, pass: DrawPass): string => `${look}/sky/${pass}`;
 /**
  * The shadow pass draws depth only, the same for every look: one variant per mesh layout and coverage (a masked caster

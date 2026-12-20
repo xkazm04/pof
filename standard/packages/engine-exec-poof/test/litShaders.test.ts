@@ -10,8 +10,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as materials from '@pof-std/engine-materials';
 import { LOOKS, type StylisedLook } from '@pof-std/engine-materials';
-import { litFragmentGlsl, skyFragmentGlsl } from '../src/gl/litShaders.ts';
-import { litModuleWgsl, skyModuleWgsl } from '../src/gpu/litShaders.ts';
+import { litFragmentGlsl, skyFragmentGlsl, waterFragmentGlsl } from '../src/gl/litShaders.ts';
+import { litModuleWgsl, skyModuleWgsl, waterModuleWgsl } from '../src/gpu/litShaders.ts';
 import { accounted, lookConstants } from '../src/lit/lookConstants.ts';
 
 /**
@@ -74,6 +74,14 @@ describe('lit shader sources', () => {
           expect([look, layout, pass, [...gl].sort()]).toEqual([look, layout, pass, [...gpu].sort()]);
         }
       }
+      // The water path: the same terms in both languages.
+      const glWater = glslFunctions(waterFragmentGlsl({ look, masked: true, pass: 'capture' }));
+      const gpuWater = wgslFunctions(waterModuleWgsl({ look, masked: true, pass: 'capture' }));
+      glWater.delete('saturate');
+      glWater.delete('main');
+      for (const name of ['fs', 'vs', 'place', 'turned']) gpuWater.delete(name);
+      expect([look, 'water', [...glWater].sort()]).toEqual([look, 'water', [...gpuWater].sort()]);
+      for (const name of ['waterUv', 'waterNormal', 'waterColor', 'waterBodyLight', 'waterGlint', 'lookFogAmount', 'schlick']) expect([look, name, glWater.has(name)]).toEqual([look, name, true]);
       const glSky = glslFunctions(skyFragmentGlsl(look, 'capture'));
       const gpuSky = wgslFunctions(skyModuleWgsl(look, 'capture'));
       glSky.delete('saturate');
@@ -90,14 +98,14 @@ describe('lit shader sources', () => {
     const sources: string[] = [];
     for (const look of ['realistic-v1', 'stylised-v1'] as const) {
       for (const layout of ['pms1', 'terrain'] as const) sources.push(litFragmentGlsl({ look, layout, masked: true, pass: 'capture' }));
-      sources.push(skyFragmentGlsl(look, 'capture'));
+      sources.push(skyFragmentGlsl(look, 'capture'), waterFragmentGlsl({ look, masked: true, pass: 'capture' }));
     }
     const gl = new Set(sources.flatMap((s) => [...glslFunctions(s)]));
     expect([...gl].filter((name) => !named.has(name))).toEqual([]);
     const gpuSources: string[] = [];
     for (const look of ['realistic-v1', 'stylised-v1'] as const) {
       for (const layout of ['pms1', 'terrain'] as const) gpuSources.push(litModuleWgsl({ look, layout, masked: true, pass: 'capture' }));
-      gpuSources.push(skyModuleWgsl(look, 'capture'));
+      gpuSources.push(skyModuleWgsl(look, 'capture'), waterModuleWgsl({ look, masked: true, pass: 'capture' }));
     }
     const gpu = new Set(gpuSources.flatMap((s) => [...wgslFunctions(s)]));
     // The WGSL module also holds its entry points and the vertex stage, which the GLSL port keeps in a source of its own.
@@ -108,7 +116,7 @@ describe('lit shader sources', () => {
     expect(Object.keys(HELPERS).filter((name) => !gl.has(name) && !gpu.has(name))).toEqual([]);
   });
 
-  it('every parameter of both looks is read by a shader, carried by the frame, set on the sampler or left to the water path', () => {
+  it('every parameter of both looks is read by a shader, carried by the frame, or set on the sampler', () => {
     for (const look of [LOOKS['realistic-v1'], LOOKS['stylised-v1']]) {
       const where = accounted(look);
       expect(Object.entries(where).filter(([, w]) => w === 'unread')).toEqual([]);
