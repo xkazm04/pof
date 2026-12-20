@@ -3,7 +3,8 @@
  * `--look` they are drawn unlit; with `--look <id>` the runtime is given that look (`WorldRuntime.setLighting`, every
  * light value the look's own and the sun the bake's), with its shadow block, and `--no-shadows` turns that block off
  * (the baked visibility alone, as part 10a's pictures were drawn). `--config <id>` passes `executorConfig=<id>` to the
- * page (`msaa4`: Poof's WebGPU multisampling experiment) and adds `-<id>` to each file name.
+ * page (`msaa4`: Poof's WebGPU multisampling experiment) and adds `-<id>` to each file name. Every frame of a shot is drawn
+ * at the view's simulation tick (`tick`), which fixes the material time, so the water is the same on every run and API.
  *
  * The anchors are the world's `world.json` teleports (the cook writes each resolved review anchor there under its id);
  * the ground is the cooked cells' sim heightfields (`withGround`). Each view is resolved on its own
@@ -132,7 +133,7 @@ export async function reviewShots(o: {
           for (const api of o.apis) {
             shots.push({
               id, executor, api, label: `${id} (${executor} / ${api}${l === undefined ? '' : ` / ${l.look}`})`, file: join(o.outDir, `${executor}-${api}${named}-${id}.png`),
-              query: new URLSearchParams({ world: 'trial', executor, api, ...at, ...lit, ...(o.config === undefined ? {} : { executorConfig: o.config }) }),
+              query: new URLSearchParams({ world: 'trial', executor, api, ...at, tick: String(view.tick), ...lit, ...(o.config === undefined ? {} : { executorConfig: o.config }) }),
             });
           }
         }

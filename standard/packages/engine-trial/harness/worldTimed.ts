@@ -23,7 +23,8 @@
  * pose `x`, `y`, `z`, `yaw`, `pitch` as for `views`; `width`/`height` default 1920 x 1080; `look=<id>` gives the
  * runtime that look before it settles (`setLighting`, every other light value the look's and the bake's, so a look this
  * build lacks, or a world of catalog revision 1, fails by name), and `shadows=0` with it turns the shadow block off;
- * without `look` the frames are unlit): settles at the pose,
+ * without `look` the frames are unlit; `tick=<n>` draws every frame at that simulation tick and alpha 0, so the material
+ * time, and with it the water, is the same however long the settle took): settles at the pose,
  * renders to the visible canvas at that size for at least ten animation frames, answers, and keeps the page and the
  * executor alive so the runner can screenshot the canvas. Nothing is released. It fails on a frame not drawn and on a
  * late GPU error.
@@ -625,6 +626,9 @@ export async function present(q: URLSearchParams): Promise<Run> {
     const { view, pose } = await presentPose(q, w);
     const look = q.get('look');
     if (look !== null) w.runtime.setLighting({ look: look as LookId, shadows: q.get('shadows') !== '0' });
+    // A picture's material time is the view's, not however many ticks the settle took: the water looks the same on every run.
+    const tick = q.has('tick') ? Number(q.get('tick')) : undefined;
+    if (tick !== undefined && !(Number.isInteger(tick) && tick >= 0 && tick <= 0xffffffff)) throw new Error(`present: tick must be an integer in 0..4294967295, got '${q.get('tick') ?? ''}'`);
     w.runtime.setCamera(pose);
     const s = await settleMeasured(w, () => {}, undefined, `present: the settle at ${view}`);
     if (!s.settled) throw new Error(`present: ${view} did not settle: ${s.detail}`);
@@ -642,7 +646,8 @@ export async function present(q: URLSearchParams): Promise<Run> {
     for (let i = 0; i < PRESENT_FRAMES; i++) {
       if ((await nextFrame(noFrameMs)) === undefined) throw new Error(noFrame(noFrameMs, `after ${i} frames`));
       readLate();
-      previousDrawn = w.executor.render(w.runtime.frame(size, { cull: true })).drawn;
+      const planned = w.runtime.frame(size, { cull: true });
+      previousDrawn = w.executor.render(tick === undefined ? planned : { ...planned, tick, alpha: 0 }).drawn;
       if (!previousDrawn) {
         drawn = false;
         renderError ??= w.executor.stats().lastRenderError?.message ?? 'render answered drawn: false';

@@ -25,6 +25,11 @@
  *     reference on entity ids and depth (`compareCapture` with phase 2's thresholds), the coverage verifier at each
  *     settled pose, the ledger reconciled with the executor, and a release that leaves zero. The pilot is a partial cook:
  *     cells the catalog gives no terrain are counted, not failed, and so are terrain-hole pixels the reference shares.
+ *  f. Review Focus 5 (`mode=river`, `harness/worldRiver.ts`): on the pilot, two neighbouring cells of the river, a camera
+ *     over the nearer one's water looking across their shared border, the farther cell's water mesh held back while the
+ *     runtime settles: the river shows no gap (no pixel the full capture shows as water is the sky in the held capture),
+ *     the fallback shows only inside the held cells (no band where it fights a resident surface), and with every cell
+ *     resident the fallback shows nowhere a cell has a surface (no second surface). Unlit, and in the realistic look.
  *  e. Measurements, only with `POF_TRIAL_MEASURE=<dir>` (figures for the report, written to `<dir>/passes-<api>.json`,
  *     never a condition): `mode=passes` (`harness/worldPasses.ts`) at two pilot views in the realistic look, and on
  *     WebGPU again with 4x multisampling (`executorConfig=msaa4`), the experiment.
@@ -37,6 +42,7 @@ import { fileURLToPath } from 'node:url';
 import type { Browser, Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CameraPose } from '@pof-std/engine-stream';
+import { decodePms1 } from '@pof-std/engine-world';
 import { BOUNDARY_3_STEPS, CONFORMANCE_STEPS } from '../harness/conformance.ts';
 import { LIT_CASES } from '../harness/litCases.ts';
 import type { TrialWorldResult } from '../harness/world.ts';
@@ -306,6 +312,27 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
         expect(r.status).toBe('pass');
       }, RESULT_MS * 2);
 
+      it(`f. ${api}: Review Focus 5, the river at a streaming border and before its cell is resident: no gap and no second surface`, async ({ skip }) => {
+        if (!GPU) skip(NEEDS_GPU);
+        if (!WORLD) skip(NEEDS_WORLD);
+        if (!pilotCooked) skip(`the pilot world is not cooked at ${PILOT}`);
+        const b = await riverBorder(PILOT);
+        for (const look of ['', 'realistic-v1']) {
+          const p = b.pose;
+          const q = `mode=river&world=trial&executor=poof&api=${api}&x=${p.x}&y=${p.y}&z=${p.z}&yaw=${p.yaw}&pitch=${p.pitch}&hold=${b.hold}&heldCells=${b.heldCells.join(';')}&heldWater=${b.heldWater.join(',')}&water=${b.water.join(',')}&fallback=${b.fallback}&waterCells=${b.waterCells.join(';')}${look ? `&look=${look}` : ''}`;
+          const { world: r, page } = await open(pilot!, q);
+          await page.close();
+          expect(r.status, r.detail).toBe('pass');
+          const v = r.river!;
+          process.stdout.write(`poof ${api} river${look ? ` ${look}` : ' unlit'} (resident cell ${b.resident.x},${b.resident.z}, held ${b.held.x},${b.held.z}): ${JSON.stringify(v)}\n`);
+          expect(v.heldRequests).toBeGreaterThan(0);
+          expect(v.fallbackInHeld).toBeGreaterThan(100);
+          expect(v.residentWater).toBeGreaterThan(100);
+          expect([v.gap, v.fallbackOutsideHeld, v.fallbackFull]).toEqual([0, 0, 0]);
+          // The bed showing at the very shore of a held cell is reported, not judged: see worldRiver.ts.
+        }
+      }, RESULT_MS * 2);
+
       it(`e. ${api}: measurements of the passes at two pilot views (with POF_TRIAL_MEASURE)`, async ({ skip }) => {
         if (!GPU) skip(NEEDS_GPU);
         if (!WORLD) skip(NEEDS_WORLD);
@@ -337,3 +364,60 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
     });
   }
 });
+
+/**
+ * Two neighbouring cells of the pilot's river with water surfaces of different meshes, and a camera 2.5 m over the
+ * nearer one's deep water, 6 m back from the line to the farther one's, looking at that one across their border. The
+ * deep water of a cell is the mean of its mesh's vertices whose depth (colour alpha) is at least half the range.
+ */
+async function riverBorder(dir: string): Promise<{ pose: CameraPose; hold: string; held: { x: number; z: number }; resident: { x: number; z: number }; water: number[]; waterCells: string[]; heldCells: string[]; heldWater: number[]; fallback: number }> {
+  const catalog = JSON.parse(readFileSync(join(dir, 'catalog.json'), 'utf8')) as { shards: { path: string }[]; root: { placements: { entity: number }[] } };
+  interface Cell { x: number; z: number; entity: number; sha: string; t: number[] }
+  const cells = new Map<string, Cell>();
+  for (const e of catalog.shards) {
+    const sh = JSON.parse(readFileSync(join(dir, e.path), 'utf8')) as {
+      materials: { kind: string }[]; resources: { sha256: string }[]; cells: { x: number; z: number; detail: { terrain?: unknown; placements: { entity: number; mesh: number; materials: number[]; t: number[] }[] } }[];
+    };
+    for (const c of sh.cells) {
+      if (!c.detail.terrain) continue;
+      for (const p of c.detail.placements) {
+        if (p.materials.some((m) => sh.materials[m].kind === 'water')) cells.set(`${c.x},${c.z}`, { x: c.x, z: c.z, entity: p.entity, sha: sh.resources[p.mesh].sha256, t: p.t });
+      }
+    }
+  }
+  const deep = async (c: Cell): Promise<number[]> => {
+    const bytes = new Uint8Array(readFileSync(join(dir, 'blobs', c.sha.slice(0, 2), c.sha)));
+    const m = await decodePms1(bytes);
+    if (!m.ok) throw new Error(`water mesh ${c.sha}: ${m.reason}`);
+    const h = m.value.header;
+    const dv = new DataView(m.value.vertices.buffer, m.value.vertices.byteOffset);
+    let n = 0;
+    const sum = [0, 0];
+    for (let v = 0; v < h.vertexCount; v++) {
+      if (m.value.vertices[v * 24 + 23] < 128) continue;
+      sum[0] += h.positionOffset[0] + (dv.getUint16(v * 24, true) / 65535) * h.positionScale[0];
+      sum[1] += h.positionOffset[2] + (dv.getUint16(v * 24 + 4, true) / 65535) * h.positionScale[2];
+      n++;
+    }
+    if (n === 0) throw new Error(`water mesh of cell (${c.x}, ${c.z}) has no deep vertex`);
+    return [c.t[0] + sum[0] / n, c.t[1], c.t[2] + sum[1] / n];
+  };
+  const sorted = [...cells.values()].sort((a, b) => a.z - b.z || a.x - b.x);
+  for (const near of sorted) {
+    for (const [dx, dz] of [[0, 1], [1, 0]]) {
+      const far = cells.get(`${near.x + dx},${near.z + dz}`);
+      if (far === undefined || far.sha === near.sha) continue;
+      const a = await deep(near);
+      const b = await deep(far);
+      const d = [b[0] - a[0], b[2] - a[2]];
+      const l = Math.hypot(d[0], d[1]);
+      const pose: CameraPose = {
+        x: a[0] - (d[0] / l) * 6, y: a[1] + 2.5, z: a[2] - (d[1] / l) * 6, yaw: Math.atan2(d[0], d[1]), pitch: -0.2, fovY: 1.2217304763960306, near: 0.1, far: 2048,
+      };
+      const water = [...cells.values()].map((c) => c.entity);
+      return { pose, hold: far.sha, held: { x: far.x, z: far.z }, resident: { x: near.x, z: near.z }, water, waterCells: [...cells.keys()], heldCells: [...cells.values()].filter((c) => c.sha === far.sha).map((c) => `${c.x},${c.z}`),
+        heldWater: [...cells.values()].filter((c) => c.sha === far.sha).map((c) => c.entity), fallback: catalog.root.placements[0].entity };
+    }
+  }
+  throw new Error('the pilot has no two neighbouring river cells with different water meshes');
+}
