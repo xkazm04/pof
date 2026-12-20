@@ -35,6 +35,52 @@ export interface SkinnedMesh {
   readonly labels: Uint8Array;
 }
 
+/**
+ * The skinning arithmetic a check runs with, injected so this package stays free of the boundary: engine-render3d's
+ * `skinPositions` and `skinDirections` (or any implementation of the same sums).
+ */
+export interface SkinArithmetic {
+  positions(positions: ArrayLike<number>, joints: ArrayLike<number>, weights: ArrayLike<number>, palette: ArrayLike<number>, out: Float64Array): void;
+  directions(directions: ArrayLike<number>, joints: ArrayLike<number>, weights: ArrayLike<number>, palette: ArrayLike<number>, out: Float64Array): void;
+}
+
+/**
+ * The triangles (indices into the triangle list) a palette folds over: a triangle is folded when its skinned normal
+ * points against its reference normal, the rest face normal carried by the blended rotations of its three vertices
+ * and summed. A triangle the blend only stretches or shears keeps a positive dot; one turned inside out in a
+ * collapsing crease does not. `triangles` defaults to all of them.
+ */
+export function foldedTriangles(m: SkinnedMesh, palette: ArrayLike<number>, skin: SkinArithmetic, triangles?: Iterable<number>): number[] {
+  const P = m.positions;
+  const I = m.indices;
+  const posed = new Float64Array(P.length);
+  skin.positions(P, m.joints, m.weights, palette, posed);
+  const out: number[] = [];
+  const one = new Float64Array(3);
+  const normal = (A: ArrayLike<number>, a: number, b: number, c: number): [number, number, number] => {
+    const e1 = [A[b * 3] - A[a * 3], A[b * 3 + 1] - A[a * 3 + 1], A[b * 3 + 2] - A[a * 3 + 2]];
+    const e2 = [A[c * 3] - A[a * 3], A[c * 3 + 1] - A[a * 3 + 1], A[c * 3 + 2] - A[a * 3 + 2]];
+    return [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+  };
+  for (const t of triangles ?? Array.from({ length: I.length / 3 }, (_, i) => i)) {
+    const [a, b, c] = [I[t * 3], I[t * 3 + 1], I[t * 3 + 2]];
+    const rest = normal(P, a, b, c);
+    const ref = [0, 0, 0];
+    for (const v of [a, b, c]) {
+      skin.directions(rest, m.joints.subarray(v * 4, v * 4 + 4), m.weights.subarray(v * 4, v * 4 + 4), palette, one);
+      ref[0] += one[0];
+      ref[1] += one[1];
+      ref[2] += one[2];
+    }
+    const n = normal(posed, a, b, c);
+    if (n[0] * ref[0] + n[1] * ref[1] + n[2] * ref[2] <= 0) out.push(t);
+  }
+  return out;
+}
+
+/** The smallest triangle area this generator accepts (square metres): below it a triangle has no direction. */
+export const MIN_TRIANGLE_AREA = 1e-10;
+
 /** What is wrong with a mesh, one line per problem; empty when it is well formed. */
 export function checkSkinnedMesh(m: SkinnedMesh): string[] {
   const out: string[] = [];
@@ -57,6 +103,20 @@ export function checkSkinnedMesh(m: SkinnedMesh): string[] {
       out.push(`index ${i} names vertex ${m.indices[i]} of ${V}`);
       break;
     }
+  }
+  // Degenerate triangles: a repeated corner or an area under MIN_TRIANGLE_AREA.
+  const P = m.positions;
+  for (let t = 0; t < m.indices.length / 3 && out.length < 20; t++) {
+    const [a, b, c] = [m.indices[t * 3], m.indices[t * 3 + 1], m.indices[t * 3 + 2]];
+    if (a >= V || b >= V || c >= V) continue;
+    if (a === b || b === c || a === c) {
+      out.push(`triangle ${t} repeats a corner (${a}, ${b}, ${c})`);
+      continue;
+    }
+    const e1 = [P[b * 3] - P[a * 3], P[b * 3 + 1] - P[a * 3 + 1], P[b * 3 + 2] - P[a * 3 + 2]];
+    const e2 = [P[c * 3] - P[a * 3], P[c * 3 + 1] - P[a * 3 + 1], P[c * 3 + 2] - P[a * 3 + 2]];
+    const area = Math.hypot(e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]) / 2;
+    if (!(area >= MIN_TRIANGLE_AREA)) out.push(`triangle ${t} is degenerate (area ${area} m2)`);
   }
   for (let v = 0; v < V && out.length < 20; v++) {
     let sum = 0;

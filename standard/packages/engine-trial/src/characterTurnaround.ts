@@ -73,7 +73,10 @@ export function namedPoses(mesh: SkinnedMesh, rig: RigInstance): Record<string, 
     'neutral-relaxed': { ...both('upperarm', [0, hang, 0]), ...both('forearm', [10, 0, 0]) },
     // Crouched to grip a sack on the ground in front: the pelvis tipped forward 30, thighs 80 forward of vertical,
     // shins leaning 20 so the knees come over the toes, ankles dorsiflexed 20 to keep the soles flat; the trunk 65
-    // forward in all, the head raised to look ahead and down; both arms reaching down in front, slightly apart.
+    // forward in all, the head raised to look ahead and down. The arms hang plumb from the shoulders (65 of flexion
+    // against a trunk leaning 65), 18 apart, the shoulder girdles 10 forward and 10 up: the load close to the body. A
+    // reach further forward (flexion 80) folds a triangle at each front armpit crease, which needs a helper joint the
+    // rig does not have yet (ruling R16); the forward-raise test reports it.
     'reach-low': {
       pelvis: [30, 0, 0],
       ...both('thigh', [110, 6, 0]),
@@ -84,8 +87,8 @@ export function namedPoses(mesh: SkinnedMesh, rig: RigInstance): Record<string, 
       chest: [8, 0, 0],
       neck: [-20, 0, 0],
       head: [-12, 0, 0],
-      ...both('clavicle', [10, 0, 0]),
-      ...both('upperarm', [80, 12, 0]),
+      ...both('clavicle', [10, 10, 0]),
+      ...both('upperarm', [65, 18, 0]),
       ...both('forearm', [20, 0, 0]),
     },
     // A sack on the right shoulder: the shoulder girdle raised, the arm out to the side a little above the shoulder and
@@ -191,12 +194,12 @@ function column(images: readonly RawImage[]): RawImage {
   return { width: W, height: y0, rgba };
 }
 
-const VIEW_W = 560;
+const VIEW_W = 720;
 const VIEW_H = 960;
 /** Pixels per metre: the same for every body, so their sizes compare. */
 const VIEW_SCALE = 420;
 
-/** Front, three-quarter (front left), side (the figure's left) and back, 2,240 x 960 pixels. */
+/** Front, three-quarter (front left), side (the figure's left) and back, 2,880 x 960 pixels. */
 export function turnaroundImage(mesh: SkinnedMesh, rig: RigInstance, pose: Pose): RawImage {
   const positions = skinnedOnFloor(mesh, rig, pose);
   const meshes = rasterMeshes(mesh, positions);

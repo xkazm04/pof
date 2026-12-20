@@ -1,9 +1,10 @@
-import { APPRENTICE, MILLER, buildBody } from '@pof-std/engine-character';
-import { HUMANOID_RIG, JOINT_INDEX, affineTransformPoint, rigFor, worldTransforms, type JointName } from '@pof-std/engine-motion';
+import { APPRENTICE, MILLER, buildBody, foldedTriangles, scaled } from '@pof-std/engine-character';
+import { HUMANOID_RIG, JOINT_INDEX, affineTransformPoint, palette, rigFor, worldTransforms, type JointName } from '@pof-std/engine-motion';
+import { skinDirections, skinPositions } from '@pof-std/engine-render3d';
 import { describe, expect, it } from 'vitest';
 import { BACKGROUND, namedPoses, posed, relaxedAbduction, turnaroundImage } from '../src/characterTurnaround.ts';
 
-const bodies = [MILLER, APPRENTICE].map((m) => {
+const bodies = [MILLER, APPRENTICE, scaled(MILLER, 1.1)].map((m) => {
   const rig = rigFor(m);
   return { m, rig, mesh: buildBody(m, rig) };
 });
@@ -26,7 +27,7 @@ describe('the turnaround poses', () => {
   });
 
   it('hang the arms just clear of the trunk, wider for the heavy miller than for the lean apprentice', () => {
-    const [miller, apprentice] = bodies.map(({ rig, mesh }) => relaxedAbduction(mesh, rig));
+    const [miller, apprentice] = bodies.slice(0, 2).map(({ rig, mesh }) => relaxedAbduction(mesh, rig));
     expect(miller).toBeGreaterThan(apprentice);
     expect(miller).toBeGreaterThanOrEqual(5);
     expect(miller).toBeLessThanOrEqual(20);
@@ -47,16 +48,28 @@ describe('the turnaround poses', () => {
   });
 });
 
+describe('the posed fixtures', () => {
+  it('reach-low and carry fold no triangle anywhere in the mesh (miller, apprentice, 10 % taller miller)', () => {
+    for (const { m, rig, mesh } of bodies) {
+      const poses = namedPoses(mesh, rig);
+      for (const name of ['neutral-relaxed', 'reach-low', 'carry']) {
+        const folded = foldedTriangles(mesh, palette(posed(rig, poses[name]), rig), { positions: skinPositions, directions: skinDirections });
+        expect(folded, `${m.height} ${name}`).toEqual([]);
+      }
+    }
+  });
+});
+
 describe('the turnaround image', () => {
-  it('draws four views side by side, 2,240 x 960, with the figure on the background', () => {
+  it('draws four views side by side, 2,880 x 960, with the figure on the background', () => {
     const { rig, mesh } = bodies[0];
     const img = turnaroundImage(mesh, rig, posed(rig, {}));
-    expect([img.width, img.height]).toEqual([2240, 960]);
+    expect([img.width, img.height]).toEqual([2880, 960]);
     // Each quarter has pixels that are not the background (the figure).
     for (let q = 0; q < 4; q++) {
       let drawn = 0;
       for (let y = 0; y < img.height; y += 4) {
-        for (let x = q * 560; x < (q + 1) * 560; x += 4) {
+        for (let x = q * 720; x < (q + 1) * 720; x += 4) {
           const o = (y * img.width + x) * 4;
           if (img.rgba[o] !== BACKGROUND[0] || img.rgba[o + 1] !== BACKGROUND[1] || img.rgba[o + 2] !== BACKGROUND[2]) drawn++;
         }

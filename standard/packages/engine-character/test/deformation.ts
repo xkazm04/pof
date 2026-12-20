@@ -17,7 +17,7 @@ import {
   type RigInstance,
   type Vec3,
 } from '@pof-std/engine-motion';
-import type { SkinnedMesh } from '../src/index.ts';
+import { foldedTriangles, type SkinArithmetic, type SkinnedMesh } from '../src/index.ts';
 
 /** The rest (A-) pose with the given joints set to anatomical angles from the neutral pose. */
 export function poseWith(rig: RigInstance, angles: Partial<Record<JointName, AnatomicalAngles>>): Pose {
@@ -42,38 +42,16 @@ export function jointAt(rig: RigInstance, pose: Pose, joint: JointName): Vec3 {
   return [w[o + 9], w[o + 10], w[o + 11]];
 }
 
-const sub = (a: ArrayLike<number>, i: number, b: ArrayLike<number>, j: number): Vec3 => [a[i * 3] - b[j * 3], a[i * 3 + 1] - b[j * 3 + 1], a[i * 3 + 2] - b[j * 3 + 2]];
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-/**
- * The triangles (by index into the triangle list) the pose turns inside out: a triangle is inverted when its posed
- * normal points against its reference normal, the rest face normal carried by the skinning of each of its three
- * vertices (the blended rotations, `skinDirections`) and summed. A triangle the blend only stretches or shears keeps a
- * positive dot; one folded over in a collapsing crease does not.
- */
+/** The triangles the pose folds over (engine-character's `foldedTriangles` with the boundary's skinning sums). */
 export function invertedTriangles(mesh: SkinnedMesh, rig: RigInstance, pose: Pose, triangles: Iterable<number>): number[] {
-  const posed = skinned(mesh, rig, pose);
-  const pal = palette(pose, rig);
-  const P = mesh.positions;
-  const I = mesh.indices;
-  const out: number[] = [];
-  const one = new Float64Array(3);
-  for (const t of triangles) {
-    const [a, b, c] = [I[t * 3], I[t * 3 + 1], I[t * 3 + 2]];
-    const nRest = cross(sub(P, b, P, a), sub(P, c, P, a));
-    const ref: Vec3 = [0, 0, 0];
-    for (const v of [a, b, c]) {
-      skinDirections(nRest, mesh.joints.subarray(v * 4, v * 4 + 4), mesh.weights.subarray(v * 4, v * 4 + 4), pal, one);
-      ref[0] += one[0];
-      ref[1] += one[1];
-      ref[2] += one[2];
-    }
-    const nPosed = cross(sub(posed, b, posed, a), sub(posed, c, posed, a));
-    if (dot(nPosed, ref) <= 0) out.push(t);
-  }
-  return out;
+  return foldedTriangles(mesh, palette(pose, rig), SKIN, triangles);
 }
+
+/** The boundary's skinning arithmetic, for the checks. */
+export const SKIN: SkinArithmetic = { positions: skinPositions, directions: skinDirections };
 
 /**
  * The signed volume of the cones from `apex` to the given triangles (the divergence theorem's sum over an open

@@ -567,6 +567,20 @@ export function sliceGirth(positions: ArrayLike<number>, quads: Uint32Array, qua
 }
 
 const TRUNK_LABELS = ['pelvis', 'abdomen', 'chest'].map((l) => LABELS.indexOf(l as (typeof LABELS)[number]));
+/** The trunk with both thighs: a tape round the hips passes over the tops of the thighs below the hip ring. */
+const HIP_LABELS = ['pelvis', 'thigh.l', 'thigh.r'].map((l) => LABELS.indexOf(l as (typeof LABELS)[number]));
+
+/**
+ * The hip girth as a tape takes it, at the widest of the buttocks: the largest girth round the trunk and both thighs
+ * over 12 levels from the crotch up to the hip ring `t0`.
+ */
+export function hipGirthOf(positions: ArrayLike<number>, quads: Uint32Array, quadLabels: Uint8Array, rig: RigInstance): number {
+  const lo = rig.landmarks.crotch.rest[1];
+  const hi = girthLevels(rig).hip;
+  let most = 0;
+  for (let i = 0; i <= 11; i++) most = Math.max(most, sliceGirth(positions, quads, quadLabels, HIP_LABELS, lo + ((hi - lo) * (i + 0.5)) / 12));
+  return most;
+}
 
 /** How many times the girth fit re-measures the subdivided surface (each pass brings the error down about tenfold). */
 const FIT_PASSES = 3;
@@ -587,7 +601,7 @@ export function buildBody(m: BodyMeasurements, rig: RigInstance): SkinnedMesh {
   for (let pass = 0; pass < FIT_PASSES; pass++) {
     const fine = subdivide({ positions: flat(cage(d, fit).positions), quads: T.quads, vertexLabels, quadLabels: T.quadLabels });
     for (const key of ['hip', 'waist', 'chest'] as const) {
-      const g = sliceGirth(fine.positions, fine.quads, fine.quadLabels, TRUNK_LABELS, lv[key]);
+      const g = key === 'hip' ? hipGirthOf(fine.positions, fine.quads, fine.quadLabels, rig) : sliceGirth(fine.positions, fine.quads, fine.quadLabels, TRUNK_LABELS, lv[key]);
       fit[key] *= m[`${key}Girth`] / g;
     }
   }
@@ -605,7 +619,13 @@ export function buildBody(m: BodyMeasurements, rig: RigInstance): SkinnedMesh {
     const rel = sub(p, f.o);
     return Math.hypot(...sub(rel, mul(f.y, dot(rel, f.y))));
   };
-  const weights = cageWeights(rig, sites, { elbow: axisDistance('arm.l:e2', 3, 'forearm.l'), knee: axisDistance('leg.l:c1', 8, 'shin.l') });
+  // The hip flexes about its lateral axis; the groin's radius is the front of the hip ring t0 (column 2) from it.
+  const groin = sub(c.positions[T.rings.get('torso:t0')![2]], d.at('thigh.l'));
+  const weights = cageWeights(rig, sites, {
+    elbow: axisDistance('arm.l:e2', 3, 'forearm.l'),
+    knee: axisDistance('leg.l:c1', 8, 'shin.l'),
+    hip: Math.hypot(groin[1], groin[2]),
+  });
   const fine = subdivide({ positions: flat(c.positions), quads: T.quads, vertexLabels, quadLabels: T.quadLabels, smooth: { data: weights, stride: PALETTE_SIZE } });
   const { joints, weights: bytes } = finishWeights(fine.smooth!, fine.vertexLabels, fine.neighbourStart, fine.neighbours, { iterations: 2, lambda: 0.5 });
 

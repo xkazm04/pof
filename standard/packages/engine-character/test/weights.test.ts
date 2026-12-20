@@ -15,6 +15,7 @@ function body(name: string): { mesh: SkinnedMesh; rig: RigInstance } {
   }
   return b;
 }
+const allTriangles = (m: SkinnedMesh): number[] => Array.from({ length: m.indices.length / 3 }, (_, i) => i);
 const label = (name: string): number => LABELS.indexOf(name as (typeof LABELS)[number]);
 const restAt = (r: RigInstance, name: JointName): Vec3 => {
   const o = JOINT_INDEX[name] * 12;
@@ -70,46 +71,80 @@ describe('the weights', () => {
 });
 
 describe('deformation at the extremes (CPU linear blend skinning)', () => {
-  it('elbow 140 degrees: the inner crease keeps at least 65 % of its volume', () => {
+  it('elbow 0 to 145 degrees: no inverted triangle anywhere in the arm (ruling R15); crease volume reported', () => {
     for (const [n] of BODIES) {
       const { mesh, rig } = body(n);
-      const pose = poseWith(rig, { 'forearm.l': [140, 0, 0] });
+      const arm = trianglesLabelled(mesh, [label('shoulder.l'), label('upperarm.l'), label('elbow.l'), label('forearm.l'), label('placeholder-hand.l')]);
+      for (let a = 0; a <= 145; a += 5) {
+        expect(invertedTriangles(mesh, rig, poseWith(rig, { 'forearm.l': [a, 0, 0] }), arm), `${n} elbow ${a}`).toEqual([]);
+      }
+      // Reported, not gated (R15b): the crease's cone volume about the elbow, over the arm's skin within 1.5 crease
+      // radii of the joint on the flexion side (the front of the elbow's rest frame). r is the front of ring e2 from
+      // the forearm's axis. Linear blend skinning pulls crease vertices toward the axis, so this loss is large.
       const elbow = restAt(rig, 'forearm.l');
-      // The region: the left arm's skin within half a forearm of the elbow; its inner half faces the bend (+Z of the
-      // elbow's rest frame bisector, the front of the arm).
-      const reach = Math.hypot(...(restAt(rig, 'forearm.twist.l').map((x, i) => x - elbow[i]) as Vec3));
       const o = JOINT_INDEX['forearm.l'] * 12;
+      const axis: Vec3 = [rig.restWorld[o + 3], rig.restWorld[o + 4], rig.restWorld[o + 5]];
       const front: Vec3 = [rig.restWorld[o + 6], rig.restWorld[o + 7], rig.restWorld[o + 8]];
-      const arm = trianglesLabelled(mesh, [label('upperarm.l'), label('elbow.l'), label('forearm.l')]);
       const P = mesh.positions;
-      const inner = arm.filter((t) => {
-        const c = [0, 1, 2].map((k) => [0, 1, 2].reduce((s, a) => s + P[mesh.indices[t * 3 + a] * 3 + k], 0) / 3 - elbow[k]);
-        return Math.hypot(c[0], c[1], c[2]) < reach && c[0] * front[0] + c[1] * front[1] + c[2] * front[2] > 0;
+      const e = BODY_TOPOLOGY.rings.get('arm.l:e2')![3];
+      const rel: Vec3 = [P[e * 3] - elbow[0], P[e * 3 + 1] - elbow[1], P[e * 3 + 2] - elbow[2]];
+      const along = rel[0] * axis[0] + rel[1] * axis[1] + rel[2] * axis[2];
+      const r = Math.hypot(rel[0] - along * axis[0], rel[1] - along * axis[1], rel[2] - along * axis[2]);
+      const band = arm.filter((t) => {
+        const c = [0, 1, 2].map((k) => [0, 1, 2].reduce((s, q) => s + P[mesh.indices[t * 3 + q] * 3 + k], 0) / 3 - elbow[k]);
+        return Math.hypot(c[0], c[1], c[2]) < 1.5 * r && c[0] * front[0] + c[1] * front[1] + c[2] * front[2] > 0;
       });
-      expect(inner.length).toBeGreaterThan(50);
-      const before = coneVolume(P, mesh.indices, inner, elbow);
-      const after = coneVolume(skinned(mesh, rig, pose), mesh.indices, inner, jointAt(rig, pose, 'forearm.l'));
-      expect(1 - after / before, n).toBeLessThanOrEqual(0.35);
+      expect(band.length).toBeGreaterThan(20);
+      const before = coneVolume(P, mesh.indices, band, elbow);
+      const losses = [90, 140, 145].map((a) => {
+        const pose = poseWith(rig, { 'forearm.l': [a, 0, 0] });
+        return `${a}: ${(100 * (1 - coneVolume(skinned(mesh, rig, pose), mesh.indices, band, jointAt(rig, pose, 'forearm.l')) / before)).toFixed(1)} %`;
+      });
+      console.log(`[R15 report] ${n}: elbow crease volume loss within 1.5 r (r = ${(100 * r).toFixed(1)} cm), ${losses.join(', ')}`);
     }
   });
 
-  it('knee 130 degrees: no inverted triangle in the leg', () => {
+  it('knee 0 to 140 degrees: no inverted triangle in the leg', () => {
     for (const [n] of BODIES) {
       const { mesh, rig } = body(n);
-      const pose = poseWith(rig, { 'shin.l': [130, 0, 0] });
       const leg = trianglesLabelled(mesh, [label('thigh.l'), label('knee.l'), label('shin.l')]);
       expect(leg.length).toBeGreaterThan(500);
-      expect(invertedTriangles(mesh, rig, pose, leg), n).toEqual([]);
+      for (let a = 0; a <= 140; a += 10) expect(invertedTriangles(mesh, rig, poseWith(rig, { 'shin.l': [a, 0, 0] }), leg), `${n} knee ${a}`).toEqual([]);
     }
   });
 
-  it('forearm twist 90 degrees: the wrist keeps at least 80 % of its cross-section, the twist living in forearm.twist', () => {
+  it('hip flexion 0 to 120 degrees (the thigh at its limit): no inverted triangle anywhere', () => {
     for (const [n] of BODIES) {
       const { mesh, rig } = body(n);
-      const wrist = BODY_TOPOLOGY.rings.get(BODY_TOPOLOGY.openings.find((o) => o.name === 'wrist.l')!.ring)!;
-      const pose = poseWith(rig, { 'forearm.twist.l': [0, 0, 90] });
-      const ratio = loopArea(skinned(mesh, rig, pose), wrist) / loopArea(mesh.positions, wrist);
-      expect(ratio, n).toBeGreaterThanOrEqual(0.8);
+      for (let a = 0; a <= 120; a += 10) expect(invertedTriangles(mesh, rig, poseWith(rig, { 'thigh.l': [a, 0, 0] }), allTriangles(mesh)), `${n} hip ${a}`).toEqual([]);
+    }
+  });
+
+  it('forearm twist 90 degrees: the wrist keeps 80 %, every forearm ring at least the one-twist-joint bound of 50 % (R16)', () => {
+    for (const [n] of BODIES) {
+      const { mesh, rig } = body(n);
+      const sk = skinned(mesh, rig, poseWith(rig, { 'forearm.twist.l': [0, 0, 90] }));
+      const kept = (ring: string): number => loopArea(sk, BODY_TOPOLOGY.rings.get(ring)!) / loopArea(mesh.positions, BODY_TOPOLOGY.rings.get(ring)!);
+      expect(kept('arm.l:w'), n).toBeGreaterThanOrEqual(0.8);
+      // A ring blended w of the way to a joint turned by theta about the bone keeps 1 - 2 w (1 - w) (1 - cos theta) of
+      // its area; with one twist joint, w passes 0.5 somewhere between elbow and wrist, where 90 degrees keeps exactly
+      // 50 %. The twist is spread linearly from e3 to w, so no ring falls below that bound.
+      const rings = ['e3', 'f1', 'f2', 'f3', 'w'].map((r) => kept(`arm.l:${r}`));
+      console.log(`[R16 report] ${n}: forearm twist 90, area kept e3..w ${rings.map((x) => (100 * x).toFixed(1)).join(' / ')} %`);
+      expect(Math.min(...rings), n).toBeGreaterThanOrEqual(0.5);
+    }
+  });
+
+  it('arm raised forward: no inverted triangle to 50 degrees, at most 3 from 60 to 90 (the front armpit crease; reported)', () => {
+    for (const [n] of BODIES) {
+      const { mesh, rig } = body(n);
+      const counts: string[] = [];
+      for (let a = 0; a <= 90; a += 10) {
+        const folded = invertedTriangles(mesh, rig, poseWith(rig, { 'upperarm.l': [a, 0, 0] }), allTriangles(mesh)).length;
+        counts.push(`${a}: ${folded}`);
+        expect(folded, `${n} forward ${a}`).toBeLessThanOrEqual(a <= 50 ? 0 : 3);
+      }
+      console.log(`[forward raise] ${n}: inverted triangles by angle ${counts.join(', ')}`);
     }
   });
 

@@ -8,7 +8,6 @@ import {
   MILLER,
   buildBody,
   checkSkinnedMesh,
-  girthLevels,
   scaled,
   surfaceAttachments,
   type BodyMeasurements,
@@ -226,15 +225,33 @@ describe('the fixed topology', () => {
 });
 
 describe('the shape', () => {
-  it('matches the chest, waist and hip girths within 3 %, measured on the skin as a tape would', () => {
+  it('matches the chest, waist and hip girths within 3 %, measured on the skin as a tape would, by its own definitions', () => {
+    // Independent of the generator's own cut heights: the chest at its fullest between the lower ribs and the armpit,
+    // the waist at its narrowest between the pelvis and the ribs, the hips at their fullest round the trunk and both
+    // thighs between the crotch and the hip joints; 40 levels each.
+    const pick = (lo: number, hi: number, of: (y: number) => number, most: boolean): number => {
+      let best = most ? 0 : Infinity;
+      for (let i = 0; i < 40; i++) {
+        const g = of(lo + ((hi - lo) * (i + 0.5)) / 40);
+        best = most ? Math.max(best, g) : Math.min(best, g);
+      }
+      return best;
+    };
     for (const [n, m] of BODIES) {
       const { mesh, rig } = body(n);
-      const torso = groupTriangles(mesh, ['skin']).filter((t) => [0, 1, 2].every((k) => ['pelvis', 'abdomen', 'chest'].includes(LABELS[mesh.labels[mesh.indices[t * 3 + k]]])));
-      const g = girthLevels(rig);
-      expect(girth(mesh, torso, g.chest) / m.chestGirth, `${n} chest`).toBeCloseTo(1, 1);
-      expect(Math.abs(girth(mesh, torso, g.chest) / m.chestGirth - 1), `${n} chest`).toBeLessThan(0.03);
-      expect(Math.abs(girth(mesh, torso, g.waist) / m.waistGirth - 1), `${n} waist`).toBeLessThan(0.03);
-      expect(Math.abs(girth(mesh, torso, g.hip) / m.hipGirth - 1), `${n} hip`).toBeLessThan(0.03);
+      const by = (labels: readonly string[]): number[] =>
+        groupTriangles(mesh, ['skin']).filter((t) => [0, 1, 2].every((k) => labels.includes(LABELS[mesh.labels[mesh.indices[t * 3 + k]]])));
+      const trunk = by(['pelvis', 'abdomen', 'chest']);
+      const hips = by(['pelvis', 'thigh.l', 'thigh.r']);
+      const y = (j: JointName): number => jointAt(rig, j)[1];
+      const H = m.height;
+      const chest = pick(y('spine2'), y('upperarm.l') - 0.05 * H, (h) => girth(mesh, trunk, h), true);
+      const waist = pick(y('pelvis') + 0.03 * H, y('spine2'), (h) => girth(mesh, trunk, h), false);
+      const hip = pick(rig.landmarks.crotch.rest[1], y('thigh.l'), (h) => girth(mesh, hips, h), true);
+      console.log(`[girths] ${n}: chest ${chest.toFixed(4)} / ${m.chestGirth}, waist ${waist.toFixed(4)} / ${m.waistGirth}, hip ${hip.toFixed(4)} / ${m.hipGirth}`);
+      expect(Math.abs(chest / m.chestGirth - 1), `${n} chest`).toBeLessThan(0.03);
+      expect(Math.abs(waist / m.waistGirth - 1), `${n} waist`).toBeLessThan(0.03);
+      expect(Math.abs(hip / m.hipGirth - 1), `${n} hip`).toBeLessThan(0.03);
     }
   });
 

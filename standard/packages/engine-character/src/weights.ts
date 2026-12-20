@@ -70,12 +70,11 @@ const CREASE_SHAPE = 5.5;
  * rotation of the bone's direction (its length drops to 0.34 at w = 0.5 for a 140 degree bend, 0.26 at 150). The
  * blend must therefore be slow where w is near 0.5 and may be steep near 0 and 1, which is the profile
  * 0.5 + tan(atan(A/2) s) / A over s in -1..1. Integrating the bound gives the shortest fold-free crease: about 2.3 r
- * long at 130 degrees, 2.4 r at 140, 2.6 r at 150. The knee uses a half-length of 1.8 r (measured on the bodies: no
- * fold to 140 degrees, a fold of 24 triangles at its 150 limit). The elbow cannot: a fold-free elbow at 140 degrees
- * (half-length 1.3 r) loses 49 % of its inner volume, because linear blending pulls every crease vertex toward the
- * axis; it uses 0.9 r, which keeps the loss near 32 % and lets the crease fold inside itself past 110 degrees, a tight
- * crease line rather than a deflated elbow (round 12's remedy for the elbow, a correction driven by its angle, needs a
- * helper joint the rig does not have).
+ * long at 130 degrees, 2.4 r at 140, 2.6 r at 150. Measured on the three bodies: the knee at 1.8 r folds nothing to
+ * 140 degrees (24 triangles at its 150 limit); the elbow at 1.5 r folds nothing to 145 (1.45 r is the smallest clean
+ * in steps of 0.05; ruling R15); the hip (`thighShare`) at 2.2 r folds nothing to the thigh's 120 limit. Linear
+ * blending still pulls every crease vertex toward the axis, so the crease loses most of its volume near the joint (the
+ * elbow about 85 % within 1.5 r at 140); keeping it needs a helper joint the rig does not have yet (ruling R16).
  * The outside keeps a narrow smoothstep, so the kneecap and the point of the elbow keep their shape and volume.
  */
 export function hingeBlend(x: number, crease: number, outerHalf: number, innerHalf: number): number {
@@ -111,6 +110,8 @@ const D = Math.PI / 180;
 export interface Creases {
   readonly elbow: number;
   readonly knee: number;
+  /** In front of the hip: the groin's distance from the hip's flexion (lateral) axis. */
+  readonly hip: number;
 }
 
 /** Rest positions and frames of the left-side joints the rules read. */
@@ -132,7 +133,7 @@ function skeleton(rig: RigInstance, creases: Creases) {
     H: rig.measurements.height,
     S, E, W, du, df, de: unit([du[0] + df[0], du[1] + df[1], du[2] + df[2]]),
     Lu: Math.hypot(...sub(E, S)), Lf: Math.hypot(...sub(W, E)),
-    elbowCrease: creases.elbow, kneeCrease: creases.knee,
+    elbowCrease: creases.elbow, kneeCrease: creases.knee, hipCrease: creases.hip,
     K: at('shin.l'), A: at('foot.l'), hip: at('thigh.l'),
     y: {
       pelvis: at('pelvis')[1], spine1: at('spine1')[1], spine2: at('spine2')[1], chest: at('chest')[1], neck: at('neck')[1], head: at('head')[1],
@@ -183,16 +184,41 @@ function spine(k: Skeleton, y: number): W {
 /**
  * The shoulder girdle on the torso: per ring and left column, the share of the clavicle and of the upper arm (design).
  * The rest of the vertex follows the spine. The clavicle carries the acromion, the trapezius and the top of the
- * scapula, so raising it raises the shoulder; the upper arm reaches into the armpit's walls.
+ * scapula, so raising it raises the shoulder; the upper arm reaches into the armpit's walls, and over the front fold
+ * (the pectoral's edge, columns 2-6 of t4-t6) far enough down the chest that a forward raise spreads its crease.
  */
 const GIRDLE: Readonly<Record<string, Readonly<Record<number, readonly [number, number]>>>> = {
-  t4: { 4: [0, 0.06], 5: [0, 0.08], 6: [0, 0.1], 7: [0, 0.08], 8: [0, 0.06] },
-  t5: { 3: [0.05, 0.08], 4: [0.15, 0.3], 5: [0.1, 0.4], 6: [0.1, 0.45], 7: [0.15, 0.4], 8: [0.2, 0.3], 9: [0.1, 0.08] },
-  t6: { 1: [0.1, 0], 2: [0.25, 0], 3: [0.4, 0.1], 4: [0.45, 0.3], 8: [0.5, 0.3], 9: [0.4, 0.08], 10: [0.25, 0], 11: [0.1, 0] },
+  t4: { 2: [0, 0.04], 3: [0, 0.1], 4: [0, 0.28], 5: [0, 0.28], 6: [0, 0.2], 7: [0, 0.1], 8: [0, 0.06] },
+  t5: { 2: [0.03, 0.08], 3: [0.05, 0.25], 4: [0.12, 0.55], 5: [0.08, 0.62], 6: [0.1, 0.55], 7: [0.15, 0.4], 8: [0.2, 0.3], 9: [0.1, 0.08] },
+  t6: { 1: [0.1, 0], 2: [0.25, 0.05], 3: [0.4, 0.2], 4: [0.45, 0.35], 8: [0.5, 0.3], 9: [0.4, 0.08], 10: [0.25, 0], 11: [0.1, 0] },
   t7: { 1: [0.35, 0], 2: [0.6, 0], 3: [0.75, 0.05], 4: [0.7, 0.2], 5: [0.7, 0.25], 6: [0.7, 0.25], 7: [0.7, 0.25], 8: [0.7, 0.2], 9: [0.6, 0], 10: [0.45, 0], 11: [0.25, 0] },
   t7b: { 2: [0.2, 0], 3: [0.35, 0], 4: [0.45, 0], 5: [0.45, 0], 6: [0.45, 0], 7: [0.45, 0], 8: [0.45, 0], 9: [0.35, 0], 10: [0.2, 0] },
   t8: { 4: [0.1, 0], 5: [0.1, 0], 6: [0.1, 0], 7: [0.1, 0], 8: [0.1, 0] },
 };
+
+/**
+ * The thigh's share at the hip, against the pelvis, for a point `angle` degrees round from the front (0 front, 90 the
+ * side, 180 behind; the trunk's columns and the leg's rings measure it alike). The hip flexes about its lateral axis,
+ * so the groin in front is its crease: there the share follows the crease profile (`hingeBlend`) over 2.2 times the
+ * groin's distance from that axis, centred 9 cm below the joint (at the thigh's first ring, so the lower belly takes
+ * only a small share); behind, the buttock stretches over a flexing thigh and takes a 9 cm half-window (design, tuned
+ * so one thigh flexing to its 120 limit, and both thighs in the crouching fixture, fold nothing). The crotch chain and
+ * the midline split the share between the thighs (`ownThigh`).
+ */
+function thighShare(k: Skeleton, p: Vec3, angle: number): number {
+  const scale = k.H / 1.72;
+  const below = k.hip[1] - p[1] - 0.09 * scale;
+  return hingeBlend(below, Math.max(0, Math.cos(angle * D)), 0.09 * scale, 2.2 * k.hipCrease);
+}
+
+/**
+ * How much of a hip-share vertex's thigh share goes to its own side's thigh, the rest to the other: half on the
+ * midline, all of it from the hip joint's distance outward, linear between. A vertex beside the crotch then moves with
+ * its own thigh by about as much as its midline neighbour does, so one thigh flexing alone opens no step there.
+ */
+function ownThigh(k: Skeleton, p: Vec3): number {
+  return Math.min(1, 0.5 + Math.abs(p[0]) / (2 * k.hip[0]));
+}
 
 function torsoWeights(k: Skeleton, site: WeightSite): W {
   const ring = site.ring.slice('torso:'.length);
@@ -200,16 +226,16 @@ function torsoWeights(k: Skeleton, site: WeightSite): W {
   const s = site.side;
   const w = spine(k, site.p[1]);
   const out: W = new Map();
-  // The hips follow the thighs a little, so a flexed thigh stretches the buttock instead of creasing at the ring.
+  // The hips follow the thighs (thighShare): the groin by the crease profile, the buttock by a narrower window.
   if (ring === 't0' || ring === 't1') {
-    // More behind (the buttock follows a flexing thigh up toward the sacrum) than in front (the groin).
-    const behind = clamp01((col - 6) / 5);
-    const share = ring === 't0' ? (col === 0 || col === 12 ? 0.12 : 0.3 + 0.12 * behind) : col >= 3 ? 0.06 + 0.08 * behind : 0;
-    scaleInto(out, w, 1 - (col === 0 || col === 12 ? 2 * share : share));
-    if (col === 0 || col === 12) {
-      addTo(out, 'thigh.l', share);
-      addTo(out, 'thigh.r', share);
-    } else addTo(out, `thigh.${s}`, share);
+    const phi = (360 * col) / 24;
+    const share = thighShare(k, site.p, phi);
+    // Across the front and back the share passes from one thigh to the other by the distance from the midline (half
+    // each on it), so neither the midline nor its neighbours step.
+    const own = ownThigh(k, site.p);
+    scaleInto(out, w, 1 - share);
+    addTo(out, `thigh.${s}`, share * own);
+    addTo(out, `thigh.${s === 'l' ? 'r' : 'l'}`, share * (1 - own));
     return out;
   }
   const g = GIRDLE[ring]?.[col];
@@ -233,14 +259,18 @@ function armWeights(k: Skeleton, site: WeightSite): W {
   const sw = dot(sub(p, k.W), k.df);
   // Shoulder: the share of the arm chain; the rest stays with the clavicle (on top) and the chest (in the armpit). It
   // ramps slowly over the top (0.22, 0.38, 0.66 at d0, d1, d2), the side a raised arm compresses, so the deltoid's cap
-  // does not fold with the arm at 150 degrees even without the clavicle; faster under the arm.
+  // does not fold with the arm at 150 degrees even without the clavicle; faster under the arm; a little slower in front,
+  // where a forward raise compresses the armpit's front fold (with the GIRDLE's front-fold shares, clean to 50 degrees
+  // forward and at most 3 folded triangles to 90: the rest needs a helper joint).
   const medial = (1 - Math.cos(psi)) / 2;
-  const bs = ring === 'd0' ? 0.22 + 0.33 * medial : ring === 'd1' ? 0.38 + 0.39 * medial : ring === 'd2' ? 0.66 + 0.32 * medial : 1;
+  const bs = ring === 'd0' ? 0.22 + 0.33 * medial - 0.08 * Math.max(0, Math.sin(psi)) : ring === 'd1' ? 0.38 + 0.39 * medial - 0.05 * Math.max(0, Math.sin(psi)) : ring === 'd2' ? 0.66 + 0.32 * medial : 1;
   const ru = clamp01((tu - 0.3) / 0.5);
   // The elbow: a 3.5 cm half-window outside (scaled with the body), the crease profile in front (the inner crease,
-  // where elbow flexion folds the skin), its radius the elbow's front radius; 0.9 r is the volume trade (see hingeBlend).
-  const be = hingeBlend(se, Math.max(0, Math.sin(psi)), 0.035 * (H / 1.72), 0.9 * k.elbowCrease);
-  const rf = clamp01((sf - 0.1 * k.Lf) / (0.75 * k.Lf));
+  // where elbow flexion folds the skin), its radius the elbow's front radius; 1.5 r is clean to 145 (see hingeBlend).
+  const be = hingeBlend(se, Math.max(0, Math.sin(psi)), 0.035 * (H / 1.72), 1.5 * k.elbowCrease);
+  // The forearm's twist, spread linearly along the bone from the elbow's last bend ring (e3, 4 cm past the joint)
+  // to the wrist ring (w, 0.95 of the forearm), so each ring turns by its share of forearm.twist's rotation.
+  const rf = clamp01((sf - 0.04 * (H / 1.72)) / (0.95 * k.Lf - 0.04 * (H / 1.72)));
   const bw = ring.startsWith('p') || site.ring.endsWith(':cap') ? 1 : smoothstep((sw + 0.005 * (H / 1.72)) / (0.025 * (H / 1.72)));
   const w: W = new Map();
   addTo(w, `clavicle.${s}`, (1 - bs) * (1 + Math.cos(psi)) / 2);
@@ -260,14 +290,16 @@ function legWeights(k: Skeleton, site: WeightSite): W {
   const th = site.angle * D;
   const p = site.p;
   const H = k.H;
-  const hipPart = ring === 'u1' ? 0.22 + 0.12 * Math.max(0, -Math.sin(th)) : ring === 'u2' ? 0.04 : 0;
+  const hipPart = 1 - thighShare(k, p, site.angle);
+  const own = ring === 'u1' ? ownThigh(k, p) : 1;
   const sk = k.K[1] - p[1];
   // The knee: a 5 cm half-window in front (the kneecap), the crease profile behind, its radius the calf's.
   const bk = hingeBlend(sk, Math.max(0, -Math.cos(th)), 0.05 * (H / 1.72), 1.8 * k.kneeCrease);
   const ba = foot(ring, site, k);
   const w: W = new Map();
   addTo(w, 'pelvis', hipPart);
-  addTo(w, `thigh.${s}`, (1 - hipPart) * (1 - bk));
+  addTo(w, `thigh.${s}`, (1 - hipPart) * (1 - bk) * own);
+  addTo(w, `thigh.${s === 'l' ? 'r' : 'l'}`, (1 - hipPart) * (1 - bk) * (1 - own));
   addTo(w, `shin.${s}`, (1 - hipPart) * bk * (1 - ba.foot));
   addTo(w, `foot.${s}`, (1 - hipPart) * bk * ba.foot * (1 - ba.toe));
   addTo(w, `toe.${s}`, (1 - hipPart) * bk * ba.foot * ba.toe);
@@ -292,11 +324,14 @@ export function cageWeights(rig: RigInstance, sites: readonly WeightSite[], crea
     let w: W;
     if (part === 'torso') w = torsoWeights(k, site);
     else if (site.ring === 'crotch') {
+      // The crotch chain (front, bottom, back) follows each thigh by the full hip rule, up to half the vertex each (the
+      // thighs meet here, so one thigh flexing alone must carry the crotch as far as it carries the inner thigh beside
+      // it): the front by the groin's crease profile, the back by the buttock's window, the bottom as the hip's side.
       w = new Map();
-      const share = site.index === 1 ? 0.25 : 0.2;
-      w.set('pelvis', 1 - 2 * share);
-      w.set('thigh.l', share);
-      w.set('thigh.r', share);
+      const each = Math.min(0.5, thighShare(k, site.p, [0, 90, 180][site.index]));
+      w.set('pelvis', 1 - 2 * each);
+      w.set('thigh.l', each);
+      w.set('thigh.r', each);
     } else if (part === 'arm' || part === 'hand') w = armWeights(k, site);
     else if (part === 'leg' || part === 'foot') w = legWeights(k, site);
     else if (part === 'head') {
