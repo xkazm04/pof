@@ -10,7 +10,10 @@ in the middle of a run. These rules prevent that.
 - A run lives in `~/.pof/games/<game-id>/runs/<run-id>/`, with two folders:
   - `scratch/` holds everything the run makes along the way.
   - `deliverables/` holds only what the owner or Poof will look at: the report, reels, strips, posters, source art
-    worth keeping, and anything posted to `/decide`.
+    worth keeping, and anything posted to `/decide`. It also holds the **source that produced each kept result**
+    (renderer, shaders, scripts, prompts) in `deliverables/src/`, without dependencies or frame output, so a chosen
+    sample can be continued. Closing the 20-sample run deleted the lanes' code with their scratch, and the sample the
+    owner then picked had to be rebuilt from the session log.
 - **Never write scratch into the game repo**, not even to a git-ignored folder (`.work/`, `shots/`, `tmp/`). The game
   repo holds only the game (see the Decision Studio's data rule). A build the run needs lives in its worktree's `dist/`
   and disappears with the worktree.
