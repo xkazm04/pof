@@ -1,0 +1,488 @@
+{
+  "asset": "mannequin",
+  "size": 1024,
+  "parts": [
+    {
+      "id": "pelvis",
+      "colour": [
+        236,
+        44,
+        19
+      ]
+    },
+    {
+      "id": "chest",
+      "colour": [
+        236,
+        137,
+        19
+      ]
+    },
+    {
+      "id": "head",
+      "colour": [
+        236,
+        230,
+        19
+      ]
+    },
+    {
+      "id": "upper-arm-l",
+      "colour": [
+        149,
+        236,
+        19
+      ]
+    },
+    {
+      "id": "forearm-l",
+      "colour": [
+        56,
+        236,
+        19
+      ]
+    },
+    {
+      "id": "upper-arm-r",
+      "colour": [
+        19,
+        236,
+        75
+      ]
+    },
+    {
+      "id": "forearm-r",
+      "colour": [
+        19,
+        236,
+        168
+      ]
+    },
+    {
+      "id": "thigh-l",
+      "colour": [
+        19,
+        211,
+        236
+      ]
+    },
+    {
+      "id": "shin-l",
+      "colour": [
+        19,
+        118,
+        236
+      ]
+    },
+    {
+      "id": "boot-l",
+      "colour": [
+        19,
+        25,
+        236
+      ]
+    },
+    {
+      "id": "thigh-r",
+      "colour": [
+        106,
+        19,
+        236
+      ]
+    },
+    {
+      "id": "shin-r",
+      "colour": [
+        199,
+        19,
+        236
+      ]
+    },
+    {
+      "id": "boot-r",
+      "colour": [
+        236,
+        19,
+        180
+      ]
+    },
+    {
+      "id": "sack",
+      "colour": [
+        236,
+        19,
+        87
+      ]
+    }
+  ],
+  "islands": [
+    {
+      "name": "apron",
+      "part": "pelvis",
+      "colour": [
+        234,
+        184,
+        184
+      ],
+      "bounds": [
+        450,
+        12,
+        664,
+        303
+      ],
+      "pixels": 40710
+    },
+    {
+      "name": "hips-back",
+      "part": "pelvis",
+      "colour": [
+        184,
+        234,
+        199
+      ],
+      "bounds": [
+        683,
+        12,
+        897,
+        295
+      ],
+      "pixels": 39416
+    },
+    {
+      "name": "shirt-front",
+      "part": "chest",
+      "colour": [
+        213,
+        184,
+        234
+      ],
+      "bounds": [
+        683,
+        313,
+        863,
+        590
+      ],
+      "pixels": 36334
+    },
+    {
+      "name": "shirt-back",
+      "part": "chest",
+      "colour": [
+        234,
+        228,
+        184
+      ],
+      "bounds": [
+        450,
+        322,
+        630,
+        599
+      ],
+      "pixels": 36159
+    },
+    {
+      "name": "face",
+      "part": "head",
+      "colour": [
+        184,
+        226,
+        234
+      ],
+      "bounds": [
+        12,
+        615,
+        178,
+        786
+      ],
+      "pixels": 19053
+    },
+    {
+      "name": "head-back",
+      "part": "head",
+      "colour": [
+        234,
+        184,
+        211
+      ],
+      "bounds": [
+        531,
+        900,
+        642,
+        1010
+      ],
+      "pixels": 8228
+    },
+    {
+      "name": "cap",
+      "part": "head",
+      "colour": [
+        196,
+        234,
+        184
+      ],
+      "bounds": [
+        649,
+        609,
+        962,
+        705
+      ],
+      "pixels": 19414
+    },
+    {
+      "name": "sleeve-l",
+      "part": "upper-arm-l",
+      "colour": [
+        186,
+        184,
+        234
+      ],
+      "bounds": [
+        501,
+        617,
+        625,
+        776
+      ],
+      "pixels": 15566
+    },
+    {
+      "name": "cuff-l",
+      "part": "forearm-l",
+      "colour": [
+        234,
+        201,
+        184
+      ],
+      "bounds": [
+        787,
+        837,
+        885,
+        962
+      ],
+      "pixels": 10052
+    },
+    {
+      "name": "hand-l",
+      "part": "forearm-l",
+      "colour": [
+        184,
+        234,
+        215
+      ],
+      "bounds": [
+        660,
+        900,
+        738,
+        971
+      ],
+      "pixels": 4452
+    },
+    {
+      "name": "sleeve-r",
+      "part": "upper-arm-r",
+      "colour": [
+        230,
+        184,
+        234
+      ],
+      "bounds": [
+        644,
+        723,
+        768,
+        882
+      ],
+      "pixels": 15566
+    },
+    {
+      "name": "cuff-r",
+      "part": "forearm-r",
+      "colour": [
+        224,
+        234,
+        184
+      ],
+      "bounds": [
+        904,
+        837,
+        1002,
+        962
+      ],
+      "pixels": 10052
+    },
+    {
+      "name": "hand-r",
+      "part": "forearm-r",
+      "colour": [
+        184,
+        209,
+        234
+      ],
+      "bounds": [
+        12,
+        919,
+        90,
+        990
+      ],
+      "pixels": 4452
+    },
+    {
+      "name": "thigh-l",
+      "part": "thigh-l",
+      "colour": [
+        234,
+        184,
+        194
+      ],
+      "bounds": [
+        12,
+        360,
+        200,
+        596
+      ],
+      "pixels": 34884
+    },
+    {
+      "name": "shin-l",
+      "part": "shin-l",
+      "colour": [
+        184,
+        234,
+        188
+      ],
+      "bounds": [
+        197,
+        615,
+        330,
+        803
+      ],
+      "pixels": 19428
+    },
+    {
+      "name": "boot-l-out",
+      "part": "boot-l",
+      "colour": [
+        203,
+        184,
+        234
+      ],
+      "bounds": [
+        185,
+        823,
+        339,
+        919
+      ],
+      "pixels": 9532
+    },
+    {
+      "name": "boot-l-in",
+      "part": "boot-l",
+      "colour": [
+        234,
+        218,
+        184
+      ],
+      "bounds": [
+        787,
+        723,
+        941,
+        819
+      ],
+      "pixels": 9529
+    },
+    {
+      "name": "thigh-r",
+      "part": "thigh-r",
+      "colour": [
+        184,
+        234,
+        232
+      ],
+      "bounds": [
+        219,
+        360,
+        407,
+        596
+      ],
+      "pixels": 34884
+    },
+    {
+      "name": "shin-r",
+      "part": "shin-r",
+      "colour": [
+        234,
+        184,
+        222
+      ],
+      "bounds": [
+        349,
+        617,
+        482,
+        805
+      ],
+      "pixels": 19428
+    },
+    {
+      "name": "boot-r-out",
+      "part": "boot-r",
+      "colour": [
+        207,
+        234,
+        184
+      ],
+      "bounds": [
+        12,
+        805,
+        166,
+        901
+      ],
+      "pixels": 9529
+    },
+    {
+      "name": "boot-r-in",
+      "part": "boot-r",
+      "colour": [
+        184,
+        192,
+        234
+      ],
+      "bounds": [
+        358,
+        823,
+        512,
+        919
+      ],
+      "pixels": 9532
+    },
+    {
+      "name": "sack-front",
+      "part": "sack",
+      "colour": [
+        234,
+        190,
+        184
+      ],
+      "bounds": [
+        12,
+        12,
+        212,
+        341
+      ],
+      "pixels": 44321
+    },
+    {
+      "name": "sack-back",
+      "part": "sack",
+      "colour": [
+        184,
+        234,
+        205
+      ],
+      "bounds": [
+        231,
+        12,
+        431,
+        341
+      ],
+      "pixels": 44321
+    }
+  ]
+}
