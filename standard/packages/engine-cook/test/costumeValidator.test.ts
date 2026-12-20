@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  BLEED_MARGIN, GUIDE_COLOUR, costumeTemplate, padIslands, templateImages, validateCostume, type RawImage,
+  BLEED_MARGIN, GUIDE_COLOUR, costumeTemplate, measureCostume, padIslands, templateImages, validateCostume, type RawImage,
 } from '../src/index.ts';
 import { FIXTURE_SIZE, RECT_A, RECT_B, fixtureAsset } from './paintFixture.ts';
 
@@ -194,5 +194,73 @@ describe('validateCostume and padIslands: paint that falls short of an island\'s
     const r = validateCostume(short(12), template);
     expect(r.ok).toBe(false);
     expect(r.problems).toEqual(expect.arrayContaining([expect.stringMatching(/^short: island pa /)]));
+  });
+});
+
+/* -- fix round 2: pale paint is not ground; the marks are judged by their shape */
+
+/** The ground an image model leaves: off-white with a warm cast and a little noise (+-2). */
+const GROUND: [number, number, number] = [250, 247, 240];
+function onModelGround(img: RawImage): RawImage {
+  let s = 99;
+  const rnd = (): number => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296);
+  for (let i = 0; i < S * S; i++) {
+    if (template.labels[i] >= 0) continue;
+    const d = Math.floor(rnd() * 5) - 2;
+    img.rgba.set([GROUND[0] + d, GROUND[1] + d, GROUND[2] + d, 255], i * 4);
+  }
+  return img;
+}
+/** Island A repainted by `at(x, y)`. */
+function repaintA(img: RawImage, at: (x: number, y: number) => number[]): RawImage {
+  for (let y = RECT_A[1]; y < RECT_A[3]; y++) for (let x = RECT_A[0]; x < RECT_A[2]; x++) img.rgba.set([...at(x, y), 255], (y * S + x) * 4);
+  return img;
+}
+const clamp = (v: number): number => Math.max(0, Math.min(255, Math.round(v)));
+/** A fine dark grid: 2 px lines every 8 px both ways (about 44 % of the piece). */
+const grid = (x: number, y: number): boolean => x % 8 < 2 || y % 8 < 2;
+
+describe('validateCostume: pale paint is not the ground (fix round 2)', () => {
+  it('accepts a pale linen piece with weave and shading, edge to edge', () => {
+    const img = onModelGround(repaintA(painted(), (x, y) => {
+      const w = ((x >> 1) + (y >> 1)) % 2 === 0 ? 9 : -9, sh = -0.15 * (y - RECT_A[1]);
+      return [clamp(234 + w + sh), clamp(226 + w + sh), clamp(210 + w + sh)];
+    }));
+    expect(validateCostume(img, template)).toEqual({ ok: true, problems: [] });
+  });
+
+  it('accepts a flat cream piece', () => {
+    expect(validateCostume(onModelGround(repaintA(painted(), () => [238, 228, 200])), template).problems).toEqual([]);
+  });
+
+  it('accepts a flat pure white piece on an off-white ground: its blue channel stands 15 above the ground\'s', () => {
+    expect(validateCostume(onModelGround(repaintA(painted(), () => [255, 255, 255])), template).problems).toEqual([]);
+  });
+
+  it('refuses a piece painted flat in the ground\'s own colour, saying it cannot be told from unpainted', () => {
+    const r = validateCostume(onModelGround(repaintA(painted(), () => GROUND)), template);
+    expect(r.ok).toBe(false);
+    expect(r.problems).toEqual(expect.arrayContaining([expect.stringMatching(/^short: island pa .*cannot be told from the unpainted ground/)]));
+  });
+
+  it('reports what each rule measured', () => {
+    const m = measureCostume(onModelGround(painted()), template);
+    expect(m.groundShare).toBe(1);
+    expect(m.islandsLikeGround).toBe(0);
+    expect(m.islands.map((i) => i.name)).toEqual(['pa', 'pb']);
+    for (const i of m.islands) expect(i).toMatchObject({ unpainted: 0, ring: 0, short: 0 });
+  });
+});
+
+describe('validateCostume: the marks rule judges shape (fix round 2)', () => {
+  it('accepts a fine dark grid over a piece: as dark beside the lettering as on it', () => {
+    const img = repaintA(painted(), (x, y) => (grid(x, y) ? [40, 30, 20] : [200, 170, 130]));
+    expect(validateCostume(img, template).problems.filter((p) => p.startsWith('marks: '))).toEqual([]);
+  });
+
+  it('refuses lettering left on a piece with that grid', () => {
+    const img = repaintA(painted(), (x, y) => (grid(x, y) ? [40, 30, 20] : [200, 170, 130]));
+    for (let i = 0; i < S * S; i++) if (template.marks[i] && template.labels[i] === 0) img.rgba.set([25, 25, 25, 255], i * 4);
+    expect(validateCostume(img, template).problems).toEqual(expect.arrayContaining([expect.stringMatching(/^marks: island pa /)]));
   });
 });

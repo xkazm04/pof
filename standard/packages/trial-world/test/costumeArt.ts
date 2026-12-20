@@ -130,3 +130,19 @@ export function lettered(img: RawImage, t: CostumeTemplate): RawImage {
   for (let i = 0; i < S * S; i++) if (t.marks[i]) out.rgba.set([25, 25, 25, 255], i * 4);
   return out;
 }
+
+/**
+ * Weave and shading on the given islands: a 2 px checker of +-`amp` and a top-to-bottom darkening of up to 12, as pale
+ * cloth painted by an image model shows (never flat, unlike the ground it leaves).
+ */
+export function woven(img: RawImage, t: CostumeTemplate, islands: ReadonlySet<number>, amp = 8): RawImage {
+  const out = copy(img);
+  for (let i = 0; i < S * S; i++) {
+    const k = t.labels[i];
+    if (k < 0 || !islands.has(k)) continue;
+    const x = i % S, y = (i - x) / S;
+    const d = (((x >> 1) + (y >> 1)) % 2 === 0 ? amp : -amp) - 12 * ((y % 256) / 256);
+    for (let c = 0; c < 3; c++) out.rgba[i * 4 + c] = Math.max(0, Math.min(255, Math.round(img.rgba[i * 4 + c] + d)));
+  }
+  return out;
+}

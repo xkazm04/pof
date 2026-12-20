@@ -58,6 +58,8 @@ describe('the costume commands', () => {
     const c = captured();
     expect(await runCli(['validate-costume', '--asset', 'mannequin', '--art', good], c.io)).toBe(0);
     expect(c.out).toContain('pass');
+    expect(c.out.some((l) => /^measured: ground share 100.0 %/.test(l))).toBe(true);
+    expect(c.out.some((l) => /^measured: worst marks /.test(l))).toBe(true);
     const d = captured();
     expect(await runCli(['validate-costume', '--asset', 'mannequin', '--art', bad], d.io)).toBe(1);
     expect(d.err.filter((e) => e.startsWith('unpainted: ')).length).toBe(mannequinPaintAsset().islands.length);

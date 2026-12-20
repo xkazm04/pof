@@ -4,14 +4,14 @@
  * placeholder costume is versioned with its hash and the template's, passes the validator and is what the code makes;
  * the validator refuses artwork off the mannequin's layout.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { costumeTemplate, decodePng, encodePng, GUIDE_COLOUR, templateImages, validateCostume, type RawImage } from '@pof-std/engine-cook';
+import { costumeTemplate, decodePng, encodePng, GUIDE_COLOUR, padIslands, templateImages, validateCostume, type RawImage } from '@pof-std/engine-cook';
 import { describe, expect, it } from 'vitest';
 import { loft } from '../src/loft.ts';
 import { PLACEHOLDER_DATE } from '../src/mannequinCli.ts';
 import { COSTUMES_DIR, MANNEQUIN_DIR, mannequinPaintAsset, PLACEHOLDER_COLOURS, placeholderCostume, sha256Hex, templatePixelsSha256, type CostumeMeta } from '../src/mannequinTemplate.ts';
-import { fullCanvas, lettered, merged, modelLike, rotated, shifted } from './costumeArt.ts';
+import { fullCanvas, lettered, merged, modelLike, rotated, shifted, woven } from './costumeArt.ts';
 
 const asset = mannequinPaintAsset();
 const template = costumeTemplate(asset);
@@ -60,6 +60,17 @@ describe('the placeholder costume', () => {
     const committed = await decodePng(png);
     expect(Buffer.compare(Buffer.from(committed.rgba), Buffer.from(placeholderCostume().rgba))).toBe(0);
     expect(validateCostume(committed, template)).toEqual({ ok: true, problems: [] });
+  });
+
+  it('is padded without healing any island pixel, so the cooked texture is the plain nearest-island flood it always was', () => {
+    const art = placeholderCostume();
+    const padded = padIslands(art, template);
+    let changed = 0;
+    for (let i = 0; i < template.labels.length; i++) {
+      if (template.labels[i] < 0) continue;
+      for (let c = 0; c < 4; c++) if (padded.rgba[i * 4 + c] !== art.rgba[i * 4 + c]) { changed++; break; }
+    }
+    expect(changed).toBe(0);
   });
 
   it('names a colour for every island', () => {
@@ -149,6 +160,27 @@ describe('the validator against what an image model returns (fix round 1)', () =
     expect(named).toEqual(expect.arrayContaining(['shirt-front', 'apron', 'face', 'sack-front']));
     // The boots are painted near the ink's darkness: lettering there cannot be seen and is not judged.
     expect(named).not.toContain('boot-l-out');
+  });
+});
+
+describe('the validator on pale costumes and on real artwork (fix round 2)', () => {
+  const names = asset.islands.map((i) => i.name);
+  const at = (...n: string[]): Set<number> => new Set(n.map((x) => names.indexOf(x)));
+  const FLOUR: [number, number, number] = [244, 240, 232], LINEN: [number, number, number] = [232, 224, 208], CREAM: [number, number, number] = [236, 226, 196];
+  const pale = placeholderCostume({
+    ...PLACEHOLDER_COLOURS, 'shirt-front': FLOUR, 'shirt-back': FLOUR, 'sleeve-l': LINEN, 'sleeve-r': LINEN, 'cuff-l': LINEN, 'cuff-r': LINEN,
+    'sack-front': CREAM, 'sack-back': CREAM,
+  });
+
+  it('accepts a flour-white shirt and linen sleeves with weave and shading, and a flat cream sack, on an image model\'s ground', () => {
+    const img = woven(modelLike(pale, template, 4), template, at('shirt-front', 'shirt-back', 'sleeve-l', 'sleeve-r', 'cuff-l', 'cuff-r'));
+    expect(validateCostume(img, template)).toEqual({ ok: true, problems: [] });
+  });
+
+  it('passes the real image-model costume miller-linen, when it is installed', async (ctx) => {
+    const path = join(COSTUMES_DIR, 'miller-linen.png');
+    if (!existsSync(path)) ctx.skip('miller-linen.png is not installed in the costumes folder');
+    expect(validateCostume(await decodePng(read(path)), template)).toEqual({ ok: true, problems: [] });
   });
 });
 

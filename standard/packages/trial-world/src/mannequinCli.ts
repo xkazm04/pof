@@ -5,7 +5,7 @@
  */
 import { access, copyFile, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { costumeTemplate, decodePng, encodePng, isPng, templateImages, validateCostume, writeTemplate, type RawImage } from '@pof-std/engine-cook';
+import { costumeTemplate, decodePng, encodePng, isPng, measureCostume, templateImages, validateCostume, writeTemplate, type CostumeMeasures, type RawImage } from '@pof-std/engine-cook';
 import type { CliOut } from './main.ts';
 import { mannequin } from './mannequin.ts';
 import { COSTUMES_DIR, drawTurnaround, MANNEQUIN_ASSET, mannequinPaintAsset, placeholderCostume, sha256Hex, templatePixelsSha256, writeCostume } from './mannequinTemplate.ts';
@@ -56,6 +56,18 @@ async function readArt(path: string, out: CliOut): Promise<{ bytes: Uint8Array; 
   }
 }
 
+/** What every rule measured, for a person to see the margins: the ground, then the worst island for each rule. */
+function measuredLines(m: CostumeMeasures): string[] {
+  const p = (v: number): string => `${(v * 100).toFixed(1)} %`;
+  const worst = (f: (i: CostumeMeasures['islands'][number]) => number): CostumeMeasures['islands'][number] => [...m.islands].sort((x, y) => f(y) - f(x))[0];
+  const mk = worst((i) => i.marksOn - i.marksOff);
+  return [
+    `measured: ground share ${p(m.groundShare)} (ground ${m.ground.join(', ')}), islands in the ground's colour ${m.islandsLikeGround}, guide ${p(m.guideShare)}, strong edges past the margin ${p(m.gapEdgeShare)} of ${m.edges}`,
+    ...(['unpainted', 'ring', 'short'] as const).map((k) => { const w = worst((i) => i[k]); return `measured: worst ${k} ${w.name} ${p(w[k])}`; }),
+    `measured: worst marks ${mk.name} ${p(mk.marksOn)} dark on the marks, ${p(mk.marksOff)} beside them`,
+  ];
+}
+
 /** `template --asset mannequin --out <dir>`: the six template images and the parts table. */
 export async function templateCommand(list: string[], out: CliOut): Promise<number> {
   const a = args(list, ['asset', 'out'], out, 'template');
@@ -86,8 +98,10 @@ export async function validateCostumeCommand(list: string[], out: CliOut): Promi
   }
   const art = await readArt(a.art, out);
   if (typeof art === 'number') return art;
-  const verdict = validateCostume(art.image, costumeTemplate(mannequinPaintAsset()));
+  const template = costumeTemplate(mannequinPaintAsset());
+  const verdict = validateCostume(art.image, template);
   out.log(`${a.art}: sha256 ${sha256Hex(art.bytes)}`);
+  if (art.image.width === template.size && art.image.height === template.size) for (const line of measuredLines(measureCostume(art.image, template))) out.log(line);
   if (verdict.ok) {
     out.log('pass');
     return 0;
