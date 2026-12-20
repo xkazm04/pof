@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { installResolveHook } from './resolveHook.ts';
+
+installResolveHook();
+const [command, out] = process.argv.slice(2);
+if (!out) throw new Error('Usage: node standard/packages/engine-trial/src/rollCli.ts fit|preview <directory>');
+mkdirSync(out, { recursive: true });
+const file = join(out, 'fit.json');
+if (command === 'fit') {
+  const { rehearse } = await import('./rollFit.ts');
+  const rows = rehearse(12, step => process.stdout.write(`iteration ${step.iteration}, error ${step.error.toFixed(3)}\n`));
+  writeFileSync(file, JSON.stringify(rows));
+} else if (command === 'preview') {
+  const { preview } = await import('./rollPreview.ts');
+  await preview(JSON.parse(readFileSync(file, 'utf8')), out);
+} else {
+  throw new Error('Unknown roll command');
+}
