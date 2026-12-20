@@ -9,10 +9,14 @@
  * so a pose can be inspected as often as wanted (round 12, section 4). `MotionState` is plain data (numbers, strings
  * and arrays) so it survives `structuredClone` and JSON byte for byte; it gains fields only when a task uses them.
  *
- * In this task the state holds the tick, the root's placement, joint tracks (curves of anatomical angles) and the
- * springs that follow some of those tracks. Gait, actions, contacts and interruptions arrive with Tasks 4 and 5.
+ * The state holds the tick, the root's placement, joint tracks (curves of anatomical angles), the springs that follow
+ * some of those tracks and, while the character walks, the gait (gait.ts: the walk plan, the foot locks and their
+ * diagnostics). The simulation owns the root: a walk command moves it along the commanded path (and the world may push
+ * it); the gait reads it and never moves it. Actions, contacts and interruptions arrive with Task 5.
  */
+import type { Vec2 } from './balance.ts';
 import { checkCurve, sampleCurve, type Curve } from './curves.ts';
+import { sampleGait, startGait, stepGait, type GaitState, type WalkCommand } from './gait.ts';
 import type { Pose, Transform } from './pose.ts';
 import type { Quat, Vec3 } from './quat.ts';
 import {
@@ -61,10 +65,20 @@ export interface MotionState {
   readonly root: Transform;
   readonly tracks: readonly JointTrack[];
   readonly springs: readonly JointSpring[];
+  /** The walk, while there is one (omitted before the first walk command). */
+  readonly gait?: GaitState;
 }
 
-/** What the character is asked to do. Empty until Tasks 4 and 5 add intent, steering and interruptions. */
-export interface MotionInput {}
+/** What the character is asked to do. Task 5 adds intent and interruptions. */
+export interface MotionInput {
+  /** Walk this path (from where the root stands; the path's first point is replaced by it), replacing any walk. */
+  readonly walk?: WalkCommand;
+  /**
+   * A displacement of the root on the ground (metres) by the world, applied on the first tick advanced: a shove. The
+   * gait keeps its planted feet while the legs can, and otherwise steps to recover.
+   */
+  readonly push?: Vec2;
+}
 
 /** What the world tells the character (ground, obstacles, the carried object). Empty until Tasks 4 and 5. */
 export interface MotionContacts {}
@@ -177,32 +191,44 @@ export function createMotionState(init: MotionStateInit): MotionState {
 }
 
 /**
- * The state `ticks` whole ticks later: per tick, every spring steps toward its joint's target at the new tick. Pure;
- * the input state is not changed. `input` and `contacts` are the contract's slots and are not read yet.
+ * The state `ticks` whole ticks later. A walk command in `input` starts (or replaces) the walk at the state's tick.
+ * Per tick: every spring steps toward its joint's target at the new tick, and the gait moves the root along its plan
+ * (with `input.push` added on the first tick) and checks its foot locks (`stepGait`). Pure; the input state is not
+ * changed. `contacts` is the contract's slot and is not read yet.
  */
 export function advanceMotion(state: MotionState, input: MotionInput, contacts: MotionContacts, ticks: number): MotionState {
-  void input;
   void contacts;
   if (!(Number.isInteger(ticks) && ticks >= 0)) throw new RangeError(`advanceMotion: ticks ${ticks} must be a whole number of at least 0`);
+  if (input.push !== undefined && !(input.push.length === 2 && input.push.every(Number.isFinite))) throw new RangeError('advanceMotion: push must be two finite numbers [x, z]');
   let tick = state.tick;
   let springs = state.springs;
+  let root = state.root;
+  let gait = input.walk ? startGait(state.gait, state.root, state.tick, input.walk) : state.gait;
   for (let n = 0; n < ticks; n++) {
     tick += 1;
     const t = tick;
     springs = springs.map((s) => ({ ...s, spring: springStep(s.spring, targetAt(state.tracks, s.joint, t), TICK_SECONDS, s.params) }));
+    if (gait) {
+      const next = stepGait(gait, tick, n === 0 ? input.push : undefined);
+      gait = next.gait;
+      root = next.root;
+    }
   }
-  return { tick, root: state.root, tracks: state.tracks, springs };
+  return { tick, root, tracks: state.tracks, springs, ...(gait ? { gait } : {}) };
 }
 
 /**
  * The pose `alpha` (0..1) of the way from the state's tick to the next. Tracks are evaluated at `tick + alpha`. A
  * spring's angles are interpolated between its state now and the step `advanceMotion` would take next, computed here
  * and not stored, so alpha 1 equals alpha 0 one tick later. A joint with neither stands at its rest angles
- * (`REST_ANGLES`, the A-pose; 0 for most joints), so an empty state samples to `restPose`. Pure.
+ * (`REST_ANGLES`, the A-pose; 0 for most joints), so an empty state samples to `restPose`. While there is a gait,
+ * the walking body (`sampleGait`) is the pose and its placement, and tracks and springs replace their own joints on
+ * it. Pure.
  */
 export function samplePose(state: MotionState, alpha: number, rig: RigInstance): Pose {
   if (!(alpha >= 0 && alpha <= 1)) throw new RangeError(`samplePose: alpha ${alpha} lies outside 0..1`);
   const t = state.tick + alpha;
+  const base = state.gait ? sampleGait(state.gait, t, rig) : undefined;
   const angles = new Map<JointName, number[]>();
   for (const k of state.tracks) angles.set(k.joint, sampleCurve(k.curve, t));
   for (const s of state.springs) {
@@ -215,7 +241,10 @@ export function samplePose(state: MotionState, alpha: number, rig: RigInstance):
   for (let i = 1; i < JOINT_NAMES.length; i++) {
     const name = JOINT_NAMES[i];
     const a = angles.get(name);
-    local.set(localRotation(rig, name, a ? [a[0], a[1], a[2]] : restAngles(name)), i * 4);
+    if (a) local.set(localRotation(rig, name, [a[0], a[1], a[2]]), i * 4);
+    else if (base) local.set(base.local.subarray(i * 4, i * 4 + 4), i * 4);
+    else local.set(localRotation(rig, name, restAngles(name)), i * 4);
   }
+  if (base) return { root: base.root, local };
   return { root: { position: [...state.root.position] as Vec3, rotation: [...state.root.rotation] as Quat }, local };
 }

@@ -21,9 +21,9 @@ const VIEW_WIDTH = 320;
 /** The vertical span a view shows, in metres, from 0.1 below the ground. */
 const SPAN = 2.2;
 
-/** The colour strip the capsules sample: midline, left, right, head, ground. */
-const SWATCHES = [[150, 156, 168], [214, 120, 64], [62, 146, 160], [236, 205, 178], [120, 112, 100]] as const;
-const MIDLINE = 0, LEFT = 1, RIGHT = 2, HEAD = 3, GROUND = 4;
+/** The colour strip the capsules sample: midline, left, right, head, ground, the ground's second tile colour, a carried sack. */
+const SWATCHES = [[150, 156, 168], [214, 120, 64], [62, 146, 160], [236, 205, 178], [120, 112, 100], [150, 142, 128], [196, 172, 120]] as const;
+const MIDLINE = 0, LEFT = 1, RIGHT = 2, HEAD = 3, GROUND = 4, GROUND_ALT = 5, SACK = 6;
 const TEXTURE: RawImage = { width: SWATCHES.length, height: 1, rgba: Uint8Array.from(SWATCHES.flatMap((c) => [...c, 255])) };
 const swatchU = (k: number): number => (k + 0.5) / SWATCHES.length;
 
@@ -105,6 +105,10 @@ function box(lo: Vec3, hi: Vec3, swatch: number): RasterMesh {
 }
 
 /** The capsules of one pose, in the world (the root's placement applied). */
+export function figureMeshes(p: Pose, rig: RigInstance): RasterMesh[] {
+  return figure(p, rig);
+}
+
 function figure(p: Pose, rig: RigInstance): RasterMesh[] {
   const obj = worldTransforms(p, rig);
   const rootM = new Float64Array(12);
@@ -161,4 +165,94 @@ export function previewFrames(poses: readonly Pose[], rig: RigInstance): RawImag
     });
     return { width: W, height: VIEW_HEIGHT, rgba };
   });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Views for the motion films: a camera that can follow, look down, and show a ground of tiles and contact marks.
+
+/** An orthographic view: azimuth as `rasterize` takes it, an elevation (degrees, looking down), the world point at the centre. */
+export interface CapsuleView {
+  readonly azimuthDegrees: number;
+  readonly elevationDegrees?: number;
+  readonly centre: Vec3;
+  readonly width: number;
+  readonly height: number;
+  /** Pixels per metre. */
+  readonly scale: number;
+}
+
+/** A dot drawn over the picture at a world point (a locked foot's contact, a target), `radius` in pixels. */
+export interface PreviewMark {
+  readonly at: Vec3;
+  readonly rgb: readonly [number, number, number];
+  readonly radius: number;
+}
+
+/** A carried object drawn as a capsule from `a` to `b` (the sack). */
+export function sackMesh(a: Vec3, b: Vec3, radius: number): RasterMesh {
+  return capsule(a, b, radius, SACK);
+}
+
+/**
+ * A ground of square tiles, `tile` metres, in two colours, covering `half` metres either side of `centre` on y = 0
+ * (2 cm thick), so travel shows against the floor when the camera follows.
+ */
+export function groundTiles(centre: Vec3, half: number, tile: number): RasterMesh[] {
+  const out: RasterMesh[] = [];
+  const x0 = Math.floor((centre[0] - half) / tile);
+  const z0 = Math.floor((centre[2] - half) / tile);
+  const n = Math.ceil((2 * half) / tile) + 1;
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < n; k++) {
+      const x = (x0 + i) * tile;
+      const z = (z0 + k) * tile;
+      out.push(box([x, -0.02, z], [x + tile, 0, z + tile], (x0 + i + z0 + k) % 2 === 0 ? GROUND : GROUND_ALT));
+    }
+  }
+  return out;
+}
+
+/** The point as the elevated camera sees it, expressed for the level rasteriser: turned about the screen's horizontal axis through the centre. */
+function elevate(p: Vec3, v: CapsuleView): Vec3 {
+  const b = ((v.elevationDegrees ?? 0) * Math.PI) / 180;
+  if (b === 0) return p;
+  const a = (v.azimuthDegrees * Math.PI) / 180;
+  const rt: Vec3 = [Math.cos(a), 0, -Math.sin(a)];
+  const tc: Vec3 = [Math.sin(a), 0, Math.cos(a)];
+  const d: Vec3 = [p[0] - v.centre[0], p[1] - v.centre[1], p[2] - v.centre[2]];
+  const r = d[0] * rt[0] + d[2] * rt[2];
+  const t = d[0] * tc[0] + d[2] * tc[2];
+  const y = d[1] * Math.cos(b) - t * Math.sin(b);
+  const depth = t * Math.cos(b) + d[1] * Math.sin(b);
+  return [v.centre[0] + rt[0] * r + tc[0] * depth, v.centre[1] + y, v.centre[2] + rt[2] * r + tc[2] * depth];
+}
+
+/** Where a world point lands in the view's pixels. */
+export function projectToView(p: Vec3, v: CapsuleView): [number, number] {
+  const q = elevate(p, v);
+  const a = (v.azimuthDegrees * Math.PI) / 180;
+  const dx = q[0] - v.centre[0];
+  const dz = q[2] - v.centre[2];
+  return [v.width / 2 + (dx * Math.cos(a) - dz * Math.sin(a)) * v.scale, v.height / 2 - (q[1] - v.centre[1]) * v.scale];
+}
+
+/** Draws the meshes through the view (lit as `previewFrames` is), then the marks over them. Deterministic. */
+export function renderView(meshes: readonly RasterMesh[], v: CapsuleView, marks: readonly PreviewMark[] = []): RawImage {
+  const placed = meshes.map((m): RasterMesh => {
+    const positions = new Float32Array(m.positions.length);
+    for (let i = 0; i < positions.length; i += 3) positions.set(elevate([m.positions[i], m.positions[i + 1], m.positions[i + 2]], v), i);
+    return { positions, uvs: m.uvs, indices: m.indices };
+  });
+  const img = rasterize(placed, TEXTURE, { azimuthDegrees: v.azimuthDegrees, width: v.width, height: v.height, scale: v.scale, centre: [...v.centre] }, { background: [...PREVIEW_BACKGROUND], shade: true });
+  for (const m of marks) {
+    const [cx, cy] = projectToView(m.at, v);
+    const r = m.radius;
+    for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) {
+      for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+        if (x < 0 || y < 0 || x >= img.width || y >= img.height || (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 > r * r) continue;
+        img.rgba.set([...m.rgb, 255], (y * img.width + x) * 4);
+      }
+    }
+  }
+  return img;
 }
