@@ -8,11 +8,16 @@
  * under LEVELS_V1 (skirts 4 m) 1 enclosed pixel in all, 0 of it terrain-only (sky between two placements in cells
  * (19, 11) and (19, 12)); with `skirtMetres: 0` 7 enclosed pixels, 6 of them terrain-only (three cracks along the
  * detail/coarse edges at x 128). So the skirts close the crack, and the check can see one.
+ *
+ * The same crack, referenced as a review view (`what: 'review'`) of this complete cook, is refused (R24): partiality is the
+ * world's (`isPartialCook`: false here, true for the pilot beside it when it is there), not the `what`'s.
  */
 import { describe, expect, it } from 'vitest';
 import { LEVELS_V1, type LevelPolicy } from '@pof-std/engine-world';
 import { holes, terrainHoles } from '../src/compare.ts';
-import { openReferenceWorld, referenceRig, terrainEntitiesOf, withGround, worldDirFromEnv } from '../src/references.ts';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { isPartialCook, openReferenceWorld, referenceRig, terrainEntitiesOf, withGround, worldDirFromEnv, writeReferences } from '../src/references.ts';
 import { CAMERA } from '../src/views.ts';
 
 const ENABLED = process.env.POF_TRIAL_WORLD === '1';
@@ -48,5 +53,14 @@ describe('the crack between detail and coarse terrain on trial-1km', () => {
     const bare = await count({ ...LEVELS_V1, id: 'levels-v1-no-skirt', skirtMetres: 0 });
     // The numbers of the comment above, so a change in them shows here.
     expect({ skirts, bare }).toEqual({ skirts: { all: 1, terrain: 0 }, bare: { all: 7, terrain: 6 } });
+
+    // A complete cook under `what: 'review'` still refuses the crack, and the throw leaves no references behind.
+    expect(await isPartialCook(w)).toBe(false);
+    const noSkirt = { ...LEVELS_V1, id: 'levels-v1-no-skirt-review', skirtMetres: 0 };
+    await expect(writeReferences({ worldDir: w.dir, policy: noSkirt, target: 'bc7', what: 'review', poses: [{ id: 'crack-review', pose }] }))
+      .rejects.toThrow(/crack-review: the reference capture has 6 terrain-hole pixels/);
+    expect(existsSync(join(w.dir, '.refs', noSkirt.id))).toBe(false);
+    const pilot = join(dirname(w.dir), 'pilot-r2');
+    if (existsSync(join(pilot, 'world.json'))) expect(await isPartialCook(await openReferenceWorld(pilot))).toBe(true);
   }, 300_000);
 });

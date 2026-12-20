@@ -56,11 +56,19 @@ export interface ReferenceEntry {
   holes: number;
   /** Entity ids of every terrain instance live at this pose, sorted, without duplicates. */
   terrainEntities: number[];
-  /** A partial cook's reference only (`what: 'review'`): its terrain-hole pixels, which the cook leaves and a complete cook's reference may not have. */
+  /** A partial cook's reference only (`isPartialCook`): its terrain-hole pixels, which the cook leaves and a complete cook's reference may not have. */
   terrainHoles?: number;
 }
 
-export interface ReferenceIndex { catalogSha256: string; policy: string; size: { width: number; height: number }; entries: ReferenceEntry[] }
+export interface ReferenceIndex {
+  catalogSha256: string; policy: string; size: { width: number; height: number };
+  /**
+   * Whether the world is a partial cook (`isPartialCook`, decided from the catalog, never by the caller): only then may an
+   * entry carry terrain-hole pixels. Absent in an index written before it was recorded.
+   */
+  partial?: boolean;
+  entries: ReferenceEntry[];
+}
 
 /** What one settle and capture cost and met, for the command line and the report; never written to the index. */
 export interface ReferenceObservation {
@@ -340,6 +348,33 @@ function entryOrder(a: ReferenceEntry, b: ReferenceEntry): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
+/**
+ * Whether the world is a partial cook (a pilot, R10): some grid cell has no cooked terrain. That is the catalog's root
+ * without terrain, a shard the catalog does not name, a shard without its coarse terrain, or a cell the shard does not
+ * hold or holds without its coarse or its detail terrain. Read from the catalog and every shard, so no caller can mark a
+ * complete cook partial and have its references keep the cracks R24 refuses.
+ */
+export async function isPartialCook(w: ReferenceWorld): Promise<boolean> {
+  if (w.catalog.root.terrain === undefined) return true;
+  const g = w.world.grid;
+  const n = shardCounts(g);
+  const shards = w.shardLoader();
+  for (let sz = 0; sz < n.z; sz++) {
+    for (let sx = 0; sx < n.x; sx++) {
+      if (!w.catalog.shards.some((e) => e.x === sx && e.z === sz)) return true;
+      const shard = await shards.load(sx, sz);
+      if (shard.coarse.terrain === undefined) return true;
+      for (let z = sz * g.shardCells; z < Math.min((sz + 1) * g.shardCells, g.cellsZ); z++) {
+        for (let x = sx * g.shardCells; x < Math.min((sx + 1) * g.shardCells, g.cellsX); x++) {
+          const cell = shard.cells.find((c) => c.x === x && c.z === z);
+          if (cell === undefined || cell.coarse.terrain === undefined || cell.detail.terrain === undefined) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 /** The poses a `what` names: the twelve views, or route poses 0..transitions of `rural-fast`. */
 export async function referencePoses(w: ReferenceWorld, what: 'views' | 'route', transitions = 100): Promise<NamedView[]> {
   if (what === 'views') return withGround(w, (ground) => outdoorViews(w.world, ground));
@@ -373,6 +408,10 @@ export function worldDirFromEnv(): string {
  * entries' files copied in, the new ones written, then the index), and only when every pose has passed renames the
  * old folder aside, renames the new one into place and removes the old. A run that throws removes its temporary
  * folder and leaves the previous references as they were.
+ *
+ * Whether the world is a partial cook is decided from it (`isPartialCook`) and recorded in the index as `partial`: only
+ * then are uncooked cells and terrain-hole pixels counted instead of failing the pose (R10); a complete cook's
+ * reference with a terrain hole throws, whatever `what` is (R24).
  */
 export async function writeReferences(o: {
   worldDir: string; policy: LevelPolicy; target: TextureTarget; what: 'views' | 'route' | 'review'; transitions?: number; observe?: (x: ReferenceObservation) => void;
@@ -392,15 +431,17 @@ export async function writeReferences(o: {
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true });
   try {
-    // The review set's pilot views are referenced on the pilot, a partial cook (R10): its uncooked cells are counted, not failed.
-    const rig = await referenceRig(w, o.policy, o.target, o.what === 'review');
+    // A partial cook (R10, such as the pilot the review set's views are referenced on) has its uncooked cells and the
+    // terrain holes they leave counted, not failed. Partiality is the world's (`isPartialCook`), never the `what`: a
+    // complete cook's reference with a crack is refused whatever is referenced (R24).
+    const partial = await isPartialCook(w);
+    const rig = await referenceRig(w, o.policy, o.target, partial);
     const fresh: ReferenceEntry[] = [];
     try {
       for (const v of poses) {
         const shot = await rig.shoot(v.id, v.pose);
         const terrainEntities = terrainEntitiesOf(shot.trace);
         const cracks = terrainHoleComponents(shot.capture, new Set(terrainEntities));
-        const partial = o.what === 'review';
         if (cracks.length > 0 && !partial) {
           const n = cracks.reduce((a, k) => a + k.pixels, 0);
           throw new Error(`${v.id}: the reference capture has ${n} terrain-hole pixels (enclosed background bordered only by terrain), one at (${cracks[0].x}, ${cracks[0].y})`);
@@ -433,7 +474,7 @@ export async function writeReferences(o: {
       }
     }
     const index: ReferenceIndex = {
-      catalogSha256: w.catalogSha256, policy: o.policy.id, size: { width: REFERENCE_SIZE.width, height: REFERENCE_SIZE.height },
+      catalogSha256: w.catalogSha256, policy: o.policy.id, size: { width: REFERENCE_SIZE.width, height: REFERENCE_SIZE.height }, partial,
       entries: [...kept, ...fresh].sort(entryOrder),
     };
     writeFileSync(join(tmp, 'index.json'), `${JSON.stringify(index, null, 2)}\n`);

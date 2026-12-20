@@ -1,7 +1,8 @@
 /**
  * CPU reference captures (Task 11, rulings 1, 2, 5 and R24) on a copy of the mini world: the files hash to what the
- * index says, a second run writes the same bytes, and a world whose catalog does not hash to `world.json`'s record
- * is refused. The mini world is 64 m across, so the twelve outdoor views (whose oblique cameras stand 25 m back) do
+ * index says, a second run writes the same bytes, a world whose catalog does not hash to `world.json`'s record
+ * is refused, and a world is a partial cook only when its catalog leaves a cell without terrain (`isPartialCook`; that
+ * a complete cook's review references still refuse a crack is `crack.test.ts`'s, on the 1 km world). The mini world is 64 m across, so the twelve outdoor views (whose oblique cameras stand 25 m back) do
  * not all fit in it; the test passes two in-grid poses of its own: an eye at the spawn and a look down from above the
  * centre.
  */
@@ -13,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LEVELS_V1 } from '@pof-std/engine-world';
 import { terrainHoles } from '../src/compare.ts';
-import { openReferenceWorld, readReference, reviewPoses, withGround, writeReferences, type ReferenceIndex } from '../src/references.ts';
+import { isPartialCook, openReferenceWorld, readReference, reviewPoses, withGround, writeReferences, type ReferenceIndex } from '../src/references.ts';
 import { CAMERA, REFERENCE_SIZE, type NamedView } from '../src/views.ts';
 
 const MINI = fileURLToPath(new URL('../../engine-world/test/fixtures/mini-world/', import.meta.url));
@@ -101,15 +102,44 @@ describe('writeReferences on the mini world', () => {
     expect(readdirSync(join(dir, '.refs'))).toEqual([LEVELS_V1.id]);
   }, 60_000);
 
-  it('what review needs the resolved review poses, and records each entry\'s terrain-hole pixels (a partial cook\'s reference may have some)', async () => {
+  it('what review needs the resolved review poses; on a complete cook it is no partial cook: the index records partial false and no entry carries terrain-hole pixels', async () => {
     await expect(writeReferences({ worldDir: dir, policy: LEVELS_V1, target: 'bc7', what: 'review' })).rejects.toThrow(/review poses/);
     const r = await writeReferences({ worldDir: dir, policy: LEVELS_V1, target: 'bc7', what: 'review', poses: [{ ...views[0], id: 'review-eye' }] });
-    const entry = r.entries.find((e) => e.id === 'review-eye')!;
-    expect(entry.terrainHoles).toBe(0);
-    // The views and the route are kept beside it, and theirs carry no such field.
-    expect(r.entries.filter((e) => e.id !== 'review-eye').every((e) => !('terrainHoles' in e))).toBe(true);
+    expect(r.partial).toBe(false);
+    expect(r.entries.find((e) => e.id === 'review-eye')).toBeDefined();
+    // The views and the route are kept beside it; no entry carries the partial cook's field.
+    expect(r.entries.every((e) => !('terrainHoles' in e))).toBe(true);
     expect(r.entries.length).toBe(6);
+    const onDisk = JSON.parse(readFileSync(join(dir, '.refs', LEVELS_V1.id, 'index.json'), 'utf8')) as ReferenceIndex;
+    expect(onDisk.partial).toBe(false);
   }, 60_000);
+
+  it('isPartialCook is decided from the world: the mini world is complete, and a copy whose cell (1, 1) lost its detail terrain is partial', async () => {
+    expect(await isPartialCook(await openReferenceWorld(dir))).toBe(false);
+    const cut = mkdtempSync(join(tmpdir(), 'pof-refs-partial-'));
+    try {
+      cpSync(MINI, cut, { recursive: true });
+      const shardPath = join(cut, 'shards', '0_0.json');
+      const shard = JSON.parse(readFileSync(shardPath, 'utf8')) as { cells: { x: number; z: number; detail: { terrain?: unknown } }[] };
+      const cell = shard.cells.find((c) => c.x === 1 && c.z === 1)!;
+      delete cell.detail.terrain;
+      const shardBytes = Buffer.from(JSON.stringify(shard));
+      writeFileSync(shardPath, shardBytes);
+      const catalog = JSON.parse(readFileSync(join(cut, 'catalog.json'), 'utf8')) as { shards: { path: string; sha256: string; bytes: number }[] };
+      const entry = catalog.shards.find((e) => e.path === 'shards/0_0.json')!;
+      entry.sha256 = sha(shardBytes);
+      entry.bytes = shardBytes.length;
+      const catalogBytes = Buffer.from(JSON.stringify(catalog));
+      writeFileSync(join(cut, 'catalog.json'), catalogBytes);
+      const world = JSON.parse(readFileSync(join(cut, 'world.json'), 'utf8')) as { catalog: { sha256: string; bytes: number } };
+      world.catalog.sha256 = sha(catalogBytes);
+      world.catalog.bytes = catalogBytes.length;
+      writeFileSync(join(cut, 'world.json'), JSON.stringify(world));
+      expect(await isPartialCook(await openReferenceWorld(cut))).toBe(true);
+    } finally {
+      rmSync(cut, { recursive: true, force: true });
+    }
+  });
 
   it('the review poses of a world without the review anchors resolve to none, each with its reason', async () => {
     const { loadReviewSet } = await import('../src/phase3.ts');
