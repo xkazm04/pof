@@ -8,7 +8,7 @@
  * followed out from the loop only while `height >= waterline + 0.5` and `roadMask >= 0.5`. The first
  * road (in the world's order) whose dry stretch gets `approachMetres` beyond the town's edge is
  * used, starting there; when none does, the road whose dry stretch gets farthest, starting 2 m short
- * of where it stops being dry.
+ * of where it stops being dry. A street town's own streets (`street-<n>`) are never an approach.
  */
 import type { Recipe } from './recipe.ts';
 import type { Vec2 } from './geometry2d.ts';
@@ -66,7 +66,7 @@ export function townStreets(recipe: Recipe, fn: WorldFn, cross?: number): TownSt
     return best;
   };
   const target = recipe.town.radius + recipe.routes.approachMetres;
-  const open = fn.roads.filter((r) => !r.closed && r.points.length >= 2).map((r) => r.points.map((p): Vec2 => [p[0], p[1]]));
+  const open = fn.roads.filter((r) => !r.closed && r.points.length >= 2 && !r.id.startsWith('street-')).map((r) => r.points.map((p): Vec2 => [p[0], p[1]]));
   if (open.length === 0) throw new Error('townStreets: no road leaves the town loop');
   let chosen: { pts: Vec2[]; at: Vec2; before: number } | undefined;
   let farthest: { pts: Vec2[]; at: Vec2; before: number; d: number } | undefined;

@@ -15,11 +15,22 @@
  *     is continuous at bends and junctions;
  *  4. the town: a flat disc at the low-frequency height of its centre, blended out beyond its radius.
  *
+ * With a town plan (`recipe.town.plan`, world revision 2) the height is exactly the same and only the town
+ * changes, inside its radius: the square and the streets of `townGrid.ts` join the road network as
+ * `street-1` .. `street-N` (after the other roads; they do not shape the height), the road mask inside the
+ * town is the paving of the square, the streets and every road (the loop is the ring lane), each feathered
+ * over `PAVING_FEATHER`, blended with the plain road mask by the town mask; flagstone covers that paving only,
+ * roads inside the town are flagstone rather than blacktop, and the rest of the town is yard ground: trodden
+ * earth (most of it next to the paving) over the existing soil and grass. Outside the town radius the town mask
+ * is 0 and every output is the one without a plan.
+ *
  * Cost: `height` does no allocation; the road network is indexed at construction in a coarse grid of
  * candidate segments; the river's meander is a precomputed table.
  */
 import type { Recipe } from './recipe.ts';
 import { hash2, rng, seedFrom } from './rng.ts';
+import { townStreets } from './streets.ts';
+import { gridPavedDistance, planTownGrid, type TownGrid } from './townGrid.ts';
 
 /** The ground materials, in the fixed order of `weights`. Task 11 binds each to a tiling set. */
 export const GROUND_MATERIALS = [
@@ -29,8 +40,21 @@ export type GroundMaterial = (typeof GROUND_MATERIALS)[number];
 
 const GRASS = 0, SOIL = 1, EARTH = 2, RUT = 3, GRANITE = 4, STONE = 5, SANDSTONE = 6, ARROYO = 7, STRATA = 8, WASH = 9, BLACKTOP = 10, FLAGSTONE = 11;
 
+/** With a town plan: the width over which the paving of the town fades into yard ground. */
+export const PAVING_FEATHER = 0.75;
+/** With a town plan: yard ground within this distance of the paving is mostly trodden earth. */
+const YARD_WORN = 2.5;
+
+/** Half the width of a road's surface, from the grid's size (3 m on the 1 km world). */
+export function roadHalfWidth(recipe: Recipe): number {
+  return Math.min(3, Math.max(0.75, 0.004 * recipe.grid.cellsX * recipe.grid.cellSize));
+}
+
 export interface RoadPolyline {
-  /** `loop` (the town loop), `bridge` (town to the bridge, across it and on to the far edge) or `spur-<n>`. */
+  /**
+   * `loop` (the town loop), `bridge` (town to the bridge, across it and on to the far edge), `spur-<n>`, or with a
+   * town plan `street-<n>` (a street of the town, `townGrid.ts`).
+   */
   id: string;
   /** World x, z. A closed polyline does not repeat its first point. */
   points: [number, number][];
@@ -49,8 +73,10 @@ export interface WorldFn {
   /** 1 inside the town, 0 outside. */
   townMask(x: number, z: number): number;
   waterline: number;
-  /** The road network the terrain was shaped by. */
+  /** The road network the terrain was shaped by, then (with a town plan) the town's streets. */
   roads: readonly RoadPolyline[];
+  /** The street town's square and streets; present exactly when the recipe has a town plan. */
+  town?: TownGrid;
 }
 
 /* ------------------------------------------------------------------ helpers */
@@ -220,7 +246,7 @@ export function createWorldFn(recipe: Recipe): WorldFn {
   const townSide = rvSigned > 0 ? 1 : -1; // which bank the town is on
 
   /* -- the road network. */
-  const roadHalf = Math.min(3, Math.max(0.75, 0.004 * L)); // half-width of the surface
+  const roadHalf = roadHalfWidth(recipe); // half-width of the surface
   const roadReach = 12 * roadHalf; // farthest distance any road effect reaches
   const roadLower = 0.05 * roadHalf;
   const roads = planRoads();
@@ -476,6 +502,15 @@ export function createWorldFn(recipe: Recipe): WorldFn {
     const soilOut = hb + 0.35 * valley * (1 + 0.8 * bandB);
     cover[SOIL] = (1 - smoothstep(soilOut - 0.1 * valley, soilOut + 0.1 * valley, r)) * smoothstep(0.9 * water, water * 1.1, r) * 0.95;
     cover[EARTH] = smoothstep(0.15, 0.4, patchNoise(patchSeeds, patchInv, wx, wz)) * 0.9;
+    if (grid !== undefined && town > 0) {
+      // The street town: paving where people walk, flagstone; blacktop stops at the town; the rest is yards.
+      const edge = Math.min(gridPavedDistance(grid, x, z), stRoadD - roadHalf);
+      cover[BLACKTOP] = road * (1 - town);
+      cover[FLAGSTONE] = town * (1 - smoothstep(0, PAVING_FEATHER, edge)) * land;
+      const worn = 1 - smoothstep(0, YARD_WORN, edge);
+      const yard = 0.35 + 0.3 * smoothstep(-0.2, 0.3, patchNoise(patchSeeds, patchInv, wx, wz)) + 0.25 * worn;
+      cover[EARTH] = Math.max(cover[EARTH], town * yard);
+    }
 
     let rest = 1;
     for (const m of ORDER) {
@@ -487,7 +522,9 @@ export function createWorldFn(recipe: Recipe): WorldFn {
     return w;
   }
 
-  return {
+  // The street town's grid; set after the plain world below exists, because the junction is found on it.
+  let grid: TownGrid | undefined;
+  const fn: WorldFn = {
     height: evalHeight,
     normal(x, z) {
       normalAt(x, z);
@@ -498,7 +535,12 @@ export function createWorldFn(recipe: Recipe): WorldFn {
       riverAt(x, z);
       const r = rvDist;
       roadAt(x, z);
-      return surface(rdDist) * overLand(r);
+      const plain = surface(rdDist) * overLand(r);
+      if (grid === undefined) return plain;
+      const town = townAt(Math.hypot(x - tcx, z - tcz));
+      if (town <= 0) return plain;
+      const paved = (1 - smoothstep(0, PAVING_FEATHER, Math.min(gridPavedDistance(grid, x, z), rdDist - roadHalf))) * overLand(r);
+      return plain * (1 - town) + paved * town;
     },
     townMask(x, z) {
       return townAt(Math.hypot(x - tcx, z - tcz));
@@ -506,6 +548,13 @@ export function createWorldFn(recipe: Recipe): WorldFn {
     waterline,
     roads,
   };
+  const plan = recipe.town.plan;
+  if (plan === undefined) return fn;
+  const st = townStreets(recipe, fn);
+  grid = planTownGrid(st.centre, plan, st.loop, st.junction);
+  fn.town = grid;
+  fn.roads = [...roads, ...grid.streets.map((s): RoadPolyline => ({ id: s.id, points: [s.mouth, s.end], closed: false }))];
+  return fn;
 
   /* ------------------------------------------------------------- road plan */
 

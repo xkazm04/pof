@@ -20,6 +20,13 @@
  * standing spot with the deepest such drop; the highest ground when the world has none); `far-corner`
  * at the grid corner farthest from the town, inset by the margin, looking at the grid's centre.
  * The spawn is the first point of `town-approach`, looking along it.
+ *
+ * In the street town (`layout.town.plan`, world revision 2): `town-approach` follows the approach road to the
+ * junction and street 1 to its mouth and the square's centre; `town-orbit` keeps its id and becomes a walk at
+ * `ROUTE_SPEEDS['town-walk']`: from street 1's end at the ring lane along street 1 into the square, once round
+ * the square 2 m inside its edges, on round to the street (other than street 1) whose end is nearest street 1's
+ * along the ring lane, out along it, along the ring lane back to street 1's end (the shorter way), closed;
+ * `town-centre` stands on the square's centre looking down street 1. The other teleports are as above.
  */
 import type { World } from '@pof-std/contracts';
 import { yawOf, type Vec2 } from './geometry2d.ts';
@@ -27,10 +34,15 @@ import type { Interior } from './interior.ts';
 import type { Layout } from './layout.ts';
 import type { Recipe } from './recipe.ts';
 import { townStreets } from './streets.ts';
+import type { TownPlan } from './townPlan.ts';
+import { sidePoint } from './townGrid.ts';
 import { planSweep } from './sweep.ts';
 import type { WorldFn } from './worldFn.ts';
 
-export const ROUTE_SPEEDS = { 'rural-fast': 32, 'town-approach': 8, 'town-orbit': 4 } as const;
+/** Metres per second. `town-walk` is `town-orbit`'s speed in the street town, where it is a walk. */
+export const ROUTE_SPEEDS = { 'rural-fast': 32, 'town-approach': 8, 'town-orbit': 4, 'town-walk': 1.5 } as const;
+/** The street town's walk goes round the square this far inside its edges. */
+const SQUARE_INSET = 2;
 const ORBIT_POINTS = 64;
 const CLIFF_REACH = 15;
 const FLAT = 0.15;
@@ -96,6 +108,40 @@ function cliffTop(recipe: Recipe, fn: WorldFn): { at: Vec2; look: Vec2 } {
   return { at, look: [cx - at[0], cz - at[1]] };
 }
 
+/** The street town's `town-orbit` walk (see the header). */
+function townWalk(plan: TownPlan): Vec2[] {
+  const { grid } = plan;
+  const loop = grid.loop;
+  const h = grid.half - SQUARE_INSET;
+  const s1 = grid.streets[0];
+  const ringPath = (from: number, to: number): Vec2[] => {
+    const way = (step: number): Vec2[] => {
+      const out: Vec2[] = [loop[from]];
+      for (let i = from; i !== to;) {
+        i = (i + step + loop.length) % loop.length;
+        out.push(loop[i]);
+      }
+      return out;
+    };
+    const [fwd, back] = [way(1), way(-1)];
+    const len = (p: Vec2[]): number => p.slice(1).reduce((n, q, i) => n + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0);
+    return len(fwd) <= len(back) ? fwd : back;
+  };
+  const exit = grid.streets.slice(1).map((s) => ({ s, ring: ringPath(s.vertex, s1.vertex) })).sort((a, b) => {
+    const len = (p: Vec2[]): number => p.slice(1).reduce((n, q, i) => n + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0);
+    return len(a.ring) - len(b.ring);
+  })[0];
+  // Corner k lies between side k and side k + 1.
+  const corner = (k: number): Vec2 => sidePoint(grid, k, h, h);
+  const entry = sidePoint(grid, 0, 0, h);
+  const lap = [entry, corner(0), corner(1), corner(2), corner(3), entry];
+  const onward: Vec2[] = [];
+  for (let k = 0; k < exit.s.side; k++) onward.push(corner(k));
+  const out = sidePoint(grid, exit.s.side, Math.max(-h, Math.min(h, exit.s.offset)), h);
+  const walk = [s1.end, s1.mouth, ...lap, ...onward, out, exit.s.mouth, ...exit.ring];
+  return dedup([...walk, s1.end]);
+}
+
 export function planRoutes(recipe: Recipe, fn: WorldFn, layout: Layout, interior: Interior): {
   routes: World['routes'];
   teleports: World['teleports'];
@@ -112,19 +158,25 @@ export function planRoutes(recipe: Recipe, fn: WorldFn, layout: Layout, interior
   const n = loop.length;
   const via = layout.town.cross === undefined ? [] : [centre];
   const turn = layout.town.cross === undefined ? streets.junction : cross;
-  const approach = dedup([...streets.approach, ...via, loop[turn], loop[(turn + 1) % n], loop[(turn + 2) % n]]);
+  const tp = layout.town.plan;
+  const approach = tp !== undefined
+    ? dedup([...tp.approach, tp.grid.streets[0].mouth, tp.grid.centre])
+    : dedup([...streets.approach, ...via, loop[turn], loop[(turn + 1) % n], loop[(turn + 2) % n]]);
   const orbit: Vec2[] = [];
-  for (let i = 0; i < ORBIT_POINTS; i++) {
-    const t = (i / ORBIT_POINTS) * 2 * Math.PI;
-    orbit.push([centre[0] + Math.cos(t) * layout.town.orbitRadius, centre[1] + Math.sin(t) * layout.town.orbitRadius]);
+  if (tp !== undefined) orbit.push(...townWalk(tp));
+  else {
+    for (let i = 0; i < ORBIT_POINTS; i++) {
+      const t = (i / ORBIT_POINTS) * 2 * Math.PI;
+      orbit.push([centre[0] + Math.cos(t) * layout.town.orbitRadius, centre[1] + Math.sin(t) * layout.town.orbitRadius]);
+    }
+    orbit.push([orbit[0][0], orbit[0][1]]);
   }
-  orbit.push([orbit[0][0], orbit[0][1]]);
   const b = layout.bridge;
   const sweep = planSweep(recipe, fn, { minX: b.min[0], minZ: b.min[2], maxX: b.max[0], maxZ: b.max[2] });
   const routes: World['routes'] = [
     { id: 'rural-fast', speed: ROUTE_SPEEDS['rural-fast'], points: sweep.points },
     { id: 'town-approach', speed: ROUTE_SPEEDS['town-approach'], points: approach },
-    { id: 'town-orbit', speed: ROUTE_SPEEDS['town-orbit'], points: orbit },
+    { id: 'town-orbit', speed: tp !== undefined ? ROUTE_SPEEDS['town-walk'] : ROUTE_SPEEDS['town-orbit'], points: orbit },
   ];
 
   /* -- teleports */
@@ -142,7 +194,9 @@ export function planRoutes(recipe: Recipe, fn: WorldFn, layout: Layout, interior
   const far = corners.reduce((best, c) => (Math.hypot(c[0] - centre[0], c[1] - centre[1]) > Math.hypot(best[0] - centre[0], best[1] - centre[1]) ? c : best));
   const gridCentre: Vec2 = [g.originX + L / 2, g.originZ + g.cellsZ * g.cellSize / 2];
   const teleports: World['teleports'] = [
-    layout.town.cross === undefined
+    tp !== undefined
+      ? at('town-centre', tp.grid.centre, tp.grid.n)
+      : layout.town.cross === undefined
       ? at('town-centre', loop[turn], [loop[(turn + 1) % n][0] - loop[turn][0], loop[(turn + 1) % n][1] - loop[turn][1]])
       : at('town-centre', centre, [loop[cross][0] - centre[0], loop[cross][1] - centre[1]]),
     interior.door.teleport,

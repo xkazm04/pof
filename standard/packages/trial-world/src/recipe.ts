@@ -32,7 +32,10 @@ export interface Recipe {
   /** Present: rock clusters, each rock grounded on a plane fitted under it (world revision 2). Absent: revision 1's even scatter. */
   rocks?: RockRecipe;
   bridge: { a: [number, number]; b: [number, number] };
-  /** `ruralMetres`: min, max length. */
+  /**
+   * `ruralMetres`: min, max length. `orbitRadius` is the radius of revision 1's `town-orbit` circle; it is unused
+   * when the town has a plan (`town-orbit` then walks the streets and the square, routes.ts).
+   */
   routes: { ruralMetres: [number, number]; margin: number; approachMetres: number; orbitRadius: number };
 }
 

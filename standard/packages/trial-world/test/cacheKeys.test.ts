@@ -24,11 +24,11 @@ describe('the bake cache key', () => {
   const recipe = MINI;
   const job = { minX: 0, minZ: 0, size: 64, texels: 256, gutter: 4, occluders: [], lightTexels: 64 };
 
-  it('hashes every file the bake worker runs: the bake, the world function, the ground sets, the occluder index, the rng', () => {
+  it('hashes every file the bake worker runs: the bake, the world function (with the street town it reads), the ground sets, the occluder index, the rng', () => {
     const names = BAKE_CODE_FILES.map((u) => fileURLToPath(u)).sort();
     const closure = codeClosure(fileURLToPath(new URL('../src/bakeWorkerMain.ts', import.meta.url))).sort();
     expect(names).toEqual(closure);
-    expect(names.map((f) => f.split(/[\\/]/).pop())).toEqual(['bake.ts', 'bakeWorkerMain.ts', 'groundSets.ts', 'occluderIndex.ts', 'rng.ts', 'worldFn.ts']);
+    expect(names.map((f) => f.split(/[\\/]/).pop())).toEqual(['bake.ts', 'bakeWorkerMain.ts', 'groundSets.ts', 'occluderIndex.ts', 'rng.ts', 'streets.ts', 'townGrid.ts', 'worldFn.ts']);
     expect(bakeCodeDigest()).toBe(sourceDigest(BAKE_CODE_FILES));
   });
 

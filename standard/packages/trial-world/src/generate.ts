@@ -2,7 +2,8 @@
  * `generateWorld`: one program that cooks a world from a recipe, shard by shard.
  *
  * Stages: the tool (a missing or wrong `ktx` is one `ktx-tool` refusal and nothing else runs); the
- * plan (world function, kit assets, layout, interior, routes); the assets (each placed asset's mesh and
+ * plan (world function, kit assets, layout, interior, routes, and with a town plan the review anchors, written as
+ * teleports after the routes' own, `anchors.ts`); the assets (each placed asset's mesh and
  * textures cooked once, `cookAssets.ts`); the shards in z-then-x order (`cookShard.ts`), each handed to
  * the catalog writer before the next starts, with the resident set checked after each; the root layer
  * (the whole grid's maps and its 2 m heightfield); the catalog and the manifest; the provenance.
@@ -26,6 +27,7 @@ import { createAssetCooker, type CookedAsset } from './cookAssets.ts';
 import { ROOT_TERRAIN_OFFSET, COARSE_SPACING, cookRegions, cookShard, type ShardContext } from './cookShard.ts';
 import { createTerrainCooker, groundSetsKey, putHeightfield, regionHeightfield, terrainMaterial } from './cookTerrain.ts';
 import { loadGroundSets, syntheticGroundSets } from './groundSets.ts';
+import { worldTeleports } from './anchors.ts';
 import { buildInterior } from './interior.ts';
 import { loadFallout } from './kits/fallout.ts';
 import { loadStrategyTown } from './kits/strategyTown.ts';
@@ -91,7 +93,8 @@ function layerBlobs(d: LayerDraft): string[] {
   return out;
 }
 
-async function loadKits(kitsRoot: string, log: ReturnType<typeof createGateLog>): Promise<KitAsset[]> {
+/** Every kit asset: browser-strategy's town, the vale's rocks, crpg-fallout's bridge and furniture. */
+export async function loadKits(kitsRoot: string, log: ReturnType<typeof createGateLog>): Promise<KitAsset[]> {
   return [...(await loadStrategyTown(kitsRoot, log)), ...(await loadVale(kitsRoot, log)), ...(await loadFallout(kitsRoot, log))];
 }
 
@@ -143,6 +146,7 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
   const interiorSite = layout.town.buildings.find((b) => b.asset === layout.town.interiorOf)!;
   const interior = buildInterior(recipe, interiorSite, kit);
   const plan = planRoutes(recipe, fn, layout, interior);
+  const teleports = worldTeleports({ recipe, fn, layout, teleports: plan.teleports });
   const g = recipe.grid;
   const sel = recipe.cells ?? { x0: 0, z0: 0, x1: g.cellsX - 1, z1: g.cellsZ - 1 };
   const selected = (x: number, z: number): boolean => x >= sel.x0 && x <= sel.x1 && z >= sel.z0 && z <= sel.z1;
@@ -219,7 +223,7 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
       bootstrap: [...new Set([...layerBlobs(root), ...spawnBlobs])],
       spawn: plan.spawn,
       routes: plan.routes,
-      teleports: plan.teleports,
+      teleports,
       mutationSites: [layout.bridge],
       toolchain: { node: process.version, ktx: tool.version, meshoptimizer: await MESHOPTIMIZER_VERSION(), sharp: sharp.versions.sharp ?? 'unknown' },
     };

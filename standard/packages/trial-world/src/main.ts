@@ -2,12 +2,22 @@
  * The generator's command line (`npm run trial:world -- <command>`). Never calls `process.exit`: it
  * returns the exit code (0 ok, 1 a gate refused or the cook failed, 2 bad arguments).
  */
-import { readFile, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generateWorld } from './generate.ts';
+import { createGateLog } from '@pof-std/engine-cook';
+import { cellAt } from '@pof-std/engine-world';
+import { resolveAnchors } from './anchors.ts';
+import { generateWorld, loadKits } from './generate.ts';
+import { polygonDistance } from './geometry2d.ts';
 import { DEFAULT_KITS_ROOT } from './groundSets.ts';
+import { buildInterior } from './interior.ts';
+import { planLayout } from './layout.ts';
 import { parseRecipe, type Recipe } from './recipe.ts';
+import { planRoutes } from './routes.ts';
+import { drawTownPlan } from './townDrawing.ts';
+import { enclosure, frontage, sightline } from './townProperties.ts';
+import { createWorldFn } from './worldFn.ts';
 
 export interface CliOut {
   log(s: string): void;
@@ -23,6 +33,8 @@ usage:
   trial:world generate --recipe <mini|pilot|trial-1km|path> [--out <dir>] [--jobs N] [--synthetic] [--kits <dir>]
       cook the world shard by shard into <dir> (default <POOF_TRIAL_WORLD_DIR or ${DEFAULT_WORLD_DIR}>/<recipe id>);
       a second run over the same <dir> reuses what is there. --synthetic is for tests (box assets, flat ground).
+  trial:world town-plan --recipe <name|path> --out <png> [--kits <dir>]
+      plan a recipe's street town on the kits and draw it from above (8 px per metre); print its figures
   trial:world recipes   list the packaged recipes
   trial:world help      print this text
 
@@ -116,6 +128,60 @@ async function generate(args: string[], out: CliOut): Promise<number> {
   return 0;
 }
 
+async function townPlan(args: string[], out: CliOut): Promise<number> {
+  let recipeName: string | undefined;
+  let png: string | undefined;
+  let kitsRoot = DEFAULT_KITS_ROOT;
+  for (let i = 0; i < args.length; i++) {
+    const value = (): string => (i + 1 < args.length ? args[++i] : '');
+    if (args[i] === '--recipe') recipeName = value();
+    else if (args[i] === '--out') png = value();
+    else if (args[i] === '--kits') kitsRoot = value();
+    else {
+      out.error(`town-plan: unknown argument ${args[i]}`);
+      return 2;
+    }
+  }
+  if (!recipeName || !png || !kitsRoot) {
+    out.error('town-plan needs --recipe <name|path> and --out <png>');
+    return 2;
+  }
+  const loaded = await loadRecipe(recipeName);
+  if (!loaded.ok) {
+    out.error(loaded.detail);
+    return 2;
+  }
+  const recipe = loaded.recipe;
+  if (recipe.town.plan === undefined) {
+    out.error(`${recipe.id} has no town plan`);
+    return 2;
+  }
+  const log = createGateLog();
+  const kit = await loadKits(kitsRoot, log);
+  const fn = createWorldFn(recipe);
+  const layout = planLayout(recipe, fn, kit);
+  const plan = layout.town.plan!;
+  const site = layout.town.buildings.find((b) => b.asset === layout.town.interiorOf)!;
+  const routes = planRoutes(recipe, fn, layout, buildInterior(recipe, site, kit));
+  const anchors = resolveAnchors({ recipe, fn, layout, teleports: routes.teleports });
+  await mkdir(dirname(png), { recursive: true });
+  await writeFile(png, await drawTownPlan({ recipe, fn, layout, anchors, routes: routes.routes }));
+  const counts = new Map<string, number>();
+  for (const l of plan.lots) counts.set(l.asset, (counts.get(l.asset) ?? 0) + 1);
+  let longest = 0;
+  for (let i = 1; i < plan.lots.length; i++) {
+    if (plan.lots[i].frontage === plan.lots[i - 1].frontage) longest = Math.max(longest, polygonDistance(plan.lots[i].poly, plan.lots[i - 1].poly));
+  }
+  out.log(`${recipe.id}: ${plan.lots.length} buildings (${[...counts].sort().map(([a, n]) => `${a} ${n}`).join(', ')}), ${plan.props.length} props`);
+  out.log(`enclosure ${(enclosure(plan) * 100).toFixed(1)} %, frontage failures ${frontage(plan).length}, sightline ${sightline(plan) === undefined ? 'clear' : 'blocked'}, longest gap between neighbours on a frontage ${longest.toFixed(2)} m`);
+  for (const [id, a] of anchors) {
+    const c = cellAt(recipe.grid, a.x, a.z);
+    out.log(`anchor ${id}: ${a.x.toFixed(2)}, ${a.y.toFixed(2)}, ${a.z.toFixed(2)} yaw ${a.yaw.toFixed(3)}, cell ${c === undefined ? 'outside' : `${c.x},${c.z}`}`);
+  }
+  out.log(`drawing ${png}`);
+  return 0;
+}
+
 async function recipes(out: CliOut): Promise<number> {
   const names = (await readdir(RECIPES)).filter((f) => f.endsWith('.json')).sort();
   for (const f of names) {
@@ -135,6 +201,7 @@ export async function runCli(argv: string[], out: CliOut): Promise<number> {
   const [command, ...rest] = argv;
   if (command === 'generate') return generate(rest, out);
   if (command === 'recipes') return recipes(out);
+  if (command === 'town-plan') return townPlan(rest, out);
   if (command === 'help' || command === undefined) {
     out.log(USAGE);
     return command === undefined ? 2 : 0;

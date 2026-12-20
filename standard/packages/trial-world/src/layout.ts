@@ -2,6 +2,13 @@
  * `planLayout`: where the kit pieces go on the generated terrain. Depends only on the recipe (and its
  * seed), the world function made from it and the assets given.
  *
+ * With a town plan (`recipe.town.plan`, world revision 2) the buildings and the town's props come from
+ * `planTown` (townPlan.ts): lot n is building n (entity `reservedEntityBase + 64 n`, the landmark first, at its
+ * scale), each with its tint; the interior's building is the plan's; prop k is entity `base + PROP_OFFSET + k`,
+ * listed after the rocks, with a collision box when it is taller than 1 m. `town.plan` holds the plan,
+ * `town.orbitRadius` is the recipe's (unused: `town-orbit` walks the streets) and there is no `cross`. The
+ * bridge and the rocks are planned as without a plan. Without a plan, the rules below hold unchanged:
+ *
  * - Buildings (`kind: 'building'`) on lots along the town's road loop, both sides, turned so the
  *   asset's local +z faces the road (that side holds the interior's doorway), footprints at least
  *   1 m apart and 1 m clear of every road surface (`roadMask < 0.5` over the footprint grown by 1 m),
@@ -33,6 +40,7 @@ import { poissonDisc } from './poisson.ts';
 import { MAX_BUILDINGS, type Recipe } from './recipe.ts';
 import { rng } from './rng.ts';
 import { townStreets } from './streets.ts';
+import { PROP_OFFSET, planTown, type TownPlan } from './townPlan.ts';
 import { GROUND_MATERIALS, type WorldFn } from './worldFn.ts';
 
 export interface Site {
@@ -43,19 +51,22 @@ export interface Site {
   r: [number, number, number, number];
   s: number;
   cell: { x: number; z: number };
+  /** RGBA 0..255 the base colour is multiplied by (the street town's buildings); absent: white. */
+  tint?: [number, number, number, number];
 }
 
 export type Box = CellEntry['sim']['boxes'][number];
 
 export interface Layout {
-  /** Buildings, then the two abutments, then rocks. */
+  /** Buildings, then the two abutments, then rocks, then (with a town plan) the town's props. */
   sites: Site[];
   /**
    * `interiorOf` is the asset of the first building in `buildings` that holds the interior; `cross` the
    * loop vertex the avenue runs on to (`townStreets(recipe, fn, cross)`), absent when the town has no
-   * room for an avenue; `orbitRadius` the `town-orbit` radius the lots were kept clear of.
+   * room for an avenue; `orbitRadius` the `town-orbit` radius the lots were kept clear of; `plan` the street town,
+   * present exactly when the recipe has a town plan.
    */
-  town: { buildings: Site[]; interiorOf: string; cross?: number; orbitRadius: number };
+  town: { buildings: Site[]; interiorOf: string; cross?: number; orbitRadius: number; plan?: TownPlan };
   bridge: World['mutationSites'][number];
   boxes: Map<number /* cellIndex */, Box[]>;
 }
@@ -250,12 +261,23 @@ export function planLayout(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): Lay
   if (!(Number.isInteger(bmin) && Number.isInteger(bmax) && bmin >= 1 && bmax <= MAX_BUILDINGS && bmin <= bmax)) {
     throw new Error(`planLayout: town.buildings ${bmin}..${bmax} is outside 1..${MAX_BUILDINGS} (building 64 would take the abutments' ids)`);
   }
-  const { lots, cross, orbitRadius } = planBuildings(recipe, fn, buildingAssets);
-  const buildings = lots.map((l, n) => siteAt(base + BUILDING_STRIDE * n, l.asset.id, l.at[0], l.at[1], l.yaw, 1));
-  const shorter = (a: KitAsset): number => Math.min(a.footprint.max[0] - a.footprint.min[0], a.footprint.max[1] - a.footprint.min[1]);
-  const area = (a: KitAsset): number => (a.footprint.max[0] - a.footprint.min[0]) * (a.footprint.max[1] - a.footprint.min[1]);
-  const roomy = lots.find((l) => shorter(l.asset) >= 5);
-  const interiorOf = (roomy ?? lots.reduce((best, l) => (area(l.asset) > area(best.asset) ? l : best), lots[0])).asset.id;
+  let buildings: Site[];
+  let town: Layout['town'];
+  const townProps: Site[] = [];
+  if (recipe.town.plan !== undefined) {
+    const plan = planTown(recipe, fn, assets);
+    buildings = plan.lots.map((l, n) => ({ ...siteAt(base + BUILDING_STRIDE * n, l.asset, l.at[0], l.at[1], l.yaw, l.scale), tint: l.tint }));
+    town = { buildings, interiorOf: plan.lots[plan.interior].asset, orbitRadius: recipe.routes.orbitRadius, plan };
+    plan.props.forEach((p, k) => townProps.push(siteAt(base + PROP_OFFSET + k, p.asset, p.at[0], p.at[1], p.yaw, 1)));
+  } else {
+    const { lots, cross, orbitRadius } = planBuildings(recipe, fn, buildingAssets);
+    buildings = lots.map((l, n) => siteAt(base + BUILDING_STRIDE * n, l.asset.id, l.at[0], l.at[1], l.yaw, 1));
+    const shorter = (a: KitAsset): number => Math.min(a.footprint.max[0] - a.footprint.min[0], a.footprint.max[1] - a.footprint.min[1]);
+    const area = (a: KitAsset): number => (a.footprint.max[0] - a.footprint.min[0]) * (a.footprint.max[1] - a.footprint.min[1]);
+    const roomy = lots.find((l) => shorter(l.asset) >= 5);
+    const interiorOf = (roomy ?? lots.reduce((best, l) => (area(l.asset) > area(best.asset) ? l : best), lots[0])).asset.id;
+    town = { buildings, interiorOf, ...(cross === undefined ? {} : { cross }), orbitRadius };
+  }
 
   /* -- the bridge */
   const [a, b] = [recipe.bridge.a, recipe.bridge.b];
@@ -310,7 +332,7 @@ export function planLayout(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): Lay
     const asset = byId.get(site.asset);
     if (asset === undefined) return;
     const h = assetSize(asset)[1] * site.s;
-    if (asset.kind === 'rock' && h <= 1) return;
+    if ((asset.kind === 'rock' || asset.kind === 'furniture') && h <= 1) return;
     const poly = placedRect(asset.footprint.min, asset.footprint.max, [site.t[0], site.t[2]], quatYaw(site.r), site.s);
     const [x0, z0, x1, z1] = boundsOf(poly);
     const box: Box = { min: [x0, site.t[1], z0], max: [x1, site.t[1] + h, z1], entity: site.entity };
@@ -329,7 +351,8 @@ export function planLayout(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): Lay
   };
   for (const s of buildings) addBox(s);
   for (const s of rocks) addBox(s);
+  for (const s of townProps) addBox(s);
 
-  return { sites: [...buildings, ...abutSites, ...rocks], town: { buildings, interiorOf, ...(cross === undefined ? {} : { cross }), orbitRadius }, bridge, boxes };
+  return { sites: [...buildings, ...abutSites, ...rocks, ...townProps], town, bridge, boxes };
 }
 

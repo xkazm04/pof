@@ -2,7 +2,7 @@
  * One shard of the cook: its coarse terrain, and per cell the sim layer (heightfield, collision boxes,
  * the interior's door), the detail layer (terrain at stride 1, every site of the cell at LOD 0, the
  * interior in `rooms`) and the cell's coarse layer (the same heightfield at stride 4, the same sites at
- * their mesh's last LOD). Cells outside `recipe.cells` keep their heightfield and sim layer and get
+ * their mesh's last LOD). A site's tint (the street town's buildings) goes on its placements at every LOD. Cells outside `recipe.cells` keep their heightfield and sim layer and get
  * empty detail and coarse layers; a shard with no selected cell gets an empty coarse layer.
  *
  * Every bake of the shard runs first (or comes from the cache), then every encode; the drafts are
@@ -75,6 +75,13 @@ function placement(site: Site, asset: CookedAsset, lod: number, entity = site.en
   return { entity, mesh: asset.mesh, lod, materials: asset.materials, t: site.t, r: site.r, s: site.s };
 }
 
+/** A layout site's own placement: its transform and, when it has one, its tint (the room built inside it takes none). */
+export function sitePlacement(site: Site, asset: CookedAsset, lod: number): LayerDraft['placements'][number] {
+  const p = placement(site, asset, lod);
+  if (site.tint !== undefined) p.tint = site.tint;
+  return p;
+}
+
 export async function cookShard(c: ShardContext, sx: number, sz: number): Promise<{ coarse: LayerDraft; cells: CellProducts[] }> {
   const { recipe, fn } = c;
   const g: Grid = recipe.grid;
@@ -124,8 +131,8 @@ export async function cookShard(c: ShardContext, sx: number, sz: number): Promis
       for (const site of c.sitesByCell.get(cellIndex(g, q.x, q.z)) ?? []) {
         const asset = c.assets.get(site.asset);
         if (!asset) throw new Error(`site ${site.entity} places ${site.asset}, which was not cooked`);
-        cell.detail.placements.push(placement(site, asset, 0));
-        cell.coarse.placements.push(placement(site, asset, asset.lastLod));
+        cell.detail.placements.push(sitePlacement(site, asset, 0));
+        cell.coarse.placements.push(sitePlacement(site, asset, asset.lastLod));
       }
       const b = c.interiorSite;
       if (b.cell.x === q.x && b.cell.z === q.z) {
