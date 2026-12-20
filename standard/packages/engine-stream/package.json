@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@pof-std/contracts": "0.1.0",
+    "@pof-std/engine-materials": "0.1.0",
     "@pof-std/engine-render3d": "0.1.0",
     "@pof-std/engine-world": "0.1.0",
     "meshoptimizer": "1.1.1",

@@ -37,6 +37,11 @@ export function placementLight(p: Placement): { sun: number; sky: number } {
 /** The revision in a format id, the number after its last `/` (`pof.catalog/2` is 2); `catalogFields.test.ts` pins it to `catalogRevision`. */
 const formatRevision = (format: string): string => format.slice(format.lastIndexOf('/') + 1);
 
+/** The format revision of a catalog or shard document as a number (`pof.catalog/1` is 1), without the contract's parsers. */
+export function catalogFormatRevision(doc: Pick<Catalog, 'format'> | Pick<CatalogShard, 'format'>): number {
+  return Number(formatRevision(doc.format));
+}
+
 /**
  * Why a world's root catalog and one of its shards cannot be read together, or undefined when they can: both must be
  * of one format revision. Checked where a world's shards are opened, beside the hash check, because one document

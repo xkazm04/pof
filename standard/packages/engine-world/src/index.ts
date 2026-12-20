@@ -13,3 +13,4 @@ export * from './textureLevels.ts';
 export * from './levels.ts';
 export * from './forecast.ts';
 export * from './catalogFields.ts';
+export * from './bakedSun.ts';

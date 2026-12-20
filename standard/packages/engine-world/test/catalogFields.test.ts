@@ -4,7 +4,7 @@ import {
   type Catalog, type CatalogShard, type MaterialEntry, type Placement,
 } from '@pof-std/contracts';
 import {
-  DEFAULT_MASK_CUTOFF, catalogShardMismatch, materialAlphaCutoff, materialFamily, materialKind, placementLight, placementTint,
+  BAKED_SUN_DIRECTION, DEFAULT_MASK_CUTOFF, catalogFormatRevision, catalogShardMismatch, materialAlphaCutoff, materialFamily, materialKind, placementLight, placementTint,
 } from '../src/index.ts';
 
 const material = (over: Partial<MaterialEntry> = {}): MaterialEntry => ({
@@ -73,5 +73,20 @@ describe('catalogShardMismatch', () => {
     const m = catalogShardMismatch(catalog('pof.catalog/2'), 'catalog.json', shard('pof.catalog-shard/1'), 'shards/1_0.json');
     expect(m).toBeDefined();
     for (const part of ['catalog.json', 'pof.catalog/2', 'shards/1_0.json', 'pof.catalog-shard/1']) expect(m).toContain(part);
+  });
+});
+
+describe('the baked sun and the catalog revision a runtime reads', () => {
+  it('BAKED_SUN_DIRECTION is normalize(0.45, 0.70, 0.55), the direction trial-world bakes with, to float32, and a frozen unit vector', () => {
+    const l = Math.hypot(0.45, 0.7, 0.55);
+    expect(BAKED_SUN_DIRECTION.map(Math.fround)).toEqual([0.45 / l, 0.7 / l, 0.55 / l].map(Math.fround));
+    expect(Math.hypot(...BAKED_SUN_DIRECTION)).toBeCloseTo(1, 12);
+    expect(Object.isFrozen(BAKED_SUN_DIRECTION)).toBe(true);
+  });
+
+  it('catalogFormatRevision reads the revision of every format id as catalogRevision does', () => {
+    for (const format of [CATALOG_FORMAT, CATALOG_FORMAT_R1, CATALOG_SHARD_FORMAT, CATALOG_SHARD_FORMAT_R1]) {
+      expect(catalogFormatRevision({ format })).toBe(catalogRevision({ format }));
+    }
   });
 });

@@ -16,9 +16,10 @@
  */
 import type { Catalog, CatalogShard, World } from '@pof-std/contracts';
 import { DEFAULT_EXECUTOR_CAPACITY, type Executor, type FrameRequest, type ResourceCommand, type TextureRole, type TextureTarget } from '@pof-std/engine-render3d';
-import { activeLevels, shardCounts, type LevelPolicy, type Levels, type Readiness } from '@pof-std/engine-world';
+import { activeLevels, catalogFormatRevision, shardCounts, type LevelPolicy, type Levels, type Readiness } from '@pof-std/engine-world';
 import { createBinder, type MaterialSpec, type TerrainSpec } from './binder.ts';
 import type { ChunkSource } from './chunks.ts';
+import { copyLighting, resolveLighting, type LightingState, type ResolvedLighting } from './lighting.ts';
 import type { DecodeService } from './decodeService.ts';
 import type { ByteClass, LedgerCounters, MemoryLedger } from './memoryLedger.ts';
 import { createRequestPipeline, type Retention, type WantSpec } from './pipeline.ts';
@@ -112,6 +113,12 @@ export interface WantedEntry { kind: WantSpec['kind']; baseLevel: number; priori
 export interface WorldRuntime {
   setCamera(c: CameraPose): void;
   /**
+   * The light every later `frame()` is drawn in; undefined (the start) draws unlit, exactly as before the runtime could
+   * light. Lit drawing needs a world of catalog revision 2 (ledger R5): on a revision 1 world it throws at once, naming
+   * the world and its revision, and changes nothing. It also throws for a state `frameLighting` refuses.
+   */
+  setLighting(s: LightingState | undefined): void;
+  /**
    * One step. Never throws for a failed request or a refused batch: each is counted and tried again on a later step.
    * It rejects for content it cannot draw honestly: a mesh whose bounding radius is not above 0 would be culled as a
    * point, so planning an instance of it throws, naming the resource.
@@ -201,6 +208,8 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   let shownCam = { x: 0, z: 0 };
   let shownPose: CameraPose | undefined;
   let submitted = { triangles: 0, instances: 0, drawGroups: 0 };
+  /** The lighting state with its defaults filled in; undefined draws unlit. */
+  let lighting: ResolvedLighting | undefined;
   const failures = { shards: 0, batch: 0, world: 0 };
   /** Rule 2: consecutive refused resource batches, and the step before which no resource batch is sent. */
   let batchStreak = 0;
@@ -569,6 +578,17 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       cameraGen++;
       dirty = true;
     },
+    setLighting(s) {
+      if (s === undefined) {
+        lighting = undefined;
+        return;
+      }
+      const revision = catalogFormatRevision(o.catalog);
+      if (revision < 2) {
+        throw new Error(`lit drawing needs a world of catalog revision 2: world '${o.world.id}' is catalog revision ${revision} (${o.catalog.format}); re-cook it as revision 2 to draw it lit`);
+      }
+      lighting = resolveLighting(s);
+    },
     tick,
     async settle(maxTicks) {
       if (executorLost()) throw lossError('settle');
@@ -596,6 +616,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
         groups.add(`${l.record.mesh}|${lod}|${l.record.part}|${l.record.material}`);
       });
       submitted = { triangles, instances: f.draw!.handles.length, drawGroups: groups.size };
+      if (lighting) f.lighting = copyLighting(lighting.block);
       return f;
     },
     trace() {

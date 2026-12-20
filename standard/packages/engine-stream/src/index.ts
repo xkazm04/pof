@@ -13,6 +13,8 @@ export * from './memoryLedger.ts';
 export * from './residency.ts';
 export * from './binder.ts';
 export * from './planner.ts';
+export * from './lighting.ts';
+export * from './shadowPlanner.ts';
 export * from './pipeline.ts';
 export * from './wanted.ts';
 export * from './runtime.ts';
