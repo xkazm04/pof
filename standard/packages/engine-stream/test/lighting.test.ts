@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { LOOKS, lookHash } from '@pof-std/engine-materials';
 import { frameViolation } from '@pof-std/engine-render3d';
 import { BAKED_SUN_DIRECTION } from '@pof-std/engine-world';
-import { frameLighting, resolveLighting } from '../src/index.ts';
+import { frameLighting, resolveLighting, type ShadowOptions } from '../src/index.ts';
 import { poseAt, rig, synthetic } from './runtimeWorld.ts';
 
 describe('frameLighting', () => {
@@ -37,9 +37,23 @@ describe('frameLighting', () => {
   it('resolveLighting fills the shadow options with their defaults and keeps shadows on unless turned off', () => {
     const r = resolveLighting({ look: 'realistic-v1' });
     expect(r.shadows).toBe(true);
-    expect(r.shadow).toMatchObject({ mapSize: 1024, extent: 64, fadeStart: 0.75 });
+    expect(r.shadow).toMatchObject({ mapSize: 1024, extent: 40, fadeStart: 0.75 });
     expect(resolveLighting({ look: 'realistic-v1', shadows: false }).shadows).toBe(false);
     expect(resolveLighting({ look: 'realistic-v1', shadow: { depthBias: 0.2 } }).shadow.depthBias).toBe(0.2);
+    expect(resolveLighting({ look: 'realistic-v1', shadow: { groundHeight: -3 } }).shadow.groundHeight).toBe(-3);
+  });
+
+  it('resolveLighting refuses a shadow option the frame rules would refuse or the planner cannot use, naming it', () => {
+    const bad: [Partial<ShadowOptions>, RegExp][] = [
+      [{ mapSize: 0 }, /^shadow mapSize must be an integer in 1\.\.16384/], [{ mapSize: 512.5 }, /^shadow mapSize/], [{ mapSize: 20000 }, /^shadow mapSize/],
+      [{ extent: 0 }, /^shadow extent must be a finite number above 0/], [{ extent: Infinity }, /^shadow extent/], [{ extent: Number.NaN }, /^shadow extent/],
+      [{ depthBias: -0.01 }, /^shadow depthBias must be a finite number of at least 0/], [{ normalBias: Number.NaN }, /^shadow normalBias/],
+      [{ fadeStart: 1 }, /^shadow fadeStart must be a finite number in 0 \(inclusive\) to 1 \(exclusive\)/], [{ fadeStart: -0.1 }, /^shadow fadeStart/],
+      [{ groundHeight: Infinity }, /^shadow groundHeight must be a finite number/],
+    ];
+    for (const [shadow, why] of bad) expect(() => resolveLighting({ look: 'realistic-v1', shadow }), JSON.stringify(shadow)).toThrow(why);
+    // Judged with shadows off too: the state is kept, and shadows may be turned on again with it.
+    expect(() => resolveLighting({ look: 'realistic-v1', shadows: false, shadow: { extent: 0 } })).toThrow(/^shadow extent/);
   });
 });
 

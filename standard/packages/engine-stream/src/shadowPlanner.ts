@@ -3,7 +3,7 @@
  * in the locked frame, so every executor draws the same projection from the same casters. Pure: a camera, the sun and
  * the resident rows in, the shadow block out; identical inputs give an identical block.
  *
- * The map. Orthographic along the sun, `mapSize` texels over `extent` metres (1024 over 64 m: 0.0625 m a texel). In the
+ * The map. Orthographic along the sun, `mapSize` texels over `extent` metres (1024 over 40 m: 0.039 m a texel). In the
  * light's frame a point p has x = p . lx, y = p . ly (two unit vectors across the sun) and s = p . sun, its height toward
  * the sun. The map is centred on the ground a quarter of the extent ahead of the camera (its horizontal forward, at the
  * ground height under the camera), and that centre is SNAPPED to whole texels in the light's x and y: the projection
@@ -42,14 +42,45 @@ export interface ShadowOptions {
   groundHeight?: number;
 }
 
+/** The default map's texel: 40 m over 1024 texels, 0.039 m. */
+const DEFAULT_TEXEL = 40 / 1024;
+
 /**
- * 1024 texels over 64 m: 0.0625 m a texel. The biases keep a flat lit receiver free of acne under the 3 by 3 filter:
- * across the filter a neighbour texel's stored depth can lie up to 1.5 texels times tan(angle to the sun) nearer the
- * light than the receiver (0.095 m with the baked sun on flat ground, where tan is about 1); the receiver's margin is
- * `depthBias + normalBias / cos(angle)`, 0.05 + 0.1 / 0.70 = 0.19 m there, twice the need, and it grows as the surface
- * turns from the sun as fast as the need does (`shadowPlanner.test.ts` checks flat ground at three sun heights).
+ * 1024 texels over 40 m: 0.039 m a texel (ledger R48: 64 m, 0.0625 m a texel, left shadow edges near the camera in
+ * blocks). The biases are stated in texels, `depthBias` 0.25 of one (0.0098 m) and `normalBias` 1.45 (0.0566 m), and
+ * keep a flat lit receiver free of acne under the 3 by 3 filter: across the filter a neighbour texel's stored depth can
+ * lie up to 1.5 texels times tan(angle to the sun) nearer the light than the receiver (0.059 m with the baked sun on
+ * flat ground, where tan is about 1); the receiver's margin is `depthBias + normalBias / cos(angle)`,
+ * 0.0098 + 0.0566 / 0.70 = 0.091 m there, and it grows as the surface turns from the sun as fast as the need does
+ * (`shadowPlanner.test.ts` checks flat ground at three sun heights, 10,000 receivers each). The smaller biases detach a
+ * figure's shadow from its feet less (about 7 cm on flat ground, against 19 cm before). The map is centred a quarter of
+ * its extent ahead of the camera, so the hand-over to the baked shadows now begins 10 to 15 m away.
  */
-export const DEFAULT_SHADOW_OPTIONS: Readonly<Omit<ShadowOptions, 'groundHeight'>> = Object.freeze({ mapSize: 1024, extent: 64, depthBias: 0.05, normalBias: 0.1, fadeStart: 0.75 });
+export const DEFAULT_SHADOW_OPTIONS: Readonly<Omit<ShadowOptions, 'groundHeight'>> = Object.freeze({
+  mapSize: 1024, extent: 40, depthBias: 0.25 * DEFAULT_TEXEL, normalBias: 1.45 * DEFAULT_TEXEL, fadeStart: 0.75,
+});
+
+/** The largest `mapSize` a caller may set: the largest texture side the trial's executors are asked for. */
+export const SHADOW_MAP_SIZE_MAX = 16384;
+
+/**
+ * Checks shadow options a caller set, as the runtime takes them: `mapSize` an integer in 1..`SHADOW_MAP_SIZE_MAX`,
+ * `extent` finite and above 0, both biases finite and at least 0, `fadeStart` finite in 0 (inclusive) to 1 (exclusive),
+ * and `groundHeight`, when given, finite. Throws a RangeError naming the first option that is not; the frame rules would
+ * refuse every frame planned from it, later and far from where it was set.
+ */
+export function checkShadowOptions(o: ShadowOptions): ShadowOptions {
+  const fails = (name: string, rule: string, v: unknown): never => {
+    throw new RangeError(`shadow ${name} must be ${rule}, not ${String(v)}`);
+  };
+  if (!(Number.isInteger(o.mapSize) && o.mapSize >= 1 && o.mapSize <= SHADOW_MAP_SIZE_MAX)) fails('mapSize', `an integer in 1..${SHADOW_MAP_SIZE_MAX}`, o.mapSize);
+  if (!(Number.isFinite(o.extent) && o.extent > 0)) fails('extent', 'a finite number above 0', o.extent);
+  if (!(Number.isFinite(o.depthBias) && o.depthBias >= 0)) fails('depthBias', 'a finite number of at least 0', o.depthBias);
+  if (!(Number.isFinite(o.normalBias) && o.normalBias >= 0)) fails('normalBias', 'a finite number of at least 0', o.normalBias);
+  if (!(Number.isFinite(o.fadeStart) && o.fadeStart >= 0 && o.fadeStart < 1)) fails('fadeStart', 'a finite number in 0 (inclusive) to 1 (exclusive)', o.fadeStart);
+  if (o.groundHeight !== undefined && !Number.isFinite(o.groundHeight)) fails('groundHeight', 'a finite number', o.groundHeight);
+  return o;
+}
 
 /** Metres the near and far planes keep beyond the highest caster and the lowest caster or terrain, before they are quantised. */
 export const SHADOW_DEPTH_PAD = 1;

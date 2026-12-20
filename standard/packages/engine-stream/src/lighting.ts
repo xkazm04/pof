@@ -8,7 +8,7 @@
 import { LOOKS, LOOK_IDS, lookHash, type LookId, type Vec3 } from '@pof-std/engine-materials';
 import type { FrameLighting } from '@pof-std/engine-render3d';
 import { BAKED_SUN_DIRECTION } from '@pof-std/engine-world';
-import { DEFAULT_SHADOW_OPTIONS, type ShadowOptions } from './shadowPlanner.ts';
+import { checkShadowOptions, DEFAULT_SHADOW_OPTIONS, type ShadowOptions } from './shadowPlanner.ts';
 
 export interface LightingState {
   look: LookId;
@@ -64,9 +64,9 @@ export function frameLighting(s: LightingState): FrameLighting {
   };
 }
 
-/** The state with every default filled in; throws as `frameLighting` does. */
+/** The state with every default filled in; throws as `frameLighting` does, and for a shadow option `checkShadowOptions` refuses. */
 export function resolveLighting(s: LightingState): ResolvedLighting {
-  return { block: frameLighting(s), shadows: s.shadows !== false, shadow: { ...DEFAULT_SHADOW_OPTIONS, ...s.shadow } };
+  return { block: frameLighting(s), shadows: s.shadows !== false, shadow: checkShadowOptions({ ...DEFAULT_SHADOW_OPTIONS, ...s.shadow }) };
 }
 
 /** A copy of a lighting block whose vectors the caller may keep or change. */

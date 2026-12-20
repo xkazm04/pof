@@ -48,12 +48,14 @@ function sunward(plan: ReturnType<typeof planShadow>): { u: number[]; edge: numb
 }
 
 describe('planShadow', () => {
-  it('builds a block the frame rules accept: 1024 texels over a constant 64 m, the default biases and fade', () => {
+  it('builds a block the frame rules accept: 1024 texels over a constant 40 m, the default biases and fade', () => {
     const plan = planShadow(pose(), SUN, ground());
     const s = plan.shadow;
     expect(s.mapSize).toBe(1024);
-    expect(s.texelWorld).toBe(0.0625);
-    expect(shadowWidth(s.viewProjection)).toBeCloseTo(64, 3);
+    expect(s.texelWorld).toBe(40 / 1024);
+    expect(shadowWidth(s.viewProjection)).toBeCloseTo(40, 3);
+    // The correction round's defaults (R48): biases in texels, 0.25 of one along the light and 1.45 along the normal.
+    expect(DEFAULT_SHADOW_OPTIONS).toEqual({ mapSize: 1024, extent: 40, depthBias: 0.25 * (40 / 1024), normalBias: 1.45 * (40 / 1024), fadeStart: 0.75 });
     expect([s.depthBias, s.normalBias, s.fadeStart]).toEqual([DEFAULT_SHADOW_OPTIONS.depthBias, DEFAULT_SHADOW_OPTIONS.normalBias, 0.75]);
     const f: FrameRequest = {
       frame: 0, tick: 0, alpha: 0, view: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), projection: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
@@ -80,7 +82,7 @@ describe('planShadow', () => {
         if (Math.round(texels) !== 0) moved++;
       }
       texelOf(plan.shadow, world).map(frac).forEach((v, a) => expect(Math.abs(v - want[a])).toBeLessThan(2e-3));
-      expect(shadowWidth(m)).toBeCloseTo(64, 3);
+      expect(shadowWidth(m)).toBeCloseTo(DEFAULT_SHADOW_OPTIONS.extent, 3);
       expect(plan.shadow.texelWorld).toBe(TEXEL);
     }
     expect(moved).toBeGreaterThan(10);
@@ -193,7 +195,7 @@ describe('planShadow', () => {
     }
   });
 
-  it('the default biases keep flat lit ground free of acne under the 3 by 3 filter at three sun heights', () => {
+  it('the default biases keep flat lit ground free of acne under the 3 by 3 filter at three sun heights, 10,000 receivers each', () => {
     for (const elevation of [44.6, 30, 20]) {
       const e = (elevation * Math.PI) / 180;
       const l = Math.hypot(0.45, 0.55);
@@ -215,13 +217,13 @@ describe('planShadow', () => {
       };
       let lit = 0;
       let n = 0;
-      for (let i = 0; i < 400; i++) {
-        const p: [number, number, number] = [plan.centre[0] + ((i * 7.31) % 40) - 20, 0, plan.centre[2] + ((i * 3.77) % 40) - 20];
+      for (let i = 0; i < 10000; i++) {
+        const p: [number, number, number] = [plan.centre[0] + ((i * 7.31) % 38) - 19, 0, plan.centre[2] + ((i * 3.77) % 38) - 19];
         const r = shadowReceive(s, p, [0, 1, 0], stored);
         lit += r.visibility;
         n++;
       }
-      expect(lit / n, `sun ${elevation} degrees`).toBe(1);
+      expect(lit / n, `sun ${elevation} degrees`).toBeCloseTo(1, 12);
     }
   });
 });
