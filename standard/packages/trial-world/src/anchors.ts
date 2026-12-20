@@ -31,7 +31,7 @@
  * `rocks` (only with `recipe.rocks`: the clusters of layout.rocks; a rock is a disc of its planner radius; its
  * edge in a direction is where that direction leaves its collision box, or its radius when it has none;
  * "sunward" is SUN_DIRECTION laid flat):
- * - `rock-cluster-1`: of the cluster dominants, nearest the town centre first, the first on open stony ground
+ * - `rock-cluster-1`: of the dominants of clusters with at least `ROCK_CLUSTER_MIN_ROCKS` (5) rocks, nearest the town centre first, the first on open stony ground
  *   (stony weight at least 0.5 at its centre, at its foot and 4 m out; slope under 0.35 at its foot; dry, off
  *   roads) with a direction (sunward first, then 15 degree steps out to 75 degrees either side) along which 4 m
  *   of ground from its foot stays 0.3 m clear of every other rock: at the foot (0.3 m beyond its edge along
@@ -76,6 +76,8 @@ export type AnchorSource = 'town' | 'terrain' | 'rocks' | 'river' | 'figure';
 type Resolver = (w: AnchorWorld) => Map<string, Pose>;
 
 const THRESHOLD = 0.15;
+/** rock-cluster-1's cluster has at least this many rocks. */
+export const ROCK_CLUSTER_MIN_ROCKS = 5;
 /** river-bank-1 stands this far back from the water's edge. */
 const BANK_BACK = 1.5;
 /** A bank is steep when the ground rises at least BANK_RISE_MIN over the BANK_RISE_METRES from the point away from the water. */
@@ -237,7 +239,9 @@ function rockAnchors({ recipe, fn, layout }: AnchorWorld): Map<string, Pose> {
 
   /* -- rock-cluster-1 */
   const offsets = [0, ...[1, 2, 3, 4, 5].flatMap((k) => [k, -k])].map((k) => (k * Math.PI) / 12);
-  found: for (const e of byDistance(dominants)) {
+  // A representative cluster for the material view (R28): at least ROCK_CLUSTER_MIN_ROCKS rocks.
+  const big = layout.rocks.clusters.filter((c) => c.entities.length >= ROCK_CLUSTER_MIN_ROCKS).map((c) => c.entities[0]);
+  found: for (const e of byDistance(big)) {
     const c = centreOf(e);
     if (stonyWeight(fn, c[0], c[1]) < 0.5) continue;
     for (const off of offsets) {

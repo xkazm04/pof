@@ -12,6 +12,9 @@ import { buildInterior } from '../src/interior.ts';
 import { planLayout } from '../src/layout.ts';
 import { cellSelected, parseRecipe, selectedCells, type Recipe } from '../src/recipe.ts';
 import { cellAt } from '@pof-std/engine-world';
+import { createGateLog } from '@pof-std/engine-cook';
+import { loadKits } from '../src/generate.ts';
+import { DEFAULT_KITS_ROOT } from '../src/groundSets.ts';
 import { ROUTE_SPEEDS, planRoutes } from '../src/routes.ts';
 import { squareDistance } from '../src/townGrid.ts';
 import { createWorldFn } from '../src/worldFn.ts';
@@ -36,6 +39,30 @@ function world(recipe: Recipe) {
   const interior = buildInterior(recipe, site, ASSETS);
   const plan = planRoutes(recipe, fn, layout, interior);
   return { fn, layout, interior, ...plan, anchors: resolveAnchors({ recipe, fn, layout, teleports: plan.teleports }) };
+}
+
+/**
+ * Checks every pilot anchor of the review set that `which` keeps against pilot-r2's cells with a margin of 2 cells;
+ * returns how many it checked. Only the figure's anchors (no resolver yet; they stand on the square and beside
+ * doorway-1) may be unresolved. The cells are a list of blocks: their bounding rectangle would hold more than 200.
+ */
+function pilotHolds(anchors: Map<string, { x: number; z: number }>, which: (id: string) => boolean): number {
+  const pilot = load('pilot-r2');
+  const pilotAnchors = Object.entries(REVIEW.anchors).filter(([id, a]) => a.pilot && which(id));
+  let checked = 0;
+  for (const [id, a] of pilotAnchors) {
+    const p = anchors.get(id);
+    if (p === undefined) {
+      expect(a.source, id).toBe('figure');
+      continue;
+    }
+    const c = cellAt(pilot.grid, p.x, p.z)!;
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) expect(cellSelected(pilot, c.x + dx, c.z + dz), `${id} cell ${c.x + dx},${c.z + dz}`).toBe(true);
+    checked++;
+  }
+  expect(Array.isArray(pilot.cells)).toBe(true);
+  expect(selectedCells(pilot).length).toBeLessThan(200);
+  return checked;
 }
 
 const angle = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -101,6 +128,9 @@ describe('resolveAnchors on the r2 recipe', () => {
     expect(angle(rc.yaw, sunYaw)).toBeLessThanOrEqual((75 * Math.PI) / 180 + 1e-9);
     const away = yawOf(rc.x - near.d.t[0], rc.z - near.d.t[2]);
     expect(angle(rc.yaw, away)).toBeLessThan(1e-6);
+    // R28: a representative cluster, at least five rocks.
+    const cluster = layout.rocks!.clusters.find((c) => c.entities[0] === near.d.entity)!;
+    expect(cluster.entities.length).toBeGreaterThanOrEqual(5);
     // orbit-1: at a dominant at least 150 m from the town, facing down the sun's direction.
     const ob = anchors.get('orbit-1')!;
     const d = dominants.find((s) => s.t[0] === ob.x && s.t[2] === ob.z);
@@ -189,25 +219,20 @@ describe('resolveAnchors on the r2 recipe', () => {
     expect(end[1]).toBeLessThan(g.originZ + g.cellsZ * g.cellSize);
   });
 
-  it('the pilot (pilot-r2) holds every pilot anchor with a margin of 2 cells on every side', () => {
-    const pilot = load('pilot-r2');
-    const g = pilot.grid;
-    const pilotAnchors = Object.entries(REVIEW.anchors).filter(([, a]) => a.pilot);
-    // Only the figure's anchors (no resolver yet; they stand on the square and beside doorway-1) are not resolved.
-    for (const [id, a] of pilotAnchors) if (!anchors.has(id)) expect(a.source, id).toBe('figure');
-    let checked = 0;
-    for (const [id] of pilotAnchors) {
-      const p = anchors.get(id);
-      if (p === undefined) continue;
-      const c = cellAt(g, p.x, p.z)!;
-      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) expect(cellSelected(pilot, c.x + dx, c.z + dz), `${id} cell ${c.x + dx},${c.z + dz}`).toBe(true);
-      checked++;
-    }
-    expect(checked).toBe(pilotAnchors.length - 2);
-    // A list of blocks: the bounding rectangle of the anchors' blocks would hold more than 200 cells.
-    expect(Array.isArray(pilot.cells)).toBe(true);
-    expect(selectedCells(pilot).length).toBeLessThan(200);
+  it('the pilot (pilot-r2) holds every pilot anchor but the rocks\' with a margin of 2 cells on every side (stand-ins)', () => {
+    // The box stand-ins cannot reproduce the kit's rock layout (grounding reads the meshes' bottoms), so the rock anchors
+    // are checked on the real kits below (POF_COOK_HEAVY=1).
+    expect(pilotHolds(anchors, (id) => REVIEW.anchors[id].source !== 'rocks')).toBe(Object.values(REVIEW.anchors).filter((a) => a.pilot).length - 3);
   });
+
+  it('the pilot holds every pilot anchor resolved on the real kits (POF_COOK_HEAVY=1)', async (ctx) => {
+    if (process.env.POF_COOK_HEAVY !== '1') ctx.skip('reads the showcase kits: set POF_COOK_HEAVY=1 to run it');
+    const kit = await loadKits(DEFAULT_KITS_ROOT, createGateLog());
+    const layoutK = planLayout(R2, fn, kit);
+    const siteK = layoutK.town.buildings.find((b) => b.asset === layoutK.town.interiorOf)!;
+    const routesK = planRoutes(R2, fn, layoutK, buildInterior(R2, siteK, kit));
+    expect(pilotHolds(resolveAnchors({ recipe: R2, fn, layout: layoutK, teleports: routesK.teleports }), () => true)).toBe(Object.values(REVIEW.anchors).filter((q) => q.pilot).length - 2);
+  }, 120_000);
 
   it('is deterministic, and writes every anchor as a teleport with its id', () => {
     const again = world(R2).anchors;

@@ -12,15 +12,20 @@
  *   bridge site.
  * - Worked stone (`WORKED_STONE`, asset ids: the carved `waystone`) is man-made: never a dominant, never scaled
  *   above `WORKED_STONE_SCALE_MAX`.
+ * - One family per cluster (ledger R28): every natural rock of a cluster is of one `rockFamily` (warm or grey, by the
+ *   asset's vertex colour), the warm one where sandstone outweighs granite at the centre, else the grey one (the other
+ *   when a family has no rock); worked stone may join any cluster as before.
  * - Each kept centre gets `clusterRocks[0]..[1]` rocks: the share u^(1 / density) of the range for a seeded
  *   uniform u, so clusters grow where the field is dense and shrink toward a clearing. The first is the DOMINANT, at the
  *   centre, scale 1.6 to `dominantScaleMax`. The others take scales 0.4 + 0.7 u^1.6 (most between 0.4 and
  *   1.1), largest first, and each is set against an earlier rock of the cluster (the dominant for six in
  *   ten, else a random earlier one) at 0.7 to 1.0 of the sum of their radii, in a seeded direction, so it
- *   touches or nearly touches that rock; a spot nearer another rock than 0.65 of the sum of their radii, or
- *   excluded, is tried again (12 tries, then the rock is skipped). The dominants are placed first, for every
- *   cluster, and the other rocks then keep that spacing from every dominant and from every rock placed before
- *   them, of any cluster, so neighbouring clusters touch but do not interpenetrate.
+ *   touches or nearly touches that rock; a spot nearer another rock than 0.65 of the sum of their radii, or one where
+ *   either rock would have more than `ROCK_OVERLAP_MAX` (25 %) of its turned footprint (the footprint rectangle, scaled,
+ *   turned by its yaw) inside the other's, or excluded, is tried again (12 tries, then the rock is skipped). The
+ *   dominants are placed first, for every cluster (a dominant overlapping an earlier one past that share is not
+ *   kept), and the other rocks then keep both rules against every dominant and every rock placed before them, of any
+ *   cluster: rocks may lean on and slightly overlap each other, but none is swallowed by another (ledger R28).
  * - A rock's radius is half the mean of its footprint's sides, scaled. Every rock stands with its whole footprint
  *   (at any yaw) 1 m inside the grid, so the ground under it exists. Every rock gets a seeded yaw and a
  *   burial share within `burial`.
@@ -32,8 +37,9 @@
  * cell past `CLUSTER_ROCKS_PER_CELL`; rock k of a cell is entity `cellEntityId(grid, x, z, 1 + k)`.
  */
 import { cellAt, cellEntityId, cellIndex } from '@pof-std/engine-world';
-import type { Vec2 } from './geometry2d.ts';
+import { placedRect, type Vec2 } from './geometry2d.ts';
 import { groundRock, rockBox, rockGround, type GroundedRock, type RockGround } from './grounding.ts';
+import { kitMaterialFamily } from './kits/families.ts';
 import { assetSize, type KitAsset } from './kits/kitTypes.ts';
 import { poissonDisc } from './poisson.ts';
 import type { Recipe, RockRecipe } from './recipe.ts';
@@ -61,6 +67,76 @@ const SATELLITE_MIN = 0.4;
 const SATELLITE_SPAN = 0.7;
 const TRIES = 12;
 const STONY = (['granite', 'stone', 'sandstone', 'strata'] as const).map((m) => GROUND_MATERIALS.indexOf(m));
+const SANDSTONE = GROUND_MATERIALS.indexOf('sandstone');
+const GRANITE = GROUND_MATERIALS.indexOf('granite');
+/** The largest share of a rock's turned footprint that may lie inside another rock's (ledger R28). */
+export const ROCK_OVERLAP_MAX = 0.25;
+
+/**
+ * A rock asset's family: `warm` when its stone's vertex colour (the mean over the coloured vertices of every slot that is
+ * not vegetation, so a heath cushion grown on grey granite does not count) is redder than blue, else `grey`.
+ */
+export type RockFamily = 'warm' | 'grey';
+const families = new WeakMap<KitAsset, RockFamily>();
+export function rockFamily(a: KitAsset): RockFamily {
+  let f = families.get(a);
+  if (f !== undefined) return f;
+  let r = 0, b = 0;
+  for (const p of a.mesh.primitives) {
+    if (p.colors === undefined || kitMaterialFamily(p.slot)?.family === 'vegetation') continue;
+    for (let i = 0; i < p.colors.length; i += 4) {
+      r += p.colors[i];
+      b += p.colors[i + 2];
+    }
+  }
+  f = r > b ? 'warm' : 'grey';
+  families.set(a, f);
+  return f;
+}
+
+/** The turned footprint rectangle of a rock: its corners, in order. */
+function footprintOf(a: KitAsset, at: Vec2, yaw: number, scale: number): Vec2[] {
+  return placedRect(a.footprint.min, a.footprint.max, at, yaw, scale);
+}
+
+/** The area of a convex polygon. */
+function area(p: readonly Vec2[]): number {
+  let s = 0;
+  for (let i = 0; i < p.length; i++) {
+    const [a, b] = [p[i], p[(i + 1) % p.length]];
+    s += a[0] * b[1] - b[0] * a[1];
+  }
+  return Math.abs(s) / 2;
+}
+
+/** The intersection of two convex polygons (Sutherland-Hodgman, `clip` wound either way). */
+function intersect(subject: readonly Vec2[], clip: readonly Vec2[]): Vec2[] {
+  const sign = Math.sign((clip[1][0] - clip[0][0]) * (clip[2][1] - clip[0][1]) - (clip[1][1] - clip[0][1]) * (clip[2][0] - clip[0][0])) || 1;
+  let out: Vec2[] = [...subject];
+  for (let i = 0; i < clip.length && out.length > 0; i++) {
+    const [a, b] = [clip[i], clip[(i + 1) % clip.length]];
+    const side = (p: Vec2): number => sign * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
+    const input = out;
+    out = [];
+    for (let k = 0; k < input.length; k++) {
+      const p = input[k], q = input[(k + 1) % input.length];
+      const sp = side(p), sq = side(q);
+      if (sp >= 0) out.push(p);
+      if ((sp >= 0) !== (sq >= 0)) {
+        const t = sp / (sp - sq);
+        out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+    }
+  }
+  return out;
+}
+
+/** The larger of the two shares: of A's footprint inside B's, and of B's inside A's. */
+export function footprintOverlap(a: readonly Vec2[], b: readonly Vec2[]): number {
+  const inter = intersect(a, b);
+  if (inter.length < 3) return 0;
+  return area(inter) / Math.min(area(a), area(b));
+}
 
 /** The stony ground weight (granite, stone, sandstone, strata) at (x, z). */
 export function stonyWeight(fn: WorldFn, x: number, z: number, w = new Float32Array(GROUND_MATERIALS.length)): number {
@@ -96,6 +172,8 @@ export interface PlannedRock {
   radius: number;
   /** The index (in the cluster) of the rock it was set against; -1 for the dominant. */
   against: number;
+  /** Its turned footprint (see the header). */
+  footprint: Vec2[];
 }
 
 export interface RockCluster {
@@ -116,18 +194,29 @@ export function planRockClusters(recipe: Recipe, fn: WorldFn, assets: KitAsset[]
   const points = poissonDisc(g.originX, g.originZ, g.originX + g.cellsX * g.cellSize, g.originZ + g.cellsZ * g.cellSize, rocks.clusterSpacing, rand);
   const w = new Float32Array(GROUND_MATERIALS.length);
   const out: RockCluster[] = [];
-  const pick = (r: number): KitAsset => assets[Math.min(assets.length - 1, Math.floor(r * assets.length))];
+  const pickOf = <T>(list: readonly T[], r: number): T => list[Math.min(list.length - 1, Math.floor(r * list.length))];
+  const worked = assets.filter((a) => WORKED_STONE.has(a.id));
   const natural = assets.filter((a) => !WORKED_STONE.has(a.id));
   if (natural.length === 0) throw new Error('planRockClusters: every rock asset is worked stone; a dominant needs a natural rock');
-  const pickNatural = (r: number): KitAsset => natural[Math.min(natural.length - 1, Math.floor(r * natural.length))];
+  const byFamily = new Map<RockFamily, KitAsset[]>();
+  for (const a of natural) byFamily.set(rockFamily(a), [...(byFamily.get(rockFamily(a)) ?? []), a]);
+  /** The cluster's natural rocks: the warm family where sandstone outweighs granite at the centre, else the grey one. */
+  const familyAt = (x: number, z: number): KitAsset[] => {
+    fn.weights(x, z, w);
+    const want: RockFamily = w[SANDSTONE] > w[GRANITE] ? 'warm' : 'grey';
+    return byFamily.get(want) ?? byFamily.get(want === 'warm' ? 'grey' : 'warm')!;
+  };
   // Every rock of the clusters planned so far, bucketed by BUCKET metres, for the spacing between clusters.
   const BUCKET = 16;
   const buckets = new Map<string, PlannedRock[]>();
-  const crowded = (p: Vec2, rad: number, skip: PlannedRock | undefined): boolean => {
+  const crowded = (p: Vec2, rad: number, foot: Vec2[], skip: PlannedRock | undefined): boolean => {
     const bx = Math.floor(p[0] / BUCKET), bz = Math.floor(p[1] / BUCKET);
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
-        for (const q of buckets.get(`${bx + dx},${bz + dz}`) ?? []) if (q !== skip && Math.hypot(q.at[0] - p[0], q.at[1] - p[1]) < 0.65 * (q.radius + rad)) return true;
+        for (const q of buckets.get(`${bx + dx},${bz + dz}`) ?? []) {
+          if (q !== skip && Math.hypot(q.at[0] - p[0], q.at[1] - p[1]) < 0.65 * (q.radius + rad)) return true;
+          if (footprintOverlap(q.footprint, foot) > ROCK_OVERLAP_MAX) return true;
+        }
       }
     }
     return false;
@@ -143,7 +232,7 @@ export function planRockClusters(recipe: Recipe, fn: WorldFn, assets: KitAsset[]
     buckets.set(key, [...(buckets.get(key) ?? []), q]);
   };
   // Pass 1: the kept centres and their dominants (Poisson-spaced, so no two dominants crowd each other).
-  const pending: { centre: Vec2; r: () => number; n: number; placed: PlannedRock[] }[] = [];
+  const pending: { centre: Vec2; r: () => number; n: number; placed: PlannedRock[]; family: KitAsset[] }[] = [];
   points.forEach(([x, z], i) => {
     const keep = rand();
     if (excluded(x, z)) return;
@@ -151,18 +240,23 @@ export function planRockClusters(recipe: Recipe, fn: WorldFn, assets: KitAsset[]
     if (keep >= stonyWeight(fn, x, z, w) * density) return;
     const r = rng(recipe.seed, 232, i);
     const n = nMin + Math.min(nMax - nMin, Math.floor(r() ** (1 / Math.max(0.5, density)) * (nMax - nMin + 1)));
-    const dom = pickNatural(r());
+    const family = familyAt(x, z);
+    const dom = pickOf(family, r());
     const domScale = DOMINANT_SCALE_MIN + r() * Math.max(0, rocks.dominantScaleMax - DOMINANT_SCALE_MIN);
     if (!inGrid(x, z, reachOf(dom, domScale))) return;
-    const d: PlannedRock = { asset: dom, at: [x, z], yaw: (r() * 2 - 1) * Math.PI, scale: domScale, burial: b0 + r() * (b1 - b0), radius: radiusOf(dom, domScale), against: -1 };
+    const yaw = (r() * 2 - 1) * Math.PI;
+    const foot = footprintOf(dom, [x, z], yaw, domScale);
+    if (crowded([x, z], 0, foot, undefined)) return;
+    const d: PlannedRock = { asset: dom, at: [x, z], yaw, scale: domScale, burial: b0 + r() * (b1 - b0), radius: radiusOf(dom, domScale), against: -1, footprint: foot };
     add(d);
-    pending.push({ centre: [x, z], r, n, placed: [d] });
+    pending.push({ centre: [x, z], r, n, placed: [d], family });
   });
   // Pass 2: each cluster's other rocks, kept apart from every dominant and every rock placed before them.
-  for (const { centre, r, n, placed } of pending) {
+  for (const { centre, r, n, placed, family } of pending) {
     const scales = Array.from({ length: n - 1 }, () => SATELLITE_MIN + SATELLITE_SPAN * r() ** 1.6).sort((p, q) => q - p);
+    const pool = [...family, ...worked];
     for (const s of scales) {
-      const a = pick(r());
+      const a = pickOf(pool, r());
       const sc = WORKED_STONE.has(a.id) ? Math.min(s, WORKED_STONE_SCALE_MAX) : s;
       const rad = radiusOf(a, sc);
       const yaw = (r() * 2 - 1) * Math.PI, burial = b0 + r() * (b1 - b0);
@@ -173,8 +267,9 @@ export function planRockClusters(recipe: Recipe, fn: WorldFn, assets: KitAsset[]
         const d = (o.radius + rad) * (0.7 + 0.3 * r());
         const p: Vec2 = [o.at[0] + Math.cos(angle) * d, o.at[1] + Math.sin(angle) * d];
         if (excluded(p[0], p[1]) || !inGrid(p[0], p[1], reachOf(a, sc))) continue;
-        if (crowded(p, rad, o)) continue;
-        const q: PlannedRock = { asset: a, at: p, yaw, scale: sc, burial, radius: rad, against };
+        const foot = footprintOf(a, p, yaw, sc);
+        if (crowded(p, rad, foot, o)) continue;
+        const q: PlannedRock = { asset: a, at: p, yaw, scale: sc, burial, radius: rad, against, footprint: foot };
         placed.push(q);
         add(q);
         break;

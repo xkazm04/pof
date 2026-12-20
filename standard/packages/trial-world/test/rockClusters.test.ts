@@ -13,7 +13,7 @@ import { assetSize, type KitAsset } from '../src/kits/kitTypes.ts';
 import { planLayout, type Layout, type Site } from '../src/layout.ts';
 import { parseRecipe, type Recipe } from '../src/recipe.ts';
 import type { Vec2 } from '../src/geometry2d.ts';
-import { CLUSTER_ROCKS_PER_CELL, DOMINANT_SCALE_MIN, WORKED_STONE, WORKED_STONE_SCALE_MAX } from '../src/rockClusters.ts';
+import { CLUSTER_ROCKS_PER_CELL, DOMINANT_SCALE_MIN, ROCK_OVERLAP_MAX, WORKED_STONE, WORKED_STONE_SCALE_MAX, rockFamily } from '../src/rockClusters.ts';
 import { clearingShare, closeNeighbourShare, openStonySamples, quadratDispersion } from '../src/rockMeasures.ts';
 import { boxAsset } from '../src/syntheticAssets.ts';
 import { cellHeightfield } from '../src/terrain.ts';
@@ -237,4 +237,80 @@ describe('planLayout rocks with recipe.rocks (r2)', () => {
     expect(l1.rocks).toBeUndefined();
     expect(l1.sites.every((s) => s.dominant === undefined)).toBe(true);
   });
+});
+
+describe('one family per cluster and no swallowed rock (ledger R28)', () => {
+  const fn = createWorldFn(R2);
+  /** The synthetic rocks, half given the warm vertex colour of hex-tbs's granite0..5 and half the cool grey of granite6..8. */
+  const tinted = (a: KitAsset, rgb: [number, number, number]): KitAsset => ({
+    ...a,
+    mesh: { ...a.mesh, primitives: a.mesh.primitives.map((p) => ({ ...p, colors: new Float32Array(p.positions.length / 3 * 4).map((_, i) => (i % 4 === 3 ? 1 : rgb[i % 4])) })) },
+  });
+  const coloured = ASSETS.map((a, i) => (a.kind !== 'rock' ? a : tinted(a, i % 2 === 0 ? [0.6, 0.54, 0.48] : [0.56, 0.6, 0.66])));
+  const cById = new Map(coloured.map((a) => [a.id, a]));
+  const layout = planLayout(R2, fn, coloured);
+  const siteOf = new Map(layout.sites.map((s) => [s.entity, s]));
+
+  it('reads a rock\'s family from its vertex colour: warm (red above blue) or grey', () => {
+    const fam = coloured.filter((a) => a.kind === 'rock').map((a) => rockFamily(a));
+    expect(new Set(fam)).toEqual(new Set(['warm', 'grey']));
+    expect(rockFamily(ASSETS.find((a) => a.kind === 'rock')!)).toBe('grey');
+    // Only the stone is read: grey granite carrying a large warm heath (vegetation) cushion, like granite6, is grey.
+    const base = ASSETS.find((q) => q.kind === 'rock')!;
+    const body = tinted(base, [0.56, 0.57, 0.61]).mesh.primitives[0];
+    const heath = { ...body, slot: 'heath', colors: new Float32Array(body.colors!.length * 2).map((_, i) => (i % 4 === 3 ? 1 : [0.18, 0.1, 0.02][i % 4])), positions: new Float32Array([...body.positions, ...body.positions]) };
+    expect(rockFamily({ ...base, mesh: { ...base.mesh, primitives: [{ ...body, slot: 'granite' }, heath] } })).toBe('grey');
+  });
+
+  it('takes every natural rock of a cluster from one family', () => {
+    const families = new Map<string, number>();
+    for (const c of layout.rocks!.clusters) {
+      const f = new Set(c.entities.map((e) => cById.get(siteOf.get(e)!.asset)!).filter((a) => !WORKED_STONE.has(a.id)).map(rockFamily));
+      expect(f.size, `cluster at ${c.centre.join(', ')}`).toBe(1);
+      const only = [...f][0];
+      families.set(only, (families.get(only) ?? 0) + 1);
+    }
+    // Both families occur.
+    expect(families.size).toBe(2);
+  });
+
+  it(`lets no rock have more than ${ROCK_OVERLAP_MAX * 100} % of its turned footprint inside another rock's`, () => {
+    expect(ROCK_OVERLAP_MAX).toBe(0.25);
+    const rocks = layout.sites.filter((s) => s.dominant !== undefined);
+    type Turned = { s: Site; poly: Vec2[]; area: number; at: Vec2; reach: number; yaw: number; h: [number, number] };
+    const turned: Turned[] = rocks.map((s) => {
+      const a = cById.get(s.asset)!;
+      const yaw = 2 * Math.atan2(s.r[1], s.r[3]);
+      const hw = ((a.footprint.max[0] - a.footprint.min[0]) / 2) * s.s, hd = ((a.footprint.max[1] - a.footprint.min[1]) / 2) * s.s;
+      const c = Math.cos(yaw), sn = Math.sin(yaw);
+      const corner = (x: number, z: number): Vec2 => [s.t[0] + x * c + z * sn, s.t[2] - x * sn + z * c];
+      return { s, poly: [corner(-hw, -hd), corner(hw, -hd), corner(hw, hd), corner(-hw, hd)], area: 4 * hw * hd, at: [s.t[0], s.t[2]], reach: Math.hypot(hw, hd), yaw, h: [hw, hd] };
+    });
+    // Independent of the planner: A's share inside B by sampling A's rectangle on a 24 x 24 grid.
+    const inside = (p: Vec2, b: Turned): boolean => {
+      const dx = p[0] - b.at[0], dz = p[1] - b.at[1];
+      const c = Math.cos(b.yaw), sn = Math.sin(b.yaw);
+      return Math.abs(dx * c - dz * sn) <= b.h[0] && Math.abs(dx * sn + dz * c) <= b.h[1];
+    };
+    let worst = 0, pairs = 0;
+    for (let i = 0; i < turned.length; i++) {
+      for (let j = 0; j < turned.length; j++) {
+        const a = turned[i], b = turned[j];
+        if (i === j || Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) > a.reach + b.reach) continue;
+        pairs++;
+        let k = 0;
+        const c = Math.cos(a.yaw), sn = Math.sin(a.yaw);
+        for (let v = 0; v < 24; v++) {
+          for (let u = 0; u < 24; u++) {
+            const x = ((u + 0.5) / 24 * 2 - 1) * a.h[0], z = ((v + 0.5) / 24 * 2 - 1) * a.h[1];
+            if (inside([a.at[0] + x * c + z * sn, a.at[1] - x * sn + z * c], b)) k++;
+          }
+        }
+        worst = Math.max(worst, k / 576);
+      }
+    }
+    expect(pairs).toBeGreaterThan(100);
+    // The sampling's own error is a few hundredths.
+    expect(worst).toBeLessThanOrEqual(ROCK_OVERLAP_MAX + 0.03);
+  }, 120_000);
 });

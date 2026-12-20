@@ -13,6 +13,8 @@
  * - `rocks-profile.png`: the anchor's cluster seen from the side (looking along +z): above, every rock's triangles in
  *   the x/y plane with the drawn ground through the dominant; below, the same triangles with every vertex at its
  *   height above the drawn ground under it (the ground flattened to a line), so the tilt and the burial show.
+ * - `rocks-contact.png` (ledger R28): the anchor's cluster from above at `CONTACT_PX` a metre, every rock's turned
+ *   footprint (the rectangle the overlap rule reads) filled by its family and labelled with its largest overlap share.
  * The `x4` copies are the crops enlarged four times (nearest neighbour), for looking.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -26,9 +28,9 @@ import { placePoint, rockGround } from './grounding.ts';
 import type { GroundSet } from './groundSets.ts';
 import type { KitAsset } from './kits/kitTypes.ts';
 import type { Recipe } from './recipe.ts';
-import type { Vec2 } from './geometry2d.ts';
+import { placedRect, twistYaw, type Vec2 } from './geometry2d.ts';
 import { planLayout, type Layout } from './layout.ts';
-import { stonyWeight } from './rockClusters.ts';
+import { footprintOverlap, rockFamily, stonyWeight } from './rockClusters.ts';
 import { clearingShare, closeNeighbourShare, openStonySamples, quadratDispersion } from './rockMeasures.ts';
 import type { WorldFn } from './worldFn.ts';
 
@@ -39,6 +41,8 @@ export const PLANS = [
   { file: 'rocks-plan-wide.png', metres: 600, px: 2, bar: 100 },
 ] as const;
 const AMBIENT = 0.35;
+/** The contact plan's scale. */
+const CONTACT_PX = 40;
 const PROFILE_PX = 100;
 
 const SRGB = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -165,6 +169,33 @@ export async function drawRocksLook(o: RocksLook): Promise<string[]> {
     const d = siteOf.get(cl.entities[0])!;
     return Math.hypot(d.t[0] - a.x, d.t[2] - a.z) < 8;
   })!;
+  /* -- the contact plan (R28): the cluster from above at CONTACT_PX a metre, every rock's turned footprint outlined */
+  {
+    const feet = home.entities.map((e) => {
+      const s = siteOf.get(e)!;
+      const as = byId.get(s.asset)!;
+      return { s, family: rockFamily(as), poly: placedRect(as.footprint.min, as.footprint.max, [s.t[0], s.t[2]], twistYaw(s.r), s.s) };
+    });
+    const xs = feet.flatMap((f) => f.poly.map((p) => p[0])), zs = feet.flatMap((f) => f.poly.map((p) => p[1]));
+    const cx0 = Math.min(...xs) - 1, cx1 = Math.max(...xs) + 1, cz0 = Math.min(...zs) - 1, cz1 = Math.max(...zs) + 1;
+    const CW = Math.round((cx1 - cx0) * CONTACT_PX), CH = Math.round((cz1 - cz0) * CONTACT_PX) + 30;
+    const qx = (x: number): string => ((x - cx0) * CONTACT_PX).toFixed(1);
+    const qy = (z: number): string => (30 + (cz1 - z) * CONTACT_PX).toFixed(1);
+    const c: string[] = [`<rect width="${CW}" height="${CH}" fill="rgb(150,160,120)"/>`];
+    let worst = 0;
+    feet.forEach((f, k) => {
+      const share = Math.max(0, ...feet.filter((o) => o !== f).map((o) => footprintOverlap(f.poly, o.poly)));
+      worst = Math.max(worst, share);
+      const fill = f.family === 'warm' ? 'rgb(200,140,90)' : 'rgb(150,150,155)';
+      c.push(`<polygon points="${f.poly.map((p) => `${qx(p[0])},${qy(p[1])}`).join(' ')}" fill="${fill}" fill-opacity="0.55" stroke="${k === 0 ? 'rgb(200,30,30)' : 'rgb(20,20,20)'}" stroke-width="${k === 0 ? 4 : 2}"/>`);
+      c.push(`<text x="${qx(f.s.t[0])}" y="${qy(f.s.t[2])}" font-family="Arial" font-size="16" text-anchor="middle" fill="black" stroke="white" stroke-width="3" paint-order="stroke">${k} ${f.s.asset} ${Math.round(share * 100)} %</text>`);
+    });
+    c.push(`<text x="8" y="20" font-family="Arial" font-size="15">rock-cluster-1's cluster from above, ${CONTACT_PX} px/m, north up: each rock's turned footprint (red = dominant; orange = warm family, grey = grey), label = rock, asset, its largest overlap share\</text>`);
+    await writeFile(join(o.out, 'rocks-contact.png'), await sharp({ create: { width: CW, height: CH, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } } })
+      .composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${CW}" height="${CH}">${c.join('')}</svg>`), top: 0, left: 0 }]).png().toBuffer());
+    lines.push(`rocks-contact: ${feet.length} rocks, families ${[...new Set(feet.map((f) => f.family))].join(', ')}, largest footprint overlap ${(worst * 100).toFixed(1)} %`);
+  }
+
   const ground = rockGround(fn, recipe);
   // Per triangle: its world corners, and the corners' heights above the drawn ground under each.
   const tris: { pts: number[][]; above: number[]; z: number; dominant: boolean }[] = [];
