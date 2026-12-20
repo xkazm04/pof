@@ -1,8 +1,9 @@
 /**
  * The mannequin's commands of the generator's command line (main.ts): the paintable template, the costume validator,
- * the placeholder costume and the turnaround picture. Each returns an exit code (0 ok, 1 refused, 2 bad arguments).
+ * installing a painted costume, the placeholder costume and the turnaround picture. Each returns an exit code (0 ok,
+ * 1 refused, 2 bad arguments).
  */
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { copyFile, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { costumeTemplate, decodePng, encodePng, templateImages, validateCostume, writeTemplate } from '@pof-std/engine-cook';
 import type { CliOut } from './main.ts';
@@ -74,6 +75,51 @@ export async function validateCostumeCommand(list: string[], out: CliOut): Promi
   }
   for (const p of verdict.problems) out.error(p);
   return 1;
+}
+
+/**
+ * `costume-install --asset mannequin --art <png> --id <slug> --generated-by <who> --prompt <text> [--date YYYY-MM-DD] [--out <dir>]`:
+ * validates the artwork and, when it passes, copies its bytes to `<dir>/<id>.png` (default the committed costumes folder)
+ * with `<id>.json` beside it (its sha256, the committed template-parts.png's sha256, who made it, the prompt, the date).
+ */
+export async function installCommand(list: string[], out: CliOut): Promise<number> {
+  const a = args(list, ['asset', 'art', 'id', 'generated-by', 'prompt', 'date', 'out'], out, 'costume-install');
+  if (!a || !assetOk(a, out, 'costume-install')) return 2;
+  if (!a.art || !a.id || !a['generated-by'] || a.prompt === undefined) {
+    out.error('costume-install needs --art <png>, --id <slug>, --generated-by <who> and --prompt <text>');
+    return 2;
+  }
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(a.id)) {
+    out.error(`costume-install: --id ${a.id} is not a slug (lower case letters, digits and single hyphens)`);
+    return 2;
+  }
+  const date = a.date ?? new Date().toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    out.error(`costume-install: --date ${date} is not YYYY-MM-DD`);
+    return 2;
+  }
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await readFile(a.art));
+  } catch {
+    out.error(`cannot read ${a.art}`);
+    return 2;
+  }
+  const verdict = validateCostume(await decodePng(bytes), costumeTemplate(mannequinPaintAsset()));
+  if (!verdict.ok) {
+    for (const p of verdict.problems) out.error(p);
+    return 1;
+  }
+  const dir = a.out ?? COSTUMES_DIR;
+  await mkdir(dir, { recursive: true });
+  const meta = {
+    id: a.id, sha256: sha256Hex(bytes), generatedBy: a['generated-by'], prompt: a.prompt,
+    templateSha256: sha256Hex(new Uint8Array(await readFile(join(MANNEQUIN_DIR, 'template-parts.png')))), date,
+  };
+  await copyFile(a.art, join(dir, `${a.id}.png`));
+  await writeFile(join(dir, `${a.id}.json`), `${JSON.stringify(meta, null, 2)}\n`);
+  out.log(`installed ${a.id} (sha256 ${meta.sha256}) into ${dir}; name it in a recipe's figure.costume and cook`);
+  return 0;
 }
 
 /** `costume-placeholder --asset mannequin [--out <dir>]`: the code-made costume, into the committed costumes folder by default. */

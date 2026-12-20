@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createGateLog } from '@pof-std/engine-cook';
 import { cellAt } from '@pof-std/engine-world';
 import { resolveAnchors } from './anchors.ts';
-import { placeholderCommand, templateCommand, turnaroundCommand, validateCostumeCommand } from './mannequinCli.ts';
+import { installCommand, placeholderCommand, templateCommand, turnaroundCommand, validateCostumeCommand } from './mannequinCli.ts';
 import { generateWorld, loadKits } from './generate.ts';
 import { polygonDistance } from './geometry2d.ts';
 import { DEFAULT_KITS_ROOT, loadGroundSets } from './groundSets.ts';
@@ -49,6 +49,8 @@ usage:
       preview-front, preview-back and preview-carry, at the texture's size; print the islands
   trial:world validate-costume --asset mannequin --art <png>
       check painted artwork against the template: pass (exit 0) or the named problems (exit 1)
+  trial:world costume-install --asset mannequin --art <png> --id <slug> --generated-by <who> --prompt <text> [--date YYYY-MM-DD] [--out <dir>]
+      validate painted artwork and install it as a versioned costume (<id>.png and <id>.json, default the committed costumes folder)
   trial:world costume-placeholder --asset mannequin [--out <dir>]
       write the code-made placeholder costume and its metadata (default: the committed costumes folder)
   trial:world turnaround --asset mannequin --art <png> --out <png>
@@ -320,6 +322,7 @@ export async function runCli(argv: string[], out: CliOut): Promise<number> {
   if (command === 'water-look') return waterLook(rest, out);
   if (command === 'template') return templateCommand(rest, out);
   if (command === 'validate-costume') return validateCostumeCommand(rest, out);
+  if (command === 'costume-install') return installCommand(rest, out);
   if (command === 'costume-placeholder') return placeholderCommand(rest, out);
   if (command === 'turnaround') return turnaroundCommand(rest, out);
   if (command === 'help' || command === undefined) {
