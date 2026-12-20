@@ -1,8 +1,9 @@
 import { createPoofExecutor } from '@pof-std/engine-exec-poof';
 import { emptyBatch, translateScale, type ExecutorInfo } from '@pof-std/engine-render3d';
 import type { LookId } from '@pof-std/engine-materials';
-import { bareActor } from '../src/rollActor.ts';
-import { course, poseAt } from '../src/rollScore.ts';
+import { restPose } from '@pof-std/engine-motion';
+import { bareActor, courierActor, type RollActor } from '../src/rollActor.ts';
+import { course, poseAt, rig } from '../src/rollScore.ts';
 import { daylight, stage, type Camera } from '../src/rollStage.ts';
 
 export interface Shot {
@@ -13,8 +14,9 @@ export interface Shot {
   look?: LookId;
 }
 
+export type Model = 'body' | 'courier';
 interface Stage {
-  init(rows: number[][]): Promise<ExecutorInfo>;
+  init(rows: number[][], model: Model): Promise<ExecutorInfo>;
   take(shot: Shot): Promise<string>;
   close(): void;
 }
@@ -23,14 +25,16 @@ declare global {
 }
 
 const ex = createPoofExecutor();
-const actor = bareActor();
-const set = stage(actor);
+let actor: RollActor;
+let set: ReturnType<typeof stage>;
 let animation: number[][] = [];
 let frame = 0;
 const canvas = document.createElement('canvas');
 document.body.appendChild(canvas);
 window.courier = {
-  async init(rows) {
+  async init(rows, model) {
+    actor = model === 'body' ? bareActor() : courierActor();
+    set = stage(actor);
     animation = rows;
     const init = await ex.init({ canvas, api: 'webgl2', width: 960, height: 540 });
     if (!init.ok) throw new Error(init.detail);
@@ -42,7 +46,7 @@ window.courier = {
   },
 
   async take({ tick, camera, width, height, look = 'stylised-v1' }) {
-    const pose = poseAt(tick, animation[tick]);
+    const pose = tick < 0 ? restPose(rig) : poseAt(tick, animation[tick]);
     const batch = emptyBatch(++frame + 1);
     batch.transform = { handles: Uint32Array.of(set.handle), transforms: translateScale(...pose.root.position, 1) };
     const placement = ex.applyWorld(batch);
@@ -52,7 +56,7 @@ window.courier = {
       matrices: actor.skin(pose, tick).slice(0, set.count * 12), boundsRadii: Float32Array.of(2.5),
     });
     if (!result.ok) throw new Error(JSON.stringify(result));
-    const f = daylight(camera, { width, height }, tick, set.handle, look, course(tick)[2]);
+    const f = daylight(camera, { width, height }, frame, set.handle, look, tick < 0 ? 0 : course(tick)[2]);
     const { color, entityIds } = await ex.capture(f);
     if (!entityIds.includes(1)) throw new Error(`No actor pixels at ${tick}`);
     return color.toBase64();

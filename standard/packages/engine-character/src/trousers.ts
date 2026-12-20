@@ -32,9 +32,9 @@ export function trousers(pattern: Pattern, measurements: BodyMeasurements): LegS
     const normal: Vec3 = [mesh.normals[3*index],mesh.normals[3*index+1],mesh.normals[3*index+2]];
     const d = y-kneeAt[1];
     const a = Math.atan2(Math.abs(x)-kneeAt[0],z);
-    const puff = ramp(0.255,0.35,y) * ramp(0.48,0.37,y);
+    const puff = ramp(0.325,0.398,y) * ramp(0.478,0.385,y);
     const fold = Math.cos(72*y+1.6*Math.sin(a)-Math.cos(3*a));
-    const ease = 0.004 + puff*0.008 + fold*0.0025*ramp(0.22,0.03,Math.abs(d));
+    const ease = 0.004 + puff*0.012 + fold*0.0025*ramp(0.22,0.03,Math.abs(d));
     const p = add(pos,scale(normal,ease));
     const base: [number,number][] = [];
     for (let k = index*4; k < index*4+4; k++) if (mesh.weights[k]) base.push([mesh.joints[k],mesh.weights[k]]);

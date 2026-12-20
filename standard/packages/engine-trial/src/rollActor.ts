@@ -1,5 +1,5 @@
 /** The trial actor shared by the GPU stage and the CPU evidence pass. */
-import { buildBody, LABELS, type SkinnedMesh } from '@pof-std/engine-character';
+import { buildBody, buildCourier, LABELS, type SkinnedMesh } from '@pof-std/engine-character';
 import { palette, type Pose } from '@pof-std/engine-motion';
 import { COURIER, rig } from './rollScore.ts';
 
@@ -8,6 +8,11 @@ export interface RollActor {
   /** Linear RGBA8 multipliers for Poof's color0. */
   colors: Uint8Array;
   skin(pose: Pose, tick: number): Float32Array;
+}
+
+export function courierActor(): RollActor {
+  const { mesh, dress } = buildCourier(rig);
+  return { mesh, colors: mesh.colors, skin: pose => dress.skin(pose) };
 }
 
 export function bareActor(): RollActor {

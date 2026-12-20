@@ -4,13 +4,15 @@ import { skinDirections, skinPositions } from '@pof-std/engine-render3d';
 import { COURIER, checkSkinnedMesh, foldedTriangles } from '../src/index.ts';
 import { DressRig } from '../src/dressRig.ts';
 import { Pattern } from '../src/dressMesh.ts';
+import { boots } from '../src/boots.ts';
 import { trousers } from '../src/trousers.ts';
 import { poseWith } from './deformation.ts';
 
 const rig = rigFor(COURIER);
 const dress = new DressRig(rig);
 const pattern = new Pattern(dress);
-trousers(pattern, COURIER);
+const supports = trousers(pattern, COURIER);
+boots(pattern,supports);
 const legs = pattern.finish();
 const skin = { positions: skinPositions, directions: skinDirections };
 
@@ -27,6 +29,16 @@ describe('courier, fitted legs', () => {
     pose.root.position = [-2,1,3];
     pose.root.rotation = quatFromAxisAngle([0,1,0],-2);
     expect(dress.skin(pose)).toEqual(bind);
+  });
+
+  it('keeps the boot uppers oriented through the toe break and ankle roll', () => {
+    for (const [ankle,toe] of [[-40,-60],[25,-70],[0,-55],[25,0]]) {
+      const pose = poseWith(rig, {
+        'foot.l': [ankle,0,0], 'toe.l': [toe,0,0],
+        'foot.r': [ankle,0,0], 'toe.r': [toe,0,0],
+      });
+      expect(foldedTriangles(legs,dress.skin(pose),skin)).toEqual([]);
+    }
   });
 
   it('preserves all face orientations from a straight knee through a deep tuck', () => {
