@@ -13,10 +13,14 @@
  * Its four contributions (`reliefSample`), all zero where there is no stony ground:
  * - base colour: a multiplier per linear channel: darker in the gaps between stones, from darker rims to lighter
  *   worn tops on a stone, a lighter or darker stone now and then and a slight warm or cool shift per stone (the
- *   effects are full at `REF_HEIGHT`, weaker on lower stones). No light enters it: nothing depends on the sun;
+ *   effects are full at a stone `heightMax` high, weaker on lower stones). No light enters it: nothing depends on the sun;
  * - roughness: smoother worn tops, rougher gaps (added to the map's roughness);
  * - occlusion: a modest darkening in the gaps and at the stones' feet (a multiplier on the sky occlusion);
  * - normal: the profile's gradient, added to the terrain's height slopes.
+ *
+ * Colour, roughness and occlusion read a stone's height as a share of `heightMax`, so `heightMax` scales the normal
+ * alone: halving it (0.12 to 0.06 m, R48: the stones' steep edges read as little black cuts in mat-rock-contact) keeps
+ * every stone where it was and the colour it paints, and halves its slope.
  *
  * Filtering by the texel's size `m` (metres): at most `FINE` the profile is sampled at the texel's centre. Above it
  * the colour and roughness are the mean over the texel (an S x S grid of samples, S up to 8) and, from `MEAN_FROM`
@@ -35,17 +39,15 @@ export interface ReliefParams {
   pebble: number;
 }
 
-/** The relief of a revision 2 world: stones up to 12 cm, fragments on a 0.3 m lattice, pebbles on 0.16 m. */
+/** The relief of a revision 2 world: stones up to 6 cm, fragments on a 0.3 m lattice, pebbles on 0.16 m. */
 export function defaultRelief(seed: number): ReliefParams {
-  return { seed: seed >>> 0, heightMax: 0.12, fragment: 0.3, pebble: 0.16 };
+  return { seed: seed >>> 0, heightMax: 0.06, fragment: 0.3, pebble: 0.16 };
 }
 
 export const FINE = 0.03;
 export const MEAN_FROM = 1;
 export const FADE_FROM = 0.03;
 export const FADE_TO = 0.15;
-/** The stone height (metres) at which the colour, roughness and occlusion effects are full: lower stones show less. */
-const REF_HEIGHT = 0.12;
 const SUPER_STEP = 0.03;
 const SUPER_MAX = 8;
 
@@ -157,7 +159,8 @@ function fineSample(p: ReliefParams, x: number, z: number, stony: number, s: Rel
     s.rough = 0.05 * cov;
     s.occ = -0.18 * cov;
   } else {
-    const hn = pt.h / REF_HEIGHT;
+    // The stone's height as a share of the tallest a stone may stand: lower stones show less.
+    const hn = pt.h / p.heightMax;
     const shade = 0.3 * (((pt.stone * 7.31) % 1) - 0.5);
     const lift = -0.12 + 0.28 * Math.min(1, hn / 0.8) + shade;
     const hue = 0.12 * (pt.stone - 0.5);

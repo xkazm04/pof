@@ -22,7 +22,8 @@ function field(p: ReliefParams, stony: number, m: number, x0 = 3.1, z0 = -7.4, n
 }
 
 describe('reliefProfile', () => {
-  it('stands stones up to 12 cm, on a good share of fully stony ground, with gaps between', () => {
+  it('stands stones up to 6 cm (heightMax 0.06, R48), on a good share of fully stony ground, with gaps between', () => {
+    expect(P.heightMax).toBe(0.06);
     let covered = 0, n = 0, top = 0;
     for (let j = 0; j < 200; j++) {
       for (let i = 0; i < 200; i++) {
@@ -33,7 +34,7 @@ describe('reliefProfile', () => {
         expect(pt.h).toBeLessThanOrEqual(P.heightMax);
       }
     }
-    expect(top).toBeGreaterThan(0.08);
+    expect(top).toBeGreaterThan(0.04);
     expect(covered / n).toBeGreaterThan(0.2);
     expect(covered / n).toBeLessThan(0.9);
   });
@@ -62,8 +63,23 @@ describe('reliefSample', () => {
     }
   });
 
+  it('scales only the normal with heightMax: half the height, the same footprint, colour, roughness and occlusion, half the slope (R48)', () => {
+    // The little black cuts of mat-rock-contact were the stones' steep edges: the relief keeps where its stones are and
+    // what colour they paint, and its normal contribution halves.
+    const tall = field({ ...P, heightMax: 0.12 }, 1, FINE_M);
+    const low = field(P, 1, FINE_M);
+    let slopes = 0;
+    tall.forEach((t, i) => {
+      for (const k of ['r', 'g', 'b', 'rough', 'occ'] as const) expect(low[i][k], k).toBeCloseTo(t[k], 12);
+      expect(low[i].sx).toBeCloseTo(t.sx / 2, 12);
+      expect(low[i].sz).toBeCloseTo(t.sz / 2, 12);
+      if (t.sx !== 0) slopes++;
+    });
+    expect(slopes).toBeGreaterThan(100);
+  });
+
   it('derives all four from the one profile: a different profile changes colour, roughness, occlusion and normal', () => {
-    const others: ReliefParams[] = [{ ...P, seed: P.seed + 1 }, { ...P, heightMax: 0.06 }, { ...P, fragment: 0.4 }];
+    const others: ReliefParams[] = [{ ...P, seed: P.seed + 1 }, { ...P, fragment: 0.4 }];
     const a = field(P, 1, FINE_M);
     for (const q of others) {
       const b = field(q, 1, FINE_M);
