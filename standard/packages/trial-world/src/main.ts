@@ -170,10 +170,10 @@ async function townPlan(args: string[], out: CliOut): Promise<number> {
   for (const l of plan.lots) counts.set(l.asset, (counts.get(l.asset) ?? 0) + 1);
   let longest = 0;
   for (let i = 1; i < plan.lots.length; i++) {
-    if (plan.lots[i].frontage === plan.lots[i - 1].frontage) longest = Math.max(longest, polygonDistance(plan.lots[i].poly, plan.lots[i - 1].poly));
+    if (plan.lots[i].frontage === plan.lots[i - 1].frontage && plan.lots[i].run === plan.lots[i - 1].run) longest = Math.max(longest, polygonDistance(plan.lots[i].poly, plan.lots[i - 1].poly));
   }
   out.log(`${recipe.id}: ${plan.lots.length} buildings (${[...counts].sort().map(([a, n]) => `${a} ${n}`).join(', ')}), ${plan.props.length} props`);
-  out.log(`enclosure ${(enclosure(plan) * 100).toFixed(1)} %, frontage failures ${frontage(plan).length}, sightline ${sightline(plan) === undefined ? 'clear' : 'blocked'}, longest gap between neighbours on a frontage ${longest.toFixed(2)} m`);
+  out.log(`enclosure ${(enclosure(plan) * 100).toFixed(1)} %, frontage failures ${frontage(plan).length}, sightline ${sightline(plan) === undefined ? 'clear' : 'blocked'}, longest gap between neighbours in a run of a frontage ${longest.toFixed(2)} m`);
   for (const [id, a] of anchors) {
     const c = cellAt(recipe.grid, a.x, a.z);
     out.log(`anchor ${id}: ${a.x.toFixed(2)}, ${a.y.toFixed(2)}, ${a.z.toFixed(2)} yaw ${a.yaw.toFixed(3)}, cell ${c === undefined ? 'outside' : `${c.x},${c.z}`}`);

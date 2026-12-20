@@ -441,7 +441,9 @@ export function planTown(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): TownP
       const i = onStreet.find((j) => lots[j].asset === k && !not.includes(j));
       if (i !== undefined) return i;
     }
-    return onStreet.find((j) => !not.includes(j)) as number;
+    const any = onStreet.find((j) => !not.includes(j));
+    if (any === undefined) throw new Error(`planTown: no building on a street is left for the ${kinds.join(' or ')} pick (${onStreet.length} stand on streets, ${not.length} taken)`);
+    return any;
   };
   const storefront = pickOf(MARKETS, [interior]);
   const doorway = pickOf(DWELLINGS, [interior, storefront]);
@@ -482,7 +484,7 @@ export function planTown(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): TownP
         propAt(i, a, sx * (l.half[0] - a.footprint.max[0]));
       }
     }
-    // Doors: every third other building, on a seeded side of its door.
+    // Doors: every second other building (odd indices), on a seeded side of its door.
     lots.forEach((l, i) => {
       if (l.landmark || i === doorway || i % 2 !== 1) return;
       const a = pickProp();

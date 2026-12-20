@@ -161,6 +161,15 @@ describe('planTown on the r2 recipe', () => {
   it('the property functions do fail on a town that breaks them', () => {
     const turned: TownPlan = { ...plan, lots: plan.lots.map((l, i) => (i === 3 ? { ...l, yaw: l.yaw + Math.PI / 2 } : l)) };
     expect(frontage(turned).length).toBe(1);
+    // A lot pushed back, away from its street, by more than setbackMax.
+    const back = (l: TownPlan['lots'][number]): TownPlan['lots'][number] => {
+      const k = plan.setbackMax + 1;
+      const d: Vec2 = [-Math.sin(l.yaw) * k, -Math.cos(l.yaw) * k];
+      const move = ([x, z]: Vec2): Vec2 => [x + d[0], z + d[1]];
+      return { ...l, at: move(l.at), poly: l.poly.map(move), front: [move(l.front[0]), move(l.front[1])] };
+    };
+    const pushed: TownPlan = { ...plan, lots: plan.lots.map((l, i) => (i === 3 ? back(l) : l)) };
+    expect(frontage(pushed).length).toBe(1);
     const bare: TownPlan = { ...plan, lots: plan.lots.filter((l) => !l.frontage.startsWith('square')) };
     expect(enclosure(bare)).toBeLessThan(0.1);
     // A building moved onto the sight segment a fifth of the way from the eye (where the line is still low) blocks it.
