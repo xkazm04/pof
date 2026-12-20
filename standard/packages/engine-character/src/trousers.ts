@@ -1,0 +1,62 @@
+import type { Vec3 } from '@pof-std/engine-motion';
+import { buildBody } from './body.ts';
+import { hingeSkin } from './bendSkin.ts';
+import { blend, type Pattern, type Skin } from './dressMesh.ts';
+import { add, mix, ramp, scale, TAU, type Side } from './dressRig.ts';
+import type { BodyMeasurements } from './measurements.ts';
+import { LABELS } from './topology.ts';
+
+function knee(pattern: Pattern, side: Side) {
+  return hingeSkin(pattern.rig, `thigh.${side}`, `shin.${side}`, 0.098, [0,0.07,0.16,0.25,0.36], 0.09);
+}
+export type LegSkin = Record<Side, ReturnType<typeof knee>>;
+
+/** Use the body's joined crotch, seat and knee panels as the fitted trouser surface.
+ * At the two open ends the cloth goes under the boot tongue and waist wrap. */
+export function trousers(pattern: Pattern, measurements: BodyMeasurements): LegSkin {
+  const mesh = buildBody(measurements, pattern.rig.rig);
+  const legs = { l: knee(pattern, 'l'), r: knee(pattern, 'r') };
+  const seats = {
+    l: pattern.rig.bend('seat.l','pelvis','thigh.l',0.42),
+    r: pattern.rig.bend('seat.r','pelvis','thigh.r',0.42),
+  };
+  const hip = (s: Side) => pattern.rig.hinge('rise.'+s,'pelvis',`thigh.${s}`,1,0.075,0.075);
+  const rise = { l: hip('l'), r: hip('r') };
+  const kneeAt = pattern.rig.at('shin.l');
+  const map = new Map<number, number>();
+  const point = (index: number): Vec3 => [mesh.positions[3*index],mesh.positions[3*index+1],mesh.positions[3*index+2]];
+  const sew = (index: number) => {
+    const found = map.get(index);
+    if (found !== undefined) return found;
+    const pos = point(index), [x,y,z] = pos, s = x > 0 ? 'l' : 'r';
+    const normal: Vec3 = [mesh.normals[3*index],mesh.normals[3*index+1],mesh.normals[3*index+2]];
+    const d = y-kneeAt[1];
+    const a = Math.atan2(Math.abs(x)-kneeAt[0],z);
+    const puff = ramp(0.255,0.35,y) * ramp(0.48,0.37,y);
+    const fold = Math.cos(72*y+1.6*Math.sin(a)-Math.cos(3*a));
+    const ease = 0.004 + puff*0.008 + fold*0.0025*ramp(0.22,0.03,Math.abs(d));
+    const p = add(pos,scale(normal,ease));
+    const base: [number,number][] = [];
+    for (let k = index*4; k < index*4+4; k++) if (mesh.weights[k]) base.push([mesh.joints[k],mesh.weights[k]]);
+    let w: Skin = blend(legs[s](d,-p[2]),base.map(([j,v]) => [j,v/255]),ramp(0.21+0.045*ramp(0,-0.08,z),0.32,d));
+    const side = ramp(0.005,0.075,Math.abs(x));
+    w = blend(w,seats[s],0.64*side*ramp(0,-0.082,z)*ramp(0.708,0.828,y)*ramp(0.958,0.858,y));
+    w = blend(w,rise[s],0.27*side*ramp(-0.02,0.08,z)*ramp(0.746,0.86,y)*ramp(1.002,0.884,y));
+    const wear = 0.13 + ramp(-0.2,1,normal[2])*0.49 + 0.17 * fold * ramp(0.25,0,Math.abs(d));
+    const ink = mix([49,38,53],[97,89,101],wear);
+    const c = scale(ink, 0.85 + 0.15*ramp(0.01,0.09,Math.abs(x)));
+    const id = pattern.vertex({ p,c,w,uv: [a/TAU+0.5,y] });
+    map.set(index,id);
+    return id;
+  };
+  pattern.part('trousers', () => {
+    for (let i = 0; i < mesh.indices.length; i += 3) {
+      const corners = mesh.indices.subarray(i,i+3);
+      if (corners.every(v => /^(pelvis|abdomen|thigh|knee|shin)/.test(LABELS[mesh.labels[v]]) &&
+        point(v)[1] > 0.235 && point(v)[1] < 1.06)) {
+        for (const v of corners) pattern.indices.push(sew(v));
+      }
+    }
+  });
+  return legs;
+}

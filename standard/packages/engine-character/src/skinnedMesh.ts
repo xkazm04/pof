@@ -82,7 +82,7 @@ export function foldedTriangles(m: SkinnedMesh, palette: ArrayLike<number>, skin
 export const MIN_TRIANGLE_AREA = 1e-10;
 
 /** What is wrong with a mesh, one line per problem; empty when it is well formed. */
-export function checkSkinnedMesh(m: SkinnedMesh): string[] {
+export function checkSkinnedMesh(m: SkinnedMesh, paletteSize: number = DEFORMING_JOINTS.length): string[] {
   const out: string[] = [];
   const V = m.positions.length / 3;
   if (!Number.isInteger(V)) out.push(`positions hold ${m.positions.length} floats, not 3 per vertex`);
@@ -122,7 +122,7 @@ export function checkSkinnedMesh(m: SkinnedMesh): string[] {
     let sum = 0;
     for (let k = 0; k < 4; k++) {
       sum += m.weights[v * 4 + k];
-      if (m.joints[v * 4 + k] >= DEFORMING_JOINTS.length) out.push(`vertex ${v} names joint ${m.joints[v * 4 + k]} outside the palette`);
+      if (m.joints[v * 4 + k] >= paletteSize) out.push(`vertex ${v} names joint ${m.joints[v * 4 + k]} outside the palette`);
     }
     if (sum !== 255) out.push(`vertex ${v}'s weights total ${sum}, not 255`);
   }

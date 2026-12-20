@@ -7,11 +7,8 @@ import {
   restPose, rigFor, sampleCurve, type Curve, type JointName, type Pose, type Quat, type Vec3,
 } from '@pof-std/engine-motion';
 
-export const COURIER = {
-  height: 1.75, headScale: 1.08, pelvisHeight: 0.975, legLength: 0.93, armLength: 0.596,
-  shoulderWidth: 0.378, hipWidth: 0.181, handLength: 0.204, handBreadth: 0.098, footLength: 0.286,
-  chestGirth: 0.946, waistGirth: 0.762, hipGirth: 0.938,
-} as const;
+import { COURIER } from '@pof-std/engine-character';
+export { COURIER };
 export const rig = rigFor(COURIER);
 export const LAST = 100;
 export const SIDES = ['r', 'l'] as const;
