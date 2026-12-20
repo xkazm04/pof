@@ -1,6 +1,13 @@
 /**
- * PlayCanvas Engine behind the render boundary, at boundary version 2. Poof decides what is drawn (`planDraw`);
+ * PlayCanvas Engine behind the render boundary. Poof decides what is drawn (`planDraw`);
  * PlayCanvas's forward renderer draws it, on a WebglGraphicsDevice or a WebgpuGraphicsDevice.
+ *
+ * Boundary version 3, drawing as version 2 (`boundary-v2-drawing`). It compiles against version 3 and applies every frame
+ * rule (`frameViolation`, the look check among them), and it still draws what it drew at version 2: unlit base colour,
+ * every material opaque, no row tint, no light sample, no shadow pass, and of the debug outputs the stored roles only.
+ * A frame's lighting and shadow blocks, a material's kind, family and coverage and a row's tint and light sample are
+ * accepted and ignored until its lit drawing lands. `stats().pipelines` is omitted: this executor does not count what
+ * PlayCanvas compiles yet.
  *
  * What carries it (public PlayCanvas API; every internal is reached through `pcShim.ts` and listed in `SHIM_CALLS`):
  *  - an `AppBase` with only the camera component system: PlayCanvas renders a layer through a CameraComponent, and a
@@ -73,11 +80,12 @@ import {
 } from 'playcanvas';
 import type { CameraComponent, GraphicsDevice, RenderTarget, ScopeId, VertexFormat } from 'playcanvas';
 import {
-  DEFAULT_EXECUTOR_CAPACITY, TEXTURE_ROLES, createRenderWorld, createResourceLedger, materialReady, notInitialised, planDraw, stageResources,
+  BOUNDARY_2_DRAWING, DEFAULT_EXECUTOR_CAPACITY, TEXTURE_ROLES, createRenderWorld, createResourceLedger, frameViolation, materialReady, notInitialised, planDraw,
+  stageResources,
 } from '@pof-std/engine-render3d';
 import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MaterialCommand, MeshCommand, MeshDecode, MeshLayout,
-  RenderWorld, ResourceBatch, ResourceLedger, ResourceResult, TextureCommand, TextureTarget,
+  PassStats, RenderWorld, ResourceBatch, ResourceLedger, ResourceResult, TextureCommand, TextureTarget,
 } from '@pof-std/engine-render3d';
 import { createBatchGate, createLives } from './lives.ts';
 import {
@@ -107,7 +115,7 @@ const released = ({ releaseSources = false }: PlayCanvasExecutorOptions): boolea
 /** The features an executor of these options reports. */
 export function featuresOf(o: PlayCanvasExecutorOptions = {}): string[] {
   return [
-    'opaque-triangles', 'unlit-textured', 'instanced', 'back-face-cull', 'no-transparency', `playcanvas@${version}`,
+    'opaque-triangles', 'unlit-textured', 'instanced', 'back-face-cull', 'no-transparency', BOUNDARY_2_DRAWING, `playcanvas@${version}`,
     // PlayCanvas keeps sampler state per texture: a texture named under both wraps costs a second GPU copy (R29).
     WRAP_PER_TEXTURE_FEATURE,
     ...(released(o) ? [RELEASE_SOURCES_FEATURE] : []),
@@ -188,12 +196,6 @@ const message = (e: unknown): string => (e instanceof Error ? e.message : String
 const capacityFor = (n: number): number => Math.max(16, 1 << Math.ceil(Math.log2(Math.max(n, 1))));
 const byteLengthOf = (x: unknown): number => (x instanceof ArrayBuffer || ArrayBuffer.isView(x) ? x.byteLength : 0);
 
-/** The contract's viewport rule: a side of 0 or above the device's largest texture side is refused, never clamped. */
-function viewportError(v: { width: number; height: number }, maxTextureSize: number): string | undefined {
-  const ok = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= maxTextureSize;
-  return ok(v.width) && ok(v.height) ? undefined : `viewport ${v.width}x${v.height} is outside 1..${maxTextureSize}`;
-}
-
 function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -244,6 +246,10 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
   let gpu: Gpu | undefined;
   let targets: Targets | undefined;
   let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
+  /** The id pass of the last frame, when it was a capture: PlayCanvas draws ids in a pass of their own. */
+  let lastId: PassStats | undefined;
+  /** false until the first frame of this life was drawn: `stats().passes` is empty until then. */
+  let drew = false;
   let lastRenderError: { frame: number; message: string } | undefined;
   /** Counts render calls, so a late GPU error of an older frame never overwrites what a newer render said. */
   let renders = 0;
@@ -429,7 +435,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     }
     g.uniforms.view.setValue(f.view);
     g.uniforms.projection.setValue(f.projection);
-    g.uniforms.role.setValue(f.debugRole === undefined ? -1 : TEXTURE_ROLES.indexOf(f.debugRole));
+    // Of the debug outputs only a stored role is drawn yet (boundary-v2-drawing); the lit ones draw the colour.
+    g.uniforms.role.setValue(f.debugOutput?.kind === 'role' ? TEXTURE_ROLES.indexOf(f.debugOutput.role) : -1);
     return { triangles, instances: plan.instances, skipped: plan.skipped, ignored: plan.ignored };
   }
 
@@ -958,6 +965,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       ledger = createResourceLedger();
       lastRenderError = undefined;
       last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
+      lastId = undefined;
+      drew = false;
       const info: ExecutorInfo = {
         executor: 'playcanvas', api: i.api, adapter: made.adapter, features: featuresOf(o), textureTargets: [...g.textureTargets], maxTextureSize: g.maxTextureSize,
       };
@@ -979,7 +988,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       const issued = ++renders;
       const lost = lostNow(g);
       if (lost) return notDrawn(f.frame, lost);
-      const bad = viewportError(f.viewport, g.maxTextureSize);
+      const bad = frameViolation(f, { maxTextureSize: g.maxTextureSize });
       if (bad !== undefined) return notDrawn(f.frame, bad);
       const { width: w, height: h } = f.viewport;
       // PlayCanvas sizes its back buffer from the canvas (GraphicsDevice#width is canvas.width).
@@ -990,6 +999,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       let error: Promise<string | undefined> | undefined;
       try {
         last = colourPass(g, world!, f, null, false);
+        lastId = undefined;
+        drew = true;
       } catch (e) {
         glErrorOf(g.glContext); // leave the flag clean for the next operation
         return notDrawn(f.frame, `PlayCanvas failed to draw the frame: ${message(e)}`);
@@ -1016,7 +1027,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       // On a lost device the readback has nothing real to return: never resolve with it.
       const lostBefore = lostNow(g);
       if (lostBefore) throw new Error(`capture failed: ${lostBefore}`);
-      const bad = viewportError(f.viewport, g.maxTextureSize);
+      const bad = frameViolation(f, { maxTextureSize: g.maxTextureSize });
       if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       const { width: w, height: h } = f.viewport;
       const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.pcDevice) : undefined;
@@ -1034,6 +1045,11 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
         last = colourPass(g, world!, f, t.colorTarget, true);
         aim(g, t.idTarget, g.idLayer, CLEAR_IDS);
         renderFrame(g.application);
+        // PlayCanvas's own count of the id layer's draws, as for the colour layer: never guessed.
+        const idCalls = layerForwardDrawCalls(g.idLayer);
+        if (idCalls === undefined) throw new Error(DRAW_COUNTER_UNAVAILABLE);
+        lastId = { drawCalls: idCalls, triangles: last.triangles, instances: last.instances };
+        drew = true;
       } catch (e) {
         glErrorOf(g.glContext); // leave the flag clean for the next operation
         throw e;
@@ -1061,6 +1077,9 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
         ignoredHandles: last.ignored,
+        passes: drew
+          ? { colour: { drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances }, ...(lastId ? { id: { ...lastId } } : {}) }
+          : {},
         resourceBytes: resourceBytes(g, world!),
         appliedRevision: world!.revision(), appliedResourceSeq: ledger.seq(),
         ...(lastRenderError === undefined ? {} : { lastRenderError: { ...lastRenderError } }),
@@ -1087,6 +1106,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       lives.end(); // an applyResources still unsettled belongs to the life that ends here
       releaseAll();
       last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
+      lastId = undefined;
+      drew = false;
     },
   };
 }

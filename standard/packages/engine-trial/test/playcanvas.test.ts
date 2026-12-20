@@ -19,7 +19,7 @@ const AFTER_DESTROY = { instances: 103, triangles: 206, skippedInstances: 0, app
 /** The named byte entries, the same scope as every executor's; libraryGpu is PlayCanvas's device total and overlaps them. */
 function expectBytes(stats: ExecutorStats): void {
   const b = stats.resourceBytes;
-  expect(b).toMatchObject({ captureTargetsGpu: 256 * 256 * 24, presentTargetsGpu: 256 * 256 * 4, worldCpu: 16384 * 88 });
+  expect(b).toMatchObject({ captureTargetsGpu: 256 * 256 * 24, presentTargetsGpu: 256 * 256 * 4, worldCpu: 16384 * 94 });
   // The probe quad as it arrived: 4 pms1 vertices of 24 bytes and 6 u16 indices, uploaded as they are; no texture.
   expect(b).toMatchObject({ meshGpu: 96 + 12, textureGpu: 0, textureCpu: 0 });
   expect(b.meshCpu).toBe(b.meshGpu); // PlayCanvas keeps a CPU copy of every vertex and index buffer
@@ -125,6 +125,7 @@ const IN_PAGE = `async ({ api, base }) => {
   world.create = {
     handles: new Uint32Array([1, 2]), entityIds: new Uint32Array([16777217, 4000000000]), meshes: new Uint32Array([1, 1]),
     materials: new Uint32Array([1, 2]), parts: new Uint32Array([0, 0]), boundsRadii: new Float32Array([1, 1]), transforms: new Float32Array([...at(-1), ...at(1)]),
+    tints: r3.defaultTints(2), lights: r3.defaultLights(2),
   };
   exec.applyWorld(world);
   // Orthographic, near 1 far 11: the quads at z = -5 sit at depth 0.4.

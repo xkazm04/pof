@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  BUSY_DETAIL, NOT_INITIALISED, buildProbeScene, emptyBatch, flatMaterial, identity, levelBytes, pms1Mesh, probeDestroyStep,
+  defaultLights, defaultTints, BUSY_DETAIL, NOT_INITIALISED, buildBoundary3Scene, buildProbeScene, frameViolation, emptyBatch, flatMaterial, identity, levelBytes, pms1Mesh, probeDestroyStep,
 } from '@pof-std/engine-render3d';
 import type { ResourceBatch, ResourceCommand, TextureCommand, TextureTarget, WorldChangeBatch } from '@pof-std/engine-render3d';
 import { createPoofExecutor } from '../src/index.ts';
@@ -115,7 +115,7 @@ function filterScene(rows: readonly (readonly [number, number])[]): { resources:
   const world = emptyBatch(1);
   world.create = {
     handles: Uint32Array.from(rows, (_, i) => i + 1), entityIds: Uint32Array.from(rows, (_, i) => 100 + i), meshes: Uint32Array.from(rows, (r) => r[0]),
-    materials: Uint32Array.from(rows, (r) => r[1]), parts: new Uint32Array(rows.length), boundsRadii: new Float32Array(rows.length).fill(1),
+    materials: Uint32Array.from(rows, (r) => r[1]), parts: new Uint32Array(rows.length), boundsRadii: new Float32Array(rows.length).fill(1), tints: defaultTints(rows.length), lights: defaultLights(rows.length),
     transforms: Float32Array.from(rows.flatMap(() => [...identity()])),
   };
   return {
@@ -309,6 +309,42 @@ describe('engine-exec-poof WebGL2 resources on a recording context', () => {
     ex.render({ ...s.frame, draw: { handles: s.frame.draw!.handles, lods: new Uint8Array(s.frame.draw!.handles.length).fill(7) } });
     const terrain = f.calls.filter((x) => x.name === 'drawElementsInstanced').map((x) => x.args);
     expect(terrain[0]).toEqual([f.c('TRIANGLES'), 3, f.c('UNSIGNED_INT'), 0, 1]);
+    ex.destroy();
+  });
+
+  it('at boundary version 3 it still draws as version 2 and says so: the feature string, one colour pass, its four linked programs, and every frame rule', async () => {
+    const f = recordingGl({ maxTextureSize: 512 });
+    const ex = createPoofExecutor();
+    const INIT3 = { api: 'webgl2' as const, width: 64, height: 64, canvas: canvasWith(() => f.gl) };
+    const r = await ex.init(INIT3);
+    expect(r.ok && r.info.features).toContain('boundary-v2-drawing');
+    const s = buildProbeScene();
+    expect(ex.stats().passes).toEqual({}); // no frame yet
+    expect(ex.stats().pipelines).toBe(4); // two layouts, for the canvas and for a capture
+    expect(await ex.applyResources(s.resources)).toEqual({ ok: true, seq: 1 });
+    ex.applyWorld(s.world);
+    expect(ex.render(s.frame)).toEqual({ drawn: true });
+    const st = ex.stats();
+    expect(st.passes).toEqual({ colour: { drawCalls: st.drawCalls, triangles: st.triangles, instances: st.instances } });
+    expect(st.pipelines).toBe(4); // a frame compiles nothing
+    expect('shadowMapGpu' in st.resourceBytes).toBe(false); // it draws no shadow map yet
+    // The look check and the other frame rules are the shared ones, in the shared words.
+    const lit = buildBoundary3Scene();
+    const max = r.ok ? r.info.maxTextureSize : 0;
+    const refusedFrames = [
+      { ...lit.unknownLook.refused, viewport: s.frame.viewport }, { ...lit.wrongLookHash.refused, viewport: s.frame.viewport },
+      { ...s.frame, frame: 77, shadow: lit.shadow.views[0].frame.shadow! }, { ...s.frame, frame: 78, debugOutput: { kind: 'normal' as const } },
+    ];
+    for (const f of refusedFrames) {
+      const why = frameViolation(f, { maxTextureSize: max }) as string;
+      expect(why).toBeDefined();
+      expect(ex.render(f)).toEqual({ drawn: false });
+      expect(ex.stats().lastRenderError).toEqual({ frame: f.frame, message: why });
+      await expect(ex.capture(f)).rejects.toThrow(why);
+    }
+    // A lit frame it can honour is accepted, and drawn as version 2 draws: the new fields are ignored for now.
+    expect(ex.render({ ...lit.diffuse.views[0].frame, draw: undefined, viewport: s.frame.viewport } as never)).toEqual({ drawn: true });
+    expect(ex.stats().lastRenderError).toBeUndefined();
     ex.destroy();
   });
 
@@ -734,7 +770,7 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     ex.render({ ...s.frame, draw: undefined });
     expect(ex.stats()).toMatchObject({ drawCalls: 2, instances: 102, skippedInstances: 1 });
     expect(ex.stats().resourceBytes).toEqual({
-      meshGpu: 96 + 12, meshCpu: 0, textureGpu: 0, textureCpu: 0, instanceGpu: 128 * 72, instanceCpu: 128 * 72, worldCpu: 16384 * 88,
+      meshGpu: 96 + 12, meshCpu: 0, textureGpu: 0, textureCpu: 0, instanceGpu: 128 * 72, instanceCpu: 128 * 72, worldCpu: 16384 * 94,
       presentTargetsGpu: 256 * 256 * 4, captureTargetsGpu: 0, // no capture yet: its targets do not exist
     });
     ex.destroy();
@@ -777,6 +813,43 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     expect(first.destroyed).toBe(true);
     expect(await ex.applyResources({ seq: 3, commands: [{ op: 'release', kind: 'texture', id: 1 }, { op: 'release', kind: 'mesh', id: 1 }] })).toEqual({ ok: true, seq: 3 });
     expect(ex.stats().resourceBytes).toMatchObject({ meshGpu: 0, textureGpu: 0 });
+    ex.destroy();
+  });
+
+  it('at boundary version 3 it still draws as version 2 and says so: the feature string, one colour pass, its four pipelines, and every frame rule', async () => {
+    const fake = fakeDevice();
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor();
+    const INIT3 = { ...WEBGPU, canvas: gpuCanvas() };
+    const r = await ex.init(INIT3);
+    expect(r.ok && r.info.features).toContain('boundary-v2-drawing');
+    const s = buildProbeScene();
+    expect(ex.stats().passes).toEqual({}); // no frame yet
+    expect(ex.stats().pipelines).toBe(4); // two layouts, for the canvas and for a capture
+    expect(await ex.applyResources(s.resources)).toEqual({ ok: true, seq: 1 });
+    ex.applyWorld(s.world);
+    expect(ex.render(s.frame)).toEqual({ drawn: true });
+    const st = ex.stats();
+    expect(st.passes).toEqual({ colour: { drawCalls: st.drawCalls, triangles: st.triangles, instances: st.instances } });
+    expect(st.pipelines).toBe(4); // a frame compiles nothing
+    expect('shadowMapGpu' in st.resourceBytes).toBe(false); // it draws no shadow map yet
+    // The look check and the other frame rules are the shared ones, in the shared words.
+    const lit = buildBoundary3Scene();
+    const max = r.ok ? r.info.maxTextureSize : 0;
+    const refusedFrames = [
+      { ...lit.unknownLook.refused, viewport: s.frame.viewport }, { ...lit.wrongLookHash.refused, viewport: s.frame.viewport },
+      { ...s.frame, frame: 77, shadow: lit.shadow.views[0].frame.shadow! }, { ...s.frame, frame: 78, debugOutput: { kind: 'normal' as const } },
+    ];
+    for (const f of refusedFrames) {
+      const why = frameViolation(f, { maxTextureSize: max }) as string;
+      expect(why).toBeDefined();
+      expect(ex.render(f)).toEqual({ drawn: false });
+      expect(ex.stats().lastRenderError).toEqual({ frame: f.frame, message: why });
+      await expect(ex.capture(f)).rejects.toThrow(why);
+    }
+    // A lit frame it can honour is accepted, and drawn as version 2 draws: the new fields are ignored for now.
+    expect(ex.render({ ...lit.diffuse.views[0].frame, draw: undefined, viewport: s.frame.viewport } as never)).toEqual({ drawn: true });
+    expect(ex.stats().lastRenderError).toBeUndefined();
     ex.destroy();
   });
 

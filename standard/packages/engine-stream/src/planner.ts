@@ -73,6 +73,6 @@ export function planFrame(instances: readonly Drawable[], c: CameraPose, viewpor
     frame: o.frame, tick: o.tick, alpha: 0, view, projection, viewport: { width: viewport.width, height: viewport.height }, resetHistory: false,
     draw: { handles: Uint32Array.from(handles), lods: Uint8Array.from(lods) },
   };
-  if (o.debugRole !== undefined) f.debugRole = o.debugRole;
+  if (o.debugRole !== undefined) f.debugOutput = { kind: 'role', role: o.debugRole };
   return f;
 }

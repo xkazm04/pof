@@ -64,7 +64,7 @@ describe('planFrame', () => {
     const f = planFrame(list.map((d, i) => ({ ...d, lod: i % 3 })), AT_ORIGIN, VIEWPORT, { frame: 0, tick: 0, cull: false, debugRole: 'normal' });
     expect(Array.from(f.draw!.handles)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(Array.from(f.draw!.lods)).toEqual([0, 1, 2, 0, 1, 2, 0]);
-    expect(f.debugRole).toBe('normal');
+    expect(f.debugOutput).toEqual({ kind: 'role', role: 'normal' });
   });
 });
 

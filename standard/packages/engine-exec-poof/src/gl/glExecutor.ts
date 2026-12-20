@@ -1,7 +1,13 @@
 /**
- * Poof's WebGL2 backend at boundary version 2. Opaque unlit textured triangles, instanced by (mesh, LOD, part,
+ * Poof's WebGL2 backend. Opaque unlit textured triangles, instanced by (mesh, LOD, part,
  * material) as `planDraw` groups them: per-instance model matrix, base colour and entity id are instance attributes,
  * so each group is one draw call.
+ *
+ * Boundary version 3, drawing as version 2 (`boundary-v2-drawing`). This backend compiles against version 3 and applies
+ * every frame rule (`frameViolation`, the look check among them), and it still draws what it drew at version 2: unlit
+ * base colour, every material opaque, no row tint, no light sample, no shadow pass, and of the debug outputs the stored
+ * roles only. A frame's lighting and shadow blocks, a material's kind, family and coverage and a row's tint and light
+ * sample are accepted and ignored until its lit drawing lands.
  *
  * Resources. A mesh keeps its vertex bytes as they arrive in one buffer and each LOD's indices, at the width they
  * arrive with, in a buffer of its own, with one vertex array per LOD; its parts tables stay on the CPU to choose each
@@ -43,14 +49,14 @@ import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MeshCommand, MeshDecode, MeshLayout, RenderWorld,
   ResourceBatch, ResourceResult, TextureCommand, TextureTarget,
 } from '@pof-std/engine-render3d';
-import { BUSY_DETAIL, TEXTURE_ROLES, createResourceLedger, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
+import { BOUNDARY_2_DRAWING, BUSY_DETAIL, TEXTURE_ROLES, createResourceLedger, frameViolation, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
 import {
-  INSTANCE_BYTES, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, viewportError, type PoofMaterial,
+  INSTANCE_BYTES, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, type PoofMaterial,
 } from '../drawGroups.ts';
 import { GL_TEXTURE_FORMATS, glTextureTargets, levelSize } from '../textures.ts';
 import { CAPTURE_FRAGMENT_SHADER, LOC, PMS1_VERTEX_SHADER, PRESENT_FRAGMENT_SHADER, ROLE_SAMPLERS, TERRAIN_VERTEX_SHADER } from './shaders.ts';
 
-const FEATURES = ['opaque-triangles', 'unlit-textured', 'instanced', 'back-face-cull', 'no-transparency'];
+const FEATURES = ['opaque-triangles', 'unlit-textured', 'instanced', 'back-face-cull', 'no-transparency', BOUNDARY_2_DRAWING];
 /** Bytes per pixel of the three capture attachments: RGBA8 + RG32UI + DEPTH_COMPONENT24 (stored as 4). */
 const CAPTURE_BYTES_PER_PIXEL = 4 + 8 + 4;
 /**
@@ -118,6 +124,10 @@ export function createGlExecutor(world: RenderWorld): Executor {
   const textures = new Map<number, GlTexture>();
   let ledger = createResourceLedger();
   let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
+  /** false until the first frame of this life was drawn: `stats().passes` is empty until then. */
+  let drew = false;
+  /** Programs linked in this life (`stats().pipelines`). */
+  let programsLinked = 0;
   /** What each texture unit has during one pass (reset when a pass starts: uploads and captures rebind in between). */
   const unitTexture: (WebGLTexture | undefined)[] = TEXTURE_ROLES.map(() => undefined);
   const unitSampler: (WebGLSampler | undefined)[] = TEXTURE_ROLES.map(() => undefined);
@@ -159,6 +169,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       g.attachShader(p, fs);
       g.linkProgram(p);
       if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(`program link failed: ${g.getProgramInfoLog(p) ?? ''}`);
+      programsLinked++;
       return p;
     } catch (e) {
       if (p) g.deleteProgram(p);
@@ -384,7 +395,8 @@ export function createGlExecutor(world: RenderWorld): Executor {
       g.bufferSubData(g.ARRAY_BUFFER, 0, new Uint8Array(staging), 0, bytes);
     }
     g.viewport(0, 0, w, h);
-    const role = f.debugRole === undefined ? -1 : TEXTURE_ROLES.indexOf(f.debugRole);
+    // Of the debug outputs only a stored role is drawn yet (boundary-v2-drawing); the lit ones draw the colour.
+    const role = f.debugOutput?.kind === 'role' ? TEXTURE_ROLES.indexOf(f.debugOutput.role) : -1;
     for (const layout of LAYOUTS) {
       const p = programs[layout];
       g.useProgram(p.program);
@@ -443,6 +455,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
     }
     g.bindVertexArray(null);
     last = { drawCalls: plan.groups.length, triangles, instances: plan.instances, skipped: plan.skipped, ignored: plan.ignored };
+    drew = true;
   }
 
   function fixedState(g: WebGL2RenderingContext): void {
@@ -554,6 +567,9 @@ export function createGlExecutor(world: RenderWorld): Executor {
   return {
     async init(o: ExecutorInit): Promise<InitResult> {
       if (gl) return { ok: false, reason: 'init-failed', detail: 'already initialised' };
+      // A life starts here: what an earlier, failed init linked does not count.
+      programsLinked = 0;
+      drew = false;
       const unavailable = (detail: string): InitResult => ({ ok: false, reason: 'api-unavailable', detail });
       if (o.api !== 'webgl2') return unavailable(`the WebGL2 backend draws api 'webgl2' only, not '${o.api}'`);
       if (!o.canvas) return unavailable('no canvas was given, so there is no WebGL2 context to draw with');
@@ -636,7 +652,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       const g = live();
       const l = lostNow(g);
       if (l) return notDrawn(f.frame, l);
-      const bad = viewportError(f.viewport, maxTextureSize);
+      const bad = frameViolation(f, { maxTextureSize });
       if (bad !== undefined) return notDrawn(f.frame, bad);
       const { width: w, height: h } = f.viewport;
       const c = canvas!;
@@ -668,7 +684,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       // On a lost context readPixels writes nothing: never return those zeros as a measurement.
       const l = lostNow(g);
       if (l) throw new Error(`capture failed: ${l}`);
-      const bad = viewportError(f.viewport, maxTextureSize);
+      const bad = frameViolation(f, { maxTextureSize });
       if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       const { width: w, height: h } = f.viewport;
       const t = captureTarget(g, w, h);
@@ -705,6 +721,9 @@ export function createGlExecutor(world: RenderWorld): Executor {
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
         ignoredHandles: last.ignored,
+        // One pass: a capture writes colour and entity ids together, and there is no shadow pass yet.
+        passes: drew ? { colour: { drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances } } : {},
+        pipelines: programsLinked,
         resourceBytes: {
           meshGpu,
           meshCpu: 0, // mesh data is uploaded and not kept
@@ -738,6 +757,8 @@ export function createGlExecutor(world: RenderWorld): Executor {
       gl = undefined;
       canvas = undefined;
       last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
+      drew = false;
+      programsLinked = 0;
     },
   };
 }

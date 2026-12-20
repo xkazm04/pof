@@ -1,7 +1,13 @@
 /**
- * Poof's WebGPU backend at boundary version 2. Opaque unlit textured triangles, instanced by (mesh, LOD, part,
+ * Poof's WebGPU backend. Opaque unlit textured triangles, instanced by (mesh, LOD, part,
  * material) as `planDraw` groups them: per-instance model matrix, base colour and entity id are instance-step vertex
  * attributes in one shared buffer, so each group is one `drawIndexed` with its own `firstInstance`.
+ *
+ * Boundary version 3, drawing as version 2 (`boundary-v2-drawing`). This backend compiles against version 3 and applies
+ * every frame rule (`frameViolation`, the look check among them), and it still draws what it drew at version 2: unlit
+ * base colour, every material opaque, no row tint, no light sample, no shadow pass, and of the debug outputs the stored
+ * roles only. A frame's lighting and shadow blocks, a material's kind, family and coverage and a row's tint and light
+ * sample are accepted and ignored until its lit drawing lands.
  *
  * Resources. A mesh keeps its vertex bytes as they arrive in one buffer and each LOD's indices, at the width they
  * arrive with, in a buffer of its own (a buffer is allocated in whole 4-byte words, as `writeBuffer` requires); a pms1
@@ -36,9 +42,9 @@ import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MaterialCommand, MeshCommand, MeshLayout, RenderWorld,
   ResourceBatch, ResourceResult, TextureCommand, TextureTarget,
 } from '@pof-std/engine-render3d';
-import { BUSY_DETAIL, TEXTURE_ROLES, createResourceLedger, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
+import { BOUNDARY_2_DRAWING, BUSY_DETAIL, TEXTURE_ROLES, createResourceLedger, frameViolation, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
 import {
-  INSTANCE_BYTES, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, viewportError, type PoofMaterial,
+  INSTANCE_BYTES, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, type PoofMaterial,
 } from '../drawGroups.ts';
 import { GPU_TEXTURE_FORMATS, gpuFeaturesToRequest, gpuLevelCopy, gpuTextureTargets } from '../textures.ts';
 import { DECODE_UNIFORM_BYTES, FRAME_UNIFORM_BYTES, LOC, MATERIAL_UNIFORM_BYTES, WGSL } from './shaders.ts';
@@ -47,7 +53,7 @@ import {
   createPresentDepth, createTargets, destroyTargets, encodeReadback, presentFormatOf, unpackReadback, type Targets,
 } from './targets.ts';
 
-const FEATURES = ['opaque-triangles', 'unlit-textured', 'instanced', 'back-face-cull', 'no-transparency'];
+const FEATURES = ['opaque-triangles', 'unlit-textured', 'instanced', 'back-face-cull', 'no-transparency', BOUNDARY_2_DRAWING];
 const FORCED = 'forceLoss() destroyed the device';
 const LAYOUTS: readonly MeshLayout[] = ['pms1', 'terrain'];
 
@@ -201,6 +207,10 @@ export function createGpuExecutor(world: RenderWorld): Executor {
   const textures = new Map<number, GpuTexture>();
   let ledger = createResourceLedger();
   let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
+  /** false until the first frame of this life was drawn: `stats().passes` is empty until then. */
+  let drew = false;
+  /** Render pipelines created in this life (`stats().pipelines`). */
+  let pipelinesBuilt = 0;
   const frameData = new ArrayBuffer(FRAME_UNIFORM_BYTES);
 
   const race = <T>(p: Promise<T>): Promise<T> => Promise.race([p, lostRejection]);
@@ -315,7 +325,8 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     const fd = new Float32Array(frameData);
     fd.set(f.projection, 0);
     fd.set(f.view, 16);
-    new Int32Array(frameData, 128, 1)[0] = f.debugRole === undefined ? -1 : TEXTURE_ROLES.indexOf(f.debugRole);
+    // Of the debug outputs only a stored role is drawn yet (boundary-v2-drawing); the lit ones draw the colour.
+    new Int32Array(frameData, 128, 1)[0] = f.debugOutput?.kind === 'role' ? TEXTURE_ROLES.indexOf(f.debugOutput.role) : -1;
     dev.queue.writeBuffer(frameUniform!, 0, frameData);
 
     pass.setBindGroup(0, frameGroup!);
@@ -359,6 +370,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     }
     pass.end();
     last = { drawCalls: plan.groups.length, triangles, instances: plan.instances, skipped: plan.skipped, ignored: plan.ignored };
+    drew = true;
   }
 
   /** Destroys every GPU object this backend created (the device last) and forgets its resources. */
@@ -435,6 +447,9 @@ export function createGpuExecutor(world: RenderWorld): Executor {
   return {
     async init(o: ExecutorInit): Promise<InitResult> {
       if (device) return { ok: false, reason: 'init-failed', detail: 'already initialised' };
+      // A life starts here: what an earlier, failed init built does not count.
+      pipelinesBuilt = 0;
+      drew = false;
       const unavailable = (detail: string): InitResult => ({ ok: false, reason: 'api-unavailable', detail });
       const failed = (detail: string): InitResult => ({ ok: false, reason: 'init-failed', detail });
       if (o.api !== 'webgpu') return unavailable(`the WebGPU backend draws api 'webgpu' only, not '${o.api}'`);
@@ -485,6 +500,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
         const module = dev.createShaderModule({ label: 'poof wgsl', code: WGSL });
         const built = await race(Promise.all([undefined, presentFormat].flatMap((present) => LAYOUTS.map((mesh) =>
           dev.createRenderPipelineAsync(pipelineDescriptor(module, l.pipelines[mesh], mesh, present))))));
+        pipelinesBuilt += built.length;
         capturePipelines = { pms1: built[0], terrain: built[1] };
         presentPipelines = { pms1: built[2], terrain: built[3] };
         ensureInstances(dev, 0);
@@ -544,7 +560,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       const issued = ++renders;
       if (lostMessage !== undefined) return notDrawn(f.frame, lostDetail());
       if (!canvasContext || !canvas) return notDrawn(f.frame, noSurface ?? 'no presentation surface');
-      const bad = viewportError(f.viewport, maxTextureSize);
+      const bad = frameViolation(f, { maxTextureSize });
       if (bad !== undefined) return notDrawn(f.frame, bad);
       const { width: w, height: h } = f.viewport;
       if (canvas.width !== w) canvas.width = w;
@@ -587,7 +603,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       const dev = live();
       // Never read a lost device: its buffers would map to nothing, and that is not a measurement.
       if (lostMessage !== undefined) throw new Error(`capture failed: ${lostDetail()}`);
-      const bad = viewportError(f.viewport, maxTextureSize);
+      const bad = frameViolation(f, { maxTextureSize });
       if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       const { width: w, height: h } = f.viewport;
       const { value, error } = scoped(dev, ['out-of-memory', 'validation'], () => {
@@ -634,6 +650,9 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
         ignoredHandles: last.ignored,
+        // One pass: a capture writes colour and entity ids together, and there is no shadow pass yet.
+        passes: drew ? { colour: { drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances } } : {},
+        pipelines: pipelinesBuilt,
         resourceBytes: {
           meshGpu,
           meshCpu: 0, // mesh data is uploaded and not kept
@@ -664,6 +683,8 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     destroy() {
       releaseAll();
       last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
+      drew = false;
+      pipelinesBuilt = 0;
     },
   };
 }

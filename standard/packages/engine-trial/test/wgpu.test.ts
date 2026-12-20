@@ -17,6 +17,13 @@ const ENABLED = process.env.POF_TRIAL_GPU === '1';
 const PKG = fileURLToPath(new URL('../../../kernels/poof-kernel/pkg/', import.meta.url));
 const BUILT = existsSync(`${PKG}poof_kernel.js`) && existsSync(`${PKG}poof_kernel_bg.wasm`);
 const NOT_BUILT = 'the kernel is not built (standard/kernels/poof-kernel/pkg/ is missing): run npm run trial:kernel';
+/**
+ * Ruling R9 of the phase 3 plan: the adapter speaks boundary version 3 from Task 8 on, and the kernel's Rust source stays
+ * at boundary 2 until Task 13, so every built kernel is refused at init as a stale build. The tests below that need a
+ * built kernel to draw expect that refusal instead; Task 13 rebuilds the kernel and restores their drawing assertions
+ * (they are in this file's history, at commit 49a2b4caf, and the helpers they use are kept below).
+ */
+const STALE = 'kernel was built for boundary version 2; rebuild with npm run trial:kernel';
 
 describe('engine-exec-wgpu: the kernel files', () => {
   it('the server answers /kernel/ only from pkg/, and 404 for what is not there', async () => {
@@ -46,11 +53,33 @@ describe('engine-exec-wgpu: the kernel files', () => {
 });
 
 describe('engine-exec-wgpu (installed Chrome, real GPU)', () => {
-  it('the kernel on WebGPU passes the probe in installed Chrome', async ({ skip }) => {
+  // R9: until Task 13 the built kernel is stale and the cell fails at init. Task 13 restores the probe assertions this
+  // test had (pass, 103 instances and 206 triangles after the destroy step, the byte entries, the batch copy figures):
+  // `expectProbePass` below.
+  it('the kernel on WebGPU is refused at init as a stale build (boundary 2) until Task 13', async ({ skip }) => {
     if (!BUILT) skip(NOT_BUILT);
     if (!ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
     const r = await runMatrix({ browsers: ['chrome-gpu'], apis: ['webgpu'], executors: ['wgpu'], headed: true });
     expect(r.cells).toHaveLength(1);
+    expect(r.cells[0]).toMatchObject({ api: 'webgpu', executor: 'wgpu', status: 'fail', detail: `init: init-failed: ${STALE}` });
+    process.stdout.write(`wgpu/webgpu cell until Task 13: ${r.cells[0].status}: ${r.cells[0].detail}\n`);
+  }, 180_000);
+
+  // R9: the kernel's WebGL2 cell was always recorded, pass or fail; until Task 13 what it records is the stale-build refusal.
+  it('the kernel on WebGL2 either passes or is recorded with its reason', async ({ skip }) => {
+    if (!BUILT) skip(NOT_BUILT);
+    if (!ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
+    const r = await runMatrix({ browsers: ['chrome-gpu'], apis: ['webgl2'], executors: ['wgpu'], headed: true });
+    expect(r.cells).toHaveLength(1);
+    expect(['pass', 'unsupported', 'fail']).toContain(r.cells[0].status);
+    if (r.cells[0].status !== 'pass') expect(r.cells[0].detail.length).toBeGreaterThan(0);
+    // The full cell goes to the log, so the trial can read what WebGL2 through wgpu did.
+    process.stdout.write(`wgpu/webgl2 cell: ${JSON.stringify(r.cells[0])}\n`);
+  }, 180_000);
+});
+
+/** What the WebGPU probe cell must show once the kernel is rebuilt at boundary version 3 (Task 13 calls this again). */
+function expectProbePass(r: Awaited<ReturnType<typeof runMatrix>>): void {
     expect(r.cells[0]).toMatchObject({ api: 'webgpu', executor: 'wgpu', status: 'pass', failures: [] });
     expect(r.cells[0].info).toMatchObject({ executor: 'wgpu', api: 'webgpu' });
     expect(r.cells[0].info!.adapter).not.toBe('');
@@ -74,19 +103,7 @@ describe('engine-exec-wgpu (installed Chrome, real GPU)', () => {
     // quad's 96 vertex bytes and 12 index bytes are whole words, written straight from that copy).
     expect(r.cells[0].stats).toMatchObject({ lastBatchCopyBytes: encodeResources(buildProbeScene().resources).byteLength, lastBatchStagedBytes: 0 });
     expectAllChecks(r.cells[0]);
-  }, 180_000);
-
-  it('the kernel on WebGL2 either passes or is recorded with its reason', async ({ skip }) => {
-    if (!BUILT) skip(NOT_BUILT);
-    if (!ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
-    const r = await runMatrix({ browsers: ['chrome-gpu'], apis: ['webgl2'], executors: ['wgpu'], headed: true });
-    expect(r.cells).toHaveLength(1);
-    expect(['pass', 'unsupported', 'fail']).toContain(r.cells[0].status);
-    if (r.cells[0].status !== 'pass') expect(r.cells[0].detail.length).toBeGreaterThan(0);
-    // The full cell goes to the log, so the trial can read what WebGL2 through wgpu did.
-    process.stdout.write(`wgpu/webgl2 cell: ${JSON.stringify(r.cells[0])}\n`);
-  }, 180_000);
-});
+}
 
 /**
  * What the probe cannot see, as for PlayCanvas: the adapter driven directly in a page of the trial server (not
@@ -152,6 +169,7 @@ const IN_PAGE = `async ({ api, base, kernel }) => {
   world.create = {
     handles: new Uint32Array([1, 2]), entityIds: new Uint32Array([16777217, 4000000000]), meshes: new Uint32Array([1, 1]),
     materials: new Uint32Array([1, 2]), parts: new Uint32Array([0, 0]), boundsRadii: new Float32Array([1, 1]), transforms: new Float32Array([...at(-1), ...at(1)]),
+    tints: r3.defaultTints(2), lights: r3.defaultLights(2),
   };
   exec.applyWorld(world);
   // Orthographic, near 1 far 11: the quads at z = -5 sit at depth 0.4.
@@ -223,22 +241,20 @@ function expectExact(r: DirectRun): void {
 }
 
 describe('engine-exec-wgpu writes exactly what it is given', () => {
-  it('on WebGL2 in headless Chromium: mid-tone colours, ids past 2^24, depth, no pipeline after init, and a lost context refuses', async ({ skip }) => {
+  // R9: until Task 13 the built kernel reports boundary 2 and the adapter refuses it at init. Task 13 restores this test
+  // to its drawing assertions: expectExact(r), and a lost context that refuses
+  // (`afterLoss` equal to `{ captureError: /lost/, resources: 'failed', drawn: false, isLost: true }`).
+  it('on WebGL2 in headless Chromium: the built kernel is refused at init as a stale build until Task 13', async ({ skip }) => {
     if (!BUILT) skip(NOT_BUILT);
-    const r = await runDirect('chromium-swiftshader', 'webgl2');
-    expectExact(r);
-    expect(r.afterLoss).toEqual({ captureError: expect.stringMatching(/lost/), resources: 'failed', drawn: false, isLost: true });
+    expect(await runDirect('chromium-swiftshader', 'webgl2')).toEqual({ init: { ok: false, detail: `init-failed: ${STALE}` } });
   }, 120_000);
 
-  it('on WebGPU in installed Chrome: the same', async ({ skip }) => {
+  // R9: as above. Task 13 restores expectExact(await runDirect('chrome-gpu', 'webgpu')) and the canvas format check
+  // (every `configure` of the executor's canvas in the browser's preferred format, bgra8unorm or rgba8unorm).
+  it('on WebGPU in installed Chrome: the same refusal until Task 13', async ({ skip }) => {
     if (!BUILT) skip(NOT_BUILT);
     if (!ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
-    const r = await runDirect('chrome-gpu', 'webgpu');
-    expectExact(r);
-    // The surface is configured in the browser's preferred canvas format, as Poof and PlayCanvas configure theirs.
-    expect(['bgra8unorm', 'rgba8unorm']).toContain(r.preferredFormat);
-    expect(r.canvasFormats!.length).toBeGreaterThan(0);
-    expect(new Set(r.canvasFormats)).toEqual(new Set([r.preferredFormat]));
+    expect(await runDirect('chrome-gpu', 'webgpu')).toEqual({ init: { ok: false, detail: `init-failed: ${STALE}` } });
   }, 180_000);
 });
 
@@ -266,6 +282,7 @@ const LIMIT_IN_PAGE = `async ({ api, base, kernel }) => {
   world.create = {
     handles: Uint32Array.of(1), entityIds: Uint32Array.of(7), meshes: Uint32Array.of(1), materials: Uint32Array.of(1), parts: Uint32Array.of(0),
     boundsRadii: Float32Array.of(1), transforms: Float32Array.of(2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, 0, 0, -5, 1),
+    tints: r3.defaultTints(1), lights: r3.defaultLights(1),
   };
   exec.applyWorld(world);
   const frame = (n, number) => ({
@@ -314,15 +331,17 @@ function expectLimit(r: Record<string, unknown>): void {
 }
 
 describe('engine-exec-wgpu refuses a frame over the instance buffer limit and draws the next one', () => {
-  it('on WebGL2 in headless Chromium', async ({ skip }) => {
+  // R9: until Task 13 the built kernel is refused at init, so the limit cannot be reached. Task 13 restores
+  // expectLimit(await runLimit(...)) in both cases.
+  it('on WebGL2 in headless Chromium: the built kernel is refused at init as a stale build until Task 13', async ({ skip }) => {
     if (!BUILT) skip(NOT_BUILT);
-    expectLimit(await runLimit('chromium-swiftshader', 'webgl2'));
+    expect(await runLimit('chromium-swiftshader', 'webgl2')).toEqual({ init: `init-failed: ${STALE}` });
   }, 120_000);
 
-  it('on WebGPU in installed Chrome', async ({ skip }) => {
+  it('on WebGPU in installed Chrome: the same refusal until Task 13', async ({ skip }) => {
     if (!BUILT) skip(NOT_BUILT);
     if (!ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
-    expectLimit(await runLimit('chrome-gpu', 'webgpu'));
+    expect(await runLimit('chrome-gpu', 'webgpu')).toEqual({ init: `init-failed: ${STALE}` });
   }, 180_000);
 });
 
@@ -374,7 +393,9 @@ const WEBGL2_IN_PAGE = `async ({ base, kernel }) => {
 }`;
 
 describe('engine-exec-wgpu on WebGL2: batches without a frame, and init on a lost canvas', () => {
-  it('forty 1 MiB batches without a frame do not hold forty staging copies; init on a lost canvas answers init-failed and the instance lives', async ({ skip }) => {
+  // R9: until Task 13 the built kernel is refused at init, so neither behaviour can be observed. Task 13 restores this
+  // test's assertions: `expectBatchesWithoutAFrame(r)` below.
+  it('the built kernel is refused at init as a stale build until Task 13 (then: forty 1 MiB batches without a frame, and init on a lost canvas)', async ({ skip }) => {
     if (!BUILT) skip(NOT_BUILT);
     const packages = fileURLToPath(new URL('../../', import.meta.url)).replace(/\\/g, '/');
     const server = await startTrialServer();
@@ -389,6 +410,12 @@ describe('engine-exec-wgpu on WebGL2: batches without a frame, and init on a los
       await server.close();
     }
     process.stdout.write(`wgpu webgl2 batches without a frame: ${JSON.stringify(r)}\n`);
+    expect(r).toEqual({ init: `init-failed: ${STALE}` });
+  }, 180_000);
+});
+
+/** What that page must answer once the kernel is rebuilt at boundary version 3 (Task 13 calls this again). */
+function expectBatchesWithoutAFrame(r: Record<string, unknown>): void {
     const MIB = 1024 * 1024;
     expect(r).toMatchObject({ init: 'ok', staged: MIB, textureGpu: MIB, seq: 40 });
     // Forty batches staged 40 MiB in all. Held at once, they grow the memory by about 39 MiB after the first batch; freed
@@ -396,5 +423,7 @@ describe('engine-exec-wgpu on WebGL2: batches without a frame, and init on a los
     expect(r.growth as number).toBeLessThan(24 * MIB);
     expect(r.again).toBe('init-failed: the canvas\'s WebGL2 context is lost (an executor destroyed on it released it): give a new canvas');
     expect(r.third).toBe('ok');
-  }, 180_000);
-});
+}
+
+/** The assertions Task 13 restores; named here so they stay compiled and are not forgotten. */
+export const RESTORED_BY_TASK_13 = { expectProbePass, expectExact, expectLimit, expectBatchesWithoutAFrame };

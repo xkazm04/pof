@@ -101,6 +101,8 @@ describe('engine-exec-playcanvas init without a GPU', () => {
 
   it('reports boundary-2 drawing, never boundary-v1-drawing, and release-sources only in that configuration', async () => {
     expect(featuresOf()).not.toContain('boundary-v1-drawing');
+    // Version 3's lit drawing is Task 13's: until then it says so.
+    expect(featuresOf()).toContain('boundary-v2-drawing');
     expect(featuresOf()).toEqual(expect.arrayContaining(['unlit-textured', 'back-face-cull', 'playcanvas@2.25.0']));
     expect(featuresOf()).not.toContain(RELEASE_SOURCES_FEATURE);
     expect(featuresOf({ releaseSources: false })).not.toContain(RELEASE_SOURCES_FEATURE);

@@ -18,7 +18,7 @@ describe('engine-trial probe harness (headless Chromium, SwiftShader)', () => {
     expect(r.cells[0].info).toMatchObject({ executor: 'cpu', api: 'cpu' });
     // Stats are read after the destroy step and the render step: 104 instances drawn first (checked in the frame), 103 after.
     expect(r.cells[0].stats).toMatchObject({ instances: 103, triangles: 206, drawCalls: 3, appliedRevision: 2, appliedResourceSeq: 1 });
-    expect(r.cells[0].stats!.resourceBytes).toEqual({ meshCpu: 108, textureCpu: 0, worldCpu: 16384 * 88 });
+    expect(r.cells[0].stats!.resourceBytes).toEqual({ meshCpu: 108, textureCpu: 0, worldCpu: 16384 * 94 });
     expectAllChecks(r.cells[0]);
     expect(r.cells[0].browserVersion).not.toBe('unmeasured');
     expect(r.cells[0].ms).toBeGreaterThan(0);

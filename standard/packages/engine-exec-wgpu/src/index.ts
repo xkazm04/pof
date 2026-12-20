@@ -1,9 +1,12 @@
 /**
- * The Rust/wgpu kernel (`standard/kernels/poof-kernel`) behind the render boundary, at boundary version 2. This file is
+ * The Rust/wgpu kernel (`standard/kernels/poof-kernel`) behind the render boundary. Until the kernel is rebuilt for
+ * boundary version 3 (the phase 3 plan's Task 13) every built kernel answers `boundary()` with version 2, and `init`
+ * refuses it as a stale build (`kernel was built for boundary version 2; rebuild with npm run trial:kernel`): nothing
+ * below this line runs against a real kernel in that window. This file is
  * the loader and the adapter: `init` imports the wasm-bindgen glue, instantiates the `.wasm`, checks that the kernel was
  * built for this boundary (`BOUNDARY_VERSION` and the three magics) and creates the kernel for `api`; every other call
- * encodes its argument with the render boundary's binary encodings (`encodeResources` PRS2, `encodeBatch` PWC2,
- * `encodeFrame` PFR2) and hands the bytes to the kernel, so the trial measures the real boundary cost. The world, the
+ * encodes its argument with the render boundary's binary encodings (`encodeResources` PRS3, `encodeBatch` PWC3,
+ * `encodeFrame` PFR3) and hands the bytes to the kernel, so the trial measures the real boundary cost. The world, the
  * draw plan and every GPU object live in the kernel.
  *
  * Which rules are enforced where.
@@ -11,8 +14,8 @@
  *   shared `createResourceLedger().check` with the kernel's `{ maxTextureSize, textureTargets }`, against the ids of each
  *   kind this adapter has seen accepted. So `seq-gap`, `unknown-id` and `failed` and their order are identical to every
  *   other executor by construction, and a batch refused here never reaches the kernel. A world batch whose arrays
- *   disagree with their counts (which PWC2 cannot carry) is `malformed` here, as the world would say. A viewport side
- *   that PFR2 cannot carry (not an integer in 0..4294967295: a fraction would arrive truncated) is refused here by the
+ *   disagree with their counts (which PWC3 cannot carry) is `malformed` here, as the world would say. A viewport side
+ *   that PFR3 cannot carry (not an integer in 0..4294967295: a fraction would arrive truncated) is refused here by the
  *   contract's viewport rule: `render` answers `drawn: false` with `viewport` in `lastRenderError`, `capture` rejects.
  *   A side of 0 or above `maxTextureSize` is carried, and the kernel's own viewport rule refuses it.
  * - In the kernel, in Rust: every refusal of the three decoders, and every rule of `commandViolation` and the ledger again
@@ -136,7 +139,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
   /** The frame of the render that met the abort (or the first render after it). */
   let abortedFrame: number | undefined;
   /**
-   * A viewport the last `render` was refused for here, before encoding: PFR2 carries a u32, so a fractional side would
+   * A viewport the last `render` was refused for here, before encoding: PFR3 carries a u32, so a fractional side would
    * reach the kernel truncated and its own viewport rule would never see it. Cleared by the next `render`.
    */
   let viewportRefused: { frame: number; message: string } | undefined;
@@ -397,7 +400,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       // The kernel cannot be asked any more: the last stats it gave (zeros when it gave none), with the abort as the reason
       // the last render did not draw.
       const base: ExecutorStats = lastStats ?? {
-        drawCalls: 0, triangles: 0, instances: 0, skippedInstances: 0, ignoredHandles: 0, resourceBytes: {}, appliedRevision: 0, appliedResourceSeq: ledger.seq(),
+        drawCalls: 0, triangles: 0, instances: 0, skippedInstances: 0, ignoredHandles: 0, passes: {}, resourceBytes: {}, appliedRevision: 0, appliedResourceSeq: ledger.seq(),
       };
       return { ...base, resourceBytes: { ...base.resourceBytes }, lastRenderError: { frame: abortedFrame ?? 0, message: aborted()! } };
     },

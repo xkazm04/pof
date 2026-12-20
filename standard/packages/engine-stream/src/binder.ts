@@ -14,7 +14,7 @@
 import type {
   Catalog, CatalogShard, HeightfieldResource, LayerEntry, MaterialEntry, MaterialFamily, MaterialKind, MeshResource, Placement, ResourceDescriptor, World,
 } from '@pof-std/contracts';
-import { createHandlePool, emptyBatch, type MaterialCommand, type WorldChangeBatch } from '@pof-std/engine-render3d';
+import { createHandlePool, defaultLights, defaultTints, emptyBatch, type MaterialCommand, type WorldChangeBatch } from '@pof-std/engine-render3d';
 import {
   layerFrame, materialAlphaCutoff, materialFamily, materialKind, placementLight, placementTint, shardCounts, type LevelPolicy, type Levels,
 } from '@pof-std/engine-world';
@@ -39,7 +39,8 @@ export interface MaterialSpec {
   normalSpace: MaterialCommand['normalSpace'];
   /**
    * Catalog revision 2, read through the `engine-world` readers (a revision 1 material reads as `standard`, no family).
-   * Boundary version 2 has no place for them, so they are not part of `key` and reach no executor yet.
+   * Boundary version 3 carries them, and the runtime passes them from the phase 3 plan's Task 9 on: until then they are
+   * not part of `key` and reach no executor (every material goes out as `standard` and `opaque`).
    */
   kind: MaterialKind;
   family: MaterialFamily | undefined;
@@ -489,6 +490,9 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
           handles: Uint32Array.from(created, (x) => x.handle), entityIds: Uint32Array.from(created, (x) => x.record.entity),
           meshes: Uint32Array.from(created, (x) => x.record.mesh), materials: Uint32Array.from(created, (x) => x.record.material),
           parts: Uint32Array.from(created, (x) => x.record.part), boundsRadii: Float32Array.from(created, (x) => x.radius), transforms: new Float32Array(c * 16),
+          // Boundary version 3 carries a tint and a light sample a row. The placement's own are read into the bound specs
+          // and passed from the phase 3 plan's Task 9 on; until then every row is white and in the open.
+          tints: defaultTints(c), lights: defaultLights(c),
         };
         created.forEach((x, i) => b.create.transforms.set(x.transform, i * 16));
         b.destroy = { handles: Uint32Array.from(destroyed, (x) => x.handle) };

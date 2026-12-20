@@ -1,9 +1,9 @@
 /** Poof's per-instance packing of a draw plan, its draw ranges by LOD and part, and its material flags. */
 import { describe, expect, it, vi } from 'vitest';
-import { buildProbeScene, createRenderWorld, emptyBatch, flatMaterial, identity, ortho, planDraw, translateScale } from '@pof-std/engine-render3d';
+import { defaultLights, defaultTints, buildProbeScene, createRenderWorld, emptyBatch, flatMaterial, identity, ortho, planDraw, translateScale } from '@pof-std/engine-render3d';
 import type { FrameRequest, MaterialCommand } from '@pof-std/engine-render3d';
 import {
-  FLAG, INSTANCE_BYTES, drawRange, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, viewportError, type PoofMaterial,
+  FLAG, INSTANCE_BYTES, drawRange, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, type PoofMaterial,
 } from '../src/drawGroups.ts';
 
 const COLORS = new Map<number, PoofMaterial>([1, 2, 3, 4].map((id) => {
@@ -76,7 +76,7 @@ describe('drawGroups', () => {
       meshes: Uint32Array.from(rows, () => 1),
       materials: Uint32Array.from(rows, (r) => r.material),
       parts: Uint32Array.from(rows, (r) => r.part),
-      boundsRadii: Float32Array.from(rows, () => 1),
+      boundsRadii: Float32Array.from(rows, () => 1), tints: defaultTints(rows.length), lights: defaultLights(rows.length),
       transforms: Float32Array.from(rows.flatMap(() => [...identity()])),
     };
     expect(world.apply(b).ok).toBe(true);
@@ -106,7 +106,7 @@ describe('drawGroups', () => {
 
   it('keeps the material\'s colour, textures, uv transform, wrap and tint, and flags tint, the roles it fills and which are sRGB', () => {
     const c: MaterialCommand = {
-      op: 'createMaterial', id: 3, baseColor: [10, 20, 30, 255], textures: [4, 0, 6, 7, 0], uv: [2, 3, 0.5, 0.25], wrap: 'clamp', vertexColor: 'tint', normalSpace: 'none',
+      op: 'createMaterial', id: 3, baseColor: [10, 20, 30, 255], textures: [4, 0, 6, 7, 0], uv: [2, 3, 0.5, 0.25], wrap: 'clamp', vertexColor: 'tint', normalSpace: 'none', kind: 'standard', coverage: 'opaque',
     };
     const m = poofMaterial(c);
     expect(m).toEqual({ color: [10, 20, 30, 255], textures: [4, 0, 6, 7, 0], uv: [2, 3, 0.5, 0.25], wrap: 'clamp', tint: true });
@@ -116,11 +116,4 @@ describe('drawGroups', () => {
     expect([FLAG.tint, FLAG.present(0), FLAG.present(4), FLAG.srgb(0), FLAG.srgb(4)]).toEqual([1, 2, 32, 64, 1024]);
   });
 
-  it('refuses a viewport side of 0 or above the device limit, naming the viewport', () => {
-    const at = (width: number, height: number) => viewportError({ width, height }, 4096);
-    expect(at(1, 1)).toBeUndefined();
-    expect(at(4096, 4096)).toBeUndefined();
-    expect(at(0, 64)).toMatch(/viewport 0x64 is outside 1\.\.4096/);
-    expect(at(64, 4097)).toMatch(/viewport/);
-  });
 });

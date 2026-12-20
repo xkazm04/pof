@@ -1,7 +1,12 @@
 /**
- * The kernel's committed decoder fixtures (`standard/kernels/poof-kernel/tests/fixtures/`) are what the TypeScript
- * encoders write today. `cargo test` is not in the gate, so without this test a change to PRS2, PWC2 or PFR2 would leave
- * the Rust decoders tested against stale bytes. It rebuilds every fixture with `fixturesBuild.mjs` and compares.
+ * The kernel's committed decoder fixtures for boundary version 3 (`standard/kernels/poof-kernel/tests/fixtures-v3/`) are
+ * what the TypeScript encoders write today. `cargo test` is not in the gate, so without this test a change to PRS3, PWC3
+ * or PFR3 would leave the Rust decoders tested against stale bytes. It rebuilds every fixture with `fixturesBuild.mjs`
+ * and compares.
+ *
+ * Ruling R9 of the phase 3 plan: the kernel's Rust decoders are ported to version 3 in Task 13. Until then its Rust
+ * tests read `tests/fixtures/`, the version 2 fixtures as phase 2 left them, which this test no longer guards (no
+ * encoder writes version 2 any more); Task 13 points the Rust tests at `fixtures-v3/` and removes the old folder.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -9,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const TESTS = new URL('../../../kernels/poof-kernel/tests/', import.meta.url);
-const DIR = fileURLToPath(new URL('fixtures/', TESTS));
+const DIR = fileURLToPath(new URL('fixtures-v3/', TESTS));
 const REGENERATE = 'node standard/kernels/poof-kernel/tests/fixtures.mjs';
 
 /** Every committed file under `dir`, by its path relative to it with forward slashes. */

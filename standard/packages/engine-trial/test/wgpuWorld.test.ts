@@ -1,5 +1,5 @@
 /**
- * The Rust/wgpu kernel (executor 3) at boundary version 2 on WebGPU and WebGL2, in installed Chrome on the machine's GPU
+ * The Rust/wgpu kernel (executor 3) on WebGPU and WebGL2 (as built at boundary version 2: see `STALE_UNTIL_TASK_13`), in installed Chrome on the machine's GPU
  * (a visible window), through the world harness. It needs a real GPU and a built kernel (`npm run trial:kernel`), so it
  * runs only with `POF_TRIAL_GPU=1` and `pkg/` present; the trial-world case also needs the cooked 1 km world and runs only
  * with `POF_TRIAL_WORLD=1` as well. Otherwise each case is skipped with its reason.
@@ -56,6 +56,13 @@ const BUILT = existsSync(`${PKG}poof_kernel.js`) && existsSync(`${PKG}poof_kerne
 const NOT_BUILT = 'the kernel is not built (standard/kernels/poof-kernel/pkg/ is missing): run npm run trial:kernel';
 const NEEDS_GPU = 'needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it';
 const NEEDS_WORLD = 'needs the cooked 1 km world as well: set POF_TRIAL_WORLD=1 (and POF_TRIAL_GPU=1) to run it';
+/**
+ * Ruling R9 of the phase 3 plan: from Task 8 the adapter speaks boundary version 3 and the built kernel, still at
+ * boundary 2, is refused at init as a stale build until Task 13 rebuilds it. Every case of this file needs the kernel
+ * drawing, so each is skipped with this reason in that window (`wgpu.test.ts` asserts the refusal itself, on both APIs).
+ * Task 13 removes the skip in `needs` below and restores the cases: step a then expects the forty-two steps.
+ */
+const STALE_UNTIL_TASK_13: string = 'the built kernel is at boundary 2 and is refused at init as a stale build until the phase 3 plan\'s Task 13 rebuilds it for boundary version 3 (ruling R9)';
 const MINI = fileURLToPath(new URL('../../engine-world/test/fixtures/mini-world/', import.meta.url));
 const PHASE2 = fileURLToPath(new URL('../../../trials/phase2/', import.meta.url));
 const THRESHOLDS = JSON.parse(readFileSync(join(PHASE2, 'thresholds.json'), 'utf8')) as Thresholds;
@@ -152,6 +159,8 @@ describe('engine-exec-wgpu: the kernel at boundary version 2 (installed Chrome, 
   let trial: TrialServer | undefined;
 
   beforeAll(async () => {
+    // R9: nothing is launched while every case is skipped until Task 13.
+    if (STALE_UNTIL_TASK_13 !== '') return;
     if (!GPU || !BUILT) return;
     mini = await startTrialServer({ worldDir: MINI });
     if (WORLD) trial = await startTrialServer({ worldDir: worldDirFromEnv() });
@@ -168,6 +177,7 @@ describe('engine-exec-wgpu: the kernel at boundary version 2 (installed Chrome, 
     if (!GPU) skip(NEEDS_GPU);
     if (!BUILT) skip(NOT_BUILT);
     if (world && !WORLD) skip(NEEDS_WORLD);
+    skip(STALE_UNTIL_TASK_13);
   };
 
   /**

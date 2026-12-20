@@ -131,6 +131,7 @@ describe('toMarkdown', () => {
   it('prints the kernel, the renderers, the presentation and conformance results and the memory table', () => {
     const stats = {
       drawCalls: 3, triangles: 206, instances: 103, skippedInstances: 0, ignoredHandles: 0, appliedRevision: 2, appliedResourceSeq: 1,
+      passes: { colour: { drawCalls: 3, triangles: 206, instances: 103 } },
       resourceBytes: { meshGpu: 60, libraryGpu: 2000000, wasmMemory: 65536 },
     };
     const r: ProbeReport = {

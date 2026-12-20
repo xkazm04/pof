@@ -105,11 +105,5 @@ export function materialFlags(m: PoofMaterial, srgbOf: (id: number) => boolean |
   return f;
 }
 
-/** The contract's viewport rule: a side of 0 or above the device's largest texture side is refused, never clamped. */
-export function viewportError(v: { width: number; height: number }, maxTextureSize: number): string | undefined {
-  const ok = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= maxTextureSize;
-  return ok(v.width) && ok(v.height) ? undefined : `viewport ${v.width}x${v.height} is outside 1..${maxTextureSize}`;
-}
-
 /** Instances a growing instance buffer holds for `n`: at least 64, a power of two. */
 export const instanceCapacityFor = (n: number): number => Math.max(64, 1 << Math.ceil(Math.log2(Math.max(n, 1))));

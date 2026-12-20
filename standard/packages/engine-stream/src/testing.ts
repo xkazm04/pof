@@ -166,6 +166,7 @@ export function recordingExecutor(o: { onApply?: (b: ResourceBatch) => void } = 
       for (const t of st.textures.values()) textureCpu += t.levels.reduce((n, l) => n + l.byteLength, 0);
       return {
         drawCalls: st.last.drawCalls, triangles: st.last.triangles, instances: st.last.instances, skippedInstances: st.last.skipped, ignoredHandles: st.last.ignored,
+        passes: { colour: { drawCalls: st.last.drawCalls, triangles: st.last.triangles, instances: st.last.instances } },
         resourceBytes: { meshCpu, textureCpu, worldCpu: st.world.byteLength() }, appliedRevision: st.world.revision(), appliedResourceSeq: st.ledger.seq(),
       };
     },

@@ -4,7 +4,9 @@
  * also needs the cooked 1 km world and runs only with `POF_TRIAL_WORLD=1` as well. Otherwise each case is skipped with
  * its reason. For each API:
  *
- *  a. `mode=conformance`: all twenty-three steps pass, none is not run, and the texture steps compared real texels.
+ *  a. `mode=conformance`: the twenty-three steps of boundary versions 1 and 2 pass, none of them not run, and the texture
+ *     steps compared real texels; of the nineteen version 3 steps the two look refusals pass and the other seventeen are
+ *     not run (`boundary-v2-drawing`) until the lit drawing lands.
  *  b. The phase 1a probe still passes (`runMatrix`).
  *  c. `mode=views` on the mini world at the spawn and at a look down from 60 m above its centre: the ids and depth pass
  *     `compareCapture` with the starting thresholds against the CPU reference run in Node at the same pose (the pose the
@@ -34,7 +36,7 @@ import {
   encodeReference, openReferenceWorld, readReference, referenceRig, terrainEntitiesOf, withGround, worldDirFromEnv, type ReferenceIndex,
 } from '../src/references.ts';
 import { startTrialServer, type TrialServer } from '../src/server.ts';
-import { expectAllChecks } from './checks.ts';
+import { expectAllChecks, expectedNotRun } from './checks.ts';
 
 const GPU = process.env.POF_TRIAL_GPU === '1';
 const WORLD = process.env.POF_TRIAL_WORLD === '1';
@@ -104,7 +106,7 @@ describe('engine-exec-poof at boundary version 2 (installed Chrome, real GPU)', 
 
   for (const api of APIS) {
     describe(api, () => {
-      it(`a. ${api}: mode=conformance passes all twenty-three steps with real texels, in the first target and in rgba8`, async ({ skip }) => {
+      it(`a. ${api}: mode=conformance passes the twenty-three steps of versions 1 and 2 with real texels and the two look refusals, in the first target and in rgba8; the other version 3 steps are not run`, async ({ skip }) => {
         if (!GPU) skip(NEEDS_GPU);
         for (const target of ['auto', 'rgba8']) {
           const { state } = await open(mini!, `mode=conformance&world=mini&executor=poof&api=${api}&target=${target}`);
@@ -116,7 +118,15 @@ describe('engine-exec-poof at boundary version 2 (installed Chrome, real GPU)', 
           if (target === 'rgba8') expect(r.target).toBe('rgba8');
           expect(r.info!.features).not.toContain('boundary-v1-drawing');
           expect(r.conformance!.map((s) => s.name)).toEqual([...CONFORMANCE_STEPS]);
-          expect(r.conformance!.filter((s) => !s.ok || s.notRun)).toEqual([]);
+          expect(r.conformance!.filter((s) => !s.ok)).toEqual([]);
+          // The twenty-three steps of boundary versions 1 and 2 all ran.
+          expect(r.conformance!.slice(0, 23).filter((s) => s.notRun)).toEqual([]);
+          // Boundary version 3: this executor still draws as version 2 until its lit drawing lands (the phase 3 plan's Task 10), so it runs the two
+          // look refusals and records the other seventeen steps as not run, each with that reason.
+          expect(r.info!.features).toContain('boundary-v2-drawing');
+          expect(r.conformance!.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(expectedNotRun(r.info!.features));
+          expect(r.conformance!.filter((s) => s.notRun)).toHaveLength(17);
+          process.stdout.write(`poof ${api} conformance (${target}): ${r.conformance!.filter((s) => s.ok && !s.notRun).length} passed, ${r.conformance!.filter((s) => s.notRun).length} not run (${[...new Set(r.conformance!.filter((s) => s.notRun).map((s) => s.detail))].join('; ')}), ${r.conformance!.filter((s) => !s.ok).length} failed\n`);
           // Real texels: no texture step says its colours were not checked.
           for (const name of TEXTURE_STEPS) expect([name, r.conformance!.find((s) => s.name === name)!.detail]).toEqual([name, '']);
         }
