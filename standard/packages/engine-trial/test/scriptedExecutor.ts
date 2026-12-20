@@ -4,10 +4,12 @@
  * and at each sample pixel of the frame's number the colour and entity id a table says. That lets the harness's
  * boundary-2 steps be run end to end in Node before any executor draws at boundary 2 (Task 5 onwards): drawing
  * LODs, culling, textures and debug roles for real would mean a texture sampler, far more than a test fake should
- * hold. Knobs break one rule each, so a test can show that the step checking it fails and no other.
+ * hold. Knobs break one rule each, so a test can show that the step checking it fails and no other. The boundary-3
+ * steps run on it the same way: it applies `frameViolation`, reports a shadow pass for a frame with a shadow block, and
+ * its captures of the lit views are the scene's own expected samples.
  */
 import {
-  BUSY_DETAIL, createRenderWorld, createResourceLedger, materialReady, notInitialised, planDraw,
+  BUSY_DETAIL, createRenderWorld, createResourceLedger, frameViolation, materialReady, notInitialised, planDraw,
 } from '@pof-std/engine-render3d';
 import type {
   Capture, ConformanceSample, ConformanceScene, Executor, ExecutorInit, ExecutorStats, FrameRequest, RenderWorld, ResourceBatch, ResourceLedger,
@@ -32,9 +34,13 @@ export interface ScriptKnobs {
   applyAfterLoss?: boolean;
   /** Leave the canvas backing store as it is in render (breaks `viewport-differs` on an executor with a canvas). */
   keepCanvasSize?: boolean;
+  /** Draw a frame whatever look it names (breaks `unknown-look` and `wrong-look-hash`). */
+  drawsAnyLook?: boolean;
+  /** Report no shadow pass (breaks `shadow` and `shadow-part`). */
+  noShadowPass?: boolean;
 }
 
-/** Every sample pixel by frame number: the eleven steps' mid-tone and wide-id pixels and every boundary-2 view. */
+/** Every sample pixel by frame number: the eleven steps' mid-tone and wide-id pixels, every boundary-2 view and every boundary-3 view. */
 export function samplesByFrame(s: ConformanceScene): Map<number, ConformanceSample[]> {
   const m = new Map<number, ConformanceSample[]>();
   m.set(s.frame.frame, [
@@ -45,6 +51,12 @@ export function samplesByFrame(s: ConformanceScene): Map<number, ConformanceSamp
     s.lodsAndParts.view, s.cull.view, s.textured.view, ...s.roles.views, s.replaceTexture.before, s.replaceTexture.after, s.sharedTextureWraps.view, s.failedReplace.before,
     s.failedReplace.after, s.viewportDiffers.view, s.viewportLimit.view, s.forcedLoss.view,
   ];
+  const b = s.boundary3;
+  for (const lit of [
+    b.diffuse, b.specular, b.environment, b.ambient, b.emissive, b.fog, b.displayCurve, b.stylisedBands, b.stylisedShade, b.stylisedSuppression, b.sunVisibility,
+    b.rowTint, b.debugOutputs, b.shadow, b.shadowPart, b.maskedCoverage,
+  ]) views.push(...lit.views);
+  views.push(b.setAttributes.before, b.setAttributes.after, b.unknownLook.valid, b.wrongLookHash.valid);
   for (const v of views) m.set(v.frame.frame, v.samples.map((p) => ({ ...p })));
   return m;
 }
@@ -59,6 +71,8 @@ interface State {
   applying: boolean;
   lost: boolean;
   last: Pick<ExecutorStats, 'drawCalls' | 'instances' | 'skippedInstances' | 'ignoredHandles'>;
+  /** Casters of the last frame's shadow plan; undefined when the frame had no shadow block. */
+  casters?: number;
   lastRenderError?: { frame: number; message: string };
 }
 
@@ -71,10 +85,13 @@ export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, 
     if (!s) throw notInitialised();
     return s;
   };
-  const badViewport = (f: FrameRequest): string | undefined => {
-    const { width, height } = f.viewport;
-    if (k.clampViewport) return undefined;
-    return width < 1 || height < 1 || width > MAX || height > MAX ? `viewport ${width}x${height} is outside 1..${MAX}` : undefined;
+  /** The shared frame rules, less what a knob switches off. */
+  const badFrame = (f: FrameRequest): string | undefined => {
+    const why = frameViolation(f, { maxTextureSize: MAX });
+    if (why === undefined) return undefined;
+    if (k.clampViewport && why.startsWith('viewport')) return undefined;
+    if (k.drawsAnyLook && why.startsWith('look ')) return undefined;
+    return why;
   };
   const plan = (st: State, f: FrameRequest): void => {
     const p = planDraw(st.world.view(), f, (id) => {
@@ -85,6 +102,8 @@ export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, 
       return t && { material: id, ready: materialReady(t, st.textures) };
     });
     st.last = { drawCalls: p.groups.length, instances: p.instances, skippedInstances: p.skipped, ignoredHandles: p.ignored };
+    if (p.shadow && !k.noShadowPass) st.casters = p.shadow.instances;
+    else delete st.casters;
   };
 
   return {
@@ -132,7 +151,7 @@ export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, 
 
     render(f) {
       const st = live();
-      const why = st.lost ? 'the scripted executor is lost' : badViewport(f);
+      const why = st.lost ? 'the scripted executor is lost' : badFrame(f);
       if (why !== undefined) {
         st.lastRenderError = { frame: f.frame, message: why };
         return { drawn: false };
@@ -150,7 +169,7 @@ export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, 
     async capture(f): Promise<Capture> {
       const st = live();
       if (st.lost) throw new Error('capture failed: the scripted executor is lost');
-      const why = badViewport(f);
+      const why = badFrame(f);
       if (why !== undefined) throw new Error(`capture failed: ${why}`);
       plan(st, f);
       const width = f.viewport.width > 0 && f.viewport.width <= MAX ? f.viewport.width : CANVAS;
@@ -163,7 +182,7 @@ export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, 
         const i = p.y * width + p.x;
         color.set(p.color, i * 4);
         entityIds[i] = p.entityId;
-        depth[i] = 0.4;
+        depth[i] = p.depth ?? 0.4;
       }
       return { width, height, color, entityIds, depth };
     },
@@ -171,7 +190,9 @@ export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, 
     stats(): ExecutorStats {
       const st = live();
       return {
-        ...st.last, triangles: 0, resourceBytes: {}, appliedRevision: st.world.revision(), appliedResourceSeq: st.ledger.seq(),
+        ...st.last, triangles: 0,
+        passes: { colour: { drawCalls: st.last.drawCalls, triangles: 0, instances: st.last.instances }, ...(st.casters === undefined ? {} : { shadow: { drawCalls: 1, triangles: 0, instances: st.casters } }) },
+        resourceBytes: {}, appliedRevision: st.world.revision(), appliedResourceSeq: st.ledger.seq(),
         ...(st.lastRenderError === undefined ? {} : { lastRenderError: { ...st.lastRenderError } }),
       };
     },

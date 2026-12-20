@@ -10,8 +10,11 @@ import { createCpuExecutor } from '@pof-std/engine-exec-cpu';
 import {
   FIXTURE_TEXELS, FIXTURE_TEXTURES, QUAD16_TEXELS, buildConformanceScene, levelBytes, zeroTextures,
 } from '@pof-std/engine-render3d';
-import type { ConformanceTextures, Executor, FixtureTexture } from '@pof-std/engine-render3d';
-import { BOUNDARY_2_STEPS, CONFORMANCE_STEPS, NOT_RUN_BOUNDARY_1, UNSUPPORTED_NOT_APPLICABLE, runConformance } from '../harness/conformance.ts';
+import type { ConformanceSample, ConformanceTextures, Executor, FixtureTexture } from '@pof-std/engine-render3d';
+import {
+  BOUNDARY_2_STEPS, BOUNDARY_3_STEPS, CONFORMANCE_STEPS, NOT_RUN_BOUNDARY_1, NOT_RUN_BOUNDARY_2, PHASE_1A_STEPS, UNSUPPORTED_NOT_APPLICABLE, notRunFor,
+  runConformance,
+} from '../harness/conformance.ts';
 import { createScriptedExecutor, samplesByFrame, type ScriptKnobs } from './scriptedExecutor.ts';
 
 const INIT = { api: 'cpu', width: 64, height: 64 } as const;
@@ -43,23 +46,39 @@ const TABLE = () => samplesByFrame(buildConformanceScene(zeroTextures('rgba8')))
 const scripted = (k: ScriptKnobs = {}, table = TABLE()) => createScriptedExecutor(table, k);
 const CANVAS_INIT = () => ({ ...INIT, canvas: { width: 64, height: 64 } as unknown as HTMLCanvasElement });
 const DRAWING = BOUNDARY_2_STEPS.filter((n) => n !== 'busy' && n !== 'forced-loss');
+/** The boundary-3 steps an executor that still draws as version 2 does not run: all but the two look refusals. */
+const LIT_DRAWING = BOUNDARY_3_STEPS.filter((n) => n !== 'unknown-look' && n !== 'wrong-look-hash');
+/** The boundary-3 steps the CPU reference cannot judge, with the feature that says so. */
+const CPU_NOT_RUN = [['stylised-suppression', 'no-texture-levels'], ['shadow', 'no-shadow-map'], ['shadow-part', 'no-shadow-map']];
 
 describe('the conformance sequence', () => {
-  it('names the eleven phase 1a steps, then the twelve boundary-2 steps', () => {
-    expect(CONFORMANCE_STEPS).toHaveLength(23);
-    expect(CONFORMANCE_STEPS.slice(11)).toEqual([
+  it('names the eleven phase 1a steps, then the twelve boundary-2 steps, then the nineteen boundary-3 steps', () => {
+    expect(CONFORMANCE_STEPS).toHaveLength(42);
+    expect(CONFORMANCE_STEPS.slice(0, 11)).toEqual([...PHASE_1A_STEPS]);
+    expect(CONFORMANCE_STEPS.slice(11, 23)).toEqual([
       'busy', 'refusal-order', 'lods-and-parts', 'cull', 'textured', 'roles', 'replace-texture', 'shared-texture-wraps', 'failed-replace',
       'viewport-differs', 'viewport-limit', 'forced-loss',
     ]);
-    expect(BOUNDARY_2_STEPS).toEqual(CONFORMANCE_STEPS.slice(11));
+    expect(BOUNDARY_2_STEPS).toEqual(CONFORMANCE_STEPS.slice(11, 23));
+    expect(CONFORMANCE_STEPS.slice(23)).toEqual([
+      'lit-diffuse', 'lit-specular', 'lit-environment', 'lit-ambient', 'lit-emissive', 'lit-fog', 'lit-display-curve', 'stylised-bands', 'stylised-shade',
+      'stylised-suppression', 'sun-visibility', 'row-tint', 'set-attributes', 'masked-coverage', 'debug-outputs', 'shadow', 'shadow-part', 'unknown-look',
+      'wrong-look-hash',
+    ]);
+    expect(BOUNDARY_3_STEPS).toEqual(CONFORMANCE_STEPS.slice(23));
   });
 
-  it('on the cpu reference with a canvas: all twenty-three steps run and pass, none marked not run, no step skipped but the texel colours', async () => {
+  it('on the cpu reference with a canvas: the twenty-three steps of versions 1 and 2 run and pass, and of the nineteen of version 3 every one but the three it cannot judge', async () => {
     const steps = await runConformance(async () => createCpuExecutor(), CANVAS_INIT);
     expect(steps.map((s) => s.name)).toEqual([...CONFORMANCE_STEPS]);
-    expect(steps).toHaveLength(23);
+    expect(steps).toHaveLength(42);
     expect(steps.filter((s) => !s.ok)).toEqual([]);
-    expect(steps.filter((s) => s.notRun)).toEqual([]);
+    expect(steps.slice(0, 23).filter((s) => s.notRun)).toEqual([]);
+    // It has no shadow map and samples no texture level: those three steps are not run, each with its reason, never passed.
+    expect(steps.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(CPU_NOT_RUN.map(([name, feature]) => [name, notRunFor(feature)]));
+    // The two refusals name the look and the hashes.
+    expect(steps.find((s) => s.name === 'unknown-look')?.detail).toMatch(/^look 'no-such-look' is not a look this executor was built with/);
+    expect(steps.find((s) => s.name === 'wrong-look-hash')?.detail).toMatch(/^look 'realistic-v1' is not the definition this executor was built with: the frame names hash 0x[0-9a-f]{8}, this executor has 0x[0-9a-f]{8}$/);
     expect(steps.find((s) => s.name === 'bad-resource')?.detail).toMatch(/baseColor.*; .*vertex count/);
     // The reference holds no texels, so the five texture steps skip only the colours that need them, and say so.
     for (const name of ['textured', 'roles', 'replace-texture', 'shared-texture-wraps', 'failed-replace']) expect(steps.find((s) => s.name === name)?.detail).toContain('colours not checked');
@@ -131,6 +150,68 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
     expect(steps.filter((s) => !s.ok)).toEqual([]);
     expect(steps.filter((s) => s.notRun)).toEqual([]);
     expect(steps.filter((s) => /not checked/.test(s.detail))).toEqual([]);
+  });
+
+  it('boundary-3: an executor that still draws as version 2 runs the two look refusals and records the other seventeen as not run, with the feature as the reason', async () => {
+    const steps = await runConformance(async () => scripted({ features: ['boundary-v2-drawing'] }), CANVAS_INIT, () => fixtureTextures());
+    expect(steps.filter((s) => !s.ok)).toEqual([]);
+    expect(steps.filter((s) => s.notRun).map((s) => s.name)).toEqual(LIT_DRAWING);
+    expect(steps.filter((s) => s.notRun).every((s) => s.detail === NOT_RUN_BOUNDARY_2)).toBe(true);
+    expect(NOT_RUN_BOUNDARY_2).toBe('not run: boundary-v2-drawing');
+    // The twenty-three steps before them all ran, and so did the refusals.
+    expect(steps.slice(0, 23).filter((s) => s.notRun)).toEqual([]);
+    expect(steps.filter((s) => s.name === 'unknown-look' || s.name === 'wrong-look-hash').map((s) => [s.ok, s.notRun])).toEqual([[true, undefined], [true, undefined]]);
+  });
+
+  it('boundary-3: a step that needs a shadow map or texture levels is not run for an executor that reports having none', async () => {
+    const none = await runConformance(async () => scripted({ features: ['no-shadow-map', 'no-texture-levels'] }), CANVAS_INIT, () => fixtureTextures());
+    expect(none.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(CPU_NOT_RUN.map(([name, feature]) => [name, notRunFor(feature)]));
+    const noMap = await runConformance(async () => scripted({ features: ['no-shadow-map'] }), CANVAS_INIT, () => fixtureTextures());
+    expect(noMap.filter((s) => s.notRun).map((s) => s.name)).toEqual(['shadow', 'shadow-part']);
+  });
+
+  it('boundary-3: an executor that draws a look it was not built with fails the two refusals and no other step', async () => {
+    const steps = await runConformance(async () => scripted({ drawsAnyLook: true }), CANVAS_INIT, () => fixtureTextures());
+    expect(steps.filter((s) => !s.ok).map((s) => s.name)).toEqual(['unknown-look', 'wrong-look-hash']);
+    expect(steps.find((s) => s.name === 'unknown-look')!.detail).toBe('render drew a frame whose look it was not built with');
+  });
+
+  it('boundary-3: an executor that reports no shadow pass for a frame with a shadow block fails the two shadow steps and no other', async () => {
+    const steps = await runConformance(async () => scripted({ noShadowPass: true }), CANVAS_INIT, () => fixtureTextures());
+    expect(steps.filter((s) => !s.ok).map((s) => s.name)).toEqual(['shadow', 'shadow-part']);
+    expect(steps.find((s) => s.name === 'shadow')!.detail).toMatch(/^passes\.shadow is undefined, not 1 casters$/);
+  });
+
+  it('boundary-3: a lit colour seven off, a wrong depth and a wrong id each fail their step, naming the sample', async () => {
+    const scene = buildConformanceScene(zeroTextures('rgba8'));
+    const broken = (frame: number, at: number, edit: (p: ConformanceSample) => ConformanceSample) => {
+      const table = samplesByFrame(scene);
+      table.set(frame, table.get(frame)!.map((p, i) => (i === at ? edit(p) : p)));
+      return runConformance(async () => scripted({}, table), CANVAS_INIT, () => fixtureTextures());
+    };
+    const failures = async (run: ReturnType<typeof broken>) => (await run).filter((s) => !s.ok).map((s) => [s.name, s.detail]);
+    const diffuse = scene.boundary3.diffuse.views[0];
+    const [r, g, b] = diffuse.samples[1].color;
+    expect(await failures(broken(diffuse.frame.frame, 1, (p) => ({ ...p, color: [r - 7, g, b] })))).toEqual([
+      ['lit-diffuse', `frame ${diffuse.frame.frame}: tilted up colour ${r - 7},${g},${b}, not ${r},${g},${b} within 6`],
+    ]);
+    // Six off is inside the tolerance.
+    expect(await failures(broken(diffuse.frame.frame, 1, (p) => ({ ...p, color: [r - 6, g, b] })))).toEqual([]);
+    const cut = scene.boundary3.maskedCoverage.views[0];
+    expect(await failures(broken(cut.frame.frame, 1, (p) => ({ ...p, depth: 0.4 })))).toEqual([
+      ['masked-coverage', expect.stringMatching(/^the cut: alpha 0: cut, the quad behind shows depth 0\.4\d*, not 0\.6 within 0\.001$/)],
+    ]);
+    expect(await failures(broken(cut.frame.frame, 1, (p) => ({ ...p, entityId: 841 })))).toEqual([
+      ['masked-coverage', 'the cut: alpha 0: cut, the quad behind shows entity 841, not 842'],
+    ]);
+    const after = scene.boundary3.setAttributes.after;
+    expect(await failures(broken(after.frame.frame, 0, (p) => ({ ...p, color: [200, 200, 200] })))).toEqual([
+      ['set-attributes', expect.stringMatching(/^after: left colour 200,200,200, not 200,/)],
+    ]);
+    const debug = scene.boundary3.debugOutputs.views[1];
+    expect(await failures(broken(debug.frame.frame, 1, (p) => ({ ...p, color: [255, 255, 255] })))).toEqual([
+      ['debug-outputs', `frame ${debug.frame.frame} (visibility): world-space normal, no ORM, row sun 128 colour 255,255,255, not 128,128,128 within 6`],
+    ]);
   });
 
   it('check every colour with real texels; with zero-filled texels skip the colours that need them and say so', async () => {
@@ -215,9 +296,10 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
     expect(wrong.find((x) => x.name === 'refusal-order')!.detail).toMatch(/a bc7 texture \(not listed\) before a release of an unknown id answered .*unknown-id.*, not failed naming bc7/);
   });
 
-  it('records the ten drawing steps as not run for boundary-v1-drawing, whatever they would answer', async () => {
+  it('records the ten drawing steps, and every boundary-3 step, as not run for boundary-v1-drawing, whatever they would answer', async () => {
     const steps = await runConformance(async () => scripted({ features: ['boundary-v1-drawing'], releasesFirst: true, clampViewport: true }), INIT);
     expect(steps.filter((s) => !s.ok)).toEqual([]);
-    expect(steps.filter((s) => s.notRun).map((s) => s.name)).toEqual(DRAWING);
+    expect(steps.filter((s) => s.notRun).map((s) => s.name)).toEqual([...DRAWING, ...BOUNDARY_3_STEPS]);
+    expect(steps.filter((s) => s.notRun).every((s) => s.detail === NOT_RUN_BOUNDARY_1)).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ import {
   requiredPhase2Cells, roleOf, type CellKey2, type CodeState,
   type CullCheck, type LateRecord, type ModeRecord, type Phase2Cell, type Phase2Report, type ProbeRecord, type RouteRecord, type TimedRecord, type ViewsRecord,
 } from '../src/phase2Report.ts';
-import { CONFORMANCE_STEPS } from '../harness/conformance.ts';
+import { BOUNDARY_2_STEPS, CONFORMANCE_STEPS, PHASE_1A_STEPS } from '../harness/conformance.ts';
 import { REFERENCE_SIZE, VIEW_IDS } from '../src/views.ts';
 
 const THRESHOLDS = { ...(JSON.parse(readFileSync(new URL('../../../trials/phase2/thresholds.json', import.meta.url), 'utf8')) as Thresholds), frozen: true };
@@ -161,7 +161,9 @@ describe('phase 2 phaseCheck', () => {
   });
 
   it('a probe that passed without running all 23 conformance steps blocks a required cell: a step not run is not a step passed', () => {
-    expect(PROBE_CONFORMANCE_STEPS).toBe(CONFORMANCE_STEPS.length);
+    // The steps of boundary versions 1 and 2: the first 23 of the sequence. The version 3 steps after them are phase 3's.
+    expect(PROBE_CONFORMANCE_STEPS).toBe(PHASE_1A_STEPS.length + BOUNDARY_2_STEPS.length);
+    expect(CONFORMANCE_STEPS.slice(0, PROBE_CONFORMANCE_STEPS)).toEqual([...PHASE_1A_STEPS, ...BOUNDARY_2_STEPS]);
     expect(probeProblem(PROBE)).toBeUndefined();
     const k = key('chrome-gpu', 'webgpu', 'playcanvas');
     // An executor still drawing at an older boundary skips the newer steps: each is `ok`, so its probe status is pass.

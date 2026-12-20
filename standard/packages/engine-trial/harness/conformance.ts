@@ -12,14 +12,25 @@
  * (`realTexels` false), or the executor reports `no-textures` (the CPU reference, which draws flat colours), the five
  * texture steps check everything but the colours that need texels, and say so. The harness passes the fixtures' real
  * texels, decoded by the decode worker for the executor's target (`worldClient.ts`).
+ *
+ * The nineteen boundary-3 steps after those (`conformanceBoundary3.ts`) are run the same way, each from a fresh init:
+ * the lit fixtures, masked coverage, `setAttributes`, the shadow steps and the two look refusals. For an executor that
+ * reports `boundary-v2-drawing` every one of them but the two refusals is recorded as not run with that reason, so the
+ * twenty-three steps before them keep passing on every executor and a lit step starts to fail only when an executor
+ * claims lit drawing. A step that needs a shadow map or texture levels is not run for an executor that reports having
+ * none (the CPU reference).
  */
 import {
-  CONFORMANCE_COLOR_TOLERANCE, NOT_INITIALISED, TEXTURE_TARGETS, buildConformanceScene, zeroTextures,
+  CONFORMANCE_COLOR_TOLERANCE, CONFORMANCE_DEPTH_TOLERANCE, NOT_INITIALISED, TEXTURE_TARGETS, buildConformanceScene, zeroTextures,
 } from '@pof-std/engine-render3d';
 import type {
   Capture, ConformanceScene, ConformanceTextures, ConformanceView, DrawnStep, Executor, ExecutorInfo, ExecutorInit, FrameRequest,
   ResourceBytes,
 } from '@pof-std/engine-render3d';
+import { BOUNDARY_3_STEPS, boundary3NotRun, boundary3Runs } from './conformanceBoundary3.ts';
+import type { Boundary3StepName } from './conformanceBoundary3.ts';
+
+export { BOUNDARY_3_STEPS, NOT_RUN_BOUNDARY_2, notRunFor } from './conformanceBoundary3.ts';
 
 export interface ConformanceStep {
   name: string;
@@ -39,7 +50,8 @@ export const BOUNDARY_2_STEPS = [
   'viewport-differs', 'viewport-limit', 'forced-loss',
 ] as const;
 
-export const CONFORMANCE_STEPS = [...PHASE_1A_STEPS, ...BOUNDARY_2_STEPS] as const;
+/** The steps of boundary versions 1 and 2 come first, in the order phase 2 ran them; the version 3 steps follow. */
+export const CONFORMANCE_STEPS = [...PHASE_1A_STEPS, ...BOUNDARY_2_STEPS, ...BOUNDARY_3_STEPS] as const;
 type StepName = (typeof CONFORMANCE_STEPS)[number];
 
 /** The detail of a boundary-2 step not run on an executor that still draws the phase 1a way. */
@@ -57,6 +69,7 @@ const BOUNDARY_1_FEATURE = 'boundary-v1-drawing';
 /** The boundary-2 steps that run whatever the executor draws: neither needs boundary-2 drawing. */
 const RUN_AT_BOUNDARY_1: ReadonlySet<StepName> = new Set(['busy', 'forced-loss']);
 const BOUNDARY_2: ReadonlySet<StepName> = new Set(BOUNDARY_2_STEPS);
+const BOUNDARY_3: ReadonlySet<StepName> = new Set(BOUNDARY_3_STEPS);
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const json = (v: unknown): string => JSON.stringify(v);
@@ -78,8 +91,9 @@ export function defaultTextures(info: ExecutorInfo): ConformanceTextures {
 }
 
 /**
- * What differs between a capture and a view: its size, then each sample's id (exact) and colour. A colour that needs
- * texels (`needsTexels`) is compared only when `realTexels`; every other colour always is.
+ * What differs between a capture and a view: its size, then each sample's id (exact), its depth where the sample
+ * states one, and its colour. A colour that needs texels (`needsTexels`) is compared only when `realTexels`; every other
+ * colour always is.
  */
 export function compareView(c: Capture, v: ConformanceView, realTexels: boolean): string[] {
   const { width, height } = v.frame.viewport;
@@ -90,6 +104,7 @@ export function compareView(c: Capture, v: ConformanceView, realTexels: boolean)
   for (const p of v.samples) {
     const i = p.y * width + p.x;
     if (c.entityIds[i] !== p.entityId) off.push(`${p.name} entity ${c.entityIds[i]}, not ${p.entityId}`);
+    if (p.depth !== undefined && !(Math.abs(c.depth[i] - p.depth) <= CONFORMANCE_DEPTH_TOLERANCE)) off.push(`${p.name} depth ${c.depth[i]}, not ${p.depth} within ${CONFORMANCE_DEPTH_TOLERANCE}`);
     const got = [c.color[i * 4], c.color[i * 4 + 1], c.color[i * 4 + 2]];
     if ((realTexels || !p.needsTexels) && got.some((g, k) => Math.abs(g - p.color[k]) > CONFORMANCE_COLOR_TOLERANCE)) {
       off.push(`${p.name} colour ${got.join(',')}, not ${p.color.join(',')} within ${CONFORMANCE_COLOR_TOLERANCE}`);
@@ -116,8 +131,13 @@ export async function runConformance(
   const step = async (name: StepName, run: () => Promise<string | void> | string | void): Promise<void> => {
     try {
       if (name !== 'not-initialised' && initFailure !== undefined) throw new Error(`not run: ${initFailure}`);
-      if (BOUNDARY_2.has(name) && !RUN_AT_BOUNDARY_1.has(name) && info?.features.includes(BOUNDARY_1_FEATURE)) {
+      if ((BOUNDARY_3.has(name) || (BOUNDARY_2.has(name) && !RUN_AT_BOUNDARY_1.has(name))) && info?.features.includes(BOUNDARY_1_FEATURE)) {
         steps.push({ name, ok: true, notRun: true, detail: NOT_RUN_BOUNDARY_1 });
+        return;
+      }
+      const skipped = BOUNDARY_3.has(name) && info ? boundary3NotRun(name as Boundary3StepName, info.features, s.boundary3) : undefined;
+      if (skipped !== undefined) {
+        steps.push({ name, ok: true, notRun: true, detail: skipped });
         return;
       }
       steps.push({ name, ok: true, detail: (await run()) ?? '' });
@@ -308,7 +328,7 @@ export async function runConformance(
     });
     await step('roles', async () => {
       await setUp(s.roles);
-      for (const v of s.roles.views) await look(v, texels(), `debugRole ${v.frame.debugRole}: `);
+      for (const v of s.roles.views) await look(v, texels(), `debugRole ${v.frame.debugOutput?.kind === 'role' ? v.frame.debugOutput.role : ''}: `);
       return texelNote();
     });
     await step('replace-texture', async () => {
@@ -392,6 +412,13 @@ export async function runConformance(
       expect(!ex.isLost(), 'isLost() is still true after destroy, init and the replay');
       await look(d.view, true, 'after the replay: ');
     });
+
+    // Boundary version 3. Each step starts with a fresh init; none depends on another.
+    const runs = boundary3Runs({
+      ex, scene: () => s.boundary3, setUp, rejection, hasCanvas: () => current.canvas !== undefined,
+      look: (v, label) => look(v, true, label),
+    });
+    for (const name of BOUNDARY_3_STEPS) await step(name, runs[name]);
   } finally {
     try {
       ex.destroy();

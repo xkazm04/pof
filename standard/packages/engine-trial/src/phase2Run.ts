@@ -53,7 +53,7 @@ import { compareCapture, type Comparison, type Thresholds } from './compare.ts';
 import { browserVersion, firstLine, launchBrowser } from './matrix.ts';
 import type { Measured } from './phase2.ts';
 import {
-  COMMON_TARGET_ORDER, EXIT_ROUTE, MODE_ORDER, PHASE2_APIS, PHASE2_BROWSERS, PHASE2_EXECUTORS, PHASE2_FORMAT, PHASE2_VIEW_IDS, cellName, codeStateProblems,
+  COMMON_TARGET_ORDER, EXIT_ROUTE, MODE_ORDER, PHASE2_APIS, PHASE2_BROWSERS, PHASE2_EXECUTORS, PHASE2_FORMAT, PHASE2_VIEW_IDS, PROBE_CONFORMANCE_STEPS, cellName, codeStateProblems,
   cullCheckProblems, phase2Markdown, phaseCheck, probeProblem, roleOf, type CellKey2, type CodeState, type CullCheck, type LateRecord, type ModeName, type ModeRecord,
   type Phase2Api, type Phase2Browser, type Phase2Cell, type Phase2Executor, type Phase2Report, type ProbeRecord, type RouteRecord, type TimedRecord, type ViewRecord,
   type ViewsRecord,
@@ -414,9 +414,14 @@ async function probePage(browser: Browser, url: string, executor: Phase2Executor
   }
 }
 
-/** The conformance steps of a probe result, counted: failed (not ok), not run (never a pass), passed (the rest). */
-export function conformanceCount(steps: readonly { ok: boolean; notRun?: true }[] | undefined): ProbeRecord['conformance'] {
-  if (steps === undefined) return UNMEASURED;
+/**
+ * The conformance steps of a probe result that phase 2 judges, counted: failed (not ok), not run (never a pass), passed
+ * (the rest). Only the first `PROBE_CONFORMANCE_STEPS` steps are counted: the steps of boundary versions 1 and 2. The
+ * version 3 steps that follow them in the sequence are phase 3's.
+ */
+export function conformanceCount(all: readonly { ok: boolean; notRun?: true }[] | undefined): ProbeRecord['conformance'] {
+  if (all === undefined) return UNMEASURED;
+  const steps = all.slice(0, PROBE_CONFORMANCE_STEPS);
   const failed = steps.filter((s) => !s.ok).length;
   const notRun = steps.filter((s) => s.ok && s.notRun === true).length;
   return { passed: steps.length - failed - notRun, failed, notRun, total: steps.length };

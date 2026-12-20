@@ -278,7 +278,12 @@ export interface Phase2Verdict {
   notes: string[];
 }
 
-/** The conformance steps every probe page runs: `CONFORMANCE_STEPS` of `harness/conformance.ts` (a test holds the two equal). */
+/**
+ * The conformance steps the phase 2 exit check judges: the steps of boundary versions 1 and 2, which come first in
+ * `CONFORMANCE_STEPS` of `harness/conformance.ts` (a test holds the two equal). The boundary version 3 steps after them
+ * belong to phase 3: an executor that still draws as version 2 records most of them as not run, which must not block
+ * the phase 2 check, so `conformanceCount` counts these first steps only.
+ */
 export const PROBE_CONFORMANCE_STEPS = 23;
 
 /**

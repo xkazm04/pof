@@ -208,6 +208,10 @@ describe('phase 2: what a probe page and a silent page leave', () => {
   it('counts the conformance steps: failed, not run (never a pass) and passed', () => {
     expect(conformanceCount(STEPS)).toEqual({ passed: 23, failed: 0, notRun: 0, total: 23 });
     expect(conformanceCount(SHORT)).toEqual({ passed: 2, failed: 0, notRun: 1, total: 3 });
+    // Only the first 23 steps are phase 2's: the boundary version 3 steps after them, not run by an executor that still
+    // draws as version 2, or failed, do not enter the count.
+    const later = [{ ok: true, notRun: true as const }, { ok: false }, { ok: true }];
+    expect(conformanceCount([...STEPS, ...later])).toEqual({ passed: 23, failed: 0, notRun: 0, total: 23 });
     expect(conformanceCount([{ ok: false }, { ok: true }])).toEqual({ passed: 1, failed: 1, notRun: 0, total: 2 });
     expect(conformanceCount(undefined)).toBe('unmeasured');
   });
