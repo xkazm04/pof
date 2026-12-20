@@ -15,18 +15,23 @@
 import { checkCurve, sampleCurve, type Curve } from './curves.ts';
 import type { Pose, Transform } from './pose.ts';
 import type { Quat, Vec3 } from './quat.ts';
-import { JOINT_INDEX, JOINT_NAMES, localRotation, type AnatomicalAngles, type JointName, type RigInstance } from './rig.ts';
+import { HUMANOID_RIG, JOINT_INDEX, JOINT_NAMES, localRotation, REST_ANGLES, type AnatomicalAngles, type JointName, type RigInstance } from './rig.ts';
 import { checkSpring, springStep, TICK_SECONDS, type SpringParams, type SpringState } from './spring.ts';
 
-/** A joint's timing: a curve of its anatomical angles `[flex, abduct, twist]` in degrees, over ticks. */
+/**
+ * A joint's timing: a curve of its anatomical angles `[flex, abduct, twist]` in degrees, over ticks. The angles are
+ * absolute (from the neutral pose, as `localRotation` takes them), and every key lies inside the joint's limits.
+ */
 export interface JointTrack {
   readonly joint: JointName;
   readonly curve: Curve;
 }
 
 /**
- * A spring that follows a joint's track (or the neutral angles when the joint has none) and replaces the track's
- * angles in the pose with its own lagging ones. `spring` is its state at the motion state's tick.
+ * A spring that follows a joint's track (or the joint's rest angles when it has none) and replaces the track's angles
+ * in the pose with its own lagging ones. `spring` is its state at the motion state's tick. A spring stays off the
+ * joints whose angle order is singular inside their limits (root, pelvis, upperarm, thigh: see `anatomicalRotation`),
+ * where interpolating angles crosses an ambiguous split.
  */
 export interface JointSpring {
   readonly joint: JointName;
@@ -55,12 +60,45 @@ export interface MotionStateInit {
   readonly springs?: readonly ({ readonly joint: JointName } & SpringParams)[];
 }
 
-const NEUTRAL: AnatomicalAngles = [0, 0, 0];
+/** A joint's angles when nothing drives it: its rest (bind) angles, the A-pose, so an untracked arm clears the torso. */
+const restAngles = (joint: JointName): AnatomicalAngles => REST_ANGLES[joint] ?? [0, 0, 0];
 
-/** The joint's target angles at time `t`: its track's value, or the neutral angles. */
+/** The joint's target angles at time `t`: its track's value, or its rest angles. */
 function targetAt(tracks: readonly JointTrack[], joint: JointName, t: number): number[] {
   const track = tracks.find((k) => k.joint === joint);
-  return track ? sampleCurve(track.curve, t) : [...NEUTRAL];
+  return track ? sampleCurve(track.curve, t) : [...restAngles(joint)];
+}
+
+const CHANNELS = ['flex', 'abduct', 'twist'] as const;
+
+/**
+ * Refuses a key outside the joint's limits. Inside the limits an angle triple names its rotation once: every range but
+ * the root's (which tracks may not drive) is narrower than a full turn, so `a` and `a + 360` cannot both pass, and the
+ * dual triple (180 - flex, abduct + 180, twist + 180) falls outside. Without it, keys naming the same rotation by two
+ * triples (twist 20 and twist 380) would interpolate through a full spin: the hemisphere flip of review focus 1.
+ */
+function checkLimits(track: JointTrack): void {
+  const limits = HUMANOID_RIG.joints[JOINT_INDEX[track.joint]].limits;
+  track.curve.keys.forEach((k, i) => {
+    CHANNELS.forEach((ch, c) => {
+      const [lo, hi] = limits[ch];
+      const v = k.value[c];
+      if (v < lo || v > hi) throw new RangeError(`motion: the track of '${track.joint}' has ${ch} ${v} at key ${i} (t ${k.t}), outside the joint's limits ${lo}..${hi}`);
+    });
+  });
+}
+
+/** +0 for -0, so a value survives JSON (which writes -0 as 0) and stays deep-equal after a reload. */
+const plus0 = (v: number): number => v + 0;
+
+/** Throws a `RangeError` unless the root has a finite position and a finite unit rotation (within 1e-6). */
+function checkRoot(root: Transform): void {
+  if (root.position.length !== 3 || !root.position.every(Number.isFinite)) throw new RangeError(`motion: the root's position [${root.position.join(', ')}] must be three finite numbers`);
+  const q = root.rotation;
+  const len = Math.hypot(q[0], q[1], q[2], q[3]);
+  if (q.length !== 4 || !q.every(Number.isFinite) || !(Math.abs(len - 1) <= 1e-6)) {
+    throw new RangeError(`motion: the root's rotation [${q.join(', ')}] must be a finite unit quaternion (length ${len}, tolerance 1e-6)`);
+  }
 }
 
 function checkJoint(joint: JointName, what: string, seen: Set<string>): void {
@@ -76,15 +114,18 @@ function checkJoint(joint: JointName, what: string, seen: Set<string>): void {
  */
 function plainCurve(c: Curve): Curve {
   const keys = c.keys.map((k) => ({
-    t: k.t,
-    value: Array.from(k.value),
+    t: plus0(k.t),
+    value: Array.from(k.value, plus0),
     kind: k.kind,
-    ...(k.ease === undefined ? {} : { ease: [k.ease[0], k.ease[1]] as const }),
+    ...(k.ease === undefined ? {} : { ease: [plus0(k.ease[0]), plus0(k.ease[1])] as const }),
   }));
-  return c.offset === undefined ? { keys } : { keys, offset: c.offset };
+  return c.offset === undefined ? { keys } : { keys, offset: plus0(c.offset) };
 }
 
-/** A state at tick 0: the tracks checked, each spring resting on its joint's target. Throws a `RangeError` by name. */
+/**
+ * A state at tick 0: the root and tracks checked (a finite position, a unit rotation, every key inside its joint's
+ * limits), -0 turned into 0, each spring resting on its joint's target. Throws a `RangeError` by name.
+ */
 export function createMotionState(init: MotionStateInit): MotionState {
   const tracks = (init.tracks ?? []).map((k): JointTrack => ({ joint: k.joint, curve: plainCurve(k.curve) }));
   const seenTracks = new Set<string>();
@@ -92,6 +133,7 @@ export function createMotionState(init: MotionStateInit): MotionState {
     checkJoint(k.joint, 'a track', seenTracks);
     checkCurve(k.curve);
     if (k.curve.keys[0].value.length !== 3) throw new RangeError(`motion: the track of '${k.joint}' has ${k.curve.keys[0].value.length} values per key, not three angles [flex, abduct, twist]`);
+    checkLimits(k);
   }
   const seenSprings = new Set<string>();
   const springs = (init.springs ?? []).map((s): JointSpring => {
@@ -101,9 +143,10 @@ export function createMotionState(init: MotionStateInit): MotionState {
     return { joint: s.joint, params, spring: { position: targetAt(tracks, s.joint, 0), velocity: [0, 0, 0] } };
   });
   const root = init.root ?? { position: [0, 0, 0], rotation: [0, 0, 0, 1] };
+  checkRoot(root);
   return {
     tick: 0,
-    root: { position: [...root.position] as Vec3, rotation: [...root.rotation] as Quat },
+    root: { position: Array.from(root.position, plus0) as Vec3, rotation: Array.from(root.rotation, plus0) as Quat },
     tracks,
     springs,
   };
@@ -130,8 +173,8 @@ export function advanceMotion(state: MotionState, input: MotionInput, contacts: 
 /**
  * The pose `alpha` (0..1) of the way from the state's tick to the next. Tracks are evaluated at `tick + alpha`. A
  * spring's angles are interpolated between its state now and the step `advanceMotion` would take next, computed here
- * and not stored, so alpha 1 equals alpha 0 one tick later. A joint with neither stands at the neutral pose (all its
- * angles 0: arms hanging), the anatomical zero, not the rest (bind) pose. Pure.
+ * and not stored, so alpha 1 equals alpha 0 one tick later. A joint with neither stands at its rest angles
+ * (`REST_ANGLES`, the A-pose; 0 for most joints), so an empty state samples to `restPose`. Pure.
  */
 export function samplePose(state: MotionState, alpha: number, rig: RigInstance): Pose {
   if (!(alpha >= 0 && alpha <= 1)) throw new RangeError(`samplePose: alpha ${alpha} lies outside 0..1`);
@@ -148,7 +191,7 @@ export function samplePose(state: MotionState, alpha: number, rig: RigInstance):
   for (let i = 1; i < JOINT_NAMES.length; i++) {
     const name = JOINT_NAMES[i];
     const a = angles.get(name);
-    local.set(localRotation(rig, name, a ? [a[0], a[1], a[2]] : NEUTRAL), i * 4);
+    local.set(localRotation(rig, name, a ? [a[0], a[1], a[2]] : restAngles(name)), i * 4);
   }
   return { root: { position: [...state.root.position] as Vec3, rotation: [...state.root.rotation] as Quat }, local };
 }

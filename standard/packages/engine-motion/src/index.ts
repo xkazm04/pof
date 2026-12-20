@@ -8,7 +8,7 @@
  * arrive with their tasks (docs/superpowers/plans/2026-12-20-poof-3d-trial-character-motion.md).
  *
  * `previewNode.ts` (the capsule preview) is Node only, because it draws with engine-cook's rasteriser, and is not
- * exported here: import it by path.
+ * exported here: import it as `@pof-std/engine-motion/previewNode`.
  */
 export * from './quat.ts';
 export * from './rig.ts';

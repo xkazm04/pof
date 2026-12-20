@@ -153,6 +153,17 @@ describe('the pose and forward kinematics', () => {
     expect(() => worldTransforms(restPose(r), r, new Float32Array(12))).toThrow(RangeError);
     expect(() => palette(restPose(r), r, new Float32Array(71 * 12))).toThrow(RangeError);
   });
+
+  it('refuses a rotation in the root slot of local (it belongs in pose.root), and accepts the negated identity', () => {
+    const r = rigFor(ADULT);
+    const p = restPose(r);
+    p.local.set([0, Math.sin(0.3), 0, Math.cos(0.3)], 0);
+    expect(() => worldTransforms(p, r)).toThrow(/root's slot.*pose\.root/);
+    expect(() => palette(p, r)).toThrow(/root's slot/);
+    expect(() => blendPoses(p, restPose(r), 0.5)).toThrow(/root's slot/);
+    p.local.set([-0, -0, -0, -1], 0);
+    expect([...worldTransforms(p, r)]).toEqual([...worldTransforms(restPose(r), r)]);
+  });
 });
 
 describe('blending poses', () => {

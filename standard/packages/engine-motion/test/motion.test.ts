@@ -5,6 +5,9 @@ import {
   JOINT_INDEX,
   JOINT_NAMES,
   localRotation,
+  palette,
+  REST_ANGLES,
+  restPose,
   rigFor,
   sampleCurve,
   samplePose,
@@ -30,12 +33,12 @@ const ADULT: RigMeasurements = {
 };
 const RIG = rigFor(ADULT);
 
-/** A bow: the spine flexes to 30 degrees through tick 20 and stops at tick 40. */
+/** A bow: the spine flexes to 20 degrees through tick 20 and stops at tick 40 (inside the spine1 and chest limits). */
 const BOW: Curve = {
   keys: [
     { t: 0, value: [0, 0, 0], kind: 'stop' },
-    { t: 20, value: [18, 2, 0], kind: 'through' },
-    { t: 40, value: [30, 0, 5], kind: 'stop' },
+    { t: 20, value: [12, 2, 0], kind: 'through' },
+    { t: 40, value: [20, 0, 5], kind: 'stop' },
   ],
 };
 const quatAt = (p: Pose, name: JointName): Quat => {
@@ -84,6 +87,40 @@ describe('the motion contract: state', () => {
     expect(s.tracks[0].curve).toEqual({ keys: [{ t: 0, value: [10, 0, 0], kind: 'stop' }] });
     expect(Array.isArray(s.tracks[0].curve.keys[0].value)).toBe(true);
     expect(JSON.stringify(JSON.parse(JSON.stringify(s)))).toBe(JSON.stringify(s));
+  });
+
+  it('refuses a root that is not a finite position and a finite unit rotation, by name', () => {
+    const at = (position: number[], rotation: number[]) => () => createMotionState({ root: { position, rotation } as never });
+    expect(at([Number.NaN, 0, 0], [0, 0, 0, 1])).toThrow(/root's position/);
+    expect(at([0, Number.POSITIVE_INFINITY, 0], [0, 0, 0, 1])).toThrow(/root's position/);
+    expect(at([0, 0], [0, 0, 0, 1])).toThrow(/root's position/);
+    expect(at([0, 0, 0], [0, 0, 0, 2])).toThrow(/root's rotation.*unit/);
+    expect(at([0, 0, 0], [0, 0, 0, 0])).toThrow(/root's rotation/);
+    expect(at([0, 0, 0], [Number.NaN, 0, 0, 1])).toThrow(/root's rotation/);
+    expect(at([0, 0, 0], [0, 0, 1])).toThrow(/root's rotation/);
+    expect(at([0, 0, 0], [0, Math.sin(0.2), 0, Math.cos(0.2) + 5e-7])).not.toThrow();
+  });
+
+  it('turns -0 into 0 in the root and the curves, so a state saved as JSON reloads deep-equal (Object.is)', () => {
+    const s = createMotionState({
+      root: { position: [-0, 0, -0], rotation: [-0, -0, -0, 1] },
+      tracks: [{ joint: 'neck', curve: { keys: [{ t: -0, value: [-0, 0, -0], kind: 'stop', ease: [-0, 1] }, { t: 5, value: [10, 0, 0], kind: 'stop' }], offset: -0 } }],
+    });
+    const zeros = [...s.root.position, ...s.root.rotation.slice(0, 3), s.tracks[0].curve.keys[0].t, ...s.tracks[0].curve.keys[0].value, s.tracks[0].curve.keys[0].ease![0], s.tracks[0].curve.offset!];
+    for (const z of zeros) expect(Object.is(z, 0)).toBe(true);
+    expect(JSON.parse(JSON.stringify(s))).toEqual(s);
+    expect(JSON.parse(JSON.stringify(advanceMotion(s, {}, {}, 3)))).toEqual(advanceMotion(s, {}, {}, 3));
+  });
+
+  it('refuses track keys outside the joint limits, which closes the hemisphere flip between equivalent triples', () => {
+    // The reviewer's probe: twist 20 and 380 are the same rotation (quaternion dot -1); interpolating would spin 360.
+    const neck: Curve = { keys: [{ t: 0, value: [10, 5, 20], kind: 'stop' }, { t: 30, value: [10, 5, 380], kind: 'stop' }] };
+    expect(() => createMotionState({ tracks: [{ joint: 'neck', curve: neck }] })).toThrow(/'neck' has twist 380 at key 1 \(t 30\), outside the joint's limits -30\.\.30/);
+    expect(() => createMotionState({ tracks: [{ joint: 'spine1', curve: { keys: [{ t: 0, value: [400, 0, 0], kind: 'stop' }] } }] })).toThrow(/'spine1' has flex 400.*-10\.\.30/);
+    // The dual triple of upperarm [100, -20, 10] is [80, 160, 190]: outside abduct and twist.
+    expect(() => createMotionState({ tracks: [{ joint: 'upperarm.l', curve: { keys: [{ t: 0, value: [80, 160, 190], kind: 'stop' }] } }] })).toThrow(/abduct 160/);
+    // Bounds themselves are inside.
+    expect(() => createMotionState({ tracks: [{ joint: 'neck', curve: { keys: [{ t: 0, value: [-30, 35, 30], kind: 'stop' }] } }] })).not.toThrow();
   });
 
   it('advances deterministically: the same inputs give byte-identical states', () => {
@@ -150,12 +187,12 @@ describe('the motion contract: samplePose', () => {
     sameRotation(quatAt(p, 'chest'), localRotation(RIG, 'chest', sampleCurve(BOW, 8.25) as [number, number, number]));
   });
 
-  it('holds untracked joints at the neutral pose (all angles 0), the root slot at the identity, and returns the root', () => {
+  it('holds untracked joints at their rest angles (the A-pose), the root slot at the identity, and returns the root', () => {
     const s = aState();
     const p = samplePose(s, 0, RIG);
     expect(p.local.length).toBe(JOINT_NAMES.length * 4);
     expect([...p.local.subarray(0, 4)]).toEqual([0, 0, 0, 1]);
-    for (const name of ['upperarm.l', 'forearm.r', 'thigh.l', 'clavicle.r'] as const) sameRotation(quatAt(p, name), localRotation(RIG, name, [0, 0, 0]));
+    for (const name of ['upperarm.l', 'forearm.r', 'thigh.l', 'clavicle.r'] as const) sameRotation(quatAt(p, name), localRotation(RIG, name, REST_ANGLES[name] ?? [0, 0, 0]));
     expect(p.root.position).toEqual([1, 0, 2]);
     sameRotation(p.root.rotation, [0, Math.sin(0.3), 0, Math.cos(0.3)], 1e-12);
     // A fresh copy: changing the pose cannot change the state.
@@ -171,6 +208,15 @@ describe('the motion contract: samplePose', () => {
       const start = samplePose(s, 0, RIG);
       for (let k = 0; k < end.local.length; k++) expect(Math.abs(end.local[k] - start.local[k]), `tick ${s.tick} float ${k}`).toBeLessThan(1e-6);
     }
+  });
+
+  it('samples an empty state to the rest pose exactly, whose palette is the identity', () => {
+    const p = samplePose(createMotionState({}), 0, RIG);
+    const rest = restPose(RIG);
+    expect([...p.local]).toEqual([...rest.local]);
+    expect(p.root).toEqual(rest.root);
+    const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+    palette(p, RIG).forEach((v, k) => expect(Math.abs(v - IDENTITY[k % 12])).toBeLessThan(1e-6));
   });
 
   it('refuses an alpha outside 0..1', () => {

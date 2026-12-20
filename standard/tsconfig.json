@@ -4,7 +4,8 @@
     "types": ["node"],
     "paths": {
       "@pof-std/*": ["./packages/*/src/index.ts"],
-      "@pof-std/story-engine/*": ["./packages/story-engine/src/*.ts"]
+      "@pof-std/story-engine/*": ["./packages/story-engine/src/*.ts"],
+      "@pof-std/engine-motion/previewNode": ["./packages/engine-motion/src/previewNode.ts"]
     }
   },
   "include": ["packages/*/src", "packages/*/test", "packages/*/harness/**/*", "test", "vitest.config.ts"]

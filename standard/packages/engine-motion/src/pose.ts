@@ -18,8 +18,8 @@ export interface Transform {
  * A pose: per joint in rig order, 4 floats (a unit quaternion `[x, y, z, w]`), the joint's local rotation in its
  * parent's frame. Joint translations are not posed: every joint keeps its rest translation from `rigFor`, so a body's
  * proportions cannot drift. Only the root moves, and its placement in the world is `root`. The root's own slot in
- * `local` is kept at the identity by everything that makes a pose and is not read: the root's orientation is
- * `root.rotation`, never two places at once.
+ * `local` must be the identity (or its negation) and is refused otherwise: the root's orientation is `root.rotation`,
+ * never two places at once.
  */
 export interface Pose {
   root: Transform;
@@ -49,6 +49,11 @@ export function restPose(r: RigInstance): Pose {
 
 function checkPose(p: Pose): void {
   if (p.local.length !== JOINTS * 4) throw new RangeError(`pose: local holds ${p.local.length} floats, not 4 for each of the rig's ${JOINTS} joints`);
+  const l = p.local;
+  // The identity or its negation (the same rotation); anything else would be a root rotation silently ignored.
+  if (!(l[0] === 0 && l[1] === 0 && l[2] === 0 && Math.abs(l[3]) === 1)) {
+    throw new RangeError(`pose: the root's slot in local is [${l[0]}, ${l[1]}, ${l[2]}, ${l[3]}], not the identity; the root's rotation belongs in pose.root`);
+  }
 }
 
 function checkOut(out: Float32Array, floats: number, what: string): void {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { JOINT_INDEX, localRotation, restPose, rigFor, type Pose, type RigMeasurements } from '../src/index.ts';
-import { PREVIEW_BACKGROUND, previewFrames } from '../src/previewNode.ts';
+// Through the package's subpath, as engine-trial imports it; the index does not export the preview.
+import { PREVIEW_BACKGROUND, previewFrames } from '@pof-std/engine-motion/previewNode';
 
 const ADULT: RigMeasurements = {
   height: 1.75,

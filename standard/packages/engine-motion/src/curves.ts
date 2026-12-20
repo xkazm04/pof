@@ -17,6 +17,11 @@ export interface CurveKey {
   /** The key's time in ticks. */
   readonly t: number;
   readonly value: readonly number[];
+  /**
+   * `stop`: the motion arrives, speed 0. `through`: the motion passes at the speed its neighbours give (0 between two
+   * equal neighbours). A `through` key at either end of a curve is a hand-off: the curve holds its value beyond it, so
+   * the speed drops to 0 there, and continuing the motion is the caller's (Task 5 chains curves).
+   */
   readonly kind: KeyKind;
   /**
    * `[in, out]`: factors on the tangent arriving at the key and on the tangent leaving it (1 when omitted). Below 1
