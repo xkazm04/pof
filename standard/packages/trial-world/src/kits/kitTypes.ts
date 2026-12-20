@@ -53,7 +53,7 @@ export interface KitAsset {
    * `file` is relative to the game's folder under the kits root; `licence` is from its ASSETS.md; `images` are
    * the image files (relative to the game's folder, sorted) the materials were made from.
    */
-  provenance: { kit: string; file: string; node: string; licence: string; images: string[] };
+  provenance: { kit: string; file: string; node: string; licence: string; images: string[]; edits?: string[] };
 }
 
 /** Reads one kit GLB (`kit/file` under the kits root); a missing file is a `kit-file-missing` warn. */

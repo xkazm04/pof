@@ -34,6 +34,7 @@ import { figureKitAssets, figureSites } from './figures.ts';
 import { COSTUMES_DIR, MANNEQUIN_DIR } from './mannequinTemplate.ts';
 import { loadGroundSets, syntheticGroundSets } from './groundSets.ts';
 import { worldTeleports } from './anchors.ts';
+import { bridgeEndsKit } from './bridgeEnds.ts';
 import { buildInterior } from './interior.ts';
 import { loadFallout } from './kits/fallout.ts';
 import { loadStrategyTown } from './kits/strategyTown.ts';
@@ -159,7 +160,7 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
   /* -- the plan */
   const synthetic = o.synthetic === true;
   const fn = createWorldFn(recipe);
-  const kit = synthetic ? syntheticAssets() : await loadKits(o.kitsRoot, log);
+  const kit = bridgeEndsKit(recipe, synthetic ? syntheticAssets() : await loadKits(o.kitsRoot, log));
   const ground = synthetic ? syntheticGroundSets() : await loadGroundSets(o.kitsRoot, log);
   const groundKey = groundSetsKey(ground);
   const groundSources = ground.map((s) => ({ name: s.name, source: s.source }));

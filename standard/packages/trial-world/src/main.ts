@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createGateLog } from '@pof-std/engine-cook';
 import { cellAt } from '@pof-std/engine-world';
 import { resolveAnchors } from './anchors.ts';
+import { bridgeEndsKit } from './bridgeEnds.ts';
 import { installCommand, placeholderCommand, templateCommand, turnaroundCommand, validateCostumeCommand } from './mannequinCli.ts';
 import { generateWorld, loadKits } from './generate.ts';
 import { polygonDistance } from './geometry2d.ts';
@@ -183,7 +184,7 @@ async function townPlan(args: string[], out: CliOut): Promise<number> {
     return 2;
   }
   const log = createGateLog();
-  const kit = await loadKits(kitsRoot, log);
+  const kit = bridgeEndsKit(recipe, await loadKits(kitsRoot, log));
   const fn = createWorldFn(recipe);
   const layout = planLayout(recipe, fn, kit);
   const plan = layout.town.plan!;
@@ -237,7 +238,7 @@ async function rocksLook(args: string[], out: CliOut): Promise<number> {
     return 2;
   }
   const log = createGateLog();
-  const kit = await loadKits(kitsRoot, log);
+  const kit = bridgeEndsKit(recipe, await loadKits(kitsRoot, log));
   const sets = await loadGroundSets(kitsRoot, log);
   const fn = createWorldFn(recipe);
   const layout = planLayout(recipe, fn, kit);
@@ -282,7 +283,7 @@ async function waterLook(args: string[], out: CliOut): Promise<number> {
     out.error(`${recipe.id} has no water block or no town plan`);
     return 2;
   }
-  const kit = await loadKits(kitsRoot, createGateLog());
+  const kit = bridgeEndsKit(recipe, await loadKits(kitsRoot, createGateLog()));
   const fn = createWorldFn(recipe);
   const layout = planLayout(recipe, fn, kit);
   const site = layout.town.buildings.find((b) => b.asset === layout.town.interiorOf)!;

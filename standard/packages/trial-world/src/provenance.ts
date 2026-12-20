@@ -29,6 +29,8 @@ export interface Provenance {
   files: ProvenanceFile[];
   /** Assets and ground sets the generator made itself. */
   generated: { assets: string[]; groundSets: string[] };
+  /** Kit assets the generator changed at cook time, and how (bridgeEnds.ts); absent when none was. */
+  edits?: { asset: string; edits: string[] }[];
   /** The mill worker's costumes the world wears (only when it has a figure): the versioned source files, `file` relative to the mannequin's source-asset folder (standard/trials/phase3/mannequin/). */
   costumes?: { id: string; file: string; sha256: string; generatedBy: string; templateSha256: string; date: string }[];
 }
@@ -71,6 +73,8 @@ export async function buildProvenance(o: {
   generated.assets.sort();
   const p: Provenance = { world: o.world, synthetic: o.synthetic, files: list, generated };
   if (o.costumes !== undefined && o.costumes.length > 0) p.costumes = o.costumes;
+  const edits = o.assets.filter((a) => a.provenance.edits !== undefined).map((a) => ({ asset: a.id, edits: [...a.provenance.edits!] }));
+  if (edits.length > 0) p.edits = edits.sort((a, b) => (a.asset < b.asset ? -1 : a.asset > b.asset ? 1 : 0));
   return p;
 }
 
