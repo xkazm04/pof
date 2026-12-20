@@ -1,6 +1,6 @@
 /**
- * browser-strategy's town: ten buildings and two yard props from `public/town.glb`, `wharf.glb`,
- * `workshops.glb` and `mill.glb` (read only), with the game's material logic baked into plain images.
+ * browser-strategy's town: ten buildings, two yard props and three market wares from `public/town.glb`, `wharf.glb`,
+ * `workshops.glb`, `wares.glb` and `mill.glb` (read only), with the game's material logic baked into plain images.
  *
  * Derived from these game files, rule by rule:
  * - `src/shipyard.js` `model()`: every mesh's UVs are rewritten `v = 1 - v` ("atlas ... with bottom-left
@@ -63,6 +63,7 @@ const LICENCE: Record<string, string> = {
   'public/town.glb': 'Self-made (browser-strategy ASSETS.md: public/town.glb, art/architecture.py and art/shops.py; atlases art/materials.png and art/surface.png)',
   'public/wharf.glb': 'Self-made (browser-strategy ASSETS.md: public/wharf.glb, art/wharf.py with art/architecture.py and art/freight.py; atlases art/materials.png and art/surface.png)',
   'public/workshops.glb': 'Self-made (browser-strategy ASSETS.md: public/workshops.glb, art/workshops.py; atlases art/materials.png and art/surface.png)',
+  'public/wares.glb': 'Self-made (browser-strategy ASSETS.md: public/wares.glb, art/market.py; atlases art/materials.png and art/surface.png)',
   'public/mill.glb': 'Self-made (browser-strategy ASSETS.md: public/mill.glb, art/mill.py and art/forge.py; Sail_linen from art/tension.py; art/limewash.png and art/limewashSurface.png from tools/limewash.mjs)',
 };
 
@@ -77,6 +78,8 @@ const ENTRIES: Entry[] = [
   b('town', 'Tea_Inn'), b('town', 'Fruit_Market'), b('town', 'Bakery'), b('town', 'Warehouse'), b('town', 'Cottage'), b('town', 'Country_House'),
   b('wharf', 'Storehouse'), b('wharf', 'Bales', 'furniture'), b('wharf', 'Bundled_cane', 'furniture'),
   b('workshops', 'Net_house'), b('workshops', 'Boatwright'),
+  // The market wares the game sets out at its stalls (addresses.js stalls()); the town puts one group on its square.
+  b('wares', 'Barrels', 'furniture'), b('wares', 'Freight', 'furniture'), b('wares', 'Baskets', 'furniture'),
   b('mill', 'Stone_mill', 'building', ['Stone_mill', 'Limewash', 'Sail_wheel', 'Sail_linen']),
 ];
 

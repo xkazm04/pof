@@ -18,6 +18,8 @@
  *   inner sides first, those nearest a street's end first. A front stands 0.45 to 0.95 m (never more than
  *   `setbackMax`) back from the way's edge (the square's edge, a street's edge at `streetWidth / 2`, the lane's
  *   at the road half-width) and faces it (the asset's local +z, the door side).
+ * - A square side never holds one asset twice (R48: two equal market buildings framed the street mouth behind the
+ *   square's figure), so a side's later stretches choose among the assets its earlier ones did not take.
  * - A square side's stretch (between corners, mouths and the landmark) is filled as one run: of the sequences
  *   of one to three assets that fit, a tight one that takes the bag's next assets first (`fillSquare`), 0.3 to
  *   0.7 m apart, flush with the square's corner so the corners close (the slack goes to the street mouth).
@@ -37,7 +39,12 @@
  * - Props: the yard props of `YARD_PROP_KIT` (furniture), against the front wall: at the street-side end of
  *   the first and last lot of every street side (the street corners), and beside the door of every second
  *   other building (not the doorway's, where the figure stands later); each off every building, every door's
- *   approach and every other prop, and 1.2 m clear of every road's centreline. Prop k is entity
+ *   approach and every other prop, and 1.2 m clear of every road's centreline. The yard props are the kit's
+ *   furniture but its market wares (`SQUARE_WARES`).
+ * - The square's wares (R48): one restrained group of everyday goods (`SQUARE_WARES` and a bale) against the front of
+ *   one square building, on the side of its door away from the square's middle: the building whose front lies
+ *   farthest from the sightline and from both places mannequin-square may take (figures.ts), each piece kept as
+ *   the props above are. Prop k is entity
  *   `reservedEntityBase + PROP_OFFSET + k` (layout.ts), a range no building, interior, abutment, bridge span or
  *   terrain id reaches.
  */
@@ -87,6 +94,14 @@ const PROP_WALL_GAP = 0.05;
 const PROP_ROAD_CLEAR = 1.2;
 const MARKETS = ['Fruit_Market', 'Bakery', 'Tea_Inn'];
 const DWELLINGS = ['Cottage', 'Country_House'];
+/** The market wares that stand in one group on the square, never as yard props (browser-strategy wares.glb). */
+export const SQUARE_WARES: readonly string[] = ['Barrels', 'Freight', 'Baskets'];
+/** The yard prop that joins the wares' group (sacks of goods). */
+const SQUARE_SACKS = 'Bales';
+/** mannequin-square's distance from the square's centre (figures.ts SQUARE_OFFSET; a test keeps them equal). */
+export const SQUARE_FIGURE_OFFSET = 5;
+/** The wares' group stands in at most this many rows out from the wall. */
+const WARES_ROWS = 2;
 /**
  * The buildings the interior's room fits inside (R48): walls closed on four sides and the door in the middle of the
  * front, where the room's doorway is cut. Measured on the kit (task-12 content report): Country_House's inner walls
@@ -238,7 +253,8 @@ export function planTown(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): TownP
   if (landmarkAsset === undefined) throw new Error(`planTown: the landmark ${plan.landmark.asset} is not among the building assets`);
   const ordinary = assets.filter((a) => a.kind === 'building' && a.id !== landmarkAsset.id);
   if (ordinary.length < 2) throw new Error('planTown: at least two building assets besides the landmark are needed');
-  const yardProps = assets.filter((a) => a.kind === 'furniture' && a.provenance.kit === YARD_PROP_KIT);
+  const yardProps = assets.filter((a) => a.kind === 'furniture' && a.provenance.kit === YARD_PROP_KIT && !SQUARE_WARES.includes(a.id));
+  const wares = SQUARE_WARES.map((id) => assets.find((a) => a.id === id && a.kind === 'furniture')).filter((a): a is KitAsset => a !== undefined);
   const setback = rng(recipe.seed, 220);
   const setbackOf = (): number => Math.min(plan.setbackMax, SETBACK_MIN + SETBACK_SPREAD * setback());
   const [bmin, bmax] = recipe.town.buildings;
@@ -365,6 +381,7 @@ export function planTown(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): TownP
     const k = pool.indexOf(a);
     if (k >= 0) pool.splice(k, 1);
   };
+  const sideUsed = new Map<string, Set<string>>();
   const fits = (l: TownLot): boolean => {
     if (l.poly.some(([x, z]) => Math.hypot(x - C[0], z - C[1]) > R - 0.5)) return false;
     if (lots.some((o) => polygonDistance(o.poly, l.poly) < LOT_GAP)) return false;
@@ -387,12 +404,17 @@ export function planTown(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): TownP
     let run = 0;
     if (fr.kind === 'square') {
       draw(undefined); // refills the bag when it is empty
-      const chosen = fillSquare(len, [...pool], ordinary, width);
+      const side = fr.id.split('-').slice(0, 2).join('-');
+      const used = sideUsed.get(side) ?? new Set<string>();
+      sideUsed.set(side, used);
+      const free = (a: KitAsset): boolean => !used.has(a.id);
+      const chosen = fillSquare(len, pool.filter(free), ordinary.filter(free), width);
+      chosen.forEach((a) => used.add(a.id));
       chosen.forEach(take);
-      const used = chosen.reduce((n, a) => n + width(a), 0);
-      const slack = len - used - LOT_GAP * (chosen.length - 1);
+      const filled = chosen.reduce((n, a) => n + width(a), 0);
+      const slack = len - filled - LOT_GAP * (chosen.length - 1);
       const gap = chosen.length < 2 ? 0 : LOT_GAP + Math.min(SQUARE_GAP_EXTRA, slack / chosen.length);
-      const total = used + gap * (chosen.length - 1);
+      const total = filled + gap * (chosen.length - 1);
       // Flush with the square's corner, so the corners close; the slack goes to the street mouth.
       const atLo = (fr.lo ?? 0) <= -grid.half + 1e-9, atHi = (fr.hi ?? 0) >= grid.half - 1e-9;
       let p = atHi && !atLo ? len - total : atLo && !atHi ? 0 : (len - total) / 2;
@@ -465,17 +487,19 @@ export function planTown(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): TownP
     const n = r.closed ? r.points.length : r.points.length - 1;
     return Array.from({ length: n }, (_, i): [Vec2, Vec2] => [r.points[i], r.points[(i + 1) % r.points.length]]);
   });
-  const propAt = (lotIndex: number, a: KitAsset, x: number): void => {
-    if (props.length >= MAX_PROPS) return;
+  /** Prop `a` against lot `lotIndex`'s front, `x` along it from the middle, `out` metres further from the wall; false when it does not fit. */
+  const propAt = (lotIndex: number, a: KitAsset, x: number, out = 0): boolean => {
+    if (props.length >= MAX_PROPS) return false;
     const l = lots[lotIndex];
-    const at = add(l.at, rotate(x, l.half[1] + PROP_WALL_GAP + a.footprint.max[1], l.yaw));
+    const at = add(l.at, rotate(x, l.half[1] + PROP_WALL_GAP + out + a.footprint.max[1], l.yaw));
     const poly = placedRect(a.footprint.min, a.footprint.max, at, l.yaw);
-    if (poly.some(([px, pz]) => Math.hypot(px - C[0], pz - C[1]) > R - 0.5)) return;
-    if (lots.some((o) => polygonDistance(o.poly, poly) <= 0)) return;
-    if (doors.some((d) => polygonDistance(d, poly) <= 0)) return;
-    if (props.some((o) => polygonDistance(o.poly, poly) < 0.3)) return;
-    if (poly.some(([px, pz]) => roadSegs.some(([p, q]) => segmentDistSq(px, pz, p, q) < PROP_ROAD_CLEAR ** 2))) return;
+    if (poly.some(([px, pz]) => Math.hypot(px - C[0], pz - C[1]) > R - 0.5)) return false;
+    if (lots.some((o) => polygonDistance(o.poly, poly) <= 0)) return false;
+    if (doors.some((d) => polygonDistance(d, poly) <= 0)) return false;
+    if (props.some((o) => polygonDistance(o.poly, poly) < 0.3)) return false;
+    if (poly.some(([px, pz]) => roadSegs.some(([p, q]) => segmentDistSq(px, pz, p, q) < PROP_ROAD_CLEAR ** 2))) return false;
     props.push({ asset: a.id, at, y: fn.height(at[0], at[1]), yaw: l.yaw, poly, height: assetSize(a)[1], lot: lotIndex });
+    return true;
   };
   if (yardProps.length > 0) {
     const pr = rng(recipe.seed, 224);
@@ -499,6 +523,47 @@ export function planTown(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): TownP
       const a = pickProp();
       propAt(i, a, (pr() < 0.5 ? -1 : 1) * (DOOR_HALF + 0.4 + a.footprint.max[0]));
     });
+  }
+
+  /* -- the square's wares: one group against the square building farthest from the sightline and the figure's places */
+  const sacks = assets.find((a) => a.id === SQUARE_SACKS && a.kind === 'furniture');
+  if (wares.length > 0) {
+    const spots = [1, -1].map((k): Vec2 => [C[0] + grid.u[0] * SQUARE_FIGURE_OFFSET * k, C[1] + grid.u[1] * SQUARE_FIGURE_OFFSET * k]);
+    const frontMid = (l: TownLot): Vec2 => [(l.front[0][0] + l.front[1][0]) / 2, (l.front[0][1] + l.front[1][1]) / 2];
+    const clearance = (p: Vec2): number => Math.min(Math.sqrt(segmentDistSq(p[0], p[1], mill, lmFront)), ...spots.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));
+    const hosts = lots
+      .map((l, i) => ({ l, i }))
+      .filter(({ l, i }) => !l.landmark && l.frontage.startsWith('square-') && i !== interior && i !== storefront && i !== doorway)
+      .sort((p, q) => clearance(frontMid(q.l)) - clearance(frontMid(p.l)) || p.i - q.i);
+    const goods = [...wares, ...(sacks === undefined ? [] : [sacks])];
+    // In up to two rows from the corner on the door's far side (the first as far as the door, the second, clear of its
+    // approach, as far as the front's other corner); the first host that takes
+    // at least three pieces keeps them.
+    for (const { l, i } of hosts) {
+      const before = props.length;
+      // The door's side away from the square's middle: local +x runs along (cos yaw, -sin yaw).
+      const away = dot([Math.cos(l.yaw), -Math.sin(l.yaw)], sub(l.at, C)) >= 0 ? 1 : -1;
+      let left = [...goods], out = 0;
+      for (let row = 0; row < WARES_ROWS && left.length > 0; row++) {
+        let x = l.half[0], depth = 0;
+        const next: KitAsset[] = [];
+        for (const a of left) {
+          const w = a.footprint.max[0];
+          // Inside the door's approach (1.2 m out) a row stops at the door; beyond it, at the front's other corner.
+          const limit = out < 1.2 ? DOOR_HALF + 0.4 : -l.half[0];
+          if (x - 2 * w < limit || !propAt(i, a, away * (x - w), out)) {
+            next.push(a);
+            continue;
+          }
+          x -= 2 * w + 0.35;
+          depth = Math.max(depth, 2 * a.footprint.max[1]);
+        }
+        left = next;
+        out += depth + 0.4;
+      }
+      if (props.length - before >= 3) break;
+      props.length = before;
+    }
   }
 
   /* -- ring-lane-1: the middle of the sunny frontage's segment, on the centreline, looking along it */
