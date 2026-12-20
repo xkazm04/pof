@@ -393,7 +393,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     const v = world.view();
     const shading = shadingOf(f);
     const lit = f.lighting !== undefined;
-    const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures, lit));
+    const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures, shading !== 'unlit'));
     const casters = plan.shadow?.instances ?? 0;
     ensureInstances(dev, plan.instances + casters);
     let bytes = packInstances(v, plan, staging);
@@ -634,6 +634,9 @@ export function createGpuExecutor(world: RenderWorld): Executor {
 
       const ai = adapter.info as GPUAdapterInfo | undefined;
       const named = ai ? (ai.description || [ai.vendor, ai.architecture, ai.device].filter((s) => s !== '').join(' ')) : '';
+      // maxAnisotropy is stated, not measured: WebGPU has no query for it. The number is the Direct3D requirement every
+      // adapter Chrome uses on this machine meets (feature level 10 and up filter 16 samples), and a sampler asking for
+      // more is clamped by the implementation, never refused. It changes nothing drawn today: both looks ask for 4.
       const info: ExecutorInfo = {
         executor: 'poof', api: 'webgpu', adapter: named !== '' ? named : 'webgpu', features: [...FEATURES], textureTargets: [...textureTargets], maxTextureSize,
         maxAnisotropy: MAX_ANISOTROPY,

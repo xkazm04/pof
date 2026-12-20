@@ -14,8 +14,9 @@
  *    `stylised-suppression` pins `colourMipBias` the same way.
  *  - `masked-lit`: masked coverage in a lit frame (the conformance step is unlit): where the texture's alpha cuts, the
  *    colour is the sky's, the entity id 0 and the depth 1.
- *  - `water-skipped`: a row whose material is of kind `water` in a lit frame, which this executor does not draw before
- *    part 10b: it is skipped and counted, and the sky shows where it would be; an unlit frame draws it as base colour.
+ *  - `water-skipped`: a row whose material is of kind `water` in a lit frame, while this executor does not draw the
+ *    water path: it is skipped and counted, and the sky shows where it would be; an unlit frame draws it as base colour,
+ *    and so does the stored-role output of a lit frame, which shows a role's stored texels whatever the material's kind.
  *
  * And the cases of the shadow map and of degenerate light (`litShadowCases.ts`, Task 10b): `shadow-kernel`,
  * `shadow-biases`, `shadow-equality`, `shadow-fade-position`, `shadow-fade-path` (Review Focus 4), `masked-mips` (Review
@@ -206,19 +207,29 @@ function maskedLit(): Case {
 }
 
 function waterSkipped(): Case {
-  const water: MaterialCommand = { ...flatMaterial(2, [40, 90, 110, 255]), kind: 'water' };
+  // The water's base-colour texture holds (70, 130, 150); its factor is white, so unlit it draws the texel as it is.
+  const texel: Rgba = [70, 130, 150, 255];
+  const water: MaterialCommand = { ...flatMaterial(2, [255, 255, 255, 255]), textures: [2, 0, 0, 0, 0], kind: 'water' };
   const stone: MaterialCommand = flatMaterial(1, [150, 140, 130, 255]);
   const { world, handles } = worldOf([{ entity: 931, mesh: 1, material: 1, at: LEFT() }, { entity: 932, mesh: 1, material: 2, at: RIGHT() }]);
   const lit = litFrame(741, 'realistic-v1', handles);
   const unlit: FrameRequest = { ...baseFrame(742), draw: { handles: Uint32Array.from(handles), lods: new Uint8Array(2) } };
-  const decoded = (m: MaterialCommand): [number, number, number] => [m.baseColor[0], m.baseColor[1], m.baseColor[2]];
+  // The stored-role output shows a role's stored texels, whatever the material's kind: the water row draws its texel.
+  const role: FrameRequest = { ...litFrame(743, 'realistic-v1', handles), debugOutput: { kind: 'role', role: 'baseColor' } };
   return {
-    resources: { seq: 1, commands: [texturedQuad(1) as MeshCommand, stone, water] }, world,
+    resources: { seq: 1, commands: [texturedQuad(1) as MeshCommand, flatTexture(2, texel, true), stone, water] }, world,
     views: [
       { frame: lit, samples: [litSample('a standard row, lit', lit, 16, 32, -5, 931, { material: stone, texels: {}, tint: WHITE, light: [255, 255], ...QUAD_FRAGMENT }), skySample('the water row, skipped: the sky', lit, 48, 32)] },
-      { frame: unlit, samples: [{ name: 'the water row, unlit: its base colour', x: 48, y: 32, entityId: 932, color: decoded(water), depth: depthAt(-5) }] },
+      { frame: unlit, samples: [{ name: 'the water row, unlit: its base colour', x: 48, y: 32, entityId: 932, color: [texel[0], texel[1], texel[2]], depth: depthAt(-5) }] },
+      {
+        frame: role,
+        samples: [
+          { name: 'the water row under the stored-role output: its stored texel', x: 48, y: 32, entityId: 932, color: [texel[0], texel[1], texel[2]], depth: depthAt(-5) },
+          { name: 'the standard row under the stored-role output: no texture in the role', x: 16, y: 32, entityId: 931, color: [255, 0, 255], depth: depthAt(-5) },
+        ],
+      },
     ],
-    skipped: [1, 0],
+    skipped: [1, 0, 0],
   };
 }
 

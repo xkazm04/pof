@@ -63,13 +63,14 @@ export function poofMaterial(c: MaterialCommand): PoofMaterial {
 /**
  * The planDraw view of a held material: itself, ready only when every texture it names is held, whether it reads a
  * vertex tangent, and for the shadow plan whether it is masked and its base-colour texture held (a masked caster cuts by
- * that texture's alpha; an opaque caster needs no texture). In a lit frame (`lit`) a `water` material is not ready: its
- * path is not drawn yet, so its rows are skipped and counted like any row whose material cannot be drawn, never shaded
- * as something else. An unlit frame draws every kind alike, the base colour alone.
+ * that texture's alpha; an opaque caster needs no texture). In a frame shaded in a look (`shaded`) a `water` material
+ * is not ready: its path is not drawn yet, so its rows are skipped and counted like any row whose material cannot be
+ * drawn, never shaded as something else. A frame drawn by the unlit variants (no lighting block, or the stored-role
+ * debug output, which shows a role's stored texels whatever the material's kind) draws every kind alike.
  */
-export const materialEntry = <M extends PoofMaterial>(m: M | undefined, textures: { has(id: number): boolean }, lit = false): MaterialPresence<M> | undefined =>
+export const materialEntry = <M extends PoofMaterial>(m: M | undefined, textures: { has(id: number): boolean }, shaded = false): MaterialPresence<M> | undefined =>
   m && {
-    material: m, ready: materialReady(m.textures, textures) && !(lit && m.water), needsTangent: m.needsTangent,
+    material: m, ready: materialReady(m.textures, textures) && !(shaded && m.water), needsTangent: m.needsTangent,
     masked: m.masked, baseColorReady: m.textures[0] !== 0 && textures.has(m.textures[0]),
   };
 

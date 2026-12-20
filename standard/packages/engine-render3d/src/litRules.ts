@@ -25,8 +25,9 @@ const saturate = (v: number): number => Math.min(1, Math.max(0, v));
 /**
  * What each texture role sampled as at the fragment: the stored bytes (r, g, b, a), with the material's wrap and uv,
  * trilinear. Omitted where the material names no texture in the role. The two `Coarse` entries are the same textures
- * sampled with the look's `normalMipBias` added to the level of detail (a look without that parameter adds 0); omitted,
- * they equal the fine sample, which is true of any texture whose levels hold one colour.
+ * sampled with a bias added to the level of detail: `baseColorCoarse` the look's `colourMipBias`, `normalCoarse` its
+ * `normalMipBias` (a look without that parameter adds 0); omitted, they equal the fine sample, which is true of any
+ * texture whose levels hold one colour.
  */
 export interface FragmentTexels {
   baseColor?: readonly number[];

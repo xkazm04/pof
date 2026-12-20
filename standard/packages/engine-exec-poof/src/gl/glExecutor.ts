@@ -475,7 +475,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
     const v = world.view();
     const shading = shadingOf(f);
     const lit = f.lighting !== undefined;
-    const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures, lit));
+    const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures, shading !== 'unlit'));
     const casters = plan.shadow?.instances ?? 0;
     ensureInstances(g, plan.instances + casters);
     let bytes = packInstances(v, plan, staging);

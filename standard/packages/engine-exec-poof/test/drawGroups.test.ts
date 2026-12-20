@@ -161,7 +161,7 @@ describe('drawGroups', () => {
     expect(Array.from(new Uint8Array(staging, at(0) + INSTANCE_OFFSETS.light, 4))).toEqual([255, 255, 255, 0]);
   });
 
-  it('a water material is not ready in a lit frame (its path is part 10b) and draws like any other in an unlit one', () => {
+  it('a water material is not ready in a frame shaded in a look (the water path is not drawn yet) and draws like any other in an unlit one', () => {
     const water = poofMaterial({ ...flatMaterial(6, [20, 60, 80, 255]), kind: 'water' });
     expect(water.water).toBe(true);
     expect(materialEntry(water, new Map())?.ready).toBe(true);

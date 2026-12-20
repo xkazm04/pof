@@ -2,13 +2,38 @@
  * The lit shader sources of both backends, read as text: what no frame can show. The stylised look's two mip biases
  * are both 2, so no capture tells them apart; the sources must still sample the normal texture with `normalMipBias`
  * and the coarse base colour with `colourMipBias`, each a constant taken from the look by name. And the two ports must
- * define the same terms, so a term added to one language is not missing from the other.
+ * define the same terms, so a term added to one language is not missing from the other, and every term must be named
+ * after the function it ports: an export of `@pof-std/engine-materials` or of `litRules.ts`, or one of a short list of
+ * helpers that port no function of their own (`HELPERS`).
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import * as materials from '@pof-std/engine-materials';
 import { LOOKS, type StylisedLook } from '@pof-std/engine-materials';
 import { litFragmentGlsl, skyFragmentGlsl } from '../src/gl/litShaders.ts';
 import { litModuleWgsl, skyModuleWgsl } from '../src/gpu/litShaders.ts';
 import { accounted, lookConstants } from '../src/lit/lookConstants.ts';
+
+/**
+ * The functions a shader defines that port no function of `engine-materials` or `litRules.ts`, each with why it exists:
+ * the two sRGB conversions of `shading.ts` (the boundary's own, which `litRules` calls), the flag reads of a material
+ * (`FLAG` in `drawGroups.ts`), the decode of a sampled role, the interpolated vertex normal, and the read of one shadow
+ * map texel (the `stored` callback `shadowReceive` takes).
+ */
+const HELPERS: Record<string, string> = {
+  srgbToLinear: 'shading.ts of engine-render3d',
+  linearToSrgb: 'shading.ts of engine-render3d',
+  has: 'the material names a texture in a role (FLAG.present)',
+  isSrgb: 'the held texture of a role is sRGB (FLAG.srgb)',
+  colourOf: 'a colour role sampled as linear RGB',
+  storedOf: 'a data role sampled as its stored bytes over 255',
+  vertexNormal: 'the interpolated vertex normal of FragmentInputs',
+  storedShadowDepth: 'the stored(tx, ty) callback of shadowReceive',
+  main: 'the GLSL entry point',
+};
+
+/** The functions `litRules.ts` of `@pof-std/engine-render3d` exports, read from its source (the package's entry exports more). */
+const LIT_RULES = new Set([...readFileSync(new URL('../../engine-render3d/src/litRules.ts', import.meta.url), 'utf8').matchAll(/^export function (\w+)\(/gm)].map((m) => m[1]));
 
 /** The stylised look with its two mip biases made different, so a swap would show. */
 const SPLIT: StylisedLook = { id: 'stylised-v1', params: { ...LOOKS['stylised-v1'].params, normalMipBias: 1, colourMipBias: 3 } };
@@ -57,6 +82,30 @@ describe('lit shader sources', () => {
       gpuSky.delete('vs');
       expect([...glSky].sort()).toEqual([...gpuSky].sort());
     }
+  });
+
+  it('every function either port defines is named after the function it ports, or is one of the named helpers', () => {
+    expect(LIT_RULES.has('shadowReceive') && LIT_RULES.has('sunVisibilityOf')).toBe(true);
+    const named = new Set([...Object.keys(materials), ...LIT_RULES, ...Object.keys(HELPERS)]);
+    const sources: string[] = [];
+    for (const look of ['realistic-v1', 'stylised-v1'] as const) {
+      for (const layout of ['pms1', 'terrain'] as const) sources.push(litFragmentGlsl({ look, layout, masked: true, pass: 'capture' }));
+      sources.push(skyFragmentGlsl(look, 'capture'));
+    }
+    const gl = new Set(sources.flatMap((s) => [...glslFunctions(s)]));
+    expect([...gl].filter((name) => !named.has(name))).toEqual([]);
+    const gpuSources: string[] = [];
+    for (const look of ['realistic-v1', 'stylised-v1'] as const) {
+      for (const layout of ['pms1', 'terrain'] as const) gpuSources.push(litModuleWgsl({ look, layout, masked: true, pass: 'capture' }));
+      gpuSources.push(skyModuleWgsl(look, 'capture'));
+    }
+    const gpu = new Set(gpuSources.flatMap((s) => [...wgslFunctions(s)]));
+    // The WGSL module also holds its entry points and the vertex stage, which the GLSL port keeps in a source of its own.
+    for (const name of ['fs', 'vs', 'place', 'turned']) gpu.delete(name);
+    expect([...gpu].filter((name) => !named.has(name))).toEqual([]);
+    // The list holds no name that is a port after all, and none that no shader defines.
+    expect(Object.keys(HELPERS).filter((name) => name in materials || LIT_RULES.has(name))).toEqual([]);
+    expect(Object.keys(HELPERS).filter((name) => !gl.has(name) && !gpu.has(name))).toEqual([]);
   });
 
   it('every parameter of both looks is read by a shader, carried by the frame, set on the sampler or left to the water path', () => {
