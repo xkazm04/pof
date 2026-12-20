@@ -16,7 +16,7 @@
  * number. Texture bytes come from the caller (`ConformanceTextures`); the colours the fixtures are stated to hold are
  * restated here as constants (a test compares them with `engine-stream`'s fixture JSON).
  *
- * The nineteen steps of boundary version 3 are `boundary3`, built in `conformanceLit.ts` and
+ * The twenty steps of boundary version 3 are `boundary3`, built in `conformanceLit.ts` and
  * `conformanceBoundary3.ts`; what the scenes share (the quad, the base frame, a sample) is in `conformanceParts.ts`.
  */
 import { defaultLights, defaultTints, emptyBatch } from './changes.ts';
