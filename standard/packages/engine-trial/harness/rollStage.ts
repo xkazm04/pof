@@ -1,0 +1,61 @@
+import { createPoofExecutor } from '@pof-std/engine-exec-poof';
+import { emptyBatch, translateScale, type ExecutorInfo } from '@pof-std/engine-render3d';
+import type { LookId } from '@pof-std/engine-materials';
+import { bareActor } from '../src/rollActor.ts';
+import { course, poseAt } from '../src/rollScore.ts';
+import { daylight, stage, type Camera } from '../src/rollStage.ts';
+
+export interface Shot {
+  tick: number;
+  camera: Camera;
+  width: number;
+  height: number;
+  look?: LookId;
+}
+
+interface Stage {
+  init(rows: number[][]): Promise<ExecutorInfo>;
+  take(shot: Shot): Promise<string>;
+  close(): void;
+}
+declare global {
+  interface Window { courier: Stage }
+}
+
+const ex = createPoofExecutor();
+const actor = bareActor();
+const set = stage(actor);
+let animation: number[][] = [];
+let frame = 0;
+const canvas = document.createElement('canvas');
+document.body.appendChild(canvas);
+window.courier = {
+  async init(rows) {
+    animation = rows;
+    const init = await ex.init({ canvas, api: 'webgl2', width: 960, height: 540 });
+    if (!init.ok) throw new Error(init.detail);
+    const resources = await ex.applyResources({ seq: 1, commands: set.commands });
+    if (!resources.ok) throw new Error(JSON.stringify(resources));
+    const create = ex.applyWorld(set.world);
+    if (!create.ok) throw new Error(JSON.stringify(create));
+    return init.info;
+  },
+
+  async take({ tick, camera, width, height, look = 'stylised-v1' }) {
+    const pose = poseAt(tick, animation[tick]);
+    const batch = emptyBatch(++frame + 1);
+    batch.transform = { handles: Uint32Array.of(set.handle), transforms: translateScale(...pose.root.position, 1) };
+    const placement = ex.applyWorld(batch);
+    if (!placement.ok) throw new Error(JSON.stringify(placement));
+    const result = ex.applyPoses!({
+      seq: frame, handles: batch.transform.handles, jointCounts: Uint16Array.of(set.count),
+      matrices: actor.skin(pose, tick).slice(0, set.count * 12), boundsRadii: Float32Array.of(2.5),
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result));
+    const f = daylight(camera, { width, height }, tick, set.handle, look, course(tick)[2]);
+    const { color, entityIds } = await ex.capture(f);
+    if (!entityIds.includes(1)) throw new Error(`No actor pixels at ${tick}`);
+    return color.toBase64();
+  },
+  close() { ex.destroy(); },
+};
