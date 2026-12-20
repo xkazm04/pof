@@ -62,6 +62,11 @@ export const PLAIN_STYLISED: StylisedLook = {
     shadeFormLevels: [0.5, 1],
     shadeFormGroundTint: [1, 0.5, 0.25],
     shadeFormSkyTint: [1, 1, 1],
+    // Shade by side: neutral (both levels 1), so no hand-worked value carries it; its own test sets levels.
+    shadeSideAxis: [1, 0, 0],
+    shadeSideLevels: [1, 1],
+    shadeSideSoftness: 0.1,
+    shadeSideFade: [0.2, 0.6],
     metalBody: 0.5,
     accentStrength: withSlot(ZEROS, 6, [1]),
     accentEdge: [0.9, 0.7],

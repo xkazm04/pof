@@ -76,9 +76,9 @@ describe('the conformance sequence', () => {
     expect(steps.slice(0, 23).filter((s) => s.notRun)).toEqual([]);
     // It has no shadow map and samples no texture level: those three steps are not run, each with its reason, never passed.
     expect(steps.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(CPU_NOT_RUN.map(([name, feature]) => [name, notRunFor(feature)]));
-    // The two refusals name the look and the hashes.
+    // The two refusals name the look and the hashes; the wrong hash is the look's own under the shading rules before this build's, and is named as such.
     expect(steps.find((s) => s.name === 'unknown-look')?.detail).toMatch(/^look 'no-such-look' is not a look this executor was built with/);
-    expect(steps.find((s) => s.name === 'wrong-look-hash')?.detail).toMatch(/^look 'realistic-v1' is not the definition this executor was built with: the frame names hash 0x[0-9a-f]{8}, this executor has 0x[0-9a-f]{8}$/);
+    expect(steps.find((s) => s.name === 'wrong-look-hash')?.detail).toMatch(/^look 'realistic-v1' is not the definition this executor was built with: the frame names hash 0x[0-9a-f]{8}, which is this look under shading rules revision 1, this executor has 0x[0-9a-f]{8} under shading rules revision 2$/);
     expect(steps.find((s) => s.name === 'bad-resource')?.detail).toMatch(/baseColor.*; .*vertex count/);
     // The reference holds no texels, so the five texture steps skip only the colours that need them, and say so.
     for (const name of ['textured', 'roles', 'replace-texture', 'shared-texture-wraps', 'failed-replace']) expect(steps.find((s) => s.name === name)?.detail).toContain('colours not checked');

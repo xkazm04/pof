@@ -3,7 +3,7 @@
  * Each rule has a frame that breaks it alone, so removing the rule from `frameRules.ts` fails its case here.
  */
 import { describe, expect, it } from 'vitest';
-import { LOOKS, LOOK_IDS, lookHash } from '@pof-std/engine-materials';
+import { LOOKS, LOOK_IDS, lookHash, SHADING_RULES_REVISION } from '@pof-std/engine-materials';
 import {
   ROW_PART, frameViolation, identity, ortho, type DebugOutput, type FrameLighting, type FrameRequest, type FrameShadow,
 } from '../src/index.ts';
@@ -56,11 +56,22 @@ describe('frameViolation', () => {
       const own = lookHash(LOOKS[look]);
       const other = (own ^ 1) >>> 0;
       const f: FrameRequest = { ...base(), lighting: { ...lighting(look), lookHash: other } };
-      expect(frameViolation(f, LIMITS)).toBe(`look '${look}' is not the definition this executor was built with: the frame names hash ${hex(other)}, this executor has ${hex(own)}`);
+      expect(frameViolation(f, LIMITS)).toBe(`look '${look}' is not the definition this executor was built with: the frame names hash ${hex(other)}, this executor has ${hex(own)} under shading rules revision ${SHADING_RULES_REVISION}`);
     }
     // The other look's hash is a wrong hash too: an id never vouches for another definition.
     const crossed: FrameRequest = { ...base(), lighting: { ...lighting('realistic-v1'), lookHash: lookHash(LOOKS['stylised-v1']) } };
     expect(frameViolation(crossed, LIMITS)).toMatch(/^look 'realistic-v1' is not the definition/);
+  });
+
+  it('refuses a frame built under other shading rules, naming the revision the frame\'s hash belongs to and this build\'s', () => {
+    expect(SHADING_RULES_REVISION).toBeGreaterThan(1);
+    for (const look of LOOK_IDS) {
+      const earlier = lookHash(LOOKS[look], 1);
+      const f: FrameRequest = { ...base(), lighting: { ...lighting(look), lookHash: earlier } };
+      expect(frameViolation(f, LIMITS)).toBe(
+        `look '${look}' is not the definition this executor was built with: the frame names hash ${hex(earlier)}, which is this look under shading rules revision 1, this executor has ${hex(lookHash(LOOKS[look]))} under shading rules revision ${SHADING_RULES_REVISION}`,
+      );
+    }
   });
 
   it('refuses a shadow block without a lighting block', () => {

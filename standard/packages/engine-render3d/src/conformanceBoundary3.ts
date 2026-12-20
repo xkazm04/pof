@@ -4,7 +4,7 @@
  * gathers them with the analytic colour steps of `conformanceLit.ts`. Pure data. No expected colour is typed in: each
  * is `litFragment`, `unlitFragment` or version 2's `shade`.
  */
-import { LOOKS, lookHash, referenceLight } from '@pof-std/engine-materials';
+import { LOOKS, lookHash, referenceLight, SHADING_RULES_REVISION } from '@pof-std/engine-materials';
 import type { LookId, Vec3 } from '@pof-std/engine-materials';
 import type { WorldChangeBatch } from './changes.ts';
 import { buildLitColourSteps, depthAt, inRow, litFrame, litStep, normalAtCosine, tintBatch, SUN_ONLY } from './conformanceLit.ts';
@@ -46,15 +46,20 @@ export interface Boundary3Scene extends LitColourSteps {
   setAttributes: DrawnStep & { before: ConformanceView; unknownHandle: WorldChangeBatch; change: WorldChangeBatch; after: ConformanceView };
   /** A lit frame naming a look id no build has. */
   unknownLook: RefusalStep;
-  /** A lit frame naming a known look with another hash. */
+  /**
+   * A lit frame naming a known look with another hash: the look's own parameters hashed under the shading rules
+   * revision before this build's, so the refusal names that revision as well as both hashes.
+   */
   wrongLookHash: RefusalStep;
   /**
    * A caster between the camera and two receivers, under a shadow map that looks down -Z. On a placed row: under the
    * caster and beside it, both well inside the map (the map's answer alone), and one of each in the fade band (the blend
    * toward the row's baked sample). On a surface with a light texture, as terrain has: under the caster, beside it (the
-   * smaller of the map's answer and the texture's r), and in the fade band (the blend toward the texture's g). The
-   * caster is not in the colour list; the receivers are in the caster list, so the frame's biases are what keeps them
-   * lit. Needs a shadow map.
+   * smaller of the map's answer and the texture's r), and in the fade band (the blend toward the texture's g). Four more
+   * samples on the row sit at the caster's right and top edges under a map shifted by a fraction of a texel, where the
+   * filter's quadratic weights of the receiver's place in its texel decide the answer (an equal-weight filter, or one
+   * that ignores that place, reads other colours there). The caster is not in the colour list; the receivers are in
+   * the caster list, so the frame's biases are what keeps them lit. Needs a shadow map.
    */
   shadow: LitStep & { expect: { casters: number } };
   /**
@@ -80,9 +85,20 @@ export interface Boundary3Scene extends LitColourSteps {
   water: LitStep;
 }
 
-/** The shadow block of the shadow steps: the map looks down -Z like the camera, one texel a pixel of the 64 x 64 frame. Biases in metres. */
-function shadowBlock(fadeStart: number, depthBias = 0.05, normalBias = 0.02): Omit<FrameShadow, 'draw'> {
-  return { viewProjection: ortho(-2, 2, -2, 2, CONFORMANCE_NEAR, CONFORMANCE_FAR), mapSize: 64, texelWorld: 4 / 64, depthBias, normalBias, fadeStart };
+/** A shift of the shadow map against the pixels, in texels along its columns and its rows. */
+type MapShift = readonly [number, number];
+const ALIGNED: MapShift = [0, 0];
+
+/**
+ * The shadow block of the shadow steps: the map looks down -Z like the camera, one texel a pixel of the 64 x 64 frame.
+ * Biases in metres. `shift` moves the map's window by that many texels toward -x and toward +y, so a pixel
+ * centre is no longer a texel centre: the receiver's place in its texel is then not 0, and the filter's weights depend
+ * on it.
+ */
+function shadowBlock(fadeStart: number, depthBias = 0.05, normalBias = 0.02, shift: MapShift = ALIGNED): Omit<FrameShadow, 'draw'> {
+  const dx = -shift[0] * (4 / 64);
+  const dy = shift[1] * (4 / 64);
+  return { viewProjection: ortho(-2 + dx, 2 + dx, -2 + dy, 2 + dy, CONFORMANCE_NEAR, CONFORMANCE_FAR), mapSize: 64, texelWorld: 4 / 64, depthBias, normalBias, fadeStart };
 }
 
 /** A caster of a shadow step as the map sees it: a square facing the light at view z, and where its coverage cuts it. */
@@ -99,11 +115,11 @@ interface MapCaster {
  * The shadow map the casters leave under `shadowBlock`: at each texel the depth of the nearest caster over the texel's
  * centre, 1 where there is none. The depth is the projection's own, so the fixture stores what an executor's map stores.
  */
-function shadowMapOf(casters: readonly MapCaster[]): (tx: number, ty: number) => number {
-  const m = shadowBlock(0).viewProjection;
+function shadowMapOf(casters: readonly MapCaster[], shift: MapShift = ALIGNED): (tx: number, ty: number) => number {
+  const m = shadowBlock(0, 0.05, 0.02, shift).viewProjection;
   return (tx, ty) => {
-    const x = ((tx + 0.5) / 64) * 4 - 2;
-    const y = 2 - ((ty + 0.5) / 64) * 4;
+    const x = ((tx + 0.5) / 64) * 4 - 2 - shift[0] * (4 / 64);
+    const y = 2 - ((ty + 0.5) / 64) * 4 + shift[1] * (4 / 64);
     let depth = 1;
     for (const c of casters) {
       if (Math.abs(x - c.x) < c.half && Math.abs(y - c.y) < c.half && (c.covers?.(x, y) ?? true)) depth = Math.min(depth, m[10] * c.z + m[14]);
@@ -121,6 +137,8 @@ const NO_CASTERS: FrameShadow['draw'] = { handles: new Uint32Array(0), lods: new
 
 const PLASTER: Rgba = [233, 227, 213, 255];
 const ROUGH = [255, 255, 0] as const;
+/** The shadow step's map shift: a pixel centre sits at f = (0.3, 0.2) in its texel. */
+const SHADOW_SHIFT: MapShift = [0.3, 0.2];
 
 function shadowStep(): Boundary3Scene['shadow'] {
   // Two receivers, 6 m from the camera, meet along the middle row. The upper one is a placed row: its baked value is its
@@ -130,6 +148,10 @@ function shadowStep(): Boundary3Scene['shadow'] {
   // shadowing themselves, so a bias applied with the wrong sign turns every lit sample dark. Both biases move a
   // receiver that faces the light the same way, so the first frame, where the depth bias is the larger, holds its sign,
   // and the second, with the normal offset alone, holds that one's.
+  // The map's window is shifted 0.3 texel toward -x and 0.2 texel toward +y against the pixels, so a receiver at a pixel
+  // centre sits at f = (0.3, 0.2) in its texel. Four samples sit at the caster's right and top edges, where the filter's weights
+  // decide the answer: an equal-weight average of the nine, or the weights of a texel centre, read other colours there.
+  // The fade starts at 0.6 of the way to the map's edge, so the top edge (at 0.5) is inside the map's own region.
   const quads: FixtureQuad[] = [
     {
       name: 'a row, under the caster, inside the map', entity: 801, x: 0, y: 2, z: -6, side: 4, sample: [24, 24], surface: { base: PLASTER, orm: ROUGH }, light: [128, 255],
@@ -137,6 +159,10 @@ function shadowStep(): Boundary3Scene['shadow'] {
         { name: 'a row, beside the caster, inside the map', sample: [40, 24] },
         { name: 'a row, under the caster, in the fade band', sample: [8, 24] },
         { name: 'a row, beside the caster, in the fade band', sample: [55, 24] },
+        { name: 'a row, just inside the caster\'s right edge: its right neighbour lit, weighed 0.32', sample: [31, 24] },
+        { name: 'a row, just outside the caster\'s right edge: its left neighbour shadowed, weighed 0.02', sample: [32, 24] },
+        { name: 'a row, just outside the caster\'s top edge', sample: [16, 15] },
+        { name: 'a row, just inside the caster\'s top edge', sample: [16, 16] },
       ],
     },
     {
@@ -148,13 +174,13 @@ function shadowStep(): Boundary3Scene['shadow'] {
     },
     { name: 'caster', entity: 810, x: -1, y: 0, z: -3, side: 2, sample: [16, 32], surface: {}, drawn: false },
   ];
-  const map = shadowMapOf([{ x: 0, y: 2, half: 2, z: -6 }, { x: 0, y: -2, half: 2, z: -6 }, { x: -1, y: 0, half: 1, z: -3 }]);
+  const map = shadowMapOf([{ x: 0, y: 2, half: 2, z: -6 }, { x: 0, y: -2, half: 2, z: -6 }, { x: -1, y: 0, half: 1, z: -3 }], SHADOW_SHIFT);
   const frames: FrameRequest[] = [
-    { ...litFrame(601, 'realistic-v1', SHADOW_LIGHT), shadow: { ...shadowBlock(0.5), draw: NO_CASTERS } },
-    { ...litFrame(602, 'realistic-v1', SHADOW_LIGHT), shadow: { ...shadowBlock(0.5, 0, 0.05), draw: NO_CASTERS } },
+    { ...litFrame(601, 'realistic-v1', SHADOW_LIGHT), shadow: { ...shadowBlock(0.6, 0.05, 0.02, SHADOW_SHIFT), draw: NO_CASTERS } },
+    { ...litFrame(602, 'realistic-v1', SHADOW_LIGHT), shadow: { ...shadowBlock(0.6, 0, 0.05, SHADOW_SHIFT), draw: NO_CASTERS } },
   ];
   const step = litStep(
-    'the shadow map and its fade, on a placed row and on a light-textured (terrain) surface: a caster above two receivers that cast too, judged four texels and more from every edge, with both biases and with the normal offset alone',
+    'the shadow map, its filter and its fade, on a placed row and on a light-textured (terrain) surface: a caster above two receivers that cast too, judged four texels and more from every edge and at the caster\'s edges under a map shifted by a fraction of a texel (the quadratic weights decide there), with both biases and with the normal offset alone',
     quads, frames,
     { needs: ['shadow-map'], shadowMap: map, casters: (h) => ({ handles: Uint32Array.from(h), lods: new Uint8Array(h.length), parts: new Uint16Array(h.length).fill(ROW_PART) }) },
   );
@@ -245,9 +271,13 @@ function waterStep(): LitStep {
     return { u: p[1] / 4 + 0.5, v: 0.5 + p[0] / 4 };
   };
   const SHORE: [number, number] = [40, 53];
-  const DEEP: [number, number] = [40, 10];
+  // Each sample's pixel puts both wave samples inside one half of the texture (the builder refuses one that does not):
+  // since B is turned (`WATER_TRANSFORM_B`), that depends on both u and v. The shore reads the left half in A and the right
+  // in B, the deep water the right in both and the shallower water the left in both, so their wave normals all differ
+  // (the whiteout blend is symmetric: left-right and right-left would give one normal).
+  const DEEP: [number, number] = [56, 10];
   // 0.46 m of water: the sun's share of the colour is larger than in deep water, so the map's shadow shows.
-  const MID: [number, number] = [40, 42];
+  const MID: [number, number] = [36, 42];
   const frame = (n: number, look: LookId, tick: number, shadowed: boolean, debugOutput?: DebugOutput): FrameRequest => {
     const f: FrameRequest = {
       ...litFrame(n, look), tick, alpha: 0, draw: { handles: Uint32Array.of(handles[0]), lods: new Uint8Array(1) }, ...(debugOutput ? { debugOutput } : {}),
@@ -431,7 +461,8 @@ export function buildBoundary3Scene(): Boundary3Scene {
     maskedCoverage: maskedStep(),
     setAttributes: setAttributesStep(),
     unknownLook: refusalStep(651, 861, 'no-such-look' as LookId, own),
-    wrongLookHash: refusalStep(661, 871, 'realistic-v1', (own ^ 1) >>> 0),
+    // The look's own parameters under the shading rules before this build's: the refusal names that revision.
+    wrongLookHash: refusalStep(661, 871, 'realistic-v1', lookHash(LOOKS['realistic-v1'], SHADING_RULES_REVISION - 1)),
     shadow: shadowStep(),
     shadowPart: shadowPartStep(),
     water: waterStep(),

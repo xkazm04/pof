@@ -7,7 +7,7 @@ import { applyFog, fogColor, lookFogAmount } from './fog.ts';
 import type { LightInputs } from './inputs.ts';
 import type { LookDefinition } from './looks.ts';
 import { schlick, specularLobe } from './realistic.ts';
-import { hemisphereAmbient, skyGradient, sunLight } from './sky.ts';
+import { hemisphereAmbient, skyReflection, sunLight } from './sky.ts';
 import { bandLight, stylisedShade, stylisedSunLight } from './stylised.ts';
 import { add, dot, mix3, mul, normalizeOr, reflectView, saturate, scale, smoothstep, UP, type Vec3 } from './vec.ts';
 
@@ -54,7 +54,7 @@ export function waterGlint(look: LookDefinition, l: LightInputs, n: Vec3, v: Vec
  *   body     = colour x waterBodyLight(N)         (the look's diffuse light: continuous, or banded with tinted shade)
  *   shore    = 1 - exp(-waterShoreFade x d)
  *   F        = schlick(waterF0, clamp(N.V, 0, 1))
- *   surface  = mix(body, skyGradient(reflectView(V, N)), F x shore)
+ *   surface  = mix(body, skyReflection(reflectView(V, N)), F x shore)   (the sky only: no ground)
  *   lit      = surface + waterGlint(N, V) x shore
  *   result   = mix(lit, fogColor, lookFogAmount)
  *
@@ -72,7 +72,7 @@ export function waterColor(look: LookDefinition, depth: number, normal: Vec3, l:
   const body = mul(colour, waterBodyLight(look, l, n));
   const shore = 1 - Math.exp(-p.waterShoreFade * d);
   const reflectance = schlick(p.waterF0, saturate(dot(n, v)));
-  const surface = mix3(body, skyGradient(look, l, reflectView(v, n)), reflectance * shore);
+  const surface = mix3(body, skyReflection(look, l, reflectView(v, n)), reflectance * shore);
   const lit = add(surface, scale(waterGlint(look, l, n, v), shore));
   return applyFog(lit, fogColor(look, l), lookFogAmount(look, l));
 }

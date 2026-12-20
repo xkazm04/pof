@@ -1,7 +1,7 @@
 /**
  * The sun and the sky: how much sun reaches a point, the ambient light a normal collects from the dome, and the
  * dome's colour in a direction. The same gradient is the picture of the sky and the environment the realistic
- * specular term and the water reflect.
+ * specular term reflects; water reflects its sky without the ground (`skyReflection`).
  */
 import type { LightInputs } from './inputs.ts';
 import type { LookDefinition } from './looks.ts';
@@ -51,6 +51,17 @@ export function skyGradient(look: LookDefinition, l: LightInputs, d: Vec3): Vec3
   const p = look.params;
   const sky = mix3(l.skyHorizon, l.skyZenith, Math.pow(saturate(d[1]), p.skyExponent));
   return mix3(l.ground, sky, smoothstep(-p.horizonSoftness, p.horizonSoftness, d[1]));
+}
+
+/**
+ * The sky as water reflects it, in unit direction `d`: `mix(skyHorizon, skyZenith, clamp(d.y, 0, 1) ^ skyExponent)`.
+ * It is `skyGradient`'s sky without the ground: above the horizon band the two agree, and on and below the horizon it
+ * is the horizon colour. A wave that tilts the mirror direction under the horizon then reflects the far sky at the
+ * horizon instead of the ground, which on a rippled river read as brown patches across half the surface (ledger R48).
+ * Solid materials keep the ground in their environment (`environmentColor` reads `skyGradient`).
+ */
+export function skyReflection(look: LookDefinition, l: LightInputs, d: Vec3): Vec3 {
+  return mix3(l.skyHorizon, l.skyZenith, Math.pow(saturate(d[1]), look.params.skyExponent));
 }
 
 /**

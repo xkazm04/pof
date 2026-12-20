@@ -282,9 +282,13 @@ export type ResourceResult =
  * to its width within 1 % (the map is square), `texelWorld` equal to the projection's width over `mapSize` within 1 %,
  * and the caster list's three arrays of one length. Nothing is clamped, truncated, wrapped or replaced by a default.
  * - The look check. `lighting.look` must be a look this build of the executor has, and `lighting.lookHash` exactly the
- *   hash this build computes for it (`lookHash(LOOKS[look])`). Otherwise the frame is not drawn, and the message names
- *   the id and both hashes: the frame's and this build's (or says this build has none for the id). An executor never
- *   draws a look it was not built with, and never a default look in its place.
+ *   hash this build computes for it (`lookHash(LOOKS[look])`). The hash covers the shading rules revision
+ *   (`SHADING_RULES_REVISION` of `@pof-std/engine-materials`, raised whenever the shading arithmetic or these fragment
+ *   rules change), so a look's identity changes when its arithmetic does, even with every parameter the same.
+ *   Otherwise the frame is not drawn, and the message names the id and both hashes: the frame's and this build's with
+ *   this build's revision, and the earlier revision the frame's hash belongs to when it is this look's under one (or
+ *   says this build has none for the id). An executor never draws a look it was not built with, nor under rules it
+ *   was not built with, and never a default look in its place.
  * - Viewport. A viewport side must be an integer in 1..`maxTextureSize`. For any other (0, a fraction, above the
  *   limit) the message contains `viewport`. `encodeFrame` refuses a side that is not an integer in 0..4294967295, so a
  *   kernel never receives a size nobody asked for.
@@ -334,8 +338,13 @@ export type ResourceResult =
  *   is shadowed when the moved receiver's shadow depth, less `depthBias` metres (converted to depth units by the length
  *   of the projection's depth row), is GREATER than the stored depth; at equality it is lit. A receiver whose shadow depth
  *   lies outside 0..1 is lit by the map whatever the map holds there, so ground beyond the light's far plane is never
- *   shadowed by nothing; a texel outside the map counts as cleared. The map's answer is a fixed 3 by 3
- *   percentage-closer filter: those comparisons at the nine texels around the receiver's, averaged. `texelWorld` is the
+ *   shadowed by nothing; a texel outside the map counts as cleared. The map's answer is a 3 by 3 percentage-closer
+ *   filter of nine explicit comparisons at the receiver's texel and the eight around it, each weighed by separable
+ *   quadratic weights of the receiver's place in its texel: per axis `f = fract(texel coordinate) - 0.5` and the
+ *   weights `0.5 (0.5 - f)^2`, `0.75 - f^2` and `0.5 (0.5 + f)^2` for the texel below, its own and the one above
+ *   (`shadowFilterWeights`), the two axes' weights multiplied. The answer is then continuous as a receiver crosses a
+ *   texel, and the comparisons stay explicit (a comparison sampler filters as the implementation chooses). The receiver's
+ *   own comparison alone stays available for diagnostics (`shadowReceive`'s `texel`). `texelWorld` is the
  *   size of one texel in metres (the frame rules hold it to the projection's width over `mapSize` within 1 %): the
  *   filter and `normalBias` are measured against it. The shadow pass culls no face: a triangle casts
  *   whichever way it faces the light.
@@ -356,15 +365,18 @@ export type ResourceResult =
  * mathematical one on non-negative operands, which the frame rules guarantee: `tick` is an integer in 0..4294967295 and
  * `alpha` is in 0..1).
  *
- * Water (`waterFragment` is the arithmetic; ledger R44). In a lit frame a material of kind `water` takes the water path:
- * `toByte(toDisplay(look, waterColor(look, depth, normal, light), lighting.exposure))`.
+ * Water (`waterFragment` is the arithmetic; ledger R44, corrected in R48). In a lit frame a material of kind `water`
+ * takes the water path: `toByte(toDisplay(look, waterColor(look, depth, normal, light), lighting.exposure))`. Water
+ * reflects the sky only (`skyReflection`: the horizon colour on and below the horizon, never the ground).
  * - Depth: the vertex colour's alpha (a byte over 255) times `WATER_DEPTH_RANGE`, 4 m (`WATER_DEPTH_RANGE_METRES` of
  *   `@pof-std/contracts`, restated by the boundary). The colour's rgb and the base-colour texture do not enter.
  * - The wave normal (`waterUv`, `waterNormal`): the normal texture sampled twice, with the material's sampler, the
  *   look's `normalMipBias` and the frame's anisotropy like any normal texture, at `a = uv + t x WATER_SCROLL_A / 60` and
- *   `b = uv x WATER_SCALE_B + t x WATER_SCROLL_B / 60`, where uv is the material's (mesh uv x scale + offset), t is
- *   material time in seconds, `WATER_SCROLL_A` is (1, 1) and `WATER_SCROLL_B` (-1, 2) whole tiles per 60 s, and
- *   `WATER_SCALE_B` is 2 (an integer, so a uv jump of whole tiles at a cell border stays whole: no seam). Each texel
+ *   `b = (1.75u - 0.75v, 0.75u + 1.75v) + t x WATER_SCROLL_B / 60` (`WATER_TRANSFORM_B`: a turn and a scale, so the two
+ *   samples' tiles never line up), where uv = (u, v) is the material's (mesh uv x scale + offset), t is material time in
+ *   seconds, and `WATER_SCROLL_A` is (1, 1) and `WATER_SCROLL_B` (-1, 2) whole tiles per 60 s. Each entry of the transform
+ *   is a multiple of 1/4, so the 4-tile uv jump at a cell border (`WATER_CELL_TILES`: 32 m cells, 8 m tiles) stays
+ *   whole in b (`waterTransformKeepsCellBorders`): no seam. Each texel
  *   decodes as any tangent-space normal texel; the two combine as `normalize(a.x + b.x, a.y + b.y, a.z x b.z)` and go to
  *   world space with the row's tangent frame as any tangent-space normal does. Without a normal texture, the vertex
  *   normal.

@@ -166,8 +166,21 @@ export function shadowTexelLit(receiverDepth: number, biasDepth: number, storedD
 }
 
 /**
+ * The shadow filter's weights along one axis, for the receiver's place in its texel `f = fract(texel coordinate) - 0.5`
+ * (-0.5 at the texel's low edge, 0 at its centre): the quadratic B-spline
+ *   left = 0.5 (0.5 - f)^2,   centre = 0.75 - f^2,   right = 0.5 (0.5 + f)^2,
+ * for the texel below, the receiver's own and the one above. They sum to 1, and they meet continuously at a texel
+ * border (the end of one texel weighs its centre and the next as the start of the next weighs them), so a shadow's edge
+ * moves smoothly as a receiver crosses texels instead of stepping (ledger R48; the whole-texel average it replaces made
+ * near-camera shadow edges three grey stair steps).
+ */
+export function shadowFilterWeights(f: number): [number, number, number] {
+  return [0.5 * (0.5 - f) * (0.5 - f), 0.75 - f * f, 0.5 * (0.5 + f) * (0.5 + f)];
+}
+
+/**
  * What the shadow map answers at a receiver: the answer of the receiver's own texel before the filter (`texel`: 0
- * shadowed, 1 lit), its visibility after the 3 by 3 filter (0 shadowed .. 1 lit) and where the receiver sits in the map
+ * shadowed, 1 lit, kept for diagnostics), its visibility after the 3 by 3 filter (0 shadowed .. 1 lit) and where the receiver sits in the map
  * (`edge`, the fade weight's input: `shadowFade(edge, fadeStart)`). `stored(tx, ty)` reads the map's depth at a texel, column 0 at the projection's left (clip
  * x = -1) and row 0 at its top (clip y = +1); the map is cleared to 1 and holds the nearest caster's depth.
  *
@@ -176,13 +189,16 @@ export function shadowTexelLit(receiverDepth: number, biasDepth: number, storedD
  *   moved  = position + geometricNormal x normalBias        (metres)
  *   c      = viewProjection x moved;  depth = c.z
  *   depth outside 0..1: texel 1, visibility 1               (beyond the light's planes nothing is shadowed by nothing)
- *   tx     = floor((c.x x 0.5 + 0.5) x mapSize),  ty = floor((0.5 - c.y x 0.5) x mapSize)
+ *   u      = (c.x x 0.5 + 0.5) x mapSize,  v = (0.5 - c.y x 0.5) x mapSize      (continuous texel coordinates)
+ *   tx     = floor(u),  ty = floor(v);   fx = u - tx - 0.5,  fy = v - ty - 0.5
  *   bias   = depthBias x shadowDepthScale(viewProjection)   (metres to depth units)
- *   texel  = `shadowTexelLit(depth, bias, stored(tx, ty))`; a texel outside the map counts as cleared, so lit
- *   visibility = the share of the nine texels (tx + -1..1, ty + -1..1) that are lit by the same comparison
+ *   lit(x, y) = `shadowTexelLit(depth, bias, stored(x, y))` as 1 or 0; a texel outside the map counts as cleared, so 1
+ *   texel  = lit(tx, ty)
+ *   visibility = sum over i, j in -1..1 of  shadowFilterWeights(fx)[i + 1] x shadowFilterWeights(fy)[j + 1] x lit(tx + i, ty + j)
  *
  * `texelWorld` is the size of one of those texels in metres (the frame rules hold it to the projection's width over
- * `mapSize`), so the filter spans three texels of that size and `normalBias` is chosen against it.
+ * `mapSize`), so the filter spans three texels of that size and `normalBias` is chosen against it. The nine comparisons
+ * are explicit (a hardware comparison sampler filters as the implementation likes; WebGPU leaves it open).
  */
 export function shadowReceive(
   s: FrameShadow, position: Vec3, geometricNormal: Vec3, stored: (tx: number, ty: number) => number,
@@ -196,20 +212,24 @@ export function shadowReceive(
   const c = clip([position[0] + geometricNormal[0] * s.normalBias, position[1] + geometricNormal[1] * s.normalBias, position[2] + geometricNormal[2] * s.normalBias]);
   const depth = c[2];
   if (!(depth >= 0 && depth <= 1)) return { texel: 1, visibility: 1, edge };
-  const tx = Math.floor((c[0] * 0.5 + 0.5) * s.mapSize);
-  const ty = Math.floor((0.5 - c[1] * 0.5) * s.mapSize);
+  const u = (c[0] * 0.5 + 0.5) * s.mapSize;
+  const v = (0.5 - c[1] * 0.5) * s.mapSize;
+  const tx = Math.floor(u);
+  const ty = Math.floor(v);
+  const wx = shadowFilterWeights(u - tx - 0.5);
+  const wy = shadowFilterWeights(v - ty - 0.5);
   const bias = s.depthBias * shadowDepthScale(m);
   const litAt = (x: number, y: number): boolean => !(x >= 0 && y >= 0 && x < s.mapSize && y < s.mapSize) || shadowTexelLit(depth, bias, stored(x, y));
-  let lit = 0;
+  let visibility = 0;
   let texel = 0;
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       if (!litAt(tx + dx, ty + dy)) continue;
-      lit++;
+      visibility += wx[dx + 1] * wy[dy + 1];
       if (dx === 0 && dy === 0) texel = 1;
     }
   }
-  return { texel, visibility: lit / 9, edge };
+  return { texel, visibility, edge };
 }
 
 /* ------------------------------------------------------------------------------------------------ the water path */
@@ -225,10 +245,24 @@ export const WATER_SCROLL_A: readonly [number, number] = [1, 1];
 /** Sample B's scroll: whole tiles per material-time period (60 s), along u and v. */
 export const WATER_SCROLL_B: readonly [number, number] = [-1, 2];
 /**
- * Sample B's uv scale. An integer, so a uv that jumps by a whole number of tiles at a cell border (each cell's water
- * mesh has uvs of its own, the world position's phase on the tile) jumps by a whole number of tiles in B too: no seam.
+ * Sample B's uv transform, row by row: `b = (T[0] u + T[1] v, T[2] u + T[3] v)`, here `(1.75u - 0.75v, 0.75u + 1.75v)`:
+ * a turn of about 23 degrees and a scale of about 1.9, so the two samples' tiles never line up and the 8 m tile does
+ * not show as a grid across the river (ledger R48). Each entry is a multiple of 1/4, which `waterTransformKeepsCellBorders`
+ * holds it to: each cell's water mesh has uvs of its own (the world position's phase on the tile), so at a cell border
+ * uv jumps by `WATER_CELL_TILES` whole tiles, and B must jump by whole tiles too, or the waves show a seam there.
  */
-export const WATER_SCALE_B = 2;
+export const WATER_TRANSFORM_B: readonly [number, number, number, number] = [1.75, -0.75, 0.75, 1.75];
+/** Water tiles across a streaming cell: a 32 m cell over the cooked water's 8 m tile. A uv jump at a cell border is a multiple of this. */
+export const WATER_CELL_TILES = 4;
+
+/**
+ * Whether the uv transform `t` (as `WATER_TRANSFORM_B`) maps a jump of `cellTiles` whole tiles along u, and one along v,
+ * to whole tiles: `t[0] k, t[1] k, t[2] k, t[3] k` all integers for `k = cellTiles` (within 1e-9). Any jump at a cell border is
+ * a sum of those two, so when this holds the waves meet across every border.
+ */
+export function waterTransformKeepsCellBorders(t: readonly number[], cellTiles: number): boolean {
+  return t.every((x) => Math.abs(x * cellTiles - Math.round(x * cellTiles)) < 1e-9);
+}
 /** Seconds of material time per period (`MATERIAL_TIME_PERIOD_TICKS` over `MATERIAL_TICKS_PER_SECOND`). */
 const PERIOD_SECONDS = 60;
 
@@ -236,13 +270,16 @@ const PERIOD_SECONDS = 60;
  * Where a water fragment samples its normal texture twice, at material time `t` (`materialTime(tick, alpha)`, seconds)
  * and the material's uv `uv` (mesh uv x scale + offset, as every texture is sampled):
  *   a = uv + t x WATER_SCROLL_A / 60
- *   b = uv x WATER_SCALE_B + t x WATER_SCROLL_B / 60
+ *   b = (T[0] u + T[1] v, T[2] u + T[3] v) + t x WATER_SCROLL_B / 60,  T = WATER_TRANSFORM_B
  * Each scroll moves a whole number of tiles in 60 s, so the pattern repeats with material time and the wrap is unseen.
  */
 export function waterUv(uv: readonly number[], t: number): { a: [number, number]; b: [number, number] } {
   return {
     a: [uv[0] + (t * WATER_SCROLL_A[0]) / PERIOD_SECONDS, uv[1] + (t * WATER_SCROLL_A[1]) / PERIOD_SECONDS],
-    b: [uv[0] * WATER_SCALE_B + (t * WATER_SCROLL_B[0]) / PERIOD_SECONDS, uv[1] * WATER_SCALE_B + (t * WATER_SCROLL_B[1]) / PERIOD_SECONDS],
+    b: [
+      WATER_TRANSFORM_B[0] * uv[0] + WATER_TRANSFORM_B[1] * uv[1] + (t * WATER_SCROLL_B[0]) / PERIOD_SECONDS,
+      WATER_TRANSFORM_B[2] * uv[0] + WATER_TRANSFORM_B[3] * uv[1] + (t * WATER_SCROLL_B[1]) / PERIOD_SECONDS,
+    ],
   };
 }
 

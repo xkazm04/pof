@@ -29,11 +29,16 @@ import {
   paletteResponse,
   reflectView,
   schlick,
+  LOOKS,
   shadeForm,
   shadeLight,
+  shadeSide,
+  shadeSideAxis,
   shadowBand,
   skyColor,
   skyGradient,
+  skyReflection,
+  stylisedShade,
   smoothstep,
   specularF0,
   specularLobe,
@@ -228,6 +233,17 @@ describe('the sun and the sky', () => {
     closeTo(skyGradient(PLAIN_REALISTIC, PLAIN_LIGHT, [0, -1, 0]), [0.2, 0.1, 0], 12);
   });
 
+  it('the sky reflection is the gradient\'s sky without the ground: the horizon colour on and below the horizon', () => {
+    closeTo(skyReflection(PLAIN_REALISTIC, PLAIN_LIGHT, [0, 1, 0]), [0, 0, 1], 12);
+    closeTo(skyReflection(PLAIN_REALISTIC, PLAIN_LIGHT, [Math.sqrt(1 - 0.0625), 0.25, 0]), [0.5, 0.5, 1], 12);
+    closeTo(skyReflection(PLAIN_REALISTIC, PLAIN_LIGHT, [1, 0, 0]), [1, 1, 1], 12);
+    closeTo(skyReflection(PLAIN_REALISTIC, PLAIN_LIGHT, [Math.sqrt(1 - 0.0025), -0.05, 0]), [1, 1, 1], 12);
+    closeTo(skyReflection(PLAIN_REALISTIC, PLAIN_LIGHT, [0, -1, 0]), [1, 1, 1], 12);
+    // Above the gradient's blend band it is the gradient itself.
+    const d: Vec3 = [Math.sqrt(1 - 0.04), 0.2, 0];
+    closeTo(skyReflection(PLAIN_REALISTIC, PLAIN_LIGHT, d), skyGradient(PLAIN_REALISTIC, PLAIN_LIGHT, d), 12);
+  });
+
   it('the sun glow is radiance times strength times the cosine to the sun to the exponent, and sets with the sun', () => {
     closeTo(sunGlow(PLAIN_REALISTIC, PLAIN_LIGHT, [0, 1, 0]), [1, 1, 1], 12); // 2 x 0.5 x 1
     closeTo(sunGlow(PLAIN_REALISTIC, PLAIN_LIGHT, [Math.sqrt(0.75), 0.5, 0]), [0.25, 0.25, 0.25], 12); // 2 x 0.5 x 0.5^2
@@ -396,6 +412,44 @@ describe('the stylised terms', () => {
       const a = shadeForm(PLAIN_STYLISED, i / 1000);
       const b = shadeForm(PLAIN_STYLISED, (i + 1) / 1000);
       for (let c = 0; c < 3; c++) expect(Math.abs(a[c] - b[c])).toBeLessThan(0.01); // steepest slope 7.5 a unit of y x 0.875
+    }
+  });
+
+  it('the side axis is the horizontal direction square to the baked sun\'s, about (-0.774, 0, 0.633) for the trial\'s sun', () => {
+    const axis = shadeSideAxis([0.45, 0.7, 0.55]);
+    const flat = Math.hypot(0.45, 0.55);
+    closeTo(axis, [-0.55 / flat, 0, 0.45 / flat], 12);
+    closeTo(axis, [-0.774, 0, 0.633], 3);
+    expect(axis[0] * 0.45 + axis[2] * 0.55).toBeCloseTo(0, 12);
+    // Overhead there is no horizontal direction: +x then.
+    closeTo(shadeSideAxis([0, 1, 0]), [1, 0, 0], 12);
+  });
+
+  it('shade by side: on a wall, a softened step of N . axis between the two levels; faded out on surfaces facing up or down', () => {
+    // Levels (0.8, 1.2), softness 0.2, fade from |y| 0.2 to 0.6, axis +x.
+    const look = { ...PLAIN_STYLISED, params: { ...PLAIN_STYLISED.params, shadeSideAxis: [1, 0, 0] as const, shadeSideLevels: [0.8, 1.2] as const, shadeSideSoftness: 0.2, shadeSideFade: [0.2, 0.6] as const } };
+    expect(shadeSide(look, [1, 0, 0])).toBeCloseTo(1.2, 12);
+    expect(shadeSide(look, [-1, 0, 0])).toBeCloseTo(0.8, 12);
+    expect(shadeSide(look, [0, 0, 1])).toBeCloseTo(1, 12); // square to the axis: the middle of the step
+    // N . axis = 0.1: smoothstep(-0.2, 0.2, 0.1) = 0.84375.
+    expect(shadeSide(look, [0.1, 0, Math.sqrt(0.99)])).toBeCloseTo(0.8 + 0.4 * 0.84375, 12);
+    // Facing up or down: no side at all.
+    expect(shadeSide(look, [0, 1, 0])).toBe(1);
+    expect(shadeSide(look, [0, -1, 0])).toBe(1);
+    // |y| = 0.4, halfway through the fade: half the step's departure from 1.
+    const tilted: Vec3 = [Math.sqrt(1 - 0.16), 0.4, 0]; // N . axis 0.9165: the top level
+    expect(shadeSide(look, tilted)).toBeCloseTo(1 + 0.2 * 0.5, 12);
+    expect(shadeSide(look, [tilted[0], -0.4, 0])).toBeCloseTo(1 + 0.2 * 0.5, 12);
+    // The two shaded walls of an L-shaped corner whose walls face -x and -z under the trial's sun get different tones.
+    const trial = LOOKS['stylised-v1'];
+    expect(Math.abs(shadeSide(trial, [-1, 0, 0]) - shadeSide(trial, [0, 0, -1]))).toBeGreaterThan(0.25);
+  });
+
+  it('the stylised shade is the shade light times the form by y times the side', () => {
+    const look = { ...PLAIN_STYLISED, params: { ...PLAIN_STYLISED.params, shadeSideAxis: [1, 0, 0] as const, shadeSideLevels: [0.8, 1.2] as const, shadeSideSoftness: 0.2, shadeSideFade: [0.2, 0.6] as const } };
+    for (const n of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 1, 0], [Math.sqrt(0.84), 0.4, 0]] as Vec3[]) {
+      const want = shadeLight(look, hemisphereAmbient(PLAIN_LIGHT, n)).map((c, i) => c * shadeForm(look, n[1])[i] * shadeSide(look, n));
+      closeTo(stylisedShade(look, PLAIN_LIGHT, n), want, 12);
     }
   });
 

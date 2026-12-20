@@ -11,14 +11,15 @@ import { renderSwatchSheet } from './swatchSheet.ts';
 const TARGET = process.env.POF_TRIAL_SWATCHES;
 
 describe('the swatch sheet', () => {
-  it('draws both looks: twelve columns, four rows a look, and the two halves are different pictures', () => {
+  it('draws both looks: twelve columns, five rows a look (the last the architecture), and the two halves are different pictures', () => {
     const sheet = renderSwatchSheet(12);
     expect(sheet.width).toBe(12 * 16);
-    expect(sheet.height % 8).toBe(0);
+    expect(sheet.height % 2).toBe(0);
     expect(sheet.rgb).toHaveLength(sheet.width * sheet.height * 3);
-    expect(sheet.labels).toHaveLength(96);
+    expect(sheet.labels).toHaveLength(102);
     expect(sheet.labels[0].text).toBe('realistic-v1: plaster sun');
-    expect(sheet.labels[48].text).toBe('stylised-v1: plaster sun');
+    expect(sheet.labels[48].text).toBe('realistic-v1: L corner, the shaded side');
+    expect(sheet.labels[51].text).toBe('stylised-v1: plaster sun');
     const half = sheet.rgb.length / 2;
     let different = 0;
     for (let i = 0; i < half; i++) if (Math.abs(sheet.rgb[i] - sheet.rgb[half + i]) > 6) different++;
@@ -44,5 +45,8 @@ describe('the swatch sheet', () => {
     const written = await sharp(TARGET as string).metadata();
     expect(written.width).toBe(sheet.width);
     expect(written.height).toBe(sheet.height);
-  });
+    // The same sheet in greyscale, beside it: the stylised look should be recognisable without its colour.
+    const grey = (TARGET as string).replace(/\.png$/i, '') + '-grey.png';
+    await sharp(TARGET as string).greyscale().png().toFile(grey);
+  }, 180_000);
 });

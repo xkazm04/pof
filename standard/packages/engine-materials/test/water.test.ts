@@ -1,6 +1,6 @@
 /** `waterColor` on the round fixtures, every number worked out by hand, then the properties the river needs. */
 import { describe, expect, it } from 'vitest';
-import { applyFog, fogColor, LOOK_IDS, LOOKS, lookFogAmount, referenceLight, waterBodyLight, waterColor, waterGlint, type Vec3 } from '../src/index.ts';
+import { applyFog, fogColor, hemisphereAmbient, LOOK_IDS, LOOKS, lookFogAmount, referenceLight, waterBodyLight, waterColor, waterGlint, type Vec3 } from '../src/index.ts';
 import { closeTo, lumaOf, PLAIN_LIGHT, PLAIN_REALISTIC, PLAIN_STYLISED } from './fixtures.ts';
 
 const UP: Vec3 = [0, 1, 0];
@@ -68,10 +68,25 @@ describe('waterColor on the round fixtures', () => {
     closeTo(waterColor(PLAIN_STYLISED, 1000, UP, PLAIN_LIGHT), [2.21928823, 2.45575292, 2.85805876], 8);
   });
 
-  it('a grazing view reflects the sky fully: Fresnel reaches 1', () => {
-    // View along the surface: N.V = 0, the mirror direction is the view reversed, on the horizon: half ground, half horizon.
+  it('a grazing view reflects the sky fully: Fresnel reaches 1, and on the horizon the reflection is the horizon colour, not the ground', () => {
+    // View along the surface: N.V = 0, the mirror direction is the view reversed, on the horizon: the horizon (1, 1, 1).
     const grazing = { ...PLAIN_LIGHT, view: [1, 0, 0] as const, sunVisibility: 0 };
-    closeTo(waterColor(PLAIN_REALISTIC, 1000, UP, grazing), [0.6, 0.55, 0.5], 9);
+    closeTo(waterColor(PLAIN_REALISTIC, 1000, UP, grazing), [1, 1, 1], 9);
+  });
+
+  it('reflects the sky only: a wave that tilts the mirror direction below the horizon reflects the horizon colour', () => {
+    // A view 10 degrees above the water and a wave tilted 8 degrees away from the camera: the mirror direction points
+    // 6 degrees below the horizon, where the gradient is all ground. Fresnel at N.V = sin(2 degrees); the reflection is
+    // the horizon (1, 1, 1), so the ground's brown (0.2, 0.1, 0) never shows on water.
+    const e = (10 * Math.PI) / 180;
+    const w = (8 * Math.PI) / 180;
+    const view: Vec3 = [Math.cos(e), Math.sin(e), 0];
+    const normal: Vec3 = [-Math.sin(w), Math.cos(w), 0];
+    const light = { ...PLAIN_LIGHT, view, sunVisibility: 0 };
+    const nDotV = Math.sin(e - w);
+    const fresnel = 0.02 + 0.98 * (1 - nDotV) ** 5;
+    const body = [0.1, 0.2, 0.3].map((c, i) => c * hemisphereAmbient(PLAIN_LIGHT, normal)[i]);
+    closeTo(waterColor(PLAIN_REALISTIC, 1000, normal, light), body.map((b) => b * (1 - fresnel) + fresnel), 9);
   });
 
   it('is fogged like any surface', () => {

@@ -3,7 +3,7 @@
  * kernel, which mirrors them). One function, so no executor re-implements the viewport rule or the look check, and no
  * executor draws a frame it cannot honour with a default of its own.
  */
-import { LOOKS, LOOK_IDS, lookHash } from '@pof-std/engine-materials';
+import { LOOKS, LOOK_IDS, lookHash, SHADING_RULES_REVISION } from '@pof-std/engine-materials';
 import { FRAME_RULES, isFiniteF32, isU32, unitInterval } from './checks.ts';
 import { DEBUG_KINDS } from './frame.ts';
 import type { FrameLighting, FrameRequest, FrameShadow } from './frame.ts';
@@ -41,6 +41,15 @@ const f32 = Math.fround;
 let ownHashes: ReadonlyMap<string, number> | undefined;
 const hashOfOwn = (id: string): number | undefined => (ownHashes ??= new Map(LOOK_IDS.map((look) => [look, lookHash(LOOKS[look])]))).get(id);
 
+/**
+ * The earlier shading rules revision under which look `id`'s parameters hash to `hash`, if any: a frame built by a spine
+ * whose arithmetic is older than this executor's is then refused with that revision named, not only a hash.
+ */
+function earlierRules(id: (typeof LOOK_IDS)[number], hash: number): number | undefined {
+  for (let r = 1; r < SHADING_RULES_REVISION; r++) if (lookHash(LOOKS[id], r) === hash) return r;
+  return undefined;
+}
+
 /** The world width a shadow projection spans: clip x runs -1..1 over `2 / |row 0|` metres. Infinity when the row has no length. */
 export function shadowWidth(viewProjection: ArrayLike<number>): number {
   return 2 / Math.hypot(f32(viewProjection[0]), f32(viewProjection[4]), f32(viewProjection[8]));
@@ -56,7 +65,11 @@ function lightingViolation(l: FrameLighting): string | undefined {
   if (own === undefined) {
     return `look '${String(l.look)}' is not a look this executor was built with (it has ${LOOK_IDS.join(', ')}): the frame names hash ${hex(l.lookHash)} and this executor has none for that id`;
   }
-  if (l.lookHash !== own) return `look '${l.look}' is not the definition this executor was built with: the frame names hash ${hex(l.lookHash)}, this executor has ${hex(own)}`;
+  if (l.lookHash !== own) {
+    const rules = earlierRules(l.look, l.lookHash);
+    const why = rules === undefined ? '' : `, which is this look under shading rules revision ${rules}`;
+    return `look '${l.look}' is not the definition this executor was built with: the frame names hash ${hex(l.lookHash)}${why}, this executor has ${hex(own)} under shading rules revision ${SHADING_RULES_REVISION}`;
+  }
   for (const k of VEC3_FIELDS) if (!allFinite(l[k])) return `lighting.${k} must be three finite numbers`;
   for (const k of SCALAR_FIELDS) if (!isFiniteF32(l[k])) return `lighting.${k} must be finite`;
   const length = Math.hypot(f32(l.sunDirection[0]), f32(l.sunDirection[1]), f32(l.sunDirection[2]));
@@ -147,8 +160,10 @@ function violation(f: FrameRequest, limits: FrameLimits): string | undefined {
  *  5. The debug output: a known kind; a known role; a `radiance` range that is finite and above 0; then `lighting`
  *     present for every output but a stored role.
  *  6. A shadow block needs a lighting block.
- *  7. Lighting: `look` an id this build has; `lookHash` exactly the hash this build computes for it (the message names
- *     the id and both hashes: the frame's and this build's, or says this build has none for the id); then
+ *  7. Lighting: `look` an id this build has; `lookHash` exactly the hash this build computes for it under its shading
+ *     rules revision (the message names the id and both hashes: the frame's and this build's with this build's
+ *     revision, and the earlier revision the frame's hash belongs to when it is this look's under one; or says this
+ *     build has none for the id); then
  *     `sunDirection`, `sunRadiance`, `skyZenith`, `skyHorizon`, `ground` each three finite numbers, in that order; then
  *     `fogDensity`, `fogHeightFalloff`, `exposure` each finite, in that order; then `sunDirection` a unit vector, its
  *     length within 0.001 of 1.

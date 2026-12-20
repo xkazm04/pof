@@ -281,6 +281,13 @@ export function buildLitColourSteps(): LitColourSteps {
     return unit([sun[0] + toEye[0], sun[1] + toEye[1], sun[2] + toEye[2]]);
   };
   const bands = stylised.params.bandThresholds;
+  const sideAxis = stylised.params.shadeSideAxis;
+  // A horizontal normal square to the side axis: the middle of the softened step between the side tones.
+  const sideStep: Vec3 = [sideAxis[2], 0, -sideAxis[0]];
+  // The debug outputs' frames: the look's sky at half its radiance. At full radiance (the daylight sky of ledger R48) the
+  // ambient output of a surface facing up clips in blue, and a clipped channel shows nothing of the encoding.
+  const sky = realistic.params;
+  const halfSky: Partial<FrameLighting> = { skyZenith: [sky.skyZenith[0] / 2, sky.skyZenith[1] / 2, sky.skyZenith[2] / 2], skyHorizon: [sky.skyHorizon[0] / 2, sky.skyHorizon[1] / 2, sky.skyHorizon[2] / 2] };
 
   return {
     diffuse: litStep('the sun\'s diffuse term (Lambert): no sky, no ground, a fully rough non-metal, at two angles to the sun; the second row is turned, so its normal must turn with it', [
@@ -328,10 +335,14 @@ export function buildLitColourSteps(): LitColourSteps {
       quadOf(3, 4, 374, 'inside the top band', { base: PLASTER, orm: ROUGH }, { normal: normalAtCosine(stylisedSun, (bands[1] + 1) / 2) }),
     ], [litFrame(471, 'stylised-v1', SUN_ONLY)]),
 
-    stylisedShade: litStep('the stylised shade: rows whose sun sample is 0, so only the tinted shade light with its two tones: facing the sky, and a wall', [
-      quadOf(0, 2, 381, 'facing the sky', { base: PLASTER, orm: ROUGH }, { normal: [0, 0.96, 0.28], light: [0, 255] }),
-      quadOf(1, 2, 382, 'a wall', { base: PLASTER, orm: ROUGH }, { light: [0, 255] }),
-    ], [litFrame(481, 'stylised-v1', { fogDensity: 0 })]),
+    // The frame's sun points the other way round the compass from the look's baked sun: shade by side is measured along
+    // the look's own axis, so a port that took the axis from the frame's sun would give the two walls each other's tone.
+    stylisedShade: litStep('the stylised shade: rows whose sun sample is 0, so only the tinted shade light with its tones by height and by side: facing the sky, a wall facing along the look\'s side axis, one facing against it, and one in the softened step between; under a frame whose sun is not the look\'s', [
+      quadOf(0, 4, 381, 'facing the sky', { base: PLASTER, orm: ROUGH }, { normal: [0, 0.96, 0.28], light: [0, 255] }),
+      quadOf(1, 4, 382, 'a wall facing along the side axis', { base: PLASTER, orm: ROUGH }, { normal: sideAxis, light: [0, 255] }),
+      quadOf(2, 4, 383, 'a wall facing against the side axis', { base: PLASTER, orm: ROUGH }, { normal: [-sideAxis[0], 0, -sideAxis[2]], light: [0, 255] }),
+      quadOf(3, 4, 384, 'a wall square to the side axis, in the middle of the softened step', { base: PLASTER, orm: ROUGH }, { normal: sideStep, light: [0, 255] }),
+    ], [litFrame(481, 'stylised-v1', { fogDensity: 0, sunDirection: unit([-0.45, 0.7, -0.55]) })]),
 
     sunVisibility: litStep('sun visibility without a shadow map: no sky, the row\'s sun sample at 255, 128 and 0, and a light texture whose g channel wins over the row\'s sample', [
       quadOf(0, 4, 391, 'row sun 255', { base: PLASTER, orm: ROUGH }, { light: [255, 255] }),
@@ -348,8 +359,8 @@ export function buildLitColourSteps(): LitColourSteps {
     debugOutputs: litStep('each debug output of the lit path, on a tangent-space normal texture with an ORM texture and on a world-space one without, half in the sun', [
       quadOf(0, 2, 521, 'tangent-space normal, ORM, on a turned row', { base: TIMBER, orm: [240, 120, 20], normal: [200, 90, 220], normalSpace: 'tangent' }, { turned: true }),
       quadOf(1, 2, 522, 'world-space normal, no ORM, row sun 128', { base: PLASTER, normal: [128, 230, 160], normalSpace: 'world' }, { light: [128, 255] }),
-    ], (['normal', 'visibility', 'ambient', 'roughness'] as const).map((kind, i) => litFrame(531 + i, 'realistic-v1', {}, { kind }))
-      .concat([litFrame(535, 'realistic-v1', {}, { kind: 'radiance', max: 2 })])),
+    ], (['normal', 'visibility', 'ambient', 'roughness'] as const).map((kind, i) => litFrame(531 + i, 'realistic-v1', halfSky, { kind }))
+      .concat([litFrame(535, 'realistic-v1', halfSky, { kind: 'radiance', max: 2 })])),
   };
 }
 

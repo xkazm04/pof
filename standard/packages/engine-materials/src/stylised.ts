@@ -6,7 +6,7 @@
  *  (c) the sun's diffuse is three bands with softened steps, and a cast shadow has a resharpened edge;
  *  (d) shade is the same for form and cast shadow, its hue moves toward the look's shade tint, and it has form
  *      of its own: a lighter, cooler tone on surfaces that face the sky and a darker, warmer one on walls and
- *      undersides;
+ *      undersides, and on walls a lighter or darker tone by which side of the town they face;
  *  (e) specular is an accent: a soft-edged disc, on the families the look names, and nowhere else;
  *  (f) distance groups into planes (see `distancePlanes` in `fog.ts`) toward a tinted fog, and each family has a
  *      palette response.
@@ -95,12 +95,29 @@ export function shadeForm(look: StylisedLook, normalY: number): Vec3 {
 }
 
 /**
+ * (d) Shade by side, as a multiplier on the shade light, for unit band normal `n`:
+ * `mix(1, mix(shadeSideLevels[0], shadeSideLevels[1], smoothstep(-w, w, N . shadeSideAxis)), wall)`,
+ * `wall = 1 - smoothstep(shadeSideFade[0], shadeSideFade[1], |N.y|)`, `w = shadeSideSoftness`, the axis the look's
+ * (`shadeSideAxis` of `looks.ts`: square to the baked sun's horizontal direction, fixed by the look).
+ * Two walls of a corner that both face away from the sun have the same `N.y` (0), so form by y alone gives them one
+ * tone; this term gives the wall that faces along the axis the brighter level and the one that faces against it the
+ * darker, with a softened step between. It fades out on surfaces that face up or down (roofs, ground, undersides),
+ * where `shadeForm` already gives the form, and it does not depend on the camera.
+ */
+export function shadeSide(look: StylisedLook, n: Vec3): number {
+  const p = look.params;
+  const wall = 1 - smoothstep(p.shadeSideFade[0], p.shadeSideFade[1], Math.abs(n[1]));
+  const side = smoothstep(-p.shadeSideSoftness, p.shadeSideSoftness, dot(n, p.shadeSideAxis));
+  return mix(1, mix(p.shadeSideLevels[0], p.shadeSideLevels[1], side), wall);
+}
+
+/**
  * (d) The light a surface gets out of the sun, for unit band normal `n`:
- * `shadeLight(hemisphereAmbient(n)) x shadeForm(n.y)`. It is there in sun and in shadow alike; the sun's bands add
- * on top of it.
+ * `shadeLight(hemisphereAmbient(n)) x shadeForm(n.y) x shadeSide(n)`. It is there in sun and in shadow alike; the
+ * sun's bands add on top of it.
  */
 export function stylisedShade(look: StylisedLook, l: LightInputs, n: Vec3): Vec3 {
-  return mul(shadeLight(look, hemisphereAmbient(l, n)), shadeForm(look, n[1]));
+  return scale(mul(shadeLight(look, hemisphereAmbient(l, n)), shadeForm(look, n[1])), shadeSide(look, n));
 }
 
 /**

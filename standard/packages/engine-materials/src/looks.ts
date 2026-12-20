@@ -12,10 +12,10 @@
  *  - A per-family table has `FAMILY_SLOTS` entries: slot 0 is a material with no family, then one slot per entry
  *    of `MATERIAL_FAMILIES` in its order. `paletteTint` has three numbers a slot.
  *
- * The values are tunable until the phase's Task 12 freezes them. A changed value is a changed hash.
+ * The values are the correction round's (Task 12, ledger R48). A changed value is a changed hash.
  */
 import type { MaterialFamily } from '@pof-std/contracts';
-import type { Vec3 } from './vec.ts';
+import { normalizeOr, type Vec3 } from './vec.ts';
 
 /** The looks the trial builds. `-v1` is part of the id: a changed look is a new id or a new hash, never a silent edit. */
 export const LOOK_IDS = ['realistic-v1', 'stylised-v1'] as const;
@@ -137,6 +137,14 @@ export type StylisedParams = SharedLookParams & {
   readonly shadeFormGroundTint: Vec3;
   /** The colour multiplier of the sky tone: slightly cool, the open sky. */
   readonly shadeFormSkyTint: Vec3;
+  /** The horizontal axis shade by side is measured along (`shadeSideAxis` of the look's `sunDirection`), a unit vector. */
+  readonly shadeSideAxis: Vec3;
+  /** The shade light's multiplier on a wall facing against the axis and on one facing along it. */
+  readonly shadeSideLevels: readonly [number, number];
+  /** Half the width, in N . axis, of the softened step between the two side levels. */
+  readonly shadeSideSoftness: number;
+  /** The side term is whole below the first value of |N.y| and gone above the second: walls carry it, roofs and ground do not. */
+  readonly shadeSideFade: readonly [number, number];
   /** How much of its colour a full metal keeps in the diffuse bands. */
   readonly metalBody: number;
   /** Per family: the strength of the specular accent. Zero for most. */
@@ -174,6 +182,20 @@ export interface StylisedLook {
 export type LookDefinition = RealisticLook | StylisedLook;
 
 /**
+ * The axis of the stylised look's shade by side (`shadeSide`): the horizontal direction square to the sun's horizontal
+ * direction, `normalize(-s.z, 0, s.x)` for sun direction `s` (+x when the sun is overhead, which has no horizontal
+ * direction). The look derives it from its own `sunDirection`, the terrain bake's fixed sun, and carries it as
+ * `shadeSideAxis`: about (-0.774, 0, 0.633) for the trial's sun (0.45, 0.7, 0.55). Fixed by the look, it follows
+ * neither the frame's sun nor the camera.
+ */
+export function shadeSideAxis(sunDirection: Vec3): Vec3 {
+  return normalizeOr([-sunDirection[2], 0, sunDirection[0]], [1, 0, 0]);
+}
+
+/** The terrain bake's sun direction, toward the sun, as the bake states it. Both looks carry it. */
+const BAKED_SUN: Vec3 = [0.45, 0.7, 0.55];
+
+/**
  * Freezes a look, its parameter record and every list in it. The calls below carry a pure annotation: freezing a
  * fresh literal has no effect a bundle could miss, so a bundle that reads no look (the decode worker) drops them.
  */
@@ -187,23 +209,25 @@ function frozen<T extends LookDefinition>(look: T): T {
  * Grounded realism. Sun, sky, exposure and curve are set together against the reference materials: the sun is
  * about five times the open-shade ambient on a surface facing it, and the curve is the ACES fit with its second
  * coefficient raised from 0.03 to 0.08, a lifted toe, so dark materials in shade keep their colour instead of
- * crushing to black.
+ * crushing to black. The sky was raised in the correction round (R48, Astra round 10) to a daylight blue whose
+ * horizon is brighter than its zenith, so walls in shade get more light without raising the exposure (which would
+ * clip the sunlit paving), and water's roughness to 0.18 to soften the glint.
  */
 const REALISTIC: RealisticLook = /* @__PURE__ */ frozen({
   id: 'realistic-v1',
   params: {
     sunDirection: [0.45, 0.7, 0.55],
     sunRadiance: [3, 2.82, 2.5],
-    skyZenith: [0.41, 0.6, 1],
-    skyHorizon: [0.9, 0.98, 1.1],
-    ground: [0.46, 0.44, 0.36],
+    skyZenith: [0.26, 0.68, 1.65],
+    skyHorizon: [1.34, 1.57, 1.8],
+    ground: [0.6, 0.55, 0.44],
     sunFade: [-0.02, 0.12],
     exposure: 0.22,
     displayCurve: [2.51, 0.08, 2.43, 0.59, 0.14],
-    fogDensity: 0.0007,
+    fogDensity: 0.001,
     fogHeightFalloff: 0.004,
     fogTint: [1, 1, 1],
-    skyExponent: 0.45,
+    skyExponent: 0.46,
     horizonSoftness: 0.04,
     sunGlowStrength: 0.25,
     sunGlowExponent: 24,
@@ -217,14 +241,16 @@ const REALISTIC: RealisticLook = /* @__PURE__ */ frozen({
     roughnessFloor: 0.08,
     dielectricF0: 0.04,
     specularOcclusion: 0.6,
-    waterRoughness: 0.12,
+    waterRoughness: 0.18,
   },
 });
 
 /**
  * The stylised look. Its own sky (cleaner blue, darker ground, so shade is lighter on top than below), a display
  * curve with a slope of 1 at black and a soft shoulder (colours stay clean through the mid-tones), violet shade
- * against the warm sun, and denser fog so the four distance planes all fall inside a 1 km view.
+ * against the warm sun, and denser fog so the five distance planes all fall inside a 1 km view. Since the correction
+ * round (R48) its bands are wider apart and its surface detail lower, and walls in shade take a tone by side
+ * (`shadeSide`), so the look differs from the realistic one in structure and not only in saturation.
  * Per-family tables, in slot order: none, ground, stone, timber, plaster, fabric, metal, vegetation, painted.
  */
 const STYLISED: StylisedLook = /* @__PURE__ */ frozen({
@@ -232,16 +258,16 @@ const STYLISED: StylisedLook = /* @__PURE__ */ frozen({
   params: {
     sunDirection: [0.45, 0.7, 0.55],
     sunRadiance: [3, 2.82, 2.5],
-    skyZenith: [0.25, 0.45, 1],
-    skyHorizon: [0.8, 0.95, 1.15],
-    ground: [0.32, 0.29, 0.22],
+    skyZenith: [0.14, 0.55, 1.5],
+    skyHorizon: [0.86, 1.32, 1.54],
+    ground: [0.46, 0.42, 0.34],
     sunFade: [-0.02, 0.12],
     exposure: 0.3,
     displayCurve: [1.6, 0.35, 1.5, 0.5, 0.35],
     fogDensity: 0.0011,
     fogHeightFalloff: 0.004,
-    fogTint: [0.8, 0.88, 1.1],
-    skyExponent: 0.6,
+    fogTint: [0.78, 0.96, 1],
+    skyExponent: 0.48,
     horizonSoftness: 0.04,
     sunGlowStrength: 0.2,
     sunGlowExponent: 12,
@@ -252,30 +278,34 @@ const STYLISED: StylisedLook = /* @__PURE__ */ frozen({
     waterF0: 0.02,
     colourMipBias: 2,
     anisotropy: 4,
-    normalDetail: 0.35,
+    normalDetail: 0.2,
     normalMipBias: 2,
-    colourSuppression: [0.5, 0.7, 0.6, 0.5, 0.8, 0.5, 0.3, 0.7, 0.5],
-    paletteSaturation: [1, 1.1, 1, 1.15, 0.95, 1.2, 0.9, 1.1, 1.15],
-    paletteTint: [1, 1, 1, 1.04, 1.02, 0.9, 1, 0.99, 0.98, 1.08, 0.98, 0.88, 1.05, 1.02, 0.96, 1, 1, 1, 0.84, 0.98, 1.22, 0.95, 1.06, 0.85, 1.05, 1, 0.94],
-    bandThresholds: [0.05, 0.55],
-    bandLevels: [0.5, 0.9],
-    bandSoftness: 0.06,
+    colourSuppression: [0.5, 0.7, 0.6, 0.5, 0.8, 0.2, 0.3, 0.7, 0.7],
+    paletteSaturation: [1, 0.92, 1, 1.15, 0.95, 1.2, 0.9, 1.1, 1.15],
+    paletteTint: [1, 1, 1, 1, 1, 1, 1, 0.99, 0.98, 1.08, 0.98, 0.88, 1.05, 1.02, 0.96, 1, 1, 1, 0.84, 0.98, 1.22, 0.95, 1.06, 0.85, 1.05, 1, 0.94],
+    bandThresholds: [0.12, 0.5],
+    bandLevels: [0.38, 0.92],
+    bandSoftness: 0.045,
     shadowEdge: 0.5,
-    shadowSoftness: 0.15,
-    shadeTint: [1.1, 0.98, 1.56],
-    shadeTintAmount: 0.85,
+    shadowSoftness: 0.25,
+    shadeTint: [0.88, 1.02, 1.3],
+    shadeTintAmount: 0.75,
     occlusionStrength: 0.5,
     shadeFormThreshold: 0.35,
     shadeFormSoftness: 0.1,
-    shadeFormLevels: [0.8, 1.08],
+    shadeFormLevels: [0.9, 1.12],
     shadeFormGroundTint: [1.08, 1, 0.9],
     shadeFormSkyTint: [0.96, 1, 1.07],
+    shadeSideAxis: shadeSideAxis(BAKED_SUN),
+    shadeSideLevels: [0.85, 1.15],
+    shadeSideSoftness: 0.3,
+    shadeSideFade: [0.3, 0.7],
     metalBody: 0.45,
     accentStrength: [0, 0, 0, 0, 0, 0, 1, 0, 0],
     accentEdge: [0.97, 0.8],
     accentSoftness: 0.02,
-    fogPlanes: 4,
-    fogPlaneSoftness: 0.25,
+    fogPlanes: 5,
+    fogPlaneSoftness: 0.35,
     waterAccent: 0.8,
     waterAccentEdge: 0.998,
     waterAccentSoftness: 0.0015,

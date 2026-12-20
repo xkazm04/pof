@@ -200,10 +200,12 @@ describe.each(LOOK_IDS)('calibration of %s under its reference light', (id) => {
     expect(Math.max(...d)).toBeLessThan(0.97);
   });
 
-  it('the same plaster in shade lands at 0.35 to 0.50', () => {
+  // Raised from 0.35 to 0.50 in the correction round (R48): the brighter daylight sky lights walls in shade more, so
+  // shaded storefronts read, without raising the exposure that would clip the sunlit paving.
+  it('the same plaster in shade lands at 0.45 to 0.58', () => {
     const d = shade('plaster');
-    expect(lumaOf(d)).toBeGreaterThanOrEqual(0.35);
-    expect(lumaOf(d)).toBeLessThanOrEqual(0.5);
+    expect(lumaOf(d)).toBeGreaterThanOrEqual(0.45);
+    expect(lumaOf(d)).toBeLessThanOrEqual(0.58);
   });
 
   it('grass in sun sits visibly below plaster, and above its own shade', () => {
@@ -322,13 +324,14 @@ describe('what makes the stylised look a different interpretation', () => {
     const saturation = (c: Vec3): number => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
     expect(saturation(shade)).toBeGreaterThan(0.2);
     expect(saturation(shade)).toBeGreaterThan(saturation(lit) + 0.1);
-    expect(hueDistance(hueOf(shade), hueOf(lit))).toBeGreaterThan(60);
+    // Since the correction round's daylight sky (R48) the sun and the sky nearly balance on a grey facing the sun: the lit
+    // grey is close to neutral, so its hue is no reference, and the shade's colour is judged by its saturation and its hue.
+    expect(saturation(lit)).toBeLessThan(0.08);
     // The hue it moved to is the look's shade tint.
     expect(hueDistance(hueOf(shade), hueOf(stylised.params.shadeTint))).toBeLessThan(20);
-    // The plain ambient under the same light (what the realistic look shades with) has the sky's own hue; the
-    // stylised shade has left it for the tint's.
-    const plain = shadeLit(realistic, { ...grey, normal: n, geometricNormal: n }, { ...light, sunVisibility: 0 }).linear;
-    expect(hueDistance(hueOf(shade), hueOf(stylised.params.shadeTint))).toBeLessThan(hueDistance(hueOf(plain), hueOf(stylised.params.shadeTint)) - 10);
+    // Since the correction round (R48) the tint is a sky blue, close to the hue of the plain ambient (what the realistic
+    // look shades with), and the realistic sky is the more saturated of the two: the looks are no longer told apart by
+    // the hue of their shade but by its structure (bands, form and side tones, suppressed detail).
   });
 
   it('shade has form: tops are lighter and cooler than walls and undersides, in two softened tones', () => {

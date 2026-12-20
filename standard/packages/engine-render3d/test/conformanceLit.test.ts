@@ -5,10 +5,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  LOOKS, bandLight, fogAmount, hemisphereAmbient, lookHash, referenceLight, shadeLit, skyColor, sunLight, toByte, toDisplay, type LightInputs, type SurfaceInputs, type Vec3,
+  LOOKS, SHADING_RULES_REVISION, bandLight, dot, shadeSideAxis, fogAmount, hemisphereAmbient, lookHash, referenceLight, shadeLit, skyColor, sunLight, toByte, toDisplay, type LightInputs, type SurfaceInputs, type Vec3,
 } from '@pof-std/engine-materials';
 import {
-  BOUNDARY_VERSION, CONFORMANCE_COLOR_TOLERANCE, MID_TONE, ROW_PART, shadowReceive, buildBoundary3Scene, buildConformanceScene, createRenderWorld, createResourceLedger, decodeBatch,
+  BOUNDARY_VERSION, CONFORMANCE_COLOR_TOLERANCE, MID_TONE, ROW_PART, shadowFade, shadowFilterWeights, shadowReceive, buildBoundary3Scene, buildConformanceScene, createRenderWorld, createResourceLedger, decodeBatch,
   decodeFrame, decodeResources, encodeBatch, encodeFrame, encodeResources, frameViolation, materialReady, pixelAt, planDraw, srgbToLinear, zeroTextures,
   type Boundary3Scene, type ConformanceView, type DrawnStep, type LitStep, type MaterialCommand, type MeshCommand, type ResourceCommand,
 } from '../src/index.ts';
@@ -318,13 +318,33 @@ describe('each lit step isolates what it names', () => {
     for (let k = 1; k < 4; k++) expect(far(c[k], c[k - 1])).toBeGreaterThan(CONFORMANCE_COLOR_TOLERANCE);
   });
 
-  it('stylised shade: no sun reaches the rows, and the sky-facing tone differs from the wall\'s', () => {
-    for (const f of fragments(scene.stylisedShade)) {
+  it('stylised shade: no sun reaches the rows; the sky-facing tone, the two walls\' side tones and the step between all differ, and the side axis is the look\'s', () => {
+    const s = scene.stylisedShade;
+    const look = LOOKS['stylised-v1'];
+    for (const f of fragments(s)) {
       expect(f.light.sunVisibility).toBe(0);
       expect(f.result.terms.direct).toEqual([0, 0, 0]);
       expect(luma(f.result.terms.ambient)).toBeGreaterThan(0.05);
     }
-    expect(far(colours(scene.stylisedShade)[0], colours(scene.stylisedShade)[1])).toBeGreaterThan(CONFORMANCE_COLOR_TOLERANCE);
+    const c = colours(s);
+    for (const [a, b] of [[0, 1], [1, 2]]) expect(far(c[a], c[b]), `${a} ${b}`).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
+    for (const [a, b] of [[1, 3], [2, 3]]) expect(far(c[a], c[b]), `${a} ${b}`).toBeGreaterThan(CONFORMANCE_COLOR_TOLERANCE);
+    // The walls: N . axis is 1, -1 and 0 (to the stored bytes' rounding), so the side term is at its top level, its
+    // bottom level and in the middle of its step.
+    const sides = fragments(s).slice(1).map((f) => dot(f.surface.geometricNormal, look.params.shadeSideAxis));
+    expect(sides.map((x) => +x.toFixed(2) + 0)).toEqual([1, -1, 0]);
+    // A port that took the axis from the frame's sun (which points the other way round the compass) gives the two walls
+    // each other's tone, more than twice the tolerance away; one without the side term reads both at the middle tone,
+    // more than the tolerance away (the term moves shade by 15 %, about 9 bytes on plaster).
+    const frameSun = s.views[0].frame.lighting!.sunDirection;
+    const fromFrame = { ...look, params: { ...look.params, shadeSideAxis: shadeSideAxis(frameSun) } };
+    const flat = { ...look, params: { ...look.params, shadeSideLevels: [1, 1] as const } };
+    for (const [wrong, margin] of [[fromFrame, 2 * CONFORMANCE_COLOR_TOLERANCE], [flat, CONFORMANCE_COLOR_TOLERANCE]] as const) {
+      for (const k of [1, 2]) {
+        const f = fragments(s)[k];
+        expect(far(bytes(shadeLit(wrong, f.surface, f.light).display), c[k]), `wall ${k}`).toBeGreaterThan(margin);
+      }
+    }
   });
 
   it('stylised suppression: the coarse colour differs from the fine one, and the family changes how far the colour moves', () => {
@@ -374,7 +394,7 @@ describe('each lit step isolates what it names', () => {
     fragments(s, 2).forEach((f, k) => expect(colours(s, 2)[k]).toEqual(bytes(f.result.terms.ambient)));
     fragments(s, 4).forEach((f, k) => expect(colours(s, 4)[k]).toEqual(bytes(f.result.linear.map((x) => x / 2))));
     // Nothing is saturated, so the range and the encoding are both seen.
-    for (const view of [2, 4]) for (const c of colours(s, view)) expect(Math.max(...c)).toBeLessThan(255);
+    for (const view of [2, 4]) for (const c of colours(s, view)) expect(Math.max(...c), `view ${view}: ${c}`).toBeLessThan(255);
     for (const view of [2, 4]) for (const c of colours(s, view)) expect(Math.max(...c)).toBeGreaterThan(20);
   });
 });
@@ -422,11 +442,13 @@ describe('the steps that are not one shading term', () => {
   it('the look refusals: an id no build has, and a known id with another hash, each refused by the shared rule; the frame after is valid and unlit', () => {
     const own = lookHash(LOOKS['realistic-v1']);
     expect(frameViolation(scene.unknownLook.refused, LIMITS)).toMatch(/^look 'no-such-look' is not a look this executor was built with/);
-    expect(scene.wrongLookHash.refused.lighting).toMatchObject({ look: 'realistic-v1', lookHash: (own ^ 1) >>> 0 });
+    const earlier = lookHash(LOOKS['realistic-v1'], SHADING_RULES_REVISION - 1);
+    expect(scene.wrongLookHash.refused.lighting).toMatchObject({ look: 'realistic-v1', lookHash: earlier });
     const why = frameViolation(scene.wrongLookHash.refused, LIMITS)!;
     expect(why).toMatch(/^look 'realistic-v1' is not the definition this executor was built with/);
     expect(why).toContain(`0x${own.toString(16).padStart(8, '0')}`);
-    expect(why).toContain(`0x${((own ^ 1) >>> 0).toString(16).padStart(8, '0')}`);
+    expect(why).toContain(`0x${earlier.toString(16).padStart(8, '0')}`);
+    expect(why).toContain(`shading rules revision ${SHADING_RULES_REVISION - 1}`);
     // Both refused frames are carried by the frame codec, so a kernel sees them and refuses them itself.
     for (const s of [scene.unknownLook, scene.wrongLookHash]) {
       const d = decodeFrame(encodeFrame(s.refused));
@@ -436,30 +458,55 @@ describe('the steps that are not one shading term', () => {
     }
   });
 
-  it('shadow: the map\'s answer inside the map and the blend toward the baked value in the fade band, on a row and on a light-textured surface, four texels and more from every edge', () => {
+  it('shadow: the map\'s answer and its filter inside the map and the blend toward the baked value in the fade band, on a row and on a light-textured surface', () => {
     const s = scene.shadow;
     const f = fragments(s);
+    const shadow = s.views[0].frame.shadow!;
+    const m = shadow.viewProjection;
+    // The fade weight at a sample, from its own position in the map (the window is shifted, so pixels 8 and 55 differ).
+    const fadeAt = (x: number, y: number): number => {
+      const p = pixelAt(x, y, -6);
+      return shadowFade(Math.max(Math.abs(m[0] * p[0] + m[12]), Math.abs(m[5] * p[1] + m[13])), shadow.fadeStart);
+    };
     const baked = 128 / 255;
-    const fade = 0.46875; // pixel 8 or 55 of 64: 0.734 of the way to the map's edge, and the fade starts at 0.5
-    expect(f.map((x) => +x.light.sunVisibility.toFixed(6))).toEqual([
-      // The placed row: the map alone, then the blend toward its sun sample.
-      0, 1, +(baked * fade).toFixed(6), +(1 - fade + baked * fade).toFixed(6),
+    // At the caster's edges, under the map's shift f = (0.3, 0.2), one column or one row of the nine taps differs from
+    // the rest: (31, 24) has only its right column lit, (32, 24) only its left column shadowed, (16, 15) only its lower
+    // row shadowed and (16, 16) only its upper row lit. The answer is that column's or row's weight.
+    const atEdges = (weights: (f: number) => readonly number[]): number[] =>
+      [weights(0.3)[2], 1 - weights(0.3)[0], 1 - weights(0.2)[2], weights(0.2)[0]];
+    const want = [
+      // The placed row: the map alone four texels and more from every edge, then the blend toward its sun sample.
+      0, 1, baked * fadeAt(8, 24), 1 - fadeAt(55, 24) + baked * fadeAt(55, 24),
+      ...atEdges(shadowFilterWeights),
       // The light-textured surface: min(r, map), then the blend toward g.
-      0, 0.4, +(0.4 * (1 - fade) + 0.8 * fade).toFixed(6),
-    ]);
+      0, 0.4, 0.4 * (1 - fadeAt(55, 40)) + 0.8 * fadeAt(55, 40),
+    ];
+    expect(f.map((x) => +x.light.sunVisibility.toFixed(6)).join(" ")).toBe(want.map((v) => +v.toFixed(6)).join(" "));
+    expect([fadeAt(8, 24), fadeAt(55, 24), fadeAt(55, 40)].every((v) => v > 0.25 && v < 0.6)).toBe(true);
     const c = colours(s);
     expect(c[0]).toEqual([0, 0, 0]);
-    expect(c[4]).toEqual([0, 0, 0]);
-    for (const [a, b] of [[1, 3], [3, 2], [2, 0], [1, 5], [6, 5], [5, 4]]) expect(far(c[a], c[b])).toBeGreaterThan(CONFORMANCE_COLOR_TOLERANCE);
-    const shadow = s.views[0].frame.shadow!;
-    expect([shadow.mapSize, shadow.texelWorld, shadow.fadeStart]).toEqual([64, 0.0625, 0.5]);
-    // One texel is one pixel: the caster's edges are at x = 32 and at rows 16 and 48, the map's at 0 and 64.
-    for (const p of s.views[0].samples) {
-      for (const edge of [0, 32, 64]) expect(Math.abs(p.x + 0.5 - edge), p.name).toBeGreaterThanOrEqual(4);
-      for (const edge of [0, 16, 32, 48, 64]) expect(Math.abs(p.y + 0.5 - edge), p.name).toBeGreaterThanOrEqual(4);
+    expect(c[8]).toEqual([0, 0, 0]);
+    for (const [a, b] of [[1, 3], [3, 2], [2, 0], [1, 9], [10, 9], [9, 8]]) expect(far(c[a], c[b])).toBeGreaterThan(CONFORMANCE_COLOR_TOLERANCE);
+    expect([shadow.mapSize, shadow.texelWorld, shadow.fadeStart]).toEqual([64, 0.0625, 0.6]);
+    // The four edge samples are where the filter decides. An equal-weight average of the nine whole-texel answers, and
+    // the quadratic weights of a texel's centre (the receiver's place ignored), each read a colour more than twice the
+    // tolerance away at one of them at least.
+    const edge = s.views[0].samples.slice(4, 8);
+    const kernels: [string, (f: number) => number[]][] = [['equal weights', () => [1 / 3, 1 / 3, 1 / 3]], ['the centre\'s weights', () => shadowFilterWeights(0)]];
+    for (const [name, weights] of kernels) {
+      const other = atEdges(weights);
+      const worst = Math.max(...edge.map((p, k) => {
+        const own = f[4 + k];
+        return far(bytes(shadeLit(LOOKS['realistic-v1'], own.surface, { ...own.light, sunVisibility: other[k] }).display), p.color);
+      }));
+      expect(worst, name).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
     }
-    // The fade starts at half the way to the edge: pixels 16 to 48 are inside it, the rest in the band.
-    expect(s.views[0].samples.map((p) => Math.abs((p.x + 0.5) / 32 - 1) < 0.5)).toEqual([true, true, false, false, true, true, false]);
+    // Every judged sample but the four at the caster's edges is four texels and more from every edge; those four are in no fade.
+    for (const p of s.views[0].samples.filter((_, k) => k < 4 || k > 7)) {
+      for (const e of [0, 32, 64]) expect(Math.abs(p.x + 0.5 - e), p.name).toBeGreaterThanOrEqual(3.5);
+      for (const e of [0, 16, 32, 48, 64]) expect(Math.abs(p.y + 0.5 - e), p.name).toBeGreaterThanOrEqual(3.5);
+    }
+    for (const p of edge) expect(fadeAt(p.x, p.y)).toBe(0);
     const { world, plan } = applied(s);
     const p = plan(s.views[0].frame);
     expect(p.instances).toBe(2); // the two receivers; the caster is not in the colour list
@@ -472,16 +519,16 @@ describe('the steps that are not one shading term', () => {
     const stored = (): number => map.viewProjection[10] * -6 + map.viewProjection[14]; // the receiver's own depth in the map
     const n = lit.surface.geometricNormal;
     const at: Vec3 = pixelAt(40, 24, -6);
-    expect(shadowReceive(map, at, n, stored).visibility).toBe(1);
+    expect(shadowReceive(map, at, n, stored).visibility).toBeCloseTo(1, 12);
     expect([map.depthBias, map.normalBias]).toEqual([0.05, 0.02]);
     // With the depth bias on the wrong side the receiver shadows itself in the first frame.
     expect(shadowReceive({ ...map, depthBias: -map.depthBias }, at, n, stored).visibility).toBe(0);
     // The normal offset along the wrong side hides behind the larger depth bias there, so a second frame has it alone.
     const back: Vec3 = [-n[0], -n[1], -n[2]];
-    expect(shadowReceive(map, at, back, stored).visibility).toBe(1);
+    expect(shadowReceive(map, at, back, stored).visibility).toBeCloseTo(1, 12);
     const second = s.views[1].frame.shadow!;
     expect([second.depthBias, second.normalBias]).toEqual([0, 0.05]);
-    expect(shadowReceive(second, at, n, stored).visibility).toBe(1);
+    expect(shadowReceive(second, at, n, stored).visibility).toBeCloseTo(1, 12);
     expect(shadowReceive(second, at, back, stored).visibility).toBe(0);
     // Both frames expect the same picture: the biases change no sample that is judged.
     expect(s.views[1].samples.map((p) => p.color)).toEqual(s.views[0].samples.map((p) => p.color));
@@ -532,9 +579,10 @@ describe('the steps that are not one shading term', () => {
       ['realistic-v1', 0, false, 2, 'radiance'], ['realistic-v1', 0, true, 2, 'visibility'],
     ]);
     // Each debug output tells its samples apart (normal, ambient, radiance: shore against deep or deep against shallower;
-    // visibility: under the caster against in the sun), and the two looks' roughness apart (0.12 against 1, no lobe).
+    // visibility: under the caster against in the sun), and the two looks' roughness apart (0.18 against 1, no lobe).
     for (const v of [5, 6, 9, 10]) expect(far(c(v, 0), c(v, 1)), `view ${v}`).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
-    expect([c(7, 0), c(8, 0)]).toEqual([[31, 31, 31], [255, 255, 255]]);
+    const rough = toByte(LOOKS['realistic-v1'].params.waterRoughness);
+    expect([c(7, 0), c(8, 0)]).toEqual([[rough, rough, rough], [255, 255, 255]]);
     for (const [now, later] of [[0, 1], [2, 3]]) expect(far(c(now, 1), c(later, 0))).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
     expect(far(c(0, 2), c(4, 0))).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
     // The shore and the deep water differ, in both looks.

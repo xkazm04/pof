@@ -1,17 +1,20 @@
 /**
  * The swatch sheet: both looks drawn as small lit spheres, for a person to look at while the parameters are tuned.
- * Per look, four rows of twelve cells:
+ * Per look, five rows: four of twelve cells, and a row of three wide ones:
  *   1. the six reference materials in sun, then the same six in shade (sun visibility 0);
  *   2. a white sphere as the sun goes from below the horizon to overhead;
  *   3. a timber sphere from 0 to 1100 m away, to show the fog and the distance planes;
  *   4. water: a rippled surface seen toward the sun, the far water at the top of each patch, over deeper and deeper
- *      beds in sun and then in shade.
+ *      beds in sun and then in shade;
+ *   5. architecture (`architecture.ts`): an L-shaped corner from its shaded side and from its sun side, and a small
+ *      shopfront in shade, with cast shadows: what a town is made of, which spheres do not show.
  * Each sphere pixel is `shadeLit` at the sphere's normal with the view along the camera axis (an orthographic camera
  * on +z), over `skyColor`. The spheres carry a little grain in colour and normal, with the smooth values as the
  * coarse colour and the geometric normal, so the picture shows what each look does with surface detail.
  *
  * This file only computes the pixels. `swatches.test.ts` writes the PNG, and only when asked to.
  */
+import { architecturePixel, ARCHITECTURE } from './architecture.ts';
 import { REFERENCE_MATERIALS, referenceLight, shadeLit, skyColor, toByte, toDisplay, waterColor, LOOK_IDS, LOOKS, type LightInputs, type LookDefinition, type SurfaceInputs, type Vec3 } from '../src/index.ts';
 
 export interface SwatchSheet {
@@ -24,7 +27,9 @@ export interface SwatchSheet {
 }
 
 const COLUMNS = 12;
-const ROWS_PER_LOOK = 4;
+const ROWS_PER_LOOK = 5;
+/** The architecture row: each fixture is this many columns wide. */
+const FIXTURE_COLUMNS = 4;
 const SAMPLES = 2; // 2 x 2 samples a pixel, so the sphere edges are not stair-stepped
 
 /** A repeatable value in -1..1 for a lattice point. */
@@ -129,7 +134,10 @@ export function renderSwatchSheet(sphere = 96): SwatchSheet {
   const cell = sphere + 2 * pad;
   const width = COLUMNS * cell;
   const rowHeight = cell + band;
-  const height = LOOK_IDS.length * ROWS_PER_LOOK * rowHeight;
+  // The architecture row is taller: its pictures are about 1.6 to 1 so the houses fill them.
+  const archHeight = Math.round(FIXTURE_COLUMNS * cell * 0.62);
+  const lookHeight = (ROWS_PER_LOOK - 1) * rowHeight + archHeight;
+  const height = LOOK_IDS.length * lookHeight;
   const rgb = new Uint8Array(width * height * 3);
   const labels: SwatchSheet['labels'] = [];
   const grainScale = 96 / sphere / 9; // one lattice cell is 9 pixels of a 96 pixel sphere
@@ -138,9 +146,8 @@ export function renderSwatchSheet(sphere = 96): SwatchSheet {
     const look = LOOKS[id];
     cellsOf(look).forEach((c, index) => {
       const column = index % COLUMNS;
-      const row = lookIndex * ROWS_PER_LOOK + Math.floor(index / COLUMNS);
       const x0 = column * cell;
-      const y0 = row * rowHeight;
+      const y0 = lookIndex * lookHeight + Math.floor(index / COLUMNS) * rowHeight;
       labels.push({ x: x0 + pad, y: y0 + band - Math.round(band / 4), text: column === 0 ? `${id}: ${c.text}` : c.text });
       for (let py = 0; py < rowHeight; py++) {
         for (let px = 0; px < cell; px++) {
@@ -157,6 +164,33 @@ export function renderSwatchSheet(sphere = 96): SwatchSheet {
               if (c.waterDepth !== undefined && inPatch) display = waterPixel(look, c.light, c.waterDepth, (1 - y) / 2, fx * grainScale, fy * grainScale);
               else if (c.surface !== undefined && x * x + y * y < 1) display = spherePixel(look, c, c.surface, x, y, fx * grainScale, fy * grainScale);
               else display = skyPixel(look, c.light, py / rowHeight);
+              sum[0] += display[0];
+              sum[1] += display[1];
+              sum[2] += display[2];
+            }
+          }
+          const o = ((y0 + py) * width + x0 + px) * 3;
+          rgb[o] = toByte(sum[0] / (SAMPLES * SAMPLES));
+          rgb[o + 1] = toByte(sum[1] / (SAMPLES * SAMPLES));
+          rgb[o + 2] = toByte(sum[2] / (SAMPLES * SAMPLES));
+        }
+      }
+    });
+    // The architecture row, under the look's reference light.
+    const light = referenceLight(look);
+    const fw = FIXTURE_COLUMNS * cell;
+    const y0 = lookIndex * lookHeight + (ROWS_PER_LOOK - 1) * rowHeight;
+    ARCHITECTURE.forEach((f, k) => {
+      const x0 = k * fw;
+      labels.push({ x: x0 + pad, y: y0 + band - Math.round(band / 4), text: k === 0 ? `${id}: ${f.text}` : f.text });
+      for (let py = 0; py < archHeight; py++) {
+        for (let px = 0; px < fw; px++) {
+          const sum = [0, 0, 0];
+          for (let sy = 0; sy < SAMPLES; sy++) {
+            for (let sx = 0; sx < SAMPLES; sx++) {
+              const u = ((px + (sx + 0.5) / SAMPLES) / fw) * 2 - 1;
+              const v = 1 - ((py + (sy + 0.5) / SAMPLES) / archHeight) * 2;
+              const display = architecturePixel(look, light, f, u, v, fw / archHeight);
               sum[0] += display[0];
               sum[1] += display[1];
               sum[2] += display[2];

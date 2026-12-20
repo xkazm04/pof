@@ -12,6 +12,7 @@
  * a feature string cannot excuse a GPU executor from a step.
  */
 import { BOUNDARY_2_DRAWING, NO_SHADOW_MAP, NO_TEXTURE_LEVELS, frameViolation } from '@pof-std/engine-render3d';
+import { SHADING_RULES_REVISION } from '@pof-std/engine-materials';
 import type {
   Boundary3Scene, Capture, ConformanceView, DrawnStep, Executor, ExecutorInfo, ExecutorStats, FrameRequest, LitNeed, LitStep, RefusalStep,
 } from '@pof-std/engine-render3d';
@@ -127,7 +128,7 @@ export function boundary3Runs(c: Boundary3Context): Record<Boundary3StepName, ()
     const rule = frameViolation(d.refused, { maxTextureSize: info.maxTextureSize });
     expect(rule !== undefined, 'the scene\'s frame is not one the frame rules refuse');
     // The hash this build has for the look, when it has the look: the last 0x... of the shared rule's message.
-    const own = /this executor has (0x[0-9a-f]{8})$/.exec(rule)?.[1];
+    const own = /this executor has (0x[0-9a-f]{8})/.exec(rule)?.[1];
     const wanted = names(d.refused, own);
     const naming = (message: string): boolean => wanted.every((w) => message.includes(w));
     expect(!c.ex.render(d.refused).drawn, 'render drew a frame whose look it was not built with');
@@ -171,6 +172,6 @@ export function boundary3Runs(c: Boundary3Context): Record<Boundary3StepName, ()
       await c.look(d.views[1], 'coverage that disagrees with its texture: ');
     },
     'unknown-look': refused((s) => s.unknownLook, (f) => [f.lighting!.look, hex(f.lighting!.lookHash)]),
-    'wrong-look-hash': refused((s) => s.wrongLookHash, (f, own) => [f.lighting!.look, hex(f.lighting!.lookHash), ...(own ? [own] : [])]),
+    'wrong-look-hash': refused((s) => s.wrongLookHash, (f, own) => [f.lighting!.look, hex(f.lighting!.lookHash), ...(own ? [own] : []), `shading rules revision ${SHADING_RULES_REVISION - 1}`]),
   };
 }

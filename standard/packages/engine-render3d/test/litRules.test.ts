@@ -7,7 +7,7 @@ import { LOOKS, lookHash, shadeLit, skyColor, toByte, toDisplay, type SurfaceInp
 import {
   background, baseColorOf, covered, emissiveOf, eyeOf, flatMaterial, frameViolation, identity, lightAt, litFragment, lookTo, maskedMaterial, ormOf, ortho, perspective, shade,
   shadingNormal, shadowDepthScale, shadowFade, shadowReceive, shadowTexelLit, srgbToLinear, sunVisibilityOf, surfaceOf, unlitFragment, viewRay, waterFragment, waterNormal,
-  waterUv, WATER_DEPTH_RANGE, WATER_SCALE_B, WATER_SCROLL_A, WATER_SCROLL_B,
+  waterUv, waterTransformKeepsCellBorders, shadowFilterWeights, WATER_CELL_TILES, WATER_DEPTH_RANGE, WATER_SCROLL_A, WATER_SCROLL_B, WATER_TRANSFORM_B,
   type FragmentInputs, type FrameLighting, type FrameRequest, type FrameShadow, type MaterialCommand,
 } from '../src/index.ts';
 
@@ -274,15 +274,45 @@ describe('shadowReceive: what the shadow map answers at a receiver', () => {
     expect(seen[4]).toEqual([1, 1]); // the centre tap: x = -1.9 is column floor(0.025 * 64), y = +1.9 row floor(0.025 * 64)
   });
 
-  it('averages nine whole-texel answers: a receiver on the texel next to a shadow\'s edge is two thirds lit', () => {
+  it('the filter weights are the quadratic B-spline of the receiver\'s place in its texel: left, centre, right, summing to 1', () => {
+    const q = (f: number): number[] => [0.5 * (0.5 - f) ** 2, 0.75 - f * f, 0.5 * (0.5 + f) ** 2];
+    expect(shadowFilterWeights(0)).toEqual([0.125, 0.75, 0.125]);
+    expect(shadowFilterWeights(-0.5)).toEqual([0.5, 0.5, 0]);
+    for (let f = -0.5; f < 0.5; f += 0.0625) {
+      const w = shadowFilterWeights(f);
+      expect(w.map((x, i) => x - q(f)[i]).every((d) => Math.abs(d) < 1e-15)).toBe(true);
+      expect(w[0] + w[1] + w[2]).toBeCloseTo(1, 15);
+    }
+    // Continuous across a texel border: the end of one texel (f -> 0.5) weighs its centre and its right neighbour as the
+    // start of the next (f = -0.5) weighs its left neighbour and its centre.
+    const end = shadowFilterWeights(0.5 - 1e-12);
+    const start = shadowFilterWeights(-0.5);
+    expect([end[1], end[2]].map((x) => +x.toFixed(9))).toEqual([start[0], start[1]]);
+  });
+
+  it('weights the nine whole-texel answers by those weights, per axis, multiplied: no step when a receiver crosses a texel', () => {
     const leftShadowed = (tx: number): number => (tx <= 31 ? 0.1 : 1);
-    expect(at([0.01, 0.3, -5], leftShadowed, { normalBias: 0 }).visibility).toBeCloseTo(6 / 9, 12); // texel 32: columns 31, 32, 33
-    // Before the filter the answer is the receiver's own texel's: lit at 32, shadowed at 31, where a third of the taps are lit.
-    expect(at([0.01, 0.3, -5], leftShadowed, { normalBias: 0 }).texel).toBe(1);
+    const texelU = (x: number): number => (x / 4 + 0.5) * 64;
+    const f = (u: number): number => u - Math.floor(u) - 0.5;
+    // x = 0.01 is texel 32 at f = -0.34: only its left neighbour (column 31) is shadowed, so the visibility is 1 less that weight.
+    const near = at([0.01, 0.3, -5], leftShadowed, { normalBias: 0 });
+    expect(near.visibility).toBeCloseTo(1 - shadowFilterWeights(f(texelU(0.01)))[0], 12);
+    expect(near.texel).toBe(1); // before the filter: the receiver's own texel, lit
+    // x = -0.01 is texel 31 at f = 0.34: only its right neighbour (column 32) is lit.
     const inside = at([-0.01, 0.3, -5], leftShadowed, { normalBias: 0 });
-    expect([inside.texel, +inside.visibility.toFixed(12)]).toEqual([0, +(3 / 9).toFixed(12)]);
-    expect(at([0.1, 0.3, -5], leftShadowed, { normalBias: 0 }).visibility).toBe(1); // texel 33
-    expect(at([-0.1, 0.3, -5], leftShadowed, { normalBias: 0 }).visibility).toBe(0); // texel 30
+    expect(inside.texel).toBe(0);
+    expect(inside.visibility).toBeCloseTo(shadowFilterWeights(f(texelU(-0.01)))[2], 12);
+    expect(at([0.1, 0.3, -5], leftShadowed, { normalBias: 0 }).visibility).toBeCloseTo(1, 12); // texel 33
+    expect(at([-0.1, 0.3, -5], leftShadowed, { normalBias: 0 }).visibility).toBeCloseTo(0, 12); // texel 30
+    // An equal-weight average of the nine would answer 6/9 and 3/9 there: the two filters differ by about 0.02.
+    expect(Math.abs(near.visibility - 6 / 9)).toBeGreaterThan(0.01);
+    // Sweep the receiver across the edge in steps of a hundredth of a texel: the answer never jumps.
+    let previous = at([-0.25, 0.3, -5], leftShadowed, { normalBias: 0 }).visibility;
+    for (let i = 1; i <= 800; i++) {
+      const now = at([-0.25 + i * (0.5 / 800), 0.3, -5], leftShadowed, { normalBias: 0 }).visibility;
+      expect(Math.abs(now - previous)).toBeLessThan(0.02);
+      previous = now;
+    }
   });
 
   it('a receiver whose shadow depth is outside 0..1 is lit, whatever the map holds, and a tap outside the map reads the cleared depth', () => {
@@ -292,7 +322,10 @@ describe('shadowReceive: what the shadow map answers at a receiver', () => {
     const corner = at([-1.99, 1.99, -5], (tx, ty) => (seen.push([tx, ty]), 0), { normalBias: 0 });
     expect(seen.every(([tx, ty]) => tx >= 0 && ty >= 0 && tx < 64 && ty < 64)).toBe(true); // the map is asked only for texels it has
     expect(seen).toHaveLength(4);
-    expect(corner.visibility).toBeCloseTo(5 / 9, 12); // the five taps outside it are lit
+    // The five taps outside it are lit. x = -1.99 is texel 0 at f = -0.34 on both axes: what is inside the map weighs
+    // (centre + right)^2 of the filter, and is shadowed.
+    const w = shadowFilterWeights((-1.99 / 4 + 0.5) * 64 - 0.5);
+    expect(corner.visibility).toBeCloseTo(1 - (w[1] + w[2]) ** 2, 12);
     expect(at([5, 0, -5], () => 0, { normalBias: 0 })).toEqual({ texel: 1, visibility: 1, edge: 2.5 });
     expect(at([0.3, 0.3, -10], () => 0, { normalBias: 0 }).texel).toBe(1);
     expect(empty()).toBe(1);
@@ -349,16 +382,36 @@ describe('unlitFragment', () => {
 });
 
 describe('the water path (ledger R44)', () => {
-  it('waterUv scrolls each sample a whole number of tiles per 60 s, and scales B by an integer', () => {
-    expect([...WATER_SCROLL_A, ...WATER_SCROLL_B, WATER_SCALE_B].every((x) => Number.isInteger(x))).toBe(true);
-    expect(waterUv([0.3, 0.7], 0)).toEqual({ a: [0.3, 0.7], b: [0.6, 1.4] });
+  it('waterUv scrolls each sample a whole number of tiles per 60 s, and turns and scales B by (1.75u - 0.75v, 0.75u + 1.75v)', () => {
+    expect([...WATER_SCROLL_A, ...WATER_SCROLL_B].every((x) => Number.isInteger(x))).toBe(true);
+    expect([...WATER_TRANSFORM_B]).toEqual([1.75, -0.75, 0.75, 1.75]);
+    const b0 = (u: number, v: number): number[] => [1.75 * u - 0.75 * v, 0.75 * u + 1.75 * v];
+    expect(waterUv([0.3, 0.7], 0).a).toEqual([0.3, 0.7]);
+    expect(waterUv([0.3, 0.7], 0).b.map((x) => +x.toFixed(12))).toEqual(b0(0.3, 0.7).map((x) => +x.toFixed(12)));
     const half = waterUv([0.3, 0.7], 30);
     expect(half.a.map((x) => +x.toFixed(12))).toEqual([0.8, 1.2]);
-    expect(half.b.map((x) => +x.toFixed(12))).toEqual([0.1, 2.4]);
-    // A uv one tile on (a cell border) lands whole tiles on in both samples.
-    const on = waterUv([1.3, 0.7], 17);
-    const off = waterUv([0.3, 0.7], 17);
-    expect([on.a[0] - off.a[0], on.b[0] - off.b[0]].map((x) => +x.toFixed(12))).toEqual([1, 2]);
+    expect(half.b.map((x) => +x.toFixed(12))).toEqual([b0(0.3, 0.7)[0] - 0.5, b0(0.3, 0.7)[1] + 1].map((x) => +x.toFixed(12)));
+    // A uv four tiles on (a 32 m cell border, 8 m tiles) lands whole tiles on in both samples: (7, 3) and (-3, 7) in B.
+    for (const [du, dv] of [[4, 0], [0, 4]]) {
+      const on = waterUv([0.3 + du, 0.7 + dv], 17);
+      const off = waterUv([0.3, 0.7], 17);
+      const jump = [on.a[0] - off.a[0], on.a[1] - off.a[1], on.b[0] - off.b[0], on.b[1] - off.b[1]].map((x) => +x.toFixed(9) + 0);
+      expect(jump.every(Number.isInteger)).toBe(true);
+    }
+  });
+
+  it('holds sample B\'s transform to whole tiles at a cell border, and refuses one that is not', () => {
+    expect(WATER_CELL_TILES).toBe(4);
+    expect(waterTransformKeepsCellBorders(WATER_TRANSFORM_B, WATER_CELL_TILES)).toBe(true);
+    expect(waterTransformKeepsCellBorders([2, 0, 0, 2], 4)).toBe(true);
+    // 1.8 maps a jump of 4 tiles to 7.2: a seam at every cell border.
+    expect(waterTransformKeepsCellBorders([1.8, -0.75, 0.75, 1.8], 4)).toBe(false);
+    // A turn of 23.2 degrees at the same scale is not quarters: a seam.
+    const a = Math.atan2(0.75, 1.75);
+    const r = Math.hypot(1.75, 0.75);
+    expect(waterTransformKeepsCellBorders([r * Math.cos(a + 0.01), -r * Math.sin(a + 0.01), r * Math.sin(a + 0.01), r * Math.cos(a + 0.01)], 4)).toBe(false);
+    // Quarters keep a 4-tile jump whole but not a 1-tile jump: the constraint is on the cell, not on any tile.
+    expect(waterTransformKeepsCellBorders(WATER_TRANSFORM_B, 1)).toBe(false);
   });
 
   it('waterNormal blends the two tangent-space texels by the whiteout rule and turns the result by the row\'s tangent frame', () => {
@@ -387,7 +440,7 @@ describe('the water path (ledger R44)', () => {
     const w = waterFragment(f, i);
     expect(w.depth).toBe(0.5 * WATER_DEPTH_RANGE);
     expect(w.color).toEqual(toDisplay(LOOKS['realistic-v1'], w.linear, f.lighting!.exposure).map(toByte));
-    expect(waterFragment({ ...f, debugOutput: { kind: 'roughness' } }, i).color).toEqual([31, 31, 31]); // 0.12 of the realistic look
+    expect(waterFragment({ ...f, debugOutput: { kind: 'roughness' } }, i).color).toEqual(Array(3).fill(toByte(LOOKS['realistic-v1'].params.waterRoughness))); // 0.18 of the realistic look
     const stylised = { ...f, lighting: { ...lighting(), look: 'stylised-v1' as const, lookHash: lookHash(LOOKS['stylised-v1']) } };
     // The stylised look has no water roughness: a surface without roughness data reads 1, as `ormOf` without an ORM texture.
     expect(waterFragment({ ...stylised, debugOutput: { kind: 'roughness' } }, i).color).toEqual([255, 255, 255]);

@@ -1,6 +1,6 @@
 import { MATERIAL_FAMILIES } from '@pof-std/contracts';
 import { describe, expect, it } from 'vitest';
-import { FAMILY_ORDER, FAMILY_SLOTS, familyIndex, LOOK_IDS, lookHash, LOOKS, type LookId } from '../src/index.ts';
+import { FAMILY_ORDER, FAMILY_SLOTS, familyIndex, LOOK_IDS, lookHash, LOOKS, SHADING_RULES_REVISION, shadeSideAxis, type LookId } from '../src/index.ts';
 
 type Params = Readonly<Record<string, number | readonly number[]>>;
 /** The shape the plan gives a look: an id and a flat record of numbers and lists of numbers. */
@@ -99,6 +99,31 @@ describe('the looks', () => {
     }
   });
 
+  it('carry the correction round\'s values (R48, Astra round 10): sky, fog, exposure, water and the stylised table', () => {
+    const r = LOOKS['realistic-v1'].params;
+    const s = LOOKS['stylised-v1'].params;
+    expect([r.skyZenith, r.skyHorizon, r.ground, r.skyExponent, r.fogDensity, r.fogTint, r.exposure]).toEqual([[0.26, 0.68, 1.65], [1.34, 1.57, 1.8], [0.6, 0.55, 0.44], 0.46, 0.001, [1, 1, 1], 0.22]);
+    expect([s.skyZenith, s.skyHorizon, s.ground, s.skyExponent, s.fogDensity, s.fogTint, s.exposure]).toEqual([[0.14, 0.55, 1.5], [0.86, 1.32, 1.54], [0.46, 0.42, 0.34], 0.48, 0.0011, [0.78, 0.96, 1], 0.3]);
+    expect(r.waterRoughness).toBe(0.18);
+    expect([s.normalDetail, s.normalMipBias, s.bandThresholds, s.bandLevels, s.bandSoftness, s.shadeTint, s.shadeTintAmount, s.shadeFormLevels, s.fogPlanes, s.fogPlaneSoftness, s.shadowSoftness])
+      .toEqual([0.2, 2, [0.12, 0.5], [0.38, 0.92], 0.045, [0.88, 1.02, 1.3], 0.75, [0.9, 1.12], 5, 0.35, 0.25]);
+    // Slots: 1 ground, 5 fabric, 8 painted. Ground keeps less saturation and loses its yellow tint.
+    expect([s.colourSuppression[5], s.colourSuppression[8], s.paletteSaturation[1]]).toEqual([0.2, 0.7, 0.92]);
+    expect(s.paletteTint.slice(3, 6)).toEqual([1, 1, 1]);
+    // Both looks keep the baked sun and its radiance.
+    for (const p of [r, s]) expect([p.sunDirection, p.sunRadiance]).toEqual([[0.45, 0.7, 0.55], [3, 2.82, 2.5]]);
+  });
+
+  it('derive the stylised side axis from the baked sun, and keep the side term inside its stated range', () => {
+    const s = LOOKS['stylised-v1'].params;
+    expect([...s.shadeSideAxis]).toEqual([...shadeSideAxis(s.sunDirection)]);
+    expect(s.shadeSideLevels).toEqual([0.85, 1.15]);
+    expect(s.shadeSideSoftness).toBeGreaterThan(0);
+    expect(s.shadeSideFade[0]).toBeGreaterThanOrEqual(0);
+    expect(s.shadeSideFade[0]).toBeLessThan(s.shadeSideFade[1]);
+    expect(s.shadeSideFade[1]).toBeLessThanOrEqual(1);
+  });
+
   it('carry the three controls an executor needs for sampling', () => {
     const s = LOOKS['stylised-v1'].params;
     expect(s.normalDetail).toBeGreaterThanOrEqual(0);
@@ -117,8 +142,29 @@ describe('lookHash', () => {
     // terminator, keys in ascending order, each followed by a tag byte (0 a number, 1 a list), the count as a
     // little-endian u32 and the numbers as little-endian float32; 40 bytes for this definition.
     const def = { id: 'x-v1', params: { b: 1, a: [0.5, 2] } };
-    expect(lookHash(def)).toBe(0xce467ea8);
+    expect(lookHash(def, 1)).toBe(0xce467ea8);
     expect(lookHash(def)).toBe(lookHash(def));
+  });
+
+  it('carries the shading rules revision: revision 1 is the encoding above, a later one is the same bytes after the revision as a u32', () => {
+    // An independent FNV-1a over the bytes, to check the prefix without the package's own encoder.
+    const fnv = (bytes: number[]): number => bytes.reduce((h, b) => Math.imul(h ^ b, 0x01000193) >>> 0, 0x811c9dc5);
+    const u32 = (v: number): number[] => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, v >>> 24];
+    const f32 = (v: number): number[] => u32(new Uint32Array(new Float32Array([v]).buffer)[0]);
+    const text = (s: string): number[] => [...s].flatMap((c) => [c.charCodeAt(0) & 255, c.charCodeAt(0) >>> 8]).concat([0, 0]);
+    const body = [...text('x-v1'), ...text('a'), 1, ...u32(2), ...f32(0.5), ...f32(2), ...text('b'), 0, ...u32(1), ...f32(1)];
+    const def = { id: 'x-v1', params: { b: 1, a: [0.5, 2] } };
+    expect(fnv(body)).toBe(0xce467ea8);
+    expect(lookHash(def, 1)).toBe(0xce467ea8);
+    expect(lookHash(def, 2)).toBe(fnv([...u32(2), ...body]));
+    expect(lookHash(def, 3)).toBe(fnv([...u32(3), ...body]));
+    // The default is this build's revision, and the corrected arithmetic of Task 12 is revision 2.
+    expect(SHADING_RULES_REVISION).toBe(2);
+    expect(lookHash(def)).toBe(lookHash(def, SHADING_RULES_REVISION));
+    // A change of the rules alone changes every look's hash: a frame, capture or trace made under other rules names another.
+    for (const id of LOOK_IDS) expect(lookHash(LOOKS[id], 1)).not.toBe(lookHash(LOOKS[id]));
+    expect(() => lookHash(def, 0)).toThrow(RangeError);
+    expect(() => lookHash(def, 1.5)).toThrow(RangeError);
   });
 
   it('is an unsigned 32-bit integer for both looks, and the looks differ', () => {
