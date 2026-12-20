@@ -19,7 +19,7 @@ import { FIGURE_OFFSET, FIGURE_STRIDE, MAX_FIGURES } from '../src/figures.ts';
 import { generateWorld, type GenerateResult } from '../src/generate.ts';
 import { planLayout } from '../src/layout.ts';
 import { SEGMENTS } from '../src/mannequin.ts';
-import { COSTUMES_DIR, MANNEQUIN_DIR, mannequinPaintAsset, PLACEHOLDER_COLOURS, placeholderCostume, sha256Hex, writeCostume } from '../src/mannequinTemplate.ts';
+import { COSTUMES_DIR, MANNEQUIN_DIR, mannequinPaintAsset, PLACEHOLDER_COLOURS, placeholderCostume, sha256Hex, templatePixelsSha256, writeCostume } from '../src/mannequinTemplate.ts';
 import { parseRecipe, type Recipe } from '../src/recipe.ts';
 import { syntheticAssets } from '../src/syntheticAssets.ts';
 import { createWorldFn } from '../src/worldFn.ts';
@@ -68,7 +68,7 @@ describe('generateWorld with the figure (synthetic street town, the figures\' ce
     for (const f of ['placeholder.png', 'placeholder.json']) copyFileSync(join(COSTUMES_DIR, f), join(costumes, f));
     const variant = Object.fromEntries(Object.entries(PLACEHOLDER_COLOURS).map(([k, c]) => [k, [c[2], c[0], c[1]] as [number, number, number]]));
     await writeCostume(costumes, 'variant', placeholderCostume(variant), {
-      generatedBy: 'test', prompt: 'the placeholder with its channels turned', templateSha256: sha256Hex(new Uint8Array(readFileSync(join(MANNEQUIN_DIR, 'template-parts.png')))), date: '2026-12-20',
+      generatedBy: 'test', prompt: 'the placeholder with its channels turned', templateSha256: await templatePixelsSha256(MANNEQUIN_DIR), date: '2026-12-20',
     });
     first = await generateWorld({ recipe: RECIPE, out, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool, costumesRoot: costumes });
     for (const f of ['world.json', 'catalog.json', 'provenance.json', ...readdirSync(join(out, 'shards')).map((s) => `shards/${s}`)]) docs.set(f, json(join(out, f)));
@@ -156,7 +156,7 @@ describe('generateWorld with the figure (synthetic street town, the figures\' ce
   it('refuses a costume whose file does not match its hash, one painted against another template, and one that fails the validator', async () => {
     const bad = join(tmp, 'bad');
     await mkdir(bad, { recursive: true });
-    const tSha = sha256Hex(new Uint8Array(readFileSync(join(MANNEQUIN_DIR, 'template-parts.png'))));
+    const tSha = await templatePixelsSha256(MANNEQUIN_DIR);
     const cook = (costume: string) => generateWorld({ recipe: { ...RECIPE, figure: { costume } }, out: join(tmp, `o-${costume}`), kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool, costumesRoot: bad });
     // A hash that is not the file's.
     const meta = await writeCostume(bad, 'tampered', placeholderCostume(), { generatedBy: 'test', prompt: '', templateSha256: tSha, date: '2026-12-20' });
@@ -165,7 +165,11 @@ describe('generateWorld with the figure (synthetic street town, the figures\' ce
     await writeCostume(bad, 'stale', placeholderCostume(), { generatedBy: 'test', prompt: '', templateSha256: 'f'.repeat(64), date: '2026-12-20' });
     // The islands template itself: every island unpainted.
     await writeCostume(bad, 'blank', templateImages(mannequinPaintAsset()).images['template-islands'], { generatedBy: 'test', prompt: '', templateSha256: tSha, date: '2026-12-20' });
-    for (const [id, why] of [['tampered', /sha256/], ['stale', /template/], ['blank', /unpainted: island/], ['missing', /cannot read/]] as const) {
+    // A JPEG under a .png name, with metadata that matches its bytes.
+    const jpeg = await (await import('sharp')).default({ create: { width: 1024, height: 1024, channels: 3, background: { r: 200, g: 180, b: 150 } } }).jpeg().toBuffer();
+    await writeFile(join(bad, 'jpeg.png'), jpeg);
+    await writeFile(join(bad, 'jpeg.json'), JSON.stringify({ id: 'jpeg', sha256: sha256Hex(jpeg), generatedBy: 'test', prompt: '', templateSha256: tSha, date: '2026-12-20' }));
+    for (const [id, why] of [['tampered', /sha256/], ['stale', /template/], ['blank', /unpainted: island/], ['missing', /cannot read/], ['jpeg', /not a PNG/]] as const) {
       const r = await cook(id);
       const refusals = r.gates.filter((f) => f.state === 'refuse');
       expect(refusals.map((f) => [f.gate, f.subject]), id).toEqual([['costume', id]]);

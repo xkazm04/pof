@@ -49,8 +49,9 @@ usage:
       preview-front, preview-back and preview-carry, at the texture's size; print the islands
   trial:world validate-costume --asset mannequin --art <png>
       check painted artwork against the template: pass (exit 0) or the named problems (exit 1)
-  trial:world costume-install --asset mannequin --art <png> --id <slug> --generated-by <who> --prompt <text> [--date YYYY-MM-DD] [--out <dir>]
-      validate painted artwork and install it as a versioned costume (<id>.png and <id>.json, default the committed costumes folder)
+  trial:world costume-install --asset mannequin --art <png> --id <slug> --generated-by <who> --prompt <text> [--date YYYY-MM-DD] [--out <dir>] [--replace yes]
+      validate painted artwork and install it as a versioned costume (<id>.png and <id>.json, default the committed costumes folder);
+      an installed id is refused unless --replace yes, placeholder never
   trial:world costume-placeholder --asset mannequin [--out <dir>]
       write the code-made placeholder costume and its metadata (default: the committed costumes folder)
   trial:world turnaround --asset mannequin --art <png> --out <png>

@@ -55,11 +55,11 @@ describe('validateCostume', () => {
     fill(img, RECT_B, t.parts.islands[1].colour);
     const r = validateCostume(img, template);
     expect(r.ok).toBe(false);
-    expect(r.problems).toEqual([expect.stringMatching(/^unpainted: island panel-b /)]);
+    expect(r.problems).toEqual([expect.stringMatching(/^unpainted: island pb /)]);
     const clear = painted();
     fill(clear, RECT_A, [0, 0, 0, 0].slice(0, 3));
     for (let y = RECT_A[1]; y < RECT_A[3]; y++) for (let x = RECT_A[0]; x < RECT_A[2]; x++) clear.rgba[(y * S + x) * 4 + 3] = 0;
-    expect(validateCostume(clear, template).problems).toEqual([expect.stringMatching(/^unpainted: island panel-a /)]);
+    expect(validateCostume(clear, template).problems).toEqual([expect.stringMatching(/^unpainted: island pa /)]);
   });
 
   it('refuses artwork that leaves the guide colour visible', () => {
@@ -74,8 +74,8 @@ describe('validateCostume', () => {
   it('refuses paint that misses the layout, naming the islands whose paint lies outside them', () => {
     const r = validateCostume(painted({ shift: 20 }), template);
     expect(r.ok).toBe(false);
-    expect(r.problems.some((p) => /^off-layout: island panel-b /.test(p))).toBe(true);
-    expect(r.problems.every((p) => /^(off-layout|unpainted): /.test(p))).toBe(true);
+    expect(r.problems.some((p) => /^off-layout: island pb /.test(p))).toBe(true);
+    expect(r.problems.every((p) => /^(off-layout|unpainted|short): /.test(p))).toBe(true);
   });
 
   it('refuses strong edges in the gaps beyond the bleed margin', () => {
@@ -106,5 +106,93 @@ describe('padIslands', () => {
     expect([...out.rgba.subarray((60 * S + 2) * 4, (60 * S + 2) * 4 + 3)]).toEqual([120, 80, 50]);
     expect([...out.rgba.subarray((60 * S + 125) * 4, (60 * S + 125) * 4 + 3)]).toEqual([70, 90, 120]);
     for (let i = 0; i < S * S; i++) expect(out.rgba[i * 4] === 255 && out.rgba[i * 4 + 1] === 255 && out.rgba[i * 4 + 2] === 255).toBe(false);
+  });
+});
+
+/* -- fix round 1: the gate between an image model's output and the cooked world */
+
+/** `painted()` with an image model's ground: 245..255 with a warm cast and a little noise, deterministic. */
+function modelGround(img: RawImage): RawImage {
+  let s = 12345;
+  const rnd = (): number => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296);
+  for (let i = 0; i < S * S; i++) {
+    if (template.labels[i] >= 0) continue;
+    const o = i * 4;
+    if (img.rgba[o] !== 255 || img.rgba[o + 1] !== 255 || img.rgba[o + 2] !== 255) continue;
+    const v = 247 + Math.floor(rnd() * 8);
+    img.rgba.set([v, v - 2, v - 6, 255], o);
+  }
+  return img;
+}
+
+describe('validateCostume: the ground between the islands', () => {
+  it('accepts an image model\'s ground: off-white, a warm cast, noise', () => {
+    expect(validateCostume(modelGround(painted({ grow: 3 })), template)).toEqual({ ok: true, problems: [] });
+  });
+
+  it('refuses a full-canvas fill of one colour, and a smooth wash, that ignore the layout', () => {
+    const uniform = blank(S, [150, 120, 90, 255]);
+    const r = validateCostume(uniform, template);
+    expect(r.ok).toBe(false);
+    expect(r.problems.some((p) => /^off-layout: .*ground/.test(p))).toBe(true);
+    const wash = blank();
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) wash.rgba.set([120 + x / 2, 100 + y / 3, 80, 255], (y * S + x) * 4);
+    const w = validateCostume(wash, template);
+    expect(w.ok).toBe(false);
+    expect(w.problems.some((p) => /^off-layout: .*ground/.test(p))).toBe(true);
+  });
+});
+
+describe('validateCostume: the template\'s own marks', () => {
+  it('refuses lettering and arrows left in the artwork, naming the island', () => {
+    const img = painted();
+    for (let i = 0; i < S * S; i++) if (template.marks[i]) img.rgba.set([30, 30, 30, 255], i * 4);
+    const r = validateCostume(img, template);
+    expect(r.ok).toBe(false);
+    expect(r.problems.some((p) => /^marks: island pa /.test(p))).toBe(true);
+    expect(r.problems.some((p) => /^marks: island pb /.test(p))).toBe(true);
+  });
+
+  it('accepts a dark line that crosses where a label was', () => {
+    const img = painted();
+    let first = -1;
+    for (let i = 0; i < S * S && first < 0; i++) if (template.marks[i] && template.labels[i] === 0) first = i;
+    const y = Math.floor(first / S) + 3;
+    fill(img, [RECT_A[0] + 2, y, RECT_A[2] - 2, y + 2], [20, 20, 20]);
+    expect(validateCostume(img, template).problems.filter((p) => p.startsWith('marks: '))).toEqual([]);
+  });
+
+  it('knows where the marks are: inside the islands, a small share of each', () => {
+    let a = 0;
+    for (let i = 0; i < S * S; i++) if (template.marks[i]) {
+      expect(template.labels[i]).toBeGreaterThanOrEqual(0);
+      a++;
+    }
+    expect(a).toBeGreaterThan(50);
+  });
+});
+
+describe('validateCostume and padIslands: paint that falls short of an island\'s edge', () => {
+  /** `painted()` with island A's paint stopping `by` pixels inside its edge (the ground there). */
+  const short = (by: number): RawImage => {
+    const img = painted();
+    for (let i = 0; i < S * S; i++) if (template.labels[i] === 0 && template.depth[i] <= by) img.rgba.set([255, 255, 255, 255], i * 4);
+    return img;
+  };
+
+  it('accepts paint up to a few pixels short, and the padding fills those pixels from the island', () => {
+    const img = short(4);
+    expect(validateCostume(img, template).ok).toBe(true);
+    const out = padIslands(img, template);
+    for (let i = 0; i < S * S; i++) {
+      if (template.labels[i] !== 0 || template.depth[i] > 4) continue;
+      expect([...out.rgba.subarray(i * 4, i * 4 + 3)]).not.toEqual([255, 255, 255]);
+    }
+  });
+
+  it('refuses paint that stops well inside an island\'s edge, naming it', () => {
+    const r = validateCostume(short(12), template);
+    expect(r.ok).toBe(false);
+    expect(r.problems).toEqual(expect.arrayContaining([expect.stringMatching(/^short: island pa /)]));
   });
 });

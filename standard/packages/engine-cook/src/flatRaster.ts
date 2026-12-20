@@ -123,9 +123,26 @@ export async function encodePng(img: RawImage): Promise<Buffer> {
     .toBuffer();
 }
 
-/** An image file decoded to RGBA (alpha 255 where the file has none). */
+const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
+
+/** Whether the bytes start with the PNG signature. */
+export function isPng(bytes: Uint8Array): boolean {
+  return bytes.length >= 8 && PNG_SIGNATURE.every((v, i) => bytes[i] === v);
+}
+
+/**
+ * A PNG file decoded to RGBA (alpha 255 where the file has none). Rejects, with a message that says which, bytes that
+ * are not a PNG (sharp would read a JPEG or a WebP just as well) and a PNG that cannot be decoded.
+ */
 export async function decodePng(bytes: Uint8Array): Promise<RawImage> {
-  const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  if (!isPng(bytes)) throw new Error('not a PNG: the file does not start with the PNG signature');
+  let decoded: { data: Buffer; info: { width: number; height: number; channels: number } };
+  try {
+    decoded = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  } catch (e) {
+    throw new Error(`cannot decode the PNG: ${(e as Error).message}`);
+  }
+  const { data, info } = decoded;
   if (info.channels !== 4) throw new Error(`decoded to ${info.channels} channels, expected 4`);
   return { width: info.width, height: info.height, rgba: new Uint8Array(data.buffer, data.byteOffset, data.length) };
 }

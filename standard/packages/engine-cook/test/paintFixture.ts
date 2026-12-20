@@ -29,8 +29,8 @@ export function fixtureAsset(o: { overlap?: boolean } = {}): PaintAsset {
     id: 'fixture',
     size: FIXTURE_SIZE,
     islands: [
-      { name: 'panel-a', part: 'left' },
-      { name: 'panel-b', part: 'right' },
+      { name: 'pa', part: 'left' },
+      { name: 'pb', part: 'right' },
     ],
     meshes: [{ name: 'quads', positions, uvs, indices, islands: new Uint16Array([0, 0, 1, 1]) }],
     poses: [

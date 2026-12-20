@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { encodePng, templateImages } from '@pof-std/engine-cook';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runCli } from '../src/main.ts';
-import { MANNEQUIN_DIR, mannequinPaintAsset, placeholderCostume, sha256Hex } from '../src/mannequinTemplate.ts';
+import { MANNEQUIN_DIR, mannequinPaintAsset, placeholderCostume, sha256Hex, templatePixelsSha256 } from '../src/mannequinTemplate.ts';
 
 const captured = (): { out: string[]; err: string[]; io: { log(s: string): void; error(s: string): void } } => {
   const out: string[] = [], err: string[] = [];
@@ -41,7 +41,7 @@ describe('the costume commands', () => {
     expect(Buffer.compare(Buffer.from(png), readFileSync(good))).toBe(0);
     expect(JSON.parse(readFileSync(join(tmp, 'miller-blue.json'), 'utf8'))).toEqual({
       id: 'miller-blue', sha256: sha256Hex(png), generatedBy: 'an image model', prompt: 'a blue smock',
-      templateSha256: sha256Hex(new Uint8Array(readFileSync(join(MANNEQUIN_DIR, 'template-parts.png')))), date: '2026-12-21',
+      templateSha256: await templatePixelsSha256(MANNEQUIN_DIR), date: '2026-12-21',
     });
   });
 
@@ -60,7 +60,34 @@ describe('the costume commands', () => {
     expect(c.out).toContain('pass');
     const d = captured();
     expect(await runCli(['validate-costume', '--asset', 'mannequin', '--art', bad], d.io)).toBe(1);
-    expect(d.err.length).toBe(mannequinPaintAsset().islands.length);
+    expect(d.err.filter((e) => e.startsWith('unpainted: ')).length).toBe(mannequinPaintAsset().islands.length);
     expect(await runCli(['validate-costume', '--asset', 'other', '--art', good], captured().io)).toBe(2);
+  });
+
+  it('refuses bytes that are not a PNG, and undecodable ones, by name, in every command', async () => {
+    const sharp = (await import('sharp')).default;
+    const jpeg = join(tmp, 'art.jpg.png');
+    await writeFile(jpeg, await sharp({ create: { width: 1024, height: 1024, channels: 3, background: { r: 200, g: 180, b: 150 } } }).jpeg().toBuffer());
+    const junk = join(tmp, 'junk.png');
+    await writeFile(junk, new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 9, 9, 9]));
+    for (const art of [jpeg, junk]) {
+      for (const args of [['validate-costume', '--asset', 'mannequin', '--art', art], ['costume-install', '--asset', 'mannequin', '--art', art, '--id', 'x-1', '--generated-by', 'x', '--prompt', 'x', '--out', tmp], ['turnaround', '--asset', 'mannequin', '--art', art, '--out', join(tmp, 't.png')]]) {
+        const c = captured();
+        expect(await runCli(args, c.io), args[0]).toBe(1);
+        expect(c.err.join(' '), args[0]).toMatch(/not a PNG|cannot decode/);
+      }
+    }
+    expect(existsSync(join(tmp, 'x-1.png'))).toBe(false);
+  });
+
+  it('refuses to overwrite an installed costume unless --replace is given, and never replaces the placeholder', async () => {
+    const run = (extra: string[], id = 'twice'): Promise<number> => runCli(['costume-install', '--asset', 'mannequin', '--art', good, '--id', id, '--generated-by', 'x', '--prompt', 'x', '--out', tmp, ...extra], captured().io);
+    expect(await run([])).toBe(0);
+    const c = captured();
+    expect(await runCli(['costume-install', '--asset', 'mannequin', '--art', good, '--id', 'twice', '--generated-by', 'x', '--prompt', 'x', '--out', tmp], c.io)).toBe(1);
+    expect(c.err.join(' ')).toMatch(/already installed.*--replace/);
+    expect(await run(['--replace', 'yes'])).toBe(0);
+    expect(await run(['--replace', 'yes'], 'placeholder')).toBe(1);
+    expect(existsSync(join(tmp, 'placeholder.png'))).toBe(false);
   });
 });

@@ -27,8 +27,9 @@ import type { RawImage } from './texture.ts';
 export const GUIDE_COLOUR: [number, number, number] = [255, 0, 255];
 /** The ground of `template-islands`, and of what a painter is expected to leave between the islands. */
 export const TEMPLATE_GROUND: [number, number, number] = [255, 255, 255];
-const OUTLINE: [number, number, number, number] = [55, 55, 55, 255];
-const INK: [number, number, number, number] = [25, 25, 25, 255];
+/** The islands image's outlines, and its lettering and arrows (the marks a painter must paint over). */
+export const OUTLINE: [number, number, number, number] = [55, 55, 55, 255];
+export const INK: [number, number, number, number] = [25, 25, 25, 255];
 const PREVIEW_GROUND: [number, number, number, number] = [236, 236, 236, 255];
 
 export type IslandUp = 'up' | 'down' | 'left' | 'right';
@@ -422,10 +423,15 @@ export function poseCentre(meshes: RasterMesh[]): [number, number, number] {
   return [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
 }
 
-export function templateImages(asset: PaintAsset): TemplateImages {
+/**
+ * The `template-islands` image with what it is made of: the island labels, each island's bounds and area, the outline
+ * mask, and `marks`, the pixels of its lettering and arrows (drawn in `INK`, a colour nothing else in the image uses).
+ */
+export function islandsImage(asset: PaintAsset): {
+  image: RawImage; labels: Int32Array; outline: Uint8Array; marks: Uint8Array; bounds: number[][]; pixels: number[];
+} {
   const S = asset.size;
   const { labels } = islandLabels(asset);
-  const ids = partIds(asset);
   const outline = outlineMask(labels, S, 2);
 
   const bounds = asset.islands.map(() => [S, S, 0, 0]);
@@ -439,18 +445,30 @@ export function templateImages(asset: PaintAsset): TemplateImages {
     pixels[k]++;
   }
 
-  const islandsImg = blank(S, [...TEMPLATE_GROUND, 255]);
+  const image = blank(S, [...TEMPLATE_GROUND, 255]);
+  for (let i = 0; i < labels.length; i++) if (labels[i] >= 0) image.rgba.set(outline[i] ? OUTLINE : [...islandColour(labels[i]), 255], i * 4);
+  asset.islands.forEach((isl, k) => drawLabel(image, labels, S, k, isl.name, isl.up ?? 'up', bounds[k]));
+  const marks = new Uint8Array(S * S);
+  for (let i = 0; i < marks.length; i++) {
+    const o = i * 4;
+    if (image.rgba[o] === INK[0] && image.rgba[o + 1] === INK[1] && image.rgba[o + 2] === INK[2]) marks[i] = 1;
+  }
+  return { image, labels, outline, marks, bounds, pixels };
+}
+
+export function templateImages(asset: PaintAsset): TemplateImages {
+  const S = asset.size;
+  const ids = partIds(asset);
+  const { image: islandsImg, labels, outline, bounds, pixels } = islandsImage(asset);
   const parts = blank(S, [0, 0, 0, 0]);
   const guides = blank(S, [0, 0, 0, 0]);
   const partOf = asset.islands.map((i) => ids.indexOf(i.part));
   for (let i = 0; i < labels.length; i++) {
     const k = labels[i];
     if (k < 0) continue;
-    islandsImg.rgba.set(outline[i] ? OUTLINE : [...islandColour(k), 255], i * 4);
     parts.rgba.set([...partColour(partOf[k], ids.length), 255], i * 4);
     if (outline[i]) guides.rgba.set([...GUIDE_COLOUR, 255], i * 4);
   }
-  asset.islands.forEach((isl, k) => drawLabel(islandsImg, labels, S, k, isl.name, isl.up ?? 'up', bounds[k]));
   drawSeams(guides, seamsOf(asset), labels, S, [...GUIDE_COLOUR, 255]);
 
   const posed = asset.poses.map((p) => posedMeshes(asset, p));

@@ -10,7 +10,8 @@ import { costumeTemplate, decodePng, encodePng, GUIDE_COLOUR, templateImages, va
 import { describe, expect, it } from 'vitest';
 import { loft } from '../src/loft.ts';
 import { PLACEHOLDER_DATE } from '../src/mannequinCli.ts';
-import { COSTUMES_DIR, MANNEQUIN_DIR, mannequinPaintAsset, PLACEHOLDER_COLOURS, placeholderCostume, sha256Hex, type CostumeMeta } from '../src/mannequinTemplate.ts';
+import { COSTUMES_DIR, MANNEQUIN_DIR, mannequinPaintAsset, PLACEHOLDER_COLOURS, placeholderCostume, sha256Hex, templatePixelsSha256, type CostumeMeta } from '../src/mannequinTemplate.ts';
+import { fullCanvas, lettered, merged, modelLike, rotated, shifted } from './costumeArt.ts';
 
 const asset = mannequinPaintAsset();
 const template = costumeTemplate(asset);
@@ -43,11 +44,14 @@ describe('the placeholder costume', () => {
   const png = read(join(COSTUMES_DIR, 'placeholder.png'));
   const meta = JSON.parse(readFileSync(join(COSTUMES_DIR, 'placeholder.json'), 'utf8')) as CostumeMeta;
 
-  it('is versioned beside its metadata: its own hash, the template it was made against, made by code', () => {
+  it('is versioned beside its metadata: its own hash, the template it was made against, made by code', async () => {
     expect(Object.keys(meta).sort()).toEqual(['date', 'generatedBy', 'id', 'prompt', 'sha256', 'templateSha256']);
     expect(meta.id).toBe('placeholder');
     expect(meta.sha256).toBe(sha256Hex(png));
-    expect(meta.templateSha256).toBe(sha256Hex(read(join(MANNEQUIN_DIR, 'template-parts.png'))));
+    // The binding is to the template's pixels, not its file's bytes: a PNG encoder update must not orphan every costume.
+    expect(meta.templateSha256).toBe(await templatePixelsSha256(MANNEQUIN_DIR));
+    const parts = await decodePng(read(join(MANNEQUIN_DIR, 'template-parts.png')));
+    expect(meta.templateSha256).toBe(sha256Hex(parts.rgba));
     expect(meta.generatedBy).toBe('placeholder');
     expect(meta.date).toBe(PLACEHOLDER_DATE);
   });
@@ -100,6 +104,51 @@ describe('the validator on the mannequin\'s layout', () => {
       img.rgba.set([...PLACEHOLDER_COLOURS[asset.islands[k].name], 255], i * 4);
     }
     expect(validateCostume(img, template).ok).toBe(true);
+  });
+});
+
+describe('the validator against what an image model returns (fix round 1)', () => {
+  const base = placeholderCostume();
+  const good = modelLike(base, template, 4);
+  const refusedBy = (img: RawImage, rule: RegExp): void => {
+    const r = validateCostume(img, template);
+    expect(r.ok).toBe(false);
+    expect(r.problems.some((p) => rule.test(p)), r.problems.slice(0, 4).join(' | ')).toBe(true);
+  };
+
+  it('accepts a good job: off-white noisy ground, anti-aliased edges, pieces 4 px larger or smaller, brushwork', () => {
+    expect(validateCostume(good, template)).toEqual({ ok: true, problems: [] });
+    // Six pixels larger or smaller too.
+    expect(validateCostume(modelLike(base, template, 6), template).problems).toEqual([]);
+  });
+
+  it('refuses a full-canvas painting: one colour, a smooth wash, a detailed weave', () => {
+    for (const kind of ['uniform', 'wash', 'detailed'] as const) refusedBy(fullCanvas(kind), /^off-layout: /);
+  });
+
+  it('refuses pieces moved by 24 px or more in any direction', () => {
+    for (const [dx, dy] of [[24, 0], [0, 24], [-24, 0], [0, -24], [24, 24], [40, 0], [0, -40]]) refusedBy(shifted(good, dx, dy), /^(off-layout|short): /);
+  });
+
+  it('refuses pieces rearranged (the layout turned half a turn) or merged across the gaps', () => {
+    refusedBy(rotated(good), /^(off-layout|short|unpainted): /);
+    refusedBy(merged(good, template, 16), /^off-layout: /);
+  });
+
+  it('refuses a piece left in its flat template colour', () => {
+    const img = { ...good, rgba: good.rgba.slice() };
+    const c = templateImages(asset).parts.islands[3].colour;
+    for (let i = 0; i < template.labels.length; i++) if (template.labels[i] === 3) img.rgba.set([...c, 255], i * 4);
+    refusedBy(img, new RegExp(`^unpainted: island ${asset.islands[3].name} `));
+  });
+
+  it('refuses the lettering and arrows left visible, naming the islands, but not on a piece as dark as the ink', () => {
+    const r = validateCostume(lettered(good, template), template);
+    expect(r.ok).toBe(false);
+    const named = r.problems.filter((p) => p.startsWith('marks: ')).map((p) => /island (\S+)/.exec(p)![1]);
+    expect(named).toEqual(expect.arrayContaining(['shirt-front', 'apron', 'face', 'sack-front']));
+    // The boots are painted near the ink's darkness: lettering there cannot be seen and is not judged.
+    expect(named).not.toContain('boot-l-out');
   });
 });
 

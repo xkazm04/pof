@@ -7,7 +7,7 @@
  * and a right limb are separate meshes of the same shape: their islands differ, so a painter can put an emblem on one
  * sleeve. Rounded superellipse rings give the torso a smock that flares into an apron at the hips, the head a flat cap
  * with a brim, the feet boots with a heel shaft and a toe, the forearms flat hands. About 1.75 m tall in the stand pose
- * (mannequinPoses.ts), 2,048 triangles. Normals are smoothed below 55 degrees and creased above (loft.ts).
+ * (mannequinPoses.ts), 2,112 triangles. Normals are smoothed below 55 degrees and creased above (loft.ts).
  *
  * The costume layout is a sewing pattern on a `COSTUME_SIZE` texture: every segment is cut into front and back panels
  * (head, chest, pelvis, sack), a wrapped sleeve or leg piece with its seam on the inner side (limbs; a forearm's hand

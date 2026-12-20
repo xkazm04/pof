@@ -3,12 +3,12 @@
  * installing a painted costume, the placeholder costume and the turnaround picture. Each returns an exit code (0 ok,
  * 1 refused, 2 bad arguments).
  */
-import { copyFile, readFile, writeFile, mkdir } from 'node:fs/promises';
+import { access, copyFile, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { costumeTemplate, decodePng, encodePng, templateImages, validateCostume, writeTemplate } from '@pof-std/engine-cook';
+import { costumeTemplate, decodePng, encodePng, isPng, templateImages, validateCostume, writeTemplate, type RawImage } from '@pof-std/engine-cook';
 import type { CliOut } from './main.ts';
 import { mannequin } from './mannequin.ts';
-import { COSTUMES_DIR, drawTurnaround, MANNEQUIN_ASSET, MANNEQUIN_DIR, mannequinPaintAsset, placeholderCostume, sha256Hex, writeCostume } from './mannequinTemplate.ts';
+import { COSTUMES_DIR, drawTurnaround, MANNEQUIN_ASSET, mannequinPaintAsset, placeholderCostume, sha256Hex, templatePixelsSha256, writeCostume } from './mannequinTemplate.ts';
 
 /** The placeholder's metadata date: the day it was first made by code. */
 export const PLACEHOLDER_DATE = '2026-12-20';
@@ -30,6 +30,30 @@ function assetOk(a: Record<string, string>, out: CliOut, command: string): boole
   if (a.asset === MANNEQUIN_ASSET) return true;
   out.error(`${command} needs --asset ${MANNEQUIN_ASSET} (the only paintable asset), got ${a.asset ?? 'nothing'}`);
   return false;
+}
+
+/**
+ * The artwork file: its bytes and its pixels; or the exit code after saying why not (2 unreadable, 1 not a PNG or not
+ * decodable: a JPEG or WebP is refused by name, never copied in as a .png).
+ */
+async function readArt(path: string, out: CliOut): Promise<{ bytes: Uint8Array; image: RawImage } | number> {
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await readFile(path));
+  } catch {
+    out.error(`cannot read ${path}`);
+    return 2;
+  }
+  if (!isPng(bytes)) {
+    out.error(`refused: ${path} is not a PNG (no PNG signature)`);
+    return 1;
+  }
+  try {
+    return { bytes, image: await decodePng(bytes) };
+  } catch (e) {
+    out.error(`refused: ${path}: ${(e as Error).message}`);
+    return 1;
+  }
 }
 
 /** `template --asset mannequin --out <dir>`: the six template images and the parts table. */
@@ -60,15 +84,10 @@ export async function validateCostumeCommand(list: string[], out: CliOut): Promi
     out.error('validate-costume needs --art <png>');
     return 2;
   }
-  let bytes: Uint8Array;
-  try {
-    bytes = new Uint8Array(await readFile(a.art));
-  } catch {
-    out.error(`cannot read ${a.art}`);
-    return 2;
-  }
-  const verdict = validateCostume(await decodePng(bytes), costumeTemplate(mannequinPaintAsset()));
-  out.log(`${a.art}: sha256 ${sha256Hex(bytes)}`);
+  const art = await readArt(a.art, out);
+  if (typeof art === 'number') return art;
+  const verdict = validateCostume(art.image, costumeTemplate(mannequinPaintAsset()));
+  out.log(`${a.art}: sha256 ${sha256Hex(art.bytes)}`);
   if (verdict.ok) {
     out.log('pass');
     return 0;
@@ -78,12 +97,14 @@ export async function validateCostumeCommand(list: string[], out: CliOut): Promi
 }
 
 /**
- * `costume-install --asset mannequin --art <png> --id <slug> --generated-by <who> --prompt <text> [--date YYYY-MM-DD] [--out <dir>]`:
+ * `costume-install --asset mannequin --art <png> --id <slug> --generated-by <who> --prompt <text> [--date YYYY-MM-DD] [--out <dir>] [--replace yes]`:
  * validates the artwork and, when it passes, copies its bytes to `<dir>/<id>.png` (default the committed costumes folder)
- * with `<id>.json` beside it (its sha256, the committed template-parts.png's sha256, who made it, the prompt, the date).
+ * with `<id>.json` beside it (its sha256, the sha256 of the committed template-parts.png's pixels, who made it, the
+ * prompt, the date). An id already installed is refused unless `--replace yes` is given; `placeholder` is never
+ * replaced (it is made by code, `costume-placeholder`).
  */
 export async function installCommand(list: string[], out: CliOut): Promise<number> {
-  const a = args(list, ['asset', 'art', 'id', 'generated-by', 'prompt', 'date', 'out'], out, 'costume-install');
+  const a = args(list, ['asset', 'art', 'id', 'generated-by', 'prompt', 'date', 'out', 'replace'], out, 'costume-install');
   if (!a || !assetOk(a, out, 'costume-install')) return 2;
   if (!a.art || !a.id || !a['generated-by'] || a.prompt === undefined) {
     out.error('costume-install needs --art <png>, --id <slug>, --generated-by <who> and --prompt <text>');
@@ -98,24 +119,29 @@ export async function installCommand(list: string[], out: CliOut): Promise<numbe
     out.error(`costume-install: --date ${date} is not YYYY-MM-DD`);
     return 2;
   }
-  let bytes: Uint8Array;
-  try {
-    bytes = new Uint8Array(await readFile(a.art));
-  } catch {
-    out.error(`cannot read ${a.art}`);
+  if (a.replace !== undefined && a.replace !== 'yes') {
+    out.error('costume-install: --replace takes yes');
     return 2;
   }
-  const verdict = validateCostume(await decodePng(bytes), costumeTemplate(mannequinPaintAsset()));
+  const dir = a.out ?? COSTUMES_DIR;
+  if (a.id === 'placeholder') {
+    out.error('refused: placeholder is made by code (costume-placeholder) and is never replaced; choose another --id');
+    return 1;
+  }
+  const exists = await access(join(dir, `${a.id}.png`)).then(() => true, () => false) || await access(join(dir, `${a.id}.json`)).then(() => true, () => false);
+  if (exists && a.replace !== 'yes') {
+    out.error(`refused: ${a.id} is already installed in ${dir}; give --replace yes to replace it`);
+    return 1;
+  }
+  const art = await readArt(a.art, out);
+  if (typeof art === 'number') return art;
+  const verdict = validateCostume(art.image, costumeTemplate(mannequinPaintAsset()));
   if (!verdict.ok) {
     for (const p of verdict.problems) out.error(p);
     return 1;
   }
-  const dir = a.out ?? COSTUMES_DIR;
   await mkdir(dir, { recursive: true });
-  const meta = {
-    id: a.id, sha256: sha256Hex(bytes), generatedBy: a['generated-by'], prompt: a.prompt,
-    templateSha256: sha256Hex(new Uint8Array(await readFile(join(MANNEQUIN_DIR, 'template-parts.png')))), date,
-  };
+  const meta = { id: a.id, sha256: sha256Hex(art.bytes), generatedBy: a['generated-by'], prompt: a.prompt, templateSha256: await templatePixelsSha256(), date };
   await copyFile(a.art, join(dir, `${a.id}.png`));
   await writeFile(join(dir, `${a.id}.json`), `${JSON.stringify(meta, null, 2)}\n`);
   out.log(`installed ${a.id} (sha256 ${meta.sha256}) into ${dir}; name it in a recipe's figure.costume and cook`);
@@ -126,14 +152,14 @@ export async function installCommand(list: string[], out: CliOut): Promise<numbe
 export async function placeholderCommand(list: string[], out: CliOut): Promise<number> {
   const a = args(list, ['asset', 'out'], out, 'costume-placeholder');
   if (!a || !assetOk(a, out, 'costume-placeholder')) return 2;
-  const templateSha256 = sha256Hex(new Uint8Array(await readFile(join(MANNEQUIN_DIR, 'template-parts.png'))));
+  const templateSha256 = await templatePixelsSha256();
   const meta = await writeCostume(a.out ?? COSTUMES_DIR, 'placeholder', placeholderCostume(), {
     generatedBy: 'placeholder',
     prompt: 'none: each island filled by code with a flat colour for its part and a 2 px darker edge (mannequinTemplate.ts PLACEHOLDER_COLOURS)',
     templateSha256,
     date: PLACEHOLDER_DATE,
   });
-  out.log(`wrote placeholder (sha256 ${meta.sha256}) against template-parts.png ${templateSha256}`);
+  out.log(`wrote placeholder (sha256 ${meta.sha256}) against template-parts.png's pixels ${templateSha256}`);
   return 0;
 }
 
@@ -145,7 +171,13 @@ export async function turnaroundCommand(list: string[], out: CliOut): Promise<nu
     out.error('turnaround needs --art <png> and --out <png>');
     return 2;
   }
-  const img = drawTurnaround(await decodePng(new Uint8Array(await readFile(a.art))));
+  const art = await readArt(a.art, out);
+  if (typeof art === 'number') return art;
+  if (art.image.width !== 1024 || art.image.height !== 1024) {
+    out.error(`refused: ${a.art} is ${art.image.width} x ${art.image.height}, a costume is 1024 x 1024`);
+    return 1;
+  }
+  const img = drawTurnaround(art.image);
   await mkdir(dirname(a.out), { recursive: true });
   await writeFile(a.out, await encodePng(img));
   out.log(`wrote ${a.out}`);

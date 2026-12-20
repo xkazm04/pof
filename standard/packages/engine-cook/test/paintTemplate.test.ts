@@ -3,7 +3,7 @@
  * images and the parts table, the seams found from the meshes, the flat rasteriser, and byte-identical output.
  */
 import { describe, expect, it } from 'vitest';
-import { GUIDE_COLOUR, encodePng, islandLabels, placeMesh, rasterize, seamsOf, templateImages } from '../src/index.ts';
+import { GUIDE_COLOUR, decodePng, encodePng, isPng, islandLabels, placeMesh, rasterize, seamsOf, templateImages } from '../src/index.ts';
 import { FIXTURE_SIZE, RECT_A, RECT_B, fixtureAsset } from './paintFixture.ts';
 
 const px = (img: { width: number; rgba: Uint8Array }, x: number, y: number): number[] => [...img.rgba.subarray((y * img.width + x) * 4, (y * img.width + x) * 4 + 4)];
@@ -43,7 +43,7 @@ describe('templateImages', () => {
     expect(Object.keys(t.images).sort()).toEqual(['preview-back', 'preview-front', 'preview-turned', 'template-guides', 'template-islands', 'template-parts']);
     for (const img of Object.values(t.images)) expect([img.width, img.height]).toEqual([FIXTURE_SIZE, FIXTURE_SIZE]);
     expect(t.parts.parts.map((p) => p.id)).toEqual(['left', 'right']);
-    expect(t.parts.islands.map((i) => [i.name, i.part])).toEqual([['panel-a', 'left'], ['panel-b', 'right']]);
+    expect(t.parts.islands.map((i) => [i.name, i.part])).toEqual([['pa', 'left'], ['pb', 'right']]);
     expect(new Set(t.parts.parts.map((p) => p.colour.join(','))).size).toBe(2);
   });
 
@@ -136,5 +136,18 @@ describe('rasterize', () => {
   it('places a mesh by a rotation and a translation', () => {
     const m = placeMesh({ positions: new Float32Array([1, 0, 0]), uvs: new Float32Array([0, 0]), indices: new Uint32Array([]) }, [0, 2, 0], [0, Math.SQRT1_2, 0, Math.SQRT1_2]);
     expect([...m.positions].map((v) => Math.round(v * 1e6) / 1e6 + 0)).toEqual([0, 2, -1]);
+  });
+});
+
+describe('decodePng', () => {
+  it('refuses bytes that are not a PNG (a JPEG, garbage) with a named error', async () => {
+    const sharp = (await import('sharp')).default;
+    const jpeg = await sharp({ create: { width: 8, height: 8, channels: 3, background: { r: 200, g: 10, b: 10 } } }).jpeg().toBuffer();
+    expect(isPng(jpeg)).toBe(false);
+    await expect(decodePng(jpeg)).rejects.toThrow(/not a PNG/);
+    await expect(decodePng(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]))).rejects.toThrow(/cannot decode/);
+    const png = await encodePng({ width: 1, height: 1, rgba: new Uint8Array([1, 2, 3, 255]) });
+    expect(isPng(png)).toBe(true);
+    expect((await decodePng(png)).rgba[0]).toBe(1);
   });
 });
