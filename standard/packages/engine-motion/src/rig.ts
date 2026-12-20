@@ -242,37 +242,39 @@ const THUMB_RAY_LEFT: Vec3 = [-0.25, -0.85, 0.45];
 /**
  * How each angle turns, per joint, in its neutral frame. A channel is `[from, toward, motion]`: a positive angle turns
  * `from` toward `toward`, so the axis is `from x toward`. A twist channel names the same thing for a vector across the
- * bone, and its axis is the bone itself with the sign that makes that turn. `lat` is the side's outward direction
+ * `twistAbout` axis, and its axis is `twistAbout` with the sign that makes that turn. `twistAbout` is the bone for
+ * every joint but the foot, whose long axis already carries eversion; there twist turns about the vertical. Every
+ * joint's three axes are orthonormal (tested). `lat` is the side's outward direction
  * (+X on the left, -X on the right, the figure's left on the midline), so the right side comes out as the mirror of
  * the left: an axis (x, y, z) on the left is (x, -y, -z) on the right with the same sign. The eyes' yaw uses the
  * figure's left on both sides, so a positive yaw turns both eyes the same way.
  */
 type Channel = readonly [from: Vec3, toward: Vec3, motion: string];
-interface AxesSpec { readonly bone: Vec3; readonly flex: Channel; readonly abduct: Channel; readonly twist: Channel }
+interface AxesSpec { readonly twistAbout: Vec3; readonly flex: Channel; readonly abduct: Channel; readonly twist: Channel }
 
 function axesSpec(base: string, lat: Vec3): AxesSpec {
   const med = scale(lat, -1);
   const unused = (from: Vec3, toward: Vec3): Channel => [from, toward, 'unused (range 0)'];
   const spine: AxesSpec = {
-    bone: UP,
+    twistAbout: UP,
     flex: [UP, FWD, 'bend forward'],
     abduct: [UP, FIG_LEFT, "lean toward the figure's left"],
     twist: [FWD, FIG_LEFT, "turn toward the figure's left"],
   };
   const face = (flex: string, abduct: string): AxesSpec => ({
-    bone: FWD,
+    twistAbout: FWD,
     flex: [FWD, DOWN, flex],
     abduct: abduct === '' ? unused(FWD, lat) : [FWD, lat, abduct],
     twist: unused(UP, lat),
   });
   const limb = (flex: string, abduct: string, twist: string): AxesSpec => ({
-    bone: DOWN,
+    twistAbout: DOWN,
     flex: flex === '' ? unused(DOWN, FWD) : [DOWN, FWD, flex],
     abduct: abduct === '' ? unused(DOWN, lat) : [DOWN, lat, abduct],
     twist: twist === '' ? unused(FWD, lat) : [FWD, lat, twist],
   });
   const finger = (spread: Vec3, abduct: string): AxesSpec => ({
-    bone: DOWN,
+    twistAbout: DOWN,
     flex: [DOWN, med, 'curl toward the palm'],
     abduct: [DOWN, spread, abduct],
     twist: unused(FWD, lat),
@@ -285,30 +287,33 @@ function axesSpec(base: string, lat: Vec3): AxesSpec {
     case 'root': case 'pelvis': case 'spine1': case 'spine2': case 'chest': case 'neck': case 'head':
       return spine;
     case 'jaw':
-      return { bone: FWD, flex: [FWD, DOWN, 'open'], abduct: [FWD, FIG_LEFT, "chin toward the figure's left"], twist: unused(UP, FIG_LEFT) };
+      return { twistAbout: FWD, flex: [FWD, DOWN, 'open'], abduct: [FWD, FIG_LEFT, "chin toward the figure's left"], twist: unused(UP, FIG_LEFT) };
     case 'eye':
-      return { bone: FWD, flex: [FWD, DOWN, 'pitch: look down'], abduct: [FWD, FIG_LEFT, "yaw: look toward the figure's left, both eyes alike"], twist: unused(UP, FIG_LEFT) };
+      return { twistAbout: FWD, flex: [FWD, DOWN, 'pitch: look down'], abduct: [FWD, FIG_LEFT, "yaw: look toward the figure's left, both eyes alike"], twist: unused(UP, FIG_LEFT) };
     case 'lid': return face('close', '');
     case 'brow': return face('lower', 'move outward');
     case 'mouth': return face('corner down', 'corner outward');
     case 'cheek': return face('down', 'outward');
     case 'clavicle':
-      return { bone: lat, flex: [lat, FWD, 'protraction: the lateral end forward'], abduct: [lat, UP, 'elevation'], twist: [UP, BACK, 'posterior axial rotation: the upper surface rolls back'] };
+      return { twistAbout: lat, flex: [lat, FWD, 'protraction: the lateral end forward'], abduct: [lat, UP, 'elevation'], twist: [UP, BACK, 'posterior axial rotation: the upper surface rolls back'] };
     case 'upperarm': return limb('swing the arm forward', 'raise the arm sideways', 'external rotation: the front turns outward');
     case 'upperarm.twist': return limb('', '', 'external rotation: the front turns outward');
     case 'forearm': return limb('bend the elbow', '', '');
     case 'forearm.twist': return limb('', '', 'supination: the thumb turns outward');
     case 'hand':
-      return { bone: DOWN, flex: [DOWN, med, 'flex the wrist toward the palm'], abduct: [DOWN, FWD, 'radial deviation: toward the thumb'], twist: unused(FWD, lat) };
+      return { twistAbout: DOWN, flex: [DOWN, med, 'flex the wrist toward the palm'], abduct: [DOWN, FWD, 'radial deviation: toward the thumb'], twist: unused(FWD, lat) };
     case 'thumb1': case 'thumb2': case 'thumb3':
-      return { bone: thumbRay, flex: [thumbRay, BACK, 'flex across the palm toward the little finger'], abduct: [thumbRay, med, 'palmar abduction: away from the palm'], twist: [med, BACK, 'opposition: the pad turns toward the fingers'] };
+      return { twistAbout: thumbRay, flex: [thumbRay, BACK, 'flex across the palm toward the little finger'], abduct: [thumbRay, med, 'palmar abduction: away from the palm'], twist: [med, BACK, 'opposition: the pad turns toward the fingers'] };
     case 'thigh': return limb('swing the leg forward', 'swing the leg outward', 'external rotation: the front turns outward');
     case 'shin':
-      return { bone: DOWN, flex: [DOWN, BACK, 'bend the knee'], abduct: unused(DOWN, lat), twist: unused(FWD, lat) };
+      return { twistAbout: DOWN, flex: [DOWN, BACK, 'bend the knee'], abduct: unused(DOWN, lat), twist: unused(FWD, lat) };
     case 'foot':
-      return { bone: FWD, flex: [FWD, UP, 'dorsiflexion: the toes rise'], abduct: [DOWN, lat, 'eversion: the sole turns outward'], twist: unused(DOWN, lat) };
+      // The foot's long axis (+Z) carries eversion, so its twist turns about the leg's vertical instead: toe-out. Its
+      // range is 0 by ruling: turning the whole foot in or out is the hip's rotation (thigh twist), and the midfoot's
+      // small abduction and adduction are not modelled.
+      return { twistAbout: UP, flex: [FWD, UP, 'dorsiflexion: the toes rise'], abduct: [DOWN, lat, 'eversion: the sole turns outward'], twist: [FWD, lat, 'toe-out: the toes turn outward (range 0: the hip does it)'] };
     case 'toe':
-      return { bone: FWD, flex: [FWD, DOWN, 'curl the toes down'], abduct: unused(FWD, lat), twist: unused(DOWN, lat) };
+      return { twistAbout: FWD, flex: [FWD, DOWN, 'curl the toes down'], abduct: unused(FWD, lat), twist: unused(DOWN, lat) };
     case 'apron': return limb('swing forward', 'swing outward', 'turn outward');
     default:
       throw new Error(`rig: no axes for ${base}`);
@@ -327,17 +332,20 @@ function asJointAxis(signed: Vec3, motion: string): JointAxis {
 }
 
 function resolveAxes(name: string, s: AxesSpec): JointAxes {
-  const bone = unit(s.bone, `${name} bone`);
+  const about = unit(s.twistAbout, `${name} twist axis`);
   const flex = unit(cross(s.flex[0], s.flex[1]), `${name} flex`);
   // Abduction is made perpendicular to flexion, so the two never share a direction (only the thumb needs it).
   const a = unit(cross(s.abduct[0], s.abduct[1]), `${name} abduct`);
   const abduct = unit(sub(a, scale(flex, dot(a, flex))), `${name} abduct`);
-  const turn = dot(cross(s.twist[0], s.twist[1]), bone);
-  if (Math.abs(turn) < 1e-9) throw new Error(`rig: ${name} twist channel does not turn about the bone`);
+  const turn = dot(cross(s.twist[0], s.twist[1]), about);
+  if (Math.abs(turn) < 1e-9) throw new Error(`rig: ${name} twist channel does not turn about its axis`);
+  const twist = turn > 0 ? about : scale(about, -1);
+  // Three distinct, perpendicular axes, or the order abduct x flex x twist degenerates (two angles about one axis).
+  if (Math.abs(dot(twist, flex)) > 1e-9 || Math.abs(dot(twist, abduct)) > 1e-9) throw new Error(`rig: ${name} twist axis is not perpendicular to flex and abduct`);
   return Object.freeze({
     flex: asJointAxis(flex, s.flex[2]),
     abduct: asJointAxis(abduct, s.abduct[2]),
-    twist: asJointAxis(turn > 0 ? bone : scale(bone, -1), s.twist[2]),
+    twist: asJointAxis(twist, s.twist[2]),
   });
 }
 
@@ -352,8 +360,19 @@ const DEG = Math.PI / 180;
 
 /**
  * The rotation anatomical angles make in a joint's neutral frame: twist first, then flex, then abduct, each about the
- * joint's fixed neutral axes (the mannequin's order). Fixed axes keep each angle's meaning independent of the others:
- * abduction is always measured in the parent's frontal plane, whatever the twist.
+ * joint's fixed neutral axes (the mannequin's order). Twist comes first and turns about the bone (the foot: about the
+ * vertical), so it changes no other angle's meaning. Abduction turns about the neutral frame's fixed abduction axis:
+ * at flex 0 that moves the limb in the parent's frontal plane, but once the limb is flexed it carries the limb round
+ * a cone about that axis instead, so "abduction in the frontal plane" holds only at flex 0.
+ *
+ * The order is singular at flex +-90 for every joint: there the twist axis has been turned onto the abduction axis,
+ * and only abduct plus or minus twist is defined. Which joints reach it inside their limits:
+ * - harmful (both abduct and twist have a range, so the split is ambiguous): `root` (all angles a full turn),
+ *   `pelvis` (flex up to 90), `upperarm` (flex 90 is the arm straight forward, inside -60..150) and `thigh` (flex 90
+ *   is the thigh horizontal, inside -30..120); Task 3's solvers have to handle these;
+ * - harmless (abduct or twist has range 0, so the split is forced): the hinges `forearm`, `shin`, `index2`..`pinky2`
+ *   and `index3`..`pinky3`, and the knuckles `index1`..`pinky1` (flex up to 90, twist range 0).
+ * No other joint's flex range reaches +-90. `anatomicalAngles` states what it returns there.
  */
 export function anatomicalRotation(joint: JointName, [flex, abduct, twist]: AnatomicalAngles): Quat {
   const a = JOINT_AXES[joint];
@@ -370,6 +389,60 @@ export function localRotation(r: RigInstance, joint: JointName, angles: Anatomic
   const o = JOINT_INDEX[joint] * 4;
   const n = r.neutralLocal;
   return quatMultiply([n[o], n[o + 1], n[o + 2], n[o + 3]], anatomicalRotation(joint, angles));
+}
+
+/** Wraps degrees to (-180, 180]. */
+function wrapDegrees(d: number): number {
+  const w = ((((d + 180) % 360) + 360) % 360) - 180;
+  return w === -180 ? 180 : w;
+}
+
+/** How far angles lie outside a joint's limits, summed over the three channels (0 inside). */
+function outsideLimits(joint: JointName, angles: AnatomicalAngles): number {
+  const l = HUMANOID_RIG.joints[JOINT_INDEX[joint]].limits;
+  const ranges = [l.flex, l.abduct, l.twist];
+  return angles.reduce((s, v, k) => s + Math.max(0, ranges[k][0] - v, v - ranges[k][1]), 0);
+}
+
+/**
+ * The inverse of `localRotation`: the anatomical angles `[flex, abduct, twist]` in degrees that give `local` (a
+ * joint's local rotation in its parent's frame) for this joint's order, twist then flex then abduct.
+ *
+ * Every rotation has two such triples away from the singularity: `(flex, abduct, twist)` with |flex| <= 90, and
+ * `(+-180 - flex, abduct + 180, twist + 180)`. The one inside the joint's limits is returned, or else the one nearer to
+ * them; when both are inside (only the root, whose ranges are full turns), the first. Angles are wrapped to
+ * (-180, 180]. At the singularity, flex within 1e-9 radians of +-90, only abduct plus or minus twist is defined: twist
+ * is returned as 0 and abduct carries the whole turn, which reproduces the rotation exactly (see `anatomicalRotation`
+ * for the joints that reach it).
+ */
+export function anatomicalAngles(r: RigInstance, joint: JointName, local: Readonly<Quat>): [number, number, number] {
+  const o = JOINT_INDEX[joint] * 4;
+  const n = r.neutralLocal;
+  const q = quatMultiply(quatConjugate([n[o], n[o + 1], n[o + 2], n[o + 3]]), local);
+  const ax = JOINT_AXES[joint];
+  const signedAxis = (c: JointAxis): Vec3 => scale(c.axis, c.sign);
+  // The rotation's matrix in the basis (abduct, flex, twist) is Rx(abduct) Ry(flex) Rz(twist). A left-handed basis is
+  // made right-handed by reversing the twist axis, which reverses the twist angle.
+  const e1 = signedAxis(ax.abduct);
+  const e2 = signedAxis(ax.flex);
+  const hand = dot(cross(e1, e2), signedAxis(ax.twist)) < 0 ? -1 : 1;
+  const e3 = scale(signedAxis(ax.twist), hand);
+  const basis = [e1, e2, e3];
+  const images = basis.map((e) => quatRotate(q, e));
+  const m = (i: number, j: number): number => dot(basis[i], images[j]);
+  const cosFlex = Math.hypot(m(0, 0), m(0, 1));
+  const flex1 = Math.atan2(m(0, 2), cosFlex);
+  if (cosFlex < 1e-9) {
+    const s = m(0, 2) > 0 ? 1 : -1;
+    return [wrapDegrees(flex1 / DEG), wrapDegrees(Math.atan2(s * m(1, 0), m(1, 1)) / DEG), 0];
+  }
+  const abduct1 = Math.atan2(-m(1, 2), m(2, 2));
+  const twist1 = Math.atan2(-m(0, 1), m(0, 0));
+  const first: AnatomicalAngles = [wrapDegrees(flex1 / DEG), wrapDegrees(abduct1 / DEG), wrapDegrees((hand * twist1) / DEG)];
+  const flex2 = (flex1 >= 0 ? Math.PI : -Math.PI) - flex1;
+  const second: AnatomicalAngles = [wrapDegrees(flex2 / DEG), wrapDegrees(abduct1 / DEG + 180), wrapDegrees((hand * twist1) / DEG + 180)];
+  const pick = outsideLimits(joint, second) < outsideLimits(joint, first) ? second : first;
+  return [pick[0], pick[1], pick[2]];
 }
 
 /** Where things attach, each carried by one joint: the hands' grips, the shoulder loads, the belly, the gaze origin. */

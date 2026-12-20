@@ -3,6 +3,7 @@ import {
   affineCompose,
   affineMultiply,
   affineTransformPoint,
+  anatomicalAngles,
   HUMANOID_RIG,
   JOINT_AXES,
   JOINT_INDEX,
@@ -45,6 +46,13 @@ const EXPECTED_NAMES = [
   'ring1.r', 'ring2.r', 'ring3.r', 'pinky1.r', 'pinky2.r', 'pinky3.r',
   'thigh.l', 'shin.l', 'foot.l', 'toe.l', 'thigh.r', 'shin.r', 'foot.r', 'toe.r',
   'apron.l', 'apron.r', 'apron.back',
+];
+
+/** Three bodies for the checks that must hold for any body: the adult, a tall broad one, a short narrow one. */
+const BODIES: RigMeasurements[] = [
+  ADULT,
+  { ...ADULT, height: 1.95, pelvisHeight: 1.08, legLength: 1.03, armLength: 0.66, shoulderWidth: 0.44, hipWidth: 0.2, headScale: 0.9 },
+  { ...ADULT, height: 1.55, pelvisHeight: 0.84, legLength: 0.8, armLength: 0.5, shoulderWidth: 0.3, hipWidth: 0.15, handLength: 0.165, footLength: 0.235, headScale: 1.2 },
 ];
 
 const SIDES = ['l', 'r'] as const;
@@ -438,6 +446,31 @@ describe('the joint axes', () => {
     }
   });
 
+  it('are three orthonormal axes for every joint of every body (the foot\'s twist is vertical, apart from its eversion)', () => {
+    // JOINT_AXES is a module constant; a body changes only the neutral orientations, which are rotations and keep the
+    // axes orthonormal in the parent's frame too. Both are checked for three bodies.
+    for (const body of BODIES) {
+      const rb = rigFor(body);
+      for (const name of JOINT_NAMES) {
+        const o = JOINT_INDEX[name] * 4;
+        const nq = [rb.neutralLocal[o], rb.neutralLocal[o + 1], rb.neutralLocal[o + 2], rb.neutralLocal[o + 3]] as [number, number, number, number];
+        for (const frame of ['neutral', 'parent'] as const) {
+          const axes = (['flex', 'abduct', 'twist'] as const).map((ch) => (frame === 'neutral' ? signed(name, ch) : quatRotate(nq, signed(name, ch))));
+          for (let i = 0; i < 3; i++) {
+            expect(len(axes[i]), `${name} ${frame}`).toBeCloseTo(1, 12);
+            for (let k = i + 1; k < 3; k++) expect(Math.abs(dot(axes[i], axes[k])), `${name} ${frame} ${i}.${k}`).toBeLessThan(1e-12);
+          }
+        }
+      }
+    }
+    for (const side of SIDES) {
+      const foot = JOINT_AXES[sided('foot', side)];
+      expect(foot.twist.axis).toEqual([0, 1, 0]);
+      expect(foot.abduct.axis).toEqual([0, 0, 1]);
+      expect(limitsOf(sided('foot', side)).twist).toEqual([0, 0]);
+    }
+  });
+
   it('derive the thumb\'s axes from its ray: flex and abduct perpendicular to it, twist along it', () => {
     for (const side of SIDES) {
       const t1 = sided('thumb1', side);
@@ -455,5 +488,76 @@ describe('the joint axes', () => {
       const tipAbducted = quatRotate(localRotation(r, t1, [0, 30, 0]), d);
       expect(palmar * (tipAbducted[0] - d[0])).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('anatomicalAngles, the inverse of localRotation', () => {
+  /** A small seeded generator (an LCG), so the samples are the same on every run. */
+  function seeded(seed: number): () => number {
+    let s = seed >>> 0;
+    return () => {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 2 ** 32;
+    };
+  }
+  const sameRotation = (a: readonly number[], b: readonly number[]): number => 1 - Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]);
+
+  it('gives back angles drawn inside each joint\'s limits, for every joint of every body, within 1e-6 degrees', () => {
+    const rand = seeded(20261220);
+    let checked = 0;
+    for (const body of BODIES) {
+      const rb = rigFor(body);
+      for (const j of HUMANOID_RIG.joints) {
+        const { flex, abduct, twist } = j.limits;
+        for (let n = 0; n < 40; n++) {
+          const draw = (range: readonly [number, number]): number => range[0] + (range[1] - range[0]) * rand();
+          // The root's ranges are full turns, where both triples are inside its limits and the |flex| <= 90 one is
+          // returned (documented), so its flex is drawn there.
+          const f = j.name === 'root' ? -89 + 178 * rand() : draw(flex);
+          // Away from the singularity at flex +-90 (tested on its own below).
+          if (Math.abs(Math.abs(f) - 90) < 1) continue;
+          const angles: AnatomicalAngles = [f, draw(abduct), draw(twist)];
+          const back = anatomicalAngles(rb, j.name, localRotation(rb, j.name, angles));
+          for (let k = 0; k < 3; k++) expect(Math.abs(back[k] - angles[k]), `${j.name} [${angles.join(', ')}] -> [${back.join(', ')}]`).toBeLessThan(1e-6);
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(3 * 71 * 35);
+  });
+
+  it('at the singularity (flex 90) returns twist 0 with the turn on abduct, which reproduces the rotation exactly', () => {
+    const rb = rigFor(ADULT);
+    for (const [joint, angles] of [['thigh.l', [90, 20, 10]], ['thigh.r', [90, -10, 30]], ['upperarm.l', [90, 30, 20]], ['pelvis', [90, 10, -40]]] as const) {
+      const q = localRotation(rb, joint, angles);
+      const back = anatomicalAngles(rb, joint, q);
+      expect(back[0], joint).toBeCloseTo(90, 9);
+      expect(back[2], joint).toBe(0);
+      expect(sameRotation(localRotation(rb, joint, back), q), joint).toBeLessThan(1e-12);
+    }
+    // A hinge at 90 has nothing to split: its angles come back whole.
+    const knee = anatomicalAngles(rb, 'forearm.l', localRotation(rb, 'forearm.l', [90, 0, 0]));
+    expect(knee.map((v) => Math.round(v * 1e9) / 1e9 + 0)).toEqual([90, 0, 0]);
+  });
+
+  it('reads the rest pose back as REST_ANGLES', () => {
+    const rb = rigFor(ADULT);
+    for (const name of JOINT_NAMES) {
+      // The rest local rotation (equal to restLocal's rotation, tested above).
+      const want = REST_ANGLES[name] ?? [0, 0, 0];
+      const back = anatomicalAngles(rb, name, localRotation(rb, name, want));
+      for (let k = 0; k < 3; k++) expect(Math.abs(back[k] - want[k]), `${name}[${k}]`).toBeLessThan(1e-9);
+    }
+  });
+
+  it('names exactly the joints where the singularity is harmful: flex +-90 inside the limits with both abduct and twist free', () => {
+    const harmful = HUMANOID_RIG.joints
+      .filter((j) => {
+        const { flex, abduct, twist } = j.limits;
+        const reaches = (flex[0] <= 90 && 90 <= flex[1]) || (flex[0] <= -90 && -90 <= flex[1]);
+        return reaches && abduct[1] > abduct[0] && twist[1] > twist[0];
+      })
+      .map((j) => j.name);
+    expect(harmful).toEqual(['root', 'pelvis', 'upperarm.l', 'upperarm.r', 'thigh.l', 'thigh.r']);
   });
 });
