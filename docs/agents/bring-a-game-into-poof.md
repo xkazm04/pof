@@ -144,3 +144,5 @@ Open `http://localhost:3001/layout?v=cockpit` and pick the game in the **GAME** 
 - **Do not confirm or lock a decision on the user's behalf.** Propose, and let them confirm, in chat or on the page.
 - **Do not invent an answer** no file or person gave. Ask.
 - **Do not edit Poof's own code** to make the game fit. Report what is missing.
+- **Do not leave scratch behind.** Runs keep scratch in Poof's file area, never in the game repo, and are closed when
+  their deliverables are in: [run-hygiene.md](run-hygiene.md).
