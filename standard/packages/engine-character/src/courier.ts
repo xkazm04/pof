@@ -2,9 +2,14 @@ import type { RigInstance } from '@pof-std/engine-motion';
 import { arms } from './arms.ts';
 import { boots } from './boots.ts';
 import { fastenings } from './fastenings.ts';
+import { face } from './face.ts';
+import { eyes } from './eyes.ts';
+import { neck } from './neck.ts';
+import { ears } from './ears.ts';
 import { hands } from './hands.ts';
 import { Pattern } from './dressMesh.ts';
 import { DressRig } from './dressRig.ts';
+export type { DressState } from './dressRig.ts';
 import { tunic } from './tunic.ts';
 import { trousers } from './trousers.ts';
 
@@ -24,5 +29,9 @@ export function buildCourier(rig: RigInstance) {
   boots(pattern, legs);
   arms(pattern);
   hands(pattern);
+  face(pattern);
+  eyes(pattern);
+  ears(pattern);
+  neck(pattern);
   return { mesh: pattern.finish(), dress };
 }

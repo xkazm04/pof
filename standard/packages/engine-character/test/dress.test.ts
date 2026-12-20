@@ -64,6 +64,13 @@ describe('courier, assembled mesh', () => {
     expect(mesh.groups.map(g=>g.name)).toContain('guard.r');
   });
 
+  it('rolls the eyelid over the eye with the head tilted', () => {
+    const pose = poseWith(rig, { neck: [29,30,9], head: [14,8,7] });
+    for (const blink of [0,0.25,0.5,0.75,1]) {
+      expect(foldedTriangles(mesh,dress.skin(pose,{ blink }),skin)).toEqual([]);
+    }
+  });
+
   it('spreads, curls and opposes the thumb without folding a finger web or the palm', () => {
     for (const flex of [0,35,72]) {
       const pose = poseWith(rig, {

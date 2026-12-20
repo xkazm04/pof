@@ -1,6 +1,7 @@
 import { createPoofExecutor } from '@pof-std/engine-exec-poof';
 import { emptyBatch, translateScale, type ExecutorInfo } from '@pof-std/engine-render3d';
 import type { LookId } from '@pof-std/engine-materials';
+import type { DressState } from '@pof-std/engine-character';
 import { restPose } from '@pof-std/engine-motion';
 import { bareActor, courierActor, type RollActor } from '../src/rollActor.ts';
 import { course, poseAt, rig } from '../src/rollScore.ts';
@@ -12,6 +13,7 @@ export interface Shot {
   width: number;
   height: number;
   look?: LookId;
+  state?: DressState;
 }
 
 export type Model = 'body' | 'courier';
@@ -45,7 +47,7 @@ window.courier = {
     return init.info;
   },
 
-  async take({ tick, camera, width, height, look = 'stylised-v1' }) {
+  async take({ tick, camera, width, height, state, look = 'stylised-v1' }) {
     const pose = tick < 0 ? restPose(rig) : poseAt(tick, animation[tick]);
     const batch = emptyBatch(++frame + 1);
     batch.transform = { handles: Uint32Array.of(set.handle), transforms: translateScale(...pose.root.position, 1) };
@@ -53,7 +55,7 @@ window.courier = {
     if (!placement.ok) throw new Error(JSON.stringify(placement));
     const result = ex.applyPoses!({
       seq: frame, handles: batch.transform.handles, jointCounts: Uint16Array.of(set.count),
-      matrices: actor.skin(pose, tick).slice(0, set.count * 12), boundsRadii: Float32Array.of(2.5),
+      matrices: actor.skin(pose, tick, state).slice(0, set.count * 12), boundsRadii: Float32Array.of(2.5),
     });
     if (!result.ok) throw new Error(JSON.stringify(result));
     const f = daylight(camera, { width, height }, frame, set.handle, look, tick < 0 ? 0 : course(tick)[2]);

@@ -1,5 +1,5 @@
 /** The trial actor shared by the GPU stage and the CPU evidence pass. */
-import { buildBody, buildCourier, LABELS, type SkinnedMesh } from '@pof-std/engine-character';
+import { buildBody, buildCourier, LABELS, type DressState, type SkinnedMesh } from '@pof-std/engine-character';
 import { palette, type Pose } from '@pof-std/engine-motion';
 import { COURIER, rig } from './rollScore.ts';
 
@@ -7,12 +7,18 @@ export interface RollActor {
   mesh: SkinnedMesh;
   /** Linear RGBA8 multipliers for Poof's color0. */
   colors: Uint8Array;
-  skin(pose: Pose, tick: number): Float32Array;
+  skin(pose: Pose, tick: number, state?: DressState): Float32Array;
+}
+
+/** A protective squeeze at the roll, open again before the heel seeks the ground. */
+export function blinkAt(tick: number): number {
+  const smooth = (t: number) => t<=0 ? 0 : t>=1 ? 1 : t*t*(3-2*t);
+  return smooth((tick-41)/5)*(1-smooth((tick-49)/6));
 }
 
 export function courierActor(): RollActor {
   const { mesh, dress } = buildCourier(rig);
-  return { mesh, colors: mesh.colors, skin: pose => dress.skin(pose) };
+  return { mesh, colors: mesh.colors, skin: (pose,tick,state) => dress.skin(pose,{ blink:blinkAt(tick), ...state }) };
 }
 
 export function bareActor(): RollActor {
