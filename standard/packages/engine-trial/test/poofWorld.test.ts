@@ -207,7 +207,7 @@ describe('engine-exec-poof at boundary version 2 (installed Chrome, real GPU)', 
         expect(route.passes.map((p) => [p.passed, p.failed])).toEqual([[5, 0], [5, 0]]);
         expect(route.highWaterRatio).toBeLessThanOrEqual(1.02);
         // Five poses are not the whole route: the 2 % rule holds, but the run is no exit-check pass.
-        expect(route.exitCheck).toEqual({ complete: false, twoPasses: true, highWaterWithin2Pct: true, refusedAtCeiling: 0, pass: false });
+        expect(route.exitCheck).toEqual({ complete: false, twoPasses: true, highWaterWithin2Pct: true, reconciled: true, refusedAtCeiling: 0, pass: false });
         expect(route.release).toMatchObject({ liveReservations: 0, ledgerTotal: 0, meshGpu: 0, textureGpu: 0, zero: true });
       }, RESULT_MS);
 

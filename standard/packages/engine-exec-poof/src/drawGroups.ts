@@ -49,19 +49,35 @@ export function drawRange(m: LodParts, lod: number, part: number): { from: numbe
   return { from: parts[part * 2], count: parts[part * 2 + 1] };
 }
 
-/** Writes the plan's instances into `staging` (at least `instances * INSTANCE_BYTES` long); returns the bytes written. */
+/** 32-bit words per instance. */
+const INSTANCE_WORDS = INSTANCE_BYTES / 4;
+
+/**
+ * Writes the plan's instances into `staging` (at least `instances * INSTANCE_BYTES` long); returns the bytes written.
+ * This runs for every instance of every frame, so it makes no object per row: the model matrix is copied as sixteen
+ * 32-bit words (the bits as they are, whatever float they spell), not through a `subarray` view of the row.
+ */
 export function packInstances<M, T extends { color: Rgba }>(view: RenderWorldView, plan: DrawPlan<M, T>, staging: ArrayBuffer): number {
-  const f32 = new Float32Array(staging);
   const u32 = new Uint32Array(staging);
   const u8 = new Uint8Array(staging);
+  const transforms = view.transforms;
+  const words = new Uint32Array(transforms.buffer, transforms.byteOffset, transforms.length);
+  const ids = view.entityIds;
   for (const g of plan.groups) {
-    let at = g.first;
-    for (const r of g.rows) {
-      const o = at * (INSTANCE_BYTES / 4);
-      f32.set(view.transforms.subarray(r * 16, r * 16 + 16), o);
-      u32[o + 16] = view.entityIds[r];
-      u8.set(g.material.color, (o + 17) * 4);
-      at++;
+    const rows = g.rows;
+    const color = g.material.color;
+    let o = g.first * INSTANCE_WORDS;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const from = r * 16;
+      for (let k = 0; k < 16; k++) u32[o + k] = words[from + k];
+      u32[o + 16] = ids[r];
+      const c = (o + 17) * 4;
+      u8[c] = color[0];
+      u8[c + 1] = color[1];
+      u8[c + 2] = color[2];
+      u8[c + 3] = color[3];
+      o += INSTANCE_WORDS;
     }
   }
   return plan.instances * INSTANCE_BYTES;

@@ -20,9 +20,10 @@
  * count exactly the bytes that arrived, so leaving them out keeps that reconcile exact.
  *
  * Drawing. Four pipelines, one per mesh layout per pass, built with `createRenderPipelineAsync` at init (`shaders.ts`);
- * nothing is compiled per frame. `render` draws colour only into the canvas's current texture (configured
- * `rgba8unorm`), with a depth32float buffer of its own for the depth test, at `f.viewport` size: the canvas backing
- * store is resized first when it differs. `capture` draws into offscreen targets created on the first capture (see
+ * nothing is compiled per frame. `render` draws colour only into the canvas's current texture (configured opaque, in
+ * the canvas's preferred format: `presentFormatOf`), with a depth32float buffer of its own for the depth test, at
+ * `f.viewport` size: the canvas backing store is resized first when it differs. Within one pass a vertex buffer, an
+ * index buffer or a bind group is set only when it differs from what the pass has. `capture` draws into offscreen targets created on the first capture (see
  * `targets.ts`) and reads them back with `copyTextureToBuffer` and `mapAsync`, so it never depends on a canvas. Back
  * faces are culled (counter-clockwise is the front).
  *
@@ -43,7 +44,7 @@ import { GPU_TEXTURE_FORMATS, gpuFeaturesToRequest, gpuLevelCopy, gpuTextureTarg
 import { DECODE_UNIFORM_BYTES, FRAME_UNIFORM_BYTES, LOC, MATERIAL_UNIFORM_BYTES, WGSL } from './shaders.ts';
 import {
   BUFFER_USAGE, COLOR_FORMAT, DEPTH_FORMAT, ID_FORMAT, MAP_READ, PRESENT_DEPTH_BYTES_PER_PIXEL, SHADER_STAGE, TARGET_BYTES_PER_PIXEL, TEXTURE_USAGE,
-  createPresentDepth, createTargets, destroyTargets, encodeReadback, unpackReadback, type Targets,
+  createPresentDepth, createTargets, destroyTargets, encodeReadback, presentFormatOf, unpackReadback, type Targets,
 } from './targets.ts';
 
 const FEATURES = ['opaque-triangles', 'unlit-textured', 'instanced', 'back-face-cull', 'no-transparency'];
@@ -131,13 +132,14 @@ function vertexBuffers(layout: MeshLayout): GPUVertexBufferLayout[] {
   ];
 }
 
-function pipelineDescriptor(module: GPUShaderModule, layout: GPUPipelineLayout, mesh: MeshLayout, present: boolean): GPURenderPipelineDescriptor {
+/** One pipeline: `present` is the canvas format for a present pipeline, undefined for a capture pipeline. */
+function pipelineDescriptor(module: GPUShaderModule, layout: GPUPipelineLayout, mesh: MeshLayout, present: GPUTextureFormat | undefined): GPURenderPipelineDescriptor {
   return {
     label: `poof ${present ? 'present' : 'capture'} ${mesh}`,
     layout,
     vertex: { module, entryPoint: mesh === 'pms1' ? 'vs_pms1' : 'vs_terrain', buffers: vertexBuffers(mesh) },
     fragment: present
-      ? { module, entryPoint: 'fs_present', targets: [{ format: COLOR_FORMAT }] }
+      ? { module, entryPoint: 'fs_present', targets: [{ format: present }] }
       : { module, entryPoint: 'fs', targets: [{ format: COLOR_FORMAT }, { format: ID_FORMAT }] },
     primitive: { topology: 'triangle-list', cullMode: 'back', frontFace: 'ccw' },
     depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
@@ -318,7 +320,13 @@ export function createGpuExecutor(world: RenderWorld): Executor {
 
     pass.setBindGroup(0, frameGroup!);
     pass.setVertexBuffer(1, instanceBuffer!);
+    // What this pass has set: a pass keeps its vertex buffers, index buffer and bind groups across pipelines, so each
+    // is set again only when the group needs another one.
     let current: GPURenderPipeline | undefined;
+    let material: GPUBindGroup | undefined;
+    let decode: GPUBindGroup | undefined;
+    let vertex: GPUBuffer | undefined;
+    let index: GPUBuffer | undefined;
     let triangles = 0;
     for (const c of plan.groups) {
       const m = c.mesh;
@@ -327,12 +335,25 @@ export function createGpuExecutor(world: RenderWorld): Executor {
         pass.setPipeline(p);
         current = p;
       }
-      pass.setBindGroup(1, materialGroup(dev, c.material));
-      if (m.decode) pass.setBindGroup(2, m.decode.group);
+      const group = materialGroup(dev, c.material);
+      if (group !== material) {
+        pass.setBindGroup(1, group);
+        material = group;
+      }
+      if (m.decode && m.decode.group !== decode) {
+        pass.setBindGroup(2, m.decode.group);
+        decode = m.decode.group;
+      }
       const lod = m.lods[c.lod];
       const { from, count } = drawRange(m, c.lod, c.part);
-      pass.setVertexBuffer(0, m.vertex);
-      pass.setIndexBuffer(lod.index, lod.format);
+      if (m.vertex !== vertex) {
+        pass.setVertexBuffer(0, m.vertex);
+        vertex = m.vertex;
+      }
+      if (lod.index !== index) {
+        pass.setIndexBuffer(lod.index, lod.format);
+        index = lod.index;
+      }
       if (count > 0) pass.drawIndexed(count, c.rows.length, from, 0, c.first);
       triangles += (count / 3) * c.rows.length;
     }
@@ -436,6 +457,8 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       device = dev;
       lostMessage = undefined;
       lastRenderError = undefined;
+      // The present pipelines are built for the format the canvas will be configured with.
+      const presentFormat = presentFormatOf(gpu);
       lostRejection = dev.lost.then((info) => {
         lostMessage ??= info.message !== '' ? info.message : `reason '${info.reason}'`;
         throw new Error(lostDetail());
@@ -460,7 +483,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
         blank = { texture: white, view: white.createView(), srgb: false, bytes: 0 };
         dev.queue.writeTexture({ texture: white }, new Uint8Array([255, 255, 255, 255]), { bytesPerRow: 4, rowsPerImage: 1 }, [1, 1]);
         const module = dev.createShaderModule({ label: 'poof wgsl', code: WGSL });
-        const built = await race(Promise.all([false, true].flatMap((present) => LAYOUTS.map((mesh) =>
+        const built = await race(Promise.all([undefined, presentFormat].flatMap((present) => LAYOUTS.map((mesh) =>
           dev.createRenderPipelineAsync(pipelineDescriptor(module, l.pipelines[mesh], mesh, present))))));
         capturePipelines = { pms1: built[0], terrain: built[1] };
         presentPipelines = { pms1: built[2], terrain: built[3] };
@@ -481,7 +504,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
         try {
           const ctx = o.canvas.getContext('webgpu') as GPUCanvasContext | null;
           if (!ctx) throw new Error('the canvas gave no webgpu context');
-          ctx.configure({ device: dev, format: COLOR_FORMAT, usage: TEXTURE_USAGE.RENDER_ATTACHMENT, alphaMode: 'opaque' });
+          ctx.configure({ device: dev, format: presentFormat, usage: TEXTURE_USAGE.RENDER_ATTACHMENT, alphaMode: 'opaque' });
           canvas = o.canvas;
           canvasContext = ctx;
           noSurface = undefined;

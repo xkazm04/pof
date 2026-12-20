@@ -18,7 +18,24 @@ export const BUFFER_USAGE = { MAP_READ: 0x01, COPY_SRC: 0x04, COPY_DST: 0x08, IN
 export const MAP_READ = 0x01;
 export const SHADER_STAGE = { VERTEX: 0x1, FRAGMENT: 0x2 } as const;
 
+/** The capture's colour target, and the canvas format where the browser names no preferred one. */
 export const COLOR_FORMAT: GPUTextureFormat = 'rgba8unorm';
+
+/**
+ * The format `render` presents in: the canvas's preferred format (`navigator.gpu.getPreferredCanvasFormat()`, which is
+ * `bgra8unorm` or `rgba8unorm`), so the browser composites the canvas without converting it. Both are 8-bit unorm and
+ * not sRGB, so the shader's encoded sRGB values reach the screen the same way. A capture never uses it: its colour
+ * target is `COLOR_FORMAT` whatever the canvas is.
+ */
+export function presentFormatOf(gpu: { getPreferredCanvasFormat?: () => GPUTextureFormat }): GPUTextureFormat {
+  let preferred: GPUTextureFormat | undefined;
+  try {
+    preferred = typeof gpu.getPreferredCanvasFormat === 'function' ? gpu.getPreferredCanvasFormat() : undefined;
+  } catch {
+    preferred = undefined;
+  }
+  return preferred === 'bgra8unorm' || preferred === 'rgba8unorm' ? preferred : COLOR_FORMAT;
+}
 export const ID_FORMAT: GPUTextureFormat = 'r32uint';
 export const DEPTH_FORMAT: GPUTextureFormat = 'depth32float';
 /** Bytes per pixel across the three capture targets: 4 + 4 + 4. */

@@ -1,5 +1,5 @@
 /** Poof's per-instance packing of a draw plan, its draw ranges by LOD and part, and its material flags. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildProbeScene, createRenderWorld, emptyBatch, flatMaterial, identity, ortho, planDraw, translateScale } from '@pof-std/engine-render3d';
 import type { FrameRequest, MaterialCommand } from '@pof-std/engine-render3d';
 import {
@@ -33,6 +33,33 @@ describe('drawGroups', () => {
     expect(Array.from(new Float32Array(staging, o, 16))).toEqual(Array.from(translateScale(0, -3, -6, 2)));
     expect(new DataView(staging).getUint32(o + 64, true)).toBe(104);
     expect(Array.from(new Uint8Array(staging, o + 68, 4))).toEqual([255, 255, 255, 255]);
+  });
+
+  it('packs every instance exactly as the world holds it, without a typed-array view per row', () => {
+    const { s, world } = probeWorld();
+    const v = world.view();
+    const p = planDraw(v, s.frame, meshOf, colorOf);
+    const staging = new ArrayBuffer(128 * INSTANCE_BYTES);
+    const views = vi.spyOn(Float32Array.prototype, 'subarray');
+    try {
+      packInstances(v, p, staging);
+      expect(views).not.toHaveBeenCalled();
+    } finally {
+      views.mockRestore();
+    }
+    // Every row of every group: its 16 matrix floats bit for bit, its entity id, its material's colour.
+    const [f32, u32, u8] = [new Float32Array(staging), new Uint32Array(staging), new Uint8Array(staging)];
+    let checked = 0;
+    for (const g of p.groups) {
+      g.rows.forEach((r, i) => {
+        const o = (g.first + i) * (INSTANCE_BYTES / 4);
+        expect(Array.from(f32.subarray(o, o + 16))).toEqual(Array.from(v.transforms.subarray(r * 16, r * 16 + 16)));
+        expect(u32[o + 16]).toBe(v.entityIds[r]);
+        expect(Array.from(u8.subarray((o + 17) * 4, (o + 18) * 4))).toEqual([...g.material.color]);
+        checked++;
+      });
+    }
+    expect(checked).toBe(104);
   });
 
   it('draws each row\'s part at the frame\'s LOD (past the last draws the last), skips a part the mesh lacks, groups by mesh, LOD, part and material', () => {

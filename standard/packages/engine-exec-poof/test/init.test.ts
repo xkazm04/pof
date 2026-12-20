@@ -7,9 +7,9 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  BUSY_DETAIL, NOT_INITIALISED, buildProbeScene, flatMaterial, levelBytes, probeDestroyStep,
+  BUSY_DETAIL, NOT_INITIALISED, buildProbeScene, emptyBatch, flatMaterial, identity, levelBytes, pms1Mesh, probeDestroyStep,
 } from '@pof-std/engine-render3d';
-import type { ResourceCommand, TextureCommand, TextureTarget } from '@pof-std/engine-render3d';
+import type { ResourceBatch, ResourceCommand, TextureCommand, TextureTarget, WorldChangeBatch } from '@pof-std/engine-render3d';
 import { createPoofExecutor } from '../src/index.ts';
 
 type FakeCanvas = HTMLCanvasElement;
@@ -52,7 +52,10 @@ const canvasWith = (getContext: () => unknown): FakeCanvas => ({ width: 256, hei
  * `failLinkAt` fails. Every `getError` is counted (`errorChecks()`) and answers the next code of `errors`, a queue the
  * test may fill, or NO_ERROR when it is empty.
  */
-const RECORDED = ['texStorage2D', 'compressedTexSubImage2D', 'texSubImage2D', 'texParameteri', 'drawElementsInstanced', 'bindSampler', 'samplerParameteri'];
+const RECORDED = [
+  'texStorage2D', 'compressedTexSubImage2D', 'texSubImage2D', 'texParameteri', 'drawElementsInstanced', 'bindSampler', 'samplerParameteri', 'bindTexture',
+  'activeTexture', 'bindVertexArray', 'vertexAttribPointer', 'vertexAttribIPointer',
+];
 function recordingGl(o: { extensions?: string[]; failLinkAt?: number; maxTextureSize?: number; failSamplerAt?: number } = {}) {
   const calls: { name: string; args: unknown[] }[] = [];
   const created: object[] = [];
@@ -102,6 +105,25 @@ function levelsOf(target: TextureTarget, width: number, height: number, levels: 
 function texture(id: number, target: TextureTarget, width: number, height: number, levels: number, srgb = false): TextureCommand {
   return { op: 'createTexture', id, target, srgb, width, height, levels: levelsOf(target, width, height, levels) };
 }
+/**
+ * A scene for the state filters: two quads (meshes 1 and 2), two textures, three materials (1 and 2 name texture 1 with
+ * repeat, 3 names texture 2 with clamp) and the rows given as [mesh, material] pairs, one instance each.
+ */
+function filterScene(rows: readonly (readonly [number, number])[]): { resources: ResourceBatch; world: WorldChangeBatch } {
+  const quad = (id: number) => pms1Mesh(id, [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], [{ indices: [0, 1, 2, 0, 2, 3] }]);
+  const material = (id: number, textureId: number, wrap: 'repeat' | 'clamp') => ({ ...flatMaterial(id, [255, 255, 255, 255]), textures: [textureId, 0, 0, 0, 0] as [number, number, number, number, number], wrap });
+  const world = emptyBatch(1);
+  world.create = {
+    handles: Uint32Array.from(rows, (_, i) => i + 1), entityIds: Uint32Array.from(rows, (_, i) => 100 + i), meshes: Uint32Array.from(rows, (r) => r[0]),
+    materials: Uint32Array.from(rows, (r) => r[1]), parts: new Uint32Array(rows.length), boundsRadii: new Float32Array(rows.length).fill(1),
+    transforms: Float32Array.from(rows.flatMap(() => [...identity()])),
+  };
+  return {
+    resources: { seq: 1, commands: [quad(1), quad(2), texture(1, 'rgba8', 2, 2, 1), texture(2, 'rgba8', 2, 2, 1), material(1, 1, 'repeat'), material(2, 1, 'repeat'), material(3, 2, 'clamp')] },
+    world,
+  };
+}
+
 /** A terrain mesh: three vertices of 20 bytes, two LODs of u32 indices (3 each). */
 const TERRAIN: ResourceCommand = {
   op: 'createMesh', id: 1, layout: 'terrain', vertices: new Uint8Array(60),
@@ -321,6 +343,53 @@ describe('engine-exec-poof WebGL2 resources on a recording context', () => {
     ex.destroy();
   });
 
+  it('binds a texture, a sampler and a vertex array only when it differs from what is bound, and re-points a mesh\'s instance attributes only when its offset changed', async () => {
+    const f = recordingGl();
+    const ex = createPoofExecutor();
+    expect(await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    // Four groups in plan order: (mesh 1, material 1), (mesh 1, material 2), (mesh 2, material 2), (mesh 2, material 3).
+    const four = filterScene([[1, 1], [1, 2], [2, 2], [2, 3]]);
+    expect(await ex.applyResources(four.resources)).toEqual({ ok: true, seq: 1 });
+    expect(ex.applyWorld(four.world).ok).toBe(true);
+    const count = (name: string): number => f.calls.filter((x) => x.name === name).length;
+    for (let frame = 1; frame <= 2; frame++) {
+      f.calls.length = 0;
+      expect(ex.render({ ...s.frame, frame, draw: undefined })).toEqual({ drawn: true });
+      expect(count('drawElementsInstanced')).toBe(4);
+      // The first group binds all five units (texture 1 and four blanks); material 2 changes nothing; material 3 changes unit 0.
+      expect([frame, count('bindTexture'), count('activeTexture')]).toEqual([frame, 6, 6]);
+      // Five samplers for the first group (repeat), five more when material 3 switches to clamp.
+      expect([frame, count('bindSampler')]).toEqual([frame, 10]);
+      // Mesh 1's vertex array, mesh 2's, and the unbind at the end.
+      expect([frame, count('bindVertexArray')]).toEqual([frame, 3]);
+      // Two groups share each vertex array at different instance offsets, so each group re-points it: 4 x (4 + 1), and 4 ids.
+      expect([frame, count('vertexAttribPointer'), count('vertexAttribIPointer')]).toEqual([frame, 20, 4]);
+    }
+    ex.destroy();
+
+    // One group per mesh: each vertex array keeps its instance offset from frame to frame, so the second frame points nothing.
+    const g = recordingGl();
+    const ex2 = createPoofExecutor();
+    expect(await ex2.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => g.gl) })).toMatchObject({ ok: true });
+    const two = filterScene([[1, 1], [2, 1]]);
+    await ex2.applyResources(two.resources);
+    ex2.applyWorld(two.world);
+    const pointed = (): number => g.calls.filter((x) => x.name === 'vertexAttribPointer' || x.name === 'vertexAttribIPointer').length;
+    g.calls.length = 0;
+    ex2.render({ ...s.frame, frame: 1, draw: undefined });
+    expect(pointed()).toBe(12);
+    g.calls.length = 0;
+    ex2.render({ ...s.frame, frame: 2, draw: undefined });
+    expect(pointed()).toBe(0);
+    // A capture between two frames draws the same groups at the same offsets: still nothing to re-point.
+    await ex2.capture({ ...s.frame, draw: undefined });
+    g.calls.length = 0;
+    ex2.render({ ...s.frame, frame: 3, draw: undefined });
+    expect(pointed()).toBe(0);
+    ex2.destroy();
+  });
+
   it('checks the GL error flag exactly once per resource batch, once per render and once per capture (R41)', async () => {
     const f = recordingGl();
     const ex = createPoofExecutor();
@@ -434,6 +503,10 @@ interface FakeGpu {
   scopes: { pushed: number; popped: number };
   textures: { descriptor: GPUTextureDescriptor; destroyed: boolean }[];
   writes: { mipLevel: number; bytes: number; layout: GPUTexelCopyBufferLayout; size: number[] }[];
+  /** Every call on a render pass encoder, in order. */
+  passCalls: { name: string; args: unknown[] }[];
+  /** The descriptors of the pipelines created, in order. */
+  pipelines: GPURenderPipelineDescriptor[];
 }
 
 function fakeDevice(o: {
@@ -445,6 +518,13 @@ function fakeDevice(o: {
   const scopes = { pushed: 0, popped: 0 };
   const textures: FakeGpu['textures'] = [];
   const writes: FakeGpu['writes'] = [];
+  const passCalls: FakeGpu['passCalls'] = [];
+  const pipelines: GPURenderPipelineDescriptor[] = [];
+  const pass = (): Anything => anything(Object.fromEntries(
+    ['setPipeline', 'setBindGroup', 'setVertexBuffer', 'setIndexBuffer', 'drawIndexed', 'end'].map((name) => [name, (...args: unknown[]) => {
+      passCalls.push({ name, args });
+    }]),
+  ));
   let destroyed = 0;
   const device = anything({
     lost,
@@ -458,10 +538,12 @@ function fakeDevice(o: {
         writes.push({ mipLevel: dst.mipLevel, bytes: data.byteLength, layout, size: [...size] });
       },
     }),
-    createRenderPipelineAsync: () => {
+    createRenderPipelineAsync: (d: GPURenderPipelineDescriptor) => {
       calls.pipelinesAsync++;
+      pipelines.push(d);
       return o.pipeline ?? Promise.resolve(anything());
     },
+    createCommandEncoder: () => anything({ beginRenderPass: pass }),
     createRenderPipeline: () => {
       calls.pipelinesSync++;
       return anything();
@@ -481,7 +563,7 @@ function fakeDevice(o: {
       return o.pop ? o.pop(scopes.popped) : Promise.resolve(null);
     },
   });
-  return { device, calls, lose: (message) => lose({ reason: 'unknown', message }), destroyed: () => destroyed, scopes, textures, writes };
+  return { device, calls, lose: (message) => lose({ reason: 'unknown', message }), destroyed: () => destroyed, scopes, textures, writes, passCalls, pipelines };
 }
 
 const gpuWith = (requestAdapter: () => Promise<unknown>) => ({ gpu: { requestAdapter } });
@@ -568,6 +650,52 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     expect(fake.calls).toEqual({ pipelinesAsync: 4, pipelinesSync: 0 });
     expect(await ex.init(WEBGPU)).toEqual({ ok: false, reason: 'init-failed', detail: 'already initialised' });
     ex.destroy();
+  });
+
+  it('sets a vertex buffer, an index buffer and a bind group only when it differs from what the pass has', async () => {
+    const fake = fakeDevice();
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor();
+    expect(await ex.init({ ...WEBGPU, canvas: gpuCanvas() })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    // Four groups in plan order: (mesh 1, material 1), (mesh 1, material 2), (mesh 2, material 2), (mesh 2, material 3).
+    const four = filterScene([[1, 1], [1, 2], [2, 2], [2, 3]]);
+    expect(await ex.applyResources(four.resources)).toEqual({ ok: true, seq: 1 });
+    expect(ex.applyWorld(four.world).ok).toBe(true);
+    for (let frame = 1; frame <= 2; frame++) {
+      fake.passCalls.length = 0;
+      expect(ex.render({ ...s.frame, frame, draw: undefined })).toEqual({ drawn: true });
+      const named = (name: string) => fake.passCalls.filter((x) => x.name === name).map((x) => x.args);
+      expect(named('drawIndexed')).toHaveLength(4);
+      // Slot 1 (the instances) once, slot 0 once per mesh; one index buffer per mesh.
+      expect(named('setVertexBuffer').map((a) => a[0])).toEqual([1, 0, 0]);
+      expect(named('setIndexBuffer')).toHaveLength(2);
+      // Group 0 (the frame) once; group 1 once per material; group 2 (a pms1 mesh's decode) once per mesh.
+      expect(named('setBindGroup').map((a) => a[0])).toEqual([0, 1, 2, 1, 2, 1]);
+      expect(fake.passCalls.at(-1)!.name).toBe('end');
+    }
+    ex.destroy();
+  });
+
+  it('presents in the canvas\'s preferred format when the browser names one, and captures in rgba8unorm either way', async () => {
+    for (const preferred of ['bgra8unorm', undefined] as const) {
+      const fake = fakeDevice();
+      const gpu = gpuWith(async () => adapterFor(fake.device)).gpu as Record<string, unknown>;
+      if (preferred !== undefined) gpu.getPreferredCanvasFormat = () => preferred;
+      vi.stubGlobal('navigator', { gpu });
+      const configured: GPUCanvasConfiguration[] = [];
+      const canvas = canvasWith(() => anything({ configure: (c: GPUCanvasConfiguration) => configured.push(c) }));
+      const ex = createPoofExecutor();
+      expect(await ex.init({ ...WEBGPU, canvas })).toMatchObject({ ok: true });
+      const present = preferred ?? 'rgba8unorm';
+      expect(configured.map((c) => [c.format, c.alphaMode])).toEqual([[present, 'opaque']]);
+      const targets = fake.pipelines.map((d) => [d.label, [...d.fragment!.targets].map((t) => t!.format)]);
+      expect(targets).toEqual([
+        ['poof capture pms1', ['rgba8unorm', 'r32uint']], ['poof capture terrain', ['rgba8unorm', 'r32uint']],
+        ['poof present pms1', [present]], ['poof present terrain', [present]],
+      ]);
+      ex.destroy();
+    }
   });
 
   it('counts what it drew: grouped by mesh and material, skipping instances without resources, ignoring dead handles', async () => {

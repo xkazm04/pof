@@ -8,8 +8,11 @@
  * draw's index range. A texture gets immutable storage of exactly its level count (`texStorage2D`, `TEXTURE_MAX_LEVEL`
  * the last level), every level uploaded with its own size, in the sRGB internal format when `srgb` (`textures.ts`).
  * `meshGpu` is the vertex bytes plus every LOD's index bytes, `textureGpu` the sum of the level bytes, as they arrived.
- * Two sampler objects (repeat and clamp: trilinear, no anisotropy) are bound per draw by the material's wrap; all five
- * role textures are bound (a 1 x 1 white texture where a role is empty).
+ * Two sampler objects (repeat and clamp: trilinear, no anisotropy) are bound by the material's wrap; all five role
+ * textures are bound (a 1 x 1 white texture where a role is empty). Within one pass a texture, a sampler or a vertex
+ * array is bound only when it differs from what the unit or the context has, and a LOD's instance attributes are
+ * pointed again only when its group starts at another instance than the last time that vertex array was drawn (WebGL2
+ * has no base instance, so the offset lives in the attribute pointers, which the vertex array remembers across frames).
  *
  * Counted in no byte entry: the two sampler objects, the 1 x 1 blank texture (4 bytes) and the linked programs. None
  * of them is a mesh or texture applied through applyResources (no `ResourceBytes` entry has their scope), and the
@@ -60,8 +63,15 @@ const DEPTH_ONE_BITS = 0x3f800000;
 const LOST = 'the WebGL2 context is lost';
 const LAYOUTS: readonly MeshLayout[] = ['pms1', 'terrain'];
 
-/** One LOD on the GPU: its index buffer, the vertex array that binds it, the index type and its parts (first, count pairs). */
-interface GlLod { vao: WebGLVertexArrayObject; ibo: WebGLBuffer; type: number; indexBytes: number; parts: Uint32Array }
+/**
+ * One LOD on the GPU: its index buffer, the vertex array that binds it, the index type and its parts (first, count
+ * pairs). `pointed` is what the vertex array's instance attributes point at now: the instance buffer and the first
+ * instance, or nothing yet.
+ */
+interface GlLod {
+  vao: WebGLVertexArrayObject; ibo: WebGLBuffer; type: number; indexBytes: number; parts: Uint32Array;
+  pointed?: { buffer: WebGLBuffer; first: number };
+}
 interface GlMesh { layout: MeshLayout; vbo: WebGLBuffer; lods: GlLod[]; decode: MeshDecode; bytes: number }
 interface GlTexture { texture: WebGLTexture; srgb: boolean; bytes: number }
 interface Target { fbo: WebGLFramebuffer; color: WebGLTexture; idDepth: WebGLTexture; depth: WebGLTexture; width: number; height: number }
@@ -108,6 +118,9 @@ export function createGlExecutor(world: RenderWorld): Executor {
   const textures = new Map<number, GlTexture>();
   let ledger = createResourceLedger();
   let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
+  /** What each texture unit has during one pass (reset when a pass starts: uploads and captures rebind in between). */
+  const unitTexture: (WebGLTexture | undefined)[] = TEXTURE_ROLES.map(() => undefined);
+  const unitSampler: (WebGLSampler | undefined)[] = TEXTURE_ROLES.map(() => undefined);
 
   const live = (): WebGL2RenderingContext => {
     if (!gl) throw notInitialised();
@@ -381,6 +394,10 @@ export function createGlExecutor(world: RenderWorld): Executor {
     }
     const srgbOf = (id: number): boolean | undefined => textures.get(id)?.srgb;
     let current: Program | undefined;
+    let boundVao: WebGLVertexArrayObject | undefined;
+    unitTexture.fill(undefined);
+    unitSampler.fill(undefined);
+    const buffer = instanceBuffer!;
     let triangles = 0;
     for (const c of plan.groups) {
       const m = c.mesh;
@@ -400,14 +417,27 @@ export function createGlExecutor(world: RenderWorld): Executor {
       g.uniform1ui(p.flags, materialFlags(mat, srgbOf));
       const s = mat.wrap === 'repeat' ? repeatSampler! : clampSampler!;
       for (let r = 0; r < TEXTURE_ROLES.length; r++) {
-        g.activeTexture(g.TEXTURE0 + r);
-        g.bindTexture(g.TEXTURE_2D, textures.get(mat.textures[r])?.texture ?? blank!);
-        g.bindSampler(r, s);
+        const t = textures.get(mat.textures[r])?.texture ?? blank!;
+        if (unitTexture[r] !== t) {
+          g.activeTexture(g.TEXTURE0 + r);
+          g.bindTexture(g.TEXTURE_2D, t);
+          unitTexture[r] = t;
+        }
+        if (unitSampler[r] !== s) {
+          g.bindSampler(r, s);
+          unitSampler[r] = s;
+        }
       }
       const lod = m.lods[c.lod];
       const { from, count } = drawRange(m, c.lod, c.part);
-      g.bindVertexArray(lod.vao);
-      bindInstances(g, c.first);
+      if (boundVao !== lod.vao) {
+        g.bindVertexArray(lod.vao);
+        boundVao = lod.vao;
+      }
+      if (lod.pointed?.buffer !== buffer || lod.pointed.first !== c.first) {
+        bindInstances(g, c.first);
+        lod.pointed = { buffer, first: c.first };
+      }
       if (count > 0) g.drawElementsInstanced(g.TRIANGLES, count, lod.type, from * lod.indexBytes, c.rows.length);
       triangles += (count / 3) * c.rows.length;
     }
