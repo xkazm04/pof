@@ -3,14 +3,15 @@
  * groups them: per-instance model matrix, base colour, entity id, row tint and light sample are instance-step vertex
  * attributes in one shared buffer (`drawGroups.ts`), so each group is one `drawIndexed` with its own `firstInstance`.
  *
- * Boundary version 3, lit, stage 1. A frame without a lighting block is drawn unlit, as version 2 drew it, times the
- * row's tint. A frame with one is shaded in the look it names (`litShaders.ts`, a line-by-line port of
+ * Boundary version 3, lit. A frame without a lighting block is drawn unlit, as version 2 drew it, times the row's
+ * tint. A frame with one is shaded in the look it names (`litShaders.ts`, a line-by-line port of
  * `@pof-std/engine-materials`, the twin of the WebGL2 backend's): the material and light terms of both looks on both
- * mesh layouts, sun visibility from the bake (the light texture's far channel, or the row's sun sample), fog, exposure
- * and the display curve, the sky where nothing is drawn, masked coverage in colour, id and depth, and every debug output.
- * Not yet (part 10b): the shadow map, so a frame with a shadow block is refused whole, by name (`unsupported`), and the
- * water path, so a row whose material is of kind `water` is skipped and counted in a lit frame and never drawn as
- * something else. No look parameter is a default here: the light is the frame's lighting block (`frameBlock.ts`), and a
+ * mesh layouts, sun visibility (the bake, the light texture's channels or the row's sun sample, and with a shadow block
+ * the shadow map near the camera, received as `shadowReceive` states and faded to the bake), fog, exposure and the
+ * display curve, the sky where nothing is drawn, masked coverage in colour, id, depth and the shadow pass, and every
+ * debug output. A frame with a shadow block draws the shadow map first, in a render pass of its own in the same command
+ * encoder (`shadowPass.ts`). Not yet: the water path, so a row whose material is of kind `water` is skipped and counted
+ * in a lit frame and never drawn as something else. No look parameter is a default here: the light is the frame's lighting block (`frameBlock.ts`), and a
  * look's own numbers are constants of the modules compiled for it (`lookConstants.ts`).
  *
  * Resources. A mesh keeps its vertex bytes as they arrive in one buffer and each LOD's indices, at the width they
@@ -27,14 +28,15 @@
  * offers, and a target is reported only when its feature was granted.
  *
  * Counted in no byte entry: each material's 32-byte uniform, each pms1 mesh's 48-byte decode uniform, the 144-byte
- * frame uniform and the 336-byte frame block of a lit frame, the samplers, the 1 x 1 blank texture, and the up to 3
- * bytes of padding that round a vertex or index buffer up to whole words. None of them is the mesh or texture bytes the
+ * frame uniform and the 416-byte frame block of a lit frame, the samplers, the 1 x 1 blank texture, the 1 x 1 depth
+ * placeholder of the lit frame group, and the up to 3 bytes of padding that round a vertex or index buffer up to whole
+ * words. The shadow map is `shadowMapGpu`. None of them is the mesh or texture bytes the
  * boundary delivered (no `ResourceBytes` entry has their scope), and the runtime's ledger reconciles against `meshGpu`
  * and `textureGpu`, which count exactly the bytes that arrived, so leaving them out keeps that reconcile exact.
  *
  * Drawing. One pipeline per variant (mesh layout, coverage, shading, pass: `pipelines.ts`): the four unlit, opaque ones
- * are built with `createRenderPipelineAsync` at init, every other one, and each look's sky, the first time a frame draws
- * with it, and all are counted in `stats().pipelines`. A lit frame without a debug output draws its sky first, one
+ * are built with `createRenderPipelineAsync` at init, every other one, each look's sky and each shadow pipeline (layout,
+ * coverage), the first time a frame draws with it, and all are counted in `stats().pipelines`. A lit frame without a debug output draws its sky first, one
  * triangle over the viewport that writes no depth, then the groups over it. `render` draws colour only into the canvas's current texture (configured opaque, in
  * the canvas's preferred format: `presentFormatOf`), with a depth32float buffer of its own for the depth test, at
  * `f.viewport` size: the canvas backing store is resized first when it differs. Within one pass a vertex buffer, an
@@ -48,20 +50,21 @@
  * an error with its reason, never as "no error". A device loss is remembered; the backend does not recover by itself.
  */
 import type {
-  Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MaterialCommand, MeshCommand, MeshLayout, RenderWorld,
-  ResourceBatch, ResourceResult, TextureCommand, TextureTarget,
+  Capture, DrawPlan, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MaterialCommand, MeshCommand, MeshLayout, PassStats,
+  RenderWorld, ResourceBatch, ResourceResult, TextureCommand, TextureTarget,
 } from '@pof-std/engine-render3d';
 import { LOOKS } from '@pof-std/engine-materials';
 import { BUSY_DETAIL, TEXTURE_ROLES, createResourceLedger, frameViolation, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
 import {
-  INSTANCE_BYTES, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, type PoofMaterial,
+  INSTANCE_BYTES, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, packShadowInstances, poofMaterial, type PoofMaterial,
 } from '../drawGroups.ts';
 import { FRAME_BLOCK_BYTES, FRAME_BLOCK_FLOATS, packFrameBlock } from '../lit/frameBlock.ts';
 import { lookAnisotropy } from '../lit/lookConstants.ts';
-import { drawsSky, shadingOf, unsupported, type DrawPass } from '../lit/variants.ts';
+import { drawsSky, shadingOf, type DrawPass } from '../lit/variants.ts';
 import { GPU_TEXTURE_FORMATS, gpuFeaturesToRequest, gpuLevelCopy, gpuTextureTargets } from '../textures.ts';
 import { createGpuPipelines, createLayouts, type GpuLayouts, type GpuPipelines } from './pipelines.ts';
 import { DECODE_UNIFORM_BYTES, FRAME_UNIFORM_BYTES, MATERIAL_UNIFORM_BYTES } from './shaders.ts';
+import { SHADOW_FORMAT, SHADOW_TEXEL_BYTES, createShadowMapTexture } from './shadowPass.ts';
 import {
   BUFFER_USAGE, MAP_READ, PRESENT_DEPTH_BYTES_PER_PIXEL, SHADER_STAGE, TARGET_BYTES_PER_PIXEL, TEXTURE_USAGE,
   createPresentDepth, createTargets, destroyTargets, encodeReadback, presentFormatOf, unpackReadback, type Targets,
@@ -83,6 +86,10 @@ interface Pass { drawCalls: number; triangles: number; instances: number; skippe
 interface PresentDepth { texture: GPUTexture; view: GPUTextureView; width: number; height: number }
 /** The repeat and the clamp sampler of one anisotropy. */
 interface SamplerPair { repeat: GPUSampler; clamp: GPUSampler }
+/** The shadow map: its texture, the view the pass draws into and the lit modules read, and its side. */
+interface ShadowMap { texture: GPUTexture; view: GPUTextureView; size: number }
+/** The shadow plan as this backend draws it. */
+type GpuShadowPlan = NonNullable<DrawPlan<GpuMesh, GpuMaterial>['shadow']>;
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const align4 = (n: number): number => Math.ceil(n / 4) * 4;
@@ -138,9 +145,23 @@ export function createGpuExecutor(world: RenderWorld): Executor {
   /** The unlit frame uniform (matrices and the stored-role output) and its bind group. */
   let frameUniform: GPUBuffer | undefined;
   let frameGroup: GPUBindGroup | undefined;
-  /** The frame block of a lit frame (`frameBlock.ts`) and its bind group, in group 0's layout like the unlit one. */
+  /**
+   * The frame block of a lit frame (`frameBlock.ts`); its bind group with the shadow map the lit modules read (the map
+   * it was made with is `litGroupMap`: the placeholder until a frame draws a map); and the shadow pass's group, the
+   * same block alone, so the map it draws into is not bound in that pass.
+   */
   let litUniform: GPUBuffer | undefined;
   let litGroup: GPUBindGroup | undefined;
+  let litGroupMap: GPUTextureView | undefined;
+  let shadowGroup: GPUBindGroup | undefined;
+  /** Group 1 of an opaque caster's pipeline, which reads no material. */
+  let emptyGroup: GPUBindGroup | undefined;
+  /** 1 x 1 depth: what the lit frame group holds until the first frame with a shadow block makes the map. */
+  let placeholderMap: ShadowMap | undefined;
+  /** The shadow map, made by the first frame with a shadow block (`shadowPass.ts`). */
+  let shadowMap: ShadowMap | undefined;
+  /** The shadow pass of the last frame, or undefined when that frame had no shadow block. */
+  let lastShadow: PassStats | undefined;
   const litBlock = new Float32Array(FRAME_BLOCK_FLOATS);
   /** The sampler pairs by anisotropy: 1 (an unlit frame) from init, a look's when its first frame is drawn. */
   const samplers = new Map<number, SamplerPair>();
@@ -290,17 +311,104 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     return group;
   }
 
-  /** Uploads the frame's instances and uniform, then records its draws for `drawPass` into `pass` and ends it. */
-  function draw(dev: GPUDevice, pass: GPURenderPassEncoder, f: FrameRequest, drawPass: DrawPass): void {
+  /** The shadow map of `size` texels a side: made by the first frame that needs it, and again only for another size. */
+  function shadowMapOf(dev: GPUDevice, size: number): ShadowMap {
+    if (shadowMap && shadowMap.size === size) return shadowMap;
+    const texture = createShadowMapTexture(dev, size);
+    // Work already submitted that reads the old map completes first: destroy only stops its future use.
+    shadowMap?.texture.destroy();
+    shadowMap = { texture, view: texture.createView(), size };
+    return shadowMap;
+  }
+
+  /** The lit frame group with `map` as the shadow map the lit modules read; rebuilt when the map changes. */
+  function litGroupOf(dev: GPUDevice, map: ShadowMap): GPUBindGroup {
+    if (litGroup && litGroupMap === map.view) return litGroup;
+    litGroup = dev.createBindGroup({
+      label: 'poof lit frame', layout: layouts!.litFrame,
+      entries: [{ binding: 0, resource: { buffer: litUniform! } }, { binding: 1, resource: map.view }],
+    });
+    litGroupMap = map.view;
+    return litGroup;
+  }
+
+  /**
+   * The shadow pass (`shadowPass.ts`), recorded into `encoder` before the colour pass: the map cleared to depth 1, then
+   * every caster group of the plan into it at its LOD and part, no face culled, a masked caster cut by its base colour's
+   * alpha. Its instances start at `base` in the shared instance buffer. The frame block is written by the caller.
+   */
+  function drawShadow(dev: GPUDevice, encoder: GPUCommandEncoder, f: FrameRequest, plan: GpuShadowPlan, base: number, anisotropy: number): void {
+    const map = shadowMapOf(dev, f.shadow!.mapSize);
+    const pass = encoder.beginRenderPass({
+      label: 'poof shadow pass', colorAttachments: [],
+      depthStencilAttachment: { view: map.view, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
+    });
+    pass.setBindGroup(0, shadowGroup!);
+    pass.setVertexBuffer(1, instanceBuffer!);
+    let current: GPURenderPipeline | undefined;
+    let material: GPUBindGroup | undefined;
+    let decode: GPUBindGroup | undefined;
+    let vertex: GPUBuffer | undefined;
+    let index: GPUBuffer | undefined;
+    let triangles = 0;
+    for (const c of plan.groups) {
+      const m = c.mesh;
+      const p = pipelines!.shadow(m.layout, c.masked);
+      if (p !== current) {
+        pass.setPipeline(p);
+        current = p;
+      }
+      // Group 1: a masked caster's material, or the empty group an opaque pms1 caster's pipeline has there.
+      const group = c.masked && c.material ? materialGroup(dev, c.material, anisotropy) : m.layout === 'pms1' ? emptyGroup! : undefined;
+      if (group && group !== material) {
+        pass.setBindGroup(1, group);
+        material = group;
+      }
+      if (m.decode && m.decode.group !== decode) {
+        pass.setBindGroup(2, m.decode.group);
+        decode = m.decode.group;
+      }
+      const lod = m.lods[c.lod];
+      const { from, count } = drawRange(m, c.lod, c.part);
+      if (m.vertex !== vertex) {
+        pass.setVertexBuffer(0, m.vertex);
+        vertex = m.vertex;
+      }
+      if (lod.index !== index) {
+        pass.setIndexBuffer(lod.index, lod.format);
+        index = lod.index;
+      }
+      if (count > 0) pass.drawIndexed(count, c.rows.length, from, 0, base + c.first);
+      triangles += (count / 3) * c.rows.length;
+    }
+    pass.end();
+    lastShadow = { drawCalls: plan.groups.length, triangles, instances: plan.instances };
+  }
+
+  /**
+   * Uploads the frame's instances and uniforms, records the shadow pass when the frame has a shadow block, then begins the
+   * colour pass (`begin`), records its draws for `drawPass` and ends it.
+   */
+  function draw(dev: GPUDevice, encoder: GPUCommandEncoder, begin: () => GPURenderPassEncoder, f: FrameRequest, drawPass: DrawPass): void {
     const v = world.view();
     const shading = shadingOf(f);
     const lit = f.lighting !== undefined;
     const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures, lit));
-    ensureInstances(dev, plan.instances);
-    const bytes = packInstances(v, plan, staging);
+    const casters = plan.shadow?.instances ?? 0;
+    ensureInstances(dev, plan.instances + casters);
+    let bytes = packInstances(v, plan, staging);
+    if (plan.shadow) bytes += packShadowInstances(v, plan.shadow, staging, plan.instances);
     if (bytes > 0) dev.queue.writeBuffer(instanceBuffer!, 0, staging, 0, bytes);
     // An unlit frame samples as version 2 did; a lit one with the look's anisotropy, as far as the device applies it.
     const anisotropy = lit ? lookAnisotropy(LOOKS[f.lighting!.look], MAX_ANISOTROPY) : 1;
+    if (lit) {
+      // The frame block: the matrices, the camera, the lighting block and the shadow block as the frame gives them.
+      packFrameBlock(f, litBlock);
+      dev.queue.writeBuffer(litUniform!, 0, litBlock);
+    }
+    lastShadow = undefined;
+    if (plan.shadow) drawShadow(dev, encoder, f, plan.shadow, plan.instances, anisotropy);
+    const pass = begin();
     if (shading === 'unlit') {
       // The unlit frame uniform: the matrices and the stored-role output (-1 for none), the one debug output it holds.
       const fd = new Float32Array(frameData);
@@ -310,10 +418,8 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       dev.queue.writeBuffer(frameUniform!, 0, frameData);
       pass.setBindGroup(0, frameGroup!);
     } else {
-      // The frame block of a lit frame: the matrices, the camera and the lighting block as the frame gives them.
-      packFrameBlock(f, litBlock);
-      dev.queue.writeBuffer(litUniform!, 0, litBlock);
-      pass.setBindGroup(0, litGroup!);
+      // The lit frame block, with the map the frame drew (the placeholder, which nothing reads, for a frame without one).
+      pass.setBindGroup(0, litGroupOf(dev, f.shadow ? shadowMap! : placeholderMap!));
     }
     if (drawsSky(f)) {
       // The sky first: one triangle over the viewport that writes no depth, so every group draws over it.
@@ -374,6 +480,8 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     instanceBuffer?.destroy();
     frameUniform?.destroy();
     litUniform?.destroy();
+    shadowMap?.texture.destroy();
+    placeholderMap?.texture.destroy();
     blank?.texture.destroy();
     try {
       canvasContext?.unconfigure();
@@ -393,6 +501,11 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     frameGroup = undefined;
     litUniform = undefined;
     litGroup = undefined;
+    litGroupMap = undefined;
+    shadowGroup = undefined;
+    emptyGroup = undefined;
+    shadowMap = undefined;
+    placeholderMap = undefined;
     blank = undefined;
     samplers.clear();
     layouts = undefined;
@@ -482,7 +595,10 @@ export function createGpuExecutor(world: RenderWorld): Executor {
         frameUniform = uniformBuffer(dev, 'poof frame', FRAME_UNIFORM_BYTES);
         frameGroup = dev.createBindGroup({ label: 'poof frame', layout: l.frame, entries: [{ binding: 0, resource: { buffer: frameUniform } }] });
         litUniform = uniformBuffer(dev, 'poof lit frame', FRAME_BLOCK_BYTES);
-        litGroup = dev.createBindGroup({ label: 'poof lit frame', layout: l.frame, entries: [{ binding: 0, resource: { buffer: litUniform } }] });
+        shadowGroup = dev.createBindGroup({ label: 'poof shadow frame', layout: l.frame, entries: [{ binding: 0, resource: { buffer: litUniform } }] });
+        emptyGroup = dev.createBindGroup({ label: 'poof empty', layout: l.empty, entries: [] });
+        const placeholder = dev.createTexture({ label: 'poof no shadow map', size: [1, 1], format: SHADOW_FORMAT, mipLevelCount: 1, usage: TEXTURE_USAGE.TEXTURE_BINDING });
+        placeholderMap = { texture: placeholder, view: placeholder.createView(), size: 1 };
         samplersOf(dev, 1);
         const white = dev.createTexture({ label: 'poof blank', size: [1, 1], format: 'rgba8unorm', mipLevelCount: 1, usage: TEXTURE_USAGE.TEXTURE_BINDING | TEXTURE_USAGE.COPY_DST });
         blank = { texture: white, view: white.createView(), srgb: false, bytes: 0 };
@@ -548,7 +664,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       const issued = ++renders;
       if (lostMessage !== undefined) return notDrawn(f.frame, lostDetail());
       if (!canvasContext || !canvas) return notDrawn(f.frame, noSurface ?? 'no presentation surface');
-      const bad = frameViolation(f, { maxTextureSize }) ?? unsupported(f);
+      const bad = frameViolation(f, { maxTextureSize });
       if (bad !== undefined) return notDrawn(f.frame, bad);
       const { width: w, height: h } = f.viewport;
       if (canvas.width !== w) canvas.width = w;
@@ -565,12 +681,12 @@ export function createGpuExecutor(world: RenderWorld): Executor {
             presentDepth = { texture, view: texture.createView(), width: w, height: h };
           }
           const encoder = dev.createCommandEncoder({ label: 'poof render' });
-          const pass = encoder.beginRenderPass({
+          const depth = presentDepth.view;
+          draw(dev, encoder, () => encoder.beginRenderPass({
             label: 'poof present pass',
             colorAttachments: [{ view: out.createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' }],
-            depthStencilAttachment: { view: presentDepth.view, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
-          });
-          draw(dev, pass, f, 'present');
+            depthStencilAttachment: { view: depth, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
+          }), f, 'present');
           dev.queue.submit([encoder.finish()]);
         }));
       } catch (e) {
@@ -591,7 +707,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       const dev = live();
       // Never read a lost device: its buffers would map to nothing, and that is not a measurement.
       if (lostMessage !== undefined) throw new Error(`capture failed: ${lostDetail()}`);
-      const bad = frameViolation(f, { maxTextureSize }) ?? unsupported(f);
+      const bad = frameViolation(f, { maxTextureSize });
       if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       const { width: w, height: h } = f.viewport;
       const { value, error } = scoped(dev, ['out-of-memory', 'validation'], () => {
@@ -602,15 +718,14 @@ export function createGpuExecutor(world: RenderWorld): Executor {
         }
         const t = targets;
         const encoder = dev.createCommandEncoder({ label: 'poof capture' });
-        const pass = encoder.beginRenderPass({
+        draw(dev, encoder, () => encoder.beginRenderPass({
           label: 'poof capture pass',
           colorAttachments: [
             { view: t.colorView, clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' },
             { view: t.idsView, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' },
           ],
           depthStencilAttachment: { view: t.depthView, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
-        });
-        draw(dev, pass, f, 'capture');
+        }), f, 'capture');
         const readback = encodeReadback(dev, encoder, t);
         dev.queue.submit([encoder.finish()]);
         return { readback, t };
@@ -638,9 +753,10 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
         ignoredHandles: last.ignored,
-        // One pass: a capture writes colour and entity ids together, and there is no shadow pass yet (part 10b). The sky's
-        // triangle is part of the colour pass and is not one of the plan's draw groups, so it is not counted.
-        passes: drew ? { colour: { drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances } } : {},
+        // A capture writes colour and entity ids in one pass, so there is no id pass to report; the shadow pass only for a
+        // frame with a shadow block. The sky's triangle is part of the colour pass and is not one of the plan's draw
+        // groups, so it is not counted.
+        passes: drew ? { colour: { drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances }, ...(lastShadow ? { shadow: { ...lastShadow } } : {}) } : {},
         pipelines: pipelines?.built() ?? 0,
         resourceBytes: {
           meshGpu,
@@ -652,6 +768,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
           worldCpu: world.byteLength(),
           presentTargetsGpu: presentDepth ? presentDepth.width * presentDepth.height * PRESENT_DEPTH_BYTES_PER_PIXEL : 0,
           captureTargetsGpu: targets ? targets.width * targets.height * TARGET_BYTES_PER_PIXEL : 0,
+          shadowMapGpu: shadowMap ? shadowMap.size * shadowMap.size * SHADOW_TEXEL_BYTES : 0,
         },
         appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(),
         ...(lastRenderError === undefined ? {} : { lastRenderError: { ...lastRenderError } }),
@@ -672,6 +789,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     destroy() {
       releaseAll();
       last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
+      lastShadow = undefined;
       drew = false;
     },
   };

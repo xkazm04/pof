@@ -576,12 +576,83 @@ ${pms1 ? `  vec3 t = normalizeOr(v_tangent.xyz, vec3(0.0));
   return normalizeOr(t * v.x + b * v.y + n * v.z, n);` : '  return n;'}
 }
 
-// litRules.ts sunVisibilityOf without a shadow block: the far baked value, the light texel's g, or the row's sun sample.
-float sunVisibilityOf(vec3 sampled) {
-  return has(4) ? storedOf(sampled, 4).g : v_rowLight.y;
+${SHADOW_RECEIVE_TERMS}
+// litRules.ts sunVisibilityOf. far is the far baked value: the light texel's g, or the row's sun sample. Without a
+// shadow block (frame.shadow.x, the map size, is 0) it is far. With one the map decides near the camera: near is
+// min(the light texel's r, the map's visibility) under a light texture and the map's visibility without one, and the
+// result is near x (1 - fade) + far x fade with fade = shadowFade(edge, fadeStart), so beyond the map's edge it is far.
+float sunVisibilityOf(vec3 sampled, vec3 position, vec3 geometricNormal) {
+  float far = has(4) ? storedOf(sampled, 4).g : v_rowLight.y;
+  if (frame.shadow.x == 0.0) return far;
+  vec2 received = shadowReceive(position, geometricNormal);
+  float near = has(4) ? min(storedOf(sampled, 4).r, received.x) : received.x;
+  float fade = shadowFade(received.y, frame.shadow.w);
+  return near * (1.0 - fade) + far * fade;
 }
 `;
 }
+
+/**
+ * The shadow map's receiving terms of `litRules.ts` (`shadowFade`, `shadowDepthScale`, `shadowTexelLit`,
+ * `shadowReceive`). The frame block carries the shadow block as it is: `shadowMatrix` its `viewProjection`, `shadow`
+ * its map size, `depthBias`, `normalBias` and `fadeStart`. The map is `u_shadowMap`, a depth texture read texel by
+ * texel (`texelFetch`, no filtering and no comparison by the sampler: the comparisons are the rule's own).
+ */
+const SHADOW_RECEIVE_TERMS = `
+// litRules.ts shadowFade: clamp((edge - fadeStart) / (1 - fadeStart), 0, 1).
+float shadowFade(float edge, float fadeStart) {
+  return saturate((edge - fadeStart) / (1.0 - fadeStart));
+}
+
+// litRules.ts shadowDepthScale: depth units per metre along the light, the length of the projection's depth row
+// (m[2], m[6], m[10]; GLSL's m[column][row]).
+float shadowDepthScale() {
+  return length(vec3(frame.shadowMatrix[0][2], frame.shadowMatrix[1][2], frame.shadowMatrix[2][2]));
+}
+
+// litRules.ts shadowTexelLit: lit unless the receiver's depth less the bias is GREATER than the stored depth; at equality lit.
+bool shadowTexelLit(float receiverDepth, float biasDepth, float storedDepth) {
+  return !(receiverDepth - biasDepth > storedDepth);
+}
+
+// The map's stored depth at texel (tx, ty) of the rule: column 0 at the projection's left, row 0 at its top. The map was
+// drawn with WebGL's window y running up, so the rule's row ty is the texture's row mapSize - 1 - ty.
+float storedShadowDepth(int tx, int ty, int mapSize) {
+  return texelFetch(u_shadowMap, ivec2(tx, mapSize - 1 - ty), 0).r;
+}
+
+// litRules.ts shadowReceive: x the visibility after the 3 by 3 filter, y the edge (the fade weight's input).
+//   own   = viewProjection x position (affine: no divide);  edge = max(|own.x|, |own.y|), at the receiver's own position
+//   moved = position + geometricNormal x normalBias;  c = viewProjection x moved;  depth = c.z
+//   depth outside 0..1: visibility 1
+//   tx = floor((c.x x 0.5 + 0.5) x mapSize), ty = floor((0.5 - c.y x 0.5) x mapSize)
+//   bias = depthBias x shadowDepthScale
+//   visibility = the share of the nine texels (tx + -1..1, ty + -1..1) lit by shadowTexelLit; a texel outside the map is lit
+// The texel column and row are clamped to -2 .. mapSize + 1 before they become integers: every tap of a receiver that far
+// outside is outside the map either way, and the clamp keeps a far receiver's integer in range.
+vec2 shadowReceive(vec3 position, vec3 geometricNormal) {
+  vec3 own = (frame.shadowMatrix * vec4(position, 1.0)).xyz;
+  float edge = max(abs(own.x), abs(own.y));
+  vec3 c = (frame.shadowMatrix * vec4(position + geometricNormal * frame.shadow.z, 1.0)).xyz;
+  float depth = c.z;
+  if (!(depth >= 0.0 && depth <= 1.0)) return vec2(1.0, edge);
+  float size = frame.shadow.x;
+  int mapSize = int(size);
+  int tx = int(clamp(floor((c.x * 0.5 + 0.5) * size), -2.0, size + 1.0));
+  int ty = int(clamp(floor((0.5 - c.y * 0.5) * size), -2.0, size + 1.0));
+  float bias = frame.shadow.y * shadowDepthScale();
+  float lit = 0.0;
+  for (int dy = -1; dy <= 1; dy++) {
+    for (int dx = -1; dx <= 1; dx++) {
+      int x = tx + dx;
+      int y = ty + dy;
+      bool inside = x >= 0 && y >= 0 && x < mapSize && y < mapSize;
+      if (!inside || shadowTexelLit(depth, bias, storedShadowDepth(x, y, mapSize))) lit += 1.0;
+    }
+  }
+  return vec2(lit / 9.0, edge);
+}
+`;
 
 /** The fragment inputs of a lit variant, as the vertex shader writes them. */
 function fragmentInputs(layout: MeshLayout): string {
@@ -598,6 +669,7 @@ uniform sampler2D u_t1;
 uniform sampler2D u_t2;
 uniform sampler2D u_t3;
 uniform sampler2D u_t4;
+uniform sampler2D u_shadowMap;
 uniform uint u_flags;
 uniform float u_alphaCutoff;
 `;
@@ -652,7 +724,7 @@ ${o.masked ? '  if (!covered(fragmentAlpha(baseTexel.a))) discard;\n' : ''}
   s.slot = int((u_flags >> 13u) & 15u);
 
   // litRules.ts lightAt: view from the fragment to the camera, the distance its length, the heights as they are.
-  float sunVisibility = sunVisibilityOf(lightTexel.rgb);
+  float sunVisibility = sunVisibilityOf(lightTexel.rgb, v_world, s.geometricNormal);
   vec3 toEye = frame.eye.xyz - v_world;
   Shaded r = shadeLit(s, sunVisibility, toEye, length(toEye), v_world.y, frame.eye.y);
 

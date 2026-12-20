@@ -1,13 +1,15 @@
 /**
  * The WebGL2 backend's programs, linked per variant (`variants.ts`): the four unlit, opaque programs at init, every
- * other one the first time a frame draws with it. Linking reads the link status and the uniform locations, which are
- * round trips to the GPU process: they happen once per program in an executor's life, never in a frame that has drawn
- * its variants before. Every program linked is counted (`linked`, the `pipelines` of `stats()`) and kept, so a part-way
- * init and `destroy` delete them all.
+ * other one (a look's, a sky, a shadow pass variant) the first time a frame draws with it. Linking reads the link
+ * status and the uniform locations, which are round trips to the GPU process: they happen once per program in an
+ * executor's life, never in a frame that has drawn its variants before. Every program linked is counted (`linked`,
+ * the `pipelines` of `stats()`) and kept, so a part-way init and `destroy` delete them all.
  */
 import type { LookId } from '@pof-std/engine-materials';
-import { skyKey, variantKey, INIT_VARIANTS, type DrawPass, type Variant } from '../lit/variants.ts';
+import type { MeshLayout } from '@pof-std/engine-render3d';
+import { shadowKey, skyKey, variantKey, INIT_VARIANTS, type DrawPass, type Variant } from '../lit/variants.ts';
 import { FRAME_BLOCK_BINDING, FRAME_BLOCK_NAME, SKY_VERTEX_GLSL, litFragmentGlsl, litVertexGlsl, skyFragmentGlsl } from './litShaders.ts';
+import { SHADOW_UNIT, shadowFragmentGlsl, shadowVertexGlsl } from './shadowPass.ts';
 import { PMS1_VERTEX_SHADER, ROLE_SAMPLERS, TERRAIN_VERTEX_SHADER, unlitFragmentShader } from './shaders.ts';
 
 /** A linked program and the uniforms a draw sets. A location is null where the variant has no such uniform. */
@@ -34,6 +36,8 @@ export interface GlPrograms {
   get(v: Variant): GlProgram;
   /** The sky of a look for a pass, linked now when no frame has used it yet. */
   sky(look: LookId, pass: DrawPass): GlProgram;
+  /** The shadow pass's program of a layout and coverage, linked now when no frame has used it yet. */
+  shadow(layout: MeshLayout, masked: boolean): GlProgram;
   /** Programs linked so far. */
   linked(): number;
   /** Deletes every program and forgets them. */
@@ -80,7 +84,7 @@ export function createGlPrograms(g: WebGL2RenderingContext): GlPrograms {
   const programs = new Map<string, GlProgram>();
   let count = 0;
 
-  /** Links a program, points its samplers at the role units and, for a lit one, its frame block at the block's binding. */
+  /** Links a program, points its samplers at the role units and, for one that reads the frame block (lit or shadow), the block at its binding and the shadow map at its unit. */
   function build(key: string, vertex: string, fragment: string, lit: boolean): GlProgram {
     let program: WebGLProgram;
     try {
@@ -97,7 +101,10 @@ export function createGlPrograms(g: WebGL2RenderingContext): GlPrograms {
     programs.set(key, made);
     g.useProgram(program);
     ROLE_SAMPLERS.forEach((name, unit) => g.uniform1i(at(name), unit));
-    if (lit) g.uniformBlockBinding(program, g.getUniformBlockIndex(program, FRAME_BLOCK_NAME), FRAME_BLOCK_BINDING);
+    if (lit) {
+      g.uniformBlockBinding(program, g.getUniformBlockIndex(program, FRAME_BLOCK_NAME), FRAME_BLOCK_BINDING);
+      g.uniform1i(at('u_shadowMap'), SHADOW_UNIT);
+    }
     g.useProgram(null);
     return made;
   }
@@ -119,6 +126,10 @@ export function createGlPrograms(g: WebGL2RenderingContext): GlPrograms {
     sky(look, pass) {
       const key = skyKey(look, pass);
       return programs.get(key) ?? build(key, SKY_VERTEX_GLSL, skyFragmentGlsl(look, pass), true);
+    },
+    shadow(layout, masked) {
+      const key = shadowKey(layout, masked ? 'masked' : 'opaque');
+      return programs.get(key) ?? build(key, shadowVertexGlsl(layout), shadowFragmentGlsl(masked), true);
     },
     linked: () => count,
     release() {

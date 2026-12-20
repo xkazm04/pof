@@ -3,15 +3,16 @@
  * groups them: per-instance model matrix, base colour, entity id, row tint and light sample are instance attributes
  * (`drawGroups.ts`), so each group is one draw call.
  *
- * Boundary version 3, lit, stage 1. A frame without a lighting block is drawn unlit, as version 2 drew it, times the
- * row's tint. A frame with one is shaded in the look it names (`litShaders.ts`, a line-by-line port of
- * `@pof-std/engine-materials`): the material and light terms of both looks on both mesh layouts, sun visibility from
- * the bake (the light texture's far channel, or the row's sun sample), fog, exposure and the display curve, the sky
- * where nothing is drawn, masked coverage in colour, id and depth, and every debug output. Not yet (part 10b): the
- * shadow map, so a frame with a shadow block is refused whole, by name (`unsupported`), and the water path, so a row
- * whose material is of kind `water` is skipped and counted in a lit frame and never drawn as something else. No look
- * parameter is a default here: the light is the frame's lighting block (`frameBlock.ts`), and a look's own numbers are
- * constants of the shaders compiled for it (`lookConstants.ts`).
+ * Boundary version 3, lit. A frame without a lighting block is drawn unlit, as version 2 drew it, times the row's
+ * tint. A frame with one is shaded in the look it names (`litShaders.ts`, a line-by-line port of
+ * `@pof-std/engine-materials`): the material and light terms of both looks on both mesh layouts, sun visibility (the
+ * bake, the light texture's channels or the row's sun sample, and with a shadow block the shadow map near the camera,
+ * received as `shadowReceive` states and faded to the bake), fog, exposure and the display curve, the sky where nothing
+ * is drawn, masked coverage in colour, id, depth and the shadow pass, and every debug output. A frame with a shadow
+ * block draws the shadow map first (`shadowPass.ts`). Not yet: the water path, so a row whose material is of kind
+ * `water` is skipped and counted in a lit frame and never drawn as something else. No look parameter is a default here:
+ * the light is the frame's lighting block (`frameBlock.ts`), and a look's own numbers are constants of the shaders
+ * compiled for it (`lookConstants.ts`).
  *
  * Resources. A mesh keeps its vertex bytes as they arrive in one buffer and each LOD's indices, at the width they
  * arrive with, in a buffer of its own, with one vertex array per LOD; its parts tables stay on the CPU to choose each
@@ -26,15 +27,15 @@
  * pointed again only when its group starts at another instance than the last time that vertex array was drawn (WebGL2
  * has no base instance, so the offset lives in the attribute pointers, which the vertex array remembers across frames).
  *
- * Counted in no byte entry: the sampler objects, the 1 x 1 blank texture (4 bytes), the 336-byte frame block of a lit
- * frame and the linked programs. None
+ * Counted in no byte entry: the sampler objects, the 1 x 1 blank texture (4 bytes), the 416-byte frame block of a lit
+ * frame and the linked programs. The shadow map is `shadowMapGpu`. None
  * of them is a mesh or texture applied through applyResources (no `ResourceBytes` entry has their scope), and the
  * runtime's ledger reconciles against `meshGpu` and `textureGpu` only, so leaving them out cannot unbalance it.
  * Material and decode values are program uniforms set per draw, not buffers, so they hold no bytes of their own.
  *
  * Drawing. One program per variant (mesh layout, coverage, shading, pass: `programs.ts`): the four unlit, opaque ones
- * are linked at init, every other one, and each look's sky, the first time a frame draws with it, and all are counted
- * in `stats().pipelines`. A lit frame without a debug output draws its sky first, one triangle over the viewport with
+ * are linked at init, every other one, each look's sky and each shadow program (layout, coverage), the first time a
+ * frame draws with it, and all are counted in `stats().pipelines`. A lit frame without a debug output draws its sky first, one triangle over the viewport with
  * the depth test off, then the groups over it. `render` draws colour only
  * into the canvas's default framebuffer (the context has a depth buffer and no antialiasing), at `f.viewport` size:
  * the canvas backing store is resized first when it differs. `capture` draws into an offscreen framebuffer, created on
@@ -56,21 +57,23 @@
  * can create many executors in a row (a browser keeps only a few live WebGL contexts).
  */
 import type {
-  Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MeshCommand, MeshDecode, MeshLayout, RenderWorld,
-  ResourceBatch, ResourceResult, TextureCommand, TextureTarget,
+  Capture, DrawPlan, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MeshCommand, MeshDecode, MeshLayout, PassStats,
+  RenderWorld, ResourceBatch, ResourceResult, TextureCommand, TextureTarget,
 } from '@pof-std/engine-render3d';
 import { LOOKS } from '@pof-std/engine-materials';
 import { BUSY_DETAIL, PMS1_LAYOUT_OFFSETS, TEXTURE_ROLES, createResourceLedger, frameViolation, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
 import {
-  INSTANCE_BYTES, INSTANCE_OFFSETS, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, type PoofMaterial,
+  INSTANCE_BYTES, INSTANCE_OFFSETS, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, packShadowInstances, poofMaterial,
+  type PoofMaterial,
 } from '../drawGroups.ts';
 import { FRAME_BLOCK_BYTES, FRAME_BLOCK_FLOATS, packFrameBlock } from '../lit/frameBlock.ts';
 import { lookAnisotropy } from '../lit/lookConstants.ts';
-import { drawsSky, shadingOf, unsupported, type DrawPass } from '../lit/variants.ts';
+import { drawsSky, shadingOf, type DrawPass } from '../lit/variants.ts';
 import { GL_TEXTURE_FORMATS, glTextureTargets, levelSize } from '../textures.ts';
 import { FRAME_BLOCK_BINDING, LIT_LOC } from './litShaders.ts';
 import { createGlPrograms, type GlProgram, type GlPrograms } from './programs.ts';
 import { LOC } from './shaders.ts';
+import { SHADOW_TEXEL_BYTES, SHADOW_UNIT, createShadowMap, deleteShadowMap, type GlShadowMap } from './shadowPass.ts';
 
 const FEATURES = ['opaque-triangles', 'masked-coverage', 'unlit-textured', 'lit-looks', 'instanced', 'back-face-cull', 'no-transparency'];
 /** `EXT_texture_filter_anisotropic`: the sampler parameter and the device's limit. */
@@ -104,6 +107,8 @@ interface Target { fbo: WebGLFramebuffer; color: WebGLTexture; idDepth: WebGLTex
 interface Pass { drawCalls: number; triangles: number; instances: number; skipped: number; ignored: number }
 /** The repeat and the clamp sampler of one anisotropy. */
 interface SamplerPair { repeat: WebGLSampler; clamp: WebGLSampler }
+/** The shadow plan as this backend draws it. */
+type GlShadowPlan = NonNullable<DrawPlan<GlMesh, PoofMaterial>['shadow']>;
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -141,6 +146,10 @@ export function createGlExecutor(world: RenderWorld): Executor {
   const textures = new Map<number, GlTexture>();
   let ledger = createResourceLedger();
   let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
+  /** The shadow pass of the last frame, or undefined when that frame had no shadow block. */
+  let lastShadow: PassStats | undefined;
+  /** The shadow map, made by the first frame with a shadow block (`shadowPass.ts`). */
+  let shadowMap: GlShadowMap | undefined;
   /** false until the first frame of this life was drawn: `stats().passes` is empty until then. */
   let drew = false;
   /** What each texture unit has during one pass (reset when a pass starts: uploads and captures rebind in between). */
@@ -382,36 +391,124 @@ export function createGlExecutor(world: RenderWorld): Executor {
     g.enable(g.DEPTH_TEST);
   }
 
-  /** Draws the frame for `pass` into the bound framebuffer, which the caller has cleared and sized to `w` x `h`. */
-  function draw(g: WebGL2RenderingContext, f: FrameRequest, pass: DrawPass, w: number, h: number): void {
+  /** The shadow map of `size` texels a side: made by the first frame that needs it, and again only for another size. */
+  function shadowMapOf(g: WebGL2RenderingContext, size: number): GlShadowMap {
+    if (shadowMap && shadowMap.size === size) return shadowMap;
+    const made = createShadowMap(g, size);
+    if (shadowMap) deleteShadowMap(g, shadowMap);
+    shadowMap = made;
+    return made;
+  }
+
+  /**
+   * The shadow pass (`shadowPass.ts`): the map cleared to depth 1, then every caster group of the plan into it at its
+   * LOD and part, no face culled, a masked caster cut by its base colour's alpha. Its instances start at `base` in the
+   * shared instance buffer. Leaves `back`, the colour pass's framebuffer, bound. The frame block is written by the caller.
+   */
+  function drawShadow(g: WebGL2RenderingContext, f: FrameRequest, plan: GlShadowPlan, base: number, pair: SamplerPair, back: WebGLFramebuffer | null): void {
+    const map = shadowMapOf(g, f.shadow!.mapSize);
+    g.bindFramebuffer(g.FRAMEBUFFER, map.fbo);
+    g.viewport(0, 0, map.size, map.size);
+    g.clearBufferfv(g.DEPTH, 0, [1]);
+    g.disable(g.CULL_FACE);
+    const srgbOf = (id: number): boolean | undefined => textures.get(id)?.srgb;
+    const buffer = instanceBuffer!;
+    let current: GlProgram | undefined;
+    let boundVao: WebGLVertexArrayObject | undefined;
+    let triangles = 0;
+    for (const c of plan.groups) {
+      const m = c.mesh;
+      const p = programs!.shadow(m.layout, c.masked);
+      if (p !== current) {
+        g.useProgram(p.program);
+        current = p;
+      }
+      if (m.layout === 'pms1') {
+        const d = m.decode;
+        g.uniform3f(p.positionOffset, d.positionOffset[0], d.positionOffset[1], d.positionOffset[2]);
+        g.uniform3f(p.positionScale, d.positionScale[0], d.positionScale[1], d.positionScale[2]);
+        g.uniform4f(p.uvDecode, d.uvOffset[0], d.uvOffset[1], d.uvScale[0], d.uvScale[1]);
+      }
+      const mat = c.material;
+      if (c.masked && mat) {
+        // The cut reads the base colour as the colour pass does: the material's uv transform, wrap and texture.
+        g.uniform4f(p.uvTransform, mat.uv[0], mat.uv[1], mat.uv[2], mat.uv[3]);
+        g.uniform1ui(p.flags, materialFlags(mat, srgbOf));
+        g.uniform1f(p.alphaCutoff, mat.alphaCutoff);
+        const t = textures.get(mat.textures[0])?.texture ?? blank!;
+        const s = mat.wrap === 'repeat' ? pair.repeat : pair.clamp;
+        if (unitTexture[0] !== t) {
+          g.activeTexture(g.TEXTURE0);
+          g.bindTexture(g.TEXTURE_2D, t);
+          unitTexture[0] = t;
+        }
+        if (unitSampler[0] !== s) {
+          g.bindSampler(0, s);
+          unitSampler[0] = s;
+        }
+      }
+      const lod = m.lods[c.lod];
+      const { from, count } = drawRange(m, c.lod, c.part);
+      if (boundVao !== lod.vao) {
+        g.bindVertexArray(lod.vao);
+        boundVao = lod.vao;
+      }
+      const first = base + c.first;
+      if (lod.pointed?.buffer !== buffer || lod.pointed.first !== first) {
+        bindInstances(g, first);
+        lod.pointed = { buffer, first };
+      }
+      if (count > 0) g.drawElementsInstanced(g.TRIANGLES, count, lod.type, from * lod.indexBytes, c.rows.length);
+      triangles += (count / 3) * c.rows.length;
+    }
+    g.bindVertexArray(null);
+    g.enable(g.CULL_FACE);
+    g.bindFramebuffer(g.FRAMEBUFFER, back);
+    lastShadow = { drawCalls: plan.groups.length, triangles, instances: plan.instances };
+  }
+
+  /**
+   * Draws the frame for `pass` into `back`, which the caller has bound, cleared and sized to `w` x `h`. A frame with a
+   * shadow block draws the shadow map first.
+   */
+  function draw(g: WebGL2RenderingContext, f: FrameRequest, pass: DrawPass, w: number, h: number, back: WebGLFramebuffer | null): void {
     const v = world.view();
     const shading = shadingOf(f);
     const lit = f.lighting !== undefined;
     const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures, lit));
-    ensureInstances(g, plan.instances);
-    const bytes = packInstances(v, plan, staging);
+    const casters = plan.shadow?.instances ?? 0;
+    ensureInstances(g, plan.instances + casters);
+    let bytes = packInstances(v, plan, staging);
+    if (plan.shadow) bytes += packShadowInstances(v, plan.shadow, staging, plan.instances);
     if (bytes > 0) {
       g.bindBuffer(g.ARRAY_BUFFER, instanceBuffer!);
       g.bufferSubData(g.ARRAY_BUFFER, 0, new Uint8Array(staging), 0, bytes);
     }
-    g.viewport(0, 0, w, h);
-    const drawing = ++draws;
-    if (shading !== 'unlit') {
-      // The frame block of a lit frame: the matrices, the camera and the lighting block as the frame gives them.
+    // An unlit frame samples as version 2 did; a lit one with the look's anisotropy, as far as the device applies it.
+    const pair = samplersOf(g, lit ? lookAnisotropy(LOOKS[f.lighting!.look], maxAnisotropy) : 1);
+    unitTexture.fill(undefined);
+    unitSampler.fill(undefined);
+    if (lit) {
+      // The frame block: the matrices, the camera, the lighting block and the shadow block as the frame gives them.
       packFrameBlock(f, frameBlock);
       g.bindBufferBase(g.UNIFORM_BUFFER, FRAME_BLOCK_BINDING, frameBuffer!);
       g.bufferSubData(g.UNIFORM_BUFFER, 0, frameBlock);
+    }
+    lastShadow = undefined;
+    if (plan.shadow) drawShadow(g, f, plan.shadow, plan.instances, pair, back);
+    g.viewport(0, 0, w, h);
+    const drawing = ++draws;
+    if (shading !== 'unlit') {
+      // The map the lit programs read (a blank texture they do not read when the frame has no shadow block).
+      g.activeTexture(g.TEXTURE0 + SHADOW_UNIT);
+      g.bindTexture(g.TEXTURE_2D, f.shadow ? shadowMap!.texture : blank!);
       if (drawsSky(f)) drawSky(g, f, pass);
     }
     // A stored texture role is the one debug output the unlit programs hold; a lit program reads its output's code from the frame block.
     const role = f.debugOutput?.kind === 'role' ? TEXTURE_ROLES.indexOf(f.debugOutput.role) : -1;
-    // An unlit frame samples as version 2 did; a lit one with the look's anisotropy, as far as the device applies it.
-    const pair = samplersOf(g, lit ? lookAnisotropy(LOOKS[f.lighting!.look], maxAnisotropy) : 1);
     const srgbOf = (id: number): boolean | undefined => textures.get(id)?.srgb;
     let current: GlProgram | undefined;
     let boundVao: WebGLVertexArrayObject | undefined;
-    unitTexture.fill(undefined);
-    unitSampler.fill(undefined);
     const buffer = instanceBuffer!;
     let triangles = 0;
     for (const c of plan.groups) {
@@ -517,6 +614,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       for (const m of meshes.values()) deleteMesh(g, m);
       for (const t of textures.values()) g.deleteTexture(t.texture);
       if (target) deleteTarget(g, target);
+      if (shadowMap) deleteShadowMap(g, shadowMap);
       if (instanceBuffer) g.deleteBuffer(instanceBuffer);
       if (frameBuffer) g.deleteBuffer(frameBuffer);
       if (skyArray) g.deleteVertexArray(skyArray);
@@ -528,6 +626,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
     materials.clear();
     textures.clear();
     target = undefined;
+    shadowMap = undefined;
     instanceBuffer = undefined;
     instanceCapacity = 0;
     staging = new ArrayBuffer(0);
@@ -671,7 +770,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       const g = live();
       const l = lostNow(g);
       if (l) return notDrawn(f.frame, l);
-      const bad = frameViolation(f, { maxTextureSize }) ?? unsupported(f);
+      const bad = frameViolation(f, { maxTextureSize });
       if (bad !== undefined) return notDrawn(f.frame, bad);
       const { width: w, height: h } = f.viewport;
       const c = canvas!;
@@ -684,7 +783,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
       let threw: string | undefined;
       try {
-        draw(g, f, 'present', w, h);
+        draw(g, f, 'present', w, h, null);
       } catch (e) {
         threw = `render threw: ${message(e)}`;
       }
@@ -703,7 +802,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       // On a lost context readPixels writes nothing: never return those zeros as a measurement.
       const l = lostNow(g);
       if (l) throw new Error(`capture failed: ${l}`);
-      const bad = frameViolation(f, { maxTextureSize }) ?? unsupported(f);
+      const bad = frameViolation(f, { maxTextureSize });
       if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       const { width: w, height: h } = f.viewport;
       const t = captureTarget(g, w, h);
@@ -714,7 +813,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       g.clearBufferfv(g.DEPTH, 0, [1]);
       let c: Capture;
       try {
-        draw(g, f, 'capture', w, h);
+        draw(g, f, 'capture', w, h, t.fbo);
         g.bindFramebuffer(g.FRAMEBUFFER, null);
         c = readBack(g, t);
       } catch (e) {
@@ -740,9 +839,10 @@ export function createGlExecutor(world: RenderWorld): Executor {
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
         ignoredHandles: last.ignored,
-        // One pass: a capture writes colour and entity ids together, and there is no shadow pass yet (part 10b). The sky's
-        // triangle is part of the colour pass and is not one of the plan's draw groups, so it is not counted.
-        passes: drew ? { colour: { drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances } } : {},
+        // A capture writes colour and entity ids in one pass, so there is no id pass to report; the shadow pass only for a
+        // frame with a shadow block. The sky's triangle is part of the colour pass and is not one of the plan's draw
+        // groups, so it is not counted.
+        passes: drew ? { colour: { drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances }, ...(lastShadow ? { shadow: { ...lastShadow } } : {}) } : {},
         pipelines: programs!.linked(),
         resourceBytes: {
           meshGpu,
@@ -754,6 +854,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
           worldCpu: world.byteLength(),
           presentTargetsGpu: c.width * c.height * PRESENT_DEPTH_BYTES_PER_PIXEL, // an estimate: see PRESENT_DEPTH_BYTES_PER_PIXEL
           captureTargetsGpu: target ? target.width * target.height * CAPTURE_BYTES_PER_PIXEL : 0,
+          shadowMapGpu: shadowMap ? shadowMap.size * shadowMap.size * SHADOW_TEXEL_BYTES : 0,
         },
         appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(),
         ...(lastRenderError === undefined ? {} : { lastRenderError: { ...lastRenderError } }),
@@ -777,6 +878,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       gl = undefined;
       canvas = undefined;
       last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
+      lastShadow = undefined;
       drew = false;
     },
   };

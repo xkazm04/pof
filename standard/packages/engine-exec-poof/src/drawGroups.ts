@@ -10,7 +10,7 @@
  */
 import { familyIndex } from '@pof-std/engine-materials';
 import { layoutHasTangents, materialReady, needsTangent, srgbToLinear } from '@pof-std/engine-render3d';
-import type { DrawPlan, MaterialCommand, MaterialPresence, MeshLayout, MeshPresence, RenderWorldView, Rgba } from '@pof-std/engine-render3d';
+import type { DrawPlan, MaterialCommand, MaterialPresence, MeshLayout, MeshPresence, RenderWorldView, Rgba, ShadowPlan } from '@pof-std/engine-render3d';
 
 export const INSTANCE_BYTES = 88;
 /** Byte offsets in an instance. */
@@ -40,7 +40,7 @@ export interface PoofMaterial {
   normalSpace: number;
   /** The slot of the material's family in a look's per-family tables (`familyIndex`): 0 without a family. */
   family: number;
-  /** Kind `water`: it takes the water path in a lit frame, which this executor does not draw yet (part 10b). */
+  /** Kind `water`: it takes the water path in a lit frame. */
   water: boolean;
 }
 
@@ -61,13 +61,17 @@ export function poofMaterial(c: MaterialCommand): PoofMaterial {
 }
 
 /**
- * The planDraw view of a held material: itself, ready only when every texture it names is held, and whether it reads a
- * vertex tangent. In a lit frame (`lit`) a `water` material is not ready: its path is not drawn yet, so its rows are
- * skipped and counted like any row whose material cannot be drawn, never shaded as something else. An unlit frame draws
- * every kind alike, the base colour alone.
+ * The planDraw view of a held material: itself, ready only when every texture it names is held, whether it reads a
+ * vertex tangent, and for the shadow plan whether it is masked and its base-colour texture held (a masked caster cuts by
+ * that texture's alpha; an opaque caster needs no texture). In a lit frame (`lit`) a `water` material is not ready: its
+ * path is not drawn yet, so its rows are skipped and counted like any row whose material cannot be drawn, never shaded
+ * as something else. An unlit frame draws every kind alike, the base colour alone.
  */
 export const materialEntry = <M extends PoofMaterial>(m: M | undefined, textures: { has(id: number): boolean }, lit = false): MaterialPresence<M> | undefined =>
-  m && { material: m, ready: materialReady(m.textures, textures) && !(lit && m.water), needsTangent: m.needsTangent };
+  m && {
+    material: m, ready: materialReady(m.textures, textures) && !(lit && m.water), needsTangent: m.needsTangent,
+    masked: m.masked, baseColorReady: m.textures[0] !== 0 && textures.has(m.textures[0]),
+  };
 
 /** A mesh with one parts table per LOD (first, count pairs), as both backends keep it on the CPU. */
 export interface LodParts { layout: MeshLayout; lods: readonly { parts: Uint32Array }[] }
@@ -102,6 +106,15 @@ const TINT_BITS = /* @__PURE__ */ (() => {
  * tint's three channels are looked up as the bits of their decoded floats.
  */
 export function packInstances<M, T extends { color: Rgba }>(view: RenderWorldView, plan: DrawPlan<M, T>, staging: ArrayBuffer): number {
+  packGroups(view, plan.groups.map((g) => ({ rows: g.rows, first: g.first, factor: g.material.color })), staging);
+  return plan.instances * INSTANCE_BYTES;
+}
+
+/** A group as the packer reads it: its rows, its first instance and the factor its instances carry. */
+interface PackedGroup { rows: readonly number[]; first: number; factor: Rgba }
+
+/** Writes every group's rows from its first instance on (one object per group, none per row); see `packInstances`. */
+function packGroups(view: RenderWorldView, groups: readonly PackedGroup[], staging: ArrayBuffer): void {
   const u32 = new Uint32Array(staging);
   const u8 = new Uint8Array(staging);
   const transforms = view.transforms;
@@ -109,9 +122,9 @@ export function packInstances<M, T extends { color: Rgba }>(view: RenderWorldVie
   const ids = view.entityIds;
   const tints = view.tints;
   const lights = view.lights;
-  for (const g of plan.groups) {
+  for (const g of groups) {
     const rows = g.rows;
-    const color = g.material.color;
+    const color = g.factor;
     let o = g.first * INSTANCE_WORDS;
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
@@ -135,6 +148,19 @@ export function packInstances<M, T extends { color: Rgba }>(view: RenderWorldVie
       o += INSTANCE_WORDS;
     }
   }
+}
+
+/** The factor a shadow instance carries where its group has no material (an opaque caster cuts nothing). */
+const OPAQUE_CASTER: Rgba = [255, 255, 255, 255];
+
+/**
+ * Writes the shadow plan's casters into `staging` in the instance layout, from instance `base` on (after the colour
+ * plan's instances, so both passes share one buffer); returns the bytes written from `base` on. An opaque group has no
+ * material: its factor is white and opaque, which nothing reads. A masked group's factor is its material's, whose alpha
+ * enters the cut.
+ */
+export function packShadowInstances<M, T extends { color: Rgba }>(view: RenderWorldView, plan: ShadowPlan<M, T>, staging: ArrayBuffer, base: number): number {
+  packGroups(view, plan.groups.map((g) => ({ rows: g.rows, first: base + g.first, factor: g.material?.color ?? OPAQUE_CASTER })), staging);
   return plan.instances * INSTANCE_BYTES;
 }
 

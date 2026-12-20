@@ -2,8 +2,8 @@
  * The variants a backend compiles: one program (WebGL2) or pipeline (WebGPU) per mesh layout, coverage, shading and
  * pass that a frame actually uses. A look is a variant, never a branch per pixel. The four unlit, opaque variants are
  * compiled at init, as they were before the executor drew lit, so an unlit frame of opaque materials compiles nothing;
- * every other variant, and each look's sky, is compiled the first time a frame needs it and counted in
- * `stats().pipelines`. No WebGL or WebGPU type here.
+ * every other variant, each look's sky and each shadow variant (`shadowKey`) is compiled the first time a frame needs
+ * it and counted in `stats().pipelines`. No WebGL or WebGPU type here.
  */
 import type { LookId } from '@pof-std/engine-materials';
 import type { Coverage, FrameRequest, MeshLayout } from '@pof-std/engine-render3d';
@@ -22,6 +22,11 @@ export interface Variant {
 
 export const variantKey = (v: Variant): string => `${v.shading}/${v.layout}/${v.coverage}/${v.pass}`;
 export const skyKey = (look: LookId, pass: DrawPass): string => `${look}/sky/${pass}`;
+/**
+ * The shadow pass draws depth only, the same for every look: one variant per mesh layout and coverage (a masked caster
+ * samples its base colour's alpha, an opaque one draws no fragment work at all).
+ */
+export const shadowKey = (layout: MeshLayout, coverage: Coverage): string => `shadow/${layout}/${coverage}`;
 
 /** The variants compiled at init, in the order both backends have always built them: capture then present, pms1 then terrain. */
 export const INIT_VARIANTS: readonly Variant[] = (['capture', 'present'] as const).flatMap((pass) =>
@@ -38,14 +43,3 @@ export function shadingOf(f: FrameRequest): Shading {
 
 /** Whether the frame shows the sky where nothing is drawn: a lit frame without a debug output. Otherwise the background is black. */
 export const drawsSky = (f: FrameRequest): boolean => f.lighting !== undefined && f.debugOutput === undefined;
-
-/**
- * Why this executor does not draw a frame that passed the frame rules, or undefined. Part 10a draws no shadow map: a
- * frame with a shadow block is refused whole, by name, instead of being drawn with the baked visibility in its place.
- */
-export function unsupported(f: FrameRequest): string | undefined {
-  if (f.shadow !== undefined) {
-    return 'this executor draws no shadow map yet: a frame with a shadow block is refused until part 10b of its lit drawing lands (a frame without one is lit by the baked visibility)';
-  }
-  return undefined;
-}

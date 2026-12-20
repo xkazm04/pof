@@ -1,11 +1,12 @@
 /** Poof's per-instance packing of a draw plan, its draw ranges by LOD and part, and its material flags. */
 import { describe, expect, it, vi } from 'vitest';
 import {
-  defaultLights, defaultTints, buildProbeScene, createRenderWorld, emptyBatch, flatMaterial, identity, ortho, planDraw, srgbToLinear, translateScale,
+  defaultLights, defaultTints, buildProbeScene, createRenderWorld, emptyBatch, flatMaterial, identity, maskedMaterial, ortho, planDraw, srgbToLinear, translateScale,
 } from '@pof-std/engine-render3d';
 import type { FrameRequest, MaterialCommand } from '@pof-std/engine-render3d';
 import {
-  FLAG, INSTANCE_BYTES, INSTANCE_OFFSETS, NORMAL_SPACE_CODE, drawRange, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, type PoofMaterial,
+  FLAG, INSTANCE_BYTES, INSTANCE_OFFSETS, NORMAL_SPACE_CODE, drawRange, materialEntry, materialFlags, meshEntry, packInstances, packShadowInstances, poofMaterial,
+  type PoofMaterial,
 } from '../src/drawGroups.ts';
 
 const COLORS = new Map<number, PoofMaterial>([1, 2, 3, 4].map((id) => {
@@ -99,10 +100,14 @@ describe('drawGroups', () => {
     expect(meshEntry(undefined)).toBeUndefined();
   });
 
-  it('a material naming a texture is ready only when the texture is held', () => {
+  it('a material naming a texture is ready only when the texture is held; the shadow plan reads its coverage and whether its base colour is held', () => {
     const named = poofMaterial({ ...flatMaterial(5, [1, 2, 3, 255]), textures: [9, 0, 0, 0, 0] });
-    expect(materialEntry(named, new Map())).toEqual({ material: named, ready: false, needsTangent: false });
-    expect(materialEntry(named, new Map([[9, {}]]))).toEqual({ material: named, ready: true, needsTangent: false });
+    expect(materialEntry(named, new Map())).toEqual({ material: named, ready: false, needsTangent: false, masked: false, baseColorReady: false });
+    expect(materialEntry(named, new Map([[9, {}]]))).toEqual({ material: named, ready: true, needsTangent: false, masked: false, baseColorReady: true });
+    const cut = poofMaterial({ ...maskedMaterial(6, [255, 255, 255, 255], 9, 0.5), textures: [9, 4, 0, 0, 0] });
+    // A masked caster needs its base colour only: the shadow pass reads no other texture.
+    expect(materialEntry(cut, new Map([[9, {}]]))).toMatchObject({ ready: false, masked: true, baseColorReady: true });
+    expect(materialEntry(poofMaterial(flatMaterial(7, [1, 2, 3, 255])), new Map())).toMatchObject({ masked: false, baseColorReady: false });
     expect(materialEntry(undefined, new Map())).toBeUndefined();
   });
 
@@ -164,4 +169,29 @@ describe('drawGroups', () => {
     expect(materialEntry(poofMaterial(flatMaterial(7, [1, 2, 3, 255])), new Map(), true)?.ready).toBe(true);
   });
 
+
+  it('packs the shadow plan\'s casters after the colour instances: white for an opaque group, the material\'s factor for a masked one', () => {
+    const { s, world } = probeWorld();
+    const v = world.view();
+    const handles = s.world.create!.handles;
+    const masked = new Map(COLORS);
+    masked.set(2, { ...COLORS.get(2)!, masked: true, alphaCutoff: 0.5, color: [10, 20, 30, 128] });
+    const frame: FrameRequest = { ...s.frame, shadow: {
+      viewProjection: ortho(-2, 2, -2, 2, 1, 11), mapSize: 64, texelWorld: 4 / 64, depthBias: 0, normalBias: 0, fadeStart: 0.5,
+      draw: { handles: handles.slice(0, 4), lods: new Uint8Array(4), parts: new Uint16Array(4).fill(0xffff) },
+    } };
+    const p = planDraw(v, frame, meshOf, (id) => ({ ...materialEntry(masked.get(id), new Map())!, baseColorReady: true }));
+    const shadow = p.shadow!;
+    const staging = new ArrayBuffer((p.instances + shadow.instances) * INSTANCE_BYTES);
+    expect(packShadowInstances(v, shadow, staging, p.instances)).toBe(shadow.instances * INSTANCE_BYTES);
+    const dv = new DataView(staging);
+    for (const g of shadow.groups) {
+      for (const [k, r] of g.rows.entries()) {
+        const at = (p.instances + g.first + k) * INSTANCE_BYTES;
+        expect(dv.getUint32(at + INSTANCE_OFFSETS.entity, true)).toBe(v.entityIds[r]);
+        expect(Array.from(new Uint8Array(staging, at + INSTANCE_OFFSETS.factor, 4))).toEqual(g.masked ? [10, 20, 30, 128] : [255, 255, 255, 255]);
+      }
+    }
+    expect(shadow.groups.some((g) => g.masked) && shadow.groups.some((g) => !g.masked)).toBe(true);
+  });
 });

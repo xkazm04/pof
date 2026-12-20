@@ -13,11 +13,13 @@ import type { FrameLighting, FrameRequest } from '@pof-std/engine-render3d';
 /**
  * The members in order. `skyInverse` is the inverse of projection x view, which the sky's view ray is unprojected
  * through; `eye` the camera's world position (w unused); `viewport` width and height in pixels; `fog` the density, the
- * height falloff and the exposure; `debug` the output's code (`debugCode`) and the range of a `radiance` output.
+ * height falloff and the exposure; `debug` the output's code (`debugCode`) and the range of a `radiance` output;
+ * `shadowMatrix` the shadow block's `viewProjection` as it is (identity without a block) and `shadow` its `mapSize`,
+ * `depthBias`, `normalBias` and `fadeStart` as they are, `mapSize` 0 when the frame has no shadow block.
  */
 export const FRAME_BLOCK = [
   ['projection', 'mat4'], ['view', 'mat4'], ['skyInverse', 'mat4'], ['eye', 'vec4'], ['viewport', 'vec4'], ['sunDirection', 'vec4'], ['sunRadiance', 'vec4'],
-  ['skyZenith', 'vec4'], ['skyHorizon', 'vec4'], ['ground', 'vec4'], ['fog', 'vec4'], ['debug', 'vec4'],
+  ['skyZenith', 'vec4'], ['skyHorizon', 'vec4'], ['ground', 'vec4'], ['fog', 'vec4'], ['debug', 'vec4'], ['shadowMatrix', 'mat4'], ['shadow', 'vec4'],
 ] as const;
 
 export type FrameBlockMember = (typeof FRAME_BLOCK)[number][0];
@@ -33,8 +35,8 @@ export const FRAME_BLOCK_OFFSETS: Readonly<Record<FrameBlockMember, number>> = /
   return out;
 })();
 
-/** Floats in the block: three matrices and nine vectors. */
-export const FRAME_BLOCK_FLOATS = 3 * 16 + 9 * 4;
+/** Floats in the block: four matrices and ten vectors. */
+export const FRAME_BLOCK_FLOATS = 4 * 16 + 10 * 4;
 export const FRAME_BLOCK_BYTES = FRAME_BLOCK_FLOATS * 4;
 
 /** The code of a lit frame's output in `debug.x`: 0 the look's colour, else the position of the debug kind in `DEBUG_KINDS`. A stored role never reaches a lit shader. */
@@ -47,6 +49,8 @@ export function debugCode(f: FrameRequest): number {
  * has no inverse (`viewRay` answers world up for it). Depth 0 maps to the origin and depth 1 to (0, 1, 0).
  */
 const UP_RAY = /* @__PURE__ */ Float64Array.of(0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1);
+
+const IDENTITY = /* @__PURE__ */ Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
 
 /** Writes the block of a lit frame (`f.lighting` present) into `out`, `FRAME_BLOCK_FLOATS` long. */
 export function packFrameBlock(f: FrameRequest, out: Float32Array): void {
@@ -65,4 +69,7 @@ export function packFrameBlock(f: FrameRequest, out: Float32Array): void {
   out.set([l.ground[0], l.ground[1], l.ground[2], 0], o.ground);
   out.set([l.fogDensity, l.fogHeightFalloff, l.exposure, 0], o.fog);
   out.set([debugCode(f), f.debugOutput?.kind === 'radiance' ? f.debugOutput.max : 1, 0, 0], o.debug);
+  const s = f.shadow;
+  out.set(s ? s.viewProjection : IDENTITY, o.shadowMatrix);
+  out.set(s ? [s.mapSize, s.depthBias, s.normalBias, s.fadeStart] : [0, 0, 0, 0], o.shadow);
 }

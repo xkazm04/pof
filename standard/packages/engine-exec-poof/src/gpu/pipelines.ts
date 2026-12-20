@@ -5,24 +5,36 @@
  * `render` is synchronous and must draw that frame. Each pipeline is counted once when it is created (`built`, the
  * `pipelines` of `stats()`) and kept for the executor's life; the device's destruction releases them.
  *
- * Bind groups, shared by every surface pipeline: group 0 the frame (the unlit frame uniform or the lit frame block,
- * one layout for both), group 1 the material, group 2 a pms1 mesh's decode. The sky's pipeline has group 0 only.
+ * Bind groups: group 0 the frame (the unlit frame uniform; for a lit surface and the sky the lit frame block with the
+ * shadow map beside it; for the shadow pass the lit frame block alone), group 1 the material (an empty group for an
+ * opaque caster), group 2 a pms1 mesh's decode. The sky's pipeline has group 0 only.
  */
 import type { LookId } from '@pof-std/engine-materials';
 import type { MeshLayout } from '@pof-std/engine-render3d';
 import { PMS1_LAYOUT_OFFSETS } from '@pof-std/engine-render3d';
 import { INSTANCE_BYTES, INSTANCE_OFFSETS } from '../drawGroups.ts';
-import { INIT_VARIANTS, skyKey, variantKey, type DrawPass, type Variant } from '../lit/variants.ts';
+import { INIT_VARIANTS, shadowKey, skyKey, variantKey, type DrawPass, type Variant } from '../lit/variants.ts';
 import { LIT_LOC, litModuleWgsl, skyModuleWgsl } from './litShaders.ts';
 import { LOC, WGSL } from './shaders.ts';
+import { SHADOW_FORMAT, shadowModuleWgsl } from './shadowPass.ts';
 import { COLOR_FORMAT, DEPTH_FORMAT, ID_FORMAT } from './targets.ts';
 
 /** The bind group layouts and the pipeline layouts every pipeline is built against. */
 export interface GpuLayouts {
+  /** A frame uniform alone: the unlit frame, and the lit frame block as the shadow pass reads it. */
   frame: GPUBindGroupLayout;
+  /** The lit frame block and the shadow map the lit modules read. */
+  litFrame: GPUBindGroupLayout;
   material: GPUBindGroupLayout;
   mesh: GPUBindGroupLayout;
+  /** No binding: group 1 of an opaque caster's pipeline, which reads no material. */
+  empty: GPUBindGroupLayout;
+  /** Unlit surfaces, and masked casters: [frame, material, (mesh)]. */
   pipelines: Record<MeshLayout, GPUPipelineLayout>;
+  /** Lit surfaces: [litFrame, material, (mesh)]. */
+  lit: Record<MeshLayout, GPUPipelineLayout>;
+  /** Opaque casters: [frame, empty, mesh] on pms1, [frame] on terrain. */
+  shadowOpaque: Record<MeshLayout, GPUPipelineLayout>;
   sky: GPUPipelineLayout;
 }
 
@@ -33,6 +45,8 @@ export interface GpuPipelines {
   get(v: Variant): GPURenderPipeline;
   /** The sky of a look for a pass, built now when no frame has used it yet. */
   sky(look: LookId, pass: DrawPass): GPURenderPipeline;
+  /** The shadow pass's pipeline of a layout and coverage, built now when no frame has used it yet. */
+  shadow(layout: MeshLayout, masked: boolean): GPURenderPipeline;
   /** Pipelines built so far. */
   built(): number;
 }
@@ -98,13 +112,29 @@ export function createLayouts(dev: GPUDevice, stages: { vertex: number; fragment
     ],
   });
   const mesh = dev.createBindGroupLayout({ label: 'poof decode', entries: [{ binding: 0, visibility: stages.vertex, buffer: { type: 'uniform' } }] });
+  const litFrame = dev.createBindGroupLayout({
+    label: 'poof lit frame',
+    entries: [
+      { binding: 0, visibility: both, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: stages.fragment, texture: { sampleType: 'depth', viewDimension: '2d' } },
+    ],
+  });
+  const empty = dev.createBindGroupLayout({ label: 'poof empty', entries: [] });
   return {
-    frame, material, mesh,
+    frame, litFrame, material, mesh, empty,
     pipelines: {
       pms1: dev.createPipelineLayout({ label: 'poof pms1', bindGroupLayouts: [frame, material, mesh] }),
       terrain: dev.createPipelineLayout({ label: 'poof terrain', bindGroupLayouts: [frame, material] }),
     },
-    sky: dev.createPipelineLayout({ label: 'poof sky', bindGroupLayouts: [frame] }),
+    lit: {
+      pms1: dev.createPipelineLayout({ label: 'poof lit pms1', bindGroupLayouts: [litFrame, material, mesh] }),
+      terrain: dev.createPipelineLayout({ label: 'poof lit terrain', bindGroupLayouts: [litFrame, material] }),
+    },
+    shadowOpaque: {
+      pms1: dev.createPipelineLayout({ label: 'poof shadow pms1', bindGroupLayouts: [frame, empty, mesh] }),
+      terrain: dev.createPipelineLayout({ label: 'poof shadow terrain', bindGroupLayouts: [frame] }),
+    },
+    sky: dev.createPipelineLayout({ label: 'poof sky', bindGroupLayouts: [litFrame] }),
   };
 }
 
@@ -122,7 +152,7 @@ export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present:
       : unlitModule();
     return {
       label: `poof ${variantKey(v)}`,
-      layout: layouts.pipelines[v.layout],
+      layout: lit ? layouts.lit[v.layout] : layouts.pipelines[v.layout],
       vertex: { module, entryPoint: lit ? 'vs' : v.layout === 'pms1' ? 'vs_pms1' : 'vs_terrain', buffers: vertexBuffers(v.layout, lit) },
       fragment: { module, entryPoint: lit ? 'fs' : UNLIT_ENTRY[v.pass][v.coverage], targets: targetsOf(v.pass, present) },
       primitive: { topology: 'triangle-list', cullMode: 'back', frontFace: 'ccw' },
@@ -161,6 +191,25 @@ export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present:
           fragment: { module, entryPoint: 'fs', targets: targetsOf(pass, present) },
           primitive: { topology: 'triangle-list', cullMode: 'none' },
           depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'always' },
+          multisample: { count: 1 },
+        });
+        pipelines.set(key, p);
+        count++;
+      }
+      return p;
+    },
+    shadow(layout, masked) {
+      const key = shadowKey(layout, masked ? 'masked' : 'opaque');
+      let p = pipelines.get(key);
+      if (!p) {
+        const module = dev.createShaderModule({ label: `poof ${key}`, code: shadowModuleWgsl(layout, masked) });
+        // Depth only: no colour target, no face culled, nearer wins; an opaque caster has no fragment stage at all.
+        p = dev.createRenderPipeline({
+          label: `poof ${key}`, layout: masked ? layouts.pipelines[layout] : layouts.shadowOpaque[layout],
+          vertex: { module, entryPoint: 'vs', buffers: vertexBuffers(layout, false) },
+          ...(masked ? { fragment: { module, entryPoint: 'fs', targets: [] } } : {}),
+          primitive: { topology: 'triangle-list', cullMode: 'none' },
+          depthStencil: { format: SHADOW_FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
           multisample: { count: 1 },
         });
         pipelines.set(key, p);
