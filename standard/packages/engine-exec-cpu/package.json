@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The neutral reference executor: draws the render boundary's opaque triangles on the CPU, with no canvas and no GPU. The GPU executors are compared against it.",
+  "description": "The neutral reference executor: draws the render boundary's opaque and masked triangles on the CPU, with no canvas and no GPU, and the conformance fixtures' lit colour by calling the shared arithmetic. The GPU executors are compared against it on entity ids and depth.",
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts"

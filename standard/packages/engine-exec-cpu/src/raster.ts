@@ -11,6 +11,16 @@ export interface Target {
   depth: Float32Array;
 }
 
+/**
+ * A per-pixel rule of a row that needs one. `covered` answers false to cut the pixel (masked coverage): then nothing is
+ * written, not colour, not id, not depth. `shade` writes the pixel's three colour bytes at `at` (the fixtures' lit
+ * colour); without it the triangle's constant colour is written. Both are given the pixel's centre.
+ */
+export interface PixelRule {
+  covered?(px: number, py: number): boolean;
+  shade?(px: number, py: number, color: Uint8Array, at: number): void;
+}
+
 export function createTarget(width: number, height: number, withIds: boolean): Target {
   const t: Target = {
     width, height,
@@ -43,7 +53,9 @@ const topLeft = (ax: number, ay: number, bx: number, by: number): boolean => (by
  * and stored as float32, and a pixel is written only where the triangle is strictly nearer than what is there, so
  * at equal depth the first drawn wins. No clipping beyond the viewport; a pixel whose depth is not below the cleared 1
  * (the far plane) is never written. With `cullBack`, a triangle that is clockwise on screen as seen (area > 0 in
- * these y-down coordinates, counter-clockwise with y up) is not drawn: the contract's Facing rule. Allocation-free.
+ * these y-down coordinates, counter-clockwise with y up) is not drawn: the contract's Facing rule. With `rule`, a pixel
+ * that passed the depth test is first asked for its coverage, and its colour comes from the rule when it shades.
+ * Allocation-free without a rule.
  */
 export function drawTriangle(
   t: Target,
@@ -53,6 +65,7 @@ export function drawTriangle(
   rgba: readonly [number, number, number, number],
   entityId: number,
   cullBack = false,
+  rule?: PixelRule,
 ): void {
   let area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
   if (!(Math.abs(area) > 1e-12)) return;
@@ -83,12 +96,14 @@ export function drawTriangle(
       const z = Math.fround((e0 * z0 + e1 * z1 + e2 * z2) / area);
       const p = y * t.width + x;
       if (!(z < t.depth[p])) continue;
+      if (rule?.covered && !rule.covered(px, py)) continue;
       t.depth[p] = z;
       if (t.entityIds) t.entityIds[p] = entityId;
       t.color[p * 4] = rgba[0];
       t.color[p * 4 + 1] = rgba[1];
       t.color[p * 4 + 2] = rgba[2];
       t.color[p * 4 + 3] = rgba[3];
+      if (rule?.shade) rule.shade(px, py, t.color, p * 4);
     }
   }
 }

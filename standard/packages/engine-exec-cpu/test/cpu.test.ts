@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildProbeScene, checkCapture, emptyBatch, flatMaterial, identity, levelBytes, lookTo, ortho, perspective, pms1Mesh, probeDestroyStep, translateScale,
+  defaultLights, defaultTints, buildProbeScene, checkCapture, emptyBatch, flatMaterial, identity, levelBytes, lookTo, ortho, perspective, pms1Mesh, probeDestroyStep, translateScale,
 } from '@pof-std/engine-render3d';
 import type { FrameRequest, WorldChangeBatch } from '@pof-std/engine-render3d';
 import { createCpuExecutor } from '../src/index.ts';
@@ -16,7 +16,7 @@ function rows(list: [number, number, number, number, number, number][]): WorldCh
   const w = emptyBatch(1);
   w.create = {
     handles: Uint32Array.from(list, (_, i) => i + 1), entityIds: Uint32Array.from(list, (r) => r[0]), meshes: Uint32Array.from(list, (r) => r[1]),
-    materials: Uint32Array.from(list, (r) => r[2]), parts: Uint32Array.from(list, (r) => r[3]), boundsRadii: new Float32Array(list.length),
+    materials: Uint32Array.from(list, (r) => r[2]), parts: Uint32Array.from(list, (r) => r[3]), boundsRadii: new Float32Array(list.length), tints: defaultTints(list.length), lights: defaultLights(list.length),
     transforms: Float32Array.from(list.flatMap((r) => [...translateScale(r[4], r[5], -5, 4)])),
   };
   return w;
@@ -48,7 +48,7 @@ describe('cpu reference executor', () => {
       ok: true,
       info: {
         executor: 'cpu', api: 'cpu', adapter: 'cpu-reference',
-        features: ['opaque-triangles', 'flat-color', 'near-clip', 'back-face-cull', 'no-textures'],
+        features: ['opaque-triangles', 'masked-coverage', 'flat-color', 'lit-fixtures', 'near-clip', 'back-face-cull', 'no-textures', 'no-shadow-map', 'no-texture-levels'],
         textureTargets: ['bc7', 'astc4x4', 'etc2', 'rgba8'], maxTextureSize: 8192,
       },
     });
@@ -105,7 +105,7 @@ describe('cpu reference executor', () => {
     const extra = emptyBatch(2);
     extra.create = {
       handles: new Uint32Array([200]), entityIds: new Uint32Array([999]), meshes: new Uint32Array([99]),
-      materials: new Uint32Array([1]), parts: new Uint32Array(1), boundsRadii: new Float32Array([1]), transforms: s.world.create.transforms.slice(0, 16),
+      materials: new Uint32Array([1]), parts: new Uint32Array(1), boundsRadii: new Float32Array([1]), tints: defaultTints(1), lights: defaultLights(1), transforms: s.world.create.transforms.slice(0, 16),
     };
     expect(ex.applyWorld(extra)).toEqual({ ok: true, revision: 2 });
     const frame = { ...s.frame, draw: { handles: new Uint32Array([...s.frame.draw!.handles, 200]), lods: new Uint8Array(105) } };
@@ -114,7 +114,7 @@ describe('cpu reference executor', () => {
   });
 });
 
-describe('cpu executor at boundary version 2 (full reference)', () => {
+describe('cpu executor: the rules it shares with every executor (full reference)', () => {
   const lookDown = (fovY = Math.PI / 3, w = 320, h = 180) => ({
     view: lookTo([0, 1.7, 0], [0, 0, -1], [0, 1, 0]), projection: perspective(fovY, w / h, 0.1, 1000), viewport: { width: w, height: h },
   });
@@ -131,7 +131,7 @@ describe('cpu executor at boundary version 2 (full reference)', () => {
     const w = emptyBatch(1);
     w.create = {
       handles: Uint32Array.of(1), entityIds: Uint32Array.of(77), meshes: Uint32Array.of(1), materials: Uint32Array.of(1), parts: new Uint32Array(1),
-      boundsRadii: new Float32Array(1), transforms: translateScale(0, 0, 0, 1),
+      boundsRadii: new Float32Array(1), tints: defaultTints(1), lights: defaultLights(1), transforms: translateScale(0, 0, 0, 1),
     };
     ex.applyWorld(w);
     const c = await ex.capture(frameOf(lookDown()));
@@ -181,9 +181,9 @@ describe('cpu executor at boundary version 2 (full reference)', () => {
     expect(ex.stats()).toMatchObject({ instances: 1, skippedInstances: 0 });
     expect(c.entityIds[8 * 16 + 8]).toBe(10);
     expect(Array.from(c.color.subarray((8 * 16 + 8) * 4, (8 * 16 + 8) * 4 + 4))).toEqual([9, 9, 9, 255]); // the factor: the reference holds no texels
-    const d = await ex.capture({ ...FRAME, debugRole: 'baseColor' });
+    const d = await ex.capture({ ...FRAME, debugOutput: { kind: 'role', role: 'baseColor' } });
     expect(Array.from(d.color.subarray((8 * 16 + 8) * 4, (8 * 16 + 8) * 4 + 4))).toEqual([0, 0, 0, 255]); // a texture there, texel unknown
-    const e = await ex.capture({ ...FRAME, debugRole: 'normal' });
+    const e = await ex.capture({ ...FRAME, debugOutput: { kind: 'role', role: 'normal' } });
     expect(Array.from(e.color.subarray((8 * 16 + 8) * 4, (8 * 16 + 8) * 4 + 4))).toEqual([255, 0, 255, 255]); // no texture in that role
   });
 
@@ -214,7 +214,7 @@ describe('cpu executor at boundary version 2 (full reference)', () => {
     expect(r.ok && r.info.textureTargets).toEqual(['bc7', 'astc4x4', 'etc2', 'rgba8']);
     const bc = { op: 'createTexture' as const, id: 1, target: 'bc7' as const, srgb: false, width: 8, height: 8, levels: [new Uint8Array(levelBytes('bc7', 8, 8, 0))] };
     expect(await ex.applyResources({ seq: 1, commands: [bc] })).toEqual({ ok: true, seq: 1 });
-    expect(ex.stats().resourceBytes).toEqual({ meshCpu: 0, textureCpu: 64, worldCpu: 16384 * 88 });
+    expect(ex.stats().resourceBytes).toEqual({ meshCpu: 0, textureCpu: 64, worldCpu: 16384 * (88 + 4 + 2) }); // each row: 88 bytes as in version 2, a tint and a light sample
   });
 
   it('draws a 1000 x 1000 grid ground plane (2,000,000 triangles) at 320 x 180', async () => {
@@ -250,7 +250,7 @@ describe('cpu executor at boundary version 2 (full reference)', () => {
     const w = emptyBatch(1);
     w.create = {
       handles: Uint32Array.of(1), entityIds: Uint32Array.of(4242), meshes: Uint32Array.of(1), materials: Uint32Array.of(1), parts: new Uint32Array(1),
-      boundsRadii: new Float32Array(1), transforms: translateScale(0, 0, 0, 1),
+      boundsRadii: new Float32Array(1), tints: defaultTints(1), lights: defaultLights(1), transforms: translateScale(0, 0, 0, 1),
     };
     ex.applyWorld(w);
     const t0 = performance.now();
@@ -288,7 +288,7 @@ describe('cpu executor rules every later comparison rests on', () => {
     const w = emptyBatch(1);
     w.create = {
       handles: Uint32Array.of(1, 2), entityIds: Uint32Array.of(11, 22), meshes: Uint32Array.of(1, 1), materials: Uint32Array.of(1, 1), parts: new Uint32Array(2),
-      boundsRadii: new Float32Array(2), transforms: Float32Array.from([...translateScale(-512, 0, 0, 1), ...translateScale(-480 + gap, 0, 0, 1)]),
+      boundsRadii: new Float32Array(2), tints: defaultTints(2), lights: defaultLights(2), transforms: Float32Array.from([...translateScale(-512, 0, 0, 1), ...translateScale(-480 + gap, 0, 0, 1)]),
     };
     ex.applyWorld(w);
     // Eye 1.5 m over the surface, 8 m beyond the quads' near side, looking across the shared edge, nearly flat.
@@ -325,7 +325,7 @@ describe('cpu executor rules every later comparison rests on', () => {
     const w = emptyBatch(1);
     w.create = {
       handles: Uint32Array.of(1), entityIds: Uint32Array.of(9), meshes: Uint32Array.of(1), materials: Uint32Array.of(1), parts: new Uint32Array(1),
-      boundsRadii: new Float32Array(1), transforms: translateScale(0, 0, 0, 1),
+      boundsRadii: new Float32Array(1), tints: defaultTints(1), lights: defaultLights(1), transforms: translateScale(0, 0, 0, 1),
     };
     ex.applyWorld(w);
     const c = await ex.capture({

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  BUSY_DETAIL, NOT_INITIALISED, buildProbeScene, emptyBatch, flatMaterial, identity, ortho, pms1Mesh, probeDestroyStep, translateScale,
+  defaultLights, defaultTints, BUSY_DETAIL, NOT_INITIALISED, buildProbeScene, emptyBatch, flatMaterial, identity, ortho, pms1Mesh, probeDestroyStep, translateScale,
   type FrameRequest, type WorldChangeBatch,
 } from '@pof-std/engine-render3d';
 import { createCpuExecutor } from '../src/index.ts';
@@ -21,7 +21,7 @@ function rows(list: [number, number, number, number, number, number][]): WorldCh
   const w = emptyBatch(1);
   w.create = {
     handles: Uint32Array.from(list, (_, i) => i + 1), entityIds: Uint32Array.from(list, (r) => r[0]), meshes: Uint32Array.from(list, (r) => r[1]),
-    materials: Uint32Array.from(list, (r) => r[2]), parts: Uint32Array.from(list, (r) => r[3]), boundsRadii: new Float32Array(list.length),
+    materials: Uint32Array.from(list, (r) => r[2]), parts: Uint32Array.from(list, (r) => r[3]), boundsRadii: new Float32Array(list.length), tints: defaultTints(list.length), lights: defaultLights(list.length),
     transforms: Float32Array.from(list.flatMap((r) => [...translateScale(r[4], r[5], -5, 4)])),
   };
   return w;
@@ -64,7 +64,7 @@ describe('cpu executor lifecycle', () => {
     const b = emptyBatch(1);
     b.create = {
       handles: Uint32Array.of(1, 2, 3), entityIds: new Uint32Array(3), meshes: new Uint32Array(3), materials: new Uint32Array(3),
-      parts: new Uint32Array(3), boundsRadii: new Float32Array(3), transforms: new Float32Array(48),
+      parts: new Uint32Array(3), boundsRadii: new Float32Array(3), tints: defaultTints(3), lights: defaultLights(3), transforms: new Float32Array(48),
     };
     expect(ex.applyWorld(b)).toEqual({ ok: false, refusal: { reason: 'capacity', index: 2 } });
   });
@@ -78,7 +78,7 @@ describe('cpu executor lifecycle', () => {
     expect(ex.render(s.frame)).toEqual({ drawn: true });
     expect(ex.stats()).toMatchObject({ instances: 104, triangles: 208, drawCalls: 4 });
     expect('lastRenderError' in ex.stats()).toBe(false);
-    expect(ex.stats().resourceBytes).toEqual({ meshCpu: 96 + 12, textureCpu: 0, worldCpu: 16384 * 88 });
+    expect(ex.stats().resourceBytes).toEqual({ meshCpu: 96 + 12, textureCpu: 0, worldCpu: 16384 * (88 + 4 + 2) });
   });
 
   it('a refused batch, failed included, changes nothing and the same seq is still next', async () => {
@@ -168,7 +168,7 @@ describe('cpu executor tie rules', () => {
     const w: WorldChangeBatch = emptyBatch(1);
     w.create = {
       handles: Uint32Array.of(1, 2, 3), entityIds: Uint32Array.of(10, 20, 30), meshes: Uint32Array.of(1, 2, 1), materials: Uint32Array.of(1, 2, 1),
-      parts: new Uint32Array(3), boundsRadii: new Float32Array(3), transforms: Float32Array.from([...translateScale(-6, 6, -5, 2), ...translateScale(2, 0, -5, 4), ...translateScale(2, 0, -5, 4)]),
+      parts: new Uint32Array(3), boundsRadii: new Float32Array(3), tints: defaultTints(3), lights: defaultLights(3), transforms: Float32Array.from([...translateScale(-6, 6, -5, 2), ...translateScale(2, 0, -5, 4), ...translateScale(2, 0, -5, 4)]),
     };
     expect(ex.applyWorld(w).ok).toBe(true);
     const c = await ex.capture(FRAME);
