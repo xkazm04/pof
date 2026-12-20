@@ -120,6 +120,40 @@ describe('frameViolation', () => {
     expect(frameViolation({ ...lit(), shadow: { ...shadow(), mapSize: 512, texelWorld: 0.125 } }, LIMITS)).toBeUndefined();
   });
 
+  it('refuses a shadow projection with no width, and one whose height is not its width within 1 %: the map is square', () => {
+    // An x row of zero spans an infinite width, which no texel size could be held against.
+    const flat = shadow();
+    flat.viewProjection[0] = 0;
+    for (const texelWorld of [0.0625, 1, 1e6]) {
+      expect(frameViolation({ ...lit(), shadow: { ...flat, texelWorld } }, LIMITS), String(texelWorld)).toBe('shadow.viewProjection must span a finite width above 0: its x row has no length');
+    }
+    // An x row so short that the width overflows float32 is refused like the infinite one.
+    const vast = shadow();
+    vast.viewProjection[0] = 1e-45;
+    expect(frameViolation({ ...lit(), shadow: { ...vast, texelWorld: 1e30 } }, LIMITS)).toBe('shadow.viewProjection must span a finite width above 0: its x row has no length');
+    // 64 m wide and 32 m high: the texel size agrees with the width, and the map is still not square.
+    const wide = { ...shadow(), viewProjection: ortho(-32, 32, -16, 16, 1, 200) };
+    expect(frameViolation({ ...lit(), shadow: wide }, LIMITS)).toBe('shadow.viewProjection must be square: its height is 32, not its width 64 within 1 %');
+    const noHeight = shadow();
+    noHeight.viewProjection[5] = 0;
+    expect(frameViolation({ ...lit(), shadow: noHeight }, LIMITS)).toBe('shadow.viewProjection must be square: its height is Infinity, not its width 64 within 1 %');
+    for (const height of [64 * 1.02, 64 * 0.98]) {
+      const off = { ...shadow(), viewProjection: ortho(-32, 32, -height / 2, height / 2, 1, 200) };
+      expect(frameViolation({ ...lit(), shadow: off }, LIMITS), String(height)).toMatch(/^shadow\.viewProjection must be square: its height is /);
+    }
+    for (const height of [64 * 1.009, 64 * 0.991]) {
+      const within = { ...shadow(), viewProjection: ortho(-32, 32, -height / 2, height / 2, 1, 200) };
+      expect(frameViolation({ ...lit(), shadow: within }, LIMITS), String(height)).toBeUndefined();
+    }
+    // Both extents are measured along the row, whichever way the light is turned: a quarter turn about the light's axis keeps a square map square.
+    const turned = shadow();
+    [turned.viewProjection[0], turned.viewProjection[4], turned.viewProjection[1], turned.viewProjection[5]] = [0, 2 / 64, -2 / 64, 0];
+    expect(frameViolation({ ...lit(), shadow: turned }, LIMITS)).toBeUndefined();
+    // The width comes before the square rule, and the square rule before the texel size.
+    expect(frameViolation({ ...lit(), shadow: { ...wide, texelWorld: 5 } }, LIMITS)).toMatch(/^shadow\.viewProjection must be square/);
+    expect(frameViolation({ ...lit(), shadow: { ...flat, viewProjection: Float32Array.from(flat.viewProjection, (v, i) => (i === 5 ? 0 : v)) } }, LIMITS)).toMatch(/must span a finite width/);
+  });
+
   it('checks every lighting number finite before the sun\'s length, and every shadow float finite before any bound, in the order the contract states', () => {
     const l = (over: object): FrameRequest => ({ ...base(), lighting: { ...lighting(), ...over } });
     // A sun that is not unit AND a later field that is not finite: the finite rule answers.

@@ -152,6 +152,24 @@ describe('every lit expectation is shadeLit of the look, never a number of the s
     }
   });
 
+  it('a background sample sits in a frame whose exposure is not the look\'s own, so a sky drawn through the look\'s parameter is off by more than the tolerance', () => {
+    const pinned: string[] = [];
+    for (const [name, step] of LIT) {
+      for (const v of step.views) {
+        const l = v.frame.lighting!;
+        const look = LOOKS[l.look];
+        if (l.exposure === look.params.exposure) continue;
+        for (const s of v.samples) {
+          if (s.fragment !== undefined) continue;
+          const light: LightInputs = { ...referenceLight(look), ...l, sunVisibility: 1, view: [0, 0, 1], distance: 0, height: 0, cameraHeight: 0 };
+          const byTheLook = bytes(toDisplay(look, skyColor(look, light, [0, 0, -1]), look.params.exposure));
+          if (far(s.color, byTheLook) > 2 * CONFORMANCE_COLOR_TOLERANCE) pinned.push(`${name}: ${s.name}`);
+        }
+      }
+    }
+    expect(pinned.length).toBeGreaterThan(0);
+  });
+
   it('the diffuse step, worked out here from the fixture alone: plaster, fully rough, the reference sun, the view of each pixel', () => {
     const look = LOOKS['realistic-v1'];
     const ref = referenceLight(look);

@@ -328,8 +328,9 @@ export function viewRay(f: FrameRequest, x: number, y: number): Vec3 {
 
 /**
  * What a pixel no fragment covers shows. In an unlit frame, and under every debug output: black. In a lit frame: the
- * sky, `skyColor(look, light, viewRay)` written through the look's exposure and display curve like any colour
- * (`toByte(toDisplay(...))`); no fog is applied to it and sun visibility does not enter it. Its entity id is 0 and its
+ * sky, `skyColor(look, light, viewRay)` written through the frame's `lighting.exposure` and the look's display curve like
+ * any colour (`toByte(toDisplay(look, sky, lighting.exposure))`: the look's own `exposure` parameter is only the default a
+ * caller may fill the frame with); no fog is applied to it and sun visibility does not enter it. Its entity id is 0 and its
  * depth 1 in every case.
  */
 export function background(f: FrameRequest, x: number, y: number): [number, number, number] {

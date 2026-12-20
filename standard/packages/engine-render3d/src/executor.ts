@@ -278,8 +278,9 @@ export type ResourceResult =
  * block's order, and only then the sun direction a unit vector, its length within 0.001 of 1; then the shadow block: its
  * projection finite, then affine (bottom row 0, 0, 0, 1 within 0.000001), `mapSize` an integer in 1..`maxTextureSize`,
  * its four floats finite before any bound, `texelWorld` above 0, `depthBias` and `normalBias` at least 0, `fadeStart` at
- * least 0 and below 1, `texelWorld` equal to the projection's width over `mapSize` within 1 %, and the caster list's
- * three arrays of one length. Nothing is clamped, truncated, wrapped or replaced by a default.
+ * least 0 and below 1, the projection's width finite (an x row with no length spans no finite width), its height equal
+ * to its width within 1 % (the map is square), `texelWorld` equal to the projection's width over `mapSize` within 1 %,
+ * and the caster list's three arrays of one length. Nothing is clamped, truncated, wrapped or replaced by a default.
  * - The look check. `lighting.look` must be a look this build of the executor has, and `lighting.lookHash` exactly the
  *   hash this build computes for it (`lookHash(LOOKS[look])`). Otherwise the frame is not drawn, and the message names
  *   the id and both hashes: the frame's and this build's (or says this build has none for the id). An executor never
@@ -358,7 +359,7 @@ export type ResourceResult =
  * `alpha` is in 0..1).
  *
  * Background. A pixel no fragment covers has entity id 0 and depth 1. In a lit frame it shows the sky (`background`):
- * `skyColor(look, light, direction)` through the look's exposure and display curve, where `direction` is the world
+ * `skyColor(look, light, direction)` through the frame's `lighting.exposure` and the look's display curve, where `direction` is the world
  * direction of the view ray through the pixel's centre (`viewRay`: under an orthographic projection every ray is the
  * camera's forward axis); no fog is applied to it. In an unlit frame it is black, as version 2, and under every debug
  * output it is black.

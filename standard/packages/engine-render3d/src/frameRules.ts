@@ -18,6 +18,8 @@ export const SUN_DIRECTION_TOLERANCE = 1e-3;
 export const AFFINE_TOLERANCE = 1e-6;
 /** How far `texelWorld` may be from the projection's width over the map size, as a share of it. */
 export const TEXEL_WORLD_TOLERANCE = 0.01;
+/** How far a shadow projection's height may be from its width, as a share of the width: the map is square. */
+export const SHADOW_SQUARE_TOLERANCE = 0.01;
 
 const VEC3_FIELDS = ['sunDirection', 'sunRadiance', 'skyZenith', 'skyHorizon', 'ground'] as const;
 const SCALAR_FIELDS = ['fogDensity', 'fogHeightFalloff', 'exposure'] as const;
@@ -39,9 +41,14 @@ const f32 = Math.fround;
 let ownHashes: ReadonlyMap<string, number> | undefined;
 const hashOfOwn = (id: string): number | undefined => (ownHashes ??= new Map(LOOK_IDS.map((look) => [look, lookHash(LOOKS[look])]))).get(id);
 
-/** The world width a shadow projection spans: clip x runs -1..1 over `2 / |row 0|` metres. */
+/** The world width a shadow projection spans: clip x runs -1..1 over `2 / |row 0|` metres. Infinity when the row has no length. */
 export function shadowWidth(viewProjection: ArrayLike<number>): number {
   return 2 / Math.hypot(f32(viewProjection[0]), f32(viewProjection[4]), f32(viewProjection[8]));
+}
+
+/** The world height a shadow projection spans: clip y runs -1..1 over `2 / |row 1|` metres. Infinity when the row has no length. */
+export function shadowHeight(viewProjection: ArrayLike<number>): number {
+  return 2 / Math.hypot(f32(viewProjection[1]), f32(viewProjection[5]), f32(viewProjection[9]));
 }
 
 function lightingViolation(l: FrameLighting): string | undefined {
@@ -69,7 +76,12 @@ function shadowViolation(s: FrameShadow, limits: FrameLimits): string | undefine
   if (!(f32(s.depthBias) >= 0)) return 'shadow.depthBias must be at least 0';
   if (!(f32(s.normalBias) >= 0)) return 'shadow.normalBias must be at least 0';
   if (!(f32(s.fadeStart) >= 0 && f32(s.fadeStart) < 1)) return 'shadow.fadeStart must be at least 0 and below 1';
-  const texel = shadowWidth(m) / s.mapSize;
+  // A row of zero spans an infinite width: any texel size would pass the 1 % rule below, and the map's texels would have no size.
+  const width = shadowWidth(m);
+  if (!isFiniteF32(width)) return 'shadow.viewProjection must span a finite width above 0: its x row has no length';
+  const height = shadowHeight(m);
+  if (!(Math.abs(height - width) <= SHADOW_SQUARE_TOLERANCE * width)) return `shadow.viewProjection must be square: its height is ${height}, not its width ${width} within 1 %`;
+  const texel = width / s.mapSize;
   if (!(Math.abs(f32(s.texelWorld) - texel) <= TEXEL_WORLD_TOLERANCE * texel)) return `shadow.texelWorld must be the projection's width over mapSize within 1 %: that is ${texel}, not ${s.texelWorld}`;
   if (s.draw.handles.length !== s.draw.lods.length || s.draw.handles.length !== s.draw.parts.length) return 'shadow caster list handles, lods and parts disagree';
   return undefined;
@@ -143,8 +155,10 @@ function violation(f: FrameRequest, limits: FrameLimits): string | undefined {
  *  8. Shadow: the projection's 16 entries finite; the projection affine (its bottom row 0, 0, 0, 1 within 0.000001);
  *     `mapSize` an integer in 1..`limits.maxTextureSize`; `texelWorld`, `depthBias`, `normalBias`, `fadeStart` each
  *     finite, in that order, all four before any bound; then `texelWorld` above 0; `depthBias` at least 0; `normalBias`
- *     at least 0; `fadeStart` at least 0 and below 1; `texelWorld` equal to the projection's width (`shadowWidth`)
- *     over `mapSize` within 1 %; the caster list's three arrays of one length.
+ *     at least 0; `fadeStart` at least 0 and below 1; the projection's width (`shadowWidth`) finite as float32, which
+ *     a projection whose x row has no length is not; its height (`shadowHeight`) equal to its width within 1 % (the
+ *     map is square, so one texel size holds along both axes); `texelWorld` equal to the width over `mapSize` within
+ *     1 %; the caster list's three arrays of one length.
  * A frame that is not shaped as its type says (a JavaScript caller can pass anything) answers `malformed: <why>`; this
  * function never throws.
  *

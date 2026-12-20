@@ -57,7 +57,8 @@ export interface FrameShadow {
   /**
    * Column-major 4x4, world to shadow clip: x and y in -1..1 across the map (x = -1 its left column, y = +1 its top
    * row), depth 0 at the light's near plane and 1 at its far plane. Affine: its bottom row is 0, 0, 0, 1 within
-   * 0.000001 (an orthographic projection of a rigid view), so there is no divide.
+   * 0.000001 (an orthographic projection of a rigid view), so there is no divide. It spans a finite width, and its height
+   * is its width within 1 %: the map is square (the frame rules refuse another shape).
    */
   viewProjection: Float32Array;
   /** Texels per side of the square map. */

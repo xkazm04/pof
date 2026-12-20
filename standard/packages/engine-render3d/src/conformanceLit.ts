@@ -298,12 +298,13 @@ export function buildLitColourSteps(): LitColourSteps {
       quadOf(1, 2, 322, 'reflecting the upper sky', { base: STEEL, orm: POLISHED_METAL }, { normal: [0, 0.6, 0.8] }),
     ], [litFrame(421, 'realistic-v1', { ...NO_SUN, fogDensity: 0 })]),
 
-    ambient: litStep('the hemisphere ambient and its occlusion: no sun, a rough non-metal facing up and facing down, then occluded by its ORM texture and by its row\'s sky sample', [
+    // The frame's exposure is not the look's own: the background sample holds an executor to the frame's value for the sky too.
+    ambient: litStep('the hemisphere ambient and its occlusion: no sun, a rough non-metal facing up and facing down, then occluded by its ORM texture and by its row\'s sky sample; exposed at 0.5, so the sky beside them goes through the frame\'s exposure and not the look\'s', [
       quadOf(0, 4, 331, 'facing up, open', { base: PLASTER, orm: ROUGH }, { normal: [0, 0.8, 0.6] }),
       quadOf(1, 4, 332, 'facing down, open', { base: PLASTER, orm: ROUGH }, { normal: [0, -0.8, 0.6] }),
       quadOf(2, 4, 333, 'facing up, ORM occlusion 128', { base: PLASTER, orm: HALF_OCCLUDED }, { normal: [0, 0.8, 0.6] }),
       quadOf(3, 4, 334, 'facing up, row sky sample 128', { base: PLASTER, orm: ROUGH }, { normal: [0, 0.8, 0.6], light: [255, 128] }),
-    ], [litFrame(431, 'realistic-v1', { ...NO_SUN, fogDensity: 0 })], { background: [[32, 8]] }),
+    ], [litFrame(431, 'realistic-v1', { ...NO_SUN, fogDensity: 0, exposure: 0.5 })], { background: [[32, 8]] }),
 
     emissive: litStep('the emissive term: no sun, no sky, a black surface that emits', [
       quadOf(0, 2, 341, 'emissive texel', { base: BLACK, orm: ROUGH, emissive: [30, 200, 220] }),
