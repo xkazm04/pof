@@ -24,7 +24,8 @@ import { join } from 'node:path';
 import { readGlb, type GateLog, type RawImage, type SourceMesh, type SourcePrimitive } from '@pof-std/engine-cook';
 import sharp from 'sharp';
 
-export type KitKind = 'building' | 'rock' | 'bridge' | 'furniture';
+/** `figure`: a segment of the generated mill worker (figures.ts), never a kit's. */
+export type KitKind = 'building' | 'rock' | 'bridge' | 'furniture' | 'figure';
 
 export interface KitMaterial {
   baseColor?: RawImage;

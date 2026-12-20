@@ -35,6 +35,8 @@ export interface Cookable {
   id: string;
   mesh: SourceMesh;
   materials: Record<string, KitMaterial>;
+  /** The LOD chain's error bounds; absent: `MESH_LOD_ERRORS` (the mill worker's segments take [0], one LOD). */
+  lodErrorsMetres?: number[];
 }
 
 export interface CookedAsset {
@@ -130,7 +132,7 @@ export function createAssetCooker(o: AssetCookerOptions): AssetCooker {
     const slots = new Set(src.primitives.map((p) => p.slot));
     const used = [...slots].map((s) => a.materials[s]).filter((m): m is KitMaterial => m !== undefined);
     const recipe: MeshRecipe = {
-      lodErrorsMetres: MESH_LOD_ERRORS,
+      lodErrorsMetres: a.lodErrorsMetres ?? MESH_LOD_ERRORS,
       maxEdgeMetres: MESH_MAX_EDGE_METRES,
       wantTangents: used.some((m) => m.normal !== undefined),
       keepColor: used.some((m) => m.vertexColor !== 'none'),

@@ -34,6 +34,8 @@
  *   the dominant marked `dominant: true`, listed cluster by cluster, dominant first; `rocks` says what was kept.
  * - A world-space collision box per building and per rock taller than 1 m, in every cell it overlaps. A
  *   grounded rock's box is `rockBox`: the bounds of its fully rotated mesh bounds, clipped at the ground.
+ * - With `recipe.figure` (and a town plan) the mill worker's two figures (figures.ts) in `figures`: their segment sites
+ *   are not in `sites` and take no box. Nothing else in the layout depends on them.
  */
 import type { CellEntry, World } from '@pof-std/contracts';
 import { cellAt, cellEntityId, cellIndex, reservedEntityBase } from '@pof-std/engine-world';
@@ -46,6 +48,7 @@ import { placeRockClusters } from './rockClusters.ts';
 import { townStreets } from './streets.ts';
 import { PROP_OFFSET, planTown, type TownPlan } from './townPlan.ts';
 import { GROUND_MATERIALS, type WorldFn } from './worldFn.ts';
+import { planFigures, type Figure } from './figures.ts';
 
 export interface Site {
   entity: number;
@@ -53,7 +56,8 @@ export interface Site {
   t: [number, number, number];
   /**
    * Quaternion (x, y, z, w). Every site turns about +Y only, except a grounded rock of a revision 2 world
-   * (`dominant` present), whose rotation also tilts it onto the ground (`quatYaw` refuses such a rotation).
+   * (`dominant` present), whose rotation also tilts it onto the ground (`quatYaw` refuses such a rotation), and a
+   * figure's segment (figures.ts), posed in full.
    */
   r: [number, number, number, number];
   s: number;
@@ -86,6 +90,11 @@ export interface Layout {
    * refused by the burial rule or dropped with them, and the clusters dropped whole.
    */
   rocks?: { clusters: { centre: Vec2; entities: number[]; radii: number[] }[]; refused: number; dropped: number; droppedClusters: { refused: number; cap: number } };
+  /**
+   * Present exactly when the recipe has `figure` (and a town plan): the mill worker's two figures (figures.ts). Their
+   * sites are not in `sites` (they are no kit pieces and take no collision box); `figureSites` lists them.
+   */
+  figures?: Figure[];
 }
 
 export const BUILDING_STRIDE = 64;
@@ -395,6 +404,8 @@ export function planLayout(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): Lay
 
   const layout: Layout = { sites: [...buildings, ...abutSites, ...rocks, ...townProps], town, bridge, boxes };
   if (rockInfo !== undefined) layout.rocks = rockInfo;
+  const figures = planFigures(recipe, fn, town.plan);
+  if (figures !== undefined) layout.figures = figures;
   return layout;
 }
 

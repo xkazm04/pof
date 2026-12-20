@@ -26,6 +26,8 @@ export const KIT_MATERIAL_FAMILIES: Readonly<Record<string, MaterialFamily>> = {
   floor: 'timber',
   wall: 'plaster',
   ceiling: 'plaster',
+  // The mill worker's one painted costume texture (mannequin.ts): cloth, skin and leather in one material.
+  costume: 'fabric',
 };
 
 export const NO_FAMILY: Readonly<Record<string, string>> = {

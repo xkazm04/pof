@@ -10,10 +10,11 @@
  * the layout of the town (with a town plan the street town of world revision 2: square, streets, ring lane,
  * lots that share frontage, the landmark, tints and props, its three properties and a top-down drawing), the
  * rocks and the bridge site, the river surface and the placements' light samples, one walkable interior, the routes, teleports and spawn, and the review set's
- * camera anchors; and the generator that joins them into a cooked world, shard by shard
+ * camera anchors; the mill worker (a figure of rigid segments built by code, its two poses, its paintable costume
+ * template, the placeholder costume and the costume stage of the cook); and the generator that joins them into a cooked world, shard by shard
  * (`generateWorld`, the `trial:world` command line, the packaged recipes in `recipes/`).
  */
-export { MAX_MAP_SIDE, cellSelected, lightGutterFor, lightTexelsFor, parseRecipe, selectedCells, type CellRect, type Recipe, type WaterRecipe } from './recipe.ts';
+export { MAX_MAP_SIDE, cellSelected, lightGutterFor, lightTexelsFor, parseRecipe, selectedCells, type CellRect, type FigureRecipe, type Recipe, type WaterRecipe } from './recipe.ts';
 export { rng } from './rng.ts';
 export { GROUND_MATERIALS, PAVING_FEATHER, createWorldFn, roadHalfWidth, type GroundMaterial, type RiverFrame, type RoadPolyline, type WorldFn } from './worldFn.ts';
 export { cellHeightfield } from './terrain.ts';
@@ -43,5 +44,11 @@ export { ANCHOR_RESOLVERS, anchorTeleports, resolveAnchors, worldTeleports, type
 export { drawTownPlan, type TownDrawing } from './townDrawing.ts';
 export { RURAL_COVERAGE, routeCoverage } from './sweep.ts';
 export { syntheticAssets } from './syntheticAssets.ts';
-export { RSS_LIMIT_BYTES, generateWorld, type GenerateOptions, type GenerateResult } from './generate.ts';
+export { SMOOTH_DEGREES, loft, type FlatIsland, type LoftBand, type LoftIsland, type LoftMesh, type LoftRing, type LoftSpec } from './loft.ts';
+export { COSTUME_SIZE, COSTUME_SLOT, FIGURE_TRIANGLES_MAX, ISLAND_GAP, ISLAND_MARGIN, SEGMENTS, mannequin, mannequinSourceMesh, type Mannequin, type MannequinIsland, type MannequinSegment, type Segment } from './mannequin.ts';
+export { POSES, SKELETON, posedSegments, quatMul, type Pose as FigurePose, type PoseName, type SegmentTransform } from './mannequinPoses.ts';
+export { COSTUMES_DIR, MANNEQUIN_ASSET, MANNEQUIN_DIR, PLACEHOLDER_COLOURS, drawTurnaround, mannequinPaintAsset, placeholderCostume, writeCostume, type CostumeMeta } from './mannequinTemplate.ts';
+export { DOOR_AHEAD, DOOR_ASIDE, FIGURE_OFFSET, FIGURE_STRIDE, MAX_FIGURES, SIGHT_CLEAR, SQUARE_OFFSET, figureAssetId, figureKitAssets, figureSites, planFigures, type Figure, type FigureId } from './figures.ts';
+export { loadCostume, type LoadedCostume } from './costumes.ts';
+export { FIGURE_LOD_ERRORS, RSS_LIMIT_BYTES, generateWorld, type GenerateOptions, type GenerateResult } from './generate.ts';
 export { runCli, type CliOut } from './main.ts';

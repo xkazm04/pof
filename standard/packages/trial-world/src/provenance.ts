@@ -2,8 +2,8 @@
  * The provenance stage of the cook: `provenance.json` beside the world, naming every source file the
  * cooked world was made from (each asset's mesh file and the image files of its materials, each ground
  * set's images: path relative to the kits root, sha256, licence, and the assets and ground sets made
- * from it) and what the generator made itself (synthetic stand-ins, the interior's
- * room shell). Not a wire format; no timestamps and no absolute paths, so the same cook writes the same
+ * from it), what the generator made itself (synthetic stand-ins, the interior's
+ * room shell, the mill worker's segments) and the costumes the mill worker wears. Not a wire format; no timestamps and no absolute paths, so the same cook writes the same
  * file.
  */
 import { createHash } from 'node:crypto';
@@ -29,6 +29,8 @@ export interface Provenance {
   files: ProvenanceFile[];
   /** Assets and ground sets the generator made itself. */
   generated: { assets: string[]; groundSets: string[] };
+  /** The mill worker's costumes the world wears (only when it has a figure): the versioned source files, `file` relative to the mannequin's source-asset folder (standard/trials/phase3/mannequin/). */
+  costumes?: { id: string; file: string; sha256: string; generatedBy: string; templateSha256: string; date: string }[];
 }
 
 export async function buildProvenance(o: {
@@ -38,8 +40,9 @@ export async function buildProvenance(o: {
   /** The assets the world places. */
   assets: Pick<KitAsset, 'id' | 'provenance'>[];
   groundSets: Pick<GroundSet, 'name' | 'source'>[];
-  /** Ids of meshes the generator built (the room shell). */
+  /** Ids of meshes the generator built (the room shell, the figure's segments). */
   generatedAssets: string[];
+  costumes?: Provenance['costumes'];
 }): Promise<Provenance> {
   const files = new Map<string, ProvenanceFile>();
   const generated = { assets: [...o.generatedAssets], groundSets: [] as string[] };
@@ -66,7 +69,9 @@ export async function buildProvenance(o: {
   const list = [...files.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   for (const f of list) f.sha256 = createHash('sha256').update(await readFile(join(o.kitsRoot, f.path))).digest('hex');
   generated.assets.sort();
-  return { world: o.world, synthetic: o.synthetic, files: list, generated };
+  const p: Provenance = { world: o.world, synthetic: o.synthetic, files: list, generated };
+  if (o.costumes !== undefined && o.costumes.length > 0) p.costumes = o.costumes;
+  return p;
 }
 
 export async function writeProvenance(root: string, p: Provenance): Promise<string> {

@@ -69,9 +69,10 @@ describe('parseRecipe', () => {
     const { id: _b, ...r2Rest } = r2.value;
     expect(pilotRest).toEqual(r2Rest);
     expect(cells).toBeDefined();
-    // r2 is r1 plus the two blocks and the building range: same grid, seed and texel sizes.
+    // r2 is r1 plus the three blocks and the building range: same grid, seed and texel sizes.
+    expect(r2.value.figure).toEqual({ costume: 'placeholder' });
     const { id: _c, town: t1, ...r1Rest } = r1.value;
-    const { id: _d, town: t2, rocks: _r, water: _w, ...r2Same } = r2.value;
+    const { id: _d, town: t2, rocks: _r, water: _w, figure: _f, ...r2Same } = r2.value;
     expect(r2Same).toEqual(r1Rest);
     expect({ centre: t2.centre, radius: t2.radius }).toEqual({ centre: t1.centre, radius: t1.radius });
   });

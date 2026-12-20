@@ -40,6 +40,13 @@ export interface Recipe {
    * one-channel light map and no samples, so a recipe without it gives exactly the old world.
    */
   water?: WaterRecipe;
+  /**
+   * Present (with a town plan): the mill worker stands in the town, once on the square and once beside doorway-1
+   * (figures.ts), wearing the costume `costume` (the doorway's figure `doorwayCostume` when given): the name of a
+   * versioned costume under `standard/trials/phase3/mannequin/costumes/`. Absent: no figure, so a recipe without it
+   * gives exactly the old world.
+   */
+  figure?: FigureRecipe;
   bridge: { a: [number, number]; b: [number, number] };
   /**
    * `ruralMetres`: min, max length. `orbitRadius` is the radius of revision 1's `town-orbit` circle; it is unused
@@ -66,6 +73,12 @@ export interface TownPlanRecipe {
 
 /** An inclusive rectangle of cells. */
 export interface CellRect { x0: number; z0: number; x1: number; z1: number }
+
+/** The mill worker's costumes (figures.ts). */
+export interface FigureRecipe {
+  costume: string;
+  doorwayCostume?: string;
+}
 
 /** The river surface's parameters (metres). */
 export interface WaterRecipe {
@@ -173,6 +186,7 @@ const RecipeSchema = z
     water: z
       .strictObject({ cellStep: z.number().gt(0), fallbackStep: z.number().gt(0), bankReach: z.number().min(0), tileMetres: z.number().gt(0) })
       .optional(),
+    figure: z.strictObject({ costume: Slug, doorwayCostume: Slug.optional() }).optional(),
     bridge: z.strictObject({ a: Point, b: Point }),
     routes: z.strictObject({
       ruralMetres: z.tuple([z.number().gt(0), z.number().gt(0)]),
@@ -243,6 +257,7 @@ const RecipeSchema = z
     if (r.town.plan !== undefined && r.town.plan.squareSide >= 2 * r.town.radius) {
       issue(['town', 'plan', 'squareSide'], `the square (side ${r.town.plan.squareSide}) does not fit the town circle (radius ${r.town.radius})`);
     }
+    if (r.figure !== undefined && r.town.plan === undefined) issue(['figure'], 'the figure stands in the street town: it needs town.plan');
     if (r.rocks !== undefined) {
       if (r.rocks.clusterRocks[0] > r.rocks.clusterRocks[1]) issue(['rocks', 'clusterRocks'], `clusterRocks ${r.rocks.clusterRocks.join('..')} is inverted`);
       if (r.rocks.burial[0] > r.rocks.burial[1]) issue(['rocks', 'burial'], `burial ${r.rocks.burial.join('..')} is inverted`);

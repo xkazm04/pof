@@ -4,8 +4,7 @@
  * +x; `y` is the ground there), resolved deterministically from the planned world. The meanings are the
  * review set's words.
  *
- * A registry by the review set's `source`: a later task registers `rocks`, `river` or `figure`; an anchor
- * whose source has no resolver yet is simply not resolved. The cook writes every resolved anchor into
+ * A registry by the review set's `source`; an anchor whose source has no resolver is simply not resolved. The cook writes every resolved anchor into
  * `world.json` as a teleport with the anchor's id (`anchorTeleports`, generate.ts; revision 2 worlds only).
  *
  * `town` (only with a town plan; townPlan.ts chose the buildings and points):
@@ -40,6 +39,9 @@
  *   (slope under 0.3, dry, off roads) whose ground shadow (away from the sun, from its radius out to where its
  *   box top's shadow falls on flat ground, as wide as the rock) every other rock keeps `SHADOW_PAD` clear of,
  *   with the 36 m orbit circle inside the route margin: at the rock's centre, facing down the sun's direction.
+ *
+ * `figure` (only with `recipe.figure`): `mannequin-square` and `mannequin-doorway` where the mill worker's two figures stand
+ * (figures.ts), on the ground at their soles, facing the way the figure faces.
  *
  * `river` (only with `recipe.water`; the river frame `fn.river`, every metre of the river inside the grid):
  * - `river-bank-1`: of the points on the town's bank 1.5 m back from the water's edge (`|across| = waterHalfWidth +
@@ -371,8 +373,13 @@ function riverAnchors({ recipe, fn, layout }: AnchorWorld): Map<string, Pose> {
   return out;
 }
 
+/** `figure`: where each of the mill worker's figures stands (its soles' ground) and the way it faces (figures.ts). */
+function figureAnchors({ layout }: AnchorWorld): Map<string, Pose> {
+  return new Map((layout.figures ?? []).map((f) => [f.id, { x: f.at[0], y: f.y, z: f.at[1], yaw: f.yaw }]));
+}
+
 /** The resolvers by source; later tasks add theirs. */
-export const ANCHOR_RESOLVERS: Partial<Record<AnchorSource, Resolver>> = { town: townAnchors, terrain: terrainAnchors, rocks: rockAnchors, river: riverAnchors };
+export const ANCHOR_RESOLVERS: Partial<Record<AnchorSource, Resolver>> = { town: townAnchors, terrain: terrainAnchors, rocks: rockAnchors, river: riverAnchors, figure: figureAnchors };
 const SOURCES: AnchorSource[] = ['town', 'terrain', 'rocks', 'river', 'figure'];
 
 /** Every anchor the registered resolvers can place in this world, in source order. */

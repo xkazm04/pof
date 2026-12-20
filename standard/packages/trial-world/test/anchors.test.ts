@@ -1,6 +1,6 @@
 /**
  * The review set's anchors (phase 3, Task 3, ledger R6) and the street town's routes on the committed r2
- * recipe: every anchor whose source is `town`, `terrain` or `rocks` resolves, the town ones inside the town, each on
+ * recipe: every anchor of the review set resolves (sources `town`, `terrain`, `rocks`, `river` and `figure`), the town ones inside the town, each on
  * dry ground and off every building footprint; `town-orbit` becomes a walk through the streets.
  */
 import { readFileSync } from 'node:fs';
@@ -43,8 +43,8 @@ function world(recipe: Recipe) {
 
 /**
  * Checks every pilot anchor of the review set that `which` keeps against pilot-r2's cells with a margin of 2 cells;
- * returns how many it checked. Only the figure's anchors (no resolver yet; they stand on the square and beside
- * doorway-1) may be unresolved. The cells are a list of blocks: their bounding rectangle would hold more than 200.
+ * returns how many it checked. Every one must resolve. The cells are a list of blocks: their bounding rectangle would
+ * hold more than 200.
  */
 function pilotHolds(anchors: Map<string, { x: number; z: number }>, which: (id: string) => boolean): number {
   const pilot = load('pilot-r2');
@@ -52,10 +52,8 @@ function pilotHolds(anchors: Map<string, { x: number; z: number }>, which: (id: 
   let checked = 0;
   for (const [id, a] of pilotAnchors) {
     const p = anchors.get(id);
-    if (p === undefined) {
-      expect(a.source, id).toBe('figure');
-      continue;
-    }
+    expect(p, `${id} is not resolved`).toBeDefined();
+    if (p === undefined) continue;
     const c = cellAt(pilot.grid, p.x, p.z)!;
     for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) expect(cellSelected(pilot, c.x + dx, c.z + dz), `${id} cell ${c.x + dx},${c.z + dz}`).toBe(true);
     checked++;
@@ -74,12 +72,13 @@ describe('resolveAnchors on the r2 recipe', () => {
   const w = world(R2);
   const { fn, layout, anchors } = w;
   const plan = layout.town.plan!;
-  const wanted = Object.entries(REVIEW.anchors).filter(([, a]) => ['town', 'terrain', 'rocks', 'river'].includes(a.source)).map(([id, a]) => ({ id, ...a }));
+  const wanted = Object.entries(REVIEW.anchors).map(([id, a]) => ({ id, ...a }));
 
-  it('resolves every town, terrain, rocks and river anchor of the committed review set, and no other source yet', () => {
-    expect(wanted.length).toBe(16);
+  it('resolves every anchor of the committed review set (town, terrain, rocks, river and figure) and no other', () => {
+    expect(wanted.length).toBe(18);
+    expect(new Set(wanted.map((a) => a.source))).toEqual(new Set(['town', 'terrain', 'rocks', 'river', 'figure']));
     for (const a of wanted) expect(anchors.has(a.id), a.id).toBe(true);
-    for (const id of anchors.keys()) expect(['town', 'terrain', 'rocks', 'river'], id).toContain(REVIEW.anchors[id]?.source);
+    expect(anchors.size).toBe(18);
   });
 
   it('places the river anchors as their words say', () => {
@@ -221,8 +220,9 @@ describe('resolveAnchors on the r2 recipe', () => {
 
   it('the pilot (pilot-r2) holds every pilot anchor but the rocks\' with a margin of 2 cells on every side (stand-ins)', () => {
     // The box stand-ins cannot reproduce the kit's rock layout (grounding reads the meshes' bottoms), so the rock anchors
-    // are checked on the real kits below (POF_COOK_HEAVY=1).
-    expect(pilotHolds(anchors, (id) => REVIEW.anchors[id].source !== 'rocks')).toBe(Object.values(REVIEW.anchors).filter((a) => a.pilot).length - 3);
+    // are checked on the real kits below (POF_COOK_HEAVY=1). The figures' anchors are among those held here.
+    expect(pilotHolds(anchors, (id) => REVIEW.anchors[id].source !== 'rocks')).toBe(Object.values(REVIEW.anchors).filter((a) => a.pilot && a.source !== 'rocks').length);
+    expect(Object.entries(REVIEW.anchors).filter(([, a]) => a.pilot && a.source === 'figure').map(([id]) => id)).toEqual(['mannequin-square', 'mannequin-doorway']);
   });
 
   it('the pilot holds every pilot anchor resolved on the real kits (POF_COOK_HEAVY=1)', async (ctx) => {
@@ -231,7 +231,7 @@ describe('resolveAnchors on the r2 recipe', () => {
     const layoutK = planLayout(R2, fn, kit);
     const siteK = layoutK.town.buildings.find((b) => b.asset === layoutK.town.interiorOf)!;
     const routesK = planRoutes(R2, fn, layoutK, buildInterior(R2, siteK, kit));
-    expect(pilotHolds(resolveAnchors({ recipe: R2, fn, layout: layoutK, teleports: routesK.teleports }), () => true)).toBe(Object.values(REVIEW.anchors).filter((q) => q.pilot).length - 2);
+    expect(pilotHolds(resolveAnchors({ recipe: R2, fn, layout: layoutK, teleports: routesK.teleports }), () => true)).toBe(Object.values(REVIEW.anchors).filter((q) => q.pilot).length);
   }, 120_000);
 
   it('is deterministic, and writes every anchor as a teleport with its id', () => {

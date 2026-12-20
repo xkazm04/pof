@@ -4,7 +4,8 @@
  * Stages: the tool (a missing or wrong `ktx` is one `ktx-tool` refusal and nothing else runs); the
  * plan (world function, kit assets, layout, interior, routes, and with a town plan the review anchors, written as
  * teleports after the routes' own, `anchors.ts`); the assets (each placed asset's mesh and
- * textures cooked once, `cookAssets.ts`); with `water`, the light samples of the sites placed in selected cells
+ * textures cooked once, `cookAssets.ts`; with `figure`, first the costumes the placed figures wear, read, checked and
+ * padded (`costumes.ts`), then the figure's segments with one LOD, figures.ts); with `water`, the light samples of the sites placed in selected cells
  * (`placementLight.ts`) and the river surface of every selected cell and the root fallback (`cookWater.ts`); the shards in z-then-x order (`cookShard.ts`), each handed to
  * the catalog writer before the next starts, with the resident set checked after each; the root layer
  * (the whole grid's maps and its 2 m heightfield, and with `water` the river's fallback); the catalog and the manifest; the provenance.
@@ -28,6 +29,9 @@ import { createAssetCooker, type CookedAsset } from './cookAssets.ts';
 import { ROOT_TERRAIN_OFFSET, COARSE_SPACING, cookRegions, cookShard, farTurnedOccluders, type ShardContext } from './cookShard.ts';
 import { createTerrainCooker, groundSetsKey, putHeightfield, regionHeightfield, terrainMaterial } from './cookTerrain.ts';
 import { cookWater, type CookedWater } from './cookWater.ts';
+import { loadCostume, type LoadedCostume } from './costumes.ts';
+import { figureKitAssets, figureSites } from './figures.ts';
+import { COSTUMES_DIR, MANNEQUIN_DIR } from './mannequinTemplate.ts';
 import { loadGroundSets, syntheticGroundSets } from './groundSets.ts';
 import { worldTeleports } from './anchors.ts';
 import { buildInterior } from './interior.ts';
@@ -57,7 +61,12 @@ export interface GenerateOptions {
   toolsJson?: string;
   /** After each shard. */
   onProgress?: (done: number, total: number) => void;
+  /** Where the costumes a recipe's `figure` names are read (default: the committed `standard/trials/phase3/mannequin/costumes`). */
+  costumesRoot?: string;
 }
+
+/** The mill worker's segments cook with one LOD (Task 11 ruling 5). */
+export const FIGURE_LOD_ERRORS = [0];
 
 export interface GenerateResult {
   worldPath: string;
@@ -183,18 +192,31 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
     /* -- the assets placed in selected cells, each once, in the layout's order */
     const t = performance.now();
     const sitesByCell = new Map<number, Site[]>();
-    for (const s of layout.sites) {
+    const figures = figureSites(layout);
+    for (const s of [...layout.sites, ...figures]) {
       const k = cellIndex(g, s.cell.x, s.cell.z);
       sitesByCell.set(k, [...(sitesByCell.get(k) ?? []), s]);
     }
     const placed = layout.sites.filter((s) => selected(s.cell.x, s.cell.z));
     if (selected(interiorSite.cell.x, interiorSite.cell.z)) placed.push(...interior.props);
+    const placedFigures = figures.filter((s) => selected(s.cell.x, s.cell.z));
+    placed.push(...placedFigures);
     const wanted = [...new Set(placed.map((s) => s.asset))];
-    const byId = new Map(kit.map((a) => [a.id, a]));
+    // The costumes the placed figures wear, each read, checked and padded once.
+    const costumes = new Map<string, LoadedCostume>();
+    for (const f of layout.figures ?? []) {
+      if (costumes.has(f.costume) || !f.sites.some((s) => selected(s.cell.x, s.cell.z))) continue;
+      const c = await loadCostume(f.costume, { costumes: o.costumesRoot ?? COSTUMES_DIR, template: MANNEQUIN_DIR }, log);
+      if (c === undefined) return result();
+      costumes.set(f.costume, c);
+    }
+    const figureAssets = figureKitAssets([...costumes.keys()], new Map([...costumes].map(([id, c]) => [id, c.image])));
+    const byId = new Map([...kit, ...figureAssets].map((a) => [a.id, a]));
     const cooker = createAssetCooker({ store, cache, textures, log, assetTexelsMax: recipe.assetTexelsMax, supercompression: recipe.supercompression });
     const assets = new Map<string, CookedAsset>();
     for (const id of wanted) {
-      const c = await cooker.cook(byId.get(id)!);
+      const a = byId.get(id)!;
+      const c = await cooker.cook(a.kind === 'figure' ? { ...a, lodErrorsMetres: FIGURE_LOD_ERRORS } : a);
       if (c) assets.set(id, c);
     }
     const room = await cooker.cook({ id: interior.roomId, mesh: interior.mesh, materials: interior.materials });
@@ -205,7 +227,7 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
     if (recipe.water !== undefined) {
       let tw = performance.now();
       const drawn = rockGround(fn, recipe);
-      lightSites(fn, far!, layout.sites.filter((s) => selected(s.cell.x, s.cell.z)), byId, (x, z) => drawn.drawnHeight(x, z));
+      lightSites(fn, far!, [...layout.sites.filter((s) => selected(s.cell.x, s.cell.z)), ...placedFigures], byId, (x, z) => drawn.drawnHeight(x, z));
       seconds.light = (performance.now() - tw) / 1000;
       tw = performance.now();
       water = await cookWater({ recipe, fn, store, textures, selected });
@@ -269,9 +291,12 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
       world: recipe.id,
       synthetic,
       kitsRoot: o.kitsRoot,
-      assets: wanted.map((id) => byId.get(id)!),
+      assets: wanted.map((id) => byId.get(id)!).filter((a) => a.kind !== 'figure'),
       groundSets: groundSources,
-      generatedAssets: [interior.roomId],
+      generatedAssets: [interior.roomId, ...wanted.filter((id) => byId.get(id)!.kind === 'figure')],
+      costumes: [...costumes.values()].map(({ meta }) => ({
+        id: meta.id, file: `costumes/${meta.id}.png`, sha256: meta.sha256, generatedBy: meta.generatedBy, templateSha256: meta.templateSha256, date: meta.date,
+      })),
     });
     await writeProvenance(o.out, provenance);
     return result(done.catalogSha256);
