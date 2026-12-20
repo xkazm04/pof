@@ -31,8 +31,8 @@
  *     the fallback shows only inside the held cells (no band where it fights a resident surface), and with every cell
  *     resident the fallback shows nowhere a cell has a surface (no second surface). Unlit, and in the realistic look.
  *  e. Measurements, only with `POF_TRIAL_MEASURE=<dir>` (figures for the report, written to `<dir>/passes-<api>.json`,
- *     never a condition): `mode=passes` (`harness/worldPasses.ts`) at two pilot views in the realistic look, and on
- *     WebGPU again with 4x multisampling (`executorConfig=msaa4`), the experiment.
+ *     never a condition): `mode=passes` (`harness/worldPasses.ts`) at two pilot views in the realistic look, and again in
+ *     the high-quality desktop presentation profile (`presentation=desktop-hq`: 4x multisampling) on both APIs.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -344,17 +344,17 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
         const anchors = new Map<string, AnchorPose>(w.world.teleports.map((t) => [t.id, { x: t.x, y: t.y, z: t.z, yaw: t.yaw }]));
         const poses = await withGround(w, (ground) => MEASURED_VIEWS.map((id): CameraPose => resolveReviewView(set.value, set.value.views.find((v) => v.id === id)!, anchors, ground)));
         const out: Record<string, unknown> = {};
-        const configs = api === 'webgpu' ? ['', 'msaa4'] : [''];
+        const configs = ['', 'desktop-hq'];
         for (const config of configs) {
           for (const [k, id] of MEASURED_VIEWS.entries()) {
             const q = poses[k];
-            const opened = await open(pilot!, `mode=passes&look=realistic-v1&world=trial&executor=poof&api=${api}&x=${q.x}&y=${q.y}&z=${q.z}&yaw=${q.yaw}&pitch=${q.pitch}${config ? `&executorConfig=${config}` : ''}`);
+            const opened = await open(pilot!, `mode=passes&look=realistic-v1&world=trial&executor=poof&api=${api}&x=${q.x}&y=${q.y}&z=${q.z}&yaw=${q.yaw}&pitch=${q.pitch}${config ? `&presentation=${config}` : ''}`);
             await opened.page.close();
             expect(opened.world.status, opened.world.detail).toBe('pass');
             const p = opened.world.passes!;
             const key = `${id}${config ? ` ${config}` : ''}`;
             out[key] = p;
-            process.stdout.write(`poof ${api} passes ${key}: ${JSON.stringify({ first: p.firstFrame, estimate: p.estimate, sync: p.syncMs, shadowed: p.shadowedMs, plain: p.plainMs, capture: p.captureMs, calls: [p.shadowedCallMs.p50, p.plainCallMs.p50], passes: p.stats.passes, pipelines: p.stats.pipelines, bytes: p.stats.resourceBytes })}\n`);
+            process.stdout.write(`poof ${api} passes ${key}: ${JSON.stringify({ presentSamples: opened.world.info?.presentSamples, first: p.firstFrame, estimate: p.estimate, sync: p.syncMs, shadowed: p.shadowedMs, plain: p.plainMs, capture: p.captureMs, calls: [p.shadowedCallMs.p50, p.plainCallMs.p50], passes: p.stats.passes, pipelines: p.stats.pipelines, bytes: p.stats.resourceBytes })}\n`);
           }
         }
         const dir = MEASURE as string;

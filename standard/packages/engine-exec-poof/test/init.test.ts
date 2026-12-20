@@ -159,6 +159,37 @@ describe('engine-exec-poof init without a GPU', () => {
     expect(!r.ok && r.detail).toContain('cpu');
   });
 
+  it('presentation: asks the context to multisample only for presentSamples 4, reports what it granted, counts the targets, and refuses any other count', async () => {
+    const asked: unknown[] = [];
+    // The context answers 4 for its own SAMPLES constant, as a multisampled default framebuffer does.
+    const fake = (): Record<string, unknown> => {
+      const gl: Record<string, unknown> = fakeGl({ getParameter: (p) => (p === gl.SAMPLES ? 4 : 4096) });
+      return gl;
+    };
+    const open = async (presentSamples?: 1 | 4) => {
+      const ex = createPoofExecutor();
+      const canvas = canvasWith(((...args: unknown[]) => (asked.push(args[1]), fake())) as () => unknown);
+      const r = await ex.init({ api: 'webgl2', width: 256, height: 256, canvas, ...(presentSamples ? { presentSamples } : {}) });
+      return { ex, r };
+    };
+    const plain = await open();
+    expect(plain.r.ok && plain.r.info.presentSamples).toBe(1);
+    const hq = await open(4);
+    expect(hq.r.ok && hq.r.info.presentSamples).toBe(4);
+    expect(asked.map((a) => (a as WebGLContextAttributes).antialias)).toEqual([false, true]);
+    // The multisampled colour and depth are counted: twice the depth estimate at four samples a pixel.
+    const s = buildProbeScene();
+    for (const { ex } of [plain, hq]) {
+      expect((await ex.applyResources(s.resources)).ok).toBe(true);
+      ex.applyWorld(s.world);
+      ex.render({ ...s.frame, viewport: { width: 128, height: 64 } });
+    }
+    expect([plain.ex.stats().resourceBytes.presentTargetsGpu, hq.ex.stats().resourceBytes.presentTargetsGpu]).toEqual([128 * 64 * 4, 128 * 64 * 4 * 4 * 2]);
+    const bad = await createPoofExecutor().init({ api: 'webgl2', width: 256, height: 256, canvas: canvasWith(fake), presentSamples: 2 as unknown as 4 });
+    expect(bad).toEqual({ ok: false, reason: 'init-failed', detail: 'presentSamples must be 1 or 4, not 2' });
+    for (const { ex } of [plain, hq]) ex.destroy();
+  });
+
   it('after a context loss: isLost, capture rejects, applyResources fails, render draws nothing, the world and stats still answer', async () => {
     let lost = false;
     const fake = fakeGl({ isContextLost: () => lost, getParameter: () => 4096 });
@@ -750,6 +781,15 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     expect(r).toMatchObject({ ok: false, reason: 'init-failed' });
     expect(!r.ok && r.detail).toMatch(/driver reset during init/);
     expect(fake.scopes.pushed).toBe(fake.scopes.popped);
+  });
+
+  it('reports the presentation samples it was asked for: 1 by default, 4 for the high-quality desktop profile', async () => {
+    for (const presentSamples of [undefined, 4] as const) {
+      const fake = fakeDevice();
+      vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+      const r = await createPoofExecutor().init({ ...WEBGPU, ...(presentSamples ? { presentSamples } : {}) });
+      expect(r.ok && r.info.presentSamples).toBe(presentSamples ?? 1);
+    }
   });
 
   it('requests each compressed feature the adapter offers and reports a target only when the device has it', async () => {

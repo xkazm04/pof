@@ -5,7 +5,8 @@
  * types can be imported anywhere.
  */
 import { parseCatalog, parseCatalogShard, parseWorld, type Catalog, type CatalogShard, type World } from '@pof-std/contracts';
-import type { Executor, ExecutorId, ExecutorInfo, GraphicsApi, TextureTarget } from '@pof-std/engine-render3d';
+import type { Executor, ExecutorId, ExecutorInfo, GraphicsApi, PresentationProfile, TextureTarget } from '@pof-std/engine-render3d';
+import { PRESENTATION_PROFILES } from '@pof-std/engine-render3d';
 import {
   DEFAULT_CONCURRENCY, TARGET_ORDER, createMemoryLedger, createWorldRuntime, type CameraPose, type ChunkSource, type DecodeService, type MemoryLedger, type Retention,
   type RuntimeOptions, type WorldRuntime,
@@ -164,13 +165,25 @@ export function factoryOf(q: URLSearchParams): { id: ExecutorId; api: GraphicsAp
   return { id: id as ExecutorId, api: api as GraphicsApi, make };
 }
 
-/** Creates and inits an executor on a canvas of `width` x `height`. */
+/**
+ * The page's presentation profile: `presentation=desktop-hq` in its query, or `executorConfig=msaa4` (the Task 10b name of
+ * the same thing); `locked` otherwise. Every capture, comparison and conformance run is `locked`.
+ */
+export function presentationOf(q: URLSearchParams): PresentationProfile {
+  return q.get('presentation') === 'desktop-hq' || q.get('executorConfig') === 'msaa4' ? 'desktop-hq' : 'locked';
+}
+
+/**
+ * Creates and inits an executor on a canvas of `width` x `height`, with the page's presentation profile. The init answer's
+ * `info` (with `presentSamples`) goes out with every result the page answers: the record of how the run presented.
+ */
 export async function initExecutor(
   make: () => Promise<Executor>, api: GraphicsApi, width: number, height: number,
 ): Promise<{ executor: Executor; info: ExecutorInfo; canvas: HTMLCanvasElement }> {
   const executor = await make();
   const canvas = canvasOf(width, height);
-  const init = await executor.init({ canvas, api, width, height });
+  const { presentSamples } = PRESENTATION_PROFILES[presentationOf(new URLSearchParams(location.search))];
+  const init = await executor.init({ canvas, api, width, height, ...(presentSamples === 1 ? {} : { presentSamples }) });
   if (!init.ok) {
     executor.destroy();
     if (init.reason === 'api-unavailable') throw new WorldOpenError('unsupported', init.detail.trim() === '' ? 'init: api-unavailable' : init.detail);

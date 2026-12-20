@@ -136,7 +136,7 @@ function scoped<T>(dev: GPUDevice, filters: readonly GPUErrorFilter[], body: () 
   }
 }
 
-/** `presentSamples`: 1, or 4 to draw `render` multisampled (an experiment, see `PoofOptions`). */
+/** `presentSamples`: 1, or 4 to draw `render` multisampled (`ExecutorInit.presentSamples`); captures and the shadow pass are single-sampled. */
 export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1): Executor {
   let device: GPUDevice | undefined;
   let lostMessage: string | undefined;
@@ -653,7 +653,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
       // more is clamped by the implementation, never refused. It changes nothing drawn today: both looks ask for 4.
       const info: ExecutorInfo = {
         executor: 'poof', api: 'webgpu', adapter: named !== '' ? named : 'webgpu', features: [...FEATURES], textureTargets: [...textureTargets], maxTextureSize,
-        maxAnisotropy: MAX_ANISOTROPY,
+        maxAnisotropy: MAX_ANISOTROPY, presentSamples,
       };
       return { ok: true, info };
     },

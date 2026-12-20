@@ -58,7 +58,24 @@ export interface ExecutorInit {
   height: number;
   /** The maximum number of live instances; default `DEFAULT_EXECUTOR_CAPACITY`. */
   capacity?: number;
+  /**
+   * Samples per pixel of `render`: 1 (the default) or 4. A presentation option, chosen at init and not by the look or
+   * the frame (see Presentation in the contract below and `PRESENTATION_PROFILES`). `capture` is single-sampled
+   * whatever it is.
+   */
+  presentSamples?: 1 | 4;
 }
+
+/**
+ * The presentation profiles: how `render` presents, independent of the look. `locked` is every comparison, capture,
+ * conformance run and locked baseline: one sample a pixel. `desktop-hq` is the high-quality desktop profile: 4x
+ * multisampling, which smooths thin geometry (roof trims, the mill's sail rods, lantern supports) and costs the
+ * multisampled colour and depth targets (58 MB at 1920 x 1080 on WebGPU, measured in Task 10b), which `presentTargetsGpu`
+ * counts. Ledger R48, Astra round 10, section 3.
+ */
+export const PRESENTATION_PROFILES: { readonly locked: { readonly presentSamples: 1 }; readonly 'desktop-hq': { readonly presentSamples: 4 } } =
+  /* @__PURE__ */ Object.freeze({ locked: Object.freeze({ presentSamples: 1 as const }), 'desktop-hq': Object.freeze({ presentSamples: 4 as const }) });
+export type PresentationProfile = keyof typeof PRESENTATION_PROFILES;
 
 export interface ExecutorInfo {
   executor: ExecutorId;
@@ -75,6 +92,13 @@ export interface ExecutorInfo {
    * `min(look.anisotropy, maxAnisotropy)`, so a harness reads here what was applied.
    */
   maxAnisotropy: number;
+  /**
+   * The samples per pixel `render` draws with: what `ExecutorInit.presentSamples` asked for, or less where the API grants
+   * less (a WebGL2 context's own count when it multisamples). Omitted by an executor that has not taken up the option
+   * (it draws one sample a pixel). The world page answers it with every result, so a recorded run states how it was
+   * presented and a replay can refuse to compare a multisampled presentation with a locked one.
+   */
+  presentSamples?: number;
 }
 
 export type InitResult =
@@ -201,6 +225,13 @@ export type ResourceResult =
  *   On WebGL2 `destroy` loses the canvas's context (that is how its objects are released), and a lost context does
  *   not come back: the next `init` needs a new canvas, and `init` on the same one answers `init-failed`, saying so.
  * - `ExecutorInit.capacity` bounds the live instances (default `DEFAULT_EXECUTOR_CAPACITY`).
+ * - Presentation. `ExecutorInit.presentSamples` (1 or 4, default 1) is how `render` presents: 4 multisamples the colour
+ *   and depth of `render` and resolves them to the surface. It is look-independent and chosen at init, not by the frame,
+ *   so a frame shades the same pixels' centres either way; `capture` is always single-sampled (an entity id or a depth
+ *   cannot be resolved), so every comparison, conformance step and locked baseline is single-sampled. Any other value
+ *   answers `init-failed` naming it. `info.presentSamples` is what `render` applies, and `presentTargetsGpu` counts the
+ *   multisampled targets. An executor that has not taken up the option omits `info.presentSamples` and presents single-
+ *   sampled.
  *
  * Loss. After a context or device loss `isLost()` is true; `render` answers `{ drawn: false }`; `capture`
  * rejects with a message containing `lost`; `applyResources` answers `failed` with a detail containing `lost`;

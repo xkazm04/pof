@@ -38,7 +38,8 @@
  * are linked at init, every other one, each look's sky and each shadow program (layout, coverage), the first time a
  * frame draws with it, and all are counted in `stats().pipelines`. A lit frame without a debug output draws its sky first, one triangle over the viewport with
  * the depth test off, then the groups over it. `render` draws colour only
- * into the canvas's default framebuffer (the context has a depth buffer and no antialiasing), at `f.viewport` size:
+ * into the canvas's default framebuffer (the context has a depth buffer, and multisamples only when `ExecutorInit.presentSamples`
+ * is 4: the context's `antialias`, resolved by the browser), at `f.viewport` size:
  * the canvas backing store is resized first when it differs. `capture` draws into an offscreen framebuffer, created on
  * the first capture: colour 0 RGBA8 (the picture), colour 1 RG32UI (entity id, and the window depth's float bits),
  * plus a DEPTH_COMPONENT24 texture for the depth test. WebGL2 cannot read a depth attachment back, so depth travels
@@ -113,7 +114,10 @@ type GlShadowPlan = NonNullable<DrawPlan<GlMesh, PoofMaterial>['shadow']>;
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-export function createGlExecutor(world: RenderWorld): Executor {
+/** `presentSamples`: 1, or 4 to ask the context to multisample `render` (`ExecutorInit.presentSamples`); captures draw single-sampled into their own framebuffer. */
+export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1): Executor {
+  /** The samples the context granted to the default framebuffer: what `render` draws with. */
+  let grantedSamples = 1;
   let gl: WebGL2RenderingContext | undefined;
   let canvas: HTMLCanvasElement | OffscreenCanvas | undefined;
   /** Every program this backend linked (`programs.ts`), so a part-way init and `destroy` delete them all. */
@@ -689,7 +693,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       let g: WebGL2RenderingContext | null;
       try {
         g = o.canvas.getContext('webgl2', {
-          alpha: true, antialias: false, depth: true, stencil: false, premultipliedAlpha: false,
+          alpha: true, antialias: presentSamples > 1, depth: true, stencil: false, premultipliedAlpha: false,
           preserveDrawingBuffer: false, powerPreference: 'high-performance',
         }) as WebGL2RenderingContext | null;
       } catch (e) {
@@ -741,10 +745,12 @@ export function createGlExecutor(world: RenderWorld): Executor {
       ledger = createResourceLedger();
       const dbg = g.getExtension('WEBGL_debug_renderer_info');
       const renderer = dbg ? g.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : null;
+      // The browser picks the default framebuffer's sample count when it multisamples: read what it granted.
+      grantedSamples = presentSamples > 1 ? Math.max(1, Math.floor(Number(g.getParameter(g.SAMPLES)) || 1)) : 1;
       const info: ExecutorInfo = {
         executor: 'poof', api: 'webgl2',
         adapter: typeof renderer === 'string' && renderer !== '' ? renderer : 'webgl2',
-        features: [...FEATURES], textureTargets: [...textureTargets], maxTextureSize, maxAnisotropy,
+        features: [...FEATURES], textureTargets: [...textureTargets], maxTextureSize, maxAnisotropy, presentSamples: grantedSamples,
       };
       return { ok: true, info };
     },
@@ -853,7 +859,9 @@ export function createGlExecutor(world: RenderWorld): Executor {
           instanceGpu: instanceCapacity * INSTANCE_BYTES,
           instanceCpu: staging.byteLength,
           worldCpu: world.byteLength(),
-          presentTargetsGpu: c.width * c.height * PRESENT_DEPTH_BYTES_PER_PIXEL, // an estimate: see PRESENT_DEPTH_BYTES_PER_PIXEL
+          // An estimate (see PRESENT_DEPTH_BYTES_PER_PIXEL): the depth buffer, and when the context multisamples, its colour
+          // and depth at the granted sample count (the resolve target is the canvas's own).
+          presentTargetsGpu: c.width * c.height * PRESENT_DEPTH_BYTES_PER_PIXEL * grantedSamples * (grantedSamples > 1 ? 2 : 1),
           captureTargetsGpu: target ? target.width * target.height * CAPTURE_BYTES_PER_PIXEL : 0,
           shadowMapGpu: shadowMap ? shadowMap.size * shadowMap.size * SHADOW_TEXEL_BYTES : 0,
         },
