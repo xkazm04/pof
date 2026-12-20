@@ -1,8 +1,8 @@
 /**
  * Shared assertions of the trial tests: a passing cell also passed its presentation check and every conformance step
- * it ran. Every executor ran the twenty-three steps of boundary versions 1 and 2. Of the nineteen of version 3, an
- * executor that reports `boundary-v2-drawing` ran the two look refusals and not the other seventeen; the CPU reference
- * ran all but the three that need a shadow map or texture levels; any other executor ran them all, whatever it reports
+ * it ran. Every executor ran the twenty-three steps of boundary versions 1 and 2. Of the twenty of version 3, an
+ * executor that reports `boundary-v2-drawing` ran the two look refusals and not the other eighteen; the CPU reference
+ * ran all but the four that need a shadow map or texture levels; any other executor ran them all, whatever it reports
  * lacking (a GPU executor that reports `no-shadow-map` fails the shadow steps, it does not skip them).
  */
 import { expect } from 'vitest';
@@ -18,6 +18,9 @@ export function expectedNotRun(features: readonly string[], executor?: string): 
   if (executor !== 'cpu') return out;
   if (features.includes('no-texture-levels')) out.push(['stylised-suppression', notRunFor('no-texture-levels')]);
   if (features.includes('no-shadow-map')) out.push(['shadow', notRunFor('no-shadow-map')], ['shadow-part', notRunFor('no-shadow-map')]);
+  // The water step needs texture levels and a shadow map: the first it lacks, in that order, is its reason.
+  const water = ['no-texture-levels', 'no-shadow-map'].find((x) => features.includes(x));
+  if (water !== undefined) out.push(['water', notRunFor(water)]);
   return out;
 }
 

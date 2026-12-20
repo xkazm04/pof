@@ -18,8 +18,8 @@ import type {
 
 export const BOUNDARY_3_STEPS = [
   'lit-diffuse', 'lit-specular', 'lit-environment', 'lit-ambient', 'lit-emissive', 'lit-fog', 'lit-display-curve', 'stylised-bands', 'stylised-shade',
-  'stylised-suppression', 'sun-visibility', 'row-tint', 'set-attributes', 'masked-coverage', 'debug-outputs', 'shadow', 'shadow-part', 'unknown-look',
-  'wrong-look-hash',
+  'stylised-suppression', 'sun-visibility', 'row-tint', 'set-attributes', 'masked-coverage', 'debug-outputs', 'shadow', 'shadow-part', 'water',
+  'unknown-look', 'wrong-look-hash',
 ] as const;
 export type Boundary3StepName = (typeof BOUNDARY_3_STEPS)[number];
 
@@ -37,7 +37,7 @@ const LIT: Partial<Record<Boundary3StepName, (s: Boundary3Scene) => LitStep>> = 
   'lit-diffuse': (s) => s.diffuse, 'lit-specular': (s) => s.specular, 'lit-environment': (s) => s.environment, 'lit-ambient': (s) => s.ambient,
   'lit-emissive': (s) => s.emissive, 'lit-fog': (s) => s.fog, 'lit-display-curve': (s) => s.displayCurve, 'stylised-bands': (s) => s.stylisedBands,
   'stylised-shade': (s) => s.stylisedShade, 'stylised-suppression': (s) => s.stylisedSuppression, 'sun-visibility': (s) => s.sunVisibility,
-  'row-tint': (s) => s.rowTint, 'debug-outputs': (s) => s.debugOutputs, shadow: (s) => s.shadow, 'shadow-part': (s) => s.shadowPart,
+  'row-tint': (s) => s.rowTint, 'debug-outputs': (s) => s.debugOutputs, shadow: (s) => s.shadow, 'shadow-part': (s) => s.shadowPart, water: (s) => s.water,
 };
 
 /** The executor's id and features, as its init reported them. */

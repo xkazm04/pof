@@ -49,11 +49,11 @@ const DRAWING = BOUNDARY_2_STEPS.filter((n) => n !== 'busy' && n !== 'forced-los
 /** The boundary-3 steps an executor that still draws as version 2 does not run: all but the two look refusals. */
 const LIT_DRAWING = BOUNDARY_3_STEPS.filter((n) => n !== 'unknown-look' && n !== 'wrong-look-hash');
 /** The boundary-3 steps the CPU reference cannot judge, with the feature that says so. */
-const CPU_NOT_RUN = [['stylised-suppression', 'no-texture-levels'], ['shadow', 'no-shadow-map'], ['shadow-part', 'no-shadow-map']];
+const CPU_NOT_RUN = [['stylised-suppression', 'no-texture-levels'], ['shadow', 'no-shadow-map'], ['shadow-part', 'no-shadow-map'], ['water', 'no-texture-levels']];
 
 describe('the conformance sequence', () => {
-  it('names the eleven phase 1a steps, then the twelve boundary-2 steps, then the nineteen boundary-3 steps', () => {
-    expect(CONFORMANCE_STEPS).toHaveLength(42);
+  it('names the eleven phase 1a steps, then the twelve boundary-2 steps, then the twenty boundary-3 steps', () => {
+    expect(CONFORMANCE_STEPS).toHaveLength(43);
     expect(CONFORMANCE_STEPS.slice(0, 11)).toEqual([...PHASE_1A_STEPS]);
     expect(CONFORMANCE_STEPS.slice(11, 23)).toEqual([
       'busy', 'refusal-order', 'lods-and-parts', 'cull', 'textured', 'roles', 'replace-texture', 'shared-texture-wraps', 'failed-replace',
@@ -62,16 +62,16 @@ describe('the conformance sequence', () => {
     expect(BOUNDARY_2_STEPS).toEqual(CONFORMANCE_STEPS.slice(11, 23));
     expect(CONFORMANCE_STEPS.slice(23)).toEqual([
       'lit-diffuse', 'lit-specular', 'lit-environment', 'lit-ambient', 'lit-emissive', 'lit-fog', 'lit-display-curve', 'stylised-bands', 'stylised-shade',
-      'stylised-suppression', 'sun-visibility', 'row-tint', 'set-attributes', 'masked-coverage', 'debug-outputs', 'shadow', 'shadow-part', 'unknown-look',
+      'stylised-suppression', 'sun-visibility', 'row-tint', 'set-attributes', 'masked-coverage', 'debug-outputs', 'shadow', 'shadow-part', 'water', 'unknown-look',
       'wrong-look-hash',
     ]);
     expect(BOUNDARY_3_STEPS).toEqual(CONFORMANCE_STEPS.slice(23));
   });
 
-  it('on the cpu reference with a canvas: the twenty-three steps of versions 1 and 2 run and pass, and of the nineteen of version 3 every one but the three it cannot judge', async () => {
+  it('on the cpu reference with a canvas: the twenty-three steps of versions 1 and 2 run and pass, and of the twenty of version 3 every one but the four it cannot judge', async () => {
     const steps = await runConformance(async () => createCpuExecutor(), CANVAS_INIT);
     expect(steps.map((s) => s.name)).toEqual([...CONFORMANCE_STEPS]);
-    expect(steps).toHaveLength(42);
+    expect(steps).toHaveLength(43);
     expect(steps.filter((s) => !s.ok)).toEqual([]);
     expect(steps.slice(0, 23).filter((s) => s.notRun)).toEqual([]);
     // It has no shadow map and samples no texture level: those three steps are not run, each with its reason, never passed.
@@ -152,7 +152,7 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
     expect(steps.filter((s) => /not checked/.test(s.detail))).toEqual([]);
   });
 
-  it('boundary-3: an executor that still draws as version 2 runs the two look refusals and records the other seventeen as not run, with the feature as the reason', async () => {
+  it('boundary-3: an executor that still draws as version 2 runs the two look refusals and records the other eighteen as not run, with the feature as the reason', async () => {
     const steps = await runConformance(async () => scripted({ features: ['boundary-v2-drawing'] }), CANVAS_INIT, () => fixtureTextures());
     expect(steps.filter((s) => !s.ok)).toEqual([]);
     expect(steps.filter((s) => s.notRun).map((s) => s.name)).toEqual(LIT_DRAWING);
@@ -167,7 +167,7 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
     const none = await runConformance(async () => scripted({ features: ['no-shadow-map', 'no-texture-levels'] }), CANVAS_INIT, () => fixtureTextures());
     expect(none.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(CPU_NOT_RUN.map(([name, feature]) => [name, notRunFor(feature)]));
     const noMap = await runConformance(async () => scripted({ features: ['no-shadow-map'] }), CANVAS_INIT, () => fixtureTextures());
-    expect(noMap.filter((s) => s.notRun).map((s) => s.name)).toEqual(['shadow', 'shadow-part']);
+    expect(noMap.filter((s) => s.notRun).map((s) => s.name)).toEqual(['shadow', 'shadow-part', 'water']);
   });
 
   it('boundary-3: only the cpu reference may lack a shadow map or texture levels: any other executor that reports so fails those steps', async () => {

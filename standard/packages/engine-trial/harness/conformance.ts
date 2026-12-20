@@ -13,7 +13,7 @@
  * texture steps check everything but the colours that need texels, and say so. The harness passes the fixtures' real
  * texels, decoded by the decode worker for the executor's target (`worldClient.ts`).
  *
- * The nineteen boundary-3 steps after those (`conformanceBoundary3.ts`) are run the same way, each from a fresh init:
+ * The twenty boundary-3 steps after those (`conformanceBoundary3.ts`) are run the same way, each from a fresh init:
  * the lit fixtures, masked coverage, `setAttributes`, the shadow steps and the two look refusals. For an executor that
  * reports `boundary-v2-drawing` every one of them but the two refusals is recorded as not run with that reason, so the
  * twenty-three steps before them keep passing on every executor and a lit step starts to fail only when an executor

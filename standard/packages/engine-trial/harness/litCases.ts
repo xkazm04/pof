@@ -14,9 +14,10 @@
  *    `stylised-suppression` pins `colourMipBias` the same way.
  *  - `masked-lit`: masked coverage in a lit frame (the conformance step is unlit): where the texture's alpha cuts, the
  *    colour is the sky's, the entity id 0 and the depth 1.
- *  - `water-skipped`: a row whose material is of kind `water` in a lit frame, while this executor does not draw the
- *    water path: it is skipped and counted, and the sky shows where it would be; an unlit frame draws it as base colour,
- *    and so does the stored-role output of a lit frame, which shows a role's stored texels whatever the material's kind.
+ *  - `water-paths`: a row whose material is of kind `water` takes the water path in a lit frame (`waterFragment`; this
+ *    one has no normal texture, so its wave normal is the vertex normal, and its vertex colour's alpha 255 is 4 m deep);
+ *    an unlit frame draws it as base colour, and so does the stored-role output of a lit frame, which shows a role's
+ *    stored texels whatever the material's kind.
  *
  * And the cases of the shadow map and of degenerate light (`litShadowCases.ts`, Task 10b): `shadow-kernel`,
  * `shadow-biases`, `shadow-equality`, `shadow-fade-position`, `shadow-fade-path` (Review Focus 4), `masked-mips` (Review
@@ -27,7 +28,7 @@
  */
 import {
   CONFORMANCE_FAR, CONFORMANCE_NEAR, FULL, LEFT, RIGHT, WHITE, background, baseFrame, emptyBatch, flatMaterial, flatTexture, litFragment, lookTo, maskedMaterial,
-  perspective, pixelAt, rgba8Texture, texturedQuad, translateScale, worldOf,
+  perspective, pixelAt, rgba8Texture, texturedQuad, translateScale, waterFragment, worldOf,
 } from '@pof-std/engine-render3d';
 import type {
   Capture, ConformanceSample, ConformanceView, DrawnStep, Executor, ExecutorInfo, ExecutorInit, FrameLighting, FrameRequest, FragmentInputs, MaterialCommand,
@@ -38,7 +39,7 @@ import { compareView } from './conformance.ts';
 import { degenerateLight, maskedMips, shadowBiases, shadowEquality, shadowFadePath, shadowFadePosition, shadowKernel } from './litShadowCases.ts';
 
 export const LIT_CASES = [
-  'sky-perspective', 'terrain-lit', 'normal-mip-bias', 'masked-lit', 'water-skipped', 'shadow-kernel', 'shadow-biases', 'shadow-equality', 'shadow-fade-position',
+  'sky-perspective', 'terrain-lit', 'normal-mip-bias', 'masked-lit', 'water-paths', 'shadow-kernel', 'shadow-biases', 'shadow-equality', 'shadow-fade-position',
   'shadow-fade-path', 'masked-mips', 'degenerate-light',
 ] as const;
 export type LitCaseName = (typeof LIT_CASES)[number];
@@ -206,7 +207,7 @@ function maskedLit(): Case {
   return { resources: { seq: 1, commands: [texturedQuad(1) as MeshCommand, half, material] }, world, views };
 }
 
-function waterSkipped(): Case {
+function waterPaths(): Case {
   // The water's base-colour texture holds (70, 130, 150); its factor is white, so unlit it draws the texel as it is.
   const texel: Rgba = [70, 130, 150, 255];
   const water: MaterialCommand = { ...flatMaterial(2, [255, 255, 255, 255]), textures: [2, 0, 0, 0, 0], kind: 'water' };
@@ -219,7 +220,16 @@ function waterSkipped(): Case {
   return {
     resources: { seq: 1, commands: [texturedQuad(1) as MeshCommand, flatTexture(2, texel, true), stone, water] }, world,
     views: [
-      { frame: lit, samples: [litSample('a standard row, lit', lit, 16, 32, -5, 931, { material: stone, texels: {}, tint: WHITE, light: [255, 255], ...QUAD_FRAGMENT }), skySample('the water row, skipped: the sky', lit, 48, 32)] },
+      {
+        frame: lit,
+        samples: [
+          litSample('a standard row, lit', lit, 16, 32, -5, 931, { material: stone, texels: {}, tint: WHITE, light: [255, 255], ...QUAD_FRAGMENT }),
+          {
+            name: 'the water row, lit: the water path', x: 48, y: 32, entityId: 932, depth: depthAt(-5),
+            color: waterFragment(lit, { texels: {}, depthAlpha: 1, light: [255, 255], position: pixelAt(48, 32, -5), ...QUAD_FRAGMENT }).color,
+          },
+        ],
+      },
       { frame: unlit, samples: [{ name: 'the water row, unlit: its base colour', x: 48, y: 32, entityId: 932, color: [texel[0], texel[1], texel[2]], depth: depthAt(-5) }] },
       {
         frame: role,
@@ -229,12 +239,12 @@ function waterSkipped(): Case {
         ],
       },
     ],
-    skipped: [1, 0, 0],
+    skipped: [0, 0, 0],
   };
 }
 
 const BUILD: Record<LitCaseName, () => Case> = {
-  'sky-perspective': skyPerspective, 'terrain-lit': terrainLit, 'normal-mip-bias': normalMipBias, 'masked-lit': maskedLit, 'water-skipped': waterSkipped,
+  'sky-perspective': skyPerspective, 'terrain-lit': terrainLit, 'normal-mip-bias': normalMipBias, 'masked-lit': maskedLit, 'water-paths': waterPaths,
   'shadow-kernel': shadowKernel, 'shadow-biases': shadowBiases, 'shadow-equality': shadowEquality, 'shadow-fade-position': shadowFadePosition, 'shadow-fade-path': shadowFadePath,
   'masked-mips': maskedMips, 'degenerate-light': degenerateLight,
 };

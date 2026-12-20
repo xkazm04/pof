@@ -56,7 +56,7 @@ export function samplesByFrame(s: ConformanceScene): Map<number, ConformanceSamp
   const b = s.boundary3;
   for (const lit of [
     b.diffuse, b.specular, b.environment, b.ambient, b.emissive, b.fog, b.displayCurve, b.stylisedBands, b.stylisedShade, b.stylisedSuppression, b.sunVisibility,
-    b.rowTint, b.debugOutputs, b.shadow, b.shadowPart, b.maskedCoverage,
+    b.rowTint, b.debugOutputs, b.shadow, b.shadowPart, b.water, b.maskedCoverage,
   ]) views.push(...lit.views);
   views.push(b.setAttributes.before, b.setAttributes.after, b.unknownLook.valid, b.wrongLookHash.valid);
   for (const v of views) m.set(v.frame.frame, v.samples.map((p) => ({ ...p })));

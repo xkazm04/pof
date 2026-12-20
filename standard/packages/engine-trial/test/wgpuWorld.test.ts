@@ -60,7 +60,7 @@ const NEEDS_WORLD = 'needs the cooked 1 km world as well: set POF_TRIAL_WORLD=1 
  * Ruling R9 of the phase 3 plan: from Task 8 the adapter speaks boundary version 3 and the built kernel, still at
  * boundary 2, is refused at init as a stale build until Task 13 rebuilds it. Every case of this file needs the kernel
  * drawing, so each is skipped with this reason in that window (`wgpu.test.ts` asserts the refusal itself, on both APIs).
- * Task 13 removes the skip in `needs` below and restores the cases: step a then expects the forty-two steps.
+ * Task 13 removes the skip in `needs` below and restores the cases: step a then expects the forty-three steps.
  */
 const STALE_UNTIL_TASK_13: string = 'the built kernel is at boundary 2 and is refused at init as a stale build until the phase 3 plan\'s Task 13 rebuilds it for boundary version 3 (ruling R9)';
 const MINI = fileURLToPath(new URL('../../engine-world/test/fixtures/mini-world/', import.meta.url));

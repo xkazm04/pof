@@ -4,12 +4,12 @@
  * `POF_TRIAL_GPU=1`; the case on the pilot world also needs `POF_TRIAL_WORLD=1` and the pilot cooked beside the control
  * world (`pilot-r2`). Otherwise each case is skipped with its reason. For each API:
  *
- *  a. `mode=conformance`: all forty-two steps pass, the twenty-three of boundary versions 1 and 2 and the nineteen of
- *     version 3, the two that need the shadow map (`shadow`, `shadow-part`) among them, and none is recorded as not
+ *  a. `mode=conformance`: all forty-three steps pass, the twenty-three of boundary versions 1 and 2 and the twenty of
+ *     version 3, the steps that need the shadow map (`shadow`, `shadow-part`, `water`) among them, and none is recorded as not
  *     run: the executor reports neither `boundary-v2-drawing` nor `no-shadow-map`.
  *  b. `mode=lit-cases`: what the contract states and no conformance step pins (`harness/litCases.ts`): the sky's
  *     per-pixel view ray under a perspective projection, a lit terrain-layout surface, the normal mip bias of the
- *     stylised look and none in the realistic one, masked coverage in a lit frame, and a water row skipped and counted.
+ *     stylised look and none in the realistic one, masked coverage in a lit frame, and a water row on each of its paths (lit, unlit, stored role).
  *  c. Unlit frames are unchanged (ruling 2). `mode=conformance&digests=1` answers a digest of every capture of the
  *     sequence, two views of the control world (catalog revision 1, so every row's tint is white) and two pilot views
  *     are captured unlit with their colour. With `POF_TRIAL_DIGESTS=<dir>` the digests are written to `<dir>/<api>.json`
@@ -195,7 +195,7 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
 
   for (const api of APIS) {
     describe(api, () => {
-      it(`a. ${api}: mode=conformance passes all forty-two steps, the two shadow steps among them`, async ({ skip }) => {
+      it(`a. ${api}: mode=conformance passes all forty-three steps, the shadow and water steps among them`, async ({ skip }) => {
         if (!GPU) skip(NEEDS_GPU);
         const { world: r, page } = await open(mini!, `mode=conformance&world=mini&executor=poof&api=${api}`);
         await page.close();
@@ -212,13 +212,13 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
         expect(steps.slice(0, 23).filter((s) => !s.ok).map((s) => [s.name, s.detail])).toEqual([]);
         // Every lit step passes, the two that need the shadow map among them.
         const lit = steps.filter((s) => (BOUNDARY_3_STEPS as readonly string[]).includes(s.name));
-        expect(lit).toHaveLength(19);
+        expect(lit).toHaveLength(20);
         expect(lit.filter((s) => !s.ok).map((s) => [s.name, s.detail])).toEqual([]);
         expect(steps.filter((s) => !s.ok)).toEqual([]);
         expect(r.info!.maxAnisotropy).toBeGreaterThanOrEqual(1);
       }, RESULT_MS);
 
-      it(`b. ${api}: mode=lit-cases: the sky's per-pixel view ray under a perspective projection, a lit terrain surface, the normal mip bias, masked coverage lit, a water row skipped`, async ({ skip }) => {
+      it(`b. ${api}: mode=lit-cases: the sky's per-pixel view ray under a perspective projection, a lit terrain surface, the normal mip bias, masked coverage lit, a water row on each path`, async ({ skip }) => {
         if (!GPU) skip(NEEDS_GPU);
         const { world: r, page } = await open(mini!, `mode=lit-cases&world=mini&executor=poof&api=${api}`);
         await page.close();

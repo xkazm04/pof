@@ -5,7 +5,7 @@
  * is skipped with its reason. For each API:
  *
  *  a. `mode=conformance`: the twenty-three steps of boundary versions 1 and 2 pass, none of them not run, and the texture
- *     steps compared real texels; of the nineteen version 3 steps the two look refusals pass and the other seventeen are
+ *     steps compared real texels; of the twenty version 3 steps the two look refusals pass and the other eighteen are
  *     not run (`boundary-v2-drawing`) until the lit drawing lands.
  *  b. The phase 1a probe still passes (`runMatrix`).
  *  c. `mode=views` on the mini world at the spawn and at a look down from 60 m above its centre: the ids and depth pass
@@ -235,10 +235,10 @@ describe('engine-exec-playcanvas at boundary version 2 (installed Chrome, real G
           // The twenty-three steps of boundary versions 1 and 2 all ran.
           expect(r.conformance!.slice(0, 23).filter((s) => s.notRun)).toEqual([]);
           // Boundary version 3: this executor still draws as version 2 until its lit drawing lands (the phase 3 plan's Task 13), so it runs the two
-          // look refusals and records the other seventeen steps as not run, each with that reason.
+          // look refusals and records the other eighteen steps as not run, each with that reason.
           expect(r.info!.features).toContain('boundary-v2-drawing');
           expect(r.conformance!.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(expectedNotRun(r.info!.features, r.info!.executor));
-          expect(r.conformance!.filter((s) => s.notRun)).toHaveLength(17);
+          expect(r.conformance!.filter((s) => s.notRun)).toHaveLength(18);
           process.stdout.write(`playcanvas ${api} conformance (${target}): ${r.conformance!.filter((s) => s.ok && !s.notRun).length} passed, ${r.conformance!.filter((s) => s.notRun).length} not run (${[...new Set(r.conformance!.filter((s) => s.notRun).map((s) => s.detail))].join('; ')}), ${r.conformance!.filter((s) => !s.ok).length} failed\n`);
           // Real texels: no texture step says its colours were not checked.
           for (const name of TEXTURE_STEPS) expect([name, r.conformance!.find((s) => s.name === name)!.detail]).toEqual([name, '']);
