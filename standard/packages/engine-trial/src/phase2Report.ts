@@ -33,6 +33,8 @@ export const COMMON_TARGET_ORDER: readonly TextureTarget[] = ['bc7', 'astc4x4', 
 /** The route of the settled exit check, and its poses: transitions 0 to 100 (`ROUTE_TRANSITIONS + 1` of `harness/worldRoute.ts`). */
 export const EXIT_ROUTE = 'rural-fast';
 export const EXIT_ROUTE_POSES = 101;
+/** The size of every capture and reference (`REFERENCE_SIZE` of `src/views.ts`), repeated here as the view ids are (a test holds them equal). */
+export const PHASE2_CAPTURE_SIZE = { width: 320, height: 180 } as const;
 /** The desktop envelope's working set, 800 MiB: no settled pass may hold more in the ledger. */
 export const LEDGER_CEILING = 838_860_800;
 /** The twelve outdoor views (`src/views.ts` `VIEW_IDS`), repeated here so this module stays free of the views' imports. */
@@ -150,15 +152,21 @@ export interface Phase2Browser { id: BrowserId; version: string; renderer: Measu
 /**
  * The code a run ran, read from git and the kernel's build output: HEAD, the tree of `standard/` at HEAD
  * (`git rev-parse HEAD:standard`), the paths `git status --porcelain -- standard` lists as changed or untracked
- * (`standard/trials/evidence/`, the run's own output folder, left out), and the sha256 of the served kernel
- * (`standard/kernels/poof-kernel/pkg/poof_kernel_bg.wasm`, which git ignores). `unmeasured` where git or the file
- * cannot say.
+ * (`standard/trials/evidence/`, the run's own output folder, left out), and the sha256 of the two served kernel files
+ * (`standard/kernels/poof-kernel/pkg/poof_kernel_bg.wasm` and its glue `poof_kernel.js`, which git ignores).
+ * `unmeasured` where git or the file cannot say.
+ *
+ * What a run EXECUTES is the tree of `standard/`, its uncommitted changes and the two kernel files: a change in any of
+ * them during a run voids its verdict (`codeProblems`). `commit` is recorded and printed, and does not void by itself:
+ * other sessions commit to this checkout, and a commit that leaves the tree of `standard/` unchanged changes nothing the
+ * run executes (`codeNotes`).
  */
 export interface CodeState {
   commit: Measured<string>;
   standardTree: Measured<string>;
   dirty: Measured<string[]>;
   kernelWasmSha256: Measured<string>;
+  kernelGlueSha256: Measured<string>;
 }
 
 export const CULL_CHECK_FORMAT = 'pof.trial-cull-check/1';
@@ -200,7 +208,8 @@ export interface Phase2Report {
   /**
    * The code at the start and at the end of the run (the trial server serves the working tree live for hours in a
    * checkout other sessions commit to). `end` is `unmeasured` in a report written while the run was still going. A
-   * verdict needs both, equal, with nothing dirty: see `codeProblems`.
+   * verdict needs both, with what the run executes equal at both (the tree of `standard/`, the kernel files) and nothing
+   * dirty: see `codeProblems`; a HEAD that moved over an unchanged tree is a note (`codeNotes`).
    */
   code: { start: CodeState; end: Measured<CodeState> };
   /** Any filter given (`--only`, `--browsers`, `--passes`, `--modes`, `--route-limit`, `--timed-seconds`): never a verdict. */
@@ -216,7 +225,7 @@ export interface Phase2Report {
    * The references the captures were compared with, recorded apart from the world: the index's catalog, policy and size
    * (each must equal the world's, or the run is refused before a browser launches), the sha256 of `index.json` as the
    * runner read it (every route page must report the same hash), and how the index compares with the committed
-   * `standard/trials/phase2/references-index.json`: `[]` when every entry's id, sha256, pose and draw hash are equal,
+   * `standard/trials/phase2/references-index.json`: `[]` when every entry is equal field by field (id, file, sha256, pose, camera cell, counts, draw hash, holes, terrain entities),
    * the differences otherwise, `unmeasured` when the committed copy is absent (a full run refuses to start unless `[]`).
    */
   references: {
@@ -265,14 +274,37 @@ export interface Phase2Verdict {
   reasons: string[];
   /** Required cells absent from the report. */
   missing: CellKey2[];
+  /** What is worth saying and voids nothing: HEAD moved during the run while the tree of `standard/` did not change. */
+  notes: string[];
+}
+
+/** The conformance steps every probe page runs: `CONFORMANCE_STEPS` of `harness/conformance.ts` (a test holds the two equal). */
+export const PROBE_CONFORMANCE_STEPS = 23;
+
+/**
+ * Why a probe page does not vouch for its executor and API (R39); undefined when it does. The probe must have passed,
+ * and its conformance sequence must be whole: all `PROBE_CONFORMANCE_STEPS` steps run and none failed. A step that was
+ * not run counts as ok in the probe's own status (an executor still at an older boundary skips the newer steps), so the
+ * status alone does not say the 23 steps were checked; an `unmeasured` count says nothing was.
+ */
+export function probeProblem(p: ProbeRecord): string | undefined {
+  if (p.status !== 'pass') return `probe: ${p.status}${p.detail ? `: ${p.detail}` : ''}`;
+  const k = p.conformance;
+  if (k === 'unmeasured') return 'probe: the conformance steps are unmeasured (the probe page reported none)';
+  if (k.failed !== 0 || k.notRun !== 0 || k.total !== PROBE_CONFORMANCE_STEPS) {
+    return `probe: conformance ${k.passed} of ${k.total} steps passed (${k.failed} failed, ${k.notRun} not run): all ${PROBE_CONFORMANCE_STEPS} must run and pass`;
+  }
+  return undefined;
 }
 
 /** Why a required cell does not meet the phase's conditions; empty when it does. `indexSha256` is the reference index the runner checked. */
 export function cellProblems(c: Phase2Cell, thresholds: Thresholds, indexSha256: Measured<string>): string[] {
   const why: string[] = [];
   if (c.status === 'unsupported') return [`unsupported: ${c.detail}`];
-  // R39: the probe page ran the probe scene and the conformance steps on this executor and API; its failure is the cell's.
-  if (c.probe.status !== 'pass') why.push(`probe: ${c.probe.status}${c.probe.detail ? `: ${c.probe.detail}` : ''}`);
+  // R39: the probe page ran the probe scene and the conformance steps on this executor and API; its failure is the cell's,
+  // and so is a conformance sequence that did not run whole.
+  const probe = probeProblem(c.probe);
+  if (probe !== undefined) why.push(probe);
   if (c.onCommonTarget !== true) {
     why.push(c.onCommonTarget === false
       ? `ran texture target ${String(c.target)}, not the common target ${String(c.commonTarget)}`
@@ -364,8 +396,9 @@ export function codeStateProblems(s: CodeState, when: 'start' | 'end'): string[]
 
 /**
  * Why the run cannot vouch for the code it ran; empty when it can. The code must be identified at the start and at the
- * end, be the same at both (HEAD, the tree of `standard/` and the served kernel), and `standard/` must have had no
- * uncommitted change at either end.
+ * end, what the run executes must be the same at both (the tree of `standard/` and the two served kernel files), and
+ * `standard/` must have had no uncommitted change at either end. HEAD moving is not one of them: with the tree of
+ * `standard/` unchanged it is a note (`codeNotes`); when the tree changed with it, the tree is what is named here.
  */
 export function codeProblems(code: Phase2Report['code']): string[] {
   const { start, end } = code;
@@ -375,10 +408,21 @@ export function codeProblems(code: Phase2Report['code']): string[] {
     return why;
   }
   why.push(...codeStateProblems(end, 'end'));
-  if (start.commit !== end.commit) why.push(`HEAD moved during the run (${start.commit} to ${end.commit})`);
   if (start.standardTree !== end.standardTree) why.push(`the tree of standard/ changed during the run (${start.standardTree} to ${end.standardTree})`);
   if (start.kernelWasmSha256 !== end.kernelWasmSha256) why.push(`the served kernel changed during the run (${start.kernelWasmSha256} to ${end.kernelWasmSha256})`);
+  if (start.kernelGlueSha256 !== end.kernelGlueSha256) why.push(`the served kernel glue changed during the run (${start.kernelGlueSha256} to ${end.kernelGlueSha256})`);
   return why;
+}
+
+/**
+ * What the code readings are worth saying and void nothing: HEAD moved during the run while the tree of `standard/`
+ * did not change (another session committed elsewhere in the repository; nothing the run executes changed).
+ */
+export function codeNotes(code: Phase2Report['code']): string[] {
+  const { start, end } = code;
+  if (end === 'unmeasured' || start.commit === end.commit) return [];
+  if (start.standardTree === 'unmeasured' || start.standardTree !== end.standardTree) return [];
+  return [`HEAD moved from ${start.commit} to ${end.commit} during the run; the tree of standard/ did not change`];
 }
 
 /** Why the committed culling check does not cover this run; empty when it does. */
@@ -389,6 +433,15 @@ export function cullCheckProblems(c: Measured<CullCheck>, world: { catalogSha256
   if (c.catalogSha256 !== world.catalogSha256) why.push(`the culling check is for catalog ${c.catalogSha256}, the world's is ${world.catalogSha256}`);
   if (c.policy !== world.policy) why.push(`the culling check is for policy ${c.policy}, the pages use ${world.policy}`);
   if (c.equal !== true) why.push(`the culling check failed${c.firstDifference ? `: ${c.firstDifference.pose} differs in ${c.firstDifference.what} at (${c.firstDifference.x}, ${c.firstDifference.y})` : ''}`);
+  // An `equal` over other poses, at another size, or with nothing culled judged something else, or nothing.
+  const views = PHASE2_VIEW_IDS.length;
+  if (c.poses !== views + EXIT_ROUTE_POSES || c.views !== views || c.routePoses !== EXIT_ROUTE_POSES) {
+    why.push(`the culling check covers ${String(c.poses)} poses (${String(c.views)} views, ${String(c.routePoses)} route poses), not the ${views + EXIT_ROUTE_POSES} reference poses (${views} views, ${EXIT_ROUTE_POSES} route poses)`);
+  }
+  if (c.size?.width !== PHASE2_CAPTURE_SIZE.width || c.size?.height !== PHASE2_CAPTURE_SIZE.height) {
+    why.push(`the culling check's captures are ${String(c.size?.width)} x ${String(c.size?.height)}, not ${PHASE2_CAPTURE_SIZE.width} x ${PHASE2_CAPTURE_SIZE.height}`);
+  }
+  if (!(c.culledInstances > 0)) why.push(`the culling check judged nothing: its culling left out ${String(c.culledInstances)} instances`);
   return why;
 }
 
@@ -401,8 +454,9 @@ export function cullCheckProblems(c: Measured<CullCheck>, world: { catalogSha256
  * the reference index the runner checked), and a late-arrival run that passed with no problem, no step that held
  * nothing and a release that left nothing. Findings and reported cells never block; the timed traversal is never a
  * condition. There is no verdict, though the reasons are still listed, for a partial run, while the thresholds are not
- * frozen, when the code changed or was dirty during the run (`codeProblems`), when the references are not the
- * committed ones, or without a passing culling check for the world.
+ * frozen, when what the run executes changed or was dirty during the run (`codeProblems`: the tree of `standard/`, its
+ * uncommitted changes, the served kernel files; a moved HEAD over an unchanged tree is only a note), when the
+ * references are not the committed ones, or without a passing culling check for the world's reference poses.
  */
 export function phaseCheck(r: Phase2Report): Phase2Verdict {
   const reasons: string[] = [];
@@ -425,7 +479,7 @@ export function phaseCheck(r: Phase2Report): Phase2Verdict {
   else if (d.length > 0) noVerdict.push(`the references differ from the committed index (${d.slice(0, 2).join('; ')}${d.length > 2 ? '; ...' : ''})`);
   noVerdict.push(...cullCheckProblems(r.cullCheck, r.world));
   const pass = noVerdict.length === 0 && reasons.length === 0;
-  return { verdict: noVerdict.length > 0 ? 'no-verdict' : pass ? 'pass' : 'blocked', pass, noVerdict, reasons, missing };
+  return { verdict: noVerdict.length > 0 ? 'no-verdict' : pass ? 'pass' : 'blocked', pass, noVerdict, reasons, missing, notes: codeNotes(r.code) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -458,7 +512,7 @@ const routeSummary = (r: RouteRecord): string =>
   `${r.passes.map((p) => `${p.passed}/${p.passed + p.failed}`).join(', ')} poses; exit check ${r.exitCheck.pass ? 'pass' : 'no'}; release ${r.release === 'unmeasured' ? UNMEASURED : r.release.zero ? 'zero' : 'NOT zero'}`;
 const lateSummary = (r: LateRecord): string => `${r.steps.length} steps, ${r.ticks} ticks, ${r.problems.length} problems, zero at end ${String(r.zeroLiveAtEnd)}`;
 const timedSummary = (r: TimedRecord): string =>
-  `${r.valid ? '' : 'INVALID (page hidden), '}${r.stalled ? 'STALLED, ' : ''}work p95 ${num(r.work.totalMs.p95, 'ms')}, interval p95 ${num(r.frameMs.p95, 'ms')}, ${r.frames} frames, ${num(r.metres)} of ${num(r.lengthMetres)} m`;
+  `${r.valid ? '' : 'INVALID (page hidden), '}${r.stalled ? 'STALLED, ' : ''}spine p95 ${num(r.work.spineMs.p95, 'ms')}, upload wait p95 ${num(r.work.uploadWaitMs.p95, 'ms')}, render p95 ${num(r.work.renderMs.p95, 'ms')}, interval p95 ${num(r.frameMs.p95, 'ms')}, ${r.frames} frames, ${num(r.metres)} of ${num(r.lengthMetres)} m`;
 
 /** The probe page's result in a cell: its status and how many conformance steps passed. */
 function probeText(p: ProbeRecord): string {
@@ -543,7 +597,7 @@ function boundaryLines(cells: readonly Phase2Cell[]): string[] {
     }
   }
   out.push(
-    '', 'The host page\'s work for the route page (every pass, the cold start and the reference files; measured in the host page and copied by the runner). Fetch work: each request from its `fetch` call to its body in hand (the server\'s read and the loopback transfer; requests overlap, so it still sums concurrent HTTP). Verify work: sha256 of what was fetched.',
+    '', 'The host page\'s work for the route page (every pass, the cold start and the reference files; measured in the host page and copied by the runner). Fetch work: each request from its `fetch` call to its body in hand (the browser\'s queueing for a socket, the server\'s read and the loopback transfer; requests overlap, so it still sums concurrent HTTP). Verify work: sha256 of what was fetched.',
     '',
     '| cell | chunk requests / refused | chunk bytes | chunk fetch WORK | chunk verify WORK | documents: requests, fetch + verify | references: requests, fetch |',
     '| --- | ---: | ---: | ---: | ---: | --- | --- |',
@@ -607,16 +661,16 @@ function timedLines(cells: readonly Phase2Cell[]): string[] {
     '', '## Timed traversal: one traversal per cell, fixed order, one machine (recorded, never a pass condition)', '',
     'Each cell is one real-time traversal, in the run\'s fixed order, with no repeat and no cooldown, in one GPU process per browser: differences of a few percent between cells are not findings. The page answers `fail` when a frame was not drawn, when the executor reported a GPU error after a frame it had answered as drawn (late errors), or when animation frames stopped. A traversal from a page that was hidden on some frame is INVALID: a hidden page throttles animation frames.',
     '',
-    'Work: milliseconds on the page\'s thread per frame, as p50 / p95 / p99 / max: the awaited runtime tick, the frame plan, the executor\'s `render` call, and their sum. This is what the page spends; the GPU process\'s own time is in no figure. Refresh: the display\'s refresh interval measured over idle animation frames before the clock starts, and the clock\'s resolution.',
+    'Per-frame times: milliseconds of wall time on the page\'s thread, as p50 / p95 / p99 / max; none is CPU time and the GPU process\'s own time is in none. Tick wall: the awaited runtime tick, which is not one kind of work: it is the spine plus the upload wait. Upload wait: the tick\'s time inside the executor (`applyResources` and `applyWorld`: its uploads and GPU object creation, which differ per executor) INCLUDING what the executor waits for before it answers, on WebGPU its error scopes\' answer from the GPU process, during which the browser may run other tasks, on WebGL2 the synchronous `getError`. Spine: tick wall minus upload wait, the runtime\'s own part of the tick (the same code for every executor), an upper bound on its CPU work. Plan: the frame plan. Render: the executor\'s `render` call alone. Refresh: the display\'s refresh interval measured over idle animation frames before the clock starts, and the clock\'s resolution.',
     '',
-    '| cell | valid | frames | metres | refresh interval (clock resolution) | work: tick | work: plan | work: render | work: tick + plan + render | harness reads | undrawn | late errors | render error | problems |',
-    '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |',
+    '| cell | valid | frames | metres | refresh interval (clock resolution) | tick wall | upload wait | spine | plan | render | tick wall + plan + render | harness reads | undrawn | late errors | render error | problems |',
+    '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |',
   ];
   for (const c of rows) {
     const t = timedOf(c)!;
     const valid = `${t.valid ? 'yes' : 'INVALID (page hidden)'}${t.stalled ? ', STALLED (no animation frame)' : ''}`;
     const late = t.lateErrorFrames === 0 ? '0' : `${t.lateErrorFrames}: ${esc(t.lateErrors.join('; ')).slice(0, 200)}`;
-    out.push(`| ${label(c)} | ${valid} | ${num(t.frames)} | ${num(Math.round(t.metres))} / ${num(Math.round(t.lengthMetres))} | ${num(t.display.refreshMs, 'ms')} (${num(t.display.clockResolutionMs, 'ms')}) | ${four(t.work.tickMs)} | ${four(t.work.planMs)} | ${four(t.work.renderMs)} | ${four(t.work.totalMs)} | ${four(t.work.harnessMs)} | ${t.undrawnFrames} | ${late} | ${t.renderError === 'unmeasured' ? 'none' : esc(t.renderError).slice(0, 160)} | ${t.problems.length === 0 ? 'none' : esc(t.problems.join('; ')).slice(0, 200)} |`);
+    out.push(`| ${label(c)} | ${valid} | ${num(t.frames)} | ${num(Math.round(t.metres))} / ${num(Math.round(t.lengthMetres))} | ${num(t.display.refreshMs, 'ms')} (${num(t.display.clockResolutionMs, 'ms')}) | ${four(t.work.tickWallMs)} | ${four(t.work.uploadWaitMs)} | ${four(t.work.spineMs)} | ${four(t.work.planMs)} | ${four(t.work.renderMs)} | ${four(t.work.totalMs)} | ${four(t.work.harnessMs)} | ${t.undrawnFrames} | ${late} | ${t.renderError === 'unmeasured' ? 'none' : esc(t.renderError).slice(0, 160)} | ${t.problems.length === 0 ? 'none' : esc(t.problems.join('; ')).slice(0, 200)} |`);
   }
   out.push(
     '', 'Intervals between animation frames, quantised to the display\'s refresh interval: an interval lasts a whole number of refreshes, so these percentiles say how many refreshes frames took, not what the renderer cost (the desktop envelope\'s gates, p95 16.7 ms and p99 25 ms, are one refresh at 60 Hz: 16.7 against 16.9 ms is timer rounding). Share: the fraction of intervals that lasted one, two, and three or more refreshes. Slow frames: intervals over 100 ms, with the upload bytes and batches of the tick that filled them.',
@@ -630,9 +684,9 @@ function timedLines(cells: readonly Phase2Cell[]): string[] {
     out.push(`| ${label(c)} | ${four(t.frameMs)} | ${share(t)} | ${slow} |`);
   }
   out.push(
-    '', 'Cells shown from a parent, a lower bound: terrain drawn coarser than the policy wants at that distance, gathered only on frames where the runtime counts such a cell or the tick reports a problem (episodes; cell-frames summed; the runtime\'s own fallback count summed over every frame beside it). Nearest: the smallest ground distance from the camera to such a cell when it first showed. How far streaming lags the camera belongs to the decode path (the requests in flight wait for the decode workers; detail is last in the request order), not to the level policy.',
+    '', 'Cells shown from a parent: terrain drawn coarser than the policy wants at that distance, gathered only on frames where the runtime counts such a cell or the tick reports a problem, so the counts are a lower bound (episodes; cell-frames summed; the runtime\'s own fallback count summed over every frame beside it). Nearest observed: the smallest ground distance from the camera to such a cell when it first showed, among the stretches gathered; the true nearest may be smaller. How far streaming lags the camera belongs to the decode path (the requests in flight wait for the decode workers; detail is last in the request order), not to the level policy.',
     '',
-    '| cell | requests in flight / decode workers | parent episodes / cell-frames | runtime fallback cell-frames | nearest parent cell | longest parent stretch |',
+    '| cell | requests in flight / decode workers | parent episodes / cell-frames | runtime fallback cell-frames | nearest observed parent cell (the true nearest may be smaller) | longest parent stretch |',
     '| --- | ---: | ---: | ---: | ---: | --- |',
   );
   for (const c of rows) {
@@ -704,8 +758,8 @@ function noteLines(cells: readonly Phase2Cell[]): string[] {
 
 function codeLines(r: Phase2Report): string[] {
   const one = (s: Measured<CodeState>): string => (s === 'unmeasured' ? UNMEASURED
-    : `HEAD ${s.commit}, tree of standard/ ${s.standardTree}, ${s.dirty === 'unmeasured' ? 'cleanliness unmeasured' : s.dirty.length === 0 ? 'standard/ clean' : `standard/ DIRTY (${s.dirty.length} paths: ${esc(s.dirty.slice(0, 5).join(', '))})`}, kernel wasm sha256 ${s.kernelWasmSha256}`);
-  return [`- code at the start: ${one(r.code.start)}`, `- code at the end: ${one(r.code.end)}`];
+    : `HEAD ${s.commit}, tree of standard/ ${s.standardTree}, ${s.dirty === 'unmeasured' ? 'cleanliness unmeasured' : s.dirty.length === 0 ? 'standard/ clean' : `standard/ DIRTY (${s.dirty.length} paths: ${esc(s.dirty.slice(0, 5).join(', '))})`}, kernel wasm sha256 ${s.kernelWasmSha256}, kernel glue sha256 ${s.kernelGlueSha256}`);
+  return [`- code at the start: ${one(r.code.start)}`, `- code at the end: ${one(r.code.end)}`, ...codeNotes(r.code).map((n) => `- note: ${n}`)];
 }
 
 function cullLine(r: Phase2Report): string {
@@ -724,7 +778,7 @@ export function phase2Markdown(r: Phase2Report): string {
   const v = phaseCheck(r);
   const head = v.verdict === 'no-verdict' ? `**no verdict** (${v.noVerdict.map(esc).join('; ')})` : `**${v.verdict}**`;
   const d = r.references.committedDifferences;
-  const committed = d === 'unmeasured' ? 'not compared with the committed index' : d.length === 0 ? 'every entry equal to the committed index (id, sha256, pose, draw hash)' : `DIFFERS from the committed index: ${esc(d.slice(0, 3).join('; '))}`;
+  const committed = d === 'unmeasured' ? 'not compared with the committed index' : d.length === 0 ? 'every entry equal to the committed index, field by field' : `DIFFERS from the committed index: ${esc(d.slice(0, 3).join('; '))}`;
   const out: string[] = [
     '# Phase 2: static renderers on the 1 km world', '',
     `- phase check: ${head}; ${v.reasons.length} blocking condition(s) in required cells, ${v.missing.length} required cell(s) missing`,

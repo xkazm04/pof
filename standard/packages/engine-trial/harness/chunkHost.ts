@@ -39,7 +39,9 @@ export interface ServiceCounters {
   ignored: number;
   /**
    * Work, in milliseconds: every answered request's HTTP time, from its `fetch` call to its body in hand, summed. It
-   * holds the server's read and the loopback transfer, and none of the frame's waiting or the message hand-off.
+   * holds the browser's own queueing of the request (a browser opens a limited number of connections to one host, so
+   * with more requests in flight a request waits for a socket inside `fetch`), the server's read and the loopback
+   * transfer. It holds none of the frame's event-loop waiting and none of the message hand-off between the two pages.
    * Requests overlap (the frame keeps up to its pipeline's concurrency in flight), so the sum can exceed elapsed time.
    */
   fetchMs: number;

@@ -6,7 +6,7 @@
  * Before any browser launches, the run opens the world (`openReferenceWorld`: the catalog must hash to `world.json`'s
  * record) and the references at `.refs/<policy>/index.json`, and refuses an index whose catalog, policy or size is not
  * the world's (`referenceProblems`). The references live outside git, so a full run also requires the committed
- * `standard/trials/phase2/references-index.json` and that every entry's id, sha256, pose and draw hash equal the world
+ * `standard/trials/phase2/references-index.json` and that every entry, field by field (terrain entities included), equal the world
  * folder's (`indexDifferences`); the route pages echo the sha256 of the index they read, which the phase check requires
  * to be the runner's. A full run also needs the committed culling check (`cull-check.json`, `cullCheck.ts`) to pass for
  * the world's catalog, and `standard/` to have no uncommitted change.
@@ -54,11 +54,11 @@ import { browserVersion, firstLine, launchBrowser } from './matrix.ts';
 import type { Measured } from './phase2.ts';
 import {
   COMMON_TARGET_ORDER, EXIT_ROUTE, MODE_ORDER, PHASE2_APIS, PHASE2_BROWSERS, PHASE2_EXECUTORS, PHASE2_FORMAT, PHASE2_VIEW_IDS, cellName, codeStateProblems,
-  cullCheckProblems, phase2Markdown, phaseCheck, roleOf, type CellKey2, type CodeState, type CullCheck, type LateRecord, type ModeName, type ModeRecord,
+  cullCheckProblems, phase2Markdown, phaseCheck, probeProblem, roleOf, type CellKey2, type CodeState, type CullCheck, type LateRecord, type ModeName, type ModeRecord,
   type Phase2Api, type Phase2Browser, type Phase2Cell, type Phase2Executor, type Phase2Report, type ProbeRecord, type RouteRecord, type TimedRecord, type ViewRecord,
   type ViewsRecord,
 } from './phase2Report.ts';
-import { openReferenceWorld, readReference, type ReferenceIndex } from './references.ts';
+import { openReferenceWorld, readReference, type ReferenceEntry, type ReferenceIndex } from './references.ts';
 import type { BrowserId, CellStatus } from './report.ts';
 import { startTrialServer } from './server.ts';
 import { REFERENCE_SIZE } from './views.ts';
@@ -102,6 +102,8 @@ export const CULL_CHECK_FILE = fileURLToPath(new URL('../../../trials/phase2/cul
 const REPO = fileURLToPath(new URL('../../../../', import.meta.url));
 /** The kernel the trial server serves at `/kernel/poof_kernel_bg.wasm` (git-ignored build output). */
 const KERNEL_WASM = fileURLToPath(new URL('../../../kernels/poof-kernel/pkg/poof_kernel_bg.wasm', import.meta.url));
+/** Its wasm-bindgen glue, served at `/kernel/poof_kernel.js`: the other half of what the kernel's pages execute. */
+const KERNEL_GLUE = fileURLToPath(new URL('../../../kernels/poof-kernel/pkg/poof_kernel.js', import.meta.url));
 /** The run's own output folder: a changed file there is the run's evidence, not its code. */
 const EVIDENCE_PATH = 'standard/trials/evidence/';
 /** How long the runner waits for the host page's kept state when a page has answered nothing. */
@@ -133,11 +135,21 @@ export interface OpenedReferences {
 }
 
 /**
- * How the world folder's reference index differs from the committed copy; empty when every entry's id, sha256, pose
- * and draw hash are equal, with the same catalog, policy and size. The `.bin` files and the index live outside git, so
+ * How the world folder's reference index differs from the committed copy; empty when every entry is equal field by
+ * field (id, file, sha256, pose, camera cell, submitted and resident counts, draw hash, holes and terrain entities),
+ * with the same catalog, policy and size. The `.bin` files and the index live outside git, so
  * this is what binds them to the commit: a reference regenerated or edited after the copy was committed is named here.
  * At most ten differences are listed, then a count.
  */
+/** Every field of a reference entry but its id, with the name a difference is reported under. */
+const ENTRY_FIELDS: readonly (readonly [keyof ReferenceEntry, string])[] = [
+  ['sha256', 'sha256'], ['drawHash', 'draw hash'], ['pose', 'pose'], ['file', 'file'], ['cameraCell', 'camera cell'], ['submitted', 'submitted counts'],
+  ['resident', 'resident counts'], ['holes', 'holes'], ['terrainEntities', 'terrain entities'],
+];
+/** A value as JSON with its object keys sorted, so two entries compare by content, whatever order their keys were written in. */
+const canonical = (v: unknown): string =>
+  JSON.stringify(v, (_k, x: unknown) => (typeof x === 'object' && x !== null && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+
 export function indexDifferences(
   world: Pick<ReferenceIndex, 'catalogSha256' | 'policy' | 'size' | 'entries'>, committed: Partial<Pick<ReferenceIndex, 'catalogSha256' | 'policy' | 'size' | 'entries'>>,
 ): string[] {
@@ -146,7 +158,6 @@ export function indexDifferences(
   if (committed.policy !== world.policy) out.push(`policy ${String(committed.policy)} committed, ${world.policy} in the world folder`);
   if (committed.size?.width !== world.size.width || committed.size?.height !== world.size.height) out.push('the capture size differs');
   const theirs = new Map((Array.isArray(committed.entries) ? committed.entries : []).map((e) => [e.id, e]));
-  const POSE = ['x', 'y', 'z', 'yaw', 'pitch', 'fovY', 'near', 'far'] as const;
   for (const e of world.entries) {
     const c = theirs.get(e.id);
     theirs.delete(e.id);
@@ -154,10 +165,9 @@ export function indexDifferences(
       out.push(`${e.id}: not in the committed index`);
       continue;
     }
-    const what: string[] = [];
-    if (c.sha256 !== e.sha256) what.push('sha256');
-    if (c.drawHash !== e.drawHash) what.push('draw hash');
-    if (POSE.some((k) => c.pose?.[k] !== e.pose[k])) what.push('pose');
+    // Whole entries: the runner hands `terrainEntities` from this index to `compareCapture`, where it decides the
+    // terrain verdicts, so a field left out here would be a field nothing binds to the commit.
+    const what = ENTRY_FIELDS.filter(([k]) => canonical(c[k]) !== canonical(e[k])).map(([, name]) => name);
     if (what.length > 0) out.push(`${e.id}: ${what.join(', ')} differ${what.length === 1 ? 's' : ''}`);
   }
   for (const id of theirs.keys()) out.push(`${id}: committed, not in the world folder's index`);
@@ -244,15 +254,17 @@ export function readCodeState(): CodeState {
   };
   const hash = (s: Measured<string>): Measured<string> => (/^[0-9a-f]{40}$/.test(s) ? s : UNMEASURED);
   const status = git('status', '--porcelain', '--', 'standard');
-  let kernelWasmSha256: Measured<string> = UNMEASURED;
-  try {
-    if (existsSync(KERNEL_WASM)) kernelWasmSha256 = sha256(new Uint8Array(readFileSync(KERNEL_WASM)));
-  } catch {
-    // An unreadable kernel stays unmeasured.
-  }
+  const fileHash = (file: string): Measured<string> => {
+    try {
+      return existsSync(file) ? sha256(new Uint8Array(readFileSync(file))) : UNMEASURED;
+    } catch {
+      // An unreadable kernel file stays unmeasured.
+      return UNMEASURED;
+    }
+  };
   return {
     commit: hash(git('rev-parse', 'HEAD')), standardTree: hash(git('rev-parse', 'HEAD:standard')), dirty: status === UNMEASURED ? UNMEASURED : dirtyPaths(status),
-    kernelWasmSha256,
+    kernelWasmSha256: fileHash(KERNEL_WASM), kernelGlueSha256: fileHash(KERNEL_GLUE),
   };
 }
 
@@ -636,11 +648,19 @@ async function runMode(x: CellContext, c: PlannedCell, target: TextureTarget | '
 
 const STATUS_RANK: Record<CellStatus, number> = { pass: 0, unsupported: 1, 'not-built': 2, fail: 3 };
 
+/**
+ * The cell's status: the worst of its modes that ran and of its probe. A probe that failed, or whose conformance steps
+ * did not run whole (`probeProblem`), makes the cell `fail` and leads its detail, so a partial run whose probe failed
+ * exits 1 for a cell that is not a finding (`partialFailed`), as the phase check blocks on it.
+ */
 function settleStatus(cell: Phase2Cell): void {
   const ran = MODE_ORDER.map((m) => modeOf(cell, m)).filter((r) => r.status !== 'not-run');
-  cell.status = ran.reduce<CellStatus>((s, r) => (STATUS_RANK[r.status as CellStatus] > STATUS_RANK[s] ? (r.status as CellStatus) : s), 'pass');
-  cell.detail = MODE_ORDER.filter((m) => { const s = modeOf(cell, m).status; return s !== 'pass' && s !== 'not-run'; })
-    .map((m) => `${m}: ${modeOf(cell, m).status}`).join('; ');
+  const probe = probeProblem(cell.probe);
+  cell.status = ran.reduce<CellStatus>((s, r) => (STATUS_RANK[r.status as CellStatus] > STATUS_RANK[s] ? (r.status as CellStatus) : s), probe === undefined ? 'pass' : 'fail');
+  cell.detail = [
+    ...(probe === undefined ? [] : [probe.slice(0, 300)]),
+    ...MODE_ORDER.filter((m) => { const s = modeOf(cell, m).status; return s !== 'pass' && s !== 'not-run'; }).map((m) => `${m}: ${modeOf(cell, m).status}`),
+  ].join('; ');
 }
 
 /** One cell: its modes in order, each its own page(s); a page answering unsupported or not-built ends the cell. */
@@ -664,7 +684,8 @@ async function runCell(x: CellContext, c: PlannedCell, probe: ProbeAnswer, commo
   }
   // R39: a failed probe (the probe scene or a conformance step) is kept and printed, and blocks a required cell in
   // `phaseCheck`; the modes still run, because what they find is evidence too.
-  if (probe.status !== 'pass') log(`${cellName(c)} probe: ${probe.status}: ${probe.detail.slice(0, 300)}`);
+  const probeWhy = probeProblem(cell.probe);
+  if (probeWhy !== undefined) log(`${cellName(c)} ${probeWhy.slice(0, 300)}`);
   const seen = (w: PageWorld): void => {
     if (w.target !== undefined) {
       cell.target = w.target;
@@ -729,7 +750,7 @@ export async function runPhase2Matrix(o: Phase2RunOptions): Promise<Phase2Report
   // working tree live in between.
   const codeStart = readCode();
   const cullCheck = o.cullCheck ?? readCullCheck();
-  log(`code at the start: HEAD ${codeStart.commit}, tree of standard/ ${codeStart.standardTree}, kernel wasm ${codeStart.kernelWasmSha256}${codeStart.dirty !== UNMEASURED && codeStart.dirty.length > 0 ? `, standard/ DIRTY (${codeStart.dirty.length} paths)` : ''}`);
+  log(`code at the start: HEAD ${codeStart.commit}, tree of standard/ ${codeStart.standardTree}, kernel wasm ${codeStart.kernelWasmSha256}, kernel glue ${codeStart.kernelGlueSha256}${codeStart.dirty !== UNMEASURED && codeStart.dirty.length > 0 ? `, standard/ DIRTY (${codeStart.dirty.length} paths)` : ''}`);
   const report = (final: boolean, current?: Phase2Cell): Phase2Report => {
     const gpu = (['chrome-gpu', 'firefox'] as const).map((b) => browsers.find((x) => x.id === b)?.renderer).find((r) => r !== undefined && r !== UNMEASURED) ?? UNMEASURED;
     const ref = o.references;

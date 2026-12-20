@@ -316,6 +316,29 @@ describe('engine-exec-wgpu adapter', () => {
     expect(fake.created).toHaveLength(1);
   });
 
+  it('a viewport side the frame encoding cannot carry is refused by the viewport rule: drawn false with viewport in the error, capture rejects, nothing reaches the kernel', async () => {
+    const fake: Fake = { boundary: CURRENT, created: [], applied: [], seq: 0, trap: ['render', 'capture'] };
+    globalThis.__poofFakeKernel = fake;
+    const ex = executor();
+    expect((await ex.init(INIT)).ok).toBe(true);
+    const s = buildConformanceScene(zeroTextures('rgba8'));
+    // The fake kernel traps on render and capture, so an answer here proves the frame was refused before it was sent.
+    for (const [i, viewport] of [{ width: 64.5, height: 64 }, { width: 64, height: 2 ** 32 + 64 }, { width: Number.NaN, height: 64 }, { width: -1, height: 64 }].entries()) {
+      const f = { ...s.frame, frame: 40 + i, viewport };
+      expect(ex.render(f)).toEqual({ drawn: false });
+      // The words the other executors use: `viewport WxH is outside 1..maxTextureSize`.
+      expect(ex.stats().lastRenderError).toEqual({ frame: 40 + i, message: `viewport ${viewport.width}x${viewport.height} is outside 1..8192` });
+      await expect(ex.capture(f)).rejects.toThrow(`capture failed: viewport ${viewport.width}x${viewport.height} is outside 1..8192`);
+    }
+    expect(ex.isLost()).toBe(false);
+    // The next render that is sent clears it: the kernel's own stats answer again.
+    fake.trap = [];
+    expect(ex.render(s.frame)).toEqual({ drawn: true });
+    expect('lastRenderError' in ex.stats()).toBe(false);
+    // A side of 0 is carried to the kernel, whose own rule refuses it (the fake draws it): the adapter does not decide that one.
+    expect(ex.render({ ...s.frame, viewport: { width: 0, height: 64 } })).toEqual({ drawn: true });
+  });
+
   it('a trap in render or in destroy is caught the same way', async () => {
     const fake: Fake = { boundary: CURRENT, created: [], applied: [], seq: 0, trap: ['render'] };
     globalThis.__poofFakeKernel = fake;

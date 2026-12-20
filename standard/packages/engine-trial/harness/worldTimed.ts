@@ -7,8 +7,9 @@
  * frame moves the camera along the route by the time elapsed since the traversal began (at eye height above the
  * cells' sim heightfields, looking along the segment), runs one runtime tick, plans the frame and calls `render` on
  * the visible canvas. It records two kinds of time that must not be read as one another: the INTERVALS between
- * animation frames, which are the display's (whole refresh intervals), and the WORK of each frame (the tick, the plan
- * and the render call, timed apart on the page's thread). It also records each interval over 100 ms with that tick's
+ * animation frames, which are the display's (whole refresh intervals), and each frame's own times on the page's thread
+ * (wall time, not CPU time): the tick's wall time, split into the runtime's own part (`spineMs`) and its time inside
+ * the executor's batch application with what that waits for (`uploadWaitMs`), the plan and the render call. It also records each interval over 100 ms with that tick's
  * upload bytes and batches, cells shown from a parent, the maxima beside the envelopes' ceilings, and whether the page
  * stayed visible (a hidden page throttles animation frames, so its timings are invalid).
  *
@@ -134,13 +135,25 @@ export interface TimedResult {
    */
   intervalShare: Measured<IntervalShare>;
   /**
-   * WORK per frame, in milliseconds on the page's thread, each a wall time of the page's own call, over every frame:
-   * `tickMs` the awaited runtime tick (the wanted set, the harvest, one resource batch awaited, one world batch),
-   * `planMs` the runtime's frame plan (culling, LODs), `renderMs` the executor's `render` call alone, `totalMs` their
-   * sum. `harnessMs` is the harness's own reading per frame (the executor's and the runtime's `stats`, the parent-cell
-   * bookkeeping): it is inside the interval and is not the renderer's work. The GPU process's time is in none of them.
+   * Per frame, in milliseconds of wall time on the page's thread, over every frame. None of them is CPU time, and the
+   * GPU process's own time is in none of them.
+   *  - `tickWallMs`: the awaited runtime tick from its call to its answer. It is not one kind of work: it is `spineMs`
+   *    plus `uploadWaitMs`.
+   *  - `uploadWaitMs`: the part of the tick the runtime spent in the executor (`TickReport.ms.upload`): the awaited
+   *    `applyResources` of the tick's resource batch and its `applyWorld`. It is the executor's batch application (its
+   *    uploads and GPU object creation, which differ per executor) INCLUDING what the executor waits for before it
+   *    answers: on WebGPU the answer of its error scopes from the GPU process, during which the browser may run other
+   *    tasks of the frame's event loop; on WebGL2 the synchronous `getError` after the batch. 0 on a tick with no batch.
+   *  - `spineMs`: `tickWallMs` minus `uploadWaitMs`: the runtime's own part of the tick (the wanted set, the harvest,
+   *    the levels, the world plan, starting requests). Wall time, so an upper bound on the spine's CPU work.
+   *  - `planMs`: the runtime's frame plan (culling, LODs). `renderMs`: the executor's `render` call alone.
+   *  - `totalMs`: `tickWallMs + planMs + renderMs`.
+   *  - `harnessMs`: the harness's own reading per frame (the executor's and the runtime's `stats`, the parent-cell
+   *    bookkeeping): inside the interval, and no part of the runtime or the renderer.
    */
-  work: { tickMs: Percentiles; planMs: Percentiles; renderMs: Percentiles; totalMs: Percentiles; harnessMs: Percentiles };
+  work: {
+    tickWallMs: Percentiles; uploadWaitMs: Percentiles; spineMs: Percentiles; planMs: Percentiles; renderMs: Percentiles; totalMs: Percentiles; harnessMs: Percentiles;
+  };
   /** Every frame over 100 ms. */
   slowFrames: SlowFrame[];
   /** `render` answered `drawn: false` on this many frames (the first error is in `renderError`). Above 0 the mode answers `fail`. */
@@ -154,11 +167,14 @@ export interface TimedResult {
   lateErrorFrames: number;
   lateErrors: string[];
   /**
-   * Cells shown from a parent, a lower bound: on each frame where the runtime's `fallbackCells` is above 0 or the tick
-   * reported a problem, the terrain the trace draws per cell against `wantedLevels` of the trace's camera cell.
-   * `cellFrames` sums those cells over frames; `fallbackCellFrames` sums the runtime's own `fallbackCells` over every
-   * frame, for comparison; `episodes` counts every stretch; `nearestMetres` is the smallest `startMetres` of any stretch
-   * (`unmeasured` with none); `longest` holds at most the 50 longest stretches. Terrain only: placements drawn at a
+   * Cells shown from a parent: on each frame where the runtime's `fallbackCells` is above 0 or the tick
+   * reported a problem, the terrain the trace draws per cell against `wantedLevels` of the trace's camera cell. The
+   * counts are a lower bound (a stretch on frames that were not gathered is missed). `cellFrames` sums those cells
+   * over frames; `fallbackCellFrames` sums the runtime's own `fallbackCells` over every frame, for comparison;
+   * `episodes` counts every stretch; `nearestMetres` is the smallest `startMetres` of any stretch gathered, the nearest
+   * OBSERVED: the true nearest may be smaller, because a stretch that was never gathered could be nearer, so for the
+   * true nearest distance it is an upper bound, not a lower one (`unmeasured` with none); `longest` holds at most the
+   * 50 longest stretches. Terrain only: placements drawn at a
    * coarser LOD than wanted are not counted.
    */
   parentCells: { episodes: number; cellFrames: number; fallbackCellFrames: number; nearestMetres: Measured<number>; longest: ParentEpisode[] };
@@ -214,8 +230,10 @@ const RANK = { root: 0, shard: 1, 'cell-coarse': 2, 'cell-detail': 3 } as const;
 export const TIMED_NOTES: readonly string[] = [
   'the timed table is one traversal per cell, in a fixed order, on one machine: no repeat, no cooldown between cells, one GPU process per browser',
   'the interval percentiles are quantised to the display\'s refresh interval: an interval lasts one, two or more refreshes, so a p95 of 16.7 against 16.9 ms is timer rounding, and a percentile flips when a few frames miss one refresh',
-  'work times are wall time on the page\'s thread of the awaited tick, the frame plan and the render call; the GPU process\'s own time is in no figure, and a tick awaits its resource batch (on WebGPU an error scope), which can cost a refresh by itself',
-  'cells shown from a parent are a lower bound: gathered only on frames where the runtime counts a cell drawn coarser than wanted or the tick reports a problem, and terrain only',
+  'the per-frame times are wall time on the page\'s thread, not CPU time, and the GPU process\'s own time is in none of them; the tick\'s wall time is not one kind of work: it is the spine plus the upload wait',
+  'upload wait is the executor\'s batch application inside the tick (applyResources and applyWorld: its uploads and GPU object creation, which differ per executor) including what it waits for before it answers: on WebGPU the error scopes\' answer from the GPU process, during which the browser may run other tasks, on WebGL2 the synchronous getError after the batch',
+  'spine is the tick\'s wall time minus the upload wait: the runtime\'s own part of the tick, the same code for every executor; as wall time it is an upper bound on the spine\'s CPU work',
+  'the counts of cells shown from a parent are a lower bound: gathered only on frames where the runtime counts a cell drawn coarser than wanted or the tick reports a problem, and terrain only; the nearest such cell is the nearest observed, and the true nearest may be smaller',
   'how far streaming lags the camera belongs to the decode path (one decode worker behind the requests in flight, detail last in the request order), not to the level policy\'s radii, which only set the lead',
   'an executor keeps a late GPU error only until the next render is issued: it is read before each render and one frame after the last, so an error that arrives later than that is not seen',
   'drawCalls is each executor\'s own count of its last colour pass and is not comparable across executors',
@@ -408,7 +426,7 @@ export async function timed(q: URLSearchParams): Promise<Run> {
 
     const problems = new Set<string>();
     const intervals: number[] = [];
-    const work = { tick: [] as number[], plan: [] as number[], render: [] as number[], total: [] as number[], harness: [] as number[] };
+    const work = { tick: [] as number[], upload: [] as number[], spine: [] as number[], plan: [] as number[], render: [] as number[], total: [] as number[], harness: [] as number[] };
     const slowFrames: SlowFrame[] = [];
     let visible = document.visibilityState === 'visible';
     const onVisibility = (): void => {
@@ -502,6 +520,10 @@ export async function timed(q: URLSearchParams): Promise<Run> {
       if (document.visibilityState !== 'visible') visible = false;
       const t5 = performance.now();
       work.tick.push(t1 - t0);
+      // What the runtime reports apart: the tick's time inside the executor (the awaited applyResources and applyWorld).
+      // The rest of the tick's wall time is the runtime's own.
+      work.upload.push(tick.ms.upload);
+      work.spine.push(Math.max(0, t1 - t0 - tick.ms.upload));
       work.plan.push(t2 - t1);
       work.render.push(t4 - t3);
       work.total.push(t1 - t0 + (t2 - t1) + (t4 - t3));
@@ -531,7 +553,7 @@ export async function timed(q: URLSearchParams): Promise<Run> {
       route: routeId, speed: r.speed, lengthMetres: r.length, metres, secondsCap: cap ?? 'unmeasured', width: size.width, height: size.height, startTicks: start.ticks,
       frames, ms: first === undefined ? 0 : now - first, display, frameMs: percentilesOf(intervals), intervalShare: intervalShares(intervals, display.refreshMs),
       work: {
-        tickMs: percentilesOf(work.tick), planMs: percentilesOf(work.plan), renderMs: percentilesOf(work.render), totalMs: percentilesOf(work.total), harnessMs: percentilesOf(work.harness),
+        tickWallMs: percentilesOf(work.tick), uploadWaitMs: percentilesOf(work.upload), spineMs: percentilesOf(work.spine), planMs: percentilesOf(work.plan), renderMs: percentilesOf(work.render), totalMs: percentilesOf(work.total), harnessMs: percentilesOf(work.harness),
       },
       slowFrames, undrawnFrames: undrawn, renderError: renderError ?? 'unmeasured', lateErrorFrames, lateErrors,
       parentCells: {

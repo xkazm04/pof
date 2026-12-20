@@ -200,7 +200,7 @@ export const FIGURE_NOTES: readonly string[] = [
   'wastedBytes is memory a cancelled or failed request held at its release (compressed, scratch and decoded bytes), not bytes transferred in vain',
   'scratch is held as the estimate of the decode (a texture\'s largest level inflated, 0 for a mesh) from a fetch\'s arrival until its decode answers, never as bytes measured in the decoder; between requests held().scratch reads 0',
   'fetchLatencyMs and decodeLatencyMs are latencies (request to answer, with the wait on the pages\' event loops and in the one decode worker\'s queue), summed over concurrent requests, so they exceed the elapsed time; they are not work',
-  'decodeWorkMs (measured inside the decode worker) and the host page\'s fetchMs and verifyMs (measured in the host page, per page) are work; the host\'s fetchMs still sums overlapping HTTP requests',
+  'decodeWorkMs (measured inside the decode worker) and the host page\'s fetchMs and verifyMs (measured in the host page, per page) are work; the host\'s fetchMs still sums overlapping HTTP requests and holds the browser\'s queueing for a socket',
   'applyResourcesMs ends when the executor returns; GPU uploads complete asynchronously after that and are in no figure',
   'refusedAtCeiling counts ticks that met a refusal at the ledger\'s ceiling, not the resources that could not start',
   'the reconcile compares the ledger\'s kept bytes with the executor\'s own counters; it does not see the catalog and shard documents, the decode worker\'s heaps, an executor\'s transient copies, render targets or instance buffers',

@@ -5,7 +5,8 @@
  * Two kinds of figure, never to be read as one another:
  *  - WORK is time measured where the work happens, with no waiting in it. The decode's own duration is measured inside
  *    the decode worker and travels back in its reply (`decodeWorkMs`). The host page's HTTP and sha256 time is measured
- *    in the host page (`ServiceCounters.fetchMs` and `verifyMs`, `chunkHost.ts`); the frame cannot read it, so the
+ *    in the host page (`ServiceCounters.fetchMs` and `verifyMs`, `chunkHost.ts`; its HTTP time still holds the
+ *    browser's queueing of a request for a socket); the frame cannot read it, so the
  *    runner copies it from the host page into the cell (per page, not per pass).
  *  - LATENCY is the wall time from a request to its answer as the frame sees it, so it holds queueing: a chunk request
  *    waits for the host page's event loop and the message hand-off both ways, and a decode waits behind the others in

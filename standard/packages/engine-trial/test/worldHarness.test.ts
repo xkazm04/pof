@@ -486,10 +486,15 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       expect(t.display.refreshMs).toBeGreaterThan(1);
       expect(t.display.refreshMs).toBeLessThan(200);
       expect(t.display.clockResolutionMs).toBeGreaterThan(0);
-      // Work per frame, each part apart; intervals are the display's and are sorted by how many refreshes they lasted.
-      for (const k of ['tickMs', 'planMs', 'renderMs', 'totalMs', 'harnessMs'] as const) {
+      // Each frame's times apart; intervals are the display's and are sorted by how many refreshes they lasted.
+      for (const k of ['tickWallMs', 'uploadWaitMs', 'spineMs', 'planMs', 'renderMs', 'totalMs', 'harnessMs'] as const) {
         expect([k, typeof t.work[k].p50, typeof t.work[k].p95, typeof t.work[k].max]).toEqual([k, 'number', 'number', 'number']);
       }
+      // The tick's wall time is its time inside the executor (the upload wait) plus the runtime's own (the spine): neither part exceeds the whole.
+      expect(t.work.uploadWaitMs.max as number).toBeLessThanOrEqual(t.work.tickWallMs.max as number);
+      expect(t.work.spineMs.max as number).toBeLessThanOrEqual(t.work.tickWallMs.max as number);
+      expect(t.work.spineMs.p50 as number).toBeGreaterThan(0);
+      expect('tickMs' in t.work).toBe(false);
       expect(t.work.totalMs.max as number).toBeGreaterThanOrEqual(t.work.renderMs.max as number);
       expect(typeof t.frameMs.p95).toBe('number');
       const share = t.intervalShare as { one: number; two: number; threeOrMore: number; intervals: number };
@@ -499,6 +504,8 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       expect(t.parentCells).toMatchObject({ episodes: 0, cellFrames: 0, nearestMetres: 'unmeasured', longest: [] });
       expect(t.notes.some((n) => n.includes('quantised to the display\'s refresh interval'))).toBe(true);
       expect(t.notes.some((n) => n.includes('a lower bound'))).toBe(true);
+      expect(t.notes.some((n) => n.includes('the nearest observed, and the true nearest may be smaller'))).toBe(true);
+      expect(t.notes.some((n) => n.startsWith('upload wait is the executor\'s batch application inside the tick'))).toBe(true);
     } finally {
       await page.close();
     }

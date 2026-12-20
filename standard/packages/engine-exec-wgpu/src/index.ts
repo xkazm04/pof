@@ -11,7 +11,10 @@
  *   shared `createResourceLedger().check` with the kernel's `{ maxTextureSize, textureTargets }`, against the ids of each
  *   kind this adapter has seen accepted. So `seq-gap`, `unknown-id` and `failed` and their order are identical to every
  *   other executor by construction, and a batch refused here never reaches the kernel. A world batch whose arrays
- *   disagree with their counts (which PWC2 cannot carry) is `malformed` here, as the world would say.
+ *   disagree with their counts (which PWC2 cannot carry) is `malformed` here, as the world would say. A viewport side
+ *   that PFR2 cannot carry (not an integer in 0..4294967295: a fraction would arrive truncated) is refused here by the
+ *   contract's viewport rule: `render` answers `drawn: false` with `viewport` in `lastRenderError`, `capture` rejects.
+ *   A side of 0 or above `maxTextureSize` is carried, and the kernel's own viewport rule refuses it.
  * - In the kernel, in Rust: every refusal of the three decoders, and every rule of `commandViolation` and the ledger again
  *   (ids, sizes, indices below the vertex count, parts inside their index buffers, level lengths, the seq), because it
  *   must be memory-safe whatever it is given. A refusal from the kernel reaches the caller as `failed` with the kernel's
@@ -132,6 +135,21 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
   let lastStats: ExecutorStats | undefined;
   /** The frame of the render that met the abort (or the first render after it). */
   let abortedFrame: number | undefined;
+  /**
+   * A viewport the last `render` was refused for here, before encoding: PFR2 carries a u32, so a fractional side would
+   * reach the kernel truncated and its own viewport rule would never see it. Cleared by the next `render`.
+   */
+  let viewportRefused: { frame: number; message: string } | undefined;
+  /**
+   * The contract's viewport rule for what the encoding cannot carry: a side that is not an integer in 0..4294967295
+   * is refused here, in the words every executor uses. A side of 0, or above the limit, is carried and refused by the
+   * kernel's own rule, as before.
+   */
+  const unencodable = (f: FrameRequest): string | undefined => {
+    const ok = (n: number): boolean => Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
+    const { width: w, height: h } = f.viewport;
+    return ok(w) && ok(h) ? undefined : `viewport ${w}x${h} is outside 1..${info?.maxTextureSize ?? 0}`;
+  };
 
   const live = (): KernelHandle => {
     if (!kernel) throw notInitialised();
@@ -272,6 +290,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       held = emptyHeld();
       lastStats = undefined;
       abortedFrame = undefined;
+      viewportRefused = undefined;
       info = got;
       return { ok: true, info: { ...info, features: [...info.features], textureTargets: [...info.textureTargets] } };
     },
@@ -316,8 +335,15 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
 
     render(f: FrameRequest) {
       const k = live();
+      viewportRefused = undefined;
       if (aborted() !== undefined) {
         abortedFrame = f.frame;
+        return { drawn: false };
+      }
+      const bad = unencodable(f);
+      if (bad !== undefined) {
+        // `drawn: false` with `viewport` in the error, as the contract says; encodeFrame would throw for it.
+        viewportRefused = { frame: f.frame, message: bad };
         return { drawn: false };
       }
       try {
@@ -336,6 +362,8 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       const k = live();
       const gone = aborted();
       if (gone !== undefined) throw new Error(`capture failed: ${gone}`);
+      const bad = unencodable(f);
+      if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       let bytes: unknown;
       try {
         bytes = await k.capture(bytesOf(encodeFrame(f)));
@@ -359,7 +387,9 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       const k = live();
       if (aborted() === undefined) {
         try {
-          return (lastStats = stats(k));
+          lastStats = stats(k);
+          // A render refused here never reached the kernel, whose stats still describe the frame before it.
+          return viewportRefused === undefined ? lastStats : { ...lastStats, lastRenderError: { ...viewportRefused } };
         } catch (e) {
           if (trapped(e) === undefined) throw e;
         }
@@ -403,6 +433,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       life = { applying: false };
       lastStats = undefined;
       abortedFrame = undefined;
+      viewportRefused = undefined;
       if (!k) return;
       // The kernel destroys its GPU objects and the device, and on WebGL2 loses its context through
       // WEBGL_lose_context, so the browser can reuse the context's slot. An aborted instance is not asked: its handle

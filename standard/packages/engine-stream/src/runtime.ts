@@ -71,8 +71,10 @@ export interface TickReport {
   /**
    * Milliseconds, each a sum over what this step harvested or did. `decode`: the latency of the successful decodes
    * harvested (call to answer, with a worker's round trip and queue; fetch time is not in it). `decodeWork`: the same
-   * decodes' own work where they ran. `delivery`: assembling the resource batch. `upload`: the awaited `applyResources`
-   * call plus the world batch.
+   * decodes' own work where they ran. `delivery`: assembling the resource batch. `upload`: the step's wall time inside
+   * the executor: the awaited `applyResources` of its resource batch (the executor's uploads and object creation and
+   * whatever it awaits before it answers: on WebGPU its error scopes, during which other tasks may run) plus its
+   * `applyWorld` call; 0 for a step that sent neither batch.
    */
   ms: { decode: number; decodeWork: number; delivery: number; upload: number };
   /** What could not be bound or applied, each reported once: unbindable placements, refused batches, a resource that failed 3 times in a row, an estimate found too small, a device loss. */

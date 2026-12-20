@@ -98,11 +98,16 @@ export interface Decoded {
   /** Triangles per LOD and part; empty for a texture. */
   triangles: number[][];
   /**
-   * Latency: wall time from the decode call to its answer. With a decode worker it holds the round trip and the time
-   * the request waited behind others in the worker's queue, so over concurrent requests it sums to more than elapsed time.
+   * Latency. From `decodeRequest` (what the request pipeline runs and harvests): wall time from the decode call to its
+   * answer; with a decode worker it holds the round trip and the time the request waited behind others in the worker's
+   * queue, so over concurrent requests it sums to more than elapsed time. From `runRequest` (tools and tests, fetch and
+   * decode in one go) the fetch's wall time is added to it: there it is fetch plus decode, not decode alone.
    */
   ms: number;
-  /** Work: the time the decode itself took where it ran (`DecodedTexture.workMs`, `DecodedMeshes.ms`), with no queue in it. */
+  /**
+   * Work: the time the decode itself took where it ran, the whole call inside the decode service
+   * (`DecodedTexture.workMs`, `DecodedMeshes.ms`), with no queue and no fetch in it, from either function.
+   */
   workMs: number;
 }
 

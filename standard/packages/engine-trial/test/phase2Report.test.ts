@@ -2,10 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Comparison, Thresholds } from '../src/compare.ts';
 import {
-  CULL_CHECK_FORMAT, PHASE2_VIEW_IDS, codeProblems, cullCheckProblems, phase2Markdown, phaseCheck, requiredPhase2Cells, roleOf, type CellKey2, type CodeState,
+  CULL_CHECK_FORMAT, PHASE2_CAPTURE_SIZE, PHASE2_VIEW_IDS, PROBE_CONFORMANCE_STEPS, codeNotes, codeProblems, cullCheckProblems, phase2Markdown, phaseCheck, probeProblem,
+  requiredPhase2Cells, roleOf, type CellKey2, type CodeState,
   type CullCheck, type LateRecord, type ModeRecord, type Phase2Cell, type Phase2Report, type ProbeRecord, type RouteRecord, type TimedRecord, type ViewsRecord,
 } from '../src/phase2Report.ts';
-import { VIEW_IDS } from '../src/views.ts';
+import { CONFORMANCE_STEPS } from '../harness/conformance.ts';
+import { REFERENCE_SIZE, VIEW_IDS } from '../src/views.ts';
 
 const THRESHOLDS = { ...(JSON.parse(readFileSync(new URL('../../../trials/phase2/thresholds.json', import.meta.url), 'utf8')) as Thresholds), frozen: true };
 
@@ -80,7 +82,7 @@ const timed = (visible = true, o: { renderError?: string; problems?: string[]; l
       route: 'rural-fast', speed: 32, lengthMetres: 6448.6, metres: 6448.6, secondsCap: 'unmeasured', width: 1280, height: 720, startTicks: 397, frames: 12_000, ms: 201_000,
       display: { refreshMs: 16.67, refreshMinMs: 16.5, refreshMaxMs: 16.9, refreshSamples: 60, clockResolutionMs: 0.1 },
       frameMs: four(16.7, 16.9, 33.4, 50.1), intervalShare: { one: 0.962, two: 0.031, threeOrMore: 0.007, intervals: 11_999 },
-      work: { tickMs: four(1.1, 3.2, 6.5, 21), planMs: four(0.4, 0.6, 0.9, 2.2), renderMs: four(0.8, 1.4, 2.1, 9.4), totalMs: four(2.4, 5.1, 8.8, 27.3), harnessMs: four(0.3, 0.5, 0.7, 1.9) },
+      work: { tickWallMs: four(1.1, 3.2, 6.5, 21), uploadWaitMs: four(0.2, 1.9, 4.4, 18), spineMs: four(0.9, 1.3, 2.1, 3), planMs: four(0.4, 0.6, 0.9, 2.2), renderMs: four(0.8, 1.4, 2.1, 9.4), totalMs: four(2.4, 5.1, 8.8, 27.3), harnessMs: four(0.3, 0.5, 0.7, 1.9) },
       slowFrames: [], undrawnFrames: 0, renderError: o.renderError ?? 'unmeasured', lateErrorFrames: o.lateErrors?.length ?? 0, lateErrors: o.lateErrors ?? [],
       parentCells: { episodes: 3, cellFrames: 412, fallbackCellFrames: 430, nearestMetres: 65.5, longest: [{ cell: { x: 9, z: 17 }, frames: 240, firstFrame: 3100, startMetres: 65.5, wanted: 3, shown: 2 }] },
       pipeline: { concurrency: 8, decodeWorkers: 1 },
@@ -99,7 +101,7 @@ const cell = (k: CellKey2, over: Partial<Phase2Cell> = {}): Phase2Cell => ({
   views: views(), route: route(), late: late(), timed: timed(), ...over,
 });
 
-const CODE: CodeState = { commit: 'a'.repeat(40), standardTree: 'b'.repeat(40), dirty: [], kernelWasmSha256: 'c'.repeat(64) };
+const CODE: CodeState = { commit: 'a'.repeat(40), standardTree: 'b'.repeat(40), dirty: [], kernelWasmSha256: 'c'.repeat(64), kernelGlueSha256: '9'.repeat(64) };
 const CULL: CullCheck = {
   format: CULL_CHECK_FORMAT, date: '2026-12-20T00:00:00.000Z', seconds: 301.2, catalogSha256: 'abc', policy: 'levels-v1', size: { width: 320, height: 180 },
   poses: 113, views: 12, routePoses: 101, equal: true, culledInstances: 310_442, posesWithCulling: 113,
@@ -138,7 +140,7 @@ describe('phase 2 phaseCheck', () => {
   });
 
   it('passes a full run with frozen thresholds', () => {
-    expect(phaseCheck(report(full()))).toEqual({ verdict: 'pass', pass: true, noVerdict: [], reasons: [], missing: [] });
+    expect(phaseCheck(report(full()))).toEqual({ verdict: 'pass', pass: true, noVerdict: [], reasons: [], missing: [], notes: [] });
   });
 
   it('one view failing in a required cell blocks', () => {
@@ -156,6 +158,25 @@ describe('phase 2 phaseCheck', () => {
     // A probe page that never answered blocks too: nothing vouches for the executor's conformance.
     const silent = phaseCheck(report(replace(full(), key('firefox', 'webgpu', 'wgpu'), { probe: { status: 'fail', detail: 'probe: timeout', conformance: 'unmeasured' } })));
     expect(silent.reasons).toEqual(['firefox / webgpu / wgpu: probe: fail: probe: timeout']);
+  });
+
+  it('a probe that passed without running all 23 conformance steps blocks a required cell: a step not run is not a step passed', () => {
+    expect(PROBE_CONFORMANCE_STEPS).toBe(CONFORMANCE_STEPS.length);
+    expect(probeProblem(PROBE)).toBeUndefined();
+    const k = key('chrome-gpu', 'webgpu', 'playcanvas');
+    // An executor still drawing at an older boundary skips the newer steps: each is `ok`, so its probe status is pass.
+    const skipped: ProbeRecord = { status: 'pass', detail: '', conformance: { passed: 13, failed: 0, notRun: 10, total: 23 } };
+    const v = phaseCheck(report(replace(full(), k, { probe: skipped })));
+    expect(v.verdict).toBe('blocked');
+    expect(v.reasons).toEqual(['chrome-gpu / webgpu / playcanvas: probe: conformance 13 of 23 steps passed (0 failed, 10 not run): all 23 must run and pass']);
+    // A probe page that passed and reported no conformance steps at all vouches for none.
+    const none = phaseCheck(report(replace(full(), k, { probe: { status: 'pass', detail: '', conformance: 'unmeasured' } })));
+    expect(none.reasons).toEqual(['chrome-gpu / webgpu / playcanvas: probe: the conformance steps are unmeasured (the probe page reported none)']);
+    // A sequence of another length, or one with a failed step under a pass status, blocks the same way.
+    expect(probeProblem({ status: 'pass', detail: '', conformance: { passed: 11, failed: 0, notRun: 0, total: 11 } })).toMatch(/^probe: conformance 11 of 11 steps passed .*all 23 must run and pass$/);
+    expect(probeProblem({ status: 'pass', detail: '', conformance: { passed: 22, failed: 1, notRun: 0, total: 23 } })).toMatch(/1 failed/);
+    // In a finding cell it does not block.
+    expect(phaseCheck(report(replace(full(), key('chrome-gpu', 'webgl2', 'wgpu'), { probe: skipped }))).verdict).toBe('pass');
   });
 
   it('the same failure in a SwiftShader cell, in the kernel on WebGL2 or in a reported cell does not block', () => {
@@ -264,16 +285,31 @@ describe('phase 2 phaseCheck', () => {
 });
 
 describe('phase 2: the code a run ran, its references and its culling check', () => {
-  it('a run whose code changed between its start and its end gives no verdict, naming what moved', () => {
+  it('a run during which what it executes changed gives no verdict, naming what changed: the tree of standard/, the kernel wasm, the kernel glue', () => {
     expect(codeProblems({ start: CODE, end: CODE })).toEqual([]);
     const moved = phaseCheck(report(full(), { code: { start: CODE, end: { ...CODE, commit: 'd'.repeat(40), standardTree: 'e'.repeat(40) } } }));
     expect(moved.verdict).toBe('no-verdict');
-    expect(moved.noVerdict).toEqual([
-      `HEAD moved during the run (${'a'.repeat(40)} to ${'d'.repeat(40)})`, `the tree of standard/ changed during the run (${'b'.repeat(40)} to ${'e'.repeat(40)})`,
-    ]);
-    // A commit elsewhere in the repository moves HEAD but not the tree of standard/: still no verdict, and it says only that.
-    expect(codeProblems({ start: CODE, end: { ...CODE, commit: 'd'.repeat(40) } })).toEqual([`HEAD moved during the run (${'a'.repeat(40)} to ${'d'.repeat(40)})`]);
+    // The tree is what the run executes: it is named; the HEAD that moved with it is not a second reason, and not a note either.
+    expect(moved.noVerdict).toEqual([`the tree of standard/ changed during the run (${'b'.repeat(40)} to ${'e'.repeat(40)})`]);
+    expect(moved.notes).toEqual([]);
     expect(codeProblems({ start: CODE, end: { ...CODE, kernelWasmSha256: 'f'.repeat(64) } })).toEqual([`the served kernel changed during the run (${'c'.repeat(64)} to ${'f'.repeat(64)})`]);
+    expect(codeProblems({ start: CODE, end: { ...CODE, kernelGlueSha256: '8'.repeat(64) } })).toEqual([`the served kernel glue changed during the run (${'9'.repeat(64)} to ${'8'.repeat(64)})`]);
+    expect(phaseCheck(report(full(), { code: { start: CODE, end: { ...CODE, kernelGlueSha256: '8'.repeat(64) } } })).verdict).toBe('no-verdict');
+  });
+
+  it('HEAD moving over an unchanged tree of standard/ keeps the verdict and is reported as a note', () => {
+    // Another session committed elsewhere in the repository during a 2.4-hour run: nothing the run executes changed.
+    const code = { start: CODE, end: { ...CODE, commit: 'd'.repeat(40) } };
+    expect(codeProblems(code)).toEqual([]);
+    const note = `HEAD moved from ${'a'.repeat(40)} to ${'d'.repeat(40)} during the run; the tree of standard/ did not change`;
+    expect(codeNotes(code)).toEqual([note]);
+    const v = phaseCheck(report(full(), { code }));
+    expect(v).toEqual({ verdict: 'pass', pass: true, noVerdict: [], reasons: [], missing: [], notes: [note] });
+    expect(phase2Markdown(report(full(), { code }))).toContain(`- note: ${note}`);
+    // No note when HEAD did not move, when the end was not read, or when the tree could not be read at the start.
+    expect(codeNotes({ start: CODE, end: CODE })).toEqual([]);
+    expect(codeNotes({ start: CODE, end: 'unmeasured' })).toEqual([]);
+    expect(codeNotes({ start: { ...CODE, standardTree: 'unmeasured' }, end: { ...CODE, commit: 'd'.repeat(40), standardTree: 'unmeasured' } })).toEqual([]);
   });
 
   it('uncommitted changes under standard/ at either end, an unread end, or git saying nothing give no verdict', () => {
@@ -283,7 +319,6 @@ describe('phase 2: the code a run ran, its references and its culling check', ()
     expect(codeProblems({ start: CODE, end: 'unmeasured' })).toEqual(['the code was not read at the end of the run']);
     expect(codeProblems({ start: { ...CODE, commit: 'unmeasured', dirty: 'unmeasured' }, end: CODE })).toEqual([
       'git could not identify the code at the start of the run', 'whether standard/ was clean at the start of the run is unmeasured',
-      `HEAD moved during the run (unmeasured to ${'a'.repeat(40)})`,
     ]);
     expect(phaseCheck(report(full(), { code: { start: CODE, end: 'unmeasured' } })).verdict).toBe('no-verdict');
   });
@@ -302,6 +337,13 @@ describe('phase 2: the code a run ran, its references and its culling check', ()
     expect(cullCheckProblems(CULL, world)).toEqual([]);
     expect(cullCheckProblems('unmeasured', world)).toEqual(['there is no culling check (standard/trials/phase2/cull-check.json): run npm run trial:phase2 -- cullcheck']);
     expect(cullCheckProblems({ ...CULL, catalogSha256: 'old' }, world)).toEqual(['the culling check is for catalog old, the world\'s is abc']);
+    // An `equal` that judged other poses, another size, or nothing at all does not pass for this one.
+    expect(PHASE2_CAPTURE_SIZE).toEqual(REFERENCE_SIZE);
+    expect(cullCheckProblems({ ...CULL, poses: 14, views: 12, routePoses: 2 }, world)).toEqual(['the culling check covers 14 poses (12 views, 2 route poses), not the 113 reference poses (12 views, 101 route poses)']);
+    expect(cullCheckProblems({ ...CULL, poses: 113, views: 2, routePoses: 111 }, world)).toHaveLength(1);
+    expect(cullCheckProblems({ ...CULL, size: { width: 96, height: 54 } }, world)).toEqual(['the culling check\'s captures are 96 x 54, not 320 x 180']);
+    expect(cullCheckProblems({ ...CULL, culledInstances: 0, posesWithCulling: 0 }, world)).toEqual(['the culling check judged nothing: its culling left out 0 instances']);
+    expect(phaseCheck(report(full(), { cullCheck: { ...CULL, culledInstances: 0 } })).verdict).toBe('no-verdict');
     const failed: CullCheck = { ...CULL, equal: false, firstDifference: { pose: 'bridge-west-eye', x: 12, y: 80, what: 'entity id', culled: 0, unculled: 4411, differingPixels: 9 } };
     expect(cullCheckProblems(failed, world)).toEqual(['the culling check failed: bridge-west-eye differs in entity id at (12, 80)']);
     expect(phaseCheck(report(full(), { cullCheck: failed })).verdict).toBe('no-verdict');
@@ -361,9 +403,14 @@ describe('phase 2 Markdown', () => {
     const md = phase2Markdown(report([cell(key('chrome-gpu', 'webgpu', 'poof'))]));
     expect(md).toContain('## Timed traversal: one traversal per cell, fixed order, one machine (recorded, never a pass condition)');
     expect(md).toContain('quantised to the display\'s refresh interval');
-    expect(md).toContain('Cells shown from a parent, a lower bound');
-    // refresh interval and clock resolution, then tick, plan, render and their sum as p50 / p95 / p99 / max.
-    expect(md).toMatch(/\| chrome-gpu \/ webgpu \/ poof \| yes \| 12,000 \| 6,449 \/ 6,449 \| 16\.67 ms \(0\.1 ms\) \| 1\.1 \/ 3\.2 \/ 6\.5 \/ 21 \| 0\.4 \/ 0\.6 \/ 0\.9 \/ 2\.2 \| 0\.8 \/ 1\.4 \/ 2\.1 \/ 9\.4 \| 2\.4 \/ 5\.1 \/ 8\.8 \/ 27\.3 \|/);
+    expect(md).toContain('so the counts are a lower bound');
+    expect(md).toContain('| nearest observed parent cell (the true nearest may be smaller) |');
+    // The tick is not called work: its wall time is shown beside its two parts, the upload wait and the spine.
+    expect(md).toContain('| tick wall | upload wait | spine | plan | render | tick wall + plan + render | harness reads |');
+    expect(md).toContain('INCLUDING what the executor waits for before it answers');
+    expect(md).not.toContain('work: tick');
+    // refresh interval and clock resolution, then tick wall, upload wait, spine, plan, render and the sum as p50 / p95 / p99 / max.
+    expect(md).toMatch(/\| chrome-gpu \/ webgpu \/ poof \| yes \| 12,000 \| 6,449 \/ 6,449 \| 16\.67 ms \(0\.1 ms\) \| 1\.1 \/ 3\.2 \/ 6\.5 \/ 21 \| 0\.2 \/ 1\.9 \/ 4\.4 \/ 18 \| 0\.9 \/ 1\.3 \/ 2\.1 \/ 3 \| 0\.4 \/ 0\.6 \/ 0\.9 \/ 2\.2 \| 0\.8 \/ 1\.4 \/ 2\.1 \/ 9\.4 \| 2\.4 \/ 5\.1 \/ 8\.8 \/ 27\.3 \|/);
     expect(md).toContain('| chrome-gpu / webgpu / poof | 16.7 / 16.9 / 33.4 / 50.1 | 96.2 % / 3.1 % / 0.7 % | 0 |');
     expect(md).toContain('| chrome-gpu / webgpu / poof | 8 / 1 | 3 / 412 | 430 | 66 m | cell (9, 17) 240 frames from 66 m, wanted rank 3, shown 2 |');
     expect(md).toContain('draw calls are each executor\'s own count of its last colour pass and are not comparable across executors');
@@ -388,8 +435,8 @@ describe('phase 2 Markdown', () => {
   it('records the world, its references, the code and the culling check apart', () => {
     const md = phase2Markdown(report(full()));
     expect(md).toContain('catalog sha256 abc (from the world\'s own documents)');
-    expect(md).toContain('- references: catalog sha256 abc; policy levels-v1; size 320 x 180; index.json sha256 def; every entry equal to the committed index (id, sha256, pose, draw hash)');
-    expect(md).toContain(`- code at the start: HEAD ${'a'.repeat(40)}, tree of standard/ ${'b'.repeat(40)}, standard/ clean, kernel wasm sha256 ${'c'.repeat(64)}`);
+    expect(md).toContain('- references: catalog sha256 abc; policy levels-v1; size 320 x 180; index.json sha256 def; every entry equal to the committed index, field by field');
+    expect(md).toContain(`- code at the start: HEAD ${'a'.repeat(40)}, tree of standard/ ${'b'.repeat(40)}, standard/ clean, kernel wasm sha256 ${'c'.repeat(64)}, kernel glue sha256 ${'9'.repeat(64)}`);
     expect(md).toContain(`- code at the end: HEAD ${'a'.repeat(40)}`);
     expect(md).toContain('- culling check (2026-12-20T00:00:00.000Z): 113 poses (12 views, 101 route poses) captured on the CPU reference with and without frustum culling: identical ids and depth; culling left out 310,442 instances over 113 poses; catalog abc');
     const stale = phase2Markdown(report(full(), { cullCheck: { ...CULL, catalogSha256: 'old' } }));

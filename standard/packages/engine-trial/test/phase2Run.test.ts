@@ -19,17 +19,20 @@ const REFS: OpenedReferences = {
   worldDir: 'C:/nowhere/trial-1km', worldCatalogSha256: 'cat', indexSha256: 'idx', committedDifferences: [],
   index: { catalogSha256: 'cat', policy: 'levels-v1', size: { width: 320, height: 180 }, entries: [] },
 };
-const CODE: CodeState = { commit: 'a'.repeat(40), standardTree: 'b'.repeat(40), dirty: [], kernelWasmSha256: 'c'.repeat(64) };
+const CODE: CodeState = { commit: 'a'.repeat(40), standardTree: 'b'.repeat(40), dirty: [], kernelWasmSha256: 'c'.repeat(64), kernelGlueSha256: '9'.repeat(64) };
 const CULL: CullCheck = {
   format: CULL_CHECK_FORMAT, date: '2026-12-20T00:00:00.000Z', seconds: 300, catalogSha256: 'cat', policy: 'levels-v1', size: { width: 320, height: 180 },
   poses: 113, views: 12, routePoses: 101, equal: true, culledInstances: 1000, posesWithCulling: 113,
 };
 const counters = (requests: number) => ({ requests, bytes: requests * 10, refused: 0, ignored: 0, fetchMs: requests * 2, verifyMs: requests });
 const HOST = { chunks: counters(100), docs: counters(5), refs: counters(1) };
-const STEPS = [{ name: 'a', ok: true, detail: '' }, { name: 'b', ok: true, detail: '' }, { name: 'c', ok: true, detail: 'not run', notRun: true as const }];
+/** The 23 conformance steps, all run and passed. */
+const STEPS = Array.from({ length: 23 }, (_, i) => ({ name: `step-${i}`, ok: true, detail: '' }));
+/** Three steps, one of them not run: what an executor at an older boundary answers under a pass status. */
+const SHORT = [{ name: 'a', ok: true, detail: '' }, { name: 'b', ok: true, detail: '' }, { name: 'c', ok: true, detail: 'not run', notRun: true as const }];
 
 /**
- * A driver with no browser: every probe passes with bc7 and rgba8 and three conformance steps; the route page times out
+ * A driver with no browser: every probe passes with bc7 and rgba8 and its 23 conformance steps; the route page times out
  * (no result, but the host page's counters were read), the late page answers a pass whose release is zero. `seen` records
  * each world query's mode and what the in-progress file held then.
  */
@@ -140,6 +143,15 @@ describe('phase 2 references', () => {
     expect(indexDifferences({ ...world, entries: [...world.entries, entry('route-002')] }, world)).toEqual(['route-002: not in the committed index']);
     expect(indexDifferences({ ...world, entries: world.entries.slice(0, 2) }, world)).toEqual(['route-001: committed, not in the world folder\'s index']);
     expect(indexDifferences(world, { ...world, catalogSha256: 'old' })).toEqual(['catalog old committed, cat in the world folder']);
+    // Whole entries: the runner hands terrainEntities from the world folder's index to compareCapture, where it decides the terrain
+    // verdicts, so an edited list (or any other field) is a difference too.
+    expect(indexDifferences({ ...world, entries: [entry('spawn-eye', { terrainEntities: [1, 2] }), entry('route-000', { holes: 3 }), entry('route-001')] }, world))
+      .toEqual(['spawn-eye: terrain entities differs', 'route-000: holes differs']);
+    expect(indexDifferences({ ...world, entries: [entry('spawn-eye', { cameraCell: { x: 9, z: 2 }, file: 'other.bin', resident: { instances: 2, triangles: 2 } }), entry('route-000'), entry('route-001')] }, world))
+      .toEqual(['spawn-eye: file, camera cell, resident counts differ']);
+    // The same content with its keys written in another order is no difference.
+    const reordered = { ...world, entries: world.entries.map((e) => ({ ...e, pose: Object.fromEntries(Object.entries(e.pose).reverse()) })) } as never;
+    expect(indexDifferences(world, reordered)).toEqual([]);
     expect(indexDifferences(world, {})[0]).toBe('catalog undefined committed, cat in the world folder');
   });
 
@@ -170,6 +182,7 @@ describe('phase 2: the code a run ran', () => {
     expect(Array.isArray(s.dirty)).toBe(true);
     // The kernel is build output: its hash when built, unmeasured when not, never a made-up value.
     expect(s.kernelWasmSha256).toMatch(/^([0-9a-f]{64}|unmeasured)$/);
+    expect(s.kernelGlueSha256).toMatch(/^([0-9a-f]{64}|unmeasured)$/);
   });
 
   it('records the code at the start and at the end; a run during which it changed gives no verdict', async () => {
@@ -181,6 +194,7 @@ describe('phase 2: the code a run ran', () => {
       filters: [], driver, readCode: () => states[Math.min(reads++, 1)], cullCheck: CULL,
     });
     expect(r.code).toEqual({ start: CODE, end: states[1] });
+    expect(phaseCheck(r).notes).toEqual([]);
     expect(r.commit).toBe(CODE.commit);
     expect(r.cullCheck).toEqual(CULL);
     expect(r.references.committedDifferences).toEqual([]);
@@ -192,7 +206,8 @@ describe('phase 2: the code a run ran', () => {
 
 describe('phase 2: what a probe page and a silent page leave', () => {
   it('counts the conformance steps: failed, not run (never a pass) and passed', () => {
-    expect(conformanceCount(STEPS)).toEqual({ passed: 2, failed: 0, notRun: 1, total: 3 });
+    expect(conformanceCount(STEPS)).toEqual({ passed: 23, failed: 0, notRun: 0, total: 23 });
+    expect(conformanceCount(SHORT)).toEqual({ passed: 2, failed: 0, notRun: 1, total: 3 });
     expect(conformanceCount([{ ok: false }, { ok: true }])).toEqual({ passed: 1, failed: 1, notRun: 0, total: 2 });
     expect(conformanceCount(undefined)).toBe('unmeasured');
   });
@@ -237,7 +252,8 @@ describe('phase 2 run through a page driver (no browser)', () => {
     expect(c.late.result !== 'unmeasured' && c.late.result.zeroLiveAtEnd).toBe(true);
     expect(c.status).toBe('fail');
     // R39: the probe's result is on the cell.
-    expect(c.probe).toEqual({ status: 'pass', detail: '', conformance: { passed: 2, failed: 0, notRun: 1, total: 3 } });
+    expect(c.probe).toEqual({ status: 'pass', detail: '', conformance: { passed: 23, failed: 0, notRun: 0, total: 23 } });
+    expect(c.detail).toBe('route: fail');
     expect(r.worldResults).toBe(1);
     expect(r.world).toEqual({ name: 'trial-1km', catalogSha256: 'cat', policy: 'levels-v1' });
     expect(r.references).toEqual({ catalogSha256: 'cat', policy: 'levels-v1', size: { width: 320, height: 180 }, indexSha256: 'idx', committedDifferences: [] });
@@ -261,8 +277,28 @@ describe('phase 2 run through a page driver (no browser)', () => {
     expect(seen.map((s) => s.mode)).toEqual(['late']);
     expect(r.cells[0].probe).toEqual({ status: 'fail', detail: 'conformance: cull: 2 px differ', conformance: { passed: 22, failed: 1, notRun: 0, total: 23 } });
     expect(r.cells[0].late.status).toBe('pass');
+    // The failed probe reaches the cell's status, so a partial run whose only failure is its probe does not exit 0.
+    expect(r.cells[0]).toMatchObject({ status: 'fail', detail: 'probe: fail: conformance: cull: 2 px differ' });
+    expect(partialFailed(r)).toBe(true);
     expect(lines.join('\n')).toContain('chrome-gpu / webgl2 / poof probe: fail: conformance: cull: 2 px differ');
     expect(phaseCheck(r).reasons).toContain('chrome-gpu / webgl2 / poof: probe: fail: conformance: cull: 2 px differ');
+  });
+
+  it('a probe that passed without running every conformance step fails its cell, and a partial run with only that failure exits 1', async () => {
+    const out = tempDir();
+    const skipped = { status: 'pass' as const, detail: '', info: { textureTargets: ['bc7', 'rgba8'] } as never, conformance: conformanceCount(SHORT) };
+    const { driver } = fakeDriver({ probe: skipped });
+    const { io } = quiet();
+    const code = await runPhase2Command(['run', '--browsers', 'chrome-gpu', '--apis', 'webgpu', '--only', 'executor=poof', '--modes', 'late', '--out', out], io,
+      { worldDir: 'C:/nowhere', thresholds: OPEN, driver, references: REFS, readCode: () => CODE, cullCheck: CULL });
+    const r = JSON.parse(readFileSync(join(out, 'phase2-static.partial.json'), 'utf8')) as Phase2Report;
+    expect(r.cells[0].late.status).toBe('pass');
+    expect(r.cells[0]).toMatchObject({ status: 'fail', detail: 'probe: conformance 2 of 3 steps passed (0 failed, 1 not run): all 23 must run and pass' });
+    expect(code).toBe(1);
+    // With the probe whole, the same run exits 0.
+    const whole = tempDir();
+    expect(await runPhase2Command(['run', '--browsers', 'chrome-gpu', '--apis', 'webgpu', '--only', 'executor=poof', '--modes', 'late', '--out', whole], quiet().io,
+      { worldDir: 'C:/nowhere', thresholds: OPEN, driver: fakeDriver().driver, references: REFS, readCode: () => CODE, cullCheck: CULL })).toBe(0);
   });
 
   it('writes the in-progress file whole during the run and renames it at the end; a failed required cell makes a partial run exit 1', async () => {

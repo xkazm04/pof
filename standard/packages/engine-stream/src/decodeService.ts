@@ -28,7 +28,10 @@ export interface DecodedMeshes {
   command: Omit<Extract<ResourceCommand, { op: 'createMesh' }>, 'id'>;
   /** Radius of a sphere about the local origin that holds the mesh. */
   radius: number;
-  /** Milliseconds the decode took where it ran (inside the worker when there is one): work, with no queue and no round trip. */
+  /**
+   * Milliseconds the whole call took where the decode ran (inside the worker when there is one), from its start to its
+   * result, the LODs' and parts' assembly included: work, with no queue and no round trip, as a texture's `workMs` is.
+   */
   ms: number;
 }
 
@@ -129,14 +132,13 @@ export function createDecodeService(codec: TextureCodec): DecodeService {
 
   async function mesh(blob: Uint8Array, d: MeshResource): Promise<DecodedMeshes> {
     if (closed) throw closedError();
+    const t0 = performance.now();
     // limitsFor's maxBytes also bounds the decoded arrays, so it no longer holds the stored size to d.bytes: check it here.
     if (blob.length > d.bytes) throw new Error(`mesh ${d.sha256}: too-large: ${blob.length} bytes exceeds the descriptor's ${d.bytes}`);
-    const t0 = performance.now();
     const r = await decodePms1(blob, limitsFor(d));
     if (!r.ok) throw new Error(`mesh ${d.sha256}: ${r.reason}: ${r.detail}`);
     const m = r.value;
     const vertices = canonicalVertices(m);
-    const ms = performance.now() - t0;
     // Every LOD at one index width: a blob that mixed widths would be widened to 32 bits.
     const wide = m.indices.some((i) => i instanceof Uint32Array);
     const lods: MeshLod[] = m.indices.map((indices, k) => ({
@@ -144,6 +146,8 @@ export function createDecodeService(codec: TextureCodec): DecodeService {
       parts: Uint32Array.from(m.header.lods[k].ranges.flatMap((x) => [x.first, x.count])),
     }));
     const h = m.header;
+    // The whole call, the LODs and parts above included, as a texture's workMs covers its whole call.
+    const ms = performance.now() - t0;
     return {
       command: {
         op: 'createMesh', layout: 'pms1', vertices, lods,
