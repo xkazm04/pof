@@ -1,9 +1,8 @@
 /** The PRS3 binary layout of a resource batch: `encodeResources` and `decodeResources`. The rules are in `resourceRules.ts`. */
-import { MATERIAL_FAMILIES, MATERIAL_KINDS } from '@pof-std/contracts';
 import { LITTLE_ENDIAN_HOST, assertLittleEndianHost } from './changes.ts';
 import type { DecodeReason, DecodeResult } from './changes.ts';
 import { isByte, isU32, pad4 } from './checks.ts';
-import { COVERAGES, TEXTURE_TARGETS } from './resources.ts';
+import { COVERAGES, MATERIAL_FAMILY_CODES, MATERIAL_KIND_CODES, TEXTURE_TARGETS } from './resources.ts';
 import type { MeshLayout, MeshLod, ResourceBatch, ResourceCommand } from './resources.ts';
 import { MATERIAL_RULES, NORMAL_SPACES, RELEASE_KINDS, VERTEX_COLORS, WRAPS } from './resourceRules.ts';
 
@@ -35,8 +34,8 @@ function encodable(c: ResourceCommand, i: number): void {
     if (!WRAPS.includes(c.wrap)) fail('wrap must be repeat or clamp');
     if (!VERTEX_COLORS.includes(c.vertexColor)) fail('vertexColor must be none or tint');
     if (!NORMAL_SPACES.includes(c.normalSpace)) fail('normalSpace must be tangent, world or none');
-    if (!MATERIAL_KINDS.includes(c.kind)) fail(MATERIAL_RULES.kind);
-    if (c.family !== undefined && !MATERIAL_FAMILIES.includes(c.family)) fail(MATERIAL_RULES.family);
+    if (!MATERIAL_KIND_CODES.includes(c.kind)) fail(MATERIAL_RULES.kind);
+    if (c.family !== undefined && !MATERIAL_FAMILY_CODES.includes(c.family)) fail(MATERIAL_RULES.family);
     if (!COVERAGES.includes(c.coverage)) fail(MATERIAL_RULES.coverage);
     // The cutoff's four bytes are zero on an opaque material and a float on a masked one: neither can say "absent"
     // or "present" the other way. A cutoff outside 0..1 is a float and is carried.
@@ -74,7 +73,7 @@ function commandBytes(c: ResourceCommand): number {
  *   LOD u32 index count, u32 part count, the parts (u32 first, count per part), the indices (u16 or u32), padded.
  * - createMaterial (52 bytes): u8 baseColor x4; u32 textures x5; f32 uv x4; u8 wrap (0 repeat, 1 clamp), u8 vertexColor
  *   (0 none, 1 tint), u8 normalSpace (0 tangent, 1 world, 2 none), u8 reserved 0; u8 kind (0 standard, 1 water), u8
- *   family (0 for none, else 1 + its index in `MATERIAL_FAMILIES`), u8 coverage (0 opaque, 1 masked), u8 reserved 0; f32
+ *   family (0 for none, else 1 + its index in `MATERIAL_FAMILY_CODES`), u8 coverage (0 opaque, 1 masked), u8 reserved 0; f32
  *   alphaCutoff (on an opaque material the four bytes are zero).
  * - release: u32 kind (1 mesh, 2 material, 3 texture).
  * - createTexture: u32 target (1 bc7, 2 astc4x4, 3 etc2, 4 rgba8), u32 srgb (0 or 1), u32 width, u32 height, u32
@@ -140,7 +139,7 @@ export function encodeResources(b: ResourceBatch, host: boolean = LITTLE_ENDIAN_
       c.textures.forEach(u32);
       c.uv.forEach(f32);
       u8x4([WRAPS.indexOf(c.wrap), VERTEX_COLORS.indexOf(c.vertexColor), NORMAL_SPACES.indexOf(c.normalSpace), 0]);
-      u8x4([MATERIAL_KINDS.indexOf(c.kind), c.family === undefined ? 0 : MATERIAL_FAMILIES.indexOf(c.family) + 1, COVERAGES.indexOf(c.coverage), 0]);
+      u8x4([MATERIAL_KIND_CODES.indexOf(c.kind), c.family === undefined ? 0 : MATERIAL_FAMILY_CODES.indexOf(c.family) + 1, COVERAGES.indexOf(c.coverage), 0]);
       if (c.coverage === 'masked') f32(c.alphaCutoff as number);
       else u32(0);
     } else if (c.op === 'createTexture') {
@@ -248,13 +247,13 @@ export function decodeResources(buf: ArrayBuffer): DecodeResult<ResourceBatch> {
       const cutoffBits = dv.getUint32(at, true);
       const alphaCutoff = f32();
       if (wrap >= WRAPS.length || vertexColor >= VERTEX_COLORS.length || normalSpace >= NORMAL_SPACES.length) return refuse('bad-enum');
-      if (kind >= MATERIAL_KINDS.length || family > MATERIAL_FAMILIES.length || coverage >= COVERAGES.length) return refuse('bad-enum');
+      if (kind >= MATERIAL_KIND_CODES.length || family > MATERIAL_FAMILY_CODES.length || coverage >= COVERAGES.length) return refuse('bad-enum');
       if (reserved !== 0 || reserved2 !== 0) return refuse('bad-reserved');
       if (COVERAGES[coverage] === 'opaque' && cutoffBits !== 0) return refuse('bad-reserved');
       commands.push({
         op: 'createMaterial', id, baseColor, textures, uv,
         wrap: WRAPS[wrap], vertexColor: VERTEX_COLORS[vertexColor], normalSpace: NORMAL_SPACES[normalSpace],
-        kind: MATERIAL_KINDS[kind], ...(family === 0 ? {} : { family: MATERIAL_FAMILIES[family - 1] }),
+        kind: MATERIAL_KIND_CODES[kind], ...(family === 0 ? {} : { family: MATERIAL_FAMILY_CODES[family - 1] }),
         coverage: COVERAGES[coverage], ...(COVERAGES[coverage] === 'masked' ? { alphaCutoff } : {}),
       });
     } else if (op === OP_RELEASE) {

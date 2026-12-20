@@ -17,11 +17,11 @@ function material(id: string, family: MaterialFamily, baseColor: Vec3, roughness
   return Object.freeze({ id, surface: Object.freeze(surface) });
 }
 
-export const REFERENCE_MATERIALS: readonly { readonly id: string; readonly surface: SurfaceInputs }[] = Object.freeze([
-  material('plaster', 'plaster', [0.815, 0.768, 0.665], 0.9, 0), // white lime plaster, sRGB (233, 227, 213)
-  material('timber', 'timber', [0.262, 0.127, 0.048], 0.7, 0), // oak, sRGB (140, 100, 62)
-  material('grass', 'vegetation', [0.107, 0.195, 0.037], 0.85, 0), // summer grass, sRGB (92, 122, 54)
-  material('sandstone', 'stone', [0.552, 0.392, 0.202], 0.85, 0), // sRGB (196, 168, 124)
-  material('granite', 'stone', [0.223, 0.216, 0.212], 0.6, 0), // grey granite, sRGB (130, 128, 127)
-  material('metal', 'metal', [0.552, 0.571, 0.597], 0.35, 1), // worn steel, sRGB (196, 199, 203)
+export const REFERENCE_MATERIALS: readonly { readonly id: string; readonly surface: SurfaceInputs }[] = /* @__PURE__ */ Object.freeze([
+  /* @__PURE__ */ material('plaster', 'plaster', [0.815, 0.768, 0.665], 0.9, 0), // white lime plaster, sRGB (233, 227, 213)
+  /* @__PURE__ */ material('timber', 'timber', [0.262, 0.127, 0.048], 0.7, 0), // oak, sRGB (140, 100, 62)
+  /* @__PURE__ */ material('grass', 'vegetation', [0.107, 0.195, 0.037], 0.85, 0), // summer grass, sRGB (92, 122, 54)
+  /* @__PURE__ */ material('sandstone', 'stone', [0.552, 0.392, 0.202], 0.85, 0), // sRGB (196, 168, 124)
+  /* @__PURE__ */ material('granite', 'stone', [0.223, 0.216, 0.212], 0.6, 0), // grey granite, sRGB (130, 128, 127)
+  /* @__PURE__ */ material('metal', 'metal', [0.552, 0.571, 0.597], 0.35, 1), // worn steel, sRGB (196, 199, 203)
 ]);

@@ -4,9 +4,9 @@
  * that breaks it alone.
  */
 import { describe, expect, it } from 'vitest';
-import { MATERIAL_FAMILIES } from '@pof-std/contracts';
+import { MATERIAL_FAMILIES, MATERIAL_KINDS } from '@pof-std/contracts';
 import {
-  commandViolation, createResourceLedger, decodeResources, encodeResources, flatMaterial, levelBytes, maskedMaterial, uvsOf, normalsOf, pms1Mesh,
+  COVERAGES, MATERIAL_FAMILY_CODES, MATERIAL_KIND_CODES, MATERIAL_RULES, commandViolation, createResourceLedger, decodeResources, encodeResources, flatMaterial, levelBytes, maskedMaterial, uvsOf, normalsOf, pms1Mesh,
   type MaterialCommand, type MeshCommand, type ResourceBatch, type ResourceCommand, type TextureCommand,
 } from '../src/index.ts';
 
@@ -24,6 +24,17 @@ const KIND_AT = C + 4 + 20 + 16 + 4;
 const CUTOFF_AT = KIND_AT + 4;
 
 describe('PRS3: a material\'s kind, family, coverage and cutoff', () => {
+  it('the boundary spells its own kind and family codes out, equal to the contracts\' lists in their order', () => {
+    // The boundary owns its wire codes and imports no contracts value (the decode worker loads this package); this pins them.
+    expect([...MATERIAL_KIND_CODES]).toEqual([...MATERIAL_KINDS]);
+    expect([...MATERIAL_FAMILY_CODES]).toEqual([...MATERIAL_FAMILIES]);
+    expect([...MATERIAL_FAMILY_CODES]).toEqual(['ground', 'stone', 'timber', 'plaster', 'fabric', 'metal', 'vegetation', 'painted']);
+    // The rule messages are written out; they name exactly the tables' values.
+    expect(MATERIAL_RULES.kind).toBe(`kind must be ${MATERIAL_KINDS.join(' or ')}`);
+    expect(MATERIAL_RULES.family).toBe(`family must be omitted or one of ${MATERIAL_FAMILIES.join(', ')}`);
+    expect(MATERIAL_RULES.coverage).toBe(`coverage must be ${COVERAGES.join(' or ')}`);
+  });
+
   it('a material is 52 bytes after its op and id; flatMaterial is standard, opaque, with no family and no cutoff', () => {
     const m = flatMaterial(3, [1, 2, 3, 4]);
     expect(m).toMatchObject({ kind: 'standard', coverage: 'opaque' });

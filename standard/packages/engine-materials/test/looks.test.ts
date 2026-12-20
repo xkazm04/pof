@@ -1,6 +1,6 @@
 import { MATERIAL_FAMILIES } from '@pof-std/contracts';
 import { describe, expect, it } from 'vitest';
-import { FAMILY_SLOTS, LOOK_IDS, lookHash, LOOKS, type LookId } from '../src/index.ts';
+import { FAMILY_ORDER, FAMILY_SLOTS, familyIndex, LOOK_IDS, lookHash, LOOKS, type LookId } from '../src/index.ts';
 
 type Params = Readonly<Record<string, number | readonly number[]>>;
 /** The shape the plan gives a look: an id and a flat record of numbers and lists of numbers. */
@@ -72,6 +72,13 @@ describe('the looks', () => {
       expect(p.sunFade[0]).toBeLessThan(p.sunFade[1]);
       expect(p.displayCurve[4]).toBeGreaterThan(0); // the curve's denominator at 0
     }
+  });
+
+  it('keeps its own table of the family slots, equal to the contracts\' families in their order: the package imports no contracts value', () => {
+    expect([...FAMILY_ORDER]).toEqual([...MATERIAL_FAMILIES]);
+    expect(FAMILY_SLOTS).toBe(MATERIAL_FAMILIES.length + 1);
+    expect(familyIndex(undefined)).toBe(0);
+    MATERIAL_FAMILIES.forEach((family, i) => expect(familyIndex(family)).toBe(i + 1));
   });
 
   it('carry the two sampling parameters every look has: a mip bias for the coarse base colour and an anisotropy', () => {

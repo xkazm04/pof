@@ -14,19 +14,26 @@
  *
  * The values are tunable until the phase's Task 12 freezes them. A changed value is a changed hash.
  */
-import { MATERIAL_FAMILIES, type MaterialFamily } from '@pof-std/contracts';
+import type { MaterialFamily } from '@pof-std/contracts';
 import type { Vec3 } from './vec.ts';
 
 /** The looks the trial builds. `-v1` is part of the id: a changed look is a new id or a new hash, never a silent edit. */
 export const LOOK_IDS = ['realistic-v1', 'stylised-v1'] as const;
 export type LookId = (typeof LOOK_IDS)[number];
 
+/**
+ * The material families in slot order, after slot 0 (no family). The package's own copy of `MATERIAL_FAMILIES` of
+ * `@pof-std/contracts`, which it imports as a type only: executors and the decode worker load this package, and the
+ * contracts entry carries every contract parser. A test holds the two lists equal.
+ */
+export const FAMILY_ORDER = ['ground', 'stone', 'timber', 'plaster', 'fabric', 'metal', 'vegetation', 'painted'] as const satisfies readonly MaterialFamily[];
+
 /** Slots in a per-family table: one for "no family", then one per material family. */
-export const FAMILY_SLOTS = MATERIAL_FAMILIES.length + 1;
+export const FAMILY_SLOTS = FAMILY_ORDER.length + 1;
 
 /** The slot of a family in a per-family table: 0 without a family, else 1 + its position in `MATERIAL_FAMILIES`. */
 export function familyIndex(family: MaterialFamily | undefined): number {
-  return family === undefined ? 0 : MATERIAL_FAMILIES.indexOf(family) + 1;
+  return family === undefined ? 0 : FAMILY_ORDER.indexOf(family) + 1;
 }
 
 /** What both looks carry. */
@@ -166,7 +173,10 @@ export interface StylisedLook {
  */
 export type LookDefinition = RealisticLook | StylisedLook;
 
-/** Freezes a look, its parameter record and every list in it. */
+/**
+ * Freezes a look, its parameter record and every list in it. The calls below carry a pure annotation: freezing a
+ * fresh literal has no effect a bundle could miss, so a bundle that reads no look (the decode worker) drops them.
+ */
 function frozen<T extends LookDefinition>(look: T): T {
   for (const value of Object.values(look.params)) Object.freeze(value);
   Object.freeze(look.params);
@@ -179,7 +189,7 @@ function frozen<T extends LookDefinition>(look: T): T {
  * coefficient raised from 0.03 to 0.08, a lifted toe, so dark materials in shade keep their colour instead of
  * crushing to black.
  */
-const REALISTIC: RealisticLook = frozen({
+const REALISTIC: RealisticLook = /* @__PURE__ */ frozen({
   id: 'realistic-v1',
   params: {
     sunDirection: [0.45, 0.7, 0.55],
@@ -217,7 +227,7 @@ const REALISTIC: RealisticLook = frozen({
  * against the warm sun, and denser fog so the four distance planes all fall inside a 1 km view.
  * Per-family tables, in slot order: none, ground, stone, timber, plaster, fabric, metal, vegetation, painted.
  */
-const STYLISED: StylisedLook = frozen({
+const STYLISED: StylisedLook = /* @__PURE__ */ frozen({
   id: 'stylised-v1',
   params: {
     sunDirection: [0.45, 0.7, 0.55],
@@ -273,7 +283,7 @@ const STYLISED: StylisedLook = frozen({
 });
 
 /** The two looks, frozen. */
-export const LOOKS: { readonly 'realistic-v1': RealisticLook; readonly 'stylised-v1': StylisedLook } = Object.freeze({
+export const LOOKS: { readonly 'realistic-v1': RealisticLook; readonly 'stylised-v1': StylisedLook } = /* @__PURE__ */ Object.freeze({
   'realistic-v1': REALISTIC,
   'stylised-v1': STYLISED,
 });

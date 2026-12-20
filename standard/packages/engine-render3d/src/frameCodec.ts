@@ -23,12 +23,14 @@ const FLAG_SHADOW = 8;
 const DEBUG_SHIFT = 4;
 const DEBUG_MASK = 15 << DEBUG_SHIFT;
 const KNOWN_FLAGS = FLAG_RESET | FLAG_DRAW | FLAG_LIGHTING | FLAG_SHADOW | DEBUG_MASK;
-/** Debug codes: 0 none, 1..5 a texture role (1 + its index in TEXTURE_ROLES), then the kinds after `role` in DEBUG_KINDS. */
-const DEBUG_CODES = TEXTURE_ROLES.length + DEBUG_KINDS.length - 1;
-const RADIANCE_CODE = TEXTURE_ROLES.length + DEBUG_KINDS.indexOf('radiance');
+/**
+ * Debug codes: 0 none, 1..5 a texture role (1 + its index in TEXTURE_ROLES), then the kinds after `role` in DEBUG_KINDS.
+ * The last code and the code of `radiance`, as functions: nothing is computed when the module loads.
+ */
+const lastDebugCode = (): number => TEXTURE_ROLES.length + DEBUG_KINDS.length - 1;
+const radianceCode = (): number => TEXTURE_ROLES.length + DEBUG_KINDS.indexOf('radiance');
 const VEC3_FIELDS = ['sunDirection', 'sunRadiance', 'skyZenith', 'skyHorizon', 'ground'] as const;
 const SCALAR_FIELDS = ['fogDensity', 'fogHeightFalloff', 'exposure'] as const;
-const DEBUG_KIND_RULE = `debugOutput.kind must be one of ${DEBUG_KINDS.join(', ')}`;
 
 /** true for 1 to 16 characters in 0x21..0x7e: what the look id field carries. */
 const carriableLook = (s: unknown): s is string => typeof s === 'string' && /^[\x21-\x7e]{1,16}$/.test(s);
@@ -42,7 +44,7 @@ function debugCode(d: DebugOutput | undefined): number {
     return role + 1;
   }
   const kind = DEBUG_KINDS.indexOf(d.kind);
-  if (kind < 1) throw new RangeError(DEBUG_KIND_RULE);
+  if (kind < 1) throw new RangeError(`debugOutput.kind must be one of ${DEBUG_KINDS.join(', ')}`);
   return TEXTURE_ROLES.length + kind;
 }
 
@@ -166,8 +168,8 @@ export function decodeFrame(buf: ArrayBuffer): DecodeResult<FrameRequest> {
   if (dv.getUint32(0, true) !== FRAME_MAGIC) return refuse('bad-magic');
   const flags = dv.getUint32(16, true);
   const debug = (flags & DEBUG_MASK) >>> DEBUG_SHIFT;
-  if ((flags & ~KNOWN_FLAGS) !== 0 || debug > DEBUG_CODES) return refuse('bad-flags');
-  if (debug !== RADIANCE_CODE && dv.getUint32(28, true) !== 0) return refuse('bad-reserved');
+  if ((flags & ~KNOWN_FLAGS) !== 0 || debug > lastDebugCode()) return refuse('bad-flags');
+  if (debug !== radianceCode() && dv.getUint32(28, true) !== 0) return refuse('bad-reserved');
   const value: FrameRequest = {
     frame: dv.getUint32(4, true),
     tick: dv.getUint32(8, true),
@@ -180,7 +182,7 @@ export function decodeFrame(buf: ArrayBuffer): DecodeResult<FrameRequest> {
   if (debug > 0) {
     value.debugOutput = debug <= TEXTURE_ROLES.length
       ? { kind: 'role', role: TEXTURE_ROLES[debug - 1] }
-      : debug === RADIANCE_CODE
+      : debug === radianceCode()
         ? { kind: 'radiance', max: dv.getFloat32(28, true) }
         : { kind: DEBUG_KINDS[debug - TEXTURE_ROLES.length] as 'normal' | 'visibility' | 'ambient' | 'roughness' };
   }

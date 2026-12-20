@@ -15,6 +15,14 @@ export type TextureRole = (typeof TEXTURE_ROLES)[number];
 export type MeshLayout = 'pms1' | 'terrain';
 export const LAYOUT_STRIDE: Record<MeshLayout, number> = { pms1: 24, terrain: 20 };
 
+/**
+ * The boundary's own tables of material kinds and families, in the order of their wire codes (a kind's code is its
+ * index; a family's is 1 + its index, 0 for none). They restate `MATERIAL_KINDS` and `MATERIAL_FAMILIES` of
+ * `@pof-std/contracts`, which this package imports as types only: the decode worker and every executor load the
+ * boundary, and the contracts entry carries every contract parser. A test holds the lists equal.
+ */
+export const MATERIAL_KIND_CODES = ['standard', 'water'] as const satisfies readonly MaterialKind[];
+export const MATERIAL_FAMILY_CODES = ['ground', 'stone', 'timber', 'plaster', 'fabric', 'metal', 'vegetation', 'painted'] as const satisfies readonly MaterialFamily[];
 export const COVERAGES = ['opaque', 'masked'] as const;
 /** `opaque` ignores alpha; `masked` cuts every fragment whose alpha is below the material's `alphaCutoff`, in every pass. */
 export type Coverage = (typeof COVERAGES)[number];
@@ -49,9 +57,9 @@ export type ResourceCommand =
     /** scale x, y, offset x, y */
     uv: [number, number, number, number];
     wrap: 'repeat' | 'clamp'; vertexColor: 'none' | 'tint'; normalSpace: 'tangent' | 'world' | 'none';
-    /** What the material is drawn as (`MATERIAL_KINDS` of `@pof-std/contracts`): `standard`, or `water`, which takes the water path. */
+    /** What the material is drawn as (`MATERIAL_KIND_CODES`): `standard`, or `water`, which takes the water path. */
     kind: MaterialKind;
-    /** The look family (`MATERIAL_FAMILIES`): it feeds look parameters and never a pipeline. Omitted when no family fits: the look's slot 0. */
+    /** The look family (`MATERIAL_FAMILY_CODES`): it feeds look parameters and never a pipeline. Omitted when no family fits: the look's slot 0. */
     family?: MaterialFamily;
     coverage: Coverage;
     /** Above 0 and below 1. Required with `masked`, refused with `opaque`. */

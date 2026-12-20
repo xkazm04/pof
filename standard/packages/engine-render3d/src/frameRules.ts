@@ -25,11 +25,15 @@ const allFinite = (v: ArrayLike<number>): boolean => {
   return true;
 };
 
-/** The hash this build computes for each look it has. A frame must name one of these ids with exactly its hash. */
-const OWN_HASHES: ReadonlyMap<string, number> = new Map(LOOK_IDS.map((id) => [id, lookHash(LOOKS[id])]));
+/**
+ * The hash this build computes for each look it has. A frame must name one of these ids with exactly its hash.
+ * Computed on the first frame and not when the module loads, so a bundle that never judges a frame keeps none of it.
+ */
+let ownHashes: ReadonlyMap<string, number> | undefined;
+const hashOfOwn = (id: string): number | undefined => (ownHashes ??= new Map(LOOK_IDS.map((look) => [look, lookHash(LOOKS[look])]))).get(id);
 
 function lightingViolation(l: FrameLighting): string | undefined {
-  const own = OWN_HASHES.get(l.look);
+  const own = hashOfOwn(l.look);
   if (own === undefined) {
     return `look '${String(l.look)}' is not a look this executor was built with (it has ${LOOK_IDS.join(', ')}): the frame names hash ${hex(l.lookHash)} and this executor has none for that id`;
   }

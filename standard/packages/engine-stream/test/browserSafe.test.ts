@@ -36,3 +36,47 @@ describe('engine-stream src is browser safe', () => {
     }
   });
 });
+
+/**
+ * Every module the decode worker loads at run time, from its entry: relative imports and `@pof-std/<name>` imports
+ * (through that package's `src/index.ts`) are followed; only `import type` and `export type` statements are skipped.
+ * An import whose names are all inline `type` is followed: under `verbatimModuleSyntax` it stays as a bare import of
+ * the module. Bundlers are not asked, so no tree shaking can hide what the source pulls in. Answers the reached files
+ * and the outside packages they import, each with the file that imports it.
+ */
+function runtimeImportGraph(entry: string): { files: string[]; external: { specifier: string; from: string }[] } {
+  const packages = fileURLToPath(new URL('../../', import.meta.url));
+  const statement = /\b(import|export)\s+(type\s+)?(?:[\w*{}\s,$]+?\s+from\s+)?['"]([^'"]+)['"]/g;
+  const seen = new Set<string>();
+  const external: { specifier: string; from: string }[] = [];
+  const todo = [entry];
+  while (todo.length > 0) {
+    const file = todo.pop()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const src = code(readFileSync(file, 'utf8'));
+    for (const m of src.matchAll(statement)) {
+      if (m[2] !== undefined) continue; // import type / export type: erased
+      const s = m[3];
+      if (s.startsWith('.')) todo.push(join(file, '..', s));
+      else if (s.startsWith('@pof-std/')) {
+        const name = s.slice('@pof-std/'.length);
+        if (name.includes('/')) throw new Error(`${file} imports a subpath ${s}; teach the walk its resolution`);
+        todo.push(join(packages, name, 'src', 'index.ts'));
+      } else external.push({ specifier: s, from: file });
+    }
+  }
+  return { files: [...seen].sort(), external };
+}
+
+describe('the decode worker loads no contract parser', () => {
+  it('its static run-time import graph reaches no zod import and no module of @pof-std/contracts', () => {
+    const g = runtimeImportGraph(join(SRC, 'decodeWorker.ts'));
+    // The walk does reach the shared readers the worker needs.
+    expect(g.files.some((f) => /engine-world[\\/]src[\\/]terrainMesh\.ts$/.test(f))).toBe(true);
+    const zod = g.external.filter((e) => e.specifier === 'zod' || e.specifier.startsWith('zod/'));
+    expect(zod.map((e) => `${e.from} imports ${e.specifier}`)).toEqual([]);
+    const contracts = g.files.filter((f) => /[\\/]contracts[\\/]src[\\/]/.test(f));
+    expect(contracts, 'the worker reaches @pof-std/contracts at run time (its zod schemas are top-level calls a bundler keeps)').toEqual([]);
+  });
+});

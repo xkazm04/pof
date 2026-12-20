@@ -2,9 +2,8 @@
  * `commandViolation`: the rules every resource command must meet, the same in every executor and in the kernel. No
  * codec and no graphics API here; `ResourceLedger.check` applies them in command order.
  */
-import { MATERIAL_FAMILIES, MATERIAL_KINDS } from '@pof-std/contracts';
 import { isByte, isFiniteF32, isU32 } from './checks.ts';
-import { BLOCK_TARGETS, COVERAGES, LAYOUT_STRIDE, TEXTURE_TARGETS, levelBytes } from './resources.ts';
+import { BLOCK_TARGETS, COVERAGES, MATERIAL_FAMILY_CODES, MATERIAL_KIND_CODES, LAYOUT_STRIDE, TEXTURE_TARGETS, levelBytes } from './resources.ts';
 import type { MaterialCommand, MeshCommand, MeshDecode, ResourceCommand, TextureCommand, TextureTarget } from './resources.ts';
 
 export const WRAPS = ['repeat', 'clamp'] as const;
@@ -66,11 +65,14 @@ function textureViolation(c: TextureCommand, limits: CommandLimits | undefined):
   return undefined;
 }
 
-/** The words of the material rules both this file and the encoder give. */
+/**
+ * The words of the material rules both this file and the encoder give. Written out, not built from the tables when the
+ * module loads: a bundle that judges no command (the decode worker) then keeps neither. A test holds them to the tables.
+ */
 export const MATERIAL_RULES = {
-  kind: `kind must be ${MATERIAL_KINDS.join(' or ')}`,
-  family: `family must be omitted or one of ${MATERIAL_FAMILIES.join(', ')}`,
-  coverage: `coverage must be ${COVERAGES.join(' or ')}`,
+  kind: 'kind must be standard or water',
+  family: 'family must be omitted or one of ground, stone, timber, plaster, fabric, metal, vegetation, painted',
+  coverage: 'coverage must be opaque or masked',
   opaqueCutoff: 'an opaque material takes no alphaCutoff',
 } as const;
 
@@ -83,8 +85,8 @@ function materialViolation(c: MaterialCommand): string | undefined {
   if (!WRAPS.includes(c.wrap)) return 'wrap must be repeat or clamp';
   if (!VERTEX_COLORS.includes(c.vertexColor)) return 'vertexColor must be none or tint';
   if (!NORMAL_SPACES.includes(c.normalSpace)) return 'normalSpace must be tangent, world or none';
-  if (!MATERIAL_KINDS.includes(c.kind)) return MATERIAL_RULES.kind;
-  if (c.family !== undefined && !MATERIAL_FAMILIES.includes(c.family)) return MATERIAL_RULES.family;
+  if (!MATERIAL_KIND_CODES.includes(c.kind)) return MATERIAL_RULES.kind;
+  if (c.family !== undefined && !MATERIAL_FAMILY_CODES.includes(c.family)) return MATERIAL_RULES.family;
   if (!COVERAGES.includes(c.coverage)) return MATERIAL_RULES.coverage;
   if (c.coverage === 'masked') {
     if (!(isFiniteF32(c.alphaCutoff) && (c.alphaCutoff as number) > 0 && (c.alphaCutoff as number) < 1)) return 'a masked material needs alphaCutoff above 0 and below 1';
