@@ -23,7 +23,7 @@ const NOT_BUILT = 'the kernel is not built (standard/kernels/poof-kernel/pkg/ is
  * built kernel to draw expect that refusal instead; Task 13 rebuilds the kernel and restores their drawing assertions
  * (they are in this file's history, at commit 49a2b4caf, and the helpers they use are kept below).
  */
-const STALE = 'kernel was built for boundary version 2; rebuild with npm run trial:kernel';
+const STALE = 'kernel was built for boundary version 2, this adapter speaks boundary version 3; rebuild with npm run trial:kernel';
 
 describe('engine-exec-wgpu: the kernel files', () => {
   it('the server answers /kernel/ only from pkg/, and 404 for what is not there', async () => {

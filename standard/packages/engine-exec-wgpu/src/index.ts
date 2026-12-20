@@ -1,8 +1,8 @@
 /**
  * The Rust/wgpu kernel (`standard/kernels/poof-kernel`) behind the render boundary. Until the kernel is rebuilt for
  * boundary version 3 (the phase 3 plan's Task 13) every built kernel answers `boundary()` with version 2, and `init`
- * refuses it as a stale build (`kernel was built for boundary version 2; rebuild with npm run trial:kernel`): nothing
- * below this line runs against a real kernel in that window. This file is
+ * refuses it as a stale build (`kernel was built for boundary version 2, this adapter speaks boundary version 3; rebuild
+ * with npm run trial:kernel`): nothing below this line runs against a real kernel in that window. This file is
  * the loader and the adapter: `init` imports the wasm-bindgen glue, instantiates the `.wasm`, checks that the kernel was
  * built for this boundary (`BOUNDARY_VERSION` and the three magics) and creates the kernel for `api`; every other call
  * encodes its argument with the render boundary's binary encodings (`encodeResources` PRS3, `encodeBatch` PWC3,
@@ -14,10 +14,12 @@
  *   shared `createResourceLedger().check` with the kernel's `{ maxTextureSize, textureTargets }`, against the ids of each
  *   kind this adapter has seen accepted. So `seq-gap`, `unknown-id` and `failed` and their order are identical to every
  *   other executor by construction, and a batch refused here never reaches the kernel. A world batch whose arrays
- *   disagree with their counts (which PWC3 cannot carry) is `malformed` here, as the world would say. A viewport side
- *   that PFR3 cannot carry (not an integer in 0..4294967295: a fraction would arrive truncated) is refused here by the
- *   contract's viewport rule: `render` answers `drawn: false` with `viewport` in `lastRenderError`, `capture` rejects.
- *   A side of 0 or above `maxTextureSize` is carried, and the kernel's own viewport rule refuses it.
+ *   disagree with their counts (which PWC3 cannot carry) is `malformed` here, as the world would say. A frame is held
+ *   to the shared `frameViolation` with the kernel's `maxTextureSize` before it is encoded, in `render` and in `capture`:
+ *   the viewport rule (a fractional side would arrive truncated in PFR3), `frame`, `tick` and `alpha`, the look check,
+ *   the lighting and shadow bounds. `render` answers `drawn: false` with the rule's message in `lastRenderError`,
+ *   `capture` rejects with it, and the frame never reaches the kernel, so the messages are every executor's by
+ *   construction.
  * - In the kernel, in Rust: every refusal of the three decoders, and every rule of `commandViolation` and the ledger again
  *   (ids, sizes, indices below the vertex count, parts inside their index buffers, level lengths, the seq), because it
  *   must be memory-safe whatever it is given. A refusal from the kernel reaches the caller as `failed` with the kernel's
@@ -45,7 +47,7 @@
  */
 import {
   BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, FRAME_MAGIC, RESOURCES_MAGIC, createResourceLedger, encodeBatch, encodeFrame,
-  encodeResources, notInitialised,
+  encodeResources, frameViolation, notInitialised,
 } from '@pof-std/engine-render3d';
 import type {
   ApplyRefusal, Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, ResourceBatch, ResourceLedger, ResourceResult,
@@ -102,7 +104,7 @@ function split(s: string, sep: string): [string, string] {
   return at < 0 ? ['', s] : [s.slice(0, at), s.slice(at + sep.length)];
 }
 
-/** Why the kernel's boundary differs from this adapter's, or undefined when it is the same. */
+/** Why the kernel's boundary differs from this adapter's, naming both versions, or undefined when it is the same. */
 function boundaryMismatch(glue: KernelGlue): string | undefined {
   let b: { version?: unknown; batchMagic?: unknown; resourcesMagic?: unknown; frameMagic?: unknown } = {};
   try {
@@ -115,7 +117,7 @@ function boundaryMismatch(glue: KernelGlue): string | undefined {
   if (same) return undefined;
   const version = typeof b.version === 'number' ? String(b.version) : 'unknown';
   const magics = b.version === BOUNDARY_VERSION ? ' (its format magics differ)' : '';
-  return `kernel was built for boundary version ${version}${magics}; rebuild with npm run trial:kernel`;
+  return `kernel was built for boundary version ${version}${magics}, this adapter speaks boundary version ${BOUNDARY_VERSION}; rebuild with npm run trial:kernel`;
 }
 
 /** The ids of each kind the kernel holds, as this adapter has seen batches accepted. */
@@ -138,21 +140,14 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
   let lastStats: ExecutorStats | undefined;
   /** The frame of the render that met the abort (or the first render after it). */
   let abortedFrame: number | undefined;
+  /** What the last `render` was refused for here, before encoding (`refused`). Cleared by the next `render`. */
+  let frameRefused: { frame: number; message: string } | undefined;
   /**
-   * A viewport the last `render` was refused for here, before encoding: PFR3 carries a u32, so a fractional side would
-   * reach the kernel truncated and its own viewport rule would never see it. Cleared by the next `render`.
+   * The shared frame rules, with the kernel's own limit: what every executor answers for this frame. It covers what the
+   * encoding cannot carry (a fractional viewport side, a `tick` that is no u32: `encodeFrame` would throw) and what the
+   * kernel would otherwise have to refuse itself (the look check, the lighting and shadow bounds).
    */
-  let viewportRefused: { frame: number; message: string } | undefined;
-  /**
-   * The contract's viewport rule for what the encoding cannot carry: a side that is not an integer in 0..4294967295
-   * is refused here, in the words every executor uses. A side of 0, or above the limit, is carried and refused by the
-   * kernel's own rule, as before.
-   */
-  const unencodable = (f: FrameRequest): string | undefined => {
-    const ok = (n: number): boolean => Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
-    const { width: w, height: h } = f.viewport;
-    return ok(w) && ok(h) ? undefined : `viewport ${w}x${h} is outside 1..${info?.maxTextureSize ?? 0}`;
-  };
+  const refused = (f: FrameRequest): string | undefined => frameViolation(f, { maxTextureSize: info?.maxTextureSize ?? 0 });
 
   const live = (): KernelHandle => {
     if (!kernel) throw notInitialised();
@@ -271,6 +266,8 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       try {
         got = JSON.parse(k.info()) as ExecutorInfo;
         if (!Array.isArray(got.textureTargets) || typeof got.maxTextureSize !== 'number' || !Array.isArray(got.features)) throw new Error('fields missing');
+        // A kernel that names no anisotropy limit applies none.
+        if (typeof got.maxAnisotropy !== 'number') got.maxAnisotropy = 1;
       } catch (e) {
         const trap = trapped(e);
         try {
@@ -293,7 +290,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       held = emptyHeld();
       lastStats = undefined;
       abortedFrame = undefined;
-      viewportRefused = undefined;
+      frameRefused = undefined;
       info = got;
       return { ok: true, info: { ...info, features: [...info.features], textureTargets: [...info.textureTargets] } };
     },
@@ -338,15 +335,15 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
 
     render(f: FrameRequest) {
       const k = live();
-      viewportRefused = undefined;
+      frameRefused = undefined;
       if (aborted() !== undefined) {
         abortedFrame = f.frame;
         return { drawn: false };
       }
-      const bad = unencodable(f);
+      const bad = refused(f);
       if (bad !== undefined) {
-        // `drawn: false` with `viewport` in the error, as the contract says; encodeFrame would throw for it.
-        viewportRefused = { frame: f.frame, message: bad };
+        // `drawn: false` with the rule's message in the error, as the contract says; the frame is not encoded.
+        frameRefused = { frame: f.frame, message: bad };
         return { drawn: false };
       }
       try {
@@ -365,7 +362,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       const k = live();
       const gone = aborted();
       if (gone !== undefined) throw new Error(`capture failed: ${gone}`);
-      const bad = unencodable(f);
+      const bad = refused(f);
       if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       let bytes: unknown;
       try {
@@ -375,9 +372,9 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
         if (trap !== undefined) throw new Error(`capture failed: ${trap}`);
         throw e;
       }
-      // The kernel refuses a viewport side of 0 (the viewport rule), so the frame's viewport is the capture's size.
-      const w = f.viewport.width > 0 ? f.viewport.width : width;
-      const h = f.viewport.height > 0 ? f.viewport.height : height;
+      // The viewport rule held above, so the frame's viewport is the capture's size.
+      const w = f.viewport.width;
+      const h = f.viewport.height;
       const n = w * h;
       if (!(bytes instanceof Uint8Array) || bytes.length !== n * 12) {
         throw new Error(`capture failed: the kernel returned ${bytes instanceof Uint8Array ? bytes.length : typeof bytes} bytes for ${w}x${h}`);
@@ -392,7 +389,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
         try {
           lastStats = stats(k);
           // A render refused here never reached the kernel, whose stats still describe the frame before it.
-          return viewportRefused === undefined ? lastStats : { ...lastStats, lastRenderError: { ...viewportRefused } };
+          return frameRefused === undefined ? lastStats : { ...lastStats, lastRenderError: { ...frameRefused } };
         } catch (e) {
           if (trapped(e) === undefined) throw e;
         }
@@ -436,7 +433,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       life = { applying: false };
       lastStats = undefined;
       abortedFrame = undefined;
-      viewportRefused = undefined;
+      frameRefused = undefined;
       if (!k) return;
       // The kernel destroys its GPU objects and the device, and on WebGL2 loses its context through
       // WEBGL_lose_context, so the browser can reuse the context's slot. An aborted instance is not asked: its handle

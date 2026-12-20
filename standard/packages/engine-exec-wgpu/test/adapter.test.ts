@@ -6,9 +6,10 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, FRAME_MAGIC, NOT_INITIALISED, RESOURCES_MAGIC, buildConformanceScene, decodeResources, emptyBatch,
-  flatMaterial, zeroTextures,
+  BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, FRAME_MAGIC, NOT_INITIALISED, RESOURCES_MAGIC, buildBoundary3Scene, buildConformanceScene, decodeResources, emptyBatch,
+  flatMaterial, frameViolation, zeroTextures,
 } from '@pof-std/engine-render3d';
+import type { FrameRequest } from '@pof-std/engine-render3d';
 import { createWgpuExecutor } from '../src/index.ts';
 
 interface Fake {
@@ -78,7 +79,7 @@ describe('engine-exec-wgpu adapter', () => {
     globalThis.__poofFakeKernel = undefined;
   });
 
-  it('refuses a kernel built for another boundary, naming its version and the command to rebuild', async () => {
+  it('refuses a kernel built for another boundary, naming its version, this adapter\'s version and the command to rebuild', async () => {
     for (const [boundary, version] of [
       [JSON.stringify({ version: 0, batchMagic: BATCH_MAGIC, resourcesMagic: RESOURCES_MAGIC, frameMagic: FRAME_MAGIC }), '0'],
       [undefined, 'unknown'],
@@ -86,7 +87,7 @@ describe('engine-exec-wgpu adapter', () => {
     ] as const) {
       globalThis.__poofFakeKernel = { boundary, created: [], applied: [], seq: 0 };
       expect(await executor().init(INIT)).toEqual({
-        ok: false, reason: 'init-failed', detail: `kernel was built for boundary version ${version}; rebuild with npm run trial:kernel`,
+        ok: false, reason: 'init-failed', detail: `kernel was built for boundary version ${version}, this adapter speaks boundary version ${BOUNDARY_VERSION}; rebuild with npm run trial:kernel`,
       });
       expect(globalThis.__poofFakeKernel.created).toEqual([]); // no kernel was created
     }
@@ -94,7 +95,10 @@ describe('engine-exec-wgpu adapter', () => {
       boundary: JSON.stringify({ version: BOUNDARY_VERSION, batchMagic: 1, resourcesMagic: RESOURCES_MAGIC, frameMagic: FRAME_MAGIC }),
       created: [], applied: [], seq: 0,
     };
-    expect(await executor().init(INIT)).toMatchObject({ ok: false, reason: 'init-failed', detail: expect.stringMatching(/magics differ/) });
+    expect(await executor().init(INIT)).toEqual({
+      ok: false, reason: 'init-failed',
+      detail: `kernel was built for boundary version ${BOUNDARY_VERSION} (its format magics differ), this adapter speaks boundary version ${BOUNDARY_VERSION}; rebuild with npm run trial:kernel`,
+    });
   });
 
   it('passes the capacity to the kernel, keeps one init per life, and fails every call uninitialised', async () => {
@@ -335,8 +339,50 @@ describe('engine-exec-wgpu adapter', () => {
     fake.trap = [];
     expect(ex.render(s.frame)).toEqual({ drawn: true });
     expect('lastRenderError' in ex.stats()).toBe(false);
-    // A side of 0 is carried to the kernel, whose own rule refuses it (the fake draws it): the adapter does not decide that one.
-    expect(ex.render({ ...s.frame, viewport: { width: 0, height: 64 } })).toEqual({ drawn: true });
+    // A side of 0, or above the kernel's limit, is refused here too, by the same shared rule (the fake would draw it).
+    expect(ex.render({ ...s.frame, frame: 50, viewport: { width: 0, height: 64 } })).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError).toEqual({ frame: 50, message: 'viewport 0x64 is outside 1..8192' });
+    expect(ex.render({ ...s.frame, frame: 51, viewport: { width: 64, height: 8193 } })).toEqual({ drawn: false });
+  });
+
+  it('applies the shared frame rules before a frame is sent: a frame frameViolation refuses never reaches the kernel', async () => {
+    const fake: Fake = { boundary: CURRENT, created: [], applied: [], seq: 0, trap: ['render', 'capture'] };
+    globalThis.__poofFakeKernel = fake;
+    const ex = executor();
+    expect((await ex.init(INIT)).ok).toBe(true);
+    const s = buildConformanceScene(zeroTextures('rgba8'));
+    const lit = buildBoundary3Scene().diffuse.views[0].frame;
+    const broken: [FrameRequest, string][] = [
+      // The look check: a frame built for another definition of the look is refused, never drawn with a default.
+      [{ ...lit, lighting: { ...lit.lighting!, lookHash: (lit.lighting!.lookHash ^ 1) >>> 0 } }, 'look \'realistic-v1\' is not the definition'],
+      [{ ...lit, lighting: { ...lit.lighting!, sunDirection: [0, 0, 2] } }, 'lighting.sunDirection must be a unit vector'],
+      [{ ...s.frame, tick: 1.5 }, 'tick must be an integer in 0..4294967295'],
+      [{ ...s.frame, alpha: 1.5 }, 'alpha must be a finite number in 0..1'],
+      [{ ...s.frame, view: new Float32Array(16).fill(Number.NaN) }, 'view must be 16 finite numbers'],
+    ];
+    // The fake kernel traps on render and capture, so an answer here proves the frame was refused before it was sent.
+    for (const [i, [f, why]] of broken.entries()) {
+      const expected = frameViolation(f, { maxTextureSize: 8192 })!;
+      expect(expected, why).toContain(why);
+      expect(ex.render({ ...f, frame: 60 + i }), why).toEqual({ drawn: false });
+      expect(ex.stats().lastRenderError, why).toEqual({ frame: 60 + i, message: expected });
+      await expect(ex.capture({ ...f, frame: 60 + i })).rejects.toThrow(`capture failed: ${expected}`);
+    }
+    expect(ex.isLost()).toBe(false);
+    fake.trap = [];
+    // A frame the rules accept is sent, lit or not; the kernel's own stats answer again.
+    expect(ex.render(lit)).toEqual({ drawn: true });
+    expect('lastRenderError' in ex.stats()).toBe(false);
+  });
+
+  it('reports the anisotropy the kernel applies, 1 when the kernel names none', async () => {
+    globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 0 };
+    expect(await executor().init(INIT)).toMatchObject({ ok: true, info: { maxAnisotropy: 1 } });
+    globalThis.__poofFakeKernel = {
+      boundary: CURRENT, created: [], applied: [], seq: 0,
+      info: JSON.stringify({ executor: 'wgpu', api: 'webgl2', adapter: 'fake', features: [], textureTargets: ['rgba8'], maxTextureSize: 8192, maxAnisotropy: 16 }),
+    };
+    expect(await executor().init(INIT)).toMatchObject({ ok: true, info: { maxAnisotropy: 16 } });
   });
 
   it('a trap in render or in destroy is caught the same way', async () => {
