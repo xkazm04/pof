@@ -5,27 +5,39 @@
  *
  * Before any browser launches, the run opens the world (`openReferenceWorld`: the catalog must hash to `world.json`'s
  * record) and the references at `.refs/<policy>/index.json`, and refuses an index whose catalog, policy or size is not
- * the world's (`referenceProblems`); a full run also refuses a world whose catalog differs from the committed
- * `standard/trials/phase2/references-index.json`.
+ * the world's (`referenceProblems`). The references live outside git, so a full run also requires the committed
+ * `standard/trials/phase2/references-index.json` and that every entry's id, sha256, pose and draw hash equal the world
+ * folder's (`indexDifferences`); the route pages echo the sha256 of the index they read, which the phase check requires
+ * to be the runner's. A full run also needs the committed culling check (`cull-check.json`, `cullCheck.ts`) to pass for
+ * the world's catalog, and `standard/` to have no uncommitted change.
  *
- * Per browser, per API: one probe page per executor (the phase 1a probe frame, which answers the executor's info or
- * `unsupported`) gives each executor's texture targets; the common target is the first of `COMMON_TARGET_ORDER` that
- * executors 1 and 2 (poof, playcanvas) both accept, and every page of that browser and API is given it. An executor
- * that does not accept it runs its own first target, and the report says so.
+ * The code is identified at the start and at the end of the run (`readCodeState`: HEAD, the tree of `standard/`, the
+ * paths git lists as changed there, the sha256 of the served kernel): the trial server serves the working tree live for
+ * hours in a checkout other sessions commit to, so a run during which any of them changed gives no verdict.
+ *
+ * Per browser, per API: one probe page per executor (the phase 1a probe frame: the probe scene and the conformance
+ * steps, or `unsupported`) gives each executor's texture targets; the common target is the first of
+ * `COMMON_TARGET_ORDER` that executors 1 and 2 (poof, playcanvas) both accept, and every page of that browser and API
+ * is given it. An executor that does not accept it runs its own first target, and the report says so. The probe's
+ * result is kept on the cell, and a required cell whose probe did not pass is blocked (ruling R39).
  *
  * Per cell, one fresh page per mode in the order views (one page per view: the mode takes one pose), route (every
  * pass in one page), late, timed (brought to the front first: a hidden page throttles animation frames). The views'
  * captures are compared with the CPU references in the runner, each reference file checked against its index sha256
  * and the page's policy against the index's. A page that fails or times out fails its mode with the detail and the run
- * goes on. SwiftShader cells run the views only (ruling R34); PlayCanvas with `release-sources` runs the settled route
- * only, in Chrome.
+ * goes on. A page that answers nothing is not left as a bare timeout: the runner reads what the host page kept (the
+ * frame's last progress message, the services' counters, the ignored messages) and the page's own errors into the
+ * detail. Every mode also keeps the host page's service counters, the work the host did for it. SwiftShader cells run
+ * the views only (ruling R34); PlayCanvas with `release-sources` runs the settled route only, in Chrome.
  *
  * After every cell mode the report so far is handed to `onProgress`, marked partial and interrupted, so a run that
- * dies loses at most one page's work. The browsers are reached through a `PageDriver` (Playwright and the trial server
- * by default), the seam the run's own tests drive without a browser.
+ * dies loses at most one page's work; the command writes it to a temporary name and renames it, so a reader never sees
+ * half a file. The browsers are reached through a `PageDriver` (Playwright and the trial server by default), the seam
+ * the run's own tests drive without a browser.
  *
  * Every timeout is a named constant of at least three times the duration measured on this machine.
  */
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { arch, cpus, release, type } from 'node:os';
@@ -36,14 +48,15 @@ import type { ExecutorInfo, TextureTarget } from '@pof-std/engine-render3d';
 import { LEVELS_V1 } from '@pof-std/engine-world';
 import type { TrialFrameResult } from '../harness/frame.ts';
 import type { TrialHostState } from '../harness/host.ts';
-import type { TrialWorldResult, ViewsResult } from '../harness/world.ts';
+import type { HostServices, ServiceCounters, TrialWorldResult, ViewsResult } from '../harness/world.ts';
 import { compareCapture, type Comparison, type Thresholds } from './compare.ts';
-import { browserVersion, firstLine, gitCommit, launchBrowser } from './matrix.ts';
+import { browserVersion, firstLine, launchBrowser } from './matrix.ts';
 import type { Measured } from './phase2.ts';
 import {
-  COMMON_TARGET_ORDER, EXIT_ROUTE, MODE_ORDER, PHASE2_APIS, PHASE2_BROWSERS, PHASE2_EXECUTORS, PHASE2_FORMAT, PHASE2_VIEW_IDS, cellName, phase2Markdown,
-  phaseCheck, roleOf, type CellKey2, type LateRecord, type ModeName, type ModeRecord, type Phase2Api, type Phase2Browser, type Phase2Cell, type Phase2Executor,
-  type Phase2Report, type RouteRecord, type TimedRecord, type ViewRecord, type ViewsRecord,
+  COMMON_TARGET_ORDER, EXIT_ROUTE, MODE_ORDER, PHASE2_APIS, PHASE2_BROWSERS, PHASE2_EXECUTORS, PHASE2_FORMAT, PHASE2_VIEW_IDS, cellName, codeStateProblems,
+  cullCheckProblems, phase2Markdown, phaseCheck, roleOf, type CellKey2, type CodeState, type CullCheck, type LateRecord, type ModeName, type ModeRecord,
+  type Phase2Api, type Phase2Browser, type Phase2Cell, type Phase2Executor, type Phase2Report, type ProbeRecord, type RouteRecord, type TimedRecord, type ViewRecord,
+  type ViewsRecord,
 } from './phase2Report.ts';
 import { openReferenceWorld, readReference, type ReferenceIndex } from './references.ts';
 import type { BrowserId, CellStatus } from './report.ts';
@@ -84,6 +97,15 @@ const SHOT_SIZE = { width: 1920, height: 1080 };
 const EVIDENCE = fileURLToPath(new URL('../../../trials/evidence/', import.meta.url));
 const THRESHOLDS_FILE = fileURLToPath(new URL('../../../trials/phase2/thresholds.json', import.meta.url));
 const COMMITTED_INDEX = fileURLToPath(new URL('../../../trials/phase2/references-index.json', import.meta.url));
+/** The committed culling check (`cullCheck.ts` writes it). */
+export const CULL_CHECK_FILE = fileURLToPath(new URL('../../../trials/phase2/cull-check.json', import.meta.url));
+const REPO = fileURLToPath(new URL('../../../../', import.meta.url));
+/** The kernel the trial server serves at `/kernel/poof_kernel_bg.wasm` (git-ignored build output). */
+const KERNEL_WASM = fileURLToPath(new URL('../../../kernels/poof-kernel/pkg/poof_kernel_bg.wasm', import.meta.url));
+/** The run's own output folder: a changed file there is the run's evidence, not its code. */
+const EVIDENCE_PATH = 'standard/trials/evidence/';
+/** How long the runner waits for the host page's kept state when a page has answered nothing. */
+const DIAGNOSIS_MS = 5_000;
 const UNMEASURED = 'unmeasured';
 const SOFTWARE = 'not run on a software rasteriser';
 const RELEASE_SOURCES_ONLY = 'release-sources runs the settled route only';
@@ -103,6 +125,43 @@ export interface OpenedReferences {
   index: ReferenceIndex;
   /** sha256 of `index.json` as read. */
   indexSha256: string;
+  /**
+   * How the index compares with the committed `standard/trials/phase2/references-index.json` (`indexDifferences`):
+   * `[]` when equal, `unmeasured` when the committed copy is absent. A full run is refused unless it is `[]`.
+   */
+  committedDifferences: Measured<string[]>;
+}
+
+/**
+ * How the world folder's reference index differs from the committed copy; empty when every entry's id, sha256, pose
+ * and draw hash are equal, with the same catalog, policy and size. The `.bin` files and the index live outside git, so
+ * this is what binds them to the commit: a reference regenerated or edited after the copy was committed is named here.
+ * At most ten differences are listed, then a count.
+ */
+export function indexDifferences(
+  world: Pick<ReferenceIndex, 'catalogSha256' | 'policy' | 'size' | 'entries'>, committed: Partial<Pick<ReferenceIndex, 'catalogSha256' | 'policy' | 'size' | 'entries'>>,
+): string[] {
+  const out: string[] = [];
+  if (committed.catalogSha256 !== world.catalogSha256) out.push(`catalog ${String(committed.catalogSha256)} committed, ${world.catalogSha256} in the world folder`);
+  if (committed.policy !== world.policy) out.push(`policy ${String(committed.policy)} committed, ${world.policy} in the world folder`);
+  if (committed.size?.width !== world.size.width || committed.size?.height !== world.size.height) out.push('the capture size differs');
+  const theirs = new Map((Array.isArray(committed.entries) ? committed.entries : []).map((e) => [e.id, e]));
+  const POSE = ['x', 'y', 'z', 'yaw', 'pitch', 'fovY', 'near', 'far'] as const;
+  for (const e of world.entries) {
+    const c = theirs.get(e.id);
+    theirs.delete(e.id);
+    if (c === undefined) {
+      out.push(`${e.id}: not in the committed index`);
+      continue;
+    }
+    const what: string[] = [];
+    if (c.sha256 !== e.sha256) what.push('sha256');
+    if (c.drawHash !== e.drawHash) what.push('draw hash');
+    if (POSE.some((k) => c.pose?.[k] !== e.pose[k])) what.push('pose');
+    if (what.length > 0) out.push(`${e.id}: ${what.join(', ')} differ${what.length === 1 ? 's' : ''}`);
+  }
+  for (const id of theirs.keys()) out.push(`${id}: committed, not in the world folder's index`);
+  return out.length > 10 ? [...out.slice(0, 10), `and ${out.length - 10} more`] : out;
 }
 
 /** Why an index cannot be compared with this world: catalog, policy or size not the world's, or the committed copy's catalog not the world's. */
@@ -125,8 +184,11 @@ export function referenceProblems(o: {
   return out;
 }
 
-/** Opens the world and its references for `LEVELS_V1`; an `error` names every refusal. */
-export async function openReferences(worldDir: string, o: { full: boolean }): Promise<OpenedReferences | { error: string }> {
+/**
+ * Opens the world and its references for `LEVELS_V1`; an `error` names every refusal. A full run requires the committed
+ * index and that the world folder's index equals it entry by entry; a partial run records the comparison and goes on.
+ */
+export async function openReferences(worldDir: string, o: { full: boolean; committedIndexFile?: string }): Promise<OpenedReferences | { error: string }> {
   let worldCatalogSha256: string;
   try {
     worldCatalogSha256 = (await openReferenceWorld(worldDir)).catalogSha256;
@@ -137,10 +199,70 @@ export async function openReferences(worldDir: string, o: { full: boolean }): Pr
   if (!existsSync(file)) return { error: `the world has no references at ${file} (run npm run trial:phase2 -- refs)` };
   const bytes = new Uint8Array(readFileSync(file));
   const index = JSON.parse(new TextDecoder().decode(bytes)) as ReferenceIndex;
-  const committedCatalog = o.full && existsSync(COMMITTED_INDEX) ? (JSON.parse(readFileSync(COMMITTED_INDEX, 'utf8')) as { catalogSha256: string }).catalogSha256 : undefined;
-  const problems = referenceProblems({ worldCatalog: worldCatalogSha256, index, policy: LEVELS_V1.id, ...(committedCatalog === undefined ? {} : { committedCatalog }) });
+  const problems = referenceProblems({ worldCatalog: worldCatalogSha256, index, policy: LEVELS_V1.id });
   if (problems.length > 0) return { error: `refusing the references: ${problems.join('; ')}` };
-  return { worldDir, worldCatalogSha256, index, indexSha256: sha256(bytes) };
+  const committedFile = o.committedIndexFile ?? COMMITTED_INDEX;
+  let committedDifferences: Measured<string[]> = UNMEASURED;
+  if (existsSync(committedFile)) {
+    try {
+      committedDifferences = indexDifferences(index, JSON.parse(readFileSync(committedFile, 'utf8')) as Partial<ReferenceIndex>);
+    } catch (e) {
+      committedDifferences = [`the committed index does not parse: ${firstLine(e)}`];
+    }
+  }
+  if (o.full) {
+    if (committedDifferences === UNMEASURED) {
+      return { error: `refusing the references: a full run needs the committed ${committedFile} to bind them to the commit, and it is absent (run npm run trial:phase2 -- refs and commit the copy)` };
+    }
+    if (committedDifferences.length > 0) {
+      return { error: `refusing the references: the world folder's index is not the committed standard/trials/phase2/references-index.json: ${committedDifferences.join('; ')}` };
+    }
+  }
+  return { worldDir, worldCatalogSha256, index, indexSha256: sha256(bytes), committedDifferences };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The code and the committed checks
+
+/** The paths `git status --porcelain` lists, the run's own output folder (`standard/trials/evidence/`) left out. */
+export function dirtyPaths(porcelain: string): string[] {
+  return porcelain.split(/\r?\n/).filter((l) => l.length > 3).map((l) => l.slice(3).replace(/^"|"$/g, ''))
+    .filter((p) => !(p.split(' -> ').pop() ?? p).startsWith(EVIDENCE_PATH));
+}
+
+/**
+ * The code as it is now (`CodeState`): HEAD, the tree of `standard/` at HEAD, the changed or untracked paths under
+ * `standard/`, and the sha256 of the served kernel. Each is `unmeasured` when git or the file cannot say.
+ */
+export function readCodeState(): CodeState {
+  const git = (...args: string[]): Measured<string> => {
+    try {
+      return execFileSync('git', args, { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }).replace(/\r?\n$/, '');
+    } catch {
+      return UNMEASURED;
+    }
+  };
+  const hash = (s: Measured<string>): Measured<string> => (/^[0-9a-f]{40}$/.test(s) ? s : UNMEASURED);
+  const status = git('status', '--porcelain', '--', 'standard');
+  let kernelWasmSha256: Measured<string> = UNMEASURED;
+  try {
+    if (existsSync(KERNEL_WASM)) kernelWasmSha256 = sha256(new Uint8Array(readFileSync(KERNEL_WASM)));
+  } catch {
+    // An unreadable kernel stays unmeasured.
+  }
+  return {
+    commit: hash(git('rev-parse', 'HEAD')), standardTree: hash(git('rev-parse', 'HEAD:standard')), dirty: status === UNMEASURED ? UNMEASURED : dirtyPaths(status),
+    kernelWasmSha256,
+  };
+}
+
+/** The committed culling check, or `unmeasured` when the file is absent or does not parse. */
+export function readCullCheck(file = CULL_CHECK_FILE): Measured<CullCheck> {
+  try {
+    return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as CullCheck) : UNMEASURED;
+  } catch {
+    return UNMEASURED;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -168,6 +290,10 @@ export interface Phase2RunOptions {
   onProgress?: (r: Phase2Report) => void;
   /** Tests only: replaces Playwright and the trial server. */
   driver?: PageDriver;
+  /** Reads the code's state, at the start and at the end of the run; default `readCodeState` (git and the kernel file). Tests give a fixed one. */
+  readCode?: () => CodeState;
+  /** The committed culling check as read; default `readCullCheck()`. */
+  cullCheck?: Measured<CullCheck>;
 }
 
 export interface PlannedCell extends CellKey2 {
@@ -220,13 +346,18 @@ export function targetFor(own: Measured<readonly TextureTarget[]>, common: Measu
 // ---------------------------------------------------------------------------------------------------------------
 // The page driver: Playwright by default
 
-export interface ProbeAnswer { status: CellStatus; detail: string; info: Measured<ExecutorInfo>; renderer?: string }
+/** What a probe page answered: the probe's status and detail, the executor's info, and the conformance steps counted (`unmeasured` when the page ran none). */
+export interface ProbeAnswer { status: CellStatus; detail: string; info: Measured<ExecutorInfo>; renderer?: string; conformance?: ProbeRecord['conformance'] }
 
 /** A world page's result as it crosses to the runner: the views' buffers as arrays, the route's captures as ids. */
 export type PageViews = Omit<ViewsResult, 'entityIds' | 'depth' | 'color'> & { ids: number[]; depth: number[] };
 export type PageWorld = Omit<TrialWorldResult, 'views' | 'route'> & { views?: PageViews; route?: RouteRecord };
-/** What a world page answered, or why it gave nothing (`error`: a load failure, a timeout, a closed browser). */
-export interface PageAnswer { world?: PageWorld; error?: string; ms: number }
+/**
+ * What a world page answered, or why it gave nothing (`error`: a load failure, a timeout, a closed browser; for a page
+ * that answered nothing it also says what the host page kept: the frame's last progress, the services' counters, the
+ * ignored messages, and the page's errors). `host`: the host page's service counters when the runner read them.
+ */
+export interface PageAnswer { world?: PageWorld; error?: string; ms: number; host?: HostServices }
 export interface PageOptions { viewport: { width: number; height: number }; timeoutMs: number; front?: boolean }
 
 /** One launched browser: probe pages and world pages, each a fresh page that never rejects. */
@@ -262,24 +393,78 @@ async function probePage(browser: Browser, url: string, executor: Phase2Executor
       const handle = await page.waitForFunction(() => (window.__trial?.result ? window.__trial : undefined), null, { timeout: PROBE_PAGE_MS, polling: POLL_MS });
       const state = (await handle.jsonValue()) as TrialHostState;
       const r = state.result as TrialFrameResult;
-      const out: ProbeAnswer = { status: r.status, detail: r.detail, info: r.info ?? UNMEASURED };
+      const out: ProbeAnswer = { status: r.status, detail: r.detail, info: r.info ?? UNMEASURED, conformance: conformanceCount(r.conformance) };
       if (state.webglRenderer !== undefined) out.renderer = state.webglRenderer;
       return out;
     });
   } catch (e) {
-    return { status: 'fail', detail: `probe: ${isTimeout(e) ? 'timeout' : firstLine(e)}`, info: UNMEASURED };
+    return { status: 'fail', detail: `probe: ${isTimeout(e) ? 'timeout' : firstLine(e)}`, info: UNMEASURED, conformance: UNMEASURED };
   }
+}
+
+/** The conformance steps of a probe result, counted: failed (not ok), not run (never a pass), passed (the rest). */
+export function conformanceCount(steps: readonly { ok: boolean; notRun?: true }[] | undefined): ProbeRecord['conformance'] {
+  if (steps === undefined) return UNMEASURED;
+  const failed = steps.filter((s) => !s.ok).length;
+  const notRun = steps.filter((s) => s.ok && s.notRun === true).length;
+  return { passed: steps.length - failed - notRun, failed, notRun, total: steps.length };
+}
+
+interface KeptState { progress?: TrialHostState['progress']; services?: HostServices; ignored?: number }
+
+/** What the host page kept, read within `DIAGNOSIS_MS` (a page whose own thread hangs answers nothing here either). */
+async function hostState(page: Page): Promise<KeptState | undefined> {
+  const read = page.evaluate(() => {
+    const t = window.__trial;
+    return t === undefined ? undefined : { progress: t.progress, services: t.services, ignored: t.ignored };
+  }).catch(() => undefined);
+  return Promise.race([read, new Promise<undefined>((r) => setTimeout(() => r(undefined), DIAGNOSIS_MS))]);
+}
+
+const serviceText = (name: string, c: ServiceCounters): string => `${name} ${c.requests} answered (${c.refused} refused, ${c.ignored} ignored)`;
+
+/** What a page that answered nothing left behind, in one line: where the frame was, what the host served, and the page's errors. */
+export function diagnosisText(kept: KeptState | undefined, errors: readonly string[]): string {
+  const out: string[] = [];
+  if (kept === undefined) out.push('the host page could not be read');
+  else {
+    const p = kept.progress;
+    out.push(p === undefined
+      ? 'the frame posted no progress (its module did not run, or the host page did not start)'
+      : `last progress: ${p.stage}${p.detail ? ` (${p.detail})` : ''}, ${(p.at / 1000).toFixed(1)} s into the frame, message ${p.count}`);
+    const s = kept.services;
+    out.push(s === undefined ? 'no host services' : `host services: ${serviceText('chunks', s.chunks)}, ${serviceText('documents', s.docs)}, ${serviceText('references', s.refs)}`);
+    out.push(`${kept.ignored ?? 0} other messages ignored`);
+  }
+  out.push(errors.length === 0 ? 'no page error' : `page errors: ${errors.join(' | ')}`);
+  return out.join('; ');
 }
 
 /** Opens a world page on `query`, waits for its one result and copies it out (the views' buffers as arrays, the route's captures reduced to ids). */
 async function worldPage(browser: Browser, url: string, query: string, o: PageOptions): Promise<PageAnswer> {
   const t0 = performance.now();
+  /** The page's own errors (uncaught exceptions and console errors, the frame's included), at most five. */
+  const errors: string[] = [];
+  const note = (s: string): void => {
+    if (errors.length < 5 && !errors.includes(s)) errors.push(s);
+  };
   try {
     return await withPage(browser, o.viewport, async (page) => {
+      page.on('pageerror', (e) => note(firstLine(e)));
+      page.on('console', (m) => {
+        if (m.type() === 'error') note(firstLine(m.text()));
+      });
       await page.goto(`${url}host.html?${query}`, { waitUntil: 'load', timeout: LOAD_TIMEOUT_MS });
       if (o.front) await page.bringToFront();
-      await page.waitForFunction(() => window.__trial?.world !== undefined, null, { timeout: o.timeoutMs, polling: POLL_MS });
-      const world = await page.evaluate(() => {
+      try {
+        await page.waitForFunction(() => window.__trial?.world !== undefined, null, { timeout: o.timeoutMs, polling: POLL_MS });
+      } catch (e) {
+        // The page answered nothing: what the host page kept says where the frame stopped and what it was waiting for.
+        const kept = await hostState(page);
+        const why = isTimeout(e) ? `timeout after ${Math.round(o.timeoutMs / 1000)} s` : firstLine(e);
+        return { error: `${why}; ${diagnosisText(kept, errors)}`, ms: performance.now() - t0, ...(kept?.services === undefined ? {} : { host: kept.services }) };
+      }
+      const read = await page.evaluate(() => {
         const { views, route, ...rest } = window.__trial!.world!;
         const out: Record<string, unknown> = { ...rest };
         if (views) {
@@ -290,12 +475,12 @@ async function worldPage(browser: Browser, url: string, query: string, o: PageOp
           const { captures, ...r } = route;
           out.route = { ...r, captures: captures.map((c) => ({ pass: c.pass, id: c.id })) };
         }
-        return out;
+        return { world: out, host: window.__trial!.services };
       });
-      return { world: world as PageWorld, ms: performance.now() - t0 };
+      return { world: read.world as PageWorld, ms: performance.now() - t0, ...(read.host === undefined ? {} : { host: read.host }) };
     });
   } catch (e) {
-    return { error: isTimeout(e) ? `timeout after ${Math.round(o.timeoutMs / 1000)} s` : firstLine(e), ms: performance.now() - t0 };
+    return { error: `${isTimeout(e) ? `timeout after ${Math.round(o.timeoutMs / 1000)} s` : firstLine(e)}${errors.length > 0 ? `; page errors: ${errors.join(' | ')}` : ''}`, ms: performance.now() - t0 };
   }
 }
 
@@ -320,9 +505,18 @@ export async function playwrightDriver(worldDir: string): Promise<PageDriver> {
 // ---------------------------------------------------------------------------------------------------------------
 // One cell
 
-const notRun = <T>(detail: string): ModeRecord<T> => ({ status: 'not-run', detail, ms: UNMEASURED, result: UNMEASURED });
-const pageFailed = <T>(a: PageAnswer): ModeRecord<T> => ({ status: 'fail', detail: a.error ?? 'no result', ms: a.ms, result: UNMEASURED });
+const notRun = <T>(detail: string): ModeRecord<T> => ({ status: 'not-run', detail, ms: UNMEASURED, result: UNMEASURED, host: UNMEASURED });
+const pageFailed = <T>(a: PageAnswer): ModeRecord<T> => ({ status: 'fail', detail: a.error ?? 'no result', ms: a.ms, result: UNMEASURED, host: a.host ?? UNMEASURED });
 const addMs = (a: Measured<number>, b: number): number => (a === UNMEASURED ? b : a + b);
+const SERVICES = ['chunks', 'docs', 'refs'] as const;
+const COUNTERS = ['requests', 'bytes', 'refused', 'ignored', 'fetchMs', 'verifyMs'] as const;
+/** The sum of two pages' host service counters (the views run one page per view). */
+export function addHost(a: Measured<HostServices>, b: HostServices | undefined): Measured<HostServices> {
+  if (b === undefined) return a;
+  if (a === UNMEASURED) return b;
+  const sum = (x: ServiceCounters, y: ServiceCounters): ServiceCounters => Object.fromEntries(COUNTERS.map((k) => [k, (x[k] ?? 0) + (y[k] ?? 0)])) as unknown as ServiceCounters;
+  return Object.fromEntries(SERVICES.map((s) => [s, sum(a[s], b[s])])) as unknown as HostServices;
+}
 
 interface CellContext {
   b: DriverBrowser;
@@ -350,6 +544,7 @@ async function runViews(x: CellContext, c: PlannedCell, target: TextureTarget | 
   const { index, worldDir } = x.o.references;
   const views: ViewRecord[] = [];
   let ms: Measured<number> = UNMEASURED;
+  let host: Measured<HostServices> = UNMEASURED;
   let stop: CellStatus | undefined;
   for (const id of PHASE2_VIEW_IDS) {
     const entry = index.entries.find((e) => e.id === id);
@@ -362,6 +557,7 @@ async function runViews(x: CellContext, c: PlannedCell, target: TextureTarget | 
     const timeoutMs = c.browser === 'chromium-swiftshader' ? SWIFTSHADER_VIEW_PAGE_MS : VIEW_PAGE_MS;
     const a = await x.world(q.toString(), { viewport: WORLD_VIEWPORT, timeoutMs });
     ms = addMs(ms, a.ms);
+    host = addHost(host, a.host);
     const w = a.world;
     if (w === undefined) {
       views.push(noView(id, 'fail', a.error ?? 'no result', a.ms));
@@ -403,7 +599,7 @@ async function runViews(x: CellContext, c: PlannedCell, target: TextureTarget | 
   const failing = views.filter((v) => !v.pass);
   const status: CellStatus = stop ?? (failing.length === 0 && views.length === PHASE2_VIEW_IDS.length ? 'pass' : 'fail');
   const detail = stop !== undefined ? failing[failing.length - 1].detail : failing.slice(0, 3).map((v) => `${v.id}: ${v.detail || (v.comparison === UNMEASURED ? 'no comparison' : v.comparison.why.join('; '))}`).join('; ');
-  return { status, detail, ms, result: { views, passed, failed: views.length - passed } };
+  return { status, detail, ms, result: { views, passed, failed: views.length - passed }, host };
 }
 
 async function runMode(x: CellContext, c: PlannedCell, target: TextureTarget | 'auto', mode: 'route' | 'late' | 'timed', seen: (w: PageWorld) => void): Promise<ModeRecord<RouteRecord | LateRecord | TimedRecord>> {
@@ -426,13 +622,14 @@ async function runMode(x: CellContext, c: PlannedCell, target: TextureTarget | '
   const w = a.world;
   if (w === undefined) return pageFailed(a);
   seen(w);
-  const head = { status: w.status, detail: w.detail, ms: a.ms };
+  const host: Measured<HostServices> = a.host ?? UNMEASURED;
+  const head = { status: w.status, detail: w.detail, ms: a.ms, host };
   if (mode === 'route') return { ...head, result: w.route ?? UNMEASURED };
   if (mode === 'late') {
     if (w.late === undefined) return { ...head, result: UNMEASURED };
-    // A result from a page older than the release figures has none: unmeasured, which never passes.
-    const rel = (w.late as { release?: { zero?: unknown } }).release;
-    return { ...head, result: { ...w.late, zeroLiveAtEnd: typeof rel?.zero === 'boolean' ? rel.zero : UNMEASURED } };
+    // A result without release figures (the release itself threw, or an older page): unmeasured, which never passes.
+    const rel = (w.late as { release?: { zero?: unknown } | 'unmeasured' }).release;
+    return { ...head, result: { ...w.late, zeroLiveAtEnd: typeof rel === 'object' && typeof rel.zero === 'boolean' ? rel.zero : UNMEASURED } };
   }
   return { ...head, result: w.timed === undefined ? UNMEASURED : { ...w.timed, valid: w.timed.visibleThroughout } };
 }
@@ -453,7 +650,7 @@ async function runCell(x: CellContext, c: PlannedCell, probe: ProbeAnswer, commo
   const target = targetFor(own, common);
   const cell: Phase2Cell = {
     browser: c.browser, browserVersion: x.b.version, api: c.api, executor: c.executor, config: c.config, role: roleOf(c),
-    status: 'pass', detail: '', target: target === 'auto' ? UNMEASURED : target, commonTarget: common,
+    status: 'pass', detail: '', probe: probeRecord(probe), target: target === 'auto' ? UNMEASURED : target, commonTarget: common,
     onCommonTarget: target === 'auto' || common === UNMEASURED ? UNMEASURED : target === common,
     info: probe.info, decode: UNMEASURED, policy: UNMEASURED,
     views: notRun(c.notRun.views ?? ''), route: notRun(c.notRun.route ?? ''), late: notRun(c.notRun.late ?? ''), timed: notRun(c.notRun.timed ?? ''),
@@ -465,6 +662,9 @@ async function runCell(x: CellContext, c: PlannedCell, probe: ProbeAnswer, commo
     log(`${cellName(c)}: ${probe.status}: ${probe.detail}`);
     return cell;
   }
+  // R39: a failed probe (the probe scene or a conformance step) is kept and printed, and blocks a required cell in
+  // `phaseCheck`; the modes still run, because what they find is evidence too.
+  if (probe.status !== 'pass') log(`${cellName(c)} probe: ${probe.status}: ${probe.detail.slice(0, 300)}`);
   const seen = (w: PageWorld): void => {
     if (w.target !== undefined) {
       cell.target = w.target;
@@ -499,10 +699,14 @@ function setMode(cell: Phase2Cell, m: ModeName, rec: ModeRecord<unknown>): void 
   (cell as unknown as Record<ModeName, ModeRecord<unknown>>)[m] = rec;
 }
 
-function failedCell(c: PlannedCell, version: string, detail: string): Phase2Cell {
-  const rec = (m: ModeName): ModeRecord<never> => (c.modes.includes(m) ? { status: 'fail', detail, ms: UNMEASURED, result: UNMEASURED } : notRun(c.notRun[m] ?? ''));
+/** The probe's answer as the cell keeps it. */
+const probeRecord = (p: ProbeAnswer): ProbeRecord => ({ status: p.status, detail: p.detail, conformance: p.conformance ?? UNMEASURED });
+
+function failedCell(c: PlannedCell, version: string, detail: string, probe?: ProbeAnswer): Phase2Cell {
+  const rec = (m: ModeName): ModeRecord<never> => (c.modes.includes(m) ? { status: 'fail', detail, ms: UNMEASURED, result: UNMEASURED, host: UNMEASURED } : notRun(c.notRun[m] ?? ''));
   return {
     browser: c.browser, browserVersion: version, api: c.api, executor: c.executor, config: c.config, role: roleOf(c), status: 'fail', detail,
+    probe: probe === undefined ? { status: 'fail', detail: `not probed: ${detail}`, conformance: UNMEASURED } : probeRecord(probe),
     target: UNMEASURED, commonTarget: UNMEASURED, onCommonTarget: UNMEASURED, info: UNMEASURED, decode: UNMEASURED, policy: UNMEASURED,
     views: rec('views'), route: rec('route'), late: rec('late'), timed: rec('timed'),
   };
@@ -520,16 +724,23 @@ export async function runPhase2Matrix(o: Phase2RunOptions): Promise<Phase2Report
   const cells: Phase2Cell[] = [];
   const browsers: Phase2Browser[] = [];
   let worldResults = 0;
+  const readCode = o.readCode ?? readCodeState;
+  // The code is identified before a browser launches and again when the last one has closed: the server serves the
+  // working tree live in between.
+  const codeStart = readCode();
+  const cullCheck = o.cullCheck ?? readCullCheck();
+  log(`code at the start: HEAD ${codeStart.commit}, tree of standard/ ${codeStart.standardTree}, kernel wasm ${codeStart.kernelWasmSha256}${codeStart.dirty !== UNMEASURED && codeStart.dirty.length > 0 ? `, standard/ DIRTY (${codeStart.dirty.length} paths)` : ''}`);
   const report = (final: boolean, current?: Phase2Cell): Phase2Report => {
     const gpu = (['chrome-gpu', 'firefox'] as const).map((b) => browsers.find((x) => x.id === b)?.renderer).find((r) => r !== undefined && r !== UNMEASURED) ?? UNMEASURED;
     const ref = o.references;
     return {
-      format: PHASE2_FORMAT, at, commit: gitCommit(), partial: !final || o.filters.length > 0, filters: final ? o.filters : [...o.filters, INTERRUPTED],
+      format: PHASE2_FORMAT, at, commit: codeStart.commit, code: { start: codeStart, end: final ? readCode() : UNMEASURED },
+      partial: !final || o.filters.length > 0, filters: final ? o.filters : [...o.filters, INTERRUPTED],
       machine: { os: `${type()} ${release()} ${arch()}`, cpu: cpus()[0]?.model.trim() || UNMEASURED, gpu },
       browsers: [...browsers], thresholds: o.thresholds,
       world: { name: o.worldDir.replace(/\\/g, '/').split('/').filter(Boolean).pop() ?? o.worldDir, catalogSha256: ref.worldCatalogSha256, policy: LEVELS_V1.id },
-      references: { catalogSha256: ref.index.catalogSha256, policy: ref.index.policy, size: ref.index.size, indexSha256: ref.indexSha256 },
-      worldResults, ms: performance.now() - t0, cells: current === undefined ? [...cells] : [...cells, structuredClone(current)],
+      references: { catalogSha256: ref.index.catalogSha256, policy: ref.index.policy, size: ref.index.size, indexSha256: ref.indexSha256, committedDifferences: ref.committedDifferences },
+      cullCheck, worldResults, ms: performance.now() - t0, cells: current === undefined ? [...cells] : [...cells, structuredClone(current)],
     };
   };
   const progress = (current?: Phase2Cell): void => {
@@ -589,11 +800,11 @@ export async function runPhase2Matrix(o: Phase2RunOptions): Promise<Phase2Report
               progress();
               continue;
             }
-            const p = probes.get(c.executor) ?? { status: 'fail' as const, detail: 'not probed', info: UNMEASURED };
+            const p: ProbeAnswer = probes.get(c.executor) ?? { status: 'fail', detail: 'not probed (the browser disconnected before its probe page)', info: UNMEASURED, conformance: UNMEASURED };
             try {
               cells.push(await runCell({ ...x, o }, c, p, common));
             } catch (e) {
-              cells.push(failedCell(c, b.version, `cell: ${firstLine(e)}`));
+              cells.push(failedCell(c, b.version, `cell: ${firstLine(e)}`, p));
             }
             progress();
           }
@@ -745,12 +956,18 @@ export function parsePhase2Args(argv: string[]): Phase2Args | { error: string } 
 
 /**
  * `run`, `sizes` and `shots`. Exit 2 on bad arguments, for a full run while the thresholds are not frozen or without
- * `--headed`, and for references that do not belong to the world. `run` rewrites `<base>.inprogress.json` after every
- * cell mode and renames it to `<base>.json` at the end; a full run in which no world page answered writes nothing over
- * the evidence and exits 1; a partial run exits 1 when a cell it ran that is not a finding failed.
- * `thresholds`, `driver` and `references`: tests only (the run reads `thresholds.json`, drives Playwright and opens the world otherwise).
+ * `--headed`, for references that do not belong to the world or (a full run) are not the committed ones, and for a full
+ * run while `standard/` has uncommitted changes or without a passing culling check for the world's catalog. `run`
+ * rewrites `<base>.inprogress.json` after every cell mode (written to a temporary name, then renamed, so the file is
+ * always whole) and renames it to `<base>.json` at the end; a full run in which no world page answered writes nothing
+ * over the evidence and exits 1; a partial run exits 1 when a cell it ran that is not a finding failed.
+ * `thresholds`, `driver`, `references`, `readCode` and `cullCheck`: tests only (the run reads `thresholds.json`, drives
+ * Playwright, opens the world, asks git and reads `cull-check.json` otherwise).
  */
-export async function runPhase2Command(argv: string[], io: Io, d: { worldDir: string; thresholds?: Thresholds; driver?: PageDriver; references?: OpenedReferences }): Promise<number> {
+export async function runPhase2Command(
+  argv: string[], io: Io,
+  d: { worldDir: string; thresholds?: Thresholds; driver?: PageDriver; references?: OpenedReferences; readCode?: () => CodeState; cullCheck?: Measured<CullCheck> },
+): Promise<number> {
   const bad = (why: string): number => {
     io.error(`${why}\n${RUN_USAGE}`);
     return 2;
@@ -762,7 +979,7 @@ export async function runPhase2Command(argv: string[], io: Io, d: { worldDir: st
   if (!worldDir) return bad('--world expects a folder');
   if (args.cmd === 'sizes') {
     const { measureSizes, sizesMarkdown } = await import('./sizes.ts');
-    const r = await measureSizes({ worldDir, at: new Date().toISOString(), commit: gitCommit() });
+    const r = await measureSizes({ worldDir, at: new Date().toISOString(), commit: (d.readCode ?? readCodeState)().commit });
     const md = sizesMarkdown(r);
     io.log(md);
     if (outDir !== undefined) {
@@ -791,14 +1008,28 @@ export async function runPhase2Command(argv: string[], io: Io, d: { worldDir: st
   }
   const references = d.references ?? (await openReferences(worldDir, { full: !partial }));
   if ('error' in references) return bad(references.error);
+  const readCode = d.readCode ?? readCodeState;
+  const cullCheck = d.cullCheck ?? readCullCheck();
+  if (!partial) {
+    // A verdict must name the code it judged: the pages are served from the working tree, so it must be what HEAD says.
+    const before = codeStateProblems(readCode(), 'start');
+    if (before.length > 0) return bad(`a full run refuses to start: ${before.join('; ')} (commit or remove the changes under standard/; standard/trials/evidence/ does not count)`);
+    const cull = cullCheckProblems(cullCheck, { catalogSha256: references.worldCatalogSha256, policy: LEVELS_V1.id });
+    if (cull.length > 0) return bad(`a full run refuses to start: ${cull.join('; ')}`);
+  }
   const dir = outDir ?? EVIDENCE;
   mkdirSync(dir, { recursive: true });
   const base = partial ? 'phase2-static.partial' : 'phase2-static';
   const inProgress = join(dir, `${base}.inprogress.json`);
-  const writeJson = (file: string, r: Phase2Report): void => writeFileSync(file, `${JSON.stringify(r, null, 2)}\n`);
+  /** Written to a temporary name beside it and renamed: a reader, or a run killed mid-write, never meets half a file. */
+  const writeJson = (file: string, r: Phase2Report): void => {
+    const tmp = join(dir, `${base}.tmp-${process.pid}.inprogress.json`);
+    writeFileSync(tmp, `${JSON.stringify(r, null, 2)}\n`);
+    renameSync(tmp, file);
+  };
   io.log(`writing ${inProgress} after every cell mode`);
   const report = await runPhase2Matrix({
-    ...o, worldDir, thresholds, filters, references, log: io.log, onProgress: (r) => writeJson(inProgress, r), ...(d.driver ? { driver: d.driver } : {}),
+    ...o, worldDir, thresholds, filters, references, readCode, cullCheck, log: io.log, onProgress: (r) => writeJson(inProgress, r), ...(d.driver ? { driver: d.driver } : {}),
   });
   if (!partial && report.worldResults === 0) {
     writeJson(inProgress, { ...report, partial: true, filters: [...report.filters, 'no world page answered'] });

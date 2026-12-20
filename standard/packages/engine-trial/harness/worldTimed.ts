@@ -2,18 +2,32 @@
  * `mode=timed` and `mode=present` of the world frame (Task 15a). No top-level side effect.
  *
  * `timed` (query `route=<id>` default `rural-fast`, `seconds=<s>` an optional cap, `width`/`height` default 1280 x
- * 720): settles at the route's start, then traverses the route in real time at the route's speed. Each animation
+ * 720): settles at the route's start, measures the display (its refresh interval over a short run of idle animation
+ * frames, and the clock's resolution), then traverses the route in real time at the route's speed. Each animation
  * frame moves the camera along the route by the time elapsed since the traversal began (at eye height above the
- * cells' sim heightfields, looking along the segment), runs one runtime tick, and calls `render` on the visible
- * canvas. It records frame times, each frame over 100 ms with that tick's upload bytes and batches, cells shown from
- * a parent, the maxima beside the envelopes' ceilings, and whether the page stayed visible (a hidden page throttles
- * animation frames, so its timings are invalid). It is recorded, never a pass condition: it answers `pass` when the
- * traversal completed.
+ * cells' sim heightfields, looking along the segment), runs one runtime tick, plans the frame and calls `render` on
+ * the visible canvas. It records two kinds of time that must not be read as one another: the INTERVALS between
+ * animation frames, which are the display's (whole refresh intervals), and the WORK of each frame (the tick, the plan
+ * and the render call, timed apart on the page's thread). It also records each interval over 100 ms with that tick's
+ * upload bytes and batches, cells shown from a parent, the maxima beside the envelopes' ceilings, and whether the page
+ * stayed visible (a hidden page throttles animation frames, so its timings are invalid).
+ *
+ * It answers `fail` when a frame was not drawn (`undrawnFrames`), when the executor reported a GPU error after a frame
+ * it had answered as drawn (`lateErrorFrames`), or when animation frames stopped (`stalled`); its figures are otherwise
+ * recorded, never a pass condition of the phase. A late GPU error is kept by an executor only until the next `render`
+ * is issued, so the loop reads `stats().lastRenderError` before each `render` (it then describes the previous frame)
+ * and once more one frame after the last.
  *
  * `present` (query `view=<id>`, an entry id of the reference index such as `cliff-top-oblique` or `route-050`, or a
  * pose `x`, `y`, `z`, `yaw`, `pitch` as for `views`; `width`/`height` default 1920 x 1080): settles at the pose,
  * renders to the visible canvas at that size for at least ten animation frames, answers, and keeps the page and the
- * executor alive so the runner can screenshot the canvas. Nothing is released.
+ * executor alive so the runner can screenshot the canvas. Nothing is released. It fails on a frame not drawn and on a
+ * late GPU error.
+ *
+ * Both modes have a no-frame watchdog: when no animation frame arrives for `NO_FRAME_MS` the mode ends and answers
+ * `fail`, saying so and what `document.visibilityState` was, instead of leaving the runner to its timeout.
+ *
+ * Tests only: `noFrameMs=<n>` shortens the watchdog and `refreshFrames=<n>` the display sample.
  */
 import type { CameraPose, TickReport } from '@pof-std/engine-stream';
 import { decodePhf1, groundHeightAt, wantedLevels, type Heightfield } from '@pof-std/engine-world';
@@ -21,12 +35,15 @@ import type { Measured } from '../src/phase2.ts';
 import type { ReferenceIndex } from '../src/references.ts';
 import { CAMERA } from '../src/views.ts';
 import type { Run } from './world.ts';
-import { hostRefs } from './worldClient.ts';
+import { intervalShares, percentilesOf, quantile, type IntervalShare, type Percentiles } from './timedFigures.ts';
+import { hostRefs, postProgress, progressEvery } from './worldClient.ts';
 import { settleMeasured } from './worldMeter.ts';
 import {
-  LENS, assertCameraCell, intParam, openWorld, policyRecord, timeoutOf, type OpenedWorld,
+  LENS, assertCameraCell, intParam, openWorld, policyRecord, timeoutOf, type OpenedWorld, type PipelineRecord,
 } from './worldOpen.ts';
 import { FIGURE_NOTES } from './worldRoute.ts';
+
+export type { IntervalShare, Percentiles } from './timedFigures.ts';
 
 /** A ceiling an envelope declares, or `not declared` when it names none for that figure. */
 export type Ceiling = number | 'not declared';
@@ -67,6 +84,11 @@ export interface ParentEpisode {
   /** Frames it lasted, and the first of them. */
   frames: number;
   firstFrame: number;
+  /**
+   * Ground distance in metres from the camera to the nearest point of the cell on the stretch's first frame (0 with the
+   * camera inside the cell): how close the coarser terrain was when it first showed.
+   */
+  startMetres: number;
   /** Levels as ranks: 0 the root, 1 the shard's coarse terrain, 2 the cell's coarse terrain, 3 the cell's detail. */
   wanted: number;
   /** The coarsest level drawn during the stretch. */
@@ -85,27 +107,67 @@ export interface TimedResult {
   height: number;
   /** Ticks of the settle at the route's start, before the clock starts. */
   startTicks: number;
-  /** Animation frames of the traversal (the first has no frame time) and the wall time from the first to the last. */
+  /**
+   * Animation frames of the traversal and the wall time from the first to the last. Frame k's work fills the interval
+   * from frame k's callback to frame k + 1's, so there are `frames - 1` intervals and the last frame's work has none.
+   */
   frames: number;
   ms: number;
   /**
-   * Frame time percentiles (nearest rank) over every interval between consecutive animation frames of the traversal,
-   * the first frames after the start settle included; `unmeasured` with fewer than two frames.
+   * The display and the clock, measured after the start settle and before the traversal's clock starts. `refreshMs`:
+   * the median interval of `refreshSamples` consecutive animation frames with no work between them, the display's
+   * refresh interval as this page sees it; `refreshMinMs` and `refreshMaxMs` say how steady those were.
+   * `clockResolutionMs`: the smallest step `performance.now()` took, below which a time is rounding.
    */
-  frameMs: { p50: Measured<number>; p95: Measured<number>; p99: Measured<number>; max: Measured<number> };
+  display: {
+    refreshMs: Measured<number>; refreshMinMs: Measured<number>; refreshMaxMs: Measured<number>; refreshSamples: number; clockResolutionMs: Measured<number>;
+  };
+  /**
+   * INTERVALS, quantised to the display's refresh interval: percentiles (nearest rank) over every interval between
+   * consecutive animation frames of the traversal, the first frames after the start settle included. An interval is a
+   * whole number of refresh intervals, so these say how many refreshes a frame took, not what the renderer cost.
+   */
+  frameMs: Percentiles;
+  /**
+   * The share of intervals that lasted one, two, and three or more refresh intervals (each interval over `refreshMs`,
+   * rounded), over `intervals` intervals; `unmeasured` without intervals or without `refreshMs`.
+   */
+  intervalShare: Measured<IntervalShare>;
+  /**
+   * WORK per frame, in milliseconds on the page's thread, each a wall time of the page's own call, over every frame:
+   * `tickMs` the awaited runtime tick (the wanted set, the harvest, one resource batch awaited, one world batch),
+   * `planMs` the runtime's frame plan (culling, LODs), `renderMs` the executor's `render` call alone, `totalMs` their
+   * sum. `harnessMs` is the harness's own reading per frame (the executor's and the runtime's `stats`, the parent-cell
+   * bookkeeping): it is inside the interval and is not the renderer's work. The GPU process's time is in none of them.
+   */
+  work: { tickMs: Percentiles; planMs: Percentiles; renderMs: Percentiles; totalMs: Percentiles; harnessMs: Percentiles };
   /** Every frame over 100 ms. */
   slowFrames: SlowFrame[];
-  /** `render` answered `drawn: false` on this many frames (the first error is in `renderError`). */
+  /** `render` answered `drawn: false` on this many frames (the first error is in `renderError`). Above 0 the mode answers `fail`. */
   undrawnFrames: number;
   renderError: Measured<string>;
   /**
-   * Cells shown from a parent: on each frame where the runtime's `fallbackCells` is above 0, the terrain the trace
-   * draws per cell against `wantedLevels` of the trace's camera cell. `cellFrames` sums cells over frames; `episodes`
-   * counts every stretch; `longest` holds at most the 50 longest stretches. Terrain only: placements drawn at a coarser
-   * LOD than wanted are not counted.
+   * Frames `render` answered as drawn for which the executor reported a GPU error afterwards (read before the next
+   * `render`, and one frame after the last), with the first three messages. Above 0 the mode answers `fail`: such a
+   * frame was not shown as drawn, and its frame time is in the percentiles.
    */
-  parentCells: { episodes: number; cellFrames: number; longest: ParentEpisode[] };
-  /** The largest resident and submitted triangles and instances, the runtime's draw groups, and the executor's draw calls of its last pass. */
+  lateErrorFrames: number;
+  lateErrors: string[];
+  /**
+   * Cells shown from a parent, a lower bound: on each frame where the runtime's `fallbackCells` is above 0 or the tick
+   * reported a problem, the terrain the trace draws per cell against `wantedLevels` of the trace's camera cell.
+   * `cellFrames` sums those cells over frames; `fallbackCellFrames` sums the runtime's own `fallbackCells` over every
+   * frame, for comparison; `episodes` counts every stretch; `nearestMetres` is the smallest `startMetres` of any stretch
+   * (`unmeasured` with none); `longest` holds at most the 50 longest stretches. Terrain only: placements drawn at a
+   * coarser LOD than wanted are not counted.
+   */
+  parentCells: { episodes: number; cellFrames: number; fallbackCellFrames: number; nearestMetres: Measured<number>; longest: ParentEpisode[] };
+  /** The request concurrency and the decode workers the traversal ran with: the decode path sets how far streaming lags the camera. */
+  pipeline: PipelineRecord;
+  /**
+   * The largest resident and submitted triangles and instances, the runtime's draw groups, and the executor's draw calls
+   * of its last pass. `drawCalls` is each executor's own count and is not comparable across executors.
+   */
   envelope: {
     residentTriangles: EnvelopeFigure; submittedTriangles: EnvelopeFigure; residentInstances: EnvelopeFigure; submittedInstances: EnvelopeFigure;
     drawGroups: EnvelopeFigure; drawCalls: EnvelopeFigure; ledgerTotal: EnvelopeFigure;
@@ -114,6 +176,8 @@ export interface TimedResult {
   frameGates: { desktopP95Ms: number; desktopP99Ms: number };
   /** `document.visibilityState` was `visible` on every frame; when false the frame times are invalid. */
   visibleThroughout: boolean;
+  /** No animation frame arrived within `NO_FRAME_MS`: the traversal ended there and the mode answers `fail`. */
+  stalled: boolean;
   /** Distinct problems the runtime reported during the traversal, at most ten. */
   problems: string[];
   notes: string[];
@@ -130,6 +194,8 @@ export interface PresentResult {
   /** Every frame answered `drawn: true`. */
   drawn: boolean;
   renderError: Measured<string>;
+  /** GPU errors the executor reported after a frame it had answered as drawn (read before the next render and after the last frame); any fails the mode. */
+  lateErrors: string[];
   /** The executor's last colour pass. */
   drawCalls: number;
   triangles: number;
@@ -138,7 +204,22 @@ export interface PresentResult {
 
 const SLOW_FRAME_MS = 100;
 const PRESENT_FRAMES = 10;
+/** Without an animation frame for this long, `timed` and `present` end and answer `fail`. */
+export const NO_FRAME_MS = 5000;
+/** Idle animation frames whose intervals give the display's refresh interval. */
+export const REFRESH_SAMPLE_FRAMES = 60;
 const RANK = { root: 0, shard: 1, 'cell-coarse': 2, 'cell-detail': 3 } as const;
+
+/** What the timed figures are and are not, printed with them. */
+export const TIMED_NOTES: readonly string[] = [
+  'the timed table is one traversal per cell, in a fixed order, on one machine: no repeat, no cooldown between cells, one GPU process per browser',
+  'the interval percentiles are quantised to the display\'s refresh interval: an interval lasts one, two or more refreshes, so a p95 of 16.7 against 16.9 ms is timer rounding, and a percentile flips when a few frames miss one refresh',
+  'work times are wall time on the page\'s thread of the awaited tick, the frame plan and the render call; the GPU process\'s own time is in no figure, and a tick awaits its resource batch (on WebGPU an error scope), which can cost a refresh by itself',
+  'cells shown from a parent are a lower bound: gathered only on frames where the runtime counts a cell drawn coarser than wanted or the tick reports a problem, and terrain only',
+  'how far streaming lags the camera belongs to the decode path (one decode worker behind the requests in flight, detail last in the request order), not to the level policy\'s radii, which only set the lead',
+  'an executor keeps a late GPU error only until the next render is issued: it is read before each render and one frame after the last, so an error that arrives later than that is not seen',
+  'drawCalls is each executor\'s own count of its last colour pass and is not comparable across executors',
+];
 
 type Points = readonly (readonly [number, number])[];
 
@@ -201,8 +282,22 @@ async function routeGround(w: OpenedWorld, points: Points, length: number): Prom
   };
 }
 
-/** The value at quantile `q` of sorted `v` (nearest rank). */
-const quantile = (v: readonly number[], q: number): number => v[Math.min(v.length - 1, Math.max(0, Math.ceil(q * v.length) - 1))];
+/** The smallest step `performance.now()` takes, from at most fifty steps or 50 ms of reading it. */
+function clockResolution(): Measured<number> {
+  let min = Infinity;
+  let last = performance.now();
+  const end = last + 50;
+  for (let steps = 0; steps < 50;) {
+    const t = performance.now();
+    if (t > last) {
+      min = Math.min(min, t - last);
+      last = t;
+      steps++;
+    }
+    if (t > end) break;
+  }
+  return Number.isFinite(min) ? min : 'unmeasured';
+}
 
 /** Each cell's drawn terrain rank from the trace and its wanted rank from the policy, and the cells drawn coarser. */
 function cellsFromParent(w: OpenedWorld): { x: number; z: number; wanted: number; shown: number }[] {
@@ -231,7 +326,55 @@ function cellsFromParent(w: OpenedWorld): { x: number; z: number; wanted: number
   return out;
 }
 
-const nextFrame = (): Promise<number> => new Promise((r) => requestAnimationFrame(r));
+/** Ground distance from `(x, z)` to the nearest point of cell `c` (0 inside it). */
+function cellDistance(w: OpenedWorld, c: { x: number; z: number }, x: number, z: number): number {
+  const g = w.world.grid;
+  const x0 = g.originX + c.x * g.cellSize;
+  const z0 = g.originZ + c.z * g.cellSize;
+  return Math.hypot(Math.max(x0 - x, 0, x - (x0 + g.cellSize)), Math.max(z0 - z, 0, z - (z0 + g.cellSize)));
+}
+
+/**
+ * The next animation frame's timestamp, or undefined when none arrives within `noFrameMs` (the no-frame watchdog: a
+ * hidden or stalled page stops delivering animation frames, and a timer still fires there).
+ */
+function nextFrame(noFrameMs: number): Promise<number | undefined> {
+  return new Promise((resolve) => {
+    let done = false;
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(id);
+      resolve(undefined);
+    }, noFrameMs);
+    const id = requestAnimationFrame((t) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(t);
+    });
+  });
+}
+
+const noFrame = (noFrameMs: number, after: string): string => `no animation frame for ${noFrameMs / 1000} s ${after} (document.visibilityState: ${document.visibilityState})`;
+
+/** The display's refresh interval over `samples` idle animation frames, and the clock's resolution. */
+async function measureDisplay(samples: number, noFrameMs: number): Promise<TimedResult['display']> {
+  const clockResolutionMs = clockResolution();
+  const none: TimedResult['display'] = { refreshMs: 'unmeasured', refreshMinMs: 'unmeasured', refreshMaxMs: 'unmeasured', refreshSamples: 0, clockResolutionMs };
+  let previous = await nextFrame(noFrameMs);
+  if (previous === undefined) return none;
+  const intervals: number[] = [];
+  for (let i = 0; i < samples; i++) {
+    const t = await nextFrame(noFrameMs);
+    if (t === undefined) break;
+    intervals.push(t - previous);
+    previous = t;
+  }
+  if (intervals.length === 0) return none;
+  const s = [...intervals].sort((a, b) => a - b);
+  return { refreshMs: quantile(s, 0.5), refreshMinMs: s[0], refreshMaxMs: s[s.length - 1], refreshSamples: s.length, clockResolutionMs };
+}
 
 /** The size of the visible canvas from the query, or the mode's default. */
 function sizeOf(q: URLSearchParams, width: number, height: number): { width: number; height: number } {
@@ -243,23 +386,29 @@ export async function timed(q: URLSearchParams): Promise<Run> {
   const cap = q.has('seconds') ? Number(q.get('seconds')) : undefined;
   if (cap !== undefined && !(cap > 0)) throw new Error(`query: seconds must be a positive number, got '${q.get('seconds') ?? ''}'`);
   const size = sizeOf(q, 1280, 720);
+  const noFrameMs = intParam(q, 'noFrameMs', NO_FRAME_MS);
+  const refreshFrames = intParam(q, 'refreshFrames', REFRESH_SAMPLE_FRAMES);
   document.body.style.margin = '0';
   document.body.style.overflow = 'hidden';
   const w = await openWorld(q, { size });
   const base = { info: w.info, target: w.target, decode: w.decode, policy: policyRecord(w.policy) };
   try {
     const r = routeOf(w, routeId);
+    postProgress('timed: the ground under the route');
     const ground = await routeGround(w, r.points, r.length);
     const poseAt = (d: number): CameraPose => {
       const at = alongRoute(r.points, d);
       return { x: at.x, y: ground(at.x, at.z) + CAMERA.eyeHeight, z: at.z, yaw: at.yaw, pitch: 0, ...LENS };
     };
     w.runtime.setCamera(poseAt(0));
-    const start = await settleMeasured(w, () => {});
+    const start = await settleMeasured(w, () => {}, undefined, 'timed: the settle at the route\'s start');
     if (!start.settled) throw new Error(`timed: the route's start did not settle: ${start.detail}`);
+    postProgress('timed: measuring the display');
+    const display = await measureDisplay(refreshFrames, noFrameMs);
 
     const problems = new Set<string>();
     const intervals: number[] = [];
+    const work = { tick: [] as number[], plan: [] as number[], render: [] as number[], total: [] as number[], harness: [] as number[] };
     const slowFrames: SlowFrame[] = [];
     let visible = document.visibilityState === 'visible';
     const onVisibility = (): void => {
@@ -270,17 +419,34 @@ export async function timed(q: URLSearchParams): Promise<Run> {
     const open = new Map<string, ParentEpisode>();
     const episodes: ParentEpisode[] = [];
     let cellFrames = 0;
+    let fallbackCellFrames = 0;
     let undrawn = 0;
     let renderError: string | undefined;
+    let lateErrorFrames = 0;
+    const lateErrors: string[] = [];
+    /** The executor's account of the frame rendered before: a late GPU error it kept, and that pass's draw calls. */
+    const readPrevious = (previousDrawn: boolean): void => {
+      const es = w.executor.stats();
+      max.drawCalls = Math.max(max.drawCalls, es.drawCalls);
+      // A frame answered `drawn: false` named its error at once and is counted as undrawn; this is the error that came after `drawn: true`.
+      if (previousDrawn && es.lastRenderError !== undefined) {
+        lateErrorFrames++;
+        if (lateErrors.length < 3) lateErrors.push(`frame ${es.lastRenderError.frame}: ${es.lastRenderError.message}`);
+      }
+    };
     let frames = 0;
     let metres = 0;
+    let stalled = false;
     const endMetres = cap === undefined ? r.length : Math.min(r.length, cap * r.speed);
-    const first = await nextFrame();
-    let previous = first;
-    let now = first;
+    const say = progressEvery();
+    postProgress('timed: traverse');
+    const first = await nextFrame(noFrameMs);
+    let previous = first ?? 0;
+    let now = first ?? 0;
+    if (first === undefined) stalled = true;
     /** The previous frame's tick and position: the work that ran inside the interval ending at `now`. */
-    let last: { frame: number; metres: number; tick: TickReport } | undefined;
-    for (;;) {
+    let last: { frame: number; metres: number; tick: TickReport; drawn: boolean } | undefined;
+    while (first !== undefined) {
       if (last !== undefined) {
         // The interval from the previous animation frame to this one holds the previous frame's tick and render.
         const ms = now - previous;
@@ -288,15 +454,23 @@ export async function timed(q: URLSearchParams): Promise<Run> {
         if (ms > SLOW_FRAME_MS) slowFrames.push({ frame: last.frame, ms, metres: last.metres, uploadedBytes: last.tick.uploadedBytes, batches: last.tick.batches });
       }
       metres = Math.min(endMetres, (r.speed * (now - first)) / 1000);
-      w.runtime.setCamera(poseAt(metres));
+      const pose = poseAt(metres);
+      say('timed: traverse', () => `frame ${frames}, ${Math.round(metres)} of ${Math.round(endMetres)} m`);
+      w.runtime.setCamera(pose);
+      const t0 = performance.now();
       const tick: TickReport = await w.runtime.tick();
+      const t1 = performance.now();
       for (const p of tick.problems) if (problems.size < 10) problems.add(p);
       const frame = w.runtime.frame(size, { cull: true });
+      const t2 = performance.now();
+      // Before this frame's render the executor still describes the previous frame: its late error, if one arrived, is read now or never.
+      if (last !== undefined) readPrevious(last.drawn);
+      const t3 = performance.now();
       const drawn = w.executor.render(frame).drawn;
-      const es = w.executor.stats();
+      const t4 = performance.now();
       if (!drawn) {
         undrawn++;
-        renderError ??= es.lastRenderError?.message ?? 'render answered drawn: false';
+        renderError ??= w.executor.stats().lastRenderError?.message ?? 'render answered drawn: false';
       }
       const rs = w.runtime.stats();
       max.residentTriangles = Math.max(max.residentTriangles, rs.resident.triangles);
@@ -304,15 +478,15 @@ export async function timed(q: URLSearchParams): Promise<Run> {
       max.submittedTriangles = Math.max(max.submittedTriangles, rs.submitted.triangles);
       max.submittedInstances = Math.max(max.submittedInstances, rs.submitted.instances);
       max.drawGroups = Math.max(max.drawGroups, rs.submitted.drawGroups);
-      max.drawCalls = Math.max(max.drawCalls, es.drawCalls);
       max.ledgerTotal = Math.max(max.ledgerTotal, w.ledger.total());
-      // The trace is read only when the runtime counts a cell drawn coarser than wanted: reading it every frame
-      // would add its own cost to the frame times being measured.
-      const behind = new Map(rs.fallbackCells === 0 ? [] : cellsFromParent(w).map((c) => [`${c.x},${c.z}`, c]));
+      fallbackCellFrames += rs.fallbackCells;
+      // The trace is read only when the runtime counts a cell drawn coarser than wanted, or the tick reported a problem:
+      // reading it every frame would add its own cost to the frame times being measured.
+      const behind = new Map(rs.fallbackCells === 0 && tick.problems.length === 0 ? [] : cellsFromParent(w).map((c) => [`${c.x},${c.z}`, c]));
       cellFrames += behind.size;
       for (const [key, c] of behind) {
         const e = open.get(key);
-        if (e === undefined) open.set(key, { cell: { x: c.x, z: c.z }, frames: 1, firstFrame: frames, wanted: c.wanted, shown: c.shown });
+        if (e === undefined) open.set(key, { cell: { x: c.x, z: c.z }, frames: 1, firstFrame: frames, startMetres: cellDistance(w, c, pose.x, pose.z), wanted: c.wanted, shown: c.shown });
         else {
           e.frames++;
           e.shown = Math.min(e.shown, c.shown);
@@ -326,24 +500,45 @@ export async function timed(q: URLSearchParams): Promise<Run> {
         }
       }
       if (document.visibilityState !== 'visible') visible = false;
-      last = { frame: frames, metres, tick };
+      const t5 = performance.now();
+      work.tick.push(t1 - t0);
+      work.plan.push(t2 - t1);
+      work.render.push(t4 - t3);
+      work.total.push(t1 - t0 + (t2 - t1) + (t4 - t3));
+      work.harness.push(t3 - t2 + (t5 - t4));
+      last = { frame: frames, metres, tick, drawn };
       frames++;
       if (metres >= endMetres) break;
       previous = now;
-      now = await nextFrame();
+      const next = await nextFrame(noFrameMs);
+      if (next === undefined) {
+        stalled = true;
+        break;
+      }
+      now = next;
     }
     document.removeEventListener('visibilitychange', onVisibility);
+    // One frame after the last: the last frame's late error, if any, has had the time the others had.
+    if (last !== undefined) {
+      if (!stalled && (await nextFrame(noFrameMs)) === undefined) stalled = true;
+      readPrevious(last.drawn);
+    }
     episodes.push(...open.values());
-    const sorted = [...intervals].sort((a, b) => a - b);
-    const pct = (p: number): Measured<number> => (sorted.length === 0 ? 'unmeasured' : quantile(sorted, p));
     const fig = (v: number, desktop: Ceiling, phoneFloor: Ceiling): EnvelopeFigure => ({ max: frames === 0 ? 'unmeasured' : v, desktop, phoneFloor });
     const D = ENVELOPES.desktop;
     const P = ENVELOPES.phoneFloor;
     const result: TimedResult = {
       route: routeId, speed: r.speed, lengthMetres: r.length, metres, secondsCap: cap ?? 'unmeasured', width: size.width, height: size.height, startTicks: start.ticks,
-      frames, ms: now - first, frameMs: { p50: pct(0.5), p95: pct(0.95), p99: pct(0.99), max: sorted.length === 0 ? 'unmeasured' : sorted[sorted.length - 1] },
-      slowFrames, undrawnFrames: undrawn, renderError: renderError ?? 'unmeasured',
-      parentCells: { episodes: episodes.length, cellFrames, longest: [...episodes].sort((a, b) => b.frames - a.frames || a.firstFrame - b.firstFrame).slice(0, 50) },
+      frames, ms: first === undefined ? 0 : now - first, display, frameMs: percentilesOf(intervals), intervalShare: intervalShares(intervals, display.refreshMs),
+      work: {
+        tickMs: percentilesOf(work.tick), planMs: percentilesOf(work.plan), renderMs: percentilesOf(work.render), totalMs: percentilesOf(work.total), harnessMs: percentilesOf(work.harness),
+      },
+      slowFrames, undrawnFrames: undrawn, renderError: renderError ?? 'unmeasured', lateErrorFrames, lateErrors,
+      parentCells: {
+        episodes: episodes.length, cellFrames, fallbackCellFrames, nearestMetres: episodes.length === 0 ? 'unmeasured' : Math.min(...episodes.map((e) => e.startMetres)),
+        longest: [...episodes].sort((a, b) => b.frames - a.frames || a.firstFrame - b.firstFrame).slice(0, 50),
+      },
+      pipeline: w.pipeline,
       envelope: {
         residentTriangles: fig(max.residentTriangles, 'not declared', 'not declared'),
         submittedTriangles: fig(max.submittedTriangles, D.submittedTriangles, P.submittedTriangles),
@@ -354,10 +549,17 @@ export async function timed(q: URLSearchParams): Promise<Run> {
         ledgerTotal: fig(max.ledgerTotal, D.ledgerBytes, P.ledgerBytes),
       },
       frameGates: { desktopP95Ms: D.frameP95Ms, desktopP99Ms: D.frameP99Ms },
-      visibleThroughout: visible, problems: [...problems], notes: [...FIGURE_NOTES],
+      visibleThroughout: visible, stalled, problems: [...problems], notes: [...FIGURE_NOTES, ...TIMED_NOTES],
     };
+    postProgress('timed: release');
     const closing = await w.close();
-    return { result: { ...base, status: closing.length === 0 ? 'pass' : 'fail', detail: closing.join('; '), timed: result } };
+    const why = [
+      ...(stalled ? [noFrame(noFrameMs, `after ${frames} frames`)] : []),
+      ...(undrawn > 0 ? [`${undrawn} frames were not drawn: ${renderError ?? ''}`] : []),
+      ...(lateErrorFrames > 0 ? [`${lateErrorFrames} frames answered as drawn had a late GPU error: ${lateErrors[0] ?? ''}`] : []),
+      ...closing,
+    ];
+    return { result: { ...base, status: why.length === 0 ? 'pass' : 'fail', detail: why.join('; '), timed: result } };
   } catch (e) {
     await w.close();
     throw e;
@@ -384,6 +586,7 @@ async function presentPose(q: URLSearchParams, w: OpenedWorld): Promise<{ view: 
 
 export async function present(q: URLSearchParams): Promise<Run> {
   const size = sizeOf(q, 1920, 1080);
+  const noFrameMs = intParam(q, 'noFrameMs', NO_FRAME_MS);
   document.body.style.margin = '0';
   document.body.style.overflow = 'hidden';
   const w = await openWorld(q, { size });
@@ -391,27 +594,39 @@ export async function present(q: URLSearchParams): Promise<Run> {
   try {
     const { view, pose } = await presentPose(q, w);
     w.runtime.setCamera(pose);
-    const s = await settleMeasured(w, () => {});
+    const s = await settleMeasured(w, () => {}, undefined, `present: the settle at ${view}`);
     if (!s.settled) throw new Error(`present: ${view} did not settle: ${s.detail}`);
     assertCameraCell(w, pose, view);
     let drawn = true;
+    let previousDrawn = false;
     let renderError: string | undefined;
+    const lateErrors: string[] = [];
+    /** A late GPU error of the frame rendered before, kept by the executor only until the next render. */
+    const readLate = (): void => {
+      const e = previousDrawn ? w.executor.stats().lastRenderError : undefined;
+      if (e !== undefined && lateErrors.length < 3) lateErrors.push(`frame ${e.frame}: ${e.message}`);
+    };
+    postProgress('present: rendering', view);
     for (let i = 0; i < PRESENT_FRAMES; i++) {
-      await nextFrame();
-      if (!w.executor.render(w.runtime.frame(size, { cull: true })).drawn) {
+      if ((await nextFrame(noFrameMs)) === undefined) throw new Error(noFrame(noFrameMs, `after ${i} frames`));
+      readLate();
+      previousDrawn = w.executor.render(w.runtime.frame(size, { cull: true })).drawn;
+      if (!previousDrawn) {
         drawn = false;
         renderError ??= w.executor.stats().lastRenderError?.message ?? 'render answered drawn: false';
       }
     }
-    // One more frame so the last submitted one is on screen before the runner looks.
-    await nextFrame();
+    // One more frame so the last submitted one is on screen before the runner looks, and its late error has arrived.
+    if ((await nextFrame(noFrameMs)) === undefined) throw new Error(noFrame(noFrameMs, `after ${PRESENT_FRAMES} frames`));
+    readLate();
     const es = w.executor.stats();
     const result: PresentResult = {
-      view, pose, width: size.width, height: size.height, ticks: s.ticks, frames: PRESENT_FRAMES, drawn, renderError: renderError ?? 'unmeasured',
+      view, pose, width: size.width, height: size.height, ticks: s.ticks, frames: PRESENT_FRAMES, drawn, renderError: renderError ?? 'unmeasured', lateErrors,
       drawCalls: es.drawCalls, triangles: es.triangles, instances: es.instances,
     };
+    const why = [...(drawn ? [] : [`render: ${renderError ?? ''}`]), ...(lateErrors.length === 0 ? [] : [`a late GPU error after a frame answered as drawn: ${lateErrors[0]}`])];
     // The page, the executor and the world stay alive for the screenshot: nothing is released here.
-    return { result: { ...base, status: drawn ? 'pass' : 'fail', detail: drawn ? '' : `render: ${renderError ?? ''}`, present: result } };
+    return { result: { ...base, status: why.length === 0 ? 'pass' : 'fail', detail: why.join('; '), present: result } };
   } catch (e) {
     await w.close();
     throw e;

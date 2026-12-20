@@ -7,7 +7,7 @@
 import { parseCatalog, parseCatalogShard, parseWorld, type Catalog, type CatalogShard, type World } from '@pof-std/contracts';
 import type { Executor, ExecutorId, ExecutorInfo, GraphicsApi, TextureTarget } from '@pof-std/engine-render3d';
 import {
-  TARGET_ORDER, createMemoryLedger, createWorldRuntime, type CameraPose, type ChunkSource, type DecodeService, type MemoryLedger, type Retention,
+  DEFAULT_CONCURRENCY, TARGET_ORDER, createMemoryLedger, createWorldRuntime, type CameraPose, type ChunkSource, type DecodeService, type MemoryLedger, type Retention,
   type RuntimeOptions, type WorldRuntime,
 } from '@pof-std/engine-stream';
 import { LEVELS_V1, shardCounts, type LevelPolicy } from '@pof-std/engine-world';
@@ -15,7 +15,15 @@ import { verifyCoverage, type CoverageProblem } from '../src/coverage.ts';
 import { CAMERA, REFERENCE_SIZE } from '../src/views.ts';
 import type { CellStatus } from '../src/report.ts';
 import { EXECUTORS, NotBuiltError } from './registry.ts';
-import { DEFAULT_TIMEOUT_MS, hostChunks, hostDocs, inProcessDecode, startDecodeWorker, type DocClient } from './worldClient.ts';
+import { DEFAULT_TIMEOUT_MS, hostChunks, hostDocs, inProcessDecode, postProgress, startDecodeWorker, withDecodeClock, type DocClient } from './worldClient.ts';
+
+/**
+ * How the runtime's requests run in every world mode: `concurrency` requests in flight at once (fetching or decoding,
+ * the runtime's default, passed explicitly so the record is what ran) and the decode workers behind them. With one
+ * worker, decodes run one at a time whatever the concurrency: the rest wait in its queue.
+ */
+export interface PipelineRecord { concurrency: number; decodeWorkers: number }
+export const PIPELINE_CONCURRENCY = DEFAULT_CONCURRENCY;
 
 /** The capture size of every world mode: the reference size, so a capture compares with a reference. */
 export const WORLD_VIEW = REFERENCE_SIZE;
@@ -34,6 +42,8 @@ export interface OpenedWorld {
   catalog: Catalog;
   policy: LevelPolicy;
   decode: 'worker' | 'inprocess';
+  /** The request concurrency the runtime was given and the decode workers behind it (0 with `decode=inprocess`: the frame's own thread decodes). */
+  pipeline: PipelineRecord;
   /** The host's document service. */
   docs: DocClient;
   /** The canvas the executor was initialised on (in the page, so `render` shows on it). */
@@ -97,12 +107,12 @@ export function chooseTarget(q: URLSearchParams, info: ExecutorInfo): TextureTar
   return t;
 }
 
-/** LEVELS_V1 with the query's `radii=d,c,k`, or `fallback` radii when the query names none. */
-export function policyFor(q: URLSearchParams, fallback?: [number, number, number]): LevelPolicy {
+/** LEVELS_V1, or with the query's `radii=d,c,k` the same policy under those three radii and an id that names them. */
+export function policyFor(q: URLSearchParams): LevelPolicy {
   const raw = q.get('radii');
-  const r = raw === null ? fallback : raw.split(',').map(Number);
-  if (r === undefined) return LEVELS_V1;
-  if (r.length !== 3 || !r.every((n) => Number.isInteger(n) && n >= 0)) throw new Error(`radii: '${raw ?? ''}' is not three non-negative integers`);
+  if (raw === null) return LEVELS_V1;
+  const r = raw.split(',').map(Number);
+  if (r.length !== 3 || !r.every((n) => Number.isInteger(n) && n >= 0)) throw new Error(`radii: '${raw}' is not three non-negative integers`);
   return { ...LEVELS_V1, id: `levels-v1-radii-${r.join('-')}`, detailRadiusCells: r[0], cellRadiusShards: r[1], coarseRadiusShards: r[2] };
 }
 
@@ -165,15 +175,19 @@ export async function initExecutor(
 /**
  * The decode worker, or in-process with `decode=inprocess`. A worker that does not start is a `fail` (ruling 5 of
  * Task 15): `unsupported` is only for an API the browser lacks, so a required cell can never vanish as unsupported.
+ * The worker's service carries the chunk clients' wall clock (`withDecodeClock`, the query's `chunkTimeoutMs`): a decode
+ * that never answers fails its request instead of hanging the tick that awaits it.
  */
 export async function openDecode(q: URLSearchParams): Promise<{ service: DecodeService; kind: 'worker' | 'inprocess'; close(): void }> {
   if (q.get('decode') === 'inprocess') {
+    postProgress('open: the codec, in process');
     const service = await inProcessDecode();
     return { service, kind: 'inprocess', close: () => service.close() };
   }
+  postProgress('open: the decode worker');
   const w = await startDecodeWorker();
   if (typeof w === 'string') throw new Error(`decode worker: ${w}`);
-  return { service: w.service, kind: 'worker', close: () => w.close() };
+  return { service: withDecodeClock(w.service, timeoutOf(q)), kind: 'worker', close: () => w.close() };
 }
 
 /**
@@ -192,11 +206,14 @@ export async function openWorld(q: URLSearchParams, hooks: OpenHooks = {}): Prom
   const size = hooks.size ?? WORLD_VIEW;
   let executor: Executor | undefined;
   try {
+    postProgress('open: executor init', `${q.get('executor') ?? ''} on ${api}, ${size.width}x${size.height}`);
     const made = await initExecutor(make, api, size.width, size.height);
     executor = hooks.executor ? hooks.executor(made.executor) : made.executor;
     const info = made.info;
     const target = chooseTarget(q, info);
+    postProgress('open: world.json');
     const world = parsed('world.json', parseWorld(JSON.parse(await docs.get('world.json'))));
+    postProgress('open: the catalog', world.catalog.path);
     const catalog = parsed(world.catalog.path, parseCatalog(JSON.parse(await docs.get(world.catalog.path, world.catalog.sha256))));
     const loaded = new Map<string, Promise<CatalogShard>>();
     const shard = (sx: number, sz: number): Promise<CatalogShard> => {
@@ -218,8 +235,9 @@ export async function openWorld(q: URLSearchParams, hooks: OpenHooks = {}): Prom
     const ledger = createMemoryLedger({ ceilingBytes: LEDGER_CEILING_BYTES, headroomBytes: LEDGER_HEADROOM_BYTES });
     const runtime = createWorldRuntime({
       world, catalog, shards: { load: shard }, chunks, decode: decode.service, executor, target, policy, ledger, retention: retentionFor(info),
-      ...(hooks.wait === undefined ? {} : { wait: hooks.wait }),
+      concurrency: PIPELINE_CONCURRENCY, ...(hooks.wait === undefined ? {} : { wait: hooks.wait }),
     });
+    postProgress('open: ready', `target ${target}, policy ${policy.id}`);
     // The coverage verifier's own shard loader: separate requests, a separate cache, failures not kept.
     const verifierCache = new Map<string, Promise<CatalogShard>>();
     const verifierShard = (entry: Catalog['shards'][number]): Promise<CatalogShard> => {
@@ -253,6 +271,7 @@ export async function openWorld(q: URLSearchParams, hooks: OpenHooks = {}): Prom
     const ex = executor;
     return {
       runtime, executor: ex, info, target, chunks, ledger, world, catalog, policy, decode: decode.kind, docs, canvas: made.canvas, shard, coverageShards,
+      pipeline: { concurrency: PIPELINE_CONCURRENCY, decodeWorkers: decode.kind === 'worker' ? 1 : 0 },
       allShards: () => Promise.all(catalog.shards.map(verifierShard)),
       async close() {
         const problems: string[] = [];

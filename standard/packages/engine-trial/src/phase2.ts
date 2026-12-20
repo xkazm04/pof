@@ -10,7 +10,8 @@
  * world whose catalog does not hash to `world.json`'s record, and print the catalog hash they used.
  *
  * `run`, `sizes` and `shots` (the browser run and its report, the download sizes, the look screenshots) are
- * `phase2Run.ts`'s.
+ * `phase2Run.ts`'s. `cullcheck` (every reference pose captured on the CPU reference with and without frustum culling,
+ * the result committed as `standard/trials/phase2/cull-check.json`) is `cullCheck.ts`'s.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,7 +20,7 @@ import { LEVELS_V1 } from '@pof-std/engine-world';
 import { openReferenceWorld, referencePoses, worldDirFromEnv, writeReferences, type ReferenceIndex, type ReferenceObservation } from './references.ts';
 import { CAMERA, REFERENCE_SIZE } from './views.ts';
 
-const USAGE = 'usage: cli.ts phase2 views [--world <dir>] | cli.ts phase2 refs [--what views|route|all] [--transitions N] [--world <dir>] | cli.ts phase2 run|sizes|shots ... (see phase2Run.ts)';
+const USAGE = 'usage: cli.ts phase2 views [--world <dir>] | cli.ts phase2 refs [--what views|route|all] [--transitions N] [--world <dir>] | cli.ts phase2 cullcheck [--world <dir>] [--out <file>] | cli.ts phase2 run|sizes|shots ... (see phase2Run.ts)';
 const OUT = fileURLToPath(new URL('../../../trials/phase2/', import.meta.url));
 
 /** A figure the run did not observe is the string "unmeasured", never 0. */
@@ -46,6 +47,11 @@ export async function runPhase2(argv: string[], io: Io): Promise<number> {
   if (cmd === 'run' || cmd === 'sizes' || cmd === 'shots') {
     const { runPhase2Command } = await import('./phase2Run.ts');
     return runPhase2Command(argv, io, { worldDir: worldDirFromEnv() });
+  }
+  // The independent check of frustum culling on the CPU reference (cullCheck.ts): no browser.
+  if (cmd === 'cullcheck') {
+    const { runCullCheckCommand } = await import('./cullCheck.ts');
+    return runCullCheckCommand(argv, io, { worldDir: worldDirFromEnv() });
   }
   let world = worldDirFromEnv();
   let what: 'views' | 'route' | 'all' = 'all';

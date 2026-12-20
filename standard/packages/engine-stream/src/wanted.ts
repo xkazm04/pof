@@ -10,8 +10,9 @@ import {
   baseLevelFor, cellAt, placementResourceIndices, shardCounts, suffixRange, terrainResourceIndices, wantedLevels, wantedResources,
   type LevelPolicy, type Levels, type WantedResource,
 } from '@pof-std/engine-world';
-import type { Binder, MaterialSpec, TerrainSpec } from './binder.ts';
-import type { WantSpec } from './pipeline.ts';
+import { DEFAULT_EXECUTOR_CAPACITY } from '@pof-std/engine-render3d';
+import { createBinder, type Binder, type MaterialSpec, type TerrainSpec } from './binder.ts';
+import { requestBytes, type WantSpec } from './pipeline.ts';
 
 interface Tables { resources: readonly ResourceDescriptor[]; materials: readonly MaterialEntry[] }
 
@@ -94,10 +95,33 @@ export function computeWanted(o: {
 }
 
 /**
- * What a cold start needs before play (D11): the root layer with its terrain textures capped at 260 texels (asset
- * textures of root placements at 256), and the spawn cell's sim heightfield, coarse terrain (textures whole) and coarse
- * placements with asset textures capped at 256. `bytes` is what fetching them costs: a texture's level suffix range
- * when the blob allows one, else the whole blob.
+ * What the runtime as built fetches before it can draw its first frame (ruling R38), computed from the runtime's own
+ * selection and not from a second rule: `computeWanted` over a fresh binder with no shard loaded, as at a cold start
+ * before any shard document has arrived, keeping the resources of the root class (priority below one class rank), each
+ * at the base level the runtime wants it, with `requestBytes` (what `fetchRequest` asks the chunk source for) as its
+ * cost. Today that is the root layer at level 0: no code path asks for the capped root of the D11 bootstrap set, so the
+ * planned set below is not what the runtime loads. A real cold start starts other requests beside these as shard
+ * documents arrive (up to its concurrency), so it fetches at least these bytes before its first frame, never fewer.
+ * `problems` holds what the binder could not bind of the root.
+ */
+export function firstFrameResources(world: World, catalog: Catalog, policy: LevelPolicy, blockAligned: boolean): { resources: Map<string, WantSpec>; bytes: number; problems: string[] } {
+  const binder = createBinder({ world, catalog, policy, capacity: DEFAULT_EXECUTOR_CAPACITY });
+  // The camera's cell does not change what the root class holds; the spawn's is the one a first load uses.
+  const cam = cellAt(world.grid, world.spawn.x, world.spawn.z) ?? { x: 0, z: 0 };
+  const w = computeWanted({ world, catalog, policy, blockAligned, binder, loaded: () => undefined, cam });
+  const resources = new Map([...w.resources].filter(([, s]) => s.priority < RANK));
+  let bytes = 0;
+  for (const s of resources.values()) bytes += requestBytes(s, s.baseLevel);
+  return { resources, bytes, problems: [...binder.rootProblems] };
+}
+
+/**
+ * The PLANNED bootstrap set of plan decision D11, which the runtime does not load today (see `firstFrameResources` for
+ * what it does fetch first): the root layer with its terrain textures capped at 260 texels (asset textures of root
+ * placements at 256), and the spawn cell's sim heightfield, coarse terrain (textures whole) and coarse placements with
+ * asset textures capped at 256. `bytes` is what fetching them would cost: a texture's level suffix range when the blob
+ * allows one, else the whole blob. The runtime wants the root at level 0 and refines a shard atomically, so neither the
+ * capped root nor the spawn cell's coarse layer alone is a frame it can draw.
  */
 export function bootstrapResources(world: World, catalog: Catalog, spawnShard: CatalogShard, blockAligned: boolean): { resources: Map<string, WantedResource>; bytes: number } {
   const resources = new Map<string, WantedResource>();

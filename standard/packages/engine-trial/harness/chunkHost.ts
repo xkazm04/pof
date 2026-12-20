@@ -28,9 +28,45 @@ export type RefReply =
   | { kind: 'pof.ref-reply'; id: number; ok: true; bytes: ArrayBuffer }
   | { kind: 'pof.ref-reply'; id: number; ok: false; reason: 'missing'; detail: string };
 
-/** What a service did: requests answered (refusals included), bytes delivered, refusals, and messages ignored. */
-export interface ServiceCounters { requests: number; bytes: number; refused: number; ignored: number }
+/**
+ * What a service did: requests answered (refusals included), bytes delivered, refusals, messages ignored, and the work
+ * it did for them, timed here, where it happens.
+ */
+export interface ServiceCounters {
+  requests: number;
+  bytes: number;
+  refused: number;
+  ignored: number;
+  /**
+   * Work, in milliseconds: every answered request's HTTP time, from its `fetch` call to its body in hand, summed. It
+   * holds the server's read and the loopback transfer, and none of the frame's waiting or the message hand-off.
+   * Requests overlap (the frame keeps up to its pipeline's concurrency in flight), so the sum can exceed elapsed time.
+   */
+  fetchMs: number;
+  /** Work, in milliseconds: every answered request's sha256 checks (`crypto.subtle.digest`), summed the same way. */
+  verifyMs: number;
+}
 export interface HostServices { chunks: ServiceCounters; docs: ServiceCounters; refs: ServiceCounters }
+
+/**
+ * The world frame's progress message (`worldClient.ts` `postProgress`): where a mode is and what it awaits. It is not a
+ * result: the host keeps only the last one, so a page that never answers still says where it stopped.
+ */
+export const PROGRESS_KIND = 'pof.trial-world-progress';
+export interface WorldProgress {
+  kind: typeof PROGRESS_KIND;
+  mode: string;
+  /** The stage, in words: `open: executor init`, `route: pass 2 route-041 settle`, `timed: traverse`. */
+  stage: string;
+  /** More about the stage (ticks so far, what is pending), when there is any. */
+  detail?: string;
+  /** Milliseconds since the frame's time origin when it was posted. */
+  at: number;
+}
+export function isWorldProgress(v: unknown): v is WorldProgress {
+  return isRecord(v) && v.kind === PROGRESS_KIND && typeof v.mode === 'string' && typeof v.stage === 'string' && typeof v.at === 'number'
+    && (!('detail' in v) || typeof v.detail === 'string');
+}
 
 /** The message kinds of the three services: the host's own result listener leaves them to the services. */
 export const SERVICE_KINDS: ReadonlySet<string> = new Set(['pof.chunk-request', 'pof.doc-request', 'pof.ref-request']);
@@ -40,11 +76,13 @@ const isId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as numbe
 const isSha256 = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
 const onlyKeys = (v: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(v).every((k) => keys.includes(k));
 /**
- * A relative path of plain segments: no empty, `.` or `..` segment, and no `%`, backslash or NUL anywhere, so no
- * escape (`%2e%2e`, `..%2f`) can turn into a separator or a parent segment once a URL parser or the server decodes it.
+ * A relative path of plain segments: no empty, `.` or `..` segment, and no `%`, backslash, NUL, tab, line feed or
+ * carriage return anywhere, so no escape (`%2e%2e`, `..%2f`) can turn into a separator or a parent segment once a URL
+ * parser or the server decodes it, and no character the URL parser removes (a tab or a line break inside `.<tab>.`)
+ * can leave a `..` behind.
  */
 const isPlainPath = (v: unknown): v is string =>
-  typeof v === 'string' && v.length > 0 && v.length <= 512 && !/[%\\\0]/.test(v) && v.split('/').every((s) => s !== '' && s !== '.' && s !== '..');
+  typeof v === 'string' && v.length > 0 && v.length <= 512 && !/[%\\\0\t\n\r]/.test(v) && v.split('/').every((s) => s !== '' && s !== '.' && s !== '..');
 
 /**
  * The URL of `rel` under the service's `prefix` (a server path such as `/world/.refs/`), or undefined. The path rule of
@@ -81,17 +119,47 @@ export async function sha256Hex(bytes: BufferSource): Promise<string> {
   return Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-const counters = (): ServiceCounters => ({ requests: 0, bytes: 0, refused: 0, ignored: 0 });
+const counters = (): ServiceCounters => ({ requests: 0, bytes: 0, refused: 0, ignored: 0, fetchMs: 0, verifyMs: 0 });
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** One request's work, timed where it happens: `fetch(f)` and `verify(f)` run `f` and add its wall time to their sum. */
+interface Stopwatch {
+  fetch<T>(f: () => Promise<T>): Promise<T>;
+  verify<T>(f: () => Promise<T>): Promise<T>;
+  fetchMs: number;
+  verifyMs: number;
+}
+function stopwatch(): Stopwatch {
+  const w: Stopwatch = {
+    fetchMs: 0, verifyMs: 0,
+    async fetch(f) {
+      const t0 = performance.now();
+      try {
+        return await f();
+      } finally {
+        w.fetchMs += performance.now() - t0;
+      }
+    },
+    async verify(f) {
+      const t0 = performance.now();
+      try {
+        return await f();
+      } finally {
+        w.verifyMs += performance.now() - t0;
+      }
+    },
+  };
+  return w;
+}
 
 /**
  * Listens for one service's requests from `frame`. `kind` is the request kind; `valid` its guard; `answer` does the
- * work and returns the reply and the buffers to transfer. A message of `kind` from anywhere else, or malformed, is
- * counted as ignored and gets no reply.
+ * work, timing its HTTP and its hashing on the stopwatch it is given, and returns the reply and the buffers to
+ * transfer. A message of `kind` from anywhere else, or malformed, is counted as ignored and gets no reply.
  */
 function listen<R extends { id: number }>(
   frame: Window, kind: string, valid: (v: unknown) => v is R, c: ServiceCounters,
-  answer: (r: R) => Promise<{ reply: { ok: boolean }; transfer?: Transferable[]; bytes?: number }>,
+  answer: (r: R, t: Stopwatch) => Promise<{ reply: { ok: boolean }; transfer?: Transferable[]; bytes?: number }>,
   failed: (r: R, detail: string) => { ok: false },
 ): void {
   window.addEventListener('message', (e: MessageEvent) => {
@@ -101,9 +169,12 @@ function listen<R extends { id: number }>(
       c.ignored++;
       return;
     }
+    const t = stopwatch();
     // A body that fails mid-read, or any other throw, is answered as a refusal instead of leaving the frame to time out.
-    void answer(data).catch((e: unknown) => ({ reply: failed(data, message(e)), transfer: [], bytes: 0 })).then(({ reply, transfer, bytes }) => {
+    void answer(data, t).catch((e: unknown) => ({ reply: failed(data, message(e)), transfer: [], bytes: 0 })).then(({ reply, transfer, bytes }) => {
       c.requests++;
+      c.fetchMs += t.fetchMs;
+      c.verifyMs += t.verifyMs;
       if (!reply.ok) c.refused++;
       else c.bytes += bytes ?? 0;
       // The frame is an opaque origin: '*' is the only target origin that reaches it; `source` was checked above.
@@ -115,31 +186,32 @@ function listen<R extends { id: number }>(
 /** Answers `ChunkRequest`s from `frame` with one HTTP request each; `baseUrl` is the trial server's URL. */
 export function serveChunks(frame: Window, baseUrl: string): ServiceCounters {
   const c = counters();
-  listen<ChunkRequest>(frame, 'pof.chunk-request', isChunkRequest, c, async (r) => {
+  listen<ChunkRequest>(frame, 'pof.chunk-request', isChunkRequest, c, async (r, t) => {
     const refuse = (reason: 'missing' | 'hash' | 'range', detail: string) => ({ reply: { kind: 'pof.chunk-reply', id: r.id, ok: false, reason, detail } satisfies ChunkReply });
     // The sha256 is 64 lowercase hex characters (the guard), so the path is plain; the prefix rule still applies.
     const url = serviceUrl(baseUrl, '/world/blobs/', `${r.sha256.slice(0, 2)}/${r.sha256}`);
     if (url === undefined) return refuse('missing', `${r.sha256}: not a blob path`);
     let res: Response;
     try {
-      res = await fetch(url, r.range ? { headers: { range: `bytes=${r.range.offset}-${r.range.offset + r.range.bytes - 1}` } } : {});
+      res = await t.fetch(() => fetch(url, r.range ? { headers: { range: `bytes=${r.range.offset}-${r.range.offset + r.range.bytes - 1}` } } : {}));
     } catch (e) {
       return refuse('missing', `${r.sha256}: ${message(e)}`);
     }
     if (res.status === 404) return refuse('missing', `${r.sha256}: not found`);
     if (r.range) {
-      if (res.status !== 206) return refuse('range', `${r.sha256}: asked for ${r.range.bytes} bytes at ${r.range.offset}, the server answered ${res.status}`);
-      const buf = await res.arrayBuffer();
-      if (buf.byteLength !== r.range.bytes) return refuse('range', `${r.sha256}: asked for ${r.range.bytes} bytes at ${r.range.offset}, got ${buf.byteLength}`);
-      for (const l of r.range.levels) {
-        const got = await sha256Hex(new Uint8Array(buf, l.offset - r.range.offset, l.bytes));
+      const range = r.range;
+      if (res.status !== 206) return refuse('range', `${r.sha256}: asked for ${range.bytes} bytes at ${range.offset}, the server answered ${res.status}`);
+      const buf = await t.fetch(() => res.arrayBuffer());
+      if (buf.byteLength !== range.bytes) return refuse('range', `${r.sha256}: asked for ${range.bytes} bytes at ${range.offset}, got ${buf.byteLength}`);
+      for (const l of range.levels) {
+        const got = await t.verify(() => sha256Hex(new Uint8Array(buf, l.offset - range.offset, l.bytes)));
         if (got !== l.sha256) return refuse('hash', `${r.sha256}: the level at ${l.offset} hashes to ${got}, not ${l.sha256}`);
       }
       return { reply: { kind: 'pof.chunk-reply', id: r.id, ok: true, bytes: buf } satisfies ChunkReply, transfer: [buf], bytes: buf.byteLength };
     }
     if (!res.ok) return refuse('missing', `${r.sha256}: the server answered ${res.status}`);
-    const buf = await res.arrayBuffer();
-    const got = await sha256Hex(buf);
+    const buf = await t.fetch(() => res.arrayBuffer());
+    const got = await t.verify(() => sha256Hex(buf));
     if (got !== r.sha256) return refuse('hash', `${r.sha256}: the blob hashes to ${got}`);
     return { reply: { kind: 'pof.chunk-reply', id: r.id, ok: true, bytes: buf } satisfies ChunkReply, transfer: [buf], bytes: buf.byteLength };
   }, (r, detail) => ({ kind: 'pof.chunk-reply', id: r.id, ok: false, reason: 'missing', detail: `${r.sha256}: ${detail}` }) satisfies ChunkReply);
@@ -184,21 +256,21 @@ function documentPaths(baseUrl: string): () => Promise<ReadonlySet<string>> {
 export function serveDocs(frame: Window, baseUrl: string): ServiceCounters {
   const c = counters();
   const allowed = documentPaths(baseUrl);
-  listen<DocRequest>(frame, 'pof.doc-request', isDocRequest, c, async (r) => {
+  listen<DocRequest>(frame, 'pof.doc-request', isDocRequest, c, async (r, t) => {
     const refuse = (reason: 'missing' | 'hash', detail: string) => ({ reply: { kind: 'pof.doc-reply', id: r.id, ok: false, reason, detail } satisfies DocReply });
     if (!(await allowed()).has(r.path)) return refuse('missing', `${r.path}: not a document of this world`);
     const url = serviceUrl(baseUrl, '/world/', r.path);
     if (url === undefined) return refuse('missing', `${r.path}: not a plain relative path`);
     let buf: ArrayBuffer;
     try {
-      const res = await fetch(url);
+      const res = await t.fetch(() => fetch(url));
       if (!res.ok) return refuse('missing', `${r.path}: the server answered ${res.status}`);
-      buf = await res.arrayBuffer();
+      buf = await t.fetch(() => res.arrayBuffer());
     } catch (e) {
       return refuse('missing', `${r.path}: ${message(e)}`);
     }
     if (r.sha256 !== undefined) {
-      const got = await sha256Hex(buf);
+      const got = await t.verify(() => sha256Hex(buf));
       if (got !== r.sha256) return refuse('hash', `${r.path} hashes to ${got}, not ${r.sha256}`);
     }
     return { reply: { kind: 'pof.doc-reply', id: r.id, ok: true, text: new TextDecoder().decode(buf) } satisfies DocReply, bytes: buf.byteLength };
@@ -209,14 +281,14 @@ export function serveDocs(frame: Window, baseUrl: string): ServiceCounters {
 /** Answers reference requests from `frame` with the bytes of `.refs/<path>`, or `missing`. */
 export function serveRefs(frame: Window, baseUrl: string): ServiceCounters {
   const c = counters();
-  listen<RefRequest>(frame, 'pof.ref-request', isRefRequest, c, async (r) => {
+  listen<RefRequest>(frame, 'pof.ref-request', isRefRequest, c, async (r, t) => {
     const refuse = (detail: string) => ({ reply: { kind: 'pof.ref-reply', id: r.id, ok: false, reason: 'missing', detail } satisfies RefReply });
     const url = serviceUrl(baseUrl, '/world/.refs/', r.path);
     if (url === undefined) return refuse(`${r.path}: not a plain relative path under .refs/`);
     try {
-      const res = await fetch(url);
+      const res = await t.fetch(() => fetch(url));
       if (!res.ok) return refuse(`${r.path}: the server answered ${res.status}`);
-      const buf = await res.arrayBuffer();
+      const buf = await t.fetch(() => res.arrayBuffer());
       return { reply: { kind: 'pof.ref-reply', id: r.id, ok: true, bytes: buf } satisfies RefReply, transfer: [buf], bytes: buf.byteLength };
     } catch (e) {
       return refuse(`${r.path}: ${message(e)}`);

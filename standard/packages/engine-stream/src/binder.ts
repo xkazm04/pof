@@ -117,7 +117,8 @@ export interface Binder {
   /**
    * The world batch from the live instances toward `desired`; nothing changes until `commit`. Groups go in whole or
    * wait: a terrain group fits when the free handles, counting those its own destroys give back, cover its creates; a
-   * placement group must also leave `terrainReserve` handles free. A group that only destroys always goes.
+   * placement group must also leave `terrainReserve` handles free. A group that only destroys always goes. `radiusOf`
+   * answers a created instance's mesh radius; when it throws, the plan throws the same error and keeps no handle.
    */
   plan(desired: readonly InstanceSpec[], revision: number, radiusOf: (resource: string) => number): WorldPlan;
   /** Live instances in canonical order. */
@@ -450,10 +451,18 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
       const created: LiveInstance[] = [];
       for (const d of desired) {
         if (live.has(d.key) || waitingGroups.has(d.group)) continue;
+        let radius: number;
+        try {
+          radius = radiusOf(d.resource) * d.scale;
+        } catch (e) {
+          // `radiusOf` may refuse a resource (an unknown or zero radius): the plan ends here, and takes no handle with it.
+          for (const c of created) handles.free(c.handle);
+          throw e;
+        }
         const handle = handles.alloc();
         // The pool holds at most the live instances plus one plan's creates, at most twice the capacity.
         if (handle === 0) throw new Error(`the handle pool of ${poolSize} is exhausted (capacity ${o.capacity})`);
-        created.push({ ...d, handle, radius: radiusOf(d.resource) * d.scale });
+        created.push({ ...d, handle, radius });
       }
       let batch: WorldChangeBatch | undefined;
       if (created.length > 0 || destroyed.length > 0) {

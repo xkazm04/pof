@@ -69,6 +69,8 @@ describe('the decode worker', () => {
       expect([b.width, b.height]).toEqual([a.width, a.height]);
       expect(b.levels).toEqual(a.levels);
       expect(Object.keys(b.ms).sort()).toEqual(['inflate', 'transcode']);
+      // The reply carries the decode's own duration, measured on the worker side: work, with no queue or round trip in it.
+      expect(b.workMs).toBeGreaterThanOrEqual(b.ms.inflate + b.ms.transcode);
     }
     for (const [a, b] of [
       [await local.mesh(blobOf(mesh), mesh), await remote.mesh(blobOf(mesh), mesh)],
@@ -76,6 +78,7 @@ describe('the decode worker', () => {
     ]) {
       expect(b.command).toEqual(a.command);
       expect(b.radius).toBe(a.radius);
+      expect(b.ms).toBeGreaterThanOrEqual(0);
       b.command.lods.forEach((l, k) => expect(l.indices.constructor).toBe(a.command.lods[k].indices.constructor));
     }
   });

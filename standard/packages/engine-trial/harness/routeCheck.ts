@@ -12,12 +12,22 @@ export interface RouteExitCheck {
   twoPasses: boolean;
   /**
    * Every later pass's executor content high-water mark is at most 2 % above pass 1's; `unmeasured` with fewer than two
-   * passes or when the executor reports no GPU entries.
+   * passes, when the executor reports no GPU entries, or when pass 1's mark is 0 (a first pass that held nothing
+   * measures no leak: 0 against 0 would otherwise read as within the rule).
    */
   highWaterWithin2Pct: Measured<boolean>;
-  /** Reservations the memory ledger refused at its ceiling, summed over all passes; must be 0. */
+  /**
+   * Ticks that met a refusal at the memory ledger's ceiling, summed over all passes; must be 0. The request pipeline
+   * stops starting requests at the first refusal of a tick, so this counts ticks, not the resources that could not start.
+   */
   refusedAtCeiling: number;
-  /** True only when status is 'pass' and all four hold. A limited or single-pass run is never an exit-check pass. */
+  /**
+   * At every settled pose of every pass, the memory ledger's kept bytes equalled what the executor reports for them
+   * (`RuntimeStats.reconcile.equal`): the ledger figures the residency check reads are the executor's own. False when
+   * any pose disagreed or no pose was reconciled.
+   */
+  reconciled: boolean;
+  /** True only when status is 'pass' and all five hold. A limited or single-pass run is never an exit-check pass. */
   pass: boolean;
 }
 
@@ -38,16 +48,19 @@ export function routeExitCheck(o: {
   highWater: readonly Measured<number>[];
   /** Each pass's `counters.refusedAtCeiling`. */
   refused: readonly number[];
+  /** `reconcile.equal` of every pose of every pass that settled, in order; a pose that did not settle has no entry. */
+  reconciled: readonly boolean[];
 }): RouteExitCheck {
   const complete = o.poses === o.fullPoses;
   const twoPasses = o.highWater.length >= 2;
   const [first, ...later] = o.highWater;
-  const highWaterWithin2Pct: Measured<boolean> = !twoPasses || typeof first !== 'number' || later.some((x) => typeof x !== 'number')
+  const highWaterWithin2Pct: Measured<boolean> = !twoPasses || typeof first !== 'number' || first === 0 || later.some((x) => typeof x !== 'number')
     ? 'unmeasured'
     : later.every((x) => within2Pct(first, x as number));
   const refusedAtCeiling = o.refused.reduce((a, b) => a + b, 0);
+  const reconciled = o.reconciled.length > 0 && o.reconciled.every((x) => x);
   return {
-    complete, twoPasses, highWaterWithin2Pct, refusedAtCeiling,
-    pass: o.status === 'pass' && complete && twoPasses && highWaterWithin2Pct === true && refusedAtCeiling === 0,
+    complete, twoPasses, highWaterWithin2Pct, refusedAtCeiling, reconciled,
+    pass: o.status === 'pass' && complete && twoPasses && highWaterWithin2Pct === true && refusedAtCeiling === 0 && reconciled,
   };
 }

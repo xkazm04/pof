@@ -197,6 +197,19 @@ describe('the late-arrival script on the recording executor', () => {
     expect(obs.results.slice(1).map((r) => r.coldTicks)).toEqual([0, 0, 0, 0, 0]);
   });
 
+  it('only a step the script marked skipped is exempt from the held-nothing guard: a note alone exempts nothing', () => {
+    const ran = { name: 'shard-border', ticks: 9, coldTicks: 0, note: 'refines shard (2, 1); the coarse terrain of cell (4, 2) is held 10 steps' };
+    // The step that runs carries a descriptive note; before, any note switched the guard off for it.
+    expect(obs.results[2].note).toMatch(/^refines shard \(\d+, \d+\); the coarse terrain of cell \(\d+, \d+\) is held 10 steps$/);
+    expect(obs.results[2].skipped).toBeUndefined();
+    expect(stepsThatHeldNothing([{ ...ran, matches: [0, 15] }])).toEqual(['shard-border']);
+    expect(stepsThatHeldNothing([{ ...ran, matches: [1, 0] }])).toEqual(['shard-border']);
+    expect(stepsThatHeldNothing([{ ...ran, matches: [1, 15] }])).toEqual([]);
+    // A skipped step has no rule and holds nothing by design; it says why.
+    expect(stepsThatHeldNothing([{ name: 'shard-border', ticks: 1, coldTicks: 0, matches: [], note: 'skipped: the grid has one shard', skipped: true }])).toEqual([]);
+    expect(stepsThatHeldNothing([{ name: 'x', ticks: 1, coldTicks: 0, matches: [0], note: 'skipped: by name only' }])).toEqual(['x']);
+  });
+
   it('every tick keeps the lifecycle invariants; every step settles and reconciles; releaseAll ends with nothing held', () => {
     expect(obs.lifecycle).toEqual([]);
     expect(Object.keys(obs.ticks)).toEqual(obs.steps.map((s) => s.name));

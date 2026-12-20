@@ -1,11 +1,50 @@
 /** The binder through the runtime: deterministic ids and handles, one instance per slot, refusal of a split placement. */
 import { describe, expect, it } from 'vitest';
 import type { CatalogShard, Placement } from '@pof-std/contracts';
-import type { InstanceRecord } from '../src/index.ts';
+import { placementTransform, type InstanceRecord } from '../src/index.ts';
 import { poseAt, rig, synthetic } from './runtimeWorld.ts';
 
 type PlacementRecord = Extract<InstanceRecord, { kind: 'placement' }>;
 const placements = (records: readonly InstanceRecord[]): PlacementRecord[] => records.filter((r): r is PlacementRecord => r.kind === 'placement');
+
+describe('placementTransform', () => {
+  /** `m * (p, 1)` for a column-major 4x4. */
+  const apply = (m: Float32Array, p: readonly number[]): number[] => [0, 1, 2].map((r) => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
+  const close = (got: number[], want: number[]): void => got.forEach((v, i) => expect(v).toBeCloseTo(want[i], 5));
+  const H = Math.SQRT1_2;
+
+  it('is translate(t) * rotate(r) * scale(s): a point is scaled, then rotated, then moved to a non-zero origin', () => {
+    // A quarter turn about +y (quaternion x, y, z, w) carries +x to -z and +z to +x.
+    const m = placementTransform([10, 20, 30], [0, H, 0, H], 2);
+    // (1, 2, 3) scaled by 2 is (2, 4, 6); turned it is (6, 4, -2); moved it is (16, 24, 28).
+    close(apply(m, [1, 2, 3]), [16, 24, 28]);
+    // The local origin lands on the translation, whatever the rotation and scale: the order is not rotate-about-the-world-origin.
+    close(apply(m, [0, 0, 0]), [10, 20, 30]);
+    // Column-major: the first column is the image of +x (times the scale), the last the translation; the bottom row is 0 0 0 1.
+    close([m[0], m[1], m[2]], [0, 0, -2]);
+    close([m[8], m[9], m[10]], [2, 0, 0]);
+    expect([m[3], m[7], m[11], m[15]]).toEqual([0, 0, 0, 1]);
+  });
+
+  it('a rotation about a slanted axis: a third of a turn about (1, 1, 1) carries x to y, y to z and z to x', () => {
+    const m = placementTransform([10, 20, 30], [0.5, 0.5, 0.5, 0.5], 2);
+    // (1, 2, 3) scaled is (2, 4, 6); cycled it is (6, 2, 4); moved it is (16, 22, 34).
+    close(apply(m, [1, 2, 3]), [16, 22, 34]);
+    // Each axis keeps the scale as its length, and the three stay at right angles (no shear from a transposed term).
+    const col = (c: number): number[] => [m[c * 4], m[c * 4 + 1], m[c * 4 + 2]];
+    for (const c of [0, 1, 2]) expect(Math.hypot(...col(c))).toBeCloseTo(2, 5);
+    const dot = (a: number[], b: number[]): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    expect(dot(col(0), col(1))).toBeCloseTo(0, 5);
+    expect(dot(col(1), col(2))).toBeCloseTo(0, 5);
+    // Right-handed: x cross y is z (a mirrored matrix would flip every triangle's facing).
+    const [a, b, c] = [col(0), col(1), col(2)];
+    close([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], c.map((v) => v * 2));
+  });
+
+  it('the identity quaternion with scale 1 is a pure translation', () => {
+    expect(Array.from(placementTransform([1, 2, 3], [0, 0, 0, 1], 1))).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 2, 3, 1]);
+  });
+});
 
 describe('the binder', () => {
   it('allocates the same ids and handles, and sends the same batches, for the same world twice', async () => {

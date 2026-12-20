@@ -14,7 +14,9 @@
  *                 `blobs/**` and `.refs/**`, nothing else, never outside the directory. `blobs/**` answers a single
  *                 `Range: bytes=a-b` with 206 and exactly those bytes, and 416 when the range does not lie inside the
  *                 file. These responses carry NO `Access-Control-Allow-Origin`, so the opaque-origin frame cannot read
- *                 them and only the same-origin host page can: the host fetches and verifies, the frame asks it.
+ *                 them and only the same-origin host page can: the host fetches and verifies, the frame asks it. They
+ *                 carry `Cross-Origin-Resource-Policy: same-origin` and `X-Content-Type-Options: nosniff`, 404s included.
+ *  - `/__*`       vite's own endpoints (`/__open-in-editor`): answered 404, whatever the method.
  *  - `/codec/*`   three's `basis_transcoder.js` and `basis_transcoder.wasm` (code the frame and its worker need).
  *  - `/fixtures/textures/*` the six KTX2 texture fixtures and `fixtures.json` of `engine-stream/test/fixtures/`.
  *  - `/worker/decode.ts` the decode worker's entry (`engine-stream/src/decodeWorker.ts`), compiled by vite like every
@@ -131,7 +133,18 @@ function trialHeaders(worldDir: string | undefined): Plugin {
     configureServer(server: ViteDevServer) {
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? '/', 'http://x');
-        if (!url.pathname.startsWith('/world/')) {
+        // Vite's own endpoints under `/__` (`/__open-in-editor` opens a file in the developer's editor) are no part of
+        // the harness, and the sandboxed frame could reach them with a no-cors GET: none of them is served.
+        if (url.pathname.startsWith('/__')) {
+          res.statusCode = 404;
+          res.end('not found');
+          return;
+        }
+        if (url.pathname.startsWith('/world/')) {
+          // The world is the host page's: another origin may not embed or read it, and its bytes are never sniffed into a type.
+          res.setHeader('cross-origin-resource-policy', 'same-origin');
+          res.setHeader('x-content-type-options', 'nosniff');
+        } else {
           const file = viteFileOf(url.pathname);
           if (file !== undefined && guarded.some((d) => within(d, file))) {
             // The world by another route: refused, with no CORS header, whatever the file's name.
@@ -225,7 +238,8 @@ function staticFiles(worldDir: string | undefined): Plugin {
         }
         if (raw.startsWith('/codec/')) {
           const name = raw.slice('/codec/'.length);
-          const type = CODEC_FILES[name];
+          // Own keys only: `constructor` or `toString` name no codec file (an inherited property would be read as its type).
+          const type = Object.hasOwn(CODEC_FILES, name) ? CODEC_FILES[name] : undefined;
           if (type === undefined) return notFound(res);
           return sendFile(req, res, resolve(BASIS_DIR, name), type, false);
         }

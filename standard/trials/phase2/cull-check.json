@@ -1,0 +1,17 @@
+{
+  "format": "pof.trial-cull-check/1",
+  "date": "2026-12-20T00:48:42.684Z",
+  "seconds": 468.3,
+  "catalogSha256": "9a1665ef7353b61262b16a495127e3b9dd878f4f83b3c53e6b64db059c2bc543",
+  "policy": "levels-v1",
+  "size": {
+    "width": 320,
+    "height": 180
+  },
+  "poses": 113,
+  "views": 12,
+  "routePoses": 101,
+  "equal": true,
+  "culledInstances": 326410,
+  "posesWithCulling": 113
+}

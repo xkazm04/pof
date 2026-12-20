@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { baseLevelFor, wantedResources } from '@pof-std/engine-world';
 import type { CatalogShard, TextureResource } from '@pof-std/contracts';
 import {
-  bootstrapResources, createDecodeService, createMemoryLedger, createWorldRuntime, fakeCodec, memoryChunks, recordingExecutor, shardLoader, type ChunkSource, type Retention,
+  bootstrapResources, createDecodeService, createMemoryLedger, createWorldRuntime, fakeCodec, firstFrameResources, memoryChunks, recordingExecutor, shardLoader,
+  type ChunkSource, type DecodeService, type Retention,
 } from '../src/index.ts';
 import { POLICY, idOfKey, poseAt, rig, synthetic } from './runtimeWorld.ts';
 
@@ -219,6 +220,139 @@ describe('the reconcile with wrap variants (R29 follow-up)', () => {
     expect('variantGpu' in r).toBe(false);
     const z = (await variantRig({ gpu: true, meshCpu: false, textureCpu: false }, 0)).stats().reconcile;
     expect([z.equal, z.variantGpu]).toEqual([true, 0]);
+  });
+});
+
+describe('what a step reports and refuses', () => {
+  /** A runtime over the recording executor with its parts replaceable: the decode service, the shard loader. */
+  async function custom(o: { decode?: DecodeService; shards?: { load(sx: number, sz: number): Promise<CatalogShard> } }) {
+    const sw = await synthetic();
+    const executor = recordingExecutor();
+    const init = await executor.init({ api: 'cpu', width: 16, height: 16 });
+    if (!init.ok) throw new Error(init.detail);
+    const runtime = createWorldRuntime({
+      world: sw.world, catalog: sw.catalog, shards: o.shards ?? shardLoader(sw.shards), chunks: memoryChunks(sw.blobs), decode: o.decode ?? createDecodeService(fakeCodec()),
+      executor, target: 'bc7', policy: POLICY, ledger: createMemoryLedger({ ceilingBytes: 1 << 30, headroomBytes: 0 }), retention: { gpu: false, meshCpu: true, textureCpu: true },
+    });
+    runtime.setCamera(poseAt(sw, 4, 4));
+    return { sw, runtime };
+  }
+  /** Ticks until settled, summing the reports' times and gathering their problems. */
+  async function settleSumming(runtime: Awaited<ReturnType<typeof custom>>['runtime']) {
+    const sum = { decode: 0, decodeWork: 0, ticks: 0, problems: [] as string[], keys: new Set<string>() };
+    for (let i = 0; i < 20_000; i++) {
+      const r = await runtime.tick();
+      sum.decode += r.ms.decode;
+      sum.decodeWork += r.ms.decodeWork;
+      sum.problems.push(...r.problems);
+      for (const k of Object.keys(r.ms)) sum.keys.add(k);
+      sum.ticks++;
+      if (r.settled) return sum;
+    }
+    throw new Error('did not settle');
+  }
+
+  it('a decode that waits its turn adds to the latency (ms.decode), not to the decode\'s own work (ms.decodeWork)', async () => {
+    const inner = createDecodeService(fakeCodec());
+    const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+    // One worker: each decode waits 2 ms behind the one before it, then does its work, which is as short as ever.
+    let queue: Promise<unknown> = Promise.resolve();
+    let decodes = 0;
+    const turn = <T>(work: () => Promise<T>): Promise<T> => {
+      decodes++;
+      const mine = queue.then(() => pause(2)).then(work);
+      queue = mine.catch(() => undefined);
+      return mine;
+    };
+    const queued: DecodeService = {
+      texture: (...a) => turn(() => inner.texture(...a)), mesh: (...a) => turn(() => inner.mesh(...a)), terrain: (...a) => turn(() => inner.terrain(...a)), close: () => inner.close(),
+    };
+    const { runtime } = await custom({ decode: queued });
+    const sum = await settleSumming(runtime);
+    expect([...sum.keys].sort()).toEqual(['decode', 'decodeWork', 'delivery', 'upload']);
+    expect(decodes).toBeGreaterThan(20);
+    // Every decode waited at least its own 2 ms; with several in flight most waited for the ones before them too.
+    expect(sum.decode).toBeGreaterThanOrEqual(decodes * 2 * 0.9);
+    // The work is what the decodes took where they ran: the queue is not in it.
+    expect(sum.decodeWork).toBeGreaterThan(0);
+    expect(sum.decodeWork).toBeLessThan(sum.decode / 2);
+  });
+
+  it('a shard that cannot be loaded is named in the problems, once per reason, and loaded on a later step', async () => {
+    const sw = await synthetic();
+    const real = shardLoader(sw.shards);
+    let refusals = 0;
+    const flaky = {
+      load(sx: number, sz: number): Promise<CatalogShard> {
+        if (sx === 1 && sz === 2 && refusals < 3) {
+          refusals++;
+          return Promise.reject(new Error('missing: timeout: the host did not answer document shards/1_2.json within 30000 ms'));
+        }
+        return real.load(sx, sz);
+      },
+    };
+    const { runtime } = await custom({ shards: flaky });
+    const sum = await settleSumming(runtime);
+    expect(refusals).toBe(3);
+    expect(runtime.stats().failures.shards).toBe(3);
+    // Named, with the loader's own reason, and said once: the count alone did not say which shard or why.
+    expect(sum.problems.filter((p) => p.startsWith('shard ('))).toEqual([
+      'shard (1, 2) could not be loaded: missing: timeout: the host did not answer document shards/1_2.json within 30000 ms',
+    ]);
+  });
+
+  it('a mesh whose bounding radius is 0 is not drawn as a point: the step rejects, naming it, and no handle is kept', async () => {
+    const inner = createDecodeService(fakeCodec());
+    // A decode that answers radius 0 for every placement mesh (terrain keeps its own).
+    const flat: DecodeService = { ...inner, mesh: async (blob, d) => ({ ...(await inner.mesh(blob, d)), radius: 0 }) };
+    const { runtime } = await custom({ decode: flat });
+    await expect(runtime.settle()).rejects.toThrow(/the bounding radius of [0-9a-f]{64} is 0: an instance of it cannot be culled/);
+    // The plan that threw gave back the handles it had taken: the pool holds exactly the live instances.
+    const s = runtime.stats();
+    expect(s.handles.pool).toBe(s.handles.live);
+  });
+});
+
+describe('firstFrameResources', () => {
+  it('is the runtime\'s own first requests: the root class of the wanted set with no shard loaded, at the runtime\'s levels', async () => {
+    const sw = await synthetic();
+    const first = firstFrameResources(sw.world, sw.catalog, POLICY, true);
+    expect(first.problems).toEqual([]);
+    // The same world through a runtime whose shards never load: what it wants is exactly these.
+    const executor = recordingExecutor();
+    await executor.init({ api: 'cpu', width: 16, height: 16 });
+    const seen: string[] = [];
+    let fetched = 0;
+    const inner = memoryChunks(sw.blobs);
+    const chunks: ChunkSource = {
+      async get(sha, range) {
+        seen.push(sha);
+        const bytes = await inner.get(sha, range);
+        fetched += bytes.byteLength;
+        return bytes;
+      },
+    };
+    const runtime = createWorldRuntime({
+      world: sw.world, catalog: sw.catalog, shards: { load: () => new Promise(() => {}) }, chunks, decode: createDecodeService(fakeCodec()), executor, target: 'bc7',
+      policy: POLICY, ledger: createMemoryLedger({ ceilingBytes: 1 << 30, headroomBytes: 0 }), retention: { gpu: false, meshCpu: true, textureCpu: true },
+      wait: () => new Promise((r) => setTimeout(r, 1)),
+    });
+    runtime.setCamera(poseAt(sw, 0, 0));
+    for (let i = 0; i < 200 && runtime.trace().instances.length === 0; i++) await runtime.tick();
+    // The root is drawn (one piece per shard), with no shard document read: the first frame.
+    expect(runtime.trace().instances.length).toBeGreaterThan(0);
+    expect([...new Set(runtime.trace().instances.map((x) => x.kind === 'terrain' && x.level))]).toEqual(['root']);
+    expect(ids(runtime.wanted().keys())).toEqual(ids(first.resources.keys()));
+    for (const [id, w] of runtime.wanted()) expect([id, first.resources.get(id)?.baseLevel]).toEqual([id, w.baseLevel]);
+    // Its cost is what those requests brought from the chunk source: the root heightfield whole and the root map's levels from 0.
+    const rootTex = sw.catalog.resources[1] as TextureResource;
+    expect(first.resources.get(rootTex.sha256)?.baseLevel).toBe(0);
+    expect(seen.sort()).toEqual(ids([sw.catalog.resources[0].sha256, rootTex.sha256]));
+    expect(first.bytes).toBe(fetched);
+    expect(first.bytes).toBeGreaterThan(sw.catalog.resources[0].bytes);
+    // The planned D11 set caps the root map (level 1 here), which the runtime never asks for.
+    const planned = bootstrapResources(sw.world, sw.catalog, sw.shards.find((s) => s.x === 0 && s.z === 0)!, true);
+    expect(planned.resources.get(rootTex.sha256)!.baseLevel).toBe(1);
   });
 });
 

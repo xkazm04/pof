@@ -597,7 +597,10 @@ export interface LateStep {
   executor?: 'refuse-next-resource-batch' | 'refuse-next-world-batch';
   /** Set the camera here after exactly one tick of the step. */
   thenReturnTo?: { x: number; z: number };
+  /** What the step does, or why it was skipped: information only, it exempts nothing. */
   note?: string;
+  /** The step does nothing in this world (its `note` says why): it carries no rule and the camera stays. Only a skipped step is exempt from `stepsThatHeldNothing`. */
+  skipped?: true;
 }
 
 const chebyshev = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
@@ -674,7 +677,7 @@ export function lateArrivalSteps(input: { world: World; catalog: Catalog; shards
   }
   const shard = border && src.get(border.shard.x, border.shard.z);
   if (!border || !shard) {
-    steps.push({ name: 'shard-border', camera: cur, rules: [], note: n.x * n.z === 1 ? 'skipped: the grid has one shard' : 'skipped: no shard border crossing refines a shard' });
+    steps.push({ name: 'shard-border', camera: cur, rules: [], skipped: true, note: n.x * n.z === 1 ? 'skipped: the grid has one shard' : 'skipped: no shard border crossing refines a shard' });
   } else {
     const cells = shard.cells.filter((c) => c.coarse.terrain !== undefined)
       .sort((p, q) => chebyshev(p, border.cell) - chebyshev(q, border.cell) || manhattan(p, border.cell) - manhattan(q, border.cell) || p.z - q.z || p.x - q.x);
@@ -722,14 +725,14 @@ export interface LateArrivalHooks {
    * rules are exempt (R21 A). The ledger and residency invariants are never exempt.
    */
   onTick(step: string, report: TickReport, o: { cold: boolean }): void | Promise<void>;
-  /** After the step's closing `settle()`. */
-  onSettled?(step: string, report: TickReport): void | Promise<void>;
+  /** After the step's closing `settle()`; `result` is what the step did, so a caller keeps the finished steps when a later one throws. */
+  onSettled?(step: string, report: TickReport, result: LateStepResult): void | Promise<void>;
   /** Ticks one step may take before it must have settled; default 4000. */
   maxTicks?: number;
 }
 
 /** What one step did: its ticks (the closing settle included), how many requests each of its rules matched, and its cold-start ticks. */
-export interface LateStepResult { name: string; ticks: number; matches: number[]; coldTicks: number; note?: string }
+export interface LateStepResult { name: string; ticks: number; matches: number[]; coldTicks: number; note?: string; /** The script marked the step skipped (`LateStep.skipped`). */ skipped?: true }
 
 /** Every cell of the grid covered by exactly one terrain instance of the trace. */
 export function coversEveryCell(world: World, t: RuntimeTrace): boolean {
@@ -746,9 +749,13 @@ export function coversEveryCell(world: World, t: RuntimeTrace): boolean {
   return cover.every((n) => n === 1);
 }
 
-/** The names of steps that carry a rule no request matched and no note: a script step that held nothing is a failure (R21 B). */
+/**
+ * The names of steps that carry a rule no request matched: a script step that held nothing is a failure (R21 B). Only a
+ * step the script marked `skipped` is exempt; a note alone exempts nothing (the shard-border step carries a descriptive
+ * note when it runs, and must hold what it says).
+ */
 export function stepsThatHeldNothing(results: readonly LateStepResult[]): string[] {
-  return results.filter((r) => r.note === undefined && r.matches.some((m) => m === 0)).map((r) => r.name);
+  return results.filter((r) => r.skipped !== true && r.matches.some((m) => m === 0)).map((r) => r.name);
 }
 
 /**
@@ -767,7 +774,7 @@ export async function runLateArrival(steps: readonly LateStep[], hooks: LateArri
       hooks.executor.refuseNext(s.executor === 'refuse-next-resource-batch' ? 'resource' : 'world');
     }
     hooks.runtime.setCamera(cellPose(hooks.world, s.camera));
-    const result: LateStepResult = { name: s.name, ticks: 0, matches: [], coldTicks: 0, ...(s.note === undefined ? {} : { note: s.note }) };
+    const result: LateStepResult = { name: s.name, ticks: 0, matches: [], coldTicks: 0, ...(s.note === undefined ? {} : { note: s.note }), ...(s.skipped === true ? { skipped: true as const } : {}) };
     // Only the first step's cold start is exempt, and only until the first tick that covers every cell.
     let cold = s.name === 'settle-at-start';
     const after = async (r: TickReport): Promise<void> => {
@@ -791,7 +798,7 @@ export async function runLateArrival(steps: readonly LateStep[], hooks: LateArri
     await after(final);
     result.matches = s.rules.map((r) => hooks.scripted.matches(r));
     results.push(result);
-    await hooks.onSettled?.(s.name, final);
+    await hooks.onSettled?.(s.name, final, result);
   }
   return results;
 }

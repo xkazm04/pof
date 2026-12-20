@@ -15,11 +15,18 @@ export interface LedgerCounters {
   firstAdmissionBytes: number;
   /** Bytes settled for content that had been settled before. */
   repeatedAdmissionBytes: number;
-  /** Bytes held by generations released as 'cancelled' or 'failed' before they settled. */
+  /**
+   * Memory held, not transfer: the bytes a generation's reservation held (by class: compressed, scratch, decoded) at the
+   * moment it was released as 'cancelled' or 'failed' before it settled. Compressed bytes in it were downloaded; scratch
+   * and decoded bytes were only memory, so the figure is not a count of bytes fetched in vain.
+   */
   wastedBytes: number;
   /** Bytes settled by reservations made with `recovery: true` (re-uploads after a device loss); not counted in the two admission figures. */
   recoveryBytes: number;
-  /** How many times `reserve` answered undefined. */
+  /**
+   * How many times `reserve` answered undefined. The request pipeline stops starting requests at the first refusal of a
+   * step, so under the runtime this counts steps (ticks) that met a refusal, not the resources that could not start.
+   */
   refusedAtCeiling: number;
 }
 

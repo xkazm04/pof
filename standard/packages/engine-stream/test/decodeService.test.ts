@@ -115,6 +115,9 @@ describe('textures', () => {
     expect(t.ms.inflate).toBeGreaterThanOrEqual(4 * 5);
     expect(t.ms.transcode).toBeGreaterThanOrEqual(1 * 5);
     expect(t.ms.inflate).toBeGreaterThan(t.ms.transcode);
+    // The decode's own duration, measured where it runs: the whole call, so it holds both parts and nothing of a caller's wait.
+    expect(t.workMs).toBeGreaterThanOrEqual(t.ms.inflate + t.ms.transcode);
+    expect(t.workMs).toBeLessThan(t.ms.inflate + t.ms.transcode + 50);
   });
 });
 

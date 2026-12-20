@@ -40,7 +40,10 @@ export interface RuntimeOptions {
   ledger: MemoryLedger;
   /** Upload budget per tick in bytes (texture levels plus mesh vertices and indices); default 33_554_432. */
   uploadBytesPerTick?: number;
-  /** Requests in flight at once; default 8. */
+  /**
+   * Requests in flight at once (fetching or decoding); default `DEFAULT_CONCURRENCY`. It bounds what waits, not what
+   * works: with one decode worker behind `decode`, decodes still run one at a time.
+   */
   concurrency?: number;
   /** Copies the executor keeps; default `{ gpu: true, meshCpu: false, textureCpu: false }`. The CPU reference keeps `{ gpu: false, meshCpu: true, textureCpu: true }`. */
   retention?: Retention;
@@ -65,7 +68,13 @@ export interface TickReport {
   batches: number;
   uploadedBytes: number;
   revision: number;
-  ms: { fetchDecode: number; delivery: number; upload: number };
+  /**
+   * Milliseconds, each a sum over what this step harvested or did. `decode`: the latency of the successful decodes
+   * harvested (call to answer, with a worker's round trip and queue; fetch time is not in it). `decodeWork`: the same
+   * decodes' own work where they ran. `delivery`: assembling the resource batch. `upload`: the awaited `applyResources`
+   * call plus the world batch.
+   */
+  ms: { decode: number; decodeWork: number; delivery: number; upload: number };
   /** What could not be bound or applied, each reported once: unbindable placements, refused batches, a resource that failed 3 times in a row, an estimate found too small, a device loss. */
   problems: string[];
 }
@@ -100,7 +109,11 @@ export interface WantedEntry { kind: WantSpec['kind']; baseLevel: number; priori
 
 export interface WorldRuntime {
   setCamera(c: CameraPose): void;
-  /** One step. Never throws for a failed request or a refused batch: each is counted and tried again on a later step. */
+  /**
+   * One step. Never throws for a failed request or a refused batch: each is counted and tried again on a later step.
+   * It rejects for content it cannot draw honestly: a mesh whose bounding radius is not above 0 would be culled as a
+   * point, so planning an instance of it throws, naming the resource.
+   */
   tick(): Promise<TickReport>;
   /**
    * Ticks until settled; rejects naming what is still pending. Without `maxTicks` the limit (R20) is 2000 + 8 x
@@ -139,6 +152,8 @@ interface ShardSlot { state: 'loading' | 'loaded'; shard?: CatalogShard; promise
 
 const RANK = { root: 0, shard: 1, cells: 2 } as const;
 const now = (): number => performance.now();
+/** Requests in flight at once when `RuntimeOptions.concurrency` is not given. */
+export const DEFAULT_CONCURRENCY = 8;
 
 export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   const g = o.world.grid;
@@ -153,7 +168,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   const residency = createResidency({ deviceGeneration: () => deviceGen });
   const ledger = o.ledger;
   const requests = createRequestPipeline({
-    residency, ledger, chunks: o.chunks, decode: o.decode, target: o.target, retention, concurrency: o.concurrency ?? 8, device: () => deviceGen,
+    residency, ledger, chunks: o.chunks, decode: o.decode, target: o.target, retention, concurrency: o.concurrency ?? DEFAULT_CONCURRENCY, device: () => deviceGen,
   });
 
   /** The camera as last set, and its cell; a step reads both once, at its start. */
@@ -162,7 +177,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   /** Counts setCamera calls, so a step can tell the camera changed while it ran. */
   let cameraGen = 0;
   const shardSlots = new Map<number, ShardSlot>();
-  const shardDone: { index: number; shard?: CatalogShard }[] = [];
+  const shardDone: { index: number; shard?: CatalogShard; error?: string }[] = [];
   /** What the executor holds, by resource id, as the runtime believes it. */
   const held = new Map<string, Held>();
   const materials = new Map<string, { id: number; textures: number[] }>();
@@ -212,6 +227,9 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
         failures.shards++;
         shardSlots.delete(d.index);
         failed.add(d.index);
+        // Named, once per distinct reason: a shard that never loads otherwise shows only as a count and a settle that never ends.
+        const at = `shard (${d.index % n.x}, ${Math.floor(d.index / n.x)})`;
+        problem(d.shard ? `${at} could not be loaded: the loader answered shard (${d.shard.x}, ${d.shard.z})` : `${at} could not be loaded: ${d.error ?? 'no reason given'}`);
         continue;
       }
       shardSlots.set(d.index, { state: 'loaded', shard: d.shard });
@@ -233,7 +251,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
         const index = shardIndex(m.x, m.z);
         if (shardSlots.has(index) || failedShards.has(index)) continue;
         const slot: ShardSlot = { state: 'loading' };
-        slot.promise = Promise.resolve().then(() => o.shards.load(m.x, m.z)).then((shard) => { shardDone.push({ index, shard }); }, () => { shardDone.push({ index }); });
+        slot.promise = Promise.resolve().then(() => o.shards.load(m.x, m.z)).then((shard) => { shardDone.push({ index, shard }); }, (e: unknown) => { shardDone.push({ index, error: e instanceof Error ? e.message : String(e) }); });
         shardSlots.set(index, slot);
       }
     }
@@ -354,7 +372,13 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       }
     } else active = undefined;
     desiredCount = desired.length;
-    const plan = binder.plan(desired, revision + 1, (id) => held.get(id)?.radius ?? 0);
+    // An instance is planned only for a resource that is usable, so its radius is known and above 0. A missing or zero
+    // radius would cull the instance as a point (it would vanish as soon as its origin left the view), so it throws.
+    const plan = binder.plan(desired, revision + 1, (id) => {
+      const radius = held.get(id)?.radius;
+      if (radius === undefined || !(radius > 0)) throw new Error(`the bounding radius of ${id} is ${radius === undefined ? 'unknown (the resource is not held)' : String(radius)}: an instance of it cannot be culled`);
+      return radius;
+    });
     waitingGroups = plan.waiting;
     // Said every tick it happens, not once: a settle that can never fit must say why in its last report.
     if (plan.waiting > 0) problems.push(`${plan.waiting} instance groups are waiting for handles (capacity ${capacity}, ${binder.live().length} live)`);
@@ -440,10 +464,10 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     }
   }
 
-  function report(r: { applied: boolean; bytes: number; delivery: number; upload: number } | undefined, w: { changed: boolean; ms: number } | undefined, fetchDecode: number): TickReport {
+  function report(r: { applied: boolean; bytes: number; delivery: number; upload: number } | undefined, w: { changed: boolean; ms: number } | undefined, decode = { ms: 0, workMs: 0 }): TickReport {
     return {
       tick: tickNo, settled, pending: pendingCount(), batches: (w?.changed ? 1 : 0) + (r?.applied ? 1 : 0), uploadedBytes: r?.bytes ?? 0, revision,
-      ms: { fetchDecode, delivery: r?.delivery ?? 0, upload: (r?.upload ?? 0) + (w?.ms ?? 0) }, problems: problems.splice(0),
+      ms: { decode: decode.ms, decodeWork: decode.workMs, delivery: r?.delivery ?? 0, upload: (r?.upload ?? 0) + (w?.ms ?? 0) }, problems: problems.splice(0),
     };
   }
 
@@ -451,11 +475,11 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   const lossError = (what: string): Error => new Error(`${what}: the executor reports a loss; destroy and initialise it, then call deviceLost(), before ${what} can finish`);
 
   /** A step that found the executor lost, or lost it on its batch: no executor call, nothing started, not settled. */
-  function lostStep(r?: { applied: boolean; bytes: number; delivery: number; upload: number }, fetchDecode = 0): TickReport {
+  function lostStep(r?: { applied: boolean; bytes: number; delivery: number; upload: number }, decode?: { ms: number; workMs: number }): TickReport {
     if (!lossReported) problems.push('the executor reports a loss');
     lossReported = true;
     settled = false;
-    return report(r, undefined, fetchDecode);
+    return report(r, undefined, decode);
   }
 
   async function step(): Promise<TickReport> {
@@ -488,9 +512,9 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     // deviceLost() ran while this step waited on the old executor: everything below belongs to the old device.
     if (deviceGen !== epoch) {
       settled = false;
-      return report(undefined, undefined, h.ms);
+      return report(undefined, undefined, h);
     }
-    if (r.lost) return lostStep(r, h.ms);
+    if (r.lost) return lostStep(r, h);
     const w = applyWorldStep(stepCam);
     requests.start(wanted, (id) => held.get(id)?.key, tickNo);
     // What the world batch stopped drawing may retire next tick, and a refused plan is made again, without waiting.
@@ -499,7 +523,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     settled = cameraGen === stepGen && !w.failed && isSettled(stepCamera);
     shownCam = stepCam;
     shownPose = stepCamera;
-    return report(r, w, h.ms);
+    return report(r, w, h);
   }
 
   /**

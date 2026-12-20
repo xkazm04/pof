@@ -5,15 +5,16 @@
  * `probe=env` the frame posts one environment result instead, kept on `window.__trial.env`.
  *
  * With `mode` in the query the frame is `world.html` (the stream runtime, `world.ts`) instead: this page then runs
- * the three services the world frame asks for its bytes (`chunkHost.ts`), counts them on `window.__trial.services`,
- * and keeps the frame's one `TrialWorldResult` on `window.__trial.world` (its buffers transferred to this page).
+ * the three services the world frame asks for its bytes (`chunkHost.ts`), counts them and times their work on
+ * `window.__trial.services`, keeps the frame's last progress message on `window.__trial.progress`, and keeps the
+ * frame's one `TrialWorldResult` on `window.__trial.world` (its buffers transferred to this page).
  */
 import { GAME_FRAME_SANDBOX } from '@pof-std/engine-host';
 // Type-only: importing frame.ts or env.ts for real would run the probe in this page.
 import type { TrialEnvResult } from './env.ts';
 import type { TrialFrameResult } from './frame.ts';
 import type { TrialWorldResult } from './world.ts';
-import { SERVICE_KINDS, serveWorld, type HostServices } from './chunkHost.ts';
+import { PROGRESS_KIND, SERVICE_KINDS, isWorldProgress, serveWorld, type HostServices } from './chunkHost.ts';
 
 const RESULT_KIND: TrialFrameResult['kind'] = 'pof.trial-probe-result';
 const ENV_KIND: TrialEnvResult['kind'] = 'pof.trial-env-result';
@@ -27,6 +28,11 @@ export interface TrialHostState {
   world?: TrialWorldResult;
   /** The services' counters while the world frame runs. */
   services?: HostServices;
+  /**
+   * The world frame's last progress message (`chunkHost.ts` `WorldProgress`) and how many it sent: where the mode is
+   * and what it awaits. A runner whose page never answers reads this to say where it stopped.
+   */
+  progress?: { mode: string; stage: string; detail?: string; at: number; count: number };
   /** Messages refused: wrong source, wrong origin or not a result (service requests are counted by their service). */
   ignored: number;
   /** The WebGL renderer this browser reports to an ordinary page; absent when it reports none. */
@@ -66,6 +72,12 @@ window.addEventListener('message', (e: MessageEvent) => {
   const data = e.data as { kind?: unknown } | null;
   if (typeof data?.kind === 'string' && SERVICE_KINDS.has(data.kind)) return; // the services' own, counted there
   const fromFrame = e.source !== null && e.source === iframe.contentWindow && e.origin === 'null';
+  if (fromFrame && data?.kind === PROGRESS_KIND && isWorldProgress(data)) {
+    // Not a result: only the last one is kept, with a count.
+    const { mode, stage, at, detail } = data;
+    state.progress = { mode, stage, at, count: (state.progress?.count ?? 0) + 1, ...(detail === undefined ? {} : { detail }) };
+    return;
+  }
   const first = !state.result && !state.env && !state.world;
   if (fromFrame && first && data?.kind === RESULT_KIND) state.result = data as TrialFrameResult;
   else if (fromFrame && first && data?.kind === ENV_KIND) state.env = data as TrialEnvResult;

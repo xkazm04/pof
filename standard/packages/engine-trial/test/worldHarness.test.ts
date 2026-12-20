@@ -168,6 +168,18 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
     }
     const page = await rawGet(server.url, '/world.html?mode=views');
     expect(page.headers['content-security-policy']).toBe('sandbox allow-scripts');
+    // The world is the host page's alone: no other origin may embed or read it, and its bytes are never sniffed, 404s included.
+    expect([w.headers['cross-origin-resource-policy'], w.headers['x-content-type-options']]).toEqual(['same-origin', 'nosniff']);
+    const absent = await rawGet(server.url, '/world/blobs/00/missing');
+    expect([absent.status, absent.headers['cross-origin-resource-policy'], absent.headers['x-content-type-options']]).toEqual([404, 'same-origin', 'nosniff']);
+    // Vite's own endpoints are not served: `/__open-in-editor` would open a file in the developer's editor.
+    for (const path of ['/__open-in-editor?file=package.json', '/__open-in-editor', '/__vite_ping', '/__inspect/']) {
+      expect([path, (await rawGet(server.url, path, { origin: 'null' })).status]).toEqual([path, 404]);
+    }
+    // The codec table answers only its own two names: an inherited property name is no file (it answered 500 before).
+    for (const path of ['/codec/constructor', '/codec/toString', '/codec/__proto__', '/codec/hasOwnProperty']) {
+      expect([path, (await rawGet(server.url, path)).status]).toEqual([path, 404]);
+    }
 
     const tex = mini.catalog.resources.find((r) => r.kind === 'texture')!;
     const whole = readFileSync(blobPath(tex.sha256));
@@ -202,6 +214,11 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
     expect(serviceUrl(base, '/world/', 'shards/0_0.json')?.pathname).toBe('/world/shards/0_0.json');
     for (const rel of ['%2e%2e/world.json', '.%2e/world.json', '%2E%2E/%2E%2E/package.json', '..%2fworld.json', '../world.json', 'a/../../x', 'a\\b', 'a\0b', '', '/abs', 'a//b']) {
       expect([rel, serviceUrl(base, '/world/.refs/', rel)]).toEqual([rel, undefined]);
+    }
+    // A URL parser removes tabs and line breaks, so `.<tab>.` would become `..` after the plain-segment check: out of the
+    // prefix (refused by the prefix rule as well) or inside it, a path holding one is not plain.
+    for (const rel of ['.\t./world.json', '.\n./world.json', '.\r./.\t./package.json', 'probe/.\t./ref.bin', 'probe/re\tf.bin']) {
+      expect([JSON.stringify(rel), serviceUrl(base, '/world/.refs/', rel)]).toEqual([JSON.stringify(rel), undefined]);
     }
   });
 
@@ -289,6 +306,12 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       // whole, ranged, tampered, bad level, missing (the dropped one never reached the host)
       expect(services.chunks).toMatchObject({ requests: 5, refused: 3 });
       expect(services.chunks.bytes).toBe(mini.blobs.get(field.sha256)!.length + (end - offset));
+      // The host times its own work, where it happens: HTTP and sha256 apart. Four of the five reached the server; the two
+      // delivered and the two refused for a hash were hashed.
+      expect(services.chunks.fetchMs).toBeGreaterThan(0);
+      expect(services.chunks.verifyMs).toBeGreaterThan(0);
+      expect(services.docs.fetchMs).toBeGreaterThan(0);
+      expect(services.refs.verifyMs).toBe(0);
       expect(services.docs).toMatchObject({ requests: 4, refused: 3 });
       expect(services.refs).toMatchObject({ requests: 4, refused: 3 });
 
@@ -373,11 +396,28 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       expect(two.ledgerAtStart).toBeGreaterThan(0);
       expect(two.seqAtStart).toBe(one.seqAtEnd);
       expect(two.counters.firstAdmissionBytes).toBe(0);
-      expect(route.release).toEqual({ liveReservations: 0, ledgerTotal: 0, meshGpu: 'unmeasured', textureGpu: 'unmeasured', meshCpu: 0, textureCpu: 0, lifecycle: [], zero: true });
+      expect(route.release).toEqual({ liveReservations: 0, ledgerTotal: 0, meshGpu: 'unmeasured', textureGpu: 'unmeasured', meshCpu: 0, textureCpu: 0, wasmMemory: 'unmeasured', lifecycle: [], zero: true });
+      // It ran to its end, against the index this test wrote, with the runtime's request concurrency and one decode worker.
+      expect(route.failure).toBe('unmeasured');
+      expect(route.referenceIndexSha256).toBe(createHash('sha256').update(readFileSync(join(dir, '.refs', LEVELS_V1.id, 'index.json'))).digest('hex'));
+      expect(route.pipeline).toEqual({ concurrency: 8, decodeWorkers: 1 });
       // The whole mini route, twice; but the CPU reference has no GPU entries, so the 2 % rule is unmeasured and the run
       // is no exit-check pass although its status is pass.
-      expect(route.exitCheck).toEqual({ complete: true, twoPasses: true, highWaterWithin2Pct: 'unmeasured', refusedAtCeiling: 0, pass: false });
+      expect(route.exitCheck).toEqual({ complete: true, twoPasses: true, highWaterWithin2Pct: 'unmeasured', refusedAtCeiling: 0, reconciled: true, pass: false });
       expect(one.reconcile).toMatchObject({ equal: true });
+      // Every settled pose reconciled: the ledger's kept bytes are the executor's own account.
+      for (const p of route.passes) for (const t of p.transitions) expect([t.id, t.reconcile]).toEqual([t.id, expect.objectContaining({ equal: true })]);
+      // Latency and work are told apart: the decode's own time comes back from the worker, and the frame's wait holds it.
+      expect(one.boundaries.decodeWorkMs).toBeGreaterThan(0);
+      expect(one.boundaries.decodeLatencyMs).toBeGreaterThan(0);
+      expect(one.boundaries.fetchLatencyMs).toBeGreaterThan(0);
+      expect('fetchMs' in one.boundaries || 'decodeMs' in one.boundaries).toBe(false);
+      // The host kept the frame's last progress message, and its own work for the page.
+      expect(state.progress).toMatchObject({ mode: 'route', stage: 'release: releaseAll' });
+      expect(state.progress!.count).toBeGreaterThan(10);
+      expect(state.services!.chunks.fetchMs).toBeGreaterThan(0);
+      expect(state.services!.chunks.verifyMs).toBeGreaterThan(0);
+      expect(state.ignored).toBe(0);
       expect('variantGpu' in one.reconcile).toBe(false);
       expect(route.notes.length).toBeGreaterThan(0);
     } finally {
@@ -394,7 +434,7 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
     expect(limited.state.world!.route!).toMatchObject({ poses: 2, fullPoses: 3 });
     expect(limited.state.world!.route!.exitCheck).toMatchObject({ complete: false, twoPasses: true, pass: false });
     expect([single.state.world!.status, single.state.world!.detail]).toEqual(['pass', '']);
-    expect(single.state.world!.route!.exitCheck).toEqual({ complete: true, twoPasses: false, highWaterWithin2Pct: 'unmeasured', refusedAtCeiling: 0, pass: false });
+    expect(single.state.world!.route!.exitCheck).toEqual({ complete: true, twoPasses: false, highWaterWithin2Pct: 'unmeasured', refusedAtCeiling: 0, reconciled: true, pass: false });
   }, RESULT_MS);
 
   it('mode=route reports a pose whose comparison fails as failing, naming it, while the other poses pass', async () => {
@@ -421,9 +461,66 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       expect(r).toMatchObject({ mode: 'route', status: 'fail' });
       expect(r.detail).toMatch(/^pass 1 route-000: did not settle: not settled after 1 ticks/);
       const p = r.route!.passes[0];
-      expect(p.transitions[0]).toMatchObject({ id: 'route-000', pass: false, settled: false, ticks: 1, comparison: 'unmeasured', coverage: 'unmeasured', drawHashEqual: 'unmeasured' });
+      expect(p.transitions[0]).toMatchObject({ id: 'route-000', pass: false, settled: false, ticks: 1, reconcile: 'unmeasured', comparison: 'unmeasured', coverage: 'unmeasured', drawHashEqual: 'unmeasured' });
+      // No pose settled, so none was reconciled: the exit check does not read that as reconciled.
+      expect(r.route!.exitCheck.reconciled).toBe(false);
       expect(p.failed).toBeGreaterThan(0);
       expect(r.route!.release).toMatchObject({ liveReservations: 0, ledgerTotal: 0, zero: true });
+    } finally {
+      await page.close();
+    }
+  }, RESULT_MS);
+
+  it('mode=timed measures the display, times each frame\'s work apart from the intervals, and reads late errors', async () => {
+    // A small canvas, a short display sample and a third of a second of traversal keep this light; the shape is what is tested.
+    const { page, state } = await open('mode=timed&world=mini&executor=cpu&seconds=0.3&width=160&height=90&refreshFrames=10');
+    try {
+      const r = state.world!;
+      expect(r.detail).toBe('');
+      expect(r).toMatchObject({ mode: 'timed', status: 'pass', origin: 'null' });
+      const t = r.timed!;
+      expect(t).toMatchObject({ route: 'rural-fast', width: 160, height: 90, undrawnFrames: 0, renderError: 'unmeasured', lateErrorFrames: 0, lateErrors: [], stalled: false, visibleThroughout: true });
+      expect(t.frames).toBeGreaterThan(2);
+      // The display was measured before the clock started, and the clock's resolution with it.
+      expect(t.display.refreshSamples).toBe(10);
+      expect(t.display.refreshMs).toBeGreaterThan(1);
+      expect(t.display.refreshMs).toBeLessThan(200);
+      expect(t.display.clockResolutionMs).toBeGreaterThan(0);
+      // Work per frame, each part apart; intervals are the display's and are sorted by how many refreshes they lasted.
+      for (const k of ['tickMs', 'planMs', 'renderMs', 'totalMs', 'harnessMs'] as const) {
+        expect([k, typeof t.work[k].p50, typeof t.work[k].p95, typeof t.work[k].max]).toEqual([k, 'number', 'number', 'number']);
+      }
+      expect(t.work.totalMs.max as number).toBeGreaterThanOrEqual(t.work.renderMs.max as number);
+      expect(typeof t.frameMs.p95).toBe('number');
+      const share = t.intervalShare as { one: number; two: number; threeOrMore: number; intervals: number };
+      expect(share.intervals).toBe(t.frames - 1);
+      expect(share.one + share.two + share.threeOrMore).toBeCloseTo(1, 9);
+      expect(t.pipeline).toEqual({ concurrency: 8, decodeWorkers: 1 });
+      expect(t.parentCells).toMatchObject({ episodes: 0, cellFrames: 0, nearestMetres: 'unmeasured', longest: [] });
+      expect(t.notes.some((n) => n.includes('quantised to the display\'s refresh interval'))).toBe(true);
+      expect(t.notes.some((n) => n.includes('a lower bound'))).toBe(true);
+    } finally {
+      await page.close();
+    }
+  }, RESULT_MS);
+
+  it('mode=timed answers fail, saying so, when animation frames stop (the no-frame watchdog), and keeps what it gathered', async () => {
+    const { page, state } = await open('mode=timed&world=mini&executor=cpu&width=160&height=90&refreshFrames=5&noFrameMs=400', async (p) => {
+      await p.addInitScript(() => {
+        // In the world frame only: animation frames stop after the 20th request, as on a page that went to the background.
+        if (!location.pathname.endsWith('/world.html')) return;
+        const raf = window.requestAnimationFrame.bind(window);
+        let asked = 0;
+        window.requestAnimationFrame = (cb) => (++asked > 20 ? 0 : raf(cb));
+      });
+    });
+    try {
+      const r = state.world!;
+      expect(r).toMatchObject({ mode: 'timed', status: 'fail' });
+      expect(r.detail).toMatch(/^no animation frame for 0\.4 s after \d+ frames \(document\.visibilityState: visible\)$/);
+      expect(r.timed).toMatchObject({ stalled: true, undrawnFrames: 0, lateErrorFrames: 0 });
+      expect(r.timed!.frames).toBeGreaterThan(0);
+      expect(r.timed!.frames).toBeLessThan(20);
     } finally {
       await page.close();
     }
@@ -438,13 +535,16 @@ describe('the world harness (headless Chromium, SwiftShader)', () => {
       expect(r.late!.problems).toEqual([]);
       expect(r.late!.heldNothing).toEqual([]);
       expect(r.late!.steps.map((s) => s.name)).toEqual(['settle-at-start', 'late-detail', 'shard-border', 'there-and-back', 'refused-batch', 'teleport']);
-      expect(r.late!.steps[2].note).toBe('skipped: the grid has one shard');
+      expect(r.late!.steps[2]).toMatchObject({ note: 'skipped: the grid has one shard', skipped: true });
+      // Only the skipped step is marked; every other step ran and held what its rules say.
+      expect(r.late!.steps.filter((s) => s.skipped === true).map((s) => s.name)).toEqual(['shard-border']);
+      expect(r.late!.failure).toBe('unmeasured');
       expect(r.late!.steps[0].coldTicks).toBeLessThan(r.late!.steps[0].ticks);
       expect(r.policy).toMatchObject({ detailRadiusCells: 0, cellRadiusShards: 0, coarseRadiusShards: 0 });
       expect(r.late!.refusedInStep).toBeGreaterThan(0);
       // The release after the last step left nothing (the CPU executor omits the GPU entries: unmeasured, held 0).
       expect(r.late!.release).toEqual({
-        liveReservations: 0, ledgerTotal: 0, meshGpu: 'unmeasured', textureGpu: 'unmeasured', meshCpu: 0, textureCpu: 0, lifecycle: [], zero: true,
+        liveReservations: 0, ledgerTotal: 0, meshGpu: 'unmeasured', textureGpu: 'unmeasured', meshCpu: 0, textureCpu: 0, wasmMemory: 'unmeasured', lifecycle: [], zero: true,
       });
       expect(r.late!.failures.batch).toBeGreaterThanOrEqual(r.late!.refusedInStep);
     } finally {

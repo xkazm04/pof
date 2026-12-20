@@ -16,6 +16,8 @@
  *    and its codec initialised: the codec is built before any request is answered, so the answer carries the codec's
  *    own error if it failed.
  *  - `inProcessDecode`: the same service in the frame's own thread (`decode=inprocess`, for diagnosis only).
+ *  - `withDecodeClock`: the same wall clock for decodes (a worker that stops answering fails its request), and
+ *    `postProgress`: the frame's progress messages, which the host keeps so a silent page can be diagnosed.
  *  - `fixture`, `fixtureTextures`: the six texture fixtures from `/fixtures/textures/`, decoded for a target, as the
  *    conformance scene's real texels.
  */
@@ -25,7 +27,7 @@ import {
   chunkError, connectDecodeWorker, createDecodeService, createTextureCodec, initDecodeWorker, isChunkReply,
   type ChunkRequest, type ChunkSource, type CodecBinaries, type DecodeService,
 } from '@pof-std/engine-stream';
-import { isDocReply, isRefReply, type DocRequest, type RefRequest } from './chunkHost.ts';
+import { PROGRESS_KIND, isDocReply, isRefReply, type DocRequest, type RefRequest, type WorldProgress } from './chunkHost.ts';
 
 export const DEFAULT_TIMEOUT_MS = 30_000;
 /** How long the decode worker has to load its modules and its codec before it counts as not started. */
@@ -35,6 +37,55 @@ export interface DocClient { get(path: string, sha256?: string): Promise<string>
 export interface RefClient { get(path: string): Promise<Uint8Array> }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/**
+ * Tells the host page where the mode is and what it awaits (`chunkHost.ts` `WorldProgress`). The host keeps the last
+ * message, so a page that never answers still says where it stopped. Never throws and never fails a run.
+ */
+export function postProgress(stage: string, detail?: string): void {
+  try {
+    const mode = new URLSearchParams(location.search).get('mode') ?? '';
+    const m: WorldProgress = { kind: PROGRESS_KIND, mode, stage, at: performance.now(), ...(detail === undefined ? {} : { detail }) };
+    parent.postMessage(m, '*');
+  } catch {
+    // Progress is diagnosis only.
+  }
+}
+
+/** `postProgress`, at most once every `everyMs`: for loops that tick or draw many times a second. */
+export function progressEvery(everyMs = 1000): (stage: string, detail?: () => string) => void {
+  let last = -Infinity;
+  return (stage, detail) => {
+    const now = performance.now();
+    if (now - last < everyMs) return;
+    last = now;
+    postProgress(stage, detail?.());
+  };
+}
+
+/**
+ * `service` with the chunk clients' wall clock: a decode not answered within `timeoutMs` rejects with a message
+ * starting `decode: timeout`, so a worker that stops answering fails its request (which the runtime counts and tries
+ * again) instead of leaving a tick to await it for ever. A late answer is dropped.
+ */
+export function withDecodeClock(service: DecodeService, timeoutMs = DEFAULT_TIMEOUT_MS): DecodeService {
+  const timed = <T>(what: string, p: Promise<T>): Promise<T> => new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`decode: timeout: the decode service did not answer ${what} within ${timeoutMs} ms`)), timeoutMs);
+    p.then((v) => {
+      clearTimeout(timer);
+      resolve(v);
+    }, (e: unknown) => {
+      clearTimeout(timer);
+      reject(e instanceof Error ? e : new Error(String(e)));
+    });
+  });
+  return {
+    texture: (range, whole, d, base, target) => timed(`texture ${d.sha256} from level ${base}`, service.texture(range, whole, d, base, target)),
+    mesh: (blob, d) => timed(`mesh ${d.sha256}`, service.mesh(blob, d)),
+    terrain: (blob, d, o) => timed(`heightfield ${d.sha256}`, service.terrain(blob, d, o)),
+    close: () => service.close(),
+  };
+}
 
 /**
  * One request/reply channel to the parent: posts `build(id)`, resolves with `read(reply)` for the reply carrying that

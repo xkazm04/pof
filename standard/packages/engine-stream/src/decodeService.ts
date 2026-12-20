@@ -17,12 +17,18 @@ export interface DecodedTexture {
   height: number;
   /** Milliseconds spent in inflate and in transcode, summed over the levels. */
   ms: { inflate: number; transcode: number };
+  /**
+   * Milliseconds the whole call took where the decode ran (inside the worker when there is one), from its start to its
+   * result: the decode's own work, with no queue and no round trip in it.
+   */
+  workMs: number;
 }
 
 export interface DecodedMeshes {
   command: Omit<Extract<ResourceCommand, { op: 'createMesh' }>, 'id'>;
   /** Radius of a sphere about the local origin that holds the mesh. */
   radius: number;
+  /** Milliseconds the decode took where it ran (inside the worker when there is one): work, with no queue and no round trip. */
   ms: number;
 }
 
@@ -72,6 +78,7 @@ export function createDecodeService(codec: TextureCodec): DecodeService {
 
   async function texture(range: Uint8Array, whole: boolean, d: TextureResource, base: number, target: TextureTarget): Promise<DecodedTexture> {
     if (closed) throw closedError();
+    const started = performance.now();
     const fail = (level: number, why: string): never => {
       throw new Error(`texture ${d.sha256} level ${level}: ${why}`);
     };
@@ -117,7 +124,7 @@ export function createDecodeService(codec: TextureCodec): DecodeService {
         fail(k, message(e));
       }
     }
-    return { levels, width: size.width, height: size.height, ms };
+    return { levels, width: size.width, height: size.height, ms, workMs: performance.now() - started };
   }
 
   async function mesh(blob: Uint8Array, d: MeshResource): Promise<DecodedMeshes> {

@@ -27,6 +27,8 @@
  * `window.__worldFrame`, and posts a `pass` result at once, so a test can drive the hand-off from Playwright.
  *
  * Posts one `TrialWorldResult` to the parent, its large buffers transferred. What every mode opens is in `worldOpen.ts`.
+ * Before that it posts progress messages (`worldClient.ts` `postProgress`: the stage, the pass and pose, what it
+ * awaits), of which the host keeps the last, so a page that never answers can be diagnosed from the host page.
  */
 import type { Capture, ExecutorInfo, TextureTarget } from '@pof-std/engine-render3d';
 import {
@@ -38,20 +40,25 @@ import type { CoverageProblem } from '../src/coverage.ts';
 import type { CellStatus } from '../src/report.ts';
 import { CAMERA } from '../src/views.ts';
 import { runConformance, type ConformanceStep } from './conformance.ts';
-import { fixture, fixtureTextures, hostChunks, hostDocs, hostRefs, inProcessDecode, startDecodeWorker, type DocClient, type RefClient } from './worldClient.ts';
+import type { Measured } from '../src/phase2.ts';
+import {
+  fixture, fixtureTextures, hostChunks, hostDocs, hostRefs, inProcessDecode, postProgress, progressEvery, startDecodeWorker, type DocClient, type RefClient,
+} from './worldClient.ts';
 import {
   LEDGER_CEILING_BYTES, LENS, WORLD_VIEW, WorldOpenError, assertCameraCell, canvasOf, chooseTarget, coverageOf, factoryOf, initExecutor, message, openDecode,
   openWorld, policyRecord, timeoutOf, type OpenedWorld, type PolicyRecord,
 } from './worldOpen.ts';
-import { releaseFigures, releaseProblem, route, type RouteRelease, type RouteResult } from './worldRoute.ts';
+import { reconcileProblem, releaseFigures, releaseProblem, route, type RouteRelease, type RouteResult } from './worldRoute.ts';
 import { present, timed, type PresentResult, type TimedResult } from './worldTimed.ts';
 
 export type * from './worldRoute.ts';
 export type * from './worldTimed.ts';
 export type { BoundaryTimes } from './worldMeter.ts';
 export type { RouteExitCheck } from './routeCheck.ts';
+export type { HostServices, ServiceCounters, WorldProgress } from './chunkHost.ts';
 export {
   LEDGER_CEILING_BYTES, LEDGER_HEADROOM_BYTES, WORLD_VIEW, WorldOpenError, chooseTarget, openWorld, policyFor, retentionFor, type OpenHooks, type OpenedWorld,
+  type PipelineRecord,
 } from './worldOpen.ts';
 
 export const WORLD_RESULT_KIND = 'pof.trial-world-result';
@@ -77,17 +84,27 @@ export interface ViewsResult {
 }
 
 export interface LateResult {
+  /** The steps that finished, in order; fewer than the script's when `failure` names a throw. */
   steps: LateStepResult[];
   /** Every invariant problem, each prefixed with its step and tick. */
   problems: string[];
+  /**
+   * Steps whose rule no request matched. Only a step the script marked `skipped` is exempt (its `note` says why); a
+   * step that carries a descriptive note and ran must hold what it says.
+   */
   heldNothing: string[];
   ticks: number;
   /** `runtime.stats().failures` at the end of the run, before the release. */
   failures: RuntimeStats['failures'];
   /** Resource batches refused during the `refused-batch` step (the run fails when it is 0). */
   refusedInStep: number;
-  /** What `releaseAll` left after the last step (the route's release figures); the run fails unless `zero`. */
-  release: RouteRelease;
+  /**
+   * What `releaseAll` left after the last step (the route's release figures); the run fails unless `zero`.
+   * `unmeasured` when the release itself threw (`failure` says why).
+   */
+  release: Measured<RouteRelease>;
+  /** What stopped the run early: a step that threw, or the release. `unmeasured` when it ran to its end. */
+  failure: Measured<string>;
 }
 
 /** The world frame's one message to its parent: one mode's result beside the fields every mode fills. */
@@ -161,18 +178,24 @@ async function views(q: URLSearchParams): Promise<Run> {
   let capture: Capture | undefined;
   try {
     const pose = q.get('view') === 'spawn' ? await spawnPose(w) : queryPose(q);
+    postProgress('views: settle');
     w.runtime.setCamera(pose);
     await w.runtime.settle();
     // The coverage helper and the verifier centre on the cell the runtime reports, so that report is checked first.
     assertCameraCell(w, pose, 'views');
     const frame = w.runtime.frame(WORLD_VIEW, { cull: true });
+    postProgress('views: capture');
     capture = await w.executor.capture(frame);
+    postProgress('views: coverage');
     const coverage = await coverageOf(w, frame, true);
     const lifecycle = lifecycleProblems(w.runtime, w.ledger, LEDGER_CEILING_BYTES);
     const stats = w.runtime.stats();
+    postProgress('views: release');
     const closing = await w.close();
+    // The settled pose's ledger must be the executor's own account, as in the route (`reconcile.equal`).
     const problems = [
-      ...coverage.map((p) => `coverage ${p.rule}: ${p.detail}`), ...lifecycle.map((p) => `lifecycle: ${p}`), ...closing,
+      ...coverage.map((p) => `coverage ${p.rule}: ${p.detail}`), ...lifecycle.map((p) => `lifecycle: ${p}`), ...(stats.reconcile.equal ? [] : [reconcileProblem(stats.reconcile)]),
+      ...closing,
     ];
     const colour = q.get('colour') === '1';
     const v: ViewsResult = {
@@ -212,42 +235,60 @@ async function late(q: URLSearchParams): Promise<Run> {
     let ticks = 0;
     /** `failures.batch` at the end of each step, to see that the refused-batch step really refused one. */
     const batchAtEnd = new Map<string, number>();
-    const results = await runLateArrival(steps, {
-      world: w.world, runtime: w.runtime, scripted: scripted!, executor: failing!,
-      async onTick(step, r, o) {
-        ticks++;
-        // The invariants of engine-trial/test/lateArrival.test.ts: coverage of the unculled frame with the capture's
-        // own counts (exempt only in step 1's cold start), and the ledger and residency invariants, never exempt.
-        const frame = w.runtime.frame(LATE_VIEW, { cull: false });
-        await w.executor.capture(frame);
-        const s = w.executor.stats();
-        const cover = (await coverageOf(w, frame, false)).map((p) => `${p.rule}: ${p.detail}`);
-        if (s.skippedInstances !== 0) cover.push(`the capture skipped ${s.skippedInstances} instances`);
-        if (s.ignoredHandles !== 0) cover.push(`the capture ignored ${s.ignoredHandles} handles`);
-        const now = [...(o.cold ? [] : cover), ...lifecycleProblems(w.runtime, w.ledger, LEDGER_CEILING_BYTES)];
-        problems.push(...now.map((p) => `${step}, tick ${r.tick}: ${p}`));
-      },
-      onSettled(step) {
-        batchAtEnd.set(step, w.runtime.stats().failures.batch);
-      },
-    });
+    /** The steps that finished, kept as they finish, so a later step that throws does not take them with it. */
+    const results: LateStepResult[] = [];
+    const stopped: string[] = [];
+    const say = progressEvery();
+    try {
+      await runLateArrival(steps, {
+        world: w.world, runtime: w.runtime, scripted: scripted!, executor: failing!,
+        async onTick(step, r, o) {
+          ticks++;
+          say(`late: step ${step}`, () => `tick ${r.tick}, ${r.pending} pending`);
+          // The invariants of engine-trial/test/lateArrival.test.ts: coverage of the unculled frame with the capture's
+          // own counts (exempt only in step 1's cold start), and the ledger and residency invariants, never exempt.
+          const frame = w.runtime.frame(LATE_VIEW, { cull: false });
+          await w.executor.capture(frame);
+          const s = w.executor.stats();
+          const cover = (await coverageOf(w, frame, false)).map((p) => `${p.rule}: ${p.detail}`);
+          if (s.skippedInstances !== 0) cover.push(`the capture skipped ${s.skippedInstances} instances`);
+          if (s.ignoredHandles !== 0) cover.push(`the capture ignored ${s.ignoredHandles} handles`);
+          const now = [...(o.cold ? [] : cover), ...lifecycleProblems(w.runtime, w.ledger, LEDGER_CEILING_BYTES)];
+          problems.push(...now.map((p) => `${step}, tick ${r.tick}: ${p}`));
+        },
+        onSettled(step, _report, result) {
+          results.push(result);
+          batchAtEnd.set(step, w.runtime.stats().failures.batch);
+        },
+      });
+    } catch (e) {
+      // A step that threw (it did not settle, a tick rejected): the steps before it are answered with why it stopped.
+      stopped.push(`after ${results.length} of ${steps.length} steps: ${message(e)}`);
+    }
     const failures = w.runtime.stats().failures;
     const at = steps.findIndex((x) => x.name === 'refused-batch');
-    const refusedInStep = at < 0 ? 0 : (batchAtEnd.get('refused-batch') ?? 0) - (at === 0 ? 0 : batchAtEnd.get(steps[at - 1].name) ?? 0);
+    const refusedRan = results.some((x) => x.name === 'refused-batch');
+    const refusedInStep = at < 0 || !refusedRan ? 0 : (batchAtEnd.get('refused-batch') ?? 0) - (at === 0 ? 0 : batchAtEnd.get(steps[at - 1].name) ?? 0);
     const heldNothing = stepsThatHeldNothing(results);
     // After the last step: release everything and read what is left; nothing is verified from here on (ruling 3).
-    const release = await releaseFigures(w);
+    let release: Measured<RouteRelease> = 'unmeasured';
+    try {
+      release = await releaseFigures(w);
+    } catch (e) {
+      stopped.push(`release: ${message(e)}`);
+    }
     const closing = await w.close();
-    const why = [...problems.slice(0, 20), ...closing];
+    const why = [...problems.slice(0, 20), ...stopped, ...(release === 'unmeasured' ? [] : closing)];
     if (problems.length > 20) why.push(`and ${problems.length - 20} more problems`);
     const first = results[0];
     if (first !== undefined && !(first.coldTicks < first.ticks)) why.push(`step 1 was cold for all of its ${first.ticks} ticks`);
     if (heldNothing.length > 0) why.push(`steps that held nothing: ${heldNothing.join(', ')}`);
-    if (refusedInStep === 0) why.push('the refused-batch step ended with failures.batch unchanged: nothing was refused');
-    if (!release.zero) why.push(releaseProblem(release));
-    return {
-      result: { ...base, status: why.length === 0 ? 'pass' : 'fail', detail: why.join('; '), late: { steps: results, problems, heldNothing, ticks, failures, refusedInStep, release } },
+    if (refusedRan && refusedInStep === 0) why.push('the refused-batch step ended with failures.batch unchanged: nothing was refused');
+    if (release !== 'unmeasured' && !release.zero) why.push(releaseProblem(release));
+    const lateResult: LateResult = {
+      steps: results, problems, heldNothing, ticks, failures, refusedInStep, release, failure: stopped.length === 0 ? 'unmeasured' : stopped.join('; '),
     };
+    return { result: { ...base, status: why.length === 0 ? 'pass' : 'fail', detail: why.join('; '), late: lateResult } };
   } catch (e) {
     await w.close();
     throw e;
@@ -284,6 +325,7 @@ function services(q: URLSearchParams): Run {
 
 async function run(q: URLSearchParams): Promise<Run> {
   const mode = q.get('mode') ?? '';
+  postProgress('start');
   try {
     if (mode === 'views') return await views(q);
     if (mode === 'late') return await late(q);

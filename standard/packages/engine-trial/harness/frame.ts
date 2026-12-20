@@ -31,7 +31,7 @@ import type { CellStatus, Presentation } from '../src/report.ts';
 import { defaultTextures, runConformance, type ConformanceStep } from './conformance.ts';
 import { runEnv } from './env.ts';
 import { EXECUTORS, NotBuiltError } from './registry.ts';
-import { fixtureTextures, startDecodeWorker } from './worldClient.ts';
+import { fixtureTextures, startDecodeWorker, withDecodeClock } from './worldClient.ts';
 
 export const RESULT_KIND = 'pof.trial-probe-result';
 
@@ -210,7 +210,8 @@ async function probe(q: URLSearchParams, t0: number): Promise<TrialFrameResult> 
     else if (typeof decoder === 'string') problems.push(`conformance: unsupported: decode worker: ${decoder}`);
     else {
       try {
-        const textures = await fixtureTextures(decoder.service, TEXTURE_TARGETS.find((t) => info.textureTargets.includes(t)) ?? 'rgba8');
+        // The chunk clients' wall clock: a worker that stops answering fails the cell with the reason, not with a page timeout.
+        const textures = await fixtureTextures(withDecodeClock(decoder.service), TEXTURE_TARGETS.find((t) => info.textureTargets.includes(t)) ?? 'rgba8');
         conformance = await runConformance(factory, conformanceInit, () => textures);
       } finally {
         decoder.close();

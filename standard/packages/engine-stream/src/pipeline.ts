@@ -66,23 +66,21 @@ export function estimate(spec: WantSpec, base: number, target: TextureTarget, r:
     const d = spec.descriptor;
     let levels = 0;
     for (let k = base; k < d.levels.length; k++) levels += levelBytes(target, d.width, d.height, k);
-    const compressed = suffixRange(d, base)?.bytes ?? d.bytes;
+    const compressed = requestBytes(spec, base);
     const scratch = uastcLevelBytes(d.width, d.height, base);
     const steady = steadyOf(levels, r.textureCpu, r);
     return { compressed, scratch, decoded: levels, steady, peak: compressed + scratch + levels + sum(steady) };
   }
   let arrays: number;
   let parts: number;
-  let compressed: number;
+  const compressed = requestBytes(spec, base);
   if (spec.kind === 'mesh') {
     const d = spec.descriptor;
     const width = d.indexWidth === 32 || d.vertexCount > 65535 ? 4 : 2;
     arrays = d.vertexCount * PMS1_CANONICAL_STRIDE + d.lods.reduce((a, l) => a + l.indexCount * width, 0);
     parts = d.lods.length * d.slots.length * 8;
-    compressed = d.bytes;
   } else {
     ({ arrays, parts } = terrainBytes(spec.heightfield, spec.options));
-    compressed = spec.heightfield.bytes;
   }
   const steady = steadyOf(arrays, r.meshCpu, r);
   return { compressed, scratch: 0, decoded: arrays + parts, steady, peak: compressed + arrays + parts + sum(steady) };
@@ -99,7 +97,13 @@ export interface Decoded {
   radius: number;
   /** Triangles per LOD and part; empty for a texture. */
   triangles: number[][];
+  /**
+   * Latency: wall time from the decode call to its answer. With a decode worker it holds the round trip and the time
+   * the request waited behind others in the worker's queue, so over concurrent requests it sums to more than elapsed time.
+   */
   ms: number;
+  /** Work: the time the decode itself took where it ran (`DecodedTexture.workMs`, `DecodedMeshes.ms`), with no queue in it. */
+  workMs: number;
 }
 
 /** What a fetch delivered: the bytes, and whether they are the whole blob (a texture without a contiguous suffix). */
@@ -129,7 +133,7 @@ export async function decodeRequest(spec: WantSpec, base: number, f: Fetched, de
     const levels = t.levels.reduce((a, l) => a + l.byteLength, 0);
     return {
       command: { op: 'createTexture', target: deps.target, srgb: d.transfer === 'srgb', width: t.width, height: t.height, levels: t.levels },
-      uploadBytes: levels, decodedBytes: levels, radius: 0, triangles: [], ms: performance.now() - t0,
+      uploadBytes: levels, decodedBytes: levels, radius: 0, triangles: [], ms: performance.now() - t0, workMs: t.workMs,
     };
   }
   const m = spec.kind === 'mesh' ? await deps.decode.mesh(f.bytes, spec.descriptor) : await deps.decode.terrain(f.bytes, spec.heightfield, spec.options);
@@ -137,7 +141,7 @@ export async function decodeRequest(spec: WantSpec, base: number, f: Fetched, de
   const arrays = c.vertices.byteLength + c.lods.reduce((a, l) => a + l.indices.byteLength, 0);
   return {
     command: c, uploadBytes: arrays, decodedBytes: arrays + c.lods.reduce((a, l) => a + l.parts.byteLength, 0), radius: m.radius,
-    triangles: c.lods.map((l) => Array.from({ length: l.parts.length / 2 }, (_, p) => l.parts[p * 2 + 1] / 3)), ms: performance.now() - t0,
+    triangles: c.lods.map((l) => Array.from({ length: l.parts.length / 2 }, (_, p) => l.parts[p * 2 + 1] / 3)), ms: performance.now() - t0, workMs: m.ms,
   };
 }
 
@@ -146,6 +150,15 @@ export async function runRequest(spec: WantSpec, base: number, deps: { chunks: C
   const f = await fetchRequest(spec, base, deps);
   const d = await decodeRequest(spec, base, f, deps);
   return { ...d, ms: d.ms + f.ms };
+}
+
+/**
+ * The bytes one generation's fetch asks the chunk source for: a texture's level suffix from `base` when the blob allows
+ * one range, else the whole blob; a mesh or heightfield blob whole. The one rule `fetchRequest` and `estimate` follow.
+ */
+export function requestBytes(spec: WantSpec, base: number): number {
+  if (spec.kind === 'texture') return suffixRange(spec.descriptor, base)?.bytes ?? spec.descriptor.bytes;
+  return spec.kind === 'mesh' ? spec.descriptor.bytes : spec.heightfield.bytes;
 }
 
 /** The steady bytes of a decoded generation as the executor will hold it. */
@@ -189,9 +202,10 @@ export interface RequestPipeline {
    * Applies what finished, in key order, at step `tick`: a decoded generation is staged; a failed fetch or decode is
    * released as 'failed' and paced; a generation no longer wanted is released as 'cancelled'; bytes beyond the
    * reservation are an estimate defect. `problems` names resources that reached 3 failures in a row (once per streak)
-   * and estimates found too small.
+   * and estimates found too small. `ms` sums the successful decodes' latency (`Decoded.ms`), `workMs` their own work
+   * (`Decoded.workMs`).
    */
-  harvest(tick: number): { ms: number; count: number; problems: string[] };
+  harvest(tick: number): { ms: number; workMs: number; count: number; problems: string[] };
   /**
    * Starts what residency offers, by priority, up to the concurrency, leaving out resources still paced after a
    * failure and resources whose estimate was too small. Each reserves its peak first (a finer level of a held texture
@@ -346,6 +360,7 @@ export function createRequestPipeline(o: {
     harvest(tick) {
       const problems: string[] = [];
       let ms = 0;
+      let workMs = 0;
       const list = done.splice(0).sort((a, b) => (a.job.key < b.job.key ? -1 : a.job.key > b.job.key ? 1 : 0));
       const stale = new Set(residency.stale().map((s) => s.key));
       for (const d of list) {
@@ -355,13 +370,14 @@ export function createRequestPipeline(o: {
         jobs.delete(job.key);
         if (d.ok) {
           ms += d.out.ms;
+          workMs += d.out.workMs;
           onDecoded(job, d.out, stale, problems);
         } else if (d.kind === 'estimate') defect(job, d.what, d.bytes, d.limit, problems);
         // A failure of a request no longer wanted is a cancellation: nothing to count or pace.
         else if (stale.has(job.key)) end(job.key, job.generation, 'cancelled');
         else fail(job, d.kind, d.error, tick, problems);
       }
-      return { ms, count: list.length, problems };
+      return { ms, workMs, count: list.length, problems };
     },
     start(wanted, heldKey, tick) {
       for (const id of [...recover.keys()]) if (!wanted.has(id)) recover.delete(id);
@@ -379,6 +395,7 @@ export function createRequestPipeline(o: {
         const res = ledger.reserve(gen.key, est.peak, {
           admission: gen.sha256, ...(old ? { replaces: old, steadyBytes: promised } : {}), ...(recovery ? { recovery: true } : {}),
         });
+        // One refusal ends this step's starts, so the ledger's `refusedAtCeiling` counts steps that met a refusal, not resources refused.
         if (!res) break;
         reservations.set(gen.key, res);
         residency.advance(gen.key, gen.generation, 'reserved');
