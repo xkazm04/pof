@@ -14,7 +14,7 @@
 import type {
   Catalog, CatalogShard, HeightfieldResource, LayerEntry, MaterialEntry, MaterialFamily, MaterialKind, MeshResource, Placement, ResourceDescriptor, World,
 } from '@pof-std/contracts';
-import { createHandlePool, defaultLights, defaultTints, emptyBatch, type MaterialCommand, type WorldChangeBatch } from '@pof-std/engine-render3d';
+import { createHandlePool, emptyBatch, type Coverage, type MaterialCommand, type WorldChangeBatch } from '@pof-std/engine-render3d';
 import {
   layerFrame, materialAlphaCutoff, materialFamily, materialKind, placementLight, placementTint, shardCounts, type LevelPolicy, type Levels,
 } from '@pof-std/engine-world';
@@ -38,12 +38,15 @@ export interface MaterialSpec {
   vertexColor: MaterialCommand['vertexColor'];
   normalSpace: MaterialCommand['normalSpace'];
   /**
-   * Catalog revision 2, read through the `engine-world` readers (a revision 1 material reads as `standard`, no family).
-   * Boundary version 3 carries them, and the runtime passes them from the phase 3 plan's Task 9 on: until then they are
-   * not part of `key` and reach no executor (every material goes out as `standard` and `opaque`).
+   * Catalog revision 2, read through the `engine-world` readers (a revision 1 material reads as `standard`, no family,
+   * opaque). They are part of `key` and the runtime sends them in the material command: two catalog materials that
+   * differ only in them are two boundary materials.
    */
   kind: MaterialKind;
   family: MaterialFamily | undefined;
+  /** `masked` for the catalog's `alpha: 'mask'`, else `opaque`. */
+  coverage: Coverage;
+  /** Set exactly when `coverage` is `masked`. */
   alphaCutoff: number | undefined;
 }
 
@@ -73,7 +76,7 @@ export interface PlacementSpec {
   t: [number, number, number];
   s: number;
   transform: Float32Array;
-  /** Catalog revision 2, with the readers' defaults (white, 255 and 255); read, not yet sent to the executor. */
+  /** Catalog revision 2, with the readers' defaults (white, 255 and 255); every row of the placement carries them. */
   tint: [number, number, number, number];
   light: { sun: number; sky: number };
 }
@@ -106,6 +109,9 @@ export interface InstanceSpec {
   group: string;
   /** Groups are planned in this order: terrain before placements, nearer the camera first. */
   groupRank: number[];
+  /** The row's tint (r, g, b, a) and light sample (sun, sky): a placement's own, white and 255, 255 for terrain. */
+  tint: readonly number[];
+  light: readonly number[];
 }
 export interface LiveInstance extends InstanceSpec { handle: number; radius: number }
 
@@ -189,11 +195,20 @@ function materialSpec(t: Tables, index: number): MaterialSpec | string {
   const uv: [number, number, number, number] = [m.uvScale[0], m.uvScale[1], m.uvOffset[0], m.uvOffset[1]];
   // The boundary has no 'ao' vertex colour: phase 2 is unlit, so it draws as 'none'.
   const vertexColor = m.vertexColor === 'tint' ? 'tint' : 'none';
+  const kind = materialKind(m);
+  const family = materialFamily(m);
+  const alphaCutoff = materialAlphaCutoff(m);
+  const coverage: Coverage = alphaCutoff === undefined ? 'opaque' : 'masked';
+  // The new fields go last, so a material that keeps them at their defaults sorts, and so is numbered, as it was.
   return {
-    key: JSON.stringify([textures, uv, m.wrap, vertexColor, m.normalSpace]), textures, uv, wrap: m.wrap, vertexColor, normalSpace: m.normalSpace,
-    kind: materialKind(m), family: materialFamily(m), alphaCutoff: materialAlphaCutoff(m),
+    key: JSON.stringify([textures, uv, m.wrap, vertexColor, m.normalSpace, kind, family ?? null, coverage, alphaCutoff ?? null]),
+    textures, uv, wrap: m.wrap, vertexColor, normalSpace: m.normalSpace, kind, family, coverage, alphaCutoff,
   };
 }
+
+/** A terrain row's tint and light sample: white, in the open (terrain's light comes from its light texture). */
+const WHITE: readonly number[] = [255, 255, 255, 255];
+const OPEN: readonly number[] = [255, 255];
 
 const LEVEL_RANK: Record<TerrainLevel, number> = { root: 0, shard: 1, 'cell-coarse': 2, 'cell-detail': 3 };
 
@@ -397,7 +412,7 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
           key, order: [0, LEVEL_RANK[t.level], t.z, t.x],
           record: { entity: t.entity, kind: 'terrain', level: t.level, x: t.x, z: t.z, mesh: ids.get(t.resource)!, part, material: ids.get(materialKey(t.material.key))! },
           resource: t.resource, material: t.material, transform: translation(t.origin), centre: t.origin, scale: 1, cullGroup: key, cullable, lod: 0,
-          group: `terrain|${sx}|${sz}`, groupRank: [0, cheb(sx, sz, camShard.x, camShard.z), sz, sx],
+          group: `terrain|${sx}|${sz}`, groupRank: [0, cheb(sx, sz, camShard.x, camShard.z), sz, sx], tint: WHITE, light: OPEN,
         });
       };
       for (let sz = 0; sz < n.z; sz++) {
@@ -435,6 +450,7 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
                   meshSha: p.mesh.sha256, mesh: ids.get(p.mesh.sha256)!, part: slot, material: ids.get(materialKey(m.key))!,
                 },
                 resource: p.mesh.sha256, material: m, transform: p.transform, centre: p.t, scale: p.s, cullGroup, cullable: true, lod, group, groupRank,
+                tint: p.tint, light: [p.light.sun, p.light.sky],
               });
             });
           }
@@ -490,9 +506,7 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
           handles: Uint32Array.from(created, (x) => x.handle), entityIds: Uint32Array.from(created, (x) => x.record.entity),
           meshes: Uint32Array.from(created, (x) => x.record.mesh), materials: Uint32Array.from(created, (x) => x.record.material),
           parts: Uint32Array.from(created, (x) => x.record.part), boundsRadii: Float32Array.from(created, (x) => x.radius), transforms: new Float32Array(c * 16),
-          // Boundary version 3 carries a tint and a light sample a row. The placement's own are read into the bound specs
-          // and passed from the phase 3 plan's Task 9 on; until then every row is white and in the open.
-          tints: defaultTints(c), lights: defaultLights(c),
+          tints: Uint8Array.from(created.flatMap((x) => x.tint)), lights: Uint8Array.from(created.flatMap((x) => x.light)),
         };
         created.forEach((x, i) => b.create.transforms.set(x.transform, i * 16));
         b.destroy = { handles: Uint32Array.from(destroyed, (x) => x.handle) };

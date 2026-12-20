@@ -66,9 +66,83 @@ describe('the binder reads the revision 2 fields', () => {
     expect(before.placements[0]).toMatchObject({ tint: [255, 255, 255, 255], light: { sun: 255, sky: 255 } });
     expect(before.placements[0].materials[0]).toMatchObject({ kind: 'standard', family: undefined, alphaCutoff: undefined });
     expect(after.placements[0]).toMatchObject({ tint: [10, 20, 30, 255], light: { sun: 40, sky: 200 } });
-    expect(after.placements[0].materials[1]).toMatchObject({ kind: 'water', family: 'stone', alphaCutoff: 0.25 });
-    // Boundary version 2 has no place for them: the material key, and so every boundary id, stays as it was.
-    expect(after.placements[0].materials.map((m) => m.key)).toEqual(before.placements[0].materials.map((m) => m.key));
+    expect(after.placements[0].materials[1]).toMatchObject({ kind: 'water', family: 'stone', coverage: 'masked', alphaCutoff: 0.25 });
+    expect(before.placements[0].materials[1]).toMatchObject({ coverage: 'opaque' });
+    // Kind, family, coverage and cutoff are part of what a boundary material is: the changed material has a key of its
+    // own, and the unchanged one keeps its key.
+    expect(after.placements[0].materials[0].key).toBe(before.placements[0].materials[0].key);
+    expect(after.placements[0].materials[1].key).not.toBe(before.placements[0].materials[1].key);
+  });
+
+  it('two catalog materials that differ only in kind, family, coverage or cutoff are four boundary materials, each sent as the catalog says', async () => {
+    const sw = await synthetic();
+    const shards: CatalogShard[] = structuredClone(sw.shards);
+    const s = shards[0];
+    const cell = s.cells.find((c) => c.x === 0 && c.z === 0)!;
+    // Four copies of material 1 (asset A, tint), each changed in one field; the cell's two placements use them.
+    const base = s.materials[1];
+    const variants = [
+      { ...base, kind: 'water' as const },
+      { ...base, family: 'timber' as const },
+      { ...base, alpha: 'mask' as const, alphaCutoff: 0.5 },
+      { ...base, alpha: 'mask' as const, alphaCutoff: 0.25 },
+    ];
+    const first = s.materials.length;
+    s.materials.push(...variants);
+    for (const layer of [cell.coarse, cell.detail]) {
+      layer.placements[0].materials = [first, first + 1];
+      layer.placements[1].materials = [first + 2, first + 3];
+    }
+    const { runtime, executor } = await rig(sw, { shards, deterministic: true });
+    runtime.setCamera(poseAt(sw, 0, 0));
+    await runtime.settle();
+    // Each of the cell's four slots names its own boundary material.
+    const ids = [...new Set(placements(runtime.trace().instances).filter((p) => p.cellX === 0 && p.cellZ === 0).map((p) => p.material))];
+    expect(ids).toHaveLength(4);
+    const sent = ids.map((id) => executor.held().materials.get(id)!);
+    const shapes = sent.map((m) => ({ kind: m.kind, family: m.family, coverage: m.coverage, alphaCutoff: m.alphaCutoff }));
+    expect(shapes).toEqual(expect.arrayContaining([
+      { kind: 'water', family: undefined, coverage: 'opaque', alphaCutoff: undefined },
+      { kind: 'standard', family: 'timber', coverage: 'opaque', alphaCutoff: undefined },
+      { kind: 'standard', family: undefined, coverage: 'masked', alphaCutoff: 0.5 },
+      { kind: 'standard', family: undefined, coverage: 'masked', alphaCutoff: 0.25 },
+    ]));
+    // An optional key the catalog leaves out is omitted from the command, never sent as undefined.
+    for (const m of sent) {
+      if (m.family === undefined) expect('family' in m).toBe(false);
+      if (m.alphaCutoff === undefined) expect('alphaCutoff' in m).toBe(false);
+    }
+  });
+
+  it('a placement row carries its tint and light sample; a terrain row is white and in the open', async () => {
+    const sw = await synthetic();
+    const shards: CatalogShard[] = structuredClone(sw.shards);
+    const cell = shards[0].cells.find((c) => c.x === 0 && c.z === 0)!;
+    for (const layer of [cell.coarse, cell.detail]) {
+      layer.placements[0].tint = [10, 20, 30, 200];
+      layer.placements[0].light = { sun: 40, sky: 90 };
+    }
+    const { runtime, executor } = await rig(sw, { shards, deterministic: true });
+    runtime.setCamera(poseAt(sw, 0, 0));
+    await runtime.settle();
+    const view = executor.view();
+    const row = new Map<number, number>();
+    for (let r = 0; r < view.count; r++) row.set(view.handles[r], r);
+    const tintOf = (h: number): number[] => Array.from(view.tints.subarray(row.get(h)! * 4, row.get(h)! * 4 + 4));
+    const lightOf = (h: number): number[] => Array.from(view.lights.subarray(row.get(h)! * 2, row.get(h)! * 2 + 2));
+    const records = runtime.trace().instances;
+    const tinted = placements(records).filter((p) => p.cellX === 0 && p.cellZ === 0 && p.entity === cell.detail.placements[0].entity);
+    expect(tinted).toHaveLength(2);
+    for (const p of tinted) {
+      expect(tintOf(p.handle)).toEqual([10, 20, 30, 200]);
+      expect(lightOf(p.handle)).toEqual([40, 90]);
+    }
+    const other = placements(records).find((p) => p.cellX === 0 && p.cellZ === 0 && p.entity === cell.detail.placements[1].entity)!;
+    expect(tintOf(other.handle)).toEqual([255, 255, 255, 255]);
+    for (const t of records.filter((i) => i.kind === 'terrain')) {
+      expect(tintOf(t.handle)).toEqual([255, 255, 255, 255]);
+      expect(lightOf(t.handle)).toEqual([255, 255]);
+    }
   });
 });
 

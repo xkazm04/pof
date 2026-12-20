@@ -314,10 +314,8 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     for (const m of newMaterials) {
       commands.push({
         op: 'createMaterial', id: binder.materialId(m.key), baseColor: [255, 255, 255, 255], textures: texIds(m) as [number, number, number, number, number],
-        uv: m.uv, wrap: m.wrap, vertexColor: m.vertexColor, normalSpace: m.normalSpace,
-        // Boundary version 3 asks what a material is drawn as. The catalog's kind, family and cutoff are in the bound
-        // spec and are passed from the phase 3 plan's Task 9 on; until then every material is standard and opaque.
-        kind: 'standard', coverage: 'opaque',
+        uv: m.uv, wrap: m.wrap, vertexColor: m.vertexColor, normalSpace: m.normalSpace, kind: m.kind, coverage: m.coverage,
+        ...(m.family === undefined ? {} : { family: m.family }), ...(m.alphaCutoff === undefined ? {} : { alphaCutoff: m.alphaCutoff }),
       });
     }
     const delivery = now() - t0;
