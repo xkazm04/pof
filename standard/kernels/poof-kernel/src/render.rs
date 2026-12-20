@@ -62,6 +62,8 @@ const MATERIAL_UNIFORM_BYTES: u64 = 32;
 const DECODE_UNIFORM_BYTES: u64 = 48;
 const FORCED_WEBGPU: &str = "forceLoss() destroyed the device";
 const FORCED_WEBGL2: &str = "forceLoss() lost the WebGL2 context";
+/// The detail of `init-failed` on a canvas whose WebGL2 context is lost: the text of the two TypeScript executors.
+const LOST_CANVAS: &str = "the canvas's WebGL2 context is lost (an executor destroyed on it released it): give a new canvas";
 
 pub const FEATURES: [&str; 5] = ["opaque-triangles", "unlit-textured", "instanced", "back-face-cull", "no-transparency"];
 
@@ -389,6 +391,15 @@ pub struct Gpu {
     /// buffer is written whole), and anything the browser copies outside WebAssembly memory. On WebGPU `write_buffer`
     /// and `write_texture` hand the slice straight to `writeBuffer` / `writeTexture` (wgpu 31 `backend/webgpu.rs`
     /// `WebQueue::write_buffer` and `write_texture`), so only the tails count.
+    ///
+    /// How long the WebGL2 staging copies live. `stage_resources` submits after a batch's creates, so the GL uploads
+    /// are issued inside `applyResources` and the copies belong to that submission. wgpu frees a submission's
+    /// temporaries in the `maintain` of a later submit, once the submission's GL fence has signalled, and a WebGL2 fence
+    /// signals only after the page has returned to its event loop. So one transient copy per upload is inherent to wgpu
+    /// on WebGL2, and the last batch's copies stay allocated until a later batch, render or capture submits; the kernel
+    /// itself keeps no copy, which is what `meshCpu: 0` and `textureCpu: 0` say. The staging `Vec` is allocated
+    /// infallibly by wgpu, so a batch too large for WebAssembly memory to grow aborts the instance. Reset to 0 with
+    /// `copy_bytes` when a batch arrives, so a batch refused before any upload reports 0, not the batch before it.
     pub staged_bytes: u64,
     /// wgpu's GLES backend (WebGL2) draws, so uploads are staged in WebAssembly memory.
     gles: bool,
@@ -413,6 +424,15 @@ fn has_navigator_gpu() -> bool {
         return false;
     }
     js_sys::Reflect::get(&nav, &JsValue::from_str("gpu")).map(|g| !g.is_undefined() && !g.is_null()).unwrap_or(false)
+}
+
+/// Whether the WebGL2 context the canvas already has is lost. Called only after wgpu created its surface, so
+/// `getContext('webgl2')` answers that same context and creates nothing. Read through `Reflect`, so it needs no web-sys
+/// feature and builds without the `webgl` feature too. A context that cannot be asked is not reported as lost.
+fn webgl2_context_lost(canvas: &web_sys::HtmlCanvasElement) -> bool {
+    let Ok(Some(context)) = canvas.get_context("webgl2") else { return false };
+    let Ok(f) = js_sys::Reflect::get(&context, &JsValue::from_str("isContextLost")) else { return false };
+    f.dyn_into::<js_sys::Function>().ok().and_then(|f| f.call0(&context).ok()).and_then(|v| v.as_bool()).unwrap_or(false)
 }
 
 /// Why the device cannot be used, if it cannot: wgpu's device-lost callback, a forced loss, or, on WebGL2, a lost
@@ -643,7 +663,12 @@ impl Gpu {
         let html_canvas = canvas.dyn_into::<web_sys::HtmlCanvasElement>().ok();
         let mut no_surface = "no canvas was given, so there is no presentation surface".to_string();
         let surface = match html_canvas.clone() {
-            Some(c) => match instance.create_surface(wgpu::SurfaceTarget::Canvas(c)) {
+            Some(c) => match instance.create_surface(wgpu::SurfaceTarget::Canvas(c.clone())) {
+                // The surface holds the canvas's WebGL2 context. On a lost one (every executor loses its context at
+                // destroy, so destroy then init on the same canvas reaches this) `request_adapter` would trap: glow
+                // unwraps `getSupportedExtensions()`, which is null on a lost context, and the trap aborts the instance
+                // with `init` never settling. Answer as the other executors do instead.
+                Ok(_) if api == "webgl2" && webgl2_context_lost(&c) => return Err(init_failed(LOST_CANVAS)),
                 Ok(s) => Some(s),
                 // A null WebGL2 context is the API being absent.
                 Err(e) if api == "webgl2" => return Err(unavailable(format!("wgpu could not create a WebGL2 surface: {e}"))),
@@ -903,7 +928,6 @@ impl Gpu {
                 }
             }
         }
-        self.staged_bytes = 0;
         let oom = self.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let validation = self.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let mut items = Vec::with_capacity(b.commands.len());
@@ -921,6 +945,12 @@ impl Gpu {
                 ResourceCommand::Release { kind, id } => Staged::Release(*kind, *id),
             });
         }
+        // Hand the batch's writes to the device now, inside the batch's error scopes. wgpu keeps every `write_buffer` and
+        // `write_texture` as a pending write until the next `Queue::submit`, and the only other submits are in `render`
+        // and `capture`. A caller that applies many batches before it draws (a settle) would otherwise leave them all
+        // pending: on WebGL2 that is every batch's staging copy held in WebAssembly memory at once, and no GL upload
+        // issued until the first frame. One code path for both APIs; on WebGPU it is an empty `GPUQueue.submit`.
+        self.queue.submit([]);
         let (v, o) = (validation.pop(), oom.pop());
         self.pending = true;
         Ok((StagedResources { seq: b.seq, items }, Box::pin(async move { (v.await, o.await) })))

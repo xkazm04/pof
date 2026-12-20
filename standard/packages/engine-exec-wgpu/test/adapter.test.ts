@@ -28,6 +28,8 @@ interface Fake {
   released?: number;
   /** Extra keys of the stats JSON. */
   stats?: Record<string, unknown>;
+  /** Kernel methods that trap: each throws a `WebAssembly.RuntimeError`, as an aborted instance does. */
+  trap?: string[];
 }
 
 declare global {
@@ -42,17 +44,24 @@ export const boundary = fake().boundary === undefined ? undefined : () => fake()
 export const Kernel = {
   create: async (...args) => {
     fake().created.push(args);
+    let freed = false;
+    // As wasm-bindgen does: a method on a freed handle throws, and a trap is a WebAssembly.RuntimeError.
+    const on = (name, f) => (...a) => {
+      if (freed) throw new Error('null pointer passed to rust');
+      if ((fake().trap ?? []).includes(name)) throw new WebAssembly.RuntimeError('unreachable');
+      return f(...a);
+    };
     return {
-      info: () => fake().info ?? JSON.stringify({ executor: 'wgpu', api: args[1], adapter: 'fake', features: [], textureTargets: ['rgba8'], maxTextureSize: 8192 }),
-      apply_resources: async (bytes) => { fake().applied.push(bytes); if (fake().hold) await fake().hold; if (fake().reject !== undefined) throw fake().reject; return ++fake().seq; },
-      apply_world: () => 1,
-      render: () => true,
-      capture: async () => new Uint8Array(0),
-      stats: () => JSON.stringify({ drawCalls: 0, triangles: 0, instances: 0, skippedInstances: 0, ignoredHandles: 0, resourceBytes: { meshGpu: 0 }, appliedRevision: 0, appliedResourceSeq: fake().seq, ...(fake().stats ?? {}) }),
-      is_lost: () => (fake().losses ?? 0) > 0,
-      force_loss: () => { fake().losses = (fake().losses ?? 0) + 1; },
-      release: () => { fake().released = (fake().released ?? 0) + 1; },
-      free: () => {},
+      info: on('info', () => fake().info ?? JSON.stringify({ executor: 'wgpu', api: args[1], adapter: 'fake', features: [], textureTargets: ['rgba8'], maxTextureSize: 8192 })),
+      apply_resources: on('apply_resources', async (bytes) => { fake().applied.push(bytes); if (fake().hold) await fake().hold; if (fake().reject !== undefined) throw fake().reject; return ++fake().seq; }),
+      apply_world: on('apply_world', () => 1),
+      render: on('render', () => true),
+      capture: on('capture', async () => new Uint8Array(0)),
+      stats: on('stats', () => JSON.stringify({ drawCalls: 0, triangles: 0, instances: 0, skippedInstances: 0, ignoredHandles: 0, resourceBytes: { meshGpu: 0 }, appliedRevision: 0, appliedResourceSeq: fake().seq, ...(fake().stats ?? {}) })),
+      is_lost: on('is_lost', () => (fake().losses ?? 0) > 0),
+      force_loss: on('force_loss', () => { fake().losses = (fake().losses ?? 0) + 1; }),
+      release: on('release', () => { fake().released = (fake().released ?? 0) + 1; }),
+      free: on('free', () => { freed = true; }),
     };
   },
 };
@@ -243,6 +252,84 @@ describe('engine-exec-wgpu adapter', () => {
     expect(await ex.applyResources({ seq: 1, commands: [{ op: 'release', kind: 'mesh', id: 1 }] })).toMatchObject({ ok: false, reason: 'unknown-id' });
     expect(await ex.applyResources({ seq: 1, commands: [flatMaterial(3, [1, 2, 3, 255])] })).toMatchObject({ ok: true });
     ex.destroy();
+  });
+
+  it('a destroy in the same turn as applyResources answers failed naming the destroy, never a rejection, and sends nothing', async () => {
+    globalThis.__poofFakeKernel = { boundary: CURRENT, created: [], applied: [], seq: 0 };
+    const ex = executor();
+    expect((await ex.init(INIT)).ok).toBe(true);
+    const s = buildConformanceScene(zeroTextures('rgba8'));
+    // The kernel handle is freed before the batch's first microtask: no kernel method may be called on it.
+    const pending = ex.applyResources(s.resources);
+    ex.destroy();
+    expect(await pending).toMatchObject({ ok: false, reason: 'failed', detail: expect.stringMatching(/destroyed/) });
+    expect(globalThis.__poofFakeKernel.applied).toEqual([]);
+  });
+
+  it('busy belongs to a life: a batch of an ended life that settles late does not open the next life to an overlapping batch', async () => {
+    let releaseFirst = (): void => {};
+    let releaseSecond = (): void => {};
+    const fake: Fake = { boundary: CURRENT, created: [], applied: [], seq: 0, hold: new Promise<void>((r) => { releaseFirst = r; }) };
+    globalThis.__poofFakeKernel = fake;
+    const ex = executor();
+    expect((await ex.init(INIT)).ok).toBe(true);
+    const s = buildConformanceScene(zeroTextures('rgba8'));
+    const old = ex.applyResources(s.resources);
+    await new Promise((r) => setTimeout(r, 0)); // the old life's batch is in the kernel
+    ex.destroy();
+    expect((await ex.init(INIT)).ok).toBe(true);
+    fake.hold = new Promise<void>((r) => { releaseSecond = r; });
+    const current = ex.applyResources(s.resources);
+    await new Promise((r) => setTimeout(r, 0)); // the new life's batch is in the kernel
+    releaseFirst();
+    expect(await old).toMatchObject({ ok: false, reason: 'failed', detail: expect.stringMatching(/destroyed/) });
+    // The new life's batch has not settled: a second one is busy, whatever the old life's batch did when it settled.
+    expect(await ex.applyResources({ seq: 2, commands: [flatMaterial(9, [1, 2, 3, 255])] })).toEqual({ ok: false, reason: 'busy', detail: BUSY_DETAIL });
+    releaseSecond();
+    expect(await current).toMatchObject({ ok: true });
+    ex.destroy();
+  });
+
+  it('a kernel trap is reported as the kernel aborted, every later call says so, destroy does not throw, and the page\'s next init is refused', async () => {
+    const fake: Fake = { boundary: CURRENT, created: [], applied: [], seq: 0, trap: ['apply_resources'] };
+    globalThis.__poofFakeKernel = fake;
+    const glueUrl = `${GLUE}%2F%2F${n++}`;
+    const ex = createWgpuExecutor({ glueUrl, wasmUrl: 'unused.wasm' });
+    expect((await ex.init(INIT)).ok).toBe(true);
+    const s = buildConformanceScene(zeroTextures('rgba8'));
+    const aborted = /^the kernel aborted \(unreachable\)/;
+    expect(await ex.applyResources(s.resources)).toEqual({ ok: false, reason: 'failed', detail: expect.stringMatching(aborted) });
+    // The instance is gone: nothing more is asked of it, and each call says why in its own way.
+    fake.trap = ['apply_resources', 'apply_world', 'render', 'capture', 'stats', 'is_lost', 'force_loss', 'release', 'free'];
+    expect(await ex.applyResources(s.resources)).toEqual({ ok: false, reason: 'failed', detail: expect.stringMatching(aborted) });
+    expect(ex.isLost()).toBe(true);
+    expect(ex.render(s.frame)).toEqual({ drawn: false });
+    expect(ex.stats()).toMatchObject({ appliedResourceSeq: 0, lastRenderError: { frame: s.frame.frame, message: expect.stringMatching(aborted) } });
+    await expect(ex.capture(s.frame)).rejects.toThrow(/^capture failed: the kernel aborted/);
+    expect(() => ex.applyWorld(s.world)).toThrow(aborted);
+    expect(() => ex.forceLoss()).not.toThrow();
+    expect(() => ex.destroy()).not.toThrow();
+    expect(() => ex.stats()).toThrow(NOT_INITIALISED);
+    // The glue module and its WebAssembly instance are one per page: another executor on it cannot start.
+    const next = createWgpuExecutor({ glueUrl, wasmUrl: 'unused.wasm' });
+    expect(await next.init(INIT)).toEqual({ ok: false, reason: 'init-failed', detail: expect.stringMatching(aborted) });
+    expect(fake.created).toHaveLength(1);
+  });
+
+  it('a trap in render or in destroy is caught the same way', async () => {
+    const fake: Fake = { boundary: CURRENT, created: [], applied: [], seq: 0, trap: ['render'] };
+    globalThis.__poofFakeKernel = fake;
+    const ex = executor();
+    expect((await ex.init(INIT)).ok).toBe(true);
+    const s = buildConformanceScene(zeroTextures('rgba8'));
+    expect(ex.render(s.frame)).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError).toEqual({ frame: s.frame.frame, message: expect.stringMatching(/^the kernel aborted \(unreachable\)/) });
+    ex.destroy();
+    const other = executor();
+    fake.trap = ['release'];
+    expect((await other.init(INIT)).ok).toBe(true);
+    expect(() => other.destroy()).not.toThrow();
+    expect(() => other.stats()).toThrow(NOT_INITIALISED);
   });
 
   it('a kernel whose info lacks the boundary-2 fields is refused at init with the rebuild hint and released', async () => {

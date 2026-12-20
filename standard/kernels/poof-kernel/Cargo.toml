@@ -37,6 +37,8 @@ web-sys = { version = "0.3.107", features = ["HtmlCanvasElement", "console"] }
 default = ["webgl"]
 webgl = ["wgpu/webgl"]
 
+# No `strip` here: build.mjs removes the `name` and `producers` sections with wasm-bindgen's own flags, after
+# wasm-bindgen has read what it needs from the linked file.
 [profile.release]
 opt-level = "z"
 lto = true

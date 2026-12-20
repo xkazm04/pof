@@ -22,6 +22,20 @@
  * applyResources (a rejected promise), `<reason>:<index>` from applyWorld, `decode: <reason>` from render. A capture
  * that cannot be read rejects; it never returns data. Before init and after destroy every method but init and destroy
  * fails with `executor is not initialised`.
+ *
+ * Lives. Each successful init starts a life and `destroy` ends it. A batch is checked against its life before any
+ * kernel method is called (the handle of an ended life is freed, and wasm-bindgen throws on it), so a destroy in the
+ * same turn as `applyResources` answers `failed` naming the destroy; `busy` is kept per life, so a batch of an ended
+ * life that settles late cannot open the next life to an overlapping batch.
+ *
+ * A kernel that aborts. The kernel is built with `panic = "abort"`, so a panic or any other trap reaches JavaScript as
+ * a `WebAssembly.RuntimeError` and leaves the instance unusable: wasm-bindgen's glue keeps one instance per module, so
+ * every executor of the page that loaded that glue shares it. The adapter recognises the error on every call it makes,
+ * remembers it for the glue URL, and from then on asks the kernel nothing: `applyResources` answers `failed` with
+ * "the kernel aborted (...)", `render` answers `drawn: false` with that as `lastRenderError` over the last stats it
+ * read, `capture` rejects, `applyWorld` throws, `isLost` is true, `destroy` does not throw, and a later `init` on
+ * the same glue answers `init-failed`. Not caught: a trap inside a kernel future that runs from a microtask (the wait
+ * of a batch or a capture) is thrown at the page, and that call's promise never settles.
  */
 import {
   BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, FRAME_MAGIC, RESOURCES_MAGIC, createResourceLedger, encodeBatch, encodeFrame,
@@ -67,6 +81,12 @@ export interface WgpuExecutorOptions {
 }
 
 const REFUSALS: readonly string[] = ['malformed', 'revision-gap', 'duplicate-handle', 'stale-handle', 'capacity'];
+const DESTROYED_DETAIL = 'the executor was destroyed while the batch was being created';
+/** Why the kernel instance loaded from a glue URL is unusable, once one of its calls trapped. One instance per glue module. */
+const ABORTED = new Map<string, string>();
+const abortDetail = (e: unknown): string =>
+  `the kernel aborted (${message(e)}): its WebAssembly instance is unusable for every executor of this page; reload the page`;
+const isTrap = (e: unknown): boolean => typeof WebAssembly !== 'undefined' && e instanceof WebAssembly.RuntimeError;
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const bytesOf = (buf: ArrayBuffer): Uint8Array => new Uint8Array(buf);
 
@@ -104,18 +124,34 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
   let webgpuCanvas: HTMLCanvasElement | OffscreenCanvas | undefined;
   let width = 1;
   let height = 1;
-  let applying = false;
+  /** The current life: replaced by every init and every destroy, so a call can tell that its life has ended. */
+  let life = { applying: false };
   let ledger: ResourceLedger = createResourceLedger();
   let held = emptyHeld();
+  /** The last stats read from the kernel; what `stats()` answers from once the kernel has aborted. */
+  let lastStats: ExecutorStats | undefined;
+  /** The frame of the render that met the abort (or the first render after it). */
+  let abortedFrame: number | undefined;
 
   const live = (): KernelHandle => {
     if (!kernel) throw notInitialised();
     return kernel;
   };
 
+  const aborted = (): string | undefined => ABORTED.get(o.glueUrl);
+
+  /** Remembers a trap for this glue's instance and answers its detail; undefined for any other error. */
+  const trapped = (e: unknown): string | undefined => {
+    if (!isTrap(e)) return undefined;
+    const detail = aborted() ?? abortDetail(e);
+    ABORTED.set(o.glueUrl, detail);
+    return detail;
+  };
+
   /**
-   * The kernel's stats JSON as ExecutorStats. The adapter adds `wasmMemory` (the instance's memory, a high-water mark)
-   * and fills `lastBatchCopyBytes` and `lastBatchStagedBytes` from the kernel's counts of the last batch that reached it.
+   * The kernel's stats JSON as ExecutorStats. The adapter adds `wasmMemory` (the instance's memory, which only grows:
+   * the largest size the kernel has needed so far, not what it uses now) and fills `lastBatchCopyBytes` and
+   * `lastBatchStagedBytes` from the kernel's counts of the last batch that reached it.
    */
   const stats = (k: KernelHandle): ExecutorStats => {
     const raw = JSON.parse(k.stats()) as ExecutorStats & { lastBatchCopyBytes?: unknown; lastBatchStagedBytes?: unknown };
@@ -138,8 +174,20 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
     }
   }
 
-  async function apply(k: KernelHandle, i: ExecutorInfo, b: ResourceBatch): Promise<ResourceResult> {
-    if (k.is_lost()) return { ok: false, reason: 'failed', detail: `the ${i.api} device is lost` };
+  async function apply(k: KernelHandle, i: ExecutorInfo, mine: { applying: boolean }, b: ResourceBatch): Promise<ResourceResult> {
+    // destroy ran in the same turn: the handle is freed, so the life is checked before any kernel method is called.
+    if (life !== mine) return { ok: false, reason: 'failed', detail: DESTROYED_DETAIL };
+    const gone = aborted();
+    if (gone !== undefined) return { ok: false, reason: 'failed', detail: gone };
+    let lost: boolean;
+    try {
+      lost = k.is_lost();
+    } catch (e) {
+      const detail = trapped(e);
+      if (detail === undefined) throw e;
+      return { ok: false, reason: 'failed', detail };
+    }
+    if (lost) return { ok: false, reason: 'failed', detail: `the ${i.api} device is lost` };
     const checked = ledger.check(b, held, { maxTextureSize: i.maxTextureSize, textureTargets: i.textureTargets });
     if (!checked.ok) return checked;
     let bytes: ArrayBuffer;
@@ -154,12 +202,14 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
     try {
       seq = Number(await k.apply_resources(bytesOf(bytes)));
     } catch (e) {
+      const gone = trapped(e);
+      if (gone !== undefined) return { ok: false, reason: 'failed', detail: gone };
       const [reason, detail] = split(message(e), ': ');
       return { ok: false, reason: 'failed', detail: reason === 'failed' ? detail : message(e) };
     }
     // destroy (and perhaps init) ran while the kernel worked: this batch belongs to a life that is over, so it must not
     // reach the new life's ledger and held ids.
-    if (kernel !== k) return { ok: false, reason: 'failed', detail: 'the executor was destroyed while the batch was being created' };
+    if (life !== mine) return { ok: false, reason: 'failed', detail: DESTROYED_DETAIL };
     ledger.commit(b);
     remember(b);
     return { ok: true, seq };
@@ -181,10 +231,15 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       }
       const mismatch = boundaryMismatch(glue);
       if (mismatch !== undefined) return { ok: false, reason: 'init-failed', detail: mismatch };
+      // The glue keeps one WebAssembly instance per page: once it has aborted, no executor can start on it.
+      const gone = aborted();
+      if (gone !== undefined) return { ok: false, reason: 'init-failed', detail: gone };
       let k: KernelHandle;
       try {
         k = await glue.Kernel.create(i.canvas, i.api, i.width, i.height, i.capacity ?? DEFAULT_EXECUTOR_CAPACITY, o.maxInstanceBytes ?? 0);
       } catch (e) {
+        const trap = trapped(e);
+        if (trap !== undefined) return { ok: false, reason: 'init-failed', detail: trap };
         const [reason, detail] = split(message(e), ': ');
         return reason === 'api-unavailable'
           ? { ok: false, reason: 'api-unavailable', detail }
@@ -196,12 +251,15 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
         got = JSON.parse(k.info()) as ExecutorInfo;
         if (!Array.isArray(got.textureTargets) || typeof got.maxTextureSize !== 'number' || !Array.isArray(got.features)) throw new Error('fields missing');
       } catch (e) {
+        const trap = trapped(e);
         try {
           k.release();
           k.free();
-        } catch {
+        } catch (inner) {
           // Already unusable; nothing else holds it.
+          trapped(inner);
         }
+        if (trap !== undefined) return { ok: false, reason: 'init-failed', detail: trap };
         return { ok: false, reason: 'init-failed', detail: `the kernel's info lacks textureTargets, maxTextureSize or features (${message(e)}); rebuild with npm run trial:kernel` };
       }
       kernel = k;
@@ -209,9 +267,11 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       webgpuCanvas = i.api === 'webgpu' ? i.canvas : undefined;
       width = i.width;
       height = i.height;
-      applying = false;
+      life = { applying: false };
       ledger = createResourceLedger();
       held = emptyHeld();
+      lastStats = undefined;
+      abortedFrame = undefined;
       info = got;
       return { ok: true, info: { ...info, features: [...info.features], textureTargets: [...info.textureTargets] } };
     },
@@ -219,19 +279,23 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
     async applyResources(b: ResourceBatch): Promise<ResourceResult> {
       const k = live();
       const i = info!;
-      if (applying) return { ok: false, reason: 'busy', detail: BUSY_DETAIL };
-      applying = true;
+      const mine = life;
+      if (mine.applying) return { ok: false, reason: 'busy', detail: BUSY_DETAIL };
+      mine.applying = true;
       try {
         // Settle one microtask later at least, so a call made before this one returns sees it pending.
         await Promise.resolve();
-        return await apply(k, i, b);
+        return await apply(k, i, mine, b);
       } finally {
-        applying = false;
+        // This life's flag only: a batch of an ended life leaves the next life's alone.
+        mine.applying = false;
       }
     },
 
     applyWorld(b: WorldChangeBatch) {
       const k = live();
+      const gone = aborted();
+      if (gone !== undefined) throw new Error(gone);
       let bytes: ArrayBuffer;
       try {
         bytes = encodeBatch(b);
@@ -242,6 +306,8 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       try {
         return { ok: true as const, revision: k.apply_world(bytesOf(bytes)) };
       } catch (e) {
+        const trap = trapped(e);
+        if (trap !== undefined) throw new Error(trap);
         const [reason, index] = split(message(e), ':');
         if (!REFUSALS.includes(reason)) throw new Error(`the kernel refused a world batch: ${message(e)}`);
         return { ok: false as const, refusal: { reason: reason as ApplyRefusal['reason'], index: Number(index) } };
@@ -250,16 +316,34 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
 
     render(f: FrameRequest) {
       const k = live();
+      if (aborted() !== undefined) {
+        abortedFrame = f.frame;
+        return { drawn: false };
+      }
       try {
         return { drawn: k.render(bytesOf(encodeFrame(f))) };
       } catch (e) {
+        if (trapped(e) !== undefined) {
+          abortedFrame = f.frame;
+          return { drawn: false };
+        }
         const [reason, detail] = split(message(e), ': ');
         throw new Error(reason === 'decode' ? `render: the kernel could not decode the frame: ${detail}` : `render: ${message(e)}`);
       }
     },
 
     async capture(f: FrameRequest): Promise<Capture> {
-      const bytes = await live().capture(bytesOf(encodeFrame(f)));
+      const k = live();
+      const gone = aborted();
+      if (gone !== undefined) throw new Error(`capture failed: ${gone}`);
+      let bytes: unknown;
+      try {
+        bytes = await k.capture(bytesOf(encodeFrame(f)));
+      } catch (e) {
+        const trap = trapped(e);
+        if (trap !== undefined) throw new Error(`capture failed: ${trap}`);
+        throw e;
+      }
       // The kernel refuses a viewport side of 0 (the viewport rule), so the frame's viewport is the capture's size.
       const w = f.viewport.width > 0 ? f.viewport.width : width;
       const h = f.viewport.height > 0 ? f.viewport.height : height;
@@ -271,11 +355,43 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       return { width: w, height: h, color: new Uint8Array(section(0)), entityIds: new Uint32Array(section(1)), depth: new Float32Array(section(2)) };
     },
 
-    stats: (): ExecutorStats => stats(live()),
+    stats(): ExecutorStats {
+      const k = live();
+      if (aborted() === undefined) {
+        try {
+          return (lastStats = stats(k));
+        } catch (e) {
+          if (trapped(e) === undefined) throw e;
+        }
+      }
+      // The kernel cannot be asked any more: the last stats it gave (zeros when it gave none), with the abort as the reason
+      // the last render did not draw.
+      const base: ExecutorStats = lastStats ?? {
+        drawCalls: 0, triangles: 0, instances: 0, skippedInstances: 0, ignoredHandles: 0, resourceBytes: {}, appliedRevision: 0, appliedResourceSeq: ledger.seq(),
+      };
+      return { ...base, resourceBytes: { ...base.resourceBytes }, lastRenderError: { frame: abortedFrame ?? 0, message: aborted()! } };
+    },
 
-    isLost: () => live().is_lost(),
+    isLost() {
+      const k = live();
+      if (aborted() !== undefined) return true;
+      try {
+        return k.is_lost();
+      } catch (e) {
+        if (trapped(e) === undefined) throw e;
+        return true;
+      }
+    },
 
-    forceLoss: () => live().force_loss(),
+    forceLoss() {
+      const k = live();
+      if (aborted() !== undefined) return; // nothing left to lose
+      try {
+        k.force_loss();
+      } catch (e) {
+        if (trapped(e) === undefined) throw e;
+      }
+    },
 
     destroy() {
       const k = kernel;
@@ -284,11 +400,21 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       memory = undefined;
       info = undefined;
       webgpuCanvas = undefined;
+      life = { applying: false };
+      lastStats = undefined;
+      abortedFrame = undefined;
       if (!k) return;
       // The kernel destroys its GPU objects and the device, and on WebGL2 loses its context through
-      // WEBGL_lose_context, so the browser can reuse the context's slot.
-      k.release();
-      k.free();
+      // WEBGL_lose_context, so the browser can reuse the context's slot. An aborted instance is not asked: its handle
+      // and its GPU objects are left to the page, which has to be reloaded anyway.
+      if (aborted() === undefined) {
+        try {
+          k.release();
+          k.free();
+        } catch (e) {
+          if (trapped(e) === undefined) throw e;
+        }
+      }
       // wgpu leaves the canvas's WebGPU context configured on a destroyed device. Firefox then stops producing
       // animation frames for the whole tab, so the context is unconfigured here, as every other executor does.
       try {

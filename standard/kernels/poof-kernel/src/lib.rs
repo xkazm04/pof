@@ -89,7 +89,9 @@ mod bindings {
             let staged = match self.gpu.borrow_mut().as_mut() {
                 None => Err("failed: the kernel was released".to_string()),
                 Some(g) => {
+                    // Both figures describe this batch from here on: a batch refused before any upload staged nothing.
                     g.copy_bytes = bytes.len() as u64;
+                    g.staged_bytes = 0;
                     match decode_resources(bytes) {
                         Err(e) => Err(format!("failed: resource batch does not decode: {e}")),
                         Ok(b) => g.stage_resources(&b),

@@ -297,3 +297,76 @@ describe('engine-exec-wgpu refuses a frame over the instance buffer limit and dr
     expectLimit(await runLimit('chrome-gpu', 'webgpu'));
   }, 180_000);
 });
+
+/**
+ * Two things only a WebGL2 kernel shows, in headless Chromium:
+ *  - Batches without a frame. A streaming runtime applies many resource batches before it draws. The kernel submits
+ *    after each batch's creates, so wgpu's staging copies of the uploads are freed by a later batch's submit and
+ *    WebAssembly memory does not grow by one copy of every batch. Forty batches each replace one 1 MiB rgba8 texture,
+ *    with no render or capture in between and a return to the event loop after each (a WebGL2 fence signals only
+ *    there): a kernel that never submits holds forty staging copies.
+ *  - Init on a lost canvas. `destroy` loses the WebGL2 context, so a second init on the same canvas meets a lost
+ *    context: it answers `init-failed` with the text the two TypeScript executors give, in time, and the kernel
+ *    instance is still usable on a new canvas (an abort would end it for the whole page).
+ */
+const WEBGL2_IN_PAGE = `async ({ base, kernel }) => {
+  const wg = await import('/@fs/' + base + 'engine-exec-wgpu/src/index.ts');
+  const options = { glueUrl: kernel + 'poof_kernel.js', wasmUrl: kernel + 'poof_kernel_bg.wasm' };
+  const canvasOf = () => {
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 32;
+    document.body.appendChild(c);
+    return c;
+  };
+  const inTime = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r({ ok: false, reason: 'hang', detail: 'init did not settle within 15 s' }), 15000))]);
+  const canvas = canvasOf();
+  const exec = wg.createWgpuExecutor(options);
+  const init = await exec.init({ canvas, api: 'webgl2', width: 32, height: 32 });
+  if (!init.ok) return { init: init.reason + ': ' + init.detail };
+  const level = new Uint8Array(512 * 512 * 4).fill(127);
+  let afterFirst = 0;
+  for (let seq = 1; seq <= 40; seq++) {
+    const r = await exec.applyResources({ seq, commands: [{ op: 'createTexture', id: 1, target: 'rgba8', srgb: false, width: 512, height: 512, levels: [level] }] });
+    if (!r.ok) return { init: 'ok', batch: seq + ': ' + r.reason + ': ' + r.detail };
+    if (seq === 1) afterFirst = exec.stats().resourceBytes.wasmMemory;
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  const s = exec.stats();
+  exec.destroy();
+  const again = await inTime(wg.createWgpuExecutor(options).init({ canvas, api: 'webgl2', width: 32, height: 32 }));
+  const fresh = wg.createWgpuExecutor(options);
+  const third = await inTime(fresh.init({ canvas: canvasOf(), api: 'webgl2', width: 32, height: 32 }));
+  if (third.ok) fresh.destroy();
+  return {
+    init: 'ok', growth: s.resourceBytes.wasmMemory - afterFirst, staged: s.lastBatchStagedBytes, textureGpu: s.resourceBytes.textureGpu,
+    seq: s.appliedResourceSeq,
+    again: again.ok ? 'ok' : again.reason + ': ' + again.detail, third: third.ok ? 'ok' : third.reason + ': ' + third.detail,
+  };
+}`;
+
+describe('engine-exec-wgpu on WebGL2: batches without a frame, and init on a lost canvas', () => {
+  it('forty 1 MiB batches without a frame do not hold forty staging copies; init on a lost canvas answers init-failed and the instance lives', async ({ skip }) => {
+    if (!BUILT) skip(NOT_BUILT);
+    const packages = fileURLToPath(new URL('../../', import.meta.url)).replace(/\\/g, '/');
+    const server = await startTrialServer();
+    const browser = await chromium.launch({ headless: true, args: SWIFTSHADER_ARGS });
+    let r: Record<string, unknown>;
+    try {
+      const page = await browser.newPage();
+      await page.goto(`${server.url}kernel/size.json`);
+      r = (await page.evaluate(`(${WEBGL2_IN_PAGE})(${JSON.stringify({ base: packages, kernel: `${server.url}kernel/` })})`)) as Record<string, unknown>;
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+    process.stdout.write(`wgpu webgl2 batches without a frame: ${JSON.stringify(r)}\n`);
+    const MIB = 1024 * 1024;
+    expect(r).toMatchObject({ init: 'ok', staged: MIB, textureGpu: MIB, seq: 40 });
+    // Forty batches staged 40 MiB in all. Held at once, they grow the memory by about 39 MiB after the first batch; freed
+    // by later submits, by a few batches' worth at most.
+    expect(r.growth as number).toBeLessThan(24 * MIB);
+    expect(r.again).toBe('init-failed: the canvas\'s WebGL2 context is lost (an executor destroyed on it released it): give a new canvas');
+    expect(r.third).toBe('ok');
+  }, 180_000);
+});
