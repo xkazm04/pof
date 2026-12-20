@@ -8,6 +8,10 @@
  * road-facing side (local +z, the side the layout turns towards the road). Slots `floor`, `wall` and
  * `ceiling` each get a 16 x 16 flat-colour base image and no other map.
  *
+ * The room's box. Revision 1 (a recipe without a town plan): the footprint inset ROOM_INSET, the floor FLOOR_LIFT up,
+ * ROOM_HEIGHT high. The street town (R48): fitted inside the building's own walls (`fittedRoom`), because a footprint
+ * includes the eaves and an inset from it put the shell outside the walls of every kit house.
+ *
  * Props: four to eight `furniture` assets whose longest side is at most 2.5 m (crpg-fallout ones
  * first), standing on the floor inside the walls, square to them, apart from each other, off the
  * doorway's approach and off the room's centre (where the teleport lands). Entities follow the
@@ -36,6 +40,8 @@ export const FLOOR_LIFT = 0.1;
 export const DOOR_WIDTH = 1.0;
 export const DOOR_HEIGHT = 2.1;
 const PROP_MAX = 2.5;
+/** How far the fitted room stands inside the walls and under the ceiling it measures. */
+export const ROOM_GAP = 0.08;
 const PROP_GAP = 0.1;
 
 type V3 = [number, number, number];
@@ -85,12 +91,71 @@ function slug(s: string): string {
   return out.slice(0, 63);
 }
 
+/** The nearest crossing of the ray o + t d (t > 0) with the mesh's triangles, or Infinity (Moller-Trumbore, both faces). */
+function rayHit(mesh: SourceMesh, o: V3, d: V3): number {
+  let best = Infinity;
+  for (const p of mesh.primitives) {
+    const v = p.positions;
+    for (let i = 0; i < p.indices.length; i += 3) {
+      const a = p.indices[i] * 3, b = p.indices[i + 1] * 3, c = p.indices[i + 2] * 3;
+      const e1x = v[b] - v[a], e1y = v[b + 1] - v[a + 1], e1z = v[b + 2] - v[a + 2];
+      const e2x = v[c] - v[a], e2y = v[c + 1] - v[a + 1], e2z = v[c + 2] - v[a + 2];
+      const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x;
+      const det = e1x * px + e1y * py + e1z * pz;
+      if (Math.abs(det) < 1e-12) continue;
+      const inv = 1 / det;
+      const sx = o[0] - v[a], sy = o[1] - v[a + 1], sz = o[2] - v[a + 2];
+      const u = (sx * px + sy * py + sz * pz) * inv;
+      if (u < 0 || u > 1) continue;
+      const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
+      const w = (d[0] * qx + d[1] * qy + d[2] * qz) * inv;
+      if (w < 0 || u + w > 1) continue;
+      const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+      if (t > 1e-6 && t < best) best = t;
+    }
+  }
+  return best;
+}
+
+/**
+ * The room inside a building's own walls (R48): from the footprint's centre, rays along +-x and +-z at 0.2 (a skirting
+ * stands there), 0.6, 1.2, 1.8 and 2.4 m, each also 0.6 m either side of the axis, find the nearest wall on each side; rays up from nine points of
+ * the floor find the ceiling. The room stands ROOM_GAP inside those, its floor FLOOR_LIFT up and at most ROOM_HEIGHT
+ * high. A side no ray hits inside the footprint keeps the footprint inset (an open side has no wall to stay behind).
+ */
+export function fittedRoom(asset: KitAsset): { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number } {
+  const f = asset.footprint;
+  const cx = (f.min[0] + f.max[0]) / 2, cz = (f.min[1] + f.max[1]) / 2;
+  const wall = (dx: number, dz: number, reach: number): number => {
+    let near = reach - ROOM_INSET;
+    for (const y of [0.2, 0.6, 1.2, 1.8, 2.4]) {
+      for (const k of [-0.6, 0, 0.6]) {
+        const t = rayHit(asset.mesh, [cx + Math.abs(dz) * k, y, cz + Math.abs(dx) * k], [dx, 0, dz]);
+        if (t < reach) near = Math.min(near, t - ROOM_GAP);
+      }
+    }
+    return near;
+  };
+  const x1 = cx + wall(1, 0, f.max[0] - cx), x0 = cx - wall(-1, 0, cx - f.min[0]);
+  const z1 = cz + wall(0, 1, f.max[1] - cz), z0 = cz - wall(0, -1, cz - f.min[1]);
+  let ceiling = Infinity;
+  for (const a of [-0.5, 0, 0.5]) {
+    for (const b of [-0.5, 0, 0.5]) ceiling = Math.min(ceiling, FLOOR_LIFT + rayHit(asset.mesh, [cx + a * (x1 - cx), FLOOR_LIFT, cz + b * (z1 - cz)], [0, 1, 0]));
+  }
+  return { x0, x1, z0, z1, y0: FLOOR_LIFT, y1: Math.min(FLOOR_LIFT + ROOM_HEIGHT, ceiling - ROOM_GAP) };
+}
+
 export function buildInterior(recipe: Recipe, building: Site, assets: KitAsset[]): Interior {
   const asset = assets.find((a) => a.id === building.asset);
   if (asset === undefined) throw new Error(`buildInterior: no asset ${building.asset}`);
-  const x0 = asset.footprint.min[0] + ROOM_INSET, x1 = asset.footprint.max[0] - ROOM_INSET;
-  const z0 = asset.footprint.min[1] + ROOM_INSET, z1 = asset.footprint.max[1] - ROOM_INSET;
-  const y0 = FLOOR_LIFT, y1 = FLOOR_LIFT + ROOM_HEIGHT, yd = FLOOR_LIFT + DOOR_HEIGHT;
+  const box = recipe.town.plan === undefined
+    ? {
+      x0: asset.footprint.min[0] + ROOM_INSET, x1: asset.footprint.max[0] - ROOM_INSET,
+      z0: asset.footprint.min[1] + ROOM_INSET, z1: asset.footprint.max[1] - ROOM_INSET, y0: FLOOR_LIFT, y1: FLOOR_LIFT + ROOM_HEIGHT,
+    }
+    : fittedRoom(asset);
+  const { x0, x1, z0, z1, y0, y1 } = box;
+  const yd = Math.min(FLOOR_LIFT + DOOR_HEIGHT, y1 - 0.1);
   if (x1 - x0 < DOOR_WIDTH + 0.4 || z1 - z0 < 1.5) {
     throw new Error(`buildInterior: ${asset.id} (${(x1 - x0).toFixed(2)} x ${(z1 - z0).toFixed(2)} m inside) is too small for a room`);
   }

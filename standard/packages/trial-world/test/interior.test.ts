@@ -1,8 +1,14 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createGateLog } from '@pof-std/engine-cook';
 import { describe, expect, it } from 'vitest';
+import { loadKits } from '../src/generate.ts';
+import { DEFAULT_KITS_ROOT } from '../src/groundSets.ts';
+import { ROOM_HOSTS } from '../src/townPlan.ts';
 import { buildInterior } from '../src/interior.ts';
 import type { KitAsset } from '../src/kits/kitTypes.ts';
 import { planLayout, type Site } from '../src/layout.ts';
-import type { Recipe } from '../src/recipe.ts';
+import { parseRecipe, type Recipe } from '../src/recipe.ts';
 import { createWorldFn } from '../src/worldFn.ts';
 import { syntheticAssets } from './syntheticAssets.ts';
 import { FOUR, KM, MINI } from './testRecipes.ts';
@@ -177,5 +183,81 @@ describe.each([
     const again = buildInterior(recipe, building, ASSETS);
     expect(JSON.stringify({ ...again, mesh: again.mesh.primitives.map((p) => [...p.positions]) }))
       .toBe(JSON.stringify({ ...room, mesh: room.mesh.primitives.map((p) => [...p.positions]) }));
+  });
+});
+
+/*
+ * Task 12 (R48): on the r2 pilot with the real kits, the room is fitted to a building it fits inside. The shell must
+ * never show through a wall (shadow-threshold showed it around an open fish stall), and its doorway must sit behind
+ * the building's own door.
+ */
+const KITS = DEFAULT_KITS_ROOT;
+const KITS_PRESENT = existsSync(KITS);
+describe.skipIf(!KITS_PRESENT)(`the r2 room in its host building${KITS_PRESENT ? '' : ` (skipped: the kits root ${KITS} is absent)`}`, async () => {
+  const pilot = (() => {
+    const r = parseRecipe(JSON.parse(readFileSync(fileURLToPath(new URL('../recipes/pilot-r2.json', import.meta.url)), 'utf8')));
+    if (!r.ok) throw new Error('pilot-r2 does not parse');
+    return r.value;
+  })();
+  const kit = KITS_PRESENT ? await loadKits(KITS, createGateLog()) : [];
+  const fn = createWorldFn(pilot);
+  const layout = KITS_PRESENT ? planLayout(pilot, fn, kit) : undefined;
+  const plan = layout?.town.plan;
+
+  it('is held by the first lot whose asset is a room host (walls on four sides, the door in the middle of the front)', () => {
+    expect(ROOM_HOSTS).toEqual(['Country_House']);
+    const first = plan!.lots.findIndex((l) => ROOM_HOSTS.includes(l.asset));
+    expect(first).toBeGreaterThan(0);
+    expect(plan!.interior).toBe(first);
+    expect(layout!.town.interiorOf).toBe('Country_House');
+  });
+
+  it("lies inside the host's walls and under its roof, its doorway right behind the host's door", () => {
+    const site = layout!.town.buildings.find((b) => b.asset === layout!.town.interiorOf)!;
+    const asset = kit.find((a) => a.id === site.asset)!;
+    const room = buildInterior(pilot, site, kit);
+    const tris: [V3, V3, V3][] = [];
+    for (const p of asset.mesh.primitives) {
+      for (let i = 0; i < p.indices.length; i += 3) {
+        tris.push([0, 1, 2].map((e) => [p.positions[p.indices[i + e] * 3], p.positions[p.indices[i + e] * 3 + 1], p.positions[p.indices[i + e] * 3 + 2]]) as [V3, V3, V3]);
+      }
+    }
+    const crosses = (p: V3, q: V3): boolean => tris.some(([a, b, c]) => hits(p, q, a, b, c));
+    let top = 0;
+    for (const p of asset.mesh.primitives) for (let i = 1; i < p.positions.length; i += 3) top = Math.max(top, p.positions[i]);
+    const verts: V3[] = room.mesh.primitives.flatMap((p) => Array.from({ length: p.positions.length / 3 }, (_, i): V3 => [p.positions[i * 3], p.positions[i * 3 + 1], p.positions[i * 3 + 2]]));
+    const xs = verts.map((v) => v[0]), zs = verts.map((v) => v[2]), ys = verts.map((v) => v[1]);
+    const c: V3 = [(Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...zs) + Math.max(...zs)) / 2];
+    for (const v of verts) {
+      // From the room's middle, at the vertex's height, to the vertex (1 cm short): no wall of the host in between.
+      const from: V3 = [c[0], Math.min(Math.max(v[1], 0.2), 2.5), c[2]];
+      const d = Math.hypot(v[0] - from[0], v[2] - from[2]);
+      const to: V3 = [v[0] - ((v[0] - from[0]) / d) * 0.01, from[1], v[2] - ((v[2] - from[2]) / d) * 0.01];
+      expect(crosses(from, to), `room vertex ${v.join(', ')} is beyond a wall`).toBe(false);
+      expect(v[0] > asset.footprint.min[0] && v[0] < asset.footprint.max[0] && v[2] > asset.footprint.min[1] && v[2] < asset.footprint.max[1]).toBe(true);
+    }
+    // A roof over every corner of the ceiling.
+    const y1 = Math.max(...ys);
+    for (const v of verts.filter((p) => p[1] === y1)) expect(crosses([v[0], y1 + 0.01, v[2]], [v[0], top + 1, v[2]]), `no roof over ${v.join(', ')}`).toBe(true);
+    // The doorway: in the front wall (+z) on the host's door axis (x 0); from outside, the first thing on that axis is
+    // the host's door, less than 0.25 m in front of the room's doorway.
+    const z1 = Math.max(...zs);
+    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(0, 6);
+    const zf = asset.footprint.max[1] + 1;
+    let first = Infinity;
+    for (const [a, b, cc] of tris) {
+      // The nearest crossing along -z from outside, by bisection on the segment.
+      if (!hits([0, 1, zf], [0, 1, z1 + 0.001], a, b, cc)) continue;
+      let lo = z1 + 0.001, hi = zf;
+      for (let k = 0; k < 30; k++) {
+        const m = (lo + hi) / 2;
+        if (hits([0, 1, zf], [0, 1, m], a, b, cc)) lo = m;
+        else hi = m;
+      }
+      first = Math.min(first, zf - lo);
+    }
+    const doorAt = zf - first;
+    expect(doorAt - z1).toBeGreaterThan(0);
+    expect(doorAt - z1).toBeLessThan(0.25);
   });
 });

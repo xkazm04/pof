@@ -30,8 +30,8 @@
  *   same frontage.
  * - Tints: each building gets one of `TINT_PALETTE`, the first in a seeded order that no building within
  *   2 m already has.
- * - The interior's building: the first lot after the landmark whose shorter side is at least 5 m, else the
- *   largest (never the landmark: the room is built for scale 1). `storefront-1`: a market building
+ * - The interior's building: the first lot whose asset is a room host (`ROOM_HOSTS`); without one, the first lot after
+ *   the landmark whose shorter side is at least 5 m, else the largest (never the landmark: the room is built for scale 1). `storefront-1`: a market building
  *   (Fruit_Market, then Bakery, then Tea_Inn) on a street, street 1 first; `doorway-1`: a dwelling (Cottage, then Country_House) on a
  *   street, neither the interior's nor the storefront's building.
  * - Props: the yard props of `YARD_PROP_KIT` (furniture), against the front wall: at the street-side end of
@@ -87,6 +87,14 @@ const PROP_WALL_GAP = 0.05;
 const PROP_ROAD_CLEAR = 1.2;
 const MARKETS = ['Fruit_Market', 'Bakery', 'Tea_Inn'];
 const DWELLINGS = ['Cottage', 'Country_House'];
+/**
+ * The buildings the interior's room fits inside (R48): walls closed on four sides and the door in the middle of the
+ * front, where the room's doorway is cut. Measured on the kit (task-12 content report): Country_House's inner walls
+ * stand 2.70 m either side, 2.37 m in front and 2.36 m behind its centre, its ceiling 3.06 m up, its door at x -0.6..0.6.
+ * Cottage's door is off-centre; Net_house, Boatwright and Storehouse are open-sided; the market buildings' fronts are
+ * shop counters.
+ */
+export const ROOM_HOSTS: readonly string[] = ['Country_House'];
 
 export interface Frontage {
   id: string;
@@ -429,8 +437,9 @@ export function planTown(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): TownP
   /* -- the interior's, the storefront's and the doorway's buildings */
   const shorter = (l: TownLot): number => 2 * Math.min(l.half[0], l.half[1]);
   const area = (i: number): number => lots[i].half[0] * lots[i].half[1];
+  const host = lots.findIndex((l) => !l.landmark && ROOM_HOSTS.includes(l.asset));
   const roomy = lots.findIndex((l, i) => i > 0 && shorter(l) >= 5);
-  const interior = roomy > 0 ? roomy : lots.slice(1).reduce((best, _, k) => (area(k + 1) > area(best) ? k + 1 : best), 1);
+  const interior = host > 0 ? host : roomy > 0 ? roomy : lots.slice(1).reduce((best, _, k) => (area(k + 1) > area(best) ? k + 1 : best), 1);
   const onStreet = lots.map((l, i) => i).filter((i) => lots[i].frontage.startsWith('street-')).sort((p, q) => {
     const s = (i: number): number => (lots[i].frontage.startsWith('street-1-') ? 0 : 1);
     return s(p) - s(q) || p - q;
