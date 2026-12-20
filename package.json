@@ -25,6 +25,7 @@
     "trial:kernel": "node standard/kernels/poof-kernel/build.mjs",
     "trial:phase2": "node standard/packages/engine-trial/src/cli.ts phase2",
     "trial:phase3": "node standard/packages/engine-trial/src/cli.ts phase3",
+    "trial:character": "node standard/packages/engine-trial/src/characterCli.ts",
     "cook": "node standard/packages/engine-cook/src/cli.ts",
     "trial:world": "node standard/packages/trial-world/src/cli.ts",
     "check:marketplace": "npm --prefix apps/marketplace run check",

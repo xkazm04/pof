@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The owned bodies of the 3D trial's characters: body measurements and the presets, and from later tasks the fixed-topology body, face, hands, garments, weights and costume template generated from them. No node:* import.",
+  "description": "The owned bodies of the 3D trial's characters: body measurements and the presets, and the bare body (buildBody): a fixed-topology quad cage placed from the skeleton's landmarks and the girths, one Catmull-Clark subdivision, skin weights generated with the geometry, placeholder head, hands and feet; from later tasks the face, hands, garments and costume template. No node:* import; its tests skin on the CPU with engine-render3d's arithmetic.",
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts"
@@ -13,5 +13,8 @@
   },
   "dependencies": {
     "@pof-std/engine-motion": "0.1.0"
+  },
+  "devDependencies": {
+    "@pof-std/engine-render3d": "0.1.0"
   }
 }
