@@ -358,6 +358,12 @@ trial:phase2 -- shots [--only executor=<id>] [--apis ...] [--out <dir>]` opens `
 `town-centre-eye`, `cliff-top-oblique` and `route-050` at 1920 x 1080 and saves the canvas to
 `standard/trials/evidence/phase2-views/<executor>-<api>-<view>.png`.
 
+**Phase 2 evidence** (the full run of 2026-12-20 at `e9d582111`, phase check `pass`): `standard/trials/evidence/`
+holds `phase2-static.json` and `.md` (the run), `phase2-sizes.json` and `.md`, `phase2-findings.md` (what the
+figures mean, what they do not say, and every gap left open), and `phase2-views/` (nine distinct pictures as
+WebP: per view, one for the three executors on WebGPU, whose PNG files were byte-identical, one for Poof and
+PlayCanvas on WebGL2, likewise identical, and one for the kernel on WebGL2).
+
 **Import rules** in `standard/test/boundaries.test.ts`: an executor package may import no other
 executor; only `engine-trial` may import any of them; only `engine-exec-playcanvas` may import
 `playcanvas`. The walker scans `src/`, `harness/` and `test/`. Browser tests that need the real GPU

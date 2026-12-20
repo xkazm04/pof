@@ -1,0 +1,109 @@
+{
+  "format": "pof.trial-sizes/1",
+  "at": "2026-12-20T04:12:02.228Z",
+  "commit": "e9d582111ade764851ac5767745391d14f0856d9",
+  "executors": [
+    {
+      "executor": "poof",
+      "bundle": {
+        "rawBytes": 246057,
+        "brotliBytes": 65295,
+        "files": [
+          "assets/_virtual_pof-size-entry-nbQnPmud.js"
+        ]
+      },
+      "contains": "engine-exec-poof and engine-stream's runtime with the contract parsers",
+      "leavesOut": "the host page and its chunk service, the game's own code, the decode worker, the Basis transcoder files and the kernel (each measured on its own)"
+    },
+    {
+      "executor": "playcanvas",
+      "bundle": {
+        "rawBytes": 1332054,
+        "brotliBytes": 276266,
+        "files": [
+          "assets/_virtual_pof-size-entry-eLOchmw8.js"
+        ]
+      },
+      "contains": "engine-exec-playcanvas with the PlayCanvas library (production build) inside, and engine-stream's runtime with the contract parsers",
+      "leavesOut": "the host page and its chunk service, the game's own code, the decode worker, the Basis transcoder files and the kernel (each measured on its own)"
+    },
+    {
+      "executor": "wgpu",
+      "bundle": {
+        "rawBytes": 213908,
+        "brotliBytes": 56537,
+        "files": [
+          "assets/_virtual_pof-size-entry-qIF6SJc1.js"
+        ]
+      },
+      "contains": "engine-exec-wgpu (the JavaScript side of the kernel boundary) and engine-stream's runtime with the contract parsers",
+      "leavesOut": "the host page and its chunk service, the game's own code, the decode worker, the Basis transcoder files and the kernel (each measured on its own)"
+    }
+  ],
+  "decodeWorker": {
+    "rawBytes": 82303,
+    "brotliBytes": 26568
+  },
+  "basisJs": {
+    "rawBytes": 57529,
+    "brotliBytes": 13699
+  },
+  "basisWasm": {
+    "rawBytes": 527333,
+    "brotliBytes": 203605
+  },
+  "kernel": {
+    "glue": {
+      "rawBytes": 134908,
+      "brotliBytes": 18105
+    },
+    "full": {
+      "rawBytes": 2337791,
+      "brotliBytes": 647864
+    },
+    "fullSha256": "0c77c9d223a58d6066a40233ea35ddc63b66e038f927255edb20c828ab83ae7d",
+    "webgpuOnly": {
+      "rawBytes": 285430,
+      "brotliBytes": 88963
+    }
+  },
+  "bootstrap": {
+    "world": "trial-1km",
+    "catalogSha256": "9a1665ef7353b61262b16a495127e3b9dd878f4f83b3c53e6b64db059c2bc543",
+    "documents": {
+      "files": [
+        {
+          "name": "world.json",
+          "rawBytes": 6258,
+          "brotliBytes": 2352
+        },
+        {
+          "name": "catalog.json",
+          "rawBytes": 14414,
+          "brotliBytes": 4878
+        },
+        {
+          "name": "shards/0_2.json",
+          "rawBytes": 286194,
+          "brotliBytes": 71110
+        }
+      ],
+      "rawBytes": 306866,
+      "brotliBytes": 78340
+    },
+    "blockAligned": 1455525,
+    "rgba8": 1455525
+  },
+  "firstFrame": {
+    "policy": "levels-v1",
+    "resources": 5,
+    "blockAligned": 4198525,
+    "rgba8": 4198525,
+    "problems": []
+  },
+  "settleDocuments": {
+    "count": 23,
+    "of": 64,
+    "rawBytes": 5952650
+  }
+}
