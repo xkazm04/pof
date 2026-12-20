@@ -53,8 +53,8 @@
  * `capture` draws the colour pass into an RGBA8 target, then the id pass into an RGBA32U target, and reads both back
  * (`targets.ts`); the targets are made on the first capture.
  *
- * Resource batches are staged (`stageResources`) under a GL error check (WebGL2) or validation and out-of-memory error
- * scopes (WebGPU), so `failed` changes nothing. A batch that is still unsettled when its executor life ends answers
+ * Resource batches are staged (`stageResources`) under a GL error check (WebGL2: one `getError` per batch, per render
+ * and per capture, ruling R41) or validation and out-of-memory error scopes (WebGPU), so `failed` changes nothing. A batch that is still unsettled when its executor life ends answers
  * `failed` (`lives.ts`). A loss is remembered: PlayCanvas restores a lost WebGL2 device by itself, but this executor
  * stays lost until `destroy` and `init`. `destroy` releases the WebGL2 context too (PlayCanvas does not).
  */
@@ -611,9 +611,20 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     return g.lost;
   }
 
-  /** Drops errors left by earlier calls, so the next getError speaks for what follows. Bounded. */
-  function drainGlErrors(gl: WebGL2RenderingContext | undefined): void {
-    if (gl) for (let i = 0; i < 16 && gl.getError() !== gl.NO_ERROR; i++);
+  /**
+   * The one error check of an operation on WebGL2 (ruling R41, the same in Poof's WebGL2 backend): the GL error its
+   * calls left, or undefined; undefined on WebGPU, where error scopes do this. `getError` is a blocking round trip to
+   * the GPU process, so it is called exactly once per resource batch (after all its uploads), per `render` (after the
+   * draw) and per `capture` (after its two passes), and nothing is drained beforehand: every operation ends with its
+   * check, so the flag is clean when the next one starts. On an error the remaining flags are read too (bounded), so
+   * the next operation is judged alone.
+   */
+  function glErrorOf(gl: WebGL2RenderingContext | undefined): string | undefined {
+    if (!gl) return undefined;
+    const error = gl.getError();
+    if (error === gl.NO_ERROR) return undefined;
+    for (let i = 0; i < 16 && gl.getError() !== gl.NO_ERROR; i++);
+    return `GL error 0x${error.toString(16)}`;
   }
 
   const notDrawn = (frame: number, why: string): { drawn: boolean } => {
@@ -749,7 +760,6 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     const checked = ledger.check(b, held, { maxTextureSize: g.maxTextureSize, textureTargets: g.textureTargets });
     if (!checked.ok) return checked;
     const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.pcDevice) : undefined;
-    drainGlErrors(g.glContext);
     gpuDevice?.pushErrorScope('out-of-memory');
     gpuDevice?.pushErrorScope('validation');
     let staged: ReturnType<typeof stageResources<PcMesh, PcMaterial, PcTexture>>;
@@ -788,9 +798,9 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       } catch {
         // lost while waiting: reported below
       }
-    } else if (g.glContext) {
-      const error = g.glContext.getError();
-      if (error !== g.glContext.NO_ERROR) gpuError = `GL error 0x${error.toString(16)}`;
+    } else {
+      // WebGL2: the batch's one error check, after every upload it made.
+      gpuError = glErrorOf(g.glContext);
     }
     for (const t of created.values()) delete t.pending; // the arriving bytes are kept only while the batch is staged
     /** Frees what this batch made and changes nothing else; never throws, so applyResources always answers. */
@@ -895,12 +905,12 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       if (g.canvas.width !== w) g.canvas.width = w;
       if (g.canvas.height !== h) g.canvas.height = h;
       const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.pcDevice) : undefined;
-      drainGlErrors(g.glContext);
       gpuDevice?.pushErrorScope('validation');
       let error: Promise<string | undefined> | undefined;
       try {
         last = colourPass(g, world!, f, null);
       } catch (e) {
+        glErrorOf(g.glContext); // leave the flag clean for the next operation
         return notDrawn(f.frame, `PlayCanvas failed to draw the frame: ${message(e)}`);
       } finally {
         if (gpuDevice) error = popScopes(gpuDevice, 1);
@@ -911,10 +921,11 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       void error?.then((e) => {
         if (e !== undefined && g.lost === undefined && renders === issued && gpu === g) lastRenderError = { frame: submitted, message: `render: ${e}` };
       });
+      // WebGL2: the frame's one error check, after the draw.
+      const glError = glErrorOf(g.glContext);
       const lostAfter = lostNow(g);
       if (lostAfter) return notDrawn(f.frame, lostAfter);
-      const glError = g.glContext ? g.glContext.getError() : 0;
-      if (g.glContext && glError !== g.glContext.NO_ERROR) return notDrawn(f.frame, `GL error 0x${glError.toString(16)} while drawing to the canvas`);
+      if (glError !== undefined) return notDrawn(f.frame, `${glError} while drawing to the canvas`);
       lastRenderError = undefined;
       return { drawn: true };
     },
@@ -928,7 +939,6 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       const { width: w, height: h } = f.viewport;
       const gpuDevice = g.api === 'webgpu' ? webgpuDeviceOf(g.pcDevice) : undefined;
-      drainGlErrors(g.glContext);
       gpuDevice?.pushErrorScope('out-of-memory');
       gpuDevice?.pushErrorScope('validation');
       let scopes: Promise<string | undefined> | undefined;
@@ -943,11 +953,15 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
         last = colourPass(g, world!, f, t.colorTarget);
         aim(g, t.idTarget, g.idLayer, CLEAR_IDS);
         renderFrame(g.application);
+      } catch (e) {
+        glErrorOf(g.glContext); // leave the flag clean for the next operation
+        throw e;
       } finally {
         if (gpuDevice) scopes = popScopes(gpuDevice, 2);
       }
-      const glError = g.glContext ? g.glContext.getError() : 0;
-      if (g.glContext && glError !== g.glContext.NO_ERROR) throw new Error(`capture failed: GL error 0x${glError.toString(16)} while drawing`);
+      // WebGL2: the capture's one error check, after its two passes and before the readback is awaited.
+      const glError = glErrorOf(g.glContext);
+      if (glError !== undefined) throw new Error(`capture failed: ${glError} while drawing`);
       let raw: { color: Uint8Array; ids: Uint32Array };
       try {
         const [read, scope] = await Promise.race([Promise.all([readTargets(t), scopes]), g.lostRejection]);

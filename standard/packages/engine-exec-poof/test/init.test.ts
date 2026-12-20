@@ -49,7 +49,8 @@ const canvasWith = (getContext: () => unknown): FakeCanvas => ({ width: 256, hei
 /**
  * A fake WebGL2 context that records what it is asked: every GL object it creates and deletes, the calls named in
  * `RECORDED`, the extensions it was asked for, and `loseContext`. `extensions` are the ones it has; link number
- * `failLinkAt` fails.
+ * `failLinkAt` fails. Every `getError` is counted (`errorChecks()`) and answers the next code of `errors`, a queue the
+ * test may fill, or NO_ERROR when it is empty.
  */
 const RECORDED = ['texStorage2D', 'compressedTexSubImage2D', 'texSubImage2D', 'texParameteri', 'drawElementsInstanced', 'bindSampler', 'samplerParameteri'];
 function recordingGl(o: { extensions?: string[]; failLinkAt?: number; maxTextureSize?: number; failSamplerAt?: number } = {}) {
@@ -84,8 +85,14 @@ function recordingGl(o: { extensions?: string[]; failLinkAt?: number; maxTexture
       calls.push({ name, args });
     }) as Method;
   }
+  let errorChecks = 0;
+  const errors: number[] = [];
+  own.getError = () => {
+    errorChecks++;
+    return errors.shift() ?? (gl.NO_ERROR as number);
+  };
   const gl = fakeGl(own);
-  return { gl, calls, created, deleted, lost: () => lost, c: (name: string) => gl[name] as number };
+  return { gl, calls, created, deleted, lost: () => lost, c: (name: string) => gl[name] as number, errors, errorChecks: () => errorChecks };
 }
 
 /** Level byte arrays of `target` at `width` x `height`, `levels` of them, each filled with its level number. */
@@ -311,6 +318,59 @@ describe('engine-exec-poof WebGL2 resources on a recording context', () => {
     expect(await ex.applyResources({ seq: 1, commands: [release, texture(1, 'bc7', 4, 4, 1)] })).toMatchObject({ ok: false, reason: 'unknown-id' });
     expect(f.calls.filter((x) => x.name === 'texStorage2D' && x.args[1] !== 1)).toEqual([]); // nothing was created for it
     expect(ex.stats()).toMatchObject({ appliedResourceSeq: 0, resourceBytes: { textureGpu: 0 } });
+    ex.destroy();
+  });
+
+  it('checks the GL error flag exactly once per resource batch, once per render and once per capture (R41)', async () => {
+    const f = recordingGl();
+    const ex = createPoofExecutor();
+    expect(await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    const checksOf = async (run: () => unknown): Promise<number> => {
+      const before = f.errorChecks();
+      await run();
+      return f.errorChecks() - before;
+    };
+    // One batch of a mesh, four materials and two textures: one check after all its uploads, not one per object.
+    expect(await checksOf(() => ex.applyResources({ seq: 1, commands: [...s.resources.commands, texture(1, 'rgba8', 8, 8, 4), texture(2, 'rgba8', 4, 4, 1)] }))).toBe(1);
+    ex.applyWorld(s.world);
+    expect(await checksOf(() => ex.render(s.frame))).toBe(1);
+    expect(await checksOf(() => ex.capture(s.frame))).toBe(1);
+    // A batch the ledger refuses uploads nothing and checks nothing.
+    expect(await checksOf(() => ex.applyResources({ seq: 9, commands: [] }))).toBe(0);
+    ex.destroy();
+  });
+
+  it('a GL error after a batch\'s uploads fails the batch whole and deletes what it made; the flag is drained, so the next batch is judged alone', async () => {
+    const f = recordingGl();
+    const ex = createPoofExecutor();
+    expect(await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    const made = f.created.length;
+    const batch = { seq: 1, commands: [...s.resources.commands, texture(1, 'rgba8', 8, 8, 4)] };
+    f.errors.push(0x0505, 0x0502); // OUT_OF_MEMORY, then INVALID_OPERATION: two flags were set
+    expect(await ex.applyResources(batch)).toEqual({ ok: false, reason: 'failed', detail: 'GL error 0x505 while uploading the batch' });
+    expect(f.errors).toEqual([]); // both flags were read
+    expect(f.created.slice(made).filter((x) => !f.deleted.includes(x))).toEqual([]);
+    expect(ex.stats()).toMatchObject({ appliedResourceSeq: 0, resourceBytes: { meshGpu: 0, textureGpu: 0 } });
+    expect(await ex.applyResources(batch)).toEqual({ ok: true, seq: 1 });
+    ex.destroy();
+  });
+
+  it('a GL error while drawing: render answers drawn: false naming it, capture rejects, and the next frame is judged alone', async () => {
+    const f = recordingGl();
+    const ex = createPoofExecutor();
+    expect(await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) })).toMatchObject({ ok: true });
+    const s = buildProbeScene();
+    await ex.applyResources(s.resources);
+    ex.applyWorld(s.world);
+    f.errors.push(0x0502, 0x0501);
+    expect(ex.render({ ...s.frame, frame: 4 })).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError).toEqual({ frame: 4, message: 'GL error 0x502 while drawing to the canvas' });
+    expect(ex.render({ ...s.frame, frame: 5 })).toEqual({ drawn: true });
+    f.errors.push(0x0506);
+    await expect(ex.capture(s.frame)).rejects.toThrow('capture failed: GL error 0x506 while drawing');
+    await expect(ex.capture(s.frame)).resolves.toMatchObject({ width: 256, height: 256 });
     ex.destroy();
   });
 

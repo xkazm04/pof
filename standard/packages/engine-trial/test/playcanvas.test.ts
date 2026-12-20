@@ -68,6 +68,8 @@ interface DirectRun {
   right?: Pixel;
   corner?: Pixel;
   compiles?: number[];
+  /** `getError` calls on the WebGL2 context during: the resource batch, render, capture, capture, render (R41: one each). */
+  errorChecks?: number[];
   /** WebGL2 only (WEBGL_lose_context): what capture, applyResources and render answer once the context is lost. */
   afterLoss?: { captureError: string; resources: string; drawn: boolean; isLost: boolean };
 }
@@ -84,6 +86,12 @@ const IN_PAGE = `async ({ api, base }) => {
   const gpuDevice = globalThis.GPUDevice && globalThis.GPUDevice.prototype;
   count(gpuDevice, 'createRenderPipeline');
   count(gpuDevice, 'createRenderPipelineAsync');
+  // Every getError of the page, so each operation's share can be read off (ruling R41: one per operation).
+  let errorChecks = 0;
+  const getError = WebGL2RenderingContext.prototype.getError;
+  WebGL2RenderingContext.prototype.getError = function () { errorChecks++; return getError.call(this); };
+  const checksAfter = [];
+  const checked = () => { checksAfter.push(errorChecks); errorChecks = 0; };
 
   const pc = await import('/@fs/' + base + 'engine-exec-playcanvas/src/index.ts');
   const r3 = await import('/@fs/' + base + 'engine-render3d/src/index.ts');
@@ -94,11 +102,15 @@ const IN_PAGE = `async ({ api, base }) => {
   const exec = pc.createPlayCanvasExecutor();
   const init = await exec.init({ canvas, api, width: 64, height: 64 });
   if (!init.ok) return { init: { ok: false, detail: init.detail } };
+  errorChecks = 0;
   await exec.applyResources({ seq: 1, commands: [
     r3.pms1Mesh(1, [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], [{ indices: [0, 1, 2, 0, 2, 3] }]),
     r3.flatMaterial(1, [128, 64, 200, 255]),
     r3.flatMaterial(2, [1, 254, 37, 90]),
+    { op: 'createTexture', id: 1, target: 'rgba8', srgb: false, width: 2, height: 2, levels: [new Uint8Array(16)] },
+    { op: 'createTexture', id: 2, target: 'rgba8', srgb: true, width: 1, height: 1, levels: [new Uint8Array(4)] },
   ] });
+  checked();
   const world = r3.emptyBatch(1);
   const at = (x) => [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 1, 0, x, 0, -5, 1];
   world.create = {
@@ -109,14 +121,19 @@ const IN_PAGE = `async ({ api, base }) => {
   // Orthographic, near 1 far 11: the quads at z = -5 sit at depth 0.4.
   const frame = { frame: 1, tick: 1, alpha: 0, view: r3.identity(), projection: r3.ortho(-2, 2, -2, 2, 1, 11), viewport: { width: 64, height: 64 }, resetHistory: false };
   const compilesAfter = [];
+  errorChecks = 0;
   exec.render(frame);
   compilesAfter.push(compiles);
+  checked();
   await exec.capture(frame);
   compilesAfter.push(compiles);
+  checked();
   const c = await exec.capture({ ...frame, frame: 2 });
   compilesAfter.push(compiles);
+  checked();
   exec.render({ ...frame, frame: 3 });
   compilesAfter.push(compiles);
+  checked();
   // A lost context: capture must reject and resources must refuse, never answer with unread memory.
   let afterLoss;
   const loser = api === 'webgl2' ? canvas.getContext('webgl2').getExtension('WEBGL_lose_context') : null;
@@ -133,7 +150,7 @@ const IN_PAGE = `async ({ api, base }) => {
     const i = y * c.width + x;
     return { rgba: Array.from(c.color.subarray(i * 4, i * 4 + 4)), id: c.entityIds[i], depth: c.depth[i] };
   };
-  return { init: { ok: true }, left: px(16, 32), right: px(48, 32), corner: px(0, 0), compiles: compilesAfter, afterLoss };
+  return { init: { ok: true }, left: px(16, 32), right: px(48, 32), corner: px(0, 0), compiles: compilesAfter, errorChecks: checksAfter, afterLoss };
 }`;
 
 async function runDirect(browserId: 'chromium-swiftshader' | 'chrome-gpu', api: 'webgl2' | 'webgpu'): Promise<DirectRun> {
@@ -171,12 +188,16 @@ describe('engine-exec-playcanvas writes exactly what it is given', () => {
   it('on WebGL2 in headless Chromium: mid-tone colours, ids past 2^24, depth, no compile after the first frame, and a lost context refuses', async () => {
     const r = await runDirect('chromium-swiftshader', 'webgl2');
     expectExact(r);
+    // One getError per resource batch (a mesh and two textures), per render and per capture: the policy of both TypeScript executors (R41).
+    expect(r.errorChecks).toEqual([1, 1, 1, 1, 1]);
     // PlayCanvas restores a lost WebGL2 device by itself; the executor stays lost until destroy and init.
     expect(r.afterLoss).toEqual({ captureError: expect.stringMatching(/lost/), resources: 'failed', drawn: false, isLost: true });
   }, 120_000);
 
   it('on WebGPU in installed Chrome: the same', async ({ skip }) => {
     if (!GPU_ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
-    expectExact(await runDirect('chrome-gpu', 'webgpu'));
+    const r = await runDirect('chrome-gpu', 'webgpu');
+    expectExact(r);
+    expect(r.errorChecks).toEqual([0, 0, 0, 0, 0]); // no WebGL2 context is asked anything
   }, 180_000);
 });

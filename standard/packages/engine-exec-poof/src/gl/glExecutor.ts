@@ -25,10 +25,16 @@
  * read format every implementation accepts for an unsigned-integer buffer, so no extension is needed (SwiftShader
  * included). Back faces are culled (counter-clockwise is the front).
  *
- * A null GL object or a GL error while building a resource batch fails the batch, and nothing changes. A lost context
- * is remembered: the backend stays lost until `destroy`, even if the browser restores the context. An init that fails
- * part-way deletes every GL object it created and releases the context; so does `destroy`, so a page can create many
- * executors in a row (a browser keeps only a few live WebGL contexts).
+ * Errors (ruling R41, the same in the PlayCanvas executor's WebGL2 path). `getError` is a blocking round trip to the GPU
+ * process, so it is called exactly once per operation, where the operation's own calls end: once per resource batch
+ * after all its uploads, once per `render` after the draw, once per `capture` after the draw and the readback. Nothing
+ * is drained beforehand: every operation ends with its check, so the flag is clean when the next one starts. When the
+ * check does find an error, the remaining flags are read too (WebGL keeps one per error kind), so the next operation
+ * is judged alone. A null GL object or a GL error while building a resource batch fails the batch, and nothing changes.
+ *
+ * A lost context is remembered: the backend stays lost until `destroy`, even if the browser restores the context. An
+ * init that fails part-way deletes every GL object it created and releases the context; so does `destroy`, so a page
+ * can create many executors in a row (a browser keeps only a few live WebGL contexts).
  */
 import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MeshCommand, MeshDecode, MeshLayout, RenderWorld,
@@ -245,9 +251,15 @@ export function createGlExecutor(world: RenderWorld): Executor {
     g.deleteBuffer(m.vbo);
   }
 
-  /** Drops errors left by earlier calls, so the next getError speaks for what follows. Bounded. */
-  function drainErrors(g: WebGL2RenderingContext): void {
+  /**
+   * The one error check of an operation (R41): the GL error its calls left, or undefined. On an error the remaining
+   * flags are read as well (bounded), so the next operation's check speaks for that operation alone.
+   */
+  function glError(g: WebGL2RenderingContext): string | undefined {
+    const error = g.getError();
+    if (error === g.NO_ERROR) return undefined;
     for (let i = 0; i < 16 && g.getError() !== g.NO_ERROR; i++);
+    return `GL error 0x${error.toString(16)}`;
   }
 
   /** The vertex layout's attributes on the bound vertex array, reading the bound ARRAY_BUFFER. */
@@ -302,8 +314,6 @@ export function createGlExecutor(world: RenderWorld): Executor {
         const wide = l.indices instanceof Uint32Array;
         return { vao, ibo, type: wide ? g.UNSIGNED_INT : g.UNSIGNED_SHORT, indexBytes: wide ? 4 : 2, parts: l.parts.slice() };
       });
-      const error = g.getError();
-      if (error !== g.NO_ERROR) throw new Error(`GL error 0x${error.toString(16)} while uploading the mesh`);
       const bytes = c.vertices.byteLength + c.lods.reduce((n, l) => n + l.indices.byteLength, 0);
       return { layout: c.layout, vbo, lods, decode: c.decode, bytes };
     } catch (e) {
@@ -333,8 +343,6 @@ export function createGlExecutor(world: RenderWorld): Executor {
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_BASE_LEVEL, 0);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAX_LEVEL, c.levels.length - 1);
       g.bindTexture(g.TEXTURE_2D, null);
-      const error = g.getError();
-      if (error !== g.NO_ERROR) throw new Error(`GL error 0x${error.toString(16)} while uploading the ${c.target} texture`);
     } catch (e) {
       g.bindTexture(g.TEXTURE_2D, null);
       g.deleteTexture(t);
@@ -492,7 +500,6 @@ export function createGlExecutor(world: RenderWorld): Executor {
     // Seq, the command rules and every release are checked before anything is created.
     const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys(), texture: textures.keys() }, { maxTextureSize, textureTargets });
     if (!checked.ok) return checked;
-    drainErrors(g);
     const staged = stageResources(checked.commands, { meshes, materials, textures }, {
       createMesh: (c) => createMesh(g, c),
       createMaterial: poofMaterial,
@@ -501,11 +508,13 @@ export function createGlExecutor(world: RenderWorld): Executor {
       destroyMaterial: () => {},
       destroyTexture: (t) => g.deleteTexture(t.texture),
     });
+    // The batch's one error check, after every upload it made (also when a create threw, so the flag is left clean).
+    const error = glError(g);
     if (!staged.ok) return { ok: false, reason: 'failed', detail: lostNow(g) ?? staged.detail };
     const l2 = lostNow(g);
-    if (l2) {
+    if (l2 || error !== undefined) {
       staged.staged.abort();
-      return { ok: false, reason: 'failed', detail: l2 };
+      return { ok: false, reason: 'failed', detail: l2 ?? `${error} while uploading the batch` };
     }
     staged.staged.commit();
     ledger.commit(b);
@@ -603,21 +612,23 @@ export function createGlExecutor(world: RenderWorld): Executor {
       const c = canvas!;
       if (c.width !== w) c.width = w;
       if (c.height !== h) c.height = h;
-      drainErrors(g);
       g.bindFramebuffer(g.FRAMEBUFFER, null);
       fixedState(g);
       g.clearColor(0, 0, 0, 1);
       g.clearDepth(1);
       g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+      let threw: string | undefined;
       try {
         draw(g, f, presentPrograms!, w, h);
       } catch (e) {
-        return notDrawn(f.frame, `render threw: ${message(e)}`);
+        threw = `render threw: ${message(e)}`;
       }
-      const error = g.getError();
+      // The frame's one error check, after the draw (also when the draw threw, so the flag is left clean).
+      const error = glError(g);
+      if (threw !== undefined) return notDrawn(f.frame, threw);
       const l2 = lostNow(g);
       if (l2) return notDrawn(f.frame, l2);
-      if (error !== g.NO_ERROR) return notDrawn(f.frame, `GL error 0x${error.toString(16)} while drawing to the canvas`);
+      if (error !== undefined) return notDrawn(f.frame, `${error} while drawing to the canvas`);
       lastRenderError = undefined;
       return { drawn: true };
     },
@@ -636,14 +647,21 @@ export function createGlExecutor(world: RenderWorld): Executor {
       g.clearBufferfv(g.COLOR, 0, [0, 0, 0, 1]);
       g.clearBufferuiv(g.COLOR, 1, [0, DEPTH_ONE_BITS, 0, 0]);
       g.clearBufferfv(g.DEPTH, 0, [1]);
+      let c: Capture;
       try {
         draw(g, f, capturePrograms!, w, h);
-      } finally {
         g.bindFramebuffer(g.FRAMEBUFFER, null);
+        c = readBack(g, t);
+      } catch (e) {
+        g.bindFramebuffer(g.FRAMEBUFFER, null);
+        glError(g); // leave the flag clean for the next operation
+        throw e;
       }
-      const c = readBack(g, t);
+      // The capture's one error check, after the draw and the readback: an error means the pixels are not a measurement.
+      const error = glError(g);
       const l2 = lostNow(g);
       if (l2) throw new Error(`capture failed: ${l2}`);
+      if (error !== undefined) throw new Error(`capture failed: ${error} while drawing`);
       return c;
     },
 
