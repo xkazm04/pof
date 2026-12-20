@@ -101,6 +101,11 @@ interface DirectRun {
   corner?: Pixel;
   /** Programs or pipelines created: after init, then after render, capture, capture, render. */
   compiles?: number[];
+  /** The left quad's pixel as the canvas shows it after the first render (read through a 2D canvas in the same task). */
+  presented?: number[];
+  /** WebGPU only: the format of every `GPUCanvasContext.configure` made on the executor's canvas, and the browser's preferred canvas format. */
+  canvasFormats?: string[];
+  preferredFormat?: string;
   /** WebGL2 only (WEBGL_lose_context): what capture, applyResources and render answer once the context is lost. */
   afterLoss?: { captureError: string; resources: string; drawn: boolean; isLost: boolean };
 }
@@ -117,6 +122,15 @@ const IN_PAGE = `async ({ api, base, kernel }) => {
   const gpuDevice = globalThis.GPUDevice && globalThis.GPUDevice.prototype;
   count(gpuDevice, 'createRenderPipeline');
   count(gpuDevice, 'createRenderPipelineAsync');
+  // The format the kernel configures the WebGPU canvas with: the browser's preferred one, as the other executors use.
+  const canvasFormats = [];
+  const contextProto = globalThis.GPUCanvasContext && globalThis.GPUCanvasContext.prototype;
+  if (contextProto) {
+    const configure = contextProto.configure;
+    // wgpu also configures a throwaway canvas of its own (its rgba16float probe), so each call is kept with its canvas.
+    contextProto.configure = function (c) { canvasFormats.push({ on: this.canvas, format: String(c.format) }); return configure.call(this, c); };
+  }
+  const preferredFormat = navigator.gpu ? navigator.gpu.getPreferredCanvasFormat() : '';
 
   const wg = await import('/@fs/' + base + 'engine-exec-wgpu/src/index.ts');
   const r3 = await import('/@fs/' + base + 'engine-render3d/src/index.ts');
@@ -144,6 +158,13 @@ const IN_PAGE = `async ({ api, base, kernel }) => {
   const frame = { frame: 1, tick: 1, alpha: 0, view: r3.identity(), projection: r3.ortho(-2, 2, -2, 2, 1, 11), viewport: { width: 64, height: 64 }, resetHistory: false };
   exec.render(frame);
   compilesAfter.push(compiles);
+  // What the canvas shows, read in the task that rendered it: red and blue differ in this quad, so a swapped channel shows.
+  const shot = document.createElement('canvas');
+  shot.width = 64;
+  shot.height = 64;
+  const flat = shot.getContext('2d');
+  flat.drawImage(canvas, 0, 0);
+  const presented = Array.from(flat.getImageData(16, 32, 1, 1).data);
   await exec.capture(frame);
   compilesAfter.push(compiles);
   const c = await exec.capture({ ...frame, frame: 2 });
@@ -166,7 +187,7 @@ const IN_PAGE = `async ({ api, base, kernel }) => {
     const i = y * c.width + x;
     return { rgba: Array.from(c.color.subarray(i * 4, i * 4 + 4)), id: c.entityIds[i], depth: c.depth[i] };
   };
-  return { init: { ok: true }, left: px(16, 32), right: px(48, 32), corner: px(0, 0), compiles: compilesAfter, afterLoss };
+  return { init: { ok: true }, left: px(16, 32), right: px(48, 32), corner: px(0, 0), compiles: compilesAfter, afterLoss, presented, canvasFormats: canvasFormats.filter((x) => x.on === canvas).map((x) => x.format), preferredFormat };
 }`;
 
 async function runDirect(browserId: 'chromium-swiftshader' | 'chrome-gpu', api: 'webgl2' | 'webgpu'): Promise<DirectRun> {
@@ -193,6 +214,8 @@ function expectExact(r: DirectRun): void {
   expect(r.left).toEqual({ rgba: [128, 64, 200, 255], id: 16777217, depth: expect.closeTo(0.4, 3) });
   expect(r.right).toEqual({ rgba: [1, 254, 37, 255], id: 4000000000, depth: expect.closeTo(0.4, 3) });
   expect(r.corner).toEqual({ rgba: [0, 0, 0, 255], id: 0, depth: 1 });
+  // The canvas shows the same colour the capture reads, whatever format the surface has (no swapped channel).
+  expect(r.presented).toEqual([128, 64, 200, 255]);
   // The pipeline is created at init; no render or capture creates another.
   const [afterInit, ...afterFrames] = r.compiles!;
   expect(afterInit).toBeGreaterThan(0);
@@ -210,7 +233,12 @@ describe('engine-exec-wgpu writes exactly what it is given', () => {
   it('on WebGPU in installed Chrome: the same', async ({ skip }) => {
     if (!BUILT) skip(NOT_BUILT);
     if (!ENABLED) skip('needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it');
-    expectExact(await runDirect('chrome-gpu', 'webgpu'));
+    const r = await runDirect('chrome-gpu', 'webgpu');
+    expectExact(r);
+    // The surface is configured in the browser's preferred canvas format, as Poof and PlayCanvas configure theirs.
+    expect(['bgra8unorm', 'rgba8unorm']).toContain(r.preferredFormat);
+    expect(r.canvasFormats!.length).toBeGreaterThan(0);
+    expect(new Set(r.canvasFormats)).toEqual(new Set([r.preferredFormat]));
   }, 180_000);
 });
 

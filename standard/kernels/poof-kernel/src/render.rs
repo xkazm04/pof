@@ -18,9 +18,13 @@
 //! Drawing. Four pipelines (a vertex entry per mesh layout, a fragment entry per pass) are created in `Gpu::create`;
 //! nothing is compiled in `render` or `capture`. The vertex stage is plan decision D6 (`world = model * local`, then
 //! `clip = projection * (view * world)`, in f32, the position `@invariant`); back faces are culled with
-//! counter-clockwise as the front. `render` draws colour only into the canvas surface (`Rgba8Unorm`), with a
-//! `Depth32Float` buffer of its own, at the frame's viewport: the canvas backing store is resized and the surface
-//! reconfigured first when they differ. A viewport side of 0 or above the device's largest texture side is refused,
+//! counter-clockwise as the front. `render` draws colour only into the canvas surface, with a `Depth32Float` buffer of
+//! its own, at the frame's viewport: the canvas backing store is resized and the surface reconfigured first when they
+//! differ. The surface's format is the canvas's preferred one on WebGPU (`bgra8unorm` or `rgba8unorm`, as the browser
+//! says through `navigator.gpu.getPreferredCanvasFormat()`, which wgpu lists first in the surface's capabilities), the
+//! policy of the two TypeScript executors, so the browser composites the canvas without converting it; on WebGL2 it is
+//! `Rgba8Unorm`. The present pipelines are built for that format, and the shader writes the same encoded sRGB values
+//! whichever it is. A capture never draws to the surface, so its colour target stays `Rgba8Unorm` on both APIs. A viewport side of 0 or above the device's largest texture side is refused,
 //! never clamped. `capture` draws into four offscreen targets created on the first capture: colour `Rgba8Unorm`, entity
 //! ids `R32Uint`, depth as a colour `R32Float` (the fragment's `position.z`, so one readback serves WebGPU and WebGL2,
 //! where a depth texture cannot be copied to a buffer), and a `Depth32Float` depth buffer.
@@ -46,6 +50,7 @@ use crate::world::{
     INSTANCE_BYTES,
 };
 
+/// The capture's colour target, and the surface format on WebGL2.
 const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const ID_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Uint;
 const DEPTHV_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
@@ -568,9 +573,10 @@ fn entry(binding: u32, visibility: wgpu::ShaderStages, ty: wgpu::BindingType) ->
 
 const UNIFORM: wgpu::BindingType = wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None };
 
-/// One pipeline: a mesh layout's vertex entry with the capture fragment (colour, ids, depth value) or the present
-/// fragment (colour only). Back faces culled, counter-clockwise front, depth test "nearer wins".
-fn pipeline(device: &wgpu::Device, layout: &wgpu::PipelineLayout, module: &wgpu::ShaderModule, mesh: Layout, present: bool) -> wgpu::RenderPipeline {
+/// One pipeline: a mesh layout's vertex entry with the capture fragment (colour, ids, depth value) or, when `present`
+/// names the surface's format, the present fragment (colour only) for that format. Back faces culled, counter-clockwise
+/// front, depth test "nearer wins".
+fn pipeline(device: &wgpu::Device, layout: &wgpu::PipelineLayout, module: &wgpu::ShaderModule, mesh: Layout, present: Option<wgpu::TextureFormat>) -> wgpu::RenderPipeline {
     use wgpu::VertexFormat as V;
     let attr = |format, offset, shader_location| wgpu::VertexAttribute { format, offset, shader_location };
     let pms1 = [attr(V::Unorm16x4, 0, 0), attr(V::Unorm16x2, 16, 7), attr(V::Unorm8x4, 20, 8)];
@@ -593,7 +599,8 @@ fn pipeline(device: &wgpu::Device, layout: &wgpu::PipelineLayout, module: &wgpu:
     ];
     let target = |format| Some(wgpu::ColorTargetState { format, blend: None, write_mask: wgpu::ColorWrites::ALL });
     let capture_targets = [target(COLOR_FORMAT), target(ID_FORMAT), target(DEPTHV_FORMAT)];
-    let present_targets = [target(COLOR_FORMAT)];
+    let present_targets = [target(present.unwrap_or(COLOR_FORMAT))];
+    let present = present.is_some();
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(if present { "kernel present" } else { "kernel capture" }),
         layout: Some(layout),
@@ -690,6 +697,19 @@ impl Gpu {
             })
             .await
             .map_err(|e| unavailable(format!("wgpu found no {api} adapter: {e}")))?;
+        // The format render presents in: on WebGPU the canvas's preferred format, which wgpu puts first in the surface's
+        // capabilities (it asks the browser), kept to the two 8-bit unorm formats a canvas prefers; on WebGL2, and without
+        // a surface, COLOR_FORMAT. Asked before the device exists because the present pipelines are built for it.
+        let present_format = match &surface {
+            Some(s) if api == "webgpu" => s
+                .get_capabilities(&adapter)
+                .formats
+                .iter()
+                .copied()
+                .find(|f| matches!(f, wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm))
+                .unwrap_or(COLOR_FORMAT),
+            _ => COLOR_FORMAT,
+        };
         // Every compressed-texture feature the adapter offers; the targets reported are what the device was granted.
         let offered = adapter.features();
         let wanted = Target::ALL.iter().filter_map(|t| feature_of(*t)).filter(|f| offered.contains(*f)).fold(wgpu::Features::empty(), |a, f| a | f);
@@ -751,12 +771,12 @@ impl Gpu {
             immediate_size: 0,
         });
         let capture_pipelines = Pipelines {
-            pms1: pipeline(&device, &pms1_layout, &module, Layout::Pms1, false),
-            terrain: pipeline(&device, &terrain_layout, &module, Layout::Terrain, false),
+            pms1: pipeline(&device, &pms1_layout, &module, Layout::Pms1, None),
+            terrain: pipeline(&device, &terrain_layout, &module, Layout::Terrain, None),
         };
         let present_pipelines = Pipelines {
-            pms1: pipeline(&device, &pms1_layout, &module, Layout::Pms1, true),
-            terrain: pipeline(&device, &terrain_layout, &module, Layout::Terrain, true),
+            pms1: pipeline(&device, &pms1_layout, &module, Layout::Pms1, Some(present_format)),
+            terrain: pipeline(&device, &terrain_layout, &module, Layout::Terrain, Some(present_format)),
         };
         let frame_uniform = uniform(&device, "kernel frame", FRAME_UNIFORM_BYTES);
         let frame_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -804,13 +824,13 @@ impl Gpu {
             return Err(init_failed(format!("the device was lost during init: {l}")));
         }
 
-        // The presentation surface: a canvas whose surface renders Rgba8Unorm. render resizes it per frame.
+        // The presentation surface: a canvas whose surface renders `present_format`. render resizes it per frame.
         let presenter = match (surface, html_canvas) {
             (Some(s), Some(canvas)) => {
                 let caps = s.get_capabilities(&adapter);
                 match s.get_default_config(&adapter, width, height) {
-                    Some(mut config) if caps.formats.contains(&COLOR_FORMAT) && caps.usages.contains(wgpu::TextureUsages::RENDER_ATTACHMENT) => {
-                        config.format = COLOR_FORMAT;
+                    Some(mut config) if caps.formats.contains(&present_format) && caps.usages.contains(wgpu::TextureUsages::RENDER_ATTACHMENT) => {
+                        config.format = present_format;
                         config.usage = wgpu::TextureUsages::RENDER_ATTACHMENT;
                         config.view_formats = vec![];
                         if caps.alpha_modes.contains(&wgpu::CompositeAlphaMode::Opaque) {
@@ -820,7 +840,7 @@ impl Gpu {
                         Some(Presenter { surface: s, canvas, config, depth: None })
                     }
                     _ => {
-                        no_surface = "the canvas surface cannot render rgba8unorm".to_string();
+                        no_surface = format!("the canvas surface cannot render {present_format:?}");
                         None
                     }
                 }
