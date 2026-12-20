@@ -4,7 +4,9 @@
  * no family, a white tint and light 255 and 255. A revision 1 mask material has no cutoff written; it reads as
  * `DEFAULT_MASK_CUTOFF`, the half-way cut the phase 2 verifier draws with.
  */
-import { catalogRevision, type Catalog, type CatalogShard, type MaterialEntry, type MaterialFamily, type MaterialKind, type Placement } from '@pof-std/contracts';
+// Types only: this module is on the decode worker's import path, and a run-time import of `@pof-std/contracts` would
+// pull its zod schemas into the worker (`engine-stream/test/browserSafe.test.ts` walks that path).
+import type { Catalog, CatalogShard, MaterialEntry, MaterialFamily, MaterialKind, Placement } from '@pof-std/contracts';
 
 export const DEFAULT_MASK_CUTOFF = 0.5;
 
@@ -32,12 +34,15 @@ export function placementLight(p: Placement): { sun: number; sky: number } {
   return { sun: p.light?.sun ?? 255, sky: p.light?.sky ?? 255 };
 }
 
+/** The revision in a format id, the number after its last `/` (`pof.catalog/2` is 2); `catalogFields.test.ts` pins it to `catalogRevision`. */
+const formatRevision = (format: string): string => format.slice(format.lastIndexOf('/') + 1);
+
 /**
  * Why a world's root catalog and one of its shards cannot be read together, or undefined when they can: both must be
  * of one format revision. Checked where a world's shards are opened, beside the hash check, because one document
  * cannot see the other.
  */
 export function catalogShardMismatch(catalog: Pick<Catalog, 'format'>, catalogPath: string, shard: Pick<CatalogShard, 'format'>, shardPath: string): string | undefined {
-  if (catalogRevision(catalog) === catalogRevision(shard)) return undefined;
+  if (formatRevision(catalog.format) === formatRevision(shard.format)) return undefined;
   return `the shard ${shardPath} is ${shard.format} but the catalog ${catalogPath} is ${catalog.format}: a world's catalog and its shards must be one format revision`;
 }

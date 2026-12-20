@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalog, CatalogShard, MaterialEntry, Placement } from '@pof-std/contracts';
+import {
+  CATALOG_FORMAT, CATALOG_FORMAT_R1, CATALOG_SHARD_FORMAT, CATALOG_SHARD_FORMAT_R1, catalogRevision,
+  type Catalog, type CatalogShard, type MaterialEntry, type Placement,
+} from '@pof-std/contracts';
 import {
   DEFAULT_MASK_CUTOFF, catalogShardMismatch, materialAlphaCutoff, materialFamily, materialKind, placementLight, placementTint,
 } from '../src/index.ts';
@@ -47,6 +50,17 @@ describe('catalog field readers', () => {
 });
 
 describe('catalogShardMismatch', () => {
+  it('reads each format id of the contract as the contract does: same revision, no mismatch; crossed, a mismatch', () => {
+    const docs = [CATALOG_FORMAT_R1, CATALOG_SHARD_FORMAT_R1, CATALOG_FORMAT, CATALOG_SHARD_FORMAT];
+    for (const c of [CATALOG_FORMAT_R1, CATALOG_FORMAT]) {
+      for (const s of [CATALOG_SHARD_FORMAT_R1, CATALOG_SHARD_FORMAT]) {
+        const same = catalogRevision({ format: c }) === catalogRevision({ format: s });
+        expect(catalogShardMismatch({ format: c }, 'catalog.json', { format: s }, 'shards/0_0.json') === undefined, `${c} with ${s}`).toBe(same);
+      }
+    }
+    expect(docs.map((f) => catalogRevision({ format: f }))).toEqual([1, 1, 2, 2]);
+  });
+
   const catalog = (format: Catalog['format']) => ({ format }) as Catalog;
   const shard = (format: CatalogShard['format']) => ({ format }) as CatalogShard;
 
