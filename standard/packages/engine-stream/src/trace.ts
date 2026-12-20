@@ -68,6 +68,26 @@ export interface ResourceRecord {
   textures?: number[];
 }
 
+/** One entry of the shadow caster list: the row, the LOD and the part the shadow pass draws (0xffff: the row's own). */
+export interface ShadowCasterRecord {
+  handle: number;
+  lod: number;
+  part: number;
+}
+
+/** What the runtime decided about light for the frames of this step. */
+export interface LightingRecord {
+  /** The frames' look and `lookHash` of its definition. */
+  look: string;
+  lookHash: number;
+  /**
+   * The shadow map `frame()` sends for this step's camera; omitted when shadows are off or there is no camera. `near`
+   * and `far` are the light's planes in metres along the sun, `centre` the snapped centre on the ground, `ground` the
+   * height it was centred at.
+   */
+  shadow?: { near: number; far: number; centre: [number, number, number]; ground: number; casters: ShadowCasterRecord[] };
+}
+
 /** Everything live in the executor's world and resource maps after a tick, as the runtime believes it. */
 export interface RuntimeTrace {
   revision: number;
@@ -76,4 +96,6 @@ export interface RuntimeTrace {
   settled: boolean;
   instances: InstanceRecord[];
   resources: ResourceRecord[];
+  /** Present while the runtime has a lighting state (`setLighting`): unlit runtimes trace as before. */
+  lighting?: LightingRecord;
 }

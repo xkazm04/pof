@@ -61,3 +61,17 @@ export function poseAt(sw: SyntheticWorld, x: number, z: number, o: Partial<Came
 
 /** The resource id of a ledger key `${id}@${level}#${n}`. */
 export const idOfKey = (key: string): string => key.slice(0, key.lastIndexOf('@'));
+
+/** The entity of `rootedWorld`'s root placement. */
+export const ROOT_PLACEMENT_ENTITY = 300_000;
+
+/** The synthetic world with one two-slot water placement in its root layer at (64, 64), scale 10 (a bounding sphere of 22.5 m). */
+export async function rootedWorld(): Promise<SyntheticWorld> {
+  const sw = await synthetic();
+  const catalog = structuredClone(sw.catalog);
+  const shard = sw.shards[0];
+  catalog.resources.push(shard.resources[4], shard.resources[2]);
+  catalog.materials.push({ kind: 'water', baseColor: 3, normalSpace: 'none', vertexColor: 'tint', alpha: 'opaque', wrap: 'repeat', uvScale: [1, 1], uvOffset: [0, 0] });
+  catalog.root.placements = [{ entity: ROOT_PLACEMENT_ENTITY, mesh: 2, lod: 0, materials: [1, 1], t: [64, -0.03, 64], r: [0, 0, 0, 1], s: 10 }];
+  return { ...sw, catalog };
+}

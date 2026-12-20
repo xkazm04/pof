@@ -16,11 +16,12 @@
 import type {
   Catalog, CatalogShard, HeightfieldResource, LayerEntry, MaterialEntry, MaterialFamily, MaterialKind, MeshResource, Placement, ResourceDescriptor, World,
 } from '@pof-std/contracts';
-import { createHandlePool, emptyBatch, type Coverage, type MaterialCommand, type WorldChangeBatch } from '@pof-std/engine-render3d';
+import { ROW_PART, createHandlePool, emptyBatch, type Coverage, type MaterialCommand, type WorldChangeBatch } from '@pof-std/engine-render3d';
 import {
   layerFrame, materialAlphaCutoff, materialFamily, materialKind, placementLight, placementTint, shardCounts, type LevelPolicy, type Levels,
 } from '@pof-std/engine-world';
 import type { TerrainOptions } from './decodeService.ts';
+import { transformedBounds } from './shadowPlanner.ts';
 import type { InstanceRecord, TerrainLevel } from './trace.ts';
 
 /** The residency id of a terrain variant: one heightfield blob at one stride, skirt and part size. */
@@ -115,6 +116,24 @@ export interface InstanceSpec {
   /** The row's tint (r, g, b, a) and light sample (sun, sky): a placement's own, white and 255, 255 for terrain. */
   tint: readonly number[];
   light: readonly number[];
+  /** What the shadow planner needs of the row. */
+  caster: CasterSpec;
+}
+
+/**
+ * The row as a shadow caster: its world bounds, whether it casts, and the LOD and part the shadow pass draws. A
+ * placement casts through its own part at its detail LOD (its mesh is one blob, so every LOD is held with it), unless
+ * its material is water, which never casts. Terrain casts through its surface: part 1 of a skirted mesh, so a skirt
+ * never casts, else its own part. A terrain row's heights are the world's height range here; the runtime narrows them
+ * to the held mesh's part `heightPart`.
+ */
+export interface CasterSpec {
+  min: readonly number[];
+  max: readonly number[];
+  casts: boolean;
+  lod: number;
+  part: number;
+  heightPart?: number;
 }
 export interface LiveInstance extends InstanceSpec { handle: number; radius: number }
 
@@ -418,11 +437,18 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
       const camShard = { x: Math.floor(cam.x / g.shardCells), z: Math.floor(cam.z / g.shardCells) };
       const cheb = (ax: number, az: number, bx: number, bz: number): number => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
       const terrain = (t: TerrainSpec, part: number, cullable: boolean, key: string, sx: number, sz: number): void => {
+        // A root piece covers its shard, so its bounds are the shard's.
+        const f = layerFrame(g, t.level === 'root' || t.level === 'shard' ? 'shard' : 'cell', t.x, t.z);
+        const skirted = t.options.skirtMetres > 0;
         out.push({
           key, order: [0, LEVEL_RANK[t.level], t.z, t.x],
           record: { entity: t.entity, kind: 'terrain', level: t.level, x: t.x, z: t.z, mesh: ids.get(t.resource)!, part, material: ids.get(materialKey(t.material.key))! },
           resource: t.resource, material: t.material, transform: translation(t.origin), centre: t.origin, scale: 1, cullGroup: key, cullable, lod: 0,
           group: `terrain|${sx}|${sz}`, groupRank: [0, cheb(sx, sz, camShard.x, camShard.z), sz, sx], tint: WHITE, light: OPEN,
+          caster: {
+            min: [f.minX, g.heightMin, f.minZ], max: [f.minX + f.sizeX, g.heightMax, f.minZ + f.sizeZ], casts: true, lod: 0,
+            part: skirted ? 1 : ROW_PART, heightPart: skirted ? 1 : part,
+          },
         });
       };
       for (let sz = 0; sz < n.z; sz++) {
@@ -452,6 +478,7 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
             const lod = state === 'detail' ? p.fineLod : p.coarseLod;
             if (lod === undefined) continue;
             const cullGroup = `placement|${cell.x}|${cell.z}|${p.entity}`;
+            const bounds = transformedBounds(p.mesh.min, p.mesh.max, p.transform);
             p.materials.forEach((m, slot) => {
               out.push({
                 key: `${cullGroup}|${slot}`, order: [1, cell.z, cell.x, p.entity, slot],
@@ -461,6 +488,7 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
                 },
                 resource: p.mesh.sha256, material: m, transform: p.transform, centre: p.t, scale: p.s, cullGroup, cullable: true, lod, group, groupRank,
                 tint: p.tint, light: [p.light.sun, p.light.sky],
+                caster: { ...bounds, casts: m.kind !== 'water', lod: p.fineLod ?? lod, part: ROW_PART },
               });
             });
           }
@@ -469,6 +497,7 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
       if (root && rootReady && rootPlacementsReady) {
         for (const p of rootPlacements) {
           const cullGroup = `root-placement|${p.entity}`;
+          const bounds = transformedBounds(p.mesh.min, p.mesh.max, p.transform);
           p.materials.forEach((m, slot) => {
             out.push({
               key: `${cullGroup}|${slot}`, order: [2, p.entity, slot],
@@ -478,6 +507,7 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
               },
               resource: p.mesh.sha256, material: m, transform: p.transform, centre: p.t, scale: p.s, cullGroup, cullable: true, lod: p.coarseLod ?? 0,
               group: 'root-placements', groupRank: [1, -1], tint: p.tint, light: [p.light.sun, p.light.sky],
+              caster: { ...bounds, casts: m.kind !== 'water', lod: p.coarseLod ?? 0, part: ROW_PART },
             });
           });
         }

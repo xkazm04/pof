@@ -24,8 +24,9 @@ import type { DecodeService } from './decodeService.ts';
 import type { ByteClass, LedgerCounters, MemoryLedger } from './memoryLedger.ts';
 import { createRequestPipeline, type Retention, type WantSpec } from './pipeline.ts';
 import { planFrame, type CameraPose } from './planner.ts';
+import { planShadow, terrainPartHeights, type ShadowPlan, type ShadowResident } from './shadowPlanner.ts';
 import { createResidency, type Generation } from './residency.ts';
-import type { ResourceRecord, RuntimeTrace } from './trace.ts';
+import type { LightingRecord, ResourceRecord, RuntimeTrace } from './trace.ts';
 import { computeWanted } from './wanted.ts';
 
 export interface RuntimeOptions {
@@ -156,7 +157,11 @@ export interface WorldRuntime {
   deviceLost(): void;
 }
 
-interface Held { id: number; key: string; kind: 'mesh' | 'texture'; sha256: string; baseLevel: number; radius: number; triangles: number[][] }
+interface Held {
+  id: number; key: string; kind: 'mesh' | 'texture'; sha256: string; baseLevel: number; radius: number; triangles: number[][];
+  /** A terrain mesh's height range per part of its LOD 0 (`terrainPartHeights`): its rows' shadow caster bounds. */
+  heights?: [number, number][];
+}
 interface ShardSlot { state: 'loading' | 'loaded'; shard?: CatalogShard; promise?: Promise<void> }
 
 const RANK = { root: 0, shard: 1, cells: 2 } as const;
@@ -359,9 +364,11 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     }
     requests.uploaded(uploads, tickNo);
     for (const u of uploads) {
+      const c = u.out.command;
       held.set(u.resource, {
         id: binder.idOf(u.resource), key: u.key, kind: u.spec.kind === 'texture' ? 'texture' : 'mesh',
         sha256: u.spec.kind === 'terrain' ? u.spec.heightfield.sha256 : u.spec.descriptor.sha256, baseLevel: u.baseLevel, radius: u.out.radius, triangles: u.out.triangles,
+        ...(c.op === 'createMesh' && c.layout === 'terrain' ? { heights: terrainPartHeights(c.vertices, c.lods[0]) } : {}),
       });
     }
     // A finer level replaced its texture under the same id in this batch: the old generation is gone from the executor.
@@ -564,6 +571,19 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   /** R20: room for about one tick per resource to load and per resource to retire, on top of the brief's 2000. */
   const tickLimit = (): number => 2000 + 8 * (wanted.size + held.size);
 
+  /** The live rows as the shadow planner sees them; a terrain row's heights are its held mesh's. */
+  const residents = (): ShadowResident[] => binder.live().map((l) => {
+    const c = l.caster;
+    const h = c.heightPart === undefined ? undefined : held.get(l.resource)?.heights?.[c.heightPart];
+    return {
+      handle: l.handle, order: l.order, terrain: l.record.kind === 'terrain', min: h ? [c.min[0], h[0], c.min[2]] : c.min, max: h ? [c.max[0], h[1], c.max[2]] : c.max,
+      casts: c.casts, lod: c.lod, part: c.part,
+    };
+  });
+  /** The shadow plan of the last completed step for a camera, or undefined when frames are unlit or shadows are off. */
+  const shadowPlan = (pose: CameraPose): ShadowPlan | undefined =>
+    lighting && lighting.shadows ? planShadow(pose, lighting.block.sunDirection, residents(), lighting.shadow) : undefined;
+
   const trianglesOf = (resource: string, lod: number, part: number): number => {
     const t = held.get(resource)?.triangles;
     if (!t || t.length === 0) return 0;
@@ -616,7 +636,11 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
         groups.add(`${l.record.mesh}|${lod}|${l.record.part}|${l.record.material}`);
       });
       submitted = { triangles, instances: f.draw!.handles.length, drawGroups: groups.size };
-      if (lighting) f.lighting = copyLighting(lighting.block);
+      if (lighting) {
+        f.lighting = copyLighting(lighting.block);
+        const plan = shadowPlan(pose);
+        if (plan) f.shadow = plan.shadow;
+      }
       return f;
     },
     trace() {
@@ -626,10 +650,24 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       resources.sort((a, b) => a.id - b.id);
       // Rule 7: with no camera nothing is drawn and nothing is settled, whatever is still being released.
       const shown = shownPose !== undefined;
-      return {
+      const t: RuntimeTrace = {
         revision, cameraCell: { ...shownCam }, settled: shown && settled,
         instances: shown ? binder.live().map((l) => ({ handle: l.handle, ...l.record }) as RuntimeTrace['instances'][number]) : [], resources,
       };
+      if (lighting) {
+        // The same plan `frame()` sends for this step: the planner is pure over the step's camera and live rows.
+        const record: LightingRecord = { look: lighting.block.look, lookHash: lighting.block.lookHash };
+        const plan = shownPose ? shadowPlan(shownPose) : undefined;
+        if (plan) {
+          const d = plan.shadow.draw;
+          record.shadow = {
+            near: plan.near, far: plan.far, centre: plan.centre, ground: plan.ground,
+            casters: Array.from(d.handles, (handle, k) => ({ handle, lod: d.lods[k], part: d.parts[k] })),
+          };
+        }
+        t.lighting = record;
+      }
+      return t;
     },
     stats() {
       const live = binder.live();

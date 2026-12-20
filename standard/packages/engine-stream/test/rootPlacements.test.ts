@@ -4,23 +4,13 @@
  * shards are in.
  */
 import { describe, expect, it } from 'vitest';
-import type { InstanceRecord, SyntheticWorld } from '../src/index.ts';
-import { poseAt, rig, synthetic } from './runtimeWorld.ts';
+import type { InstanceRecord } from '../src/index.ts';
+import { ROOT_PLACEMENT_ENTITY, poseAt, rig, rootedWorld, synthetic } from './runtimeWorld.ts';
 
 type RootRecord = Extract<InstanceRecord, { kind: 'root-placement' }>;
 const roots = (records: readonly InstanceRecord[]): RootRecord[] => records.filter((r): r is RootRecord => r.kind === 'root-placement');
-const ENTITY = 300_000;
+const ENTITY = ROOT_PLACEMENT_ENTITY;
 
-/** The synthetic world with one two-slot water placement in its root layer at (64, 64), scale 10 (a bounding sphere of 22.5 m). */
-export async function rootedWorld(): Promise<SyntheticWorld> {
-  const sw = await synthetic();
-  const catalog = structuredClone(sw.catalog);
-  const shard = sw.shards[0];
-  catalog.resources.push(shard.resources[4], shard.resources[2]);
-  catalog.materials.push({ kind: 'water', baseColor: 3, normalSpace: 'none', vertexColor: 'tint', alpha: 'opaque', wrap: 'repeat', uvScale: [1, 1], uvOffset: [0, 0] });
-  catalog.root.placements = [{ entity: ENTITY, mesh: 2, lod: 0, materials: [1, 1], t: [64, -0.03, 64], r: [0, 0, 0, 1], s: 10 }];
-  return { ...sw, catalog };
-}
 
 describe('root-layer placements', () => {
   it('are live at every camera, one instance per slot at the entry lod, and the unculled frame lists them', async () => {
