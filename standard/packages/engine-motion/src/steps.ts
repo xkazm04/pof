@@ -165,7 +165,7 @@ export const RECOVERY_STEP = 'RECOVERY_STEP';
  * the cruise speed, which with the stance knee's profile (gait.ts) keeps the pelvis's drop in double support near
  * 4 cm and lets the trailing knee bend toward its toe-off flexion rather than fold early or lock straight.
  */
-export const OVER_FOOT = 0.25;
+export const OVER_FOOT = 0.22;
 /** Ticks from a standing start's command to the first toe-off: the anticipatory weight shift, about 0.3 s (Winter 2009, gait initiation). */
 export const START_LEAD = 18;
 /** Corners sharper than this (degrees) become a turn in place (design). */
@@ -189,7 +189,7 @@ const MIN_TURN_STRIDE = 0.8;
  * (hip joint to ankle; design): at toe-off the ankle has risen about 15 cm over the ball and moved about 10 cm forward,
  * and with the pelvis at its lowest the leg reaches about 0.46 m behind the hip, so about 0.56 m, 0.66 of the miller's leg.
  */
-export const MAX_PLANT_REACH = 0.66;
+export const MAX_PLANT_REACH = 0.7;
 
 /** Forward acceleration from standing (m/s^2, design): the cruise speed in about 1.25 s, over the first two or three steps (Winter 2009, gait initiation). */
 const ACCELERATION = 1.0;
@@ -197,6 +197,8 @@ const ACCELERATION = 1.0;
 const DECELERATION = 1.4;
 /** Lateral acceleration allowed round a corner (m/s^2, design): a 90 degree corner of 0.4 m at about 0.8 m/s. */
 const CORNER_ACCELERATION = 1.6;
+/** The most a rounded corner's arc strays from the commanded polyline (m): ruling R17's 15 cm less a centimetre. */
+export const MAX_ROUTE_DEVIATION = 0.14;
 /** The corner arc's radius for a 90 degree corner (design); sharper corners use less, so 2-3 steps turn the body. */
 const CORNER_RADIUS = 0.4;
 /**
@@ -338,7 +340,9 @@ function buildLegs(path: readonly Vec2[], speed: number): { legs: Leg[]; corners
     let cut = 0;
     let arc: Arc | undefined;
     if (next && Math.abs(turn) > 1e-9 && Math.abs(turn) <= SHARP_TURN * DEG) {
-      let radius = CORNER_RADIUS * Math.min(1, Math.abs(turn) / (Math.PI / 2));
+      // The arc strays R (1 - cos(theta / 2)) from the commanded polyline at its middle (theta the bend): the radius is
+      // capped so that stays within MAX_ROUTE_DEVIATION for every bend (ruling R17: within 15 cm).
+      let radius = Math.min(CORNER_RADIUS * Math.min(1, Math.abs(turn) / (Math.PI / 2)), MAX_ROUTE_DEVIATION / (1 - Math.cos(Math.abs(turn) / 2)));
       cut = radius * Math.tan(Math.abs(turn) / 2);
       const room = 0.45 * Math.min(s.length, next.length);
       if (cut > room) {
@@ -429,7 +433,7 @@ interface Timeline {
  * length smoothed by a triangular kernel (non-causal: it is a plan) so the root's acceleration has no steps. Padding
  * of `SMOOTH` ticks around every hold keeps the smoothed root exactly still while it turns and exactly at the end.
  */
-function timeline(path: readonly Vec2[], speed: number, startHeading: number, v0 = 0): Timeline {
+function timeline(path: readonly Vec2[], speed: number, startHeading: number, v0 = 0, turnStretch = 1): Timeline {
   const { legs, corners } = buildLegs(path, speed);
   const origin = path[0];
   // Raw per-tick samples: leg index, arc length in the leg, and a heading override while turning.
@@ -444,7 +448,7 @@ function timeline(path: readonly Vec2[], speed: number, startHeading: number, v0
   // after it belongs to the leg that starts there, so the root's heading after the turn is the new leg's.
   const turnInPlace = (before: number, sBefore: number, after: number, from: number, delta: number): void => {
     hold(before, sBefore, SMOOTH, from);
-    const ticks = Math.max(36, Math.round(((1.875 * Math.abs(delta)) / DEG / TURN_PEAK_RATE) * TICKS_PER_SECOND));
+    const ticks = Math.round(turnStretch * Math.max(36, ((1.875 * Math.abs(delta)) / DEG / TURN_PEAK_RATE) * TICKS_PER_SECOND));
     turns.push({ from: raw.length, to: raw.length + ticks });
     for (let n = 0; n <= ticks; n++) raw.push({ leg: after, s: 0, turn: turnHeading(from, delta, ticks, n) });
     hold(after, 0, SMOOTH);
@@ -544,13 +548,44 @@ export function planWalk(path: readonly Vec2[], params: WalkParams, start: FootS
   const legLength = options.rig ? legLengthOf(options.rig) : REFERENCE_LEG_LENGTH;
   // The feet's mean direction (a circular mean, so feet facing about 180 degrees average to 180, not 0).
   const startHeading = Math.atan2(Math.sin(start.l.heading) + Math.sin(start.r.heading), Math.cos(start.l.heading) + Math.cos(start.r.heading));
-  const tl = timeline(path, timing.speed, startHeading, options.speed ?? 0);
-  const plan0: WalkPlan = {
-    params, timing, path: path.map((p) => [plus0(p[0]), plus0(p[1])] as Vec2), start, root: tl.root, turns: tl.turns, steps: [], moveEnd: tl.moveEnd, end: tl.moveEnd, legLength, hipHeight,
-  };
-  const steps = scheduleSteps(plan0, options);
-  const lastLand = steps.length > 0 ? steps[steps.length - 1].land : 0;
-  return { ...plan0, steps, end: Math.ceil(Math.max(tl.moveEnd, lastLand) + SETTLE) };
+  // The steps keep every planted foot within the hip's turn by quicker strides; where even the quickest stride cannot
+  // (a turn in place starting while both feet stand), the turns in place are slowed and the walk planned again.
+  let plan: WalkPlan | undefined;
+  for (let stretch = 1, round = 0; ; stretch *= 1.25, round++) {
+    const tl = timeline(path, timing.speed, startHeading, options.speed ?? 0, stretch);
+    const plan0: WalkPlan = {
+      params, timing, path: path.map((p) => [plus0(p[0]), plus0(p[1])] as Vec2), start, root: tl.root, turns: tl.turns, steps: [], moveEnd: tl.moveEnd, end: tl.moveEnd, legLength, hipHeight,
+    };
+    const steps = scheduleSteps(plan0, options);
+    const lastLand = steps.length > 0 ? steps[steps.length - 1].land : 0;
+    plan = { ...plan0, steps, end: Math.ceil(Math.max(tl.moveEnd, lastLand) + SETTLE) };
+    if (tl.turns.length === 0 || round >= 8 || stanceTwist(plan) <= HIP_TURN * DEG) return plan;
+  }
+}
+
+/**
+ * The most (radians) the root's heading turns away from a planted foot's own heading (its toe-out taken off) over that
+ * foot's stance, for every stance of the plan, standing ones included: what the hip must take.
+ */
+export function stanceTwist(plan: WalkPlan): number {
+  let worst = 0;
+  const toe = plan.timing.toeOut;
+  for (const side of ['l', 'r'] as const) {
+    let place = plan.start[side];
+    let from = 0;
+    const check = (to: number): void => {
+      const foot = place.heading - (side === 'l' ? 1 : -1) * toe;
+      for (let t = from; t <= to; t += 2) worst = Math.max(worst, Math.abs(wrap(rootAt(plan, t).heading - foot)));
+    };
+    for (const st of plan.steps) {
+      if (st.side !== side) continue;
+      check(st.lift);
+      place = st.to;
+      from = st.land;
+    }
+    check(plan.end);
+  }
+  return worst;
 }
 
 /** The plan's steps: `planWalk(path, params, start, options).steps`. */
@@ -710,8 +745,9 @@ function scheduleSteps(plan: WalkPlan, options: PlanOptions): PlannedStep[] {
 /**
  * Hof, Gazendam and Sinke, "The condition for dynamic stability", J Biomech 38(1), 2005, section 2.2: the inverted
  * pendulum equivalent to a standing person is 1.20-1.24 times the trochanteric height for fore-aft movement and 1.34
- * times for movement in the frontal plane (after Geurtsen et al. 1975 and Massen and Kodde 1979). The rig's leg
- * length (hip joint to ankle) stands in for the trochanteric height. Used for sideways placement and recovery.
+ * times for movement in the frontal plane (after Geurtsen et al. 1975 and Massen and Kodde 1979). The trochanteric
+ * height is the plan's `hipHeight` (floor to the hip joint, the rig's `legLength` measurement). Used for the sway and
+ * for recovery steps.
  */
 export const HOF_FRONTAL = 1.34;
 /** The same source's fore-aft factor (trunk moving with the legs). */

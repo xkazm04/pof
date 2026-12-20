@@ -138,12 +138,12 @@ export const HEAD_LEAD_SHARE = 0.7;
 /** The foot's angle to the ground at heel strike, toes up (degrees, design after Perry and Burnfield's heel rocker). */
 export const HEEL_STRIKE_PITCH = 16;
 /** The foot's angle to the ground at toe-off, heel up (degrees, design: the heel well up while the toes stay down). */
-export const TOE_OFF_PITCH = 55;
+export const TOE_OFF_PITCH = 67;
 
 /** The share of the trunk's forward lean taken at the hips by the pelvis's tilt (design); the spine takes the rest. */
 export const LEAN_AT_HIPS = 0.4;
 /** The heel rise accelerates as the power of its progress (design: slow at heel-off, fastest at toe-off). */
-export const ROLL_POWER = 1.8;
+export const ROLL_POWER = 3;
 
 /** The trunk's depth over its width at the waist (design, a stocky trunk), for the girth's ellipse. */
 export const TORSO_DEPTH_RATIO = 0.72;
@@ -361,12 +361,22 @@ function lowestBelowAnkle(g: FootGeometry, p: number, toeFlex: number): number {
 
 /** The swing's bump never lifts the ankle more than this above its base curve (m, design: a guard, not a target). */
 const MAX_SWING_LIFT = 0.15;
+/** The least a swinging foot clears the floor (m, design): margin for the ankle easing into its limit, which carries the toes a little lower than planned. */
+const SWING_FLOOR = 0.006;
+/** How much of the clearance is let go after early swing (design: real minimum toe clearance in mid-swing is 1-2 cm, Winter 2009). */
+const LATE_CLEARANCE_EASE = 0.75;
+/** The clearance builds from this share of the swing over this share (design: the toe only just leaves the ground at toe-off). */
+const EARLY_CLEARANCE = [0.1, 0.35] as const;
 /** The swing bump's shape u^1.5 (1 - u)^3 peaks at u = 1/3 with this value, by which it is normalised to 1. */
 const BUMP_PEAK = (1 / 3) ** 1.5 * (2 / 3) ** 3;
 /** The swing foot's forward travel ends at this share of the swing (design: terminal swing, Perry and Burnfield's last 13 % of the cycle, is the knee's extension and the foot's descent). */
 const SWING_REACH = 0.88;
 /** Where the swing pitch passes its middle key, as a share of the swing (design: the foot is about level early in mid-swing). */
-const SWING_MID = 0.4;
+const SWING_MID = 0.38;
+/** The share of the roll's angular speed at toe-off the swing carries on (design: less overshoot past the toe-off pitch). */
+const TOE_OFF_CARRY = 1;
+/** The swing foot's pitch passes its toe-off pitch by at most this (degrees, design). */
+const TOE_OFF_OVERSHOOT = 3;
 
 /**
  * A foot in the air: it leaves the toe-off pose with the roll's speed, comes up to about level by `SWING_MID` and
@@ -385,14 +395,26 @@ function swingFoot(plan: WalkPlan, g: FootGeometry, step: PlannedStep, t: number
   const riseTicks = (sf - HEEL_RISE) * To;
   // The roll's angular speed at toe-off, in degrees per unit of the swing: d/dt of -pto * v^1.6 at v = 1.
   const pitchRate = (-ROLL_POWER * pto * D) / riseTicks;
-  const pMid = -8 * rollScale(plan, step);
+  const pMid = -3 * rollScale(plan, step);
   const midSlope = (phs - pMid) / (1 - SWING_MID);
-  const pitchAt = (u: number): number =>
+  // The foot carries on past its toe-off pitch by at most a few degrees (a soft limit), so its toes, still level with
+  // the ground, are not pressed into it.
+  const overshoot = (p: number): number => (p >= -pto ? p : -pto - TOE_OFF_OVERSHOOT * Math.tanh((-pto - p) / TOE_OFF_OVERSHOOT));
+  const pitchRaw = (u: number): number =>
     u < SWING_MID
-      ? hermite(-pto, pMid, pitchRate * SWING_MID, midSlope * SWING_MID, u / SWING_MID)
+      ? hermite(-pto, pMid, TOE_OFF_CARRY * pitchRate * SWING_MID, midSlope * SWING_MID, u / SWING_MID)
       : hermite(pMid, phs, midSlope * (1 - SWING_MID), 0, (u - SWING_MID) / (1 - SWING_MID));
-  // The toes stay level with the ground (flexed by the foot's pitch) while the foot comes up, then lift for the heel strike.
-  const toeAt = (u: number): number => Math.min(0, pitchAt(u)) * (1 - smooth(u / 0.45)) - TOE_LIFT * smooth((u - 0.6) / 0.4);
+  const pitchAt = (u: number): number => overshoot(pitchRaw(u));
+  // The toes: level with the ground as they leave it (flexed by the foot's pitch, carrying the stance's speed), handing
+  // over within the first 15 % of the swing to flexing back on their own from the push-off's bend over the first half,
+  // then lifting for the heel strike.
+  const toeAt = (u: number): number => {
+    const relax = -pto * (1 - smooth(u / 0.5));
+    // The level toes ease into their 70 degree extension limit rather than stopping at it as the foot's pitch overshoots.
+    const p0 = Math.min(0, pitchAt(u));
+    const level = p0 > -60 ? p0 : -60 - 9.5 * Math.tanh((-60 - p0) / 9.5);
+    return level + (relax - level) * smooth(u / 0.15) - TOE_LIFT * smooth((u - 0.6) / 0.4);
+  };
   const a0 = footPoint(step.from.position, step.from.heading, -pto, g.ball, g.ankle);
   const a1 = footPoint(step.to.position, step.to.heading, phs, g.heel, g.ankle);
   // The ankle's velocity at toe-off (per unit of swing): the roll about the ball joint at pitchRate.
@@ -410,11 +432,11 @@ function swingFoot(plan: WalkPlan, g: FootGeometry, step: PlannedStep, t: number
   const bump = (u: number): number => (u ** 1.5 * (1 - u) ** 3) / BUMP_PEAK;
   // The clearance is the foot's lift early in mid-swing; later the foot passes lower (the minimum toe clearance of real
   // walking is 1-2 cm, Winter 2009), down to nothing at the heel strike.
-  const want = (u: number): number => step.clearance * smooth((u - 0.04) / 0.25) * (1 - 0.75 * smooth((u - 0.35) / 0.5)) * (1 - smooth((u - 0.8) / 0.18));
+  const want = (u: number): number => step.clearance * smooth((u - EARLY_CLEARANCE[0]) / EARLY_CLEARANCE[1]) * (1 - LATE_CLEARANCE_EASE * smooth((u - 0.3) / 0.35)) * (1 - smooth((u - 0.8) / 0.18));
   // The bump's height: the least that keeps the lowest point at the wanted clearance all through.
   let lift = 0;
   for (let u = 0.1; u <= 0.901; u += 0.02) {
-    const need = Math.max(want(u), 0.003) - (base(u) + lowestBelowAnkle(g, pitchAt(u), toeAt(u)));
+    const need = Math.max(want(u), SWING_FLOOR) - (base(u) + lowestBelowAnkle(g, pitchAt(u), toeAt(u)));
     if (need > 0) lift = Math.max(lift, need / bump(u));
   }
   lift = Math.min(lift, MAX_SWING_LIFT);
@@ -548,11 +570,20 @@ const REACH_KNEE = 2;
 const TERMINAL_KNEE = 10;
 /** The terminal swing's span limit softens over this distance (m, design). */
 const TERMINAL_SOFT = 0.02;
+/** The ankle-limit roll's step per round and its most in all (degrees, design). */
+const ROLL_STEP = 3;
+const MAX_ROLL = 12;
+/** One correction round: the roll the unrolled leg asks for. Iterating feeds back (the roll bends the knee, which asks for more roll). */
+const ROLL_ROUNDS = 1;
+/** The ankle's dorsiflexion limit (degrees): the rig's foot flex range (AAOS: dorsiflexion 20). */
+const ANKLE_DORSI_LIMIT = 20;
+/** The ankle-limit roll eases in over this many degrees either side of the limit (design). */
+const ROLL_ONSET = 1.5;
 /** A swinging ankle's dorsiflexion is eased above this (degrees) toward this much more, short of its 20 degree limit (design). */
-const SWING_DORSI_SOFT = 10;
-const SWING_DORSI_ROOM = 9;
+const SWING_DORSI_SOFT = -6;
+const SWING_DORSI_ROOM = 25;
 /** The swing leg's coming heel strike starts to hold the pelvis down this share of a stride before it lands (design). */
-const ANTICIPATE = 0.26;
+const ANTICIPATE = 0.17;
 /** How much the coming heel strike's ask outweighs a fading leg's by the landing (design). */
 const LAND_DOMINANCE = 3;
 /** The coming heel strike's ceiling starts this far above its height and closes on it by the landing (m, design: above any single-support height, so it takes over gradually). */
@@ -678,39 +709,69 @@ export function gaitPose(plan: WalkPlan, t: number, r: RigInstance, o: GaitOptio
   // rises past where the leg reaches its ankle with the knee at `REACH_KNEE`; just after a heel strike at
   // `KNEE_EXTENDED`, easing down), and so is the coming heel strike, fading in, so the heel lands with the knee at
   // `KNEE_EXTENDED`. The ceilings enter by a soft minimum.
-  let sum = 0;
-  let wsum = 0;
-  const ceilings: number[] = [];
+  const standHeight = m.pelvisHeight;
+  const pelvisHeight = (): number => {
+    let sum = 0;
+    let wsum = 0;
+    const ceilings: number[] = [];
+    for (const side of ['l', 'r'] as const) {
+      const f = feet[side];
+      if (f.contact !== 'swing') {
+        sum += f.weight * heightFor(side, f.ankle, f.kneeTarget);
+        wsum += f.weight;
+        const since = f.landedAt === undefined ? Infinity : (t - f.landedAt) / f.strideTicks;
+        ceilings.push(heightFor(side, f.ankle, KNEE_EXTENDED - (KNEE_EXTENDED - REACH_KNEE) * smooth(since / 0.1)));
+      } else if (f.step) {
+        const left = (f.step.land - t) / strideOf(plan, f.step);
+        if (left > ANTICIPATE) continue;
+        const a = smooth(1 - left / ANTICIPATE);
+        // The coming heel strike's ask grows to dominate the blend by the landing (a lifting leg's weight is still fading).
+        const weight = a * (1 + LAND_DOMINANCE * a * a);
+        const landing = footPoint(f.step.to.position, f.step.to.heading, HEEL_STRIKE_PITCH * Math.min(1, rollScale(plan, f.step)), geo[side].heel, geo[side].ankle);
+        const now = rootAt(plan, t).position;
+        const then = rootAt(plan, f.step.land).position;
+        const need = heightFor(side, landing, KNEE_EXTENDED, [base[0] + then[0] - now[0], base[1] + then[1] - now[1]]);
+        sum += weight * need;
+        wsum += weight;
+        ceilings.push(need + (1 - a) * (1 - a) * LAND_CEILING_EASE);
+      }
+    }
+    let h = wsum > 1e-9 ? sum / wsum : m.pelvisHeight - 0.01;
+    if (ceilings.length > 0) {
+      const all = [h, ...ceilings];
+      const lo = Math.min(...all);
+      h = lo - SOFT * Math.log(all.reduce((acc, v) => acc + Math.exp(-(v - lo) / SOFT), 0));
+    }
+    return Math.max(h, standHeight - MAX_DROP);
+  };
+  let h = pelvisHeight();
+  // A planted foot whose ankle would pass its dorsiflexion limit (20 degrees) with the pelvis there rolls over the part
+  // that bears (the heel rises on the ball; on the heel the toes come down sooner) by the excess, and the height is
+  // found again: the raised ankle lifts the pelvis, as a rising heel lifts the body, rather than bending the knee.
+  const plannedPitch = { l: feet.l.pitch, r: feet.r.pitch };
+  for (let pass = 0; pass < 3; pass++) {
+  pose.root.position = [base[0], h - pelvisRest[1], base[1]];
+  let rolled = false;
   for (const side of ['l', 'r'] as const) {
     const f = feet[side];
-    if (f.contact !== 'swing') {
-      sum += f.weight * heightFor(side, f.ankle, f.kneeTarget);
-      wsum += f.weight;
-      const since = f.landedAt === undefined ? Infinity : (t - f.landedAt) / f.strideTicks;
-      ceilings.push(heightFor(side, f.ankle, KNEE_EXTENDED - (KNEE_EXTENDED - REACH_KNEE) * smooth(since / 0.1)));
-    } else if (f.step) {
-      const left = (f.step.land - t) / strideOf(plan, f.step);
-      if (left > ANTICIPATE) continue;
-      const a = smooth(1 - left / ANTICIPATE);
-      // The coming heel strike's ask grows to dominate the blend by the landing (a lifting leg's weight is still fading).
-      const weight = a * (1 + LAND_DOMINANCE * a * a);
-      const landing = footPoint(f.step.to.position, f.step.to.heading, HEEL_STRIKE_PITCH * Math.min(1, rollScale(plan, f.step)), geo[side].heel, geo[side].ankle);
-      const now = rootAt(plan, t).position;
-      const then = rootAt(plan, f.step.land).position;
-      const need = heightFor(side, landing, KNEE_EXTENDED, [base[0] + then[0] - now[0], base[1] + then[1] - now[1]]);
-      sum += weight * need;
-      wsum += weight;
-      ceilings.push(need + (1 - a) * (1 - a) * LAND_CEILING_EASE);
-    }
+    if (!f.place || f.contact === 'swing') continue;
+    const hipNow = add3([base[0], h, base[1]], hipOffset(side));
+    const trial = solveLeg(pose, r, side, hipNow, f.ankle, f.heading).pose;
+    const shin = jointRotation(worldJoints(trial, r), `shin.${side}`);
+    const dorsi = anatomicalAngles(r, `foot.${side}`, quatMultiply(quatConjugate(shin), quatMultiply(yaw(f.heading), pitch(f.pitch))))[0];
+    // The roll starts smoothly: a quadratic blend over ROLL_ONSET either side of the limit (no kink in the motion).
+    const over = dorsi - (ANKLE_DORSI_LIMIT - 0.3);
+    if (over <= -ROLL_ONSET) continue;
+    const excess = over >= ROLL_ONSET ? over : ((over + ROLL_ONSET) * (over + ROLL_ONSET)) / (4 * ROLL_ONSET);
+    const p2 = Math.max(f.pitch - excess, plannedPitch[side] - MAX_ROLL);
+    if (p2 >= f.pitch) continue;
+    const onHeel = f.contact === 'heel';
+    feet[side] = { ...f, pitch: p2, ankle: footPoint(f.place.position, f.heading, p2, onHeel ? geo[side].heel : geo[side].ball, geo[side].ankle), ...(f.contact === 'flat' && excess > 0.5 ? { contact: 'toe' as const } : {}) };
+    rolled = true;
   }
-  let h = wsum > 1e-9 ? sum / wsum : m.pelvisHeight - 0.01;
-  if (ceilings.length > 0) {
-    const all = [h, ...ceilings];
-    const lo = Math.min(...all);
-    h = lo - SOFT * Math.log(all.reduce((acc, v) => acc + Math.exp(-(v - lo) / SOFT), 0));
+  if (!rolled) break;
+  h = pelvisHeight();
   }
-  const standHeight = m.pelvisHeight;
-  h = Math.max(h, standHeight - MAX_DROP);
   pose.root.position = [base[0], h - pelvisRest[1], base[1]];
   const hips = { l: add3([base[0], h, base[1]], hipOffset('l')), r: add3([base[0], h, base[1]], hipOffset('r')) };
   const low = standHeight - MAX_DROP;
@@ -779,11 +840,12 @@ export function gaitPose(plan: WalkPlan, t: number, r: RigInstance, o: GaitOptio
       const knee0 = span - soft;
       if (dl > knee0) ankle = add3(hip, d.map((x) => (x * (soft > 1e-9 ? span - soft * Math.exp(-(dl - knee0) / soft) : span)) / dl) as Vec3);
     }
-    // A foot on its ball (flat or rising) whose ankle has run out of dorsiflexion (20 degrees) cannot keep its planned
-    // pitch: the clamp would turn it heel-up about the ankle and push the ball into the ground. Instead its heel rises:
-    // the foot rolls over the ball by the shortfall and the leg is solved again (a few rounds; raising the ankle eases
-    // the shank's lean).
+    // A planted foot whose ankle has run out of dorsiflexion (20 degrees) cannot keep its planned pitch: the clamp would
+    // turn it toes-down about the ankle, lifting its heel off its point (on the heel) or pushing its ball into the
+    // ground (on the ball). Instead it rolls over the part that bears by the shortfall: on the heel the toes come down
+    // sooner, on the ball the heel rises; the leg is solved again (a few rounds).
     const onBall = f.place !== undefined && (f.contact === 'flat' || f.contact === 'toe' || f.contact === 'stand');
+    const onHeel = f.place !== undefined && f.contact === 'heel';
     let footPitch = f.pitch;
     let solved = solveLeg(posed, r, side, hip, ankle, f.heading);
     for (let round = 0; ; round++) {
@@ -798,19 +860,22 @@ export function gaitPose(plan: WalkPlan, t: number, r: RigInstance, o: GaitOptio
       }
       const clamped = clampJoint(r, `foot.${side}`, footLocal).local;
       solved.pose.local.set(clamped, JOINT_INDEX[`foot.${side}`] * 4);
-      if (!onBall || round >= 3) break;
+      if ((!onBall && !onHeel) || round >= ROLL_ROUNDS) break;
       const fwd = quatRotate(quatMultiply(jointRotation(w, `shin.${side}`), clamped), [0, 0, 1]);
       const actual = Math.atan2(fwd[1], Math.hypot(fwd[0], fwd[2])) / DEG;
-      if (actual > footPitch - 0.1) break;
-      footPitch = actual - 0.2;
-      ankle = footPoint(f.place!.position, f.heading, footPitch, geo[side].ball, geo[side].ankle);
+      if (actual > footPitch - 0.1 || footPitch <= f.pitch - MAX_ROLL) break;
+      // Rolling raises the ankle, which bends the knee and leans the shank, which asks for more roll: two answers can
+      // satisfy the limit (a little roll on a straight knee, much roll on a bent one). Small steps from the plan, and a
+      // cap, keep to the first.
+      footPitch = Math.max(actual - 0.2, footPitch - ROLL_STEP, f.pitch - MAX_ROLL);
+      ankle = footPoint(f.place!.position, f.heading, footPitch, onHeel ? geo[side].heel : geo[side].ball, geo[side].ankle);
       solved = solveLeg(posed, r, side, hip, ankle, f.heading);
     }
     if (footPitch < f.pitch - 0.5 && feet[side].contact === 'flat') feet[side] = { ...feet[side], contact: 'toe' };
     posed = solved.pose;
     residual[side] = solved.residual;
     if (solved.diagnostic && f.contact !== 'swing') diagnostics.push(solved.diagnostic);
-    if (f.toeFlex === undefined || footPitch < f.pitch) {
+    if (f.toeFlex === undefined || (onBall && footPitch < f.pitch)) {
       const w2 = worldJoints(posed, r);
       const toeLocal = quatMultiply(quatConjugate(jointRotation(w2, `foot.${side}`)), yaw(f.heading));
       posed.local.set(clampJoint(r, `toe.${side}`, toeLocal).local, JOINT_INDEX[`toe.${side}`] * 4);

@@ -9,6 +9,8 @@ import {
   jointPosition,
   LOCK_REACH,
   LOCK_TWIST,
+  HIP_TURN,
+  stanceTwist,
   MAX_STEP_GAIT,
   MAX_STEP_TO_HIP,
   REFERENCE_HIP_HEIGHT,
@@ -341,5 +343,37 @@ describe('fix round 1: the root timeline and the planner', () => {
     expect(d?.code).toBe(RECOVERY_STEP);
     expect(d?.bound).toBe(LOCK_TWIST);
     expect(d?.measured).toBeCloseTo(45, 6);
+  });
+});
+
+describe('fix round 2: start turns and bends', () => {
+  it('a walk starting with any turn in place from 0 to 180 degrees keeps every planted foot within the hip\'s turn', () => {
+    for (let deg = 0; deg <= 180; deg += 5) {
+      const a = (deg * Math.PI) / 180;
+      const plan = planWalk([[0, 0], [Math.sin(a) * 1.5, Math.cos(a) * 1.5]], DEFAULT_WALK, START);
+      expect(stanceTwist(plan) / DEG, `${deg}`).toBeLessThanOrEqual(HIP_TURN + 1e-6);
+    }
+  });
+
+  it('every bend from 10 to 170 degrees keeps the route within 15 cm of the commanded path (ruling R17)', () => {
+    for (let deg = 10; deg <= 170; deg += 5) {
+      const a = (deg * Math.PI) / 180;
+      const path: Vec2[] = [[0, 0], [0, 3], [Math.sin(a) * 3, 3 + Math.cos(a) * 3]];
+      const route = walkRoute(path, DEFAULT_WALK.speed);
+      let worst = 0;
+      for (const p of route) {
+        let best = Infinity;
+        for (let i = 0; i + 1 < path.length; i++) {
+          const s0 = path[i];
+          const s1 = path[i + 1];
+          const dx = s1[0] - s0[0];
+          const dz = s1[1] - s0[1];
+          const u = Math.max(0, Math.min(1, ((p[0] - s0[0]) * dx + (p[1] - s0[1]) * dz) / (dx * dx + dz * dz)));
+          best = Math.min(best, Math.hypot(s0[0] + dx * u - p[0], s0[1] + dz * u - p[1]));
+        }
+        worst = Math.max(worst, best);
+      }
+      expect(worst, `${deg}`).toBeLessThanOrEqual(0.15);
+    }
   });
 });
