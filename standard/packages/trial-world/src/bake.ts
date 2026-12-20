@@ -15,10 +15,16 @@
  *
  * Filtering. Each set is sampled from a box-filtered level whose texel is the output texel (level
  * chosen by the ratio of metres per texel; bilinear within it). Colours blend in linear light.
+ *
+ * The painted relief (`job.relief`, world revision 2; relief.ts): where the stony sets (granite, stone,
+ * sandstone, strata, by name) weigh, the relief's contributions for the texel's size go into the base colour
+ * (a multiplier in linear light), the roughness, the sky occlusion (a multiplier) and the normal (added to the
+ * height slopes). They are functions of world position and the texel size only, so seams stay bit-identical.
  */
 import type { RawImage } from '@pof-std/engine-cook';
 import type { GroundSet } from './groundSets.ts';
 import { createOccluderIndex } from './occluderIndex.ts';
+import { reliefSample, type ReliefParams, type ReliefSample } from './relief.ts';
 import type { WorldFn } from './worldFn.ts';
 
 export interface Occluder {
@@ -35,6 +41,8 @@ export interface BakeJob {
   occluders: Occluder[];
   /** The light map's interior side; its gutter is `gutter * lightTexels / texels` (an integer). */
   lightTexels: number;
+  /** The painted relief's profile; absent: none (a revision 1 world). */
+  relief?: ReliefParams;
 }
 
 export interface TerrainMaps {
@@ -55,6 +63,8 @@ export const SUN_DIRECTION: readonly [number, number, number] = (() => {
   return Object.freeze([v[0] / l, v[1] / l, v[2] / l] as [number, number, number]);
 })();
 
+/** The ground sets the painted relief reads as stony ground. */
+const STONY_SETS = new Set(['granite', 'stone', 'sandstone', 'strata']);
 /** The finest lattice step for weights, normals, occlusion and sun (metres). */
 const LATTICE_MIN = 0.25;
 /** Sky occlusion: horizon scan of 16 directions to 24 m at these distances. */
@@ -648,6 +658,9 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
   const sr = new Float64Array(K), sg = new Float64Array(K), sbl = new Float64Array(K);
   const ssx = new Float64Array(K), ssy = new Float64Array(K), sro = new Float64Array(K), ssc = new Float64Array(K);
   const fetched = new Float64Array(14);
+  const relief = o.relief;
+  const stonySets = sets.map((s, k) => (STONY_SETS.has(s.name) ? k : -1)).filter((k) => k >= 0);
+  const rs: ReliefSample = { r: 0, g: 0, b: 0, rough: 0, occ: 0, sx: 0, sz: 0 };
   for (let j = 0; j < N; j++) {
     const zk = rowK[j];
     const zt = rowT[j];
@@ -696,23 +709,30 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
         ro += b * sro[q];
       }
       const inv = 1 / total;
+      let stony = 0;
+      if (relief !== undefined) {
+        for (const k of stonySets) stony += wl[n00 * K + k] * a00 + wl[(n00 + 1) * K + k] * a10 + wl[(n00 + nx) * K + k] * a01 + wl[(n00 + nx + 1) * K + k] * a11;
+        reliefSample(relief, colX[i], rowZ[j], stony, outMetres, rs);
+      } else {
+        rs.r = rs.g = rs.b = rs.rough = rs.occ = rs.sx = rs.sz = 0;
+      }
       const out = (j * N + i) * 4;
-      base[out] = encodeSrgb(lr * inv);
-      base[out + 1] = encodeSrgb(lg * inv);
-      base[out + 2] = encodeSrgb(lb * inv);
+      base[out] = encodeSrgb(lr * inv * (1 + rs.r));
+      base[out + 1] = encodeSrgb(lg * inv * (1 + rs.g));
+      base[out + 2] = encodeSrgb(lb * inv * (1 + rs.b));
       base[out + 3] = 255;
       // World normal: the heightfield's gradient plus the detail's (+y in the tile is -z in the world).
       const hxs = slopeX[n00] * a00 + slopeX[n00 + 1] * a10 + slopeX[n00 + nx] * a01 + slopeX[n00 + nx + 1] * a11;
       const hzs = slopeZ[n00] * a00 + slopeZ[n00 + 1] * a10 + slopeZ[n00 + nx] * a01 + slopeZ[n00 + nx + 1] * a11;
-      const NX = dx * inv - hxs;
-      const NZ = -dy * inv - hzs;
+      const NX = dx * inv - hxs - rs.sx;
+      const NZ = -dy * inv - hzs - rs.sz;
       const len = 1 / Math.sqrt(NX * NX + 1 + NZ * NZ);
       normal[out] = toByte(NX * len * 0.5 + 0.5);
       normal[out + 1] = toByte(len * 0.5 + 0.5);
       normal[out + 2] = toByte(NZ * len * 0.5 + 0.5);
       normal[out + 3] = 255;
-      orm[out] = toByte(sky[n00] * a00 + sky[n00 + 1] * a10 + sky[n00 + nx] * a01 + sky[n00 + nx + 1] * a11);
-      orm[out + 1] = toByte(ro * inv);
+      orm[out] = toByte((sky[n00] * a00 + sky[n00 + 1] * a10 + sky[n00 + nx] * a01 + sky[n00 + nx + 1] * a11) * (1 + rs.occ));
+      orm[out + 1] = toByte(ro * inv + rs.rough);
       orm[out + 2] = 0;
       orm[out + 3] = 255;
     }

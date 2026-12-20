@@ -18,8 +18,9 @@ export function yawQuat(yaw: number): [number, number, number, number] {
   return [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
 }
 
-/** The yaw of a rotation about +Y given as a quaternion (x, y, z, w). */
+/** The yaw of a rotation about +Y given as a quaternion (x, y, z, w); throws for one that also tilts (a grounded rock's). */
 export function quatYaw(q: readonly number[]): number {
+  if (Math.abs(q[0]) > 1e-12 || Math.abs(q[2]) > 1e-12) throw new RangeError(`quatYaw: ${q.join(', ')} is not a turn about +Y alone`);
   return 2 * Math.atan2(q[1], q[3]);
 }
 

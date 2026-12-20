@@ -29,8 +29,11 @@
  * - Rocks (`kind: 'rock'`) from a seeded Poisson-disc set, each kept with probability equal to the
  *   stony ground weight (stone, granite, strata, sandstone), never on a road, in the town, below
  *   `waterline + 0.2` or in the bridge site; scale 0.7..1.4, random yaw, at most 24 per cell, entity
- *   `cellEntityId(grid, x, z, 1 + k)` in the rock's cell.
- * - A world-space collision box per building and per rock taller than 1 m, in every cell it overlaps.
+ *   `cellEntityId(grid, x, z, 1 + k)` in the rock's cell. With `recipe.rocks` (world revision 2) the rocks
+ *   are clusters instead (rockClusters.ts): each grounded on the terrain with a full rotation (grounding.ts),
+ *   the dominant marked `dominant: true`, listed cluster by cluster, dominant first; `rocks` says what was kept.
+ * - A world-space collision box per building and per rock taller than 1 m, in every cell it overlaps. A
+ *   grounded rock's box is `rockBox`: the bounds of its fully rotated mesh bounds, clipped at the ground.
  */
 import type { CellEntry, World } from '@pof-std/contracts';
 import { cellAt, cellEntityId, cellIndex, reservedEntityBase } from '@pof-std/engine-world';
@@ -39,6 +42,7 @@ import { assetSize, type KitAsset } from './kits/kitTypes.ts';
 import { poissonDisc } from './poisson.ts';
 import { MAX_BUILDINGS, type Recipe } from './recipe.ts';
 import { rng } from './rng.ts';
+import { placeRockClusters } from './rockClusters.ts';
 import { townStreets } from './streets.ts';
 import { PROP_OFFSET, planTown, type TownPlan } from './townPlan.ts';
 import { GROUND_MATERIALS, type WorldFn } from './worldFn.ts';
@@ -47,12 +51,17 @@ export interface Site {
   entity: number;
   asset: string;
   t: [number, number, number];
-  /** Quaternion (x, y, z, w); every site turns about +Y only. */
+  /**
+   * Quaternion (x, y, z, w). Every site turns about +Y only, except a grounded rock of a revision 2 world
+   * (`dominant` present), whose rotation also tilts it onto the ground (`quatYaw` refuses such a rotation).
+   */
   r: [number, number, number, number];
   s: number;
   cell: { x: number; z: number };
   /** RGBA 0..255 the base colour is multiplied by (the street town's buildings); absent: white. */
   tint?: [number, number, number, number];
+  /** A rock of a revision 2 world: true for its cluster's dominant, false for the others; absent on every other site. */
+  dominant?: boolean;
 }
 
 export type Box = CellEntry['sim']['boxes'][number];
@@ -69,6 +78,12 @@ export interface Layout {
   town: { buildings: Site[]; interiorOf: string; cross?: number; orbitRadius: number; plan?: TownPlan };
   bridge: World['mutationSites'][number];
   boxes: Map<number /* cellIndex */, Box[]>;
+  /**
+   * Present exactly when the recipe has `rocks`: every kept cluster's rock entities (the dominant first), their
+   * radii (half the mean footprint side, scaled: what the planner spaced them by) and its centre; the rocks
+   * refused by the burial rule or dropped with them, and the clusters dropped whole.
+   */
+  rocks?: { clusters: { centre: Vec2; entities: number[]; radii: number[] }[]; refused: number; dropped: number; droppedClusters: { refused: number; cap: number } };
 }
 
 export const BUILDING_STRIDE = 64;
@@ -304,26 +319,40 @@ export function planLayout(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): Lay
   const inBridge = (x: number, z: number): boolean => x >= bridge.min[0] && x <= bridge.max[0] && z >= bridge.min[2] && z <= bridge.max[2];
 
   /* -- rocks */
-  const L = g.cellsX * g.cellSize;
-  const rand = rng(recipe.seed, 210);
-  const points = poissonDisc(g.originX, g.originZ, g.originX + L, g.originZ + g.cellsZ * g.cellSize, ROCK_SPACING, rand);
-  const perCell = new Map<number, number>();
-  const w = new Float32Array(GROUND_MATERIALS.length);
   const rocks: Site[] = [];
-  for (const [x, z] of points) {
-    const keep = rand(), which = rand(), scale = 0.7 + 0.7 * rand(), yaw = (rand() * 2 - 1) * Math.PI;
-    if (fn.townMask(x, z) > 0 || fn.roadMask(x, z) > 0.5 || inBridge(x, z)) continue;
-    if (fn.height(x, z) < fn.waterline + 0.2) continue;
-    fn.weights(x, z, w);
-    const stony = STONY.reduce((sum, m) => sum + w[m], 0);
-    if (keep >= stony) continue;
-    const cell = cellAt(g, x, z);
-    if (cell === undefined) continue;
-    const ci = cellIndex(g, cell.x, cell.z);
-    const k = perCell.get(ci) ?? 0;
-    if (k >= ROCKS_PER_CELL) continue;
-    perCell.set(ci, k + 1);
-    rocks.push(siteAt(cellEntityId(g, cell.x, cell.z, 1 + k), pick(rockAssets, which).id, x, z, yaw, scale));
+  const rockBoxes = new Map<number /* entity */, Box>();
+  let rockInfo: Layout['rocks'];
+  if (recipe.rocks !== undefined) {
+    const excluded = (x: number, z: number): boolean => fn.townMask(x, z) > 0 || fn.roadMask(x, z) > 0.5 || inBridge(x, z) || fn.height(x, z) < fn.waterline + 0.2;
+    const placed = placeRockClusters(recipe, fn, rockAssets, excluded);
+    for (const c of placed.clusters) {
+      for (const p of c.rocks) {
+        rocks.push({ entity: p.entity, asset: p.asset, t: p.t, r: p.r, s: p.s, cell: p.cell, dominant: p.dominant });
+        if (p.height > 1) rockBoxes.set(p.entity, { min: p.box.min, max: p.box.max, entity: p.entity });
+      }
+    }
+    rockInfo = { clusters: placed.clusters.map((c) => ({ centre: c.centre, entities: c.rocks.map((p) => p.entity), radii: c.rocks.map((p) => p.radius) })), refused: placed.refused, dropped: placed.dropped, droppedClusters: placed.droppedClusters };
+  } else {
+    const L = g.cellsX * g.cellSize;
+    const rand = rng(recipe.seed, 210);
+    const points = poissonDisc(g.originX, g.originZ, g.originX + L, g.originZ + g.cellsZ * g.cellSize, ROCK_SPACING, rand);
+    const perCell = new Map<number, number>();
+    const w = new Float32Array(GROUND_MATERIALS.length);
+    for (const [x, z] of points) {
+      const keep = rand(), which = rand(), scale = 0.7 + 0.7 * rand(), yaw = (rand() * 2 - 1) * Math.PI;
+      if (fn.townMask(x, z) > 0 || fn.roadMask(x, z) > 0.5 || inBridge(x, z)) continue;
+      if (fn.height(x, z) < fn.waterline + 0.2) continue;
+      fn.weights(x, z, w);
+      const stony = STONY.reduce((sum, m) => sum + w[m], 0);
+      if (keep >= stony) continue;
+      const cell = cellAt(g, x, z);
+      if (cell === undefined) continue;
+      const ci = cellIndex(g, cell.x, cell.z);
+      const k = perCell.get(ci) ?? 0;
+      if (k >= ROCKS_PER_CELL) continue;
+      perCell.set(ci, k + 1);
+      rocks.push(siteAt(cellEntityId(g, cell.x, cell.z, 1 + k), pick(rockAssets, which).id, x, z, yaw, scale));
+    }
   }
 
   /* -- collision boxes */
@@ -331,11 +360,20 @@ export function planLayout(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): Lay
   const addBox = (site: Site): void => {
     const asset = byId.get(site.asset);
     if (asset === undefined) return;
-    const h = assetSize(asset)[1] * site.s;
-    if ((asset.kind === 'rock' || asset.kind === 'furniture') && h <= 1) return;
-    const poly = placedRect(asset.footprint.min, asset.footprint.max, [site.t[0], site.t[2]], quatYaw(site.r), site.s);
-    const [x0, z0, x1, z1] = boundsOf(poly);
-    const box: Box = { min: [x0, site.t[1], z0], max: [x1, site.t[1] + h, z1], entity: site.entity };
+    let box: Box;
+    if (site.dominant !== undefined) {
+      const b = rockBoxes.get(site.entity);
+      if (b === undefined) return;
+      box = b;
+    } else {
+      const h = assetSize(asset)[1] * site.s;
+      if ((asset.kind === 'rock' || asset.kind === 'furniture') && h <= 1) return;
+      const poly = placedRect(asset.footprint.min, asset.footprint.max, [site.t[0], site.t[2]], quatYaw(site.r), site.s);
+      const [x0, z0, x1, z1] = boundsOf(poly);
+      box = { min: [x0, site.t[1], z0], max: [x1, site.t[1] + h, z1], entity: site.entity };
+    }
+    const [x0, , z0] = box.min;
+    const [x1, , z1] = box.max;
     const cx0 = Math.max(0, Math.floor((x0 - g.originX) / g.cellSize));
     const cz0 = Math.max(0, Math.floor((z0 - g.originZ) / g.cellSize));
     const cx1 = Math.min(g.cellsX - 1, Math.ceil((x1 - g.originX) / g.cellSize) - 1);
@@ -353,6 +391,8 @@ export function planLayout(recipe: Recipe, fn: WorldFn, assets: KitAsset[]): Lay
   for (const s of rocks) addBox(s);
   for (const s of townProps) addBox(s);
 
-  return { sites: [...buildings, ...abutSites, ...rocks, ...townProps], town, bridge, boxes };
+  const layout: Layout = { sites: [...buildings, ...abutSites, ...rocks, ...townProps], town, bridge, boxes };
+  if (rockInfo !== undefined) layout.rocks = rockInfo;
+  return layout;
 }
 

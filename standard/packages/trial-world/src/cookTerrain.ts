@@ -18,12 +18,13 @@ import type { BakeJob, Occluder, TerrainMaps } from './bake.ts';
 import { createBakePool, type BakePool } from './bakePool.ts';
 import type { GroundSet } from './groundSets.ts';
 import { lightGutterFor, lightTexelsFor, type Recipe } from './recipe.ts';
+import { defaultRelief } from './relief.ts';
 import type { WorldFn } from './worldFn.ts';
 
 /** Bump when the bake's output for the same key changes in a way the code digest cannot see. */
-export const BAKE_VERSION = 1;
+export const BAKE_VERSION = 2;
 /** Every file the bake worker runs (bakeWorkerMain.ts and what it imports); a bake cache key holds their digest. */
-export const BAKE_CODE_FILES: readonly URL[] = ['./bake.ts', './bakeWorkerMain.ts', './groundSets.ts', './occluderIndex.ts', './rng.ts', './streets.ts', './townGrid.ts', './worldFn.ts']
+export const BAKE_CODE_FILES: readonly URL[] = ['./bake.ts', './bakeWorkerMain.ts', './groundSets.ts', './occluderIndex.ts', './relief.ts', './rng.ts', './streets.ts', './townGrid.ts', './worldFn.ts']
   .map((f) => new URL(f, import.meta.url));
 /** `sourceDigest(BAKE_CODE_FILES)`. */
 export const bakeCodeDigest = (): string => sourceDigest(BAKE_CODE_FILES);
@@ -111,6 +112,13 @@ export function terrainMaterial(t: TerrainTextures, texels: number, gutter: numb
   };
 }
 
+/** The bake job of a region; the painted relief belongs to revision 2 worlds (a recipe with `rocks`), and the job carries it, so it is in the cache key. */
+export function terrainBakeJob(recipe: Recipe, r: Region, occluders: Occluder[]): BakeJob {
+  const j: BakeJob = { minX: r.minX, minZ: r.minZ, size: r.size, texels: r.texels, gutter: recipe.gutter, occluders, lightTexels: lightTexelsFor(r.texels) };
+  if (recipe.rocks !== undefined) j.relief = defaultRelief(recipe.seed);
+  return j;
+}
+
 export interface TerrainCookerOptions {
   recipe: Recipe;
   store: BlobStore;
@@ -141,7 +149,7 @@ export function createTerrainCooker(o: TerrainCookerOptions): TerrainCooker {
   const near = (r: Region): Occluder[] =>
     o.occluders.filter((b) => b.max[0] >= r.minX - OCCLUDER_REACH && b.min[0] <= r.minX + r.size + OCCLUDER_REACH
       && b.max[2] >= r.minZ - OCCLUDER_REACH && b.min[2] <= r.minZ + r.size + OCCLUDER_REACH);
-  const job = (r: Region) => ({ minX: r.minX, minZ: r.minZ, size: r.size, texels: r.texels, gutter: recipe.gutter, occluders: near(r), lightTexels: lightTexelsFor(r.texels) });
+  const job = (r: Region): BakeJob => terrainBakeJob(recipe, r, near(r));
   const keyOf = (r: Region) => bakeCacheKey(recipe, o.groundKey, job(r), o.tool.sha256);
 
   return {

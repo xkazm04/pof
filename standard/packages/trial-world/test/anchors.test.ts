@@ -1,6 +1,6 @@
 /**
  * The review set's anchors (phase 3, Task 3, ledger R6) and the street town's routes on the committed r2
- * recipe: every anchor whose source is `town` or `terrain` resolves, the town ones inside the town, each on
+ * recipe: every anchor whose source is `town`, `terrain` or `rocks` resolves, the town ones inside the town, each on
  * dry ground and off every building footprint; `town-orbit` becomes a walk through the streets.
  */
 import { readFileSync } from 'node:fs';
@@ -46,12 +46,32 @@ describe('resolveAnchors on the r2 recipe', () => {
   const w = world(R2);
   const { fn, layout, anchors } = w;
   const plan = layout.town.plan!;
-  const wanted = Object.entries(REVIEW.anchors).filter(([, a]) => a.source === 'town' || a.source === 'terrain').map(([id, a]) => ({ id, ...a }));
+  const wanted = Object.entries(REVIEW.anchors).filter(([, a]) => ['town', 'terrain', 'rocks'].includes(a.source)).map(([id, a]) => ({ id, ...a }));
 
-  it('resolves every town and terrain anchor of the committed review set, and no other source yet', () => {
-    expect(wanted.length).toBe(11);
+  it('resolves every town, terrain and rocks anchor of the committed review set, and no other source yet', () => {
+    expect(wanted.length).toBe(13);
     for (const a of wanted) expect(anchors.has(a.id), a.id).toBe(true);
-    for (const id of anchors.keys()) expect(['town', 'terrain'], id).toContain(REVIEW.anchors[id]?.source);
+    for (const id of anchors.keys()) expect(['town', 'terrain', 'rocks'], id).toContain(REVIEW.anchors[id]?.source);
+  });
+
+  it('places the rock anchors as their words say', () => {
+    const siteOf = new Map(layout.sites.map((s) => [s.entity, s]));
+    const dominants = layout.rocks!.clusters.map((c) => siteOf.get(c.entities[0])!);
+    const sunYaw = yawOf(0.45, 0.55);
+    // rock-cluster-1: at the foot of a dominant (beside it, within a few metres), facing within 75 degrees of sunward,
+    // and no dominant on stony ground is nearer the town than its rock... is checked by the resolver's order; here the foot.
+    const rc = anchors.get('rock-cluster-1')!;
+    const near = dominants.map((d) => ({ d, k: Math.hypot(d.t[0] - rc.x, d.t[2] - rc.z) })).sort((p, q) => p.k - q.k)[0];
+    expect(near.k).toBeLessThan(6);
+    expect(angle(rc.yaw, sunYaw)).toBeLessThanOrEqual((75 * Math.PI) / 180 + 1e-9);
+    const away = yawOf(rc.x - near.d.t[0], rc.z - near.d.t[2]);
+    expect(angle(rc.yaw, away)).toBeLessThan(1e-6);
+    // orbit-1: at a dominant at least 150 m from the town, facing down the sun's direction.
+    const ob = anchors.get('orbit-1')!;
+    const d = dominants.find((s) => s.t[0] === ob.x && s.t[2] === ob.z);
+    expect(d).toBeDefined();
+    expect(Math.hypot(ob.x - TX, ob.z - TZ)).toBeGreaterThanOrEqual(150);
+    expect(angle(ob.yaw, yawOf(-0.45, -0.55))).toBeLessThan(1e-9);
   });
 
   it('puts the town anchors inside the town radius and every anchor on dry ground off every building footprint', () => {
@@ -151,6 +171,7 @@ describe('resolveAnchors on the r2 recipe', () => {
     const layout1 = planLayout(r1, fn1, ASSETS);
     const a = resolveAnchors({ recipe: r1, fn: fn1, layout: layout1, teleports: [] });
     for (const id of a.keys()) expect(REVIEW.anchors[id].source).toBe('terrain');
+    expect(a.has('rock-cluster-1')).toBe(false);
     // and generateWorld writes none of them into a world without a plan.
     const five = w.teleports.slice(0, 5);
     expect(worldTeleports({ recipe: r1, fn: fn1, layout: layout1, teleports: five })).toBe(five);

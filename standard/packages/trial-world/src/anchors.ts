@@ -27,10 +27,25 @@
  *   pointing away from the town first) along which 300 m of ground stays in view from eye height (every 4 m
  *   sample at least as high in the view as all before it, within 0.002), the ray clear of the town and, with
  *   30 m behind the point, inside the route margin.
+ *
+ * `rocks` (only with `recipe.rocks`: the clusters of layout.rocks; a rock is a disc of its planner radius; its
+ * edge in a direction is where that direction leaves its collision box, or its radius when it has none;
+ * "sunward" is SUN_DIRECTION laid flat):
+ * - `rock-cluster-1`: of the cluster dominants, nearest the town centre first, the first on open stony ground
+ *   (stony weight at least 0.5 at its centre, at its foot and 4 m out; slope under 0.35 at its foot; dry, off
+ *   roads) with a direction (sunward first, then 15 degree steps out to 75 degrees either side) along which 4 m
+ *   of ground from its foot stays 0.3 m clear of every other rock: at the foot (0.3 m beyond its edge along
+ *   that direction), facing along it.
+ * - `orbit-1`: of the dominants at least 150 m from the town centre, nearest first, the first on open ground
+ *   (slope under 0.3, dry, off roads) whose ground shadow (away from the sun, from its radius out to where its
+ *   box top's shadow falls on flat ground, as wide as the rock) every other rock keeps `SHADOW_PAD` clear of,
+ *   with the 36 m orbit circle inside the route margin: at the rock's centre, facing down the sun's direction.
  */
 import type { World } from '@pof-std/contracts';
-import { yawOf, type Vec2 } from './geometry2d.ts';
-import type { Layout } from './layout.ts';
+import { SUN_DIRECTION } from './bake.ts';
+import { segmentDistSq, yawOf, type Vec2 } from './geometry2d.ts';
+import type { Box, Layout } from './layout.ts';
+import { stonyWeight } from './rockClusters.ts';
 import type { Recipe } from './recipe.ts';
 import type { WorldFn } from './worldFn.ts';
 
@@ -48,6 +63,8 @@ export type AnchorSource = 'town' | 'terrain' | 'rocks' | 'river' | 'figure';
 type Resolver = (w: AnchorWorld) => Map<string, Pose>;
 
 const THRESHOLD = 0.15;
+/** Metres another rock keeps from orbit-1's ground shadow. */
+const SHADOW_PAD = 0.2;
 const EYE = 1.7;
 
 const pose = (fn: WorldFn, p: Vec2, look: Vec2): Pose => ({ x: p[0], y: fn.height(p[0], p[1]), z: p[1], yaw: yawOf(look[0], look[1]) });
@@ -167,8 +184,83 @@ function terrainAnchors({ recipe, fn, teleports }: AnchorWorld): Map<string, Pos
   return out;
 }
 
+function rockAnchors({ recipe, fn, layout }: AnchorWorld): Map<string, Pose> {
+  const out = new Map<string, Pose>();
+  if (layout.rocks === undefined) return out;
+  const [tx, tz] = recipe.town.centre;
+  const boxOf = new Map<number, Box>();
+  for (const list of layout.boxes.values()) for (const b of list) boxOf.set(b.entity, b);
+  const siteOf = new Map(layout.sites.map((s) => [s.entity, s]));
+  const rocks = layout.rocks.clusters.flatMap((c) => c.entities.map((e) => siteOf.get(e)!));
+  const centreOf = (e: number): Vec2 => { const s = siteOf.get(e)!; return [s.t[0], s.t[2]]; };
+  const radii = new Map(layout.rocks.clusters.flatMap((c) => c.entities.map((e, k): [number, number] => [e, c.radii[k]])));
+  const radius = (e: number): number => radii.get(e)!;
+  /** Distance from the rock's centre to its box edge along the unit direction d. */
+  const edge = (e: number, d: Vec2): number => {
+    const b = boxOf.get(e);
+    if (b === undefined) return radius(e);
+    const c = centreOf(e);
+    const ex = Math.abs(d[0]) < 1e-9 ? Infinity : (d[0] > 0 ? b.max[0] - c[0] : c[0] - b.min[0]) / Math.abs(d[0]);
+    const ez = Math.abs(d[1]) < 1e-9 ? Infinity : (d[1] > 0 ? b.max[2] - c[1] : c[1] - b.min[2]) / Math.abs(d[1]);
+    return Math.min(ex, ez);
+  };
+  const clear = (self: number, a: Vec2, b: Vec2, pad: number): boolean =>
+    rocks.every((s) => s.entity === self || Math.sqrt(segmentDistSq(s.t[0], s.t[2], a, b)) > radius(s.entity) + pad);
+  const dry = (x: number, z: number): boolean => fn.height(x, z) >= fn.waterline + 0.3 && fn.roadMask(x, z) < 0.5;
+  const sh = Math.hypot(SUN_DIRECTION[0], SUN_DIRECTION[2]);
+  const sun: Vec2 = [SUN_DIRECTION[0] / sh, SUN_DIRECTION[2] / sh];
+  const sunYaw = yawOf(sun[0], sun[1]);
+  const dominants = layout.rocks.clusters.map((c) => c.entities[0]);
+  const byDistance = (es: number[]): number[] => es.map((e) => ({ e, d: Math.hypot(centreOf(e)[0] - tx, centreOf(e)[1] - tz) })).sort((p, q) => p.d - q.d || p.e - q.e).map((o) => o.e);
+
+  /* -- rock-cluster-1 */
+  const offsets = [0, ...[1, 2, 3, 4, 5].flatMap((k) => [k, -k])].map((k) => (k * Math.PI) / 12);
+  found: for (const e of byDistance(dominants)) {
+    const c = centreOf(e);
+    if (stonyWeight(fn, c[0], c[1]) < 0.5) continue;
+    for (const off of offsets) {
+      const d: Vec2 = [Math.sin(sunYaw + off), Math.cos(sunYaw + off)];
+      const foot: Vec2 = [c[0] + d[0] * (edge(e, d) + 0.3), c[1] + d[1] * (edge(e, d) + 0.3)];
+      const end: Vec2 = [foot[0] + d[0] * 4, foot[1] + d[1] * 4];
+      if (!dry(foot[0], foot[1]) || !dry(end[0], end[1]) || slopeAt(fn, foot[0], foot[1]) >= 0.35) continue;
+      if (stonyWeight(fn, foot[0], foot[1]) < 0.5 || stonyWeight(fn, end[0], end[1]) < 0.5) continue;
+      if (!clear(e, foot, end, 0.3)) continue;
+      out.set('rock-cluster-1', pose(fn, foot, d));
+      break found;
+    }
+  }
+
+  /* -- orbit-1 */
+  const g = recipe.grid;
+  const m = recipe.routes.margin + 36;
+  const tanE = SUN_DIRECTION[1] / sh;
+  const shadow: Vec2 = [-sun[0], -sun[1]];
+  for (const e of byDistance(dominants)) {
+    const c = centreOf(e);
+    if (Math.hypot(c[0] - tx, c[1] - tz) < 150) continue;
+    if (c[0] - m < g.originX || c[0] + m > g.originX + g.cellsX * g.cellSize || c[1] - m < g.originZ || c[1] + m > g.originZ + g.cellsZ * g.cellSize) continue;
+    if (!dry(c[0], c[1]) || slopeAt(fn, c[0], c[1]) >= 0.3) continue;
+    const top = (boxOf.get(e)?.max[1] ?? siteOf.get(e)!.t[1] + 1) - fn.height(c[0], c[1]);
+    // The ground shadow beyond the rock: along the shadow from the rock's radius to that plus top / tan(elevation),
+    // as wide as the rock. Another rock's disc must stay SHADOW_PAD clear of that rectangle.
+    const re = radius(e);
+    const far = re + Math.max(0, top) / tanE;
+    const blocked = rocks.some((s) => {
+      if (s.entity === e) return false;
+      const dx = s.t[0] - c[0], dz = s.t[2] - c[1];
+      const a = dx * shadow[0] + dz * shadow[1], l = dx * shadow[1] - dz * shadow[0];
+      const qa = Math.min(far, Math.max(re, a)), ql = Math.min(re, Math.max(-re, l));
+      return Math.hypot(a - qa, l - ql) < radius(s.entity) + SHADOW_PAD;
+    });
+    if (blocked) continue;
+    out.set('orbit-1', pose(fn, c, shadow));
+    break;
+  }
+  return out;
+}
+
 /** The resolvers by source; later tasks add theirs. */
-export const ANCHOR_RESOLVERS: Partial<Record<AnchorSource, Resolver>> = { town: townAnchors, terrain: terrainAnchors };
+export const ANCHOR_RESOLVERS: Partial<Record<AnchorSource, Resolver>> = { town: townAnchors, terrain: terrainAnchors, rocks: rockAnchors };
 const SOURCES: AnchorSource[] = ['town', 'terrain', 'rocks', 'river', 'figure'];
 
 /** Every anchor the registered resolvers can place in this world, in source order. */

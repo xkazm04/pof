@@ -10,11 +10,12 @@ import { cellAt } from '@pof-std/engine-world';
 import { resolveAnchors } from './anchors.ts';
 import { generateWorld, loadKits } from './generate.ts';
 import { polygonDistance } from './geometry2d.ts';
-import { DEFAULT_KITS_ROOT } from './groundSets.ts';
+import { DEFAULT_KITS_ROOT, loadGroundSets } from './groundSets.ts';
 import { buildInterior } from './interior.ts';
 import { planLayout } from './layout.ts';
 import { parseRecipe, type Recipe } from './recipe.ts';
 import { planRoutes } from './routes.ts';
+import { drawRocksLook, rockFigures } from './rocksLook.ts';
 import { drawTownPlan } from './townDrawing.ts';
 import { enclosure, frontage, sightline } from './townProperties.ts';
 import { createWorldFn } from './worldFn.ts';
@@ -35,6 +36,9 @@ usage:
       a second run over the same <dir> reuses what is there. --synthetic is for tests (box assets, flat ground).
   trial:world town-plan --recipe <name|path> --out <png> [--kits <dir>]
       plan a recipe's street town on the kits and draw it from above (8 px per metre); print its figures
+  trial:world rocks-look --recipe <name|path> --out <dir> [--kits <dir>]
+      plan a revision 2 recipe's rock clusters on the kits, bake the detail cell of rock-cluster-1 and draw the
+      relief crops, the relit crop, the rocks from above and one cluster from the side; print the rock figures
   trial:world recipes   list the packaged recipes
   trial:world help      print this text
 
@@ -182,6 +186,52 @@ async function townPlan(args: string[], out: CliOut): Promise<number> {
   return 0;
 }
 
+async function rocksLook(args: string[], out: CliOut): Promise<number> {
+  let recipeName: string | undefined;
+  let dir: string | undefined;
+  let kitsRoot = DEFAULT_KITS_ROOT;
+  for (let i = 0; i < args.length; i++) {
+    const value = (): string => (i + 1 < args.length ? args[++i] : '');
+    if (args[i] === '--recipe') recipeName = value();
+    else if (args[i] === '--out') dir = value();
+    else if (args[i] === '--kits') kitsRoot = value();
+    else {
+      out.error(`rocks-look: unknown argument ${args[i]}`);
+      return 2;
+    }
+  }
+  if (!recipeName || !dir || !kitsRoot) {
+    out.error('rocks-look needs --recipe <name|path> and --out <dir>');
+    return 2;
+  }
+  const loaded = await loadRecipe(recipeName);
+  if (!loaded.ok) {
+    out.error(loaded.detail);
+    return 2;
+  }
+  const recipe = loaded.recipe;
+  if (recipe.rocks === undefined) {
+    out.error(`${recipe.id} has no rocks block`);
+    return 2;
+  }
+  const log = createGateLog();
+  const kit = await loadKits(kitsRoot, log);
+  const sets = await loadGroundSets(kitsRoot, log);
+  const fn = createWorldFn(recipe);
+  const layout = planLayout(recipe, fn, kit);
+  for (const line of rockFigures(recipe, fn, layout, kit)) out.log(line);
+  const site = layout.town.buildings.find((b) => b.asset === layout.town.interiorOf)!;
+  const routes = planRoutes(recipe, fn, layout, buildInterior(recipe, site, kit));
+  for (const [id, a] of resolveAnchors({ recipe, fn, layout, teleports: routes.teleports })) {
+    if (id !== 'rock-cluster-1' && id !== 'orbit-1') continue;
+    const c = cellAt(recipe.grid, a.x, a.z);
+    out.log(`anchor ${id}: ${a.x.toFixed(2)}, ${a.y.toFixed(2)}, ${a.z.toFixed(2)} yaw ${a.yaw.toFixed(3)}, cell ${c === undefined ? 'outside' : `${c.x},${c.z}`}`);
+  }
+  for (const line of await drawRocksLook({ recipe, fn, layout, assets: kit, sets, out: dir })) out.log(line);
+  out.log(`pictures in ${dir}`);
+  return 0;
+}
+
 async function recipes(out: CliOut): Promise<number> {
   const names = (await readdir(RECIPES)).filter((f) => f.endsWith('.json')).sort();
   for (const f of names) {
@@ -202,6 +252,7 @@ export async function runCli(argv: string[], out: CliOut): Promise<number> {
   if (command === 'generate') return generate(rest, out);
   if (command === 'recipes') return recipes(out);
   if (command === 'town-plan') return townPlan(rest, out);
+  if (command === 'rocks-look') return rocksLook(rest, out);
   if (command === 'help' || command === undefined) {
     out.log(USAGE);
     return command === undefined ? 2 : 0;

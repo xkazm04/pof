@@ -3,7 +3,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canonicalJson, meshCodeDigest, sourceDigest, type MeshRecipe } from '@pof-std/engine-cook';
 import { describe, expect, it } from 'vitest';
-import { BAKE_CODE_FILES, bakeCacheKey, bakeCodeDigest } from '../src/cookTerrain.ts';
+import { BAKE_CODE_FILES, BAKE_VERSION, bakeCacheKey, bakeCodeDigest, terrainBakeJob } from '../src/cookTerrain.ts';
+import { defaultRelief } from '../src/relief.ts';
 import { meshCacheKey } from '../src/cookAssets.ts';
 import { MINI } from './testRecipes.ts';
 
@@ -24,12 +25,22 @@ describe('the bake cache key', () => {
   const recipe = MINI;
   const job = { minX: 0, minZ: 0, size: 64, texels: 256, gutter: 4, occluders: [], lightTexels: 64 };
 
-  it('hashes every file the bake worker runs: the bake, the world function (with the street town it reads), the ground sets, the occluder index, the rng', () => {
+  it('hashes every file the bake worker runs: the bake, the world function (with the street town it reads), the ground sets, the occluder index, the relief, the rng', () => {
     const names = BAKE_CODE_FILES.map((u) => fileURLToPath(u)).sort();
     const closure = codeClosure(fileURLToPath(new URL('../src/bakeWorkerMain.ts', import.meta.url))).sort();
     expect(names).toEqual(closure);
-    expect(names.map((f) => f.split(/[\\/]/).pop())).toEqual(['bake.ts', 'bakeWorkerMain.ts', 'groundSets.ts', 'occluderIndex.ts', 'rng.ts', 'streets.ts', 'townGrid.ts', 'worldFn.ts']);
+    expect(names.map((f) => f.split(/[\\/]/).pop())).toEqual(['bake.ts', 'bakeWorkerMain.ts', 'groundSets.ts', 'occluderIndex.ts', 'relief.ts', 'rng.ts', 'streets.ts', 'townGrid.ts', 'worldFn.ts']);
     expect(bakeCodeDigest()).toBe(sourceDigest(BAKE_CODE_FILES));
+  });
+
+  it('carries the painted relief in a revision 2 job only (a recipe with rocks), so the key tells the two apart; version 2', () => {
+    const region = { minX: 0, minZ: 0, size: 32, texels: 64 };
+    const r2 = { ...recipe, rocks: { clusterSpacing: 18, clusterRocks: [3, 9] as [number, number], dominantScaleMax: 3, tiltMaxDegrees: 25, burial: [0.1, 0.25] as [number, number] } };
+    expect(terrainBakeJob(recipe, region, []).relief).toBeUndefined();
+    expect(terrainBakeJob(r2, region, []).relief).toEqual(defaultRelief(recipe.seed));
+    const key = (r: typeof recipe) => canonicalJson(bakeCacheKey(r, 'g'.repeat(64), terrainBakeJob(r, region, []), 't'.repeat(64)));
+    expect(key(r2)).not.toBe(key(recipe));
+    expect(BAKE_VERSION).toBe(2);
   });
 
   it('changes when the code digest changes, and only then for the same inputs', () => {

@@ -1,8 +1,8 @@
 /**
  * One shard of the cook: its coarse terrain, and per cell the sim layer (heightfield, collision boxes,
  * the interior's door), the detail layer (terrain at stride 1, every site of the cell at LOD 0, the
- * interior in `rooms`) and the cell's coarse layer (the same heightfield at stride 4, the same sites at
- * their mesh's last LOD). A site's tint (the street town's buildings) goes on its placements at every LOD. Cells outside `recipe.cells` keep their heightfield and sim layer and get
+ * interior in `rooms`) and the cell's coarse layer (the same heightfield at stride 4, the cell's sites of the
+ * far set (`farSet`) at their mesh's last LOD). A site's tint (the street town's buildings) goes on its placements at every LOD. Cells outside `recipe.cells` keep their heightfield and sim layer and get
  * empty detail and coarse layers; a shard with no selected cell gets an empty coarse layer.
  *
  * Every bake of the shard runs first (or comes from the cache), then every encode; the drafts are
@@ -14,7 +14,7 @@ import type { BlobStore } from '@pof-std/engine-cook';
 import type { CookedAsset } from './cookAssets.ts';
 import { putHeightfield, regionHeightfield, terrainMaterial, type Region, type TerrainCooker, type TerrainTextures } from './cookTerrain.ts';
 import type { Interior } from './interior.ts';
-import type { Layout, Site } from './layout.ts';
+import { ABUTMENT_OFFSET, BRIDGE_SPAN_OFFSET, type Box, type Layout, type Site } from './layout.ts';
 import { COARSE_SPACING, type Recipe } from './recipe.ts';
 import { cellHeightfield } from './terrain.ts';
 import type { WorldFn } from './worldFn.ts';
@@ -47,6 +47,38 @@ export interface ShardContext {
 }
 
 const empty = (): LayerDraft => ({ resources: [], placements: [] });
+
+const farSets = new WeakMap<Layout, Set<number>>();
+
+/**
+ * The far set: the entities of the sites placed in coarse layers (a cell's coarse layer, at the mesh's last LOD).
+ * It holds the buildings, the two abutments and, of the rocks, every rock of a revision 1 world but only the
+ * cluster dominants of a revision 2 one (`layout.rocks` present); the town's props are detail only. The same set
+ * names the far occluders (`farOccluders`): what casts a shadow at distance is exactly what is drawn there.
+ * A layer that draws no placements at all (a shard's coarse layer and the root) has no far occluders: its
+ * occluder channel is baked from the terrain alone.
+ */
+export function farSet(layout: Layout): Set<number> {
+  let s = farSets.get(layout);
+  if (s) return s;
+  // Cell-local ids (below the reserved base) are rocks; the reserved range holds buildings, abutments and props.
+  const base = layout.bridge.firstEntity - BRIDGE_SPAN_OFFSET;
+  const buildings = new Set(layout.town.buildings.map((b) => b.entity));
+  s = new Set<number>();
+  for (const site of layout.sites) {
+    const rock = site.entity < base;
+    const abutment = site.entity === base + ABUTMENT_OFFSET || site.entity === base + ABUTMENT_OFFSET + 1;
+    if (rock ? layout.rocks === undefined || site.dominant === true : buildings.has(site.entity) || abutment) s.add(site.entity);
+  }
+  farSets.set(layout, s);
+  return s;
+}
+
+/** The collision boxes of the far set's sites, each once: the occluders of the layers that draw placements at distance. */
+export function farOccluders(layout: Layout): Box[] {
+  const far = farSet(layout);
+  return [...new Set([...layout.boxes.values()].flat())].filter((b) => far.has(b.entity));
+}
 
 /** Bakes (or finds in the cache) and encodes every region, in two timed phases, counting bakes and cache hits. */
 export async function cookRegions(c: Pick<ShardContext, 'terrain' | 'seconds' | 'bakes'>, regions: Region[]): Promise<TerrainTextures[]> {
@@ -128,11 +160,12 @@ export async function cookShard(c: ShardContext, sx: number, sz: number): Promis
       const entity = cellEntityId(g, q.x, q.z, 0);
       cell.detail.terrain = { heightfield: hf, stride: 1, material: material(1 + 2 * k), entity };
       cell.coarse.terrain = { heightfield: hf, stride: CELL_COARSE_STRIDE, material: material(2 + 2 * k), entity };
+      const far = farSet(c.layout);
       for (const site of c.sitesByCell.get(cellIndex(g, q.x, q.z)) ?? []) {
         const asset = c.assets.get(site.asset);
         if (!asset) throw new Error(`site ${site.entity} places ${site.asset}, which was not cooked`);
         cell.detail.placements.push(sitePlacement(site, asset, 0));
-        cell.coarse.placements.push(sitePlacement(site, asset, asset.lastLod));
+        if (far.has(site.entity)) cell.coarse.placements.push(sitePlacement(site, asset, asset.lastLod));
       }
       const b = c.interiorSite;
       if (b.cell.x === q.x && b.cell.z === q.z) {
