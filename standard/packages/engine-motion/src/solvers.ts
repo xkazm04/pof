@@ -16,14 +16,16 @@
  * +-90. The other joints never reach flex +-90 inside their ranges and are clamped to the nearest rotation inside
  * their box of readings (see `clampJoint`).
  *
- * The two-bone solve keeps the middle joint on the pole's side but lets it swivel about the line to the target when
- * the pole's own plane would put the first joint outside its limits: it takes the reaching swivel nearest the pole
- * (`findSwivel`). Only when none reaches does it search the limits for the closest pose (a fixed grid, the lowest
- * columns descended by Levenberg-Marquardt, the winner polished by Newton steps; ties within 0.5 mm go to the bend
- * nearest the pole). Reaches inside the limits move continuously (tested at 20 degrees of joint per cm of target
- * travel). Out of reach, the closest pose moves continuously too except where two distinct poses tie; a sweep then
- * switches at the tie, and the measure it minimises stays continuous. A pole orbiting the reach line has to switch
- * where the shoulder cannot follow it: once in most orbits, twice in some (4 of 21 orbits in the review).
+ * The two-bone solve bends the middle joint toward the pole, and lets it swivel about the line to the target when the
+ * pole's own plane would put the first joint outside its limits: it takes the reaching swivel nearest the pole, round
+ * the full circle (`findSwivel`). Only when no swivel reaches does it search for the closest pose inside the limits,
+ * residual first (ruling R18): the swivel family scanned round the full circle, its best local minimum and a start on
+ * the cone's edge refined by a local search over the limits, the winner settled by Newton steps; the pole only breaks
+ * ties (residuals within 0.5 mm). Measured on the review's sweeps (test/solverSweeps.test.ts): the joints move by at
+ * most 20 degrees per cm of target travel except at true ties, where the residual changes by at most 0.5 mm plus the
+ * step; the leg swept forward and up over the hip at 0.95 of reach switches once, with the pole a little out four
+ * times; the arm across at elevation 30 once; front to back twice; overhead once. Pole orbits: of 21, 20 switch once
+ * and one (back-down at 0.5 of reach) twice, every switch a true tie, every target reached.
  */
 import type { Pose } from './pose.ts';
 import { quatConjugate, quatFromAxisAngle, quatFromTo, quatMultiply, quatNormalize, quatRotate, swingTwist, type Quat, type Vec3 } from './quat.ts';
@@ -47,6 +49,8 @@ import {
   type JointName,
   type RigInstance,
   type SocketName,
+  type SwingCone,
+  type SwingFrame,
 } from './rig.ts';
 
 /**
@@ -401,29 +405,80 @@ function nearestTwist(t: number, range: readonly [number, number]): number {
  * for the near-misses that matter and it never jumps.
  */
 function clampSwing(r: RigInstance, joint: JointName, input: Quat, l: JointLimits): ClampedJoint {
-  const N = neutralOf(r, joint);
-  const qa = quatMultiply(quatConjugate(N), quatNormalize(input));
-  const s = swingTwistAngles(joint, qa);
-  const limit = swingLimit(swingCone(l, joint), s.azimuth);
-  const swingOut = s.swing > limit + INSIDE_TOLERANCE;
-  const twistOut = s.twist < l.twist[0] - INSIDE_TOLERANCE || s.twist > l.twist[1] + INSIDE_TOLERANCE;
-  if (!swingOut && !twistOut) return { local: input, angles: anatomicalAngles(r, joint, input), excess: 0, channels: [] };
-  const fr = swingFrame(joint);
+  const core = clampSwingCore(r, joint, input, l);
+  if (core.excess === 0) return { local: input, angles: anatomicalAngles(r, joint, input), excess: 0, channels: [] };
+  return { local: core.local, angles: anatomicalAngles(r, joint, core.local), excess: core.excess, channels: core.channels };
+}
+
+/** What a swing-limited joint's clamp needs, built once per rig, limits object and joint (the solvers clamp thousands of times). */
+interface SwingContext {
+  readonly N: Quat;
+  readonly conjN: Quat;
+  readonly frame: SwingFrame;
+  readonly cone: SwingCone;
+  readonly limits: JointLimits;
+}
+const SWING_CONTEXTS = new WeakMap<RigInstance, WeakMap<JointLimits, Map<JointName, SwingContext>>>();
+
+function swingContext(r: RigInstance, joint: JointName, l: JointLimits): SwingContext {
+  let byLimits = SWING_CONTEXTS.get(r);
+  if (!byLimits) {
+    byLimits = new WeakMap();
+    SWING_CONTEXTS.set(r, byLimits);
+  }
+  let byJoint = byLimits.get(l);
+  if (!byJoint) {
+    byJoint = new Map();
+    byLimits.set(l, byJoint);
+  }
+  let ctx = byJoint.get(joint);
+  if (!ctx) {
+    const N = neutralOf(r, joint);
+    ctx = { N, conjN: quatConjugate(N), frame: swingFrame(joint), cone: swingCone(l, joint), limits: l };
+    byJoint.set(joint, ctx);
+  }
+  return ctx;
+}
+
+/**
+ * `clampSwing` without the angle reading, for the solvers' inner loops: the clamped local rotation, the excess and the
+ * channels. The swing-twist reading is done inline (the same arithmetic as rig.ts `swingTwistAngles`): the bone's
+ * direction gives the swing and its azimuth, the rotation's vector part along the twist axis gives the twist.
+ */
+function clampSwingCore(r: RigInstance, joint: JointName, input: Quat, l: JointLimits, context?: SwingContext, lean = false): { local: Quat; excess: number; channels: LimitChannel[] } {
+  const { N, conjN, frame: fr, cone } = context ?? swingContext(r, joint, l);
+  const qa = quatNormalize(quatMultiply(conjN, input));
+  const d = quatRotate(qa, fr.bone);
+  const swingRad = Math.acos(clamp(dot(d, fr.bone), -1, 1));
+  const swingDeg = swingRad / DEG;
+  const azimuthDeg = swingDeg < 1e-9 ? 0 : Math.atan2(dot(d, fr.lateral), dot(d, fr.forward)) / DEG;
+  const along = qa[0] * fr.twistAxis[0] + qa[1] * fr.twistAxis[1] + qa[2] * fr.twistAxis[2];
+  let twistRad = 2 * Math.atan2(along, qa[3]);
+  if (twistRad > Math.PI) twistRad -= 2 * Math.PI;
+  else if (twistRad <= -Math.PI) twistRad += 2 * Math.PI;
+  const twistDeg = twistRad / DEG;
+  const limit = swingLimit(cone, azimuthDeg);
+  const swingOut = swingDeg > limit + INSIDE_TOLERANCE;
+  const twistOut = twistDeg < l.twist[0] - INSIDE_TOLERANCE || twistDeg > l.twist[1] + INSIDE_TOLERANCE;
+  if (!swingOut && !twistOut) return { local: input, excess: 0, channels: [] };
   let swing: Quat;
   if (swingOut) {
     const sw = limit * DEG;
-    const az = s.azimuth * DEG;
-    const side = add(scale(fr.forward, Math.cos(az)), scale(fr.lateral, Math.sin(az)));
-    swing = quatFromTo(fr.bone, add(scale(fr.bone, Math.cos(sw)), scale(side, Math.sin(sw))));
+    const az = azimuthDeg * DEG;
+    // About bone x side(az), a unit vector perpendicular to both, by the limit.
+    const axis = cross(fr.bone, add(scale(fr.forward, Math.cos(az)), scale(fr.lateral, Math.sin(az))));
+    swing = quatFromAxisAngle(axis, sw);
   } else {
-    swing = swingTwist(qa, fr.twistAxis).swing;
+    swing = quatMultiply(qa, quatConjugate(quatFromAxisAngle(fr.twistAxis, twistRad)));
   }
-  const tw = nearestTwist(s.twist, l.twist);
+  const tw = nearestTwist(twistDeg, l.twist);
   const out = quatNormalize(quatMultiply(N, quatMultiply(swing, quatFromAxisAngle(fr.twistAxis, tw * DEG))));
+  // Lean: the solvers' scans only ask whether the rotation was outside, so the excess is 1 and no channels are listed.
+  if (lean) return { local: out, excess: 1, channels: [] };
   const channels: LimitChannel[] = [];
-  if (swingOut) channels.push({ channel: 'swing', measured: s.swing, bound: limit });
-  if (twistOut) channels.push({ channel: 'twist', measured: s.twist, bound: tw });
-  return { local: out, angles: anatomicalAngles(r, joint, out), excess: angleBetween(input, out) / DEG, channels };
+  if (swingOut) channels.push({ channel: 'swing', measured: swingDeg, bound: limit });
+  if (twistOut) channels.push({ channel: 'twist', measured: twistDeg, bound: tw });
+  return { local: out, excess: angleBetween(input, out) / DEG, channels };
 }
 
 /**
@@ -520,28 +575,22 @@ function splitTwist(c: ChainJoints, total: number): [number, number] {
   return [up, clamp(total - up, b[0], b[1])];
 }
 
-/** The swivel search stays within this angle of the pole (radians), so the middle joint stays on the pole's side. */
-const SWIVEL_LIMIT = 88 * DEG;
 /** The swivel search's scan step (radians); a feasible stretch narrower than this can be missed. */
 const SWIVEL_STEP = 2 * DEG;
-/**
- * The closest-pose search's weight on the chord between the bend side and the pole's side (design). Small: near a
- * hand-over from an exact reach it must not trade millimetres of reach for alignment (at 0.05 it traded centimetres and
- * the hand-over jumped), but it gives flat valleys a slope toward the pole.
- */
-const POLE_WEIGHT = 0.005;
-/**
- * The closest-pose search's price, per radian, for a bend side more than `SWIVEL_LIMIT` (88 degrees) from the pole's
- * side about the line to the target (design): it keeps the elbow or knee in the pole's half, as the reaching swivels
- * are kept, unless the limits leave no pose there.
- */
-const OFF_POLE_COST = 10;
-/** The width (radians) over which the off-pole price's corner at `SWIVEL_LIMIT` is rounded. */
-const OFF_POLE_ROUND = 3 * DEG;
-/** The closest-pose search descends from this many grid columns, the lowest first (see `solveTwoBone`). */
-const CANDIDATES = 6;
-/** Refined minima this close in distance (metres) are a tie for the closest-pose search, decided by the pole. */
+/** The closest-pose search's swivel scan, round the full circle (radians per sample). */
+const FALLBACK_STEP = 1 * DEG;
+/** Closest poses within this distance (metres) of the best are a tie, decided by the bend side nearest the pole. */
 const TIE_DISTANCE = 0.0005;
+/** Tie scores closer than this (metres) are equal: the short searches converge to a few micrometres, so closer than this it is the search, not the geometry, that separates them. */
+const EXACT_TIE = 5e-5;
+/** Swivel-family minima this far (metres) behind the family's best are not given the local search (see the fallback). */
+const FAMILY_MARGIN = 0.03;
+/** At most this many of the swivel family's minima go to the local search, the nearest first (the time budget). */
+const FAMILY_SEARCHED = 1;
+/** Levenberg-Marquardt steps per local search (checked against a brute-force search on the review's cases). */
+const LOCAL_ITERATIONS = 14;
+/** Levenberg-Marquardt steps for the winner's final search. */
+const WINNER_ITERATIONS = 20;
 
 /** Below this width (radians) a stretch of inside swivels is entered toward its centre rather than at its near edge. */
 const SWIVEL_NARROW = 16 * DEG;
@@ -564,10 +613,10 @@ const SWIVEL_NARROW = 16 * DEG;
  * returns 0. The width was measured: 8 degrees left a hand-over of 16 degrees of joint per cm of target travel on a leg
  * swept up behind the hip, 16 degrees leaves 8.
  *
- * Returns null when no swivel within `SWIVEL_LIMIT` reaches: `solveTwoBone` then searches for the closest pose inside
+ * Returns null when no swivel on the circle reaches: `solveTwoBone` then searches for the closest pose inside
  * the limits.
  */
-function findSwivel(excessAt: (psi: number) => number): number | null {
+function findSwivel(excessAt: (psi: number) => number, sampleExcess: (k: number) => number, n: number): number | null {
   const bisect = (inside: number, outside: number): number => {
     let i = inside;
     let o = outside;
@@ -577,23 +626,6 @@ function findSwivel(excessAt: (psi: number) => number): number | null {
       else o = mid;
     }
     return i;
-  };
-  const edge = (sign: 1 | -1): { near: number; far: number } | null => {
-    const steps = Math.floor(SWIVEL_LIMIT / SWIVEL_STEP + 1e-9);
-    for (let k = 1; k <= steps; k++) {
-      const t = sign * k * SWIVEL_STEP;
-      if (excessAt(t) !== 0) continue;
-      const near = bisect(t, t - sign * SWIVEL_STEP);
-      let far = sign * SWIVEL_LIMIT;
-      for (let m = k + 1; m <= steps; m++) {
-        if (excessAt(sign * m * SWIVEL_STEP) !== 0) {
-          far = bisect(sign * (m - 1) * SWIVEL_STEP, sign * m * SWIVEL_STEP);
-          break;
-        }
-      }
-      return { near, far };
-    }
-    return null;
   };
   const enter = (s: { near: number; far: number }, from: number = s.near): number => {
     const w = Math.abs(s.far - s.near);
@@ -608,17 +640,31 @@ function findSwivel(excessAt: (psi: number) => number): number | null {
     for (let k = 1; k <= reachOut && wide; k++) wide = excessAt(k * SWIVEL_STEP) === 0 && excessAt(-k * SWIVEL_STEP) === 0;
     if (wide) return 0;
     const side = (sign: 1 | -1): number => {
-      const steps = Math.floor(SWIVEL_LIMIT / SWIVEL_STEP + 1e-9);
+      const steps = Math.floor(Math.PI / SWIVEL_STEP + 1e-9);
       for (let k = 1; k <= steps; k++) if (excessAt(sign * k * SWIVEL_STEP) !== 0) return bisect(sign * (k - 1) * SWIVEL_STEP, sign * k * SWIVEL_STEP);
-      return sign * SWIVEL_LIMIT;
+      return sign * Math.PI;
     };
     return enter({ near: side(-1), far: side(1) }, 0);
   }
-  const plus = edge(1);
-  const minus = edge(-1);
-  if (plus !== null && minus !== null) return enter(Math.abs(plus.near) <= Math.abs(minus.near) ? plus : minus);
-  if (plus !== null) return enter(plus);
-  if (minus !== null) return enter(minus);
+  // The pole's own swivel is outside: the samples of the full circle (sample k at -pi + k step, the pole's own at n/2),
+  // taken outward from the pole both ways and computed only when asked, until the first one inside; its stretch's
+  // edges are bisected (the near edge, then the far one, found by going on outward) and the stretch entered. Where both
+  // sides reach at the same step, the nearer bisected edge wins, the positive one on an exact tie. When nothing on the
+  // circle is inside, every sample has been taken, and the closest-pose search reuses them.
+  const k0 = n / 2;
+  const idx = (k: number): number => ((k % n) + n) % n;
+  for (let d = 1; d <= n / 2; d++) {
+    let best: { near: number; far: number } | null = null;
+    for (const sign of [1, -1] as const) {
+      if (sampleExcess(idx(k0 + sign * d)) !== 0) continue;
+      const near = bisect(sign * d * FALLBACK_STEP, sign * (d - 1) * FALLBACK_STEP);
+      let m = d + 1;
+      while (m < d + n && sampleExcess(idx(k0 + sign * m)) === 0) m++;
+      const far = bisect(sign * (m - 1) * FALLBACK_STEP, sign * m * FALLBACK_STEP);
+      if (best === null || Math.abs(near) < Math.abs(best.near) || (Math.abs(near) === Math.abs(best.near) && near > best.near)) best = { near, far };
+    }
+    if (best !== null) return enter(best);
+  }
   return null;
 }
 
@@ -627,16 +673,16 @@ const cm = (m: number): string => `${(m * 100).toFixed(1)} cm`;
 
 /**
  * Solves an arm (`upperarm`, `forearm`, to the wrist) or a leg (`thigh`, `shin`, to the ankle) so the chain's end
- * reaches `target`, bending the middle joint toward `pole`: the elbow or the knee lies on the pole's side of the line
- * from the first joint to the target. Analytic, in the plane of the pole: the law of cosines gives the hinge's flex
+ * reaches `target`, bending the middle joint toward `pole`: within the limits the elbow or the knee lies on the pole's
+ * side of the line from the first joint to the target, as near the pole as the limits allow. Analytic, in the plane of the pole: the law of cosines gives the hinge's flex
  * (inside its 0..150 range, so it never inverts or hyperextends), the elbow's place follows from the pole, and one
  * rotation of the first joint carries the bent chain onto it with the hinge's axis normal to that plane. Then the
  * limits (the first joint's swing cone and twist; an arm's twist uses the humerus's whole range and is split between
  * `upperarm` and `upperarm.twist`): when the pole's plane would put the first joint outside them, the middle joint
- * swivels about the line to the target, on the pole's side, to the reaching swivel nearest the pole (`findSwivel`).
- * Only when no swivel reaches does it search the limits for the closest pose: the end nearest the target with the
- * bend side kept toward the pole (within 88 degrees of it unless the limits leave no such pose), first joint and hinge
- * chosen together inside their limits.
+ * swivels about the line to the target to the reaching swivel nearest the pole, round the full circle (`findSwivel`;
+ * a target the limb reaches only with the middle joint round the other side is reached there: the reach comes first).
+ * Only when no swivel reaches does it search the limits for the closest pose, residual first: the end nearest the
+ * target, first joint and hinge chosen together inside their limits, the pole breaking ties within 0.5 mm.
  *
  * Returns the pose (the chain's first joint, its twist joint and its hinge changed; the end joint keeps its local
  * rotation, so it follows the forearm or shin), the residual (metres from the chain's end to the target) and, when
@@ -709,46 +755,52 @@ export function solveTwoBone(pose: Pose, r: RigInstance, chain: Chain, target: V
    * from the pole's side: the bent chain carried so the upper bone runs to the middle joint and the hinge axis is
    * normal to the plane. Positive flex about that axis moves the lower bone away from the middle joint's side.
    */
+  // side is perpendicular to n, so swivelling it by psi about n is side cos psi + (n x side) sin psi, and the hinge axis
+  // it needs (sd x n) is perpendicular to the upper bone already (the bone lies in the plane of n and sd).
+  const nxSide = cross(n, side);
   const upperFor = (psi: number): Quat => {
-    const sd = psi === 0 ? side : quatRotate(quatFromAxisAngle(n, psi), side);
-    const elbow = add(add(S, scale(n, a)), scale(sd, h));
-    const xd = unit(sub(elbow, S));
-    const yd = unit(perp(cross(sd, n), xd));
-    const turn = quatMultiply(quatFromBasis(xd, yd, cross(xd, yd)), current);
-    return quatNormalize(quatMultiply(toParent, quatMultiply(turn, upperNow)));
+    const cs = Math.cos(psi);
+    const sn = Math.sin(psi);
+    const sd: Vec3 = [side[0] * cs + nxSide[0] * sn, side[1] * cs + nxSide[1] * sn, side[2] * cs + nxSide[2] * sn];
+    const xd: Vec3 = [(n[0] * a + sd[0] * h) / u, (n[1] * a + sd[1] * h) / u, (n[2] * a + sd[2] * h) / u];
+    const yd = cross(sd, n);
+    const turn = quatFromBasis(xd, yd, cross(xd, yd));
+    return quatNormalize(quatMultiply(quatMultiply(toParent, quatMultiply(turn, current)), upperNow));
   };
 
   // A cheap walk down the chain for a candidate first-joint rotation: the middle joint's place, its hinge axis and the
   // end's place with the hinge at `bend` (the twist joint at rest; the joints below keep their input rotations).
   const path: JointName[] = [];
   for (let j: JointName | null = c.end; j !== null && j !== c.upper; j = HUMANOID_RIG.joints[JOINT_INDEX[j]].parent) path.unshift(j);
-  // Per joint of the path, fixed for this solve: its rest translation and (but for the hinge) its local rotation. The
-  // hinge's local rotation at angle b is its neutral orientation times b about its signed flex axis.
-  const steps = path.map((j) => {
+  // The chain in closed form for this solve. Above the hinge: the joints from the first joint to the middle one (the
+  // twist joint at rest), so the middle joint sits at S + W toMiddle and the hinge's frame is W times the fixed
+  // rotations on the way (W the first joint's world rotation). Below the hinge: the joints from the middle one to the
+  // end keep their input rotations, so the end sits at a fixed offset `below` in the middle joint's frame.
+  const middleAt = path.indexOf(c.middle);
+  let toMiddle: Vec3 = [0, 0, 0];
+  let aboveRot: Quat = [0, 0, 0, 1];
+  for (const j of path.slice(0, middleAt + 1)) {
     const o = JOINT_INDEX[j] * 12;
-    const t: Vec3 = [r.restLocal[o + 9], r.restLocal[o + 10], r.restLocal[o + 11]];
-    const q: Quat = j === c.twist ? localRotation(r, c.twist, [0, 0, 0]) : localOf(pose, j);
-    return { joint: j, t, q };
-  });
+    toMiddle = add(toMiddle, quatRotate(aboveRot, [r.restLocal[o + 9], r.restLocal[o + 10], r.restLocal[o + 11]]));
+    if (j !== c.middle) aboveRot = quatMultiply(aboveRot, j === c.twist ? localRotation(r, c.twist, [0, 0, 0]) : localOf(pose, j));
+  }
+  let below: Vec3 = [0, 0, 0];
+  let belowRot: Quat = [0, 0, 0, 1];
+  for (const j of path.slice(middleAt + 1)) {
+    const o = JOINT_INDEX[j] * 12;
+    below = add(below, quatRotate(belowRot, [r.restLocal[o + 9], r.restLocal[o + 10], r.restLocal[o + 11]]));
+    belowRot = quatMultiply(belowRot, localOf(pose, j));
+  }
   const middleNeutral = neutralOf(r, c.middle);
   const middleAxis = signedAxis(middleAxes.flex);
   const upperParent = parentRotation(w1, c.upper);
   const walk = (upperLocal: Readonly<Quat>, bend: number): { middle: Vec3; hinge: Vec3; end: Vec3 } => {
-    let W = quatMultiply(upperParent, upperLocal);
-    let P = S;
-    let middle = S;
-    let hinge: Vec3 = [1, 0, 0];
-    for (const st of steps) {
-      P = add(P, quatRotate(W, st.t));
-      if (st.joint === c.middle) {
-        middle = P;
-        hinge = unit(quatRotate(W, hingeLocal));
-        W = quatMultiply(W, quatMultiply(middleNeutral, quatFromAxisAngle(middleAxis, bend)));
-      } else {
-        W = quatMultiply(W, st.q);
-      }
-    }
-    return { middle, hinge, end: P };
+    const W = quatMultiply(upperParent, upperLocal);
+    const middle = add(S, quatRotate(W, toMiddle));
+    const Wa = quatMultiply(W, aboveRot);
+    const hinge = unit(quatRotate(Wa, hingeLocal));
+    const Wm = quatMultiply(Wa, quatMultiply(middleNeutral, quatFromAxisAngle(middleAxis, bend)));
+    return { middle, hinge, end: add(middle, quatRotate(Wm, below)) };
   };
   /**
    * The hinge angle within its range that brings the end nearest the target, for a first-joint rotation. Outside the
@@ -767,47 +819,68 @@ export function solveTwoBone(pose: Pose, r: RigInstance, chain: Chain, target: V
   };
 
   // The limits. The pole's own swivel first. When the first joint would leave its limits there: the swivel nearest the
-  // pole that keeps it inside, searched on the pole's side only (within 88 degrees, so the middle joint stays on that
-  // side). Only when no swivel there is inside: the closest pose inside the limits (below).
+  // pole that keeps it inside, searched outward round the full circle. Only when no swivel is inside: the closest pose
+  // inside the limits (below).
   const region = upperLimits(c);
-  const clampedAt = (psi: number): ClampedJoint => clampJoint(r, c.upper, upperFor(psi), region);
+  const upperContext = swingContext(r, c.upper, region);
+  // Lean clamp: `excess` is 0 inside and 1 outside (the searches only test for 0).
+  const clampedAt = (psi: number): { local: Quat; excess: number } => clampSwingCore(r, c.upper, upperFor(psi), region, upperContext, true);
   const excessAt = (psi: number): number => clampedAt(psi).excess;
   const fr = swingFrame(c.upper);
   const N = neutralOf(r, c.upper);
   const cone = swingCone(region, c.upper);
   /** The first joint's local rotation for swing azimuth `x[0]`, swing `x[1]` and twist `x[2]` (radians). */
+  // The swing toward azimuth a turns the bone about bone x side(a), a unit vector perpendicular to both, by the swing.
+  const boneXForward = cross(fr.bone, fr.forward);
+  const boneXLateral = cross(fr.bone, fr.lateral);
   const upperOf = (x: readonly number[]): Quat => {
-    const sideDir = add(scale(fr.forward, Math.cos(x[0])), scale(fr.lateral, Math.sin(x[0])));
-    const dir = add(scale(fr.bone, Math.cos(x[1])), scale(sideDir, Math.sin(x[1])));
-    const sw: Quat = x[1] < 1e-12 ? [0, 0, 0, 1] : quatFromTo(fr.bone, dir);
-    return quatNormalize(quatMultiply(N, quatMultiply(sw, quatFromAxisAngle(fr.twistAxis, x[2]))));
+    const ca = Math.cos(x[0]);
+    const sa = Math.sin(x[0]);
+    const hs = Math.sin(x[1] / 2);
+    const sw: Quat = [
+      (boneXForward[0] * ca + boneXLateral[0] * sa) * hs,
+      (boneXForward[1] * ca + boneXLateral[1] * sa) * hs,
+      (boneXForward[2] * ca + boneXLateral[2] * sa) * hs,
+      Math.cos(x[1] / 2),
+    ];
+    return quatMultiply(N, quatMultiply(sw, quatFromAxisAngle(fr.twistAxis, x[2])));
   };
-  // When no swivel reaches: the closest pose inside the limits, as least squares over x = (swing azimuth, swing as a
-  // fraction of the cone's limit at that azimuth, twist, hinge; angles in radians), so every bound is a box. The
-  // residuals: the end's offset from the target; POLE_WEIGHT times the chord between the bend side (n x hinge axis, the
-  // side the middle joint bends toward, defined for a straight limb too; weighted by its length, which fades where the
-  // hinge axis lies along the line) and the pole's side; OFF_POLE_COST times the radians the bend side lies beyond 88
-  // degrees (`SWIVEL_LIMIT`, as the reaching swivels) from the pole's side. Smooth but for the cone's corners (the hinge is a variable, not chosen inside), so a
-  // bounded Levenberg-Marquardt converges to a local minimum, which Newton steps settle for the winner.
-  /** The first joint's (azimuth, swing, twist) for a point x of the search, the swing a fraction of the cone's limit. */
+  // When no swivel reaches: the closest pose inside the limits (ruling R18: residual first). Global, then local:
+  // - the swivel family (each swivel's analytic pose clamped into the limits, the hinge re-bent toward the target) is
+  //   scanned round the full circle at 1 degree; it holds the analytic pose itself, so a target just past the edge of
+  //   the limits starts from where the reaching solve left off;
+  // - the scan's lowest local minimum (FAMILY_SEARCHED, within FAMILY_MARGIN; the time budget) is refined by golden
+  //   section in the swivel, then by Levenberg-Marquardt on the end's offset over x = (swing azimuth, swing as a
+  //   fraction of the cone's limit there, twist, hinge), every bound a box, from its own twist and from both twist
+  //   bounds (the family's clamp can leave it on the ridge between two basins); this leaves the family for the true
+  //   local minimum of the distance under the limits;
+  // - one more start, fixed by the limits: the nearest of 24 points on the cone's edge (8 azimuths, the twist at each
+  //   bound and the middle), for basins the family never comes near (an arm pressed overhead);
+  // - the least distance wins, settled by a longer search and Newton steps; candidates within TIE_DISTANCE (0.5 mm) of
+  //   it are a tie, which goes to the bend side (n x hinge axis, the side the middle joint bends toward) nearest the
+  //   pole's side, and inside the winner the twist is chosen the same way (a straight limb's twist does not move the
+  //   end). The pole is a tie-breaker only: no price, no hard side.
+  // Checked against a brute-force search on the review's cases: equal within the 0.25 mm the twist tie may spend.
   const swingOf = (x: readonly number[]): number[] => [x[0], x[1] * swingLimit(cone, x[0] / DEG) * DEG, x[2]];
-  const residualsOf = (x: readonly number[]): number[] => residualsAt(upperOf(swingOf(x)), x[3]);
-  /** The residuals for a first-joint local rotation and a hinge angle. */
-  function residualsAt(q: Readonly<Quat>, hingeAngle: number): number[] {
-    const chainAt = walk(q, hingeAngle);
-    const e = sub(chainAt.end, target);
-    const bend = cross(n, chainAt.hinge);
-    const bl = len(bend);
-    const p = sub(bend, scale(side, bl));
-    const alpha = bl > 1e-12 ? Math.acos(clamp(dot(bend, side) / bl, -1, 1)) : 0;
-    // Nothing up to 88 degrees (so a pose the reaching swivels could take pays nothing, and the hand-over from them is
-    // clean), then a quadratic start over 3 degrees and a straight line: no corner for the search to stall on.
-    const over = alpha - SWIVEL_LIMIT;
-    const ramp = over <= 0 ? 0 : over < OFF_POLE_ROUND ? (over * over) / (2 * OFF_POLE_ROUND) : over - OFF_POLE_ROUND / 2;
-    const o = OFF_POLE_COST * ramp * bl;
-    return [e[0], e[1], e[2], POLE_WEIGHT * p[0], POLE_WEIGHT * p[1], POLE_WEIGHT * p[2], o];
-  }
-  const measure = (x: readonly number[]): number => residualsOf(x).reduce((t, v) => t + v * v, 0);
+  /** The family's pose at swivel `psi`: clamped, the hinge re-bent toward the target, and its distance (one pass of `walk` and `bendFor`). */
+  const familyAt = (psi: number): { q: Quat; bend: number; residual: number; excess: number } => {
+    const clamped = clampedAt(psi);
+    const q = clamped.local;
+    const W = quatMultiply(upperParent, q);
+    const middle = add(S, quatRotate(W, toMiddle));
+    const Wa = quatMultiply(W, aboveRot);
+    const hinge = unit(quatRotate(Wa, hingeLocal));
+    const bone = unit(sub(middle, S));
+    const v = perp(sub(target, middle), hinge);
+    let bend = theta;
+    if (len(v) > 1e-9) {
+      const phi = Math.atan2(dot(cross(bone, v), hinge), dot(bone, v));
+      if (phi >= minFlex && phi <= maxFlex) bend = phi;
+      else bend = (phi < minFlex ? phi + 2 * Math.PI : phi) < (maxFlex + minFlex + 2 * Math.PI) / 2 ? maxFlex : minFlex;
+    }
+    const Wm = quatMultiply(Wa, quatMultiply(middleNeutral, quatFromAxisAngle(middleAxis, bend)));
+    return { q, bend, residual: dist(add(middle, quatRotate(Wm, below)), target), excess: clamped.excess };
+  };
   const BOUNDS: [number, number][] = [
     [-Infinity, Infinity],
     [0, 1],
@@ -815,23 +888,27 @@ export function solveTwoBone(pose: Pose, r: RigInstance, chain: Chain, target: V
     [minFlex, maxFlex],
   ];
   const inside = (x: number[]): number[] => x.map((v, i) => clamp(v, BOUNDS[i][0], BOUNDS[i][1]));
-  /** A local minimum of `measure` inside the limits from `start`: Levenberg-Marquardt with a held active set, as `searchBox`. */
-  const descend = (start: number[], iterations = 100): { x: number[]; value: number } => {
+  const offsetOf = (x: readonly number[]): Vec3 => {
+    const W = quatMultiply(upperParent, upperOf(swingOf(x)));
+    const middle = add(S, quatRotate(W, toMiddle));
+    const Wm = quatMultiply(quatMultiply(W, aboveRot), quatMultiply(middleNeutral, quatFromAxisAngle(middleAxis, x[3])));
+    return sub(add(middle, quatRotate(Wm, below)), target);
+  };
+  /** A local minimum of the end's distance inside the limits from `start`: Levenberg-Marquardt with a held active set. */
+  const descend = (start: number[], iterations: number): { x: number[]; residual: number } => {
     let x = inside(start);
-    let r0 = residualsOf(x);
-    let f = r0.reduce((t, v) => t + v * v, 0);
+    let e = offsetOf(x);
+    let f = dot(e, e);
     let lambda = 1e-3;
-    for (let iter = 0; iter < iterations; iter++) {
+    for (let iter = 0; iter < iterations && f > 1e-14; iter++) {
       const h = 1e-7;
       const J = [0, 1, 2, 3].map((k) => {
         const y = x.slice();
         y[k] += h;
-        const ry = residualsOf(y);
-        return ry.map((v, i) => (v - r0[i]) / h);
+        return scale(sub(offsetOf(y), e), 1 / h);
       });
-      const JtJ = J.map((a) => J.map((b) => a.reduce((t, v, i) => t + v * b[i], 0)));
-      const g = J.map((a) => a.reduce((t, v, i) => t + v * r0[i], 0));
-      const bb = BOUNDS;
+      const JtJ = J.map((a) => J.map((b) => dot(a, b)));
+      const g = J.map((a) => dot(a, e));
       const held = [false, false, false, false];
       let step = [0, 0, 0, 0];
       for (let pass = 0; pass < 4; pass++) {
@@ -840,7 +917,7 @@ export function solveTwoBone(pose: Pose, r: RigInstance, chain: Chain, target: V
         let changed = false;
         for (let k = 1; k < 4; k++) {
           if (held[k]) continue;
-          if ((x[k] <= bb[k][0] + 1e-12 && step[k] < 0) || (x[k] >= bb[k][1] - 1e-12 && step[k] > 0)) {
+          if ((x[k] <= BOUNDS[k][0] + 1e-12 && step[k] < 0) || (x[k] >= BOUNDS[k][1] - 1e-12 && step[k] > 0)) {
             held[k] = true;
             changed = true;
           }
@@ -848,49 +925,52 @@ export function solveTwoBone(pose: Pose, r: RigInstance, chain: Chain, target: V
         if (!changed) break;
       }
       const next = inside(x.map((v, k) => v + step[k]));
-      const rn = residualsOf(next);
-      const fn = rn.reduce((t, v) => t + v * v, 0);
+      const en = offsetOf(next);
+      const fn = dot(en, en);
       if (fn < f) {
         const moved = Math.hypot(...next.map((v, k) => v - x[k]));
-        const gain = (f - fn) / Math.max(f, 1e-300);
         x = next;
-        r0 = rn;
+        e = en;
         f = fn;
         lambda = Math.max(1e-12, lambda / 4);
-        if (moved < 1e-10 || gain < 1e-15) break;
+        if (moved < 1e-10) break;
       } else {
         lambda *= 4;
         if (lambda > 1e12) break;
       }
     }
-    return { x, value: f };
+    return { x, residual: Math.sqrt(f) };
   };
-  /** Newton steps on the measure from a local minimum (see the comment inside): settles a flat valley precisely. */
-  const polish = (from: { x: number[]; value: number }): { x: number[]; value: number } => {
+  /**
+   * Newton steps on the squared distance from a local search's result: Gauss-Newton crawls where the distance stays
+   * large and the valley couples azimuth and twist (measured: millimetres short of a brute-force search after 40
+   * steps), Newton does not. Gradient and Hessian by central differences over the free variables (a variable on a bound
+   * whose gradient pushes outward is held); each step is halved until it lowers the distance.
+   */
+  const polish = (from: { x: number[]; residual: number }): { x: number[]; residual: number } => {
     let x = from.x;
-    let f = from.value;
-    // Gauss-Newton converges slowly where the residual stays large and only the weak pole term steers (a limb pressed to
-    // the top of its cone toward a target out of reach): finish with Newton steps on the measure itself, its gradient and
-    // Hessian by finite differences over the free variables (a variable on a bound whose gradient pushes outward is held),
-    // halving each step until it lowers the measure.
+    let f = from.residual * from.residual;
+    const sq = (y: readonly number[]): number => {
+      const e = offsetOf(inside([...y]));
+      return dot(e, e);
+    };
     for (let it = 0; it < 4; it++) {
       const h = 1e-5;
-      const at = (dk: readonly number[]): number => measure(inside(x.map((v, i) => v + dk[i])));
-      const delta = (pairs: readonly (readonly [number, number])[]): number[] => [0, 1, 2, 3].map((i) => pairs.reduce((t, [k, d]) => t + (k === i ? d : 0), 0));
+      const shifted = (pairs: readonly (readonly [number, number])[]): number[] => x.map((v, i) => v + pairs.reduce((t, [k, d]) => t + (k === i ? d : 0), 0));
       const free = [0, 1, 2, 3].filter((k) => {
-        const g0 = (at(delta([[k, h]])) - at(delta([[k, -h]]))) / (2 * h);
+        const g0 = (sq(shifted([[k, h]])) - sq(shifted([[k, -h]]))) / (2 * h);
         return !((x[k] <= BOUNDS[k][0] + 1e-12 && g0 > 0) || (x[k] >= BOUNDS[k][1] - 1e-12 && g0 < 0));
       });
       if (free.length === 0) break;
-      const grad = free.map((k) => (at(delta([[k, h]])) - at(delta([[k, -h]]))) / (2 * h));
-      const hess = free.map((a) => free.map((b) => (at(delta([[a, h], [b, h]])) - at(delta([[a, h], [b, -h]])) - at(delta([[a, -h], [b, h]])) + at(delta([[a, -h], [b, -h]]))) / (4 * h * h)));
+      const grad = free.map((k) => (sq(shifted([[k, h]])) - sq(shifted([[k, -h]]))) / (2 * h));
+      const hess = free.map((a) => free.map((b) => (sq(shifted([[a, h], [b, h]])) - sq(shifted([[a, h], [b, -h]])) - sq(shifted([[a, -h], [b, h]])) + sq(shifted([[a, -h], [b, -h]]))) / (4 * h * h)));
       const dir = solveLinear(hess.map((row, i) => row.map((v, j) => v + (i === j ? 1e-12 : 0))), grad.map((g) => -g));
       if (dir.some((v) => !Number.isFinite(v))) break;
       let t = 1;
       let improved = false;
-      for (let k = 0; k < 12; k++) {
+      for (let k = 0; k < 10; k++) {
         const trial = inside(x.map((v, i) => v + (free.includes(i) ? t * dir[free.indexOf(i)] : 0)));
-        const ft = measure(trial);
+        const ft = sq(trial);
         if (ft < f) {
           x = trial;
           f = ft;
@@ -901,87 +981,154 @@ export function solveTwoBone(pose: Pose, r: RigInstance, chain: Chain, target: V
       }
       if (!improved) break;
     }
-    return { x, value: f };
+    return { x, residual: Math.sqrt(f) };
   };
-  const reaching = findSwivel(excessAt);
+  /** A pose of the family as a point x of the search. */
+  const toX = (q: Readonly<Quat>, bend: number): number[] => {
+    const st = swingTwistAngles(c.upper, quatMultiply(quatConjugate(N), q));
+    const lim = swingLimit(cone, st.azimuth);
+    return [st.azimuth * DEG, lim > 0 ? Math.min(1, st.swing / lim) : 0, st.twist * DEG, bend];
+  };
+  /** Which way a pose's bend side turns from the pole's side about the line to the target: positive counterclockwise. */
+  const bendTurnOf = (x: readonly number[]): number => dot(cross(side, cross(n, walk(upperOf(swingOf(x)), x[3]).hinge)), n);
+  /** The angle (radians) between a pose's bend side and the pole's side about the line to the target. */
+  const bendSideOf = (x: readonly number[]): number => {
+    const b = cross(n, walk(upperOf(swingOf(x)), x[3]).hinge);
+    const bl = len(b);
+    return bl > 1e-12 ? Math.acos(clamp(dot(b, side) / bl, -1, 1)) : 0;
+  };
+  // The full-circle scan of the swivel family, shared by the reaching search (its excess) and the closest-pose search
+  // (its residual); computed only when the pole's own swivel is outside the limits.
+  const samples = Math.round((2 * Math.PI) / FALLBACK_STEP);
+  const familyCache: ({ excess: number; residual: number } | undefined)[] = new Array(samples);
+  const sampleAt = (k: number): { excess: number; residual: number } => (familyCache[k] ??= familyAt(-Math.PI + k * FALLBACK_STEP));
+  const reaching = findSwivel(excessAt, (k) => sampleAt(k).excess, samples);
   let upperFinal: Quat;
   let bendFinal = theta;
   if (reaching !== null) {
     upperFinal = clampedAt(reaching).local;
   } else {
-    // A fixed grid over the limits (azimuth every 15 degrees, the swing at a quarter to all of the cone's limit there,
-    // the twist at five points of its range; the hinge at its best bend), the same for every target, so the minima found
-    // move with the target instead of flickering with target-dependent starts (a scan of the swivel alone, which the
-    // first version used, missed narrow valleys and lost basins between targets a millimetre apart).
-    const AZ = 24;
-    const SW = 4;
-    const TW = 5;
-    const grid: number[][][][] = [];
-    const value: number[][][] = [];
-    for (let i = 0; i < AZ; i++) {
-      grid.push([]);
-      value.push([]);
-      const az = (i * 2 * Math.PI) / AZ;
-      for (let j = 0; j < SW; j++) {
-        grid[i].push([]);
-        value[i].push([]);
-        const frac = (j + 1) / SW;
-        for (let k = 0; k < TW; k++) {
-          const tw = (region.twist[0] + ((region.twist[1] - region.twist[0]) * k) / (TW - 1)) * DEG;
-          const q = upperOf(swingOf([az, frac, tw]));
-          const bend = bendFor(q);
-          grid[i][j].push([az, frac, tw, bend]);
-          value[i][j].push(residualsAt(q, bend).reduce((t, v) => t + v * v, 0));
+    const psiAt = (k: number): number => -Math.PI + k * FALLBACK_STEP;
+    const values = [...Array(samples).keys()].map((k) => sampleAt(k).residual);
+    const candidates: { x: number[]; residual: number; psi: number }[] = [];
+    const refinedPsi: { psi: number; residual: number }[] = [];
+    const bestSample = Math.min(...values);
+    // The scan's local minima within FAMILY_MARGIN of its best sample (a minimum further behind cannot win: neither the
+    // golden section, within one step, nor the local search, millimetres as measured against a brute-force search,
+    // moves it that far), the FAMILY_SEARCHED lowest of them.
+    const sampleMinima: number[] = [];
+    for (let k = 0; k < samples; k++) {
+      const v = values[k];
+      if (v > values[(k + 1) % samples] || v > values[(k + samples - 1) % samples]) continue;
+      if (v <= bestSample + FAMILY_MARGIN) sampleMinima.push(k);
+    }
+    sampleMinima.sort((p, q) => values[p] - values[q]);
+    for (const k of sampleMinima.slice(0, FAMILY_SEARCHED)) {
+      // Golden section in the swivel within the bracket, then the local search over the limits.
+      let lo = psiAt(k) - FALLBACK_STEP;
+      let hi = psiAt(k) + FALLBACK_STEP;
+      const gr = (Math.sqrt(5) - 1) / 2;
+      let x1 = hi - gr * (hi - lo);
+      let x2 = lo + gr * (hi - lo);
+      let e1 = familyAt(x1).residual;
+      let e2 = familyAt(x2).residual;
+      for (let i = 0; i < 14; i++) {
+        if (e1 <= e2) {
+          hi = x2;
+          x2 = x1;
+          e2 = e1;
+          x1 = hi - gr * (hi - lo);
+          e1 = familyAt(x1).residual;
+        } else {
+          lo = x1;
+          x1 = x2;
+          e1 = e2;
+          x2 = lo + gr * (hi - lo);
+          e2 = familyAt(x2).residual;
         }
       }
+      const psi = e1 <= e2 ? x1 : x2;
+      refinedPsi.push({ psi, residual: Math.min(e1, e2) });
     }
-    let best: { x: number[]; value: number; side: number } | null = null;
-    const sideOf = (x: readonly number[]): number => {
-      const bend = cross(n, walk(upperOf(swingOf(x)), x[3]).hinge);
-      const bl = len(bend);
-      return bl > 1e-12 ? Math.acos(clamp(dot(bend, side) / bl, -1, 1)) : 0;
-    };
-    // Starts: each azimuth column's best grid point in the lower and in the upper half of the twist range (limbs pressed
-    // out of reach rest on a twist bound), and of those the CANDIDATES lowest. Only basins near the least can win, and
-    // their columns are among the lowest; a test for local minima on the grid misses basins lying between its points.
-    const columns: { x: number[]; value: number }[] = [];
-    for (const half of [[0, Math.floor(TW / 2)], [Math.ceil(TW / 2), TW - 1]] as const) {
-      for (let i = 0; i < AZ; i++) {
-        let bj = 0;
-        let bk = half[0];
-        for (let j = 0; j < SW; j++) for (let k = half[0]; k <= half[1]; k++) if (value[i][j][k] < value[i][bj][bk]) [bj, bk] = [j, k];
-        columns.push({ x: grid[i][bj][bk], value: value[i][bj][bk] });
+    const bestFamily = Math.min(...refinedPsi.map((m) => m.residual));
+    for (const m of refinedPsi) {
+      const at = familyAt(m.psi);
+      // The local search leaves the family by millimetres, not centimetres (measured against a brute-force search), so
+      // minima more than FAMILY_MARGIN behind the family's best cannot win and are not searched.
+      if (m.residual > bestFamily + FAMILY_MARGIN) continue;
+      // The family clamps a far-out twist to the nearer bound, so its start can sit on the ridge between the basin at
+      // each twist bound: search from the start's own twist and from both bounds.
+      const x0 = toX(at.q, at.bend);
+      const twists = [BOUNDS[2][0], BOUNDS[2][1]];
+      if (x0[2] > BOUNDS[2][0] + 1e-6 && x0[2] < BOUNDS[2][1] - 1e-6) twists.unshift(x0[2]);
+      for (const tw of twists) {
+        const found = descend([x0[0], x0[1], tw, x0[3]], LOCAL_ITERATIONS);
+        candidates.push({ ...found, psi: wrap(m.psi / DEG) * DEG });
       }
     }
-    columns.sort((p, q) => p.value - q.value);
-    const starts = columns.slice(0, CANDIDATES).map((m) => m.x);
-    const refined: { x: number[]; value: number; side: number }[] = [];
-    for (const start of starts) {
-      const found = descend(start, 20);
-      refined.push({ ...found, side: sideOf(found.x) });
+    // One more start, fixed by the limits rather than by the family: an out-of-reach optimum rests on the cone's edge,
+    // usually with the twist on a bound (as in every brute-force optimum measured), and pointing nearly straight up the
+    // family's clamp is too sensitive to lead there. The cone's edge at 8 azimuths with each twist bound and the middle
+    // of the twist range, the hinge at its best bend: the nearest of the 24 goes to the local search.
+    let edge: { x: number[]; residual: number } | null = null;
+    for (let i = 0; i < 8; i++) {
+      for (const tw of [BOUNDS[2][0], (BOUNDS[2][0] + BOUNDS[2][1]) / 2, BOUNDS[2][1]]) {
+        const x = [(i * Math.PI) / 4, 1, tw, 0];
+        const q = upperOf(swingOf(x));
+        x[3] = bendFor(q);
+        const residual = dist(walk(q, x[3]).end, target);
+        if (edge === null || residual < edge.residual) edge = { x, residual };
+      }
     }
-    // Refined minima within a few degrees of each other are one valley reached from two starts, not two minima: keep
-    // the lower, so the pole's tie rule only ever decides between distinct poses.
-    const same = (a: readonly number[], b: readonly number[]): boolean => {
-      const az = Math.abs(wrap((a[0] - b[0]) / DEG));
-      return az < 5 && Math.abs(a[1] - b[1]) < 0.05 && Math.abs(a[2] - b[2]) < 5 * DEG && Math.abs(a[3] - b[3]) < 5 * DEG;
+    const fromEdge = descend(edge!.x, LOCAL_ITERATIONS);
+    candidates.push({ ...fromEdge, psi: Math.PI });
+    const least = Math.min(...candidates.map((m) => m.residual));
+    // The tie rule: among candidates within TIE_DISTANCE of the least distance, the least of distance plus
+    // TIE_DISTANCE x (bend side's angle from the pole's / pi): a half turn of bend side weighs the whole window, so the
+    // pole decides a real tie, while two candidates with the same side go to the nearer one. A score continuous in both
+    // changes its choice only where two scores cross, where a choice made on the side alone would flicker with
+    // differences of a hundredth of a degree.
+    // Scores within EXACT_TIE (0.05 mm) are equal (mirror-image solutions of a symmetric reach differ only by how far each
+    // search converged); an exact
+    // tie goes to the bend side turned counterclockwise from the pole's side about the line to the target.
+    let best: { x: number[]; residual: number; psi: number; side: number; score: number; turn: number } | null = null;
+    for (const m of candidates) {
+      if (m.residual > least + TIE_DISTANCE) continue;
+      const sideAngle = bendSideOf(m.x);
+      const score = m.residual + (TIE_DISTANCE * sideAngle) / Math.PI;
+      const turn = bendTurnOf(m.x);
+      if (best === null || score < best.score - EXACT_TIE || (Math.abs(score - best.score) <= EXACT_TIE && turn > best.turn)) best = { ...m, side: sideAngle, score, turn };
+    }
+    // The tie rule inside the winner: where the twist barely moves the end (a straight limb turns about its own line
+    // and the end stays put), the local search stops at any twist, so neighbouring targets would land on twists far
+    // apart. Scan the winner's twist over its range (2 degrees, then 0.25 round the pick) and keep, among the twists
+    // within half the tie distance of the least distance, the one with the least tie score (as above).
+    // The winner first gets a longer search (the short ones crawl along the cone's edge and stop millimetres short).
+    const settled = polish(descend(best!.x, WINNER_ITERATIONS));
+    const leastSettled = Math.min(least, settled.residual);
+    let chosen = settled.x;
+    let chosenScore = settled.residual + (TIE_DISTANCE * bendSideOf(chosen)) / Math.PI;
+    let chosenTurn = bendTurnOf(chosen);
+    const tryTwist = (tw: number): void => {
+      const y = [chosen[0], chosen[1], clamp(tw, BOUNDS[2][0], BOUNDS[2][1]), chosen[3]];
+      const residual = len(offsetOf(y));
+      if (residual > leastSettled + TIE_DISTANCE / 2) return;
+      const score = residual + (TIE_DISTANCE * bendSideOf(y)) / Math.PI;
+      const turn = bendTurnOf(y);
+      if (score < chosenScore - EXACT_TIE || (Math.abs(score - chosenScore) <= EXACT_TIE && turn > chosenTurn + 1e-9)) {
+        chosen = y;
+        chosenScore = score;
+        chosenTurn = turn;
+      }
     };
-    const distinct: typeof refined = [];
-    for (const m of [...refined].sort((p, q) => p.value - q.value)) if (!distinct.some((d) => same(d.x, m.x))) distinct.push(m);
-    // The least wins. Distinct minima within TIE_DISTANCE of it (compared as distances, the square roots of the measure)
-    // are a tie, which goes to the bend side nearest the pole's: a fixed rule with no state, so the choice changes at
-    // one place, where the pole's favourite falls 0.5 mm behind, instead of flickering between near-equal minima.
-    const least = distinct[0].value;
-    for (const m of distinct) {
-      if (Math.sqrt(m.value) - Math.sqrt(least) > TIE_DISTANCE) continue;
-      if (best === null || m.side < best.side) best = m;
-    }
-    // The winner, descended fully and polished.
-    const settled = polish(descend(best!.x, 60));
-    upperFinal = upperOf(swingOf(settled.x));
-    bendFinal = settled.x[3];
+    // 2 degree steps over the range, then 0.25 degree steps round the pick.
+    const twistSteps = Math.max(1, Math.round((BOUNDS[2][1] - BOUNDS[2][0]) / (2 * DEG)));
+    for (let i = 0; i <= twistSteps; i++) tryTwist(BOUNDS[2][0] + ((BOUNDS[2][1] - BOUNDS[2][0]) * i) / twistSteps);
+    const around = chosen[2];
+    for (let i = -8; i <= 8; i++) tryTwist(around + i * 0.25 * DEG);
+    upperFinal = upperOf(swingOf(chosen));
+    bendFinal = chosen[3];
   }
-  const limited = clampedAt(0);
   if (c.twist) {
     // The humerus's twist, after its swing, split between the upper arm and its twist joint (both turn about the bone).
     const st = swingTwist(quatMultiply(quatConjugate(N), upperFinal), fr.twistAxis);
@@ -994,7 +1141,16 @@ export function solveTwoBone(pose: Pose, r: RigInstance, chain: Chain, target: V
   }
   setLocal(out, c.middle, localRotation(r, c.middle, [bendFinal / DEG, 0, 0]));
   const residual = dist(jointPosition(worldJoints(out, r), c.end), target);
-  const limitNote = limited.excess > 0 ? `; ${c.upper} stopped at its limits (${limited.channels.map((k) => `${k.channel} ${k.measured.toFixed(1)} past ${k.bound}`).join(', ') || `${limited.excess.toFixed(1)} degrees`})` : '';
+  // What the final pose rests on: the first joint's swing on its cone, its twist on a bound, the hinge at an end.
+  const resting: string[] = [];
+  {
+    const st = swingTwistAngles(c.upper, quatMultiply(quatConjugate(N), upperFinal));
+    const lim = swingLimit(cone, st.azimuth);
+    if (st.swing >= lim - 0.05) resting.push(`swing ${st.swing.toFixed(1)} on its cone (${lim.toFixed(1)} toward azimuth ${st.azimuth.toFixed(0)})`);
+    if (st.twist <= region.twist[0] + 0.05 || st.twist >= region.twist[1] - 0.05) resting.push(`twist ${st.twist.toFixed(1)} on its bound`);
+    if (bendFinal <= minFlex + 1e-6 || bendFinal >= maxFlex - 1e-6) resting.push(`${c.middle} at ${(bendFinal / DEG).toFixed(0)}`);
+  }
+  const limitNote = resting.length > 0 ? `; ${c.upper} rests on its limits (${resting.join(', ')})` : '';
   if (d - reach > REACH_TOLERANCE) {
     const short = d - reach;
     return {

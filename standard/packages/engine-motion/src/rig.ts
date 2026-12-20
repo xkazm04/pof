@@ -503,7 +503,24 @@ const CONE_SHAPES: Readonly<Record<string, readonly (readonly [number, number])[
  * upper arms, the thighs), its design points, lowered by as much as `limits` lowers the joint's own flex bound (the
  * solvers aim a hair inside).
  */
+/** Cones built, per limits object and joint base name: the solvers ask for the same cone thousands of times. */
+const CONES = new WeakMap<JointLimits, Map<string, SwingCone>>();
+
 export function swingCone(limits: JointLimits, joint?: JointName): SwingCone {
+  const key = joint === undefined ? '' : baseName(joint);
+  let byJoint = CONES.get(limits);
+  if (!byJoint) {
+    byJoint = new Map();
+    CONES.set(limits, byJoint);
+  }
+  const known = byJoint.get(key);
+  if (known) return known;
+  const built = buildCone(limits, joint);
+  byJoint.set(key, built);
+  return built;
+}
+
+function buildCone(limits: JointLimits, joint?: JointName): SwingCone {
   const sides = { forward: limits.flex[1], lateral: limits.abduct[1], back: -limits.flex[0], medial: -limits.abduct[0] };
   const shape = joint === undefined ? undefined : CONE_SHAPES[baseName(joint)];
   if (!shape) return sides;
@@ -544,8 +561,18 @@ export interface SwingFrame {
   readonly twistAxis: Vec3;
 }
 
+const FRAMES = new Map<JointName, SwingFrame>();
+
 export function swingFrame(joint: JointName): SwingFrame {
   if (!isSwingLimited(joint)) throw new RangeError(`swingFrame: '${joint}' is not limited in swing-twist form`);
+  const known = FRAMES.get(joint);
+  if (known) return known;
+  const built = buildFrame(joint);
+  FRAMES.set(joint, built);
+  return built;
+}
+
+function buildFrame(joint: JointName): SwingFrame {
   const ax = JOINT_AXES[joint];
   const bone: Vec3 = baseName(joint) === 'pelvis' ? UP : DOWN;
   const signed = (c: JointAxis): Vec3 => scale(c.axis, c.sign);
