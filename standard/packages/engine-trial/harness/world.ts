@@ -5,11 +5,13 @@
  *
  * Query:
  *  - `executor=<ExecutorId>`, `api=<GraphicsApi>` (default `cpu` for the cpu executor, else `webgl2`);
- *  - `mode=views|route|late|timed|present|passes|river|conformance|lit-cases`; `route` is in `worldRoute.ts`, `timed`
+ *  - `mode=views|route|late|timed|present|passes|river|conformance|lit-cases|skin-compare`; `route` is in `worldRoute.ts`, `timed`
  *    and `present` in `worldTimed.ts`, `passes` in `worldPasses.ts`, `river` in `worldRiver.ts`, each file documenting
  *    its own query. `conformance` with `digests=1` also answers one digest per
  *    capture of the sequence, in order (`captureDigest.ts`), so two runs can be shown to have drawn the same bytes.
  *    `lit-cases` runs the lit cases no conformance step pins (`litCases.ts`) on the executor, each from a fresh init;
+ *    `skin-compare` draws every frame of the skinning steps on the executor and on the CPU reference and compares
+ *    the whole captures (`skinCompare.ts`);
  *  - `world=mini|trial`: which world the test or tool started the server on (the server serves one); echoed;
  *  - `target=<TextureTarget>|auto` (default auto: the first of `TARGET_ORDER` the executor lists; a target it does
  *    not list is a `fail` naming it);
@@ -45,6 +47,8 @@ import { CAMERA } from '../src/views.ts';
 import { digesting } from './captureDigest.ts';
 import { runConformance, type ConformanceStep } from './conformance.ts';
 import { runLitCases, type LitCaseResult } from './litCases.ts';
+import { EXECUTORS } from './registry.ts';
+import { runSkinCompare, skinCompareProblems, type SkinCompareResult } from './skinCompare.ts';
 import type { Measured } from '../src/phase2.ts';
 import {
   fixture, fixtureTextures, hostChunks, hostDocs, hostRefs, inProcessDecode, postProgress, progressEvery, startDecodeWorker, type DocClient, type RefClient,
@@ -135,6 +139,8 @@ export interface TrialWorldResult {
   captureDigests?: string[];
   /** With `mode=lit-cases`: each case's answer. */
   litCases?: LitCaseResult[];
+  /** With `mode=skin-compare`: each skinning frame against the CPU reference. */
+  skinCompare?: SkinCompareResult;
   route?: RouteResult;
   timed?: TimedResult;
   present?: PresentResult;
@@ -345,6 +351,16 @@ async function litCases(q: URLSearchParams): Promise<Run> {
   };
 }
 
+/** The skinning steps' frames on the executor against the CPU reference (`skinCompare.ts`), each step from a fresh init of both. */
+async function skinCompare(q: URLSearchParams): Promise<Run> {
+  const { api, make } = factoryOf(q);
+  const reference = EXECUTORS.cpu;
+  if (!reference) throw new Error('the cpu reference is not registered');
+  const { result, info } = await runSkinCompare(make, () => ({ canvas: canvasOf(64, 64), api, width: 64, height: 64 }), reference, () => ({ api: 'cpu', width: 64, height: 64 }));
+  const problems = skinCompareProblems(result);
+  return { result: { ...(info === undefined ? {} : { info }), skinCompare: result, status: problems.length === 0 ? 'pass' : 'fail', detail: problems.join('; ') } };
+}
+
 function services(q: URLSearchParams): Run {
   const timeout = timeoutOf(q);
   window.__worldFrame = { chunks: hostChunks(timeout), docs: hostDocs(timeout), refs: hostRefs(timeout), startDecodeWorker, inProcessDecode, fixture };
@@ -359,6 +375,7 @@ async function run(q: URLSearchParams): Promise<Run> {
     if (mode === 'late') return await late(q);
     if (mode === 'conformance') return await conformance(q);
     if (mode === 'lit-cases') return await litCases(q);
+    if (mode === 'skin-compare') return await skinCompare(q);
     if (mode === 'services') return services(q);
     if (mode === 'route') return await route(q);
     if (mode === 'timed') return await timed(q);

@@ -4,9 +4,10 @@
  * `POF_TRIAL_GPU=1`; the case on the pilot world also needs `POF_TRIAL_WORLD=1` and the pilot cooked beside the control
  * world (`pilot-r2`). Otherwise each case is skipped with its reason. For each API:
  *
- *  a. `mode=conformance`: all forty-three steps pass, the twenty-three of boundary versions 1 and 2 and the twenty of
- *     version 3, the steps that need the shadow map (`shadow`, `shadow-part`, `water`) among them, and none is recorded as not
- *     run: the executor reports neither `boundary-v2-drawing` nor `no-shadow-map`.
+ *  a. `mode=conformance`: all forty-three boundary steps pass, the twenty-three of boundary versions 1 and 2 and the
+ *     twenty of version 3, the steps that need the shadow map (`shadow`, `shadow-part`, `water`) among them, and none is
+ *     recorded as not run: the executor reports neither `boundary-v2-drawing` nor `no-shadow-map`. Of the seven skinning
+ *     steps after them only `skin-unsupported` is not run, since Poof skins (`poofSkin.test.ts` holds them).
  *  b. `mode=lit-cases`: what the contract states and no conformance step pins (`harness/litCases.ts`): the sky's
  *     per-pixel view ray under a perspective projection, a lit terrain-layout surface, the normal mip bias of the
  *     stylised look and none in the realistic one, masked coverage in a lit frame, and a water row on each of its paths (lit, unlit, stored role).
@@ -220,7 +221,7 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
         expect(r.info!.features).not.toContain('boundary-v2-drawing');
         expect(r.info!.features).not.toContain('no-shadow-map');
         expect(r.info!.features).not.toContain('no-texture-levels');
-        // No boundary step is excused; of skinning's, the drawing steps are not run until the owned renderer skins (it runs skin-unsupported).
+        // No boundary step is excused; of skinning's, only skin-unsupported is not run: the owned renderer skins (character motion Task 10).
         expect(steps.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(expectedSkinNotRun(r.info!.features, r.info!.executor, r.info!.capabilities?.skinning === true));
         // The twenty-three steps of versions 1 and 2 still pass.
         expect(steps.slice(0, 23).filter((s) => !s.ok).map((s) => [s.name, s.detail])).toEqual([]);

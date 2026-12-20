@@ -122,7 +122,7 @@ describe('engine-exec-poof, boundary version 2 cases (installed Chrome, real GPU
           expect(r.conformance!.slice(0, 23).filter((s) => s.notRun)).toEqual([]);
           // Boundary version 3: the executor draws lit (phase 3 Task 10), so it reports no boundary-v2-drawing and runs every step.
           expect(r.info!.features).not.toContain('boundary-v2-drawing');
-          // Of skinning's steps, the drawing ones are not run until the owned renderer skins; it runs skin-unsupported.
+          // Of skinning's steps, the owned renderer skins (character motion Task 10): it runs the six drawing steps and records skin-unsupported as not run.
           expect(r.conformance!.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(expectedSkinNotRun(r.info!.features, r.info!.executor, r.info!.capabilities?.skinning === true));
           process.stdout.write(`poof ${api} conformance (${target}): ${r.conformance!.filter((s) => s.ok && !s.notRun).length} passed, ${r.conformance!.filter((s) => s.notRun).length} not run (${[...new Set(r.conformance!.filter((s) => s.notRun).map((s) => s.detail))].join('; ')}), ${r.conformance!.filter((s) => !s.ok).length} failed\n`);
           // Real texels: no texture step says its colours were not checked.
