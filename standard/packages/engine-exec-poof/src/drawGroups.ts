@@ -4,8 +4,8 @@
  * per instance: model matrix as 16 f32, entity id as u32, the material's base colour as 4 u8), says which index range a
  * group draws, and turns a material into the flags its shader reads.
  */
-import { materialReady } from '@pof-std/engine-render3d';
-import type { DrawPlan, MaterialCommand, RenderWorldView, Rgba } from '@pof-std/engine-render3d';
+import { layoutHasTangents, materialReady, needsTangent } from '@pof-std/engine-render3d';
+import type { DrawPlan, MaterialCommand, MaterialPresence, MeshLayout, MeshPresence, RenderWorldView, Rgba } from '@pof-std/engine-render3d';
 
 export const INSTANCE_BYTES = 72;
 
@@ -20,6 +20,8 @@ export interface PoofMaterial {
   wrap: 'repeat' | 'clamp';
   /** The vertex colour multiplies the result (`vertexColor: 'tint'`). */
   tint: boolean;
+  /** Its normal texture is in tangent space: a row that joins it to a mesh without tangents is skipped (`planDraw`). */
+  needsTangent: boolean;
 }
 
 export function poofMaterial(c: MaterialCommand): PoofMaterial {
@@ -29,19 +31,20 @@ export function poofMaterial(c: MaterialCommand): PoofMaterial {
     uv: [c.uv[0], c.uv[1], c.uv[2], c.uv[3]],
     wrap: c.wrap,
     tint: c.vertexColor === 'tint',
+    needsTangent: needsTangent(c),
   };
 }
 
-/** The planDraw view of a held material: itself, ready only when every texture it names is held. */
-export const materialEntry = <M extends PoofMaterial>(m: M | undefined, textures: { has(id: number): boolean }): { material: M; ready: boolean } | undefined =>
-  m && { material: m, ready: materialReady(m.textures, textures) };
+/** The planDraw view of a held material: itself, ready only when every texture it names is held, and whether it reads a vertex tangent. */
+export const materialEntry = <M extends PoofMaterial>(m: M | undefined, textures: { has(id: number): boolean }): MaterialPresence<M> | undefined =>
+  m && { material: m, ready: materialReady(m.textures, textures), needsTangent: m.needsTangent };
 
 /** A mesh with one parts table per LOD (first, count pairs), as both backends keep it on the CPU. */
-export interface LodParts { lods: readonly { parts: Uint32Array }[] }
+export interface LodParts { layout: MeshLayout; lods: readonly { parts: Uint32Array }[] }
 
-/** The planDraw view of a held mesh: itself, its LOD count and its part count. */
-export const meshEntry = <M extends LodParts>(m: M | undefined): { mesh: M; lods: number; parts: number } | undefined =>
-  m && { mesh: m, lods: m.lods.length, parts: m.lods[0].parts.length / 2 };
+/** The planDraw view of a held mesh: itself, its LOD count, its part count and whether its layout has tangents. */
+export const meshEntry = <M extends LodParts>(m: M | undefined): MeshPresence<M> | undefined =>
+  m && { mesh: m, lods: m.lods.length, parts: m.lods[0].parts.length / 2, tangents: layoutHasTangents(m.layout) };
 
 /** The index range of `part` in LOD `lod` (planDraw has already clamped the LOD and checked the part). */
 export function drawRange(m: LodParts, lod: number, part: number): { from: number; count: number } {

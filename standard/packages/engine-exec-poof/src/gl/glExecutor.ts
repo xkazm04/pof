@@ -625,7 +625,8 @@ export function createGlExecutor(world: RenderWorld): Executor {
       const info: ExecutorInfo = {
         executor: 'poof', api: 'webgl2',
         adapter: typeof renderer === 'string' && renderer !== '' ? renderer : 'webgl2',
-        features: [...FEATURES], textureTargets: [...textureTargets], maxTextureSize,
+        // No anisotropy is applied yet (boundary-v2-drawing): the device's limit is read when lit drawing lands.
+        features: [...FEATURES], textureTargets: [...textureTargets], maxTextureSize, maxAnisotropy: 1,
       };
       return { ok: true, info };
     },

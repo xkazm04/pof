@@ -87,3 +87,46 @@ export function multiply(a: Float32Array, b: Float32Array): Float32Array {
   }
   return o;
 }
+
+/** a * b, column-major 4x4, in float64 (b applies first). */
+export function multiply64(a: ArrayLike<number>, b: ArrayLike<number>): Float64Array {
+  const o = new Float64Array(16);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    }
+  }
+  return o;
+}
+
+/** The inverse of a column-major 4x4, in float64, or undefined when it has none. */
+export function invert(m: ArrayLike<number>): Float64Array | undefined {
+  const a = Float64Array.from(m);
+  const inv = new Float64Array(16);
+  for (let i = 0; i < 4; i++) inv[i * 5] = 1;
+  // Gauss-Jordan on the rows of the column-major storage: the inverse of the transpose is the transpose of the inverse.
+  for (let col = 0; col < 4; col++) {
+    let pivot = col;
+    for (let r = col + 1; r < 4; r++) if (Math.abs(a[r * 4 + col]) > Math.abs(a[pivot * 4 + col])) pivot = r;
+    if (Math.abs(a[pivot * 4 + col]) < 1e-300) return undefined;
+    for (let k = 0; k < 4; k++) {
+      [a[col * 4 + k], a[pivot * 4 + k]] = [a[pivot * 4 + k], a[col * 4 + k]];
+      [inv[col * 4 + k], inv[pivot * 4 + k]] = [inv[pivot * 4 + k], inv[col * 4 + k]];
+    }
+    const d = a[col * 4 + col];
+    for (let k = 0; k < 4; k++) {
+      a[col * 4 + k] /= d;
+      inv[col * 4 + k] /= d;
+    }
+    for (let r = 0; r < 4; r++) {
+      if (r === col) continue;
+      const f = a[r * 4 + col];
+      if (f === 0) continue;
+      for (let k = 0; k < 4; k++) {
+        a[r * 4 + k] -= f * a[col * 4 + k];
+        inv[r * 4 + k] -= f * inv[col * 4 + k];
+      }
+    }
+  }
+  return inv;
+}

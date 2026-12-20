@@ -10,7 +10,7 @@
  * Lit colour, for fixtures only: `litFragment` of `@pof-std/engine-render3d` at the point, with inputs that are the
  * same over the whole row (`litInputsOf`). A row whose inputs are not constants the reference holds is not shaded.
  */
-import { TEXTURE_ROLES, covered, fragmentAlpha, litFragment } from '@pof-std/engine-render3d';
+import { TEXTURE_ROLES, covered, fragmentAlpha, invert, litFragment } from '@pof-std/engine-render3d';
 import type { FragmentInputs, FragmentTexels, FrameRequest } from '@pof-std/engine-render3d';
 import type { HeldMaterial, HeldMesh, HeldTexture } from './held.ts';
 import type { PixelRule } from './raster.ts';
@@ -23,38 +23,6 @@ export interface WorldTriangle {
 
 export const makeTriangle = (): WorldTriangle => ({ position: new Float64Array(9), uv: new Float64Array(6) });
 
-/** The inverse of a column-major 4x4, or undefined when it has none. */
-function inverse(m: ArrayLike<number>): Float64Array | undefined {
-  const a = Float64Array.from(m);
-  const inv = new Float64Array(16);
-  for (let i = 0; i < 4; i++) inv[i * 5] = 1;
-  // Gauss-Jordan on rows of the column-major storage: the inverse of the transpose is the transpose of the inverse.
-  for (let col = 0; col < 4; col++) {
-    let pivot = col;
-    for (let r = col + 1; r < 4; r++) if (Math.abs(a[r * 4 + col]) > Math.abs(a[pivot * 4 + col])) pivot = r;
-    if (Math.abs(a[pivot * 4 + col]) < 1e-300) return undefined;
-    for (let k = 0; k < 4; k++) {
-      [a[col * 4 + k], a[pivot * 4 + k]] = [a[pivot * 4 + k], a[col * 4 + k]];
-      [inv[col * 4 + k], inv[pivot * 4 + k]] = [inv[pivot * 4 + k], inv[col * 4 + k]];
-    }
-    const d = a[col * 4 + col];
-    for (let k = 0; k < 4; k++) {
-      a[col * 4 + k] /= d;
-      inv[col * 4 + k] /= d;
-    }
-    for (let r = 0; r < 4; r++) {
-      if (r === col) continue;
-      const f = a[r * 4 + col];
-      if (f === 0) continue;
-      for (let k = 0; k < 4; k++) {
-        a[r * 4 + k] -= f * a[col * 4 + k];
-        inv[r * 4 + k] -= f * inv[col * 4 + k];
-      }
-    }
-  }
-  return inv;
-}
-
 /** The world-space rays of a frame's pixels. */
 export interface Rays {
   /** Writes the ray through the centre of the pixel at (px, py) into `out`: a point on it (0..2) and its direction (3..5). */
@@ -63,7 +31,7 @@ export interface Rays {
 
 /** The rays of a frame from `pv` = projection x view (column-major) and the viewport; undefined when `pv` cannot be inverted. */
 export function raysOf(pv: ArrayLike<number>, width: number, height: number): Rays | undefined {
-  const inv = inverse(pv);
+  const inv = invert(pv);
   if (!inv) return undefined;
   const unproject = (x: number, y: number, z: number, out: Float64Array, o: number): void => {
     const w = inv[3] * x + inv[7] * y + inv[11] * z + inv[15];
@@ -121,7 +89,10 @@ export function seen(rays: Rays, t: WorldTriangle, px: number, py: number, ray: 
   return true;
 }
 
-/** The alpha byte of the texel nearest (u, v) on level 0, after the material's uv scale, offset and wrap; 255 where the texture holds no alpha plane. */
+/**
+ * The alpha byte of the texel nearest (u, v) on level 0, after the material's uv scale, offset and wrap; 255 where the
+ * texture holds no alpha plane. Row 0 of the level is v = 0, as the contract states.
+ */
 export function alphaAt(texture: HeldTexture, m: HeldMaterial, u: number, v: number): number {
   if (!texture.alpha) return 255;
   const uv = m.command.uv;
@@ -137,11 +108,11 @@ export function alphaAt(texture: HeldTexture, m: HeldMaterial, u: number, v: num
  * block (it has no shadow map), the material is not of kind `standard`, a texture the material names is not one colour
  * at every level of an `rgba8` texture (it filters nothing and samples no level), or the mesh's vertices differ in a
  * normal, a tangent or a color0 the material reads. `transform` is the row's 16 matrix entries: the vertex normal and
- * tangent are turned by its upper 3x3 and normalised.
+ * tangent are turned by its upper 3x3 and normalised, the contract's `normalize(mat3(model) x n)`.
  */
 export function litInputsOf(
   f: FrameRequest, m: HeldMaterial, mesh: HeldMesh, textures: ReadonlyMap<number, HeldTexture>, transform: ArrayLike<number>, tint: ArrayLike<number>, light: ArrayLike<number>,
-): Omit<FragmentInputs, 'position' | 'shadow'> | undefined {
+): Omit<FragmentInputs, 'position' | 'shadowMap'> | undefined {
   const c = m.command;
   if (f.shadow !== undefined || c.kind !== 'standard') return undefined;
   const texels: FragmentTexels = {};
@@ -158,7 +129,7 @@ export function litInputsOf(
     const l = Math.hypot(x, y, z);
     return l > 0 ? [x / l, y / l, z / l] : [0, 1, 0];
   };
-  const inputs: Omit<FragmentInputs, 'position' | 'shadow'> = { material: c, texels, tint: [tint[0], tint[1], tint[2], tint[3]], light: [light[0], light[1]] };
+  const inputs: Omit<FragmentInputs, 'position' | 'shadowMap'> = { material: c, texels, tint: [tint[0], tint[1], tint[2], tint[3]], light: [light[0], light[1]] };
   if (mesh.hasNormals) {
     if (!mesh.normal) return undefined;
     inputs.vertexNormal = turned(mesh.normal);
@@ -180,7 +151,7 @@ export function litInputsOf(
  */
 export function rowRule(
   f: FrameRequest, m: HeldMaterial, rays: Rays, triangle: WorldTriangle, tint: ArrayLike<number>, mask: HeldTexture | undefined,
-  lit: Omit<FragmentInputs, 'position' | 'shadow'> | undefined,
+  lit: Omit<FragmentInputs, 'position' | 'shadowMap'> | undefined,
 ): PixelRule {
   const ray = new Float64Array(6);
   const point: SeenPoint = { x: 0, y: 0, z: 0, u: 0, v: 0 };

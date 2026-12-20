@@ -2067,7 +2067,7 @@
   {
    "file": "malformed/world-magic-pwc2.bin",
    "layout": "world",
-   "reason": "bad-magic"
+   "reason": "bad-version"
   },
   {
    "file": "malformed/world-create-light-padding.bin",
@@ -2102,7 +2102,7 @@
   {
    "file": "malformed/resources-magic-prs2.bin",
    "layout": "resources",
-   "reason": "bad-magic"
+   "reason": "bad-version"
   },
   {
    "file": "malformed/resources-cut-in-a-texture.bin",
@@ -2242,7 +2242,7 @@
   {
    "file": "malformed/frame-magic-pfr2.bin",
    "layout": "frame",
-   "reason": "bad-magic"
+   "reason": "bad-version"
   },
   {
    "file": "malformed/frame-bit-8.bin",

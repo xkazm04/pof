@@ -176,6 +176,17 @@ describe('frame codec (PFR3)', () => {
     }
   });
 
+  it('refuses to encode a frame number or a tick that is not a u32, or an alpha outside 0..1: the binary would carry another value than a TypeScript executor reads', () => {
+    for (const bad of [-1, 1.5, 2 ** 32, Number.NaN, Infinity]) {
+      expect(() => encodeFrame({ ...base(), frame: bad }), String(bad)).toThrow(new RangeError('frame must be an integer in 0..4294967295'));
+      expect(() => encodeFrame({ ...base(), tick: bad }), String(bad)).toThrow(new RangeError('tick must be an integer in 0..4294967295'));
+    }
+    for (const bad of [-0.01, 1.01, Number.NaN, Infinity]) {
+      expect(() => encodeFrame({ ...base(), alpha: bad }), String(bad)).toThrow(new RangeError('alpha must be a finite number in 0..1'));
+    }
+    for (const fine of [0, 1, 0.5]) expect(decodeFrame(encodeFrame({ ...base(), alpha: fine, frame: 2 ** 32 - 1, tick: 0 })).ok).toBe(true);
+  });
+
   it('refuses to encode a shadow the layout cannot carry: a map size that is not a u32, a projection of another length, caster arrays that disagree', () => {
     for (const mapSize of [-1, 2 ** 32, 512.5]) {
       expect(() => encodeFrame({ ...base(), lighting: lighting(), shadow: { ...shadow(), mapSize } })).toThrow(/^shadow\.mapSize must be an integer in 0\.\.4294967295/);
@@ -205,7 +216,7 @@ describe('frame codec (PFR3)', () => {
     expect(decodeFrame(bad)).toEqual({ ok: false, reason: 'bad-magic' });
     const v2 = buf.slice(0);
     new DataView(v2).setUint32(0, 0x32524650, true); // 'PFR2'
-    expect(decodeFrame(v2)).toEqual({ ok: false, reason: 'bad-magic' });
+    expect(decodeFrame(v2)).toEqual({ ok: false, reason: 'bad-version', detail: 'this buffer is PFR2 (boundary version 2); this decoder reads PFR3 (boundary version 3)' });
     for (let n = 0; n < buf.byteLength; n++) expect(decodeFrame(buf.slice(0, n)), `cut at ${n}`).toEqual({ ok: false, reason: 'truncated' });
     const longer = new Uint8Array(buf.byteLength + 4);
     longer.set(new Uint8Array(buf));

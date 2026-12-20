@@ -15,7 +15,9 @@
  * reference keeps judging ids and depth when masked content arrives. The alpha is the base-colour texture's, at level 0,
  * nearest texel (`pixel.ts`), times the factor's and the row tint's. The reference decodes `rgba8` only: a frame that
  * draws a masked material whose base-colour texture is in a block target is not drawn at all (`render` answers
- * `drawn: false`, `capture` rejects, both naming the texture and its target). It never guesses a coverage.
+ * `drawn: false`, `capture` rejects, both naming the texture and its target). The same answer is given when a masked
+ * row, a lit row or a lit frame's sky needs what a pixel sees and projection x view has no inverse. It never guesses a
+ * coverage.
  *
  * Colour. It stays a geometry reference: it has no production shading, no shadow map, and it filters no texture.
  *  - An unlit frame: a drawn pixel's colour is the material's `baseColor` factor bytes as they are (RGBA) under a white
@@ -29,6 +31,8 @@
  *    sees; the lit debug outputs come from the same call. Every other lit pixel is `CPU_UNSHADED` (255, 0, 255): the
  *    reference marks what it cannot shade and never invents a lit colour. Its features say so: `no-shadow-map`,
  *    `no-texture-levels`.
+ *  - The background: a pixel nothing covers shows `background` of the boundary package, the sky in a lit frame with no
+ *    debug output and black otherwise.
  * `createTexture` is accepted when it meets `commandViolation`, for every texture target; see `held.ts` for the little
  * that is kept of it.
  *
@@ -41,7 +45,7 @@
  */
 import {
   BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, LIGHT_BYTES, NO_SHADOW_MAP, NO_TEXTURE_LEVELS, TEXTURE_ROLES, TEXTURE_TARGETS, TINT_BYTES, createRenderWorld, createResourceLedger,
-  frameViolation, materialReady, notInitialised, planDraw, stageResources, unlitFragment,
+  background, frameViolation, materialReady, multiply64, needsTangent, notInitialised, planDraw, stageResources, unlitFragment,
 } from '@pof-std/engine-render3d';
 import type {
   Capture, Executor, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch, ResourceLedger, ResourceResult,
@@ -129,7 +133,7 @@ export function createCpuExecutor(): Executor {
   /**
    * Draws the frame into `target` (resized to the viewport first); returns the target drawn. `frameViolation` has
    * accepted the frame. Throws `Unjudged` before anything is drawn when the frame needs a coverage the reference cannot
-   * read.
+   * read, or what a pixel sees while projection x view has no inverse.
    */
   function draw(st: State, f: FrameRequest, target: Target | undefined, withIds: boolean): Target {
     const w = f.viewport.width;
@@ -137,10 +141,10 @@ export function createCpuExecutor(): Executor {
     const v = st.world.view();
     const plan = planDraw(v, f, (id) => {
       const m = st.meshes.get(id);
-      return m && { mesh: m, lods: m.lods.length, parts: m.lods[0].parts.length / 2 };
+      return m && { mesh: m, lods: m.lods.length, parts: m.lods[0].parts.length / 2, tangents: m.hasNormals };
     }, (id) => {
       const m = st.materials.get(id);
-      return m && { material: m, ready: materialReady(m.command.textures, st.textures) };
+      return m && { material: m, ready: materialReady(m.command.textures, st.textures), needsTangent: needsTangent(m.command) };
     });
     // Masked coverage needs the alpha of the base-colour texture, which only an rgba8 texture gives the reference.
     for (const g of plan.groups) {
@@ -150,14 +154,23 @@ export function createCpuExecutor(): Executor {
         throw new Unjudged(`masked material ${g.materialId} cuts by the alpha of texture ${c.textures[0]}, which is in target ${texture.target}: the cpu reference decodes rgba8 only and cannot judge its coverage`);
       }
     }
-    const t = target && target.width === w && target.height === h ? target : createTarget(w, h, withIds);
-    if (t === target) clearTarget(t);
-
     const role = f.debugOutput?.kind === 'role' ? TEXTURE_ROLES.indexOf(f.debugOutput.role) : -1;
     const lit = f.lighting !== undefined && role < 0;
+    // A lit frame with no debug output shows the sky where nothing is drawn (`background`).
+    const sky = f.lighting !== undefined && f.debugOutput === undefined;
     // clip = projection * view * world, column-major, float64.
-    const pv = mul(f.projection, f.view);
+    const pv = multiply64(f.projection, f.view);
+    // A masked row, a lit row and the sky all need what a pixel sees: the rays of the frame, from the inverse of `pv`.
     let rays: Rays | undefined;
+    if (sky || (plan.groups.length > 0 && (lit || plan.groups.some((g) => g.material.command.coverage === 'masked')))) {
+      rays = raysOf(pv, w, h);
+      if (!rays) {
+        throw new Unjudged(`projection x view of frame ${f.frame} cannot be inverted: the cpu reference cannot find what a pixel sees, so it cannot judge masked coverage or shade a lit frame`);
+      }
+    }
+    const t = target && target.width === w && target.height === h ? target : createTarget(w, h, withIds);
+    if (t === target) clearTarget(t);
+    if (sky) fillSky(t, f);
     const m = v.transforms;
     let triangles = 0;
     for (const g of plan.groups) {
@@ -169,7 +182,6 @@ export function createCpuExecutor(): Executor {
       const sc = st.scratch;
       const masked = material.command.coverage === 'masked';
       const ruled = masked || lit;
-      if (ruled && !rays) rays = raysOf(pv, t.width, t.height);
       const partFirst = lod.parts[g.part * 2];
       const partCount = lod.parts[g.part * 2 + 1];
       for (const r of g.rows) {
@@ -282,7 +294,7 @@ export function createCpuExecutor(): Executor {
       };
       return {
         ok: true,
-        info: { executor: 'cpu', api: 'cpu', adapter: 'cpu-reference', features: [...FEATURES], textureTargets: [...TEXTURE_TARGETS], maxTextureSize: MAX_TEXTURE_SIZE },
+        info: { executor: 'cpu', api: 'cpu', adapter: 'cpu-reference', features: [...FEATURES], textureTargets: [...TEXTURE_TARGETS], maxTextureSize: MAX_TEXTURE_SIZE, maxAnisotropy: 1 },
       };
     },
 
@@ -389,13 +401,20 @@ export function createCpuExecutor(): Executor {
   };
 }
 
-/** a * b, column-major 4x4, in float64. */
-function mul(a: ArrayLike<number>, b: ArrayLike<number>): Float64Array {
-  const o = new Float64Array(16);
-  for (let c = 0; c < 4; c++) {
-    for (let r = 0; r < 4; r++) {
-      o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+/**
+ * Writes the sky of a lit frame over a cleared target: `background` at every pixel. Under an orthographic projection
+ * (its bottom row is 0, 0, 0, 1) every view ray is the camera's axis, so the sky is one colour and is computed once.
+ */
+function fillSky(t: Target, f: FrameRequest): void {
+  const p = f.projection;
+  const one = p[3] === 0 && p[7] === 0 && p[11] === 0 ? background(f, 0, 0) : undefined;
+  for (let y = 0; y < t.height; y++) {
+    for (let x = 0; x < t.width; x++) {
+      const c = one ?? background(f, x, y);
+      const at = (y * t.width + x) * 4;
+      t.color[at] = c[0];
+      t.color[at + 1] = c[1];
+      t.color[at + 2] = c[2];
     }
   }
-  return o;
 }

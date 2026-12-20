@@ -5,7 +5,8 @@
  * The colour plan. With a locked list, draw exactly its live handles, each at the list's LOD for it; a handle that is
  * not live is ignored and counted in `ignored`. Without one, draw every live instance at LOD 0. A LOD past the mesh's
  * last draws the last. A row is skipped and counted when its mesh or material is absent, when its material is not ready
- * (a texture it names is not held), or when it names a part its mesh does not have. The rest are grouped by mesh, then
+ * (a texture it names is not held), when it names a part its mesh does not have, or when its material reads a vertex
+ * tangent (`needsTangent`) and its mesh's layout has none (`terrain`). The rest are grouped by mesh, then
  * LOD, then part, then material, first seen first at each level, one draw call per group. A locked list may name a
  * handle more than once: the row is drawn once per occurrence, so a frame's instances are bounded by the list's length,
  * not by the world's capacity.
@@ -70,7 +71,7 @@ export interface DrawPlan<M, T> {
   groups: DrawGroup<M, T>[];
   /** Instances in the groups. */
   instances: number;
-  /** Live rows the frame asked for that were not drawn: absent mesh or material, material not ready, or no such part. */
+  /** Live rows the frame asked for that were not drawn: absent mesh or material, material not ready, no such part, or a tangent-space material on a mesh without tangents. */
   skipped: number;
   /** Handles of the locked list that are not live. */
   ignored: number;
@@ -81,11 +82,12 @@ export interface DrawPlan<M, T> {
 /**
  * What `planDraw` needs to know of a held material: itself, whether every texture it names is held (`materialReady`),
  * whether its coverage is `masked` (omitted: opaque) and, for a masked one, whether its base-colour texture is held
- * (omitted: as `ready`).
+ * (omitted: as `ready`), and whether it reads a vertex tangent (`needsTangent`; omitted: no).
  */
 export interface MaterialPresence<T> {
   material: T;
   ready: boolean;
+  needsTangent?: boolean;
   masked?: boolean;
   baseColorReady?: boolean;
 }
@@ -152,7 +154,9 @@ function flatten<G extends { first: number; rows: number[] }>(tree: Map<unknown,
   return groups;
 }
 
-type MeshOf<M> = (id: number) => { mesh: M; lods: number; parts: number } | undefined;
+/** A held mesh as `planDraw` reads it: its LOD and part counts, and whether its layout has tangents (omitted: it has). */
+export interface MeshPresence<M> { mesh: M; lods: number; parts: number; tangents?: boolean }
+type MeshOf<M> = (id: number) => MeshPresence<M> | undefined;
 type MaterialOf<T> = (id: number) => MaterialPresence<T> | undefined;
 
 /** The shadow plan of a frame that carries a shadow block; see the file comment. */
@@ -207,7 +211,8 @@ export function planDraw<M, T>(view: RenderWorldView, f: FrameRequest, meshOf: M
     const materialId = view.materials[r];
     const material = mesh === undefined ? undefined : materialOf(materialId);
     const part = view.parts[r];
-    if (mesh === undefined || material === undefined || !material.ready || part >= mesh.parts) {
+    const noTangent = material?.needsTangent === true && mesh?.tangents === false;
+    if (mesh === undefined || material === undefined || !material.ready || part >= mesh.parts || noTangent) {
       skipped++;
       return;
     }

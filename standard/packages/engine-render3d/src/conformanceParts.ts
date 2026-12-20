@@ -79,6 +79,23 @@ export const LEFT = (): Float32Array => translateScale(-1, 0, -5, 2);
 export const RIGHT = (): Float32Array => translateScale(1, 0, -5, 2);
 
 /**
+ * As `translateScale`, with the row turned a quarter turn about +Z first (counter-clockwise seen from the camera): local
+ * +X goes to world +Y and local +Y to world -X. A unit quad still covers the same square and still faces the camera;
+ * its vertex normal and tangent turn with it, which is what a step with such a row checks.
+ */
+export function quarterTurn(x: number, y: number, z: number, s: number): Float32Array {
+  const m = new Float32Array(16);
+  m[1] = s;
+  m[4] = -s;
+  m[10] = s;
+  m[12] = x;
+  m[13] = y;
+  m[14] = z;
+  m[15] = 1;
+  return m;
+}
+
+/**
  * The world position of the centre of pixel (x, y) of the 64 x 64 base frame, on a row at view z = `z`: the projection
  * spans x and y -2..2, row 0 at the top.
  */
@@ -109,7 +126,7 @@ export function worldOf(rows: readonly Row[]): { world: WorldChangeBatch; handle
     materials: Uint32Array.from(rows, (r) => r.material),
     parts: Uint32Array.from(rows, (r) => r.part ?? 0),
     // A quad of side s centred on the translation: its corners are s / sqrt(2) away.
-    boundsRadii: Float32Array.from(rows, (r) => r.at[0] * Math.SQRT1_2),
+    boundsRadii: Float32Array.from(rows, (r) => Math.hypot(r.at[0], r.at[1], r.at[2]) * Math.SQRT1_2),
     transforms: Float32Array.from(rows.flatMap((r) => [...r.at])),
     tints: Uint8Array.from(rows.flatMap((r) => [...(r.tint ?? WHITE)])),
     lights: Uint8Array.from(rows.flatMap((r) => [...(r.light ?? [255, 255])])),

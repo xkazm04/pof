@@ -3,10 +3,11 @@
  * factor, vertex and row value becomes which shading input. A rule removed from `litRules.ts` fails its case.
  */
 import { describe, expect, it } from 'vitest';
-import { LOOKS, lookHash, shadeLit, toByte, type SurfaceInputs } from '@pof-std/engine-materials';
+import { LOOKS, lookHash, shadeLit, skyColor, toByte, toDisplay, type SurfaceInputs } from '@pof-std/engine-materials';
 import {
-  baseColorOf, covered, emissiveOf, eyeOf, flatMaterial, identity, lightAt, litFragment, lookTo, maskedMaterial, ormOf, ortho, shade, shadingNormal, shadowFade,
-  srgbToLinear, sunVisibilityOf, surfaceOf, unlitFragment, type FragmentInputs, type FrameLighting, type FrameRequest, type MaterialCommand,
+  background, baseColorOf, covered, emissiveOf, eyeOf, flatMaterial, frameViolation, identity, lightAt, litFragment, lookTo, maskedMaterial, ormOf, ortho, perspective, shade,
+  shadingNormal, shadowDepthScale, shadowFade, shadowReceive, shadowTexelLit, srgbToLinear, sunVisibilityOf, surfaceOf, unlitFragment, viewRay,
+  type FragmentInputs, type FrameLighting, type FrameRequest, type FrameShadow, type MaterialCommand,
 } from '../src/index.ts';
 
 const WHITE = [255, 255, 255, 255] as const;
@@ -20,6 +21,11 @@ const frame = (over: Partial<FrameRequest> = {}): FrameRequest => ({
   frame: 1, tick: 1, alpha: 0, view: identity(), projection: ortho(-2, 2, -2, 2, 1, 11), viewport: { width: 64, height: 64 }, resetHistory: false,
   lighting: lighting(), ...over,
 });
+/** A shadow projection with round numbers: 4 m wide, looking down -Z, depth 0 at z = -1 and 1 at z = -9 (0.125 a metre). */
+const SHADOW: FrameShadow = {
+  viewProjection: Float32Array.of(0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, -0.125, 0, 0, 0, -0.125, 1), mapSize: 64, texelWorld: 0.0625, depthBias: 0, normalBias: 0, fadeStart: 0.5,
+  draw: { handles: new Uint32Array(0), lods: new Uint8Array(0), parts: new Uint16Array(0) },
+};
 const inputs = (over: Partial<FragmentInputs> = {}): FragmentInputs => ({
   material: plain(), texels: {}, tint: WHITE, light: [255, 255], position: [0.5, 0.25, -5], vertexNormal: [0, 0, 1], ...over,
 });
@@ -187,11 +193,14 @@ describe('litFragment', () => {
     const dim = litFragment(frame(), inputs({ light: [51, 255] }));
     expect(dim.light.sunVisibility).toBe(0.2);
     expect(dim.color).toEqual(shadeLit(LOOKS['realistic-v1'], surface, { ...light, sunVisibility: 0.2 }).display.map(toByte));
-    const shadow = { viewProjection: identity(), mapSize: 64, texelWorld: 1, depthBias: 0, normalBias: 0, fadeStart: 0.5, draw: { handles: new Uint32Array(0), lods: new Uint8Array(0), parts: new Uint16Array(0) } };
-    const mapped = litFragment(frame({ shadow }), inputs({ light: [51, 255], shadow: { visibility: 1, edge: 0.75 } }));
+    // With a shadow block the map is read through shadowReceive at the fragment: x = 1.5 of a map 4 m wide is 0.75 of
+    // the way to its edge, half way through a fade that starts at 0.5; the map is empty there, so it says lit.
+    const mapped = litFragment(frame({ shadow: SHADOW }), inputs({ light: [51, 255], position: [1.5, 0, -5], shadowMap: () => 1 }));
     expect(mapped.light.sunVisibility).toBeCloseTo(0.6, 12);
-    // A shadow answer on a frame without a shadow block is not read.
-    expect(litFragment(frame(), inputs({ light: [51, 255], shadow: { visibility: 1, edge: 0 } })).light.sunVisibility).toBe(0.2);
+    const shaded = litFragment(frame({ shadow: SHADOW }), inputs({ light: [51, 255], position: [0.25, 0, -5], shadowMap: () => 0.25 }));
+    expect(shaded.light.sunVisibility).toBe(0);
+    // A map on a frame without a shadow block is not read.
+    expect(litFragment(frame(), inputs({ light: [51, 255], shadowMap: () => 0 })).light.sunVisibility).toBe(0.2);
   });
   it('reports a masked fragment below its cutoff as not covered', () => {
     const m = maskedMaterial(1, [255, 255, 255, 255], 3, 0.5);
@@ -212,6 +221,114 @@ describe('litFragment', () => {
     // The ambient term of this fixture is not black and not white, so the encoding is seen.
     expect(Math.max(...out({ kind: 'ambient' }).color)).toBeGreaterThan(20);
     expect(Math.min(...out({ kind: 'ambient' }).color)).toBeLessThan(250);
+  });
+});
+
+describe('the shadow projection of these tests', () => {
+  it('is one the frame rules accept', () => {
+    expect(frameViolation(frame({ shadow: SHADOW }), { maxTextureSize: 4096 })).toBeUndefined();
+  });
+});
+
+describe('shadowReceive: what the shadow map answers at a receiver', () => {
+  const empty = (): number => 1;
+  const at = (position: [number, number, number], stored: (tx: number, ty: number) => number, over: Partial<FrameShadow> = {}, normal: [number, number, number] = [0, 0, 1]) =>
+    shadowReceive({ ...SHADOW, ...over }, position, normal, stored);
+
+  it('a texel is shadowed when the receiver\'s depth less the bias is greater than the stored depth, and lit at equality', () => {
+    // z = -5 is depth 0.5 under SHADOW's projection, with no bias and no offset.
+    const flat = { depthBias: 0, normalBias: 0 };
+    expect(shadowTexelLit(0.5, 0, 0.5)).toBe(true);
+    expect(shadowTexelLit(0.5, 0, 0.4999)).toBe(false);
+    expect(at([0.3, 0.3, -5], () => 0.5, flat).visibility).toBe(1);
+    expect(at([0.3, 0.3, -5], () => 0.4999, flat).visibility).toBe(0);
+    expect(at([0.3, 0.3, -5], () => 0.6, flat).visibility).toBe(1);
+  });
+
+  it('compares depthBias metres nearer the light, through the projection\'s depth scale', () => {
+    // SHADOW's depth runs 0.125 a metre: 0.4 m of bias is 0.05 of depth. A receiver at depth 0.5 over a stored 0.46 is lit, over 0.44 shadowed.
+    expect(shadowDepthScale(SHADOW.viewProjection)).toBe(0.125);
+    expect(at([0.3, 0.3, -5], () => 0.46, { depthBias: 0.4, normalBias: 0 }).visibility).toBe(1);
+    expect(at([0.3, 0.3, -5], () => 0.44, { depthBias: 0.4, normalBias: 0 }).visibility).toBe(0);
+  });
+
+  it('moves the lookup normalBias metres along the geometric normal, and measures the fade at the receiver\'s own position', () => {
+    const seen: number[][] = [];
+    const record = (tx: number, ty: number): number => (seen.push([tx, ty]), 1);
+    // The receiver is at x = 1 (half way to the edge of a map 4 m wide); the normal pushes the lookup to x = 1.5.
+    const r = at([1, 0, -5], record, { normalBias: 0.5 }, [1, 0, 0]);
+    expect(r.edge).toBe(0.5);
+    expect(seen).toHaveLength(9);
+    // x = 1.5 is texel floor((0.75 * 0.5 + 0.5) * 64) = 56; y = 0 is row 32: the nine taps are the texels around it.
+    expect(seen.map(([tx]) => tx).sort((a, b) => a - b)).toEqual([55, 55, 55, 56, 56, 56, 57, 57, 57]);
+    expect(seen.map(([, ty]) => ty).sort((a, b) => a - b)).toEqual([31, 31, 31, 32, 32, 32, 33, 33, 33]);
+    // Along +Z, toward the light, the offset makes the receiver nearer: 0.5 m is 0.0625 of depth.
+    expect(at([0, 0, -5], () => 0.45, { depthBias: 0, normalBias: 0.5 }).visibility).toBe(1);
+    expect(at([0, 0, -5], () => 0.45, { depthBias: 0, normalBias: 0 }).visibility).toBe(0);
+  });
+
+  it('row 0 of the map is the top of the projection (clip y = +1), column 0 its left', () => {
+    const seen: number[][] = [];
+    at([-1.9, 1.9, -5], (tx, ty) => (seen.push([tx, ty]), 1), { depthBias: 0, normalBias: 0 });
+    expect(seen[4]).toEqual([1, 1]); // the centre tap: x = -1.9 is column floor(0.025 * 64), y = +1.9 row floor(0.025 * 64)
+  });
+
+  it('averages nine whole-texel answers: a receiver on the texel next to a shadow\'s edge is two thirds lit', () => {
+    const leftShadowed = (tx: number): number => (tx <= 31 ? 0.1 : 1);
+    expect(at([0.01, 0.3, -5], leftShadowed, { normalBias: 0 }).visibility).toBeCloseTo(6 / 9, 12); // texel 32: columns 31, 32, 33
+    // Before the filter the answer is the receiver's own texel's: lit at 32, shadowed at 31, where a third of the taps are lit.
+    expect(at([0.01, 0.3, -5], leftShadowed, { normalBias: 0 }).texel).toBe(1);
+    const inside = at([-0.01, 0.3, -5], leftShadowed, { normalBias: 0 });
+    expect([inside.texel, +inside.visibility.toFixed(12)]).toEqual([0, +(3 / 9).toFixed(12)]);
+    expect(at([0.1, 0.3, -5], leftShadowed, { normalBias: 0 }).visibility).toBe(1); // texel 33
+    expect(at([-0.1, 0.3, -5], leftShadowed, { normalBias: 0 }).visibility).toBe(0); // texel 30
+  });
+
+  it('a receiver whose shadow depth is outside 0..1 is lit, whatever the map holds, and a tap outside the map reads the cleared depth', () => {
+    expect(at([0.3, 0.3, -10], () => 0, { normalBias: 0 }).visibility).toBe(1); // beyond the far plane: depth 1.125
+    expect(at([0.3, 0.3, 0], () => 0, { normalBias: 0 }).visibility).toBe(1); // before the near plane
+    const seen: number[][] = [];
+    const corner = at([-1.99, 1.99, -5], (tx, ty) => (seen.push([tx, ty]), 0), { normalBias: 0 });
+    expect(seen.every(([tx, ty]) => tx >= 0 && ty >= 0 && tx < 64 && ty < 64)).toBe(true); // the map is asked only for texels it has
+    expect(seen).toHaveLength(4);
+    expect(corner.visibility).toBeCloseTo(5 / 9, 12); // the five taps outside it are lit
+    expect(at([5, 0, -5], () => 0, { normalBias: 0 })).toEqual({ texel: 1, visibility: 1, edge: 2.5 });
+    expect(at([0.3, 0.3, -10], () => 0, { normalBias: 0 }).texel).toBe(1);
+    expect(empty()).toBe(1);
+  });
+});
+
+describe('background: what an uncovered pixel shows', () => {
+  it('is black in an unlit frame and under every debug output', () => {
+    const { lighting: _lighting, ...unlit } = frame();
+    expect(background(unlit, 10, 10)).toEqual([0, 0, 0]);
+    for (const debugOutput of [{ kind: 'normal' }, { kind: 'radiance', max: 2 }, { kind: 'role', role: 'orm' }] as const) expect(background(frame({ debugOutput }), 10, 10)).toEqual([0, 0, 0]);
+  });
+
+  it('is the sky in a lit frame: skyColor along the pixel\'s view ray, through the exposure and the display curve, with no fog', () => {
+    for (const look of ['realistic-v1', 'stylised-v1'] as const) {
+      const l = lighting({ look, lookHash: lookHash(LOOKS[look]), fogDensity: 5 });
+      const f = frame({ lighting: l });
+      // An orthographic projection: every ray is the camera's forward axis, -Z here.
+      expect(viewRay(f, 3, 60).map((v) => +v.toFixed(9) + 0)).toEqual([0, 0, -1]);
+      const sky = skyColor(LOOKS[look], lightAt(l, [0, 0, 0], [0, 0, 0], 1), [0, 0, -1]);
+      const want = toDisplay(LOOKS[look], sky, l.exposure).map(toByte);
+      expect(background(f, 3, 60)).toEqual(want);
+      expect(background(f, 40, 7)).toEqual(want);
+      expect(Math.max(...want)).toBeGreaterThan(30);
+    }
+  });
+
+  it('follows each pixel\'s own ray under a perspective projection: the top of the picture sees more sky than the bottom', () => {
+    const f = frame({ projection: perspective(Math.PI / 2, 1, 0.1, 100), view: lookTo([0, 2, 0], [0, 0, -1], [0, 1, 0]) });
+    const centre = viewRay(f, 31.5, 31.5);
+    expect(centre.map((v) => +v.toFixed(6) + 0)).toEqual([0, 0, -1]);
+    const top = viewRay(f, 31.5, -0.5); // the top edge of a 90 degree view: 45 degrees up
+    expect(top.map((v) => +v.toFixed(6) + 0)).toEqual([0, +Math.SQRT1_2.toFixed(6), -Math.SQRT1_2.toFixed(6)]);
+    const l = f.lighting!;
+    const along = (d: readonly [number, number, number]) => toDisplay(LOOKS[l.look], skyColor(LOOKS[l.look], lightAt(l, [0, 2, 0], [0, 2, 0], 1), d), l.exposure).map(toByte);
+    expect(background(f, 31, 0)).toEqual(along(viewRay(f, 31, 0)));
+    expect(background(f, 31, 0)).not.toEqual(background(f, 31, 63));
   });
 });
 

@@ -210,6 +210,19 @@ describe('render world', () => {
     }
     expect(live(w)).toEqual([1]);
   });
+  it('answers malformed for a batch that lacks a section, whichever it is, and never throws', () => {
+    const w = createRenderWorld(4);
+    w.apply(create(1, [1]));
+    for (const section of ['create', 'transform', 'setAttributes', 'destroy'] as const) {
+      const b = create(2, [2]) as unknown as Record<string, unknown>;
+      delete b[section];
+      let answer: unknown;
+      expect(() => { answer = w.apply(b as unknown as WorldChangeBatch); }, section).not.toThrow();
+      expect(answer, section).toEqual({ ok: false, refusal: { reason: 'malformed', index: 0 } });
+    }
+    expect(() => w.apply(null as unknown as WorldChangeBatch)).not.toThrow();
+    expect(w.revision()).toBe(1);
+  });
   it('reports the bytes of its row arrays, sized by capacity', () => {
     expect(createRenderWorld(10).byteLength()).toBe(10 * (6 * 4 + 64 + 4 + 2));
   });

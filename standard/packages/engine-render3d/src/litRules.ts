@@ -6,9 +6,10 @@
  * them, and the CPU reference calls them for its fixtures. No graphics API and no sampling here: the caller says what
  * each texture sampled as.
  */
-import { LOOKS, shadeLit, toByte } from '@pof-std/engine-materials';
+import { LOOKS, shadeLit, skyColor, toByte, toDisplay } from '@pof-std/engine-materials';
 import type { LightInputs, LookDefinition, ShadeResult, SurfaceInputs, Vec3 } from '@pof-std/engine-materials';
-import type { FrameLighting, FrameRequest } from './frame.ts';
+import type { FrameLighting, FrameRequest, FrameShadow } from './frame.ts';
+import { invert, multiply64 } from './mat4.ts';
 import type { MaterialCommand } from './resources.ts';
 import { linearToSrgb, srgbToLinear } from './shading.ts';
 
@@ -52,12 +53,18 @@ export interface FragmentInputs {
   light: readonly number[];
   /** The fragment's world position. */
   position: Vec3;
-  /** The interpolated vertex normal in world space, a unit vector. Omitted on a layout that has none (`terrain`). */
+  /**
+   * The interpolated vertex normal in world space, a unit vector: `normalize(mat3(model) x n)` of the stored normal,
+   * the row's rotation applied. Omitted on a layout that has none (`terrain`).
+   */
   vertexNormal?: Vec3;
-  /** The interpolated vertex tangent in world space (a unit vector) and the bitangent's sign; needed by a tangent-space normal texture. */
+  /** The interpolated vertex tangent in world space (a unit vector, turned like the normal) and the bitangent's sign; needed by a tangent-space normal texture. */
   tangent?: { direction: Vec3; sign: number };
-  /** With a shadow block: what the map answers at the fragment (0 shadowed .. 1 lit) and `max(|x|, |y|)` of its shadow clip position. */
-  shadow?: { visibility: number; edge: number };
+  /**
+   * With a shadow block: the map's stored depth at texel (tx, ty), column 0 at the projection's left and row 0 at its
+   * top, each in 0..mapSize-1; 1 where nothing was drawn. `shadowReceive` reads it.
+   */
+  shadowMap?: (tx: number, ty: number) => number;
 }
 
 /** A fragment's alpha: `texel.a x factor.a x tint.a`, each a byte over 255; no texture counts as 255. */
@@ -143,6 +150,66 @@ export function sunVisibilityOf(lightTexel: readonly number[] | undefined, sun: 
   return near * (1 - fade) + far * fade;
 }
 
+/** Depth units of a shadow projection per metre along the light: the length of its depth row. An affine projection has one such scale. */
+export function shadowDepthScale(viewProjection: ArrayLike<number>): number {
+  return Math.hypot(viewProjection[2], viewProjection[6], viewProjection[10]);
+}
+
+/**
+ * The map's answer at one texel, before the filter: lit unless the receiver's shadow depth, less the bias in depth
+ * units, is GREATER than the stored depth. At equality it is lit.
+ */
+export function shadowTexelLit(receiverDepth: number, biasDepth: number, storedDepth: number): boolean {
+  return !(receiverDepth - biasDepth > storedDepth);
+}
+
+/**
+ * What the shadow map answers at a receiver: the answer of the receiver's own texel before the filter (`texel`: 0
+ * shadowed, 1 lit), its visibility after the 3 by 3 filter (0 shadowed .. 1 lit) and where the receiver sits in the map
+ * (`edge`, the fade weight's input: `shadowFade(edge, fadeStart)`). `stored(tx, ty)` reads the map's depth at a texel, column 0 at the projection's left (clip
+ * x = -1) and row 0 at its top (clip y = +1); the map is cleared to 1 and holds the nearest caster's depth.
+ *
+ *   own    = viewProjection x position                      (the projection is affine: no divide)
+ *   edge   = max(|own.x|, |own.y|)                          (the receiver's own position, before any offset)
+ *   moved  = position + geometricNormal x normalBias        (metres)
+ *   c      = viewProjection x moved;  depth = c.z
+ *   depth outside 0..1: texel 1, visibility 1               (beyond the light's planes nothing is shadowed by nothing)
+ *   tx     = floor((c.x x 0.5 + 0.5) x mapSize),  ty = floor((0.5 - c.y x 0.5) x mapSize)
+ *   bias   = depthBias x shadowDepthScale(viewProjection)   (metres to depth units)
+ *   texel  = `shadowTexelLit(depth, bias, stored(tx, ty))`; a texel outside the map counts as cleared, so lit
+ *   visibility = the share of the nine texels (tx + -1..1, ty + -1..1) that are lit by the same comparison
+ *
+ * `texelWorld` is the size of one of those texels in metres (the frame rules hold it to the projection's width over
+ * `mapSize`), so the filter spans three texels of that size and `normalBias` is chosen against it.
+ */
+export function shadowReceive(
+  s: FrameShadow, position: Vec3, geometricNormal: Vec3, stored: (tx: number, ty: number) => number,
+): { texel: number; visibility: number; edge: number } {
+  const m = s.viewProjection;
+  const clip = (p: Vec3): [number, number, number] => [
+    m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+  ];
+  const own = clip(position);
+  const edge = Math.max(Math.abs(own[0]), Math.abs(own[1]));
+  const c = clip([position[0] + geometricNormal[0] * s.normalBias, position[1] + geometricNormal[1] * s.normalBias, position[2] + geometricNormal[2] * s.normalBias]);
+  const depth = c[2];
+  if (!(depth >= 0 && depth <= 1)) return { texel: 1, visibility: 1, edge };
+  const tx = Math.floor((c[0] * 0.5 + 0.5) * s.mapSize);
+  const ty = Math.floor((0.5 - c[1] * 0.5) * s.mapSize);
+  const bias = s.depthBias * shadowDepthScale(m);
+  const litAt = (x: number, y: number): boolean => !(x >= 0 && y >= 0 && x < s.mapSize && y < s.mapSize) || shadowTexelLit(depth, bias, stored(x, y));
+  let lit = 0;
+  let texel = 0;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (!litAt(tx + dx, ty + dy)) continue;
+      lit++;
+      if (dx === 0 && dy === 0) texel = 1;
+    }
+  }
+  return { texel, visibility: lit / 9, edge };
+}
+
 /** The camera's world position from a view matrix that is a rotation and a translation: `-transpose(R) t`. */
 export function eyeOf(view: ArrayLike<number>): Vec3 {
   const axis = (i: number): number => 0 - (view[i * 4] * view[12] + view[i * 4 + 1] * view[13] + view[i * 4 + 2] * view[14]);
@@ -197,7 +264,8 @@ export interface LitFragment {
 
 /**
  * The colour of a fragment of a lit frame (`f.lighting` present; `frameViolation` has accepted the frame):
- * `shadeLit(LOOKS[look], surfaceOf, lightAt)` with sun visibility from `sunVisibilityOf`, written as
+ * `shadeLit(LOOKS[look], surfaceOf, lightAt)` with sun visibility from `sunVisibilityOf` (over `shadowReceive` when the
+ * frame has a shadow block), written as
  * `toByte(display)` per channel. With `f.debugOutput` the bytes are that output instead: `normal` the surface's shading
  * normal as `n * 0.5 + 0.5`; `visibility` the sun visibility, grey; `ambient` the result's ambient term; `roughness` the
  * surface's roughness, grey; `radiance` the result's linear radiance over `max`; each through `toByte`. A stored `role`
@@ -208,7 +276,9 @@ export function litFragment(f: FrameRequest, i: FragmentInputs): LitFragment {
   const l = f.lighting as FrameLighting;
   const look: LookDefinition = LOOKS[l.look];
   const surface = surfaceOf(i);
-  const visibility = sunVisibilityOf(i.texels.light, i.light[0], f.shadow && i.shadow ? { ...i.shadow, fadeStart: f.shadow.fadeStart } : undefined);
+  // The shadow is received at the geometric normal: the vertex normal, or the shading normal on a layout without one.
+  const received = f.shadow && i.shadowMap ? shadowReceive(f.shadow, i.position, surface.geometricNormal, i.shadowMap) : undefined;
+  const visibility = sunVisibilityOf(i.texels.light, i.light[0], f.shadow && received ? { ...received, fadeStart: f.shadow.fadeStart } : undefined);
   const light = lightAt(l, eyeOf(f.view), i.position, visibility);
   const result = shadeLit(look, surface, light);
   const d = f.debugOutput;
@@ -231,4 +301,41 @@ export function litFragment(f: FrameRequest, i: FragmentInputs): LitFragment {
 export function unlitFragment(i: Pick<FragmentInputs, 'material' | 'texels' | 'color0' | 'tint'>): { covered: boolean; color: [number, number, number] } {
   const base = baseColorOf(i.texels.baseColor, i.material, i.color0, i.tint);
   return { covered: covered(i.material, base.alpha), color: [linearToSrgb(base.rgb[0]), linearToSrgb(base.rgb[1]), linearToSrgb(base.rgb[2])] };
+}
+
+/**
+ * The world direction of the view ray through the centre of pixel (x, y) of the frame's viewport (x right, y down), a
+ * unit vector: from the point that pixel sees on the near plane to the one on the far plane. Under a perspective
+ * projection each pixel has its own; under an orthographic one every ray is the camera's forward axis. World up when
+ * projection x view has no inverse (nothing can be drawn through such a frame).
+ */
+export function viewRay(f: FrameRequest, x: number, y: number): Vec3 {
+  const inverse = invert(multiply64(f.projection, f.view));
+  if (!inverse) return UP;
+  const nx = ((x + 0.5) / f.viewport.width) * 2 - 1;
+  const ny = 1 - ((y + 0.5) / f.viewport.height) * 2;
+  const at = (z: number): Vec3 => {
+    const w = inverse[3] * nx + inverse[7] * ny + inverse[11] * z + inverse[15];
+    return [
+      (inverse[0] * nx + inverse[4] * ny + inverse[8] * z + inverse[12]) / w, (inverse[1] * nx + inverse[5] * ny + inverse[9] * z + inverse[13]) / w,
+      (inverse[2] * nx + inverse[6] * ny + inverse[10] * z + inverse[14]) / w,
+    ];
+  };
+  const near = at(0);
+  const far = at(1);
+  return unit([far[0] - near[0], far[1] - near[1], far[2] - near[2]], UP);
+}
+
+/**
+ * What a pixel no fragment covers shows. In an unlit frame, and under every debug output: black. In a lit frame: the
+ * sky, `skyColor(look, light, viewRay)` written through the look's exposure and display curve like any colour
+ * (`toByte(toDisplay(...))`); no fog is applied to it and sun visibility does not enter it. Its entity id is 0 and its
+ * depth 1 in every case.
+ */
+export function background(f: FrameRequest, x: number, y: number): [number, number, number] {
+  const l = f.lighting;
+  if (l === undefined || f.debugOutput !== undefined) return [0, 0, 0];
+  const look: LookDefinition = LOOKS[l.look];
+  const eye = eyeOf(f.view);
+  return bytes(toDisplay(look, skyColor(look, lightAt(l, eye, eye, 1), viewRay(f, x, y)), l.exposure));
 }

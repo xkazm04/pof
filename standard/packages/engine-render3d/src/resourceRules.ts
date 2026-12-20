@@ -89,7 +89,8 @@ function materialViolation(c: MaterialCommand): string | undefined {
   if (c.family !== undefined && !MATERIAL_FAMILY_CODES.includes(c.family)) return MATERIAL_RULES.family;
   if (!COVERAGES.includes(c.coverage)) return MATERIAL_RULES.coverage;
   if (c.coverage === 'masked') {
-    if (!(isFiniteF32(c.alphaCutoff) && (c.alphaCutoff as number) > 0 && (c.alphaCutoff as number) < 1)) return 'a masked material needs alphaCutoff above 0 and below 1';
+    // Compared as float32, the width the boundary carries: a cutoff that rounds onto 0 or 1 there is refused here too.
+    if (!(isFiniteF32(c.alphaCutoff) && Math.fround(c.alphaCutoff as number) > 0 && Math.fround(c.alphaCutoff as number) < 1)) return 'a masked material needs alphaCutoff above 0 and below 1';
     // Without a base-colour texture there is no alpha to cut. Which target the texture is in does not matter: every
     // target stores four channels, and a texture cooked from a picture without alpha holds 255 there.
     if (c.textures[0] === 0) return 'a masked material must name a base-colour texture';

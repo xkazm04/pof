@@ -85,6 +85,18 @@ export function materialReady(textures: readonly number[], held: { has(id: numbe
   return textures.every((t) => t === 0 || held.has(t));
 }
 
+/**
+ * true when drawing the material reads a vertex tangent: its normal texture is in tangent space. A row that joins such
+ * a material to a mesh whose layout has no tangent (`terrain`) cannot be shaded as the contract says, so `planDraw` skips
+ * and counts it. A material command names no mesh, so this cannot be a rule of `commandViolation`.
+ */
+export function needsTangent(m: { normalSpace: 'tangent' | 'world' | 'none'; textures: readonly number[] }): boolean {
+  return m.normalSpace === 'tangent' && m.textures[1] !== 0;
+}
+
+/** true for a layout whose vertices carry a normal and a tangent. */
+export const layoutHasTangents = (layout: MeshLayout): boolean => layout === 'pms1';
+
 /** Targets whose levels are 4 x 4 blocks of 16 bytes. */
 export const BLOCK_TARGETS: ReadonlySet<TextureTarget> = new Set(['bc7', 'astc4x4', 'etc2']);
 

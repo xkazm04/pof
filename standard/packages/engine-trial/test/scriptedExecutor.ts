@@ -9,15 +9,17 @@
  * its captures of the lit views are the scene's own expected samples.
  */
 import {
-  BUSY_DETAIL, createRenderWorld, createResourceLedger, frameViolation, materialReady, notInitialised, planDraw,
+  BUSY_DETAIL, createRenderWorld, createResourceLedger, frameViolation, layoutHasTangents, materialReady, needsTangent, notInitialised, planDraw,
 } from '@pof-std/engine-render3d';
 import type {
-  Capture, ConformanceSample, ConformanceScene, Executor, ExecutorInit, ExecutorStats, FrameRequest, RenderWorld, ResourceBatch, ResourceLedger,
+  Capture, ConformanceSample, ConformanceScene, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, RenderWorld, ResourceBatch, ResourceLedger,
   ResourceResult, TextureTarget,
 } from '@pof-std/engine-render3d';
 
 export interface ScriptKnobs {
   features?: string[];
+  /** The executor it reports itself as (default the cpu reference). */
+  executor?: ExecutorInfo['executor'];
   /** Answer an overlapping applyResources as if it were alone (breaks `busy`). */
   neverBusy?: boolean;
   /** Check every release before any command rule (breaks `refusal-order`). */
@@ -64,8 +66,8 @@ export function samplesByFrame(s: ConformanceScene): Map<number, ConformanceSamp
 interface State {
   world: RenderWorld;
   ledger: ResourceLedger;
-  meshes: Map<number, { lods: number; parts: number }>;
-  materials: Map<number, readonly number[]>;
+  meshes: Map<number, { lods: number; parts: number; tangents: boolean }>;
+  materials: Map<number, { textures: readonly number[]; needsTangent: boolean }>;
   textures: Set<number>;
   init: ExecutorInit;
   applying: boolean;
@@ -99,7 +101,7 @@ export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, 
       return m && { mesh: id, ...m };
     }, (id) => {
       const t = st.materials.get(id);
-      return t && { material: id, ready: materialReady(t, st.textures) };
+      return t && { material: id, ready: materialReady(t.textures, st.textures), needsTangent: t.needsTangent };
     });
     st.last = { drawCalls: p.groups.length, instances: p.instances, skippedInstances: p.skipped, ignoredHandles: p.ignored };
     if (p.shadow && !k.noShadowPass) st.casters = p.shadow.instances;
@@ -113,7 +115,7 @@ export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, 
         world: createRenderWorld(64), ledger: createResourceLedger(), meshes: new Map(), materials: new Map(), textures: new Set(), init: o,
         applying: false, lost: false, last: { drawCalls: 0, instances: 0, skippedInstances: 0, ignoredHandles: 0 },
       };
-      return { ok: true, info: { executor: 'cpu', api: o.api, adapter: 'scripted', features: [...(k.features ?? [])], textureTargets: [...targets], maxTextureSize: MAX } };
+      return { ok: true, info: { executor: k.executor ?? 'cpu', api: o.api, adapter: 'scripted', features: [...(k.features ?? [])], textureTargets: [...targets], maxTextureSize: MAX, maxAnisotropy: 1 } };
     },
 
     async applyResources(b: ResourceBatch): Promise<ResourceResult> {
@@ -133,8 +135,8 @@ export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, 
         const r = st.ledger.check({ ...b, commands }, { mesh: st.meshes.keys(), material: st.materials.keys(), texture: st.textures }, k.ignoreTargets ? { maxTextureSize: MAX } : { maxTextureSize: MAX, textureTargets: targets });
         if (!r.ok) return r;
         for (const c of b.commands) {
-          if (c.op === 'createMesh') st.meshes.set(c.id, { lods: c.lods.length, parts: c.lods[0].parts.length / 2 });
-          else if (c.op === 'createMaterial') st.materials.set(c.id, [...c.textures]);
+          if (c.op === 'createMesh') st.meshes.set(c.id, { lods: c.lods.length, parts: c.lods[0].parts.length / 2, tangents: layoutHasTangents(c.layout) });
+          else if (c.op === 'createMaterial') st.materials.set(c.id, { textures: [...c.textures], needsTangent: needsTangent(c) });
           else if (c.op === 'createTexture') st.textures.add(c.id);
           else if (c.kind === 'mesh') st.meshes.delete(c.id);
           else if (c.kind === 'material') st.materials.delete(c.id);

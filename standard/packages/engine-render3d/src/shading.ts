@@ -20,7 +20,8 @@ export function linearToSrgb(v: number): number {
  * The colour of a fragment: `texel` (the base-colour texture's sample, sRGB-encoded 0..255, or undefined without a
  * texture, which counts as white) times `factor` (the material's base colour, sRGB-encoded 0..255) times `tint` (a
  * linear multiplier 0..1 per channel, the vertex colour; undefined is white), multiplied in linear space and encoded
- * back to 0..255, rounded. Alpha is not part of the result: the trial draws opaque.
+ * back to 0..255, rounded. Alpha is not part of the result: coverage is decided apart from the colour (`covered` in
+ * `litRules.ts`; a `masked` material cuts by alpha, an `opaque` one ignores it).
  */
 export function shade(texel: readonly number[] | undefined, factor: readonly number[], tint: readonly number[] | undefined): [number, number, number] {
   const channel = (i: number): number =>

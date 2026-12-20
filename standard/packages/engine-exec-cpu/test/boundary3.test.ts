@@ -46,6 +46,7 @@ describe('cpu reference: what it says it is at version 3', () => {
     const r = await ex.init(INIT);
     expect(r.ok && r.info.features).toEqual(expect.arrayContaining([NO_SHADOW_MAP, NO_TEXTURE_LEVELS, 'no-textures', 'lit-fixtures', 'masked-coverage']));
     expect(r.ok && r.info.features).not.toContain(BOUNDARY_2_DRAWING);
+    expect(r.ok && r.info.maxAnisotropy).toBe(1); // it filters nothing
   });
 
   it('reports the last frame as one colour pass, omits the passes it does not run, and compiles no pipeline', async () => {
@@ -114,6 +115,47 @@ describe('cpu reference: masked coverage', () => {
     expect(await idsAt(4, 4)).toEqual([0, 0, 0, 0]); // the row's tint alpha
   });
 
+  it('reads alpha along v as well as along u: row 0 of the texture is v = 0, the top of a quad whose uv says so', async () => {
+    const ex = createCpuExecutor();
+    await ex.init(INIT);
+    // Texture 1: two rows, the top one (row 0) opaque and the bottom one transparent. The quad's uv puts v = 0 at its top.
+    const rows = rgba8Texture(1, 2, 2, true, (_x, y) => [255, 255, 255, y === 0 ? 255 : 0]);
+    const quad = pms1Mesh(1, [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], [{ indices: [0, 1, 2, 0, 2, 3] }], [0, 1, 1, 1, 1, 0, 0, 0]);
+    const material = { ...maskedMaterial(1, [255, 255, 255, 255], 1, 0.5), wrap: 'clamp' as const };
+    // The same texture under a uv offset of half a texture down: the transparent row moves to the top with clamp.
+    const shifted = { ...material, id: 2, uv: [1, 1, 0, 0.5] as [number, number, number, number] };
+    expect((await ex.applyResources({ seq: 1, commands: [quad, rows, material, shifted] })).ok).toBe(true);
+    const w = emptyBatch(1);
+    w.create = {
+      handles: Uint32Array.of(1, 2), entityIds: Uint32Array.of(21, 22), meshes: Uint32Array.of(1, 1), materials: Uint32Array.of(1, 2), parts: new Uint32Array(2),
+      boundsRadii: new Float32Array(2), tints: defaultTints(2), lights: defaultLights(2), transforms: Float32Array.from([...translateScale(0, 0, -5, 4), ...translateScale(0, 0, -5, 4)]),
+    };
+    expect(ex.applyWorld(w).ok).toBe(true);
+    const frame = (n: number, handle: number): FrameRequest => ({
+      frame: n, tick: n, alpha: 0, view: identity(), projection: ortho(-2, 2, -2, 2, 1, 11), viewport: { width: 64, height: 64 }, resetHistory: false,
+      draw: { handles: Uint32Array.of(handle), lods: Uint8Array.of(0) },
+    });
+    const down = async (n: number, handle: number): Promise<number[]> => {
+      const c = await ex.capture(frame(n, handle));
+      return [8, 24, 40, 56].map((y) => pixel(c, 32, y).id);
+    };
+    expect(await down(1, 1)).toEqual([21, 21, 0, 0]); // the top half covered, the bottom half cut
+    expect(await down(2, 2)).toEqual([0, 0, 0, 0]); // v + 0.5: the top half reads the transparent row, the bottom clamps to it
+  });
+
+  it('answers not judged for a masked row when projection x view cannot be inverted: it never guesses a coverage', async () => {
+    const s = scene.maskedCoverage;
+    const ex = await ready(s);
+    const flat = { ...s.views[0].frame, frame: 77, projection: new Float32Array(16) };
+    const why = 'projection x view of frame 77 cannot be inverted: the cpu reference cannot find what a pixel sees, so it cannot judge masked coverage or shade a lit frame';
+    await expect(ex.capture(flat)).rejects.toThrow(why);
+    expect(ex.render(flat)).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError).toEqual({ frame: 77, message: why });
+    // The same frame with only the opaque row listed needs no pixel rule and is drawn (nothing lands on screen).
+    const back = s.views[0].frame.draw!.handles[1];
+    expect((await ex.capture({ ...flat, frame: 78, draw: { handles: Uint32Array.of(back), lods: Uint8Array.of(0) } })).entityIds.every((id) => id === 0)).toBe(true);
+  });
+
   it('follows the uv through perspective and the near clip: a ground quad that runs behind the camera', async () => {
     const ex = createCpuExecutor();
     await ex.init(INIT);
@@ -176,6 +218,40 @@ describe('cpu reference: the fixtures\' lit colour', () => {
       for (const v of step.views) expect(differences(await ex.capture(v.frame), v, 1), `frame ${v.frame.frame}`).toEqual([]);
     });
   }
+
+  it('shows the sky where a lit frame draws nothing, black under a debug output, and black in an unlit frame', async () => {
+    const ex = await ready(scene.rowTint);
+    const view = scene.rowTint.views[0];
+    const sky = view.samples.find((p) => p.entityId === 0)!;
+    const c = await ex.capture(view.frame);
+    expect(pixel(c, sky.x, sky.y)).toEqual({ rgb: [...sky.color], id: 0, depth: 1 });
+    expect(pixel(c, 60, 60).rgb).toEqual([...sky.color]); // every ray of an orthographic frame sees the same sky
+    expect(Math.max(...sky.color)).toBeGreaterThan(30);
+    const debug = await ex.capture({ ...view.frame, frame: 901, debugOutput: { kind: 'ambient' } });
+    expect(pixel(debug, sky.x, sky.y)).toEqual({ rgb: [0, 0, 0], id: 0, depth: 1 });
+    const { lighting: _lighting, ...unlit } = view.frame;
+    expect(pixel(await ex.capture({ ...unlit, frame: 902 }), sky.x, sky.y)).toEqual({ rgb: [0, 0, 0], id: 0, depth: 1 });
+  });
+
+  it('skips and counts a row that joins a tangent-space material to a terrain mesh, which has no tangent', async () => {
+    const ex = createCpuExecutor();
+    await ex.init(INIT);
+    const f32 = new Float32Array([-1, -1, -5, 0, 1, 1, -1, -5, 1, 1, 1, 1, -5, 1, 0, -1, 1, -5, 0, 0]);
+    const terrain = { op: 'createMesh' as const, id: 1, layout: 'terrain' as const, vertices: new Uint8Array(f32.buffer), decode: { positionOffset: [0, 0, 0] as [number, number, number], positionScale: [1, 1, 1] as [number, number, number], uvOffset: [0, 0] as [number, number], uvScale: [1, 1] as [number, number] }, lods: [{ indices: Uint16Array.of(0, 1, 2, 0, 2, 3), parts: Uint32Array.of(0, 6) }] };
+    const normal = rgba8Texture(1, 2, 2, false, () => [128, 128, 255, 255]);
+    const tangent = { ...flatMaterial(1, [9, 9, 9, 255]), textures: [0, 1, 0, 0, 0] as [number, number, number, number, number], normalSpace: 'tangent' as const };
+    const world = { ...flatMaterial(2, [9, 9, 9, 255]), textures: [0, 1, 0, 0, 0] as [number, number, number, number, number], normalSpace: 'world' as const };
+    expect((await ex.applyResources({ seq: 1, commands: [terrain, normal, tangent, world] })).ok).toBe(true);
+    const w = emptyBatch(1);
+    w.create = {
+      handles: Uint32Array.of(1, 2), entityIds: Uint32Array.of(31, 32), meshes: Uint32Array.of(1, 1), materials: Uint32Array.of(1, 2), parts: new Uint32Array(2),
+      boundsRadii: new Float32Array(2), tints: defaultTints(2), lights: defaultLights(2), transforms: Float32Array.from([...identity(), ...identity()]),
+    };
+    expect(ex.applyWorld(w).ok).toBe(true);
+    const c = await ex.capture({ frame: 1, tick: 1, alpha: 0, view: identity(), projection: ortho(-2, 2, -2, 2, 1, 11), viewport: { width: 64, height: 64 }, resetHistory: false });
+    expect(ex.stats()).toMatchObject({ instances: 1, skippedInstances: 1 });
+    expect(pixel(c, 32, 32).id).toBe(32); // the world-space row draws; the tangent-space one does not
+  });
 
   it('shades each pixel with its own view vector: the lobe\'s peak quad is not one flat colour', async () => {
     const ex = await ready(scene.specular);

@@ -10,7 +10,7 @@ import {
   type TextureResource, type World,
 } from '@pof-std/contracts';
 import {
-  BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, TEXTURE_TARGETS, createRenderWorld, createResourceLedger, levelBytes, materialReady, notInitialised, planDraw, stageResources,
+  BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, TEXTURE_TARGETS, createRenderWorld, createResourceLedger, layoutHasTangents, levelBytes, materialReady, needsTangent, notInitialised, planDraw, stageResources,
   type Capture, type Executor, type ExecutorStats, type MaterialCommand, type MeshCommand, type RenderWorld, type RenderWorldView, type ResourceBatch,
   type ResourceLedger, type TextureCommand, type WorldChangeBatch,
 } from '@pof-std/engine-render3d';
@@ -101,10 +101,10 @@ export function recordingExecutor(o: { onApply?: (b: ResourceBatch) => void } = 
   const count = (st: Recording, f: Parameters<Executor['render']>[0]): void => {
     const plan = planDraw(st.world.view(), f, (id) => {
       const m = st.meshes.get(id);
-      return m && { mesh: m, lods: m.lods.length, parts: m.lods[0].parts.length / 2 };
+      return m && { mesh: m, lods: m.lods.length, parts: m.lods[0].parts.length / 2, tangents: layoutHasTangents(m.layout) };
     }, (id) => {
       const m = st.materials.get(id);
-      return m && { material: m, ready: materialReady(m.textures, st.textures) };
+      return m && { material: m, ready: materialReady(m.textures, st.textures), needsTangent: needsTangent(m) };
     });
     let triangles = 0;
     for (const g of plan.groups) triangles += (g.mesh.lods[g.lod].parts[g.part * 2 + 1] / 3) * g.rows.length;
@@ -118,7 +118,7 @@ export function recordingExecutor(o: { onApply?: (b: ResourceBatch) => void } = 
         world: createRenderWorld(init.capacity ?? DEFAULT_EXECUTOR_CAPACITY), ledger: createResourceLedger(), meshes: new Map(), textures: new Map(), materials: new Map(),
         applying: false, lost: false, last: { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 },
       };
-      return { ok: true, info: { executor: 'cpu', api: init.api, adapter: 'recording', features: ['recording'], textureTargets: [...TEXTURE_TARGETS], maxTextureSize: 8192 } };
+      return { ok: true, info: { executor: 'cpu', api: init.api, adapter: 'recording', features: ['recording'], textureTargets: [...TEXTURE_TARGETS], maxTextureSize: 8192, maxAnisotropy: 1 } };
     },
     async applyResources(b) {
       const st = live();

@@ -49,7 +49,7 @@ describe('cpu reference executor', () => {
       info: {
         executor: 'cpu', api: 'cpu', adapter: 'cpu-reference',
         features: ['opaque-triangles', 'masked-coverage', 'flat-color', 'lit-fixtures', 'near-clip', 'back-face-cull', 'no-textures', 'no-shadow-map', 'no-texture-levels'],
-        textureTargets: ['bc7', 'astc4x4', 'etc2', 'rgba8'], maxTextureSize: 8192,
+        textureTargets: ['bc7', 'astc4x4', 'etc2', 'rgba8'], maxTextureSize: 8192, maxAnisotropy: 1,
       },
     });
   });

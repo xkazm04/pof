@@ -1,8 +1,8 @@
 /** The PFR3 binary layout of a frame: `encodeFrame` and `decodeFrame`. The frame's rules are in `frameRules.ts`. */
 import type { LookId } from '@pof-std/engine-materials';
-import { LITTLE_ENDIAN_HOST, assertLittleEndianHost } from './changes.ts';
+import { LITTLE_ENDIAN_HOST, assertLittleEndianHost, magicRefusal } from './changes.ts';
 import type { DecodeReason, DecodeResult } from './changes.ts';
-import { isU32, pad4 } from './checks.ts';
+import { FRAME_RULES, isU32, pad4, unitInterval } from './checks.ts';
 import { DEBUG_KINDS } from './frame.ts';
 import type { DebugOutput, FrameLighting, FrameRequest, FrameShadow } from './frame.ts';
 import { TEXTURE_ROLES } from './resources.ts';
@@ -78,7 +78,8 @@ function encodableLight(l: FrameLighting | undefined, s: FrameShadow | undefined
  * - the shadow: viewProjection (16 f32); u32 mapSize; f32 texelWorld, depthBias, normalBias, fadeStart; u32 caster
  *   count; handles (u32 each); parts (u16 each, 0xffff for the row's own part, padded); lods (u8 each, padded).
  *
- * What the layout cannot carry throws a RangeError: a view or projection that is not 16 entries; a viewport side that is
+ * What the layout cannot carry throws a RangeError: a frame number or a tick that is not an integer in 0..4294967295,
+ * or an alpha that is not a finite number in 0..1; a view or projection that is not 16 entries; a viewport side that is
  * not an integer in 0..4294967295 (the message contains `viewport`: a fraction would be truncated and 2^32 + 64 would
  * arrive as 64, and the executor behind the encoding would draw a size nobody asked for); a list whose arrays differ in
  * length; a debug output without a code; a look id the 16-byte field cannot hold, a hash or map size that is not a u32,
@@ -90,6 +91,11 @@ function encodableLight(l: FrameLighting | undefined, s: FrameShadow | undefined
 export function encodeFrame(f: FrameRequest, host: boolean = LITTLE_ENDIAN_HOST): ArrayBuffer {
   assertLittleEndianHost(host);
   const debug = debugCode(f.debugOutput);
+  // A frame number or a tick that is not a u32 would be wrapped by the write, and an alpha outside 0..1 carried: the
+  // binary would then say another frame than a TypeScript executor reads, and the tick decides a picture.
+  if (!isU32(f.frame)) throw new RangeError(FRAME_RULES.frame);
+  if (!isU32(f.tick)) throw new RangeError(FRAME_RULES.tick);
+  if (!unitInterval(f.alpha)) throw new RangeError(FRAME_RULES.alpha);
   if (f.view.length !== 16 || f.projection.length !== 16) throw new RangeError('view and projection must have 16 entries');
   for (const side of [f.viewport.width, f.viewport.height]) {
     if (!isU32(side)) throw new RangeError(`viewport ${f.viewport.width}x${f.viewport.height}: each side must be an integer in 0..4294967295 to be encoded`);
@@ -153,7 +159,7 @@ export function encodeFrame(f: FrameRequest, host: boolean = LITTLE_ENDIAN_HOST)
 }
 
 /**
- * Decodes PFR3. A buffer of another boundary version has another magic and is `bad-magic`. An unknown flag bit or a
+ * Decodes PFR3. A buffer of another boundary version is `bad-version`, naming both versions. An unknown flag bit or a
  * debug code above 10 is `bad-flags`; a debug range that is not zero on a frame whose debug output is not `radiance`, or
  * a non-zero padding byte, is `bad-reserved`; a look id field that is empty, holds a byte outside 0x21..0x7e before its
  * first zero, or anything but zeros after it, is `bad-look`; a count that runs past the buffer is `truncated`; bytes
@@ -165,7 +171,7 @@ export function decodeFrame(buf: ArrayBuffer): DecodeResult<FrameRequest> {
   if (buf.byteLength < FIXED_BYTES) return refuse('truncated');
   const dv = new DataView(buf);
   const bytes = new Uint8Array(buf);
-  if (dv.getUint32(0, true) !== FRAME_MAGIC) return refuse('bad-magic');
+  if (dv.getUint32(0, true) !== FRAME_MAGIC) return magicRefusal(dv.getUint32(0, true), FRAME_MAGIC);
   const flags = dv.getUint32(16, true);
   const debug = (flags & DEBUG_MASK) >>> DEBUG_SHIFT;
   if ((flags & ~KNOWN_FLAGS) !== 0 || debug > lastDebugCode()) return refuse('bad-flags');

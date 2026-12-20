@@ -113,6 +113,20 @@ describe('planDraw: the shadow plan', () => {
     expect(p.shadow).toMatchObject({ instances: 1, skipped: 0, ignored: 3 });
   });
 
+  it('skips and counts, in the colour plan, a row whose material needs a vertex tangent on a mesh whose layout has none; the row still casts', () => {
+    const w = world();
+    const flatMesh = (id: number) => (id === 1 ? { mesh: 'one', lods: 3, parts: 2, tangents: false } : meshOf(id));
+    const tangentMaterial = (id: number): MaterialPresence<string> | undefined => (id === 1 ? { material: 'tangent-1', ready: true, needsTangent: true } : materialOf(id));
+    // Rows 1 and 6 use material 1; row 6's mesh is absent, row 1's is mesh 1 (no tangents), row 4's is mesh 2 (it has them).
+    const p = planDraw(w.view(), { ...lit, shadow: shadowOf([1], [0], [ROW_PART]) }, flatMesh, tangentMaterial);
+    expect(p.groups.flatMap((g) => entities(w, g.rows))).toEqual([30, 40]);
+    expect(p.skipped).toBe(4); // rows 1 (no tangent), 2 (not ready), 5 (no material), 6 (no mesh)
+    expect(p.shadow).toMatchObject({ instances: 1, skipped: 0 });
+    // With tangents, or without the need, the row draws.
+    expect(planDraw(w.view(), lit, meshOf, tangentMaterial).instances).toBe(3);
+    expect(planDraw(w.view(), lit, flatMesh, materialOf).instances).toBe(3);
+  });
+
   it('refuses a caster list whose arrays differ in length, in the frame encoder\'s words', () => {
     const w = world();
     const s = shadowOf([1, 2], [0, 0], [ROW_PART, ROW_PART]);

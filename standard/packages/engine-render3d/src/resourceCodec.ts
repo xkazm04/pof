@@ -1,5 +1,5 @@
 /** The PRS3 binary layout of a resource batch: `encodeResources` and `decodeResources`. The rules are in `resourceRules.ts`. */
-import { LITTLE_ENDIAN_HOST, assertLittleEndianHost } from './changes.ts';
+import { LITTLE_ENDIAN_HOST, assertLittleEndianHost, magicRefusal } from './changes.ts';
 import type { DecodeReason, DecodeResult } from './changes.ts';
 import { isByte, isU32, pad4 } from './checks.ts';
 import { COVERAGES, MATERIAL_FAMILY_CODES, MATERIAL_KIND_CODES, TEXTURE_TARGETS } from './resources.ts';
@@ -166,14 +166,14 @@ export function encodeResources(b: ResourceBatch, host: boolean = LITTLE_ENDIAN_
 /**
  * Decodes PRS3, refusing every unknown value with its own reason, every count that runs past the buffer as
  * `truncated`, and any non-zero padding or reserved byte as `bad-reserved` (so one batch has exactly one encoding; the
- * cutoff bytes of an opaque material are reserved in that sense). A buffer of another boundary version has another magic
- * and is `bad-magic`. Vertex, index, part and level arrays in the result are views into `buf` (little-endian on every
+ * cutoff bytes of an opaque material are reserved in that sense). A buffer of another boundary version is `bad-version`,
+ * naming both versions. Vertex, index, part and level arrays in the result are views into `buf` (little-endian on every
  * supported host), not copies.
  */
 export function decodeResources(buf: ArrayBuffer): DecodeResult<ResourceBatch> {
   if (buf.byteLength < HEADER_BYTES) return { ok: false, reason: 'truncated' };
   const dv = new DataView(buf);
-  if (dv.getUint32(0, true) !== RESOURCES_MAGIC) return { ok: false, reason: 'bad-magic' };
+  if (dv.getUint32(0, true) !== RESOURCES_MAGIC) return magicRefusal(dv.getUint32(0, true), RESOURCES_MAGIC);
   const seq = dv.getUint32(4, true);
   const count = dv.getUint32(8, true);
   const commands: ResourceCommand[] = [];

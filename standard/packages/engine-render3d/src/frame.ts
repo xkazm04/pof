@@ -54,14 +54,22 @@ export interface FrameLighting {
 
 /** The one shadow map of the frame: its projection and its casters. It needs `lighting`. Without it, sun visibility is the baked value alone. */
 export interface FrameShadow {
-  /** Column-major 4x4, world to shadow clip: x and y in -1..1 across the map, depth 0 at the light's near plane and 1 at its far plane. */
+  /**
+   * Column-major 4x4, world to shadow clip: x and y in -1..1 across the map (x = -1 its left column, y = +1 its top
+   * row), depth 0 at the light's near plane and 1 at its far plane. Affine: its bottom row is 0, 0, 0, 1 within
+   * 0.000001 (an orthographic projection of a rigid view), so there is no divide.
+   */
   viewProjection: Float32Array;
   /** Texels per side of the square map. */
   mapSize: number;
-  /** Metres of world per texel. */
+  /**
+   * Metres of world per texel: the projection's width over `mapSize`, within 1 % (the frame rules refuse another value).
+   * It is what `normalBias` and the 3 by 3 filter are measured against.
+   */
   texelWorld: number;
-  /** Metres: the receiver is compared this much nearer the light, and moved this far along its geometric normal first. */
+  /** Metres: the receiver is compared this much nearer the light (`shadowReceive`). At least 0. */
   depthBias: number;
+  /** Metres: the receiver is moved this far along its geometric normal before the lookup, not before the fade. At least 0. */
   normalBias: number;
   /**
    * Where the map's answer starts to give way to the baked value, as a share of the way from the map's centre to its
@@ -90,8 +98,11 @@ export type DebugOutput =
   | { kind: 'radiance'; max: number };
 
 export interface FrameRequest {
+  /** The frame's number: an integer in 0..4294967295. */
   frame: number;
+  /** The simulation tick the frame shows: an integer in 0..4294967295. */
   tick: number;
+  /** How far the frame is between `tick` and the next: a finite number in 0..1 inclusive. */
   alpha: number;
   /** Column-major 4x4. The camera's position, and so its height, is this matrix's: the frame does not repeat them. */
   view: Float32Array;
@@ -120,7 +131,9 @@ export const MATERIAL_TICKS_PER_SECOND = 60;
  * `(((tick mod 3600) + alpha) mod 3600) / 60`, which is `((tick + alpha) mod 3600) / 60` with the tick reduced as an
  * integer first, so no tick a u32 can hold costs the interpolation factor its digits, in float32 either. There is no
  * second clock: an executor derives this from the frame's `tick` and `alpha` and reads no time of its own. Whatever is
- * animated must repeat with the period (a whole number of cycles in 60 seconds), so the wrap cannot be seen.
+ * animated must repeat with the period (a whole number of cycles in 60 seconds), so the wrap cannot be seen. `mod` is
+ * the mathematical modulo on non-negative operands, where every language's remainder agrees: the frame rules hold
+ * `tick` to an integer in 0..4294967295 and `alpha` to 0..1, so no operand is negative.
  */
 export function materialTime(tick: number, alpha: number): number {
   return (((tick % MATERIAL_TIME_PERIOD_TICKS) + alpha) % MATERIAL_TIME_PERIOD_TICKS) / MATERIAL_TICKS_PER_SECOND;

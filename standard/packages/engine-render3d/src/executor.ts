@@ -8,8 +8,8 @@ export type ExecutorId = 'playcanvas' | 'poof' | 'wgpu' | 'cpu';
 
 /**
  * The version of the three binary layouts (PRS3, PWC3, PFR3) and the executor rules below. There is one version at a
- * time: a decoder refuses a buffer of another version by its magic, and a kernel built for another one is refused at
- * init with a message naming both versions.
+ * time: a decoder refuses a buffer of another version as `bad-version`, with a detail naming the buffer's version and
+ * its own, and a kernel built for another one is refused at init with a message naming both versions.
  */
 export const BOUNDARY_VERSION = 3;
 
@@ -70,6 +70,11 @@ export interface ExecutorInfo {
   textureTargets: TextureTarget[];
   /** The largest texture side, viewport side and shadow map side this device takes. */
   maxTextureSize: number;
+  /**
+   * The most anisotropy this executor applies on this device: 1 when it applies none. In a lit frame it samples with
+   * `min(look.anisotropy, maxAnisotropy)`, so a harness reads here what was applied.
+   */
+  maxAnisotropy: number;
 }
 
 export type InitResult =
@@ -231,7 +236,10 @@ export type ResourceResult =
  *   and makes that material's rows skip.
  *
  * World. `applyWorld` applies one batch atomically (`createRenderWorld`): destroys, then creates, then transforms, then
- * `setAttributes`. A row carries, beside its mesh, material, part and transform, a tint (four bytes, r g b a) and a
+ * `setAttributes`. A batch that lacks a section, or whose arrays disagree with their counts, is `malformed`, never a throw.
+ * The caller's obligation: a row's transform is a rotation, a UNIFORM positive scale and a translation, nothing else (no
+ * shear, no mirror, no unequal scale). Executors rely on it: a world normal is `normalize(mat3(model) x n)`, with no
+ * inverse transpose, and a world tangent likewise. A row carries, beside its mesh, material, part and transform, a tint (four bytes, r g b a) and a
  * light sample (two bytes, sun and sky); `setAttributes` replaces both for a live row and recreates nothing. A handle it
  * names that is not live is refused as `stale-handle`, like any other unknown handle, and the refused batch changes
  * nothing.
@@ -246,7 +254,10 @@ export type ResourceResult =
  *
  * Presence. A row is drawn only when its mesh, its material and every texture the material names are held
  * (`materialReady`); otherwise it is skipped and counted in `skippedInstances`. `applyWorld` never refuses for a
- * missing resource. A locked handle that is not live is ignored and counted in `ignoredHandles`.
+ * missing resource. A locked handle that is not live is ignored and counted in `ignoredHandles`. A row whose material
+ * reads a vertex tangent (`needsTangent`: `normalSpace: 'tangent'` with a normal texture) on a mesh whose layout has none
+ * (`terrain`) cannot be shaded as stated below: it is skipped and counted like a missing part (a rule of `planDraw`; a
+ * material command names no mesh, so `commandViolation` cannot refuse it).
  *
  * Lists. A locked list may name a handle more than once: the row is drawn once per occurrence, so the instances of a
  * frame are bounded by the list's length and not by `capacity`. A frame that asks for more instances than the executor's
@@ -258,10 +269,17 @@ export type ResourceResult =
  *
  * Frames. Before it draws, an executor asks `frameViolation(f, { maxTextureSize })` and obeys the answer: for a frame
  * that breaks a rule `render` answers `{ drawn: false }` with the answer as `lastRenderError` (and its frame number),
- * and `capture` rejects with a message that contains the answer. The rules, in order: the viewport rule below; `alpha`,
- * `view` and `projection` finite; the locked list's arrays of one length; a known debug output, with lighting for every
- * output but a stored role; no shadow block without a lighting block; the look check; the shadow block's bounds. Nothing
- * is clamped, truncated, wrapped or replaced by a default.
+ * and `capture` rejects with a message that contains the answer. Every number is judged as float32, the width the
+ * boundary carries. The rules, in the order they are checked (`frameViolation`'s comment lists them one by one, so a
+ * mirror answers the same message for a frame that breaks several): the viewport rule below; `frame` and `tick` integers
+ * in 0..4294967295 and `alpha` finite in 0..1 inclusive (`encodeFrame` throws on these too); `view` and `projection`
+ * finite; the locked list's arrays of one length; a known debug output, with lighting for every output but a stored role;
+ * no shadow block without a lighting block; the look check; then every lighting vector and scalar finite, in the
+ * block's order, and only then the sun direction a unit vector, its length within 0.001 of 1; then the shadow block: its
+ * projection finite, then affine (bottom row 0, 0, 0, 1 within 0.000001), `mapSize` an integer in 1..`maxTextureSize`,
+ * its four floats finite before any bound, `texelWorld` above 0, `depthBias` and `normalBias` at least 0, `fadeStart` at
+ * least 0 and below 1, `texelWorld` equal to the projection's width over `mapSize` within 1 %, and the caster list's
+ * three arrays of one length. Nothing is clamped, truncated, wrapped or replaced by a default.
  * - The look check. `lighting.look` must be a look this build of the executor has, and `lighting.lookHash` exactly the
  *   hash this build computes for it (`lookHash(LOOKS[look])`). Otherwise the frame is not drawn, and the message names
  *   the id and both hashes: the frame's and this build's (or says this build has none for the id). An executor never
@@ -275,11 +293,12 @@ export type ResourceResult =
  *
  * Facing. A triangle whose vertices are counter-clockwise on screen (x right, y up) is front-facing and drawn; a
  * clockwise one is back-facing and culled. uv (0, 0) is the first texel of level 0 as stored, and v grows along
- * the stored rows.
+ * the stored rows: row 0 of every texture level is v = 0, as row 0 of a capture is its top row.
  *
  * Shading inputs (`litRules.ts` states each as a function; the conformance scene's expected colours are computed by
- * them). Every texture is sampled with trilinear filtering, no anisotropy and the material's wrap at
- * uv = `mesh uv * scale + offset`.
+ * them). Every texture is sampled with trilinear filtering and the material's wrap at uv = `mesh uv * scale + offset`.
+ * Anisotropy: in a lit frame `min(look.anisotropy, info.maxAnisotropy)`, the look's parameter capped by what the executor
+ * reports for the device; in an unlit frame 1, as version 2.
  * - Base colour, linear: the base-colour texel, the material's `baseColor` factor and the row's tint, each decoded from
  *   sRGB bytes, multiplied, times color0 (a linear multiplier) when `vertexColor` is `tint`. No texture counts as white.
  *   Alpha is `texel.a x factor.a x tint.a`; the vertex colour's alpha is not an alpha (water carries its depth there).
@@ -292,23 +311,32 @@ export type ResourceResult =
  * - Emissive: the emissive texel decoded from sRGB bytes, as radiance, with no intensity; black without the texture.
  * - Normal, world space. A normal texel is `bytes / 255 * 2 - 1`. `normalSpace: 'world'`: the texel, normalised, as it
  *   is. `tangent`: `normalize(T x + B y + N z)` with the vertex normal N, the vertex tangent T and `B = cross(N, T) * w`.
- *   `none`, or no normal texture: the vertex normal, or world up on `terrain`, which has none. The geometric normal the
- *   stylised look blends with is the vertex normal, or the shading normal itself on `terrain`.
+ *   `none`, or no normal texture: the vertex normal, or world up on `terrain`, which has none. The vertex normal and
+ *   tangent are taken to world space by the row: `normalize(mat3(model) x n)` (the row is a rotation and a uniform
+ *   scale, see World). The geometric normal the stylised look blends with is the vertex normal, or the shading normal
+ *   itself on `terrain`.
  * - The look's sampling controls. A look with `normalMipBias` (the stylised one) samples the normal texture with that
- *   much added to the level of detail, and takes its coarse base colour (`baseColorCoarse`) from the base-colour texture
- *   sampled with the same bias; `colourSuppression` and `normalDetail` are then arithmetic of `engine-materials`. A look
- *   without the parameter adds 0, and its coarse colour is the fine one.
+ *   much added to the level of detail; a look without it adds 0. Every look has `colourMipBias`: the coarse base colour
+ *   (`baseColorCoarse`) is the base-colour texture sampled with that much added (0 in the realistic look, whose coarse
+ *   colour is the fine one). `colourSuppression` and `normalDetail` are then arithmetic of `engine-materials`.
  * - Sun visibility, 0 to 1 (`sunVisibilityOf`). A material with a light texture (terrain) has two baked values: r,
  *   from the terrain alone, and g, from the terrain and the occluders that stay drawn at distance; a material without
  *   one has the row's sun sample over 255 for both. Without a shadow block visibility is the far baked value (g, or the
  *   row's sample). With one, the map decides near the camera: `min(r, map)` under a light texture, the map alone without
  *   one; that value blends linearly to the far baked value from `fadeStart` to 1 of `max(|x|, |y|)` of the fragment's
  *   shadow clip position, and beyond the map's edge it is the far baked value.
- * - The shadow map. One square depth map of `mapSize` texels a side, drawn from `shadow.draw` under
- *   `shadow.viewProjection` (the shadow plan of `planDraw`), with masked casters cut as in the colour pass. A receiver is
- *   first moved `normalBias` metres along its geometric normal and compared `depthBias` metres nearer the light (metres
- *   become depth through the length of the projection's depth row). The map's answer is a fixed 3 by 3 percentage-closer
- *   filter: nine depth comparisons at whole-texel offsets, averaged. The shadow pass culls no face: a triangle casts
+ * - The shadow map (`shadowReceive` is the arithmetic; the fixtures compute their expectations through it). One square
+ *   depth map of `mapSize` texels a side, cleared to depth 1 and drawn from `shadow.draw` under `shadow.viewProjection`
+ *   (the shadow plan of `planDraw`), with masked casters cut as in the colour pass; column 0 is the projection's left
+ *   (clip x = -1) and row 0 its top (clip y = +1). The projection is affine. The fade weight is measured at the
+ *   receiver's own position; the lookup uses the position moved `normalBias` metres along the geometric normal. A texel
+ *   is shadowed when the moved receiver's shadow depth, less `depthBias` metres (converted to depth units by the length
+ *   of the projection's depth row), is GREATER than the stored depth; at equality it is lit. A receiver whose shadow depth
+ *   lies outside 0..1 is lit by the map whatever the map holds there, so ground beyond the light's far plane is never
+ *   shadowed by nothing; a texel outside the map counts as cleared. The map's answer is a fixed 3 by 3
+ *   percentage-closer filter: those comparisons at the nine texels around the receiver's, averaged. `texelWorld` is the
+ *   size of one texel in metres (the frame rules hold it to the projection's width over `mapSize` within 1 %): the
+ *   filter and `normalBias` are measured against it. The shadow pass culls no face: a triangle casts
  *   whichever way it faces the light.
  * - The camera. Its position is the view matrix's (`eyeOf`: the matrix is a rotation and a translation), whatever the
  *   projection is: `view` is the unit vector from the fragment to it, `distance` the length of that segment, `height`
@@ -325,7 +353,15 @@ export type ResourceResult =
  * is version 2's `shade()` times the row's tint, so a white tint draws what version 2 drew. A material of kind `water`
  * takes the water path (`waterColor`; its depth is the vertex colour's alpha times `WATER_DEPTH_RANGE_METRES` of
  * `@pof-std/contracts`), whose other inputs are stated with the water fixtures, the third stage of an executor's lit work; material time, the one clock of
- * anything animated in a material, is `materialTime(tick, alpha)` of the frame and nothing else.
+ * anything animated in a material, is `materialTime(tick, alpha)` of the frame and nothing else (its modulo is the
+ * mathematical one on non-negative operands, which the frame rules guarantee: `tick` is an integer in 0..4294967295 and
+ * `alpha` is in 0..1).
+ *
+ * Background. A pixel no fragment covers has entity id 0 and depth 1. In a lit frame it shows the sky (`background`):
+ * `skyColor(look, light, direction)` through the look's exposure and display curve, where `direction` is the world
+ * direction of the view ray through the pixel's centre (`viewRay`: under an orthographic projection every ray is the
+ * camera's forward axis); no fog is applied to it. In an unlit frame it is black, as version 2, and under every debug
+ * output it is black.
  *
  * Debug outputs. With `FrameRequest.debugOutput` the output is that instead of the colour, each an 8-bit encoding:
  * `role`, that role's stored texel bytes as sampled, or 255, 0, 255 where the material has no texture in the role;

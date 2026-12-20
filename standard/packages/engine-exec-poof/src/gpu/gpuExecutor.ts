@@ -533,6 +533,8 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       const named = ai ? (ai.description || [ai.vendor, ai.architecture, ai.device].filter((s) => s !== '').join(' ')) : '';
       const info: ExecutorInfo = {
         executor: 'poof', api: 'webgpu', adapter: named !== '' ? named : 'webgpu', features: [...FEATURES], textureTargets: [...textureTargets], maxTextureSize,
+        // No anisotropy is applied yet (boundary-v2-drawing): the device's limit is read when lit drawing lands.
+        maxAnisotropy: 1,
       };
       return { ok: true, info };
     },

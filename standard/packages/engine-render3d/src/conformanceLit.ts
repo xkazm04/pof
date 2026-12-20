@@ -6,7 +6,8 @@
  *
  * Every step uses the base frame (the camera at the origin looking down -Z, `ortho(-2, 2, -2, 2, 1, 11)`, 64 x 64) and
  * unit quads that face the camera. A quad's vertex normal is chosen freely (the geometry does not follow it), which sets
- * the angle to the sun without moving anything on screen. Each texture is one colour at every level (`flatTexture`), so
+ * the angle to the sun without moving anything on screen. A `turned` quad's row is rotated a quarter turn about +Z: it
+ * covers the same pixels, and its normal and tangent must turn with the row. Each texture is one colour at every level (`flatTexture`), so
  * what it samples as does not depend on a filter or a level; the one step that needs levels that differ says so. The
  * expected colour of a sample is computed at the world position of its pixel's centre: the view vector, the distance and
  * the height differ from pixel to pixel, as in a shader.
@@ -16,10 +17,10 @@ import { LOOKS, lookHash, referenceLight } from '@pof-std/engine-materials';
 import type { LookId, Vec3 } from '@pof-std/engine-materials';
 import { defaultLights, emptyBatch } from './changes.ts';
 import type { WorldChangeBatch } from './changes.ts';
-import { CONFORMANCE_FAR, CONFORMANCE_NEAR, baseFrame, pixelAt, texturedQuad, worldOf } from './conformanceParts.ts';
+import { CONFORMANCE_FAR, CONFORMANCE_NEAR, baseFrame, pixelAt, quarterTurn, texturedQuad, worldOf } from './conformanceParts.ts';
 import type { ConformanceSample, ConformanceView, DrawnStep, Row } from './conformanceParts.ts';
 import type { DebugOutput, FrameLighting, FrameRequest, FrameShadow } from './frame.ts';
-import { litFragment } from './litRules.ts';
+import { background, litFragment } from './litRules.ts';
 import type { FragmentInputs, LitFragment } from './litRules.ts';
 import { translateScale } from './mat4.ts';
 import { normalsOf } from './resources.ts';
@@ -32,9 +33,9 @@ type Rgba = readonly [number, number, number, number];
 /** What a step needs of an executor beyond lit drawing; an executor without it records the step as not run. */
 export type LitNeed = 'shadow-map' | 'texture-levels';
 
-/** A sample of a lit view, with what its colour was computed from. */
+/** A sample of a lit view, with what its colour was computed from; a sample of the background (entity 0) has no fragment. */
 export interface LitSample extends ConformanceSample {
-  fragment: LitFragment;
+  fragment?: LitFragment;
 }
 
 export interface LitView extends ConformanceView {
@@ -82,6 +83,8 @@ export interface FixtureQuad {
   normal?: Rgb;
   tint?: Rgba;
   light?: readonly [number, number];
+  /** The row is turned a quarter turn about +Z (`quarterTurn`): its normal and tangent turn with it. */
+  turned?: true;
   /** Listed in the frame's colour pass; false for a quad that only casts. Default true. */
   drawn?: boolean;
 }
@@ -130,7 +133,7 @@ interface Built {
   resources: ResourceCommand[];
   rows: Row[];
   /** Per quad: what `litFragment` needs beside the frame and the position. */
-  inputs: Omit<FragmentInputs, 'position' | 'shadow'>[];
+  inputs: Omit<FragmentInputs, 'position' | 'shadowMap'>[];
 }
 
 /** The resources and rows of `quads`: one mesh per distinct vertex normal, one flat texture per texel, one material per quad. */
@@ -167,7 +170,8 @@ function build(quads: readonly FixtureQuad[]): Built {
       ...(s.family === undefined ? {} : { family: s.family }),
     };
     resources.push(material);
-    rows.push({ entity: q.entity, mesh: mesh.id, material: material.id, at: translateScale(q.x, q.y, q.z, q.side), ...(q.tint ? { tint: q.tint } : {}), ...(q.light ? { light: q.light } : {}) });
+    const turn = (v: Vec3): Vec3 => (q.turned ? [-v[1], v[0], v[2]] : v);
+    rows.push({ entity: q.entity, mesh: mesh.id, material: material.id, at: (q.turned ? quarterTurn : translateScale)(q.x, q.y, q.z, q.side), ...(q.tint ? { tint: q.tint } : {}), ...(q.light ? { light: q.light } : {}) });
     const stored = normalsOf(mesh) as Float32Array;
     inputs.push({
       material,
@@ -177,26 +181,38 @@ function build(quads: readonly FixtureQuad[]): Built {
       },
       tint: q.tint ?? [255, 255, 255, 255],
       light: q.light ?? [255, 255],
-      // The quad is not rotated, so its stored normal is its world normal; a shader normalises what it interpolates.
-      vertexNormal: unit([stored[0], stored[1], stored[2]]),
-      tangent: { direction: [1, 0, 0], sign: 1 },
+      // World normal = normalize(mat3(model) x stored normal): the row's quarter turn applied, the uniform scale divided
+      // out. The stored tangent is +X with sign +1 and turns the same way.
+      vertexNormal: turn(unit([stored[0], stored[1], stored[2]])),
+      tangent: { direction: turn([1, 0, 0]), sign: 1 },
     });
   });
   return { resources, rows, inputs };
 }
 
-/** What the shadow map answers at a sample: whether it is lit there (the caller knows the casters), and where it sits in the map. */
-export type ShadowAnswer = (quad: FixtureQuad, position: Vec3) => { visibility: number; edge: number };
+/** What a lit step may add to its quads. */
+export interface LitStepOptions {
+  needs?: LitNeed[];
+  /** The stored depth of the frame's shadow map at a texel, as the step's casters leave it; `litFragment` receives the shadow through it. */
+  shadowMap?: (tx: number, ty: number) => number;
+  /** The frame's caster list, from the handles of every row: the quads in order, then `extra.rows`. */
+  casters?: (handles: number[]) => FrameShadow['draw'];
+  /** Resources and rows the quad builder does not make (a mesh of several parts, a masked material); the rows are not drawn in colour. */
+  extra?: { resources: ResourceCommand[]; rows: Row[] };
+  /** Pixels no quad covers: each becomes a sample of the background (entity 0, depth 1, `background`). */
+  background?: readonly (readonly [number, number])[];
+}
 
 /**
  * A lit step from its quads and its frames. Each frame draws the quads whose `drawn` is not false, as a locked list in
- * row order, and its samples are every drawn quad's pixels with the colour `litFragment` gives there.
+ * row order, and its samples are every drawn quad's pixels with the colour `litFragment` gives there, then the
+ * background pixels the options name.
  */
 export function litStep(
-  isolates: string, quads: readonly FixtureQuad[], frames: readonly FrameRequest[], o: { needs?: LitNeed[]; shadow?: ShadowAnswer; casters?: (handles: number[]) => FrameShadow['draw'] } = {},
+  isolates: string, quads: readonly FixtureQuad[], frames: readonly FrameRequest[], o: LitStepOptions = {},
 ): LitStep {
   const b = build(quads);
-  const { world, handles } = worldOf(b.rows);
+  const { world, handles } = worldOf([...b.rows, ...(o.extra?.rows ?? [])]);
   const drawn = quads.map((q, i) => ({ q, i })).filter(({ q }) => q.drawn !== false);
   const views = frames.map((frame): LitView => {
     const f: FrameRequest = {
@@ -207,12 +223,12 @@ export function litStep(
       frame: f,
       samples: drawn.flatMap(({ q, i }) => [{ name: q.name, sample: q.sample }, ...(q.alsoAt ?? [])].map((at): LitSample => {
         const position = pixelAt(at.sample[0], at.sample[1], q.z);
-        const fragment = litFragment(f, { ...b.inputs[i], position, ...(f.shadow && o.shadow ? { shadow: o.shadow(q, position) } : {}) });
+        const fragment = litFragment(f, { ...b.inputs[i], position, ...(f.shadow && o.shadowMap ? { shadowMap: o.shadowMap } : {}) });
         return { name: at.name, x: at.sample[0], y: at.sample[1], entityId: q.entity, color: fragment.color, depth: depthAt(q.z), fragment };
-      })),
+      })).concat((o.background ?? []).map(([x, y]): LitSample => ({ name: `the background at ${x}, ${y}`, x, y, entityId: 0, color: background(f, x, y), depth: 1 }))),
     };
   });
-  return { isolates, resources: { seq: 1, commands: b.resources }, world, views, ...(o.needs ? { needs: o.needs } : {}) };
+  return { isolates, resources: { seq: 1, commands: [...b.resources, ...(o.extra?.resources ?? [])] }, world, views, ...(o.needs ? { needs: o.needs } : {}) };
 }
 
 /** The base frame, lit: frame number `n`, `look` under its reference light with `over`, and a debug output when given. */
@@ -267,9 +283,9 @@ export function buildLitColourSteps(): LitColourSteps {
   const bands = stylised.params.bandThresholds;
 
   return {
-    diffuse: litStep('the sun\'s diffuse term (Lambert): no sky, no ground, a fully rough non-metal, at two angles to the sun', [
+    diffuse: litStep('the sun\'s diffuse term (Lambert): no sky, no ground, a fully rough non-metal, at two angles to the sun; the second row is turned, so its normal must turn with it', [
       quadOf(0, 2, 301, 'facing +Z', { base: PLASTER, orm: ROUGH }),
-      quadOf(1, 2, 302, 'tilted up', { base: PLASTER, orm: ROUGH }, { normal: [0, 0.6, 0.8] }),
+      quadOf(1, 2, 302, 'tilted, on a turned row', { base: PLASTER, orm: ROUGH }, { normal: [0, -0.6, 0.8], turned: true }),
     ], [litFrame(401, 'realistic-v1', SUN_ONLY)]),
 
     specular: litStep('the sun\'s specular lobe: a black non-metal (no diffuse, no ambient) with no sky, at the lobe\'s peak and on its shoulder', [
@@ -287,7 +303,7 @@ export function buildLitColourSteps(): LitColourSteps {
       quadOf(1, 4, 332, 'facing down, open', { base: PLASTER, orm: ROUGH }, { normal: [0, -0.8, 0.6] }),
       quadOf(2, 4, 333, 'facing up, ORM occlusion 128', { base: PLASTER, orm: HALF_OCCLUDED }, { normal: [0, 0.8, 0.6] }),
       quadOf(3, 4, 334, 'facing up, row sky sample 128', { base: PLASTER, orm: ROUGH }, { normal: [0, 0.8, 0.6], light: [255, 128] }),
-    ], [litFrame(431, 'realistic-v1', { ...NO_SUN, fogDensity: 0 })]),
+    ], [litFrame(431, 'realistic-v1', { ...NO_SUN, fogDensity: 0 })], { background: [[32, 8]] }),
 
     emissive: litStep('the emissive term: no sun, no sky, a black surface that emits', [
       quadOf(0, 2, 341, 'emissive texel', { base: BLACK, orm: ROUGH, emissive: [30, 200, 220] }),
@@ -323,13 +339,13 @@ export function buildLitColourSteps(): LitColourSteps {
       quadOf(3, 4, 394, 'light texture r 40, g 200', { base: PLASTER, orm: ROUGH, light: [40, 200, 0] }, { light: [30, 255] }),
     ], [litFrame(491, 'realistic-v1', SUN_ONLY)]),
 
-    rowTint: litStep('a row\'s tint: the same material under the reference light, untinted and tinted', [
+    rowTint: litStep('a row\'s tint: the same material under the reference light, untinted and tinted; and the sky above them, which is what a lit frame shows where nothing is drawn', [
       quadOf(0, 2, 501, 'white tint', { base: PLASTER, orm: ROUGH }),
       quadOf(1, 2, 502, 'tinted', { base: PLASTER, orm: ROUGH }, { tint: [255, 160, 96, 255] }),
-    ], [litFrame(511, 'realistic-v1')]),
+    ], [litFrame(511, 'realistic-v1')], { background: [[32, 6]] }),
 
     debugOutputs: litStep('each debug output of the lit path, on a tangent-space normal texture with an ORM texture and on a world-space one without, half in the sun', [
-      quadOf(0, 2, 521, 'tangent-space normal, ORM', { base: TIMBER, orm: [240, 120, 20], normal: [200, 90, 220], normalSpace: 'tangent' }),
+      quadOf(0, 2, 521, 'tangent-space normal, ORM, on a turned row', { base: TIMBER, orm: [240, 120, 20], normal: [200, 90, 220], normalSpace: 'tangent' }, { turned: true }),
       quadOf(1, 2, 522, 'world-space normal, no ORM, row sun 128', { base: PLASTER, normal: [128, 230, 160], normalSpace: 'world' }, { light: [128, 255] }),
     ], (['normal', 'visibility', 'ambient', 'roughness'] as const).map((kind, i) => litFrame(531 + i, 'realistic-v1', {}, { kind }))
       .concat([litFrame(535, 'realistic-v1', {}, { kind: 'radiance', max: 2 })])),

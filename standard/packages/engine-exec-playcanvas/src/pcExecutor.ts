@@ -80,7 +80,7 @@ import {
 } from 'playcanvas';
 import type { CameraComponent, GraphicsDevice, RenderTarget, ScopeId, VertexFormat } from 'playcanvas';
 import {
-  BOUNDARY_2_DRAWING, DEFAULT_EXECUTOR_CAPACITY, TEXTURE_ROLES, createRenderWorld, createResourceLedger, frameViolation, materialReady, notInitialised, planDraw,
+  BOUNDARY_2_DRAWING, DEFAULT_EXECUTOR_CAPACITY, TEXTURE_ROLES, createRenderWorld, createResourceLedger, frameViolation, layoutHasTangents, materialReady, needsTangent, notInitialised, planDraw,
   stageResources,
 } from '@pof-std/engine-render3d';
 import type {
@@ -151,7 +151,7 @@ interface PcTexture {
   pending?: Uint8Array[];
   command: Pick<TextureCommand, 'target' | 'srgb' | 'width' | 'height'>;
 }
-interface PcMaterial { factor: Float32Array; uv: Float32Array; textures: readonly number[]; wrap: number; tint: boolean }
+interface PcMaterial { factor: Float32Array; uv: Float32Array; textures: readonly number[]; wrap: number; tint: boolean; needsTangent: boolean }
 /**
  * One draw group. `instanceWords` is a u32 view of the instance buffer's storage, kept while the storage is the same object
  * (a view per group per frame is avoidable garbage); `gpuBytes` and `cpuBytes` are what its instance buffer holds, as
@@ -391,10 +391,10 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
     const v = w.view();
     const plan = planDraw(v, f, (id) => {
       const m = meshes.get(id);
-      return m && { mesh: m, lods: m.lods.length, parts: m.lods[0].parts.length };
+      return m && { mesh: m, lods: m.lods.length, parts: m.lods[0].parts.length, tangents: layoutHasTangents(m.layout) };
     }, (id) => {
       const m = materials.get(id);
-      return m && { material: m, ready: materialReady(m.textures, textures) };
+      return m && { material: m, ready: materialReady(m.textures, textures), needsTangent: m.needsTangent };
     });
     const colours: MeshInstance[] = [];
     const ids: MeshInstance[] = [];
@@ -826,6 +826,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       textures: [...c.textures],
       wrap: c.wrap === 'repeat' ? ADDRESS_REPEAT : ADDRESS_CLAMP_TO_EDGE,
       tint: c.vertexColor === 'tint',
+      needsTangent: needsTangent(c),
     };
   }
 
@@ -969,6 +970,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
       drew = false;
       const info: ExecutorInfo = {
         executor: 'playcanvas', api: i.api, adapter: made.adapter, features: featuresOf(o), textureTargets: [...g.textureTargets], maxTextureSize: g.maxTextureSize,
+        // No anisotropy is applied yet (boundary-v2-drawing): the device's limit is read when lit drawing lands.
+        maxAnisotropy: 1,
       };
       return { ok: true, info };
     },

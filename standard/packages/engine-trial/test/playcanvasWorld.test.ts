@@ -237,7 +237,7 @@ describe('engine-exec-playcanvas at boundary version 2 (installed Chrome, real G
           // Boundary version 3: this executor still draws as version 2 until its lit drawing lands (the phase 3 plan's Task 13), so it runs the two
           // look refusals and records the other seventeen steps as not run, each with that reason.
           expect(r.info!.features).toContain('boundary-v2-drawing');
-          expect(r.conformance!.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(expectedNotRun(r.info!.features));
+          expect(r.conformance!.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(expectedNotRun(r.info!.features, r.info!.executor));
           expect(r.conformance!.filter((s) => s.notRun)).toHaveLength(17);
           process.stdout.write(`playcanvas ${api} conformance (${target}): ${r.conformance!.filter((s) => s.ok && !s.notRun).length} passed, ${r.conformance!.filter((s) => s.notRun).length} not run (${[...new Set(r.conformance!.filter((s) => s.notRun).map((s) => s.detail))].join('; ')}), ${r.conformance!.filter((s) => !s.ok).length} failed\n`);
           // Real texels: no texture step says its colours were not checked.

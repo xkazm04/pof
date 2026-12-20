@@ -10,7 +10,7 @@ const COLORS = new Map<number, PoofMaterial>([1, 2, 3, 4].map((id) => {
   const c: [number, number, number, number][] = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [255, 255, 255, 255]];
   return [id, poofMaterial(flatMaterial(id, c[id - 1]))];
 }));
-const quad = { lods: [{ parts: Uint32Array.of(0, 6) }] };
+const quad = { layout: 'pms1' as const, lods: [{ parts: Uint32Array.of(0, 6) }] };
 const meshOf = (id: number) => meshEntry(id === 1 ? quad : undefined);
 const colorOf = (id: number) => materialEntry(COLORS.get(id), new Map());
 
@@ -64,7 +64,7 @@ describe('drawGroups', () => {
 
   it('draws each row\'s part at the frame\'s LOD (past the last draws the last), skips a part the mesh lacks, groups by mesh, LOD, part and material', () => {
     // Two LODs of two parts: LOD 0 parts at 0 (6 indices) and 6 (12), LOD 1 parts at 0 (3) and 3 (3).
-    const mesh = { lods: [{ parts: Uint32Array.of(0, 6, 6, 12) }, { parts: Uint32Array.of(0, 3, 3, 3) }] };
+    const mesh = { layout: 'pms1' as const, lods: [{ parts: Uint32Array.of(0, 6, 6, 12) }, { parts: Uint32Array.of(0, 3, 3, 3) }] };
     const world = createRenderWorld(16);
     const b = emptyBatch(1);
     const rows = [
@@ -99,8 +99,8 @@ describe('drawGroups', () => {
 
   it('a material naming a texture is ready only when the texture is held', () => {
     const named = poofMaterial({ ...flatMaterial(5, [1, 2, 3, 255]), textures: [9, 0, 0, 0, 0] });
-    expect(materialEntry(named, new Map())).toEqual({ material: named, ready: false });
-    expect(materialEntry(named, new Map([[9, {}]]))).toEqual({ material: named, ready: true });
+    expect(materialEntry(named, new Map())).toEqual({ material: named, ready: false, needsTangent: false });
+    expect(materialEntry(named, new Map([[9, {}]]))).toEqual({ material: named, ready: true, needsTangent: false });
     expect(materialEntry(undefined, new Map())).toBeUndefined();
   });
 
@@ -109,7 +109,12 @@ describe('drawGroups', () => {
       op: 'createMaterial', id: 3, baseColor: [10, 20, 30, 255], textures: [4, 0, 6, 7, 0], uv: [2, 3, 0.5, 0.25], wrap: 'clamp', vertexColor: 'tint', normalSpace: 'none', kind: 'standard', coverage: 'opaque',
     };
     const m = poofMaterial(c);
-    expect(m).toEqual({ color: [10, 20, 30, 255], textures: [4, 0, 6, 7, 0], uv: [2, 3, 0.5, 0.25], wrap: 'clamp', tint: true });
+    expect(m).toEqual({ color: [10, 20, 30, 255], textures: [4, 0, 6, 7, 0], uv: [2, 3, 0.5, 0.25], wrap: 'clamp', tint: true, needsTangent: false });
+    // A tangent-space normal texture needs the mesh's tangents: planDraw skips such a row on a terrain mesh.
+    expect(poofMaterial({ ...c, normalSpace: 'tangent', textures: [4, 5, 6, 7, 0] }).needsTangent).toBe(true);
+    expect(poofMaterial({ ...c, normalSpace: 'tangent' }).needsTangent).toBe(false); // no normal texture: nothing reads a tangent
+    expect(meshEntry({ layout: 'terrain', lods: [{ parts: Uint32Array.of(0, 3) }] })).toMatchObject({ lods: 1, parts: 1, tangents: false });
+    expect(meshEntry({ layout: 'pms1', lods: [{ parts: Uint32Array.of(0, 3) }] })).toMatchObject({ tangents: true });
     const srgb = new Map([[4, true], [6, false], [7, true]]);
     expect(materialFlags(m, (id) => srgb.get(id))).toBe(FLAG.tint | FLAG.present(0) | FLAG.present(2) | FLAG.present(3) | FLAG.srgb(0) | FLAG.srgb(3));
     expect(materialFlags(poofMaterial(flatMaterial(1, [1, 1, 1, 255])), () => true)).toBe(0);

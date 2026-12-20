@@ -88,7 +88,7 @@ describe('PRS3: a material\'s kind, family, coverage and cutoff', () => {
   it('refuses a version 2 batch, naming nothing it could misread: the magic differs', () => {
     const buf = one(flatMaterial(3, [1, 2, 3, 4]));
     new DataView(buf).setUint32(0, 0x32535250, true); // 'PRS2'
-    expect(decodeResources(buf)).toEqual({ ok: false, reason: 'bad-magic' });
+    expect(decodeResources(buf)).toEqual({ ok: false, reason: 'bad-version', detail: 'this buffer is PRS2 (boundary version 2); this decoder reads PRS3 (boundary version 3)' });
   });
 
   it('is refused at every truncated length', () => {
@@ -141,6 +141,10 @@ describe('commandViolation: the material rules of version 3', () => {
     const { alphaCutoff: _cutoff, ...none } = masked;
     expect(broken(none as MaterialCommand)).toBe('command 2: a masked material needs alphaCutoff above 0 and below 1');
     for (const alphaCutoff of [0.001, 0.5, 0.999]) expect(broken({ ...masked, alphaCutoff })).toBeUndefined();
+    // Judged as float32, the width the boundary carries: a cutoff that rounds onto a bound there is refused here too.
+    for (const alphaCutoff of [1 - 1e-9, 1e-50]) {
+      expect([Math.fround(alphaCutoff) === 1 || Math.fround(alphaCutoff) === 0, broken({ ...masked, alphaCutoff })]).toEqual([true, 'command 2: a masked material needs alphaCutoff above 0 and below 1']);
+    }
   });
 
   it('a masked material names a base-colour texture: without one there is no alpha to cut', () => {

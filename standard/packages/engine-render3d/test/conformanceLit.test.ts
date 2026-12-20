@@ -5,10 +5,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  LOOKS, bandLight, fogAmount, hemisphereAmbient, lookHash, referenceLight, shadeLit, sunLight, toByte, type LightInputs, type SurfaceInputs, type Vec3,
+  LOOKS, bandLight, fogAmount, hemisphereAmbient, lookHash, referenceLight, shadeLit, skyColor, sunLight, toByte, toDisplay, type LightInputs, type SurfaceInputs, type Vec3,
 } from '@pof-std/engine-materials';
 import {
-  BOUNDARY_VERSION, CONFORMANCE_COLOR_TOLERANCE, MID_TONE, ROW_PART, buildBoundary3Scene, buildConformanceScene, createRenderWorld, createResourceLedger, decodeBatch,
+  BOUNDARY_VERSION, CONFORMANCE_COLOR_TOLERANCE, MID_TONE, ROW_PART, shadowReceive, buildBoundary3Scene, buildConformanceScene, createRenderWorld, createResourceLedger, decodeBatch,
   decodeFrame, decodeResources, encodeBatch, encodeFrame, encodeResources, frameViolation, materialReady, pixelAt, planDraw, srgbToLinear, zeroTextures,
   type Boundary3Scene, type ConformanceView, type DrawnStep, type LitStep, type MaterialCommand, type MeshCommand, type ResourceCommand,
 } from '../src/index.ts';
@@ -33,8 +33,9 @@ const luma = (c: Vec3): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 const far = (a: readonly number[], b: readonly number[]): number => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
 const bytes = (v: readonly number[]): number[] => v.map(toByte);
 /** The colours of a step's first view, in sample order. */
-const colours = (s: LitStep, view = 0): (readonly number[])[] => s.views[view].samples.map((p) => p.color);
-const fragments = (s: LitStep, view = 0) => s.views[view].samples.map((p) => p.fragment);
+const colours = (s: LitStep, view = 0): (readonly number[])[] => s.views[view].samples.filter((p) => p.entityId !== 0).map((p) => p.color);
+/** The fragments of a view's surface samples, in sample order (a background sample has none). */
+const fragments = (s: LitStep, view = 0) => s.views[view].samples.filter((p) => p.fragment !== undefined).map((p) => p.fragment!);
 
 /** A world and the held resources of a step, as an executor would have them after its two batches. */
 function applied(d: DrawnStep) {
@@ -105,13 +106,24 @@ describe('the version 3 scene is valid data', () => {
         expect(p.ignored, name).toBe(0);
         const rows = p.groups.flatMap((g) => g.rows);
         for (const s of v.samples) {
+          if (s.entityId === 0) {
+            // A background sample: no row of the frame covers its pixel, with the same margin.
+            for (const r of rows) {
+              const t = world.view().transforms.subarray(r * 16, r * 16 + 16);
+              const [x, y] = pixelAt(s.x, s.y, t[14]);
+              const reach = Math.hypot(t[0], t[1], t[2]) / 2 + 0.25;
+              expect(Math.abs(x - t[12]) > reach || Math.abs(y - t[13]) > reach, `${name}: ${s.name} is clear of entity ${world.view().entityIds[r]}`).toBe(true);
+            }
+            continue;
+          }
           const row = rows.find((r) => world.view().entityIds[r] === s.entityId);
           expect(row, `${name}: ${s.name}`).toBeDefined();
           const t = world.view().transforms.subarray(row! * 16, row! * 16 + 16);
           const [x, y] = pixelAt(s.x, s.y, t[14]);
           const margin = (4 * 4) / 64; // four pixels, in world units
-          expect(Math.abs(x - t[12]) <= t[0] / 2 - margin, `${name}: ${s.name} x`).toBe(true);
-          expect(Math.abs(y - t[13]) <= t[0] / 2 - margin, `${name}: ${s.name} y`).toBe(true);
+          const side = Math.hypot(t[0], t[1], t[2]); // the row's uniform scale, turned or not
+          expect(Math.abs(x - t[12]) <= side / 2 - margin, `${name}: ${s.name} x`).toBe(true);
+          expect(Math.abs(y - t[13]) <= side / 2 - margin, `${name}: ${s.name} y`).toBe(true);
         }
       }
     }
@@ -125,6 +137,13 @@ describe('every lit expectation is shadeLit of the look, never a number of the s
         if (v.frame.debugOutput !== undefined) continue; // the debug views are checked below
         for (const s of v.samples) {
           const look = LOOKS[v.frame.lighting!.look];
+          if (s.fragment === undefined) {
+            // The background: the sky along the camera's axis (every ray of this orthographic frame), with no fog.
+            const l = v.frame.lighting!;
+            const light: LightInputs = { ...referenceLight(look), ...l, sunVisibility: 1, view: [0, 0, 1], distance: 0, height: 0, cameraHeight: 0 };
+            expect([s.entityId, s.depth, s.color], `${name}: ${s.name}`).toEqual([0, 1, bytes(toDisplay(look, skyColor(look, light, [0, 0, -1]), l.exposure))]);
+            continue;
+          }
           expect(s.color, `${name}: ${s.name}`).toEqual(bytes(shadeLit(look, s.fragment.surface, s.fragment.light).display));
           expect(s.fragment.light.sunDirection, name).toEqual(v.frame.lighting!.sunDirection);
           expect(s.fragment.light.exposure, name).toBe(v.frame.lighting!.exposure);
@@ -137,7 +156,9 @@ describe('every lit expectation is shadeLit of the look, never a number of the s
     const look = LOOKS['realistic-v1'];
     const ref = referenceLight(look);
     const plaster: Vec3 = [lin(233), lin(227), lin(213)];
-    const normals: Vec3[] = [[0, 0, 1], [0, 76 / 127, 102 / 127]]; // what the stored bytes of (0, 0.6, 0.8) decode to
+    // The second row is turned a quarter turn about +Z: its stored normal (0, -0.6, 0.8), as its bytes decode, (0, -76, 102) / 127,
+    // becomes (0.6, 0, 0.8) in the world. An executor that did not turn it would shade a normal the sun only grazes.
+    const normals: Vec3[] = [[0, 0, 1], [76 / 127, 0, 102 / 127]];
     scene.diffuse.views[0].samples.forEach((s, k) => {
       const p = pixelAt(s.x, s.y, -5);
       const l = Math.hypot(...normals[k]);
@@ -170,7 +191,15 @@ describe('each lit step isolates what it names', () => {
       expect(luma(f.result.terms.specular)).toBeLessThan(0.02 * luma(f.result.terms.direct));
       expect(f.result.terms.fog).toBe(0);
     }
-    expect(far(colours(scene.diffuse)[0], colours(scene.diffuse)[1])).toBeGreaterThan(3 * CONFORMANCE_COLOR_TOLERANCE);
+    expect(far(colours(scene.diffuse)[0], colours(scene.diffuse)[1])).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
+    // The turned row: its world normal is the stored one turned with the row, and the colour without the turn is far off.
+    const turned = fragments(scene.diffuse)[1];
+    expect(turned.surface.normal.map((v) => +v.toFixed(3) + 0)).toEqual([0.597, 0, 0.802]);
+    const [nx, , nz] = turned.surface.normal;
+    const unturned = shadeLit(LOOKS['realistic-v1'], { ...turned.surface, normal: [0, -nx, nz], geometricNormal: [0, -nx, nz] }, turned.light).display;
+    expect(far(bytes(unturned), colours(scene.diffuse)[1])).toBeGreaterThan(3 * CONFORMANCE_COLOR_TOLERANCE);
+    const row = scene.diffuse.world.create.transforms.subarray(16, 32);
+    expect([row[0], row[1], row[4], row[5], row[10]]).toEqual([0, 2, -2, 0, 2]);
   });
 
   it('specular: no diffuse and no ambient, only the lobe: bright at its peak, clearly dimmer and not black on its shoulder, neither clipped', () => {
@@ -311,10 +340,13 @@ describe('each lit step isolates what it names', () => {
   it('debug outputs: one view per output, each the stated encoding of what the full colour was computed from', () => {
     const s = scene.debugOutputs;
     expect(s.views.map((v) => v.frame.debugOutput)).toEqual([{ kind: 'normal' }, { kind: 'visibility' }, { kind: 'ambient' }, { kind: 'roughness' }, { kind: 'radiance', max: 2 }]);
-    // The tangent-space texel (200, 90, 220) on a quad with N = +Z, T = +X, B = +Y is that vector, normalised.
-    const v = [200, 90, 220].map((b) => (b / 255) * 2 - 1);
+    // The tangent-space texel (200, 90, 220) on a quad with N = +Z, T = +X, B = +Y is that vector, normalised; its row is
+    // turned a quarter turn about +Z, so T is +Y and B is -X in the world: (x, y, z) becomes (-y, x, z).
+    const t = [200, 90, 220].map((b) => (b / 255) * 2 - 1);
+    const v = [-t[1], t[0], t[2]];
     const l = Math.hypot(...v);
     expect(colours(s, 0)[0]).toEqual(v.map((x) => Math.round(((x / l) * 0.5 + 0.5) * 255)));
+    expect(colours(s, 0)[0]).not.toEqual(t.map((x) => Math.round(((x / l) * 0.5 + 0.5) * 255)));
     const w = [128, 230, 160].map((b) => (b / 255) * 2 - 1);
     const wl = Math.hypot(...w);
     expect(colours(s, 0)[1]).toEqual(w.map((x) => Math.round(((x / wl) * 0.5 + 0.5) * 255)));
@@ -412,26 +444,54 @@ describe('the steps that are not one shading term', () => {
     const { world, plan } = applied(s);
     const p = plan(s.views[0].frame);
     expect(p.instances).toBe(2); // the two receivers; the caster is not in the colour list
-    expect(p.shadow).toMatchObject({ instances: s.expect.casters, skipped: 0, ignored: 0 });
-    expect(p.shadow!.groups.flatMap((g) => g.rows).map((r) => world.view().entityIds[r])).toEqual([810]);
+    expect(p.shadow).toMatchObject({ instances: 3, skipped: 0, ignored: 0 });
+    expect(s.expect.casters).toBe(3);
+    // The receivers cast too: the stated biases are what keeps them lit.
+    expect(p.shadow!.groups.flatMap((g) => g.rows).map((r) => world.view().entityIds[r]).sort()).toEqual([801, 802, 810]);
+    const map = s.views[0].frame.shadow!;
+    const lit = f[1];
+    const stored = (): number => map.viewProjection[10] * -6 + map.viewProjection[14]; // the receiver's own depth in the map
+    const n = lit.surface.geometricNormal;
+    const at: Vec3 = pixelAt(40, 24, -6);
+    expect(shadowReceive(map, at, n, stored).visibility).toBe(1);
+    expect([map.depthBias, map.normalBias]).toEqual([0.05, 0.02]);
+    // With the depth bias on the wrong side the receiver shadows itself in the first frame.
+    expect(shadowReceive({ ...map, depthBias: -map.depthBias }, at, n, stored).visibility).toBe(0);
+    // The normal offset along the wrong side hides behind the larger depth bias there, so a second frame has it alone.
+    const back: Vec3 = [-n[0], -n[1], -n[2]];
+    expect(shadowReceive(map, at, back, stored).visibility).toBe(1);
+    const second = s.views[1].frame.shadow!;
+    expect([second.depthBias, second.normalBias]).toEqual([0, 0.05]);
+    expect(shadowReceive(second, at, n, stored).visibility).toBe(1);
+    expect(shadowReceive(second, at, back, stored).visibility).toBe(0);
+    // Both frames expect the same picture: the biases change no sample that is judged.
+    expect(s.views[1].samples.map((p) => p.color)).toEqual(s.views[0].samples.map((p) => p.color));
     // The shading sun is not along the map's axis: the frame's projection decides where the shadow falls.
     expect(s.views[0].frame.lighting!.sunDirection).toEqual([0, 0.6, 0.8]);
   });
 
   it('shadow part: the listed part casts, not the row\'s own, which would shade every sample; the other caster casts through its own', () => {
     const s = scene.shadowPart;
-    expect(fragments(s).map((x) => x.light.sunVisibility)).toEqual([0, 1, 0]);
+    // Under the listed part, beside every caster, under the caster with its own part, under the masked caster's opaque half, under its cut half.
+    expect(fragments(s).map((x) => x.light.sunVisibility)).toEqual([0, 1, 0, 0, 1]);
     const draw = s.views[0].frame.shadow!.draw;
-    expect(Array.from(draw.parts)).toEqual([1, ROW_PART]);
+    expect(Array.from(draw.parts)).toEqual([1, ROW_PART, ROW_PART]);
     const { world, plan } = applied(s);
     const p = plan(s.views[0].frame);
-    expect(p.shadow).toMatchObject({ instances: 2, skipped: 0, ignored: 0 });
-    expect(p.shadow!.groups.map((g) => [g.part, g.rows.map((r) => world.view().entityIds[r])])).toEqual([[1, [822]], [0, [823]]]);
+    expect(p.shadow).toMatchObject({ instances: 3, skipped: 0, ignored: 0 });
+    expect(p.shadow!.groups.map((g) => [g.part, g.masked, g.rows.map((r) => world.view().entityIds[r])])).toEqual([[1, false, [822]], [0, false, [823]], [0, true, [824]]]);
+    // The masked caster: material 90 cuts at 0.5 by texture 92, whose left four columns are opaque and right four transparent.
+    const masked = s.resources.commands.find((c): c is MaterialCommand => c.op === 'createMaterial' && c.id === 90)!;
+    expect([masked.coverage, masked.alphaCutoff, masked.textures[0]]).toEqual(['masked', 0.5, 92]);
+    const half = s.resources.commands.find((c) => c.op === 'createTexture' && c.id === 92)!;
+    expect(half.op === 'createTexture' && [0, 3, 4, 7].map((x) => half.levels[0][x * 4 + 3])).toEqual([255, 255, 0, 0]);
+    // Its two samples sit either side of the cut at pixel 52, five texels and more from it and from the caster's edges.
+    expect(s.views[0].samples.slice(3).map((q) => [q.x, q.y])).toEqual([[46, 52], [58, 52]]);
     // The row of the first caster names part 0, the whole square.
     const row = Array.from(world.view().entityIds.subarray(0, world.view().count)).indexOf(822);
     expect(world.view().parts[row]).toBe(0);
     // Its listed part is wound clockwise: it faces away from the light, and casts.
-    const mesh = s.resources.commands.find((c) => c.op === 'createMesh' && c.id === 9)!;
+    const mesh = s.resources.commands.find((c) => c.op === 'createMesh' && c.id === 90)!;
     expect(mesh.op === 'createMesh' && Array.from(mesh.lods[0].indices.subarray(6, 12))).toEqual([0, 5, 4, 0, 3, 5]);
     for (const q of s.views[0].samples) for (const edge of [0, 32, 64]) expect(Math.abs(q.x + 0.5 - edge)).toBeGreaterThanOrEqual(4);
   });

@@ -7,7 +7,9 @@
  * conformance tolerance) with what `@pof-std/engine-materials` computes for the fixture. A step is not run, which is
  * neither a pass nor a failure, when the executor says it does not do what the step checks: every step but the two look
  * refusals for an executor that still draws as version 2 (`boundary-v2-drawing`), and the steps that need a shadow map
- * or texture levels for an executor that reports having none (the CPU reference).
+ * or texture levels for the CPU reference, which reports having none. Only the CPU reference may lack them: any other
+ * executor that reports `no-shadow-map` or `no-texture-levels` FAILS the steps that need them (`boundary3Lacking`), so
+ * a feature string cannot excuse a GPU executor from a step.
  */
 import { BOUNDARY_2_DRAWING, NO_SHADOW_MAP, NO_TEXTURE_LEVELS, frameViolation } from '@pof-std/engine-render3d';
 import type {
@@ -38,11 +40,30 @@ const LIT: Partial<Record<Boundary3StepName, (s: Boundary3Scene) => LitStep>> = 
   'row-tint': (s) => s.rowTint, 'debug-outputs': (s) => s.debugOutputs, shadow: (s) => s.shadow, 'shadow-part': (s) => s.shadowPart,
 };
 
-/** Why `name` is not run on an executor with these features, or undefined when it runs. */
-export function boundary3NotRun(name: Boundary3StepName, features: readonly string[], scene: Boundary3Scene): string | undefined {
-  if (features.includes(BOUNDARY_2_DRAWING)) return RUN_AT_BOUNDARY_2.has(name) ? undefined : NOT_RUN_BOUNDARY_2;
-  for (const need of LIT[name]?.(scene).needs ?? []) if (features.includes(NEED_FEATURE[need])) return notRunFor(NEED_FEATURE[need]);
+/** The executor's id and features, as its init reported them. */
+type Reported = Pick<ExecutorInfo, 'executor' | 'features'>;
+
+/** The feature an executor reports that says it lacks what `name` needs, if any. */
+function lacking(name: Boundary3StepName, features: readonly string[], scene: Boundary3Scene): string | undefined {
+  for (const need of LIT[name]?.(scene).needs ?? []) if (features.includes(NEED_FEATURE[need])) return NEED_FEATURE[need];
   return undefined;
+}
+
+/** Why `name` is not run on this executor, or undefined when it runs. Lacking what a step needs excuses the CPU reference alone. */
+export function boundary3NotRun(name: Boundary3StepName, info: Reported, scene: Boundary3Scene): string | undefined {
+  if (info.features.includes(BOUNDARY_2_DRAWING)) return RUN_AT_BOUNDARY_2.has(name) ? undefined : NOT_RUN_BOUNDARY_2;
+  const feature = info.executor === 'cpu' ? lacking(name, info.features, scene) : undefined;
+  return feature === undefined ? undefined : notRunFor(feature);
+}
+
+/**
+ * Why `name` fails before it is run: an executor other than the CPU reference reports that it lacks what the step
+ * needs. Undefined for the CPU reference, for an executor still drawing as version 2, and when nothing is lacking.
+ */
+export function boundary3Lacking(name: Boundary3StepName, info: Reported, scene: Boundary3Scene): string | undefined {
+  if (info.executor === 'cpu' || info.features.includes(BOUNDARY_2_DRAWING)) return undefined;
+  const feature = lacking(name, info.features, scene);
+  return feature === undefined ? undefined : `the ${info.executor} executor reports ${feature}: only the cpu reference may lack what a step needs`;
 }
 
 /** What `conformance.ts` gives the steps: the executor, the scene, and its own helpers. */
@@ -87,6 +108,8 @@ export function boundary3Runs(c: Boundary3Context): Record<Boundary3StepName, ()
   const shadowed = (step: (s: Boundary3Scene) => LitStep & { expect: { casters: number } }) => async (): Promise<void> => {
     const d = step(c.scene());
     await c.setUp(d);
+    // The later views first, then the first, whose stats are read below: a step's views differ only in the frame's biases.
+    for (const view of d.views.slice(1)) await c.look(view, `frame ${view.frame.frame}: `);
     const v = d.views[0];
     await c.look(v);
     const s = c.ex.stats();
@@ -94,7 +117,7 @@ export function boundary3Runs(c: Boundary3Context): Record<Boundary3StepName, ()
     const size = v.frame.shadow?.mapSize ?? 0;
     expect(s.resourceBytes.shadowMapGpu === undefined || s.resourceBytes.shadowMapGpu >= size * size * 2, `resourceBytes.shadowMapGpu is ${s.resourceBytes.shadowMapGpu} for a ${size} x ${size} map`);
     const { shadow: _shadow, ...withoutShadow } = v.frame;
-    await c.ex.capture({ ...withoutShadow, frame: v.frame.frame + 1 } as FrameRequest);
+    await c.ex.capture({ ...withoutShadow, frame: v.frame.frame + d.views.length } as FrameRequest);
     expect(c.ex.stats().passes.shadow === undefined, `a frame without a shadow block reported a shadow pass: ${json(c.ex.stats().passes.shadow)}`);
   };
   /** A frame the look check refuses: not drawn, the reason naming the look and the hashes, and the valid frame after it drawn. */

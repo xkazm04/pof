@@ -76,6 +76,64 @@ describe('frameViolation', () => {
     }
   });
 
+  it('holds frame and tick to integers a u32 holds, and alpha to a finite number in 0..1', () => {
+    for (const bad of [-1, 1.5, 2 ** 32, Number.NaN, Infinity]) {
+      expect(frameViolation({ ...base(), frame: bad }, LIMITS), String(bad)).toBe('frame must be an integer in 0..4294967295');
+      expect(frameViolation({ ...base(), tick: bad }, LIMITS), String(bad)).toBe('tick must be an integer in 0..4294967295');
+    }
+    for (const bad of [-0.01, 1.01, Number.NaN, -Infinity, 1e39]) expect(frameViolation({ ...base(), alpha: bad }, LIMITS), String(bad)).toBe('alpha must be a finite number in 0..1');
+    for (const fine of [0, 0.5, 1]) expect(frameViolation({ ...base(), alpha: fine, frame: 2 ** 32 - 1, tick: 0 }, LIMITS)).toBeUndefined();
+  });
+
+  it('compares every bound as float32, the width the boundary carries: a value that rounds onto a bound there is refused here too', () => {
+    // 1 - 1e-9 is below 1 as a double and exactly 1 as a float32.
+    expect(Math.fround(1 - 1e-9)).toBe(1);
+    expect(frameViolation({ ...lit(), shadow: { ...shadow(), fadeStart: 1 - 1e-9 } }, LIMITS)).toBe('shadow.fadeStart must be at least 0 and below 1');
+    // 1e-50 is above 0 as a double and exactly 0 as a float32.
+    expect(frameViolation({ ...lit(), debugOutput: { kind: 'radiance', max: 1e-50 } }, LIMITS)).toBe('debugOutput.max must be a finite number above 0');
+    expect(frameViolation({ ...lit(), shadow: { ...shadow(), texelWorld: 1e-50 } }, LIMITS)).toBe('shadow.texelWorld must be above 0');
+    // 1 + 1e-9 is 1 as a float32: an alpha a kernel would read as 1 is accepted.
+    expect(frameViolation({ ...base(), alpha: 1 + 1e-9 }, LIMITS)).toBeUndefined();
+  });
+
+  it('refuses a shadow projection that is not affine, and a texel size that is not the projection\'s width over the map size within 1 %', () => {
+    const perspectiveLike = shadow();
+    perspectiveLike.viewProjection[11] = -1;
+    expect(frameViolation({ ...lit(), shadow: perspectiveLike }, LIMITS)).toBe('shadow.viewProjection must be affine: its bottom row must be 0, 0, 0, 1 within 0.000001');
+    const scaled = shadow();
+    scaled.viewProjection[15] = 2;
+    expect(frameViolation({ ...lit(), shadow: scaled }, LIMITS)).toMatch(/^shadow\.viewProjection must be affine/);
+    // Each entry of the bottom row is held on its own, to within 0.000001.
+    for (const [entry, rest] of [[3, 0], [7, 0], [11, 0], [15, 1]] as const) {
+      const off = shadow();
+      off.viewProjection[entry] = rest + 2e-6;
+      expect(frameViolation({ ...lit(), shadow: off }, LIMITS), `entry ${entry}`).toMatch(/^shadow\.viewProjection must be affine/);
+      const within = shadow();
+      within.viewProjection[entry] = rest + (entry === 15 ? 0 : 5e-7);
+      expect(frameViolation({ ...lit(), shadow: within }, LIMITS), `entry ${entry}`).toBeUndefined();
+    }
+    // ortho(-32, 32, ...) is 64 m wide: 1024 texels of 0.0625 m.
+    for (const texelWorld of [0.0625 * 1.02, 0.0625 * 0.98, 0.125]) {
+      expect(frameViolation({ ...lit(), shadow: { ...shadow(), texelWorld } }, LIMITS)).toBe(`shadow.texelWorld must be the projection's width over mapSize within 1 %: that is 0.0625, not ${texelWorld}`);
+    }
+    for (const texelWorld of [0.0625 * 1.009, 0.0625 * 0.991]) expect(frameViolation({ ...lit(), shadow: { ...shadow(), texelWorld } }, LIMITS)).toBeUndefined();
+    expect(frameViolation({ ...lit(), shadow: { ...shadow(), mapSize: 512, texelWorld: 0.125 } }, LIMITS)).toBeUndefined();
+  });
+
+  it('checks every lighting number finite before the sun\'s length, and every shadow float finite before any bound, in the order the contract states', () => {
+    const l = (over: object): FrameRequest => ({ ...base(), lighting: { ...lighting(), ...over } });
+    // A sun that is not unit AND a later field that is not finite: the finite rule answers.
+    expect(frameViolation(l({ sunDirection: [0, 2, 0], exposure: Number.NaN }), LIMITS)).toBe('lighting.exposure must be finite');
+    expect(frameViolation(l({ sunDirection: [0, 2, 0], ground: [0, Infinity, 0] }), LIMITS)).toBe('lighting.ground must be three finite numbers');
+    expect(frameViolation(l({ skyZenith: [Number.NaN, 0, 0], sunRadiance: [Number.NaN, 0, 0] }), LIMITS)).toBe('lighting.sunRadiance must be three finite numbers');
+    const s = (over: Partial<FrameShadow>): FrameRequest => ({ ...lit(), shadow: { ...shadow(), ...over } });
+    // A map size out of range AND a float that is not finite: the map size is checked first; a bound AND a later non-finite float: the finite rule.
+    expect(frameViolation(s({ mapSize: 0, fadeStart: Number.NaN }), LIMITS)).toBe('shadow.mapSize must be an integer in 1..4096');
+    expect(frameViolation(s({ texelWorld: -1, fadeStart: Number.NaN }), LIMITS)).toBe('shadow.fadeStart must be finite');
+    expect(frameViolation(s({ depthBias: -1, fadeStart: 2 }), LIMITS)).toBe('shadow.depthBias must be at least 0');
+    expect(frameViolation(s({ fadeStart: 2, texelWorld: 5 }), LIMITS)).toBe('shadow.fadeStart must be at least 0 and below 1');
+  });
+
   it('refuses a number that is not finite as float32, anywhere in the frame', () => {
     const broken: [string, (f: FrameRequest) => void][] = [
       ['alpha', (f) => { f.alpha = Number.NaN; }],
@@ -117,8 +175,8 @@ describe('frameViolation', () => {
       [{ mapSize: 0 }, 'shadow.mapSize must be an integer in 1..4096'],
       [{ mapSize: 4097 }, 'shadow.mapSize must be an integer in 1..4096'],
       [{ mapSize: 512.5 }, 'shadow.mapSize must be an integer in 1..4096'],
-      [{ mapSize: 4096 }, undefined],
-      [{ mapSize: 1 }, undefined],
+      [{ mapSize: 4096, texelWorld: 64 / 4096 }, undefined],
+      [{ mapSize: 1, texelWorld: 64 }, undefined],
       [{ texelWorld: 0 }, 'shadow.texelWorld must be above 0'],
       [{ texelWorld: -0.1 }, 'shadow.texelWorld must be above 0'],
       [{ depthBias: -0.01 }, 'shadow.depthBias must be at least 0'],

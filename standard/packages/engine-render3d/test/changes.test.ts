@@ -77,7 +77,17 @@ describe('world-change batch codec (PWC3)', () => {
     expect(decodeBatch(flipped)).toEqual({ ok: false, reason: 'bad-magic' });
     const v2 = buf.slice(0);
     new DataView(v2).setUint32(0, 0x32435750, true); // a PWC2 buffer is not this layout
-    expect(decodeBatch(v2)).toEqual({ ok: false, reason: 'bad-magic' });
+    expect(decodeBatch(v2)).toEqual({ ok: false, reason: 'bad-version', detail: 'this buffer is PWC2 (boundary version 2); this decoder reads PWC3 (boundary version 3)' });
+    const v1 = buf.slice(0);
+    new DataView(v1).setUint32(0, 0x31435750, true);
+    expect(decodeBatch(v1)).toMatchObject({ reason: 'bad-version', detail: expect.stringContaining('PWC1 (boundary version 1)') });
+    // Another layout's magic, or a version that is no digit, is not this layout at any version.
+    const other = buf.slice(0);
+    new DataView(other).setUint32(0, 0x33524650, true); // 'PFR3'
+    expect(decodeBatch(other)).toEqual({ ok: false, reason: 'bad-magic' });
+    const letter = buf.slice(0);
+    new DataView(letter).setUint32(0, 0x41435750, true); // 'PWCA'
+    expect(decodeBatch(letter)).toEqual({ ok: false, reason: 'bad-magic' });
     expect(decodeBatch(buf.slice(0, buf.byteLength - 4))).toEqual({ ok: false, reason: 'bad-length' });
     const huge = buf.slice(0);
     new DataView(huge).setUint32(16, 0xffffffff, true); // a setAttributes count the buffer cannot hold

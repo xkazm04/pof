@@ -53,33 +53,58 @@ export interface Boundary3Scene extends LitColourSteps {
    * caster and beside it, both well inside the map (the map's answer alone), and one of each in the fade band (the blend
    * toward the row's baked sample). On a surface with a light texture, as terrain has: under the caster, beside it (the
    * smaller of the map's answer and the texture's r), and in the fade band (the blend toward the texture's g). The
-   * caster is not in the colour list. Needs a shadow map.
+   * caster is not in the colour list; the receivers are in the caster list, so the frame's biases are what keeps them
+   * lit. Needs a shadow map.
    */
   shadow: LitStep & { expect: { casters: number } };
   /**
    * Two casters: one whose listed part replaces its row's (the row's own part would shade the whole receiver, the
    * listed one only its left half: terrain casting through its surface part; that part faces away from the light and
-   * casts all the same), and one through its row's own part.
+   * casts all the same), one through its row's own part, and one with a masked material over a half-transparent
+   * texture: under its opaque half the receiver is shadowed, under its cut half lit.
    * Needs a shadow map.
    */
   shadowPart: LitStep & { expect: { casters: number } };
 }
 
-/** The shadow block of the shadow steps: the map looks down -Z like the camera, one texel a pixel of the 64 x 64 frame. */
-function shadowBlock(fadeStart: number): Omit<FrameShadow, 'draw'> {
-  return { viewProjection: ortho(-2, 2, -2, 2, CONFORMANCE_NEAR, CONFORMANCE_FAR), mapSize: 64, texelWorld: 4 / 64, depthBias: 0.05, normalBias: 0.02, fadeStart };
+/** The shadow block of the shadow steps: the map looks down -Z like the camera, one texel a pixel of the 64 x 64 frame. Biases in metres. */
+function shadowBlock(fadeStart: number, depthBias = 0.05, normalBias = 0.02): Omit<FrameShadow, 'draw'> {
+  return { viewProjection: ortho(-2, 2, -2, 2, CONFORMANCE_NEAR, CONFORMANCE_FAR), mapSize: 64, texelWorld: 4 / 64, depthBias, normalBias, fadeStart };
 }
 
-/** Where a world position sits in that map: `max(|x|, |y|)` of its shadow clip position. */
-const mapEdge = (p: Vec3): number => Math.max(Math.abs(p[0] / 2), Math.abs(p[1] / 2));
-/** true when `p` is under the square of half side `half` centred on (cx, cy), seen along -Z. */
-const under = (p: Vec3, cx: number, cy: number, half: number): boolean => Math.abs(p[0] - cx) < half && Math.abs(p[1] - cy) < half;
+/** A caster of a shadow step as the map sees it: a square facing the light at view z, and where its coverage cuts it. */
+interface MapCaster {
+  x: number;
+  y: number;
+  half: number;
+  z: number;
+  /** false where a masked caster's alpha cuts it, or where the listed part does not reach. Omitted: the whole square. */
+  covers?: (x: number, y: number) => boolean;
+}
+
+/**
+ * The shadow map the casters leave under `shadowBlock`: at each texel the depth of the nearest caster over the texel's
+ * centre, 1 where there is none. The depth is the projection's own, so the fixture stores what an executor's map stores.
+ */
+function shadowMapOf(casters: readonly MapCaster[]): (tx: number, ty: number) => number {
+  const m = shadowBlock(0).viewProjection;
+  return (tx, ty) => {
+    const x = ((tx + 0.5) / 64) * 4 - 2;
+    const y = 2 - ((ty + 0.5) / 64) * 4;
+    let depth = 1;
+    for (const c of casters) {
+      if (Math.abs(x - c.x) < c.half && Math.abs(y - c.y) < c.half && (c.covers?.(x, y) ?? true)) depth = Math.min(depth, m[10] * c.z + m[14]);
+    }
+    return depth;
+  };
+}
 
 /**
  * The light of the shadow steps: no sky and no fog, the sun at (0, 0.6, 0.8). The map itself looks straight down -Z:
  * the frame gives the projection, and an executor that derived one from the sun's direction would shade other pixels.
  */
 const SHADOW_LIGHT: Partial<FrameLighting> = { ...SUN_ONLY, sunDirection: [0, 0.6, 0.8] };
+const NO_CASTERS: FrameShadow['draw'] = { handles: new Uint32Array(0), lods: new Uint8Array(0), parts: new Uint16Array(0) };
 
 const PLASTER: Rgba = [233, 227, 213, 255];
 const ROUGH = [255, 255, 0] as const;
@@ -88,7 +113,10 @@ function shadowStep(): Boundary3Scene['shadow'] {
   // Two receivers, 6 m from the camera, meet along the middle row. The upper one is a placed row: its baked value is its
   // sun sample, 128. The lower one has a light texture, as terrain has: r 102, visibility from the terrain alone, and
   // g 204, with the far occluders. A 2 m caster hangs over the left half of both, 3 m from the camera, and is not drawn
-  // in colour.
+  // in colour. The receivers are in the caster list too, as lit ground is: only the frame's biases keep them from
+  // shadowing themselves, so a bias applied with the wrong sign turns every lit sample dark. Both biases move a
+  // receiver that faces the light the same way, so the first frame, where the depth bias is the larger, holds its sign,
+  // and the second, with the normal offset alone, holds that one's.
   const quads: FixtureQuad[] = [
     {
       name: 'a row, under the caster, inside the map', entity: 801, x: 0, y: 2, z: -6, side: 4, sample: [24, 24], surface: { base: PLASTER, orm: ROUGH }, light: [128, 255],
@@ -107,56 +135,63 @@ function shadowStep(): Boundary3Scene['shadow'] {
     },
     { name: 'caster', entity: 810, x: -1, y: 0, z: -3, side: 2, sample: [16, 32], surface: {}, drawn: false },
   ];
-  const answer = (_q: FixtureQuad, p: Vec3): { visibility: number; edge: number } => ({ visibility: under(p, -1, 0, 1) ? 0 : 1, edge: mapEdge(p) });
-  const frame: FrameRequest = { ...litFrame(601, 'realistic-v1', SHADOW_LIGHT), shadow: { ...shadowBlock(0.5), draw: { handles: new Uint32Array(0), lods: new Uint8Array(0), parts: new Uint16Array(0) } } };
+  const map = shadowMapOf([{ x: 0, y: 2, half: 2, z: -6 }, { x: 0, y: -2, half: 2, z: -6 }, { x: -1, y: 0, half: 1, z: -3 }]);
+  const frames: FrameRequest[] = [
+    { ...litFrame(601, 'realistic-v1', SHADOW_LIGHT), shadow: { ...shadowBlock(0.5), draw: NO_CASTERS } },
+    { ...litFrame(602, 'realistic-v1', SHADOW_LIGHT), shadow: { ...shadowBlock(0.5, 0, 0.05), draw: NO_CASTERS } },
+  ];
   const step = litStep(
-    'the shadow map and its fade, on a placed row and on a light-textured (terrain) surface: a caster above two receivers, judged four texels and more from every edge',
-    quads, [frame],
-    { needs: ['shadow-map'], shadow: answer, casters: (h) => ({ handles: Uint32Array.of(h[2]), lods: Uint8Array.of(0), parts: Uint16Array.of(ROW_PART) }) },
+    'the shadow map and its fade, on a placed row and on a light-textured (terrain) surface: a caster above two receivers that cast too, judged four texels and more from every edge, with both biases and with the normal offset alone',
+    quads, frames,
+    { needs: ['shadow-map'], shadowMap: map, casters: (h) => ({ handles: Uint32Array.from(h), lods: new Uint8Array(h.length), parts: new Uint16Array(h.length).fill(ROW_PART) }) },
   );
-  return { ...step, expect: { casters: 1 } };
+  return { ...step, expect: { casters: 3 } };
 }
 
 function shadowPartStep(): Boundary3Scene['shadowPart'] {
-  // Mesh 9: part 0 is the whole unit quad, part 1 its left half (the "surface" part of a two-part terrain-like mesh).
+  // Mesh 90: part 0 is the whole unit quad, part 1 its left half (the "surface" part of a two-part terrain-like mesh).
   // Part 1 is wound clockwise, so it faces away from the light: the shadow pass culls no face, and it casts all the same.
-  const twoPart = pms1Mesh(9, [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0, 0, -0.5, 0, 0, 0.5, 0], [
+  const twoPart = pms1Mesh(90, [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0, 0, -0.5, 0, 0, 0.5, 0], [
     { indices: [0, 1, 2, 0, 2, 3, 0, 5, 4, 0, 3, 5], parts: [0, 6, 6, 6] },
   ]);
+  // Texture 92: white, opaque in its left four columns and transparent in its right four; material 90 cuts by it.
+  const half = rgba8Texture(92, 8, 8, true, (x) => [255, 255, 255, x < 4 ? 255 : 0]);
+  const masked: MaterialCommand = { ...maskedMaterial(90, [255, 255, 255, 255], 92, 0.5), wrap: 'clamp' };
   const quads: FixtureQuad[] = [
     {
       name: 'under the listed part', entity: 821, x: 0, y: 0, z: -6, side: 4, sample: [16, 40], surface: { base: PLASTER, orm: ROUGH },
-      alsoAt: [{ name: 'beside both casters', sample: [48, 44] }, { name: 'under the caster that casts through its own part', sample: [48, 16] }],
+      alsoAt: [
+        { name: 'beside every caster', sample: [48, 32] },
+        { name: 'under the caster that casts through its own part', sample: [48, 16] },
+        { name: 'under the masked caster, where its texture is opaque', sample: [46, 52] },
+        { name: 'under the masked caster, where its texture is cut', sample: [58, 52] },
+      ],
     },
     // B: a 1 m square at the top right, cast through its row's own part.
     { name: 'caster B', entity: 823, x: 1, y: 1, z: -3, side: 1, sample: [48, 16], surface: {}, drawn: false },
   ];
-  const inShadow = (p: Vec3): boolean => p[0] < 0 || under(p, 1, 1, 0.5);
-  const answer = (_q: FixtureQuad, p: Vec3): { visibility: number; edge: number } => ({ visibility: inShadow(p) ? 0 : 1, edge: mapEdge(p) });
-  const frame: FrameRequest = { ...litFrame(611, 'realistic-v1', SHADOW_LIGHT), shadow: { ...shadowBlock(0.9), draw: { handles: new Uint32Array(0), lods: new Uint8Array(0), parts: new Uint16Array(0) } } };
-  const step = litStep('a caster drawn through the part its list entry names, not its row\'s own part', quads, [frame], { needs: ['shadow-map'], shadow: answer });
-  // Caster A is added by hand: its mesh has two parts, which the quad builder does not make. Its row draws part 0, the
-  // whole 4 m square, which would shade everything; the list names part 1, the left half.
-  const pool = createHandlePool(16);
-  const taken = step.world.create.handles.length;
-  let a = 0;
-  for (let i = 0; i <= taken; i++) a = pool.alloc();
-  const c = step.world.create;
-  const append = <T extends Uint32Array | Float32Array | Uint8Array>(old: T, more: ArrayLike<number>): T => {
-    const out = new (old.constructor as new (n: number) => T)(old.length + more.length);
-    out.set(old);
-    out.set(more, old.length);
-    return out;
+  // A: a 4 m square whose row draws part 0, the whole of it, which would shade everything; the list names part 1, its
+  // left half. C: a 1.5 m square at the bottom right with the masked material: only its left half casts.
+  const extra = {
+    resources: [twoPart, texturedQuad(91), half, masked],
+    rows: [
+      { entity: 822, mesh: 90, material: 1, part: 0, at: translateScale(0, 0, -3, 4) },
+      { entity: 824, mesh: 91, material: 90, at: translateScale(1.25, -1.25, -3, 1.5) },
+    ],
   };
-  step.resources.commands.push(twoPart);
-  step.world.create = {
-    handles: append(c.handles, [a]), entityIds: append(c.entityIds, [822]), meshes: append(c.meshes, [9]), materials: append(c.materials, [1]),
-    parts: append(c.parts, [0]), boundsRadii: append(c.boundsRadii, [4 * Math.SQRT1_2]), transforms: append(c.transforms, translateScale(0, 0, -3, 4)),
-    tints: append(c.tints, WHITE), lights: append(c.lights, [255, 255]),
-  };
-  const view = step.views[0];
-  view.frame.shadow = { ...(view.frame.shadow as FrameShadow), draw: { handles: Uint32Array.of(a, c.handles[1]), lods: Uint8Array.of(0, 0), parts: Uint16Array.of(1, ROW_PART) } };
-  return { ...step, expect: { casters: 2 } };
+  const map = shadowMapOf([
+    { x: 0, y: 0, half: 2, z: -3, covers: (x) => x < 0 },
+    { x: 1, y: 1, half: 0.5, z: -3 },
+    { x: 1.25, y: -1.25, half: 0.75, z: -3, covers: (x) => x < 1.25 },
+  ]);
+  const frame: FrameRequest = { ...litFrame(611, 'realistic-v1', SHADOW_LIGHT), shadow: { ...shadowBlock(0.9), draw: NO_CASTERS } };
+  const step = litStep(
+    'a caster drawn through the part its list entry names, not its row\'s own part, and a masked caster that casts only where its alpha covers',
+    quads, [frame],
+    // Rows in order: the receiver, B, A, C. The receiver is not a caster here.
+    { needs: ['shadow-map'], shadowMap: map, extra, casters: (h) => ({ handles: Uint32Array.of(h[2], h[1], h[3]), lods: Uint8Array.of(0, 0, 0), parts: Uint16Array.of(1, ROW_PART, ROW_PART) }) },
+  );
+  return { ...step, expect: { casters: 3 } };
 }
 
 /** A fractional sRGB "byte" that decodes to exactly `linear`: what a filter that mixes decoded texels samples as. */
@@ -171,9 +206,9 @@ function suppressionStep(): LitStep {
   const fine: Rgba = [200, 60, 40, 255];
   const coarse: Rgba = [40, 80, 220, 255];
   // Level 0 is `fine`, every other level `coarse`: one texel a pixel puts the fine sample on level 0 and the coarse one
-  // `normalMipBias` levels up, a trilinear mix of levels 0 and 1 while the bias is below 1 and `coarse` from 1 on.
+  // `colourMipBias` levels up, a trilinear mix of levels 0 and 1 while the bias is below 1 and `coarse` from 1 on.
   const texture = rgba8Texture(1, 32, 32, true, (_x, _y, level) => (level === 0 ? fine : coarse), 6);
-  const weight = Math.min(1, Math.max(0, look.params.normalMipBias));
+  const weight = Math.min(1, Math.max(0, look.params.colourMipBias));
   const sampled = [0, 1, 2].map((i) => encodeUnrounded(decode(fine[i]) * (1 - weight) + decode(coarse[i]) * weight));
   const sun = referenceLight(look).sunDirection;
   const normal = normalAtCosine(sun, (look.params.bandThresholds[1] + 1) / 2);
@@ -200,7 +235,7 @@ function suppressionStep(): LitStep {
     }),
   };
   return {
-    isolates: 'the stylised look\'s coarse colour sample: the base colour blends toward the texture sampled normalMipBias levels up, by the family\'s colourSuppression',
+    isolates: 'the stylised look\'s coarse colour sample: the base colour blends toward the texture sampled colourMipBias levels up, by the family\'s colourSuppression',
     resources: { seq: 1, commands: [mesh, texture, ...materials] }, world, views: [view], needs: ['texture-levels'],
   };
 }

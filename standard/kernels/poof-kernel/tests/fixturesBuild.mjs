@@ -219,7 +219,7 @@ export function build() {
 
   // world
   malformed('world', 'truncated', 'short-header', mutate(worldBuf, null, 20));
-  malformed('world', 'bad-magic', 'magic-pwc2', mutate(worldBuf, (dv) => dv.setUint32(0, 0x32435750, true)));
+  malformed('world', 'bad-version', 'magic-pwc2', mutate(worldBuf, (dv) => dv.setUint32(0, 0x32435750, true)));
   // Three creates: their six light bytes pad to eight, after 24 header bytes and 3 x (24 + 64 + 4) of the other columns.
   const createLightPad = 24 + 3 * (6 * 4 + 64 + 4) + 6;
   malformed('world', 'bad-reserved', 'create-light-padding', mutate(worldBuf, (_, u8) => { u8[createLightPad + 1] = 1; }));
@@ -231,7 +231,7 @@ export function build() {
 
   // resources
   malformed('resources', 'truncated', 'short-header', mutate(resourcesBuf, null, 8));
-  malformed('resources', 'bad-magic', 'magic-prs2', mutate(resourcesBuf, (dv) => dv.setUint32(0, 0x32535250, true)));
+  malformed('resources', 'bad-version', 'magic-prs2', mutate(resourcesBuf, (dv) => dv.setUint32(0, 0x32535250, true)));
   malformed('resources', 'truncated', 'cut-in-a-texture', mutate(resourcesBuf, null, commandAt(resourcesBuf, 6) + 40));
   malformed('resources', 'truncated', 'huge-vertex-bytes', mutate(one(u16Mesh), (dv) => dv.setUint32(24, 0xfffffff0, true)));
   malformed('resources', 'truncated', 'huge-level-count', mutate(one(textures[3]), (dv) => dv.setUint32(36, 0xffffffff, true)));
@@ -277,7 +277,7 @@ export function build() {
   // The fixed part is 160 bytes; a draw list's count follows it.
   malformed('frame', 'truncated', 'list-count-only', mutate(listBuf, null, 162));
   malformed('frame', 'truncated', 'huge-list', mutate(listBuf, (dv) => dv.setUint32(160, 0xffffffff, true)));
-  malformed('frame', 'bad-magic', 'magic-pfr2', mutate(listBuf, (dv) => dv.setUint32(0, 0x32524650, true)));
+  malformed('frame', 'bad-version', 'magic-pfr2', mutate(listBuf, (dv) => dv.setUint32(0, 0x32524650, true)));
   malformed('frame', 'bad-flags', 'bit-8', mutate(listBuf, (dv) => dv.setUint32(16, dv.getUint32(16, true) | 256, true)));
   malformed('frame', 'bad-flags', 'bit-31', mutate(listBuf, (dv) => dv.setUint32(16, dv.getUint32(16, true) | 0x80000000, true)));
   malformed('frame', 'bad-flags', 'debug-11', mutate(listBuf, (dv) => dv.setUint32(16, (dv.getUint32(16, true) & 15) | (11 << 4), true)));

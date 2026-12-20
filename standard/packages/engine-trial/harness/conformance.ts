@@ -17,8 +17,8 @@
  * the lit fixtures, masked coverage, `setAttributes`, the shadow steps and the two look refusals. For an executor that
  * reports `boundary-v2-drawing` every one of them but the two refusals is recorded as not run with that reason, so the
  * twenty-three steps before them keep passing on every executor and a lit step starts to fail only when an executor
- * claims lit drawing. A step that needs a shadow map or texture levels is not run for an executor that reports having
- * none (the CPU reference).
+ * claims lit drawing. A step that needs a shadow map or texture levels is not run for the CPU reference, which reports
+ * having none; any other executor that reports so fails the step.
  */
 import {
   CONFORMANCE_COLOR_TOLERANCE, CONFORMANCE_DEPTH_TOLERANCE, NOT_INITIALISED, TEXTURE_TARGETS, buildConformanceScene, zeroTextures,
@@ -27,7 +27,7 @@ import type {
   Capture, ConformanceScene, ConformanceTextures, ConformanceView, DrawnStep, Executor, ExecutorInfo, ExecutorInit, FrameRequest,
   ResourceBytes,
 } from '@pof-std/engine-render3d';
-import { BOUNDARY_3_STEPS, boundary3NotRun, boundary3Runs } from './conformanceBoundary3.ts';
+import { BOUNDARY_3_STEPS, boundary3Lacking, boundary3NotRun, boundary3Runs } from './conformanceBoundary3.ts';
 import type { Boundary3StepName } from './conformanceBoundary3.ts';
 
 export { BOUNDARY_3_STEPS, NOT_RUN_BOUNDARY_2, notRunFor } from './conformanceBoundary3.ts';
@@ -135,11 +135,14 @@ export async function runConformance(
         steps.push({ name, ok: true, notRun: true, detail: NOT_RUN_BOUNDARY_1 });
         return;
       }
-      const skipped = BOUNDARY_3.has(name) && info ? boundary3NotRun(name as Boundary3StepName, info.features, s.boundary3) : undefined;
+      const skipped = BOUNDARY_3.has(name) && info ? boundary3NotRun(name as Boundary3StepName, info, s.boundary3) : undefined;
       if (skipped !== undefined) {
         steps.push({ name, ok: true, notRun: true, detail: skipped });
         return;
       }
+      // Only the cpu reference may lack what a step needs: any other executor that says so fails the step.
+      const lacks = BOUNDARY_3.has(name) && info ? boundary3Lacking(name as Boundary3StepName, info, s.boundary3) : undefined;
+      if (lacks !== undefined) throw new Error(lacks);
       steps.push({ name, ok: true, detail: (await run()) ?? '' });
     } catch (e) {
       steps.push({ name, ok: false, detail: message(e) });

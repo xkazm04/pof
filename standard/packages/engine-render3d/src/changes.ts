@@ -25,7 +25,8 @@ export interface WorldChangeBatch {
 }
 
 /**
- * Why a buffer does not decode: wrong magic (a buffer of another boundary version among them), too short, a length
+ * Why a buffer does not decode: a magic that is no layout's (`bad-magic`), this layout's magic at another boundary
+ * version (`bad-version`, with a `detail` naming the buffer's version and the decoder's), too short, a length
  * that disagrees with its counts, a non-zero reserved word or padding byte, an unknown frame flag bit or debug output
  * code, a look id field that is not 1 to 16 printable ASCII characters followed by zeros, an unknown resource op, an
  * unknown release kind, an unknown mesh layout, an index width other than 16 or 32, an unknown texture target, or an
@@ -33,10 +34,29 @@ export interface WorldChangeBatch {
  * Each layout fails closed.
  */
 export type DecodeReason =
-  | 'bad-magic' | 'truncated' | 'bad-length' | 'bad-reserved' | 'bad-flags' | 'bad-look' | 'bad-op' | 'bad-kind' | 'bad-layout' | 'bad-index-width'
+  | 'bad-magic' | 'bad-version' | 'truncated' | 'bad-length' | 'bad-reserved' | 'bad-flags' | 'bad-look' | 'bad-op' | 'bad-kind' | 'bad-layout' | 'bad-index-width'
   | 'bad-target' | 'bad-enum';
 
-export type DecodeResult<T> = { ok: true; value: T } | { ok: false; reason: DecodeReason };
+/** A refusal carries `detail` where the reason alone does not say enough: `bad-version` names both versions. */
+export type DecodeRefusal = { ok: false; reason: DecodeReason; detail?: string };
+export type DecodeResult<T> = { ok: true; value: T } | DecodeRefusal;
+
+/**
+ * The refusal of a buffer whose first word is `found` where a decoder reads `want`. Every layout's magic is three ASCII
+ * letters and the boundary version as one ASCII digit (`PWC3`). The same letters with another digit are this layout at
+ * another boundary version: `bad-version`, saying which the buffer is and which the decoder reads, so a stale peer is
+ * told apart from garbage. Anything else is `bad-magic`.
+ */
+export function magicRefusal(found: number, want: number): DecodeRefusal {
+  const digit = found >>> 24;
+  if ((found & 0xffffff) !== (want & 0xffffff) || digit < 0x30 || digit > 0x39) return { ok: false, reason: 'bad-magic' };
+  const tag = String.fromCharCode(want & 0xff, (want >>> 8) & 0xff, (want >>> 16) & 0xff);
+  const version = (code: number): string => String.fromCharCode(code);
+  return {
+    ok: false, reason: 'bad-version',
+    detail: `this buffer is ${tag}${version(digit)} (boundary version ${version(digit)}); this decoder reads ${tag}${version(want >>> 24)} (boundary version ${version(want >>> 24)})`,
+  };
+}
 
 /** true on a little-endian host. The array sections of every layout are copied in host byte order. */
 export const LITTLE_ENDIAN_HOST = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
@@ -98,7 +118,7 @@ export function batchWellFormed(b: WorldChangeBatch): boolean {
   const c = b.create.handles.length;
   const a = b.setAttributes.handles.length;
   const cr = b.create;
-  return cr.entityIds.length === c && cr.meshes.length === c && cr.materials.length === c && cr.parts.length === c && cr.boundsRadii.length === c
+  return b.destroy.handles.length >= 0 && cr.entityIds.length === c && cr.meshes.length === c && cr.materials.length === c && cr.parts.length === c && cr.boundsRadii.length === c
     && cr.transforms.length === c * 16 && cr.tints.length === c * TINT_BYTES && cr.lights.length === c * LIGHT_BYTES
     && b.transform.transforms.length === b.transform.handles.length * 16
     && b.setAttributes.tints.length === a * TINT_BYTES && b.setAttributes.lights.length === a * LIGHT_BYTES;
@@ -137,14 +157,14 @@ export function encodeBatch(b: WorldChangeBatch, host: boolean = LITTLE_ENDIAN_H
 }
 
 /**
- * Decodes PWC3. A buffer of another version has another magic and is refused as `bad-magic`; a non-zero padding byte
+ * Decodes PWC3. A buffer of another boundary version is refused as `bad-version`, naming both versions; a non-zero padding byte
  * after a light section is `bad-reserved`, so one batch has exactly one encoding. The arrays in the result are views
  * into `buf` (host byte order, little-endian on every supported host), not copies.
  */
 export function decodeBatch(buf: ArrayBuffer): DecodeResult<WorldChangeBatch> {
   if (buf.byteLength < HEADER_BYTES) return { ok: false, reason: 'truncated' };
   const dv = new DataView(buf);
-  if (dv.getUint32(0, true) !== BATCH_MAGIC) return { ok: false, reason: 'bad-magic' };
+  if (dv.getUint32(0, true) !== BATCH_MAGIC) return magicRefusal(dv.getUint32(0, true), BATCH_MAGIC);
   const revision = dv.getUint32(4, true);
   const c = dv.getUint32(8, true);
   const t = dv.getUint32(12, true);

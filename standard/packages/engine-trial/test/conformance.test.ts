@@ -163,11 +163,25 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
     expect(steps.filter((s) => s.name === 'unknown-look' || s.name === 'wrong-look-hash').map((s) => [s.ok, s.notRun])).toEqual([[true, undefined], [true, undefined]]);
   });
 
-  it('boundary-3: a step that needs a shadow map or texture levels is not run for an executor that reports having none', async () => {
+  it('boundary-3: a step that needs a shadow map or texture levels is not run for the cpu reference when it reports having none', async () => {
     const none = await runConformance(async () => scripted({ features: ['no-shadow-map', 'no-texture-levels'] }), CANVAS_INIT, () => fixtureTextures());
     expect(none.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(CPU_NOT_RUN.map(([name, feature]) => [name, notRunFor(feature)]));
     const noMap = await runConformance(async () => scripted({ features: ['no-shadow-map'] }), CANVAS_INIT, () => fixtureTextures());
     expect(noMap.filter((s) => s.notRun).map((s) => s.name)).toEqual(['shadow', 'shadow-part']);
+  });
+
+  it('boundary-3: only the cpu reference may lack a shadow map or texture levels: any other executor that reports so fails those steps', async () => {
+    for (const executor of ['poof', 'playcanvas', 'wgpu'] as const) {
+      const steps = await runConformance(async () => scripted({ executor, features: ['no-shadow-map', 'no-texture-levels'] }), CANVAS_INIT, () => fixtureTextures());
+      expect(steps.filter((s) => s.notRun), executor).toEqual([]);
+      expect(steps.filter((s) => !s.ok).map((s) => [s.name, s.detail]), executor).toEqual(CPU_NOT_RUN.map(([name, feature]) => [
+        name, `the ${executor} executor reports ${feature}: only the cpu reference may lack what a step needs`,
+      ]));
+    }
+    // The window of an executor that still draws as version 2 is every executor's: the steps are not run, not failed.
+    const drawing2 = await runConformance(async () => scripted({ executor: 'poof', features: ['boundary-v2-drawing', 'no-shadow-map'] }), CANVAS_INIT, () => fixtureTextures());
+    expect(drawing2.filter((s) => !s.ok)).toEqual([]);
+    expect(drawing2.filter((s) => s.notRun).map((s) => s.name)).toEqual(LIT_DRAWING);
   });
 
   it('boundary-3: an executor that draws a look it was not built with fails the two refusals and no other step', async () => {
@@ -179,7 +193,7 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
   it('boundary-3: an executor that reports no shadow pass for a frame with a shadow block fails the two shadow steps and no other', async () => {
     const steps = await runConformance(async () => scripted({ noShadowPass: true }), CANVAS_INIT, () => fixtureTextures());
     expect(steps.filter((s) => !s.ok).map((s) => s.name)).toEqual(['shadow', 'shadow-part']);
-    expect(steps.find((s) => s.name === 'shadow')!.detail).toMatch(/^passes\.shadow is undefined, not 1 casters$/);
+    expect(steps.find((s) => s.name === 'shadow')!.detail).toMatch(/^passes\.shadow is undefined, not 3 casters$/);
   });
 
   it('boundary-3: a lit colour seven off, a wrong depth and a wrong id each fail their step, naming the sample', async () => {
@@ -193,7 +207,7 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
     const diffuse = scene.boundary3.diffuse.views[0];
     const [r, g, b] = diffuse.samples[1].color;
     expect(await failures(broken(diffuse.frame.frame, 1, (p) => ({ ...p, color: [r - 7, g, b] })))).toEqual([
-      ['lit-diffuse', `frame ${diffuse.frame.frame}: tilted up colour ${r - 7},${g},${b}, not ${r},${g},${b} within 6`],
+      ['lit-diffuse', `frame ${diffuse.frame.frame}: tilted, on a turned row colour ${r - 7},${g},${b}, not ${r},${g},${b} within 6`],
     ]);
     // Six off is inside the tolerance.
     expect(await failures(broken(diffuse.frame.frame, 1, (p) => ({ ...p, color: [r - 6, g, b] })))).toEqual([]);
