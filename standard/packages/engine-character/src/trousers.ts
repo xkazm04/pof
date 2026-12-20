@@ -2,7 +2,7 @@ import type { Vec3 } from '@pof-std/engine-motion';
 import { buildBody } from './body.ts';
 import { hingeSkin } from './bendSkin.ts';
 import { blend, type Pattern, type Skin } from './dressMesh.ts';
-import { add, mix, ramp, scale, TAU, type Side } from './dressRig.ts';
+import { add, mix, ramp, scale, slot, TAU, type Side } from './dressRig.ts';
 import type { BodyMeasurements } from './measurements.ts';
 import { LABELS } from './topology.ts';
 
@@ -13,7 +13,7 @@ export type LegSkin = Record<Side, ReturnType<typeof knee>>;
 
 /** Use the body's joined crotch, seat and knee panels as the fitted trouser surface.
  * At the two open ends the cloth goes under the boot tongue and waist wrap. */
-export function trousers(pattern: Pattern, measurements: BodyMeasurements): LegSkin {
+export function trousers(pattern: Pattern, measurements: BodyMeasurements, cut = 1.06): LegSkin {
   const mesh = buildBody(measurements, pattern.rig.rig);
   const legs = { l: knee(pattern, 'l'), r: knee(pattern, 'r') };
   const seats = {
@@ -38,10 +38,19 @@ export function trousers(pattern: Pattern, measurements: BodyMeasurements): LegS
     const p = add(pos,scale(normal,ease));
     const base: [number,number][] = [];
     for (let k = index*4; k < index*4+4; k++) if (mesh.weights[k]) base.push([mesh.joints[k],mesh.weights[k]]);
+    // A small gusset keeps its own thigh when one hip flexes against a
+    // straight leg. Leave the centreline shared and the seat continuous.
+    const other = slot(s==='l' ? 'thigh.r' : 'thigh.l');
+    const share = ramp(0,0.024+ramp(0,0.03,z)*0.004,Math.abs(x))*ramp(0.919,0.844,y)*0.63;
+    for (const pair of base) if (pair[0]===other) {
+      base.push([slot(`thigh.${s}`),share*pair[1]]);
+      pair[1] *= 1-share;
+    }
     let w: Skin = blend(legs[s](d,-p[2]),base.map(([j,v]) => [j,v/255]),ramp(0.21+0.045*ramp(0,-0.08,z),0.32,d));
     const side = ramp(0.005,0.075,Math.abs(x));
     w = blend(w,seats[s],0.64*side*ramp(0,-0.082,z)*ramp(0.708,0.828,y)*ramp(0.958,0.858,y));
     w = blend(w,rise[s],0.27*side*ramp(-0.02,0.08,z)*ramp(0.746,0.86,y)*ramp(1.002,0.884,y));
+
     const wear = 0.13 + ramp(-0.2,1,normal[2])*0.49 + 0.17 * fold * ramp(0.25,0,Math.abs(d));
     const ink = mix([49,38,53],[97,89,101],wear);
     const c = scale(ink, 0.85 + 0.15*ramp(0.01,0.09,Math.abs(x)));
@@ -53,7 +62,7 @@ export function trousers(pattern: Pattern, measurements: BodyMeasurements): LegS
     for (let i = 0; i < mesh.indices.length; i += 3) {
       const corners = mesh.indices.subarray(i,i+3);
       if (corners.every(v => /^(pelvis|abdomen|thigh|knee|shin)/.test(LABELS[mesh.labels[v]]) &&
-        point(v)[1] > 0.235 && point(v)[1] < 1.06)) {
+        point(v)[1] > 0.235 && point(v)[1] < cut)) {
         for (const v of corners) pattern.indices.push(sew(v));
       }
     }

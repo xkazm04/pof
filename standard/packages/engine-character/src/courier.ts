@@ -1,7 +1,10 @@
 import type { RigInstance } from '@pof-std/engine-motion';
+import { arms } from './arms.ts';
 import { boots } from './boots.ts';
+import { fastenings } from './fastenings.ts';
 import { Pattern } from './dressMesh.ts';
 import { DressRig } from './dressRig.ts';
+import { tunic } from './tunic.ts';
 import { trousers } from './trousers.ts';
 
 /** Rowan's dimensions shared by action authoring, camera composition and wardrobe. */
@@ -14,7 +17,10 @@ export const COURIER = {
 export function buildCourier(rig: RigInstance) {
   const dress = new DressRig(rig);
   const pattern = new Pattern(dress);
-  const legs = trousers(pattern, COURIER);
+  const legs = trousers(pattern, COURIER, 0.975);
+  tunic(pattern);
+  fastenings(pattern);
   boots(pattern, legs);
+  arms(pattern);
   return { mesh: pattern.finish(), dress };
 }
