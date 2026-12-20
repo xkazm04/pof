@@ -115,7 +115,7 @@ export function createScriptedExecutor(table: Map<number, ConformanceSample[]>, 
         world: createRenderWorld(64), ledger: createResourceLedger(), meshes: new Map(), materials: new Map(), textures: new Set(), init: o,
         applying: false, lost: false, last: { drawCalls: 0, instances: 0, skippedInstances: 0, ignoredHandles: 0 },
       };
-      return { ok: true, info: { executor: k.executor ?? 'cpu', api: o.api, adapter: 'scripted', features: [...(k.features ?? [])], textureTargets: [...targets], maxTextureSize: MAX, maxAnisotropy: 1 } };
+      return { ok: true, info: { executor: k.executor ?? 'cpu', api: o.api, adapter: 'scripted', features: [...(k.features ?? [])], textureTargets: [...targets], maxTextureSize: MAX, maxAnisotropy: 1, capabilities: { skinning: false } } };
     },
 
     async applyResources(b: ResourceBatch): Promise<ResourceResult> {

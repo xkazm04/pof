@@ -12,8 +12,8 @@ import {
 } from '@pof-std/engine-render3d';
 import type { ConformanceSample, ConformanceTextures, Executor, FixtureTexture } from '@pof-std/engine-render3d';
 import {
-  BOUNDARY_2_STEPS, BOUNDARY_3_STEPS, CONFORMANCE_STEPS, NOT_RUN_BOUNDARY_1, NOT_RUN_BOUNDARY_2, PHASE_1A_STEPS, UNSUPPORTED_NOT_APPLICABLE, notRunFor,
-  runConformance,
+  BOUNDARY_2_STEPS, BOUNDARY_3_STEPS, CONFORMANCE_STEPS, NOT_RUN_BOUNDARY_1, NOT_RUN_BOUNDARY_2, NOT_RUN_NO_SKINNING, NOT_RUN_SKINNING, PHASE_1A_STEPS, SKIN_STEPS,
+  UNSUPPORTED_NOT_APPLICABLE, notRunFor, runConformance,
 } from '../harness/conformance.ts';
 import { createScriptedExecutor, samplesByFrame, type ScriptKnobs } from './scriptedExecutor.ts';
 
@@ -50,32 +50,40 @@ const DRAWING = BOUNDARY_2_STEPS.filter((n) => n !== 'busy' && n !== 'forced-los
 const LIT_DRAWING = BOUNDARY_3_STEPS.filter((n) => n !== 'unknown-look' && n !== 'wrong-look-hash');
 /** The boundary-3 steps the CPU reference cannot judge, with the feature that says so. */
 const CPU_NOT_RUN = [['stylised-suppression', 'no-texture-levels'], ['shadow', 'no-shadow-map'], ['shadow-part', 'no-shadow-map'], ['water', 'no-texture-levels']];
+/** The skinning steps that draw: an executor without the capability records them as not run, and runs `skin-unsupported`. */
+const SKIN_DRAWING = SKIN_STEPS.filter((n) => n !== 'skin-unsupported');
+const UNSKINNED: [string, string][] = SKIN_DRAWING.map((n) => [n, NOT_RUN_NO_SKINNING]);
 
 describe('the conformance sequence', () => {
-  it('names the eleven phase 1a steps, then the twelve boundary-2 steps, then the twenty boundary-3 steps', () => {
-    expect(CONFORMANCE_STEPS).toHaveLength(43);
+  it('names the eleven phase 1a steps, then the twelve boundary-2 steps, then the twenty boundary-3 steps, then the seven of skinning', () => {
+    expect(CONFORMANCE_STEPS).toHaveLength(50);
     expect(CONFORMANCE_STEPS.slice(0, 11)).toEqual([...PHASE_1A_STEPS]);
     expect(CONFORMANCE_STEPS.slice(11, 23)).toEqual([
       'busy', 'refusal-order', 'lods-and-parts', 'cull', 'textured', 'roles', 'replace-texture', 'shared-texture-wraps', 'failed-replace',
       'viewport-differs', 'viewport-limit', 'forced-loss',
     ]);
     expect(BOUNDARY_2_STEPS).toEqual(CONFORMANCE_STEPS.slice(11, 23));
-    expect(CONFORMANCE_STEPS.slice(23)).toEqual([
+    expect(CONFORMANCE_STEPS.slice(23, 43)).toEqual([
       'lit-diffuse', 'lit-specular', 'lit-environment', 'lit-ambient', 'lit-emissive', 'lit-fog', 'lit-display-curve', 'stylised-bands', 'stylised-shade',
       'stylised-suppression', 'sun-visibility', 'row-tint', 'set-attributes', 'masked-coverage', 'debug-outputs', 'shadow', 'shadow-part', 'water', 'unknown-look',
       'wrong-look-hash',
     ]);
-    expect(BOUNDARY_3_STEPS).toEqual(CONFORMANCE_STEPS.slice(23));
+    expect(BOUNDARY_3_STEPS).toEqual(CONFORMANCE_STEPS.slice(23, 43));
+    expect(CONFORMANCE_STEPS.slice(43)).toEqual(['skin-identity', 'skin-bend', 'skin-shared-mesh', 'skin-bounds', 'skin-shadow', 'skin-pose-refusals', 'skin-unsupported']);
+    expect(SKIN_STEPS).toEqual(CONFORMANCE_STEPS.slice(43));
   });
 
-  it('on the cpu reference with a canvas: the twenty-three steps of versions 1 and 2 run and pass, and of the twenty of version 3 every one but the four it cannot judge', async () => {
+  it('on the cpu reference with a canvas: the twenty-three steps of versions 1 and 2 run and pass, of the twenty of version 3 every one but the four it cannot judge, and of skinning\'s every one but the shadow and the refusal it has no reason to give', async () => {
     const steps = await runConformance(async () => createCpuExecutor(), CANVAS_INIT);
     expect(steps.map((s) => s.name)).toEqual([...CONFORMANCE_STEPS]);
-    expect(steps).toHaveLength(43);
+    expect(steps).toHaveLength(50);
     expect(steps.filter((s) => !s.ok)).toEqual([]);
     expect(steps.slice(0, 23).filter((s) => s.notRun)).toEqual([]);
     // It has no shadow map and samples no texture level: those three steps are not run, each with its reason, never passed.
-    expect(steps.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(CPU_NOT_RUN.map(([name, feature]) => [name, notRunFor(feature)]));
+    expect(steps.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual([
+      ...CPU_NOT_RUN.map(([name, feature]) => [name, notRunFor(feature)]), ['skin-shadow', notRunFor('no-shadow-map')], ['skin-unsupported', NOT_RUN_SKINNING],
+    ]);
+    expect(steps.find((s) => s.name === 'skin-pose-refusals')?.detail).toBe('refused: non-finite, non-finite, non-finite, negative-bounds, joint-count, not-skinned, stale-handle, duplicate-handle, seq-gap, malformed');
     // The two refusals name the look and the hashes; the wrong hash is the look's own under the shading rules before this build's, and is named as such.
     expect(steps.find((s) => s.name === 'unknown-look')?.detail).toMatch(/^look 'no-such-look' is not a look this executor was built with/);
     expect(steps.find((s) => s.name === 'wrong-look-hash')?.detail).toMatch(/^look 'realistic-v1' is not the definition this executor was built with: the frame names hash 0x[0-9a-f]{8}, which is this look under shading rules revision 1, this executor has 0x[0-9a-f]{8} under shading rules revision 2$/);
@@ -135,6 +143,29 @@ describe('the conformance sequence', () => {
     expect(await failed(keepsDrawing())).toEqual(['forced-loss']);
   });
 
+  it('fails the skinning step whose rule an executor breaks, and only that one', async () => {
+    // Takes every pose and draws none of them: each step that looks at a posed row fails, the bind-pose ones pass.
+    const ignoresPoses = (): Executor => {
+      const ex = createCpuExecutor();
+      return { ...ex, applyPoses: (b) => (ex.stats().appliedPoseSeq === b.seq - 1 ? ex.applyPoses!({ ...b, handles: new Uint32Array(0), jointCounts: new Uint16Array(0), matrices: new Float32Array(0), boundsRadii: new Float32Array(0) }) : ex.applyPoses!(b)) };
+    };
+    expect(await failed(ignoresPoses())).toEqual(['skin-bend', 'skin-shared-mesh', 'skin-bounds', 'skin-pose-refusals']);
+    // Refuses nothing: the refusals step fails alone.
+    const refusesNothing = (): Executor => {
+      const ex = createCpuExecutor();
+      return { ...ex, applyPoses: (b) => (b.seq === 1 || b.seq === 2 ? ex.applyPoses!(b) : { ok: true }) };
+    };
+    expect(await failed(refusesNothing())).toEqual(['skin-pose-refusals']);
+    // Says it cannot skin but takes a skin1 mesh all the same: it fails skin-unsupported, and its drawing steps are not run.
+    const quietlySkins = (): Executor => {
+      const ex = createCpuExecutor();
+      return { ...ex, init: async (o) => { const r = await ex.init(o); return r.ok ? { ok: true, info: { ...r.info, capabilities: { skinning: false } } } : r; } };
+    };
+    const steps = await runConformance(async () => quietlySkins(), INIT);
+    expect(steps.filter((s) => !s.ok).map((s) => s.name)).toEqual(['skin-unsupported']);
+    expect(steps.find((s) => s.name === 'skin-unsupported')!.detail).toMatch(/^a skin1 mesh answered \{"ok":true,"seq":2\}, not failed naming unsupported-layout at command 1$/);
+  });
+
   it('records every later step as not run when init fails', async () => {
     const steps = await runConformance(async () => createCpuExecutor(), { ...INIT, api: 'webgl2' });
     expect(steps[0]).toMatchObject({ name: 'not-initialised', ok: true });
@@ -148,15 +179,17 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
     const steps = await runConformance(async () => scripted(), CANVAS_INIT, () => fixtureTextures());
     expect(steps.map((s) => s.name)).toEqual([...CONFORMANCE_STEPS]);
     expect(steps.filter((s) => !s.ok)).toEqual([]);
-    expect(steps.filter((s) => s.notRun)).toEqual([]);
+    // It draws no skin1 mesh: the skinning drawing steps are not run, and it refuses the skin1 mesh by name.
+    expect(steps.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(UNSKINNED);
+    expect(steps.find((s) => s.name === 'skin-unsupported')).toEqual({ name: 'skin-unsupported', ok: true, detail: 'command 1: unsupported-layout: this executor does not draw skin1 meshes (capabilities.skinning is false)' });
     expect(steps.filter((s) => /not checked/.test(s.detail))).toEqual([]);
   });
 
   it('boundary-3: an executor that still draws as version 2 runs the two look refusals and records the other eighteen as not run, with the feature as the reason', async () => {
     const steps = await runConformance(async () => scripted({ features: ['boundary-v2-drawing'] }), CANVAS_INIT, () => fixtureTextures());
     expect(steps.filter((s) => !s.ok)).toEqual([]);
-    expect(steps.filter((s) => s.notRun).map((s) => s.name)).toEqual(LIT_DRAWING);
-    expect(steps.filter((s) => s.notRun).every((s) => s.detail === NOT_RUN_BOUNDARY_2)).toBe(true);
+    expect(steps.filter((s) => s.notRun).map((s) => s.name)).toEqual([...LIT_DRAWING, ...SKIN_DRAWING]);
+    expect(steps.filter((s) => s.notRun).every((s) => s.detail === (SKIN_DRAWING.includes(s.name as never) ? NOT_RUN_NO_SKINNING : NOT_RUN_BOUNDARY_2))).toBe(true);
     expect(NOT_RUN_BOUNDARY_2).toBe('not run: boundary-v2-drawing');
     // The twenty-three steps before them all ran, and so did the refusals.
     expect(steps.slice(0, 23).filter((s) => s.notRun)).toEqual([]);
@@ -165,15 +198,15 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
 
   it('boundary-3: a step that needs a shadow map or texture levels is not run for the cpu reference when it reports having none', async () => {
     const none = await runConformance(async () => scripted({ features: ['no-shadow-map', 'no-texture-levels'] }), CANVAS_INIT, () => fixtureTextures());
-    expect(none.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(CPU_NOT_RUN.map(([name, feature]) => [name, notRunFor(feature)]));
+    expect(none.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual([...CPU_NOT_RUN.map(([name, feature]) => [name, notRunFor(feature)]), ...UNSKINNED]);
     const noMap = await runConformance(async () => scripted({ features: ['no-shadow-map'] }), CANVAS_INIT, () => fixtureTextures());
-    expect(noMap.filter((s) => s.notRun).map((s) => s.name)).toEqual(['shadow', 'shadow-part', 'water']);
+    expect(noMap.filter((s) => s.notRun).map((s) => s.name)).toEqual(['shadow', 'shadow-part', 'water', ...SKIN_DRAWING]);
   });
 
   it('boundary-3: only the cpu reference may lack a shadow map or texture levels: any other executor that reports so fails those steps', async () => {
     for (const executor of ['poof', 'playcanvas', 'wgpu'] as const) {
       const steps = await runConformance(async () => scripted({ executor, features: ['no-shadow-map', 'no-texture-levels'] }), CANVAS_INIT, () => fixtureTextures());
-      expect(steps.filter((s) => s.notRun), executor).toEqual([]);
+      expect(steps.filter((s) => s.notRun).map((s) => [s.name, s.detail]), executor).toEqual(UNSKINNED);
       expect(steps.filter((s) => !s.ok).map((s) => [s.name, s.detail]), executor).toEqual(CPU_NOT_RUN.map(([name, feature]) => [
         name, `the ${executor} executor reports ${feature}: only the cpu reference may lack what a step needs`,
       ]));
@@ -181,7 +214,7 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
     // The window of an executor that still draws as version 2 is every executor's: the steps are not run, not failed.
     const drawing2 = await runConformance(async () => scripted({ executor: 'poof', features: ['boundary-v2-drawing', 'no-shadow-map'] }), CANVAS_INIT, () => fixtureTextures());
     expect(drawing2.filter((s) => !s.ok)).toEqual([]);
-    expect(drawing2.filter((s) => s.notRun).map((s) => s.name)).toEqual(LIT_DRAWING);
+    expect(drawing2.filter((s) => s.notRun).map((s) => s.name)).toEqual([...LIT_DRAWING, ...SKIN_DRAWING]);
   });
 
   it('boundary-3: an executor that draws a look it was not built with fails the two refusals and no other step', async () => {
@@ -313,7 +346,7 @@ describe('the boundary-2 steps on a scripted executor (hand-built captures)', ()
   it('records the ten drawing steps, and every boundary-3 step, as not run for boundary-v1-drawing, whatever they would answer', async () => {
     const steps = await runConformance(async () => scripted({ features: ['boundary-v1-drawing'], releasesFirst: true, clampViewport: true }), INIT);
     expect(steps.filter((s) => !s.ok)).toEqual([]);
-    expect(steps.filter((s) => s.notRun).map((s) => s.name)).toEqual([...DRAWING, ...BOUNDARY_3_STEPS]);
-    expect(steps.filter((s) => s.notRun).every((s) => s.detail === NOT_RUN_BOUNDARY_1)).toBe(true);
+    expect(steps.filter((s) => s.notRun).map((s) => s.name)).toEqual([...DRAWING, ...BOUNDARY_3_STEPS, ...SKIN_DRAWING]);
+    expect(steps.filter((s) => s.notRun).every((s) => s.detail === (SKIN_DRAWING.includes(s.name as never) ? NOT_RUN_NO_SKINNING : NOT_RUN_BOUNDARY_1))).toBe(true);
   });
 });

@@ -19,9 +19,14 @@
  * twenty-three steps before them keep passing on every executor and a lit step starts to fail only when an executor
  * claims lit drawing. A step that needs a shadow map or texture levels is not run for the CPU reference, which reports
  * having none; any other executor that reports so fails the step.
+ *
+ * The seven skinning steps come last (`conformanceSkin.ts`), each from a fresh init. Skinning is a capability: an
+ * executor that reports `capabilities.skinning` false records the six drawing steps as not run with that reason and runs
+ * `skin-unsupported` (it must refuse a `skin1` mesh by name); one that reports it true runs the six and records
+ * `skin-unsupported` as not run. The CPU reference, which has no shadow map, records `skin-shadow` as not run.
  */
 import {
-  CONFORMANCE_COLOR_TOLERANCE, CONFORMANCE_DEPTH_TOLERANCE, NOT_INITIALISED, TEXTURE_TARGETS, buildConformanceScene, zeroTextures,
+  CONFORMANCE_COLOR_TOLERANCE, CONFORMANCE_DEPTH_TOLERANCE, NOT_INITIALISED, TEXTURE_TARGETS, buildConformanceScene, buildSkinScene, zeroTextures,
 } from '@pof-std/engine-render3d';
 import type {
   Capture, ConformanceScene, ConformanceTextures, ConformanceView, DrawnStep, Executor, ExecutorInfo, ExecutorInit, FrameRequest,
@@ -29,8 +34,11 @@ import type {
 } from '@pof-std/engine-render3d';
 import { BOUNDARY_3_STEPS, boundary3Lacking, boundary3NotRun, boundary3Runs } from './conformanceBoundary3.ts';
 import type { Boundary3StepName } from './conformanceBoundary3.ts';
+import { SKIN_STEPS, skinLacking, skinNotRun, skinRuns } from './conformanceSkin.ts';
+import type { SkinStepName } from './conformanceSkin.ts';
 
 export { BOUNDARY_3_STEPS, NOT_RUN_BOUNDARY_2, notRunFor } from './conformanceBoundary3.ts';
+export { NOT_RUN_NO_SKINNING, NOT_RUN_SKINNING, SKIN_STEPS } from './conformanceSkin.ts';
 
 export interface ConformanceStep {
   name: string;
@@ -50,8 +58,8 @@ export const BOUNDARY_2_STEPS = [
   'viewport-differs', 'viewport-limit', 'forced-loss',
 ] as const;
 
-/** The steps of boundary versions 1 and 2 come first, in the order phase 2 ran them; the version 3 steps follow. */
-export const CONFORMANCE_STEPS = [...PHASE_1A_STEPS, ...BOUNDARY_2_STEPS, ...BOUNDARY_3_STEPS] as const;
+/** The steps of boundary versions 1 and 2 come first, in the order phase 2 ran them; the version 3 steps follow, then skinning's. */
+export const CONFORMANCE_STEPS = [...PHASE_1A_STEPS, ...BOUNDARY_2_STEPS, ...BOUNDARY_3_STEPS, ...SKIN_STEPS] as const;
 type StepName = (typeof CONFORMANCE_STEPS)[number];
 
 /** The detail of a boundary-2 step not run on an executor that still draws the phase 1a way. */
@@ -70,6 +78,7 @@ const BOUNDARY_1_FEATURE = 'boundary-v1-drawing';
 const RUN_AT_BOUNDARY_1: ReadonlySet<StepName> = new Set(['busy', 'forced-loss']);
 const BOUNDARY_2: ReadonlySet<StepName> = new Set(BOUNDARY_2_STEPS);
 const BOUNDARY_3: ReadonlySet<StepName> = new Set(BOUNDARY_3_STEPS);
+const SKIN: ReadonlySet<StepName> = new Set(SKIN_STEPS);
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const json = (v: unknown): string => JSON.stringify(v);
@@ -143,6 +152,14 @@ export async function runConformance(
       // Only the cpu reference may lack what a step needs: any other executor that says so fails the step.
       const lacks = BOUNDARY_3.has(name) && info ? boundary3Lacking(name as Boundary3StepName, info, s.boundary3) : undefined;
       if (lacks !== undefined) throw new Error(lacks);
+      // Skinning is a capability: the executor's own statement decides which of its steps run.
+      const unskinned = SKIN.has(name) && info ? skinNotRun(name as SkinStepName, info) : undefined;
+      if (unskinned !== undefined) {
+        steps.push({ name, ok: true, notRun: true, detail: unskinned });
+        return;
+      }
+      const skinLacks = SKIN.has(name) && info ? skinLacking(name as SkinStepName, info) : undefined;
+      if (skinLacks !== undefined) throw new Error(skinLacks);
       steps.push({ name, ok: true, detail: (await run()) ?? '' });
     } catch (e) {
       steps.push({ name, ok: false, detail: message(e) });
@@ -422,6 +439,11 @@ export async function runConformance(
       look: (v, label) => look(v, true, label),
     });
     for (const name of BOUNDARY_3_STEPS) await step(name, runs[name]);
+
+    // Skinning. Each step starts with a fresh init; none depends on another.
+    const skin = buildSkinScene();
+    const skinned = skinRuns({ ex, scene: () => skin, setUp, look: (v, label) => look(v, true, label) });
+    for (const name of SKIN_STEPS) await step(name, skinned[name]);
   } finally {
     try {
       ex.destroy();

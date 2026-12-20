@@ -96,7 +96,7 @@ const PROBE: ProbeRecord = { status: 'pass', detail: '', conformance: { passed: 
 
 const cell = (k: CellKey2, over: Partial<Phase2Cell> = {}): Phase2Cell => ({
   ...k, browserVersion: '144.0', role: roleOf(k), status: 'pass', detail: '', probe: PROBE, target: 'bc7', commonTarget: 'bc7', onCommonTarget: true,
-  info: { executor: k.executor, api: k.api, adapter: 'ANGLE (NVIDIA, Direct3D11)', features: [], textureTargets: ['bc7', 'rgba8'], maxTextureSize: 16_384, maxAnisotropy: 1 },
+  info: { executor: k.executor, api: k.api, adapter: 'ANGLE (NVIDIA, Direct3D11)', features: [], textureTargets: ['bc7', 'rgba8'], maxTextureSize: 16_384, maxAnisotropy: 1, capabilities: { skinning: false } },
   decode: 'worker', policy: { id: 'levels-v1', detailRadiusCells: 2, cellRadiusShards: 1, coarseRadiusShards: 3 },
   views: views(), route: route(), late: late(), timed: timed(), ...over,
 });

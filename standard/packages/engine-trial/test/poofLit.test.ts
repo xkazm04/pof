@@ -45,6 +45,7 @@ import type { CameraPose } from '@pof-std/engine-stream';
 import { decodePms1 } from '@pof-std/engine-world';
 import { buildBoundary3Scene } from '@pof-std/engine-render3d';
 import { BOUNDARY_3_STEPS, CONFORMANCE_STEPS } from '../harness/conformance.ts';
+import { expectedSkinNotRun } from './checks.ts';
 import { LIT_CASES } from '../harness/litCases.ts';
 import type { TrialWorldResult } from '../harness/world.ts';
 import { launchBrowser } from '../src/matrix.ts';
@@ -207,7 +208,7 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
 
   for (const api of APIS) {
     describe(api, () => {
-      it(`a. ${api}: mode=conformance passes all forty-three steps, the shadow and water steps among them`, async ({ skip }) => {
+      it(`a. ${api}: mode=conformance passes all forty-three boundary steps, the shadow and water steps among them`, async ({ skip }) => {
         if (!GPU) skip(NEEDS_GPU);
         const { world: r, page } = await open(mini!, `mode=conformance&world=mini&executor=poof&api=${api}`);
         await page.close();
@@ -219,7 +220,8 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
         expect(r.info!.features).not.toContain('boundary-v2-drawing');
         expect(r.info!.features).not.toContain('no-shadow-map');
         expect(r.info!.features).not.toContain('no-texture-levels');
-        expect(steps.filter((s) => s.notRun).map((s) => s.name)).toEqual([]);
+        // No boundary step is excused; of skinning's, the drawing steps are not run until the owned renderer skins (it runs skin-unsupported).
+        expect(steps.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(expectedSkinNotRun(r.info!.features, r.info!.executor, r.info!.capabilities?.skinning === true));
         // The twenty-three steps of versions 1 and 2 still pass.
         expect(steps.slice(0, 23).filter((s) => !s.ok).map((s) => [s.name, s.detail])).toEqual([]);
         // Every lit step passes, the two that need the shadow map among them.

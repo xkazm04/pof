@@ -36,7 +36,7 @@ import {
   encodeReference, openReferenceWorld, readReference, referenceRig, terrainEntitiesOf, withGround, worldDirFromEnv, type ReferenceIndex,
 } from '../src/references.ts';
 import { startTrialServer, type TrialServer } from '../src/server.ts';
-import { expectAllChecks } from './checks.ts';
+import { expectAllChecks, expectedSkinNotRun } from './checks.ts';
 
 const GPU = process.env.POF_TRIAL_GPU === '1';
 const WORLD = process.env.POF_TRIAL_WORLD === '1';
@@ -122,7 +122,8 @@ describe('engine-exec-poof, boundary version 2 cases (installed Chrome, real GPU
           expect(r.conformance!.slice(0, 23).filter((s) => s.notRun)).toEqual([]);
           // Boundary version 3: the executor draws lit (phase 3 Task 10), so it reports no boundary-v2-drawing and runs every step.
           expect(r.info!.features).not.toContain('boundary-v2-drawing');
-          expect(r.conformance!.filter((s) => s.notRun)).toEqual([]);
+          // Of skinning's steps, the drawing ones are not run until the owned renderer skins; it runs skin-unsupported.
+          expect(r.conformance!.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(expectedSkinNotRun(r.info!.features, r.info!.executor, r.info!.capabilities?.skinning === true));
           process.stdout.write(`poof ${api} conformance (${target}): ${r.conformance!.filter((s) => s.ok && !s.notRun).length} passed, ${r.conformance!.filter((s) => s.notRun).length} not run (${[...new Set(r.conformance!.filter((s) => s.notRun).map((s) => s.detail))].join('; ')}), ${r.conformance!.filter((s) => !s.ok).length} failed\n`);
           // Real texels: no texture step says its colours were not checked.
           for (const name of TEXTURE_STEPS) expect([name, r.conformance!.find((s) => s.name === name)!.detail]).toEqual([name, '']);
