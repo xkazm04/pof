@@ -443,9 +443,17 @@ vec3 shadeForm(float normalY) {
   return mix(shadeFormGroundTint * shadeFormLevels.x, shadeFormSkyTint * shadeFormLevels.y, sky);
 }
 
-// stylised.ts stylisedShade: shadeLight(hemisphereAmbient(n)) x shadeForm(n.y).
+// stylised.ts shadeSide: mix(1, mix(shadeSideLevels[0], shadeSideLevels[1], smoothstep(-w, w, N . shadeSideAxis)), wall),
+// wall = 1 - smoothstep(shadeSideFade[0], shadeSideFade[1], |N.y|), w = shadeSideSoftness. The axis is the look's.
+float shadeSide(vec3 n) {
+  float wall = 1.0 - smoothstep(shadeSideFade.x, shadeSideFade.y, abs(n.y));
+  float side = smoothstep(-shadeSideSoftness, shadeSideSoftness, dot(n, shadeSideAxis));
+  return mix(1.0, mix(shadeSideLevels.x, shadeSideLevels.y, side), wall);
+}
+
+// stylised.ts stylisedShade: shadeLight(hemisphereAmbient(n)) x shadeForm(n.y) x shadeSide(n).
 vec3 stylisedShade(vec3 n) {
-  return shadeLight(hemisphereAmbient(n)) * shadeForm(n.y);
+  return (shadeLight(hemisphereAmbient(n)) * shadeForm(n.y)) * shadeSide(n);
 }
 
 // stylised.ts stylisedSunLight: sunRadiance x sunElevationFade x shadowBand(clamp(sunVisibility, 0, 1)).
@@ -622,13 +630,20 @@ float storedShadowDepth(int tx, int ty, int mapSize) {
   return texelFetch(u_shadowMap, ivec2(tx, mapSize - 1 - ty), 0).r;
 }
 
+// litRules.ts shadowFilterWeights: for f = fract(texel coordinate) - 0.5, the weights of the texel below, the receiver's
+// own and the one above: (0.5 (0.5 - f)^2, 0.75 - f^2, 0.5 (0.5 + f)^2).
+vec3 shadowFilterWeights(float f) {
+  return vec3(0.5 * (0.5 - f) * (0.5 - f), 0.75 - f * f, 0.5 * (0.5 + f) * (0.5 + f));
+}
+
 // litRules.ts shadowReceive: x the visibility after the 3 by 3 filter, y the edge (the fade weight's input).
 //   own   = viewProjection x position (affine: no divide);  edge = max(|own.x|, |own.y|), at the receiver's own position
 //   moved = position + geometricNormal x normalBias;  c = viewProjection x moved;  depth = c.z
 //   depth outside 0..1: visibility 1
-//   tx = floor((c.x x 0.5 + 0.5) x mapSize), ty = floor((0.5 - c.y x 0.5) x mapSize)
+//   u = (c.x x 0.5 + 0.5) x mapSize, v = (0.5 - c.y x 0.5) x mapSize; tx = floor(u), ty = floor(v)
 //   bias = depthBias x shadowDepthScale
-//   visibility = the share of the nine texels (tx + -1..1, ty + -1..1) lit by shadowTexelLit; a texel outside the map is lit
+//   visibility = the sum over the nine texels (tx + -1..1, ty + -1..1) lit by shadowTexelLit of
+//   shadowFilterWeights(u - tx - 0.5)[dx + 1] x shadowFilterWeights(v - ty - 0.5)[dy + 1]; a texel outside the map is lit
 // The texel column and row are clamped to -2 .. mapSize + 1 before they become integers: every tap of a receiver that far
 // outside is outside the map either way, and the clamp keeps a far receiver's integer in range.
 vec2 shadowReceive(vec3 position, vec3 geometricNormal) {
@@ -639,19 +654,23 @@ vec2 shadowReceive(vec3 position, vec3 geometricNormal) {
   if (!(depth >= 0.0 && depth <= 1.0)) return vec2(1.0, edge);
   float size = frame.shadow.x;
   int mapSize = int(size);
-  int tx = int(clamp(floor((c.x * 0.5 + 0.5) * size), -2.0, size + 1.0));
-  int ty = int(clamp(floor((0.5 - c.y * 0.5) * size), -2.0, size + 1.0));
+  float u = (c.x * 0.5 + 0.5) * size;
+  float v = (0.5 - c.y * 0.5) * size;
+  vec3 wx = shadowFilterWeights(u - floor(u) - 0.5);
+  vec3 wy = shadowFilterWeights(v - floor(v) - 0.5);
+  int tx = int(clamp(floor(u), -2.0, size + 1.0));
+  int ty = int(clamp(floor(v), -2.0, size + 1.0));
   float bias = frame.shadow.y * shadowDepthScale();
-  float lit = 0.0;
+  float visibility = 0.0;
   for (int dy = -1; dy <= 1; dy++) {
     for (int dx = -1; dx <= 1; dx++) {
       int x = tx + dx;
       int y = ty + dy;
       bool inside = x >= 0 && y >= 0 && x < mapSize && y < mapSize;
-      if (!inside || shadowTexelLit(depth, bias, storedShadowDepth(x, y, mapSize))) lit += 1.0;
+      if (!inside || shadowTexelLit(depth, bias, storedShadowDepth(x, y, mapSize))) visibility += wx[dx + 1] * wy[dy + 1];
     }
   }
-  return vec2(lit / 9.0, edge);
+  return vec2(visibility, edge);
 }
 `;
 

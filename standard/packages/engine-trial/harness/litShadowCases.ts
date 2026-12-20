@@ -3,11 +3,13 @@
  * conformance step pins, and the plan's Review Focus 1, 3 and 4, each checked in a real browser from a fresh init with
  * every expected colour computed by `litFragment` of `@pof-std/engine-render3d` over a shadow map the case states
  * (`shadowReceive` is the arithmetic). The visibility debug output writes the sun visibility as grey, so a shadow case
- * reads the map's answer directly: one ninth of the filter is 28 of 255.
+ * reads the map's answer directly.
  *
- *  - `shadow-kernel`: the 3 by 3 filter is nine whole-texel comparisons averaged (a receiver beside a caster's edge reads
- *    3, 6 or 5 of 9), and a tap outside the map is lit (a receiver on the map's first column under a caster that covers
- *    the whole map reads 3 of 9, its corner 5 of 9).
+ *  - `shadow-kernel`: the 3 by 3 filter is nine whole-texel comparisons weighed by the quadratic weights of the receiver's
+ *    place in its texel (`shadowFilterWeights`; at a texel's centre 1/8, 3/4 and 1/8 per axis): a receiver beside a
+ *    caster's edge reads 1/8 or 7/8, at its corner 15/64, where an equal-weight average would read 3/9, 6/9 and 5/9; and a
+ *    tap outside the map is lit (a receiver on the map's first column under a caster that covers the whole map reads 1/8,
+ *    its corner 15/64).
  *  - `shadow-biases`: both biases at their stated size, in metres converted by the length of the projection's depth row
  *    (0.1 here): a caster 0.24 m in front of the receiver leaves it lit and one 0.36 m in front shadows it, with a depth
  *    bias of 0.3 m alone, a normal offset of 0.3 m alone, and both at 0.15 m.
@@ -27,7 +29,7 @@
  */
 import {
   CONFORMANCE_FAR, CONFORMANCE_NEAR, WHITE, depthAt, flatMaterial, lightingOf, litFragment, maskedMaterial, multiply, ortho, rgba8Texture,
-  texturedQuad, translateScale, worldOf, ROW_PART, SUN_ONLY,
+  shadowFilterWeights, texturedQuad, translateScale, worldOf, ROW_PART, SUN_ONLY,
 } from '@pof-std/engine-render3d';
 import type {
   ConformanceSample, ConformanceView, Executor, FrameLighting, FrameRequest, FrameShadow, FragmentInputs, MaterialCommand, MeshCommand, Row,
@@ -114,21 +116,24 @@ export function shadowKernel(): LitCase {
   const views: ConformanceView[] = [
     {
       frame: f1,
-      samples: ([[30, 32, '0 of 9 lit'], [31, 32, '3 of 9 lit'], [32, 32, '6 of 9 lit'], [33, 32, '9 of 9 lit'], [20, 16, '3 of 9 lit, at the caster\'s top edge'], [31, 16, '5 of 9 lit, at its corner']] as const)
+      samples: ([[30, 32, 'nothing lit'], [31, 32, 'its right column lit, 1/8'], [32, 32, 'its left column shadowed, 7/8 lit'], [33, 32, 'all lit'], [20, 16, 'its upper row lit, 1/8, at the caster\'s top edge'], [31, 16, '15/64 lit, at its corner']] as const)
         .map(([x, y, what]) => receiverSample(`beside the caster's edge at ${x}, ${y}: ${what}`, f1, x, y, -6, 951, inputs, half)),
     },
     {
       frame: f2,
-      samples: ([[0, 32, '3 of 9: the column outside the map is lit'], [0, 0, '5 of 9: the corner\'s five taps outside the map are lit'], [1, 32, '0 of 9: every tap inside']] as const)
+      samples: ([[0, 32, '1/8: the column outside the map is lit'], [0, 0, '15/64: the corner\'s five taps outside the map are lit'], [1, 32, 'nothing: every tap inside']] as const)
         .map(([x, y, what]) => receiverSample(`under a caster over the whole map at ${x}, ${y}: ${what}`, f2, x, y, -6, 951, inputs, whole)),
     },
   ];
-  // The expected greys must be the nine steps they claim, or the case proves nothing about the filter.
-  const want = [0, 3, 6, 9, 3, 5, 3, 5, 0].map((k) => Math.round((k / 9) * 255));
+  // The expected greys must be the weights they claim, or the case proves nothing about the filter. Every pixel centre is
+  // a texel centre here (one texel a pixel), so the weights are those of f = 0: w = (1/8, 3/4, 1/8).
+  const w = shadowFilterWeights(0);
+  const corner = w[0] + w[2] * (w[1] + w[2]);
+  const want = [0, w[2], 1 - w[0], 1, w[0], corner, w[0], corner, 0].map((v) => Math.round(v * 255));
   const got = views.flatMap((v) => v.samples.map(grey));
   return {
     resources: { seq: 1, commands: [texturedQuad(1) as MeshCommand, material] }, world, views,
-    ...(got.every((g, i) => g === want[i]) ? {} : { meaningless: `the expected visibilities are ${got.join(', ')}, not the ninths ${want.join(', ')}` }),
+    ...(got.every((g, i) => g === want[i]) ? {} : { meaningless: `the expected visibilities are ${got.join(', ')}, not the filter's weights ${want.join(', ')}` }),
   };
 }
 

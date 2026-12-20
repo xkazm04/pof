@@ -169,8 +169,10 @@ function terrainLit(): Case {
 function normalMipBias(): Case {
   const look = LOOKS['stylised-v1'];
   const sun = referenceLight(look).sunDirection;
-  // Level 0 faces the camera; every other level faces the sun, so the band and the Lambert term tell them apart.
-  const fine: Rgba = [128, 128, 255, 255];
+  // Level 0 faces away from the sun, every other level toward it, so the band and the Lambert term tell them apart: on
+  // the quad facing the camera the stylised band normal (bent a fifth of the way to the texel since R48) falls in the
+  // middle band at level 0 and in the top band above it.
+  const fine: Rgba = [Math.round((-sun[0] * 0.5 + 0.5) * 255), Math.round((-sun[1] * 0.5 + 0.5) * 255), Math.round((-sun[2] * 0.5 + 0.5) * 255), 255];
   const coarse: Rgba = [Math.round((sun[0] * 0.5 + 0.5) * 255), Math.round((sun[1] * 0.5 + 0.5) * 255), Math.round((sun[2] * 0.5 + 0.5) * 255), 255];
   // 32 x 32 on a 32-pixel quad: one texel a pixel, so the fine sample is level 0 and the biased one `normalMipBias` up.
   const texture = rgba8Texture(2, 32, 32, false, (_x, _y, level) => (level === 0 ? fine : coarse), 6);

@@ -7,7 +7,7 @@
  */
 import { LOOKS } from '@pof-std/engine-materials';
 import type { LookDefinition, LookId } from '@pof-std/engine-materials';
-import { WATER_DEPTH_RANGE, WATER_SCALE_B, WATER_SCROLL_A, WATER_SCROLL_B } from '@pof-std/engine-render3d';
+import { WATER_DEPTH_RANGE, WATER_SCROLL_A, WATER_SCROLL_B, WATER_TRANSFORM_B } from '@pof-std/engine-render3d';
 import { floatLiteral } from '../lit/lookConstants.ts';
 import type { DrawPass } from '../lit/variants.ts';
 import {
@@ -62,9 +62,15 @@ fn waterGlint(n: vec3<f32>, v: vec3<f32>, sunVisibility: f32) -> vec3<f32> {
   return sunLight(sunVisibility) * (schlick(waterF0, saturate(dot(v, h))) * lobe);
 }`}
 
+// sky.ts skyReflection: mix(skyHorizon, skyZenith, clamp(d.y, 0, 1) ^ skyExponent): the sky without the ground, the
+// horizon colour on and below the horizon.
+fn skyReflection(d: vec3<f32>) -> vec3<f32> {
+  return mix(frame.skyHorizon.rgb, frame.skyZenith.rgb, vec3<f32>(pow(saturate(d.y), skyExponent)));
+}
+
 // water.ts waterColor: d = max(depth, 0); colour = mix(waterDeep, waterShallow, exp(-waterExtinction d));
 // body = colour x waterBodyLight(N); shore = 1 - exp(-waterShoreFade d); F = schlick(waterF0, clamp(N.V, 0, 1));
-// surface = mix(body, skyGradient(reflectView(V, N)), F x shore); lit = surface + waterGlint x shore;
+// surface = mix(body, skyReflection(reflectView(V, N)), F x shore); lit = surface + waterGlint x shore;
 // result = mix(lit, fogColor, lookFogAmount). A normal with no length counts as up, a view with no length as the normal.
 fn waterColor(depth: f32, normal: vec3<f32>, sunVisibility: f32, view: vec3<f32>, distanceToEye: f32, height: f32, cameraHeight: f32) -> vec3<f32> {
   let n = normalizeOr(normal, UP);
@@ -74,23 +80,25 @@ fn waterColor(depth: f32, normal: vec3<f32>, sunVisibility: f32, view: vec3<f32>
   let body = colour * waterBodyLight(n, sunVisibility);
   let shore = 1.0 - exp(-waterShoreFade * d);
   let reflectance = schlick(waterF0, saturate(dot(n, v)));
-  let surface = mix(body, skyGradient(reflectView(v, n)), vec3<f32>(reflectance * shore));
+  let surface = mix(body, skyReflection(reflectView(v, n)), vec3<f32>(reflectance * shore));
   let lit = surface + waterGlint(n, v, sunVisibility) * shore;
   return applyFog(lit, fogColor(), lookFogAmount(distanceToEye, height, cameraHeight));
 }
 `;
 }
 
-/** `waterUv` and `waterNormal` of `litRules.ts`, with the contract's scroll and scale constants. */
+/** `waterUv` and `waterNormal` of `litRules.ts`, with the contract's scroll constants and sample B's transform. */
 const WATER_RULE_TERMS = `
 const WATER_SCROLL_A = ${vec([...WATER_SCROLL_A])};
 const WATER_SCROLL_B = ${vec([...WATER_SCROLL_B])};
-const WATER_SCALE_B: f32 = ${f(WATER_SCALE_B)};
+// Sample B's transform, row by row: b = (T.x u + T.y v, T.z u + T.w v).
+const WATER_TRANSFORM_B = ${vec([...WATER_TRANSFORM_B])};
 const WATER_DEPTH_RANGE: f32 = ${f(WATER_DEPTH_RANGE)};
 
-// litRules.ts waterUv: a = uv + t x WATER_SCROLL_A / 60 (xy), b = uv x WATER_SCALE_B + t x WATER_SCROLL_B / 60 (zw).
+// litRules.ts waterUv: a = uv + t x WATER_SCROLL_A / 60 (xy), b = (T0 u + T1 v, T2 u + T3 v) + t x WATER_SCROLL_B / 60 (zw).
 fn waterUv(uv: vec2<f32>, t: f32) -> vec4<f32> {
-  return vec4<f32>(uv + (t * WATER_SCROLL_A) / 60.0, uv * WATER_SCALE_B + (t * WATER_SCROLL_B) / 60.0);
+  let turned = vec2<f32>(WATER_TRANSFORM_B.x * uv.x + WATER_TRANSFORM_B.y * uv.y, WATER_TRANSFORM_B.z * uv.x + WATER_TRANSFORM_B.w * uv.y);
+  return vec4<f32>(uv + (t * WATER_SCROLL_A) / 60.0, turned + (t * WATER_SCROLL_B) / 60.0);
 }
 
 // litRules.ts waterNormal: each sample decoded as a tangent-space texel (bytes / 255 x 2 - 1), the whiteout blend

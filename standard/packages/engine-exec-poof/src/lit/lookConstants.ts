@@ -33,7 +33,8 @@ const STYLISED: Declared = [
   ['normalDetail', 'float'], ['normalMipBias', 'float'], ['colourSuppression', 'floats'], ['paletteSaturation', 'floats'], ['paletteTint', 'vec3s'],
   ['bandThresholds', 'vec2'], ['bandLevels', 'vec2'], ['bandSoftness', 'float'], ['shadowEdge', 'float'], ['shadowSoftness', 'float'], ['shadeTint', 'vec3'],
   ['shadeTintAmount', 'float'], ['occlusionStrength', 'float'], ['shadeFormThreshold', 'float'], ['shadeFormSoftness', 'float'], ['shadeFormLevels', 'vec2'],
-  ['shadeFormGroundTint', 'vec3'], ['shadeFormSkyTint', 'vec3'], ['metalBody', 'float'], ['accentStrength', 'floats'], ['accentEdge', 'vec2'],
+  ['shadeFormGroundTint', 'vec3'], ['shadeFormSkyTint', 'vec3'], ['shadeSideAxis', 'vec3'], ['shadeSideLevels', 'vec2'], ['shadeSideSoftness', 'float'],
+  ['shadeSideFade', 'vec2'], ['metalBody', 'float'], ['accentStrength', 'floats'], ['accentEdge', 'vec2'],
   ['accentSoftness', 'float'], ['fogPlanes', 'float'], ['fogPlaneSoftness', 'float'], ['waterAccent', 'float'], ['waterAccentEdge', 'float'],
   ['waterAccentSoftness', 'float'],
 ];

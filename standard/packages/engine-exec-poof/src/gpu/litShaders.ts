@@ -476,9 +476,17 @@ fn shadeForm(normalY: f32) -> vec3<f32> {
   return mix(shadeFormGroundTint * shadeFormLevels.x, shadeFormSkyTint * shadeFormLevels.y, sky);
 }
 
-// stylised.ts stylisedShade: shadeLight(hemisphereAmbient(n)) x shadeForm(n.y).
+// stylised.ts shadeSide: mix(1, mix(shadeSideLevels[0], shadeSideLevels[1], smoothstep(-w, w, N . shadeSideAxis)), wall),
+// wall = 1 - smoothstep(shadeSideFade[0], shadeSideFade[1], |N.y|), w = shadeSideSoftness. The axis is the look's.
+fn shadeSide(n: vec3<f32>) -> f32 {
+  let wall = 1.0 - smoothstep(shadeSideFade.x, shadeSideFade.y, abs(n.y));
+  let side = smoothstep(-shadeSideSoftness, shadeSideSoftness, dot(n, shadeSideAxis));
+  return mix(1.0, mix(shadeSideLevels.x, shadeSideLevels.y, side), wall);
+}
+
+// stylised.ts stylisedShade: shadeLight(hemisphereAmbient(n)) x shadeForm(n.y) x shadeSide(n).
 fn stylisedShade(n: vec3<f32>) -> vec3<f32> {
-  return shadeLight(hemisphereAmbient(n)) * shadeForm(n.y);
+  return (shadeLight(hemisphereAmbient(n)) * shadeForm(n.y)) * shadeSide(n);
 }
 
 // stylised.ts stylisedSunLight: sunRadiance x sunElevationFade x shadowBand(clamp(sunVisibility, 0, 1)).
@@ -652,13 +660,20 @@ fn storedShadowDepth(tx: i32, ty: i32) -> f32 {
   return textureLoad(shadowMap, vec2<i32>(tx, ty), 0);
 }
 
+// litRules.ts shadowFilterWeights: for f = fract(texel coordinate) - 0.5, the weights of the texel below, the receiver's
+// own and the one above: (0.5 (0.5 - f)^2, 0.75 - f^2, 0.5 (0.5 + f)^2).
+fn shadowFilterWeights(f: f32) -> vec3<f32> {
+  return vec3<f32>(0.5 * (0.5 - f) * (0.5 - f), 0.75 - f * f, 0.5 * (0.5 + f) * (0.5 + f));
+}
+
 // litRules.ts shadowReceive: x the visibility after the 3 by 3 filter, y the edge (the fade weight's input).
 //   own   = viewProjection x position (affine: no divide);  edge = max(|own.x|, |own.y|), at the receiver's own position
 //   moved = position + geometricNormal x normalBias;  c = viewProjection x moved;  depth = c.z
 //   depth outside 0..1: visibility 1
-//   tx = floor((c.x x 0.5 + 0.5) x mapSize), ty = floor((0.5 - c.y x 0.5) x mapSize)
+//   u = (c.x x 0.5 + 0.5) x mapSize, v = (0.5 - c.y x 0.5) x mapSize; tx = floor(u), ty = floor(v)
 //   bias = depthBias x shadowDepthScale
-//   visibility = the share of the nine texels (tx + -1..1, ty + -1..1) lit by shadowTexelLit; a texel outside the map is lit
+//   visibility = the sum over the nine texels (tx + -1..1, ty + -1..1) lit by shadowTexelLit of
+//   shadowFilterWeights(u - tx - 0.5)[dx + 1] x shadowFilterWeights(v - ty - 0.5)[dy + 1]; a texel outside the map is lit
 // The texel column and row are clamped to -2 .. mapSize + 1 before they become integers: every tap of a receiver that far
 // outside is outside the map either way, and the clamp keeps a far receiver's integer in range.
 fn shadowReceive(position: vec3<f32>, geometricNormal: vec3<f32>) -> vec2<f32> {
@@ -669,23 +684,28 @@ fn shadowReceive(position: vec3<f32>, geometricNormal: vec3<f32>) -> vec2<f32> {
   if (!(depth >= 0.0 && depth <= 1.0)) { return vec2<f32>(1.0, edge); }
   let size = frame.shadow.x;
   let mapSize = i32(size);
-  let tx = i32(clamp(floor((c.x * 0.5 + 0.5) * size), -2.0, size + 1.0));
-  let ty = i32(clamp(floor((0.5 - c.y * 0.5) * size), -2.0, size + 1.0));
+  let u = (c.x * 0.5 + 0.5) * size;
+  let v = (0.5 - c.y * 0.5) * size;
+  let wx = shadowFilterWeights(u - floor(u) - 0.5);
+  let wy = shadowFilterWeights(v - floor(v) - 0.5);
+  let tx = i32(clamp(floor(u), -2.0, size + 1.0));
+  let ty = i32(clamp(floor(v), -2.0, size + 1.0));
   let bias = frame.shadow.y * shadowDepthScale();
-  var lit = 0.0;
+  var visibility = 0.0;
   for (var dy = -1; dy <= 1; dy++) {
     for (var dx = -1; dx <= 1; dx++) {
       let x = tx + dx;
       let y = ty + dy;
       let inside = x >= 0 && y >= 0 && x < mapSize && y < mapSize;
+      let weight = wx[dx + 1] * wy[dy + 1];
       if (!inside) {
-        lit += 1.0;
+        visibility += weight;
       } else if (shadowTexelLit(depth, bias, storedShadowDepth(x, y))) {
-        lit += 1.0;
+        visibility += weight;
       }
     }
   }
-  return vec2<f32>(lit / 9.0, edge);
+  return vec2<f32>(visibility, edge);
 }
 `;
 
