@@ -43,6 +43,7 @@ import type { Browser, Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CameraPose } from '@pof-std/engine-stream';
 import { decodePms1 } from '@pof-std/engine-world';
+import { buildBoundary3Scene } from '@pof-std/engine-render3d';
 import { BOUNDARY_3_STEPS, CONFORMANCE_STEPS } from '../harness/conformance.ts';
 import { LIT_CASES } from '../harness/litCases.ts';
 import type { TrialWorldResult } from '../harness/world.ts';
@@ -147,6 +148,11 @@ const sha = (...parts: ArrayBufferView[]): string => {
   return h.digest('hex');
 };
 const frameOf = (line: string): string => line.slice(0, line.indexOf(':'));
+/** The conformance sequence's lit frames, as `frameOf` names them: every view of version 3 whose frame carries lighting. */
+function litFrames(): Set<string> {
+  const scene = buildBoundary3Scene() as unknown as Record<string, { views?: { frame: { frame: number; lighting?: unknown } }[] }>;
+  return new Set(Object.values(scene).flatMap((step) => step.views ?? []).filter((v) => v.frame.lighting !== undefined).map((v) => `frame ${v.frame.frame}`));
+}
 
 describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
   let browser: Browser | undefined;
@@ -271,10 +277,13 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
         if (DIGESTS_EXPECT) {
           const want = JSON.parse(readFileSync(join(DIGESTS_EXPECT, `${api}.json`), 'utf8')) as Digests;
           process.stdout.write(`poof ${api} digests: this build at ${got.commit}, compared with the baseline written at ${want.commit ?? 'a commit it did not record'}\n`);
-          // Every frame the earlier build captured, in its order: this build drew the same bytes for each.
-          const frames = new Set(want.conformance.map(frameOf));
-          expect(want.conformance.length).toBeGreaterThan(20);
-          expect(got.conformance.filter((line) => frames.has(frameOf(line)))).toEqual(want.conformance);
+          // Every unlit frame the earlier build captured, in its order: this build drew the same bytes for each. A lit frame
+          // is not held to an earlier build: a new shading rules revision changes lit frames by design (Task 12).
+          const lit = litFrames();
+          const unlit = (line: string): boolean => !lit.has(frameOf(line));
+          const frames = new Set(want.conformance.filter(unlit).map(frameOf));
+          expect(want.conformance.filter(unlit).length).toBeGreaterThan(20);
+          expect(got.conformance.filter((line) => frames.has(frameOf(line)))).toEqual(want.conformance.filter(unlit));
           // A world is re-cooked while its content is worked on: a view compares only with the same cook's.
           expect(got.controlCatalog, 'the control world was re-cooked between the two runs: its views cannot be compared').toBe(want.controlCatalog);
           expect(got.control).toEqual(want.control);

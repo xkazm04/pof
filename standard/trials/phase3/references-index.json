@@ -1,5 +1,5 @@
 {
-  "catalogSha256": "dc0c467b9cb1704bc510d173677d8490f27db4a97451e9469f59527e35deb8d1",
+  "catalogSha256": "18f917d965e4fbc66241d62e21565ed2824adb39d6a69b64706ca5334b038654",
   "policy": "levels-v1",
   "size": {
     "width": 320,
@@ -10,13 +10,13 @@
     {
       "id": "char-doorway",
       "file": "char-doorway.bin",
-      "sha256": "086735811133f34fe2a8a4eac6398782d990d040893242c75201954d27f7073c",
+      "sha256": "b84180b0e7cf30e58803386884136dfe4937294266f4d34fcdf28434199f90ac",
       "pose": {
-        "x": -166.58213031906502,
+        "x": -163.5036396905661,
         "y": 53.61192492561227,
-        "z": 131.3438777838127,
-        "yaw": 2.336076423846136,
-        "pitch": -0.11397108676775713,
+        "z": 137.40668102363648,
+        "yaw": 2.3360764238461407,
+        "pitch": -0.11397108676775768,
         "fovY": 1.2217304763960306,
         "near": 0.1,
         "far": 2048
@@ -26,15 +26,15 @@
         "z": 20
       },
       "submitted": {
-        "instances": 145,
-        "triangles": 850976
+        "instances": 146,
+        "triangles": 894682
       },
       "resident": {
         "instances": 282,
-        "triangles": 2093664
+        "triangles": 2118258
       },
-      "drawHash": "42798dac6698fb67539ae716ad433d20b774d15ab945b976c72266d86fa2bd8f",
-      "holes": 44,
+      "drawHash": "108a0193d1c5ce74bb13a35f2a298fcc2b136c5b197f079ec45d49b226162d7e",
+      "holes": 439,
       "terrainEntities": [
         1067009,
         1069057,
@@ -126,7 +126,7 @@
     {
       "id": "char-square",
       "file": "char-square.bin",
-      "sha256": "bc3d4a7c6ce36ba184ac7a4a63a6b68843548078f0de8ceca8ec6f3ef4faf1e3",
+      "sha256": "a57d3591d50c8db4c2bf896b2bbf0c9ba6519797cf9d9811d44c2f701fb88f8b",
       "pose": {
         "x": -150.86288229487386,
         "y": 53.61192492561227,
@@ -142,15 +142,15 @@
         "z": 21
       },
       "submitted": {
-        "instances": 136,
-        "triangles": 1148102
+        "instances": 142,
+        "triangles": 1129032
       },
       "resident": {
         "instances": 278,
-        "triangles": 2082448
+        "triangles": 2107042
       },
-      "drawHash": "50e5afffcc87010133d1e9b037896a4c4c5aa4e78924e177b30409e646edea58",
-      "holes": 66,
+      "drawHash": "8bdd7c939fc434523a297db97c7aedf1f9e71030f660d4e8a46da452bee5a085",
+      "holes": 213,
       "terrainEntities": [
         1067009,
         1069057,
@@ -242,7 +242,7 @@
     {
       "id": "land-far-oblique",
       "file": "land-far-oblique.bin",
-      "sha256": "11740d0d406deb6c7bab549c05b06c069f7b49796cb36b91cab19310e2b5f80a",
+      "sha256": "53f139764af0bec128189ffc9e37fb46dfc26c0136624d6f42420e887a9eb059",
       "pose": {
         "x": -253.99957622532173,
         "y": 73.90774395361257,
@@ -259,13 +259,13 @@
       },
       "submitted": {
         "instances": 98,
-        "triangles": 691302
+        "triangles": 727192
       },
       "resident": {
         "instances": 197,
-        "triangles": 1717708
+        "triangles": 1739000
       },
-      "drawHash": "84870e3209ecfd4ee22939adee970f132e35bd4ae0d08e506f1b4551b692cf33",
+      "drawHash": "bcc757846c4b917049ca4acffd49f40b21fbc171df8ac1c2a6d275cadfa5ef43",
       "holes": 161,
       "terrainEntities": [
         1325057,
@@ -335,13 +335,13 @@
     {
       "id": "mat-paving-wall",
       "file": "mat-paving-wall.bin",
-      "sha256": "cdc9ccccb7722fcc5e1304f932f835bcc122054690bf33b5fcccc724e19e9800",
+      "sha256": "e0f550f8ecb347aff599b61f392e8eae8b7c09ff9285ef0fe6aeff36bbf1f86f",
       "pose": {
-        "x": -165.78691159614675,
+        "x": -162.70842096764787,
         "y": 52.91192492561227,
-        "z": 128.99917584481915,
-        "yaw": 1.3830358226174742,
-        "pitch": -0.20529796480081983,
+        "z": 135.06197908464296,
+        "yaw": 1.3830358226174815,
+        "pitch": -0.20529796480082005,
         "fovY": 1.2217304763960306,
         "near": 0.1,
         "far": 2048
@@ -351,15 +351,15 @@
         "z": 20
       },
       "submitted": {
-        "instances": 143,
-        "triangles": 1214840
+        "instances": 132,
+        "triangles": 1187468
       },
       "resident": {
         "instances": 282,
-        "triangles": 2093664
+        "triangles": 2118258
       },
-      "drawHash": "1eec45d86296ff0dee983dd08ec313bd378434a2a42f4cf9d01b9a25ff82974c",
-      "holes": 43,
+      "drawHash": "49f0c2a17cb9e3591cb50e95264ef353b3b2f48f4a89f131c1463aafce8b651f",
+      "holes": 71,
       "terrainEntities": [
         1067009,
         1069057,
@@ -472,7 +472,7 @@
       },
       "resident": {
         "instances": 284,
-        "triangles": 2392900
+        "triangles": 2414192
       },
       "drawHash": "9d31f6b5da48b2cf2d5b533f1fc285679f9a1af7f2993765e104f619dac7be0a",
       "holes": 0,
@@ -548,11 +548,11 @@
     {
       "id": "mat-storefront",
       "file": "mat-storefront.bin",
-      "sha256": "52990dd3f719189d05d9aa2960530a102e8c3c3474a8fdb335d25d4b6e323b1b",
+      "sha256": "f21ba774dbbf2593756e39ec44fa2b830ff2b827d977a395994f091eed0129a7",
       "pose": {
-        "x": -178.63478241222572,
+        "x": -173.08639704085306,
         "y": 53.61192492561227,
-        "z": 175.80179454324573,
+        "z": 172.17950119757344,
         "yaw": 0.23688834344599913,
         "pitch": -0.04213874285584461,
         "fovY": 1.2217304763960306,
@@ -564,15 +564,15 @@
         "z": 21
       },
       "submitted": {
-        "instances": 94,
-        "triangles": 889264
+        "instances": 97,
+        "triangles": 913506
       },
       "resident": {
         "instances": 278,
-        "triangles": 2082448
+        "triangles": 2107042
       },
-      "drawHash": "762a9369f3d01f1ed062a07482746b0741e001953cf1abb1d1ebcaeff717aa78",
-      "holes": 757,
+      "drawHash": "04baef2aec40bf296d6beb240198b1b37f7b0ccfb017a155aeb8067d1dcf010b",
+      "holes": 157,
       "terrainEntities": [
         1067009,
         1069057,
@@ -664,7 +664,7 @@
     {
       "id": "river-bank-eye",
       "file": "river-bank-eye.bin",
-      "sha256": "21874329d28c85886e0cb4bb5f3c8e8ac9837a8d9427d78dd7c02a615a29f0dc",
+      "sha256": "b2afb521da53058a8eaa1ce8c41e272a096339e9f4c87b54b10cd4d196eca24b",
       "pose": {
         "x": 21.23754097391076,
         "y": 1.756270575974861,
@@ -681,11 +681,11 @@
       },
       "submitted": {
         "instances": 43,
-        "triangles": 243764
+        "triangles": 260190
       },
       "resident": {
         "instances": 203,
-        "triangles": 1951944
+        "triangles": 1973216
       },
       "drawHash": "46094e29aae0c073e0ff69565e60e48139f0db2330e7d892c226351337fd7252",
       "holes": 1,
@@ -755,7 +755,7 @@
     {
       "id": "river-bridge",
       "file": "river-bridge.bin",
-      "sha256": "8eee6002cab61c002fc2b2ffeb0f03bb3fc681d943817fdd29e65ad6baa7e0a1",
+      "sha256": "93af50b6266829e15a710cde34bc513475fca70cd05883ae466313e01872956e",
       "pose": {
         "x": 52.50365942934691,
         "y": 6.63874680535171,
@@ -772,11 +772,11 @@
       },
       "submitted": {
         "instances": 53,
-        "triangles": 329760
+        "triangles": 348333
       },
       "resident": {
         "instances": 203,
-        "triangles": 1955474
+        "triangles": 1976726
       },
       "drawHash": "bdb8b4ca3de8ff699cab4b6e1fffbe23fbcc90f4c215f1deefb7b5f8fbe71223",
       "holes": 0,
@@ -846,7 +846,7 @@
     {
       "id": "river-shoreline-close",
       "file": "river-shoreline-close.bin",
-      "sha256": "53948e409396a0553332cd7301b3d34302d04e3cb1ab895220511d1ff9bbef48",
+      "sha256": "a27f165c4b1ba2293e0a768731cfce293cf7bd1c56001483979669d8ddc63e04",
       "pose": {
         "x": 19.207282069358882,
         "y": 0.8248604946352152,
@@ -863,14 +863,14 @@
       },
       "submitted": {
         "instances": 52,
-        "triangles": 261472
+        "triangles": 278695
       },
       "resident": {
         "instances": 191,
-        "triangles": 1677716
+        "triangles": 1698988
       },
       "drawHash": "96c7775e137484fe41cb3399efd917ca453521a9862508ded247d3a7737003c4",
-      "holes": 28,
+      "holes": 26,
       "terrainEntities": [
         811009,
         813057,
@@ -937,7 +937,7 @@
     {
       "id": "shadow-lane",
       "file": "shadow-lane.bin",
-      "sha256": "b5d438144d84ea4d5dcf01a8a68dc275048676d7997336a1dc1ba8ded035483c",
+      "sha256": "287f74037fe00c74d0402dfc04d5952f8bbe68adb4ca3ae1dc6a9e97a1171e15",
       "pose": {
         "x": -201.81820897471277,
         "y": 53.61192492561227,
@@ -953,15 +953,15 @@
         "z": 20
       },
       "submitted": {
-        "instances": 167,
-        "triangles": 937882
+        "instances": 165,
+        "triangles": 981972
       },
       "resident": {
-        "instances": 275,
-        "triangles": 2013746
+        "instances": 278,
+        "triangles": 2050452
       },
-      "drawHash": "75509cdd3bff2fbb56c55f8c5ee4acba79e02a04f30810c7ec20c0049809b1aa",
-      "holes": 631,
+      "drawHash": "996a885ab9e284ff46cd2ab5a05086fecfe530889642873a39bc1f326d049c39",
+      "holes": 630,
       "terrainEntities": [
         1067009,
         1069057,
@@ -1053,31 +1053,31 @@
     {
       "id": "shadow-threshold",
       "file": "shadow-threshold.bin",
-      "sha256": "ccd94123db2490a429e53dfd9ad5bef221041d2fa7914a9f467201297e21542f",
+      "sha256": "a63dcb134d80f6845159ccad3de9b96d2a18226e52b9c6e200e72ed745880255",
       "pose": {
-        "x": -134.388193445302,
+        "x": -165.01561713974854,
         "y": 53.61192492561227,
-        "z": 164.11559740563686,
-        "yaw": 0.39493358918272503,
+        "z": 155.38838213981595,
+        "yaw": -2.7466590644070683,
         "pitch": -0.06120142251572526,
         "fovY": 1.2217304763960306,
         "near": 0.1,
         "far": 2048
       },
       "cameraCell": {
-        "x": 11,
-        "z": 21
+        "x": 10,
+        "z": 20
       },
       "submitted": {
-        "instances": 92,
-        "triangles": 843314
+        "instances": 155,
+        "triangles": 912078
       },
       "resident": {
-        "instances": 278,
-        "triangles": 2082448
+        "instances": 282,
+        "triangles": 2118258
       },
-      "drawHash": "982c5bf0f9bce6a078dafefaae2159ba958ff782c8d88c072a90bbd99a87078b",
-      "holes": 391,
+      "drawHash": "5f4a5900e68de49441871263f89c6efac7ae630609646b88775e978840e401c0",
+      "holes": 139,
       "terrainEntities": [
         1067009,
         1069057,
@@ -1169,7 +1169,7 @@
     {
       "id": "town-approach-sightline",
       "file": "town-approach-sightline.bin",
-      "sha256": "f59ce4a82530dd09d3495a288bf92111d88067a9983f204e66b8207fc84b9755",
+      "sha256": "cfc6b309162d6dc7244172a0431dec34353aa71a038ffec641b7a6140c6f636d",
       "pose": {
         "x": -183.35947206065032,
         "y": 53.61192492561227,
@@ -1186,14 +1186,14 @@
       },
       "submitted": {
         "instances": 175,
-        "triangles": 1853906
+        "triangles": 1843206
       },
       "resident": {
         "instances": 309,
-        "triangles": 2136320
+        "triangles": 2148472
       },
-      "drawHash": "00dde5d8cd7e79eb20634a943826a69573076c044f47cd2381c1d41ea2cfb6b4",
-      "holes": 81,
+      "drawHash": "6f27de407ed295a7a33c2fc4c86cb3c0101def8d1137668d7128c47c2eae8cb7",
+      "holes": 74,
       "terrainEntities": [
         804865,
         806913,
@@ -1293,7 +1293,7 @@
     {
       "id": "town-roofs-oblique",
       "file": "town-roofs-oblique.bin",
-      "sha256": "c9670d67cb925f4aadbfdf58a0c7e3cf0b57899db7a377ead2fb63971c347029",
+      "sha256": "b050467bda858d9fdd9c7f50d6ebd3a9ff1a1a42681a1ca6b3c15e2b7e092d2d",
       "pose": {
         "x": -131.28943064695713,
         "y": 81.91192492561227,
@@ -1310,13 +1310,13 @@
       },
       "submitted": {
         "instances": 179,
-        "triangles": 1859314
+        "triangles": 1848614
       },
       "resident": {
         "instances": 312,
-        "triangles": 2179576
+        "triangles": 2191728
       },
-      "drawHash": "5f84722e5093f5bba01f6e079422f0c062915be155e6fb8c21700439d0db3a16",
+      "drawHash": "ffa980b84bfbbe644236bda3627730c9238c6562fc4fcba29e9b16e1141a4f77",
       "holes": 0,
       "terrainEntities": [
         804865,
@@ -1417,7 +1417,7 @@
     {
       "id": "town-square-landmark",
       "file": "town-square-landmark.bin",
-      "sha256": "d22b842f48b230097df4f2449e5360b3d5f3047cc553f33be6c8a6f9a9bcb681",
+      "sha256": "ae9904eb40cf367bbe0b48ca8cc7f7404f6fbbcf1ed7246d539f36c89cafd936",
       "pose": {
         "x": -155.14755436761857,
         "y": 53.61192492561227,
@@ -1433,15 +1433,15 @@
         "z": 20
       },
       "submitted": {
-        "instances": 121,
-        "triangles": 1016516
+        "instances": 117,
+        "triangles": 1096594
       },
       "resident": {
         "instances": 285,
-        "triangles": 2136920
+        "triangles": 2161514
       },
-      "drawHash": "831472018cd8787b1949d3be6cf46129c52ac48e67792ab60637581e8657c129",
-      "holes": 113,
+      "drawHash": "7f2fd9af59c6fd1de17763382125618a5fb361df081a15a10f3df809289398c6",
+      "holes": 96,
       "terrainEntities": [
         1067009,
         1069057,
@@ -1533,7 +1533,7 @@
     {
       "id": "town-street-1",
       "file": "town-street-1.bin",
-      "sha256": "d3f4f0e8db6633aff215c5f572730c2760eac46aaf45f7cfd94f96489d56bb1f",
+      "sha256": "3cf70a64dd21db8742968934558ea441ca6cc97319002d708fea6ee910a54d5b",
       "pose": {
         "x": -167.16844206384707,
         "y": 53.61192492561227,
@@ -1549,15 +1549,15 @@
         "z": 19
       },
       "submitted": {
-        "instances": 149,
-        "triangles": 1489302
+        "instances": 151,
+        "triangles": 1446864
       },
       "resident": {
         "instances": 309,
-        "triangles": 2136320
+        "triangles": 2148472
       },
-      "drawHash": "0e6c0286aab81077f9452b4fa99a8e947df622d8cb59c80bada6ce06fbdc9329",
-      "holes": 112,
+      "drawHash": "7afe1c803356059661ddb94997299f04465be91ff31661a2094ecb096bb98e59",
+      "holes": 117,
       "terrainEntities": [
         804865,
         806913,
@@ -1674,11 +1674,11 @@
       },
       "submitted": {
         "instances": 77,
-        "triangles": 489816
+        "triangles": 499794
       },
       "resident": {
         "instances": 197,
-        "triangles": 1758028
+        "triangles": 1779320
       },
       "drawHash": "b9cac4c087b8f4f3a6bcd50a8d2d6384094327c0ad66f7e1e7931429e9cd4bec",
       "holes": 0,
@@ -1750,7 +1750,7 @@
     {
       "id": "trans-scatter-far",
       "file": "trans-scatter-far.bin",
-      "sha256": "dd948b698534d0dd3f4ed149e8a5c7265288309b1964a7c0798040e99fd3c188",
+      "sha256": "1ae15ea73fbc86e9a3ff4f14d2eee6f3c7c68d6327a5778e3d4fb47f510ab1f3",
       "pose": {
         "x": -139.10793852717126,
         "y": 40.126639993526865,
@@ -1767,11 +1767,11 @@
       },
       "submitted": {
         "instances": 125,
-        "triangles": 658220
+        "triangles": 681072
       },
       "resident": {
         "instances": 284,
-        "triangles": 2392900
+        "triangles": 2414192
       },
       "drawHash": "877b2c102e275571e585ea8ea589344e75c7e02141054a566fa89bbf0cb0f5d5",
       "holes": 1596,
@@ -1848,6 +1848,6 @@
   "world": "pilot-r2",
   "notReferenced": [],
   "run": {
-    "seconds": 12.8
+    "seconds": 14.6
   }
 }
