@@ -18,8 +18,8 @@
  *
  * It has no presentation surface: `render` rasterises colour (with a depth buffer) into an internal buffer of the
  * viewport size, presents nothing (a canvas given at init only has its backing store resized to the viewport), and answers `{ drawn: true }`. `capture` draws colour, ids and depth into a
- * separate target created on the first capture. A viewport side of 0 or above `maxTextureSize` is refused as the
- * contract says. It has no GPU; `forceLoss` marks it lost so the loss rules can be exercised on the reference too.
+ * separate target created on the first capture. A viewport side that is not an integer in 1..`maxTextureSize` is
+ * refused as the contract says. It has no GPU; `forceLoss` marks it lost so the loss rules can be exercised on the reference too.
  *
  * Speed: the per-triangle path allocates nothing (scratch typed arrays are reused across triangles and frames), and
  * each mesh's positions are decoded once when it is created.
@@ -94,11 +94,15 @@ function makeScratch(n: number): Scratch {
 const NEAR = 16;
 const MIN_W = 1e-9;
 
-/** The message for a viewport the executor refuses, or undefined for a valid one. */
+/**
+ * The contract's viewport rule, as every executor applies it: each side an integer in 1..`MAX_TEXTURE_SIZE`. The
+ * message for a viewport the executor refuses, or undefined for a valid one. A fractional side is refused too: the
+ * reference used to rasterise it with a fractional width, where the GPU executors refuse.
+ */
 function viewportError(f: FrameRequest): string | undefined {
   const { width, height } = f.viewport;
-  if (width >= 1 && width <= MAX_TEXTURE_SIZE && height >= 1 && height <= MAX_TEXTURE_SIZE) return undefined;
-  return `viewport ${width}x${height} is outside 1..${MAX_TEXTURE_SIZE}`;
+  const ok = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= MAX_TEXTURE_SIZE;
+  return ok(width) && ok(height) ? undefined : `viewport ${width}x${height} is outside 1..${MAX_TEXTURE_SIZE}`;
 }
 
 export function createCpuExecutor(): Executor {

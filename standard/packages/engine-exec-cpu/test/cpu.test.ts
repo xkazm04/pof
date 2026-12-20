@@ -198,6 +198,14 @@ describe('cpu executor at boundary version 2 (full reference)', () => {
     }
     expect(ex.render(FRAME)).toEqual({ drawn: true });
     expect('lastRenderError' in ex.stats()).toBe(false);
+    // A fractional side is refused as the GPU executors refuse it (the reference used to rasterise it with a fractional width).
+    for (const [i, viewport] of [{ width: 16.5, height: 16 }, { width: 16, height: 0.5 }, { width: Number.NaN, height: 16 }].entries()) {
+      const f = { ...FRAME, frame: 20 + i, viewport };
+      expect(ex.render(f)).toEqual({ drawn: false });
+      expect(ex.stats().lastRenderError).toEqual({ frame: 20 + i, message: expect.stringContaining('viewport') });
+      await expect(ex.capture(f)).rejects.toThrow(/viewport/);
+    }
+    expect(ex.render(FRAME)).toEqual({ drawn: true });
   });
 
   it('accepts all four texture targets and reports bytes: textureCpu is the level sum, no GPU entries', async () => {

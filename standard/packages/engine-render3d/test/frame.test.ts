@@ -58,6 +58,27 @@ describe('frame codec (PFR2)', () => {
     expect(() => encodeFrame({ ...base(), debugRole: 'albedo' as TextureRole })).toThrow(RangeError);
   });
 
+  it('refuses to encode a viewport side that is not a u32: a fraction would be truncated and 2^32 + 64 would arrive as 64', () => {
+    for (const bad of [64.5, 2 ** 32 + 64, 2 ** 32, -1, Number.NaN, Infinity]) {
+      for (const viewport of [{ width: bad, height: 128 }, { width: 256, height: bad }]) {
+        expect(() => encodeFrame({ ...base(), viewport }), `${viewport.width}x${viewport.height}`).toThrow(RangeError);
+        // The message contains `viewport`, as the contract asks of a capture that is refused for its viewport.
+        expect(() => encodeFrame({ ...base(), viewport })).toThrow(/^viewport .*each side must be an integer in 0\.\.4294967295/);
+      }
+    }
+    // Before, DataView.setUint32 took them without a word: 64.5 arrived as 64, and 2^32 + 64 as 64 too.
+    const dv = new DataView(new ArrayBuffer(4));
+    dv.setUint32(0, 2 ** 32 + 64, true);
+    expect(dv.getUint32(0, true)).toBe(64);
+  });
+
+  it('carries a side of 0 and one above any texture limit: the executor, which knows its limit, refuses those', () => {
+    for (const viewport of [{ width: 0, height: 128 }, { width: 256, height: 2 ** 32 - 1 }, { width: 16_385, height: 1 }]) {
+      const r = decodeFrame(encodeFrame({ ...base(), viewport }));
+      expect(r.ok && r.value.viewport).toEqual(viewport);
+    }
+  });
+
   it('writes the PFR2 magic', () => {
     expect(Array.from(new Uint8Array(encodeFrame(base())).slice(0, 4))).toEqual([0x50, 0x46, 0x52, 0x32]);
     expect(FRAME_MAGIC).toBe(0x32524650);

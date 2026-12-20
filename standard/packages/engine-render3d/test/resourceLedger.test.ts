@@ -74,6 +74,17 @@ describe('resourceLedger', () => {
     expect(l.seq()).toBe(0);
   });
 
+  it('answers failed for a command a JavaScript caller shaped wrongly, instead of throwing out of the check', () => {
+    const l = createResourceLedger();
+    const refuse = (commands: unknown[]) => l.check({ seq: 1, commands: commands as ResourceCommand[] }, held([], []));
+    // A release of an unknown kind used to throw a TypeError when the ledger looked its kind up.
+    expect(refuse([{ op: 'release', kind: 'sampler', id: 5 }])).toEqual({ ok: false, reason: 'failed', detail: 'command 0: malformed: release kind must be mesh, texture or material' });
+    expect(refuse([tri(), { op: 'frobnicate', id: 5 }])).toEqual({ ok: false, reason: 'failed', detail: 'command 1: malformed: op must be one of createMesh, createTexture, createMaterial, release' });
+    expect(refuse([undefined])).toEqual({ ok: false, reason: 'failed', detail: 'command 0: malformed: not a command object' });
+    expect(refuse([{ ...tri(), decode: undefined }])).toMatchObject({ ok: false, reason: 'failed', detail: expect.stringMatching(/^command 0: malformed: /) });
+    expect(l.seq()).toBe(0);
+  });
+
   it('passes maxTextureSize to the texture rule only when the executor gives it', () => {
     const l = createResourceLedger();
     const b = { seq: 1, commands: [tex(1, 8)] };

@@ -98,22 +98,30 @@ The encoders take the host's endianness as a parameter, so the big-endian refusa
   Capacity comes from `ExecutorInit.capacity` (default `DEFAULT_EXECUTOR_CAPACITY`, 16384). Loss is
   sticky and read with `isLost()`; an executor never recovers by itself: the caller destroys, inits
   and replays. `forceLoss()` loses the context or device on purpose (`WEBGL_lose_context`,
-  `device.destroy()`).
+  `device.destroy()`). On WebGL2 `destroy` loses the canvas's context, and a lost context does not come
+  back: the next `init` needs a new canvas (`init` on the same one answers `init-failed`, saying so). A
+  canvas is needed at `init` on WebGL2 and by PlayCanvas (`api-unavailable` without one); Poof and the
+  kernel on WebGPU initialise without one and only `render` answers `drawn: false`; the CPU reference
+  presents nothing and answers `drawn: true`.
 - **`render` and `capture`.** `render` draws colour only, with a depth buffer, to the canvas at the
   frame's viewport, and answers `drawn: true` only when a frame was submitted; a failure is kept in
   `stats().lastRenderError` as `{ frame, message }`, an asynchronous GPU error under the frame that
-  submitted it. Entity ids and depth exist only in `capture`, whose targets are created on the first
-  capture. A viewport side of 0 or above `maxTextureSize` is refused with `viewport` in the reason,
-  never clamped.
+  submitted it. A late error is kept only until the next `render` is issued (a newer clean `render`
+  clears it), so a caller that needs it reads `stats()` before it renders again. `drawCalls` is the
+  executor's own count and is not comparable across executors (plan groups in the CPU reference, Poof and
+  the kernel; the library's count in PlayCanvas). Entity ids and depth exist only in `capture`, whose targets are created on the first
+  capture. A viewport side must be an integer in 1..`maxTextureSize`: anything else (0, a fraction, above
+  the limit) is refused with `viewport` in the reason, never clamped, truncated or wrapped (`encodeFrame`
+  throws for a side that is not an integer in 0..4294967295, so a kernel never receives another size).
 - **Refusals change nothing.** `RenderWorld.apply` refuses a malformed batch before anything else, the
   resource ledger checks every command against `commandViolation` in a fixed order the kernel mirrors
-  (ids integers 1..4294967295; vertex bytes a multiple of the layout's stride, a finite `pms1` decode,
+  (ids integers 1..4294967295; vertex bytes a multiple of the layout's stride, a `pms1` decode finite as float32, the width the boundary carries, so 1e39 is refused like infinity, in the material's uv too,
   parts inside their index buffers, indices below the vertex count; a known texture target, then one the executor
   lists in `info.textureTargets` (an executor passes its list to `ResourceLedger.check` as `textureTargets`, ruling R28,
   so a batch naming a target the device lacks answers `failed` in command order), texture sides, level count, block
   alignment, `maxTextureSize`, then every level exactly `levelBytes`; colour bytes 0..255, texture ids
-  0..4294967295, finite uv, known enumerations), and `failed` from `applyResources` means no resource
-  changed. The encoder throws for what PRS2 cannot carry (a non-u32 id, a colour byte out of range, an
+  0..4294967295, finite uv, known enumerations; a command a JavaScript caller shaped wrongly, with an unknown `op` or release kind or a missing field, is `failed` as `malformed` and never a throw), and `failed` from `applyResources` means no resource
+  changed. A locked draw list whose handles and LODs differ in length throws the same RangeError in `planDraw` as in `encodeFrame`. The encoder throws for what PRS2 cannot carry (a non-u32 id, a colour byte out of range, an
   unknown enumeration, checked field by field) and carries the rest for the kernel to refuse. GPU
   executors create a batch's objects under error checks and commit only if none fired. A second
   `applyResources` while one has not settled answers `busy`. Creating under a held id replaces at

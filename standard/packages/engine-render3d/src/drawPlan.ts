@@ -4,8 +4,9 @@
  * Without one, draw every live instance at LOD 0. A LOD past the mesh's last draws the last. A row is skipped and
  * counted when its mesh or material is absent, when its material is not ready (a texture it names is not held), or
  * when it names a part its mesh does not have. The rest are grouped by mesh, then LOD, then part, then material,
- * first seen first at each level, one draw call per group. No byte layout and no graphics API here: each executor
- * packs and draws.
+ * first seen first at each level, one draw call per group. A locked list whose handles and LODs differ in length
+ * throws a RangeError (`draw list handles and lods disagree`), as the frame encoder does. No byte layout and no graphics
+ * API here: each executor packs and draws.
  */
 import type { FrameRequest } from './frame.ts';
 import type { RenderWorldView } from './world.ts';
@@ -39,6 +40,9 @@ function listed(view: RenderWorldView, f: FrameRequest): { rows: number[]; lods:
     const rows = Array.from({ length: view.count }, (_, r) => r);
     return { rows, lods: rows.map(() => 0), ignored: 0 };
   }
+  // A list whose two arrays disagree has no LOD for some handle: the same refusal, in the same words, as `encodeFrame`
+  // gives a kernel, so no executor draws such a list at a made-up LOD.
+  if (f.draw.handles.length !== f.draw.lods.length) throw new RangeError('draw list handles and lods disagree');
   const rowOf = new Map<number, number>();
   for (let r = 0; r < view.count; r++) rowOf.set(view.handles[r], r);
   const rows: number[] = [];

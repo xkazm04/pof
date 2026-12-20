@@ -16,9 +16,10 @@ export interface FrameRequest {
   view: Float32Array;
   /** Column-major 4x4; depth 0 (near) to 1 (far). */
   projection: Float32Array;
+  /** Each side an integer in 1..`maxTextureSize` (the contract's viewport rule); an executor refuses anything else and clamps nothing. */
   viewport: { width: number; height: number };
   resetHistory: boolean;
-  /** Present: locked execution of exactly this list. Absent: the executor decides what to draw. */
+  /** Present: locked execution of exactly this list. Absent: every live instance is drawn at LOD 0 (`planDraw`); no executor chooses. */
   draw?: LockedDrawList;
   /** Present: the output is that role's stored texel bytes (255, 0, 255 where the material has no texture in it). */
   debugRole?: TextureRole;
@@ -41,14 +42,22 @@ const padded = (n: number): number => Math.ceil(n / 4) * 4;
  * projection (16 f32); then, if flagged, u32 count, handles (u32 each), lods (u8 each) padded to a multiple of 4
  * bytes (the padding is zero; anything else is refused as 'bad-reserved'). Any other flag bit, or a role value above
  * 5, is refused ('bad-flags'). A debug role that is not one of
- * TEXTURE_ROLES throws. The arrays are copied in host byte order, and every supported host is little-endian (`host`
- * false throws).
+ * TEXTURE_ROLES throws. A viewport side that is not an integer in 0..4294967295 throws a RangeError whose message
+ * contains `viewport`: the layout carries a u32, so a fraction would be truncated and 2^32 + 64 would arrive as 64, and
+ * the executor behind the encoding would draw a size nobody asked for. A side of 0, or above the executor's
+ * `maxTextureSize`, is carried: the viewport rule refuses those in the executor, which knows its limit. The arrays are
+ * copied in host byte order, and every supported host is little-endian (`host` false throws).
  */
 export function encodeFrame(f: FrameRequest, host: boolean = LITTLE_ENDIAN_HOST): ArrayBuffer {
   assertLittleEndianHost(host);
   const role = f.debugRole === undefined ? 0 : TEXTURE_ROLES.indexOf(f.debugRole) + 1;
   if (role === 0 && f.debugRole !== undefined) throw new RangeError(`debugRole must be one of ${TEXTURE_ROLES.join(', ')}`);
   if (f.view.length !== 16 || f.projection.length !== 16) throw new RangeError('view and projection must have 16 entries');
+  for (const side of [f.viewport.width, f.viewport.height]) {
+    if (!Number.isInteger(side) || side < 0 || side > 0xffffffff) {
+      throw new RangeError(`viewport ${f.viewport.width}x${f.viewport.height}: each side must be an integer in 0..4294967295 to be encoded`);
+    }
+  }
   const d = f.draw;
   if (d && d.handles.length !== d.lods.length) throw new RangeError('draw list handles and lods disagree');
   const n = d ? d.handles.length : 0;

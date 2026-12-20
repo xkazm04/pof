@@ -22,7 +22,12 @@ export const notInitialised = (): Error => new Error(NOT_INITIALISED);
 export const BUSY_DETAIL = 'another applyResources on this executor has not settled';
 
 export interface ExecutorInit {
-  /** The presentation surface `render` draws to. Without one, `render` answers `{ drawn: false }`. */
+  /**
+   * The presentation surface `render` draws to. An executor that needs it to create its context (every executor on
+   * WebGL2, and PlayCanvas on WebGPU too) answers `api-unavailable` at `init` without one. An executor that creates its
+   * device without it (Poof and the kernel on WebGPU) initialises: `capture` works and `render` answers
+   * `{ drawn: false }`. The CPU reference presents nothing, with or without one.
+   */
   canvas?: HTMLCanvasElement | OffscreenCanvas;
   api: GraphicsApi;
   width: number;
@@ -89,7 +94,11 @@ export interface ResourceBytes {
 }
 
 export interface ExecutorStats {
-  /** Draw calls, triangles and instances are of the last colour pass (render or capture). */
+  /**
+   * Draw calls, triangles and instances are of the last colour pass (render or capture). `drawCalls` is the executor's
+   * own count and is not comparable across executors: the CPU reference, Poof and the kernel count their plan's draw
+   * groups (a group whose part has no indices included), PlayCanvas reports what its library submitted.
+   */
   drawCalls: number;
   triangles: number;
   instances: number;
@@ -104,7 +113,11 @@ export interface ExecutorStats {
   lastBatchCopyBytes?: number;
   /** Further bytes the last resource batch's uploads copied inside that memory on their way to the GPU, as far as the executor can count them (a lower bound where a library hides its staging). Omitted when there is no such memory. */
   lastBatchStagedBytes?: number;
-  /** Why the last `render` answered `drawn: false`, or an asynchronous GPU error, with the frame number it belongs to; omitted when the last render drew cleanly. */
+  /**
+   * Why the last `render` answered `drawn: false`, or an asynchronous GPU error, with the frame number it belongs to;
+   * omitted when the last render drew cleanly. A late error is kept only until the next `render` is issued (see Errors
+   * in the contract): read it before rendering again.
+   */
   lastRenderError?: { frame: number; message: string };
 }
 
@@ -123,10 +136,14 @@ export type ResourceResult =
  *   `stats`, `isLost` and `forceLoss`.
  * - One init per life. `init` on an initialised executor answers
  *   `{ ok: false, reason: 'init-failed', detail: 'already initialised' }` and changes nothing.
- * - `api-unavailable` only for a truly absent API, a missing canvas, or a null adapter or context; any other
- *   exception during device creation answers `init-failed`.
+ * - `api-unavailable` only for a truly absent API, a canvas the executor needs and was not given (see
+ *   `ExecutorInit.canvas`: needed on WebGL2 and by PlayCanvas; without one a WebGPU device of Poof or the kernel still
+ *   initialises and only `render` answers `{ drawn: false }`), or a null adapter or context; any other exception
+ *   during device creation answers `init-failed`.
  * - `destroy()` releases every GPU and library object, the world, the resource ledger and any kernel object, and
  *   is safe to call twice and before init. After it `init` may be called again and starts from revision 0, seq 0.
+ *   On WebGL2 `destroy` loses the canvas's context (that is how its objects are released), and a lost context does
+ *   not come back: the next `init` needs a new canvas, and `init` on the same one answers `init-failed`, saying so.
  * - `ExecutorInit.capacity` bounds the live instances (default `DEFAULT_EXECUTOR_CAPACITY`).
  *
  * Loss. After a context or device loss `isLost()` is true; `render` answers `{ drawn: false }`; `capture`
@@ -139,12 +156,14 @@ export type ResourceResult =
  *
  * Resources. `applyResources` answers `seq-gap` for a seq that is not the applied seq + 1, `unknown-id` only for
  * a release of an id it does not hold, and `failed` for a command that breaks a rule of `ResourceLedger.check`
- * (`commandViolation`, with the executor's `maxTextureSize`) or a GPU or library object that could not be created.
+ * (`commandViolation`, with the executor's `maxTextureSize`; a command a JavaScript caller shaped wrongly is `failed`
+ * as `malformed`, never a throw) or a GPU or library object that could not be created.
  * The first broken rule in command order wins. Every refusal, `failed` included, means nothing changed: the objects
  * of a batch are created first and committed only when all of them succeeded.
  * - Rules of `commandViolation`, in the order they are checked (the kernel follows this order). Every create and
  *   release: `id` an integer in 1..4294967295. Mesh: a known layout; `vertices.length` a non-zero multiple of the
- *   layout's stride; on `pms1` the ten `decode` numbers finite; at least one LOD and one part; every LOD the same
+ *   layout's stride; on `pms1` the ten `decode` numbers finite as float32, the width the boundary carries (a number
+ *   that overflows float32 is refused like infinity, here and in the material's uv); at least one LOD and one part; every LOD the same
  *   index width and part count; every part inside its index buffer with a count that is a multiple of 3; every index
  *   below the vertex count. Texture: a known target; a target the executor lists in `info.textureTargets` (an executor
  *   passes its list as `textureTargets` to `ResourceLedger.check`, so a batch naming a target the device lacks answers
@@ -184,16 +203,21 @@ export type ResourceResult =
  * Drawing. `render(f)` draws colour only, with a depth buffer for the depth test, to the presentation surface
  * (the canvas given at init) at `f.viewport` size, resizing the canvas backing store first when it differs. It
  * writes no id target and no readable depth target. It answers `{ drawn: true }` only when a frame was submitted
- * to the presentation surface; without a canvas, on a loss or a presentation failure it answers
- * `{ drawn: false }` and `stats().lastRenderError` says why. `capture(f)` draws colour, entity ids and depth to
+ * to the presentation surface; without a canvas (where `init` succeeded without one), on a loss or a presentation
+ * failure it answers `{ drawn: false }` and `stats().lastRenderError` says why. The CPU reference has no
+ * presentation surface: it draws into its own buffer and answers `{ drawn: true }`. `capture(f)` draws colour, entity ids and depth to
  * offscreen targets (created on the first capture) and reads them back.
  *
- * Viewport. A viewport side of 0 or above `maxTextureSize`: `render` answers `drawn: false` with a
- * `lastRenderError` whose message contains `viewport`, and `capture` rejects with a message containing `viewport`.
- * Nothing is clamped.
+ * Viewport. A viewport side must be an integer in 1..`maxTextureSize`. For any other (0, a fraction, above the
+ * limit): `render` answers `drawn: false` with a `lastRenderError` whose message contains `viewport`, and `capture`
+ * rejects with a message containing `viewport`. Nothing is clamped, truncated or wrapped: `encodeFrame` refuses a
+ * side that is not an integer in 0..4294967295, so a kernel never receives a size nobody asked for.
  *
  * Errors. `lastRenderError` names the frame number it belongs to; an executor ties an asynchronous GPU error to
- * the frame it submitted, not to whichever frame is current when the error arrives.
+ * the frame it submitted, not to whichever frame is current when the error arrives. A late error is kept only
+ * until the next `render` is issued: a newer `render` that draws cleanly clears it, and an error that arrives for an
+ * older frame after a newer one was issued is dropped. So a caller that needs to know whether a frame it was told
+ * was drawn failed afterwards reads `stats().lastRenderError` before it calls `render` again.
  *
  * Ties. The depth test is strict "nearer wins"; at exactly equal depth the fragment drawn first wins. Draw order
  * is the plan's group order (`planDraw`), then row order within a group. A pixel centre exactly on an edge

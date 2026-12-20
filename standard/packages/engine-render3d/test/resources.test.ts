@@ -291,8 +291,13 @@ describe('commandViolation, one rule at a time', () => {
     expect(broken(flatMaterial(1, [256, 0, 0, 255]))).toBe('command 4: baseColor must be four integers in 0..255');
     expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), textures: [0, 0, -1, 0, 0] }))
       .toBe('command 4: textures must be five texture ids (integers 0..4294967295, 0 for none)');
-    for (const bad of [Number.NaN, Infinity, -Infinity]) {
+    // 1e39 and -3.5e38 are finite as doubles and overflow float32, which is what the boundary carries: refused like infinity.
+    for (const bad of [Number.NaN, Infinity, -Infinity, 1e39, -3.5e38, Number.MAX_VALUE]) {
       expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), uv: [1, 1, bad, 0] })).toBe('command 4: uv must be four finite numbers');
+    }
+    // The largest float32 and a number that rounds to it are finite on the wire.
+    for (const fine of [3.4028234663852886e38, -3.4028234663852886e38, 1e38, 1e-50]) {
+      expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), uv: [1, 1, fine, 0] })).toBeUndefined();
     }
     expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), wrap: 'mirror' as 'clamp' })).toBe('command 4: wrap must be repeat or clamp');
     expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), vertexColor: 'add' as 'tint' })).toBe('command 4: vertexColor must be none or tint');
@@ -317,7 +322,39 @@ describe('commandViolation, one rule at a time', () => {
     expect(broken({ ...flatMaterial(1, [0, 0, 0, 255]), textures: [2 ** 32 - 1, 0, 0, 0, 0] })).toBeUndefined();
   });
 
+  it('a command a JavaScript caller shaped wrongly breaks a rule as malformed: it answers, it never throws', () => {
+    const raw = (c: unknown): string | undefined => commandViolation(c as ResourceCommand, 4);
+    expect(raw(undefined)).toBe('command 4: malformed: not a command object');
+    expect(raw(null)).toBe('command 4: malformed: not a command object');
+    expect(raw('createMesh')).toBe('command 4: malformed: not a command object');
+    expect(raw({ id: 1 })).toBe('command 4: malformed: op must be one of createMesh, createTexture, createMaterial, release');
+    expect(raw({ op: 'destroyMesh', id: 1 })).toBe('command 4: malformed: op must be one of createMesh, createTexture, createMaterial, release');
+    expect(raw({ op: 'release', kind: 'sampler', id: 1 })).toBe('command 4: malformed: release kind must be mesh, texture or material');
+    expect(raw({ op: 'release', id: 1 })).toBe('command 4: malformed: release kind must be mesh, texture or material');
+    // Fields of the wrong shape, which the rules read: each threw a TypeError out of commandViolation before.
+    const { decode: _decode, ...noDecode } = tri();
+    expect(raw(noDecode)).toMatch(/^command 4: malformed: /);
+    expect(raw({ ...tri(), lods: undefined })).toMatch(/^command 4: malformed: /);
+    expect(raw({ ...tri(), vertices: undefined })).toMatch(/^command 4: malformed: /);
+    expect(raw({ ...tri(), lods: [{ indices: undefined, parts: undefined }] })).toMatch(/^command 4: malformed: /);
+    expect(raw({ op: 'createTexture', id: 1, target: 'rgba8', srgb: false, width: 4, height: 4 })).toMatch(/^command 4: malformed: /);
+    expect(raw({ op: 'createTexture', id: 1, target: 'rgba8', srgb: false, width: 4, height: 4, levels: [undefined] })).toMatch(/^command 4: malformed: /);
+    // The id rule still comes first for a command of a known op, and a well-shaped command is still valid.
+    expect(raw({ op: 'release', kind: 'mesh', id: 0 })).toBe('command 4: id must be an integer in 1..4294967295');
+    expect(raw({ op: 'release', kind: 'mesh', id: 7 })).toBeUndefined();
+    expect(raw(tri())).toBeUndefined();
+  });
+
   it('mesh: the ten numbers of a pms1 decode are finite; a terrain decode is ignored', () => {
+    // Finite as float32, the width the boundary carries: a decode number that overflows it would reach a kernel as infinity.
+    for (const bad of [1e39, -1e39]) {
+      const m = tri();
+      m.decode = { ...m.decode, positionScale: [1, bad, 1] };
+      expect(broken(m)).toBe('command 4: decode must be ten finite numbers on pms1');
+    }
+    const edge = tri();
+    edge.decode = { ...edge.decode, positionOffset: [3.4028234663852886e38, -1e38, 0] };
+    expect(broken(edge)).toBeUndefined();
     for (const bad of [Number.NaN, Infinity, -Infinity]) {
       const m = tri();
       m.decode = { ...m.decode, uvScale: [1, bad] };

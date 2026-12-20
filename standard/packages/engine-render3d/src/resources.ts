@@ -158,7 +158,15 @@ const WRAPS = ['repeat', 'clamp'] as const;
 const VERTEX_COLORS = ['none', 'tint'] as const;
 const NORMAL_SPACES = ['tangent', 'world', 'none'] as const;
 
+/**
+ * Finite as the boundary carries it: a float32. A number that is finite as a double and overflows float32 (1e39) would
+ * reach a kernel, or a GPU buffer, as infinity, so it is refused here, by every executor alike, and not only by the one
+ * that happens to decode the binary form.
+ */
+const isFiniteF32 = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(Math.fround(v));
 const ID_RULE = 'id must be an integer in 1..4294967295';
+const OPS: readonly string[] = ['createMesh', 'createTexture', 'createMaterial', 'release'];
+const RELEASE_KINDS: readonly string[] = ['mesh', 'texture', 'material'];
 const isId = (v: unknown): boolean => isU32(v) && (v as number) >= 1;
 const decodeNumbers = (d: MeshDecode): number[] => [...d.positionOffset, ...d.positionScale, ...d.uvOffset, ...d.uvScale];
 
@@ -168,7 +176,7 @@ function meshViolation(c: MeshCommand): string | undefined {
   if (c.vertices.length === 0 || c.vertices.length % stride !== 0) return `vertices must be a non-empty multiple of the ${c.layout} stride ${stride}`;
   if (c.layout === 'pms1') {
     const d = decodeNumbers(c.decode);
-    if (d.length !== 10 || !d.every((v) => typeof v === 'number' && Number.isFinite(v))) return 'decode must be ten finite numbers on pms1';
+    if (d.length !== 10 || !d.every(isFiniteF32)) return 'decode must be ten finite numbers on pms1';
   }
   if (c.lods.length === 0) return 'a mesh needs at least one LOD';
   const vertexCount = c.vertices.length / stride;
@@ -213,7 +221,7 @@ function materialViolation(c: MaterialCommand): string | undefined {
   if (!(Array.isArray(c.textures) && c.textures.length === 5 && c.textures.every(isU32))) {
     return 'textures must be five texture ids (integers 0..4294967295, 0 for none)';
   }
-  if (!(Array.isArray(c.uv) && c.uv.length === 4 && c.uv.every((v) => typeof v === 'number' && Number.isFinite(v)))) return 'uv must be four finite numbers';
+  if (!(Array.isArray(c.uv) && c.uv.length === 4 && c.uv.every(isFiniteF32))) return 'uv must be four finite numbers';
   if (!WRAPS.includes(c.wrap)) return 'wrap must be repeat or clamp';
   if (!VERTEX_COLORS.includes(c.vertexColor)) return 'vertexColor must be none or tint';
   if (!NORMAL_SPACES.includes(c.normalSpace)) return 'normalSpace must be tangent, world or none';
@@ -232,19 +240,34 @@ export interface CommandLimits { maxTextureSize: number; textureTargets?: readon
  * Every command: `id` an integer in 1..4294967295 (0 means "none" in a material's texture list, so it names nothing).
  * Mesh: a known layout; `vertices.length` a non-zero multiple of the layout's stride; on `pms1` the ten decode numbers
  * finite; at least one LOD and one part; every LOD the same index width and part count; every part inside its index
- * buffer with a count that is a multiple of 3; every index below the vertex count. Texture: a known target; a target
+ * buffer with a count that is a multiple of 3; every index below the vertex count. "Finite" means finite as float32, the
+ * width the boundary carries (`Math.fround`): 1e39 is refused like infinity. Texture: a known target; a target
  * in `limits.textureTargets` (checked only when that list is given); sides
  * integers of at least 1; at least one level and no more than a full chain; on a block target both sides multiples
  * of 4; sides at most `limits.maxTextureSize` (checked only when `limits` is given); every level exactly `levelBytes`
  * long. Material: factor bytes 0..255, five texture ids (integers 0..4294967295, 0 for none), finite uv numbers, known
  * enumerations. Answers the first broken rule as `command <i>: <rule>`, or undefined when the command is valid. A
- * release has only the id rule here; whether its id is held is the ledger's `unknown-id`.
+ * release has the id rule and a known kind here; whether its id is held is the ledger's `unknown-id`.
+ *
+ * A command that is not shaped as its type says (a JavaScript caller can pass anything: no object, an unknown `op`, a
+ * mesh without `decode` or `lods`, a level that is not an array) breaks a rule too, and answers `command <i>:
+ * malformed: <why>`: it never throws, so `applyResources` answers `failed` for it like for any other broken rule. The
+ * binary form cannot carry such a command (its decoder refuses unknown codes), so this rule has no kernel twin.
  */
 export function commandViolation(c: ResourceCommand, i: number, limits?: CommandLimits): string | undefined {
-  const broken = !isId(c.id) ? ID_RULE
-    : c.op === 'createMesh' ? meshViolation(c)
-      : c.op === 'createTexture' ? textureViolation(c, limits)
-        : c.op === 'createMaterial' ? materialViolation(c) : undefined;
+  let broken: string | undefined;
+  try {
+    if (typeof c !== 'object' || c === null) broken = 'malformed: not a command object';
+    else if (!OPS.includes(c.op)) broken = `malformed: op must be one of ${OPS.join(', ')}`;
+    else if (!isId(c.id)) broken = ID_RULE;
+    else if (c.op === 'createMesh') broken = meshViolation(c);
+    else if (c.op === 'createTexture') broken = textureViolation(c, limits);
+    else if (c.op === 'createMaterial') broken = materialViolation(c);
+    else if (!RELEASE_KINDS.includes(c.kind)) broken = 'malformed: release kind must be mesh, texture or material';
+  } catch (e) {
+    // A field of the wrong shape (a missing `decode`, `lods` that is no array): the rules read it and it threw.
+    broken = `malformed: ${e instanceof Error ? e.message : String(e)}`;
+  }
   return broken === undefined ? undefined : `command ${i}: ${broken}`;
 }
 

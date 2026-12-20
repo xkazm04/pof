@@ -1,7 +1,7 @@
 /** What a frame draws, as every executor decides it: rows, grouping by (mesh, LOD, part, material), skip and ignore counting. */
 import { describe, expect, it } from 'vitest';
 import {
-  buildProbeScene, createRenderWorld, emptyBatch, identity, planDraw, probeDestroyStep, rowsToDraw, type FrameRequest, type Rgba,
+  buildProbeScene, createRenderWorld, emptyBatch, encodeFrame, identity, planDraw, probeDestroyStep, rowsToDraw, type FrameRequest, type Rgba,
 } from '../src/index.ts';
 
 const COLORS = new Map<number, Rgba>([[1, [255, 0, 0, 255]], [2, [0, 255, 0, 255]], [3, [0, 0, 255, 255]], [4, [255, 255, 255, 255]]]);
@@ -94,6 +94,15 @@ describe('planDraw with LODs and parts', () => {
       [2, 1, 1, 3, [50]], // LOD 9 of a three-LOD mesh draws LOD 2
     ]);
     expect(p).toMatchObject({ instances: 4, skipped: 1, ignored: 0 }); // entity 40 names part 2 of a two-part mesh
+  });
+
+  it('refuses a locked list whose handles and LODs differ in length, in the frame encoder\'s words, instead of drawing at a made-up LOD', () => {
+    const w = world();
+    const short: FrameRequest = { ...f, draw: { handles: Uint32Array.of(1, 2, 3), lods: Uint8Array.of(1) } };
+    expect(() => planDraw(w.view(), short, mesh, materialOf)).toThrow(new RangeError('draw list handles and lods disagree'));
+    expect(() => rowsToDraw(w.view(), short)).toThrow(RangeError);
+    // The same list through the encoder a kernel is fed: the same refusal.
+    expect(() => encodeFrame(short)).toThrow('draw list handles and lods disagree');
   });
 
   it('draws LOD 0 for every row when the frame has no list', () => {

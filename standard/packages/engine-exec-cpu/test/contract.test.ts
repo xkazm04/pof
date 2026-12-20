@@ -99,6 +99,14 @@ describe('cpu executor lifecycle', () => {
     expect(bad).toEqual({ ok: false, reason: 'failed', detail: 'command 1: LOD 0 index 3 at 2 is not below the vertex count 3' });
     expect(ex.stats()).toMatchObject({ appliedResourceSeq: 1, resourceBytes: bytes });
     expect(await ex.capture(s.frame)).toEqual(before);
+    // A command a JavaScript caller shaped wrongly, and a number that overflows float32, are refused the same way:
+    // `failed`, nothing changed, no throw out of applyResources.
+    const malformed = await ex.applyResources({ seq: 2, commands: [{ op: 'release', kind: 'sampler', id: 1 } as never] });
+    expect(malformed).toEqual({ ok: false, reason: 'failed', detail: 'command 0: malformed: release kind must be mesh, texture or material' });
+    const m = pms1Mesh(9, [0, 0, 0, 1, 0, 0, 0, 1, 0], [{ indices: [0, 1, 2] }]);
+    m.decode = { ...m.decode, positionScale: [1e39, 1, 1] };
+    expect(await ex.applyResources({ seq: 2, commands: [m] })).toEqual({ ok: false, reason: 'failed', detail: 'command 0: decode must be ten finite numbers on pms1' });
+    expect(ex.stats()).toMatchObject({ appliedResourceSeq: 1, resourceBytes: bytes });
     expect(await ex.applyResources({ seq: 2, commands: [] })).toEqual({ ok: true, seq: 2 });
   });
 });
