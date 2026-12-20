@@ -40,6 +40,19 @@ capture, ffmpeg (`C:/ffmpeg/bin/ffmpeg`) for video, Codex image_gen for costume 
 - **World work is paused.** Phase 3 stops mid Task 12 (ledger
   `.superpowers/sdd/2026-12-20-poof-3d-trial-phase3-looks/progress.md`, section "PHASE 3 PAUSED").
 
+## Owner checkpoints
+
+The owner judges motion by eye and may abort the project at any checkpoint. Each one stops the plan until the owner
+answers:
+
+1. **After Task 4:** the capsule figure walking, turning, stopping and doing a rough lift (MP4s).
+2. **After Task 6:** turnarounds of the bare generated body in rest, grip and carry poses.
+3. **After Task 11:** the first skinned walk in the lit street.
+4. **Task 15:** the full performances.
+
+The directing session copies every video to the Obsidian dialogue folder `img/character/` and gives the owner full
+paths.
+
 ## Global Constraints
 
 - **Code conventions:**
@@ -665,9 +678,11 @@ failure.
 
 **Lane:** the directing session, with reviewers.
 
-- [ ] **Step 1: Blind video review.** Reviewers get the MP4s without the action data or the scenario text.
-  - Qwen-VL first; Gemini only if Qwen cannot take video (keys in the repo's `.env`, never printed).
-  - Each reviewer must first describe:
+- [ ] **Step 1: Astra's review** (owner, 2026-12-20: no Qwen or Gemini; Astra and the owner judge).
+  - Astra gets the contact sheets, event strips and plots without the action data or the scenario text first. It
+    researches on the web pictures of professional action RPGs in motion across the genre's history, and holds the
+    performances against them.
+  - It must first describe:
     - the occupation;
     - the intent;
     - the emotion;
@@ -688,8 +703,8 @@ failure.
   - Every score carries its sampling: video, or the sheet's frame count and stride.
   - The weight test: which of `w1-light` and `w1-heavy` is heavier, from the silhouettes.
   - The intent test: describe the unseen action's failed first lift.
-- [ ] **Step 2: Astra round 13.** Astra gets the contact sheets, plots, metrics, economics and the blind reviews, and
-  the videos' location for the owner. Its verdict is a weighted score with the first-proof gate (3.0, with design,
+- [ ] **Step 2: Astra round 13.** After its blind description, Astra gets the action data, metrics and economics. Its
+  verdict is a weighted score with the first-proof gate (3.0, with design,
   movement, contacts and responsiveness each ≥ 3) and the stop test (round 12 §7).
 - [ ] **Step 3: The owner** watches the videos and gives the final word.
 - [ ] **Step 4: The evidence file,** `standard/trials/evidence/character-motion.md`. It records three separate
