@@ -243,6 +243,24 @@ describe('the water material images', () => {
     expect(spread).toBeGreaterThan(8);
   });
 
+  it('is a gentle ripple: decoded, its RMS tilt is about 5.8 degrees and its steepest about 12.7 (WAVE_STRENGTH 0.012, R48)', () => {
+    // At 0.06 the map alone was 25.8 degrees RMS and 48.4 at most; the renderer's two samples combined reached 35 RMS,
+    // and at a low view half the river reflected the ground (Astra, round 10). The tilt is read back from the bytes.
+    const img = waveNormalImage(256);
+    let sum = 0, max = 0;
+    for (let i = 0; i < img.rgba.length; i += 4) {
+      const [x, y, z] = [0, 1, 2].map((c) => img.rgba[i + c] / 127.5 - 1);
+      const tilt = (Math.atan2(Math.hypot(x, y), z) * 180) / Math.PI;
+      sum += tilt * tilt;
+      max = Math.max(max, tilt);
+    }
+    const rms = Math.sqrt(sum / (img.rgba.length / 4));
+    expect(rms).toBeGreaterThan(5.5);
+    expect(rms).toBeLessThan(6.1);
+    expect(max).toBeGreaterThan(12);
+    expect(max).toBeLessThan(13.5);
+  });
+
   it('tiles without a seam: across the wrap the step is no larger than between neighbours inside', () => {
     const img = waveNormalImage(256);
     const at = (x: number, y: number, c: number): number => img.rgba[(y * 256 + x) * 4 + c];

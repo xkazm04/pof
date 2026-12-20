@@ -181,8 +181,12 @@ export function preparedWater(name: string, m: WaterMesh, tile: number): Prepare
 const WAVES: readonly [number, number, number, number][] = [
   [3, 1, 0.3, 0.4], [-2, 4, 0.22, 1.9], [5, -3, 0.14, 3.1], [1, 7, 0.09, 5.2], [-7, -2, 0.07, 0.8], [9, 4, 0.05, 2.6], [-4, -9, 0.04, 4.4],
 ];
-/** Scales the waves' slopes into the normal: a gentle ripple, the steepest about 25 degrees. */
-const WAVE_STRENGTH = 0.06;
+/**
+ * Scales the waves' slopes into the normal: a gentle ripple. The map alone tilts about 5.8 degrees RMS and 12.7 at
+ * most; the renderer's two samples combined about 8 RMS and 21 at most (Astra, round 10, ledger R48). At 0.06 the
+ * combined tilt was 35 degrees RMS and half the river reflected the ground at a low view.
+ */
+const WAVE_STRENGTH = 0.012;
 
 /**
  * A tangent-space normal map of small waves, `side` x `side`, seamless at its edges: the normal of a sum of sine
