@@ -268,6 +268,9 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
         if (!Array.isArray(got.textureTargets) || typeof got.maxTextureSize !== 'number' || !Array.isArray(got.features)) throw new Error('fields missing');
         // A kernel that names no anisotropy limit applies none.
         if (typeof got.maxAnisotropy !== 'number') got.maxAnisotropy = 1;
+        // The kernel draws no skin1 mesh, whatever its info says: the ledger here refuses one as unsupported-layout
+        // (the limits passed to it say no skinning), so a skin1 mesh never reaches the kernel's decoder.
+        got.capabilities = { skinning: false };
       } catch (e) {
         const trap = trapped(e);
         try {
@@ -292,7 +295,7 @@ export function createWgpuExecutor(o: WgpuExecutorOptions): Executor {
       abortedFrame = undefined;
       frameRefused = undefined;
       info = got;
-      return { ok: true, info: { ...info, features: [...info.features], textureTargets: [...info.textureTargets] } };
+      return { ok: true, info: { ...info, features: [...info.features], textureTargets: [...info.textureTargets], capabilities: { ...info.capabilities } } };
     },
 
     async applyResources(b: ResourceBatch): Promise<ResourceResult> {

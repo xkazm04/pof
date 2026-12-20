@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  defaultLights, defaultTints, BUSY_DETAIL, NOT_INITIALISED, buildBoundary3Scene, buildProbeScene, frameViolation, emptyBatch, flatMaterial, identity, levelBytes, pms1Mesh, probeDestroyStep,
+  defaultLights, defaultTints, BUSY_DETAIL, NOT_INITIALISED, UNSUPPORTED_LAYOUT, buildBoundary3Scene, buildProbeScene, buildSkinScene, frameViolation, emptyBatch, flatMaterial, identity, levelBytes, pms1Mesh, probeDestroyStep,
 } from '@pof-std/engine-render3d';
 import type { ResourceBatch, ResourceCommand, TextureCommand, TextureTarget, WorldChangeBatch } from '@pof-std/engine-render3d';
 import { createPoofExecutor } from '../src/index.ts';
@@ -247,6 +247,19 @@ describe('engine-exec-poof init without a GPU', () => {
     await expect(ex.capture(s.frame)).rejects.toThrow(/lost/);
     ex.destroy();
     expect(() => ex.forceLoss()).toThrow(NOT_INITIALISED);
+  });
+
+  it('reports no skinning yet, has no applyPoses, and refuses a skin1 mesh by name in command order, applying nothing of the batch', async () => {
+    const fake = fakeGl({ getParameter: () => 4096 });
+    const ex = createPoofExecutor();
+    const r = await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => fake) });
+    expect(r.ok && r.info.capabilities).toEqual({ skinning: false });
+    expect(ex.applyPoses).toBeUndefined();
+    const { skinned, plain, index } = buildSkinScene().unsupported;
+    expect(await ex.applyResources(skinned)).toEqual({ ok: false, reason: 'failed', detail: `command ${index}: ${UNSUPPORTED_LAYOUT}: this executor does not draw skin1 meshes (capabilities.skinning is false)` });
+    expect(ex.stats().appliedResourceSeq).toBe(0);
+    expect(await ex.applyResources(plain)).toEqual({ ok: true, seq: 1 });
+    ex.destroy();
   });
 
   it('before a successful init and after destroy every method but init and destroy fails with executor is not initialised', async () => {

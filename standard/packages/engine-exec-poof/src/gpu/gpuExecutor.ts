@@ -654,6 +654,8 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
       const info: ExecutorInfo = {
         executor: 'poof', api: 'webgpu', adapter: named !== '' ? named : 'webgpu', features: [...FEATURES], textureTargets: [...textureTargets], maxTextureSize,
         maxAnisotropy: MAX_ANISOTROPY, presentSamples,
+        // Skinning is not drawn here yet (the character motion plan's Task 10): its ledger refuses a skin1 mesh as unsupported-layout.
+        capabilities: { skinning: false },
       };
       return { ok: true, info };
     },

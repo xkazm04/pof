@@ -40,16 +40,23 @@
  * viewport size, presents nothing (a canvas given at init only has its backing store resized to the viewport), and answers `{ drawn: true }`. `capture` draws colour, ids and depth into a
  * separate target created on the first capture. It has no GPU; `forceLoss` marks it lost so the loss rules can be exercised on the reference too.
  *
+ * Skinning (`skin.ts`). It has the capability: it takes `skin1` meshes and `applyPoses`, under the shared pose rules
+ * (`createPoseTable`). A posed row's vertices are skinned in the row's object space by the boundary's own arithmetic,
+ * rounded to float32, and then go through the vertex stage above unchanged, so the one pass it draws (colour, ids and
+ * depth together) is skinned; it has no shadow pass to skin. In a lit frame a posed row is shaded when its posed normal
+ * (and tangent, where the material reads one) is still one value over the row, as for any fixture. A destroyed row's
+ * pose is dropped with it.
+ *
  * Speed: the per-triangle path of a row without a pixel rule allocates nothing (scratch typed arrays are reused across
  * triangles and frames), and each mesh's positions are decoded once when it is created.
  */
 import {
-  BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, LIGHT_BYTES, NO_SHADOW_MAP, NO_TEXTURE_LEVELS, TEXTURE_ROLES, TEXTURE_TARGETS, TINT_BYTES, createRenderWorld, createResourceLedger,
+  BUSY_DETAIL, DEFAULT_EXECUTOR_CAPACITY, LIGHT_BYTES, NO_SHADOW_MAP, NO_TEXTURE_LEVELS, TEXTURE_ROLES, TEXTURE_TARGETS, TINT_BYTES, createPoseTable, createRenderWorld, createResourceLedger,
   background, frameViolation, materialReady, multiply64, needsTangent, notInitialised, planDraw, stageResources, unlitFragment,
 } from '@pof-std/engine-render3d';
 import type {
-  Capture, Executor, ExecutorInit, ExecutorStats, FrameRequest, InitResult, RenderWorld, ResourceBatch, ResourceLedger, ResourceResult,
-  Rgba,
+  Capture, Executor, ExecutorInit, ExecutorStats, FrameRequest, InitResult, PoseBatch, PoseResult, PoseTable, PoseTarget, RenderWorld, ResourceBatch, ResourceLedger, RowPose,
+  ResourceResult, Rgba, WorldChangeBatch,
 } from '@pof-std/engine-render3d';
 import { clipTriangle } from './clip.ts';
 import { holdMaterial, holdMesh, holdTexture } from './held.ts';
@@ -58,6 +65,8 @@ import { litInputsOf, makeTriangle, raysOf, rowRule } from './pixel.ts';
 import type { Rays, WorldTriangle } from './pixel.ts';
 import { clearTarget, createTarget, drawTriangle } from './raster.ts';
 import type { PixelRule, Target } from './raster.ts';
+import { fittingPose, posedPositions, sharedPosedDirection } from './skin.ts';
+import type { HeldSkin } from './skin.ts';
 
 const FEATURES = ['opaque-triangles', 'masked-coverage', 'flat-color', 'lit-fixtures', 'near-clip', 'back-face-cull', 'no-textures', NO_SHADOW_MAP, NO_TEXTURE_LEVELS];
 /**
@@ -83,11 +92,14 @@ interface Scratch {
   clipped: Float64Array;
   /** World positions, filled only for a group that has a pixel rule. */
   wx: Float64Array; wy: Float64Array; wz: Float64Array;
+  /** A posed row's object-space positions (xyz per vertex, float32 values). */
+  skinned: Float32Array;
 }
 
 interface State {
   world: RenderWorld;
   ledger: ResourceLedger;
+  poses: PoseTable;
   meshes: Map<number, HeldMesh>;
   materials: Map<number, HeldMaterial>;
   textures: Map<number, HeldTexture>;
@@ -111,7 +123,7 @@ function makeScratch(n: number): Scratch {
     cx: new Float64Array(n), cy: new Float64Array(n), cz: new Float64Array(n), cw: new Float64Array(n),
     px: new Float64Array(n), py: new Float64Array(n), pz: new Float64Array(n), code: new Uint8Array(n),
     tri: new Float64Array(12), clipped: new Float64Array(24),
-    wx: new Float64Array(n), wy: new Float64Array(n), wz: new Float64Array(n),
+    wx: new Float64Array(n), wy: new Float64Array(n), wz: new Float64Array(n), skinned: new Float32Array(n * 3),
   };
 }
 
@@ -186,6 +198,9 @@ export function createCpuExecutor(): Executor {
       const partCount = lod.parts[g.part * 2 + 1];
       for (const r of g.rows) {
         const o = r * 16;
+        // A posed row is skinned in its object space first; every other row draws its mesh's positions as stored.
+        const pose = fittingPose(mesh.skin, st.poses.get(v.handles[r]));
+        if (pose && mesh.skin) posedPositions(mesh.positions, mesh.skin, pose, sc.skinned);
         const tint = v.tints.subarray(r * TINT_BYTES, (r + 1) * TINT_BYTES);
         let color: Rgba;
         let rule: PixelRule | undefined;
@@ -195,7 +210,8 @@ export function createCpuExecutor(): Executor {
         else if (tint[0] === 255 && tint[1] === 255 && tint[2] === 255) color = material.color;
         else color = [...unlitFragment({ material: material.command, texels: {}, tint: [tint[0], tint[1], tint[2], 255] }).color, material.color[3]];
         if (ruled && rays) {
-          const inputs = lit ? litInputsOf(f, material, mesh, st.textures, m.subarray(o, o + 16), tint, v.lights.subarray(r * LIGHT_BYTES, (r + 1) * LIGHT_BYTES)) : undefined;
+          const shaded = pose && mesh.skin ? posedMesh(mesh, mesh.skin, pose) : mesh;
+          const inputs = lit ? litInputsOf(f, material, shaded, st.textures, m.subarray(o, o + 16), tint, v.lights.subarray(r * LIGHT_BYTES, (r + 1) * LIGHT_BYTES)) : undefined;
           if (masked || inputs) {
             triangle = makeTriangle();
             rule = rowRule(f, material, rays, triangle, masked ? tint : WHITE_TINT, masked ? st.textures.get(material.command.textures[0]) : undefined, inputs);
@@ -205,7 +221,7 @@ export function createCpuExecutor(): Executor {
         const m8 = m[o + 8], m9 = m[o + 9], m10 = m[o + 10], m12 = m[o + 12], m13 = m[o + 13], m14 = m[o + 14];
         const p0 = pv[0], p1 = pv[1], p2 = pv[2], p3 = pv[3], p4 = pv[4], p5 = pv[5], p6 = pv[6], p7 = pv[7];
         const p8 = pv[8], p9 = pv[9], p10 = pv[10], p11 = pv[11], p12 = pv[12], p13 = pv[13], p14 = pv[14], p15 = pv[15];
-        const pos = mesh.positions;
+        const pos = pose ? sc.skinned : mesh.positions;
         for (let i = 0; i < count; i++) {
           const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
           const wx = Math.fround(m0 * x + m4 * y + m8 * z + m12);
@@ -288,13 +304,15 @@ export function createCpuExecutor(): Executor {
         return { ok: false, reason: 'init-failed', detail: `capacity: ${e instanceof Error ? e.message : String(e)}` };
       }
       s = {
-        world, ledger: createResourceLedger(), meshes: new Map(), materials: new Map(), textures: new Map(), scratch: makeScratch(0), width: o.width, height: o.height,
+        world, ledger: createResourceLedger(), poses: createPoseTable(), meshes: new Map(), materials: new Map(), textures: new Map(), scratch: makeScratch(0), width: o.width, height: o.height,
         last: { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 }, drew: false, lost: false, applying: false,
         ...(o.canvas ? { canvas: o.canvas } : {}),
       };
       return {
         ok: true,
-        info: { executor: 'cpu', api: 'cpu', adapter: 'cpu-reference', features: [...FEATURES], textureTargets: [...TEXTURE_TARGETS], maxTextureSize: MAX_TEXTURE_SIZE, maxAnisotropy: 1 },
+        info: { executor: 'cpu', api: 'cpu', adapter: 'cpu-reference', features: [...FEATURES], textureTargets: [...TEXTURE_TARGETS], maxTextureSize: MAX_TEXTURE_SIZE, maxAnisotropy: 1,
+          capabilities: { skinning: true },
+        },
       };
     },
 
@@ -306,7 +324,7 @@ export function createCpuExecutor(): Executor {
         // Settle one microtask later, so a call made before this one returns sees it pending, as on a GPU executor.
         await Promise.resolve();
         if (st.lost) return { ok: false, reason: 'failed', detail: LOST };
-        const checked = st.ledger.check(b, { mesh: st.meshes.keys(), material: st.materials.keys(), texture: st.textures.keys() }, { maxTextureSize: MAX_TEXTURE_SIZE, textureTargets: TEXTURE_TARGETS });
+        const checked = st.ledger.check(b, { mesh: st.meshes.keys(), material: st.materials.keys(), texture: st.textures.keys() }, { maxTextureSize: MAX_TEXTURE_SIZE, textureTargets: TEXTURE_TARGETS, skinning: true });
         if (!checked.ok) return checked;
         const staged = stageResources(checked.commands, st, {
           createMesh: holdMesh,
@@ -325,7 +343,26 @@ export function createCpuExecutor(): Executor {
       }
     },
 
-    applyWorld: (b) => live().world.apply(b),
+    applyWorld(b: WorldChangeBatch) {
+      const st = live();
+      const r = st.world.apply(b);
+      // A destroyed row's pose goes with it, so a handle created again starts in its bind pose.
+      if (r.ok) st.poses.forget(b.destroy.handles);
+      return r;
+    },
+
+    applyPoses(b: PoseBatch): PoseResult {
+      const st = live();
+      const v = st.world.view();
+      const rowOf = new Map<number, number>();
+      for (let r = 0; r < v.count; r++) rowOf.set(v.handles[r], r);
+      return st.poses.apply(b, (h): PoseTarget => {
+        const r = rowOf.get(h);
+        if (r === undefined) return 'not-live';
+        const skin = st.meshes.get(v.meshes[r])?.skin;
+        return skin ? skin.jointCount : 'not-skinned';
+      });
+    },
 
     render(f: FrameRequest) {
       const st = live();
@@ -382,7 +419,7 @@ export function createCpuExecutor(): Executor {
         pipelines: 0,
         // No GPU: the GPU entries are omitted. The render and capture buffers have no named entry.
         resourceBytes: { meshCpu, textureCpu, worldCpu: st.world.byteLength() },
-        appliedRevision: st.world.revision(), appliedResourceSeq: st.ledger.seq(),
+        appliedRevision: st.world.revision(), appliedResourceSeq: st.ledger.seq(), appliedPoseSeq: st.poses.seq(),
         ...(st.lastRenderError === undefined ? {} : { lastRenderError: { ...st.lastRenderError } }),
       };
     },
@@ -399,6 +436,17 @@ export function createCpuExecutor(): Executor {
       s = undefined;
     },
   };
+}
+
+/**
+ * A posed row's mesh as the lit fixtures read it: its stored normal and tangent replaced by their posed values when
+ * every vertex's comes out the same, and dropped otherwise (the row is then not shaded).
+ */
+function posedMesh(mesh: HeldMesh, skin: HeldSkin, pose: RowPose): HeldMesh {
+  const { normal: _normal, tangent: _tangent, ...rest } = mesh;
+  const normal = mesh.normal && sharedPosedDirection(mesh.normal, skin, pose);
+  const tangent = mesh.tangent && sharedPosedDirection(mesh.tangent.direction, skin, pose);
+  return { ...rest, ...(normal ? { normal } : {}), ...(tangent && mesh.tangent ? { tangent: { direction: tangent, sign: mesh.tangent.sign } } : {}) };
 }
 
 /**

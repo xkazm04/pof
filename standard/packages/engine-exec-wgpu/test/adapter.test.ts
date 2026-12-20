@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, FRAME_MAGIC, NOT_INITIALISED, RESOURCES_MAGIC, buildBoundary3Scene, buildConformanceScene, decodeResources, emptyBatch,
+  BATCH_MAGIC, BOUNDARY_VERSION, BUSY_DETAIL, FRAME_MAGIC, NOT_INITIALISED, RESOURCES_MAGIC, UNSUPPORTED_LAYOUT, buildBoundary3Scene, buildConformanceScene, buildSkinScene, decodeResources, emptyBatch,
   flatMaterial, frameViolation, zeroTextures,
 } from '@pof-std/engine-render3d';
 import type { FrameRequest } from '@pof-std/engine-render3d';
@@ -383,6 +383,26 @@ describe('engine-exec-wgpu adapter', () => {
       info: JSON.stringify({ executor: 'wgpu', api: 'webgl2', adapter: 'fake', features: [], textureTargets: ['rgba8'], maxTextureSize: 8192, maxAnisotropy: 16 }),
     };
     expect(await executor().init(INIT)).toMatchObject({ ok: true, info: { maxAnisotropy: 16 } });
+  });
+
+  it('reports no skinning whatever the kernel says, has no applyPoses, and refuses a skin1 mesh by name before anything reaches the kernel', async () => {
+    globalThis.__poofFakeKernel = {
+      boundary: CURRENT, created: [], applied: [], seq: 0,
+      info: JSON.stringify({ executor: 'wgpu', api: 'webgpu', adapter: 'fake', features: [], textureTargets: ['rgba8'], maxTextureSize: 8192, capabilities: { skinning: true } }),
+    };
+    const ex = executor();
+    const r = await ex.init(INIT);
+    expect(r.ok && r.info.capabilities).toEqual({ skinning: false });
+    expect(ex.applyPoses).toBeUndefined();
+    const { skinned, plain, index } = buildSkinScene().unsupported;
+    expect(await ex.applyResources(skinned)).toEqual({
+      ok: false, reason: 'failed', detail: `command ${index}: ${UNSUPPORTED_LAYOUT}: this executor does not draw skin1 meshes (capabilities.skinning is false)`,
+    });
+    // The kernel's own decoder would answer bad-layout for code 3; it is never asked.
+    expect(globalThis.__poofFakeKernel.applied).toEqual([]);
+    expect(await ex.applyResources(plain)).toEqual({ ok: true, seq: 1 });
+    expect(globalThis.__poofFakeKernel.applied).toHaveLength(1);
+    ex.destroy();
   });
 
   it('a trap in render or in destroy is caught the same way', async () => {

@@ -118,7 +118,7 @@ export function recordingExecutor(o: { onApply?: (b: ResourceBatch) => void } = 
         world: createRenderWorld(init.capacity ?? DEFAULT_EXECUTOR_CAPACITY), ledger: createResourceLedger(), meshes: new Map(), textures: new Map(), materials: new Map(),
         applying: false, lost: false, last: { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 },
       };
-      return { ok: true, info: { executor: 'cpu', api: init.api, adapter: 'recording', features: ['recording'], textureTargets: [...TEXTURE_TARGETS], maxTextureSize: 8192, maxAnisotropy: 1 } };
+      return { ok: true, info: { executor: 'cpu', api: init.api, adapter: 'recording', features: ['recording'], textureTargets: [...TEXTURE_TARGETS], maxTextureSize: 8192, maxAnisotropy: 1, capabilities: { skinning: false } } };
     },
     async applyResources(b) {
       const st = live();

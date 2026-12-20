@@ -7,12 +7,14 @@
  *  - its one colour, when every texel of every level is the same (the lit fixtures' flat textures).
  * Every other byte is dropped; `bytes` is the size the texture's levels had, for accounting.
  *
- * A mesh. Beside positions and uv it keeps the vertex normal, the tangent and color0 only where every vertex has the
+ * A mesh. Beside positions and uv (and a `skin1` mesh's joints and weights) it keeps the vertex normal, the tangent and color0 only where every vertex has the
  * same one: a fixture quad. A mesh whose vertices differ in them is drawn for ids and depth like any other and cannot
  * be shaded by the reference.
  */
 import { LAYOUT_STRIDE, PMS1_LAYOUT_OFFSETS, normalsOf, positionsOf, uvsOf } from '@pof-std/engine-render3d';
 import type { MaterialCommand, MeshCommand, Rgba, TextureCommand, TextureTarget } from '@pof-std/engine-render3d';
+import { holdSkin } from './skin.ts';
+import type { HeldSkin } from './skin.ts';
 
 export interface HeldLod { indices: Uint32Array; parts: Uint32Array }
 
@@ -30,6 +32,8 @@ export interface HeldMesh {
   tangent?: { direction: [number, number, number]; sign: number };
   /** The one color0 as linear multipliers, when every vertex has the same; white on a layout without one. */
   color0?: [number, number, number];
+  /** A `skin1` mesh's joints and weights (`skin.ts`); absent on the other layouts. */
+  skin?: HeldSkin;
 }
 
 export interface HeldTexture {
@@ -50,9 +54,9 @@ export interface HeldMaterial {
   command: MaterialCommand;
 }
 
-/** The value all of a pms1 mesh's vertices share at `offset` (`size` signed or unsigned bytes), or undefined when they differ. */
+/** The value all of a pms1 or skin1 mesh's vertices share at `offset` (`size` signed or unsigned bytes), or undefined when they differ. */
 function shared(c: MeshCommand, offset: number, size: number): number[] | undefined {
-  const stride = LAYOUT_STRIDE.pms1;
+  const stride = LAYOUT_STRIDE[c.layout];
   const n = c.vertices.length / stride;
   const first = Array.from(c.vertices.subarray(offset, offset + size));
   for (let v = 1; v < n; v++) for (let k = 0; k < size; k++) if (c.vertices[v * stride + offset + k] !== first[k]) return undefined;
@@ -66,9 +70,11 @@ export function holdMesh(c: MeshCommand): HeldMesh {
     positions: positionsOf(c), uvs: uvsOf(c),
     lods: c.lods.map((l) => ({ indices: l.indices instanceof Uint32Array ? l.indices.slice() : Uint32Array.from(l.indices), parts: l.parts.slice() })),
     bytes: c.vertices.byteLength + c.lods.reduce((n, l) => n + l.indices.byteLength, 0),
-    hasNormals: c.layout === 'pms1',
+    hasNormals: c.layout !== 'terrain',
   };
-  if (c.layout !== 'pms1') {
+  const skin = holdSkin(c);
+  if (skin) m.skin = skin;
+  if (c.layout === 'terrain') {
     m.color0 = [1, 1, 1];
     return m;
   }

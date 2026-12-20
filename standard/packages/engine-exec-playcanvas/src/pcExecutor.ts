@@ -84,7 +84,7 @@ import {
   stageResources,
 } from '@pof-std/engine-render3d';
 import type {
-  Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MaterialCommand, MeshCommand, MeshDecode, MeshLayout,
+  Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MaterialCommand, MeshCommand, MeshDecode, MeshLayout, UnskinnedLayout,
   PassStats, RenderWorld, ResourceBatch, ResourceLedger, ResourceResult, TextureCommand, TextureTarget,
 } from '@pof-std/engine-render3d';
 import { createBatchGate, createLives } from './lives.ts';
@@ -128,7 +128,7 @@ const CAPTURE_BYTES_PER_PIXEL = 4 + 16 + 4;
 const PRESENT_DEPTH_BYTES_PER_PIXEL = 4;
 /** A WebGPU device that has not appeared by then is reported as init-failed rather than awaited forever. */
 const DEVICE_TIMEOUT_MS = 20_000;
-const LAYOUTS: readonly MeshLayout[] = ['pms1', 'terrain'];
+const LAYOUTS: readonly UnskinnedLayout[] = ['pms1', 'terrain'];
 
 const DRAW_COUNTER_UNAVAILABLE = `PlayCanvas draw-call counter is unavailable; this executor is pinned to playcanvas ${PINNED_PLAYCANVAS}`;
 const NO_COMPRESSION_FLAGS = `PlayCanvas exposed no WebGPU compression flags (see SHIM_CALLS webgpuCompression); this executor is pinned to playcanvas ${PINNED_PLAYCANVAS}`;
@@ -142,7 +142,7 @@ const CLEAR_IDS = new Color(0, DEPTH_ONE_BITS, 0, 0);
 /** One (LOD, part) of a mesh: a PlayCanvas Mesh over the mesh's vertex buffer and the LOD's index buffer. */
 interface Drawable { pcMesh: Mesh; indexCount: number }
 interface PcLod { ib: IndexBuffer; parts: Drawable[] }
-interface PcMesh { layout: MeshLayout; vb: VertexBuffer; lods: PcLod[]; decode: MeshDecode; bytes: number }
+interface PcMesh { layout: UnskinnedLayout; vb: VertexBuffer; lods: PcLod[]; decode: MeshDecode; bytes: number }
 interface PcTexture {
   pcTexture: Texture; srgb: boolean; bytes: number; levels: number;
   /** The same levels for the other wrap, while held materials name this texture under both (R29). */
@@ -177,9 +177,9 @@ interface Gpu {
   idLayer: Layer;
   /** The node every draw group's MeshInstances hang from: identity, never moved (the model matrix is per instance). */
   node: GraphNode;
-  colourMaterials: Record<MeshLayout, ShaderMaterial>;
-  idMaterials: Record<MeshLayout, ShaderMaterial>;
-  vertexFormats: Record<MeshLayout, VertexFormat>;
+  colourMaterials: Record<UnskinnedLayout, ShaderMaterial>;
+  idMaterials: Record<UnskinnedLayout, ShaderMaterial>;
+  vertexFormats: Record<UnskinnedLayout, VertexFormat>;
   instanceFormat: VertexFormat;
   /** 1 x 1 white RGBA8: bound for a texture role the material leaves empty. */
   blank: Texture;
@@ -709,8 +709,10 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
 
   function createMesh(g: Gpu, c: MeshCommand): PcMesh {
     const made: { destroy(): void }[] = [];
+    // A type, not a check: the ledger refused any skin1 mesh, since this executor reports no skinning capability.
+    const layout = c.layout as UnskinnedLayout;
     try {
-      const format = g.vertexFormats[c.layout];
+      const format = g.vertexFormats[layout];
       // A copy of exactly the bytes that arrived: PlayCanvas keeps what it is given as the buffer's storage.
       const vb = new VertexBuffer(g.pcDevice, format, c.vertices.byteLength / format.size, { usage: BUFFER_STATIC, data: c.vertices.slice() });
       made.push(vb);
@@ -730,7 +732,7 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
         return { ib, parts };
       });
       const bytes = c.vertices.byteLength + c.lods.reduce((n, l) => n + l.indices.byteLength, 0);
-      return { layout: c.layout, vb, lods, decode: c.decode, bytes };
+      return { layout, vb, lods, decode: c.decode, bytes };
     } catch (e) {
       for (const b of made) b.destroy();
       throw e;
@@ -972,6 +974,8 @@ export function createPlayCanvasExecutor(o: PlayCanvasExecutorOptions = {}): Exe
         executor: 'playcanvas', api: i.api, adapter: made.adapter, features: featuresOf(o), textureTargets: [...g.textureTargets], maxTextureSize: g.maxTextureSize,
         // No anisotropy is applied yet (boundary-v2-drawing): the device's limit is read when lit drawing lands.
         maxAnisotropy: 1,
+        // It draws no skin1 mesh: its ledger refuses one as unsupported-layout (the limits it passes say no skinning).
+        capabilities: { skinning: false },
       };
       return { ok: true, info };
     },
