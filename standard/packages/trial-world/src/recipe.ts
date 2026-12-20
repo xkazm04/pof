@@ -23,11 +23,47 @@ export interface Recipe {
   assetTexelsMax: number;
   supercompression: 'none' | 'zstd';
   jobs: number;
-  /** `buildings`: min, max count. */
-  town: { centre: [number, number]; radius: number; buildings: [number, number] };
+  /**
+   * `buildings`: min, max count. `plan` present: the street town of world revision 2 (a square, streets
+   * leaving it, a ring lane, lots that share frontage, a landmark on the square). Absent: revision 1's paved
+   * disc, so the control world's recipe keeps giving the control world.
+   */
+  town: { centre: [number, number]; radius: number; buildings: [number, number]; plan?: TownPlanRecipe };
+  /** Present: rock clusters, each rock grounded on a plane fitted under it (world revision 2). Absent: revision 1's even scatter. */
+  rocks?: RockRecipe;
   bridge: { a: [number, number]; b: [number, number] };
   /** `ruralMetres`: min, max length. */
   routes: { ruralMetres: [number, number]; margin: number; approachMetres: number; orbitRadius: number };
+}
+
+/** The street town's parameters (metres unless said). The generator may read more from its own constants. */
+export interface TownPlanRecipe {
+  /** Side of the square. */
+  squareSide: number;
+  /** Streets leaving the square. */
+  streets: number;
+  streetWidth: number;
+  ringLane: boolean;
+  /** The most a building's front may stand back from its street. */
+  setbackMax: number;
+  /** The asset on the square and its uniform scale. */
+  landmark: { asset: string; scale: number };
+  /** The least share of the square's edge that is built. */
+  enclosureMin: number;
+}
+
+/** The rock clusters' parameters. */
+export interface RockRecipe {
+  /** Metres between cluster centres (a Poisson radius). */
+  clusterSpacing: number;
+  /** Rocks in a cluster: min, max. */
+  clusterRocks: [number, number];
+  /** The largest scale of a cluster's dominant rock. */
+  dominantScaleMax: number;
+  /** The most a rock tilts to follow the ground under it. */
+  tiltMaxDegrees: number;
+  /** How far a rock sinks, as a share of its height: min, max. */
+  burial: [number, number];
 }
 
 /** The most buildings a town can hold: building n takes entity ids base + 64 n .. + 63, and base + 4096 is the first abutment. */
@@ -85,7 +121,27 @@ const RecipeSchema = z
       radius: z.number().gt(0),
       // Building n is entity reservedEntityBase + 64 n; from n = 64 on that reaches the abutments' ids.
       buildings: z.tuple([z.number().int().min(1).max(MAX_BUILDINGS), z.number().int().min(1).max(MAX_BUILDINGS)]),
+      plan: z
+        .strictObject({
+          squareSide: z.number().gt(0),
+          streets: z.number().int().min(2).max(8),
+          streetWidth: z.number().gt(0),
+          ringLane: z.boolean(),
+          setbackMax: z.number().min(0),
+          landmark: z.strictObject({ asset: z.string().min(1), scale: z.number().gt(0) }),
+          enclosureMin: z.number().gt(0).max(1),
+        })
+        .optional(),
     }),
+    rocks: z
+      .strictObject({
+        clusterSpacing: z.number().gt(0),
+        clusterRocks: z.tuple([z.number().int().min(1).max(32), z.number().int().min(1).max(32)]),
+        dominantScaleMax: z.number().min(1),
+        tiltMaxDegrees: z.number().min(0).lt(90),
+        burial: z.tuple([z.number().min(0).lt(1), z.number().min(0).lt(1)]),
+      })
+      .optional(),
     bridge: z.strictObject({ a: Point, b: Point }),
     routes: z.strictObject({
       ruralMetres: z.tuple([z.number().gt(0), z.number().gt(0)]),
@@ -143,6 +199,13 @@ const RecipeSchema = z
     const inside = ([x, z]: [number, number], pad = 0): boolean => x - pad >= minX && x + pad <= maxX && z - pad >= minZ && z + pad <= maxZ;
     if (!inside(r.town.centre, r.town.radius)) issue(['town'], `the town circle (centre ${r.town.centre.join(', ')}, radius ${r.town.radius}) is not inside the grid`);
     if (r.town.buildings[0] > r.town.buildings[1]) issue(['town', 'buildings'], `buildings ${r.town.buildings.join('..')} is inverted`);
+    if (r.town.plan !== undefined && r.town.plan.squareSide >= 2 * r.town.radius) {
+      issue(['town', 'plan', 'squareSide'], `the square (side ${r.town.plan.squareSide}) does not fit the town circle (radius ${r.town.radius})`);
+    }
+    if (r.rocks !== undefined) {
+      if (r.rocks.clusterRocks[0] > r.rocks.clusterRocks[1]) issue(['rocks', 'clusterRocks'], `clusterRocks ${r.rocks.clusterRocks.join('..')} is inverted`);
+      if (r.rocks.burial[0] > r.rocks.burial[1]) issue(['rocks', 'burial'], `burial ${r.rocks.burial.join('..')} is inverted`);
+    }
     if (!inside(r.bridge.a)) issue(['bridge', 'a'], `bridge point a ${r.bridge.a.join(', ')} is outside the grid`);
     if (!inside(r.bridge.b)) issue(['bridge', 'b'], `bridge point b ${r.bridge.b.join(', ')} is outside the grid`);
     if (r.bridge.a[0] === r.bridge.b[0] && r.bridge.a[1] === r.bridge.b[1]) issue(['bridge'], 'bridge points a and b coincide');

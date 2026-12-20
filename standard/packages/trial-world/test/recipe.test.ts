@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ROOT_TERRAIN_OFFSET, SHARD_TERRAIN_OFFSET } from '../src/cookShard.ts';
 import { lightGutterFor, lightTexelsFor, MAX_SHARDS, parseRecipe, type Recipe } from '../src/recipe.ts';
@@ -46,6 +48,42 @@ describe('parseRecipe', () => {
     expect(refusal(variant(KM, (r) => { r.town.buildings = [0, 30]; }))).toMatch(/^town\.buildings/m);
     expect(refusal(variant(KM, (r) => { r.town.buildings = [20, 64]; }))).toMatch(/^town\.buildings/m);
     expect(parseRecipe(variant(KM, (r) => { r.town.buildings = [1, 63]; })).ok).toBe(true);
+  });
+
+  it('accepts the committed revision 2 recipes, with the street town and the rock clusters, and r1 without them', () => {
+    const file = (name: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../recipes/${name}.json`, import.meta.url)), 'utf8'));
+    const r1 = parseRecipe(file('trial-1km'));
+    const r2 = parseRecipe(file('trial-1km-r2'));
+    const pilot = parseRecipe(file('pilot-r2'));
+    if (!r1.ok || !r2.ok || !pilot.ok) throw new Error('a committed recipe does not parse');
+    expect(r1.value.town.plan).toBeUndefined();
+    expect(r1.value.rocks).toBeUndefined();
+    expect(r2.value.town.plan).toEqual({ squareSide: 28, streets: 4, streetWidth: 6, ringLane: true, setbackMax: 1.5, landmark: { asset: 'Stone_mill', scale: 1.5 }, enclosureMin: 0.6 });
+    expect(r2.value.rocks).toEqual({ clusterSpacing: 18, clusterRocks: [3, 9], dominantScaleMax: 3, tiltMaxDegrees: 25, burial: [0.1, 0.25] });
+    expect(r2.value.town.buildings).toEqual([40, 60]);
+    // The pilot is the same world restricted to a rectangle of cells: every other key equals r2's, so its blobs
+    // are the full cook's and the cook cache reuses them.
+    const { id: _a, cells, ...pilotRest } = pilot.value;
+    const { id: _b, ...r2Rest } = r2.value;
+    expect(pilotRest).toEqual(r2Rest);
+    expect(cells).toBeDefined();
+    // r2 is r1 plus the two blocks and the building range: same grid, seed and texel sizes.
+    const { id: _c, town: t1, ...r1Rest } = r1.value;
+    const { id: _d, town: t2, rocks: _r, ...r2Same } = r2.value;
+    expect(r2Same).toEqual(r1Rest);
+    expect({ centre: t2.centre, radius: t2.radius }).toEqual({ centre: t1.centre, radius: t1.radius });
+  });
+
+  it('refuses a square that does not fit the town, and inverted rock ranges', () => {
+    const plan = { squareSide: 28, streets: 4, streetWidth: 6, ringLane: true, setbackMax: 1.5, landmark: { asset: 'Stone_mill', scale: 1.5 }, enclosureMin: 0.6 };
+    const rocks = { clusterSpacing: 18, clusterRocks: [3, 9] as [number, number], dominantScaleMax: 3, tiltMaxDegrees: 25, burial: [0.1, 0.25] as [number, number] };
+    expect(parseRecipe(variant(KM, (r) => { r.town.plan = plan; r.rocks = rocks; })).ok).toBe(true);
+    expect(refusal(variant(KM, (r) => { r.town.plan = { ...plan, squareSide: 180 }; }))).toMatch(/^town\.plan\.squareSide/m);
+    expect(refusal(variant(KM, (r) => { r.town.plan = { ...plan, streets: 1 }; }))).toMatch(/^town\.plan\.streets/m);
+    expect(refusal(variant(KM, (r) => { r.town.plan = { ...plan, extra: 1 }; }))).toMatch(/extra/);
+    expect(refusal(variant(KM, (r) => { r.rocks = { ...rocks, clusterRocks: [9, 3] }; }))).toMatch(/^rocks\.clusterRocks/m);
+    expect(refusal(variant(KM, (r) => { r.rocks = { ...rocks, burial: [0.3, 0.1] }; }))).toMatch(/^rocks\.burial/m);
+    expect(refusal(variant(KM, (r) => { r.rocks = { ...rocks, tiltMaxDegrees: 90 }; }))).toMatch(/^rocks\.tiltMaxDegrees/m);
   });
 
   it('refuses a non-square grid', () => {

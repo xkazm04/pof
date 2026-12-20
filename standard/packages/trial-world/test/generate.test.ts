@@ -286,7 +286,7 @@ describe('the command line', () => {
   it('lists the packaged recipes', async () => {
     const r = await run(['recipes']);
     expect(r.code).toBe(0);
-    expect(r.lines.map((l) => l.split(':')[0])).toEqual(['mini', 'pilot', 'trial-1km']);
+    expect(r.lines.map((l) => l.split(':')[0])).toEqual(['mini', 'pilot-r2', 'pilot', 'trial-1km-r2', 'trial-1km']);
   });
 
   it('exits 2 for bad arguments and for a recipe not packaged yet', async () => {

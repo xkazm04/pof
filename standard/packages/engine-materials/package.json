@@ -1,0 +1,17 @@
+{
+  "name": "@pof-std/engine-materials",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The two looks of the 3D trial as versioned data, and the shading arithmetic every executor's shaders must agree with: surface and light terms, sky, fog, the display curve and six reference materials. No node:* import.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  },
+  "dependencies": {
+    "@pof-std/contracts": "0.1.0"
+  }
+}

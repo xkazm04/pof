@@ -1,0 +1,60 @@
+{
+  "format": "pof.trial-review-set/1",
+  "note": "The picture review's fixed set (phase 3 plan, P22): twenty views and three moving sequences, the same in both looks. Written before any art tuning. A view is a camera at an anchor plus an offset in the anchor's frame, looking at a point given the same way. The world generator resolves each anchor to a position on the ground and a facing; offsets are [right, forward] in metres, standing at the anchor and looking along its facing. A height is metres above the ground at that point; \"player\" is playerHeight. A tick is a simulation tick at 60 per second and fixes the water's time.",
+  "arcNote": "An arc sequence moves the camera on a circle of the given radius around its anchor at a constant speed. At 0 degrees the camera stands in front of the anchor, on its facing; positive degrees go to the anchor's right.",
+  "playerHeight": 1.7,
+  "anchors": {
+    "square-centre": { "source": "town", "pilot": true, "meaning": "The centre of the town square.", "facing": "The landmark on the square." },
+    "mill-approach": { "source": "town", "pilot": true, "meaning": "The point on the approach road where the sightline to the landmark opens.", "facing": "The landmark." },
+    "street-corner-1": { "source": "town", "pilot": true, "meaning": "Where the first street leaves the square, on the street's centre line.", "facing": "Along the street, away from the square." },
+    "street-1-mid": { "source": "town", "pilot": true, "meaning": "Halfway along the first street, on its centre line.", "facing": "Toward the square." },
+    "storefront-1": { "source": "town", "pilot": true, "meaning": "The middle of the front of a market building that stands on a street, at the foot of its wall.", "facing": "Out of the building, into the street." },
+    "doorway-1": { "source": "town", "pilot": true, "meaning": "The door of a dwelling on a street, at its threshold.", "facing": "Out of the door." },
+    "ring-lane-1": { "source": "town", "pilot": true, "meaning": "A point on the ring lane between two streets where buildings stand on the side the sun comes from.", "facing": "Along the lane." },
+    "room-threshold": { "source": "town", "pilot": true, "meaning": "The door of the building that holds the furnished room, at its threshold.", "facing": "Out of the door." },
+    "mannequin-square": { "source": "figure", "pilot": true, "meaning": "Where the mill worker stands on the square, in its first pose.", "facing": "The way the figure faces." },
+    "mannequin-doorway": { "source": "figure", "pilot": true, "meaning": "Where the mill worker stands beside doorway-1, in its second pose.", "facing": "The way the figure faces." },
+    "rock-cluster-1": { "source": "rocks", "pilot": true, "meaning": "The dominant rock of the cluster nearest the town that stands on open stony ground, at the foot of the rock.", "facing": "From the rock toward the open ground on its sunlit side." },
+    "orbit-1": { "source": "rocks", "pilot": false, "meaning": "A dominant rock on open ground whose shadow falls clear of other rocks, at least 150 m from the town.", "facing": "Down the sun's direction, along its shadow." },
+    "river-bank-1": { "source": "river", "pilot": true, "meaning": "The point on the bank nearest the town where the bank is steep, 1.5 m back from the water's edge.", "facing": "Across the river." },
+    "river-bend-1": { "source": "river", "pilot": false, "meaning": "The top of the high bank above a bend of the river.", "facing": "Downstream." },
+    "bridge-west": { "source": "river", "pilot": true, "meaning": "The west approach of the bridge, on the road's centre line, 12 m before the deck.", "facing": "Along the bridge." },
+    "cliff-top": { "source": "terrain", "pilot": false, "meaning": "Phase 2's cliff-top position, on the rim.", "facing": "Out over the river valley." },
+    "skyline-1": { "source": "terrain", "pilot": false, "meaning": "High open ground 250 to 400 m from the town from which the town stands on the skyline or against far terrain.", "facing": "The square." },
+    "level-transition-1": { "source": "terrain", "pilot": true, "meaning": "Open ground with an unobstructed view of at least 300 m along which the terrain changes level of detail.", "facing": "Along that view." }
+  },
+  "views": [
+    { "id": "land-cliff-valley", "group": "landscape", "anchor": "cliff-top", "offset": [0, 0], "height": "player", "lookAt": { "anchor": "cliff-top", "offset": [0, 200], "height": 0 }, "tick": 0, "shows": "The valley from the rim at eye height: depth, atmosphere and the far terrain." },
+    { "id": "land-skyline-town", "group": "landscape", "anchor": "skyline-1", "offset": [0, 0], "height": "player", "lookAt": { "anchor": "square-centre", "height": 6 }, "tick": 0, "shows": "The town as a silhouette in the landscape, with the landmark readable." },
+    { "id": "land-river-valley-high", "group": "landscape", "anchor": "river-bend-1", "offset": [0, -20], "height": 12, "lookAt": { "anchor": "river-bend-1", "offset": [0, 150], "height": 0 }, "tick": 360, "shows": "The river winding through its valley from above: the water against its banks at distance." },
+    { "id": "land-far-oblique", "group": "landscape", "anchor": "level-transition-1", "offset": [0, -30], "height": 40, "lookAt": { "anchor": "level-transition-1", "offset": [0, 260], "height": 0 }, "tick": 0, "shows": "A wide oblique over open country: how colour and detail group with distance." },
+
+    { "id": "town-square-landmark", "group": "town", "anchor": "square-centre", "offset": [0, -11], "height": "player", "lookAt": { "anchor": "square-centre", "offset": [0, 8], "height": 6 }, "tick": 0, "shows": "The landmark across the square at eye height: scale and enclosure." },
+    { "id": "town-approach-sightline", "group": "town", "anchor": "mill-approach", "offset": [0, 0], "height": "player", "lookAt": { "anchor": "square-centre", "height": 6 }, "tick": 0, "shows": "Arriving: the street frames the landmark." },
+    { "id": "town-street-1", "group": "town", "anchor": "street-1-mid", "offset": [0, 0], "height": "player", "lookAt": { "anchor": "street-corner-1", "height": 2.5 }, "tick": 0, "shows": "A street at eye height: shared frontage, doors and props at human scale." },
+    { "id": "town-roofs-oblique", "group": "town", "anchor": "square-centre", "offset": [-45, -45], "height": 30, "lookAt": { "anchor": "square-centre", "height": 2 }, "tick": 0, "shows": "The plan from above: square, streets, ring lane and how built the square's edge is." },
+
+    { "id": "mat-storefront", "group": "material", "anchor": "storefront-1", "offset": [1.5, 4.5], "height": "player", "lookAt": { "anchor": "storefront-1", "height": 1.5 }, "tick": 0, "shows": "A shop front at arm's length: timber, plaster, fabric and painted detail." },
+    { "id": "mat-rock-contact", "group": "material", "anchor": "rock-cluster-1", "offset": [0.8, 3], "height": 0.9, "lookAt": { "anchor": "rock-cluster-1", "height": 0.3 }, "tick": 0, "shows": "Where a rock meets the ground, from a crouch: grounding, the stone surface and the painted relief around it." },
+    { "id": "mat-paving-wall", "group": "material", "anchor": "doorway-1", "offset": [1.8, 3], "height": 1.0, "lookAt": { "anchor": "doorway-1", "offset": [-0.6, 0], "height": 0.2 }, "tick": 0, "shows": "Paving running to a door's threshold and the foot of the wall: ground contact of a building." },
+
+    { "id": "river-bank-eye", "group": "river", "anchor": "river-bank-1", "offset": [0, 0], "height": "player", "lookAt": { "anchor": "river-bank-1", "offset": [6, 30], "height": 0 }, "tick": 360, "shows": "The river from its bank at eye height: the surface, the far bank and the sky in the water." },
+    { "id": "river-shoreline-close", "group": "river", "anchor": "river-bank-1", "offset": [-3, 0.5], "height": 0.8, "lookAt": { "anchor": "river-bank-1", "offset": [2, 3], "height": 0 }, "tick": 900, "shows": "The waterline close up: shallow water over the bed turning to deep colour." },
+    { "id": "river-bridge", "group": "river", "anchor": "bridge-west", "offset": [0, 0], "height": "player", "lookAt": { "anchor": "bridge-west", "offset": [3, 40], "height": 0 }, "tick": 1440, "shows": "The bridge and the water under it from the approach road." },
+
+    { "id": "shadow-lane", "group": "shadow", "anchor": "ring-lane-1", "offset": [0, -6], "height": "player", "lookAt": { "anchor": "ring-lane-1", "offset": [0, 20], "height": 1.5 }, "tick": 0, "shows": "A lane with building shadows lying across it: shadow edges, contact and the lit and shaded sides of walls." },
+    { "id": "shadow-threshold", "group": "shadow", "anchor": "room-threshold", "offset": [0.6, 3.5], "height": "player", "lookAt": { "anchor": "room-threshold", "offset": [0, -3], "height": 1.3 }, "tick": 0, "shows": "Looking from daylight through a door into the furnished room." },
+
+    { "id": "trans-detail-to-coarse", "group": "transition", "anchor": "level-transition-1", "offset": [0, 0], "height": "player", "lookAt": { "anchor": "level-transition-1", "offset": [0, 300], "height": 0 }, "tick": 0, "shows": "Ground running from the feet to the horizon: no visible step where the terrain changes level." },
+    { "id": "trans-scatter-far", "group": "transition", "anchor": "rock-cluster-1", "offset": [0, -8], "height": 6, "lookAt": { "anchor": "rock-cluster-1", "offset": [0, 250], "height": 0 }, "tick": 0, "shows": "Rocks near, then only cluster dominants, then painted relief: the scatter thinning without a pop line." },
+
+    { "id": "char-square", "group": "character", "anchor": "mannequin-square", "offset": [0.8, 3.6], "height": "player", "lookAt": { "anchor": "mannequin-square", "height": 1.2 }, "tick": 0, "shows": "The mill worker on the square at conversation distance: the painted costume and human scale against the buildings." },
+    { "id": "char-doorway", "group": "character", "anchor": "mannequin-doorway", "offset": [-1.2, 4.2], "height": "player", "lookAt": { "anchor": "mannequin-doorway", "height": 1.2 }, "tick": 0, "shows": "The figure beside a door, partly in shadow: grounding and the second pose." }
+  ],
+  "sequences": [
+    { "id": "seq-rural", "kind": "route", "route": "rural-fast", "fromMetres": 1500, "seconds": 10, "speed": 32, "shows": "Landscape at speed: terrain levels, scatter and far colour while moving." },
+    { "id": "seq-storefront-sweep", "kind": "arc", "anchor": "storefront-1", "radius": 7, "fromDegrees": -60, "toDegrees": 60, "height": "player", "lookAt": { "anchor": "storefront-1", "height": 1.5 }, "seconds": 10, "shows": "Walking past a shop front: shimmer in fine detail, masked edges and specular accents." },
+    { "id": "seq-shadow-orbit", "kind": "arc", "anchor": "orbit-1", "radius": 36, "fromDegrees": -110, "toDegrees": 110, "height": 8, "lookAt": { "anchor": "orbit-1", "height": 1 }, "seconds": 16, "shows": "A slow orbit that carries a cast shadow across the shadow map's fade and across a terrain level boundary." }
+  ],
+  "before": ["town-centre-eye", "cliff-top-oblique", "route-050"]
+}

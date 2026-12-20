@@ -3,6 +3,7 @@
  * `node standard/packages/engine-trial/src/cli.ts probe [--headed] [--only executor=<id>] [--browsers a,b]`
  * `node standard/packages/engine-trial/src/cli.ts phase2 views|refs ...` (see `phase2.ts`)
  * `node standard/packages/engine-trial/src/cli.ts phase2 run|sizes|shots ...` (see `phase2Run.ts`)
+ * `node standard/packages/engine-trial/src/cli.ts phase3 review-set` (see `phase3.ts`)
  *
  * Runs the probe matrix, then the environment probes in the same browsers (`runEnvProbes`; a browser whose
  * environment probing fails is left out of `env` and its error goes to the console).
@@ -33,6 +34,20 @@ if (process.argv[2] === 'phase2') {
     process.stderr.write(`phase2: ${e instanceof Error ? e.message : String(e)}\n`);
   }
   // Let the output drain, then leave, so the probe never runs for a phase2 command.
+  await new Promise<void>((r) => process.stdout.write('', () => r()));
+  process.exit(code);
+}
+
+// `phase3 <command>` (phase3.ts), routed the same way.
+if (process.argv[2] === 'phase3') {
+  installResolveHook();
+  const { runPhase3 } = (await import('./phase3.ts')) as typeof import('./phase3.ts');
+  let code = 1;
+  try {
+    code = await runPhase3(process.argv.slice(3), { log: (s) => process.stdout.write(`${s}\n`), error: (s) => process.stderr.write(`${s}\n`) });
+  } catch (e) {
+    process.stderr.write(`phase3: ${e instanceof Error ? e.message : String(e)}\n`);
+  }
   await new Promise<void>((r) => process.stdout.write('', () => r()));
   process.exit(code);
 }
