@@ -20,6 +20,11 @@
  *     colour may change only by a tint: every entity whose colour changed shows one linear ratio per channel, and that
  *     ratio is one of the tints the pilot's catalog gives its placements. Each file names its world's catalog by its
  *     hash, and a run against another cook fails saying so: point `POOF_TRIAL_WORLD_DIR` at a copy that does not change.
+ *  d. The pilot's geometry check (ledger R10): `mode=route&route=index&partial=1` on the pilot walks every review view
+ *     `npm run trial:phase2 -- refs --what review` referenced, captured unlit on this executor and compared with its CPU
+ *     reference on entity ids and depth (`compareCapture` with phase 2's thresholds), the coverage verifier at each
+ *     settled pose, the ledger reconciled with the executor, and a release that leaves zero. The pilot is a partial cook:
+ *     cells the catalog gives no terrain are counted, not failed, and so are terrain-hole pixels the reference shares.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -271,6 +276,28 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
             expect([id, tintProblems(before, kept[id].color, kept[id].ids, tints)]).toEqual([id, []]);
           }
         }
+      }, RESULT_MS * 2);
+
+      it(`d. ${api}: the pilot's geometry check: every referenced review view matches its CPU reference on ids and depth, coverage holds, the ledger reconciles, the release leaves zero`, async ({ skip }) => {
+        if (!GPU) skip(NEEDS_GPU);
+        if (!WORLD) skip(NEEDS_WORLD);
+        if (!pilotCooked) skip(`the pilot world is not cooked at ${PILOT}`);
+        if (!existsSync(join(PILOT, '.refs', 'levels-v1', 'index.json'))) skip(`the pilot has no review references: run npm run trial:phase2 -- refs --what review --world ${PILOT}`);
+        const { world: r, page } = await open(pilot!, `mode=route&route=index&partial=1&passes=1&world=trial&executor=poof&api=${api}`);
+        await page.close();
+        const route = r.route!;
+        const pass = route.passes[0];
+        for (const t of pass?.transitions ?? []) {
+          const c = t.comparison;
+          const figures = c === 'unmeasured' ? 'unmeasured' : `idDiff ${(c.idDiff * 100).toFixed(3)} %, interior ${(c.interiorDiff * 100).toFixed(3)} %, depthOver ${(c.depthOver * 100).toFixed(3)} %, largest region ${c.largestRegion}, terrain holes ${c.terrainHoles} (shared with the reference ${c.sharedTerrainHoles ?? 0}), missing ${c.missingEntities.length}, extra ${c.extraEntities.length}, shrunk ${c.shrunkEntities.length}`;
+          process.stdout.write(`poof ${api} geometry ${t.id}: ${t.pass ? 'pass' : 'FAIL'}; ${figures}; coverage problems ${t.coverageProblems}, uncooked cells set aside ${t.uncookedCells ?? 0}; reconcile ${t.reconcile === 'unmeasured' ? 'unmeasured' : t.reconcile.equal}${t.why.length > 0 ? `; ${t.why.join('; ')}` : ''}\n`);
+        }
+        process.stdout.write(`poof ${api} geometry release: ${JSON.stringify(route.release)}\n`);
+        expect(route.passes).toHaveLength(1);
+        expect(pass.transitions.length).toBe(route.fullPoses);
+        expect(pass.transitions.filter((t) => !t.pass).map((t) => [t.id, t.why])).toEqual([]);
+        expect(route.release !== 'unmeasured' && route.release.zero).toBe(true);
+        expect(r.status).toBe('pass');
       }, RESULT_MS * 2);
     });
   }

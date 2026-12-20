@@ -50,8 +50,10 @@ export interface Comparison {
   /** Enclosed background of the compared capture and of the reference: information, not a pass condition. */
   holes: number;
   referenceHoles: number;
-  /** Enclosed background bordered only by terrain, in the compared capture: must be 0. */
+  /** Enclosed background bordered only by terrain, in the compared capture: must be 0 (with `partialCook`, what the reference does not share). */
   terrainHoles: number;
+  /** With `partialCook` only: terrain-hole pixels of the capture that the reference shows as background too. */
+  sharedTerrainHoles?: number;
   /** Terrain in the reference, background in the capture, away from the reference's sky silhouette: must be 0. */
   terrainLost: number;
   pass: boolean;
@@ -77,8 +79,11 @@ export function holes(c: Ids): number {
   return n;
 }
 
-/** The first pixel (row-major) of each terrain-hole component, with its size; see `terrainHoles`. */
-export function terrainHoleComponents(c: Ids, terrainIds: ReadonlySet<number>): { x: number; y: number; pixels: number }[] {
+/**
+ * The first pixel (row-major) of each terrain-hole component, with its size; see `terrainHoles`. With `into`, every
+ * pixel of every terrain-hole component is also set to 1 there.
+ */
+export function terrainHoleComponents(c: Ids, terrainIds: ReadonlySet<number>, into?: Uint8Array): { x: number; y: number; pixels: number }[] {
   const { width: w, height: h, entityIds: ids } = c;
   const mask = holeMask(c);
   const done = new Uint8Array(w * h);
@@ -91,9 +96,11 @@ export function terrainHoleComponents(c: Ids, terrainIds: ReadonlySet<number>): 
     let pixels = 0;
     let border = 0;
     let terrainOnly = true;
+    const members: number[] = [];
     while (stack.length > 0) {
       const i = stack.pop()!;
       pixels++;
+      if (into) members.push(i);
       const x = i % w;
       const y = (i - x) / w;
       for (let dy = -1; dy <= 1; dy++) {
@@ -114,7 +121,10 @@ export function terrainHoleComponents(c: Ids, terrainIds: ReadonlySet<number>): 
         }
       }
     }
-    if (terrainOnly && border > 0) out.push({ x: s % w, y: Math.floor(s / w), pixels });
+    if (terrainOnly && border > 0) {
+      out.push({ x: s % w, y: Math.floor(s / w), pixels });
+      if (into) for (const i of members) into[i] = 1;
+    }
   }
   return out;
 }
@@ -257,7 +267,15 @@ function pixelCounts(ids: Uint32Array): Map<number, number> {
 const pct = (f: number): string => `${(f * 100).toFixed(4)} %`;
 
 /** Compares `got` with `reference` (same size, or it throws); `terrainIds` are the reference entry's terrain entities. */
-export function compareCapture(reference: IdsDepth, got: IdsDepth, camera: { near: number; far: number }, t: Thresholds, terrainIds: ReadonlySet<number>): Comparison {
+/**
+ * `o.partialCook`: the world is a partial cook (a pilot), where terrain the catalog does not hold leaves background
+ * inside the view in the reference too. A terrain-hole pixel of the capture that is background in the reference as well
+ * is then the cook's, not a crack: it is counted in `sharedTerrainHoles` and a note, and only the rest fail. Without it
+ * the rule is phase 2's: every terrain-hole pixel fails (a complete cook's references have none).
+ */
+export function compareCapture(
+  reference: IdsDepth, got: IdsDepth, camera: { near: number; far: number }, t: Thresholds, terrainIds: ReadonlySet<number>, o: { partialCook?: boolean } = {},
+): Comparison {
   if (reference.width !== got.width || reference.height !== got.height) {
     throw new RangeError(`compareCapture: size ${got.width}x${got.height} differs from the reference's ${reference.width}x${reference.height}`);
   }
@@ -303,8 +321,11 @@ export function compareCapture(reference: IdsDepth, got: IdsDepth, camera: { nea
   const depthOver = compared === 0 ? 0 : over / compared;
   const gotHoles = holes(got);
   const referenceHoles = holes(reference);
-  const terrain = terrainHoleComponents(got, terrainIds);
-  const gotTerrainHoles = terrain.reduce((a, k) => a + k.pixels, 0);
+  const holeAt = new Uint8Array(n);
+  const terrain = terrainHoleComponents(got, terrainIds, holeAt);
+  let shared = 0;
+  if (o.partialCook) for (let i = 0; i < n; i++) if (holeAt[i] === 1 && ref[i] === 0) shared++;
+  const gotTerrainHoles = terrain.reduce((a, k) => a + k.pixels, 0) - shared;
 
   const why: string[] = [];
   if (idDiff > t.idDiffMax) why.push(`idDiff ${pct(idDiff)} (${differing} pixels) is above ${pct(t.idDiffMax)}`);
@@ -321,7 +342,9 @@ export function compareCapture(reference: IdsDepth, got: IdsDepth, camera: { nea
   const pass = why.length === 0;
   const notes: string[] = [];
   if (largestRegion > t.largestRegionReport) notes.push(`largestRegion ${largestRegion} pixels is above ${t.largestRegionReport} (reported, not a condition)`);
+  if (shared > 0) notes.push(`sharedTerrainHoles ${shared} pixels: enclosed background bordered by terrain that the reference shows as background too (a partial cook's, not a condition)`);
   return {
     pixels: n, idDiff, interiorDiff, largestRegion, missingEntities, extraEntities, shrunkEntities, depthOver, holes: gotHoles, referenceHoles, terrainHoles: gotTerrainHoles, terrainLost, pass, why, notes,
+    ...(o.partialCook ? { sharedTerrainHoles: shared } : {}),
   };
 }

@@ -16,7 +16,9 @@
  *    revision 2 world's river fallback lies under every shard state). The trace names them `root-placement`.
  *
  * Checks: (1) every grid cell is covered by exactly one live terrain instance (`terrain-hole`,
- * `terrain-overlap`); (2) every placement with a live instance has exactly one per material slot
+ * `terrain-overlap`; a cell with none that the loaded catalog gives no terrain at the level the rule draws there, as a
+ * partial cook leaves it, is `uncooked-terrain` instead, which a caller that knows its world is a partial cook may set
+ * aside); (2) every placement with a live instance has exactly one per material slot
  * (`placement-partial`, `placement-duplicate`) and belongs to its cell (`wrong-entity`); (3) when the trace
  * is settled, levels and lods equal what the rule requires (`wrong-lod`) and every required placement is
  * live (`placement-missing`); (4) every mesh, material and named texture is live (`dependency`); (5) the
@@ -36,6 +38,7 @@ import type { InstanceRecord, ResourceRecord, RuntimeTrace, TerrainLevel } from 
 
 export type CoverageRule =
   | 'terrain-hole'
+  | 'uncooked-terrain'
   | 'terrain-overlap'
   | 'placement-partial'
   | 'placement-duplicate'
@@ -64,6 +67,7 @@ export interface CoverageInput {
 
 const RULE_ORDER: readonly CoverageRule[] = [
   'terrain-hole',
+  'uncooked-terrain',
   'terrain-overlap',
   'placement-partial',
   'placement-duplicate',
@@ -272,7 +276,18 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
   for (let ci = 0; ci < cellCount; ci++) {
     const x = ci % cellsX;
     const z = (ci - x) / cellsX;
-    if (cover[ci] === 0) report('terrain-hole', `${cellName(x, z)} has no terrain`);
+    if (cover[ci] === 0) {
+      // A cell the loaded catalog gives no terrain at the level the rule draws for it (its shard's coarse terrain in a
+      // shard ring, its own coarse or detail terrain in a cell ring) cannot be covered whatever the runtime does: a partial
+      // cook, such as a pilot's, not a streaming fault. The root ring always has the root's piece.
+      const shard = shardAt.get(Math.floor(z / shardCells) * shardsX + Math.floor(x / shardCells));
+      const cell = cellAt.get(ci);
+      const sd = camOk ? shardDist(x, z) : Infinity;
+      const offered = sd <= radii.cellShards ? (inDetail(x, z) ? cell?.detail.terrain : cell?.coarse.terrain) : sd <= radii.coarseShards ? shard?.coarse.terrain : catalog.root.terrain;
+      const uncooked = shard !== undefined && offered === undefined;
+      if (uncooked) report('uncooked-terrain', `${cellName(x, z)} has no terrain, and the catalog gives it none at the level the rule draws there`);
+      else report('terrain-hole', `${cellName(x, z)} has no terrain`);
+    }
     else if (cover[ci]! > 1) report('terrain-overlap', `${cellName(x, z)} has ${cover[ci]} terrain instances`);
   }
 

@@ -34,6 +34,7 @@ import { catalogShardMismatch, cellAt, decodePhf1, groundHeightAt, shardCounts, 
 import { holes, terrainHoleComponents } from './compare.ts';
 import { drawListBytes, encodeReference } from './referenceFormat.ts';
 import { verifyCoverage } from './coverage.ts';
+import { pilotViews, resolveReviewViews, type AnchorPose, type ReviewSet } from './reviewSet.ts';
 import { REFERENCE_SIZE, VIEW_IDS, outdoorViews, routePoses, type NamedView } from './views.ts';
 
 export const REFERENCE_LEDGER = { ceilingBytes: 838_860_800, headroomBytes: 67_108_864 } as const;
@@ -55,6 +56,8 @@ export interface ReferenceEntry {
   holes: number;
   /** Entity ids of every terrain instance live at this pose, sorted, without duplicates. */
   terrainEntities: number[];
+  /** A partial cook's reference only (`what: 'review'`): its terrain-hole pixels, which the cook leaves and a complete cook's reference may not have. */
+  terrainHoles?: number;
 }
 
 export interface ReferenceIndex { catalogSha256: string; policy: string; size: { width: number; height: number }; entries: ReferenceEntry[] }
@@ -74,6 +77,8 @@ export interface ReferenceObservation {
   resident: { instances: number; triangles: number };
   submitted: { instances: number; triangles: number };
   handles: { pool: number; live: number };
+  /** Cells the coverage verifier found uncovered because the catalog gives them no terrain below the root (a partial cook), when the run sets them aside. */
+  uncookedCells?: number;
 }
 
 export { encodeReference, readReference } from './referenceFormat.ts';
@@ -223,7 +228,12 @@ export interface ReferenceRig {
 }
 
 /** One runtime over the world with the reference settings; the camera moves from shot to shot as in a traversal. */
-export async function referenceRig(w: ReferenceWorld, policy: LevelPolicy, target: TextureTarget): Promise<ReferenceRig> {
+/**
+ * `partialCook`: the world is a partial cook (a pilot): the coverage verifier's `uncooked-terrain` cells, which the
+ * catalog gives no terrain below the root, are counted in the observation instead of failing the shot; every other
+ * problem still fails it.
+ */
+export async function referenceRig(w: ReferenceWorld, policy: LevelPolicy, target: TextureTarget, partialCook = false): Promise<ReferenceRig> {
   const executor = createCpuExecutor();
   const init = await executor.init({ api: 'cpu', width: REFERENCE_SIZE.width, height: REFERENCE_SIZE.height });
   if (!init.ok) throw new Error(`the cpu executor did not initialise: ${init.detail}`);
@@ -280,11 +290,13 @@ export async function referenceRig(w: ReferenceWorld, policy: LevelPolicy, targe
       const capture = await executor.capture(frame);
       const captureMs = performance.now() - t1;
       const es = executor.stats();
-      const problems = verifyCoverage({
+      const found = verifyCoverage({
         world: w.world, catalog: w.catalog, shards: await coverageShards(trace.cameraCell), trace, frame, culled: true,
         radii: { detailCells: policy.detailRadiusCells, cellShards: policy.cellRadiusShards, coarseShards: policy.coarseRadiusShards },
         stats: { instances: es.instances, skippedInstances: es.skippedInstances, ignoredHandles: es.ignoredHandles },
       });
+      const problems = partialCook ? found.filter((p) => p.rule !== 'uncooked-terrain') : found;
+      const uncookedCells = found.length - problems.length;
       if (problems.length > 0) {
         throw new Error(`${id}: coverage found ${problems.length} problems: ${problems.slice(0, 5).map((p) => `${p.rule}: ${p.detail}`).join('; ')}`);
       }
@@ -295,6 +307,7 @@ export async function referenceRig(w: ReferenceWorld, policy: LevelPolicy, targe
           id, ticks: s.ticks, settleMs, captureMs, problems: [...s.problems].map(([text, ticks]) => ({ text, ticks })),
           ledgerPeak: ledger.peak(), ledgerTotal: ledger.total(), counters: ledger.counters(),
           resident: { ...st.resident }, submitted: { instances: st.submitted.instances, triangles: st.submitted.triangles }, handles: { ...st.handles },
+          ...(partialCook ? { uncookedCells } : {}),
         },
       };
     },
@@ -334,13 +347,25 @@ export async function referencePoses(w: ReferenceWorld, what: 'views' | 'route',
   return poses.slice(0, transitions + 1).map((p) => ({ id: `route-${String(p.transition).padStart(3, '0')}`, pose: p.pose }));
 }
 
+/**
+ * The poses of the review set's pilot views (`pilotViews`: every anchor of the view is one a pilot cook holds) in this
+ * world, each resolved through `resolveReviewView` against the world's teleports and cooked ground, in the set's order;
+ * a view that does not resolve here is answered in `failed` with why. Phase 3's geometry check on the pilot world
+ * (ledger R10 and R11) references these.
+ */
+export async function reviewPoses(w: ReferenceWorld, set: ReviewSet): Promise<{ resolved: NamedView[]; failed: { id: string; reason: string }[] }> {
+  const anchors = new Map<string, AnchorPose>(w.world.teleports.map((t) => [t.id, { x: t.x, y: t.y, z: t.z, yaw: t.yaw }]));
+  return withGround(w, (ground) => resolveReviewViews(set, anchors, ground, pilotViews(set).map((v) => v.id)));
+}
+
 /** The cooked trial world's folder: `${POOF_TRIAL_WORLD_DIR ?? 'C:/Users/kazda/kiro/poof-trial-world'}/trial-1km`. */
 export function worldDirFromEnv(): string {
   return join(process.env.POOF_TRIAL_WORLD_DIR || 'C:/Users/kazda/kiro/poof-trial-world', 'trial-1km');
 }
 
 /**
- * Writes the references of `what` under `<worldDir>/.refs/<policy id>/` and merges them into its `index.json`
+ * Writes the references of `what` (the twelve views, the route, or the review set's pilot views) under
+ * `<worldDir>/.refs/<policy id>/` and merges them into its `index.json`
  * (entries of the other kind are kept when the index is for the same catalog, policy and size). `route` walks the
  * poses in order with one runtime; `views` uses one runtime and teleports between views. Resolves the index written.
  *
@@ -350,12 +375,16 @@ export function worldDirFromEnv(): string {
  * folder and leaves the previous references as they were.
  */
 export async function writeReferences(o: {
-  worldDir: string; policy: LevelPolicy; target: TextureTarget; what: 'views' | 'route'; transitions?: number; observe?: (x: ReferenceObservation) => void;
-  /** Tests only: these poses instead of the twelve views (`what: 'views'`) or of the route poses (`what: 'route'`). */
+  worldDir: string; policy: LevelPolicy; target: TextureTarget; what: 'views' | 'route' | 'review'; transitions?: number; observe?: (x: ReferenceObservation) => void;
+  /**
+   * `what: 'review'`: the review poses (`reviewPoses`), which the caller resolves with its review set. Otherwise tests
+   * only: these poses instead of the twelve views (`what: 'views'`) or of the route poses (`what: 'route'`).
+   */
   poses?: NamedView[];
 }): Promise<ReferenceIndex> {
   const w = await openReferenceWorld(o.worldDir);
-  const poses = o.poses ?? (await referencePoses(w, o.what, o.transitions ?? 100));
+  if (o.what === 'review' && o.poses === undefined) throw new Error('writeReferences: what review needs the resolved review poses');
+  const poses = o.poses ?? (await referencePoses(w, o.what === 'review' ? 'views' : o.what, o.transitions ?? 100));
   const refs = join(o.worldDir, '.refs');
   const out = join(refs, o.policy.id);
   const tmp = join(refs, `${o.policy.id}.tmp-${process.pid}`);
@@ -363,14 +392,16 @@ export async function writeReferences(o: {
   rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true });
   try {
-    const rig = await referenceRig(w, o.policy, o.target);
+    // The review set's pilot views are referenced on the pilot, a partial cook (R10): its uncooked cells are counted, not failed.
+    const rig = await referenceRig(w, o.policy, o.target, o.what === 'review');
     const fresh: ReferenceEntry[] = [];
     try {
       for (const v of poses) {
         const shot = await rig.shoot(v.id, v.pose);
         const terrainEntities = terrainEntitiesOf(shot.trace);
         const cracks = terrainHoleComponents(shot.capture, new Set(terrainEntities));
-        if (cracks.length > 0) {
+        const partial = o.what === 'review';
+        if (cracks.length > 0 && !partial) {
           const n = cracks.reduce((a, k) => a + k.pixels, 0);
           throw new Error(`${v.id}: the reference capture has ${n} terrain-hole pixels (enclosed background bordered only by terrain), one at (${cracks[0].x}, ${cracks[0].y})`);
         }
@@ -380,6 +411,7 @@ export async function writeReferences(o: {
         fresh.push({
           id: v.id, file, sha256: sha256(bytes), pose: v.pose, cameraCell: { ...shot.trace.cameraCell }, submitted: shot.observation.submitted,
           resident: shot.observation.resident, drawHash: drawHash(shot.frame, shot.trace), holes: holes(shot.capture), terrainEntities,
+          ...(partial ? { terrainHoles: cracks.reduce((a, k) => a + k.pixels, 0) } : {}),
         });
         o.observe?.(shot.observation);
       }

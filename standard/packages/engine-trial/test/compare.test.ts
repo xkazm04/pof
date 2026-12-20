@@ -234,6 +234,22 @@ describe('compareCapture', () => {
       ref.entityIds[45 * W + 20] = 0;
       only(copy(ref), 'terrainHoles', ref);
     });
+    it('terrainHoles with partialCook: a hole the reference shares is the cook\'s (counted, a note), one it does not share still fails', () => {
+      const ref = scene();
+      ref.entityIds[45 * W + 20] = 0;
+      const shared = compareCapture(ref, copy(ref), CAM, T, TERRAIN, { partialCook: true });
+      expect([shared.pass, shared.terrainHoles, shared.sharedTerrainHoles]).toEqual([true, 0, 1]);
+      expect(shared.notes).toEqual([expect.stringContaining('sharedTerrainHoles 1 pixels')]);
+      const got = copy(ref);
+      got.entityIds[45 * W + 60] = 0;
+      got.depth[45 * W + 60] = 1;
+      const own = compareCapture(ref, got, CAM, T, TERRAIN, { partialCook: true });
+      expect([own.terrainHoles, own.sharedTerrainHoles]).toEqual([1, 1]);
+      expect(own.why).toContainEqual(expect.stringContaining('terrainHoles 1 pixels'));
+      // Without the option the rule is phase 2's: the shared hole fails too, and the field is absent.
+      const strict = compareCapture(ref, copy(ref), CAM, T, TERRAIN);
+      expect([strict.pass, strict.terrainHoles, 'sharedTerrainHoles' in strict]).toEqual([false, 1, false]);
+    });
   });
 
   describe('the wrong captures of the review fail', () => {

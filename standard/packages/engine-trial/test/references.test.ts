@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LEVELS_V1 } from '@pof-std/engine-world';
 import { terrainHoles } from '../src/compare.ts';
-import { openReferenceWorld, readReference, withGround, writeReferences, type ReferenceIndex } from '../src/references.ts';
+import { openReferenceWorld, readReference, reviewPoses, withGround, writeReferences, type ReferenceIndex } from '../src/references.ts';
 import { CAMERA, REFERENCE_SIZE, type NamedView } from '../src/views.ts';
 
 const MINI = fileURLToPath(new URL('../../engine-world/test/fixtures/mini-world/', import.meta.url));
@@ -100,6 +100,26 @@ describe('writeReferences on the mini world', () => {
     for (const [name, bytes] of before) expect(after.get(name)!.equals(bytes), name).toBe(true);
     expect(readdirSync(join(dir, '.refs'))).toEqual([LEVELS_V1.id]);
   }, 60_000);
+
+  it('what review needs the resolved review poses, and records each entry\'s terrain-hole pixels (a partial cook\'s reference may have some)', async () => {
+    await expect(writeReferences({ worldDir: dir, policy: LEVELS_V1, target: 'bc7', what: 'review' })).rejects.toThrow(/review poses/);
+    const r = await writeReferences({ worldDir: dir, policy: LEVELS_V1, target: 'bc7', what: 'review', poses: [{ ...views[0], id: 'review-eye' }] });
+    const entry = r.entries.find((e) => e.id === 'review-eye')!;
+    expect(entry.terrainHoles).toBe(0);
+    // The views and the route are kept beside it, and theirs carry no such field.
+    expect(r.entries.filter((e) => e.id !== 'review-eye').every((e) => !('terrainHoles' in e))).toBe(true);
+    expect(r.entries.length).toBe(6);
+  }, 60_000);
+
+  it('the review poses of a world without the review anchors resolve to none, each with its reason', async () => {
+    const { loadReviewSet } = await import('../src/phase3.ts');
+    const set = loadReviewSet();
+    if (!set.ok) throw new Error(set.errors.join('; '));
+    const r = await reviewPoses(await openReferenceWorld(dir), set.value);
+    expect(r.resolved).toEqual([]);
+    expect(r.failed.length).toBeGreaterThan(0);
+    expect(r.failed.every((f) => f.reason.length > 0)).toBe(true);
+  });
 
   it('refuses a world whose catalog does not hash to the value world.json records', async () => {
     const bad = mkdtempSync(join(tmpdir(), 'pof-refs-bad-'));

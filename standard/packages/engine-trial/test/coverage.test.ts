@@ -37,6 +37,28 @@ describe('verifyCoverage on a hand-built 8 x 8 world of 2 x 2-cell shards, radii
     expect(p[0]!.detail).toContain('(3, 3)');
   });
 
+  it('a cell the catalog gives no terrain at the level the rule draws there is uncooked-terrain, not terrain-hole (a partial cook)', () => {
+    const { trace, lods } = fresh();
+    // Cell (3, 3) is in the detail ring: a catalog without its detail terrain cannot cover it, whatever the runtime does.
+    const t = without(trace, (i) => i.kind === 'terrain' && i.level === 'cell-detail' && i.x === 3 && i.z === 3);
+    const partial = structuredClone(built);
+    const cell = partial.shards.flatMap((x) => x.cells).find((c) => c.x === 3 && c.z === 3)!;
+    delete (cell.detail as { terrain?: unknown }).terrain;
+    const p = verifyCoverage(inputOf(partial, RADII, t, lods));
+    expect(p.map((x) => x.rule)).toEqual(['uncooked-terrain']);
+    expect(p[0]!.detail).toContain('(3, 3)');
+    // In the shard ring it is the shard's coarse terrain the rule draws: without it, each of the shard's cells is uncooked.
+    const far = without(trace, (i) => i.kind === 'terrain' && i.level === 'shard' && i.x === 3 && i.z === 0);
+    const noShard = structuredClone(built);
+    delete (noShard.shards.find((x) => x.x === 3 && x.z === 0)!.coarse as { terrain?: unknown }).terrain;
+    const q = verifyCoverage(inputOf(noShard, RADII, far, lods));
+    expect([...new Set(q.map((x) => x.rule))]).toEqual(['uncooked-terrain']);
+    expect(q).toHaveLength(4);
+    // With the catalog whole, the same traces are holes of the runtime.
+    expect(rules(verifyCoverage(inputOf(built, RADII, t, lods)))).toEqual(['terrain-hole']);
+    expect(rules(verifyCoverage(inputOf(built, RADII, far, lods)))).toEqual(['terrain-hole']);
+  });
+
   it('adding the shard instance beside its cells gives terrain-overlap', () => {
     const { trace, lods } = fresh();
     const shard = built.shards.find((s) => s.x === 1 && s.z === 1)!;
@@ -352,7 +374,7 @@ describe('verifyCoverage on a hand-built 8 x 8 world of 2 x 2-cell shards, radii
     const input = inputOf(built, RADII, t, lods);
     input.stats.ignoredHandles = 3;
     const p = verifyCoverage(input);
-    const order = ['terrain-hole', 'terrain-overlap', 'placement-partial', 'placement-duplicate', 'placement-missing', 'wrong-entity', 'wrong-lod', 'dependency', 'draw-account'];
+    const order = ['terrain-hole', 'uncooked-terrain', 'terrain-overlap', 'placement-partial', 'placement-duplicate', 'placement-missing', 'wrong-entity', 'wrong-lod', 'dependency', 'draw-account'];
     const sorted = [...p].sort((a, b) => order.indexOf(a.rule) - order.indexOf(b.rule) || (a.detail < b.detail ? -1 : a.detail > b.detail ? 1 : 0));
     expect(p).toEqual(sorted);
     expect(rules(p)).toEqual(['terrain-hole', 'dependency', 'draw-account']);

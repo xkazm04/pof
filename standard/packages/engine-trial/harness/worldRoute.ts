@@ -7,7 +7,11 @@
  *  - `route=<id>` (default `rural-fast`); `passes=<n>` (default 2); `limit=<k>`: only the first k poses (default
  *    `ROUTE_TRANSITIONS + 1`, transitions 0 to 100, the poses `npm run trial:phase2 -- refs` writes by default);
  *  - `colour=1`: the diagnosis captures carry their RGBA colour too;
- *  - `settleTicks=<n>`: a pose that has not settled after n ticks fails (tests only; default the runtime's limit).
+ *  - `settleTicks=<n>`: a pose that has not settled after n ticks fails (tests only; default the runtime's limit);
+ *  - `route=index`: instead of a route, every entry of the reference index in its order, each at its own pose (phase 3's
+ *    geometry check on the pilot: `npm run trial:phase2 -- refs --what review` writes the review views' entries);
+ *  - `partial=1`: the world is a partial cook (a pilot): coverage's `uncooked-terrain` cells are counted, not failed,
+ *    and the comparison sets aside terrain-hole pixels the reference shares (`compareCapture`'s `partialCook`).
  *
  * The poses are `routePoses` of the route (transition 0 is the start), each paired with the reference entry
  * `route-NNN` of `.refs/<policy id>/index.json`, read through the host's reference service. The sha256 of the index
@@ -78,6 +82,8 @@ export interface RouteTransition {
   drawHashEqual: Measured<boolean>;
   /** `lifecycleProblems` after the settle. */
   lifecycle: string[];
+  /** With `partial=1` only: cells coverage found uncovered because the catalog gives them no terrain there (set aside). */
+  uncookedCells?: number;
   /** The ledger after the settle: what it holds by class, and its total of reservations. */
   ledgerHeld: Record<ByteClass, number>;
   ledgerTotal: number;
@@ -230,6 +236,7 @@ interface PlannedPose { id: string; cell: { x: number; z: number }; pose: Camera
 
 /** Reads and checks the reference index, and pairs each route pose with its entry. Throws naming the first mismatch. */
 async function plan(w: OpenedWorld, refs: RefClient, routeId: string, limit: number | undefined): Promise<{ planned: PlannedPose[]; fullPoses: number; indexSha256: string }> {
+  const fromIndex = routeId === 'index';
   const path = `${w.policy.id}/index.json`;
   const bytes = await refs.get(path);
   const indexSha256 = await sha256Hex(bytes as Uint8Array<ArrayBuffer>);
@@ -237,6 +244,12 @@ async function plan(w: OpenedWorld, refs: RefClient, routeId: string, limit: num
   if (index.catalogSha256 !== w.world.catalog.sha256) throw new Error(`references: ${path} is for catalog ${index.catalogSha256}, the world's is ${w.world.catalog.sha256}`);
   if (index.policy !== w.policy.id) throw new Error(`references: ${path} is for policy ${index.policy}, the run's is ${w.policy.id}`);
   if (index.size?.width !== WORLD_VIEW.width || index.size?.height !== WORLD_VIEW.height) throw new Error(`references: ${path} is ${index.size?.width}x${index.size?.height}, the capture is ${WORLD_VIEW.width}x${WORLD_VIEW.height}`);
+  if (fromIndex) {
+    // Every entry of the index, at its own pose: the poses are the reference run's, so nothing is computed to compare.
+    const planned = index.entries.slice(0, limit ?? index.entries.length).map((entry): PlannedPose => ({ id: entry.id, cell: entry.cameraCell, pose: entry.pose, entry }));
+    if (planned.length === 0) throw new Error(`references: ${path} has no entry`);
+    return { planned, fullPoses: index.entries.length, indexSha256 };
+  }
   const all = routePoses(w.world, routeId, () => 0);
   const fullPoses = Math.min(all.length, ROUTE_TRANSITIONS + 1);
   const poses = all.slice(0, Math.min(limit ?? fullPoses, fullPoses));
@@ -286,6 +299,7 @@ export async function route(q: URLSearchParams): Promise<Run> {
   const limit = q.has('limit') ? intParam(q, 'limit', 1) : undefined;
   const cap = q.has('settleTicks') ? intParam(q, 'settleTicks', 1) : undefined;
   const colour = q.get('colour') === '1';
+  const partial = q.get('partial') === '1';
   const meter = createMeter();
   const w = await openWorld(q, { chunks: (c) => meter.chunks(c), executor: (e) => meter.executor(e) });
   const base = { info: w.info, target: w.target, decode: w.decode, policy: policyRecord(w.policy) };
@@ -307,7 +321,7 @@ export async function route(q: URLSearchParams): Promise<Run> {
   const passes: RoutePass[] = [];
   const failures: string[] = [];
   for (let n = 1; n <= passCount && failures.length === 0; n++) {
-    const r = await onePass(w, refs, planned, n, passCount, meter, cap, colour, captures);
+    const r = await onePass(w, refs, planned, n, passCount, meter, cap, colour, captures, partial);
     passes.push(r.pass);
     if (r.failure !== undefined) failures.push(r.failure);
   }
@@ -348,7 +362,7 @@ export async function route(q: URLSearchParams): Promise<Run> {
 /** One pass. Never rejects: a throw inside it (or an executor loss) ends the pass, and `failure` says what stopped it. */
 async function onePass(
   w: OpenedWorld, refs: RefClient, planned: readonly PlannedPose[], n: number, of: number, meter: ReturnType<typeof createMeter>, cap: number | undefined, colour: boolean,
-  captures: RouteCapture[],
+  captures: RouteCapture[], partial = false,
 ): Promise<{ pass: RoutePass; failure?: string }> {
   const t0 = performance.now();
   meter.take();
@@ -384,6 +398,7 @@ async function onePass(
       let coverage: Measured<string[]> = 'unmeasured';
       let coverageProblems: Measured<number> = 'unmeasured';
       let drawHashEqual: Measured<boolean> = 'unmeasured';
+      let uncookedCells: number | undefined;
       let shot: { entityIds: Uint32Array; depth: Float32Array; color: Uint8Array } | undefined;
       const lost = w.executor.isLost();
       if (lost) {
@@ -405,14 +420,16 @@ async function onePass(
           const capture = await w.executor.capture(frame);
           shot = capture;
           postProgress(`${at}: coverage and the reference`);
-          const problems = await coverageOf(w, frame, true);
+          const found = await coverageOf(w, frame, true);
+          const problems = partial ? found.filter((x) => x.rule !== 'uncooked-terrain') : found;
+          if (partial) uncookedCells = found.length - problems.length;
           coverageProblems = problems.length;
           coverage = problems.slice(0, 5).map((x) => `${x.rule}: ${x.detail}`);
           if (problems.length > 0) why.push(`${problems.length} coverage problems (${coverage[0]})`);
           const bytes = await refs.get(`${w.policy.id}/${p.entry.file}`);
           const got = await sha256Hex(bytes as Uint8Array<ArrayBuffer>);
           if (got !== p.entry.sha256) throw new Error(`the reference ${p.entry.file} hashes to ${got}, its entry says ${p.entry.sha256}`);
-          const c = compareCapture(readReference(bytes, WORLD_VIEW), capture, { near: p.pose.near, far: p.pose.far }, ROUTE_THRESHOLDS, new Set(p.entry.terrainEntities));
+          const c = compareCapture(readReference(bytes, WORLD_VIEW), capture, { near: p.pose.near, far: p.pose.far }, ROUTE_THRESHOLDS, new Set(p.entry.terrainEntities), { partialCook: partial });
           comparison = c;
           if (!c.pass) why.push(`comparison: ${c.why.join('; ')}`);
         } catch (e) {
@@ -431,6 +448,7 @@ async function onePass(
       }
       transitions.push({
         id: p.id, cell: p.cell, pass, why, settled: s.settled, ticks: s.ticks, problems: s.problems, reconcile, comparison, coverage, coverageProblems, drawHashEqual, lifecycle,
+        ...(uncookedCells === undefined ? {} : { uncookedCells }),
         ledgerHeld: w.ledger.held(), ledgerTotal: w.ledger.total(), resourceBytes: w.executor.stats().resourceBytes,
       });
       if (lost) break;
