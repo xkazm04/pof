@@ -24,6 +24,13 @@
  * earth (most of it next to the paving) over the existing soil and grass. Outside the town radius the town mask
  * is 0 and every output is the one without a plan.
  *
+ * With water (`recipe.water`, world revision 2) the ground weights near the river are broken up (R48: the plain
+ * weights laid the banks out in bands of soil and gravel hundreds of metres long): inside the bank zone, from the
+ * water's edge to a third of the valley beyond the bank tops, grass tongues reach down across the flow (a noise
+ * stretched along the river) through the soil, the gravel, the sandstone and the bed's creep above the water; gravel patches of a few metres lie in the
+ * soil between them; and now and then a small patch of stony ground, which the rock clusters read, so a few rock
+ * groups stand on the banks. The height does not change, and without water every output is the one before.
+ *
  * Cost: `height` does no allocation; the road network is indexed at construction in a coarse grid of
  * candidate segments; the river's meander is a precomputed table.
  */
@@ -105,6 +112,12 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
+/** The banks' break-up scales (inverse metres): the tongues' noise along and across the river, gravel patches, stony spots. */
+const BANK_TONGUE_ALONG = 1 / 11;
+const BANK_TONGUE_ACROSS = 1 / 45;
+const BANK_GRAVEL_INV = 1 / 7;
+const BANK_STONY_INV = 1 / 24;
+
 function smoothstep(e0: number, e1: number, v: number): number {
   const t = clamp01((v - e0) / (e1 - e0));
   return t * t * (3 - 2 * t);
@@ -184,6 +197,10 @@ export function createWorldFn(recipe: Recipe): WorldFn {
   const patchSeeds = [patchSeed, seedFrom(seed, 4, 1), seedFrom(seed, 4, 2)];
   const rockSeeds = [rockSeed, seedFrom(seed, 5, 1), seedFrom(seed, 5, 2)];
   const bandSeeds = [seedFrom(seed, 9, 0), seedFrom(seed, 9, 1)];
+  // The banks' break-up (with water only): tongues, gravel patches, stony spots.
+  const banks = recipe.water !== undefined;
+  const bankSeeds = [seedFrom(seed, 10, 0), seedFrom(seed, 10, 1), seedFrom(seed, 10, 2)];
+  const gravelSeeds = [seedFrom(seed, 10, 3), seedFrom(seed, 10, 4), seedFrom(seed, 10, 5)];
 
   /* -- the meander: tc(s) = A1 (1 - cos k1 s) - A2 (1 - cos k2 s): zero offset and zero slope at the
    *    bridge, so the river crosses the bridge segment at its midpoint at right angles. Tabulated. */
@@ -522,6 +539,26 @@ export function createWorldFn(recipe: Recipe): WorldFn {
     const soilOut = hb + 0.35 * valley * (1 + 0.8 * bandB);
     cover[SOIL] = (1 - smoothstep(soilOut - 0.1 * valley, soilOut + 0.1 * valley, r)) * smoothstep(0.9 * water, water * 1.1, r) * 0.95;
     cover[EARTH] = smoothstep(0.15, 0.4, patchNoise(patchSeeds, patchInv, wx, wz)) * 0.9;
+    if (banks) {
+      const zone = smoothstep(0.9 * water, water, r) * (1 - smoothstep(hb + 0.3 * valley, hb + 0.4 * valley, r));
+      if (zone > 0) {
+        const along = (x - mx) * dx + (z - mz) * dz;
+        // Tongues: two octaves of a noise stretched across the flow (about 11 and 5 m along, 45 and 20 m across), the
+        // edges roughened by a fine one. The noise is in -1..1.
+        const t = vnoise(bankSeeds[0], along * BANK_TONGUE_ALONG, r * BANK_TONGUE_ACROSS)
+          + 0.6 * vnoise(bankSeeds[0] ^ 0x5bd1e995, along * BANK_TONGUE_ALONG * 2.3, r * BANK_TONGUE_ACROSS * 2.3)
+          + 0.3 * vnoise(bankSeeds[1], wx * 0.2, wz * 0.2);
+        const tongue = zone * smoothstep(-0.2, 0.0, t);
+        const gravel = zone * (1 - tongue) * smoothstep(0.3, 0.45, patchNoise(gravelSeeds, BANK_GRAVEL_INV, wx, wz));
+        const stony = zone * smoothstep(0.72, 0.82, vnoise(bankSeeds[2], wx * BANK_STONY_INV, wz * BANK_STONY_INV));
+        cover[WASH] = Math.max(cover[WASH] * (1 - 0.9 * tongue), gravel);
+        // The bed's creep up the bank (the orange strip at the water's edge) is broken too, never the bed under water.
+        if (stH > waterline) cover[ARROYO] *= 1 - 0.8 * tongue;
+        cover[SOIL] *= 1 - tongue;
+        cover[SANDSTONE] *= 1 - 0.8 * tongue;
+        cover[STONE] = Math.max(cover[STONE], stony);
+      }
+    }
     if (grid !== undefined && town > 0) {
       // The street town: paving where people walk, flagstone; blacktop stops at the town; the rest is yards.
       const edge = Math.min(gridPavedDistance(grid, x, z), stRoadD - roadHalf);
