@@ -22,3 +22,4 @@ export * from './solvers.ts';
 export * from './balance.ts';
 export * from './steps.ts';
 export * from './gait.ts';
+export * from './trajectory.ts';
