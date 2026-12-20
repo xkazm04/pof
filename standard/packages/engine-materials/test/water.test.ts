@@ -1,9 +1,42 @@
 /** `waterColor` on the round fixtures, every number worked out by hand, then the properties the river needs. */
 import { describe, expect, it } from 'vitest';
-import { applyFog, fogColor, LOOK_IDS, LOOKS, lookFogAmount, referenceLight, waterColor, type Vec3 } from '../src/index.ts';
+import { applyFog, fogColor, LOOK_IDS, LOOKS, lookFogAmount, referenceLight, waterBodyLight, waterColor, waterGlint, type Vec3 } from '../src/index.ts';
 import { closeTo, lumaOf, PLAIN_LIGHT, PLAIN_REALISTIC, PLAIN_STYLISED } from './fixtures.ts';
 
 const UP: Vec3 = [0, 1, 0];
+
+describe('the water terms on the round fixtures', () => {
+  it('the body light is the diffuse light of the look', () => {
+    // Realistic: sun 2 x N.L 1 plus the ambient facing up (0.3, 0.3, 1).
+    closeTo(waterBodyLight(PLAIN_REALISTIC, PLAIN_LIGHT, UP), [2.3, 2.3, 3], 12);
+    closeTo(waterBodyLight(PLAIN_REALISTIC, { ...PLAIN_LIGHT, sunVisibility: 0 }, UP), [0.3, 0.3, 1], 12);
+    // Stylised: sun 2 x the top band 1, plus the shade light facing up (0.237635, 0.32527, 0.85054) x the sky tone 1.
+    closeTo(waterBodyLight(PLAIN_STYLISED, PLAIN_LIGHT, UP), [2.237635, 2.32527, 2.85054], 9);
+    closeTo(waterBodyLight(PLAIN_STYLISED, { ...PLAIN_LIGHT, sunVisibility: 0 }, UP), [0.237635, 0.32527, 0.85054], 9);
+    // A wave tilted to N.L = 0.25. Realistic: sun 0.5 plus the hemisphere at y = 0.25 (0.35625, 0.31875, 0.625).
+    const tilted: Vec3 = [Math.sqrt(1 - 0.0625), 0.25, 0];
+    closeTo(waterBodyLight(PLAIN_REALISTIC, PLAIN_LIGHT, tilted), [0.85625, 0.81875, 1.125], 12);
+    // Stylised: the mid band 0.5 gives sun 1. That hemisphere has luma 0.34883375; halfway to luma x (0.5, 1, 2) is
+    // (0.2653334375, 0.333791875, 0.66133375); y = 0.25 is above the plain step, so the sky tone 1.
+    closeTo(waterBodyLight(PLAIN_STYLISED, PLAIN_LIGHT, tilted), [1.2653334375, 1.333791875, 1.66133375], 9);
+  });
+
+  it('the glint is the sun lobe by Fresnel in the realistic look and a drawn disc in the stylised one', () => {
+    // Realistic, everything aligned, water roughness 0.5: Fresnel 0.02 x lobe 4 x N.L 1 x sun 2.
+    closeTo(waterGlint(PLAIN_REALISTIC, PLAIN_LIGHT, UP, UP), [0.16, 0.16, 0.16], 12);
+    // Sun and camera 36.87 degrees either side of the normal: N.L = N.V = V.H = 0.8, N.H = 1. D = 16;
+    // visibility 0.5 / mix(1.28, 1.6, 0.25) = 0.5 / 1.36; lobe x N.L = 16 x 0.5 / 1.36 x 0.8 = 4.7058824;
+    // Fresnel 0.02 + 0.98 x 0.2^5 = 0.0203136; sun 2: 0.1911868.
+    const slanted = { ...PLAIN_LIGHT, sunDirection: [0.6, 0.8, 0] as const };
+    closeTo(waterGlint(PLAIN_REALISTIC, slanted, UP, [-0.6, 0.8, 0]), [0.1911868, 0.1911868, 0.1911868], 7);
+    // Stylised: strength 1 x the disc (N.H = 1 is inside the edge 0.9) x sun 2; off the disc, nothing.
+    closeTo(waterGlint(PLAIN_STYLISED, PLAIN_LIGHT, UP, UP), [2, 2, 2], 12);
+    closeTo(waterGlint(PLAIN_STYLISED, slanted, UP, [-0.6, 0.8, 0]), [2, 2, 2], 12);
+    closeTo(waterGlint(PLAIN_STYLISED, slanted, UP, [0.6, 0.8, 0]), [0, 0, 0], 12); // H is the sun direction: N.H = 0.8
+    // Both are gone without sun visibility.
+    for (const look of [PLAIN_REALISTIC, PLAIN_STYLISED]) closeTo(waterGlint(look, { ...PLAIN_LIGHT, sunVisibility: 0 }, UP, UP), [0, 0, 0], 12);
+  });
+});
 
 describe('waterColor on the round fixtures', () => {
   it('at depth 0 is the shallow colour lit like a diffuse surface of the look, with no reflection and no glint', () => {

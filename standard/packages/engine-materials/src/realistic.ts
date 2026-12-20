@@ -29,14 +29,20 @@ export function sunDiffuse(albedo: Vec3, sun: Vec3, nDotL: number): Vec3 {
 }
 
 /**
- * Schlick's Fresnel: `F0 + (1 - F0)(1 - cosine)^5`, the fifth power by multiplication. `cosine` is V.H for a
- * light and N.V for a reflection, already clamped to 0..1.
+ * Schlick's Fresnel for one reflectance: `f0 + (1 - f0)(1 - cosine)^5`, the fifth power by multiplication.
+ * `cosine` is V.H for a light and N.V for a reflection, already clamped to 0..1. Water uses it with its one
+ * reflectance.
  */
-export function fresnelSchlick(f0: Vec3, cosine: number): Vec3 {
+export function schlick(f0: number, cosine: number): number {
   const m = 1 - cosine;
   const m2 = m * m;
   const weight = m2 * m2 * m;
-  return [f0[0] + (1 - f0[0]) * weight, f0[1] + (1 - f0[1]) * weight, f0[2] + (1 - f0[2]) * weight];
+  return f0 + (1 - f0) * weight;
+}
+
+/** Schlick's Fresnel for a coloured reflectance: `schlick` on each channel. */
+export function fresnelSchlick(f0: Vec3, cosine: number): Vec3 {
+  return [schlick(f0[0], cosine), schlick(f0[1], cosine), schlick(f0[2], cosine)];
 }
 
 /**
@@ -49,6 +55,11 @@ export function fresnelSchlick(f0: Vec3, cosine: number): Vec3 {
  *
  * The pi of GGX's `1 / pi` is not there because `sunRadiance` is already the sun's irradiance over pi. The three
  * cosines are clamped to 0..1 by the caller.
+ *
+ * For a shader port: at the roughness floor `d` falls to `alpha2` = 4e-5 at the peak, and `1 - N.H^2` loses its
+ * digits there in float32. Write `d = |N x H|^2 + N.H^2 alpha2`, with `|N x H|^2 = dot(cross(N, H), cross(N, H))`
+ * in place of `1 - N.H^2`: it is the same value without the cancellation. In `highp` the form above already agrees
+ * to well inside the fixtures' tolerance (the float32 test measures it); in `mediump` neither form does.
  */
 export function specularLobe(roughness: number, floor: number, nDotL: number, nDotV: number, nDotH: number): number {
   const r = Math.max(roughness, floor);

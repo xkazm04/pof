@@ -10,6 +10,7 @@ import {
   LOOKS,
   REFERENCE_MATERIALS,
   referenceLight,
+  shadeForm,
   shadeLit,
   shadeRealistic,
   shadeStylised,
@@ -99,6 +100,27 @@ describe('shadeLit on the round fixtures', () => {
     const metal = shadeStylised(PLAIN_STYLISED, { ...PLAIN_SURFACE, family: 'metal', metallic: 1, baseColor: [1, 0.5, 0.25], baseColorCoarse: [1, 0.5, 0.25] }, PLAIN_LIGHT);
     closeTo(metal.terms.direct, [1, 0.5, 0.25], 12); // base x 0.5 x sun 2
     closeTo(metal.terms.specular, [2, 1, 0.5], 12);
+  });
+
+  it('stylised: form in shade: a wall and an underside take the ground tone, darker and tinted', () => {
+    // A wall facing sideways (y = 0), in the middle of the plain look's step: the form is (0.75, 0.625, 0.5625).
+    // The hemisphere there is (0.35, 0.3, 0.5), luma 0.32507; halfway to luma x (0.5, 1, 2) is
+    // (0.2562675, 0.312535, 0.57507); x grey 0.5 x the form.
+    const wall = shadeStylised(PLAIN_STYLISED, { ...PLAIN_SURFACE, normal: [1, 0, 0], geometricNormal: [1, 0, 0] }, PLAIN_LIGHT);
+    closeTo(wall.terms.ambient, [0.2562675 * 0.5 * 0.75, 0.312535 * 0.5 * 0.625, 0.57507 * 0.5 * 0.5625], 9);
+    closeTo(wall.terms.ambient, [0.0961003125, 0.0976671875, 0.1617384375], 9);
+    closeTo(wall.terms.direct, [0.25, 0.25, 0.25], 12); // N.L = 0 is the middle of the first band step: 0.5 x 2 x 0.25
+    // An underside (y = -1): the hemisphere is the ground (0.2, 0.1, 0), luma 0.11404; halfway to luma x (0.5, 1, 2)
+    // is (0.12851, 0.10702, 0.11404); x grey 0.5 x the ground tone 0.5 x (1, 0.5, 0.25).
+    const under = shadeStylised(PLAIN_STYLISED, { ...PLAIN_SURFACE, normal: [0, -1, 0], geometricNormal: [0, -1, 0] }, PLAIN_LIGHT);
+    closeTo(under.terms.ambient, [0.0321275, 0.0133775, 0.0071275], 9);
+    closeTo(under.terms.direct, [0, 0, 0], 12);
+    // The form is decided on the band normal: a bumpy mapped normal on an up-facing surface does not flip the tone.
+    const bumpy = shadeStylised(PLAIN_STYLISED, { ...PLAIN_SURFACE, normal: [0.8, -0.6, 0] }, { ...PLAIN_LIGHT, sunVisibility: 0 });
+    const smooth = shadeStylised(PLAIN_STYLISED, { ...PLAIN_SURFACE, normal: [0.8, 0.6, 0] }, { ...PLAIN_LIGHT, sunVisibility: 0 });
+    // Band normals: normalize((0.4, 0.2, 0)) and normalize((0.4, 0.8, 0)); both have y above the step, so both
+    // take the sky tone 1 and differ only by the hemisphere.
+    expect(bumpy.terms.ambient[2] / smooth.terms.ambient[2]).toBeGreaterThan(0.5); // the ground tone would leave an eighth
   });
 
   it('stylised: the colour comes from the coarse sample by the family amount, then the palette response', () => {
@@ -307,6 +329,57 @@ describe('what makes the stylised look a different interpretation', () => {
     // stylised shade has left it for the tint's.
     const plain = shadeLit(realistic, { ...grey, normal: n, geometricNormal: n }, { ...light, sunVisibility: 0 }).linear;
     expect(hueDistance(hueOf(shade), hueOf(stylised.params.shadeTint))).toBeLessThan(hueDistance(hueOf(plain), hueOf(stylised.params.shadeTint)) - 10);
+  });
+
+  it('shade has form: tops are lighter and cooler than walls and undersides, in two softened tones', () => {
+    const shade = { ...light, sunVisibility: 0 };
+    const at = (n: Vec3) => shadeLit(stylised, { ...grey, normal: n, geometricNormal: n }, shade).linear;
+    const top = at([0, 1, 0]);
+    const wall = at([1, 0, 0]);
+    const under = at([0, -1, 0]);
+    // Lighter on top, by a margin a person sees, and no more than a tone: this is form inside shade, not a second light.
+    expect(lumaOf(top)).toBeGreaterThan(lumaOf(wall) * 1.25);
+    expect(lumaOf(top)).toBeLessThan(lumaOf(wall) * 2.2);
+    expect(lumaOf(wall)).toBeGreaterThan(lumaOf(under));
+    // Cooler on top, warmer below: blue over red falls from the top to the wall.
+    expect(top[2] / top[0]).toBeGreaterThan((wall[2] / wall[0]) * 1.05);
+    // The wall still has the shade tint's hue character.
+    expect(hueDistance(hueOf(wall), hueOf(stylised.params.shadeTint))).toBeLessThan(35);
+    // And it still reads as shade: clearly darker than the same wall's sun band, and than a sunlit top.
+    const wallTowardSun: Vec3 = [light.sunDirection[0] / Math.hypot(light.sunDirection[0], light.sunDirection[2]), 0, light.sunDirection[2] / Math.hypot(light.sunDirection[0], light.sunDirection[2])];
+    const litWall = shadeLit(stylised, { ...grey, normal: wallTowardSun, geometricNormal: wallTowardSun }, light).linear;
+    const shadedWall = shadeLit(stylised, { ...grey, normal: wallTowardSun, geometricNormal: wallTowardSun }, shade).linear;
+    expect(lumaOf(shadedWall)).toBeLessThan(lumaOf(litWall) * 0.45);
+    // Two tones with one softened step between them: across a sweep of the normal from down to up the form term
+    // sits on two levels for most of it and never jumps.
+    const p = stylised.params;
+    let flat = 0;
+    let previous = shadeForm(stylised, -1);
+    for (let i = -999; i <= 1000; i++) {
+      const now = shadeForm(stylised, i / 1000);
+      const step = Math.max(Math.abs(now[0] - previous[0]), Math.abs(now[1] - previous[1]), Math.abs(now[2] - previous[2]));
+      if (step === 0) flat++;
+      expect(step).toBeLessThan(0.02);
+      previous = now;
+    }
+    expect(flat / 2000).toBeGreaterThan(0.8);
+    closeTo(shadeForm(stylised, -1), [p.shadeFormLevels[0] * p.shadeFormGroundTint[0], p.shadeFormLevels[0] * p.shadeFormGroundTint[1], p.shadeFormLevels[0] * p.shadeFormGroundTint[2]], 12);
+    closeTo(shadeForm(stylised, 1), [p.shadeFormLevels[1] * p.shadeFormSkyTint[0], p.shadeFormLevels[1] * p.shadeFormSkyTint[1], p.shadeFormLevels[1] * p.shadeFormSkyTint[2]], 12);
+  });
+
+  it('the unlit side of a sunlit ball has form too: shade above, a darker underside below', () => {
+    // Normals on the side away from the sun, where no band reaches: one tilted up, one tilted down by the same angle.
+    const flat = Math.hypot(light.sunDirection[0], light.sunDirection[2]);
+    const away: Vec3 = [-light.sunDirection[0] / flat, 0, -light.sunDirection[2] / flat];
+    const tilt = (y: number): Vec3 => [away[0] * Math.sqrt(1 - y * y), y, away[2] * Math.sqrt(1 - y * y)];
+    const upper = shadeLit(stylised, { ...grey, normal: tilt(0.6), geometricNormal: tilt(0.6) }, light);
+    const lower = shadeLit(stylised, { ...grey, normal: tilt(-0.6), geometricNormal: tilt(-0.6) }, light);
+    closeTo(upper.terms.direct, [0, 0, 0], 12);
+    closeTo(lower.terms.direct, [0, 0, 0], 12);
+    expect(lumaOf(upper.linear)).toBeGreaterThan(lumaOf(lower.linear) * 1.4);
+    // And the sun band on the lit side is brighter than either.
+    const lit = shadeLit(stylised, { ...grey, normal: light.sunDirection, geometricNormal: light.sunDirection }, light);
+    expect(lumaOf(lit.linear)).toBeGreaterThan(lumaOf(upper.linear) * 2);
   });
 
   it('cast shadow and form shadow are one colour: a surface turned away and a surface in shadow match', () => {

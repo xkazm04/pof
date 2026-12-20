@@ -57,7 +57,10 @@ describe('the looks', () => {
 
   it('keep every softness above zero, so no smoothstep divides by zero, and the plane softness within its step', () => {
     const s = LOOKS['stylised-v1'].params;
-    for (const w of [s.bandSoftness, s.shadowSoftness, s.accentSoftness, s.waterAccentSoftness, s.fogPlaneSoftness]) expect(w).toBeGreaterThan(0);
+    for (const w of [s.bandSoftness, s.shadowSoftness, s.shadeFormSoftness, s.accentSoftness, s.waterAccentSoftness, s.fogPlaneSoftness]) expect(w).toBeGreaterThan(0);
+    // Shade form: the upper tone is the lighter one, and the step sits above the horizontal so walls take the lower tone.
+    expect(s.shadeFormLevels[0]).toBeLessThan(s.shadeFormLevels[1]);
+    expect(s.shadeFormThreshold - s.shadeFormSoftness).toBeGreaterThan(0);
     expect(s.fogPlaneSoftness).toBeLessThanOrEqual(0.5);
     expect(s.fogPlanes).toBeGreaterThanOrEqual(1);
     expect(s.bandThresholds[0]).toBeLessThan(s.bandThresholds[1]);

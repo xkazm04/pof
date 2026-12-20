@@ -10,14 +10,24 @@
  * checked against them, term by term, on small fixtures. Everything is linear, scene-referred RGB with sRGB
  * primaries until `toDisplay`, the last step.
  *
+ * What a shader port must do to agree with these numbers:
+ *  - Declare `precision highp float;` in fragment shaders. WebGL2's default there is `mediump`, which may be 16
+ *    bits: the specular lobe, the fog exponentials and the water accent's edge do not survive it. The package's
+ *    tests show the arithmetic agrees with itself in float32 (highp) to within one displayed byte.
+ *  - Write the GGX denominator near its peak without cancellation: `1 - N.H^2` is `|N x H|^2`, so
+ *    `d = dot(cross(N, H), cross(N, H)) + N.H^2 alpha^2` (see `specularLobe`).
+ *
  *  - `looks.ts`: the two parameter sets and the per-family table layout; `lookHash.ts`: the hash.
  *  - `inputs.ts`: `SurfaceInputs`, `LightInputs`, the result and its terms, `referenceLight`.
  *  - `sky.ts`: sun visibility and elevation, hemisphere ambient, the sky gradient and glow (`skyColor`).
  *  - `fog.ts`: height fog in closed form, the fog colour, the stylised distance planes.
- *  - `display.ts`: exposure, the display curve, the sRGB transfer, `toByte`.
+ *  - `display.ts`: exposure (`applyExposure`), the display curve, the sRGB transfer, `toByte`.
+ *  - `compose.ts`: the emissive (`addEmissive`) and the last steps both looks share.
  *  - `realistic.ts`: Lambert, the GGX lobe, Fresnel, environment specular, `shadeRealistic`.
- *  - `stylised.ts`: detail suppression, the band normal, bands, shade tint, accents, palette, `shadeStylised`.
- *  - `shadeLit.ts`: the entry that takes the path the look names; `water.ts`: `waterColor`.
+ *  - `stylised.ts`: detail suppression, the band normal, bands, the stylised sun, shade tint and shade form,
+ *    accents, palette, `shadeStylised`.
+ *  - `shadeLit.ts`: the entry that takes the path the look names.
+ *  - `water.ts`: `waterBodyLight`, `waterGlint`, `waterColor`.
  *  - `referenceMaterials.ts`: the six materials the looks are tuned against.
  */
 export * from './vec.ts';

@@ -4,7 +4,7 @@
  * there is a black or white pixel that the conformance fixtures cannot explain.
  */
 import { describe, expect, it } from 'vitest';
-import { LOOK_IDS, LOOKS, referenceLight, REFERENCE_MATERIALS, shadeLit, skyColor, toDisplay, waterColor, type LightInputs, type SurfaceInputs, type Vec3 } from '../src/index.ts';
+import { LOOK_IDS, LOOKS, referenceLight, REFERENCE_MATERIALS, shadeForm, shadeLit, skyColor, toDisplay, waterBodyLight, waterColor, waterGlint, type LightInputs, type SurfaceInputs, type Vec3 } from '../src/index.ts';
 
 const finiteColour = (c: readonly number[], what: string): void => {
   expect(c, what).toHaveLength(3);
@@ -104,6 +104,19 @@ describe.each(LOOK_IDS)('degenerate inputs in %s', (id) => {
     }
     // A negative depth is the shore.
     expect(waterColor(look, -2, [0, 1, 0], light)).toEqual(waterColor(look, 0, [0, 1, 0], light));
+  });
+
+  it('the water terms and the shade form on their own', () => {
+    for (const [lightName, l] of lights) {
+      for (const n of [[0, 1, 0], [0.6, 0.8, 0], [0, -1, 0], [1, 0, 0]] as Vec3[]) {
+        finiteColour(waterBodyLight(look, l, n), `water body light, ${lightName}`);
+        for (const v of [[0, 1, 0], [1, 0, 0], [0, -1, 0], [-sun[0], sun[1], -sun[2]], [-sun[0], -sun[1], -sun[2]]] as Vec3[]) {
+          finiteColour(waterGlint(look, l, n, v), `water glint, ${lightName}`);
+        }
+      }
+    }
+    // A normal's y a hair outside -1..1 (a shader's normalize is not exact), and far outside.
+    if (look.id === 'stylised-v1') for (const y of [-2, -1.0000001, -1, 0, 1, 1.0000001, 5]) finiteColour(shadeForm(look, y), `shade form at ${y}`);
   });
 
   it('sky: every direction, a zero direction and every degenerate light', () => {

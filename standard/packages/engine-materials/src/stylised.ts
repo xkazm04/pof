@@ -4,7 +4,9 @@
  *  (a) surface detail is suppressed: the colour blends toward a coarser sample, by a per-family amount;
  *  (b) light is decided from a smoothed normal, between the geometric and the mapped one;
  *  (c) the sun's diffuse is three bands with softened steps, and a cast shadow has a resharpened edge;
- *  (d) shade is one colour for form and cast shadow alike, and its hue moves toward the look's shade tint;
+ *  (d) shade is the same for form and cast shadow, its hue moves toward the look's shade tint, and it has form
+ *      of its own: a lighter, cooler tone on surfaces that face the sky and a darker, warmer one on walls and
+ *      undersides;
  *  (e) specular is an accent: a soft-edged disc, on the families the look names, and nowhere else;
  *  (f) distance groups into planes (see `distancePlanes` in `fog.ts`) toward a tinted fog, and each family has a
  *      palette response.
@@ -79,6 +81,39 @@ export function shadeLight(look: StylisedLook, ambient: Vec3): Vec3 {
 }
 
 /**
+ * (d) Form in shade, by the band normal's y, as a colour multiplier on the shade light:
+ * `mix(shadeFormLevels[0] x shadeFormGroundTint, shadeFormLevels[1] x shadeFormSkyTint, smoothstep(t - w, t + w, N.y))`
+ * with `t = shadeFormThreshold`, `w = shadeFormSoftness`. Two tones with one softened step: a surface facing the
+ * sky is lighter and cooler, a wall or an underside darker and warmer, so an object wholly in shade, and the unlit
+ * side of a sunlit one, keep their shape. The threshold is above 0, so a vertical wall sits fully in the lower tone
+ * and small tilts of its normal do not move it.
+ */
+export function shadeForm(look: StylisedLook, normalY: number): Vec3 {
+  const p = look.params;
+  const sky = smoothstep(p.shadeFormThreshold - p.shadeFormSoftness, p.shadeFormThreshold + p.shadeFormSoftness, normalY);
+  return mix3(scale(p.shadeFormGroundTint, p.shadeFormLevels[0]), scale(p.shadeFormSkyTint, p.shadeFormLevels[1]), sky);
+}
+
+/**
+ * (d) The light a surface gets out of the sun, for unit band normal `n`:
+ * `shadeLight(hemisphereAmbient(n)) x shadeForm(n.y)`. It is there in sun and in shadow alike; the sun's bands add
+ * on top of it.
+ */
+export function stylisedShade(look: StylisedLook, l: LightInputs, n: Vec3): Vec3 {
+  return mul(shadeLight(look, hemisphereAmbient(l, n)), shadeForm(look, n[1]));
+}
+
+/**
+ * (c) The sun's light reaching the point, for the stylised look:
+ * `sunRadiance x sunElevationFade x shadowBand(clamp(sunVisibility, 0, 1))`. The counterpart of `sunLight`: the
+ * only place sun visibility enters this look.
+ */
+export function stylisedSunLight(look: StylisedLook, l: LightInputs): Vec3 {
+  const sunDirection = normalizeOr(l.sunDirection, UP);
+  return scale(l.sunRadiance, sunElevationFade(look, sunDirection) * shadowBand(look, saturate(l.sunVisibility)));
+}
+
+/**
  * (e) The accent's shape by N.H on the band normal: `smoothstep(edge - w, edge + w, N.H)` with
  * `edge = mix(accentEdge[0], accentEdge[1], roughness)` and `w = accentSoftness`. A disc with a soft rim, wider on
  * a rougher surface; it is a drawn highlight, not a lobe.
@@ -98,10 +133,10 @@ export function accentShape(look: StylisedLook, nDotH: number, roughness: number
  *   colour   = paletteResponse(suppressDetail(baseColor, baseColorCoarse, colourSuppression[slot]), slot)
  *              x mix(1, metalBody, metallic)
  *   N        = bandNormal(geometricNormal, normal)
- *   sun      = sunRadiance x sunElevationFade x shadowBand(sunVisibility)
+ *   sun      = stylisedSunLight
  *   band     = bandLight(N.L)
  *   direct   = colour x sun x band
- *   ambient  = colour x shadeLight(hemisphereAmbient(N)) x mix(1, occlusion, occlusionStrength)
+ *   ambient  = colour x stylisedShade(N) x mix(1, occlusion, occlusionStrength)
  *   specular = sun x mix(white, colour before the metal body, metallic) x accentStrength[slot] x accentShape(N.H, roughness)
  *              x clamp(band / bandLevels[0], 0, 1)      (the accent shows only where the sun's light does)
  *   linear   = mix(direct + ambient + specular + emissive, fogColor, distancePlanes(fogAmount))
@@ -120,11 +155,11 @@ export function shadeStylised(look: StylisedLook, s: SurfaceInputs, l: LightInpu
 
   const palette = paletteResponse(look, suppressDetail(s.baseColor, s.baseColorCoarse, p.colourSuppression[slot]), slot);
   const colour = scale(palette, mix(1, p.metalBody, metallic));
-  const sun = scale(l.sunRadiance, sunElevationFade(look, sunDirection) * shadowBand(look, saturate(l.sunVisibility)));
+  const sun = stylisedSunLight(look, l);
 
   const band = bandLight(look, dot(n, sunDirection));
   const direct = scale(mul(colour, sun), band);
-  const ambient = scale(mul(colour, shadeLight(look, hemisphereAmbient(l, n))), mix(1, occlusion, p.occlusionStrength));
+  const ambient = scale(mul(colour, stylisedShade(look, l, n)), mix(1, occlusion, p.occlusionStrength));
   const h = normalizeOr(add(sunDirection, v), n);
   const accent = p.accentStrength[slot] * accentShape(look, saturate(dot(n, h)), roughness) * saturate(band / p.bandLevels[0]);
   const specular = scale(mul(sun, mix3([1, 1, 1], palette, metallic)), accent);

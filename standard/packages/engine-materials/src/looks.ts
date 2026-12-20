@@ -110,6 +110,16 @@ export type StylisedParams = SharedLookParams & {
   readonly shadeTintAmount: number;
   /** How much of the occlusion applies to the shade light. */
   readonly occlusionStrength: number;
+  /** The band normal's y where shade changes tone: above it the sky tone, below it the ground tone. Above 0, so a wall takes the ground tone. */
+  readonly shadeFormThreshold: number;
+  /** Half the width, in normal y, of the softened step between the two shade tones. */
+  readonly shadeFormSoftness: number;
+  /** The brightness of the shade light in the ground tone (sideways and down) and in the sky tone (up). */
+  readonly shadeFormLevels: readonly [number, number];
+  /** The colour multiplier of the ground tone: slightly warm, the bounce off the ground. */
+  readonly shadeFormGroundTint: Vec3;
+  /** The colour multiplier of the sky tone: slightly cool, the open sky. */
+  readonly shadeFormSkyTint: Vec3;
   /** How much of its colour a full metal keeps in the diffuse bands. */
   readonly metalBody: number;
   /** Per family: the strength of the specular accent. Zero for most. */
@@ -222,7 +232,7 @@ const STYLISED: StylisedLook = frozen({
     normalMipBias: 2,
     colourSuppression: [0.5, 0.7, 0.6, 0.5, 0.8, 0.5, 0.3, 0.7, 0.5],
     paletteSaturation: [1, 1.1, 1, 1.15, 0.95, 1.2, 0.9, 1.1, 1.15],
-    paletteTint: [1, 1, 1, 1.04, 1.02, 0.9, 0.97, 0.98, 1.05, 1.08, 0.98, 0.88, 1.05, 1.02, 0.96, 1, 1, 1, 0.95, 1, 1.08, 0.95, 1.06, 0.85, 1.05, 1, 0.94],
+    paletteTint: [1, 1, 1, 1.04, 1.02, 0.9, 1, 0.99, 0.98, 1.08, 0.98, 0.88, 1.05, 1.02, 0.96, 1, 1, 1, 0.84, 0.98, 1.22, 0.95, 1.06, 0.85, 1.05, 1, 0.94],
     bandThresholds: [0.05, 0.55],
     bandLevels: [0.5, 0.9],
     bandSoftness: 0.06,
@@ -231,6 +241,11 @@ const STYLISED: StylisedLook = frozen({
     shadeTint: [1.1, 0.98, 1.56],
     shadeTintAmount: 0.85,
     occlusionStrength: 0.5,
+    shadeFormThreshold: 0.35,
+    shadeFormSoftness: 0.1,
+    shadeFormLevels: [0.8, 1.08],
+    shadeFormGroundTint: [1.08, 1, 0.9],
+    shadeFormSkyTint: [0.96, 1, 1.07],
     metalBody: 0.45,
     accentStrength: [0, 0, 0, 0, 0, 0, 1, 0, 0],
     accentEdge: [0.97, 0.8],

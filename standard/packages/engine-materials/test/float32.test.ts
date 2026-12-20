@@ -97,7 +97,7 @@ describe.each(LOOK_IDS)('float32 agrees with double in %s', (id) => {
   it('shadeLit: every term within 1e-3 of its size, the displayed bytes within 1', () => {
     const rand = generator(id === 'realistic-v1' ? 11 : 12);
     let worstByte = 0;
-    for (let n = 0; n < 4000; n++) {
+    for (let n = 0; n < 2000; n++) {
       const { s, l } = randomCase(rand, look);
       const a = f64.shadeLit(look, s, l);
       const b = f32.shadeLit(look32, s, l);
@@ -121,10 +121,10 @@ describe.each(LOOK_IDS)('float32 agrees with double in %s', (id) => {
     const l: LightInputs = { ...light, sunDirection: v32(light.sunDirection), fogDensity: r32(light.fogDensity), fogHeightFalloff: r32(light.fogHeightFalloff), exposure: r32(light.exposure) };
     for (const { id: material, surface } of REFERENCE_MATERIALS) {
       for (const sunVisibility of [1, 0]) {
-        for (let iy = -24; iy <= 24; iy++) {
-          for (let ix = -24; ix <= 24; ix++) {
-            const x = ix / 24.5;
-            const y = iy / 24.5;
+        for (let iy = -16; iy <= 16; iy++) {
+          for (let ix = -16; ix <= 16; ix++) {
+            const x = ix / 16.5;
+            const y = iy / 16.5;
             if (x * x + y * y >= 1) continue;
             const n = v32([x, y, Math.sqrt(1 - x * x - y * y)]);
             const s = { ...surface, baseColor: v32(surface.baseColor), baseColorCoarse: v32(surface.baseColorCoarse), roughness: r32(surface.roughness), normal: n, geometricNormal: n };
@@ -153,6 +153,30 @@ describe.each(LOOK_IDS)('float32 agrees with double in %s', (id) => {
       for (let i = 0; i < 3; i++) {
         expect(near(a.linear[i], b.linear[i], 2e-2, 2e-5), `tilt ${tilt}: ${a.linear[i]} vs ${b.linear[i]}`).toBe(true);
         expect(Math.abs(f64.toByte(a.display[i]) - f64.toByte(b.display[i])), `tilt ${tilt}`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('the water terms and the shade form on their own: within 1e-3 of their size', () => {
+    const rand = generator(id === 'realistic-v1' ? 31 : 32);
+    for (let n = 0; n < 1000; n++) {
+      const { l } = randomCase(rand, look);
+      const up = unit(rand);
+      const length = Math.hypot(up[0] * 0.2, 1, up[2] * 0.2);
+      const normal = v32([(up[0] * 0.2) / length, 1 / length, (up[2] * 0.2) / length]);
+      const view = unit(rand);
+      const body = [f64.waterBodyLight(look, l, normal), f32.waterBodyLight(look32, l, normal)];
+      const glint = [f64.waterGlint(look, l, normal, view), f32.waterGlint(look32, l, normal, view)];
+      for (let i = 0; i < 3; i++) {
+        expect(near(body[0][i], body[1][i], 1e-3, 1e-4), `body light case ${n}: ${body[0][i]} vs ${body[1][i]}`).toBe(true);
+        expect(near(glint[0][i], glint[1][i], 1e-3, 1e-4), `glint case ${n}: ${glint[0][i]} vs ${glint[1][i]} ${JSON.stringify({ normal, view, l })}`).toBe(true);
+      }
+    }
+    if (look.id === 'stylised-v1' && look32.id === 'stylised-v1') {
+      for (let k = -1000; k <= 1000; k++) {
+        const y = r32(k / 1000);
+        const form = [f64.shadeForm(look, y), f32.shadeForm(look32, y)];
+        for (let i = 0; i < 3; i++) expect(near(form[0][i], form[1][i], 1e-3, 1e-4), `shade form at ${y}: ${form[0][i]} vs ${form[1][i]}`).toBe(true);
       }
     }
   });

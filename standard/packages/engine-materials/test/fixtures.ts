@@ -55,6 +55,13 @@ export const PLAIN_STYLISED: StylisedLook = {
     shadeTint: [0.5, 1, 2],
     shadeTintAmount: 0.5,
     occlusionStrength: 0.5,
+    // Shade form: the step sits on the horizontal (y = 0). Facing up is unchanged (level 1, white tint), so the
+    // hand-worked values of up-facing surfaces do not carry it; facing down is half as bright and tinted.
+    shadeFormThreshold: 0,
+    shadeFormSoftness: 0.1,
+    shadeFormLevels: [0.5, 1],
+    shadeFormGroundTint: [1, 0.5, 0.25],
+    shadeFormSkyTint: [1, 1, 1],
     metalBody: 0.5,
     accentStrength: withSlot(ZEROS, 6, [1]),
     accentEdge: [0.9, 0.7],

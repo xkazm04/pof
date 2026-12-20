@@ -5,7 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   accentShape,
+  addEmissive,
   ambientDiffuse,
+  applyExposure,
   applyFog,
   bandLight,
   bandNormal,
@@ -26,6 +28,8 @@ import {
   normalizeOr,
   paletteResponse,
   reflectView,
+  schlick,
+  shadeForm,
   shadeLight,
   shadowBand,
   skyColor,
@@ -34,6 +38,7 @@ import {
   specularF0,
   specularLobe,
   srgbTransfer,
+  stylisedSunLight,
   sunDiffuse,
   sunElevationFade,
   sunGlow,
@@ -94,6 +99,17 @@ describe('the display transform', () => {
     expect(srgbTransfer(0.002)).toBeCloseTo(0.02584, 12);
     expect(srgbTransfer(0.5)).toBeCloseTo(0.735357, 6);
     expect(srgbTransfer(0.2140411)).toBeCloseTo(0.5, 6);
+  });
+
+  it('exposure multiplies the linear radiance, and never by less than zero', () => {
+    closeTo(applyExposure([0.5, 1, 2], 2), [1, 2, 4], 12);
+    closeTo(applyExposure([0.5, 1, 2], 0.25), [0.125, 0.25, 0.5], 12);
+    expect(applyExposure([0.5, 1, 2], -3)).toEqual([0, 0, 0]);
+  });
+
+  it('the emissive is added as it is', () => {
+    closeTo(addEmissive([1, 2, 3], [0.1, 0, 0.5]), [1.1, 2, 3.5], 12);
+    closeTo(addEmissive([1, 2, 3], [0, 0, 0]), [1, 2, 3], 12);
   });
 
   it('toDisplay is exposure, then the curve, then the transfer, per channel', () => {
@@ -246,6 +262,14 @@ describe('the realistic terms', () => {
     closeTo(fresnelSchlick([0.04, 0.5, 1], 0), [1, 1, 1], 12);
   });
 
+  it('the scalar Schlick is the same formula for one reflectance, and the colour form is it per channel', () => {
+    expect(schlick(0.02, 1)).toBe(0.02);
+    expect(schlick(0.02, 0.8)).toBeCloseTo(0.02 + 0.98 * 0.00032, 12); // 0.2^5 = 0.00032: 0.0203136
+    expect(schlick(0.5, 0)).toBe(1);
+    const colour = fresnelSchlick([0.02, 0.5, 0.9], 0.3);
+    expect(colour).toEqual([schlick(0.02, 0.3), schlick(0.5, 0.3), schlick(0.9, 0.3)]);
+  });
+
   it('the specular lobe is the GGX distribution (times pi) times the Smith visibility approximation', () => {
     // Roughness 0.5: alpha 0.25, alpha^2 0.0625. At the peak d = 0.0625, D = 0.0625 / 0.0625^2 = 16;
     // visibility 0.5 / mix(2, 2, 0.25) = 0.25. Lobe 4.
@@ -343,6 +367,36 @@ describe('the stylised terms', () => {
     expect(shadowBand(PLAIN_STYLISED, 0.5)).toBeCloseTo(0.5, 12);
     expect(shadowBand(PLAIN_STYLISED, 0.55)).toBeCloseTo(0.84375, 12);
     expect(shadowBand(PLAIN_STYLISED, 0.7)).toBe(1);
+  });
+
+  it('the stylised sun is the radiance times the elevation fade times the shadow band', () => {
+    closeTo(stylisedSunLight(PLAIN_STYLISED, PLAIN_LIGHT), [2, 2, 2], 12);
+    closeTo(stylisedSunLight(PLAIN_STYLISED, { ...PLAIN_LIGHT, sunVisibility: 0.55 }), [1.6875, 1.6875, 1.6875], 12); // band 0.84375
+    closeTo(stylisedSunLight(PLAIN_STYLISED, { ...PLAIN_LIGHT, sunVisibility: 0.3 }), [0, 0, 0], 12);
+    closeTo(stylisedSunLight(PLAIN_STYLISED, { ...PLAIN_LIGHT, sunDirection: [Math.sqrt(0.99), 0.1, 0], sunRadiance: [2, 4, 6] }), [1, 2, 3], 12); // fade 0.5
+    closeTo(stylisedSunLight(PLAIN_STYLISED, { ...PLAIN_LIGHT, sunDirection: [0, -1, 0] }), [0, 0, 0], 12);
+  });
+
+  it('the shade form is two tones by the normal y: the sky tone facing up, the ground tone facing sideways and down', () => {
+    // Plain look: threshold 0, softness 0.1, levels (0.5, 1), ground tint (1, 0.5, 0.25), sky tint white.
+    closeTo(shadeForm(PLAIN_STYLISED, 1), [1, 1, 1], 12);
+    closeTo(shadeForm(PLAIN_STYLISED, 0.4), [1, 1, 1], 12);
+    closeTo(shadeForm(PLAIN_STYLISED, -1), [0.5, 0.25, 0.125], 12); // 0.5 x the ground tint
+    closeTo(shadeForm(PLAIN_STYLISED, -0.2), [0.5, 0.25, 0.125], 12);
+    closeTo(shadeForm(PLAIN_STYLISED, 0), [0.75, 0.625, 0.5625], 12); // the middle of the step: halfway
+    // y = 0.05: smoothstep(-0.1, 0.1, 0.05) = 0.84375 of the sky tone, 0.15625 of the ground tone.
+    closeTo(shadeForm(PLAIN_STYLISED, 0.05), [0.5 * 0.15625 + 0.84375, 0.25 * 0.15625 + 0.84375, 0.125 * 0.15625 + 0.84375], 12);
+    // A tinted, brighter sky tone and a raised threshold.
+    const cool = { ...PLAIN_STYLISED, params: { ...PLAIN_STYLISED.params, shadeFormThreshold: 0.5, shadeFormLevels: [0.5, 1.5] as const, shadeFormSkyTint: [0.5, 1, 2] as const } };
+    closeTo(shadeForm(cool, 1), [0.75, 1.5, 3], 12);
+    closeTo(shadeForm(cool, 0.3), [0.5, 0.25, 0.125], 12);
+    closeTo(shadeForm(cool, 0.5), [0.625, 0.875, 1.5625], 12);
+    // It never jumps: neighbouring normals stay close.
+    for (let i = -1000; i < 1000; i++) {
+      const a = shadeForm(PLAIN_STYLISED, i / 1000);
+      const b = shadeForm(PLAIN_STYLISED, (i + 1) / 1000);
+      for (let c = 0; c < 3; c++) expect(Math.abs(a[c] - b[c])).toBeLessThan(0.01); // steepest slope 7.5 a unit of y x 0.875
+    }
   });
 
   it('the shade light keeps the ambient luma and moves its hue toward the shade tint', () => {

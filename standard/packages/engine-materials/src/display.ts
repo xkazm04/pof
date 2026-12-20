@@ -27,19 +27,20 @@ export function srgbTransfer(v: number): number {
   return v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
 }
 
-/** One channel: `srgbTransfer(filmicCurve(curve, linear x exposure))`. */
-function displayChannel(curve: readonly number[], linear: number, exposure: number): number {
-  return srgbTransfer(filmicCurve(curve, linear * exposure));
+/** Exposure: `linear x max(exposure, 0)`. The one scale between scene radiance and the display curve's input. */
+export function applyExposure(linear: Vec3, exposure: number): Vec3 {
+  const e = Math.max(exposure, 0);
+  return [linear[0] * e, linear[1] * e, linear[2] * e];
 }
 
 /**
- * Linear radiance to display values in 0..1: each channel times `exposure` (never below 0), through the look's
- * curve, then the sRGB transfer.
+ * Linear radiance to display values in 0..1: `applyExposure`, then per channel the look's curve and the sRGB
+ * transfer: `srgbTransfer(filmicCurve(displayCurve, exposed))`.
  */
 export function toDisplay(look: LookDefinition, linear: Vec3, exposure: number): [number, number, number] {
   const curve = look.params.displayCurve;
-  const e = Math.max(exposure, 0);
-  return [displayChannel(curve, linear[0], e), displayChannel(curve, linear[1], e), displayChannel(curve, linear[2], e)];
+  const exposed = applyExposure(linear, exposure);
+  return [srgbTransfer(filmicCurve(curve, exposed[0])), srgbTransfer(filmicCurve(curve, exposed[1])), srgbTransfer(filmicCurve(curve, exposed[2]))];
 }
 
 /** A display value as an 8-bit render target stores it: clamped to 0..1, times 255, rounded to nearest. */
