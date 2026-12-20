@@ -54,7 +54,7 @@ const canvasWith = (getContext: () => unknown): FakeCanvas => ({ width: 256, hei
  */
 const RECORDED = [
   'texStorage2D', 'compressedTexSubImage2D', 'texSubImage2D', 'texParameteri', 'drawElementsInstanced', 'bindSampler', 'samplerParameteri', 'bindTexture',
-  'activeTexture', 'bindVertexArray', 'vertexAttribPointer', 'vertexAttribIPointer',
+  'activeTexture', 'bindVertexArray', 'vertexAttribPointer', 'vertexAttribIPointer', 'samplerParameterf',
 ];
 function recordingGl(o: { extensions?: string[]; failLinkAt?: number; maxTextureSize?: number; failSamplerAt?: number } = {}) {
   const calls: { name: string; args: unknown[] }[] = [];
@@ -312,21 +312,23 @@ describe('engine-exec-poof WebGL2 resources on a recording context', () => {
     ex.destroy();
   });
 
-  it('at boundary version 3 it still draws as version 2 and says so: the feature string, one colour pass, its four linked programs, and every frame rule', async () => {
+  it('at boundary version 3 it draws lit (stage 1): no boundary-v2-drawing, its programs linked per variant and counted, every frame rule, and a shadow block refused by name', async () => {
     const f = recordingGl({ maxTextureSize: 512 });
     const ex = createPoofExecutor();
     const INIT3 = { api: 'webgl2' as const, width: 64, height: 64, canvas: canvasWith(() => f.gl) };
     const r = await ex.init(INIT3);
-    expect(r.ok && r.info.features).toContain('boundary-v2-drawing');
+    expect(r.ok && r.info.features).not.toContain('boundary-v2-drawing');
+    expect(r.ok && r.info.features).not.toContain('no-shadow-map');
+    expect(r.ok && r.info.maxAnisotropy).toBe(1); // no EXT_texture_filter_anisotropic on this context
     const s = buildProbeScene();
     expect(ex.stats().passes).toEqual({}); // no frame yet
-    expect(ex.stats().pipelines).toBe(4); // two layouts, for the canvas and for a capture
+    expect(ex.stats().pipelines).toBe(4); // the unlit, opaque programs: two layouts, for the canvas and for a capture
     expect(await ex.applyResources(s.resources)).toEqual({ ok: true, seq: 1 });
     ex.applyWorld(s.world);
     expect(ex.render(s.frame)).toEqual({ drawn: true });
     const st = ex.stats();
     expect(st.passes).toEqual({ colour: { drawCalls: st.drawCalls, triangles: st.triangles, instances: st.instances } });
-    expect(st.pipelines).toBe(4); // a frame compiles nothing
+    expect(st.pipelines).toBe(4); // an unlit frame of opaque materials links nothing
     expect('shadowMapGpu' in st.resourceBytes).toBe(false); // it draws no shadow map yet
     // The look check and the other frame rules are the shared ones, in the shared words.
     const lit = buildBoundary3Scene();
@@ -342,9 +344,48 @@ describe('engine-exec-poof WebGL2 resources on a recording context', () => {
       expect(ex.stats().lastRenderError).toEqual({ frame: f.frame, message: why });
       await expect(ex.capture(f)).rejects.toThrow(why);
     }
-    // A lit frame it can honour is accepted, and drawn as version 2 draws: the new fields are ignored for now.
-    expect(ex.render({ ...lit.diffuse.views[0].frame, draw: undefined, viewport: s.frame.viewport } as never)).toEqual({ drawn: true });
+    // A lit frame links its look's variant for the layout and pass it draws, and the look's sky for that pass, once.
+    const diffuse = { ...lit.diffuse.views[0].frame, draw: undefined, viewport: s.frame.viewport };
+    expect(ex.render(diffuse)).toEqual({ drawn: true });
     expect(ex.stats().lastRenderError).toBeUndefined();
+    expect(ex.stats().pipelines).toBe(6);
+    expect(ex.render({ ...diffuse, frame: diffuse.frame + 1 })).toEqual({ drawn: true });
+    expect(ex.stats().pipelines).toBe(6);
+    // A lit frame that passes the frame rules but carries a shadow block is refused whole until part 10b draws the map.
+    const shadowed = { ...diffuse, frame: 90, shadow: lit.shadow.views[0].frame.shadow! };
+    expect(frameViolation(shadowed, { maxTextureSize: max })).toBeUndefined();
+    expect(ex.render(shadowed)).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError).toEqual({ frame: 90, message: expect.stringMatching(/shadow block.*part 10b/) });
+    await expect(ex.capture(shadowed)).rejects.toThrow(/shadow block.*part 10b/);
+    ex.destroy();
+  });
+
+  it('a lit frame samples with min(look.anisotropy, the device limit) and an unlit one without anisotropy; each anisotropy has its own sampler pair', async () => {
+    const f = recordingGl({ extensions: ['EXT_texture_filter_anisotropic'] });
+    const ex = createPoofExecutor();
+    const r = await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => f.gl) });
+    // The recording context answers 4096 for every limit, so the device's anisotropy limit is 4096 here.
+    expect(r.ok && r.info.maxAnisotropy).toBe(4096);
+    const lit = buildBoundary3Scene();
+    const d = lit.diffuse;
+    expect(await ex.applyResources(d.resources)).toEqual({ ok: true, seq: 1 });
+    expect(ex.applyWorld(d.world).ok).toBe(true);
+    const anisotropy = () => f.calls.filter((x) => x.name === 'samplerParameterf' && x.args[1] === 0x84fe).map((x) => x.args[2]);
+    // Init made the unlit pair only, with no anisotropy set.
+    expect(anisotropy()).toEqual([]);
+    const { lighting: _lighting, ...unlit } = d.views[0].frame;
+    expect(ex.render(unlit)).toEqual({ drawn: true });
+    expect(anisotropy()).toEqual([]);
+    const sampled = (): unknown[] => f.calls.filter((x) => x.name === 'bindSampler').map((x) => x.args[1]);
+    const unlitSamplers = new Set(sampled());
+    f.calls.length = 0;
+    expect(ex.render(d.views[0].frame)).toEqual({ drawn: true });
+    // The realistic look asks for 4: its repeat and clamp samplers are made with 4, the first time a lit frame draws.
+    expect(anisotropy()).toEqual([4, 4]);
+    expect(sampled().some((smp) => unlitSamplers.has(smp))).toBe(false);
+    f.calls.length = 0;
+    expect(ex.render({ ...d.views[0].frame, frame: 999 })).toEqual({ drawn: true });
+    expect(anisotropy()).toEqual([]); // made once
     ex.destroy();
   });
 
@@ -399,8 +440,8 @@ describe('engine-exec-poof WebGL2 resources on a recording context', () => {
       expect([frame, count('bindSampler')]).toEqual([frame, 10]);
       // Mesh 1's vertex array, mesh 2's, and the unbind at the end.
       expect([frame, count('bindVertexArray')]).toEqual([frame, 3]);
-      // Two groups share each vertex array at different instance offsets, so each group re-points it: 4 x (4 + 1), and 4 ids.
-      expect([frame, count('vertexAttribPointer'), count('vertexAttribIPointer')]).toEqual([frame, 20, 4]);
+      // Two groups share each vertex array at different instance offsets, so each group re-points it: 4 x (4 + 3), and 4 ids.
+      expect([frame, count('vertexAttribPointer'), count('vertexAttribIPointer')]).toEqual([frame, 28, 4]);
     }
     ex.destroy();
 
@@ -414,7 +455,7 @@ describe('engine-exec-poof WebGL2 resources on a recording context', () => {
     const pointed = (): number => g.calls.filter((x) => x.name === 'vertexAttribPointer' || x.name === 'vertexAttribIPointer').length;
     g.calls.length = 0;
     ex2.render({ ...s.frame, frame: 1, draw: undefined });
-    expect(pointed()).toBe(12);
+    expect(pointed()).toBe(16); // per group: the four matrix columns, the factor, the row tint, the light sample and the entity id
     g.calls.length = 0;
     ex2.render({ ...s.frame, frame: 2, draw: undefined });
     expect(pointed()).toBe(0);
@@ -541,8 +582,12 @@ interface FakeGpu {
   writes: { mipLevel: number; bytes: number; layout: GPUTexelCopyBufferLayout; size: number[] }[];
   /** Every call on a render pass encoder, in order. */
   passCalls: { name: string; args: unknown[] }[];
-  /** The descriptors of the pipelines created, in order. */
+  /** The descriptors of the pipelines created at init (asynchronously), in order. */
   pipelines: GPURenderPipelineDescriptor[];
+  /** The descriptors of the pipelines created during a frame (synchronously), in order. */
+  framePipelines: GPURenderPipelineDescriptor[];
+  /** The descriptors of the samplers created, in order. */
+  samplers: GPUSamplerDescriptor[];
 }
 
 function fakeDevice(o: {
@@ -556,8 +601,10 @@ function fakeDevice(o: {
   const writes: FakeGpu['writes'] = [];
   const passCalls: FakeGpu['passCalls'] = [];
   const pipelines: GPURenderPipelineDescriptor[] = [];
+  const framePipelines: GPURenderPipelineDescriptor[] = [];
+  const samplers: GPUSamplerDescriptor[] = [];
   const pass = (): Anything => anything(Object.fromEntries(
-    ['setPipeline', 'setBindGroup', 'setVertexBuffer', 'setIndexBuffer', 'drawIndexed', 'end'].map((name) => [name, (...args: unknown[]) => {
+    ['setPipeline', 'setBindGroup', 'setVertexBuffer', 'setIndexBuffer', 'drawIndexed', 'draw', 'end'].map((name) => [name, (...args: unknown[]) => {
       passCalls.push({ name, args });
     }]),
   ));
@@ -580,9 +627,14 @@ function fakeDevice(o: {
       return o.pipeline ?? Promise.resolve(anything());
     },
     createCommandEncoder: () => anything({ beginRenderPass: pass }),
-    createRenderPipeline: () => {
+    createRenderPipeline: (d: GPURenderPipelineDescriptor) => {
       calls.pipelinesSync++;
-      return anything();
+      framePipelines.push(d);
+      return anything({ label: d.label });
+    },
+    createSampler: (d: GPUSamplerDescriptor) => {
+      samplers.push(d);
+      return anything({ maxAnisotropy: d.maxAnisotropy });
     },
     createTexture: (descriptor: GPUTextureDescriptor) => {
       const t = { descriptor, destroyed: false };
@@ -599,7 +651,7 @@ function fakeDevice(o: {
       return o.pop ? o.pop(scopes.popped) : Promise.resolve(null);
     },
   });
-  return { device, calls, lose: (message) => lose({ reason: 'unknown', message }), destroyed: () => destroyed, scopes, textures, writes, passCalls, pipelines };
+  return { device, calls, lose: (message) => lose({ reason: 'unknown', message }), destroyed: () => destroyed, scopes, textures, writes, passCalls, pipelines, framePipelines, samplers };
 }
 
 const gpuWith = (requestAdapter: () => Promise<unknown>) => ({ gpu: { requestAdapter } });
@@ -727,8 +779,8 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
       expect(configured.map((c) => [c.format, c.alphaMode])).toEqual([[present, 'opaque']]);
       const targets = fake.pipelines.map((d) => [d.label, [...d.fragment!.targets].map((t) => t!.format)]);
       expect(targets).toEqual([
-        ['poof capture pms1', ['rgba8unorm', 'r32uint']], ['poof capture terrain', ['rgba8unorm', 'r32uint']],
-        ['poof present pms1', [present]], ['poof present terrain', [present]],
+        ['poof unlit/pms1/opaque/capture', ['rgba8unorm', 'r32uint']], ['poof unlit/terrain/opaque/capture', ['rgba8unorm', 'r32uint']],
+        ['poof unlit/pms1/opaque/present', [present]], ['poof unlit/terrain/opaque/present', [present]],
       ]);
       ex.destroy();
     }
@@ -770,7 +822,7 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     ex.render({ ...s.frame, draw: undefined });
     expect(ex.stats()).toMatchObject({ drawCalls: 2, instances: 102, skippedInstances: 1 });
     expect(ex.stats().resourceBytes).toEqual({
-      meshGpu: 96 + 12, meshCpu: 0, textureGpu: 0, textureCpu: 0, instanceGpu: 128 * 72, instanceCpu: 128 * 72, worldCpu: 16384 * 94,
+      meshGpu: 96 + 12, meshCpu: 0, textureGpu: 0, textureCpu: 0, instanceGpu: 128 * 88, instanceCpu: 128 * 88, worldCpu: 16384 * 94,
       presentTargetsGpu: 256 * 256 * 4, captureTargetsGpu: 0, // no capture yet: its targets do not exist
     });
     ex.destroy();
@@ -816,22 +868,24 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
     ex.destroy();
   });
 
-  it('at boundary version 3 it still draws as version 2 and says so: the feature string, one colour pass, its four pipelines, and every frame rule', async () => {
+  it('at boundary version 3 it draws lit (stage 1): no boundary-v2-drawing, its pipelines built per variant and counted, every frame rule, and a shadow block refused by name', async () => {
     const fake = fakeDevice();
     vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
     const ex = createPoofExecutor();
     const INIT3 = { ...WEBGPU, canvas: gpuCanvas() };
     const r = await ex.init(INIT3);
-    expect(r.ok && r.info.features).toContain('boundary-v2-drawing');
+    expect(r.ok && r.info.features).not.toContain('boundary-v2-drawing');
+    expect(r.ok && r.info.features).not.toContain('no-shadow-map');
+    expect(r.ok && r.info.maxAnisotropy).toBe(16);
     const s = buildProbeScene();
     expect(ex.stats().passes).toEqual({}); // no frame yet
-    expect(ex.stats().pipelines).toBe(4); // two layouts, for the canvas and for a capture
+    expect(ex.stats().pipelines).toBe(4); // the unlit, opaque pipelines: two layouts, for the canvas and for a capture
     expect(await ex.applyResources(s.resources)).toEqual({ ok: true, seq: 1 });
     ex.applyWorld(s.world);
     expect(ex.render(s.frame)).toEqual({ drawn: true });
     const st = ex.stats();
     expect(st.passes).toEqual({ colour: { drawCalls: st.drawCalls, triangles: st.triangles, instances: st.instances } });
-    expect(st.pipelines).toBe(4); // a frame compiles nothing
+    expect(st.pipelines).toBe(4); // an unlit frame of opaque materials builds nothing
     expect('shadowMapGpu' in st.resourceBytes).toBe(false); // it draws no shadow map yet
     // The look check and the other frame rules are the shared ones, in the shared words.
     const lit = buildBoundary3Scene();
@@ -847,9 +901,27 @@ describe('engine-exec-poof WebGPU without a GPU', () => {
       expect(ex.stats().lastRenderError).toEqual({ frame: f.frame, message: why });
       await expect(ex.capture(f)).rejects.toThrow(why);
     }
-    // A lit frame it can honour is accepted, and drawn as version 2 draws: the new fields are ignored for now.
-    expect(ex.render({ ...lit.diffuse.views[0].frame, draw: undefined, viewport: s.frame.viewport } as never)).toEqual({ drawn: true });
+    // A lit frame builds its look's variant for the layout and pass it draws, and the look's sky for that pass, once;
+    // the sky is drawn first, three vertices from no buffer.
+    const diffuse = { ...lit.diffuse.views[0].frame, draw: undefined, viewport: s.frame.viewport };
+    fake.passCalls.length = 0;
+    expect(ex.render(diffuse)).toEqual({ drawn: true });
     expect(ex.stats().lastRenderError).toBeUndefined();
+    expect(ex.stats().pipelines).toBe(6);
+    expect(fake.framePipelines.map((d) => d.label)).toEqual(['poof realistic-v1/sky/present', 'poof realistic-v1/pms1/opaque/present']);
+    const first = fake.passCalls.findIndex((x) => x.name === 'draw');
+    expect(fake.passCalls[first].args).toEqual([3]);
+    expect(first).toBeLessThan(fake.passCalls.findIndex((x) => x.name === 'drawIndexed'));
+    expect(ex.render({ ...diffuse, frame: diffuse.frame + 1 })).toEqual({ drawn: true });
+    expect(ex.stats().pipelines).toBe(6);
+    // A lit frame samples with min(look.anisotropy, 16): the realistic look asks for 4.
+    expect(fake.samplers.map((d) => d.maxAnisotropy)).toEqual([1, 1, 4, 4]);
+    // A lit frame that passes the frame rules but carries a shadow block is refused whole until part 10b draws the map.
+    const shadowed = { ...diffuse, frame: 90, shadow: lit.shadow.views[0].frame.shadow! };
+    expect(frameViolation(shadowed, { maxTextureSize: max })).toBeUndefined();
+    expect(ex.render(shadowed)).toEqual({ drawn: false });
+    expect(ex.stats().lastRenderError).toEqual({ frame: 90, message: expect.stringMatching(/shadow block.*part 10b/) });
+    await expect(ex.capture(shadowed)).rejects.toThrow(/shadow block.*part 10b/);
     ex.destroy();
   });
 

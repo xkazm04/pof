@@ -1,0 +1,173 @@
+/**
+ * The WebGPU backend's render pipelines, one per variant (`variants.ts`): the four unlit, opaque pipelines are built
+ * with `createRenderPipelineAsync` at init, as before the executor drew lit; every other one (a masked unlit variant, a
+ * look's variant, a look's sky) is built with `createRenderPipeline` the first time a frame draws with it, because
+ * `render` is synchronous and must draw that frame. Each pipeline is counted once when it is created (`built`, the
+ * `pipelines` of `stats()`) and kept for the executor's life; the device's destruction releases them.
+ *
+ * Bind groups, shared by every surface pipeline: group 0 the frame (the unlit frame uniform or the lit frame block,
+ * one layout for both), group 1 the material, group 2 a pms1 mesh's decode. The sky's pipeline has group 0 only.
+ */
+import type { LookId } from '@pof-std/engine-materials';
+import type { MeshLayout } from '@pof-std/engine-render3d';
+import { PMS1_LAYOUT_OFFSETS } from '@pof-std/engine-render3d';
+import { INSTANCE_BYTES, INSTANCE_OFFSETS } from '../drawGroups.ts';
+import { INIT_VARIANTS, skyKey, variantKey, type DrawPass, type Variant } from '../lit/variants.ts';
+import { LIT_LOC, litModuleWgsl, skyModuleWgsl } from './litShaders.ts';
+import { LOC, WGSL } from './shaders.ts';
+import { COLOR_FORMAT, DEPTH_FORMAT, ID_FORMAT } from './targets.ts';
+
+/** The bind group layouts and the pipeline layouts every pipeline is built against. */
+export interface GpuLayouts {
+  frame: GPUBindGroupLayout;
+  material: GPUBindGroupLayout;
+  mesh: GPUBindGroupLayout;
+  pipelines: Record<MeshLayout, GPUPipelineLayout>;
+  sky: GPUPipelineLayout;
+}
+
+export interface GpuPipelines {
+  /** Builds the variants of `INIT_VARIANTS`, asynchronously. */
+  warm(): Promise<void>;
+  /** The pipeline of a variant, built now when no frame has used it yet. */
+  get(v: Variant): GPURenderPipeline;
+  /** The sky of a look for a pass, built now when no frame has used it yet. */
+  sky(look: LookId, pass: DrawPass): GPURenderPipeline;
+  /** Pipelines built so far. */
+  built(): number;
+}
+
+/**
+ * The vertex buffers of a surface pipeline: the mesh's own (its layout's attributes; a lit `pms1` pipeline also reads
+ * the vertex normal and tangent, signed normalised bytes) and the per-instance buffer (`INSTANCE_OFFSETS`).
+ */
+function vertexBuffers(layout: MeshLayout, lit: boolean): GPUVertexBufferLayout[] {
+  const mesh: GPUVertexBufferLayout = layout === 'pms1'
+    ? {
+      arrayStride: 24, stepMode: 'vertex',
+      attributes: [
+        { shaderLocation: LOC.position, offset: PMS1_LAYOUT_OFFSETS.position, format: 'unorm16x4' },
+        { shaderLocation: LOC.uv, offset: PMS1_LAYOUT_OFFSETS.uv0, format: 'unorm16x2' },
+        { shaderLocation: LOC.tint, offset: PMS1_LAYOUT_OFFSETS.color0, format: 'unorm8x4' },
+        ...(lit
+          ? [
+            { shaderLocation: LIT_LOC.normal, offset: PMS1_LAYOUT_OFFSETS.normal, format: 'snorm8x4' as const },
+            { shaderLocation: LIT_LOC.tangent, offset: PMS1_LAYOUT_OFFSETS.tangent, format: 'snorm8x4' as const },
+          ]
+          : []),
+      ],
+    }
+    : {
+      arrayStride: 20, stepMode: 'vertex',
+      attributes: [{ shaderLocation: LOC.position, offset: 0, format: 'float32x3' }, { shaderLocation: LOC.uv, offset: 12, format: 'float32x2' }],
+    };
+  return [
+    mesh,
+    {
+      arrayStride: INSTANCE_BYTES, stepMode: 'instance',
+      attributes: [
+        ...[0, 1, 2, 3].map((c) => ({ shaderLocation: LOC.model + c, offset: INSTANCE_OFFSETS.model + c * 16, format: 'float32x4' as const })),
+        { shaderLocation: LOC.entity, offset: INSTANCE_OFFSETS.entity, format: 'uint32' },
+        { shaderLocation: LOC.color, offset: INSTANCE_OFFSETS.factor, format: 'unorm8x4' },
+        { shaderLocation: LOC.rowTint, offset: INSTANCE_OFFSETS.tint, format: 'float32x3' },
+        { shaderLocation: LOC.rowLight, offset: INSTANCE_OFFSETS.light, format: 'unorm8x4' },
+      ],
+    },
+  ];
+}
+
+/** The colour targets of a pass: the canvas's format to present, the colour and the entity id to capture. */
+const targetsOf = (pass: DrawPass, present: GPUTextureFormat): GPUColorTargetState[] =>
+  pass === 'present' ? [{ format: present }] : [{ format: COLOR_FORMAT }, { format: ID_FORMAT }];
+
+/** The unlit module's fragment entry of a pass and coverage. */
+const UNLIT_ENTRY: Record<DrawPass, Record<'opaque' | 'masked', string>> = {
+  capture: { opaque: 'fs', masked: 'fs_masked' },
+  present: { opaque: 'fs_present', masked: 'fs_present_masked' },
+};
+
+export function createLayouts(dev: GPUDevice, stages: { vertex: number; fragment: number }): GpuLayouts {
+  const both = stages.vertex | stages.fragment;
+  const frame = dev.createBindGroupLayout({ label: 'poof frame', entries: [{ binding: 0, visibility: both, buffer: { type: 'uniform' } }] });
+  const material = dev.createBindGroupLayout({
+    label: 'poof material',
+    entries: [
+      { binding: 0, visibility: stages.fragment, sampler: { type: 'filtering' } },
+      ...[1, 2, 3, 4, 5].map((binding) => ({ binding, visibility: stages.fragment, texture: { sampleType: 'float' as const, viewDimension: '2d' as const } })),
+      { binding: 6, visibility: both, buffer: { type: 'uniform' } },
+    ],
+  });
+  const mesh = dev.createBindGroupLayout({ label: 'poof decode', entries: [{ binding: 0, visibility: stages.vertex, buffer: { type: 'uniform' } }] });
+  return {
+    frame, material, mesh,
+    pipelines: {
+      pms1: dev.createPipelineLayout({ label: 'poof pms1', bindGroupLayouts: [frame, material, mesh] }),
+      terrain: dev.createPipelineLayout({ label: 'poof terrain', bindGroupLayouts: [frame, material] }),
+    },
+    sky: dev.createPipelineLayout({ label: 'poof sky', bindGroupLayouts: [frame] }),
+  };
+}
+
+export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present: GPUTextureFormat, race: <T>(p: Promise<T>) => Promise<T>): GpuPipelines {
+  const pipelines = new Map<string, GPURenderPipeline>();
+  let count = 0;
+  let unlit: GPUShaderModule | undefined;
+  const unlitModule = (): GPUShaderModule => (unlit ??= dev.createShaderModule({ label: 'poof wgsl', code: WGSL }));
+
+  /** The descriptor of a surface variant. */
+  function descriptor(v: Variant): GPURenderPipelineDescriptor {
+    const lit = v.shading !== 'unlit';
+    const module = lit
+      ? dev.createShaderModule({ label: `poof ${variantKey(v)}`, code: litModuleWgsl({ look: v.shading as LookId, layout: v.layout, masked: v.coverage === 'masked', pass: v.pass }) })
+      : unlitModule();
+    return {
+      label: `poof ${variantKey(v)}`,
+      layout: layouts.pipelines[v.layout],
+      vertex: { module, entryPoint: lit ? 'vs' : v.layout === 'pms1' ? 'vs_pms1' : 'vs_terrain', buffers: vertexBuffers(v.layout, lit) },
+      fragment: { module, entryPoint: lit ? 'fs' : UNLIT_ENTRY[v.pass][v.coverage], targets: targetsOf(v.pass, present) },
+      primitive: { topology: 'triangle-list', cullMode: 'back', frontFace: 'ccw' },
+      depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
+      multisample: { count: 1 },
+    };
+  }
+
+  function get(v: Variant): GPURenderPipeline {
+    const key = variantKey(v);
+    let p = pipelines.get(key);
+    if (!p) {
+      pipelines.set(key, (p = dev.createRenderPipeline(descriptor(v))));
+      count++;
+    }
+    return p;
+  }
+
+  return {
+    async warm() {
+      // In the order the backend has always built them: capture then present, pms1 then terrain.
+      const built = await race(Promise.all(INIT_VARIANTS.map((v) => dev.createRenderPipelineAsync(descriptor(v)))));
+      built.forEach((p, i) => pipelines.set(variantKey(INIT_VARIANTS[i]), p));
+      count += built.length;
+    },
+    get,
+    sky(look, pass) {
+      const key = skyKey(look, pass);
+      let p = pipelines.get(key);
+      if (!p) {
+        const module = dev.createShaderModule({ label: `poof ${key}`, code: skyModuleWgsl(look, pass) });
+        // One triangle over the viewport, before the surfaces: no culling, no depth written, the depth test always passes.
+        p = dev.createRenderPipeline({
+          label: `poof ${key}`, layout: layouts.sky,
+          vertex: { module, entryPoint: 'vs', buffers: [] },
+          fragment: { module, entryPoint: 'fs', targets: targetsOf(pass, present) },
+          primitive: { topology: 'triangle-list', cullMode: 'none' },
+          depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'always' },
+          multisample: { count: 1 },
+        });
+        pipelines.set(key, p);
+        count++;
+      }
+      return p;
+    },
+    built: () => count,
+  };
+}

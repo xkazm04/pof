@@ -1,9 +1,11 @@
 /** Poof's per-instance packing of a draw plan, its draw ranges by LOD and part, and its material flags. */
 import { describe, expect, it, vi } from 'vitest';
-import { defaultLights, defaultTints, buildProbeScene, createRenderWorld, emptyBatch, flatMaterial, identity, ortho, planDraw, translateScale } from '@pof-std/engine-render3d';
+import {
+  defaultLights, defaultTints, buildProbeScene, createRenderWorld, emptyBatch, flatMaterial, identity, ortho, planDraw, srgbToLinear, translateScale,
+} from '@pof-std/engine-render3d';
 import type { FrameRequest, MaterialCommand } from '@pof-std/engine-render3d';
 import {
-  FLAG, INSTANCE_BYTES, drawRange, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, type PoofMaterial,
+  FLAG, INSTANCE_BYTES, INSTANCE_OFFSETS, NORMAL_SPACE_CODE, drawRange, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, type PoofMaterial,
 } from '../src/drawGroups.ts';
 
 const COLORS = new Map<number, PoofMaterial>([1, 2, 3, 4].map((id) => {
@@ -109,7 +111,14 @@ describe('drawGroups', () => {
       op: 'createMaterial', id: 3, baseColor: [10, 20, 30, 255], textures: [4, 0, 6, 7, 0], uv: [2, 3, 0.5, 0.25], wrap: 'clamp', vertexColor: 'tint', normalSpace: 'none', kind: 'standard', coverage: 'opaque',
     };
     const m = poofMaterial(c);
-    expect(m).toEqual({ color: [10, 20, 30, 255], textures: [4, 0, 6, 7, 0], uv: [2, 3, 0.5, 0.25], wrap: 'clamp', tint: true, needsTangent: false });
+    expect(m).toEqual({
+      color: [10, 20, 30, 255], textures: [4, 0, 6, 7, 0], uv: [2, 3, 0.5, 0.25], wrap: 'clamp', tint: true, needsTangent: false,
+      masked: false, alphaCutoff: 0, normalSpace: NORMAL_SPACE_CODE.none, family: 0, water: false,
+    });
+    // Coverage, family and normal space travel with the material; the family is its slot in a look's per-family tables.
+    expect(poofMaterial({ ...c, coverage: 'masked', alphaCutoff: 0.5, family: 'stone', normalSpace: 'world' })).toMatchObject({
+      masked: true, alphaCutoff: 0.5, family: 2, normalSpace: NORMAL_SPACE_CODE.world,
+    });
     // A tangent-space normal texture needs the mesh's tangents: planDraw skips such a row on a terrain mesh.
     expect(poofMaterial({ ...c, normalSpace: 'tangent', textures: [4, 5, 6, 7, 0] }).needsTangent).toBe(true);
     expect(poofMaterial({ ...c, normalSpace: 'tangent' }).needsTangent).toBe(false); // no normal texture: nothing reads a tangent
@@ -119,6 +128,40 @@ describe('drawGroups', () => {
     expect(materialFlags(m, (id) => srgb.get(id))).toBe(FLAG.tint | FLAG.present(0) | FLAG.present(2) | FLAG.present(3) | FLAG.srgb(0) | FLAG.srgb(3));
     expect(materialFlags(poofMaterial(flatMaterial(1, [1, 1, 1, 255])), () => true)).toBe(0);
     expect([FLAG.tint, FLAG.present(0), FLAG.present(4), FLAG.srgb(0), FLAG.srgb(4)]).toEqual([1, 2, 32, 64, 1024]);
+    // The normal space in bits 11..12 and the family's slot in bits 13..16.
+    const stone = poofMaterial({ ...c, textures: [0, 5, 0, 0, 0], vertexColor: 'none', normalSpace: 'tangent', family: 'painted' });
+    expect(materialFlags(stone, () => false)).toBe(FLAG.present(1) | FLAG.normalSpace(2) | FLAG.family(8));
+    expect([FLAG.normalSpace(3), FLAG.family(15)]).toEqual([3 << 11, 15 << 13]);
+  });
+
+  it('packs each row\'s tint as decoded floats (white exactly 1) and its tint alpha and light sample as bytes', () => {
+    const { s, world } = probeWorld();
+    const b = emptyBatch(2);
+    // Entity 104's row gets a tint and a light sample.
+    const c = s.world.create!;
+    const handle = c.handles[c.entityIds.indexOf(104)];
+    b.setAttributes = { handles: Uint32Array.of(handle), tints: Uint8Array.of(255, 128, 0, 200), lights: Uint8Array.of(40, 210) };
+    expect(world.apply(b).ok).toBe(true);
+    const v = world.view();
+    const p = planDraw(v, s.frame, meshOf, colorOf);
+    const staging = new ArrayBuffer(128 * INSTANCE_BYTES);
+    const n = packInstances(v, p, staging) / INSTANCE_BYTES;
+    const at = (i: number) => i * INSTANCE_BYTES;
+    const dv = new DataView(staging);
+    const i104 = Array.from({ length: n }, (_, i) => i).find((i) => dv.getUint32(at(i) + INSTANCE_OFFSETS.entity, true) === 104)!;
+    expect(Array.from(new Float32Array(staging, at(i104) + INSTANCE_OFFSETS.tint, 3))).toEqual([1, Math.fround(srgbToLinear(128)), 0]);
+    expect(Array.from(new Uint8Array(staging, at(i104) + INSTANCE_OFFSETS.light, 4))).toEqual([200, 40, 210, 0]);
+    // A row with the default attributes: white (exactly 1, so it multiplies nothing away), opaque, full sun and sky.
+    expect(Array.from(new Float32Array(staging, at(0) + INSTANCE_OFFSETS.tint, 3))).toEqual([1, 1, 1]);
+    expect(Array.from(new Uint8Array(staging, at(0) + INSTANCE_OFFSETS.light, 4))).toEqual([255, 255, 255, 0]);
+  });
+
+  it('a water material is not ready in a lit frame (its path is part 10b) and draws like any other in an unlit one', () => {
+    const water = poofMaterial({ ...flatMaterial(6, [20, 60, 80, 255]), kind: 'water' });
+    expect(water.water).toBe(true);
+    expect(materialEntry(water, new Map())?.ready).toBe(true);
+    expect(materialEntry(water, new Map(), true)?.ready).toBe(false);
+    expect(materialEntry(poofMaterial(flatMaterial(7, [1, 2, 3, 255])), new Map(), true)?.ready).toBe(true);
   });
 
 });

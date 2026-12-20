@@ -21,10 +21,17 @@ export function expectedNotRun(features: readonly string[], executor?: string): 
   return out;
 }
 
-export function expectAllChecks(c: ProbeCell): void {
+/**
+ * The steps that need a shadow map. Poof draws lit without one until phase 3 Task 10 part 10b lands: it runs them and
+ * fails them (it may not report `no-shadow-map` to skip them), so its probe cells pass everything else and name these.
+ */
+export const NEEDS_SHADOW_MAP = ['shadow', 'shadow-part'] as const;
+
+/** Every check of a cell passed, but for the conformance steps `failing` names, which failed (default none). */
+export function expectAllChecks(c: ProbeCell, failing: readonly string[] = []): void {
   expect(c.presentation).toMatchObject({ status: c.api === 'cpu' ? 'not-applicable' : 'pass' });
   expect(c.conformance?.map((s) => s.name)).toEqual([...CONFORMANCE_STEPS]);
-  expect(c.conformance?.filter((s) => !s.ok)).toEqual([]);
+  expect(c.conformance?.filter((s) => !s.ok).map((s) => s.name)).toEqual([...failing]);
   expect(c.conformance?.slice(0, 23).filter((s) => s.notRun)).toEqual([]);
   expect(c.conformance?.filter((s) => s.notRun).map((s) => [s.name, s.detail])).toEqual(expectedNotRun(c.info?.features ?? [], c.info?.executor));
 }

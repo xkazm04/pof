@@ -1,32 +1,41 @@
 /**
- * Poof's WebGPU backend. Opaque unlit textured triangles, instanced by (mesh, LOD, part,
- * material) as `planDraw` groups them: per-instance model matrix, base colour and entity id are instance-step vertex
- * attributes in one shared buffer, so each group is one `drawIndexed` with its own `firstInstance`.
+ * Poof's WebGPU backend. Textured triangles, opaque or masked, instanced by (mesh, LOD, part, material) as `planDraw`
+ * groups them: per-instance model matrix, base colour, entity id, row tint and light sample are instance-step vertex
+ * attributes in one shared buffer (`drawGroups.ts`), so each group is one `drawIndexed` with its own `firstInstance`.
  *
- * Boundary version 3, drawing as version 2 (`boundary-v2-drawing`). This backend compiles against version 3 and applies
- * every frame rule (`frameViolation`, the look check among them), and it still draws what it drew at version 2: unlit
- * base colour, every material opaque, no row tint, no light sample, no shadow pass, and of the debug outputs the stored
- * roles only. A frame's lighting and shadow blocks, a material's kind, family and coverage and a row's tint and light
- * sample are accepted and ignored until its lit drawing lands.
+ * Boundary version 3, lit, stage 1. A frame without a lighting block is drawn unlit, as version 2 drew it, times the
+ * row's tint. A frame with one is shaded in the look it names (`litShaders.ts`, a line-by-line port of
+ * `@pof-std/engine-materials`, the twin of the WebGL2 backend's): the material and light terms of both looks on both
+ * mesh layouts, sun visibility from the bake (the light texture's far channel, or the row's sun sample), fog, exposure
+ * and the display curve, the sky where nothing is drawn, masked coverage in colour, id and depth, and every debug output.
+ * Not yet (part 10b): the shadow map, so a frame with a shadow block is refused whole, by name (`unsupported`), and the
+ * water path, so a row whose material is of kind `water` is skipped and counted in a lit frame and never drawn as
+ * something else. No look parameter is a default here: the light is the frame's lighting block (`frameBlock.ts`), and a
+ * look's own numbers are constants of the modules compiled for it (`lookConstants.ts`).
  *
  * Resources. A mesh keeps its vertex bytes as they arrive in one buffer and each LOD's indices, at the width they
  * arrive with, in a buffer of its own (a buffer is allocated in whole 4-byte words, as `writeBuffer` requires); a pms1
  * mesh also gets a small uniform with its decode. A texture is created with exactly its level count
  * (`mipLevelCount`) in the sRGB format when `srgb` (`textures.ts`), and every level is written with its own layout.
  * `meshGpu` is the vertex bytes plus every LOD's index bytes, `textureGpu` the sum of the level bytes, as they arrived.
- * A material holds a small uniform (uv transform and flags) and a bind group of its sampler (repeat or clamp:
- * trilinear, no anisotropy) and its five role textures, rebuilt when a texture it names is replaced. The device is
- * created with every compressed-texture feature the adapter offers, and a target is reported only when its feature
- * was granted.
+ * A material holds a small uniform (uv transform, flags and alpha cutoff) and, per anisotropy a frame samples with, a
+ * bind group of its sampler (repeat or clamp, trilinear) and its five role textures, rebuilt when a texture it names is
+ * replaced. An unlit frame samples without anisotropy; a lit one with `min(look.anisotropy, info.maxAnisotropy)`.
+ * WebGPU has no query for the device's limit: a sampler's `maxAnisotropy` is clamped by the implementation to what the
+ * device filters, and the Direct3D 12 adapters Chrome uses on this machine filter up to 16 (every Direct3D feature
+ * level from 10 up requires 16), so `info.maxAnisotropy` reports 16. The device is created with every compressed-texture feature the adapter
+ * offers, and a target is reported only when its feature was granted.
  *
  * Counted in no byte entry: each material's 32-byte uniform, each pms1 mesh's 48-byte decode uniform, the 144-byte
- * frame uniform, the two samplers, the 1 x 1 blank texture, and the up to 3 bytes of padding that round a vertex or
- * index buffer up to whole words. None of them is the mesh or texture bytes the boundary delivered (no
- * `ResourceBytes` entry has their scope), and the runtime's ledger reconciles against `meshGpu` and `textureGpu`, which
- * count exactly the bytes that arrived, so leaving them out keeps that reconcile exact.
+ * frame uniform and the 336-byte frame block of a lit frame, the samplers, the 1 x 1 blank texture, and the up to 3
+ * bytes of padding that round a vertex or index buffer up to whole words. None of them is the mesh or texture bytes the
+ * boundary delivered (no `ResourceBytes` entry has their scope), and the runtime's ledger reconciles against `meshGpu`
+ * and `textureGpu`, which count exactly the bytes that arrived, so leaving them out keeps that reconcile exact.
  *
- * Drawing. Four pipelines, one per mesh layout per pass, built with `createRenderPipelineAsync` at init (`shaders.ts`);
- * nothing is compiled per frame. `render` draws colour only into the canvas's current texture (configured opaque, in
+ * Drawing. One pipeline per variant (mesh layout, coverage, shading, pass: `pipelines.ts`): the four unlit, opaque ones
+ * are built with `createRenderPipelineAsync` at init, every other one, and each look's sky, the first time a frame draws
+ * with it, and all are counted in `stats().pipelines`. A lit frame without a debug output draws its sky first, one
+ * triangle over the viewport that writes no depth, then the groups over it. `render` draws colour only into the canvas's current texture (configured opaque, in
  * the canvas's preferred format: `presentFormatOf`), with a depth32float buffer of its own for the depth test, at
  * `f.viewport` size: the canvas backing store is resized first when it differs. Within one pass a vertex buffer, an
  * index buffer or a bind group is set only when it differs from what the pass has. `capture` draws into offscreen targets created on the first capture (see
@@ -42,30 +51,38 @@ import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MaterialCommand, MeshCommand, MeshLayout, RenderWorld,
   ResourceBatch, ResourceResult, TextureCommand, TextureTarget,
 } from '@pof-std/engine-render3d';
-import { BOUNDARY_2_DRAWING, BUSY_DETAIL, TEXTURE_ROLES, createResourceLedger, frameViolation, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
+import { LOOKS } from '@pof-std/engine-materials';
+import { BUSY_DETAIL, TEXTURE_ROLES, createResourceLedger, frameViolation, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
 import {
   INSTANCE_BYTES, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, type PoofMaterial,
 } from '../drawGroups.ts';
+import { FRAME_BLOCK_BYTES, FRAME_BLOCK_FLOATS, packFrameBlock } from '../lit/frameBlock.ts';
+import { lookAnisotropy } from '../lit/lookConstants.ts';
+import { drawsSky, shadingOf, unsupported, type DrawPass } from '../lit/variants.ts';
 import { GPU_TEXTURE_FORMATS, gpuFeaturesToRequest, gpuLevelCopy, gpuTextureTargets } from '../textures.ts';
-import { DECODE_UNIFORM_BYTES, FRAME_UNIFORM_BYTES, LOC, MATERIAL_UNIFORM_BYTES, WGSL } from './shaders.ts';
+import { createGpuPipelines, createLayouts, type GpuLayouts, type GpuPipelines } from './pipelines.ts';
+import { DECODE_UNIFORM_BYTES, FRAME_UNIFORM_BYTES, MATERIAL_UNIFORM_BYTES } from './shaders.ts';
 import {
-  BUFFER_USAGE, COLOR_FORMAT, DEPTH_FORMAT, ID_FORMAT, MAP_READ, PRESENT_DEPTH_BYTES_PER_PIXEL, SHADER_STAGE, TARGET_BYTES_PER_PIXEL, TEXTURE_USAGE,
+  BUFFER_USAGE, MAP_READ, PRESENT_DEPTH_BYTES_PER_PIXEL, SHADER_STAGE, TARGET_BYTES_PER_PIXEL, TEXTURE_USAGE,
   createPresentDepth, createTargets, destroyTargets, encodeReadback, presentFormatOf, unpackReadback, type Targets,
 } from './targets.ts';
 
-const FEATURES = ['opaque-triangles', 'unlit-textured', 'instanced', 'back-face-cull', 'no-transparency', BOUNDARY_2_DRAWING];
+const FEATURES = ['opaque-triangles', 'masked-coverage', 'unlit-textured', 'lit-looks', 'instanced', 'back-face-cull', 'no-transparency'];
 const FORCED = 'forceLoss() destroyed the device';
-const LAYOUTS: readonly MeshLayout[] = ['pms1', 'terrain'];
+/** The anisotropy reported as the device's limit: see the header. A lit frame applies `min(look.anisotropy, this)`. */
+const MAX_ANISOTROPY = 16;
 
 interface GpuLod { index: GPUBuffer; format: GPUIndexFormat; parts: Uint32Array }
 interface GpuMesh { layout: MeshLayout; vertex: GPUBuffer; lods: GpuLod[]; decode?: { buffer: GPUBuffer; group: GPUBindGroup }; bytes: number }
 interface GpuTexture { texture: GPUTexture; view: GPUTextureView; srgb: boolean; bytes: number }
-/** A material with its uniform and, once drawn, its bind group and the textures that group was built with. */
-interface GpuMaterial extends PoofMaterial { uniform: GPUBuffer; group?: GPUBindGroup; key?: (GpuTexture | undefined)[] }
+/** A bind group of a material, for one anisotropy, and the textures it was built with. */
+interface MaterialGroup { group: GPUBindGroup; key: (GpuTexture | undefined)[] }
+/** A material with its uniform and, once drawn, its bind group per anisotropy. */
+interface GpuMaterial extends PoofMaterial { uniform: GPUBuffer; groups: Map<number, MaterialGroup> }
 interface Pass { drawCalls: number; triangles: number; instances: number; skipped: number; ignored: number }
 interface PresentDepth { texture: GPUTexture; view: GPUTextureView; width: number; height: number }
-type Pipelines = Record<MeshLayout, GPURenderPipeline>;
-interface Layouts { frame: GPUBindGroupLayout; material: GPUBindGroupLayout; mesh: GPUBindGroupLayout; pipelines: Record<MeshLayout, GPUPipelineLayout> }
+/** The repeat and the clamp sampler of one anisotropy. */
+interface SamplerPair { repeat: GPUSampler; clamp: GPUSampler }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const align4 = (n: number): number => Math.ceil(n / 4) * 4;
@@ -111,80 +128,22 @@ function scoped<T>(dev: GPUDevice, filters: readonly GPUErrorFilter[], body: () 
   }
 }
 
-function vertexBuffers(layout: MeshLayout): GPUVertexBufferLayout[] {
-  const mesh: GPUVertexBufferLayout = layout === 'pms1'
-    ? {
-      arrayStride: 24, stepMode: 'vertex',
-      attributes: [
-        { shaderLocation: LOC.position, offset: 0, format: 'unorm16x4' },
-        { shaderLocation: LOC.uv, offset: 16, format: 'unorm16x2' },
-        { shaderLocation: LOC.tint, offset: 20, format: 'unorm8x4' },
-      ],
-    }
-    : {
-      arrayStride: 20, stepMode: 'vertex',
-      attributes: [{ shaderLocation: LOC.position, offset: 0, format: 'float32x3' }, { shaderLocation: LOC.uv, offset: 12, format: 'float32x2' }],
-    };
-  return [
-    mesh,
-    {
-      arrayStride: INSTANCE_BYTES, stepMode: 'instance',
-      attributes: [
-        ...[0, 1, 2, 3].map((c) => ({ shaderLocation: LOC.model + c, offset: c * 16, format: 'float32x4' as const })),
-        { shaderLocation: LOC.entity, offset: 64, format: 'uint32' },
-        { shaderLocation: LOC.color, offset: 68, format: 'unorm8x4' },
-      ],
-    },
-  ];
-}
-
-/** One pipeline: `present` is the canvas format for a present pipeline, undefined for a capture pipeline. */
-function pipelineDescriptor(module: GPUShaderModule, layout: GPUPipelineLayout, mesh: MeshLayout, present: GPUTextureFormat | undefined): GPURenderPipelineDescriptor {
-  return {
-    label: `poof ${present ? 'present' : 'capture'} ${mesh}`,
-    layout,
-    vertex: { module, entryPoint: mesh === 'pms1' ? 'vs_pms1' : 'vs_terrain', buffers: vertexBuffers(mesh) },
-    fragment: present
-      ? { module, entryPoint: 'fs_present', targets: [{ format: present }] }
-      : { module, entryPoint: 'fs', targets: [{ format: COLOR_FORMAT }, { format: ID_FORMAT }] },
-    primitive: { topology: 'triangle-list', cullMode: 'back', frontFace: 'ccw' },
-    depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
-    multisample: { count: 1 },
-  };
-}
-
-function createLayouts(dev: GPUDevice): Layouts {
-  const both = SHADER_STAGE.VERTEX | SHADER_STAGE.FRAGMENT;
-  const frame = dev.createBindGroupLayout({ label: 'poof frame', entries: [{ binding: 0, visibility: both, buffer: { type: 'uniform' } }] });
-  const material = dev.createBindGroupLayout({
-    label: 'poof material',
-    entries: [
-      { binding: 0, visibility: SHADER_STAGE.FRAGMENT, sampler: { type: 'filtering' } },
-      ...TEXTURE_ROLES.map((_, r) => ({ binding: r + 1, visibility: SHADER_STAGE.FRAGMENT, texture: { sampleType: 'float' as const, viewDimension: '2d' as const } })),
-      { binding: 6, visibility: both, buffer: { type: 'uniform' } },
-    ],
-  });
-  const mesh = dev.createBindGroupLayout({ label: 'poof decode', entries: [{ binding: 0, visibility: SHADER_STAGE.VERTEX, buffer: { type: 'uniform' } }] });
-  return {
-    frame, material, mesh,
-    pipelines: {
-      pms1: dev.createPipelineLayout({ label: 'poof pms1', bindGroupLayouts: [frame, material, mesh] }),
-      terrain: dev.createPipelineLayout({ label: 'poof terrain', bindGroupLayouts: [frame, material] }),
-    },
-  };
-}
-
 export function createGpuExecutor(world: RenderWorld): Executor {
   let device: GPUDevice | undefined;
   let lostMessage: string | undefined;
   /** Rejects once the device is lost; raced against every wait on the GPU so none can hang. */
   let lostRejection: Promise<never> = new Promise<never>(() => {});
-  let layouts: Layouts | undefined;
-  let capturePipelines: Pipelines | undefined;
-  let presentPipelines: Pipelines | undefined;
+  let layouts: GpuLayouts | undefined;
+  let pipelines: GpuPipelines | undefined;
+  /** The unlit frame uniform (matrices and the stored-role output) and its bind group. */
   let frameUniform: GPUBuffer | undefined;
   let frameGroup: GPUBindGroup | undefined;
-  let samplers: { repeat: GPUSampler; clamp: GPUSampler } | undefined;
+  /** The frame block of a lit frame (`frameBlock.ts`) and its bind group, in group 0's layout like the unlit one. */
+  let litUniform: GPUBuffer | undefined;
+  let litGroup: GPUBindGroup | undefined;
+  const litBlock = new Float32Array(FRAME_BLOCK_FLOATS);
+  /** The sampler pairs by anisotropy: 1 (an unlit frame) from init, a look's when its first frame is drawn. */
+  const samplers = new Map<number, SamplerPair>();
   /** 1 x 1 white: bound for a texture role the material leaves empty. */
   let blank: GpuTexture | undefined;
   let instanceBuffer: GPUBuffer | undefined;
@@ -209,8 +168,6 @@ export function createGpuExecutor(world: RenderWorld): Executor {
   let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
   /** false until the first frame of this life was drawn: `stats().passes` is empty until then. */
   let drew = false;
-  /** Render pipelines created in this life (`stats().pipelines`). */
-  let pipelinesBuilt = 0;
   const frameData = new ArrayBuffer(FRAME_UNIFORM_BYTES);
 
   const race = <T>(p: Promise<T>): Promise<T> => Promise.race([p, lostRejection]);
@@ -292,44 +249,78 @@ export function createGpuExecutor(world: RenderWorld): Executor {
   }
 
   function createMaterial(dev: GPUDevice, c: MaterialCommand): GpuMaterial {
-    return { ...poofMaterial(c), uniform: uniformBuffer(dev, 'poof material', MATERIAL_UNIFORM_BYTES) };
+    return { ...poofMaterial(c), uniform: uniformBuffer(dev, 'poof material', MATERIAL_UNIFORM_BYTES), groups: new Map() };
   }
 
-  /** The material's bind group for the textures held now; rebuilt (with its uniform) when one of them changed. */
-  function materialGroup(dev: GPUDevice, m: GpuMaterial): GPUBindGroup {
+  /** A trilinear sampler pair of one anisotropy, made the first time a frame samples with it. */
+  function samplersOf(dev: GPUDevice, anisotropy: number): SamplerPair {
+    let pair = samplers.get(anisotropy);
+    if (!pair) {
+      const sampler = (mode: GPUAddressMode): GPUSampler => dev.createSampler({
+        addressModeU: mode, addressModeV: mode, magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: anisotropy,
+      });
+      samplers.set(anisotropy, (pair = { repeat: sampler('repeat'), clamp: sampler('clamp-to-edge') }));
+    }
+    return pair;
+  }
+
+  /**
+   * The material's bind group for the textures held now, sampled with `anisotropy`; rebuilt (with its uniform) when one
+   * of them changed.
+   */
+  function materialGroup(dev: GPUDevice, m: GpuMaterial, anisotropy: number): GPUBindGroup {
     const held = m.textures.map((id) => (id === 0 ? undefined : textures.get(id)));
-    if (m.group && m.key && held.every((t, i) => t === m.key![i])) return m.group;
+    const had = m.groups.get(anisotropy);
+    if (had && held.every((t, i) => t === had.key[i])) return had.group;
     const data = new ArrayBuffer(MATERIAL_UNIFORM_BYTES);
     new Float32Array(data, 0, 4).set(m.uv);
     new Uint32Array(data, 16, 1)[0] = materialFlags(m, (id) => textures.get(id)?.srgb);
+    new Float32Array(data, 20, 1)[0] = m.alphaCutoff;
     dev.queue.writeBuffer(m.uniform, 0, data);
-    m.group = dev.createBindGroup({
+    const pair = samplersOf(dev, anisotropy);
+    const group = dev.createBindGroup({
       label: 'poof material', layout: layouts!.material,
       entries: [
-        { binding: 0, resource: m.wrap === 'repeat' ? samplers!.repeat : samplers!.clamp },
+        { binding: 0, resource: m.wrap === 'repeat' ? pair.repeat : pair.clamp },
         ...held.map((t, r) => ({ binding: r + 1, resource: (t ?? blank!).view })),
         { binding: 6, resource: { buffer: m.uniform } },
       ],
     });
-    m.key = held;
-    return m.group;
+    m.groups.set(anisotropy, { group, key: held });
+    return group;
   }
 
-  /** Uploads the frame's instances and uniform, then records its draws into `pass` and ends it. */
-  function draw(dev: GPUDevice, pass: GPURenderPassEncoder, f: FrameRequest, pipelines: Pipelines): void {
+  /** Uploads the frame's instances and uniform, then records its draws for `drawPass` into `pass` and ends it. */
+  function draw(dev: GPUDevice, pass: GPURenderPassEncoder, f: FrameRequest, drawPass: DrawPass): void {
     const v = world.view();
-    const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures));
+    const shading = shadingOf(f);
+    const lit = f.lighting !== undefined;
+    const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures, lit));
     ensureInstances(dev, plan.instances);
     const bytes = packInstances(v, plan, staging);
     if (bytes > 0) dev.queue.writeBuffer(instanceBuffer!, 0, staging, 0, bytes);
-    const fd = new Float32Array(frameData);
-    fd.set(f.projection, 0);
-    fd.set(f.view, 16);
-    // Of the debug outputs only a stored role is drawn yet (boundary-v2-drawing); the lit ones draw the colour.
-    new Int32Array(frameData, 128, 1)[0] = f.debugOutput?.kind === 'role' ? TEXTURE_ROLES.indexOf(f.debugOutput.role) : -1;
-    dev.queue.writeBuffer(frameUniform!, 0, frameData);
+    // An unlit frame samples as version 2 did; a lit one with the look's anisotropy, as far as the device applies it.
+    const anisotropy = lit ? lookAnisotropy(LOOKS[f.lighting!.look], MAX_ANISOTROPY) : 1;
+    if (shading === 'unlit') {
+      // The unlit frame uniform: the matrices and the stored-role output (-1 for none), the one debug output it holds.
+      const fd = new Float32Array(frameData);
+      fd.set(f.projection, 0);
+      fd.set(f.view, 16);
+      new Int32Array(frameData, 128, 1)[0] = f.debugOutput?.kind === 'role' ? TEXTURE_ROLES.indexOf(f.debugOutput.role) : -1;
+      dev.queue.writeBuffer(frameUniform!, 0, frameData);
+      pass.setBindGroup(0, frameGroup!);
+    } else {
+      // The frame block of a lit frame: the matrices, the camera and the lighting block as the frame gives them.
+      packFrameBlock(f, litBlock);
+      dev.queue.writeBuffer(litUniform!, 0, litBlock);
+      pass.setBindGroup(0, litGroup!);
+    }
+    if (drawsSky(f)) {
+      // The sky first: one triangle over the viewport that writes no depth, so every group draws over it.
+      pass.setPipeline(pipelines!.sky(f.lighting!.look, drawPass));
+      pass.draw(3);
+    }
 
-    pass.setBindGroup(0, frameGroup!);
     pass.setVertexBuffer(1, instanceBuffer!);
     // What this pass has set: a pass keeps its vertex buffers, index buffer and bind groups across pipelines, so each
     // is set again only when the group needs another one.
@@ -341,12 +332,12 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     let triangles = 0;
     for (const c of plan.groups) {
       const m = c.mesh;
-      const p = pipelines[m.layout];
+      const p = pipelines!.get({ layout: m.layout, coverage: c.material.masked ? 'masked' : 'opaque', shading, pass: drawPass });
       if (p !== current) {
         pass.setPipeline(p);
         current = p;
       }
-      const group = materialGroup(dev, c.material);
+      const group = materialGroup(dev, c.material, anisotropy);
       if (group !== material) {
         pass.setBindGroup(1, group);
         material = group;
@@ -382,6 +373,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     presentDepth?.texture.destroy();
     instanceBuffer?.destroy();
     frameUniform?.destroy();
+    litUniform?.destroy();
     blank?.texture.destroy();
     try {
       canvasContext?.unconfigure();
@@ -399,11 +391,12 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     staging = new ArrayBuffer(0);
     frameUniform = undefined;
     frameGroup = undefined;
+    litUniform = undefined;
+    litGroup = undefined;
     blank = undefined;
-    samplers = undefined;
+    samplers.clear();
     layouts = undefined;
-    capturePipelines = undefined;
-    presentPipelines = undefined;
+    pipelines = undefined;
     canvas = undefined;
     canvasContext = undefined;
     device = undefined;
@@ -447,8 +440,6 @@ export function createGpuExecutor(world: RenderWorld): Executor {
   return {
     async init(o: ExecutorInit): Promise<InitResult> {
       if (device) return { ok: false, reason: 'init-failed', detail: 'already initialised' };
-      // A life starts here: what an earlier, failed init built does not count.
-      pipelinesBuilt = 0;
       drew = false;
       const unavailable = (detail: string): InitResult => ({ ok: false, reason: 'api-unavailable', detail });
       const failed = (detail: string): InitResult => ({ ok: false, reason: 'init-failed', detail });
@@ -487,22 +478,18 @@ export function createGpuExecutor(world: RenderWorld): Executor {
         textureTargets = gpuTextureTargets(dev.features ?? new Set());
         applying = false;
         ledger = createResourceLedger();
-        const l = (layouts = createLayouts(dev));
+        const l = (layouts = createLayouts(dev, { vertex: SHADER_STAGE.VERTEX, fragment: SHADER_STAGE.FRAGMENT }));
         frameUniform = uniformBuffer(dev, 'poof frame', FRAME_UNIFORM_BYTES);
         frameGroup = dev.createBindGroup({ label: 'poof frame', layout: l.frame, entries: [{ binding: 0, resource: { buffer: frameUniform } }] });
-        const sampler = (mode: GPUAddressMode): GPUSampler => dev.createSampler({
-          addressModeU: mode, addressModeV: mode, magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 1,
-        });
-        samplers = { repeat: sampler('repeat'), clamp: sampler('clamp-to-edge') };
+        litUniform = uniformBuffer(dev, 'poof lit frame', FRAME_BLOCK_BYTES);
+        litGroup = dev.createBindGroup({ label: 'poof lit frame', layout: l.frame, entries: [{ binding: 0, resource: { buffer: litUniform } }] });
+        samplersOf(dev, 1);
         const white = dev.createTexture({ label: 'poof blank', size: [1, 1], format: 'rgba8unorm', mipLevelCount: 1, usage: TEXTURE_USAGE.TEXTURE_BINDING | TEXTURE_USAGE.COPY_DST });
         blank = { texture: white, view: white.createView(), srgb: false, bytes: 0 };
         dev.queue.writeTexture({ texture: white }, new Uint8Array([255, 255, 255, 255]), { bytesPerRow: 4, rowsPerImage: 1 }, [1, 1]);
-        const module = dev.createShaderModule({ label: 'poof wgsl', code: WGSL });
-        const built = await race(Promise.all([undefined, presentFormat].flatMap((present) => LAYOUTS.map((mesh) =>
-          dev.createRenderPipelineAsync(pipelineDescriptor(module, l.pipelines[mesh], mesh, present))))));
-        pipelinesBuilt += built.length;
-        capturePipelines = { pms1: built[0], terrain: built[1] };
-        presentPipelines = { pms1: built[2], terrain: built[3] };
+        // A life starts here: what an earlier, failed init built does not count.
+        pipelines = createGpuPipelines(dev, l, presentFormat, race);
+        await pipelines.warm();
         ensureInstances(dev, 0);
         popped = true;
         const error = await race(popScopes(dev, 1));
@@ -533,8 +520,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       const named = ai ? (ai.description || [ai.vendor, ai.architecture, ai.device].filter((s) => s !== '').join(' ')) : '';
       const info: ExecutorInfo = {
         executor: 'poof', api: 'webgpu', adapter: named !== '' ? named : 'webgpu', features: [...FEATURES], textureTargets: [...textureTargets], maxTextureSize,
-        // No anisotropy is applied yet (boundary-v2-drawing): the device's limit is read when lit drawing lands.
-        maxAnisotropy: 1,
+        maxAnisotropy: MAX_ANISOTROPY,
       };
       return { ok: true, info };
     },
@@ -562,7 +548,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       const issued = ++renders;
       if (lostMessage !== undefined) return notDrawn(f.frame, lostDetail());
       if (!canvasContext || !canvas) return notDrawn(f.frame, noSurface ?? 'no presentation surface');
-      const bad = frameViolation(f, { maxTextureSize });
+      const bad = frameViolation(f, { maxTextureSize }) ?? unsupported(f);
       if (bad !== undefined) return notDrawn(f.frame, bad);
       const { width: w, height: h } = f.viewport;
       if (canvas.width !== w) canvas.width = w;
@@ -584,7 +570,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
             colorAttachments: [{ view: out.createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' }],
             depthStencilAttachment: { view: presentDepth.view, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
           });
-          draw(dev, pass, f, presentPipelines!);
+          draw(dev, pass, f, 'present');
           dev.queue.submit([encoder.finish()]);
         }));
       } catch (e) {
@@ -605,7 +591,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       const dev = live();
       // Never read a lost device: its buffers would map to nothing, and that is not a measurement.
       if (lostMessage !== undefined) throw new Error(`capture failed: ${lostDetail()}`);
-      const bad = frameViolation(f, { maxTextureSize });
+      const bad = frameViolation(f, { maxTextureSize }) ?? unsupported(f);
       if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       const { width: w, height: h } = f.viewport;
       const { value, error } = scoped(dev, ['out-of-memory', 'validation'], () => {
@@ -624,7 +610,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
           ],
           depthStencilAttachment: { view: t.depthView, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
         });
-        draw(dev, pass, f, capturePipelines!);
+        draw(dev, pass, f, 'capture');
         const readback = encodeReadback(dev, encoder, t);
         dev.queue.submit([encoder.finish()]);
         return { readback, t };
@@ -652,9 +638,10 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
         ignoredHandles: last.ignored,
-        // One pass: a capture writes colour and entity ids together, and there is no shadow pass yet.
+        // One pass: a capture writes colour and entity ids together, and there is no shadow pass yet (part 10b). The sky's
+        // triangle is part of the colour pass and is not one of the plan's draw groups, so it is not counted.
         passes: drew ? { colour: { drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances } } : {},
-        pipelines: pipelinesBuilt,
+        pipelines: pipelines?.built() ?? 0,
         resourceBytes: {
           meshGpu,
           meshCpu: 0, // mesh data is uploaded and not kept
@@ -686,7 +673,6 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       releaseAll();
       last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
       drew = false;
-      pipelinesBuilt = 0;
     },
   };
 }

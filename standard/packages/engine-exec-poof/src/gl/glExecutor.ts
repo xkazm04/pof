@@ -1,31 +1,41 @@
 /**
- * Poof's WebGL2 backend. Opaque unlit textured triangles, instanced by (mesh, LOD, part,
- * material) as `planDraw` groups them: per-instance model matrix, base colour and entity id are instance attributes,
- * so each group is one draw call.
+ * Poof's WebGL2 backend. Textured triangles, opaque or masked, instanced by (mesh, LOD, part, material) as `planDraw`
+ * groups them: per-instance model matrix, base colour, entity id, row tint and light sample are instance attributes
+ * (`drawGroups.ts`), so each group is one draw call.
  *
- * Boundary version 3, drawing as version 2 (`boundary-v2-drawing`). This backend compiles against version 3 and applies
- * every frame rule (`frameViolation`, the look check among them), and it still draws what it drew at version 2: unlit
- * base colour, every material opaque, no row tint, no light sample, no shadow pass, and of the debug outputs the stored
- * roles only. A frame's lighting and shadow blocks, a material's kind, family and coverage and a row's tint and light
- * sample are accepted and ignored until its lit drawing lands.
+ * Boundary version 3, lit, stage 1. A frame without a lighting block is drawn unlit, as version 2 drew it, times the
+ * row's tint. A frame with one is shaded in the look it names (`litShaders.ts`, a line-by-line port of
+ * `@pof-std/engine-materials`): the material and light terms of both looks on both mesh layouts, sun visibility from
+ * the bake (the light texture's far channel, or the row's sun sample), fog, exposure and the display curve, the sky
+ * where nothing is drawn, masked coverage in colour, id and depth, and every debug output. Not yet (part 10b): the
+ * shadow map, so a frame with a shadow block is refused whole, by name (`unsupported`), and the water path, so a row
+ * whose material is of kind `water` is skipped and counted in a lit frame and never drawn as something else. No look
+ * parameter is a default here: the light is the frame's lighting block (`frameBlock.ts`), and a look's own numbers are
+ * constants of the shaders compiled for it (`lookConstants.ts`).
  *
  * Resources. A mesh keeps its vertex bytes as they arrive in one buffer and each LOD's indices, at the width they
  * arrive with, in a buffer of its own, with one vertex array per LOD; its parts tables stay on the CPU to choose each
  * draw's index range. A texture gets immutable storage of exactly its level count (`texStorage2D`, `TEXTURE_MAX_LEVEL`
  * the last level), every level uploaded with its own size, in the sRGB internal format when `srgb` (`textures.ts`).
  * `meshGpu` is the vertex bytes plus every LOD's index bytes, `textureGpu` the sum of the level bytes, as they arrived.
- * Two sampler objects (repeat and clamp: trilinear, no anisotropy) are bound by the material's wrap; all five role
- * textures are bound (a 1 x 1 white texture where a role is empty). Within one pass a texture, a sampler or a vertex
+ * Two sampler objects per anisotropy in use (repeat and clamp, trilinear) are bound by the material's wrap: an unlit
+ * frame samples without anisotropy, a lit one with `min(look.anisotropy, info.maxAnisotropy)`, the device's limit being
+ * that of `EXT_texture_filter_anisotropic`, or 1 without the extension. All five role textures are bound (a 1 x 1 white
+ * texture where a role is empty). Within one pass a texture, a sampler or a vertex
  * array is bound only when it differs from what the unit or the context has, and a LOD's instance attributes are
  * pointed again only when its group starts at another instance than the last time that vertex array was drawn (WebGL2
  * has no base instance, so the offset lives in the attribute pointers, which the vertex array remembers across frames).
  *
- * Counted in no byte entry: the two sampler objects, the 1 x 1 blank texture (4 bytes) and the linked programs. None
+ * Counted in no byte entry: the sampler objects, the 1 x 1 blank texture (4 bytes), the 336-byte frame block of a lit
+ * frame and the linked programs. None
  * of them is a mesh or texture applied through applyResources (no `ResourceBytes` entry has their scope), and the
  * runtime's ledger reconciles against `meshGpu` and `textureGpu` only, so leaving them out cannot unbalance it.
  * Material and decode values are program uniforms set per draw, not buffers, so they hold no bytes of their own.
  *
- * Drawing. Four programs, one per mesh layout per pass, linked at init (`shaders.ts`). `render` draws colour only
+ * Drawing. One program per variant (mesh layout, coverage, shading, pass: `programs.ts`): the four unlit, opaque ones
+ * are linked at init, every other one, and each look's sky, the first time a frame draws with it, and all are counted
+ * in `stats().pipelines`. A lit frame without a debug output draws its sky first, one triangle over the viewport with
+ * the depth test off, then the groups over it. `render` draws colour only
  * into the canvas's default framebuffer (the context has a depth buffer and no antialiasing), at `f.viewport` size:
  * the canvas backing store is resized first when it differs. `capture` draws into an offscreen framebuffer, created on
  * the first capture: colour 0 RGBA8 (the picture), colour 1 RG32UI (entity id, and the window depth's float bits),
@@ -49,14 +59,24 @@ import type {
   Capture, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MeshCommand, MeshDecode, MeshLayout, RenderWorld,
   ResourceBatch, ResourceResult, TextureCommand, TextureTarget,
 } from '@pof-std/engine-render3d';
-import { BOUNDARY_2_DRAWING, BUSY_DETAIL, TEXTURE_ROLES, createResourceLedger, frameViolation, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
+import { LOOKS } from '@pof-std/engine-materials';
+import { BUSY_DETAIL, PMS1_LAYOUT_OFFSETS, TEXTURE_ROLES, createResourceLedger, frameViolation, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
 import {
-  INSTANCE_BYTES, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, type PoofMaterial,
+  INSTANCE_BYTES, INSTANCE_OFFSETS, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, poofMaterial, type PoofMaterial,
 } from '../drawGroups.ts';
+import { FRAME_BLOCK_BYTES, FRAME_BLOCK_FLOATS, packFrameBlock } from '../lit/frameBlock.ts';
+import { lookAnisotropy } from '../lit/lookConstants.ts';
+import { drawsSky, shadingOf, unsupported, type DrawPass } from '../lit/variants.ts';
 import { GL_TEXTURE_FORMATS, glTextureTargets, levelSize } from '../textures.ts';
-import { CAPTURE_FRAGMENT_SHADER, LOC, PMS1_VERTEX_SHADER, PRESENT_FRAGMENT_SHADER, ROLE_SAMPLERS, TERRAIN_VERTEX_SHADER } from './shaders.ts';
+import { FRAME_BLOCK_BINDING, LIT_LOC } from './litShaders.ts';
+import { createGlPrograms, type GlProgram, type GlPrograms } from './programs.ts';
+import { LOC } from './shaders.ts';
 
-const FEATURES = ['opaque-triangles', 'unlit-textured', 'instanced', 'back-face-cull', 'no-transparency', BOUNDARY_2_DRAWING];
+const FEATURES = ['opaque-triangles', 'masked-coverage', 'unlit-textured', 'lit-looks', 'instanced', 'back-face-cull', 'no-transparency'];
+/** `EXT_texture_filter_anisotropic`: the sampler parameter and the device's limit. */
+const ANISOTROPY_EXTENSION = 'EXT_texture_filter_anisotropic';
+const TEXTURE_MAX_ANISOTROPY = 0x84fe;
+const MAX_TEXTURE_MAX_ANISOTROPY = 0x84ff;
 /** Bytes per pixel of the three capture attachments: RGBA8 + RG32UI + DEPTH_COMPONENT24 (stored as 4). */
 const CAPTURE_BYTES_PER_PIXEL = 4 + 8 + 4;
 /**
@@ -82,32 +102,29 @@ interface GlMesh { layout: MeshLayout; vbo: WebGLBuffer; lods: GlLod[]; decode: 
 interface GlTexture { texture: WebGLTexture; srgb: boolean; bytes: number }
 interface Target { fbo: WebGLFramebuffer; color: WebGLTexture; idDepth: WebGLTexture; depth: WebGLTexture; width: number; height: number }
 interface Pass { drawCalls: number; triangles: number; instances: number; skipped: number; ignored: number }
-interface Program {
-  program: WebGLProgram;
-  view: WebGLUniformLocation | null;
-  projection: WebGLUniformLocation | null;
-  uvTransform: WebGLUniformLocation | null;
-  flags: WebGLUniformLocation | null;
-  role: WebGLUniformLocation | null;
-  positionOffset: WebGLUniformLocation | null;
-  positionScale: WebGLUniformLocation | null;
-  uvDecode: WebGLUniformLocation | null;
-}
-type Programs = Record<MeshLayout, Program>;
+/** The repeat and the clamp sampler of one anisotropy. */
+interface SamplerPair { repeat: WebGLSampler; clamp: WebGLSampler }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-const VERTEX_SOURCE: Record<MeshLayout, string> = { pms1: PMS1_VERTEX_SHADER, terrain: TERRAIN_VERTEX_SHADER };
 
 export function createGlExecutor(world: RenderWorld): Executor {
   let gl: WebGL2RenderingContext | undefined;
   let canvas: HTMLCanvasElement | OffscreenCanvas | undefined;
-  /** Every program this backend linked, so a part-way init and `destroy` delete them all. */
-  let linked: WebGLProgram[] = [];
-  let capturePrograms: Programs | undefined;
-  let presentPrograms: Programs | undefined;
-  /** The two samplers, each kept as soon as it exists, so a failure creating the second still deletes the first. */
-  let repeatSampler: WebGLSampler | undefined;
-  let clampSampler: WebGLSampler | undefined;
+  /** Every program this backend linked (`programs.ts`), so a part-way init and `destroy` delete them all. */
+  let programs: GlPrograms | undefined;
+  /** Every sampler, each kept as soon as it exists, so a failure creating one still deletes those before it. */
+  let samplerObjects: WebGLSampler[] = [];
+  /** The sampler pairs by anisotropy: 1 (an unlit frame) from init, a look's when its first frame is drawn. */
+  const samplers = new Map<number, SamplerPair>();
+  /** The most anisotropy the device applies: the extension's limit, or 1 without it. */
+  let maxAnisotropy = 1;
+  /** The frame block of a lit frame: its uniform buffer and the floats written to it. */
+  let frameBuffer: WebGLBuffer | undefined;
+  const frameBlock = new Float32Array(FRAME_BLOCK_FLOATS);
+  /** A vertex array with no attribute: the sky's triangle comes from the vertex index alone. */
+  let skyArray: WebGLVertexArrayObject | undefined;
+  /** Counts draws (`render` and `capture`), so a program's per-frame uniforms are set once in each. */
+  let draws = 0;
   /** 1 x 1 white RGBA8: bound for a texture role the material leaves empty. */
   let blank: WebGLTexture | undefined;
   let instanceBuffer: WebGLBuffer | undefined;
@@ -126,8 +143,6 @@ export function createGlExecutor(world: RenderWorld): Executor {
   let last: Pass = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
   /** false until the first frame of this life was drawn: `stats().passes` is empty until then. */
   let drew = false;
-  /** Programs linked in this life (`stats().pipelines`). */
-  let programsLinked = 0;
   /** What each texture unit has during one pass (reset when a pass starts: uploads and captures rebind in between). */
   const unitTexture: (WebGLTexture | undefined)[] = TEXTURE_ROLES.map(() => undefined);
   const unitSampler: (WebGLSampler | undefined)[] = TEXTURE_ROLES.map(() => undefined);
@@ -143,69 +158,24 @@ export function createGlExecutor(world: RenderWorld): Executor {
     return lost;
   }
 
-  function compile(g: WebGL2RenderingContext, type: number, src: string): WebGLShader {
-    const s = g.createShader(type);
-    if (!s) throw new Error('createShader returned null');
-    g.shaderSource(s, src);
-    g.compileShader(s);
-    if (!g.getShaderParameter(s, g.COMPILE_STATUS)) {
-      const log = g.getShaderInfoLog(s) ?? '';
-      g.deleteShader(s);
-      throw new Error(`shader compile failed: ${log}`);
-    }
-    return s;
-  }
-
-  /** Links one program; its shaders are deleted whatever happens, and a program that fails to link is deleted. */
-  function link(g: WebGL2RenderingContext, vertex: string, fragment: string): WebGLProgram {
-    const vs = compile(g, g.VERTEX_SHADER, vertex);
-    let fs: WebGLShader | undefined;
-    let p: WebGLProgram | null = null;
-    try {
-      fs = compile(g, g.FRAGMENT_SHADER, fragment);
-      p = g.createProgram();
-      if (!p) throw new Error('createProgram returned null');
-      g.attachShader(p, vs);
-      g.attachShader(p, fs);
-      g.linkProgram(p);
-      if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(`program link failed: ${g.getProgramInfoLog(p) ?? ''}`);
-      programsLinked++;
-      return p;
-    } catch (e) {
-      if (p) g.deleteProgram(p);
-      throw e;
-    } finally {
-      g.deleteShader(vs);
-      if (fs) g.deleteShader(fs);
-    }
-  }
-
-  function programFor(g: WebGL2RenderingContext, layout: MeshLayout, fragment: string): Program {
-    const program = link(g, VERTEX_SOURCE[layout], fragment);
-    linked.push(program);
-    const at = (name: string) => g.getUniformLocation(program, name);
-    g.useProgram(program);
-    ROLE_SAMPLERS.forEach((name, unit) => g.uniform1i(at(name), unit));
-    g.useProgram(null);
-    return {
-      program, view: at('u_view'), projection: at('u_projection'), uvTransform: at('u_uvTransform'), flags: at('u_flags'), role: at('u_role'),
-      positionOffset: at('u_positionOffset'), positionScale: at('u_positionScale'), uvDecode: at('u_uvDecode'),
-    };
-  }
-
-  function programsFor(g: WebGL2RenderingContext, fragment: string): Programs {
-    const pms1 = programFor(g, 'pms1', fragment);
-    return { pms1, terrain: programFor(g, 'terrain', fragment) };
-  }
-
-  function sampler(g: WebGL2RenderingContext, wrap: number): WebGLSampler {
+  /** A trilinear sampler of one wrap; `anisotropy` above 1 is set through the extension, which `maxAnisotropy` says is there. */
+  function sampler(g: WebGL2RenderingContext, wrap: number, anisotropy: number): WebGLSampler {
     const s = g.createSampler();
     if (!s) throw new Error('createSampler returned null');
+    samplerObjects.push(s);
     g.samplerParameteri(s, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR);
     g.samplerParameteri(s, g.TEXTURE_MAG_FILTER, g.LINEAR);
     g.samplerParameteri(s, g.TEXTURE_WRAP_S, wrap);
     g.samplerParameteri(s, g.TEXTURE_WRAP_T, wrap);
+    if (anisotropy > 1) g.samplerParameterf(s, TEXTURE_MAX_ANISOTROPY, anisotropy);
     return s;
+  }
+
+  /** The repeat and clamp samplers of `anisotropy`, made the first time a frame samples with it. */
+  function samplersOf(g: WebGL2RenderingContext, anisotropy: number): SamplerPair {
+    let pair = samplers.get(anisotropy);
+    if (!pair) samplers.set(anisotropy, (pair = { repeat: sampler(g, g.REPEAT, anisotropy), clamp: sampler(g, g.CLAMP_TO_EDGE, anisotropy) }));
+    return pair;
   }
 
   function texture(g: WebGL2RenderingContext, internal: number, w: number, h: number): WebGLTexture {
@@ -296,6 +266,11 @@ export function createGlExecutor(world: RenderWorld): Executor {
       g.vertexAttribPointer(LOC.uv, 2, g.UNSIGNED_SHORT, true, 24, 16);
       g.enableVertexAttribArray(LOC.tint);
       g.vertexAttribPointer(LOC.tint, 4, g.UNSIGNED_BYTE, true, 24, 20);
+      // The normal and the tangent (w the bitangent's sign) as signed normalised bytes: read by the lit programs only.
+      g.enableVertexAttribArray(LIT_LOC.normal);
+      g.vertexAttribPointer(LIT_LOC.normal, 4, g.BYTE, true, 24, PMS1_LAYOUT_OFFSETS.normal);
+      g.enableVertexAttribArray(LIT_LOC.tangent);
+      g.vertexAttribPointer(LIT_LOC.tangent, 4, g.BYTE, true, 24, PMS1_LAYOUT_OFFSETS.tangent);
     } else {
       g.vertexAttribPointer(LOC.position, 3, g.FLOAT, false, 20, 0);
       g.vertexAttribPointer(LOC.uv, 2, g.FLOAT, false, 20, 12);
@@ -308,6 +283,10 @@ export function createGlExecutor(world: RenderWorld): Executor {
     g.vertexAttribDivisor(LOC.color, 1);
     g.enableVertexAttribArray(LOC.entity);
     g.vertexAttribDivisor(LOC.entity, 1);
+    g.enableVertexAttribArray(LOC.rowTint);
+    g.vertexAttribDivisor(LOC.rowTint, 1);
+    g.enableVertexAttribArray(LOC.rowLight);
+    g.vertexAttribDivisor(LOC.rowLight, 1);
   }
 
   function createMesh(g: WebGL2RenderingContext, c: MeshCommand): GlMesh {
@@ -379,15 +358,36 @@ export function createGlExecutor(world: RenderWorld): Executor {
   function bindInstances(g: WebGL2RenderingContext, first: number): void {
     const base = first * INSTANCE_BYTES;
     g.bindBuffer(g.ARRAY_BUFFER, instanceBuffer!);
-    for (let c = 0; c < 4; c++) g.vertexAttribPointer(LOC.model + c, 4, g.FLOAT, false, INSTANCE_BYTES, base + c * 16);
-    g.vertexAttribIPointer(LOC.entity, 1, g.UNSIGNED_INT, INSTANCE_BYTES, base + 64);
-    g.vertexAttribPointer(LOC.color, 4, g.UNSIGNED_BYTE, true, INSTANCE_BYTES, base + 68);
+    for (let c = 0; c < 4; c++) g.vertexAttribPointer(LOC.model + c, 4, g.FLOAT, false, INSTANCE_BYTES, base + INSTANCE_OFFSETS.model + c * 16);
+    g.vertexAttribIPointer(LOC.entity, 1, g.UNSIGNED_INT, INSTANCE_BYTES, base + INSTANCE_OFFSETS.entity);
+    g.vertexAttribPointer(LOC.color, 4, g.UNSIGNED_BYTE, true, INSTANCE_BYTES, base + INSTANCE_OFFSETS.factor);
+    g.vertexAttribPointer(LOC.rowTint, 3, g.FLOAT, false, INSTANCE_BYTES, base + INSTANCE_OFFSETS.tint);
+    g.vertexAttribPointer(LOC.rowLight, 4, g.UNSIGNED_BYTE, true, INSTANCE_BYTES, base + INSTANCE_OFFSETS.light);
   }
 
-  /** Draws the frame with `programs` into the bound framebuffer, which the caller has cleared and sized to `w` x `h`. */
-  function draw(g: WebGL2RenderingContext, f: FrameRequest, programs: Programs, w: number, h: number): void {
+  /**
+   * The sky behind a lit frame: one triangle over the viewport, drawn before the groups with the depth test off, so it
+   * writes no depth and every group draws over it. The frame block is bound and written by the caller.
+   */
+  function drawSky(g: WebGL2RenderingContext, f: FrameRequest, pass: DrawPass): void {
+    if (!skyArray) {
+      const array = g.createVertexArray();
+      if (!array) throw new Error('createVertexArray returned null');
+      skyArray = array;
+    }
+    g.useProgram(programs!.sky(f.lighting!.look, pass).program);
+    g.bindVertexArray(skyArray);
+    g.disable(g.DEPTH_TEST);
+    g.drawArrays(g.TRIANGLES, 0, 3);
+    g.enable(g.DEPTH_TEST);
+  }
+
+  /** Draws the frame for `pass` into the bound framebuffer, which the caller has cleared and sized to `w` x `h`. */
+  function draw(g: WebGL2RenderingContext, f: FrameRequest, pass: DrawPass, w: number, h: number): void {
     const v = world.view();
-    const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures));
+    const shading = shadingOf(f);
+    const lit = f.lighting !== undefined;
+    const plan = planDraw(v, f, (id) => meshEntry(meshes.get(id)), (id) => materialEntry(materials.get(id), textures, lit));
     ensureInstances(g, plan.instances);
     const bytes = packInstances(v, plan, staging);
     if (bytes > 0) {
@@ -395,17 +395,20 @@ export function createGlExecutor(world: RenderWorld): Executor {
       g.bufferSubData(g.ARRAY_BUFFER, 0, new Uint8Array(staging), 0, bytes);
     }
     g.viewport(0, 0, w, h);
-    // Of the debug outputs only a stored role is drawn yet (boundary-v2-drawing); the lit ones draw the colour.
-    const role = f.debugOutput?.kind === 'role' ? TEXTURE_ROLES.indexOf(f.debugOutput.role) : -1;
-    for (const layout of LAYOUTS) {
-      const p = programs[layout];
-      g.useProgram(p.program);
-      g.uniformMatrix4fv(p.view, false, f.view);
-      g.uniformMatrix4fv(p.projection, false, f.projection);
-      g.uniform1i(p.role, role);
+    const drawing = ++draws;
+    if (shading !== 'unlit') {
+      // The frame block of a lit frame: the matrices, the camera and the lighting block as the frame gives them.
+      packFrameBlock(f, frameBlock);
+      g.bindBufferBase(g.UNIFORM_BUFFER, FRAME_BLOCK_BINDING, frameBuffer!);
+      g.bufferSubData(g.UNIFORM_BUFFER, 0, frameBlock);
+      if (drawsSky(f)) drawSky(g, f, pass);
     }
+    // A stored texture role is the one debug output the unlit programs hold; a lit program reads its output's code from the frame block.
+    const role = f.debugOutput?.kind === 'role' ? TEXTURE_ROLES.indexOf(f.debugOutput.role) : -1;
+    // An unlit frame samples as version 2 did; a lit one with the look's anisotropy, as far as the device applies it.
+    const pair = samplersOf(g, lit ? lookAnisotropy(LOOKS[f.lighting!.look], maxAnisotropy) : 1);
     const srgbOf = (id: number): boolean | undefined => textures.get(id)?.srgb;
-    let current: Program | undefined;
+    let current: GlProgram | undefined;
     let boundVao: WebGLVertexArrayObject | undefined;
     unitTexture.fill(undefined);
     unitSampler.fill(undefined);
@@ -413,10 +416,20 @@ export function createGlExecutor(world: RenderWorld): Executor {
     let triangles = 0;
     for (const c of plan.groups) {
       const m = c.mesh;
-      const p = programs[m.layout];
+      const mat = c.material;
+      const p = programs!.get({ layout: m.layout, coverage: mat.masked ? 'masked' : 'opaque', shading, pass });
       if (p !== current) {
         g.useProgram(p.program);
         current = p;
+        if (p.setIn !== drawing) {
+          // An unlit program's per-frame uniforms, set the first time this draw uses it (a lit one has the frame block).
+          if (shading === 'unlit') {
+            g.uniformMatrix4fv(p.view, false, f.view);
+            g.uniformMatrix4fv(p.projection, false, f.projection);
+            g.uniform1i(p.role, role);
+          }
+          p.setIn = drawing;
+        }
       }
       if (m.layout === 'pms1') {
         const d = m.decode;
@@ -424,10 +437,10 @@ export function createGlExecutor(world: RenderWorld): Executor {
         g.uniform3f(p.positionScale, d.positionScale[0], d.positionScale[1], d.positionScale[2]);
         g.uniform4f(p.uvDecode, d.uvOffset[0], d.uvOffset[1], d.uvScale[0], d.uvScale[1]);
       }
-      const mat = c.material;
       g.uniform4f(p.uvTransform, mat.uv[0], mat.uv[1], mat.uv[2], mat.uv[3]);
       g.uniform1ui(p.flags, materialFlags(mat, srgbOf));
-      const s = mat.wrap === 'repeat' ? repeatSampler! : clampSampler!;
+      if (mat.masked) g.uniform1f(p.alphaCutoff, mat.alphaCutoff);
+      const s = mat.wrap === 'repeat' ? pair.repeat : pair.clamp;
       for (let r = 0; r < TEXTURE_ROLES.length; r++) {
         const t = textures.get(mat.textures[r])?.texture ?? blank!;
         if (unitTexture[r] !== t) {
@@ -505,9 +518,10 @@ export function createGlExecutor(world: RenderWorld): Executor {
       for (const t of textures.values()) g.deleteTexture(t.texture);
       if (target) deleteTarget(g, target);
       if (instanceBuffer) g.deleteBuffer(instanceBuffer);
-      for (const p of linked) g.deleteProgram(p);
-      if (repeatSampler) g.deleteSampler(repeatSampler);
-      if (clampSampler) g.deleteSampler(clampSampler);
+      if (frameBuffer) g.deleteBuffer(frameBuffer);
+      if (skyArray) g.deleteVertexArray(skyArray);
+      programs?.release();
+      for (const s of samplerObjects) g.deleteSampler(s);
       if (blank) g.deleteTexture(blank);
     }
     meshes.clear();
@@ -517,11 +531,11 @@ export function createGlExecutor(world: RenderWorld): Executor {
     instanceBuffer = undefined;
     instanceCapacity = 0;
     staging = new ArrayBuffer(0);
-    linked = [];
-    capturePrograms = undefined;
-    presentPrograms = undefined;
-    repeatSampler = undefined;
-    clampSampler = undefined;
+    frameBuffer = undefined;
+    skyArray = undefined;
+    programs = undefined;
+    samplerObjects = [];
+    samplers.clear();
     blank = undefined;
   }
 
@@ -567,8 +581,6 @@ export function createGlExecutor(world: RenderWorld): Executor {
   return {
     async init(o: ExecutorInit): Promise<InitResult> {
       if (gl) return { ok: false, reason: 'init-failed', detail: 'already initialised' };
-      // A life starts here: what an earlier, failed init linked does not count.
-      programsLinked = 0;
       drew = false;
       const unavailable = (detail: string): InitResult => ({ ok: false, reason: 'api-unavailable', detail });
       if (o.api !== 'webgl2') return unavailable(`the WebGL2 backend draws api 'webgl2' only, not '${o.api}'`);
@@ -596,10 +608,17 @@ export function createGlExecutor(world: RenderWorld): Executor {
         g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, false);
         g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE);
-        capturePrograms = programsFor(g, CAPTURE_FRAGMENT_SHADER);
-        presentPrograms = programsFor(g, PRESENT_FRAGMENT_SHADER);
-        repeatSampler = sampler(g, g.REPEAT);
-        clampSampler = sampler(g, g.CLAMP_TO_EDGE);
+        // A life starts here: what an earlier, failed init linked does not count.
+        programs = createGlPrograms(g);
+        programs.warm();
+        maxAnisotropy = g.getExtension(ANISOTROPY_EXTENSION) !== null ? Math.max(1, Math.floor(g.getParameter(MAX_TEXTURE_MAX_ANISOTROPY) as number)) : 1;
+        samplersOf(g, 1);
+        const block = g.createBuffer();
+        if (!block) throw new Error('createBuffer returned null');
+        frameBuffer = block;
+        g.bindBuffer(g.UNIFORM_BUFFER, block);
+        g.bufferData(g.UNIFORM_BUFFER, FRAME_BLOCK_BYTES, g.DYNAMIC_DRAW);
+        g.bindBuffer(g.UNIFORM_BUFFER, null);
         const white = g.createTexture();
         if (!white) throw new Error('createTexture returned null');
         blank = white;
@@ -625,8 +644,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       const info: ExecutorInfo = {
         executor: 'poof', api: 'webgl2',
         adapter: typeof renderer === 'string' && renderer !== '' ? renderer : 'webgl2',
-        // No anisotropy is applied yet (boundary-v2-drawing): the device's limit is read when lit drawing lands.
-        features: [...FEATURES], textureTargets: [...textureTargets], maxTextureSize, maxAnisotropy: 1,
+        features: [...FEATURES], textureTargets: [...textureTargets], maxTextureSize, maxAnisotropy,
       };
       return { ok: true, info };
     },
@@ -653,7 +671,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       const g = live();
       const l = lostNow(g);
       if (l) return notDrawn(f.frame, l);
-      const bad = frameViolation(f, { maxTextureSize });
+      const bad = frameViolation(f, { maxTextureSize }) ?? unsupported(f);
       if (bad !== undefined) return notDrawn(f.frame, bad);
       const { width: w, height: h } = f.viewport;
       const c = canvas!;
@@ -666,7 +684,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
       let threw: string | undefined;
       try {
-        draw(g, f, presentPrograms!, w, h);
+        draw(g, f, 'present', w, h);
       } catch (e) {
         threw = `render threw: ${message(e)}`;
       }
@@ -685,7 +703,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       // On a lost context readPixels writes nothing: never return those zeros as a measurement.
       const l = lostNow(g);
       if (l) throw new Error(`capture failed: ${l}`);
-      const bad = frameViolation(f, { maxTextureSize });
+      const bad = frameViolation(f, { maxTextureSize }) ?? unsupported(f);
       if (bad !== undefined) throw new Error(`capture failed: ${bad}`);
       const { width: w, height: h } = f.viewport;
       const t = captureTarget(g, w, h);
@@ -696,7 +714,7 @@ export function createGlExecutor(world: RenderWorld): Executor {
       g.clearBufferfv(g.DEPTH, 0, [1]);
       let c: Capture;
       try {
-        draw(g, f, capturePrograms!, w, h);
+        draw(g, f, 'capture', w, h);
         g.bindFramebuffer(g.FRAMEBUFFER, null);
         c = readBack(g, t);
       } catch (e) {
@@ -722,9 +740,10 @@ export function createGlExecutor(world: RenderWorld): Executor {
       return {
         drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances, skippedInstances: last.skipped,
         ignoredHandles: last.ignored,
-        // One pass: a capture writes colour and entity ids together, and there is no shadow pass yet.
+        // One pass: a capture writes colour and entity ids together, and there is no shadow pass yet (part 10b). The sky's
+        // triangle is part of the colour pass and is not one of the plan's draw groups, so it is not counted.
         passes: drew ? { colour: { drawCalls: last.drawCalls, triangles: last.triangles, instances: last.instances } } : {},
-        pipelines: programsLinked,
+        pipelines: programs!.linked(),
         resourceBytes: {
           meshGpu,
           meshCpu: 0, // mesh data is uploaded and not kept
@@ -759,7 +778,6 @@ export function createGlExecutor(world: RenderWorld): Executor {
       canvas = undefined;
       last = { drawCalls: 0, triangles: 0, instances: 0, skipped: 0, ignored: 0 };
       drew = false;
-      programsLinked = 0;
     },
   };
 }
