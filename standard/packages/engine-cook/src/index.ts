@@ -12,3 +12,7 @@ export * from './verify/transcode.ts';
 export * from './catalogWriter.ts';
 export * from './verify/verify.ts';
 export * from './verify/report.ts';
+export * from './bitmapFont.ts';
+export * from './flatRaster.ts';
+export * from './paintTemplate.ts';
+export * from './costumeValidator.ts';

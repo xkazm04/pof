@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The asset compiler (cook) of the 3D trial: the gate log, blob store, cook cache, GLB reader, mesh and texture stages, catalog writer, and the independent verifier with its software views and command line.",
+  "description": "The asset compiler (cook) of the 3D trial: the gate log, blob store, cook cache, GLB reader, mesh and texture stages, catalog writer, the paintable template tool (template images from UV islands, a flat rasteriser, the costume validator and island padding), and the independent verifier with its software views and command line.",
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts"
