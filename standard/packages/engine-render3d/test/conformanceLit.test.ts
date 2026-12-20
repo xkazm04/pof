@@ -523,10 +523,18 @@ describe('the steps that are not one shading term', () => {
   it('water: every colour is waterFragment\'s, the scroll moves the deep sample far beyond the tolerance, and the shadow frame reads the map', () => {
     const s = scene.water;
     const c = (view: number, sample: number): readonly number[] => s.views[view].samples[sample].color;
-    // Views: realistic now (shore, deep, shallower), realistic +30 s (deep), stylised now, stylised +30 s, realistic shadowed (shallower).
-    expect(s.views.map((v) => [v.frame.lighting!.look, v.frame.tick, v.frame.shadow !== undefined, v.samples.length])).toEqual([
-      ['realistic-v1', 0, false, 3], ['realistic-v1', 1800, false, 1], ['stylised-v1', 0, false, 3], ['stylised-v1', 1800, false, 1], ['realistic-v1', 0, true, 1],
+    // Views: realistic now (shore, deep, shallower), realistic +30 s (deep), stylised now, stylised +30 s, realistic shadowed (shallower),
+    // then the debug outputs on water: normal, ambient, roughness in both looks, radiance, and visibility in the shadowed frame.
+    expect(s.views.map((v) => [v.frame.lighting!.look, v.frame.tick, v.frame.shadow !== undefined, v.samples.length, v.frame.debugOutput?.kind ?? '-'])).toEqual([
+      ['realistic-v1', 0, false, 3, '-'], ['realistic-v1', 1800, false, 1, '-'], ['stylised-v1', 0, false, 3, '-'], ['stylised-v1', 1800, false, 1, '-'],
+      ['realistic-v1', 0, true, 1, '-'],
+      ['realistic-v1', 0, false, 2, 'normal'], ['realistic-v1', 0, false, 2, 'ambient'], ['realistic-v1', 0, false, 1, 'roughness'], ['stylised-v1', 0, false, 1, 'roughness'],
+      ['realistic-v1', 0, false, 2, 'radiance'], ['realistic-v1', 0, true, 2, 'visibility'],
     ]);
+    // Each debug output tells its samples apart (normal, ambient, radiance: shore against deep or deep against shallower;
+    // visibility: under the caster against in the sun), and the two looks' roughness apart (0.12 against 1, no lobe).
+    for (const v of [5, 6, 9, 10]) expect(far(c(v, 0), c(v, 1)), `view ${v}`).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
+    expect([c(7, 0), c(8, 0)]).toEqual([[31, 31, 31], [255, 255, 255]]);
     for (const [now, later] of [[0, 1], [2, 3]]) expect(far(c(now, 1), c(later, 0))).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
     expect(far(c(0, 2), c(4, 0))).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
     // The shore and the deep water differ, in both looks.

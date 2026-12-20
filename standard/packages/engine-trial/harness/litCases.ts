@@ -18,6 +18,12 @@
  *    one has no normal texture, so its wave normal is the vertex normal, and its vertex colour's alpha 255 is 4 m deep);
  *    an unlit frame draws it as base colour, and so does the stored-role output of a lit frame, which shows a role's
  *    stored texels whatever the material's kind.
+ *  - `water-mip-bias`: the water path's two wave samples minified, with the look's `normalMipBias`: a wave texture whose
+ *    level 0 differs from its other levels, one texel a pixel, so the first sample (`waterUv`'s a, at uv) is at level 0
+ *    plus the bias and the second (b, at twice uv) one level further. The realistic look (no `normalMipBias`) reads level
+ *    0 then level 1, the stylised one (`normalMipBias` 2) levels 2 and 3, both the coarse normal; an executor that
+ *    ignored the bias on water would read level 0 first in the stylised look too. (That the samples take
+ *    `normalMipBias` and not `colourMipBias`, equal in both looks today, is the shader source test's.)
  *
  * And the cases of the shadow map and of degenerate light (`litShadowCases.ts`, Task 10b): `shadow-kernel`,
  * `shadow-biases`, `shadow-equality`, `shadow-fade-position`, `shadow-fade-path` (Review Focus 4), `masked-mips` (Review
@@ -39,7 +45,7 @@ import { compareView } from './conformance.ts';
 import { degenerateLight, maskedMips, shadowBiases, shadowEquality, shadowFadePath, shadowFadePosition, shadowKernel } from './litShadowCases.ts';
 
 export const LIT_CASES = [
-  'sky-perspective', 'terrain-lit', 'normal-mip-bias', 'masked-lit', 'water-paths', 'shadow-kernel', 'shadow-biases', 'shadow-equality', 'shadow-fade-position',
+  'sky-perspective', 'terrain-lit', 'normal-mip-bias', 'masked-lit', 'water-paths', 'water-mip-bias', 'shadow-kernel', 'shadow-biases', 'shadow-equality', 'shadow-fade-position',
   'shadow-fade-path', 'masked-mips', 'degenerate-light',
 ] as const;
 export type LitCaseName = (typeof LIT_CASES)[number];
@@ -207,6 +213,34 @@ function maskedLit(): Case {
   return { resources: { seq: 1, commands: [texturedQuad(1) as MeshCommand, half, material] }, world, views };
 }
 
+function waterMipBias(): Case {
+  // Level 0 faces the camera; every other level leans 0.8 toward -x in tangent space: under the reference light the sky
+  // the water reflects then differs, so the colour tells the levels apart (by 92 and 79, measured from waterFragment).
+  const fine: Rgba = [128, 128, 255, 255];
+  const coarse: Rgba = [Math.round((-0.8 * 0.5 + 0.5) * 255), 128, Math.round((0.6 * 0.5 + 0.5) * 255), 255];
+  // 32 x 32 on a 32-pixel quad: one texel a pixel, so sample a is at level 0 + bias and sample b, at twice uv, one level up.
+  const texture = rgba8Texture(2, 32, 32, false, (_x, _y, level) => (level === 0 ? fine : coarse), 6);
+  const water: MaterialCommand = { ...flatMaterial(1, [255, 255, 255, 255]), textures: [0, 2, 0, 0, 0], normalSpace: 'tangent', kind: 'water' };
+  const { world, handles } = worldOf([{ entity: 941, mesh: 1, material: 1, at: LEFT() }]);
+  const at = (f: FrameRequest, normalA: Rgba, normalB: Rgba): [number, number, number] =>
+    waterFragment(f, { texels: { normalA, normalB }, depthAlpha: 1, light: [255, 255], position: pixelAt(16, 32, -5), ...QUAD_FRAGMENT }).color;
+  const views = LOOK_LIST.map((id, k): ConformanceView => {
+    const frame = litFrame(744 + k, id, handles);
+    const bias = 'normalMipBias' in LOOKS[id].params ? LOOKS[id].params.normalMipBias : 0;
+    const first = bias >= 1 ? coarse : fine;
+    return {
+      frame,
+      samples: [{ name: `${id}: the wave samples at levels ${bias} and ${bias + 1}`, x: 16, y: 32, entityId: 941, color: at(frame, first, coarse), depth: depthAt(-5) }],
+    };
+  });
+  // The other answer, the bias ignored (stylised) or applied where the look has none (realistic), must give another colour.
+  const wrong = LOOK_LIST.map((id, k) => apart(at(views[k].frame, id === 'stylised-v1' ? fine : coarse, coarse), views[k].samples[0].color));
+  return {
+    resources: { seq: 1, commands: [texturedQuad(1) as MeshCommand, texture, water] }, world, views,
+    ...(Math.min(...wrong) > 12 ? {} : { meaningless: `the other level differs by only ${wrong.join(' and ')} in the two looks` }),
+  };
+}
+
 function waterPaths(): Case {
   // The water's base-colour texture holds (70, 130, 150); its factor is white, so unlit it draws the texel as it is.
   const texel: Rgba = [70, 130, 150, 255];
@@ -245,6 +279,7 @@ function waterPaths(): Case {
 
 const BUILD: Record<LitCaseName, () => Case> = {
   'sky-perspective': skyPerspective, 'terrain-lit': terrainLit, 'normal-mip-bias': normalMipBias, 'masked-lit': maskedLit, 'water-paths': waterPaths,
+  'water-mip-bias': waterMipBias,
   'shadow-kernel': shadowKernel, 'shadow-biases': shadowBiases, 'shadow-equality': shadowEquality, 'shadow-fade-position': shadowFadePosition, 'shadow-fade-path': shadowFadePath,
   'masked-mips': maskedMips, 'degenerate-light': degenerateLight,
 };

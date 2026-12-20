@@ -12,7 +12,7 @@ import type { FixtureQuad, LitColourSteps, LitSample, LitStep, LitView } from '.
 import { CONFORMANCE_FAR, CONFORMANCE_NEAR, FULL, LEFT, MID_TONE, RIGHT, WHITE, baseFrame, pixelAt, quad, quarterTurn, sample, texturedQuad, worldOf } from './conformanceParts.ts';
 import type { ConformanceView, DrawnStep } from './conformanceParts.ts';
 import { ROW_PART } from './frame.ts';
-import type { FrameLighting, FrameRequest, FrameShadow } from './frame.ts';
+import type { DebugOutput, FrameLighting, FrameRequest, FrameShadow } from './frame.ts';
 import { createHandlePool } from './handles.ts';
 import { frameMaterialTime, litFragment, unlitFragment, waterFragment, waterUv } from './litRules.ts';
 import { ortho, translateScale } from './mat4.ts';
@@ -72,8 +72,10 @@ export interface Boundary3Scene extends LitColourSteps {
    * light in both looks: a sample at the shore (depth 0: the shallow colour lit like the bed) and one in deep water at
    * tick 0, the deep one again 30 seconds later (each scroll moves its sample by half a tile, onto the other half: the
    * colour differs), and a shallower one in the sun and again in a frame with a shadow block under a caster (visibility
-   * from the map). Needs
-   * texture levels and a shadow map.
+   * from the map). Then each debug output on water, from `waterFragment`: the wave normal (shore and deep), the water
+   * body's light without the sun (deep and shallower), the roughness in both looks (the stylised one has none: 1), the
+   * radiance over 2 (shore and deep) and the sun visibility under the caster and in the sun. Needs texture levels and a
+   * shadow map.
    */
   water: LitStep;
 }
@@ -246,8 +248,10 @@ function waterStep(): LitStep {
   const DEEP: [number, number] = [40, 10];
   // 0.46 m of water: the sun's share of the colour is larger than in deep water, so the map's shadow shows.
   const MID: [number, number] = [40, 42];
-  const frame = (n: number, look: LookId, tick: number, shadowed: boolean): FrameRequest => {
-    const f: FrameRequest = { ...litFrame(n, look), tick, alpha: 0, draw: { handles: Uint32Array.of(handles[0]), lods: new Uint8Array(1) } };
+  const frame = (n: number, look: LookId, tick: number, shadowed: boolean, debugOutput?: DebugOutput): FrameRequest => {
+    const f: FrameRequest = {
+      ...litFrame(n, look), tick, alpha: 0, draw: { handles: Uint32Array.of(handles[0]), lods: new Uint8Array(1) }, ...(debugOutput ? { debugOutput } : {}),
+    };
     return shadowed ? { ...f, shadow: { ...shadowBlock(0.9), draw: { handles: Uint32Array.of(handles[1]), lods: new Uint8Array(1), parts: Uint16Array.of(ROW_PART) } } } : f;
   };
   const map = shadowMapOf([{ x: 0.5, y: -0.65, half: 0.5, z: -3 }]);
@@ -277,6 +281,18 @@ function waterStep(): LitStep {
   }
   const shadowed = frame(n++, 'realistic-v1', 0, true);
   views.push({ frame: shadowed, samples: [at(shadowed, 'realistic-v1: the shallower water under a caster, visibility from the map', MID)] });
+  // The debug outputs on water, each its own frame: the wave normal, the water body's light without the sun, the look's
+  // water roughness (1 in the stylised look, which has none), the radiance over its range, and the sun visibility.
+  const debug = (look: LookId, d: DebugOutput, shadow: boolean, points: [string, [number, number]][]): void => {
+    const f = frame(n++, look, 0, shadow, d);
+    views.push({ frame: f, samples: points.map(([what, p]) => at(f, `${look}: ${what} (${d.kind})`, p)) });
+  };
+  debug('realistic-v1', { kind: 'normal' }, false, [['the shore', SHORE], ['deep water', DEEP]]);
+  debug('realistic-v1', { kind: 'ambient' }, false, [['deep water', DEEP], ['shallower water', MID]]);
+  debug('realistic-v1', { kind: 'roughness' }, false, [['deep water', DEEP]]);
+  debug('stylised-v1', { kind: 'roughness' }, false, [['deep water', DEEP]]);
+  debug('realistic-v1', { kind: 'radiance', max: 2 }, false, [['the shore', SHORE], ['deep water', DEEP]]);
+  debug('realistic-v1', { kind: 'visibility' }, true, [['shallower water under a caster', MID], ['deep water in the sun', DEEP]]);
   return {
     isolates: 'the water path: depth from the vertex colour\'s alpha, the two scrolling wave samples blended and turned by the row\'s tangent frame, material time, and sun visibility from the map',
     resources: { seq: 1, commands: [texturedQuad(1), flatMaterial(1, [...WHITE]), mesh, wave, base, material] }, world, views, needs: ['texture-levels', 'shadow-map'],

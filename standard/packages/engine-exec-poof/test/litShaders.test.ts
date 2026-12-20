@@ -62,6 +62,19 @@ describe('lit shader sources', () => {
     expect(realistic).not.toContain('coarseTexel');
   });
 
+  it('the water path samples both wave places with normalMipBias, never colourMipBias, on both APIs', () => {
+    const glsl = waterFragmentGlsl({ look: 'stylised-v1', pass: 'capture' }, SPLIT);
+    expect(glsl).toContain('const float normalMipBias = 1.0;');
+    expect(glsl).toContain('texture(u_t1, uvs.xy, normalMipBias)');
+    expect(glsl).toContain('texture(u_t1, uvs.zw, normalMipBias)');
+    expect(glsl).not.toMatch(/texture\([^)]*colourMipBias\)/);
+    const wgsl = waterModuleWgsl({ look: 'stylised-v1', pass: 'capture' }, SPLIT);
+    expect(wgsl).toContain('const normalMipBias: f32 = 1.0;');
+    expect(wgsl).toContain('textureSampleBias(t1, samp, uvs.xy, normalMipBias)');
+    expect(wgsl).toContain('textureSampleBias(t1, samp, uvs.zw, normalMipBias)');
+    expect(wgsl).not.toMatch(/textureSample\w*\([^)]*colourMipBias\)/);
+  });
+
   it('the GLSL and WGSL ports define the same functions, in both looks, layouts and passes, and so does the sky', () => {
     for (const look of ['realistic-v1', 'stylised-v1'] as const) {
       for (const layout of ['pms1', 'terrain'] as const) {

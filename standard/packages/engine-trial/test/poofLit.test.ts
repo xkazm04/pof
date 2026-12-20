@@ -224,7 +224,7 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
         expect(r.info!.maxAnisotropy).toBeGreaterThanOrEqual(1);
       }, RESULT_MS);
 
-      it(`b. ${api}: mode=lit-cases: the sky's per-pixel view ray under a perspective projection, a lit terrain surface, the normal mip bias, masked coverage lit, a water row on each path`, async ({ skip }) => {
+      it(`b. ${api}: mode=lit-cases: the sky's per-pixel view ray under a perspective projection, a lit terrain surface, the normal mip bias, masked coverage lit, a water row on each path, the water's normal mip bias`, async ({ skip }) => {
         if (!GPU) skip(NEEDS_GPU);
         const { world: r, page } = await open(mini!, `mode=lit-cases&world=mini&executor=poof&api=${api}`);
         await page.close();
