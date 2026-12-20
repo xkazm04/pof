@@ -97,9 +97,12 @@ describe('holes and terrainHoles', () => {
 });
 
 describe('the thresholds file', () => {
-  it('holds the starting values of R25 and the shrunk-entity rule of R26, frozen after the calibration of Task 16', () => {
+  it('holds the values of R25 and the shrunk-entity rule of R26, frozen after the calibration of Task 16, with idDiffMax tightened to 0.001 by ruling R40', () => {
+    // R40: 0.001 is 57 pixels of a 320 x 180 capture, 4.75 times the worst disagreement seen on any real GPU cell (12 pixels), and it would
+    // have rejected nothing seen; under 0.005 (288 pixels) most entities, which have fewer than 6 pixels and no interior pixel, were unjudged.
+    // The one change to the frozen file, made before any executor comparison was recorded.
     expect(T).toEqual({
-      idDiffMax: 0.005, interiorDiffMax: 0, largestRegionReport: 12, missingEntityMinPixels: 6, depthAbsMetres: 0.02, depthRel: 0.002, depthQuantile: 0.999,
+      idDiffMax: 0.001, interiorDiffMax: 0, largestRegionReport: 12, missingEntityMinPixels: 6, depthAbsMetres: 0.02, depthRel: 0.002, depthQuantile: 0.999,
       shrunkEntityMinPixels: 24, shrunkEntityKeep: 0.5, frozen: true,
     });
   });
@@ -113,16 +116,16 @@ describe('compareCapture', () => {
     });
   });
 
-  it('a 5 by 5 block of wrong ids in the interior fails on interiorDiff, with idDiff under 0.5 %; its size is a note', () => {
+  it('a 4 by 5 block of wrong ids in the interior fails on interiorDiff, with idDiff under 0.1 %; its size is a note', () => {
     const got = scene();
-    paint(got, 20, 40, 5, 5, 7);
+    paint(got, 20, 40, 4, 5, 7);
     const r = cmp(scene(), got);
     expect(r.idDiff).toBeLessThan(T.idDiffMax);
-    expect(r.largestRegion).toBe(25);
-    expect(r.interiorDiff).toBeCloseTo(25 / (W * H), 9);
+    expect(r.largestRegion).toBe(20);
+    expect(r.interiorDiff).toBeCloseTo(20 / (W * H), 9);
     expect(r.pass).toBe(false);
     expect(failed(r)).toEqual([expect.stringContaining('interiorDiff')]);
-    expect(r.notes).toEqual(['largestRegion 25 pixels is above 12 (reported, not a condition)']);
+    expect(r.notes).toEqual(['largestRegion 20 pixels is above 12 (reported, not a condition)']);
   });
 
   it('an entity with 20 reference pixels and none in the capture is listed missing', () => {
@@ -208,14 +211,23 @@ describe('compareCapture', () => {
       paint(got, SPLIT, HORIZON, 1, 6, 0);
       only(got, 'terrainLost');
     });
-    it('shrunk: the rock keeps 36 of its 100 reference pixels (its two-pixel rim drawn as ground)', () => {
+    it('shrunk: a post 2 pixels wide keeps 12 of its 30 reference pixels (its top 9 rows drawn as ground)', () => {
+      // Two pixels wide, so it has no interior pixel, and it loses 18 pixels, inside the idDiff threshold of R40 (24 here).
+      const ref = scene();
+      paint(ref, 40, 50, 2, 15, 12);
+      const got = copy(ref);
+      paint(got, 40, 50, 2, 9, 5);
+      only(got, 'shrunk', ref);
+    });
+    it('shrunk and idDiff together: the rock keeps 36 of its 100 reference pixels (its two-pixel rim drawn as ground), 64 pixels over the threshold too', () => {
       const got = scene();
       // Only the rim within two pixels of the rock's edge is not interior, so no interior pixel changes.
       paint(got, ROCK.x, ROCK.y, ROCK.w, 2, 6);
       paint(got, ROCK.x, ROCK.y + 8, ROCK.w, 2, 6);
       paint(got, ROCK.x, ROCK.y + 2, 2, 6, 6);
       paint(got, ROCK.x + 8, ROCK.y + 2, 2, 6, 6);
-      only(got, 'shrunk');
+      const r = cmp(scene(), got);
+      expect(failed(r)).toEqual([expect.stringContaining('idDiff 0.2667 % (64 pixels)'), expect.stringContaining('shrunk entities 7')]);
     });
     it('terrainHoles: an enclosed crack the reference shares (writeReferences refuses such a reference; the rule still holds)', () => {
       const ref = scene();
@@ -342,8 +354,29 @@ describe('compareCapture', () => {
     });
   });
 
-  describe('what correct rasterisers may differ on passes', () => {
-    it('a one-pixel shift of a 10 by 30 silhouette', () => {
+  describe('the idDiff threshold of ruling R40 (0.1 % of the picture)', () => {
+    /** A 320 x 180 capture, the reference size: terrain 5 above row 90 and terrain 6 from it on, with that edge one row lower over the first `shifted` columns. */
+    const edge = (shifted: number): Capture => {
+      const w = 320;
+      const h = 180;
+      const entityIds = new Uint32Array(w * h);
+      const depth = new Float32Array(w * h).fill(zOf(20));
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) entityIds[y * w + x] = y < 90 || (y === 90 && x < shifted) ? 5 : 6;
+      return { width: w, height: h, color: new Uint8Array(w * h * 4), entityIds, depth };
+    };
+    it('at the reference size 57 differing silhouette pixels pass and 58 fail, on idDiff alone', () => {
+      // 0.001 x 57,600 = 57.6: the worst seen on a real GPU cell is 12.
+      const pass = cmp(edge(0), edge(57));
+      expect([pass.pixels, pass.idDiff, pass.interiorDiff]).toEqual([57_600, 57 / 57_600, 0]);
+      expect(pass.pass, pass.why.join(' | ')).toBe(true);
+      const fail = cmp(edge(0), edge(58));
+      expect(fail.pass).toBe(false);
+      expect(fail.why).toEqual([expect.stringContaining('idDiff 0.1007 % (58 pixels) is above 0.1000 %')]);
+      // The worst disagreement seen (12 pixels) is far inside it; the old 0.5 % let 288 through.
+      expect(cmp(edge(0), edge(12)).pass).toBe(true);
+      expect(cmp(edge(0), edge(288)).why).toEqual([expect.stringContaining('idDiff')]);
+    });
+    it('a one-pixel shift of both sides of a 10 by 30 silhouette (60 pixels, 0.25 %) passed under 0.5 % and now fails, on idDiff alone', () => {
       const ref = scene();
       paint(ref, 20, 40, 10, 30, 8);
       const got = copy(ref);
@@ -351,12 +384,28 @@ describe('compareCapture', () => {
       paint(got, 30, 40, 1, 30, 8);
       const r = cmp(ref, got);
       expect(r.idDiff).toBeCloseTo(60 / (W * H), 9);
+      expect([r.interiorDiff, r.missingEntities, r.extraEntities, r.shrunkEntities]).toEqual([0, [], [], []]);
+      expect(r.pass).toBe(false);
+      expect(r.why).toEqual([expect.stringContaining('idDiff 0.2500 % (60 pixels) is above 0.1000 %')]);
+      // The same captures under the threshold the file held before R40.
+      expect(compareCapture(ref, got, CAM, { ...T, idDiffMax: 0.005 }, TERRAIN).pass).toBe(true);
+    });
+  });
+
+  describe('what correct rasterisers may differ on passes', () => {
+    it('a one-pixel shift of one side of a 10 by 20 silhouette', () => {
+      const ref = scene();
+      paint(ref, 20, 40, 10, 20, 8);
+      const got = copy(ref);
+      paint(got, 20, 40, 1, 20, 5);
+      const r = cmp(ref, got);
+      expect(r.idDiff).toBeCloseTo(20 / (W * H), 9);
       expect(r.interiorDiff).toBe(0);
-      expect(r.largestRegion).toBe(30);
+      expect(r.largestRegion).toBe(20);
       expect(r.pass, r.why.join(' | ')).toBe(true);
       // A note never makes why non-empty (R26): why.length === 0 means passed.
       expect(r.why).toEqual([]);
-      expect(r.notes).toEqual(['largestRegion 30 pixels is above 12 (reported, not a condition)']);
+      expect(r.notes).toEqual(['largestRegion 20 pixels is above 12 (reported, not a condition)']);
     });
     it('a one-pixel difference along the terrain sky silhouette', () => {
       const got = scene();

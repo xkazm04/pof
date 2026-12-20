@@ -1,5 +1,5 @@
 {
-  "idDiffMax": 0.005,
+  "idDiffMax": 0.001,
   "interiorDiffMax": 0,
   "largestRegionReport": 12,
   "missingEntityMinPixels": 6,
