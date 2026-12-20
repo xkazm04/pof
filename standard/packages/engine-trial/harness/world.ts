@@ -5,8 +5,10 @@
  *
  * Query:
  *  - `executor=<ExecutorId>`, `api=<GraphicsApi>` (default `cpu` for the cpu executor, else `webgl2`);
- *  - `mode=views|route|late|timed|present|conformance`; `route` is in `worldRoute.ts`, `timed` and `present` in
- *    `worldTimed.ts`, each file documenting its own query;
+ *  - `mode=views|route|late|timed|present|conformance|lit-cases`; `route` is in `worldRoute.ts`, `timed` and `present`
+ *    in `worldTimed.ts`, each file documenting its own query. `conformance` with `digests=1` also answers one digest per
+ *    capture of the sequence, in order (`captureDigest.ts`), so two runs can be shown to have drawn the same bytes.
+ *    `lit-cases` runs the lit cases no conformance step pins (`litCases.ts`) on the executor, each from a fresh init;
  *  - `world=mini|trial`: which world the test or tool started the server on (the server serves one); echoed;
  *  - `target=<TextureTarget>|auto` (default auto: the first of `TARGET_ORDER` the executor lists; a target it does
  *    not list is a `fail` naming it);
@@ -39,7 +41,9 @@ import { cellAt, decodePhf1, groundHeightAt } from '@pof-std/engine-world';
 import type { CoverageProblem } from '../src/coverage.ts';
 import type { CellStatus } from '../src/report.ts';
 import { CAMERA } from '../src/views.ts';
+import { digesting } from './captureDigest.ts';
 import { runConformance, type ConformanceStep } from './conformance.ts';
+import { runLitCases, type LitCaseResult } from './litCases.ts';
 import type { Measured } from '../src/phase2.ts';
 import {
   fixture, fixtureTextures, hostChunks, hostDocs, hostRefs, inProcessDecode, postProgress, progressEvery, startDecodeWorker, type DocClient, type RefClient,
@@ -124,6 +128,10 @@ export interface TrialWorldResult {
   views?: ViewsResult;
   late?: LateResult;
   conformance?: ConformanceStep[];
+  /** With `digests=1`: `frame <n>: <digest>` for every capture of the conformance sequence, in order. */
+  captureDigests?: string[];
+  /** With `mode=lit-cases`: each case's answer. */
+  litCases?: LitCaseResult[];
   route?: RouteResult;
   timed?: TimedResult;
   present?: PresentResult;
@@ -304,17 +312,32 @@ async function conformance(q: URLSearchParams): Promise<Run> {
   const decode = await openDecode(q);
   try {
     const textures = await fixtureTextures(decode.service, target);
-    const steps = await runConformance(make, () => ({ canvas: canvasOf(64, 64), api, width: 64, height: 64 }), () => textures);
+    const digests: string[] | undefined = q.get('digests') === '1' ? [] : undefined;
+    const made = digests === undefined ? make : async () => digesting(await make(), digests);
+    const steps = await runConformance(made, () => ({ canvas: canvasOf(64, 64), api, width: 64, height: 64 }), () => textures);
     const broken = steps.filter((s) => !s.ok);
     return {
       result: {
-        info: probe.info, target, decode: decode.kind, conformance: steps,
+        info: probe.info, target, decode: decode.kind, conformance: steps, ...(digests === undefined ? {} : { captureDigests: digests }),
         status: broken.length === 0 ? 'pass' : 'fail', detail: broken.map((s) => `${s.name}: ${s.detail}`).join('; '),
       },
     };
   } finally {
     decode.close();
   }
+}
+
+/** The lit cases of `litCases.ts` on the executor, each from a fresh init on a new 64 x 64 canvas. */
+async function litCases(q: URLSearchParams): Promise<Run> {
+  const { api, make } = factoryOf(q);
+  const { results, info } = await runLitCases(make, () => ({ canvas: canvasOf(64, 64), api, width: 64, height: 64 }));
+  const broken = results.filter((r) => !r.ok);
+  return {
+    result: {
+      ...(info === undefined ? {} : { info }), litCases: results,
+      status: broken.length === 0 ? 'pass' : 'fail', detail: broken.map((r) => `${r.name}: ${r.detail}`).join('; '),
+    },
+  };
 }
 
 function services(q: URLSearchParams): Run {
@@ -330,6 +353,7 @@ async function run(q: URLSearchParams): Promise<Run> {
     if (mode === 'views') return await views(q);
     if (mode === 'late') return await late(q);
     if (mode === 'conformance') return await conformance(q);
+    if (mode === 'lit-cases') return await litCases(q);
     if (mode === 'services') return services(q);
     if (mode === 'route') return await route(q);
     if (mode === 'timed') return await timed(q);

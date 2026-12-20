@@ -1,0 +1,266 @@
+/**
+ * Poof's own renderer, lit (phase 3 Task 10, part 10a: stage 1), on WebGL2 and WebGPU in installed Chrome on the
+ * machine's GPU (a visible window), through the world harness. It needs a real GPU, so it runs only with
+ * `POF_TRIAL_GPU=1`; the case on the pilot world also needs `POF_TRIAL_WORLD=1` and the pilot cooked beside the control
+ * world (`pilot-r2`). Otherwise each case is skipped with its reason. For each API:
+ *
+ *  a. `mode=conformance`: the twenty-three steps of boundary versions 1 and 2 pass, every lit step that needs no shadow
+ *     map passes, and none is recorded as not run: the executor no longer reports `boundary-v2-drawing`. The two steps
+ *     that need the shadow map (`shadow`, `shadow-part`) FAIL until part 10b draws it, each saying that a frame with a
+ *     shadow block is refused: a GPU executor may not report `no-shadow-map` to skip them.
+ *  b. `mode=lit-cases`: what the contract states and no conformance step pins (`harness/litCases.ts`): the sky's
+ *     per-pixel view ray under a perspective projection, a lit terrain-layout surface, the normal mip bias of the
+ *     stylised look and none in the realistic one, masked coverage in a lit frame, and a water row skipped and counted.
+ *  c. Unlit frames are unchanged (ruling 2). `mode=conformance&digests=1` answers a digest of every capture of the
+ *     sequence, two views of the control world (catalog revision 1, so every row's tint is white) and two pilot views
+ *     are captured unlit with their colour. With `POF_TRIAL_DIGESTS=<dir>` the digests are written to `<dir>/<api>.json`
+ *     and the views' buffers beside it; with `POF_TRIAL_DIGESTS_EXPECT=<dir>` they are held to what an earlier build
+ *     wrote there: every frame both runs captured (the frames of versions 1 and 2 and the unlit frames of version 3) and
+ *     both control views draw the same bytes. The pilot's rows carry tints, which the unlit rule multiplies in
+ *     (`unlitFragment`) and a build before lit drawing ignored, so its views keep their ids and depth exactly and their
+ *     colour may change only by a tint: every entity whose colour changed shows one linear ratio per channel, and that
+ *     ratio is one of the tints the pilot's catalog gives its placements. Each file names its world's catalog by its
+ *     hash, and a run against another cook fails saying so: point `POOF_TRIAL_WORLD_DIR` at a copy that does not change.
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Browser, Page } from '@playwright/test';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { CameraPose } from '@pof-std/engine-stream';
+import { BOUNDARY_3_STEPS, CONFORMANCE_STEPS } from '../harness/conformance.ts';
+import { LIT_CASES } from '../harness/litCases.ts';
+import type { TrialWorldResult } from '../harness/world.ts';
+import { launchBrowser } from '../src/matrix.ts';
+import { loadReviewSet } from '../src/phase3.ts';
+import { openReferenceWorld, withGround, worldDirFromEnv, type ReferenceIndex } from '../src/references.ts';
+import { resolveReviewView, type AnchorPose } from '../src/reviewSet.ts';
+import { startTrialServer, type TrialServer } from '../src/server.ts';
+
+const GPU = process.env.POF_TRIAL_GPU === '1';
+const WORLD = process.env.POF_TRIAL_WORLD === '1';
+const NEEDS_GPU = 'needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it';
+const NEEDS_WORLD = 'needs the cooked pilot world as well: set POF_TRIAL_WORLD=1 (and POF_TRIAL_GPU=1) to run it';
+const MINI = fileURLToPath(new URL('../../engine-world/test/fixtures/mini-world/', import.meta.url));
+const PILOT = join(process.env.POOF_TRIAL_WORLD_DIR || 'C:/Users/kazda/kiro/poof-trial-world', 'pilot-r2');
+const DIGESTS_OUT = process.env.POF_TRIAL_DIGESTS;
+const DIGESTS_EXPECT = process.env.POF_TRIAL_DIGESTS_EXPECT;
+const APIS = ['webgl2', 'webgpu'] as const;
+const RESULT_MS = 300_000;
+/** The steps that need the shadow map: they fail until part 10b draws it. */
+const NEEDS_SHADOW_MAP = ['shadow', 'shadow-part'];
+/** The two pilot views captured unlit for the digests: a street at eye height and the town from above. */
+const PILOT_VIEWS = ['town-street-1', 'town-roofs-oblique'] as const;
+/** Two views of the control world (its reference index's poses), captured unlit for the digests. */
+const CONTROL_VIEWS = ['town-centre-eye', 'cliff-top-oblique'] as const;
+const CONTROL = worldDirFromEnv();
+
+/** A view's digest: `<w>x<h> colour <sha> ids <sha> depth <sha>`. Each catalog is the sha256 of the world's catalog.json. */
+interface Digests { conformance: string[]; pilotCatalog: string; pilot: Record<string, string>; controlCatalog: string; control: Record<string, string> }
+
+/** A view's digest without its colour: what a pilot view keeps whatever its tints do. */
+const shape = (digest: string): string => digest.replace(/ colour [0-9a-f]+/, '');
+
+const linear = (b: number): number => {
+  const c = b / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+
+/** Every distinct tint (r, g, b) the world's placements carry, read from its catalog shards. */
+function catalogTints(worldDir: string): number[][] {
+  const out = new Set<string>();
+  for (const f of readdirSync(join(worldDir, 'shards'))) {
+    for (const m of readFileSync(join(worldDir, 'shards', f), 'utf8').matchAll(/"tint":\[(\d+),(\d+),(\d+),\d+\]/g)) out.add(`${m[1]},${m[2]},${m[3]}`);
+  }
+  return [...out].map((t) => t.split(',').map(Number));
+}
+
+/**
+ * Why a colour change between two captures of the same view (the same entity ids) is not a row tint, or nothing. For
+ * every entity whose colour changed: the ratio after / before of each channel's linear value, over its pixels that are
+ * not near black, must be one number (its 5th and 95th percentiles within 0.08), and those three numbers must be the
+ * decoded channels of one of `tints` (within 0.03). A pixel of entity 0 (nothing drawn) must not change at all.
+ */
+function tintProblems(before: Uint8Array, after: Uint8Array, ids: Uint32Array, tints: number[][]): string[] {
+  const per = new Map<number, { changed: number; ratios: number[][] }>();
+  for (let i = 0; i < ids.length; i++) {
+    let e = per.get(ids[i]);
+    if (!e) per.set(ids[i], (e = { changed: 0, ratios: [[], [], []] }));
+    if ([0, 1, 2].some((k) => before[i * 4 + k] !== after[i * 4 + k])) e.changed++;
+    for (let k = 0; k < 3; k++) {
+      const a = linear(before[i * 4 + k]);
+      if (a > 0.05) e.ratios[k].push(linear(after[i * 4 + k]) / a);
+    }
+  }
+  const problems: string[] = [];
+  for (const [id, e] of per) {
+    if (e.changed === 0) continue;
+    if (id === 0) {
+      problems.push(`${e.changed} background pixels changed`);
+      continue;
+    }
+    if (e.ratios.some((r) => r.length === 0)) continue; // too dark to read a ratio from
+    const sorted = e.ratios.map((r) => [...r].sort((x, y) => x - y));
+    const at = (r: number[], q: number): number => r[Math.min(r.length - 1, Math.floor(r.length * q))];
+    const median = sorted.map((r) => at(r, 0.5));
+    const spread = Math.max(...sorted.map((r) => at(r, 0.95) - at(r, 0.05)));
+    const nearest = Math.min(...tints.map((t) => Math.max(...t.map((b, k) => Math.abs(linear(b) - median[k])))));
+    if (spread > 0.08 || nearest > 0.03) problems.push(`entity ${id}: ratio ${median.map((m) => m.toFixed(3)).join(', ')} spread ${spread.toFixed(3)}, ${nearest.toFixed(3)} from the nearest catalog tint`);
+  }
+  return problems;
+}
+
+const sha = (...parts: ArrayBufferView[]): string => {
+  const h = createHash('sha256');
+  for (const p of parts) h.update(new Uint8Array(p.buffer, p.byteOffset, p.byteLength));
+  return h.digest('hex');
+};
+const frameOf = (line: string): string => line.slice(0, line.indexOf(':'));
+
+describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
+  let browser: Browser | undefined;
+  let mini: TrialServer | undefined;
+  let pilot: TrialServer | undefined;
+  let control: TrialServer | undefined;
+  const pilotCooked = existsSync(join(PILOT, 'world.json'));
+  const controlCooked = existsSync(join(CONTROL, '.refs', 'levels-v1', 'index.json'));
+
+  beforeAll(async () => {
+    if (!GPU) return;
+    mini = await startTrialServer({ worldDir: MINI });
+    if (WORLD && pilotCooked) pilot = await startTrialServer({ worldDir: PILOT });
+    if (WORLD && controlCooked) control = await startTrialServer({ worldDir: CONTROL });
+    browser = await launchBrowser('chrome-gpu', true);
+  }, 120_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    await mini?.close();
+    await pilot?.close();
+    await control?.close();
+  }, 60_000);
+
+  /** Captures one view unlit (`mode=views&colour=1`) and answers its buffers; the coverage verifier's answer is not read. */
+  async function capture(server: TrialServer, api: string, q: { x: number; y: number; z: number; yaw: number; pitch: number }, label: string) {
+    const opened = await open(server, `mode=views&colour=1&world=trial&executor=poof&api=${api}&x=${q.x}&y=${q.y}&z=${q.z}&yaw=${q.yaw}&pitch=${q.pitch}`);
+    try {
+      const raw = await opened.page.evaluate(() => {
+        const v = window.__trial!.world!.views;
+        return v && v.color ? { width: v.width, height: v.height, color: Array.from(v.color), ids: Array.from(v.entityIds), depth: Array.from(v.depth) } : undefined;
+      });
+      expect(raw, `${label}: ${opened.world.detail}`).toBeDefined();
+      expect(raw!.ids.filter((e) => e !== 0).length, `${label}: pixels drawn`).toBeGreaterThan((raw!.width * raw!.height) / 4);
+      return { width: raw!.width, height: raw!.height, color: Uint8Array.from(raw!.color), ids: Uint32Array.from(raw!.ids), depth: Float32Array.from(raw!.depth) };
+    } finally {
+      await opened.page.close();
+    }
+  }
+
+  /** Opens the host page on `query`, waits for the world frame's one result and answers it without its view buffers. */
+  async function open(server: TrialServer, query: string): Promise<{ world: TrialWorldResult; page: Page }> {
+    const page: Page = await browser!.newPage({ viewport: { width: 400, height: 260 } });
+    await page.goto(`${server.url}host.html?${query}`);
+    await page.waitForFunction(() => window.__trial?.world !== undefined, null, { timeout: RESULT_MS });
+    const world = await page.evaluate(() => {
+      const { views: _views, ...rest } = window.__trial!.world!;
+      return rest as TrialWorldResult;
+    });
+    return { world, page };
+  }
+
+  for (const api of APIS) {
+    describe(api, () => {
+      it(`a. ${api}: mode=conformance passes every step of versions 1 and 2 and every lit step that needs no shadow map; the two shadow steps fail until part 10b`, async ({ skip }) => {
+        if (!GPU) skip(NEEDS_GPU);
+        const { world: r, page } = await open(mini!, `mode=conformance&world=mini&executor=poof&api=${api}`);
+        await page.close();
+        const steps = r.conformance!;
+        process.stdout.write(`poof ${api} lit conformance: target ${r.target}, info ${JSON.stringify(r.info)}\n`);
+        for (const s of steps) process.stdout.write(`poof ${api} step ${s.name}: ${s.notRun ? 'not run' : s.ok ? 'pass' : 'FAIL'}${s.detail === '' ? '' : ` (${s.detail})`}\n`);
+        expect(steps.map((s) => s.name)).toEqual([...CONFORMANCE_STEPS]);
+        // Lit drawing has landed: the feature string is gone, so no step is excused.
+        expect(r.info!.features).not.toContain('boundary-v2-drawing');
+        expect(r.info!.features).not.toContain('no-shadow-map');
+        expect(r.info!.features).not.toContain('no-texture-levels');
+        expect(steps.filter((s) => s.notRun).map((s) => s.name)).toEqual([]);
+        // The twenty-three steps of versions 1 and 2 still pass.
+        expect(steps.slice(0, 23).filter((s) => !s.ok).map((s) => [s.name, s.detail])).toEqual([]);
+        // Every lit step that needs no shadow map passes.
+        const lit = steps.filter((s) => (BOUNDARY_3_STEPS as readonly string[]).includes(s.name) && !NEEDS_SHADOW_MAP.includes(s.name));
+        expect(lit).toHaveLength(17);
+        expect(lit.filter((s) => !s.ok).map((s) => [s.name, s.detail])).toEqual([]);
+        // Part 10a has no shadow pass: a frame with a shadow block is refused by name, never drawn with the baked value in its place.
+        const shadow = steps.filter((s) => NEEDS_SHADOW_MAP.includes(s.name));
+        expect(shadow.map((s) => [s.name, s.ok])).toEqual(NEEDS_SHADOW_MAP.map((name) => [name, false]));
+        for (const s of shadow) expect(s.detail).toMatch(/shadow block.*part 10b/);
+        expect(r.info!.maxAnisotropy).toBeGreaterThanOrEqual(1);
+      }, RESULT_MS);
+
+      it(`b. ${api}: mode=lit-cases: the sky's per-pixel view ray under a perspective projection, a lit terrain surface, the normal mip bias, masked coverage lit, a water row skipped`, async ({ skip }) => {
+        if (!GPU) skip(NEEDS_GPU);
+        const { world: r, page } = await open(mini!, `mode=lit-cases&world=mini&executor=poof&api=${api}`);
+        await page.close();
+        for (const c of r.litCases ?? []) process.stdout.write(`poof ${api} lit case ${c.name}: ${c.ok ? 'pass' : 'FAIL'}${c.detail === '' ? '' : ` (${c.detail})`}\n`);
+        expect(r.litCases?.map((c) => c.name)).toEqual([...LIT_CASES]);
+        expect(r.litCases?.filter((c) => !c.ok).map((c) => [c.name, c.detail])).toEqual([]);
+        expect(r.status).toBe('pass');
+      }, RESULT_MS);
+
+      it(`c. ${api}: unlit frames draw as before: the conformance sequence's captures and two control-world views byte for byte, two pilot views but for their row tints`, async ({ skip }) => {
+        if (!GPU) skip(NEEDS_GPU);
+        if (!WORLD) skip(NEEDS_WORLD);
+        if (!pilotCooked) skip(`the pilot world is not cooked at ${PILOT}`);
+        if (!controlCooked) skip(`the control world has no references at ${CONTROL}`);
+        const { world: r, page } = await open(mini!, `mode=conformance&digests=1&world=mini&executor=poof&api=${api}`);
+        await page.close();
+        const got: Digests = {
+          conformance: r.captureDigests ?? [], pilotCatalog: sha(readFileSync(join(PILOT, 'catalog.json'))), pilot: {},
+          controlCatalog: sha(readFileSync(join(CONTROL, 'catalog.json'))), control: {},
+        };
+        expect(got.conformance.length).toBeGreaterThan(20);
+        const kept: Record<string, { color: Uint8Array; ids: Uint32Array }> = {};
+        const record = (group: Record<string, string>, id: string, c: Awaited<ReturnType<typeof capture>>): void => {
+          group[id] = `${c.width}x${c.height} colour ${sha(c.color)} ids ${sha(c.ids)} depth ${sha(c.depth)}`;
+          kept[id] = c;
+          if (DIGESTS_OUT) {
+            mkdirSync(DIGESTS_OUT, { recursive: true });
+            for (const [name, data] of [['colour', c.color], ['ids', c.ids], ['depth', c.depth]] as const) writeFileSync(join(DIGESTS_OUT, `${api}-${id}-${name}.bin`), new Uint8Array(data.buffer));
+          }
+        };
+
+        const index = JSON.parse(readFileSync(join(CONTROL, '.refs', 'levels-v1', 'index.json'), 'utf8')) as ReferenceIndex;
+        for (const id of CONTROL_VIEWS) record(got.control, id, await capture(control!, api, index.entries.find((e) => e.id === id)!.pose, id));
+
+        const set = loadReviewSet();
+        if (!set.ok) throw new Error(set.errors.join('; '));
+        const w = await openReferenceWorld(PILOT);
+        const anchors = new Map<string, AnchorPose>(w.world.teleports.map((t) => [t.id, { x: t.x, y: t.y, z: t.z, yaw: t.yaw }]));
+        const poses = await withGround(w, (ground) => PILOT_VIEWS.map((id): CameraPose => resolveReviewView(set.value, set.value.views.find((v) => v.id === id)!, anchors, ground)));
+        // The pilot cooks terrain only inside its region, so the coverage verifier may name holes: the capture is what is read here.
+        for (const [k, id] of PILOT_VIEWS.entries()) record(got.pilot, id, await capture(pilot!, api, poses[k], id));
+        process.stdout.write(`poof ${api} digests: ${got.conformance.length} captures of the sequence; control ${JSON.stringify(got.control)}; pilot ${JSON.stringify(got.pilot)}\n`);
+        if (DIGESTS_OUT) writeFileSync(join(DIGESTS_OUT, `${api}.json`), JSON.stringify(got, null, 1));
+        if (DIGESTS_EXPECT) {
+          const want = JSON.parse(readFileSync(join(DIGESTS_EXPECT, `${api}.json`), 'utf8')) as Digests;
+          // Every frame the earlier build captured, in its order: this build drew the same bytes for each.
+          const frames = new Set(want.conformance.map(frameOf));
+          expect(want.conformance.length).toBeGreaterThan(20);
+          expect(got.conformance.filter((line) => frames.has(frameOf(line)))).toEqual(want.conformance);
+          // A world is re-cooked while its content is worked on: a view compares only with the same cook's.
+          expect(got.controlCatalog, 'the control world was re-cooked between the two runs: its views cannot be compared').toBe(want.controlCatalog);
+          expect(got.control).toEqual(want.control);
+          expect(got.pilotCatalog, 'the pilot world was re-cooked between the two runs: its views cannot be compared').toBe(want.pilotCatalog);
+          const tints = catalogTints(PILOT);
+          for (const id of PILOT_VIEWS) {
+            expect([id, shape(got.pilot[id])]).toEqual([id, shape(want.pilot[id])]);
+            const before = new Uint8Array(readFileSync(join(DIGESTS_EXPECT, `${api}-${id}-colour.bin`)));
+            const changed = kept[id].ids.filter((_, i) => [0, 1, 2].some((c) => before[i * 4 + c] !== kept[id].color[i * 4 + c])).length;
+            process.stdout.write(`poof ${api} pilot ${id}: ${changed} of ${kept[id].ids.length} pixels changed colour since the earlier build\n`);
+            expect([id, tintProblems(before, kept[id].color, kept[id].ids, tints)]).toEqual([id, []]);
+          }
+        }
+      }, RESULT_MS * 2);
+    });
+  }
+});
