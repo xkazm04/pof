@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canonicalJson, meshCodeDigest, sourceDigest, type MeshRecipe } from '@pof-std/engine-cook';
 import { describe, expect, it } from 'vitest';
-import { BAKE_CODE_FILES, BAKE_VERSION, bakeCacheKey, bakeCodeDigest, terrainBakeJob } from '../src/cookTerrain.ts';
+import { BAKE_CODE_FILES, BAKE_VERSION, bakeCacheKey, bakeCodeDigest, createTerrainCooker, terrainBakeJob, type TerrainCookerOptions } from '../src/cookTerrain.ts';
 import { defaultRelief } from '../src/relief.ts';
 import { meshCacheKey } from '../src/cookAssets.ts';
 import { MINI } from './testRecipes.ts';
@@ -33,27 +33,37 @@ describe('the bake cache key', () => {
     expect(bakeCodeDigest()).toBe(sourceDigest(BAKE_CODE_FILES));
   });
 
-  it('carries the painted relief in a revision 2 job only (a recipe with rocks), so the key tells the two apart; version 3', () => {
+  it('carries the painted relief in a revision 2 job only (a recipe with rocks), so the key tells the two apart; version 4', () => {
     const region = { minX: 0, minZ: 0, size: 32, texels: 64 };
     const r2 = { ...recipe, rocks: { clusterSpacing: 18, clusterRocks: [3, 9] as [number, number], dominantScaleMax: 3, tiltMaxDegrees: 25, burial: [0.1, 0.25] as [number, number] } };
     expect(terrainBakeJob(recipe, region, []).relief).toBeUndefined();
     expect(terrainBakeJob(r2, region, []).relief).toEqual(defaultRelief(recipe.seed));
     const key = (r: typeof recipe) => canonicalJson(bakeCacheKey(r, 'g'.repeat(64), terrainBakeJob(r, region, []), 't'.repeat(64)));
     expect(key(r2)).not.toBe(key(recipe));
-    expect(BAKE_VERSION).toBe(3);
+    expect(BAKE_VERSION).toBe(4);
   });
 
-  it('carries the light occluders in a job of a recipe with water: the far set in a cell or shard region, none in the root', () => {
+  it('carries the turned far occluders in a job of a recipe with water: g reads them in a cell or shard region, none in the root; the sky reads them everywhere', () => {
     const region = { minX: 0, minZ: 0, size: 32, texels: 64 };
-    const far = [{ min: [1, 0, 1] as [number, number, number], max: [2, 3, 2] as [number, number, number] }];
-    const all = [...far, { min: [5, 0, 5] as [number, number, number], max: [6, 1.5, 6] as [number, number, number] }];
+    const far = [{ cx: 1.5, cz: 1.5, hx: 0.5, hz: 0.5, yaw: 0.3, bottom: 0, top: 3 }];
+    const rest = [{ min: [5, 0, 5] as [number, number, number], max: [6, 1.5, 6] as [number, number, number] }];
     const wet = { ...recipe, water: { cellStep: 1.5, fallbackStep: 8, bankReach: 1, tileMetres: 8 } };
-    expect('lightOccluders' in terrainBakeJob(recipe, region, all, far)).toBe(false);
-    expect(terrainBakeJob(wet, region, all, far).lightOccluders).toEqual(far);
-    expect(terrainBakeJob(wet, region, all, far).occluders).toEqual(all);
-    expect(terrainBakeJob(wet, { ...region, root: true }, all, far).lightOccluders).toEqual([]);
-    const key = (r: typeof recipe) => canonicalJson(bakeCacheKey(r, 'g'.repeat(64), terrainBakeJob(r, region, all, far), 't'.repeat(64)));
+    expect('lightOccluders' in terrainBakeJob(recipe, region, rest, far)).toBe(false);
+    expect('skyOccluders' in terrainBakeJob(recipe, region, rest, far)).toBe(false);
+    expect(terrainBakeJob(wet, region, rest, far).lightOccluders).toEqual(far);
+    expect(terrainBakeJob(wet, region, rest, far).skyOccluders).toEqual(far);
+    expect(terrainBakeJob(wet, region, rest, far).occluders).toEqual(rest);
+    expect(terrainBakeJob(wet, { ...region, root: true }, rest, far).lightOccluders).toEqual([]);
+    expect(terrainBakeJob(wet, { ...region, root: true }, rest, far).skyOccluders).toEqual(far);
+    const key = (r: typeof recipe) => canonicalJson(bakeCacheKey(r, 'g'.repeat(64), terrainBakeJob(r, region, rest, far), 't'.repeat(64)));
     expect(key(wet)).not.toBe(key(recipe));
+  });
+
+  it('refuses a terrain cooker for a recipe with water that is given no far occluders (g would silently equal r)', () => {
+    const wet = { ...recipe, water: { cellStep: 1.5, fallbackStep: 8, bankReach: 1, tileMetres: 8 } };
+    const o = { store: {}, cache: {}, textures: {}, tool: { sha256: 't' }, source: { synthetic: true }, groundKey: 'g', occluders: [] } as unknown as Omit<TerrainCookerOptions, 'recipe'>;
+    expect(() => createTerrainCooker({ ...o, recipe: wet })).toThrow(/far occluders/);
+    expect(() => createTerrainCooker({ ...o, recipe })).not.toThrow();
   });
 
   it('changes when the code digest changes, and only then for the same inputs', () => {

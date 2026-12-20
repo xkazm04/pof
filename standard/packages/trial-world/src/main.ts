@@ -280,7 +280,7 @@ async function waterLook(args: string[], out: CliOut): Promise<number> {
     const c = cellAt(recipe.grid, a.x, a.z);
     out.log(`anchor ${id}: ${a.x.toFixed(2)}, ${a.y.toFixed(2)}, ${a.z.toFixed(2)} yaw ${a.yaw.toFixed(3)}, cell ${c === undefined ? 'outside' : `${c.x},${c.z}`}`);
   }
-  for (const line of await drawWaterLook({ recipe, fn, layout, anchors, out: dir })) out.log(line);
+  for (const line of await drawWaterLook({ recipe, fn, layout, assets: kit, anchors, out: dir })) out.log(line);
   out.log(`pictures in ${dir}`);
   return 0;
 }

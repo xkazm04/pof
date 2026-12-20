@@ -17,6 +17,9 @@ import type { Interior } from './interior.ts';
 import { ABUTMENT_OFFSET, BRIDGE_SPAN_OFFSET, type Box, type Layout, type Site } from './layout.ts';
 import { COARSE_SPACING, type Recipe } from './recipe.ts';
 import { cellHeightfield } from './terrain.ts';
+import { rotate, twistYaw } from './geometry2d.ts';
+import type { KitAsset } from './kits/kitTypes.ts';
+import type { TurnedBox } from './occluderIndex.ts';
 import { waterEntity } from './water.ts';
 import type { WorldFn } from './worldFn.ts';
 
@@ -82,6 +85,27 @@ export function farSet(layout: Layout): Set<number> {
 export function farOccluders(layout: Layout): Box[] {
   const far = farSet(layout);
   return [...new Set([...layout.boxes.values()].flat())].filter((b) => far.has(b.entity));
+}
+
+/**
+ * The far occluders turned with their sites (ledger R27): for each far site with a box, its asset's footprint rectangle,
+ * scaled, turned by the site's yaw (a grounded rock's twist about +Y, `twistYaw`) at its position, with the vertical
+ * extent of its box (a building or abutment from its ground to its height; a dominant rock its real tilted, sunk bounds
+ * above the ground). What the light map's g channel, the sky term and the placement samples read, instead of the boxes'
+ * axis-aligned bounds, which around a turned building overshoot its footprint and swallow its neighbours.
+ */
+export function farTurnedOccluders(layout: Layout, assets: ReadonlyMap<string, KitAsset>): TurnedBox[] {
+  const siteOf = new Map(layout.sites.map((s) => [s.entity, s]));
+  return farOccluders(layout).map((b) => {
+    const site = siteOf.get(b.entity)!;
+    const a = assets.get(site.asset);
+    if (a === undefined) throw new Error(`farTurnedOccluders: site ${site.entity} places ${site.asset}, which is not among the assets`);
+    const yaw = twistYaw(site.r);
+    const [fx0, fz0] = a.footprint.min;
+    const [fx1, fz1] = a.footprint.max;
+    const [ox, oz] = rotate(((fx0 + fx1) / 2) * site.s, ((fz0 + fz1) / 2) * site.s, yaw);
+    return { cx: site.t[0] + ox, cz: site.t[2] + oz, hx: ((fx1 - fx0) / 2) * site.s, hz: ((fz1 - fz0) / 2) * site.s, yaw, bottom: b.min[1], top: b.max[1], entity: b.entity };
+  });
 }
 
 /** Bakes (or finds in the cache) and encodes every region, in two timed phases, counting bakes and cache hits. */

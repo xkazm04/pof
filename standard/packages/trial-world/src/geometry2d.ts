@@ -24,6 +24,14 @@ export function quatYaw(q: readonly number[]): number {
   return 2 * Math.atan2(q[1], q[3]);
 }
 
+/**
+ * The yaw of any rotation that turns about +Y first and then tilts about a level axis (a grounded rock's, grounding.ts):
+ * the twist about +Y of the quaternion, exactly that first turn. For a turn about +Y alone it equals `quatYaw`.
+ */
+export function twistYaw(q: readonly number[]): number {
+  return 2 * Math.atan2(q[1], q[3]);
+}
+
 /** A local x/z offset turned by `yaw` (see the convention above). */
 export function rotate(x: number, z: number, yaw: number): Vec2 {
   const c = Math.cos(yaw);

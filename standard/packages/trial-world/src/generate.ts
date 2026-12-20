@@ -25,7 +25,7 @@ import {
 import { cellAt, cellIndex, reservedEntityBase } from '@pof-std/engine-world';
 import sharp from 'sharp';
 import { createAssetCooker, type CookedAsset } from './cookAssets.ts';
-import { ROOT_TERRAIN_OFFSET, COARSE_SPACING, cookRegions, cookShard, farOccluders, type ShardContext } from './cookShard.ts';
+import { ROOT_TERRAIN_OFFSET, COARSE_SPACING, cookRegions, cookShard, farTurnedOccluders, type ShardContext } from './cookShard.ts';
 import { createTerrainCooker, groundSetsKey, putHeightfield, regionHeightfield, terrainMaterial } from './cookTerrain.ts';
 import { cookWater, type CookedWater } from './cookWater.ts';
 import { loadGroundSets, syntheticGroundSets } from './groundSets.ts';
@@ -37,6 +37,7 @@ import type { KitAsset } from './kits/kitTypes.ts';
 import { loadVale } from './kits/vale.ts';
 import { planLayout, type Site } from './layout.ts';
 import { lightSites } from './placementLight.ts';
+import { rockGround } from './grounding.ts';
 import { buildProvenance, writeProvenance } from './provenance.ts';
 import { cellSelected, parseRecipe, selectedCells, type Recipe } from './recipe.ts';
 import { planRoutes } from './routes.ts';
@@ -168,9 +169,11 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
   const store = openBlobStore(o.out);
   const cache = openCookCache(join(o.out, '.cache', 'cook'));
   const textures = createTextureCooker({ tool, store, cache, jobs: recipe.jobs, tmpDir: join(o.out, '.cache', 'tmp'), log });
-  const occluders = [...new Set([...layout.boxes.values()].flat())].map((b) => ({ min: b.min, max: b.max }));
-  // With water the light map's g channel holds the far occluders (what stays drawn at distance), cookTerrain.ts.
-  const far = recipe.water === undefined ? undefined : farOccluders(layout).map((b) => ({ min: b.min, max: b.max }));
+  // With water the far sites occlude turned with their site (the light map's g channel and the sky term, cookTerrain.ts),
+  // so their axis-aligned boxes leave the sky term's list.
+  const far = recipe.water === undefined ? undefined : farTurnedOccluders(layout, new Map(kit.map((a) => [a.id, a])));
+  const farIds = new Set((far ?? []).map((b) => b.entity));
+  const occluders = [...new Set([...layout.boxes.values()].flat())].filter((b) => !farIds.has(b.entity)).map((b) => ({ min: b.min, max: b.max }));
   const terrain = createTerrainCooker({
     recipe, store, cache, textures, tool, source: synthetic ? { synthetic: true } : { kitsRoot: o.kitsRoot }, groundKey, occluders,
     ...(far === undefined ? {} : { farOccluders: far }),
@@ -201,7 +204,8 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
     /* -- with water: the placed sites' light samples, then the river surface */
     if (recipe.water !== undefined) {
       let tw = performance.now();
-      lightSites(fn, farOccluders(layout), layout.sites.filter((s) => selected(s.cell.x, s.cell.z)), byId);
+      const drawn = rockGround(fn, recipe);
+      lightSites(fn, far!, layout.sites.filter((s) => selected(s.cell.x, s.cell.z)), byId, (x, z) => drawn.drawnHeight(x, z));
       seconds.light = (performance.now() - tw) / 1000;
       tw = performance.now();
       water = await cookWater({ recipe, fn, store, textures, selected });

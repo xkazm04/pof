@@ -9,7 +9,8 @@ import type { BlobStore } from '@pof-std/engine-cook';
 import { cellIndex, reservedEntityBase } from '@pof-std/engine-world';
 import { describe, expect, it } from 'vitest';
 import type { CookedAsset } from '../src/cookAssets.ts';
-import { cookShard, farOccluders, farSet, type ShardContext } from '../src/cookShard.ts';
+import { cookShard, farOccluders, farSet, farTurnedOccluders, type ShardContext } from '../src/cookShard.ts';
+import { placedRect } from '../src/geometry2d.ts';
 import type { TerrainCooker, TerrainTextures } from '../src/cookTerrain.ts';
 import { buildInterior } from '../src/interior.ts';
 import { planLayout, type Site } from '../src/layout.ts';
@@ -95,6 +96,35 @@ describe('farSet and farOccluders', () => {
     expect(new Set(occ).size).toBe(occ.length);
     expect(occ.map((b) => b.entity).sort((p, q) => p - q)).toEqual([...far].filter((e) => boxed.has(e)).sort((p, q) => p - q));
   }, 60_000);
+
+  it('turns the far occluders with their sites (R27): one per far box, the turned footprint inside the box\'s bounds, the same vertical extent', () => {
+    const turned = farTurnedOccluders(layout, byId);
+    const boxes = farOccluders(layout);
+    expect(turned.map((b) => b.entity).sort((p, q) => p! - q!)).toEqual(boxes.map((b) => b.entity).sort((p, q) => p - q));
+    const boxOf = new Map(boxes.map((b) => [b.entity, b]));
+    const siteOf = new Map(layout.sites.map((q) => [q.entity, q]));
+    let turnedSome = 0;
+    for (const t of turned) {
+      const b = boxOf.get(t.entity!)!;
+      const s = siteOf.get(t.entity!)!;
+      const a = byId.get(s.asset)!;
+      expect([t.bottom, t.top]).toEqual([b.min[1], b.max[1]]);
+      // The turned rectangle is the asset's footprint, scaled, turned by the site's yaw, at its position.
+      expect(t.hx * 2).toBeCloseTo((a.footprint.max[0] - a.footprint.min[0]) * s.s, 9);
+      expect(t.hz * 2).toBeCloseTo((a.footprint.max[1] - a.footprint.min[1]) * s.s, 9);
+      // A tilted rock's box holds its tilted corners, so its level footprint may stick out by the tilt's shrink (1 - cos 25).
+      const slack = s.dominant === true ? 0.1 * Math.hypot(t.hx, t.hz) : 1e-6;
+      const corners = placedRect([-t.hx, -t.hz], [t.hx, t.hz], [t.cx, t.cz], t.yaw);
+      for (const [x, z] of corners) {
+        expect(x).toBeGreaterThanOrEqual(b.min[0] - slack);
+        expect(x).toBeLessThanOrEqual(b.max[0] + slack);
+        expect(z).toBeGreaterThanOrEqual(b.min[2] - slack);
+        expect(z).toBeLessThanOrEqual(b.max[2] + slack);
+      }
+      if (Math.abs(Math.sin(2 * t.yaw)) > 0.2) turnedSome++;
+    }
+    expect(turnedSome).toBeGreaterThan(10);
+  });
 
   it('keeps every rock far in a revision 1 world (no rocks block)', () => {
     const { rocks: _r, ...r1 } = R2;

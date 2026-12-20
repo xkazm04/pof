@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCatalog, type CatalogShard } from '@pof-std/contracts';
-import { verifyWorld, writeFakeKtxTool, type KtxTool } from '@pof-std/engine-cook';
+import { loadTranscoder, openBlobStore, verifyWorld, writeFakeKtxTool, type KtxTool } from '@pof-std/engine-cook';
 import { cellEntityId, reservedEntityBase } from '@pof-std/engine-world';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { generateWorld, type GenerateResult } from '../src/generate.ts';
@@ -92,6 +92,23 @@ describe('generateWorld with a water block (synthetic miniature world)', () => {
     expect(lights.length).toBeGreaterThan(0);
     for (const p of lights) expect(p.light!.sun < 255 || p.light!.sky < 255).toBe(true);
   });
+
+  it('bakes the far set into g: a building cell\'s cooked light map has texels with g below r', async () => {
+    const base = reservedEntityBase(wet.grid);
+    const shard = json(join(out, 'shards', '0_0.json')) as CatalogShard;
+    const town = shard.cells.filter((c) => c.detail.placements.some((p) => p.entity >= base && p.entity < base + 4096));
+    expect(town.length).toBeGreaterThan(0);
+    const t = await loadTranscoder();
+    const store = openBlobStore(out);
+    let below = 0;
+    for (const c of town) {
+      const light = shard.resources[shard.materials[c.detail.terrain!.material].light!];
+      const r = t.transcode(await store.get(light.sha256), 0, 'rgba32');
+      if (!r.ok) throw new Error(r.detail);
+      for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 1] + 8 < r.data[i]) below++;
+    }
+    expect(below).toBeGreaterThan(0);
+  }, MINUTE);
 
   it('a second run bakes nothing and gives the same catalog', async () => {
     const again = await generateWorld({ recipe: wet, out, kitsRoot: join(tmp, 'no-kits'), synthetic: true, tool });

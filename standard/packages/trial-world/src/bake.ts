@@ -23,13 +23,14 @@
  *
  * The light map. With `job.lightOccluders` (world revision 2 with water; softSun.ts) r is the share of the softened
  * sun's rays per light texel that the terrain lets through and g the share the terrain and `lightOccluders` let
- * through; each ray's jitter is a hash of the light texel's global index, so seams stay bit-identical there too, and
- * the caches grow by the rays' sideways spread. Without it, revision 1's hard map: sun visibility at each lattice node
+ * through (boxes turned about the vertical, `TurnedBox`; `skyOccluders` adds turned boxes to the sky term too); each
+ * texel's turn of the rays' pattern is a hash of its global index, so seams stay bit-identical there too, and the
+ * caches grow by the rays' sideways spread. Without it, revision 1's hard map: sun visibility at each lattice node
  * against the terrain and `occluders`, interpolated, in r only.
  */
 import type { RawImage } from '@pof-std/engine-cook';
 import type { GroundSet } from './groundSets.ts';
-import { createOccluderIndex, rayHitsBox } from './occluderIndex.ts';
+import { createOccluderIndex, rayHitsBox, turnedBounds, turnedHorizon, type TurnedBox } from './occluderIndex.ts';
 import { reliefSample, type ReliefParams, type ReliefSample } from './relief.ts';
 import { SUN_BIAS, SUN_DIRECTION, SUN_REACH, SUN_SPREAD, softLightMap } from './softSun.ts';
 import type { WorldFn } from './worldFn.ts';
@@ -54,10 +55,12 @@ export interface BakeJob {
   relief?: ReliefParams;
   /**
    * Present (world revision 2, a recipe with `water`): the light map is the two-channel softened one (softSun.ts):
-   * r from the terrain alone, g from the terrain and these boxes (the far set, or none for the root). Absent: the hard
-   * one-channel map, sun visibility at each lattice node against the terrain and `occluders`, interpolated.
+   * r from the terrain alone, g from the terrain and these turned boxes (the far set, or none for the root). Absent: the
+   * hard one-channel map, sun visibility at each lattice node against the terrain and `occluders`, interpolated.
    */
-  lightOccluders?: Occluder[];
+  lightOccluders?: TurnedBox[];
+  /** Turned boxes the sky term reads besides `occluders` (a recipe with `water`: the far set, whose axis-aligned boxes `occluders` then leaves out). */
+  skyOccluders?: TurnedBox[];
 }
 
 export interface TerrainMaps {
@@ -371,6 +374,9 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
   const overlaps = (b: Occluder, x0: number, x1: number, z0: number, z1: number): boolean =>
     b.max[0] >= x0 && b.min[0] <= x1 && b.max[2] >= z0 && b.min[2] <= z1;
   const skyBoxes = o.occluders.filter((b) => overlaps(b, wx0 - SKY_REACH, wx1 + SKY_REACH, wz0 - SKY_REACH, wz1 + SKY_REACH));
+  const turnedSky = (o.skyOccluders ?? []).filter((b) => overlaps(turnedBounds(b), wx0 - SKY_REACH, wx1 + SKY_REACH, wz0 - SKY_REACH, wz1 + SKY_REACH));
+  const turnedIndex = createOccluderIndex(turnedSky.map(turnedBounds), OCCLUDER_CELL);
+  const nodeTurned = new Int32Array(Math.max(1, turnedSky.length));
   const sunBoxes = o.occluders.filter((b) => overlaps(b, fx0 * F, fx1 * F, fz0 * F, fz1 * F));
 
   /* -- the lattice: weights, macro slopes, sky visibility; sun visibility where the light map reads it. */
@@ -506,6 +512,10 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
         }
       }
 
+      // The turned sky boxes within reach of this node (exact per direction below).
+      const nTurned = turnedSky.length === 0 ? 0
+        : turnedIndex.query(x - SKY_REACH - OCCLUDER_PAD, x + SKY_REACH + OCCLUDER_PAD, z - SKY_REACH - OCCLUDER_PAD, z + SKY_REACH + OCCLUDER_PAD, nodeTurned);
+
       // Sky: per direction, the steepest horizon among the terrain samples and the boxes.
       let vis = 0;
       for (let d = 0; d < SKY_DIRECTIONS; d++) {
@@ -545,6 +555,10 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
           if (t0 > 0) t = (sky3.y1[b] - h0) / t0; // the near top edge
           else if (sky3.y0[b] <= h0) t = sky3.y1[b] > h0 ? Infinity : 0; // under it (or buried)
           else t = (sky3.y0[b] - h0) / t1; // overhead: from the far bottom edge up
+          if (t > maxTan) maxTan = t;
+        }
+        for (let q = 0; q < nTurned; q++) {
+          const t = turnedHorizon(x, z, h0, c, sn, SKY_REACH, turnedSky[nodeTurned[q]]);
           if (t > maxTan) maxTan = t;
         }
         vis += maxTan === Infinity ? 0 : 1 - maxTan / Math.sqrt(1 + maxTan * maxTan);
@@ -787,7 +801,7 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
       gx0: cornerIndex(minX, lightTexels, size, 'minX (light map)') - lightGutter,
       gz0: cornerIndex(minZ, lightTexels, size, 'minZ (light map)') - lightGutter,
       s, F, nearAt, farAt, nearReach: SKY_REACH, maxH,
-      boxes: o.lightOccluders!.filter((b) => overlaps(b, fx0 * F, fx1 * F, fz0 * F, fz1 * F)),
+      boxes: o.lightOccluders!.filter((b) => overlaps(turnedBounds(b), fx0 * F, fx1 * F, fz0 * F, fz1 * F)),
     })
     : new Uint8Array(NL * NL * 4);
   for (let j = 0; j < (soft ? 0 : NL); j++) {

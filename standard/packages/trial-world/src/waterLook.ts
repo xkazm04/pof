@@ -14,7 +14,9 @@ import { cellAt, cellBounds } from '@pof-std/engine-world';
 import sharp from 'sharp';
 import { resolveAnchors, type Pose } from './anchors.ts';
 import { bakeRegion } from './bake.ts';
-import { farOccluders } from './cookShard.ts';
+import { farTurnedOccluders } from './cookShard.ts';
+import type { KitAsset } from './kits/kitTypes.ts';
+import { turnedBounds } from './occluderIndex.ts';
 import { terrainBakeJob } from './cookTerrain.ts';
 import { syntheticGroundSets } from './groundSets.ts';
 import { rockGround } from './grounding.ts';
@@ -27,6 +29,7 @@ export interface WaterLook {
   recipe: Recipe;
   fn: WorldFn;
   layout: Layout;
+  assets: KitAsset[];
   /** The world's resolved anchors (`resolveAnchors` with the routes' teleports). */
   anchors?: Map<string, Pose>;
   out: string;
@@ -68,17 +71,20 @@ export async function drawWaterLook(o: WaterLook): Promise<string[]> {
   if (lane === undefined) throw new Error('drawWaterLook: ring-lane-1 does not resolve (a recipe without a town plan?)');
   const cell = cellAt(g, lane.x, lane.z)!;
   const b = cellBounds(g, cell.x, cell.z);
-  const all = [...new Set([...layout.boxes.values()].flat())].map((q) => ({ min: q.min, max: q.max }));
-  const far = farOccluders(layout).map((q) => ({ min: q.min, max: q.max }));
-  const near = <T extends { min: number[]; max: number[] }>(list: T[]): T[] =>
-    list.filter((q) => q.max[0] >= b.minX - 300 && q.min[0] <= b.maxX + 300 && q.max[2] >= b.minZ - 300 && q.min[2] <= b.maxZ + 300);
+  const far = farTurnedOccluders(layout, new Map(o.assets.map((a) => [a.id, a])));
+  const farIds = new Set(far.map((q) => q.entity));
+  const boxes = [...new Set([...layout.boxes.values()].flat())];
+  const all = boxes.map((q) => ({ min: q.min, max: q.max }));
+  const rest = boxes.filter((q) => !farIds.has(q.entity)).map((q) => ({ min: q.min, max: q.max }));
+  const reaches = (q: { min: number[]; max: number[] }): boolean => q.max[0] >= b.minX - 300 && q.min[0] <= b.maxX + 300 && q.max[2] >= b.minZ - 300 && q.min[2] <= b.maxZ + 300;
+  const near = <T extends { min: number[]; max: number[] }>(list: T[]): T[] => list.filter(reaches);
   const region = { minX: b.minX, minZ: b.minZ, size: g.cellSize, texels: recipe.detailTexels };
   const sets = syntheticGroundSets();
   let t = performance.now();
-  const soft = bakeRegion(fn, sets, terrainBakeJob(recipe, region, near(all), near(far))).light;
+  const soft = bakeRegion(fn, sets, terrainBakeJob(recipe, region, near(rest), far.filter((q) => reaches(turnedBounds(q))))).light;
   lines.push(`light map of cell ${cell.x},${cell.z}: ${soft.width} x ${soft.height} texels (${lightTexelsFor(recipe.detailTexels)} + gutter), soft bake ${((performance.now() - t) / 1000).toFixed(1)} s`);
   t = performance.now();
-  const { lightOccluders: _l, ...hardJob } = terrainBakeJob(recipe, region, near(all), near(far));
+  const { lightOccluders: _l, skyOccluders: _s, ...hardJob } = terrainBakeJob(recipe, region, near(all));
   const hard = bakeRegion(fn, sets, hardJob).light;
   lines.push(`hard bake (revision 1, every box) ${((performance.now() - t) / 1000).toFixed(1)} s`);
   const W = soft.width, H = soft.height;

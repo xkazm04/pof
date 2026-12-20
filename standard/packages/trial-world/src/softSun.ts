@@ -1,15 +1,16 @@
 /**
- * The softened sun (world revision 2, plan P9, Task 5 rulings 5 and 7): the sun is a small disc, not a point, so a
- * visibility is the share of `SUN_RAYS` rays that reach it, each toward a direction jittered inside a cone of
- * `SUN_CONE_DEGREES` around `SUN_DIRECTION`. The jitter of a light texel's rays (their directions and their start
- * points inside the texel) is a hash of the texel's GLOBAL lattice index, never of the region baking it, so a point
- * gets the same value in every region whose map holds it (a cell's own texels and a neighbour's gutter alike).
+ * The softened sun (world revision 2, plan P9, Task 5 rulings 5 and 7, ledger R27): the sun is a small disc, not a
+ * point, so a visibility is the share of `SUN_RAYS` rays that reach it. The rays follow one FIXED pattern over a cone of
+ * `SUN_CONE_DEGREES` around `SUN_DIRECTION` (`SUN_PATTERN`: the centres of a 4 x 4 stratification of the square mapped
+ * onto the disc, area for area), turned for each light texel by an angle hashed from the texel's GLOBAL lattice index,
+ * never from the region baking it; every ray starts at the texel's centre. So a point gets the same value in every region
+ * whose map holds it (a cell's own texels and a neighbour's gutter alike), and across a straight shadow edge the share
+ * steps by sixteenths: an even ramp, the turn only moving a step by about one texel.
  *
  * `softLightMap` writes the two channels of a light map: r is the share of rays the terrain lets through, g the share
- * that the terrain and the given boxes let through (so r >= g by construction).
+ * that the terrain and the given turned boxes let through (so r >= g by construction).
  */
-import type { Occluder } from './bake.ts';
-import { createOccluderIndex, rayHitsBox } from './occluderIndex.ts';
+import { createOccluderIndex, rayHitsTurnedBox, turnedBounds, type TurnedBox } from './occluderIndex.ts';
 
 /** Unit vector from the ground towards the sun: elevation about 44.6 degrees, from +x +z. */
 export const SUN_DIRECTION: readonly [number, number, number] = (() => {
@@ -18,9 +19,9 @@ export const SUN_DIRECTION: readonly [number, number, number] = (() => {
   return Object.freeze([v[0] / l, v[1] / l, v[2] / l] as [number, number, number]);
 })();
 /** Rays per light texel (and per placement sample point). */
-export const SUN_RAYS = 8;
-/** The half-angle of the cone the rays are jittered in. */
-export const SUN_CONE_DEGREES = 1.5;
+export const SUN_RAYS = 16;
+/** The half-angle of the cone the rays fill. */
+export const SUN_CONE_DEGREES = 2.5;
 /** Horizontal reach of a sun ray's march (metres), and a ray's start above the ground. */
 export const SUN_REACH = 256;
 export const SUN_BIAS = 0.05;
@@ -48,13 +49,26 @@ export function hash4(a: number, b: number, c: number, d: number): number {
 }
 
 /**
- * Ray k's direction for jitter values u, v in [0, 1): inside the cone, stratified by k around it. Writes the unit
- * direction into out[0..2].
+ * The rays' pattern on the unit disc: the centres of a 4 x 4 grid over the unit square, mapped onto the disc by the
+ * concentric (area-preserving) map, so each ray stands for an equal share of the sun's disc.
  */
-export function sunRay(k: number, u: number, v: number, out: Float64Array): void {
-  const phi = (2 * Math.PI * (k + u)) / SUN_RAYS;
-  const rho = TAN_CONE * Math.sqrt(v);
-  const a = rho * Math.cos(phi), b = rho * Math.sin(phi);
+export const SUN_PATTERN: readonly (readonly [number, number])[] = (() => {
+  const out: [number, number][] = [];
+  for (let j = 0; j < 4; j++) {
+    for (let i = 0; i < 4; i++) {
+      const a = (2 * (i + 0.5)) / 4 - 1, b = (2 * (j + 0.5)) / 4 - 1;
+      const [r, phi] = Math.abs(a) > Math.abs(b) ? [a, (Math.PI / 4) * (b / a)] : [b, Math.PI / 2 - (Math.PI / 4) * (a / b)];
+      out.push([r * Math.cos(phi), r * Math.sin(phi)]);
+    }
+  }
+  return out;
+})();
+
+/** Ray k of the pattern turned by `turn` radians: its unit direction into out[0..2]. */
+export function sunRay(k: number, turn: number, out: Float64Array): void {
+  const [px, py] = SUN_PATTERN[k];
+  const c = Math.cos(turn), sn = Math.sin(turn);
+  const a = TAN_CONE * (px * c - py * sn), b = TAN_CONE * (px * sn + py * c);
   const x = SUN_DIRECTION[0] + a * E1[0] + b * E2[0];
   const y = SUN_DIRECTION[1] + a * E1[1] + b * E2[1];
   const z = SUN_DIRECTION[2] + a * E1[2] + b * E2[2];
@@ -82,8 +96,8 @@ export interface SoftLightInput {
   nearReach: number;
   /** No terrain the march reads is higher. */
   maxH: number;
-  /** The boxes of the g channel. */
-  boxes: readonly Occluder[];
+  /** The turned boxes of the g channel. */
+  boxes: readonly TurnedBox[];
 }
 
 /** The light map's r (terrain only) and g (terrain and boxes), as RGBA (b 0, a 255). */
@@ -91,10 +105,8 @@ export function softLightMap(o: SoftLightInput): Uint8Array {
   const NX = o.colX.length, NZ = o.rowZ.length;
   const out = new Uint8Array(NX * NZ * 4);
   const { s, F, nearAt, farAt, maxH } = o;
-  const index = createOccluderIndex(o.boxes, 16);
+  const index = createOccluderIndex(o.boxes.map(turnedBounds), 16);
   const found = new Int32Array(Math.max(1, o.boxes.length));
-  const bx0 = o.boxes.map((b) => b.min[0]), by0 = o.boxes.map((b) => b.min[1]), bz0 = o.boxes.map((b) => b.min[2]);
-  const bx1 = o.boxes.map((b) => b.max[0]), by1 = o.boxes.map((b) => b.max[1]), bz1 = o.boxes.map((b) => b.max[2]);
   const sh = Math.hypot(SUN_DIRECTION[0], SUN_DIRECTION[2]);
   const reachX = (SUN_REACH * SUN_DIRECTION[0]) / sh, reachZ = (SUN_REACH * SUN_DIRECTION[2]) / sh;
   const B = Math.max(1, Math.round(BLOCK_METRES / o.texel));
@@ -112,13 +124,13 @@ export function softLightMap(o: SoftLightInput): Uint8Array {
         for (let i = bi; i < Math.min(NX, bi + B); i++) {
           const gx = o.gx0 + i, gz = o.gz0 + j;
           let litR = 0, litG = 0;
+          const turn = 2 * Math.PI * hash4(gx, gz, 0, 1);
+          const x = o.colX[i], z = o.rowZ[j];
+          const y0 = nearAt(x / s, z / s) + SUN_BIAS;
           for (let k = 0; k < SUN_RAYS; k++) {
-            sunRay(k, hash4(gx, gz, k, 1), hash4(gx, gz, k, 2), d);
-            const x = o.colX[i] + (hash4(gx, gz, k, 3) - 0.5) * o.texel;
-            const z = o.rowZ[j] + (hash4(gx, gz, k, 4) - 0.5) * o.texel;
+            sunRay(k, turn, d);
             const h = Math.hypot(d[0], d[2]);
             const ux = d[0] / h, uz = d[2] / h, tanE = d[1] / h;
-            const y0 = nearAt(x / s, z / s) + SUN_BIAS;
             let lit = true;
             for (let t = s; t <= SUN_REACH; t += Math.max(s, 0.03 * t)) {
               const y = y0 + t * tanE;
@@ -134,10 +146,7 @@ export function softLightMap(o: SoftLightInput): Uint8Array {
             litR++;
             const tMax = SUN_REACH / h;
             let hit = false;
-            for (let q = 0; q < n && !hit; q++) {
-              const b = found[q];
-              hit = rayHitsBox(x, y0, z, d[0], d[1], d[2], tMax, bx0[b], by0[b], bz0[b], bx1[b], by1[b], bz1[b]);
-            }
+            for (let q = 0; q < n && !hit; q++) hit = rayHitsTurnedBox(x, y0, z, d[0], d[1], d[2], tMax, o.boxes[found[q]]);
             if (!hit) litG++;
           }
           const p = (j * NX + i) * 4;

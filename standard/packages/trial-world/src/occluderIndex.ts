@@ -125,3 +125,70 @@ export function rayHitsBox(
   }
   return true;
 }
+
+/**
+ * A box turned about the vertical axis (world revision 2's far occluders, ledger R27): a rectangle of half extents
+ * `hx`, `hz` centred at (`cx`, `cz`), turned by `yaw` (geometry2d's convention: local +x lies along (cos yaw, -sin yaw)),
+ * from `bottom` to `top`. `entity` names the site it stands for, so a placement can leave its own out.
+ */
+export interface TurnedBox {
+  cx: number;
+  cz: number;
+  hx: number;
+  hz: number;
+  yaw: number;
+  bottom: number;
+  top: number;
+  entity?: number;
+}
+
+/** The axis-aligned bounds of a turned box (what a spatial index over it holds). */
+export function turnedBounds(b: TurnedBox): Occluder {
+  const c = Math.abs(Math.cos(b.yaw)), s = Math.abs(Math.sin(b.yaw));
+  const ex = b.hx * c + b.hz * s, ez = b.hx * s + b.hz * c;
+  return { min: [b.cx - ex, b.bottom, b.cz - ez], max: [b.cx + ex, b.top, b.cz + ez] };
+}
+
+/** Whether the ray o + t d meets the turned box for some t in [0, tMax]: the ray turned into the box's frame, then the slabs. */
+export function rayHitsTurnedBox(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, tMax: number, b: TurnedBox): boolean {
+  const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+  const px = ox - b.cx, pz = oz - b.cz;
+  // World to local is the turn by -yaw: (x c - z s, x s + z c).
+  return rayHitsBox(px * c - pz * s, oy, px * s + pz * c, dx * c - dz * s, dy, dx * s + dz * c, tMax, -b.hx, b.bottom, -b.hz, b.hx, b.top, b.hz);
+}
+
+/**
+ * The sky term of one box (the bake's orm.r measure, shared with the placement samples): the tangent of the horizon the
+ * box makes, seen from height `h0` at (x, z) along the level unit direction (c, sn), within `reach` metres; 0 when it is
+ * not in that direction or lies wholly below, Infinity when the point is under it. Rectangle [x0, x1] x [z0, z1].
+ */
+export function boxHorizon(x: number, z: number, h0: number, c: number, sn: number, reach: number, x0: number, z0: number, x1: number, z1: number, bottom: number, top: number): number {
+  let t0 = -Infinity, t1 = Infinity, ta: number, tb: number;
+  if (Math.abs(c) < 1e-12) {
+    if (x < x0 || x > x1) return 0;
+  } else {
+    ta = (x0 - x) / c;
+    tb = (x1 - x) / c;
+    t0 = Math.max(t0, Math.min(ta, tb));
+    t1 = Math.min(t1, Math.max(ta, tb));
+  }
+  if (Math.abs(sn) < 1e-12) {
+    if (z < z0 || z > z1) return 0;
+  } else {
+    ta = (z0 - z) / sn;
+    tb = (z1 - z) / sn;
+    t0 = Math.max(t0, Math.min(ta, tb));
+    t1 = Math.min(t1, Math.max(ta, tb));
+  }
+  if (t0 > t1 || t1 <= 0 || t0 > reach) return 0;
+  if (t0 > 0) return Math.max(0, (top - h0) / t0); // the near top edge
+  if (bottom <= h0) return top > h0 ? Infinity : 0; // under it (or buried)
+  return (bottom - h0) / t1; // overhead: from the far bottom edge up
+}
+
+/** `boxHorizon` of a turned box: the point and the direction turned into its frame. */
+export function turnedHorizon(x: number, z: number, h0: number, c: number, sn: number, reach: number, b: TurnedBox): number {
+  const yc = Math.cos(b.yaw), ys = Math.sin(b.yaw);
+  const px = x - b.cx, pz = z - b.cz;
+  return boxHorizon(px * yc - pz * ys, px * ys + pz * yc, h0, c * yc - sn * ys, c * ys + sn * yc, reach, -b.hx, -b.hz, b.hx, b.hz, b.bottom, b.top);
+}

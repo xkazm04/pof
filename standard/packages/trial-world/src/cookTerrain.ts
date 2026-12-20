@@ -18,11 +18,12 @@ import type { BakeJob, Occluder, TerrainMaps } from './bake.ts';
 import { createBakePool, type BakePool } from './bakePool.ts';
 import type { GroundSet } from './groundSets.ts';
 import { lightGutterFor, lightTexelsFor, type Recipe } from './recipe.ts';
+import { turnedBounds, type TurnedBox } from './occluderIndex.ts';
 import { defaultRelief } from './relief.ts';
 import type { WorldFn } from './worldFn.ts';
 
 /** Bump when the bake's output for the same key changes in a way the code digest cannot see. */
-export const BAKE_VERSION = 3;
+export const BAKE_VERSION = 4;
 /** Every file the bake worker runs (bakeWorkerMain.ts and what it imports); a bake cache key holds their digest. */
 export const BAKE_CODE_FILES: readonly URL[] = ['./bake.ts', './bakeWorkerMain.ts', './groundSets.ts', './occluderIndex.ts', './relief.ts', './rng.ts', './softSun.ts', './streets.ts', './townGrid.ts', './worldFn.ts']
   .map((f) => new URL(f, import.meta.url));
@@ -116,13 +117,18 @@ export function terrainMaterial(t: TerrainTextures, texels: number, gutter: numb
 
 /**
  * The bake job of a region; the job carries everything revision 2 adds, so it is in the cache key: the painted relief
- * (a recipe with `rocks`) and the two-channel softened light map (a recipe with `water`), whose g channel holds `far`
- * (the far occluders within reach: what stays drawn while a cell's or a shard's terrain shows) and nothing in the root.
+ * (a recipe with `rocks`) and, with `water`, the two-channel softened light map and the turned far occluders `far`
+ * (ledger R27; within reach: what stays drawn while a cell's or a shard's terrain shows): the g channel reads them in a
+ * cell or shard region and none in the root, the sky term reads them everywhere. With `water` the caller leaves the far
+ * sites' axis-aligned boxes out of `occluders` (generate.ts), so each far site occludes the sky once, turned.
  */
-export function terrainBakeJob(recipe: Recipe, r: Region, occluders: Occluder[], far: Occluder[] = []): BakeJob {
+export function terrainBakeJob(recipe: Recipe, r: Region, occluders: Occluder[], far: TurnedBox[] = []): BakeJob {
   const j: BakeJob = { minX: r.minX, minZ: r.minZ, size: r.size, texels: r.texels, gutter: recipe.gutter, occluders, lightTexels: lightTexelsFor(r.texels) };
   if (recipe.rocks !== undefined) j.relief = defaultRelief(recipe.seed);
-  if (recipe.water !== undefined) j.lightOccluders = r.root === true ? [] : far;
+  if (recipe.water !== undefined) {
+    j.lightOccluders = r.root === true ? [] : far;
+    j.skyOccluders = far;
+  }
   return j;
 }
 
@@ -137,8 +143,11 @@ export interface TerrainCookerOptions {
   groundKey: string;
   /** Every occluder of the world; a region's key and bake take those within reach. */
   occluders: Occluder[];
-  /** The far occluders (a recipe with `water`: the light map's g channel), likewise taken within reach. */
-  farOccluders?: Occluder[];
+  /**
+   * The far occluders turned with their sites (a recipe with `water`: the light map's g channel and the sky term), likewise
+   * taken within reach; required with `water`, since without them g would silently equal r.
+   */
+  farOccluders?: TurnedBox[];
 }
 
 export interface TerrainCooker {
@@ -154,11 +163,14 @@ const MAPS = ['baseColor', 'normal', 'orm', 'light'] as const;
 
 export function createTerrainCooker(o: TerrainCookerOptions): TerrainCooker {
   const { recipe } = o;
+  if (recipe.water !== undefined && o.farOccluders === undefined) {
+    throw new Error(`createTerrainCooker: recipe ${recipe.id} has water but no far occluders were given: its light maps' g channel would equal r`);
+  }
   let pool: Promise<BakePool> | undefined;
-  const near = (r: Region, list: Occluder[]): Occluder[] =>
-    list.filter((b) => b.max[0] >= r.minX - OCCLUDER_REACH && b.min[0] <= r.minX + r.size + OCCLUDER_REACH
-      && b.max[2] >= r.minZ - OCCLUDER_REACH && b.min[2] <= r.minZ + r.size + OCCLUDER_REACH);
-  const job = (r: Region): BakeJob => terrainBakeJob(recipe, r, near(r, o.occluders), near(r, o.farOccluders ?? []));
+  const reaches = (r: Region, b: Occluder): boolean => b.max[0] >= r.minX - OCCLUDER_REACH && b.min[0] <= r.minX + r.size + OCCLUDER_REACH
+    && b.max[2] >= r.minZ - OCCLUDER_REACH && b.min[2] <= r.minZ + r.size + OCCLUDER_REACH;
+  const job = (r: Region): BakeJob =>
+    terrainBakeJob(recipe, r, o.occluders.filter((b) => reaches(r, b)), (o.farOccluders ?? []).filter((b) => reaches(r, turnedBounds(b))));
   const keyOf = (r: Region) => bakeCacheKey(recipe, o.groundKey, job(r), o.tool.sha256);
 
   return {
