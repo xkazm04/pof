@@ -25,6 +25,11 @@ export const CATALOG_SHARD_FORMAT_R1 = 'pof.catalog-shard/1' as const;
 
 /** What a material is drawn as. */
 export const MATERIAL_KINDS = ['standard', 'water'] as const;
+/**
+ * A `water` material's mesh carries the water's depth in its vertex colour's alpha: (waterline - terrain height) over
+ * this many metres, clamped to 0..1, as 0..255 (rgb white). The cook and every shader share this one number.
+ */
+export const WATER_DEPTH_RANGE_METRES = 4;
 export type MaterialKind = (typeof MATERIAL_KINDS)[number];
 /** The look family of a material: it picks look parameters, never a pipeline. Defined here once for every package. */
 export const MATERIAL_FAMILIES = ['ground', 'stone', 'timber', 'plaster', 'fabric', 'metal', 'vegetation', 'painted'] as const;
