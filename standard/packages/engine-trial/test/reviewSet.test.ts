@@ -71,7 +71,7 @@ describe('parseReviewSet', () => {
     expect(errorsOf((s) => { s.views[2].tick = 1.5; })).toMatch(/tick/);
     expect(errorsOf((s) => { s.sequences[1].kind = 'spline'; })).toMatch(/kind must be "route" or "arc"/);
     expect(errorsOf((s) => { s.sequences[1].toDegrees = s.sequences[1].fromDegrees; })).toMatch(/two different numbers/);
-    expect(errorsOf((s) => { s.anchors['cliff-top'].source = 'sky'; })).toMatch(/anchor cliff-top: source/);
+    expect(errorsOf((s) => { s.anchors['cliff-rim'].source = 'sky'; })).toMatch(/anchor cliff-rim: source/);
     expect(parseReviewSet(null)).toEqual({ ok: false, errors: ['the review set is not an object'] });
   });
 });
