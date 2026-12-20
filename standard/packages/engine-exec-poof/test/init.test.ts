@@ -265,7 +265,7 @@ describe('engine-exec-poof init without a GPU', () => {
     const ex = createPoofExecutor();
     const s = buildProbeScene();
     const check = async () => {
-      for (const call of [() => ex.applyWorld(s.world), () => ex.render(s.frame), () => ex.stats(), () => ex.isLost()]) {
+      for (const call of [() => ex.applyWorld(s.world), () => ex.applyPoses!(buildSkinScene().bend.pose), () => ex.render(s.frame), () => ex.stats(), () => ex.isLost()]) {
         expect(call).toThrow(NOT_INITIALISED);
       }
       await expect(ex.applyResources(s.resources)).rejects.toThrow(NOT_INITIALISED);

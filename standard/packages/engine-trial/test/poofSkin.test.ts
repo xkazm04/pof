@@ -11,8 +11,10 @@
  *     outside the frustum, is drawn exactly where the reference draws it; in the rest pose nothing is.
  *  c. Frames with no actors draw what they drew before Task 10: `mode=conformance&digests=1` answers a digest of every
  *     capture of the sequence, and the captures of the forty-three boundary steps, lit and unlit, must be byte for byte
- *     those of a baseline written by a build before this task (`POF_TRIAL_SKIN_BASELINE=<dir>` holding `<api>.json` as
- *     `poofLit.test.ts` case c writes it with `POF_TRIAL_DIGESTS`). Skipped without the baseline.
+ *     those of the committed baseline `standard/trials/character/baselines/<api>.json`, written by `poofLit.test.ts` case c
+ *     with `POF_TRIAL_DIGESTS` at the commit it names, before skinning, on the adapter it names.
+ *     `POF_TRIAL_SKIN_BASELINE=<dir>` points at another directory of such files. A GPU's bytes are its own, so on an
+ *     adapter other than the recorded one the case is skipped, saying which.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,7 +28,8 @@ import { startTrialServer, type TrialServer } from '../src/server.ts';
 
 const GPU = process.env.POF_TRIAL_GPU === '1';
 const NEEDS_GPU = 'needs a real GPU and a visible Chrome window: set POF_TRIAL_GPU=1 to run it';
-const BASELINE = process.env.POF_TRIAL_SKIN_BASELINE;
+/** The digests of a build before skinning: the committed ones, or the directory the variable names. */
+const BASELINE = process.env.POF_TRIAL_SKIN_BASELINE || fileURLToPath(new URL('../../../trials/character/baselines/', import.meta.url));
 const MINI = fileURLToPath(new URL('../../engine-world/test/fixtures/mini-world/', import.meta.url));
 const APIS = ['webgl2', 'webgpu'] as const;
 const RESULT_MS = 300_000;
@@ -99,9 +102,10 @@ describe('engine-exec-poof skinning (installed Chrome, real GPU)', () => {
 
       it(`c. ${api}: frames with no actors draw byte for byte what they drew before skinning, lit and unlit`, async ({ skip }) => {
         if (!GPU) skip(NEEDS_GPU);
-        if (!BASELINE) skip('needs the digests of a build before Task 10: set POF_TRIAL_SKIN_BASELINE=<dir> (written by poofLit.test.ts case c with POF_TRIAL_DIGESTS)');
-        const want = JSON.parse(readFileSync(join(BASELINE!, `${api}.json`), 'utf8')) as { commit?: string; conformance: string[] };
+        const want = JSON.parse(readFileSync(join(BASELINE, `${api}.json`), 'utf8')) as { commit?: string; adapter?: string; conformance: string[] };
         const r = await open(`mode=conformance&digests=1&world=mini&executor=poof&api=${api}`);
+        const adapter = r.info?.adapter ?? '';
+        if (want.adapter !== undefined && adapter !== want.adapter) skip(`the baseline was captured on '${want.adapter}', this run is on '${adapter}': a GPU's bytes are its own`);
         const got = r.captureDigests ?? [];
         process.stdout.write(`poof ${api}: ${got.length} captures now, ${want.conformance.length} in the baseline written at ${want.commit ?? 'an unrecorded commit'}\n`);
         // The boundary steps come first in the sequence and draw no skinned row: their captures, in order, are the baseline's.

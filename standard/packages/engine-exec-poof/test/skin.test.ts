@@ -242,8 +242,10 @@ describe('the WebGL2 backend skins', () => {
     expect(Array.from(data.subarray(0, 4 * PALETTE_FLOATS))).toEqual(Array.from(d.pose.matrices));
     // Each skinned group's instances are pointed at the bases buffer from their first instance on (WebGL2 has no base instance).
     const pointed = g.named('vertexAttribIPointer').filter((a) => a[0] === SKIN_LOC.palette);
-    expect(pointed.length).toBeGreaterThan(0);
     expect(pointed.every((a) => a[1] === 1 && a[2] === g.c('UNSIGNED_INT') && a[3] === 4)).toBe(true);
+    // Two skinned groups (the bar's mesh, then the blended quad's), one row each: the second group's bases start at
+    // instance 1, so its pointer's byte offset is 1 x 4.
+    expect(pointed.map((a) => a[4])).toEqual([0, 4]);
     expect(g.named('activeTexture').some((a) => a[0] === g.c('TEXTURE0') + PALETTE_UNIT)).toBe(true);
     // The palette texture and the bases are counted as per-frame instance data.
     expect(sk.stats().resourceBytes.instanceGpu).toBeGreaterThan(64 * 88);
