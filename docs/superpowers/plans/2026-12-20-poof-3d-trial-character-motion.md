@@ -555,7 +555,13 @@ standard/trials/character/                         scenarios, cameras, review pr
     - renders every tick deterministically, offline and not real time, through the owned renderer on WebGPU, at
       1920×1080, 30 fps output (every second tick);
     - encodes MP4s with ffmpeg;
-    - writes a contact sheet every 4th output frame;
+    - writes contact sheets under the registry's filmstrip sampling discipline
+      (`motion-quality-gating`, technique `filmstrip-sampling-discipline`):
+      - one scenario and one camera per sheet, frames in numeric order;
+      - an even subsample that always keeps the first and the last frame;
+      - frame count, stride and layout printed on the sheet and in a JSON beside it;
+      - a second set of event-anchored strips around each declared contact and support change
+        (`event-anchored-contact-strips`);
     - writes a trajectory plot (pelvis height, feet, sack) as PNG;
     - deletes the frames.
     - Silhouette mode draws actors black on white through the entity-id output; contact mode overlays locked feet and
@@ -670,6 +676,16 @@ failure.
     - the cause of each movement;
 
     and only then score with round 11's rubric.
+  - The rubric card defines each category by a visible contrast the reviewer can point at, not by its name. For
+    example, weight is "acceleration into the effort and a settle after" against "uniform floating"
+    (registry `motion-quality-gating`, technique `six-dimension-motion-rubric`).
+  - The reviewer instructions state the three refusals of `absolute-not-curved-judgment`:
+    - do not grade on a curve;
+    - do not assume the input was competent;
+    - do not judge the performance relative to itself.
+
+    Playing without popping is the floor, not a grade.
+  - Every score carries its sampling: video, or the sheet's frame count and stride.
   - The weight test: which of `w1-light` and `w1-heavy` is heavier, from the silhouettes.
   - The intent test: describe the unseen action's failed first lift.
 - [ ] **Step 2: Astra round 13.** Astra gets the contact sheets, plots, metrics, economics and the blind reviews, and
