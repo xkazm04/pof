@@ -1,0 +1,14 @@
+{
+  "name": "@pof-std/engine-motion",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The owned motion of the 3D trial's characters: the humanoid rig derived from body measurements (joints, limits, sockets, landmarks), quaternion and transform maths, and from later tasks the pose core, solvers, gait, action language and the motion contract. No node:* import.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  }
+}

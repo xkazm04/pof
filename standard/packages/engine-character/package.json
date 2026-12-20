@@ -1,0 +1,17 @@
+{
+  "name": "@pof-std/engine-character",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The owned bodies of the 3D trial's characters: body measurements and the presets, and from later tasks the fixed-topology body, face, hands, garments, weights and costume template generated from them. No node:* import.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pofStd": {
+    "browser": true
+  },
+  "dependencies": {
+    "@pof-std/engine-motion": "0.1.0"
+  }
+}
