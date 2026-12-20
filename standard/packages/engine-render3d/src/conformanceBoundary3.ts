@@ -8,13 +8,13 @@ import { LOOKS, lookHash, referenceLight } from '@pof-std/engine-materials';
 import type { LookId, Vec3 } from '@pof-std/engine-materials';
 import type { WorldChangeBatch } from './changes.ts';
 import { buildLitColourSteps, depthAt, inRow, litFrame, litStep, normalAtCosine, tintBatch, SUN_ONLY } from './conformanceLit.ts';
-import type { FixtureQuad, LitColourSteps, LitStep, LitView } from './conformanceLit.ts';
-import { CONFORMANCE_FAR, CONFORMANCE_NEAR, FULL, LEFT, MID_TONE, RIGHT, WHITE, baseFrame, pixelAt, quad, sample, texturedQuad, worldOf } from './conformanceParts.ts';
+import type { FixtureQuad, LitColourSteps, LitSample, LitStep, LitView } from './conformanceLit.ts';
+import { CONFORMANCE_FAR, CONFORMANCE_NEAR, FULL, LEFT, MID_TONE, RIGHT, WHITE, baseFrame, pixelAt, quad, quarterTurn, sample, texturedQuad, worldOf } from './conformanceParts.ts';
 import type { ConformanceView, DrawnStep } from './conformanceParts.ts';
 import { ROW_PART } from './frame.ts';
 import type { FrameLighting, FrameRequest, FrameShadow } from './frame.ts';
 import { createHandlePool } from './handles.ts';
-import { litFragment, unlitFragment } from './litRules.ts';
+import { frameMaterialTime, litFragment, unlitFragment, waterFragment, waterUv } from './litRules.ts';
 import { ortho, translateScale } from './mat4.ts';
 import type { MaterialCommand, MeshCommand } from './resources.ts';
 import { flatMaterial, flatTexture, maskedMaterial, pms1Mesh, rgba8Texture } from './sceneBuilders.ts';
@@ -65,6 +65,17 @@ export interface Boundary3Scene extends LitColourSteps {
    * Needs a shadow map.
    */
   shadowPart: LitStep & { expect: { casters: number } };
+  /**
+   * The water path (`waterFragment`, ledger R44): a water quad on a quarter-turned row (so its tangent frame is not the
+   * world's) with a depth gradient across it, alpha 0 over its first quarter and rising to 255 at the far edge, and a
+   * 4 x 4 wave normal texture (full chain) whose left half holds one normal and right half another. Under the reference
+   * light in both looks: a sample at the shore (depth 0: the shallow colour lit like the bed) and one in deep water at
+   * tick 0, the deep one again 30 seconds later (each scroll moves its sample by half a tile, onto the other half: the
+   * colour differs), and a shallower one in the sun and again in a frame with a shadow block under a caster (visibility
+   * from the map). Needs
+   * texture levels and a shadow map.
+   */
+  water: LitStep;
 }
 
 /** The shadow block of the shadow steps: the map looks down -Z like the camera, one texel a pixel of the 64 x 64 frame. Biases in metres. */
@@ -192,6 +203,84 @@ function shadowPartStep(): Boundary3Scene['shadowPart'] {
     { needs: ['shadow-map'], shadowMap: map, extra, casters: (h) => ({ handles: Uint32Array.of(h[2], h[1], h[3]), lods: Uint8Array.of(0, 0, 0), parts: Uint16Array.of(1, ROW_PART, ROW_PART) }) },
   );
   return { ...step, expect: { casters: 3 } };
+}
+
+/** The water step's two tangent-space wave normals, as stored bytes: the texture's left half and its right half. */
+const WAVE_LEFT: Rgba = [Math.round((0.55 * 0.5 + 0.5) * 255), Math.round((0.1 * 0.5 + 0.5) * 255), Math.round((0.83 * 0.5 + 0.5) * 255), 255];
+const WAVE_RIGHT: Rgba = [Math.round((-0.35 * 0.5 + 0.5) * 255), Math.round((-0.45 * 0.5 + 0.5) * 255), Math.round((0.82 * 0.5 + 0.5) * 255), 255];
+
+/**
+ * Which half a sample at texel column `c` (in level 0's texel units, wrapped to 0..4) reads, when its bilinear
+ * footprint stays within one half with 0.1 texel to spare; undefined when it would mix the halves.
+ */
+function halfAt(c: number): Rgba | undefined {
+  const w = ((c % 4) + 4) % 4;
+  if (w >= 0.6 && w <= 1.4) return WAVE_LEFT;
+  if (w >= 2.6 && w <= 3.4) return WAVE_RIGHT;
+  return undefined;
+}
+
+function waterStep(): LitStep {
+  // Mesh 95: the unit quad cut at local x = -0.25 into a shore strip (alpha 0) and the river (alpha 0 at the cut, 255 at
+  // the far edge). uv = (x + 0.5, 0.5 - y), so the depth runs along u.
+  const positions = [-0.5, -0.5, 0, -0.25, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.25, 0.5, 0, -0.5, 0.5, 0];
+  const uvs = [0, 1, 0.25, 1, 1, 1, 1, 0, 0.25, 0, 0, 0];
+  const alpha = [0, 0, 255, 255, 0, 0];
+  const mesh = pms1Mesh(95, positions, [{ indices: [0, 1, 4, 0, 4, 5, 1, 2, 3, 1, 3, 4] }], uvs, [0, 0, 1], alpha.flatMap((a) => [255, 255, 255, a]));
+  const wave = rgba8Texture(96, 4, 4, false, (x, _y, level) => (x < (4 >> level) / 2 ? WAVE_LEFT : WAVE_RIGHT), 3);
+  const material: MaterialCommand = {
+    ...flatMaterial(95, [255, 255, 255, 255]), textures: [97, 96, 0, 0, 0], normalSpace: 'tangent', vertexColor: 'tint', kind: 'water',
+  };
+  const base = flatTexture(97, [56, 84, 82, 255], true);
+  // The row: a quarter turn about +Z, side 4, over the whole frame: local +x is world +y, so u runs up the frame.
+  const { world, handles } = worldOf([
+    { entity: 881, mesh: 95, material: 95, at: quarterTurn(0, 0, -5, 4) },
+    // The caster of the shadow frame (not drawn): 1 m over the shallower sample.
+    { entity: 882, mesh: 1, material: 1, at: translateScale(0.5, -0.65, -3, 1) },
+  ]);
+  const rowAt = (x: number, y: number): { u: number; v: number } => {
+    const p = pixelAt(x, y, -5);
+    return { u: p[1] / 4 + 0.5, v: 0.5 + p[0] / 4 };
+  };
+  const SHORE: [number, number] = [40, 53];
+  const DEEP: [number, number] = [40, 10];
+  // 0.46 m of water: the sun's share of the colour is larger than in deep water, so the map's shadow shows.
+  const MID: [number, number] = [40, 42];
+  const frame = (n: number, look: LookId, tick: number, shadowed: boolean): FrameRequest => {
+    const f: FrameRequest = { ...litFrame(n, look), tick, alpha: 0, draw: { handles: Uint32Array.of(handles[0]), lods: new Uint8Array(1) } };
+    return shadowed ? { ...f, shadow: { ...shadowBlock(0.9), draw: { handles: Uint32Array.of(handles[1]), lods: new Uint8Array(1), parts: Uint16Array.of(ROW_PART) } } } : f;
+  };
+  const map = shadowMapOf([{ x: 0.5, y: -0.65, half: 0.5, z: -3 }]);
+  const at = (f: FrameRequest, name: string, [x, y]: [number, number]): LitSample => {
+    const { u, v } = rowAt(x, y);
+    const s = waterUv([u, v], frameMaterialTime(f));
+    const a = halfAt(s.a[0] * 4);
+    const b = halfAt(s.b[0] * 4);
+    if (a === undefined || b === undefined) throw new Error(`water step: ${name} samples across the wave texture's halves (u ${u})`);
+    const depthAlpha = Math.min(1, Math.max(0, (u - 0.25) / 0.75));
+    const w = waterFragment(f, {
+      texels: { normalA: a, normalB: b }, depthAlpha, light: [255, 255], position: pixelAt(x, y, -5), vertexNormal: [0, 0, 1],
+      tangent: { direction: [0, 1, 0], sign: 1 }, ...(f.shadow ? { shadowMap: map } : {}),
+    });
+    return { name, x, y, entityId: 881, color: w.color, depth: depthAt(-5) };
+  };
+  const views: LitView[] = [];
+  let n = 671;
+  for (const look of ['realistic-v1', 'stylised-v1'] as const) {
+    const now = frame(n++, look, 0, false);
+    views.push({
+      frame: now,
+      samples: [at(now, `${look}: the shore, depth 0`, SHORE), at(now, `${look}: deep water at tick 0`, DEEP), at(now, `${look}: shallower water in the sun`, MID)],
+    });
+    const later = frame(n++, look, 1800, false);
+    views.push({ frame: later, samples: [at(later, `${look}: the same deep point 30 s later, each sample on the other half`, DEEP)] });
+  }
+  const shadowed = frame(n++, 'realistic-v1', 0, true);
+  views.push({ frame: shadowed, samples: [at(shadowed, 'realistic-v1: the shallower water under a caster, visibility from the map', MID)] });
+  return {
+    isolates: 'the water path: depth from the vertex colour\'s alpha, the two scrolling wave samples blended and turned by the row\'s tangent frame, material time, and sun visibility from the map',
+    resources: { seq: 1, commands: [texturedQuad(1), flatMaterial(1, [...WHITE]), mesh, wave, base, material] }, world, views, needs: ['texture-levels', 'shadow-map'],
+  };
 }
 
 /** A fractional sRGB "byte" that decodes to exactly `linear`: what a filter that mixes decoded texels samples as. */
@@ -329,5 +418,6 @@ export function buildBoundary3Scene(): Boundary3Scene {
     wrongLookHash: refusalStep(661, 871, 'realistic-v1', (own ^ 1) >>> 0),
     shadow: shadowStep(),
     shadowPart: shadowPartStep(),
+    water: waterStep(),
   };
 }

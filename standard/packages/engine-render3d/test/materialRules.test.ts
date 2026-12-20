@@ -4,9 +4,9 @@
  * that breaks it alone.
  */
 import { describe, expect, it } from 'vitest';
-import { MATERIAL_FAMILIES, MATERIAL_KINDS } from '@pof-std/contracts';
+import { MATERIAL_FAMILIES, MATERIAL_KINDS, WATER_DEPTH_RANGE_METRES } from '@pof-std/contracts';
 import {
-  COVERAGES, MATERIAL_FAMILY_CODES, MATERIAL_KIND_CODES, MATERIAL_RULES, commandViolation, createResourceLedger, decodeResources, encodeResources, flatMaterial, levelBytes, maskedMaterial, uvsOf, normalsOf, pms1Mesh,
+  COVERAGES, MATERIAL_FAMILY_CODES, MATERIAL_KIND_CODES, WATER_DEPTH_RANGE, MATERIAL_RULES, commandViolation, createResourceLedger, decodeResources, encodeResources, flatMaterial, levelBytes, maskedMaterial, uvsOf, normalsOf, pms1Mesh,
   type MaterialCommand, type MeshCommand, type ResourceBatch, type ResourceCommand, type TextureCommand,
 } from '../src/index.ts';
 
@@ -27,6 +27,8 @@ describe('PRS3: a material\'s kind, family, coverage and cutoff', () => {
   it('the boundary spells its own kind and family codes out, equal to the contracts\' lists in their order', () => {
     // The boundary owns its wire codes and imports no contracts value (the decode worker loads this package); this pins them.
     expect([...MATERIAL_KIND_CODES]).toEqual([...MATERIAL_KINDS]);
+    // The water's depth range, restated by the boundary so no executor imports a contracts value at run time.
+    expect(WATER_DEPTH_RANGE).toBe(WATER_DEPTH_RANGE_METRES);
     expect([...MATERIAL_FAMILY_CODES]).toEqual([...MATERIAL_FAMILIES]);
     expect([...MATERIAL_FAMILY_CODES]).toEqual(['ground', 'stone', 'timber', 'plaster', 'fabric', 'metal', 'vegetation', 'painted']);
     // The rule messages are written out; they name exactly the tables' values.

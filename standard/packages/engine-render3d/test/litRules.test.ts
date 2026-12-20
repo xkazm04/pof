@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { LOOKS, lookHash, shadeLit, skyColor, toByte, toDisplay, type SurfaceInputs } from '@pof-std/engine-materials';
 import {
   background, baseColorOf, covered, emissiveOf, eyeOf, flatMaterial, frameViolation, identity, lightAt, litFragment, lookTo, maskedMaterial, ormOf, ortho, perspective, shade,
-  shadingNormal, shadowDepthScale, shadowFade, shadowReceive, shadowTexelLit, srgbToLinear, sunVisibilityOf, surfaceOf, unlitFragment, viewRay,
+  shadingNormal, shadowDepthScale, shadowFade, shadowReceive, shadowTexelLit, srgbToLinear, sunVisibilityOf, surfaceOf, unlitFragment, viewRay, waterFragment, waterNormal,
+  waterUv, WATER_DEPTH_RANGE, WATER_SCALE_B, WATER_SCROLL_A, WATER_SCROLL_B,
   type FragmentInputs, type FrameLighting, type FrameRequest, type FrameShadow, type MaterialCommand,
 } from '../src/index.ts';
 
@@ -344,5 +345,51 @@ describe('unlitFragment', () => {
     const m = maskedMaterial(1, [255, 255, 255, 255], 3, 0.5);
     expect(unlitFragment({ material: m, texels: { baseColor: [255, 255, 255, 0] }, tint: WHITE }).covered).toBe(false);
     expect(unlitFragment({ material: m, texels: { baseColor: [255, 255, 255, 255] }, tint: [255, 255, 255, 100] }).covered).toBe(false);
+  });
+});
+
+describe('the water path (ledger R44)', () => {
+  it('waterUv scrolls each sample a whole number of tiles per 60 s, and scales B by an integer', () => {
+    expect([...WATER_SCROLL_A, ...WATER_SCROLL_B, WATER_SCALE_B].every((x) => Number.isInteger(x))).toBe(true);
+    expect(waterUv([0.3, 0.7], 0)).toEqual({ a: [0.3, 0.7], b: [0.6, 1.4] });
+    const half = waterUv([0.3, 0.7], 30);
+    expect(half.a.map((x) => +x.toFixed(12))).toEqual([0.8, 1.2]);
+    expect(half.b.map((x) => +x.toFixed(12))).toEqual([0.1, 2.4]);
+    // A uv one tile on (a cell border) lands whole tiles on in both samples.
+    const on = waterUv([1.3, 0.7], 17);
+    const off = waterUv([0.3, 0.7], 17);
+    expect([on.a[0] - off.a[0], on.b[0] - off.b[0]].map((x) => +x.toFixed(12))).toEqual([1, 2]);
+  });
+
+  it('waterNormal blends the two tangent-space texels by the whiteout rule and turns the result by the row\'s tangent frame', () => {
+    const flat = [128, 128, 255];
+    const up = (t: number): number => (t / 255) * 2 - 1;
+    // Two flat texels give the vertex normal (to the texel's own rounding).
+    const n = waterNormal(flat, flat, [0, 0, 1], { direction: [1, 0, 0], sign: 1 });
+    expect(n.map((x) => +x.toFixed(1))).toEqual([0, 0, 1]);
+    // x and y add, z multiplies: a = (0.2, 0, z), b = (0.2, 0, z) leans twice as far as one of them would.
+    const a = [Math.round((0.2 * 0.5 + 0.5) * 255), 128, Math.round((0.98 * 0.5 + 0.5) * 255)];
+    const ax = up(a[0]) * 2;
+    const ay = up(128) * 2;
+    const az = up(a[2]) ** 2;
+    const l = Math.hypot(ax, ay, az);
+    expect(waterNormal(a, a, [0, 0, 1], { direction: [1, 0, 0], sign: 1 })).toEqual([ax / l, ay / l, az / l]);
+    // A quarter-turned frame (tangent along +y) turns the lean with it.
+    const turned = waterNormal(a, a, [0, 0, 1], { direction: [0, 1, 0], sign: 1 });
+    expect(turned.map((x) => +x.toFixed(9))).toEqual([-ay / l, ax / l, az / l].map((x) => +x.toFixed(9)));
+    // Without a normal texture: the vertex normal.
+    expect(waterNormal(undefined, undefined, [0, 1, 0], { direction: [1, 0, 0], sign: 1 })).toEqual([0, 1, 0]);
+  });
+
+  it('waterFragment: depth from the alpha, waterColor through the display, and the debug outputs the contract names', () => {
+    const f = frame({ lighting: lighting(), tick: 0, alpha: 0 });
+    const i = { texels: { normalA: [128, 128, 255], normalB: [128, 128, 255] }, depthAlpha: 0.5, light: [255, 255], position: [0, 0, -5] as [number, number, number], vertexNormal: [0, 0, 1] as [number, number, number], tangent: { direction: [1, 0, 0] as [number, number, number], sign: 1 } };
+    const w = waterFragment(f, i);
+    expect(w.depth).toBe(0.5 * WATER_DEPTH_RANGE);
+    expect(w.color).toEqual(toDisplay(LOOKS['realistic-v1'], w.linear, f.lighting!.exposure).map(toByte));
+    expect(waterFragment({ ...f, debugOutput: { kind: 'roughness' } }, i).color).toEqual([31, 31, 31]); // 0.12 of the realistic look
+    const stylised = { ...f, lighting: { ...lighting(), look: 'stylised-v1' as const, lookHash: lookHash(LOOKS['stylised-v1']) } };
+    expect(waterFragment({ ...stylised, debugOutput: { kind: 'roughness' } }, i).color).toEqual([0, 0, 0]);
+    expect(waterFragment({ ...f, debugOutput: { kind: 'visibility' } }, { ...i, light: [128, 255] }).color).toEqual([128, 128, 128]);
   });
 });

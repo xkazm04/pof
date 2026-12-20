@@ -351,12 +351,30 @@ export type ResourceResult =
  * specular lobe, the fog exponentials and the water accent do not survive); and write the GGX denominator without
  * cancellation, `d = dot(cross(N, H), cross(N, H)) + N.H^2 alpha^2`, because `1 - N.H^2` loses its digits near the
  * lobe's peak. Without `lighting` the colour is the base colour alone, encoded back to sRGB bytes (`unlitFragment`): it
- * is version 2's `shade()` times the row's tint, so a white tint draws what version 2 drew. A material of kind `water`
- * takes the water path (`waterColor`; its depth is the vertex colour's alpha times `WATER_DEPTH_RANGE_METRES` of
- * `@pof-std/contracts`), whose other inputs are stated with the water fixtures, the third stage of an executor's lit work; material time, the one clock of
- * anything animated in a material, is `materialTime(tick, alpha)` of the frame and nothing else (its modulo is the
+ * is version 2's `shade()` times the row's tint, so a white tint draws what version 2 drew. Material time, the one clock
+ * of anything animated in a material, is `materialTime(tick, alpha)` of the frame and nothing else (its modulo is the
  * mathematical one on non-negative operands, which the frame rules guarantee: `tick` is an integer in 0..4294967295 and
  * `alpha` is in 0..1).
+ *
+ * Water (`waterFragment` is the arithmetic; ledger R44). In a lit frame a material of kind `water` takes the water path:
+ * `toByte(toDisplay(look, waterColor(look, depth, normal, light), lighting.exposure))`.
+ * - Depth: the vertex colour's alpha (a byte over 255) times `WATER_DEPTH_RANGE`, 4 m (`WATER_DEPTH_RANGE_METRES` of
+ *   `@pof-std/contracts`, restated by the boundary). The colour's rgb and the base-colour texture do not enter.
+ * - The wave normal (`waterUv`, `waterNormal`): the normal texture sampled twice, with the material's sampler, the
+ *   look's `normalMipBias` and the frame's anisotropy like any normal texture, at `a = uv + t x WATER_SCROLL_A / 60` and
+ *   `b = uv x WATER_SCALE_B + t x WATER_SCROLL_B / 60`, where uv is the material's (mesh uv x scale + offset), t is
+ *   material time in seconds, `WATER_SCROLL_A` is (1, 1) and `WATER_SCROLL_B` (-1, 2) whole tiles per 60 s, and
+ *   `WATER_SCALE_B` is 2 (an integer, so a uv jump of whole tiles at a cell border stays whole: no seam). Each texel
+ *   decodes as any tangent-space normal texel; the two combine as `normalize(a.x + b.x, a.y + b.y, a.z x b.z)` and go to
+ *   world space with the row's tangent frame as any tangent-space normal does. Without a normal texture, the vertex
+ *   normal.
+ * - Sun visibility: that of any placed row (`sunVisibilityOf` without a light texture: the map near the camera, received
+ *   at the vertex normal, faded to the row's sun sample). Water casts nothing (the runtime never lists it as a caster).
+ * - Fog, exposure and the display curve as `waterColor` and `toDisplay` state. It is opaque, depth-tested and
+ *   depth-writing, and writes its entity id like any opaque row.
+ * - Debug outputs on water: `role` the stored texels of the role's texture, as for any material; `normal` the wave
+ *   normal; `visibility` the sun visibility above; `roughness` the look's `waterRoughness` as a grey level (0 in a look
+ *   without one); `ambient` `waterBodyLight` with sun visibility 0; `radiance` `waterColor`'s linear result over `max`.
  *
  * Background. A pixel no fragment covers has entity id 0 and depth 1. In a lit frame it shows the sky (`background`):
  * `skyColor(look, light, direction)` through the frame's `lighting.exposure` and the look's display curve, where `direction` is the world
@@ -367,7 +385,8 @@ export type ResourceResult =
  * Debug outputs. With `FrameRequest.debugOutput` the output is that instead of the colour, each an 8-bit encoding:
  * `role`, that role's stored texel bytes as sampled, or 255, 0, 255 where the material has no texture in the role;
  * `normal`, the shading normal as `n * 0.5 + 0.5`; `visibility`, the sun visibility, grey; `ambient`, the ambient term's
- * linear radiance; `roughness`, the roughness, grey; `radiance`, the linear radiance after fog divided by `max`. Every
+ * linear radiance; `roughness`, the roughness, grey; `radiance`, the linear radiance after fog divided by `max`. On a
+ * water row each is the water path's own, as the water paragraph above states. Every
  * value but a stored role is clamped to 0..1, multiplied by 255 and rounded to nearest (`toByte`), with no exposure, no
  * display curve and no sRGB transfer.
  *

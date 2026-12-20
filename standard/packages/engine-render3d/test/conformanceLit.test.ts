@@ -22,6 +22,7 @@ const LIT: [string, LitStep][] = [
 ];
 const DRAWN: [string, DrawnStep, ConformanceView[]][] = [
   ...LIT.map(([name, s]): [string, DrawnStep, ConformanceView[]] => [name, s, s.views]),
+  ['water', scene.water, scene.water.views],
   ['maskedCoverage', scene.maskedCoverage, scene.maskedCoverage.views],
   ['setAttributes', scene.setAttributes, [scene.setAttributes.before, scene.setAttributes.after]],
   ['unknownLook', scene.unknownLook, [scene.unknownLook.valid]],
@@ -515,8 +516,30 @@ describe('the steps that are not one shading term', () => {
   });
 
   it('says which steps need a shadow map or texture levels, so an executor without them records them as not run', () => {
-    const needs = Object.fromEntries(LIT.filter(([, s]) => s.needs).map(([name, s]) => [name, s.needs]));
-    expect(needs).toEqual({ stylisedSuppression: ['texture-levels'], shadow: ['shadow-map'], shadowPart: ['shadow-map'] });
+    const needs = Object.fromEntries([...LIT, ['water', scene.water] as [string, LitStep]].filter(([, s]) => s.needs).map(([name, s]) => [name, s.needs]));
+    expect(needs).toEqual({ stylisedSuppression: ['texture-levels'], shadow: ['shadow-map'], shadowPart: ['shadow-map'], water: ['texture-levels', 'shadow-map'] });
+  });
+
+  it('water: every colour is waterFragment\'s, the scroll moves the deep sample far beyond the tolerance, and the shadow frame reads the map', () => {
+    const s = scene.water;
+    const c = (view: number, sample: number): readonly number[] => s.views[view].samples[sample].color;
+    // Views: realistic now (shore, deep, shallower), realistic +30 s (deep), stylised now, stylised +30 s, realistic shadowed (shallower).
+    expect(s.views.map((v) => [v.frame.lighting!.look, v.frame.tick, v.frame.shadow !== undefined, v.samples.length])).toEqual([
+      ['realistic-v1', 0, false, 3], ['realistic-v1', 1800, false, 1], ['stylised-v1', 0, false, 3], ['stylised-v1', 1800, false, 1], ['realistic-v1', 0, true, 1],
+    ]);
+    for (const [now, later] of [[0, 1], [2, 3]]) expect(far(c(now, 1), c(later, 0))).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
+    expect(far(c(0, 2), c(4, 0))).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
+    // The shore and the deep water differ, in both looks.
+    for (const v of [0, 2]) expect(far(c(v, 0), c(v, 1))).toBeGreaterThan(2 * CONFORMANCE_COLOR_TOLERANCE);
+    // Every frame is one an executor must draw.
+    for (const v of s.views) expect(frameViolation(v.frame, LIMITS)).toBeUndefined();
+    // The water material, the wave texture's full chain and the depth gradient.
+    const m = s.resources.commands.find((x): x is MaterialCommand => x.op === 'createMaterial' && x.kind === 'water')!;
+    expect([m.normalSpace, m.textures[1]]).toEqual(['tangent', 96]);
+    const wave = s.resources.commands.find((x) => x.op === 'createTexture' && x.id === 96)!;
+    expect(wave.op === 'createTexture' && wave.levels.length).toBe(3);
+    const mesh = s.resources.commands.find((x): x is MeshCommand => x.op === 'createMesh' && x.id === 95)!;
+    expect(Array.from({ length: 6 }, (_, k) => mesh.vertices[k * 24 + 23])).toEqual([0, 0, 255, 255, 0, 0]);
   });
 });
 

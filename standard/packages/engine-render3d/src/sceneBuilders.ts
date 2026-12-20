@@ -21,13 +21,13 @@ const quantise = (v: number, offset: number, scale: number): number => (scale ==
 /**
  * Builds a `pms1` mesh from float positions (xyz per vertex) and per-LOD indices, for scenes and tests: the decode
  * spans each axis exactly, so the ends of every axis decode to themselves. Every vertex has the normal `normal` (default
- * +Z; each component stored as `round(n * 127)`), tangent +X with w = +1 and color0 white; uv0 from `uvs` (uv per
- * vertex) or 0. A LOD's parts default to one part of all its indices. Indices are 16-bit when every vertex fits, else
+ * +Z; each component stored as `round(n * 127)`), tangent +X with w = +1 and color0 from `colors` (four bytes per
+ * vertex) or white; uv0 from `uvs` (uv per vertex) or 0. A LOD's parts default to one part of all its indices. Indices are 16-bit when every vertex fits, else
  * 32-bit.
  */
 export function pms1Mesh(
   id: number, positions: readonly number[], lods: readonly { indices: readonly number[]; parts?: readonly number[] }[], uvs?: readonly number[],
-  normal: readonly [number, number, number] = [0, 0, 1],
+  normal: readonly [number, number, number] = [0, 0, 1], colors?: readonly number[],
 ): MeshCommand {
   const n = positions.length / 3;
   const pos = [0, 1, 2].map((a) => quantRange(positions, 3, a));
@@ -40,7 +40,7 @@ export function pms1Mesh(
     for (let a = 0; a < 3; a++) dv.setInt8(o + PMS1_LAYOUT_OFFSETS.normal + a, Math.round(normal[a] * 127));
     vertices.set([127, 0, 0, 127], o + PMS1_LAYOUT_OFFSETS.tangent);
     for (let a = 0; a < 2; a++) dv.setUint16(o + PMS1_LAYOUT_OFFSETS.uv0 + a * 2, uvs ? quantise(uvs[v * 2 + a], uv[a][0], uv[a][1]) : 0, true);
-    vertices.set([255, 255, 255, 255], o + PMS1_LAYOUT_OFFSETS.color0);
+    vertices.set(colors ? colors.slice(v * 4, v * 4 + 4) : [255, 255, 255, 255], o + PMS1_LAYOUT_OFFSETS.color0);
   }
   const wide = n > 65536;
   return {

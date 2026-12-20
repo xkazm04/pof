@@ -6,8 +6,9 @@
  * them, and the CPU reference calls them for its fixtures. No graphics API and no sampling here: the caller says what
  * each texture sampled as.
  */
-import { LOOKS, shadeLit, skyColor, toByte, toDisplay } from '@pof-std/engine-materials';
+import { LOOKS, shadeLit, skyColor, toByte, toDisplay, waterBodyLight, waterColor } from '@pof-std/engine-materials';
 import type { LightInputs, LookDefinition, ShadeResult, SurfaceInputs, Vec3 } from '@pof-std/engine-materials';
+import { materialTime } from './frame.ts';
 import type { FrameLighting, FrameRequest, FrameShadow } from './frame.ts';
 import { invert, multiply64 } from './mat4.ts';
 import type { MaterialCommand } from './resources.ts';
@@ -211,6 +212,124 @@ export function shadowReceive(
   return { texel, visibility: lit / 9, edge };
 }
 
+/* ------------------------------------------------------------------------------------------------ the water path */
+
+/**
+ * The water's depth range: a vertex colour alpha of 1 (255) is this many metres of water over the bed. It restates
+ * `WATER_DEPTH_RANGE_METRES` of `@pof-std/contracts`, which this package imports as types only (the decode worker and
+ * every executor load the boundary); a test holds the two equal.
+ */
+export const WATER_DEPTH_RANGE = 4;
+/** Sample A's scroll: whole tiles per material-time period (60 s), along u and v. */
+export const WATER_SCROLL_A: readonly [number, number] = [1, 1];
+/** Sample B's scroll: whole tiles per material-time period (60 s), along u and v. */
+export const WATER_SCROLL_B: readonly [number, number] = [-1, 2];
+/**
+ * Sample B's uv scale. An integer, so a uv that jumps by a whole number of tiles at a cell border (each cell's water
+ * mesh has uvs of its own, the world position's phase on the tile) jumps by a whole number of tiles in B too: no seam.
+ */
+export const WATER_SCALE_B = 2;
+/** Seconds of material time per period (`MATERIAL_TIME_PERIOD_TICKS` over `MATERIAL_TICKS_PER_SECOND`). */
+const PERIOD_SECONDS = 60;
+
+/**
+ * Where a water fragment samples its normal texture twice, at material time `t` (`materialTime(tick, alpha)`, seconds)
+ * and the material's uv `uv` (mesh uv x scale + offset, as every texture is sampled):
+ *   a = uv + t x WATER_SCROLL_A / 60
+ *   b = uv x WATER_SCALE_B + t x WATER_SCROLL_B / 60
+ * Each scroll moves a whole number of tiles in 60 s, so the pattern repeats with material time and the wrap is unseen.
+ */
+export function waterUv(uv: readonly number[], t: number): { a: [number, number]; b: [number, number] } {
+  return {
+    a: [uv[0] + (t * WATER_SCROLL_A[0]) / PERIOD_SECONDS, uv[1] + (t * WATER_SCROLL_A[1]) / PERIOD_SECONDS],
+    b: [uv[0] * WATER_SCALE_B + (t * WATER_SCROLL_B[0]) / PERIOD_SECONDS, uv[1] * WATER_SCALE_B + (t * WATER_SCROLL_B[1]) / PERIOD_SECONDS],
+  };
+}
+
+/**
+ * The water's wave normal in world space, a unit vector, from the normal texture's two samples (`waterUv`), each the
+ * stored bytes as sampled. Each texel decodes as any tangent-space normal texel, `v = bytes / 255 x 2 - 1`, giving a and
+ * b; they combine in tangent space by the whiteout blend, `n = normalize(a.x + b.x, a.y + b.y, a.z x b.z)` (a blend with
+ * no length gives (0, 0, 1)); n goes to world space with the row's tangent frame exactly as `shadingNormal` takes a
+ * tangent-space texel (`normalize(T n.x + B n.y + N n.z)`, `B = cross(N, T) x sign`). Without a normal texture, or a
+ * tangent, the vertex normal.
+ */
+export function waterNormal(texelA: readonly number[] | undefined, texelB: readonly number[] | undefined, vertexNormal: Vec3, tangent: FragmentInputs['tangent']): Vec3 {
+  if (texelA === undefined || texelB === undefined || tangent === undefined) return vertexNormal;
+  const dec = (t: readonly number[]): Vec3 => [(t[0] / 255) * 2 - 1, (t[1] / 255) * 2 - 1, (t[2] / 255) * 2 - 1];
+  const a = dec(texelA);
+  const b = dec(texelB);
+  const n = unit([a[0] + b[0], a[1] + b[1], a[2] * b[2]], [0, 0, 1]);
+  const N = vertexNormal;
+  const t = tangent.direction;
+  const B: Vec3 = [(N[1] * t[2] - N[2] * t[1]) * tangent.sign, (N[2] * t[0] - N[0] * t[2]) * tangent.sign, (N[0] * t[1] - N[1] * t[0]) * tangent.sign];
+  return unit([t[0] * n[0] + B[0] * n[1] + N[0] * n[2], t[1] * n[0] + B[1] * n[1] + N[1] * n[2], t[2] * n[0] + B[2] * n[1] + N[2] * n[2]], N);
+}
+
+/** What a water fragment depends on, beside the frame. */
+export interface WaterInputs {
+  /** The normal texture sampled at `waterUv`'s a and b (stored bytes, with the look's `normalMipBias`); omitted without a normal texture. */
+  texels: { normalA?: readonly number[]; normalB?: readonly number[] };
+  /** The interpolated vertex colour's alpha, 0..1 (a byte over 255): the depth over `WATER_DEPTH_RANGE`. */
+  depthAlpha: number;
+  /** The row's light sample bytes (sun, sky): the sun sample is the far baked visibility. */
+  light: readonly number[];
+  position: Vec3;
+  /** The interpolated vertex normal in world space, a unit vector. */
+  vertexNormal: Vec3;
+  tangent?: { direction: Vec3; sign: number };
+  /** With a shadow block: the map's stored depth at a texel, as `FragmentInputs.shadowMap`. */
+  shadowMap?: (tx: number, ty: number) => number;
+}
+
+/** A water fragment: the bytes written, and what they were computed from. */
+export interface WaterFragment {
+  color: [number, number, number];
+  normal: Vec3;
+  visibility: number;
+  depth: number;
+  light: LightInputs;
+  /** `waterColor`'s linear radiance, after fog. */
+  linear: Vec3;
+}
+
+/**
+ * The colour of a fragment of a material of kind `water` in a lit frame, `toByte(toDisplay(look, waterColor(look,
+ * depth, normal, light), lighting.exposure))` per channel:
+ *  - depth: `depthAlpha x WATER_DEPTH_RANGE` metres;
+ *  - normal: `waterNormal` of the normal texture sampled at `waterUv(uv, materialTime(tick, alpha))`;
+ *  - light: `lightAt` with the sun visibility of any placed row (`sunVisibilityOf` without a light texture: the map
+ *    inside it, received at the vertex normal, faded to the row's sun sample).
+ * The debug outputs: `normal` the wave normal as `n x 0.5 + 0.5`; `visibility` that sun visibility, grey; `roughness`
+ * the look's `waterRoughness`, grey (0 in a look without one: the stylised look's water has an accent, not a lobe);
+ * `ambient` `waterBodyLight` with sun visibility 0 (the water body's light without the sun); `radiance` the linear
+ * result over `max`; each through `toByte`. A stored `role` is the texel as sampled, as for every material. Water is
+ * opaque and writes its entity id and depth like any opaque row.
+ */
+export function waterFragment(f: FrameRequest, i: WaterInputs): WaterFragment {
+  const l = f.lighting as FrameLighting;
+  const look: LookDefinition = LOOKS[l.look];
+  const normal = waterNormal(i.texels.normalA, i.texels.normalB, i.vertexNormal, i.tangent);
+  const received = f.shadow && i.shadowMap ? shadowReceive(f.shadow, i.position, i.vertexNormal, i.shadowMap) : undefined;
+  const visibility = sunVisibilityOf(undefined, i.light[0], f.shadow && received ? { ...received, fadeStart: f.shadow.fadeStart } : undefined);
+  const light = lightAt(l, eyeOf(f.view), i.position, visibility);
+  const depth = i.depthAlpha * WATER_DEPTH_RANGE;
+  const linear = waterColor(look, depth, normal, light);
+  const d = f.debugOutput;
+  const grey = (v: number): [number, number, number] => bytes([v, v, v]);
+  let color: [number, number, number];
+  if (d === undefined || d.kind === 'role') color = bytes(toDisplay(look, linear, l.exposure));
+  else if (d.kind === 'radiance') color = bytes([linear[0] / d.max, linear[1] / d.max, linear[2] / d.max]);
+  else if (d.kind === 'normal') color = bytes([normal[0] * 0.5 + 0.5, normal[1] * 0.5 + 0.5, normal[2] * 0.5 + 0.5]);
+  else if (d.kind === 'visibility') color = grey(visibility);
+  else if (d.kind === 'ambient') color = bytes(waterBodyLight(look, { ...light, sunVisibility: 0 }, normal));
+  else color = grey('waterRoughness' in look.params ? look.params.waterRoughness : 0);
+  return { color, normal, visibility, depth, light, linear };
+}
+
+/** `materialTime` of a frame: the one clock of the water's scroll. */
+export const frameMaterialTime = (f: FrameRequest): number => materialTime(f.tick, f.alpha);
+
 /** The camera's world position from a view matrix that is a rotation and a translation: `-transpose(R) t`. */
 export function eyeOf(view: ArrayLike<number>): Vec3 {
   const axis = (i: number): number => 0 - (view[i * 4] * view[12] + view[i * 4 + 1] * view[13] + view[i * 4 + 2] * view[14]);
@@ -270,8 +389,8 @@ export interface LitFragment {
  * `toByte(display)` per channel. With `f.debugOutput` the bytes are that output instead: `normal` the surface's shading
  * normal as `n * 0.5 + 0.5`; `visibility` the sun visibility, grey; `ambient` the result's ambient term; `roughness` the
  * surface's roughness, grey; `radiance` the result's linear radiance over `max`; each through `toByte`. A stored `role`
- * is not computed here: it is the texel as sampled. This is the path of a `standard` material; the water path is
- * stated with the water fixtures.
+ * is not computed here: it is the texel as sampled. This is the path of a `standard` material; a `water` material takes
+ * `waterFragment`.
  */
 export function litFragment(f: FrameRequest, i: FragmentInputs): LitFragment {
   const l = f.lighting as FrameLighting;
