@@ -5,6 +5,7 @@
     "width": 320,
     "height": 180
   },
+  "partial": true,
   "entries": [
     {
       "id": "char-doorway",
@@ -1847,6 +1848,6 @@
   "world": "pilot-r2",
   "notReferenced": [],
   "run": {
-    "seconds": 11.4
+    "seconds": 12.8
   }
 }
