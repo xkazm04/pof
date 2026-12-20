@@ -33,9 +33,9 @@ describe('PlayCanvas texture formats', () => {
   });
 
   it('reports a WebGPU target from the device flags PlayCanvas sets from the granted features', () => {
-    expect(webgpuTextureTargets({ extCompressedTextureS3TC: false, extCompressedTextureASTC: false, extCompressedTextureETC: false })).toEqual(['rgba8']);
-    expect(webgpuTextureTargets({ extCompressedTextureS3TC: true, extCompressedTextureASTC: false, extCompressedTextureETC: false })).toEqual(['bc7', 'rgba8']);
-    expect(webgpuTextureTargets({ extCompressedTextureS3TC: true, extCompressedTextureASTC: true, extCompressedTextureETC: true })).toEqual([...TEXTURE_TARGETS]);
+    expect(webgpuTextureTargets({ bc: false, astc: false, etc2: false })).toEqual(['rgba8']);
+    expect(webgpuTextureTargets({ bc: true, astc: false, etc2: false })).toEqual(['bc7', 'rgba8']);
+    expect(webgpuTextureTargets({ bc: true, astc: true, etc2: true })).toEqual([...TEXTURE_TARGETS]);
   });
 });
 

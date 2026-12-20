@@ -4,8 +4,8 @@
  * Resource textures. Each boundary texture target maps to a PlayCanvas pixel format in a linear and an sRGB form (the
  * numbers of the pinned playcanvas.d.ts). A target is reported only when the device can take it: on WebGL2 when the
  * browser extension answers on the context this executor made (PlayCanvas enables the same extensions, but its own
- * flags for them are tagged @ignore), on WebGPU from the public flags PlayCanvas sets from the features it requested
- * and was granted. rgba8 is core on both and always reported.
+ * flags for them are tagged @ignore), on WebGPU from the families PlayCanvas was granted, which only `pcShim.ts` reads
+ * (`webgpuCompression`: the flags are undocumented). rgba8 is core on both and always reported.
  *
  * Capture targets. Two render targets of the viewport size share one depth texture (each pass clears it):
  *  - colour: RGBA8 unorm (linear, not sRGB, so nothing converts the written colour);
@@ -23,28 +23,22 @@ import {
 import type { GraphicsDevice } from 'playcanvas';
 import { TEXTURE_TARGETS } from '@pof-std/engine-render3d';
 import type { Capture, TextureTarget } from '@pof-std/engine-render3d';
+import type { WebgpuCompression } from './pcShim.ts';
 
 export interface PcTextureFormat {
   linear: number;
   srgb: number;
   /** The WebGL2 extension the target needs; absent for a core format. */
   extension?: string;
-  /** The WebgpuGraphicsDevice flag PlayCanvas sets when the target's feature was granted; absent for a core format. */
-  gpuFlag?: keyof WebgpuCompressionFlags;
+  /** The compression family a WebGPU device must have been granted for the target (bc covers BC7); absent for a core format. */
+  gpuFamily?: keyof WebgpuCompression;
   compressed: boolean;
 }
 
-/** The public compression flags of a WebgpuGraphicsDevice (bc covers BC7). */
-export interface WebgpuCompressionFlags {
-  extCompressedTextureS3TC: boolean;
-  extCompressedTextureASTC: boolean;
-  extCompressedTextureETC: boolean;
-}
-
 export const PC_TEXTURE_FORMATS: Readonly<Record<TextureTarget, PcTextureFormat>> = {
-  bc7: { linear: PIXELFORMAT_BC7, srgb: PIXELFORMAT_BC7_SRGBA, extension: 'EXT_texture_compression_bptc', gpuFlag: 'extCompressedTextureS3TC', compressed: true },
-  astc4x4: { linear: PIXELFORMAT_ASTC_4x4, srgb: PIXELFORMAT_ASTC_4x4_SRGB, extension: 'WEBGL_compressed_texture_astc', gpuFlag: 'extCompressedTextureASTC', compressed: true },
-  etc2: { linear: PIXELFORMAT_ETC2_RGBA, srgb: PIXELFORMAT_ETC2_SRGBA, extension: 'WEBGL_compressed_texture_etc', gpuFlag: 'extCompressedTextureETC', compressed: true },
+  bc7: { linear: PIXELFORMAT_BC7, srgb: PIXELFORMAT_BC7_SRGBA, extension: 'EXT_texture_compression_bptc', gpuFamily: 'bc', compressed: true },
+  astc4x4: { linear: PIXELFORMAT_ASTC_4x4, srgb: PIXELFORMAT_ASTC_4x4_SRGB, extension: 'WEBGL_compressed_texture_astc', gpuFamily: 'astc', compressed: true },
+  etc2: { linear: PIXELFORMAT_ETC2_RGBA, srgb: PIXELFORMAT_ETC2_SRGBA, extension: 'WEBGL_compressed_texture_etc', gpuFamily: 'etc2', compressed: true },
   rgba8: { linear: PIXELFORMAT_RGBA8, srgb: PIXELFORMAT_SRGBA8, compressed: false },
 };
 
@@ -62,11 +56,11 @@ export function webglTextureTargets(extension: (name: string) => boolean): Textu
   });
 }
 
-/** The targets a WebGPU device takes, in TEXTURE_TARGETS order, from PlayCanvas's public compression flags. */
-export function webgpuTextureTargets(flags: WebgpuCompressionFlags): TextureTarget[] {
+/** The targets a WebGPU device takes, in TEXTURE_TARGETS order, from the compression families it was granted. */
+export function webgpuTextureTargets(granted: WebgpuCompression): TextureTarget[] {
   return TEXTURE_TARGETS.filter((t) => {
-    const flag = PC_TEXTURE_FORMATS[t].gpuFlag;
-    return flag === undefined || flags[flag] === true;
+    const family = PC_TEXTURE_FORMATS[t].gpuFamily;
+    return family === undefined || granted[family] === true;
   });
 }
 

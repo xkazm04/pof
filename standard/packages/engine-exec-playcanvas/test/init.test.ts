@@ -90,6 +90,15 @@ describe('engine-exec-playcanvas init without a GPU', () => {
     exec.destroy();
   });
 
+  it('init refuses a PlayCanvas of another version before it touches anything, with init-failed naming both versions', async () => {
+    const getContext = vi.fn(() => null);
+    const exec = createPlayCanvasExecutor({ loadedVersion: '2.25.1' });
+    const r = await exec.init({ api: 'webgl2', width: 256, height: 256, canvas: canvasWith(getContext) });
+    expect(r).toEqual({ ok: false, reason: 'init-failed', detail: expect.stringMatching(/pinned to playcanvas 2\.25\.0.*2\.25\.1/) });
+    expect(getContext).not.toHaveBeenCalled();
+    expect(() => exec.stats()).toThrow(NOT_INITIALISED);
+  });
+
   it('reports boundary-2 drawing, never boundary-v1-drawing, and release-sources only in that configuration', async () => {
     expect(featuresOf()).not.toContain('boundary-v1-drawing');
     expect(featuresOf()).toEqual(expect.arrayContaining(['unlit-textured', 'back-face-cull', 'playcanvas@2.25.0']));

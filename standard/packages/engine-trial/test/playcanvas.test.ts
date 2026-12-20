@@ -70,6 +70,8 @@ interface DirectRun {
   compiles?: number[];
   /** `getError` calls on the WebGL2 context during: the resource batch, render, capture, capture, render (R41: one each). */
   errorChecks?: number[];
+  /** WebGPU only: the `alphaMode` of every `GPUCanvasContext.configure` PlayCanvas made. */
+  canvasAlpha?: string[];
   /** WebGL2 only (WEBGL_lose_context): what capture, applyResources and render answer once the context is lost. */
   afterLoss?: { captureError: string; resources: string; drawn: boolean; isLost: boolean };
 }
@@ -86,6 +88,13 @@ const IN_PAGE = `async ({ api, base }) => {
   const gpuDevice = globalThis.GPUDevice && globalThis.GPUDevice.prototype;
   count(gpuDevice, 'createRenderPipeline');
   count(gpuDevice, 'createRenderPipelineAsync');
+  // How PlayCanvas configures the WebGPU canvas: opaque, as Poof's renderer does, never premultiplied.
+  const canvasAlpha = [];
+  const contextProto = globalThis.GPUCanvasContext && globalThis.GPUCanvasContext.prototype;
+  if (contextProto) {
+    const configure = contextProto.configure;
+    contextProto.configure = function (c) { canvasAlpha.push(String(c.alphaMode)); return configure.call(this, c); };
+  }
   // Every getError of the page, so each operation's share can be read off (ruling R41: one per operation).
   let errorChecks = 0;
   const getError = WebGL2RenderingContext.prototype.getError;
@@ -150,7 +159,7 @@ const IN_PAGE = `async ({ api, base }) => {
     const i = y * c.width + x;
     return { rgba: Array.from(c.color.subarray(i * 4, i * 4 + 4)), id: c.entityIds[i], depth: c.depth[i] };
   };
-  return { init: { ok: true }, left: px(16, 32), right: px(48, 32), corner: px(0, 0), compiles: compilesAfter, errorChecks: checksAfter, afterLoss };
+  return { init: { ok: true }, left: px(16, 32), right: px(48, 32), corner: px(0, 0), compiles: compilesAfter, errorChecks: checksAfter, canvasAlpha, afterLoss };
 }`;
 
 async function runDirect(browserId: 'chromium-swiftshader' | 'chrome-gpu', api: 'webgl2' | 'webgpu'): Promise<DirectRun> {
@@ -199,5 +208,8 @@ describe('engine-exec-playcanvas writes exactly what it is given', () => {
     const r = await runDirect('chrome-gpu', 'webgpu');
     expectExact(r);
     expect(r.errorChecks).toEqual([0, 0, 0, 0, 0]); // no WebGL2 context is asked anything
+    // The canvas is configured opaque (at init and again when render resizes it), never premultiplied.
+    expect(r.canvasAlpha!.length).toBeGreaterThan(0);
+    expect(new Set(r.canvasAlpha)).toEqual(new Set(['opaque']));
   }, 180_000);
 });

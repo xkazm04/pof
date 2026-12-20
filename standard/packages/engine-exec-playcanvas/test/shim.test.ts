@@ -3,21 +3,41 @@
  * listed in `SHIM_CALLS` with why it is needed and what it risks. An internal is anything outside the public
  * declarations of the pinned `playcanvas@2.25.0`:
  *  - an underscore-prefixed member, by dot (`x._foo`) or by bracket with a string literal (`x['_foo']`);
- *  - `.impl`, `.wgpu`, `.passEncoder`, `setReleaseSourceAfterUpload`, `initFromGpuDevice`;
+ *  - `.impl`, `.wgpu`, `.passEncoder`, `setReleaseSourceAfterUpload`, `initFromGpuDevice`, and three members the
+ *    declarations carry without any documentation, so without a promise: `.initWebGpu`, `.contextLost` and the
+ *    `extCompressedTexture*` flags (tagged `@ignore` on the WebGL2 device, bare on the WebGPU one);
  *  - an export, or a member read, called or assigned by name, that `playcanvas.d.ts` tags `@ignore` or `@private` (or
  *    declares `private`). The member check is by name, not by type: a name tagged on one class and public on the
- *    class this package actually calls it on is listed in `EXEMPT` with that receiver, checked by hand.
+ *    class this package actually calls it on is listed in `EXEMPT` with that receiver, checked by hand;
+ *  - a string literal that is exactly such a name (a tagged member, an underscore name, a forbidden name): a computed
+ *    key (`x[k]` with `k = 'render'`, or a table of flag names) reads a member as surely as a dot does. A literal that
+ *    is such a name by coincidence is listed in `LITERAL_EXEMPT` with what it really is.
+ *
+ * What the scan does not see: a destructuring (`const { render } = app`) and a key built at run time. The first is
+ * used here on purpose, only on receivers that are not PlayCanvas objects, and says so where it is used.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import * as shim from '../src/pcShim.ts';
-import { SHIM_CALLS, layerForwardDrawCalls, limitWebglMipLevels, loseWebglContext, releaseTextureSources, trackedGpuBytes, webgpuDeviceOf } from '../src/pcShim.ts';
+import {
+  PINNED_PLAYCANVAS, SHIM_CALLS, SHIM_RELIANCES, deviceContextLost, initWebgpuDevice, layerForwardDrawCalls, limitWebglMipLevels, loseWebglContext,
+  releaseTextureSources, trackedGpuBytes, versionRefusal, webgpuCompression, webgpuDeviceOf,
+} from '../src/pcShim.ts';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 const DTS = fileURLToPath(new URL('../../../../node_modules/playcanvas/build/playcanvas.d.ts', import.meta.url));
-const FORBIDDEN = ['.impl', '.wgpu', 'setReleaseSourceAfterUpload', 'initFromGpuDevice', '.passEncoder'];
+const FORBIDDEN = ['.impl', '.wgpu', 'setReleaseSourceAfterUpload', 'initFromGpuDevice', '.passEncoder', '.initWebGpu', '.contextLost', 'extCompressedTexture'];
+/** The forbidden names as a string literal would spell them (a computed key). */
+const FORBIDDEN_KEYS = /^(?:impl|wgpu|passEncoder|setReleaseSourceAfterUpload|initFromGpuDevice|initWebGpu|contextLost|extCompressedTexture\w*)$/;
+/** String literals that equal a tagged PlayCanvas member name by coincidence, with what each really is. */
+const LITERAL_EXEMPT: Record<string, string> = {
+  srgb: 'a key of TextureCommand (engine-render3d), in a Pick<> type; no PlayCanvas receiver',
+  webgl2: 'the api name of ExecutorInit and the context id given to canvas.getContext; no PlayCanvas receiver',
+  camera: 'the component type name given to Entity#addComponent (public), not a member read',
+  texture: 'the kind of a release command (engine-render3d); no PlayCanvas receiver',
+};
 /** A property access whose name starts with an underscore: `x._foo`, `x?._foo`. */
 const UNDERSCORE_ACCESS = /\??\.\s*_[A-Za-z0-9_$]/;
 /** A bracket access whose string-literal key starts with an underscore (run on `literalsMarked`): `x['_foo']`. */
@@ -120,6 +140,14 @@ function offences(src: string, internals = INTERNALS): string[] {
     if (UNDERSCORE_BRACKET.test(line)) out.push(`${i + 1}: ${line.trim()} (bracket _ access)`);
   });
   const stripped = withoutComments(src);
+  // A string literal that is exactly an internal's name: a computed key reads the member without a dot.
+  stripped.split('\n').forEach((line, i) => {
+    for (const l of line.match(LITERAL) ?? []) {
+      const text = l.slice(1, -1);
+      const named = (internals.members.has(text) && !Object.hasOwn(LITERAL_EXEMPT, text)) || /^_[A-Za-z0-9_$]+$/.test(text) || FORBIDDEN_KEYS.test(text);
+      if (named) out.push(`${i + 1}: ${line.trim()} (the string ${l} names a PlayCanvas internal: a computed key)`);
+    }
+  });
   for (const m of stripped.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]playcanvas['"]/g)) {
     for (const raw of m[1].split(',')) {
       const name = raw.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0];
@@ -157,8 +185,16 @@ describe('engine-exec-playcanvas shim boundary', () => {
   it('the scan bites: it flags each forbidden form', () => {
     expect(offences('const n = layer._forwardDrawCalls;')).toHaveLength(1);
     expect(offences('const n = layer?._x;')).toHaveLength(1);
-    expect(offences("const n = layer['_forwardDrawCalls'];")).toHaveLength(1);
-    expect(offences('const n = device?.["_vram"].totalUsed;')).toHaveLength(1);
+    // A bracket with an underscore literal is caught twice: as a bracket access and as a literal naming an internal.
+    expect(offences("const n = layer['_forwardDrawCalls'];")).toHaveLength(2);
+    expect(offences('const n = device?.["_vram"].totalUsed;')).toHaveLength(2);
+    // A computed key: the name travels as a string, through a variable or a table.
+    expect(offences("const k = 'render'; const f = app[k];")).toHaveLength(1);
+    expect(offences("const k = '_vram'; const n = device[k];")).toHaveLength(1);
+    expect(offences("const FLAGS = { bc7: 'extCompressedTextureS3TC' }; const on = device[FLAGS.bc7];")).toHaveLength(1);
+    expect(offences("const lost = device['contextLost'];")).toHaveLength(1);
+    expect(offences('const lost = device.contextLost; await device.initWebGpu(a, b);')).toHaveLength(2);
+    expect(offences("entity.addComponent('camera', {}); const api = 'webgl2';")).toEqual([]); // LITERAL_EXEMPT, with their reasons
     for (const f of FORBIDDEN) expect(offences(`x${f.startsWith('.') ? f : `.${f}`}(y);`).length).toBeGreaterThan(0);
     expect(offences("import { AppBase, pixelFormatInfo } from 'playcanvas';")).toHaveLength(1);
     expect(offences("import type { ForwardRenderer } from 'playcanvas';")).toHaveLength(1);
@@ -172,18 +208,46 @@ describe('engine-exec-playcanvas shim boundary', () => {
     expect(offences("const s = 'a._b .impl x[\"_y\"]'; // x._y app.render()")).toEqual([]);
   });
 
-  it('every shim call is listed with a reason and a risk', () => {
-    for (const c of SHIM_CALLS) {
+  it('every shim call and every reliance is listed with a reason and a risk', () => {
+    for (const c of [...SHIM_CALLS, ...SHIM_RELIANCES]) {
       expect(c.name.length).toBeGreaterThan(0);
       expect(c.why.length).toBeGreaterThan(10);
       expect(c.risk.length).toBeGreaterThan(10);
     }
     expect(new Set(SHIM_CALLS.map((c) => c.name)).size).toBe(SHIM_CALLS.length);
+    // The three the final review found unlisted: the WebGPU device start, the loss flag, the compression flags.
+    expect(SHIM_CALLS.map((c) => c.name)).toEqual(expect.arrayContaining(['initWebgpuDevice', 'deviceContextLost', 'webgpuCompression']));
+    expect(SHIM_RELIANCES.map((c) => c.name)).toEqual(['wgslVaryingPassThrough']);
   });
 
-  it('every function pcShim.ts exports is a listed shim call, and every listed call exists', () => {
+  it('every function pcShim.ts exports is a listed shim call, and every listed call exists; the version refusal is the one other export', () => {
     const exported = Object.entries(shim).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort();
-    expect(exported).toEqual(SHIM_CALLS.map((c) => c.name).sort());
+    expect(exported).toEqual([...SHIM_CALLS.map((c) => c.name), 'versionRefusal'].sort());
+  });
+
+  it('refuses any PlayCanvas version but the pinned one, naming both', () => {
+    expect(PINNED_PLAYCANVAS).toBe('2.25.0');
+    expect(versionRefusal('2.25.0')).toBeUndefined();
+    for (const other of ['2.25.1', '2.26.0', '2.25.0-beta.1', '', undefined]) {
+      const refusal = versionRefusal(other as string);
+      expect(refusal, String(other)).toContain('2.25.0');
+      expect(refusal, String(other)).toContain(String(other === '' ? "''" : other));
+    }
+  });
+
+  it('the three WebGPU and loss reads answer undefined, never a guess, when PlayCanvas no longer has them', async () => {
+    expect(deviceContextLost({} as never)).toBeUndefined();
+    expect(deviceContextLost({ contextLost: 'yes' } as never)).toBeUndefined();
+    expect(deviceContextLost({ contextLost: false } as never)).toBe(false);
+    expect(deviceContextLost({ contextLost: true } as never)).toBe(true);
+    expect(webgpuCompression({} as never)).toBeUndefined();
+    expect(webgpuCompression({ extCompressedTextureS3TC: true, extCompressedTextureASTC: false } as never)).toBeUndefined(); // one flag gone
+    expect(webgpuCompression({ extCompressedTextureS3TC: true, extCompressedTextureASTC: false, extCompressedTextureETC: false } as never)).toEqual({ bc: true, astc: false, etc2: false });
+    const calls: unknown[][] = [];
+    const device = { initWebGpu: async (...a: unknown[]) => { calls.push(a); return device; } };
+    await initWebgpuDevice(device as never);
+    expect(calls).toEqual([[undefined, undefined]]); // no glslang or twgsl URL: every shader comes with WGSL
+    await expect(initWebgpuDevice({} as never)).rejects.toThrow(/initWebGpu/);
   });
 
   it('a shim read that finds nothing answers undefined, never a number', () => {

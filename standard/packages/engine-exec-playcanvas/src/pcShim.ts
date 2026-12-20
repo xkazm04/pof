@@ -3,19 +3,63 @@
  * members its type declarations expose without an underscore and without an `@ignore` / `@private` tag
  * (`test/shim.test.ts` enforces this against the pinned `playcanvas.d.ts`). Each function here reads or calls
  * something that is not public, and `SHIM_CALLS` lists it with why it is needed and what it risks, so a PlayCanvas
- * upgrade knows exactly what to re-check. Seven calls: drawing a frame on demand, the forward draw-call counter, the
- * tracked GPU total, the WebGPU device, dropping a texture's level sources, limiting a WebGL2 texture to its levels,
- * and losing a WebGL2 context. The one exception is `loseWebglContext`: a browser call whose member name
- * collides with a tagged PlayCanvas one, kept here so the name-based test stays strict. The pinned version is
- * `playcanvas@2.25.0`.
+ * upgrade knows exactly what to re-check. Ten calls: drawing a frame on demand, the forward draw-call counter, the
+ * tracked GPU total, the WebGPU device, starting the WebGPU device, the device's loss flag, the WebGPU compression
+ * flags, dropping a texture's level sources, limiting a WebGL2 texture to its levels, and losing a WebGL2 context. The
+ * one exception is `loseWebglContext`: a browser call whose member name collides with a tagged PlayCanvas one, kept
+ * here so the name-based test stays strict. `SHIM_RELIANCES` lists what the executor relies on that is no call at all.
+ *
+ * The pinned version is `PINNED_PLAYCANVAS`, and it is enforced, not only declared: `init` refuses any other version
+ * (`versionRefusal`), because every entry below was checked against that version's source and a renamed field would
+ * otherwise degrade silently (no error scopes, a forced loss that only marks, a WebGPU device that reports rgba8 alone).
+ *
+ * Which configuration needs what. Stock (`createPlayCanvasExecutor()`) on either API: `renderFrame`,
+ * `layerForwardDrawCalls`, `trackedGpuBytes` (only for `libraryGpu`) and `deviceContextLost`; on WebGL2 also
+ * `limitWebglMipLevels` (and `loseWebglContext`, a browser call); on WebGPU also `initWebgpuDevice`,
+ * `webgpuDeviceOf`, `webgpuCompression` and the reliance `wgslVaryingPassThrough`. Only `releaseSources: true`
+ * needs `releaseTextureSources`. So the stock configuration is not "public API only".
  */
-import type { AppBase, GraphicsDevice, Layer, Texture } from 'playcanvas';
+import type { AppBase, GraphicsDevice, Layer, Texture, WebgpuGraphicsDevice } from 'playcanvas';
+
+/** The PlayCanvas version every entry of `SHIM_CALLS` was checked against; `package.json` pins the same one exactly. */
+export const PINNED_PLAYCANVAS = '2.25.0';
+
+/** Why an executor must not start on PlayCanvas `loaded`, or undefined when it is the pinned version. */
+export function versionRefusal(loaded: string): string | undefined {
+  if (loaded === PINNED_PLAYCANVAS) return undefined;
+  const shown = loaded === '' ? "''" : String(loaded);
+  return `this executor is pinned to playcanvas ${PINNED_PLAYCANVAS}: the internals it reaches (SHIM_CALLS) were checked against that version only, and the page loaded playcanvas ${shown}`;
+}
 
 export interface ShimCall {
   name: string;
   why: string;
   risk: string;
 }
+
+/** The three block-compressed families a WebGPU device may have been granted, as this executor names them. */
+export interface WebgpuCompression { bc: boolean; astc: boolean; etc2: boolean }
+
+/**
+ * What the executor relies on in PlayCanvas that is not a call it makes: behaviour with no compatibility promise that a
+ * later PlayCanvas could change without any member disappearing.
+ */
+export const SHIM_RELIANCES: readonly ShimCall[] = [
+  {
+    name: 'wgslVaryingPassThrough',
+    why:
+      'Plan decision D6 needs an @invariant clip position. PlayCanvas 2.25 generates the WGSL VertexOutput struct ' +
+      'itself (WebgpuShaderProcessorWGSL.processVaryings) and gives its position no @invariant, but it passes the ' +
+      'rest of the vertex source through unchanged, entry signature included. So each vertex shader of shaders.ts ' +
+      'keeps its varying lines (they give the fragment its inputs) and returns its own output struct with the same ' +
+      'locations and an @invariant position; the generated struct goes unused.',
+    risk:
+      'The WGSL processor is internal. If a later PlayCanvas rewrites the entry signature, renumbers varying ' +
+      'locations, or rejects an output struct that is not its own, the shaders fail to compile (a loud failure at the ' +
+      'first draw) or the fragment reads the wrong varyings. test/shaders.test.ts checks only that the locations ' +
+      'match the declaration order; the conformance step on shared edges is what proves the invariance.',
+  },
+];
 
 export const SHIM_CALLS: readonly ShimCall[] = [
   {
@@ -73,6 +117,45 @@ export const SHIM_CALLS: readonly ShimCall[] = [
       'the first draw, in which case a scope would see nothing and a failure would surface later. A missing field ' +
       'answers undefined, and then no scope is pushed (the batch is judged by exceptions alone) and forceLoss only marks ' +
       'the executor lost.',
+  },
+  {
+    name: 'initWebgpuDevice',
+    why:
+      'A WebgpuGraphicsDevice does nothing until WebgpuGraphicsDevice#initWebGpu(glslangUrl, twgslUrl) has requested ' +
+      'the adapter and device and configured the canvas. playcanvas.d.ts declares it with no documentation at all (the ' +
+      'documented way is the createGraphicsDevice factory, which chooses the device type and its options itself and ' +
+      'would not let this executor ask for exactly WebGPU, no antialiasing and an opaque canvas). It is called with no ' +
+      'URLs: every shader here comes with WGSL, so no GLSL transpiler is loaded.',
+    risk:
+      'An undocumented method has no compatibility promise: its parameters may change (2.25.0 already has a second ' +
+      'entry point, initFromGpuDevice) or it may be renamed. A missing method rejects, and init answers init-failed ' +
+      'naming it.',
+  },
+  {
+    name: 'deviceContextLost',
+    why:
+      'After a loss the executor must answer lost and never draw. GraphicsDevice#contextLost is the flag PlayCanvas ' +
+      'sets when it sees the loss (on WebGL2 from the webglcontextlost event, on WebGPU from device.lost for any reason ' +
+      'but destroyed). It is declared without documentation, right after the @ignore loseContext(). The executor reads ' +
+      'it at the start and end of every operation, beside the WebGL2 context\'s own isContextLost() and the devicelost ' +
+      'event.',
+    risk:
+      'An undocumented field: it may be renamed or change meaning (PlayCanvas clears it when it restores a WebGL2 ' +
+      'context, which is why the executor remembers the first loss itself). A missing or non-boolean field answers ' +
+      'undefined; the executor then knows a loss only from isContextLost() on WebGL2 and from the devicelost event.',
+  },
+  {
+    name: 'webgpuCompression',
+    why:
+      'info.textureTargets must name exactly the compressed targets the WebGPU device was granted. PlayCanvas requests ' +
+      'every compression feature the adapter offers and records the result in extCompressedTextureS3TC (BC), ' +
+      'extCompressedTextureASTC and extCompressedTextureETC. On the WebGPU device these are declared without ' +
+      'documentation; on the WebGL2 device the same names are tagged @ignore (there they hold the extension objects, ' +
+      'and this executor asks the context it made instead).',
+    risk:
+      'Undocumented fields: a later PlayCanvas may rename them or fold them into another capability object. If any of ' +
+      'the three is not a boolean the read answers undefined and init answers init-failed, rather than report rgba8 ' +
+      'alone for a device that could take BC7.',
   },
   {
     name: 'releaseTextureSources',
@@ -153,6 +236,26 @@ export function renderFrame(app: AppBase): void {
 export function layerForwardDrawCalls(layer: Layer): number | undefined {
   const n = (layer as unknown as { _forwardDrawCalls?: unknown })._forwardDrawCalls;
   return typeof n === 'number' && Number.isFinite(n) ? n : undefined;
+}
+
+/** Starts a WebgpuGraphicsDevice: `initWebGpu()` without transpiler URLs (undocumented). Rejects when the method is gone. */
+export function initWebgpuDevice(device: WebgpuGraphicsDevice): Promise<unknown> {
+  const d = device as unknown as { initWebGpu?: unknown };
+  if (typeof d.initWebGpu !== 'function') return Promise.reject(new Error('PlayCanvas WebgpuGraphicsDevice has no initWebGpu (see SHIM_CALLS initWebgpuDevice)'));
+  return Promise.resolve((device as unknown as { initWebGpu(glslangUrl: undefined, twgslUrl: undefined): Promise<unknown> }).initWebGpu(undefined, undefined));
+}
+
+/** PlayCanvas's own loss flag (`GraphicsDevice#contextLost`, undocumented), or undefined when it is not a boolean any more. */
+export function deviceContextLost(device: GraphicsDevice): boolean | undefined {
+  const lost = (device as unknown as { contextLost?: unknown }).contextLost;
+  return typeof lost === 'boolean' ? lost : undefined;
+}
+
+/** The compression families a WebGPU device was granted, from PlayCanvas's three flags; undefined when any is not a boolean. */
+export function webgpuCompression(device: GraphicsDevice): WebgpuCompression | undefined {
+  const d = device as unknown as { extCompressedTextureS3TC?: unknown; extCompressedTextureASTC?: unknown; extCompressedTextureETC?: unknown };
+  const [bc, astc, etc2] = [d.extCompressedTextureS3TC, d.extCompressedTextureASTC, d.extCompressedTextureETC];
+  return typeof bc === 'boolean' && typeof astc === 'boolean' && typeof etc2 === 'boolean' ? { bc, astc, etc2 } : undefined;
 }
 
 /** Bytes PlayCanvas tracks as allocated on `device` (`_vram.totalUsed`), or undefined if it no longer tracks them. */
