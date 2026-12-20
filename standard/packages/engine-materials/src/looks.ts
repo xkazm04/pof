@@ -68,6 +68,16 @@ export type SharedLookParams = {
   readonly waterShoreFade: number;
   /** Water's reflectance looking straight down. */
   readonly waterF0: number;
+  /**
+   * Extra mip bias an executor applies when it samples the coarse base colour (`SurfaceInputs.baseColorCoarse`). Only
+   * carried here. 0 in a look that reads no coarse colour.
+   */
+  readonly colourMipBias: number;
+  /**
+   * The anisotropy an executor samples textures with in a lit frame, capped by what the device offers. Only carried
+   * here: an integer of at least 1 (1 is no anisotropy).
+   */
+  readonly anisotropy: number;
 };
 
 /** What only the realistic look carries. */
@@ -192,6 +202,8 @@ const REALISTIC: RealisticLook = frozen({
     waterExtinction: 0.9,
     waterShoreFade: 4,
     waterF0: 0.02,
+    colourMipBias: 0,
+    anisotropy: 4,
     roughnessFloor: 0.08,
     dielectricF0: 0.04,
     specularOcclusion: 0.6,
@@ -228,6 +240,8 @@ const STYLISED: StylisedLook = frozen({
     waterExtinction: 0.9,
     waterShoreFade: 4,
     waterF0: 0.02,
+    colourMipBias: 2,
+    anisotropy: 4,
     normalDetail: 0.35,
     normalMipBias: 2,
     colourSuppression: [0.5, 0.7, 0.6, 0.5, 0.8, 0.5, 0.3, 0.7, 0.5],

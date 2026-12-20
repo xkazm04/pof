@@ -74,6 +74,24 @@ describe('the looks', () => {
     }
   });
 
+  it('carry the two sampling parameters every look has: a mip bias for the coarse base colour and an anisotropy', () => {
+    for (const id of LOOK_IDS) {
+      const p = LOOKS[id].params;
+      expect(p.colourMipBias, id).toBeGreaterThanOrEqual(0);
+      expect(Number.isInteger(p.anisotropy) && p.anisotropy >= 1 && p.anisotropy <= 16, id).toBe(true);
+    }
+    // The stylised look's coarse colour starts at the bias of its normal sample; the realistic look reads no coarse colour.
+    expect(LOOKS['stylised-v1'].params.colourMipBias).toBe(LOOKS['stylised-v1'].params.normalMipBias);
+    expect(LOOKS['realistic-v1'].params.colourMipBias).toBe(0);
+    expect([LOOKS['realistic-v1'].params.anisotropy, LOOKS['stylised-v1'].params.anisotropy]).toEqual([4, 4]);
+    // Both are part of the definition: changing either changes the hash.
+    for (const id of LOOK_IDS) {
+      const def = LOOKS[id];
+      expect(lookHash({ id: def.id, params: { ...def.params, anisotropy: def.params.anisotropy * 2 } })).not.toBe(lookHash(def));
+      expect(lookHash({ id: def.id, params: { ...def.params, colourMipBias: def.params.colourMipBias + 1 } })).not.toBe(lookHash(def));
+    }
+  });
+
   it('carry the three controls an executor needs for sampling', () => {
     const s = LOOKS['stylised-v1'].params;
     expect(s.normalDetail).toBeGreaterThanOrEqual(0);
