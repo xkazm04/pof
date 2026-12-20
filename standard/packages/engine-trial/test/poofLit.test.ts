@@ -4,10 +4,9 @@
  * `POF_TRIAL_GPU=1`; the case on the pilot world also needs `POF_TRIAL_WORLD=1` and the pilot cooked beside the control
  * world (`pilot-r2`). Otherwise each case is skipped with its reason. For each API:
  *
- *  a. `mode=conformance`: the twenty-three steps of boundary versions 1 and 2 pass, every lit step that needs no shadow
- *     map passes, and none is recorded as not run: the executor no longer reports `boundary-v2-drawing`. The two steps
- *     that need the shadow map (`shadow`, `shadow-part`) FAIL until part 10b draws it, each saying that a frame with a
- *     shadow block is refused: a GPU executor may not report `no-shadow-map` to skip them.
+ *  a. `mode=conformance`: all forty-two steps pass, the twenty-three of boundary versions 1 and 2 and the nineteen of
+ *     version 3, the two that need the shadow map (`shadow`, `shadow-part`) among them, and none is recorded as not
+ *     run: the executor reports neither `boundary-v2-drawing` nor `no-shadow-map`.
  *  b. `mode=lit-cases`: what the contract states and no conformance step pins (`harness/litCases.ts`): the sky's
  *     per-pixel view ray under a perspective projection, a lit terrain-layout surface, the normal mip bias of the
  *     stylised look and none in the realistic one, masked coverage in a lit frame, and a water row skipped and counted.
@@ -22,6 +21,7 @@
  *     ratio is one of the tints the pilot's catalog gives its placements. Each file names its world's catalog by its
  *     hash, and a run against another cook fails saying so: point `POOF_TRIAL_WORLD_DIR` at a copy that does not change.
  */
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -48,16 +48,29 @@ const DIGESTS_OUT = process.env.POF_TRIAL_DIGESTS;
 const DIGESTS_EXPECT = process.env.POF_TRIAL_DIGESTS_EXPECT;
 const APIS = ['webgl2', 'webgpu'] as const;
 const RESULT_MS = 300_000;
-/** The steps that need the shadow map: they fail until part 10b draws it. */
-const NEEDS_SHADOW_MAP = ['shadow', 'shadow-part'];
 /** The two pilot views captured unlit for the digests: a street at eye height and the town from above. */
 const PILOT_VIEWS = ['town-street-1', 'town-roofs-oblique'] as const;
 /** Two views of the control world (its reference index's poses), captured unlit for the digests. */
 const CONTROL_VIEWS = ['town-centre-eye', 'cliff-top-oblique'] as const;
 const CONTROL = worldDirFromEnv();
 
-/** A view's digest: `<w>x<h> colour <sha> ids <sha> depth <sha>`. Each catalog is the sha256 of the world's catalog.json. */
-interface Digests { conformance: string[]; pilotCatalog: string; pilot: Record<string, string>; controlCatalog: string; control: Record<string, string> }
+/**
+ * A view's digest: `<w>x<h> colour <sha> ids <sha> depth <sha>`. Each catalog is the sha256 of the world's catalog.json.
+ * `commit` is the commit the build that wrote the file was at, with `+changes` when the executor's package had changes
+ * not committed; a file written before the field existed has none.
+ */
+interface Digests { commit?: string; conformance: string[]; pilotCatalog: string; pilot: Record<string, string>; controlCatalog: string; control: Record<string, string> }
+
+/** The commit this build is at, and whether the executor's package differs from it. */
+function buildCommit(): string {
+  const git = (...args: string[]): string => execFileSync('git', args, { encoding: 'utf8' }).trim();
+  try {
+    const head = git('rev-parse', '--short', 'HEAD');
+    return git('status', '--porcelain', '--', fileURLToPath(new URL('../../engine-exec-poof/', import.meta.url))) === '' ? head : `${head}+changes`;
+  } catch (e) {
+    return `unknown (${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
+  }
+}
 
 /** A view's digest without its colour: what a pilot view keeps whatever its tints do. */
 const shape = (digest: string): string => digest.replace(/ colour [0-9a-f]+/, '');
@@ -171,7 +184,7 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
 
   for (const api of APIS) {
     describe(api, () => {
-      it(`a. ${api}: mode=conformance passes every step of versions 1 and 2 and every lit step that needs no shadow map; the two shadow steps fail until part 10b`, async ({ skip }) => {
+      it(`a. ${api}: mode=conformance passes all forty-two steps, the two shadow steps among them`, async ({ skip }) => {
         if (!GPU) skip(NEEDS_GPU);
         const { world: r, page } = await open(mini!, `mode=conformance&world=mini&executor=poof&api=${api}`);
         await page.close();
@@ -186,14 +199,11 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
         expect(steps.filter((s) => s.notRun).map((s) => s.name)).toEqual([]);
         // The twenty-three steps of versions 1 and 2 still pass.
         expect(steps.slice(0, 23).filter((s) => !s.ok).map((s) => [s.name, s.detail])).toEqual([]);
-        // Every lit step that needs no shadow map passes.
-        const lit = steps.filter((s) => (BOUNDARY_3_STEPS as readonly string[]).includes(s.name) && !NEEDS_SHADOW_MAP.includes(s.name));
-        expect(lit).toHaveLength(17);
+        // Every lit step passes, the two that need the shadow map among them.
+        const lit = steps.filter((s) => (BOUNDARY_3_STEPS as readonly string[]).includes(s.name));
+        expect(lit).toHaveLength(19);
         expect(lit.filter((s) => !s.ok).map((s) => [s.name, s.detail])).toEqual([]);
-        // Part 10a has no shadow pass: a frame with a shadow block is refused by name, never drawn with the baked value in its place.
-        const shadow = steps.filter((s) => NEEDS_SHADOW_MAP.includes(s.name));
-        expect(shadow.map((s) => [s.name, s.ok])).toEqual(NEEDS_SHADOW_MAP.map((name) => [name, false]));
-        for (const s of shadow) expect(s.detail).toMatch(/shadow block.*part 10b/);
+        expect(steps.filter((s) => !s.ok)).toEqual([]);
         expect(r.info!.maxAnisotropy).toBeGreaterThanOrEqual(1);
       }, RESULT_MS);
 
@@ -215,7 +225,7 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
         const { world: r, page } = await open(mini!, `mode=conformance&digests=1&world=mini&executor=poof&api=${api}`);
         await page.close();
         const got: Digests = {
-          conformance: r.captureDigests ?? [], pilotCatalog: sha(readFileSync(join(PILOT, 'catalog.json'))), pilot: {},
+          commit: buildCommit(), conformance: r.captureDigests ?? [], pilotCatalog: sha(readFileSync(join(PILOT, 'catalog.json'))), pilot: {},
           controlCatalog: sha(readFileSync(join(CONTROL, 'catalog.json'))), control: {},
         };
         expect(got.conformance.length).toBeGreaterThan(20);
@@ -243,6 +253,7 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
         if (DIGESTS_OUT) writeFileSync(join(DIGESTS_OUT, `${api}.json`), JSON.stringify(got, null, 1));
         if (DIGESTS_EXPECT) {
           const want = JSON.parse(readFileSync(join(DIGESTS_EXPECT, `${api}.json`), 'utf8')) as Digests;
+          process.stdout.write(`poof ${api} digests: this build at ${got.commit}, compared with the baseline written at ${want.commit ?? 'a commit it did not record'}\n`);
           // Every frame the earlier build captured, in its order: this build drew the same bytes for each.
           const frames = new Set(want.conformance.map(frameOf));
           expect(want.conformance.length).toBeGreaterThan(20);

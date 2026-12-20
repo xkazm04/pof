@@ -1,5 +1,5 @@
 /**
- * Lit cases beyond the conformance sequence (phase 3 Task 10a): what the executor contract states for a lit frame and
+ * Lit cases beyond the conformance sequence (phase 3 Task 10): what the executor contract states for a lit frame and
  * no conformance step pins, checked in a real browser the same way, each from a fresh init, every expected colour
  * computed by `litFragment` or `background` of `@pof-std/engine-render3d` (so by `@pof-std/engine-materials`):
  *
@@ -17,6 +17,11 @@
  *  - `water-skipped`: a row whose material is of kind `water` in a lit frame, which this executor does not draw before
  *    part 10b: it is skipped and counted, and the sky shows where it would be; an unlit frame draws it as base colour.
  *
+ * And the cases of the shadow map and of degenerate light (`litShadowCases.ts`, Task 10b): `shadow-kernel`,
+ * `shadow-biases`, `shadow-equality`, `shadow-fade-position`, `shadow-fade-path` (Review Focus 4), `masked-mips` (Review
+ * Focus 3) and `degenerate-light` (Review Focus 1). A case may check its captures together after their samples
+ * (`LitCase.check`).
+ *
  * Pure apart from the executor it is given; the world frame runs it (`mode=lit-cases`).
  */
 import {
@@ -24,12 +29,17 @@ import {
   perspective, pixelAt, rgba8Texture, texturedQuad, translateScale, worldOf,
 } from '@pof-std/engine-render3d';
 import type {
-  ConformanceSample, ConformanceView, DrawnStep, Executor, ExecutorInfo, ExecutorInit, FrameLighting, FrameRequest, FragmentInputs, MaterialCommand, MeshCommand,
+  Capture, ConformanceSample, ConformanceView, DrawnStep, Executor, ExecutorInfo, ExecutorInit, FrameLighting, FrameRequest, FragmentInputs, MaterialCommand,
+  MeshCommand,
 } from '@pof-std/engine-render3d';
 import { LOOKS, LOOK_IDS, lookHash, referenceLight, type LookId } from '@pof-std/engine-materials';
 import { compareView } from './conformance.ts';
+import { degenerateLight, maskedMips, shadowBiases, shadowEquality, shadowFadePath, shadowFadePosition, shadowKernel } from './litShadowCases.ts';
 
-export const LIT_CASES = ['sky-perspective', 'terrain-lit', 'normal-mip-bias', 'masked-lit', 'water-skipped'] as const;
+export const LIT_CASES = [
+  'sky-perspective', 'terrain-lit', 'normal-mip-bias', 'masked-lit', 'water-skipped', 'shadow-kernel', 'shadow-biases', 'shadow-equality', 'shadow-fade-position',
+  'shadow-fade-path', 'masked-mips', 'degenerate-light',
+] as const;
 export type LitCaseName = (typeof LIT_CASES)[number];
 
 export interface LitCaseResult {
@@ -82,13 +92,17 @@ const apart = (a: readonly number[], b: readonly number[]): number => Math.max(.
 
 /* ------------------------------------------------------------------------------------------------- the cases */
 
-interface Case extends DrawnStep {
+/** A lit case: its resources and world, its views with their samples, and what else it checks. */
+export interface LitCase extends DrawnStep {
   views: ConformanceView[];
   /** Checked before anything is drawn: why the case would not tell a wrong executor from a right one, or nothing. */
   meaningless?: string;
   /** Checked after the views: rows skipped as the case expects, per view, in order. */
   skipped?: number[];
+  /** Checked after every view was captured and its samples compared: what the captures together must show. */
+  check?: (captures: Capture[]) => { ok: boolean; detail: string };
 }
+type Case = LitCase;
 
 function skyPerspective(): Case {
   // A camera 1.7 m up looking toward the horizon with the sun half behind it: the ground, the horizon, the open sky and
@@ -210,6 +224,8 @@ function waterSkipped(): Case {
 
 const BUILD: Record<LitCaseName, () => Case> = {
   'sky-perspective': skyPerspective, 'terrain-lit': terrainLit, 'normal-mip-bias': normalMipBias, 'masked-lit': maskedLit, 'water-skipped': waterSkipped,
+  'shadow-kernel': shadowKernel, 'shadow-biases': shadowBiases, 'shadow-equality': shadowEquality, 'shadow-fade-position': shadowFadePosition, 'shadow-fade-path': shadowFadePath,
+  'masked-mips': maskedMips, 'degenerate-light': degenerateLight,
 };
 
 /**
@@ -234,13 +250,21 @@ export async function runLitCases(make: () => Promise<Executor>, init: () => Exe
         const w = ex.applyWorld(c.world);
         expect(w.ok, `the case's world answered ${json(w)}`);
         const notes: string[] = [];
+        const captures: Capture[] = [];
         for (const [k, v] of c.views.entries()) {
           const captured = await ex.capture(v.frame);
+          captures.push(captured);
           const off = compareView(captured, v, true);
           expect(off.length === 0, `frame ${v.frame.frame}: ${off.join('; ')}`);
           const s = ex.stats();
           if (c.skipped) expect(s.skippedInstances === c.skipped[k], `frame ${v.frame.frame}: skippedInstances ${s.skippedInstances}, not ${c.skipped[k]}`);
-          if (v.frame.lighting) notes.push(`frame ${v.frame.frame}: ${s.pipelines ?? '?'} pipelines so far`);
+          if (v.frame.shadow) expect(s.passes.shadow !== undefined, `frame ${v.frame.frame}: a frame with a shadow block reported no shadow pass`);
+        }
+        notes.push(`${c.views.length} frames, ${ex.stats().pipelines ?? '?'} pipelines`);
+        if (c.check) {
+          const r = c.check(captures);
+          expect(r.ok, r.detail);
+          notes.push(r.detail);
         }
         results.push({ name, ok: true, detail: notes.join('; ') });
       } catch (e) {

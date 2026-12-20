@@ -5,9 +5,9 @@
  * its reason. For each API:
  *
  *  a. `mode=conformance`: the twenty-three steps of boundary versions 1 and 2 pass, none of them not run, and the texture
- *     steps compared real texels. The executor draws lit since phase 3 Task 10a, so no version 3 step is not run; the two
- *     that need the shadow map fail until part 10b draws it (`poofLit.test.ts` holds the lit steps themselves).
- *  b. The phase 1a probe still passes (`runMatrix`), but for those two shadow steps.
+ *     steps compared real texels. The executor draws lit, with the shadow map since phase 3 Task 10b, so every version 3
+ *     step runs and passes (`poofLit.test.ts` holds the lit steps themselves).
+ *  b. The phase 1a probe still passes (`runMatrix`).
  *  c. `mode=views` on the mini world at the spawn and at a look down from 60 m above its centre: the ids and depth pass
  *     `compareCapture` with the starting thresholds against the CPU reference run in Node at the same pose (the pose the
  *     page echoes, so the lens is the same), with the Node run's terrain ids; no coverage or lifecycle problem, and the
@@ -36,7 +36,7 @@ import {
   encodeReference, openReferenceWorld, readReference, referenceRig, terrainEntitiesOf, withGround, worldDirFromEnv, type ReferenceIndex,
 } from '../src/references.ts';
 import { startTrialServer, type TrialServer } from '../src/server.ts';
-import { NEEDS_SHADOW_MAP, expectAllChecks } from './checks.ts';
+import { expectAllChecks } from './checks.ts';
 
 const GPU = process.env.POF_TRIAL_GPU === '1';
 const WORLD = process.env.POF_TRIAL_WORLD === '1';
@@ -106,21 +106,21 @@ describe('engine-exec-poof, boundary version 2 cases (installed Chrome, real GPU
 
   for (const api of APIS) {
     describe(api, () => {
-      it(`a. ${api}: mode=conformance passes the twenty-three steps of versions 1 and 2 with real texels, in the first target and in rgba8; of version 3 only the two shadow steps fail (part 10b)`, async ({ skip }) => {
+      it(`a. ${api}: mode=conformance passes the twenty-three steps of versions 1 and 2 with real texels, in the first target and in rgba8; and every step of version 3`, async ({ skip }) => {
         if (!GPU) skip(NEEDS_GPU);
         for (const target of ['auto', 'rgba8']) {
           const { state } = await open(mini!, `mode=conformance&world=mini&executor=poof&api=${api}&target=${target}`);
           const r = state.world!;
           process.stdout.write(`poof ${api} conformance: target ${r.target}, info ${JSON.stringify(r.info)}\n`);
           process.stdout.write(`poof ${api} refusal-order: ${r.conformance!.find((x) => x.name === 'refusal-order')!.detail}\n`);
-          expect(r).toMatchObject({ mode: 'conformance', status: 'fail', decode: 'worker' });
+          expect(r).toMatchObject({ mode: 'conformance', status: 'pass', decode: 'worker' });
           if (target === 'rgba8') expect(r.target).toBe('rgba8');
           expect(r.info!.features).not.toContain('boundary-v1-drawing');
           expect(r.conformance!.map((s) => s.name)).toEqual([...CONFORMANCE_STEPS]);
-          expect([target, r.conformance!.filter((s) => !s.ok).map((s) => s.name)]).toEqual([target, [...NEEDS_SHADOW_MAP]]);
+          expect([target, r.conformance!.filter((s) => !s.ok).map((s) => s.name)]).toEqual([target, []]);
           // The twenty-three steps of boundary versions 1 and 2 all ran.
           expect(r.conformance!.slice(0, 23).filter((s) => s.notRun)).toEqual([]);
-          // Boundary version 3: the executor draws lit (phase 3 Task 10a), so it reports no boundary-v2-drawing and runs every step.
+          // Boundary version 3: the executor draws lit (phase 3 Task 10), so it reports no boundary-v2-drawing and runs every step.
           expect(r.info!.features).not.toContain('boundary-v2-drawing');
           expect(r.conformance!.filter((s) => s.notRun)).toEqual([]);
           process.stdout.write(`poof ${api} conformance (${target}): ${r.conformance!.filter((s) => s.ok && !s.notRun).length} passed, ${r.conformance!.filter((s) => s.notRun).length} not run (${[...new Set(r.conformance!.filter((s) => s.notRun).map((s) => s.detail))].join('; ')}), ${r.conformance!.filter((s) => !s.ok).length} failed\n`);
@@ -133,10 +133,10 @@ describe('engine-exec-poof, boundary version 2 cases (installed Chrome, real GPU
         if (!GPU) skip(NEEDS_GPU);
         const r = await runMatrix({ browsers: ['chrome-gpu'], apis: [api], executors: ['poof'], headed: true });
         expect(r.cells).toHaveLength(1);
-        expect(r.cells[0]).toMatchObject({ api, executor: 'poof', status: 'fail', failures: [] });
+        expect(r.cells[0]).toMatchObject({ api, executor: 'poof', status: 'pass', failures: [] });
         expect(r.cells[0].stats).toMatchObject({ instances: 103, triangles: 206, skippedInstances: 0, appliedRevision: 2, appliedResourceSeq: 1 });
         expect(r.cells[0].stats!.resourceBytes).toMatchObject({ meshGpu: 96 + 12, textureGpu: 0 });
-        expectAllChecks(r.cells[0], NEEDS_SHADOW_MAP);
+        expectAllChecks(r.cells[0]);
       }, RESULT_MS);
 
       it(`c. ${api}: mode=views on the mini world matches the Node CPU reference at the spawn and from above the centre`, async ({ skip }) => {
