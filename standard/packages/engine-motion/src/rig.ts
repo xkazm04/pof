@@ -27,6 +27,7 @@ import {
   quatFromTo,
   quatMultiply,
   quatRotate,
+  swingTwist,
   type Quat,
   type Vec3,
 } from './quat.ts';
@@ -443,6 +444,95 @@ export function anatomicalAngles(r: RigInstance, joint: JointName, local: Readon
   const second: AnatomicalAngles = [wrapDegrees(flex2 / DEG), wrapDegrees(abduct1 / DEG + 180), wrapDegrees((hand * twist1) / DEG + 180)];
   const pick = outsideLimits(joint, second) < outsideLimits(joint, first) ? second : first;
   return [pick[0], pick[1], pick[2]];
+}
+
+/**
+ * The joints limited in swing-twist form: the pelvis, the upper arms and the thighs, whose angle order is singular
+ * inside their ranges (flex +-90). Their region is a swing cone about the hanging (neutral) bone direction plus a
+ * twist range about the bone, both continuous through flex +-90, instead of the box of angle readings. For these
+ * joints `JointLimits` still gives the cone (below) and the twist range, and still bounds the angles a track may be
+ * written in (motion.ts refuses a key outside either).
+ */
+const SWING_LIMITED = new Set(['pelvis', 'upperarm', 'thigh']);
+
+/** Whether a joint is limited in swing-twist form (`swingCone`, `swingTwistAngles`) rather than by its angle box. */
+export function isSwingLimited(joint: JointName): boolean {
+  return SWING_LIMITED.has(baseName(joint));
+}
+
+/**
+ * A swing cone: the largest swing in degrees from the hanging bone direction toward each of four sides, the
+ * directions the bone moves under positive flex (`forward`), positive abduct (`lateral`), negative flex (`back`) and
+ * negative abduct (`medial`). Between them the limit runs linearly with the swing's azimuth (`swingLimit`).
+ *
+ * The four values are the joint's own flex and abduct ranges (`swingCone(limits)`), so a pure flex or a pure abduct
+ * meets the same bound as before. The upper arm's cone is forward 150, lateral 150, back 60, medial 30 (AAOS 1965 as
+ * split in `LIMITS`). Its linear run between forward and medial puts the horizontal limit (a swing of 90) at 45
+ * degrees past straight forward, so at shoulder height the arm sweeps 135 degrees from straight out to across the
+ * chest, matching AAOS horizontal flexion of about 135 from the abducted position; behind the side, horizontal
+ * extension reaches 60 (AAOS about 45). The thigh's cone is forward 120, lateral 45, back 30, medial 30; the pelvis's
+ * (a posture bound, design) forward 90, lateral 30, back 30, medial 30.
+ */
+export interface SwingCone {
+  readonly forward: number;
+  readonly lateral: number;
+  readonly back: number;
+  readonly medial: number;
+}
+
+export function swingCone(limits: JointLimits): SwingCone {
+  return { forward: limits.flex[1], lateral: limits.abduct[1], back: -limits.flex[0], medial: -limits.abduct[0] };
+}
+
+/** The cone's limit in degrees at an azimuth in degrees (0 forward, 90 lateral, 180 back, -90 medial), linear between. */
+export function swingLimit(c: SwingCone, azimuth: number): number {
+  const a = ((azimuth % 360) + 360) % 360;
+  const at = [c.forward, c.lateral, c.back, c.medial, c.forward];
+  const k = Math.min(3, Math.floor(a / 90));
+  return at[k] + (at[k + 1] - at[k]) * ((a - 90 * k) / 90);
+}
+
+/** A swing-limited joint's frame in its neutral frame: the hanging bone, the forward and lateral swing directions, the twist axis. */
+export interface SwingFrame {
+  readonly bone: Vec3;
+  readonly forward: Vec3;
+  readonly lateral: Vec3;
+  readonly twistAxis: Vec3;
+}
+
+export function swingFrame(joint: JointName): SwingFrame {
+  if (!isSwingLimited(joint)) throw new RangeError(`swingFrame: '${joint}' is not limited in swing-twist form`);
+  const ax = JOINT_AXES[joint];
+  const bone: Vec3 = baseName(joint) === 'pelvis' ? UP : DOWN;
+  const signed = (c: JointAxis): Vec3 => scale(c.axis, c.sign);
+  // A small positive turn about an axis k moves the bone along k x bone.
+  return { bone, forward: unit(cross(signed(ax.flex), bone), 'forward swing'), lateral: unit(cross(signed(ax.abduct), bone), 'lateral swing'), twistAxis: signed(ax.twist) };
+}
+
+/**
+ * A swing-limited joint's anatomical rotation (in its neutral frame, as `anatomicalRotation` gives it) in swing-twist
+ * form, degrees: `swing` the angle between the hanging and the posed bone direction (0..180), `azimuth` the side it
+ * swung to (0 forward, 90 lateral, 180 back, -90 medial; 0 when the swing is 0), and `twist` the turn about the bone
+ * after the shortest-arc swing is taken out (positive external, -180..180). For a pure flex or a pure abduct the twist
+ * equals the angle reading's twist; combined, they differ by the swing's own turn about the bone (Codman's paradox).
+ */
+export function swingTwistAngles(joint: JointName, anatomical: Readonly<Quat>): { swing: number; azimuth: number; twist: number } {
+  const f = swingFrame(joint);
+  const d = quatRotate(anatomical, f.bone);
+  const swing = Math.acos(Math.min(1, Math.max(-1, dot(d, f.bone)))) / DEG;
+  const azimuth = swing < 1e-9 ? 0 : Math.atan2(dot(d, f.lateral), dot(d, f.forward)) / DEG;
+  const { twist } = swingTwist(anatomical, f.twistAxis);
+  return { swing, azimuth, twist: (2 * Math.atan2(dot([twist[0], twist[1], twist[2]], f.twistAxis), twist[3])) / DEG };
+}
+
+/**
+ * Whether a swing-limited joint's anatomical rotation lies inside `limits` (the rig's when omitted) to `tolerance`
+ * degrees: its swing inside the cone at its azimuth and its twist inside the twist range.
+ */
+export function insideSwingLimits(joint: JointName, anatomical: Readonly<Quat>, limits?: JointLimits, tolerance = 0.01): boolean {
+  const l = limits ?? HUMANOID_RIG.joints[JOINT_INDEX[joint]].limits;
+  const s = swingTwistAngles(joint, anatomical);
+  return s.swing <= swingLimit(swingCone(l), s.azimuth) + tolerance && s.twist >= l.twist[0] - tolerance && s.twist <= l.twist[1] + tolerance;
 }
 
 /** Where things attach, each carried by one joint: the hands' grips, the shoulder loads, the belly, the gaze origin. */

@@ -119,6 +119,8 @@ describe('the motion contract: state', () => {
     expect(() => createMotionState({ tracks: [{ joint: 'spine1', curve: { keys: [{ t: 0, value: [400, 0, 0], kind: 'stop' }] } }] })).toThrow(/'spine1' has flex 400.*-10\.\.30/);
     // The dual triple of upperarm [100, -20, 10] is [80, 160, 190]: outside abduct and twist.
     expect(() => createMotionState({ tracks: [{ joint: 'upperarm.l', curve: { keys: [{ t: 0, value: [80, 160, 190], kind: 'stop' }] } }] })).toThrow(/abduct 160/);
+    // The upper arm is limited in swing-twist form too: (-60, 150, 0) is inside its angle box but swings outside its cone.
+    expect(() => createMotionState({ tracks: [{ joint: 'upperarm.l', curve: { keys: [{ t: 0, value: [-60, 150, 0], kind: 'stop' }] } }] })).toThrow(/'upperarm\.l' at key 0 \(t 0\) swings 115\.7/);
     // Bounds themselves are inside.
     expect(() => createMotionState({ tracks: [{ joint: 'neck', curve: { keys: [{ t: 0, value: [-30, 35, 30], kind: 'stop' }] } }] })).not.toThrow();
   });

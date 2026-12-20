@@ -15,7 +15,22 @@
 import { checkCurve, sampleCurve, type Curve } from './curves.ts';
 import type { Pose, Transform } from './pose.ts';
 import type { Quat, Vec3 } from './quat.ts';
-import { HUMANOID_RIG, JOINT_INDEX, JOINT_NAMES, localRotation, REST_ANGLES, type AnatomicalAngles, type JointName, type RigInstance } from './rig.ts';
+import {
+  anatomicalRotation,
+  HUMANOID_RIG,
+  insideSwingLimits,
+  isSwingLimited,
+  JOINT_INDEX,
+  JOINT_NAMES,
+  localRotation,
+  REST_ANGLES,
+  swingCone,
+  swingLimit,
+  swingTwistAngles,
+  type AnatomicalAngles,
+  type JointName,
+  type RigInstance,
+} from './rig.ts';
 import { checkSpring, springStep, TICK_SECONDS, type SpringParams, type SpringState } from './spring.ts';
 
 /**
@@ -85,6 +100,15 @@ function checkLimits(track: JointTrack): void {
       const v = k.value[c];
       if (v < lo || v > hi) throw new RangeError(`motion: the track of '${track.joint}' has ${ch} ${v} at key ${i} (t ${k.t}), outside the joint's limits ${lo}..${hi}`);
     });
+    // The pelvis, upper arms and thighs are limited in swing-twist form (rig.ts): the key's rotation must also lie in
+    // the swing cone and twist range, so a key the solvers' clamp would call outside is refused here too.
+    if (isSwingLimited(track.joint)) {
+      const q = anatomicalRotation(track.joint, [k.value[0], k.value[1], k.value[2]]);
+      if (!insideSwingLimits(track.joint, q, limits)) {
+        const s = swingTwistAngles(track.joint, q);
+        throw new RangeError(`motion: the track of '${track.joint}' at key ${i} (t ${k.t}) swings ${s.swing.toFixed(1)} toward azimuth ${s.azimuth.toFixed(1)} with twist ${s.twist.toFixed(1)}, outside the joint's swing cone ${swingLimit(swingCone(limits), s.azimuth).toFixed(1)} or twist range ${limits.twist[0]}..${limits.twist[1]}`);
+      }
+    }
   });
 }
 

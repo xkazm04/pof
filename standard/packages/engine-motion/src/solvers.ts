@@ -8,27 +8,35 @@
  * limits with a `Diagnostic` that says by how much and why (round 12, section 5.3: an agent needs "the right palm
  * falls short by 8.4 cm", not a silent stretch).
  *
- * The joint limits are the rig's anatomical ranges (`rig.ts`), read in its angle order: twist, then flex, then abduct.
- * That order is singular at flex +-90 for the pelvis, the upper arms and the thighs, inside their ranges: there only
- * abduct minus twist (at +90) or abduct plus twist (at -90) is defined, so a reading of the angles can put a rotation
- * that lies inside the limits outside them (`anatomicalAngles` gives `(90, 170, 0)` for the arm's `(90, 140, -30)`).
- * Clamping such a reading channel by channel would turn the joint by 20 degrees. `clampJoint` therefore never clamps
- * a reading: a rotation is inside when either of its two readings is inside, and otherwise it is replaced by the
- * nearest rotation the limits allow, found by a bounded least-squares search over the three angles that measures the
- * error as an angle between rotations, never between angle triples. Near the singularity the search slides along the
- * line of equivalent splits (abduct and twist trading against each other) at no cost, so a rotation that some split
- * represents inside the limits comes back unchanged. See `clampJoint` for why the result cannot jump.
+ * The joint limits are the rig's anatomical ranges (`rig.ts`). The rig's angle order (twist, then flex, then abduct)
+ * is singular at flex +-90 for the pelvis, the upper arms and the thighs, inside their ranges: there only abduct minus
+ * twist (at +90) or abduct plus twist (at -90) is defined, and a box of angle readings has two lobes that a clamp
+ * jumps between. So those three joints are limited in swing-twist form, a swing cone about the hanging bone plus a
+ * twist range about it, clamped radially (rig.ts `swingCone`, `clampSwing` here), which is continuous through flex
+ * +-90. The other joints never reach flex +-90 inside their ranges and are clamped to the nearest rotation inside
+ * their box of readings (see `clampJoint`).
+ *
+ * The two-bone solve keeps the middle joint on the pole's side but lets it swivel about the line to the target when
+ * the pole's own plane would put the first joint outside its limits: it takes the reaching swivel nearest the pole
+ * (`findSwivel`), and only when none reaches does it clamp, choosing the swivel whose clamped chain ends nearest the
+ * target. Reaches swept across the body and up behind the hip move continuously (tested at 20 degrees of joint per cm
+ * of target travel); a pole orbiting the reach line switches sides once, where the shoulder cannot follow it.
  */
 import type { Pose } from './pose.ts';
-import { quatConjugate, quatFromAxisAngle, quatMultiply, quatNormalize, quatRotate, type Quat, type Vec3 } from './quat.ts';
+import { quatConjugate, quatFromAxisAngle, quatFromTo, quatMultiply, quatNormalize, quatRotate, swingTwist, type Quat, type Vec3 } from './quat.ts';
 import {
   anatomicalAngles,
   anatomicalRotation,
   HUMANOID_RIG,
+  isSwingLimited,
   JOINT_AXES,
   JOINT_INDEX,
   JOINT_NAMES,
   localRotation,
+  swingCone,
+  swingFrame,
+  swingLimit,
+  swingTwistAngles,
   type AnatomicalAngles,
   type Attachment,
   type JointAxis,
@@ -52,9 +60,9 @@ export interface Diagnostic {
   readonly remedy?: string;
 }
 
-/** An arm's target lies beyond the arm's straight length: `measured` is the shortfall in metres, `bound` 0. */
+/** An arm's target lies beyond the arm's straight length: `measured` is the shortfall in metres, `bound` the reach tolerance. */
 export const GRIP_UNREACHABLE = 'GRIP_UNREACHABLE';
-/** A leg's target lies beyond the leg's straight length: `measured` is the shortfall in metres, `bound` 0. */
+/** A leg's target lies beyond the leg's straight length: `measured` is the shortfall in metres, `bound` the reach tolerance. */
 export const CONTACT_UNREACHABLE = 'CONTACT_UNREACHABLE';
 /** The target lies on the chain's first joint, where no direction is defined: `measured` is the distance in metres. */
 export const REACH_DEGENERATE = 'REACH_DEGENERATE';
@@ -213,9 +221,13 @@ function angleBetween(a: Readonly<Quat>, b: Readonly<Quat>): number {
 // ---------------------------------------------------------------------------------------------------------------
 // Joint limits.
 
-/** One channel of a limit violation: the angle read (degrees) and the bound it passed. */
+/**
+ * One channel of a limit violation: the angle read (degrees) and the bound it passed. For the swing-limited joints
+ * (pelvis, upper arms, thighs) the channels are `swing` (the swing from the hanging bone against the cone's limit at
+ * its azimuth) and `twist` (about the bone, after the swing); for the others, the angle reading's channels.
+ */
 export interface LimitChannel {
-  readonly channel: 'flex' | 'abduct' | 'twist';
+  readonly channel: 'flex' | 'abduct' | 'twist' | 'swing';
   readonly measured: number;
   readonly bound: number;
 }
@@ -362,8 +374,61 @@ export interface ClampedJoint {
   readonly channels: readonly LimitChannel[];
 }
 
+/** The end of a twist range nearer to `t` around the circle (degrees); `t` itself when inside. */
+function nearestTwist(t: number, range: readonly [number, number]): number {
+  if (t >= range[0] && t <= range[1]) return t;
+  const around = (a: number, b: number): number => {
+    const d = Math.abs(a - b) % 360;
+    return Math.min(d, 360 - d);
+  };
+  return around(t, range[0]) <= around(t, range[1]) ? range[0] : range[1];
+}
+
+/**
+ * The swing-twist clamp of a swing-limited joint (the pelvis, the upper arms, the thighs). The anatomical rotation
+ * splits into the shortest-arc swing of the bone from its hanging direction and a twist about the bone. A swing past
+ * the cone's limit at its azimuth is shortened along its own azimuth (radially), and a twist outside its range goes
+ * to the nearer end around the circle. Continuity: the swing's angle and azimuth and the twist are continuous in the
+ * rotation everywhere except where the bone points straight back along its hanging direction (swing 180, which every
+ * cone excludes by at least 30 degrees: the upper arm's widest side is 150) and where the twist is a half turn (at
+ * least 90 degrees outside every range), and the cone's limit is continuous in the azimuth; near the hanging bone the
+ * rotation is inside, so the undefined azimuth there never matters. So the clamp is continuous through flex +-90,
+ * where the angle reading is not. It returns the radial, not the nearest, point of the cone; the difference is small
+ * for the near-misses that matter and it never jumps.
+ */
+function clampSwing(r: RigInstance, joint: JointName, input: Quat, l: JointLimits): ClampedJoint {
+  const N = neutralOf(r, joint);
+  const qa = quatMultiply(quatConjugate(N), quatNormalize(input));
+  const s = swingTwistAngles(joint, qa);
+  const limit = swingLimit(swingCone(l), s.azimuth);
+  const swingOut = s.swing > limit + INSIDE_TOLERANCE;
+  const twistOut = s.twist < l.twist[0] - INSIDE_TOLERANCE || s.twist > l.twist[1] + INSIDE_TOLERANCE;
+  if (!swingOut && !twistOut) return { local: input, angles: anatomicalAngles(r, joint, input), excess: 0, channels: [] };
+  const fr = swingFrame(joint);
+  let swing: Quat;
+  if (swingOut) {
+    const sw = limit * DEG;
+    const az = s.azimuth * DEG;
+    const side = add(scale(fr.forward, Math.cos(az)), scale(fr.lateral, Math.sin(az)));
+    swing = quatFromTo(fr.bone, add(scale(fr.bone, Math.cos(sw)), scale(side, Math.sin(sw))));
+  } else {
+    swing = swingTwist(qa, fr.twistAxis).swing;
+  }
+  const tw = nearestTwist(s.twist, l.twist);
+  const out = quatNormalize(quatMultiply(N, quatMultiply(swing, quatFromAxisAngle(fr.twistAxis, tw * DEG))));
+  const channels: LimitChannel[] = [];
+  if (swingOut) channels.push({ channel: 'swing', measured: s.swing, bound: limit });
+  if (twistOut) channels.push({ channel: 'twist', measured: s.twist, bound: tw });
+  return { local: out, angles: anatomicalAngles(r, joint, out), excess: angleBetween(input, out) / DEG, channels };
+}
+
 /**
  * One joint's local rotation brought inside its limits (`limits`, the rig's when omitted).
+ *
+ * The pelvis, the upper arms and the thighs are limited in swing-twist form, a swing cone about the hanging bone plus
+ * a twist range (rig.ts `swingCone`; `clampSwing` above), continuous through flex +-90 where their angle reading is
+ * singular. `angles` is then the output's angle reading. The rest of this comment is about the other joints, whose
+ * flex never reaches +-90 inside their ranges.
  *
  * Inside: when either reading of the rotation (the two angle triples that name it) lies within the limits, or when the
  * search below finds angles within the limits that give the rotation to within 0.0006 degrees (the singular case,
@@ -381,6 +446,7 @@ export interface ClampedJoint {
 export function clampJoint(r: RigInstance, joint: JointName, local: Readonly<Quat>, limits?: JointLimits): ClampedJoint {
   const l = limits ?? HUMANOID_RIG.joints[JOINT_INDEX[joint]].limits;
   const input: Quat = [local[0], local[1], local[2], local[3]];
+  if (isSwingLimited(joint)) return clampSwing(r, joint, input, l);
   const reading = anatomicalAngles(r, joint, input);
   const dual = dualReading(reading);
   if (insideRanges(reading, l, INSIDE_TOLERANCE)) return { local: input, angles: clampToBox(reading, l), excess: 0, channels: [] };
@@ -425,12 +491,20 @@ export function clampLimits(pose: Pose, r: RigInstance): { pose: Pose; violation
 // ---------------------------------------------------------------------------------------------------------------
 // The two-bone solve.
 
-/** The upper joint's limits for the solve: an arm's twist range is its own plus its twist joint's (the humerus's whole rotation). */
+/**
+ * The upper joint's limits for the solve: an arm's twist range is its own plus its twist joint's (the humerus's whole
+ * rotation). Every bound is pulled in by the inside tolerance, so a solve that lands on a bound (the swivel search
+ * bisects onto it) stores a float32 pose that still reads inside.
+ */
 function upperLimits(c: ChainJoints): JointLimits {
   const own = HUMANOID_RIG.joints[JOINT_INDEX[c.upper]].limits;
-  if (!c.twist) return own;
-  const t = HUMANOID_RIG.joints[JOINT_INDEX[c.twist]].limits.twist;
-  return { flex: own.flex, abduct: own.abduct, twist: [own.twist[0] + t[0], own.twist[1] + t[1]] };
+  const t = c.twist ? HUMANOID_RIG.joints[JOINT_INDEX[c.twist]].limits.twist : ([0, 0] as const);
+  const e = INSIDE_TOLERANCE;
+  return {
+    flex: [own.flex[0] + e, own.flex[1] - e],
+    abduct: [own.abduct[0] + e, own.abduct[1] - e],
+    twist: [own.twist[0] + t[0] + e, own.twist[1] + t[1] - e],
+  };
 }
 
 /** Splits the humerus's whole twist between the upper arm and its twist joint in proportion to their ranges. */
@@ -442,6 +516,125 @@ function splitTwist(c: ChainJoints, total: number): [number, number] {
   return [up, clamp(total - up, b[0], b[1])];
 }
 
+/** The swivel search stays within this angle of the pole (radians), so the middle joint stays on the pole's side. */
+const SWIVEL_LIMIT = 88 * DEG;
+/** The swivel search's scan step (radians); a feasible stretch narrower than this can be missed. */
+/** Metres of cost per radian of swivel away from the pole in the closest-pose fallback (design: 1 mm per radian). */
+const SWIVEL_COST = 0.001;
+const SWIVEL_STEP = 2 * DEG;
+
+/** Below this width (radians) a stretch of inside swivels is entered toward its centre rather than at its near edge. */
+const SWIVEL_NARROW = 16 * DEG;
+
+/**
+ * The swivel (radians) relative to the pole, given `excessAt(psi)`, the degrees the clamp would turn the first joint at
+ * swivel `psi` (0 inside its limits).
+ *
+ * The stretch of swivels inside the limits that holds the pole's own swivel (0), or else the first such stretch on
+ * either side (scanned outward, the side whose near edge is nearer winning, the positive one on an exact tie), has its
+ * edges refined by bisection. The swivel is the stretch's point nearest the pole (0 itself, or the near edge), except
+ * in a narrow stretch: a stretch closes like a square root as the target moves (the excess has a smooth minimum
+ * rising through 0), and its edge would race to the centre just before it closes. So below `SWIVEL_NARROW` (16
+ * degrees) the swivel moves from that nearest point toward the centre in proportion to how narrow the stretch is,
+ * (1 - w / 16 degrees) of the way for width w, which near the close is the centre minus w^2 / (2 x 16 degrees) toward
+ * the pole: it moves smoothly and lands on the centre, the last swivel that reaches. Every swivel inside the stretch
+ * reaches the target exactly. The price: in a stretch narrower than 16 degrees the middle joint sits a little off the
+ * pole (0.7 degrees in a 13 degree stretch centred 3.5 degrees away). A stretch at least 16 degrees wide round the pole
+ * (checked at 2 degree steps) costs one scan and returns 0. The width was measured: 8 degrees left a hand-over of 16
+ * degrees of joint per cm of target travel on a leg swept up behind the hip, 16 degrees leaves 8.
+ *
+ * When no swivel within `SWIVEL_LIMIT` is inside, the closest pose: the swivel whose clamped and re-bent chain ends
+ * nearest the target, `residualAt(psi)` (scanned, then refined by golden section). As a stretch shrinks to nothing its
+ * last point still reaches, so it is also the nearest, and the hand-over is continuous.
+ */
+function findSwivel(excessAt: (psi: number) => number, residualAt: (psi: number) => number): number {
+  const bisect = (inside: number, outside: number): number => {
+    let i = inside;
+    let o = outside;
+    for (let k = 0; k < 32; k++) {
+      const mid = (i + o) / 2;
+      if (excessAt(mid) === 0) i = mid;
+      else o = mid;
+    }
+    return i;
+  };
+  const edge = (sign: 1 | -1): { near: number; far: number } | null => {
+    const steps = Math.floor(SWIVEL_LIMIT / SWIVEL_STEP + 1e-9);
+    for (let k = 1; k <= steps; k++) {
+      const t = sign * k * SWIVEL_STEP;
+      if (excessAt(t) !== 0) continue;
+      const near = bisect(t, t - sign * SWIVEL_STEP);
+      let far = sign * SWIVEL_LIMIT;
+      for (let m = k + 1; m <= steps; m++) {
+        if (excessAt(sign * m * SWIVEL_STEP) !== 0) {
+          far = bisect(sign * (m - 1) * SWIVEL_STEP, sign * m * SWIVEL_STEP);
+          break;
+        }
+      }
+      return { near, far };
+    }
+    return null;
+  };
+  const enter = (s: { near: number; far: number }, from: number = s.near): number => {
+    const w = Math.abs(s.far - s.near);
+    if (w >= SWIVEL_NARROW) return from;
+    const centre = (s.near + s.far) / 2;
+    return from + (centre - from) * (1 - w / SWIVEL_NARROW);
+  };
+  if (excessAt(0) === 0) {
+    // The pole's own swivel is inside: measure the stretch round it, unless it is plainly wide.
+    const reachOut = Math.ceil(SWIVEL_NARROW / SWIVEL_STEP);
+    let wide = true;
+    for (let k = 1; k <= reachOut && wide; k++) wide = excessAt(k * SWIVEL_STEP) === 0 && excessAt(-k * SWIVEL_STEP) === 0;
+    if (wide) return 0;
+    const side = (sign: 1 | -1): number => {
+      const steps = Math.floor(SWIVEL_LIMIT / SWIVEL_STEP + 1e-9);
+      for (let k = 1; k <= steps; k++) if (excessAt(sign * k * SWIVEL_STEP) !== 0) return bisect(sign * (k - 1) * SWIVEL_STEP, sign * k * SWIVEL_STEP);
+      return sign * SWIVEL_LIMIT;
+    };
+    return enter({ near: side(-1), far: side(1) }, 0);
+  }
+  const plus = edge(1);
+  const minus = edge(-1);
+  if (plus !== null && minus !== null) return enter(Math.abs(plus.near) <= Math.abs(minus.near) ? plus : minus);
+  if (plus !== null) return enter(plus);
+  if (minus !== null) return enter(minus);
+  let best = 0;
+  let least = residualAt(0);
+  const steps = Math.floor(SWIVEL_LIMIT / SWIVEL_STEP + 1e-9);
+  for (let k = -steps; k <= steps; k++) {
+    const e = residualAt(k * SWIVEL_STEP);
+    if (e < least) {
+      least = e;
+      best = k * SWIVEL_STEP;
+    }
+  }
+  let lo = Math.max(-SWIVEL_LIMIT, best - SWIVEL_STEP);
+  let hi = Math.min(SWIVEL_LIMIT, best + SWIVEL_STEP);
+  const g = (Math.sqrt(5) - 1) / 2;
+  let x1 = hi - g * (hi - lo);
+  let x2 = lo + g * (hi - lo);
+  let e1 = residualAt(x1);
+  let e2 = residualAt(x2);
+  for (let i = 0; i < 40; i++) {
+    if (e1 <= e2) {
+      hi = x2;
+      x2 = x1;
+      e2 = e1;
+      x1 = hi - g * (hi - lo);
+      e1 = residualAt(x1);
+    } else {
+      lo = x1;
+      x1 = x2;
+      e1 = e2;
+      x2 = lo + g * (hi - lo);
+      e2 = residualAt(x2);
+    }
+  }
+  const refined = e1 <= e2 ? x1 : x2;
+  return residualAt(refined) <= least ? refined : best;
+}
+
 const describeChain = (chain: Chain): string => `${chain.endsWith('.l') ? 'left' : 'right'} ${chain.startsWith('arm') ? 'wrist' : 'ankle'}`;
 const cm = (m: number): string => `${(m * 100).toFixed(1)} cm`;
 
@@ -451,15 +644,17 @@ const cm = (m: number): string => `${(m * 100).toFixed(1)} cm`;
  * from the first joint to the target. Analytic, in the plane of the pole: the law of cosines gives the hinge's flex
  * (inside its 0..150 range, so it never inverts or hyperextends), the elbow's place follows from the pole, and one
  * rotation of the first joint carries the bent chain onto it with the hinge's axis normal to that plane. Then the
- * limits: the first joint is brought inside them (`clampJoint`; an arm's twist uses the humerus's whole range and is
- * split between `upperarm` and `upperarm.twist`), and if that moved it the hinge is re-bent toward the target within
- * its range.
+ * limits (the first joint's swing cone and twist; an arm's twist uses the humerus's whole range and is split between
+ * `upperarm` and `upperarm.twist`): when the pole's plane would put the first joint outside them, the middle joint
+ * swivels about the line to the target, on the pole's side, to the reaching swivel nearest the pole (`findSwivel`).
+ * Only when no swivel reaches is the first joint clamped (at the swivel whose clamped chain ends nearest the target)
+ * and the hinge re-bent toward the target within its range.
  *
  * Returns the pose (the chain's first joint, its twist joint and its hinge changed; the end joint keeps its local
  * rotation, so it follows the forearm or shin), the residual (metres from the chain's end to the target) and, when
  * the target was not hit:
- * - `GRIP_UNREACHABLE` / `CONTACT_UNREACHABLE` beyond the straight limb: the closest pose is the straight limb pointing
- *   at the target, `measured` the shortfall;
+ * - `GRIP_UNREACHABLE` / `CONTACT_UNREACHABLE` more than 1 mm beyond the straight limb: the closest pose is the
+ *   straight limb pointing at the target, `measured` the shortfall;
  * - `JOINT_LIMIT` when the limits kept the chain from a target within its length;
  * - `REACH_DEGENERATE` for a target within 1 mm of the first joint: no direction is defined, and the input pose comes
  *   back unchanged.
@@ -508,53 +703,112 @@ export function solveTwoBone(pose: Pose, r: RigInstance, chain: Chain, target: V
   const fold = span(maxFlex);
   const dc = clamp(d, fold, reach);
   const theta = clamp(Math.acos(clamp((dc * dc - u * u - f * f) / (2 * u * f), -1, 1)), minFlex, maxFlex);
-  // The middle joint's place: along n by a, toward the pole's side by h.
+  // The middle joint's place: along n by a, toward its side by h.
   const a = (u * u - f * f + dc * dc) / (2 * dc);
   const h = Math.sqrt(Math.max(0, u * u - a * a));
-  const elbow = add(add(S, scale(n, a)), scale(side, h));
-  // The hinge axis turns the upper bone toward the lower one: positive flex about it moves the bone away from the pole's side.
-  const axis = unit(cross(side, n));
 
   const out = copyPose(pose);
   setLocal(out, c.middle, localRotation(r, c.middle, [theta / DEG, 0, 0]));
   if (c.twist) setLocal(out, c.twist, localRotation(r, c.twist, [0, 0, 0]));
   const w1 = worldJoints(out, r);
-  // Carry the current bent chain onto the wanted one: the upper bone onto S -> elbow, the hinge axis onto `axis`.
   const xc = unit(sub(jointPosition(w1, c.middle), S));
   const yc = unit(perp(quatRotate(parentRotation(w1, c.middle), hingeLocal), xc));
-  const xd = unit(sub(elbow, S));
-  const yd = unit(perp(axis, xd));
-  const turn = quatMultiply(quatFromBasis(xd, yd, cross(xd, yd)), quatConjugate(quatFromBasis(xc, yc, cross(xc, yc))));
-  const upperWorld = quatMultiply(turn, jointRotation(w1, c.upper));
-  const upperLocal = quatMultiply(quatConjugate(parentRotation(w1, c.upper)), upperWorld);
+  const current = quatConjugate(quatFromBasis(xc, yc, cross(xc, yc)));
+  const upperNow = jointRotation(w1, c.upper);
+  const toParent = quatConjugate(parentRotation(w1, c.upper));
+  /**
+   * The first joint's local rotation with the middle joint swivelled by `psi` (radians) about the line to the target
+   * from the pole's side: the bent chain carried so the upper bone runs to the middle joint and the hinge axis is
+   * normal to the plane. Positive flex about that axis moves the lower bone away from the middle joint's side.
+   */
+  const upperFor = (psi: number): Quat => {
+    const sd = psi === 0 ? side : quatRotate(quatFromAxisAngle(n, psi), side);
+    const elbow = add(add(S, scale(n, a)), scale(sd, h));
+    const xd = unit(sub(elbow, S));
+    const yd = unit(perp(cross(sd, n), xd));
+    const turn = quatMultiply(quatFromBasis(xd, yd, cross(xd, yd)), current);
+    return quatNormalize(quatMultiply(toParent, quatMultiply(turn, upperNow)));
+  };
 
-  // The limits.
-  const limited = clampJoint(r, c.upper, upperLocal, upperLimits(c));
+  // A cheap walk down the chain for a candidate first-joint rotation: the middle joint's place, its hinge axis and the
+  // end's place with the hinge at `bend` (the twist joint at rest; the joints below keep their input rotations).
+  const path: JointName[] = [];
+  for (let j: JointName | null = c.end; j !== null && j !== c.upper; j = HUMANOID_RIG.joints[JOINT_INDEX[j]].parent) path.unshift(j);
+  const restT = (j: JointName): Vec3 => {
+    const o = JOINT_INDEX[j] * 12;
+    return [r.restLocal[o + 9], r.restLocal[o + 10], r.restLocal[o + 11]];
+  };
+  const upperParent = parentRotation(w1, c.upper);
+  const twistRest = c.twist ? localRotation(r, c.twist, [0, 0, 0]) : null;
+  const walk = (upperLocal: Readonly<Quat>, bend: number): { middle: Vec3; hinge: Vec3; end: Vec3 } => {
+    let W = quatMultiply(upperParent, upperLocal);
+    let P = S;
+    let middle = S;
+    let hinge: Vec3 = [1, 0, 0];
+    for (const j of path) {
+      P = add(P, quatRotate(W, restT(j)));
+      let q: Quat;
+      if (j === c.middle) {
+        middle = P;
+        hinge = unit(quatRotate(W, hingeLocal));
+        q = localRotation(r, c.middle, [bend / DEG, 0, 0]);
+      } else if (j === c.twist && twistRest) {
+        q = twistRest;
+      } else {
+        q = localOf(pose, j);
+      }
+      W = quatMultiply(W, q);
+    }
+    return { middle, hinge, end: P };
+  };
+  /**
+   * The hinge angle within its range that brings the end nearest the target, for a first-joint rotation. Outside the
+   * range the nearer end is taken around the circle; the choice switches only in the middle of the excluded arc (the
+   * target straight through the hyperextended side), where both ends are equally near.
+   */
+  const bendFor = (upperLocal: Readonly<Quat>): number => {
+    const { middle: B, hinge } = walk(upperLocal, 0);
+    const bone = unit(sub(B, S));
+    const v = perp(sub(target, B), hinge);
+    if (len(v) <= 1e-9) return theta;
+    const phi = Math.atan2(dot(cross(bone, v), hinge), dot(bone, v));
+    if (phi >= minFlex && phi <= maxFlex) return phi;
+    const around = phi < minFlex ? phi + 2 * Math.PI : phi;
+    return around < (maxFlex + minFlex + 2 * Math.PI) / 2 ? maxFlex : minFlex;
+  };
+
+  // The limits. The pole's own swivel first. When the first joint would leave its limits there: the swivel nearest the
+  // pole that keeps it inside, searched on the pole's side only (within 88 degrees, so the middle joint stays on that
+  // side). Only when no swivel there is inside: the swivel whose clamped and re-bent chain ends nearest the target.
+  const region = upperLimits(c);
+  const clampedAt = (psi: number): ClampedJoint => clampJoint(r, c.upper, upperFor(psi), region);
+  const excessAt = (psi: number): number => clampedAt(psi).excess;
+  // The closest pose's measure: the end's distance to the target, plus 1 mm per radian of swivel away from the pole, so
+  // among swivels that end almost equally near (a flat valley where clamp and re-bend compensate) the one nearest the
+  // pole wins and the choice moves smoothly instead of wandering along the valley.
+  const residualAt = (psi: number): number => {
+    const q = clampedAt(psi).local;
+    return dist(walk(q, bendFor(q)).end, target) + SWIVEL_COST * Math.abs(psi);
+  };
+  const psi = findSwivel(excessAt, residualAt);
+  const limited = clampedAt(psi);
   if (c.twist) {
-    const [up, tw] = splitTwist(c, limited.angles[2]);
-    setLocal(out, c.upper, limited.excess > 0 ? localRotation(r, c.upper, [limited.angles[0], limited.angles[1], up]) : quatMultiply(limited.local, quatConjugate(anatomicalRotation(c.upper, [0, 0, limited.angles[2] - up]))));
+    // The humerus's twist, after its swing, split between the upper arm and its twist joint (both turn about the bone).
+    const N = neutralOf(r, c.upper);
+    const axisT = swingFrame(c.upper).twistAxis;
+    const st = swingTwist(quatMultiply(quatConjugate(N), limited.local), axisT);
+    const total = (2 * Math.atan2(dot([st.twist[0], st.twist[1], st.twist[2]], axisT), st.twist[3])) / DEG;
+    const [up, tw] = splitTwist(c, total);
+    setLocal(out, c.upper, quatMultiply(N, quatMultiply(st.swing, quatFromAxisAngle(axisT, up * DEG))));
     setLocal(out, c.twist, localRotation(r, c.twist, [0, 0, tw]));
   } else {
     setLocal(out, c.upper, limited.local);
   }
-  if (limited.excess > 0) {
-    // The first joint moved: bend the hinge within its range to bring the end nearest the target.
-    const w2 = worldJoints(out, r);
-    const B = jointPosition(w2, c.middle);
-    const hinge = unit(quatRotate(parentRotation(w2, c.middle), hingeLocal));
-    const bone = unit(sub(B, S));
-    const v = perp(sub(target, B), hinge);
-    if (len(v) > 1e-9) {
-      const phi = Math.atan2(dot(cross(bone, v), hinge), dot(bone, v));
-      const endAt = (t: number): Vec3 => add(B, scale(quatRotate(quatFromAxisAngle(hinge, t), bone), f));
-      let best = clamp(phi, minFlex, maxFlex);
-      if (phi < minFlex || phi > maxFlex) best = dist(endAt(minFlex), target) <= dist(endAt(maxFlex), target) ? minFlex : maxFlex;
-      setLocal(out, c.middle, localRotation(r, c.middle, [best / DEG, 0, 0]));
-    }
-  }
+  // The first joint was clamped: bend the hinge within its range to bring the end nearest the target.
+  if (limited.excess > 0) setLocal(out, c.middle, localRotation(r, c.middle, [bendFor(limited.local) / DEG, 0, 0]));
   const residual = dist(jointPosition(worldJoints(out, r), c.end), target);
   const limitNote = limited.excess > 0 ? `; ${c.upper} stopped at its limits (${limited.channels.map((k) => `${k.channel} ${k.measured.toFixed(1)} past ${k.bound}`).join(', ') || `${limited.excess.toFixed(1)} degrees`})` : '';
-  if (d > reach + 1e-9) {
+  if (d - reach > REACH_TOLERANCE) {
     const short = d - reach;
     return {
       pose: out,
@@ -562,7 +816,7 @@ export function solveTwoBone(pose: Pose, r: RigInstance, chain: Chain, target: V
       diagnostic: {
         code: chain.startsWith('arm') ? GRIP_UNREACHABLE : CONTACT_UNREACHABLE,
         measured: short,
-        bound: 0,
+        bound: REACH_TOLERANCE,
         detail: `the ${describeChain(chain)} falls short by ${cm(short)}: the target is ${cm(d)} from ${c.upper} and the straight limb reaches ${cm(reach)}${limitNote}`,
         remedy: chain.startsWith('arm')
           ? `bring ${c.upper} ${cm(short)} closer to the target (step in, bend the knees or the torso) before this reach`
@@ -671,6 +925,11 @@ function yawPitch(v: Readonly<Vec3>): [number, number] {
   return [Math.atan2(v[0], v[2]) / DEG, Math.atan2(-v[1], Math.hypot(v[0], v[2])) / DEG];
 }
 
+/** A look misses its target by more than `LOOK_TOLERANCE`: `measured` is the eyes' remaining angle in degrees. */
+export const LOOK_UNREACHABLE = 'LOOK_UNREACHABLE';
+/** The eyes are on their target when they point within this angle of it (degrees). */
+export const LOOK_TOLERANCE = 0.5;
+
 /**
  * Turns the eyes, head, neck and chest so the eyes look at `target` (a world point), sharing the turn as people do:
  * the eyes take at most `EYES_CAP` (30 degrees) in the head, the head at most `HEAD_CAP` (45) on the chest, and the
@@ -678,12 +937,23 @@ function yawPitch(v: Readonly<Vec3>): [number, number] {
  * weight is `head + neck`) is split between the neck and head joints by their weights, each within its limits, as
  * the cervical spine's rotation is shared by its lower and upper joints (the rig splits the 60 degrees evenly).
  *
- * The turn is measured from where the head now faces, in the frame of the joint below the chest (spine2), and added
- * to the chest, neck and head's current flex (pitch) and twist (yaw); their lean is kept, as is the rest of the pose.
- * Then the eyes are aimed at the target exactly from where they are (each eye on its own, so they converge), within
- * the 30 degree cap and their limits. Each weight is a finite number of at least 0; they must not all be 0.
+ * The look is absolute: where the target lies relative to the body below the chest (spine2) decides every share,
+ * whatever the head, neck and eyes did in the input pose. The yaw is measured in spine2's frame from the gaze point of
+ * the head facing straight ahead and shared between eyes, head group and chest (the chest's twist). The chest's flex
+ * is posture (a stoop, a lift) and is kept: the pitch, measured in the turned chest's frame, is shared between the
+ * eyes and the head group only. The three joints' lean (abduct) is kept, as is every other joint. Then each eye is
+ * aimed at the target exactly from where it is (so the two converge), within the 30 degree cap and its limits.
+ *
+ * A target behind the body has two ways round. The side is chosen without state: the yaw is taken on the side the
+ * head already faces when the other side would mean turning more than half a turn from it, so a target crossing
+ * straight behind keeps the turn going the way it was and does not flip; with the head straight ahead, behind-left
+ * and behind-right go their own ways.
+ *
+ * `residual` is the largest angle in degrees between an eye's line of sight and the target; past `LOOK_TOLERANCE`
+ * the result carries `LOOK_UNREACHABLE` with that angle. Each weight is a finite number of at least 0; they must not
+ * all be 0.
  */
-export function distributeLook(pose: Pose, r: RigInstance, target: Vec3, weights: LookWeights): Pose {
+export function solveLook(pose: Pose, r: RigInstance, target: Vec3, weights: LookWeights): { pose: Pose; residual: number; diagnostic?: Diagnostic } {
   checkVec(target, 'target', 'distributeLook');
   const ws = [weights.eyes, weights.head, weights.neck, weights.chest];
   if (!ws.every((v) => Number.isFinite(v) && v >= 0) || ws.reduce((s, v) => s + v, 0) <= 0) {
@@ -691,50 +961,48 @@ export function distributeLook(pose: Pose, r: RigInstance, target: Vec3, weights
   }
   const out = copyPose(pose);
   const w0 = worldJoints(pose, r);
-  const from = attachmentPosition(w0, r.sockets.gaze);
-  const toTarget = sub(target, from);
+  const read = (joint: 'chest' | 'neck' | 'head'): [number, number, number] => anatomicalAngles(r, joint, localOf(pose, joint));
+  const chest0 = read('chest');
+  const neck0 = read('neck');
+  const head0 = read('head');
+  const set = (joint: 'chest' | 'neck' | 'head', flex: number, lean: number, turn: number): void => {
+    setLocal(out, joint, localRotation(r, joint, [flex, lean, turn]));
+  };
+  // The head facing straight ahead on an unturned chest (the chest's posture kept): the look's starting point.
+  set('chest', chest0[0], chest0[1], 0);
+  set('neck', 0, neck0[1], 0);
+  set('head', 0, head0[1], 0);
+  const base = worldJoints(out, r);
+  const toTarget = sub(target, attachmentPosition(base, r.sockets.gaze));
+  let yawTotal = 0;
   if (len(toTarget) > 1e-6) {
     const below = quatConjugate(jointRotation(w0, 'spine2'));
-    const [ty, tp] = yawPitch(quatRotate(below, toTarget));
-    const [hy, hp] = yawPitch(quatRotate(below, quatRotate(jointRotation(w0, 'head'), [0, 0, 1])));
-    const yaw = wrap(ty - hy);
-    const pitch = tp - hp;
-    const cur = {
-      chest: anatomicalAngles(r, 'chest', localOf(pose, 'chest')),
-      neck: anatomicalAngles(r, 'neck', localOf(pose, 'neck')),
-      head: anatomicalAngles(r, 'head', localOf(pose, 'head')),
-    };
-    // Each region's room for more turn, per channel k (0 flex = pitch, 2 twist = yaw), as deltas from where it is.
-    const room = (joint: 'chest' | 'neck' | 'head', k: 0 | 2): [number, number] => {
-      const range = k === 0 ? limitsOf(joint).flex : limitsOf(joint).twist;
-      return [Math.min(0, range[0] - cur[joint][k]), Math.max(0, range[1] - cur[joint][k])];
-    };
-    const groupRoom = (k: 0 | 2): [number, number] => {
-      const now = cur.neck[k] + cur.head[k];
-      const [n0, n1] = room('neck', k);
-      const [h0, h1] = room('head', k);
-      return [Math.min(0, Math.max(n0 + h0, -HEAD_CAP - now)), Math.max(0, Math.min(n1 + h1, HEAD_CAP - now))];
-    };
+    const [ty] = yawPitch(quatRotate(below, toTarget));
+    const [hy] = yawPitch(quatRotate(below, quatRotate(jointRotation(w0, 'head'), [0, 0, 1])));
+    yawTotal = Math.abs(ty - hy) > 180 ? ty - 360 * Math.sign(ty) : ty;
+    const lim = { chest: limitsOf('chest'), neck: limitsOf('neck'), head: limitsOf('head') };
+    const group = (k: 'flex' | 'twist'): [number, number] => [Math.max(-HEAD_CAP, lim.neck[k][0] + lim.head[k][0]), Math.min(HEAD_CAP, lim.neck[k][1] + lim.head[k][1])];
     const eyeRange: [number, number] = [-EYES_CAP, EYES_CAP];
-    const [, gy, cy] = splitAxis(yaw, weights, eyeRange, groupRoom(2), room('chest', 2));
-    const [, gp, cp] = splitAxis(pitch, weights, eyeRange, groupRoom(0), room('chest', 0));
-    const [ny, hdy] = splitGroup(gy, weights, room('neck', 2), room('head', 2));
-    const [np, hdp] = splitGroup(gp, weights, room('neck', 0), room('head', 0));
-    const apply = (joint: 'chest' | 'neck' | 'head', dp: number, dy: number): void => {
-      const a = cur[joint];
-      setLocal(out, joint, localRotation(r, joint, [a[0] + dp, a[1], a[2] + dy]));
-    };
-    apply('chest', cp, cy);
-    apply('neck', np, ny);
-    apply('head', hdp, hdy);
+    const [, gy, cy] = splitAxis(yawTotal, weights, eyeRange, group('twist'), lim.chest.twist);
+    set('chest', chest0[0], chest0[1], cy);
+    // The pitch, in the turned chest's frame.
+    const turned = worldJoints(out, r);
+    const [, tp] = yawPitch(quatRotate(quatConjugate(jointRotation(turned, 'chest')), sub(target, attachmentPosition(turned, r.sockets.gaze))));
+    const [, gp] = splitAxis(tp, weights, eyeRange, group('flex'), [0, 0]);
+    const [ny, hdy] = splitGroup(gy, weights, lim.neck.twist, lim.head.twist);
+    const [np, hdp] = splitGroup(gp, weights, lim.neck.flex, lim.head.flex);
+    set('neck', np, neck0[1], ny);
+    set('head', hdp, head0[1], hdy);
   }
   // The eyes, aimed exactly from where the turned head put them.
   const w1 = worldJoints(out, r);
+  let residual = 0;
   for (const eye of ['eye.l', 'eye.r'] as const) {
     const toEye = sub(target, jointPosition(w1, eye));
     if (len(toEye) < 1e-6) continue;
     const frame = quatMultiply(parentRotation(w1, eye), neutralOf(r, eye));
-    let v = unit(quatRotate(quatConjugate(frame), toEye));
+    const want = unit(quatRotate(quatConjugate(frame), toEye));
+    let v = want;
     const angle = Math.acos(clamp(v[2], -1, 1));
     if (angle > EYES_CAP * DEG) {
       const ax = cross([0, 0, 1], v);
@@ -743,7 +1011,27 @@ export function distributeLook(pose: Pose, r: RigInstance, target: Vec3, weights
     }
     const [yaw, pitch] = yawPitch(v);
     const l = limitsOf(eye);
-    setLocal(out, eye, localRotation(r, eye, [clamp(pitch, l.flex[0], l.flex[1]), clamp(yaw, l.abduct[0], l.abduct[1]), 0]));
+    const q = localRotation(r, eye, [clamp(pitch, l.flex[0], l.flex[1]), clamp(yaw, l.abduct[0], l.abduct[1]), 0]);
+    setLocal(out, eye, q);
+    // The eye's line of sight in the frame `want` is written in (its parent's frame turned by its neutral orientation).
+    const sight = quatRotate(quatMultiply(quatConjugate(neutralOf(r, eye)), q), [0, 0, 1]);
+    residual = Math.max(residual, Math.acos(clamp(dot(sight, want), -1, 1)) / DEG);
   }
-  return out;
+  if (residual <= LOOK_TOLERANCE) return { pose: out, residual };
+  return {
+    pose: out,
+    residual,
+    diagnostic: {
+      code: LOOK_UNREACHABLE,
+      measured: residual,
+      bound: LOOK_TOLERANCE,
+      detail: `the eyes stop ${residual.toFixed(1)} degrees short of the target: it lies ${yawTotal.toFixed(1)} degrees to the side of the body, past what the eyes (${EYES_CAP}), the head on the chest (${HEAD_CAP}) and the chest can turn`,
+      remedy: 'turn the body (the root) toward the target, or let the look fall short',
+    },
+  };
+}
+
+/** The pose of `solveLook`: the look shared between eyes, head, neck and chest (see there). */
+export function distributeLook(pose: Pose, r: RigInstance, target: Vec3, weights: LookWeights): Pose {
+  return solveLook(pose, r, target, weights).pose;
 }

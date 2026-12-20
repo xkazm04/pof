@@ -7,12 +7,25 @@ import {
   distributeLook,
   GRIP_UNREACHABLE,
   HUMANOID_RIG,
+  insideSwingLimits,
+  isSwingLimited,
   JOINT_INDEX,
   JOINT_LIMIT,
   JOINT_NAMES,
   localRotation,
+  LOOK_UNREACHABLE,
+  quatConjugate,
+  quatFromAxisAngle,
+  quatMultiply,
   quatRotate,
   REACH_DEGENERATE,
+  REACH_TOLERANCE,
+  quatFromTo,
+  solveLook,
+  swingCone,
+  swingFrame,
+  swingLimit,
+  swingTwistAngles,
   restPose,
   rigFor,
   solveTwoBone,
@@ -64,10 +77,15 @@ const localOf = (p: Pose, name: JointName): Quat => {
   return [p.local[o], p.local[o + 1], p.local[o + 2], p.local[o + 3]];
 };
 const anglesOf = (p: Pose, r: RigInstance, name: JointName): [number, number, number] => anatomicalAngles(r, name, localOf(p, name));
-/** The angle in degrees between two rotations. */
+/** The angle in degrees between two rotations: 2 atan2 of the relative rotation's vector and scalar parts, exact for small angles (acos of a dot product near 1 is not). */
 const rotationAngle = (a: Quat, b: Quat): number => {
-  const d = Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]));
-  return (2 * Math.acos(d) * 180) / Math.PI;
+  const [x, y, z, w] = [
+    a[3] * b[0] - a[0] * b[3] - a[1] * b[2] + a[2] * b[1],
+    a[3] * b[1] + a[0] * b[2] - a[1] * b[3] - a[2] * b[0],
+    a[3] * b[2] - a[0] * b[1] + a[1] * b[0] - a[2] * b[3],
+    a[3] * b[3] + a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  ];
+  return (2 * Math.atan2(Math.hypot(x, y, z), Math.abs(w)) * 180) / Math.PI;
 };
 
 /** `base` (the rest pose when omitted) with each listed joint set to anatomical angles. */
@@ -84,11 +102,25 @@ function offLine(p: Vec3, s: Vec3, t: Vec3): Vec3 {
   return sub(v, scale(n, dot(v, n)));
 }
 
-/** The joints (all but the root when not given) whose angle reading lies outside their limits (by more than 0.01 degrees). */
+/** A joint's local rotation with its neutral orientation taken out: its anatomical rotation. */
+const anatomicalOf = (r: RigInstance, name: JointName, local: Quat): Quat => {
+  const o = JOINT_INDEX[name] * 4;
+  return quatMultiply(quatConjugate([r.neutralLocal[o], r.neutralLocal[o + 1], r.neutralLocal[o + 2], r.neutralLocal[o + 3]]), local);
+};
+
+/**
+ * The joints (all but the root when not given) outside their limits by more than 0.01 degrees: the swing-limited ones
+ * (pelvis, upper arms, thighs) by their swing cone and twist, the others by their angle reading.
+ */
 function insideLimits(p: Pose, r: RigInstance, joints: readonly JointName[] = JOINT_NAMES.slice(1)): string[] {
   const out: string[] = [];
   for (const name of joints) {
     const l = HUMANOID_RIG.joints[JOINT_INDEX[name]].limits;
+    if (isSwingLimited(name)) {
+      const q = anatomicalOf(r, name, localOf(p, name));
+      if (!insideSwingLimits(name, q)) out.push(`${name} ${JSON.stringify(swingTwistAngles(name, q))} outside its swing cone or twist range`);
+      continue;
+    }
     const a = anglesOf(p, r, name);
     (['flex', 'abduct', 'twist'] as const).forEach((ch, k) => {
       if (a[k] < l[ch][0] - 0.01 || a[k] > l[ch][1] + 0.01) out.push(`${name} ${ch} ${a[k].toFixed(3)} outside ${l[ch][0]}..${l[ch][1]}`);
@@ -109,6 +141,7 @@ function seeded(seed: number): () => number {
   };
 }
 
+const joints3: JointName[] = ['upperarm.r', 'upperarm.twist.r', 'forearm.r'];
 /** Shoulder to wrist with the elbow straight. */
 const ARM_REACH = rig.measurements.armLength;
 
@@ -214,6 +247,109 @@ describe('solveTwoBone', () => {
     expect(insideLimits(out.pose, rig)).toEqual([]);
   });
 
+  /**
+   * The sweeps of the review (fix round 1). The bound k is 20 degrees of joint per cm of target travel (2 degrees per
+   * 1 mm step). Why 20: the chain's own sensitivity at 0.8 of its reach is about 4 degrees per cm at the elbow, and the
+   * arm sweeps measure under 2; the steepest legitimate motion is the hand-over into the limits, where the stretch of
+   * swivels that keep the first joint inside closes and the swivel moves to its last reaching point (8 degrees per cm at
+   * 0.6 mm steps on the leg sweep, with the narrow-stretch rule in `findSwivel`). A switch between two solutions, the
+   * fault this guards against, measured 600 to 1,300 degrees per cm before the fix. So 20 leaves a 2.5 x margin over
+   * the worst legitimate step and fails any switch by a factor of 30 or more.
+   */
+  const K = 20;
+  const chainChange = (a: Pose, b: Pose, joints: readonly JointName[]): number => Math.max(...joints.map((j) => rotationAngle(localOf(a, j), localOf(b, j))));
+
+  it('follows an arm reach swept from out at the side to across the body without a jump (elevations 0, 15, 30)', () => {
+    const p = restPose(rig);
+    const s = at(p, rig, 'upperarm.r');
+    const D = 0.8 * ARM_REACH;
+    const joints: JointName[] = ['upperarm.r', 'upperarm.twist.r', 'forearm.r'];
+    for (const el of [0, 15, 30]) {
+      const e = (el * Math.PI) / 180;
+      const dAz = 0.001 / (D * Math.cos(e));
+      let prev: Pose | null = null;
+      // Azimuth 0 is straight ahead, -90 out to the right (-X), +40 across the body to the left.
+      for (let az = -Math.PI / 2; az <= (40 * Math.PI) / 180; az += dAz) {
+        const target = add(s, scale([Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)], D));
+        const out = solveTwoBone(p, rig, 'arm.r', target, add(s, [0, -0.6, 0]));
+        expect(out.diagnostic, `elevation ${el} azimuth ${((az * 180) / Math.PI).toFixed(2)}`).toBeUndefined();
+        if (prev) expect(chainChange(prev, out.pose, joints), `elevation ${el} azimuth ${((az * 180) / Math.PI).toFixed(2)}`).toBeLessThan(K * 0.1);
+        prev = out.pose;
+      }
+    }
+  });
+
+  it('follows a leg target swept from below to above and behind the hip without a jump', () => {
+    const p = restPose(rig);
+    const hip = at(p, rig, 'thigh.l');
+    const L = 0.65;
+    const step = 0.002;
+    let prev: Pose | null = null;
+    // The knee forward and a little out (a pole off the sweep's plane, so the pole never lies on the line to the target).
+    for (let b = 0; b <= (135 * Math.PI) / 180; b += step / L) {
+      const target = add(hip, [0, -Math.cos(b) * L, -Math.sin(b) * L]);
+      const out = solveTwoBone(p, rig, 'leg.l', target, add(hip, [0.15, -0.4, 0.8]));
+      expect(insideLimits(out.pose, rig, ['thigh.l', 'shin.l'])).toEqual([]);
+      if (prev) expect(chainChange(prev, out.pose, ['thigh.l', 'shin.l']), `behind ${((b * 180) / Math.PI).toFixed(2)}`).toBeLessThan(K * step * 100);
+      prev = out.pose;
+    }
+  });
+
+  it('follows a pole orbiting the reach line, switching sides only once, across the swivels the shoulder cannot take', () => {
+    // A full orbit cannot be followed: the elbow plane turning once round the reach line asks the humerus for a full
+    // turn of twist, and it has 160 degrees. Where the pole's own swivel is outside, the elbow waits at the nearest edge
+    // of the swivels the shoulder can take, and switches to the other edge once, where the two are equally far.
+    const p = restPose(rig);
+    const s = at(p, rig, 'upperarm.r');
+    const n = unit([-0.1, -0.5, 0.8]);
+    const target = add(s, scale(n, 0.8 * ARM_REACH));
+    const e1 = unit([n[1] * 0 - n[2] * 1, n[2] * 0 - n[0] * 0, n[0] * 1 - n[1] * 0]);
+    const e2: Vec3 = [n[1] * e1[2] - n[2] * e1[1], n[2] * e1[0] - n[0] * e1[2], n[0] * e1[1] - n[1] * e1[0]];
+    const joints: JointName[] = ['upperarm.r', 'upperarm.twist.r', 'forearm.r'];
+    let prev: Pose | null = null;
+    let switches = 0;
+    let followed = 0;
+    for (let deg = 0; deg <= 360; deg += 1) {
+      const a = (deg * Math.PI) / 180;
+      const pole = add(add(s, scale(n, 0.2)), add(scale(e1, 0.5 * Math.cos(a)), scale(e2, 0.5 * Math.sin(a))));
+      const out = solveTwoBone(p, rig, 'arm.r', target, pole);
+      expect(out.diagnostic, `pole at ${deg}`).toBeUndefined();
+      expect(out.residual).toBeLessThan(0.001);
+      const elbow = at(out.pose, rig, 'forearm.r');
+      if (dot(unit(offLine(elbow, s, target)), unit(offLine(pole, s, target))) > 0.9999) followed++;
+      if (prev) {
+        const change = chainChange(prev, out.pose, joints);
+        if (change > 3) switches++;
+      }
+      prev = out.pose;
+    }
+    expect(switches).toBeLessThanOrEqual(1);
+    // Most of the orbit is followed exactly.
+    expect(followed).toBeGreaterThan(180);
+  });
+
+  it('swivels the elbow off an elbow-down pole to reach where the pole alone breaks the shoulder (elevation 30, 10 degrees across)', () => {
+    const p = restPose(rig);
+    const s = at(p, rig, 'upperarm.r');
+    const e = (30 * Math.PI) / 180;
+    const az = (10 * Math.PI) / 180;
+    for (const dist of [0.35, 0.4, 0.45, 0.5]) {
+      const target = add(s, scale([Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)], dist));
+      const out = solveTwoBone(p, rig, 'arm.r', target, add(s, [0, -0.6, 0]));
+      expect(out.diagnostic, `${dist} m`).toBeUndefined();
+      expect(out.residual).toBeLessThan(1e-4);
+      expect(insideLimits(out.pose, rig, joints3)).toEqual([]);
+    }
+  });
+
+  it('does not report a shortfall within the reach tolerance', () => {
+    const p = restPose(rig);
+    const s = at(p, rig, 'upperarm.r');
+    const out = solveTwoBone(p, rig, 'arm.r', add(s, scale(unit([-0.2, -0.6, 0.5]), ARM_REACH + 0.00006)), [s[0], s[1], -1]);
+    expect(out.diagnostic).toBeUndefined();
+    expect(out.residual).toBeLessThan(REACH_TOLERANCE);
+  });
+
   it('never inverts the elbow or the knee across 1,000 seeded random targets each', () => {
     const rand = seeded(20261220);
     for (const chain of ['arm.r', 'leg.l'] as const) {
@@ -240,7 +376,7 @@ describe('solveTwoBone', () => {
         const flex = anglesOf(out.pose, rig, middle)[0];
         expect(flex, `${chain} ${target}`).toBeGreaterThanOrEqual(-1e-3);
         expect(flex, `${chain} ${target}`).toBeLessThanOrEqual(150 + 1e-3);
-        expect(insideLimits(out.pose, rig, chainJoints), `${chain} ${target}`).toEqual([]);
+        expect(insideLimits(out.pose, rig, chainJoints), `${chain} ${target} ${out.diagnostic?.code} ${insideLimits(out.pose, rig, chainJoints)}`).toEqual([]);
         if (out.diagnostic === undefined) {
           clean++;
           expect(out.residual).toBeLessThan(0.001);
@@ -305,48 +441,67 @@ describe('clampLimits', () => {
     expect(insideLimits(out.pose, rig)).toEqual([]);
   });
 
-  it('keeps a rotation at the singular flex 90 whose angle split reads outside but another split is inside', () => {
-    // At flex +90 only abduct - twist is defined. (90, 140, -30) is inside the upper arm's limits; anatomicalAngles
-    // returns the same rotation as (90, 170, 0), whose abduct is past 150. An Euler clamp would move the arm 20 degrees.
-    for (const [joint, angles] of [['upperarm.r', [90, 140, -30]], ['thigh.l', [90, 40, -40]]] as const) {
-      const q = localRotation(rig, joint, angles);
-      const read = anatomicalAngles(rig, joint, q);
-      const l = HUMANOID_RIG.joints[JOINT_INDEX[joint]].limits;
-      expect(read[1] > l.abduct[1] || read[1] < l.abduct[0], `${joint} reads ${read}`).toBe(true);
-      const out = clampJoint(rig, joint, q);
-      expect(out.excess).toBe(0);
-      expect(out.local).toEqual(q);
-      const p = posed(rig, { [joint]: angles });
-      expect(clampLimits(p, rig).violations).toEqual([]);
-    }
+  it('limits the upper arm in swing-twist form: a flexed arm crosses the midline to the AAOS horizontal limit', () => {
+    const joint = 'upperarm.r';
+    const f = swingFrame(joint);
+    const o = JOINT_INDEX[joint] * 4;
+    const N: Quat = [rig.neutralLocal[o], rig.neutralLocal[o + 1], rig.neutralLocal[o + 2], rig.neutralLocal[o + 3]];
+    // The arm horizontal, `past` degrees across the front past straight ahead (medial is -lateral), no twist.
+    const across = (past: number): Quat => {
+      const p = (past * Math.PI) / 180;
+      return quatMultiply(N, quatFromTo(f.bone, [f.forward[0] * Math.cos(p) - f.lateral[0] * Math.sin(p), f.forward[1] * Math.cos(p) - f.lateral[1] * Math.sin(p), f.forward[2] * Math.cos(p) - f.lateral[2] * Math.sin(p)]));
+    };
+    // Horizontal flexion from the abducted position: 90 + 45 = 135 degrees (AAOS about 135).
+    expect(swingLimit(swingCone(HUMANOID_RIG.joints[JOINT_INDEX[joint]].limits), -45)).toBeCloseTo(90, 9);
+    expect(clampJoint(rig, joint, across(40)).excess).toBe(0);
+    const out = clampJoint(rig, joint, across(50));
+    expect(out.channels.map((c) => c.channel)).toEqual(['swing']);
+    // Shortened along its own azimuth to the cone's 150 - 120 * 50 / 90 = 83.33 degrees.
+    expect(out.excess).toBeCloseTo(90 - (150 - (120 * 50) / 90), 3);
+    // An arm forward with a small twist, at the angle order's singular flex 90, is inside and kept byte for byte.
+    const q = localRotation(rig, joint, [90, 20, -10]);
+    expect(clampJoint(rig, joint, q)).toMatchObject({ local: q, excess: 0 });
+    // The arm forward and rolled about itself by 170 (the angle reading (90, 140, -30)) is outside: twist, not swing.
+    const rolled = clampJoint(rig, joint, localRotation(rig, joint, [90, 140, -30]));
+    expect(rolled.channels.map((c) => c.channel)).toEqual(['twist']);
+    expect(insideSwingLimits(joint, anatomicalOf(rig, joint, rolled.local))).toBe(true);
   });
 
-  it('moves continuously along a path through the singular flex 90 that leaves the limits', () => {
+  it('clamps continuously along smooth paths through the singular flex 90 (pelvis, upper arm, thigh)', () => {
+    // Bound: the radial swing clamp moves the bone by at most (1 + |d limit / d azimuth|) / sin(swing) times the
+    // input's move, at most (1 + 120 / 90) / sin 30 = 4.67 (the steepest cone side, the narrowest cone side); the twist
+    // clamp is 1-Lipschitz. So each 0.1 degree input step may move the output by at most 5 x 0.1 + 0.05 (float32).
+    const rand = seeded(9001);
     for (const joint of ['upperarm.r', 'thigh.l', 'pelvis'] as const) {
       const l = HUMANOID_RIG.joints[JOINT_INDEX[joint]].limits;
-      let prevIn: Quat | null = null;
-      let prevOut: Quat | null = null;
-      for (let k = 0; k <= 400; k++) {
-        // The flex sweeps across 90 with the abduct 12 degrees past its upper bound and the twist near its lower one.
-        const flex = Math.min(l.flex[1], 80 + (k / 400) * 20);
-        const q = localRotation(rig, joint, [flex, l.abduct[1] + 12, l.twist[0] + 2]);
-        const out = clampJoint(rig, joint, q);
-        // Inside: the returned angles lie in the box and give the returned rotation. (At flex exactly 90 the reading of
-        // out.local lumps abduct and twist together, so it is not the test of being inside.)
-        const a = out.angles;
-        expect(rotationAngle(localRotation(rig, joint, a), out.local), `${joint} at step ${k}`).toBeLessThan(1e-3);
-        (['flex', 'abduct', 'twist'] as const).forEach((ch, c) => {
-          expect(a[c], `${joint} ${ch} at step ${k}`).toBeGreaterThanOrEqual(l[ch][0] - 0.01);
-          expect(a[c], `${joint} ${ch} at step ${k}`).toBeLessThanOrEqual(l[ch][1] + 0.01);
-        });
-        if (prevIn && prevOut) {
-          const stepIn = rotationAngle(prevIn, q);
-          const stepOut = rotationAngle(prevOut, out.local);
-          expect(stepOut, `${joint} step ${k}: input moved ${stepIn.toFixed(4)} degrees`).toBeLessThan(3 * stepIn + 0.05);
+      let worst = 0;
+      for (let path = 0; path < 30; path++) {
+        const start = localRotation(rig, joint, [
+          Math.min(l.flex[1], 70 + rand() * 40),
+          l.abduct[0] - 20 + rand() * (l.abduct[1] - l.abduct[0] + 40),
+          l.twist[0] - 20 + rand() * (l.twist[1] - l.twist[0] + 40),
+        ]);
+        const axis = unit([rand() - 0.5, rand() - 0.5, rand() - 0.5]);
+        let prevIn: Quat | null = null;
+        let prevOut: Quat | null = null;
+        for (let k = 0; k <= 300; k++) {
+          const q = quatMultiply(start, quatFromAxisAngle(axis, (k * 0.1 * Math.PI) / 180));
+          const out = clampJoint(rig, joint, q);
+          expect(insideSwingLimits(joint, anatomicalOf(rig, joint, out.local)), `${joint} path ${path} step ${k}`).toBe(true);
+          // Continuity is claimed near the limits: skip steps whose input twist lies more than 60 degrees outside its
+          // range (the clamp switches ends in the middle of the excluded arc, at least 90 degrees outside, by design).
+          const tw = swingTwistAngles(joint, anatomicalOf(rig, joint, q)).twist;
+          const near = tw > l.twist[0] - 60 && tw < l.twist[1] + 60;
+          if (prevIn && prevOut && near) {
+            const stepOut = rotationAngle(prevOut, out.local);
+            worst = Math.max(worst, stepOut / rotationAngle(prevIn, q));
+            expect(stepOut, `${joint} path ${path} step ${k} in ${JSON.stringify(swingTwistAngles(joint, anatomicalOf(rig, joint, q)))} prev ${JSON.stringify(swingTwistAngles(joint, anatomicalOf(rig, joint, prevIn)))}`).toBeLessThan(5 * rotationAngle(prevIn, q) + 0.05);
+          }
+          prevIn = near ? q : null;
+          prevOut = near ? out.local : null;
         }
-        prevIn = q;
-        prevOut = out.local;
       }
+      expect(worst).toBeGreaterThan(0);
     }
   });
 
@@ -405,6 +560,39 @@ describe('distributeLook', () => {
     expect(chest).toBeLessThanOrEqual(20 + 1e-3);
     expect(headOnChest).toBeLessThanOrEqual(45 + 1e-3);
     expect(Math.abs(chest + headOnChest + yaw - 90)).toBeLessThan(2);
+  });
+
+  it('is absolute: a head already turned away comes back to the target, whatever the input look', () => {
+    const W = { eyes: 0.3, head: 0.3, neck: 0.2, chest: 0.2 };
+    const gaze = rig.sockets.gaze.rest;
+    const ahead: Vec3 = [gaze[0] + 0.3, gaze[1], gaze[2] + 5];
+    const fresh = distributeLook(restPose(rig), rig, ahead, W);
+    // The head, neck and chest turned 40 degrees the other way and the eyes 25, then the same look.
+    const turned = posed(rig, { chest: [0, 0, -15], neck: [10, 0, -20], head: [-5, 0, -20], 'eye.l': [0, -25, 0], 'eye.r': [0, -25, 0] });
+    const again = distributeLook(turned, rig, ahead, W);
+    for (const j of ['chest', 'neck', 'head', 'eye.l', 'eye.r'] as const) {
+      expect(rotationAngle(localOf(again, j), localOf(fresh, j)), j).toBeLessThan(0.01);
+    }
+  });
+
+  it('reports LOOK_UNREACHABLE with the remaining angle for a target behind, and keeps the side it turned to', () => {
+    const W = { eyes: 0.3, head: 0.3, neck: 0.2, chest: 0.2 };
+    const gaze = rig.sockets.gaze.rest;
+    const behind = (deg: number): Vec3 => [gaze[0] + 5 * Math.sin((deg * Math.PI) / 180), gaze[1], gaze[2] + 5 * Math.cos((deg * Math.PI) / 180)];
+    const first = solveLook(restPose(rig), rig, behind(170), W);
+    expect(first.diagnostic?.code).toBe(LOOK_UNREACHABLE);
+    // The eyes 30, the head on the chest 45, the chest 20: 95 of the 170 degrees, about 75 left.
+    expect(Math.abs(first.residual - 75)).toBeLessThan(3);
+    expect(first.diagnostic!.measured).toBe(first.residual);
+    expect(anglesOf(first.pose, rig, 'chest')[2]).toBeGreaterThan(19);
+    // The target crosses straight behind to 190 (-170): the body keeps turning left instead of flipping right.
+    let pose = first.pose;
+    for (const deg of [175, 179.9, 180.1, 185, 190]) {
+      pose = solveLook(pose, rig, behind(deg), W).pose;
+      expect(anglesOf(pose, rig, 'chest')[2], `target at ${deg}`).toBeGreaterThan(19);
+    }
+    // From a head facing straight ahead, behind-right is turned to on the right.
+    expect(anglesOf(distributeLook(restPose(rig), rig, behind(190), W), rig, 'chest')[2]).toBeLessThan(-19);
   });
 
   it('leaves the rest of the pose as it was and refuses weights that sum to zero', () => {

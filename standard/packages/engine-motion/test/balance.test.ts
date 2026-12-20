@@ -14,6 +14,8 @@ import {
   restPose,
   rigFor,
   SEGMENTS,
+  solveTwoBone,
+  SPINE_LEVELS,
   stabilityMargin,
   supportRegion,
   worldJoints,
@@ -57,9 +59,15 @@ const rotationAt = (p: Pose, r: RigInstance, name: JointName): Quat => {
 const ground = (v: Vec3): Vec2 => [v[0], v[2]];
 const dist2 = (a: Vec2, b: Vec2): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const dist = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+/** The angle in degrees between two rotations: 2 atan2 of the relative rotation's vector and scalar parts, exact for small angles (acos of a dot product near 1 is not). */
 const rotationAngle = (a: Quat, b: Quat): number => {
-  const d = Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]));
-  return (2 * Math.acos(d) * 180) / Math.PI;
+  const [x, y, z, w] = [
+    a[3] * b[0] - a[0] * b[3] - a[1] * b[2] + a[2] * b[1],
+    a[3] * b[1] + a[0] * b[2] - a[1] * b[3] - a[2] * b[0],
+    a[3] * b[2] - a[0] * b[1] + a[1] * b[0] - a[2] * b[3],
+    a[3] * b[3] + a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  ];
+  return (2 * Math.atan2(Math.hypot(x, y, z), Math.abs(w)) * 180) / Math.PI;
 };
 
 function posed(r: RigInstance, angles: Partial<Record<JointName, AnatomicalAngles>>): Pose {
@@ -140,9 +148,13 @@ describe('balancePelvis', () => {
     // The sack pulls the combined centre of mass to the right (-X).
     expect(loaded[0]).toBeLessThan(body[0] - 0.01);
     const out = balancePelvis(p, rig, SACK);
-    // The pelvis moved to the figure's left (+X), and the combined centre of mass is back over the body's balance point.
+    // The pelvis moved to the figure's left (+X); the combined centre of mass is back on the feet's midline (the weight
+    // shared evenly side to side) at its own place front to back.
     expect(at(out, rig, 'pelvis')[0] - at(p, rig, 'pelvis')[0]).toBeGreaterThan(0.01);
     const after = centreOfMass(out, rig, SACK);
+    const midline = (at(p, rig, 'foot.l')[0] + at(p, rig, 'foot.r')[0]) / 2;
+    expect(Math.abs(after[0] - midline)).toBeLessThan(0.0002);
+    expect(Math.abs(after[2] - loaded[2])).toBeLessThan(0.002);
     expect(dist2(ground(after), ground(body))).toBeLessThan(0.002);
     expect(stabilityMargin(ground(after), bothFeet(out))).toBeGreaterThan(BALANCE_MARGIN);
     for (const side of ['l', 'r'] as const) {
@@ -167,6 +179,43 @@ describe('balancePelvis', () => {
     // The lifted leg keeps its own angles; only the standing leg is solved.
     expect(anatomicalAngles(rig, 'shin.r', [...out.local.subarray(JOINT_INDEX['shin.r'] * 4, JOINT_INDEX['shin.r'] * 4 + 4)] as Quat)[0]).toBeCloseTo(60, 3);
     expect(clampLimits(out, rig).violations).toEqual([]);
+  });
+
+  it('is a fixed point: applied to its own output, or every tick, it does not walk (no load, 16 kg, 40 kg)', () => {
+    // An asymmetric standing pose: the right hand up on the shoulder load, the left arm hanging.
+    const s = rig.sockets['shoulder.r'].rest;
+    const base = solveTwoBone(posed(rig, { 'upperarm.l': [5, 8, 0], 'forearm.l': [15, 0, 0] }), rig, 'arm.r', [s[0] - 0.12, s[1] + 0.16, s[2] + 0.14], [s[0] - 0.6, 1.0, 0]).pose;
+    const lifted = posed(rig, { 'thigh.r': [40, 0, 0], 'shin.r': [60, 0, 0] });
+    for (const p of [base, lifted]) {
+      for (const massKg of [0, 16, 40]) {
+        const load: Load | undefined = massKg > 0 ? { massKg, socket: 'shoulder.r' } : undefined;
+        const once = balancePelvis(p, rig, load);
+        let again = once;
+        for (let tick = 0; tick < 10; tick++) {
+          again = balancePelvis(again, rig, load);
+          const a = worldJoints(once, rig).positions;
+          const b = worldJoints(again, rig).positions;
+          let worst = 0;
+          for (let k = 0; k < a.length; k++) worst = Math.max(worst, Math.abs(a[k] - b[k]));
+          expect(worst, `${massKg} kg, tick ${tick}`).toBeLessThan(0.0001);
+        }
+      }
+    }
+  });
+
+  it('places T12-L1 and L4-L5 along the spine at their vertebral levels, not at the rig joints', () => {
+    const p = restPose(rig);
+    const neck = at(p, rig, 'neck')[1];
+    const pelvis = at(p, rig, 'pelvis')[1];
+    const t12 = (neck - SPINE_LEVELS['T12-L1'] * (neck - pelvis)) / MILLER.height;
+    const l45 = (neck - SPINE_LEVELS['L4-L5'] * (neck - pelvis)) / MILLER.height;
+    expect(t12).toBeGreaterThan(0.63);
+    expect(t12).toBeLessThan(0.67);
+    expect(l45).toBeGreaterThan(0.55);
+    expect(l45).toBeLessThan(0.59);
+    // Below the rig's spine2 (0.685 H) and spine1 (0.613 H), where the segments used to end.
+    expect(t12).toBeLessThan(at(p, rig, 'spine2')[1] / MILLER.height);
+    expect(l45).toBeLessThan(at(p, rig, 'spine1')[1] / MILLER.height);
   });
 
   it('lowers the pelvis only as far as the straight standing leg needs to reach its foot', () => {

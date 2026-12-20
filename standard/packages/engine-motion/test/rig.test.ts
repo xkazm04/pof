@@ -4,7 +4,10 @@ import {
   affineMultiply,
   affineTransformPoint,
   anatomicalAngles,
+  anatomicalRotation,
   HUMANOID_RIG,
+  insideSwingLimits,
+  isSwingLimited,
   JOINT_AXES,
   JOINT_INDEX,
   JOINT_NAMES,
@@ -14,6 +17,9 @@ import {
   REST_ANGLES,
   rigFor,
   SOCKETS,
+  swingCone,
+  swingLimit,
+  swingTwistAngles,
   type AnatomicalAngles,
   type JointName,
   type RigInstance,
@@ -559,5 +565,47 @@ describe('anatomicalAngles, the inverse of localRotation', () => {
       })
       .map((j) => j.name);
     expect(harmful).toEqual(['root', 'pelvis', 'upperarm.l', 'upperarm.r', 'thigh.l', 'thigh.r']);
+  });
+});
+
+describe('the swing-twist limits of the pelvis, upper arms and thighs', () => {
+  it('limits exactly the joints whose angle order is singular inside their ranges', () => {
+    expect(JOINT_NAMES.filter(isSwingLimited)).toEqual(['pelvis', 'upperarm.l', 'upperarm.r', 'thigh.l', 'thigh.r']);
+  });
+
+  it('builds each cone from the AAOS ranges: the upper arm 150 forward and out, 60 back, 30 across, linear between', () => {
+    const arm = swingCone(HUMANOID_RIG.joints[JOINT_INDEX['upperarm.l']].limits);
+    expect(arm).toEqual({ forward: 150, lateral: 150, back: 60, medial: 30 });
+    expect(swingCone(HUMANOID_RIG.joints[JOINT_INDEX['thigh.r']].limits)).toEqual({ forward: 120, lateral: 45, back: 30, medial: 30 });
+    // Horizontal (a swing of 90) at 45 degrees across the front and 60 behind the side: 135 + 60 of horizontal sweep.
+    expect(swingLimit(arm, -45)).toBeCloseTo(90, 12);
+    expect(swingLimit(arm, 150)).toBeCloseTo(90, 12);
+    expect(swingLimit(arm, 270)).toBeCloseTo(30, 12);
+  });
+
+  it('reads a pure flex or abduct as its own swing and twist, the same on both sides', () => {
+    for (const side of ['l', 'r'] as const) {
+      for (const base of ['upperarm', 'thigh'] as const) {
+        const j = `${base}.${side}` as JointName;
+        const flex = swingTwistAngles(j, anatomicalRotation(j, [30, 0, 0]));
+        expect(flex.swing).toBeCloseTo(30, 9);
+        expect(flex.azimuth).toBeCloseTo(0, 9);
+        expect(flex.twist).toBeCloseTo(0, 9);
+        const out = swingTwistAngles(j, anatomicalRotation(j, [0, 40, 20]));
+        expect(out.swing).toBeCloseTo(40, 9);
+        expect(out.azimuth).toBeCloseTo(90, 9);
+        expect(out.twist).toBeCloseTo(20, 9);
+      }
+    }
+    // At the singular flex 90, abduct and twist turn about the same axis (the bone): (90, 45, 40) is a twist of -5.
+    expect(swingTwistAngles('upperarm.l', anatomicalRotation('upperarm.l', [90, 45, 40])).twist).toBeCloseTo(-5, 9);
+  });
+
+  it('holds the A-pose inside, and refuses an arm raised sideways and swung back that the angle box allows', () => {
+    for (const j of JOINT_NAMES.filter(isSwingLimited)) {
+      expect(insideSwingLimits(j, anatomicalRotation(j, REST_ANGLES[j] ?? [0, 0, 0])), j).toBe(true);
+    }
+    // (-60, 150, 0) lies in the box but swings 115.7 degrees toward azimuth 163.9, where the cone allows 71.6.
+    expect(insideSwingLimits('upperarm.l', anatomicalRotation('upperarm.l', [-60, 150, 0]))).toBe(false);
   });
 });

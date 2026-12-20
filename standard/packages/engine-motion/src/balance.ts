@@ -53,7 +53,7 @@ export function bodyMass(m: RigMeasurements): number {
 }
 
 /** Where a segment runs: from a joint (or the midpoint of the hips) to a joint (or the ear canal). */
-type SegmentEnd = JointName | 'hips' | 'ear';
+type SegmentEnd = JointName | 'hips' | 'ear' | 'T12-L1' | 'L4-L5';
 
 /**
  * One body segment: its fraction of the body's mass and where its centre lies, the fraction `at` of the way from
@@ -70,16 +70,17 @@ export interface Segment {
 /**
  * The segments, after Winter, "Biomechanics and Motor Control of Human Movement" (4th ed., 2009), Table 4.1, Dempster's
  * (1955) cadaver data: segment mass as a fraction of body mass, and the centre of mass as a fraction of the segment's
- * length from its proximal end. The rig's joints stand in for Winter's landmarks: the neck joint for C7-T1, spine2
- * for T12-L1, spine1 for L4-L5, the hip joint centres for the greater trochanters, the upper arm joint for the
- * glenohumeral joint, the middle finger's knuckle for knuckle II, the ball joint for the head of metatarsal II. The
- * head and neck's centre is at the ear canal (Winter: 1.000 of C7-T1 to the ear canal). The fractions sum to 1.
+ * length from its proximal end. The rig's joints stand in for Winter's landmarks: the neck joint for C7-T1, the hip
+ * joint centres for the greater trochanters, the upper arm joint for the glenohumeral joint, the middle finger's
+ * knuckle for knuckle II, the ball joint for the head of metatarsal II. T12-L1 and L4-L5 are points along the posed
+ * spine (`SPINE_LEVELS`), not the rig's spine joints, which sit at design quarters. The head and neck's centre is at
+ * the ear canal (Winter: 1.000 of C7-T1 to the ear canal). The fractions sum to 1.
  */
 export const SEGMENTS: readonly Segment[] = Object.freeze(([
   { name: 'head and neck', mass: 0.081, from: 'neck', to: 'ear', at: 1 },
-  { name: 'thorax', mass: 0.216, from: 'neck', to: 'spine2', at: 0.82 },
-  { name: 'abdomen', mass: 0.139, from: 'spine2', to: 'spine1', at: 0.44 },
-  { name: 'pelvis', mass: 0.142, from: 'spine1', to: 'hips', at: 0.105 },
+  { name: 'thorax', mass: 0.216, from: 'neck', to: 'T12-L1', at: 0.82 },
+  { name: 'abdomen', mass: 0.139, from: 'T12-L1', to: 'L4-L5', at: 0.44 },
+  { name: 'pelvis', mass: 0.142, from: 'L4-L5', to: 'hips', at: 0.105 },
   ...(['l', 'r'] as const).flatMap((s): Segment[] => [
     { name: `upper arm.${s}`, mass: 0.028, from: `upperarm.${s}`, to: `forearm.${s}`, at: 0.436 },
     { name: `forearm.${s}`, mass: 0.016, from: `forearm.${s}`, to: `hand.${s}`, at: 0.43 },
@@ -98,11 +99,35 @@ const EAR_ABOVE_HEAD_JOINT = 0.15;
 /** Adult head height as a fraction of stature (Winter, Fig. 4.1), as rig.ts uses it. */
 const HEAD_HEIGHT = 0.13;
 
+/**
+ * Vertebral levels along the posed spine, as fractions of its length from C7-T1 (the neck joint) to the lumbosacral
+ * joint (the rig's pelvis joint stands in for it, design), measured along the polyline neck, chest, spine2, spine1,
+ * pelvis so they follow a bent back. From the adult male column of Gray's Anatomy (20th ed., 1918, "The Vertebral
+ * Column"): thoracic part about 28 cm and lumbar part 18 cm, so T12-L1 lies 28 / 46 of the way down; L4-L5 one lumbar
+ * vertebra above the sacrum, taking the five lumbar levels as equal (design), (28 + 18 x 4 / 5) / 46. On the miller
+ * standing they come to 0.654 and 0.563 of the stature.
+ */
+export const SPINE_LEVELS = Object.freeze({ 'T12-L1': 28 / 46, 'L4-L5': (28 + (18 * 4) / 5) / 46 });
+const SPINE_PATH = ['neck', 'chest', 'spine2', 'spine1', 'pelvis'] as const;
+
+/** The point a fraction `t` of the way down the posed spine's polyline from the neck joint to the pelvis joint. */
+function alongSpine(w: WorldJoints, t: number): Vec3 {
+  const pts = SPINE_PATH.map((j) => jointPosition(w, j));
+  const lens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1], p[2] - pts[i][2]));
+  let left = t * lens.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lens.length; i++) {
+    if (left <= lens[i] || i === lens.length - 1) return lerp3(pts[i], pts[i + 1], lens[i] > 0 ? Math.min(1, left / lens[i]) : 0);
+    left -= lens[i];
+  }
+  return pts[pts.length - 1];
+}
+
 const sub3 = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const lerp3 = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 function segmentEnd(w: WorldJoints, r: RigInstance, e: SegmentEnd): Vec3 {
   if (e === 'hips') return lerp3(jointPosition(w, 'thigh.l'), jointPosition(w, 'thigh.r'), 0.5);
+  if (e === 'T12-L1' || e === 'L4-L5') return alongSpine(w, SPINE_LEVELS[e]);
   if (e === 'ear') {
     const hh = HEAD_HEIGHT * r.measurements.height * r.measurements.headScale;
     const p = jointPosition(w, 'head');
@@ -276,6 +301,43 @@ const CONTACT_HEIGHT = 0.02;
 /** The combined centre of mass is where it should be within this distance (metres). */
 const BALANCE_TOLERANCE = 1e-4;
 
+/**
+ * Where `balancePelvis` puts the combined centre of mass (see there): on the feet's midline at the centre of mass's
+ * own place along it, clamped to the midline's stretch inside the support region inset by `BALANCE_MARGIN`.
+ */
+function balanceGoal(w: WorldJoints, planted: readonly ('l' | 'r')[], region: Polygon, com: Vec2): Vec2 {
+  const ankles = planted.map((s) => jointPosition(w, `foot.${s}`));
+  const mid: Vec2 = [ankles.reduce((a, p) => a + p[0], 0) / ankles.length, ankles.reduce((a, p) => a + p[2], 0) / ankles.length];
+  let fx = 0;
+  let fz = 0;
+  for (const s of planted) {
+    const ahead = quatRotate(jointRotation(w, `foot.${s}`), [0, 0, 1]);
+    const l = Math.hypot(ahead[0], ahead[2]) || 1;
+    fx += ahead[0] / l;
+    fz += ahead[2] / l;
+  }
+  const fl = Math.hypot(fx, fz);
+  const f: Vec2 = fl > 1e-9 ? [fx / fl, fz / fl] : [0, 1];
+  const safe = inset(region, BALANCE_MARGIN);
+  if (safe.length < 3) return region.reduce((s, p): Vec2 => [s[0] + p[0] / region.length, s[1] + p[1] / region.length], [0, 0] as Vec2);
+  // The stretch [lo, hi] of the line mid + f s inside the inset region: one half-plane per edge, left of a -> b.
+  let lo = -Infinity;
+  let hi = Infinity;
+  for (let i = 0; i < safe.length; i++) {
+    const a = safe[i];
+    const b = safe[(i + 1) % safe.length];
+    const c0 = cross2(a, b, mid);
+    const c1 = (b[0] - a[0]) * f[1] - (b[1] - a[1]) * f[0];
+    if (Math.abs(c1) < 1e-15) {
+      if (c0 < 0) lo = Infinity;
+    } else if (c1 > 0) lo = Math.max(lo, -c0 / c1);
+    else hi = Math.min(hi, -c0 / c1);
+  }
+  if (!(lo <= hi)) return nearestOnBoundary(mid, safe);
+  const along = Math.min(hi, Math.max(lo, (com[0] - mid[0]) * f[0] + (com[1] - mid[1]) * f[1]));
+  return [mid[0] + f[0] * along, mid[1] + f[1] * along];
+}
+
 const copyPose = (p: Pose): Pose => ({ root: { position: [...p.root.position] as Vec3, rotation: [...p.root.rotation] as Quat }, local: p.local.slice() });
 
 /**
@@ -284,9 +346,14 @@ const copyPose = (p: Pose): Pose => ({ root: { position: [...p.root.position] as
  *
  * - The supporting feet are those whose lowest sole point lies within 2 cm of the lowest sole point of either foot
  *   (the lower foot always supports: there is no airborne case in standing work).
- * - The goal is where the body's own centre of mass stands over the feet in the input pose (so a load does not move
- *   the balance point the posture chose), kept at least `BALANCE_MARGIN` (2 cm) inside the support region: a goal
- *   outside that inset region moves to its nearest point, and a region too small to inset uses its centre.
+ * - The goal is set by the feet, so the function is a fixed point: applied to its own output it changes nothing
+ *   (within 0.1 mm), and applied every tick it does not walk the root. Side to side, the weight is shared evenly: the
+ *   goal lies on the feet's midline, the line through the middle of the supporting ankles along the feet's mean
+ *   heading (for one foot, its own ankle line). Front to back the posture decides (a stoop over the forefoot stays
+ *   there): the goal keeps the combined centre of mass's own place along that line, clamped to the stretch of the line
+ *   at least `BALANCE_MARGIN` (2 cm) inside the support region. A midline that misses that inset region (feet far
+ *   apart and staggered) uses the inset region's point nearest the middle of the ankles; a region too small to inset
+ *   uses its centre.
  * - The pelvis moves by moving the root horizontally (joint translations are never posed; only the root moves), and
  *   the supporting legs are solved back onto their ankles (`solveTwoBone`, the knee toward the toes) with each foot
  *   kept at its world rotation within the ankle's limits. When a straight leg could no longer reach its ankle the
@@ -301,13 +368,8 @@ export function balancePelvis(pose: Pose, r: RigInstance, load?: Load): Pose {
   const floor = Math.min(lowest('l'), lowest('r'));
   const planted = (['l', 'r'] as const).filter((s) => lowest(s) <= floor + CONTACT_HEIGHT);
   const region = supportRegion(planted.map((s) => soles[s].map((p): Vec2 => [p[0], p[2]])));
-  const body = comFromWorld(w0, r);
-  const own: Vec2 = [body[0], body[2]];
-  const safe = inset(region, BALANCE_MARGIN);
-  let goal: Vec2;
-  if (safe.length >= 3) goal = insideConvex(own, safe) ? own : nearestOnBoundary(own, safe);
-  else goal = region.reduce((s, p): Vec2 => [s[0] + p[0] / region.length, s[1] + p[1] / region.length], [0, 0] as Vec2);
   const combined0 = comFromWorld(w0, r, load);
+  const goal = balanceGoal(w0, planted, region, [combined0[0], combined0[2]]);
   if (Math.hypot(combined0[0] - goal[0], combined0[2] - goal[1]) < BALANCE_TOLERANCE) return copyPose(pose);
 
   // What each supporting leg must keep: its ankle and the foot's world rotation. The pole lies ahead of the ankle along
