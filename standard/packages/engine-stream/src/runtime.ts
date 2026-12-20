@@ -265,6 +265,8 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
   const matReady = (m: MaterialSpec, tex: (id: string) => boolean): boolean => materials.has(m.key) && m.textures.every((t) => t === '' || tex(t));
   const terrainReady = (t: TerrainSpec | undefined): boolean => t === undefined || (usable(t.resource) && matReady(t.material, usable));
   const rootReady = (): boolean => binder.root !== undefined && terrainReady(binder.root);
+  /** Every resource the root layer's placements need is usable (ledger R19: they are drawn whenever the root is). */
+  const rootPlacementsReady = (): boolean => binder.rootPlacements.every((p) => usable(p.mesh.sha256) && p.materials.every((m) => matReady(m, usable)));
   /** Rule 11: readiness from the residency machine and the held materials. */
   const ready: Readiness = {
     shardCoarse: (sx, sz) => {
@@ -364,7 +366,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
     let desired: ReturnType<typeof binder.desired> = [];
     if (levels) {
       active = activeLevels(g, levels, ready, active);
-      desired = binder.desired(active, rootReady(), cam);
+      desired = binder.desired(active, rootReady(), cam, rootPlacementsReady());
       fallbackCells = 0;
       for (let z = 0; z < g.cellsZ; z++) {
         for (let x = 0; x < g.cellsX; x++) {
@@ -439,7 +441,7 @@ export function createWorldRuntime(o: RuntimeOptions): WorldRuntime {
       return wanted.size === 0 && binder.live().length === 0 && held.size === 0 && materials.size === 0 && requests.running() === 0 && requests.finished() === 0
         && requests.staged().length === 0 && requests.reservations() === 0 && loadingShards().length === 0;
     }
-    return missingShards.length === 0 && loadingShards().length === 0 && pendingCount() === 0 && rootReady() && levelsMatch()
+    return missingShards.length === 0 && loadingShards().length === 0 && pendingCount() === 0 && rootReady() && rootPlacementsReady() && levelsMatch()
       && residency.retirable().length === 0 && residency.stale().length === 0
       && materials.size === wantedMaterials.size && [...wantedMaterials.keys()].every((k) => materials.has(k)) && binder.live().length === desiredCount;
   }

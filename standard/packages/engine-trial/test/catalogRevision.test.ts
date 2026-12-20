@@ -66,7 +66,7 @@ function drawnInstances(shot: ReferenceShot): string[] {
   return Array.from(draw.handles, (h, k) => {
     const i = byHandle.get(h);
     if (i === undefined) throw new Error(`drawn handle ${h} is not in the trace`);
-    const what = i.kind === 'terrain' ? `terrain|${i.level}|${i.x}|${i.z}` : `placement|${i.meshSha}|${i.cellX}|${i.cellZ}|${i.slot}`;
+    const what = i.kind === 'terrain' ? `terrain|${i.level}|${i.x}|${i.z}` : i.kind === 'placement' ? `placement|${i.meshSha}|${i.cellX}|${i.cellZ}|${i.slot}` : `root-placement|${i.meshSha}|${i.slot}`;
     return `${i.entity}|${what}|part ${i.part}|lod ${draw.lods[k]}`;
   }).sort();
 }

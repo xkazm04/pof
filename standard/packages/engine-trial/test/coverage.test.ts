@@ -373,6 +373,65 @@ describe('verifyCoverage on a hand-built 8 x 8 world of 2 x 2-cell shards, radii
   });
 });
 
+describe('root-layer placements (ledger R19): required at every camera, whatever the shards are', () => {
+  const rooted = buildWorld({ cellsX: 8, cellsZ: 8, shardCells: 2, placementsPerCell: 1, roomCells: [], rootPlacements: 1 });
+  const entity = rooted.catalog.root.placements[0].entity;
+  const isRoot = (i: InstanceRecord): boolean => i.kind === 'root-placement';
+
+  it('a correct trace with the root placement passes, near it or far from it', () => {
+    for (const cam of [{ x: 0, z: 0 }, { x: 3, z: 3 }, { x: 7, z: 7 }]) {
+      const { trace, lods } = correctTrace(rooted, RADII, cam);
+      expect(trace.instances.filter(isRoot)).toHaveLength(3);
+      expect(verifyCoverage(inputOf(rooted, RADII, trace, lods))).toEqual([]);
+      expect(verifyCoverage(inputOf(rooted, RADII, trace, lods, true))).toEqual([]);
+    }
+  });
+
+  it('settled without the root placement gives placement-missing, at a camera whose shards draw no root piece too; unsettled it passes', () => {
+    const { trace, lods } = correctTrace(rooted, RADII, { x: 0, z: 0 });
+    const t = without(trace, isRoot);
+    const p = verifyCoverage(inputOf(rooted, RADII, t, lods));
+    expect(p).toEqual([{ rule: 'placement-missing', detail: `root placement entity ${entity} is required and has no instance` }]);
+    expect(verifyCoverage(inputOf(rooted, RADII, { ...t, settled: false }, lods))).toEqual([]);
+  });
+
+  it('one slot missing is placement-partial, a slot twice placement-duplicate, a wrong lod wrong-lod', () => {
+    const { trace, lods } = correctTrace(rooted, RADII, CAMERA);
+    const slot1 = trace.instances.find((i) => isRoot(i) && (i as { slot: number }).slot === 1)!;
+    expect(rules(verifyCoverage(inputOf(rooted, RADII, without(trace, (i) => i === slot1), lods)))).toEqual(['placement-partial']);
+    const twice = { ...trace, instances: [...trace.instances, { ...slot1, handle: nextHandle(trace) }] };
+    expect(rules(verifyCoverage(inputOf(rooted, RADII, twice, lods)))).toEqual(['placement-duplicate']);
+    const wrongLod = new Map(lods);
+    for (const i of trace.instances) if (isRoot(i)) wrongLod.set(i.handle, 1);
+    expect(rules(verifyCoverage(inputOf(rooted, RADII, trace, wrongLod)))).toEqual(['wrong-lod']);
+  });
+
+  it('a root-placement record naming an entity the root layer does not place is wrong-entity', () => {
+    const { trace, lods } = correctTrace(rooted, RADII, CAMERA);
+    const t = { ...trace, instances: trace.instances.map((i) => (isRoot(i) ? { ...i, entity: entity + 1000 } : i)) };
+    expect(rules(verifyCoverage(inputOf(rooted, RADII, t, lods)))).toEqual(['placement-missing', 'wrong-entity']);
+  });
+
+  it('live but left out of an unculled list is placement-missing; culled, it may be left out whole but not in part', () => {
+    const { trace, lods } = correctTrace(rooted, RADII, CAMERA);
+    const rootHandles = new Set(trace.instances.filter(isRoot).map((i) => i.handle));
+    const listOf = (keep: (h: number) => boolean, culled: boolean) => {
+      const handles = trace.instances.map((i) => i.handle).filter(keep);
+      return { ...inputOf(rooted, RADII, trace, lods, culled), frame: frameOf(handles, lods), stats: { instances: handles.length, skippedInstances: 0, ignoredHandles: 0 } };
+    };
+    expect(rules(verifyCoverage(listOf((h) => !rootHandles.has(h), false)))).toEqual(['placement-missing']);
+    expect(verifyCoverage(listOf((h) => !rootHandles.has(h), true))).toEqual([]);
+    const oneOut = Math.min(...rootHandles);
+    expect(rules(verifyCoverage(listOf((h) => h !== oneOut, true)))).toEqual(['placement-partial']);
+  });
+
+  it('its mesh and material are dependencies like any instance', () => {
+    const { trace, lods } = correctTrace(rooted, RADII, CAMERA);
+    const t = { ...trace, instances: trace.instances.map((i) => (isRoot(i) ? { ...i, mesh: 999 } : i)) };
+    expect(rules(verifyCoverage(inputOf(rooted, RADII, t, lods)))).toEqual(['dependency']);
+  });
+});
+
 describe('independence from the planner', () => {
   const src = readFileSync(fileURLToPath(new URL('../src/coverage.ts', import.meta.url)), 'utf8');
   const imports = [...src.matchAll(/^\s*import\s+(type\s+)?[^'"]*?from\s+['"]([^'"]+)['"]/gms)].map((m) => ({ typeOnly: !!m[1], spec: m[2]! }));

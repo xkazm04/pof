@@ -53,6 +53,7 @@ export function computeWanted(o: {
   };
   bumpLayer(catalog, catalog.root, 0, 'all');
   terrain(binder.root, 0);
+  for (const pl of binder.rootPlacements) for (const m of pl.materials) materials.set(m.key, m);
   const camShard = { x: Math.floor(cam.x / g.shardCells), z: Math.floor(cam.z / g.shardCells) };
   const span = (lo: number, c: number): number => Math.max(0, lo - c, c - (lo + g.shardCells - 1));
   for (let sz = Math.max(0, camShard.z - p.coarseRadiusShards); sz <= Math.min(n.z - 1, camShard.z + p.coarseRadiusShards); sz++) {

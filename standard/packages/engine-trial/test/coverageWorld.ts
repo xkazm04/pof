@@ -3,7 +3,7 @@
  * the streaming rule in words (not from the runtime): Chebyshev distances; shards within `cellShards` of
  * the camera's shard draw their cells (detail within `detailCells` of the camera's cell, else coarse);
  * shards within `coarseShards` draw their shard-coarse terrain; farther shards draw their piece of the
- * root. Placements: detail-ring cells at the detail lod plus their rooms, other cells of shards within
+ * root. Root-layer placements: every one, at its lod, at every camera. Placements: detail-ring cells at the detail lod plus their rooms, other cells of shards within
  * `coarseShards` at the coarse lod, nothing farther.
  */
 import type { Catalog, CatalogShard, CellEntry, LayerEntry, Placement, World } from '@pof-std/contracts';
@@ -21,6 +21,8 @@ export interface WorldSpec {
   placementsPerCell: number;
   /** Cells that carry one room with one single-slot placement. */
   roomCells: { x: number; z: number }[];
+  /** Three-slot placements of the root layer (lod 0), drawn at every camera. */
+  rootPlacements?: number;
 }
 
 export interface Built {
@@ -102,7 +104,7 @@ export function buildWorld(spec: WorldSpec): Built {
   const catalog: Catalog = {
     format: 'pof.catalog/1', world: 'test-world', revision: 1,
     shards: shards.map((s) => ({ x: s.x, z: s.z, path: `shards/${s.x}-${s.z}.json`, sha256: SHA(100), bytes: 1 })),
-    root: terrainLayer(rootEntity), resources: SHARD_RESOURCES, materials: [MATERIAL],
+    root: terrainLayer(rootEntity, Array.from({ length: spec.rootPlacements ?? 0 }, () => placement(next++, 1, 0, 3))), resources: SHARD_RESOURCES, materials: [MATERIAL],
   };
   return { world, catalog, shards };
 }
@@ -149,6 +151,14 @@ export function correctTrace(b: Built, radii: Radii, camera: { x: number; z: num
       lods.set(h, p.lod);
     }
   };
+  // Root placements: every slot, at the entry's lod, at every camera.
+  for (const p of b.catalog.root.placements) {
+    for (let s = 0; s < 3; s++) {
+      const h = handle++;
+      instances.push({ handle: h, entity: p.entity, kind: 'root-placement', slot: s, slots: 3, lods: 3, meshSha: SHA(p.mesh + 1), mesh: RES.mesh3, part: s, material: RES.material });
+      lods.set(h, p.lod);
+    }
+  }
   for (const shard of b.shards) {
     const sd = cheb(shard.x, shard.z, camSx, camSz);
     if (sd > radii.cellShards) {

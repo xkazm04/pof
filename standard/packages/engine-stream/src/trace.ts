@@ -38,6 +38,25 @@ export type InstanceRecord =
       mesh: number;
       part: number;
       material: number;
+    }
+  | {
+      handle: number;
+      entity: number;
+      /**
+       * A placement of the catalog's root layer (a revision 2 world's river fallback): drawn whenever the root is
+       * resident, at its entry's lod, whatever state the shards are in.
+       */
+      kind: 'root-placement';
+      /** 0-based material slot of the mesh this instance draws. */
+      slot: number;
+      /** The mesh's slot count. */
+      slots: number;
+      /** The mesh's LOD count. */
+      lods: number;
+      meshSha: string;
+      mesh: number;
+      part: number;
+      material: number;
     };
 
 /** One live resource in the executor's resource maps. A material lists the texture ids it names (0: none). */

@@ -11,7 +11,9 @@
  *  - a farther shard within `coarseShards` draws its shard coarse terrain; a shard beyond draws its root piece;
  *  - a detail-ring cell draws its placements at the detail entry's lod and its rooms' placements at theirs;
  *    any other cell of a shard within `coarseShards` draws its placements at the coarse entry's lod, no rooms;
- *    cells of farther shards draw no placements.
+ *    cells of farther shards draw no placements;
+ *  - every placement of the catalog's root layer is drawn at its entry's lod, at every camera (ledger R19: a
+ *    revision 2 world's river fallback lies under every shard state). The trace names them `root-placement`.
  *
  * Checks: (1) every grid cell is covered by exactly one live terrain instance (`terrain-hole`,
  * `terrain-overlap`); (2) every placement with a live instance has exactly one per material slot
@@ -74,6 +76,7 @@ const RULE_ORDER: readonly CoverageRule[] = [
 
 type TerrainRecord = Extract<InstanceRecord, { kind: 'terrain' }>;
 type PlacementRecord = Extract<InstanceRecord, { kind: 'placement' }>;
+type RootPlacementRecord = Extract<InstanceRecord, { kind: 'root-placement' }>;
 
 /** One catalog entry of a placement: its lod and its mesh's counts (undefined when its mesh index names no mesh). */
 interface CatalogEntry {
@@ -151,6 +154,14 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
       for (const room of c.rooms ?? []) for (const p of room.detail.placements) add(p, 'room');
     }
   }
+  /** The root layer's placements by entity: the entry's lod and its mesh's counts. */
+  const rootAt = new Map<number, CatalogEntry>();
+  for (const p of catalog.root.placements) {
+    const found: ResourceDescriptor | undefined = catalog.resources[p.mesh];
+    const mesh = found && found.kind === 'mesh' ? { slots: found.slots.length, lods: found.lods.length } : undefined;
+    if (!mesh) report('dependency', `catalog root placement entity ${p.entity}: its mesh index ${p.mesh} names ${found ? `a ${found.kind}` : `nothing (the catalog has ${catalog.resources.length} resources)`}`);
+    if (!rootAt.has(p.entity)) rootAt.set(p.entity, { lod: p.lod, mesh });
+  }
   // A broken catalog must not pass silently, live instances or not; the verifier makes no judgement from the
   // trace's own counts for such an entry, so this problem stands for it.
   for (const b of brokenMesh.values()) report('dependency', `${b.name}: ${b.notes.join('; ')}`);
@@ -199,11 +210,13 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
   const traceHandles = new Set<number>();
   const terrains: TerrainRecord[] = [];
   const placements: PlacementRecord[] = [];
+  const rootPlacements: RootPlacementRecord[] = [];
   for (const inst of trace.instances) {
     if (traceHandles.has(inst.handle)) report('draw-account', `handle ${inst.handle} names two live instances in the trace`);
     traceHandles.add(inst.handle);
     if (inst.kind === 'terrain') terrains.push(inst);
     else if (inst.kind === 'placement') placements.push(inst);
+    else if (inst.kind === 'root-placement') rootPlacements.push(inst);
     else report('wrong-entity', `handle ${String((inst as { handle: unknown }).handle)} has an unknown kind`);
   }
   if (draw) {
@@ -342,6 +355,61 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
     if (doubled.length > 0) report('placement-duplicate', `${name}: slots ${doubled.join(', ')} have more than one instance`);
   }
 
+  /* ---------------------------------------------- rule 2, root layer: root placements */
+
+  const rootGroups = new Map<number, RootPlacementRecord[]>();
+  for (const p of rootPlacements) {
+    if (!rootAt.has(p.entity)) report('wrong-entity', `root placement entity ${p.entity}, handle ${p.handle}: not a placement of the root layer`);
+    const g = rootGroups.get(p.entity);
+    if (g) g.push(p);
+    else rootGroups.set(p.entity, [p]);
+    if (!culled && !listed(p.handle)) {
+      report('placement-missing', `root placement entity ${p.entity} slot ${p.slot}, handle ${p.handle}, is live but not in the draw list`);
+    }
+  }
+  for (const [entity, g] of rootGroups) {
+    const name = `root placement entity ${entity}`;
+    if (culled && draw) {
+      const inList = g.filter((p) => listedLod.has(p.handle));
+      if (inList.length > 0 && inList.length < g.length) {
+        report('placement-partial', `${name}: culled in part, only slots ${inList.map((p) => p.slot).sort((a, b) => a - b).join(', ')} of its ${g.length} live instances are in the draw list`);
+      }
+    }
+    const entry = rootAt.get(entity);
+    const mesh = entry?.mesh;
+    if (entry && !mesh) continue;
+    if (mesh) {
+      const off = g.filter((p) => p.slots !== mesh.slots || p.lods !== mesh.lods);
+      if (off.length > 0) report('wrong-entity', `${name}: handle ${off[0]!.handle} records ${off[0]!.slots} slots and ${off[0]!.lods} lods, the catalog mesh has ${mesh.slots} and ${mesh.lods}`);
+    }
+    const slots = mesh ? mesh.slots : g[0]!.slots;
+    if (!isInt(slots) || slots < 1) {
+      report('placement-partial', `${name}: slot count ${String(slots)} is not a positive integer`);
+      continue;
+    }
+    const seen = new Uint32Array(slots);
+    for (const p of g) {
+      if (isInt(p.slot) && p.slot >= 0 && p.slot < slots) seen[p.slot]! += 1;
+      else report('placement-partial', `${name}: slot ${p.slot} of handle ${p.handle} is outside its ${slots} slots`);
+    }
+    const missingSlots = [...seen.keys()].filter((s) => seen[s] === 0);
+    const doubled = [...seen.keys()].filter((s) => seen[s]! > 1);
+    if (missingSlots.length > 0) report('placement-partial', `${name}: slots ${missingSlots.join(', ')} of ${slots} have no instance`);
+    if (doubled.length > 0) report('placement-duplicate', `${name}: slots ${doubled.join(', ')} have more than one instance`);
+    // Settled, it is drawn at its entry's lod, clamped to the catalog mesh's last LOD as executors clamp.
+    if (trace.settled && entry && mesh) {
+      const wrong = new Set<number>();
+      for (const p of g) {
+        const drawn = listedLod.get(p.handle);
+        if (drawn !== undefined && Math.min(drawn, mesh.lods - 1) !== entry.lod) wrong.add(Math.min(drawn, mesh.lods - 1));
+      }
+      if (wrong.size > 0) report('wrong-lod', `${name} is drawn at lod ${[...wrong].sort((a, b) => a - b).join(', ')}, the rule requires ${entry.lod}`);
+    }
+  }
+  if (trace.settled) {
+    for (const entity of rootAt.keys()) if (!rootGroups.has(entity)) report('placement-missing', `root placement entity ${entity} is required and has no instance`);
+  }
+
   /* ------------------------------------------------- rule 3: settled levels and lods */
 
   if (trace.settled) {
@@ -419,7 +487,7 @@ function check(input: CoverageInput, report: (rule: CoverageRule, detail: string
     if (m) m.count += 1;
     else missing.set(key, { what: `${via}${kind} ${id} is not live${r ? ` (id ${id} is a ${r.kind})` : ''}`, first: handle, count: 1 });
   };
-  for (const inst of [...terrains, ...placements]) {
+  for (const inst of [...terrains, ...placements, ...rootPlacements]) {
     need('mesh', inst.mesh, inst.handle, '');
     need('material', inst.material, inst.handle, '');
     const mat = resources.get(inst.material);

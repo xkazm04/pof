@@ -175,3 +175,31 @@ describe('a step works on the camera it read at its start', () => {
     expect(coverage(t, sw, policy, false)).toEqual([]);
   });
 });
+
+describe('a root-layer placement through the CPU reference (ledger R19)', () => {
+  it('is drawn at every camera and the verifier requires it: the walk passes, and a trace without it fails', async () => {
+    const sw = await syntheticWorld({ cells: 8, shardCells: 2 });
+    const catalog = structuredClone(sw.catalog);
+    catalog.resources.push(sw.shards[0].resources[4], sw.shards[0].resources[2]);
+    catalog.materials.push({ kind: 'water', baseColor: 3, normalSpace: 'none', vertexColor: 'tint', alpha: 'opaque', wrap: 'repeat', uvScale: [1, 1], uvOffset: [0, 0] });
+    catalog.root.placements = [{ entity: 300_000, mesh: 2, lod: 0, materials: [1, 1], t: [64, -0.03, 64], r: [0, 0, 0, 1], s: 10 }];
+    const w = { ...sw, catalog };
+    const policy: LevelPolicy = { ...LEVELS_V1, id: 'radii-1-1-2', detailRadiusCells: 1, cellRadiusShards: 1, coarseRadiusShards: 2 };
+    const t = await rig(w, policy, createDecodeService(fakeCodec()));
+    for (const x of [0, 4, 7]) {
+      t.runtime.setCamera({ x: x * 16 + 8, y: 30, z: 3 * 16 + 8, yaw: Math.PI / 2, pitch: -0.4, fovY: 1, near: 0.5, far: 1000 });
+      expect((await t.runtime.settle()).settled).toBe(true);
+      expect(t.runtime.trace().instances.filter((i) => i.kind === 'root-placement')).toHaveLength(2);
+      expect(coverage(t, w, policy, false), `camera cell (${x}, 3)`).toEqual([]);
+      expect(coverage(t, w, policy, true), `camera cell (${x}, 3), culled`).toEqual([]);
+    }
+    const frame = t.runtime.frame(VIEW, { cull: false });
+    const trace = t.runtime.trace();
+    const hidden = { ...trace, instances: trace.instances.filter((i) => i.kind !== 'root-placement') };
+    const problems = verifyCoverage({
+      world: w.world, catalog: w.catalog, shards: w.shards, trace: hidden, frame, culled: true,
+      radii: { detailCells: 1, cellShards: 1, coarseShards: 2 }, stats: { instances: frame.draw!.handles.length, skippedInstances: 0, ignoredHandles: 0 },
+    });
+    expect(problems.map((p) => p.detail)).toContain('root placement entity 300000 is required and has no instance');
+  });
+});

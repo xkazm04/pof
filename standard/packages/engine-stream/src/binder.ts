@@ -9,7 +9,9 @@
  *
  * A placement is one instance per mesh slot, kept across a coarse-to-detail change: its LOD is chosen per frame. A
  * placement whose coarse and detail (or room) entries disagree on mesh, slot count, transform or materials cannot be
- * kept that way; it is not bound and is reported once.
+ * kept that way; it is not bound and is reported once. A placement of the catalog's root layer (ledger R19: a revision 2
+ * world's river fallback) is bound with the root and drawn whenever the root is, at its entry's lod, whatever state the
+ * shards are in; it comes after every cell placement in canonical order.
  */
 import type {
   Catalog, CatalogShard, HeightfieldResource, LayerEntry, MaterialEntry, MaterialFamily, MaterialKind, MeshResource, Placement, ResourceDescriptor, World,
@@ -65,6 +67,7 @@ export interface TerrainSpec {
 }
 
 export interface PlacementSpec {
+  /** The placement's cell; -1 and -1 for a placement of the root layer. */
   cellX: number;
   cellZ: number;
   entity: number;
@@ -131,10 +134,15 @@ export interface Binder {
   shard(sx: number, sz: number): BoundShard | undefined;
   /** Problems found binding the root. */
   readonly rootProblems: string[];
+  /** The root layer's placements, bound with the root (each with its entry's lod as `coarseLod`). */
+  readonly rootPlacements: readonly PlacementSpec[];
   idOf(resource: string): number;
   materialId(key: string): number;
-  /** The wanted instances for these active levels, in canonical order. */
-  desired(active: Levels, rootReady: boolean, cam: { x: number; z: number }): InstanceSpec[];
+  /**
+   * The wanted instances for these active levels, in canonical order. `rootReady`: the root terrain is usable;
+   * `rootPlacementsReady`: so is every resource the root layer's placements need (they are drawn only with the root).
+   */
+  desired(active: Levels, rootReady: boolean, cam: { x: number; z: number }, rootPlacementsReady?: boolean): InstanceSpec[];
   /**
    * The world batch from the live instances toward `desired`; nothing changes until `commit`. Groups go in whole or
    * wait: a terrain group fits when the free handles, counting those its own destroys give back, cover its creates; a
@@ -276,7 +284,7 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
     };
   }
 
-  function bindPlacements(t: Tables, cx: number, cz: number, layers: { coarse: LayerEntry; detail: LayerEntry; rooms: LayerEntry[] }, problems: string[]): PlacementSpec[] {
+  function bindPlacements(t: Tables, cx: number, cz: number, layers: { coarse: LayerEntry; detail: LayerEntry; rooms: LayerEntry[] }, problems: string[], place = `cell (${cx}, ${cz})`): PlacementSpec[] {
     const byEntity = new Map<number, { coarse?: Placement; fine?: Placement }>();
     const add = (p: Placement, which: 'coarse' | 'fine'): void => {
       const at = byEntity.get(p.entity) ?? {};
@@ -289,7 +297,7 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
     const out: PlacementSpec[] = [];
     for (const entity of [...byEntity.keys()].sort((a, b) => a - b)) {
       const { coarse, fine } = byEntity.get(entity)!;
-      const where = `placement entity ${entity} in cell (${cx}, ${cz})`;
+      const where = `placement entity ${entity} in ${place}`;
       const entries = [coarse, fine].filter((p): p is Placement => p !== undefined);
       const meshes = entries.map((p) => t.resources[p.mesh]);
       if (meshes.some((m) => !m || m.kind !== 'mesh')) {
@@ -355,11 +363,13 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
 
   const rootProblems: string[] = [];
   const root = terrainSpec(o.catalog, o.catalog.root, 'root', 0, 0, rootProblems, 'the root layer');
-  allocateFor(o.catalog, [root], []);
+  const rootPlacements = bindPlacements(o.catalog, -1, -1, { coarse: o.catalog.root, detail: { resources: [], placements: [] }, rooms: [] }, rootProblems, 'the root layer');
+  allocateFor(o.catalog, [root], rootPlacements);
 
   return {
     root,
     rootProblems,
+    rootPlacements,
     bindShard(shard) {
       const index = shard.z * n.x + shard.x;
       const had = shards.get(index);
@@ -403,7 +413,7 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
       if (id === undefined) throw new Error(`no boundary id for material ${key}: it was never bound`);
       return id;
     },
-    desired(active, rootReady, cam) {
+    desired(active, rootReady, cam, rootPlacementsReady = false) {
       const out: InstanceSpec[] = [];
       const camShard = { x: Math.floor(cam.x / g.shardCells), z: Math.floor(cam.z / g.shardCells) };
       const cheb = (ax: number, az: number, bx: number, bz: number): number => Math.max(Math.abs(ax - bx), Math.abs(az - bz));
@@ -454,6 +464,22 @@ export function createBinder(o: { world: World; catalog: Catalog; policy: LevelP
               });
             });
           }
+        }
+      }
+      if (root && rootReady && rootPlacementsReady) {
+        for (const p of rootPlacements) {
+          const cullGroup = `root-placement|${p.entity}`;
+          p.materials.forEach((m, slot) => {
+            out.push({
+              key: `${cullGroup}|${slot}`, order: [2, p.entity, slot],
+              record: {
+                entity: p.entity, kind: 'root-placement', slot, slots: p.mesh.slots.length, lods: p.mesh.lods.length, meshSha: p.mesh.sha256,
+                mesh: ids.get(p.mesh.sha256)!, part: slot, material: ids.get(materialKey(m.key))!,
+              },
+              resource: p.mesh.sha256, material: m, transform: p.transform, centre: p.t, scale: p.s, cullGroup, cullable: true, lod: p.coarseLod ?? 0,
+              group: 'root-placements', groupRank: [1, -1], tint: p.tint, light: [p.light.sun, p.light.sky],
+            });
+          });
         }
       }
       return out.sort((a, b) => compareOrder(a.order, b.order));

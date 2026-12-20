@@ -81,7 +81,7 @@ describe('the runtime frame', () => {
     const listed = Array.from(f.draw!.handles, (h) => byHandle.get(h)!);
     expect(listed).toHaveLength(byHandle.size);
     const rank = { root: 0, shard: 1, 'cell-coarse': 2, 'cell-detail': 3 } as const;
-    const key = (i: InstanceRecord): number[] => i.kind === 'terrain' ? [0, rank[i.level], i.z, i.x] : [1, i.cellZ, i.cellX, i.entity, i.slot];
+    const key = (i: InstanceRecord): number[] => i.kind === 'terrain' ? [0, rank[i.level], i.z, i.x] : i.kind === 'placement' ? [1, i.cellZ, i.cellX, i.entity, i.slot] : [2, i.entity, i.slot];
     const keys = listed.map(key);
     const sorted = [...keys].sort((a, b) => a.reduce((d, v, k) => d || v - (b[k] ?? -1), 0));
     expect(keys).toEqual(sorted);
