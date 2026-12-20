@@ -105,47 +105,64 @@ const TINT_BITS = /* @__PURE__ */ (() => {
  * tint's three channels are looked up as the bits of their decoded floats.
  */
 export function packInstances<M, T extends { color: Rgba }>(view: RenderWorldView, plan: DrawPlan<M, T>, staging: ArrayBuffer): number {
-  packGroups(view, plan.groups.map((g) => ({ rows: g.rows, first: g.first, factor: g.material.color })), staging);
+  bindPacker(view, staging);
+  const groups = plan.groups;
+  for (let k = 0; k < groups.length; k++) packRows(view, groups[k].rows, groups[k].first, groups[k].material.color);
   return plan.instances * INSTANCE_BYTES;
 }
 
-/** A group as the packer reads it: its rows, its first instance and the factor its instances carry. */
-interface PackedGroup { rows: readonly number[]; first: number; factor: Rgba }
+/**
+ * The packer's views of the staging buffer and of the world's transforms as 32-bit words, made again only when the
+ * buffer or the transforms array is another one: a frame makes no object here, neither per group nor per row.
+ */
+let packedStaging: ArrayBuffer | undefined;
+let stagingWords: Uint32Array<ArrayBufferLike> = new Uint32Array(0);
+let stagingBytes: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
+let packedTransforms: Float32Array | undefined;
+let transformWords: Uint32Array<ArrayBufferLike> = new Uint32Array(0);
 
-/** Writes every group's rows from its first instance on (one object per group, none per row); see `packInstances`. */
-function packGroups(view: RenderWorldView, groups: readonly PackedGroup[], staging: ArrayBuffer): void {
-  const u32 = new Uint32Array(staging);
-  const u8 = new Uint8Array(staging);
+function bindPacker(view: RenderWorldView, staging: ArrayBuffer): void {
+  if (packedStaging !== staging) {
+    packedStaging = staging;
+    stagingWords = new Uint32Array(staging);
+    stagingBytes = new Uint8Array(staging);
+  }
   const transforms = view.transforms;
-  const words = new Uint32Array(transforms.buffer, transforms.byteOffset, transforms.length);
+  if (packedTransforms !== transforms) {
+    packedTransforms = transforms;
+    transformWords = new Uint32Array(transforms.buffer, transforms.byteOffset, transforms.length);
+  }
+}
+
+/** Writes one group's rows from instance `first` on, each carrying `color` as its factor (`bindPacker` first); see `packInstances`. */
+function packRows(view: RenderWorldView, rows: readonly number[], first: number, color: Rgba): void {
+  const u32 = stagingWords;
+  const u8 = stagingBytes;
+  const words = transformWords;
   const ids = view.entityIds;
   const tints = view.tints;
   const lights = view.lights;
-  for (const g of groups) {
-    const rows = g.rows;
-    const color = g.factor;
-    let o = g.first * INSTANCE_WORDS;
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
-      const from = r * 16;
-      for (let k = 0; k < 16; k++) u32[o + k] = words[from + k];
-      u32[o + 16] = ids[r];
-      const c = (o + 17) * 4;
-      u8[c] = color[0];
-      u8[c + 1] = color[1];
-      u8[c + 2] = color[2];
-      u8[c + 3] = color[3];
-      const t = r * 4;
-      u32[o + 18] = TINT_BITS[tints[t]];
-      u32[o + 19] = TINT_BITS[tints[t + 1]];
-      u32[o + 20] = TINT_BITS[tints[t + 2]];
-      const l = (o + 21) * 4;
-      u8[l] = tints[t + 3];
-      u8[l + 1] = lights[r * 2];
-      u8[l + 2] = lights[r * 2 + 1];
-      u8[l + 3] = 0;
-      o += INSTANCE_WORDS;
-    }
+  let o = first * INSTANCE_WORDS;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const from = r * 16;
+    for (let k = 0; k < 16; k++) u32[o + k] = words[from + k];
+    u32[o + 16] = ids[r];
+    const c = (o + 17) * 4;
+    u8[c] = color[0];
+    u8[c + 1] = color[1];
+    u8[c + 2] = color[2];
+    u8[c + 3] = color[3];
+    const t = r * 4;
+    u32[o + 18] = TINT_BITS[tints[t]];
+    u32[o + 19] = TINT_BITS[tints[t + 1]];
+    u32[o + 20] = TINT_BITS[tints[t + 2]];
+    const l = (o + 21) * 4;
+    u8[l] = tints[t + 3];
+    u8[l + 1] = lights[r * 2];
+    u8[l + 2] = lights[r * 2 + 1];
+    u8[l + 3] = 0;
+    o += INSTANCE_WORDS;
   }
 }
 
@@ -159,7 +176,9 @@ const OPAQUE_CASTER: Rgba = [255, 255, 255, 255];
  * enters the cut.
  */
 export function packShadowInstances<M, T extends { color: Rgba }>(view: RenderWorldView, plan: ShadowPlan<M, T>, staging: ArrayBuffer, base: number): number {
-  packGroups(view, plan.groups.map((g) => ({ rows: g.rows, first: base + g.first, factor: g.material?.color ?? OPAQUE_CASTER })), staging);
+  bindPacker(view, staging);
+  const groups = plan.groups;
+  for (let k = 0; k < groups.length; k++) packRows(view, groups[k].rows, base + groups[k].first, groups[k].material?.color ?? OPAQUE_CASTER);
   return plan.instances * INSTANCE_BYTES;
 }
 

@@ -65,6 +65,42 @@ describe('drawGroups', () => {
     expect(checked).toBe(104);
   });
 
+  it('makes no array and no object per group a frame: a second frame into the same staging buffer makes none at all, and another buffer or world is followed', () => {
+    const { s, world } = probeWorld();
+    const v = world.view();
+    const p = planDraw(v, s.frame, meshOf, colorOf);
+    const a = new ArrayBuffer(128 * INSTANCE_BYTES);
+    packInstances(v, p, a);
+    const want = new Uint8Array(a.slice(0));
+    // The same buffer and world again: no typed-array view and no array is made (map and from are the per-group ones).
+    const made = [vi.spyOn(Array.prototype, 'map'), vi.spyOn(Uint32Array, 'from'), vi.spyOn(Array.prototype, 'slice')];
+    const u32 = Object.getOwnPropertyDescriptor(globalThis, 'Uint32Array')!;
+    let views = 0;
+    const Real = Uint32Array;
+    Object.defineProperty(globalThis, 'Uint32Array', { ...u32, value: new Proxy(Real, { construct: (T, args) => (views++, Reflect.construct(T, args)) }) });
+    try {
+      packInstances(v, p, a);
+      packShadowInstances(v, { groups: [], instances: 0 } as never, a, p.instances);
+    } finally {
+      Object.defineProperty(globalThis, 'Uint32Array', u32);
+      for (const m of made) m.mockRestore();
+    }
+    for (const m of made) expect(m).not.toHaveBeenCalled();
+    expect(views).toBe(0);
+    expect(new Uint8Array(a)).toEqual(want);
+    // Another staging buffer, then the first again, then another world: each is packed the same.
+    const b = new ArrayBuffer(128 * INSTANCE_BYTES);
+    packInstances(v, p, b);
+    expect(new Uint8Array(b, 0, 104 * INSTANCE_BYTES)).toEqual(want.subarray(0, 104 * INSTANCE_BYTES));
+    new Uint8Array(a).fill(0);
+    packInstances(v, p, a);
+    expect(new Uint8Array(a)).toEqual(want);
+    const other = probeWorld();
+    const c = new ArrayBuffer(128 * INSTANCE_BYTES);
+    packInstances(other.world.view(), planDraw(other.world.view(), other.s.frame, meshOf, colorOf), c);
+    expect(new Uint8Array(c)).toEqual(want);
+  });
+
   it('draws each row\'s part at the frame\'s LOD (past the last draws the last), skips a part the mesh lacks, groups by mesh, LOD, part and material', () => {
     // Two LODs of two parts: LOD 0 parts at 0 (6 indices) and 6 (12), LOD 1 parts at 0 (3) and 3 (3).
     const mesh = { layout: 'pms1' as const, lods: [{ parts: Uint32Array.of(0, 6, 6, 12) }, { parts: Uint32Array.of(0, 3, 3, 3) }] };

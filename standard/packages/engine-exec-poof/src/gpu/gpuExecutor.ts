@@ -148,13 +148,15 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
   let frameUniform: GPUBuffer | undefined;
   let frameGroup: GPUBindGroup | undefined;
   /**
-   * The frame block of a lit frame (`frameBlock.ts`); its bind group with the shadow map the lit modules read (the map
-   * it was made with is `litGroupMap`: the placeholder until a frame draws a map); and the shadow pass's group, the
-   * same block alone, so the map it draws into is not bound in that pass.
+   * The frame block of a lit frame (`frameBlock.ts`); its two bind groups, one with the placeholder map (a frame without
+   * a shadow block) and one with the shadow map (the view it was made with is `litGroupShadowView`), so frames that
+   * alternate between the two make no group; and the shadow pass's group, the same block alone, so the map it draws
+   * into is not bound in that pass.
    */
   let litUniform: GPUBuffer | undefined;
-  let litGroup: GPUBindGroup | undefined;
-  let litGroupMap: GPUTextureView | undefined;
+  let litGroupPlaceholder: GPUBindGroup | undefined;
+  let litGroupShadow: GPUBindGroup | undefined;
+  let litGroupShadowView: GPUTextureView | undefined;
   let shadowGroup: GPUBindGroup | undefined;
   /** Group 1 of an opaque caster's pipeline, which reads no material. */
   let emptyGroup: GPUBindGroup | undefined;
@@ -325,15 +327,20 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
     return shadowMap;
   }
 
-  /** The lit frame group with `map` as the shadow map the lit modules read; rebuilt when the map changes. */
-  function litGroupOf(dev: GPUDevice, map: ShadowMap): GPUBindGroup {
-    if (litGroup && litGroupMap === map.view) return litGroup;
-    litGroup = dev.createBindGroup({
-      label: 'poof lit frame', layout: layouts!.litFrame,
-      entries: [{ binding: 0, resource: { buffer: litUniform! } }, { binding: 1, resource: map.view }],
+  /**
+   * The lit frame group: with the shadow map when the frame drew one, else with the placeholder. Each is made once and
+   * kept; the shadow map's again only when the map is made again (another size).
+   */
+  function litGroupOf(dev: GPUDevice, shadowed: boolean): GPUBindGroup {
+    const make = (map: ShadowMap, label: string): GPUBindGroup => dev.createBindGroup({
+      label, layout: layouts!.litFrame, entries: [{ binding: 0, resource: { buffer: litUniform! } }, { binding: 1, resource: map.view }],
     });
-    litGroupMap = map.view;
-    return litGroup;
+    if (!shadowed) return (litGroupPlaceholder ??= make(placeholderMap!, 'poof lit frame'));
+    if (litGroupShadow === undefined || litGroupShadowView !== shadowMap!.view) {
+      litGroupShadow = make(shadowMap!, 'poof lit frame with its shadow map');
+      litGroupShadowView = shadowMap!.view;
+    }
+    return litGroupShadow;
   }
 
   /**
@@ -423,7 +430,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
       pass.setBindGroup(0, frameGroup!);
     } else {
       // The lit frame block, with the map the frame drew (the placeholder, which nothing reads, for a frame without one).
-      pass.setBindGroup(0, litGroupOf(dev, f.shadow ? shadowMap! : placeholderMap!));
+      pass.setBindGroup(0, litGroupOf(dev, f.shadow !== undefined));
     }
     if (drawsSky(f)) {
       // The sky first: one triangle over the viewport that writes no depth, so every group draws over it.
@@ -505,8 +512,9 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
     frameUniform = undefined;
     frameGroup = undefined;
     litUniform = undefined;
-    litGroup = undefined;
-    litGroupMap = undefined;
+    litGroupPlaceholder = undefined;
+    litGroupShadow = undefined;
+    litGroupShadowView = undefined;
     shadowGroup = undefined;
     emptyGroup = undefined;
     shadowMap = undefined;
