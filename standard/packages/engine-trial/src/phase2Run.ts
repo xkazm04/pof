@@ -93,7 +93,7 @@ const PROBE_VIEWPORT = { width: 320, height: 320 };
 const WORLD_VIEWPORT = { width: 400, height: 260 };
 const TIMED_VIEWPORT = { width: 1280, height: 720 };
 export const SHOT_VIEWS = ['town-centre-eye', 'cliff-top-oblique', 'route-050'] as const;
-const SHOT_SIZE = { width: 1920, height: 1080 };
+export const SHOT_SIZE = { width: 1920, height: 1080 } as const;
 const EVIDENCE = fileURLToPath(new URL('../../../trials/evidence/', import.meta.url));
 const THRESHOLDS_FILE = fileURLToPath(new URL('../../../trials/phase2/thresholds.json', import.meta.url));
 const COMMITTED_INDEX = fileURLToPath(new URL('../../../trials/phase2/references-index.json', import.meta.url));
@@ -846,38 +846,41 @@ export function partialFailed(r: Phase2Report): boolean {
   return r.cells.some((c) => c.role !== 'finding' && (c.status === 'fail' || c.status === 'not-built'));
 }
 
-/** `present` pages in installed Chrome at the shot views, each canvas saved as `<executor>-<api>-<view>.png`. */
-export async function runShots(o: { worldDir: string; outDir: string; executors?: Phase2Executor[]; apis?: Phase2Api[]; log?: (s: string) => void }): Promise<{ file: string; ok: boolean; detail: string }[]> {
+/** One screenshot to take: the `present` page's query (without `mode`, `width` and `height`), where to save it, and its name in the log. */
+export interface PresentShot { label: string; file: string; query: URLSearchParams }
+
+/**
+ * One `present` page per shot in installed Chrome on the machine's GPU (one visible browser, one trial server on
+ * `worldDir`), at `size`, each page's canvas saved to the shot's file. A shot that fails says why and the rest go on.
+ */
+export async function presentShots(o: { worldDir: string; size: { width: number; height: number }; shots: readonly PresentShot[]; log?: (s: string) => void }): Promise<{ file: string; ok: boolean; detail: string }[]> {
   const log = o.log ?? (() => {});
   const out: { file: string; ok: boolean; detail: string }[] = [];
-  mkdirSync(o.outDir, { recursive: true });
   const server = await startTrialServer({ worldDir: o.worldDir });
   try {
     const browser = await launchBrowser('chrome-gpu', true);
     try {
-      for (const executor of o.executors ?? PHASE2_EXECUTORS) {
-        for (const api of o.apis ?? PHASE2_APIS) {
-          for (const view of SHOT_VIEWS) {
-            const file = join(o.outDir, `${executor}-${api}-${view}.png`);
-            const q = new URLSearchParams({ mode: 'present', world: 'trial', executor, api, view, width: String(SHOT_SIZE.width), height: String(SHOT_SIZE.height) });
-            let r: { ok: boolean; detail: string };
-            try {
-              r = await withPage(browser, SHOT_SIZE, async (page) => {
-                await page.goto(`${server.url}host.html?${q}`, { waitUntil: 'load', timeout: LOAD_TIMEOUT_MS });
-                await page.bringToFront();
-                await page.waitForFunction(() => window.__trial?.world !== undefined, null, { timeout: PRESENT_PAGE_MS, polling: POLL_MS });
-                const w = await page.evaluate(() => ({ status: window.__trial!.world!.status, detail: window.__trial!.world!.detail, present: window.__trial!.world!.present }));
-                if (w.status !== 'pass') return { ok: false, detail: `${w.status}: ${w.detail}` };
-                await page.frameLocator('iframe').locator('canvas').screenshot({ path: file });
-                return { ok: true, detail: `${w.present?.drawCalls ?? '?'} draw calls, ${w.present?.triangles ?? '?'} triangles` };
-              });
-            } catch (e) {
-              r = { ok: false, detail: isTimeout(e) ? 'timeout' : firstLine(e) };
-            }
-            log(`${executor} / ${api} / ${view}: ${r.ok ? `wrote ${file} (${r.detail})` : r.detail}`);
-            out.push({ file, ...r });
-          }
+      for (const shot of o.shots) {
+        const q = new URLSearchParams(shot.query);
+        q.set('mode', 'present');
+        q.set('width', String(o.size.width));
+        q.set('height', String(o.size.height));
+        let r: { ok: boolean; detail: string };
+        try {
+          r = await withPage(browser, o.size, async (page) => {
+            await page.goto(`${server.url}host.html?${q}`, { waitUntil: 'load', timeout: LOAD_TIMEOUT_MS });
+            await page.bringToFront();
+            await page.waitForFunction(() => window.__trial?.world !== undefined, null, { timeout: PRESENT_PAGE_MS, polling: POLL_MS });
+            const w = await page.evaluate(() => ({ status: window.__trial!.world!.status, detail: window.__trial!.world!.detail, present: window.__trial!.world!.present }));
+            if (w.status !== 'pass') return { ok: false, detail: `${w.status}: ${w.detail}` };
+            await page.frameLocator('iframe').locator('canvas').screenshot({ path: shot.file });
+            return { ok: true, detail: `${w.present?.drawCalls ?? '?'} draw calls, ${w.present?.triangles ?? '?'} triangles` };
+          });
+        } catch (e) {
+          r = { ok: false, detail: isTimeout(e) ? 'timeout' : firstLine(e) };
         }
+        log(`${shot.label}: ${r.ok ? `wrote ${shot.file} (${r.detail})` : r.detail}`);
+        out.push({ file: shot.file, ...r });
       }
     } finally {
       await browser.close().catch(() => {});
@@ -886,6 +889,20 @@ export async function runShots(o: { worldDir: string; outDir: string; executors?
     await server.close();
   }
   return out;
+}
+
+/** `present` pages at the shot views, each canvas saved as `<executor>-<api>-<view>.png`. */
+export async function runShots(o: { worldDir: string; outDir: string; executors?: Phase2Executor[]; apis?: Phase2Api[]; log?: (s: string) => void }): Promise<{ file: string; ok: boolean; detail: string }[]> {
+  mkdirSync(o.outDir, { recursive: true });
+  const shots: PresentShot[] = [];
+  for (const executor of o.executors ?? PHASE2_EXECUTORS) {
+    for (const api of o.apis ?? PHASE2_APIS) {
+      for (const view of SHOT_VIEWS) {
+        shots.push({ label: `${executor} / ${api} / ${view}`, file: join(o.outDir, `${executor}-${api}-${view}.png`), query: new URLSearchParams({ world: 'trial', executor, api, view }) });
+      }
+    }
+  }
+  return presentShots({ worldDir: o.worldDir, size: SHOT_SIZE, shots, ...(o.log ? { log: o.log } : {}) });
 }
 
 // ---------------------------------------------------------------------------------------------------------------

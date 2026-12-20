@@ -1,11 +1,16 @@
 /**
  * The picture review's fixed set (3D trial, phase 3): twenty views and three moving sequences, the same in both
  * looks, committed as `standard/trials/phase3/review-views.json` before any art tuning. This module reads and
- * checks that file. It resolves nothing: a view names an anchor, and the world generator turns anchors into poses.
+ * checks that file, and resolves a view to a camera pose once the anchors are known: a view names an anchor, the world
+ * generator resolves each anchor to a point on the ground and a facing (the cook writes it into `world.json` as a
+ * teleport), and `resolveReviewView` applies the set's offsets and heights to it. Pure: the caller supplies the anchors
+ * and the ground.
  *
  * Why the checks: the set is the yardstick the two looks are judged by, so its shape (how many views of each
  * kind, how many at a player's eye height) is fixed here and a change to the file that breaks it is refused.
  */
+import type { CameraPose } from '@pof-std/engine-stream';
+import { CAMERA } from './views.ts';
 
 export const REVIEW_SET_FORMAT = 'pof.trial-review-set/1';
 
@@ -286,4 +291,120 @@ export function anchorsOf(entry: ReviewView | ReviewSequence): string[] {
 /** The views that can be taken inside the pilot region: every anchor they need is a pilot anchor. */
 export function pilotViews(set: ReviewSet): ReviewView[] {
   return set.views.filter((v) => anchorsOf(v).every((a) => set.anchors[a].pilot));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Resolution: a view and an anchor map to a camera pose (the words of the set's `note` and `arcNote`).
+
+/** A resolved anchor, as the cook writes it into `world.json` as a teleport: a point on the ground and a facing. */
+export interface AnchorPose { x: number; y: number; z: number; yaw: number }
+
+/** The height of the cooked ground at a world position. */
+export type Ground = (x: number, z: number) => number;
+
+/**
+ * The point an offset `[right, forward]` in metres reaches from an anchor. Forward is the facing (yaw 0 looks toward
+ * +z, positive yaw turns toward +x: the direction is (sin yaw, cos yaw)). Right is the right hand of someone at the
+ * anchor looking along it: in the trial's right-handed, Y-up frame that is (-cos yaw, sin yaw), so facing +z the right
+ * hand points to -x. It is the side the renderer draws on the right of the picture (`lookTo`'s side vector).
+ */
+export function anchorPoint(a: AnchorPose, offset: readonly [number, number]): { x: number; z: number } {
+  const [right, forward] = offset;
+  const s = Math.sin(a.yaw);
+  const c = Math.cos(a.yaw);
+  return { x: a.x - right * c + forward * s, z: a.z + right * s + forward * c };
+}
+
+function anchorOf(where: string, anchors: ReadonlyMap<string, AnchorPose>, id: string): AnchorPose {
+  const a = anchors.get(id);
+  if (a === undefined) throw new RangeError(`${where}: the world has no anchor '${id}'`);
+  return a;
+}
+
+function groundAt(where: string, ground: Ground, p: { x: number; z: number }): number {
+  const g = ground(p.x, p.z);
+  if (!Number.isFinite(g)) throw new RangeError(`${where}: the ground at (${p.x}, ${p.z}) is not a number`);
+  return g;
+}
+
+/** A camera at an anchor plus an offset, `height` above the ground there, looking at `lookAt`, with the reference lens. */
+function poseAt(
+  set: ReviewSet, where: string, anchors: ReadonlyMap<string, AnchorPose>, ground: Ground,
+  eye: { anchor: string; offset: readonly [number, number]; height: ReviewHeight }, lookAt: ReviewTarget,
+): CameraPose {
+  const at = anchorPoint(anchorOf(where, anchors, eye.anchor), eye.offset);
+  const to = anchorPoint(anchorOf(where, anchors, lookAt.anchor), lookAt.offset ?? [0, 0]);
+  const height = eye.height === 'player' ? set.playerHeight : eye.height;
+  if (!(height > 0)) throw new RangeError(`${where}: the camera would stand below the ground (height ${height})`);
+  const y = groundAt(where, ground, at) + height;
+  const ty = groundAt(where, ground, to) + lookAt.height;
+  const dx = to.x - at.x;
+  const dz = to.z - at.z;
+  const flat = Math.hypot(dx, dz);
+  if (flat < 1e-9 && Math.abs(ty - y) < 1e-9) throw new RangeError(`${where}: the camera stands at the point it looks at`);
+  return { x: at.x, y, z: at.z, yaw: Math.atan2(dx, dz), pitch: Math.atan2(ty - y, flat), fovY: CAMERA.fovY, near: CAMERA.near, far: CAMERA.far };
+}
+
+/**
+ * The camera pose of a view: it stands at its anchor moved by its offset, at the ground there plus its height
+ * (`'player'` is the set's `playerHeight`), and looks at the target (the target anchor moved by the target's offset,
+ * at the ground there plus the target's height). The lens is phase 2's reference camera (`CAMERA`). Throws naming the
+ * view for an anchor `anchors` lacks (the world was cooked before that anchor's source was resolved), a camera that
+ * would stand below the ground, a ground that is not a number, and a camera standing at the point it looks at.
+ */
+export function resolveReviewView(set: ReviewSet, view: ReviewView, anchors: ReadonlyMap<string, AnchorPose>, ground: Ground): CameraPose {
+  return poseAt(set, `view ${view.id}`, anchors, ground, view, view.lookAt);
+}
+
+const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** The poses of the views `ids` names (default every view, in the set's order), and the ones that cannot be resolved with why. */
+export function resolveReviewViews(
+  set: ReviewSet, anchors: ReadonlyMap<string, AnchorPose>, ground: Ground, ids?: readonly string[],
+): { resolved: { id: string; pose: CameraPose }[]; failed: { id: string; reason: string }[] } {
+  const resolved: { id: string; pose: CameraPose }[] = [];
+  const failed: { id: string; reason: string }[] = [];
+  for (const id of ids ?? set.views.map((v) => v.id)) {
+    const view = set.views.find((v) => v.id === id);
+    if (view === undefined) { failed.push({ id, reason: `the review set has no view '${id}'` }); continue; }
+    try {
+      resolved.push({ id, pose: resolveReviewView(set, view, anchors, ground) });
+    } catch (e) {
+      failed.push({ id, reason: reason(e) });
+    }
+  }
+  return { resolved, failed };
+}
+
+/**
+ * An arc sequence as `frames` poses at a constant angular speed, from `fromDegrees` to `toDegrees` inclusive. The camera
+ * stays on the circle of `radius` around its anchor: at 0 degrees it stands in front of the anchor, on its facing, and
+ * positive degrees go to the anchor's right, so the angle `a` is the offset `[radius sin a, radius cos a]`.
+ */
+export function resolveReviewArc(set: ReviewSet, seq: ReviewArcSequence, anchors: ReadonlyMap<string, AnchorPose>, ground: Ground, frames: number): CameraPose[] {
+  const where = `sequence ${seq.id}`;
+  if (!Number.isInteger(frames) || frames < 2) throw new RangeError(`${where}: frames must be an integer of at least 2, not ${frames}`);
+  const out: CameraPose[] = [];
+  for (let i = 0; i < frames; i++) {
+    const a = ((seq.fromDegrees + ((seq.toDegrees - seq.fromDegrees) * i) / (frames - 1)) * Math.PI) / 180;
+    out.push(poseAt(set, where, anchors, ground, { anchor: seq.anchor, offset: [seq.radius * Math.sin(a), seq.radius * Math.cos(a)], height: seq.height }, seq.lookAt));
+  }
+  return out;
+}
+
+/** Every arc sequence of the set as `frames` poses, and the ones that cannot be resolved with why. The route sequence is not resolved here. */
+export function resolveReviewArcs(
+  set: ReviewSet, anchors: ReadonlyMap<string, AnchorPose>, ground: Ground, frames: number,
+): { resolved: { id: string; poses: CameraPose[] }[]; failed: { id: string; reason: string }[] } {
+  const resolved: { id: string; poses: CameraPose[] }[] = [];
+  const failed: { id: string; reason: string }[] = [];
+  for (const q of set.sequences) {
+    if (q.kind !== 'arc') continue;
+    try {
+      resolved.push({ id: q.id, poses: resolveReviewArc(set, q, anchors, ground, frames) });
+    } catch (e) {
+      failed.push({ id: q.id, reason: reason(e) });
+    }
+  }
+  return { resolved, failed };
 }
