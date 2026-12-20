@@ -301,7 +301,8 @@ export interface WaterFragment {
  *  - light: `lightAt` with the sun visibility of any placed row (`sunVisibilityOf` without a light texture: the map
  *    inside it, received at the vertex normal, faded to the row's sun sample).
  * The debug outputs: `normal` the wave normal as `n x 0.5 + 0.5`; `visibility` that sun visibility, grey; `roughness`
- * the look's `waterRoughness`, grey (0 in a look without one: the stylised look's water has an accent, not a lobe);
+ * the look's `waterRoughness`, grey (1 in a look without one, as any surface without roughness data reads, `ormOf`
+ * without an ORM texture: the stylised look's water has an accent, not a lobe);
  * `ambient` `waterBodyLight` with sun visibility 0 (the water body's light without the sun); `radiance` the linear
  * result over `max`; each through `toByte`. A stored `role` is the texel as sampled, as for every material. Water is
  * opaque and writes its entity id and depth like any opaque row.
@@ -323,7 +324,7 @@ export function waterFragment(f: FrameRequest, i: WaterInputs): WaterFragment {
   else if (d.kind === 'normal') color = bytes([normal[0] * 0.5 + 0.5, normal[1] * 0.5 + 0.5, normal[2] * 0.5 + 0.5]);
   else if (d.kind === 'visibility') color = grey(visibility);
   else if (d.kind === 'ambient') color = bytes(waterBodyLight(look, { ...light, sunVisibility: 0 }, normal));
-  else color = grey('waterRoughness' in look.params ? look.params.waterRoughness : 0);
+  else color = grey('waterRoughness' in look.params ? look.params.waterRoughness : 1);
   return { color, normal, visibility, depth, light, linear };
 }
 

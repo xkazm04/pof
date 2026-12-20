@@ -74,6 +74,7 @@ export const MATERIAL_RULES = {
   family: 'family must be omitted or one of ground, stone, timber, plaster, fabric, metal, vegetation, painted',
   coverage: 'coverage must be opaque or masked',
   opaqueCutoff: 'an opaque material takes no alphaCutoff',
+  waterOpaque: 'a water material must be opaque',
 } as const;
 
 function materialViolation(c: MaterialCommand): string | undefined {
@@ -88,6 +89,8 @@ function materialViolation(c: MaterialCommand): string | undefined {
   if (!MATERIAL_KIND_CODES.includes(c.kind)) return MATERIAL_RULES.kind;
   if (c.family !== undefined && !MATERIAL_FAMILY_CODES.includes(c.family)) return MATERIAL_RULES.family;
   if (!COVERAGES.includes(c.coverage)) return MATERIAL_RULES.coverage;
+  // The water path has no coverage: it is opaque and writes its depth and id everywhere it is drawn.
+  if (c.kind === 'water' && c.coverage !== 'opaque') return MATERIAL_RULES.waterOpaque;
   if (c.coverage === 'masked') {
     // Compared as float32, the width the boundary carries: a cutoff that rounds onto 0 or 1 there is refused here too.
     if (!(isFiniteF32(c.alphaCutoff) && Math.fround(c.alphaCutoff as number) > 0 && Math.fround(c.alphaCutoff as number) < 1)) return 'a masked material needs alphaCutoff above 0 and below 1';
@@ -119,7 +122,7 @@ export interface CommandLimits { maxTextureSize: number; textureTargets?: readon
  * of 4; sides at most `limits.maxTextureSize` (checked only when `limits` is given); every level exactly `levelBytes`
  * long. Material: factor bytes 0..255, five texture ids (integers 0..4294967295, 0 for none), finite uv numbers, known
  * `wrap`, `vertexColor` and `normalSpace`; then, new in version 3 and in this order: a known `kind`; `family` omitted
- * or known; a known `coverage`; on a `masked` material an `alphaCutoff` above 0 and below 1 (finite as float32), then a
+ * or known; a known `coverage`; a `water` material `opaque`; on a `masked` material an `alphaCutoff` above 0 and below 1 (finite as float32), then a
  * base-colour texture named (`textures[0]` not 0); on an `opaque` material no `alphaCutoff` at all. Coverage never
  * depends on what the texture holds: an `opaque` material ignores alpha whatever its texture stores, and a `masked` one
  * cuts by the alpha it samples (255 everywhere in a texture cooked without alpha, so nothing is cut). Answers the first

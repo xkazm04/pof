@@ -10,8 +10,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as materials from '@pof-std/engine-materials';
 import { LOOKS, type StylisedLook } from '@pof-std/engine-materials';
-import { litFragmentGlsl, skyFragmentGlsl, waterFragmentGlsl } from '../src/gl/litShaders.ts';
-import { litModuleWgsl, skyModuleWgsl, waterModuleWgsl } from '../src/gpu/litShaders.ts';
+import { litFragmentGlsl, skyFragmentGlsl } from '../src/gl/litShaders.ts';
+import { waterFragmentGlsl } from '../src/gl/waterShaders.ts';
+import { litModuleWgsl, skyModuleWgsl } from '../src/gpu/litShaders.ts';
+import { waterModuleWgsl } from '../src/gpu/waterShaders.ts';
 import { accounted, lookConstants } from '../src/lit/lookConstants.ts';
 
 /**
@@ -75,8 +77,8 @@ describe('lit shader sources', () => {
         }
       }
       // The water path: the same terms in both languages.
-      const glWater = glslFunctions(waterFragmentGlsl({ look, masked: true, pass: 'capture' }));
-      const gpuWater = wgslFunctions(waterModuleWgsl({ look, masked: true, pass: 'capture' }));
+      const glWater = glslFunctions(waterFragmentGlsl({ look, pass: 'capture' }));
+      const gpuWater = wgslFunctions(waterModuleWgsl({ look, pass: 'capture' }));
       glWater.delete('saturate');
       glWater.delete('main');
       for (const name of ['fs', 'vs', 'place', 'turned']) gpuWater.delete(name);
@@ -98,14 +100,14 @@ describe('lit shader sources', () => {
     const sources: string[] = [];
     for (const look of ['realistic-v1', 'stylised-v1'] as const) {
       for (const layout of ['pms1', 'terrain'] as const) sources.push(litFragmentGlsl({ look, layout, masked: true, pass: 'capture' }));
-      sources.push(skyFragmentGlsl(look, 'capture'), waterFragmentGlsl({ look, masked: true, pass: 'capture' }));
+      sources.push(skyFragmentGlsl(look, 'capture'), waterFragmentGlsl({ look, pass: 'capture' }));
     }
     const gl = new Set(sources.flatMap((s) => [...glslFunctions(s)]));
     expect([...gl].filter((name) => !named.has(name))).toEqual([]);
     const gpuSources: string[] = [];
     for (const look of ['realistic-v1', 'stylised-v1'] as const) {
       for (const layout of ['pms1', 'terrain'] as const) gpuSources.push(litModuleWgsl({ look, layout, masked: true, pass: 'capture' }));
-      gpuSources.push(skyModuleWgsl(look, 'capture'), waterModuleWgsl({ look, masked: true, pass: 'capture' }));
+      gpuSources.push(skyModuleWgsl(look, 'capture'), waterModuleWgsl({ look, pass: 'capture' }));
     }
     const gpu = new Set(gpuSources.flatMap((s) => [...wgslFunctions(s)]));
     // The WGSL module also holds its entry points and the vertex stage, which the GLSL port keeps in a source of its own.

@@ -8,7 +8,8 @@
 import type { LookId } from '@pof-std/engine-materials';
 import type { MeshLayout } from '@pof-std/engine-render3d';
 import { shadowKey, skyKey, variantKey, INIT_VARIANTS, type DrawPass, type Variant } from '../lit/variants.ts';
-import { FRAME_BLOCK_BINDING, FRAME_BLOCK_NAME, SKY_VERTEX_GLSL, litFragmentGlsl, litVertexGlsl, skyFragmentGlsl, waterFragmentGlsl } from './litShaders.ts';
+import { FRAME_BLOCK_BINDING, FRAME_BLOCK_NAME, SKY_VERTEX_GLSL, litFragmentGlsl, litVertexGlsl, skyFragmentGlsl } from './litShaders.ts';
+import { waterFragmentGlsl } from './waterShaders.ts';
 import { SHADOW_UNIT, shadowFragmentGlsl, shadowVertexGlsl } from './shadowPass.ts';
 import { PMS1_VERTEX_SHADER, ROLE_SAMPLERS, TERRAIN_VERTEX_SHADER, unlitFragmentShader } from './shaders.ts';
 
@@ -115,7 +116,7 @@ export function createGlPrograms(g: WebGL2RenderingContext): GlPrograms {
     if (held) return held;
     const masked = v.coverage === 'masked';
     if (v.shading === 'unlit') return build(key, v.layout === 'pms1' ? PMS1_VERTEX_SHADER : TERRAIN_VERTEX_SHADER, unlitFragmentShader(v.pass, masked), false);
-    if (v.water) return build(key, litVertexGlsl(v.layout), waterFragmentGlsl({ look: v.shading, masked, pass: v.pass }), true);
+    if (v.water) return build(key, litVertexGlsl(v.layout), waterFragmentGlsl({ look: v.shading, pass: v.pass }), true);
     return build(key, litVertexGlsl(v.layout), litFragmentGlsl({ look: v.shading, layout: v.layout, masked, pass: v.pass }), true);
   }
 

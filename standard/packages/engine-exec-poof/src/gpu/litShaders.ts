@@ -21,7 +21,6 @@
 import { LOOKS } from '@pof-std/engine-materials';
 import type { LookDefinition, LookId } from '@pof-std/engine-materials';
 import type { MeshLayout } from '@pof-std/engine-render3d';
-import { WATER_DEPTH_RANGE, WATER_SCALE_B, WATER_SCROLL_A, WATER_SCROLL_B } from '@pof-std/engine-render3d';
 import { FRAME_BLOCK } from '../lit/frameBlock.ts';
 import { floatLiteral, lookConstants, type LookConstant } from '../lit/lookConstants.ts';
 import type { DrawPass } from '../lit/variants.ts';
@@ -30,14 +29,14 @@ import type { DrawPass } from '../lit/variants.ts';
 export const LIT_LOC = { normal: 11, tangent: 12 } as const;
 
 /** The frame block as a uniform struct (`frameBlock.ts` is its layout; every member is a mat4 or a vec4, so the offsets agree). */
-const FRAME_WGSL = `struct Frame {
+export const FRAME_WGSL = `struct Frame {
 ${FRAME_BLOCK.map(([name, type]) => `  ${name}: ${type === 'mat4' ? 'mat4x4<f32>' : 'vec4<f32>'},`).join('\n')}
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
 `;
 
 /** The shadow map a lit module reads (`shadowReceive`), beside the frame uniform. */
-const SHADOW_MAP_WGSL = '@group(0) @binding(1) var shadowMap: texture_depth_2d;\n';
+export const SHADOW_MAP_WGSL = '@group(0) @binding(1) var shadowMap: texture_depth_2d;\n';
 
 const f = floatLiteral;
 const vec = (values: readonly number[]): string => `vec${values.length}<f32>(${values.map(f).join(', ')})`;
@@ -60,7 +59,7 @@ export function lookConstantsWgsl(look: LookDefinition): string {
 /* ------------------------------------------------------------------------------------------- the vertex stage */
 
 /** What the lit vertex stage hands the fragment stage. `pms1` adds the vertex normal and tangent in world space. */
-function litOutput(layout: MeshLayout): string {
+export function litOutput(layout: MeshLayout): string {
   return `struct LitOut {
   @builtin(position) @invariant position: vec4<f32>,
   @location(0) uv: vec2<f32>,
@@ -81,7 +80,7 @@ ${layout === 'pms1' ? '  @location(7) normal: vec3<f32>,\n  @location(8) tangent
  * the vertex normal and tangent taken to world space by the row: `normalize(mat3(model) x n)` (the row is a rotation
  * and a uniform scale). A normal with no length stays the zero vector here; the fragment stage gives it its fallback.
  */
-function litVertex(layout: MeshLayout): string {
+export function litVertex(layout: MeshLayout): string {
   const head = `struct Material { uvTransform: vec4<f32>, flags: u32, alphaCutoff: f32 };
 @group(1) @binding(0) var samp: sampler;
 @group(1) @binding(1) var t0: texture_2d<f32>;
@@ -162,7 +161,7 @@ fn vs(
 /* -------------------------------------------------------------------------------- terms shared by both looks */
 
 /** `vec.ts`, `display.ts` and `sky.ts` of `@pof-std/engine-materials`. */
-const SHARED_TERMS = `
+export const SHARED_TERMS = `
 const UP = vec3<f32>(0.0, 1.0, 0.0);
 const LUMA = vec3<f32>(0.2126, 0.7152, 0.0722);
 
@@ -240,7 +239,7 @@ fn skyColor(direction: vec3<f32>) -> vec3<f32> {
 `;
 
 /** `fog.ts` and `compose.ts`: read by the surface modules only (the sky is not fogged). */
-const SURFACE_TERMS = `
+export const SURFACE_TERMS = `
 // fog.ts fogOpticalDepth: fogDensity x distance x exp(-k cameraHeight) x g(k (height - cameraHeight)),
 // g(x) = (1 - exp(-x)) / x, and 1 - x/2 where |x| < 0.001; exponents clamped to -50..50, distance to 0..1e7.
 fn fogOpticalDepth(distanceToEye: f32, height: f32, cameraHeight: f32) -> f32 {
@@ -301,7 +300,7 @@ struct Surface {
 /* -------------------------------------------------------------------------------------- the realistic look */
 
 /** `realistic.ts`: every term of the realistic look, then `shadeLit` as that look. */
-const REALISTIC_TERMS = `
+export const REALISTIC_TERMS = `
 // sky.ts sunLight: sunRadiance x clamp(sunVisibility, 0, 1) x sunElevationFade.
 fn sunLight(sunVisibility: f32) -> vec3<f32> {
   let sunDirection = normalizeOr(frame.sunDirection.xyz, UP);
@@ -425,7 +424,7 @@ fn shadeLit(s: Surface, sunVisibility: f32, view: vec3<f32>, distanceToEye: f32,
 /* --------------------------------------------------------------------------------------- the stylised look */
 
 /** `stylised.ts` and `distancePlanes` of `fog.ts`: every term of the stylised look, then `shadeLit` as that look. */
-const STYLISED_TERMS = `
+export const STYLISED_TERMS = `
 // fog.ts distancePlanes: x = clamp(amount, 0, 1) x fogPlanes, i = floor(x), f = x - i,
 // (i + smoothstep(0.5 - w, 0.5 + w, f)) / fogPlanes, w = fogPlaneSoftness.
 fn distancePlanes(amount: f32) -> f32 {
@@ -528,7 +527,7 @@ fn shadeLit(s: Surface, sunVisibility: f32, view: vec3<f32>, distanceToEye: f32,
 /* ------------------------------------------------------------------- the boundary's rules (litRules.ts) */
 
 /** `litRules.ts`: which texel, factor, vertex and row value becomes which shading input. `material.flags` is `FLAG` of `drawGroups.ts`. */
-function ruleTerms(layout: MeshLayout): string {
+export function ruleTerms(layout: MeshLayout): string {
   const pms1 = layout === 'pms1';
   return `
 // shading.ts srgbToLinear, on a value in 0..1.
@@ -690,7 +689,7 @@ fn shadowReceive(position: vec3<f32>, geometricNormal: vec3<f32>) -> vec2<f32> {
 }
 `;
 
-const OUTPUTS: Record<DrawPass, string> = {
+export const OUTPUTS: Record<DrawPass, string> = {
   capture: 'struct FsOut {\n  @location(0) color: vec4<f32>,\n  @location(1) entity: u32,\n};\n',
   present: '',
 };
@@ -787,142 +786,6 @@ fn viewRay(pixel: vec4<f32>) -> vec3<f32> {
 fn fs(@builtin(position) pixel: vec4<f32>) -> ${capture ? 'FsOut' : '@location(0) vec4<f32>'} {
   let colour = vec4<f32>(toDisplay(skyColor(viewRay(pixel)), frame.fog.z), 1.0);
 ${capture ? '  var out: FsOut;\n  out.color = colour;\n  out.entity = 0u;\n  return out;' : '  return colour;'}
-}
-`;
-}
-
-/* -------------------------------------------------------------------------------------------- the water path */
-
-/** `water.ts` of `@pof-std/engine-materials`, and `lookFogAmount` of `fog.ts`, as each look evaluates them; the twin of the GLSL. */
-function waterTerms(stylised: boolean): string {
-  return `
-// fog.ts lookFogAmount: ${stylised ? 'distancePlanes(fogAmount) in the stylised look' : 'fogAmount in the realistic look'}.
-fn lookFogAmount(distanceToEye: f32, height: f32, cameraHeight: f32) -> f32 {
-  return ${stylised ? 'distancePlanes(fogAmount(distanceToEye, height, cameraHeight))' : 'fogAmount(distanceToEye, height, cameraHeight)'};
-}
-${stylised ? `
-// realistic.ts schlick: f0 + (1 - f0)(1 - cosine)^5, the fifth power by multiplication (water's reflectance, both looks).
-fn schlick(f0: f32, cosine: f32) -> f32 {
-  let m = 1.0 - cosine;
-  let m2 = m * m;
-  let weight = m2 * m2 * m;
-  return f0 + (1.0 - f0) * weight;
-}
-` : ''}
-// water.ts waterBodyLight: ${stylised ? 'stylisedSunLight x bandLight(N.L) + stylisedShade(N)' : 'sunLight x clamp(N.L, 0, 1) + hemisphereAmbient(N)'}.
-fn waterBodyLight(n: vec3<f32>, sunVisibility: f32) -> vec3<f32> {
-  let nDotL = dot(n, normalizeOr(frame.sunDirection.xyz, UP));
-  return ${stylised ? 'stylisedSunLight(sunVisibility) * bandLight(nDotL) + stylisedShade(n)' : 'sunLight(sunVisibility) * saturate(nDotL) + hemisphereAmbient(n)'};
-}
-
-// water.ts waterGlint, before the shore fade, H = normalize(L + V) (N when they are opposed), every cosine clamped to 0..1:
-${stylised
-    ? `// waterAccent x smoothstep(waterAccentEdge - w, waterAccentEdge + w, N.H) x stylisedSunLight, w = waterAccentSoftness.
-fn waterGlint(n: vec3<f32>, v: vec3<f32>, sunVisibility: f32) -> vec3<f32> {
-  let sunDirection = normalizeOr(frame.sunDirection.xyz, UP);
-  let h = normalizeOr(sunDirection + v, n);
-  let nDotH = saturate(dot(n, h));
-  let accent = waterAccent * smoothstep(waterAccentEdge - waterAccentSoftness, waterAccentEdge + waterAccentSoftness, nDotH);
-  return stylisedSunLight(sunVisibility) * accent;
-}`
-    : `// schlick(waterF0, V.H) x specularLobe(waterRoughness, roughnessFloor, N.L, N.V, N.H) x N.L x sunLight; 1 - N.H^2 as |N x H|^2
-// where N.H is above 0 and 1 where the clamp made it 0, as sunSpecular does.
-fn waterGlint(n: vec3<f32>, v: vec3<f32>, sunVisibility: f32) -> vec3<f32> {
-  let sunDirection = normalizeOr(frame.sunDirection.xyz, UP);
-  let h = normalizeOr(sunDirection + v, n);
-  let nDotH = saturate(dot(n, h));
-  let nDotL = saturate(dot(n, sunDirection));
-  let nCrossH = cross(n, h);
-  let oneMinusNDotH2 = select(1.0, dot(nCrossH, nCrossH), dot(n, h) > 0.0);
-  let lobe = specularLobe(waterRoughness, roughnessFloor, nDotL, saturate(dot(n, v)), nDotH, oneMinusNDotH2) * nDotL;
-  return sunLight(sunVisibility) * (schlick(waterF0, saturate(dot(v, h))) * lobe);
-}`}
-
-// water.ts waterColor: d = max(depth, 0); colour = mix(waterDeep, waterShallow, exp(-waterExtinction d));
-// body = colour x waterBodyLight(N); shore = 1 - exp(-waterShoreFade d); F = schlick(waterF0, clamp(N.V, 0, 1));
-// surface = mix(body, skyGradient(reflectView(V, N)), F x shore); lit = surface + waterGlint x shore;
-// result = mix(lit, fogColor, lookFogAmount). A normal with no length counts as up, a view with no length as the normal.
-fn waterColor(depth: f32, normal: vec3<f32>, sunVisibility: f32, view: vec3<f32>, distanceToEye: f32, height: f32, cameraHeight: f32) -> vec3<f32> {
-  let n = normalizeOr(normal, UP);
-  let v = normalizeOr(view, n);
-  let d = max(depth, 0.0);
-  let colour = mix(waterDeep, waterShallow, vec3<f32>(exp(-waterExtinction * d)));
-  let body = colour * waterBodyLight(n, sunVisibility);
-  let shore = 1.0 - exp(-waterShoreFade * d);
-  let reflectance = schlick(waterF0, saturate(dot(n, v)));
-  let surface = mix(body, skyGradient(reflectView(v, n)), vec3<f32>(reflectance * shore));
-  let lit = surface + waterGlint(n, v, sunVisibility) * shore;
-  return applyFog(lit, fogColor(), lookFogAmount(distanceToEye, height, cameraHeight));
-}
-`;
-}
-
-/** `waterUv` and `waterNormal` of `litRules.ts`, with the contract's scroll and scale constants. */
-const WATER_RULE_TERMS = `
-const WATER_SCROLL_A = ${vec([...WATER_SCROLL_A])};
-const WATER_SCROLL_B = ${vec([...WATER_SCROLL_B])};
-const WATER_SCALE_B: f32 = ${f(WATER_SCALE_B)};
-const WATER_DEPTH_RANGE: f32 = ${f(WATER_DEPTH_RANGE)};
-
-// litRules.ts waterUv: a = uv + t x WATER_SCROLL_A / 60 (xy), b = uv x WATER_SCALE_B + t x WATER_SCROLL_B / 60 (zw).
-fn waterUv(uv: vec2<f32>, t: f32) -> vec4<f32> {
-  return vec4<f32>(uv + (t * WATER_SCROLL_A) / 60.0, uv * WATER_SCALE_B + (t * WATER_SCROLL_B) / 60.0);
-}
-
-// litRules.ts waterNormal: each sample decoded as a tangent-space texel (bytes / 255 x 2 - 1), the whiteout blend
-// normalize(a.x + b.x, a.y + b.y, a.z x b.z) ((0, 0, 1) when it has no length), then to world space by the row's tangent
-// frame as shadingNormal does: normalize(T n.x + B n.y + N n.z), B = cross(N, T) x sign. Without a normal texture: N.
-fn waterNormal(sampledA: vec3<f32>, sampledB: vec3<f32>, n: vec3<f32>, v: LitOut) -> vec3<f32> {
-  if (!has(1u)) { return n; }
-  let a = storedOf(sampledA, 1u) * 2.0 - 1.0;
-  let b = storedOf(sampledB, 1u) * 2.0 - 1.0;
-  let ts = normalizeOr(vec3<f32>(a.x + b.x, a.y + b.y, a.z * b.z), vec3<f32>(0.0, 0.0, 1.0));
-  let t = normalizeOr(v.tangent.xyz, vec3<f32>(0.0));
-  let bitangent = cross(n, t) * v.tangent.w;
-  return normalizeOr(t * ts.x + bitangent * ts.y + n * ts.z, n);
-}
-`;
-
-export interface WaterModuleOptions { look: LookId; masked: boolean; pass: DrawPass }
-
-/**
- * The module of the water path (`waterFragment` of `litRules.ts`) on the `pms1` layout: the lit vertex entry `vs` and a
- * fragment entry `fs` that samples the normal texture at `waterUv`'s two places with the look's `normalMipBias`, builds
- * the wave normal, the depth from the vertex colour's alpha and a placed row's sun visibility, and writes `toDisplay` of
- * `waterColor` or the frame's debug output. The twin of `gl/litShaders.ts`'s `waterFragmentGlsl`.
- */
-export function waterModuleWgsl(o: WaterModuleOptions, look: LookDefinition = LOOKS[o.look]): string {
-  const stylised = look.id === 'stylised-v1';
-  const capture = o.pass === 'capture';
-  const roughness = 'waterRoughness' in look.params ? 'waterRoughness' : '0.0';
-  return `${FRAME_WGSL}${SHADOW_MAP_WGSL}${litOutput('pms1')}${OUTPUTS[o.pass]}
-${lookConstantsWgsl(look)}
-${litVertex('pms1')}${SHARED_TERMS}${SURFACE_TERMS}${stylised ? STYLISED_TERMS : REALISTIC_TERMS}${waterTerms(stylised)}${ruleTerms('pms1')}${WATER_RULE_TERMS}
-@fragment
-fn fs(v: LitOut) -> ${capture ? 'FsOut' : '@location(0) vec4<f32>'} {
-  // Every sample first: the base colour (a masked material's cut) and the normal texture at the two scrolled places.
-  let baseTexel = textureSample(t0, samp, v.uv);
-  let uvs = waterUv(v.uv, frame.material.x);
-  let waveA = textureSampleBias(t1, samp, uvs.xy, normalMipBias);
-  let waveB = textureSampleBias(t1, samp, uvs.zw, normalMipBias);
-${o.masked ? '  if (!covered(fragmentAlpha(baseTexel.a, v))) { discard; }\n' : ''}
-  let n = vertexNormal(v);
-  let wave = waterNormal(waveA.rgb, waveB.rgb, n, v);
-  // A placed row's sun visibility: no light texture, the map received at the vertex normal, faded to the row's sun sample.
-  let sunVisibility = sunVisibilityOf(vec3<f32>(0.0), false, v, v.world, n);
-  let depth = v.color0.a * WATER_DEPTH_RANGE;
-  let toEye = frame.eye.xyz - v.world;
-  let radiance = waterColor(depth, wave, sunVisibility, toEye, length(toEye), v.world.y, frame.eye.y);
-
-  let code = i32(frame.debug.x + 0.5);
-  var written: vec3<f32>;
-  if (code == 0) { written = toDisplay(radiance, frame.fog.z); }
-  else if (code == 1) { written = wave * 0.5 + 0.5; }
-  else if (code == 2) { written = vec3<f32>(sunVisibility); }
-  else if (code == 3) { written = waterBodyLight(wave, 0.0); }
-  else if (code == 4) { written = vec3<f32>(${roughness}); }
-  else { written = radiance / frame.debug.y; }
-${capture ? '  var out: FsOut;\n  out.color = vec4<f32>(written, 1.0);\n  out.entity = v.entity;\n  return out;' : '  return vec4<f32>(written, 1.0);'}
 }
 `;
 }

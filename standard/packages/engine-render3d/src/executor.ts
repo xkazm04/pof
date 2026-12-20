@@ -373,8 +373,8 @@ export type ResourceResult =
  * - Fog, exposure and the display curve as `waterColor` and `toDisplay` state. It is opaque, depth-tested and
  *   depth-writing, and writes its entity id like any opaque row.
  * - Debug outputs on water: `role` the stored texels of the role's texture, as for any material; `normal` the wave
- *   normal; `visibility` the sun visibility above; `roughness` the look's `waterRoughness` as a grey level (0 in a look
- *   without one); `ambient` `waterBodyLight` with sun visibility 0; `radiance` `waterColor`'s linear result over `max`.
+ *   normal; `visibility` the sun visibility above; `roughness` the look's `waterRoughness` as a grey level (1 in a look
+ *   without one, as any surface without roughness data reads); `ambient` `waterBodyLight` with sun visibility 0; `radiance` `waterColor`'s linear result over `max`.
  *
  * Background. A pixel no fragment covers has entity id 0 and depth 1. In a lit frame it shows the sky (`background`):
  * `skyColor(look, light, direction)` through the frame's `lighting.exposure` and the look's display curve, where `direction` is the world

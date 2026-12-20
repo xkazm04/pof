@@ -389,7 +389,8 @@ describe('the water path (ledger R44)', () => {
     expect(w.color).toEqual(toDisplay(LOOKS['realistic-v1'], w.linear, f.lighting!.exposure).map(toByte));
     expect(waterFragment({ ...f, debugOutput: { kind: 'roughness' } }, i).color).toEqual([31, 31, 31]); // 0.12 of the realistic look
     const stylised = { ...f, lighting: { ...lighting(), look: 'stylised-v1' as const, lookHash: lookHash(LOOKS['stylised-v1']) } };
-    expect(waterFragment({ ...stylised, debugOutput: { kind: 'roughness' } }, i).color).toEqual([0, 0, 0]);
+    // The stylised look has no water roughness: a surface without roughness data reads 1, as `ormOf` without an ORM texture.
+    expect(waterFragment({ ...stylised, debugOutput: { kind: 'roughness' } }, i).color).toEqual([255, 255, 255]);
     expect(waterFragment({ ...f, debugOutput: { kind: 'visibility' } }, { ...i, light: [128, 255] }).color).toEqual([128, 128, 128]);
   });
 });

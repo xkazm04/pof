@@ -135,6 +135,15 @@ describe('commandViolation: the material rules of version 3', () => {
     expect(broken(noCoverage as MaterialCommand)).toBe('command 2: coverage must be opaque or masked');
   });
 
+  it('a water material is opaque: a masked one is refused, before its cutoff is read', () => {
+    const masked = maskedMaterial(1, [255, 255, 255, 255], 4, 0.5);
+    expect(broken({ ...masked, kind: 'water' })).toBe('command 2: a water material must be opaque');
+    expect(broken({ ...masked, kind: 'water', alphaCutoff: 7 })).toBe('command 2: a water material must be opaque');
+    expect(broken({ ...base(), kind: 'water', coverage: 'opaque' })).toBeUndefined();
+    // The encoding carries it, so the rule is the decoder's caller's: commandViolation, as for a cutoff outside 0..1.
+    expect(MATERIAL_RULES.waterOpaque).toBe('a water material must be opaque');
+  });
+
   it('a masked material needs a cutoff above 0 and below 1, finite as float32', () => {
     const masked = maskedMaterial(1, [255, 255, 255, 255], 4, 0.5);
     for (const alphaCutoff of [0, 1, -0.1, 1.5, Number.NaN, Infinity, 1e39]) {

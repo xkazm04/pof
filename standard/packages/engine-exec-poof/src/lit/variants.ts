@@ -18,7 +18,10 @@ export interface Variant {
   coverage: Coverage;
   shading: Shading;
   pass: DrawPass;
-  /** A material of kind `water` in a frame shaded in a look: the water path (`waterFragment` of the contract). */
+  /**
+   * A material of kind `water` in a frame shaded in a look: the water path (`waterFragment` of the contract). Its coverage
+   * is always `opaque`: `commandViolation` refuses a masked water material, so no masked water variant exists.
+   */
   water?: true;
 }
 
