@@ -7,7 +7,8 @@
  *  - group 0, the frame: projection, view and the debug role (-1 for none);
  *  - group 1, the material: the sampler of its wrap, the five role textures (a 1 x 1 white texture where a role is
  *    empty) and its uv transform, flags (`FLAG` in `drawGroups.ts`) and alpha cutoff;
- *  - group 2, a pms1 mesh's decode (position offset and scale, uv offset and scale); terrain needs none.
+ *  - group 2, a pms1 or skin1 mesh's decode (position offset and scale, uv offset and scale); terrain needs none;
+ *  - group 3, a skin1 pipeline's palettes, in the module of its own (`SKIN1_WGSL` below).
  *
  * Vertex stage (plan decision D6): `world = model * local` first, then `clip = projection * (view * world)`, in 32-bit
  * float, with the position `@invariant`. WebGPU clips z to 0..w and maps z/w straight to depth 0..1, which is already
@@ -25,6 +26,7 @@
  * times the row tint's (no texture counts as 1), is below the material's cutoff is cut from the colour, the entity id
  * and the depth alike. The cut comes after every texture sample.
  */
+import { SKIN_INPUTS_WGSL, SKIN_WGSL } from './skin.ts';
 
 /** Vertex attribute locations shared by the shader and the pipelines' vertex buffer layouts. */
 export const LOC = {
@@ -195,5 +197,32 @@ fn fs_present_masked(v: VsOut) -> @location(0) vec4<f32> {
   let colour = shaded(v);
   if (!covered(v)) { discard; }
   return colour;
+}
+`;
+
+/**
+ * The unlit module of `skin1`: `WGSL` as it is, then the skinning (`SKIN_WGSL` of `skin.ts`, the palette at group 3) and
+ * a vertex entry `vs_skin1`, `vs_pms1`'s with the decoded position skinned in the row's object space before the row
+ * places it. The fragment entries are `WGSL`'s own. A module of its own, so the module every unskinned pipeline is built
+ * from is unchanged.
+ */
+export const SKIN1_WGSL = /* wgsl */ `${WGSL}
+${SKIN_WGSL}
+@vertex
+fn vs_skin1(
+  @location(0) q: vec4<f32>,
+  @location(1) m0: vec4<f32>,
+  @location(2) m1: vec4<f32>,
+  @location(3) m2: vec4<f32>,
+  @location(4) m3: vec4<f32>,
+  @location(5) color: vec4<f32>,
+  @location(6) entity: u32,
+  @location(7) uvq: vec2<f32>,
+  @location(8) tint: vec4<f32>,
+  @location(9) rowTint: vec3<f32>,
+  @location(10) rowLight: vec4<f32>,
+${SKIN_INPUTS_WGSL}) -> VsOut {
+  let local = skinPoint(skinOf(paletteBase, joints, weights), decode.positionOffset.xyz + q.xyz * decode.positionScale.xyz);
+  return place(local, decode.uv.xy + uvq * decode.uv.zw, tint, m0, m1, m2, m3, color, entity, rowTint, rowLight);
 }
 `;

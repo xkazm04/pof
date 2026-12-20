@@ -21,6 +21,7 @@ import type { MeshLayout } from '@pof-std/engine-render3d';
 import { FRAME_BLOCK } from '../lit/frameBlock.ts';
 import { floatLiteral, lookConstants, type LookConstant } from '../lit/lookConstants.ts';
 import type { DrawPass } from '../lit/variants.ts';
+import { SKIN_GLSL } from './skin.ts';
 
 /** Attribute locations of the lit vertex shaders: those of the unlit ones (`shaders.ts` `LOC`), then the vertex normal and tangent of `pms1`. */
 export const LIT_LOC = { normal: 11, tangent: 12 } as const;
@@ -61,9 +62,14 @@ export function lookConstantsGlsl(look: LookDefinition): string {
  * world position, the row's tint and light sample, and on `pms1` the vertex normal and tangent taken to world space by
  * the row: `normalize(mat3(model) x n)` (the row is a rotation and a uniform scale). A normal with no length stays the
  * zero vector here; the fragment stage gives it its fallback.
+ *
+ * `skin1` is `pms1`'s shader with skinning (`SKIN_GLSL` of `skin.ts`): the decoded position, the normal and the tangent
+ * are skinned in the row's object space first, the normal and tangent by the palette's rotations alone, then turned by
+ * the row as `pms1`'s are (`normalize(mat3(model) x n')`, the contract's order).
  */
 export function litVertexGlsl(layout: MeshLayout): string {
-  const pms1 = layout === 'pms1';
+  const skin = layout === 'skin1';
+  const pms1 = layout === 'pms1' || skin;
   return `#version 300 es
 invariant gl_Position;
 ${FRAME_GLSL}
@@ -110,10 +116,13 @@ vec3 turned(vec3 v) {
   float lengthSquared = dot(w, w);
   return lengthSquared > 1e-12 ? w * inversesqrt(lengthSquared) : vec3(0.0);
 }
-void main() {
-  v_normal = turned(a_normal.xyz);
+${skin ? SKIN_GLSL : ''}void main() {
+${skin ? `  fetchJoints();
+  v_normal = turned(skinDirection(a_normal.xyz));
+  v_tangent = vec4(turned(skinDirection(a_tangent.xyz)), a_tangent.w);
+  place(skinPoint(u_positionOffset + a_position.xyz * u_positionScale), u_uvDecode.xy + a_uv * u_uvDecode.zw, a_tint);` : `  v_normal = turned(a_normal.xyz);
   v_tangent = vec4(turned(a_tangent.xyz), a_tangent.w);
-  place(u_positionOffset + a_position.xyz * u_positionScale, u_uvDecode.xy + a_uv * u_uvDecode.zw, a_tint);
+  place(u_positionOffset + a_position.xyz * u_positionScale, u_uvDecode.xy + a_uv * u_uvDecode.zw, a_tint);`}
 }` : `layout(location = 0) in vec3 a_position;
 layout(location = 7) in vec2 a_uv;
 void main() {
@@ -506,7 +515,8 @@ Shaded shadeLit(Surface s, float sunVisibility, vec3 view, float distanceToEye, 
  * (`FLAG` in `drawGroups.ts`).
  */
 export function ruleTerms(layout: MeshLayout): string {
-  const pms1 = layout === 'pms1';
+  // skin1 is pms1's vertex layout with joints and weights: its fragment stage is pms1's.
+  const pms1 = layout !== 'terrain';
   return `
 // shading.ts srgbToLinear, on a value in 0..1.
 vec3 srgbToLinear(vec3 c) {
@@ -683,7 +693,7 @@ flat in vec4 v_factor;
 flat in uint v_entity;
 flat in vec3 v_rowTint;
 flat in vec3 v_rowLight;
-${layout === 'pms1' ? 'in vec3 v_normal;\nin vec4 v_tangent;' : ''}
+${layout !== 'terrain' ? 'in vec3 v_normal;\nin vec4 v_tangent;' : ''}
 uniform sampler2D u_t0;
 uniform sampler2D u_t1;
 uniform sampler2D u_t2;
@@ -736,7 +746,7 @@ ${o.masked ? '  if (!covered(fragmentAlpha(baseTexel.a))) discard;\n' : ''}
   s.baseColor = baseColorOf(baseTexel.rgb);
   s.baseColorCoarse = ${stylised ? 'baseColorOf(coarseTexel.rgb)' : 's.baseColor'};
   s.normal = shadingNormal(normalTexel.rgb, n);
-  s.geometricNormal = ${o.layout === 'pms1' ? 'n' : 's.normal'};
+  s.geometricNormal = ${o.layout !== 'terrain' ? 'n' : 's.normal'};
   s.occlusion = orm.r;
   s.roughness = orm.g;
   s.metallic = orm.b;

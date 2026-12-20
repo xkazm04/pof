@@ -24,6 +24,7 @@ import type { MeshLayout } from '@pof-std/engine-render3d';
 import { FRAME_BLOCK } from '../lit/frameBlock.ts';
 import { floatLiteral, lookConstants, type LookConstant } from '../lit/lookConstants.ts';
 import type { DrawPass } from '../lit/variants.ts';
+import { SKIN_INPUTS_WGSL, SKIN_WGSL } from './skin.ts';
 
 /** Vertex attribute locations of the lit modules beyond the unlit ones (`shaders.ts` `LOC`): the vertex normal and tangent of `pms1`. */
 export const LIT_LOC = { normal: 11, tangent: 12 } as const;
@@ -69,7 +70,7 @@ export function litOutput(layout: MeshLayout): string {
   @location(4) @interpolate(flat) entity: u32,
   @location(5) @interpolate(flat) rowTint: vec3<f32>,
   @location(6) @interpolate(flat) rowLight: vec3<f32>,
-${layout === 'pms1' ? '  @location(7) normal: vec3<f32>,\n  @location(8) tangent: vec4<f32>,\n' : ''}};
+${layout !== 'terrain' ? '  @location(7) normal: vec3<f32>,\n  @location(8) tangent: vec4<f32>,\n' : ''}};
 `;
 }
 
@@ -79,8 +80,13 @@ ${layout === 'pms1' ? '  @location(7) normal: vec3<f32>,\n  @location(8) tangent
  * frame projection's convention). It also passes on the world position, the row's tint and light sample, and on `pms1`
  * the vertex normal and tangent taken to world space by the row: `normalize(mat3(model) x n)` (the row is a rotation
  * and a uniform scale). A normal with no length stays the zero vector here; the fragment stage gives it its fallback.
+ *
+ * `skin1` is `pms1`'s entry with skinning (`SKIN_WGSL` of `skin.ts`, the palette at group 3): the decoded position,
+ * the normal and the tangent are skinned in the row's object space first, the normal and tangent by the palette's
+ * rotations alone, then turned by the row as `pms1`'s are (`normalize(mat3(model) x n')`, the contract's order).
  */
 export function litVertex(layout: MeshLayout): string {
+  const skin = layout === 'skin1';
   const head = `struct Material { uvTransform: vec4<f32>, flags: u32, alphaCutoff: f32 };
 @group(1) @binding(0) var samp: sampler;
 @group(1) @binding(1) var t0: texture_2d<f32>;
@@ -132,7 +138,7 @@ fn turned(v: vec3<f32>, m0: vec4<f32>, m1: vec4<f32>, m2: vec4<f32>) -> vec3<f32
   let lengthSquared = dot(w, w);
   return select(vec3<f32>(0.0), w * inverseSqrt(lengthSquared), lengthSquared > 1e-12);
 }
-
+${skin ? SKIN_WGSL : ''}
 @vertex
 fn vs(
   @location(0) q: vec4<f32>,
@@ -148,11 +154,15 @@ fn vs(
   @location(10) rowLight: vec4<f32>,
   @location(${LIT_LOC.normal}) normal: vec4<f32>,
   @location(${LIT_LOC.tangent}) tangent: vec4<f32>,
-) -> LitOut {
-  let local = decode.positionOffset.xyz + q.xyz * decode.positionScale.xyz;
+${skin ? SKIN_INPUTS_WGSL : ''}) -> LitOut {
+${skin ? `  let skin = skinOf(paletteBase, joints, weights);
+  let local = skinPoint(skin, decode.positionOffset.xyz + q.xyz * decode.positionScale.xyz);
+  var out = place(local, decode.uv.xy + uvq * decode.uv.zw, tint, m0, m1, m2, m3, factor, entity, rowTint, rowLight);
+  out.normal = turned(skinDirection(skin, normal.xyz), m0, m1, m2);
+  out.tangent = vec4<f32>(turned(skinDirection(skin, tangent.xyz), m0, m1, m2), tangent.w);` : `  let local = decode.positionOffset.xyz + q.xyz * decode.positionScale.xyz;
   var out = place(local, decode.uv.xy + uvq * decode.uv.zw, tint, m0, m1, m2, m3, factor, entity, rowTint, rowLight);
   out.normal = turned(normal.xyz, m0, m1, m2);
-  out.tangent = vec4<f32>(turned(tangent.xyz, m0, m1, m2), tangent.w);
+  out.tangent = vec4<f32>(turned(tangent.xyz, m0, m1, m2), tangent.w);`}
   return out;
 }
 `;
@@ -536,7 +546,8 @@ fn shadeLit(s: Surface, sunVisibility: f32, view: vec3<f32>, distanceToEye: f32,
 
 /** `litRules.ts`: which texel, factor, vertex and row value becomes which shading input. `material.flags` is `FLAG` of `drawGroups.ts`. */
 export function ruleTerms(layout: MeshLayout): string {
-  const pms1 = layout === 'pms1';
+  // skin1 is pms1's vertex layout with joints and weights: its fragment stage is pms1's.
+  const pms1 = layout !== 'terrain';
   return `
 // shading.ts srgbToLinear, on a value in 0..1.
 fn srgbToLinear(c: vec3<f32>) -> vec3<f32> {
@@ -747,7 +758,7 @@ ${o.masked ? '  if (!covered(fragmentAlpha(baseTexel.a, v))) { discard; }\n' : '
   s.baseColor = baseColorOf(baseTexel.rgb, v);
   s.baseColorCoarse = ${stylised ? 'baseColorOf(coarseTexel.rgb, v)' : 's.baseColor'};
   s.normal = shadingNormal(normalTexel.rgb, n, v);
-  s.geometricNormal = ${o.layout === 'pms1' ? 'n' : 's.normal'};
+  s.geometricNormal = ${o.layout !== 'terrain' ? 'n' : 's.normal'};
   s.occlusion = orm.r;
   s.roughness = orm.g;
   s.metallic = orm.b;

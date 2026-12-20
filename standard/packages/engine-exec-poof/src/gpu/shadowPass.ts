@@ -18,6 +18,7 @@
  */
 import type { MeshLayout } from '@pof-std/engine-render3d';
 import { FRAME_BLOCK } from '../lit/frameBlock.ts';
+import { SKIN_INPUTS_WGSL, SKIN_WGSL } from './skin.ts';
 import { TEXTURE_USAGE } from './targets.ts';
 
 export const SHADOW_FORMAT: GPUTextureFormat = 'depth32float';
@@ -33,16 +34,19 @@ ${FRAME_BLOCK.map(([name, type]) => `  ${name}: ${type === 'mat4' ? 'mat4x4<f32>
 /**
  * The shadow module of a layout and coverage: `vs`, `world = model * local` then `clip = shadowMatrix * world` (affine),
  * and for a masked caster `fs`, `covered` of `litRules.ts`. Group 0 is the frame uniform; group 1 the material (a masked
- * caster's; an opaque one's pipeline has an empty group there); group 2 a `pms1` mesh's decode.
+ * caster's; an opaque one's pipeline has an empty group there); group 2 a `pms1` mesh's decode. `skin1` is `pms1`'s
+ * with the decoded position skinned first (`SKIN_WGSL` of `skin.ts`, the palette at group 3), so a posed caster casts
+ * the posed shape.
  */
 export function shadowModuleWgsl(layout: MeshLayout, masked: boolean): string {
-  const pms1 = layout === 'pms1';
+  const skin = layout === 'skin1';
+  const pms1 = layout === 'pms1' || skin;
   const material = `struct Material { uvTransform: vec4<f32>, flags: u32, alphaCutoff: f32 };
 @group(1) @binding(0) var samp: sampler;
 @group(1) @binding(1) var t0: texture_2d<f32>;
 @group(1) @binding(6) var<uniform> material: Material;
 `;
-  return `${FRAME_WGSL}${masked ? material : ''}${pms1 ? 'struct Decode { positionOffset: vec4<f32>, positionScale: vec4<f32>, uv: vec4<f32> };\n@group(2) @binding(0) var<uniform> decode: Decode;\n' : ''}
+  return `${FRAME_WGSL}${masked ? material : ''}${pms1 ? 'struct Decode { positionOffset: vec4<f32>, positionScale: vec4<f32>, uv: vec4<f32> };\n@group(2) @binding(0) var<uniform> decode: Decode;\n' : ''}${skin ? SKIN_WGSL : ''}
 struct ShadowOut {
   @builtin(position) position: vec4<f32>,
   @location(0) uv: vec2<f32>,
@@ -68,8 +72,10 @@ fn vs(
   @location(5) factor: vec4<f32>,
   @location(7) uv: vec2<f32>,
   @location(10) rowLight: vec4<f32>,
-) -> ShadowOut {
-  ${pms1
+${skin ? SKIN_INPUTS_WGSL : ''}) -> ShadowOut {
+  ${skin
+    ? 'return place(skinPoint(skinOf(paletteBase, joints, weights), decode.positionOffset.xyz + position.xyz * decode.positionScale.xyz), decode.uv.xy + uv * decode.uv.zw, m0, m1, m2, m3, factor, rowLight);'
+    : pms1
     ? 'return place(decode.positionOffset.xyz + position.xyz * decode.positionScale.xyz, decode.uv.xy + uv * decode.uv.zw, m0, m1, m2, m3, factor, rowLight);'
     : 'return place(position, uv, m0, m1, m2, m3, factor, rowLight);'}
 }

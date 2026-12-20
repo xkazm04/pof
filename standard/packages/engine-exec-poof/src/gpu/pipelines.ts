@@ -7,17 +7,19 @@
  *
  * Bind groups: group 0 the frame (the unlit frame uniform; for a lit surface and the sky the lit frame block with the
  * shadow map beside it; for the shadow pass the lit frame block alone), group 1 the material (an empty group for an
- * opaque caster), group 2 a pms1 mesh's decode. The sky's pipeline has group 0 only.
+ * opaque caster), group 2 a pms1 or skin1 mesh's decode, group 3 a skin1 pipeline's palettes (`skin.ts`). The sky's
+ * pipeline has group 0 only. A skin1 pipeline also reads vertex buffer 2, the instances' palette bases.
  */
 import type { LookId } from '@pof-std/engine-materials';
-import type { MeshLayout, UnskinnedLayout } from '@pof-std/engine-render3d';
+import type { MeshLayout } from '@pof-std/engine-render3d';
 import { PMS1_LAYOUT_OFFSETS } from '@pof-std/engine-render3d';
 import { INSTANCE_BYTES, INSTANCE_OFFSETS } from '../drawGroups.ts';
 import { INIT_VARIANTS, shadowKey, skyKey, variantKey, type DrawPass, type Variant } from '../lit/variants.ts';
 import { LIT_LOC, litModuleWgsl, skyModuleWgsl } from './litShaders.ts';
 import { waterModuleWgsl } from './waterShaders.ts';
-import { LOC, WGSL } from './shaders.ts';
+import { LOC, SKIN1_WGSL, WGSL } from './shaders.ts';
 import { SHADOW_FORMAT, shadowModuleWgsl } from './shadowPass.ts';
+import { PALETTE_BASE_BUFFER, SKIN_VERTEX_ATTRIBUTES } from './skin.ts';
 import { COLOR_FORMAT, DEPTH_FORMAT, ID_FORMAT } from './targets.ts';
 
 /** The bind group layouts and the pipeline layouts every pipeline is built against. */
@@ -30,12 +32,14 @@ export interface GpuLayouts {
   mesh: GPUBindGroupLayout;
   /** No binding: group 1 of an opaque caster's pipeline, which reads no material. */
   empty: GPUBindGroupLayout;
-  /** Unlit surfaces, and masked casters: [frame, material, (mesh)]. */
-  pipelines: Record<UnskinnedLayout, GPUPipelineLayout>;
-  /** Lit surfaces: [litFrame, material, (mesh)]. */
-  lit: Record<UnskinnedLayout, GPUPipelineLayout>;
-  /** Opaque casters: [frame, empty, mesh] on pms1, [frame] on terrain. */
-  shadowOpaque: Record<UnskinnedLayout, GPUPipelineLayout>;
+  /** A skin1 pipeline's palettes: one read-only storage buffer, read by the vertex stage. */
+  palette: GPUBindGroupLayout;
+  /** Unlit surfaces, and masked casters: [frame, material, (mesh), (palette on skin1)]. */
+  pipelines: Record<MeshLayout, GPUPipelineLayout>;
+  /** Lit surfaces: [litFrame, material, (mesh), (palette on skin1)]. */
+  lit: Record<MeshLayout, GPUPipelineLayout>;
+  /** Opaque casters: [frame, empty, mesh] on pms1, [frame, empty, mesh, palette] on skin1, [frame] on terrain. */
+  shadowOpaque: Record<MeshLayout, GPUPipelineLayout>;
   sky: GPUPipelineLayout;
 }
 
@@ -54,12 +58,15 @@ export interface GpuPipelines {
 
 /**
  * The vertex buffers of a surface pipeline: the mesh's own (its layout's attributes; a lit `pms1` pipeline also reads
- * the vertex normal and tangent, signed normalised bytes) and the per-instance buffer (`INSTANCE_OFFSETS`).
+ * the vertex normal and tangent, signed normalised bytes) and the per-instance buffer (`INSTANCE_OFFSETS`). A `skin1`
+ * mesh is `pms1`'s attributes at its own stride with the joints and weights beside them, and its pipeline reads a third
+ * buffer, one palette base per instance.
  */
 function vertexBuffers(layout: MeshLayout, lit: boolean): GPUVertexBufferLayout[] {
-  const mesh: GPUVertexBufferLayout = layout === 'pms1'
+  const skin = layout === 'skin1';
+  const mesh: GPUVertexBufferLayout = layout !== 'terrain'
     ? {
-      arrayStride: 24, stepMode: 'vertex',
+      arrayStride: skin ? 32 : 24, stepMode: 'vertex',
       attributes: [
         { shaderLocation: LOC.position, offset: PMS1_LAYOUT_OFFSETS.position, format: 'unorm16x4' },
         { shaderLocation: LOC.uv, offset: PMS1_LAYOUT_OFFSETS.uv0, format: 'unorm16x2' },
@@ -70,6 +77,7 @@ function vertexBuffers(layout: MeshLayout, lit: boolean): GPUVertexBufferLayout[
             { shaderLocation: LIT_LOC.tangent, offset: PMS1_LAYOUT_OFFSETS.tangent, format: 'snorm8x4' as const },
           ]
           : []),
+        ...(skin ? SKIN_VERTEX_ATTRIBUTES : []),
       ],
     }
     : {
@@ -88,6 +96,7 @@ function vertexBuffers(layout: MeshLayout, lit: boolean): GPUVertexBufferLayout[
         { shaderLocation: LOC.rowLight, offset: INSTANCE_OFFSETS.light, format: 'unorm8x4' },
       ],
     },
+    ...(skin ? [PALETTE_BASE_BUFFER] : []),
   ];
 }
 
@@ -121,29 +130,27 @@ export function createLayouts(dev: GPUDevice, stages: { vertex: number; fragment
     ],
   });
   const empty = dev.createBindGroupLayout({ label: 'poof empty', entries: [] });
+  const palette = dev.createBindGroupLayout({ label: 'poof palettes', entries: [{ binding: 0, visibility: stages.vertex, buffer: { type: 'read-only-storage' } }] });
   return {
-    frame, litFrame, material, mesh, empty,
+    frame, litFrame, material, mesh, empty, palette,
     pipelines: {
       pms1: dev.createPipelineLayout({ label: 'poof pms1', bindGroupLayouts: [frame, material, mesh] }),
       terrain: dev.createPipelineLayout({ label: 'poof terrain', bindGroupLayouts: [frame, material] }),
+      skin1: dev.createPipelineLayout({ label: 'poof skin1', bindGroupLayouts: [frame, material, mesh, palette] }),
     },
     lit: {
       pms1: dev.createPipelineLayout({ label: 'poof lit pms1', bindGroupLayouts: [litFrame, material, mesh] }),
       terrain: dev.createPipelineLayout({ label: 'poof lit terrain', bindGroupLayouts: [litFrame, material] }),
+      skin1: dev.createPipelineLayout({ label: 'poof lit skin1', bindGroupLayouts: [litFrame, material, mesh, palette] }),
     },
     shadowOpaque: {
       pms1: dev.createPipelineLayout({ label: 'poof shadow pms1', bindGroupLayouts: [frame, empty, mesh] }),
       terrain: dev.createPipelineLayout({ label: 'poof shadow terrain', bindGroupLayouts: [frame] }),
+      skin1: dev.createPipelineLayout({ label: 'poof shadow skin1', bindGroupLayouts: [frame, empty, mesh, palette] }),
     },
     sky: dev.createPipelineLayout({ label: 'poof sky', bindGroupLayouts: [litFrame] }),
   };
 }
-
-/**
- * A layout as the pipeline layout tables are keyed: they are built for the layouts this executor holds, and its ledger
- * refuses a skin1 mesh while it reports no skinning capability, so no skin1 variant is ever asked for. A type, not a check.
- */
-const held = (layout: MeshLayout): UnskinnedLayout => layout as UnskinnedLayout;
 
 /** `presentSamples`: the sample count of every `present` pipeline (1, or 4 with the multisampling experiment); captures and the shadow pass use 1. */
 export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present: GPUTextureFormat, race: <T>(p: Promise<T>) => Promise<T>, presentSamples: 1 | 4 = 1): GpuPipelines {
@@ -151,19 +158,23 @@ export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present:
   let count = 0;
   let unlit: GPUShaderModule | undefined;
   const unlitModule = (): GPUShaderModule => (unlit ??= dev.createShaderModule({ label: 'poof wgsl', code: WGSL }));
+  /** The unlit module of skin1 (`SKIN1_WGSL`), made by the first frame that draws a skinned row unlit. */
+  let unlitSkin: GPUShaderModule | undefined;
+  const unlitSkinModule = (): GPUShaderModule => (unlitSkin ??= dev.createShaderModule({ label: 'poof wgsl skin1', code: SKIN1_WGSL }));
 
   /** The descriptor of a surface variant. */
   function descriptor(v: Variant): GPURenderPipelineDescriptor {
     const lit = v.shading !== 'unlit';
     const masked = v.coverage === 'masked';
+    const skin = v.layout === 'skin1';
     const litCode = (): string => (v.water
-      ? waterModuleWgsl({ look: v.shading as LookId, pass: v.pass })
+      ? waterModuleWgsl({ look: v.shading as LookId, pass: v.pass, ...(skin ? { layout: 'skin1' as const } : {}) })
       : litModuleWgsl({ look: v.shading as LookId, layout: v.layout, masked, pass: v.pass }));
-    const module = lit ? dev.createShaderModule({ label: `poof ${variantKey(v)}`, code: litCode() }) : unlitModule();
+    const module = lit ? dev.createShaderModule({ label: `poof ${variantKey(v)}`, code: litCode() }) : skin ? unlitSkinModule() : unlitModule();
     return {
       label: `poof ${variantKey(v)}`,
-      layout: lit ? layouts.lit[held(v.layout)] : layouts.pipelines[held(v.layout)],
-      vertex: { module, entryPoint: lit ? 'vs' : v.layout === 'pms1' ? 'vs_pms1' : 'vs_terrain', buffers: vertexBuffers(v.layout, lit) },
+      layout: lit ? layouts.lit[v.layout] : layouts.pipelines[v.layout],
+      vertex: { module, entryPoint: lit ? 'vs' : `vs_${v.layout}`, buffers: vertexBuffers(v.layout, lit) },
       fragment: { module, entryPoint: lit ? 'fs' : UNLIT_ENTRY[v.pass][v.coverage], targets: targetsOf(v.pass, present) },
       primitive: { topology: 'triangle-list', cullMode: 'back', frontFace: 'ccw' },
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
@@ -215,7 +226,7 @@ export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present:
         const module = dev.createShaderModule({ label: `poof ${key}`, code: shadowModuleWgsl(layout, masked) });
         // Depth only: no colour target, no face culled, nearer wins; an opaque caster has no fragment stage at all.
         p = dev.createRenderPipeline({
-          label: `poof ${key}`, layout: masked ? layouts.pipelines[held(layout)] : layouts.shadowOpaque[held(layout)],
+          label: `poof ${key}`, layout: masked ? layouts.pipelines[layout] : layouts.shadowOpaque[layout],
           vertex: { module, entryPoint: 'vs', buffers: vertexBuffers(layout, false) },
           ...(masked ? { fragment: { module, entryPoint: 'fs', targets: [] } } : {}),
           primitive: { topology: 'triangle-list', cullMode: 'none' },

@@ -115,7 +115,8 @@ fn waterNormal(sampledA: vec3<f32>, sampledB: vec3<f32>, n: vec3<f32>, v: LitOut
 }
 `;
 
-export interface WaterModuleOptions { look: LookId; pass: DrawPass }
+/** `layout`: the mesh's, `pms1` when omitted; on `skin1` the vertex entry skins (`litVertex('skin1')`) and the fragment entry is the same. */
+export interface WaterModuleOptions { look: LookId; pass: DrawPass; layout?: 'pms1' | 'skin1' }
 
 /**
  * The module of the water path (`waterFragment` of `litRules.ts`) on the `pms1` layout: the lit vertex entry `vs` and a
@@ -129,7 +130,7 @@ export function waterModuleWgsl(o: WaterModuleOptions, look: LookDefinition = LO
   const roughness = 'waterRoughness' in look.params ? 'waterRoughness' : '1.0';
   return `${FRAME_WGSL}${SHADOW_MAP_WGSL}${litOutput('pms1')}${OUTPUTS[o.pass]}
 ${lookConstantsWgsl(look)}
-${litVertex('pms1')}${SHARED_TERMS}${SURFACE_TERMS}${stylised ? STYLISED_TERMS : REALISTIC_TERMS}${waterTerms(stylised)}${ruleTerms('pms1')}${WATER_RULE_TERMS}
+${litVertex(o.layout ?? 'pms1')}${SHARED_TERMS}${SURFACE_TERMS}${stylised ? STYLISED_TERMS : REALISTIC_TERMS}${waterTerms(stylised)}${ruleTerms('pms1')}${WATER_RULE_TERMS}
 @fragment
 fn fs(v: LitOut) -> ${capture ? 'FsOut' : '@location(0) vec4<f32>'} {
   // Every sample first: the normal texture at the two scrolled places.

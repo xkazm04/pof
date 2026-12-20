@@ -11,7 +11,10 @@
  *
  * `pms1` reads its position and uv as normalised u16 and applies the mesh's decode (offset + q * scale) here, and its
  * vertex colour as normalised u8; `terrain` reads float position and uv and has no vertex colour (white).
+ * `skin1` is `pms1` with the decoded position skinned before the row places it (`skin.ts`); its fragment shaders are
+ * `pms1`'s.
  */
+import { SKIN_GLSL } from './skin.ts';
 
 /** Attribute locations shared by the shaders and the vertex-array setup. */
 export const LOC = {
@@ -75,6 +78,23 @@ uniform vec3 u_positionScale;
 uniform vec4 u_uvDecode;
 void main() {
   place(u_positionOffset + a_position.xyz * u_positionScale, u_uvDecode.xy + a_uv * u_uvDecode.zw, a_tint);
+}
+`;
+
+/**
+ * `skin1`: `pms1`'s vertex stage with the decoded position skinned in the row's object space (`SKIN_GLSL` of `skin.ts`)
+ * before the row's transform places it. Under the identity palette the skinned position is the decoded one exactly.
+ */
+export const SKIN1_VERTEX_SHADER = `${VERTEX_HEAD}
+layout(location = 0) in vec4 a_position;
+layout(location = 7) in vec2 a_uv;
+layout(location = 8) in vec4 a_tint;
+uniform vec3 u_positionOffset;
+uniform vec3 u_positionScale;
+uniform vec4 u_uvDecode;
+${SKIN_GLSL}void main() {
+  fetchJoints();
+  place(skinPoint(u_positionOffset + a_position.xyz * u_positionScale), u_uvDecode.xy + a_uv * u_uvDecode.zw, a_tint);
 }
 `;
 

@@ -44,6 +44,17 @@
  * `targets.ts`) and reads them back with `copyTextureToBuffer` and `mapAsync`, so it never depends on a canvas. Back
  * faces are culled (counter-clockwise is the front).
  *
+ * Skinning (`info.capabilities.skinning`; Skinning in the executor contract). It takes `skin1` meshes (with a decode uniform,
+ * as `pms1`'s) and `applyPoses` under the shared pose table, which works on a lost device and forgets a destroyed row's pose.
+ * A frame that draws a skinned row, in the colour pass or the shadow pass, packs one palette run per such row
+ * (`../skin.ts`: its pose when it fits its mesh, else the identity palette) into one storage buffer (group 3) and each
+ * skinned instance's palette base into vertex buffer 2 (`skin.ts`); every pass then draws that row through a `skin1`
+ * pipeline, `pms1`'s with the decoded position, the normal and the tangent skinned in the vertex stage, so colour, entity
+ * id, depth and the shadow map all see the pose. A frame without a skinned row writes neither buffer, and its pipelines,
+ * bind groups and draws are those it had before skinning. Both buffers are counted in `instanceGpu` (per-frame row data,
+ * as the instances are), their staging in `instanceCpu`. Nothing here culls, and the casters are the frame's list, so no
+ * bounds radius is read.
+ *
  * Errors. Resource creation, render and capture run inside error scopes that are popped in a `finally`, so a throw
  * leaves no scope pushed. A batch with a GPU error is undone and answers `failed`; a render's error arrives later and
  * is kept in `lastRenderError` under the frame that submitted it. A `popErrorScope` that rejects (not a loss) counts as
@@ -51,20 +62,24 @@
  */
 import type {
   Capture, DrawPlan, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MaterialCommand, MeshCommand, MeshLayout, PassStats,
-  RenderWorld, ResourceBatch, ResourceResult, TextureCommand, TextureTarget,
+  PoseBatch, PoseResult, RenderWorld, ResourceBatch, ResourceResult, TextureCommand, TextureTarget,
 } from '@pof-std/engine-render3d';
 import { LOOKS } from '@pof-std/engine-materials';
-import { BUSY_DETAIL, TEXTURE_ROLES, createResourceLedger, frameViolation, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
+import {
+  BUSY_DETAIL, PALETTE_FLOATS, TEXTURE_ROLES, createPoseTable, createResourceLedger, frameViolation, layoutIsQuantised, notInitialised, planDraw, skinJointCount, stageResources,
+} from '@pof-std/engine-render3d';
 import {
   INSTANCE_BYTES, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, packShadowInstances, poofMaterial, type PoofMaterial,
 } from '../drawGroups.ts';
 import { FRAME_BLOCK_BYTES, FRAME_BLOCK_FLOATS, packFrameBlock } from '../lit/frameBlock.ts';
 import { lookAnisotropy } from '../lit/lookConstants.ts';
 import { drawsSky, shadingOf, type DrawPass } from '../lit/variants.ts';
+import { applyPosesTo, createPaletteStaging, packPalettes } from '../skin.ts';
 import { GPU_TEXTURE_FORMATS, gpuFeaturesToRequest, gpuLevelCopy, gpuTextureTargets } from '../textures.ts';
 import { createGpuPipelines, createLayouts, type GpuLayouts, type GpuPipelines } from './pipelines.ts';
 import { DECODE_UNIFORM_BYTES, FRAME_UNIFORM_BYTES, MATERIAL_UNIFORM_BYTES } from './shaders.ts';
 import { SHADOW_FORMAT, SHADOW_TEXEL_BYTES, createShadowMapTexture } from './shadowPass.ts';
+import { PALETTE_BASE_BYTES, PALETTE_JOINT_BYTES } from './skin.ts';
 import {
   BUFFER_USAGE, MAP_READ, PRESENT_DEPTH_BYTES_PER_PIXEL, SHADER_STAGE, TARGET_BYTES_PER_PIXEL, TEXTURE_USAGE,
   createPresentDepth, createTargets, destroyTargets, encodeReadback, presentFormatOf, unpackReadback, type Targets,
@@ -76,7 +91,8 @@ const FORCED = 'forceLoss() destroyed the device';
 const MAX_ANISOTROPY = 16;
 
 interface GpuLod { index: GPUBuffer; format: GPUIndexFormat; parts: Uint32Array }
-interface GpuMesh { layout: MeshLayout; vertex: GPUBuffer; lods: GpuLod[]; decode?: { buffer: GPUBuffer; group: GPUBindGroup }; bytes: number }
+/** `jointCount`: the joint count a pose for it carries (`skinJointCount`), 0 for a mesh that is not skin1. */
+interface GpuMesh { layout: MeshLayout; vertex: GPUBuffer; lods: GpuLod[]; decode?: { buffer: GPUBuffer; group: GPUBindGroup }; bytes: number; jointCount: number }
 interface GpuTexture { texture: GPUTexture; view: GPUTextureView; srgb: boolean; bytes: number }
 /** A bind group of a material, for one anisotropy, and the textures it was built with. */
 interface MaterialGroup { group: GPUBindGroup; key: (GpuTexture | undefined)[] }
@@ -196,6 +212,14 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
   /** false until the first frame of this life was drawn: `stats().passes` is empty until then. */
   let drew = false;
   const frameData = new ArrayBuffer(FRAME_UNIFORM_BYTES);
+  /** The rows' poses, under the shared rules (`createPoseTable`); a new table each life. */
+  let poses = createPoseTable();
+  /** The CPU side of a frame's palettes (`../skin.ts`). */
+  const paletteStaging = createPaletteStaging();
+  /** The palettes' storage buffer and its group-3 bind group, and the joints it holds; made by the first frame that draws a skinned row. */
+  let palettes: { buffer: GPUBuffer; group: GPUBindGroup; joints: number } | undefined;
+  /** Vertex buffer 2 of a skinned pipeline: one palette base per instance, and the instances it holds. */
+  let bases: { buffer: GPUBuffer; instances: number } | undefined;
 
   const race = <T>(p: Promise<T>): Promise<T> => Promise.race([p, lostRejection]);
   const live = (): GPUDevice => {
@@ -233,7 +257,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
         return { index, format: l.indices instanceof Uint32Array ? 'uint32' : 'uint16', parts: l.parts.slice() };
       });
       let decode: GpuMesh['decode'];
-      if (c.layout === 'pms1') {
+      if (layoutIsQuantised(c.layout)) {
         const d = c.decode;
         const b = uniformBuffer(dev, 'poof decode', DECODE_UNIFORM_BYTES);
         made.push(b);
@@ -241,7 +265,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
         decode = { buffer: b, group: dev.createBindGroup({ label: 'poof decode', layout: layouts!.mesh, entries: [{ binding: 0, resource: { buffer: b } }] }) };
       }
       const bytes = c.vertices.byteLength + c.lods.reduce((n, l) => n + l.indices.byteLength, 0);
-      return { layout: c.layout, vertex, lods, ...(decode === undefined ? {} : { decode }), bytes };
+      return { layout: c.layout, vertex, lods, ...(decode === undefined ? {} : { decode }), bytes, jointCount: c.layout === 'skin1' ? skinJointCount(c) : 0 };
     } catch (e) {
       for (const b of made) b.destroy();
       throw e;
@@ -344,6 +368,35 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
   }
 
   /**
+   * Writes the frame's palettes and palette bases (`packPalettes`) to their buffers, each made, or made again larger,
+   * when it is too small. Answers false, writing nothing, when the frame draws no skinned row.
+   */
+  function uploadPalettes(dev: GPUDevice, plan: DrawPlan<GpuMesh, GpuMaterial>): boolean {
+    const joints = packPalettes(world.view(), plan, (h) => poses.get(h), paletteStaging);
+    if (joints === 0) return false;
+    const capacity = paletteStaging.palettes.length / PALETTE_FLOATS;
+    if (!palettes || palettes.joints < capacity) {
+      palettes?.buffer.destroy();
+      const buffer = dev.createBuffer({ label: 'poof palettes', size: capacity * PALETTE_JOINT_BYTES, usage: BUFFER_USAGE.STORAGE | BUFFER_USAGE.COPY_DST });
+      palettes = { buffer, joints: capacity, group: dev.createBindGroup({ label: 'poof palettes', layout: layouts!.palette, entries: [{ binding: 0, resource: { buffer } }] }) };
+    }
+    const instances = paletteStaging.bases.length;
+    if (!bases || bases.instances < instances) {
+      bases?.buffer.destroy();
+      bases = { buffer: dev.createBuffer({ label: 'poof palette bases', size: instances * PALETTE_BASE_BYTES, usage: BUFFER_USAGE.VERTEX | BUFFER_USAGE.COPY_DST }), instances };
+    }
+    dev.queue.writeBuffer(palettes.buffer, 0, paletteStaging.palettes.buffer as ArrayBuffer, 0, joints * PALETTE_JOINT_BYTES);
+    dev.queue.writeBuffer(bases.buffer, 0, paletteStaging.bases.buffer as ArrayBuffer, 0, (plan.instances + (plan.shadow?.instances ?? 0)) * PALETTE_BASE_BYTES);
+    return true;
+  }
+
+  /** Sets the palettes (group 3) and the palette bases (vertex buffer 2) on a pass about to draw its first skinned group; they stay set across its pipelines. */
+  function setSkin(pass: GPURenderPassEncoder): void {
+    pass.setBindGroup(3, palettes!.group);
+    pass.setVertexBuffer(2, bases!.buffer);
+  }
+
+  /**
    * The shadow pass (`shadowPass.ts`), recorded into `encoder` before the colour pass: the map cleared to depth 1, then
    * every caster group of the plan into it at its LOD and part, no face culled, a masked caster cut by its base colour's
    * alpha. Its instances start at `base` in the shared instance buffer. The frame block is written by the caller.
@@ -356,6 +409,8 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
     });
     pass.setBindGroup(0, shadowGroup!);
     pass.setVertexBuffer(1, instanceBuffer!);
+    /** Whether this pass has the palettes (group 3) and the palette bases (vertex buffer 2) set: by its first skinned group. */
+    let skinned = false;
     let current: GPURenderPipeline | undefined;
     let material: GPUBindGroup | undefined;
     let decode: GPUBindGroup | undefined;
@@ -369,8 +424,8 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
         pass.setPipeline(p);
         current = p;
       }
-      // Group 1: a masked caster's material, or the empty group an opaque pms1 caster's pipeline has there.
-      const group = c.masked && c.material ? materialGroup(dev, c.material, anisotropy) : m.layout === 'pms1' ? emptyGroup! : undefined;
+      // Group 1: a masked caster's material, or the empty group an opaque pms1 or skin1 caster's pipeline has there.
+      const group = c.masked && c.material ? materialGroup(dev, c.material, anisotropy) : m.layout !== 'terrain' ? emptyGroup! : undefined;
       if (group && group !== material) {
         pass.setBindGroup(1, group);
         material = group;
@@ -378,6 +433,10 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
       if (m.decode && m.decode.group !== decode) {
         pass.setBindGroup(2, m.decode.group);
         decode = m.decode.group;
+      }
+      if (m.jointCount > 0 && !skinned) {
+        skinned = true;
+        setSkin(pass);
       }
       const lod = m.lods[c.lod];
       const { from, count } = drawRange(m, c.lod, c.part);
@@ -410,6 +469,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
     let bytes = packInstances(v, plan, staging);
     if (plan.shadow) bytes += packShadowInstances(v, plan.shadow, staging, plan.instances);
     if (bytes > 0) dev.queue.writeBuffer(instanceBuffer!, 0, staging, 0, bytes);
+    uploadPalettes(dev, plan);
     // An unlit frame samples as version 2 did; a lit one with the look's anisotropy, as far as the device applies it.
     const anisotropy = lit ? lookAnisotropy(LOOKS[f.lighting!.look], MAX_ANISOTROPY) : 1;
     if (lit) {
@@ -446,6 +506,8 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
     let decode: GPUBindGroup | undefined;
     let vertex: GPUBuffer | undefined;
     let index: GPUBuffer | undefined;
+    /** Whether this pass has the palettes (group 3) and the palette bases (vertex buffer 2) set: by its first skinned group. */
+    let skinned = false;
     let triangles = 0;
     for (const c of plan.groups) {
       const m = c.mesh;
@@ -462,6 +524,10 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
       if (m.decode && m.decode.group !== decode) {
         pass.setBindGroup(2, m.decode.group);
         decode = m.decode.group;
+      }
+      if (m.jointCount > 0 && !skinned) {
+        skinned = true;
+        setSkin(pass);
       }
       const lod = m.lods[c.lod];
       const { from, count } = drawRange(m, c.lod, c.part);
@@ -490,6 +556,8 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
     presentDepth?.texture.destroy();
     presentDepth?.colour?.texture.destroy();
     instanceBuffer?.destroy();
+    palettes?.buffer.destroy();
+    bases?.buffer.destroy();
     frameUniform?.destroy();
     litUniform?.destroy();
     shadowMap?.texture.destroy();
@@ -509,6 +577,10 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
     instanceBuffer = undefined;
     instanceCapacity = 0;
     staging = new ArrayBuffer(0);
+    palettes = undefined;
+    bases = undefined;
+    paletteStaging.palettes = new Float32Array(0);
+    paletteStaging.bases = new Uint32Array(0);
     frameUniform = undefined;
     frameGroup = undefined;
     litUniform = undefined;
@@ -536,7 +608,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
   async function apply(dev: GPUDevice, b: ResourceBatch): Promise<ResourceResult> {
     if (lostMessage !== undefined) return { ok: false, reason: 'failed', detail: lostDetail() };
     // Seq, the command rules and every release are checked before anything is created.
-    const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys(), texture: textures.keys() }, { maxTextureSize, textureTargets });
+    const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys(), texture: textures.keys() }, { maxTextureSize, textureTargets, skinning: true });
     if (!checked.ok) return checked;
     const { value: staged, error } = scoped(dev, ['out-of-memory', 'validation'], () => stageResources(checked.commands, { meshes, materials, textures }, {
       createMesh: (c) => createMesh(dev, c),
@@ -605,6 +677,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
         textureTargets = gpuTextureTargets(dev.features ?? new Set());
         applying = false;
         ledger = createResourceLedger();
+        poses = createPoseTable();
         const l = (layouts = createLayouts(dev, { vertex: SHADER_STAGE.VERTEX, fragment: SHADER_STAGE.FRAGMENT }));
         frameUniform = uniformBuffer(dev, 'poof frame', FRAME_UNIFORM_BYTES);
         frameGroup = dev.createBindGroup({ label: 'poof frame', layout: l.frame, entries: [{ binding: 0, resource: { buffer: frameUniform } }] });
@@ -654,8 +727,8 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
       const info: ExecutorInfo = {
         executor: 'poof', api: 'webgpu', adapter: named !== '' ? named : 'webgpu', features: [...FEATURES], textureTargets: [...textureTargets], maxTextureSize,
         maxAnisotropy: MAX_ANISOTROPY, presentSamples,
-        // Skinning is not drawn here yet (the character motion plan's Task 10): its ledger refuses a skin1 mesh as unsupported-layout.
-        capabilities: { skinning: false },
+        // It skins (gpu/skin.ts): skin1 meshes and applyPoses, every pass drawing the posed rows.
+        capabilities: { skinning: true },
       };
       return { ok: true, info };
     },
@@ -675,7 +748,19 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
 
     applyWorld: (b) => {
       live();
-      return world.apply(b);
+      const r = world.apply(b);
+      // A destroyed row's pose goes with it, so a handle created again starts in its bind pose.
+      if (r.ok) poses.forget(b.destroy.handles);
+      return r;
+    },
+
+    applyPoses(b: PoseBatch): PoseResult {
+      live();
+      // Poses are data, like the world: they are taken on a lost device too.
+      return applyPosesTo(poses, b, world.view(), (id) => {
+        const m = meshes.get(id);
+        return m && m.jointCount > 0 ? m.jointCount : undefined;
+      });
     },
 
     render(f: FrameRequest) {
@@ -791,15 +876,16 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1)
           meshCpu: 0, // mesh data is uploaded and not kept
           textureGpu,
           textureCpu: 0, // texture levels are uploaded and not kept
-          instanceGpu: instanceCapacity * INSTANCE_BYTES,
-          instanceCpu: staging.byteLength,
+          // Per-frame row data: the instances, and once a frame has drawn a skinned row its palettes and palette bases.
+          instanceGpu: instanceCapacity * INSTANCE_BYTES + (palettes ? palettes.joints * PALETTE_JOINT_BYTES : 0) + (bases ? bases.instances * PALETTE_BASE_BYTES : 0),
+          instanceCpu: staging.byteLength + paletteStaging.palettes.byteLength + paletteStaging.bases.byteLength,
           worldCpu: world.byteLength(),
           // The depth buffer, and with multisampling every sample of it and of the colour it resolves from (4 bytes each).
           presentTargetsGpu: presentDepth ? presentDepth.width * presentDepth.height * PRESENT_DEPTH_BYTES_PER_PIXEL * presentSamples * (presentDepth.colour ? 2 : 1) : 0,
           captureTargetsGpu: targets ? targets.width * targets.height * TARGET_BYTES_PER_PIXEL : 0,
           shadowMapGpu: shadowMap ? shadowMap.size * shadowMap.size * SHADOW_TEXEL_BYTES : 0,
         },
-        appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(),
+        appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(), appliedPoseSeq: poses.seq(),
         ...(lastRenderError === undefined ? {} : { lastRenderError: { ...lastRenderError } }),
       };
     },

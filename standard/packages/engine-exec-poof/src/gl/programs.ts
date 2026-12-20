@@ -11,7 +11,8 @@ import { shadowKey, skyKey, variantKey, INIT_VARIANTS, type DrawPass, type Varia
 import { FRAME_BLOCK_BINDING, FRAME_BLOCK_NAME, SKY_VERTEX_GLSL, litFragmentGlsl, litVertexGlsl, skyFragmentGlsl } from './litShaders.ts';
 import { waterFragmentGlsl } from './waterShaders.ts';
 import { SHADOW_UNIT, shadowFragmentGlsl, shadowVertexGlsl } from './shadowPass.ts';
-import { PMS1_VERTEX_SHADER, ROLE_SAMPLERS, TERRAIN_VERTEX_SHADER, unlitFragmentShader } from './shaders.ts';
+import { PMS1_VERTEX_SHADER, ROLE_SAMPLERS, SKIN1_VERTEX_SHADER, TERRAIN_VERTEX_SHADER, unlitFragmentShader } from './shaders.ts';
+import { PALETTE_UNIT } from './skin.ts';
 
 /** A linked program and the uniforms a draw sets. A location is null where the variant has no such uniform. */
 export interface GlProgram {
@@ -81,12 +82,18 @@ function link(g: WebGL2RenderingContext, vertex: string, fragment: string): WebG
   }
 }
 
+/** The unlit vertex shader of each layout: `skin1` is `pms1`'s with skinning. */
+const VERTEX_SHADERS: Record<MeshLayout, string> = { pms1: PMS1_VERTEX_SHADER, terrain: TERRAIN_VERTEX_SHADER, skin1: SKIN1_VERTEX_SHADER };
+
 export function createGlPrograms(g: WebGL2RenderingContext): GlPrograms {
   const programs = new Map<string, GlProgram>();
   let count = 0;
 
-  /** Links a program, points its samplers at the role units and, for one that reads the frame block (lit or shadow), the block at its binding and the shadow map at its unit. */
-  function build(key: string, vertex: string, fragment: string, lit: boolean): GlProgram {
+  /**
+   * Links a program, points its samplers at the role units and, for one that reads the frame block (lit or shadow), the
+   * block at its binding and the shadow map at its unit; a skinned one's palette at `PALETTE_UNIT`.
+   */
+  function build(key: string, vertex: string, fragment: string, lit: boolean, skinned = false): GlProgram {
     let program: WebGLProgram;
     try {
       program = link(g, vertex, fragment);
@@ -106,6 +113,7 @@ export function createGlPrograms(g: WebGL2RenderingContext): GlPrograms {
       g.uniformBlockBinding(program, g.getUniformBlockIndex(program, FRAME_BLOCK_NAME), FRAME_BLOCK_BINDING);
       g.uniform1i(at('u_shadowMap'), SHADOW_UNIT);
     }
+    if (skinned) g.uniform1i(at('u_palette'), PALETTE_UNIT);
     g.useProgram(null);
     return made;
   }
@@ -115,9 +123,10 @@ export function createGlPrograms(g: WebGL2RenderingContext): GlPrograms {
     const held = programs.get(key);
     if (held) return held;
     const masked = v.coverage === 'masked';
-    if (v.shading === 'unlit') return build(key, v.layout === 'pms1' ? PMS1_VERTEX_SHADER : TERRAIN_VERTEX_SHADER, unlitFragmentShader(v.pass, masked), false);
-    if (v.water) return build(key, litVertexGlsl(v.layout), waterFragmentGlsl({ look: v.shading, pass: v.pass }), true);
-    return build(key, litVertexGlsl(v.layout), litFragmentGlsl({ look: v.shading, layout: v.layout, masked, pass: v.pass }), true);
+    const skinned = v.layout === 'skin1';
+    if (v.shading === 'unlit') return build(key, VERTEX_SHADERS[v.layout], unlitFragmentShader(v.pass, masked), false, skinned);
+    if (v.water) return build(key, litVertexGlsl(v.layout), waterFragmentGlsl({ look: v.shading, pass: v.pass }), true, skinned);
+    return build(key, litVertexGlsl(v.layout), litFragmentGlsl({ look: v.shading, layout: v.layout, masked, pass: v.pass }), true, skinned);
   }
 
   return {
@@ -131,7 +140,7 @@ export function createGlPrograms(g: WebGL2RenderingContext): GlPrograms {
     },
     shadow(layout, masked) {
       const key = shadowKey(layout, masked ? 'masked' : 'opaque');
-      return programs.get(key) ?? build(key, shadowVertexGlsl(layout), shadowFragmentGlsl(masked), true);
+      return programs.get(key) ?? build(key, shadowVertexGlsl(layout), shadowFragmentGlsl(masked), true, layout === 'skin1');
     },
     linked: () => count,
     release() {

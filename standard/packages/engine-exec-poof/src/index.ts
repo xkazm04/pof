@@ -46,6 +46,8 @@ export function createPoofExecutor(_options: PoofOptions = {}): Executor {
 
     applyResources: async (b) => live().applyResources(b),
     applyWorld: (b) => live().applyWorld(b),
+    // Both backends skin (`capabilities.skinning`): poses go to the one initialised.
+    applyPoses: (b) => live().applyPoses!(b),
     render: (f: FrameRequest) => live().render(f),
     capture: async (f: FrameRequest): Promise<Capture> => live().capture(f),
     stats: (): ExecutorStats => live().stats(),

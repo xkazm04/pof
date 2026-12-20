@@ -54,16 +54,31 @@
  * check does find an error, the remaining flags are read too (WebGL keeps one per error kind), so the next operation
  * is judged alone. A null GL object or a GL error while building a resource batch fails the batch, and nothing changes.
  *
+ * Skinning (`info.capabilities.skinning`; Skinning in the executor contract). It takes `skin1` meshes (a vertex array of
+ * `pms1`'s attributes at a 32-byte stride, plus the joints as integers and the weights normalised) and `applyPoses` under the
+ * shared pose table, which works on a lost context and forgets a destroyed row's pose. A frame that draws a skinned row,
+ * in the colour pass or the shadow pass, packs one palette run per such row (`../skin.ts`: its pose when it fits its
+ * mesh, else the identity palette) into the `RGBA32F` palette texture at unit `PALETTE_UNIT` and each skinned instance's
+ * palette base into a buffer of its own, read as an instance attribute (`skin.ts`); every pass then draws that row through
+ * a `skin1` program, `pms1`'s with the decoded position, the normal and the tangent skinned in the vertex stage, so colour,
+ * entity id, depth and the shadow map all see the pose. A frame without a skinned row touches neither the palette texture
+ * nor the bases buffer, and its programs, vertex arrays and draws are those it had before skinning. The texture and the
+ * bases buffer are counted in `instanceGpu` (per-frame row data, as the instances are), their staging in `instanceCpu`.
+ * Nothing here culls, and the casters are the frame's list, so no bounds radius is read.
+ *
  * A lost context is remembered: the backend stays lost until `destroy`, even if the browser restores the context. An
  * init that fails part-way deletes every GL object it created and releases the context; so does `destroy`, so a page
  * can create many executors in a row (a browser keeps only a few live WebGL contexts).
  */
 import type {
   Capture, DrawPlan, Executor, ExecutorInfo, ExecutorInit, ExecutorStats, FrameRequest, InitResult, MeshCommand, MeshDecode, MeshLayout, PassStats,
-  RenderWorld, ResourceBatch, ResourceResult, TextureCommand, TextureTarget,
+  PoseBatch, PoseResult, RenderWorld, ResourceBatch, ResourceResult, TextureCommand, TextureTarget,
 } from '@pof-std/engine-render3d';
 import { LOOKS } from '@pof-std/engine-materials';
-import { BUSY_DETAIL, PMS1_LAYOUT_OFFSETS, TEXTURE_ROLES, createResourceLedger, frameViolation, notInitialised, planDraw, stageResources } from '@pof-std/engine-render3d';
+import {
+  BUSY_DETAIL, LAYOUT_STRIDE, PMS1_LAYOUT_OFFSETS, SKIN1_LAYOUT_OFFSETS, TEXTURE_ROLES, createPoseTable, createResourceLedger, frameViolation, layoutIsQuantised,
+  notInitialised, planDraw, skinJointCount, stageResources,
+} from '@pof-std/engine-render3d';
 import {
   INSTANCE_BYTES, INSTANCE_OFFSETS, drawRange, instanceCapacityFor, materialEntry, materialFlags, meshEntry, packInstances, packShadowInstances, poofMaterial,
   type PoofMaterial,
@@ -71,11 +86,13 @@ import {
 import { FRAME_BLOCK_BYTES, FRAME_BLOCK_FLOATS, packFrameBlock } from '../lit/frameBlock.ts';
 import { lookAnisotropy } from '../lit/lookConstants.ts';
 import { drawsSky, shadingOf, type DrawPass } from '../lit/variants.ts';
+import { applyPosesTo, createPaletteStaging, packPalettes } from '../skin.ts';
 import { GL_TEXTURE_FORMATS, glTextureTargets, levelSize } from '../textures.ts';
 import { FRAME_BLOCK_BINDING, LIT_LOC } from './litShaders.ts';
 import { createGlPrograms, type GlProgram, type GlPrograms } from './programs.ts';
 import { LOC } from './shaders.ts';
 import { SHADOW_TEXEL_BYTES, SHADOW_UNIT, createShadowMap, deleteShadowMap, type GlShadowMap } from './shadowPass.ts';
+import { PALETTE_TEXEL_BYTES, PALETTE_UNIT, PALETTE_WIDTH, SKIN_LOC, createPaletteTexture, uploadPalettes, type GlPalette } from './skin.ts';
 
 const FEATURES = ['opaque-triangles', 'masked-coverage', 'unlit-textured', 'lit-looks', 'instanced', 'back-face-cull', 'no-transparency'];
 /** `EXT_texture_filter_anisotropic`: the sampler parameter and the device's limit. */
@@ -97,13 +114,14 @@ const LAYOUTS: readonly MeshLayout[] = ['pms1', 'terrain'];
 /**
  * One LOD on the GPU: its index buffer, the vertex array that binds it, the index type and its parts (first, count
  * pairs). `pointed` is what the vertex array's instance attributes point at now: the instance buffer and the first
- * instance, or nothing yet.
+ * instance (and on a skin1 mesh the palette bases buffer), or nothing yet.
  */
 interface GlLod {
   vao: WebGLVertexArrayObject; ibo: WebGLBuffer; type: number; indexBytes: number; parts: Uint32Array;
-  pointed?: { buffer: WebGLBuffer; first: number };
+  pointed?: { buffer: WebGLBuffer; first: number; bases?: WebGLBuffer };
 }
-interface GlMesh { layout: MeshLayout; vbo: WebGLBuffer; lods: GlLod[]; decode: MeshDecode; bytes: number }
+/** `jointCount`: the joint count a pose for it carries (`skinJointCount`), 0 for a mesh that is not skin1. */
+interface GlMesh { layout: MeshLayout; vbo: WebGLBuffer; lods: GlLod[]; decode: MeshDecode; bytes: number; jointCount: number }
 interface GlTexture { texture: WebGLTexture; srgb: boolean; bytes: number }
 interface Target { fbo: WebGLFramebuffer; color: WebGLTexture; idDepth: WebGLTexture; depth: WebGLTexture; width: number; height: number }
 interface Pass { drawCalls: number; triangles: number; instances: number; skipped: number; ignored: number }
@@ -160,6 +178,14 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
   /** What each texture unit has during one pass (reset when a pass starts: uploads and captures rebind in between). */
   const unitTexture: (WebGLTexture | undefined)[] = TEXTURE_ROLES.map(() => undefined);
   const unitSampler: (WebGLSampler | undefined)[] = TEXTURE_ROLES.map(() => undefined);
+  /** The rows' poses, under the shared rules (`createPoseTable`); a new table each life. */
+  let poses = createPoseTable();
+  /** The CPU side of a frame's palettes (`../skin.ts`). */
+  const paletteStaging = createPaletteStaging();
+  /** The palette texture (`skin.ts`), made by the first frame that draws a skinned row. */
+  let palette: GlPalette | undefined;
+  /** The palette bases, one u32 per instance, and the instances the buffer holds. */
+  let bases: { buffer: WebGLBuffer; instances: number } | undefined;
 
   const live = (): WebGL2RenderingContext => {
     if (!gl) throw notInitialised();
@@ -274,17 +300,29 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
   function vertexAttributes(g: WebGL2RenderingContext, layout: MeshLayout): void {
     g.enableVertexAttribArray(LOC.position);
     g.enableVertexAttribArray(LOC.uv);
-    if (layout === 'pms1') {
+    if (layout !== 'terrain') {
       // u16 x4 position (the fourth unused), u16 x2 uv and u8 x4 colour, all normalised; decode is applied in the shader.
-      g.vertexAttribPointer(LOC.position, 4, g.UNSIGNED_SHORT, true, 24, 0);
-      g.vertexAttribPointer(LOC.uv, 2, g.UNSIGNED_SHORT, true, 24, 16);
+      // skin1 has the same 24 bytes at its own stride, then its joints and weights.
+      const stride = LAYOUT_STRIDE[layout];
+      g.vertexAttribPointer(LOC.position, 4, g.UNSIGNED_SHORT, true, stride, 0);
+      g.vertexAttribPointer(LOC.uv, 2, g.UNSIGNED_SHORT, true, stride, 16);
       g.enableVertexAttribArray(LOC.tint);
-      g.vertexAttribPointer(LOC.tint, 4, g.UNSIGNED_BYTE, true, 24, 20);
+      g.vertexAttribPointer(LOC.tint, 4, g.UNSIGNED_BYTE, true, stride, 20);
       // The normal and the tangent (w the bitangent's sign) as signed normalised bytes: read by the lit programs only.
       g.enableVertexAttribArray(LIT_LOC.normal);
-      g.vertexAttribPointer(LIT_LOC.normal, 4, g.BYTE, true, 24, PMS1_LAYOUT_OFFSETS.normal);
+      g.vertexAttribPointer(LIT_LOC.normal, 4, g.BYTE, true, stride, PMS1_LAYOUT_OFFSETS.normal);
       g.enableVertexAttribArray(LIT_LOC.tangent);
-      g.vertexAttribPointer(LIT_LOC.tangent, 4, g.BYTE, true, 24, PMS1_LAYOUT_OFFSETS.tangent);
+      g.vertexAttribPointer(LIT_LOC.tangent, 4, g.BYTE, true, stride, PMS1_LAYOUT_OFFSETS.tangent);
+      if (layout === 'skin1') {
+        // Four joint indices (u8, read as integers) and four weights (unorm8: w / 255); the palette base per instance,
+        // pointed at the bases buffer with the instance attributes (`bindInstances`).
+        g.enableVertexAttribArray(SKIN_LOC.joints);
+        g.vertexAttribIPointer(SKIN_LOC.joints, 4, g.UNSIGNED_BYTE, stride, SKIN1_LAYOUT_OFFSETS.joints);
+        g.enableVertexAttribArray(SKIN_LOC.weights);
+        g.vertexAttribPointer(SKIN_LOC.weights, 4, g.UNSIGNED_BYTE, true, stride, SKIN1_LAYOUT_OFFSETS.weights);
+        g.enableVertexAttribArray(SKIN_LOC.palette);
+        g.vertexAttribDivisor(SKIN_LOC.palette, 1);
+      }
     } else {
       g.vertexAttribPointer(LOC.position, 3, g.FLOAT, false, 20, 0);
       g.vertexAttribPointer(LOC.uv, 2, g.FLOAT, false, 20, 12);
@@ -332,7 +370,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
         return { vao, ibo, type: wide ? g.UNSIGNED_INT : g.UNSIGNED_SHORT, indexBytes: wide ? 4 : 2, parts: l.parts.slice() };
       });
       const bytes = c.vertices.byteLength + c.lods.reduce((n, l) => n + l.indices.byteLength, 0);
-      return { layout: c.layout, vbo, lods, decode: c.decode, bytes };
+      return { layout: c.layout, vbo, lods, decode: c.decode, bytes, jointCount: c.layout === 'skin1' ? skinJointCount(c) : 0 };
     } catch (e) {
       g.bindVertexArray(null);
       for (const a of arrays) g.deleteVertexArray(a);
@@ -368,8 +406,11 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
     return { texture: t, srgb: c.srgb, bytes: c.levels.reduce((n, l) => n + l.byteLength, 0) };
   }
 
-  /** Points the bound vertex array's instance attributes at instance `first` of the shared instance buffer. */
-  function bindInstances(g: WebGL2RenderingContext, first: number): void {
+  /**
+   * Points the bound vertex array's instance attributes at instance `first` of the shared instance buffer, and on a skin1
+   * mesh its palette base at entry `first` of the bases buffer.
+   */
+  function bindInstances(g: WebGL2RenderingContext, first: number, skinned: boolean): void {
     const base = first * INSTANCE_BYTES;
     g.bindBuffer(g.ARRAY_BUFFER, instanceBuffer!);
     for (let c = 0; c < 4; c++) g.vertexAttribPointer(LOC.model + c, 4, g.FLOAT, false, INSTANCE_BYTES, base + INSTANCE_OFFSETS.model + c * 16);
@@ -377,6 +418,50 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
     g.vertexAttribPointer(LOC.color, 4, g.UNSIGNED_BYTE, true, INSTANCE_BYTES, base + INSTANCE_OFFSETS.factor);
     g.vertexAttribPointer(LOC.rowTint, 3, g.FLOAT, false, INSTANCE_BYTES, base + INSTANCE_OFFSETS.tint);
     g.vertexAttribPointer(LOC.rowLight, 4, g.UNSIGNED_BYTE, true, INSTANCE_BYTES, base + INSTANCE_OFFSETS.light);
+    if (skinned) {
+      g.bindBuffer(g.ARRAY_BUFFER, bases!.buffer);
+      g.vertexAttribIPointer(SKIN_LOC.palette, 1, g.UNSIGNED_INT, 4, first * 4);
+    }
+  }
+
+  /** Whether the LOD's vertex array must be pointed again for a group from instance `first` (and, skinned, at the bases buffer). */
+  const repoint = (lod: GlLod, first: number, skinned: boolean): boolean => {
+    const p = lod.pointed;
+    return p === undefined || p.buffer !== instanceBuffer || p.first !== first || (skinned && p.bases !== bases!.buffer);
+  };
+  const pointedAt = (first: number, skinned: boolean): GlLod['pointed'] => ({ buffer: instanceBuffer!, first, ...(skinned ? { bases: bases!.buffer } : {}) });
+
+  /**
+   * Packs the frame's palettes and palette bases (`packPalettes`) and uploads them: the palette texture at
+   * `PALETTE_UNIT` (made, or made again larger, when it is too small) and the bases buffer. Writes nothing and touches no
+   * texture unit when the frame draws no skinned row. Leaves the palette texture bound at its unit for the frame. A frame
+   * with a shadow block (`mapSize`) makes its shadow map first: making it binds and unbinds a texture on the active unit,
+   * which would unbind the palette texture if it came after.
+   */
+  function uploadSkin(g: WebGL2RenderingContext, plan: DrawPlan<GlMesh, PoofMaterial>, mapSize: number | undefined): void {
+    const joints = packPalettes(world.view(), plan, (h) => poses.get(h), paletteStaging);
+    if (joints === 0) return;
+    if (mapSize !== undefined) shadowMapOf(g, mapSize);
+    g.activeTexture(g.TEXTURE0 + PALETTE_UNIT);
+    const rows = paletteStaging.palettes.length / (PALETTE_WIDTH * 4);
+    if (!palette || palette.rows < rows) {
+      const made = createPaletteTexture(g, rows);
+      if (palette) g.deleteTexture(palette.texture);
+      palette = made;
+    } else {
+      g.bindTexture(g.TEXTURE_2D, palette.texture);
+    }
+    uploadPalettes(g, paletteStaging.palettes, joints);
+    const instances = paletteStaging.bases.length;
+    if (!bases || bases.instances < instances) {
+      const b = bases?.buffer ?? g.createBuffer();
+      if (!b) throw new Error('createBuffer returned null');
+      g.bindBuffer(g.ARRAY_BUFFER, b);
+      g.bufferData(g.ARRAY_BUFFER, instances * 4, g.DYNAMIC_DRAW);
+      bases = { buffer: b, instances };
+    }
+    g.bindBuffer(g.ARRAY_BUFFER, bases.buffer);
+    g.bufferSubData(g.ARRAY_BUFFER, 0, paletteStaging.bases, 0, plan.instances + (plan.shadow?.instances ?? 0));
   }
 
   /**
@@ -417,7 +502,6 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
     g.clearBufferfv(g.DEPTH, 0, [1]);
     g.disable(g.CULL_FACE);
     const srgbOf = (id: number): boolean | undefined => textures.get(id)?.srgb;
-    const buffer = instanceBuffer!;
     let current: GlProgram | undefined;
     let boundVao: WebGLVertexArrayObject | undefined;
     let triangles = 0;
@@ -428,7 +512,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
         g.useProgram(p.program);
         current = p;
       }
-      if (m.layout === 'pms1') {
+      if (layoutIsQuantised(m.layout)) {
         const d = m.decode;
         g.uniform3f(p.positionOffset, d.positionOffset[0], d.positionOffset[1], d.positionOffset[2]);
         g.uniform3f(p.positionScale, d.positionScale[0], d.positionScale[1], d.positionScale[2]);
@@ -459,9 +543,10 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
         boundVao = lod.vao;
       }
       const first = base + c.first;
-      if (lod.pointed?.buffer !== buffer || lod.pointed.first !== first) {
-        bindInstances(g, first);
-        lod.pointed = { buffer, first };
+      const skinned = m.jointCount > 0;
+      if (repoint(lod, first, skinned)) {
+        bindInstances(g, first, skinned);
+        lod.pointed = pointedAt(first, skinned);
       }
       if (count > 0) g.drawElementsInstanced(g.TRIANGLES, count, lod.type, from * lod.indexBytes, c.rows.length);
       triangles += (count / 3) * c.rows.length;
@@ -489,6 +574,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
       g.bindBuffer(g.ARRAY_BUFFER, instanceBuffer!);
       g.bufferSubData(g.ARRAY_BUFFER, 0, new Uint8Array(staging), 0, bytes);
     }
+    uploadSkin(g, plan, f.shadow?.mapSize);
     // An unlit frame samples as version 2 did; a lit one with the look's anisotropy, as far as the device applies it.
     const pair = samplersOf(g, lit ? lookAnisotropy(LOOKS[f.lighting!.look], maxAnisotropy) : 1);
     unitTexture.fill(undefined);
@@ -514,7 +600,6 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
     const srgbOf = (id: number): boolean | undefined => textures.get(id)?.srgb;
     let current: GlProgram | undefined;
     let boundVao: WebGLVertexArrayObject | undefined;
-    const buffer = instanceBuffer!;
     let triangles = 0;
     for (const c of plan.groups) {
       const m = c.mesh;
@@ -533,7 +618,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
           p.setIn = drawing;
         }
       }
-      if (m.layout === 'pms1') {
+      if (layoutIsQuantised(m.layout)) {
         const d = m.decode;
         g.uniform3f(p.positionOffset, d.positionOffset[0], d.positionOffset[1], d.positionOffset[2]);
         g.uniform3f(p.positionScale, d.positionScale[0], d.positionScale[1], d.positionScale[2]);
@@ -561,9 +646,10 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
         g.bindVertexArray(lod.vao);
         boundVao = lod.vao;
       }
-      if (lod.pointed?.buffer !== buffer || lod.pointed.first !== c.first) {
-        bindInstances(g, c.first);
-        lod.pointed = { buffer, first: c.first };
+      const skinned = m.jointCount > 0;
+      if (repoint(lod, c.first, skinned)) {
+        bindInstances(g, c.first, skinned);
+        lod.pointed = pointedAt(c.first, skinned);
       }
       if (count > 0) g.drawElementsInstanced(g.TRIANGLES, count, lod.type, from * lod.indexBytes, c.rows.length);
       triangles += (count / 3) * c.rows.length;
@@ -621,6 +707,8 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
       if (target) deleteTarget(g, target);
       if (shadowMap) deleteShadowMap(g, shadowMap);
       if (instanceBuffer) g.deleteBuffer(instanceBuffer);
+      if (palette) g.deleteTexture(palette.texture);
+      if (bases) g.deleteBuffer(bases.buffer);
       if (frameBuffer) g.deleteBuffer(frameBuffer);
       if (skyArray) g.deleteVertexArray(skyArray);
       programs?.release();
@@ -635,6 +723,10 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
     instanceBuffer = undefined;
     instanceCapacity = 0;
     staging = new ArrayBuffer(0);
+    palette = undefined;
+    bases = undefined;
+    paletteStaging.palettes = new Float32Array(0);
+    paletteStaging.bases = new Uint32Array(0);
     frameBuffer = undefined;
     skyArray = undefined;
     programs = undefined;
@@ -659,7 +751,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
     const l = lostNow(g);
     if (l) return { ok: false, reason: 'failed', detail: l };
     // Seq, the command rules and every release are checked before anything is created.
-    const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys(), texture: textures.keys() }, { maxTextureSize, textureTargets });
+    const checked = ledger.check(b, { mesh: meshes.keys(), material: materials.keys(), texture: textures.keys() }, { maxTextureSize, textureTargets, skinning: true });
     if (!checked.ok) return checked;
     const staged = stageResources(checked.commands, { meshes, materials, textures }, {
       createMesh: (c) => createMesh(g, c),
@@ -743,6 +835,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
       lastRenderError = undefined;
       applying = false;
       ledger = createResourceLedger();
+      poses = createPoseTable();
       const dbg = g.getExtension('WEBGL_debug_renderer_info');
       const renderer = dbg ? g.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : null;
       // The browser picks the default framebuffer's sample count when it multisamples: read what it granted.
@@ -751,8 +844,8 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
         executor: 'poof', api: 'webgl2',
         adapter: typeof renderer === 'string' && renderer !== '' ? renderer : 'webgl2',
         features: [...FEATURES], textureTargets: [...textureTargets], maxTextureSize, maxAnisotropy, presentSamples: grantedSamples,
-        // Skinning is not drawn here yet (the character motion plan's Task 10): its ledger refuses a skin1 mesh as unsupported-layout.
-        capabilities: { skinning: false },
+        // It skins (gl/skin.ts): skin1 meshes and applyPoses, every pass drawing the posed rows.
+        capabilities: { skinning: true },
       };
       return { ok: true, info };
     },
@@ -772,7 +865,19 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
 
     applyWorld: (b) => {
       live();
-      return world.apply(b);
+      const r = world.apply(b);
+      // A destroyed row's pose goes with it, so a handle created again starts in its bind pose.
+      if (r.ok) poses.forget(b.destroy.handles);
+      return r;
+    },
+
+    applyPoses(b: PoseBatch): PoseResult {
+      live();
+      // Poses are data, like the world: they are taken on a lost context too.
+      return applyPosesTo(poses, b, world.view(), (id) => {
+        const m = meshes.get(id);
+        return m && m.jointCount > 0 ? m.jointCount : undefined;
+      });
     },
 
     render(f: FrameRequest) {
@@ -858,8 +963,9 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
           meshCpu: 0, // mesh data is uploaded and not kept
           textureGpu,
           textureCpu: 0, // texture levels are uploaded and not kept
-          instanceGpu: instanceCapacity * INSTANCE_BYTES,
-          instanceCpu: staging.byteLength,
+          // Per-frame row data: the instances, and once a frame has drawn a skinned row its palettes and palette bases.
+          instanceGpu: instanceCapacity * INSTANCE_BYTES + (palette ? palette.rows * PALETTE_WIDTH * PALETTE_TEXEL_BYTES : 0) + (bases ? bases.instances * 4 : 0),
+          instanceCpu: staging.byteLength + paletteStaging.palettes.byteLength + paletteStaging.bases.byteLength,
           worldCpu: world.byteLength(),
           // An estimate (see PRESENT_DEPTH_BYTES_PER_PIXEL): the depth buffer, and when the context multisamples, its colour
           // and depth at the granted sample count (the resolve target is the canvas's own).
@@ -867,7 +973,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1):
           captureTargetsGpu: target ? target.width * target.height * CAPTURE_BYTES_PER_PIXEL : 0,
           shadowMapGpu: shadowMap ? shadowMap.size * shadowMap.size * SHADOW_TEXEL_BYTES : 0,
         },
-        appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(),
+        appliedRevision: world.revision(), appliedResourceSeq: ledger.seq(), appliedPoseSeq: poses.seq(),
         ...(lastRenderError === undefined ? {} : { lastRenderError: { ...lastRenderError } }),
       };
     },

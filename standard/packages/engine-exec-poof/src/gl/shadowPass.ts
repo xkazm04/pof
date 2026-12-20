@@ -17,6 +17,7 @@
 import type { MeshLayout } from '@pof-std/engine-render3d';
 import { FRAME_BLOCK } from '../lit/frameBlock.ts';
 import { FRAME_BLOCK_NAME } from './litShaders.ts';
+import { SKIN_GLSL } from './skin.ts';
 
 /** Bytes per texel of the map: `DEPTH_COMPONENT32F`. */
 export const SHADOW_TEXEL_BYTES = 4;
@@ -31,10 +32,12 @@ ${FRAME_BLOCK.map(([name, type]) => `  ${type} ${name};`).join('\n')}
 /**
  * The shadow pass's vertex shader of a layout: `world = model * local`, then `clip = shadowMatrix * world` (the block's
  * projection, affine), depth remapped as everywhere in this backend. The uv and the alpha's two per-instance factors go
- * on for a masked caster's cut.
+ * on for a masked caster's cut. `skin1` is `pms1`'s with the decoded position skinned first (`SKIN_GLSL` of `skin.ts`),
+ * so a posed caster casts the posed shape.
  */
 export function shadowVertexGlsl(layout: MeshLayout): string {
-  const pms1 = layout === 'pms1';
+  const skin = layout === 'skin1';
+  const pms1 = layout === 'pms1' || skin;
   return `#version 300 es
 ${FRAME_GLSL}
 layout(location = 1) in vec4 a_model0;
@@ -59,8 +62,9 @@ layout(location = 7) in vec2 a_uv;
 uniform vec3 u_positionOffset;
 uniform vec3 u_positionScale;
 uniform vec4 u_uvDecode;
-void main() {
-  place(u_positionOffset + a_position.xyz * u_positionScale, u_uvDecode.xy + a_uv * u_uvDecode.zw);
+${skin ? SKIN_GLSL : ''}void main() {
+${skin ? `  fetchJoints();
+  place(skinPoint(u_positionOffset + a_position.xyz * u_positionScale), u_uvDecode.xy + a_uv * u_uvDecode.zw);` : '  place(u_positionOffset + a_position.xyz * u_positionScale, u_uvDecode.xy + a_uv * u_uvDecode.zw);'}
 }` : `layout(location = 0) in vec3 a_position;
 layout(location = 7) in vec2 a_uv;
 void main() {
