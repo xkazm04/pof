@@ -94,7 +94,15 @@ export function rockGround(fn: WorldFn, recipe: Recipe): RockGround {
   };
 }
 
-/** What `groundRock` reads of an asset, measured once. */
+/** Metres of slack in the kit-convention checks (positions are float32). */
+const SHAPE_EPS = 1e-3;
+
+/** A rock asset that breaks the kit convention: lowest vertex at y = 0, footprint centred on the origin and equal to the mesh's x/z bounds. */
+export class RockShapeError extends Error {
+  override name = 'RockShapeError';
+}
+
+/** What `groundRock` reads of an asset, measured once; throws RockShapeError on an asset off the kit convention. */
 interface RockShape {
   height: number;
   /** Local vertices in the lowest sixth of the height, x y z flat. */
@@ -121,6 +129,15 @@ function shapeOf(a: KitAsset): RockShape {
       }
       if (v[i + 1] <= height * BOTTOM_SHARE) bottom.push(v[i], v[i + 1], v[i + 2]);
     }
+  }
+  // The kit convention the bottom slice (from y = 0) and the support plane (over +-footprint.max) rely on.
+  const f = a.footprint;
+  if (Math.abs(min[1]) > SHAPE_EPS) throw new RockShapeError(`rock ${a.id}: its lowest vertex is at y = ${min[1]}, not 0 (a kit asset's origin is on the ground)`);
+  if (Math.abs(f.min[0] + f.max[0]) > SHAPE_EPS || Math.abs(f.min[1] + f.max[1]) > SHAPE_EPS) {
+    throw new RockShapeError(`rock ${a.id}: its footprint ${f.min.join(', ')} .. ${f.max.join(', ')} is not centred on the origin`);
+  }
+  if (Math.abs(min[0] - f.min[0]) > SHAPE_EPS || Math.abs(max[0] - f.max[0]) > SHAPE_EPS || Math.abs(min[2] - f.min[1]) > SHAPE_EPS || Math.abs(max[2] - f.max[1]) > SHAPE_EPS) {
+    throw new RockShapeError(`rock ${a.id}: its footprint is not its mesh's x/z bounds (${min[0]}, ${min[2]} .. ${max[0]}, ${max[2]})`);
   }
   s = { height, bottom: new Float64Array(bottom), min, max };
   shapes.set(a, s);

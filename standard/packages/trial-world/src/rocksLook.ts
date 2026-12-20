@@ -7,7 +7,7 @@
  *   square, centred 2 m in front of the anchor along its facing (open stony ground beside the rock).
  * - `relief-relit.png`: the same crop relit in 2D: linear base colour times (`AMBIENT` + N.L with SUN_DIRECTION),
  *   times the occlusion; how the relief will read once lit.
- * - `rocks-plan.png`: `PLAN` metres square around the anchor from above at `PLAN_PX` pixels a metre: stony ground
+ * - `rocks-plan.png` and `rocks-plan-wide.png` (`PLANS`): 200 m and 600 m square around the anchor from above: stony ground
  *   grey, other ground green, water blue, roads pale; every rock's footprint (its mesh's x/z bounds, fully rotated);
  *   dominants outlined red; the anchors.
  * - `rocks-profile.png`: the anchor's cluster seen from the side (looking along +z): above, every rock's triangles in
@@ -25,14 +25,19 @@ import { terrainBakeJob } from './cookTerrain.ts';
 import { placePoint, rockGround } from './grounding.ts';
 import type { GroundSet } from './groundSets.ts';
 import type { KitAsset } from './kits/kitTypes.ts';
-import type { Layout } from './layout.ts';
 import type { Recipe } from './recipe.ts';
+import type { Vec2 } from './geometry2d.ts';
+import { planLayout, type Layout } from './layout.ts';
 import { stonyWeight } from './rockClusters.ts';
+import { clearingShare, closeNeighbourShare, openStonySamples, quadratDispersion } from './rockMeasures.ts';
 import type { WorldFn } from './worldFn.ts';
 
 export const CROP = 4;
-export const PLAN = 200;
-export const PLAN_PX = 6;
+/** The two plans: `rocks-plan.png` 200 m at 6 px a metre, `rocks-plan-wide.png` 600 m at 2 px a metre. */
+export const PLANS = [
+  { file: 'rocks-plan.png', metres: 200, px: 6, bar: 30 },
+  { file: 'rocks-plan-wide.png', metres: 600, px: 2, bar: 100 },
+] as const;
 const AMBIENT = 0.35;
 const PROFILE_PX = 100;
 
@@ -106,7 +111,9 @@ export async function drawRocksLook(o: RocksLook): Promise<string[]> {
   await png(join(o.out, 'relief-relit.png'), lit, side, side, true);
   lines.push(`crop ${CROP} m (${side} px) centred ${c[0].toFixed(2)}, ${c[1].toFixed(2)}, stony weight ${stonyWeight(fn, c[0], c[1]).toFixed(2)}`);
 
-  /* -- the plan */
+  /* -- the plans: close and wide */
+  for (const plan of PLANS) {
+  const PLAN = plan.metres, PLAN_PX = plan.px, thin = PLAN_PX < 4;
   const P = PLAN * PLAN_PX;
   const x0 = a.x - PLAN / 2, z1 = a.z + PLAN / 2;
   const raw = new Uint8Array(P * P * 4);
@@ -136,7 +143,7 @@ export async function drawRocksLook(o: RocksLook): Promise<string[]> {
       const as = byId.get(s.asset)!;
       const f = as.footprint;
       const pts = [[f.min[0], f.min[1]], [f.max[0], f.min[1]], [f.max[0], f.max[1]], [f.min[0], f.max[1]]].map(([lx2, lz2]) => placePoint(s.t, s.r, s.s, lx2, 0, lz2));
-      svg.push(`<polygon points="${pts.map((p) => `${px(p[0])},${py(p[2])}`).join(' ')}" fill="${k === 0 ? 'rgb(120,110,100)' : 'rgb(160,150,140)'}" stroke="${k === 0 ? 'rgb(200,30,30)' : 'rgb(40,40,40)'}" stroke-width="${k === 0 ? 2.5 : 1}"/>`);
+      svg.push(`<polygon points="${pts.map((p) => `${px(p[0])},${py(p[2])}`).join(' ')}" fill="${k === 0 ? 'rgb(120,110,100)' : 'rgb(160,150,140)'}" stroke="${k === 0 ? 'rgb(200,30,30)' : 'rgb(40,40,40)'}" stroke-width="${k === 0 ? (thin ? 1.2 : 2.5) : thin ? 0.4 : 1}"/>`);
       drawn++;
     });
   }
@@ -145,11 +152,13 @@ export async function drawRocksLook(o: RocksLook): Promise<string[]> {
     svg.push(`<circle cx="${px(p.x)}" cy="${py(p.z)}" r="5" fill="rgb(255,220,0)" stroke="black"/><line x1="${px(p.x)}" y1="${py(p.z)}" x2="${px(p.x + Math.sin(p.yaw) * 4)}" y2="${py(p.z + Math.cos(p.yaw) * 4)}" stroke="black" stroke-width="2"/>`);
     svg.push(`<text x="${px(p.x + 1)}" y="${py(p.z - 1.5)}" font-family="Arial" font-size="14" fill="black" stroke="white" stroke-width="3" paint-order="stroke">${id}</text>`);
   }
-  svg.push(`<line x1="20" y1="${P - 20}" x2="${20 + 30 * PLAN_PX}" y2="${P - 20}" stroke="black" stroke-width="3"/><text x="20" y="${P - 28}" font-family="Arial" font-size="14">30 m</text>`);
+  svg.push(`<line x1="20" y1="${P - 20}" x2="${20 + plan.bar * PLAN_PX}" y2="${P - 20}" stroke="black" stroke-width="3"/><text x="20" y="${P - 28}" font-family="Arial" font-size="14">${plan.bar} m</text>`);
   svg.push(`<text x="10" y="20" font-family="Arial" font-size="16">${recipe.id}: ${PLAN} m around rock-cluster-1; grey = stony ground, red outline = dominant; north up</text>`);
-  await writeFile(join(o.out, 'rocks-plan.png'), await sharp(Buffer.from(raw), { raw: { width: P, height: P, channels: 4 } })
+  await writeFile(join(o.out, plan.file), await sharp(Buffer.from(raw), { raw: { width: P, height: P, channels: 4 } })
     .composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${P}" height="${P}">${svg.join('')}</svg>`), top: 0, left: 0 }]).png().toBuffer());
-  lines.push(`plan: ${drawn} rocks within ${PLAN / 2 + 10} m of rock-cluster-1`);
+  lines.push(`${plan.file}: ${drawn} rocks within ${PLAN / 2 + 10} m of rock-cluster-1`);
+  }
+
 
   /* -- the side view of the anchor's cluster: as seen, and with the ground flattened */
   const home = layout.rocks!.clusters.find((cl) => {
@@ -201,9 +210,10 @@ export async function drawRocksLook(o: RocksLook): Promise<string[]> {
 
 /**
  * The figures Task 4 ruling 11 asks for: clusters, rocks, dominants, rocks per cluster, the share of open stony
- * ground (stony weight at least 0.5, dry, off roads, outside the town; a 4 m grid) with no rock within 30 m, the
+ * ground (`openStonySamples`) with no rock within 30 m, the dominants' concentration (rockMeasures.ts), the
  * largest gap of a bottom vertex above the drawn terrain, the deepest burial, the rocks refused, the most rocks in a
- * cell, and the rock placements in coarse layers (every rock before, the dominants now).
+ * cell, and the rock placements in coarse layers (now the dominants; before, every rock of the same recipe
+ * planned without its rocks block, revision 1's scatter).
  */
 export function rockFigures(recipe: Recipe, fn: WorldFn, layout: Layout, assets: KitAsset[]): string[] {
   const info = layout.rocks;
@@ -230,31 +240,23 @@ export function rockFigures(recipe: Recipe, fn: WorldFn, layout: Layout, assets:
   for (const c of info.clusters) hist.set(c.entities.length, (hist.get(c.entities.length) ?? 0) + 1);
   const perCell = new Map<string, number>();
   for (const s of rocks) perCell.set(`${s.cell.x},${s.cell.z}`, (perCell.get(`${s.cell.x},${s.cell.z}`) ?? 0) + 1);
-  const g = recipe.grid;
-  const L = g.cellsX * g.cellSize;
-  const buckets = new Map<string, [number, number][]>();
-  for (const s of rocks) {
-    const k = `${Math.floor(s.t[0] / 30)},${Math.floor(s.t[2] / 30)}`;
-    buckets.set(k, [...(buckets.get(k) ?? []), [s.t[0], s.t[2]]]);
-  }
-  let stony = 0, clear = 0;
-  for (let z = g.originZ + 2; z < g.originZ + L; z += 4) {
-    for (let x = g.originX + 2; x < g.originX + L; x += 4) {
-      if (fn.townMask(x, z) > 0 || fn.roadMask(x, z) > 0.5 || fn.height(x, z) < fn.waterline + 0.2 || stonyWeight(fn, x, z) < 0.5) continue;
-      stony++;
-      const [bx, bz] = [Math.floor(x / 30), Math.floor(z / 30)];
-      let near = false;
-      for (let dz = -1; dz <= 1 && !near; dz++) for (let dx = -1; dx <= 1 && !near; dx++) near = (buckets.get(`${bx + dx},${bz + dz}`) ?? []).some((p) => Math.hypot(p[0] - x, p[1] - z) < 30);
-      if (!near) clear++;
-    }
-  }
+  const samples = openStonySamples(recipe, fn);
+  const clear = clearingShare(samples, rocks.map((s): Vec2 => [s.t[0], s.t[2]]));
+  const dominants = rocks.filter((s) => s.dominant === true).map((s): Vec2 => [s.t[0], s.t[2]]);
+  const close = closeNeighbourShare(dominants);
+  const vmr = quadratDispersion(dominants, samples, [recipe.grid.originX, recipe.grid.originZ]);
+  // Before: the same recipe without its rocks block, revision 1's scatter, every rock of which a coarse layer drew.
+  const { rocks: _r, ...scatterRecipe } = recipe;
+  const kinds = new Map(assets.map((k) => [k.id, k.kind]));
+  const before = planLayout(scatterRecipe, fn, assets).sites.filter((s) => kinds.get(s.asset) === 'rock').length;
   return [
     `clusters ${info.clusters.length}, rocks ${rocks.length}, dominants ${rocks.filter((s) => s.dominant === true).length}`,
     `rocks per cluster: ${[...hist].sort((p, q) => p[0] - q[0]).map(([n, k]) => `${n}: ${k}`).join(', ')}`,
-    `open stony ground with no rock within 30 m: ${((100 * clear) / stony).toFixed(1)} % of ${stony} samples (4 m grid)`,
+    `open stony ground with no rock within 30 m: ${(100 * clear).toFixed(1)} % of ${samples.length} samples (4 m grid)`,
+    `concentration: ${(100 * close).toFixed(1)} % of clusters have another dominant within 16 m; quadrat variance-to-mean ratio of dominants over 48 m squares of open stony ground ${vmr.toFixed(2)} (below 1 even, 1 random, above 1 clumped)`,
     `largest bottom-vertex gap above the drawn terrain ${(gap * 100).toFixed(2)} cm, deepest burial ${(burial * 100).toFixed(1)} % of a rock's height`,
     `refused by the burial rule ${info.refused} (and ${info.dropped} set against them dropped); clusters dropped whole ${info.droppedClusters.refused} (dominant refused or too few left), ${info.droppedClusters.cap} (cell cap)`,
     `most rocks in a cell ${Math.max(...perCell.values())}`,
-    `rock placements in coarse layers: ${rocks.filter((s) => s.dominant === true).length} now (dominants), ${rocks.length} before (every rock)`,
+    `rock placements in coarse layers: ${dominants.length} now (dominants), ${before} before (the recipe without its rocks block: every scattered rock)`,
   ];
 }

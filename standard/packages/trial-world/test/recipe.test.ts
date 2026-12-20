@@ -59,7 +59,7 @@ describe('parseRecipe', () => {
     expect(r1.value.town.plan).toBeUndefined();
     expect(r1.value.rocks).toBeUndefined();
     expect(r2.value.town.plan).toEqual({ squareSide: 28, streets: 4, streetWidth: 6, ringLane: true, setbackMax: 1.5, landmark: { asset: 'Stone_mill', scale: 1.5 }, enclosureMin: 0.6 });
-    expect(r2.value.rocks).toEqual({ clusterSpacing: 18, clusterRocks: [3, 9], dominantScaleMax: 3, tiltMaxDegrees: 25, burial: [0.1, 0.25] });
+    expect(r2.value.rocks).toEqual({ clusterSpacing: 12, clusterRocks: [3, 9], dominantScaleMax: 3, tiltMaxDegrees: 25, burial: [0.1, 0.25] });
     expect(r2.value.town.buildings).toEqual([40, 60]);
     // The pilot is the same world restricted to a rectangle of cells: every other key equals r2's, so its blobs
     // are the full cook's and the cook cache reuses them.

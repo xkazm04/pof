@@ -12,7 +12,10 @@ import { BOTTOM_SHARE, placePoint, quatRotate } from '../src/grounding.ts';
 import { assetSize, type KitAsset } from '../src/kits/kitTypes.ts';
 import { planLayout, type Layout, type Site } from '../src/layout.ts';
 import { parseRecipe, type Recipe } from '../src/recipe.ts';
-import { CLUSTER_ROCKS_PER_CELL, DOMINANT_SCALE_MIN, stonyWeight } from '../src/rockClusters.ts';
+import type { Vec2 } from '../src/geometry2d.ts';
+import { CLUSTER_ROCKS_PER_CELL, DOMINANT_SCALE_MIN, WORKED_STONE, WORKED_STONE_SCALE_MAX } from '../src/rockClusters.ts';
+import { clearingShare, closeNeighbourShare, openStonySamples, quadratDispersion } from '../src/rockMeasures.ts';
+import { boxAsset } from '../src/syntheticAssets.ts';
 import { cellHeightfield } from '../src/terrain.ts';
 import { createWorldFn, type WorldFn } from '../src/worldFn.ts';
 import { kitShapedAssets } from './kitShapedAssets.ts';
@@ -26,11 +29,18 @@ const R2 = load('trial-1km-r2');
 const ASSETS = kitShapedAssets();
 const byId = new Map(ASSETS.map((a) => [a.id, a]));
 
-/** P6's figures, measured on r1 by Astra; the r2 world must land within 20 %. */
-const P6_CLUSTERS = 420;
-const P6_ROCKS = 2500;
-/** The declared share of open stony ground with no rock within 30 m (the clearings). */
-const CLEARING_SHARE_MIN = 0.12;
+/** The count band of ledger R26 (density variation before P6's count): clusters and rocks on the r2 recipe. */
+const CLUSTERS: [number, number] = [250, 450];
+const ROCKS: [number, number] = [1800, 3000];
+/** R26: at least this share of open stony ground has no rock within 30 m (the clearings). */
+const CLEARING_SHARE_MIN = 0.3;
+/**
+ * R26's concentrations, two declared measures that an even spread fails: at least this share of clusters has
+ * another dominant within 16 m (an outcrop of clusters), and the dominants' counts over 48 m squares of open stony
+ * ground have at least this variance-to-mean ratio (crowded squares beside empty ones; an even spread is below 1).
+ */
+const CLOSE_SHARE_MIN = 0.5;
+const DISPERSION_MIN = 2;
 
 /** The drawn ground: the triangles of the cell heightfield the cook writes, read with engine-world's own query. */
 function drawnGround(recipe: Recipe, fn: WorldFn): (x: number, z: number) => number {
@@ -73,11 +83,11 @@ describe('planLayout rocks with recipe.rocks (r2)', () => {
   const ground = drawnGround(R2, fn);
   const siteOf = new Map(rocks.map((s) => [s.entity, s]));
 
-  it('makes about P6\'s number of clusters and rocks (within 20 %), every rock in one cluster, the dominant first', () => {
-    expect(info.clusters.length).toBeGreaterThanOrEqual(P6_CLUSTERS * 0.8);
-    expect(info.clusters.length).toBeLessThanOrEqual(P6_CLUSTERS * 1.2);
-    expect(rocks.length).toBeGreaterThanOrEqual(P6_ROCKS * 0.8);
-    expect(rocks.length).toBeLessThanOrEqual(P6_ROCKS * 1.2);
+  it('makes clusters and rocks within the R26 band, every rock in one cluster, the dominant first', () => {
+    expect(info.clusters.length).toBeGreaterThanOrEqual(CLUSTERS[0]);
+    expect(info.clusters.length).toBeLessThanOrEqual(CLUSTERS[1]);
+    expect(rocks.length).toBeGreaterThanOrEqual(ROCKS[0]);
+    expect(rocks.length).toBeLessThanOrEqual(ROCKS[1]);
     expect(info.clusters.flatMap((c) => c.entities).sort((p, q) => p - q)).toEqual(rocks.map((s) => s.entity).sort((p, q) => p - q));
     const [nMin, nMax] = R2.rocks!.clusterRocks;
     for (const c of info.clusters) {
@@ -131,29 +141,26 @@ describe('planLayout rocks with recipe.rocks (r2)', () => {
     expect(contact({ ...s, t: [s.t[0], s.t[1] - 0.5 * H, s.t[2]] }, ground).burial).toBeGreaterThan(0.4);
   });
 
-  it('leaves clearings: a declared share of open stony ground has no rock within 30 m', () => {
-    const g = R2.grid;
-    const L = g.cellsX * g.cellSize;
-    const buckets = new Map<string, Site[]>();
-    for (const s of rocks) {
-      const k = `${Math.floor(s.t[0] / 30)},${Math.floor(s.t[2] / 30)}`;
-      buckets.set(k, [...(buckets.get(k) ?? []), s]);
-    }
-    let stony = 0, clear = 0;
-    for (let z = g.originZ + 2; z < g.originZ + L; z += 8) {
-      for (let x = g.originX + 2; x < g.originX + L; x += 8) {
-        if (fn.townMask(x, z) > 0 || fn.roadMask(x, z) > 0.5 || fn.height(x, z) < fn.waterline + 0.2 || stonyWeight(fn, x, z) < 0.5) continue;
-        stony++;
-        const [bx, bz] = [Math.floor(x / 30), Math.floor(z / 30)];
-        let near = false;
-        for (let dz = -1; dz <= 1 && !near; dz++) {
-          for (let dx = -1; dx <= 1 && !near; dx++) near = (buckets.get(`${bx + dx},${bz + dz}`) ?? []).some((s) => Math.hypot(s.t[0] - x, s.t[2] - z) < 30);
-        }
-        if (!near) clear++;
-      }
-    }
-    expect(stony).toBeGreaterThan(1000);
-    expect(clear / stony).toBeGreaterThanOrEqual(CLEARING_SHARE_MIN);
+  const samples = openStonySamples(R2, fn);
+  const dominants = rocks.filter((s) => s.dominant === true).map((s): Vec2 => [s.t[0], s.t[2]]);
+
+  it('leaves clearings: at least 30 % of open stony ground has no rock within 30 m', () => {
+    expect(samples.length).toBeGreaterThan(5000);
+    expect(clearingShare(samples, rocks.map((s): Vec2 => [s.t[0], s.t[2]]))).toBeGreaterThanOrEqual(CLEARING_SHARE_MIN);
+  });
+
+  it('gathers clusters into outcrops: close neighbours and a clumped count over squares', () => {
+    expect(closeNeighbourShare(dominants)).toBeGreaterThanOrEqual(CLOSE_SHARE_MIN);
+    expect(quadratDispersion(dominants, samples, [R2.grid.originX, R2.grid.originZ])).toBeGreaterThanOrEqual(DISPERSION_MIN);
+  });
+
+  it('the concentration measures fail an even spread: the same number of dominants on a lattice over the stony ground', () => {
+    // A square lattice over the open stony samples, thinned evenly to the dominants' count.
+    const step = Math.sqrt((samples.length * 16) / dominants.length);
+    const lattice = samples.filter(([x, z]) => Math.abs(((x + 1e4) % step) - step / 2) < 2 && Math.abs(((z + 1e4) % step) - step / 2) < 2);
+    expect(lattice.length).toBeGreaterThan(dominants.length / 3);
+    expect(closeNeighbourShare(lattice)).toBeLessThan(CLOSE_SHARE_MIN);
+    expect(quadratDispersion(lattice, samples, [R2.grid.originX, R2.grid.originZ])).toBeLessThan(DISPERSION_MIN);
   });
 
   it('numbers rocks 1..n in their own cell, at most CLUSTER_ROCKS_PER_CELL a cell', () => {
@@ -210,6 +217,18 @@ describe('planLayout rocks with recipe.rocks (r2)', () => {
     const again = planLayout(R2, fn, ASSETS);
     expect(again.sites).toEqual(layout.sites);
     expect([...again.boxes]).toEqual([...layout.boxes]);
+  });
+
+  it('never makes worked stone (the carved waystone) a dominant, nor scales it above 1.2', () => {
+    expect([...WORKED_STONE]).toEqual(['waystone']);
+    const withWaystone = [...ASSETS, boxAsset('waystone', 'rock', 2.1, 2.4, 1)];
+    const l = planLayout(R2, fn, withWaystone);
+    const ways = l.sites.filter((s) => s.asset === 'waystone');
+    expect(ways.length).toBeGreaterThan(10);
+    for (const s of ways) {
+      expect(s.dominant).toBe(false);
+      expect(s.s).toBeLessThanOrEqual(WORKED_STONE_SCALE_MAX);
+    }
   });
 
   it('a recipe without rocks keeps the scatter: no layout.rocks and no dominant on any site', () => {

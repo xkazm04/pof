@@ -6,7 +6,7 @@
  */
 import { cellAt, groundHeightAt } from '@pof-std/engine-world';
 import { describe, expect, it } from 'vitest';
-import { GAP_MAX, groundRock, placePoint, quatRotate, rockBox, rockGround, type RockGround } from '../src/grounding.ts';
+import { GAP_MAX, RockShapeError, groundRock, placePoint, quatRotate, rockBox, rockGround, type RockGround } from '../src/grounding.ts';
 import { boxAsset } from '../src/syntheticAssets.ts';
 import { cellHeightfield } from '../src/terrain.ts';
 import { createWorldFn } from '../src/worldFn.ts';
@@ -71,6 +71,19 @@ describe('groundRock', () => {
     const g = groundRock(SLAB, { x: 0, z: 0, yaw: 0, scale: 1, burial: 0.1 }, plane(k, 0), 25);
     expect(g.refused).toBe(true);
     expect(g.burial).toBeGreaterThan(0.4);
+  });
+});
+
+describe('the kit convention', () => {
+  it('refuses, by name, a rock whose lowest vertex is off y = 0 or whose footprint is off centre', () => {
+    const lifted = boxAsset('lifted', 'rock', 1, 1, 1);
+    const p = lifted.mesh.primitives[0].positions;
+    for (let i = 1; i < p.length; i += 3) p[i] += 0.3;
+    expect(() => groundRock(lifted, { x: 0, z: 0, yaw: 0, scale: 1, burial: 0.1 }, plane(0, 0), 25)).toThrow(RockShapeError);
+    const shifted = { ...boxAsset('shifted', 'rock', 1, 1, 1), footprint: { min: [-0.2, -0.5] as [number, number], max: [0.8, 0.5] as [number, number] } };
+    expect(() => groundRock(shifted, { x: 0, z: 0, yaw: 0, scale: 1, burial: 0.1 }, plane(0, 0), 25)).toThrow(/shifted: its footprint/);
+    const narrow = { ...boxAsset('narrow', 'rock', 1, 1, 1), footprint: { min: [-0.3, -0.5] as [number, number], max: [0.3, 0.5] as [number, number] } };
+    expect(() => groundRock(narrow, { x: 0, z: 0, yaw: 0, scale: 1, burial: 0.1 }, plane(0, 0), 25)).toThrow(/narrow: its footprint is not its mesh/);
   });
 });
 
