@@ -25,6 +25,9 @@
  *     reference on entity ids and depth (`compareCapture` with phase 2's thresholds), the coverage verifier at each
  *     settled pose, the ledger reconciled with the executor, and a release that leaves zero. The pilot is a partial cook:
  *     cells the catalog gives no terrain are counted, not failed, and so are terrain-hole pixels the reference shares.
+ *  e. Measurements, only with `POF_TRIAL_MEASURE=<dir>` (figures for the report, written to `<dir>/passes-<api>.json`,
+ *     never a condition): `mode=passes` (`harness/worldPasses.ts`) at two pilot views in the realistic look, and on
+ *     WebGPU again with 4x multisampling (`executorConfig=msaa4`), the experiment.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -50,6 +53,9 @@ const NEEDS_WORLD = 'needs the cooked pilot world as well: set POF_TRIAL_WORLD=1
 const MINI = fileURLToPath(new URL('../../engine-world/test/fixtures/mini-world/', import.meta.url));
 const PILOT = join(process.env.POOF_TRIAL_WORLD_DIR || 'C:/Users/kazda/kiro/poof-trial-world', 'pilot-r2');
 const DIGESTS_OUT = process.env.POF_TRIAL_DIGESTS;
+const MEASURE = process.env.POF_TRIAL_MEASURE;
+/** The two pilot views measured: a street at eye height and the town from above. */
+const MEASURED_VIEWS = ['town-street-1', 'town-roofs-oblique'] as const;
 const DIGESTS_EXPECT = process.env.POF_TRIAL_DIGESTS_EXPECT;
 const APIS = ['webgl2', 'webgpu'] as const;
 const RESULT_MS = 300_000;
@@ -299,6 +305,35 @@ describe('engine-exec-poof lit, stage 1 (installed Chrome, real GPU)', () => {
         expect(route.release !== 'unmeasured' && route.release.zero).toBe(true);
         expect(r.status).toBe('pass');
       }, RESULT_MS * 2);
+
+      it(`e. ${api}: measurements of the passes at two pilot views (with POF_TRIAL_MEASURE)`, async ({ skip }) => {
+        if (!GPU) skip(NEEDS_GPU);
+        if (!WORLD) skip(NEEDS_WORLD);
+        if (!MEASURE) skip('measurements only: set POF_TRIAL_MEASURE=<dir> to take them');
+        if (!pilotCooked) skip(`the pilot world is not cooked at ${PILOT}`);
+        const set = loadReviewSet();
+        if (!set.ok) throw new Error(set.errors.join('; '));
+        const w = await openReferenceWorld(PILOT);
+        const anchors = new Map<string, AnchorPose>(w.world.teleports.map((t) => [t.id, { x: t.x, y: t.y, z: t.z, yaw: t.yaw }]));
+        const poses = await withGround(w, (ground) => MEASURED_VIEWS.map((id): CameraPose => resolveReviewView(set.value, set.value.views.find((v) => v.id === id)!, anchors, ground)));
+        const out: Record<string, unknown> = {};
+        const configs = api === 'webgpu' ? ['', 'msaa4'] : [''];
+        for (const config of configs) {
+          for (const [k, id] of MEASURED_VIEWS.entries()) {
+            const q = poses[k];
+            const opened = await open(pilot!, `mode=passes&look=realistic-v1&world=trial&executor=poof&api=${api}&x=${q.x}&y=${q.y}&z=${q.z}&yaw=${q.yaw}&pitch=${q.pitch}${config ? `&executorConfig=${config}` : ''}`);
+            await opened.page.close();
+            expect(opened.world.status, opened.world.detail).toBe('pass');
+            const p = opened.world.passes!;
+            const key = `${id}${config ? ` ${config}` : ''}`;
+            out[key] = p;
+            process.stdout.write(`poof ${api} passes ${key}: ${JSON.stringify({ first: p.firstFrame, estimate: p.estimate, sync: p.syncMs, shadowed: p.shadowedMs, plain: p.plainMs, capture: p.captureMs, calls: [p.shadowedCallMs.p50, p.plainCallMs.p50], passes: p.stats.passes, pipelines: p.stats.pipelines, bytes: p.stats.resourceBytes })}\n`);
+          }
+        }
+        const dir = MEASURE as string;
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, `passes-${api}.json`), JSON.stringify(out, null, 1));
+      }, RESULT_MS * 4);
     });
   }
 });

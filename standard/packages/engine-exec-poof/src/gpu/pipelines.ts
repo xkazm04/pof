@@ -138,7 +138,8 @@ export function createLayouts(dev: GPUDevice, stages: { vertex: number; fragment
   };
 }
 
-export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present: GPUTextureFormat, race: <T>(p: Promise<T>) => Promise<T>): GpuPipelines {
+/** `presentSamples`: the sample count of every `present` pipeline (1, or 4 with the multisampling experiment); captures and the shadow pass use 1. */
+export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present: GPUTextureFormat, race: <T>(p: Promise<T>) => Promise<T>, presentSamples: 1 | 4 = 1): GpuPipelines {
   const pipelines = new Map<string, GPURenderPipeline>();
   let count = 0;
   let unlit: GPUShaderModule | undefined;
@@ -157,7 +158,7 @@ export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present:
       fragment: { module, entryPoint: lit ? 'fs' : UNLIT_ENTRY[v.pass][v.coverage], targets: targetsOf(v.pass, present) },
       primitive: { topology: 'triangle-list', cullMode: 'back', frontFace: 'ccw' },
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
-      multisample: { count: 1 },
+      multisample: { count: v.pass === 'present' ? presentSamples : 1 },
     };
   }
 
@@ -191,7 +192,7 @@ export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present:
           fragment: { module, entryPoint: 'fs', targets: targetsOf(pass, present) },
           primitive: { topology: 'triangle-list', cullMode: 'none' },
           depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: false, depthCompare: 'always' },
-          multisample: { count: 1 },
+          multisample: { count: pass === 'present' ? presentSamples : 1 },
         });
         pipelines.set(key, p);
         count++;

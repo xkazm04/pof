@@ -597,7 +597,7 @@ export async function timed(q: URLSearchParams): Promise<Run> {
 }
 
 /** The pose `present` shows: a reference entry's (by id), or the query's. */
-async function presentPose(q: URLSearchParams, w: OpenedWorld): Promise<{ view: string; pose: CameraPose }> {
+export async function presentPose(q: URLSearchParams, w: OpenedWorld): Promise<{ view: string; pose: CameraPose }> {
   const view = q.get('view');
   if (view === null) {
     const n = (k: string): number => {

@@ -83,7 +83,8 @@ interface MaterialGroup { group: GPUBindGroup; key: (GpuTexture | undefined)[] }
 /** A material with its uniform and, once drawn, its bind group per anisotropy. */
 interface GpuMaterial extends PoofMaterial { uniform: GPUBuffer; groups: Map<number, MaterialGroup> }
 interface Pass { drawCalls: number; triangles: number; instances: number; skipped: number; ignored: number }
-interface PresentDepth { texture: GPUTexture; view: GPUTextureView; width: number; height: number }
+/** render's own targets: the depth buffer and, with multisampling, the colour it resolves to the canvas from. */
+interface PresentDepth { texture: GPUTexture; view: GPUTextureView; width: number; height: number; colour?: { texture: GPUTexture; view: GPUTextureView } }
 /** The repeat and the clamp sampler of one anisotropy. */
 interface SamplerPair { repeat: GPUSampler; clamp: GPUSampler }
 /** The shadow map: its texture, the view the pass draws into and the lit modules read, and its side. */
@@ -135,7 +136,8 @@ function scoped<T>(dev: GPUDevice, filters: readonly GPUErrorFilter[], body: () 
   }
 }
 
-export function createGpuExecutor(world: RenderWorld): Executor {
+/** `presentSamples`: 1, or 4 to draw `render` multisampled (an experiment, see `PoofOptions`). */
+export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1): Executor {
   let device: GPUDevice | undefined;
   let lostMessage: string | undefined;
   /** Rejects once the device is lost; raced against every wait on the GPU so none can hang. */
@@ -172,6 +174,8 @@ export function createGpuExecutor(world: RenderWorld): Executor {
   let staging = new ArrayBuffer(0);
   let targets: Targets | undefined;
   let presentDepth: PresentDepth | undefined;
+  /** The canvas's format, which a multisampled colour target of `render` shares. */
+  let canvasFormat: GPUTextureFormat = 'rgba8unorm';
   let canvas: HTMLCanvasElement | OffscreenCanvas | undefined;
   let canvasContext: GPUCanvasContext | undefined;
   /** Why there is no presentation surface, when there is none. */
@@ -477,6 +481,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
     for (const m of materials.values()) m.uniform.destroy();
     if (targets) destroyTargets(targets);
     presentDepth?.texture.destroy();
+    presentDepth?.colour?.texture.destroy();
     instanceBuffer?.destroy();
     frameUniform?.destroy();
     litUniform?.destroy();
@@ -578,6 +583,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
       lastRenderError = undefined;
       // The present pipelines are built for the format the canvas will be configured with.
       const presentFormat = presentFormatOf(gpu);
+      canvasFormat = presentFormat;
       lostRejection = dev.lost.then((info) => {
         lostMessage ??= info.message !== '' ? info.message : `reason '${info.reason}'`;
         throw new Error(lostDetail());
@@ -604,7 +610,7 @@ export function createGpuExecutor(world: RenderWorld): Executor {
         blank = { texture: white, view: white.createView(), srgb: false, bytes: 0 };
         dev.queue.writeTexture({ texture: white }, new Uint8Array([255, 255, 255, 255]), { bytesPerRow: 4, rowsPerImage: 1 }, [1, 1]);
         // A life starts here: what an earlier, failed init built does not count.
-        pipelines = createGpuPipelines(dev, l, presentFormat, race);
+        pipelines = createGpuPipelines(dev, l, presentFormat, race, presentSamples);
         await pipelines.warm();
         ensureInstances(dev, 0);
         popped = true;
@@ -679,15 +685,24 @@ export function createGpuExecutor(world: RenderWorld): Executor {
           const out = ctx.getCurrentTexture();
           if (!presentDepth || presentDepth.width !== w || presentDepth.height !== h) {
             presentDepth?.texture.destroy();
+            presentDepth?.colour?.texture.destroy();
             presentDepth = undefined;
-            const texture = createPresentDepth(dev, w, h);
-            presentDepth = { texture, view: texture.createView(), width: w, height: h };
+            const texture = createPresentDepth(dev, w, h, presentSamples);
+            const colour = presentSamples === 1 ? undefined : dev.createTexture({
+              label: 'poof present colour (multisampled)', size: [w, h], format: canvasFormat, sampleCount: presentSamples, mipLevelCount: 1,
+              usage: TEXTURE_USAGE.RENDER_ATTACHMENT,
+            });
+            presentDepth = { texture, view: texture.createView(), width: w, height: h, ...(colour ? { colour: { texture: colour, view: colour.createView() } } : {}) };
           }
           const encoder = dev.createCommandEncoder({ label: 'poof render' });
           const depth = presentDepth.view;
+          const ms = presentDepth.colour;
+          const attachment: GPURenderPassColorAttachment = ms
+            ? { view: ms.view, resolveTarget: out.createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'discard' }
+            : { view: out.createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' };
           draw(dev, encoder, () => encoder.beginRenderPass({
             label: 'poof present pass',
-            colorAttachments: [{ view: out.createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' }],
+            colorAttachments: [attachment],
             depthStencilAttachment: { view: depth, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
           }), f, 'present');
           dev.queue.submit([encoder.finish()]);
@@ -769,7 +784,8 @@ export function createGpuExecutor(world: RenderWorld): Executor {
           instanceGpu: instanceCapacity * INSTANCE_BYTES,
           instanceCpu: staging.byteLength,
           worldCpu: world.byteLength(),
-          presentTargetsGpu: presentDepth ? presentDepth.width * presentDepth.height * PRESENT_DEPTH_BYTES_PER_PIXEL : 0,
+          // The depth buffer, and with multisampling every sample of it and of the colour it resolves from (4 bytes each).
+          presentTargetsGpu: presentDepth ? presentDepth.width * presentDepth.height * PRESENT_DEPTH_BYTES_PER_PIXEL * presentSamples * (presentDepth.colour ? 2 : 1) : 0,
           captureTargetsGpu: targets ? targets.width * targets.height * TARGET_BYTES_PER_PIXEL : 0,
           shadowMapGpu: shadowMap ? shadowMap.size * shadowMap.size * SHADOW_TEXEL_BYTES : 0,
         },

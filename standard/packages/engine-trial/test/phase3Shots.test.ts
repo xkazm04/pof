@@ -41,6 +41,8 @@ describe('parseShotsArgs', () => {
     // A look, with the runtime's shadow block or without it.
     expect(parseShotsArgs(['--world', 'w', '--look', 'stylised-v1'])).toMatchObject({ lighting: { look: 'stylised-v1', shadows: true } });
     expect(parseShotsArgs(['--world', 'w', '--no-shadows', '--look', 'realistic-v1'])).toMatchObject({ lighting: { look: 'realistic-v1', shadows: false } });
+    expect(parseShotsArgs(['--world', 'w', '--config', 'msaa4'])).toMatchObject({ config: 'msaa4' });
+    expect(parseShotsArgs(['--world', 'w', '--config', 'MSAA 4'])).toEqual({ error: '--config expects an id of lowercase letters, digits and dashes' });
   });
 
   it('refuses a bad value, naming the option', () => {

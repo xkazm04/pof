@@ -43,10 +43,10 @@ export const TARGET_BYTES_PER_PIXEL = 12;
 /** Bytes per pixel of render's depth buffer (depth32float). */
 export const PRESENT_DEPTH_BYTES_PER_PIXEL = 4;
 
-/** render's depth buffer: depth32float of the viewport size, for the depth test only (never read back). */
-export function createPresentDepth(device: GPUDevice, width: number, height: number): GPUTexture {
+/** render's depth buffer: depth32float of the viewport size, for the depth test only (never read back); `samples` per pixel. */
+export function createPresentDepth(device: GPUDevice, width: number, height: number, samples: 1 | 4 = 1): GPUTexture {
   return device.createTexture({
-    label: 'poof present depth', size: [width, height], format: DEPTH_FORMAT, sampleCount: 1, mipLevelCount: 1,
+    label: 'poof present depth', size: [width, height], format: DEPTH_FORMAT, sampleCount: samples, mipLevelCount: 1,
     usage: TEXTURE_USAGE.RENDER_ATTACHMENT,
   });
 }

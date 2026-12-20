@@ -13,7 +13,10 @@ export class NotBuiltError extends Error {
 
 export const EXECUTORS: Partial<Record<ExecutorId, () => Promise<Executor>>> = {
   cpu: async () => (await import('@pof-std/engine-exec-cpu')).createCpuExecutor(),
-  poof: async () => (await import('@pof-std/engine-exec-poof')).createPoofExecutor(),
+  // `executorConfig=msaa4` in the page's query: Poof's WebGPU backend draws `render` with 4x multisampling (an experiment).
+  poof: async () => (await import('@pof-std/engine-exec-poof')).createPoofExecutor({
+    presentSamples: new URLSearchParams(location.search).get('executorConfig') === 'msaa4' ? 4 : 1,
+  }),
   // `executorConfig=release-sources` in the page's query: PlayCanvas drops each texture's sources once uploaded.
   playcanvas: async () => (await import('@pof-std/engine-exec-playcanvas')).createPlayCanvasExecutor({
     releaseSources: new URLSearchParams(location.search).get('executorConfig') === 'release-sources',

@@ -1,8 +1,9 @@
 /**
  * `cli.ts phase3 shots`: pictures of a cooked world at the review set's views (3D trial, phase 3, Task 16a). Without
  * `--look` they are drawn unlit; with `--look <id>` the runtime is given that look (`WorldRuntime.setLighting`, every
- * light value the look's own and the sun the bake's), and `--no-shadows` turns the runtime's shadow block off (an
- * executor before phase 3 Task 10b draws no shadow map and refuses a frame that carries one).
+ * light value the look's own and the sun the bake's), with its shadow block, and `--no-shadows` turns that block off
+ * (the baked visibility alone, as part 10a's pictures were drawn). `--config <id>` passes `executorConfig=<id>` to the
+ * page (`msaa4`: Poof's WebGPU multisampling experiment) and adds `-<id>` to each file name.
  *
  * The anchors are the world's `world.json` teleports (the cook writes each resolved review anchor there under its id);
  * the ground is the cooked cells' sim heightfields (`withGround`). Each view is resolved on its own
@@ -23,7 +24,7 @@ import { SHOT_SIZE, presentShots, type PresentShot } from './phase2Run.ts';
 import { openReferenceWorld, withGround } from './references.ts';
 import { pilotViews, resolveReviewView, type AnchorPose, type ReviewSet } from './reviewSet.ts';
 
-export const SHOTS_USAGE = `usage: cli.ts phase3 shots --world <dir> [--views id,id | --pilot] [--only executor=<id>[,<id>]] [--apis webgl2,webgpu] [--out <dir>] [--size WxH] [--look <${LOOK_IDS.join('|')}> [--no-shadows]]`;
+export const SHOTS_USAGE = `usage: cli.ts phase3 shots --world <dir> [--views id,id | --pilot] [--only executor=<id>[,<id>]] [--apis webgl2,webgpu] [--out <dir>] [--size WxH] [--look <${LOOK_IDS.join('|')}> [--no-shadows]] [--config <id>]`;
 /** Where pictures for a human to look at go (the plan's rules name this scratchpad). */
 export const DEFAULT_SHOTS_OUT = 'C:/Users/kazda/AppData/Local/Temp/claude/52b62bcdf8cdbb73/4fb48789-4cc4-430d-9850-c46a8e3f05c2/scratchpad/phase3-shots';
 
@@ -38,6 +39,8 @@ export interface ShotsArgs {
   size: { width: number; height: number };
   /** With `--look`: the look the runtime is given, and whether its frames carry a shadow block (false with `--no-shadows`). Absent: unlit. */
   lighting?: ShotLighting;
+  /** With `--config`: the page's `executorConfig`. */
+  config?: string;
 }
 
 /** The light a shot is drawn under: a look, with or without the runtime's shadow block. */
@@ -59,11 +62,15 @@ export function parseShotsArgs(argv: readonly string[]): ShotsArgs | { error: st
     const a = argv[i];
     if (a === '--pilot') { out.pilot = true; continue; }
     if (a === '--no-shadows') { shadows = false; continue; }
-    if (!['--world', '--views', '--only', '--apis', '--out', '--size', '--look'].includes(a)) return { error: `unknown argument ${a}` };
+    if (!['--world', '--views', '--only', '--apis', '--out', '--size', '--look', '--config'].includes(a)) return { error: `unknown argument ${a}` };
     const v = argv[i + 1];
     if (v === undefined || v.startsWith('--')) return { error: `${a} expects a value${v === undefined ? '' : `, not ${v}`}` };
     i++;
     if (a === '--world') worldDir = v;
+    else if (a === '--config') {
+      if (!/^[a-z0-9-]+$/.test(v)) return { error: '--config expects an id of lowercase letters, digits and dashes' };
+      out.config = v;
+    }
     else if (a === '--out') out.outDir = v;
     else if (a === '--look') {
       if (!(LOOK_IDS as readonly string[]).includes(v)) return { error: `--look expects one of ${LOOK_IDS.join(', ')}, not ${v}` };
@@ -103,7 +110,7 @@ export interface ReviewShot { id: string; ok: boolean; detail: string; file?: st
  */
 export async function reviewShots(o: {
   worldDir: string; set: ReviewSet; ids?: readonly string[]; executors: readonly Phase2Executor[]; apis: readonly Phase2Api[]; outDir: string;
-  size: { width: number; height: number }; lighting?: ShotLighting; log?: (s: string) => void;
+  size: { width: number; height: number }; lighting?: ShotLighting; config?: string; log?: (s: string) => void;
 }): Promise<ReviewShot[]> {
   const log = o.log ?? (() => {});
   const w = await openReferenceWorld(o.worldDir);
@@ -120,12 +127,12 @@ export async function reviewShots(o: {
         const at = { x: String(pose.x), y: String(pose.y), z: String(pose.z), yaw: String(pose.yaw), pitch: String(pose.pitch) };
         const l = o.lighting;
         const lit: Record<string, string> = l === undefined ? {} : { look: l.look, ...(l.shadows ? {} : { shadows: '0' }) };
-        const named = l === undefined ? '' : `-${l.look}`;
+        const named = `${l === undefined ? '' : `-${l.look}`}${o.config === undefined ? '' : `-${o.config}`}`;
         for (const executor of o.executors) {
           for (const api of o.apis) {
             shots.push({
               id, executor, api, label: `${id} (${executor} / ${api}${l === undefined ? '' : ` / ${l.look}`})`, file: join(o.outDir, `${executor}-${api}${named}-${id}.png`),
-              query: new URLSearchParams({ world: 'trial', executor, api, ...at, ...lit }),
+              query: new URLSearchParams({ world: 'trial', executor, api, ...at, ...lit, ...(o.config === undefined ? {} : { executorConfig: o.config }) }),
             });
           }
         }
@@ -156,7 +163,7 @@ export async function runShotsCommand(argv: readonly string[], io: Io, set: Revi
   const ids = args.views ?? (args.pilot ? pilotViews(set).map((v) => v.id) : undefined);
   const r = await reviewShots({
     worldDir: args.worldDir, set, ...(ids ? { ids } : {}), executors: args.executors, apis: args.apis, outDir: args.outDir, size: args.size,
-    ...(args.lighting ? { lighting: args.lighting } : {}), log: io.log,
+    ...(args.lighting ? { lighting: args.lighting } : {}), ...(args.config ? { config: args.config } : {}), log: io.log,
   });
   const taken = r.filter((s) => s.executor !== undefined);
   if (ids === undefined && taken.length === 0) {

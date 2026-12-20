@@ -5,8 +5,8 @@
  *
  * Query:
  *  - `executor=<ExecutorId>`, `api=<GraphicsApi>` (default `cpu` for the cpu executor, else `webgl2`);
- *  - `mode=views|route|late|timed|present|conformance|lit-cases`; `route` is in `worldRoute.ts`, `timed` and `present`
- *    in `worldTimed.ts`, each file documenting its own query. `conformance` with `digests=1` also answers one digest per
+ *  - `mode=views|route|late|timed|present|passes|conformance|lit-cases`; `route` is in `worldRoute.ts`, `timed` and
+ *    `present` in `worldTimed.ts`, `passes` in `worldPasses.ts`, each file documenting its own query. `conformance` with `digests=1` also answers one digest per
  *    capture of the sequence, in order (`captureDigest.ts`), so two runs can be shown to have drawn the same bytes.
  *    `lit-cases` runs the lit cases no conformance step pins (`litCases.ts`) on the executor, each from a fresh init;
  *  - `world=mini|trial`: which world the test or tool started the server on (the server serves one); echoed;
@@ -54,6 +54,7 @@ import {
 } from './worldOpen.ts';
 import { reconcileProblem, releaseFigures, releaseProblem, route, type RouteRelease, type RouteResult } from './worldRoute.ts';
 import { present, timed, type PresentResult, type TimedResult } from './worldTimed.ts';
+import { passes, type PassesResult } from './worldPasses.ts';
 
 export type * from './worldRoute.ts';
 export type * from './worldTimed.ts';
@@ -135,6 +136,7 @@ export interface TrialWorldResult {
   route?: RouteResult;
   timed?: TimedResult;
   present?: PresentResult;
+  passes?: PassesResult;
   ms: number;
 }
 
@@ -358,6 +360,7 @@ async function run(q: URLSearchParams): Promise<Run> {
     if (mode === 'route') return await route(q);
     if (mode === 'timed') return await timed(q);
     if (mode === 'present') return await present(q);
+    if (mode === 'passes') return await passes(q);
     return { result: { status: 'fail', detail: `query: unknown mode '${mode}'` } };
   } catch (e) {
     if (e instanceof WorldOpenError) return { result: { status: e.status, detail: e.message } };
