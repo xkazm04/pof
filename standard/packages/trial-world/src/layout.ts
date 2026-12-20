@@ -62,6 +62,8 @@ export interface Site {
   tint?: [number, number, number, number];
   /** A rock of a revision 2 world: true for its cluster's dominant, false for the others; absent on every other site. */
   dominant?: boolean;
+  /** The light sample (placementLight.ts, a recipe with `water`), 0..255; absent: the default, 255 and 255. */
+  light?: { sun: number; sky: number };
 }
 
 export type Box = CellEntry['sim']['boxes'][number];

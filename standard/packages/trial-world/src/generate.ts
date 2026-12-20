@@ -4,9 +4,10 @@
  * Stages: the tool (a missing or wrong `ktx` is one `ktx-tool` refusal and nothing else runs); the
  * plan (world function, kit assets, layout, interior, routes, and with a town plan the review anchors, written as
  * teleports after the routes' own, `anchors.ts`); the assets (each placed asset's mesh and
- * textures cooked once, `cookAssets.ts`); the shards in z-then-x order (`cookShard.ts`), each handed to
+ * textures cooked once, `cookAssets.ts`); with `water`, the light samples of the sites placed in selected cells
+ * (`placementLight.ts`) and the river surface of every selected cell and the root fallback (`cookWater.ts`); the shards in z-then-x order (`cookShard.ts`), each handed to
  * the catalog writer before the next starts, with the resident set checked after each; the root layer
- * (the whole grid's maps and its 2 m heightfield); the catalog and the manifest; the provenance.
+ * (the whole grid's maps and its 2 m heightfield, and with `water` the river's fallback); the catalog and the manifest; the provenance.
  *
  * Output lives under `out`: the cooked files, and the cook cache in `out/.cache` (never part of the
  * world). A second run over a finished or partly finished output reuses the store and the cache: no
@@ -24,8 +25,9 @@ import {
 import { cellAt, cellIndex, reservedEntityBase } from '@pof-std/engine-world';
 import sharp from 'sharp';
 import { createAssetCooker, type CookedAsset } from './cookAssets.ts';
-import { ROOT_TERRAIN_OFFSET, COARSE_SPACING, cookRegions, cookShard, type ShardContext } from './cookShard.ts';
+import { ROOT_TERRAIN_OFFSET, COARSE_SPACING, cookRegions, cookShard, farOccluders, type ShardContext } from './cookShard.ts';
 import { createTerrainCooker, groundSetsKey, putHeightfield, regionHeightfield, terrainMaterial } from './cookTerrain.ts';
+import { cookWater, type CookedWater } from './cookWater.ts';
 import { loadGroundSets, syntheticGroundSets } from './groundSets.ts';
 import { worldTeleports } from './anchors.ts';
 import { buildInterior } from './interior.ts';
@@ -34,10 +36,12 @@ import { loadStrategyTown } from './kits/strategyTown.ts';
 import type { KitAsset } from './kits/kitTypes.ts';
 import { loadVale } from './kits/vale.ts';
 import { planLayout, type Site } from './layout.ts';
+import { lightSites } from './placementLight.ts';
 import { buildProvenance, writeProvenance } from './provenance.ts';
-import { parseRecipe, type Recipe } from './recipe.ts';
+import { cellSelected, parseRecipe, selectedCells, type Recipe } from './recipe.ts';
 import { planRoutes } from './routes.ts';
 import { syntheticAssets } from './syntheticAssets.ts';
+import { WATER_FALLBACK_OFFSET } from './water.ts';
 import { createWorldFn } from './worldFn.ts';
 
 export interface GenerateOptions {
@@ -62,8 +66,13 @@ export interface GenerateResult {
   /** Cells that got detail and coarse layers. */
   cells: number;
   gates: GateFinding[];
-  /** `meshes`: the asset stage (meshes and their textures); `bake` and `encode`: the terrain's. */
-  seconds: { bake: number; encode: number; meshes: number; total: number };
+  /**
+   * `meshes`: the asset stage (meshes and their textures); `light`: the placement light samples and `water`: the river
+   * surface (both 0 without `water`); `bake` and `encode`: the terrain's.
+   */
+  seconds: { bake: number; encode: number; meshes: number; light: number; water: number; total: number };
+  /** With `water`: the water cells cooked and the triangles of each cell mesh and of the fallback. */
+  water?: { cells: number; triangles: CookedWater['triangles'] };
   /** Terrain regions baked in this run, and regions whose four textures came from the bake cache. */
   bakes: { baked: number; cached: number };
 }
@@ -110,11 +119,14 @@ export function refusalReported(e: unknown, findings: readonly GateFinding[]): b
 export async function generateWorld(o: GenerateOptions): Promise<GenerateResult> {
   const started = performance.now();
   const log = createGateLog();
-  const seconds = { bake: 0, encode: 0, meshes: 0, total: 0 };
+  const seconds = { bake: 0, encode: 0, meshes: 0, light: 0, water: 0, total: 0 };
+  let water: CookedWater | undefined;
   const bakes = { baked: 0, cached: 0 };
   const result = (catalogSha256 = ''): GenerateResult => {
     seconds.total = (performance.now() - started) / 1000;
-    return { worldPath: join(o.out, 'world.json'), catalogSha256, provenancePath: join(o.out, 'provenance.json'), cells, gates: log.all(), seconds, bakes };
+    const r: GenerateResult = { worldPath: join(o.out, 'world.json'), catalogSha256, provenancePath: join(o.out, 'provenance.json'), cells, gates: log.all(), seconds, bakes };
+    if (water !== undefined) r.water = { cells: water.cells.size, triangles: water.triangles };
+    return r;
   };
   let cells = 0;
 
@@ -148,9 +160,8 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
   const plan = planRoutes(recipe, fn, layout, interior);
   const teleports = worldTeleports({ recipe, fn, layout, teleports: plan.teleports });
   const g = recipe.grid;
-  const sel = recipe.cells ?? { x0: 0, z0: 0, x1: g.cellsX - 1, z1: g.cellsZ - 1 };
-  const selected = (x: number, z: number): boolean => x >= sel.x0 && x <= sel.x1 && z >= sel.z0 && z <= sel.z1;
-  cells = (sel.x1 - sel.x0 + 1) * (sel.z1 - sel.z0 + 1);
+  const selected = (x: number, z: number): boolean => cellSelected(recipe, x, z);
+  cells = selectedCells(recipe).length;
 
   /* -- the stores */
   await mkdir(o.out, { recursive: true });
@@ -158,7 +169,12 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
   const cache = openCookCache(join(o.out, '.cache', 'cook'));
   const textures = createTextureCooker({ tool, store, cache, jobs: recipe.jobs, tmpDir: join(o.out, '.cache', 'tmp'), log });
   const occluders = [...new Set([...layout.boxes.values()].flat())].map((b) => ({ min: b.min, max: b.max }));
-  const terrain = createTerrainCooker({ recipe, store, cache, textures, tool, source: synthetic ? { synthetic: true } : { kitsRoot: o.kitsRoot }, groundKey, occluders });
+  // With water the light map's g channel holds the far occluders (what stays drawn at distance), cookTerrain.ts.
+  const far = recipe.water === undefined ? undefined : farOccluders(layout).map((b) => ({ min: b.min, max: b.max }));
+  const terrain = createTerrainCooker({
+    recipe, store, cache, textures, tool, source: synthetic ? { synthetic: true } : { kitsRoot: o.kitsRoot }, groundKey, occluders,
+    ...(far === undefined ? {} : { farOccluders: far }),
+  });
 
   try {
     /* -- the assets placed in selected cells, each once, in the layout's order */
@@ -182,9 +198,20 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
     seconds.meshes = (performance.now() - t) / 1000;
     if (log.refused() || !room) return result();
 
+    /* -- with water: the placed sites' light samples, then the river surface */
+    if (recipe.water !== undefined) {
+      let tw = performance.now();
+      lightSites(fn, farOccluders(layout), layout.sites.filter((s) => selected(s.cell.x, s.cell.z)), byId);
+      seconds.light = (performance.now() - tw) / 1000;
+      tw = performance.now();
+      water = await cookWater({ recipe, fn, store, textures, selected });
+      seconds.water = (performance.now() - tw) / 1000;
+    }
+
     /* -- the shards */
     const writer = openCatalogWriter(o.out, recipe.id, 1, g);
     const ctx: ShardContext = { recipe, fn, store, terrain, layout, interior, interiorSite, room, assets, sitesByCell, selected, seconds, bakes };
+    if (water !== undefined) ctx.water = water.cells;
     const spawnCell = cellAt(g, plan.spawn.x, plan.spawn.z);
     let spawnBlobs: string[] = [];
     const [shardsX, shardsZ] = [g.cellsX / g.shardCells, g.cellsZ / g.shardCells];
@@ -205,7 +232,7 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
 
     /* -- the root layer, the catalog, the manifest */
     const size = g.cellsX * g.cellSize;
-    const region = { minX: g.originX, minZ: g.originZ, size, texels: recipe.rootTexels };
+    const region = { minX: g.originX, minZ: g.originZ, size, texels: recipe.rootTexels, root: true as const };
     const [rootTextures] = await cookRegions(ctx, [region]);
     const rootHf = await putHeightfield(store, regionHeightfield(fn, g, g.originX, g.originZ, size, COARSE_SPACING));
     const root: LayerDraft = {
@@ -213,6 +240,10 @@ export async function generateWorld(o: GenerateOptions): Promise<GenerateResult>
       placements: [],
       terrain: { heightfield: rootHf, stride: 1, material: terrainMaterial(rootTextures, recipe.rootTexels, recipe.gutter), entity: reservedEntityBase(g) + ROOT_TERRAIN_OFFSET },
     };
+    const fb = water?.fallback;
+    if (fb !== undefined) {
+      root.placements.push({ entity: reservedEntityBase(g) + WATER_FALLBACK_OFFSET, mesh: fb.asset.mesh, lod: 0, materials: fb.asset.materials, t: fb.t, r: [0, 0, 0, 1], s: 1 });
+    }
     if (log.refused()) return result();
     const world: Omit<World, 'catalog' | 'format'> = {
       id: recipe.id,

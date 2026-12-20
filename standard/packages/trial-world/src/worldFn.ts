@@ -61,6 +61,25 @@ export interface RoadPolyline {
   closed: boolean;
 }
 
+/**
+ * The river's frame (world revision 2 reads it: the water surface, the river anchors). The river is level: its water
+ * lies at `waterline` along its whole length.
+ */
+export interface RiverFrame {
+  /** Half the water's width: the bed lies below the waterline exactly where |across| < waterHalfWidth. */
+  waterHalfWidth: number;
+  /** The bank tops (the bridge ends, `bank` metres above the waterline) lie this far from the centreline. */
+  bankHalfWidth: number;
+  /** Signed distance across the river from its centreline (the one the height reads), + on bridge end b's side. */
+  across(x: number, z: number): number;
+  /** Position along the river, 0 at the bridge's midpoint, + along `direction`. */
+  along(x: number, z: number): number;
+  /** The centreline's point at `s` along the river (from the meander's formula, not the height's table). */
+  centre(s: number): [number, number];
+  /** The centreline's unit direction at `s`, toward + s. */
+  direction(s: number): [number, number];
+}
+
 export interface WorldFn {
   /** Metres. */
   height(x: number, z: number): number;
@@ -77,6 +96,7 @@ export interface WorldFn {
   roads: readonly RoadPolyline[];
   /** The street town's square and streets; present exactly when the recipe has a town plan. */
   town?: TownGrid;
+  river: RiverFrame;
 }
 
 /* ------------------------------------------------------------------ helpers */
@@ -547,6 +567,24 @@ export function createWorldFn(recipe: Recipe): WorldFn {
     },
     waterline,
     roads,
+    river: {
+      waterHalfWidth: water,
+      bankHalfWidth: hb,
+      across(x, z) {
+        riverAt(x, z);
+        return rvSigned;
+      },
+      along: (x, z) => (x - mx) * dx + (z - mz) * dz,
+      centre(s) {
+        const tc = sFlip * (A1 * (1 - Math.cos(k1 * s)) - A2 * (1 - Math.cos(k2 * s)));
+        return [mx + dx * s + nx * tc, mz + dz * s + nz * tc];
+      },
+      direction(s) {
+        const slope = sFlip * (A1 * k1 * Math.sin(k1 * s) - A2 * k2 * Math.sin(k2 * s));
+        const l = Math.hypot(1, slope);
+        return [(dx + nx * slope) / l, (dz + nz * slope) / l];
+      },
+    },
   };
   const plan = recipe.town.plan;
   if (plan === undefined) return fn;

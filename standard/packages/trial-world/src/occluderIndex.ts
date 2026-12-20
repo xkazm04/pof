@@ -5,7 +5,7 @@
  * A query returns exactly the boxes whose closed footprint [min, max] in x and z overlaps the closed
  * rectangle (the same test as a brute-force filter): the grid only narrows the candidates, and every
  * candidate is checked exactly. Boxes outside the grid's extent are clamped into its edge cells, so a
- * query anywhere still finds them.
+ * query anywhere still finds them. `rayHitsBox` is the exact ray test the bake and the placement samples share.
  */
 import type { Occluder } from './bake.ts';
 
@@ -80,4 +80,48 @@ export function createOccluderIndex(boxes: readonly Occluder[], cellSize: number
       return count;
     },
   };
+}
+
+/**
+ * Whether the ray o + t d meets the box [x0, x1] x [y0, y1] x [z0, z1] for some t in [0, tMax]. Scalar
+ * arguments and the three slabs unrolled, x then y then z, so the lattice loop allocates nothing.
+ */
+export function rayHitsBox(
+  ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, tMax: number,
+  x0: number, y0: number, z0: number, x1: number, y1: number, z1: number,
+): boolean {
+  let t0 = 0;
+  let t1 = tMax;
+  let ta: number, tb: number, u: number;
+  if (Math.abs(dx) < 1e-12) {
+    if (ox < x0 || ox > x1) return false;
+  } else {
+    ta = (x0 - ox) / dx;
+    tb = (x1 - ox) / dx;
+    if (ta > tb) { u = ta; ta = tb; tb = u; }
+    if (ta > t0) t0 = ta;
+    if (tb < t1) t1 = tb;
+    if (t0 > t1) return false;
+  }
+  if (Math.abs(dy) < 1e-12) {
+    if (oy < y0 || oy > y1) return false;
+  } else {
+    ta = (y0 - oy) / dy;
+    tb = (y1 - oy) / dy;
+    if (ta > tb) { u = ta; ta = tb; tb = u; }
+    if (ta > t0) t0 = ta;
+    if (tb < t1) t1 = tb;
+    if (t0 > t1) return false;
+  }
+  if (Math.abs(dz) < 1e-12) {
+    if (oz < z0 || oz > z1) return false;
+  } else {
+    ta = (z0 - oz) / dz;
+    tb = (z1 - oz) / dz;
+    if (ta > tb) { u = ta; ta = tb; tb = u; }
+    if (ta > t0) t0 = ta;
+    if (tb < t1) t1 = tb;
+    if (t0 > t1) return false;
+  }
+  return true;
 }

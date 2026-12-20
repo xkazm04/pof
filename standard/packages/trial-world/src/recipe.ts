@@ -10,8 +10,11 @@ export interface Recipe {
   id: string;
   seed: number;
   grid: Grid;
-  /** Inclusive subset of cells to cook; absent = all. */
-  cells?: { x0: number; z0: number; x1: number; z1: number };
+  /**
+   * The cells to cook: one inclusive rectangle or a list of them (a cell in any rectangle is cooked, once);
+   * absent = all. `cellSelected` is the one test of it.
+   */
+  cells?: CellRect | CellRect[];
   /** Metres between heightfield samples (0.5). */
   heightSpacing: number;
   detailTexels: number;
@@ -31,6 +34,12 @@ export interface Recipe {
   town: { centre: [number, number]; radius: number; buildings: [number, number]; plan?: TownPlanRecipe };
   /** Present: rock clusters, each rock grounded on a plane fitted under it (world revision 2). Absent: revision 1's even scatter. */
   rocks?: RockRecipe;
+  /**
+   * Present: the river has a surface, the light map is the two-channel softened one and every placement carries a
+   * light sample (world revision 2, water.ts, softSun.ts, placementLight.ts). Absent: revision 1's dry bed, hard
+   * one-channel light map and no samples, so a recipe without it gives exactly the old world.
+   */
+  water?: WaterRecipe;
   bridge: { a: [number, number]; b: [number, number] };
   /**
    * `ruralMetres`: min, max length. `orbitRadius` is the radius of revision 1's `town-orbit` circle; it is unused
@@ -53,6 +62,21 @@ export interface TownPlanRecipe {
   landmark: { asset: string; scale: number };
   /** The least share of the square's edge that is built. */
   enclosureMin: number;
+}
+
+/** An inclusive rectangle of cells. */
+export interface CellRect { x0: number; z0: number; x1: number; z1: number }
+
+/** The river surface's parameters (metres). */
+export interface WaterRecipe {
+  /** The cell meshes' lattice step, about (each cell is cut into round(cellSize / cellStep) steps a side). */
+  cellStep: number;
+  /** The root fallback's lattice step, about (round(grid extent / fallbackStep) steps a side). */
+  fallbackStep: number;
+  /** How far the surface reaches past the water's edge into the bank, at least. */
+  bankReach: number;
+  /** `uv0` is metres over this; it divides the cell size and the grid origin, so the waves tile across cells. */
+  tileMetres: number;
 }
 
 /** The rock clusters' parameters. */
@@ -103,13 +127,14 @@ const Point = z.tuple([Num, Num]);
 const CellIndex = z.number().int().min(0);
 const Texels = z.number().int().min(16);
 const TEXEL_KEYS = ['detailTexels', 'coarseTexels', 'shardTexels', 'rootTexels'] as const;
+const Rect = z.strictObject({ x0: CellIndex, z0: CellIndex, x1: CellIndex, z1: CellIndex });
 
 const RecipeSchema = z
   .strictObject({
     id: Slug,
     seed: z.number().int().min(0).max(U32_MAX),
     grid: WorldGridSchema,
-    cells: z.strictObject({ x0: CellIndex, z0: CellIndex, x1: CellIndex, z1: CellIndex }).optional(),
+    cells: z.union([Rect, z.array(Rect).min(1)]).optional(),
     heightSpacing: z.number().gt(0),
     detailTexels: Texels,
     coarseTexels: Texels,
@@ -145,6 +170,9 @@ const RecipeSchema = z
         burial: z.tuple([z.number().min(0).lt(1), z.number().min(0).lt(1)]),
       })
       .optional(),
+    water: z
+      .strictObject({ cellStep: z.number().gt(0), fallbackStep: z.number().gt(0), bankReach: z.number().min(0), tileMetres: z.number().gt(0) })
+      .optional(),
     bridge: z.strictObject({ a: Point, b: Point }),
     routes: z.strictObject({
       ruralMetres: z.tuple([z.number().gt(0), z.number().gt(0)]),
@@ -162,10 +190,20 @@ const RecipeSchema = z
       issue(['grid', 'shardCells'], `shardCells ${g.shardCells} must divide cellsX ${g.cellsX} and cellsZ ${g.cellsZ}`);
     }
     if (r.cells !== undefined) {
-      const c = r.cells;
-      if (c.x1 < c.x0 || c.z1 < c.z0) issue(['cells'], `cells ${c.x0},${c.z0}..${c.x1},${c.z1} is inverted`);
-      if (c.x1 >= g.cellsX || c.z1 >= g.cellsZ) {
-        issue(['cells'], `cells ${c.x0},${c.z0}..${c.x1},${c.z1} is outside the ${g.cellsX} x ${g.cellsZ} grid`);
+      const list = Array.isArray(r.cells);
+      (list ? r.cells as CellRect[] : [r.cells as CellRect]).forEach((c, k) => {
+        const at = list ? ['cells', k] : ['cells'];
+        if (c.x1 < c.x0 || c.z1 < c.z0) issue(at, `cells ${c.x0},${c.z0}..${c.x1},${c.z1} is inverted`);
+        if (c.x1 >= g.cellsX || c.z1 >= g.cellsZ) {
+          issue(at, `cells ${c.x0},${c.z0}..${c.x1},${c.z1} is outside the ${g.cellsX} x ${g.cellsZ} grid`);
+        }
+      });
+    }
+    if (r.water !== undefined) {
+      const t = r.water.tileMetres;
+      const divides = (v: number): boolean => Number.isInteger(v / t);
+      if (!divides(g.cellSize) || !divides(g.originX) || !divides(g.originZ)) {
+        issue(['water', 'tileMetres'], `tileMetres ${t} must divide the cell size ${g.cellSize} and the grid origin ${g.originX}, ${g.originZ}`);
       }
     }
     const shards = (g.cellsX / g.shardCells) * (g.cellsZ / g.shardCells);
@@ -214,6 +252,20 @@ const RecipeSchema = z
     if (r.bridge.a[0] === r.bridge.b[0] && r.bridge.a[1] === r.bridge.b[1]) issue(['bridge'], 'bridge points a and b coincide');
     if (r.routes.ruralMetres[0] > r.routes.ruralMetres[1]) issue(['routes', 'ruralMetres'], `ruralMetres ${r.routes.ruralMetres.join('..')} is inverted`);
   });
+
+/** Whether the recipe cooks cell (x, z): it lies in one of the `cells` rectangles, or `cells` is absent. */
+export function cellSelected(r: Pick<Recipe, 'cells'>, x: number, z: number): boolean {
+  if (r.cells === undefined) return true;
+  const rects = Array.isArray(r.cells) ? r.cells : [r.cells];
+  return rects.some((c) => x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1);
+}
+
+/** Every cell the recipe cooks, each once, z then x. */
+export function selectedCells(r: Pick<Recipe, 'cells' | 'grid'>): { x: number; z: number }[] {
+  const out: { x: number; z: number }[] = [];
+  for (let z = 0; z < r.grid.cellsZ; z++) for (let x = 0; x < r.grid.cellsX; x++) if (cellSelected(r, x, z)) out.push({ x, z });
+  return out;
+}
 
 /** Parses a recipe without throwing. */
 export function parseRecipe(input: unknown): ParseResult<Recipe> {

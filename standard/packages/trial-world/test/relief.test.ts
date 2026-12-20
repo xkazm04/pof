@@ -143,6 +143,7 @@ function stub(stonyShare: number): WorldFn {
     townMask: () => 0,
     waterline: -100,
     roads: [],
+    river: { waterHalfWidth: 1, bankHalfWidth: 2, across: () => 1e9, along: () => 0, centre: () => [1e9, 1e9], direction: () => [1, 0] },
   };
 }
 const job = (minX: number, minZ: number, size: number, texels: number, relief?: ReliefParams): BakeJob => {

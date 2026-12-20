@@ -2,7 +2,7 @@
  * One shard of the cook: its coarse terrain, and per cell the sim layer (heightfield, collision boxes,
  * the interior's door), the detail layer (terrain at stride 1, every site of the cell at LOD 0, the
  * interior in `rooms`) and the cell's coarse layer (the same heightfield at stride 4, the cell's sites of the
- * far set (`farSet`) at their mesh's last LOD). A site's tint (the street town's buildings) goes on its placements at every LOD. Cells outside `recipe.cells` keep their heightfield and sim layer and get
+ * far set (`farSet`) at their mesh's last LOD; with `water`, both also place the cell's river surface). A site's tint (the street town's buildings) and light sample (a recipe with `water`) go on its placements at every LOD. Cells outside `recipe.cells` keep their heightfield and sim layer and get
  * empty detail and coarse layers; a shard with no selected cell gets an empty coarse layer.
  *
  * Every bake of the shard runs first (or comes from the cache), then every encode; the drafts are
@@ -17,6 +17,7 @@ import type { Interior } from './interior.ts';
 import { ABUTMENT_OFFSET, BRIDGE_SPAN_OFFSET, type Box, type Layout, type Site } from './layout.ts';
 import { COARSE_SPACING, type Recipe } from './recipe.ts';
 import { cellHeightfield } from './terrain.ts';
+import { waterEntity } from './water.ts';
 import type { WorldFn } from './worldFn.ts';
 
 export { COARSE_SPACING } from './recipe.ts';
@@ -44,6 +45,8 @@ export interface ShardContext {
   seconds: { bake: number; encode: number };
   /** Regions baked, and regions whose textures came from the bake cache. */
   bakes: { baked: number; cached: number };
+  /** A recipe with `water`: per cell index, the cell's cooked river surface and its placement's translation (water.ts). */
+  water?: Map<number, { asset: CookedAsset; t: [number, number, number] }>;
 }
 
 const empty = (): LayerDraft => ({ resources: [], placements: [] });
@@ -55,8 +58,9 @@ const farSets = new WeakMap<Layout, Set<number>>();
  * It holds the buildings, the two abutments and, of the rocks, every rock of a revision 1 world but only the
  * cluster dominants of a revision 2 one (`layout.rocks` present); the town's props are detail only. The same set
  * names the far occluders (`farOccluders`): what casts a shadow at distance is exactly what is drawn there.
- * A layer that draws no placements at all (a shard's coarse layer and the root) has no far occluders: its
- * occluder channel is baked from the terrain alone.
+ * A shard's coarse layer draws no placements itself, but the cells' coarse placements stay drawn while it shows (out to
+ * three shards), so its light map's occluder channel holds the far occluders too; only the root, which draws no
+ * placement of the far set, has none: its occluder channel is baked from the terrain alone (cookTerrain.ts).
  */
 export function farSet(layout: Layout): Set<number> {
   let s = farSets.get(layout);
@@ -107,10 +111,11 @@ function placement(site: Site, asset: CookedAsset, lod: number, entity = site.en
   return { entity, mesh: asset.mesh, lod, materials: asset.materials, t: site.t, r: site.r, s: site.s };
 }
 
-/** A layout site's own placement: its transform and, when it has one, its tint (the room built inside it takes none). */
+/** A layout site's own placement: its transform and, when it has them, its tint and light sample (the room built inside it takes neither). */
 export function sitePlacement(site: Site, asset: CookedAsset, lod: number): LayerDraft['placements'][number] {
   const p = placement(site, asset, lod);
   if (site.tint !== undefined) p.tint = site.tint;
+  if (site.light !== undefined) p.light = site.light;
   return p;
 }
 
@@ -166,6 +171,13 @@ export async function cookShard(c: ShardContext, sx: number, sz: number): Promis
         if (!asset) throw new Error(`site ${site.entity} places ${site.asset}, which was not cooked`);
         cell.detail.placements.push(sitePlacement(site, asset, 0));
         if (far.has(site.entity)) cell.coarse.placements.push(sitePlacement(site, asset, asset.lastLod));
+      }
+      const w = c.water?.get(cellIndex(g, q.x, q.z));
+      if (w !== undefined) {
+        // The river surface: one mesh with one LOD, the same in the detail and the coarse layer, under one entity.
+        const p = { entity: waterEntity(g, q.x, q.z), mesh: w.asset.mesh, lod: 0, materials: w.asset.materials, t: w.t, r: [0, 0, 0, 1] as [number, number, number, number], s: 1 };
+        cell.detail.placements.push(p);
+        cell.coarse.placements.push({ ...p });
       }
       const b = c.interiorSite;
       if (b.cell.x === q.x && b.cell.z === q.z) {

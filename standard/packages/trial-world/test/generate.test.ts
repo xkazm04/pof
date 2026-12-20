@@ -9,6 +9,7 @@ import { verifyWorld, writeFakeKtxTool, type KtxTool } from '@pof-std/engine-coo
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GROUND_MATERIALS, createWorldFn, generateWorld, parseRecipe, planLayout, planRoutes, buildInterior, rng, runCli, type GenerateResult, type Recipe } from '../src/index.ts';
 import { refusalReported } from '../src/generate.ts';
+import { cellSelected } from '../src/recipe.ts';
 import { buildProvenance } from '../src/provenance.ts';
 import { syntheticAssets } from '../src/syntheticAssets.ts';
 
@@ -85,12 +86,9 @@ describe('the packaged recipes', () => {
     const plan = planRoutes(r, fn, layout, interior);
     expect(plan.routes.map((q) => q.id)).toEqual(['rural-fast', 'town-approach', 'town-orbit']);
     // The block holds the town centre.
-    const c = r.cells!;
     const centre = r.town.centre.map((v, a) => Math.floor((v - (a === 0 ? r.grid.originX : r.grid.originZ)) / r.grid.cellSize));
-    expect(centre[0]).toBeGreaterThanOrEqual(c.x0);
-    expect(centre[0]).toBeLessThanOrEqual(c.x1);
-    expect(centre[1]).toBeGreaterThanOrEqual(c.z0);
-    expect(centre[1]).toBeLessThanOrEqual(c.z1);
+    expect(r.cells).toBeDefined();
+    expect(cellSelected(r, centre[0], centre[1])).toBe(true);
   }, MINUTE);
 });
 

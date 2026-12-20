@@ -13,10 +13,11 @@ import { polygonDistance } from './geometry2d.ts';
 import { DEFAULT_KITS_ROOT, loadGroundSets } from './groundSets.ts';
 import { buildInterior } from './interior.ts';
 import { planLayout } from './layout.ts';
-import { parseRecipe, type Recipe } from './recipe.ts';
+import { parseRecipe, selectedCells, type CellRect, type Recipe } from './recipe.ts';
 import { planRoutes } from './routes.ts';
 import { drawRocksLook, rockFigures } from './rocksLook.ts';
 import { drawTownPlan } from './townDrawing.ts';
+import { drawWaterLook } from './waterLook.ts';
 import { enclosure, frontage, sightline } from './townProperties.ts';
 import { createWorldFn } from './worldFn.ts';
 
@@ -39,6 +40,9 @@ usage:
   trial:world rocks-look --recipe <name|path> --out <dir> [--kits <dir>]
       plan a revision 2 recipe's rock clusters on the kits, bake the detail cell of rock-cluster-1 and draw the
       relief crops, the relit crop, the rocks from above and one cluster from the side; print the rock figures
+  trial:world water-look --recipe <name|path> --out <dir> [--kits <dir>]
+      plan a recipe with water on the kits; draw the two light channels of ring-lane-1's cell, a crop across a
+      building's shadow edge (hard and soft) and the river in the recipe's cells from above; print the river anchors
   trial:world recipes   list the packaged recipes
   trial:world help      print this text
 
@@ -122,7 +126,12 @@ async function generate(args: string[], out: CliOut): Promise<number> {
   for (const f of r.gates.filter((g) => g.state === 'refuse')) out.error(`refused ${f.gate} ${f.subject}: ${f.detail}`);
   const s = r.seconds;
   out.log(`bakes: ${r.bakes.baked} baked, ${r.bakes.cached} from the cache`);
-  out.log(`seconds: meshes ${s.meshes.toFixed(1)}, bake ${s.bake.toFixed(1)}, encode ${s.encode.toFixed(1)}, total ${s.total.toFixed(1)}`);
+  out.log(`seconds: meshes ${s.meshes.toFixed(1)}, light ${s.light.toFixed(1)}, water ${s.water.toFixed(1)}, bake ${s.bake.toFixed(1)}, encode ${s.encode.toFixed(1)}, total ${s.total.toFixed(1)}`);
+  if (r.water !== undefined) {
+    const t = [...r.water.triangles.cells].sort((p, q) => p - q);
+    const mid = t.length === 0 ? 0 : t[Math.floor(t.length / 2)];
+    out.log(`water: ${r.water.cells} cells, triangles per cell mesh min ${t[0] ?? 0}, median ${mid}, max ${t[t.length - 1] ?? 0}; fallback ${r.water.triangles.fallback} triangles`);
+  }
   if (r.catalogSha256 === '') {
     out.error('the cook stopped before writing the world');
     return 1;
@@ -232,6 +241,50 @@ async function rocksLook(args: string[], out: CliOut): Promise<number> {
   return 0;
 }
 
+async function waterLook(args: string[], out: CliOut): Promise<number> {
+  let recipeName: string | undefined;
+  let dir: string | undefined;
+  let kitsRoot = DEFAULT_KITS_ROOT;
+  for (let i = 0; i < args.length; i++) {
+    const value = (): string => (i + 1 < args.length ? args[++i] : '');
+    if (args[i] === '--recipe') recipeName = value();
+    else if (args[i] === '--out') dir = value();
+    else if (args[i] === '--kits') kitsRoot = value();
+    else {
+      out.error(`water-look: unknown argument ${args[i]}`);
+      return 2;
+    }
+  }
+  if (!recipeName || !dir || !kitsRoot) {
+    out.error('water-look needs --recipe <name|path> and --out <dir>');
+    return 2;
+  }
+  const loaded = await loadRecipe(recipeName);
+  if (!loaded.ok) {
+    out.error(loaded.detail);
+    return 2;
+  }
+  const recipe = loaded.recipe;
+  if (recipe.water === undefined || recipe.town.plan === undefined) {
+    out.error(`${recipe.id} has no water block or no town plan`);
+    return 2;
+  }
+  const kit = await loadKits(kitsRoot, createGateLog());
+  const fn = createWorldFn(recipe);
+  const layout = planLayout(recipe, fn, kit);
+  const site = layout.town.buildings.find((b) => b.asset === layout.town.interiorOf)!;
+  const routes = planRoutes(recipe, fn, layout, buildInterior(recipe, site, kit));
+  const anchors = resolveAnchors({ recipe, fn, layout, teleports: routes.teleports });
+  for (const [id, a] of anchors) {
+    if (!['river-bank-1', 'river-bend-1', 'bridge-approach'].includes(id)) continue;
+    const c = cellAt(recipe.grid, a.x, a.z);
+    out.log(`anchor ${id}: ${a.x.toFixed(2)}, ${a.y.toFixed(2)}, ${a.z.toFixed(2)} yaw ${a.yaw.toFixed(3)}, cell ${c === undefined ? 'outside' : `${c.x},${c.z}`}`);
+  }
+  for (const line of await drawWaterLook({ recipe, fn, layout, anchors, out: dir })) out.log(line);
+  out.log(`pictures in ${dir}`);
+  return 0;
+}
+
 async function recipes(out: CliOut): Promise<number> {
   const names = (await readdir(RECIPES)).filter((f) => f.endsWith('.json')).sort();
   for (const f of names) {
@@ -241,7 +294,8 @@ async function recipes(out: CliOut): Promise<number> {
       continue;
     }
     const { grid: g, cells } = r.recipe;
-    const block = cells ? `, cells ${cells.x0},${cells.z0}..${cells.x1},${cells.z1}` : '';
+    const rect = (c: CellRect): string => `${c.x0},${c.z0}..${c.x1},${c.z1}`;
+    const block = cells === undefined ? '' : Array.isArray(cells) ? `, cells ${cells.map(rect).join(' ')} (${selectedCells(r.recipe).length})` : `, cells ${rect(cells)}`;
     out.log(`${r.recipe.id}: seed ${r.recipe.seed}, ${g.cellsX} x ${g.cellsZ} cells of ${g.cellSize} m${block}, detail ${r.recipe.detailTexels} texels`);
   }
   return 0;
@@ -253,6 +307,7 @@ export async function runCli(argv: string[], out: CliOut): Promise<number> {
   if (command === 'recipes') return recipes(out);
   if (command === 'town-plan') return townPlan(rest, out);
   if (command === 'rocks-look') return rocksLook(rest, out);
+  if (command === 'water-look') return waterLook(rest, out);
   if (command === 'help' || command === undefined) {
     out.log(USAGE);
     return command === undefined ? 2 : 0;

@@ -20,12 +20,21 @@
  * sandstone, strata, by name) weigh, the relief's contributions for the texel's size go into the base colour
  * (a multiplier in linear light), the roughness, the sky occlusion (a multiplier) and the normal (added to the
  * height slopes). They are functions of world position and the texel size only, so seams stay bit-identical.
+ *
+ * The light map. With `job.lightOccluders` (world revision 2 with water; softSun.ts) r is the share of the softened
+ * sun's rays per light texel that the terrain lets through and g the share the terrain and `lightOccluders` let
+ * through; each ray's jitter is a hash of the light texel's global index, so seams stay bit-identical there too, and
+ * the caches grow by the rays' sideways spread. Without it, revision 1's hard map: sun visibility at each lattice node
+ * against the terrain and `occluders`, interpolated, in r only.
  */
 import type { RawImage } from '@pof-std/engine-cook';
 import type { GroundSet } from './groundSets.ts';
-import { createOccluderIndex } from './occluderIndex.ts';
+import { createOccluderIndex, rayHitsBox } from './occluderIndex.ts';
 import { reliefSample, type ReliefParams, type ReliefSample } from './relief.ts';
+import { SUN_BIAS, SUN_DIRECTION, SUN_REACH, SUN_SPREAD, softLightMap } from './softSun.ts';
 import type { WorldFn } from './worldFn.ts';
+
+export { SUN_DIRECTION } from './softSun.ts';
 
 export interface Occluder {
   min: [number, number, number];
@@ -43,6 +52,12 @@ export interface BakeJob {
   lightTexels: number;
   /** The painted relief's profile; absent: none (a revision 1 world). */
   relief?: ReliefParams;
+  /**
+   * Present (world revision 2, a recipe with `water`): the light map is the two-channel softened one (softSun.ts):
+   * r from the terrain alone, g from the terrain and these boxes (the far set, or none for the root). Absent: the hard
+   * one-channel map, sun visibility at each lattice node against the terrain and `occluders`, interpolated.
+   */
+  lightOccluders?: Occluder[];
 }
 
 export interface TerrainMaps {
@@ -52,28 +67,18 @@ export interface TerrainMaps {
   normal: RawImage;
   /** `r` sky occlusion (255 = open sky), `g` roughness, `b` 0 (metal). */
   orm: RawImage;
-  /** `r` sun visibility (255 = lit), `g`, `b` 0. */
+  /** `r` sun visibility (255 = lit); with `lightOccluders` `g` the same with those boxes, else 0; `b` 0. */
   light: RawImage;
 }
-
-/** Unit vector from the ground towards the sun: elevation about 44.6 degrees, from +x +z. */
-export const SUN_DIRECTION: readonly [number, number, number] = (() => {
-  const v = [0.45, 0.7, 0.55];
-  const l = Math.hypot(v[0], v[1], v[2]);
-  return Object.freeze([v[0] / l, v[1] / l, v[2] / l] as [number, number, number]);
-})();
 
 /** The ground sets the painted relief reads as stony ground. */
 const STONY_SETS = new Set(['granite', 'stone', 'sandstone', 'strata']);
 /** The finest lattice step for weights, normals, occlusion and sun (metres). */
 const LATTICE_MIN = 0.25;
-/** Sky occlusion: horizon scan of 16 directions to 24 m at these distances. */
-const SKY_DIRECTIONS = 16;
-const SKY_REACH = 24;
-const SKY_DISTANCES = [0.25, 0.5, 1, 1.5, 2, 3, 4, 5.5, 7.5, 10, 13, 17, 24];
-/** Sun: horizontal reach of the march (metres), and the ray's start above the ground. */
-const SUN_REACH = 256;
-const SUN_BIAS = 0.05;
+/** Sky occlusion: horizon scan of 16 directions to 24 m at these distances (the placement samples share the measure). */
+export const SKY_DIRECTIONS = 16;
+export const SKY_REACH = 24;
+export const SKY_DISTANCES: readonly number[] = [0.25, 0.5, 1, 1.5, 2, 3, 4, 5.5, 7.5, 10, 13, 17, 24];
 /**
  * Occluder lookup: lattice nodes are grouped in blocks of about OCCLUDER_BLOCK metres, each with the
  * boxes that can reach any of its nodes; every reach is padded by OCCLUDER_PAD metres, so a box on
@@ -220,50 +225,6 @@ function valueNoise(x: number, z: number): number {
 
 /* -------------------------------------------------------------- geometry */
 
-/**
- * Whether the ray o + t d meets the box [x0, x1] x [y0, y1] x [z0, z1] for some t in [0, tMax]. Scalar
- * arguments and the three slabs unrolled, x then y then z, so the lattice loop allocates nothing.
- */
-function rayHitsBox(
-  ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, tMax: number,
-  x0: number, y0: number, z0: number, x1: number, y1: number, z1: number,
-): boolean {
-  let t0 = 0;
-  let t1 = tMax;
-  let ta: number, tb: number, u: number;
-  if (Math.abs(dx) < 1e-12) {
-    if (ox < x0 || ox > x1) return false;
-  } else {
-    ta = (x0 - ox) / dx;
-    tb = (x1 - ox) / dx;
-    if (ta > tb) { u = ta; ta = tb; tb = u; }
-    if (ta > t0) t0 = ta;
-    if (tb < t1) t1 = tb;
-    if (t0 > t1) return false;
-  }
-  if (Math.abs(dy) < 1e-12) {
-    if (oy < y0 || oy > y1) return false;
-  } else {
-    ta = (y0 - oy) / dy;
-    tb = (y1 - oy) / dy;
-    if (ta > tb) { u = ta; ta = tb; tb = u; }
-    if (ta > t0) t0 = ta;
-    if (tb < t1) t1 = tb;
-    if (t0 > t1) return false;
-  }
-  if (Math.abs(dz) < 1e-12) {
-    if (oz < z0 || oz > z1) return false;
-  } else {
-    ta = (z0 - oz) / dz;
-    tb = (z1 - oz) / dz;
-    if (ta > tb) { u = ta; ta = tb; tb = u; }
-    if (ta > t0) t0 = ta;
-    if (tb < t1) t1 = tb;
-    if (t0 > t1) return false;
-  }
-  return true;
-}
-
 /** Flat copies of boxes' coordinates (the same numbers), for the lattice loop. */
 interface BoxArrays {
   x0: Float64Array; y0: Float64Array; z0: Float64Array;
@@ -319,6 +280,10 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
   const N = texels + 2 * gutter;
   const NL = lightTexels + 2 * lightGutter;
   const s = Math.max(LATTICE_MIN, size / texels);
+  // The softened map's rays start anywhere in a light texel and stray sideways: the caches grow to hold them.
+  const soft = o.lightOccluders !== undefined;
+  const lightTexel = size / lightTexels;
+  const spreadPad = soft ? SUN_SPREAD + lightTexel : 0;
 
   /* -- texel and light-texel positions, in world metres and in lattice units. */
   const axis = (min: number, count: number, side: number, g: number, what: string): Float64Array => {
@@ -342,7 +307,7 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
   const nodes = nx * nz;
 
   /* -- the near height cache: the lattice plus the sky reach. */
-  const M = Math.ceil(SKY_REACH / s) + 2;
+  const M = Math.ceil((SKY_REACH + spreadPad) / s) + 2;
   const hx0 = kx0 - M;
   const hz0 = kz0 - M;
   const hw = nx + 2 * M;
@@ -377,10 +342,10 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
   const tanE = sdy / sh;
   const F = Math.max(1, s);
   const wx0 = kx0 * s, wx1 = kx1 * s, wz0 = kz0 * s, wz1 = kz1 * s;
-  const fx0 = Math.floor(Math.min(wx0, wx0 + SUN_REACH * sux) / F) - 1;
-  const fx1 = Math.ceil(Math.max(wx1, wx1 + SUN_REACH * sux) / F) + 1;
-  const fz0 = Math.floor(Math.min(wz0, wz0 + SUN_REACH * suz) / F) - 1;
-  const fz1 = Math.ceil(Math.max(wz1, wz1 + SUN_REACH * suz) / F) + 1;
+  const fx0 = Math.floor((Math.min(wx0, wx0 + SUN_REACH * sux) - spreadPad) / F) - 1;
+  const fx1 = Math.ceil((Math.max(wx1, wx1 + SUN_REACH * sux) + spreadPad) / F) + 1;
+  const fz0 = Math.floor((Math.min(wz0, wz0 + SUN_REACH * suz) - spreadPad) / F) - 1;
+  const fz1 = Math.ceil((Math.max(wz1, wz1 + SUN_REACH * suz) + spreadPad) / F) + 1;
   const fw = fx1 - fx0 + 1;
   const far = new Float64Array(fw * (fz1 - fz0 + 1));
   for (let j = 0; j <= fz1 - fz0; j++) {
@@ -418,7 +383,8 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
   const sun = new Float64Array(nodes);
   const needX = new Uint8Array(nx);
   const needZ = new Uint8Array(nz);
-  for (let i = 0; i < NL; i++) {
+  // The softened map marches per light texel (below), not per node.
+  for (let i = 0; i < (soft ? 0 : NL); i++) {
     const kx = Math.floor(lColX[i] / s) - kx0;
     needX[kx] = needX[kx + 1] = 1;
     const kz = Math.floor(lRowZ[i] / s) - kz0;
@@ -815,8 +781,16 @@ export function bakeRegion(fn: WorldFn, sets: GroundSet[], o: BakeJob): TerrainM
   }
 
   /* -- the light map. */
-  const light = new Uint8Array(NL * NL * 4);
-  for (let j = 0; j < NL; j++) {
+  const light = soft
+    ? softLightMap({
+      colX: lColX, rowZ: lRowZ, texel: lightTexel,
+      gx0: cornerIndex(minX, lightTexels, size, 'minX (light map)') - lightGutter,
+      gz0: cornerIndex(minZ, lightTexels, size, 'minZ (light map)') - lightGutter,
+      s, F, nearAt, farAt, nearReach: SKY_REACH, maxH,
+      boxes: o.lightOccluders!.filter((b) => overlaps(b, fx0 * F, fx1 * F, fz0 * F, fz1 * F)),
+    })
+    : new Uint8Array(NL * NL * 4);
+  for (let j = 0; j < (soft ? 0 : NL); j++) {
     const fz = lRowZ[j] / s;
     const zk = Math.floor(fz);
     const zt = fz - zk;

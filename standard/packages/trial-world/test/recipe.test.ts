@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ROOT_TERRAIN_OFFSET, SHARD_TERRAIN_OFFSET } from '../src/cookShard.ts';
-import { lightGutterFor, lightTexelsFor, MAX_SHARDS, parseRecipe, type Recipe } from '../src/recipe.ts';
+import { cellSelected, lightGutterFor, lightTexelsFor, MAX_SHARDS, parseRecipe, selectedCells, type Recipe } from '../src/recipe.ts';
 import { KM, MINI } from './testRecipes.ts';
 
 /** A deep copy of `base` with `patch` applied by the caller. */
@@ -61,6 +61,8 @@ describe('parseRecipe', () => {
     expect(r2.value.town.plan).toEqual({ squareSide: 28, streets: 4, streetWidth: 6, ringLane: true, setbackMax: 1.5, landmark: { asset: 'Stone_mill', scale: 1.5 }, enclosureMin: 0.6 });
     expect(r2.value.rocks).toEqual({ clusterSpacing: 12, clusterRocks: [3, 9], dominantScaleMax: 3, tiltMaxDegrees: 25, burial: [0.1, 0.25] });
     expect(r2.value.town.buildings).toEqual([40, 60]);
+    expect(r1.value.water).toBeUndefined();
+    expect(r2.value.water).toEqual({ cellStep: 1.5, fallbackStep: 8, bankReach: 1, tileMetres: 8 });
     // The pilot is the same world restricted to a rectangle of cells: every other key equals r2's, so its blobs
     // are the full cook's and the cook cache reuses them.
     const { id: _a, cells, ...pilotRest } = pilot.value;
@@ -69,7 +71,7 @@ describe('parseRecipe', () => {
     expect(cells).toBeDefined();
     // r2 is r1 plus the two blocks and the building range: same grid, seed and texel sizes.
     const { id: _c, town: t1, ...r1Rest } = r1.value;
-    const { id: _d, town: t2, rocks: _r, ...r2Same } = r2.value;
+    const { id: _d, town: t2, rocks: _r, water: _w, ...r2Same } = r2.value;
     expect(r2Same).toEqual(r1Rest);
     expect({ centre: t2.centre, radius: t2.radius }).toEqual({ centre: t1.centre, radius: t1.radius });
   });
@@ -99,6 +101,33 @@ describe('parseRecipe', () => {
     expect(refusal(variant(KM, (r) => { r.cells = { x0: 30, z0: 0, x1: 32, z1: 3 }; }))).toMatch(/cells/);
     expect(refusal(variant(KM, (r) => { r.cells = { x0: 5, z0: 0, x1: 4, z1: 3 }; }))).toMatch(/cells/);
     expect(refusal(variant(KM, (r) => { r.cells = { x0: 0, z0: 3, x1: 4, z1: 2 }; }))).toMatch(/cells/);
+  });
+
+  it('accepts cells as one rectangle or a list of rectangles, and selects a cell in any of them', () => {
+    const list = variant(KM, (r) => { r.cells = [{ x0: 1, z0: 1, x1: 2, z1: 2 }, { x0: 2, z0: 2, x1: 3, z1: 4 }]; });
+    const p = parseRecipe(list);
+    if (!p.ok) throw new Error(JSON.stringify(p.issues));
+    expect(cellSelected(p.value, 1, 1)).toBe(true);
+    expect(cellSelected(p.value, 3, 4)).toBe(true);
+    expect(cellSelected(p.value, 3, 1)).toBe(false);
+    expect(cellSelected(p.value, 0, 0)).toBe(false);
+    // The overlap (2, 2) counts once: 4 + 6 - 1.
+    expect(selectedCells(p.value)).toHaveLength(9);
+    expect(selectedCells(KM)).toHaveLength(32 * 32);
+    expect(cellSelected(KM, 31, 31)).toBe(true);
+    const one = variant(KM, (r) => { r.cells = { x0: 14, z0: 14, x1: 17, z1: 17 }; }) as Recipe;
+    expect(selectedCells(one)).toHaveLength(16);
+    expect(refusal(variant(KM, (r) => { r.cells = []; }))).toMatch(/^cells/m);
+    expect(refusal(variant(KM, (r) => { r.cells = [{ x0: 1, z0: 1, x1: 2, z1: 2 }, { x0: 5, z0: 0, x1: 4, z1: 3 }]; }))).toMatch(/^cells\.1/m);
+    expect(refusal(variant(KM, (r) => { r.cells = [{ x0: 30, z0: 0, x1: 32, z1: 3 }]; }))).toMatch(/^cells\.0/m);
+  });
+
+  it('accepts a water block and refuses one whose tile does not divide the cell and the origin', () => {
+    const water = { cellStep: 1.5, fallbackStep: 8, bankReach: 1, tileMetres: 8 };
+    expect(parseRecipe(variant(KM, (r) => { r.water = water; })).ok).toBe(true);
+    expect(refusal(variant(KM, (r) => { r.water = { ...water, tileMetres: 7 }; }))).toMatch(/^water\.tileMetres/m);
+    expect(refusal(variant(KM, (r) => { r.water = { ...water, cellStep: 0 }; }))).toMatch(/^water\.cellStep/m);
+    expect(refusal(variant(KM, (r) => { r.water = { ...water, extra: 1 }; }))).toMatch(/extra/);
   });
 
   it('refuses a grid origin or a shard size off the 2 m coarse lattice', () => {

@@ -5,7 +5,7 @@
  * A bake is the expensive step, so its result (the four texture descriptors) is cached under a key of
  * everything that determines its pixels and their encoding: the recipe fields the world function and
  * the planners read, a hash of the ground sets' decoded content, the region, the texel counts, the
- * gutter, the occluder boxes within reach, the codec settings, `BAKE_VERSION` and the digest of the code the bake
+ * gutter, the occluder boxes within reach (and with `water` the far occluders within reach), the codec settings, `BAKE_VERSION` and the digest of the code the bake
  * worker runs (`BAKE_CODE_FILES`), so an edit of the bake or the world function misses. A hit counts only
  * when all four blobs are still in the store; the blobs land before the cache entry that names them.
  * The bake pool is started on the first miss, so a finished cook resumes without starting it.
@@ -22,9 +22,9 @@ import { defaultRelief } from './relief.ts';
 import type { WorldFn } from './worldFn.ts';
 
 /** Bump when the bake's output for the same key changes in a way the code digest cannot see. */
-export const BAKE_VERSION = 2;
+export const BAKE_VERSION = 3;
 /** Every file the bake worker runs (bakeWorkerMain.ts and what it imports); a bake cache key holds their digest. */
-export const BAKE_CODE_FILES: readonly URL[] = ['./bake.ts', './bakeWorkerMain.ts', './groundSets.ts', './occluderIndex.ts', './relief.ts', './rng.ts', './streets.ts', './townGrid.ts', './worldFn.ts']
+export const BAKE_CODE_FILES: readonly URL[] = ['./bake.ts', './bakeWorkerMain.ts', './groundSets.ts', './occluderIndex.ts', './relief.ts', './rng.ts', './softSun.ts', './streets.ts', './townGrid.ts', './worldFn.ts']
   .map((f) => new URL(f, import.meta.url));
 /** `sourceDigest(BAKE_CODE_FILES)`. */
 export const bakeCodeDigest = (): string => sourceDigest(BAKE_CODE_FILES);
@@ -37,6 +37,8 @@ export interface Region {
   minZ: number;
   size: number;
   texels: number;
+  /** The root's region: nothing is drawn on the root, so its light map's g channel has no occluders (equals r). */
+  root?: true;
 }
 
 export interface TerrainTextures {
@@ -112,10 +114,15 @@ export function terrainMaterial(t: TerrainTextures, texels: number, gutter: numb
   };
 }
 
-/** The bake job of a region; the painted relief belongs to revision 2 worlds (a recipe with `rocks`), and the job carries it, so it is in the cache key. */
-export function terrainBakeJob(recipe: Recipe, r: Region, occluders: Occluder[]): BakeJob {
+/**
+ * The bake job of a region; the job carries everything revision 2 adds, so it is in the cache key: the painted relief
+ * (a recipe with `rocks`) and the two-channel softened light map (a recipe with `water`), whose g channel holds `far`
+ * (the far occluders within reach: what stays drawn while a cell's or a shard's terrain shows) and nothing in the root.
+ */
+export function terrainBakeJob(recipe: Recipe, r: Region, occluders: Occluder[], far: Occluder[] = []): BakeJob {
   const j: BakeJob = { minX: r.minX, minZ: r.minZ, size: r.size, texels: r.texels, gutter: recipe.gutter, occluders, lightTexels: lightTexelsFor(r.texels) };
   if (recipe.rocks !== undefined) j.relief = defaultRelief(recipe.seed);
+  if (recipe.water !== undefined) j.lightOccluders = r.root === true ? [] : far;
   return j;
 }
 
@@ -130,6 +137,8 @@ export interface TerrainCookerOptions {
   groundKey: string;
   /** Every occluder of the world; a region's key and bake take those within reach. */
   occluders: Occluder[];
+  /** The far occluders (a recipe with `water`: the light map's g channel), likewise taken within reach. */
+  farOccluders?: Occluder[];
 }
 
 export interface TerrainCooker {
@@ -146,10 +155,10 @@ const MAPS = ['baseColor', 'normal', 'orm', 'light'] as const;
 export function createTerrainCooker(o: TerrainCookerOptions): TerrainCooker {
   const { recipe } = o;
   let pool: Promise<BakePool> | undefined;
-  const near = (r: Region): Occluder[] =>
-    o.occluders.filter((b) => b.max[0] >= r.minX - OCCLUDER_REACH && b.min[0] <= r.minX + r.size + OCCLUDER_REACH
+  const near = (r: Region, list: Occluder[]): Occluder[] =>
+    list.filter((b) => b.max[0] >= r.minX - OCCLUDER_REACH && b.min[0] <= r.minX + r.size + OCCLUDER_REACH
       && b.max[2] >= r.minZ - OCCLUDER_REACH && b.min[2] <= r.minZ + r.size + OCCLUDER_REACH);
-  const job = (r: Region): BakeJob => terrainBakeJob(recipe, r, near(r));
+  const job = (r: Region): BakeJob => terrainBakeJob(recipe, r, near(r, o.occluders), near(r, o.farOccluders ?? []));
   const keyOf = (r: Region) => bakeCacheKey(recipe, o.groundKey, job(r), o.tool.sha256);
 
   return {

@@ -171,6 +171,37 @@ describe.each([
     expect(worstM).toBeLessThan(MAX_MASK_SLOPE * STEP);
   }, 60_000);
 
+  it('exposes the river frame: the bed lies below the waterline exactly where |across| < waterHalfWidth, and centre(s) is on the centreline', () => {
+    const river = fn.river;
+    const [ax, az] = recipe.bridge.a;
+    const [bx, bz] = recipe.bridge.b;
+    expect(river.bankHalfWidth).toBeCloseTo(Math.hypot(bx - ax, bz - az) / 2, 9);
+    expect(river.waterHalfWidth).toBeCloseTo(0.4 * river.bankHalfWidth, 9);
+    expect(river.across(bx, bz)).toBeCloseTo(river.bankHalfWidth, 6);
+    expect(river.across(ax, az)).toBeCloseTo(-river.bankHalfWidth, 6);
+    expect(river.along((ax + bx) / 2, (az + bz) / 2)).toBeCloseTo(0, 9);
+    const L = g.cellsX * g.cellSize;
+    let wet = 0;
+    for (let s = -L / 2; s <= L / 2; s += L / 64) {
+      const [cx, cz] = river.centre(s);
+      expect(Math.abs(river.across(cx, cz))).toBeLessThan(1e-3 * L);
+      expect(river.along(cx, cz)).toBeCloseTo(s, 6);
+      const [dx, dz] = river.direction(s);
+      expect(Math.hypot(dx, dz)).toBeCloseTo(1, 12);
+      // Across the river at s: below the waterline exactly inside the water's half width (0.5 % slack for the table).
+      for (let k = -40; k <= 40; k++) {
+        const off = (k / 20) * river.waterHalfWidth;
+        const x = cx - dz * off, z = cz + dx * off;
+        if (x < g.originX || x > g.originX + L || z < g.originZ || z > g.originZ + L) continue;
+        const a = Math.abs(river.across(x, z)) / river.waterHalfWidth;
+        if (Math.abs(a - 1) < 0.005) continue;
+        expect(fn.height(x, z) < fn.waterline, `${x}, ${z}`).toBe(a < 1);
+        if (a < 1) wet++;
+      }
+    }
+    expect(wet).toBeGreaterThan(100);
+  });
+
   it('keeps the town dry', () => {
     const [cx, cz] = recipe.town.centre;
     expect(fn.height(cx, cz)).toBeGreaterThan(fn.waterline);

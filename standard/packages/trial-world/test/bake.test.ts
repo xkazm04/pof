@@ -72,6 +72,7 @@ function stub(height: number, w: number[]): WorldFn {
     townMask: () => 0,
     waterline: 0,
     roads: [],
+    river: { waterHalfWidth: 1, bankHalfWidth: 2, across: () => 1e9, along: () => 0, centre: () => [1e9, 1e9], direction: () => [1, 0] },
   };
 }
 
