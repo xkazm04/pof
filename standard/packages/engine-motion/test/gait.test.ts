@@ -3,6 +3,7 @@ import {
   advanceMotion,
   anatomicalAngles,
   armAbductionFor,
+  atSpeed,
   attachmentPosition,
   clampLimits,
   createMotionState,
@@ -239,5 +240,139 @@ describe('the gait in the motion state', () => {
     const b = samplePose(advanceMotion(s, {}, {}, 1), 0, rig);
     for (let i = 0; i < a.local.length; i++) expect(a.local[i]).toBeCloseTo(b.local[i], 5);
     for (let k = 0; k < 3; k++) expect(a.root.position[k]).toBeCloseTo(b.root.position[k], 6);
+  });
+});
+
+/**
+ * A walk run through the motion contract, one gait sample a tick (the same evaluation samplePose makes), from a
+ * standing start through the stop and the settling.
+ */
+function runWalk(path: [number, number][], speed = DEFAULT_WALK.speed): { samples: ReturnType<typeof gaitPose>[]; diagnostics: number } {
+  const params = atSpeed(DEFAULT_WALK, speed);
+  let s = advanceMotion(createMotionState({}), { walk: { path, params, body: MILLER, armAbduction: abduction } }, {}, 1);
+  const out: ReturnType<typeof gaitPose>[] = [];
+  const end = s.gait!.startTick + s.gait!.plan.end + 10;
+  while (s.tick <= end) {
+    const g = s.gait!;
+    const t = s.tick - g.startTick;
+    const r = rootAt(g.plan, t);
+    out.push(gaitPose(g.plan, t, rig, { root: { position: [r.position[0] + g.offset[0], r.position[1] + g.offset[1]], heading: r.heading }, armAbduction: abduction }));
+    s = advanceMotion(s, {}, {}, 1);
+  }
+  return { samples: out, diagnostics: s.gait!.diagnostics.length };
+}
+
+const quatAngle = (a: ArrayLike<number>, b: ArrayLike<number>): number => {
+  const d = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]);
+  return (2 * Math.acos(Math.min(1, d))) / DEG;
+};
+
+const WALKS: { name: string; path: [number, number][]; speed?: number }[] = [
+  { name: 'a start and a stop', path: [[0, 0], [0, 4]] },
+  { name: 'a 90 degree corner', path: [[0, 0], [0, 2.5], [1.5, 2.5]] },
+  { name: 'a 180 degree turn in place', path: [[0, 0], [0, -1.5]] },
+  { name: 'a 1.6 m/s walk', path: [[0, 0], [0, 4]], speed: 1.6 },
+];
+
+describe('continuity from tick to tick (fix round 1: no pops at start, turns and stop)', () => {
+  for (const walk of WALKS) {
+    it(`${walk.name}: the pelvis, the joints and the body's placement move without a jump, and planted feet stay`, () => {
+      const { samples, diagnostics } = runWalk(walk.path, walk.speed);
+      expect(diagnostics).toBe(0);
+      const W = samples.map((s) => worldJoints(s.pose, rig));
+      const pelvisY = W.map((w) => jointPosition(w, 'pelvis')[1]);
+      let dy = 0;
+      let ddy = 0;
+      let root2 = 0;
+      for (let i = 1; i < samples.length; i++) {
+        dy = Math.max(dy, Math.abs(pelvisY[i] - pelvisY[i - 1]));
+        if (i > 1) {
+          ddy = Math.max(ddy, Math.abs(pelvisY[i] - 2 * pelvisY[i - 1] + pelvisY[i - 2]));
+          const p = (k: number): Vec3 => samples[k].pose.root.position;
+          root2 = Math.max(root2, Math.hypot(p(i)[0] - 2 * p(i - 1)[0] + p(i - 2)[0], p(i)[2] - 2 * p(i - 1)[2] + p(i - 2)[2]));
+        }
+      }
+      // The pelvis: at most 6.5 mm a tick at 1.25 m/s (0.39 m/s; the body's centre of mass moves up and down at up to
+      // about 0.3 m/s in walking), in proportion to the speed, and no step in that speed beyond 3 mm a tick; the body's
+      // placement no step beyond 3 mm.
+      expect(dy).toBeLessThanOrEqual((0.0065 * (walk.speed ?? DEFAULT_WALK.speed)) / DEFAULT_WALK.speed);
+      expect(ddy).toBeLessThanOrEqual(0.003);
+      expect(root2).toBeLessThanOrEqual(0.003);
+      // Every joint: at most 14 degrees a tick (the toes at toe-off are the fastest), and its speed never changing by
+      // more than 8 degrees a tick from one tick to the next (the review's pops changed it by 26).
+      let speed = 0;
+      let jerk = 0;
+      let where = '';
+      const n = rig.rig.joints.length;
+      let prev = new Float64Array(n);
+      for (let i = 1; i < samples.length; i++) {
+        const v = new Float64Array(n);
+        for (let j = 1; j < n; j++) {
+          v[j] = quatAngle(samples[i].pose.local.subarray(j * 4, j * 4 + 4), samples[i - 1].pose.local.subarray(j * 4, j * 4 + 4));
+          speed = Math.max(speed, v[j]);
+          if (i > 1 && Math.abs(v[j] - prev[j]) > jerk) {
+            jerk = Math.abs(v[j] - prev[j]);
+            where = `${rig.rig.joints[j].name} at ${i}`;
+          }
+        }
+        prev = v;
+      }
+      expect(speed).toBeLessThanOrEqual(14);
+      expect(jerk, where).toBeLessThanOrEqual(8);
+      // Planted feet: the heel while it bears (heel strike and flat), the ball while it bears (flat and heel rise), each
+      // within 2 mm of where it was put down, and no part of a foot below the floor by more than 2 mm.
+      let slide = 0;
+      for (const side of ['l', 'r'] as const) {
+        let heel: Vec3 | undefined;
+        let ball: Vec3 | undefined;
+        for (let i = 0; i < samples.length; i++) {
+          const c = samples[i].feet[side].contact;
+          const h = attachmentPosition(W[i], rig.landmarks[`heel.${side}`]);
+          const b = attachmentPosition(W[i], rig.landmarks[`ball.${side}`]);
+          if (c === 'swing') {
+            heel = ball = undefined;
+            continue;
+          }
+          if (c === 'heel' || c === 'flat' || c === 'stand') {
+            heel ??= h;
+            slide = Math.max(slide, Math.hypot(h[0] - heel[0], h[2] - heel[2]));
+          } else heel = undefined;
+          if (c !== 'heel') {
+            ball ??= b;
+            slide = Math.max(slide, Math.hypot(b[0] - ball[0], b[2] - ball[2]));
+          }
+          for (const n2 of ['heel', 'ball', 'toeTip'] as const) expect(attachmentPosition(W[i], rig.landmarks[`${n2}.${side}`])[1]).toBeGreaterThan(-0.002);
+        }
+      }
+      expect(slide).toBeLessThanOrEqual(0.002);
+    });
+  }
+});
+
+describe('the knee follows the published curve in shape (fix round 1)', () => {
+  it('loads to about 15, then flexes without a hitch from late stance through toe-off to its swing peak', () => {
+    // The right knee by share of its cycle in cruise, binned by 5 %.
+    const bins: number[][] = Array.from({ length: 20 }, () => []);
+    for (let t = 150; t < 480; t++) {
+      const g = gaitPose(plan, t, rig, { root: rootAt(plan, t), armAbduction: abduction });
+      if (g.phase === undefined || g.envelope < 0.999) continue;
+      bins[Math.min(19, Math.floor(g.phase * 20))].push(angles(g.pose, 'shin.r')[0]);
+    }
+    const k = bins.map((b) => b.reduce((s, v) => s + v, 0) / b.length);
+    // Loading: about 15 by 10-20 % (Perry and Burnfield: 15-18).
+    expect(Math.max(k[2], k[3])).toBeGreaterThanOrEqual(12);
+    expect(Math.max(k[2], k[3])).toBeLessThanOrEqual(20);
+    // From 35 % to the swing peak the knee never extends by more than 2 degrees (no hitch at toe-off).
+    const peak = k.indexOf(Math.max(...k));
+    for (let b = 8; b < peak; b++) expect(k[b], `bin ${b}`).toBeGreaterThan(k[b - 1] - 2);
+    // Toe-off (60-65 %) 30-45 (published 35-40); the swing peak 60-75 at 70-80 % (published about 60-65 at 73 %).
+    expect(k[12]).toBeGreaterThanOrEqual(30);
+    expect(k[12]).toBeLessThanOrEqual(45);
+    expect(peak).toBeGreaterThanOrEqual(14);
+    expect(peak).toBeLessThanOrEqual(15);
+    expect(k[peak]).toBeGreaterThanOrEqual(60);
+    expect(k[peak]).toBeLessThanOrEqual(75);
+    // Terminal swing arrives near extension (published about 5 at contact).
+    expect(k[19]).toBeLessThanOrEqual(15);
   });
 });

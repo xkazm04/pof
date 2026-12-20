@@ -8,6 +8,10 @@ import {
   holdLock,
   jointPosition,
   LOCK_REACH,
+  LOCK_TWIST,
+  MAX_STEP_GAIT,
+  MAX_STEP_TO_HIP,
+  REFERENCE_HIP_HEIGHT,
   planSteps,
   planWalk,
   RECOVERY_STEP,
@@ -15,6 +19,7 @@ import {
   rootAt,
   samplePose,
   standingFeet,
+  walkRoute,
   walkTiming,
   worldJoints,
   type FootLock,
@@ -275,5 +280,66 @@ describe('foot locks', () => {
     expect(s.gait!.plan.steps.some((p) => p.kind === 'recovery' && p.side === side)).toBe(true);
     // The pose is still whole: no NaN anywhere.
     expect(Array.from(samplePose(s, 0, rig).local).every(Number.isFinite)).toBe(true);
+  });
+});
+
+describe('fix round 1: the root timeline and the planner', () => {
+  it('a walk that starts with a turn in place turns its root smoothly, never flipping (45, 90 and 180 degrees)', () => {
+    for (const deg of [45, 90, 180]) {
+      const a = (deg * Math.PI) / 180;
+      const plan = planWalk([[0, 0], [Math.sin(a) * 2, Math.cos(a) * 2]], DEFAULT_WALK, START);
+      expect(plan.turns.length).toBe(1);
+      let worst = 0;
+      for (let t = 1; t <= plan.end; t++) worst = Math.max(worst, Math.abs(wrap(rootAt(plan, t).heading - rootAt(plan, t - 1).heading)));
+      // At most 110 degrees a second at the turn's peak: 1.83 degrees a tick.
+      expect(worst / DEG, `${deg}`).toBeLessThanOrEqual(1.9);
+      // It starts facing where the feet face and ends facing the path.
+      expect(Math.abs(wrap(rootAt(plan, 0).heading))).toBeLessThan(1e-9);
+      expect(Math.abs(wrap(rootAt(plan, plan.end).heading - a))).toBeLessThan(1e-6);
+    }
+  });
+
+  it('a corner is the steering layer\'s to round (ruling R17): the root follows the planned route within 1 cm, the route stays within 15 cm of the commanded path and passes within 17 cm of its corner', () => {
+    const path: Vec2[] = [[0, 0], [0, 6], [2, 6]];
+    const plan = planWalk(path, DEFAULT_WALK, START);
+    const route = walkRoute(path, DEFAULT_WALK.speed);
+    const near = (p: Vec2, line: readonly Vec2[]): number => {
+      let best = Infinity;
+      for (let i = 0; i + 1 < line.length; i++) {
+        const a = line[i];
+        const b = line[i + 1];
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
+        const l2 = dx * dx + dz * dz;
+        const u = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0;
+        best = Math.min(best, Math.hypot(a[0] + dx * u - p[0], a[1] + dz * u - p[1]));
+      }
+      return best;
+    };
+    for (let t = 0; t <= plan.end; t++) expect(near(rootAt(plan, t).position, route)).toBeLessThanOrEqual(0.01);
+    for (const p of route) expect(near(p, path)).toBeLessThanOrEqual(0.15);
+    // The corner's waypoint: the 0.4 m arc passes R (sqrt 2 - 1) = 16.6 cm from it; the neighbourhood stated is 17 cm.
+    expect(Math.min(...route.map((p) => dist2(p, [0, 6])))).toBeLessThanOrEqual(0.17);
+    expect(dist2(rootAt(plan, plan.end).position, [2, 6])).toBeLessThanOrEqual(0.01);
+  });
+
+  it('refuses a walk past the walk-run transition and caps the step, the cadence carrying the speed', () => {
+    // Froude 0.5 on the reference 0.885 m hip height: 2.08 m/s.
+    expect(() => walkTiming({ ...DEFAULT_WALK, speed: 2.2 })).toThrow(/walk-run transition/);
+    const fast = walkTiming(atSpeed(DEFAULT_WALK, 1.6));
+    expect(fast.stepLength).toBeCloseTo(MAX_STEP_GAIT * REFERENCE_HIP_HEIGHT, 9);
+    expect(fast.cadence * fast.stepLength).toBeCloseTo(1.6, 9);
+    expect(MAX_STEP_GAIT * REFERENCE_HIP_HEIGHT).toBeLessThan(MAX_STEP_TO_HIP * REFERENCE_HIP_HEIGHT);
+  });
+
+  it('a lock also releases when the body turns past what the hip allows over the planted foot', () => {
+    const lock: FootLock = { side: 'l', anchor: { position: [0.08, 0], heading: (5 * Math.PI) / 180 }, since: 0 };
+    const hip: [number, number, number] = [0.09, 0.85, 0];
+    const ankle: [number, number, number] = [0.08, 0.067, 0];
+    expect(holdLock(lock, hip, ankle, 0.818, { body: 35 * DEG, toeOut: 5 * DEG })).toBeUndefined();
+    const d = holdLock(lock, hip, ankle, 0.818, { body: 45 * DEG, toeOut: 5 * DEG });
+    expect(d?.code).toBe(RECOVERY_STEP);
+    expect(d?.bound).toBe(LOCK_TWIST);
+    expect(d?.measured).toBeCloseTo(45, 6);
   });
 });

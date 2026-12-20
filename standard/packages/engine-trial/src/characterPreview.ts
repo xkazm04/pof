@@ -98,14 +98,17 @@ export function walkScenario(): ScenarioRun {
   const shots: Shot[] = [];
   let end = Infinity;
   for (let tick = 0; tick <= end; tick++) {
+    // The walk command is given on the tick it starts, and that tick is advanced like every other, so the state's tick
+    // is the loop's tick throughout.
     if (tick === GO) {
-      state = advanceMotion(state, { walk: { path, params: DEFAULT_WALK, body, armAbduction: abduction } }, {}, 0);
-      end = tick + state.gait!.plan.end + 30;
+      state = advanceMotion(state, { walk: { path, params: DEFAULT_WALK, body, armAbduction: abduction } }, {}, 1);
+      end = state.gait!.startTick + state.gait!.plan.end + 30;
     } else if (tick > 0) state = advanceMotion(state, {}, {}, 1);
+    if (state.tick !== tick) throw new Error(`walk: the state's tick ${state.tick} is not the film's tick ${tick}`);
     if (tick % 2 !== 0) continue;
     const pose = samplePose(state, 0, rig);
     const marks: PreviewMark[] = state.gait!.locks.map((l) => ({ at: [l.anchor.position[0], 0.002, l.anchor.position[1]], rgb: LOCK_DOT, radius: 4 }));
-    shots.push({ tick, pose, marks, focus: [state.root.position[0], 0.86, state.root.position[2]] });
+    shots.push({ tick: state.tick, pose, marks, focus: [state.root.position[0], 0.86, state.root.position[2]] });
   }
   const gait = state.gait!;
   const root = state.root;

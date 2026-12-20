@@ -98,6 +98,8 @@ export interface WalkPlan {
   readonly end: number;
   /** The leg's length, hip joint to ankle joint (thigh plus shank), the plan was made for (metres). */
   readonly legLength: number;
+  /** The hip joint's height above the floor standing (the trochanteric height Hof's pendulum and the Froude number use). */
+  readonly hipHeight: number;
 }
 
 /** A foot held to the ground from its heel strike (`since`) to its toe-off (`until`); either is omitted when open. */
@@ -127,6 +129,28 @@ export interface PlanOptions {
 export const REFERENCE_BODY_MASS = 74;
 /** Leg length (hip joint to ankle) when no rig is given: the miller's 0.885 m hip height less his 0.067 m ankle. */
 export const REFERENCE_LEG_LENGTH = 0.818;
+/** Hip joint height (floor to the hip joint, the trochanteric height) when no rig is given: the miller's. */
+export const REFERENCE_HIP_HEIGHT = 0.885;
+
+/**
+ * Walking ends at a Froude number v^2 / (g h) of about 0.5, h the hip height: people change to running there (Alexander,
+ * "Optimization and gaits in the locomotion of vertebrates", Physiol Rev 69(4), 1989; Kram, Domingo and Ferris, "Effect of
+ * reduced gravity on the preferred walk-run transition speed", J Exp Biol 200, 1997). A faster walk is refused by name.
+ */
+export const WALK_RUN_FROUDE = 0.5;
+/**
+ * The longest step a walk takes, as a share of the hip height: Alexander's relative stride (stride / h = 2.3 Fr^0.3,
+ * "Estimates of speeds of dinosaurs", Nature 261, 1976) at the walk-run transition, halved for one step:
+ * 1.15 x 0.5^0.3 = 0.934. A faster walk past it lengthens no further and raises the cadence instead.
+ */
+export const MAX_STEP_TO_HIP = 1.15 * WALK_RUN_FROUDE ** 0.3;
+/**
+ * The longest step this gait carries, as a share of the hip height (design, measured): with the heel struck on a
+ * nearly straight knee, the pelvis lowered at most 8 cm and the ankle's 20 degrees of dorsiflexion, the miller walked
+ * 1.6 m/s with steps up to 0.72 m (0.81 of his 0.885 m hip height) without a planted foot running out of reach, and
+ * failed at 0.735. Capped below that, at 0.78 (0.69 m on the miller); it binds before `MAX_STEP_TO_HIP`.
+ */
+export const MAX_STEP_GAIT = 0.78;
 
 /** A held lock releases when the leg would need more than this share of its length (the plan's rule). */
 export const LOCK_REACH = 0.98;
@@ -150,6 +174,22 @@ export const SHARP_TURN = 120;
 export const MAX_FOOT_SPLAY = 70;
 /** Foot progression angle, each foot's toe-out (degrees): about 5-7 in adults (Seber et al. 1981, Gait analysis norms). */
 export const TOE_OUT = 5;
+/**
+ * How far the body may turn over a planted foot either way (degrees): the hip's rotation (45 each way, AAOS; the rig's
+ * thigh twist range) less the pelvis's own turn in the gait (5), the toe-out (5) and a margin (3). The planner keeps
+ * every stance inside it by quicker steps in a turn; a lock pushed past `LOCK_TWIST` releases.
+ */
+export const HIP_TURN = 32;
+/** A held lock releases when the body has turned this far (degrees) against the planted foot: the hip's rotation less the gait's pelvic turn. */
+export const LOCK_TWIST = 40;
+/** The quickest stride the planner asks for in a turn or to keep a planted foot within reach (seconds, design): 150 steps a minute. */
+const MIN_TURN_STRIDE = 0.8;
+/**
+ * How far the root may get from a planted foot (its place on the ground) before that foot lifts, as a share of the leg
+ * (hip joint to ankle; design): at toe-off the ankle has risen about 15 cm over the ball and moved about 10 cm forward,
+ * and with the pelvis at its lowest the leg reaches about 0.46 m behind the hip, so about 0.56 m, 0.66 of the miller's leg.
+ */
+export const MAX_PLANT_REACH = 0.66;
 
 /** Forward acceleration from standing (m/s^2, design): the cruise speed in about 1.25 s, over the first two or three steps (Winter 2009, gait initiation). */
 const ACCELERATION = 1.0;
@@ -159,12 +199,17 @@ const DECELERATION = 1.4;
 const CORNER_ACCELERATION = 1.6;
 /** The corner arc's radius for a 90 degree corner (design); sharper corners use less, so 2-3 steps turn the body. */
 const CORNER_RADIUS = 0.4;
-/** Turning in place, degrees per second (design): a half turn in 1.8 s, in 3-4 steps. */
-const TURN_RATE = 100;
+/**
+ * Turning in place, the heading's peak rate (degrees per second, design). The turn follows a smootherstep, whose peak
+ * rate is 1.875 times its mean, so a half turn takes 3.1 s; the bound comes from the planted feet: at the quickest
+ * stride a stance lasts about 0.5 s, and 110 degrees a second turns the body about 27 degrees either side of a planted
+ * foot, inside `HIP_TURN`.
+ */
+const TURN_PEAK_RATE = 110;
 /** The root's arc length is smoothed over this many ticks either side (a triangular kernel), so its acceleration has no steps. */
 const SMOOTH = 9;
-/** After the last landing the body settles for this long (ticks). */
-const SETTLE = 36;
+/** After the last landing the body settles for this long (ticks): the gait's stepping envelope fades over 36 and the arms follow it 12 later. */
+const SETTLE = 48;
 /** The slowest the step timing assumes (a share of the cruise speed): starting, stopping and turning in place step at this pace. */
 const MIN_PACE = 0.5;
 
@@ -194,10 +239,14 @@ function checkParams(p: WalkParams): void {
  * 10.8 %), the step widens by k / 2 (a wider base under the shifted combined centre of mass), and the stance fraction
  * grows by k / 20. The speed is the simulation's and does not change, so the cadence rises.
  */
-export function walkTiming(p: WalkParams, bodyMassKg = REFERENCE_BODY_MASS): WalkTiming {
+export function walkTiming(p: WalkParams, bodyMassKg = REFERENCE_BODY_MASS, hipHeight = REFERENCE_HIP_HEIGHT): WalkTiming {
   checkParams(p);
+  const froude = (p.speed * p.speed) / (GRAVITY * hipHeight);
+  if (froude > WALK_RUN_FROUDE) {
+    throw new RangeError(`walk: speed ${p.speed} m/s is a Froude number of ${froude.toFixed(2)} on a ${hipHeight} m hip height, past the walk-run transition at ${WALK_RUN_FROUDE} (${Math.sqrt(WALK_RUN_FROUDE * GRAVITY * hipHeight).toFixed(2)} m/s): that is a run`);
+  }
   const k = p.load ? p.load.massKg / bodyMassKg : 0;
-  const stepLength = p.stepLength * (1 - k / 2);
+  const stepLength = Math.min(p.stepLength, MAX_STEP_TO_HIP * hipHeight, MAX_STEP_GAIT * hipHeight) * (1 - k / 2);
   const stepWidth = p.stepWidth * (1 + k / 2);
   const stanceFraction = Math.min(0.75, p.stanceFraction + k / 20);
   const cadence = p.speed / stepLength;
@@ -386,14 +435,16 @@ function timeline(path: readonly Vec2[], speed: number, startHeading: number, v0
   // Raw per-tick samples: leg index, arc length in the leg, and a heading override while turning.
   const raw: { leg: number; s: number; turn?: number }[] = [];
   const turns: TurnInPlace[] = [];
-  const hold = (leg: number, s: number, ticks: number): void => {
-    for (let n = 0; n < ticks; n++) raw.push({ leg, s });
+  // A hold may name the heading the root keeps while it stands (`turn`); without one the heading is the route's at s.
+  const hold = (leg: number, s: number, ticks: number, heading?: number): void => {
+    for (let n = 0; n < ticks; n++) raw.push(heading === undefined ? { leg, s } : { leg, s, turn: heading });
   };
-  // The hold before a turn belongs to the leg that ends there, the hold after it to the leg that starts there (the same
-  // point), so the root's heading after the turn is the new leg's.
+  // The hold before a turn keeps the heading the turn starts from (the route's heading at that point may already be the
+  // next leg's: a walk that starts with a turn would otherwise face the new way for the hold and snap back); the hold
+  // after it belongs to the leg that starts there, so the root's heading after the turn is the new leg's.
   const turnInPlace = (before: number, sBefore: number, after: number, from: number, delta: number): void => {
-    hold(before, sBefore, SMOOTH);
-    const ticks = Math.max(36, Math.round((Math.abs(delta) / DEG / TURN_RATE) * TICKS_PER_SECOND));
+    hold(before, sBefore, SMOOTH, from);
+    const ticks = Math.max(36, Math.round(((1.875 * Math.abs(delta)) / DEG / TURN_PEAK_RATE) * TICKS_PER_SECOND));
     turns.push({ from: raw.length, to: raw.length + ticks });
     for (let n = 0; n <= ticks; n++) raw.push({ leg: after, s: 0, turn: turnHeading(from, delta, ticks, n) });
     hold(after, 0, SMOOTH);
@@ -402,7 +453,7 @@ function timeline(path: readonly Vec2[], speed: number, startHeading: number, v0
   const moving = v0 > 1e-6 && legs.length > 0;
   if (legs.length > 0) {
     const first = wrap(legs[0].startHeading - startHeading);
-    if (!moving) hold(0, 0, SMOOTH);
+    if (!moving) hold(0, 0, SMOOTH, startHeading);
     if (!moving && Math.abs(first) > 2 * DEG) turnInPlace(0, 0, 0, startHeading, first);
     legs.forEach((leg, i) => {
       for (const s of legProfile(leg, speed, i === 0 && moving ? v0 : 0)) raw.push({ leg: i, s });
@@ -488,13 +539,14 @@ export function planWalk(path: readonly Vec2[], params: WalkParams, start: FootS
   if (!Array.isArray(path) || path.length === 0) throw new RangeError('planWalk: the path needs at least one point (where the root stands)');
   if (!path.every((p) => p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]))) throw new RangeError('planWalk: every path point must be two finite numbers [x, z]');
   const mass = options.rig ? 25 * options.rig.measurements.height ** 2 : REFERENCE_BODY_MASS;
-  const timing = walkTiming(params, mass);
+  const hipHeight = options.rig ? options.rig.measurements.legLength : REFERENCE_HIP_HEIGHT;
+  const timing = walkTiming(params, mass, hipHeight);
   const legLength = options.rig ? legLengthOf(options.rig) : REFERENCE_LEG_LENGTH;
   // The feet's mean direction (a circular mean, so feet facing about 180 degrees average to 180, not 0).
   const startHeading = Math.atan2(Math.sin(start.l.heading) + Math.sin(start.r.heading), Math.cos(start.l.heading) + Math.cos(start.r.heading));
   const tl = timeline(path, timing.speed, startHeading, options.speed ?? 0);
   const plan0: WalkPlan = {
-    params, timing, path: path.map((p) => [plus0(p[0]), plus0(p[1])] as Vec2), start, root: tl.root, turns: tl.turns, steps: [], moveEnd: tl.moveEnd, end: tl.moveEnd, legLength,
+    params, timing, path: path.map((p) => [plus0(p[0]), plus0(p[1])] as Vec2), start, root: tl.root, turns: tl.turns, steps: [], moveEnd: tl.moveEnd, end: tl.moveEnd, legLength, hipHeight,
   };
   const steps = scheduleSteps(plan0, options);
   const lastLand = steps.length > 0 ? steps[steps.length - 1].land : 0;
@@ -528,12 +580,22 @@ function scheduleSteps(plan: WalkPlan, options: PlanOptions): PlannedStep[] {
   const final = rootAt(plan, plan.moveEnd + 1);
   const finalFeet = standingFeet(final.position, final.heading, t.stepWidth);
   const side0 = (s: Side): 1 | -1 => (s === 'l' ? 1 : -1);
+  // The foot lands where the root will stand OVER_FOOT of a stride later, turned to the root's heading at the middle
+  // of its stance, so a turn's stance spans the root's turn evenly on either side of the planted foot.
   const target = (side: Side, land: number, T: number): FootPlace => {
     const r = rootAt(plan, land + OVER_FOOT * T);
     if (land + OVER_FOOT * T > plan.moveEnd) return finalFeet[side];
     const l = leftOf(r.heading);
     const w = (t.stepWidth / 2) * side0(side);
-    return { position: [r.position[0] + l[0] * w, r.position[1] + l[1] * w], heading: r.heading + side0(side) * t.toeOut };
+    const mid = rootAt(plan, land + (sf * T) / 2).heading;
+    return { position: [r.position[0] + l[0] * w, r.position[1] + l[1] * w], heading: mid + side0(side) * t.toeOut };
+  };
+  /** How far (radians) the root's heading turns away from its middle value over the ticks a to b. */
+  const turnSpan = (a: number, b: number): number => {
+    const mid = rootAt(plan, (a + b) / 2).heading;
+    let m = 0;
+    for (let x = a; x <= b; x += 2) m = Math.max(m, Math.abs(wrap(rootAt(plan, x).heading - mid)));
+    return Math.max(m, Math.abs(wrap(rootAt(plan, b).heading - mid)));
   };
   const feet: Record<Side, FootPlace> = { l: plan.start.l, r: plan.start.r };
   const steps: PlannedStep[] = [];
@@ -577,15 +639,35 @@ function scheduleSteps(plan: WalkPlan, options: PlanOptions): PlannedStep[] {
     const other: Side = side === 'l' ? 'r' : 'l';
     nextLift = Math.max(nextLift, landedAt[side] + 0.2 * stride(0));
     // The stride at the speed the root will have when the foot lands (a first estimate from the speed at toe-off).
-    const T = stride(rootAt(plan, nextLift + (1 - sf) * stride(rootAt(plan, nextLift).speed)).speed);
+    let T = stride(rootAt(plan, nextLift + (1 - sf) * stride(rootAt(plan, nextLift).speed)).speed);
+    // In a turn, quicker steps: a planted foot cannot turn (it has no twist; the hip does it), so no stance may span more
+    // of the root's turn than the hip's rotation allows either side of the foot. Two stances depend on this stride: the
+    // one this foot starts when it lands, and the other foot's, which lasts until this step lands and the double support
+    // after it ends.
+    const otherFoot = feet[other].heading - side0(other) * t.toeOut;
+    const otherSpan = (end: number): number => {
+      let m = 0;
+      for (let x = nextLift; x <= end; x += 2) m = Math.max(m, Math.abs(wrap(rootAt(plan, x).heading - otherFoot)));
+      return Math.max(m, Math.abs(wrap(rootAt(plan, end).heading - otherFoot)));
+    };
+    // The other foot must also lift before the body has left it behind: until this step lands and the double support
+    // ends, the root may get no further from it than `MAX_PLANT_REACH` of the leg. Long strides (a fast walk) and
+    // slow ones (starting, stopping) both meet this by quicker steps, the cadence carrying the speed.
+    const otherReach = (end: number): number => dist2(rootAt(plan, end).position, feet[other].position);
+    for (let i = 0; i < 12 && T > MIN_TURN_STRIDE * ticksPerSecond; i++) {
+      const landAt = nextLift + (1 - sf) * T;
+      const lifts = landAt + (sf - 0.5) * T;
+      if (turnSpan(landAt, landAt + sf * T) <= HIP_TURN * DEG && otherSpan(lifts) <= HIP_TURN * DEG && otherReach(lifts) <= MAX_PLANT_REACH * plan.legLength) break;
+      T = Math.max(MIN_TURN_STRIDE * ticksPerSecond, T * 0.92);
+    }
     const land = nextLift + (1 - sf) * T;
     const recovering = options.recover !== undefined && k === 0;
     let to: FootPlace;
     if (recovering) {
       // Under the extrapolated centre of mass (Hof 2008: the foot placed at the XcoM keeps the body recoverable),
-      // with Hof, Gazendam and Sinke's frontal-plane pendulum, 1.34 times the leg's (trochanteric) length.
+      // with Hof, Gazendam and Sinke's frontal-plane pendulum, 1.34 times the trochanteric (hip) height.
       const r = rootAt(plan, nextLift);
-      const x = extrapolatedCom(r.position, options.recover!.velocity, HOF_FRONTAL * plan.legLength);
+      const x = extrapolatedCom(r.position, options.recover!.velocity, HOF_FRONTAL * plan.hipHeight);
       const l = leftOf(r.heading);
       const w = (t.stepWidth / 2) * side0(side);
       to = { position: [x[0] + l[0] * w, x[1] + l[1] * w], heading: r.heading + side0(side) * t.toeOut };
@@ -635,9 +717,24 @@ export const HOF_FRONTAL = 1.34;
 /** The same source's fore-aft factor (trunk moving with the legs). */
 export const HOF_SAGITTAL = 1.24;
 
-/** The pendulum's eigenfrequency for the frontal plane, sqrt(g / (1.34 l)) (1/s). */
-export function frontalOmega(legLength: number): number {
-  return Math.sqrt(GRAVITY / (HOF_FRONTAL * legLength));
+/** The pendulum's eigenfrequency for the frontal plane, sqrt(g / (1.34 h)) (1/s), h the trochanteric (hip) height. */
+export function frontalOmega(hipHeight: number): number {
+  return Math.sqrt(GRAVITY / (HOF_FRONTAL * hipHeight));
+}
+
+/**
+ * The route the simulation's root follows for a path (the steering layer's smoothing: corners rounded by their arcs,
+ * sharp corners kept as turning points), as points every `spacing` metres, the last one the path's end.
+ */
+export function walkRoute(path: readonly Vec2[], speed: number, spacing = 0.01): Vec2[] {
+  const { legs } = buildLegs(path, speed);
+  if (legs.length === 0) return [[path[0][0], path[0][1]]];
+  const out: Vec2[] = [];
+  for (const leg of legs) {
+    for (let s = 0; s < leg.length; s += spacing) out.push(legAt(leg, s).position);
+    out.push(legAt(leg, leg.length).position);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -676,14 +773,30 @@ export function locksAt(plan: WalkPlan, t: number): FootLock[] {
 
 /**
  * Whether a lock can be held: `undefined` while the leg from the hip joint to the locked ankle needs at most
- * `LOCK_REACH` (98 %) of its length; otherwise the `RECOVERY_STEP` diagnostic (`measured` the share of the length
- * needed, `bound` 0.98), and the lock must release with a recovery step rather than stretch the leg.
+ * `LOCK_REACH` (98 %) of its length and, when `turn` is given, while the body's heading stays within `LOCK_TWIST`
+ * degrees of the planted foot's (its toe-out taken off: the foot cannot turn, the hip does). Otherwise the
+ * `RECOVERY_STEP` diagnostic: for reach `measured` is the share of the length needed and `bound` 0.98; for a twist,
+ * `measured` and `bound` are degrees. The lock must release with a recovery step rather than stretch the leg or turn
+ * the foot on the ground.
  */
-export function holdLock(lock: FootLock, hip: Readonly<Vec3>, ankle: Readonly<Vec3>, legLength: number): Diagnostic | undefined {
+export function holdLock(lock: FootLock, hip: Readonly<Vec3>, ankle: Readonly<Vec3>, legLength: number, turn?: { readonly body: number; readonly toeOut: number }): Diagnostic | undefined {
   if (!(Number.isFinite(legLength) && legLength > 0)) throw new RangeError(`holdLock: the leg length ${legLength} must be a positive finite number`);
+  const side = lock.side === 'l' ? 'left' : 'right';
+  if (turn) {
+    const foot = lock.anchor.heading - (lock.side === 'l' ? 1 : -1) * turn.toeOut;
+    const twist = Math.abs(wrap(turn.body - foot)) / DEG;
+    if (twist > LOCK_TWIST) {
+      return {
+        code: RECOVERY_STEP,
+        measured: twist,
+        bound: LOCK_TWIST,
+        detail: `the body has turned ${twist.toFixed(1)} degrees over the ${side} foot's lock (the bound is ${LOCK_TWIST}): the hip cannot turn further and the foot cannot turn on the ground; it released and a recovery step was planned`,
+        remedy: 'turn the body more slowly or with more steps',
+      };
+    }
+  }
   const ratio = Math.hypot(hip[0] - ankle[0], hip[1] - ankle[1], hip[2] - ankle[2]) / legLength;
   if (ratio <= LOCK_REACH) return undefined;
-  const side = lock.side === 'l' ? 'left' : 'right';
   return {
     code: RECOVERY_STEP,
     measured: ratio,

@@ -26,7 +26,7 @@ import type { Pose, Transform } from './pose.ts';
 import { quatConjugate, quatFromAxisAngle, quatMultiply, quatRotate, type Quat, type Vec3 } from './quat.ts';
 import { clampJoint, jointRotation, solveTwoBone, worldJoints, type Diagnostic } from './solvers.ts';
 import type { Vec2 } from './balance.ts';
-import { footAt, frontalOmega, holdLock, locksAt, planWalk, rootAt, standingFeet, type FootLock, type FootPlace, type FootState, type PlannedStep, type Side, type WalkPlan } from './steps.ts';
+import { footAt, frontalOmega, holdLock, OVER_FOOT, locksAt, planWalk, rootAt, standingFeet, type FootLock, type FootPlace, type FootState, type PlannedStep, type Side, type WalkPlan } from './steps.ts';
 
 /** A load carried while walking: its mass and the socket it bears on. */
 export interface WalkLoad {
@@ -93,6 +93,16 @@ export const LOADING_KNEE = 15;
 export const LOADING_PEAK = 0.15;
 /** The stance knee at heel strike and in terminal stance, degrees (Perry and Burnfield: about 5). */
 export const KNEE_EXTENDED = 5;
+/** A standing knee, degrees (design: relaxed, not locked). */
+export const STANDING_KNEE = 4;
+/** The knee at toe-off, degrees (Perry and Burnfield: about 40; Winter 2009: 35-40). */
+export const TOE_OFF_KNEE = 38;
+/** Pre-swing: the knee flexes over this share of the cycle before toe-off (Perry and Burnfield: pre-swing is 50-62 %; flexion starts near 45 %). */
+export const PRE_SWING = 0.16;
+/** A lifting leg's hold on the pelvis's height fades over this share of the cycle before toe-off (design: late heel rise). */
+export const PRE_SWING_FADE = 0.12;
+/** The toes lift this far (degrees) for the heel strike and come down with the foot (design). */
+export const TOE_LIFT = 10;
 /** The pelvis's anterior tilt, total excursion in degrees, twice a stride (round 12's table: 2-5). */
 export const PELVIS_TILT = 3;
 /** The pelvis drops furthest on the swing side at this share of the cycle after the stance foot's heel strike (Perry and Burnfield: early single support). */
@@ -128,12 +138,12 @@ export const HEAD_LEAD_SHARE = 0.7;
 /** The foot's angle to the ground at heel strike, toes up (degrees, design after Perry and Burnfield's heel rocker). */
 export const HEEL_STRIKE_PITCH = 16;
 /** The foot's angle to the ground at toe-off, heel up (degrees, design: the heel well up while the toes stay down). */
-export const TOE_OFF_PITCH = 50;
+export const TOE_OFF_PITCH = 55;
 
 /** The share of the trunk's forward lean taken at the hips by the pelvis's tilt (design); the spine takes the rest. */
 export const LEAN_AT_HIPS = 0.4;
 /** The heel rise accelerates as the power of its progress (design: slow at heel-off, fastest at toe-off). */
-export const ROLL_POWER = 1.3;
+export const ROLL_POWER = 1.8;
 
 /** The trunk's depth over its width at the waist (design, a stocky trunk), for the girth's ellipse. */
 export const TORSO_DEPTH_RATIO = 0.72;
@@ -225,18 +235,48 @@ interface FootPose {
   readonly toeFlex?: number;
   /** While the foot is in stance: where it stands. */
   readonly place?: FootPlace;
-  /** The lowest the stance knee may extend to at this instant (degrees): the loading profile, else `KNEE_EXTENDED`. */
-  readonly kneeMin: number;
+  /** The stance knee's target flexion at this instant (degrees), from the published knee curve (`stanceKnee`). */
+  readonly kneeTarget: number;
+  /**
+   * How much this leg sets the pelvis's height, 0..1: 1 through stance, fading to 0 over the last `PRE_SWING_FADE` of
+   * the stride before toe-off, so a lifting leg never lets go of the pelvis in one tick.
+   */
+  readonly weight: number;
   /** In swing: the share of the swing done. */
   readonly swing?: number;
   readonly step?: PlannedStep;
+  /** In stance after a heel strike: when it landed, and the stride it was timed with (ticks). */
+  readonly landedAt?: number;
+  readonly strideTicks: number;
 }
 
-/** The stride (ticks) at the root speed `v`: as the step planner times it. */
+/** The stride (ticks) at the root speed `v`: as the step planner times it outside turns. */
 function strideTicks(plan: WalkPlan, v: number): number {
   const t = plan.timing;
   const ve = Math.max(v, 0.5 * t.speed);
   return ((2 * t.stepLength) / Math.sqrt(ve * t.speed)) * TICKS_PER_SECOND;
+}
+
+/** The stride (ticks) a planned step was timed with: its swing is `1 - stanceFraction` of it (quicker in turns). */
+const strideOf = (plan: WalkPlan, s: PlannedStep): number => (s.land - s.lift) / (1 - plan.timing.stanceFraction);
+
+/**
+ * The stance knee's flexion (degrees) after the published knee curve (Perry and Burnfield 2010; Winter 2009): about 5
+ * at heel strike, the loading peak `LOADING_KNEE` at `LOADING_PEAK` of the cycle, back to about 5 by 40 % and held
+ * near extension to about 45 %, then flexing monotonically through pre-swing to `TOE_OFF_KNEE` at toe-off (about 12
+ * at 50 %, 22 at 55 %). `u` is the share of the stride since the heel strike (undefined when the foot was standing),
+ * `v` the share left before toe-off (undefined when no step follows); `load` and `pre` scale the two flexions by
+ * how long the steps around them are.
+ */
+export function stanceKnee(u: number | undefined, v: number | undefined, load = 1, pre = 1, effort = 0.4): number {
+  let k = u === undefined ? STANDING_KNEE : KNEE_EXTENDED;
+  if (u !== undefined) {
+    const peak = KNEE_EXTENDED + (LOADING_KNEE - KNEE_EXTENDED + (effort - 0.4) * 10) * load;
+    if (u < LOADING_PEAK) k = KNEE_EXTENDED + (peak - KNEE_EXTENDED) * smooth(u / LOADING_PEAK);
+    else if (u < 0.4) k = peak - (peak - KNEE_EXTENDED) * smooth((u - LOADING_PEAK) / (0.4 - LOADING_PEAK));
+  }
+  if (v !== undefined && v < PRE_SWING) k = Math.max(k, KNEE_EXTENDED + (TOE_OFF_KNEE - KNEE_EXTENDED) * pre * (1 - v / PRE_SWING) ** 1.5);
+  return k;
 }
 
 /** How far a step carries the foot against a full stride, 0.25..1.2: short steps roll the foot less. */
@@ -244,6 +284,19 @@ const rollScale = (plan: WalkPlan, s: PlannedStep | undefined): number => {
   if (!s) return 0.25;
   const d = Math.hypot(s.to.position[0] - s.from.position[0], s.to.position[1] - s.from.position[1]);
   return clamp(d / (2 * plan.timing.stepLength), 0.25, 1.2);
+};
+
+/**
+ * How far the heel rises for a step's toe-off, as a share of `TOE_OFF_PITCH`: by how far the body is ahead of the foot
+ * when it lifts, against a cruise step's (the root then `stanceFraction - OVER_FOOT` of a stride ahead), 0.25..1.25.
+ * A short step whose body has still moved well ahead (a stop) rises fully; a step in place barely.
+ */
+const toeOffScale = (plan: WalkPlan, s: PlannedStep | undefined): number => {
+  if (!s) return 0.25;
+  const r = rootAt(plan, s.lift).position;
+  const ahead = Math.hypot(r[0] - s.from.position[0], r[1] - s.from.position[1]);
+  const cruise = (plan.timing.stanceFraction - OVER_FOOT) * 2 * plan.timing.stepLength;
+  return clamp(ahead / cruise, 0.25, 1.25);
 };
 
 /** A point of the foot in the world: placed at `place`, turned to `heading`, pitched by `p` about the pivot `pivot`. */
@@ -260,34 +313,31 @@ function footPoint(place: Vec2, heading: number, p: number, pivot: Vec3, point: 
  */
 function stanceFoot(plan: WalkPlan, g: FootGeometry, place: FootPlace, t: number, land: number | undefined, landed: PlannedStep | undefined, lift: number | undefined, next: PlannedStep | undefined): FootPose {
   const sf = plan.timing.stanceFraction;
-  const Tl = land === undefined ? 0 : strideTicks(plan, rootAt(plan, land).speed);
-  const To = lift === undefined ? 0 : strideTicks(plan, rootAt(plan, lift).speed);
+  const Tl = land === undefined ? 0 : landed ? strideOf(plan, landed) : strideTicks(plan, rootAt(plan, land).speed);
+  const To = lift === undefined ? 0 : next ? strideOf(plan, next) : strideTicks(plan, rootAt(plan, lift).speed);
   const loading = land === undefined ? 1 : (t - land) / (FOOT_FLAT * Tl);
   const rising = lift === undefined ? -1 : 1 - (lift - t) / ((sf - HEEL_RISE) * To);
   const phs = HEEL_STRIKE_PITCH * Math.min(1, rollScale(plan, landed));
-  const pto = TOE_OFF_PITCH * rollScale(plan, next);
-  // The stance knee's loading flexion, by the share of the stride since the heel strike: the least the knee bends (the
-  // pelvis comes down to allow it). The pre-swing flexion is not imposed: it follows from the heel rise and the body
-  // moving ahead (imposing it pulled the pelvis down under the other leg's loading, a visible dip).
-  let kneeMin = KNEE_EXTENDED;
-  if (land !== undefined) {
-    const u = (t - land) / Tl;
-    const peak = KNEE_EXTENDED + (LOADING_KNEE - KNEE_EXTENDED + (plan.params.effort - 0.4) * 10) * Math.min(1, rollScale(plan, landed) * 1.6);
-    if (u < LOADING_PEAK) kneeMin = KNEE_EXTENDED + (peak - KNEE_EXTENDED) * smooth(u / LOADING_PEAK);
-    else if (u < 0.4) kneeMin = peak - (peak - KNEE_EXTENDED) * smooth((u - LOADING_PEAK) / (0.4 - LOADING_PEAK));
-  }
+  const pto = TOE_OFF_PITCH * toeOffScale(plan, next);
+  const u = land === undefined ? undefined : (t - land) / Tl;
+  const v = lift === undefined ? undefined : (lift - t) / To;
+  const kneeTarget = stanceKnee(u, v, Math.min(1, rollScale(plan, landed) * 1.6), Math.min(1, rollScale(plan, next) * 1.25), plan.params.effort);
+  const weight = v === undefined ? 1 : smooth(v / PRE_SWING_FADE);
+  const timing = { ...(land === undefined ? {} : { landedAt: land }), strideTicks: Tl > 0 ? Tl : strideTicks(plan, plan.timing.speed) };
 
   const heelPhase = loading < 1 && (rising <= 0 || loading < 0.5);
   if (heelPhase) {
     const p = phs * (1 - loading) * (1 - loading);
-    return { contact: 'heel', ankle: footPoint(place.position, place.heading, p, g.heel, g.ankle), pitch: p, heading: place.heading, toeFlex: 0, place, kneeMin };
+    // The toes, lifted 10 degrees for the heel strike, come down with the foot.
+    const toeFlex = landed ? -TOE_LIFT * (1 - loading) * (1 - loading) : 0;
+    return { contact: 'heel', ankle: footPoint(place.position, place.heading, p, g.heel, g.ankle), pitch: p, heading: place.heading, toeFlex, place, kneeTarget, weight, ...timing };
   }
   if (rising > 0) {
     const p = -pto * Math.pow(Math.min(1, rising), ROLL_POWER);
-    return { contact: 'toe', ankle: footPoint(place.position, place.heading, p, g.ball, g.ankle), pitch: p, heading: place.heading, place, kneeMin };
+    return { contact: 'toe', ankle: footPoint(place.position, place.heading, p, g.ball, g.ankle), pitch: p, heading: place.heading, place, kneeTarget, weight, ...timing };
   }
   const contact: FootContact = land === undefined && lift === undefined ? 'stand' : 'flat';
-  return { contact, ankle: footPoint(place.position, place.heading, 0, g.ball, g.ankle), pitch: 0, heading: place.heading, toeFlex: 0, place, kneeMin };
+  return { contact, ankle: footPoint(place.position, place.heading, 0, g.ball, g.ankle), pitch: 0, heading: place.heading, toeFlex: 0, place, kneeTarget, weight, ...timing };
 }
 
 /** Cubic Hermite between `a` and `b` with end slopes `ma` and `mb` (per unit of `u`). */
@@ -313,8 +363,10 @@ function lowestBelowAnkle(g: FootGeometry, p: number, toeFlex: number): number {
 const MAX_SWING_LIFT = 0.15;
 /** The swing bump's shape u^1.5 (1 - u)^3 peaks at u = 1/3 with this value, by which it is normalised to 1. */
 const BUMP_PEAK = (1 / 3) ** 1.5 * (2 / 3) ** 3;
+/** The swing foot's forward travel ends at this share of the swing (design: terminal swing, Perry and Burnfield's last 13 % of the cycle, is the knee's extension and the foot's descent). */
+const SWING_REACH = 0.88;
 /** Where the swing pitch passes its middle key, as a share of the swing (design: the foot is about level early in mid-swing). */
-const SWING_MID = 0.32;
+const SWING_MID = 0.4;
 
 /**
  * A foot in the air: it leaves the toe-off pose with the roll's speed, comes up to about level by `SWING_MID` and
@@ -327,8 +379,8 @@ function swingFoot(plan: WalkPlan, g: FootGeometry, step: PlannedStep, t: number
   const D = step.land - step.lift;
   const s = clamp((t - step.lift) / D, 0, 1);
   const sf = plan.timing.stanceFraction;
-  const To = strideTicks(plan, rootAt(plan, step.lift).speed);
-  const pto = TOE_OFF_PITCH * rollScale(plan, step);
+  const To = strideOf(plan, step);
+  const pto = TOE_OFF_PITCH * toeOffScale(plan, step);
   const phs = HEEL_STRIKE_PITCH * Math.min(1, rollScale(plan, step));
   const riseTicks = (sf - HEEL_RISE) * To;
   // The roll's angular speed at toe-off, in degrees per unit of the swing: d/dt of -pto * v^1.6 at v = 1.
@@ -340,15 +392,18 @@ function swingFoot(plan: WalkPlan, g: FootGeometry, step: PlannedStep, t: number
       ? hermite(-pto, pMid, pitchRate * SWING_MID, midSlope * SWING_MID, u / SWING_MID)
       : hermite(pMid, phs, midSlope * (1 - SWING_MID), 0, (u - SWING_MID) / (1 - SWING_MID));
   // The toes stay level with the ground (flexed by the foot's pitch) while the foot comes up, then lift for the heel strike.
-  const toeAt = (u: number): number => Math.min(0, pitchAt(u)) * (1 - smooth(u / SWING_MID)) - 10 * smooth((u - 0.6) / 0.4);
+  const toeAt = (u: number): number => Math.min(0, pitchAt(u)) * (1 - smooth(u / 0.45)) - TOE_LIFT * smooth((u - 0.6) / 0.4);
   const a0 = footPoint(step.from.position, step.from.heading, -pto, g.ball, g.ankle);
   const a1 = footPoint(step.to.position, step.to.heading, phs, g.heel, g.ankle);
   // The ankle's velocity at toe-off (per unit of swing): the roll about the ball joint at pitchRate.
   const eps = 0.01;
   const aPrev = footPoint(step.from.position, step.from.heading, -pto - (pitchRate / D) * eps, g.ball, g.ankle);
   const v0 = sub3(a0, aPrev).map((v) => (v / eps) * D) as Vec3;
-  const x = hermite(a0[0], a1[0], v0[0], 0.15 * (a1[0] - a0[0]), s);
-  const z = hermite(a0[2], a1[2], v0[2], 0.15 * (a1[2] - a0[2]), s);
+  // The foot's travel forward ends before contact (at `SWING_REACH` of the swing, with no speed): in terminal swing the
+  // knee finishes extending and the foot drops onto its heel, rather than reaching full extension in the last tick.
+  const sh = Math.min(1, s / SWING_REACH);
+  const x = hermite(a0[0], a1[0], v0[0] * SWING_REACH, 0, sh);
+  const z = hermite(a0[2], a1[2], v0[2] * SWING_REACH, 0, sh);
   const base = (u: number): number => hermite(a0[1], a1[1], v0[1], (-0.1 * D) / TICKS_PER_SECOND, u);
   // The lift peaks in the first third of the swing, as the knee's flexion does (Perry and Burnfield: peak knee flexion
   // and foot height early in mid-swing, about 72 % of the cycle), with no slope at either end.
@@ -365,7 +420,7 @@ function swingFoot(plan: WalkPlan, g: FootGeometry, step: PlannedStep, t: number
   lift = Math.min(lift, MAX_SWING_LIFT);
   const y = base(s) + lift * bump(s);
   const heading = step.from.heading + wrap(step.to.heading - step.from.heading) * smooth(s);
-  return { contact: 'swing', ankle: [x, y, z], pitch: pitchAt(s), heading, toeFlex: toeAt(s), kneeMin: KNEE_EXTENDED, swing: s, step };
+  return { contact: 'swing', ankle: [x, y, z], pitch: pitchAt(s), heading, toeFlex: toeAt(s), kneeTarget: KNEE_EXTENDED, weight: 0, swing: s, step, strideTicks: strideOf(plan, step) };
 }
 
 function footPose(plan: WalkPlan, g: FootGeometry, side: Side, t: number): FootPose {
@@ -383,8 +438,8 @@ function phaseAt(plan: WalkPlan, t: number): number | undefined {
   const f = footAt(plan, 'r', t);
   if ('swing' in f) return sf + (1 - sf) * clamp((t - f.swing.lift) / (f.swing.land - f.swing.lift), 0, 1);
   if (f.land !== undefined && f.lift !== undefined) return (sf * (t - f.land)) / (f.lift - f.land);
-  if (f.lift !== undefined) return sf - (f.lift - t) / strideTicks(plan, rootAt(plan, f.lift).speed);
-  if (f.land !== undefined) return (t - f.land) / strideTicks(plan, rootAt(plan, f.land).speed);
+  if (f.lift !== undefined) return sf - (f.lift - t) / (f.next ? strideOf(plan, f.next) : strideTicks(plan, rootAt(plan, f.lift).speed));
+  if (f.land !== undefined) return (t - f.land) / (f.landed ? strideOf(plan, f.landed) : strideTicks(plan, rootAt(plan, f.land).speed));
   return undefined;
 }
 
@@ -401,32 +456,48 @@ function envelopeAt(plan: WalkPlan, t: number): number {
   return clamp(Math.max(rootAt(plan, t).speed / plan.timing.speed, 0.3 * steppingAt(plan, t)), 0, 1) * steppingAt(plan, t) ** 0.5;
 }
 
+/** The sway cross-fades between support intervals over this many ticks either side of each switch (design). */
+const SWAY_BLEND = 6;
+
 /**
  * The pelvis's sideways sway (m, toward the figure's left positive): Hof's inverted pendulum over each stance foot.
  * With the support switching at mid double support, the periodic solution over a support interval of length D with
- * the stance foot u to the side is x = u (1 - cosh(w (tau - D/2)) / cosh(w D/2)), w = sqrt(g / (1.34 l)) the
- * frontal-plane pendulum (Hof, Gazendam and Sinke 2005); it starts and ends on the path with the velocity continuous.
+ * the stance foot u to the side is x = u (1 - cosh(w (tau - D/2)) / cosh(w D/2)), w = sqrt(g / (1.34 h)) the
+ * frontal-plane pendulum on the trochanteric height (Hof, Gazendam and Sinke 2005). Each interval's solution starts and
+ * ends on the path, but its speed there matches the next interval's only in a steady walk (equal u and D): where a
+ * turn, a start or a stop changes them, the two solutions (each continued past its interval) are cross-faded over
+ * `SWAY_BLEND` ticks either side of the switch, and the first and last fade from and to standing still.
  */
 function swayAt(plan: WalkPlan, t: number, root: { position: Vec2; heading: number }): number {
   const steps = plan.steps;
   if (steps.length === 0) return 0;
-  const w = frontalOmega(plan.legLength);
+  const w = frontalOmega(plan.hipHeight);
   const ds = (plan.timing.stanceFraction - 0.5) * strideTicks(plan, plan.timing.speed);
-  for (let k = 0; k < steps.length; k++) {
-    const s = steps[k];
-    const a = k === 0 ? s.lift - ds / 2 : (steps[k - 1].land + s.lift) / 2;
-    const b = k === steps.length - 1 ? s.land + ds / 2 : (s.land + steps[k + 1].lift) / 2;
-    if (t < a || t >= b || b <= a) continue;
-    // Overlapping steps (a stumble) have no single stance foot: no sway.
-    if (k > 0 && steps[k - 1].side === s.side) return 0;
-    const stanceSide: Side = s.side === 'l' ? 'r' : 'l';
-    const f = footAt(plan, stanceSide, (a + b) / 2);
+  const bounds = (k: number): [number, number] => [
+    k === 0 ? steps[0].lift - ds / 2 : (steps[k - 1].land + steps[k].lift) / 2,
+    k === steps.length - 1 ? steps[k].land + ds / 2 : (steps[k].land + steps[k + 1].lift) / 2,
+  ];
+  /** Interval k's solution at t, continued past its ends; 0 where it has no single stance foot (a stumble). */
+  const solution = (k: number): number => {
+    if (k < 0 || k >= steps.length) return 0;
+    if (k > 0 && steps[k - 1].side === steps[k].side) return 0;
+    const [a, b] = bounds(k);
+    if (b <= a) return 0;
+    const f = footAt(plan, steps[k].side === 'l' ? 'r' : 'l', (a + b) / 2);
     if ('swing' in f) return 0;
     const l: Vec2 = [Math.cos(root.heading), -Math.sin(root.heading)];
     const u = (f.stance.position[0] - root.position[0]) * l[0] + (f.stance.position[1] - root.position[1]) * l[1];
     const D = (b - a) / TICKS_PER_SECOND;
     const tau = (t - a) / TICKS_PER_SECOND;
     return u * (1 - Math.cosh(w * (tau - D / 2)) / Math.cosh((w * D) / 2));
+  };
+  for (let k = 0; k < steps.length; k++) {
+    const [a, b] = bounds(k);
+    if (t < a - SWAY_BLEND || t >= b + SWAY_BLEND) continue;
+    // Near a switch, blend this interval's solution with its neighbour's (or with standing at the first and last).
+    if (t < a + SWAY_BLEND) return solution(k - 1) + (solution(k) - solution(k - 1)) * smooth((t - (a - SWAY_BLEND)) / (2 * SWAY_BLEND));
+    if (t >= b - SWAY_BLEND) return solution(k) + (solution(k + 1) - solution(k)) * smooth((t - (b - SWAY_BLEND)) / (2 * SWAY_BLEND));
+    return solution(k);
   }
   return 0;
 }
@@ -469,10 +540,23 @@ export interface GaitSample {
 
 /** Lowers the pelvis no further than this below its standing height while walking (m, design). */
 const MAX_DROP = 0.08;
-/** The soft minimum's width over the supporting legs' heights (m, design): rounds the hand-over between legs. */
-const SOFT = 0.006;
+/** The soft minimum's width over the pelvis's ceilings (m, design): rounds the moment a ceiling takes over. */
+const SOFT = 0.004;
+/** A planted leg may straighten to this knee flexion (degrees) before it limits the pelvis's height (design). */
+const REACH_KNEE = 2;
+/** In terminal swing the knee eases from KNEE_EXTENDED plus this (at 70 % of the swing) down to KNEE_EXTENDED at contact (degrees, design). */
+const TERMINAL_KNEE = 10;
+/** The terminal swing's span limit softens over this distance (m, design). */
+const TERMINAL_SOFT = 0.02;
+/** A swinging ankle's dorsiflexion is eased above this (degrees) toward this much more, short of its 20 degree limit (design). */
+const SWING_DORSI_SOFT = 10;
+const SWING_DORSI_ROOM = 9;
 /** The swing leg's coming heel strike starts to hold the pelvis down this share of a stride before it lands (design). */
-const ANTICIPATE = 0.18;
+const ANTICIPATE = 0.26;
+/** How much the coming heel strike's ask outweighs a fading leg's by the landing (design). */
+const LAND_DOMINANCE = 3;
+/** The coming heel strike's ceiling starts this far above its height and closes on it by the landing (m, design: above any single-support height, so it takes over gradually). */
+const LAND_CEILING_EASE = 0.06;
 
 /** The distance from hip joint to ankle joint with the knee flexed `k` degrees. */
 const legSpan = (thigh: number, shank: number, k: number): number => Math.sqrt(thigh * thigh + shank * shank + 2 * thigh * shank * Math.cos(k * DEG));
@@ -566,7 +650,6 @@ export function gaitPose(plan: WalkPlan, t: number, r: RigInstance, o: GaitOptio
 
   // The feet's targets (placed before the legs are solved, but the pelvis's height needs them).
   const geo = { l: footGeometry(r, 'l'), r: footGeometry(r, 'r') };
-  const T = strideTicks(plan, speedNow);
   const feet = { l: footPose(plan, geo.l, 'l', t), r: footPose(plan, geo.r, 'r', t) };
 
   // The sway and the pelvis's height. The hip joints sit at a fixed offset in the pelvis's frame.
@@ -588,25 +671,43 @@ export function gaitPose(plan: WalkPlan, t: number, r: RigInstance, o: GaitOptio
     const flat = Math.min(hx * hx + hz * hz, span * span * 0.999);
     return ankle[1] + Math.sqrt(span * span - flat) - off[1];
   };
-  const standing = (['l', 'r'] as const).map((s) => heightFor(s, feet[s].ankle, KNEE_EXTENDED - 1));
-  const supports: number[] = [];
+  // Each planted leg asks for the pelvis height that gives its knee the target flexion (`stanceKnee`, the published
+  // curve); the asks are averaged by the legs' weights, and a lifting leg's weight fades across late heel rise, so its
+  // ask never vanishes in one tick. The swing leg's coming heel strike joins over the last `ANTICIPATE` of its swing,
+  // judged with the pelvis where the root will carry it by then. Every planted leg is also a ceiling (the pelvis never
+  // rises past where the leg reaches its ankle with the knee at `REACH_KNEE`; just after a heel strike at
+  // `KNEE_EXTENDED`, easing down), and so is the coming heel strike, fading in, so the heel lands with the knee at
+  // `KNEE_EXTENDED`. The ceilings enter by a soft minimum.
+  let sum = 0;
+  let wsum = 0;
+  const ceilings: number[] = [];
   for (const side of ['l', 'r'] as const) {
     const f = feet[side];
-    if (f.contact !== 'swing') supports.push(heightFor(side, f.ankle, f.kneeMin));
+    if (f.contact !== 'swing') {
+      sum += f.weight * heightFor(side, f.ankle, f.kneeTarget);
+      wsum += f.weight;
+      const since = f.landedAt === undefined ? Infinity : (t - f.landedAt) / f.strideTicks;
+      ceilings.push(heightFor(side, f.ankle, KNEE_EXTENDED - (KNEE_EXTENDED - REACH_KNEE) * smooth(since / 0.1)));
+    } else if (f.step) {
+      const left = (f.step.land - t) / strideOf(plan, f.step);
+      if (left > ANTICIPATE) continue;
+      const a = smooth(1 - left / ANTICIPATE);
+      // The coming heel strike's ask grows to dominate the blend by the landing (a lifting leg's weight is still fading).
+      const weight = a * (1 + LAND_DOMINANCE * a * a);
+      const landing = footPoint(f.step.to.position, f.step.to.heading, HEEL_STRIKE_PITCH * Math.min(1, rollScale(plan, f.step)), geo[side].heel, geo[side].ankle);
+      const now = rootAt(plan, t).position;
+      const then = rootAt(plan, f.step.land).position;
+      const need = heightFor(side, landing, KNEE_EXTENDED, [base[0] + then[0] - now[0], base[1] + then[1] - now[1]]);
+      sum += weight * need;
+      wsum += weight;
+      ceilings.push(need + (1 - a) * (1 - a) * LAND_CEILING_EASE);
+    }
   }
-  let h = supports.length > 0 ? -SOFT * Math.log(supports.reduce((s, v) => s + Math.exp(-(v - Math.min(...supports)) / SOFT), 0)) + Math.min(...supports) : Math.min(...standing);
-  for (const side of ['l', 'r'] as const) {
-    const f = feet[side];
-    if (f.contact !== 'swing' || !f.step) continue;
-    // The coming heel strike holds the pelvis down ahead of time, so it is already low when the heel lands.
-    const left = (f.step.land - t) / T;
-    if (left > ANTICIPATE) continue;
-    const landing = footPoint(f.step.to.position, f.step.to.heading, HEEL_STRIKE_PITCH * Math.min(1, rollScale(plan, f.step)), geo[side].heel, geo[side].ankle);
-    // Judged with the pelvis where the root will carry it by the heel strike, so the pelvis arrives at that height then.
-    const now = rootAt(plan, t).position;
-    const then = rootAt(plan, f.step.land).position;
-    const need = heightFor(side, landing, KNEE_EXTENDED, [base[0] + then[0] - now[0], base[1] + then[1] - now[1]]);
-    if (need < h) h += (need - h) * smooth(1 - left / ANTICIPATE);
+  let h = wsum > 1e-9 ? sum / wsum : m.pelvisHeight - 0.01;
+  if (ceilings.length > 0) {
+    const all = [h, ...ceilings];
+    const lo = Math.min(...all);
+    h = lo - SOFT * Math.log(all.reduce((acc, v) => acc + Math.exp(-(v - lo) / SOFT), 0));
   }
   const standHeight = m.pelvisHeight;
   h = Math.max(h, standHeight - MAX_DROP);
@@ -663,15 +764,53 @@ export function gaitPose(plan: WalkPlan, t: number, r: RigInstance, o: GaitOptio
   for (const side of ['l', 'r'] as const) {
     const f = feet[side];
     const hip = hips[side];
-    const solved = solveLeg(posed, r, side, hip, f.ankle, f.heading);
+    // Terminal swing: the leg extends toward the heel strike but its knee eases down to KNEE_EXTENDED, arriving with no
+    // speed, rather than snapping straight a tick before contact: the ankle's target is held within the span of that knee.
+    let ankle = f.ankle;
+    if (f.contact === 'swing' && f.swing !== undefined && f.swing > 0.5) {
+      const kmin = KNEE_EXTENDED + TERMINAL_KNEE * (1 - smooth((f.swing - 0.7) / 0.3));
+      const span = legSpan(thigh, shank, kmin);
+      const d = sub3(ankle, hip);
+      const dl = Math.hypot(...d);
+      // A soft limit: unchanged up to `soft` short of the span, then saturating toward it, so the knee's motion has no
+      // kink; the softness shrinks to nothing at contact, where the pelvis has been lowered so the heel-strike point lies
+      // at exactly the span of a knee at KNEE_EXTENDED, and the heel lands where it is planted.
+      const soft = TERMINAL_SOFT * (1 - smooth((f.swing - 0.8) / 0.2));
+      const knee0 = span - soft;
+      if (dl > knee0) ankle = add3(hip, d.map((x) => (x * (soft > 1e-9 ? span - soft * Math.exp(-(dl - knee0) / soft) : span)) / dl) as Vec3);
+    }
+    // A foot on its ball (flat or rising) whose ankle has run out of dorsiflexion (20 degrees) cannot keep its planned
+    // pitch: the clamp would turn it heel-up about the ankle and push the ball into the ground. Instead its heel rises:
+    // the foot rolls over the ball by the shortfall and the leg is solved again (a few rounds; raising the ankle eases
+    // the shank's lean).
+    const onBall = f.place !== undefined && (f.contact === 'flat' || f.contact === 'toe' || f.contact === 'stand');
+    let footPitch = f.pitch;
+    let solved = solveLeg(posed, r, side, hip, ankle, f.heading);
+    for (let round = 0; ; round++) {
+      const w = worldJoints(solved.pose, r);
+      const footWorld = quatMultiply(yaw(f.heading), pitch(footPitch));
+      let footLocal = quatMultiply(quatConjugate(jointRotation(w, `shin.${side}`)), footWorld);
+      if (f.contact === 'swing') {
+        // In the air the ankle eases into its dorsiflexion limit instead of stopping dead at it (the knee's flexion
+        // leans the shank further than the planned pitch allows the foot to follow).
+        const [d, ev, tw] = anatomicalAngles(r, `foot.${side}`, footLocal);
+        if (d > SWING_DORSI_SOFT) footLocal = localRotation(r, `foot.${side}`, [SWING_DORSI_SOFT + SWING_DORSI_ROOM * Math.tanh((d - SWING_DORSI_SOFT) / SWING_DORSI_ROOM), ev, tw]);
+      }
+      const clamped = clampJoint(r, `foot.${side}`, footLocal).local;
+      solved.pose.local.set(clamped, JOINT_INDEX[`foot.${side}`] * 4);
+      if (!onBall || round >= 3) break;
+      const fwd = quatRotate(quatMultiply(jointRotation(w, `shin.${side}`), clamped), [0, 0, 1]);
+      const actual = Math.atan2(fwd[1], Math.hypot(fwd[0], fwd[2])) / DEG;
+      if (actual > footPitch - 0.1) break;
+      footPitch = actual - 0.2;
+      ankle = footPoint(f.place!.position, f.heading, footPitch, geo[side].ball, geo[side].ankle);
+      solved = solveLeg(posed, r, side, hip, ankle, f.heading);
+    }
+    if (footPitch < f.pitch - 0.5 && feet[side].contact === 'flat') feet[side] = { ...feet[side], contact: 'toe' };
     posed = solved.pose;
     residual[side] = solved.residual;
     if (solved.diagnostic && f.contact !== 'swing') diagnostics.push(solved.diagnostic);
-    const w = worldJoints(posed, r);
-    const footWorld = quatMultiply(yaw(f.heading), pitch(f.pitch));
-    const footLocal = quatMultiply(quatConjugate(jointRotation(w, `shin.${side}`)), footWorld);
-    posed.local.set(clampJoint(r, `foot.${side}`, footLocal).local, JOINT_INDEX[`foot.${side}`] * 4);
-    if (f.toeFlex === undefined) {
+    if (f.toeFlex === undefined || footPitch < f.pitch) {
       const w2 = worldJoints(posed, r);
       const toeLocal = quatMultiply(quatConjugate(jointRotation(w2, `foot.${side}`)), yaw(f.heading));
       posed.local.set(clampJoint(r, `toe.${side}`, toeLocal).local, JOINT_INDEX[`toe.${side}`] * 4);
@@ -706,6 +845,11 @@ export interface GaitState {
   readonly offset: Vec2;
   readonly locks: readonly FootLock[];
   readonly diagnostics: readonly Diagnostic[];
+  /**
+   * Once the walk has settled (the plan's end passed, nothing pushing): the final pose, kept so it is not solved again
+   * every tick: its joint rotations (4 numbers per joint) and its placement.
+   */
+  readonly settled?: { readonly local: readonly number[]; readonly root: Transform };
 }
 
 const rigCache = new Map<string, RigInstance>();
@@ -807,12 +951,22 @@ export function stepGait(g: GaitState, tick: number, push?: Vec2): { gait: GaitS
   const t = tick - g.startTick;
   const r = rootAt(g.plan, t);
   const root = { position: [r.position[0] + offset[0], r.position[1] + offset[1]] as Vec2, heading: r.heading };
+  const placed: Transform = { position: [root.position[0], 0, root.position[1]], rotation: yaw(root.heading) };
+  // Settled and not pushed: nothing moves, so nothing is solved again.
+  if (g.settled && !push) return { gait: g, root: placed };
   const rig = rigOf(g.body);
-  const sample = gaitPose(g.plan, t, rig, { root, ...(g.armAbduction === undefined ? {} : { armAbduction: g.armAbduction }) });
+  const options = { root, ...(g.armAbduction === undefined ? {} : { armAbduction: g.armAbduction }) };
+  const sample = gaitPose(g.plan, t, rig, options);
   const locks = locksAt(g.plan, t);
-  let next: GaitState = { ...g, offset, locks };
+  const { settled: _drop, ...rest } = g;
+  void _drop;
+  let next: GaitState = { ...rest, offset, locks };
+  if (t >= g.plan.end && !push) {
+    const final = gaitPose(g.plan, g.plan.end, rig, options).pose;
+    next = { ...next, settled: { local: Array.from(final.local), root: { position: [...final.root.position] as Vec3, rotation: [...final.root.rotation] as Quat } } };
+  }
   for (const lock of locks) {
-    const d = holdLock(lock, sample.lowestHips[lock.side], sample.feet[lock.side].ankle, g.plan.legLength);
+    const d = holdLock(lock, sample.lowestHips[lock.side], sample.feet[lock.side].ankle, g.plan.legLength, { body: root.heading, toeOut: g.plan.timing.toeOut });
     if (!d) continue;
     // The root's velocity (m/s) over the last tick, the push included: what the recovery step must catch.
     const prev = rootAt(g.plan, t - 1);
@@ -833,12 +987,15 @@ export function stepGait(g: GaitState, tick: number, push?: Vec2): { gait: GaitS
     break;
   }
   const out = plain(next);
-  return { gait: out, root: { position: [root.position[0], 0, root.position[1]], rotation: yaw(root.heading) } };
+  return { gait: out, root: placed };
 }
 
 /** The walking pose at absolute tick `t` (fractional): the plan evaluated on the simulation's root. Pure. */
 export function sampleGait(g: GaitState, t: number, rig: RigInstance): Pose {
   const local = t - g.startTick;
+  if (g.settled && local >= g.plan.end) {
+    return { root: { position: [...g.settled.root.position] as Vec3, rotation: [...g.settled.root.rotation] as Quat }, local: Float32Array.from(g.settled.local) };
+  }
   const r = rootAt(g.plan, local);
   const root = { position: [r.position[0] + g.offset[0], r.position[1] + g.offset[1]] as Vec2, heading: r.heading };
   return gaitPose(g.plan, local, rig, { root, ...(g.armAbduction === undefined ? {} : { armAbduction: g.armAbduction }) }).pose;
