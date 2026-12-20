@@ -83,7 +83,8 @@ describe('cpu reference: the skin conformance steps', () => {
     expect(poses(ex, s.pose)).toEqual({ ok: true });
     expect(differences(await ex.capture(s.bent.frame), s.bent)).toEqual([]);
     expect(ex.render(s.bent.frame)).toEqual({ drawn: true });
-    expect(ex.stats()).toMatchObject({ instances: 1, triangles: 4, skippedInstances: 0 });
+    // The bar (four triangles) and the blended quad (two).
+    expect(ex.stats()).toMatchObject({ instances: 2, triangles: 6, skippedInstances: 0 });
   });
 
   it('gives two rows of one mesh their own palettes, the unposed one in its bind pose, and shades each by its posed normal', async () => {
@@ -140,9 +141,8 @@ describe('cpu reference: poses belong to rows', () => {
     const s = scene.bend;
     const ex = await ready(s);
     expect(poses(ex, s.pose)).toEqual({ ok: true });
-    const h = s.world.create.handles[0];
     const gone = emptyBatch(2);
-    gone.destroy.handles = Uint32Array.of(h);
+    gone.destroy.handles = Uint32Array.from(s.world.create.handles);
     expect(ex.applyWorld(gone)).toEqual({ ok: true, revision: 2 });
     const again = { ...s.world, revision: 3 };
     expect(ex.applyWorld(again)).toEqual({ ok: true, revision: 3 });
@@ -159,7 +159,9 @@ describe('cpu reference: poses belong to rows', () => {
     const wider = { ...mesh, vertices: mesh.vertices.slice() };
     wider.vertices[24 + 1] = 2;
     expect(await ex.applyResources({ seq: 2, commands: [wider] })).toEqual({ ok: true, seq: 2 });
-    expect(differences(await ex.capture(s.bind.frame), s.bind)).toEqual([]);
+    // The bar falls back to its bind pose; the blended quad, whose mesh was not replaced, keeps its pose.
+    const mixed: ConformanceView = { frame: s.bind.frame, samples: [...s.bind.samples.filter((p) => p.entityId !== 902), ...s.bent.samples.filter((p) => p.entityId === 902)] };
+    expect(differences(await ex.capture(s.bind.frame), mixed)).toEqual([]);
     expect(await ex.applyResources({ seq: 3, commands: [mesh] })).toEqual({ ok: true, seq: 3 });
     expect(differences(await ex.capture(s.bent.frame), s.bent)).toEqual([]);
   });

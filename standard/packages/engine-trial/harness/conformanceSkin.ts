@@ -11,7 +11,7 @@
  * `skin-shadow` (`skinLacking`), as the boundary 3 steps do.
  */
 import { NO_SHADOW_MAP, UNSUPPORTED_LAYOUT, emptyBatch } from '@pof-std/engine-render3d';
-import type { Capture, ConformanceView, DrawnStep, Executor, ExecutorInfo, PoseBatch, PosedStep, SkinScene } from '@pof-std/engine-render3d';
+import type { Capture, ConformanceView, DrawnStep, Executor, ExecutorInfo, PoseBatch, PosedStep, ResourceBytes, SkinScene } from '@pof-std/engine-render3d';
 
 export const SKIN_STEPS = ['skin-identity', 'skin-bend', 'skin-shared-mesh', 'skin-bounds', 'skin-shadow', 'skin-pose-refusals', 'skin-unsupported'] as const;
 export type SkinStepName = (typeof SKIN_STEPS)[number];
@@ -51,6 +51,11 @@ export interface SkinContext {
 }
 
 const json = (v: unknown): string => JSON.stringify(v);
+/** Every byte entry but wasmMemory, which a refused batch may grow by decoding it and which is not executor state (as `conformance.ts`). */
+function owned(b: ResourceBytes): string {
+  const { wasmMemory: _wasmMemory, ...rest } = b;
+  return json(rest);
+}
 function expect(ok: boolean, want: string): asserts ok {
   if (!ok) throw new Error(want);
 }
@@ -146,9 +151,12 @@ export function skinRuns(c: SkinContext): Record<SkinStepName, () => Promise<str
       // A fresh life with nothing in it: the skin1 batch is its second.
       await c.setUp({ resources: { seq: 1, commands: [] }, world: emptyBatch(1) });
       const seq = c.ex.stats().appliedResourceSeq;
+      const bytes = owned(c.ex.stats().resourceBytes);
       const r = await c.ex.applyResources({ ...d.skinned, seq: seq + 1 });
       expect(!r.ok && r.reason === 'failed' && r.detail.startsWith(`command ${d.index}: ${UNSUPPORTED_LAYOUT}`), `a skin1 mesh answered ${json(r)}, not failed naming ${UNSUPPORTED_LAYOUT} at command ${d.index}`);
       expect(c.ex.stats().appliedResourceSeq === seq, `the refused batch moved the seq to ${c.ex.stats().appliedResourceSeq}`);
+      const after = owned(c.ex.stats().resourceBytes);
+      expect(after === bytes, `the refused batch changed resourceBytes: ${bytes} -> ${after}`);
       const ok = await c.ex.applyResources({ ...d.plain, seq: seq + 1 });
       expect(ok.ok && ok.seq === seq + 1, `the same batch with a pms1 mesh answered ${json(ok)}`);
       return r.ok ? '' : r.detail;

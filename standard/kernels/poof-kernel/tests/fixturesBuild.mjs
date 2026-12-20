@@ -242,7 +242,11 @@ export function build() {
   })());
   malformed('resources', 'bad-op', 'op-9', mutate(one(materials[1]), (dv) => dv.setUint32(12, 9, true)));
   malformed('resources', 'bad-kind', 'kind-4', mutate(one(releases[0]), (dv) => dv.setUint32(20, 4, true)));
-  // Code 3 is skin1 (skinning, additive to version 3): 4 is the first code no layout has.
+  // Code 3 is skin1 (skinning, additive to version 3): 4 is the first code no layout has. A KNOWN GAP until the kernel is
+  // ported (phase 3 Task 13): the TypeScript PRS3 decoder takes layout code 3 at version 3 and the Rust one refuses it as
+  // bad-layout, so the two decoders disagree on it. No skin1 mesh reaches the kernel today: its adapter reports no
+  // skinning, so the shared ledger refuses one as unsupported-layout before encoding. The port must decode code 3 as
+  // skin1, or keep refusing it by name, and add a valid skin1 fixture here.
   malformed('resources', 'bad-layout', 'layout-4', mutate(one(u16Mesh), (dv) => dv.setUint32(20, 4, true)));
   malformed('resources', 'bad-index-width', 'width-8', mutate(one(u16Mesh), (dv) => dv.setUint32(28, 8, true)));
   malformed('resources', 'bad-target', 'target-5', mutate(one(textures[0]), (dv) => dv.setUint32(20, 5, true)));

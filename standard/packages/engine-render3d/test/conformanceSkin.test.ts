@@ -6,10 +6,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  buildSkinScene, commandViolation, createPoseTable, effectiveBoundsRadius, identity, jointsOf, multiply, ortho, positionsOf, skinJointCount, skinPositions,
+  CONFORMANCE_COLOR_TOLERANCE, CONFORMANCE_DEPTH_TOLERANCE, buildSkinScene, commandViolation, createPoseTable, effectiveBoundsRadius, identity, jointsOf, litFragment, multiply,
+  ortho, positionsOf, skinJointCount, skinPositions,
   sphereInFrustum, weightsOf,
 } from '../src/index.ts';
-import type { ConformanceView, DrawnStep, MeshCommand, PoseBatch, PoseTarget, WorldChangeBatch } from '../src/index.ts';
+import type { ConformanceView, DrawnStep, MaterialCommand, MeshCommand, PoseBatch, PoseTarget, WorldChangeBatch } from '../src/index.ts';
+
+/** A skinning arithmetic: positions in, skinned positions out, as `skinPositions` has it. */
+type Skinner = (positions: ArrayLike<number>, joints: Uint8Array, weights: Uint8Array, palette: ArrayLike<number>, out: Float64Array) => void;
+const contract: Skinner = (p, j, w, m, out) => skinPositions(p, j, w, m, out);
 
 const scene = buildSkinScene();
 const LIMITS = { maxTextureSize: 8192, skinning: true };
@@ -29,7 +34,7 @@ const rowsOf = (w: WorldChangeBatch) => Array.from(w.create.handles, (handle, i)
  * What the base frame shows at each sample of `view` under `pose` (or the bind pose), derived through the contract's
  * arithmetic: the entity id and depth of the nearest triangle under the pixel's centre, or 0 and 1.
  */
-function derived(d: DrawnStep, view: ConformanceView, pose?: PoseBatch): { id: number; depth: number }[] {
+function derived(d: DrawnStep, view: ConformanceView, pose?: PoseBatch, skin: Skinner = contract): { id: number; depth: number }[] {
   const listed = new Set(view.frame.draw ? Array.from(view.frame.draw.handles) : rowsOf(d.world).map((r) => r.handle));
   const triangles: { id: number; p: number[] }[] = [];
   for (const row of rowsOf(d.world).filter((r) => listed.has(r.handle))) {
@@ -40,7 +45,7 @@ function derived(d: DrawnStep, view: ConformanceView, pose?: PoseBatch): { id: n
       const base = Array.from(pose.jointCounts).slice(0, k).reduce((a, b) => a + b, 0);
       const palette = pose.matrices.subarray(base * 12, (base + pose.jointCounts[k]) * 12);
       const out = new Float64Array(local.length);
-      skinPositions(local, jointsOf(mesh), weightsOf(mesh), palette, out);
+      skin(local, jointsOf(mesh), weightsOf(mesh), palette, out);
       local = out;
     }
     const m = row.at;
@@ -84,7 +89,68 @@ function targets(d: DrawnStep, destroyed: readonly number[] = []): (h: number) =
   };
 }
 
+/** The names of the samples of `view` that a capture drawn by `skin` would fail: an id off, or a depth beyond the tolerance. */
+function failedBy(d: DrawnStep, view: ConformanceView, pose: PoseBatch, skin: Skinner): string[] {
+  const got = derived(d, view, pose, skin);
+  return view.samples.filter((s, i) => got[i].id !== s.entityId || Math.abs(got[i].depth - (s.depth ?? 1)) > CONFORMANCE_DEPTH_TOLERANCE).map((s) => s.name);
+}
+
+/** Wrong skinning arithmetics an executor might have, each written as the contract's with one fault. */
+const WRONG: Record<string, Skinner> = {
+  'rigid on slot 0 (weights ignored)': (p, j, w, m, out) => contract(p, j, w.map((_, i) => (i % 4 === 0 ? 255 : 0)), m, out),
+  'the weights of slots 0 and 1 swapped': (p, j, w, m, out) => contract(p, j, w.map((_, i) => w[i % 4 === 0 ? i + 1 : i % 4 === 1 ? i - 1 : i]), m, out),
+  'equal weights over the named joints': (p, j, w, m, out) => contract(p, j, w.map((_, i) => {
+    const v = i - (i % 4);
+    const named = [0, 1, 2, 3].filter((k) => w[v + k] !== 0).length;
+    return w[i] === 0 ? 0 : Math.floor(255 / named) + (i % 4 === 0 ? 255 % named : 0);
+  }), m, out),
+  'weights over 256': (p, j, w, m, out) => {
+    for (let v = 0; v < p.length / 3; v++) {
+      for (let a = 0; a < 3; a++) {
+        let sum = 0;
+        for (let k = 0; k < 4; k++) {
+          const b = j[v * 4 + k] * 12;
+          sum += (w[v * 4 + k] / 256) * (m[b + a] * p[v * 3] + m[b + 3 + a] * p[v * 3 + 1] + m[b + 6 + a] * p[v * 3 + 2] + m[b + 9 + a] - p[v * 3 + a]);
+        }
+        out[v * 3 + a] = Math.fround(p[v * 3 + a] + sum);
+      }
+    }
+  },
+};
+
 describe('the skin conformance scene', () => {
+  it('bites: a skinner that ignores, mispairs, flattens or misscales the weights fails the bend step\'s blended quad', () => {
+    const d = scene.bend;
+    for (const [name, skin] of Object.entries(WRONG)) {
+      const off = failedBy(d, d.bent, d.pose, skin);
+      expect(off.length, name).toBeGreaterThan(0);
+      // The blended quad catches each fault (swapping the slots also unbends the rigid bar, whose 255 is in slot 0).
+      expect(off.some((n) => n.startsWith('the blended quad')), name).toBe(true);
+    }
+    expect(failedBy(d, d.bent, d.pose, contract)).toEqual([]);
+  });
+
+  it('bites: a normal skinned as a point (taking the palette\'s translation) fails the shared-mesh step\'s lit colour', () => {
+    const d = scene.sharedMesh;
+    const material = d.resources.commands.find((c) => c.op === 'createMaterial') as MaterialCommand;
+    // The left row's tilt, as the palette carries it; the stored normal is +Z.
+    const m = d.pose.matrices.subarray(12, 24);
+    const point = [m[6] + m[9], m[7] + m[10], m[8] + m[11]];
+    const length = Math.hypot(point[0], point[1], point[2]);
+    const wrong = point.map((v) => v / length) as [number, number, number];
+    const off = d.tilted.samples.filter((s) => s.entityId === 911).filter((s) => {
+      const z = -(s.depth! * 10 + 1);
+      const c = litFragment(d.tilted.frame, {
+        material, texels: {}, tint: [255, 255, 255, 255], light: [255, 255], position: [(s.x + 0.5) / 16 - 2, 2 - (s.y + 0.5) / 16, z], vertexNormal: wrong,
+        tangent: { direction: [1, 0, 0], sign: 1 },
+      }).color;
+      return c.some((v, k) => Math.abs(v - s.color[k]) > CONFORMANCE_COLOR_TOLERANCE);
+    });
+    expect(off.length).toBeGreaterThan(0);
+    // The palette does carry a translation: the tilt's pivot is off the origin.
+    expect(Math.hypot(m[9], m[10], m[11])).toBeGreaterThan(0.1);
+  });
+
   it('holds only resources the rules take from an executor that skins, and poses the pose rules take', () => {
     const steps: [string, DrawnStep & { pose: PoseBatch }][] = [
       ['identity', scene.identity], ['bend', scene.bend], ['sharedMesh', scene.sharedMesh], ['bounds', scene.bounds], ['shadow', scene.shadow], ['poseRefusals', scene.poseRefusals],

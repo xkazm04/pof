@@ -156,6 +156,26 @@ describe('the conformance sequence', () => {
       return { ...ex, applyPoses: (b) => (b.seq === 1 || b.seq === 2 ? ex.applyPoses!(b) : { ok: true }) };
     };
     expect(await failed(refusesNothing())).toEqual(['skin-pose-refusals']);
+    // Reads the weights wrongly: each skin1 mesh is re-weighted on its way in (the weights still total 255, so the rules
+    // take it). Taking slot 0 alone, or swapping the weights of slots 0 and 1, fails the bend step's blended quad.
+    const reweighs = (edit: (v: Uint8Array, at: number) => void): Executor => {
+      const ex = createCpuExecutor();
+      return {
+        ...ex,
+        applyResources: (b) => ex.applyResources({
+          ...b,
+          commands: b.commands.map((c) => {
+            if (c.op !== 'createMesh' || c.layout !== 'skin1') return c;
+            const vertices = c.vertices.slice();
+            for (let at = 28; at < vertices.length; at += 32) edit(vertices, at);
+            return { ...c, vertices };
+          }),
+        }),
+      };
+    };
+    expect(await failed(reweighs((v, at) => v.set([255, 0, 0, 0], at)))).toEqual(['skin-bend']);
+    // The swap also moves every rigid vertex's 255 to slot 1 (joint 0), so each step with a posed rigid row fails too.
+    expect(await failed(reweighs((v, at) => v.set([v[at + 1], v[at]], at)))).toEqual(['skin-bend', 'skin-shared-mesh', 'skin-bounds', 'skin-pose-refusals']);
     // Says it cannot skin but takes a skin1 mesh all the same: it fails skin-unsupported, and its drawing steps are not run.
     const quietlySkins = (): Executor => {
       const ex = createCpuExecutor();

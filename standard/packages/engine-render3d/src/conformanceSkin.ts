@@ -52,13 +52,17 @@ export interface SkinScene {
   /**
    * A two-joint bar on a row turned 45 degrees about +Y: in its bind pose a straight strip running away from the camera
    * to the right; `pose` bends its second segment 90 degrees toward the camera, so the bar is a V whose depth is
-   * (4 - |x|) / 10 across the screen. `bind` before the pose, `bent` after.
+   * (4 - |x|) / 10 across the screen. Above it a second row, a flat quad whose right edge is blended 191 / 64 between a
+   * joint that moves 8 m toward the camera and one that stays: posed, the quad slopes toward the camera by the weighted
+   * average of the two joints' images, so a skinner that ignores the weights, takes slot 0 alone, pairs a slot's joint
+   * with another slot's weight, or divides by 256 draws other depths there. `bind` before the pose, `bent` after.
    */
   bend: PosedStep & { bind: ConformanceView; bent: ConformanceView };
   /**
-   * Two rows of one `skin1` quad. Lit: `before` both in the bind pose; `pose` tilts the left row 30 degrees (its normal
-   * and its depth change; the right row has no pose and stays in its bind pose); `second` (seq 2) tilts the right row the
-   * other way and leaves the left one as `pose` left it: `after`.
+   * Two rows of one `skin1` quad. Lit: `before` both in the bind pose; `pose` tilts the left row 30 degrees about a line
+   * through its bottom edge, so its palette carries a translation a normal must not take (its normal and its depth
+   * change; the right row has no pose and stays in its bind pose); `second` (seq 2) tilts the right row the other way and
+   * leaves the left one as `pose` left it: `after`.
    */
   sharedMesh: PosedStep & { before: LitView; tilted: LitView; second: PoseBatch; after: LitView };
   /**
@@ -157,6 +161,40 @@ function identityStep(): SkinScene['identity'] {
   };
 }
 
+/**
+ * The blended quad of the bend step: x in [-1.5, 1.5], y in [-0.4, 0.4], its row 10 m away at y = 1.2. Its left edge is
+ * on joint 0 alone; its right edge names joint 1 in slot 0 with weight 191 and joint 0 in slot 1 with weight 64. The
+ * blend is lopsided on purpose: at 128 / 127 a skinner that swaps the slots' weights moves the edge by 1 / 255 of the
+ * joint's travel, under the depth tolerance.
+ */
+const BLEND_ENTITY = 902;
+const BLEND_LIFT = 8;
+const BLEND_WEIGHT = 191;
+function blendQuad(): MeshCommand {
+  const plain = pms1Mesh(8, [-1.5, -0.4, 0, 1.5, -0.4, 0, 1.5, 0.4, 0, -1.5, 0.4, 0], [{ indices: [0, 1, 2, 0, 2, 3] }]);
+  const right = [1, 0, 0, 0];
+  const rightWeights = [BLEND_WEIGHT, 255 - BLEND_WEIGHT, 0, 0];
+  return skin1From(plain, [0, 0, 0, 0, ...right, ...right, 0, 0, 0, 0], [255, 0, 0, 0, ...rightWeights, ...rightWeights, 255, 0, 0, 0]);
+}
+const BLEND_ROW = () => translateScale(0, 1.2, -10, 1);
+/** The blended quad's joints: joint 0 stays, joint 1 lifts the vertices on it 8 m along the row's +Z, toward the camera. */
+const BLEND_POSE = () => [IDENTITY_PALETTE, translateScale(0, 0, BLEND_LIFT, 1)];
+/** Its radius once posed: the right edge's corner, 1.5 across, 0.4 up and 8 x 191 / 255 toward the camera; a centimetre over. */
+const BLEND_RADIUS = Math.hypot(1.5, 0.4, (BLEND_LIFT * BLEND_WEIGHT) / 255) + 0.01;
+
+/**
+ * The blended quad's samples. Its x and y do not move (the lift is along the view axis); posed, its right edge sits at
+ * z = 8 x 191 / 255 in the row's frame, the weighted average of the lifted image (8) and the staying one (0), and the
+ * quad is one plane from there to its left edge at 0, so at world x its view z is -10 + 8 (191 / 255)(x + 1.5) / 3.
+ * In the bind pose it is flat at view z -10.
+ */
+function blendSamples(bent: boolean): ConformanceSample[] {
+  return [16, 40, 51].map((px) => {
+    const z = -10 + (bent ? ((BLEND_LIFT * BLEND_WEIGHT) / 255) * ((worldX(px) + 1.5) / 3) : 0);
+    return unlitAt(`the blended quad ${bent ? 'sloping toward the camera' : 'flat'} at ${px}, 12`, px, 12, BLEND_ENTITY, depthAt(z));
+  });
+}
+
 /** The bar of the bend steps: segment A over x in [-1.4, 0], B over [0, 1.4], half height 0.3. */
 const BEND_BAR = () => bar(2, -1.4, 0, 1.4, 0.3);
 /** The bar's row: a turn of 45 degrees about +Y, 5 m in front of the camera. */
@@ -184,15 +222,21 @@ function bendSamples(bent: boolean): ConformanceSample[] {
 
 function bendStep(): SkinScene['bend'] {
   const { skin1 } = BEND_BAR();
-  const { world, handles } = worldOf([{ entity: BAR_ENTITY, mesh: 2, material: 1, at: BEND_ROW() }]);
-  world.create.boundsRadii[0] = BEND_RADIUS;
+  const { world, handles } = worldOf([
+    { entity: BAR_ENTITY, mesh: 2, material: 1, at: BEND_ROW() },
+    { entity: BLEND_ENTITY, mesh: 8, material: 1, at: BLEND_ROW() },
+  ]);
+  world.create.boundsRadii.set([BEND_RADIUS, Math.hypot(1.5, 0.4) + 0.01]);
   const frame = (n: number): FrameRequest => listOf(n, handles);
   return {
-    resources: { seq: 1, commands: [skin1, flatMaterial(1, FACTOR)] },
+    resources: { seq: 1, commands: [skin1, blendQuad(), flatMaterial(1, FACTOR)] },
     world,
-    pose: poseOf(1, [{ handle: handles[0], joints: [IDENTITY_PALETTE, BEND()], radius: BEND_RADIUS }]),
-    bind: { frame: frame(961), samples: bendSamples(false) },
-    bent: { frame: frame(962), samples: bendSamples(true) },
+    pose: poseOf(1, [
+      { handle: handles[0], joints: [IDENTITY_PALETTE, BEND()], radius: BEND_RADIUS },
+      { handle: handles[1], joints: BLEND_POSE(), radius: BLEND_RADIUS },
+    ]),
+    bind: { frame: frame(961), samples: [...bendSamples(false), ...blendSamples(false)] },
+    bent: { frame: frame(962), samples: [...bendSamples(true), ...blendSamples(true)] },
   };
 }
 
@@ -205,13 +249,15 @@ function sharedMeshStep(): SkinScene['sharedMesh'] {
   world.create.boundsRadii.fill(Math.SQRT2);
   const centres = [-1, 1];
   /**
-   * A sample of row k tilted `deg` about its own +X: the quad's local (x, y) goes to (x, y cos, y sin) and the row
-   * doubles it, so at world y the plane sits at view z = -5 + y tan(deg), and the normal is (0, -sin, cos).
+   * A sample of row k tilted `deg` about a line along its own +X through its bottom edge's middle, (0, -0.5): the quad's
+   * local (x, y) goes to (x, -0.5 + (y + 0.5) cos, (y + 0.5) sin) and the row doubles it about its centre, so at world
+   * y the plane sits at view z = -5 + (y + 1) tan(deg), and the normal is (0, -sin, cos). The pivot is off the origin so
+   * the palette carries a translation, which a normal must not take: a normal skinned as a point moves by it.
    */
   const at = (f: FrameRequest, k: number, deg: number, px: number, py: number): ConformanceSample => {
     const r = (deg * Math.PI) / 180;
     const y = worldY(py);
-    const z = -5 + y * Math.tan(r);
+    const z = -5 + (y + 1) * Math.tan(r);
     const fragment = litFragment(f, {
       material, texels: {}, tint: WHITE, light: [255, 255], position: [worldX(px), y, z], vertexNormal: [0, -Math.sin(r), Math.cos(r)], tangent: { direction: [1, 0, 0], sign: 1 },
     });
@@ -222,7 +268,7 @@ function sharedMeshStep(): SkinScene['sharedMesh'] {
     const f = frame(n);
     return { frame: f, samples: [at(f, 0, left, 16, 24), at(f, 0, left, 16, 40), at(f, 1, right, 48, 24), at(f, 1, right, 48, 40)] };
   };
-  const tilt = (deg: number) => [IDENTITY_PALETTE, rotation('x', deg)];
+  const tilt = (deg: number) => [IDENTITY_PALETTE, about('x', deg, [0, -0.5, 0])];
   return {
     resources: { seq: 1, commands: [mesh, material] },
     world,
