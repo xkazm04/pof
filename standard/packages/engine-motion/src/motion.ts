@@ -120,7 +120,7 @@ function checkLimits(track: JointTrack): void {
       const q = anatomicalRotation(track.joint, [k.value[0], k.value[1], k.value[2]]);
       if (!insideSwingLimits(track.joint, q, limits)) {
         const s = swingTwistAngles(track.joint, q);
-        throw new RangeError(`motion: the track of '${track.joint}' at key ${i} (t ${k.t}) swings ${s.swing.toFixed(1)} toward azimuth ${s.azimuth.toFixed(1)} with twist ${s.twist.toFixed(1)}, outside the joint's swing cone ${swingLimit(swingCone(limits), s.azimuth).toFixed(1)} or twist range ${limits.twist[0]}..${limits.twist[1]}`);
+        throw new RangeError(`motion: the track of '${track.joint}' at key ${i} (t ${k.t}) swings ${s.swing.toFixed(1)} toward azimuth ${s.azimuth.toFixed(1)} with twist ${s.twist.toFixed(1)}, outside the joint's swing cone ${swingLimit(swingCone(limits, track.joint), s.azimuth).toFixed(1)} or twist range ${limits.twist[0]}..${limits.twist[1]}`);
       }
     }
   });

@@ -463,33 +463,77 @@ export function isSwingLimited(joint: JointName): boolean {
 /**
  * A swing cone: the largest swing in degrees from the hanging bone direction toward each of four sides, the
  * directions the bone moves under positive flex (`forward`), positive abduct (`lateral`), negative flex (`back`) and
- * negative abduct (`medial`). Between them the limit runs linearly with the swing's azimuth (`swingLimit`).
+ * negative abduct (`medial`), plus, for a shaped cone, `between`: further [azimuth, limit] points (degrees; azimuth 0
+ * forward, 90 lateral, 180 back, -90 medial). The limit runs linearly with the swing's azimuth through all the points
+ * (`swingLimit`), so it is continuous and every ray from the hanging bone leaves the cone once.
  *
- * The four values are the joint's own flex and abduct ranges (`swingCone(limits)`), so a pure flex or a pure abduct
- * meets the same bound as before. The upper arm's cone is forward 150, lateral 150, back 60, medial 30 (AAOS 1965 as
- * split in `LIMITS`). Its linear run between forward and medial puts the horizontal limit (a swing of 90) at 45
- * degrees past straight forward, so at shoulder height the arm sweeps 135 degrees from straight out to across the
- * chest, matching AAOS horizontal flexion of about 135 from the abducted position; behind the side, horizontal
- * extension reaches 60 (AAOS about 45). The thigh's cone is forward 120, lateral 45, back 30, medial 30; the pelvis's
- * (a posture bound, design) forward 90, lateral 30, back 30, medial 30.
+ * The four sides are the joint's own flex and abduct ranges (`swingCone(limits)`), so a pure flex or a pure abduct
+ * meets the AAOS bound of `LIMITS`. The points between are design, shaped by how the joints behave:
+ * - The upper arm: forward 150, lateral 150, back 60, medial 30. Between, horizontal flexion (a swing of 90 at 45
+ *   degrees past straight forward: 135 degrees from straight out across the chest, AAOS about 135) and horizontal
+ *   extension (90 at azimuth 150: 60 behind the side, AAOS about 45) are kept, and the overhead cap is widened: 145 at
+ *   20 degrees toward the midline and at 25 degrees behind the side, because an arm raised overhead reaches nearly the
+ *   same elevation in every plane near the vertical (AAOS flexion and abduction both reach 180 with the clavicle), so
+ *   an arm overhead tilted a little across or a little back is not refused.
+ * - The thigh: forward 120, lateral 45, back 30, medial 30. Abduction capacity grows with flexion because the
+ *   iliofemoral and pubofemoral ligaments that check abduction slacken in flexion (Kapandji, "The Physiology of the
+ *   Joints", vol. 2, the hip's ligaments): a deep squat keeps its full 120 of flexion with the knees turned out or in
+ *   up to 20 degrees, a thigh 45 degrees out from forward swings 112 (a sumo squat, thigh flexed 100 and spread 45, is
+ *   inside), and the limit falls to 56 at 70 degrees out (the flexion-dependent bound that 45 of abduction at 0 flexion
+ *   and the 120 flexion limit give, in the rig's frame) before the AAOS 45 at the side. Across the front, a thigh
+ *   flexed to horizontal crosses 30 degrees (sitting cross-kneed), then the bound falls to the AAOS 30 at the side.
+ * - The pelvis (a posture bound, design): forward 90, lateral 30, back 30, medial 30, unshaped.
  */
 export interface SwingCone {
   readonly forward: number;
   readonly lateral: number;
   readonly back: number;
   readonly medial: number;
+  readonly between?: readonly (readonly [azimuth: number, limit: number])[];
 }
 
-export function swingCone(limits: JointLimits): SwingCone {
-  return { forward: limits.flex[1], lateral: limits.abduct[1], back: -limits.flex[0], medial: -limits.abduct[0] };
+/** The design points of the shaped cones, for the rig's own limits (see `SwingCone`). */
+const CONE_SHAPES: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
+  upperarm: [[-20, 145], [-45, 90], [115, 145], [150, 90]],
+  thigh: [[-20, 120], [-30, 90], [20, 120], [45, 112], [70, 56]],
+};
+
+/**
+ * The swing cone for `limits`: the four sides from its flex and abduct ranges and, when `joint` is a shaped one (the
+ * upper arms, the thighs), its design points, lowered by as much as `limits` lowers the joint's own flex bound (the
+ * solvers aim a hair inside).
+ */
+export function swingCone(limits: JointLimits, joint?: JointName): SwingCone {
+  const sides = { forward: limits.flex[1], lateral: limits.abduct[1], back: -limits.flex[0], medial: -limits.abduct[0] };
+  const shape = joint === undefined ? undefined : CONE_SHAPES[baseName(joint)];
+  if (!shape) return sides;
+  const lower = Math.max(0, HUMANOID_RIG.joints[JOINT_INDEX[joint!]].limits.flex[1] - limits.flex[1]);
+  return { ...sides, between: shape.map(([az, lim]) => [az, lim - lower] as const) };
 }
 
-/** The cone's limit in degrees at an azimuth in degrees (0 forward, 90 lateral, 180 back, -90 medial), linear between. */
+/**
+ * The cone's limit in degrees at an azimuth in degrees (0 forward, 90 lateral, 180 back, -90 medial), linear between
+ * neighbouring points. (An eased, kink-free version was tried: its flat slopes at the points made a stretch of reaching
+ * swivels close faster than `findSwivel` smooths, so the plain line stays.)
+ */
+const wrap360 = (d: number): number => ((d % 360) + 360) % 360;
+/** Each cone's points sorted by azimuth, built once per cone object (the closest-pose search asks thousands of times). */
+const CONE_POINTS = new WeakMap<SwingCone, number[][]>();
+
 export function swingLimit(c: SwingCone, azimuth: number): number {
-  const a = ((azimuth % 360) + 360) % 360;
-  const at = [c.forward, c.lateral, c.back, c.medial, c.forward];
-  const k = Math.min(3, Math.floor(a / 90));
-  return at[k] + (at[k + 1] - at[k]) * ((a - 90 * k) / 90);
+  let pts = CONE_POINTS.get(c);
+  if (!pts) {
+    pts = [[0, c.forward], [90, c.lateral], [180, c.back], [270, c.medial], ...(c.between ?? []).map(([az, lim]) => [wrap360(az), lim])]
+      .sort((p, q) => p[0] - q[0]);
+    CONE_POINTS.set(c, pts);
+  }
+  const a = wrap360(azimuth);
+  for (let i = 0; i < pts.length; i++) {
+    const [a0, l0] = pts[i];
+    const [a1, l1] = i + 1 < pts.length ? pts[i + 1] : [pts[0][0] + 360, pts[0][1]];
+    if (a >= a0 && a <= a1) return a1 === a0 ? l0 : l0 + (l1 - l0) * ((a - a0) / (a1 - a0));
+  }
+  return pts[0][1];
 }
 
 /** A swing-limited joint's frame in its neutral frame: the hanging bone, the forward and lateral swing directions, the twist axis. */
@@ -532,7 +576,7 @@ export function swingTwistAngles(joint: JointName, anatomical: Readonly<Quat>): 
 export function insideSwingLimits(joint: JointName, anatomical: Readonly<Quat>, limits?: JointLimits, tolerance = 0.01): boolean {
   const l = limits ?? HUMANOID_RIG.joints[JOINT_INDEX[joint]].limits;
   const s = swingTwistAngles(joint, anatomical);
-  return s.swing <= swingLimit(swingCone(l), s.azimuth) + tolerance && s.twist >= l.twist[0] - tolerance && s.twist <= l.twist[1] + tolerance;
+  return s.swing <= swingLimit(swingCone(l, joint), s.azimuth) + tolerance && s.twist >= l.twist[0] - tolerance && s.twist <= l.twist[1] + tolerance;
 }
 
 /** Where things attach, each carried by one joint: the hands' grips, the shoulder loads, the belly, the gaze origin. */

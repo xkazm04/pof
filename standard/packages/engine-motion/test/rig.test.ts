@@ -601,6 +601,28 @@ describe('the swing-twist limits of the pelvis, upper arms and thighs', () => {
     expect(swingTwistAngles('upperarm.l', anatomicalRotation('upperarm.l', [90, 45, 40])).twist).toBeCloseTo(-5, 9);
   });
 
+  it('shapes the arm and hip cones so overhead variants, deep squats with the knees out and a sumo squat are inside', () => {
+    const inside = (j: JointName, a: AnatomicalAngles): boolean => insideSwingLimits(j, anatomicalRotation(j, a));
+    for (const side of ['l', 'r'] as const) {
+      // The arm overhead tilted a little toward the midline, and a little behind the side.
+      expect(inside(`upperarm.${side}`, [140, 10, 25])).toBe(true);
+      expect(inside(`upperarm.${side}`, [-10, 140, -25])).toBe(true);
+      // A deep squat with the knees a little out: the thigh at the 120 flexion limit, turned out.
+      expect(inside(`thigh.${side}`, [120, 10, 15])).toBe(true);
+    }
+    // The shaped points themselves: horizontal flexion and extension of the arm kept, the hip's flexed-and-out corner.
+    const arm = swingCone(HUMANOID_RIG.joints[JOINT_INDEX['upperarm.l']].limits, 'upperarm.l');
+    expect(swingLimit(arm, -45)).toBeCloseTo(90, 12);
+    expect(swingLimit(arm, 150)).toBeCloseTo(90, 12);
+    expect(swingLimit(arm, -20)).toBeCloseTo(145, 12);
+    const hip = swingCone(HUMANOID_RIG.joints[JOINT_INDEX['thigh.l']].limits, 'thigh.l');
+    expect(swingLimit(hip, 20)).toBeCloseTo(120, 12);
+    expect(swingLimit(hip, 45)).toBeCloseTo(112, 12);
+    expect(swingLimit(hip, 90)).toBeCloseTo(45, 12);
+    // Without its joint the cone is the plain four sides (the AAOS cardinals, linear between).
+    expect(swingCone(HUMANOID_RIG.joints[JOINT_INDEX['thigh.l']].limits).between).toBeUndefined();
+  });
+
   it('holds the A-pose inside, and refuses an arm raised sideways and swung back that the angle box allows', () => {
     for (const j of JOINT_NAMES.filter(isSwingLimited)) {
       expect(insideSwingLimits(j, anatomicalRotation(j, REST_ANGLES[j] ?? [0, 0, 0])), j).toBe(true);

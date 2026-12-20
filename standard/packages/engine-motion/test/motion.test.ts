@@ -121,6 +121,10 @@ describe('the motion contract: state', () => {
     expect(() => createMotionState({ tracks: [{ joint: 'upperarm.l', curve: { keys: [{ t: 0, value: [80, 160, 190], kind: 'stop' }] } }] })).toThrow(/abduct 160/);
     // The upper arm is limited in swing-twist form too: (-60, 150, 0) is inside its angle box but swings outside its cone.
     expect(() => createMotionState({ tracks: [{ joint: 'upperarm.l', curve: { keys: [{ t: 0, value: [-60, 150, 0], kind: 'stop' }] } }] })).toThrow(/'upperarm\.l' at key 0 \(t 0\) swings 115\.7/);
+    // The shaped cones accept the deep squat with the knees out and the arm overhead tilted across or back.
+    for (const [joint, value] of [['thigh.l', [120, 10, 15]], ['upperarm.r', [140, 10, 25]], ['upperarm.l', [-10, 140, -25]]] as const) {
+      expect(() => createMotionState({ tracks: [{ joint, curve: { keys: [{ t: 0, value: [...value], kind: 'stop' }] } }] }), joint).not.toThrow();
+    }
     // Bounds themselves are inside.
     expect(() => createMotionState({ tracks: [{ joint: 'neck', curve: { keys: [{ t: 0, value: [-30, 35, 30], kind: 'stop' }] } }] })).not.toThrow();
   });
