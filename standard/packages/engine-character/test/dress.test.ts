@@ -64,6 +64,20 @@ describe('courier, assembled mesh', () => {
     expect(mesh.groups.map(g=>g.name)).toContain('guard.r');
   });
 
+  it('spreads, curls and opposes the thumb without folding a finger web or the palm', () => {
+    for (const flex of [0,35,72]) {
+      const pose = poseWith(rig, {
+        'hand.r': [-55,4,0], 'thumb1.r': flex ? [10,21,24] : [-18,-13,0],
+        'thumb2.r': [flex*0.56,0,0], 'thumb3.r': [flex*0.46,0,0],
+        'index1.r': [flex,flex ? 1 : 10,0], 'index2.r': [flex*1.18,0,0], 'index3.r': [flex*0.7,0,0],
+        'middle1.r': [flex,1,0], 'middle2.r': [flex*1.18,0,0], 'middle3.r': [flex*0.7,0,0],
+        'ring1.r': [flex,flex ? 1 : 7,0], 'ring2.r': [flex*1.18,0,0], 'ring3.r': [flex*0.7,0,0],
+        'pinky1.r': [flex,flex ? 1 : 17,0], 'pinky2.r': [flex*1.18,0,0], 'pinky3.r': [flex*0.7,0,0],
+      });
+      expect(foldedTriangles(mesh,dress.skin(pose),skin)).toEqual([]);
+    }
+  });
+
   it('holds the waist, shoulder guard and bracer together in a forward reach and tuck', () => {
     for (const [lift,elbow,pronate,hip] of [[60,45,20,60],[135,80,-80,114],[145,137,-65,124]]) {
       const pose = poseWith(rig, {

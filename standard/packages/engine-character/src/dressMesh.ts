@@ -154,6 +154,28 @@ export class Pattern {
     }, { loop: true });
   }
 
+  /** Fair a patch against its fixed boundary with simultaneous neighbour averages. */
+  relax(selection: number[], passes: number, strength: number): void {
+    const near = new Map<number, Set<number>>();
+    for (const i of selection) near.set(i,new Set());
+    for (let t=0; t<this.indices.length; t+=3) {
+      const [a,b,c] = [this.indices[t],this.indices[t+1],this.indices[t+2]];
+      near.get(a)?.add(b).add(c);
+      near.get(b)?.add(a).add(c);
+      near.get(c)?.add(a).add(b);
+    }
+    const vertices = this.vertices;
+    for (let pass=0; pass<passes; pass++) {
+      const positions = selection.map(i => {
+        const nbr = near.get(i)!;
+        let p: Vec3 = [0,0,0];
+        for (const k of nbr) p = add(p,vertices[k].p);
+        return add(scale(vertices[i].p,1-strength),scale(p,strength/nbr.size));
+      });
+      selection.forEach((v,i) => { vertices[v].p = positions[i]; });
+    }
+  }
+
   finish(): DressedMesh {
     const n = this.vertices.length;
     const positions = new Float32Array(n*3), normals = new Float32Array(n*3), uvs = new Float32Array(n*2);
