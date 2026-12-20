@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import { CONTROL_FILE, TIMES_FILE, holdForReserve, retireControl, lanesToKill, readTimes, writeTimes, laneHealth, lastActivity, readControl, runnerStart, scheduleWith, stopRequested, writeControl } from './control.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readMarker, writeMarker } from '../../../scripts/storage/scratch.mjs';
 import { CODEX_DEFAULT_MODEL, codexArgs, parseCodexEvents, CONFIG_TEMPLATE, API_REPROBE_MIN, apiKeyFromText, backupKeyFromText, backupKey2FromText, buildPrompt, checkPaths, classifyFailure, createBilling, isApi, parseConfig, phaseAt, planTimes, queueEmpty, requestsFor, ts } from './lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -78,6 +79,9 @@ function init() {
   seed(CONFIG, `${JSON.stringify(CONFIG_TEMPLATE, null, 2)}\n`);
   seed(path.join(ROOT, 'briefs', 'common.md'), '# Common rules for every night lane\n\n- Work only inside your lane cwd (a git worktree) and the --add-dir folders.\n- Commit as you go; never push.\n- Every claim in JOURNAL.md or REPORT.md names an evidence path or command.\n');
   seed(path.join(ROOT, 'billing.json'), `${JSON.stringify({ blocked: { api: 0, subscription: 0 }, reasons: {} }, null, 2)}\n`);
+  // Storage rule: a runner root is scratch (logs, billing); scripts/storage/sweep.mjs ages it out 14 days after its
+  // newest file. Archive SCOREBOARD.md first (gta skill, morning step 5) or drop a .keep to hold it.
+  if (!readMarker(ROOT).ok && !fs.existsSync(path.join(ROOT, '.git'))) writeMarker(ROOT, { owner: 'gtai', purpose: 'night/day runner root (logs, billing, SCOREBOARD)', ttlDays: 14, createdBy: 'games/gtai/night/night.mjs init' });
   process.stdout.write(`init: ${ROOT} (${made.length ? `created ${made.join(', ')}` : 'already initialised, nothing overwritten'})\n`);
 }
 

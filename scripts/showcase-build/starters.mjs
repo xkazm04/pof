@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { writeMarker } from '../storage/scratch.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -84,6 +85,8 @@ function run(s, dir) {
 }
 
 fs.mkdirSync(root, { recursive: true });
+// Storage rule: lane workspaces are scratch; the shipped starters live in standard/starters/. sweep.mjs ages this out.
+writeMarker(root, { owner: 'poof', purpose: 'starter build lanes (shipped copies in standard/starters)', ttlDays: 14, createdBy: 'scripts/showcase-build/starters.mjs' });
 const dirs = starters.map((s) => { const i = index.starters.indexOf(s); console.log(`prep ${s.genre}`); const d = prep(s, i); status[s.genre] = { state: 'prepared' }; save(); return d; });
 if (a.includes('--prep-only')) process.exit(0);
 const queue = starters.map((s, k) => [s, dirs[k]]);

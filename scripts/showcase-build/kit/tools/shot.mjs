@@ -33,4 +33,12 @@ try {
   const fps = await p.evaluate(() => new Promise((r) => { const t = []; const f = (n) => { t.push(n); if (n - t[0] < 3000) requestAnimationFrame(f); else { const d = t.slice(1).map((x, i) => x - t[i]).sort((x, y) => x - y); r({ fps: +(1000 * d.length / (t.at(-1) - t[0])).toFixed(1), p95ms: +d[Math.floor(d.length * .95)].toFixed(1) }); } }; requestAnimationFrame(f); }));
   console.log(`fps (shared GPU) ${JSON.stringify(fps)}`); if (errors.length) { bad = 1; console.log(`ERRORS (${errors.length}):\n${[...new Set(errors)].slice(0, 12).join('\n').slice(0, 3000)}`); }
 } finally { clearTimeout(hard); await b.close().catch(() => {}); }
+// Ring buffer (Poof storage rule): keep the newest POOF_SHOTS_KEEP runs (default 12) under shots/, plus runs with a .keep
+// or named as shots/<run> in STATE.md, ASSETS.md, KNOWHOW.md or REPORT.json. 3,600 frames a lane once filled 84 GB.
+try {
+  const { capRuns } = await import("file:///C:/Users/kazda/kiro/pof/scripts/storage/scratch.mjs");
+  const cited = ["STATE.md", "ASSETS.md", "KNOWHOW.md", "REPORT.json"].map((n) => path.resolve(n));
+  const gone = capRuns(path.dirname(out), { keepNewest: Number(process.env.POOF_SHOTS_KEEP ?? 12), citedIn: cited }).filter((r) => r.verdict === "removed");
+  if (gone.length) console.log(`shots: pruned ${gone.length} older run(s) (keep newest ${process.env.POOF_SHOTS_KEEP ?? 12}; .keep or cite a run to hold it)`);
+} catch (e) { console.log(`shots: cap skipped (${e.message})`); }
 process.exit(bad);

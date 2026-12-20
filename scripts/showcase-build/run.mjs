@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { LANES } from './lanes.mjs';
+import { writeMarker } from '../storage/scratch.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : d; };
@@ -33,6 +34,8 @@ const left = () => Math.max(0, Math.round((deadline - Date.now()) / 60_000));
 const tag = opt('tag');
 const runDir = tag ? path.join(root, 'run', tag) : path.join(root, 'run');
 fs.mkdirSync(runDir, { recursive: true });
+// Storage rule: supervisor logs are scratch (status.json thread ids matter only while lanes may resume).
+writeMarker(runDir, { owner: 'poof', purpose: `showcase lane supervisor logs${tag ? ` (${tag})` : ''}`, ttlDays: 14, createdBy: 'scripts/showcase-build/run.mjs' });
 const previous = opt('resume') ? JSON.parse(fs.readFileSync(opt('resume'), 'utf8')).lanes : {};
 const brief = opt('brief') ? JSON.parse(fs.readFileSync(opt('brief'), 'utf8')) : {};
 

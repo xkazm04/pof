@@ -1,0 +1,5 @@
+{
+  "$comment": "Workspace storage sweep (scripts/storage/sweep.mjs). ignore: top-level names never measured; budgetGb: scratch + unclaimed above this prints OVER BUDGET (exit 1 with --strict).",
+  "budgetGb": 50,
+  "ignore": ["AppData", "_archive", "node_modules", ".git"]
+}

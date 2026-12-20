@@ -110,6 +110,9 @@ Use `logger` from `@/lib/logger` — ESLint warns on `console.*` (except `consol
 ### No Hardcoded Hex Colors
 Import from `@/lib/chart-colors` (`STATUS_SUCCESS`, `MODULE_COLORS.core`, `qualityColor(score)`, opacity helpers) or use CSS variables. ESLint enforces this.
 
+### Scratch Storage
+A folder you (or a script you write) create outside a repo's tracked tree gets a `.poof-scratch.json` marker at creation (`writeMarker` from `scripts/storage/scratch.mjs`, or `node scripts/storage/mark.mjs`), with a ttl unless it is a keeper. Capture tools cap their runs (`capRuns`). Never commit regenerable media. `node scripts/storage/sweep.mjs` shows where the disk goes; see `docs/architecture/storage-retention.md`.
+
 ### Timing Constants
 All timing values (toast duration, batch delays, heartbeat intervals) come from `UI_TIMEOUTS` in `@/lib/constants.ts`.
 

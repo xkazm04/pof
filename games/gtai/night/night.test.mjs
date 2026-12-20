@@ -166,6 +166,8 @@ test('smoke: init into a temp root, status with no lanes, run refuses with exit 
   const i = node('init');
   assert.equal(i.status, 0, i.stderr);
   for (const f of ['night.json', 'billing.json', 'briefs', 'briefs/common.md', 'logs']) assert.ok(fs.existsSync(path.join(root, f)), f);
+  const marker = JSON.parse(fs.readFileSync(path.join(root, '.poof-scratch.json'), 'utf8'));
+  assert.deepEqual([marker.owner, marker.ttlDays], ['gtai', 14], 'init claims the runner root for scripts/storage/sweep.mjs');
   const s = node('status');
   assert.equal(s.status, 0, s.stderr);
   assert.match(s.stdout, /0 lane\(s\)/);

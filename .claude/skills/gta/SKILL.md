@@ -136,6 +136,7 @@ Unattended runs need clear briefs. Each lane brief carries the honesty rules: ev
    - **PoF worktrees:** first unlink the `node_modules` junction with a non-recursive delete of the link itself. A recursive delete through the junction would wipe the main checkout's `node_modules`.
    - In the masters folder, keep every file a `frames.json` names, plus the art sources. Delete the regenerable scratch: raw `.avi` captures (the `.mp4` stays), Godot import files (`.import`, `.ctex`, `.md5`, `.godot`), and unreferenced iteration frames under `<lane>/frames/` and `<lane>/raw*/`. Report the GB freed.
    - Never delete a verdict page or a frames file the owner has not finished judging.
+   - Then run `node scripts/storage/sweep.mjs` (dry run) from PoF and report its last line; `--apply` removes the marked folders past their ttl. Any **unclaimed** folder a session of yours created gets claimed with `scripts/storage/mark.mjs` or deleted.
 
 ## Quest mode
 
