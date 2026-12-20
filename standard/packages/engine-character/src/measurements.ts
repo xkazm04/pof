@@ -31,7 +31,7 @@ export const MILLER: BodyMeasurements = Object.freeze({
   legLength: 0.885,
   // 0.328 H, close to Winter's 0.332 H.
   armLength: 0.565,
-  // Shoulder joint centres; biacromial breadth 0.259 H = 0.445 m less the two acromions' overhang.
+  // Shoulder joint centres; the rig's acromion landmarks sit 0.01 H further out each side (0.404 m apart, against Winter's 0.259 H = 0.445 m biacromial breadth for an average adult).
   shoulderWidth: 0.37,
   // A broad pelvis, above Bell's 0.1 H.
   hipWidth: 0.18,

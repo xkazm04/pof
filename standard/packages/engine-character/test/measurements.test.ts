@@ -62,11 +62,75 @@ describe('the presets on the rig', () => {
       const r = rigFor(m);
       for (const side of ['l', 'r'] as const) {
         for (const lm of [`heel.${side}`, `ball.${side}`, `toeTip.${side}`] as const) expect(r.landmarks[lm].rest[1], lm).toBeCloseTo(0, 6);
-        expect(Math.abs(dist(at(r, `upperarm.${side}`), at(r, `hand.${side}`)) - m.armLength)).toBeLessThan(MM);
+        const along = dist(at(r, `upperarm.${side}`), at(r, `forearm.${side}`)) + dist(at(r, `forearm.${side}`), at(r, `hand.${side}`));
+        expect(Math.abs(along - m.armLength)).toBeLessThan(MM);
         expect(Math.abs(at(r, `thigh.${side}`)[1] - m.legLength)).toBeLessThan(MM);
       }
       expect(Math.abs(at(r, 'pelvis')[1] - m.pelvisHeight)).toBeLessThan(MM);
       expect(Math.abs(r.landmarks.crown.rest[1] - m.height)).toBeLessThan(MM);
+    });
+  }
+
+  /**
+   * The rest pose must leave the arms clear of the torso, so the body generator can build arm and torso apart.
+   * Assumptions, stated: the arm is a capsule of radius 0.030 H on the upper arm and 0.025 H on the forearm and hand
+   * (5.2 and 4.3 cm on the miller, generous for his build). The torso at each height is an ellipse in x and z centred
+   * on the midline, its breadth 0.33 of the girth there and its depth whatever makes the ellipse's perimeter
+   * (Ramanujan's approximation) equal to the girth. The girth is the hip girth at hip joint height, the waist girth at
+   * the navel and the chest girth at Winter's chest height 0.720 H, linear in between and held below the hips. The
+   * test covers the arm between the crotch and the chest height: above that the shoulder patch joins arm and torso.
+   */
+  for (const [label, m] of [['MILLER', MILLER], ['APPRENTICE', APPRENTICE], ['scaled(MILLER, 1.1)', scaled(MILLER, 1.1)]] as const) {
+    it(`${label}: the rest pose keeps the arms clear of the torso`, () => {
+      const r = rigFor(m);
+      const H = m.height;
+      const levels: [number, number][] = [[m.legLength, m.hipGirth], [r.landmarks.navel.rest[1], m.waistGirth], [0.72 * H, m.chestGirth]];
+      const girthAt = (y: number): number => {
+        if (y <= levels[0][0]) return levels[0][1];
+        for (let k = 1; k < levels.length; k++) {
+          const [y0, g0] = levels[k - 1];
+          const [y1, g1] = levels[k];
+          if (y <= y1) return g0 + ((y - y0) / (y1 - y0)) * (g1 - g0);
+        }
+        return levels[levels.length - 1][1];
+      };
+      const perimeter = (a: number, b: number): number => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
+      const halfDepth = (a: number, g: number): number => {
+        let lo = 0;
+        let hi = g;
+        for (let i = 0; i < 60; i++) {
+          const mid = (lo + hi) / 2;
+          if (perimeter(a, mid) < g) lo = mid;
+          else hi = mid;
+        }
+        return lo;
+      };
+      const yLow = r.landmarks.crotch.rest[1];
+      const yHigh = 0.72 * H;
+      let checked = 0;
+      for (const side of ['l', 'r'] as const) {
+        const segments: [Vec3, Vec3, number][] = [
+          [at(r, `upperarm.${side}`), at(r, `forearm.${side}`), 0.03 * H],
+          [at(r, `forearm.${side}`), at(r, `hand.${side}`), 0.025 * H],
+          [at(r, `hand.${side}`), r.landmarks[`fingertip.${side}`].rest, 0.025 * H],
+        ];
+        for (const [p, q, radius] of segments) {
+          for (let t = 0; t <= 1; t += 0.02) {
+            const x = p[0] + (q[0] - p[0]) * t;
+            const y = p[1] + (q[1] - p[1]) * t;
+            const z = p[2] + (q[2] - p[2]) * t;
+            if (y < yLow || y > yHigh) continue;
+            const g = girthAt(y);
+            const a = 0.165 * g;
+            const b = halfDepth(a, g);
+            // Clear when the axis point lies outside the ellipse grown by the arm's radius.
+            const inside = (x / (a + radius)) ** 2 + (z / (b + radius)) ** 2;
+            expect(inside, `${side} y=${y.toFixed(3)}`).toBeGreaterThan(1);
+            checked++;
+          }
+        }
+      }
+      expect(checked).toBeGreaterThan(20);
     });
   }
 

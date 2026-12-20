@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  affineCompose,
   affineMultiply,
+  affineTransformPoint,
   HUMANOID_RIG,
+  JOINT_AXES,
   JOINT_INDEX,
   JOINT_NAMES,
   LANDMARKS,
+  localRotation,
+  quatRotate,
+  REST_ANGLES,
   rigFor,
   SOCKETS,
+  type AnatomicalAngles,
   type JointName,
   type RigInstance,
   type RigMeasurements,
@@ -40,13 +47,42 @@ const EXPECTED_NAMES = [
   'apron.l', 'apron.r', 'apron.back',
 ];
 
-const at = (r: RigInstance, name: JointName): Vec3 => {
-  const o = JOINT_INDEX[name] * 12;
-  return [r.restWorld[o + 9], r.restWorld[o + 10], r.restWorld[o + 11]];
-};
-const dist = (a: Vec3, b: Vec3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-const limitsOf = (name: JointName) => HUMANOID_RIG.joints[JOINT_INDEX[name]].limits;
+const SIDES = ['l', 'r'] as const;
+const DEG = Math.PI / 180;
 const MM = 0.001;
+const posIn = (w: ArrayLike<number>, name: JointName): Vec3 => {
+  const o = JOINT_INDEX[name] * 12;
+  return [w[o + 9], w[o + 10], w[o + 11]];
+};
+const at = (r: RigInstance, name: JointName): Vec3 => posIn(r.restWorld, name);
+const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const len = (a: Vec3): number => Math.hypot(a[0], a[1], a[2]);
+const dist = (a: Vec3, b: Vec3): number => len(sub(a, b));
+const angleDeg = (a: Vec3, b: Vec3): number => Math.acos(Math.min(1, Math.max(-1, dot(a, b) / (len(a) * len(b))))) / DEG;
+const limitsOf = (name: JointName) => HUMANOID_RIG.joints[JOINT_INDEX[name]].limits;
+const sided = (base: string, side: 'l' | 'r'): JointName => `${base}.${side}` as JointName;
+/** A point given in a joint's rest frame, in the figure's frame. */
+const local = (r: RigInstance, name: JointName, p: Vec3): Vec3 => affineTransformPoint(r.inverseBind, JOINT_INDEX[name] * 12, p);
+
+/** Every joint's world transform with `joint` alone posed at `angles` (anatomical degrees) and the rest at rest. */
+function posedWorld(r: RigInstance, joint: JointName, angles: AnatomicalAngles): Float64Array {
+  const world = new Float64Array(JOINT_NAMES.length * 12);
+  const m = new Float64Array(12);
+  HUMANOID_RIG.joints.forEach((j, i) => {
+    const o = i * 12;
+    if (j.name === joint) affineCompose(m, 0, localRotation(r, joint, angles), [r.restLocal[o + 9], r.restLocal[o + 10], r.restLocal[o + 11]]);
+    else m.set(r.restLocal.subarray(o, o + 12));
+    if (j.parent === null) world.set(m, o);
+    else affineMultiply(world, o, world, JOINT_INDEX[j.parent] * 12, m, 0);
+  });
+  return world;
+}
+/** Where a joint's local direction points in the figure's frame, with that joint posed. */
+const posedDirection = (w: Float64Array, name: JointName, d: Vec3): Vec3 => {
+  const o = JOINT_INDEX[name] * 12;
+  return [w[o] * d[0] + w[o + 3] * d[1] + w[o + 6] * d[2], w[o + 1] * d[0] + w[o + 4] * d[1] + w[o + 7] * d[2], w[o + 2] * d[0] + w[o + 5] * d[1] + w[o + 8] * d[2]];
+};
 
 describe('the humanoid rig', () => {
   it('has exactly the 71 joints of the brief, in order', () => {
@@ -79,25 +115,29 @@ describe('the humanoid rig', () => {
     expect(Object.isFrozen(HUMANOID_RIG)).toBe(true);
     expect(Object.isFrozen(HUMANOID_RIG.joints)).toBe(true);
     expect(Object.isFrozen(HUMANOID_RIG.joints[5].limits)).toBe(true);
+    expect(Object.isFrozen(JOINT_AXES)).toBe(true);
+    expect(Object.isFrozen(JOINT_AXES['shin.l'].flex)).toBe(true);
   });
 });
 
 describe('the joint limits', () => {
   it('hold the published ranges: knee and elbow flex 0..150 with no hyperextension, hip, ankle and wrist', () => {
-    for (const side of ['l', 'r'] as const) {
-      expect(limitsOf(`shin.${side}`).flex).toEqual([0, 150]);
-      expect(limitsOf(`forearm.${side}`).flex).toEqual([0, 150]);
-      expect(limitsOf(`thigh.${side}`).flex).toEqual([-30, 120]);
-      expect(limitsOf(`thigh.${side}`).abduct).toEqual([-30, 45]);
-      expect(limitsOf(`foot.${side}`).flex).toEqual([-50, 20]);
-      expect(limitsOf(`hand.${side}`).flex).toEqual([-70, 80]);
+    for (const side of SIDES) {
+      expect(limitsOf(sided('shin', side)).flex).toEqual([0, 150]);
+      expect(limitsOf(sided('forearm', side)).flex).toEqual([0, 150]);
+      expect(limitsOf(sided('thigh', side)).flex).toEqual([-30, 120]);
+      expect(limitsOf(sided('thigh', side)).abduct).toEqual([-30, 45]);
+      expect(limitsOf(sided('foot', side)).flex).toEqual([-50, 20]);
+      expect(limitsOf(sided('hand', side)).flex).toEqual([-70, 80]);
       // Hinges: the knee and the elbow do not swing sideways.
-      expect(limitsOf(`shin.${side}`).abduct).toEqual([0, 0]);
-      expect(limitsOf(`forearm.${side}`).abduct).toEqual([0, 0]);
+      expect(limitsOf(sided('shin', side)).abduct).toEqual([0, 0]);
+      expect(limitsOf(sided('forearm', side)).abduct).toEqual([0, 0]);
       // Pronation and supination live in the forearm twist joint, 80 degrees each way.
-      expect(limitsOf(`forearm.twist.${side}`).twist).toEqual([-80, 80]);
+      expect(limitsOf(sided('forearm.twist', side)).twist).toEqual([-80, 80]);
       // A finger's middle joint does not bend backwards.
-      expect(limitsOf(`index2.${side}`).flex[0]).toBe(0);
+      expect(limitsOf(sided('index2', side)).flex[0]).toBe(0);
+      // The eyes: pitch in flex, yaw in abduct, no torsion.
+      expect(limitsOf(sided('eye', side))).toEqual({ flex: [-35, 45], abduct: [-45, 45], twist: [0, 0] });
     }
   });
 
@@ -116,7 +156,7 @@ describe('the joint limits', () => {
     expect(sum(['upperarm.l', 'upperarm.twist.l'], 'twist')).toEqual([-70, 90]);
   });
 
-  it('are ordered, within a half turn, and the same on both sides', () => {
+  it('are ordered, within a half turn, the same on both sides, and contain the rest angles', () => {
     for (const j of HUMANOID_RIG.joints) {
       for (const axis of ['flex', 'abduct', 'twist'] as const) {
         const [lo, hi] = j.limits[axis];
@@ -124,6 +164,11 @@ describe('the joint limits', () => {
         expect(lo, `${j.name}.${axis}`).toBeGreaterThanOrEqual(-180);
         expect(hi, `${j.name}.${axis}`).toBeLessThanOrEqual(180);
       }
+      const rest = REST_ANGLES[j.name] ?? [0, 0, 0];
+      (['flex', 'abduct', 'twist'] as const).forEach((axis, k) => {
+        expect(rest[k], `${j.name}.${axis}`).toBeGreaterThanOrEqual(j.limits[axis][0]);
+        expect(rest[k], `${j.name}.${axis}`).toBeLessThanOrEqual(j.limits[axis][1]);
+      });
       if (j.name.endsWith('.l')) {
         const mirror = j.name.slice(0, -2) + '.r';
         expect(limitsOf(mirror as JointName), mirror).toEqual(j.limits);
@@ -136,21 +181,22 @@ describe('rigFor', () => {
   const r = rigFor(ADULT);
 
   it('stands with the soles on y = 0 and nothing below the ground', () => {
-    for (const side of ['l', 'r'] as const) {
+    for (const side of SIDES) {
       for (const lm of [`heel.${side}`, `ball.${side}`, `toeTip.${side}`] as const) expect(r.landmarks[lm].rest[1], lm).toBeCloseTo(0, 6);
     }
     for (const name of JOINT_NAMES) expect(at(r, name)[1], name).toBeGreaterThanOrEqual(0);
     expect(r.landmarks.crown.rest[1]).toBeCloseTo(ADULT.height, 3);
   });
 
-  it('honours the pelvis height, arm length and leg length within 1 mm', () => {
+  it('honours the pelvis height, arm length (along the bones) and leg length within 1 mm', () => {
     expect(Math.abs(at(r, 'pelvis')[1] - ADULT.pelvisHeight)).toBeLessThan(MM);
-    for (const side of ['l', 'r'] as const) {
-      expect(Math.abs(dist(at(r, `upperarm.${side}`), at(r, `hand.${side}`)) - ADULT.armLength)).toBeLessThan(MM);
+    for (const side of SIDES) {
+      const along = dist(at(r, sided('upperarm', side)), at(r, sided('forearm', side))) + dist(at(r, sided('forearm', side)), at(r, sided('hand', side)));
+      expect(Math.abs(along - ADULT.armLength)).toBeLessThan(MM);
       // Leg length: hip joint centre to the floor.
-      expect(Math.abs(at(r, `thigh.${side}`)[1] - ADULT.legLength)).toBeLessThan(MM);
+      expect(Math.abs(at(r, sided('thigh', side))[1] - ADULT.legLength)).toBeLessThan(MM);
       // Hand length: wrist to the middle fingertip.
-      expect(Math.abs(dist(at(r, `hand.${side}`), r.landmarks[`fingertip.${side}`].rest) - ADULT.handLength)).toBeLessThan(MM);
+      expect(Math.abs(dist(at(r, sided('hand', side)), r.landmarks[`fingertip.${side}`].rest) - ADULT.handLength)).toBeLessThan(MM);
       // Foot length: heel to toe tip.
       expect(Math.abs(dist(r.landmarks[`heel.${side}`].rest, r.landmarks[`toeTip.${side}`].rest) - ADULT.footLength)).toBeLessThan(MM);
     }
@@ -179,24 +225,25 @@ describe('rigFor', () => {
       if (j.parent === null) world.set(r.restLocal.subarray(0, 12), 0);
       else affineMultiply(world, i * 12, world, JOINT_INDEX[j.parent] * 12, r.restLocal, i * 12);
     });
-    for (let k = 0; k < world.length; k++) expect(Math.abs(world[k] - r.restWorld[k])).toBeLessThan(1e-6);
+    for (let k = 0; k < world.length; k++) expect(Math.abs(world[k] - r.restWorld[k])).toBeLessThan(1e-9);
     const product = new Float64Array(12);
     for (let i = 0; i < JOINT_NAMES.length; i++) {
       affineMultiply(product, 0, r.restWorld, i * 12, r.inverseBind, i * 12);
-      expect([...product].map((v) => Math.round(v * 1e6) / 1e6 + 0), JOINT_NAMES[i]).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
+      expect([...product].map((v) => Math.round(v * 1e9) / 1e9 + 0), JOINT_NAMES[i]).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
     }
   });
 
-  it('places the fingers along a hand of plausible proportions', () => {
-    // The middle finger is the longest, the little finger the shortest, and the knuckle row runs front to back.
-    const tip = (f: string): number => at(r, `${f}3.l` as JointName)[1];
-    expect(tip('middle')).toBeLessThan(tip('index'));
-    expect(tip('middle')).toBeLessThan(tip('ring'));
-    expect(tip('pinky')).toBeGreaterThan(tip('ring'));
-    expect(at(r, 'index1.l')[2]).toBeGreaterThan(at(r, 'pinky1.l')[2]);
-    // The thumb sits forward of the index finger and starts nearer the wrist.
-    expect(at(r, 'thumb1.l')[2]).toBeGreaterThan(at(r, 'index1.l')[2]);
-    expect(at(r, 'thumb1.l')[1]).toBeGreaterThan(at(r, 'index1.l')[1]);
+  it('places the fingers along a hand of plausible proportions (measured in the hand\'s frame)', () => {
+    const inHand = (name: JointName): Vec3 => local(r, 'hand.l', at(r, name));
+    // Down the hand is the hand frame's -Y: the middle finger reaches furthest, the little finger least.
+    const reach = (f: string): number => -inHand(`${f}3.l` as JointName)[1];
+    expect(reach('middle')).toBeGreaterThan(reach('index'));
+    expect(reach('middle')).toBeGreaterThan(reach('ring'));
+    expect(reach('pinky')).toBeLessThan(reach('ring'));
+    // The knuckle row runs front (index) to back (little finger); the thumb sits forward of the index and nearer the wrist.
+    expect(inHand('index1.l')[2]).toBeGreaterThan(inHand('pinky1.l')[2]);
+    expect(inHand('thumb1.l')[2]).toBeGreaterThan(inHand('index1.l')[2]);
+    expect(inHand('thumb1.l')[1]).toBeGreaterThan(inHand('index1.l')[1]);
   });
 
   it('puts the facial joints on the head and the apron joints round the pelvis', () => {
@@ -215,18 +262,19 @@ describe('rigFor', () => {
     expect(at(r, 'apron.back')[2]).toBeLessThan(0);
   });
 
-  it('places every socket and landmark on its declared joint, at the joint rest plus its offset', () => {
+  it('places every socket and landmark on its declared joint: the rest point is the joint\'s rest transform of its offset', () => {
     for (const [table, attachments] of [[SOCKETS, r.sockets], [LANDMARKS, r.landmarks]] as const) {
       for (const [name, joint] of Object.entries(table)) {
         const a = (attachments as Record<string, { joint: JointName; offset: Vec3; rest: Vec3 }>)[name];
         expect(a.joint, name).toBe(joint);
-        const j = at(r, joint);
-        for (let k = 0; k < 3; k++) expect(a.rest[k], name).toBeCloseTo(j[k] + a.offset[k], 6);
+        const p = affineTransformPoint(r.restWorld, JOINT_INDEX[joint] * 12, a.offset);
+        for (let k = 0; k < 3; k++) expect(a.rest[k], name).toBeCloseTo(p[k], 9);
       }
     }
-    // The grip sits in the palm below the wrist, the shoulder load on top of the shoulder, the gaze between the eyes.
-    expect(r.sockets['grip.l'].rest[1]).toBeLessThan(at(r, 'hand.l')[1]);
-    expect(r.sockets['grip.l'].rest[1]).toBeGreaterThan(r.landmarks['fingertip.l'].rest[1]);
+    // The grip sits in the palm beyond the wrist, the shoulder load on top of the shoulder, the gaze between the eyes.
+    const inHand = local(r, 'hand.l', r.sockets['grip.l'].rest);
+    expect(inHand[1]).toBeLessThan(0);
+    expect(inHand[1]).toBeGreaterThan(-ADULT.handLength);
     expect(r.sockets['shoulder.r'].rest[1]).toBeGreaterThan(at(r, 'upperarm.r')[1]);
     expect(r.sockets['shoulder.r'].rest[0]).toBeLessThan(0);
     expect(dist(r.sockets.gaze.rest, [0, at(r, 'eye.l')[1], at(r, 'eye.l')[2]])).toBeLessThan(1e-6);
@@ -250,5 +298,162 @@ describe('rigFor', () => {
     expect(() => rigFor({ ...ADULT, height: -1 })).toThrow(/height/);
     expect(() => rigFor({ ...ADULT, armLength: Number.NaN })).toThrow(/armLength/);
     expect(() => rigFor({ ...ADULT, headScale: 2 })).toThrow(/headScale/);
+  });
+
+  it('caps the head at 1.2 so the chin stays above the base of the neck', () => {
+    expect(() => rigFor({ ...ADULT, headScale: 1.21 })).toThrow(/headScale/);
+    const biggest = rigFor({ ...ADULT, headScale: 1.2 });
+    expect(biggest.landmarks.chin.rest[1] - at(biggest, 'neck')[1]).toBeGreaterThan(0.012 * ADULT.height);
+  });
+});
+
+describe('the A-pose', () => {
+  const r = rigFor(ADULT);
+
+  it('is the hanging pose with the arms abducted 45 degrees and the elbows bent 15', () => {
+    for (const side of SIDES) {
+      expect(REST_ANGLES[sided('upperarm', side)]).toEqual([0, 45, 0]);
+      expect(REST_ANGLES[sided('forearm', side)]).toEqual([15, 0, 0]);
+      const shoulder = at(r, sided('upperarm', side));
+      const elbow = at(r, sided('forearm', side));
+      const wrist = at(r, sided('hand', side));
+      const upper = sub(elbow, shoulder);
+      expect(angleDeg(upper, [0, -1, 0])).toBeCloseTo(45, 9);
+      expect(upper[2]).toBeCloseTo(0, 12);
+      expect(Math.sign(upper[0])).toBe(side === 'l' ? 1 : -1);
+      expect(angleDeg(upper, sub(wrist, elbow))).toBeCloseTo(15, 9);
+      // The elbow bends the anatomical way: the forearm swings forward.
+      expect(wrist[2]).toBeGreaterThan(elbow[2]);
+    }
+  });
+
+  it('keeps every arm bone along its joint frame\'s -Y, and the clavicle along its frame\'s lateral X', () => {
+    for (const side of SIDES) {
+      const chain: [string, string][] = [['upperarm', 'upperarm.twist'], ['upperarm.twist', 'forearm'], ['forearm', 'forearm.twist'], ['forearm.twist', 'hand'], ['hand', 'middle1']];
+      for (const [joint, child] of chain) {
+        const t = local(r, sided(joint, side), at(r, sided(child, side)));
+        expect(Math.abs(t[0]) + Math.abs(t[2]), `${joint}.${side}`).toBeLessThan(1e-9);
+        expect(t[1], `${joint}.${side}`).toBeLessThan(0);
+      }
+      const c = local(r, sided('clavicle', side), at(r, sided('upperarm', side)));
+      expect(Math.abs(c[1]) + Math.abs(c[2])).toBeLessThan(1e-9);
+      expect(Math.sign(c[0])).toBe(side === 'l' ? 1 : -1);
+    }
+  });
+});
+
+describe('the joint axes', () => {
+  const r = rigFor(ADULT);
+  const signed = (name: JointName, ch: 'flex' | 'abduct' | 'twist'): Vec3 => {
+    const a = JOINT_AXES[name][ch];
+    return [a.axis[0] * a.sign, a.axis[1] * a.sign, a.axis[2] * a.sign];
+  };
+
+  it('reproduce every rest local rotation from the neutral pose and the rest angles', () => {
+    const m = new Float64Array(12);
+    JOINT_NAMES.forEach((name, i) => {
+      const o = i * 12;
+      affineCompose(m, 0, localRotation(r, name, REST_ANGLES[name] ?? [0, 0, 0]), [r.restLocal[o + 9], r.restLocal[o + 10], r.restLocal[o + 11]]);
+      for (let k = 0; k < 12; k++) expect(Math.abs(m[k] - r.restLocal[o + k]), `${name}[${k}]`).toBeLessThan(1e-12);
+    });
+  });
+
+  it('are unit axes, the right side mirrors the left ((x, y, z) -> (x, -y, -z)), and the eyes turn together instead', () => {
+    for (const name of JOINT_NAMES) {
+      for (const ch of ['flex', 'abduct', 'twist'] as const) {
+        expect(len(JOINT_AXES[name][ch].axis), `${name}.${ch}`).toBeCloseTo(1, 12);
+        expect(JOINT_AXES[name][ch].motion.length, `${name}.${ch}`).toBeGreaterThan(0);
+      }
+      if (!name.endsWith('.l')) continue;
+      const right = (name.slice(0, -2) + '.r') as JointName;
+      for (const ch of ['flex', 'abduct', 'twist'] as const) {
+        const [x, y, z] = signed(name, ch);
+        const expected: Vec3 = name === 'eye.l' ? [x, y, z] : [x, -y, -z];
+        const got = signed(right, ch);
+        for (let k = 0; k < 3; k++) expect(got[k], `${right}.${ch}`).toBeCloseTo(expected[k], 12);
+      }
+    }
+  });
+
+  it('+flex bends the knee backward and the elbow forward, on both sides', () => {
+    for (const side of SIDES) {
+      const knee = sided('shin', side);
+      const bent = posedWorld(r, knee, [90, 0, 0]);
+      const kneeAt = at(r, knee);
+      const ankle = posIn(bent, sided('foot', side));
+      expect(ankle[2] - kneeAt[2]).toBeLessThan(-0.9 * dist(kneeAt, at(r, sided('foot', side))));
+      expect(ankle[0]).toBeCloseTo(kneeAt[0], 9);
+
+      const elbow = sided('forearm', side);
+      const elbowAt = at(r, elbow);
+      const fore = dist(elbowAt, at(r, sided('hand', side)));
+      expect(posIn(posedWorld(r, elbow, [90, 0, 0]), sided('hand', side))[2] - elbowAt[2]).toBeGreaterThan(0.95 * fore);
+      // At flex 0 the arm is straight: shoulder to wrist is the whole arm.
+      expect(dist(at(r, sided('upperarm', side)), posIn(posedWorld(r, elbow, [0, 0, 0]), sided('hand', side)))).toBeCloseTo(ADULT.armLength, 9);
+    }
+  });
+
+  it('+flex swings the hip and the shoulder forward, +abduct moves the thigh and the upper arm away from the midline, on both sides', () => {
+    for (const side of SIDES) {
+      const out = side === 'l' ? 1 : -1;
+      const hip = sided('thigh', side);
+      expect(posIn(posedWorld(r, hip, [90, 0, 0]), sided('shin', side))[2]).toBeGreaterThan(0.3);
+      expect(out * (posIn(posedWorld(r, hip, [0, 30, 0]), sided('shin', side))[0] - at(r, sided('shin', side))[0])).toBeGreaterThan(0.1);
+
+      const shoulder = sided('upperarm', side);
+      const s = at(r, shoulder);
+      const forward = posIn(posedWorld(r, shoulder, [90, 0, 0]), sided('forearm', side));
+      expect(forward[2] - s[2]).toBeGreaterThan(0.25);
+      expect(forward[0]).toBeCloseTo(s[0], 9);
+      const raised = posIn(posedWorld(r, shoulder, [0, 90, 0]), sided('forearm', side));
+      expect(raised[1]).toBeCloseTo(s[1], 9);
+      expect(out * (raised[0] - s[0])).toBeGreaterThan(0.25);
+    }
+  });
+
+  it('+twist turns the thigh and the upper arm outward, and the trunk toward the figure\'s left; +abduct leans the trunk left', () => {
+    for (const side of SIDES) {
+      const out = side === 'l' ? 1 : -1;
+      const toe = sided('toe', side);
+      expect(out * (posIn(posedWorld(r, sided('thigh', side), [0, 0, 30]), toe)[0] - at(r, toe)[0])).toBeGreaterThan(0.02);
+      // External rotation of the A-posed arm swings the forward-bent forearm outward.
+      const wrist = sided('hand', side);
+      expect(out * (posIn(posedWorld(r, sided('upperarm', side), [0, 45, 40]), wrist)[0] - at(r, wrist)[0])).toBeGreaterThan(0.01);
+    }
+    // The jaw sits about 2.7 cm in front of the spine's axis, so a 20-degree turn carries it about 9 mm left.
+    expect(posIn(posedWorld(r, 'chest', [0, 0, 20]), 'jaw')[0]).toBeGreaterThan(0.005);
+    expect(posIn(posedWorld(r, 'chest', [0, 10, 0]), 'head')[0]).toBeGreaterThan(0.01);
+    expect(posIn(posedWorld(r, 'spine2', [30, 0, 0]), 'head')[2]).toBeGreaterThan(0.1);
+  });
+
+  it('give the eyes a pitch and a yaw: the yaw turns both eyes the same way, the pitch looks down', () => {
+    for (const side of SIDES) {
+      const eye = sided('eye', side);
+      expect(JOINT_AXES[eye].flex.motion).toMatch(/^pitch/);
+      expect(JOINT_AXES[eye].abduct.motion).toMatch(/^yaw/);
+      const yawed = posedDirection(posedWorld(r, eye, [0, 20, 0]), eye, [0, 0, 1]);
+      expect(yawed[0]).toBeCloseTo(Math.sin(20 * DEG), 9);
+      const pitched = posedDirection(posedWorld(r, eye, [20, 0, 0]), eye, [0, 0, 1]);
+      expect(pitched[1]).toBeCloseTo(-Math.sin(20 * DEG), 9);
+    }
+  });
+
+  it('derive the thumb\'s axes from its ray: flex and abduct perpendicular to it, twist along it', () => {
+    for (const side of SIDES) {
+      const t1 = sided('thumb1', side);
+      const ray = local(r, sided('hand', side), at(r, sided('thumb2', side)));
+      const base = local(r, sided('hand', side), at(r, t1));
+      const d = sub(ray, base);
+      const u: Vec3 = [d[0] / len(d), d[1] / len(d), d[2] / len(d)];
+      expect(dot(signed(t1, 'flex'), u)).toBeCloseTo(0, 12);
+      expect(dot(signed(t1, 'abduct'), u)).toBeCloseTo(0, 12);
+      expect(Math.abs(dot(signed(t1, 'twist'), u))).toBeCloseTo(1, 12);
+      // Flexion carries the thumb tip toward the little finger (back), palmar abduction away from the palm.
+      const tipFlexed = quatRotate(localRotation(r, t1, [30, 0, 0]), d);
+      expect(tipFlexed[2]).toBeLessThan(d[2]);
+      const palmar = side === 'l' ? -1 : 1;
+      const tipAbducted = quatRotate(localRotation(r, t1, [0, 30, 0]), d);
+      expect(palmar * (tipAbducted[0] - d[0])).toBeGreaterThan(0);
+    }
   });
 });

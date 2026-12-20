@@ -44,6 +44,25 @@ export function quatFromAxisAngle(axis: Readonly<Vec3>, radians: number): Quat {
   return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(radians / 2)];
 }
 
+/**
+ * The shortest rotation taking direction `a` to direction `b` (both normalised here). Opposite directions have no
+ * unique shortest rotation; a half turn about an axis perpendicular to `a` is returned.
+ */
+export function quatFromTo(a: Readonly<Vec3>, b: Readonly<Vec3>): Quat {
+  const la = Math.hypot(a[0], a[1], a[2]);
+  const lb = Math.hypot(b[0], b[1], b[2]);
+  if (!(la > 0) || !(lb > 0)) throw new RangeError('quatFromTo: a direction has zero length');
+  const ax = a[0] / la, ay = a[1] / la, az = a[2] / la;
+  const bx = b[0] / lb, by = b[1] / lb, bz = b[2] / lb;
+  const d = ax * bx + ay * by + az * bz;
+  if (d < -1 + 1e-12) {
+    // Perpendicular to a: cross with whichever frame axis a is least aligned with.
+    const p: Vec3 = Math.abs(ax) < 0.9 ? [0, az, -ay] : [-az, 0, ax];
+    return quatFromAxisAngle(p, Math.PI);
+  }
+  return quatNormalize([ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx, 1 + d]);
+}
+
 export function quatRotate(q: Readonly<Quat>, v: Readonly<Vec3>): Vec3 {
   const [x, y, z, w] = q;
   // v + 2w(u x v) + 2u x (u x v), with u the vector part.
@@ -85,10 +104,12 @@ export function quatSlerp(a: Readonly<Quat>, b: Readonly<Quat>, t: number): Quat
  * Splits `q` into `swing * twist`: `twist` turns about `axis`, `swing` turns about an axis perpendicular to it.
  * The twist is the projection of `q`'s vector part onto the axis, renormalised. A half-turn swing projects to zero,
  * where the twist is undefined; it is then the identity and the swing is all of `q`. The twist is kept in the
- * `w >= 0` hemisphere, so its angle lies in -180..180 degrees.
+ * `w >= 0` hemisphere, so its angle lies in -180..180 degrees. A zero-length (or non-finite) axis names no twist at
+ * all and is a caller's mistake, so it throws rather than returning NaN or a guessed split.
  */
 export function swingTwist(q: Readonly<Quat>, axis: Readonly<Vec3>): { swing: Quat; twist: Quat } {
   const len = Math.hypot(axis[0], axis[1], axis[2]);
+  if (!(len > 0) || !Number.isFinite(len)) throw new RangeError(`swingTwist: the axis [${axis.join(', ')}] has no direction`);
   const ax = axis[0] / len;
   const ay = axis[1] / len;
   const az = axis[2] / len;

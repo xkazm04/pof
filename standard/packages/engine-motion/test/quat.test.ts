@@ -5,6 +5,7 @@ import {
   affineMultiply,
   affineTransformPoint,
   quatFromAxisAngle,
+  quatFromTo,
   quatMultiply,
   quatNormalize,
   quatRotate,
@@ -58,6 +59,18 @@ describe('quaternions', () => {
     for (let t = 0; t <= 1; t += 0.125) sameRotation(quatSlerp(q, neg(q), t), q, 1e-12);
   });
 
+  it('quatFromTo takes one direction to another by the shortest rotation, and opposite directions by a half turn', () => {
+    const q = quatFromTo([0, -1, 0], [1, -1, 0]);
+    close(quatRotate(q, [0, -1, 0]), [Math.SQRT1_2, -Math.SQRT1_2, 0], 1e-12);
+    sameRotation(q, quatFromAxisAngle([0, 0, 1], 45 * DEG));
+    for (const a of [[1, 0, 0], [0, 1, 0], [0.3, -0.4, 0.866]] as Vec3[]) {
+      const flip = quatFromTo(a, [-a[0], -a[1], -a[2]]);
+      for (const v of flip) expect(Number.isFinite(v)).toBe(true);
+      close(quatRotate(flip, a), [-a[0], -a[1], -a[2]], 1e-9);
+    }
+    expect(() => quatFromTo([0, 0, 0], [1, 0, 0])).toThrow(RangeError);
+  });
+
   it('slerp between nearly equal rotations stays finite and unit length', () => {
     const a = quatFromAxisAngle([0, 0, 1], 10 * DEG);
     const b = quatFromAxisAngle([0, 0, 1], 10 * DEG + 1e-9);
@@ -85,6 +98,12 @@ describe('swing-twist decomposition', () => {
     sameRotation(swingTwist(pureTwist, axis).swing, [0, 0, 0, 1]);
     const pureSwing = quatFromAxisAngle([0, 0, 1], 70 * DEG);
     sameRotation(swingTwist(pureSwing, axis).twist, [0, 0, 0, 1]);
+  });
+
+  it('refuses a zero-length or non-finite axis by name instead of returning NaN', () => {
+    const q = quatFromAxisAngle([1, 0, 0], 30 * DEG);
+    expect(() => swingTwist(q, [0, 0, 0])).toThrow(/swingTwist: the axis .* has no direction/);
+    expect(() => swingTwist(q, [Number.NaN, 1, 0])).toThrow(RangeError);
   });
 
   it('stays finite for a half-turn swing, where the twist is undefined, and returns no twist', () => {

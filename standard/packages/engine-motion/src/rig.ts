@@ -3,15 +3,33 @@
  * which derives the rest skeleton from a body's measurements.
  *
  * Frame: right-handed, metres, +Y up; the figure faces +Z and its left is +X (as trial-world's mannequin); the soles
- * rest on y = 0. In the rest pose the figure stands upright with the arms hanging straight down, the palms facing the
- * thighs (thumbs forward), the fingers straight and the feet pointing forward. Every rest rotation is the identity, so
- * each joint's frame is parallel to the figure's and a rest local transform is a translation.
+ * rest on y = 0.
+ *
+ * Two poses matter. The anatomical **neutral** pose is the one joint angles and limits are measured from (as the AAOS
+ * norms are): upright, arms hanging straight down, palms to the thighs (thumbs forward), elbows straight, fingers
+ * straight, feet forward. The **rest** (bind) pose is the neutral pose plus `REST_ANGLES`: an A-pose with the arms
+ * abducted 45 degrees and the elbows bent 15, so the generated body can build arm and torso apart (see `REST_ANGLES`).
+ * Each joint has a frame. Limb bones run along the frame's -Y (the clavicle along its lateral X, the foot and toes
+ * along +Z, the spine along +Y); the arm chain and the clavicles carry rest rotations so their frames follow their
+ * bones, every other rest rotation is the identity. `JOINT_AXES` says, per joint, which axis of its neutral frame each
+ * anatomical angle turns about, and `localRotation` turns anatomical angles into the joint's local rotation.
  *
  * Every rest position is a fraction of the stature or of a stated measurement; there is no absolute length anywhere,
  * so a body scaled by k gets a skeleton scaled by k. Numbers marked "published" carry their source; numbers marked
  * "design" are our choice for a plausible, stylised figure and are labelled so nobody mistakes them for data.
  */
-import { affineCompose, affineInvert, QUAT_IDENTITY, type Vec3 } from './quat.ts';
+import {
+  affineCompose,
+  affineInvert,
+  QUAT_IDENTITY,
+  quatConjugate,
+  quatFromAxisAngle,
+  quatFromTo,
+  quatMultiply,
+  quatRotate,
+  type Quat,
+  type Vec3,
+} from './quat.ts';
 
 export const JOINT_NAMES = [
   'root', 'pelvis', 'spine1', 'spine2', 'chest', 'neck', 'head',
@@ -33,15 +51,16 @@ export const JOINT_INDEX: Readonly<Record<JointName, number>> = Object.freeze(
 );
 
 /**
- * A joint's range in degrees, `[min, max]` per axis, in anatomical terms:
+ * A joint's range in degrees, `[min, max]` per axis, in anatomical terms, measured from the neutral pose:
  * - `flex`: positive is anatomical flexion (the knee and elbow bend, the hip and shoulder swing the limb forward, the
- *   spine and neck bend forward, the ankle dorsiflexes, the toes and fingers curl, the jaw opens, the eyes look down,
- *   the lids close). Negative is extension; a joint that cannot hyperextend has `min` 0.
+ *   spine and neck bend forward, the ankle dorsiflexes, the toes and fingers curl, the jaw opens, the lids close; for
+ *   the eyes, the pitch: looking down). Negative is extension; a joint that cannot hyperextend has `min` 0.
  * - `abduct`: positive moves the far end away from the midline (the spine and neck lean toward the figure's left, the
- *   wrist deviates toward the thumb, the foot everts, the clavicle elevates).
- * - `twist`: rotation about the bone; positive is external rotation (supination for the forearm; the spine, neck,
- *   head and eyes turn toward the figure's left).
- * Task 2 maps these to quaternion axes per joint.
+ *   wrist deviates toward the thumb, the foot everts, the clavicle elevates; for the eyes, the yaw: both eyes turn
+ *   toward the figure's left together).
+ * - `twist`: rotation about the bone; positive is external rotation (supination for the forearm; the spine, neck and
+ *   head turn toward the figure's left).
+ * `JOINT_AXES` gives each angle's axis and sign; the `motion` text there names the positive direction per joint.
  */
 export interface JointLimits {
   readonly flex: readonly [number, number];
@@ -105,7 +124,7 @@ const LIMITS: Readonly<Record<string, JointLimits>> = {
   neck: lim([-30, 30], [-35, 35], [-30, 30]),
   head: lim([-15, 15], [-10, 10], [-30, 30]),
   jaw: lim([0, 30], [-5, 5], NONE),
-  eye: lim([-35, 45], NONE, [-45, 45]),
+  eye: lim([-35, 45], [-45, 45], NONE),
   lid: lim([-10, 45], NONE, NONE),
   brow: lim([-10, 10], [-10, 10], NONE),
   mouth: lim([-15, 15], [-15, 15], NONE),
@@ -162,6 +181,197 @@ export const HUMANOID_RIG: Rig = Object.freeze({
   ),
 });
 
+/** Anatomical angles in degrees, `[flex, abduct, twist]`, in the sense `JointLimits` defines. */
+export type AnatomicalAngles = readonly [number, number, number];
+
+/**
+ * The rest (bind) pose as anatomical angles from the neutral pose; joints not listed are at 0.
+ *
+ * Shoulder abduction 45 (design): halfway between the arm hanging (0) and horizontal (90), the bind angle most
+ * character rigs use because it halves the worst deformation either way, and it is near the middle of the miller's
+ * working range (arms hanging while he walks, raised to 55..126 degrees under the sack). It also clears the torso:
+ * hanging at 0, the miller's upper arm, 0.185 m from the midline, overlaps his chest surface by about 4 cm.
+ * Elbow flexion 15 (design): a relaxed arm is never locked straight, and a small bend gives the elbow's IK solve its
+ * bending direction from the first frame; it is inside the elbow's 0..150 range.
+ */
+export const REST_ANGLES: Readonly<Partial<Record<JointName, AnatomicalAngles>>> = Object.freeze({
+  'upperarm.l': Object.freeze([0, 45, 0] as const),
+  'upperarm.r': Object.freeze([0, 45, 0] as const),
+  'forearm.l': Object.freeze([15, 0, 0] as const),
+  'forearm.r': Object.freeze([15, 0, 0] as const),
+});
+
+/**
+ * One anatomical angle's rotation: the unit `axis` in the joint's neutral frame and the `sign`, so a positive angle
+ * turns by `sign * angle` about `axis` (right-handed). `motion` names what the positive direction does for this joint.
+ */
+export interface JointAxis {
+  readonly axis: Vec3;
+  readonly sign: 1 | -1;
+  readonly motion: string;
+}
+export interface JointAxes {
+  readonly flex: JointAxis;
+  readonly abduct: JointAxis;
+  readonly twist: JointAxis;
+}
+
+const UP: Vec3 = [0, 1, 0];
+const DOWN: Vec3 = [0, -1, 0];
+const FWD: Vec3 = [0, 0, 1];
+const BACK: Vec3 = [0, 0, -1];
+/** The figure's left, the turning direction of the midline joints and of the eyes' yaw. */
+const FIG_LEFT: Vec3 = [1, 0, 0];
+const scale = (v: Vec3, k: number): Vec3 => [v[0] * k, v[1] * k, v[2] * k];
+const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+function unit(v: Vec3, what: string): Vec3 {
+  const l = Math.hypot(v[0], v[1], v[2]);
+  if (!(l > 1e-12)) throw new Error(`rig: ${what} has no direction`);
+  return scale(v, 1 / l);
+}
+
+/**
+ * The thumb's ray in the hand's frame for the left hand: toward the palm (-x, the left palm faces the midline), down
+ * and forward (design; Task 7 refines the hand). The right hand's is its mirror.
+ */
+const THUMB_RAY_LEFT: Vec3 = [-0.25, -0.85, 0.45];
+
+/**
+ * How each angle turns, per joint, in its neutral frame. A channel is `[from, toward, motion]`: a positive angle turns
+ * `from` toward `toward`, so the axis is `from x toward`. A twist channel names the same thing for a vector across the
+ * bone, and its axis is the bone itself with the sign that makes that turn. `lat` is the side's outward direction
+ * (+X on the left, -X on the right, the figure's left on the midline), so the right side comes out as the mirror of
+ * the left: an axis (x, y, z) on the left is (x, -y, -z) on the right with the same sign. The eyes' yaw uses the
+ * figure's left on both sides, so a positive yaw turns both eyes the same way.
+ */
+type Channel = readonly [from: Vec3, toward: Vec3, motion: string];
+interface AxesSpec { readonly bone: Vec3; readonly flex: Channel; readonly abduct: Channel; readonly twist: Channel }
+
+function axesSpec(base: string, lat: Vec3): AxesSpec {
+  const med = scale(lat, -1);
+  const unused = (from: Vec3, toward: Vec3): Channel => [from, toward, 'unused (range 0)'];
+  const spine: AxesSpec = {
+    bone: UP,
+    flex: [UP, FWD, 'bend forward'],
+    abduct: [UP, FIG_LEFT, "lean toward the figure's left"],
+    twist: [FWD, FIG_LEFT, "turn toward the figure's left"],
+  };
+  const face = (flex: string, abduct: string): AxesSpec => ({
+    bone: FWD,
+    flex: [FWD, DOWN, flex],
+    abduct: abduct === '' ? unused(FWD, lat) : [FWD, lat, abduct],
+    twist: unused(UP, lat),
+  });
+  const limb = (flex: string, abduct: string, twist: string): AxesSpec => ({
+    bone: DOWN,
+    flex: flex === '' ? unused(DOWN, FWD) : [DOWN, FWD, flex],
+    abduct: abduct === '' ? unused(DOWN, lat) : [DOWN, lat, abduct],
+    twist: twist === '' ? unused(FWD, lat) : [FWD, lat, twist],
+  });
+  const finger = (spread: Vec3, abduct: string): AxesSpec => ({
+    bone: DOWN,
+    flex: [DOWN, med, 'curl toward the palm'],
+    abduct: [DOWN, spread, abduct],
+    twist: unused(FWD, lat),
+  });
+  const thumbRay = unit([THUMB_RAY_LEFT[0] * lat[0], THUMB_RAY_LEFT[1], THUMB_RAY_LEFT[2]], 'the thumb ray');
+  const digit = /^(index|middle|ring|pinky)[123]$/.exec(base)?.[1];
+  if (digit === 'index' || digit === 'middle') return finger(FWD, digit === 'index' ? 'spread away from the middle finger' : 'toward the thumb');
+  if (digit) return finger(BACK, 'spread away from the middle finger');
+  switch (base) {
+    case 'root': case 'pelvis': case 'spine1': case 'spine2': case 'chest': case 'neck': case 'head':
+      return spine;
+    case 'jaw':
+      return { bone: FWD, flex: [FWD, DOWN, 'open'], abduct: [FWD, FIG_LEFT, "chin toward the figure's left"], twist: unused(UP, FIG_LEFT) };
+    case 'eye':
+      return { bone: FWD, flex: [FWD, DOWN, 'pitch: look down'], abduct: [FWD, FIG_LEFT, "yaw: look toward the figure's left, both eyes alike"], twist: unused(UP, FIG_LEFT) };
+    case 'lid': return face('close', '');
+    case 'brow': return face('lower', 'move outward');
+    case 'mouth': return face('corner down', 'corner outward');
+    case 'cheek': return face('down', 'outward');
+    case 'clavicle':
+      return { bone: lat, flex: [lat, FWD, 'protraction: the lateral end forward'], abduct: [lat, UP, 'elevation'], twist: [UP, BACK, 'posterior axial rotation: the upper surface rolls back'] };
+    case 'upperarm': return limb('swing the arm forward', 'raise the arm sideways', 'external rotation: the front turns outward');
+    case 'upperarm.twist': return limb('', '', 'external rotation: the front turns outward');
+    case 'forearm': return limb('bend the elbow', '', '');
+    case 'forearm.twist': return limb('', '', 'supination: the thumb turns outward');
+    case 'hand':
+      return { bone: DOWN, flex: [DOWN, med, 'flex the wrist toward the palm'], abduct: [DOWN, FWD, 'radial deviation: toward the thumb'], twist: unused(FWD, lat) };
+    case 'thumb1': case 'thumb2': case 'thumb3':
+      return { bone: thumbRay, flex: [thumbRay, BACK, 'flex across the palm toward the little finger'], abduct: [thumbRay, med, 'palmar abduction: away from the palm'], twist: [med, BACK, 'opposition: the pad turns toward the fingers'] };
+    case 'thigh': return limb('swing the leg forward', 'swing the leg outward', 'external rotation: the front turns outward');
+    case 'shin':
+      return { bone: DOWN, flex: [DOWN, BACK, 'bend the knee'], abduct: unused(DOWN, lat), twist: unused(FWD, lat) };
+    case 'foot':
+      return { bone: FWD, flex: [FWD, UP, 'dorsiflexion: the toes rise'], abduct: [DOWN, lat, 'eversion: the sole turns outward'], twist: unused(DOWN, lat) };
+    case 'toe':
+      return { bone: FWD, flex: [FWD, DOWN, 'curl the toes down'], abduct: unused(FWD, lat), twist: unused(DOWN, lat) };
+    case 'apron': return limb('swing forward', 'swing outward', 'turn outward');
+    default:
+      throw new Error(`rig: no axes for ${base}`);
+  }
+}
+
+/** A signed axis as a frame axis and a sign when it is one, otherwise as itself with sign 1. */
+function asJointAxis(signed: Vec3, motion: string): JointAxis {
+  const k = signed.findIndex((v) => Math.abs(v) > 1 - 1e-12);
+  if (k >= 0) {
+    const axis: Vec3 = [0, 0, 0];
+    axis[k] = 1;
+    return Object.freeze({ axis: Object.freeze(axis) as Vec3, sign: signed[k] > 0 ? 1 : -1, motion });
+  }
+  return Object.freeze({ axis: Object.freeze(signed) as Vec3, sign: 1, motion });
+}
+
+function resolveAxes(name: string, s: AxesSpec): JointAxes {
+  const bone = unit(s.bone, `${name} bone`);
+  const flex = unit(cross(s.flex[0], s.flex[1]), `${name} flex`);
+  // Abduction is made perpendicular to flexion, so the two never share a direction (only the thumb needs it).
+  const a = unit(cross(s.abduct[0], s.abduct[1]), `${name} abduct`);
+  const abduct = unit(sub(a, scale(flex, dot(a, flex))), `${name} abduct`);
+  const turn = dot(cross(s.twist[0], s.twist[1]), bone);
+  if (Math.abs(turn) < 1e-9) throw new Error(`rig: ${name} twist channel does not turn about the bone`);
+  return Object.freeze({
+    flex: asJointAxis(flex, s.flex[2]),
+    abduct: asJointAxis(abduct, s.abduct[2]),
+    twist: asJointAxis(turn > 0 ? bone : scale(bone, -1), s.twist[2]),
+  });
+}
+
+/** Per joint, the axis and sign of each anatomical angle in the joint's neutral frame. */
+export const JOINT_AXES: Readonly<Record<JointName, JointAxes>> = Object.freeze(
+  Object.fromEntries(
+    JOINT_NAMES.map((name) => [name, resolveAxes(name, axesSpec(baseName(name), sideOf(name) === '.r' ? [-1, 0, 0] : FIG_LEFT))]),
+  ) as Record<JointName, JointAxes>,
+);
+
+const DEG = Math.PI / 180;
+
+/**
+ * The rotation anatomical angles make in a joint's neutral frame: twist first, then flex, then abduct, each about the
+ * joint's fixed neutral axes (the mannequin's order). Fixed axes keep each angle's meaning independent of the others:
+ * abduction is always measured in the parent's frontal plane, whatever the twist.
+ */
+export function anatomicalRotation(joint: JointName, [flex, abduct, twist]: AnatomicalAngles): Quat {
+  const a = JOINT_AXES[joint];
+  const about = (c: JointAxis, deg: number): Quat => quatFromAxisAngle(c.axis, c.sign * deg * DEG);
+  return quatMultiply(about(a.abduct, abduct), quatMultiply(about(a.flex, flex), about(a.twist, twist)));
+}
+
+/**
+ * A joint's local rotation (in its parent's frame) for anatomical angles: the joint's neutral orientation in its
+ * parent's frame, then the anatomical rotation. `localRotation(r, j, REST_ANGLES[j] ?? [0, 0, 0])` is the rest local
+ * rotation.
+ */
+export function localRotation(r: RigInstance, joint: JointName, angles: AnatomicalAngles): Quat {
+  const o = JOINT_INDEX[joint] * 4;
+  const n = r.neutralLocal;
+  return quatMultiply([n[o], n[o + 1], n[o + 2], n[o + 3]], anatomicalRotation(joint, angles));
+}
+
 /** Where things attach, each carried by one joint: the hands' grips, the shoulder loads, the belly, the gaze origin. */
 export const SOCKETS = Object.freeze({
   'grip.l': 'hand.l',
@@ -200,7 +410,7 @@ export interface RigMeasurements {
   readonly pelvisHeight: number;
   /** Hip joint centre to the floor. */
   readonly legLength: number;
-  /** Shoulder joint centre to wrist joint centre. */
+  /** Shoulder joint centre to wrist joint centre along the bones (upper arm plus forearm, the arm straightened). */
   readonly armLength: number;
   /** Between the two shoulder joint centres. */
   readonly shoulderWidth: number;
@@ -230,6 +440,11 @@ export interface RigInstance {
   readonly restWorld: Float64Array;
   /** Per joint in rig order, 12 floats each: the inverse of `restWorld`. A palette entry is world times inverse bind. */
   readonly inverseBind: Float64Array;
+  /**
+   * Per joint in rig order, 4 floats each (a quaternion): the joint's neutral orientation in its parent's frame.
+   * The identity except for the clavicles (their frames follow the bone) and the upper arms (undoing the clavicle's).
+   */
+  readonly neutralLocal: Float64Array;
   readonly sockets: Readonly<Record<SocketName, Attachment>>;
   readonly landmarks: Readonly<Record<LandmarkName, Attachment>>;
 }
@@ -317,11 +532,13 @@ function validate(m: RigMeasurements): void {
     if (!Number.isFinite(m[k]) || m[k] <= 0) refuse(k, m[k], 'must be a positive finite number');
   }
   const H = m.height;
-  if (m.headScale < 0.8 || m.headScale > 1.3) refuse('headScale', m.headScale, 'must lie in 0.8..1.3');
+  // The cap keeps the chin at least 0.014 H (2.4 cm on the miller) above the neck base: at 1.3 the neck would be
+  // about 2 mm long.
+  if (m.headScale < 0.8 || m.headScale > 1.2) refuse('headScale', m.headScale, 'must lie in 0.8..1.2');
   if (m.legLength >= m.pelvisHeight) refuse('legLength', m.legLength, `must be below pelvisHeight ${m.pelvisHeight}`);
   if (m.legLength <= WINTER.ankle * H * 2) refuse('legLength', m.legLength, 'leaves no room above the ankle');
   if (DESIGN.neckBase * H - m.pelvisHeight < 0.15 * H) refuse('pelvisHeight', m.pelvisHeight, 'leaves less than 0.15 H of spine below the neck');
-  if ((WINTER.acromion - DESIGN.shoulderDrop) * H - m.armLength - m.handLength <= 0) refuse('armLength', m.armLength, 'puts the fingertips below the floor');
+  if ((WINTER.acromion - DESIGN.shoulderDrop) * H - m.armLength - m.handLength <= 0) refuse('armLength', m.armLength, 'puts the fingertips of a hanging arm below the floor');
   if (m.shoulderWidth >= 0.5 * H) refuse('shoulderWidth', m.shoulderWidth, 'must be below half the height');
   if (m.hipWidth >= 0.4 * H) refuse('hipWidth', m.hipWidth, 'must be below 0.4 of the height');
   if (m.handLength >= 0.2 * H) refuse('handLength', m.handLength, 'must be below 0.2 of the height');
@@ -329,8 +546,18 @@ function validate(m: RigMeasurements): void {
   if (m.footLength >= 0.3 * H) refuse('footLength', m.footLength, 'must be below 0.3 of the height');
 }
 
-/** Rest positions in the figure's frame, and the rest points of the sockets and landmarks. */
-function restLayout(m: RigMeasurements): { joints: Map<JointName, Vec3>; points: Map<string, Vec3> } {
+interface Layout {
+  /** Rest positions in the figure's frame. */
+  readonly joints: Map<JointName, Vec3>;
+  /** Rest orientations in the figure's frame; a joint not listed has the identity. */
+  readonly rotations: Map<JointName, Quat>;
+  /** Neutral orientations in the parent's frame; a joint not listed has the identity. */
+  readonly neutral: Map<JointName, Quat>;
+  /** Rest points of the sockets and landmarks, in the figure's frame. */
+  readonly points: Map<string, Vec3>;
+}
+
+function restLayout(m: RigMeasurements): Layout {
   const H = m.height;
   const hh = WINTER.head * H * m.headScale;
   const chinY = H - hh;
@@ -347,6 +574,8 @@ function restLayout(m: RigMeasurements): { joints: Map<JointName, Vec3>; points:
   const hx = m.hipWidth / 2;
 
   const joints = new Map<JointName, Vec3>();
+  const rotations = new Map<JointName, Quat>();
+  const neutral = new Map<JointName, Quat>();
   const points = new Map<string, Vec3>();
   /** Sets a left-side point and its mirror on the right (x negated). */
   const both = <K extends string>(into: Map<K, Vec3>, base: string, [x, y, z]: Vec3): void => {
@@ -370,35 +599,60 @@ function restLayout(m: RigMeasurements): { joints: Map<JointName, Vec3>; points:
   joints.set('jaw', face(FACE.jaw));
   for (const f of ['eye', 'lid', 'brow', 'mouth', 'cheek'] as const) bothJoints(joints, f, face(FACE[f === 'lid' ? 'eye' : f]));
 
-  // Arms, hanging straight down; the twist joints at the middle of their segments.
+  // Arms. The clavicle's frame follows its bone (lateral X along it). The arm chain starts from the hanging neutral
+  // frame (the upper arm's neutral undoes the clavicle's rotation) and takes the rest angles, so every frame's -Y runs
+  // along its bone. The twist joints sit at the middle of their segments. Hand points are written in the left hand's
+  // frame and mirrored in x for the right, whose frame is the left's mirror.
   const [cx, cy, cz] = DESIGN.clavicle;
-  bothJoints(joints, 'clavicle', [cx * H, cy * H, cz * H]);
-  bothJoints(joints, 'upperarm', [sx, shoulderY, 0]);
-  bothJoints(joints, 'upperarm.twist', [sx, shoulderY - upper / 2, 0]);
-  bothJoints(joints, 'forearm', [sx, shoulderY - upper, 0]);
-  bothJoints(joints, 'forearm.twist', [sx, shoulderY - upper - fore / 2, 0]);
-  const wristY = shoulderY - m.armLength;
-  bothJoints(joints, 'hand', [sx, wristY, 0]);
+  for (const side of ['l', 'r'] as const) {
+    const s = side === 'l' ? 1 : -1;
+    const j = (base: string): JointName => `${base}.${side}` as JointName;
+    const put = (base: string, p: Vec3, q: Quat): void => {
+      joints.set(j(base), p);
+      rotations.set(j(base), q);
+    };
+    const sc: Vec3 = [s * cx * H, cy * H, cz * H];
+    const shoulder: Vec3 = [s * sx, shoulderY, 0];
+    const clavicle = quatFromTo([s, 0, 0], sub(shoulder, sc));
+    neutral.set(j('clavicle'), clavicle);
+    neutral.set(j('upperarm'), quatConjugate(clavicle));
+    const upperRot = anatomicalRotation(j('upperarm'), REST_ANGLES[j('upperarm')] ?? [0, 0, 0]);
+    const foreRot = quatMultiply(upperRot, anatomicalRotation(j('forearm'), REST_ANGLES[j('forearm')] ?? [0, 0, 0]));
+    const down = (from: Vec3, q: Quat, d: number): Vec3 => add(from, quatRotate(q, [0, -d, 0]));
+    const elbow = down(shoulder, upperRot, upper);
+    const wrist = down(elbow, foreRot, fore);
+    put('clavicle', sc, clavicle);
+    put('upperarm', shoulder, upperRot);
+    put('upperarm.twist', down(shoulder, upperRot, upper / 2), upperRot);
+    put('forearm', elbow, foreRot);
+    put('forearm.twist', down(elbow, foreRot, fore / 2), foreRot);
+    put('hand', wrist, foreRot);
+    const inHand = (p: Vec3): Vec3 => add(wrist, quatRotate(foreRot, [s * p[0], p[1], p[2]]));
 
-  // Fingers: knuckles across the hand's breadth, front (index) to back (little finger), each ray straight down. The
-  // middle finger's ray runs through the wrist joint, as the third metacarpal is the hand's axis.
-  const rays = [['index', 0.25], ['middle', 0], ['ring', -0.23], ['pinky', -0.45]] as const;
-  for (const [f, across] of rays) {
-    const seg = BUCHHOLZ[f];
-    let y = wristY - (CARPUS + seg[0]) * HL;
-    for (let k = 1; k <= 3; k++) {
-      bothJoints(joints, `${f}${k}`, [sx, y, across * hb]);
-      y -= seg[k] * HL;
+    // Fingers: knuckles across the hand's breadth, front (index) to back (little finger), each ray straight down the
+    // hand. The middle finger's ray runs through the wrist joint, as the third metacarpal is the hand's axis.
+    const rays = [['index', 0.25], ['middle', 0], ['ring', -0.23], ['pinky', -0.45]] as const;
+    for (const [f, across] of rays) {
+      const seg = BUCHHOLZ[f];
+      let y = -(CARPUS + seg[0]) * HL;
+      for (let k = 1; k <= 3; k++) {
+        put(`${f}${k}`, inHand([0, y, across * hb]), foreRot);
+        y -= seg[k] * HL;
+      }
     }
-  }
-  // The thumb: from the carpus, forward and toward the palm (-x on the left hand), down and forward along its ray.
-  const thumbDir: Vec3 = [-0.25, -0.85, 0.45];
-  const tl = Math.hypot(...thumbDir);
-  let thumb: Vec3 = [sx - 0.1 * hb, wristY - 0.08 * HL, 0.45 * hb];
-  for (let k = 1; k <= 3; k++) {
-    bothJoints(joints, `thumb${k}`, thumb);
-    const len = BUCHHOLZ.thumb[k - 1] * HL;
-    thumb = [thumb[0] + (thumbDir[0] / tl) * len, thumb[1] + (thumbDir[1] / tl) * len, thumb[2] + (thumbDir[2] / tl) * len];
+    // The thumb: from the carpus, forward and toward the palm, along its ray.
+    const ray = unit(THUMB_RAY_LEFT, 'the thumb ray');
+    let thumb: Vec3 = [-0.1 * hb, -0.08 * HL, 0.45 * hb];
+    for (let k = 1; k <= 3; k++) {
+      put(`thumb${k}`, inHand(thumb), foreRot);
+      thumb = add(thumb, scale(ray, BUCHHOLZ.thumb[k - 1] * HL));
+    }
+
+    points.set(j('grip'), inHand([-0.35 * hb, -0.5 * HL, 0]));
+    points.set(j('olecranon'), add(elbow, quatRotate(foreRot, [0, 0, -0.015 * H])));
+    points.set(j('wrist'), wrist);
+    points.set(j('knuckle'), joints.get(j('middle1'))!);
+    points.set(j('fingertip'), inHand([0, -HL, 0]));
   }
 
   // Legs.
@@ -415,7 +669,6 @@ function restLayout(m: RigMeasurements): { joints: Map<JointName, Vec3>; points:
   // Sockets (design placements on the skeleton; the surface-dependent ones use fractions of H until Task 6 measures
   // the generated body).
   const eye = face(FACE.eye);
-  both(points, 'grip', [sx - 0.35 * hb, wristY - 0.5 * HL, 0]);
   both(points, 'shoulder', [0.6 * sx, (WINTER.acromion + 0.02) * H, 0]);
   points.set('abdomen', [0, joints.get('spine1')![1], 0.07 * H]);
   points.set('gaze', [0, eye[1], eye[2]]);
@@ -428,44 +681,47 @@ function restLayout(m: RigMeasurements): { joints: Map<JointName, Vec3>; points:
   points.set('navel', [0, joints.get('spine1')![1], 0.065 * H]);
   points.set('crotch', [0, m.legLength - 0.04 * H, 0]);
   both(points, 'acromion', [sx + 0.01 * H, WINTER.acromion * H, 0]);
-  both(points, 'olecranon', [sx, shoulderY - upper, -0.015 * H]);
-  both(points, 'wrist', [sx, wristY, 0]);
-  both(points, 'knuckle', joints.get('middle1.l')!);
-  both(points, 'fingertip', [sx, wristY - HL, 0]);
   both(points, 'trochanter', [hx + 0.03 * H, m.legLength, 0]);
   both(points, 'patella', [hx, ankleY + shank, 0.025 * H]);
   both(points, 'malleolus', [hx + 0.012 * H, ankleY, 0]);
   both(points, 'heel', [hx, 0, FOOT.heel * FL]);
   both(points, 'ball', [hx, 0, FOOT.ball * FL]);
   both(points, 'toeTip', [hx, 0, FOOT.toeTip * FL]);
-  return { joints, points };
+  return { joints, rotations, neutral, points };
 }
 
-function attach<N extends string>(table: Readonly<Record<N, JointName>>, points: Map<string, Vec3>, joints: Map<JointName, Vec3>): Record<N, Attachment> {
+const rotationOf = (layout: Layout, name: JointName): Quat => layout.rotations.get(name) ?? [...QUAT_IDENTITY] as Quat;
+
+/** Each named point with its offset in its joint's frame. */
+function attach<N extends string>(table: Readonly<Record<N, JointName>>, layout: Layout): Record<N, Attachment> {
   const out = {} as Record<N, Attachment>;
   for (const name of Object.keys(table) as N[]) {
     const joint = table[name];
-    const rest = points.get(name)!;
-    const j = joints.get(joint)!;
-    out[name] = Object.freeze({ joint, offset: [rest[0] - j[0], rest[1] - j[1], rest[2] - j[2]] as Vec3, rest });
+    const rest = layout.points.get(name)!;
+    const offset = quatRotate(quatConjugate(rotationOf(layout, joint)), sub(rest, layout.joints.get(joint)!));
+    out[name] = Object.freeze({ joint, offset, rest });
   }
   return Object.freeze(out);
 }
 
-/** The rest skeleton for a body: rest local and world transforms, inverse binds, sockets and landmarks. */
+/** The rest skeleton for a body: rest local and world transforms, inverse binds, neutral orientations, sockets and landmarks. */
 export function rigFor(m: RigMeasurements): RigInstance {
   validate(m);
-  const { joints, points } = restLayout(m);
+  const layout = restLayout(m);
   const n = JOINT_NAMES.length;
   const restLocal = new Float64Array(n * 12);
   const restWorld = new Float64Array(n * 12);
   const inverseBind = new Float64Array(n * 12);
+  const neutralLocal = new Float64Array(n * 4);
   HUMANOID_RIG.joints.forEach((j, i) => {
-    const p = joints.get(j.name)!;
-    const q = j.parent === null ? [0, 0, 0] : joints.get(j.parent)!;
-    affineCompose(restLocal, i * 12, QUAT_IDENTITY, [p[0] - q[0], p[1] - q[1], p[2] - q[2]]);
-    affineCompose(restWorld, i * 12, QUAT_IDENTITY, p);
+    const p = layout.joints.get(j.name)!;
+    const q = rotationOf(layout, j.name);
+    const pp: Vec3 = j.parent === null ? [0, 0, 0] : layout.joints.get(j.parent)!;
+    const toParent = quatConjugate(j.parent === null ? [...QUAT_IDENTITY] as Quat : rotationOf(layout, j.parent));
+    affineCompose(restLocal, i * 12, quatMultiply(toParent, q), quatRotate(toParent, sub(p, pp)));
+    affineCompose(restWorld, i * 12, q, p);
     affineInvert(inverseBind, i * 12, restWorld, i * 12);
+    neutralLocal.set(layout.neutral.get(j.name) ?? QUAT_IDENTITY, i * 4);
   });
   return Object.freeze({
     rig: HUMANOID_RIG,
@@ -473,7 +729,8 @@ export function rigFor(m: RigMeasurements): RigInstance {
     restLocal,
     restWorld,
     inverseBind,
-    sockets: attach(SOCKETS, points, joints),
-    landmarks: attach(LANDMARKS, points, joints),
+    neutralLocal,
+    sockets: attach(SOCKETS, layout),
+    landmarks: attach(LANDMARKS, layout),
   });
 }
