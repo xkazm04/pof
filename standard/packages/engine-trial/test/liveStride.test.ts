@@ -69,3 +69,30 @@ it('lifts the trailing foot to its rest position even after the stick reaches ze
   expect(travel).toBeGreaterThan(0.25);
   expect(slip).toBeLessThan(0.02);
 });
+
+it('clears both lips of a step when running along it or cutting across it', () => {
+  const step = new Ground([{ type:'box', min:[0,-14], max:[4,14], height:0.15 }]);
+  const joints = ['toe.r','toe.l','shin.r','shin.l','head'] as const;
+  let peak = 0;
+  for (const edge of [0,4]) for (const deg of [0,3,-4,45,65,90]) {
+    const yaw = deg*Math.PI/180, speed = 4.16;
+    const dx = Math.sin(yaw)*speed/60, dz = Math.cos(yaw)*speed/60;
+    const t = { x:edge-60*dx, z:-60*dz, speed, yaw };
+    const stride = startStride(rig,step,t);
+    let a: ReturnType<typeof worldJoints> | undefined;
+    let b: ReturnType<typeof worldJoints> | undefined;
+    for (let i=0;i<120;i++) {
+      t.x += dx;
+      t.z += dz;
+      advanceStride(rig,step,t,stride);
+      const c = worldJoints(jogging(rig,step,t,stride),rig);
+      if (a && b) for (const key of joints) {
+        const [p,q,r] = [a,b,c].map(frame => jointPosition(frame,key));
+        peak = Math.max(peak,Math.hypot(...q.map((v,k) => p[k]-2*v+r[k])));
+      }
+      a = b;
+      b = c;
+    }
+  }
+  expect(peak).toBeLessThan(0.08);
+});

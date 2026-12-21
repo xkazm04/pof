@@ -44,7 +44,7 @@ export function shoe(r: RigInstance, anchor: Target, angle: number): Target {
 
 export function foothold(r: RigInstance, g: Ground, x: number, z: number, heading: number): Target {
   const k = r.measurements.footLength / 0.286;
-  const n = g.normal(x + Math.sin(heading)*0.07, z + Math.cos(heading)*0.07, 0.16*k);
+  const n = g.normal(x + Math.sin(heading)*0.07, z + Math.cos(heading)*0.07, 0.055*k);
   const rotation = quatMultiply(quatFromTo([0,1,0], n), yaw(heading));
   let floor = -Infinity;
   for (const a of [-0.052, 0, 0.052]) for (const b of [-0.06, 0.02, 0.12, 0.175, 0.224]) {
@@ -54,11 +54,41 @@ export function foothold(r: RigInstance, g: Ground, x: number, z: number, headin
   return { position: [x, floor + 0.002, z], rotation };
 }
 
+/** Choose a tread that can hold the boot. A landing below a riser needs
+ * room behind the heel as it descends. Measure along the face normal so
+ * that even a path almost parallel to the step can move out of trouble. */
+function onTread(g: Ground, x: number, z: number, heading: number, k: number) {
+  const sx = Math.sin(heading), sz = Math.cos(heading);
+  const c = [x+sx*0.08*k,z+sz*0.08*k];
+  const f = [sx,sz];
+  for (const p of g.features) {
+    if (p.type !== 'box') continue;
+    for (const axis of [0,1]) {
+      const other = 1-axis;
+      if (c[other] < p.min[other] || c[other] > p.max[other]) continue;
+      for (const sign of [-1,1]) {
+        const a = sign < 0 ? p.min[axis] : p.max[axis];
+        const d = (c[axis]-a)*sign;
+        if (Math.abs(d)>0.42) continue;
+        const test = c.slice();
+        test[axis] = a+0.02*sign;
+        if (p.height-g.height(test[0],test[1])<0.07) continue;
+        const extent = k*(0.059*Math.abs(f[other])+0.15*Math.abs(f[axis]));
+        const high = -extent + 0.035*k*Math.abs(f[axis]);
+        const low = extent + k*(0.022+0.105*Math.abs(f[axis]));
+        if (d > high && d < low) c[axis] += sign*((d-high < low-d ? high : low)-d);
+      }
+    }
+  }
+  return [c[0]-sx*0.08*k,c[1]-sz*0.08*k];
+}
+
 function plant(r: RigInstance, g: Ground, t: Travel, s: Side, ahead: number) {
   const lead = t.speed * strideTime(t.speed);
-  const [x,,z] = offset(t, hand(s) * r.measurements.hipWidth * 0.45, (ahead + 0.22) * lead);
+  const [px,,pz] = offset(t, hand(s) * r.measurements.hipWidth * 0.45, (ahead + 0.22) * lead);
   const heading = t.yaw + hand(s)*0.053;
   const k = r.measurements.footLength/0.286;
+  const [x,z] = onTread(g,px,pz,heading,k);
   function quality(anchor: Target) {
     let gap = 0;
     for (const z of [-0.025,0.154,0.191]) {
@@ -94,7 +124,7 @@ export function advanceStride(r: RigInstance, g: Ground, t: Travel, stride: Stri
     const u = footPhase(stride.phase, side);
     if (u < delta) stride.feet[side] = stride.goal[side];
     if (u < stance || u > 1.94) continue;
-    const blend = ease(1.94,1.1,u);
+    const blend = 0.62*ease(1.94,1.1,u);
     const facing = t.yaw + turn*0.52;
     const next = plant(r,g,{ ...t,yaw:facing },side,2-u);
     stride.goal[side] = blendTarget(stride.goal[side],next,blend);
@@ -126,7 +156,7 @@ function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
   // A braking step must still clear the ground as speed tends to zero.
   // Once both anchors are home there is no more swing in the idle stance.
   const path = minus(next.position,anchor.position);
-  const settle = 0.110*ease(0,0.22,Math.hypot(path[0],path[2]))*Math.sin(Math.PI*v);
+  const settle = 0.115*ease(0.005,0.085,Math.hypot(path[0],path[2]))*Math.sin(Math.PI*v);
   target.position[1] += k * (run*lift + (1-run)*settle);
   // On a bend the straight chord between contacts leaves the moving hip
   // to the outside. Bring the free ankle back under the runner.
@@ -138,8 +168,8 @@ function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
   target.position[0] -= pull*dx;
   target.position[2] -= pull*dz;
   const [x,,z] = target.position;
-  const passing = ease(0, 0.22, v) * ease(1, 0.72, v);
-  const over = g.envelope(x,z) + k * (0.13 + 0.16 * ease(0.86, 0.52, v));
+  const passing = ease(0, 0.32, v) * ease(1, 0.63, v);
+  const over = g.envelope(x,z,3.8) + k * (0.122 + 0.15 * ease(0.86, 0.52, v));
   target.position[1] -= run * passing * smoothMin(0, target.position[1] - over, 0.035);
   return { ...target, bend: -flex*DEG*run };
 }
@@ -188,7 +218,7 @@ export function jogging(r: RigInstance, g: Ground, t: Travel, stride: Stride): P
     const hip = quatRotate(hips, [hand(s)*r.measurements.hipWidth/2, r.measurements.legLength-r.measurements.pelvisHeight, 0]);
     const dist = Math.hypot(fx-pelvis[0]-hip[0], fz-pelvis[2]-hip[2]);
     const high = fy - hip[1] + Math.sqrt(Math.max(0.36*k*k, (leg-0.022*k)**2 - dist**2));
-    pelvis[1] = smoothMin(pelvis[1], high, 0.085*k);
+    pelvis[1] = smoothMin(pelvis[1], high, 0.145*k);
   }
   pose.root = { rotation: heading, position: minus(pelvis, [0,r.measurements.pelvisHeight,0]) };
   const world = worldJoints(pose, r);
