@@ -63,8 +63,8 @@ export function fastenings(pattern: Pattern, vest: (column: number,row: number) 
           return { p:add(p,[0,0,0.002]),w };
         };
         const a = end(side,j), b = end(-side,j+0.88);
-        pattern.oval(a.p,[0.008,0.007,0.0045],gold,a.w,8,4);
-        pattern.oval(b.p,[0.008,0.007,0.0045],bronze,b.w,8,4);
+        pattern.oval(a.p,[0.008,0.007,0.0040],gold,a.w,8,4);
+        pattern.oval(b.p,[0.008,0.007,0.0040],bronze,b.w,8,4);
         pattern.cord(Array.from({ length:7 },(_,i) => {
           const t = i/6;
           const centre = vest(0,j+0.88*t);

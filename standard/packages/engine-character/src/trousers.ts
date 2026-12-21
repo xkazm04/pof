@@ -95,13 +95,19 @@ export function trousers(pattern: Pattern, measurements: BodyMeasurements, cut =
     }
     // The rear at full hip flexion and both knees need a finer contour.
     // Keep the original lattice through the shared inner-thigh gusset.
-    refine(pattern,start,([,y,z])=>y>0.72 && z>-0.064);
+    refine(pattern,start,([x,y,z])=>y>0.72 && z>-0.064 && (Math.abs(x)<.049 || y>.79 || z<.015));
     // Re-evaluate the analytic hinges at each new elevation. Averaging
     // supports from opposite sides of the crease would compete for slots.
     for (let i=first; i<pattern.vertices.length; i++) {
       const v = pattern.vertices[i], [x,y,z] = v.p, s = x>0 ? 'l' : 'r';
       const d = y-kneeAt[1];
       if (Math.abs(d)<0.216) v.w = legs[s](d,-z);
+      // Round the transition where the swinging thigh leaves the pelvis.
+      if (y>.64 && y<.766) {
+        const front = ramp(.005,.058,z)*ramp(.028,.074,Math.abs(x));
+        const weight = ramp(.64,.712,y)*ramp(.766,.709,y);
+        v.w = blend(v.w,rise[s],.125*weight*front);
+      }
     }
   });
   return legs;

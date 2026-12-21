@@ -159,10 +159,10 @@ function fitDress(t: number, row: readonly number[], y: Record<string,number>, p
   const lower = (gap: number, margin: number, tol: number) => fit(Math.min(0,gap-margin),tol*precision);
   const ceiling = (value: number, upper: number, tol: number) => fit(Math.max(0,value-upper),tol*precision);
   for (const [part,gap] of Object.entries(y)) {
-    if (part==='head') lower(gap,0.038,0.0016);
-    else if (part==='tail') lower(gap,0.019,0.0011);
+    if (part==='head') lower(gap,0.047,0.00145);
+    else if (part==='tail') lower(gap,0.027,0.0011);
     else if (part==='neck') lower(gap,0.013,0.0014);
-    else if (part.startsWith('fingers')) lower(gap,0.0039,0.00060);
+    else if (part.startsWith('fingers')) lower(gap,0.0040,0.00051);
     else if (part==='leg' || part==='cap.l' || part==='other' || part==='front') lower(gap,0.012,0.002);
     else if (part==='seat.r' || part==='blade.l') lower(gap,0.018,0.0018);
     else lower(gap,0.0012,0.00067);
@@ -279,6 +279,17 @@ function objective(t: number, row: readonly number[], source: readonly number[],
       const forward = quatRotate(jointRotation(world,'head'),[0,0,1]);
       fit(forward[0],0.063);
     }
+    // Hold the lead shoulder back while the crown goes past the wrists.
+    if (between(t,39,45)) {
+      const dome = point(world,'head',0,.06,-.018);
+      const near = jointPosition(world,'upperarm.r');
+      const far = jointPosition(world,'upperarm.l');
+      const elbow = jointPosition(world,'forearm.l');
+      const target = [97,100,100,89,51,-40,-97][t-39];
+      fit(dome[2]-near[2]-target/1000,.010);
+      fit(Math.min(0,dome[2]-far[2]-target/1000),.012);
+      fit(Math.min(0,dome[2]-elbow[2]-[60,80,127,158,138,63,-7][t-39]/1000),.011);
+    }
     if (between(t,47,64)) {
       const [x,y,z] = lead[t-47];
       const hand = jointPosition(world,'hand.r');
@@ -302,6 +313,11 @@ function objective(t: number, row: readonly number[], source: readonly number[],
       fit(row[29]-82,9);
       fit(Math.max(0,left[2]-course(t)[2]-trailLimit[k]),0.049);
     }
+    // Leave the upswing for the heel catch and push from both feet.
+    if (between(t,54,70)) {
+      const centre = [27,27.5,28.5,29.8,31.2,32.9,35,37.9,41.5,45.8,50.3,55,59.5,63.9,68.1,72.1,75.9];
+      fit(row[0]-centre[t-54],.43);
+    }
     if (between(t,61,68)) {
       const slack = Math.max(0,62-t,t-66);
       const tol = 0.0014*precision + 0.0025*slack**3;
@@ -319,18 +335,23 @@ function objective(t: number, row: readonly number[], source: readonly number[],
       // Chase the rolling shoulder with the right heel. Keep the left
       // knee folded until the recovery foot turns under the pelvis.
       const rise = Math.min(1,(t-45)/6);
-      fit(Math.min(0,row[13]-47-79*rise),1.85);
-      fit(Math.min(0,row[20]-86-52*rise),2.05);
-      fit(Math.min(0,row[10]-113+3.1*Math.abs(t-50)),3.1);
+      const knee = [75,87,99,111,122,131,136,137,133,126,118][t-46];
+      fit(row[13]-knee,2.1);
+      fit(Math.min(0,row[20]-104-40*rise),2.5);
+      fit(Math.min(0,row[10]-117+2.6*Math.abs(t-50)),2.8);
       fit(Math.min(0,row[17]-119+3*Math.abs(t-52)),3.3);
     }
     // As the trailing leg folds, let the knee skirt the buckle.
+    if (between(t,56,62)) {
+      const knee = [118,113,109,108,111,115,117][t-56];
+      fit(row[13]-knee,2.5);
+    }
     if (between(t,57,62)) {
       fit(Math.max(0,row[17]-119),0.32);
       fit(Math.min(0,row[18]-(5-(t-59)*4)),0.85);
     }
     if (between(t,44,68)) {
-      for (const [k,r] of [[0.172,0.061],[0.22,0.083],[0.28,0.087]]) {
+      for (const [k,r] of [[0.172,0.064],[0.22,0.086],[0.28,0.090]]) {
         const [x,y,z] = point(world,'thigh.r',0,-k,0);
         for (const v of dressed.bag) {
           fit(Math.min(0,Math.hypot(x-v[0],y-v[1],z-v[2])-r),0.0028*Math.sqrt(precision));
@@ -523,8 +544,8 @@ function rollLimits(scale: number) {
   for (const [from,to,low,high,tolerance] of [
     [28,37,0.36,2.4,0.031], [38,42,0.67,3.2,0.040],
     [43,45,0.11,2,0.024], [46,46,0,0,0.016],
-    [47,51,0.86,3.9,0.038], [52,56,1.7,4.2,0.035], [57,60,1.4,3.5,0.024],
-    [61,64,1.56,3.4,0.022], [65,67,0.82,2.8,0.020], [68,70,0.35,2.0,0.016], [71,75,0.17,2,0.013], [76,81,0,0,0.008],
+    [47,51,0.86,3.9,0.038], [52,54,1.7,4.0,0.024], [55,56,1.35,3.15,0.018], [57,59,1.2,2.2,0.015],
+    [60,62,2.15,3.4,0.016], [63,64,1.35,2.8,0.018], [65,67,0.47,2.8,0.020], [68,70,0.35,2.0,0.016], [71,75,0.17,2,0.013], [76,81,0,0,0.008],
   ]) limits.push({
     channel:0,order:2,from,to,min:(low-1)*g,max:(high-1)*g,tolerance:tolerance*scale,
   });
@@ -534,8 +555,8 @@ function rollLimits(scale: number) {
   // One weight shift per catch. In particular do not unbend a knee and
   // immediately bend it back as the sole changes the point of support.
   for (const [channel,from,to,sign] of [
-    [13,26,36,1], [13,46,60,1], [20,44,61,1], [20,64,80,-1],
-    [14,69,75,-1], [16,26,38,-1], [16,61,65,1], [39,1,7,1], [28,27,44,-1], [29,58,66,1], [30,36,45,1], [35,53,64,-1], [37,58,66,-1],
+    [13,26,36,1], [13,45,52,1], [13,54,58,-1], [13,60,62,1], [20,44,53,1], [20,55,57,-1], [20,58,61,1], [20,64,80,-1],
+    [14,69,75,-1], [16,26,38,-1], [16,61,65,1], [39,1,7,1], [28,27,44,-1], [28,59,63,1], [29,58,66,1], [30,36,45,1], [35,53,64,-1], [37,58,66,-1],
   ]) limits.push({
     channel,from,to,order:1,min:sign>0 ? 0.06 : -12,max:sign>0 ? 12 : -0.06,tolerance:0.020*scale,
   });
