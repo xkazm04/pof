@@ -725,7 +725,7 @@ export const OUTPUTS: Record<DrawPass, string> = {
   present: '',
 };
 
-export interface LitModuleOptions { look: LookId; layout: MeshLayout; masked: boolean; pass: DrawPass }
+export interface LitModuleOptions { look: LookId; layout: MeshLayout; masked: boolean; pass: DrawPass; doubleSided?: boolean }
 
 /**
  * The module of a lit variant: its vertex entry `vs` and its fragment entry `fs`, which is `litFragment` of
@@ -741,7 +741,7 @@ export function litModuleWgsl(o: LitModuleOptions, look: LookDefinition = LOOKS[
 ${lookConstantsWgsl(look)}
 ${litVertex(o.layout)}${SHARED_TERMS}${SURFACE_TERMS}${stylised ? STYLISED_TERMS : REALISTIC_TERMS}${ruleTerms(o.layout)}
 @fragment
-fn fs(v: LitOut) -> ${capture ? 'FsOut' : '@location(0) vec4<f32>'} {
+fn fs(v: LitOut${o.doubleSided ? ', @builtin(front_facing) front: bool' : ''}) -> ${capture ? 'FsOut' : '@location(0) vec4<f32>'} {
   // The look's sampling controls: the normal texture with normalMipBias added to its level, the coarse base colour
   // with colourMipBias added. A look whose colourMipBias is 0 has the fine colour as its coarse one.
   let baseTexel = textureSample(t0, samp, v.uv);
@@ -758,7 +758,11 @@ ${o.masked ? '  if (!covered(fragmentAlpha(baseTexel.a, v))) { discard; }\n' : '
   s.baseColor = baseColorOf(baseTexel.rgb, v);
   s.baseColorCoarse = ${stylised ? 'baseColorOf(coarseTexel.rgb, v)' : 's.baseColor'};
   s.normal = shadingNormal(normalTexel.rgb, n, v);
-  s.geometricNormal = ${o.layout !== 'terrain' ? 'n' : 's.normal'};
+  s.geometricNormal = ${o.layout !== 'terrain' ? 'n' : 's.normal'};${o.doubleSided ? `
+  if (!front) {
+    s.geometricNormal = -s.geometricNormal;
+    s.normal = -s.normal;
+  }` : ''}
   s.occlusion = orm.r;
   s.roughness = orm.g;
   s.metallic = orm.b;

@@ -716,7 +716,7 @@ export const OUTPUTS: Record<DrawPass, string> = {
   present: 'layout(location = 0) out vec4 o_color;',
 };
 
-export interface LitFragmentOptions { look: LookId; layout: MeshLayout; masked: boolean; pass: DrawPass }
+export interface LitFragmentOptions { look: LookId; layout: MeshLayout; masked: boolean; pass: DrawPass; doubleSided?: boolean }
 
 /**
  * The fragment shader of a lit variant: `litFragment` of `litRules.ts`. It samples, decides coverage, builds the
@@ -746,7 +746,11 @@ ${o.masked ? '  if (!covered(fragmentAlpha(baseTexel.a))) discard;\n' : ''}
   s.baseColor = baseColorOf(baseTexel.rgb);
   s.baseColorCoarse = ${stylised ? 'baseColorOf(coarseTexel.rgb)' : 's.baseColor'};
   s.normal = shadingNormal(normalTexel.rgb, n);
-  s.geometricNormal = ${o.layout !== 'terrain' ? 'n' : 's.normal'};
+  s.geometricNormal = ${o.layout !== 'terrain' ? 'n' : 's.normal'};${o.doubleSided ? `
+  if (!gl_FrontFacing) {
+    s.geometricNormal = -s.geometricNormal;
+    s.normal = -s.normal;
+  }` : ''}
   s.occlusion = orm.r;
   s.roughness = orm.g;
   s.metallic = orm.b;

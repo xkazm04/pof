@@ -133,7 +133,7 @@ type GlShadowPlan = NonNullable<DrawPlan<GlMesh, PoofMaterial>['shadow']>;
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** `presentSamples`: 1, or 4 to ask the context to multisample `render` (`ExecutorInit.presentSamples`); captures draw single-sampled into their own framebuffer. */
-export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, skyClear?: [number, number, number, number]): Executor {
+export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, skyClear?: [number, number, number, number], doubleSidedSkin = false): Executor {
   const black: [number, number, number, number] = [0, 0, 0, 1];
   const background = (f: FrameRequest) => skyClear && drawsSky(f) ? skyClear : black;
   /** The samples the context granted to the default framebuffer: what `render` draws with. */
@@ -653,7 +653,11 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
         bindInstances(g, c.first, skinned);
         lod.pointed = pointedAt(c.first, skinned);
       }
-      if (count > 0) g.drawElementsInstanced(g.TRIANGLES, count, lod.type, from * lod.indexBytes, c.rows.length);
+      if (count > 0) {
+        if (skinned && doubleSidedSkin) g.disable(g.CULL_FACE);
+        g.drawElementsInstanced(g.TRIANGLES, count, lod.type, from * lod.indexBytes, c.rows.length);
+        if (skinned && doubleSidedSkin) g.enable(g.CULL_FACE);
+      }
       triangles += (count / 3) * c.rows.length;
     }
     g.bindVertexArray(null);
@@ -807,7 +811,7 @@ export function createGlExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, 
         g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE);
         // A life starts here: what an earlier, failed init linked does not count.
-        programs = createGlPrograms(g);
+        programs = createGlPrograms(g, doubleSidedSkin);
         programs.warm();
         maxAnisotropy = g.getExtension(ANISOTROPY_EXTENSION) !== null ? Math.max(1, Math.floor(g.getParameter(MAX_TEXTURE_MAX_ANISOTROPY) as number)) : 1;
         samplersOf(g, 1);

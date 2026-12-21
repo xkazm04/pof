@@ -153,7 +153,7 @@ export function createLayouts(dev: GPUDevice, stages: { vertex: number; fragment
 }
 
 /** `presentSamples`: the sample count of every `present` pipeline (1, or 4 with the multisampling experiment); captures and the shadow pass use 1. */
-export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present: GPUTextureFormat, race: <T>(p: Promise<T>) => Promise<T>, presentSamples: 1 | 4 = 1): GpuPipelines {
+export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present: GPUTextureFormat, race: <T>(p: Promise<T>) => Promise<T>, presentSamples: 1 | 4 = 1, doubleSidedSkin = false): GpuPipelines {
   const pipelines = new Map<string, GPURenderPipeline>();
   let count = 0;
   let unlit: GPUShaderModule | undefined;
@@ -169,14 +169,14 @@ export function createGpuPipelines(dev: GPUDevice, layouts: GpuLayouts, present:
     const skin = v.layout === 'skin1';
     const litCode = (): string => (v.water
       ? waterModuleWgsl({ look: v.shading as LookId, pass: v.pass, ...(skin ? { layout: 'skin1' as const } : {}) })
-      : litModuleWgsl({ look: v.shading as LookId, layout: v.layout, masked, pass: v.pass }));
+      : litModuleWgsl({ look: v.shading as LookId, layout: v.layout, masked, pass: v.pass, doubleSided: skin && doubleSidedSkin }));
     const module = lit ? dev.createShaderModule({ label: `poof ${variantKey(v)}`, code: litCode() }) : skin ? unlitSkinModule() : unlitModule();
     return {
       label: `poof ${variantKey(v)}`,
       layout: lit ? layouts.lit[v.layout] : layouts.pipelines[v.layout],
       vertex: { module, entryPoint: lit ? 'vs' : `vs_${v.layout}`, buffers: vertexBuffers(v.layout, lit) },
       fragment: { module, entryPoint: lit ? 'fs' : UNLIT_ENTRY[v.pass][v.coverage], targets: targetsOf(v.pass, present) },
-      primitive: { topology: 'triangle-list', cullMode: 'back', frontFace: 'ccw' },
+      primitive: { topology: 'triangle-list', cullMode: skin && doubleSidedSkin ? 'none' : 'back', frontFace: 'ccw' },
       depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'less' },
       multisample: { count: v.pass === 'present' ? presentSamples : 1 },
     };

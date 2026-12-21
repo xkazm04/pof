@@ -153,7 +153,7 @@ function scoped<T>(dev: GPUDevice, filters: readonly GPUErrorFilter[], body: () 
 }
 
 /** `presentSamples`: 1, or 4 to draw `render` multisampled (`ExecutorInit.presentSamples`); captures and the shadow pass are single-sampled. */
-export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, skyClear?: [number, number, number, number]): Executor {
+export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1, skyClear?: [number, number, number, number], doubleSidedSkin = false): Executor {
   const black: [number, number, number, number] = [0, 0, 0, 1];
   const background = (f: FrameRequest) => skyClear && drawsSky(f) ? skyClear : black;
   let device: GPUDevice | undefined;
@@ -693,7 +693,7 @@ export function createGpuExecutor(world: RenderWorld, presentSamples: 1 | 4 = 1,
         blank = { texture: white, view: white.createView(), srgb: false, bytes: 0 };
         dev.queue.writeTexture({ texture: white }, new Uint8Array([255, 255, 255, 255]), { bytesPerRow: 4, rowsPerImage: 1 }, [1, 1]);
         // A life starts here: what an earlier, failed init built does not count.
-        pipelines = createGpuPipelines(dev, l, presentFormat, race, presentSamples);
+        pipelines = createGpuPipelines(dev, l, presentFormat, race, presentSamples, doubleSidedSkin);
         await pipelines.warm();
         ensureInstances(dev, 0);
         popped = true;

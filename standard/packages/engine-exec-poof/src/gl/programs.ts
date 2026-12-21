@@ -85,7 +85,7 @@ function link(g: WebGL2RenderingContext, vertex: string, fragment: string): WebG
 /** The unlit vertex shader of each layout: `skin1` is `pms1`'s with skinning. */
 const VERTEX_SHADERS: Record<MeshLayout, string> = { pms1: PMS1_VERTEX_SHADER, terrain: TERRAIN_VERTEX_SHADER, skin1: SKIN1_VERTEX_SHADER };
 
-export function createGlPrograms(g: WebGL2RenderingContext): GlPrograms {
+export function createGlPrograms(g: WebGL2RenderingContext, doubleSidedSkin = false): GlPrograms {
   const programs = new Map<string, GlProgram>();
   let count = 0;
 
@@ -126,7 +126,7 @@ export function createGlPrograms(g: WebGL2RenderingContext): GlPrograms {
     const skinned = v.layout === 'skin1';
     if (v.shading === 'unlit') return build(key, VERTEX_SHADERS[v.layout], unlitFragmentShader(v.pass, masked), false, skinned);
     if (v.water) return build(key, litVertexGlsl(v.layout), waterFragmentGlsl({ look: v.shading, pass: v.pass }), true, skinned);
-    return build(key, litVertexGlsl(v.layout), litFragmentGlsl({ look: v.shading, layout: v.layout, masked, pass: v.pass }), true, skinned);
+    return build(key, litVertexGlsl(v.layout), litFragmentGlsl({ look: v.shading, layout: v.layout, masked, pass: v.pass, doubleSided: skinned && doubleSidedSkin }), true, skinned);
   }
 
   return {

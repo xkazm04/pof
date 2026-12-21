@@ -125,7 +125,7 @@ export function skyClear(description: string): Vec3 {
 }
 
 export async function makeStage(canvas: HTMLCanvasElement, course: Course, cast: Record<Body, Character>) {
-  const ex = createPoofExecutor({ skyClear: skyClear(course.look.sky) });
+  const ex = createPoofExecutor({ skyClear: skyClear(course.look.sky), doubleSidedSkin: true });
   const viewport = { width: canvas.width, height: canvas.height };
   const init = await ex.init({ canvas, api:'webgl2', presentSamples:4, ...viewport });
   if (!init.ok) throw new Error(init.detail);

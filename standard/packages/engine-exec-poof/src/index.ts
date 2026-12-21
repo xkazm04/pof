@@ -18,10 +18,13 @@ export interface PoofOptions {
    * [0,1]. It replaces the visible sky only. Lighting stays on the
    * frame, so the sky still illuminates geometry and reflections. */
   skyClear?: readonly [number, number, number];
+  /** Show the inside of skinned garments in every view. Static surfaces
+   * keep back face culling. Shadow casters already use both sides. */
+  doubleSidedSkin?: boolean;
 }
 
 export function createPoofExecutor(options: PoofOptions = {}): Executor {
-  const { skyClear } = options;
+  const { skyClear, doubleSidedSkin = false } = options;
   let backend: Executor | undefined;
 
   const live = (): Executor => {
@@ -48,7 +51,7 @@ export function createPoofExecutor(options: PoofOptions = {}): Executor {
         return { ok: false, reason: 'init-failed', detail: `capacity: ${e instanceof Error ? e.message : String(e)}` };
       }
       const clear: [number, number, number, number] | undefined = skyClear ? [skyClear[0], skyClear[1], skyClear[2], 1] : undefined;
-      const next = o.api === 'webgpu' ? createGpuExecutor(world, samples, clear) : createGlExecutor(world, samples, clear);
+      const next = o.api === 'webgpu' ? createGpuExecutor(world, samples, clear, doubleSidedSkin) : createGlExecutor(world, samples, clear, doubleSidedSkin);
       const r = await next.init(o);
       if (r.ok) backend = next;
       return r;

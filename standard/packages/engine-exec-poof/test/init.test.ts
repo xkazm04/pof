@@ -279,6 +279,31 @@ describe('engine-exec-poof init without a GPU', () => {
 });
 
 describe('engine-exec-poof WebGL2 resources on a recording context', () => {
+  it.each([false, true])('draws the inside of garments only when requested, doubleSidedSkin=%s', async doubleSidedSkin => {
+    let culling = false;
+    const draws: boolean[] = [], sources: string[] = [];
+    const gl = fakeGl({
+      getParameter: () => 4096,
+      enable: (cap: number) => { if (cap === gl.CULL_FACE) culling = true; },
+      disable: (cap: number) => { if (cap === gl.CULL_FACE) culling = false; },
+      drawElementsInstanced: () => draws.push(culling),
+      shaderSource: (_shader: unknown, source: string) => sources.push(source),
+    });
+    const ex = createPoofExecutor({ doubleSidedSkin });
+    expect((await ex.init({ api: 'webgl2', width: 64, height: 64, canvas: canvasWith(() => gl) })).ok).toBe(true);
+    const d = buildSkinScene().identity;
+    expect((await ex.applyResources(d.resources)).ok).toBe(true);
+    expect(ex.applyWorld(d.world).ok).toBe(true);
+    const [bar, garment] = d.pairs[1];
+    for (const f of [garment, bar]) {
+      expect(ex.render(f)).toEqual({ drawn: true });
+      await ex.capture(f);
+    }
+    expect(draws).toEqual([!doubleSidedSkin, !doubleSidedSkin, true, true]);
+    expect(sources.filter(s => s.includes('!gl_FrontFacing'))).toHaveLength(doubleSidedSkin ? 2 : 0);
+    ex.destroy();
+  });
+
   it('uses the flat sky on lit render and capture only, keeping debug and unlit black', async () => {
     const clearColor = vi.fn(), clearBufferfv = vi.fn(), drawArrays = vi.fn();
     const gl = fakeGl({ clearColor, clearBufferfv, drawArrays, getParameter: () => 4096 });
@@ -781,6 +806,25 @@ const WEBGPU = { api: 'webgpu', width: 256, height: 256 } as const;
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 describe('engine-exec-poof WebGPU without a GPU', () => {
+  it.each([false, true])('limits double sided pipelines to skinned rows, doubleSidedSkin=%s', async doubleSidedSkin => {
+    const fake = fakeDevice();
+    vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
+    const ex = createPoofExecutor({ doubleSidedSkin });
+    expect((await ex.init({ ...WEBGPU, canvas: gpuCanvas() })).ok).toBe(true);
+    const d = buildSkinScene().identity;
+    expect((await ex.applyResources(d.resources)).ok).toBe(true);
+    expect(ex.applyWorld(d.world).ok).toBe(true);
+    const [bar, garment] = d.pairs[1];
+    for (const f of [garment, bar]) {
+      expect(ex.render(f)).toEqual({ drawn: true });
+      await ex.capture(f);
+    }
+    const mode = doubleSidedSkin ? 'none' : 'back';
+    const surfaces = fake.framePipelines.filter(p => p.primitive?.frontFace === 'ccw');
+    expect(surfaces.map(p => p.primitive?.cullMode)).toEqual([mode, mode, 'back', 'back']);
+    ex.destroy();
+  });
+
   it('clears lit present and capture to the chosen sky and omits the sky triangle', async () => {
     const fake = fakeDevice();
     vi.stubGlobal('navigator', gpuWith(async () => adapterFor(fake.device)));
