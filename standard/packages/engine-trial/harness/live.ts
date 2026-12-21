@@ -1,19 +1,24 @@
 import { playback } from '../src/rollScore.ts';
 import { Ground, type Course, type XZ } from '../src/liveGround.ts';
-import { rowan } from '../src/liveRowan.ts';
+import { castFrom, type PackedCast } from '../src/kestrelPack.ts';
+import { rowan, type Character } from '../src/liveRowan.ts';
 import { player, record } from '../src/liveMotion.ts';
 import { makeStage } from '../src/liveStage.ts';
 import type { Body, Input, PoofTest, Setup } from '../src/liveContract.ts';
 
+declare const __KESTREL__: boolean;
 declare global {
   interface Window { poofTest: PoofTest }
 }
 const canvas = document.querySelector('canvas')!;
 const help = document.querySelector('aside')!;
-const { course, rows } = JSON.parse(document.getElementById('data')!.textContent!) as { course: Course; rows: number[][] };
+const source = document.getElementById('data')!;
+const payload = JSON.parse(source.textContent!) as { course: Course; rows: number[][]; pack?: PackedCast };
+source.remove();
+const { course, rows } = payload;
 const ground = new Ground(course.stations.flatMap(s => s.primitives));
 const action = playback(rows);
-const cast = { A: rowan('A'), B: rowan('B') };
+let cast: Record<Body,Character>;
 let manual = true;
 let frame = 0;
 let players: ReturnType<typeof player>[] = [];
@@ -85,6 +90,8 @@ function controls() {
 }
 
 async function begin() {
+  cast = __KESTREL__ ? await castFrom(payload.pack!) : { A:rowan('A'), B:rowan('B') };
+  delete payload.pack;
   stage = await makeStage(canvas,course,cast);
   restart();
   controls();

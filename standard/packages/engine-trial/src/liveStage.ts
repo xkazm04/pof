@@ -132,9 +132,16 @@ export async function makeStage(canvas: HTMLCanvasElement, course: Course, cast:
   const features = course.stations.flatMap(s => s.primitives);
   const rocks = features.some(f => f.type === 'ellipsoid');
   const commands = courseCommands(features);
+  const shared = new Set<number>();
   for (const c of Object.values(cast)) {
     const { mesh, materials, textures } = c.surface.model;
-    commands.push(mesh, ...textures, ...materials);
+    commands.push(mesh);
+    // Both skeletons can share the same atlas and material.
+    for (const resource of [...textures,...materials]) {
+      if (shared.has(resource.id)) continue;
+      shared.add(resource.id);
+      commands.push(resource);
+    }
   }
   const applied = await ex.applyResources({ seq:1, commands });
   if (!applied.ok) throw new Error(JSON.stringify(applied));
