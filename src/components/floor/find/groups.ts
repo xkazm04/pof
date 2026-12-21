@@ -6,6 +6,7 @@ import type { FindDoc, FindKind } from './docs';
 import type { GameIndex, SearchPlace } from './engine';
 import { STATE_WORDS, filterText, openFilter, parseQuery } from './query';
 import { norm } from './text';
+import { encodeAt } from '@/lib/floor/url';
 
 export type FindScope = '' | FindKind;
 export interface FindGroup { key: string; label: string; game: string; gameTitle: string; symbol?: string; total: number; best: number; docs: FindDoc[] }
@@ -15,6 +16,8 @@ export type FindItem =
   | { is: 'hit'; doc: FindDoc }
   | { is: 'more'; group: string; label: string }
   | { is: 'filter'; query: string; code: string; label: string };
+/** One name per line of the list, so a selection stays on its result while more of them stream in. */
+export const itemKey = (it: FindItem): string => (it.is === 'hit' ? `${it.doc.g}:${it.doc.kind}:${encodeAt(it.doc.at) ?? ''}:${it.doc.id}` : it.is === 'more' ? `more:${it.group}` : it.code);
 export interface FindSection { key: string; label: string; aside?: string; symbol?: string; items: FindItem[] }
 
 export const ROOMS = 'rooms';
@@ -94,7 +97,7 @@ export function completions(q: string, indexes: readonly GameIndex[], gameId: st
     else if (d.kind === 'area') values.set(d.name.toLowerCase(), d.name);
   }
   const hit = [...values].filter(([v, label]) => norm(v).startsWith(open.value) || norm(label).startsWith(open.value));
-  if (hit.length === 1 && norm(hit[0][0]) === open.value) return [];
+  if (hit.some(([v]) => norm(v) === open.value)) return [];
   return hit.slice(0, 7).map(([v, label]) => { const code = filterText(open.word, v); return { is: 'filter', query: `${open.head}${code} `, code, label }; });
 }
 
@@ -112,7 +115,7 @@ export function tips(ix: GameIndex | undefined, room: string | undefined, games:
   if (type) out.push({ query: filterText('type', type.toLowerCase()), means: 'one kind of record' });
   const other = games.find((g) => g.id !== ix.gameId);
   if (other) out.push({ query: `game:${other.id}`, means: other.title });
-  return out;
+  return out.slice(0, 4);
 }
 
 /** Before a word is typed: where you were, what waits for you, every room. */
@@ -123,7 +126,9 @@ export function homeSections(ix: GameIndex | undefined, recent: readonly FindDoc
   if (!ix || scope) return out;
   const waits = ix.docs.filter((d) => d.waits);
   if (waits.length) out.push({ key: 'waits', label: 'Waiting for you', aside: String(waits.length), items: [...hits(waits.slice(0, 3)), ...(waits.length > 3 ? hits([hallDoc(ix)]) : [])] });
-  const rooms = ix.docs.filter((d) => d.kind === 'area');
+  // Rooms with something in them first; the plan's own order within each.
+  const rank = (d: FindDoc) => (d.symbol?.v === '' ? 0 : d.symbol?.v === 'plan' ? 1 : 2);
+  const rooms = ix.docs.filter((d) => d.kind === 'area').sort((a, b) => rank(a) - rank(b));
   if (rooms.length) out.push({ key: ROOMS, label: 'Rooms', aside: String(rooms.length), items: hits(rooms) });
   return out;
 }

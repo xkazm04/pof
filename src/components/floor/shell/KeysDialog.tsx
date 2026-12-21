@@ -10,7 +10,7 @@ import k from '../keys/Keys.module.css';
 import { liveKeys, shortcutsFor, useFloorKeys } from '../keys';
 import { DemoTag, KEY_BAR, KEY_STEPS, SegBar, Skyline, Swatch } from '../plan/bars';
 import { STATE_MEANS } from './Footer';
-import { AREA_STATE, AREA_STATES, COVERAGE_STATE, COVERAGE_STATES } from '@/lib/floor/states';
+import { AREA_STATE, AREA_STATES, COVERAGE_STATE, COVERAGE_STATES, type CoverageState } from '@/lib/floor/states';
 import { BUILT_IN_GAME_IDS } from '@/lib/games/types';
 import { useGamesList } from '@/stores/gamesListStore';
 
@@ -37,12 +37,17 @@ function PlanMarks() {
   );
 }
 
+const COVER_MEANS: Readonly<Record<CoverageState, string>> = {
+  done: 'finished, and the source says so', partial: 'started, or made and sent back', missing: 'the source says it does not exist yet', unknown: 'nothing measures it, which is not the same as missing',
+  'n/a': 'this record does not need it', proposed: 'written in a plan, not built',
+};
+
 function CoverageMarks() {
   return (
     <section aria-label="What the marks mean">
       <h3>What the marks mean</h3>
       <dl className={k.marks}>
-        {COVERAGE_STATES.map((s) => <Mark key={s} mark={<i className={k.glyph} data-state={s}>{COVERAGE_STATE[s].glyph}</i>} name={COVERAGE_STATE[s].word}>{COVERAGE_STATE[s].meaning}</Mark>)}
+        {COVERAGE_STATES.map((s) => <Mark key={s} mark={<i className={k.glyph} data-state={s}>{COVERAGE_STATE[s].glyph}</i>} name={COVERAGE_STATE[s].word}>{COVER_MEANS[s]}</Mark>)}
       </dl>
     </section>
   );

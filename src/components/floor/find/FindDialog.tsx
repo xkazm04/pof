@@ -6,10 +6,10 @@
  * has a page. Before a word is typed it shows where you were, what waits for you and every room. Keys come from the
  * keymap registry's `find` scope; the search is `engine.ts`, its language `query.ts`, the loading `loader.ts`.
  */
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import f from './Find.module.css';
 import type { FindDoc } from './docs';
-import { completions, findAll, homeSections, sectionsOf, tips, type FindItem, type FindScope, type FindSection } from './groups';
+import { completions, findAll, homeSections, itemKey, sectionsOf, tips, type FindItem, type FindScope, type FindSection } from './groups';
 import { parseQuery } from './query';
 import { recentDocs, useRecent } from './recent';
 import { useFindIndex } from './useFindIndex';
@@ -46,7 +46,9 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
   const [scope, setScope] = useState<FindScope>('');
   const [onlyHere, setOnlyHere] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(NONE);
-  const [picked, setPicked] = useState(0);
+  /** The line the person chose, by name; none until they move: then the best match is the selection. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const [wait, setWait] = useState(false);
   const at = useFloorAt();
   const roomId = at.layer === 'room' || at.layer === 'item' ? at.room : undefined;
   const here = encodeAt(at) ?? '';
@@ -68,7 +70,7 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
   const items = useMemo(() => sections.flatMap((s) => s.items), [sections]);
   const words = useMemo(() => [...parseQuery(q).words, ...(found?.read.map((r) => r.to) ?? [])], [q, found]);
   const mark = useMemo(() => markPattern(words), [words]);
-  const n = Math.min(picked, Math.max(0, items.length - 1));
+  const n = Math.max(0, picked === null ? 0 : items.findIndex((it) => itemKey(it) === picked));
   const cur: FindItem | undefined = items[n];
 
   useEffect(() => {
@@ -78,28 +80,34 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
     return () => { if (d?.open && typeof d.close === 'function') d.close(); };
   }, []);
 
-  const reset = () => { setPicked(0); setOpen(NONE); list.current?.scrollTo?.({ top: 0 }); };
+  const reset = () => { setPicked(null); setWait(false); setOpen(NONE); list.current?.scrollTo?.({ top: 0 }); };
   const ask = (text: string) => { setQ(text); reset(); input.current?.focus(); };
   const openDoc = useCallback((d: FindDoc) => { useRecent.getState().add(d); onOpen(d); }, [onOpen]);
   const run = useCallback((it: FindItem) => {
     if (it.is === 'hit') openDoc(it.doc);
     else if (it.is === 'more') setOpen((o) => new Set(o).add(it.group));
-    else { setQ(it.query); setPicked(0); setOpen(NONE); }
+    else { setQ(it.query); setPicked(null); setOpen(NONE); }
     if (it.is !== 'hit') input.current?.focus();
   }, [openDoc]);
-  const point = useCallback((i: number) => setPicked(i), []);
+  const point = useCallback((it: FindItem) => { setPicked(itemKey(it)); setWait(false); }, []);
+
+  // Enter on a first match waits for the open game's rooms: a better match may still be on its way.
+  const early = asked && picked === null && !!reading?.rooms;
+  const settle = useEffectEvent(() => { setWait(false); if (cur) run(cur); });
+  useEffect(() => { if (wait && !early) settle(); }, [wait, early]);
   useImperativeHandle(handle, () => ({
     move: (delta) => {
       if (!items.length) return;
       // One step wraps; a page stops at the ends, so holding PageDown never jumps back to the top.
       const to = Math.abs(delta) === 1 ? (n + delta + items.length) % items.length : Math.max(0, Math.min(items.length - 1, n + delta));
-      setPicked(to);
+      setPicked(itemKey(items[to]));
+      setWait(false);
       requestAnimationFrame(() => {
         if (to === 0) list.current?.scrollTo?.({ top: 0 });
         else list.current?.querySelector(`[data-idx="${to}"]`)?.scrollIntoView?.({ block: 'nearest' });
       });
     },
-    go: () => { if (cur) run(cur); },
+    go: () => { if (early) setWait(true); else if (cur) run(cur); },
   }));
 
   const starts = sections.map((_, i) => sections.slice(0, i).reduce((t, x) => t + x.items.length, 0));
@@ -143,7 +151,7 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
                   </div>
                 )}
                 {s.items.map((it, i) => (
-                  <FindRow key={it.is === 'hit' ? `${it.doc.g}:${it.doc.kind}:${it.doc.type}:${it.doc.id}` : it.is === 'more' ? `more:${it.group}` : it.code} item={it} n={starts[si] + i} selected={starts[si] + i === n}
+                  <FindRow key={itemKey(it)} item={it} n={starts[si] + i} selected={starts[si] + i === n}
                     mark={mark} words={words} place={s.key === 'recent' ? 'room' : found && manyGames && s.key === 'rooms' ? 'game' : ''} art={art} media={media} onPoint={point} onRun={run} />
                 ))}
               </div>
@@ -170,7 +178,7 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
       )}
       <footer className={f.help}>
         <span><kbd className={f.kbd}>{'\u2191'}</kbd><kbd className={f.kbd}>{'\u2193'}</kbd> move</span><span><kbd className={f.kbd}>Enter</kbd> open</span><span><kbd className={f.kbd}>Esc</kbd> close</span>
-        <span role="status" className={f.status}>{[answer, busy, !busy && failed ? `${failed} ${failed === 1 ? 'part' : 'parts'} could not be read` : ''].filter(Boolean).join(' \u00B7 ')}</span>
+        <span role="status" className={f.status}>{[wait ? 'Opens the best match when every room is read' : answer, busy, !busy && failed ? `${failed} ${failed === 1 ? 'part' : 'parts'} could not be read` : ''].filter(Boolean).join(' \u00B7 ')}</span>
       </footer>
     </dialog>
   );

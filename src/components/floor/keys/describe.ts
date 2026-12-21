@@ -19,6 +19,7 @@ export function keycap(combo: string, mac = false): string {
   return combo.split('+').map((p) => (p === 'Mod' ? (mac ? '\u2318' : 'Ctrl') : KEYCAP[p] ?? (p.length === 1 ? p.toUpperCase() : p))).join(' ');
 }
 
+const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 const isDigit = (k: string) => /^[1-9]$/.test(k);
 
 export function shortcutsFor(ctx: Pick<KeyContext, 'scopes' | 'surfaces'>, opts: { games?: number; mac?: boolean; has?: (action: string) => boolean; bindings?: readonly KeyBinding[] } = {}): ShortcutGroup[] {
@@ -39,7 +40,8 @@ export function shortcutsFor(ctx: Pick<KeyContext, 'scopes' | 'surfaces'>, opts:
       out.set(label, [...(out.get(label) ?? []), ...free]);
     }
     for (const b of list) for (const k of b.keys) taken.add(k);
-    return [...out].map(([label, keys]) => {
+    return [...out].map(([label, all]) => {
+      const keys = [...all].sort((a, b) => ARROWS.indexOf(a) - ARROWS.indexOf(b));
       const digits = keys.filter(isDigit);
       const caps = digits.length > 2 ? [`${digits[0]} \u2013 ${digits[digits.length - 1]}`, ...keys.filter((k) => !isDigit(k)).map((k) => keycap(k, opts.mac))] : keys.map((k) => keycap(k, opts.mac));
       return { label, keys: caps };

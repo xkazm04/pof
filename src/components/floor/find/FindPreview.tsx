@@ -29,6 +29,7 @@ export function FindPreview({ doc, art, media, mark, onOpen }: { doc: FindDoc; a
         <h2>{doc.name}</h2>
         {doc.sub && <p>{doc.sub}</p>}
         {doc.note && doc.note !== doc.sub && <p className={f.note}><Marked text={doc.note} mark={mark} /></p>}
+        {(doc.answer ?? doc.draft) && <div className={f.said}><b>{doc.answer ? 'The answer' : 'Drafted, waits for you'}</b><p><Marked text={doc.answer ?? doc.draft ?? ''} mark={mark} /></p></div>}
         {cover.length > 0 && (
           <dl className={f.states}>
             {cover.map((x) => { const s = COVERAGE_STATE[normalizeState(x.state)]; return <div key={x.label} data-state={normalizeState(x.state)}><dt>{x.label}</dt><dd><i aria-hidden="true">{s.glyph}</i>{s.word}</dd></div>; })}

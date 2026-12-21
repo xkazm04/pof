@@ -25,6 +25,9 @@ export interface FindDoc {
   /** The room it belongs to ("Characters", "Codex / lore", "The Hall"); its group in the results. */
   where: string;
   note?: string;
+  /** The agent's draft for a decision nobody has answered: shown as a draft, never as the answer. */
+  draft?: string;
+  answer?: string;
   symbol?: { key: string; v: ArtVariant };
   /** The game's own picture (a game path, for the media route). */
   image?: string;
@@ -121,10 +124,10 @@ const STUDIO: Readonly<Record<string, string>> = { 'waiting-on-you': 'waits for 
 const CASTING: Readonly<Record<string, string>> = { picked: 'voice cast', temp: 'a stand-in voice', open: 'no voice yet' };
 
 export function* hallDocs(h: GameHead, hall: FloorHall, emit: Emit): Generator<void> {
-  const add = (kind: HallKind, id: string, name: string, type: string, sub: string, rest: { note?: string; tail?: string; waits?: boolean; fields?: string[] }) =>
-    emit({ kind: 'hall', g: h.gameId, gameTitle: h.title, id, name, sub, type, at: { layer: 'hall', item: { kind, id } }, where: 'The Hall', ...(rest.note ? { note: rest.note } : {}), ...(rest.waits ? { waits: true } : {}) },
+  const add = (kind: HallKind, id: string, name: string, type: string, sub: string, rest: { note?: string; tail?: string; waits?: boolean; fields?: string[]; draft?: string; answer?: string }) =>
+    emit({ kind: 'hall', g: h.gameId, gameTitle: h.title, id, name, sub, type, at: { layer: 'hall', item: { kind, id } }, where: 'The Hall', ...(rest.note ? { note: rest.note } : {}), ...(rest.waits ? { waits: true } : {}), ...(rest.answer ? { answer: rest.answer } : rest.draft ? { draft: rest.draft } : {}) },
       { fields: rest.fields, tail: rest.tail, path: ['the hall', type, h.title, h.gameId] });
-  for (const d of hall.decisions) { add('decision', d.id, d.label, 'Decision', `${d.areaLabel} \u00B7 ${d.stateLabel}`, { note: d.question, waits: !isSettled(d.state) && d.who !== 'derive', fields: [d.areaLabel, d.stateLabel], tail: `${d.question} ${d.proposal ?? ''} ${d.answer ?? ''}` }); yield; }
+  for (const d of hall.decisions) { add('decision', d.id, d.label, 'Decision', `${d.areaLabel} \u00B7 ${d.stateLabel}`, { note: d.question, draft: d.proposal, answer: d.answer, waits: !isSettled(d.state) && d.who !== 'derive', fields: [d.areaLabel, d.stateLabel], tail: `${d.question} ${d.proposal ?? ''} ${d.answer ?? ''}` }); yield; }
   for (const e of hall.explorations) { add('exploration', e.id, e.question, 'Art round', `Art and motion \u00B7 ${STUDIO[e.studioStatus] ?? e.studioStatus.replace(/-/g, ' ')}`, { waits: e.studioStatus === 'waiting-on-you' }); yield; }
   for (const v of hall.voice) { add('voice', v.id, v.name, 'Casting', `Voice casting \u00B7 ${CASTING[v.state]}`, { note: v.question, fields: v.role ? [v.role] : [] }); yield; }
   for (const o of hall.operations) { add('operation', o.id, o.title, 'Operation', o.open ? 'Open' : 'Settled', { note: o.detail, tail: o.detail, waits: o.open && o.lane === 'you' }); yield; }

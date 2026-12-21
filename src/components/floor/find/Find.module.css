@@ -76,6 +76,9 @@
 .sheet[data-n="1"] { grid-template-columns: 1fr; }
 .sheet[data-n="2"], .sheet[data-n="4"] { grid-template-columns: 1fr 1fr; }
 .sheet > * { width: 100%; height: clamp(68px, 11vh, 104px); object-fit: cover; object-position: 50% 20%; background: var(--thumb-bg); border-radius: var(--radius-s); }
+.said { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.said b { font: 700 13px var(--font-label); }
+.about .said p { margin: 3px 0 0; }
 .states { margin: 12px 0 0; }
 .states > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 29px; border-top: 1px solid var(--line); font-size: 13px; }
 .states dt { color: var(--ink); font-weight: 600; }
