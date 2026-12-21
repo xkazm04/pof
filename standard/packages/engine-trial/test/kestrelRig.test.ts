@@ -118,3 +118,18 @@ it('places rotated and compressed elbow and knee sections in the joint frame', (
     }
   }
 });
+
+it('keeps the sleeve correction continuous when the arm swings past vertical', () => {
+  const bones = skeleton(), r = kestrelRig('A',bones);
+  const skin = driveKestrel(r,bones,'A');
+  const pose = poseAt(0,score(0));
+  for (let i=0;i<pose.local.length;i+=4) pose.local.set([0,0,0,1],i);
+  const j = 12*bones.findIndex(b=>b.name==='Scapula.R');
+  for (const degrees of [-63,0,171,179,181,185]) {
+    const swing = degrees*Math.PI/180;
+    pose.local.set(pitch(-swing),4*JOINT_INDEX['upperarm.r']);
+    const after = skin(pose);
+    expect(after[j+4]).toBeCloseTo(Math.cos(0.896*swing),6);
+    expect(after[j+5]).toBeCloseTo(-Math.sin(0.896*swing),6);
+  }
+});

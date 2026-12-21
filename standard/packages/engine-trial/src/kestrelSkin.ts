@@ -131,7 +131,11 @@ export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
       place('Twist'+end,split,quatSlerp(fore,radius,0.49));
       const socketId = ids.get('Scapula'+end)!;
       const hub = plus(position('chest'),quatRotate(chest,bones[socketId].p));
-      const reach = socket(mul(quatConjugate(chest),upper)).swing;
+      // A hand passing overhead can carry flexion past 180 degrees.
+      // Resolve the branch behind the back, outside shoulder extension,
+      // before applying the fractional turn to the sleeve.
+      const armSwing = socket(mul(quatConjugate(chest),upper)).swing;
+      const reach = armSwing < -120*deg ? armSwing+2*Math.PI : armSwing;
       place('Scapula'+end,hub,mul(chest,pitch(-0.896*reach)));
 
       for (const arm of [false,true]) {
