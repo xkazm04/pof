@@ -1,11 +1,11 @@
 import { forward } from './liveFK.ts';
 import {
-  JOINT_INDEX, quatFromTo, quatMultiply, quatRotate, sampleCurve, type Curve, type Pose,
+  JOINT_INDEX, quatFromTo, quatMultiply, quatRotate, sampleCurve, type Curve, type Pose, type Quat,
   type RigInstance, type Vec3,
 } from '@pof-std/engine-motion';
 import { type Ground } from './liveGround.ts';
 import { DEG, poseAt, score, SIDES, type Side } from './rollScore.ts';
-import { blendTarget, ease, local, minus, pitch, plus, projectLimb, yaw, type Target } from './liveLimb.ts';
+import { blendTarget, clamp, ease, local, minus, pitch, plus, projectLimb, yaw, type Target } from './liveLimb.ts';
 
 export interface Travel {
   x: number;
@@ -118,21 +118,37 @@ export function startStride(r: RigInstance, g: Ground, t: Travel, phase = 0): St
   return { phase, feet: { l: init('l'), r: init('r') }, goal:{ l:goal('l'),r:goal('r') } };
 }
 
+function twist(q: Quat, facing: number) {
+  const [x,,z] = quatRotate(q,[1,0,0]);
+  const d = facing-Math.atan2(-z,x);
+  return Math.atan2(Math.sin(d),Math.cos(d));
+}
+
 export function advanceStride(r: RigInstance, g: Ground, t: Travel, stride: Stride, turn = 0, rate = 0) {
   const delta = (1+1.85*Math.abs(rate)) / (60 * strideTime(t.speed));
   stride.phase = (stride.phase + delta) % 2;
   for (const side of SIDES) {
     const u = footPhase(stride.phase, side);
     if (u < delta) stride.feet[side] = stride.goal[side];
-    if (u < stance || u > 1.94) continue;
+    if (u < stance) continue;
     const blend = 0.62*ease(1.94,1.1,u);
     // Aim into the bend, reducing the prediction horizon as the foot
     // approaches contact. Bound the lead when a new turn starts.
     const ahead = (2-u+0.22)/delta;
     const turnLimit = Math.abs(rate)*Math.min(5,ahead*0.58);
     const facing = t.yaw + Math.max(-turnLimit,Math.min(turnLimit,turn*0.8));
-    const next = plant(r,g,{ ...t,yaw:facing },side,2-u);
-    stride.goal[side] = blendTarget(stride.goal[side],next,blend);
+    if (blend>0) {
+      const next = plant(r,g,{ ...t,yaw:facing },side,2-u);
+      stride.goal[side] = blendTarget(stride.goal[side],next,blend);
+    }
+    // A boot can still turn to face the bend on the way down, even
+    // when the landing point has already been chosen.
+    if (Math.abs(rate)>0.001) {
+      const q = stride.goal[side].rotation;
+      const aim = t.yaw + hand(side)*0.053 + clamp(turn,-0.53,0.53);
+      const change = clamp(0.44*twist(q,aim),-0.145,0.145)*ease(1.15,1.55,u)*ease(2.08,1.7,u);
+      stride.goal[side].rotation = quatMultiply(q,yaw(change));
+    }
   }
 }
 
@@ -146,7 +162,16 @@ const swingArc: Curve = { keys: [
 function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
   const u = footPhase(stride.phase, s);
   const run = ease(0, 2.5, t.speed);
-  const anchor = stride.feet[s];
+  let anchor = stride.feet[s];
+  if (u > 0.33) {
+    // Roll onto the ball, then pivot in the local tangent plane.
+    const delta = twist(anchor.rotation,t.yaw+hand(s)*0.053);
+    const turn = delta*ease(0.04,0.48,Math.abs(delta))*ease(0.33,1.16,u);
+    const pivot: Vec3 = [0,0,0.174*r.measurements.footLength/0.286];
+    const rotation = quatMultiply(anchor.rotation,yaw(turn));
+    const shift = minus(quatRotate(anchor.rotation,pivot),quatRotate(rotation,pivot));
+    anchor = { rotation,position:plus(anchor.position,shift) };
+  }
   const toe = 38 * DEG * run;
   if (u < stance) {
     const a = toe*ease(0.32, stance, u) - 7*DEG*run*ease(0.14, 0, u);
@@ -252,16 +277,33 @@ export function jogging(r: RigInstance, g: Ground, t: Travel, stride: Stride): P
   const leg = r.measurements.legLength - r.restWorld[12*JOINT_INDEX['foot.r'] + 10];
   const hips = quatMultiply(heading, local(pose,'pelvis'));
   for (const s of SIDES) {
-    const [fx, fy, fz] = foot[s].position;
+    const ankle = foot[s].position;
     const hip = quatRotate(hips, [hand(s)*r.measurements.hipWidth/2, r.measurements.legLength-r.measurements.pelvisHeight, 0]);
-    const dist = Math.hypot(fx-pelvis[0]-hip[0], fz-pelvis[2]-hip[2]);
-    const high = fy - hip[1] + Math.sqrt(Math.max(0.23*k*k, (leg-0.022*k)**2 - dist**2));
+    const dx = ankle[0]-pelvis[0]-hip[0], dz = ankle[2]-pelvis[2]-hip[2];
+    const span = Math.hypot(dx,dz);
+    // Push off early if a sharp change of direction is taking the
+    // supporting leg outside its reach. Lead with the vertical motion.
+    const u = footPhase(stride.phase,s);
+    const turn = twist(stride.feet[s].rotation,t.yaw+hand(s)*0.053);
+    const release = ease(0.20,0.51,u)*ease(1.0,0.82,u)*ease(0.06,0.47,Math.abs(turn));
+    const pull = release*(span-smoothMin(span,0.51*k,0.155*k));
+    const extra = pull*pull/(pull+0.023*k);
+    ankle[1] += 0.43*pull;
+    const dist = span-extra;
+    const fraction = extra/Math.max(0.001,span);
+    ankle[0] -= dx*fraction;
+    ankle[2] -= dz*fraction;
+    const high = ankle[1] - hip[1] + Math.sqrt(Math.max(0.23*k*k, (leg-0.022*k)**2 - dist**2));
     pelvis[1] = smoothMin(pelvis[1], high, 0.145*k);
   }
   pose.root = { rotation: heading, position: minus(pelvis, [0,r.measurements.pelvisHeight,0]) };
   const world = forward(pose, r);
   for (const s of SIDES) {
-    projectLimb(pose, r, world, `leg.${s}`, foot[s], yaw(t.yaw + hand(s)*0.095));
+    // Let the knee share the turn. Dampen small deviations due to
+    // the local surface normal when jogging across a slope.
+    const d = twist(foot[s].rotation,t.yaw+hand(s)*0.053);
+    const plane = t.yaw + hand(s)*0.095 - 0.58*d*d*d/(0.014+d*d);
+    projectLimb(pose, r, world, `leg.${s}`, foot[s], yaw(plane));
     pose.local.set(pitch(foot[s].bend), 4*JOINT_INDEX[`toe.${s}`]);
   }
   return pose;

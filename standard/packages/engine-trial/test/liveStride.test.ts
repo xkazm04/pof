@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { jointPosition, worldJoints, type Vec3 } from '@pof-std/engine-motion';
+import { jointPosition, jointRotation, quatRotate, worldJoints, type Vec3 } from '@pof-std/engine-motion';
 import { Ground } from '../src/liveGround.ts';
 import { advanceStride, footPhase, jogging, startStride } from '../src/liveStride.ts';
 import { minus } from '../src/liveLimb.ts';
@@ -95,4 +95,31 @@ it('clears both lips of a step when running along it or cutting across it', () =
     }
   }
   expect(peak).toBeLessThan(0.08);
+});
+
+it('pivots through the ball of the foot without twisting the ankle through a right angle', () => {
+  const floor = new Ground([]);
+  let worst = 0, drop = 0;
+  for (const speed of [2.7,4.35]) for (const sign of [-1,1]) for (const phase of [0.29,0.73,1.08,1.66]) {
+    const t = { x:0, z:0, speed, yaw:0 };
+    const stride = startStride(rig,floor,t,phase);
+    for (let i=0;i<30;i++) {
+      const rate = sign*Math.max(0,Math.min(0.16,0.032*(i+1),0.032*(20-i)));
+      t.yaw += rate;
+      t.speed = speed*(1-0.95*Math.abs(rate));
+      t.x += Math.sin(t.yaw)*t.speed/60;
+      t.z += Math.cos(t.yaw)*t.speed/60;
+      advanceStride(rig,floor,t,stride,sign*2.56-t.yaw,rate);
+      const pose = jogging(rig,floor,t,stride);
+      const w = worldJoints(pose,rig);
+      drop = Math.max(drop,-pose.root.position[1]);
+      for (const s of SIDES) {
+        const [x,,z] = quatRotate(jointRotation(w,`shin.${s}`),[1,0,0]);
+        const [u,,v] = quatRotate(jointRotation(w,`foot.${s}`),[1,0,0]);
+        worst = Math.max(worst,Math.abs(Math.atan2(x*v-z*u,x*u+z*v)));
+      }
+    }
+  }
+  expect(worst).toBeLessThan(1.32);
+  expect(drop).toBeLessThan(0.205);
 });
