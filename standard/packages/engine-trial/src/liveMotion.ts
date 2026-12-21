@@ -71,7 +71,9 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       // Brake before reaching the desired direction. The swing foot can
       // follow a changing goal, but an instantaneous turn changes its
       // landing position discontinuously.
-      const error = angle(heading-t.yaw);
+      // A queued roll already has the new direction. Starting a jog
+      // turn first would swing a free leg across the next take-off.
+      const error = queue && turnRate === 0 ? 0 : angle(heading-t.yaw);
       const accel = 0.032;
       const speed = Math.min(0.163,Math.sqrt(2*accel*Math.abs(error)+0.25*accel*accel)-0.5*accel);
       turnRate += clamp(Math.sign(error)*speed-turnRate,-accel,accel);

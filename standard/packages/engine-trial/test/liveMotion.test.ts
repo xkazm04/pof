@@ -47,7 +47,7 @@ it('returns control after the catch and carries a late press into the next gathe
   for (let i=0;i<110;i++) {
     const input: Input = { stick:[3.6,0], roll:i === 16, hit:null };
     const x = a.tick(i>=72 ? { ...input,stick:[turn,turn] } : input);
-    const y = b.tick(i===72 ? { ...input,roll:true } : input);
+    const y = b.tick(i>=72 ? { ...input,stick:[-turn,turn],roll:i===72 } : input);
     path.push(x.collider.center);
     const paired = reference.tick(input);
     if (i===74) {
@@ -55,6 +55,7 @@ it('returns control after the catch and carries a late press into the next gathe
       // already changes the path before the last recovery key.
       expect(x.state).toMatch(/^roll\./);
       expect(x.root[2]).toBeLessThan(paired.root[2]-0.012);
+      expect(y.root[2]).toBeCloseTo(paired.root[2],6);
       for (let j=0;j<y.skin.matrices.length;j++) response += Math.abs(y.skin.matrices[j]-paired.skin.matrices[j]);
     }
     if (i>90 && y.state.startsWith('roll.')) repeated = true;
