@@ -1,0 +1,195 @@
+import {
+  blendPoses, centreOfMass, JOINT_INDEX, JOINT_NAMES, quatFromTo, quatMultiply, quatRotate,
+  quatSlerp, worldJoints, type JointName, type Pose, type RigInstance, type Vec3,
+} from '@pof-std/engine-motion';
+import { DEG, type playback, type Side } from './rollScore.ts';
+import { type Ground } from './liveGround.ts';
+import {
+  at, blendTarget, clamp, ease, local, minus, mix, pitch, plus, projectLimb,
+  setLocal, times, yaw, type Target,
+} from './liveLimb.ts';
+import {
+  advanceStride, footPhase, foothold, hand, jogging, offset, scaleOf, shoe,
+  startStride, trackHeight, type Stride, type Travel,
+} from './liveStride.ts';
+
+const reflected = JOINT_NAMES.map(name =>
+  JOINT_INDEX[name.replace(/\.[lr]$/, s => s === '.r' ? '.l' : '.r') as JointName]);
+
+export function mirror(pose: Pose) {
+  const q = pose.local.slice();
+  reflected.forEach((source, i) => {
+    const j = 4*source;
+    pose.local.set([q[j], -q[j+1], -q[j+2], q[j+3]], 4*i);
+  });
+}
+
+export const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+export const duration = 60;
+export function clock(roll: Roll) {
+  const { age, gather } = roll;
+  return age - gather*ease(0,12+gather,age);
+}
+
+// Integral of smoothstep. Spread out the wrist and ankle sweep across the
+// back while keeping the gather and push close to the pace of the jog.
+function pulse(t: number, a: number, b: number) {
+  const x = (t-a)/(b-a);
+  return x < 0 ? 0 : x > 1 ? t-(a+b)/2 : (b-a)*x*x*x*(1-0.5*x);
+}
+
+export const rollPhase = (t: number) => 25 + t - 0.38*pulse(t,10,16) + 0.48*pulse(t,38,47);
+
+export function path(start: Travel, aim: number) {
+  const speed = clamp(start.speed, 2.5, 4.5);
+  const target = 3.25 * (0.6 + 0.4*speed/3.5);
+  const twist = 11 + 4*ease(0.7,3.14,Math.abs(aim-start.yaw));
+  const straight = { ...start, yaw: aim };
+  const entry = minus(offset(start,0,start.speed/60), [start.x,0,start.z]);
+  const exit = minus(offset(straight,0,speed/60), [start.x,0,start.z]);
+  // Use the entry velocity at the button edge and the requested direction
+  // on the way out. Match distance through both finite acceleration pulses.
+  const goal = times(exit, target*60/speed);
+  const acceleration = pulse(50,0,9), brake = pulse(50,42,55);
+  const cruise = times(minus(minus(goal,times(entry,50-acceleration)),times(exit,brake)),1/(acceleration-brake));
+  return (age: number): Travel => {
+    const a = pulse(age,0,9), b = pulse(age,42,55);
+    const delta = plus(times(entry,age-a), plus(times(cruise,a-b),times(exit,b)));
+    return {
+      x:start.x+delta[0], z:start.z+delta[2], speed,
+      yaw:mix(start.yaw,aim,(pulse(age,0,4)-pulse(age,twist,twist+4))/twist),
+    };
+  };
+}
+
+function strideCopy(stride: Stride): Stride {
+  return { phase: stride.phase, feet: { ...stride.feet } };
+}
+
+export function launch(r: RigInstance, world: Ground, start: Travel, stride: Stride, heading: number) {
+  const delta = angle(heading - start.yaw);
+  const aim = start.yaw + delta;
+  const along = path({ ...start }, aim);
+  const gather = Math.round(6*ease(0.8,Math.PI,Math.abs(delta)));
+  const current: Side = stride.phase < 1 ? 'r' : 'l';
+  const u = stride.phase % 1;
+  const retain = u < 0.125 && Math.abs(delta) < 0.41 && start.speed > 1;
+  const lead: Side = retain ? current : current === 'l' ? 'r' : 'l';
+  const k = scaleOf(r);
+  const width = hand(lead) * 0.12 * k;
+  const point = (tick: number, forward: number, turn: number) => {
+    const [x,,z] = offset({ ...along(tick), yaw:aim },width,forward*k);
+    return foothold(r, world, x,z,aim+hand(lead)*turn);
+  };
+  const [x,,z] = offset({ ...along(7+gather*0.65), yaw:aim },width,0);
+  const takeoff = retain ? stride.feet[lead] : foothold(r,world,x,z,aim - 0.18*delta + hand(lead)*0.045);
+  const landing = point(46+gather,0.425,0.11);
+  const initial = jogging(r,world,start,stride);
+  const last = worldJoints(initial,r);
+  const travelling = { ...start };
+  const entry = strideCopy(stride);
+  const recovery = startStride(r,world,along(48+gather),lead === 'r' ? 0.085 : 1.085);
+  recovery.feet[lead] = landing;
+  return {
+    along, lead, retain, entry, travelling, recovery, takeoff, landing, last,
+    age:0, gather, incoming:footPhase(stride.phase,lead), turn:delta,
+  };
+}
+
+export type Roll = ReturnType<typeof launch>;
+
+/** Rotate the fitted key about this body's mass centre. The actor can
+ * incline independently of the world-space path on a bank or hill. */
+function tumble(action: ReturnType<typeof playback>, r: RigInstance, g: Ground, t: Travel, roll: Roll) {
+  const u = clock(roll);
+  const phase = rollPhase(u);
+  const pose = action.pose(phase);
+  if (roll.lead === 'l') mirror(pose);
+  const tilt = ease(3, 15, u) * ease(57, 45, u);
+  const h = (x: number,z: number) => g.envelope(t.x+x,t.z+z,0.64);
+  const normal: Vec3 = [(h(-0.3,0)-h(0.3,0))/0.6,1,(h(0,-0.3)-h(0,0.3))/0.6];
+  const slope = quatFromTo([0,1,0], [normal[0]*tilt, mix(1,normal[1],tilt), normal[2]*tilt]);
+  pose.root = { position: [0,0,0], rotation: quatMultiply(slope, yaw(t.yaw)) };
+  const centre: Vec3 = [t.x, trackHeight(g,t) + action.controls(phase)[0] * scaleOf(r) / 100, t.z];
+  pose.root.position = minus(centre, centreOfMass(pose,r));
+  return pose;
+}
+
+export function plantLeg(
+  pose: Pose, r: RigInstance, side: Side, target: Target, bend: number, weight: number,
+) {
+  if (weight <= 0) return;
+  const world = worldJoints(pose,r);
+  const ankle = at(world,`foot.${side}`);
+  projectLimb(pose,r,world,`leg.${side}`,blendTarget(ankle,target,weight));
+  const joint: JointName = `toe.${side}`;
+  setLocal(pose,joint,quatSlerp(local(pose,joint),pitch(bend),weight));
+}
+
+export function plantTime(roll: Roll) {
+  return roll.retain ? 0 : clamp((2-roll.incoming)*9 + Math.abs(roll.turn)*0.43,6.9,8.7);
+}
+
+function entryLegs(pose: Pose, r: RigInstance, roll: Roll) {
+  const u = clock(roll);
+  const { lead, takeoff, retain, incoming, last } = roll;
+  const lift = 39*DEG*ease(retain ? 3 : 8,14,u);
+  const touch = plantTime(roll);
+  const w = retain ? 1 : ease(0,touch,u);
+  const start = at(last,`foot.${lead}`);
+  const target = blendTarget(start,shoe(r,takeoff,lift),w);
+  if (!retain) target.position[1] += 0.058*scaleOf(r)*Math.sin(Math.PI*w);
+  target.position[1] += 0.126*ease(11.5,17,u);
+  plantLeg(pose,r,lead,target,-lift,ease(0,4,u)*ease(19,12,u));
+  if (!retain && u < 13) {
+    const other = lead === 'r' ? 'l' : 'r';
+    const contact = incoming < 1.64;
+    const flex = 38*DEG*ease(0.32,0.64,incoming-1+u/16);
+    const hold = contact ? shoe(r,roll.entry.feet[other],flex) : at(last,`foot.${other}`);
+    const release = contact ? clamp((1.53-incoming)*14,0,4)/(1+0.12*roll.gather) : 0;
+    const free = ease(release,release+6,u);
+    hold.position[1] += free * scaleOf(r)*0.15;
+    const weight = ease(12,release+1,u);
+    plantLeg(pose,r,other,hold,-flex*Number(contact),weight);
+  }
+}
+
+function catchLegs(pose: Pose, r: RigInstance, roll: Roll) {
+  const u = clock(roll);
+  const { landing, lead } = roll;
+  const a = DEG * (-12*ease(51,46,u) + 38*ease(52,59,u));
+  const target = shoe(r,landing,a);
+  target.position[1] += ease(46,39,u)*0.27*scaleOf(r);
+  const flex = -Math.max(0,a);
+  plantLeg(pose,r,lead,target,flex,ease(37,46,u)*ease(60,56,u));
+}
+
+export function rolling(
+  action: ReturnType<typeof playback>, r: RigInstance, world: Ground, t: Travel, roll: Roll,
+) {
+  const u = clock(roll);
+  const g = world.near(t.x,t.z,4);
+  const pose = tumble(action,r,g,t,roll);
+  if (u < 19) {
+    const start = roll.travelling;
+    start.x += Math.sin(start.yaw)*start.speed/60;
+    start.z += Math.cos(start.yaw)*start.speed/60;
+    advanceStride(r,world,start,roll.entry);
+    const jog = jogging(r,world,start,roll.entry);
+    const blend = ease(0,11,u);
+    const p = blendPoses(jog,pose,blend);
+    p.root.rotation = pose.root.rotation;
+    const original = minus(jog.root.position,[start.x,0,start.z]);
+    const placed = plus([t.x,0,t.z],quatRotate(yaw(t.yaw-start.yaw),original));
+    p.root.position = plus(times(placed,1-blend),times(pose.root.position,blend));
+    entryLegs(p,r,roll);
+    return p;
+  }
+  if (u > 37) {
+    if (roll.age > 48+roll.gather) advanceStride(r,world,t,roll.recovery);
+    const p = u < 48 ? pose : blendPoses(pose,jogging(r,world,t,roll.recovery),ease(48,duration,u));
+    catchLegs(p,r,roll);
+    return p;
+  }
+  return pose;
+}
