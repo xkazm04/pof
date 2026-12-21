@@ -21,7 +21,7 @@
 
 .title, .count, .sequence > * { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
 .title:focus-visible, .count:focus-visible, .sequence > :focus-visible { outline: 2.5px solid var(--focus); outline-offset: -2px; }
-.title { display: flex; align-items: center; min-width: 0; text-align: left; }
+.title { display: flex; align-items: center; min-width: 0; padding-right: 10px; text-align: left; }
 .num { flex: none; width: 66px; text-align: center; font: 400 26px/1 var(--font-display); color: var(--accent); }
 .words { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .name { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; }
@@ -32,7 +32,7 @@
 .sub { color: var(--ink-2); font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 .sequence { display: flex; align-items: center; align-content: center; gap: 3px; flex-wrap: wrap; padding: 4px 14px; }
-.sequence > * { flex: 1 1 18px; max-width: 30px; min-width: 18px; padding: 4px 0; background: var(--ground); border-radius: 4px; display: flex; justify-content: center; }
+.sequence > * { flex: 1 1 24px; max-width: 30px; min-width: 24px; min-height: 24px; align-items: center; padding: 0; background: var(--ground); border-radius: 4px; display: flex; justify-content: center; }
 .sequence > [data-kind='quest'] { box-shadow: inset 0 -2px 0 var(--accent-2); }
 .sequence > :hover { box-shadow: 0 0 0 2px var(--accent); }
 

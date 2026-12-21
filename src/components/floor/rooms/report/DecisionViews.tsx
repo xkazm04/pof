@@ -71,11 +71,11 @@ export function DecisionSheets({ room, list }: { room: string; list: readonly Ro
 /** What this room has no source for yet, in one strip. */
 export function NotMeasured({ purpose }: { purpose: RoomPurpose }) {
   return (
-    <aside className={s.later} data-role="l1-not-measured">
+    <section className={s.later} aria-label="Not measured yet" data-role="l1-not-measured">
       <span><b>Decided on paper, not measured.</b> {purpose.why}</span>
       <span>With one, it would also show:</span>
       <ul>{purpose.shows.map((x) => <li key={x}>{x}</li>)}</ul>
-    </aside>
+    </section>
   );
 }
 

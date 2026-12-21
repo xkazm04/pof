@@ -51,6 +51,20 @@ export function useRoomKeys(a: RoomKeyActions): void {
       const g = grid();
       return g ? Math.max(1, getComputedStyle(g).gridTemplateColumns.split(' ').length) : 1;
     };
+    /** Focus rests on nothing the reader chose: the page, the room's own container or its title. */
+    const unfocused = () => {
+      const el = active();
+      return !el || el === document.body || (here() && el.matches('[tabindex="-1"]:not([data-pick])'));
+    };
+    /** The first row in sight: the first arrow in a freshly opened (or scrolled) room goes to it. */
+    const firstInSight = (): HTMLElement | null => {
+      const rows = [...(live.current.root.current?.querySelectorAll<HTMLElement>('[data-pick]') ?? [])];
+      const box = rows[0]?.closest('[data-role="l1-scroller"]');
+      if (!box) return rows[0] ?? null;
+      const top = box.getBoundingClientRect().top + (box.querySelector('[data-role="l1-table-head"]')?.getBoundingClientRect().height ?? 0) - 1;
+      return rows.find((r) => r.getBoundingClientRect().top >= top) ?? rows[0];
+    };
+    const enterList = (): Run | undefined => (unfocused() && firstInSight() ? () => firstInSight()?.focus() : undefined);
     const moveRow = (step: number): Run => () => {
       const el = row();
       if (el) pick(Number(el.dataset.pick) + step)?.focus();
@@ -80,8 +94,8 @@ export function useRoomKeys(a: RoomKeyActions): void {
       get 'room.search'() {
         return when(() => here() && live.current.search.current !== null, () => { live.current.search.current?.focus(); live.current.search.current?.select(); });
       },
-      get 'room.up'() { return slider() ? () => live.current.strip.current?.step(1) : row() ? moveRow(-columns()) : undefined; },
-      get 'room.down'() { return slider() ? () => live.current.strip.current?.step(-1) : row() ? moveRow(columns()) : undefined; },
+      get 'room.up'() { return slider() ? () => live.current.strip.current?.step(1) : row() ? moveRow(-columns()) : enterList(); },
+      get 'room.down'() { return slider() ? () => live.current.strip.current?.step(-1) : row() ? moveRow(columns()) : enterList(); },
       get 'room.stripNext'() { return slider() ? () => live.current.strip.current?.step(1) : grid() ? moveRow(1) : undefined; },
       get 'room.stripPrev'() { return slider() ? () => live.current.strip.current?.step(-1) : grid() ? moveRow(-1) : undefined; },
       get 'room.stripStart'() { return slider() ? () => live.current.strip.current?.ends('start') : row() ? toEnd(false) : undefined; },

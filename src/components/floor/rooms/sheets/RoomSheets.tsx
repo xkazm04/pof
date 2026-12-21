@@ -27,7 +27,7 @@ export function LensSheet({ idx, facet, active, onPick, onClose }: {
   const total = idx.entries.length || 1;
   return (
     <Sheet title={f.label} onClose={onClose}>
-      <p>{f.source}</p>
+      {f.derivedFrom && f.derivedFrom.length > 0 && <p>{`From the ${f.derivedFrom.length === 1 ? 'step' : 'steps'} ${f.derivedFrom.join(', ')}`}</p>}
       <div className={s.lens}>
         {LENS_VALUES.map((v, j) => {
           const n = idx.entries.filter((d) => !v || passes(d, { [k]: v })).length;

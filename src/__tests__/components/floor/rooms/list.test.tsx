@@ -151,3 +151,29 @@ describe('a record shown by a readable name', () => {
     expect(attributeColumns(idx).map((c) => c.key)).toEqual(['side']);
   });
 });
+
+describe('the keyboard in a freshly opened room', () => {
+  it('the first arrow goes to the first row in sight, the next one moves on', async () => {
+    const { c } = await open('characters');
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+    expect(document.activeElement?.getAttribute('data-pick')).toBe('0');
+    fireEvent.keyDown(document.activeElement ?? c, { key: 'ArrowDown' });
+    expect(document.activeElement?.getAttribute('data-pick')).toBe('1');
+  });
+  it('leaves the arrows alone while a button of the room has focus', async () => {
+    const { c } = await open('characters');
+    const b = all(c, '[data-role="l1-mast"] button')[0];
+    b.focus();
+    fireEvent.keyDown(b, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(b);
+  });
+  it('the ledger\u2019s rows are links the arrows walk', async () => {
+    const { c } = await open('economy');
+    const rows = all(c, '[data-role="l1-dense-ledger-row"]');
+    expect(rows.every((r) => (r.getAttribute('href') ?? '').includes('at=economy/'))).toBe(true);
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(rows[0]);
+  });
+});

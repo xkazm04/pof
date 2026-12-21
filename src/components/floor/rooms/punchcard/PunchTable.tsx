@@ -134,7 +134,7 @@ export function PunchTable(p: PunchTableProps) {
   const pre = patterns ? [] : ctx.pre;
   const post = patterns ? [] : ctx.post;
   const steps = patterns ? 0 : idx.steps.length;
-  const facetW = ctx.cols.map((i, at) => Math.max(92, Math.round(ctx.shortLabels[i].length * 7.5) + 40) + (p.order.endsWith(`@${ctx.fs[i].key}`) ? 15 : 0) + (at === 0 && !patterns && ctx.chain ? 12 + ctx.chain * 12 : 0));
+  const facetW = ctx.cols.map((i, at) => Math.max(92, Math.round(ctx.shortLabels[i].length * 7.5) + 42) + (p.order.endsWith(`@${ctx.fs[i].key}`) ? 15 : 0) + (at === 0 && !patterns && ctx.chain ? 12 + ctx.chain * 12 : 0));
   const sparkW = steps ? 22 + steps * 8 : 0;
   const fixed = facetW.reduce((a, b) => a + b, 0) + pre.length * 120 + post.length * 190 + sparkW + CUE_W;
   const allAttrs = useMemo(() => attributeColumns(idx), [idx]);

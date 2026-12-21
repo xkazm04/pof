@@ -20,11 +20,11 @@
 .headAttr[data-numeric] { justify-content: flex-end; }
 .headFacet { gap: 0; justify-content: space-between; border-left: 1px solid var(--hairline); }
 .headBare, .xhead { border-left: 1px solid var(--hairline); color: var(--ink-3); font-weight: 600; }
-.sorter { display: inline-flex; align-items: center; gap: 3px; height: 100%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+.sorter { display: inline-flex; align-items: center; gap: 3px; height: 100%; min-width: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
 button.sorter { cursor: pointer; }
 button.sorter:hover, .sorter[data-dir] { color: var(--accent); }
 .sorter svg { flex: none; }
-.funnel { display: grid; place-items: center; flex: none; width: 22px; height: 24px; margin-right: -4px; padding: 0; border: 0; border-radius: var(--radius-s); background: none; color: var(--ink-3); cursor: pointer; opacity: .55; }
+.funnel { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: -4px; padding: 0; border: 0; border-radius: var(--radius-s); background: none; color: var(--ink-3); cursor: pointer; opacity: .55; }
 .headFacet:hover .funnel, .funnel:focus-visible { opacity: 1; }
 .funnel:hover { color: var(--accent); background: var(--tint); opacity: 1; }
 .headFacet[data-filtered] { background: var(--tint); color: var(--accent); }

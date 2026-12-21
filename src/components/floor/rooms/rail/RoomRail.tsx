@@ -31,7 +31,7 @@ export interface RoomRailProps {
 export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onBack, onRoom, onHall, onGraphics }: RoomRailProps) {
   const door = art('graphics');
   return (
-    <aside className={s.rail} aria-label="Where you are" data-role="l1-rail">
+    <section className={s.rail} aria-label="Where you are" data-role="l1-rail">
       <button type="button" className={s.back} onClick={onBack} title="Back to the floor plan (Esc)">
         <Chevron dir="left" size={18} />
         <span>Floor Plan</span>
@@ -77,6 +77,6 @@ export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onB
           <Chevron dir="right" size={14} />
         </button>
       )}
-    </aside>
+    </section>
   );
 }

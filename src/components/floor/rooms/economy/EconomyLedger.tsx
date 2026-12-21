@@ -3,7 +3,7 @@
 /**
  * The economy room's dense ledger (the prototype's `room.js` `ledger`; owner: "L1 needs to be always dense space
  * efficient table with items. Leaving any descriptive metadata and detail into L2"): #, item, kind, state, value or
- * decision, and the Open cue (sources live on the record); a value no source states reads "Not stated", never 0. Kind chips narrow it;
+ * decision, and the one cue every room's rows carry (sources live on the record); a value no source states reads "Not stated", never 0. Kind chips narrow it;
  * every row opens its L2 page.
  */
 import { useDeferredValue, useMemo, useState, type Ref } from 'react';
@@ -11,12 +11,14 @@ import { ECONOMY_KIND, normalizeState, type CoverageState, type EconomyKind } fr
 import { parseRuling } from '@/lib/floor/model/l2/dimensionRuling';
 import type { FloorL1 } from '@/lib/floor/types';
 import { navigate } from '../../shell/route';
+import { floorHref } from '@/lib/floor/url';
 import { ledgerItems, type LedgerItem } from '../model/story';
 import { cap, fmt, groupBy, norm, pad2 } from '../model/text';
 import { cssVars } from '../parts/cssVars';
 import { Icon } from '../parts/Icon';
 import { StateDot, StateKey, StatePill, StateWord } from '../parts/StateMark';
 import { NoMatch, Paper } from '../punchcard/Paging';
+import { RecordLink } from '../punchcard/PunchRow';
 import { RoomSearch } from '../punchcard/PunchControls';
 import { decisionsOf, leadFirst } from '../report/decisionModel';
 import { DecisionSheets, NotMeasured, Tally } from '../report/DecisionViews';
@@ -26,8 +28,8 @@ import c from '../punchcard/controls.module.css';
 import pg from '../punchcard/paging.module.css';
 import s from './ledger.module.css';
 
-const TEMPLATE = '46px minmax(210px,1.2fr) 118px 118px minmax(320px,3fr) 76px';
-const FLOW_TEMPLATE = '46px minmax(200px,2fr) 124px minmax(110px,1fr) repeat(4, minmax(86px,.8fr)) 76px';
+const TEMPLATE = '46px minmax(210px,1.2fr) 118px 118px minmax(320px,3fr) 40px';
+const FLOW_TEMPLATE = '46px minmax(200px,2fr) 124px minmax(110px,1fr) repeat(4, minmax(86px,.8fr)) 40px';
 /** The simulator's inputs, in its own terms. */
 const FLOW_COLUMNS: readonly (readonly [string, string])[] = [['baseAmount', 'Each time'], ['perHour', 'Times per hour'], ['levelScaling', 'Added per level'], ['minLevel', 'From level']];
 const KIND_PLURAL: Readonly<Record<EconomyKind, string>> = { decision: 'Decisions', currency: 'Currencies', source: 'Sources', sink: 'Sinks', converter: 'Converters', flow: 'Flows' };
@@ -59,6 +61,7 @@ export function EconomyLedger({ collection, onOpen, searchRef, q, onQuery }: Eco
   // One page per decision: a decision row opens the decision, an item row opens the item.
   const open = (x: LedgerItem) => (x.item.kind === 'decision' && x.item.decision
     ? navigate({ layer: 'item', room: 'economy', kind: 'dimension', key: x.item.decision }) : onOpen(x.item.key));
+  const hrefOf = (x: LedgerItem) => floorHref({ gameId: collection.gameId, at: { layer: 'item', room: 'economy', ...(x.item.kind === 'decision' && x.item.decision ? { kind: 'dimension', key: x.item.decision } : { kind: 'economy', key: x.item.key }) } });
   const note = flows ? 'What the economy simulator assumes. Nobody has measured these in play.' : (collection.derivedNote ?? collection.note ?? '').split(/(?<=\.) /)[0];
   // Decisions and nothing else is not a ledger yet: they read in full, beside what the room still lacks.
   const decisions = leadFirst('economy', decisionsOf(collection));
@@ -86,7 +89,7 @@ export function EconomyLedger({ collection, onOpen, searchRef, q, onQuery }: Eco
       {note && <div className={c.aux}><span className={s.note}><Icon name="info" size={15} />{note}</span></div>}
       <Paper>
         {list.length ? (
-          <div className={s.scroll}>
+          <div className={s.scroll} data-role="l1-scroller" data-count={list.length}>
             <div className={flows ? `${s.ledger} ${s.sims}` : s.ledger} style={cssVars({ '--template': flows ? FLOW_TEMPLATE : TEMPLATE })}>
               <div className={`${s.line} ${s.headings}`} data-role="l1-table-head">
                 <span className={s.hn}>#</span><span>Item</span><span>Kind</span>
@@ -95,7 +98,7 @@ export function EconomyLedger({ collection, onOpen, searchRef, q, onQuery }: Eco
               </div>
               {list.map((x, i) => {
                 const Row = flows ? FlowRow : LedgerRow;
-                return <Row key={x.item.key} x={x} n={all.indexOf(x) + 1} zebra={i % 2 === 1} onOpen={open} />;
+                return <Row key={x.item.key} x={x} n={all.indexOf(x) + 1} pick={i} href={hrefOf(x)} zebra={i % 2 === 1} onOpen={open} />;
               })}
             </div>
           </div>
@@ -110,11 +113,13 @@ export function EconomyLedger({ collection, onOpen, searchRef, q, onQuery }: Eco
   );
 }
 
-function LedgerRow({ x, n, zebra, onOpen }: { x: LedgerItem; n: number; zebra: boolean; onOpen: (x: LedgerItem) => void }) {
+interface LedgerRowProps { x: LedgerItem; n: number; pick: number; href: string; zebra: boolean; onOpen: (x: LedgerItem) => void }
+
+function LedgerRow({ x, n, pick, href, zebra, onOpen }: LedgerRowProps) {
   const it = x.item;
   const quote = str(x.row?.quote);
   return (
-    <button type="button" className={`${s.line} ${s.row}`} data-kind={it.kind} data-zebra={zebra ? '' : undefined} data-role="l1-dense-ledger-row" onClick={() => onOpen(x)}>
+    <RecordLink href={href} data-pick={pick} className={`${s.line} ${s.row}`} data-kind={it.kind} data-zebra={zebra ? '' : undefined} data-role="l1-dense-ledger-row" onOpen={() => onOpen(x)}>
       <span className={s.indexn}>{pad2(n)}</span>
       <span className={s.idCell}><b>{it.name}</b><small>{it.kind === 'decision' ? it.question : cap(x.sub)}</small></span>
       <span className={s.cell}><KindTag kind={it.kind} /></span>
@@ -128,24 +133,24 @@ function LedgerRow({ x, n, zebra, onOpen }: { x: LedgerItem; n: number; zebra: b
         )}
       </span>
       <OpenCue />
-    </button>
+    </RecordLink>
   );
 }
 
 const KindTag = ({ kind }: { kind: EconomyKind }) => <span className={s.kindtag} data-kind={kind}><i aria-hidden="true">{ECONOMY_KIND[kind].glyph}</i>{ECONOMY_KIND[kind].word}</span>;
-const OpenCue = () => <span className={s.openCue} data-role="l1-open-cue">Open<Icon name="right" size={12} /></span>;
+const OpenCue = () => <span className={s.openCue} data-role="l1-open-cue" aria-hidden="true"><Icon name="right" size={16} /></span>;
 
 /** A simulator's flow: its inputs side by side, so prices and payouts compare down a column. */
-function FlowRow({ x, n, zebra, onOpen }: { x: LedgerItem; n: number; zebra: boolean; onOpen: (x: LedgerItem) => void }) {
+function FlowRow({ x, n, pick, href, zebra, onOpen }: LedgerRowProps) {
   const cell = (k: string) => { const v = x.row?.[k]; return typeof v === 'number' ? fmt(v) : 'Not stated'; };
   return (
-    <button type="button" className={`${s.line} ${s.row}`} data-kind={x.item.kind} data-zebra={zebra ? '' : undefined} data-role="l1-dense-ledger-row" onClick={() => onOpen(x)}>
+    <RecordLink href={href} data-pick={pick} className={`${s.line} ${s.row}`} data-kind={x.item.kind} data-zebra={zebra ? '' : undefined} data-role="l1-dense-ledger-row" onOpen={() => onOpen(x)}>
       <span className={s.indexn}>{pad2(n)}</span>
       <span className={s.idCell}><b>{x.item.name}</b></span>
       <span className={s.cell}><KindTag kind={x.item.kind} /></span>
       <span className={s.cell}>{cap(str(x.row?.category))}</span>
       {FLOW_COLUMNS.map(([k]) => <span key={k} className={`${s.cell} ${s.num}`}>{cell(k)}</span>)}
       <OpenCue />
-    </button>
+    </RecordLink>
   );
 }
