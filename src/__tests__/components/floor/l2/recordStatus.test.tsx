@@ -32,7 +32,7 @@ describe('the state of a record', () => {
       { name: 'Economy', state: 'missing' }, { name: 'Held', state: 'n/a' }, { name: 'Attributes', state: 'partial', reason: 'Written.', extra: true },
     ])} />);
     expect(line(container)).toContain('0 of 1 steps done, 1 not needed, 1 older one not counted');
-    expect(line(container)).toContain('Missing');
+    expect(line(container)).toContain('Partial');
   });
   it('an unknown stage is not an open step: it says what nothing records', () => {
     expect(stagesStatus([{ key: 'stats', label: 'Stats', state: 'done' }, { key: 'concept', label: 'Art concept', state: 'unknown' }], 'weapon'))

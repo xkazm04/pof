@@ -57,8 +57,11 @@ export function stepsStatus(steps: readonly ProductionStep[], state?: string): H
   const open = own[at];
   const na = states.filter((x) => x === 'n/a').length;
   const older = steps.length - own.length;
+  // The room's row counts older work as begun, so the heading does too: older work alone is a start, not nothing.
+  const rolled = rollupCoverage(states);
+  const all = rolled === 'missing' && steps.some((x) => x.extra && normalizeState(x.state) !== 'missing') ? 'partial' : rolled;
   return {
-    state: state ?? rollupCoverage(states), done: states.filter((x) => x === 'done').length, of: own.length - na, ...(na ? { notNeeded: na } : {}), ...(older ? { older } : {}),
+    state: state ?? all, done: states.filter((x) => x === 'done').length, of: own.length - na, ...(na ? { notNeeded: na } : {}), ...(older ? { older } : {}),
     ...(open ? { next: { name: open.name, why: open.verdict?.passed === false ? reviewSentence(open.verdict) : stepWhy(open) } } : unsure(own.filter((_, i) => states[i] === 'unknown').map((x) => x.name))),
   };
 }

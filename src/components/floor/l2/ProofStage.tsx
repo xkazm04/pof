@@ -47,7 +47,7 @@ function StageBody({ ctx, item, t, shot, setShot, handle, bus, onStats }: Omit<P
       );
     }
     if (t.key === 'lore') return <ScrollBox label="More lore"><div className={s.loreStack}>{t.bullets?.length || t.text ? <LoreBullets t={t} /> : <StageText t={t} />}</div></ScrollBox>;
-    return <ScrollBox><StageText t={t} /></ScrollBox>;
+    return <ScrollBox name={stageName(t, item.kind)}><StageText t={t} /></ScrollBox>;
   }
   const prints = ms.length > 1 ? (
     <div className={s.thumbLine} role="group" aria-label="Other shots">

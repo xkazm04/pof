@@ -4,7 +4,6 @@
  * that arrives at once never flashes them.
  */
 import type { DirEntry } from './directory';
-import { KIND_LABEL } from './labels';
 import s from './DeskSkeleton.module.css';
 import r from './Record.module.css';
 
@@ -16,7 +15,7 @@ export default function DeskSkeleton({ kind, entry }: { kind: string; entry?: Di
     <div className={s.page} role="status" aria-label={`Opening ${entry?.name ?? 'the record'}`} data-testid="desk-skeleton">
       <div className={r.head}>
         <div className={r.identity}>
-          <div className={r.eyeline}><span className={r.stamp}>{KIND_LABEL[kind] ?? 'Record'}</span></div>
+          <div className={r.eyeline}>{'\u00a0'}</div>
           {entry ? <h1 data-long={entry.name.length > 18 || undefined} data-longest={entry.name.length > 34 || undefined}>{entry.name}</h1> : <div className={s.title} />}
         </div>
       </div>

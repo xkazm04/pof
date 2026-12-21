@@ -9,7 +9,7 @@
  *
  * One history model: every move to another record goes through `onOpen` (the shell pushes the URL; a step replaces
  * it), Esc calls `onBack` (one step back) and the button that names the room calls `onRoom`. The Desk keeps no back stack of its own (Q0 S08).
- * `[` and `]` step to the previous and next record of the room; both neighbours are read ahead, so a step is instant.
+ * `[` and `]` step through the list the reader came from (`pager.ts`); both neighbours are read ahead, so a step is instant.
  *
  * Media facts (frame strips, frame times and audio peaks measured at ingest, by media path) come with the record:
  * the read model's `FloorL2.mediaFacts`. The optional `mediaFacts` prop (added by the L2 package, 2026-12-21) replaces
@@ -19,18 +19,18 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { FloorSource } from '../data/floorSource';
 import { prefetchRecord } from '../data/prefetch';
 import type { MediaSize } from '@/lib/floor/routes';
-import type { FloorL2 } from '@/lib/floor/types';
+import type { FloorL1, FloorL2 } from '@/lib/floor/types';
 import { useFloorKeys } from '../keys';
 import { Icon } from '../media/Icon';
 import { two } from '../media/format';
-import { findEntry, peersOf, useDirectory, type Directory } from './directory';
+import { findEntry, useDirectory, type Directory } from './directory';
+import { pagesOf } from './pager';
 import type { MediaFactsLookup } from './media';
 import DeskDialog from './DeskDialog';
 import BrowseDialog from './BrowseDialog';
 import DeskSkeleton from './DeskSkeleton';
 import MissingRecord from './MissingRecord';
 import SourcesBody from './SourcesDialog';
-import { KIND_LABEL } from './labels';
 import ProofSheet from './ProofSheet';
 import QuestMap from './QuestMap';
 import MapPage from './MapPage';
@@ -89,7 +89,7 @@ type Dialog = { title: string; body: ReactNode; variant?: 'loupe' | 'browse' } |
 export default function L2Page({ source, gameId, room, kind, itemKey, onBack, onRoom, onOpen, mediaFacts }: L2PageProps) {
   const want = `${gameId}|${kind}|${itemKey}`;
   const [loaded, setLoaded] = useState<{ want: string; page: FloorL2 | null; error?: string } | null>(null);
-  const [roomTitle, setRoomTitle] = useState<{ room: string; title: string } | null>(null);
+  const [collection, setCollection] = useState<{ room: string; data: FloorL1 } | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [attempt, setAttempt] = useState(0);
   const desk = useRef<HTMLElement>(null);
@@ -109,7 +109,7 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
 
   useEffect(() => {
     let live = true;
-    source.l1(gameId, room).then((r) => { if (live && r.ok && r.data) setRoomTitle({ room, title: r.data.title }); });
+    source.l1(gameId, room).then((r) => { if (live && r.ok && r.data) setCollection({ room, data: r.data }); });
     return () => { live = false; };
   }, [source, gameId, room]);
 
@@ -117,7 +117,8 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   const heldPage = loaded?.want === want ? undefined : source.peek?.l2(gameId, kind, itemKey);
   const state = loaded?.want === want ? loaded : heldPage ? { want, page: heldPage, error: undefined } : null;
   const page = state?.page ?? null;
-  const backTitle = roomTitle?.room === room ? roomTitle.title : dir?.rooms[room] ?? room;
+  const rows = collection?.room === room ? collection.data : null;
+  const backTitle = rows?.title ?? dir?.rooms[room] ?? room;
 
   // The record's own ingest facts, unless the caller passed a lookup of its own.
   const recordFacts = page?.mediaFacts;
@@ -145,8 +146,8 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
     return c;
   }, [page, source, gameId, room, dir, facts, open, close]);
 
-  const peers = useMemo(() => peersOf(dir, room, kind, itemKey), [dir, room, kind, itemKey]);
-  const at = peers.findIndex((p) => p.key === itemKey);
+  // The address keeps the list the reader came from; both arrive in the browser only.
+  const { list: peers, at } = useMemo(() => pagesOf(dir, rows, dir ? window.location.search : '', room, kind, itemKey), [dir, rows, room, kind, itemKey]);
   const before = peers.length > 1 ? peers[(at - 1 + peers.length) % peers.length] : undefined;
   const after = peers.length > 1 ? peers[(at + 1) % peers.length] : undefined;
   // Read the neighbours ahead once this record is on the page.
@@ -167,9 +168,6 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
     { scopes: dialog ? ['map', 'room', 'item', 'browse' in dialog ? 'find' : 'dialog'] : ['map', 'room', 'item'], surfaces: kind === 'questmap' ? { item: 'questmap' } : {} },
     { 'item.back': onBack, 'item.browse': () => setDialog({ browse: true }), 'item.prev': () => step(-1), 'item.next': () => step(1), 'dialog.close': close },
   );
-
-  const isArena = kind === 'zone' && /arena/i.test(page?.item.kind === 'zone' ? page.item.l1.node : room);
-  const kindLabel = isArena ? 'Arena' : KIND_LABEL[kind] ?? kind;
 
   // The server answers a record it does not know with an error too; the directory tells the two apart.
   const failed = state?.error !== undefined;
@@ -200,13 +198,13 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
       <nav className={s.crumbline} aria-label="Record navigation">
         <button type="button" className={s.plain} onClick={toRoom} data-back=""><Icon name="back" size={17} /><span>{backTitle}</span></button>
         <i />
-        <button type="button" className={s.plain} onClick={() => setDialog({ browse: true })}><Icon name="grid" size={15} /> {kindLabel} <Icon name="more" size={14} /></button>
+        <button type="button" className={s.plain} onClick={() => setDialog({ browse: true })}><Icon name="grid" size={15} /> Browse <Icon name="more" size={14} /></button>
         {page && isReference(page) ? <strong className={s.warning}>Diablo I reference · Do not ship</strong> : null}
         <div className={s.spacer} />
         {peers.length > 1 ? (
           <div className={s.pager}>
             <button type="button" onClick={() => step(-1)} aria-label="Previous record" aria-keyshortcuts="[" title={before ? `Previous: ${before.name}` : undefined}><kbd>[</kbd><Icon name="left" /></button>
-            <button type="button" onClick={() => setDialog({ browse: true })} aria-label={`Record ${at + 1} of ${peers.length}, browse records`}>{two(at + 1)} / {two(peers.length)}</button>
+            <button type="button" onClick={() => setDialog({ browse: true })} aria-label={`Record ${at + 1} of ${peers.length} in the list, browse records`} title={`In the order ${backTitle} lists them`}>{two(at + 1)} / {two(peers.length)}</button>
             <button type="button" onClick={() => step(1)} aria-label="Next record" aria-keyshortcuts="]" title={after ? `Next: ${after.name}` : undefined}><Icon name="right" /><kbd>]</kbd></button>
           </div>
         ) : null}
