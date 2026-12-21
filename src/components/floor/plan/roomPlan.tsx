@@ -35,7 +35,7 @@ export function ActBars({ s, labels, counts }: { s: RoomSummary; labels: readonl
       {acts.map((a, i) => {
         const beats = a.beats || 1, done = a.byState.done ?? 0, part = a.byState.partial ?? 0;
         return (
-          <span key={a.id} title={`${a.label}: ${done} built, ${part} in progress, ${a.byState.todo ?? 0} to do`}>
+          <span key={a.id} title={`${a.label}: ${done} built, ${part} partial, ${a.byState.todo ?? 0} missing`}>
             <span className={r.col}>
               <i style={{ height: `${((100 * a.beats) / max).toFixed(1)}%` }}>
                 <b style={{ height: `${((100 * done) / beats).toFixed(1)}%` }} />
@@ -55,7 +55,7 @@ function BodyView({ s, b, width, img }: { s: RoomSummary; b: Body; width: number
   if (b.kind === 'steps') {
     return (
       <span className={r.steps}>
-        <span className={r.stepWords}>{b.words.map((w, i) => <span key={w} data-k={i ? (/blocked/.test(w) ? 'b' : 'w') : 'p'}>{w}</span>)}</span>
+        <span className={r.stepWords}>{b.words.map((w) => <span key={w.t} data-k={w.k}>{w.t}</span>)}</span>
         <Pips steps={s.steps ?? []} width={width} height={b.h} />
       </span>
     );
@@ -75,6 +75,15 @@ function BodyView({ s, b, width, img }: { s: RoomSummary; b: Body; width: number
   );
 }
 
+/** An arrow for a problem an agent holds; two sheets for entries that belong to another game. */
+export function SideMark({ kind, at }: { kind: 'held' | 'shared'; at: string }) {
+  return (
+    <span className={kind === 'held' ? r.heldMark : r.sharedMark} data-at={at} aria-hidden="true">
+      {kind === 'held' ? '\u2192' : <svg viewBox="0 0 14 14" width="13" height="13"><rect x="1.2" y="4.2" width="8.2" height="8.2" rx="1.4" /><path d="M4.6 4V2.6a1.4 1.4 0 0 1 1.4-1.4h5.4a1.4 1.4 0 0 1 1.4 1.4V8a1.4 1.4 0 0 1-1.4 1.4H9.8" /></svg>}
+    </span>
+  );
+}
+
 /** Everything on the card but the symbol. */
 export function PlanContent({ s, spec, W, img }: { s: RoomSummary; spec: PlanSpec; W: number; img: (p: string) => string }) {
   const g = s.honest.glyph;
@@ -88,6 +97,7 @@ export function PlanContent({ s, spec, W, img }: { s: RoomSummary; spec: PlanSpe
       {spec.body && <span className={r.body}><BodyView s={s} b={spec.body} width={W - 2 * PLAN.padX} img={img} /></span>}
       {spec.bar && <span className={r.bar}><Meter r={s} /></span>}
       {spec.badge && <span className={r.badge}>{spec.badge}</span>}
+      {spec.side && <SideMark {...spec.side} />}
       {spec.mark ? <span className={r.mark} aria-hidden="true">!</span> : spec.glyph && <span className={r.glyph} aria-hidden="true">{g}</span>}
     </>
   );

@@ -11,11 +11,11 @@ import type { ArtResolver, ArtVariant } from './symbols';
 const arrived = (e: SyntheticEvent<HTMLImageElement>) => { const i = e.currentTarget; i.dataset.loaded = ''; if (i.parentElement) i.parentElement.dataset.arrived = ''; };
 
 export function ArtImg({ art, symbol, variant = '', className }: { art: ArtResolver; symbol: string; variant?: ArtVariant; className?: string }) {
-  const { src, fallback } = art(symbol, variant);
+  const { src, fallback, foreign } = art(symbol, variant);
   const [failed, setFailed] = useState<string | null>(null);
   const use = failed === src && fallback ? fallback : src;
   // eslint-disable-next-line @next/next/no-img-element -- a drawn symbol from a theme's art set or public/floor/art; sized by its tile, no layout shift to optimise
-  return <img key={use} className={className} src={use} alt="" draggable={false} decoding="async" onLoad={arrived} onError={() => { if (fallback && failed !== src) setFailed(src); }} />;
+  return <img key={use} className={className} src={use} alt="" data-foreign={foreign || use !== src || undefined} draggable={false} decoding="async" onLoad={arrived} onError={() => { if (fallback && failed !== src) setFailed(src); }} />;
 }
 
 export function GameImg({ src, alt, vacantClass, loading = 'lazy' }: { src: string; alt: string; vacantClass?: string; loading?: 'lazy' | 'eager' }) {

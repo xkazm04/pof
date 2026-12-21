@@ -66,10 +66,10 @@ export function DetailContent({ s, spec, wing, img }: { s: RoomSummary; wing: st
         <span className={r.name} data-role="l0-room-name" style={{ fontSize: spec.name.px, lineHeight: `${spec.name.lh}px` }}><Lines t={spec.name.lines} /></span>
         {spec.fig && <span className={r.fig} style={{ height: DETAIL.num + 2 }}><b style={{ fontSize: DETAIL.num }}>{spec.fig.num}</b>{spec.fig.unit && <em>{spec.fig.unit}</em>}</span>}
       </span>
-      {spec.notes.map((n) => <NoteView key={n.kind} n={n} glyph={s.honest.glyph} />)}
+      {spec.notes.map((n, i) => <NoteView key={`${n.kind}${i}`} n={n} glyph={s.honest.glyph} />)}
       {spec.steps && (
         <span className={r.steps} data-role="l0-room-steps">
-          <span className={r.stepWords}>{spec.steps.words.map((w, i) => <span key={w} data-k={i ? (/blocked/.test(w) ? 'b' : 'w') : 'p'}>{w}</span>)}</span>
+          <span className={r.stepWords}>{spec.steps.words.map((w) => <span key={w.t} data-k={w.k}>{w.t}</span>)}</span>
           <Pips steps={s.steps ?? []} width={spec.steps.width} height={14} />
         </span>
       )}

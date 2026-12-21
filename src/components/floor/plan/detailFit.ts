@@ -6,7 +6,9 @@
 import { wholeSentences, wrap, type Face, type Measure } from './text';
 import { LADDER, decisionWords, fmt, stepLook, tally, type RoomSummary, type StepLook } from './summary';
 import { CHIP, NEEDS, NOTE_FACE, actLabels, nameFace, nameLh, targetRows, type Note } from './planFit';
+import { figureUnits, nameOptions, startedLine, stepLine, type StepWord } from './words';
 import type { RoomFlags } from './types';
+import { SHARED_WORD, sharedNote } from '@/lib/floor/sharedNote';
 
 export type Tone = 'p' | 'b' | 'w' | '';
 export interface FitRow { lines: string[]; mid?: string; v: string; tone: Tone; pip?: StepLook }
@@ -21,7 +23,7 @@ export interface DetailSpec {
   fig: { num: string; unit: string } | null;
   notes: Note[];
   /** The step marks under the head, with the tally in words. */
-  steps: { words: string[]; width: number } | null;
+  steps: { words: StepWord[]; width: number } | null;
   sections: { w: number; s: Section }[];
   bar: boolean;
 }
@@ -31,7 +33,7 @@ export const DETAIL = { padX: 12, top: 23, num: 28, head: 22, row: 23, line: 16,
 const BOLD: Face = { fam: 'ui', px: 12, w: 600 };
 const HEAD: Face = { fam: 'label', px: 12, w: 600, ls: 0.05, caps: true };
 const WORDS: Face = { fam: 'ui', px: 13, w: 400 };
-const STATE_WORD = { done: 'done', partial: 'in progress', todo: 'to do' } as const;
+const STATE_WORD = { done: 'Done', partial: 'Partial', todo: 'Missing' } as const;
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** A note that names a file, a route or an internal id is a source line, not a sentence for a reader. */
 const internal = (t: string) => /\/api\/|[a-z]_[a-z]|\b[a-z]+\.[a-z]{2,}\b|\b[A-Z]+_[A-Z]+\b/.test(t);
@@ -86,11 +88,11 @@ function rowsSection(title: string, aside: string, raw: readonly RawRow[], w: nu
 }
 
 function stepRows(s: RoomSummary, w: number, h: number, m: Measure): Section | null {
-  const say = (k: StepLook, level: string) => (k === 'blocked' ? '\u00D7 blocked' : k === 'waiting' ? 'not checked yet' : k === 'proven' ? `\u2713 ${LADDER[level] ?? 'proven'}` : LADDER[level] ?? level);
+  const say = (k: StepLook, level: string) => (k === 'blocked' ? 'Partial, not passed' : k === 'waiting' ? 'Partial, not checked' : k === 'proven' ? '\u2713 Done' : k === 'todo' ? 'Missing' : `Partial, ${LADDER[level] ?? level}`);
   const tone = (k: StepLook): Tone => (k === 'blocked' ? 'b' : k === 'waiting' ? 'w' : k === 'proven' ? 'p' : '');
   const raw = (s.steps ?? []).map((x): RawRow => {
     const k = stepLook(x), engine = s.area.health?.stepList.find((q) => q.step === x.step)?.engine;
-    return { k: x.step, v: say(k, x.level), ...(k === 'waiting' ? { short: 'waiting' } : {}), tone: tone(k), pip: k, ...(engine ? { mid: engine } : {}) };
+    return { k: x.step, v: say(k, x.level), ...(k === 'proven' || k === 'todo' ? {} : { short: 'Partial' }), tone: tone(k), pip: k, ...(engine ? { mid: engine } : {}) };
   });
   const all = rowsSection('Steps', '', raw, w, h, m, 'more steps', true);
   if (!all) {
@@ -103,8 +105,8 @@ function stepRows(s: RoomSummary, w: number, h: number, m: Measure): Section | n
   if (all.kind !== 'rows' || !all.more) return all;
   // Not all of them fit: the ones a check turned down come first, and the heading says so.
   const bad = raw.filter((r) => r.pip === 'blocked');
-  if (!bad.length || h < DETAIL.head + DETAIL.row + 20) return bad.length ? rowsSection('', '', bad, w, h, m, 'more blocked', true) ?? all : all;
-  const sec = rowsSection('Turned down by a check', '', bad.map((r) => ({ ...r, v: '', pip: 'blocked' as const })), w, h, m, 'more');
+  if (!bad.length || h < DETAIL.head + DETAIL.row + 20) return bad.length ? rowsSection('', '', bad, w, h, m, 'more not passed', true) ?? all : all;
+  const sec = rowsSection('Not passed', '', bad.map((r) => ({ ...r, v: '', pip: 'blocked' as const })), w, h, m, 'more');
   return sec ?? all;
 }
 
@@ -189,8 +191,7 @@ export function detailSpec(s: RoomSummary, W: number, H: number, flags: RoomFlag
   const w = W - 2 * DETAIL.padX, on = s.state === 'measured' || s.state === 'partial';
   const num: Face = { fam: 'display', px: DETAIL.num, w: 400, ls: 0.01 };
   let name: DetailSpec['name'] | null = null, fig: DetailSpec['fig'] = null;
-  const short = s.money ? 'USD' : s.unit.split(' ').pop() ?? '';
-  for (const unit of s.value === undefined ? [''] : [s.unit, short, '']) {
+  for (const unit of s.value === undefined ? [''] : [...figureUnits(s), '']) {
     const fw = s.value === undefined ? 0 : m(s.valueText, num) + (unit ? 6 + m(unit, { fam: 'ui', px: 12.5, w: 400 }) : 0) + 14;
     for (const [px, n] of [[17, 1], [15, 1], [15, 2], [14, 2], [13, 2], [13, 3]] as const) {
       if (name) break;
@@ -199,7 +200,7 @@ export function detailSpec(s: RoomSummary, W: number, H: number, flags: RoomFlag
     }
     if (name) break;
   }
-  name ??= { lines: wrap(s.label, nameFace(12), w, 3, m) ?? [s.label], px: 12, lh: 15 };
+  name ??= { lines: nameOptions(s.label).map((n) => wrap(n, nameFace(12), w, 3, m)).find((l) => l) ?? [], px: 12, lh: 15 };
   // The name's first line stands on the figure's baseline, about 9 px down.
   let left = H - DETAIL.top - Math.max(name.lines.length * name.lh + (fig ? 9 : 0), fig ? DETAIL.num + 2 : 0) - 4 - (on && !s.steps?.length ? 19 : 10);
   const notes: Note[] = [];
@@ -211,14 +212,13 @@ export function detailSpec(s: RoomSummary, W: number, H: number, flags: RoomFlag
   };
   if (flags?.needs) note('needs', [NEEDS], 1, 30, 9);
   if (s.state === 'partial') note('partial', [s.isNot, s.isNotShort, 'Partial'], 2, CHIP + 14, 9);
-  else if (!on) note('state', [s.honest.word, s.honest.short ?? ''], 1, 18, 5);
-  else if (!s.steps?.length) note('sub', [s.sub, s.sub.split(/ \u00B7 | \(/)[0]], 2, 0, 5);
+  else if (!on) note('state', [s.honest.short ?? s.honest.word], 1, 18, 5);
+  else if (s.steps?.length) note('sub', startedLine(s, fig?.unit), 1, 0, 5);
+  else note('sub', [s.sub, s.sub.split(/ \u00B7 | \(/)[0]], 2, 0, 5);
+  if (s.shared) note('sub', [sharedNote(s.shared), SHARED_WORD], 2, 0, 5);
   let steps: DetailSpec['steps'] = null;
   if (s.steps?.length && left > 40) {
-    const t = tally(s.steps);
-    let words = [`${t.proven} of ${t.of} steps proven`, ...(t.blocked ? [`${t.blocked} blocked`] : []), ...(t.waiting ? [`${t.waiting} not checked yet`] : [])];
-    while (words.length > 1 && words.reduce((x, q) => x + m(q, BOLD) + 16, 0) > w) words = words.slice(0, -1);
-    steps = { words, width: Math.min(w, s.steps.length * 38) };
+    steps = { words: stepLine(tally(s.steps), w, BOLD, 14, m), width: Math.min(w, s.steps.length * 38) };
     left -= 44;
   }
   left -= 6;

@@ -10,6 +10,7 @@ import { nextStop, stops } from '@/components/floor/plan/nav';
 import { firstAttention } from '@/components/floor/plan/attention';
 import { groupFacts, groupSpec } from '@/components/floor/plan/groupFit';
 import { snapshotFor } from '@/components/floor/plan/snapshot';
+import { nameOptions, stepLine } from '@/components/floor/plan/words';
 
 const FACE = { fam: 'ui', px: 13, w: 400 } as const;
 const STAGES = [{ width: 1440, height: 750 }, { width: 1920, height: 930 }];
@@ -41,7 +42,12 @@ describe('a tile holds what it shows', () => {
       const snap = snapshotFor({ k, level: 'plan' }, model.plan, model.groups, null);
       for (const r of model.plan.rooms) {
         const { W, H } = snap.rooms[r.id], spec = planSpec(r.s, r, W, H, model.flags.get(r.id), m);
-        expect(spec.name.lines.join('').replace(/[\s\u00A0-]/g, '')).toBe(r.s.label.replace(/[\s-]/g, ''));
+        // The full name or an authored short one, never a word broken in two; no name only where the symbol says it.
+        const bare = (x: string) => x.replace(/[\s\u00A0]/g, '');
+        if (spec.name.lines.length || k >= 96) expect(nameOptions(r.s.label).map(bare), `${r.id} at ${k}`).toContain(bare(spec.name.lines.join('')));
+        // A counted room always shows its count.
+        if (r.s.value !== undefined) expect(spec.fig?.num ?? spec.badge, `${r.id} at ${k}`).toBe(r.s.valueText);
+        if (r.s.money) expect(spec.badge).toBeNull();
         for (const l of spec.name.lines) expect(m(l, nameFace(spec.name.px))).toBeLessThanOrEqual(W);
         const text = spec.name.lines.length * spec.name.lh + (spec.fig ? spec.fig.px + 2 : 0) + spec.notes.reduce((h, n) => h + noteH(n), 0);
         const top = spec.shape === 'sq' ? 7 + spec.art.h : 10;
@@ -69,6 +75,14 @@ describe('a tile holds what it shows', () => {
       expect(c.name).toBeGreaterThanOrEqual(20);
       expect(c.sum).toMatch(new RegExp(`^${f.areas} area`));
     }
+  });
+});
+
+describe('step words', () => {
+  const t = { proven: 1, progress: 1, blocked: 9, waiting: 1, todo: 0, of: 12 }, face = { fam: 'ui', px: 12, w: 600 } as const;
+  it('what did not pass is the last thing to go', () => {
+    for (let w = 90; w < 400; w += 10) expect(stepLine(t, w, face, 14, m).map((x) => x.k), `${w}`).toContain('b');
+    expect(stepLine(t, 600, face, 14, m).map((x) => x.t)).toEqual(['1 of 12 steps done', '9 not passed', '1 not checked']);
   });
 });
 

@@ -1,0 +1,83 @@
+/**
+ * What the Hall's tile says, by measured fit: first what waits for the owner (how many things, the first one by name),
+ * then the pending decisions and the working agents in one line each. A number nobody has read yet is said so, never 0.
+ */
+import { firstFit, wrap, type Face, type Measure } from './text';
+import type { Problem } from './blockers';
+import type { HallWaiting } from './types';
+import type { FloorL0 } from '@/lib/floor/types';
+
+export type HallFig = 'waiting' | 'decisions' | 'agents';
+export interface HallTop { num: string; numPx: number; label: string[]; px: number; first: string[]; firstPx: number }
+export interface HallRow { id: 'decisions' | 'agents'; num: string; label: string; small: string; demo: boolean }
+export interface HallSpec { aside: string; asideHeld: boolean; top: HallTop; rows: HallRow[]; rowH: number; rowPx: number; numW: number }
+
+export const HALL = { pad: 11, gap: 8, eye: 14 } as const;
+
+/** The queue when it is read; until then the recorded problems only the owner can move, under their own name. */
+export function waitingWords(w: HallWaiting | undefined, asks: readonly Problem[]): { n: number | null; label: string[]; first: string; item: HallWaiting['top'] } {
+  if (w) return { n: w.count, label: [w.count === 1 ? 'waits for you' : 'wait for you', 'for you'], first: w.top?.name ?? (w.count ? '' : 'Nothing needs you now'), item: w.top };
+  if (asks.length) return { n: asks.length, label: [asks.length === 1 ? 'problem waits for you' : 'problems wait for you', 'for you'], first: asks[0].name, item: { kind: 'operation', id: asks[0].id, name: asks[0].name } };
+  return { n: null, label: ['What waits for you', 'For you'], first: 'Not counted yet', item: undefined };
+}
+
+function readAt(asOf: string): string[] {
+  const d = new Date(asOf);
+  if (Number.isNaN(d.getTime())) return [asOf];
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return [`read ${day}, ${time}`, `read ${time}`, time];
+}
+
+function fitTop(n: string, words: readonly string[], first: string, w: number, h: number, m: Measure): HallTop {
+  const num = (px: number): Face => ({ fam: 'display', px, w: 400, ls: 0.01 });
+  // The largest number that still leaves the first thing its name; a bigger number never costs a word.
+  let bare: HallTop | null = null;
+  for (const numPx of [120, 96, 76, 60, 48, 40, 34, 28]) {
+    const max = w - 26 - (n ? m(n, num(numPx)) : 28) - 12;
+    if (numPx > h - 14 || max < 60) continue;
+    for (const px of h > 170 ? [22, 20, 17, 15, 14] : h > 96 ? [17, 15, 14, 13] : [14, 13]) for (const label of words) {
+      const l = wrap(label, { fam: 'ui', px, w: 650 }, max, 1, m);
+      if (!l) continue;
+      const left = h - 10 - px * 1.2;
+      for (const firstPx of h > 170 ? [15, 14, 13, 12] : [13, 12]) {
+        const f = first ? wrap(first, { fam: 'ui', px: firstPx, w: 400 }, max, Math.min(4, Math.floor(left / (firstPx + 4))), m) : [];
+        if (f) return { num: n, numPx, label: l, px, first: f, firstPx };
+      }
+      bare ??= { num: n, numPx, label: l, px, first: [], firstPx: 12 };
+    }
+  }
+  return bare ?? { num: n, numPx: 28, label: [words[words.length - 1]], px: 12, first: [], firstPx: 12 };
+}
+
+export interface HallInput {
+  W: number; H: number; hall: FloorL0['hall']; asOf: string; demo: boolean;
+  waiting: HallWaiting | undefined; asks: readonly Problem[]; held: number; m: Measure;
+}
+
+export function hallSpec({ W, H, hall, asOf, demo, waiting, asks, held, m }: HallInput): HallSpec {
+  const w = W - 2 * HALL.pad, body = H - 2 * HALL.pad - HALL.eye - HALL.gap, pd = hall.pendingDecisions, wa = hall.workingAgents;
+  const agents = demo && wa.demo ? wa.demo.agents.length : null, n = agents ?? wa.value;
+  const rowH = Math.round(Math.max(20, Math.min(40, body * 0.155))), rowPx = rowH >= 34 ? 17 : rowH >= 28 ? 15 : rowH >= 23 ? 13 : 12;
+  const face: Face = { fam: 'ui', px: rowPx, w: 600 }, small: Face = { fam: 'ui', px: 12, w: 400 }, num: Face = { fam: 'display', px: rowPx + 5, w: 400, ls: 0.01 };
+  const nums = [pd.state === 'measured' ? String(pd.value) : '?', String(n)], numW = Math.ceil(Math.max(18, ...nums.map((x) => m(x, num)))) + 2;
+  const max = w - numW - 8;
+  const row = (id: HallRow['id'], v: string, labels: readonly string[], smalls: readonly string[], tag: number): HallRow => {
+    const pick = (list: readonly string[], used: number) => firstFit(list, small, max - used - 12, 1, m)?.[0] ?? '';
+    // The longest label beside which its small words still stand; else the longest label alone.
+    for (const label of labels) { const lw = m(label, face) + tag, s = lw <= max ? pick(smalls, lw) : ''; if (s) return { id, num: v, label, small: s, demo: tag > 0 }; }
+    return { id, num: v, label: labels.find((l) => m(l, face) + tag <= max) ?? labels[labels.length - 1], small: '', demo: tag > 0 };
+  };
+  const rows = [
+    pd.state === 'measured'
+      ? row('decisions', nums[0], [pd.value === 1 ? 'pending decision' : 'pending decisions', 'decisions'], pd.of !== undefined ? [`of ${pd.of}`] : [], 0)
+      : row('decisions', nums[0], ['No decision snapshot', 'No snapshot'], ['missing, not zero'], 0),
+    row('agents', nums[1], [n === 1 ? 'agent working' : 'agents working', n === 1 ? 'agent' : 'agents'], agents !== null ? ['invented, not live'] : wa.value === 0 ? ['all idle'] : [], agents !== null ? 52 : 0),
+  ];
+  const words = waitingWords(waiting, asks), topH = body - 2 * rowH - HALL.gap;
+  const eye = m('The hall', { fam: 'label', px: 12, w: 700, ls: 0.12, caps: true }), room = w - eye - 18, line: Face = { fam: 'ui', px: 12, w: 600 };
+  const heldText = held ? firstFit([`An agent holds ${held}`, `\u2192 ${held} held`, `\u2192 ${held}`], line, room, 1, m)?.[0] ?? '' : '';
+  return {
+    aside: heldText || (readAt(asOf).find((t) => m(t, line) <= room) ?? ''), asideHeld: !!heldText,
+    top: fitTop(words.n === null ? '' : String(words.n), words.label, words.first, w, topH, m), rows, rowH, rowPx, numW,
+  };
+}

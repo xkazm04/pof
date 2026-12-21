@@ -5,7 +5,9 @@
  */
 import { firstFit, wrap, type Face, type Measure } from './text';
 import { fmt, tally, type RoomSummary } from './summary';
+import { figureUnits, nameOptions, startedLine, stepLine, type StepWord } from './words';
 import type { RoomFlags } from './types';
+import { wholeShared } from '@/lib/floor/sharedNote';
 
 export type Shape = 'sq' | 'wide' | 'big';
 export type NoteKind = 'sub' | 'partial' | 'state' | 'needs' | 'blocked';
@@ -13,7 +15,7 @@ export interface Note { kind: NoteKind; lines: string[] }
 export type Body =
   | { kind: 'thumbs'; cols: number; size: number; show: number; more: number; head: boolean }
   | { kind: 'acts'; h: number; labels: string[] | null }
-  | { kind: 'steps'; h: number; words: string[] }
+  | { kind: 'steps'; h: number; words: StepWord[] }
   | { kind: 'targets'; rows: { k: string; v: string; ok: boolean }[] };
 export interface PlanSpec {
   shape: Shape;
@@ -28,13 +30,15 @@ export interface PlanSpec {
   glyph: boolean;
   /** The corner mark of a room that needs the owner, when the words do not fit. */
   mark: boolean;
+  /** The quiet corner mark (an agent holds a problem here, or the entries are another game's) and the corner free for it. */
+  side: { kind: 'held' | 'shared'; at: 'left' | 'right' | 'inner' } | null;
   bar: boolean;
   body: Body | null;
 }
 
 export const PLAN = { padX: 9, top: 10, bar: 17, foot: 9, note: 16, needs: 20, unitPx: 12.5, notePx: 12 } as const;
 /** A small tile gives its edges away first: the symbol and a whole name need them more. */
-const SQ = { padX: 5, top: 7, bar: 14, foot: 7, lh12: 14, figure: 23 } as const;
+const SQ = { padX: 5, top: 7, bar: 13, foot: 7, lh12: 14, figure: 23, symbol: 26 } as const;
 /** A partial room's folded corner: the name keeps clear of it. */
 const FOLD = 14;
 export const NOTE_FACE: Face = { fam: 'ui', px: PLAN.notePx, w: 400 };
@@ -52,36 +56,29 @@ export const hasBar = (s: RoomSummary) => measured(s) && (!!s.steps?.length || !
 
 export function shapeOf(w: number, h: number): Shape { return h > 1 ? 'big' : w > 1 ? 'wide' : 'sq'; }
 
-function fitName(s: RoomSummary, sizes: readonly number[], max: number, maxLines: number, m: Measure, balance: boolean) {
-  for (const px of sizes) {
-    const lines = wrap(s.label, nameFace(px), max, maxLines, m, balance);
-    if (lines) return { lines, px, lh: nameLh(px) };
-  }
-  // A word wider than the tile at the smallest size: its own letters decide where it breaks (the full name is in the label).
-  const px = sizes[sizes.length - 1], f = nameFace(px), out: string[] = [];
-  let line = '';
-  for (const c of s.label) { if (m(`${line}${c}-`, f) > max - 1) { out.push(/[ /]$/.test(line) ? line.trim() : `${line}-`); line = ''; } line += c; }
-  return { lines: [...out, line.trim()].slice(0, maxLines), px, lh: nameLh(px) };
-}
-
 function fitFig(s: RoomSummary, px: number, max: number, m: Measure, stack: boolean): PlanSpec['fig'] {
   if (s.value === undefined) return null;
-  const n = m(s.valueText, numFace(px)) + 6, short = s.money ? 'USD' : s.unit.split(' ').pop() ?? '';
-  for (const unit of [s.unit, short]) if (unit && n + m(unit, UNIT) <= max - 1) return { num: s.valueText, px, unit, stacked: false };
-  if (stack) for (const unit of [s.unit, short]) if (unit && m(unit, UNIT) <= max - 1) return { num: s.valueText, px, unit, stacked: true };
+  const n = m(s.valueText, numFace(px)) + 6, units = figureUnits(s);
+  // On one line, else the words under the number; the longer wording under it before a shorter one beside it.
+  for (const unit of units) {
+    if (n + m(unit, UNIT) <= max - 1) return { num: s.valueText, px, unit, stacked: false };
+    if (stack && m(unit, UNIT) <= max - 1) return { num: s.valueText, px, unit, stacked: true };
+  }
   return { num: s.valueText, px, unit: '', stacked: false };
 }
 
 /** The notes a room would like to show, most important first, each as wordings from long to short. */
-function wanted(s: RoomSummary, flags: RoomFlags | undefined, steps: boolean): { kind: NoteKind; say: string[]; lines: number }[] {
+function wanted(s: RoomSummary, flags: RoomFlags | undefined, steps: boolean, unit?: string): { kind: NoteKind; say: string[]; lines: number }[] {
   const out: { kind: NoteKind; say: string[]; lines: number }[] = [];
   if (flags?.needs) out.push({ kind: 'needs', say: [NEEDS], lines: 1 });
   if (s.state === 'partial') out.push({ kind: 'partial', say: [s.isNot, s.isNotShort, 'Partial'], lines: 2 });
-  else if (!measured(s)) out.push({ kind: 'state', say: [s.honest.word, s.honest.short ?? s.honest.word], lines: 1 });
+  else if (!measured(s)) out.push({ kind: 'state', say: [s.honest.short ?? s.honest.word], lines: 1 });
   if (s.steps?.length) {
     const t = tally(s.steps);
-    if (!steps) out.push({ kind: 'sub', say: [`${t.proven} of ${t.of} steps proven`, `${t.proven} of ${t.of} proven`], lines: 1 });
-    if (t.blocked && !steps) out.push({ kind: 'blocked', say: [`${t.blocked} blocked`], lines: 1 });
+    const started = startedLine(s, unit);
+    if (started.length) out.push({ kind: 'sub', say: started, lines: 1 });
+    if (t.blocked && !steps) out.push({ kind: 'blocked', say: [`${t.blocked} of ${t.of} steps not passed`, `${t.blocked} steps not passed`, `${t.blocked} not passed`], lines: 1 });
+    if (!steps && !started.length) out.push({ kind: 'sub', say: [`${t.proven} of ${t.of} steps done`, `${t.proven} of ${t.of} done`], lines: 1 });
   } else if (s.state !== 'partial' && s.sub) out.push({ kind: 'sub', say: [s.sub, s.sub.split(/ \u00B7 | \(/)[0]], lines: 2 });
   return out;
 }
@@ -110,21 +107,36 @@ export function planSpec(s: RoomSummary, cell: { w: number; h: number }, W: numb
   const shape = shapeOf(cell.w, cell.h), bar = hasBar(s), foot = bar ? PLAN.bar : PLAN.foot;
   const corner = s.state !== 'measured';
   if (shape === 'sq') return square(s, W, H, flags, m, bar, corner);
-  return shape === 'wide' ? wide(s, W, H, flags, m, bar, foot, corner) : big(s, W, H, flags, m, bar, foot, corner);
+  return shape === 'wide' ? wide(s, W, H, flags, m, bar, corner) : big(s, W, H, flags, m, bar, foot, corner);
 }
 
+/** Which quiet mark the room carries: a held problem says more than a shared catalog. */
+const sideKind = (s: RoomSummary, flags: RoomFlags | undefined): 'held' | 'shared' | null => (flags?.held ? 'held' : wholeShared(s.shared) ? 'shared' : null);
+/** The right end of the name's line, kept clear for the folded corner and the quiet mark. */
+const SIDE = 20;
+/** Is it said how much of the room is started? Nothing to say counts as said. */
+const startedSaid = (s: RoomSummary, fig: PlanSpec['fig'], notes: readonly Note[]) => {
+  const left = startedLine(s, fig?.unit);
+  return !left.length || notes.some((n) => n.kind === 'sub' && left.includes(n.lines.join(' ')));
+};
+
 function square(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefined, m: Measure, bar: boolean, corner: boolean): PlanSpec {
-  const max = W - 2 * SQ.padX, inner = H - SQ.top - (bar ? (H < 80 ? SQ.bar : SQ.bar + 3) : SQ.foot);
-  // The largest name that leaves the symbol at least a third of the tile.
-  let name = { ...fitName(s, [12], max, 3, m, true), lh: SQ.lh12 as number };
+  // Two pixels less than the box: a game's theme may draw a heavier edge.
+  const max = W - 2 * SQ.padX - 2, inner = H - 2 - SQ.top - (bar ? (H < 80 ? SQ.bar : SQ.bar + 4) : SQ.foot);
+  const at12 = nameOptions(s.label).flatMap((n) => { const lines = wrap(n, nameFace(12), max, 3, m, true); return lines ? [{ lines, px: 12, lh: SQ.lh12 as number }] : []; });
+  const roomFor = (n: { lines: string[]; lh: number }) => inner - n.lines.length * n.lh - 3;
+  // The full name at a good size with a third of the tile left for the symbol; else the longest name that keeps the
+  // symbol; else the longest that keeps the count. No name fits whole: the symbol says it, and the label names it.
+  let name: PlanSpec['name'] | undefined;
   for (const px of W >= 150 ? [15, 14, 13] : [14, 13]) {
     const lines = wrap(s.label, nameFace(px), max, 2, m, true);
     if (lines && inner - lines.length * nameLh(px) >= Math.max(34, H * 0.34)) { name = { lines, px, lh: nameLh(px) }; break; }
   }
-  let room = inner - name.lines.length * name.lh - 3;
+  name ??= at12.find((n) => roomFor(n) >= SQ.symbol) ?? at12.find((n) => roomFor(n) >= 15) ?? at12.at(-1) ?? { lines: [], px: 12, lh: SQ.lh12 };
+  let room = roomFor(name);
   const keep = Math.max(38, H * 0.4);
-  // One line under the name when the symbol keeps its size: what needs the owner, the state, or the count with its unit.
-  const want = wanted(s, flags, false).filter((w) => w.kind === 'needs' || w.kind === 'state' || w.kind === 'partial').map((w) => (w.kind === 'partial' ? { ...w, kind: 'state' as const, say: ['Partial'], lines: 1 } : w));
+  // One line under the name when the symbol keeps its size: what needs the owner, the state, how much is started, or the count.
+  const want = wanted(s, flags, false).flatMap((w) => (w.kind === 'partial' ? [{ ...w, kind: 'state' as const, say: ['Partial'], lines: 1 }] : w.kind === 'needs' || w.kind === 'state' || (w.kind === 'sub' && s.started && s.started.n < s.started.of) ? [w] : []));
   const { notes } = fitNotes(want.slice(0, 1), max, room - keep, m, 1);
   room -= notesH(notes, 1);
   let fig: PlanSpec['fig'] = null;
@@ -132,41 +144,54 @@ function square(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefin
     fig = fitFig(s, 18, max, m, false);
     if (fig?.unit) room -= SQ.figure; else fig = null;
   }
-  const small = room < 20;
+  const small = room < SQ.symbol;
   // No room for a symbol: the count takes its own line, never the corner the name may reach into.
-  if (small && s.value !== undefined && !fig && room >= 16) fig = fitFig(s, 15, max, m, false);
-  const badge = s.value !== undefined && !fig && !small ? s.valueText : null;
-  const side = badge ? m(badge, BOLD) + 14 + 6 : corner || flags?.needs ? 16 : 0;
-  const artH = small ? 0 : Math.min(room, 150), artW = Math.max(0, Math.min(W - 2 * side - 6, W - 12));
-  return {
-    shape: 'sq', art: small ? { w: 0, h: 0 } : { w: artW, h: artH }, name, badge, fig, notes,
-    glyph: corner && !notes.some((n) => n.kind === 'state'), mark: !!flags?.needs && !notes.some((n) => n.kind === 'needs'), bar, body: null,
-  };
+  if (small && s.value !== undefined && !fig && room >= 14) fig = fitFig(s, room >= 18 ? 15 : 12, max, m, false);
+  // The corner number is always the number of entries, so money never stands there.
+  const badge = s.value !== undefined && !fig && !small && !s.money ? s.valueText : null;
+  if (s.money && !fig && room >= 18) fig = fitFig(s, 15, max, m, false);
+  // Still no line for the count: the bar gives its place up, the count stays.
+  if (s.value !== undefined && !fig && !badge && bar) return square(s, W, H, flags, m, false, corner);
+  const artH = small ? 0 : Math.min(s.money && fig ? room - 18 : room, 150), needs = !!flags?.needs && !notes.some((n) => n.kind === 'needs');
+  // Without a symbol the name stands in the corner's row: the state's mark shows only beside a name that leaves it room.
+  const free = !small || !name.lines.length || m(name.lines[0], nameFace(name.px)) <= max - 30;
+  const glyph = corner && !needs && free && !notes.some((n) => n.kind === 'state'), kind = free ? sideKind(s, flags) : null, at = !(glyph || needs) ? 'left' : !badge ? 'right' : null;
+  const side = Math.max(badge ? m(badge, BOLD) + 14 + 6 : 0, needs || kind === 'held' ? 23 : glyph || kind ? 18 : 0);
+  const art = artH < 20 ? { w: 0, h: 0 } : { w: Math.max(0, Math.min(W - 2 * side - 6, W - 12)), h: artH };
+  return { shape: 'sq', art, name, badge, fig, notes, glyph, mark: needs && free, side: kind && at ? { kind, at } : null, bar, body: null };
 }
 
-function wide(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefined, m: Measure, bar: boolean, foot: number, corner: boolean): PlanSpec {
-  const fold = s.state === 'partial' ? FOLD : 0, whole = Math.min(H - PLAN.top - foot + 2, W * 0.36, 150);
-  // Give way in this order: the symbol, the figure's size, one line for the name, and last the bar.
-  for (const withBar of bar ? [true, false] : [false]) for (const px of [H < 96 ? 21 : 25, 17]) {
-    const inner = H - PLAN.top - (withBar ? PLAN.bar : PLAN.foot);
-    for (let art = whole; art >= 40; art = art > 40 && art < 52 ? 40 : art - 12) {
-      const max = W - art - PLAN.padX - 8 - 9;
-      for (const [size, lines] of [[H >= 110 ? 16 : 15, 1], [15, 2], [14, 1], [14, 2], [13, 1], [13, 2], [12, 1], [12, 2]] as const) {
-        const l = wrap(s.label, nameFace(size), max - fold, lines, m);
-        if (!l) continue;
-        const name = { lines: l, px: size, lh: nameLh(size) };
-        const fig = fitFig(s, px, max, m, false);
-        const left = inner - l.length * name.lh - (fig ? px + 5 : 0);
-        if (left < 0) continue;
-        const { notes } = fitNotes(wanted(s, flags, false), max, left, m);
-        return {
-          shape: 'wide', art: { w: art, h: art }, name, badge: null, fig, notes, body: null, bar: withBar,
-          glyph: corner && !notes.some((n) => n.kind === 'state' || n.kind === 'partial'), mark: !!flags?.needs && !notes.some((n) => n.kind === 'needs'),
-        };
-      }
+function wide(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefined, m: Measure, bar: boolean, corner: boolean): PlanSpec {
+  const kind = sideKind(s, flags), side: PlanSpec['side'] = kind ? { kind, at: s.state === 'partial' ? 'inner' : 'right' } : null;
+  const fold = (s.state === 'partial' ? FOLD : 0) + (side ? SIDE : 0), whole = Math.min(H - PLAN.top - (bar ? PLAN.bar : PLAN.foot) + 2, W * 0.36, 150);
+  const arts: number[] = [];
+  for (let a = whole; a >= 40; a = a > 40 && a < 52 ? 40 : a - 12) arts.push(a);
+  const attempt = (names: readonly string[], px: number, withBar: boolean, art: number, said = false): PlanSpec | null => {
+    const inner = H - PLAN.top - (withBar ? PLAN.bar : PLAN.foot), max = W - (art ? art + PLAN.padX + 8 + 9 : 2 * PLAN.padX + 2);
+    for (const label of names) for (const [size, lines] of [[H >= 110 ? 16 : 15, 1], [15, 2], [14, 1], [14, 2], [13, 1], [13, 2], [12, 1], [12, 2]] as const) {
+      const l = wrap(label, nameFace(size), max - fold, lines, m);
+      if (!l) continue;
+      const name = { lines: l, px: size, lh: nameLh(size) }, fig = fitFig(s, px, max, m, false);
+      const left = inner - l.length * name.lh - (fig ? px + 5 : 0);
+      if (left < 0) continue;
+      const { notes } = fitNotes(wanted(s, flags, false, fig?.unit), max, left, m);
+      if (said && !startedSaid(s, fig, notes)) continue;
+      const mark = !!flags?.needs && !notes.some((n) => n.kind === 'needs'), glyph = corner && !mark && !notes.some((n) => n.kind === 'state' || n.kind === 'partial');
+      return { shape: 'wide', art: { w: art, h: art }, name, badge: null, fig, notes, body: null, bar: withBar, glyph, mark, side };
     }
+    return null;
+  };
+  // Give way in this order: the symbol's size, the figure's size, how much is started, a word of the name, the symbol,
+  // and last the bar. The figure always stays.
+  const names = nameOptions(s.label), big = H < 96 ? 21 : 25;
+  for (const px of [big, 17]) for (const art of arts) { const a = attempt(names, px, bar, art, true); if (a) return a; }
+  for (const withBar of bar ? [true, false] : [false]) {
+    for (const px of [big, 17]) for (const art of arts) { const a = attempt(names.slice(0, 1), px, withBar, art); if (a) return a; }
+    for (const px of [big, 17]) for (const art of arts) { const a = attempt(names, px, withBar, art); if (a) return a; }
+    for (const px of [big, 17]) { const a = attempt(names, px, withBar, 0); if (a) return a; }
   }
-  return { shape: 'wide', art: { w: 0, h: 0 }, name: fitName(s, [12], W - 2 * PLAN.padX - fold, 2, m, false), badge: null, fig: null, notes: [], glyph: corner, mark: !!flags?.needs, bar: false, body: null };
+  const last = attempt(names, 12, false, 0);
+  return last ?? { shape: 'wide', art: { w: 0, h: 0 }, name: { lines: [], px: 12, lh: 15 }, badge: null, fig: fitFig(s, 12, W - 2 * PLAN.padX, m, false), notes: [], glyph: false, mark: false, side: null, bar: false, body: null };
 }
 
 function big(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefined, m: Measure, bar: boolean, foot: number, corner: boolean): PlanSpec {
@@ -174,38 +199,39 @@ function big(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefined,
   const inner = H - PLAN.top - (steps ? 10 : foot), full = W - 2 * PLAN.padX;
   // What the tile holds below its head, and the height that part asks for at least.
   const body = steps ? 40 : s.images.length ? 48 : s.perAct ? 56 : s.tech ? 46 : 0;
-  const attempt = (bodyMin: number, artMax: number): PlanSpec | null => {
+  const kind = sideKind(s, flags), side: PlanSpec['side'] = kind ? { kind, at: s.state === 'partial' ? 'inner' : 'right' } : null;
+  const attempt = (bodyMin: number, artMax: number, said = false): PlanSpec | null => {
     const headH = inner - bodyMin - (bodyMin ? 8 : 0);
     const art = Math.min(headH, artMax), max = full - art - 12;
     if (art < 44) return null;
-    for (const size of [18, 17, 16, 15, 14, 13]) {
-      const l = wrap(s.label, nameFace(size), max - (s.state === 'partial' ? FOLD : 0), 2, m);
+    for (const label of said ? nameOptions(s.label) : [s.label]) for (const size of [18, 17, 16, 15, 14, 13]) for (const px of said ? [H >= 210 ? 40 : 32, 24] : [H >= 210 ? 40 : 32]) {
+      const l = wrap(label, nameFace(size), max - (s.state === 'partial' ? FOLD : 0) - (side ? SIDE : 0), 2, m);
       if (!l) continue;
-      const name = { lines: l, px: size, lh: nameLh(size) }, px = H >= 210 ? 40 : 32;
+      const name = { lines: l, px: size, lh: nameLh(size) };
       const fig = fitFig(s, px, max, m, true);
       const left = headH - l.length * name.lh - (fig ? px + 6 + (fig.stacked ? 16 : 0) : 0);
       if (left < 0) continue;
-      const { notes } = fitNotes(wanted(s, flags, steps), max, left, m);
+      const { notes } = fitNotes(wanted(s, flags, steps, fig?.unit), max, left, m);
+      if (said && !startedSaid(s, fig, notes)) continue;
+      const mark = !!flags?.needs && !notes.some((n) => n.kind === 'needs'), glyph = corner && !mark && !notes.some((n) => n.kind === 'state' || n.kind === 'partial');
       const spare = inner - Math.max(art, headH - left + notesH(notes)) - 8;
       return {
         shape: 'big', art: { w: art, h: art }, name, badge: null, fig, notes, bar: bar && !steps,
-        glyph: corner && !notes.some((n) => n.kind === 'state' || n.kind === 'partial'), mark: !!flags?.needs && !notes.some((n) => n.kind === 'needs'),
+        glyph, mark, side,
         body: bodyMin ? fitBody(s, full, spare, m) : null,
       };
     }
     return null;
   };
-  return (body ? attempt(body, Math.min(W * 0.4, 170)) ?? attempt(body, 60) : null) ?? attempt(0, Math.min(W * 0.46, 220)) ?? attempt(0, 56)
-    ?? wide(s, W, H, flags, m, bar, foot, corner);
+  return (body && s.started ? attempt(body, Math.min(W * 0.4, 170), true) ?? attempt(body, 60, true) : null)
+    ?? (body ? attempt(body, Math.min(W * 0.4, 170)) ?? attempt(body, 60) : null) ?? attempt(0, Math.min(W * 0.46, 220)) ?? attempt(0, 56)
+    ?? wide(s, W, H, flags, m, bar, corner);
 }
 
 function fitBody(s: RoomSummary, w: number, h: number, m: Measure): Body | null {
   if (s.steps?.length) {
     const t = tally(s.steps);
-    const all = [`${t.proven} of ${t.of} steps proven`, ...(t.blocked ? [`${t.blocked} blocked`] : []), ...(t.waiting ? [`${t.waiting} not checked yet`] : [])];
-    let words = all;
-    while (words.length > 1 && words.reduce((x, q) => x + m(q, BOLD) + 18, 0) > w) words = words.slice(0, -1);
-    return { kind: 'steps', h: Math.min(18, Math.max(12, h - 22)), words };
+    return { kind: 'steps', h: Math.min(18, Math.max(12, h - 22)), words: stepLine(t, w, BOLD, 14, m) };
   }
   if (s.images.length && h >= 40) {
     const head = h >= 74, room = h - (head ? 18 : 0), size = Math.max(36, Math.min(room, 64)), cols = Math.max(1, Math.floor((w + 5) / (size + 5)));

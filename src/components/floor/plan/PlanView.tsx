@@ -29,7 +29,7 @@ import { useMeasure } from './useMeasure';
 import { reducedMotion, useView } from './useView';
 import type { PlanModel } from './model';
 import { variantFor, type ArtResolver } from './symbols';
-import type { DemoAgent, Lens } from './types';
+import type { DemoAgent, HallWaiting, Lens } from './types';
 import type { FloorL0 } from '@/lib/floor/types';
 
 export interface PlanHandle {
@@ -57,7 +57,7 @@ export interface PlanViewProps {
   wingFocus: string | null;
   fixture: boolean;
   armedLot: string | null;
-  toast: { text: string; n: number } | null;
+  toast?: { text: string; n: number } | null;
   handle: Ref<PlanHandle>;
   onOpenRoom: (id: string, rect: DOMRect | null) => void;
   onOpenHall: (fig: HallFig) => void;
@@ -68,6 +68,10 @@ export interface PlanViewProps {
   onDemoOff: () => void;
   /** The owner is reaching for a room (hover or focus rests on it): read it ahead. */
   onIntent?: (room: string) => void;
+  /** The Hall's queue for the owner; absent until it is read. */
+  waiting?: HallWaiting;
+  /** The "+" is open: the free lots show. */
+  proposing?: boolean;
 }
 
 const NAV = '[data-id],[data-fig],[data-group]';

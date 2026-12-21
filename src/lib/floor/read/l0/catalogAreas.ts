@@ -17,6 +17,7 @@ import { seededEntities } from '@/lib/catalog/seed';
 import { getAllFlows } from '@/lib/economy/definitions';
 import type { FloorL0Area } from '@/lib/floor/types';
 import type { FloorGame } from '../game';
+import { sharedRows } from './sharedCatalog';
 
 type Area = FloorL0Area;
 
@@ -116,11 +117,12 @@ export function catalogAreas(game: FloorGame): Area[] {
     const c = byId.get(id);
     if (!c) continue;
     const [group, label, note] = CATALOG_AREA[id] ?? ['assets', c.label];
-    const health = laneHealth(id, c.label);
+    const health = laneHealth(id, c.label), shared = sharedRows(game, id);
     out.push({
       id, group, label, state: 'measured',
       metrics: [{ label: 'entities', value: c.entityCount, ...(health ? { breakdown: startedEntries(id) } : {}) }],
       ...(health ? { health } : {}),
+      ...(shared ? { shared } : {}),
       source: `catalog ${id} (GET /api/catalog/pipelines; health from pipeline_artifacts + judge verdicts)`,
       ...(note ? { note } : {}),
     });
@@ -128,10 +130,12 @@ export function catalogAreas(game: FloorGame): Area[] {
   const curves = byId.get('progression-curves');
   const flows = getAllFlows();
   const curveHealth = curves ? laneHealth(curves.catalogId, curves.label) : undefined;
+  const curveShared = curves ? sharedRows(game, curves.catalogId) : undefined;
   out.push({
     id: 'economy', group: 'story', label: 'Economy / progression', state: 'partial',
     metrics: [{ label: 'faucet/sink flows', value: flows.length }, ...(curves ? [{ label: 'progression curves', value: curves.entityCount }] : [])],
     ...(curveHealth ? { health: curveHealth } : {}),
+    ...(curveShared ? { shared: curveShared } : {}),
     note: 'No score is stored: the economy is worked out each time it is asked for',
     source: 'GET /api/economy-simulator + catalog progression-curves',
   });

@@ -6,6 +6,7 @@
  * state `proposed`), `UNIT` and `ISNOT` (units come from the metric's `unit`, else its label; "what it is not" from the
  * area's note), and `AREA_TO_NODE` (where a recorded problem shows is `blockers.ts`).
  */
+import type { FloorShared } from '@/lib/floor/sharedNote';
 import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
 import { AREA_STATE, isAreaMeasured, type AreaState, type StateLook } from '@/lib/floor/states';
 import { symbolFor } from './symbols';
@@ -44,6 +45,8 @@ export interface RoomSummary {
   early: boolean;
   perAct?: NonNullable<FloorL0Area['perAct']>;
   tech?: { met: number; missed: number };
+  /** The room's entries were made for another game: its counts and steps are not this game's progress. */
+  shared?: FloorShared;
   area: FloorL0Area;
 }
 
@@ -114,7 +117,7 @@ function blank(a: FloorL0Area): RoomSummary {
   return {
     id: a.id, label: a.label, group: a.group, state: a.state, honest: AREA_STATE[a.state], symbol: symbolFor(a),
     valueText: '', unit: '', money: false, sub: '', isNot: '', isNotShort: '', blocked: 0, waiting: 0, images: [], size: 0,
-    note: a.note ?? '', source: a.source ?? '', early: false, area: a,
+    note: a.note ?? '', source: a.source ?? '', early: false, area: a, ...(a.shared ? { shared: a.shared } : {}),
   };
 }
 
@@ -183,8 +186,8 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     const fv = num(first?.value);
     if (first && fv !== undefined) { s.value = fv; s.unit = noun(first.label, fv); s.size = fv; }
     s.steps = h.stepList; s.blocked = h.blocked; s.waiting = h.waiting; s.readyPct = h.readyPct;
-    s.progress = { done: r('R4') + r('R5'), partial: r('R2') + r('R3'), todo: r('R0') + r('R1'), words: ['proven', 'drafted', 'not wired'] };
-    s.sub = `${tally(h.stepList).proven} of ${h.steps} steps proven`;
+    s.progress = { done: r('R4') + r('R5'), partial: r('R2') + r('R3'), todo: r('R0') + r('R1'), words: ['done', 'partial', 'missing'] };
+    s.sub = `${tally(h.stepList).proven} of ${h.steps} steps done`;
     const second = num(m[1]?.value);
     if (a.state === 'partial' && second !== undefined) s.unit = `flows \u00B7 ${second} curve`;
     if (fv === 1) s.early = true;
@@ -198,7 +201,7 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
       const av = num(acts?.value);
       s.value = bv; s.unit = 'beats'; s.size = bv;
       s.sub = `${av !== undefined ? `${av} ${av === 1 ? 'act' : 'acts'} \u00B7 ` : ''}${bd(b, 'done')} built`;
-      s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['built', 'in progress', 'to do'] };
+      s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['built', 'partial', 'missing'] };
       s.perAct = a.perAct;
     }
   } else if (a.roster && num(m[0]?.value) !== undefined) {
@@ -206,7 +209,7 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     for (const x of m.slice(1)) { d += bd(x.breakdown, 'done'); p += bd(x.breakdown, 'partial'); td += bd(x.breakdown, 'todo'); }
     const v = num(m[0].value) ?? 0;
     s.value = v; s.unit = 'characters'; s.size = v;
-    s.progress = { done: d, partial: p, todo: td, words: ['done', 'in progress', 'to do'] };
+    s.progress = { done: d, partial: p, todo: td, words: ['done', 'partial', 'missing'] };
     s.sub = `${d} of ${d + p + td} art, motion and sound items done`;
   } else if (m[0]?.breakdown && ['done', 'todo', 'partial'].some((k) => m[0].breakdown?.[k] !== undefined) && num(m[0].value) !== undefined) {
     const b = m[0].breakdown;
@@ -214,7 +217,7 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     const lab = m[0].label.toLowerCase();
     s.value = v; s.size = v;
     s.unit = m[0].unit ?? (lab.length <= 12 ? lab : 'pieces');
-    s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['done', 'in progress', 'to do'] };
+    s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['done', 'partial', 'missing'] };
     s.sub = `${bd(b, 'done')} of ${v} done`;
   } else if (a.state === 'partial') {
     const v = num(m[0]?.value);

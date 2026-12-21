@@ -83,7 +83,7 @@ describe('plan model (L0)', () => {
   it('symbols: a theme art set wins for its keys and falls back to the universal set', () => {
     const art = artResolver({ schema: 'pof.theme/1', extends: 'universal', tokens: {}, art: { set: 'rtai', keys: ['weapons'], dir: 'poof/floor-art' } }, (p) => `/m?path=${p}`);
     expect(art('weapons')).toEqual({ src: '/m?path=poof/floor-art/weapons.webp', fallback: universalArt('weapons') });
-    expect(art('codex', 'ghost')).toEqual({ src: '/floor/art/codex-ghost.webp' });
+    expect(art('codex', 'ghost')).toEqual({ src: '/floor/art/codex-ghost.webp', foreign: true });
     expect(artResolver(null, (p) => p)('weapons', 'plan').src).toBe('/floor/art/weapons-plan.webp');
   });
 });

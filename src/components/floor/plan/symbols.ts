@@ -48,14 +48,15 @@ const file = (key: string, v: ArtVariant) => `${key}${v ? `-${v}` : ''}.webp`;
 
 export const universalArt = (key: string, v: ArtVariant = ''): string => `/floor/art/${file(key, v)}`;
 
-/** Resolves a symbol key to a URL: the game theme's set when it draws the key, else the universal set. */
-export type ArtResolver = (key: string, v?: ArtVariant) => { src: string; fallback?: string };
+/** Resolves a symbol key to a URL: the game theme's set when it draws the key, else the universal set (`foreign` beside a themed one). */
+export type ArtResolver = (key: string, v?: ArtVariant) => { src: string; fallback?: string; foreign?: true };
 
 export function artResolver(theme: PofTheme | null, mediaUrl: (path: string) => string): ArtResolver {
   const set = theme?.art;
   return (key, v = '') => {
     const uni = universalArt(key, v);
-    if (!set || !set.keys.includes(key)) return { src: uni };
+    if (!set) return { src: uni };
+    if (!set.keys.includes(key)) return { src: uni, foreign: true };
     return { src: mediaUrl(`${set.dir.replace(/\/+$/, '')}/${file(key, v)}`), fallback: uni };
   };
 }

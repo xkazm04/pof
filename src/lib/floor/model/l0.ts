@@ -65,6 +65,8 @@ export const FloorL0AreaSchema = z.strictObject({
   size: AreaSizeSchema.optional(),
   /** Production health, pipeline catalogs only (R0 not wired ... R5 shipped). */
   health: HealthSchema.optional(),
+  /** Catalog rows made for another game (`read/l0/sharedCatalog.ts`); absent = the rows are this game's own. */
+  shared: z.strictObject({ entries: Count, of: Count, madeFor: z.array(ShortText) }).optional(),
   items: z.array(StepItemSchema).optional(),
   roster: z.array(z.strictObject({ id: Id, name: ShortText, role: ShortText.optional(), acts: z.array(Id), image: z.string().max(400).optional() })).optional(),
   perAct: z.array(z.strictObject({ id: Id, label: ShortText, beats: Count, byState: z.record(z.string(), Count) })).optional(),

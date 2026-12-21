@@ -4,11 +4,14 @@
 @keyframes tipIn { from { opacity: 0; transform: translateY(4px); } }
 .h { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
 .h img { width: 30px; height: 30px; object-fit: contain; filter: var(--art-filter); mix-blend-mode: var(--art-blend); }
+.h img[data-foreign] { filter: grayscale(1) sepia(.32) contrast(1.12); }
 .tip b { color: var(--ink); font-size: 14px; }
 .st { font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .fig { font-size: 13px; color: var(--ink); }
 .fig strong { font: 400 18px/1 var(--font-display); margin-right: 4px; }
 .hint { margin-top: 6px; font-size: 12px; color: var(--ink-3); display: flex; gap: 6px; align-items: center; }
+.news { color: var(--ink); font-weight: 600; }
+.shared { color: var(--ink-2); }
 .bad { color: var(--signal-bad-ink); font-weight: 600; } .you { color: var(--signal-attn-ink); font-weight: 600; }
 .kbd { font: 600 12px/1 var(--font-ui); color: var(--ink-3); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 2px 5px; min-width: 18px; text-align: center; display: inline-block; }
 @media (prefers-reduced-motion: reduce) { .tip { animation: none; } }
