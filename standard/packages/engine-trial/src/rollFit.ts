@@ -136,8 +136,8 @@ export const dressedContacts: Contact[] = [
 const sweep = [
   [0.400,0.19,-0.096],[0.404,0.25,-0.142],[0.398,0.302,-0.160],
   [0.391,0.339,-0.156],[0.377,0.37,-0.131],[0.367,0.394,-0.087],
-  [0.364,0.41,-0.031],[0.368,0.42,0.030],[0.373,0.421,0.10],
-  [0.38,0.42,0.168],[0.384,0.405,0.221],[0.392,0.385,0.262],
+  [0.364,0.41,-0.031],[0.380,0.42,0.030],[0.39,0.421,0.10],
+  [0.400,0.42,0.168],[0.398,0.405,0.221],[0.392,0.385,0.262],
   [0.406,0.362,0.281],[0.420,0.34,0.282],[0.432,0.33,0.249],
   [0.438,0.32,0.202],[0.429,0.32,0.15],[0.416,0.33,0.10],
   [0.40,0.36,0.05],[0.39,0.40,-0.01],[0.38,0.45,-0.07],
@@ -181,7 +181,7 @@ function fitDress(t: number, row: readonly number[], y: Record<string,number>, p
       fit(y[c.part]-(release ? 0.006 : 0.002),0.0017*precision);
       // The soft seat and belt have very different radii. Keep pressure
       // on that last part of the arc as the heel comes round.
-      if (c.part==='seat.l' || c.part.startsWith('back.') || c.part==='blade.r') ceiling(y[c.part],0.0045,0.00054);
+      if (c.part==='seat.l' || c.part.startsWith('back.') || c.part==='blade.r') ceiling(y[c.part],0.0036,0.00040);
     }
   }
   if (between(t,47,49)) lower(y['blade.l']-y['blade.r'],0.10,0.005);
@@ -340,10 +340,20 @@ function objective(t: number, row: readonly number[], source: readonly number[],
       // Chase the rolling shoulder with the right heel. Keep the left
       // knee folded until the recovery foot turns under the pelvis.
       const rise = Math.min(1,(t-45)/6);
-      const knee = [75,87,99,111,122,131,136,137,133,126,118][t-46];
-      fit(row[13]-knee,2.1);
+      const knee = [82,94,106,118,130,142,149,141,132,124,118][t-46];
+      fit(row[13]-knee,.635);
       fit(Math.min(0,row[20]-104-40*rise),2.5);
-      fit(Math.min(0,row[10]-117+2.6*Math.abs(t-50)),2.8);
+      fit(Math.min(0,row[10]-127.5+3.0*Math.abs(t-48)),.79);
+      fit(Math.min(0,row[14]+3+1.6*Math.abs(t-52)),2.45);
+      fit(Math.min(0,row[17]-124+3.1*Math.abs(t-52)),2.21);
+      const vertical = [-175,-54,23,85,131,140,142,147,134,103,54][t-46];
+      const gap = jointPosition(world,'foot.r')[1]-jointPosition(world,'foot.l')[1];
+      fit(Math.min(0,gap-vertical/1000),.0105);
+      // Offset both the height and forward travel of the boots in profile.
+      const stagger = [-404,-380,-324,-265,-206,-155,-114,-75,-25,38,100][t-46];
+      const toes = jointPosition(world,'toe.r')[2]-jointPosition(world,'toe.l')[2];
+      fit(Math.max(0,toes-stagger/1000),.016);
+      fit(Math.min(0,row[20]-147+1.6*Math.abs(t-52)),2.0);
       fit(Math.min(0,row[17]-119+3*Math.abs(t-52)),3.3);
     }
     // As the trailing leg folds, let the knee skirt the buckle.
@@ -561,7 +571,7 @@ function rollLimits(scale: number) {
   // immediately bend it back as the sole changes the point of support.
   for (const [channel,from,to,sign] of [
     [13,26,36,1], [13,45,52,1], [13,54,58,-1], [13,60,62,1], [20,44,53,1], [20,55,57,-1], [20,58,61,1], [20,64,80,-1],
-    [14,69,75,-1], [16,26,38,-1], [16,61,65,1], [39,1,7,1], [28,27,44,-1], [28,56,63,1], [29,58,66,1], [30,36,45,1], [35,53,64,-1], [37,58,66,-1], [40,50,65,-1], [37,25,36,-1], [39,53,62,1],
+    [14,69,75,-1], [16,26,38,-1], [16,61,65,1], [39,1,7,1], [28,27,44,-1], [28,56,63,1], [29,58,66,1], [30,36,45,1], [35,53,64,-1], [37,58,66,-1], [40,50,65,-1], [38,49,60,-1], [15,69,72,-1], [37,25,36,-1], [39,53,62,1],
   ]) limits.push({
     channel,from,to,order:1,min:sign>0 ? 0.06 : -12,max:sign>0 ? 12 : -0.06,tolerance:0.020*scale,
   });
