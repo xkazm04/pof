@@ -10,6 +10,7 @@ import { useRef, type ReactNode } from 'react';
 import h from './Header.module.css';
 import { GameSwitch } from './GameSwitch';
 import { useHeaderFit } from './useHeaderFit';
+import type { HallWaiting } from '../plan/types';
 import { useFloorHost } from './host';
 import { PANEL_KEYS } from '@/components/layout-lab/hooks/useMenuPopover';
 import type { FloorAt } from '@/lib/floor/url';
@@ -20,8 +21,8 @@ export interface GameTab {
   /** "Crime action · Godot · 28 areas", or why there is no plan. */
   line: string;
   maturity?: string;
-  /** Things waiting for the owner, as the Hall lists them; absent until they are counted. */
-  needs?: number;
+  /** What waits for the owner, as the Hall lists it; absent until it is read. */
+  waiting?: HallWaiting;
   /** Its plan is not read and nothing is remembered: the lines stay hidden, so they do not pop in one by one. */
   pending?: boolean;
   hint: string;
@@ -79,7 +80,7 @@ export function Header(p: HeaderProps) {
   const ref = useRef<HTMLElement>(null);
   const host = useFloorHost();
   const c = p.crumb;
-  useHeaderFit(ref, p.games.some((g) => g.pending), [p.gameId, ...p.games.map((g) => `${g.title}${g.line}${g.needs ?? ''}`), p.at.layer, c.wing?.label, c.room?.label, c.item, c.selection].join('|'));
+  useHeaderFit(ref, p.games.some((g) => g.pending), [p.gameId, ...p.games.map((g) => `${g.title}${g.line}${g.waiting?.count ?? ''}`), p.at.layer, c.wing?.label, c.room?.label, c.item, c.selection].join('|'));
   return (
     <header ref={ref} className={h.top} data-role="app-header">
       <div className={h.brand} data-part="brand">

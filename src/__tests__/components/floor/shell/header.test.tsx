@@ -50,7 +50,7 @@ describe('header', () => {
   });
 
   it('a game says how many things need the owner, and says nothing until that is counted or when it is none', () => {
-    render(<Header {...props} games={games.map((g, i) => (i === 1 ? { ...g, needs: 1 } : i === 2 ? { ...g, needs: 67 } : i === 3 ? { ...g, needs: 0 } : g))} />);
+    render(<Header {...props} games={games.map((g, i) => (i === 1 ? { ...g, waiting: { count: 1 } } : i === 2 ? { ...g, waiting: { count: 67 } } : i === 3 ? { ...g, waiting: { count: 0 } } : g))} />);
     const tab = (id: string) => document.querySelector(`[data-role="app-game-switch"][data-game="${id}"]`);
     expect(tab('g1')?.textContent).toContain('1 thing needs you');
     expect(tab('g2')?.textContent).toContain('67 things need you');

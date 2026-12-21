@@ -1,4 +1,4 @@
-/** Zooming, messages, the Key and Find leave the plan alone (lane SHELL): its props keep their identity. */
+/** Zooming, typing and the Key leave the plan alone (lane SHELL): its props keep their identity. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
@@ -15,15 +15,21 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it('the plan does not render again for a zoom, the Key, Propose or typing', async () => {
+it('the plan does not render again for a zoom, the Key or typing', async () => {
   render(<FloorApp gameId="rtai" title="RTAI" />);
   await screen.findByTestId('plan-stub');
   await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
   const before = seen.renders;
   act(() => { seen.zoom?.(1.4); });
   await waitFor(() => expect(document.querySelector('[data-role="app-footer"]')?.textContent).toContain('140%'));
-  fireEvent.click(screen.getByRole('button', { name: 'Propose area' }));
-  fireEvent.change(screen.getByLabelText('The area to propose'), { target: { value: 'Photo mode' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Key/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(seen.renders).toBe(before);
+  // Propose shows the free lots while it is open: one render to show them, one to hide them, none for the typing.
+  fireEvent.click(screen.getByRole('button', { name: 'Propose area' }));
+  expect(seen.renders).toBe(before + 1);
+  fireEvent.change(screen.getByLabelText('The area to propose'), { target: { value: 'Photo mode' } });
+  expect(seen.renders).toBe(before + 1);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(seen.renders).toBe(before + 2);
 });

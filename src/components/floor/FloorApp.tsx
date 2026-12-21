@@ -47,6 +47,7 @@ import LoreSurface, { type LoreSelection } from './lore/LoreBoard';
 import RecordSurface from './l2/L2Page';
 import HallSurface from './hall/HallApp';
 import type { FloorAt, HallKind } from '@/lib/floor/url';
+import { wholeShared } from '@/lib/floor/sharedNote';
 import { LORE_ROOM, useLoreRoom } from './shell/useLoreRoom';
 import { useActiveGameStore } from '@/stores/activeGameStore';
 
@@ -243,6 +244,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
     blocked: failed.rooms, steps: failed.steps,
     needs: [...(model?.flags.values() ?? [])].filter((f) => f.needs).length,
     held: [...(model?.flags.values() ?? [])].filter((f) => f.held > 0).length,
+    shared: model?.sums.filter((s) => wholeShared(s.shared)).length ?? 0,
   }), [failed, model]);
 
   // Esc walks one step back; a button that names the room goes to that room.
@@ -284,7 +286,8 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
         {ok && model && planSeen && (
           <div className={styles.plan} data-away={at.layer !== 'plan' || undefined} inert={at.layer !== 'plan'}>
             <PlanView handle={plan} gameId={gameId} l0={ok.l0} model={model} art={art} img={img} demo={demo} lens={lens} wingFocus={wingFocus}
-              fixture={ok.mode === 'fixture'} armedLot={propose?.lot ? `${propose.lot.x},${propose.lot.y}` : null} toast={null}
+              fixture={ok.mode === 'fixture'} armedLot={propose?.lot ? `${propose.lot.x},${propose.lot.y}` : null}
+              waiting={games.find((g) => g.id === gameId)?.waiting} proposing={!!propose}
               onOpenRoom={openRoom} onOpenHall={openHall} onLot={onLot} onIntent={onIntent} onLevel={onLevel} onZoom={onRatio} onWingFocus={setWingFocus} onDemoOff={demoOff} />
           </div>
         )}

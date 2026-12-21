@@ -13,6 +13,7 @@ import { Meter, Swatch } from '../plan/bars';
 import { ArtImg } from '../plan/pictures';
 import { LEVELS, LEVEL, type Level } from '../plan/geometry';
 import { AREA_STATE, AREA_STATES, COVERAGE_STATE, type AreaState } from '@/lib/floor/states';
+import { SHARED_WORD } from '@/lib/floor/sharedNote';
 import { useZoom, type ZoomStore } from './zoomStore';
 import type { StepRung } from '../plan/summary';
 import type { ArtResolver } from '../plan/symbols';
@@ -26,6 +27,8 @@ const STATE_MEANS: Readonly<Record<AreaState, string>> = {
 export { STATE_MEANS };
 
 const ICO = {
+  /** Two sheets, as on the tiles (`SideMark` in ../plan/roomPlan). */
+  shared: <svg viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><rect x="1.2" y="4.2" width="8.2" height="8.2" rx="1.4" /><path d="M4.6 4V2.6a1.4 1.4 0 0 1 1.4-1.4h5.4a1.4 1.4 0 0 1 1.4 1.4V8a1.4 1.4 0 0 1-1.4 1.4H9.8" /></svg>,
   overview: <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="6" height="5" rx="1" fill="currentColor" /><rect x="8.5" y="2.5" width="6" height="11" rx="1" fill="currentColor" opacity=".55" /><rect x="1.5" y="8.5" width="6" height="5" rx="1" fill="currentColor" opacity=".8" /></svg>,
   plan: <svg viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><rect x="1.5" y="2" width="4" height="3.5" rx=".8" /><rect x="6.5" y="2" width="8" height="3.5" rx=".8" opacity=".7" /><rect x="1.5" y="6.5" width="4" height="7.5" rx=".8" opacity=".7" /><rect x="6.5" y="6.5" width="3.5" height="3.5" rx=".8" opacity=".55" /><rect x="11" y="6.5" width="3.5" height="7.5" rx=".8" /><rect x="6.5" y="11" width="3.5" height="3" rx=".8" /></g></svg>,
   detail: <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2" width="13" height="12" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><g fill="currentColor"><rect x="3.5" y="4" width="3" height="3" rx=".5" /><rect x="7.5" y="4" width="3" height="3" rx=".5" /><rect x="3.5" y="8.5" width="9" height="1.4" rx=".5" opacity=".6" /><rect x="3.5" y="11" width="6" height="1.4" rx=".5" opacity=".6" /></g></svg>,
@@ -43,7 +46,7 @@ export type FooterProps = {
     wings: readonly WingCount[];
     census: Readonly<Record<AreaState, number>>;
     /** Rooms, not steps or problems; `blocked` = rooms with a step that did not pass, `steps` = those steps. */
-    attention: { blocked: number; steps: number; needs: number; held: number };
+    attention: { blocked: number; steps: number; needs: number; held: number; shared: number };
     lens: Lens;
     wingFocus: string | null;
     demo: boolean;
@@ -70,11 +73,11 @@ export type FooterProps = {
 
 /** One step of each kind, drawn by the bar the rooms on the plan use. */
 const PLAN_BAR: readonly StepRung[] = [
-  { step: 'done', level: 'R5', state: 'reached' }, { step: 'in progress', level: 'R2', state: 'reached' },
-  { step: 'not passed', level: 'R1', state: 'blocked' }, { step: 'to do', level: 'R0', state: 'waiting' },
+  { step: 'done', level: 'R5', state: 'reached' }, { step: 'partial', level: 'R2', state: 'reached' },
+  { step: 'not passed', level: 'R1', state: 'blocked' }, { step: 'missing', level: 'R0', state: 'waiting' },
 ];
 function PlanKey() {
-  return <span className={f.key}><span className={f.meter}><Meter r={{ steps: [...PLAN_BAR] }} /></span>done {'\u00B7'} in progress {'\u00B7'} not passed {'\u00B7'} to do</span>;
+  return <span className={f.key}><span className={f.meter}><Meter r={{ steps: [...PLAN_BAR] }} /></span>done {'\u00B7'} partial {'\u00B7'} not passed {'\u00B7'} missing</span>;
 }
 
 /** A room marks each cell with one of these, in these words. */
@@ -111,7 +114,7 @@ const RoomsWord = ({ full, short }: { full: string; short: string }) => <><span 
 export const Footer = memo(function Footer(p: FooterProps) {
   const ref = useRef<HTMLElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
-  const shape = p.mode === 'plan' ? `${p.wings.length}|${AREA_STATES.map((k) => p.census[k]).join(',')}|${p.attention.blocked}${p.attention.needs}${p.attention.held}` : 'room';
+  const shape = p.mode === 'plan' ? `${p.wings.length}|${AREA_STATES.map((k) => p.census[k]).join(',')}|${p.attention.blocked}${p.attention.needs}${p.attention.held}|${p.attention.shared}` : 'room';
   useLayoutEffect(() => {
     const el = ref.current, sc = scroll.current;
     if (!el || !sc || p.mode !== 'plan') { if (el) el.dataset.fit = ''; return; }
@@ -172,11 +175,12 @@ export const Footer = memo(function Footer(p: FooterProps) {
             </button>
           ))}
         </div>
-        {(at.blocked > 0 || at.needs > 0 || at.held > 0) && (
+        {(at.blocked > 0 || at.needs > 0 || at.held > 0 || at.shared > 0) && (
           <div className={f.group} role="group" aria-label="Attention">
             {at.blocked > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'blocked'} title={`${at.steps} ${at.steps === 1 ? 'step' : 'steps'} in ${at.blocked} ${at.blocked === 1 ? 'room' : 'rooms'} did not pass a check or review`} onClick={() => p.onLens(p.lens === 'blocked' ? null : 'blocked')}><Swatch state="blocked" className={f.sw} /><RoomsWord full="Rooms with steps not passed" short="Rooms not passed" /><b>{at.blocked}</b></button>}
             {at.needs > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'needs'} title="Rooms with a problem only you can move" onClick={() => p.onLens(p.lens === 'needs' ? null : 'needs')}><Swatch state="needs" className={f.sw} /><span className={f.g} aria-hidden="true">!</span><RoomsWord full="Rooms that need you" short="Need you" /><b>{at.needs}</b></button>}
             {at.held > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'held'} title="Rooms with a recorded problem an agent owns" onClick={() => p.onLens(p.lens === 'held' ? null : 'held')}><Swatch state="held" className={f.sw} /><RoomsWord full="Rooms an agent holds" short="Held rooms" /><b>{at.held}</b></button>}
+            {at.shared > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'shared'} title={'Rooms that show a catalog another game made. Their counts and steps are not this game\u2019s progress'} onClick={() => p.onLens(p.lens === 'shared' ? null : 'shared')}>{ICO.shared}{SHARED_WORD}<b>{at.shared}</b></button>}
           </div>
         )}
       </div>

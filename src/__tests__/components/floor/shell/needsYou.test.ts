@@ -21,8 +21,11 @@ it('counts what waits for the owner, for every game that can be read', async () 
   await waitFor(() => expect(result.current.has('castra-clausa')).toBe(true), { timeout: 4000 });
   const hall = await fixtureSource.hall('rtai'), l0 = await fixtureSource.l0('rtai');
   if (!hall.ok || !l0.ok) throw new Error('fixture');
-  expect(result.current.get('rtai')).toBe(buildDocket(hall.data, l0.data).entries.filter((e) => e.waiting).length);
-  expect(result.current.get('rtai')).toBe(needsYou(hall.data, l0.data));
+  const waiting = buildDocket(hall.data, l0.data).entries.filter((e) => e.waiting);
+  const got = result.current.get('rtai');
+  expect(got?.count).toBe(waiting.length);
+  expect(waiting.some((e) => e.id === got?.top?.id && e.name === got?.top?.name && e.urlKind === got?.top?.kind)).toBe(true);
+  expect(got).toEqual(needsYou(hall.data, l0.data));
   expect(result.current.has('pof')).toBe(false);
 });
 

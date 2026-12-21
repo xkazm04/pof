@@ -33,15 +33,15 @@ export function GameSwitch({ games, gameId, onGame }: { games: readonly GameTab[
             <button key={x.id} type="button" className={g.tab} data-role="app-game-switch" data-game={x.id} aria-current={sel ? 'page' : undefined}
               title={`${x.hint}${key ? ` (key ${key})` : ''}`} onClick={() => onGame(x.id)}>
               <span className={g.text}><b>{x.title}</b><span className={g.line}>{x.line}</span></span>
-              <Needs n={x.needs} />
+              <Needs n={x.waiting?.count} />
               {key && <kbd className={g.kbd}>{key}</kbd>}
             </button>
           );
         })}
       </nav>
       <span className={g.menu} {...wrapperProps}>
-        <button type="button" className={g.open} aria-haspopup="dialog" aria-expanded={open} aria-label={`Game: ${cur?.title ?? gameId}${cur?.needs ? `, ${cur.needs} ${cur.needs === 1 ? 'thing needs' : 'things need'} you` : ''}. Choose another`} data-role="app-game-menu" onClick={toggle}>
-          <span>{cur?.title ?? gameId}</span><Needs n={cur?.needs} />
+        <button type="button" className={g.open} aria-haspopup="dialog" aria-expanded={open} aria-label={`Game: ${cur?.title ?? gameId}${cur?.waiting?.count ? `, ${cur.waiting.count} ${cur.waiting.count === 1 ? 'thing needs' : 'things need'} you` : ''}. Choose another`} data-role="app-game-menu" onClick={toggle}>
+          <span>{cur?.title ?? gameId}</span><Needs n={cur?.waiting?.count} />
           <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 4.5 6 8.5l4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
         {open && (
@@ -49,7 +49,7 @@ export function GameSwitch({ games, gameId, onGame }: { games: readonly GameTab[
             {games.map((x, i) => (
               <button key={x.id} type="button" className={g.item} aria-current={x.id === gameId || undefined} data-role="app-game-item" onClick={() => { close(); onGame(x.id); }}>
                 <span className={g.text}><b>{x.title}</b><span className={g.line}>{[x.line, x.maturity].filter(Boolean).join(' \u00B7 ')}</span></span>
-                <Needs n={x.needs} />
+                <Needs n={x.waiting?.count} />
                 {keyOf(i) && <kbd className={g.kbd}>{keyOf(i)}</kbd>}
               </button>
             ))}
