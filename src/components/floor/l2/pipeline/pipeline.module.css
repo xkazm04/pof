@@ -52,6 +52,10 @@
 .list[data-short] li { padding: 4px 9px; border: var(--rim); border-radius: var(--radius-s); background: var(--surface-raised); font: 600 13px/1.35 var(--font-label); color: var(--ink); overflow-wrap: anywhere; }
 .list li { overflow-wrap: anywhere; }
 
+/* a fact that is no progress: a dot, never a state's mark */
+.fact { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1.4 var(--font-label); color: var(--ink-2); }
+.fact::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; background: currentColor; }
+.fact[data-off]::before { background: none; }
 .checks { list-style: none; margin: 0; padding: 0; }
 .checks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 7px 0; border-top: var(--rim); font-size: 14px; line-height: 1.4; }
 .checks li:first-child { border-top: 0; padding-top: 0; }
@@ -83,14 +87,6 @@
 .card dd { overflow-wrap: anywhere; }
 
 /* where it stands */
-.tally { font: 700 clamp(17px, 1.3vw, 22px)/1.25 var(--font-label); }
-.tally + p { font-size: 14px; line-height: 1.45; color: var(--ink-2); margin-top: 4px; }
-.holds { list-style: none; margin: 0; padding: 0; }
-.holds button { display: block; width: calc(100% + 16px); margin: 0 -8px; padding: 8px; text-align: left; border-radius: var(--radius-s); font-size: 13px; line-height: 1.42; color: var(--ink-2); }
-.holds button:hover { background: var(--tint); }
-.holds li + li { border-top: var(--rim); }
-.holds b { display: flex; justify-content: space-between; gap: 10px; font: 650 14px/1.4 var(--font-label); color: var(--ink); }
-.holds b > span:last-child { flex: none; }
 .reason { font-size: 14px; line-height: 1.5; color: var(--ink-2); }
 .reason b { font-weight: 650; color: var(--ink); }
 .walk { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

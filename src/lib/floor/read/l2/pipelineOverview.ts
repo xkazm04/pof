@@ -96,7 +96,7 @@ function movement(ctx: RecordCtx): Overview {
     figures: [...some(names.length > 0 && { label: 'Clips', value: names.length }), ...some(points.length > 0 && { label: 'Blend points', value: points.length }), ...some(speeds.length > 0 && { label: 'Top speed, m/s', value: speeds[speeds.length - 1] })],
     blocks: [
       ...some(points.length > 0 && ({ t: 'compass', title: 'Which clip plays, by direction and speed', points, note: 'Forward is up. The game mixes the nearest clips, so a diagonal walk is part forward, part sideways.' } satisfies Block)),
-      ...some(names.length > 0 && ({ t: 'checks', title: 'The clips', items: names.map((n) => ({ text: label(n), state: 'done', word: used.has(label(n)) ? 'Moves the player' : 'Outside the mix' })), note: roll.length ? 'The roll is its own move, played whole when the player presses it.' : undefined } satisfies Block)),
+      ...some(names.length > 0 && ({ t: 'checks', title: 'The clips', items: names.map((n) => (used.has(label(n)) ? { text: label(n), word: 'Moves the player' } : { text: label(n), word: 'Outside the mix', off: true })), note: roll.length ? 'The roll is its own move, played whole when the player presses it.' : undefined } satisfies Block)),
     ].map((b) => compact(b)),
     caveat: ctx.step('Playable Gate') ? undefined : 'Nobody has played it and passed it yet.',
   };
@@ -111,7 +111,7 @@ function contract(ctx: RecordCtx): Overview {
   const beats = list(plan.beats), cast = list(plan.characters), lines = obj(pack?.lines), fresh = new Set(list(pack?.newCharacters).map((c) => String(c.id)));
   const checks = list(obj(guards?.verdict)?.guards).map((g) => {
     const said = list(g.findings).map((f) => text(f.message, 200)?.replace(/\(unmeasured\)/, '').replace(/ \[[\w-]+\]$/, '')).filter((x): x is string => !!x);
-    return compact({ text: GUARD[String(g.guard)] ?? label(String(g.guard)), state: g.state === 'green' ? 'done' : 'partial', word: g.state === 'green' ? 'Passed' : 'Not passed', said: said.length ? said.join(' ') : undefined });
+    return compact({ text: GUARD[String(g.guard)] ?? label(String(g.guard)), state: g.state === 'green' ? 'done' : 'partial', said: said.length ? said.join(' ') : g.state === 'green' ? undefined : 'It has not passed yet.' });
   });
   const total = num(lines?.total), recorded = num(lines?.recorded);
   const quest = text(ctx.data.questId);

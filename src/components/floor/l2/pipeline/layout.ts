@@ -16,21 +16,22 @@ export function runs(blocks: readonly Block[]): Block[][] {
 
 type Item = BlockOf<'timeline'>['tracks'][number]['items'][number];
 /**
- * Row of each item on its track. A label runs past a short bar, so an item takes the longer of the two; `before` marks
- * a label that would leave the clock on the right and is written in front of its bar.
+ * Row of each item on its track. A bar too short for its label carries it on a tab beside it (`tab`): after the bar, or
+ * in front of it where the clock ends. Bar and tab are one piece, and no piece covers another.
  */
-export function stack(items: readonly Item[], end: number, trackPx = 780): { rows: number[]; before: boolean[]; count: number } {
-  const free: number[] = [], before: boolean[] = [];
+export function stack(items: readonly Item[], end: number, trackPx = 780): { rows: number[]; tab: (undefined | 'after' | 'before')[]; count: number } {
+  const free: number[] = [], tab: (undefined | 'after' | 'before')[] = [];
   const rows = items.map((x) => {
-    const words = ((x.label.length * 7 + 14) / trackPx) * end, front = x.from + words > end && (x.to ?? x.from) - x.from < words;
-    before.push(front);
-    const to = front ? end : Math.max(x.to ?? x.from, x.from + words), from = front ? x.from - words : x.from;
+    const words = ((x.label.length * 7 + 14) / trackPx) * end, until = Math.min(x.to ?? x.from, end);
+    const side = until - x.from >= words ? undefined : until + words > end ? 'before' : 'after';
+    tab.push(side);
+    const from = side === 'before' ? x.from - words : x.from, to = side === 'after' ? until + words : until;
     let r = free.findIndex((t) => t <= from + end * 0.0005);
     if (r < 0) r = free.length;
     free[r] = to;
     return r;
   });
-  return { rows, before, count: free.length };
+  return { rows, tab, count: free.length };
 }
 
 /** Round marks for a clock of `end` seconds, always ending on `end`. */
@@ -40,6 +41,4 @@ export function ticksOf(end: number): number[] {
   for (let t = 0; t < end - step * 0.4; t += step) out.push(Number(t.toFixed(2)));
   return [...out, end];
 }
-/** A review quote cut to a glance, at a word. */
-export const glance = (t: string, n = 130): string => (t.length <= n ? t : `${t.slice(0, t.lastIndexOf(' ', n)).replace(/[\s,;:\u2014-]+$/, '')}\u2026`);
 export const clockText = (t: number, end: number): string => (end < 20 ? `${t} s` : `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`);

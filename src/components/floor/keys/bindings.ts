@@ -6,7 +6,7 @@
  * resolves in the TOP scope only (no fall-through: that is what leaked `[ ]`, `1-3`, `D` and `/` under the Desk);
  * `global` bindings apply under any non-modal top scope that does not bind the same key itself. A `surface` narrows a
  * binding to one surface of its scope (the lore Stripboard or a full lore record inside `room`, a map (`questmap`: story maps and
- * zone maps) or a state diagram (`diagram`) inside `item`, the match
+ * zone maps), a state diagram (`diagram`) or a record opened at one of its production steps (`steps`) inside `item`, the match
  * compare inside `dialog`) and wins over the scope-wide binding of the same key.
  */
 
@@ -15,7 +15,7 @@ export type KeyScope = (typeof KEY_SCOPES)[number];
 /** Modal scopes: nothing below them, not even a global key, receives a key. */
 export const MODAL_SCOPES: readonly KeyScope[] = ['dialog', 'find'];
 
-export const KEY_SURFACES = ['punchcard', 'lore', 'lorerecord', 'questmap', 'diagram', 'match', 'keys'] as const;
+export const KEY_SURFACES = ['punchcard', 'lore', 'lorerecord', 'questmap', 'diagram', 'steps', 'match', 'keys'] as const;
 export type KeySurface = (typeof KEY_SURFACES)[number];
 
 export interface KeyBinding {
@@ -109,6 +109,7 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   ]),
   { scope: 'item', surface: 'diagram', keys: ['Enter'], action: 'diagram.select', label: 'Select it, to read it in full', yields: true, source: 'v2: Diagram' },
   { scope: 'item', surface: 'diagram', keys: ['Escape'], action: 'diagram.clear', label: 'Clear the selection, then back to the room', source: 'v2: Diagram' },
+  { scope: 'item', surface: 'steps', keys: ['Escape'], action: 'steps.overview', label: 'Back to the whole record, then to the room', source: 'v2: pipeline record' },
 
   /* hall: the Match Cut */
   { scope: 'hall', keys: ['Escape'], action: 'hall.back', label: 'Step back: clear the search, leave the note, then back to the plan', inInputs: true, source: 'hall.js:549-551' },

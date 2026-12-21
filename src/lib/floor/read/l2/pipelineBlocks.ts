@@ -6,47 +6,17 @@
 import type { Block, Rgb } from '@/lib/floor/model/l2/pipelineBlocks';
 import { trunc } from '../derive';
 import { obj } from './catalog';
+import { calm, label, legible, sentences } from './pipelineWords';
 import { prose, type Json, type RecordCtx } from './rules/record';
+
+export { calm, headline, label, sentences } from './pipelineWords';
 
 const NOISE = /^(_.*|id|index|ok|file|task|fieldsPopulated|runDirExists|commandLine|test(?:Address|Kind)|\w+[a-z]Ids?|\w*[pP]aths?|produceDirection|genHistory|links|crossReferences?|wiringContract|provenance|evidence|python|selected\w*|iconBinding|source|sourceStep|questDir|runDir|path|parsed|tunables|costProvenance|measurementStatus)$|(Derivation|Provenance|Chain|Basis|ledgerRef|LedgerRef|Meaning|Means|Source)$|^gateTruth$|^contractDeviations$|^derivations?$/;
 const isColour = (k: string) => /colou?r|tint|hex|swatch|accent/i.test(k);
 const scalar = (v: unknown): v is string | number | boolean => typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v)) || typeof v === 'boolean';
 
-const KEY_WORDS: Readonly<Record<string, string>> = { tcIn: 'From second', tcOut: 'To second', tc: 'At second' };
 const NAMES = ['name', 'title', 'label', 'asset', 'layer', 'system', 'check', 'criterion', 'state', 'clip', 'track', 'phase', 'beat', 'element', 'token'];
 const SAYS = ['note', 'description', 'text', 'summary', 'reads', 'message', 'meaning'];
-
-/** A data key as words: `lightAttackReferenceDamage` -> "Light attack reference damage". */
-export function label(k: string): string {
-  if (KEY_WORDS[k]) return KEY_WORDS[k];
-  const w = k.replace(/[_-]+/g, ' ').replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').trim();
-  const t = w.replace(/\b([a-z]{2,})(\d+)\b/g, '$1 $2').split(' ').map((x) => (/^[A-Z]{2,}\d*$/.test(x) ? x : x.toLowerCase())).join(' ').replace(/\b(hp|ui|sfx|vfx|gpu|vo|npc|hud|uv)\b/g, (x) => x.toUpperCase());
-  return t.charAt(0).toUpperCase() + t.slice(1);
-}
-
-/** Whole sentences up to about `n` characters. */
-export function sentences(t: string, n: number): string {
-  if (t.length <= n) return t;
-  let out = '';
-  for (const x of t.split(/(?<=[.!?])\s+/)) { if (out && out.length + x.length > n) break; out += `${out ? ' ' : ''}${x}`; }
-  return out.length > n * 1.6 ? trunc(out, n) ?? out : out;
-}
-
-const REFERENCE = /\s*\((?:[^()]*(?:\w_\w|::|\b[a-z]+[A-Z]|\u00b7|\bstep\b)[^()]*)\)/g;
-const ENGINE = /\b(?!PoF\b)(?:[A-Z]{1,4}_\w+|\w+::\w+|[A-Z]\w+(?:\.[A-Z]\w+)+|[a-z]+[A-Z]\w*|[A-Z][a-z]+[A-Z]\w*)\b/g;
-/** Engine names as words, and the sentences that are only about them left out when plain ones remain. */
-export function calm(t: string): string {
-  const all = t.replace(REFERENCE, '').split(/(?<=[.!?;])\s+/), plain = all.filter((x) => (x.match(ENGINE) ?? []).length < 3);
-  const words = (x: string) => label(x.replace(/^[A-Z]{1,4}_/, '').split(/::|\./).pop() ?? x).toLowerCase();
-  const out = (plain.length ? plain : all).join(' ').replace(ENGINE, words).replace(/;$/, '.');
-  return out.replace(/(^|[.!?] )([a-z])/g, (_, gap: string, c: string) => gap + c.toUpperCase());
-}
-/** A sentence for the headline: whole when it fits two lines, else ended at its last clause that does. */
-export function headline(t: string | undefined, max = 165): string | undefined {
-  if (!t || t.length <= max) return t;
-  const cut = ([[' \u2014 ', 40], [': ', 40], ['; ', 40], [', ', 100]] as const).map(([x, from]) => ({ i: t.lastIndexOf(x, max - 1), from })).filter((x) => x.i >= x.from).map((x) => x.i);
-  return cut.length ? `${t.slice(0, Math.max(...cut))}.` : trunc(t, max);
-}
 
 export function rgbOf(v: unknown): Rgb | undefined {
   if (typeof v === 'string') {
@@ -69,8 +39,20 @@ export const sayer = (ctx: RecordCtx): Say => (v, n = 900) => {
   return t ? sentences(t, n) : undefined;
 };
 
-/** The same for the opening view: engine names told as words. */
-export const plainSayer = (ctx: RecordCtx): Say => { const say = sayer(ctx); return (v, n = 900) => { const t = say(v, 4000); return t ? sentences(calm(t), n) : undefined; }; };
+/** The same for the opening view: engine names told as words, and what is still only for the engine left out. */
+export const plainSayer = (ctx: RecordCtx): Say => { const say = sayer(ctx); return (v, n = 900) => { const t = say(v, 4000), c = t && legible(calm(t)); return c ? sentences(c, n) : undefined; }; };
+
+/** The same for a step's own result: what only the engine or the tools read goes into `notes`, as it was written. */
+const notingSayer = (ctx: RecordCtx, notes: Set<string>): Say => {
+  const say = sayer(ctx);
+  return (v, n = 900) => {
+    const t = say(v, 4000);
+    if (!t) return undefined;
+    const c = legible(t);
+    if (!c) notes.add(t);
+    return c && sentences(c, n);
+  };
+};
 
 function flat(say: Say, v: unknown, n = 300): string | undefined {
   if (scalar(v)) return say(v, n);
@@ -89,9 +71,12 @@ function flat(say: Say, v: unknown, n = 300): string | undefined {
 const MAX_ROWS = 14;
 
 function ofObjects(say: Say, title: string, rows: readonly Json[], total = rows.length): Block | undefined {
-  const keys = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((k) => !NOISE.test(k) && rows.some((r) => r[k] !== null && r[k] !== undefined));
-  if (!keys.length) return undefined;
-  const cells = rows.slice(0, MAX_ROWS).map((r) => keys.map((k) => flat(say, r[k], 220) ?? ''));
+  const found = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((k) => !NOISE.test(k) && rows.some((r) => r[k] !== null && r[k] !== undefined));
+  const all = rows.slice(0, MAX_ROWS).map((r) => found.map((k) => flat(say, r[k], 220) ?? ''));
+  // A column of code names only is a note for the engine, and so is a row that has nothing else.
+  const at = found.map((_, i) => i).filter((i) => all.some((c) => c[i])), keys = at.map((i) => found[i]);
+  const cells = all.map((c) => at.map((i) => c[i])).filter((c) => c.some(Boolean));
+  if (!cells.length) return undefined;
   const width = keys.map((_, i) => Math.max(...cells.map((c) => c[i].length)));
   const more = total > MAX_ROWS ? { more: total - MAX_ROWS } : {};
   if (keys.length <= 6 && width.reduce((a, b) => a + Math.min(b, 90), 0) <= 300 && width.every((w) => w <= 160)) {
@@ -151,9 +136,9 @@ function ofFields(say: Say, entries: readonly (readonly [string, unknown])[], de
 
 const MAX_BLOCKS = 8;
 
-/** What a step wrote, main field first. `left` counts the parts the page does not draw. */
-export function blocksOf(ctx: RecordCtx, data: Json, main: string | undefined): { blocks: Block[]; left: number } {
-  const say = sayer(ctx);
+/** What a step wrote, main field first. `left` counts the parts the page does not draw; `notes` are those in engine words. */
+export function blocksOf(ctx: RecordCtx, data: Json, main: string | undefined): { blocks: Block[]; left: number; notes: string[] } {
+  const notes = new Set<string>(), say = notingSayer(ctx, notes);
   const all = Object.entries(data).filter(([k, v]) => k !== 'produceDirection' && k !== '_provenance' && k !== 'genHistory' && v !== null && v !== undefined);
   const kept = all.filter(([k]) => !NOISE.test(k));
   const first = kept.filter(([k]) => k === main), rest = kept.filter(([k]) => k !== main);
@@ -163,5 +148,5 @@ export function blocksOf(ctx: RecordCtx, data: Json, main: string | undefined): 
   const own = ofFields(say, loose, 0);
   blocks.push(...own.filter((b) => b.t !== 'facts'), ...deep.flatMap(([k, v]) => ofValue(say, k, v, 0)));
   blocks.splice(MAX_BLOCKS - 1, 0, ...own.filter((b) => b.t === 'facts'));
-  return { blocks: blocks.slice(0, MAX_BLOCKS), left: all.length - kept.length + Math.max(0, blocks.length - MAX_BLOCKS) };
+  return { blocks: blocks.slice(0, MAX_BLOCKS), left: all.length - kept.length + Math.max(0, blocks.length - MAX_BLOCKS) + notes.size, notes: [...notes] };
 }

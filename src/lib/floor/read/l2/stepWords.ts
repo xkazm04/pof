@@ -25,3 +25,7 @@ export const withPurpose = (steps: readonly RuleStep[], catalogId?: string): Rul
   const what = x.state === 'missing' && x.reason === 'Not started.' ? stepPurpose(x.name, catalogId) : undefined;
   return what ? { ...x, reason: `Not started. This step decides ${what}.` } : x;
 });
+
+/** The few steps the pipeline names after an engine file, for the page (the pipeline's own label stays the key everywhere else). */
+const SAID: Readonly<Record<string, string>> = { 'PoFEditor Build': 'Editor tool', ABP_VSPlayer: 'Animation driver', 'AM_Roll Montage': 'The roll' };
+export const stepSaid = (step: string): string => SAID[step] ?? step;

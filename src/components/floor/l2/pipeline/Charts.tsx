@@ -18,18 +18,21 @@ export function Timeline({ b }: { b: BlockOf<'timeline'> }) {
       <div className={c.clock}>
         <div className={c.ticks} aria-hidden="true">{ticksOf(b.end).map((t) => <span key={t} style={{ left: place(t) }}>{clockText(t, b.end)}</span>)}</div>
         {b.tracks.map((track, i) => {
-          const { rows, before, count } = stack(track.items, b.end);
+          const { rows, tab, count } = stack(track.items, b.end);
           return [
             <div key={`${track.label}-name`} className={c.who}>{track.label}</div>,
             <div key={track.label} className={c.lane} style={{ height: count * ROW - 1 }} role="group" aria-label={track.label}>
-              {track.items.map((x, j) => (
+              {track.items.map((x, j) => {
+                const wide = `${((Math.min(x.to ?? x.from, b.end) - x.from) / b.end) * 100}%`, side = tab[j];
+                return (
                 <button
-                  key={`${x.from}${x.label}${j}`} type="button" data-tone={track.tone} data-moment={x.to === undefined || undefined} data-before={before[j] || undefined} aria-pressed={pick === `${i}:${j}`}
+                  key={`${x.from}${x.label}${j}`} type="button" data-tone={track.tone} data-moment={x.to === undefined || undefined} data-tab={side} aria-pressed={pick === `${i}:${j}`}
                   aria-label={`${track.label}: ${x.label}, ${clockText(x.from, b.end)}${x.to === undefined ? '' : ` to ${clockText(x.to, b.end)}`}`}
-                  style={{ left: place(x.from), top: rows[j] * ROW, width: x.to === undefined ? undefined : `${((Math.min(x.to, b.end) - x.from) / b.end) * 100}%` }}
+                  style={{ top: rows[j] * ROW, ...(side === 'before' ? { right: `${100 - (Math.min(x.to ?? x.from, b.end) / b.end) * 100}%`, paddingRight: wide } : { left: place(x.from), ...(side ? { paddingLeft: wide } : { width: wide }) }) }}
                   onClick={() => setPick(pick === `${i}:${j}` ? undefined : `${i}:${j}`)}
                 ><span>{x.label}</span></button>
-              ))}
+                );
+              })}
             </div>,
           ];
         })}
@@ -65,12 +68,14 @@ export function Meters({ b }: { b: BlockOf<'meters'> }) {
 
 export function Gauge({ b }: { b: BlockOf<'gauge'> }) {
   const drawn = b.bands.filter((x) => x.from > x.to);
+  /* the list reads as the bar does: empty on the left, full on the right */
+  const listed = [...b.bands].sort((x, y) => x.to - y.to || x.from - y.from);
   return (
     <>
       <div className={c.gauge} role="img" aria-label={b.bands.map((x) => `${x.name}: ${x.range ?? `${x.from} to ${x.to}`}`).join('; ')}>
         {drawn.map((x, i) => <span key={x.name} data-i={i} data-last={(drawn.length > 2 && i === drawn.length - 1) || undefined} style={{ left: `${(x.to / b.max) * 100}%`, width: `${((x.from - x.to) / b.max) * 100}%`, background: x.rgb ? colour(x.rgb) : undefined }} />)}
       </div>
-      <ul className={c.bands}>{b.bands.map((x) => <li key={x.name}><b>{x.from > x.to ? <i data-i={drawn.indexOf(x)} data-last={(drawn.length > 2 && x === drawn[drawn.length - 1]) || undefined} style={{ background: x.rgb ? colour(x.rgb) : undefined }} aria-hidden="true" /> : null}{x.name}</b>{x.range ? <small>{x.range}</small> : null}{x.text}</li>)}</ul>
+      <ul className={c.bands}>{listed.map((x) => <li key={x.name}><b>{x.from > x.to ? <i data-i={drawn.indexOf(x)} data-last={(drawn.length > 2 && x === drawn[drawn.length - 1]) || undefined} style={{ background: x.rgb ? colour(x.rgb) : undefined }} aria-hidden="true" /> : null}{x.name}</b>{x.range ? <small>{x.range}</small> : null}{x.text}</li>)}</ul>
     </>
   );
 }

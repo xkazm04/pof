@@ -8,7 +8,7 @@
  * the room before; `[` and `]` replace, being one place however many steps they take. Every other parameter of the cockpit address is kept.
  */
 import { useMemo, useSyncExternalStore } from 'react';
-import { decodeAt, encodeAt, type FloorAt } from '@/lib/floor/url';
+import { STEP_PARAM, decodeAt, encodeAt, type FloorAt } from '@/lib/floor/url';
 import { withoutPlace } from '../rooms/model/listUrl';
 import { keepList, withList } from './listMemory';
 
@@ -33,10 +33,11 @@ export function useFloorAt(): FloorAt {
   }, [raw]);
 }
 
-/** The current address with `at` set (or removed for the plan); `/` and `:` stay readable. */
+/** The current address with `at` set (or removed for the plan); `/` and `:` stay readable. A step belongs to the record left behind. */
 export function hrefWithAt(at: FloorAt, href = window.location.href): string {
   const url = new URL(href);
   url.searchParams.delete('at');
+  url.searchParams.delete(STEP_PARAM);
   const enc = encodeAt(at);
   const rest = url.searchParams.toString();
   const query = [rest, enc === null ? '' : `at=${enc}`].filter(Boolean).join('&');

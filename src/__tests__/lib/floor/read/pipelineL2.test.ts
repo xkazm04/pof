@@ -8,6 +8,9 @@ import { blocksOf, calm, headline, label, rgbOf } from '@/lib/floor/read/l2/pipe
 import { overviewOf } from '@/lib/floor/read/l2/pipelineOverview';
 import { pipelineCatalogs } from '@/lib/floor/read/l2/pipeline';
 import type { Json, RecordCtx } from '@/lib/floor/read/l2/rules/record';
+import { STEP_PARAM, stepSlug, withStep } from '@/lib/floor/url';
+import { isInternalWording } from '@/lib/floor/read/internalWords';
+import { legible } from '@/lib/floor/read/l2/pipelineWords';
 import { runs, stack, ticksOf } from '@/components/floor/l2/pipeline/layout';
 
 const ctx = (catalogId: string, s: Record<string, Json>): RecordCtx => ({
@@ -94,8 +97,37 @@ describe('the drawing', () => {
   it('stacks clock items so no label is covered, and turns a label that would leave the clock', () => {
     const r = stack([{ from: 0, to: 1, label: 'a long label here' }, { from: 1, to: 2, label: 'b' }, { from: 99, label: 'near the very end' }], 100);
     expect(r.rows).toEqual([0, 1, 0]);
-    expect(r.before).toEqual([false, false, true]);
+    expect(r.tab).toEqual(['after', 'after', 'before']);
     expect(ticksOf(90).at(-1)).toBe(90);
     expect(ticksOf(2).length).toBeLessThan(11);
+  });
+});
+
+describe('what only the engine reads', () => {
+  it('leaves code names out of a step and keeps them as notes, with the sentences that read plainly', () => {
+    const { blocks: b, left, notes } = blocks({
+      latch: 'bLootDispensed on UARPGLootDropComponent', target: '/Script/jinx.JinxLocomotionComponent', rule: 'It drops once. bLootDispensed guards it.',
+      drops: [{ item: 'Coin', component: 'UARPGLootDropComponent' }, { item: 'Potion', component: 'AARPGPickup::Spawn' }],
+    });
+    expect(JSON.stringify(b).split('"').filter(isInternalWording)).toEqual([]);
+    expect(b.find((x) => x.t === 'table')).toMatchObject({ columns: ['Item'], rows: [['Coin'], ['Potion']] });
+    expect(JSON.stringify(b)).toContain('It drops once.');
+    expect(notes).toContain('bLootDispensed on UARPGLootDropComponent');
+    expect(left).toBe(4);
+  });
+  it('says a lone asset name as its words, and keeps the plain clause of a check', () => {
+    expect(legible('A_Hero_Fall_StandUp')).toBe('Hero fall stand up');
+    expect(legible('COVERED \u00b7 VSArenaBoundsTest: the player driven into the perimeter wall is blocked')).toBe('The player driven into the perimeter wall is blocked.');
+    expect(legible('UARPGLootDropComponent')).toBeUndefined();
+  });
+});
+
+describe('a step in the address', () => {
+  it('spells a step as a slug and keeps every other parameter as written', () => {
+    expect(stepSlug('Facial / Lipsync')).toBe('facial-lipsync');
+    const s = withStep('?v=cockpit&g=pof&at=cutscenes/pipeline:cutscene-prologue', 'Facial / Lipsync');
+    expect(s).toBe(`?v=cockpit&g=pof&at=cutscenes/pipeline:cutscene-prologue&${STEP_PARAM}=facial-lipsync`);
+    expect(withStep(s, 'Lighting')).toMatch(/:cutscene-prologue&step=lighting$/);
+    expect(withStep(s, null)).toBe('?v=cockpit&g=pof&at=cutscenes/pipeline:cutscene-prologue');
   });
 });

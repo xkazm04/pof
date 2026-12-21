@@ -68,7 +68,7 @@ export function savePointOverview(ctx: RecordCtx): Overview {
   const t = obj(ctx.step('Save Triggers')?.triggers), auto = list(t?.autosaveTriggers), slots = obj(obj(ctx.step('Cloud / Local Storage')?.storage)?.slotModel);
   const design = obj(ctx.step('Concept Brief')?.designPositions) ?? {};
   const when = (x: Json) => { const e = (text(x.event) ?? '').split(' \u2014 ')[0]; return e; };
-  const saves = auto.map((x) => compact({ text: when(x), state: /^does not save/i.test(text(x.slotRule) ?? '') ? 'n/a' : 'done', word: /^does not save/i.test(text(x.slotRule) ?? '') ? 'Does not save' : 'Saves', said: say(x.note, 220) }));
+  const saves = auto.map((x) => compact({ text: when(x), ...(/^does not save/i.test(text(x.slotRule) ?? '') ? { word: 'Does not save', off: true } : { word: 'Saves' }), said: say(x.note, 220) }));
   const NAMES: Readonly<Record<string, string>> = { restHeals: 'Resting heals', restDoesNotRespawn: 'The world stays as it is', deathCost: 'What death costs', noDeathSave: 'Death never saves', combatRefusal: 'Not in a fight' };
   const rules = Object.entries(design).flatMap(([k, v]) => { const x = say(v, 260); return x ? [{ label: NAMES[k] ?? label(k), text: x }] : []; });
   const manual = arr(slots?.manualSlots).length, built = say(obj(ctx.step('Concept Brief')?.buildState)?.specifiedNotBuilt, 400);
@@ -88,13 +88,13 @@ export function characterOverview(ctx: RecordCtx): Overview {
   const say = plainSayer(ctx);
   const tries = (step: string) => { const d = ctx.step(step), pick = num(d?.selected); return list(d?.candidates).map((c, i) => ({ c, chosen: i === pick })); };
   const card = ({ c, chosen }: { c: Json; chosen: boolean }, i: number) => compact({
-    name: `Try ${i + 1}`, text: say(text(c.verdict)?.replace(/^(PASS|FAIL) \u2014 /, '').replace(/^face gate PASS (?:\u2014|\+) /, 'The face holds: '), 240), state: chosen ? 'done' : 'n/a', word: chosen ? 'Chosen' : 'Not used',
+    name: `Try ${i + 1}`, text: say(text(c.verdict)?.replace(/^(PASS|FAIL) \u2014 /, '').replace(/^face gate PASS (?:\u2014|\+) /, 'The face holds: '), 240), ...(chosen ? { word: 'Chosen' } : { word: 'Not used', off: true }),
     facts: [['Made as', text(c.name)?.replace(/_/g, ' ')], ['Triangles', num(c.triangles)?.toLocaleString('en-US')], ['Size', num(c.sizeMB) !== undefined ? `${num(c.sizeMB)} MB` : undefined]].flatMap(([l, v]) => (v ? [{ label: String(l), text: v }] : [])),
   });
   const mesh = tries('3D Generation').map(card), plates = tries('Concept 2D').map(card);
   const gates = (['Face Gate 2D', 'Face Gate 3D'] as const).flatMap((step) => list(ctx.step(step)?.checks).map((k) => {
     const where = step === 'Face Gate 2D' ? 'In the drawing' : 'In the model', ok = k.result === 'pass', seen = say(k.value, 240) ?? '';
-    return { text: ok ? say(k.criterion, 200) ?? '' : seen, state: ok ? 'done' : 'unknown', word: ok ? 'Passed' : 'Not judged', said: ok ? `${where}: ${seen}` : `${where}. Nobody has decided yet whether it counts.` };
+    return { text: ok ? say(k.criterion, 200) ?? '' : seen, state: ok ? 'done' : 'unknown', said: ok ? `${where}: ${seen}` : `${where}. Nobody has decided yet whether it counts.` };
   })).filter((x) => x.text);
   const tier = obj(ctx.step('Game-Tier Convert')?.measured), before = num(obj(tier?.hqMaster)?.triangles), after = num(tier?.triangles);
   const clips = list(obj(ctx.step('Rig & Clips')?.clipCensus)?.clips).map((c) => [label(String(c.preset)), `${num(c.durationSec)} s`, `${num(c.sizeMB)} MB`]);

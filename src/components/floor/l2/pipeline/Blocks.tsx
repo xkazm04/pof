@@ -10,6 +10,9 @@ import s from './pipeline.module.css';
 
 const Prose = ({ text }: { text: string }) => <>{plain(text).split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</>;
 
+/** A state wears the shared mark; a word without a state is a fact about the thing (a filled or an open dot), never progress. */
+const Mark = ({ x }: { x: { state?: string; word?: string; off?: boolean } }) => (x.state ? <StateFlag state={x.state} /> : x.word ? <span className={s.fact} data-off={x.off || undefined}>{x.word}</span> : null);
+
 function body(b: Block): ReactNode {
   switch (b.t) {
     case 'prose': return <div className={s.prose} data-lead={b.lead || undefined} data-split={(b.wide && b.text.length > 700) || undefined}><Prose text={b.text} /></div>;
@@ -25,7 +28,7 @@ function body(b: Block): ReactNode {
       const items = b.items.map((x, i) => <li key={`${i}${x}`}>{plain(x)}</li>), short = b.items.every((x) => x.length <= 44) || undefined;
       return b.ordered ? <ol className={s.list}>{items}</ol> : <ul className={s.list} data-short={short}>{items}</ul>;
     }
-    case 'checks': return <ul className={s.checks}>{b.items.map((x, i) => <li key={`${i}${x.text}`}><b>{plain(x.text)}</b><StateFlag state={x.state} label={x.word} />{x.said ? <p>{plain(x.said)}</p> : null}</li>)}</ul>;
+    case 'checks': return <ul className={s.checks}>{b.items.map((x, i) => <li key={`${i}${x.text}`}><b>{plain(x.text)}</b><Mark x={x} />{x.said ? <p>{plain(x.said)}</p> : null}</li>)}</ul>;
     case 'swatches': return <ul className={s.swatches} data-one={b.items.length === 1 || undefined}>{b.items.map((x) => <li key={x.name}><span className={s.chip} style={{ background: colour(x.rgb) }} aria-hidden="true" /><div><b>{x.name}</b>{x.text}</div></li>)}</ul>;
     case 'picture': return (
       <figure className={s.picture}>
@@ -37,7 +40,7 @@ function body(b: Block): ReactNode {
     case 'cards': {
       const cards = b.items.map((x, i) => (
         <li key={`${i}${x.name}`} className={s.card}>
-          {b.ordered || x.tag || x.word ? <header>{b.ordered || x.tag ? <em>{b.ordered ? `${i + 1}` : ''}{b.ordered && x.tag ? ' \u00B7 ' : ''}{x.tag}</em> : null}{x.word ? <StateFlag state={x.state} label={x.word} /> : null}</header> : null}
+          {b.ordered || x.tag || x.word || x.state ? <header>{b.ordered || x.tag ? <em>{b.ordered ? `${i + 1}` : ''}{b.ordered && x.tag ? ' \u00B7 ' : ''}{x.tag}</em> : null}<Mark x={x} /></header> : null}
           <h4>{plain(x.name)}</h4>
           {x.text ? <p>{plain(x.text)}</p> : null}
           {x.facts?.length ? <dl>{x.facts.map((f, j) => <div key={`${f.label}${j}`}><dt>{f.label}</dt><dd>{plain(f.text)}</dd></div>)}</dl> : null}

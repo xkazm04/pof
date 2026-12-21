@@ -10,13 +10,15 @@
 .ticks span:last-child { transform: translateX(-100%); }
 .who { font: 650 13px/26px var(--font-label); color: var(--ink); max-width: 148px; white-space: nowrap; }
 .lane { position: relative; background: var(--softer); border-radius: var(--radius-s); }
-.lane button { position: absolute; height: 24px; margin-top: 1px; padding: 0 0 0 6px; text-align: left; white-space: nowrap; font: 600 12px/24px var(--font-label); color: var(--ink); background: color-mix(in srgb, var(--accent) 24%, var(--paper)); border-left: 3px solid var(--accent); border-radius: 2px; box-shadow: 1px 0 0 var(--paper); }
-.lane button[data-tone=main] { background: color-mix(in srgb, var(--accent) 44%, var(--paper)); font-weight: 700; }
-.lane button[data-tone=body] { background: color-mix(in srgb, var(--signal-ok) 24%, var(--paper)); border-left-color: var(--signal-ok); }
-.lane button[data-tone=light] { background: color-mix(in srgb, var(--signal-partial) 34%, var(--paper)); border-left-color: var(--signal-partial); }
-.lane button[data-tone=sound] { background: color-mix(in srgb, var(--accent-3) 34%, var(--paper)); border-left-color: var(--accent-3); }
-.lane button[data-before] span { position: absolute; top: 0; right: calc(100% + 7px); }
-.lane button[data-moment] { background: transparent; }
+.lane button { --bar: color-mix(in srgb, var(--accent) 24%, var(--paper)); position: absolute; box-sizing: border-box; height: 24px; margin-top: 1px; padding: 0; text-align: left; white-space: nowrap; font: 600 12px/24px var(--font-label); color: var(--ink); background: var(--bar); border: 0 solid var(--accent); border-left-width: 3px; border-radius: 2px; box-shadow: 1px 0 0 var(--paper); }
+.lane button[data-tone=main] { --bar: color-mix(in srgb, var(--accent) 44%, var(--paper)); font-weight: 700; }
+.lane button[data-tone=body] { --bar: color-mix(in srgb, var(--signal-ok) 24%, var(--paper)); border-color: var(--signal-ok); }
+.lane button[data-tone=light] { --bar: color-mix(in srgb, var(--signal-partial) 34%, var(--paper)); border-color: var(--signal-partial); }
+.lane button[data-tone=sound] { --bar: color-mix(in srgb, var(--accent-3) 34%, var(--paper)); border-color: var(--accent-3); }
+.lane button span { display: block; padding: 0 6px; }
+/* a bar too short for its label: the bar at its true length (the padding), the label on a plain tab beside it */
+.lane button[data-tab] { background: linear-gradient(var(--paper), var(--paper)) content-box, var(--bar); box-shadow: inset 0 0 0 1px var(--line-2); }
+.lane button[data-tab=before] { border-width: 0 3px 0 0; }
 .lane button:hover { text-decoration: underline; }
 .lane button[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 0; z-index: 1; }
 .lane button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; z-index: 2; }

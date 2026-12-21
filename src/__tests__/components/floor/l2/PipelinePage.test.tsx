@@ -5,12 +5,12 @@ import PipelinePage from '@/components/floor/l2/pipeline';
 import type { DeskContext } from '@/components/floor/l2/L2Page';
 import { PipelineSchema, type PipelineItem } from '@/lib/floor/model/l2/pipeline';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); });
 const item: PipelineItem = PipelineSchema.parse({
   kind: 'pipeline', l1: { node: 'cutscenes', id: 'c1', name: 'The Fall' }, title: 'The Fall', state: 'partial', shelf: 'Cutscene', sources: [],
   overview: [{ t: 'timeline', title: 'On one clock', wide: true, end: 90, tracks: [{ label: 'Beats', items: [{ from: 0, to: 8, label: '1', text: 'Black. A distant rumble.' }] }] }],
   steps: [
-    { name: 'Beat Sheet', state: 'done', reason: 'Passed its automatic check.', purpose: 'what happens, shot by shot', blocks: [{ t: 'table', columns: ['Shot', 'Seconds'], rows: [['Push-in', '8']] }], verdict: { by: 'design', passed: false, score: 78, theme: 'Its own numbers contradict each other.' } },
+    { name: 'Beat Sheet', state: 'partial', reason: 'Passed its automatic check.', purpose: 'what happens, shot by shot', blocks: [{ t: 'table', columns: ['Shot', 'Seconds'], rows: [['Push-in', '8']] }], verdict: { by: 'design', passed: false, score: 78, theme: 'Its own numbers contradict each other.' } },
     { name: 'Lighting', state: 'missing', reason: 'Not started. This step decides the light of each moment.' },
   ],
 });
@@ -32,13 +32,26 @@ describe('PipelinePage', () => {
   });
   it('shows a step with its table, its purpose and the review that sent it back', () => {
     const { container, rail } = show(item);
-    expect(rail[1].textContent).toContain('Sent back');
+    expect(rail[1].textContent).toContain('Partial');
     fireEvent.click(rail[1]);
     expect([...container.querySelectorAll('td')].map((x) => x.textContent)).toEqual(['Push-in', '8']);
     expect(container.textContent).toContain('Passed its automatic check, but the review sent it back.');
     expect(container.textContent).toContain('what happens, shot by shot');
     fireEvent.click(rail[2]);
     expect(container.textContent).toContain('Decides the light of each moment.');
+  });
+  it('keeps the step in the address, opens there on a reload, and Escape returns to the record before the room', () => {
+    const { rail } = show(item);
+    fireEvent.click(rail[2]);
+    expect(window.location.search).toBe('?step=lighting');
+    cleanup();
+    const again = show(item);
+    expect(again.rail[2].getAttribute('aria-pressed')).toBe('true');
+    const esc = () => fireEvent.keyDown(window, { key: 'Escape' });
+    expect(esc()).toBe(false); // answered here
+    expect(window.location.search).toBe('');
+    expect(again.rail[0].getAttribute('aria-pressed')).toBe('true');
+    expect(esc()).toBe(true); // left to the page: back to the room
   });
   it('composes a record nobody has worked on from what its steps decide', () => {
     const { container } = show(PipelineSchema.parse({ ...item, overview: [], state: 'missing', steps: [item.steps[1]] }));

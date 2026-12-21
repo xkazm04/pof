@@ -5,12 +5,16 @@
  *   /layout?v=cockpit&g=<gameId>                            the plan (owner decision 1: the cockpit URL stays)
  *   ...&at=<roomId>                                         a room (L1)
  *   ...&at=<roomId>/<kind>:<key>                            a record in that room (L2, or a lore selection)
+ *   ...&at=<roomId>/<kind>:<key>&step=<step>                one production step of that record (`stepSlug` of its name)
  *   ...&at=hall                                             the Hall
  *   ...&at=hall/<kind>:<id>                                 a Hall section or item
  *
  * `/` and `:` stay readable in `at` (both are legal in a query, RFC 3986 section 3.4); everything else is
  * percent-encoded per component. A key may itself contain `/` or `:` (`enemies/swat`, `quest:collect-call`): the
  * room ends at the first `/`, the kind at the first `:` after it, and the rest is the key.
+ *
+ * `step` belongs to the record in `at`: every move to another place drops it (`shell/route.ts`), a step the record does
+ * not have shows the record itself.
  */
 import { err, ok, type Result } from '@/types/result';
 import { isWellFormedGameId } from '@/lib/games/types';
@@ -67,6 +71,18 @@ export function decodeAt(raw: string | null): Result<FloorAt> {
   if (rest === null) return ok({ layer: 'room', room: head });
   if (!ITEM_KINDS.includes(kind)) return err(`at: "${kind}" is not a record kind (${ITEM_KINDS.join(', ')})`);
   return ok({ layer: 'item', room: head, kind, key });
+}
+
+/** The parameter that opens a record at one of its production steps. */
+export const STEP_PARAM = 'step';
+
+/** `Facial / Lipsync` -> `facial-lipsync`: a step's name as the address spells it. */
+export const stepSlug = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** The address with its record opened at a step, or at the record itself (null). Every other parameter stays as it was written. */
+export function withStep(search: string, step: string | null): string {
+  const kept = search.replace(/^\?/, '').split('&').filter((x) => x && x.split('=')[0] !== STEP_PARAM);
+  return `?${[...kept, ...(step === null ? [] : [`${STEP_PARAM}=${stepSlug(step)}`])].join('&')}`;
 }
 
 /** The cockpit URL for a place in a game's Floor Plan. */

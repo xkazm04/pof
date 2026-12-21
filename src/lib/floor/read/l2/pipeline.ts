@@ -7,18 +7,19 @@ import type { PipelineStep } from '@/lib/floor/model/l2/pipeline';
 import type { Block } from '@/lib/floor/model/l2/pipelineBlocks';
 import type { L2Link } from '@/lib/floor/model/l2Base';
 import { CATALOG_AREA } from '../l0/catalogAreas';
-import { compact } from '../derive';
+import { compact, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { soundCatalogs } from './audioCatalog';
 import { catalogEntities, gameCatalogs, obj } from './catalog';
 import { asItem, type L2Entry } from './entry';
 import type { L2Family } from './family';
 import { GRAPH_CATALOGS } from './graph';
-import { blocksOf, calm, headline, label, sayer } from './pipelineBlocks';
+import { blocksOf, sayer } from './pipelineBlocks';
 import { overviewOf } from './pipelineOverview';
 import { firstSentence, linkOf, list, namedIn, readSteps, recordCtx, refTo, rollSteps, sourcesOf, TABLE_CATALOGS, text, type RecordCtx } from './rules/record';
 import { pictureOf } from './pipelineParts';
-import { purposeOf, withPurpose } from './stepWords';
+import { calm, headline, label, legible } from './pipelineWords';
+import { purposeOf, stepSaid, withPurpose } from './stepWords';
 
 /** Catalogs whose rows open another kind of page; the level curves have no room of their own (they fold into Economy). */
 const DRAWN = new Set<string>([
@@ -46,17 +47,20 @@ const DRAWN_AS: Readonly<Record<string, { show: readonly string[]; not: readonly
   Plan: { show: ['What happens', 'Who is in it'], not: ['Beats', 'Characters'] }, Guards: { show: ['Checked before it is built'], not: ['Guards'] }, 'Lore Body': { show: ['What the player reads'], not: ['Lore body', ''] },
 };
 
-function stepsOf(r: RecordCtx, overview: readonly Block[]): PipelineStep[] {
+function stepsOf(r: RecordCtx, overview: readonly Block[]): { steps: PipelineStep[]; notes: string[] } {
+  const notes: string[] = [];
   const views = new Map((getCatalogPipeline(r.catalogId)?.steps ?? []).map((s) => [s.label, mainField(s.view)]));
-  return withPurpose(readSteps(r).steps).map((x) => {
-    const data = x.state === 'missing' ? undefined : r.step(x.name), purpose = purposeOf(x.name);
+  const steps = withPurpose(readSteps(r).steps, r.catalogId).map((x) => {
+    const data = x.state === 'missing' ? undefined : r.step(x.name), purpose = purposeOf(x.name, r.catalogId);
     if (!data) return purpose ? { ...x, purpose } : x;
     const raw = blocksOf(r, data, views.get(x.name)), { left } = raw, as = DRAWN_AS[x.name];
+    if (raw.notes.length) notes.push(`${x.name}, written for the engine or the tools: ${trunc(raw.notes.join(' | '), 2500)}`);
     const drawn = as ? overview.filter((b) => b.title && as.show.includes(b.title)) : [], picture = pictureOf(r, x.name, 'What it made');
     const blocks = [...(picture ? [picture] : []), ...drawn, ...(drawn.length ? raw.blocks.filter((b) => !as.not.includes(b.title ?? '') && !(b.t === 'swatches' && drawn.some((d) => d.t === 'swatches'))) : raw.blocks)].map((b) => ({ ...b }));
     if (blocks[0]?.title?.toLowerCase() === x.name.toLowerCase()) delete blocks[0].title; // the panel already says it
     return { ...x, ...(purpose ? { purpose } : {}), ...(blocks.length ? { blocks } : {}), ...(left ? { left } : {}) };
   });
+  return { steps: steps.map((x) => ({ ...x, name: stepSaid(x.name) })), notes };
 }
 
 /** Without a treatment of its own a record opens on what its first written steps say. */
@@ -83,17 +87,17 @@ function pipelineRef(r: RecordCtx, catalogId: string, id: string, step: string):
 
 function build(r: RecordCtx): L2Entry {
   const { entity: e, catalogId } = r;
-  const o = overviewOf(r), steps = stepsOf(r, o.blocks), say = sayer(r);
+  const o = overviewOf(r), { steps, notes } = stepsOf(r, o.blocks), say = sayer(r);
   const brief = BRIEFS.map((s) => r.step(s)?.brief).find(Boolean), made = steps.some((x) => x.state !== 'missing');
   const intro = o.intro ?? firstSentence(say(brief, 700)) ?? (made || !/fixture/i.test(text(r.data.description) ?? '') ? text(r.data.description) : 'A row kept ready for the next contract. Its steps fill when a quest folder is read.');
   const shelf = catalogEntities(catalogId).filter((x) => x.id !== e.id).slice(0, 6).map((x) => ({ kind: 'pipeline' as const, key: x.id, desc: 'On the same shelf' }));
   const links = [...linksOf(r, o.links ?? []), ...shelf];
   const shelfName = SHELF[catalogId] ?? CATALOG_AREA[catalogId]?.[1] ?? label(catalogId), tags = (e.categoryPath ?? []).map(label).filter((t) => t !== shelfName);
   const item = asItem(`pipeline/${e.id}`, compact({
-    kind: 'pipeline', l1: { node: catalogId, id: e.id, name: e.name }, title: e.name, subtitle: headline(intro && calm(intro)), state: rollSteps(steps),
+    kind: 'pipeline', l1: { node: catalogId, id: e.id, name: e.name }, title: e.name, subtitle: headline(intro && legible(calm(intro))), state: rollSteps(steps),
     shelf: shelfName, tags: tags.length ? tags : undefined,
     figures: o.figures?.length ? o.figures : undefined, overview: o.blocks.length ? o.blocks : fallback(steps), steps, caveat: o.caveat,
-    links: links.length ? links : undefined, sources: sourcesOf(r, steps),
+    links: links.length ? links : undefined, sources: [...sourcesOf(r, steps), ...notes],
   }));
   return { kind: 'pipeline', key: e.id, from: { node: catalogId, id: e.id }, item };
 }
