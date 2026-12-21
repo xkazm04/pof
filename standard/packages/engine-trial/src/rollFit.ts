@@ -226,6 +226,36 @@ function objective(t: number, row: readonly number[], source: readonly number[],
   }
 
   if (dressed) {
+    if (t<=27 || t>=76) {
+      // Pump the arms in opposition, a little higher at the front
+      // of the stride. Release the guide as the hands open for the dive.
+      const stride = Math.cos((t-(t<36 ? 3.5 : 77.5))*Math.PI/19);
+      const ease = 1+0.38*Math.max(0, t<36 ? t-21 : 80-t)**2;
+      for (const s of SIDES) {
+        const sign = s==='r' ? -1 : 1;
+        const swing = -sign*stride, w = jointPosition(world,`hand.${s}`);
+        fit(sign*w[0]-0.226+0.045*swing,0.038*ease);
+        fit(w[1]-row[0]*0.01-0.058-0.151*swing-0.055*swing*swing,0.035*ease);
+        fit(w[2]-course(t)[2]-0.062-0.313*swing,0.036*ease);
+        fit(row[armBase(s)+5]-87-13*swing,5.2*ease);
+      }
+    }
+    if (between(t,17,37)) {
+      // Sit into the lead step before the shoulders tip past level.
+      const compress = Math.sin((t-17)*Math.PI/20)**2;
+      const dip = Math.sin((Math.max(0,t-24))*Math.PI/16)**2;
+      fit(row[0]-source[0]+5.0*compress,0.83);
+      fit(Math.min(0,row[13]-26-41*dip),3.7);
+    }
+    if (between(t,26,38)) {
+      // The guard side reaches down first. Let daylight show between
+      // the wrists during the gather, even in a strict side silhouette.
+      const lead = jointPosition(world,'hand.r'), away = jointPosition(world,'hand.l');
+      const separation = 0.123-0.007*Math.max(0,t-32);
+      const ease = 1+0.25*Math.max(0,30-t)**2;
+      fit(Math.min(0,away[1]-lead[1]-separation),0.026*ease);
+      fit(Math.min(0,away[2]-lead[2]-0.080),0.037*ease);
+    }
     // The trunk takes the stride while the eyes hold the horizon. Let
     // the chin lead the exit, ahead of the chest and the next step.
     const nod = row[1]+row[4]+row[7]-(t>50 ? 360 : 0);
@@ -482,9 +512,9 @@ function rollLimits(scale: number) {
   // immediately bend it back as the sole changes the point of support.
   for (const [channel,from,to,sign] of [
     [13,26,36,1], [13,46,60,1], [20,44,61,1], [20,64,80,-1],
-    [16,61,65,1], [28,37,44,-1], [29,58,66,1], [30,36,44,1], [35,53,64,-1],
+    [16,26,38,-1], [16,61,65,1], [39,1,7,1], [28,37,44,-1], [29,58,66,1], [30,36,45,1], [35,53,64,-1],
   ]) limits.push({
-    channel,from,to,order:1,min:sign>0 ? 0.06 : -12,max:sign>0 ? 12 : -0.06,tolerance:0.038*scale,
+    channel,from,to,order:1,min:sign>0 ? 0.06 : -12,max:sign>0 ? 12 : -0.06,tolerance:0.020*scale,
   });
   return limits;
 }

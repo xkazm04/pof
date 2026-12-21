@@ -23,6 +23,16 @@ describe('the courier dodge', () => {
     expect(poseAt(46, score(46))).toEqual(first);
   });
 
+  it('pushes forward smoothly and carries the launch speed into the first support', () => {
+    const speed = (t: number) => 6000*(course(t+0.005)[2]-course(t-0.005)[2]);
+    for (const t of [1,13,25,27,75,99]) expect(speed(t)).toBeCloseTo(3.5,5);
+    for (const t of [39,43,46]) expect(speed(t)).toBeCloseTo(4.245,5);
+    for (let t=0.25; t<LAST; t+=0.25) {
+      const sideways = (course(t)[0]-course(t-0.25)[0])*240;
+      expect(Math.abs(Math.atan2(sideways,speed(t)))).toBeLessThan(5*Math.PI/180);
+    }
+  });
+
   it('finds the floor before gathering and opens the eyes ahead of the catch', () => {
     expect(expressionAt(24).focus![1]).toBeLessThan(-2);
     expect(expressionAt(47).blink).toBe(1);

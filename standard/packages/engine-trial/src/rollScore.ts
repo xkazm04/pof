@@ -27,15 +27,22 @@ function track(rows: number[][]): (t: number) => number[] {
 // The root follows the mass centre, leaving the pelvis free to orbit it.
 // Shoulder-roll reference for the head turn, tucked heel and staggered recovery:
 // Australian Parkour Association, Parkour Techniques and Movements, pp. 10-12.
-const travel = track([
-  [0, -1.458, 0.000], [8, -0.992, 0.012], [16, -0.525, 0.017],
-  [25, 0, -0.009], [33, 0.480, -0.020], [41, 1.037, -0.012],
-  [49, 1.610, 0.005], [57, 2.155, 0.016], [65, 2.663, 0.008],
-  [75, 3.258, -0.008], [84, 3.783, 0.013], [91, 4.191, 0.016], [100, 4.716, -0.007],
+const lateral = track([
+  [0,0], [8,0.012], [16,0.017], [25,-0.009], [33,-0.020], [41,-0.012],
+  [49,0.005], [57,0.016], [65,0.008], [75,-0.008], [84,0.013], [91,0.016], [100,-0.007],
 ]);
+
+// Integral of a smoothstep in frame units. Push from the plant to first
+// hand contact, conserve speed in the dive, shed it on the back and catch.
+// Both forward speed and acceleration match at every boundary.
+function impulse(t: number, a: number, b: number): number {
+  const u = (t-a)/(b-a);
+  return (b-a) * (u<=0 ? 0 : u>=1 ? u-0.5 : u*u*u*(1-u*0.5));
+}
+
 export function course(t: number): Vec3 {
-  const [z, x] = travel(t);
-  return [x, 0, z];
+  const z = ((t-25)*3.5 + 0.745*(impulse(t,27,39)-impulse(t,46,75)))/60;
+  return [lateral(t)[0], 0, z];
 }
 
 // COM height, pitch, bank, turn, spine curl, side bend, twist, neck nod, tilt, gaze.
