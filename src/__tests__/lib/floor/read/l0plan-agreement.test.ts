@@ -142,11 +142,13 @@ describe('a tile and its room state the same numbers', () => {
 });
 
 describe('a stored pass that the room shows as Partial', () => {
+  /** The test files share one database: a catalog that no other file writes to. */
+  const QUIET = 'tutorial-beats';
   const pof = () => {
     const r = floorGame('pof', { now: T0, root: null, snapshot: null });
     if (!r.ok) throw new Error(r.error.error);
-    const s = sumsOf(buildL0(r.data)).find((x) => x.id === 'items'), c = buildL1(r.data, 'items');
-    if (!s?.steps || !c) throw new Error('items');
+    const s = sumsOf(buildL0(r.data)).find((x) => x.id === QUIET), c = buildL1(r.data, QUIET);
+    if (!s?.steps || !c) throw new Error(QUIET);
     const proven = s.steps.filter((x) => stepLook(x) === 'proven').map((x) => x.step);
     // One rule for every step of the tile: done there means done in a row of the room.
     for (const step of proven) expect(c.rows.some((row) => row.coverage[`step:${step}`] === 'done'), step).toBe(true);
@@ -154,13 +156,13 @@ describe('a stored pass that the room shows as Partial', () => {
   };
 
   it('is done on neither the tile nor the row, and still counts as started', () => {
-    const [e] = seededEntities('items'), steps = stepsFor('items');
-    const put = (step: string, data: Record<string, unknown>) => upsertArtifact({ catalogId: 'items', entityId: e.id, step, data, ueAssets: [], status: 'pass', tier: 'L3', reason: 'lane L0 test', updatedAt: T0.toISOString() });
+    const [e] = seededEntities(QUIET), steps = stepsFor(QUIET);
+    const put = (step: string, data: Record<string, unknown>) => upsertArtifact({ catalogId: QUIET, entityId: e.id, step, data, ueAssets: [], status: 'pass', tier: 'L3', reason: 'lane L0 test', updatedAt: T0.toISOString() });
     for (const s of steps) put(s.label, { note: 'finished' });
     const before = pof();
     // A gate that passed does not outrank a review that failed: the row says Partial, so the tile does not say done.
     const [reviewed] = before.proven;
-    upsertVerdict({ catalogId: 'items', entityId: e.id, step: reviewed, judge: 'llm-panel', verdict: 'fail', score: 40, findings: 'Too thin.', model: 'test', judgedAt: T0.toISOString() });
+    upsertVerdict({ catalogId: QUIET, entityId: e.id, step: reviewed, judge: 'llm-panel', verdict: 'fail', score: 40, findings: 'Too thin.', model: 'test', judgedAt: T0.toISOString() });
     expect(pof().look(reviewed)).toBe('blocked');
     expect(before.proven.length).toBeGreaterThan(0);
     for (const s of steps) put(s.label, { note: 'finished', status: 'not run' });
