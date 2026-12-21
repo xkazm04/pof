@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { FLOOR_BINDINGS, KEY_DECISIONS, KEY_SCOPES, comboOf, keyReport, resolveKey, useFloorKeys, type KeyHandlers } from '@/components/floor/keys';
+import { FLOOR_BINDINGS, KEY_DECISIONS, KEY_SCOPES, comboOf, keyReport, keycap, liveKeys, resolveKey, shortcutsFor, useFloorKeys, type KeyHandlers } from '@/components/floor/keys';
 import type { KeyContext } from '@/components/floor/keys';
 
 afterEach(cleanup);
@@ -99,5 +99,58 @@ describe('useFloorKeys', () => {
     const e = new KeyboardEvent('keydown', { key: '[', cancelable: true });
     window.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(false);
+  });
+
+  it('an open dialog takes the keys from the views behind it; the surface answers before the shell', () => {
+    const leave = vi.fn(), clear = vi.fn(), close = vi.fn();
+    const { rerender } = render(<><Probe ctx={{ scopes: ['map', 'room'] }} handlers={{ 'room.back': leave }} /></>);
+    const esc = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    rerender(<><Probe ctx={{ scopes: ['map', 'room'] }} handlers={{ 'room.back': leave }} /><Probe ctx={{ scopes: ['map', 'room'] }} handlers={{ 'room.back': clear }} /></>);
+    esc();
+    expect([leave.mock.calls.length, clear.mock.calls.length]).toEqual([0, 1]);
+    rerender(<><Probe ctx={{ scopes: ['map', 'room'] }} handlers={{ 'room.back': leave }} /><Probe ctx={{ scopes: ['map', 'room', 'dialog'] }} handlers={{ 'dialog.close': close }} /></>);
+    esc();
+    expect([leave.mock.calls.length, close.mock.calls.length]).toEqual([0, 1]);
+  });
+
+  it('a focused button keeps Enter in Find, and a native slider keeps its arrows', () => {
+    const go = vi.fn(), next = vi.fn();
+    const { container } = render(<><Probe ctx={{ scopes: ['map', 'find'] }} handlers={{ 'find.go': go, 'find.next': next }} /><button type="button">Close</button><input type="range" /></>);
+    const press = (el: Element | null, key: string) => el?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    press(container.querySelector('button'), 'Enter');
+    press(container.querySelector('[type=range]'), 'ArrowDown');
+    expect([go.mock.calls.length, next.mock.calls.length]).toEqual([0, 0]);
+    press(container.querySelector('input'), 'Enter');
+    press(container.querySelector('input'), 'ArrowDown');
+    expect([go.mock.calls.length, next.mock.calls.length]).toEqual([1, 1]);
+  });
+});
+
+describe('the shortcuts dialog', () => {
+  it('names every key in plain words: no internal or prototype term reaches the owner', () => {
+    for (const b of FLOOR_BINDINGS) for (const t of [b.label, b.line ?? '']) expect(t, b.action).not.toMatch(/prototype|desk|lens|strip [+-]|hit|registry|scope|\bL[012]\b/i);
+  });
+
+  it('merges the rows that say one thing, and stops at the number of games', () => {
+    const [plan, any] = shortcutsFor({ scopes: ['map'] }, { games: 4 });
+    expect(plan.title).toBe('On the plan');
+    expect(plan.rows.find((r) => r.label === 'Switch game')?.keys).toEqual(['1 \u2013 4']);
+    expect(plan.rows.find((r) => r.label === 'Move between rooms')?.keys).toHaveLength(4);
+    expect(any.rows.map((r) => r.keys)).toContainEqual(['/', 'Ctrl K']);
+    expect(shortcutsFor({ scopes: ['map', 'room', 'item'] }).flatMap((g) => g.rows).find((r) => r.label === 'Previous or next record')?.keys).toEqual(['[', ']']);
+    expect(keycap('Mod+k', true)).toBe('\u2318 K');
+  });
+
+  it('covers every bound key of every view', () => {
+    for (const scope of KEY_SCOPES) {
+      const caps = shortcutsFor({ scopes: [scope] }).flatMap((g) => g.rows).flatMap((r) => r.keys).join(' ');
+      for (const b of FLOOR_BINDINGS.filter((x) => x.scope === scope && !x.surface)) for (const key of b.keys) if (key !== '=' && !/^[2-8]$/.test(key)) expect(caps, `${scope} ${key}`).toContain(keycap(key));
+    }
+  });
+
+  it('leaves out what the open view has not wired', () => {
+    render(<Probe ctx={{ scopes: ['map', 'room'], surfaces: { room: 'lore' } }} handlers={{ 'lore.search': () => {} }} />);
+    const view = liveKeys();
+    expect(shortcutsFor(view, { has: view.has }).flatMap((g) => g.rows).map((r) => r.label)).toEqual(['Search the board']);
   });
 });

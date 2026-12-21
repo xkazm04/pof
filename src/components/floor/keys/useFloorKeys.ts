@@ -4,34 +4,70 @@
  * The Floor Plan's one keyboard listener: resolves each press through the registry for the active scopes and calls
  * the handler bound to its action. A surface registers handlers, never a `keydown` listener of its own (gate:
  * `src/__tests__/lib/floor/gates.test.ts`).
+ *
+ * Several surfaces register at once (the shell, the room, an open sheet). The one mounted last is asked first, so a
+ * surface answers before the shell behind it; and while any of them holds a modal scope (`find`, `dialog`), only
+ * those that hold it are asked, so Escape on an open sheet never also leaves the room.
  */
 import { useEffect, useRef } from 'react';
 import { resolveKey, type KeyContext } from './registry';
-import type { KeyBinding } from './bindings';
+import { KEY_SCOPES, MODAL_SCOPES, type KeyBinding, type KeyScope } from './bindings';
 
 export type KeyHandlers = Partial<Record<string, (binding: KeyBinding) => void>>;
+interface Listener { ctx: Omit<KeyContext, 'inInput'>; handlers: KeyHandlers }
+
+const NOT_TYPED = new Set(['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file']);
+const STEPS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
 
 function inTextField(t: EventTarget | null): boolean {
-  if (!(t instanceof HTMLElement)) return false;
-  return t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT';
+  if (t instanceof HTMLInputElement) return !NOT_TYPED.has(t.type);
+  return t instanceof HTMLElement && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+}
+/** A native slider or radio group steps itself. */
+const stepsItself = (t: EventTarget | null, key: string): boolean => t instanceof HTMLInputElement && (t.type === 'range' || t.type === 'radio') && STEPS.has(key);
+/** A control that has its own use for Enter (and, a list, for the arrows). */
+const ownsKey = (t: EventTarget | null): boolean => t instanceof HTMLElement && t.closest('button, a[href], select, summary') !== null;
+
+const live = new Set<{ current: Listener }>();
+const topOf = (l: Listener): KeyScope | undefined => l.ctx.scopes[l.ctx.scopes.length - 1];
+
+function onKey(e: KeyboardEvent): void {
+  if (e.defaultPrevented || e.isComposing || stepsItself(e.target, e.key)) return;
+  const all = [...live].reverse().map((r) => r.current);
+  const modal = [...MODAL_SCOPES].find((m) => all.some((l) => topOf(l) === m));
+  const inInput = inTextField(e.target);
+  for (const l of all) {
+    if (modal && topOf(l) !== modal) continue;
+    const b = resolveKey(e, { scopes: l.ctx.scopes, surfaces: l.ctx.surfaces, inInput });
+    if (!b || (b.yields && ownsKey(e.target))) continue;
+    const run = l.handlers[b.action];
+    if (!run) continue;
+    e.preventDefault();
+    run(b);
+    return;
+  }
+}
+
+export interface LiveKeys extends Pick<KeyContext, 'scopes' | 'surfaces'> { has: (action: string) => boolean }
+
+/** What the keyboard does on the page behind the shortcuts dialog: the innermost view and the actions wired there. */
+export function liveKeys(): LiveKeys {
+  const all = [...live].map((r) => r.current).filter((l) => { const t = topOf(l); return t !== undefined && !MODAL_SCOPES.includes(t); });
+  const deep = all.reduce<Listener | undefined>((a, l) => (!a || KEY_SCOPES.indexOf(topOf(l) ?? 'map') > KEY_SCOPES.indexOf(topOf(a) ?? 'map') ? l : a), undefined);
+  return { scopes: deep?.ctx.scopes ?? ['map'], surfaces: Object.assign({}, ...all.map((l) => l.ctx.surfaces ?? {})), has: (action) => all.some((l) => action in l.handlers) };
 }
 
 export function useFloorKeys(ctx: Omit<KeyContext, 'inInput'>, handlers: KeyHandlers): void {
-  const live = useRef({ ctx, handlers });
+  const mine = useRef<Listener>({ ctx, handlers });
   useEffect(() => {
-    live.current = { ctx, handlers };
+    mine.current = { ctx, handlers };
   });
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing) return;
-      const { ctx: c, handlers: h } = live.current;
-      const b = resolveKey(e, { ...c, inInput: inTextField(e.target) });
-      const run = b ? h[b.action] : undefined;
-      if (!b || !run) return;
-      e.preventDefault();
-      run(b);
+    if (!live.size) window.addEventListener('keydown', onKey);
+    live.add(mine);
+    return () => {
+      live.delete(mine);
+      if (!live.size) window.removeEventListener('keydown', onKey);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
   }, []);
 }

@@ -1,34 +1,116 @@
 import { describe, expect, it } from 'vitest';
 import { floorFixture } from '@/lib/floor/fixtures';
-import { indexGame, search } from '@/components/floor/find/findIndex';
+import { indexGame } from '@/components/floor/find/findIndex';
+import { completions, findAll, homeSections, sectionsOf, tips } from '@/components/floor/find/groups';
+import { coverageOf } from '@/components/floor/find/docs';
+import { distance, norm } from '@/components/floor/find/text';
+import { parseQuery } from '@/components/floor/find/query';
 
-const fx = floorFixture('rtai');
-const docs = indexGame({ gameId: 'rtai', l0: fx.l0, l1: fx.l1, l2Index: fx.l2.index, lore: fx.lore ?? null, hall: fx.hall });
+const game = (id: 'rtai' | 'pof') => { const x = floorFixture(id); return indexGame({ gameId: id, l0: x.l0, l1: x.l1, l2Index: x.l2.index, lore: x.lore ?? null, hall: x.hall }); };
+const rtai = game('rtai'), pof = game('pof');
+const here = { gameId: 'rtai' };
+const hits = (q: string, opts = {}) => findAll([rtai, pof], q, here, opts);
+const docs = (q: string, opts = {}) => hits(q, opts).groups.flatMap((g) => g.docs);
 
-describe('Find index', () => {
-  it('indexes areas, L1 rows, lore names and Hall matters, each with its destination', () => {
-    const kinds = new Set(docs.map((d) => d.kind));
-    expect([...kinds].sort()).toEqual(['area', 'hall', 'lore', 'row']);
-    expect(docs.find((d) => d.kind === 'area' && d.id === 'characters')?.at).toEqual({ layer: 'room', room: 'characters' });
-    expect(docs.find((d) => d.kind === 'hall')?.at.layer).toBe('hall');
+describe('Find: what is indexed', () => {
+  it('rooms, records, lore and Hall matters, each with the place it opens', () => {
+    expect([...new Set(rtai.docs.map((d) => d.kind))].sort()).toEqual(['area', 'hall', 'lore', 'row']);
+    expect(rtai.docs.find((d) => d.kind === 'area' && d.id === 'characters')?.at).toEqual({ layer: 'room', room: 'characters' });
+    expect(rtai.docs.find((d) => d.kind === 'hall')?.at.layer).toBe('hall');
+    expect(rtai.docs.find((d) => d.kind === 'lore' && d.id === 'rivet')?.at).toEqual({ layer: 'item', room: 'codex', kind: 'cast', key: 'rivet' });
   });
 
-  it('a row with an L2 page opens it; the name ranks first', () => {
-    const hits = search(docs, 'rivet', { gameId: 'rtai' });
-    expect(hits[0].name).toBe('Rivet');
-    const row = hits.find((d) => d.kind === 'row' && d.id === 'rivet');
-    expect(row?.at).toEqual({ layer: 'item', room: 'characters', kind: 'character', key: 'rivet' });
+  it('a record opens its own page whatever the kind the page index names, else its room', () => {
+    const x = floorFixture('rtai');
+    const enemies = x.l1.find((c) => c.node === 'enemies');
+    const row = enemies?.rows[0];
+    expect(row).toBeDefined();
+    if (!row) return;
+    expect(rtai.docs.find((d) => d.kind === 'row' && d.id === row.id && d.at.layer === 'room' && d.at.room === 'enemies')).toBeDefined();
+    const ix = indexGame({ gameId: 'rtai', l0: x.l0, l1: x.l1, l2Index: { enemies: { [row.id]: [{ kind: 'enemy', key: `enemy:${row.id}` }] } } });
+    expect(ix.docs.find((d) => d.id === row.id && d.type === 'Enemy')?.at).toEqual({ layer: 'item', room: 'enemies', kind: 'enemy', key: `enemy:${row.id}` });
+  });
+});
+
+describe('Find: ranking', () => {
+  it('the exact name first, in its room, open game first', () => {
+    const g = hits('rivet').groups[0];
+    expect(g.label).toBe('Characters');
+    expect(g.docs[0]).toMatchObject({ name: 'Rivet', at: { layer: 'item', kind: 'character', key: 'rivet' } });
   });
 
-  it('state filters: unknown is never a gap', () => {
-    const incomplete = search(docs, 'incomplete', { gameId: 'rtai' });
-    expect(incomplete.length).toBeGreaterThan(0);
-    for (const d of incomplete) expect(d.states.some((s) => s === 'missing' || s === 'partial')).toBe(true);
-    for (const d of search(docs, 'missing:art', { gameId: 'rtai' })) expect(d.facets?.some((f) => /art/i.test(f.label) && f.state === 'missing')).toBe(true);
+  it('a room typed by name comes before its records', () => {
+    expect(docs('characters')[0]).toMatchObject({ kind: 'area', name: 'Characters', g: 'rtai' });
   });
 
-  it('scopes by kind and game', () => {
-    expect(search(docs, '', { gameId: 'rtai', kind: 'area' }).every((d) => d.kind === 'area')).toBe(true);
-    expect(search(docs, '', { gameId: 'rtai', game: 'pof' })).toEqual([]);
+  it('part of a word, several words in any order, and words run together', () => {
+    expect(docs('riv').some((d) => d.name === 'Rivet')).toBe(true);
+    expect(docs('sword long', { onlyHere: false }).some((d) => /long ?sword/i.test(d.name))).toBe(true);
+    const spaced = pof.docs.find((d) => /^[A-Z][a-z]+ [A-Z][a-z]+$/.test(d.name) && d.kind === 'row');
+    expect(docs(spaced?.name.replace(' ', '') ?? '').map((d) => d.name)).toContain(spaced?.name);
+  });
+
+  it('a misspelling is read as the nearest word, and says so', () => {
+    const r = hits('rivit');
+    expect(r.read).toEqual([{ from: 'rivit', to: 'rivet' }]);
+    expect(r.groups[0].docs[0].name).toBe('Rivet');
+    expect(hits('rivet').read).toEqual([]);
+    expect(hits('qqzzxx').total).toBe(0);
+  });
+
+  it('distance counts a swap as one edit and accepts an unfinished word', () => {
+    expect(distance('swrod', 'sword', 1)).toBe(1);
+    expect(distance('skela', 'skeleton', 1, true)).toBe(1);
+    expect(distance('sword', 'shield', 2)).toBe(3);
+    expect(norm('K\u00E9rf\u2019s  SAW')).toBe('kerfs saw');
+  });
+});
+
+describe('Find: filters', () => {
+  it('states: unknown is never a gap', () => {
+    const inc = docs('incomplete');
+    expect(inc.length).toBeGreaterThan(0);
+    for (const d of inc) expect(coverageOf(d).some((s) => s.state === 'missing' || s.state === 'partial')).toBe(true);
+    for (const d of docs('missing:art')) expect(coverageOf(d).some((f) => /art/i.test(f.label) && f.state === 'missing')).toBe(true);
+  });
+
+  it('room, game, type and exact words', () => {
+    expect(docs('in:characters').every((d) => d.where === 'Characters')).toBe(true);
+    expect(docs('game:pof').every((d) => d.g === 'pof')).toBe(true);
+    expect(docs('type:decision').every((d) => d.type === 'Decision')).toBe(true);
+    expect(docs('', { onlyHere: true, scope: 'area' }).every((d) => d.g === 'rtai' && d.kind === 'area')).toBe(true);
+    expect(parseQuery('in:"boss arenas" "dead line" missing')).toEqual({ words: ['dead', 'line'], phrases: ['dead line'], filters: [{ by: 'in', value: 'boss arenas' }, { by: 'state', state: 'missing', facet: '' }] });
+  });
+
+  it('completes the filter being typed, and stops once it is whole', () => {
+    const c = completions('rivet in:cha', [rtai, pof], 'rtai');
+    expect(c[0]).toMatchObject({ is: 'filter', query: 'rivet in:characters ' });
+    expect(completions('in:characters', [rtai], 'rtai')).toEqual([]);
+    expect(completions('rivet', [rtai], 'rtai')).toEqual([]);
+  });
+
+  it('every tip has an answer', () => {
+    for (const t of tips(rtai, 'Characters', [{ id: 'pof', title: 'PoF' }])) expect(findAll([rtai, pof], t.query, here).total, t.query).toBeGreaterThan(0);
+  });
+});
+
+describe('Find: the list', () => {
+  it('shows a few of each group with the whole count, and all of them when asked', () => {
+    const r = hits('incomplete');
+    const short = sectionsOf(r, new Set());
+    const more = short.find((s) => s.items.some((i) => i.is === 'more' && i.group === s.key));
+    expect(more).toBeDefined();
+    if (!more) return;
+    const all = sectionsOf(r, new Set([more.key])).find((s) => s.key === more.key);
+    expect(all?.items.length).toBeGreaterThan(more.items.length);
+    expect(all?.items.every((i) => i.is === 'hit')).toBe(true);
+  });
+
+  it('before typing: recent places, what waits for the owner, every room', () => {
+    const recent = rtai.docs.filter((d) => d.name === 'Rivet').slice(0, 1);
+    const s = homeSections(rtai, recent, '');
+    expect(s[0].key).toBe('recent');
+    expect(s[s.length - 1]).toMatchObject({ key: 'rooms' });
+    expect(s[s.length - 1].items.length).toBe(floorFixture('rtai').l0.areas.length);
   });
 });

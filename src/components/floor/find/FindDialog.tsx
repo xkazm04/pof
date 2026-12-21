@@ -1,62 +1,75 @@
 'use client';
 
 /**
- * Find (`/` everywhere, Ctrl/Cmd+K in the Hall; the keymap registry's `find` scope drives the keys): one ranked search
- * over areas, L1 entries, L2 records, lore names and Hall matters, with a live preview. Enter opens the right layer.
+ * Find: `/` (or Ctrl/Cmd+K, the way in from the Hall) opens one search over every room, record, lore name and Hall
+ * matter of every game. Results are grouped by room with the closest group first; Enter opens the record itself when it
+ * has a page. Before a word is typed it shows where you were, what waits for you and every room. Keys come from the
+ * keymap registry's `find` scope; the search is `engine.ts`, its language `query.ts`, the loading `loader.ts`.
  */
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import f from './Find.module.css';
-import { excerpt, norm, search, type FindDoc, type FindScope } from './findIndex';
+import type { FindDoc } from './docs';
+import { completions, findAll, homeSections, sectionsOf, tips, type FindItem, type FindScope, type FindSection } from './groups';
+import { parseQuery } from './query';
+import { recentDocs, useRecent } from './recent';
 import { useFindIndex } from './useFindIndex';
-import { ArtImg, GameImg } from '../plan/pictures';
-import { COVERAGE_STATE, normalizeState } from '@/lib/floor/states';
+import { FindRow, markPattern, type MediaUrl } from './FindRow';
+import { FindPreview } from './FindPreview';
+import { useFloorAt } from '../shell/route';
+import { ArtImg } from '../plan/pictures';
 import type { ArtResolver } from '../plan/symbols';
+import { encodeAt } from '@/lib/floor/url';
 
 export interface FindHandle { move: (delta: number) => void; go: () => void }
 export interface FindDialogProps {
   handle: Ref<FindHandle>;
   gameId: string;
+  /** The open room's name: its records rank first and load first. */
   room?: string;
   games: readonly { id: string; title: string }[];
   art: ArtResolver;
   /** A game's picture URL (the open source's media route). */
-  media: (gameId: string, path: string) => string;
+  media: MediaUrl;
   onOpen: (d: FindDoc) => void;
   onClose: () => void;
 }
 
-const PAGE = 60;
-const SCOPES: readonly [FindScope, string][] = [['', 'All'], ['area', 'Areas'], ['row', 'Entries'], ['info', 'Facts & decisions']];
-const TRY = ['incomplete', 'missing:art', 'unknown', 'game:rtai'];
-
-function Marked({ text, q }: { text: string; q: string }) {
-  const words = norm(q).split(' ').filter((x) => x.length > 1).slice(0, 12).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  if (!words.length) return <>{text}</>;
-  const parts = text.split(new RegExp(`(${words.join('|')})`, 'ig'));
-  return <>{parts.map((p, i) => (i % 2 ? <mark key={i} className={f.mark}>{p}</mark> : p))}</>;
-}
-
-function Pic({ d, art, media, className }: { d: FindDoc; art: ArtResolver; media: FindDialogProps['media']; className: string }) {
-  if (d.image) return <span className={className}><GameImg src={media(d.g, d.image)} alt="" /></span>;
-  if (d.symbol) return <span className={className}><ArtImg art={art} symbol={d.symbol.key} variant={d.symbol.v} /></span>;
-  return <span className={className} aria-hidden="true">{d.kind === 'hall' ? '\u25C6' : d.kind === 'lore' ? '\u00B6' : '\u25A1'}</span>;
-}
+const SCOPES: readonly [FindScope, string][] = [['', 'Everything'], ['area', 'Rooms'], ['row', 'Records'], ['lore', 'Lore'], ['hall', 'The Hall']];
+const NONE: ReadonlySet<string> = new Set();
+const count = (n: number) => n.toLocaleString('en-US');
 
 export function FindDialog({ handle, gameId, room, games, art, media, onOpen, onClose }: FindDialogProps) {
   const dlg = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState('');
-  const [kind, setKind] = useState<FindScope>('');
-  const [game, setGame] = useState('');
-  const [index, setIndex] = useState(0);
-  const [base, setBase] = useState(0);
-  const { docs, loading } = useFindIndex(true, gameId, games.map((g) => g.id));
-  const results = useMemo(() => {
-    const hits = search(docs, q, { gameId, room, game, kind });
-    if (q || kind) return hits;
-    return [...hits.filter((d) => d.kind === 'area' && d.g === gameId), ...hits.filter((d) => !(d.kind === 'area' && d.g === gameId))];
-  }, [docs, q, gameId, room, game, kind]);
+  const [scope, setScope] = useState<FindScope>('');
+  const [onlyHere, setOnlyHere] = useState(false);
+  const [open, setOpen] = useState<ReadonlySet<string>>(NONE);
+  const [picked, setPicked] = useState(0);
+  const at = useFloorAt();
+  const roomId = at.layer === 'room' || at.layer === 'item' ? at.room : undefined;
+  const here = encodeAt(at) ?? '';
+  const { indexes, own, version, reading, failed } = useFindIndex(gameId, games.map((g) => g.id), roomId);
+  const saved = useRecent((s) => s.list);
+  const recent = useMemo(() => recentDocs(saved, gameId, here), [saved, gameId, here]);
+
+  const asked = q.trim() !== '' || scope !== '';
+  const found = useMemo(() => {
+    void version; // the index grows in place: a new version is new content
+    return asked ? findAll(indexes, q, { gameId, room }, { scope, onlyHere }) : null;
+  }, [asked, indexes, version, q, gameId, room, scope, onlyHere]);
+  const sections = useMemo<FindSection[]>(() => {
+    if (!found) return homeSections(own, recent, scope);
+    const more = completions(q, indexes, gameId);
+    return [...(more.length ? [{ key: 'filters', label: 'Narrow to', items: more }] : []), ...sectionsOf(found, open)];
+  }, [found, own, recent, scope, q, indexes, gameId, open]);
+  const hints = useMemo(() => { void version; return asked ? [] : tips(own, room, games); }, [asked, own, version, room, games]);
+  const items = useMemo(() => sections.flatMap((s) => s.items), [sections]);
+  const words = useMemo(() => [...parseQuery(q).words, ...(found?.read.map((r) => r.to) ?? [])], [q, found]);
+  const mark = useMemo(() => markPattern(words), [words]);
+  const n = Math.min(picked, Math.max(0, items.length - 1));
+  const cur: FindItem | undefined = items[n];
 
   useEffect(() => {
     const d = dlg.current;
@@ -65,98 +78,100 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
     return () => { if (d?.open && typeof d.close === 'function') d.close(); };
   }, []);
 
-  const select = (i: number, scroll: boolean) => {
-    if (!results.length) return;
-    const n = ((i % results.length) + results.length) % results.length;
-    setIndex(n);
-    if (n < base || n >= base + PAGE) setBase(Math.floor(n / PAGE) * PAGE);
-    if (scroll) requestAnimationFrame(() => list.current?.querySelector(`[data-idx="${n}"]`)?.scrollIntoView?.({ block: 'nearest' }));
-  };
-  const reset = () => { setIndex(0); setBase(0); };
+  const reset = () => { setPicked(0); setOpen(NONE); list.current?.scrollTo?.({ top: 0 }); };
+  const ask = (text: string) => { setQ(text); reset(); input.current?.focus(); };
+  const openDoc = useCallback((d: FindDoc) => { useRecent.getState().add(d); onOpen(d); }, [onOpen]);
+  const run = useCallback((it: FindItem) => {
+    if (it.is === 'hit') openDoc(it.doc);
+    else if (it.is === 'more') setOpen((o) => new Set(o).add(it.group));
+    else { setQ(it.query); setPicked(0); setOpen(NONE); }
+    if (it.is !== 'hit') input.current?.focus();
+  }, [openDoc]);
+  const point = useCallback((i: number) => setPicked(i), []);
   useImperativeHandle(handle, () => ({
-    move: (delta) => select(index + delta, true),
-    go: () => { const d = results[index]; if (d) onOpen(d); },
+    move: (delta) => {
+      if (!items.length) return;
+      // One step wraps; a page stops at the ends, so holding PageDown never jumps back to the top.
+      const to = Math.abs(delta) === 1 ? (n + delta + items.length) % items.length : Math.max(0, Math.min(items.length - 1, n + delta));
+      setPicked(to);
+      requestAnimationFrame(() => {
+        if (to === 0) list.current?.scrollTo?.({ top: 0 });
+        else list.current?.querySelector(`[data-idx="${to}"]`)?.scrollIntoView?.({ block: 'nearest' });
+      });
+    },
+    go: () => { if (cur) run(cur); },
   }));
 
-  const d = results[index];
-  let preview: ReactNode = null;
-  if (d) {
-    preview = (
-      <>
-        {d.symbol && <ArtImg art={art} symbol={d.symbol.key} variant={d.symbol.v} className={f.sample} />}
-        {d.image && <span className={f.sampleBox}><GameImg src={media(d.g, d.image)} alt={d.name} /></span>}
-        <div className={f.eyebrow}>{d.type} {'\u00B7'} {d.gameTitle}</div>
-        <h2>{d.name}</h2>
-        <p>{d.sub}</p>
-        {d.note && <p><Marked text={d.note} q={q} /></p>}
-        <small>{d.where} {'\u00B7'} {d.id}</small>
-        {d.facets && d.facets.length > 0 && (
-          <div className={f.states}>
-            {d.facets.map((x) => { const st = COVERAGE_STATE[normalizeState(x.state)]; return <div key={x.label}>{x.label}<span className={f.state}>{st.glyph} {st.word}</span></div>; })}
-          </div>
-        )}
-      </>
-    );
-  }
-  const shown = results.slice(base, base + PAGE);
+  const starts = sections.map((_, i) => sections.slice(0, i).reduce((t, x) => t + x.items.length, 0));
+  const manyGames = !onlyHere && games.length > 1;
+  const busy = reading?.rooms ? `Reading ${reading.rooms.read} of ${reading.rooms.of} rooms` : reading ? `Reading ${reading.games} more ${reading.games === 1 ? 'game' : 'games'}` : '';
+  const answer = found ? (found.total ? `${count(found.total)} ${found.total === 1 ? 'match' : 'matches'} in ${count(found.rooms)} ${found.rooms === 1 ? 'group' : 'groups'}` : busy ? '' : 'No matches') : `${count(indexes.reduce((t, x) => t + x.docs.length, 0))} places to go`;
   return (
-    <dialog ref={dlg} className={f.dialog} aria-label="Find" onCancel={(e) => { e.preventDefault(); onClose(); }}
-      onClick={(e) => { if (e.target === dlg.current) onClose(); }}>
+    <dialog ref={dlg} className={f.dialog} aria-label="Find anything" onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === dlg.current) onClose(); }}>
       <header className={f.head}>
-        <svg width="25" height="25" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M18 18l4 4M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0" /></svg>
-        <input ref={input} type="search" role="combobox" aria-controls="floor-find-list" aria-expanded="true" aria-autocomplete="list" aria-label="Find anything"
-          aria-activedescendant={d ? `floor-find-${index}` : undefined} placeholder={'Find an area, entry, fact or decision\u2026'} spellCheck={false} autoComplete="off"
+        <svg width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7" /><path d="m16 16 5.5 5.5" /></svg>
+        <input ref={input} type="text" role="combobox" aria-controls="floor-find-list" aria-expanded="true" aria-autocomplete="list" aria-label="Find anything" enterKeyHint="go"
+          aria-activedescendant={cur ? `floor-find-${n}` : undefined} placeholder="Find a room, record, character or decision" spellCheck={false} autoComplete="off"
           value={q} onChange={(e) => { setQ(e.target.value); reset(); }} />
-        <button type="button" aria-label="Close Find" onClick={onClose}><kbd className={f.kbd}>Esc</kbd></button>
+        {q && <button type="button" className={f.clear} onClick={() => ask('')}>Clear</button>}
+        <button type="button" className={f.close} aria-label="Close Find" onClick={onClose}><kbd className={f.kbd}>Esc</kbd></button>
       </header>
       <div className={f.scopes}>
-        {SCOPES.map(([k, l]) => <button key={k || 'all'} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); reset(); input.current?.focus(); }}>{l}</button>)}
-        <select aria-label="Search scope" value={game} onChange={(e) => { setGame(e.target.value); reset(); input.current?.focus(); }}>
-          <option value="">All games</option>
-          {games.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
-        </select>
+        <div role="group" aria-label="What to find">
+          {SCOPES.map(([k, l]) => {
+            const c = found && q.trim() ? (k ? found.perKind[k] : found.perKind.area + found.perKind.row + found.perKind.lore + found.perKind.hall) : undefined;
+            return <button key={k || 'all'} type="button" aria-pressed={scope === k} data-none={c === 0 || undefined} onClick={() => { setScope(k); reset(); input.current?.focus(); }}>{l}{c !== undefined && <span>{count(c)}</span>}</button>;
+          })}
+        </div>
+        {games.length > 1 && (
+          <div role="group" aria-label="Which games" className={f.where}>
+            {([[false, 'All games'], [true, 'This game']] as const).map(([v, l]) => <button key={l} type="button" aria-pressed={onlyHere === v} onClick={() => { setOnlyHere(v); reset(); input.current?.focus(); }}>{l}</button>)}
+          </div>
+        )}
       </div>
       <div className={f.cols}>
-        <div ref={list} id="floor-find-list" className={f.list} role="listbox" aria-label="Search results">
-          {shown.map((x, i) => {
-            const n = base + i, ex = excerpt(x, q, x.note);
-            return (
-              <button key={`${x.g}:${x.kind}:${x.where}:${x.id}`} type="button" role="option" id={`floor-find-${n}`} data-idx={n} aria-selected={n === index} tabIndex={-1} className={f.hit}
-                onPointerMove={() => { if (n !== index) setIndex(n); }} onClick={() => onOpen(x)}>
-                <Pic d={x} art={art} media={media} className={f.thumb} />
-                <span>
-                  <b className={f.ellipsis}><Marked text={x.name} q={q} /></b>
-                  <small className={f.ellipsis}>{x.gameTitle} {'\u00B7'} {x.kind === 'area' ? x.sub : `${x.where} \u00B7 ${x.type}`}</small>
-                  {ex && <small className={f.ellipsis}><Marked text={ex} q={q} /></small>}
-                </span>
-              </button>
-            );
-          })}
-          {!results.length && (
+        <div className={f.results}>
+          {found && found.read.length > 0 && <p className={f.read}>Nothing spelled {found.read.map((r) => `\u201C${r.from}\u201D`).join(', ')}. Showing {found.read.map((r) => <b key={r.from}>{r.to}</b>)}.</p>}
+          <div ref={list} id="floor-find-list" className={f.list} role="listbox" aria-label="Results">
+            {sections.map((s, si) => (
+              <div key={s.key} role="group" aria-labelledby={s.label ? `floor-find-g${si}` : undefined} aria-label={s.label ? undefined : 'More'} className={f.group}>
+                {s.label && (
+                  <div id={`floor-find-g${si}`} role="presentation" className={f.gh}>
+                    {s.symbol && <ArtImg art={art} symbol={s.symbol} className={f.gs} />}<b>{s.label}</b>
+                    {found && manyGames && s.items[0]?.is === 'hit' && s.items[0].doc.kind !== 'area' && <span>{s.items[0].doc.gameTitle}</span>}
+                    {s.aside && <em>{s.aside}</em>}
+                  </div>
+                )}
+                {s.items.map((it, i) => (
+                  <FindRow key={it.is === 'hit' ? `${it.doc.g}:${it.doc.kind}:${it.doc.type}:${it.doc.id}` : it.is === 'more' ? `more:${it.group}` : it.code} item={it} n={starts[si] + i} selected={starts[si] + i === n}
+                    mark={mark} words={words} place={s.key === 'recent' ? 'room' : found && manyGames && s.key === 'rooms' ? 'game' : ''} art={art} media={media} onPoint={point} onRun={run} />
+                ))}
+              </div>
+            ))}
+          </div>
+          {!items.length && (
             <div className={f.none}>
-              <b>{loading ? 'Reading the games\u2026' : 'No matches in this scope'}</b>
-              {!loading && <button type="button" className={f.quiet} onClick={() => { setQ(''); setKind(''); setGame(''); reset(); input.current?.focus(); }}>Clear search</button>}
-            </div>
-          )}
-          {results.length > PAGE && (
-            <div className={f.nextset}>
-              <button type="button" className={f.quiet} disabled={!base} onClick={() => select(base - PAGE, true)}>Previous</button>
-              <button type="button" className={f.quiet} disabled={base + PAGE >= results.length} onClick={() => select(base + PAGE, true)}>More results</button>
+              <b>{busy ? `${busy}\u2026` : 'Nothing matches'}</b>
+              {!busy && <p>{scope || onlyHere ? 'Try everything, in all games.' : 'Try fewer words, or part of a name.'}</p>}
+              {!busy && <button type="button" className={f.quiet} onClick={() => { setScope(''); setOnlyHere(false); if (!scope && !onlyHere) setQ(''); reset(); input.current?.focus(); }}>{scope || onlyHere ? 'Search everything' : 'Clear the search'}</button>}
             </div>
           )}
         </div>
-        <aside className={f.preview}>
-          <div>
-            {preview}
-            <div className={f.suggest}><b>Try a filter</b>{TRY.map((t) => <button key={t} type="button" onClick={() => { setQ(t); reset(); input.current?.focus(); }}>{t}</button>)}</div>
-          </div>
-          {d && <section className={f.launch}><button type="button" className={f.solid} onClick={() => onOpen(d)}>Open {d.kind === 'area' ? d.name : d.at.layer === 'hall' ? 'in the Hall' : d.at.layer === 'item' ? 'detail' : d.where}</button></section>}
+        <aside className={f.preview} aria-label="Selected result">
+          {cur?.is === 'hit' ? <FindPreview doc={cur.doc} art={art} media={media} mark={mark} onOpen={openDoc} />
+            : <p className={f.hold}>{cur?.is === 'filter' ? `Press Enter to narrow the search to ${cur.label}.` : cur?.is === 'more' ? 'Press Enter to see them all.' : ''}</p>}
         </aside>
       </div>
-      <div className={f.help}>
-        <span><kbd className={f.kbd}>{'\u2191'}</kbd><kbd className={f.kbd}>{'\u2193'}</kbd> Move <kbd className={f.kbd}>Enter</kbd> Open</span>
-        <span role="status">{results.length ? `${(index + 1).toLocaleString('en-US')} of ${results.length.toLocaleString('en-US')}` : loading ? 'Reading\u2026' : 'No matches'}</span>
-      </div>
+      {hints.length > 0 && (
+        <div className={f.tips} role="group" aria-label="Ways to narrow a search">
+          <b>Narrow it</b>
+          {hints.map((t) => <button key={t.query} type="button" onClick={() => ask(`${t.query} `)}><code>{t.query}</code><span>{t.means}</span></button>)}
+        </div>
+      )}
+      <footer className={f.help}>
+        <span><kbd className={f.kbd}>{'\u2191'}</kbd><kbd className={f.kbd}>{'\u2193'}</kbd> move</span><span><kbd className={f.kbd}>Enter</kbd> open</span><span><kbd className={f.kbd}>Esc</kbd> close</span>
+        <span role="status" className={f.status}>{[answer, busy, !busy && failed ? `${failed} ${failed === 1 ? 'part' : 'parts'} could not be read` : ''].filter(Boolean).join(' \u00B7 ')}</span>
+      </footer>
     </dialog>
   );
 }

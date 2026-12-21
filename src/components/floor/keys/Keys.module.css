@@ -1,0 +1,35 @@
+/* The shortcuts dialog: keys of the open view on the left, what its marks mean on the right. Tokens only. */
+.dialog { width: min(920px, 94vw); max-width: none; max-height: 86vh; margin: auto; padding: 0; overflow: hidden; border: var(--edge); border-radius: var(--radius-l); background: var(--paper); color: var(--ink); box-shadow: var(--shadow-3); font: 400 14px/1.45 var(--font-ui); }
+.dialog[data-single] { width: min(520px, 94vw); }
+.dialog[open] { display: flex; flex-direction: column; animation: keysIn .16s var(--ease-out); }
+.dialog::backdrop { background: var(--shade); }
+@keyframes keysIn { from { opacity: 0; transform: translateY(6px); } }
+.head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 14px 13px 24px; border-bottom: var(--edge); background: var(--grain); }
+.head h2 { margin: 0; font: 700 20px/1.25 var(--font-label); }
+.close { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius-s); background: none; color: var(--ink-2); font: 600 13px var(--font-label); cursor: pointer; }
+.close:hover { background: var(--sky-2); }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; overflow: auto; }
+.dialog[data-single] .cols { grid-template-columns: minmax(0, 1fr); }
+.cols > section { padding: 16px 24px 22px; }
+.cols > section + section { border-left: 1px solid var(--line); background: var(--wash); }
+.cols h3 { margin: 0 0 6px; font: 700 14px/1.4 var(--font-label); color: var(--ink); }
+.cols h3:not(:first-child) { margin-top: 18px; }
+.rows { margin: 0; }
+.rows > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 34px; padding: 4px 0; border-top: 1px solid var(--hairline); }
+.rows dt { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 168px; }
+.rows dd { grid-column: 1; grid-row: 1; margin: 0; color: var(--ink-2); line-height: 1.35; }
+.kbd { display: inline-block; min-width: 24px; padding: 4px 7px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; background: var(--surface); color: var(--ink); font: 600 12px/1.1 var(--font-ui); text-align: center; white-space: nowrap; }
+.marks { margin: 0; display: grid; gap: 9px; }
+.marks > div { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 12px; align-items: center; }
+.marks dt { display: grid; place-items: center; }
+.marks dt svg { width: 54px; height: 12px; }
+.marks dd { margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.35; }
+.marks b { color: var(--ink); font-weight: 650; }
+.sw { width: 28px; height: 21px; border-radius: 5px; }
+.glyph { font-size: 16px; line-height: 1; font-style: normal; color: var(--ink); }
+.glyph[data-state="done"] { color: var(--signal-ok); }
+.glyph[data-state="partial"] { color: var(--partial-ink); }
+.glyph[data-state="missing"] { color: var(--signal-bad-ink); }
+.glyph[data-state="unknown"], .glyph[data-state="n/a"] { color: var(--ink-3); }
+@media (max-width: 750px) { .cols { grid-template-columns: minmax(0, 1fr); } .cols > section + section { border-left: 0; border-top: 1px solid var(--line); } }
+@media (prefers-reduced-motion: reduce) { .dialog[open] { animation: none; } }

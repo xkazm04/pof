@@ -11,6 +11,7 @@ export interface KeyPress {
   metaKey?: boolean;
   shiftKey?: boolean;
   altKey?: boolean;
+  getModifierState?: (key: 'AltGraph') => boolean;
 }
 
 /**
@@ -22,8 +23,10 @@ export function comboOf(e: KeyPress): string {
   const single = k.length === 1;
   const letter = single && /[a-z]/i.test(k);
   const parts: string[] = [];
-  if (e.ctrlKey || e.metaKey) parts.push('Mod');
-  if (e.altKey) parts.push('Alt');
+  // On many European layouts `[`, `]` and `/` are typed with AltGr, which Windows reports as Ctrl+Alt: the character counts.
+  const typed = single && !letter && e.getModifierState?.('AltGraph') === true;
+  if (!typed && (e.ctrlKey || e.metaKey)) parts.push('Mod');
+  if (!typed && e.altKey) parts.push('Alt');
   if (e.shiftKey && (letter || !single) && k !== 'Space') parts.push('Shift');
   parts.push(letter ? k.toLowerCase() : k);
   return parts.join('+');
@@ -93,7 +96,7 @@ export function keyReport(bindings: readonly KeyBinding[] = FLOOR_BINDINGS): { c
 export const KEY_DECISIONS: readonly { combos: readonly string[]; resolution: string; changed: boolean }[] = [
   { combos: ['Escape'], resolution: 'One step back toward the plan, from the top scope: dialog, Find, Hall ladder, Desk, room (search first; the Stripboard keeps its input/selection/filter ladder), map (lens, wing, fit). Same seven ladders, now ordered by scope.', changed: false },
   { combos: ['/'], resolution: 'Find everywhere (global), except in the Hall, which keeps / for its queue search as in the prototype; Mod+K opens Find from the Hall too.', changed: false },
-  { combos: ['1', '2', '3'], resolution: 'Switch game on the plan and in a room. In the Hall 1-9 choose (or listen); in the match compare 1/2 pick. The Desk no longer switches the game under an open record (Q0 S13 leak).', changed: true },
+  { combos: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], resolution: 'Switch game on the plan and in a room (the digit on the game\'s tab). In the Hall 1-9 choose (or listen); in the match compare 1/2 pick. The Desk no longer switches the game under an open record (Q0 S13 leak).', changed: true },
   { combos: ['+', '=', '-', '0'], resolution: 'Plan zoom on the map; quest-map zoom on a quest-map Desk.', changed: false },
   { combos: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], resolution: 'Per surface: spatial on the plan, strip/rows on the Punchcard (Up = +1 kept as the prototype has it; owner to confirm), grid on the Stripboard, items in the Hall, hits in Find, filmstrip in the compare. The Desk binds none: its sliders, clips, tabs, maps and graphs use them (records step with the brackets).', changed: false },
   { combos: ['Enter', 'Space'], resolution: 'Open on the plan; open the row / activate in a room; confirm (Enter) and play (Space) in the Hall; open the hit in Find; play both in the compare.', changed: false },
@@ -102,7 +105,8 @@ export const KEY_DECISIONS: readonly { combos: readonly string[]; resolution: st
   { combos: ['[', ']'], resolution: 'Previous/next of what is open: the room in its wing, the record on the Desk, the item in the Hall. On the Desk they step records and never switch the room under the open one (Q0 S13 leak).', changed: true },
   { combos: ['Home', 'End'], resolution: 'Strip ends on the Punchcard; row ends on the Stripboard.', changed: false },
   { combos: ['PageUp', 'PageDown'], resolution: '10 rows on the Stripboard, 8 hits in Find, as in the prototype (owner may want one step size).', changed: false },
-  { combos: ['?'], resolution: 'Shortcuts of the current view, everywhere (plan legend on the map, Hall shortcuts in the Hall). On the Desk it now shows the Desk keys instead of leaking to the plan legend.', changed: true },
+  { combos: ['?'], resolution: 'Shortcuts of the current view, everywhere, and again to close them. On the Desk it now shows the Desk keys instead of leaking to the plan legend.', changed: true },
   { combos: ['d'], resolution: 'Demo agents on the plan and in a room only; in a room it no longer wipes the room filters (Q0 S13 bug); the Desk and the Hall ignore it (it leaked / was a dead key).', changed: true },
+  { combos: ['Mod+k'], resolution: 'Opens Find anywhere, closes it when it is open (the browser would otherwise take the key).', changed: false },
   { combos: ['Mod+Enter'], resolution: 'Confirm from the note field in the Hall; the prototype threw on Ctrl+Enter in the edit draft (Q0 S13).', changed: false },
 ];

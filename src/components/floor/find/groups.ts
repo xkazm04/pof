@@ -1,0 +1,135 @@
+/**
+ * Find's results as the page shows them: grouped by room (rooms first or wherever their best match ranks), a few of
+ * each with the full count, and one flat list of what the arrow keys walk: suggestions, hits and "show all" rows.
+ */
+import type { FindDoc, FindKind } from './docs';
+import type { GameIndex, SearchPlace } from './engine';
+import { STATE_WORDS, filterText, openFilter, parseQuery } from './query';
+import { norm } from './text';
+
+export type FindScope = '' | FindKind;
+export interface FindGroup { key: string; label: string; game: string; gameTitle: string; symbol?: string; total: number; best: number; docs: FindDoc[] }
+export interface FindResults { groups: FindGroup[]; total: number; rooms: number; perKind: Record<FindKind, number>; read: { from: string; to: string }[] }
+
+export type FindItem =
+  | { is: 'hit'; doc: FindDoc }
+  | { is: 'more'; group: string; label: string }
+  | { is: 'filter'; query: string; code: string; label: string };
+export interface FindSection { key: string; label: string; aside?: string; symbol?: string; items: FindItem[] }
+
+export const ROOMS = 'rooms';
+const FULL = 60;
+
+export function findAll(indexes: readonly GameIndex[], q: string, here: SearchPlace, opts: { scope?: FindScope; onlyHere?: boolean } = {}): FindResults {
+  const query = parseQuery(q);
+  const groups = new Map<string, FindGroup>();
+  const perKind: Record<FindKind, number> = { area: 0, row: 0, lore: 0, hall: 0 };
+  const read = new Map<string, string>();
+  const rooms: { doc: FindDoc; score: number }[] = [];
+  let sure = false;
+  for (const ix of indexes) {
+    if (opts.onlyHere && ix.gameId !== here.gameId) continue;
+    const hits = ix.search(query, here);
+    // A guess at the spelling only counts while no game holds the word as typed.
+    const guess = hits.read.size > 0;
+    if (!guess && hits.order.length && !sure) { sure = true; if (read.size) { read.clear(); groups.clear(); rooms.length = 0; perKind.area = perKind.row = perKind.lore = perKind.hall = 0; } }
+    if (guess && sure) continue;
+    for (const [from, to] of hits.read) if (hits.order.length && !read.has(from)) read.set(from, to);
+    const local = new Map<string, FindGroup>();
+    let near: FindGroup | undefined;
+    for (let i = 0; i < hits.order.length; i++) {
+      const doc = ix.docs[hits.order[i]];
+      perKind[doc.kind]++;
+      if (opts.scope && doc.kind !== opts.scope) continue;
+      if (doc.kind === 'area') { rooms.push({ doc, score: hits.score[hits.order[i]] }); continue; }
+      let g = near?.label === doc.where ? near : local.get(doc.where);
+      if (!g) {
+        g = { key: `${ix.gameId}|${doc.where}`, label: doc.where, game: ix.gameId, gameTitle: doc.gameTitle, ...(doc.symbol ? { symbol: doc.symbol.key } : {}), total: 0, best: hits.score[hits.order[i]], docs: [] };
+        local.set(doc.where, g);
+        groups.set(g.key, g);
+      }
+      near = g;
+      g.total++;
+      if (g.docs.length < FULL) g.docs.push(doc);
+    }
+  }
+  if (rooms.length) {
+    rooms.sort((a, b) => b.score - a.score);
+    groups.set(ROOMS, { key: ROOMS, label: 'Rooms', game: '', gameTitle: '', total: rooms.length, best: rooms[0].score, docs: rooms.slice(0, FULL).map((r) => r.doc) });
+  }
+  const list = [...groups.values()].sort((a, b) => b.best - a.best);
+  const scoped = opts.scope ? perKind[opts.scope] : perKind.area + perKind.row + perKind.lore + perKind.hall;
+  return { groups: list, total: scoped, rooms: list.length, perKind, read: [...read].map(([from, to]) => ({ from, to })) };
+}
+
+/** How many of a group show before "Show all": more when there are few groups. */
+const share = (n: number, first: boolean) => (n === 1 ? 14 : n < 4 ? 7 : first ? 6 : 4);
+const MAX_GROUPS = 8;
+
+export function sectionsOf(r: FindResults, open: ReadonlySet<string>): FindSection[] {
+  const shown = open.has('*') ? r.groups : r.groups.slice(0, MAX_GROUPS);
+  const out = shown.map((g, i): FindSection => {
+    const some = open.has(g.key) ? FULL : share(r.groups.length, i === 0);
+    const docs = g.total <= some + 1 ? g.docs.slice(0, some + 1) : g.docs.slice(0, some);
+    const items: FindItem[] = docs.map((doc) => ({ is: 'hit', doc }));
+    if (g.total > docs.length && !open.has(g.key)) items.push({ is: 'more', group: g.key, label: `${g.total > FULL ? `Show the first ${FULL} of ${g.total.toLocaleString('en-US')}` : `Show all ${g.total}`} in ${g.label}` });
+    return { key: g.key, label: g.label, aside: g.total.toLocaleString('en-US'), ...(g.symbol ? { symbol: g.symbol } : {}), items };
+  });
+  const rest = r.groups.length - shown.length;
+  if (rest > 0) out.push({ key: '*', label: '', items: [{ is: 'more', group: '*', label: `Show ${rest} more ${rest === 1 ? 'room' : 'rooms'} with matches` }] });
+  return out;
+}
+
+/** Completions for the filter at the end of the query: rooms after `in:`, columns after `missing:`, and so on. */
+export function completions(q: string, indexes: readonly GameIndex[], gameId: string): FindItem[] {
+  const open = openFilter(q);
+  if (!open) return [];
+  const own = indexes.find((x) => x.gameId === gameId);
+  const values = new Map<string, string>();
+  const state = (STATE_WORDS as readonly string[]).includes(open.word);
+  if (open.word === 'game') for (const ix of indexes) values.set(ix.gameId, ix.docs[0]?.gameTitle ?? ix.gameId);
+  else for (const d of own?.docs ?? []) {
+    if (state) { for (const f of d.cover?.facets ?? []) if (!values.has(f.label)) values.set(f.label.toLowerCase(), f.label); }
+    else if (open.word === 'type') values.set(d.type.toLowerCase(), d.type);
+    else if (d.kind === 'area') values.set(d.name.toLowerCase(), d.name);
+  }
+  const hit = [...values].filter(([v, label]) => norm(v).startsWith(open.value) || norm(label).startsWith(open.value));
+  if (hit.length === 1 && norm(hit[0][0]) === open.value) return [];
+  return hit.slice(0, 7).map(([v, label]) => { const code = filterText(open.word, v); return { is: 'filter', query: `${open.head}${code} `, code, label }; });
+}
+
+/** Filters worth knowing, each one a query that has an answer in this game. */
+export function tips(ix: GameIndex | undefined, room: string | undefined, games: readonly { id: string; title: string }[]): { query: string; means: string }[] {
+  const out: { query: string; means: string }[] = [];
+  if (!ix) return out;
+  if (room) out.push({ query: filterText('in', room.toLowerCase()), means: 'only this room' });
+  const has = (q: string) => findAll([ix], q, { gameId: ix.gameId }).total > 0;
+  const column = ['missing:art', 'missing:animations', 'missing:audio', 'missing'].find(has);
+  if (column) out.push({ query: column, means: column === 'missing' ? 'records with something missing' : `no ${column.slice(8)} yet` });
+  if (has('incomplete')) out.push({ query: 'incomplete', means: 'started, not finished' });
+  const types = new Set(ix.docs.map((d) => d.type));
+  const type = ['Quest', 'Quest map', 'Enemy', 'Character', 'Weapon', 'Arena'].find((t) => types.has(t));
+  if (type) out.push({ query: filterText('type', type.toLowerCase()), means: 'one kind of record' });
+  const other = games.find((g) => g.id !== ix.gameId);
+  if (other) out.push({ query: `game:${other.id}`, means: other.title });
+  return out;
+}
+
+/** Before a word is typed: where you were, what waits for you, every room. */
+export function homeSections(ix: GameIndex | undefined, recent: readonly FindDoc[], scope: FindScope): FindSection[] {
+  const out: FindSection[] = [];
+  const hits = (docs: readonly FindDoc[]): FindItem[] => docs.map((doc) => ({ is: 'hit', doc }));
+  if (recent.length) out.push({ key: 'recent', label: 'Recent', items: hits(recent) });
+  if (!ix || scope) return out;
+  const waits = ix.docs.filter((d) => d.waits);
+  if (waits.length) out.push({ key: 'waits', label: 'Waiting for you', aside: String(waits.length), items: [...hits(waits.slice(0, 3)), ...(waits.length > 3 ? hits([hallDoc(ix)]) : [])] });
+  const rooms = ix.docs.filter((d) => d.kind === 'area');
+  if (rooms.length) out.push({ key: ROOMS, label: 'Rooms', aside: String(rooms.length), items: hits(rooms) });
+  return out;
+}
+
+const hallDoc = (ix: GameIndex): FindDoc => ({
+  kind: 'hall', g: ix.gameId, gameTitle: ix.docs[0]?.gameTitle ?? ix.gameId, id: 'hall', name: 'The Hall', sub: 'Everything that waits for an answer', type: 'Hall', at: { layer: 'hall' }, where: 'The Hall',
+});
+
+

@@ -1,62 +1,35 @@
 'use client';
 
-/**
- * Loads Find's index through each game's `FloorSource` when Find opens (never at boot): the open game first, the
- * other games after it. Each game is read once per session.
- */
-import { useEffect, useState } from 'react';
-import { pickSource } from '../shell/sources';
-import { indexGame, type FindDoc } from './findIndex';
+/** Find's live index for the games on the page: what is searchable now, and what is still being read. */
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import type { GameIndex } from './engine';
+import { findState, loadFind, onFindState, type FindState } from './loader';
 
-const cache = new Map<string, Promise<FindDoc[]>>();
-
-async function load(gameId: string): Promise<FindDoc[]> {
-  const p = await pickSource(gameId);
-  if (!p.ok) return [];
-  const { source, l0 } = p;
-  const [l1s, l2i, lore, hall] = await Promise.all([
-    Promise.all(l0.areas.map((a) => source.l1(gameId, a.id))),
-    source.l2Index(gameId),
-    source.lore(gameId),
-    source.hall(gameId),
-  ]);
-  return indexGame({
-    gameId, l0,
-    l1: l1s.flatMap((r) => (r.ok && r.data ? [r.data] : [])),
-    l2Index: l2i.ok ? l2i.data : {},
-    lore: lore.ok ? lore.data : null,
-    hall: hall.ok ? hall.data : undefined,
-  });
+export interface FindIndexes {
+  indexes: GameIndex[];
+  own: GameIndex | undefined;
+  version: number;
+  /** Still reading: rooms read of the open game while it loads, else how many other games are left. */
+  reading: { rooms?: { read: number; of: number }; games: number } | null;
+  failed: number;
 }
 
-export function gameDocs(gameId: string): Promise<FindDoc[]> {
-  const hit = cache.get(gameId);
-  if (hit) return hit;
-  const p = load(gameId).catch(() => [] as FindDoc[]);
-  cache.set(gameId, p);
-  return p;
-}
+const EMPTY: FindState = { games: new Map(), version: 0 };
 
-/** Every loaded game's documents, the open game first; `loading` until all have answered. */
-export function useFindIndex(open: boolean, gameId: string, games: readonly string[]): { docs: FindDoc[]; loading: boolean } {
-  const [got, setGot] = useState<{ key: string; byGame: ReadonlyMap<string, FindDoc[]> }>({ key: '', byGame: new Map() });
-  const ids = [gameId, ...games.filter((g) => g !== gameId)];
-  const key = ids.join('|');
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    for (const id of key.split('|')) {
-      void gameDocs(id).then((docs) => {
-        if (!live) return;
-        setGot((o) => {
-          const byGame = new Map(o.key === key ? o.byGame : []);
-          byGame.set(id, docs);
-          return { key, byGame };
-        });
-      });
-    }
-    return () => { live = false; };
-  }, [open, key]);
-  const byGame = got.key === key ? got.byGame : new Map<string, FindDoc[]>();
-  return { docs: ids.flatMap((id) => byGame.get(id) ?? []), loading: ids.some((id) => !byGame.has(id)) };
+export function useFindIndex(gameId: string, games: readonly string[], roomId?: string): FindIndexes {
+  const s = useSyncExternalStore(onFindState, findState, () => EMPTY);
+  const key = [gameId, ...games.filter((g) => g !== gameId)].join('|');
+  useEffect(() => { void loadFind(key.split('|'), roomId); }, [key, roomId]);
+  return useMemo(() => {
+    const ids = key.split('|');
+    const own = s.games.get(gameId);
+    const left = ids.filter((id) => !s.games.get(id)?.done).length;
+    return {
+      indexes: ids.flatMap((id) => s.games.get(id)?.index ?? []),
+      own: own?.index ?? undefined,
+      version: s.version,
+      reading: left ? { games: left, ...(own && !own.done ? { rooms: { read: own.read, of: own.of } } : {}) } : null,
+      failed: ids.reduce((t, id) => t + (s.games.get(id)?.failed ?? 0), 0),
+    };
+  }, [s, key, gameId]);
 }
