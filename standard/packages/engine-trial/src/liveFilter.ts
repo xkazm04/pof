@@ -218,6 +218,19 @@ export function rollFilter(
       if (roll.brakeLoad && chain.startsWith('leg') && !chain.endsWith(roll.lead)) {
         target.position[1] += 0.067*roll.brakeLoad*gentle(2.5,6.6,age)*gentle(11,6.6,age);
       }
+      // When the press and heel strike coincide, the filter mixes
+      // some of the turn into a foot that is still taking the load.
+      if (roll.brake && age<8 && chain.startsWith('leg') && !chain.endsWith(roll.lead)) {
+        const late = ease(0.885,0.97,roll.incoming);
+        const hold = late*ease(0,2.7,age)*0.66*ease(7.75,2.4,age);
+        const side = roll.lead==='l' ? 'r' : 'l';
+        const pivot = shoe(rig,roll.entry.feet[side],0);
+        const lift = target.position[1];
+        target.position = mix3(target.position,pivot.position,hold);
+        const drop = ease(0.055,0.135,pivot.position[1]-y);
+        target.position[1] = mix(target.position[1],lift,drop);
+        target.rotation = quatSlerp(target.rotation,pivot.rotation,hold);
+      }
       // From rest the boot can start right against the vertical face.
       // Give the knee time to lift before turning onto the next tread.
       if (reachUp && u<10 && chain===`leg.${roll.lead}`) {

@@ -240,3 +240,22 @@ it('lifts the standing boot clear before the toe swings across a riser', () => {
     }
   }
 });
+
+it('lets the landing foot take weight before a reversal at heel strike', () => {
+  const t = { x:0,z:0,speed:2.9,yaw:0.33 };
+  for (const phase of [0.996,1.996]) {
+    const roll = launch(rig,ground,t,startStride(rig,ground,t,phase),t.yaw+Math.PI);
+    const predict = rollFilter(action,rig,ground,roll);
+    const toe = roll.lead==='l' ? 'toe.r' : 'toe.l';
+    const contact: Vec3[] = [];
+    for (roll.age=1;roll.age<=5;roll.age++) {
+      const p = jointPosition(worldJoints(predict(),rig),toe);
+      if (roll.age>=2) contact.push(p);
+    }
+    const [x,,z] = contact[0];
+    for (const [u,y,v] of contact) {
+      expect(y).toBeLessThan(0.04);
+      expect(Math.hypot(u-x,v-z)).toBeLessThan(0.016);
+    }
+  }
+});
