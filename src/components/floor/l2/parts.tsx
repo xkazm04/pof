@@ -1,12 +1,27 @@
 /**
+ * REUSE THESE on any record page (lane DESK, 2026-12-21; styles in `Record.module.css`):
+ *  - `RecordHead`   the headline: kind stamp, meta words, name, one-line intro, chips under it, figures at the right;
+ *  - `StateLine`    a state (glyph + word) with its reason in words, for a gap or a check;
+ *  - `Section`      a titled block: heading, optional count, optional action at the right;
+ *  - `StatStrip`    figures in one row of tiles (value + unit + label), wraps; `lead` makes the first one large;
+ *  - `Chips`        short words in a row (abilities, tags);
+ *  - `LinksRow`     links to other records with their picture and the reason (feeds from `connections()`);
+ *  - `ScrollBox`    a scrolling region that shows when more is below (fade + "More" button), never a cut line;
+ *  - `sourceWords`  what a raw source string means in plain words (the raw string belongs under Sources).
+ * Also here since the port: `StateFlag`, `Note`, `Heading`, `Fields`, `Fold`, `Mini`, `XLink`, `human`, `plain`.
+ *
  * Small pieces every Desk page draws (prototype `detail.js` `state`, `note`, `heading`, `fields`, `fold`, `human`,
  * `metrics`; Q0 D06 / D25 / D20). States come from the one state module; a state is never colour alone.
  */
 import type { ReactNode } from 'react';
+import { ScrollBox } from './ScrollBox';
 import { COVERAGE_STATE, STEP_STATE, normalizeState, type StateLook } from '@/lib/floor/states';
 import type { JsonValue } from '@/lib/floor/types';
 import { Icon } from '../media/Icon';
 import s from './L2Page.module.css';
+import r from './Record.module.css';
+
+export { ScrollBox };
 
 /** The look of a raw state word: `todo` keeps its own word ("To do"), everything else goes through the normaliser. */
 export function stateLook(raw: string): { key: string; look: StateLook } {
@@ -117,4 +132,92 @@ export function str(v: JsonValue | undefined): string | undefined {
 }
 export function arr(v: JsonValue | undefined): JsonValue[] {
   return Array.isArray(v) ? v : [];
+}
+
+export interface StatItem { label: string; value: ReactNode; unit?: string; note?: string }
+
+/** Figures in one row of tiles. `lead`: the first figure is the record's headline number. */
+export function StatStrip({ items, lead }: { items: readonly StatItem[]; lead?: boolean }) {
+  if (!items.length) return null;
+  return (
+    <dl className={r.stats} data-lead={lead || undefined}>
+      {items.map((x) => (
+        <div key={x.label} title={x.note}>
+          <dt>{x.label}</dt>
+          <dd>{x.value}{x.unit ? <i>{x.unit}</i> : null}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The headline of a record page. `figures` sit at the right; `children` (chips, act links) under the intro. */
+export function RecordHead({ stamp, meta, title, intro, figures = [], children, dataRole }: {
+  stamp?: string; meta?: readonly (string | undefined)[]; title: string; intro?: string | null; figures?: readonly StatItem[]; children?: ReactNode; dataRole?: string;
+}) {
+  const words = (meta ?? []).filter(Boolean).join(' \u00b7 ');
+  return (
+    <header className={r.head} data-role={dataRole}>
+      <div className={r.identity}>
+        {stamp || words ? <div className={r.eyeline}>{stamp ? <span className={r.stamp}>{stamp}</span> : null}{words ? <span>{words}</span> : null}</div> : null}
+        <h1 data-long={title.length > 18 || undefined} data-longest={title.length > 34 || undefined}>{title}</h1>
+      </div>
+      <div className={r.intro}>
+        {intro ? <p title={intro.length > 170 ? plain(intro) : undefined}>{plain(intro)}</p> : null}
+        {children}
+      </div>
+      {figures.length ? <div className={r.figures}>{figures.map((f) => <div key={f.label} title={f.note}><b>{f.value}</b><small>{f.label}</small></div>)}</div> : null}
+    </header>
+  );
+}
+
+/** A state with its reason: "Missing. No picture has been made." `name` puts what is judged in front. */
+export function StateLine({ state, label, name, children }: { state: string; label?: string; name?: string; children?: ReactNode }) {
+  return (
+    <div className={r.stateLine}>
+      {name ? <b>{name}</b> : null}
+      <StateFlag state={state} label={label} />
+      {children ? <span className={r.reason}>{typeof children === 'string' ? plain(children) : children}</span> : null}
+    </div>
+  );
+}
+
+/** A titled block of a record page. */
+export function Section({ title, count, action, children, dataRole }: { title: string; count?: number | string; action?: ReactNode; children: ReactNode; dataRole?: string }) {
+  return (
+    <section className={r.section} data-role={dataRole}>
+      <header><h3>{title}</h3>{count !== undefined ? <span>{count}</span> : null}{action ? <div>{action}</div> : null}</header>
+      {children}
+    </section>
+  );
+}
+
+export function Chips({ items }: { items: readonly string[] }) {
+  return items.length ? <ul className={r.chips}>{items.map((x, i) => <li key={`${x}${i}`}>{x}</li>)}</ul> : null;
+}
+
+/** Links to other records, each with its picture and why it is linked. Draws nothing when there is none. */
+export function LinksRow({ links, onOpen }: {
+  links: readonly { entry: { kind: string; key: string; name: string; image?: string }; desc: string }[]; onOpen: (kind: string, key: string) => void;
+}) {
+  return links.length ? (
+    <div className={r.links}>
+      {links.map((l) => (
+        <XLink key={`${l.entry.kind}:${l.entry.key}`} name={l.entry.name} sub={l.desc} image={l.entry.image} icon={l.entry.kind === 'questmap' ? 'book' : 'file'} onClick={() => onOpen(l.entry.kind, l.entry.key)} />
+      ))}
+    </div>
+  ) : null;
+}
+
+/** A raw source string (`pipeline_artifacts items/item-1 "Attributes"`) as words a first-time reader understands. */
+export function sourceWords(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const step = /"([^"]+)"/.exec(raw)?.[1];
+  const parts: string[] = [];
+  if (/^seed\b/.test(raw)) parts.push('Starting values from the design catalog, not measured in the running game.');
+  if (/pipeline_artifacts/.test(raw)) parts.push(step ? `Values written by the \u201C${step}\u201D production step.` : 'Values written by a production step.');
+  if (/combat-lab/.test(raw)) parts.push('Read from the game\u2019s own combat tables.');
+  if (/0-100/.test(raw)) parts.push('Shown on a 0\u2013100 display scale.');
+  if (parts.length) return parts.join(' ');
+  return /[\\/_]|\.\w{2,4}\b/.test(raw) ? undefined : raw;
 }
