@@ -5,6 +5,7 @@
  */
 import type { ReactNode, Ref } from 'react';
 import type { Row } from './model';
+import { KIND_LABEL } from '../l2/labels';
 import { SECS } from './model';
 import { ORDER_BASIS, actLabel, holeAsk, holeGlyph, holeWord, plural, sentence } from './words';
 import { cx, l2ForAct, l2ForEvent, l2ForRow, type L2Target, type Sel } from './select';
@@ -19,8 +20,9 @@ import s from './LoreReader.module.css';
 function Back({ p }: { p: Proof }) {
   return <button type="button" className={s['lx-back']} data-clear="" onClick={p.a.clear}><Icon name="back" size={14} />All holes <kbd>Esc</kbd></button>;
 }
-function L2Button({ t, label, p }: { t: L2Target | null; label: string; p: Proof }) {
-  return t ? <button type="button" className={s['lx-l2']} data-l2={t.join('|')} onClick={() => p.a.open(t)}><Icon name="open" size={15} />{label} <kbd>O</kbd></button> : null;
+/** Opens a page of its own; without a label it names the kind it opens (an event can lead to an act, a quest or a beat). */
+function L2Button({ t, label, p }: { t: L2Target | null; label?: string; p: Proof }) {
+  return t ? <button type="button" className={s['lx-l2']} data-l2={t.join('|')} onClick={() => p.a.open(t)}><Icon name="open" size={15} />{label ?? `Open the ${(KIND_LABEL[t[1]] ?? 'page').toLowerCase()}`} <kbd>O</kbd></button> : null;
 }
 
 /** "Only these rows" for a selection that touches several. */
@@ -90,7 +92,7 @@ function ProofEvent({ p, i, only }: { p: Proof; i: number; only: OnlyToggle }) {
           {t.open && <span className={cx(s, 'lx-doc', 'dm-open')}>◆ open question</span>}
           {t.proposal && <span className={cx(s, 'lx-doc', 'dm-prop')}>only proposed</span>}
         </div>
-        <div className={s['lx-acts']}><L2Button t={l2ForEvent(p.ix, t)} label="Quest map" p={p} /><Only only={only} /></div>
+        <div className={s['lx-acts']}><L2Button t={l2ForEvent(p.ix, t)} p={p} /><Only only={only} /></div>
       </div>
       <div className={s['lx-rscroll']} data-reader-scroll="">
         <section className={s['lx-fx']}>
@@ -149,7 +151,7 @@ function ProofAct({ p, act }: { p: Proof; act: string }) {
         <div className={s['lx-pk']}>Part of the story · {r.n} {r.n === 1 ? 'event' : 'events'}</div>
         <h2 className={s['lx-pt']} tabIndex={-1}>{actLabel(act)[1]}</h2>
         <p>{w ? `${w} of ${r.n} written` : 'None of it is written yet'}.</p>
-        <div className={s['lx-acts']}><L2Button t={l2ForAct(p.ix, act)} label="Quest map" p={p} /></div>
+        <div className={s['lx-acts']}><L2Button t={l2ForAct(p.ix, act)} p={p} /></div>
       </div>
       <div className={s['lx-rscroll']} data-reader-scroll="">
         <ol className={s['lx-evlist']}>

@@ -201,6 +201,13 @@ describe('LoreBoard (the Stripboard)', () => {
     expect(document.activeElement).toBe(again.container.querySelector('[data-key="cast:krump"] [data-z="n"]'));
   });
 
+  it('the button of an act or an event names the page it opens', async () => {
+    const l2Index: FloorSource['l2Index'] = async () => ({ ok: true, data: { acts: { 'act:act1': [{ kind: 'questmap', key: 'act:act1' }] } } });
+    const { container } = await mount({ ...fixtureSource, l2Index }, { selection: { kind: 'act', key: 'act1' } });
+    expect(container.querySelector('[data-l2]')?.textContent).toContain('Open the act');
+    expect(container.textContent).not.toContain('Quest map');
+  });
+
   it('left and right stop only where the row sits in an event; blank events draw no element', async () => {
     const { container } = await mount();
     const b = buildBoard(base());
