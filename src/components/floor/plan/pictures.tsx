@@ -8,7 +8,7 @@ import { useState, type SyntheticEvent } from 'react';
 import type { ArtResolver, ArtVariant } from './symbols';
 
 /** Marks a picture that has arrived, so its tile can fade it in over a quiet placeholder (CSS `[data-loaded]`). */
-const arrived = (e: SyntheticEvent<HTMLImageElement>) => { e.currentTarget.dataset.loaded = ''; };
+const arrived = (e: SyntheticEvent<HTMLImageElement>) => { const i = e.currentTarget; i.dataset.loaded = ''; if (i.parentElement) i.parentElement.dataset.arrived = ''; };
 
 export function ArtImg({ art, symbol, variant = '', className }: { art: ArtResolver; symbol: string; variant?: ArtVariant; className?: string }) {
   const { src, fallback } = art(symbol, variant);

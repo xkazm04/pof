@@ -35,10 +35,6 @@ export interface RoomTileProps {
   /** The attention line points at this room. */
   lit: boolean;
   tabbable: boolean;
-  /** Where the room drafts in from (toward the Hall) and when. */
-  dx: number;
-  dy: number;
-  delay: number;
   ping: boolean;
   onOpen: (id: string) => void;
   onHover: (id: string | null) => void;
@@ -67,11 +63,11 @@ function RoomTileImpl(p: RoomTileProps) {
   const shape = shapeOf(room.w, room.h), detail = box.detail;
   const plan = useMemo(() => (detail ? null : planSpec(s, room, box.W, box.H, flags, measure)), [detail, s, room, box, flags, measure]);
   const deep = useMemo(() => (detail ? detailSpec(s, box.W, box.H, flags, measure) : null), [detail, s, box, flags, measure]);
-  const style = { '--x': room.x, '--y': room.y, '--w': room.w, '--h': room.h, '--dx': `${p.dx}px`, '--dy': `${p.dy}px`, '--d': `${p.delay}ms` } as CSSProperties;
+  const style = { '--x': room.x, '--y': room.y, '--w': room.w, '--h': room.h } as CSSProperties;
   return (
     <button type="button" className={r.room} style={style} data-id={s.id} data-wing={s.group} data-role={shape === 'big' ? 'l0-room-large' : 'l0-room-tile'}
       data-state={s.state} data-shape={detail ? 'detail' : plan?.shape} data-solo={(plan?.shape === 'big' && !plan.body) || undefined}
-      data-lens-on={p.lensOn || undefined} data-wing-on={p.wingOn || undefined} data-lit={p.lit || undefined} data-needs={flags?.needs || undefined}
+      data-bar={plan?.bar || undefined} data-lens-on={p.lensOn || undefined} data-wing-on={p.wingOn || undefined} data-lit={p.lit || undefined} data-needs={flags?.needs || undefined}
       data-busy={agent ? true : undefined} data-ping={p.ping || undefined} tabIndex={p.tabbable ? 0 : -1} aria-label={ariaFor(s, p.groupLabel, flags, agent)}
       onClick={() => p.onOpen(s.id)} onPointerEnter={() => p.onHover(s.id)} onPointerLeave={() => p.onHover(null)}
       onFocus={(e) => p.onFocusRoom(s.id, e.currentTarget.matches(':focus-visible'))} onBlur={() => p.onHover(null)}>
@@ -80,7 +76,7 @@ function RoomTileImpl(p: RoomTileProps) {
           <span className={r.art} data-role="l0-room-symbol" style={{ width: plan.art.w, height: plan.art.h }}><ArtImg art={p.art} symbol={s.symbol} variant={variantFor(s.state)} /></span>
         )}
         {plan && <PlanContent s={s} spec={plan} W={box.W} img={img} />}
-        {deep && <DetailContent s={s} spec={deep} img={img} />}
+        {deep && <DetailContent s={s} wing={p.groupLabel} spec={deep} img={img} />}
       </span>
       {agent && (
         <span className={r.agentTok} style={{ '--p': `${Math.min(92, 20 + agent.minutes * 2)}%` } as CSSProperties}>

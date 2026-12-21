@@ -1,5 +1,7 @@
 /* A room's content at the Detail zoom: no symbol, the content takes the space (detailFit.ts fits it). Tokens only. */
-.card { padding: 12px 12px 0; }
+.card { padding: 9px 12px 0; }
+/* the wing's word: at this zoom its sign is often off the stage */
+.wing { flex: none; font: 700 12px/14px var(--font-label); letter-spacing: .06em; text-transform: var(--label-case); white-space: nowrap; color: color-mix(in srgb, var(--wing) 62%, var(--ink)); }
 .card > * { animation: lvlIn .32s var(--ease-out) backwards; }
 @keyframes lvlIn { from { opacity: 0; } }
 .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex: none; }
@@ -18,8 +20,9 @@
 .rows em[data-s="b"] { color: color-mix(in srgb, var(--signal-bad-ink) 82%, var(--ink)); } .rows em[data-s="w"] { color: var(--ink-3); } .rows em[data-s="p"] { color: var(--signal-ok); }
 .moreRows { display: block; font-size: 12px; line-height: 20px; color: var(--ink-3); }
 .pics { display: grid; gap: 6px; }
-.pics > span { position: relative; border-radius: var(--radius-s); overflow: hidden; background: var(--thumb-bg); box-shadow: inset 0 0 0 1px var(--hairline); }
-.pics img { width: 100%; height: 100%; object-fit: contain; display: block; padding: 3px; opacity: 0; transition: opacity .3s; }
+.pics > span { position: relative; border-radius: var(--radius-s); overflow: hidden; }
+.pics > :is([data-arrived], .more) { background: var(--thumb-bg); box-shadow: inset 0 0 0 1px var(--hairline); }
+.pics img { width: 100%; height: 100%; object-fit: contain; display: block; padding: 3px; opacity: 0; transition: opacity .16s; }
 .pics img[data-loaded] { opacity: 1; }
 .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; font-size: 12px; line-height: 15px; color: var(--ink); background: color-mix(in srgb, var(--paper) 88%, transparent); }
 .pics .more { display: flex; align-items: center; justify-content: center; font: 400 20px/1 var(--font-display); color: var(--ink-2); }

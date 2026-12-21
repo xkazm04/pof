@@ -9,8 +9,9 @@
  * tile says is fitted by measured text, so nothing on it is ever cut.
  */
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react';
+import { preload } from 'react-dom';
 import p from './Plan.module.css';
-import { CW, type Lot } from './draft';
+import type { Lot } from './draft';
 import { SLAB, cellRect, fitView, overlaps, type Level, type Rect, type Size, type View } from './geometry';
 import { SIGN, signRect, signSpots } from './signs';
 import { HallCell, type HallFig } from './HallCell';
@@ -27,7 +28,7 @@ import { useGestures } from './useGestures';
 import { useMeasure } from './useMeasure';
 import { reducedMotion, useView } from './useView';
 import type { PlanModel } from './model';
-import type { ArtResolver } from './symbols';
+import { variantFor, type ArtResolver } from './symbols';
 import type { DemoAgent, Lens } from './types';
 import type { FloorL0 } from '@/lib/floor/types';
 
@@ -70,7 +71,7 @@ export interface PlanViewProps {
 }
 
 const NAV = '[data-id],[data-fig],[data-group]';
-const INTENT_MS = 70, TIP_MS = 320;
+const INTENT_MS = 70, TIP_MS = 520, PEEK_MS = 140;
 
 export default function PlanView(props: PlanViewProps) {
   const { gameId, l0, model, art, img, demo, lens, wingFocus, handle } = props;
@@ -83,8 +84,11 @@ export default function PlanView(props: PlanViewProps) {
   const [tip, setTip] = useState<{ id: string; anchor: Rect } | null>(null);
   const [ping, setPing] = useState<string | null>(null);
   const [lit, setLit] = useState<string | null>(null);
+  /** A wing sign under the pointer or the focus shows which rooms are its own. */
+  const [peek, setPeek] = useState<string | null>(null);
+  const wing = wingFocus ?? peek;
   const { measure, ready } = useMeasure(stageRef);
-  const timers = useRef<{ tip?: number; intent?: number; ping?: number }>({});
+  const timers = useRef<{ tip?: number; intent?: number; ping?: number; peek?: number }>({});
   const moving = useRef(false), quiet = useRef(false);
   const live = useRef(props);
   useLayoutEffect(() => { live.current = props; });
@@ -118,10 +122,17 @@ export default function PlanView(props: PlanViewProps) {
     return { ...best, stage, lots: open };
   }, [plan, lots, size, plate, info]);
 
+  // The drawn symbols are asked for with the first render, before their tiles are laid out.
+  useMemo(() => { for (const s of sums) preload(art(s.symbol, variantFor(s.state)).src, { as: 'image', fetchPriority: 'high' }); }, [sums, art]);
+  const peekWing = useCallback((g: string | null) => {
+    window.clearTimeout(timers.current.peek);
+    if (g) timers.current.peek = window.setTimeout(() => setPeek(g), PEEK_MS); else setPeek(null);
+  }, []);
+
   const hideTip = useCallback(() => { window.clearTimeout(timers.current.tip); setTip(null); }, []);
   const onRest = useCallback((v: View) => {
     const c = live.current.model.plan;
-    setPlateOff(!!plate && [...c.rooms, c.hall].some((r) => overlaps(cellRect(r, v), plate, 6)));
+    setPlateOff(!!plate && [...c.rooms, c.hall].some((r) => overlaps(cellRect(r, v), plate, SLAB * v.k + 4)));
   }, [plate]);
   const onMove = useCallback(() => hideTip(), [hideTip]);
   const { drawn, api } = useView({ world: worldRef, signLayer: signRef, plan, signs: layout.signs, fit: layout.fit, stage: layout.stage, onLevel: props.onLevel, onZoom: props.onZoom, onRest, onMove });
@@ -148,7 +159,7 @@ export default function PlanView(props: PlanViewProps) {
       if (r && !moving.current) setTip({ id, anchor: cellRect(r, api.view()) });
     }, TIP_MS);
   }, [plan, api]);
-  useEffect(() => { const t = timers.current; return () => { window.clearTimeout(t.tip); window.clearTimeout(t.intent); window.clearTimeout(t.ping); }; }, []);
+  useEffect(() => { const t = timers.current; return () => { window.clearTimeout(t.tip); window.clearTimeout(t.intent); window.clearTimeout(t.ping); window.clearTimeout(t.peek); }; }, []);
 
   const levelRef = useRef(level);
   useLayoutEffect(() => { levelRef.current = level; });
@@ -231,25 +242,22 @@ export default function PlanView(props: PlanViewProps) {
     if (r) { api.reveal(r); showTip(id); }
   }, [plan, api, showTip]);
 
-  const hc = { x: (plan.hall.x + plan.hall.w / 2) * CW, y: plan.hall.y + plan.hall.h / 2 };
   const tipRoom = tip && level !== 'overview' ? sums.find((s) => s.id === tip.id) : undefined;
   const word = (g: string) => info.get(g)?.label ?? g;
 
   return (
     <main ref={stageRef} className={p.stage} data-ready={size && ready ? 'true' : 'false'}>
       <div className={p.ground} aria-hidden="true" />
-      <div ref={worldRef} className={p.world} id="floor-map" data-role="l0-plan" data-level={level} data-lensing={lens ? true : undefined} data-winging={wingFocus ? true : undefined}
+      <div ref={worldRef} className={p.world} id="floor-map" data-role="l0-plan" data-level={level} data-lensing={lens ? true : undefined} data-winging={wing ? true : undefined}
         style={{ '--k': drawn.k } as CSSProperties} role="group" aria-roledescription="floor plan" aria-label={`Floor plan of ${l0.meta.title}. Arrow keys move between rooms, Enter opens one, plus and minus zoom, 0 fits.`}>
         <Site plan={plan} lots={layout.lots} armed={props.armedLot} quiet={level === 'overview'} onLot={onLot} />
         {plan.rooms.map((r) => {
           const f = flags.get(r.id), a = agents.get(r.id), box = cur.rooms[r.id];
           if (!box) return null;
-          const dx = hc.x - (r.x + r.w / 2) * CW, dy = hc.y - (r.y + r.h / 2), l = Math.hypot(dx, dy) || 1;
           const lensOn = !!lens && (lens === 'blocked' ? r.s.blocked > 0 : lens === 'needs' ? !!f?.needs : lens === 'held' ? (f?.held ?? 0) > 0 : r.s.state === lens);
           return (
             <RoomTile key={`${gameId}:${r.id}`} room={r} box={box} measure={measure} groupLabel={word(r.group)} art={art} img={img} flags={f} agent={a}
-              lensOn={lensOn} wingOn={wingFocus === r.group} lit={lit === r.id} tabbable={focusId === `room:${r.id}` && level !== 'overview'}
-              dx={Math.round((dx / l) * 22)} dy={Math.round((dy / l) * 22)} delay={70 + Math.min(r.order * 14, 560)}
+              lensOn={lensOn} wingOn={wing === r.group} lit={lit === r.id} tabbable={focusId === `room:${r.id}` && level !== 'overview'}
               ping={ping === r.id} onOpen={openRoom} onHover={showTip} onFocusRoom={onFocusRoom} />
           );
         })}
@@ -264,7 +272,8 @@ export default function PlanView(props: PlanViewProps) {
       <div ref={signRef} className={p.signs} data-level={level} data-lensing={lens ? true : undefined}>
         {layout.signs.map((w) => (
           <div key={`${gameId}:${w.group}`} className={p.sign} data-role="l0-wing-sign" data-wing={w.group} style={{ width: w.w, height: SIGN.h }}>
-            <button type="button" aria-pressed={wingFocus === w.group} aria-label={`${info.get(w.group)?.long ?? w.group} wing, ${w.count} areas. Frames the wing.`} onClick={() => toggleWing(w.group)}>
+            <button type="button" aria-pressed={wingFocus === w.group} aria-label={`${info.get(w.group)?.long ?? w.group} wing, ${w.count} areas. Frames the wing.`} onClick={() => toggleWing(w.group)}
+              onPointerEnter={() => peekWing(w.group)} onPointerLeave={() => peekWing(null)} onFocus={() => peekWing(w.group)} onBlur={() => peekWing(null)}>
               <span className={p.wsDot} aria-hidden="true">{word(w.group).charAt(0)}</span>{word(w.group)}<span className={p.wsN}>{w.count}</span>
             </button>
           </div>

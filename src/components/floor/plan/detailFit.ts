@@ -26,7 +26,8 @@ export interface DetailSpec {
   bar: boolean;
 }
 
-export const DETAIL = { padX: 12, top: 12, num: 28, head: 22, row: 23, line: 16, gap: 18 } as const;
+/** `top`: the padding and the wing's word above the name. */
+export const DETAIL = { padX: 12, top: 23, num: 28, head: 22, row: 23, line: 16, gap: 18 } as const;
 const BOLD: Face = { fam: 'ui', px: 12, w: 600 };
 const HEAD: Face = { fam: 'label', px: 12, w: 600, ls: 0.05, caps: true };
 const WORDS: Face = { fam: 'ui', px: 13, w: 400 };
@@ -89,7 +90,9 @@ function stepRows(s: RoomSummary, w: number, h: number, m: Measure): Section | n
   const all = rowsSection('Steps', '', raw, w, h, m, 'more steps', true);
   if (!all) {
     // Room for one line: the first step a check turned down, or the first nobody has checked.
-    const one = fitRows([raw.find((r) => r.pip === 'blocked') ?? raw.find((r) => r.pip === 'waiting') ?? raw[0]], w, h, m);
+    const first = raw.find((r) => r.pip === 'blocked') ?? raw.find((r) => r.pip === 'waiting') ?? raw[0], full = fitRows([first], w, h, m);
+    // Its mark says the state when the word has no room.
+    const one = full.length ? full : fitRows([{ ...first, v: '', short: '' }], w, h, m);
     return one.length ? { kind: 'rows', title: '', aside: '', columns: [one], more: '', mid: false } : null;
   }
   if (all.kind !== 'rows' || !all.more) return all;
@@ -120,7 +123,7 @@ function pics(s: RoomSummary, w: number, h: number, m: Measure): Section | null 
     if (show < n) show--;
   }
   size = Math.floor(Math.min(size, 190));
-  const caps = s.images.slice(0, show).map((im) => (size >= 104 ? wrap(im.name, NOTE_FACE, size - 12, 2, m) : null));
+  const caps = s.images.slice(0, show).map((im) => (size >= 104 ? wrap(readable(im.name), NOTE_FACE, size - 12, 2, m) : null));
   return { kind: 'pics', title: head ? title : '', aside: head ? String(n) : '', cols, size, show, more: n - show, caps };
 }
 
@@ -148,7 +151,14 @@ function splits(s: RoomSummary, w: number, h: number, m: Measure): Section[] {
   return out;
 }
 
-const entries = (s: RoomSummary): RawRow[] => (s.area.items ?? []).filter((i) => !i.image).map((i) => ({ k: i.name, v: `${i.state === 'done' ? '\u2713 ' : ''}${STATE_WORD[i.state]}`, short: STATE_WORD[i.state], tone: i.state === 'done' ? 'p' : '' }));
+/** A file-like key as words: "rivalFall" -> "Rival fall". Anything with a space or a capital start is already a name. */
+export const readable = (n: string) => (/^[a-z][a-zA-Z0-9]*$/.test(n) ? cap(n.replace(/([a-z])([A-Z0-9])/g, '$1 $2').toLowerCase()) : n);
+/** Entries that all stand in one state say it once, in the heading. */
+function entriesSection(title: string, rows: readonly RawRow[], w: number, h: number, m: Measure): Section | null {
+  const one = rows.length > 1 && rows.every((r) => r.v === rows[0].v), aside = one ? `${rows.length}, all ${rows[0].v.replace(/^\u2713 /, '')}` : String(rows.length);
+  return rowsSection(title, aside, one && headed(title, aside, w, m) ? rows.map((r) => ({ ...r, v: '', short: '' })) : rows, w, h, m);
+}
+const entries = (s: RoomSummary): RawRow[] => (s.area.items ?? []).filter((i) => !i.image).map((i) => ({ k: readable(i.name), v: `${i.state === 'done' ? '\u2713 ' : ''}${STATE_WORD[i.state]}`, short: STATE_WORD[i.state], tone: i.state === 'done' ? 'p' : '' }));
 const measures = (s: RoomSummary): RawRow[] => s.area.metrics.filter((x) => x.value !== undefined && !x.breakdown && !(x.value === s.value && s.area.metrics.length === 1))
   .map((x) => ({ k: cap(x.label), v: typeof x.value === 'number' ? (x.unit === 'USD' ? `$${Math.round(x.value).toLocaleString('en-US')}` : `${fmt(x.value)}${x.unit ? ` ${x.unit}` : ''}`) : String(x.value), tone: '' }));
 
@@ -185,7 +195,8 @@ export function detailSpec(s: RoomSummary, W: number, H: number, flags: RoomFlag
     if (name) break;
   }
   name ??= { lines: wrap(s.label, nameFace(12), w, 3, m) ?? [s.label], px: 12, lh: 15 };
-  let left = H - DETAIL.top - Math.max(name.lines.length * name.lh, fig ? DETAIL.num + 2 : 0) - 4 - (on && !s.steps?.length ? 19 : 10);
+  // The name's first line stands on the figure's baseline, about 9 px down.
+  let left = H - DETAIL.top - Math.max(name.lines.length * name.lh + (fig ? 9 : 0), fig ? DETAIL.num + 2 : 0) - 4 - (on && !s.steps?.length ? 19 : 10);
   const notes: Note[] = [];
   const note = (kind: Note['kind'], texts: readonly string[], maxLines: number, inset: number, extra: number) => {
     for (const t of texts) {
@@ -216,7 +227,11 @@ function sections(s: RoomSummary, w: number, h: number, m: Measure, on: boolean)
   if (s.steps?.length) { add(stepRows(s, w, h, m)); return out; }
   if (s.images.length) {
     const rest = entries(s);
-    if (w >= 420 && rest.length > 1) { add(pics(s, half * 1.2, h, m), half * 1.2); add(rowsSection('Without a picture', String(rest.length), rest, half * 0.8, h, m), half * 0.8); } else add(pics(s, w, h, m));
+    if (w >= 420 && rest.length > 1) {
+      const p = pics(s, half * 1.2, h, m), pw = p?.kind === 'pics' ? Math.max(p.cols * (p.size + 6), p.title ? Math.min(half * 1.2, m(p.title, HEAD) + m(p.aside, BOLD) + 16) : 0) : 0;
+      add(p, pw);
+      add(entriesSection('Without a picture', rest, w - pw - DETAIL.gap, h, m), w - pw - DETAIL.gap - 1);
+    } else add(pics(s, w, h, m));
     if (out.length) return out;
   }
   if (s.perAct && add(acts(s, w, h, m))) return out;
@@ -224,7 +239,7 @@ function sections(s: RoomSummary, w: number, h: number, m: Measure, on: boolean)
   if (split.length) { for (const x of split) add(x); return out; }
   if (s.tech) { add(rowsSection('Targets', `${s.tech.met} of ${s.tech.met + s.tech.missed} met`, targetRows(s).sort((a, b) => Number(a.ok) - Number(b.ok)).map((x) => ({ k: x.k, v: x.v, tone: x.ok ? 'p' : 'b' })), w, h, m)); if (out.length) return out; }
   const list = entries(s);
-  if (list.length && add(rowsSection('Entries', String(list.length), list, w, h, m))) return out;
+  if (list.length && add(entriesSection('Entries', list, w, h, m))) return out;
   const ms = measures(s);
   if (ms.length) add(rowsSection('Measures', '', ms, w, h, m));
   return out;

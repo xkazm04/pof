@@ -87,6 +87,17 @@ describe('the building on the stage', () => {
       chips.forEach((a, i) => chips.slice(i + 1).forEach((b) => expect(overlaps(a, b)).toBe(false)));
     }
   });
+  it.each(games)('$g: the building has no hole in it', ({ model: { plan } }) => {
+    const b = plan.bounds(), key = (x: number, y: number) => `${x},${y}`, full = new Set<string>();
+    for (const c of [...plan.rooms, plan.hall]) for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) full.add(key(x, y));
+    const todo = [[b.x0 - 1, b.y0 - 1]], out = new Set([key(b.x0 - 1, b.y0 - 1)]);
+    for (let at = todo.pop(); at; at = todo.pop()) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = at[0] + dx, y = at[1] + dy;
+      if (x < b.x0 - 1 || y < b.y0 - 1 || x > b.x1 || y > b.y1 || full.has(key(x, y)) || out.has(key(x, y))) continue;
+      out.add(key(x, y)); todo.push([x, y]);
+    }
+    for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) expect(full.has(key(x, y)) || out.has(key(x, y)), key(x, y)).toBe(true);
+  });
   it('zoom keeps the point under the pointer still', () => {
     const v = { k: 90, tx: 100, ty: 50 }, z = zoomAt(v, 90, 1.5, 700, 300);
     expect((700 - z.tx) / z.k).toBeCloseTo((700 - v.tx) / v.k, 6);

@@ -6,7 +6,7 @@
 .shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .fill { fill: color-mix(in srgb, var(--wing) 9%, var(--paper)); stroke: color-mix(in srgb, var(--wing) 55%, var(--paper)); stroke-width: calc(1.5px + var(--edge-w) - 1px); vector-effect: non-scaling-stroke; stroke-linejoin: round; cursor: pointer; transition: fill .2s, stroke .2s; }
 [data-level="overview"] .fill { pointer-events: auto; }
-.grp:hover .fill, .grp:has(:focus-visible) .fill { fill: color-mix(in srgb, var(--wing) 15%, var(--paper)); stroke: var(--wing); }
+.grp:hover .fill, .grp:focus-within .fill { fill: color-mix(in srgb, var(--wing) 15%, var(--paper)); stroke: var(--wing); }
 .shadow { fill: color-mix(in srgb, var(--ink) calc(9% * var(--depth) + 16% * (1 - var(--depth))), transparent); }
 .card { --pad: max(6px, var(--g)); position: absolute; border: 0; background: none; padding: 10px 14px; display: flex; align-items: center; gap: 18px; text-align: left; color: var(--ink); font: inherit; cursor: pointer;
   left: calc(var(--rx) * var(--cw) * var(--k) * 1px + var(--pad)); top: calc(var(--ry) * var(--k) * 1px + var(--pad));

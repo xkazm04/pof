@@ -31,8 +31,7 @@
 [data-lensing] .hCard, [data-winging] .hCard { opacity: .55; }
 .hCard { position: absolute; inset: 0; border-radius: var(--radius-l); overflow: hidden; color: var(--hall-ink); padding: 11px; background: var(--hall-bg);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 80%, var(--ink)), inset 0 1px 0 color-mix(in srgb, var(--on-accent) calc(28% * var(--depth)), transparent), var(--shadow-3);
-  display: flex; flex-direction: column; gap: 8px; transition: opacity .3s var(--ease); cursor: pointer; animation: hallIn .5s var(--ease-out) backwards; }
-@keyframes hallIn { from { opacity: 0; transform: scale(.9); } }
+  display: flex; flex-direction: column; gap: 8px; transition: opacity .3s var(--ease); cursor: pointer; }
 .hCard::before { content: ''; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(60% 40% at 85% 110%, color-mix(in srgb, var(--signal-demo) calc(22% * var(--depth)), transparent), transparent 70%),
               repeating-linear-gradient(90deg, color-mix(in srgb, var(--on-accent) calc(4.5% * var(--depth)), transparent) 0 1px, transparent 1px 14px), var(--halftone); }
@@ -56,8 +55,7 @@
 .sign { position: absolute; left: 0; top: 0; display: flex; justify-content: center; align-items: center; }
 .sign[hidden] { display: none; }
 .sign button { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 5px; border-radius: 16px; cursor: pointer; background: var(--surface); border: 1px solid color-mix(in srgb, var(--wing) 35%, var(--paper)); box-shadow: var(--shadow-1);
-  font: 700 12px/1 var(--font-label); letter-spacing: .08em; text-transform: var(--label-case); color: var(--ink); white-space: nowrap; transition: border-color .2s, box-shadow .2s, background .2s; animation: signIn .4s var(--ease-out) .5s backwards; }
-@keyframes signIn { from { opacity: 0; } }
+  font: 700 12px/1 var(--font-label); letter-spacing: .08em; text-transform: var(--label-case); color: var(--ink); white-space: nowrap; transition: border-color .2s, box-shadow .2s, background .2s; }
 .sign button:hover { border-color: var(--wing); box-shadow: var(--shadow-2); }
 .sign button[aria-pressed="true"] { border-color: var(--wing); background: color-mix(in srgb, var(--wing) 14%, var(--paper)); }
 .wsDot { width: 22px; height: 22px; border-radius: 50%; background: var(--wing); display: inline-flex; align-items: center; justify-content: center; color: var(--on-wing); font: 700 12px/1 var(--font-ui); letter-spacing: 0; }
@@ -67,8 +65,7 @@
 
 /* the plate: the game's title and the room to look at first */
 .plate { position: absolute; left: 22px; top: 16px; z-index: 5; pointer-events: none; transition: opacity .25s var(--ease), visibility 0s; }
-.plate h1 { margin: 0; font: 400 30px/34px var(--font-display); letter-spacing: .015em; text-transform: uppercase; color: var(--ink); text-shadow: var(--misregister); white-space: nowrap; animation: plateIn .5s var(--ease-out) backwards; }
-@keyframes plateIn { from { opacity: 0; transform: translateY(8px); } }
+.plate h1 { margin: 0; font: 400 30px/34px var(--font-display); letter-spacing: .015em; text-transform: uppercase; color: var(--ink); text-shadow: var(--misregister); white-space: nowrap; }
 .plate[data-away] { opacity: 0; visibility: hidden; transition: opacity .2s var(--ease), visibility 0s .2s; }
 .first { pointer-events: auto; display: flex; align-items: center; gap: 6px; height: 28px; margin-top: 6px; padding: 0 12px 0 5px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 13px; white-space: nowrap; cursor: pointer; box-shadow: var(--shadow-1); transition: border-color .2s; }
 .first:hover { border-color: var(--accent-2); }
@@ -88,7 +85,7 @@
 .toast[data-on] { opacity: 1; transform: translate(-50%, 0); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
-  .hCard, .sign button, .plate h1, .hall[data-ping] .hCard::after { animation: none; }
+  .hall[data-ping] .hCard::after { animation: none; }
   .hall[data-ping] .hCard::after { opacity: 1; }
   .hfig, .sign button, .toast, .plate, .signs, .lot rect, .first { transition: none; }
 }

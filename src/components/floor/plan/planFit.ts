@@ -114,7 +114,7 @@ export function planSpec(s: RoomSummary, cell: { w: number; h: number }, W: numb
 }
 
 function square(s: RoomSummary, W: number, H: number, flags: RoomFlags | undefined, m: Measure, bar: boolean, corner: boolean): PlanSpec {
-  const max = W - 2 * SQ.padX, inner = H - SQ.top - (bar ? SQ.bar : SQ.foot);
+  const max = W - 2 * SQ.padX, inner = H - SQ.top - (bar ? (H < 80 ? SQ.bar : SQ.bar + 3) : SQ.foot);
   // The largest name that leaves the symbol at least a third of the tile.
   let name = { ...fitName(s, [12], max, 3, m, true), lh: SQ.lh12 as number };
   for (const px of W >= 150 ? [15, 14, 13] : [14, 13]) {

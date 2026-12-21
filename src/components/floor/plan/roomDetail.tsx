@@ -4,7 +4,7 @@ import d from './Detail.module.css';
 import { Meter, Pips } from './bars';
 import { GameImg } from './pictures';
 import { ActBars, Lines, NoteView } from './roomPlan';
-import { DETAIL, type DetailSpec, type Section } from './detailFit';
+import { DETAIL, readable, type DetailSpec, type Section } from './detailFit';
 import type { RoomSummary } from './summary';
 
 const Head = ({ title, aside }: { title: string; aside: string }) => (title ? <span className={d.h}><span>{title}</span>{aside && <em>{aside}</em>}</span> : null);
@@ -26,8 +26,8 @@ function SectionView({ s, x, img }: { s: RoomSummary; x: Section; img: (p: strin
         <Head title={x.title} aside={x.aside} />
         <span className={d.pics} style={{ gridTemplateColumns: `repeat(${x.cols}, ${x.size}px)`, gridAutoRows: x.size }}>
           {s.images.slice(0, x.show).map((im, i) => (
-            <span key={`${im.path}-${i}`} title={`${im.name}${im.role ? `, ${im.role}` : ''}`}>
-              <GameImg src={img(im.path)} alt={im.name} vacantClass={r.vacant} />
+            <span key={`${im.path}-${i}`} title={`${readable(im.name)}${im.role ? `, ${im.role}` : ''}`}>
+              <GameImg src={img(im.path)} alt={readable(im.name)} vacantClass={r.vacant} />
               {x.caps[i] && <span className={d.cap}><Lines t={x.caps[i] ?? []} /></span>}
             </span>
           ))}
@@ -57,10 +57,11 @@ function SectionView({ s, x, img }: { s: RoomSummary; x: Section; img: (p: strin
   );
 }
 
-export function DetailContent({ s, spec, img }: { s: RoomSummary; spec: DetailSpec; img: (p: string) => string }) {
+export function DetailContent({ s, spec, wing, img }: { s: RoomSummary; wing: string; spec: DetailSpec; img: (p: string) => string }) {
   const beside = spec.sections.length === 2 && spec.sections[0].w !== spec.sections[1].w;
   return (
     <>
+      <span className={d.wing}>{wing}</span>
       <span className={d.head}>
         <span className={r.name} data-role="l0-room-name" style={{ fontSize: spec.name.px, lineHeight: `${spec.name.lh}px` }}><Lines t={spec.name.lines} /></span>
         {spec.fig && <span className={r.fig} style={{ height: DETAIL.num + 2 }}><b style={{ fontSize: DETAIL.num }}>{spec.fig.num}</b>{spec.fig.unit && <em>{spec.fig.unit}</em>}</span>}

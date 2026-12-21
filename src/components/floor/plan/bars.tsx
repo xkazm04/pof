@@ -1,6 +1,6 @@
 /**
- * The plan's small drawings: the room bar, the step marks, the honesty swatch and the demo tag, and the key's samples
- * (`SegBar`, `Skyline`). One definition each, shared by rooms, the footer and the key (Q0 D11, D29).
+ * The plan's small drawings: the room bar, the step marks, the honesty swatch and the demo tag, and the key's sample
+ * bar (`SegBar`). One definition each, shared by rooms, the footer and the key (Q0 D11, D29).
  */
 import type { CSSProperties } from 'react';
 import s from './Bars.module.css';
@@ -8,7 +8,6 @@ import { stepLook, tally, type Progress, type RoomSummary, type StepRung } from 
 
 export const HATCH_RED = 'floor-hatch-red';
 export const HATCH_BLUE = 'floor-hatch-blue';
-const LADDER_H: Readonly<Record<string, number>> = { R0: 0.12, R1: 0.3, R2: 0.48, R3: 0.66, R4: 0.84, R5: 1 };
 
 /** The hatch patterns every bar refers to; rendered once per Floor Plan root. */
 export function BarDefs() {
@@ -22,26 +21,6 @@ export function BarDefs() {
           <rect className={s.hbAcc} width="4" height="4" /><rect className={s.hbAcc2} width="2" height="4" />
         </pattern>
       </defs>
-    </svg>
-  );
-}
-
-/** One column per production step, as tall as its rung; the dashed line is R4 (proven). */
-export function Skyline({ steps }: { steps: readonly Pick<StepRung, 'level' | 'state'>[] }) {
-  const n = steps.length;
-  if (!n) return null;
-  const H = 10, gp = n > 14 ? 0.8 : 1.4, bw = (100 - 4 - gp * (n - 1)) / n;
-  const ly = (H - H * LADDER_H.R4).toFixed(2);
-  return (
-    <svg viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label={`${n} production steps by rung`}>
-      <line className={s.r4} x1="0" x2="100" y1={ly} y2={ly} strokeWidth="1" strokeDasharray="2 2" vectorEffect="non-scaling-stroke" opacity=".7" />
-      {steps.map((st, i) => {
-        const h = Math.max(1, H * (LADDER_H[st.level] ?? 0.12));
-        const a = { x: (2 + i * (bw + gp)).toFixed(2), y: (H - h).toFixed(2), width: bw.toFixed(2), height: h.toFixed(2) };
-        if (st.state === 'waiting') return <rect key={i} className={s.wait} {...a} strokeWidth="1" strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" />;
-        if (st.state === 'blocked') return <rect key={i} {...a} fill={`url(#${HATCH_RED})`} />;
-        return <rect key={i} className={st.level === 'R4' || st.level === 'R5' ? s.ok : s.on} {...a} />;
-      })}
     </svg>
   );
 }

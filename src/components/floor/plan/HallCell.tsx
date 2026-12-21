@@ -45,12 +45,12 @@ interface Fit { num: number; label: { px: number; lines: string[] }; small: stri
 /** One figure: the number as large as its glass allows, its word, then the small line when a line is left. */
 function fitFigure(n: string, words: readonly string[], small: readonly string[], W: number, h: number, m: Measure, tag: number): Fit {
   const inner = W - 2 * PAD - 26;
-  for (const num of [76, 60, 48, 40, 34, 28]) {
+  for (const num of [150, 120, 96, 76, 60, 48, 40, 34, 28]) {
     const nw = n ? m(n, { fam: 'display', px: num, w: 400, ls: 0.01 }) : num;
-    if (num > h - 14 || nw > inner * 0.44) continue;
+    if (num > h * 0.62 + 12 || num > h - 14 || nw > inner * 0.44) continue;
     const max = inner - nw - 12;
     // The whole phrase on two lines before a shorter one on one.
-    for (const word of words) for (const px of h > 120 ? [18, 16, 14] : h > 76 ? [15, 14, 13] : [14, 13]) for (const lines of [1, 2]) {
+    for (const word of words) for (const px of h > 200 ? [28, 24, 20, 17] : h > 120 ? [20, 18, 16, 14] : h > 76 ? [15, 14, 13] : [14, 13]) for (const lines of [1, 2]) {
       const l = firstFit([word], { fam: 'ui', px, w: 650 }, max - (lines === 1 ? tag : 0), lines, m);
       if (!l || l.length * px * 1.2 > h - 8) continue;
       const s = l.length * px * 1.2 + 18 <= h - 6 ? firstFit(small, { fam: 'ui', px: 12, w: 400 }, max, 1, m) : null;

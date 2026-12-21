@@ -2,9 +2,6 @@
 .defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .hbRed { fill: var(--signal-bad); } .hbRed2 { fill: var(--hatch-bad-2); }
 .hbAcc { fill: color-mix(in srgb, var(--accent-3) 30%, var(--paper)); } .hbAcc2 { fill: var(--accent-3); }
-.r4 { stroke: var(--signal-ok); }
-.wait { fill: var(--paper); stroke: var(--signal-wait); }
-.on { fill: var(--accent-2); } .ok { fill: var(--signal-ok); }
 .track { fill: var(--sky); } .done { fill: var(--accent); } .edge { fill: none; stroke: color-mix(in srgb, var(--line-2) 90%, var(--accent-3)); }
 
 .sw { display: inline-block; flex: none; position: relative; }
