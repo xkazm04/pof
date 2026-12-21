@@ -58,7 +58,7 @@ export function Pictures({ rows, ctx, sel, place, onRow, onImage, onHover }: Pic
             <>
               <Frame src={src} />
               <span className={s.words}>
-                <b data-hint={line ? `${d.name}\n${line}` : d.name}>{d.name}</b>
+                <b data-hint={[d.name, line, d.row.imageFrom].filter(Boolean).join('\n')}>{d.name}</b>
                 <span className={s.states}>
                   {measured.length === 1 ? <StateWord raw={d.states[measured[0]]} /> : (
                     <span className={s.marks} data-hint={measured.map((j) => `${ctx.shortLabels[j]}: ${COVERAGE_STATE[normalizeState(d.states[j])].word}`).join('\n')}>

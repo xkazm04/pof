@@ -99,7 +99,8 @@ export function SourcesSheet({ title, gameTitle, note, collection, idx, areaSour
   const fs = idx?.fs ?? [];
   return (
     <Sheet title={`${title} \u00B7 ${gameTitle}`} onClose={onClose}>
-      {note && <p>{note}</p>}
+      {/* The room's margin shows the first sentence of `partial`; here the whole of it stands once. */}
+      {note && !collection?.partial?.startsWith(note) && <p>{note}</p>}
       {idx && idx.refs > 0 && <p>{`${fmt(idx.refs)} Diablo I reference rows. Reference values only. Do not ship.`}</p>}
       {collection?.note && <p>{collection.note}</p>}
       {collection?.partial && <p>{collection.partial}</p>}

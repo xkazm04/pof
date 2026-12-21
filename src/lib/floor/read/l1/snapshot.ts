@@ -8,7 +8,8 @@ import type { Facet, FloorL0Area, FloorL1, Row } from '@/lib/floor/types';
 import { meetsTarget } from '@/lib/floor/model/target';
 import { compact, itemCoverage, roll, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
-import { imagePath, missingImagesNote } from '../l0/snapshotAreas';
+import { imagePath } from '../l0/snapshotAreas';
+import { goneNote, rowPicture } from './pictures';
 import { storedLore, voiceCoverage, voicesByCharacter } from '../sources';
 
 type Snap = StatusSnapshot;
@@ -38,14 +39,15 @@ export function inventoryCollection(game: FloorGame, inv: Inventory, area: Floor
     : F(k, l, 'unknown: nothing in the status snapshot measures it per item', { measured: false })));
   const rows: Row[] = inv.items.map((it, i) => compact({
     id: rowId.inventory(inv.id, i), name: it.name, subtitle: trunc(it.note, 4000), act: it.act, state: it.state,
-    image: imagePath(game, it.image),
+    ...rowPicture(game, it.image),
     coverage: Object.fromEntries(facets.map((f, j) => [f.key, j === 0 ? (it.state === 'na' ? 'n/a' : itemCoverage(it.state)) : 'unknown'])),
   }) as Row);
+  const note = goneNote(game, inv.items.map((x) => x.image), rows);
   return {
     gameId: game.id, node: inv.id, title: area?.label ?? inv.label, source: `GET /api/games/${game.id}/status production.inventory[${inv.id}]`,
     real: true, kindHint: 'library', rows, facets,
     facts: [{ label: inv.label, value: rows.length, source: 'status snapshot' }],
-    ...(missingImagesNote(game, inv.items.map((x) => x.image)) ? { note: missingImagesNote(game, inv.items.map((x) => x.image)) } : {}),
+    ...(note ? { note } : {}),
   };
 }
 

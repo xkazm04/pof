@@ -11,8 +11,8 @@ import s from './thumb.module.css';
 /** Wider than this, `contain` in a square leaves the subject under a third of the slot. */
 const STRIP = 2.1;
 
-/** `large`: the same picture at reading size, for the hint. */
-export function Thumb({ src, large, name, number }: { src: string | null; large?: string | null; name: string; number: string }) {
+/** `large`: the same picture at reading size, for the hint. `from`: where it comes from when not the game's own file. */
+export function Thumb({ src, large, name, number, from }: { src: string | null; large?: string | null; name: string; number: string; from?: string }) {
   const [state, setState] = useState<{ src: string; failed?: true; strip?: true } | null>(null);
   const mine = state?.src === src ? state : null;
   if (!src || mine?.failed) {
@@ -29,7 +29,7 @@ export function Thumb({ src, large, name, number }: { src: string | null; large?
       decoding="async"
       draggable={false}
       data-strip={mine?.strip ? '' : undefined}
-      data-hint={name}
+      data-hint={from ? `${name}\n${from}` : name}
       data-pic={large ?? src}
       onLoad={(e) => { const i = e.currentTarget; if (i.naturalWidth > i.naturalHeight * STRIP) setState({ src, strip: true }); }}
       onError={() => setState({ src, failed: true })}

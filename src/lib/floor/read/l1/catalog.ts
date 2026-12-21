@@ -222,7 +222,7 @@ export function economyFlowsCollection(game: FloorGame, area: FloorL0Area | unde
   };
 }
 
-/** Studio-wide CLI spend (partial: not this game's cost). */
+/** The whole studio's model spend (partial: not this game's cost). */
 /** The decisions about models: who works on the game, the budget, AI in the shipped game. */
 const MODEL_DECISIONS = ['ship.agents', 'ship.budget', 'tech.playtimeAi'] as const;
 
@@ -232,12 +232,12 @@ export function llmCostCollection(game: FloorGame): L1 {
   const usd = (n: number) => Math.round(n * 100) / 100;
   return compact({
     gameId: game.id, node: 'llm-cost', title: 'LLM involvement', real: true, kindHint: 'info', source: 'GET /api/cli-spend',
-    partial: 'studio-wide CLI spend across all games and studio work; NOT per game and NOT per walkthrough',
+    partial: 'This is what the whole studio has spent on models, for every game together. Runs are not recorded per game, so this game\u2019s share is unknown.',
     rows: [], facets: [],
     facts: [
-      { label: 'studio CLI spend to date', value: usd(s.totalCostUsd), unit: 'USD', source: 'cli-spend totalCostUsd' },
-      { label: 'CLI runs', value: s.totalRuns, source: 'cli-spend totalRuns' },
-      { label: 'tokens out', value: s.totalTokensOut, source: 'cli-spend totalTokensOut' },
+      { label: 'studio spend so far', value: usd(s.totalCostUsd), unit: 'USD', source: 'cli-spend totalCostUsd' },
+      { label: 'model runs', value: s.totalRuns, source: 'cli-spend totalRuns' },
+      { label: 'tokens written', value: s.totalTokensOut, source: 'cli-spend totalTokensOut' },
     ],
     lists: [
       { title: 'Spend by task type', items: s.byTaskType.map((t) => `${t.key}: ${t.runs} runs, ${usd(t.costUsd)} USD`), source: 'cli-spend byTaskType' },

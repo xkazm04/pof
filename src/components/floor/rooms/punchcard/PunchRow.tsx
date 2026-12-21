@@ -116,7 +116,7 @@ export const PunchRow = memo(function PunchRow({ d, pick, ctx, attrs, lined, sto
   const cells = (
     <>
       <span className={t.item}>
-        <Thumb src={pictureOf(d, ctx, PICTURE_W.thumb)} large={pictureOf(d, ctx, PICTURE_W.card)} name={d.name} number={numberOf(d, ctx)} />
+        <Thumb src={pictureOf(d, ctx, PICTURE_W.thumb)} large={pictureOf(d, ctx, PICTURE_W.card)} name={d.name} number={numberOf(d, ctx)} from={str(r.imageFrom) || undefined} />
         <b className={t.ellipsis} data-hint={unshown ? `${d.name}\n${unshown}` : d.name} data-hint-clip={unshown ? undefined : ''}>{d.name}</b>
         <Reference d={d} />
       </span>
