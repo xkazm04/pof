@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { jointPosition, jointRotation, quatRotate, worldJoints, type Vec3 } from '@pof-std/engine-motion';
 import { Ground } from '../src/liveGround.ts';
-import { advanceStride, footPhase, jogging, startStride } from '../src/liveStride.ts';
+import { advanceStride, footPhase, jogging, startStride, trackHeight } from '../src/liveStride.ts';
 import { minus } from '../src/liveLimb.ts';
 import { rig, SIDES } from '../src/rollScore.ts';
 
@@ -140,4 +140,14 @@ it('takes the continuous upper envelope of both ramp faces when a toe swings ove
     expect(h(z)).toBeGreaterThanOrEqual(ridge.height(0,z));
   }
   expect(h(-0.15)-2*h(0)+h(0.15)).toBeGreaterThan(-0.035);
+});
+
+it('carries the pelvis continuously across either riser even when the heading is parallel', () => {
+  const box = new Ground([{ type:'box', min:[0,-4], max:[3,4], height:0.15 }]);
+  for (const yaw of [0,0.01,Math.PI/2,Math.PI]) for (const edge of [0,3]) {
+    const height = (x: number) => trackHeight(box,{ x:edge+x, z:0, speed:3.5, yaw });
+    expect(height(0)).toBeCloseTo(0.075,6);
+    expect(height(-0.2)+height(0.2)).toBeCloseTo(0.15,6);
+    expect(Math.abs(height(0.01)-height(-0.01))).toBeLessThan(0.007);
+  }
 });

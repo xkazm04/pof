@@ -56,31 +56,42 @@ export function foothold(r: RigInstance, g: Ground, x: number, z: number, headin
   return { position: [x, floor + 0.002, z], rotation };
 }
 
+/** Locate a vertical face. A box adjoining a ramp has no step at that end. */
+function riser(g: Ground, x: number, z: number, radius: number) {
+  for (const p of g.features) {
+    if (p.type !== 'box') continue;
+    for (let axis=0;axis<2;axis++) {
+      const along = axis ? x : z;
+      if (along < p.min[1-axis] || along > p.max[1-axis]) continue;
+      for (let sign=-1;sign<=1;sign+=2) {
+        const a = sign < 0 ? p.min[axis] : p.max[axis];
+        const d = sign*((axis ? z : x)-a);
+        if (Math.abs(d)>=radius) continue;
+        const test = a+0.001*sign;
+        const base = axis ? g.height(x,test) : g.height(test,z);
+        if (p.height-base>=0.07) return { axis, sign, d, base, height:p.height };
+      }
+    }
+  }
+}
+
 /** Choose a tread that can hold the boot. A landing below a riser needs
  * room behind the heel as it descends. Measure along the face normal so
  * that even a path almost parallel to the step can move out of trouble. */
 function onTread(g: Ground, x: number, z: number, heading: number, k: number) {
   const sx = Math.sin(heading), sz = Math.cos(heading);
   const c = [x+sx*0.08*k,z+sz*0.08*k];
-  const f = [sx,sz];
-  for (const p of g.features) {
-    if (p.type !== 'box') continue;
-    for (const axis of [0,1]) {
-      const other = 1-axis;
-      if (c[other] < p.min[other] || c[other] > p.max[other]) continue;
-      for (const sign of [-1,1]) {
-        const a = sign < 0 ? p.min[axis] : p.max[axis];
-        const d = (c[axis]-a)*sign;
-        if (Math.abs(d)>0.42) continue;
-        const test = c.slice();
-        test[axis] = a+0.02*sign;
-        if (p.height-g.height(test[0],test[1])<0.07) continue;
-        const extent = k*(0.059*Math.abs(f[other])+0.15*Math.abs(f[axis]));
-        const high = -extent + 0.035*k*Math.abs(f[axis]);
-        const low = extent + k*(0.022+0.105*Math.abs(f[axis]));
-        if (d > high && d < low) c[axis] += sign*((d-high < low-d ? high : low)-d);
-      }
-    }
+  const face = riser(g,c[0],c[1],0.42);
+  if (face) {
+    const { axis, sign, d } = face;
+    const forward = sign*(axis ? sz : sx);
+    const along = Math.abs(forward);
+    const extent = k*(0.059*Math.abs(axis ? sx : sz)+0.15*along);
+    const high = -extent + 0.035*k*along;
+    // Leave room for the heel sweep below the step. Favour the lower
+    // tread when staying up would force a long reach behind the hip.
+    const low = extent + k*(0.022+(forward<0 ? 0.102 : 0.186)*along);
+    if (d > high && d < low) c[axis] += sign*((d-high < (low-d)*0.68 ? high : low)-d);
   }
   return [c[0]-sx*0.08*k,c[1]-sz*0.08*k];
 }
@@ -254,6 +265,15 @@ function smoothMin(a: number, b: number, width: number) {
 
 /** A short moving support patch carries the pelvis over a lip. */
 export function trackHeight(g: Ground, t: Travel) {
+  // Integrate a triangular kernel across the riser. A finite set of
+  // samples along the heading can all cross at once in a shallow cut.
+  const radius = 0.47;
+  const face = riser(g,t.x,t.z,radius);
+  if (face) {
+    const { base, height, d } = face;
+    const part = 0.5*(1-Math.abs(d)/radius)**2;
+    return base+(height-base)*(d<0 ? 1-part : part);
+  }
   let sum = 0;
   for (let i=-6; i<=6; i++) {
     const [x,,z] = offset(t,0,i*0.067);
@@ -283,12 +303,23 @@ export function jogging(r: RigInstance, g: Ground, t: Travel, stride: Stride): P
   const hips = quatMultiply(heading, local(pose,'pelvis'));
   for (const s of SIDES) {
     const ankle = foot[s].position;
+    // A boot set back from the lip must start upward sooner. Compare
+    // its actual reach with the unmodified stride at this phase.
+    const u = footPhase(stride.phase,s);
+    if (u > 0.29 && u < 1.18 && t.speed > 2.65) {
+      const prev = stride.feet[s].position;
+      const front = offset(t,0,0.36);
+      const rise = g.envelope(front[0],front[2],0.7)-prev[1];
+      const leap = ease(0.06,0.15,rise)*ease(0.29,0.83,u)*ease(1.18,0.75,u);
+      const back = (t.x-prev[0])*Math.sin(t.yaw)+(t.z-prev[2])*Math.cos(t.yaw);
+      const lag = back-(u-0.22)*strideTime(t.speed)*t.speed;
+      ankle[1] += leap*0.118*ease(2.65,3.8,t.speed)*ease(0,0.09,lag);
+    }
     const hip = quatRotate(hips, [hand(s)*r.measurements.hipWidth/2, r.measurements.legLength-r.measurements.pelvisHeight, 0]);
     const dx = ankle[0]-pelvis[0]-hip[0], dz = ankle[2]-pelvis[2]-hip[2];
     const span = Math.hypot(dx,dz);
     // Push off early if a sharp change of direction is taking the
     // supporting leg outside its reach. Lead with the vertical motion.
-    const u = footPhase(stride.phase,s);
     const turn = twist(stride.feet[s].rotation,t.yaw+hand(s)*0.053);
     const release = ease(0.20,0.51,u)*ease(1.0,0.82,u)*ease(0.06,0.47,Math.abs(turn));
     const pull = release*(span-smoothMin(span,0.51*k,0.155*k));
