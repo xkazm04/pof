@@ -1,7 +1,7 @@
 import { forward } from './liveFK.ts';
 import {
-  CHAINS, JOINT_NAMES, jointPosition, quatSlerp, type Chain, type Pose, type Quat,
-  type RigInstance, type Vec3,
+  CHAINS, JOINT_NAMES, jointPosition, quatFromTo, quatMultiply, quatRotate, quatSlerp,
+  type Chain, type Pose, type Quat, type RigInstance, type Vec3,
 } from '@pof-std/engine-motion';
 import { type playback } from './rollScore.ts';
 import { type Ground } from './liveGround.ts';
@@ -75,26 +75,40 @@ function gentle(a: number, b: number, t: number) {
   return x*x*x*(10+x*(6*x-15));
 }
 
-// The leading palm arrives first. Pick a contact in world space from
-// the roll plan and move along its tangent, preserving the dive height.
-// The wrist turns as the hand comes off, before the arm swings through.
-function brace(
-  first: boolean, age: number, world: Ground, rest: Target, target: Target, shoulder: Vec3, length: number,
-) {
-  const w = first ? gentle(8,17.5,age)*gentle(29,20.8,age) : gentle(8.5,19,age)*gentle(35,25.25,age);
+// Aim the open palm at its support. A ramp can be steeper here than at
+// the hips. The dorsal axis in the hand frame includes a small rake so
+// the fleshy heel of the palm and the base of the thumb share the load.
+function contact(first: boolean, side: number, turn: number, world: Ground, rest: Target) {
   const [x,,z] = rest.position;
   const normal = world.normal(x,z,0.12);
+  const pad = quatRotate(rest.rotation,[0,-0.085,0]);
+  const surface = world.normal(x+pad[0],z+pad[2],0.105);
+  const localUp: Vec3 = [side,0.075,0.1];
+  const tilt = quatFromTo(quatRotate(rest.rotation,localUp),surface);
+  const aligned = quatMultiply(tilt,rest.rotation);
+  const lift = first ? 0.045+0.017*ease(0.7,2.1,Math.abs(turn)) : 0.098;
+  return { first, x,z, normal, aligned, lift };
+}
+
+// Sweep in over the surface. Keep the trailing hand higher until the
+// leading wrist has taken the load, then let it turn out on release.
+function brace(
+  anchor: ReturnType<typeof contact>, age: number, target: Target, shoulder: Vec3, length: number,
+) {
+  const { first, x,z, normal, aligned, lift } = anchor;
+  const w = first ? gentle(8,19.5,age)*gentle(29,20.8,age) : gentle(8.5,19.5,age)*gentle(35,25.25,age);
   const dx = (x-target.position[0])*w, dz = (z-target.position[2])*w;
   const climb = -(dx*normal[0]+dz*normal[2])/normal[1];
   target.position[0] += dx;
-  target.position[1] += climb;
+  const land = first ? 18 : 19;
+  target.position[1] += climb+lift*gentle(9,land-4,age)*gentle(land,land-4,age);
   target.position[2] += dz;
   // Peel one hand away and keep pressure on the other until the
   // shoulder can take the load.
   if (first) target.position[1] += 0.035*ease(18,23,age)*ease(28,23,age)*ease(0.055,0.01,climb);
   else target.position[1] -= 0.031*ease(24.8,27.2,age)*ease(31,27.2,age);
   const turn = first ? ease(26,20,age) : ease(32,23,age);
-  target.rotation = quatSlerp(target.rotation,rest.rotation,w*turn);
+  target.rotation = quatSlerp(target.rotation,aligned,w*turn);
   // Start yielding before the elbow reaches full extension.
   const d = Math.hypot(...minus(target.position,shoulder))/length;
   const excess = Math.max(0,d-0.947)+Math.max(0,0.082-Math.abs(d-0.947))**2/0.328;
@@ -112,6 +126,7 @@ export function rollFilter(
   roll: Roll, previous?: Pose, last?: Pose,
 ) {
   const cache: Sample[] = [];
+  const anchors: Partial<Record<Chain,ReturnType<typeof contact>>> = {};
   const before = sample(rig,previous ?? last ?? roll.initial);
   cache[0] = sample(rig,last ?? roll.initial);
   const radius = 5;
@@ -175,7 +190,9 @@ export function rollFilter(
         const first = chain.endsWith(roll.lead);
         const touch = (first ? 16 : 18)+roll.gather;
         const shoulder = jointPosition(fk,CHAINS[chain].upper);
-        brace(first,age,world,at(cache[touch].world,end),target,shoulder,rig.measurements.armLength);
+        const side = chain==='arm.l' ? 1 : -1;
+        const anchor = anchors[chain] ??= contact(first,side,roll.turn,world,at(cache[touch].world,end));
+        brace(anchor,age,target,shoulder,rig.measurements.armLength);
       }
       projectLimb(pose,rig,fk,chain,target);
     }

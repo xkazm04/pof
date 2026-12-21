@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { jointPosition, worldJoints, type Vec3 } from '@pof-std/engine-motion';
+import { jointPosition, jointRotation, quatRotate, worldJoints, type Vec3 } from '@pof-std/engine-motion';
 import { playback, rig, score } from '../src/rollScore.ts';
 import { Ground } from '../src/liveGround.ts';
 import { advanceStride, jogging, startStride } from '../src/liveStride.ts';
@@ -105,6 +105,27 @@ it('places both wrists over the same contacts while the shoulders pass above the
       expect(positions.length).toBeGreaterThanOrEqual(3);
       const [x,,z] = positions[0];
       for (const [u,,v] of positions) expect(Math.hypot(u-x,v-z)).toBeLessThan(0.002);
+    }
+  }
+});
+
+it('lines up both palms with the terrain on an oblique incline', () => {
+  const slope = new Ground([{ type:'ramp',axis:'x',min:[-4,-6],max:[4,6],h0:0,h1:2.4 }]);
+  const t = { x:0,z:0,speed:3.75,yaw:0.6 };
+  const n = slope.normal(0,0,0.12);
+  for (const phase of [0.23,1.23]) {
+    const roll = launch(rig,slope,t,startStride(rig,slope,t,phase),t.yaw);
+    const predict = rollFilter(action,rig,slope,roll);
+    for (roll.age=1; roll.age<=20; roll.age++) {
+      const pose = predict();
+      if (roll.age!==20) continue;
+      const frame = worldJoints(pose,rig);
+      for (const side of ['l','r'] as const) {
+        const q = jointRotation(frame,`hand.${side}`);
+        const up = quatRotate(q,[side==='l' ? 1 : -1,0.075,0.1]);
+        const dot = up[0]*n[0]+up[1]*n[1]+up[2]*n[2];
+        expect(dot/Math.hypot(...up)).toBeCloseTo(1,5);
+      }
     }
   }
 });
