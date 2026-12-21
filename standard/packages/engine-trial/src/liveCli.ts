@@ -11,7 +11,6 @@ installResolveHook();
 const pack = exchange ? (await import('./kestrelCook.ts')).cookCast(exchange) : undefined;
 const course: Course = JSON.parse(readFileSync(courseFile, 'utf8'));
 const rows: number[][] = JSON.parse(readFileSync(fitFile, 'utf8'));
-course.stations = course.stations.map(({ primitives }) => ({ primitives }));
 const local = (p: string) => fileURLToPath(new URL(p, import.meta.url)).replaceAll('\\', '/');
 const result = await build({
   define: { __KESTREL__: JSON.stringify(!!pack) },

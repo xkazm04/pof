@@ -6,6 +6,10 @@ import { player, record } from '../src/liveMotion.ts';
 import { makeStage } from '../src/liveStage.ts';
 import type { Body, Input, PoofTest, Setup } from '../src/liveContract.ts';
 
+interface PlayCourse extends Course {
+  stations: (Course['stations'][number] & { id: string; z: number })[];
+}
+
 declare const __KESTREL__: boolean;
 declare global {
   interface Window { poofTest: PoofTest }
@@ -13,7 +17,7 @@ declare global {
 const canvas = document.querySelector('canvas')!;
 const help = document.querySelector('aside')!;
 const source = document.getElementById('data')!;
-const payload = JSON.parse(source.textContent!) as { course: Course; rows: number[][]; pack?: PackedCast };
+const payload = JSON.parse(source.textContent!) as { course: PlayCourse; rows: number[][]; pack?: PackedCast };
 source.remove();
 const { course, rows } = payload;
 const ground = new Ground(course.stations.flatMap(s => s.primitives));
@@ -40,15 +44,28 @@ function advance(inputs: Input[], capture: boolean) {
 const down = new Set<string>();
 let roll = false, hit = false, aim: XZ | undefined;
 let body: Body = 'A', station = 2;
-const lanes = [0,60,120,180,240,297];
+const camera: Setup['camera'] = { mode:'gameplay',follow:0 };
+let slow = false;
+const marker = document.getElementById('aim')!;
+const terrain: Record<string,string> = {
+  flat:'Flat', slope10:'10° slope', slope20:'20° slope', step:'15 cm step', rock:'Rocks', bank15:'15° ridge',
+};
+
+function clearAim() {
+  marker.hidden = true;
+  aim = undefined;
+}
 
 function restart() {
-  const z = lanes[station];
+  const { z,id } = course.stations[station];
+  roll = hit = false;
   reset({
     actors: [{ body, position: [-2, ground.height(-2,z), z], facing: [1,0], speed:0 }],
-    camera: { mode: 'gameplay', follow: 0 },
+    camera,
   });
-  help.innerHTML = '<b>WASD / arrows</b> move &nbsp; <b>Mouse</b> aim &nbsp; <b>Space</b> roll &nbsp; <b>H</b> hit &nbsp; <b>1–6</b> course &nbsp; <b>B</b> body';
+  document.getElementById('number')!.textContent = String(station+1).padStart(2,'0');
+  document.getElementById('terrain')!.textContent = terrain[id] ?? id;
+  document.getElementById('body')!.textContent = 'Body '+body;
 }
 
 function controls() {
@@ -58,26 +75,55 @@ function controls() {
     if (e.code === 'Space') roll = true;
     if (e.code === 'KeyH') hit = true;
     if (e.code === 'KeyB') { body = body === 'A' ? 'B' : 'A'; restart(); }
-    if (/^[1-6]$/.test(e.key)) { station = Number(e.key) - 1; restart(); }
+    const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+    if (digit && Number(digit[1])<=course.stations.length) { station = Number(digit[1])-1; restart(); }
     if (e.code === 'KeyR') restart();
+    if (e.code === 'KeyC') {
+      camera.mode = camera.mode==='gameplay' ? 'side' : 'gameplay';
+      const side = camera.mode==='side';
+      document.getElementById('side')!.hidden = !side;
+      marker.classList.toggle('side',side);
+    }
+    if (e.code === 'KeyT') {
+      slow = !slow;
+      document.getElementById('slow')!.hidden = !slow;
+    }
   });
   document.addEventListener('keyup', e => down.delete(e.code));
-  window.addEventListener('blur', () => down.clear());
-  canvas.addEventListener('pointermove', e => {
-    const x = window.innerWidth / 2 - e.clientX, z = (window.innerHeight / 2 - e.clientY) / Math.sin(50*Math.PI/180);
-    const d = Math.hypot(x,z);
-    aim = d > 22 ? [x/d,z/d] : undefined;
+  window.addEventListener('blur', () => {
+    down.clear();
+    roll = hit = false;
+    clearAim();
   });
+  // Keep the stick directions and aim plane fixed when switching
+  // to the side view to inspect contact.
+  const sine = Math.sin(course.cameras.gameplay.pitchDownDeg*Math.PI/180);
+  canvas.addEventListener('pointermove', e => {
+    if (!manual) return;
+    const rect = canvas.getBoundingClientRect();
+    const h = Math.min(rect.height,rect.width*canvas.height/canvas.width);
+    const x = rect.left+rect.width/2-e.clientX, y = rect.top+rect.height/2-e.clientY;
+    if (Math.abs(x)>h*canvas.width/(2*canvas.height) || Math.abs(y)>h/2 || Math.hypot(x,y)<0.04*h) {
+      clearAim();
+      return;
+    }
+    const z = y/sine, d = Math.hypot(x,z);
+    aim = [x/d,z/d];
+    marker.style.transform = 'rotate('+Math.atan2(-y,-x)+'rad)';
+    marker.hidden = false;
+  });
+  canvas.addEventListener('pointerleave',clearAim);
+  window.addEventListener('resize',clearAim);
   const held = (a: string, b: string) => +(down.has(a) || down.has(b));
   let then = performance.now(), budget = 1;
   function play(now: number) {
     if (!manual) return;
-    budget += Math.min(5, (now-then)*0.06);
+    budget += Math.min(5, (now-then)*(slow ? 0.03 : 0.06));
     then = now;
     while (budget >= 1) {
       const x = held('KeyA','ArrowLeft') - held('KeyD','ArrowRight');
       const z = held('KeyW','ArrowUp') - held('KeyS','ArrowDown');
-      const speed = down.has('ShiftLeft') ? 4.5 : 3.5;
+      const speed = held('ShiftLeft','ShiftRight') ? 4.5 : 3.5;
       const k = speed / Math.max(1, Math.hypot(x,z));
       const stick: XZ = roll && aim ? [aim[0]*speed, aim[1]*speed] : [x*k,z*k];
       advance([{ stick, roll, hit: hit ? { from: aim ?? [0,1] } : null }], false);
