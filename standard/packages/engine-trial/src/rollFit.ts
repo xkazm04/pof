@@ -388,7 +388,7 @@ function rollLimits(scale: number) {
   // immediately bend it back as the sole changes the point of support.
   for (const [channel,from,to,sign] of [
     [13,26,36,1], [13,46,60,1], [20,44,61,1], [20,64,80,-1],
-    [16,61,65,1], [28,37,44,-1], [30,36,44,1], [35,53,64,-1],
+    [16,61,65,1], [28,37,44,-1], [29,58,66,1], [30,36,44,1], [35,53,64,-1],
   ]) limits.push({
     channel,from,to,order:1,min:sign>0 ? 0.06 : -12,max:sign>0 ? 12 : -0.06,tolerance:0.038*scale,
   });

@@ -1,10 +1,11 @@
 import type { JointName, Vec3 } from '@pof-std/engine-motion';
 import { wristEdge, wristSamples } from './hands.ts';
+import { sewCap } from './shoulder.ts';
 import { hingeSkin } from './bendSkin.ts';
 import { bronze, cheek, chestnut, gold, hide, ink, lagoon, olive, oxblood, pool, saddle, shade, straw, tide } from './dyes.ts';
 import { compass } from './fastenings.ts';
 import { blend, type Ink, type Pattern, type Skin, type Stitch } from './dressMesh.ts';
-import { add, mix, ramp, scale, sides, sub, TAU, type Side } from './dressRig.ts';
+import { inFrame, mix, ramp, scale, sides, sub, TAU, type Side } from './dressRig.ts';
 
 const N = wristSamples;
 type Row = [d: number, x: number, z: number, centre: number, dye: Ink];
@@ -20,17 +21,8 @@ function arm(pattern: Pattern, side: Side) {
   const inside = hingeSkin(rig,twist,elbow,0.060,[0,0.056,0.113,0.188],0.067);
   const mid = rig.bend('pronate.'+side,elbow,roll,0.5);
 
-  // The sleeve cap is sewn past the armhole. It rotates at the shoulder
-  // centre and carries the short sleeve instead of drawing the axilla out
-  // into a long thin triangle on a reach.
   const pad = side === 'r';
   const cap: Row[] = [
-    [0.072,0.016,0.018,0,lagoon],
-    [0.064,0.040,0.043,0,lagoon],
-    [0.045,0.061,0.061,0,lagoon],
-    [0.015,0.072,0.074,0,pool],
-    [-0.020,0.074,0.075,0,lagoon],
-    [-0.055,0.071,0.072,-0.002,lagoon],
     [-0.098,0.064,0.066,-0.002,lagoon],
     [-0.124,0.061,0.064,0,tide],
     [-0.141,0.065,0.067,0,pool],
@@ -46,13 +38,7 @@ function arm(pattern: Pattern, side: Side) {
   ];
   // A shaped leather yoke identifies the rolling shoulder. Its turned edge
   // and the linen share their seam even at maximum protraction.
-  if (pad) cap.splice(0,8,
-    [0.079,0.017,0.019,0,hide],
-    [0.072,0.043,0.046,0,hide],
-    [0.052,0.066,0.067,0,saddle],
-    [0.021,0.079,0.080,0,chestnut],
-    [-0.017,0.082,0.082,0,saddle],
-    [-0.055,0.080,0.081,-0.002,saddle],
+  if (pad) cap.splice(0,2,
     [-0.082,0.076,0.078,-0.002,chestnut],
     [-0.089,0.075,0.078,-0.002,oxblood],
     [-0.093,0.078,0.080,-0.002,bronze],
@@ -74,24 +60,23 @@ function arm(pattern: Pattern, side: Side) {
     const c = scale(dye,0.89+0.12*sign*Math.sin(a)+0.05*Math.cos(5*a+11*y));
     return { p,w,c,uv:[a/TAU,(d+0.22)/0.31] };
   };
-  const top = pad ? 12 : cap.length-1;
-  pattern.part((pad ? 'guard.' : 'cap.')+side, () => {
-    const start = pattern.grid(N,top,(u,_v,_i,j) => sleeve(TAU*u,j),{ loop:true, flip:true });
-    const apex = pattern.vertex({ p:rig.at(shoulder,0,pad ? 0.081 : 0.074,0),w:shoulder,c:cap[0][4] });
-    for (let i=0; i<N; i++) pattern.indices.push(apex,start+i,start+i+1);
+  const top = pad ? 6 : cap.length-1;
+  const sew = pattern.part((pad ? 'guard.' : 'cap.')+side, () => {
+    const mount = sewCap(pattern,side,a=>sleeve(a,0));
+    pattern.grid(N,top,(u,_v,_i,j) => mount.sew(sleeve(TAU*u,j)),{ loop:true, flip:true });
     if (pad) {
-      const origin = rig.at(shoulder);
-      const axis = (v: Vec3) => sub(rig.at(shoulder,...v),origin);
-      compass(pattern,rig.at(shoulder,sign*0.082,-0.026,0),0.033,
-        axis([0,0,-sign]),axis([0,1,0]),shoulder);
+      const axis = (v: Vec3) => sub(inFrame(mount.bind,v),mount.bind.p);
+      compass(pattern,inFrame(mount.bind,[sign*0.082,0,0]),0.033,
+        axis([0,0,-sign]),axis([0,1,0]),mount.w);
       for (const dir of [-1,1]) {
         const p = rig.at(shoulder,0.066*sign,-0.068,dir*0.042);
-        pattern.oval(p,[0.0065,0.0065,0.0065],gold,shoulder,8,4);
+        pattern.oval(p,[0.0065,0.0065,0.0065],gold,mount.feed(shoulder,0.068),8,4);
       }
     }
+    return mount.sew;
   });
   if (pad) pattern.part('sleeve.'+side, () => {
-    pattern.grid(N,cap.length-top-1,(u,_v,_i,j) => sleeve(TAU*u,j+top),{ loop:true, flip:true });
+    pattern.grid(N,cap.length-top-1,(u,_v,_i,j) => sew(sleeve(TAU*u,j+top)),{ loop:true, flip:true });
   });
 
   // Positive distances run from the elbow to the shoulder. Negative distances
@@ -135,7 +120,7 @@ function arm(pattern: Pattern, side: Side) {
     }
     return [curve(0),curve(1),curve(2),curve(3),mix(b[4],c[4],t)];
   }
-  const upperCuff = (a: number) => sleeve(a,cap.length-1);
+  const upperCuff = (a: number) => sew(sleeve(a,cap.length-1));
   const tilt = (a: number,d: number) => 0.012*ramp(-0.184,-0.07,d)*sign*Math.sin(a);
   // Let the two turned edges meet the skin on exactly the same curve.
   // Carry the cut of each cuff into the upper arm and forearm.

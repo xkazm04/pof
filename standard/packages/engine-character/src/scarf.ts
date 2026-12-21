@@ -77,6 +77,7 @@ export function scarf(pattern: Pattern) {
       const last = ramp(folds.length-4,folds.length-1,j);
       const p = mix(outer,inner,last);
       const support = blend(blend(collar,pressed,ramp(0.34,0.93,c)),'neck',last*ramp(0.018,0.08,d));
+      p[0] *= 1-ramp(0.66,0.96,Math.abs(s))*ramp(0.96,0,t)*(s>0 ? 0.18 : 0.11);
       const w = blend(b.w,support,ramp(0,1.02,t));
       const wash = 0.88+0.10*c+0.09*Math.sin(4*a+5*h)+0.04*Math.sin(12*a-3*h);
       return { p,c:scale(dye,wash),w,uv:[u,v] };

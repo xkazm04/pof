@@ -79,12 +79,13 @@ export class Pattern {
 
   constructor(rig: DressRig) { this.rig = rig; }
 
-  part(name: string, draw: () => void): void {
+  part<T>(name: string, draw: () => T): T {
     const first = this.indices.length;
-    draw();
+    const result = draw();
     const count = this.indices.length - first;
     if (count === 0 || this.groups.length >= 256) throw new RangeError('Invalid part ' + name);
     this.groups.push({ first, count, name });
+    return result;
   }
 
   vertex(v: Stitch): number {
@@ -94,14 +95,21 @@ export class Pattern {
 
   /** Row-major patches. Increasing u crossed with increasing v points out of the cloth. */
   grid(nx: number, ny: number, at: (u: number, v: number, i: number, j: number) => Stitch,
-    options: { loop?: boolean; flip?: boolean } = {}): number {
+    options: { loop?: boolean; flip?: boolean; omit?: (i: number,j: number)=>boolean } = {}): number {
     const start = this.vertices.length;
+    const ids = new Int32Array((nx+1)*(ny+1));
     for (let j = 0; j <= ny; j++) {
       for (let i = 0; i <= nx; i++) {
-        const d = this.vertex(at(i/nx, j/ny, i, j));
-        if (options.loop && i === nx) this.pairs.push([d-nx,d]);
+        const k = j*(nx+1)+i;
+        if (options.omit?.(i,j)) {
+          ids[k] = -1;
+          continue;
+        }
+        const d = ids[k] = this.vertex(at(i/nx, j/ny, i, j));
+        if (options.loop && i === nx) this.pairs.push([ids[k-nx],d]);
         if (i === 0 || j === 0) continue;
-        const a = d-nx-2, b = a+1, c = d-1;
+        const a = ids[k-nx-2], b = ids[k-nx-1], c = ids[k-1];
+        if (a<0 || b<0 || c<0) continue;
         if (options.flip) this.indices.push(a,d,b, a,c,d);
         else this.indices.push(a,b,d, a,d,c);
       }

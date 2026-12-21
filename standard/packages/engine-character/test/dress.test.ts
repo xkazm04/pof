@@ -4,6 +4,7 @@ import { skinDirections, skinPositions } from '@pof-std/engine-render3d';
 import { bagDeflection, COURIER, buildCourier, checkSkinnedMesh, foldedTriangles } from '../src/index.ts';
 import { DressRig } from '../src/dressRig.ts';
 import { Pattern } from '../src/dressMesh.ts';
+import { armholeSamples } from '../src/shoulder.ts';
 import { wristSamples } from '../src/hands.ts';
 import { boots } from '../src/boots.ts';
 import { cuffSize, trousers } from '../src/trousers.ts';
@@ -80,11 +81,11 @@ describe('courier, assembled mesh', () => {
     expect(mesh.groups.map(g=>g.name)).toContain('guard.r');
   });
 
-  it('matches positions and packed skin weights at the sleeve, bracer and boot cuffs', () => {
+  it('matches positions and packed skin weights at the armholes and cuffs', () => {
     const rings = new Map<string,Set<string>>();
     for (let i=0; i<mesh.labels.length; i++) {
       const name = mesh.groups[mesh.labels[i]].name;
-      if (name!=='trousers' && !/^(cap|sleeve|arm|bracer|palm|shaft)\./.test(name)) continue;
+      if (name!=='trousers' && name!=='jerkin' && !/^(cap|guard|sleeve|arm|bracer|palm|shaft)\./.test(name)) continue;
       if (!rings.has(name)) rings.set(name,new Set());
       rings.get(name)!.add([
         ...mesh.positions.subarray(3*i,3*i+3),
@@ -95,8 +96,11 @@ describe('courier, assembled mesh', () => {
     for (const s of ['l','r']) {
       const shaft = rings.get('shaft.'+s)!;
       expect([...shaft].filter(v=>rings.get('trousers')!.has(v))).toHaveLength(cuffSize);
-      const parts = [s==='l' ? 'cap' : 'sleeve','arm','bracer','palm'].map(key=>key+'.'+s);
-      for (let i=0; i<3; i++) {
+      const cap = s==='l' ? 'cap' : 'guard';
+      const edge = rings.get(cap+'.'+s)!;
+      expect([...edge].filter(v=>rings.get('jerkin')!.has(v))).toHaveLength(armholeSamples);
+      const parts = [...(s==='l' ? [cap] : [cap,'sleeve']),'arm','bracer','palm'].map(key=>key+'.'+s);
+      for (let i=0; i<parts.length-1; i++) {
         const a = rings.get(parts[i])!, b = rings.get(parts[i+1])!;
         expect([...a].filter(v=>b.has(v)).length,parts[i]).toBe(wristSamples);
       }

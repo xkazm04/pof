@@ -29,8 +29,8 @@ export function buildCourier(rig: RigInstance) {
   const dress = new DressRig(rig);
   const pattern = new Pattern(dress);
   const legs = trousers(pattern, COURIER, 0.975);
-  tunic(pattern);
-  fastenings(pattern);
+  const vest = tunic(pattern);
+  fastenings(pattern,vest);
   boots(pattern, legs);
   arms(pattern);
   hands(pattern);

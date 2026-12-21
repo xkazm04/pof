@@ -1,6 +1,6 @@
 import type { Vec3 } from '@pof-std/engine-motion';
 import { bronze, gold, hide, ink, lagoon, linen, oxblood, shine, straw, tide } from './dyes.ts';
-import { blend, type Ink, type Pattern, type Skin } from './dressMesh.ts';
+import { blend, type Ink, type Pattern, type Skin, type Stitch } from './dressMesh.ts';
 import { add, cross, mix, scale, TAU, unit } from './dressRig.ts';
 import { panelAt, spineSkin } from './tunic.ts';
 
@@ -22,7 +22,7 @@ export function compass(pattern: Pattern, p: Vec3, size: number, x: Vec3, y: Vec
   pattern.oval(add(p,scale(z,size*0.10)),[0.35*size,0.35*size,0.21*size],lagoon,w,12,6,[x,y,z]);
 }
 
-export function fastenings(pattern: Pattern) {
+export function fastenings(pattern: Pattern, vest: (column: number,row: number) => Stitch) {
   const centre = 1.061;
   const edge: [number,number,Ink][] = [
     [2.78,-0.002,ink],[2.83,0.009,hide],[2.95,0.010,oxblood],
@@ -59,7 +59,7 @@ export function fastenings(pattern: Pattern) {
     for (const j of [10.5,11.8,12.95]) {
       for (const side of [-1,1]) {
         const end = (i: number, row: number) => {
-          const { p,w } = panelAt(4.4*i,row);
+          const { p,w } = vest(3.9*i,row);
           return { p:add(p,[0,0,0.002]),w };
         };
         const a = end(side,j), b = end(-side,j+0.88);
@@ -67,9 +67,12 @@ export function fastenings(pattern: Pattern) {
         pattern.oval(b.p,[0.008,0.007,0.0045],bronze,b.w,8,4);
         pattern.cord(Array.from({ length:7 },(_,i) => {
           const t = i/6;
-          const arch = Math.sin(t*Math.PI)*(side<0 ? 0.011 : 0.019);
-          return { p:add(mix(a.p,b.p,t),[0,-0.002*Math.sin(t*Math.PI),arch]),
-            c:side<0 ? straw : linen, w:blend(a.w,b.w,t), r:0.0033 };
+          const centre = vest(0,j+0.88*t);
+          const edge = mix(a.p,b.p,t);
+          const bow = Math.sin(t*Math.PI);
+          const z = centre.p[2]+(side<0 ? 0.009 : 0.016);
+          const p: Vec3 = [edge[0],edge[1]-0.002*bow,edge[2]+(z-edge[2])*bow**0.72];
+          return { p,c:side<0 ? straw : linen, w:blend(blend(a.w,b.w,t),centre.w,bow), r:0.003 };
         }),5);
       }
     }

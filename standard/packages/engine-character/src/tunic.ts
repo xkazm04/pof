@@ -1,6 +1,7 @@
 import type { JointName, Vec3 } from '@pof-std/engine-motion';
 import { chestnut, hide, lagoon, oxblood, pool, saddle, straw, tide } from './dyes.ts';
 import { blend, type Ink, type Pattern, type Skin, type Stitch } from './dressMesh.ts';
+import { armhole } from './shoulder.ts';
 import { add, mix, rad, ramp, round, scale, TAU } from './dressRig.ts';
 
 /** Each bend spans the gap to the adjacent vertebra. The belt lies over a
@@ -68,16 +69,16 @@ function rib(j: number, index: number): Stitch {
 }
 
 /** Follow a meridian of the vest at a fractional angular column and height row. */
-export function panelAt(column: number, row: number): Stitch {
+export function panelAt(column: number, row: number, sample = rib): Stitch {
   const join = (a: Stitch,b: Stitch,t: number): Stitch => ({
     p: mix(a.p,b.p,t), c:mix(a.c,b.c,t), w:blend(a.w,b.w,t),
   });
   const a = Math.floor(column), b = Math.floor(row);
-  const line = (j: number) => join(rib(j,a),rib(j,Math.min(N/2,a+1)),column-a);
+  const line = (j: number) => join(sample(j,a),sample(j,Math.min(N/2,a+1)),column-a);
   return join(line(b),line(Math.min(body.length-1,b+1)),row-b);
 }
 
-export function tunic(pattern: Pattern): void {
+export function tunic(pattern: Pattern) {
   // Start with the common seam. The underside of the turned hem uses exactly
   // the same weights as the seat. A gap here is most visible in the tuck.
   const phi = (p: Vec3) => Math.atan2(p[0],p[2]);
@@ -102,12 +103,33 @@ export function tunic(pattern: Pattern): void {
   pattern.part('hem', () => {
     pattern.grid(N,hem.length-1,(_u,_v,i,j) => cut(i,j),{ loop:true });
   });
+  // Keep the actual relaxed stitches so eyelets can sit flush.
+  const front: number[] = [];
   pattern.part('jerkin', () => {
+    const patch: number[] = [];
     pattern.grid(N,body.length,(_u,_v,i,j) => {
       if (j===0) return cut(i,hem.length-1);
-      const stitch = rib(j-1,i-N/2);
+      const k = i-N/2, row = j-1;
+      front[row*(N+1)+i] = pattern.vertices.length;
+      const col = Math.abs(k);
+      const side = k>0 ? 'l' : 'r';
+      if (col>=6 && col<=18 && row>=13 && row<=19) {
+        const index = col===6 ? row-16 : col===18 ? 34-row : row===19 ? col-3 : 39-col;
+        return { ...armhole(pattern.rig,side,Math.sign(k)*index), c:oxblood, uv:[k/N+0.5,(body[row][0]-0.95)/0.53] };
+      }
+      const stitch = rib(row,k);
       stitch.w = blend(waist(i).w,stitch.w,ramp(0.953,1.047,stitch.p[1]));
+      const across = Math.max(0,6-col,col-18);
+      const above = Math.max(0,row-19);
+      const closeness = ramp(4.5,0,Math.hypot(across,above))*ramp(11,15,row);
+      if (closeness>0) {
+        if (row!==20) patch.push(pattern.vertices.length);
+        stitch.w = blend(stitch.w,`clavicle.${side}`,0.86*closeness);
+      }
       return stitch;
-    }, { loop:true });
+    }, { loop:true,omit:(i,j)=>Math.abs(i-N/2)>6 && Math.abs(i-N/2)<18 && j>14 && j<20 });
+    pattern.relax(patch,7,0.44);
   });
+  const sample = (j: number,k: number) => pattern.vertices[front[j*(N+1)+k+N/2]];
+  return (column: number,row: number) => panelAt(column,row,sample);
 }
