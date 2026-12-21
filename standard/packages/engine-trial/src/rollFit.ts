@@ -130,6 +130,26 @@ export const dressedContacts: Contact[] = [
 // Recovery guides sampled at 60 Hz. Pitch is measured down from level
 // from tick 55. From 57 the guard height and trailing wrist limit are
 // in metres, relative to the floor and to the forward path respectively.
+// Left wrist in the frame translating with the courier. Keep one
+// shallow sweep around the knee as the right hand rises into guard.
+const sweep = [
+  [0.42,0.17,-0.11],[0.44,0.24,-0.16],[0.45,0.30,-0.19],
+  [0.46,0.35,-0.18],[0.47,0.39,-0.15],[0.49,0.42,-0.11],
+  [0.51,0.45,-0.06],[0.53,0.47,-0.02],[0.54,0.49,0.02],
+  [0.55,0.50,0.06],[0.55,0.50,0.10],[0.54,0.49,0.14],
+  [0.53,0.46,0.18],[0.51,0.42,0.20],[0.50,0.38,0.21],
+  [0.48,0.35,0.20],[0.45,0.34,0.16],[0.42,0.34,0.11],
+  [0.40,0.36,0.05],[0.39,0.40,-0.01],[0.38,0.45,-0.07],
+];
+// Right wrist sweeps outside the lead knee, then closes into guard.
+const lead = [
+  [-0.20,0.22,-0.23],[-0.23,0.29,-0.28],[-0.26,0.37,-0.30],
+  [-0.28,0.45,-0.29],[-0.30,0.53,-0.24],[-0.31,0.59,-0.18],
+  [-0.31,0.64,-0.10],[-0.31,0.68,-0.02],[-0.30,0.71,0.06],
+  [-0.29,0.73,0.14],[-0.28,0.74,0.21],[-0.27,0.74,0.28],
+  [-0.25,0.72,0.35],[-0.23,0.69,0.41],[-0.22,0.66,0.46],
+  [-0.21,0.64,0.50],[-0.21,0.63,0.53],[-0.22,0.63,0.54],
+];
 const chinDown = [5,6,8,10,11,12,13,15,16,16,15,14,13,12,10,8,7,6,5];
 const guardHeight = [0.74,0.75,0.73,0.70,0.68,0.67,0.66,0.66,0.67,0.69,0.72,0.75,0.78,0.82,0.87,0.92,0.97];
 const trailLimit = [0.21,0.18,0.14,0.12,0.11,0.10,0.08,0.04,-0.01,-0.07,-0.13,-0.19,-0.24,-0.28,-0.30,-0.31,-0.32];
@@ -221,6 +241,20 @@ function objective(t: number, row: readonly number[], source: readonly number[],
       const forward = quatRotate(jointRotation(world,'head'),[0,0,1]);
       fit(forward[0],0.063);
     }
+    if (between(t,47,64)) {
+      const [x,y,z] = lead[t-47];
+      const hand = jointPosition(world,'hand.r');
+      fit(hand[0]-x,0.035);
+      fit(hand[1]-y,0.019);
+      fit(hand[2]-course(t)[2]-z,0.022);
+    }
+    if (between(t,48,68)) {
+      const [x,y,z] = sweep[t-48];
+      const hand = jointPosition(world,'hand.l');
+      fit(hand[0]-x,0.029);
+      fit(hand[1]-y,0.012);
+      fit(hand[2]-course(t)[2]-z,0.018);
+    }
     if (between(t,57,73)) {
       // Draw the left hand back as the right comes up into a guard.
       const k = t-57;
@@ -236,6 +270,30 @@ function objective(t: number, row: readonly number[], source: readonly number[],
       fit(dressed.toe[0]-0.18,tol);
       fit(dressed.toe[2]-2.59,tol);
       if (t===62) fit(Math.min(0,y['foot.l']-0.016),0.002*precision);
+    }
+    if (between(t,46,56)) {
+      // Chase the rolling shoulder with the right heel. Keep the left
+      // knee folded until the recovery foot turns under the pelvis.
+      const rise = Math.min(1,(t-45)/6);
+      fit(Math.min(0,row[13]-38-72*rise),2.8);
+      fit(Math.min(0,row[20]-84-49*rise),2.8);
+      fit(Math.min(0,row[10]-111+3*Math.abs(t-50)),3.6);
+      fit(Math.min(0,row[17]-119+3*Math.abs(t-52)),3.3);
+    }
+    if (between(t,44,68)) {
+      for (const [k,r] of [[0.172,0.061],[0.22,0.083],[0.28,0.087]]) {
+        const [x,y,z] = point(world,'thigh.r',0,-k,0);
+        for (const v of dressed.bag) {
+          fit(Math.min(0,Math.hypot(x-v[0],y-v[1],z-v[2])-r),0.0028*Math.sqrt(precision));
+        }
+      }
+      // Leave space for the belt as the knee turns in beside the hip.
+      const opening = Math.max(0,5-row[18]);
+      fit(Math.max(0,row[17]+0.32*opening-124.7),0.32);
+    }
+    if (between(t,48,49)) {
+      fit(y['blade.r']-0.002,0.00112*precision);
+      fit(Math.min(0,y['neck']-0.010),0.00072*precision);
     }
     fitDress(t,row,y,precision,fit);
     wardrobeClearance(world,t,(gap,scale)=>fit(gap,scale*Math.sqrt(precision)));
@@ -272,6 +330,18 @@ function objective(t: number, row: readonly number[], source: readonly number[],
       } else {
         fit(tip[1] - (p.settle - t) * 0.04, 0.026 * precision);
       }
+      // During the flat part of stance let the ankle settle once,
+      // with a shallow compression under body weight, before the
+      // forefoot pivot. Keep a little freedom for the toe break.
+      const flat = p.settle ?? p.start;
+      const hinge = p.lift-(p.settle ? 2 : 1);
+      if (dressed && between(t,flat,hinge)) {
+        const u = (t-flat)/(hinge-flat);
+        const ankle = jointPosition(world,`foot.${s}`);
+        fit(ankle[0]-p.x-(s==='l' ? 1 : -1)*0.0007*u,0.00056*precision);
+        fit(ankle[1]-0.0695-0.0015*(2*u-1)**2,0.00039*precision);
+        fit(ankle[2]-p.z-0.0017*(u-0.5),0.00045*precision);
+      }
       if (delta === 0) fit(row[legBase(s) + 5], 2.0 * precision);
     }
   }
@@ -296,7 +366,7 @@ function objective(t: number, row: readonly number[], source: readonly number[],
       fit(Math.min(0,y[`fingers.${s}`]-0.0075),0.0008*precision);
     }
     if (delta <= 3) {
-      const tolerance = delta === 0 ? (dressed ? 0.0019 : 0.0038) * precision : 0.017 * delta * delta;
+      const tolerance = delta === 0 ? (dressed ? 0.0019 : 0.0038) * precision : (dressed ? 0.010 : 0.017) * delta * delta;
       fit(base[0] - (right ? -0.228 : floor ? 0.341 : 0.302), tolerance);
       fit(base[2] - (right ? 1.385 : floor ? 1.54 : 1.48), tolerance);
       if (!delta) {
@@ -304,6 +374,16 @@ function objective(t: number, row: readonly number[], source: readonly number[],
         fit(finger[1] - 0.017, 0.004 * precision);
         fit(palm[1] - base[1] + 0.05, 0.0023 * precision);
         if (dressed) {
+          // Let the pads take pressure and roll back out. Avoid an
+          // alternating error around a stationary wrist target as the
+          // supporting digit changes.
+          const u = (2*t-start-end)/(end-start);
+          const x = right ? -0.228+0.0015*u*u : 0.341+0.002*u;
+          const z = right ? 1.3855-0.002*u*u : 1.541-0.003*u*u+0.001*u;
+          const height = right ? 0.032+0.003*u*u-0.001*u : 0.0305+0.005*u*u-0.0013*u;
+          fit(base[0]-x,0.00052*precision);
+          fit(base[2]-z,0.00052*precision);
+          fit(base[1]-height,0.00085*precision);
           // A wrist pin by itself lets the fingers draw a wide arc on
           // the ground. Hold a second point out at the knuckles.
           fit(finger[0] - (right ? -0.093 : 0.319), 0.0025*precision);
@@ -338,12 +418,16 @@ function objective(t: number, row: readonly number[], source: readonly number[],
   }
   if (!floor && between(t, 47, 49)) fit(Math.min(0, y['blade.l'] - y['blade.r'] - 0.11), 0.008);
   if (!floor && between(t, 56, 59)) fit(Math.min(0, y['seat.r'] - y['seat.l'] - 0.046), 0.003);
-  if (between(t, 43, 48)) {
+  if (between(t, 43, dressed ? 45 : 48)) {
     // At push-off the right leg unfolds behind the dive before the heel chases the hip.
     fit(Math.max(0, row[13] - 33 - 3 * (t - 43)), 6);
   }
   if (between(t, 52, 57)) fit(Math.min(0, row[17] - 126), 1.65);
-  if (t <= 25 || t >= 78) fit(row[0] - source[0], 0.62);
+  if (dressed && between(t,69,87)) {
+    const ease = Math.sin((t-69)*Math.PI/18);
+    fit(row[0]-source[0]+5.0*ease,0.8);
+  }
+  if (t <= 25 || (t >= 78 && (!dressed || t>=88))) fit(row[0] - source[0], 0.62);
   if (between(t, 29, 38)) {
     const ideal = Math.min(0.45, 0.25 + 0.032 * (t - 29));
     for (const s of SIDES) {
@@ -384,6 +468,16 @@ export function rehearse(iterations: number, log?: (step: FitStep) => void): num
 
 function rollLimits(scale: number) {
   const limits = motionLimits(scale);
+  // Target a hand catch and a progressive transfer from pelvis to
+  // heel, leaving the feet loaded for the push into the next stride.
+  const g = GRAVITY*100/3600;
+  for (const [from,to,low,high,tolerance] of [
+    [28,37,0.36,2.4,0.031], [38,42,0.67,3.2,0.040],
+    [47,51,0.86,3.9,0.038], [52,56,1.7,4.2,0.035], [57,60,1.4,3.5,0.024],
+    [61,64,1.56,3.4,0.022], [65,67,0.82,2.8,0.020], [68,70,0.35,2.0,0.016], [71,75,0.17,2,0.013], [76,81,0,0,0.008],
+  ]) limits.push({
+    channel:0,order:2,from,to,min:(low-1)*g,max:(high-1)*g,tolerance:tolerance*scale,
+  });
   // One weight shift per catch. In particular do not unbend a knee and
   // immediately bend it back as the sole changes the point of support.
   for (const [channel,from,to,sign] of [
@@ -416,7 +510,15 @@ export function dressFit(start: number[][], iterations: number, log?: (step: Fit
       seed, acceleration, limits: rollLimits(precision), jerk: acceleration.map(x=>x*0.85),
       speed: acceleration.map(x=>x*12),
       errors: (t,row) => objective(t,row,action[t],precision,floor),
-      transition: (_,a,b)=>angularCost(a,b,precision),
+      transition: (t,a,b)=>{
+        const error = angularCost(a,b,precision);
+        if (between(t,47,59)) {
+          const tolerance = (t<48 ? 0.006 : 0.0038)*Math.sqrt(precision);
+          const slide = floor.drift(t,a,b);
+          for (const distance of (t===47 ? slide.slice(2) : slide)) error.push(distance/tolerance);
+        }
+        return error;
+      },
     }, iterations, log);
   }
   return seed;

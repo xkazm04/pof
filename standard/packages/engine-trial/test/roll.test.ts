@@ -98,6 +98,31 @@ describe('the courier dodge', () => {
     expect(p0.every((x,j)=>Math.abs(a[j]+b[j]-2*x)<1e-7)).toBe(true);
   });
 
+  it('carries contact points across each frame pair and samples the actual satchel', () => {
+    const rows = Array.from({length:LAST+1},(_,t)=>score(t));
+    const fast = floorFit(rows);
+    const {mesh,place} = garment(rows);
+    const group = mesh.groups.findIndex(g=>g.name==='satchel');
+    const bag = Array.from(mesh.labels.keys()).filter(i=>mesh.labels[i]===group);
+    const bottom = (p: Float64Array) => {
+      let v = 0;
+      for (let i=1; i<p.length; i+=3) if (p[i]<p[3*v+1]) v = (i-1)/3;
+      return v;
+    };
+    for (const t of [47,49,53,56,59,64]) {
+      const current = poseAt(t,rows[t]);
+      const a = place(poseAt(t-1,rows[t-1]),t-1);
+      const b = place(current,t);
+      for (const q of fast(current,t).bag) {
+        expect(bag.some(i=>q.every((x,k)=>Math.abs(x-b[i*3+k])<1e-6))).toBe(true);
+      }
+      const deltas = fast.drift(t,rows[t-1],rows[t]);
+      const reference = [bottom(a),bottom(b)].flatMap(i=>[0,2].map(j=>b[i*3+j]-a[i*3+j]));
+      expect(deltas).toHaveLength(4);
+      reference.forEach((v,i)=>expect(deltas[i]).toBeCloseTo(v,6));
+    }
+  });
+
   it('measures a missed plant and excludes the heel outside its lock interval', () => {
     const m = blockoutMetrics(Array.from({ length: LAST + 1 }, (_, t) => score(t)));
     expect(m.drift[0].heel).toBe('unmeasured');

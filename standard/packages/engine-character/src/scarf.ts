@@ -9,11 +9,11 @@ const sun: Ink = [244,137,37];
 
 // Relative climb, folded cloth above the underlying cone (mm), dye.
 const folds: [number,number,Ink][] = [
-  [0,-2,oxblood], [0.009,0,red], [0.017,4,saffron], [0.043,7,sun],
+  [0,-2,oxblood], [0.026,0,red], [0.040,4,saffron], [0.060,7,sun],
   [0.084,8,saffron], [0.096,8,straw], [0.128,9,straw], [0.14,9,saffron],
   [0.24,9,saffron], [0.35,6,red], [0.39,5,red], [0.41,9,saffron],
-  [0.46,14,saffron], [0.54,16,sun], [0.65,13,saffron], [0.72,8,red],
-  [0.75,7,red], [0.76,13,saffron], [0.83,16,saffron], [0.91,15,sun],
+  [0.46,14,saffron], [0.54,16,sun], [0.63,13,saffron], [0.69,10,red],
+  [0.745,9,red], [0.79,13,saffron], [0.83,16,saffron], [0.91,15,sun],
   [0.98,12,saffron], [1,8,saffron], [1,2,red], [1,-3,oxblood],
 ];
 

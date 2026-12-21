@@ -61,9 +61,12 @@ export function sling(pattern: Pattern) {
       const side = ramp(-19,15,x);
       const lift = arch*(2.8+6.6*side*side)
         + 4.8*ramp(15,18,j)*ramp(22,19,j);
-      const p = f.at(x*(1-0.18*arch),0,h-turn+lift);
+      const clear = ramp(10,13,j)*ramp(18,16,j)*ramp(0,-17,x);
+      const p = f.at(x*(1-0.18*arch)+3.5*clear,0,h-turn+lift+1.8*clear);
       const ride = ramp(8,11,j)*ramp(18,15,j)*ramp(-18,10,x);
-      const w = j<=1 || j>=path.length-3 ? 'spine2' : blend(f.skin(p),carrier,ride);
+      const support = f.at(Math.max(-12,Math.min(12,x)),0,0);
+      const carrierWeight = blend(f.skin(support),carrier,ride);
+      const w = blend(carrierWeight,'spine2',Math.max(ramp(4,1,j),ramp(27,31,j)));
       p[1] -= 0.013*ride;
       return { p,c,w,uv:[u,v] };
     },{loop:true});
