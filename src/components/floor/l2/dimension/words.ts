@@ -1,32 +1,23 @@
 /** Words the decision page prints. Pure. */
 import type { DimensionItem } from '@/lib/floor/model/l2/dimension';
-import { DECISION_STATE } from '@/lib/floor/states';
 import { hallDate } from '../../hall/format';
-import type { HeadStatus } from '../recordStatus';
 
 export const BASIS_TITLE: Readonly<Record<DimensionItem['basis'], string>> = {
   answer: 'The ruling', draft: 'The agent\u2019s draft', none: 'No answer yet',
 };
 
-/** What the ruling's standing means for whoever builds on it. */
-export function standing(item: DimensionItem): string {
-  if (item.state === 'na') return 'Marked as not applying to this game.';
-  if (item.settled) return 'Settled. Work can build on it.';
-  if (item.basis === 'draft') return 'A draft, not an answer. It counts once you confirm it.';
-  if (item.basis === 'answer') return 'Answered, but open again.';
-  return 'Nobody has answered this and nothing is drafted.';
-}
-
 /**
- * The heading's state: settled is done, a draft or a question under way is partial, nothing written is missing. The
- * sentence beside it carries the decision's own word, the one its row in the room shows.
+ * What comes next for this decision, beside its state in the heading (the state is the Hall's own word, drawn by
+ * `DecisionMark`; the sentence never repeats it).
  */
-export function headStatus(item: DimensionItem): HeadStatus {
-  const state = item.state === 'na' ? 'n/a' : item.settled ? 'done' : item.basis === 'none' && item.state !== 'asked' ? 'missing' : 'partial';
+export function comesNext(item: DimensionItem): string {
   const open = item.problems.filter((p) => p.open).length;
-  const word = DECISION_STATE[item.state].word;
-  const said = state === 'n/a' || state === 'missing' ? standing(item) : `${word}. ${standing(item).replace(/^Settled\. /, '')}`;
-  return { state, why: `${said}${open ? ` ${open === 1 ? 'One problem is' : `${open} problems are`} still open.` : ''}` };
+  if (item.settled) {
+    const base = item.state === 'na' ? 'This game does without it.' : 'Work can build on it.';
+    return open ? `${base} ${open === 1 ? 'One problem is' : `${open} problems are`} still open.` : base;
+  }
+  if (item.basis === 'none') return 'Nothing is drafted yet. It waits for an answer in the Hall.';
+  return item.basis === 'answer' ? 'It was answered before and waits for your answer in the Hall again.' : 'Waits for your answer in the Hall.';
 }
 
 const PEOPLE: Readonly<Record<string, string>> = { owner: 'You', you: 'You', ui: 'You', agent: 'The agent', cc: 'The agent', claude: 'The agent', codex: 'The agent' };

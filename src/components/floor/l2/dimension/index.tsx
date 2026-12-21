@@ -12,7 +12,7 @@ import { navigate } from '../../shell/route';
 import { Icon } from '../../media/Icon';
 import type { DeskContext } from '../L2Page';
 import { RecordHead, ScrollBox, Section, XLink, plain, type StatItem } from '../parts';
-import { BASIS_TITLE, headStatus, historyLines, longDate, person, rulingSize, whoWords } from './words';
+import { BASIS_TITLE, comesNext, historyLines, longDate, person, rulingSize, whoWords } from './words';
 import { DecisionMark, DecisionRow } from './DecisionMark';
 import { HistoryList, OptionRounds, PickedPicture, ProblemList } from './sections';
 import { Worded } from './Worded';
@@ -32,7 +32,7 @@ export default function DimensionPage({ ctx, item }: { ctx: DeskContext; item: D
   ];
   return (
     <div className={s.page} data-testid="dimension-page" data-state={item.state}>
-      <RecordHead stamp="Design decision" meta={[item.areaLabel]} title={item.title} intro={item.question} status={headStatus(item)} figures={figures} />
+      <RecordHead stamp="Design decision" meta={[item.areaLabel]} title={item.title} intro={item.question} status={{ state: item.state, mark: <DecisionMark state={item.state} />, why: comesNext(item) }} figures={figures} />
       <div className={s.desk} data-brief={brief || undefined}>
         <div className={s.main}>
           <ScrollBox name="The decision">
@@ -61,7 +61,7 @@ function Ruling({ item, waiting, onHall }: { item: DimensionItem; waiting: boole
   const from = [by ? (by === 'You' ? 'Settled by you' : `Recorded by ${by.replace(/^The /, 'the ')}`) : '', item.pick ? `picked option ${item.pick.label} in round ${item.pick.round}` : '', item.origin ?? ''].filter(Boolean).join(' \u00b7 ');
   return (
     <section className={s.ruling} data-basis={item.basis} data-role="dimension-ruling">
-      <h2>{BASIS_TITLE[item.basis]}</h2>
+      <h2>{item.basis === 'none' && item.state === 'na' ? 'The question' : BASIS_TITLE[item.basis]}</h2>
       {item.ruling
         ? <blockquote data-size={rulingSize(item.ruling)}><Worded>{item.ruling}</Worded></blockquote>
         : <p className={s.unanswered}>{item.question}</p>}
