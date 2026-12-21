@@ -95,7 +95,7 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
       <div className={s.shell} data-role="l1-frame">
         <RoomRail
           current={shown} group={group} wing={wing} rooms={siblings} plan={rp?.plan ?? null} art={art}
-          graphics={!data?.collection?.synthetic} onBack={onBack} onRoom={onRoom} onHall={onHall}
+          graphics={Boolean(data?.graphics) && !data?.collection?.synthetic} onBack={onBack} onRoom={onRoom} onHall={onHall}
           onGraphics={() => onOpen(shown, 'graphics', '_game')}
         />
         <div className={s.main} tabIndex={-1}>

@@ -15,6 +15,8 @@ export const FloorDirectorySchema = z.strictObject({
   /** Room titles by room id, as the room itself is titled. */
   rooms: z.record(z.string(), z.string()),
   rows: z.record(z.string(), z.array(DirectoryRowSchema)),
+  /** The game's Graphics page has pictures to show; absent when it would be empty. */
+  graphics: z.literal(true).optional(),
 });
 export type DirectoryRow = z.infer<typeof DirectoryRowSchema>;
 export type FloorDirectory = z.infer<typeof FloorDirectorySchema>;

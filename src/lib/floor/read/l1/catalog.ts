@@ -93,6 +93,9 @@ const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(
 const scalar = (v: unknown): string | number | boolean | undefined =>
   typeof v === 'string' ? trunc(v, 600) : typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'boolean' ? v : undefined;
 
+/** A type name as words: `LightArmor` -> "Light armor". */
+const spaced = (v: unknown): unknown => (typeof v === 'string' && /[a-z][A-Z]/.test(v) ? v.replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`) : v);
+
 function fieldsOf(catalogId: string, e: StoredCatalogEntity): Record<string, string | number | boolean | undefined> {
   const d = obj(e.data);
   const cp = e.categoryPath ?? [];
@@ -102,15 +105,15 @@ function fieldsOf(catalogId: string, e: StoredCatalogEntity): Record<string, str
   const level = Array.isArray(d.stats) ? (d.stats as Json[]).find((s) => obj(s).label === 'Level') : undefined;
   const pick = (m: Record<string, unknown>) => { for (const [k, v] of Object.entries(m)) out[k] = scalar(v); };
   switch (catalogId) {
-    case 'items': pick({ type: d.type, subtype: d.subtype, rarity: d.rarity, equip: d.equipType, dropLevel: d.dropLevel }); break;
-    case 'bestiary': pick({ tier: d.tier, role: d.role, family: d.category, class: d.class, area: d.area, level: level ? obj(level).value : undefined }); break;
+    case 'items': pick({ type: d.type, subtype: spaced(d.subtype), rarity: d.rarity, equip: d.equipType, dropLevel: d.dropLevel }); break;
+    case 'bestiary': pick({ tier: d.tier, role: d.role, family: d.category, class: spaced(typeof d.class === 'string' ? d.class.replace(/^A[A-Z]*Enemy_/, '') : undefined), area: d.area, level: level ? obj(level).value : undefined }); break;
     case 'spellbook': pick({ kind: d.category, element: d.element ?? (Array.isArray(d.traits) ? d.traits[0] : undefined), tier: d.tier, manaCost: d.manaCost }); break;
     case 'affixes': pick({ side: d.isPrefix === true ? 'prefix' : d.isPrefix === false ? 'suffix' : d.side, group: d.group, minRarity: d.minRarity }); break;
     case 'loot-tables': pick({ enemy: d.archetypeName, dropChance: d.dropChance, tier: cp[1] }); break;
     case 'zone-map': pick({ type: d.type, levelRange: d.levelRange, designStatus: d.status }); break;
     case 'combat-map': pick({ kind: d.kind ?? (d.weaponCategory ? 'combo' : undefined), weapon: d.weaponCategory, theme: d.theme }); break;
     case 'state-graph': pick({ kind: d.category, frames: d.totalFrames, rootMotion: d.hasRootMotion }); break;
-    case 'characters': pick({ role: d.role, archetype: d.archetype, level: obj(d.attributes).characterLevel }); break;
+    case 'characters': pick({ role: spaced(d.role), archetype: spaced(d.archetype), level: obj(d.attributes).characterLevel }); break;
     case 'materials': pick({ surface: d.surfaceType }); break;
     default: break;
   }

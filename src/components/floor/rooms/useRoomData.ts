@@ -23,6 +23,8 @@ export interface RoomData {
   guest: FloorL1 | null;
   voice: FloorL1 | null;
   index: FloorL2Index;
+  /** The game's Graphics page has pictures. */
+  graphics: boolean;
   theme: PofTheme | null;
 }
 
@@ -50,12 +52,14 @@ async function load(source: FloorSource, gameId: string, asked: string, theme: P
     source.l2Index(gameId),
     theme === undefined ? source.theme(gameId) : Promise.resolve({ ok: true as const, data: theme }),
   ]);
+  // The index came with the directory, so this answers from what is already held.
+  const dir = source.directory ? await source.directory(gameId) : null;
   if (!c.ok && !l0) return { status: 'error', error: c.error };
   return {
     status: 'ready',
     data: {
       room, openedAsGuest: room !== asked, l0, collection: value(c, null), guest: value(g, null), voice: value(v, null),
-      index: value(ix, {}), theme: value(th, null),
+      index: value(ix, {}), graphics: Boolean(dir?.ok && dir.data.graphics), theme: value(th, null),
     },
   };
 }
@@ -64,7 +68,7 @@ async function load(source: FloorSource, gameId: string, asked: string, theme: P
 function sameLoad(a: RoomLoad, b: RoomLoad): boolean {
   if (a.status !== 'ready' || b.status !== 'ready') return false;
   const x = a.data, y = b.data;
-  return x.room === y.room && x.l0 === y.l0 && x.collection === y.collection && x.guest === y.guest && x.voice === y.voice && x.index === y.index && x.theme === y.theme;
+  return x.room === y.room && x.l0 === y.l0 && x.collection === y.collection && x.guest === y.guest && x.voice === y.voice && x.index === y.index && x.graphics === y.graphics && x.theme === y.theme;
 }
 
 /** The room from what the source already holds, or null when any part of it must still be read. */
@@ -81,7 +85,7 @@ function heldRoom(source: FloorSource, gameId: string, asked: string, theme: Pof
   const voice = guestId && on(VOICE_ROOM) ? peek.l1(gameId, VOICE_ROOM) : null;
   const th = theme === undefined ? peek.theme(gameId) : theme;
   if (collection === undefined || g === undefined || voice === undefined || th === undefined) return null;
-  return { status: 'ready', data: { room, openedAsGuest: room !== asked, l0, collection, guest: g, voice, index, theme: th } };
+  return { status: 'ready', data: { room, openedAsGuest: room !== asked, l0, collection, guest: g, voice, index, graphics: Boolean(peek.directory(gameId)?.graphics), theme: th } };
 }
 
 /**
