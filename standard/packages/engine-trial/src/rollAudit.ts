@@ -14,12 +14,12 @@ export function audit(rows:number[][]) {
   const g = garment(rows), action = playback(rows);
   const p = new Float64Array(g.mesh.positions.length);
   const support = supportAudit(g), deformation = deformationAudit(g), outline = outlineAudit(g);
-  for (let k=0;k<=LAST*4;k++) {
-    const t = k/4, pose = action.pose(t);
+  for (let k=0;k<=LAST*16;k++) {
+    const t = k/16, pose = action.pose(t);
     const h = ground(g.patches,g.place(pose,t,p));
     support.add(t,h,p);
-    deformation.add(t,pose,p);
-    if (k%4===0) outline.add(t,pose,p,h);
+    if (k%4===0) deformation.add(t,pose,p);
+    if (k%16===0) outline.add(t,pose,p,h);
   }
   const {palms,patches,...contacts} = support.read();
   const checks = {...contacts,...motion,...deformation.read(),bendStress:stressAudit(g),readability:outline.read()};
@@ -29,6 +29,7 @@ export function audit(rows:number[][]) {
     pass:failed.length===0, failed,
     sampling:{
       filmHz:60, jointDeltasHz:60, surfaceHz:240, surfaceSamples:4*LAST+1,
+      groundHz:960, groundSamples:16*LAST+1,
       firstTick:0, lastTick:LAST, rollFrom:25, rollTo:75,
       axes:'Y up, +Z travel, +X character left. Distances are in metres unless marked mm.',
       geometry:'Full posed garment with decoded skin1 positions. UV seam duplicates share positions and weights. Ground is y = 0.',

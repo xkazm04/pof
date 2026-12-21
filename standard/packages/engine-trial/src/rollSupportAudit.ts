@@ -85,6 +85,10 @@ export function supportAudit(g:Garment) {
   const grips = dressedContacts.filter(c=>c.part.startsWith('palm')).map(c=>({
     ...c, tracker:grip(g.patches.find(r=>r.name===c.part)!.indices),
   }));
+  // Track each patch across the *whole* clip as well. A boot can
+  // graze the floor before a declared catch or drag on release.
+  const continuous = g.patches.filter(p=>/^(foot|palm|fingers)\./.test(p.name))
+    .map(p=>({part:p.name,tracker:grip(p.indices)}));
   const regions = Object.fromEntries(g.patches.map(r=>[r.name,{
     minMm:Infinity, tick:-1, vertex:-1, intervals:[] as Interval[], near:false,
   }]));
@@ -99,6 +103,7 @@ export function supportAudit(g:Garment) {
         if (t>=c.from && t<=c.to) c.tracker.add(t,pos);
       }
       for (const c of grips) if (t>=c.from && t<=c.to) c.tracker.add(t,pos);
+      for (const c of continuous) c.tracker.add(t,pos);
       for (const [k,d] of Object.entries(h.gap)) {
         const r = regions[k];
         if (mm(d)<r.minMm) {
@@ -141,6 +146,8 @@ export function supportAudit(g:Garment) {
       const back = measured.filter(c=>/^(blade|back|seat)/.test(c.part));
       const diagonal = back[0].bindMm[0]<0 && back[back.length-1].bindMm[0]>0 &&
         back.every((c,i,a)=>i===0 || c.bindMm[1]<a[i-1].bindMm[1]);
+      const full = continuous.map(c=>({part:c.part,...c.tracker.read()}));
+      const longest = Math.max(...full.map(c=>c.distanceMm));
       const shoes = landings.map(p=>({...p.contact.read(),slip:p.tracker.read()}));
       const maxSlip = Math.max(...shoes.map(s=>s.slip.distanceMm));
       const maxGap = Math.max(...[...measured,...shoes].map(c=>c.highest.gapMm));
@@ -166,6 +173,11 @@ export function supportAudit(g:Garment) {
         plantedFeet: {
           boundMaxMm:20, maxMm:maxSlip, pass:slip, measured:shoes,
           method:'Maximum horizontal chord per decoded sole vertex while continuously within 10 mm during the plant. Includes heel strike and toe roll.',
+        },
+        nearGroundSlip: {
+          boundMaxMm:20, maxMm:longest, measured:full,
+          pass:longest<=20 && full.every(c=>c.longestHoldTicks>0),
+          method:'Additional check over the full clip. Track horizontal chords on both boots, palms and fingers during every continuous interval within 10 mm of the floor, including approach and release.',
         },
         palms: grips.map(({tracker,...c})=>({...c,slip:tracker.read()})),
         patches:byRegion,

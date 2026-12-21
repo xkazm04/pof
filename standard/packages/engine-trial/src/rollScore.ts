@@ -156,7 +156,17 @@ export const armBase = (s: Side) => s === 'r' ? 24 : 33;
 const spread = track([
   [0,0.07,0],[22,0.07,0],[28,0.18,0],[32,0.48,0],[35,0.87,0],
   [38,1,0],[39,1,0.14],[41,1,0.89],[43,1,1],[45,1,0.73],[48,0.68,0],
-  [54,0.22,0],[58,0.27,0],[65,0.74,0],[72,0.32,0],[80,0.07,0],[100,0.07,0],
+  [54,0,0],
+]);
+// Keep the trailing hand long as the wrist turns. Let the fingers fall
+// in after the wrist, then reach out again for balance on the way up.
+const relaxLeft = track([
+  [0,1],[46,1],[49,.88],[53,.8],[55,.745],[59,.5],[61,.5],
+  [66,.74],[73,.32],[81,.07],[100,.07],
+]);
+const relaxRight = track([
+  [0,1],[45,1],[48,.84],[51,.62],[55,.42],[58,.41],
+  [65,.74],[72,.32],[80,.07],[100,.07],
 ]);
 // Clamp the overshoot at full extension and after release. Zero tangent
 // at the limit gives a continuous speed where fingers meet the plane.
@@ -191,8 +201,10 @@ export function poseAt(t: number, row: readonly number[]): Pose {
     rotate(`forearm.${s}`, elbow);
     rotate(`forearm.twist.${s}`, 0, 0, -pronation);
     rotate(`hand.${s}`, -wrist, radial);
-    const [fan,load] = spread(s==='r' ? t : t-1);
-    const open = 1-unloaded(1-fan);
+    const phase = s==='r' ? t : t-1;
+    const [fan,load] = spread(phase);
+    const extension = phase<45 ? fan : (s==='r' ? relaxRight : relaxLeft)(t)[0];
+    const open = 1-unloaded(1-extension);
     const pressure = unloaded(load);
     let i = 0;
     for (const f of ['index', 'middle', 'ring', 'pinky'] as const) {

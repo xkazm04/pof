@@ -46,12 +46,29 @@ test('the surface audit rejects an airborne score and still reports the actual g
   expect(r.contactOrder.pass).toBe(false);
   expect(r.ground.pass).toBe(false);
   expect(r.plantedFeet.pass).toBe(false);
+  expect(r.nearGroundSlip.pass).toBe(false);
   expect(r.clearance.pass).toBe(true);
   expect(r.fingers.pass).toBe(true);
   const d = skin.read();
   expect(d.foldedTriangles.trianglesPerPose).toBe(actor.mesh.indices.length/3);
   expect(d.clothing.testedPairs).toBeGreaterThan(500);
   expect(d.clothing.constructionJoints).not.toContain('thigh.r/satchel');
+});
+
+test('tracks a toe drag before a declared heel catch separately from the lock', () => {
+  const rows = Array.from({length:LAST+1},(_,t)=>score(t));
+  const actor = garment(rows), audit = supportAudit(actor);
+  const p = new Float64Array(actor.mesh.positions.length).fill(1);
+  const vertex = actor.patches.find(r=>r.name==='foot.r')!.indices[0];
+  for (let t=0;t<=LAST;t++) {
+    const y = t>=58 && t<=62 ? .008 : .1;
+    p.set([0,y,Math.min(0,t-60)*.015],3*vertex);
+    audit.add(t,ground(actor.patches,p),p);
+  }
+  const {plantedFeet,nearGroundSlip} = audit.read();
+  expect(plantedFeet.measured.find(c=>c.from===60)!.slip.distanceMm).toBe(0);
+  expect(nearGroundSlip.maxMm).toBeCloseTo(30);
+  expect(nearGroundSlip.pass).toBe(false);
 });
 
 test('the finishing pass reduces toe and digit chatter without changing other poses', () => {

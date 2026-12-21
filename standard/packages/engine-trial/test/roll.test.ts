@@ -52,7 +52,12 @@ describe('the courier dodge', () => {
       expect(span(20)).toBeLessThan(0.065);
       expect(span(touch-1)).toBeGreaterThan(0.11);
       expect(span(touch+3)).toBeGreaterThan(0.10);
-      expect(span(54)).toBeLessThan(0.08);
+      // The trailing hand follows the wrist around a few ticks later.
+      if (s==='r') expect(span(54)).toBeLessThan(0.085);
+      else expect(span(54)).toBeGreaterThan(0.10);
+      const relaxed = span(s==='r' ? 57 : 60);
+      expect(relaxed).toBeLessThan(0.085);
+      expect(span(66)).toBeGreaterThan(relaxed + 0.012);
       expect(span(87)).toBeLessThan(0.065);
     }
   });

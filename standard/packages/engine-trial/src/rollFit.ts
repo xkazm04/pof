@@ -136,8 +136,8 @@ export const dressedContacts: Contact[] = [
 const sweep = [
   [0.400,0.19,-0.096],[0.404,0.25,-0.142],[0.398,0.302,-0.160],
   [0.391,0.339,-0.156],[0.377,0.37,-0.131],[0.367,0.394,-0.087],
-  [0.364,0.41,-0.031],[0.380,0.42,0.030],[0.39,0.421,0.10],
-  [0.400,0.42,0.168],[0.398,0.405,0.221],[0.392,0.385,0.262],
+  [0.364,0.41,-0.031],[0.386,0.42,0.030],[0.402,0.421,0.10],
+  [0.412,0.42,0.168],[0.402,0.405,0.221],[0.392,0.385,0.262],
   [0.406,0.362,0.281],[0.420,0.34,0.282],[0.432,0.33,0.249],
   [0.438,0.32,0.202],[0.429,0.32,0.15],[0.416,0.33,0.10],
   [0.40,0.36,0.05],[0.39,0.40,-0.01],[0.38,0.45,-0.07],
@@ -629,7 +629,25 @@ export function dressFit(start: number[][], iterations: number, log?: (step: Fit
   // the longer, stationary toe holds against the final C2 height curve.
   const catchPose = settleHolds(seed,'hands');
   const held = settleHolds(settleLift(catchPose),'feet');
+  clearReleases(held);
   return cushionStride(held);
+}
+
+/** Draw in the right shoulder before the hand travels back. Lift the
+ * free boot over the ground as the heel comes in beneath the hip.
+ * Offsets in degrees in the same channel order as the through keys. */
+function clearReleases(rows:number[][]) {
+  function offset(start:number,channel:number,values:number[][]) {
+    values.forEach((v,i)=>v.forEach((angle,j)=>rows[start+i][channel+j]+=angle));
+  }
+  offset(42,armBase('r'),[
+    [0,-.08],[-.79,-.85,0,-.24,0,.14],[-1.02,-1.12,.10,-.3,0,.17],
+    [-.65,-.69,.06,-.17],[-.23,-.27],
+  ]);
+  offset(56,legBase('l'),[
+    [0,0,0,0,.4],[0,0,0,0,1.3,-.25],[0,0,0,0,2.7,-.7],[.3,0,0,0,4.14,-1.7],
+    [.87,0,0,0,4.93,-2.36],[.74,0,0,0,4.75,-2.46],[.05,0,0,.33,3.2,-2.13],[.04,0,0,0,.07,-.12],
+  ]);
 }
 
 /** Ease the femur into the first landing. Split the knee correction
@@ -651,7 +669,7 @@ export function cushionStride(rows:number[][]) {
 /** The primary solve is dominated by the weight-bearing limbs. Settle
  * the much smaller motions at the toes and digits during each hold.
  * Fit corrections in degrees and their resulting paths in millimetres.
- * Exclude the last palm sample, when the digits already start to peel. */
+ * The right digits already start to peel on their last palm sample. */
 export function settleHolds(rows: number[][], region: 'all'|'hands'|'feet'='all'): number[][] {
   const result = rows.map(r=>r.slice());
   function settle(side: Side,arm:boolean,from:number,to:number) {
@@ -668,8 +686,8 @@ export function settleHolds(rows: number[][], region: 'all'|'hands'|'feet'='all'
       return names.flatMap(n=>jointPosition(w,n).map(x=>x*1000));
     }
     const base = seed.map((r,t)=>sample(t,r));
-    // Preserve the strong elbow drive and the roll of the forearm.
-    const give = arm ? [1,1,.6,1,.4,.06,.02,.7,.7] : seed[0].map(()=>1);
+    // Preserve the elbow drive, forearm roll and controlled ankle break.
+    const give = arm ? [1,1,.6,1,.4,.06,.02,.7,.7] : [1,1,1,1,.48,1,1];
     const smoothing = arm ? .07 : .21;
     const corrections = fitTrajectory({
       seed, speed:seed[0].map(()=>.13), acceleration:seed[0].map(()=>.19),
@@ -677,7 +695,7 @@ export function settleHolds(rows: number[][], region: 'all'|'hands'|'feet'='all'
       errors(i,delta) {
         return [
           ...delta.map((v,k)=>v/(.085*give[k])),
-          ...sample(i,delta).map((v,k)=>(v-base[i][k])/.67),
+          ...sample(i,delta).map((v,k)=>(v-base[i][k])/(arm && k%3===1 ? .11 : .67)),
         ];
       },
     },8);
@@ -685,7 +703,7 @@ export function settleHolds(rows: number[][], region: 'all'|'hands'|'feet'='all'
   }
   if (region!=='hands') for (const p of plants) settle(p.side,false,p.settle??p.start,p.end);
   if (region!=='feet') for (const p of dressedContacts) {
-    if (p.part.startsWith('palm.')) settle(p.part==='palm.r'?'r':'l',true,p.from,p.to-1);
+    if (p.part.startsWith('palm.')) settle(p.part==='palm.r'?'r':'l',true,p.from,p.part==='palm.r' ? p.to-1 : p.to);
   }
   return result;
 }
