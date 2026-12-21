@@ -1,6 +1,6 @@
 /** Production notes and sound-table comments in plain words, and why a sound or a picture is not done. */
 import { describe, expect, it } from 'vitest';
-import { cueWords, plainNote } from '@/lib/floor/read/l2/noteWords';
+import { cueWords, designWords, plainNote, thingWords } from '@/lib/floor/read/l2/noteWords';
 import { soundWhy } from '@/lib/floor/read/l2/audioState';
 
 describe('plainNote', () => {
@@ -30,6 +30,15 @@ describe('cueWords', () => {
     expect(cueWords('one step on concrete (one per stride; 8 takes cut from two runs)')).toBe('One step on concrete');
   });
   it('says nothing rather than code', () => { expect(cueWords('AudioService.cue(ui_back)')).toBeUndefined(); });
+});
+
+describe('design texts', () => {
+  it('spaces plain names, leaves out sentences about code, says statements of the thing', () => {
+    expect(designWords('Stabs on the WaveEntry. Row in DT_Music.')).toBe('Stabs on the Wave Entry.');
+    expect(designWords('Made with ElevenLabs.')).toBe('Made with ElevenLabs.');
+    expect(thingWords('SC_AshenForestBed_Night \u2014 no source authored')).toBe('Ashen forest bed night: no source authored');
+    expect(thingWords('UARPGTimeOfDayComponent \u2014 nothing writes CB_TimeOfDay yet')).toBe('Time of day component: nothing writes time of day yet');
+  });
 });
 
 describe('soundWhy', () => {

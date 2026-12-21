@@ -15,6 +15,7 @@ import type { AudioItem } from '@/lib/floor/model/l2/audio';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
 import { setProduction } from '@/lib/game-status/productionWrites';
 import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
+import { internalWords } from '@/lib/floor/read/internalWords';
 import { cuesInNote, filesInNote, inCue } from '@/lib/floor/read/l2/audioCues';
 import { factsOfPcm, wavPcm } from '@/lib/floor/read/l2/audioMeasure';
 import { cueRows, exportsOf, scriptLines } from '@/lib/floor/read/l2/audioSources';
@@ -79,13 +80,31 @@ describe('audio pages', () => {
     expect(it.state).toBe('missing');
   });
 
+  it('puts no internal wording on the page, whatever the note and the tables say', () => {
+    put('audio/bell_01.wav', wav(0.5));
+    put('src/audio/ringTower.ts', '// Reads BellState.current from data/bells.json.\nexport class BellTower {}\n');
+    put('data/sound_cues.json', JSON.stringify({ cues: [{ id: 'gate_opens', sound: 'bell', doc: 'n12-gates: the gate swings open (GateNode.open_gate)' }, { id: 'toll', sound: 'bell', doc: 'AudioBus.play(bell_toll)' }] }));
+    track();
+    seed('bell x3 files; ring_* cues re-pitched, src/audio/ringTower.ts (decisions:12)');
+    const seen: string[] = [];
+    const walk = (v: unknown, key: string): void => {
+      if (typeof v === 'string') { if (!['id', 'path', 'key'].includes(key)) seen.push(v); return; }
+      if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'sources') walk(x, Array.isArray(v) ? key : k);
+    };
+    const it = page();
+    walk(it, '');
+    expect(seen).toContain('The gate swings open');
+    expect(seen.flatMap(internalWords)).toEqual([]);
+    expect((it.sources ?? []).some((x) => x.includes('ring_* cues'))).toBe(true);
+  });
+
   it('shows the code that makes a sound, and invents no file', () => {
     put('src/audio/bell.ts', '// Rings the great bell.\nexport function ring() {}\nexport const muffle = 1;\n');
     track();
     seed('Synthesized, src/audio/bell.ts');
     const it = page();
     expect(it.takes).toEqual([]);
-    expect(it.code?.[0]).toMatchObject({ name: 'Bell', makes: [{ name: 'ring', note: 'Rings the great bell.' }, { name: 'muffle' }] });
+    expect(it.code?.[0]).toMatchObject({ name: 'Bell', makes: [{ name: 'Ring', note: 'Rings the great bell.' }, { name: 'Muffle' }] });
   });
 });
 

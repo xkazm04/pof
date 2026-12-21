@@ -89,8 +89,7 @@ button.line > i { background: var(--accent); color: var(--on-accent); border-col
 .plays { list-style: none; font-size: 14px; line-height: 1.45; }
 .plays li { padding: 7px 0; border-top: var(--rim); }
 .plays li:first-child { border-top: 0; }
-.plays b { display: block; font: 650 14px/1.35 var(--font-label); }
-.plays span { color: var(--ink-2); }
+.plays span { display: block; font: 600 13px/1.4 var(--font-label); color: var(--ink-3); }
 
 /* the collection */
 .rest { border-top: var(--rim); background: var(--surface-raised); }

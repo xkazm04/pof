@@ -4,6 +4,8 @@
  * identifiers ("shot_* cues re-pitched", "weapons/art/fx 52 + colour 44"). What a name means stays, the name itself
  * is read under Sources. Pure text; nothing is added that the note does not say.
  */
+import { internalWords, isInternalWording, readable } from '../internalWords';
+
 const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 const spaced = (t: string): string => t.replace(/_+/g, ' ').trim();
 
@@ -57,7 +59,7 @@ const tidy = (t: string): string => t.replace(/\(\s*[;,]?\s*\)/g, '').replace(/\
 export function plainNote(note: string | undefined): string | undefined {
   if (!note) return undefined;
   const t = tidy(STEPS.reduce((x, [re, to]) => (typeof to === 'string' ? x.replace(re, to) : x.replace(re, to)), note));
-  return /[a-z]{2}/i.test(t) ? cap(t) : undefined;
+  return /[a-z]{2}/i.test(t) ? readable(cap(t)) : undefined;
 }
 
 /** A name with a mark no reader has a use for: code, files, options, task tags. */
@@ -79,12 +81,12 @@ export function cueWords(text: string | undefined): string | undefined {
   // An aside cut in half by the end of the sentence goes with it.
   if ((said.match(/\(/g)?.length ?? 0) > (said.match(/\)/g)?.length ?? 0)) said = said.slice(0, said.lastIndexOf('('));
   said = tidy(said.replace(/,?\s*layered with [\w ]*$/, ''));
-  return !said || CODE.test(said) ? undefined : cap(said);
+  return !said || CODE.test(said) || isInternalWording(said) ? undefined : cap(said);
 }
 
 /** A source comment, without the sentences that name code. */
 export function commentWords(text: string | undefined): string | undefined {
-  const kept = text?.split(/(?<=[.;])\s+/).filter((x) => !CODE.test(x)).join(' ').trim();
+  const kept = text?.split(/(?<=[.;])\s+/).filter((x) => !CODE.test(x) && !isInternalWording(x)).join(' ').trim();
   return kept || undefined;
 }
 
@@ -93,4 +95,18 @@ export function displayName(name: string): string {
   if (!/^[a-z]+(?:[A-Z][a-z0-9]*)*$/.test(name)) return name;
   const w = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
   return w.charAt(0).toUpperCase() + w.slice(1);
+}
+
+/** An engine identifier as the thing it names: `SC_ForestBed_Night` -> `forest bed night`, `UARPGTimeOfDay` -> `time of day`. */
+const thing = (id: string): string => id.replace(/^[A-Z]{1,8}_/, '').replace(/^[UAFE](?:[A-Z]{2,}(?=[A-Z][a-z])|(?=[A-Z][a-z]))/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_+/g, ' ').toLowerCase();
+
+/** A design text: a plain two-word name is spaced ("WaveEntry"), a sentence that still names code is left out. */
+export function designWords(text: string | undefined): string | undefined {
+  if (!text) return undefined;
+  return readable(internalWords(text).filter((w) => /^(?:[A-Z][a-z]+){2,}$/.test(w)).reduce((t, w) => t.replaceAll(w, w.replace(/([a-z])([A-Z])/g, '$1 $2')), text));
+}
+
+/** A short statement about one identified thing ("SC_Bed_Night \u2014 no source yet"): said of the thing, not of its identifier. */
+export function thingWords(text: string): string {
+  return cap(internalWords(text).filter((w) => /^\w+$/.test(w)).sort((a, b) => b.length - a.length).reduce((t, w) => t.replaceAll(w, thing(w)), text).replace(/ \u2014 /, ': '));
 }

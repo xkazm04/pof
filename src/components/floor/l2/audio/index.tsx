@@ -82,7 +82,8 @@ function Facts({ ctx, item, take }: { ctx: DeskContext; item: AudioItem; take?: 
       ) : null}
       {shown.map((c) => (
         <Section key={c.id} title={`When it plays: ${c.name}`} count={(c.plays?.length ?? 0) + (c.morePlays ?? 0)} dataRole="audio-plays">
-          <ul className={s.plays}>{c.plays?.map((p) => <li key={p.name}><b>{p.name}</b>{p.text || p.sound ? <span>{[p.text, p.sound ? `Uses ${p.sound}` : undefined].filter(Boolean).join(' \u00b7 ')}</span> : null}</li>)}</ul>
+          {/* The game's own sentence says it; its table's name for the moment stands in only where there is none. */}
+          <ul className={s.plays}>{c.plays?.map((p) => <li key={p.name}>{p.text ?? p.name}{p.sound ? <span>Plays {p.sound.toLowerCase()}</span> : null}</li>)}</ul>
           {c.morePlays ? <p className={s.quiet}>{c.morePlays} more in the game{'\u2019'}s sound table.</p> : null}
         </Section>
       ))}

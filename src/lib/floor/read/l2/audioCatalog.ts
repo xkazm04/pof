@@ -15,6 +15,7 @@ import { stepReader } from './stepGrade';
 import { arr, catalogEntities, gameCatalogs, obj, stepArtifact, str } from './catalog';
 import { asItem, type L2Entry } from './entry';
 import { some } from './media';
+import { designWords, thingWords } from './noteWords';
 import { soundFacts } from './audioMeasure';
 import fs from 'node:fs';
 
@@ -76,7 +77,7 @@ function musicDesign(at: (step: string) => Rec): Pick<SoundDesign, 'layers' | 'p
     const inLayers = new Set(arr(s.presenceInLayers).map(String));
     const on = Object.fromEntries(layersIn.filter((l) => inLayers.has(String(l.id)) || arr(l.stemsActive).map(String).includes(id)).map((l) => [String(l.id), level(l, id)]));
     const files = arr(s.files).length;
-    return compact({ id, name: trunc(str(s.name), 200) ?? words(id), note: trunc(str(s.description), 600), facts: some([files > 1 ? `${files} variants` : '', num(s.channels) === 1 ? 'mono' : num(s.channels) === 2 ? 'stereo' : ''].filter(Boolean)), on });
+    return compact({ id, name: trunc(str(s.name), 200) ?? words(id), note: trunc(designWords(str(s.description)), 600), facts: some([files > 1 ? `${files} variants` : '', num(s.channels) === 1 ? 'mono' : num(s.channels) === 2 ? 'stereo' : ''].filter(Boolean)), on });
   });
   const known = (v: unknown): string => {
     const raw = str(v) ?? '';
@@ -101,7 +102,7 @@ function musicDesign(at: (step: string) => Rec): Pick<SoundDesign, 'layers' | 'p
     num(loud.integratedLUFS) !== undefined ? { label: 'Loudness target', value: `${String(loud.integratedLUFS).replace('-', '\u2212')} LUFS` } : undefined,
     files ? { label: 'Stem files planned', value: String(files) } : undefined,
   ].filter((x): x is { label: string; value: string } => x !== undefined);
-  return { figures, layers: layersIn.map((l) => compact({ id: String(l.id), name: label(String(l.id)), note: trunc(str(l.description), 400) })), parts, moves };
+  return { figures, layers: layersIn.map((l) => compact({ id: String(l.id), name: label(String(l.id)), note: trunc(designWords(str(l.description)), 400) })), parts, moves };
 }
 
 /** A soundscape's bed, detail loops and one-shots with their level, reach and timing. */
@@ -115,7 +116,7 @@ function ambientDesign(at: (step: string) => Rec): Pick<SoundDesign, 'parts' | '
     const every = obj(p.intervalSec);
     const reach = num(obj(p.spatialisation)?.outerRadiusCm);
     return [compact({
-      id: name, name, group, gainDb: num(p.gainDb), note: trunc(str(p.content), 600),
+      id: name, name, group, gainDb: num(p.gainDb), note: trunc(designWords(str(p.content)), 600),
       facts: some([
         every ? `every ${num(every.min)}\u2013${num(every.max)} s` : '',
         reach !== undefined ? `heard to ${reach / 100} m` : group === 'Bed' ? 'everywhere' : '',
@@ -126,7 +127,7 @@ function ambientDesign(at: (step: string) => Rec): Pick<SoundDesign, 'parts' | '
   const parts = [...[l.bed].flatMap(part('Bed')), ...arr(l.detailLoops).flatMap(part('Loops')), ...arr(l.oneShots).flatMap(part('One-shots'))];
   const target = num(obj(l.loudness)?.integratedTargetLufs);
   const night = obj(obj(obj(at('Variants & Randomization').variants)?.dayNight)?.nightVariant);
-  const gaps = arr(night?.missing).map((x) => trunc(str(x), 400)).filter((x): x is string => !!x);
+  const gaps = arr(night?.missing).map(str).filter((x): x is string => !!x).map((x) => thingWords(x).slice(0, 400));
   return {
     parts: parts as SoundDesign['parts'],
     figures: [
@@ -149,10 +150,13 @@ export function catalogAudioPage(game: FloorGame, catalogId: string, key: string
   const at = (step: string): Rec => data.get(step) ?? {};
   const music = musicDesign(at);
   const amb = ambientDesign(at);
+  const brief = trunc(designWords(str(at('Concept Brief').brief)), 4000);
   const design: SoundDesign = {
     figures: [...music.figures, ...amb.figures.filter((f) => amb.parts.length > 0 || f.label === 'Loudness target')], layers: music.layers, parts: [...music.parts, ...amb.parts], moves: music.moves,
-    ...(trunc(str(at('Concept Brief').brief), 4000) ? { brief: trunc(str(at('Concept Brief').brief), 4000) } : {}), ...(amb.gaps ? { gaps: amb.gaps } : {}),
+    ...(brief ? { brief } : {}), ...(amb.gaps ? { gaps: amb.gaps } : {}),
   };
+  const subtitle = trunc(designWords(row.subtitle), 600);
+  const note = trunc(designWords(typeof row.description === 'string' ? row.description : undefined), 600);
   const takes: Take[] = [];
   for (const d of data.values()) for (const t of storedTakes(d)) if (!takes.some((x) => x.id === t.id)) takes.push(t);
   const label = CATALOG_AREA[catalogId]?.[1] ?? summary.label;
@@ -164,8 +168,8 @@ export function catalogAudioPage(game: FloorGame, catalogId: string, key: string
     item: asItem(`audio/${key}`, {
       kind: 'audio', l1: { node: catalogId, id: key, name: entity.name }, title: entity.name,
       state,
-      ...(trunc(row.subtitle, 600) ? { subtitle: trunc(row.subtitle, 600) } : {}),
-      ...(trunc(row.description, 600) ? { note: trunc(row.description, 600) } : {}),
+      ...(subtitle ? { subtitle } : {}),
+      ...(note ? { note } : {}),
       collection: { id: catalogId, label, count: l1.rows.length },
       takes, ...(written ? { design } : {}), steps,
       siblings: l1.rows.map((r) => ({ key: r.id, name: r.name })),

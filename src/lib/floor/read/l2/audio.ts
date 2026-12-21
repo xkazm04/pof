@@ -27,7 +27,7 @@ import { codeSounds, cueTable, namedFile, readScript, soundFiles, type CueRow } 
 import { catalogEntities } from './catalog';
 import { countVoices, questVoices, voiceProgress, type LineVoice } from './questVoice';
 import { registeredMedia, some, type RegisteredMedia } from './media';
-import { cueWords, plainNote } from './noteWords';
+import { cueWords, displayName, plainNote } from './noteWords';
 
 type Inventory = NonNullable<StatusSnapshot['production']>['inventory'][number];
 
@@ -142,7 +142,7 @@ function inventoryPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
     const rel = namedFile(game, f);
     if (rel) script = readScript(game, rel).map((l) => ({ ...l, speaker: game.snapshot?.production?.characters.find((c) => c.id === l.speaker)?.name ?? cap(fileWords(l.speaker)) }));
   }
-  const code = codeSounds(game, files);
+  const code = codeSounds(game, files).map((c) => ({ ...c, makes: c.makes.map((m) => ({ ...m, name: displayName(m.name.charAt(0).toLowerCase() + m.name.slice(1)) })) }));
   const cast = game.snapshot?.production?.characters ?? [];
   const links = [
     ...(it.act ? [{ kind: 'questmap', key: rowId.act(it.act), desc: 'The act it belongs to' }] : []),
