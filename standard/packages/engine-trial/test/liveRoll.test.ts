@@ -400,3 +400,14 @@ it('unwinds the loaded ankle when rolling further into an accelerating pivot fro
     expect(peak).toBeLessThan(0.05);
   }
 });
+
+it('takes the previous heel target through a late press at the foot of a descent', () => {
+  const ground = new Ground([{ type:'ramp',axis:'x',min:[-3,-4],max:[0,4],h0:1.092,h1:0 }]);
+  for (const phase of [0.89,1.89]) {
+    const t = { x:-0.31,z:0,speed:4.48,yaw:Math.PI/2 };
+    const stride = startStride(rig,ground,t,phase);
+    const roll = launch(rig,ground,t,stride,t.yaw+0.07);
+    expect(roll.takeoff.position).toEqual(stride.goal[roll.lead].position);
+    expect(roll.takeoff.position[0]).toBeGreaterThan(0);
+  }
+});

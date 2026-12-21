@@ -105,7 +105,10 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
     // the boot past a riser it was about to touch. Pivot on that tread.
     const [gx,gy,gz] = stride.goal[lead].position;
     const close = Math.hypot(gx-x,gz-z)<0.32*k;
-    if (close && u>0.84 && takeoff.position[1]-gy>0.1) {
+    const outgoing = Math.abs(takeoff.position[1]-gy);
+    if (close && u>0.81 && grade>0.14 && outgoing<0.042 && magnitude<0.48) {
+      takeoff = stride.goal[lead];
+    } else if (close && u>0.84 && takeoff.position[1]-gy>0.1) {
       takeoff = stride.goal[lead];
     } else if (close && gy-takeoff.position[1]>0.1) {
       takeoff = foothold(r,world,gx,gz,facing,true);

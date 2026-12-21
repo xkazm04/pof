@@ -288,7 +288,8 @@ export function advanceStride(r: Footwear, g: Ground, t: Travel, stride: Stride,
       }
       // A sharp bend can start after choosing a lower tread. If
       // the foot is still high, reconsider a landing out of reach.
-      if (stride.landing && u-delta>=descend && u<1.565 && Math.abs(turn)>0.42) {
+      if (stride.landing && u-delta>=descend && u<1.6 && Math.abs(turn)>0.42 &&
+          g.height(t.x,t.z)>stride.landing.position[1]+0.08) {
         const late = landingOnStep(r,g,t,side,stride.landing,turn,(2.28-u)/delta,gain);
         if (late && late.position[1]>stride.landing.position[1]+0.08) stride.landing = late;
       }

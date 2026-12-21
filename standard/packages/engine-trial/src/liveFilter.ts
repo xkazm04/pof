@@ -161,6 +161,9 @@ export function rollFilter(
   const rock = world.near(x,z,0.28).features.some(f=>f.type==='ellipsoid');
   const next = roll.along(18+roll.gather);
   const fall = y-world.height(next.x,next.z);
+  const normal = world.normal(x,z,0.12);
+  const ahead = (normal[0]*(next.x-x)+normal[2]*(next.z-z))/normal[1];
+  const slope = ease(0.07,0.15,fall)*ease(0.06,0.17,ahead);
   const rise = rock ? ease(0.04,0.12,fall) : roll.brake ? 0.6*roll.descent*ease(0.05,0.14,fall) : 0;
   // When the hip will cross a step before the palms land, bend
   // the knee so the toe pushing off below cannot catch the lip.
@@ -360,7 +363,7 @@ export function rollFilter(
       setLocal(pose,knee,quatMultiply(rotationOf(pose,knee),pitch(fold)));
       setLocal(pose,boot,quatMultiply(pitch(-fold),rotationOf(pose,boot)));
     }
-    const peel = Math.max(rise, ease(2.42,1.55,roll.travelling.speed)*ease(0.06,0.12,-roll.swingRise));
+    const peel = Math.max(slope, rise, ease(2.42,1.55,roll.travelling.speed)*ease(0.06,0.12,-roll.swingRise));
     if (peel && age>12 && age<24) {
       const leg = forward(pose,rig);
       const target = at(leg,`foot.${roll.lead}`);
