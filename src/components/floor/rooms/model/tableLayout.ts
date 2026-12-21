@@ -8,8 +8,8 @@ import { fitColumns, type AttributeColumn } from './columns';
 
 export const NAME_MIN = 210;
 const NAME_NARROW = 160;
-/** A name longer than this is a sentence (a line of dialogue): it shares the width with the line instead. */
-const NAME_MAX = 380;
+/** The most a name column takes; one very long name is cut (its hint has it) rather than pushing the states away. */
+const NAME_MAX = 320;
 const ABOUT_MIN = 150;
 /** A line reads to about here; wider, it only pushes the states away from the name. */
 const ABOUT_MAX = 640;
@@ -29,6 +29,8 @@ export interface TableNeeds {
   width: number;
   /** The widest name of the page, px. */
   name: number;
+  /** The names are sentences (lines of dialogue): they share the width with the line instead of taking what they need. */
+  sentence: boolean;
   lined: boolean;
   /** The longest line of the page, px. */
   line: number;
@@ -68,8 +70,8 @@ export function layoutTable(n: TableNeeds): TableLayout {
   const nameMin = compact ? NAME_NARROW : NAME_MIN;
   const spark = n.steps > 0 && nameMin + sum(facetW) + sparkW + rest <= n.width;
   const fixed = sum(facetW) + (spark ? sparkW : 0) + rest;
-  const sentence = n.name > NAME_MAX;
-  const nameW = Math.max(nameMin, Math.ceil(n.name));
+  const { sentence } = n;
+  const nameW = Math.max(nameMin, Math.min(NAME_MAX, Math.ceil(n.name)));
   // A name in full comes before a field.
   const spare = n.width - fixed - (sentence ? nameMin : nameW);
   // The fields leave room for the line; without that room there is no line, and the fields may take it.

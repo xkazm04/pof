@@ -33,6 +33,8 @@ export interface StripHandle {
 const LEGEND = ['done', 'partial', 'missing', 'unknown', 'n/a'] as const;
 /** Up to this many records a cell is wide enough to be told from its neighbour. */
 const CELLS_UP_TO = 60;
+/** A line of dialogue is its own name: cut here, so what to do with it still shows (the hint has it whole). */
+const brief = (name: string) => (name.length > 40 ? `${name.slice(0, 34).trimEnd()}\u2026` : name);
 const pct = (n: number) => `${n}%`;
 
 export interface CoverageStripProps {
@@ -127,7 +129,7 @@ export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, h
         <span ref={label} className={s.label} />
         {next && (
           <button type="button" className={s.next} data-role="l1-next-record" onClick={() => onNext(next.d)} data-hint={`${next.d.name}: ${next.text}`} data-hint-clip="">
-            <span>Next: <b>{next.d.name}</b>, {next.text}</span>
+            <span>Next: <b>{brief(next.d.name)}</b>, {next.text}</span>
             <Icon name="right" size={13} />
           </button>
         )}

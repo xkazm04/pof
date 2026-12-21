@@ -109,7 +109,6 @@ describe.each(['pof', 'gtai'])('%s: a row and its page', (id) => {
     const found: string[] = [];
     for (const c of catalogsOf(game)) {
       const l1 = buildL1(game, c.catalogId);
-      if (l1?.node === 'quests' && !l1.facets.some((x) => x.group === 'step')) continue; // a game's own quest ledger: the story lane words it
       for (const f of [...(l1?.facets ?? []).map((x) => x.source), l1?.source ?? '']) if (/GET \/|_artifacts|_verdicts/.test(f)) found.push(`${c.catalogId} source: ${f}`);
       for (const r of l1?.rows ?? []) {
         for (const k of SHOWN) { const v = r[k]; const w = typeof v === 'string' ? internalWords(v) : []; if (w.length) found.push(`${c.catalogId}/${r.id} ${k}: ${w.join(' ')}`); }

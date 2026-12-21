@@ -40,6 +40,9 @@ function nameShare(idx: RoomIndex): number {
   return Math.round(Math.min(2.4, Math.max(0.6, r)) * 10) / 10;
 }
 
+/** Most names of the page are sentences: dialogue lines, not names. */
+const sentences = (rows: readonly Entry[]): boolean => rows.filter((d) => d.name.length > 34).length > rows.length / 2;
+
 /** The width the page's names need in full: picture, name, the reference tag. */
 const nameNeed = (rows: readonly Entry[]): number => rows.reduce((w, d) => Math.max(w, d.name.length * 7.6 + (d.ref ? 160 : 78)), 0);
 
@@ -149,7 +152,7 @@ export function PunchTable(p: PunchTableProps) {
   /** The states each column shows, for its width and for the head's key. */
   const occurring = useMemo(() => ctx.cols.map((i) => new Set(idx.storyEntries.map((d) => normalizeState(d.states[i])))), [ctx.cols, idx]);
   const { template, minWidth, attrs, lined, compact, spark } = useMemo(() => layoutTable({
-    width: win.width, name: patterns ? 1000 : nameNeed(rows), lined: worded, line: rows.reduce((w, d) => Math.max(w, lineWithout(describeEntry(d, ctx), d.row, allAttrs).length * 6.9 + 28), 0), share: nameShare(idx), attrs: patterns ? [] : allAttrs,
+    width: win.width, name: nameNeed(rows), sentence: Boolean(patterns) || sentences(rows), lined: worded, line: rows.reduce((w, d) => Math.max(w, lineWithout(describeEntry(d, ctx), d.row, allAttrs).length * 6.9 + 28), 0), share: nameShare(idx), attrs: patterns ? [] : allAttrs,
     pre: pre.map((c) => c.width), post: post.map((c) => c.width), steps,
     facets: ctx.cols.map((i, at) => ({
       label: ctx.shortLabels[i], word: Math.max(...[...occurring[at]].map((x) => COVERAGE_STATE[x].word.length)),
