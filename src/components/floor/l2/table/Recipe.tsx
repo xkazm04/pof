@@ -6,6 +6,16 @@ import { Bars, fmt } from './common/Bars';
 import c from './common/Rules.module.css';
 import s from './Sheets.module.css';
 
+const per100 = (gold: number, life: number): number => (gold / life) * 100;
+
+/** One brew against one flask off the shelf, then life for life: a dearer flask can still be the better buy. */
+function worthWords(w: NonNullable<RecipeSheet['worth']>): string {
+  const [price, strength] = [w.cost / w.shopPrice, w.life / w.shopLife];
+  const saved = Math.round((1 - per100(w.cost, w.life) / per100(w.shopPrice, w.shopLife)) * 100);
+  const one = `One costs ${price === 1 ? 'the same as' : `${fmt(price, 1)} times`} the shop price and restores ${strength === 1 ? 'the same' : `${fmt(strength, 1)} times as much`}.`;
+  return `${one} Life for life, making it is ${saved === 0 ? 'no cheaper' : `${Math.abs(saved)}% ${saved > 0 ? 'cheaper' : 'dearer'}`}.`;
+}
+
 export default function Recipe({ x, onOpen }: { x: RecipeSheet; onOpen: (kind: string, key: string) => void }) {
   const out = x.output;
   const st = x.station;
@@ -38,8 +48,12 @@ export default function Recipe({ x, onOpen }: { x: RecipeSheet; onOpen: (kind: s
         <Section title="Is it worth making">
           {x.worth ? (
             <>
-              <Bars label="Gold" nameWidth="9rem" rows={[{ key: 'v', name: 'Same healing, bought', value: x.worth.value, shown: `${fmt(x.worth.value)} gold` }, { key: 'c', name: 'Made at the bench', value: x.worth.cost, shown: `${fmt(x.worth.cost)} gold`, on: true }]} valueWidth="5rem" />
-              <p className={c.small} style={{ marginTop: 10 }}>Making it costs {fmt((x.worth.cost / x.worth.value) * 100, 0)}% of the shop price, plus the walk for the ingredients.</p>
+              <p className={c.lead} style={{ marginBottom: 12 }}>{worthWords(x.worth)}</p>
+              <Bars label="Gold for 100 life" nameWidth="11rem" valueWidth="9rem" rows={[
+                { key: 'v', name: 'Bought in the shop', sub: `${fmt(x.worth.shopPrice)} gold for ${fmt(x.worth.shopLife)} life`, value: per100(x.worth.shopPrice, x.worth.shopLife), shown: `${fmt(per100(x.worth.shopPrice, x.worth.shopLife), 1)} gold`, note: 'for 100 life' },
+                { key: 'c', name: 'Made at the bench', sub: `${fmt(x.worth.cost)} gold for ${fmt(x.worth.life)} life`, value: per100(x.worth.cost, x.worth.life), shown: `${fmt(per100(x.worth.cost, x.worth.life), 1)} gold`, note: 'for 100 life', on: true },
+              ]} />
+              <p className={c.small} style={{ marginTop: 10 }}>The walk for the ingredients is not counted.</p>
             </>
           ) : <p className={c.lead}>{x.gold !== undefined ? `Only the ${fmt(x.gold)} gold fee is decided.` : 'No cost is decided.'} Nobody has weighed it against buying the result.</p>}
         </Section>

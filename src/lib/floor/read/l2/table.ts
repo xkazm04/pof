@@ -6,6 +6,7 @@ import { compact } from '../derive';
 import { catalogEntities, gameCatalogs, obj } from './catalog';
 import { asItem, type L2Entry } from './entry';
 import type { L2Family } from './family';
+import { linkConflicts, standingConflicts, statusConflicts } from './rules/agree';
 import { affixSheet, affixTitle } from './rules/affix';
 import { enemyName, lootSheet } from './rules/loot';
 import { factionSheet, statusSheet } from './rules/people';
@@ -17,6 +18,9 @@ interface Built { sheet: Sheet; title?: string; subtitle?: string; links?: L2Lin
 
 const side = (e: StoredCatalogEntity): string => { const d = obj(e.data); return d?.isPrefix === true || d?.side === 'prefix' ? 'prefix' : 'suffix'; };
 
+/** The catalog items a sheet links to, by id. */
+const itemsIn = (x: readonly { ref?: { kind: string; key: string } }[] | undefined): string[] => (x ?? []).flatMap((d) => (d.ref && (d.ref.kind === 'item' || d.ref.kind === 'weapon') ? [d.ref.key] : []));
+
 const BUILD: Readonly<Record<TableCatalog, (r: RecordCtx) => Built>> = {
   affixes(r) {
     const sheet = affixSheet(r);
@@ -25,27 +29,27 @@ const BUILD: Readonly<Record<TableCatalog, (r: RecordCtx) => Built>> = {
   'loot-tables'(r) {
     const { sheet, conflicts } = lootSheet(r);
     const links = [...(sheet.enemyRef ? linkOf({ ref: sheet.enemyRef }, 'Drops this loot') : []), ...(sheet.drops ?? []).flatMap((d) => linkOf(d, `${d.pct}% of its drops`))];
-    return { sheet, title: `${sheet.enemy} loot`, subtitle: `Loot table \u00b7 ${sheet.rank}`, links, conflicts };
+    return { sheet, title: `${sheet.enemy} loot`, subtitle: `Loot table \u00b7 ${sheet.rank}`, links, conflicts: [...conflicts, ...linkConflicts(r, itemsIn(sheet.drops))] };
   },
   'crafting-recipes'(r) {
     const sheet = recipeSheet(r);
     const links = [...(sheet.output ? linkOf(sheet.output, 'What it makes') : []), ...sheet.inputs.flatMap((i) => (i.options ?? []).flatMap((o) => linkOf(o, `Fits as ${i.name}`)))];
-    return { sheet, subtitle: `Recipe \u00b7 ${r.entity.categoryPath?.[0] ?? ''}`, links };
+    return { sheet, subtitle: `Recipe \u00b7 ${r.entity.categoryPath?.[0] ?? ''}`, links, conflicts: linkConflicts(r, itemsIn(sheet.output ? [sheet.output] : [])) };
   },
   currencies: (r) => ({ sheet: currencySheet(r), subtitle: 'Currency', links: namedIn(r, r.step('Balance')) }),
   vendors(r) {
     const sheet = vendorSheet(r);
-    return { sheet, subtitle: 'Vendor', links: [...sheet.stock.flatMap((s) => linkOf(s, `Sold for ${s.list} gold`)), ...namedIn(r, r.step('Reputation Modifiers')).filter((l) => l.kind === 'table')] };
+    return { sheet, subtitle: 'Vendor', conflicts: [...linkConflicts(r, itemsIn(sheet.stock)), ...standingConflicts(r)], links: [...sheet.stock.flatMap((s) => linkOf(s, `Sold for ${s.list} gold`)), ...namedIn(r, r.step('Reputation Modifiers')).filter((l) => l.kind === 'table')] };
   },
   factions(r) {
     const sheet = factionSheet(r);
-    return { sheet, subtitle: 'Faction', links: sheet.members.flatMap((m) => linkOf(m, m.role)) };
+    return { sheet, subtitle: 'Faction', conflicts: standingConflicts(r), links: sheet.members.flatMap((m) => linkOf(m, m.role)) };
   },
   'status-effects'(r) {
     const sheet = statusSheet(r);
     const src = (sheet.sources ?? []).flatMap((s) => linkOf(s, 'Applies it'));
     const more = namedIn(r, obj(r.step('Effect Logic')?.effect)).filter((l) => l.kind === 'table');
-    return { sheet, subtitle: `Status effect \u00b7 ${sheet.family ?? ''}`, links: [...src, ...more] };
+    return { sheet, subtitle: `Status effect \u00b7 ${sheet.family ?? ''}`, links: [...src, ...more], conflicts: statusConflicts(r) };
   },
 };
 

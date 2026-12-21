@@ -28,6 +28,13 @@ export function figures(e: StoredCatalogEntity): Figure[] {
   });
 }
 
+/** A row's name in lists and on its page: reference rows that share one are told apart by the level they drop from. */
+export function itemName(e: StoredCatalogEntity): string {
+  const from = isReference(e) ? leadingNumber(obj(e.data)?.dropLevel) : undefined;
+  const twins = from === undefined ? 0 : catalogEntities('items').filter((x) => x.name === e.name && x.id !== e.id).length;
+  return twins ? `${e.name}, drops from level ${from}` : e.name;
+}
+
 export const slotOf = (e: StoredCatalogEntity): string => (text(obj(e.data)?.subtype) ?? text(obj(e.data)?.type) ?? 'Item').replace(/([a-z])([A-Z])/g, '$1 $2');
 const typeOf = (e: StoredCatalogEntity): string => text(obj(e.data)?.type) ?? 'Item';
 
@@ -49,7 +56,7 @@ export function peerStats(e: StoredCatalogEntity): ItemItem['peers'] {
   const stats: PeerStat[] = [];
   const words: NonNullable<ItemItem['peers']>['words'] = [];
   for (const f of figures(e)) {
-    const rows = all.flatMap(({ p, f: fs }) => { const hit = fs.find((x) => x.label === f.label); return hit ? [{ key: p.id, name: p.name, hit }] : []; });
+    const rows = all.flatMap(({ p, f: fs }) => { const hit = fs.find((x) => x.label === f.label); return hit ? [{ key: p.id, name: itemName(p), hit }] : []; });
     if (f.value === undefined) {
       words.push({ label: f.label, value: f.shown, same: rows.filter((r) => r.hit.shown === f.shown).length, of: rows.length });
       continue;

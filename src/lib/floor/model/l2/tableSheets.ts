@@ -45,7 +45,8 @@ export const RecipeSheetSchema = z.strictObject({
   output: z.strictObject({ name: ShortText, qty: N.optional(), what: ShortText.optional(), effect: ShortText.optional(), ref: Ref.optional() }).optional(),
   gold: N.optional(),
   station: z.strictObject({ name: ShortText, tier: N.optional(), skill: N.optional(), seconds: N.optional() }).optional(),
-  worth: z.strictObject({ cost: N, value: N }).optional(),
+  /** One brew against the same item off a shelf: what each costs and restores. Only when both ends state both. */
+  worth: z.strictObject({ cost: N, life: N, shopPrice: N, shopLife: N }).optional(),
   unlock: z.strictObject({ how: Text, fallback: Text.optional() }).optional(),
 });
 export type RecipeSheet = z.infer<typeof RecipeSheetSchema>;

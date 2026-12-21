@@ -33,7 +33,7 @@ function headOf(item: TableItem): Head {
     }
     case 'loot': return {
       stamp: 'Loot table', meta: [x.rank], intro: `What ${x.enemy} leaves behind when it dies.`, links: 'Connected to',
-      figures: [{ label: 'Drop chance', value: `${fmt(x.base.dropChance)}%` }, ...(x.base.bonusGold !== undefined ? [{ label: 'Bonus gold', value: fmt(x.base.bonusGold) }] : [])],
+      figures: [{ label: x.sources || x.drops ? 'Drop chance, catalog row' : 'Drop chance', value: `${fmt(x.base.dropChance)}%` }, ...(x.base.bonusGold !== undefined ? [{ label: 'Bonus gold', value: fmt(x.base.bonusGold) }] : [])],
     };
     case 'recipe': return { stamp: 'Recipe', meta: [item.subtitle?.split(' \u00b7 ')[1]], intro: item.description?.split(/(?<=\.)\s/)[0], links: 'Connected to', figures: [...(x.gold !== undefined ? [{ label: 'Gold', value: fmt(x.gold) }] : []), { label: 'Ingredients', value: x.inputs.length }] };
     case 'currency': return { stamp: 'Currency', meta: [], intro: item.description, links: 'Connected to', figures: x.flow ? [{ label: 'In, per hour', value: fmt(x.flow.inTotal) }, { label: 'Out, per hour', value: fmt(x.flow.outTotal) }] : [] };

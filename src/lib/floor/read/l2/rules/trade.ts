@@ -2,6 +2,7 @@
 import type { CurrencySheet, RecipeSheet, VendorSheet } from '@/lib/floor/model/l2/tableSheets';
 import { compact } from '../../derive';
 import { arr, obj } from '../catalog';
+import { claimsAbout, shelfOf } from './agree';
 import { list, num, prose, refOf, text, type Json, type RecordCtx } from './record';
 
 const words = (...x: (string | undefined)[]): string => x.filter(Boolean).join(' \u00b7 ');
@@ -15,7 +16,8 @@ export function recipeSheet(ctx: RecordCtx): RecipeSheet {
   const made = refOf(ctx, out?.itemRef);
   const life = num(out?.healLife);
   const mult = num(out?.baseMeleeMultiplier);
-  const [goldCost, value] = [num(cost?.goldCost) ?? num(io?.goldFee), num(cost?.outputValue)];
+  const goldCost = num(cost?.goldCost) ?? num(io?.goldFee);
+  const shelf = made.entity ? shelfOf(claimsAbout(ctx, made.entity.id)) : {};
   return compact({
     type: 'recipe' as const,
     inputs: list(io?.inputs).map((i) => {
@@ -31,7 +33,7 @@ export function recipeSheet(ctx: RecordCtx): RecipeSheet {
     }) : undefined,
     gold: goldCost,
     station: st ? compact({ name: text(st.stationDisplayName) ?? 'Crafting station', tier: num(st.stationTier), skill: num(st.skillLevel), seconds: num(obj(st.channel)?.craftChannelSeconds) }) : undefined,
-    worth: goldCost !== undefined && value !== undefined ? { cost: goldCost, value } : undefined,
+    worth: goldCost !== undefined && life !== undefined && shelf.price && shelf.life ? { cost: goldCost, life, shopPrice: shelf.price, shopLife: shelf.life } : undefined,
     unlock: text(disc?.trigger) ? compact({ how: text(disc?.trigger, 1000) as string, fallback: text(obj(disc?.fallbackPath)?.trigger, 1000)?.replace(/, without the tag\b/, ', before learning it') }) : undefined,
   });
 }

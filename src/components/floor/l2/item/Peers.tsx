@@ -47,7 +47,7 @@ export function Peers({ item, me, onOpen }: { item: ItemItem; me: string; onOpen
       </ul>
       {cur && cur.min === cur.max ? <p className={c.small}>Every {plural} here states the same {cur.label.toLowerCase()}, {fmt(cur.min)}.</p> : cur ? (
         <>
-          <p className={c.small} style={{ marginBottom: 8 }}><b>{cur.label}</b>, highest first. Range {fmt(cur.min)} to {fmt(cur.max)}; the dashed line is the middle value, {fmt(cur.median)}.</p>
+          <p className={c.small} style={{ marginBottom: 8 }}><b>{cur.label}</b>, highest first. Range {fmt(cur.min)} to {fmt(cur.max)}; the dashed line is the middle value, {fmt(cur.median)}. From the catalog rows.{p.note ? ` ${p.note}` : ''}</p>
           <Bars label={`${cur.label} of every ${plural}`} mark={cur.min >= 0 ? cur.median : undefined} nameWidth="11.5rem"
             rows={[...cur.points].reverse().map((x) => ({ key: x.key, name: x.name, value: Math.max(0, x.value), shown: fmt(x.value), on: x.key === me, onClick: x.key === me ? undefined : () => onOpen('item', x.key) }))} />
         </>

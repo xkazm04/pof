@@ -83,10 +83,37 @@ describe('an item with a written design', () => {
     const p = item('item-4');
     expect(p.tooltip).toMatchObject({ basis: 'designed', name: 'Furnace Plate' });
     expect(p.tooltip.lines.map((l) => l.role)).toEqual(['base', 'implicit', 'prefix']);
-    expect(p.conflicts).toHaveLength(2);
+    expect(p.conflicts?.map((c) => c.split(':')[0])).toEqual(['Name', 'Rarity', 'Protection', 'Bonuses']);
+    expect(p.conflicts?.[2]).toBe('Protection: 45 armour in the catalog row; 169 armour in the written design.');
+    expect(p.peers?.note).toContain('169 armour');
     expect(p.itemLevel).toBe(18);
     expect(p.links).toEqual([{ kind: 'table', key: 'lt-MeleeGrunt', desc: 'Drops from Melee Grunt: 18% of its drops' }]);
     expect(p.steps.find((s) => s.name === 'Base Type & Rarity')).toMatchObject({ state: 'partial', reason: 'The design is written. Its row is not yet in the data the game loads.' });
+  });
+});
+
+describe('sources that disagree across a link', () => {
+  const potion = () => {
+    art('items', 'item-7', 'Damage / Implicit', { damage: { onUseEffect: { healLife: 50 } } });
+    art('items', 'item-7', 'Economy', { economy: { value: 10, sellValue: 3 } });
+    art('crafting-recipes', 'recipe-health-potion', 'Inputs & Output', { io: { goldFee: 20, output: { itemRef: 'items::item-7', healLife: 120, qualityMultiplier: 2.4 } } });
+    art('crafting-recipes', 'recipe-health-potion', 'Cost & Yield', { costYield: { goldCost: 20, outputValue: 24, rowValueGold: 10 } });
+  };
+  it('says so on both ends, and compares a brew with the real shop price', () => {
+    potion();
+    expect(item('item-7').conflicts?.join(' ')).toMatch(/50 life .*; 120 life in the recipe/);
+    const r = table('recipe-health-potion');
+    expect(r.conflicts?.join(' ')).toMatch(/is 120 life here, 50 life/);
+    expect(r.sheet).toMatchObject({ worth: { cost: 20, life: 120, shopPrice: 10, shopLife: 50 } });
+  });
+  it('says nothing where they agree', () => {
+    art('items', 'item-7', 'Economy', { economy: { value: 10, sellValue: 3 } });
+    art('vendors', 'vendor-wandering-merchant', 'Inventory Pool', { board: { rows: [{ base: 'items::item-7', listGold: 10 }] } });
+    expect(item('item-7').conflicts?.some((c) => c.startsWith('Price'))).not.toBe(true);
+    arts.rows = [];
+    art('items', 'item-7', 'Economy', { economy: { value: 12, sellValue: 3 } });
+    art('vendors', 'vendor-wandering-merchant', 'Inventory Pool', { board: { rows: [{ base: 'items::item-7', listGold: 10 }] } });
+    expect(item('item-7').conflicts?.some((c) => c.startsWith('Price: 12 gold'))).toBe(true);
   });
 });
 

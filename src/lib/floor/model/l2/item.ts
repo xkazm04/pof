@@ -52,7 +52,7 @@ export const ItemSchema = Open({
     name: ShortText, typeLine: ShortText, rarity: ShortText.optional(), lines: z.array(TooltipLineSchema),
     flavour: Text.optional(), footer: z.array(ShortText).optional(),
   }),
-  peers: z.strictObject({ scope: ShortText, count: z.number().int(), stats: z.array(PeerStatSchema), words: z.array(z.strictObject({ label: ShortText, value: ShortText, same: z.number().int(), of: z.number().int() })) }).optional(),
+  peers: z.strictObject({ scope: ShortText, count: z.number().int(), stats: z.array(PeerStatSchema), words: z.array(z.strictObject({ label: ShortText, value: ShortText, same: z.number().int(), of: z.number().int() })), note: Text.optional() }).optional(),
   affixes: z.strictObject({
     prefix: z.strictObject({ used: z.number().int(), max: z.number().int() }).optional(),
     suffix: z.strictObject({ used: z.number().int(), max: z.number().int() }).optional(),

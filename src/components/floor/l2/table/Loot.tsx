@@ -12,8 +12,8 @@ const RANKS = ['Minion', 'Standard', 'Elite', 'Boss'];
 
 function Odds({ x }: { x: LootSheet }) {
   const views = [
-    ...(x.sources ?? []).map((v) => ({ id: v.name, name: v.name, chance: v.dropChance, perKill: v.perKill, count: v.count, odds: v.odds ?? [], basis: 'From the worked design.' })),
-    { id: 'row', name: x.sources ? 'Catalog row' : 'Every kill', chance: x.base.dropChance, perKill: x.base.dropChance / 100, count: '1', odds: x.base.odds, basis: 'From the catalog row, counting one item per drop.' },
+    ...(x.sources ?? []).map((v) => ({ id: v.name, name: v.name, chance: v.dropChance, perKill: v.perKill, count: v.count, odds: v.odds ?? [], by: `, by the worked design for a ${v.name.toLowerCase()}`, basis: 'From the worked design.' })),
+    { id: 'row', name: x.sources ? 'Catalog row' : 'Every kill', chance: x.base.dropChance, perKill: x.base.dropChance / 100, count: '1', odds: x.base.odds, by: x.sources || x.drops ? ', by the catalog row' : '', basis: 'From the catalog row, counting one item per drop.' },
   ];
   const [id, setId] = useState(views[0].id);
   const v = views.find((y) => y.id === id) ?? views[0];
@@ -21,7 +21,7 @@ function Odds({ x }: { x: LootSheet }) {
     <Section title="Odds" action={views.length > 1 ? <Choices label="Kind of enemy" options={views} value={v.id} onPick={setId} /> : undefined} dataRole="odds">
       <div className={s.big}>
         <b>{fmt(v.chance)}%</b>
-        <span>of kills drop {v.count === '1' ? 'an item' : `${v.count.replace('-', ' to ')} items`}. That is about {fmt(v.perKill * 100, 1)} items in 100 kills.</span>
+        <span>of kills drop {v.count === '1' ? 'an item' : `${v.count.replace('-', ' to ')} items`}{v.by}. That is about {fmt(v.perKill * 100, 1)} items in 100 kills.</span>
       </div>
       {v.odds.length ? (
         <Bars label="Rarity of a drop" nameWidth="6.4rem" valueWidth="9.6rem"
@@ -41,10 +41,10 @@ function Drops({ x, onOpen }: { x: LootSheet; onOpen: (kind: string, key: string
     );
   }
   return (
-    <Section title="What drops" count={`${x.drops.filter((d) => d.ref).length} items`} dataRole="drops">
+    <Section title="What drops" count={`${x.drops.filter((d) => d.ref).length} items, from the ${x.sources ? 'worked design' : 'written list of drops'}`} dataRole="drops">
       <Bars label="Share of all drops" nameWidth="13rem" valueWidth="4rem"
         rows={x.drops.map((d) => ({ key: d.name, name: d.name, sub: d.sub ?? d.note, value: d.pct, shown: `${fmt(d.pct)}%`, on: !!d.ref, off: !d.ref, onClick: d.ref ? () => onOpen(d.ref?.kind ?? '', d.ref?.key ?? '') : undefined }))} />
-      <p className={c.small} style={{ marginTop: 10 }}>Share of everything this table hands out. Select an item to open it.</p>
+      <p className={c.small} style={{ marginTop: 10 }}>Share of everything this table hands out. The catalog row names no items, so this list stays the same whichever odds are shown. Select an item to open it.</p>
     </Section>
   );
 }
@@ -54,7 +54,7 @@ function Hour({ x }: { x: LootSheet }) {
   if (!h) return null;
   const rare = h.lines.find((l) => l.name === 'Rare gear')?.value;
   return (
-    <Section title="An hour of killing them" count={`${fmt(h.kills)} kills, simulated`}>
+    <Section title="An hour of killing them" count={`${fmt(h.kills)} kills, simulated from the worked design`}>
       <Bars label="Drops per hour" nameWidth="8.5rem" valueWidth="4.6rem" rows={h.lines.map((l) => ({ key: l.name, name: l.name, value: l.value, shown: fmt(l.value, 1) }))} />
       <p className={c.small} style={{ marginTop: 10 }}>{fmt(h.items, 0)} drops in all.{rare !== undefined && h.rareTarget !== undefined ? ` Rare gear lands at ${fmt(rare, 1)} an hour against a target of ${fmt(h.rareTarget)}.` : ''}</p>
       {x.dryStreak ? <p className={c.small} style={{ marginTop: 6 }}>After {x.dryStreak.threshold} kills in a row without a rare, every further dry kill adds {x.dryStreak.ramp}% magic find, up to {x.dryStreak.cap}%.</p> : null}
@@ -97,7 +97,7 @@ export default function Loot({ x, me, onOpen }: { x: LootSheet; me: string; onOp
         <Odds x={x} />
         <div className={c.stackWide}><Drops x={x} onOpen={onOpen} />{x.drops ? null : <AllTables x={x} me={me} onOpen={onOpen} />}</div>
       </div>
-      {x.classes?.length ? <Section title="Kinds of drop"><StatStrip items={x.classes.map((k) => ({ label: k.name, value: `${fmt(k.pct)}%` }))} /></Section> : null}
+      {x.classes?.length ? <Section title="Kinds of drop" count="from the worked design"><StatStrip items={x.classes.map((k) => ({ label: k.name, value: `${fmt(k.pct)}%` }))} /></Section> : null}
       {x.drops ? <div className={x.perHour ? c.two : undefined}><Hour x={x} /><AllTables x={x} me={me} onOpen={onOpen} /></div> : null}
     </>
   );
