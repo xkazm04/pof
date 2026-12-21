@@ -11,6 +11,7 @@
  * to the plan; `onOpen` opens a room or item on the plan.
  */
 import { useCallback, useRef, type RefObject } from 'react';
+import { sizedPicture } from '@/lib/floor/routes';
 import type { FloorSource } from '../data/floorSource';
 import type { HallKind } from '@/lib/floor/url';
 import type { FloorHall, FloorL0 } from '@/lib/floor/types';
@@ -66,7 +67,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
   const search = useRef<HTMLInputElement>(null);
   const note = useRef<HTMLTextAreaElement>(null);
   // A served app URL (the Studio file route, the voice audio route) is used as is; a game path goes through the media route.
-  const media = useCallback((path: string) => (path.startsWith('/') ? path : source.mediaUrl(gameId, path)), [source, gameId]);
+  const media = useCallback((path: string, w?: number) => (path.startsWith('/') ? (w ? sizedPicture(path, w) : path) : source.mediaUrl(gameId, path, w ? { w } : undefined)), [source, gameId]);
   const { setListening } = c;
 
   const playTake = useCallback((id: string) => {
@@ -80,7 +81,7 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
 
   useHallKeys({ c, clips, session, root, search, playTake, onExit });
 
-  const picture = (e: Entry) => (e.pic ? { src: media(e.pic), real: true } : { src: art(e.symbol), real: false });
+  const picture = (e: Entry) => (e.pic ? { src: media(e.pic, 63), real: true } : { src: art(e.symbol), real: false });
   const e = c.active;
   const q = c.q;
   const p: MatterProps | null = e && q ? {

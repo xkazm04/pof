@@ -31,7 +31,7 @@ export interface MatchCompareProps {
   picked: string;
   notes?: Record<string, string>;
   clips: ClipClock;
-  media: (path: string) => string;
+  media: (path: string, w?: number) => string;
   onState: (s: CompareState) => void;
   onPick: (id: string) => void;
   onNote?: (id: string, note: string) => void;
@@ -165,7 +165,7 @@ export function MatchCompare({ title, items, state, picked, notes, clips, media,
                 <button type="button" className={`${ui.btn} ${css.frame} ${x.cover ? css.pic : ''} ${x.id === state.left ? css.reference : ''}`} aria-pressed={on}
                   title={`${x.ref} · ${x.title}`} onClick={() => onState(state.pair ? (x.id === state.left ? state : { ...state, right: x.id }) : { ...state, left: x.id })}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- filmstrip thumbnail served as a file */}
-                  {x.cover ? <img src={media(x.cover.path)} alt="" /> : null}
+                  {x.cover ? <img src={media(x.cover.path, 96)} alt="" /> : null}
                   <b>{x.label}</b>{picked === x.id ? <Icon name="check" size={15} /> : null}
                 </button>
               </span>

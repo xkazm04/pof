@@ -148,7 +148,7 @@ function Generic({ e, d, art, media, jump }: MatterProps) {
         <div className={ui.related}>
           {linked?.pic ? (
             // eslint-disable-next-line @next/next/no-img-element -- game media served as a file
-            <img className={o.opimg} src={media(linked.pic)} alt="" />
+            <img className={o.opimg} src={media(linked.pic, 384)} alt="" />
           ) : <ArtPanel src={art(e.symbol)} />}
           <Related label="Linked records" items={[linked, d.byId.get(atStr(links, 'work') ?? ''), d.byId.get(atStr(links, 'thought') ?? '')]} onJump={jump} />
           {linked?.decision?.answer || linked?.decision?.proposal ? (

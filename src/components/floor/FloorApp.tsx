@@ -46,7 +46,8 @@ import RoomSurface from './rooms/RoomPage';
 import LoreSurface, { type LoreSelection } from './lore/LoreBoard';
 import RecordSurface from './l2/L2Page';
 import HallSurface from './hall/HallApp';
-import { LORE_SELECTION_KINDS, type FloorAt, type HallKind } from '@/lib/floor/url';
+import type { FloorAt, HallKind } from '@/lib/floor/url';
+import { LORE_ROOM, useLoreRoom } from './shell/useLoreRoom';
 import { useActiveGameStore } from '@/stores/activeGameStore';
 
 export interface FloorAppProps {
@@ -61,8 +62,6 @@ const LoreBoard = memo(LoreSurface);
 const L2Page = memo(RecordSurface);
 const HallApp = memo(HallSurface);
 
-const LORE_ROOM = 'codex';
-const loreKinds: readonly string[] = LORE_SELECTION_KINDS;
 
 export default function FloorApp({ gameId, title }: FloorAppProps) {
   const [attempt, setAttempt] = useState(0);
@@ -87,7 +86,6 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   const [propose, setPropose] = useState<ProposeAt | null>(null);
   const toast = useRef<ToastHandle>(null);
   const [reveal, setReveal] = useState<{ room: string; style: CSSProperties } | null>(null);
-  const [lore, setLore] = useState<{ gameId: string; has: boolean } | null>(null);
 
   const ok = picked?.ok ? picked : null;
   const theme = ok?.theme ?? null;
@@ -98,21 +96,13 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
     return loaded ? applyTheme(themeOn ? theme : null, el) : applyPaint(gameId, el);
   }, [theme, themeOn, loaded, gameId]);
   useEffect(() => { if (ok?.mode === 'api' && !ok.themeError) rememberPaint(gameId, ok.theme); }, [ok, gameId]);
-  const model = useMemo(() => (ok ? buildPlanModel(ok.l0) : null), [ok]);
+  // On the plan itself: a refresh that changed only the theme or the source keeps the model, and so the plan's props.
+  const l0 = ok?.l0 ?? null;
+  const model = useMemo(() => (l0 ? buildPlanModel(l0) : null), [l0]);
   const art = useMemo(() => artResolver(themeOn ? theme : null, (p) => (ok ? ok.source.mediaUrl(gameId, p) : p)), [theme, themeOn, ok, gameId]);
   const img = useCallback((p: string) => (ok ? ok.source.mediaUrl(gameId, p) : p), [ok, gameId]);
 
-  // The lore room shows the Stripboard when the game has lore (read once per game).
-  useEffect(() => {
-    if (!ok) return;
-    let live = true;
-    void ok.source.lore(gameId).then((r) => { if (live) setLore({ gameId, has: r.ok && !!r.data }); });
-    return () => { live = false; };
-  }, [ok, gameId]);
-  const hasLore = lore?.gameId === gameId && lore.has;
-  // The Stripboard draws its own loading, error and "no lore yet"; only a catalog-backed codex (it has `health`) keeps the room page.
-  const loreAt = (at.layer === 'room' || (at.layer === 'item' && loreKinds.includes(at.kind))) && at.room === LORE_ROOM;
-  const inLore = loreAt && (hasLore || !ok?.l0.areas.find((a) => a.id === LORE_ROOM)?.health);
+  const inLore = useLoreRoom(ok?.source ?? null, l0, gameId, at);
   const roomShown = at.layer === 'room' || inLore;
 
   const say = useCallback((text: string) => toast.current?.say(text), []);

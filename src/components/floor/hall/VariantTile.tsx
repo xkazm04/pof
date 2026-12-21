@@ -10,6 +10,9 @@ import { Badges, Marks, PickButton, type MatterProps } from './parts';
 import m from './Matters.module.css';
 import ui from './ui.module.css';
 
+/** The widest a tile is drawn in a row; the loupe asks for the full picture. */
+const TILE_W = 384;
+
 interface TileProps extends Pick<MatterProps, 'q' | 'media' | 'pick' | 'compare' | 'update' | 'edit' | 'clips'> {
   v: Variant; i: number; total: number; pics: number;
 }
@@ -22,7 +25,7 @@ function TileMedia({ v, media, compare, clips }: Pick<TileProps, 'v' | 'media' |
     return (
       <div className={m.tilemedia}>
         <div className={m.cliphost}>
-          <ClipPlayer src={media(v.clip.path)} kind="video" label={`${v.ref} · ${v.summary}`} poster={pic ? media(pic.path) : undefined}
+          <ClipPlayer src={media(v.clip.path)} kind="video" label={`${v.ref} · ${v.summary}`} poster={pic ? media(pic.path, TILE_W) : undefined}
             provenance={pic?.poster ? `Poster: ${pic.poster}` : undefined} syncGroup={clips.group} />
           <button type="button" className={ui.zoom} aria-label={`Inspect ${v.ref}`} onClick={() => compare(v.id, false)}><Icon name="expand" /></button>
         </div>
@@ -34,7 +37,7 @@ function TileMedia({ v, media, compare, clips }: Pick<TileProps, 'v' | 'media' |
     <div className={m.tilemedia}>
       <button type="button" className={ui.photo} aria-label={`Inspect ${v.ref}`} onClick={() => compare(v.id, false)}>
         {/* eslint-disable-next-line @next/next/no-img-element -- Studio media served as a file */}
-        <img src={media(pic.path)} alt={v.summary} />
+        <img src={media(pic.path, TILE_W)} alt={v.summary} />
         <span className={ui.zoom}><Icon name="expand" /></span>
         {stamp ? <span className={ui.stamp}>{stamp}</span> : null}
       </button>

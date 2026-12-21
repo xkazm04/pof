@@ -67,7 +67,7 @@ function gameInfo(game: FloorGame): FloorHall['game'] {
     out.meta = metaOf(snap.meta);
     out.readiness = { ...snap.readiness };
   } else {
-    out.decisions = { state: 'no-source', note: `${game.def.title} has no project status (no decision snapshot): show that, never a 0` };
+    out.decisions = { state: 'no-source', note: `${game.def.title} has not shared its decisions with Poof yet, so nobody can say how many are open.` };
   }
   return out;
 }

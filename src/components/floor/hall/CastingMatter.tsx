@@ -100,7 +100,7 @@ export function CastingMatter(p: MatterProps) {
         <article className={ui.card}>
           <div className={`${c.portrait} ${e.pic ? '' : c.sym}`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- game art served as a file */}
-            <img src={e.pic ? media(e.pic) : art('voice')} alt={v.name} />
+            <img src={e.pic ? media(e.pic, 384) : art('voice')} alt={v.name} />
             {e.pic ? <span className={ui.stamp}>Game art</span> : null}
           </div>
           <div className={c.script}>

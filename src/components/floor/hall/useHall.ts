@@ -11,7 +11,7 @@ import type { FloorHall, FloorL0 } from '@/lib/floor/types';
 import { sendHallWrite, type HallWrite } from '@/lib/floor/hallWrites';
 import { FLOOR_THEME_ATTR } from '../tokens/tokens';
 import { UI_TIMEOUTS } from '@/lib/constants';
-import type { FloorSource } from '../data/floorSource';
+import { invalidateFloor, type FloorSource } from '../data/floorSource';
 import type { LogEntry } from './HallDialogs';
 import type { ClipClock } from './parts';
 
@@ -27,7 +27,11 @@ export function useHallData(source: FloorSource, gameId: string): HallRead {
     let live = true;
     void Promise.all([source.hall(gameId), source.l0(gameId), source.theme(gameId)]).then(([h, l0, th]) => {
       if (!live) return;
-      setRead({ key, read: h.ok ? { kind: 'ok', hall: h.data, l0: l0.ok ? l0.data : null, theme: th.ok ? th.data : null } : { kind: 'error', message: h.error } });
+      setRead((was) => {
+        // A re-read that failed keeps the Hall on the page: the drafts and the session log live in it.
+        if (!h.ok) return was.key === key && was.read.kind === 'ok' ? was : { key, read: { kind: 'error', message: h.error } };
+        return { key, read: { kind: 'ok', hall: h.data, l0: l0.ok ? l0.data : null, theme: th.ok ? th.data : null } };
+      });
     });
     return () => { live = false; };
   }, [source, gameId, key]);
@@ -114,6 +118,8 @@ export function useHallSession(gameId: string): HallSession {
     const r = await sendHallWrite(gameId, w);
     setSending(false);
     setLog((l) => l.map((x) => (x.key === key ? { ...x, status: r.ok ? 'recorded' : 'refused', result: r.ok ? r.data.summary : r.error } : x)));
+    // The door changed the game: what the session holds of it is read again (the Hall, the plan's figures, the rooms).
+    if (r.ok) invalidateFloor(gameId);
     flash(r.ok ? `Recorded · ${name} · ${r.data.summary}` : `Not recorded · ${r.error}`);
     return r.ok;
   }, [gameId, flash]);
