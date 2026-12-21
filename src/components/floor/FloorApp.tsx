@@ -83,7 +83,10 @@ export default function FloorApp({ gameId, title }: FloorAppProps) {
     return () => { live = false; };
   }, [ok, gameId]);
   const hasLore = lore?.gameId === gameId && lore.has;
-  const inLore = (at.layer === 'room' || at.layer === 'item') && at.room === LORE_ROOM && hasLore && (at.layer === 'room' || loreKinds.includes(at.kind));
+  // The Stripboard draws its own loading, error and "no lore yet"; only a catalog-backed codex (it has `health`) keeps the room page.
+  const loreAt = (at.layer === 'room' || (at.layer === 'item' && loreKinds.includes(at.kind))) && at.room === LORE_ROOM;
+  const inLore = loreAt && (hasLore || !ok?.l0.areas.find((a) => a.id === LORE_ROOM)?.health);
+  const roomShown = at.layer === 'room' || inLore;
 
   const say = useCallback((text: string) => {
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
@@ -136,14 +139,14 @@ export default function FloorApp({ gameId, title }: FloorAppProps) {
   }, [gameId, at]);
 
   const roomNeighbours = useMemo(() => {
-    if (!model || (at.layer !== 'room')) return null;
+    if (!model || !roomShown || (at.layer !== 'room' && at.layer !== 'item')) return null;
     const cur = model.plan.rooms.find((r) => r.id === at.room);
     if (!cur) return null;
     const list = model.plan.rooms.filter((r) => r.group === cur.group).sort((a, b) => a.y - b.y || a.x - b.x);
     const i = list.indexOf(cur);
     const pick = (r: (typeof list)[number]) => ({ id: r.id, label: r.s.label, symbol: r.s.symbol, state: r.s.state });
     return { group: cur.group, n: list.length, prev: pick(list[(i - 1 + list.length) % list.length]), next: pick(list[(i + 1) % list.length]) };
-  }, [model, at]);
+  }, [model, at, roomShown]);
   const roomStep = useCallback((dir: -1 | 1) => {
     const nb = roomNeighbours;
     if (!nb || nb.n < 2) return;
@@ -221,7 +224,7 @@ export default function FloorApp({ gameId, title }: FloorAppProps) {
   const surfaceProps = ok ? { source: ok.source, gameId } : null;
   const hallItem = at.layer === 'hall' ? at.item : undefined;
   return (
-    <div ref={root} data-floor-theme="universal" data-testid="floor-app" data-layer={at.layer} className={styles.root}>
+    <div ref={root} data-floor-theme="universal" data-testid="floor-app" data-layer={at.layer} data-foot={at.layer === 'plan' || roomShown || undefined} className={styles.root}>
       <BarDefs />
       <Header at={at} gameId={gameId} games={games} proposeOpen={!!propose}
         crumb={{ ...(wingInfo ? { wing: { id: wingInfo.id, label: wingInfo.label } } : {}), ...(crumbRoom ? { room: { id: crumbRoom.id, label: crumbRoom.label } } : {}) }}
@@ -241,18 +244,22 @@ export default function FloorApp({ gameId, title }: FloorAppProps) {
               onWingFocus={setWingFocus} onDemoOff={() => setDemo(false)} />
           </div>
         )}
-        {surfaceProps && at.layer === 'room' && (
-          <div key={`${gameId}:${at.room}`} className={styles.layer} data-reveal={reveal?.room === at.room || undefined} style={reveal?.room === at.room ? reveal.style : undefined}>
-            {inLore ? <LoreBoard {...surfaceProps} room={at.room} onOpen={onOpen} onBack={back} selection={null} onSelect={onLoreSelect} artUrl={artUrl} />
-              : <RoomPage {...surfaceProps} room={at.room} onOpen={onOpen} onBack={back} onRoom={onRoom} onHall={() => openHall('decisions')} onFind={openFind}
-                theme={themeOn ? theme : null} gameTitle={ok?.l0.meta.title ?? title} />}
+        {/* one stable parent for the board and its selections: a selection never remounts it (scroll and filters stay) */}
+        {surfaceProps && inLore && (
+          <div key={`${gameId}:${LORE_ROOM}`} className={styles.layer} data-reveal={reveal?.room === LORE_ROOM || undefined} style={reveal?.room === LORE_ROOM ? reveal.style : undefined}>
+            <LoreBoard {...surfaceProps} room={LORE_ROOM} onOpen={onOpen} onBack={back} onSelect={onLoreSelect} artUrl={artUrl}
+              selection={at.layer === 'item' ? { kind: at.kind as LoreSelection['kind'], key: at.key } : null} />
           </div>
         )}
-        {surfaceProps && at.layer === 'item' && (
+        {surfaceProps && at.layer === 'room' && !inLore && (
+          <div key={`${gameId}:${at.room}`} className={styles.layer} data-reveal={reveal?.room === at.room || undefined} style={reveal?.room === at.room ? reveal.style : undefined}>
+            <RoomPage {...surfaceProps} room={at.room} onOpen={onOpen} onBack={back} onRoom={onRoom} onHall={() => openHall('decisions')} onFind={openFind}
+              theme={themeOn ? theme : null} gameTitle={ok?.l0.meta.title ?? title} />
+          </div>
+        )}
+        {surfaceProps && at.layer === 'item' && !inLore && (
           <div className={styles.layer}>
-            {inLore ? <LoreBoard {...surfaceProps} room={at.room} onOpen={onOpen} onBack={back} onSelect={onLoreSelect} artUrl={artUrl}
-              selection={{ kind: at.kind as LoreSelection['kind'], key: at.key }} />
-              : <L2Page {...surfaceProps} room={at.room} kind={at.kind} itemKey={at.key} onBack={back} onOpen={onOpen} />}
+            <L2Page {...surfaceProps} room={at.room} kind={at.kind} itemKey={at.key} onBack={back} onOpen={onOpen} />
           </div>
         )}
         {surfaceProps && at.layer === 'hall' && (
@@ -269,7 +276,7 @@ export default function FloorApp({ gameId, title }: FloorAppProps) {
           onLens={onLens} onWing={(g) => plan.current?.toggleWing(g)} onDemo={toggleDemo} onLevel={(l) => plan.current?.goLevel(l)}
           onZoom={(d) => (d === 'fit' ? plan.current?.fit() : d === 'in' ? plan.current?.zoomIn() : plan.current?.zoomOut())} />
       )}
-      {at.layer === 'room' && (
+      {roomShown && (
         <Footer mode="room" keysOpen={keysOpen} onKeys={() => setKeysOpen((k) => !k)} art={art} onBack={back} onRoom={onRoom}
           wing={wingInfo ? { id: wingInfo.id, label: wingInfo.label } : null}
           {...(roomNeighbours && roomNeighbours.n > 1 ? { next: roomNeighbours.next, ...(roomNeighbours.n > 2 ? { prev: roomNeighbours.prev } : {}) } : {})} />

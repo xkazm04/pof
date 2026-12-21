@@ -11,7 +11,7 @@
 /* the prototype's base (style.css): controls take the page's type; zero specificity, so any surface's own rule wins */
 :where(.root) :where(button, input, select, textarea) { font: inherit; color: inherit; }
 .main { position: relative; min-height: 0; min-width: 0; overflow: hidden; grid-row: 2; }
-.root[data-layer="item"] .main, .root[data-layer="hall"] .main { grid-row: 2 / 4; }
+.root:not([data-foot]) .main { grid-row: 2 / 4; }
 .plan { position: absolute; inset: 0; transition: opacity .45s var(--ease), transform .6s var(--ease-out); transform-origin: 50% 50%; }
 .plan[data-away] { opacity: 0; transform: scale(1.04); visibility: hidden; transition: opacity .45s var(--ease), transform .6s var(--ease-out), visibility 0s .6s; }
 .layer { position: absolute; inset: 0; z-index: 30; background: var(--ground); overflow: hidden; display: flex; flex-direction: column; }
