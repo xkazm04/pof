@@ -14,6 +14,7 @@ import { trunc } from '../../derive';
 import type { FloorGame } from '../../game';
 import { catalogEntities, gameCatalogs, obj, stepArtifact } from '../catalog';
 import { chainReason } from '../../stepPurpose';
+import { blockedSteps } from '../stepBlocked';
 import { gradedStep, newestByStep } from '../stepGrade';
 
 export type Json = Record<string, unknown>;
@@ -115,11 +116,12 @@ export function readSteps(ctx: RecordCtx): { steps: RuleStep[]; icon?: { url: st
   const arts = new Map(listArtifactVerdicts(catalogId).filter((a) => a.entityId === entity.id).map((a) => [a.step, a]));
   const judged = newestByStep(listVerdicts(catalogId).filter((v) => v.entityId === entity.id));
   const all = [...labels, ...[...arts.keys()].filter((s) => !labels.includes(s))];
+  const blocked = blockedSteps(catalogId, entity.id);
   const chain = catalogId === 'combat-map' && !!asCombo(entity.data);
   let icon: { url: string; verdict?: RuleVerdict } | undefined;
   const steps = all.map((name): RuleStep => {
     const a = arts.get(name);
-    const graded = gradedStep(name, a, judged.get(name), labels.includes(name), catalogId);
+    const graded = gradedStep(name, a, judged.get(name), labels.includes(name), catalogId, blocked(entity.id, name));
     const other = chain && graded.state === 'missing' ? chainReason(name) : undefined;
     const step = other ? { ...graded, reason: other } : graded;
     const url = a?.status === 'pass' && ICON_STEPS.includes(name) ? ICON_URL.exec(a.reason ?? '')?.[0] : undefined;
