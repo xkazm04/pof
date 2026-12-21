@@ -63,7 +63,7 @@ export function path(start: Travel, aim: number) {
 }
 
 function strideCopy(stride: Stride): Stride {
-  return { phase: stride.phase, feet: { ...stride.feet } };
+  return { phase: stride.phase, feet: { ...stride.feet }, goal: { ...stride.goal } };
 }
 
 export function launch(r: RigInstance, world: Ground, start: Travel, stride: Stride, heading: number) {

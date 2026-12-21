@@ -34,3 +34,31 @@ it('repeats exact world palettes after reset, reacts to a hit and clears the gra
     expect(min).toBeLessThan(0.01);
   }
 });
+
+it('returns control after the catch and carries a late press into the next gather', () => {
+  const floor = new Ground([]);
+  const character = rowan('A');
+  const start = { body:'A' as const, position:[0,0,0] as [number,number,number], facing:[1,0] as [number,number], speed:3.6 };
+  const make = () => player(character,floor,action,start);
+  const a = make(), b = make(), reference = make();
+  const turn = -Math.SQRT1_2*3.6;
+  const path = [];
+  let repeated = false, response = 0;
+  for (let i=0;i<110;i++) {
+    const input: Input = { stick:[3.6,0], roll:i === 16, hit:null };
+    const x = a.tick(i>=72 ? { ...input,stick:[turn,turn] } : input);
+    const y = b.tick(i===72 ? { ...input,roll:true } : input);
+    path.push(x.collider.center);
+    const paired = reference.tick(input);
+    if (i===74) {
+      for (let j=0;j<y.skin.matrices.length;j++) response += Math.abs(y.skin.matrices[j]-paired.skin.matrices[j]);
+    }
+    if (i>90 && y.state.startsWith('roll.')) repeated = true;
+  }
+  expect(repeated).toBe(true);
+  expect(response).toBeGreaterThan(1);
+  const dx = path[95][0]-path[89][0], dz = path[95][2]-path[89][2];
+  expect(dx).toBeLessThan(-0.15);
+  expect(dz).toBeLessThan(-0.15);
+  expect(Math.abs(dx-dz)).toBeLessThan(0.13);
+});

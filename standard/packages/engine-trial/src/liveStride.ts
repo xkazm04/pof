@@ -16,6 +16,7 @@ export interface Travel {
 export interface Stride {
   phase: number;
   feet: Record<Side, Target>;
+  goal: Record<Side, Target>;
 }
 
 export const hand = (s: Side) => s === 'l' ? 1 : -1;
@@ -82,15 +83,21 @@ function plant(r: RigInstance, g: Ground, t: Travel, s: Side, ahead: number) {
 
 export function startStride(r: RigInstance, g: Ground, t: Travel, phase = 0): Stride {
   const init = (s: Side) => plant(r, g, t, s, -footPhase(phase, s));
-  return { phase, feet: { l: init('l'), r: init('r') } };
+  const goal = (s: Side) => plant(r,g,t,s,2-footPhase(phase,s));
+  return { phase, feet: { l: init('l'), r: init('r') }, goal:{ l:goal('l'),r:goal('r') } };
 }
 
-export function advanceStride(r: RigInstance, g: Ground, t: Travel, stride: Stride) {
-  const delta = 1 / (60 * strideTime(t.speed));
+export function advanceStride(r: RigInstance, g: Ground, t: Travel, stride: Stride, turn = 0, rate = 0) {
+  const delta = (1+1.85*Math.abs(rate)) / (60 * strideTime(t.speed));
   stride.phase = (stride.phase + delta) % 2;
   for (const side of SIDES) {
     const u = footPhase(stride.phase, side);
-    if (u < delta) stride.feet[side] = plant(r, g, t, side, -u);
+    if (u < delta) stride.feet[side] = stride.goal[side];
+    if (u < stance || u > 1.94) continue;
+    const blend = ease(1.94,1.1,u);
+    const facing = t.yaw + turn*0.52;
+    const next = plant(r,g,{ ...t,yaw:facing },side,2-u);
+    stride.goal[side] = blendTarget(stride.goal[side],next,blend);
   }
 }
 
@@ -110,7 +117,7 @@ function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
     const a = toe*ease(0.32, stance, u) - 7*DEG*run*ease(0.14, 0, u);
     return { ...shoe(r, anchor, a), bend: -Math.max(0, a) };
   }
-  const next = plant(r, g, t, s, 2-u);
+  const next = stride.goal[s];
   const v = (u - stance) / (2 - stance);
   const target = blendTarget(shoe(r, anchor, toe), shoe(r, next, -7*DEG*run), ease(0, 1, v));
   const [lift, kick, flex] = sampleCurve(swingArc, v);
@@ -121,6 +128,15 @@ function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
   const path = minus(next.position,anchor.position);
   const settle = 0.110*ease(0,0.22,Math.hypot(path[0],path[2]))*Math.sin(Math.PI*v);
   target.position[1] += k * (run*lift + (1-run)*settle);
+  // On a bend the straight chord between contacts leaves the moving hip
+  // to the outside. Bring the free ankle back under the runner.
+  const [hx,,hz] = offset(t,hand(s)*r.measurements.hipWidth*0.5,-0.035*k);
+  const dx = target.position[0]-hx, dz = target.position[2]-hz;
+  const span = Math.hypot(dx,dz);
+  const reach = smoothMin(span,0.48*k,0.14*k);
+  const pull = ease(stance,1.0,u)*ease(1.9,1.47,u)*(span-reach)/Math.max(span,0.001);
+  target.position[0] -= pull*dx;
+  target.position[2] -= pull*dz;
   const [x,,z] = target.position;
   const passing = ease(0, 0.22, v) * ease(1, 0.72, v);
   const over = g.envelope(x,z) + k * (0.13 + 0.16 * ease(0.86, 0.52, v));

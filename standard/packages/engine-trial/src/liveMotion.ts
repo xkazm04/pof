@@ -39,7 +39,8 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
   let roll: Roll | undefined;
   let previous: Pose | undefined, last: Pose | undefined;
   let predict: ReturnType<typeof rollFilter>;
-  let queue: { heading: number; age: number } | undefined;
+  let queue: { heading: number } | undefined;
+  let dipAge = 17, turnRate = 0;
   let hit: { from: XZ; age: number } | undefined;
   const points = new Float32Array(surface.bind.length);
 
@@ -50,21 +51,32 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       stride = roll.recovery;
       roll = undefined;
     }
-    if (input.roll) queue = { heading, age: 0 };
+    if (input.roll) {
+      queue = { heading };
+      if (roll) dipAge = 0;
+    }
     if (queue && !roll) {
       roll = launch(rig,world,t,stride,queue.heading);
       predict = rollFilter(action,rig,world,roll,previous,last);
       queue = undefined;
+      turnRate = 0;
     }
     if (input.hit) hit = { from: input.hit.from, age: 0 };
     if (roll) {
       Object.assign(t,roll.along(++roll.age));
     } else {
-      t.speed += clamp(target - t.speed, -0.18, 0.18);
-      t.yaw += clamp(angle(heading-t.yaw), -0.18, 0.18);
+      // Brake before reaching the desired direction. The swing foot can
+      // follow a changing goal, but an instantaneous turn changes its
+      // landing position discontinuously.
+      const error = angle(heading-t.yaw);
+      const accel = 0.039;
+      const speed = Math.min(0.18,Math.sqrt(2*accel*Math.abs(error)+0.25*accel*accel)-0.5*accel);
+      turnRate += clamp(Math.sign(error)*speed-turnRate,-accel,accel);
+      t.yaw += turnRate;
+      t.speed += clamp(target-t.speed,-0.18,0.18);
       t.x += Math.sin(t.yaw)*t.speed/60;
       t.z += Math.cos(t.yaw)*t.speed/60;
-      advanceStride(rig, world, t, stride);
+      advanceStride(rig, world, t, stride, clamp(error-turnRate,-4*Math.abs(turnRate),4*Math.abs(turnRate)),turnRate);
     }
     const ground = world.near(t.x, t.z, 3.6);
     const age = roll ? clock(roll) : 0;
@@ -72,9 +84,9 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     const pose = roll ? predict() : jogging(rig, ground, t, stride);
     previous = last;
     last = { root: { rotation:pose.root.rotation, position: [...pose.root.position] }, local:pose.local.slice() };
-    if (queue) {
-      // Gather the upper body while the supporting foot finishes the catch.
-      const dip = 0.22 * ease(0,5,++queue.age) * ease(16,6,queue.age);
+    if (dipAge < 16) {
+      // Let the impulse decay across the transition into the next gather.
+      const dip = 0.22 * ease(0,5,++dipAge) * ease(16,6,dipAge);
       setLocal(pose,'chest',quatMultiply(local(pose,'chest'),pitch(dip)));
     }
     if (hit) {
