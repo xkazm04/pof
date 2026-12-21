@@ -411,3 +411,33 @@ it('takes the previous heel target through a late press at the foot of a descent
     expect(roll.takeoff.position[0]).toBeGreaterThan(0);
   }
 });
+
+it('keeps the braking heel in place when a roll reverses a sharp bend at heel strike', () => {
+  const box = new Ground([{ type:'box', min:[0,-10], max:[4,10], height:0.15 }]);
+  const t = { x:-1.9,z:0,speed:3.5,yaw:3*Math.PI/4 };
+  const stride = startStride(rig,box,t);
+  let last, previous;
+  for (let i=0;i<51;i++) {
+    const rate = Math.min(0.163,0.032*Math.max(0,i-36));
+    t.yaw += rate;
+    const target = i<37 ? 3.5 : 4.5*(1-2.05*rate);
+    t.speed += Math.max(-0.18,Math.min(0.18,target-t.speed));
+    t.x += Math.sin(t.yaw)*t.speed/60;
+    t.z += Math.cos(t.yaw)*t.speed/60;
+    advanceStride(rig,box,t,stride,i<37 ? 0 : 1.5*Math.PI-t.yaw,rate);
+    previous = last;
+    last = jogging(rig,box,t,stride);
+  }
+  const roll = launch(rig,box,t,stride,Math.PI/2,0.163);
+  expect(roll.brake).toBe(true);
+  const predict = rollFilter(action,rig,box,roll,previous,last);
+  let heel;
+  for (roll.age=1;roll.age<=5;roll.age++) {
+    const f = worldJoints(predict(),rig);
+    if (roll.age===1) continue;
+    const v = quatRotate(jointRotation(f,'foot.l'),[0,-0.076,-0.05]);
+    const p = jointPosition(f,'foot.l').map((x,i)=>x+v[i]);
+    heel ??= p;
+    expect(Math.hypot(p[0]-heel[0],p[2]-heel[2])).toBeLessThan(0.025);
+  }
+});

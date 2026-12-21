@@ -125,7 +125,8 @@ function brace(
 const horizon = 11;
 const wrist = entrance(horizon,26);
 const pivotWeights = entrance(horizon,17,1.9);
-const turningWrist = entrance(horizon,38,1.36);
+const turningWrist = entrance(horizon,38,1.24);
+const brakingWrist = entrance(horizon,38,1.36);
 const startWeights = entrance(horizon,11);
 const fallingWeights = entrance(horizon,11,1.32);
 
@@ -153,6 +154,9 @@ export function rollFilter(
   const left = clearance('l'), right = clearance('r');
   // Carry the downhill stride through the first two samples.
   const spinning = Math.abs(roll.spin)>0.043;
+  // A braking step carries the hand forward with the torso. On a
+  // free turn the wrist can follow the new direction a tick sooner.
+  const approachWeights = spinning ? (roll.brake ? brakingWrist : turningWrist) : wrist;
   const entranceWeights = spinning ? pivotWeights : roll.descent ? fallingWeights : startWeights;
   const radius = 5;
   // A descent can leave the boot resting on higher ground after
@@ -237,7 +241,7 @@ export function rollFilter(
       const w = weights[i]/sum*amount + (window[i] === cache[u] ? 1-amount : 0);
       if (handWeight) {
         const h = handWeight[i]/total;
-        handWeight[i] = enter>0 ? mix(h,(spinning ? turningWrist : wrist)[u-1][i]??0,enter) : h;
+        handWeight[i] = enter>0 ? mix(h,approachWeights[u-1][i]??0,enter) : h;
       }
       weights[i] = enter > 0 ? mix(w,entranceWeights[u-1][i] ?? 0,enter) : w;
       for (let k = 0; k < 3; k++) position[k] += weights[i]*window[i].pose.root.position[k];
@@ -294,7 +298,10 @@ export function rollFilter(
       if ((roll.brake || roll.pivotLoad) && age<8 && chain.startsWith('leg') && !chain.endsWith(roll.lead)) {
         const late = roll.brake ? ease(0.885,0.97,roll.incoming) : roll.pivotLoad;
         const push = roll.brake ? 0 : ease(1.38,1.18,roll.incoming);
-        const hold = late*ease(0,2.7,age)*(roll.brake ? 0.66 : 0.81+0.12*push)*ease(7.75+0.52*push,2.4+push,age);
+        // On a bend the loaded heel must resist both the approach
+        // yaw and the new direction until the other foot unloads.
+        const brake = spinning ? 0.8 : 0.66;
+        const hold = late*ease(0,2.7,age)*(roll.brake ? brake : 0.81+0.12*push)*ease(7.75+0.52*push,2.4+push,age);
         const flex = roll.brake ? 0 : 0.663*ease(0.32,0.64,roll.incoming-1+age/16);
         const pivot = shoe(rig,roll.brake ? roll.entry.feet[trail] : pivotFoot,flex);
         const lift = target.position[1];
