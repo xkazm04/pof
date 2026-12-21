@@ -31,9 +31,9 @@ import pg from '../punchcard/paging.module.css';
 import s from './ledger.module.css';
 
 const TEMPLATE = '46px minmax(210px,1.2fr) 118px 118px minmax(320px,3fr) 40px';
-const FLOW_TEMPLATE = '46px minmax(200px,2fr) 124px minmax(110px,1fr) repeat(4, minmax(86px,.8fr)) 40px';
+const FLOW_TEMPLATE = '46px minmax(200px,2fr) 124px minmax(110px,1fr) minmax(136px,1fr) repeat(3, minmax(86px,.8fr)) 40px';
 /** The simulator's inputs, in its own terms. */
-const FLOW_COLUMNS: readonly (readonly [string, string])[] = [['baseAmount', 'Each time'], ['perHour', 'Times per hour'], ['levelScaling', 'Added per level'], ['minLevel', 'From level']];
+const FLOW_COLUMNS: readonly (readonly [string, string])[] = [['baseAmount', 'Gold each time'], ['perHour', 'Times per hour'], ['levelScaling', 'Gold added per level'], ['minLevel', 'From level']];
 const KIND_PLURAL: Readonly<Record<EconomyKind, string>> = { decision: 'Decisions', currency: 'Currencies', source: 'Sources', sink: 'Sinks', converter: 'Converters', flow: 'Flows' };
 const isKind = (v: string): v is EconomyKind => Object.hasOwn(ECONOMY_KIND, v);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -150,7 +150,9 @@ const OpenCue = () => <span className={s.openCue} data-role="l1-open-cue" aria-h
 
 /** A simulator's flow: its inputs side by side, so prices and payouts compare down a column. */
 function FlowRow({ x, n, pick, href, zebra, onOpen }: LedgerRowProps) {
-  const cell = (k: string) => { const v = x.row?.[k]; return typeof v === 'number' ? fmt(v) : 'Not stated'; };
+  const share = x.row?.percentOfBalance;
+  // A flow that takes a share of the purse has no fixed amount: its stored 0 is not a price.
+  const cell = (k: string) => { const v = x.row?.[k]; return k === 'baseAmount' && typeof share === 'number' ? `${fmt(+(share * 100).toFixed(1))}% of gold held` : typeof v === 'number' ? fmt(v) : 'Not stated'; };
   return (
     <RecordLink href={href} data-pick={pick} data-key={x.item.key} className={`${s.line} ${s.row}`} data-kind={x.item.kind} data-zebra={zebra ? '' : undefined} data-role="l1-dense-ledger-row" onOpen={() => onOpen(x)}>
       <span className={s.indexn}>{pad2(n)}</span>

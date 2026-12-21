@@ -130,6 +130,17 @@ describe('the mast of a room without records', () => {
 });
 
 describe('economy ledger', () => {
+  it('a flow that takes a share of the gold held says so, never 0', () => {
+    const flow = (id: string, over: object) => ({ id, name: id, type: 'sink', category: 'penalty', baseAmount: 0, perHour: 1.5, levelScaling: 0, minLevel: 1, coverage: {}, ...over });
+    const c: FloorL1 = { ...base, node: 'economy', title: 'Economy', facets: [], rows: [flow('Death', { percentOfBalance: 0.05 }), flow('Repair', { baseAmount: 15 })],
+      economy: ['Death', 'Repair'].map((key) => ({ key, rowId: key, name: key, kind: 'sink' as const, state: 'unknown', source: 's' })) };
+    const { container } = render(<EconomyLedger collection={c} onOpen={vi.fn()} q="" onQuery={vi.fn()} />);
+    const rows = [...container.querySelectorAll('[data-role="l1-dense-ledger-row"]')].map((r) => r.textContent);
+    expect(rows[0]).toContain('5% of gold held');
+    expect(rows[1]).toContain('15');
+    expect(container.querySelector('[data-role="l1-table-head"]')?.textContent).toContain('Gold each time');
+  });
+
   it('a decision row opens the decision, an item row opens the item', () => {
     const onOpen = vi.fn();
     const { container: c } = render(<EconomyLedger collection={room('economy')} onOpen={onOpen} q="" onQuery={vi.fn()} />);
