@@ -94,7 +94,7 @@
 .tip[data-mark=grave] { fill: var(--signal-bad-ink); }
 .page .rule[data-mark] { color: var(--ink); background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--partial-ink); }
 .page .rule[data-mark=grave] { box-shadow: inset 0 0 0 2px var(--signal-bad-ink); }
-.sign { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid currentColor; color: var(--partial-ink); background: var(--paper); font: 750 12px/1 var(--font-ui); font-style: normal; vertical-align: -3px; }
+.sign { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; color: var(--partial-ink); background: var(--paper); font: 750 13px/1 var(--font-ui); font-style: normal; vertical-align: baseline; }
 .sign[data-mark=grave] { color: var(--paper); background: var(--signal-bad-ink); border-color: var(--signal-bad-ink); }
 .rule .sign { position: absolute; right: -9px; top: -9px; color: var(--partial-ink); }
 .rule .sign[data-mark=grave] { color: var(--paper); }
