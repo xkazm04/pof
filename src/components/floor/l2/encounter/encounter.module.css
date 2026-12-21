@@ -114,7 +114,7 @@
 .found { display: grid; gap: 7px; list-style: none; margin: 0; padding: 0; }
 .found li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; font-size: 14px; line-height: 1.45; }
 .found i { font-style: normal; font-weight: 700; color: var(--partial-ink); }
-.found li[data-ok] i { color: var(--signal-ok); }
+.found li[data-ok] i { color: var(--ink-3); }
 .plot { width: 100%; display: block; overflow: visible; }
 .plot text { font: 600 12px var(--font-label); fill: var(--ink-3); }
 .plot .axis { stroke: var(--line-2); stroke-width: 1; }

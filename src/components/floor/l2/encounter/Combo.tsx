@@ -10,7 +10,7 @@ export function Chain({ c }: { c: Combo }) {
   return (
     <>
       <ol className={s.chain}>{c.strikes.map((x, i) => <li key={i}><span aria-hidden="true">{i + 1}</span><div><b>{x}</b>{i === c.strikes.length - 1 && c.strikes.length > 1 ? <small>Last strike</small> : null}</div></li>)}</ol>
-      <Section title="What stands out"><ul className={s.found}>{c.findings.map((f) => <li key={f.text} data-ok={f.ok || undefined}><i aria-hidden="true">{f.ok ? '\u2713' : '!'}</i>{f.text}</li>)}</ul></Section>
+      <Section title="What stands out"><ul className={s.found}>{c.findings.map((f) => <li key={f.text} data-ok={f.ok || undefined}><i aria-hidden="true">{f.ok ? '\u2022' : '!'}</i>{f.text}</li>)}</ul></Section>
       <p className={s.say}>Only the order is written. When each strike lands, and how much each one does, is still to be decided.</p>
     </>
   );

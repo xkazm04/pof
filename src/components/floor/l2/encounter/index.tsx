@@ -10,6 +10,7 @@ import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
 import { findEntry } from '../directory';
 import { LinksRow, RecordHead, Section, asRec, plain } from '../parts';
+import { stepsStatus } from '../recordStatus';
 import { StepList } from '../table/common/Rail';
 import { Chain, Compare, SameWeapon, Weapons } from './Combo';
 import { Page, Panel, Sheet } from './Panel';
@@ -62,6 +63,7 @@ function Behind({ ctx, item }: { ctx: DeskContext; item: EncounterItem }) {
 
 export default function EncounterPage({ ctx, item }: { ctx: DeskContext; item: EncounterItem }) {
   const { arena: a, combo: c } = item;
+  const status = stepsStatus(item.steps);
   const canOpen = (kind: string, key: string) => !!findEntry(ctx.dir, kind, key);
   if (a) {
     const bodies = a.waves.reduce((n, w) => n + w.count, 0), kinds = [...new Set(a.waves.map((w) => w.enemy))];
@@ -69,7 +71,7 @@ export default function EncounterPage({ ctx, item }: { ctx: DeskContext; item: E
     const intro = `${composed}.${bodies ? ` ${kinds.length === 1 ? `${bodies} ${kinds[0]}s` : `${bodies} enemies`} come in ${a.waves.length === 1 ? 'one wave' : `${a.waves.length} waves`}.` : ''}`;
     return (
       <Page dataRole="l2-encounter">
-        <RecordHead stamp="Arena" meta={[`${a.sideM} \u00D7 ${a.sideM} m`, a.waves.length ? `${a.waves.length} waves` : undefined]} title={item.title} intro={intro} />
+        <RecordHead stamp="Arena" meta={[`${a.sideM} \u00D7 ${a.sideM} m`, a.waves.length ? `${a.waves.length} waves` : undefined]} title={item.title} intro={intro} status={status} />
         <Sheet columns="minmax(0, 1.42fr) minmax(0, 1.12fr) minmax(0, 1.02fr) minmax(0, .96fr)">
           <Panel title="The room" meta="to scale, north up" fixed><Plan key={ctx.page.key} arena={a} /></Panel>
           <Panel title="The waves" meta="on one clock" more="More on the waves">
@@ -86,19 +88,19 @@ export default function EncounterPage({ ctx, item }: { ctx: DeskContext; item: E
   if (c) {
     return (
       <Page dataRole="l2-encounter">
-        <RecordHead stamp="Weapon chain" meta={[c.weapon]} title={item.title} intro={item.subtitle} figures={[{ label: 'Damage per second', value: c.damagePerS }, { label: 'Seconds', value: c.seconds }, { label: c.strikes.length === 1 ? 'Strike' : 'Strikes', value: c.strikes.length }]} />
+        <RecordHead stamp="Weapon chain" meta={[c.weapon]} title={item.title} intro={item.subtitle} status={status} figures={[{ label: 'Damage per second', value: c.damagePerS }, { label: 'Seconds', value: c.seconds }, { label: c.strikes.length === 1 ? 'Strike' : 'Strikes', value: c.strikes.length }]} />
         <Sheet columns="minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.1fr)">
           <Panel title="The strikes" meta="in order" more="More"><Chain c={c} /></Panel>
           <Compare key={ctx.page.key} c={c} id={item.l1.id} name={item.title} />
           <Panel title={`${c.weapon} chains`} meta="strongest first" more="More chains"><SameWeapon c={c} id={item.l1.id} onOpen={ctx.open} /><Section title="By weapon" count="the middle chain of each"><Weapons c={c} /></Section></Panel>
-          <Panel title="Still to write" more="More steps"><Behind ctx={ctx} item={item} /></Panel>
+          <Panel title="Behind it" more="More steps"><Behind ctx={ctx} item={item} /></Panel>
         </Sheet>
       </Page>
     );
   }
   return (
     <Page dataRole="l2-encounter">
-      <RecordHead stamp="Encounter" title={item.title} intro={item.subtitle} />
+      <RecordHead stamp="Encounter" title={item.title} intro={item.subtitle} status={status} />
       <Sheet columns="minmax(0, 1fr)"><Panel title="Where it stands"><p>No layout, wave or strike is written for this encounter yet.</p><Behind ctx={ctx} item={item} /></Panel></Sheet>
     </Page>
   );
