@@ -115,7 +115,7 @@ export function tips(ix: GameIndex | undefined, room: string | undefined, games:
   if (column) out.push({ query: column, means: column === 'missing' ? 'records with something missing' : `no ${column.slice(8)} yet` });
   if (has('incomplete')) out.push({ query: 'incomplete', means: 'started, not finished' });
   const types = new Set(ix.docs.map((d) => d.type));
-  const type = ['Quest', 'Enemy', 'Character', 'Weapon', 'Arena', 'Quest map'].find((t) => types.has(t));
+  const type = ['Quest', 'Enemy', 'Character', 'Weapon', 'Arena', 'Act'].find((t) => types.has(t));
   if (type) out.push({ query: filterText('type', type.toLowerCase()), means: 'one kind of record' });
   const other = games.find((g) => g.id !== ix.gameId);
   if (other) out.push({ query: `game:${other.id}`, means: other.title });
