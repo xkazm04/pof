@@ -42,6 +42,19 @@ describe('the courier dye sheet',()=>{
     expect(()=>paintTextures({ width,height:height+1,data:rgba })).toThrow(/square/);
   });
 
+  it('keeps the two tread stamps apart from one another and the boot uppers',()=>{
+    const {mesh} = dressColours(original,actor.colors);
+    function limits(prefix:string) {
+      const corners = Array.from(mesh.labels.keys()).filter(i=>mesh.groups[mesh.labels[i]].name.startsWith(prefix));
+      const u = corners.map(i=>mesh.uvs[i*2]);
+      return [Math.min(...u),Math.max(...u)];
+    }
+    const a = limits('sole.r'), b = limits('sole.l');
+    expect(a[0]).toBeGreaterThan(paintUV('boots',0,0)[0]);
+    expect(a[1]).toBeLessThan(b[0]);
+    expect(b[1]).toBeLessThan(Math.min(limits('shaft')[0],limits('vamp')[0]));
+  });
+
   it('loads the checked-in source at its painted resolution',async ()=>{
     const source = await decodePng(readFileSync(new URL('../harness/courier-paint.png',import.meta.url)));
     expect([source.width,source.height]).toEqual([1254,1254]);

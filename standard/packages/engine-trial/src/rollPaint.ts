@@ -65,6 +65,57 @@ function gridded(mesh: SkinnedMesh): Uint8Array {
   return has;
 }
 
+// Give the two outsoles separate wear. Reserve the left part of their
+// leather swatch for it. The u coordinate follows distance out from
+// the centre of the foot and v follows length from heel to toe.
+const shoeU = (x:number)=>.133+2.08*(Math.abs(x)-.0905)+(x>0 ? .27 : 0);
+const shoeV = (z:number)=>.50+3.16*(z-.081);
+
+// Edge of the last in millimetres. Measure from the perimeter so
+// the stitches round the toe and follow the curve of the arch.
+const edge = [
+  [0,-62],[-23,-53],[-34,-25],[-37,0],[-37,32],[-42,81],
+  [-51,144],[-52,180],[-48,203],[-41,215],[-30,222],[-12,224],
+  [6,222],[18,215],[29,203],[39,187],[48,167],[51,144],
+  [49,116],[46,81],[43,18],[39,-5],[35,-25],[30,-41],[23,-53],[14,-60],[0,-62],
+];
+
+function weltPoint(x:number,z:number) {
+  let nearest = Infinity, at = 0, travelled = 0;
+  for (let j=1;j<edge.length;j++) {
+    const [x0,z0] = edge[j-1], [x1,z1] = edge[j];
+    const a = x1-x0, b = z1-z0, size = a*a+b*b;
+    const s = clamp(((x-x0)*a+(z-z0)*b)/size);
+    const d = (x-x0-a*s)**2+(z-z0-b*s)**2;
+    const arc = Math.sqrt(size);
+    if (d<nearest) {
+      nearest = d;
+      at = travelled+s*arc;
+    }
+    travelled += arc;
+  }
+  return {inset:Math.sqrt(nearest),at};
+}
+
+const line = (d:number,width:number)=>clamp(width+.55-Math.abs(d));
+function tread(x:number,z:number) {
+  const {inset,at} = weltPoint(x,z);
+  const retreat = 1-clamp((inset-10)*.28);
+  const heel = clamp((10-z)/4), toe = clamp((z-76)/7);
+  const contact = heel+toe;
+  // A darker welt and a groove around a sewn edge.
+  const stitch = line(inset-6.6,1.1) * line((at%9)-4.5,2.7);
+  const finish = .88+.26*contact-.34*retreat-.37*line(inset-10,1.9)+.72*stitch;
+  const corners = Math.abs(x+3);
+  const chevron = z+(z>30 ? -1 : 1)*corners*.46;
+  const grooves = line((chevron+180)%20-10,2.3);
+  const burnish = line((chevron+177)%20-10,1.4);
+  const latch = contact*(1-retreat);
+  const diamond = corners*.91 + Math.abs(z-44)*.77;
+  const stamp = line(diamond-16,2.1)+line(diamond-10,1.3);
+  return finish+latch*(.20*burnish-.43*grooves)-.53*stamp+.30*clamp((8-diamond)*.3);
+}
+
 /** Extra vertices at UV cuts on the render mesh. Each copied corner
  * keeps the same position, normal, weights and place in the index list. */
 function cutCharts(mesh: SkinnedMesh, colors: Uint8Array) {
@@ -179,9 +230,13 @@ export function dressColours(source: SkinnedMesh, color0: Uint8Array) {
       case 'hem':
         v *= 1.65;
         break;
+      case 'shaft': case 'vamp':
+        u = .56+.44*u;
+        break;
       case 'sole':
-        u = 0.5+7*(Math.abs(mesh.positions[i*3])-0.09);
-        v = 0.25+3*mesh.positions[i*3+2];
+        if (v===0) colors.set([18,8,6],4*i);
+        u = shoeU(mesh.positions[i*3]);
+        v = shoeV(mesh.positions[i*3+2]);
         break;
     }
     uvs.set(paintUV(dye,u,v),2*i);
@@ -218,10 +273,13 @@ export function paintTextures(sheet: PaintPixels): [TextureCommand, TextureComma
     const base = surfaces[dye];
     const [, , , mid, contrast, rough, metallic] = base;
     const value = (data[i]+2*data[i+1]+data[i+2])/(base[0]+2*base[1]+base[2]);
+    const u = (3*(x+.5)/n-1.07)/.86, v = (.93-3*(y+.5)/n)/.86;
+    const sole = dye==='boots' && u<.54;
+    const stain = sole ? tread((u-(u<.268 ? .133 : .403))*1000/2.08,(v-.5)*1000/3.16+81) : 1;
     for (let k=0;k<3;k++) {
       const chroma = data[i+k]/base[k]-value;
       const tint = Math.max(0.35,value+0.45*chroma);
-      paint[i+k] = toByte(mid*tint**contrast);
+      paint[i+k] = toByte(mid*(sole ? Math.min(1.34,tint)**.76 : tint**contrast)*stain);
     }
     paint[i+3] = 255;
     orm[i] = 255;
