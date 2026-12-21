@@ -26,7 +26,7 @@ export function nextGap(idx: RoomIndex, t: readonly Tally[] = tallies(idx)): Nex
     t.forEach((x, i) => { if (x[state] > (best < 0 ? 0 : t[best][state])) best = i; });
     if (best < 0) continue;
     const first = idx.storyEntries.find((d) => d.states[best] === state);
-    if (first) return { facet: best, state, count: t[best][state], of: t[best].total - t[best].na, first };
+    if (first) return { facet: best, state, count: t[best][state], of: t[best].total - t[best].na - t[best].unknown, first };
   }
   return null;
 }

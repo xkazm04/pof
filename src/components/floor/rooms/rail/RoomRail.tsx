@@ -30,6 +30,8 @@ export interface RoomRailProps {
 
 export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onBack, onRoom, onHall, onGraphics }: RoomRailProps) {
   const door = art('graphics');
+  /** The wing's rooms are one tab stop, on the open room; the arrows move among them. */
+  const onRail = rooms.some((r) => r.id === current);
   return (
     <section className={s.rail} aria-label="Where you are" data-role="l1-rail">
       <button type="button" className={s.back} onClick={onBack} title="Back to the floor plan (Esc)">
@@ -59,6 +61,8 @@ export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onB
               className={s.sib}
               data-state={r.s.state}
               aria-current={r.id === current ? 'page' : undefined}
+              data-rail=""
+              tabIndex={r.id === (onRail ? current : rooms[0].id) ? 0 : -1}
               onClick={onRoom ? () => onRoom(r.id) : undefined}
             >
               <ArtImg src={a.src} fallback={a.fallback} />

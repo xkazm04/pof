@@ -9,7 +9,7 @@
 import { useCallback, useMemo, type Ref } from 'react';
 import type { Facet, FloorL1 } from '@/lib/floor/types';
 import type { Entry, RoomIndex } from '../model/catalog';
-import { attributeColumns, modesOf } from '../model/columns';
+import { attributeColumns, modesOf, sortKind, sortWords } from '../model/columns';
 import { fieldText, fmt, label } from '../model/text';
 import { patternName, PAGE_SIZE, type Order } from '../model/view';
 import { Icon } from '../parts/Icon';
@@ -49,10 +49,12 @@ function columnOrder(order: Order, idx: RoomIndex, ctx: RowCtx): string | null {
   const desc = order.startsWith('-');
   const key = desc ? order.slice(1) : order;
   if (['source', 'name', 'work', 'least'].includes(key)) return null;
-  if (!key.startsWith('@')) return `${label(key)} ${desc ? '\u2193' : '\u2191'}`;
+  if (!key.startsWith('@')) return `${label(key)}: ${sortWords(sortKind(attributeColumns(idx).find((a) => a.key === key) ?? { key, numeric: false }), desc)}`;
   const i = idx.fs.findIndex((f) => f.key === key.slice(1));
-  return i < 0 ? null : `${ctx.shortLabels[i]}: ${desc ? 'done' : 'gaps'} first`;
+  return i < 0 ? null : `${ctx.shortLabels[i]}: ${sortWords('coverage', desc)}`;
 }
+
+const SHOW_WORD = { gaps: 'Incomplete only', clear: 'Complete only', unknown: 'Unknown only' } as const;
 
 export function Punchcard(p: PunchcardProps) {
   const { idx, punch, ctx, linkOf, onOpenL2 } = p;
@@ -77,14 +79,14 @@ export function Punchcard(p: PunchcardProps) {
       onAct={punch.chooseAct} onPattern={punch.choosePattern} onImage={p.onImage}
     />
   );
-  const tags = Object.entries(view.filter).map(([k, v]) => {
+  const filters = Object.entries(view.filter).map(([k, v]) => {
     const f: Facet | undefined = k.startsWith('@') ? idx.fs.find((x) => x.key === k.slice(1)) : undefined;
     const what = f ? ctx.shortLabels[idx.fs.indexOf(f)] : label(k);
-    const value = f ? (v === 'gap' ? 'Incomplete' : label(v)) : fieldText(v, k);
-    return (
-      <button key={k} type="button" className={c.ftag} onClick={() => punch.removeFilter(k)}>{`${what} \u00B7 ${value}`}<Icon name="close" size={14} /></button>
-    );
+    return { k, words: `${what} \u00B7 ${f ? (v === 'gap' ? 'Incomplete' : label(v)) : fieldText(v, k)}` };
   });
+  const tags = filters.map(({ k, words }) => (
+    <button key={k} type="button" className={c.ftag} onClick={() => punch.removeFilter(k)}>{words}<Icon name="close" size={14} /></button>
+  ));
   if (view.pattern) tags.push(<button key="p" type="button" className={c.ftag} onClick={() => punch.choosePattern(null)}>Same pattern <Icon name="close" size={14} /></button>);
 
   const notes = [
@@ -116,7 +118,13 @@ export function Punchcard(p: PunchcardProps) {
   }
 
   let body;
-  if (total === 0) body = <NoMatch onReset={punch.reset} />;
+  if (total === 0) {
+    const narrowing = [...filters.map((f) => f.words), ...(view.pattern ? ['Same pattern'] : []), ...(view.show === 'all' ? [] : [SHOW_WORD[view.show]])];
+    body = (
+      <NoMatch q={view.q} onClearSearch={() => punch.setQuery('')} filters={narrowing}
+        onClearFilters={punch.clearFilters} onReset={punch.reset} />
+    );
+  }
   else if (overview) body = <ActsOverview idx={idx} acts={rows} ctx={ctx} onOpen={open} onAct={punch.chooseAct} onBeat={punch.locate} />;
   else if (view.mode === 'pictures') body = <Pictures rows={rows} ctx={ctx} sel={view.sel} place={punch.place} onRow={open} onImage={p.onImage} onHover={p.onHover} />;
   else {

@@ -1,7 +1,7 @@
 /**
  * A room with a handful of records, one card each side by side: a table of three rows compares nothing and leaves the
  * page empty, so each record shows what a table hides in hints: its picture at size, every column with its state and
- * what stands behind it, then its production steps. The cards share their row lines, so a column still reads across.
+ * what stands behind it, then its production steps (the ones nobody has started in one line). The cards share their row lines, so a column still reads across.
  * A card with a record page is a link to it, with the same chevron as a table row.
  */
 import { normalizeState } from '@/lib/floor/states';
@@ -56,6 +56,7 @@ function Face({ d, ctx, attrs, pictured, linked }: { d: Entry; ctx: RowCtx; attr
   const none = <span className={s.none}><Icon name="photo" size={26} />No picture yet</span>;
   const facts: [string, string][] = attrs.map((a): [string, string] => [a.label, attributeText(d.row, a.key)]).filter(([, v]) => v !== '');
   const extra = [...ctx.pre, ...ctx.post];
+  const open = ctx.steps.filter((f) => normalizeState(d.row.coverage[f.key]) === 'missing');
   const bare = ctx.fs.map((_, i) => i).filter((i) => !ctx.measured[i]);
   return (
     <>
@@ -87,9 +88,9 @@ function Face({ d, ctx, attrs, pictured, linked }: { d: Entry; ctx: RowCtx; attr
       </div>
       {ctx.steps.length > 0 && (
         <div className={s.steps}>
-          <h3>{`${ctx.steps.length} production steps`}</h3>
+          <h3>{`${ctx.steps.length - open.length} of ${ctx.steps.length} production steps started`}</h3>
           <ol>
-            {ctx.steps.map((f) => (
+            {ctx.steps.filter((f) => !open.includes(f)).map((f) => (
               <li key={f.key} data-state={normalizeState(d.row.coverage[f.key])} data-hint={spell(d.row.detail?.[f.key]) || undefined} data-hint-clip="">
                 <StateGlyph raw={d.row.coverage[f.key]} />
                 <b>{f.label}</b>
@@ -97,6 +98,7 @@ function Face({ d, ctx, attrs, pictured, linked }: { d: Entry; ctx: RowCtx; attr
               </li>
             ))}
           </ol>
+          {open.length > 0 && <p className={s.unstarted}><b>Not started</b> {open.map((f) => f.label).join(', ')}</p>}
         </div>
       )}
     </>

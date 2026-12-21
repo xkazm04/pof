@@ -12,7 +12,7 @@ import type { Entry } from '../model/catalog';
 import { attributeText, lineWithout, type AttributeColumn } from '../model/columns';
 import { label, pad2, sentence } from '../model/text';
 import { Icon } from '../parts/Icon';
-import { StateWord } from '../parts/StateMark';
+import { StateGlyph, StateWord } from '../parts/StateMark';
 import { Thumb } from '../parts/Thumb';
 import { StoryCell, type ColumnSpec, type StoryContext } from './StoryCells';
 import t from './table.module.css';
@@ -25,6 +25,10 @@ export interface RowCtx {
   cols: readonly number[];
   /** The longest step chain a row carries (a quest's production steps), drawn beside its first state. */
   chain: number;
+  /** The position in `cols` of the column those steps explain. */
+  chainAt: number;
+  /** A long table: Missing stands back. */
+  quiet: boolean;
   shortLabels: readonly string[];
   steps: readonly Facet[];
   pre: readonly ColumnSpec[];
@@ -84,13 +88,16 @@ export interface PunchRowProps {
   attrs: readonly AttributeColumn[];
   /** The room has a line to show beside the name. */
   lined: boolean;
+  /** States as marks (the head names them), and no pipeline bars where they would not fit. */
+  compact: boolean;
+  spark: boolean;
   /** The table's one tab stop is this row. */
   stop: boolean;
   picked: boolean;
   onRow: (d: Entry) => void;
 }
 
-export const PunchRow = memo(function PunchRow({ d, pick, ctx, attrs, lined, stop, picked, onRow }: PunchRowProps) {
+export const PunchRow = memo(function PunchRow({ d, pick, ctx, attrs, lined, compact, spark, stop, picked, onRow }: PunchRowProps) {
   const r = d.row;
   const href = ctx.hrefOf(d);
   const beat = ctx.questRoom && r.kind === 'quest-beat';
@@ -125,12 +132,12 @@ export const PunchRow = memo(function PunchRow({ d, pick, ctx, attrs, lined, sto
       {ctx.pre.map((c) => <span key={c.key} className={`${t.cell} ${t.xcell}`} data-fname={c.label}><StoryCell col={c.key} row={r} ctx={ctx.story} /></span>)}
       {ctx.cols.map((j, at) => (
         <span key={ctx.fs[j].key} className={t.cell} data-fname={ctx.shortLabels[j]} data-hint={cellDetail(ctx.fs[j], d)}>
-          <StateWord raw={d.states[j]} role="l1-facet-cell" />
-          {at === 0 && chain}
+          {compact ? <StateGlyph raw={d.states[j]} role="l1-facet-cell" /> : <StateWord raw={d.states[j]} role="l1-facet-cell" quiet={ctx.quiet} />}
+          {!compact && at === ctx.chainAt && chain}
         </span>
       ))}
       {ctx.post.map((c) => <span key={c.key} className={`${t.cell} ${t.xcell}`} data-fname={c.label}><StoryCell col={c.key} row={r} ctx={ctx.story} /></span>)}
-      {ctx.steps.length > 0 && (
+      {spark && (
         <span className={t.spark}>
           {ctx.steps.map((f) => <i key={f.key} data-state={normalizeState(r.coverage[f.key])} data-hint={cellDetail(f, d)} />)}
         </span>

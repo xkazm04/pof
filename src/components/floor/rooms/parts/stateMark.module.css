@@ -15,6 +15,13 @@
 .state[data-state='proposed'] { color: var(--partial-ink); }
 
 .bare { opacity: .62; }
+.bare[data-state='done'], .bare[data-state='partial'] { opacity: 1; }
+/* Missing in a long table: a faint ring; the word is there for a screen reader and on hover or focus of its row. */
+.state[data-quiet] .dot { border-width: 1.2px; border-color: var(--line-2); background: none; }
+.state[data-quiet] > span { opacity: 0; transition: opacity .12s; }
+[data-pick]:hover .state[data-quiet] > span, [data-pick]:focus-visible .state[data-quiet] > span { opacity: 1; }
+[data-pick]:hover .state[data-quiet] .dot, [data-pick]:focus-visible .state[data-quiet] .dot { border-color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { .state[data-quiet] > span { transition: none; } }
 
 .dot {
   font: 700 12px/1 var(--font-label);
@@ -51,6 +58,9 @@
   border: 1px solid var(--line);
   color: var(--ink-2);
 }
+/* a reading against its target is a verdict, not a state: a dot or a cross, never the check of Done */
+.verdict { font: 700 14px/1 var(--font-ui); color: var(--signal-ok); }
+.pill[data-verdict='misses'], .pill[data-verdict='misses'] .verdict { color: var(--signal-bad-ink); }
 .pill[data-state='done'] { color: var(--signal-ok); }
 .pill[data-state='partial'],
 .pill[data-state='proposed'] { color: var(--partial-ink); }

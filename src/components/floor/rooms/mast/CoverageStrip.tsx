@@ -12,6 +12,7 @@ import { memo, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
 import { COVERAGE_STATE } from '@/lib/floor/states';
 import type { Entry, RoomIndex } from '../model/catalog';
 import { nextGap, tallies } from '../model/gap';
+import { nextMove } from '../model/progress';
 import { fmt } from '../model/text';
 import type { HintApi } from '../parts/useHint';
 import { Icon } from '../parts/Icon';
@@ -42,21 +43,26 @@ export interface CoverageStripProps {
   onLocate: (d: Entry) => void;
   /** Opens the rows of the next gap. */
   onGap: (facet: number, state: 'missing' | 'partial', first: Entry) => void;
+  /** Opens (or marks) the record the room names as its next one. */
+  onNext: (d: Entry) => void;
   /** Describes an entry for the slider's value text and the hint. */
   describe: (d: Entry) => string;
   ref?: Ref<StripHandle>;
 }
 
-export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, hint, onLens, onLocate, onGap, describe, ref }: CoverageStripProps) {
+export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, hint, onLens, onLocate, onGap, onNext, describe, ref }: CoverageStripProps) {
   const scan = index.scan;
   const count = scan.length;
   const tracks = useMemo(() => stripTracks(scan, index.fs.length), [scan, index.fs.length]);
   const pos = useMemo(() => new Map(scan.map((d, i) => [d, i])), [scan]);
   const stand = useMemo(() => tallies(index), [index]);
   const gap = useMemo(() => nextGap(index, stand), [index, stand]);
+  const next = useMemo(() => (gap ? nextMove(index, gap.first, shortLabels, gap.facet) : null), [gap, index, shortLabels]);
   const shown = index.fs.map((_, i) => i).filter((i) => index.measured[i]);
   const unmeasured = index.fs.map((_, i) => i).filter((i) => !index.measured[i]);
   const legend = useMemo(() => LEGEND.filter((st) => scan.some((d) => d.states.some((x, i) => x === st && index.measured[i]))), [scan, index]);
+  /** What nobody knows is not "not done": it is left out of the count and named in the hint. */
+  const known = (i: number) => stand[i].total - stand[i].na - stand[i].unknown;
   const slider = useRef<HTMLDivElement>(null);
   const cursor = useRef<HTMLElement>(null);
   const label = useRef<HTMLSpanElement>(null);
@@ -119,6 +125,12 @@ export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, h
           </button>
         ) : <span className={s.gap}><b>{shown.length ? 'No measured gaps' : 'Nothing measures these records yet'}</b></span>}
         <span ref={label} className={s.label} />
+        {next && (
+          <button type="button" className={s.next} data-role="l1-next-record" onClick={() => onNext(next.d)} data-hint={`${next.d.name}: ${next.text}`} data-hint-clip="">
+            <span>Next: <b>{next.d.name}</b>, {next.text}</span>
+            <Icon name="right" size={13} />
+          </button>
+        )}
         {shown.length > 0 && <b className={s.doneHead}>Done</b>}
       </div>
       {shown.length > 0 && (
@@ -131,8 +143,9 @@ export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, h
                   <i key={r.from} data-state={r.state} style={{ left: pct((r.from * 100) / count), width: pct(((r.to - r.from) * 100) / count) }} />
                 ))}
               </div>
-              <button type="button" onClick={() => onLens(i)} aria-label={`Filter ${index.fs[i].label}: ${stand[i].done} of ${stand[i].total - stand[i].na} done`}>
-                <b>{fmt(stand[i].done)}</b>{`/${fmt(stand[i].total - stand[i].na)}`}
+              {/* The same door as the name on the left, for the pointer: one stop on the keyboard is enough. */}
+              <button type="button" tabIndex={-1} onClick={() => onLens(i)} aria-label={`Filter ${index.fs[i].label}: ${stand[i].done} of ${known(i)} done${stand[i].unknown ? `, ${stand[i].unknown} unknown` : ''}`}>
+                <b>{fmt(stand[i].done)}</b>{`/${fmt(known(i))}`}
               </button>
             </div>
           ))}

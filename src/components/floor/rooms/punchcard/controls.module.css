@@ -106,7 +106,7 @@
 .ref { display: inline-block; font: 700 12px/1.4 var(--font-label); color: var(--partial-ink); background: var(--warm); padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
 .aux .ref { font-size: 13px; display: flex; align-items: center; padding: 0; background: none; color: var(--ink-2); font-weight: 550; }
 
-.controls :focus-visible, .aux :focus-visible { outline: 2.5px solid var(--focus); outline-offset: -2px; }
+.controls :focus-visible:not(input), .aux :focus-visible { outline: 2.5px solid var(--focus); outline-offset: -2px; }
 
 @media (max-width: 1300px) {
   .controls { gap: 6px; }

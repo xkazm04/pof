@@ -97,10 +97,14 @@ export function ledgerItems(c: FloorL1): LedgerItem[] {
   });
 }
 
-/** The economy mast's three figures (decisions and their states, items read from them, items with a stated value). */
+/**
+ * The economy mast's three figures (decisions and their states, items read from them, items with a stated value). A
+ * room of simulator flows alone has none: its one count stands under the title and in the list.
+ */
 export function economyKpis(items: readonly LedgerItem[]): { value: string; of?: string; label: string }[] {
   const dec = items.filter((x) => x.item.kind === 'decision');
   const rest = items.filter((x) => x.item.kind !== 'decision');
+  if (rest.length === items.length && !rest.some((x) => str(x.row?.basis) === 'derived')) return [];
   const valued = rest.filter((x) => x.item.value !== undefined).length;
   const out: { value: string; of?: string; label: string }[] = [];
   if (dec.length) out.push({ value: String(dec.length), label: `decisions \u00B7 ${[...new Set(dec.map((x) => x.item.state))].join(', ')}` });

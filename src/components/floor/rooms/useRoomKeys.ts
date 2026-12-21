@@ -84,6 +84,13 @@ export function useRoomKeys(a: RoomKeyActions): void {
       };
       requestAnimationFrame(land);
     };
+    /** The rail's rooms are one tab stop: the arrows move among them. */
+    const inRail = () => { const el = active(); return el instanceof HTMLElement && el.matches('[data-rail]') ? el : null; };
+    const moveRail = (step: 1 | -1): Run => () => {
+      const all = [...(live.current.root.current?.querySelectorAll<HTMLElement>('[data-rail]') ?? [])];
+      const at = all.findIndex((x) => x === inRail());
+      if (at >= 0) all[at + step]?.focus();
+    };
     const when = (ok: () => boolean, run: Run): Run | undefined => (ok() ? run : undefined);
     return {
       get 'room.back'() {
@@ -94,8 +101,8 @@ export function useRoomKeys(a: RoomKeyActions): void {
       get 'room.search'() {
         return when(() => here() && live.current.search.current !== null, () => { live.current.search.current?.focus(); live.current.search.current?.select(); });
       },
-      get 'room.up'() { return slider() ? () => live.current.strip.current?.step(1) : row() ? moveRow(-columns()) : enterList(); },
-      get 'room.down'() { return slider() ? () => live.current.strip.current?.step(-1) : row() ? moveRow(columns()) : enterList(); },
+      get 'room.up'() { return slider() ? () => live.current.strip.current?.step(1) : inRail() ? moveRail(-1) : row() ? moveRow(-columns()) : enterList(); },
+      get 'room.down'() { return slider() ? () => live.current.strip.current?.step(-1) : inRail() ? moveRail(1) : row() ? moveRow(columns()) : enterList(); },
       get 'room.stripNext'() { return slider() ? () => live.current.strip.current?.step(1) : grid() ? moveRow(1) : undefined; },
       get 'room.stripPrev'() { return slider() ? () => live.current.strip.current?.step(-1) : grid() ? moveRow(-1) : undefined; },
       get 'room.stripStart'() { return slider() ? () => live.current.strip.current?.ends('start') : row() ? toEnd(false) : undefined; },

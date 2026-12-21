@@ -18,13 +18,17 @@ export function StateDot({ state }: { state: CoverageState }) {
   );
 }
 
-/** A coverage cell word: mark + word, coloured by the state's role. `raw` is the source's word. */
-export function StateWord({ raw, className, role }: { raw: string | undefined; className?: string; role?: string }) {
+/**
+ * A coverage cell word: mark + word, coloured by the state's role. `raw` is the source's word. `quiet`: in a long
+ * table Missing is the usual case, so its mark stands faint and its word shows on hover and focus; a screen reader
+ * always reads it, and the table's head says what the mark means.
+ */
+export function StateWord({ raw, className, role, quiet }: { raw: string | undefined; className?: string; role?: string; quiet?: boolean }) {
   const st = normalizeState(raw);
   return (
-    <span className={className ? `${s.state} ${className}` : s.state} data-state={st} data-role={role}>
+    <span className={className ? `${s.state} ${className}` : s.state} data-state={st} data-role={role} data-quiet={quiet && st === 'missing' ? '' : undefined}>
       <StateDot state={st} />
-      {COVERAGE_STATE[st].word}
+      <span>{COVERAGE_STATE[st].word}</span>
     </span>
   );
 }
@@ -55,6 +59,14 @@ export function StateKey({ states, className }: { states: readonly CoverageState
 
 /** A card's state as a pill: a decision word where it is one, else the source's own word over its coverage mark. */
 export function StatePill({ raw }: { raw: string }) {
+  if (raw === 'meets' || raw === 'misses') {
+    return (
+      <span className={s.pill} data-verdict={raw}>
+        <i aria-hidden="true" className={s.verdict}>{raw === 'meets' ? '\u25CF' : '\u00D7'}</i>
+        {cap(raw)}
+      </span>
+    );
+  }
   const st = normalizeState(raw);
   const decision = (DECISION_STATE as Readonly<Record<string, { word: string }>>)[raw];
   return (

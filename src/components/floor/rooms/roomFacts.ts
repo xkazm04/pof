@@ -63,7 +63,7 @@ export function figuresOf({ home, shown, idx, dialogue, voice, lines, sum }: Fig
   if (home.economy?.length) {
     const items = ledgerItems(home);
     const dec = items.filter((x) => x.item.kind === 'decision').length;
-    return [fig(items.length, 'items'), ...(dec ? [fig(dec, 'decisions')] : [])];
+    return [fig(items.length, !dec && items.every((x) => typeof x.row?.baseAmount === 'number') ? 'flows' : 'items'), ...(dec ? [fig(dec, 'decisions')] : [])];
   }
   const planned = plannedFact(shown);
   if (planned && idx) return [fig(shown.rows.length, 'authored'), fig(planned.value, 'planned'), fig(idx.gaps, 'incomplete')];

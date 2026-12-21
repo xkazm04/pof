@@ -13,12 +13,28 @@ export function Paper({ children }: { children: ReactNode }) {
   return <section className={s.paper}>{children}</section>;
 }
 
-export function NoMatch({ onReset }: { onReset: () => void }) {
+export interface NoMatchProps {
+  /** What narrows the list, in words, with the way to undo it; a room that does not say gets the plain reset. */
+  q?: string;
+  onClearSearch?: () => void;
+  filters?: readonly string[];
+  onClearFilters?: () => void;
+  onReset: () => void;
+}
+
+/** Nothing matches: the reader sees which search and which filters did that, and clears the one that is in the way. */
+export function NoMatch({ q = '', onClearSearch, filters = [], onClearFilters, onReset }: NoMatchProps) {
+  const both = q !== '' && filters.length > 0;
   return (
     <div className={s.noMatch}>
       <Icon name="search" size={28} />
-      <b>No matching entries</b>
-      <button type="button" className={c.quiet} onClick={onReset}>Reset view</button>
+      <b>{q ? `Nothing matches \u201C${q}\u201D${filters.length ? ' with these filters' : ''}` : filters.length ? 'Nothing matches these filters' : 'No matching entries'}</b>
+      {filters.length > 0 && <span>{filters.join(' \u00B7 ')}</span>}
+      <span className={s.undo}>
+        {q && onClearSearch && <button type="button" className={c.quiet} onClick={onClearSearch}>Clear the search</button>}
+        {filters.length > 0 && onClearFilters && <button type="button" className={c.quiet} onClick={onClearFilters}>{filters.length === 1 ? 'Clear the filter' : 'Clear the filters'}</button>}
+        {(both || (!q && !filters.length)) && <button type="button" className={c.quiet} onClick={onReset}>Show everything</button>}
+      </span>
     </div>
   );
 }

@@ -1,10 +1,11 @@
 /**
  * A story room's acts: one line per act with its number, title and summary, the sequence of its beats and quests in
- * source order (each a mark that opens its record, or finds its row), and how much of it is incomplete. The act's
- * line opens its quest map where it has one; "n open" lists the act's records.
+ * source order (each a mark that opens its record, or finds its row), and how much of it is done. The act's
+ * line opens its quest map where it has one; the count lists the act's records.
  */
 import type { Entry, RoomIndex } from '../model/catalog';
 import { rollupEntry } from '../model/catalog';
+import { progressOf } from '../model/progress';
 import { groupBy, label, pad2 } from '../model/text';
 import { COVERAGE_STATE } from '@/lib/floor/states';
 import { Icon } from '../parts/Icon';
@@ -27,11 +28,11 @@ export function ActsOverview({ idx, acts, ctx, onOpen, onAct, onBeat }: ActsOver
   return (
     <div className={s.scroll} data-role="l1-scroller">
       <div className={s.grid}>
-        <div className={`${s.line} ${s.heading}`}><span>Act</span><span>Beats and quests, in order</span><span>Incomplete</span></div>
+        <div className={`${s.line} ${s.heading}`}><span>Act</span><span>Beats and quests, in order</span><span>Done</span></div>
         {acts.map((d, i) => {
           const act = typeof d.row.act === 'string' ? d.row.act : '';
           const children = idx.storyEntries.filter((x) => x.row.act === act);
-          const open = children.filter((x) => x.gap).length;
+          const stands = progressOf(children.map(rollupEntry));
           const tally = new Map<string, number>(groupBy(children, rollupEntry).map(([k, v]) => [k, v.length]));
           const part = (k: string) => tally.get(k) ?? 0;
           const minutes = typeof d.row.minutes === 'number' ? `${d.row.minutes} min` : '';
@@ -71,7 +72,7 @@ export function ActsOverview({ idx, acts, ctx, onOpen, onAct, onBeat }: ActsOver
                 <span className={s.bar} aria-hidden="true">
                   {BAR.map((k) => (part(k) ? <i key={k} data-state={k} style={{ flex: part(k) }} /> : null))}
                 </span>
-                <span className={s.n}><b>{open}</b>{` of ${children.length}`}</span>
+                <span className={s.n}>{stands.of ? <><b>{stands.done}</b>{` of ${stands.of}`}</> : null}{stands.unknown ? <em>{`${stands.of ? ', ' : ''}${stands.unknown} unknown`}</em> : null}</span>
                 <Icon name="list" size={15} />
               </button>
             </div>

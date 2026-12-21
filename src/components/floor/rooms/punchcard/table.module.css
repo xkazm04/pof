@@ -20,6 +20,11 @@
 .headAttr[data-numeric] { justify-content: flex-end; }
 .headFacet { gap: 0; justify-content: space-between; border-left: 1px solid var(--hairline); }
 .headBare, .xhead { border-left: 1px solid var(--hairline); color: var(--ink-3); font-weight: 600; }
+/* the head's key: what a mark without its word means */
+.headKey { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; padding-left: 12px; }
+.headKey > span { font-size: 12px; font-weight: 550; color: var(--ink-3); }
+.headings[data-compact] > span { padding: 0 6px; }
+.headings[data-compact] .headFacet { justify-content: center; }
 .sorter { display: inline-flex; align-items: center; gap: 3px; height: 100%; min-width: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
 button.sorter { cursor: pointer; }
 button.sorter:hover, .sorter[data-dir] { color: var(--accent); }
@@ -60,8 +65,9 @@ button.sorter:hover, .sorter[data-dir] { color: var(--accent); }
 .xcell > span:first-child { min-width: 0; }
 
 /* the one cue: this row opens (right) or unfolds (down) */
-.cue { display: grid; place-items: center; height: 100%; color: var(--ink-3); transition: transform .15s var(--ease), color .15s; }
-.row:hover .cue, .row:focus-visible .cue { color: var(--accent); }
+.cue { position: sticky; right: 0; background: var(--paper); display: grid; place-items: center; height: 100%; color: var(--ink-3); transition: transform .15s var(--ease), color .15s; }
+.row:hover .cue, .row:focus-visible .cue { color: var(--accent); background: var(--sky-2); }
+.picked .cue { background: var(--tint); }
 a.row:hover .cue, a.row:focus-visible .cue, .patternRow:hover .cue { transform: translateX(3px); }
 .row[aria-expanded='true'] .cue { transform: rotate(180deg); }
 
@@ -73,6 +79,10 @@ a.row:hover .cue, a.row:focus-visible .cue, .patternRow:hover .cue { transform: 
 .spark [data-state='missing'] { background: none; box-shadow: inset 0 0 0 1px var(--line-2); }
 .spark [data-state='unknown'] { background: repeating-linear-gradient(-45deg, var(--paper) 0 3px, var(--ink-3) 3px 4px); }
 .spark [data-state='n/a'] { background: var(--hairline); }
+
+/* columns too narrow for words: what each mark means, under the rows */
+.footKey { position: sticky; bottom: 0; left: 0; z-index: 2; display: flex; gap: 16px; padding: 4px 14px; background: var(--wash); border-top: 1px solid var(--hairline); }
+.footKey > span { font-size: 12px; }
 
 /* an act over its records */
 .actRow {

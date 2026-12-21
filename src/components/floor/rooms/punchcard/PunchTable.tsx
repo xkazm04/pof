@@ -8,8 +8,12 @@
  * the whole page: a page is at most `PAGE_SIZE` rows.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Entry, RoomIndex } from '../model/catalog';
-import { attributeColumns, fitColumns, lineWithout } from '../model/columns';
+import { rollupEntry, type Entry, type RoomIndex } from '../model/catalog';
+import { progressOf, progressWords } from '../model/progress';
+import { attributeColumns, lineWithout } from '../model/columns';
+import { layoutTable } from '../model/tableLayout';
+import { COVERAGE_STATE, normalizeState } from '@/lib/floor/states';
+import { LEGEND_ORDER, StateWord } from '../parts/StateMark';
 import type { Place } from '../model/listUrl';
 import type { Order } from '../model/view';
 import { cssVars } from '../parts/cssVars';
@@ -19,16 +23,14 @@ import { TableHead } from './TableHead';
 import t from './table.module.css';
 
 const OVERSCAN = 8;
+const NONE: RowCtx['pre'] = [];
 /** Fewer rows than this mount at once (nothing to gain from windowing). */
 const WINDOW_FROM = 40;
 const ROW_H = 36;
 const PATTERN_H = 48;
 const HEAD_H = 36;
-const CUE_W = 34;
-const ABOUT_MIN = 150;
-const NAME_MIN = 210;
 
-type Item = { kind: 'row'; d: Entry } | { kind: 'act'; act: Entry; n: number; open: number } | { kind: 'pattern'; sig: string; list: Entry[] };
+type Item = { kind: 'row'; d: Entry } | { kind: 'act'; act: Entry; stands: string } | { kind: 'pattern'; sig: string; list: Entry[] };
 
 /** The name's share of the width beside the line: by how long each is in this room (a line of dialogue is its name). */
 function nameShare(idx: RoomIndex): number {
@@ -37,6 +39,9 @@ function nameShare(idx: RoomIndex): number {
   const r = mean((d) => d.name) / Math.max(1, mean((d) => (typeof d.row.description === 'string' ? d.row.description : d.sub)));
   return Math.round(Math.min(2.4, Math.max(0.6, r)) * 10) / 10;
 }
+
+/** The width the page's names need in full: picture, name, the reference tag. */
+const nameNeed = (rows: readonly Entry[]): number => rows.reduce((w, d) => Math.max(w, d.name.length * 7.6 + (d.ref ? 160 : 78)), 0);
 
 /** A page's rows with each act's heading before its first record. */
 function underActs(rows: readonly Entry[], idx: RoomIndex): Item[] {
@@ -47,7 +52,7 @@ function underActs(rows: readonly Entry[], idx: RoomIndex): Item[] {
       at = d.row.act;
       const act = idx.acts.find((a) => a.row.act === at);
       const mine = idx.storyEntries.filter((x) => x.row.act === at);
-      if (act) out.push({ kind: 'act', act, n: mine.length, open: mine.filter((x) => x.gap).length });
+      if (act) out.push({ kind: 'act', act, stands: `${progressWords(progressOf(mine.map(rollupEntry)))} done` });
     }
     out.push({ kind: 'row', d });
   }
@@ -131,33 +136,27 @@ export function PunchTable(p: PunchTableProps) {
   const tab = stop >= from && stop < to ? stop : Math.max(from, Math.min(win.first, count - 1));
 
   /* the columns: names and lines take what the coverage columns and fields leave */
-  const pre = patterns ? [] : ctx.pre;
-  const post = patterns ? [] : ctx.post;
+  const pre = patterns ? NONE : ctx.pre;
+  const post = patterns ? NONE : ctx.post;
   const steps = patterns ? 0 : idx.steps.length;
-  const facetW = ctx.cols.map((i, at) => Math.max(92, Math.round(ctx.shortLabels[i].length * 7.5) + 42) + (p.order.endsWith(`@${ctx.fs[i].key}`) ? 15 : 0) + (at === 0 && !patterns && ctx.chain ? 12 + ctx.chain * 12 : 0));
-  const sparkW = steps ? 22 + steps * 8 : 0;
-  const fixed = facetW.reduce((a, b) => a + b, 0) + pre.length * 120 + post.length * 190 + sparkW + CUE_W;
   const allAttrs = useMemo(() => attributeColumns(idx), [idx]);
-  const attrRoom = win.width - fixed - NAME_MIN - ABOUT_MIN;
-  const attrs = useMemo(() => (patterns ? [] : fitColumns(allAttrs, attrRoom)), [patterns, allAttrs, attrRoom]);
   // A column that one row in ten fills is an empty column: those lines are in their name's hint instead.
-  const lined = useMemo(() => {
+  const worded = useMemo(() => {
     if (patterns) return false;
     const some = idx.storyEntries.slice(0, 400);
-    return some.filter((d) => lineWithout(describeEntry(d, ctx), d.row, attrs) !== '').length > some.length / 10;
-  }, [patterns, idx, ctx, attrs]);
-  const template = [
-    `minmax(${NAME_MIN}px,${lined ? nameShare(idx) : 1}fr)`,
-    ...(lined ? [`minmax(${ABOUT_MIN}px,1fr)`] : []),
-    // Without a line to read, the fields share the width, so a value stays near its name on a wide screen.
-    ...attrs.map((a) => (lined ? `${a.width}px` : `minmax(${a.width}px,.42fr)`)),
-    ...pre.map((c) => c.width),
-    ...facetW.map((w) => `${w}px`),
-    ...post.map((c) => c.width),
-    ...(steps ? [`${sparkW}px`] : []),
-    `${CUE_W}px`,
-  ].join(' ');
-  const minWidth = NAME_MIN + (lined ? ABOUT_MIN : 0) + attrs.reduce((n, a) => n + a.width, 0) + fixed;
+    return some.filter((d) => lineWithout(describeEntry(d, ctx), d.row, allAttrs) !== '').length > some.length / 10;
+  }, [patterns, idx, ctx, allAttrs]);
+  /** The states each column shows, for its width and for the head's key. */
+  const occurring = useMemo(() => ctx.cols.map((i) => new Set(idx.storyEntries.map((d) => normalizeState(d.states[i])))), [ctx.cols, idx]);
+  const { template, minWidth, attrs, lined, compact, spark } = useMemo(() => layoutTable({
+    width: win.width, name: patterns ? 1000 : nameNeed(rows), lined: worded, share: nameShare(idx), attrs: patterns ? [] : allAttrs,
+    pre: pre.map((c) => c.width), post: post.map((c) => c.width), steps,
+    facets: ctx.cols.map((i, at) => ({
+      label: ctx.shortLabels[i], word: Math.max(...[...occurring[at]].map((x) => COVERAGE_STATE[x].word.length)),
+      sorted: p.order.endsWith(`@${ctx.fs[i].key}`), marks: at === ctx.chainAt && !patterns ? ctx.chain : 0,
+    })),
+  }), [win.width, patterns, rows, worded, idx, allAttrs, pre, post, steps, ctx, occurring, p.order]);
+  const marks = LEGEND_ORDER.filter((x) => (compact || (x === 'missing' && ctx.quiet && !patterns)) && occurring.some((o) => o.has(x)));
 
   const open = useCallback((d: Entry) => onRow(d, scroller.current?.scrollTop ?? 0), [onRow]);
   const hover = (target: EventTarget, leaving: boolean) => {
@@ -185,25 +184,26 @@ export function PunchTable(p: PunchTableProps) {
     >
       <div className={`${t.matrix}${p.questMatrix ? ` ${t.questMatrix}` : ''}`} style={{ ...cssVars({ '--template': template }), minWidth }}>
         <TableHead
-          name={patterns ? 'What the records share' : p.headName} attrs={attrs} lined={lined} pre={pre} post={post} ctx={ctx} steps={steps}
+          name={patterns ? 'What the records share' : p.headName} attrs={attrs} lined={lined} pre={pre} post={post} ctx={ctx} steps={spark ? steps : 0} marks={marks} compact={compact}
           sortable={!patterns} order={p.order} filtered={p.filtered} onSort={p.onSort} onLens={p.onLens}
         />
         {from > 0 && <div aria-hidden="true" style={{ height: from * rowH }} />}
         {items.slice(from, to).map((x, i) => {
           const pick = from + i;
           if (x.kind === 'pattern') {
-            return <PatternRow key={x.sig} sig={x.sig} list={x.list} of={idx.storyEntries.length} pick={pick} stop={pick === tab} name={p.patternName(x.list[0])} ctx={ctx} onPattern={p.onPattern} />;
+            return <PatternRow key={x.sig} sig={x.sig} list={x.list} of={idx.storyEntries.length} pick={pick} stop={pick === tab} name={p.patternName(x.list[0])} ctx={ctx} compact={compact} onPattern={p.onPattern} />;
           }
-          if (x.kind === 'act') return <ActRow key={`act-${x.act.id}-${pick}`} act={x.act} number={idx.acts.indexOf(x.act) + 1} n={x.n} open={x.open} pick={pick} stop={pick === tab} href={ctx.hrefOf(x.act)} onOpen={open} />;
+          if (x.kind === 'act') return <ActRow key={`act-${x.act.id}-${pick}`} act={x.act} number={idx.acts.indexOf(x.act) + 1} stands={x.stands} pick={pick} stop={pick === tab} href={ctx.hrefOf(x.act)} onOpen={open} />;
           const picked = x.d.id === sel;
           return (
-            <RowWithPanel key={x.d.id} d={x.d} pick={pick} ctx={ctx} attrs={attrs} lined={lined} stop={pick === tab} picked={picked} onRow={open}
+            <RowWithPanel key={x.d.id} d={x.d} pick={pick} ctx={ctx} attrs={attrs} lined={lined} compact={compact} spark={spark} stop={pick === tab} picked={picked} onRow={open}
               panel={picked && expanded ? p.inspector : null} />
           );
         })}
         {to < count && <div aria-hidden="true" style={{ height: (count - to) * rowH }} />}
         {p.after}
       </div>
+      {compact && <div className={t.footKey} data-role="l1-mark-key">{marks.map((m) => <StateWord key={m} raw={m} />)}</div>}
     </div>
   );
 }

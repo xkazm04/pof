@@ -24,11 +24,15 @@ import type { RowCtx } from './punchcard/PunchRow';
 import type { ViewTabs } from './punchcard/PunchControls';
 import { usePunchView } from './punchcard/usePunchView';
 import { FilterSheet, ImageSheet, LensSheet, SourcesSheet } from './sheets/RoomSheets';
+import { Icon } from './parts/Icon';
 import { StatePill } from './parts/StateMark';
 import type { HintApi } from './parts/useHint';
 import { eyebrowOf, figuresOf, marginOf, sourceLabelOf, UNMEASURED } from './roomFacts';
 import { useRoomKeys } from './useRoomKeys';
 import s from './room.module.css';
+
+/** From this many records on, Missing is a faint mark, so that what exists stands out. */
+const QUIET_FROM = 12;
 
 type SheetState = { kind: 'sources' } | { kind: 'lens'; facet: number } | { kind: 'filters' } | { kind: 'image'; d: Entry } | null;
 
@@ -64,7 +68,14 @@ export function RoomBody(p: RoomBodyProps) {
   const idx = useMemo(() => indexRoom(shown), [shown]);
   const rich = shown.rows.length > 0 && idx.fs.length > 0;
   const ledger = Boolean(shown.economy?.length);
-  const [sheet, setSheet] = useState<SheetState>(null);
+  const [sheet, showSheet] = useState<SheetState>(null);
+  /** What opened the sheet: focus goes back there when it closes, by Esc, a button or a choice. */
+  const opener = useRef<HTMLElement | null>(null);
+  const setSheet = useCallback((next: SheetState) => {
+    if (next) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    showSheet(next);
+    if (!next) requestAnimationFrame(() => { if (opener.current?.isConnected) opener.current.focus(); opener.current = null; });
+  }, []);
   const [q, setQ] = useState('');
   const [info, setInfo] = useState('all');
   const strip = useRef<StripHandle>(null);
@@ -81,10 +92,14 @@ export function RoomBody(p: RoomBodyProps) {
     return l ? floorHref({ gameId, at: { layer: 'item', room, ...l } }) : null;
   }, [linkOf, gameId, room]);
   const ctx: RowCtx = useMemo(() => {
+    const measuredCols = idx.fs.map((_, i) => i).filter((i) => idx.measured[i]);
     const cols = lines ? [] : extraColumns(shown, p.dialogue !== null).map((k) => COLUMN_SPECS[k]);
     return {
       fs: idx.fs, measured: idx.measured, shortLabels, steps: idx.steps, pre: cols.filter((c) => c.before), post: cols.filter((c) => !c.before),
-      cols: idx.fs.map((_, i) => i).filter((i) => idx.measured[i]),
+      cols: measuredCols,
+      // A quest's steps explain its own column, not the beat's beside it.
+      chainAt: Math.max(0, measuredCols.findIndex((i) => idx.fs[i].key === 'quest')),
+      quiet: idx.storyEntries.length > QUIET_FROM,
       chain: node === 'quests' ? shown.rows.reduce((n, r) => Math.max(n, Array.isArray(r.steps) ? r.steps.length : 0), 0) : 0,
       story: { dialogue: p.dialogue, voice: p.voice },
       library: shown.kindHint === 'library', storyRoom: idx.hasActs || node === 'quests', questRoom: node === 'quests',
@@ -115,11 +130,21 @@ export function RoomBody(p: RoomBodyProps) {
     strip.current?.indicate(d, pattern);
     onIntent?.(d && !pattern ? linkOf(d) : null);
   }, [linkOf, onIntent]);
-  const onLens = useCallback((i: number) => setSheet({ kind: 'lens', facet: i }), []);
+  const onLens = useCallback((i: number) => setSheet({ kind: 'lens', facet: i }), [setSheet]);
+  /** The record the mast names as next: its page, or its row where it has none. */
+  const { leave } = punch;
+  const { onOpen } = p;
+  const onNext = useCallback((d: Entry) => {
+    const l = linkOf(d);
+    if (!l) { onLocate(d); return; }
+    leave(d.id, 0);
+    onOpen(l.kind, l.key);
+  }, [linkOf, onLocate, leave, onOpen]);
 
+  const kpis = ledger ? economyKpis(ledgerItems(shown)) : [];
   let side;
-  if (rich) side = <CoverageStrip ref={strip} index={idx} shortLabels={shortLabels} hint={p.hint} onLens={onLens} onLocate={onLocate} onGap={onGap} describe={describe} />;
-  else if (ledger) side = <MastKpis items={economyKpis(ledgerItems(shown)).map((k, i) => ({ key: String(i), n: k.value, of: k.of, label: k.label }))} />;
+  if (rich) side = <CoverageStrip ref={strip} index={idx} shortLabels={shortLabels} hint={p.hint} onLens={onLens} onLocate={onLocate} onGap={onGap} onNext={onNext} describe={describe} />;
+  else if (ledger) side = kpis.length === 0 ? undefined : <MastKpis items={kpis.map((k, i) => ({ key: String(i), n: k.value, of: k.of, label: k.label }))} />;
   else if (unmeasured) side = <DecisionMarker text={leadFirst(shown.node, decisionsOf(shown))[0]?.question ?? 'Nothing measures this room yet.'} />;
   else if (shown.cards?.length) {
     const groups = groupBy(shown.cards, (c) => c.state).sort((x, y) => Number(y[0] === 'misses') - Number(x[0] === 'misses'));
@@ -136,6 +161,7 @@ export function RoomBody(p: RoomBodyProps) {
         symbol={p.symbol} figures={<Figures items={figures} />}
         sourceLabel={sourceLabelOf(shown, p.sum)} onSource={() => setSheet({ kind: 'sources' })} side={side} report={!rich}
       />
+      {shown.shared && <p className={s.shared} role="note"><Icon name="info" size={15} />{shown.shared}</p>}
       {ledger ? <EconomyLedger collection={shown} onOpen={(key) => p.onOpen('economy', key)} searchRef={search} q={q} onQuery={setQ} />
         : !rich ? <ReportView collection={shown} unmeasured={unmeasured} info={info} onInfo={setInfo} q={q} onQuery={setQ} searchRef={search} />
           : (

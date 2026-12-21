@@ -80,6 +80,18 @@ export function compareField(key: string, desc: boolean): (x: Entry, y: Entry) =
   };
 }
 
+/** What a sort puts first, pressed once and pressed again: a rarity has ranks, a number a size, a text its letters. */
+const FIRST = {
+  text: ['A to Z', 'Z to A'],
+  numeric: ['lowest first', 'highest first'],
+  rarity: ['most common first', 'rarest first'],
+  coverage: ['gaps first', 'done first'],
+} as const;
+export type SortKind = keyof typeof FIRST;
+
+export const sortKind = (a: { key: string; numeric: boolean }): SortKind => (/rarity/i.test(a.key) ? 'rarity' : a.numeric ? 'numeric' : 'text');
+export const sortWords = (kind: SortKind, desc: boolean): string => FIRST[kind][desc ? 1 : 0];
+
 export function attributeText(row: Row, key: string): string {
   const v = row[key];
   if (!scalar(v)) return '';

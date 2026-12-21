@@ -26,6 +26,8 @@ export interface PunchApi {
   setPage: (p: number) => void;
   setFilters: (f: Filters) => void;
   removeFilter: (k: string) => void;
+  /** Every filter, pattern and coverage choice off; the search stays. */
+  clearFilters: () => void;
   /** A column heading: its order, reversed, then the source order again. */
   cycleOrder: (key: string) => void;
   toggleSel: (id: string) => void;
@@ -107,6 +109,7 @@ export function usePunchView(idx: RoomIndex, kind: FloorL1['kindHint'], node: st
         delete filter[k];
         return { ...base(v), filter };
       }),
+      clearFilters: () => setView((v) => ({ ...base(v), filter: {}, pattern: null, show: 'all' })),
       cycleOrder: (key: string) => setView((v) => ({ ...base(v), order: v.order === key ? `-${key}` : v.order === `-${key}` ? def.order : key })),
       toggleSel: (id: string) => setView((v) => ({ ...v, sel: v.sel === id ? null : id })),
       choosePattern: (sig: string | null) => setView((v) => ({ ...base(v), mode: 'entries', pattern: sig, ...(sig ? { show: 'all' as const } : {}) })),

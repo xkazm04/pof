@@ -9,6 +9,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { COVERAGE_STATE, normalizeState } from '@/lib/floor/states';
 import type { Entry } from '../model/catalog';
 import type { Place } from '../model/listUrl';
+import { progressOf, progressWords, type Progress } from '../model/progress';
 import { Icon } from '../parts/Icon';
 import { StateDot, StateWord } from '../parts/StateMark';
 import { describeEntry, PICTURE_W, pictureOf, RecordLink, type RowCtx } from './PunchRow';
@@ -24,6 +25,9 @@ export interface PicturesProps {
   onImage: (d: Entry) => void;
   onHover: (d: Entry | null, pattern: boolean) => void;
 }
+
+/** "3 of 5 done", "0 of 1 done, 6 unknown". */
+const doneWords = (p: Progress): string => (p.of ? progressWords(p).replace(/^(\S+ of \S+?)(?=,|$)/, '$1 done') : progressWords(p));
 
 export function Pictures({ rows, ctx, sel, place, onRow, onImage, onHover }: PicturesProps) {
   const scroller = useRef<HTMLDivElement>(null);
@@ -62,8 +66,8 @@ export function Pictures({ rows, ctx, sel, place, onRow, onImage, onHover }: Pic
                 <span className={s.states}>
                   {measured.length === 1 ? <StateWord raw={d.states[measured[0]]} /> : (
                     <span className={s.marks} data-hint={measured.map((j) => `${ctx.shortLabels[j]}: ${COVERAGE_STATE[normalizeState(d.states[j])].word}`).join('\n')}>
-                      {measured.map((j) => <StateDot key={ctx.fs[j].key} state={normalizeState(d.states[j])} />)}
-                      <em>{`${measured.filter((j) => d.states[j] === 'done').length} of ${measured.filter((j) => d.states[j] !== 'n/a').length} done`}</em>
+                      <em>{doneWords(progressOf(measured.map((j) => d.states[j])))}</em>
+                      <i aria-hidden="true">{measured.map((j) => <StateDot key={ctx.fs[j].key} state={normalizeState(d.states[j])} />)}</i>
                     </span>
                   )}
                   <Icon name={href ? 'right' : 'expand'} size={14} className={s.cue} />
