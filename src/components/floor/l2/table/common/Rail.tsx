@@ -1,14 +1,13 @@
 'use client';
 
 /**
- * The right column of a rules page: where production stands (each step with its reason and the reviewer's verdict in
- * plain words), the records that use it, and its neighbours. A record nobody has worked on lists what is still to be
- * decided instead of eleven "missing" flags.
+ * The right column of a rules page: the records that use it, where production stands (`Production`, the list every
+ * record shares) and its neighbours.
  */
 import type { RuleStep, RuleVerdict, Sibling } from '@/lib/floor/model/l2/rules';
 import type { Link } from '../../connections';
-import { LinksRow, Section, StateFlag } from '../../parts';
-import { decides, stepLine } from '../../stepLine';
+import { LinksRow, Section } from '../../parts';
+import Production from '../../Production';
 import s from './Rules.module.css';
 
 const BY = { design: 'Design review', picture: 'Picture review', owner: 'Owner' } as const;
@@ -24,63 +23,25 @@ export function Review({ v }: { v: RuleVerdict }) {
   );
 }
 
-/** The open steps of a record nobody has worked on, wide, for the main region. */
-export function StillToWrite({ steps }: { steps: readonly RuleStep[] }) {
-  const open = steps.filter((x) => x.state === 'missing');
+/** The shared list with the picture this record's icon step made. */
+export function StepList({ steps, icon }: { steps: readonly RuleStep[]; icon?: { url: string } }) {
   return (
-    <Section title="Still to write" count={open.length === steps.length ? `${steps.length} steps, none started` : `${open.length} ${open.length === 1 ? 'step' : 'steps'}`} dataRole="open">
-      <ul className={s.openWide}>{open.map((x) => <li key={x.name}><b>{x.name}</b>{decides(x)}</li>)}</ul>
-    </Section>
+    <Production steps={steps} slot={(x) => (icon && x.state !== 'missing' && /icon/i.test(x.name) ? (
+      // eslint-disable-next-line @next/next/no-img-element -- served as is by the icon route
+      <div className={s.iconRow}><img src={icon.url} alt="" /><span>Generated picture. It is not from the running game.</span></div>
+    ) : null)} />
   );
 }
 
-export function StepList({ steps, icon, openElsewhere }: { steps: readonly RuleStep[]; icon?: { url: string }; openElsewhere?: boolean }) {
-  const own = steps.filter((x) => !x.extra);
-  const made = steps.filter((x) => x.state !== 'missing');
-  const open = steps.filter((x) => x.state === 'missing');
-  const done = own.filter((x) => x.state === 'done').length;
-  return (
-    <Section title="Production" dataRole="steps">
-      <div className={s.tally}>
-        <span>{done} of {own.length} steps done</span>
-        <span className={s.meter} aria-hidden="true">{own.map((x) => <i key={x.name} data-s={x.state} />)}</span>
-      </div>
-      {made.length ? (
-        <ol className={s.steps}>
-          {made.map((x) => (
-            <li key={x.name}>
-              <div className={s.stepHead}><b>{x.name}</b><StateFlag state={x.state} /></div>
-              <p>{stepLine(x)}</p>
-              {icon && /icon/i.test(x.name) ? (
-                // eslint-disable-next-line @next/next/no-img-element -- served as is by the icon route
-                <div className={s.iconRow}><img src={icon.url} alt="" /><span>Generated picture. It is not from the running game.</span></div>
-              ) : null}
-              {x.verdict ? <Review v={x.verdict} /> : null}
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      {!made.length ? <p className={s.small} style={{ marginTop: 10 }}>Nobody has worked on it yet. The page shows what its catalog row states.</p> : null}
-      {!openElsewhere && open.length ? (
-        <>
-          <p className={s.small} style={{ marginTop: 10 }}>Still to write:</p>
-          <ul className={s.open}>
-            {open.map((x) => <li key={x.name}><b>{x.name}</b>{decides(x)}</li>)}
-          </ul>
-        </>
-      ) : null}
-    </Section>
-  );
-}
-
-export function Rail({ steps, icon, openElsewhere, links, linksTitle, siblings, siblingsLabel, onOpen }: {
-  steps: readonly RuleStep[]; icon?: { url: string }; openElsewhere?: boolean; links: readonly Link[]; linksTitle: string;
+export function Rail({ steps, icon, links, linksTitle, siblings, siblingsLabel, onOpen }: {
+  /** Left out when the main region shows the steps. */
+  steps?: readonly RuleStep[]; icon?: { url: string }; links: readonly Link[]; linksTitle: string;
   siblings?: readonly Sibling[]; siblingsLabel?: string; onOpen: (kind: string, key: string) => void;
 }) {
   return (
     <div className={s.railInner}>
       {links.length ? <Section title={linksTitle} count={links.length}><div className={s.railLinks}><LinksRow links={links} onOpen={onOpen} /></div></Section> : null}
-      <StepList steps={steps} icon={icon} openElsewhere={openElsewhere} />
+      {steps ? <StepList steps={steps} icon={icon} /> : null}
       {siblings?.length ? (
         <Section title={siblingsLabel ?? 'On the same shelf'}>
           <ul className={s.shelf}>

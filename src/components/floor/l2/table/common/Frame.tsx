@@ -7,7 +7,8 @@ import type { RuleStep, Sibling } from '@/lib/floor/model/l2/rules';
 import type { DeskContext } from '../../L2Page';
 import { connections } from '../../connections';
 import { asRec, RecordHead, ScrollBox, type StatItem } from '../../parts';
-import { Rail, StillToWrite } from './Rail';
+import { stepsStatus } from '../../recordStatus';
+import { Rail, StepList } from './Rail';
 import s from './Rules.module.css';
 
 interface RulesRecord {
@@ -19,15 +20,16 @@ export function RulesFrame({ ctx, item, stamp, meta, intro, figures, linksTitle,
   linksTitle: string; children: ReactNode;
   /** Records the page already links in its main region; the side column leaves them out. */
   shown?: readonly { ref?: { kind: string; key: string } }[];
-  /** Lay out the open steps of a barely started record in the main region (a short page) instead of the side column. */
+  /** Lay out the steps of a barely started record in the main region (a short page) instead of the side column. */
   openWide?: boolean;
 }) {
   const rec: Record<string, JsonValue> = asRec(item);
   const links = connections(ctx.dir, rec, ctx.page.key).filter((l) => !shown.some((x) => x.ref?.kind === l.entry.kind && x.ref.key === l.entry.key));
-  const wide = openWide && item.steps.filter((x) => x.state !== 'missing').length <= 1;
+  // The side column keeps the steps when it would be empty without them.
+  const wide = openWide && item.steps.filter((x) => x.state !== 'missing').length <= 1 && (links.length > 0 || !!item.siblings?.length);
   return (
     <>
-      <RecordHead stamp={stamp} meta={meta} title={item.title} intro={intro} figures={figures} />
+      <RecordHead stamp={stamp} meta={meta} title={item.title} intro={intro} status={item.steps.length ? stepsStatus(item.steps) : undefined} figures={figures} />
       <div className={s.page}>
         <div className={s.main}>
           <ScrollBox name={item.title}>
@@ -36,12 +38,12 @@ export function RulesFrame({ ctx, item, stamp, meta, intro, figures, linksTitle,
                 <div className={s.conflict} role="note"><b>Sources disagree</b><ul>{item.conflicts.map((c) => <li key={c}>{c}</li>)}</ul></div>
               ) : null}
               {children}
-              {wide ? <StillToWrite steps={item.steps} /> : null}
+              {wide ? <StepList steps={item.steps} icon={item.icon} /> : null}
             </div>
           </ScrollBox>
         </div>
         <div className={s.rail}>
-          <ScrollBox name="Production and links"><Rail steps={item.steps} openElsewhere={wide} icon={item.icon} links={links} linksTitle={linksTitle} siblings={item.siblings} siblingsLabel={item.siblingsLabel} onOpen={ctx.open} /></ScrollBox>
+          <ScrollBox name={wide ? 'Links' : 'Production and links'}><Rail steps={wide ? undefined : item.steps} icon={item.icon} links={links} linksTitle={linksTitle} siblings={item.siblings} siblingsLabel={item.siblingsLabel} onOpen={ctx.open} /></ScrollBox>
         </div>
       </div>
     </>
