@@ -35,7 +35,7 @@ function actBeatPage(ctx: L2Ctx, a: ActBeat, all: readonly ActBeat[]): L2Entry {
   const store = storyStore(game);
   const cited = citedBeat(docs, a);
   const scene = cited ? sceneOf(cited.quest, cited.beat, store) : undefined;
-  const steps = all.filter((x) => x.act.id === a.act.id).map((x): StoryStep => ({ key: x.id, title: x.beat.label, state: x.beat.state }));
+  const steps = all.filter((x) => x.act.id === a.act.id).map((x): StoryStep => compact({ key: x.id, title: x.beat.label, state: x.beat.state, note: trunc(noteWords(x.beat.note, docs), 220) }) as StoryStep);
   const twins: Twin[] = cited ? [
     { kind: 'quest', key: cited.quest.id, title: cited.quest.title, where: 'Quest' },
     { kind: 'beat', key: rowId.questBeat(cited.quest.id, cited.beat.id), title: cited.beat.title, where: `Beat ${cited.quest.beats.indexOf(cited.beat) + 1} of ${cited.quest.title}` },

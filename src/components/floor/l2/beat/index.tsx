@@ -5,12 +5,12 @@
  * and what is said, and where it stands. A beat whose source holds only a title and a note says so.
  */
 import type { DeskContext } from '../L2Page';
-import { LinksRow, RecordHead, ScrollBox, Section, StateLine } from '../parts';
+import { LinksRow, RecordHead, ScrollBox, Section, StateFlag, StateLine } from '../parts';
 import { connections } from '../connections';
 import { asRec } from '../parts';
 import { CastList, SceneBody, StoryRail, Twins } from '../quest/story';
 import s from '../quest/story.module.css';
-import type { BeatItem } from '@/lib/floor/model/l2/beat';
+import type { BeatItem, StoryStep } from '@/lib/floor/model/l2/beat';
 
 const kindWord = { questmap: 'act', quest: 'quest' } as const;
 
@@ -25,6 +25,12 @@ export default function BeatPage({ ctx, item }: { ctx: DeskContext; item: BeatIt
     <StoryRail heading={p.word} name={p.title} note={`${item.steps.length} beats, in the order they are written`} steps={item.steps} current={ctx.page.key}
       onHeading={() => ctx.open(p.kind, p.key)} onStep={(k) => k !== ctx.page.key && ctx.open('beat', k)} />
   );
+  const at = item.steps.findIndex((x) => x.key === ctx.page.key);
+  const beside = (title: string, x: StoryStep | undefined) => (x ? (
+    <Section title={title}>
+      <button type="button" className={s.nextTo} onClick={() => ctx.open('beat', x.key)}><b>{x.title}</b><StateFlag state={x.state} />{x.note ? <span>{x.note}</span> : null}</button>
+    </Section>
+  ) : null);
   const head = <RecordHead stamp={`Beat ${item.position} of ${item.steps.length}`} meta={[p.title]} title={item.title} />;
   if (!item.scene) {
     return (
@@ -40,6 +46,7 @@ export default function BeatPage({ ctx, item }: { ctx: DeskContext; item: BeatIt
               </div>
               <p className={s.gaps}>{item.gaps.join(' ')}</p>
               {people || where || about ? <div className={s.pair}>{people}{where}{about}</div> : null}
+              {item.steps.length > 1 ? <div className={s.pair}>{beside('Before it', item.steps[at - 1])}{beside('After it', item.steps[at + 1])}</div> : null}
             </div>
           </ScrollBox>
         </div>

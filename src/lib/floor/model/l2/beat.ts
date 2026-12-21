@@ -35,6 +35,8 @@ export const ObjectiveSchema = z.strictObject({ verb: ShortText, target: ShortTe
 /** A beat among its siblings: enough for the rail, no more. */
 export const StoryStepSchema = z.strictObject({
   key: Id, title: ShortText, state: RawState, lines: Count.optional(), voiced: Count.optional(), place: ShortText.optional(),
+  /** What the source notes beside the step (the steps of an act). */
+  note: ShortText.optional(),
 });
 export type StoryStep = z.infer<typeof StoryStepSchema>;
 

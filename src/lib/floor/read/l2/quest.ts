@@ -57,7 +57,7 @@ export function noteWords(note: string | undefined, docs: readonly QuestPackage[
     for (const id of ids) t = t.replace(new RegExp(`(^|[^\\w-])${id}(?![\\w-])`, 'g'), '$1');
     t = t.replace(/\((?:[\w./-]+\.(?:json|gd|md|ts|tscn)|decisions:?[\d,\s:-]*|(?:story|look)\.\w+|--[\w=-]+)\)/g, '').replace(/(?: in)? ?\b(?:story|look)\.\w+/g, '');
     const bare = t.replace(/[\w./-]+\.(?:json|gd|md|ts|tscn|png|jpg|webp)\b/g, '');
-    const said = bare.replace(/(?<=[a-z\d])_(?=[a-z\d])/gi, ' ').replace(/\s+/g, ' ').replace(/ ([,.)])/g, '$1').replace(/^[\s,.:]+|[\s,:]+$/g, '');
+    const said = bare.replace(/(?<=[a-z\d])_(?=[a-z\d])/gi, ' ').replace(/\s+/g, ' ').replace(/ ([,.)])/g, '$1').replace(/\( /g, '(').replace(/ in project\/$/, '').replace(/^[\s,.:]+|[\s,:]+$/g, '');
     // "x.png exists" says nothing once the file name is gone.
     return /[a-z]{2}/i.test(said) && !(bare !== t && /^\w+$/.test(said)) ? [said] : [];
   });
@@ -187,7 +187,7 @@ function questPage(ctx: L2Ctx, id: string): L2Entry | null {
   const zones = [...new Set(beats.map((b) => b.step.place).filter(Boolean))];
   const item = asItem(`quest ${id}`, compact({
     kind: 'quest', l1: { node: 'quests', id: rowId.quest(id), name: q.title }, title: q.title, state: q.status,
-    act: { id: q.act, title: act?.label ?? q.act, ...(act ? { key: rowId.act(act.id) } : {}) },
+    act: { id: q.act, title: act?.label ?? q.act.replace(/^act-?(\d+)$/, 'Act $1'), ...(act ? { key: rowId.act(act.id) } : {}) },
     logline: trunc(q.logline, 4000), goal: trunc(q.goal, 4000), why: trunc(q.whyNotFiller, 4000), approval: trunc(q.provenance.ownerNotes, 4000),
     beats, cast: castOf(game, q, store), production, places: zones,
     voice: { lines: lines.length, recorded: lines.filter((l) => l.takes).length, approved: lines.filter((l) => l.approved).length, temp: lines.filter((l) => !l.takes && l.clip?.temp).length },
