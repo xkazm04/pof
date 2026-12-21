@@ -10,11 +10,11 @@ export function placeIn(value: number, min: number, max: number): number {
 }
 
 /** A rank in words: how many of the others are above and below. */
-export function rankWords(value: number, others: readonly { value: number }[]): string {
+export function rankWords(value: number, others: readonly { value: number }[], one = 'enemy'): string {
   const above = others.filter((o) => o.value > value).length;
   const below = others.filter((o) => o.value < value).length;
   const same = others.length - above - below;
-  if (same === others.length) return 'The same for every enemy';
+  if (same === others.length) return `The same for every ${one}`;
   const shared = same > 1 ? ', shared' : '';
   if (!above) return `Highest of ${others.length}${shared}`;
   if (!below) return `Lowest of ${others.length}${shared}`;

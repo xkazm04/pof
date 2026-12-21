@@ -5,9 +5,9 @@ import { placeIn, rankWords } from './geometry';
 import s from './enemy.module.css';
 
 const val = (f: EnemyFigure, v: number) => `${v}${f.unit ? ` ${v === 1 ? f.unit.replace(/^hits$/, 'hit') : f.unit}` : ''}`;
-const named = (list: EnemyFigure['others']) => (list.length > 1 ? `${list.length} enemies` : list.map((x) => x.name).join(', '));
+const named = (list: EnemyFigure['others'], many: string) => (list.length > 1 ? `${list.length} ${many}` : list.map((x) => x.name).join(', '));
 
-export function Figures({ id, name, figures }: { id: string; name: string; figures: readonly EnemyFigure[] }) {
+export function Figures({ id, name, figures, one = 'enemy', many = 'enemies' }: { id: string; name: string; figures: readonly EnemyFigure[]; one?: string; many?: string }) {
   const [rival, setRival] = useState('');
   const rivals = [...new Map(figures.flatMap((f) => f.others).filter((o) => o.id !== id).map((o) => [o.id, o.name]))].sort((a, b) => a[1].localeCompare(b[1]));
   return (
@@ -29,14 +29,14 @@ export function Figures({ id, name, figures }: { id: string; name: string; figur
           return (
             <section key={f.key} className={s.figure} title={f.note}>
               <header><h3>{f.label}</h3><b>{f.value}{f.unit ? <i>{f.value === 1 ? f.unit.replace(/^hits$/, 'hit') : f.unit}</i> : null}</b></header>
-              <div className={s.track} role="img" aria-label={`${name}: ${val(f, f.value)}. ${rankWords(f.value, f.others)}.`}>
+              <div className={s.track} role="img" aria-label={`${name}: ${val(f, f.value)}. ${rankWords(f.value, f.others, one)}.`}>
                 {f.others.filter((o) => o.id !== id).map((o) => <span key={o.id} style={at(o.value)} title={`${o.name}: ${val(f, o.value)}`} />)}
                 {them ? <span className={s.them} style={at(them.value)} title={`${them.name}: ${val(f, them.value)}`} /> : null}
                 <span className={s.me} style={at(f.value)} />
               </div>
               {them
                 ? <div className={s.versus}>{them.name}: {val(f, them.value)}</div>
-                : <div className={s.ends}><span>{val(f, min)} {'\u00B7'} {named(f.others.filter((o) => o.value === min))}</span><span>{val(f, max)} {'\u00B7'} {named(f.others.filter((o) => o.value === max))}</span></div>}
+                : <div className={s.ends}><span>{val(f, min)} {'\u00B7'} {named(f.others.filter((o) => o.value === min), many)}</span><span>{val(f, max)} {'\u00B7'} {named(f.others.filter((o) => o.value === max), many)}</span></div>}
             </section>
           );
         })}
