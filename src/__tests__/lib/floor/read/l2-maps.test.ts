@@ -1,0 +1,108 @@
+/**
+ * The story read models of lane MAPS: `quest` and `beat` pages and what the act maps take from the quest packages.
+ * The quest is the repository's own `games/gtai/quests/collect-call`; the acts are written through the real door.
+ */
+import Database from 'better-sqlite3';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FloorL2Schema, type FloorL2 } from '@/lib/floor/types';
+import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
+import type { FloorGame } from '@/lib/floor/read/game';
+import { buildSnapshot } from '@/lib/game-status/snapshot';
+import { setProduction } from '@/lib/game-status/productionWrites';
+import { setMeta } from '@/lib/game-status/writes';
+import { REGISTERED_GAME_SHAPE } from '@/lib/games/registry';
+
+const G = 'gtai';
+const T0 = new Date('2026-12-21T10:00:00.000Z');
+let db: Database.Database;
+beforeEach(() => { db = new Database(':memory:'); seed(); });
+afterEach(() => { db.close(); });
+
+function seed(): void {
+  const o = { db, now: T0 };
+  setMeta(G, { pitch: 'Robots', engine: 'godot' }, o);
+  const r = setProduction(G, {
+    acts: [
+      { id: 'act1', label: 'Act 1', beats: [
+        { label: 'The pickup', state: 'partial', note: 'Collect Call beat b1-dumpster: Gloria can be picked up' },
+        { label: 'Dent switch', state: 'done', note: 'Dent joins at the pier' },
+      ] },
+      { id: 'act2', label: 'Act 2', beats: [{ label: 'Second district', state: 'todo' }] },
+    ],
+    characters: [{ id: 'dent', name: 'Dent', role: 'Playable', acts: [], facets: {} }, { id: 'brass', name: 'Brass Halloran', role: 'Weapons', acts: [], facets: {} }],
+    inventory: [{ id: 'districts', room: 'art', kind: 'environments', label: 'Districts', items: [{ name: 'Factory Row', state: 'done', act: 'act1' }] }],
+  }, o);
+  if (!r.ok) throw new Error(r.error);
+}
+const game = (): FloorGame => ({
+  id: G, def: { id: G, title: 'GTAI', engine: { kind: 'web', root: null }, ...REGISTERED_GAME_SHAPE }, root: null, snapshot: buildSnapshot(G, T0, { db }), db, now: T0, dataIds: [G],
+});
+function page<K extends FloorL2['item']['kind']>(kind: K, key: string): Extract<FloorL2['item'], { kind: K }> {
+  const p = buildL2Page(game(), kind, key);
+  if (!p) throw new Error(`no page ${kind}/${key}`);
+  const { item } = FloorL2Schema.parse(p);
+  if (item.kind !== kind) throw new Error(item.kind);
+  return item as Extract<FloorL2['item'], { kind: K }>;
+}
+
+describe('quest pages', () => {
+  it('reads the package as beats in order, with lines, cast, reward and the first step that is not done', () => {
+    const q = page('quest', 'collect-call');
+    expect(q.beats.length).toBe(6);
+    expect(q.beats.flatMap((b) => b.scene.lines).length).toBe(23);
+    expect(q.voice).toMatchObject({ lines: 23, recorded: 0, approved: 0 });
+    expect(q.reward?.cash).toBe(1500);
+    expect(q.production.length).toBe(5);
+    expect(q.next?.label).toBe('Played in the game');
+    expect(q.act).toEqual({ id: 'act1', title: 'Act 1', key: 'act:act1' });
+  });
+
+  it('gives a beat the state of the act beat that names it, and leaves the others unmeasured', () => {
+    const q = page('quest', 'collect-call');
+    expect(q.beats.map((b) => b.step.state)).toEqual(['partial', 'unknown', 'unknown', 'unknown', 'unknown', 'unknown']);
+    expect(q.beats[0].twins).toMatchObject([{ kind: 'beat', key: 'beat:act1:1' }]);
+  });
+
+  it('links a speaker to a character only by equal id or equal full name', () => {
+    const cast = new Map(page('quest', 'collect-call').cast.map((c) => [c.name, c.character]));
+    expect(cast.get('Brass Halloran')).toBe('brass');
+    expect(cast.get('Juno Stitch')).toBeUndefined();
+  });
+});
+
+describe('beat pages', () => {
+  it('opens every beat row of the acts and the quest', () => {
+    const ix = buildL2Index(game());
+    expect(Object.keys(ix.acts)).toEqual(expect.arrayContaining(['beat:act1:1', 'beat:act1:2', 'beat:act2:1', 'quest:collect-call', 'qbeat:collect-call:b1-dumpster']));
+    expect(ix.quests['quest:collect-call']).toEqual([{ kind: 'quest', key: 'collect-call' }]);
+    for (const [row, [d]] of Object.entries(ix.acts)) if (d.kind === 'beat') expect(buildL2Page(game(), 'beat', d.key), row).not.toBeNull();
+  });
+
+  it('shows the quest scene when the note names the quest beat, and only the record\'s own words otherwise', () => {
+    const cited = page('beat', 'beat:act1:1');
+    expect(cited.scene?.lines.length).toBeGreaterThan(0);
+    expect(cited.twins.map((t) => t.key)).toEqual(['collect-call', 'qbeat:collect-call:b1-dumpster']);
+    const thin = page('beat', 'beat:act1:2');
+    expect(thin.scene).toBeUndefined();
+    expect(thin.cast.map((c) => c.id)).toEqual(['dent']);
+    expect(thin.gaps.length).toBe(3);
+    expect(thin.steps.map((x) => x.key)).toEqual(['beat:act1:1', 'beat:act1:2']);
+  });
+
+  it('answers null for a beat that does not exist', () => {
+    expect(buildL2Page(game(), 'beat', 'beat:act1:9')).toBeNull();
+    expect(buildL2Page(game(), 'beat', 'qbeat:collect-call:nope')).toBeNull();
+    expect(buildL2Page(game(), 'quest', 'nope')).toBeNull();
+  });
+});
+
+describe('act maps', () => {
+  it('name every act with its progress, carry the lines the quest states, and draw no edge', () => {
+    const m = page('questmap', 'act:act1') as unknown as Record<string, unknown> & { nodes: Record<string, unknown>[]; edges: unknown[] };
+    expect(m.acts).toEqual([{ key: 'act:act1', title: 'Act 1', beats: 2, done: 1, partial: 1, todo: 0 }, { key: 'act:act2', title: 'Act 2', beats: 1, done: 0, partial: 0, todo: 1 }]);
+    expect(m.edges).toEqual([]);
+    expect(Array.isArray(m.nodes[0].lines)).toBe(true);
+    expect(m.nodes[1].lines).toBeUndefined();
+    expect(m.links).toEqual([{ kind: 'quest', key: 'collect-call', desc: 'Quest in this act' }, { kind: 'zone', key: 'districts-1', desc: 'Place in this act' }]);
+  });
+});

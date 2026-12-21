@@ -1,5 +1,5 @@
 /**
- * A quest-map node's completion checklist (prototype `story.js` `checks`): Plot, Built, Cast, Locality, Trigger,
+ * A quest-map node's completion checklist (prototype `story.js` `checks`): Plot, Built, Cast, Place, Trigger,
  * Voice lines, Voices cast, Reward, Autosave, Tested, each with the source that says so. Pure. Every rule reads the
  * node, its map and the line table; `unknown` means nothing measures it and never counts as missing.
  */
@@ -64,15 +64,13 @@ export function checks({ d, n, g, maps, lines, lineTable, giverName, questRow }:
   const places = [...new Set(kids.map((x) => nodeStr(x, 'zone')).filter(Boolean))];
   const where = nodeStr(n, 'zone') ?? (typeof objective.location === 'string' ? objective.location : '') ?? '';
   const whereText = where || (places.length ? `${places.length} places` : '');
-  if (whereText) add('place', 'Locality', proposed ? 'partial' : 'done', t(whereText), src);
-  else add('place', 'Locality', 'unknown', t('None recorded'), src);
+  if (whereText) add('place', 'Place', proposed ? 'partial' : 'done', t(whereText), src);
+  else add('place', 'Place', 'unknown', t('None recorded'), src);
 
   // Trigger / conditions
   if (inc.length) {
     const v: CheckValue[] = [];
     inc.forEach((a, i) => { if (i) v.push(', '); v.push(`${relation(a)} `, { pick: a.from, label: shortTitle(g.at(a.from)) }); });
-    const cond = inc.find((a) => a.condition)?.condition;
-    if (cond) v.push(` · ${cond}`);
     add('trigger', 'Trigger', inc.every((a) => a.proposed) ? 'partial' : 'done', v, inc.map((a) => a.source).join('; '));
   } else if (g.unlinked.includes(n.id)) add('trigger', 'Trigger', 'unknown', t('Unordered in sources'), d.unlinkedNote ?? '');
   else add('trigger', 'Trigger', 'unknown', t('No incoming link'), src);

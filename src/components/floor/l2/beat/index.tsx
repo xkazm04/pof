@@ -1,10 +1,68 @@
 'use client';
 
-/** The Desk surface of a `beat` record: one story beat, in its act. */
+/**
+ * The Desk surface of a `beat` record: the act or quest it belongs to as a rail with this beat selected, what happens
+ * and what is said, and where it stands. A beat whose source holds only a title and a note says so.
+ */
 import type { DeskContext } from '../L2Page';
-import { Fields, asRec } from '../parts';
+import { LinksRow, RecordHead, ScrollBox, Section, StateLine } from '../parts';
+import { connections } from '../connections';
+import { asRec } from '../parts';
+import { CastList, SceneBody, StoryRail, Twins } from '../quest/story';
+import s from '../quest/story.module.css';
 import type { BeatItem } from '@/lib/floor/model/l2/beat';
 
-export default function BeatPage({ item }: { ctx: DeskContext; item: BeatItem }) {
-  return <Fields value={asRec(item)} skip={['kind', 'l1']} />;
+const kindWord = { questmap: 'act', quest: 'quest' } as const;
+
+export default function BeatPage({ ctx, item }: { ctx: DeskContext; item: BeatItem }) {
+  const p = item.parent;
+  const places = connections(ctx.dir, asRec(item), ctx.page.key).filter((l) => l.entry.kind === 'zone');
+  const measured = item.state !== 'unknown';
+  const people = item.cast.length ? <Section title={item.scene ? 'Who speaks' : 'Named in it'} count={item.cast.length}><CastList ctx={ctx} cast={item.cast} /></Section> : null;
+  const where = places.length ? <Section title="Places"><LinksRow links={places} onOpen={ctx.open} /></Section> : null;
+  const about = p.summary ? <Section title={`About the ${kindWord[p.kind]}`}><p>{p.summary}</p></Section> : null;
+  const rail = (
+    <StoryRail heading={p.word} name={p.title} note={`${item.steps.length} beats, in the order they are written`} steps={item.steps} current={ctx.page.key}
+      onHeading={() => ctx.open(p.kind, p.key)} onStep={(k) => k !== ctx.page.key && ctx.open('beat', k)} />
+  );
+  const head = <RecordHead stamp={`Beat ${item.position} of ${item.steps.length}`} meta={[p.title]} title={item.title} />;
+  if (!item.scene) {
+    return (
+      <div className={s.page} data-role="l2-beat">
+        {head}
+        <div className={[s.columns, s.thin].join(' ')}>
+          {rail}
+          <ScrollBox label="More of this beat">
+            <div className={s.thinMain}>
+              <div>
+                <StateLine state={item.state} label={measured ? undefined : 'Not measured'} />
+                {item.evidence ? <p className={s.verdict}>{item.evidence}</p> : null}
+              </div>
+              <p className={s.gaps}>{item.gaps.join(' ')}</p>
+              {people || where || about ? <div className={s.pair}>{people}{where}{about}</div> : null}
+            </div>
+          </ScrollBox>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className={s.page} data-role="l2-beat">
+      {head}
+      <div className={s.columns}>
+        {rail}
+        <ScrollBox label="More of this beat"><div className={s.main}><SceneBody ctx={ctx} scene={item.scene} /></div></ScrollBox>
+        <ScrollBox label="More about this beat">
+          <div className={s.side}>
+            <Section title="Where it stands">
+              <StateLine state={item.state} label={measured ? undefined : 'Not measured'}>{measured ? (item.evidence ?? `As marked in the ${kindWord[p.kind]} plan.`) : 'No test or progress record names this beat.'}</StateLine>
+              {item.gaps.length && measured ? <p className={s.gaps}>{item.gaps.join(' ')}</p> : null}
+            </Section>
+            {item.twins.length ? <Section title={p.kind === 'quest' ? 'In the act plan' : 'Played in the quest'}><Twins ctx={ctx} twins={item.twins} /></Section> : null}
+            {people}{where}{about}
+          </div>
+        </ScrollBox>
+      </div>
+    </div>
+  );
 }

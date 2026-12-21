@@ -1,6 +1,70 @@
-/** `FloorL2` kind `beat`: one story beat, in its act. */
+/**
+ * `FloorL2` kind `beat`: one story beat, of an act (`beat:<act>:<n>`) or of a quest (`qbeat:<quest>:<beat>`): what
+ * happens, what proves it, its dialogue, its cast and place, and where it sits among its neighbours. A beat's
+ * `position` is the order its source lists it in; an order is never a dependency.
+ *
+ * The scene, line and cast shapes are shared with the `quest` page (`quest.ts`), so a beat reads the same in both.
+ */
 import { z } from 'zod';
+import { Count, Id, MediaItemSchema, RawState, ShortText, Text } from '../shared';
 import { Open, RecordCore } from '../l2Base';
 
-export const BeatSchema = Open({ kind: z.literal('beat'), ...RecordCore });
+/** One written line. `takes`: recordings in the voice store; `clip`: a sound file the game or its agent registered. */
+export const StoryLineSchema = z.strictObject({
+  id: Id,
+  speaker: ShortText,
+  text: Text,
+  /** `bark` lines wait for a moment (`when`); story lines play in order. */
+  bark: z.boolean().optional(),
+  when: z.array(ShortText).optional(),
+  takes: Count,
+  approved: Count,
+  clip: MediaItemSchema.optional(),
+});
+export type StoryLine = z.infer<typeof StoryLineSchema>;
+
+/** Someone in the scene. `character`: the row of the Characters room this is, when the names agree. */
+export const StoryCastSchema = z.strictObject({
+  id: Id, name: ShortText, role: ShortText.optional(), character: Id.optional(), image: z.string().min(1).max(400).optional(),
+  lines: Count.optional(), voice: RawState.optional(), note: Text.optional(),
+});
+export type StoryCast = z.infer<typeof StoryCastSchema>;
+
+export const ObjectiveSchema = z.strictObject({ verb: ShortText, target: ShortText.optional(), location: ShortText.optional(), seconds: z.number().optional() });
+
+/** A beat among its siblings: enough for the rail, no more. */
+export const StoryStepSchema = z.strictObject({
+  key: Id, title: ShortText, state: RawState, lines: Count.optional(), voiced: Count.optional(), place: ShortText.optional(),
+});
+export type StoryStep = z.infer<typeof StoryStepSchema>;
+
+/** What happens in a beat, as its quest writes it. */
+export const SceneSchema = z.strictObject({
+  summary: Text.optional(),
+  objective: ObjectiveSchema.optional(),
+  lines: z.array(StoryLineSchema),
+  /** The game saves here, and why the designer put it here. */
+  checkpoint: z.strictObject({ at: z.enum(['start', 'end']), why: Text }).optional(),
+});
+export type Scene = z.infer<typeof SceneSchema>;
+
+/** Where a beat of an act and a beat of a quest are the same moment, because one names the other. */
+export const TwinSchema = z.strictObject({ kind: z.enum(['quest', 'beat', 'questmap']), key: Id, title: ShortText, where: ShortText, state: RawState.optional(), note: Text.optional() });
+export type Twin = z.infer<typeof TwinSchema>;
+
+export const BeatSchema = Open({
+  kind: z.literal('beat'), ...RecordCore,
+  state: RawState,
+  position: z.number().int().positive(),
+  /** The act or quest it belongs to. */
+  parent: z.strictObject({ kind: z.enum(['questmap', 'quest']), key: Id, title: ShortText, word: ShortText, summary: Text.optional() }),
+  steps: z.array(StoryStepSchema),
+  /** The note the source keeps beside the state: what proves it, or what is still open. */
+  evidence: Text.optional(),
+  scene: SceneSchema.optional(),
+  cast: z.array(StoryCastSchema),
+  twins: z.array(TwinSchema),
+  /** What no source records about this beat, in words. */
+  gaps: z.array(ShortText),
+});
 export type BeatItem = z.infer<typeof BeatSchema>;

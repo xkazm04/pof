@@ -1,0 +1,53 @@
+/* An act without links: its beats as numbered cards in recorded order (`QuestMapBoard`), the progress strip that
+   filters them, and the story map's side panel. Tokens only; --pop, --sign, --rim, --pad, --softer, --tint come from the Desk root. */
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(330px, 27vw, 500px); }
+.split > * { min-height: 0; }
+.panel { border-left: var(--edge); }
+.panelBody { padding: 16px var(--pad) 30px; display: flex; flex-direction: column; gap: 22px; }
+.panelBody h2 { font: 700 clamp(20px, 1.5vw, 27px)/1.22 var(--font-label); }
+.panelBody p { font-size: 15px; line-height: 1.5; }
+.facts { font-size: 14px; }
+.facts > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: var(--rim); }
+.facts > div:first-child { border-top: 0; }
+.facts dt { color: var(--ink-3); font-weight: 600; }
+.quiet { color: var(--ink-3); }
+.panelBody p.quiet { font-size: 13px; }
+
+.progress { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; min-height: 30px; padding: 3px 10px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); }
+.chip:hover { background: var(--tint); }
+.chip[aria-pressed=true] { border-color: var(--pop); box-shadow: inset 0 0 0 1px var(--pop); }
+.bar { display: flex; gap: 2px; height: 7px; width: clamp(90px, 9vw, 170px); border-radius: 3px; overflow: hidden; background: var(--line); margin-right: 6px; }
+.bar i { display: block; }
+.bar [data-s=done] { background: var(--signal-ok); }
+.bar [data-s=partial] { background: repeating-linear-gradient(135deg, var(--signal-partial) 0 3px, var(--signal-attn) 3px 4px); }
+
+.room { container: board / size; }
+.board { min-height: 100cqh; padding: 14px var(--pad) 26px; background: var(--dots), var(--softer); display: flex; flex-direction: column; gap: 10px; }
+.board > p { font-size: 13px; color: var(--ink-2); }
+.cards { list-style: none; flex: 1; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-auto-rows: minmax(118px, 1fr); gap: 12px; max-height: calc(var(--rows) * 250px); }
+.cards li { display: flex; }
+.card { flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 9px 13px 10px; background: var(--paper); border: var(--edge-w) solid var(--line-2); border-radius: var(--radius-s); box-shadow: var(--shadow-1); }
+.card:hover { border-color: var(--accent); }
+.card header, .card > span:first-child { display: flex; align-items: center; gap: 9px; justify-content: space-between; }
+.card > span:first-child i { font: 700 13px/1 var(--font-label); font-style: normal; color: var(--ink-3); }
+.card b { font: 650 clamp(15px, 1.1vw, 18px)/1.25 var(--font-label); }
+.card small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.card em { margin-right: auto; font: 600 12px/1.3 var(--font-label); font-style: normal; color: var(--ink-3); }
+.board[data-large] .card { padding: 14px 17px; }
+.board[data-large] .card b { font-size: clamp(17px, 1.4vw, 23px); }
+.board[data-large] .card small { -webkit-line-clamp: 4; font-size: 14px; }
+.faces { margin-top: auto; padding-top: 6px; display: flex; gap: 5px; }
+.faces img { width: 40px; height: 40px; object-fit: contain; border: var(--rim); border-radius: var(--radius-s); background: var(--softer); }
+.card[data-off] { opacity: .5; }
+.card[aria-pressed=true] { border-color: var(--pop); box-shadow: 0 0 0 2px var(--pop), var(--shadow-1); background: var(--surface-raised); }
+
+@container board (min-height: 780px) { .card small { -webkit-line-clamp: 4; } }
+@container desk (max-width: 1000px) {
+  .split { display: block; overflow: auto; }
+  .split > * { height: auto; }
+  .panel { border-left: 0; border-top: var(--edge); }
+  .room { container-type: normal; }
+  .board { min-height: 0; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); max-height: none; }
+}

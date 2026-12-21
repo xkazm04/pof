@@ -2,7 +2,7 @@
 
 /**
  * Below the quest map: the selected node (state, kind, place, summary, Full record), its completion checklist with the
- * source of each line on hover, and its connected records as bullets grouped Cast / Locality / Items / Systems /
+ * source of each line on hover, and its connected records as bullets grouped Cast / Places / Items / Systems /
  * Economy / Story (prototype `surface.js` `qBody`, `story.js` `checklist`, `connected`, `nodeLines`; `atlas.js`
  * `nodeInfo`, `questInfo`, `seek`, `edgeRow`).
  */
@@ -14,7 +14,7 @@ import { connections } from './connections';
 import { findEntry } from './directory';
 import { checks, type LineStats } from './checklist';
 import { Fields, Fold, Heading, Note, StateFlag, XLink, asRec, human, stateLook } from './parts';
-import { relation, shortTitle, type QGraph, type QNode, type QuestMapItem } from './questGraph';
+import { plainCondition, relation, shortTitle, titleParts, type QGraph, type QNode, type QuestMapItem } from './questGraph';
 import s from './QuestMap.module.css';
 import d from './L2Page.module.css';
 
@@ -54,8 +54,8 @@ export function lineStats(n: QNode, d: QuestMapItem, maps: ReadonlyMap<string, Q
   };
 }
 
-const GROUPS: Readonly<Record<string, string>> = { character: 'Cast', zone: 'Locality', weapon: 'Items', ability: 'Items', spell: 'Items', economy: 'Economy', questmap: 'Story', achievement: 'Achievements' };
-const ORDER = ['Cast', 'Locality', 'Items', 'Systems', 'Economy', 'Story', 'Achievements', 'Other'];
+const GROUPS: Readonly<Record<string, string>> = { character: 'Cast', zone: 'Places', weapon: 'Items', ability: 'Items', spell: 'Items', economy: 'Economy', questmap: 'Story', achievement: 'Achievements' };
+const ORDER = ['Cast', 'Places', 'Items', 'Systems', 'Economy', 'Story', 'Achievements', 'Other'];
 
 function Connected({ ctx, item, n, lines }: { ctx: DeskContext; item: QuestMapItem; n: QNode; lines: LineStats | null }) {
   const groups = new Map<string, { k: string; name: string; desc: string; go?: () => void }[]>();
@@ -71,26 +71,28 @@ function Connected({ ctx, item, n, lines }: { ctx: DeskContext; item: QuestMapIt
     const ref = item.nodes.find((x) => x.id === `unlock:${u}`) as R | undefined;
     const l1 = ref?.l1Ref && typeof ref.l1Ref === 'object' && !Array.isArray(ref.l1Ref) ? ref.l1Ref : null;
     const hit = l1 ? ctx.dir?.entries.find((e) => e.room === String(l1.node) && e.rowId === String(l1.id)) : undefined;
-    add(word === 'weapon' ? 'Items' : word === 'safehouse' ? 'Locality' : 'Systems', { k: `u:${u}`, name: human(u.split(':').pop() ?? u), desc: hit ? 'Reward unlock' : 'Reward unlock · no record of its own', go: hit ? () => ctx.open(hit.kind, hit.key) : undefined });
+    add(word === 'weapon' ? 'Items' : word === 'safehouse' ? 'Places' : 'Systems', { k: `u:${u}`, name: human(u.split(':').pop() ?? u), desc: hit ? 'Reward unlock' : 'Reward unlock, no page of its own', go: hit ? () => ctx.open(hit.kind, hit.key) : undefined });
   }
   const list = [...groups].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]));
-  if (!list.length) return <><Note>No source connects this node to another record.</Note>{n.giver ? <Note>{`Giver: ${String(n.giver)}`}</Note> : null}</>;
+  if (!list.length) return n.giver ? <Note>{`Given by ${String(n.giver)}.`}</Note> : null;
   return (
-    <div className={s.bulGroups}>
+    <><Heading>Connected records</Heading><div className={s.bulGroups}>
       {list.map(([t, items]) => (
         <div key={t} className={s.bulGroup}>
           <h4>{t} <span>{items.length}</span></h4>
           <ul>{items.map((x) => <li key={x.k}>{x.go ? <button type="button" className={s.bulLink} onClick={x.go}><b>{x.name}</b></button> : <span className={s.bulPlain}>{x.name}</span>}<small>{x.desc}</small></li>)}</ul>
         </div>
       ))}
-    </div>
+    </div></>
   );
 }
 
-function Checklist({ items, onPick }: { items: ReturnType<typeof checks>; onPick: (id: string) => void }) {
+function Checklist({ items: all, onPick }: { items: ReturnType<typeof checks>; onPick: (id: string) => void }) {
+  const items = all.filter((c) => stateLook(c.state).key !== 'unknown');
+  const silent = all.filter((c) => !items.includes(c));
   const tally = new Map<string, number>();
   for (const c of items) { const k = stateLook(c.state).key; tally.set(k, (tally.get(k) ?? 0) + 1); }
-  const order = ['done', 'partial', 'missing', 'todo', 'unknown', 'na'];
+  const order = ['done', 'partial', 'missing', 'todo', 'na'];
   return (
     <>
       <div className={s.chkHead}>
@@ -112,7 +114,7 @@ function Checklist({ items, onPick }: { items: ReturnType<typeof checks>; onPick
           );
         })}
       </ul>
-      <p className={s.chkNote}>Hover a line for its source. Unknown means nothing measures it, not that it is missing.</p>
+      {silent.length ? <p className={s.chkNote}>{`Nothing measures: ${silent.map((c) => c.label).join(', ')}. That is not the same as missing.`}</p> : null}
     </>
   );
 }
@@ -122,8 +124,8 @@ function EdgeRow({ g, a, out, onPick }: { g: QGraph; a: QGraph['edges'][number];
   const ext = x ? g.external.get(x.id) : undefined;
   if (!x) return null;
   return (
-    <button type="button" className={[s.qEdge, a.proposed ? s.proposal : ''].join(' ')} title={a.source} onClick={() => onPick(x.id)}>
-      <small>{out ? '→' : '←'} {relation(a)}{ext ? ` · ${ext.title}` : ''}</small><b>{shortTitle(x)}</b>{a.condition ? <span>{a.condition}</span> : null}
+    <button type="button" className={[s.qEdge, a.proposed ? s.proposal : ''].join(' ')} onClick={() => onPick(x.id)}>
+      <small>{relation(a)}{ext ? ` · ${ext.title}` : ''}</small><b>{shortTitle(x)}</b>{a.condition ? <span>{plainCondition(a.condition)}</span> : null}
     </button>
   );
 }
@@ -141,20 +143,26 @@ export default function QuestDetail({ ctx, item, g, n, maps, dialogue, room, onP
   const nr = asRec(n);
   const objective = nr.objective && typeof nr.objective === 'object' && !Array.isArray(nr.objective) ? nr.objective : null;
   const prev = g.incoming(n.id), next = g.outgoing(n.id);
+  const name = titleParts(n);
   const zone = typeof nr.zone === 'string' ? nr.zone : '';
   return (
     <>
       <section>
         <div className={s.eyeline}>
-          <StateFlag state={n.state} /> {human(n.kind)}{zone ? ` / ${zone}` : ''}
+          <StateFlag state={n.state} /> {name.stage ?? human(n.kind)}{zone ? ` \u00B7 ${zone}` : ''}
           <button type="button" className={d.textBtn} onClick={() => nodeInfo(ctx, item, g, n, onPick)}>Full record <Icon name="open" size={14} /></button>
         </div>
-        <h2>{n.title}</h2>
+        <h2>{name.name}</h2>
+        {name.rest ? <Note>{name.rest.charAt(0).toUpperCase() + name.rest.slice(1)}</Note> : null}
         {objective ? <Note>{[objective.verb, objective.target].filter(Boolean).map(String).join(' · ')}</Note> : null}
-        <Note>{n.summary ?? (!prev.length && !next.length ? item.unlinkedNote : item.summary) ?? null}</Note>
+        <Note>{n.summary ?? (!prev.length && !next.length ? item.unlinkedNote : null) ?? null}</Note>
       </section>
       <section className={s.qChecks}><Checklist items={items} onPick={onPick} /></section>
-      <section><Heading>Connected records</Heading><Connected ctx={ctx} item={item} n={n} lines={lines} /></section>
+      <section>
+        {prev.length ? <><Heading>What leads here</Heading>{prev.map((a, i) => <EdgeRow key={i} g={g} a={a} out={false} onPick={onPick} />)}</> : null}
+        {next.length ? <><Heading>What follows</Heading>{next.map((a, i) => <EdgeRow key={i} g={g} a={a} out onPick={onPick} />)}</> : null}
+        <Connected ctx={ctx} item={item} n={n} lines={lines} />
+      </section>
     </>
   );
 }
@@ -183,7 +191,7 @@ export function briefDialog(ctx: DeskContext, item: QuestMapItem) {
       <Note>{item.summary ?? null}</Note>
       <div className={d.btnLine}>{links.map((l) => <XLink key={`${l.entry.kind}:${l.entry.key}`} name={l.entry.name} sub={l.desc} image={l.entry.image} onClick={() => ctx.open(l.entry.kind, l.entry.key)} />)}</div>
       <Heading>Story record</Heading>
-      <Fields value={asRec(item)} skip={['nodes', 'kind', 'edges', 'l1', 'summary', 'sources', 'questLinks']} />
+      <Fields value={asRec(item)} skip={['nodes', 'kind', 'edges', 'l1', 'summary', 'sources', 'questLinks', 'title', 'act', 'acts', 'links', 'unlinked', 'prevAct', 'nextAct']} />
       <Fold title="Sources"><Fields value={asRec(item).sources ?? 'Not recorded'} /></Fold>
     </>
   ));
@@ -197,15 +205,15 @@ function Seek({ maps, onJump }: { maps: readonly { key: string; item: QuestMapIt
     <>
       <form role="search" className={s.seekBar} onSubmit={(e) => { e.preventDefault(); if (hits[0]) onJump(hits[0].m.key, hits[0].n.id); }}>
         <label><Icon name="search" />
-          <input type="search" autoFocus value={q} onChange={(e) => setQ(e.currentTarget.value)} aria-label="Search nodes" placeholder="Quest, giver, place, status or act" />
+          <input type="search" autoFocus value={q} onChange={(e) => setQ(e.currentTarget.value)} aria-label="Search beats" placeholder="Quest, giver, place, status or act" />
         </label>
       </form>
       <div className={s.seekList}>
         {hits.length ? hits.map(({ m, n }) => (
           <button key={`${m.key}|${n.id}`} type="button" onClick={() => onJump(m.key, n.id)}>
-            <span><small>{m.item.title} · {human(n.kind)} · {n.state}</small><b>{n.title}</b></span><Icon name="open" />
+            <span><small>{m.item.title} · {human(n.kind)} · {stateLook(n.state).look.word}</small><b>{n.title}</b></span><Icon name="open" />
           </button>
-        )) : <Note>No matching nodes.</Note>}
+        )) : <Note>No beat matches.</Note>}
       </div>
     </>
   );

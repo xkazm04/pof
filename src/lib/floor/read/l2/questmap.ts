@@ -3,32 +3,66 @@
  *
  *  - snapshot games: one page per act (`act:<id>`), its beats as nodes (`beat:<act>:<n>`, the L1 row ids) with their
  *    production state. The snapshot lists beats in order but states no prerequisite or unlock between them, so no edge
- *    is drawn: every beat is listed in `unlinked` with the reason (an order is not a dependency). Neighbouring acts
- *    are linked as `prevAct` / `nextAct` (the snapshot's act order).
+ *    is drawn: every beat is listed in `unlinked` with the reason (an order is not a dependency). A beat whose note
+ *    names a quest beat by id also carries that beat's lines, speakers, place and scene. `acts` lists every act with
+ *    its progress; `links` the act's quests and places.
  *  - catalog games: one page per quest of catalog `quests`, its own Objective Graph (`pipeline_artifacts`): nodes and
  *    edges as the step wrote them, terminal nodes as outcomes, cross-quest links from its `crossReferences`.
  */
 import { compact, rowId, trunc } from '../derive';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, stepArtifact, stepState, str } from './catalog';
+import { namedIn } from './beat';
+import { actBeats, castOf, citedBeat, noteWords, questDocs, storyStore } from './quest';
 
-const UNLINKED_NOTE = 'No source relates these beats to each other (the snapshot lists them in order, but an order is not a prerequisite or an unlock); they are shown unlinked, not given invented edges.';
+const UNLINKED_NOTE = 'The beats are listed in the order the game\u2019s own record keeps them. That is an order, not a rule: nothing states that one beat unlocks another, so no links are drawn.';
+
+/** What a quest beat adds to the act beat that names it (its lines, speakers, place and objective, by id); for any
+ *  other beat, the characters its own words name. */
+function sceneFields(ctx: L2Ctx, docs: ReturnType<typeof questDocs>, store: ReturnType<typeof storyStore>, a: ReturnType<typeof actBeats>[number]): Record<string, unknown> {
+  const c = citedBeat(docs, a);
+  if (!c) {
+    const named = namedIn(ctx.game, `${a.beat.label}. ${a.beat.note ?? ''}`).map((x) => x.id);
+    return named.length ? { characters: named } : {};
+  }
+  const said = castOf(ctx.game, c.quest, store, c.beat.lineIds);
+  return compact({
+    lines: c.beat.lineIds.length ? [...c.beat.lineIds] : undefined, characters: said.map((x) => x.character ?? x.id),
+    zone: trunc(c.beat.objective.location, 600), objective: compact({ verb: c.beat.objective.verb, target: trunc(c.beat.objective.target, 600), location: trunc(c.beat.objective.location, 600) }),
+    scene: trunc(c.beat.summary, 4000), quest: c.quest.id, questTitle: c.quest.title, questBeat: rowId.questBeat(c.quest.id, c.beat.id),
+  });
+}
 
 function actPages(ctx: L2Ctx): L2Entry[] {
-  const acts = ctx.game.snapshot?.production?.acts ?? [];
+  const { game } = ctx;
+  const acts = game.snapshot?.production?.acts ?? [];
+  if (!acts.length) return [];
+  const docs = questDocs(game);
+  const store = storyStore(game);
+  const placed = actBeats(game);
+  // Every act page names all the acts with their progress, so the act tabs stand from the first paint.
+  const nav = acts.map((a) => {
+    const n = (s: string) => (a.beats ?? []).filter((b) => b.state === s).length;
+    return { key: rowId.act(a.id), title: a.label, beats: a.beats?.length ?? 0, done: n('done'), partial: n('partial'), todo: n('todo') };
+  });
+  const zones = (game.snapshot?.production?.inventory ?? []).filter((g) => g.kind === 'environments')
+    .flatMap((g) => g.items.map((it, i) => ({ act: it.act, id: rowId.inventory(g.id, i), name: it.name })));
   return acts.map((a, ai) => {
-    const beats = a.beats ?? [];
-    const nodes = beats.map((b, i) => compact({
-      id: rowId.beat(a.id, i), l1Id: rowId.beat(a.id, i), title: b.label, kind: 'beat', act: a.id, order: i + 1, state: b.state,
-      summary: trunc(b.note, 4000), source: `status snapshot production.acts[${a.id}].beats[${i}]`,
+    const nodes = placed.filter((x) => x.act.id === a.id).map((x) => compact({
+      id: x.id, l1Id: x.id, title: x.beat.label, kind: 'beat', act: a.id, order: x.index + 1, state: x.beat.state,
+      summary: trunc(noteWords(x.beat.note, docs), 4000), note: trunc(x.beat.note, 4000), source: `status snapshot production.acts[${a.id}].beats[${x.index}]`, ...sceneFields(ctx, docs, store, x),
     }));
     const id = rowId.act(a.id);
+    const links = [
+      ...docs.filter((q) => q.act.replace(/-/g, '') === a.id.replace(/-/g, '')).map((q) => ({ kind: 'quest', key: q.id, desc: 'Quest in this act' })),
+      ...zones.filter((z) => z.act === a.id).map((z) => ({ kind: 'zone', key: z.id, desc: 'Place in this act' })),
+    ];
     const item = asItem(`questmap ${id}`, { ...compact({
-      kind: 'questmap', l1: { node: 'acts', id, name: a.label }, title: a.label, act: a.id, summary: a.summary, minutes: a.minutes,
+      kind: 'questmap', l1: { node: 'acts', id, name: a.label }, title: a.label, act: a.id, summary: noteWords(a.summary), minutes: a.minutes,
       prevAct: ai > 0 ? rowId.act(acts[ai - 1].id) : undefined, nextAct: ai < acts.length - 1 ? rowId.act(acts[ai + 1].id) : undefined,
-      nodes, edges: [],
+      acts: nav, links: links.length ? links : undefined,
       unlinked: nodes.map((n) => n.id), unlinkedNote: nodes.length ? UNLINKED_NOTE : undefined,
-      sources: ['status snapshot production.acts'],
+      sources: ['status snapshot production.acts', ...(nodes.some((n) => 'questBeat' in n) ? ['the quest package each beat\'s note names'] : [])],
     }), nodes, edges: [] });
     return { kind: 'questmap' as const, key: id, from: { node: 'acts', id }, item };
   });
@@ -69,6 +103,7 @@ function catalogQuests(): L2Entry[] {
   });
 }
 
+/** A game with its own quest packages shows those in its Quests room, so the shared catalog's quests are not its pages. */
 export function questmapPages(ctx: L2Ctx): L2Entry[] {
-  return [...actPages(ctx), ...(gameCatalogs(ctx.game).has('quests') ? catalogQuests() : [])];
+  return [...actPages(ctx), ...(gameCatalogs(ctx.game).has('quests') && !questDocs(ctx.game).length ? catalogQuests() : [])];
 }
