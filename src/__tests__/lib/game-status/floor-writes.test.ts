@@ -39,7 +39,7 @@ describe('setStructure', () => {
     const r = setStructure(G, { ...structure, by: 'Claude Code' }, { db, now: T0 });
     expect(r.ok).toBe(true);
     expect(stored('gs_floor_structure')?.by).toBe('Claude Code');
-    expect(history()).toEqual([expect.objectContaining({ kind: 'view-set', what: expect.stringContaining('Floor structure set: 2 groups, 2 areas') })]);
+    expect(history()).toEqual([expect.objectContaining({ kind: 'structure-set', what: expect.stringContaining('Floor structure set: 2 groups, 2 areas') })]);
     const again = setStructure(G, { ...structure, by: 'Claude Code' }, { db, now: T0 });
     expect(again.ok && again.data.changed).toBe(false);
     expect(history()).toHaveLength(1);
@@ -83,7 +83,7 @@ describe('setLore', () => {
     const row = stored('gs_lore');
     expect(row?.by).toBe('Claude Code');
     expect(JSON.parse(row?.body_json ?? '{}').by).toBeUndefined();
-    expect(history()[0]).toEqual(expect.objectContaining({ kind: 'production-set', what: expect.stringMatching(/^Lore set: \d+ characters/) }));
+    expect(history()[0]).toEqual(expect.objectContaining({ kind: 'lore-set', what: expect.stringMatching(/^Lore set: \d+ characters/) }));
   });
 
   it('refuses a document for another game and a malformed one', () => {

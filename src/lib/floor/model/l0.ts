@@ -119,7 +119,7 @@ export const BlockerSchema = z.strictObject({
     what: Text,
     needsHuman: z.boolean(),
     choices: z.array(z.strictObject({ label: ShortText, then: Text.optional() })),
-  }),
+  }).optional(),
 });
 
 export const FloorL0Schema = z.strictObject({

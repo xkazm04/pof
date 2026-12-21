@@ -60,6 +60,7 @@ export const HistoryKindSchema = z.enum([
   'problem-opened', 'problem-fixed', 'assets-imported', 'meta-set', 'view-set',
   'owner-action', 'inbox-settled', 'inbox-expired', 'production-set', 'work-logged',
   'thought-sent', 'thought-part', 'thought-reviewed', 'thought-ended',
+  'structure-set', 'lore-set', 'survey-set',
 ]);
 export type HistoryKind = z.infer<typeof HistoryKindSchema>;
 

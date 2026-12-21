@@ -12,8 +12,7 @@
  *  - `setSurvey` (`pof.survey/1`): the zone and arena map captures; every `file` must exist in the game root or in
  *    `~/.pof/games/<id>/` (the readers try both, game root first).
  *
- * History kinds: the contract's `HistoryKindSchema` has no floor kinds yet, so a structure line is `view-set` (how the
- * plan is drawn) and a lore or survey line is `production-set` (what the game is made of); the `what` names the op.
+ * History kinds: `structure-set`, `lore-set` and `survey-set` (contract `HistoryKindSchema`); the `what` names the op.
  * No inbox item: the inbox carries the owner's clicks to the agent, and these are the agent's own writes.
  */
 import type Database from 'better-sqlite3';
@@ -66,7 +65,7 @@ export function setStructure(gameId: string, input: Body, opts: WriteOpts = {}):
       if (!old) return { value: { changed: false, cleared: true }, changed: false };
       db.prepare('DELETE FROM gs_floor_structure WHERE game_id = ?').run(gameId);
       touchMeta(db, gameId, at);
-      const historyId = appendHistory(db, gameId, at, { who, kind: 'view-set', what: `Floor structure cleared: back to the derived default (${reason})` });
+      const historyId = appendHistory(db, gameId, at, { who, kind: 'structure-set', what: `Floor structure cleared: back to the derived default (${reason})` });
       return { value: { changed: true, cleared: true, historyId }, changed: true };
     }
     const body: Body = { ...input };
@@ -76,7 +75,7 @@ export function setStructure(gameId: string, input: Body, opts: WriteOpts = {}):
     if (!parsed.ok) return refuse(issuesText('', parsed.issues));
     const s = parsed.value;
     return writeDoc(db, 'structure', gameId, s, who, at, {
-      kind: 'view-set',
+      kind: 'structure-set',
       what: `Floor structure set: ${plural(s.groups.length, 'group')}, ${plural(s.areas.length, 'area')} (${s.reason})`,
     });
   });
@@ -96,7 +95,7 @@ export function setLore(gameId: string, input: Body, opts: WriteOpts = {}): Writ
     if (lore.game !== undefined && lore.game !== gameId) refuse(`game is "${lore.game}" but the door names ${gameId}`);
     const c = lore.counts;
     return writeDoc(db, 'lore', gameId, lore, who, at, {
-      kind: 'production-set',
+      kind: 'lore-set',
       what: `Lore set: ${plural(c.characters.total, 'character')}, ${plural(c.places.total, 'place')}, ${plural(c.timeline.total, 'event')}, ${plural(c.gaps.total, 'gap')}`,
     });
   });
@@ -124,7 +123,7 @@ export function setSurvey(gameId: string, input: Body, opts: SurveyWriteOpts = {
     }
     const rows = new Set(survey.items.map((i) => i.l1)).size;
     return writeDoc(db, 'survey', gameId, survey, who, at, {
-      kind: 'production-set',
+      kind: 'survey-set',
       what: `Survey set: ${plural(survey.items.length, 'capture')} over ${plural(rows, 'map row')}`,
     });
   });
