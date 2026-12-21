@@ -14,7 +14,7 @@
 .root:not([data-foot]) .main { grid-row: 2 / 4; }
 .plan { position: absolute; inset: 0; transition: opacity .2s var(--ease), transform .28s var(--ease-out); transform-origin: 50% 50%; }
 .plan[data-away] { opacity: 0; transform: scale(1.02); visibility: hidden; transition: opacity .2s var(--ease), transform .28s var(--ease-out), visibility 0s .28s; }
-.layer { position: absolute; inset: 0; z-index: 30; background: var(--ground); overflow: hidden; display: flex; flex-direction: column; animation: layerIn .14s ease-out; }
+.layer { position: absolute; inset: 0; z-index: 30; background: var(--ground); overflow: hidden; display: flex; flex-direction: column; animation: layerIn .07s ease-out; }
 .root .layer:focus-visible { outline: none; }
 .layer > * { flex: 1 1 auto; min-height: 0; }
 .layer[data-reveal] { animation: reveal .26s var(--ease-out); }
