@@ -115,7 +115,7 @@ function Side({ ctx, item, setLit }: { ctx: DeskContext; item: Zone; setLit: (i:
   const sources = ([['Notes', text(meta.loreSource) ?? text(meta.source)], ['Note as written', text(meta.recordNote)], ['Size', item.size.source], ['Size note', item.size.note], ['Layout', text(map.source)], ['Origin', text(map.origin)], ['Layout note', text(map.note)], ['Development', text(dev.source) ?? text((item as R).partsSource)],
     ...shotsOf(item.survey).map((v) => ['Survey capture', [v.file, v.scene, v.capturedAt, v.commit && `commit ${v.commit}`].filter(Boolean).join(' \u00B7 ')])] as [string, string | undefined][]).filter((x) => x[1]);
   return (
-    <aside className={s.side}>
+    <section className={s.side} aria-label="About this place">
       <section className={[s.about, more ? s.open : ''].join(' ')}>
           {text((item as R).inconsistency) ? <p className={d.warning}>{text((item as R).inconsistency)}</p> : null}
           {lore && lore.length > 300 ? <><div className={s.clamp}><Markdown text={lore} dataRole="l2-map-notes" /></div><button type="button" className={[d.textBtn, s.more].join(' ')} onClick={() => setMore(!more)}>{more ? 'Show less' : 'Read all'}</button></> : lore ? <Markdown text={lore} dataRole="l2-map-notes" /> : <p data-role="l2-map-notes" className={s.quiet}>No notes are written for this place.</p>}
@@ -159,7 +159,7 @@ function Side({ ctx, item, setLit }: { ctx: DeskContext; item: Zone; setLit: (i:
           : <p className={s.quiet}>{captured(item) ? 'Measured from its survey capture, in metres.' : 'No source measures it.'}</p>}
       </Section>
       {sources.length ? <Fold title="Sources"><dl className={[s.mrows, s.src].join(' ')}>{sources.map(([k, v], i) => <div key={i}><dt>{k}</dt><dd>{plain(String(v))}</dd></div>)}</dl></Fold> : null}
-    </aside>
+    </section>
   );
 }
 

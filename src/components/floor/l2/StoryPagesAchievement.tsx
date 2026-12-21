@@ -77,7 +77,7 @@ export function AchievementPage({ ctx, item }: { ctx: DeskContext; item: Achieve
               <div className={s.checks}>
                 {parts.map((f, i) => (
                   <article key={f.key} className={s.check}>
-                    <h4 role="heading" aria-level={4}><span>{two(i + 1)}</span>{f.label}</h4>
+                    <h4 role="heading" aria-level={3}><span>{two(i + 1)}</span>{f.label}</h4>
                     <StateFlag state={cov[f.key] ?? 'unknown'} />
                     {why(f)}
                   </article>

@@ -79,7 +79,7 @@ function Connected({ ctx, item, n, lines }: { ctx: DeskContext; item: QuestMapIt
     <><Heading>Connected records</Heading><div className={s.bulGroups}>
       {list.map(([t, items]) => (
         <div key={t} className={s.bulGroup}>
-          <h4>{t} <span>{items.length}</span></h4>
+          <h4 aria-level={3}>{t} <span>{items.length}</span></h4>
           <ul>{items.map((x) => <li key={x.k}>{x.go ? <button type="button" className={s.bulLink} onClick={x.go}><b>{x.name}</b></button> : <span className={s.bulPlain}>{x.name}</span>}<small>{x.desc}</small></li>)}</ul>
         </div>
       ))}

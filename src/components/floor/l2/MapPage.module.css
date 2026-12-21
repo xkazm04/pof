@@ -59,7 +59,7 @@
 .counted { display: inline-flex; align-items: baseline; gap: 7px; }
 .counted b { font: 400 23px/1.2 var(--font-display); }
 .counted span { font: 600 14px var(--font-label); color: var(--ink-2); }
-.surveyCensus button { font-size: 13px; color: var(--ink-3); text-align: left; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.surveyCensus button { min-height: 24px; font-size: 13px; color: var(--ink-3); text-align: left; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 .surveyCensus button:hover { color: var(--ink); }
 
 /* nothing drawn, nothing filmed: unsurveyed ground with what is known on it, never an empty frame */

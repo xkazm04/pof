@@ -10,7 +10,7 @@
 .railHead { padding: 13px var(--pad) 10px; flex: none; }
 .railHead h2 { font: 700 13px/1.35 var(--font-label); text-transform: uppercase; letter-spacing: .08em; }
 .railHead p { font-size: 13px; color: var(--ink-3); }
-.railHead button { font: 650 14px/1.35 var(--font-label); color: var(--sign); text-align: left; }
+.railHead button { min-height: 24px; font: 650 14px/1.35 var(--font-label); color: var(--sign); text-align: left; }
 .railHead button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .steps { list-style: none; padding: 0 0 14px; }
 .steps li { position: relative; }

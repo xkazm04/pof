@@ -30,13 +30,13 @@ function Card({ ctx, x, here }: { ctx: DeskContext; x: Entry; here: boolean }) {
 function Loop({ ctx, items, rec, purse }: { ctx: DeskContext; items: readonly Entry[]; rec: (x: Entry) => Rec; purse: Entry }) {
   const side = (field: 'into' | 'from') => items.filter((x) => rec(x)[field] === purse.key);
   const column = (title: string, list: readonly Entry[], none: string) => (
-    <div className={s.side}><h4>{title}</h4>{list.length ? list.map((x) => <Card key={x.key} ctx={ctx} x={x} here={x.key === ctx.page.key} />) : <p className={s.none}>{none}</p>}</div>
+    <div className={s.side}><h4 aria-level={3}>{title}</h4>{list.length ? list.map((x) => <Card key={x.key} ctx={ctx} x={x} here={x.key === ctx.page.key} />) : <p className={s.none}>{none}</p>}</div>
   );
   return (
     <div className={s.loop}>
       {column('Earned from', side('into'), 'No source names what pays it.')}
       <i aria-hidden="true" />
-      <div className={s.mid}><h4>Currency</h4><Card ctx={ctx} x={purse} here={purse.key === ctx.page.key} /></div>
+      <div className={s.mid}><h4 aria-level={3}>Currency</h4><Card ctx={ctx} x={purse} here={purse.key === ctx.page.key} /></div>
       <i aria-hidden="true" />
       {column('Spent on', side('from'), 'No source names what it buys.')}
     </div>
@@ -53,7 +53,7 @@ function Flows({ ctx, room }: { ctx: DeskContext; room: FloorL1 }) {
     <div className={s.bars}>
       {GROUPS.map(([type, title]) => {
         const list = flows.filter((f) => f.type === type).sort((a, b) => b.v - a.v);
-        return list.length ? [<h4 key={type}>{title}</h4>, ...list.map((f) => (
+        return list.length ? [<h4 key={type} aria-level={3}>{title}</h4>, ...list.map((f) => (
           <button key={f.id} type="button" className={s.bar} aria-current={f.id === ctx.page.key ? 'true' : undefined} onClick={() => { if (f.id !== ctx.page.key) ctx.open('economy', f.id); }}>
             <span>{f.name}</span><i style={{ ['--v' as string]: f.v / top }} /><b>{Math.round(f.v).toLocaleString('en-US')} / h</b>
           </button>

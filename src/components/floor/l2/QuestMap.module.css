@@ -3,7 +3,7 @@
 .mapbook { overflow: hidden; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .actTabs { display: flex; align-items: stretch; gap: 6px; overflow-x: auto; flex-shrink: 0; padding: 0 var(--pad); border-bottom: var(--rim); }
 .actTabs button { font: 650 14px/1.25 var(--font-label); padding: 9px 13px; white-space: nowrap; border-bottom: 3px solid transparent; flex-shrink: 0; }
-.actTabs button span { font-size: 12px; opacity: .78; margin-left: 5px; }
+.actTabs button span { font-size: 12px; margin-left: 5px; }
 .actTabs button:hover { background: var(--sky-2); }
 .actTabs button[aria-pressed=true] { color: var(--sign); border-color: var(--pop); background: var(--softer); }
 .storyTop { display: flex; align-items: center; gap: 12px 26px; padding: 11px var(--pad); border-bottom: var(--edge); }
@@ -52,7 +52,7 @@
 .station.ext { background: var(--ground); border-color: var(--ink-3); }
 .station.dashed { border-style: dashed; border-color: var(--sign); border-width: 2px; }
 .station.prize { border-radius: var(--radius-l); }
-.station.faint { opacity: .55; }
+.station.faint { opacity: .78; }
 .station.near { border-color: var(--pop); box-shadow: inset 0 0 0 1px var(--pop); }
 .station:is(:hover, :focus-visible), .apartNode:hover { box-shadow: 0 0 0 3px var(--pop); opacity: 1; z-index: 2; outline: 0; }
 .station[aria-pressed=true], .apartNode[aria-pressed=true] {
