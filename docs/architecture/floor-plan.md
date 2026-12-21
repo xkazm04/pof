@@ -1,0 +1,114 @@
+# Floor Plan: how it works
+
+The Floor Plan is the cockpit's Overview for every game (`/`, `/layout?v=cockpit&g=<game>`). It answers three questions:
+where does the game stand, what needs the owner, where to go. This page describes the code as it is.
+[floorplan-v2-port.md](floorplan-v2-port.md) is the history: the owner's design decisions and the port from the prototype.
+
+| Layer | What it is | Client | Server read model |
+|---|---|---|---|
+| L0 | the plan: a building, one room per part of the game | `src/components/floor/plan/` | `src/lib/floor/read/l0/` |
+| L1 | one room: a list, cards, story acts, decisions or readings | `floor/rooms/` | `read/l1/` |
+| L2 | one record, on the Desk | `floor/l2/` | `read/l2/` |
+| Lore | the room `codex`, the Stripboard | `floor/lore/` | the game's agent-written lore document |
+| Hall | what waits for the owner | `floor/hall/` | `read/hall/` |
+
+The shell (`FloorApp.tsx`, `floor/shell/`) owns the header, the footer, the address and which layer is mounted. On the
+cockpit's Overview its header is the only bar: it carries the doors to Studio and Production that the lab's own bar
+shows on the other tabs.
+
+## Data: one direction
+
+`game sources (status snapshot, catalogs, artifacts, game files) -> read model -> zod schema -> route -> FloorSource -> surface`
+
+- Schemas: `src/lib/floor/model/`. Routes: `src/lib/floor/routes.ts` names them, `/api/games/[gameId]/floor/**` serves them.
+- **Honest states.** `missing`, `unknown` and `not applicable` are three things. A number with no source is absent, never 0.
+- **A step's reason has one author.** `read/stepReason.ts` words why a production step stands where it does, for rooms and
+  records alike. The check's original text stays with the record and is read under Sources only.
+- **A name has one author.** `read/recordName.ts` names a catalog row for the room, the record, Browse and Find.
+
+### What the server keeps
+
+A built model is reused for exactly as long as nothing it read has changed (`read/deps.ts`, `read/keep.ts`,
+`read/serve.ts`): the database version and the stamp of every file it looked at are compared on each request. There is
+no clock. **A builder must read files through `door.readJsonFile` or `places.resolveGameFile`, or call
+`dependOnFile(abs)` itself**; a file read any other way can leave a stale answer. The browser checks by ETag (304).
+
+### What the browser keeps
+
+`floor/data/floorCache.ts` is one in-memory cache per page load: a held model is shown at once and checked behind it,
+and callers of one key share a request. `data/live.ts` refreshes on the game's status stream and when the tab comes back.
+After a successful write call `invalidateFloor(gameId)`. A surface starts from `source.peek`, does not key on the identity
+of `source`, and keeps what it shows when a background check fails.
+
+`data/prefetch.ts` reads a room or a record on intent (70 ms of hover or focus). Pictures are asked for at the width they
+are drawn at: `source.mediaUrl(game, path, { w })`, or `sizedPicture(url, w)` for a URL that came with a model.
+
+## The address
+
+One encoder, `src/lib/floor/url.ts`:
+
+| `at=` | Place |
+|---|---|
+| (none) | the plan |
+| `<room>` | a room |
+| `<room>/<kind>:<key>` | a record |
+| `codex/<cast\|place\|thread\|faction\|event\|hole\|act>:<id>` | a selection on the lore board |
+| `codex/<cast\|place\|thread\|faction>:<id>/record` | that lore row's full record |
+| `hall`, `hall/<kind>:<id>` | the Hall, or one item in it |
+
+A room's list keeps its own state beside it (`rooms/model/listUrl.ts`): `list` names the room the rest belongs to, then
+`q`, `show`, `sort`, `page`, `as` (the view), `act`, `pattern` and `f` (column filters). Only what differs from the
+room's default is written. Scroll and focus live in `history.state.floorPlace`, so Back returns to the same row.
+
+## L2: a record of any kind
+
+Every row of every room opens a record. A kind is four files:
+
+1. the schema, `model/l2/<kind>.ts`, listed in `model/l2.ts` (`L2_KINDS`);
+2. the family, `read/l2/<kind>.ts`, listed in `read/l2/index.ts`. `index` names the pages without building them and must
+   stay cheap; `page` builds one (`read/l2/family.ts`);
+3. the surface, `components/floor/l2/<kind>/index.tsx`, listed in `l2/surfaces.tsx`, where it loads on demand;
+4. its name for the reader, in `l2/labels.ts`.
+
+| Kinds | What they show |
+|---|---|
+| `character`, `weapon`, `ability`, `spell` | the Proof Sheet: the production stages with their pictures, clips and sounds; without media, a record layout |
+| `questmap`, `quest`, `beat` | an act as a board, a quest, one beat |
+| `zone` | a place on its map |
+| `encounter`, `enemy` | an arena to scale with its waves on one clock; an enemy against all the others |
+| `item`, `table` | an item; a rules table (affix, loot, recipe, vendor, currency, faction, status effect) |
+| `graph` | state machines, screen flow, dialogue, tutorials, controls (`read/l2/graph/`, pure layout in `l2/graph/layout.ts` and `scene.ts`) |
+| `asset`, `audio` | a picture or sound of the inventory. When the game lost the file, Poof's kept copy is shown and says so |
+| `economy`, `achievement`, `graphics` | a currency, source or sink; an achievement; the game's look, its variants laid over each other |
+| `dimension` | one design decision, read from the Hall's builders. A decision has this page only |
+| `pipeline` | the fallback: every catalog no other family draws. A new family adds its catalog to `DRAWN` in `read/l2/pipeline.ts` |
+
+Rules for a record page:
+
+- Build from the shared parts in `l2/parts.tsx` and `l2/ScrollBox.tsx`: heading, state line, sections, value strip, links.
+- Figures come from the row and the written steps only. Where two sources disagree the page shows both and says so.
+- A value from a design is labelled as such, never presented as measured play.
+- The page does not scroll; regions do, with a visible cue and keyboard focus.
+
+`read/l2/directory.ts` serves every indexed row's name and picture in one read, for the pager, Browse, links and Find.
+
+## The plan
+
+Tiles are fitted by the measured width of their words (`plan/planFit.ts`, `plan/detailFit.ts`): a part that does not fit
+whole is said shorter or left out, nothing is cut. During a gesture one transform is written; the building is redrawn at
+rest. There is no entrance animation: the first painted frame has every name and number.
+
+## Keys and Find
+
+- Keys are declared in `floor/keys/bindings.ts` and resolved in one place (`useFloorKeys`). A surface registers handlers,
+  never its own `keydown` listener. The surface mounted last is asked first, a part's own key comes before its page's, and
+  an open dialog takes every key. The shortcuts dialog lists only what is wired in the current view.
+- `[` and `]` step to the neighbour (room or record). A step replaces the history entry; opening a record pushes one.
+- Find (`Ctrl+K`, `floor/find/`) indexes all games in the page, the open one first, in slices of a few milliseconds. Filters: `in:`, `game:`,
+  `type:`, `<state>:<column>`.
+
+## Gates
+
+`src/__tests__/lib/floor/gates.test.ts`: files of at most 400 lines, no `keydown` outside `keys/`, no `JSON.parse` outside
+`lib/floor/door*`, no text under 12 px, no colour literal in a CSS module. `src/__tests__/lib/floor/read/l2.test.ts` opens
+every indexed page. In development one missing export makes every route answer 500, so create a file before importing it.

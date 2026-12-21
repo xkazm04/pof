@@ -171,7 +171,11 @@ Renders a `100vh` flex column:
   `src/components/floor/`, lazy-loaded) for **every** game, built-in or registered, with no flag (owner decisions 1
   and 7, 2026-12-21; the old `game/floorplan/` Floor Plan and the built-in Blueprint cockpit `game/blueprint/` were
   deleted, see `project-status.md` "The page"); a registered game whose folder or manifest broke shows
-  `RegisteredGameOverview`'s reason instead. The Floor Plan draws its own header, so the cockpit's title and the
+  `RegisteredGameOverview`'s reason instead. On the Floor Plan the lab hides its own bar and lends
+  its controls (Studio, Production, running activity, More) to the Floor Plan's header through `FloorHostContext`
+  (`floor/shell/host.ts`); `floor/shell/Boot.tsx` and `shell/paint.ts` paint the remembered theme first, and
+  `useHeaderFit` drops middle breadcrumb levels before it shrinks the game tabs. How the page works:
+  [floor-plan.md](floor-plan.md). The Floor Plan draws its own header, so the cockpit's title and the
   **where it stands** strip head only a built-in game's room tabs and the broken-registration view. The strip (`cockpitWhere.tsx`, `GET /api/games/<id>/where` → `WhereItStands`: main sha + subject,
   last night's lanes + open calls, open asks, unjudged images — an absent figure is NOT shown, never 0;
   a figure whose room the game has is a link into it; `problems` as one quiet "Not counted:" line), then

@@ -1,5 +1,7 @@
 # Floor Plan v2: port plan (prototype -> Poof)
 
+> History. How the Floor Plan works today is in [floor-plan.md](floor-plan.md).
+
 Status: **ported and cut over** (2026-12-21, WP-C). The new Floor Plan (`src/components/floor/`, `src/lib/floor/`,
 `/api/games/[gameId]/floor/**`) is the cockpit's Overview for every game at `/` and `/layout?v=cockpit&g=<id>`, with
 no `fp=2` flag; the old Floor Plan, `/decide` and the built-in Blueprint cockpit are deleted (section 11 lists what is
