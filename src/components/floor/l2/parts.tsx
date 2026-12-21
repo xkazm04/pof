@@ -136,8 +136,21 @@ export function arr(v: JsonValue | undefined): JsonValue[] {
 
 export interface StatItem { label: string; value: ReactNode; unit?: string; note?: string }
 
-/** Figures in one row of tiles, all alike: a filled tile would read as a selected one. */
+/** The longest text a tile holds; anything longer is a sentence about the values, not a value. */
+const TILE_CHARS = 23;
+
+/** Figures in one row of tiles, all alike: a filled tile would read as a selected one. Long text goes under the row. */
 export function StatStrip({ items }: { items: readonly StatItem[] }) {
+  const long = items.filter((x) => typeof x.value === 'string' && x.value.length > TILE_CHARS);
+  return (
+    <>
+      <Tiles items={items.filter((x) => !long.includes(x))} />
+      {long.length ? <dl className={r.said}>{long.map((x) => <div key={x.label} title={x.note}><dt>{x.label}</dt><dd>{x.value}{x.unit ? ` ${x.unit}` : ''}</dd></div>)}</dl> : null}
+    </>
+  );
+}
+
+function Tiles({ items }: { items: readonly StatItem[] }) {
   if (!items.length) return null;
   // Past eleven the strip breaks into even rows instead of leaving one value alone on the last line.
   const even = items.length > 11 ? `calc(${(100 / Math.ceil(items.length / Math.ceil(items.length / 11))).toFixed(3)}% - 1px)` : undefined;
@@ -146,7 +159,7 @@ export function StatStrip({ items }: { items: readonly StatItem[] }) {
       {items.map((x) => (
         <div key={x.label} title={x.note}>
           <dt>{x.label}</dt>
-          <dd>{x.value}{x.unit ? <i>{x.unit}</i> : null}</dd>
+          <dd data-words={(typeof x.value === 'string' && x.value.length > 14) || undefined}>{x.value}{x.unit ? <i>{x.unit}</i> : null}</dd>
         </div>
       ))}
     </dl>

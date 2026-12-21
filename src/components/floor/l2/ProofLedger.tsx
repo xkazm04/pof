@@ -39,9 +39,8 @@ export default function ProofLedger({ ctx, item }: { ctx: DeskContext; item: Arm
   const more = Object.fromEntries(Object.entries(statsOf(r)).filter(([k, v]) => !shown.has(k) && !PROSE.includes(k) && v !== null && typeof v !== 'string'));
   const abilities = names(sheet?.abilities);
   const resistances = Object.entries(obj(sheet?.resistances) ?? {});
-  // A sentence among the numbers is a remark on them, not a value; one about the code stays under Sources.
-  const resist = resistances.filter(([, v]) => String(v).length < 24);
-  const remarks = resistances.filter(([, v]) => String(v).length >= 24 && !FOR_CODE.test(String(v))).map(([, v]) => plain(String(v)));
+  // A remark about the code stays under Sources.
+  const resist = resistances.filter(([, v]) => !FOR_CODE.test(String(v)));
   const source = sourceWords(str(sheet?.statsSource) ?? str(sheet?.source) ?? str(r.statsSource));
   const links = connections(ctx.dir, r, ctx.page.key);
   const facts: Rec = Object.fromEntries(([['Element', r.element], ['Type', r.spellKind ?? r.subtype], ['Tier', r.tier], ['Rarity', r.rarity], ['Archetype', obj(r.header)?.archetype]] as const).filter(([, v]) => !!str(v)).map(([k, v]) => [k, human(str(v) ?? '')]));
@@ -58,7 +57,7 @@ export default function ProofLedger({ ctx, item }: { ctx: DeskContext; item: Arm
   }
   if (abilities) blocks.push(<Section key="ab" title="Abilities" count={abilities.length}><Chips items={abilities} /></Section>);
   else if (arr(sheet?.abilities).length) blocks.push(<Section key="ab" title="Abilities"><Fields value={sheet?.abilities} /></Section>);
-  if (resistances.length) blocks.push(<Section key="res" title="Resistances"><StatStrip items={resist.map(([k, v]) => ({ label: human(k).replace(/ res$/i, ''), value: plain(String(v)) }))} />{remarks.map((x) => <p key={x} className={s.source}>{x}</p>)}</Section>);
+  if (resist.length) blocks.push(<Section key="res" title="Resistances"><StatStrip items={resist.map(([k, v]) => ({ label: human(k).replace(/ res$/i, ''), value: plain(String(v)) }))} /></Section>);
   if (Object.keys(facts).length) blocks.push(<Section key="facts" title="Classification"><StatStrip items={Object.entries(facts).map(([label, v]) => ({ label, value: String(v) }))} /></Section>);
   if (Object.keys(more).length) blocks.push(<Section key="more" title="More values"><Fields value={more} /></Section>);
   if (links.length) blocks.push(<Section key="links" title="Connections"><LinksRow links={links} onOpen={ctx.open} /></Section>);

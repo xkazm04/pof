@@ -4,7 +4,7 @@ import L2Page from '@/components/floor/l2/L2Page';
 import { nearest } from '@/components/floor/l2/MissingRecord';
 import { checklistOf, doneOf, loreFacet, spokenLine, tally, weightOf } from '@/components/floor/l2/facets';
 import { compact } from '@/components/floor/l2/media';
-import { sourceWords } from '@/components/floor/l2/parts';
+import { StatStrip, sourceWords } from '@/components/floor/l2/parts';
 import { figure, numbers } from '@/components/floor/l2/stats';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
 import type { Stage } from '@/lib/floor/types';
@@ -173,6 +173,12 @@ describe('a record nobody has a picture of', () => {
     expect(container.textContent).not.toContain('missing numeric field');
     fireEvent.click(container.querySelector('[aria-label="Sources and record details"]') as HTMLElement);
     expect(container.querySelector('dialog')?.textContent).toContain('missing numeric field(s): attackSpeed');
+  });
+  it('a value strip holds short values; a sentence is text under it', () => {
+    const { container } = render(<StatStrip items={[{ label: 'Fire', value: '25' }, { label: 'Note', value: 'Fired-clay hide shrugs flame, stone cracks slower.' }]} />);
+    const [tiles, said] = [...container.querySelectorAll('dl')];
+    expect(tiles.textContent).toBe('Fire25');
+    expect(said.textContent).toContain('NoteFired-clay hide shrugs flame');
   });
   it('counts only the stages that apply', () => {
     expect(tally([st({ state: 'done' }), st({ state: 'n/a' }), st({ state: 'partial' })])).toEqual({ done: 1, of: 2, not: 1 });

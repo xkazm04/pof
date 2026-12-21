@@ -21,10 +21,17 @@
 .figures small { white-space: nowrap; font-weight: 600; font-size: 12px; }
 
 /* figures */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(118px, var(--even, 0px)), 1fr)); border: var(--rim); border-radius: var(--radius-s); overflow: hidden; background: var(--surface-raised); }
-.stats > div { box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line); padding: 10px 13px 11px; display: flex; flex-direction: column; justify-content: space-between; gap: 3px; }
+/* wraps, and the last row fills the width: no empty cell */
+.stats { display: flex; flex-wrap: wrap; border: var(--rim); border-radius: var(--radius-s); overflow: hidden; background: var(--surface-raised); }
+.stats > div { flex: 1 1 max(118px, var(--even, 0px)); min-width: 0; box-sizing: border-box; box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line); padding: 10px 13px 11px; display: flex; flex-direction: column; justify-content: flex-start; gap: 3px; }
 .stats dt { font: 600 12px/1.3 var(--font-label); color: var(--ink-3); }
 .stats dd { font: 700 clamp(17px, 1.3vw, 24px)/1.2 var(--font-label); }
+.said { display: grid; gap: 7px; font-size: 14px; line-height: 1.5; max-width: 90ch; }
+.stats + .said { margin-top: 10px; }
+.said dt { display: inline; font: 650 13px/1.5 var(--font-label); color: var(--ink-3); margin-right: 8px; }
+.said dd { display: inline; color: var(--ink-2); }
+.stats > div:has([data-words]) { flex-basis: 172px; }
+.stats dd[data-words] { font-size: 15px; line-height: 1.3; }
 .stats dd i { font: 600 max(12px, .66em) var(--font-label); color: var(--ink-3); margin-left: 4px; }
 
 /* state with its reason */
