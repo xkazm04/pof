@@ -52,7 +52,7 @@ const bridge = [
   [12,6,9],[22,3,11],[32,0,14],
 ];
 
-const smile = (x: number) => -73 + 3.1*(x/27)**2 + 1.3*Math.sin(x/17) + 0.85*g(x/5);
+const smile = (x: number) => -73 + 3.7*(x/27)**2 + 1.45*Math.sin(x/17) + 0.85*g(x/5);
 
 function relief(x: number,y: number) {
   const a = Math.abs(x), d = y-smile(x);
@@ -61,7 +61,7 @@ function relief(x: number,y: number) {
   const orbit = 4.7*mound(a-30,y-18,24,7.5) - 4.0*mound(a-34,y-1,20,13)+1.4*mound(a-13,y,8,14);
   const cheek = 6.5*mound(a-44,y+25,20,16) - 2*mound(a-46,y+51,19,15);
   const mouth = (4*g((d-3.8)/4) + 4.8*g((d+4.4)/4.3)-2.4*g(d/1.6))*g((x/21)**2)
-    - 2.8*mound(a-25,d,5,4) + 1.9*mound(a-4,y+59,3.5,6.6);
+    - 3.18*mound(a-26,d-0.8,5,5) + 1.55*mound(a-4,y+59,3.8,6.8);
   return nose+orbit+cheek+mouth;
 }
 
@@ -93,10 +93,10 @@ const brown: Ink = [75,36,35];
 export function skinTone(x: number,y: number): Ink {
   const a = Math.abs(x), d = y-smile(x);
   let c = mix(base,honey,0.6*g(x/71));
-  c = mix(c,blush,0.63*mound(a-46,y+30,22,17)+0.4*mound(x,y+38,12,10));
+  c = mix(c,blush,0.74*mound(a-46,y+31,22,16)+0.75*mound(x,y+38,14,9));
   c = mix(c,cocoa,0.75*mound(a-35,y-3,26,13)+0.39*mound(x,y+47,14,4));
   c = mix(c,brown,0.93*mound(a-9,y+45,4.7,1.9));
-  c = mix(c,rouge,0.76*mound(x,d,26,6));
+  c = mix(c,rouge,0.85*mound(x,d,26,6)+0.22*mound(a-27,d-2,4,4));
   c = mix(c,cocoa,0.36*mound(x,y+85,17,5));
   return c;
 }
@@ -180,7 +180,7 @@ function mouth(pattern: Pattern,expressionAt: Expression) {
         skinTone(x,y),[191,91,67],[222,121,94],[199,88,67],brown,[59,24,27],
         [146,56,48],[164,66,54],[174,75,60],skinTone(x,y),
       ];
-      const offset = [-0.5,0.8,1.3,1.2,0.8,1.1,1.3,1.3,0.8,-0.6][j];
+      const offset = [-0.5,0.8,1.3,1.2,0.66,1.1,1.3,1.3,0.8,-0.6][j];
       const z = surface(x,y)+offset*(0.45+0.6*weight);
       return { p:mm(x,y,z),c:colors[j],w:expressionAt(x,y),uv:[u,v] };
     });
@@ -190,11 +190,12 @@ function mouth(pattern: Pattern,expressionAt: Expression) {
 function freckles(pattern: Pattern) {
   // Irregular sun freckles concentrated on the ridge of each cheek.
   const marks = [
-    [-16,-25,0.94],[-26,-22,1.28],[-29,-28,0.82],[-34,-19,0.88],[-39,-25,1.52],
-    [-44,-18,0.96],[-47,-28,0.75],[-50,-23,1.38],[-57,-20,1.04],[-53,-35,0.78],
-    [16,-26,0.77],[19,-22,1.12],[26,-26,0.8],[29,-19,1.4],[36,-22,0.95],
-    [33,-29,1.0],[40,-26,1.21],[44,-20,1.23],[51,-19,0.91],[48,-32,0.82],
-    [-45,-49,1.15],
+    [-13,-26,0.74],[-20,-21,0.76],[-27,-25,1.13],[-31,-29,0.61],[-36,-23,1.42],
+    [-40,-31,0.79],[-42,-22,0.86],[-45,-19,0.67],[-48,-25,1.61],[-58,-21,0.84],
+    [-53,-29,0.53],[-46,-48,1.01],
+    [6,-27,0.73],[13,-24,0.95],[16,-26,0.57],[21,-21,0.83],[26,-26,0.71],
+    [31,-23,1.40],[36,-30,0.59],[39,-27,1.22],[43,-20,0.70],[47,-21,1.01],
+    [55,-18,0.62],[50,-36,0.76],
   ];
   pattern.part('freckles', () => {
     for (const [x,y,r] of marks) {

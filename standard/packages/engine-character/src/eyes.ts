@@ -21,7 +21,7 @@ function eye(pattern: Pattern, side: Side, expressionAt: Expression) {
   const sign = side==='l' ? 1 : -1;
   const along = (u: number) => orbit(side==='l' ? u : 1-u);
   const n = 20;
-  const pupilX = 34.0*sign, pupilY = 0.82;
+  const pupilX = 34.8*sign, pupilY = 0.95;
   // A convex almond under the lashes. The iris, limbal ring and glints
   // follow the curvature of this surface.
   const sphere = (x: number,y: number,height: number) => {
@@ -94,9 +94,9 @@ function eye(pattern: Pattern, side: Side, expressionAt: Expression) {
     // brow. They unroll to cover the cornea without losing radius mid-blink.
     const arcs = [-0.036,-0.010,0.076,0.082,0.16,0.24,0.32,0.40,0.48,
       0.56,0.64,0.72,0.80,0.88,0.96,1.04];
-    pattern.grid(n,arcs.length-1,(u,_v,i,j) => {
+    const start = pattern.grid(n,arcs.length-1,(u,_v,i,j) => {
       const o = along(u), x = sign*o.x;
-      const extent = 0.29+0.71*o.wide+0.65*ramp(39,51,o.x)*ramp(56,50,o.x);
+      const extent = 0.29+0.71*o.wide+0.58*ramp(40,52,o.x)+0.02*ramp(51,55,o.x);
       const a = o.top+arcs[j]*(j<4 ? extent : 1);
       const depth = j===0 ? -0.10 : (j<4 ? 2.5 : 2.15);
       const y = o.y+(radius+depth)*Math.sin(a);
@@ -104,6 +104,12 @@ function eye(pattern: Pattern, side: Side, expressionAt: Expression) {
       const c: Ink = j<3 ? lash : j===3 ? lid : mix([219,124,80],[159,72,61],ramp(4,8,j));
       return { p:mm(x,y,z),c,w:controls[i] };
     });
+    // Taper beyond the outer corner without pulling the lid off the eye.
+    const edge = side==='l' ? n : 0;
+    const o = along(edge/n);
+    const a = start+edge+n+1, b = a+n+1;
+    const tip = pattern.vertex({p:mm(sign*(o.x+4.2),o.y+2.82,o.z-0.18),w:controls[edge],c:lash});
+    pattern.indices.push(a,side==='l' ? tip : b,side==='l' ? b : tip);
   });
   pattern.part('lower.'+side, () => {
     pattern.grid(n,7,(u,_v,_i,j) => {
@@ -115,11 +121,11 @@ function eye(pattern: Pattern, side: Side, expressionAt: Expression) {
       const dye: Ink[] = [skinTone(x,y),[207,124,80],[190,100,75],[188,97,75],
         [213,124,88],[222,136,104],rim,rim];
       const base = surface(x,y);
-      const fade = ramp(4.0,0.9,j);
+      const fade = ramp(4.0,0.8,j);
       const p = mm(x,y,z+(base-0.44-z)*fade);
-      const c = mix(dye[j],skinTone(x,y),ramp(5,1.6,j));
+      const c = mix(dye[j],mix(skinTone(x,y),[130,58,43],0.11),ramp(5,2,j));
       const normal = unit(mix([sign*(0.30+0.058*(o.x-32)),Math.sin(a),Math.cos(a)],
-        skinNormal(x,y),ramp(5,2,j)));
+        skinNormal(x,y),ramp(4.9,2.7,j)));
       return { p,c,n:normal,w:'head' };
     });
   });
@@ -129,10 +135,10 @@ function eye(pattern: Pattern, side: Side, expressionAt: Expression) {
       const t = side==='l' ? u : 1-u;
       const x = sign*(10.5+51*t);
       const arch = 19.7+6.6*Math.sin(2.36*t)-7.7*ramp(0.65,1,t)+sign*(2.5-2.0*t);
-      const width = (0.13+0.85*ramp(-0.02,0.13,t))*(1-0.88*ramp(0.5,1,t));
+      const width = (0.20+0.77*ramp(-0.04,0.14,t))*(1-0.79*ramp(0.49,1.14,t)-0.179*t);
       const y = arch+[-4.7,-4,-1,1.3,4.1,4.8][j]*width;
-      const z = surface(x,y)+[-0.6,1.4,1.8,1.9,1.3,-0.6][j]*(0.2+0.8*ramp(0,0.06,t));
-      const c = mix([46,20,25],[102,43,32],0.13+0.73*ramp(0,5,j));
+      const z = surface(x,y)+[-0.6,1.4,1.8,1.9,1.3,-0.6][j]*(0.10+0.9*ramp(0,0.14,t)*ramp(1.02,0.72,t));
+      const c = mix([46,20,25],[102,43,32],0.14+0.68*ramp(0,5,j)+0.18*ramp(0.17,0,t));
       const comb = 0.98+0.069*Math.sin(49*t-0.64*j);
       c[0] *= comb;
       return { p:mm(x,y,z),c,w:expressionAt(x,y) };
