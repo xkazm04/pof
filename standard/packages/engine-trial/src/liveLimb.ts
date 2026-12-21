@@ -52,15 +52,16 @@ export function blendTarget(a: Target, b: Target, t: number): Target {
 /** A straight chain has no defined pole. Limit extension a few millimetres
  * short of that singularity. Both Poof limb chains point down their local Y. */
 export function links(
-  upper: number, lower: number, delta: Vec3, frame: Quat, arm: boolean,
+  upper: number, lower: number, delta: Vec3, frame: Quat, arm: boolean, softness = 0.07,
 ) {
   const distance = Math.hypot(...delta);
   const c = (distance * distance - upper * upper - lower * lower) / (2 * upper * lower);
   // A hard change at the limit of travel can snap a hinge back
   // as the target moves back in range. Match the first derivative over
   // the last few millimetres and keep a small bend during push-off or a reach.
-  const excess = Math.max(0,0.07-Math.abs(0.97-c));
-  const reachLimit = Math.min(c,0.97)-excess*excess/0.28;
+  const width = Math.max(1e-6,softness);
+  const excess = Math.max(0,width-Math.abs(0.97-c));
+  const reachLimit = Math.min(c,0.97)-excess*excess/(4*width);
   const angle = Math.acos(Math.max(reachLimit,Math.cos((arm ? 151 : 156) * Math.PI / 180)));
   const hinge = pitch(arm ? -angle : angle);
   const reach = quatRotate(frame, plus([0, -upper, 0], quatRotate(hinge, [0, -lower, 0])));
@@ -78,7 +79,7 @@ export function lengthOf(rig: RigInstance, child: JointName) {
  * world rotation and both twist channels. The same FK snapshot serves
  * all four chains as long as their parents are unchanged. */
 export function projectLimb(
-  pose: Pose, rig: RigInstance, world: WorldJoints, chain: Chain, target: Target, plane?: Quat,
+  pose: Pose, rig: RigInstance, world: WorldJoints, chain: Chain, target: Target, plane?: Quat, softness?: number,
 ): number {
   const { upper, twist, middle, end } = CHAINS[chain];
   const side = chain.endsWith('l') ? 'l' : 'r';
@@ -87,7 +88,7 @@ export function projectLimb(
   const fore: JointName = `forearm.twist.${side}`;
   const a = lengthOf(rig, middle) + (twist ? lengthOf(rig, twist) : 0);
   const b = lengthOf(rig, end) + (twist ? lengthOf(rig, fore) : 0);
-  const { rotation, hinge, miss } = links(a, b, delta, plane ?? base, !!twist);
+  const { rotation, hinge, miss } = links(a, b, delta, plane ?? base, !!twist, softness);
   const parent = jointRotation(world, twist ? `clavicle.${side}` : 'pelvis');
   const top = twist ? mul(rotation, inv(local(pose, twist))) : rotation;
   const bottom = twist ? mul(mul(rotation, hinge), local(pose, fore)) : mul(rotation, hinge);

@@ -10,7 +10,7 @@ import {
   setLocal, times, yaw, type Target,
 } from './liveLimb.ts';
 import {
-  advanceStride, footPhase, foothold, hand, jogging, offset, pushOff, scaleOf, shoe,
+  advanceStride, footPhase, foothold, hand, jogging, offset, pushOff, riser, scaleOf, shoe,
   startStride, trackHeight, type Stride, type Travel,
 } from './liveStride.ts';
 
@@ -115,6 +115,10 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
   return {
     along, lead, retain, brake, entry, travelling, recovery, takeoff, landing, initial, last, next,
     live:strideCopy(recovery), straight:[] as Pose[],
+    // Load the brake foot more deeply on wide turns. If the heel
+    // is already descending into contact, take the existing step.
+    brakeLoad:brake ? ease(1.57,2.36,Math.abs(delta))*ease(0.94,0.82,u) : 0,
+    nearRiser:!!riser(world,x,z,1.4),
     step:takeoff.position[1]-stride.goal[lead].position[1],
     age:0, gather, incoming:footPhase(stride.phase,lead), turn:delta,
   };
@@ -176,12 +180,12 @@ function tumble(action: ReturnType<typeof playback>, r: RigInstance, g: Ground, 
 }
 
 export function plantLeg(
-  pose: Pose, r: RigInstance, side: Side, target: Target, bend: number, weight: number,
+  pose: Pose, r: RigInstance, side: Side, target: Target, bend: number, weight: number, softness?: number,
 ) {
   if (weight <= 0) return;
   const world = forward(pose,r);
   const ankle = at(world,`foot.${side}`);
-  projectLimb(pose,r,world,`leg.${side}`,blendTarget(ankle,target,weight));
+  projectLimb(pose,r,world,`leg.${side}`,blendTarget(ankle,target,weight),undefined,softness);
   const joint: JointName = `toe.${side}`;
   setLocal(pose,joint,quatSlerp(local(pose,joint),pitch(bend),weight));
 }
@@ -212,7 +216,11 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
     // around. Its far edge travels through a wider arc than the ankle.
     const swivel = ease(1.45,2.95,Math.abs(roll.turn));
     target.position[1] += 0.029*swivel*ease(4,9,roll.age)*ease(touch+1.7,touch-1.6,roll.age);
-    if (roll.brake) {
+    // The departing toe must leave the tread before the opposite
+    // heel brakes. The cutting arc stays low for a late press.
+    const toe = roll.brakeLoad*ease(0.78,0.67,incoming);
+    target.position[1] += 0.064*toe*ease(0,4,roll.age)*ease(10,5,roll.age);
+    if (roll.brake && roll.nearRiser) {
       const drop = roll.entry.feet[lead].position[1]-takeoff.position[1];
       target.position[1] += 0.17*ease(0.055,0.135,drop)*ease(0,4,roll.age)*ease(1,0.32,w);
     }

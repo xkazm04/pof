@@ -194,6 +194,11 @@ export function rollFilter(
         const anchor = anchors[chain] ??= contact(first,side,roll.turn,world,at(cache[touch].world,end));
         brace(anchor,age,target,shoulder,rig.measurements.armLength);
       }
+      // After the braking step, lift the toe through the pivot instead
+      // of dragging the outside edge of the sole around the turn.
+      if (roll.brakeLoad && chain.startsWith('leg') && !chain.endsWith(roll.lead)) {
+        target.position[1] += 0.067*roll.brakeLoad*gentle(2.5,6.6,age)*gentle(11,6.6,age);
+      }
       projectLimb(pose,rig,fk,chain,target);
     }
     if (age < 18) {
@@ -206,7 +211,9 @@ export function rollFilter(
       const locked = ease(touch-1,touch+2,age)*release;
       const target = shoe(rig,roll.takeoff,a);
       target.position[1] += 0.126*ease(11.5,17,age);
-      plantLeg(pose,rig,roll.lead,target,-a,locked);
+      // A sharp turn can straighten the pushing knee over one tick.
+      // Ease into reach earlier during the transfer of weight.
+      plantLeg(pose,rig,roll.lead,target,-a,locked,roll.brake ? 0.25 : undefined);
     }
     if (rise && age>12 && age<24) {
       const leg = forward(pose,rig);

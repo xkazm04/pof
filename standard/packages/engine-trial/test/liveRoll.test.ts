@@ -129,3 +129,21 @@ it('lines up both palms with the terrain on an oblique incline', () => {
     }
   }
 });
+
+it('lets the uphill knee extend gradually as a downhill run reverses', () => {
+  const slope = new Ground([{ type:'ramp',axis:'x',min:[0,-6],max:[3,6],h0:0,h1:1.092 }]);
+  const t = { x:1.5,z:0,speed:3.85,yaw:-Math.PI/2 };
+  for (const phase of [0.67,0.77,1.67,1.77]) {
+    const roll = launch(rig,slope,t,startStride(rig,slope,t,phase),Math.PI/2);
+    const predict = rollFilter(action,rig,slope,roll);
+    const knee: Vec3[] = [];
+    for (roll.age=1; roll.age<=20; roll.age++) {
+      const joints = worldJoints(predict(),rig);
+      knee.push(jointPosition(joints,`shin.${roll.lead}`));
+    }
+    for (let i=2;i<knee.length;i++) {
+      const d = knee[i].map((v,k)=>v-2*knee[i-1][k]+knee[i-2][k]);
+      expect(Math.hypot(...d)).toBeLessThan(0.068);
+    }
+  }
+});

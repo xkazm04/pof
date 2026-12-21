@@ -58,7 +58,7 @@ export function foothold(r: RigInstance, g: Ground, x: number, z: number, headin
 }
 
 /** Locate a vertical face. A box adjoining a ramp has no step at that end. */
-function riser(g: Ground, x: number, z: number, radius: number) {
+export function riser(g: Ground, x: number, z: number, radius: number) {
   for (const p of g.features) {
     if (p.type !== 'box') continue;
     for (let axis=0;axis<2;axis++) {

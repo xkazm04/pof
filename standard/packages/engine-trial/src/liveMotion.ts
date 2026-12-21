@@ -34,9 +34,10 @@ export function record(frame: Animated, level = 0): ActorFrame {
 
 // Limit flight through the gather, then let the runner open the stride
 // again as the catch turns into the first jog step.
-function clearanceLimit(age: number, entry = 0) {
+function clearanceLimit(age: number, entry = 0, brake = 0) {
   const approach = 0.062-0.037*ease(6,10,age) + entry*ease(6,0,age);
-  return mix(mix(approach,0.008,ease(13,20,age)),0.062,ease(48,54,age));
+  const press = brake*0.058*ease(0,3.2,age)*ease(7.5,4.2,age);
+  return mix(mix(approach-press,0.008,ease(13,20,age)),0.062,ease(48,54,age));
 }
 
 interface Support {
@@ -153,7 +154,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       const { support } = frame;
       const floor = pose.root.position[1]+support.cy-support.gap;
       const cushion = Math.min(0.007,support.gap-support.lip);
-      const cap = clearanceLimit(age,entry);
+      const cap = clearanceLimit(age,entry,roll.brakeLoad);
       if (i===1) for (let j=0;j<4;j++) {
         const y = heights[j+heights.length-4] ?? heights[0] ?? floor;
         path[j] = { desired:y, floor:y, fixed:true };
@@ -255,7 +256,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     const u = stride.phase%1;
     const flight = 0.075*ease(0.58,0.79,u)*ease(1,0.82,u);
     const outgoing = !roll ? flight : flight*ease(resume,59,age);
-    const cap = clearanceLimit(age,roll ? entry : 0) + outgoing;
+    const cap = clearanceLimit(age,roll ? entry : 0,roll?.brakeLoad) + outgoing;
     const over = ease(11,19,age)*ease(48,40,age);
     const support = reuse?.support ?? measure(ground,origin,matrices,over>0);
     const gap = mix(support.gap,support.lip,over);
