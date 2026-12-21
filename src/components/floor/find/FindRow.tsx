@@ -9,7 +9,8 @@ import { norm } from './text';
 import { ArtImg, GameImg } from '../plan/pictures';
 import type { ArtResolver } from '../plan/symbols';
 
-export type MediaUrl = (gameId: string, path: string) => string;
+/** `w` is the width it is drawn at in CSS pixels, so a row asks for a small copy and not the whole picture. */
+export type MediaUrl = (gameId: string, path: string, w?: number) => string;
 
 /** The words to mark, as one pattern; it only marks from the start of a word, as the search matches first. */
 export function markPattern(words: readonly string[]): RegExp | null {
@@ -33,7 +34,7 @@ export function excerpt(text: string | undefined, name: string, words: readonly 
 }
 
 export function Thumb({ doc, art, media }: { doc: FindDoc; art: ArtResolver; media: MediaUrl }) {
-  if (doc.image) return <span className={f.thumb} data-is="picture"><GameImg src={media(doc.g, doc.image)} alt="" vacantClass={f.vacant} /></span>;
+  if (doc.image) return <span className={f.thumb} data-is="picture"><GameImg src={media(doc.g, doc.image, 38)} alt="" vacantClass={f.vacant} /></span>;
   if (doc.symbol) return <span className={f.thumb} data-is={doc.kind === 'area' ? 'room' : 'sign'}><ArtImg art={art} symbol={doc.symbol.key} variant={doc.symbol.v} /></span>;
   return <span className={f.thumb} data-is="glyph" aria-hidden="true">{'\u25C6'}</span>;
 }

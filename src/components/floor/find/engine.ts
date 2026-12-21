@@ -132,6 +132,17 @@ export class GameIndex {
     return alive;
   }
 
+  /** The first records of a room, for its preview. */
+  inside(room: string, max: number): FindDoc[] {
+    const out: FindDoc[] = [];
+    for (const d of this.docs) {
+      if (d.kind !== 'row' || !d.cover || (d.at.layer !== 'room' && d.at.layer !== 'item') || d.at.room !== room) continue;
+      out.push(d);
+      if (out.length === max) break;
+    }
+    return out;
+  }
+
   /** Every record that answers the query, best first. */
   search(q: Query, here: SearchPlace): SearchHits {
     const read = new Map<string, string>();

@@ -97,7 +97,8 @@ export function completions(q: string, indexes: readonly GameIndex[], gameId: st
     else if (d.kind === 'area') values.set(d.name.toLowerCase(), d.name);
   }
   const hit = [...values].filter(([v, label]) => norm(v).startsWith(open.value) || norm(label).startsWith(open.value));
-  if (hit.some(([v]) => norm(v) === open.value)) return [];
+  // A value already typed, or the only one it can become, changes nothing: the results are that answer.
+  if (hit.length < 2 || hit.some(([v]) => norm(v) === open.value)) return [];
   return hit.slice(0, 7).map(([v, label]) => { const code = filterText(open.word, v); return { is: 'filter', query: `${open.head}${code} `, code, label }; });
 }
 
@@ -111,7 +112,7 @@ export function tips(ix: GameIndex | undefined, room: string | undefined, games:
   if (column) out.push({ query: column, means: column === 'missing' ? 'records with something missing' : `no ${column.slice(8)} yet` });
   if (has('incomplete')) out.push({ query: 'incomplete', means: 'started, not finished' });
   const types = new Set(ix.docs.map((d) => d.type));
-  const type = ['Quest', 'Quest map', 'Enemy', 'Character', 'Weapon', 'Arena'].find((t) => types.has(t));
+  const type = ['Quest', 'Enemy', 'Character', 'Weapon', 'Arena', 'Quest map'].find((t) => types.has(t));
   if (type) out.push({ query: filterText('type', type.toLowerCase()), means: 'one kind of record' });
   const other = games.find((g) => g.id !== ix.gameId);
   if (other) out.push({ query: `game:${other.id}`, means: other.title });

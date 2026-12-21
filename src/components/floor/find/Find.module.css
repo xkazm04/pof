@@ -25,6 +25,7 @@
 .scopes .where button[aria-pressed="false"], .scopes button[data-none][aria-pressed="false"] { color: var(--ink-3); }
 
 .cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); flex: 1; min-height: 0; }
+.cols[data-bare] { grid-template-columns: minmax(0, 1fr); }
 .results { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .read { flex: none; margin: 0; padding: 9px 20px; background: var(--warm); color: var(--ink-2); font-size: 13px; }
 .read b { color: var(--ink); }
@@ -79,6 +80,10 @@
 .said { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
 .said b { font: 700 13px var(--font-label); }
 .about .said p { margin: 3px 0 0; }
+.inside { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.inside b { font: 700 13px var(--font-label); }
+.inside ul { margin: 5px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.inside li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink-2); }
 .states { margin: 12px 0 0; }
 .states > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 29px; border-top: 1px solid var(--line); font-size: 13px; }
 .states dt { color: var(--ink); font-weight: 600; }

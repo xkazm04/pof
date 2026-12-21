@@ -73,6 +73,9 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
   const n = Math.max(0, picked === null ? 0 : items.findIndex((it) => itemKey(it) === picked));
   const cur: FindItem | undefined = items[n];
 
+  const shownRoom = cur?.is === 'hit' && cur.doc.kind === 'area' ? cur.doc : null;
+  const inside = useMemo(() => { void version; return shownRoom ? indexes.find((x) => x.gameId === shownRoom.g)?.inside(shownRoom.id, 8) ?? [] : []; }, [shownRoom, indexes, version]);
+
   useEffect(() => {
     const d = dlg.current;
     if (d && !d.open && typeof d.showModal === 'function') d.showModal();
@@ -137,7 +140,7 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
           </div>
         )}
       </div>
-      <div className={f.cols}>
+      <div className={f.cols} data-bare={!items.length || undefined}>
         <div className={f.results}>
           {found && found.read.length > 0 && <p className={f.read}>Nothing spelled {found.read.map((r) => `\u201C${r.from}\u201D`).join(', ')}. Showing {found.read.map((r) => <b key={r.from}>{r.to}</b>)}.</p>}
           <div ref={list} id="floor-find-list" className={f.list} role="listbox" aria-label="Results">
@@ -165,10 +168,10 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
             </div>
           )}
         </div>
-        <aside className={f.preview} aria-label="Selected result">
-          {cur?.is === 'hit' ? <FindPreview doc={cur.doc} art={art} media={media} mark={mark} onOpen={openDoc} />
+        {items.length > 0 && <aside className={f.preview} aria-label="Selected result">
+          {cur?.is === 'hit' ? <FindPreview doc={cur.doc} inside={inside} art={art} media={media} mark={mark} onOpen={openDoc} />
             : <p className={f.hold}>{cur?.is === 'filter' ? `Press Enter to narrow the search to ${cur.label}.` : cur?.is === 'more' ? 'Press Enter to see them all.' : ''}</p>}
-        </aside>
+        </aside>}
       </div>
       {hints.length > 0 && (
         <div className={f.tips} role="group" aria-label="Ways to narrow a search">

@@ -83,8 +83,11 @@ describe('Find: filters', () => {
   });
 
   it('completes the filter being typed, and stops once it is whole', () => {
-    const c = completions('rivet in:cha', [rtai, pof], 'rtai');
-    expect(c[0]).toMatchObject({ is: 'filter', query: 'rivet in:characters ' });
+    const c = completions('rivet in:c', [rtai, pof], 'rtai');
+    expect(c.length).toBeGreaterThan(1);
+    expect(c).toContainEqual(expect.objectContaining({ is: 'filter', query: 'rivet in:characters ' }));
+    // Only one room starts like this: the list already holds its records, so nothing stands before them.
+    expect(completions('rivet in:cha', [rtai, pof], 'rtai')).toEqual([]);
     expect(completions('in:characters', [rtai], 'rtai')).toEqual([]);
     expect(completions('rivet', [rtai], 'rtai')).toEqual([]);
   });
