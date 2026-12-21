@@ -107,10 +107,9 @@ describe('L2Page: maps, quest maps, story pages, graphics', () => {
     expect(container.textContent).toContain('That is not the same as missing.');
   });
 
-  it('an economy decision reads Question, Decision, Items in it, Settled', async () => {
-    const { container } = await mount('rtai', 'economy', 'economy', 'decision:play.loop');
-    const heads = [...container.querySelectorAll('[role="heading"]')].map((h) => h.textContent);
-    expect(heads).toEqual(['01Question', '02Decision', '03Items in it', '04Settled']);
+  it('an old economy address of a decision leads to its one page, the design decision', async () => {
+    await mount('rtai', 'economy', 'economy', 'decision:play.loop');
+    expect(decodeURIComponent(window.location.search)).toContain('at=economy/dimension:play.loop');
   });
 
   it('an achievement draws one stage per owner facet; unknown difficulty is said, not counted missing', async () => {

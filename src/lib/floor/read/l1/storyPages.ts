@@ -3,7 +3,7 @@
  * row and its page cannot disagree (`app/story.js`, "Derived L2 entries"). The L2 read model (`../l2`) merges these
  * into its index and page lookup.
  *
- *  - economy: one page per economy item (a decision card or an economy row), `l1 = { node: 'economy', id: rowId }`;
+ *  - economy: one page per economy row, `l1 = { node: 'economy', id: rowId }` (a decision card opens its `dimension` page);
  *  - achievement: one page per row of the Achievements room.
  */
 import type { FloorL1, FloorL2, FloorL2Index, JsonObject } from '@/lib/floor/types';
@@ -16,20 +16,25 @@ function record(v: object): JsonObject {
   return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as JsonObject;
 }
 
+/** A page per economy row. A decision of the room has one page, its `dimension` page (`../l2/dimension`). */
 export function economyPages(game: FloorGame, c: FloorL1 | null | undefined): FloorL2[] {
   if (!c) return [];
-  const items = c.economy ?? economyItems(c);
-  return items.map((it) => {
-    const card = it.kind === 'decision' ? c.cards?.[Number(it.rowId.slice(1))] : undefined;
-    const row = it.kind === 'decision' ? undefined : c.rows.find((r) => r.id === it.rowId);
-    return {
-      gameId: game.id, key: it.key,
-      item: {
-        kind: 'economy', l1: { node: 'economy', id: it.rowId, name: it.name }, title: it.name, item: it.kind,
-        record: record(card ?? row ?? it), sources: [it.source],
-      },
-    };
-  });
+  return (c.economy ?? economyItems(c)).filter((it) => it.kind !== 'decision').map((it) => ({
+    gameId: game.id, key: it.key,
+    item: {
+      kind: 'economy', l1: { node: 'economy', id: it.rowId, name: it.name }, title: it.name, item: it.kind,
+      record: record(c.rows.find((r) => r.id === it.rowId) ?? it), sources: [it.source],
+    },
+  }));
+}
+
+/** Old addresses of a decision (`economy:decision:<id>`): answered by lookup only, never listed, so the Desk can lead
+ *  on to the `dimension` page instead of a dead end. */
+function movedDecisions(game: FloorGame, c: FloorL1 | null | undefined): FloorL2[] {
+  return (c?.economy ?? []).filter((it) => it.kind === 'decision' && it.decision).map((it) => ({
+    gameId: game.id, key: it.key,
+    item: { kind: 'economy', l1: { node: 'economy', id: it.rowId, name: it.name }, title: it.name, item: 'decision', record: { decision: it.decision as string }, sources: [it.source] },
+  }));
 }
 
 export function achievementPages(game: FloorGame, c: FloorL1 | null | undefined): FloorL2[] {
@@ -41,7 +46,8 @@ export function achievementPages(game: FloorGame, c: FloorL1 | null | undefined)
 }
 
 export function storyL2Pages(game: FloorGame): { index: FloorL2Index; pages: FloorL2[] } {
-  const pages = [...economyPages(game, buildL1(game, 'economy')), ...achievementPages(game, buildL1(game, 'achievements'))];
+  const economy = buildL1(game, 'economy');
+  const pages = [...economyPages(game, economy), ...achievementPages(game, buildL1(game, 'achievements'))];
   const index: FloorL2Index = {};
   for (const p of pages) {
     const l1 = 'l1' in p.item ? p.item.l1 : undefined;
@@ -50,5 +56,5 @@ export function storyL2Pages(game: FloorGame): { index: FloorL2Index; pages: Flo
     const id = String(l1.id);
     ((index[node] ??= {})[id] ??= []).push({ kind: p.item.kind, key: p.key });
   }
-  return { index, pages };
+  return { index, pages: [...pages, ...movedDecisions(game, economy)] };
 }

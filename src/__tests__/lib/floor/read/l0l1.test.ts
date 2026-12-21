@@ -151,7 +151,9 @@ describe('L1 rooms', () => {
     const story = storyL2Pages(g);
     expect(story.pages.length).toBe(eco?.economy?.length);
     for (const p of story.pages) FloorL2Schema.parse(p);
-    expect(Object.keys(story.index.economy ?? {})).toEqual(eco?.economy?.map((e) => e.rowId));
+    // A decision has one page, its `dimension` page: the old address still answers, but nothing lists it.
+    expect(Object.keys(story.index.economy ?? {})).toEqual(eco?.economy?.filter((e) => e.kind !== 'decision').map((e) => e.rowId));
+    expect(story.pages.find((p) => p.key === 'decision:systems.economy')?.item).toMatchObject({ item: 'decision', record: { decision: 'systems.economy' } });
   });
 });
 

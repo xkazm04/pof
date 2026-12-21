@@ -1,48 +1,69 @@
-/* Economy item and achievement pages (prototype story.css L2 rules). Tokens only. */
-.sheet .stats b { font-size: clamp(22px, 1.8vw, 34px); }
-.sheet .stats [data-s] { font: 400 clamp(20px, 1.6vw, 30px)/1.2 var(--font-display); gap: 8px; }
-.sheet .stats [data-s] i { width: 22px; height: 22px; font-size: 15px; }
-.row { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); --ht: clamp(300px, 41vh, 470px); min-width: 0; }
-.row > article > div:last-child { padding-top: 2px; }
-.body { display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.5; min-height: 100%; }
-.lead { font: 600 clamp(15px, 1.1vw, 19px)/1.38 var(--font-label); color: var(--ink); margin: 0; }
-.text { margin: 0; color: var(--ink); }
-.figure { font: 400 clamp(30px, 2.6vw, 50px)/1.1 var(--font-display); color: var(--ink); margin: 2px 0; }
-.figure small { display: block; font: 600 15px/1.3 var(--font-label); color: var(--ink-2); margin-top: 4px; }
-.how { margin: auto 0 0; padding-top: 10px; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; border-top: 1px dashed var(--line); }
-.how b { font: 700 12px var(--font-label); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin-right: 4px; }
-.h { font: 700 12px var(--font-label); text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin: 8px 0 2px; }
-.h:first-child { margin-top: 0; }
-.quote { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--pop); background: var(--wash); font-size: 14px; }
-.quote p { margin: 0; color: var(--ink); }
-.quote cite { display: block; margin-top: 5px; font: normal 12px var(--font-ui); color: var(--ink-3); }
-.rungs { margin: 0; padding-left: 20px; font-size: 14px; }
-.rungs li { padding: 2px 0; }
-.rungs small { margin-left: 6px; font-size: 12px; color: var(--ink-3); }
-.list { list-style: none; margin: 0 0 6px; padding: 0; }
-.list li { position: relative; padding: 2px 0 3px 14px; font-size: 14px; line-height: 1.3; }
-.list li::before { content: ""; position: absolute; left: 1px; top: .6em; width: 6px; height: 6px; background: var(--pop); transform: rotate(45deg); }
-.list small { display: block; font-size: 12px; color: var(--ink-3); }
-.link { padding: 0; min-height: 0; text-align: left; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; font-size: 14px; }
-.link b { font-weight: 650; }
-.link:hover { color: var(--sign); text-decoration-color: var(--pop); }
-.link::after { content: " \2197"; color: var(--ink-3); font-size: 12px; }
-.steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
-.steps.wide li { display: grid; grid-template-columns: minmax(150px, auto) 1fr; gap: 10px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--hairline); }
-.steps small { font-size: 12px; color: var(--ink-3); }
-.icon img { max-height: 150px; width: auto; display: block; margin: 0 auto; }
-.iconVoid { aspect-ratio: 1; max-height: 118px; width: auto; margin: 0 auto 0 0; display: grid; place-items: center; border: 1.5px dashed var(--line-2); border-radius: var(--radius-m); background: var(--hatch); }
-.iconVoid span { font: 650 13px var(--font-label); color: var(--ink-3); background: var(--paper); padding: 3px 8px; border-radius: var(--radius-s); }
-.cond { margin: 0; display: grid; gap: 8px; }
-.cond > div { display: grid; gap: 1px; }
-.cond dt { font: 700 12px var(--font-label); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
-.cond code { font: 600 14px ui-monospace, Consolas, monospace; color: var(--ink); background: var(--wash); padding: 1px 5px; border-radius: 4px; }
-.below { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(18px, 2vw, 40px); padding: 18px var(--pad) 30px; }
-.srcList { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; }
-.srcList code { font: 550 12.5px/1.4 ui-monospace, Consolas, monospace; color: var(--ink-2); background: var(--wash); padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; }
-.factSrc { display: block; font-size: 12px; color: var(--ink-3); }
+/* Economy item and achievement pages. Tokens only; --pop, --sign, --rim, --pad come from the Desk root. */
+.sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--grain), var(--paper); }
+.cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(330px, 32%, 600px); border-top: var(--edge); }
+.cols > div { min-height: 0; overflow: auto; padding: 22px var(--pad) 28px; display: flex; flex-direction: column; gap: 26px; }
+.cols > div + div { border-left: var(--edge); background: var(--softer); }
+.lead { font: 600 clamp(17px, 1.25vw, 22px)/1.4 var(--font-label); color: var(--ink); }
+.moved { padding: 28px var(--pad); color: var(--ink-2); }
+.quiet { font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+.figure { font: 400 clamp(34px, 3vw, 58px)/1.1 var(--font-display); color: var(--ink); }
+.figure small { display: block; margin-top: 4px; font: 600 16px/1.35 var(--font-label); color: var(--ink-2); }
+.quote { padding: 12px 16px; border-left: 3px solid var(--pop); background: var(--wash); }
+.quote p { font-size: 16px; line-height: 1.5; color: var(--ink); }
+
+/* where the money goes: sources, the currency, sinks */
+.loop { display: grid; grid-template-columns: minmax(0, 1fr) 46px minmax(160px, .8fr) 46px minmax(0, 1fr); align-items: center; }
+.side { display: grid; gap: 8px; }
+.side > h4, .mid > h4 { font: 600 13px/1.3 var(--font-label); color: var(--ink-3); }
+.mid { display: grid; gap: 8px; }
+.loop > i { height: 0; border-top: 2px solid var(--line-2); position: relative; margin: 21px 9px 0; }
+.loop > i::after { content: ""; position: absolute; right: 0; top: -6px; width: 9px; height: 9px; border: solid var(--line-2); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.sheet .card { width: 100%; display: grid; gap: 2px; padding: 10px 14px; text-align: left; background: var(--surface-raised); border: var(--edge-w) solid var(--line-2); border-radius: var(--radius-s); }
+.card b { font: 650 15px/1.3 var(--font-label); color: var(--ink); }
+.card small { font-size: 13px; color: var(--ink-2); }
+.sheet button.card:hover { border-color: var(--accent); background: var(--tint); }
+.sheet .card[aria-current] { background: var(--accent); border-color: var(--accent); }
+.card[aria-current] :is(b, small) { color: var(--on-accent); }
+.none { padding: 10px 14px; border: 1px dashed var(--line-2); border-radius: var(--radius-s); font-size: 14px; color: var(--ink-3); }
+
+.rungs { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; counter-reset: r; }
+.rungs li { counter-increment: r; padding: 10px 14px; border: var(--rim); border-radius: var(--radius-s); background: var(--surface-raised); font: 650 15px/1.3 var(--font-label); }
+.rungs li::before { content: counter(r); display: block; font: 400 20px/1.2 var(--font-display); color: var(--ink-3); }
+
+/* this flow beside all the others: base amount x times per hour */
+.bars { display: grid; gap: 2px; }
+.bars h4 { font: 600 13px/1.3 var(--font-label); color: var(--ink-3); margin: 10px 0 4px; }
+.bars h4:first-child { margin-top: 0; }
+.sheet .bar { width: 100%; display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) 74px; align-items: center; gap: 14px; min-height: 30px; padding: 0 8px; border-radius: var(--radius-s); text-align: left; }
+.bar span { font-size: 14px; color: var(--ink-2); }
+.bar i { height: 12px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.bar i::before { content: ""; display: block; height: 100%; width: calc(var(--v) * 100%); background: var(--ink-3); }
+.bar b { font: 650 14px var(--font-label); text-align: right; font-variant-numeric: tabular-nums; }
+.sheet button.bar:hover { background: var(--tint); }
+.sheet .bar[aria-current] { background: var(--wash); box-shadow: inset 3px 0 0 var(--pop); }
+.bar[aria-current] span { color: var(--ink); font-weight: 700; }
+.bar[aria-current] i::before { background: var(--accent); }
+
+/* achievement */
+.badge { display: grid; grid-template-columns: clamp(170px, 34%, 300px) minmax(0, 1fr); gap: clamp(20px, 2.2vw, 40px); align-items: start; }
+.badge > div { display: grid; gap: 14px; }
+.icon img { width: 100%; height: auto; display: block; border-radius: var(--radius-m); }
+.iconVoid { aspect-ratio: 1; display: grid; place-items: center; border: 1.5px dashed var(--line-2); border-radius: var(--radius-m); background: var(--hatch); }
+.iconVoid span { font: 650 14px var(--font-label); color: var(--ink-2); background: var(--paper); padding: 4px 10px; border-radius: var(--radius-s); }
+.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.check { padding: 12px 15px 13px; border: var(--rim); border-radius: var(--radius-s); background: var(--surface-raised); display: grid; gap: 6px; align-content: start; }
+.check h4 { font: 650 15px/1.3 var(--font-label); display: flex; gap: 8px; }
+.check h4 span { color: var(--ink-3); font-weight: 500; }
+.check p { font-size: 14px; line-height: 1.45; color: var(--ink-2); }
+.steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 0 26px; }
+.steps > div { border-top: var(--rim); }
+
 @container desk (max-width: 900px) {
-  .row { grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; }
-  .row > article { min-height: 220px; }
-  .below { grid-template-columns: 1fr; }
+  .sheet { overflow: auto; }
+  .cols { display: block; flex: none; }
+  .cols > div { overflow: visible; }
+  .cols > div + div { border-left: 0; border-top: var(--edge); }
+  .loop { grid-template-columns: 1fr; gap: 14px; }
+  .loop > i { display: none; }
+  .badge, .checks { grid-template-columns: 1fr; }
 }
