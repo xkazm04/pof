@@ -192,6 +192,10 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
     const arc = Math.sin(Math.PI*w);
     const rise = takeoff.position[1] - base.position[1] + 0.09;
     target.position[1] += scaleOf(r)*arc*(0.065 + 0.063*ease(-0.15,0.09,rise));
+    // On a reversal keep the toe clear until the boot has come
+    // around. Its far edge travels through a wider arc than the ankle.
+    const swivel = ease(1.45,2.95,Math.abs(roll.turn));
+    target.position[1] += 0.029*swivel*ease(4,9,roll.age)*ease(touch+1.7,touch-1.6,roll.age);
     if (roll.brake) {
       const drop = roll.entry.feet[lead].position[1]-takeoff.position[1];
       target.position[1] += 0.17*ease(0.055,0.135,drop)*ease(0,4,roll.age)*ease(1,0.32,w);
@@ -213,7 +217,10 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
     // braking step needs more clearance on a fast cut than a slow one.
     if (roll.brake) {
       const height = mix(0.18,0.252,ease(2.6,4.35,roll.travelling.speed));
-      hold.position[1] += height*ease(3,8,u);
+      // Finish the braking step under load before sweeping the
+      // supporting boot back up through the turn.
+      const load = 0.033*ease(0.96,0.82,incoming)*ease(0,3,u)*ease(6,3,u);
+      hold.position[1] += height*ease(3,8,u)-load;
     } else {
       hold.position[1] += free * scaleOf(r)*(0.15+0.13*fall)*ease(1.81,1.64,incoming);
     }

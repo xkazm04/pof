@@ -186,7 +186,8 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     // down for a single tick when the nearest boot switches.
     const u = stride.phase%1;
     const flight = 0.075*ease(0.58,0.79,u)*ease(1,0.82,u);
-    const cap = clearanceLimit(age,roll ? entry : flight);
+    const outgoing = !roll ? flight : flight*ease(resume,59,age);
+    const cap = clearanceLimit(age,roll ? entry : 0) + outgoing;
     const over = ease(11,19,age)*ease(48,40,age);
     const support = reuse?.support ?? measure(ground,origin,matrices,over>0);
     const gap = mix(support.gap,support.lip,over);

@@ -1,10 +1,11 @@
 import {
-  affineCompose, affineMultiply, jointPosition, jointRotation,
+  affineCompose, affineMultiply, affineTransformPoint, jointPosition, jointRotation,
   quatConjugate, quatMultiply, quatRotate, quatSlerp,
   type JointName, type Pose, type Quat, type RigInstance, type Vec3,
 } from '@pof-std/engine-motion';
 import { flatMaterial, type MeshCommand, type TextureCommand } from '@pof-std/engine-render3d';
-import type { Body } from './liveContract.ts';
+import { outsole } from './liveSole.ts';
+import { REGIONS, type Body } from './liveContract.ts';
 import { forward, workspace } from './liveFK.ts';
 import { bank, clamp, local, pitch, plus, yaw } from './liveLimb.ts';
 import type { Character } from './liveRowan.ts';
@@ -152,12 +153,19 @@ export function driveKestrel(rig: RigInstance, bones: Bone[], body: Body) {
 }
 
 export function kestrel(body: Body, bones: Bone[], mesh: MeshCommand, region: Uint8Array, textures: TextureCommand[]): Character {
-  const rig = kestrelRig(body,bones);
   const material = flatMaterial(10,[255,255,255,255]);
   material.textures = [11,12,13,0,0];
   material.normalSpace = 'tangent';
   material.wrap = 'clamp';
   material.family = 'fabric';
   const data = surface({ mesh,region,materials:[material],textures });
+  const boot = bones.find(b=>b.name==='Boot.R')!;
+  const heel = REGIONS.indexOf('heelR'), toe = REGIONS.indexOf('toeR');
+  const sole: Vec3[] = [];
+  for (let i=0;i<region.length;i++) if (region[i]===heel || region[i]===toe) {
+    const p = data.bind.subarray(3*i,3*i+3);
+    sole.push(affineTransformPoint(boot.inverse,0,[p[0],p[1],p[2]]));
+  }
+  const rig = { ...kestrelRig(body,bones),outsole:outsole(sole) };
   return { rig,surface:data,skin:driveKestrel(rig,bones,body) };
 }

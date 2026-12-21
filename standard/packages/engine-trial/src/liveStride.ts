@@ -1,3 +1,4 @@
+import type { Footwear } from './liveSole.ts';
 import { forward } from './liveFK.ts';
 import {
   JOINT_INDEX, quatFromTo, quatMultiply, quatRotate, sampleCurve, type Curve, type Pose, type Quat,
@@ -32,11 +33,11 @@ export function offset(travel: Travel, x: number, z: number): Vec3 {
 }
 
 /** Toe and heel turn about different pivots, fixed on the tread. */
-export function shoe(r: RigInstance, anchor: Target, angle: number): Target {
+export function shoe(r: Footwear, anchor: Target, angle: number): Target {
   const k = r.measurements.footLength / 0.286;
   const h = r.restWorld[JOINT_INDEX['foot.l'] * 12 + 10];
   const pivot: Vec3 = angle < 0 ? [0, 0, -0.045*k] : [0, 0.023*k, 0.146*k];
-  const sole = plus(pivot, quatRotate(pitch(angle), minus([0,h,0], pivot)));
+  const sole = r.outsole?.(angle) ?? plus(pivot, quatRotate(pitch(angle), minus([0,h,0], pivot)));
   return {
     position: plus(anchor.position, quatRotate(anchor.rotation, sole)),
     rotation: quatMultiply(anchor.rotation, pitch(angle)),
