@@ -81,17 +81,21 @@ describe('courier, assembled mesh', () => {
     expect(mesh.groups.map(g=>g.name)).toContain('guard.r');
   });
 
-  it('matches positions and packed skin weights at the armholes and cuffs', () => {
+  it('matches positions and packed skin weights at the armholes, collar and cuffs', () => {
     const rings = new Map<string,Set<string>>();
     for (let i=0; i<mesh.labels.length; i++) {
       const name = mesh.groups[mesh.labels[i]].name;
-      if (name!=='trousers' && name!=='jerkin' && !/^(cap|guard|sleeve|arm|bracer|palm|shaft)\./.test(name)) continue;
+      if (!['trousers','jerkin','scarf','neck'].includes(name) && !/^(cap|guard|sleeve|arm|bracer|palm|shaft)\./.test(name)) continue;
       if (!rings.has(name)) rings.set(name,new Set());
       rings.get(name)!.add([
         ...mesh.positions.subarray(3*i,3*i+3),
         ...mesh.joints.subarray(4*i,4*i+4),
         ...mesh.weights.subarray(4*i,4*i+4),
       ].join(','));
+    }
+    const collar = [...rings.get('scarf')!];
+    for (const name of ['jerkin','neck']) {
+      expect(collar.filter(v=>rings.get(name)!.has(v))).toHaveLength(48);
     }
     for (const s of ['l','r']) {
       const shaft = rings.get('shaft.'+s)!;
@@ -104,6 +108,20 @@ describe('courier, assembled mesh', () => {
         const a = rings.get(parts[i])!, b = rings.get(parts[i+1])!;
         expect([...a].filter(v=>b.has(v)).length,parts[i]).toBe(wristSamples);
       }
+    }
+  });
+
+  it('keeps the duplicated UV edge of a smoothed grid closed', () => {
+    const patch = new Pattern(dress);
+    patch.part('tube', () => {
+      patch.grid(8,4,(u,v,i) => {
+        const a = i%8*Math.PI/4;
+        return { p:[Math.sin(a),v,Math.cos(a)], c:[0,0,0], w:'chest', uv:[u,v] };
+      },{ loop:true });
+    });
+    patch.relax(Array.from({length:27},(_,i)=>9+i),6,0.55);
+    for (let j=1; j<=3; j++) {
+      expect(patch.vertices[9*j].p).toEqual(patch.vertices[9*j+8].p);
     }
   });
 

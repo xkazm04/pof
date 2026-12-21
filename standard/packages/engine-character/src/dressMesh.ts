@@ -172,6 +172,14 @@ export class Pattern {
       near.get(b)?.add(a).add(c);
       near.get(c)?.add(a).add(b);
     }
+    // A duplicated UV boundary is one point in the pattern. Average
+    // both fans together so fairing cannot split the back seam.
+    for (const [a,b] of this.pairs) {
+      if (!near.has(a) || !near.has(b)) continue;
+      const neighbours = new Set([...near.get(a)!,...near.get(b)!]);
+      near.set(a,neighbours);
+      near.set(b,neighbours);
+    }
     const vertices = this.vertices;
     for (let pass=0; pass<passes; pass++) {
       const positions = selection.map(i => {

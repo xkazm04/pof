@@ -50,21 +50,19 @@ function rib(j: number, index: number): Stitch {
   const extra = (a<=2 ? -0.011 : a===3 ? 0.003 : a===4 ? 0.002 : 0)*linen;
   const flute = (Math.cos(15*angle+0.6)+0.4*Math.cos(21*angle-0.8))*ramp(1.159,1.091,height)*0.0025;
   const ease = extra+flute;
-  // Scoop the covered front neckline below the flexed jaw.
-  const recess = 0.021*ramp(14.5,20,j)*ramp(0.36,0.87,c);
   // Cut in below the deltoid. The inner fold of the short sleeve and
   // the edge of the sling need room as the arm passes the ribs.
   const inset = 0.011*ramp(0.61,0.985,Math.abs(s))*ramp(1.165,1.27,height)*ramp(1.41,1.322,height);
-  const y = height-recess-tilt*c + 0.005*ramp(7,10,j)*Math.sin(2*angle)*ramp(20,13,j);
+  const y = height-tilt*c + 0.005*ramp(7,10,j)*Math.sin(2*angle)*ramp(20,13,j);
   const p: Vec3 = [
-    (rx+ease-inset)*round(s,0.915), y, (c>=0 ? front+ease : back+ease)*round(c,0.90)+recess*ramp(17,20,j)*0.63,
+    (rx+ease-inset)*round(s,0.915), y, (c>=0 ? front+ease : back+ease)*round(c,0.90),
   ];
   const clavicle: JointName = index > 0 ? 'clavicle.l' : 'clavicle.r';
   const mobile = ramp(1.266,1.424,y) * ramp(0.06,0.19,Math.abs(p[0]));
   const w = blend(spineSkin(y),clavicle,0.78*mobile);
   const edging = a===2 ? tide : a===3 ? hide : a===4 ? saddle : a===5 ? chestnut : inkAt;
   const dye = mix(inkAt,a<2 ? lagoon : edging,linen);
-  const shade = 0.93+0.085*c + flute*13 + 0.12*ramp(1.375,1.47,y) - 0.15*mobile;
+  const shade = 0.93+0.085*c + flute*13 - 0.15*mobile;
   return { p,c:scale(dye,shade),w,uv:[index/N+0.5,(height-0.95)/0.53] };
 }
 
@@ -76,6 +74,26 @@ export function panelAt(column: number, row: number, sample = rib): Stitch {
   const a = Math.floor(column), b = Math.floor(row);
   const line = (j: number) => join(sample(j,a),sample(j,Math.min(N/2,a+1)),column-a);
   return join(line(b),line(Math.min(body.length-1,b+1)),row-b);
+}
+
+/** The folded kerchief covers the upper part of the vest. Replace the
+ * covered leather by one shared, biased seam. Stations run in mm from
+ * centre front around to the back, matching the shoulder opening. */
+const neckline: Vec3[] = [
+  [0,1376,119], [26,1380,117], [49,1388,112], [67,1396,103], [82,1404,92], [93,1414,81],
+  [99,1424,70], [103,1435,60], [106,1445,49], [107,1453,37], [108,1459,25], [108,1462,13],
+  [108,1464,0], [108,1464,-13], [108,1463,-25], [107,1461,-37], [105,1458,-48], [101,1456,-59],
+  [95,1453,-69], [86,1453,-78], [73,1454,-86], [58,1455,-92], [40,1456,-97], [21,1457,-100],
+  [0,1458,-101],
+];
+function edge(k: number): Stitch {
+  const i = Math.abs(k);
+  const [x,y,z] = neckline[i];
+  const bias = i===24 ? 0 : Math.sin(k*Math.PI/12);
+  const p: Vec3 = [Math.sign(k)*x/1000,(y+8*bias)/1000,(z-4*bias)/1000];
+  const shoulder = k>0 ? 'clavicle.l' : 'clavicle.r';
+  const w = blend(spineSkin(p[1]),shoulder,0.51*ramp(0.030,0.11,Math.abs(p[0])));
+  return { p,w,c:i<=2 ? tide : chestnut,uv:[k/N+0.5,1] };
 }
 
 export function tunic(pattern: Pattern) {
@@ -117,13 +135,23 @@ export function tunic(pattern: Pattern) {
         const index = col===6 ? row-16 : col===18 ? 34-row : row===19 ? col-3 : 39-col;
         return { ...armhole(pattern.rig,side,Math.sign(k)*index), c:oxblood, uv:[k/N+0.5,(body[row][0]-0.95)/0.53] };
       }
+      if (row===20) return edge(k);
+      if (row>14) {
+        const hem = edge(k), below = rib(14,k);
+        const t = (row-14)/6;
+        const p = mix(below.p,hem.p,t);
+        p[2] += (col<6 ? 0.003 : -0.003)*Math.sin(Math.PI*t);
+        const mobile = 0.75*ramp(0.054,0.124,Math.abs(p[0]))*ramp(20,15,row);
+        const w = blend(blend(below.w,hem.w,t),`clavicle.${side}`,mobile);
+        patch.push(pattern.vertices.length);
+        return { p,w,c:below.c,uv:[i/N,0.73+t*0.27] };
+      }
       const stitch = rib(row,k);
       stitch.w = blend(waist(i).w,stitch.w,ramp(0.953,1.047,stitch.p[1]));
       const across = Math.max(0,6-col,col-18);
-      const above = Math.max(0,row-19);
-      const closeness = ramp(4.5,0,Math.hypot(across,above))*ramp(11,15,row);
-      if (closeness>0) {
-        if (row!==20) patch.push(pattern.vertices.length);
+      const closeness = ramp(4.5,0,across)*ramp(11,15,row);
+      if (closeness>0 || (col<4 && row>=13)) {
+        patch.push(pattern.vertices.length);
         stitch.w = blend(stitch.w,`clavicle.${side}`,0.86*closeness);
       }
       return stitch;

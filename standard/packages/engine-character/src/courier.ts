@@ -37,9 +37,9 @@ export function buildCourier(rig: RigInstance) {
   const expressionAt = face(pattern);
   eyes(pattern,expressionAt);
   ears(pattern);
-  neck(pattern);
   hair(pattern);
-  scarf(pattern);
+  const throat = scarf(pattern,vest);
+  neck(pattern,throat);
   sling(pattern);
   satchel(pattern);
   return { mesh: pattern.finish(), dress };

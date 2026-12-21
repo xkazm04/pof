@@ -1,30 +1,25 @@
 import type { Vec3 } from '@pof-std/engine-motion';
-import { type Ink, type Pattern, blend } from './dressMesh.ts';
-import { ramp, scale, TAU } from './dressRig.ts';
+import { type Ink, type Pattern, type Stitch, blend } from './dressMesh.ts';
+import { mix, ramp, scale } from './dressRig.ts';
 
-export function neck(pattern: Pattern) {
+export function neck(pattern: Pattern,seam: Stitch[]) {
   const { rig } = pattern;
-  const at = rig.at('neck');
-  const throat = rig.bend('throat','chest','neck',0.5);
-  const rows = [
-    [-0.034,0.071,0.066,-0.002],
-    [-0.010,0.067,0.065,-0.001],
-    [0.010,0.062,0.062,0],
-    [0.032,0.055,0.058,0.004],
-    [0.052,0.050,0.054,0.009],
-    [0.075,0.047,0.052,0.011],
-    [0.098,0.052,0.058,0.011],
-    [0.122,0.058,0.065,0.011],
-  ];
+  const n = seam.length-1;
+  const y = rig.at('neck')[1]+0.12;
   pattern.part('neck', () => {
-    pattern.grid(28,rows.length-1, (u,v,_i,j) => {
-      const [d,rx,rz,z] = rows[j], phi = TAU*u, sine = Math.sin(phi), c = Math.cos(phi);
-      const p: Vec3 = [rx*sine,at[1]+d,z+rz*c];
-      const w = d<0.015 ? blend('chest',throat,ramp(-0.051,0.015,d)) :
-        d<0.075 ? blend(throat,'neck',ramp(0.015,0.075,d)) :
-        blend('neck','head',ramp(0.078,0.15,d));
+    pattern.grid(n,7, (u,t,i) => {
+      const base = seam[i];
+      const phi = Math.atan2(base.p[0],base.p[2]-0.008);
+      const s = Math.sin(phi), c = Math.cos(phi);
+      const under = ramp(0.33,1,t);
+      const top: Vec3 = [(0.048+0.009*under)*s, y,0.011+(0.053+0.012*under)*c];
+      const p = mix(base.p,top,t);
+      const hollow = 0.006*Math.sin(Math.PI*t);
+      p[0] -= hollow*s;
+      p[2] -= hollow*c;
+      const w = blend(blend(base.w,'neck',ramp(0,0.68,t)),'head',0.68*ramp(0.4,1,t));
       const dye: Ink = [198,118,77];
-      return { p,c:scale(dye,0.91+0.07*c-0.18*ramp(0.018,0.069,d)*ramp(0,0.78,c)),w,uv:[u,v] };
+      return { p,c:scale(dye,0.80+0.08*c-0.21*t*ramp(0,0.78,c)+0.085*Math.sin(Math.PI*t)),w,uv:[u,t] };
     },{loop:true});
   });
 }
