@@ -70,14 +70,16 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       // follow a changing goal, but an instantaneous turn changes its
       // landing position discontinuously.
       const error = angle(heading-t.yaw);
-      const accel = 0.039;
-      const speed = Math.min(0.18,Math.sqrt(2*accel*Math.abs(error)+0.25*accel*accel)-0.5*accel);
+      const accel = 0.032;
+      const speed = Math.min(0.163,Math.sqrt(2*accel*Math.abs(error)+0.25*accel*accel)-0.5*accel);
       turnRate += clamp(Math.sign(error)*speed-turnRate,-accel,accel);
       t.yaw += turnRate;
-      t.speed += clamp(target-t.speed,-0.18,0.18);
+      // Shorten the stride on a tight bend. Otherwise the supporting
+      // leg reaches full extension before the trailing heel can lift.
+      t.speed += clamp(target*(1-0.95*Math.abs(turnRate))-t.speed,-0.18,0.18);
       t.x += Math.sin(t.yaw)*t.speed/60;
       t.z += Math.cos(t.yaw)*t.speed/60;
-      advanceStride(rig, world, t, stride, clamp(error-turnRate,-4*Math.abs(turnRate),4*Math.abs(turnRate)),turnRate);
+      advanceStride(rig, world, t, stride, error-turnRate,turnRate);
     }
     const ground = world.near(t.x, t.z, 3.6);
     const age = roll ? clock(roll) : 0;

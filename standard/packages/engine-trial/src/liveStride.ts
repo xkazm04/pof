@@ -126,7 +126,11 @@ export function advanceStride(r: RigInstance, g: Ground, t: Travel, stride: Stri
     if (u < delta) stride.feet[side] = stride.goal[side];
     if (u < stance || u > 1.94) continue;
     const blend = 0.62*ease(1.94,1.1,u);
-    const facing = t.yaw + turn*0.52;
+    // Aim into the bend, reducing the prediction horizon as the foot
+    // approaches contact. Bound the lead when a new turn starts.
+    const ahead = (2-u+0.22)/delta;
+    const turnLimit = Math.abs(rate)*Math.min(5,ahead*0.58);
+    const facing = t.yaw + Math.max(-turnLimit,Math.min(turnLimit,turn*0.8));
     const next = plant(r,g,{ ...t,yaw:facing },side,2-u);
     stride.goal[side] = blendTarget(stride.goal[side],next,blend);
   }
@@ -251,7 +255,7 @@ export function jogging(r: RigInstance, g: Ground, t: Travel, stride: Stride): P
     const [fx, fy, fz] = foot[s].position;
     const hip = quatRotate(hips, [hand(s)*r.measurements.hipWidth/2, r.measurements.legLength-r.measurements.pelvisHeight, 0]);
     const dist = Math.hypot(fx-pelvis[0]-hip[0], fz-pelvis[2]-hip[2]);
-    const high = fy - hip[1] + Math.sqrt(Math.max(0.36*k*k, (leg-0.022*k)**2 - dist**2));
+    const high = fy - hip[1] + Math.sqrt(Math.max(0.23*k*k, (leg-0.022*k)**2 - dist**2));
     pelvis[1] = smoothMin(pelvis[1], high, 0.145*k);
   }
   pose.root = { rotation: heading, position: minus(pelvis, [0,r.measurements.pelvisHeight,0]) };

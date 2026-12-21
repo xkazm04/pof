@@ -62,3 +62,35 @@ it('returns control after the catch and carries a late press into the next gathe
   expect(dz).toBeLessThan(-0.15);
   expect(Math.abs(dx-dz)).toBeLessThan(0.13);
 });
+
+it('turns under a planted foot at the catch without snapping a knee or a wrist', () => {
+  const floor = new Ground([]);
+  let worst = 0;
+  for (const body of ['A','B'] as const) {
+    const c = rowan(body);
+    const n = c.surface.bind.length;
+    const points = [0,1,2].map(() => new Float32Array(n));
+    for (const [speed,deg] of [[2.74,-135],[4.35,90]]) {
+      const me = player(c,floor,action,{ body, position:[0,0,0], facing:[0,1], speed });
+      const angle = deg*Math.PI/180;
+      for (let i=0;i<112;i++) {
+        const { skin } = me.tick({
+          stick:i < 80 ? [0,speed] : [speed*Math.sin(angle),speed*Math.cos(angle)],
+          roll:i===18, hit:null,
+        });
+        if (i<76) continue;
+        const a = points[(i+1)%3], b = points[(i+2)%3], d = points[i%3];
+        c.surface.deform(skin.matrices,d);
+        for (let j=0;j<n;j+=3) {
+          d[j] += skin.origin[0];
+          d[j+1] += skin.origin[1];
+          d[j+2] += skin.origin[2];
+          if (i<78) continue;
+          const x = a[j]-2*b[j]+d[j], y = a[j+1]-2*b[j+1]+d[j+1], z = a[j+2]-2*b[j+2]+d[j+2];
+          worst = Math.max(worst,x*x+y*y+z*z);
+        }
+      }
+    }
+  }
+  expect(Math.sqrt(worst)).toBeLessThan(0.08);
+});
