@@ -1,7 +1,7 @@
-/* The audio page: headline, listening desk beside its facts, the collection along the bottom. Tokens only; --pop,
+/* The audio page: headline, listening desk beside its facts. Tokens only; --pop,
    --sign, --softer, --dots, --hatch, --rim, --pad come from the Desk root (`L2Page`). */
-.page { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--grain), var(--paper); overflow: auto; }
-.work { min-height: 260px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(272px, 24vw, 420px); margin: 0 var(--pad) 12px; border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-2); overflow: hidden; background: var(--paper); }
+.page { flex: 1; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--grain), var(--paper); overflow: auto; }
+.work { min-height: 260px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(272px, 24vw, 420px); margin: 0 var(--pad) 18px; border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-2); overflow: hidden; background: var(--paper); }
 .work[data-bare] { grid-template-columns: minmax(0, 1fr); }
 .main { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .body { padding: 14px 20px 26px; display: grid; gap: 20px; align-content: start; }
@@ -92,22 +92,10 @@ button.line > i { background: var(--accent); color: var(--on-accent); border-col
 .plays li:first-child { border-top: 0; }
 .plays span { display: block; font: 600 13px/1.4 var(--font-label); color: var(--ink-3); }
 
-/* the collection */
-.rest { border-top: var(--rim); background: var(--surface-raised); }
-.rest > header { display: flex; align-items: baseline; gap: 9px; padding: 8px var(--pad) 0; }
-.rest h2 { font: 700 13px/1.35 var(--font-label); text-transform: uppercase; letter-spacing: .08em; }
-.rest header span { font: 600 13px var(--font-label); color: var(--ink-3); }
-.rest ol { list-style: none; display: flex; gap: 7px; padding: 7px var(--pad) 11px; overflow-x: auto; }
-.rest li { flex: 1 1 0; min-width: 138px; max-width: 280px; }
-.rest li > button { width: 100%; height: 100%; display: grid; gap: 4px; align-content: center; padding: 8px 11px; border: var(--rim); border-radius: var(--radius-s); background: var(--paper); text-align: left; font: 650 13px/1.3 var(--font-label); }
-.rest li > button:hover { border-color: var(--pop); background: var(--tint); }
-.rest li > button[aria-current] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.rest li > button[aria-current] > span { color: var(--on-accent); }
-
 @container desk (max-width: 900px) {
   .work { grid-template-columns: minmax(0, 1fr); overflow: visible; }
   .main { min-height: 460px; }
   .facts { border-left: 0; border-top: var(--rim); }
   .parts li { grid-template-columns: 1fr; }
 }
-@media (max-height: 760px) { .page { grid-template-rows: auto minmax(430px, 1fr) auto; } }
+@media (max-height: 760px) { .page { grid-template-rows: auto minmax(430px, 1fr); } }

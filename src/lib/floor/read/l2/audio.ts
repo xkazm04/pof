@@ -158,7 +158,6 @@ function inventoryPage(ctx: L2Ctx, inv: Inventory, index: number): L2Entry {
       ...(it.act ? { act: actOf(game, it.act) } : {}), ...(plainNote(note) ? { note: trunc(plainNote(note), 4000) } : {}), ...(why ? { why } : {}),
       takes, ...(some(named.cues) ? { cues: named.cues } : {}), ...(named.moments ? { moments: named.moments } : {}), ...(some(script) ? { script } : {}), ...(some(code) ? { code } : {}),
       ...(some(recordings) ? { recordings } : {}), ...(links.length ? { links } : {}),
-      siblings: inv.items.map((x, i) => ({ key: rowId.inventory(inv.id, i), name: x.name, state: stateOf(x.state) })),
       sources: [`GET /api/games/${game.id}/status production.inventory[${inv.id}]`, ...(note ? [`The production\u2019s note, word for word: ${trunc(note, 3000)}`] : []), ...(takes.length ? ['the sound files of the game folder'] : []),
         ...(named.cues.some((c) => c.plays?.length) ? ['the game\u2019s sound tables'] : []), ...(script.length ? ['the written lines'] : []), ...(recordings.length ? ['Poof\u2019s own folder for this game'] : [])],
     }),

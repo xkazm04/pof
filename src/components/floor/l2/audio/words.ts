@@ -86,3 +86,10 @@ export function groupTakes(takes: readonly Take[]): { name: string; takes: Take[
   }
   return out;
 }
+
+/** The start of a long description, up to a natural break, for the headline; the whole of a short one. */
+export function leadOf(text: string | undefined): string | undefined {
+  if (!text || text.length <= 120) return text;
+  const at = /^.{20,120}?(?=[.;:](?:\s|$)| [-\u2013\u2014] )/.exec(text)?.[0];
+  return at ?? text;
+}

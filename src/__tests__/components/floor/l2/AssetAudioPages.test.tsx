@@ -7,7 +7,7 @@ import AudioPage from '@/components/floor/l2/audio';
 import { hiddenSides } from '@/components/floor/l2/asset/LineUp';
 import { cropStyle } from '@/components/floor/l2/asset/Stage';
 import { checkReason, fitScale, stepZoom } from '@/components/floor/l2/asset/words';
-import { audioFigures, borrowedWords, cueState, dbWords, lengthWords, silence } from '@/components/floor/l2/audio/words';
+import { audioFigures, borrowedWords, cueState, dbWords, leadOf, lengthWords, silence } from '@/components/floor/l2/audio/words';
 import { fixtureSource } from '@/components/floor/data/floorSource';
 import type { AssetItem, Picture } from '@/lib/floor/model/l2/asset';
 import type { AudioItem, Take } from '@/lib/floor/model/l2/audio';
@@ -32,7 +32,7 @@ const asset = (over: Partial<AssetItem> = {}): AssetItem => ({
 }) as AssetItem;
 const take = (id: string, over: Partial<Take> = {}): Take => ({ id, name: id, path: `${id}.ogg`, bytes: 1000, durationS: 1.5, peaks: [10, 90, 30], ...over });
 const audio = (over: Partial<AudioItem> = {}): AudioItem => ({
-  kind: 'audio', l1: { node: 'sfx', id: 'sfx-1', name: 'Bells' }, title: 'Bells', state: 'done', collection: { id: 'sfx', label: 'Sounds', count: 1 }, takes: [], siblings: [{ key: 'sfx-1', name: 'Bells' }], ...over,
+  kind: 'audio', l1: { node: 'sfx', id: 'sfx-1', name: 'Bells' }, title: 'Bells', state: 'done', collection: { id: 'sfx', label: 'Sounds', count: 1 }, takes: [], ...over,
 }) as AudioItem;
 const role = (c: HTMLElement, r: string) => c.querySelector<HTMLElement>(`[data-role="${r}"]`);
 const button = (c: HTMLElement, name: string) => [...c.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent)?.includes(name)) as HTMLButtonElement;
@@ -44,7 +44,8 @@ describe('AssetPage', () => {
     expect(role(container, 'asset-stage')?.querySelector('img')?.getAttribute('src')).toBe('/m/net.png');
     fireEvent.click(button(container, 'Dark'));
     expect(role(container, 'asset-stage')?.getAttribute('data-ground')).toBe('dark');
-    fireEvent.click(button(role(container, 'asset-film') as HTMLElement, 'Bell'));
+    fireEvent.click(button(container, 'Line-up'));
+    fireEvent.click(button(role(container, 'asset-lineup') as HTMLElement, 'Bell'));
     expect(open).toHaveBeenCalledWith('asset', 'props-2');
   });
 
@@ -163,6 +164,8 @@ describe('AudioPage', () => {
     expect(lengthWords(0.384)).toBe('0.38 s');
     expect(lengthWords(23.5)).toBe('23.5 s');
     expect(lengthWords(270)).toBe('4:30');
+    expect(leadOf('Short and whole.')).toBe('Short and whole.');
+    expect(leadOf(`A vast arena bed (generated) - ${'deep hum, '.repeat(12)}`)).toBe('A vast arena bed (generated)');
     expect(dbWords(-15.6)).toBe('\u221215.6 dB');
     expect(cueState({ id: 'x', name: 'X', found: 0, stated: 2 }).state).toBe('missing');
     // Reusing other sounds is neither done nor missing.

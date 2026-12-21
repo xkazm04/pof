@@ -3,9 +3,9 @@
 /**
  * The Desk surface of an `asset` record (props, vehicles, HUD, effects, store art, poses): a page for looking. The
  * picture lies on an inspection bench with the files that belong to it; beside it what is known, what nobody measured
- * and which project files name it; below it the rest of its collection, to compare scale and style.
+ * and which project files name it. The bench's line-up shows the rest of the collection at one scale.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { AssetItem } from '@/lib/floor/model/l2/asset';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
@@ -35,9 +35,8 @@ export default function AssetPage({ ctx, item }: { ctx: DeskContext; item: Asset
       <RecordHead stamp={item.collection.label} meta={[item.act?.label]} title={item.title} intro={item.note} figures={figures} status={{ state: item.state ?? 'unknown', ...(measured?.why ? { why: measured.why } : {}) }} />
       <div className={s.work}>
         <Bench ctx={ctx} item={item} ground={ground} onGround={(g) => { lastGround = g; setGround(g); }} />
-        <section className={s.facts} aria-label="What is known about it"><ScrollBox><Facts ctx={ctx} item={item} /></ScrollBox></section>
+        <section className={s.facts} aria-label="What is known about it"><ScrollBox name="What is known about it"><Facts ctx={ctx} item={item} /></ScrollBox></section>
       </div>
-      <Film ctx={ctx} item={item} ground={ground} />
     </div>
   );
 }
@@ -67,34 +66,5 @@ function Facts({ ctx, item }: { ctx: DeskContext; item: AssetItem }) {
       ) : null}
       {links.length ? <Section title="Connected"><LinksRow links={links} onOpen={ctx.open} /></Section> : null}
     </div>
-  );
-}
-
-/** The collection as a strip; the open record is marked and brought into view. */
-function Film({ ctx, item, ground }: { ctx: DeskContext; item: AssetItem; ground: Ground }) {
-  const here = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLOListElement>(null);
-  useEffect(() => {
-    const el = list.current;
-    const b = here.current;
-    if (el && b) el.scrollLeft = b.offsetLeft - el.offsetLeft - (el.clientWidth - b.offsetWidth) / 2;
-  }, []);
-  if (item.siblings.length < 2) return <span hidden />;
-  return (
-    <section className={s.film} aria-label={`${item.collection.label}, the whole collection`} data-role="asset-film">
-      <header><h2>{item.collection.label}</h2><span>{item.siblings.length}</span></header>
-      <ol ref={list}>
-        {item.siblings.map((x) => (
-          <li key={x.key}>
-            <button type="button" ref={x.key === ctx.page.key ? here : undefined} aria-current={x.key === ctx.page.key || undefined} onClick={() => ctx.open('asset', x.key)}>
-              {/* A thumbnail of the game's own file, served as it is. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {x.picture ? <i data-ground={ground}><img src={ctx.media(x.picture.path, { w: 104 })} alt="" loading="lazy" draggable={false} /></i> : <i data-none="">No picture</i>}
-              <span>{x.name}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

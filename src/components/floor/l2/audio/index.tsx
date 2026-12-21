@@ -12,10 +12,10 @@ import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
 import Production from '../Production';
 import { stepsStatus } from '../recordStatus';
-import { LinksRow, RecordHead, ScrollBox, Section, StateFlag, StateLine, asRec } from '../parts';
+import { LinksRow, RecordHead, ScrollBox, Section, StateLine, asRec } from '../parts';
 import { CodeSounds, Design } from './Design';
 import { Script, TakeTiles } from './Takes';
-import { audioFigures, borrowedWords, cueState, silence, takeFacts } from './words';
+import { audioFigures, borrowedWords, cueState, leadOf, silence, takeFacts } from './words';
 import s from './Audio.module.css';
 
 export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: AudioItem }) {
@@ -32,12 +32,14 @@ export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: Audio
   const quiet = silence(item);
   const status = item.steps?.length ? stepsStatus(item.steps, item.state) : { state: item.state ?? 'unknown', ...(item.why ? { why: item.why } : {}) };
   // Nothing for the side column: the listening desk takes the width.
+  const about = item.note ?? item.subtitle;
   const cues = item.cues ?? [];
-  const bare = cues.length < 2 && !cues.some((c) => c.stated !== undefined || c.plays?.length) && !item.steps?.length && !connections(ctx.dir, asRec(item), ctx.page.key).length;
+  const bare = cues.length < 2 && !cues.some((c) => c.stated !== undefined || c.plays?.length) && !item.steps?.length && leadOf(about) === about && !connections(ctx.dir, asRec(item), ctx.page.key).length;
   const only = !(item.script?.length || item.takes.length > 1 || item.recordings?.length || item.code?.length || item.design);
+  const below = item.script?.length ? 'More of the lines' : item.design ? 'More of the design' : item.takes.length > 1 ? 'More of the files' : 'More about how it is made';
   return (
     <div className={s.page} data-role="audio-page">
-      <RecordHead stamp={item.collection.label} meta={[item.act?.label]} title={item.title} intro={item.note ?? item.subtitle} figures={audioFigures(item)} status={status} />
+      <RecordHead stamp={item.collection.label} meta={[item.act?.label]} title={item.title} intro={leadOf(about)} figures={audioFigures(item)} status={status} />
       <div className={s.work} data-bare={bare || undefined}>
         <div className={s.main} data-only={only || undefined}>
           {take ? (
@@ -49,7 +51,7 @@ export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: Audio
               {take.text ? <p className={s.facts1}>{takeFacts(take)}</p> : null}
             </div>
           ) : <div className={s.silent} data-role="audio-silent"><div><b>{quiet.title}</b><p>{quiet.text}</p></div></div>}
-          {only ? null : <ScrollBox>
+          {only ? null : <ScrollBox label={below}>
             <div className={s.body}>
               {item.script?.length ? <Script lines={item.script} takes={item.takes} current={picked} onPlay={play} /> : null}
               {item.takes.length > 1 && !item.script?.length ? <TakeTiles item={item} current={picked} onPlay={play} /> : null}
@@ -64,15 +66,15 @@ export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: Audio
             </div>
           </ScrollBox>}
         </div>
-        {bare ? null : <section className={s.facts} aria-label="What is known about it"><ScrollBox><Facts ctx={ctx} item={item} take={take} /></ScrollBox></section>}
+        {bare ? null : <section className={s.facts} aria-label="What is known about it"><ScrollBox name="What is known about it"><Facts ctx={ctx} item={item} take={take} /></ScrollBox></section>}
       </div>
-      <Rest ctx={ctx} item={item} />
     </div>
   );
 }
 
 function Facts({ ctx, item, take }: { ctx: DeskContext; item: AudioItem; take?: Take }) {
   const cues = item.cues ?? [];
+  const about = item.note ?? item.subtitle;
   const borrowed = borrowedWords(item);
   const links = connections(ctx.dir, asRec(item), ctx.page.key);
   // The cue of the file that is up, else every cue: "when does the game play this?".
@@ -80,6 +82,7 @@ function Facts({ ctx, item, take }: { ctx: DeskContext; item: AudioItem; take?: 
   const shown = here.length ? here : cues.filter((c) => c.plays?.length);
   return (
     <div className={s.factsIn}>
+      {about !== leadOf(about) ? <Section title="About it"><p className={s.quiet}>{about}</p></Section> : null}
       {cues.length > 1 || cues.some((c) => c.stated !== undefined) ? (
         <Section title="Files against the plan" dataRole="audio-coverage">{cues.map((c) => { const st = cueState(c); return <StateLine key={c.id} name={c.name} state={st.state} label={st.text}>{undefined}</StateLine>; })}{borrowed ? <p className={s.quiet}>{borrowed}</p> : null}</Section>
       ) : null}
@@ -93,20 +96,5 @@ function Facts({ ctx, item, take }: { ctx: DeskContext; item: AudioItem; take?: 
       {item.steps?.length ? <Production steps={item.steps} /> : null}
       {links.length ? <Section title="Connected"><LinksRow links={links} onOpen={ctx.open} /></Section> : null}
     </div>
-  );
-}
-
-/** The rest of the collection; the open record is marked. */
-function Rest({ ctx, item }: { ctx: DeskContext; item: AudioItem }) {
-  if (item.siblings.length < 2) return <span hidden />;
-  return (
-    <section className={s.rest} aria-label={`${item.collection.label}, the whole collection`} data-role="audio-rest">
-      <header><h2>{item.collection.label}</h2><span>{item.siblings.length}</span></header>
-      <ol>
-        {item.siblings.map((x) => (
-          <li key={x.key}><button type="button" aria-current={x.key === ctx.page.key || undefined} onClick={() => ctx.open('audio', x.key)}>{x.name}<StateFlag state={x.state} /></button></li>
-        ))}
-      </ol>
-    </section>
   );
 }

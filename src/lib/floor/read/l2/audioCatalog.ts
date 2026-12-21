@@ -172,7 +172,6 @@ export function catalogAudioPage(game: FloorGame, catalogId: string, key: string
       ...(note ? { note } : {}),
       collection: { id: catalogId, label, count: l1.rows.length },
       takes, ...(written ? { design } : {}), steps,
-      siblings: l1.rows.map((r) => ({ key: r.id, name: r.name })),
       sources: [l1.source, ...(takes.length ? ['Poof\u2019s audio store'] : [])],
     }),
   };
