@@ -143,3 +143,17 @@ it('keeps ground contact through a blow to the chest as the shoulders roll onto 
     if (i===52) expect(y.skin.matrices).not.toEqual(x.skin.matrices);
   }
 });
+
+it('lets the hips rise between contacts on the approach to a steep incline', () => {
+  const uphill = new Ground([{ type:'ramp', min:[0,-4], max:[3,4], h0:0, h1:1.092, axis:'x' }]);
+  const c = rowan('B');
+  const jog = player(c,uphill,action,{ body:'B',speed:4.5,position:[-2,0,0],facing:[1,0] });
+  const y: number[] = [];
+  let spike = 0;
+  for (let t=0;t<42;t++) {
+    const { skin } = jog.tick({ stick:[4.5,0], roll:false, hit:null });
+    y.push(skin.origin[1]);
+    if (t>=2) spike = Math.max(spike,Math.abs(y[t-2]+y[t]-2*y[t-1]));
+  }
+  expect(spike).toBeLessThan(0.035);
+});

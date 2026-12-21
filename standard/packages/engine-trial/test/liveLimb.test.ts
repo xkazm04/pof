@@ -40,8 +40,8 @@ it('keeps the knee forward and elbow back with bounded reach at the two singular
   }
 });
 
-it('eases the knee into full reach when the ankle moves outside the leg length', () => {
-  const flex = (d: number) => links(0.405,0.395,[0,-d,0],yaw(0),false).hinge[0];
+it.each([true,false])('eases the hinge into full reach outside the limb length, arm=%s', arm => {
+  const flex = (d: number) => Math.abs(links(0.405,0.395,[0,-d,0],yaw(0),arm).hinge[0]);
   const straight = flex(0.86);
   expect(straight).toBeGreaterThan(0.09);
   expect(flex(0.8)).toBeGreaterThan(straight);

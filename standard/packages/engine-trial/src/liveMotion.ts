@@ -32,8 +32,8 @@ export function record(frame: Animated): ActorFrame {
 
 // Limit flight through the gather, then let the runner open the stride
 // again as the catch turns into the first jog step.
-function clearanceLimit(age: number) {
-  const approach = 0.062-0.037*ease(6,10,age);
+function clearanceLimit(age: number, entry = 0) {
+  const approach = 0.062-0.037*ease(6,10,age) + entry*ease(6,0,age);
   return mix(mix(approach,0.008,ease(13,20,age)),0.062,ease(48,54,age));
 }
 
@@ -79,7 +79,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
   const measure = skinBounds(surface);
 
   type Frame = { pose: Pose; matrices: Float32Array; support: ReturnType<typeof measure> };
-  let watchEdge = false, previousGap = 0, airborne = 0;
+  let watchEdge = false, previousGap = 0, airborne = 0, entry = 0;
   const heights: number[] = [];
   let path: Support[] = [];
   let planned: (Frame | undefined)[] = [];
@@ -100,7 +100,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       planned[i] = { pose, matrices, support };
       const floor = pose.root.position[1]+support.cy-support.gap;
       const cushion = Math.min(0.007,support.gap-support.lip);
-      const cap = clearanceLimit(age);
+      const cap = clearanceLimit(age,entry);
       if (i===1) for (let j=0;j<4;j++) {
         const y = heights[j+heights.length-4] ?? heights[0] ?? floor;
         path[j] = { desired:y, floor:y, fixed:true };
@@ -128,6 +128,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       // Choose once for the entire roll. The path can enter and leave
       // the broad phase several times during a tight reversal.
       watchEdge = world.near(t.x,t.z,6).features.some(f => f.type === 'box');
+      entry = Math.max(0,previousGap-0.062);
       airborne = ease(0.015,0.055,previousGap);
       path = [];
       planned = [];
@@ -180,7 +181,12 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     }
     const matrices = reuse?.matrices ?? orient(c.skin(pose, roll ? rollPhase(age) : 0), pose.root.rotation);
     const origin = pose.root.position;
-    const cap = clearanceLimit(age);
+    // In the flight between toe-off and the next heel strike the feet
+    // can both be high, especially going uphill. Avoid pulling the hips
+    // down for a single tick when the nearest boot switches.
+    const u = stride.phase%1;
+    const flight = 0.075*ease(0.58,0.79,u)*ease(1,0.82,u);
+    const cap = clearanceLimit(age,roll ? entry : flight);
     const over = ease(11,19,age)*ease(48,40,age);
     const support = reuse?.support ?? measure(ground,origin,matrices,over>0);
     const gap = mix(support.gap,support.lip,over);
