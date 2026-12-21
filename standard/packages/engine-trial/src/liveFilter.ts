@@ -1,5 +1,6 @@
+import { forward } from './liveFK.ts';
 import {
-  CHAINS, JOINT_NAMES, jointPosition, worldJoints, type Chain, type Pose, type Quat,
+  CHAINS, JOINT_NAMES, jointPosition, type Chain, type Pose, type Quat,
   type RigInstance, type Vec3,
 } from '@pof-std/engine-motion';
 import { type playback } from './rollScore.ts';
@@ -25,7 +26,7 @@ function mean(sources: ArrayLike<number>[], weights: number[], offset: number, r
 const chains: Chain[] = ['arm.l','arm.r','leg.l','leg.r'];
 
 function sample(rig: RigInstance, pose: Pose) {
-  return { pose, world:worldJoints(pose,rig) };
+  return { pose, world:forward(pose,rig) };
 }
 type Sample = ReturnType<typeof sample>;
 
@@ -121,7 +122,7 @@ export function rollFilter(
     const pose = { root:{ position, rotation }, local };
     // A chain of smoothed rotations alone can still whip an extremity
     // around. Project its end onto the smoothed world path as well.
-    const fk = worldJoints(pose,rig);
+    const fk = forward(pose,rig);
     for (const chain of chains) {
       const { end } = CHAINS[chain];
       const goal: Vec3 = [0,0,0];

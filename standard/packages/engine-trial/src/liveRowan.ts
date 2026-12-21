@@ -1,6 +1,7 @@
+import { forward } from './liveFK.ts';
 /** Development actor while the exchange mesh is being prepared. */
 import { buildCourier, COURIER } from '@pof-std/engine-character';
-import { palette, rigFor, worldJoints, affineCompose, affineMultiply, affineInvert, restPose, type RigInstance, type Pose } from '@pof-std/engine-motion';
+import { palette, rigFor, affineCompose, affineMultiply, affineInvert, restPose, type RigInstance, type Pose } from '@pof-std/engine-motion';
 import { flatMaterial } from '@pof-std/engine-render3d';
 import { actorMesh } from './rollStage.ts';
 import { expressionAt } from './rollActor.ts';
@@ -56,7 +57,7 @@ export function rowan(body: Body): Character {
     materials: [{ ...flatMaterial(10 + id, [255, 255, 255, 255]), vertexColor: 'tint', family: 'painted' }],
     textures: [],
   });
-  const bind = worldJoints(restPose(r), r);
+  const bind = forward(restPose(r), r);
   const helpers = dress.extra.slice(0, data.count - 70);
   const inverse = helpers.map(h => {
     const f = h.frame(bind, {}), a = new Float64Array(12), b = new Float64Array(12);
@@ -68,7 +69,7 @@ export function rowan(body: Body): Character {
     const output = new Float32Array(data.count * 12);
     const base = palette(pose, r);
     output.set(base);
-    const world = worldJoints({ local: pose.local, root: { position: [0,0,0], rotation: [0,0,0,1] } }, r);
+    const world = forward({ local: pose.local, root: { position: [0,0,0], rotation: [0,0,0,1] } }, r);
     const state = expressionAt(phase);
     const a = new Float64Array(12);
     helpers.forEach(({ frame }, i) => {

@@ -1,6 +1,7 @@
+import { forward } from './liveFK.ts';
 import {
   blendPoses, centreOfMass, JOINT_INDEX, JOINT_NAMES, quatFromTo, quatMultiply, quatRotate,
-  quatSlerp, worldJoints, type JointName, type Pose, type RigInstance, type Vec3,
+  quatSlerp, type JointName, type Pose, type RigInstance, type Vec3,
 } from '@pof-std/engine-motion';
 import { DEG, type playback, type Side } from './rollScore.ts';
 import { type Ground } from './liveGround.ts';
@@ -88,12 +89,12 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
   const takeoff = retain ? stride.feet[lead] : foothold(r,world,x,z,aim - 0.18*delta + hand(lead)*0.045);
   const landing = point(46+gather,0.425,0.11);
   const initial = jogging(r,world,start,stride);
-  const last = worldJoints(initial,r);
+  const last = forward(initial,r);
   const ahead = offset(start,0,start.speed/60);
   const aheadT = { ...start, x:ahead[0], z:ahead[2] };
   const walk = strideCopy(stride);
   advanceStride(r,world,aheadT,walk);
-  const next = worldJoints(jogging(r,world,aheadT,walk),r);
+  const next = forward(jogging(r,world,aheadT,walk),r);
   const travelling = { ...start };
   const entry = strideCopy(stride);
   const recovery = startStride(r,world,along(48+gather),lead === 'r' ? 0.085 : 1.085);
@@ -106,13 +107,42 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
 
 export type Roll = ReturnType<typeof launch>;
 
+interface Key {
+  local: Float32Array;
+  balance: Vec3;
+  height: number;
+}
+type Action = ReturnType<typeof playback>;
+const library = new WeakMap<Action,WeakMap<RigInstance,Map<number,Key>>>();
+
+/** Only the local key and its rest-frame mass centre can be shared. The
+ * finite set of phases comes from integer gather durations and ticks. */
+function key(action: Action, rig: RigInstance, phase: number, lead: Side) {
+  let cast = library.get(action);
+  if (!cast) library.set(action,cast=new WeakMap());
+  let keys = cast.get(rig);
+  if (!keys) cast.set(rig,keys=new Map());
+  const id = lead === 'l' ? -phase : phase;
+  let value = keys.get(id);
+  if (!value) {
+    const pose = action.pose(phase);
+    if (lead === 'l') mirror(pose);
+    pose.root = { rotation:[0,0,0,1], position:[0,0,0] };
+    value = {
+      local:pose.local, balance:centreOfMass(pose,rig),
+      height:action.controls(phase)[0]*scaleOf(rig)/100,
+    };
+    keys.set(id,value);
+  }
+  return value;
+}
+
 /** Rotate the fitted key about this body's mass centre. The actor can
  * incline independently of the world-space path on a bank or hill. */
 function tumble(action: ReturnType<typeof playback>, r: RigInstance, g: Ground, t: Travel, roll: Roll) {
   const u = clock(roll);
   const phase = rollPhase(u);
-  const pose = action.pose(phase);
-  if (roll.lead === 'l') mirror(pose);
+  const frame = key(action,r,phase,roll.lead);
   const tilt = ease(3, 15, u) * ease(57, 45, u);
   // Fit across the length of the tucked body. As the back crosses a
   // crest its support moves continuously from one face to the other.
@@ -124,17 +154,17 @@ function tumble(action: ReturnType<typeof playback>, r: RigInstance, g: Ground, 
     weight += 2*d*k;
   }
   const slope = quatFromTo([0,1,0], [dx*tilt/weight, 1, dz*tilt/weight]);
-  pose.root = { position: [0,0,0], rotation: quatMultiply(slope, yaw(t.yaw)) };
-  const centre: Vec3 = [t.x, trackHeight(g,t) + action.controls(phase)[0] * scaleOf(r) / 100, t.z];
-  pose.root.position = minus(centre, centreOfMass(pose,r));
-  return pose;
+  const rotation = quatMultiply(slope,yaw(t.yaw));
+  const centre: Vec3 = [t.x, trackHeight(g,t)+frame.height, t.z];
+  const position = minus(centre,quatRotate(rotation,frame.balance));
+  return { root:{ rotation,position }, local:frame.local.slice() };
 }
 
 export function plantLeg(
   pose: Pose, r: RigInstance, side: Side, target: Target, bend: number, weight: number,
 ) {
   if (weight <= 0) return;
-  const world = worldJoints(pose,r);
+  const world = forward(pose,r);
   const ankle = at(world,`foot.${side}`);
   projectLimb(pose,r,world,`leg.${side}`,blendTarget(ankle,target,weight));
   const joint: JointName = `toe.${side}`;
@@ -168,7 +198,7 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
     const other = lead === 'r' ? 'l' : 'r';
     const contact = !roll.brake && incoming < 1.64;
     const flex = 38*DEG*ease(0.32,0.64,incoming-1+u/16);
-    const walk = at(worldJoints(jog,r),`foot.${other}`);
+    const walk = at(forward(jog,r),`foot.${other}`);
     const hold = contact ? blendTarget(walk,shoe(r,roll.entry.feet[other],flex),ease(0,4,u)) : walk;
     const release = contact ? clamp((1.53-incoming)*14,0,4)/(1+0.12*roll.gather) : 0;
     const free = ease(release,release+6,u);

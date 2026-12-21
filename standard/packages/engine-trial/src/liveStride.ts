@@ -1,5 +1,6 @@
+import { forward } from './liveFK.ts';
 import {
-  JOINT_INDEX, quatFromTo, quatMultiply, quatRotate, sampleCurve, worldJoints, type Curve, type Pose,
+  JOINT_INDEX, quatFromTo, quatMultiply, quatRotate, sampleCurve, type Curve, type Pose,
   type RigInstance, type Vec3,
 } from '@pof-std/engine-motion';
 import { type Ground } from './liveGround.ts';
@@ -176,6 +177,42 @@ function boot(r: RigInstance, g: Ground, t: Travel, stride: Stride, s: Side) {
 
 const relaxed = score(0);
 
+function upper(run: number, swing: number) {
+  const row = relaxed.slice();
+  row.splice(0, 10, 98, 3+4*run, 2.5*swing, 6*swing, 3+4*run, -2*swing, -12*swing, -5-6*run, 0, 4*swing);
+  for (const s of SIDES) {
+    const f = swing * hand(s);
+    row.splice(s === 'r' ? 24 : 33, 9, 5*f, 1, -6+37*f, 10, -8-6*f, 22+63*run+15*f, 15, 3, 0);
+  }
+  return poseAt(0, row).local;
+}
+
+// The upper-body jog is a continuous one-parameter curve at cruising
+// speed. Tabulate its local rotations once. Foot placement, phase,
+// twist, pelvis position and terrain are evaluated for this tick.
+const bins = 64;
+const driveKeys = Array.from({length:bins+1},(_,i) => upper(1,i*2/bins-1));
+const standing = upper(0,0);
+
+function drive(run: number, swing: number) {
+  if (run === 0) return standing.slice();
+  if (run < 1) return upper(run,swing);
+  const x = (1+swing)*bins/2;
+  const i = Math.min(bins-1,Math.floor(x)), t = x-i;
+  const a = driveKeys[i], b = driveKeys[i+1];
+  const result = new Float32Array(a.length);
+  for (let j=0;j<a.length;j+=4) {
+    const x = a[j]+(b[j]-a[j])*t, y = a[j+1]+(b[j+1]-a[j+1])*t;
+    const z = a[j+2]+(b[j+2]-a[j+2])*t, w = a[j+3]+(b[j+3]-a[j+3])*t;
+    const k = 1/Math.sqrt(x*x+y*y+z*z+w*w);
+    result[j] = x*k;
+    result[j+1] = y*k;
+    result[j+2] = z*k;
+    result[j+3] = w*k;
+  }
+  return result;
+}
+
 function smoothMin(a: number, b: number, width: number) {
   const h = Math.max(0, width - Math.abs(a-b));
   return Math.min(a,b) - h*h/(4*width);
@@ -197,13 +234,10 @@ export function jogging(r: RigInstance, g: Ground, t: Travel, stride: Stride): P
   const run = ease(0, 2.5, t.speed);
   const swing = Math.cos(Math.PI * (stride.phase + 0.14)) * run;
   const pulse = Math.cos(Math.PI * 2 * (stride.phase - 0.25)) * run;
-  const row = relaxed.slice();
-  row.splice(0, 10, 98, 3+4*run, 2.5*swing, 6*swing, 3+4*run, -2*swing, -12*swing, -5-6*run, 0, 4*swing);
-  for (const s of SIDES) {
-    const f = swing * hand(s);
-    row.splice(s === 'r' ? 24 : 33, 9, 5*f, 1, -6+37*f, 10, -8-6*f, 22+63*run+15*f, 15, 3, 0);
-  }
-  const pose = poseAt(0, row);
+  const pose: Pose = {
+    root:{ rotation:[0,0,0,1],position:[0,0,0] },
+    local:drive(run,swing),
+  };
   const heading = yaw(t.yaw);
   const k = scaleOf(r);
   const right = boot(r, g, t, stride, 'r'), left = boot(r, g, t, stride, 'l');
@@ -221,7 +255,7 @@ export function jogging(r: RigInstance, g: Ground, t: Travel, stride: Stride): P
     pelvis[1] = smoothMin(pelvis[1], high, 0.145*k);
   }
   pose.root = { rotation: heading, position: minus(pelvis, [0,r.measurements.pelvisHeight,0]) };
-  const world = worldJoints(pose, r);
+  const world = forward(pose, r);
   for (const s of SIDES) {
     projectLimb(pose, r, world, `leg.${s}`, foot[s], yaw(t.yaw + hand(s)*0.095));
     pose.local.set(pitch(foot[s].bend), 4*JOINT_INDEX[`toe.${s}`]);
