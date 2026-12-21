@@ -14,8 +14,11 @@ import { found, type FloorBuild } from '../serve';
 import type { FloorGame } from '../game';
 import { CATALOG_AREA, catalogsOf, laneHealth } from '../l0/catalogAreas';
 import { derivedAreas } from '../l0';
+import { sharedRows } from '../l0/sharedCatalog';
+import { SHARED_WORD, sharedNote } from '@/lib/floor/sharedNote';
 import { applyStructure, storedStructure } from '../l0/structure';
-import { abilitiesCollection, economyItems, enemiesCollection, questRows, questsCollection } from './story';
+import { abilitiesCollection, enemiesCollection } from './combat';
+import { economyItems, questRows, questsCollection } from './story';
 import { catalogCollection, economyFlowsCollection, llmCostCollection } from './catalog';
 import { achievementsCollection, dialogueCollection, withEconomyRows } from './production';
 import { actsCollection, charactersCollection, DECISION_ROOMS, decisionInfo, inventoryCollection, techInfo, visionLists } from './snapshot';
@@ -33,6 +36,14 @@ function planArea(game: FloorGame, room: string): FloorL0Area | undefined {
     return applyStructure([base], stored).areas.find((a) => a.id === room);
   }
   return applyStructure(derivedAreas(game), stored).areas.find((a) => a.id === room);
+}
+
+/** The sentence for a room whose rows were made for another game; nothing for the game's own rows. */
+function sharedLine(game: FloorGame, catalogId: string): { shared?: string } {
+  const s = sharedRows(game, catalogId);
+  if (!s) return {};
+  const said = sharedNote(s);
+  return { shared: `${SHARED_WORD}: ${said.charAt(0).toLowerCase()}${said.slice(1)}, not for ${game.def.title}.` };
 }
 
 export function buildL1(game: FloorGame, room: string): FloorL1 | null | undefined {
@@ -56,10 +67,11 @@ export function buildL1(game: FloorGame, room: string): FloorL1 | null | undefin
   if (room === 'llm-cost') return llmCostCollection(game);
 
   const cat = catalogsOf(game).find((c) => c.catalogId === room);
-  if (cat) return catalogCollection(game, cat, area);
+  if (cat) { const c = catalogCollection(game, cat, area); return c && { ...c, ...sharedLine(game, room) }; }
   if (room === 'economy' && catalogsOf(game).length) {
     const curves = listCatalogSummaries().find((c) => c.catalogId === 'progression-curves')?.entityCount;
-    return withEconomy(economyFlowsCollection(game, area, curves));
+    // The simulator's flows are one set for every game, like the curves beside them.
+    return withEconomy({ ...economyFlowsCollection(game, area, curves), ...sharedLine(game, 'progression-curves') });
   }
   if (snap && DECISION_ROOMS[room]) {
     const extra = room === 'vision' ? { lists: visionLists(snap) } : {};
