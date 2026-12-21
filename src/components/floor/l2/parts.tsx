@@ -1,6 +1,8 @@
 /**
  * REUSE THESE on any record page (lane DESK, 2026-12-21; styles in `Record.module.css`):
- *  - `RecordHead`   the headline: kind stamp, meta words, name, one-line intro, chips under it, figures at the right;
+ *  - `RecordHead`   the headline: kind stamp, meta words, name, one-line intro, chips under it, figures at the right,
+ *                   and `status` on the line under the name (state, steps done, next step: `recordStatus.ts`);
+ *  - `Production`   (own file) the production steps of any kind, with reasons and the reviewer's text folded;
  *  - `StateLine`    a state (glyph + word) with its reason in words, for a gap or a check;
  *  - `Section`      a titled block: heading, optional count, optional action at the right;
  *  - `StatStrip`    figures in one row of tiles (value + unit + label), wraps; `lead` makes the first one large;
@@ -15,19 +17,21 @@
  */
 import type { ReactNode } from 'react';
 import { ScrollBox } from './ScrollBox';
-import { COVERAGE_STATE, STEP_STATE, normalizeState, type StateLook } from '@/lib/floor/states';
+import { COVERAGE_STATE, normalizeState, type StateLook } from '@/lib/floor/states';
 import type { JsonValue } from '@/lib/floor/types';
 import { Icon } from '../media/Icon';
+import { countWords, type HeadStatus } from './recordStatus';
 import s from './L2Page.module.css';
 import r from './Record.module.css';
 
 export { ScrollBox };
 
-/** The look of a raw state word: `todo` keeps its own word ("To do"), everything else goes through the normaliser. */
+const NOT_APPLICABLE: StateLook = { ...COVERAGE_STATE['n/a'], word: 'Not applicable' };
+
+/** The look of a raw state word: one of Done, Partial, Missing, Unknown, Not applicable (and Proposed, for a plan). */
 export function stateLook(raw: string): { key: string; look: StateLook } {
-  if (raw === 'todo') return { key: 'todo', look: STEP_STATE.todo };
   const c = normalizeState(raw);
-  return { key: c === 'n/a' ? 'na' : c, look: COVERAGE_STATE[c] };
+  return c === 'n/a' ? { key: 'na', look: NOT_APPLICABLE } : { key: c, look: COVERAGE_STATE[c] };
 }
 
 /** Glyph + word; `label` replaces the word (e.g. "Not stated"). */
@@ -166,23 +170,42 @@ function Tiles({ items }: { items: readonly StatItem[] }) {
   );
 }
 
-/** The headline of a record page. `figures` sit at the right; `children` (chips, act links) under the intro. */
-export function RecordHead({ stamp, meta, title, intro, figures = [], children, dataRole }: {
-  stamp?: string; meta?: readonly (string | undefined)[]; title: string; intro?: string | null; figures?: readonly StatItem[]; children?: ReactNode; dataRole?: string;
+/**
+ * The headline of a record page. `figures` sit at the right; `children` (chips, act links) under the intro. `status`
+ * is the first thing every kind says, always on the line under the name: state, "x of y steps done", the next open
+ * step (`recordStatus.ts` builds it from steps or stages).
+ */
+export function RecordHead({ stamp, meta, title, intro, status, figures = [], children, dataRole }: {
+  stamp?: string; meta?: readonly (string | undefined)[]; title: string; intro?: string | null; status?: HeadStatus;
+  figures?: readonly StatItem[]; children?: ReactNode; dataRole?: string;
 }) {
   const words = (meta ?? []).filter(Boolean).join(' \u00b7 ');
   return (
     <header className={r.head} data-role={dataRole}>
-      <div className={r.identity}>
-        {stamp || words ? <div className={r.eyeline}>{stamp ? <span className={r.stamp}>{stamp}</span> : null}{words ? <span>{words}</span> : null}</div> : null}
-        <h1 data-long={title.length > 18 || undefined} data-longest={title.length > 34 || undefined}>{title}</h1>
+      <div className={r.headRow}>
+        <div className={r.identity}>
+          {stamp || words ? <div className={r.eyeline}>{stamp ? <span className={r.stamp}>{stamp}</span> : null}{words ? <span>{words}</span> : null}</div> : null}
+          <h1 data-long={title.length > 18 || undefined} data-longest={title.length > 34 || undefined}>{title}</h1>
+        </div>
+        <div className={r.intro}>
+          {intro ? <p title={intro.length > 170 ? plain(intro) : undefined}>{plain(intro)}</p> : null}
+          {children}
+        </div>
+        {figures.length ? <div className={r.figures}>{figures.map((f) => <div key={f.label} title={f.note}><b>{f.value}</b><small>{f.label}</small></div>)}</div> : null}
       </div>
-      <div className={r.intro}>
-        {intro ? <p title={intro.length > 170 ? plain(intro) : undefined}>{plain(intro)}</p> : null}
-        {children}
-      </div>
-      {figures.length ? <div className={r.figures}>{figures.map((f) => <div key={f.label} title={f.note}><b>{f.value}</b><small>{f.label}</small></div>)}</div> : null}
+      {status ? <StatusLine x={status} /> : null}
     </header>
+  );
+}
+
+function StatusLine({ x }: { x: HeadStatus }) {
+  const count = countWords(x);
+  return (
+    <p className={r.status} data-role="record-status">
+      <StateFlag state={x.state} />
+      {count ? <b>{count}</b> : null}
+      {x.next ? <span className={r.next}>Next: <b>{x.next.name}.</b>{x.next.why ? ` ${plain(x.next.why)}` : ''}</span> : x.why ? <span className={r.next}>{plain(x.why)}</span> : null}
+    </p>
   );
 }
 

@@ -9,7 +9,7 @@ import type { DeskContext } from './L2Page';
 import { Still, magnify } from './MediaView';
 import { basis, cap, compact } from './media';
 import { Fields, Fold, Heading, Note, StateFlag, human, plain } from './parts';
-import { stepsOf } from './ProductionSteps';
+import { stepsOf } from './recordStatus';
 import s from './SourcesDialog.module.css';
 
 const kb = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);

@@ -8,6 +8,7 @@ import type { RuleStep } from '@/lib/floor/model/l2/rules';
 import { listArtifactVerdicts } from '@/lib/pipeline-artifacts-db';
 import { listVerdicts, type JudgeVerdict } from '@/lib/status/judge-verdicts-db';
 import { trunc } from '../derive';
+import { reviewSentence } from '../reviewWords';
 import { stepReason } from '../stepReason';
 import { readVerdict } from './rules/words';
 
@@ -33,7 +34,7 @@ export function newestByStep(verdicts: readonly JudgeVerdict[]): Map<string, Jud
 
 /** Why a step that was made is not done: the review that sent it back, else its own reason. */
 export const openBecause = (x: RuleStep): string =>
-  x.verdict?.passed === false ? (x.verdict.score === undefined ? 'Its last review sent it back.' : `Its last review scored ${x.verdict.score}, below the bar.`) : x.reason;
+  x.verdict?.passed === false ? reviewSentence(x.verdict) : x.reason;
 
 export interface RecordSteps {
   /** Every pipeline step in order, then any step made outside the pipeline. */

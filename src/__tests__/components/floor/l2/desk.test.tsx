@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import L2Page from '@/components/floor/l2/L2Page';
 import { nearest } from '@/components/floor/l2/MissingRecord';
-import { checklistOf, doneOf, loreFacet, spokenLine, tally, weightOf } from '@/components/floor/l2/facets';
+import { checklistOf, doneOf, loreFacet, spokenLine, weightOf } from '@/components/floor/l2/facets';
 import { compact } from '@/components/floor/l2/media';
 import { StatStrip, sourceWords } from '@/components/floor/l2/parts';
 import { figure, numbers } from '@/components/floor/l2/stats';
@@ -160,15 +160,17 @@ describe('a record nobody has a picture of', () => {
     expect(stages.length).toBe(6);
     expect(container.querySelector('[data-role="l2-ledger-stats"]')).not.toBeNull();
     const states = stages.map((s) => s.querySelector('span[data-s]')?.textContent ?? '');
-    for (const x of states) expect(x).toMatch(/Done|Partial|Missing|Unknown|N\/A/);
-    const applies = states.filter((x) => !/N\/A/.test(x));
-    expect(container.querySelector('[data-role="l2-proof-title"]')?.textContent).toContain(`${applies.filter((x) => /Done/.test(x)).length}/${applies.length}`);
+    for (const x of states) expect(x).toMatch(/Done|Partial|Missing|Unknown|Not applicable/);
+    // The heading counts the production steps, as the list below it does, not the pictures' stages.
+    const head = container.querySelector('[data-role="record-status"]')?.textContent ?? '';
+    const count = /\d+ of \d+ steps done/.exec(head)?.[0] ?? 'none';
+    expect(container.querySelector('[data-role="l2-production"]')?.textContent).toContain(count);
   });
   it('says each production step in plain words; the check\u2019s own words are under Sources only', async () => {
     const { container } = await mount('pof', 'items', 'weapon', 'item-2', withSteps);
-    const text = container.querySelector('[data-role="l2-production-steps"]')?.textContent ?? '';
+    const text = container.querySelector('[data-role="l2-production"]')?.textContent ?? '';
     expect(text).toContain('Written, but still open: attack speed.');
-    expect(text).toContain('chosen, but the review sent it back.');
+    expect(text).toContain('chosen, but the picture review sent it back, 61\u00a0of\u00a0100.');
     expect(text).toContain('Decides its price.');
     expect(container.textContent).not.toContain('missing numeric field');
     fireEvent.click(container.querySelector('[aria-label="Sources and record details"]') as HTMLElement);
@@ -179,8 +181,5 @@ describe('a record nobody has a picture of', () => {
     const [tiles, said] = [...container.querySelectorAll('dl')];
     expect(tiles.textContent).toBe('Fire25');
     expect(said.textContent).toContain('NoteFired-clay hide shrugs flame');
-  });
-  it('counts only the stages that apply', () => {
-    expect(tally([st({ state: 'done' }), st({ state: 'n/a' }), st({ state: 'partial' })])).toEqual({ done: 1, of: 2, not: 1 });
   });
 });

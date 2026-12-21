@@ -12,7 +12,8 @@ import type { ClipHandle } from '../media/ClipPlayer';
 import type { DeskContext } from './L2Page';
 import { recordTitle } from './L2Page';
 import { findEntry } from './directory';
-import { tally, weightOf } from './facets';
+import { weightOf } from './facets';
+import { stagesStatus, stepsOf, stepsStatus } from './recordStatus';
 import { isGif, pictures } from './media';
 import { RecordHead, arr, asRec, human, obj, str, type StatItem } from './parts';
 import ProofLedger from './ProofLedger';
@@ -42,19 +43,20 @@ function Headline({ ctx, item }: { ctx: DeskContext; item: Arms }) {
   const meta = (h ? [h.faction, h.area, h.archetype] : [r.subtype, r.tier, r.rarity, r.element, r.spellKind, st.kind, st.damage_type])
     .map((x) => str(x)).filter((x): x is string => !!x).map((x) => human(x));
   const acts = arr(h?.acts).map((a) => str(a)).filter((a): a is string => !!a);
-  const n = tally(item.pipeline);
+  const steps = stepsOf(r.steps);
+  const status = steps.length ? stepsStatus(steps) : stagesStatus(item.pipeline, item.kind);
   const files = item.pipeline.flatMap((t) => pictures(t));
   const clips = files.filter(isGif).length;
   const takes = files.filter((m) => m.type === 'audio').length;
   const abilities = arr(sheet?.abilities).length;
-  const figures: StatItem[] = [{ label: n.not ? `Stages done, ${n.not} not needed` : 'Stages done', value: `${n.done}/${n.of}` }];
+  const figures: StatItem[] = [];
   if (h?.type === 'boss' && hp !== undefined && hp !== null) figures.push({ label: 'HP', value: String(hp) });
   if (reactions !== undefined && reactions !== null) figures.push({ label: 'Drawn reactions', value: String(reactions) });
   if (clips) figures.push({ label: clips === 1 ? 'Clip' : 'Clips', value: clips });
   if (takes) figures.push({ label: takes === 1 ? 'Voice take' : 'Voice takes', value: takes });
   if (abilities) figures.push({ label: abilities === 1 ? 'Ability' : 'Abilities', value: abilities });
   return (
-    <RecordHead stamp={human(str(h?.type) ?? item.kind)} meta={[...new Set(meta)]} title={recordTitle(ctx.page)} intro={intro} figures={figures} dataRole="l2-proof-title">
+    <RecordHead stamp={human(str(h?.type) ?? item.kind)} meta={[...new Set(meta)]} title={recordTitle(ctx.page)} intro={intro} status={status} figures={figures} dataRole="l2-proof-title">
       {acts.length ? (
         <div className={s.actrefs}>
           {acts.map((a) => <button key={a} type="button" onClick={() => ctx.open('questmap', `act:${a}`)}>{findEntry(ctx.dir, 'questmap', `act:${a}`)?.name ?? human(a).replace(/^Act(\d)/, 'Act $1')}</button>)}

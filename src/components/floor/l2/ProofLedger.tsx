@@ -17,7 +17,8 @@ import { Chips, Fields, LinksRow, Section, StatStrip, StateFlag, arr, asRec, hum
 import { Checklist, Lines, LoreBullets, gapReason } from './StageBits';
 import { figure, numbers, statsOf, type Rec } from './stats';
 import { inspectStage, type Arms } from './ProofStage';
-import ProductionSteps, { stepsOf } from './ProductionSteps';
+import Production from './Production';
+import { stepsOf } from './recordStatus';
 import s from './ProofLedger.module.css';
 
 /** Named things as words; a list of anything richer stays a field list. */
@@ -85,7 +86,7 @@ export default function ProofLedger({ ctx, item }: { ctx: DeskContext; item: Arm
           </Section>
         ) : null}
         {blocks.length ? <div className={s.columns}>{blocks}</div> : null}
-        {steps.length ? <ProductionSteps steps={steps} /> : null}
+        <Production steps={steps} />
         {!pairs.length && !blocks.length && !steps.length ? <p className={s.source}>Nothing beyond its name is recorded for this record yet.</p> : null}
       </div>
     </>

@@ -61,7 +61,7 @@ describe('gradedStep', () => {
   it('a passed check whose review failed is not done, and says so', () => {
     const x = gradedStep('Economy', art, verdict({ score: 81 }), true);
     expect(x.state).toBe('partial');
-    expect(openBecause(x)).toBe('Its last review scored 81, below the bar.');
+    expect(openBecause(x)).toBe('The design review sent it back, 81\u00a0of\u00a0100.');
     expect(gradedStep('Economy', art, undefined, true).state).toBe('done');
   });
   it('a step nobody made is missing, whatever was judged', () => {
