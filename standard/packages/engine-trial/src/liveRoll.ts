@@ -226,6 +226,7 @@ export function plantTime(roll: Roll) {
 function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
   const u = clock(roll);
   const { lead, takeoff, retain, incoming, last } = roll;
+  const still = ease(2.1,0.35,roll.travelling.speed);
   const lift = 39*DEG*ease(retain ? 3 : 8,14,u);
   const touch = plantTime(roll) + roll.gather*0.78;
   const w = retain ? 1 : ease(0,touch,roll.age);
@@ -236,6 +237,7 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
   const target = blendTarget(start,shoe(r,takeoff,lift),w);
   if (!retain) {
     const arc = Math.sin(Math.PI*w);
+    target.position[1] += 0.076*still*ease(0.06,-0.05,roll.swingRise)*ease(0,3.8,u)*ease(10,4.7,u);
     const rise = takeoff.position[1] - base.position[1] + 0.09;
     target.position[1] += scaleOf(r)*arc*(0.065 + 0.063*ease(-0.15,0.09,rise));
     // A redirect onto higher ground needs a fresh swing arc so the

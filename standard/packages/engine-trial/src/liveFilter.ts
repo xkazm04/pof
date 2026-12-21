@@ -153,6 +153,8 @@ export function rollFilter(
     const across = -ledge.sign*(ledge.axis ? hip.z-z : hip.x-x)-ledge.d;
     tuck = 0.245*ease(0.46,0.39,ledge.d)*ease(0.315,0.42,across);
   }
+  const still = ease(2.1,0.35,roll.travelling.speed);
+  const reachUp = roll.nearRiser ? still*ease(0.06,0.135,roll.swingRise) : 0;
   let planned = 0;
   return function predict() {
     const u = roll.age;
@@ -216,6 +218,16 @@ export function rollFilter(
       if (roll.brakeLoad && chain.startsWith('leg') && !chain.endsWith(roll.lead)) {
         target.position[1] += 0.067*roll.brakeLoad*gentle(2.5,6.6,age)*gentle(11,6.6,age);
       }
+      // From rest the boot can start right against the vertical face.
+      // Give the knee time to lift before turning onto the next tread.
+      if (reachUp && u<10 && chain===`leg.${roll.lead}`) {
+        const base = at(cache[0].world,end);
+        const hold = reachUp*ease(9.7,1.35,u);
+        target.position[0] = mix(target.position[0],base.position[0],hold);
+        target.position[2] = mix(target.position[2],base.position[2],hold);
+        target.rotation = quatSlerp(target.rotation,base.rotation,hold);
+        target.position[1] += 0.059*reachUp*ease(0,3.8,u)*ease(7,4.2,u);
+      }
       projectLimb(pose,rig,fk,chain,target);
     }
     if (age < 18) {
@@ -246,10 +258,11 @@ export function rollFilter(
       setLocal(pose,knee,quatMultiply(rotationOf(pose,knee),pitch(fold)));
       setLocal(pose,boot,quatMultiply(pitch(-fold),rotationOf(pose,boot)));
     }
-    if (rise && age>12 && age<24) {
+    const peel = Math.max(rise, still*ease(0.06,0.12,-roll.swingRise));
+    if (peel && age>12 && age<24) {
       const leg = forward(pose,rig);
       const target = at(leg,`foot.${roll.lead}`);
-      target.position[1] += 0.075*rise*ease(12,17,age)*ease(24,18,age);
+      target.position[1] += 0.075*peel*ease(12,17,age)*ease(24,18,age);
       projectLimb(pose,rig,leg,`leg.${roll.lead}`,target);
     }
     if (age >= 42 && age < 57) {

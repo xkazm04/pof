@@ -222,3 +222,21 @@ it('clears the uphill tread as the braking toe turns across a steep grade', () =
   expect(make(0.64).brake).toBe(false);
   expect(make(0.7).brake).toBe(true);
 });
+
+it('lifts the standing boot clear before the toe swings across a riser', () => {
+  const box = new Ground([{ type:'box',min:[0,-6],max:[4,6],height:0.15 }]);
+  for (const yaw of [0,-0.15]) {
+    const t = { x:-0.17,z:0,speed:0,yaw };
+    const roll = launch(rig,box,t,startStride(rig,box,t),1.63);
+    const predict = rollFilter(action,rig,box,roll);
+    const toe = `toe.${roll.lead}` as const;
+    const start = jointPosition(worldJoints(roll.initial,rig),toe);
+    expect(roll.swingRise).toBeCloseTo(0.15,5);
+    for (roll.age=1;roll.age<=7;roll.age++) {
+      const [x,y,z] = jointPosition(worldJoints(predict(),rig),toe);
+      if (roll.age<=2) expect(Math.hypot(x-start[0],z-start[2])).toBeLessThan(0.004);
+      if (roll.age>=3) expect(y).toBeGreaterThan(0.17);
+      if (roll.age===7) expect(x).toBeGreaterThan(0.03);
+    }
+  }
+});
