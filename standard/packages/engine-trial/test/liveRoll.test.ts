@@ -323,3 +323,23 @@ it('draws the wrists and ankles through the catch without a sudden swing on a st
     }
   }
 });
+
+it('carries the open hand around a reversal before planting the palm', () => {
+  const t = { x:0,z:0,speed:4.2,yaw:0 };
+  for (const phase of [0.2,0.65,1.2,1.65]) for (const aim of [Math.PI,-Math.PI,0.75*Math.PI]) {
+    const roll = launch(rig,ground,t,startStride(rig,ground,t,phase),aim);
+    const predict = rollFilter(action,rig,ground,roll);
+    const frames = [];
+    for (roll.age=1;roll.age<=19+roll.gather;roll.age++) frames.push(worldJoints(predict(),rig));
+    for (const joint of ['hand.l','hand.r'] as const) {
+      const points = frames.map(frame=>{
+        const offset = quatRotate(jointRotation(frame,joint),[0,-0.8*rig.measurements.handLength,0]);
+        return jointPosition(frame,joint).map((v,k)=>v+offset[k]);
+      });
+      for (let i=2;i<points.length;i++) {
+        const d = points[i].map((v,k)=>v-2*points[i-1][k]+points[i-2][k]);
+        expect(Math.hypot(...d)).toBeLessThan(0.06);
+      }
+    }
+  }
+});

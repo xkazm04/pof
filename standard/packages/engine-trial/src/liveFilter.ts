@@ -1,6 +1,6 @@
 import { forward } from './liveFK.ts';
 import {
-  CHAINS, JOINT_NAMES, jointPosition, quatFromTo, quatMultiply, quatRotate, quatSlerp,
+  CHAINS, JOINT_NAMES, jointPosition, jointRotation, quatFromTo, quatMultiply, quatRotate, quatSlerp,
   type Chain, type Pose, type Quat, type RigInstance, type Vec3,
 } from '@pof-std/engine-motion';
 import { type playback } from './rollScore.ts';
@@ -123,6 +123,7 @@ function brace(
 }
 
 const horizon = 11;
+const wrist = entrance(horizon,26);
 const startWeights = entrance(horizon,11);
 const fallingWeights = entrance(horizon,11,1.32);
 
@@ -189,15 +190,29 @@ export function rollFilter(
     const catchWeight = gentle(28.5,39.5,age)*gentle(58,48,age);
     const sigma = mix(1.38+1.02*catchWeight, 2.15 + 0.03*Math.abs(roll.turn), entering);
     const enter = ease(10,3,u);
+    // The hand sweeps a larger arc than the shoulder on a reversal.
+    // Soften the approach before committing to the ground contact.
+    const spread = sigma+0.7*ease(20,12,age);
+    const handWeight: number[] | undefined = age<20 ? [] : undefined;
+    let total = 0;
     for (let i=enter>0 ? -1 : u-radius; i<=end; i++) {
       const w = Math.abs(i-u)>radius ? 0 : Math.exp(-0.5*((i-u)/sigma)**2);
       sum += w;
       weights.push(w);
+      if (handWeight) {
+        const h = Math.abs(i-u)>radius ? 0 : Math.exp(-0.5*((i-u)/spread)**2);
+        total += h;
+        handWeight.push(h);
+      }
       window.push(i === -1 ? before : cache[i]);
     }
     const position: Vec3 = [0,0,0];
     for (let i = 0; i < weights.length; i++) {
       const w = weights[i]/sum*amount + (window[i] === cache[u] ? 1-amount : 0);
+      if (handWeight) {
+        const h = handWeight[i]/total;
+        handWeight[i] = enter>0 ? mix(h,wrist[u-1][i]??0,enter) : h;
+      }
       weights[i] = enter > 0 ? mix(w,entranceWeights[u-1][i] ?? 0,enter) : w;
       for (let k = 0; k < 3; k++) position[k] += weights[i]*window[i].pose.root.position[k];
     }
@@ -209,16 +224,27 @@ export function rollFilter(
     // A chain of smoothed rotations alone can still whip an extremity
     // around. Project its end onto the smoothed world path as well.
     const fk = forward(pose,rig);
+    // Track a point along the fingers as they open. Move the target
+    // back to the wrist before the heel of the palm takes the load.
+    const palm: Vec3 = [0,-0.8*rig.measurements.handLength*ease(20,11,age),0];
     for (const chain of chains) {
       const { end } = CHAINS[chain];
-      const goal: Vec3 = [0,0,0];
-      for (let i = 0; i < weights.length; i++) {
-        const p = jointPosition(window[i].world,end);
-        for (let k=0;k<3;k++) goal[k] += weights[i]*p[k];
-      }
       const target = at(fk,end);
-      target.position = mix3(target.position,goal,chain.startsWith('arm') ? 0.97*entering + 0.88*gatherArm : 0.84 - 0.74*catchWeight);
-      if (chain.startsWith('arm') && age>7 && age<35) {
+      const arm = chain.startsWith('arm');
+      const reach = arm && handWeight;
+      const goal: Vec3 = reach ? minus([0,0,0],quatRotate(target.rotation,palm)) : [0,0,0];
+      for (let i=0;i<weights.length;i++) {
+        const sample = window[i].world;
+        const p = jointPosition(sample,end);
+        if (reach) {
+          const v = quatRotate(jointRotation(sample,end),palm);
+          for (let k=0;k<3;k++) p[k] += v[k];
+        }
+        const w = reach ? reach[i] : weights[i];
+        for (let k=0;k<3;k++) goal[k] += w*p[k];
+      }
+      target.position = mix3(target.position,goal,arm ? 0.97*entering + 0.88*gatherArm : 0.84 - 0.74*catchWeight);
+      if (arm && age>7 && age<35) {
         const first = chain.endsWith(roll.lead);
         const touch = (first ? 16 : 18)+roll.gather;
         const shoulder = jointPosition(fk,CHAINS[chain].upper);
@@ -312,7 +338,7 @@ export function rollFilter(
     // Spot the destination as the hips start to swivel. Leave the
     // neck free for the shoulder tuck before hand contact.
     if (u < 15) {
-      const spot = 0.13*roll.turn*gentle(0,7,u)*gentle(15,7,u);
+      const spot = 0.065*roll.turn*gentle(0,7,u)*gentle(15,7,u);
       setLocal(pose,'neck',quatMultiply(rotationOf(pose,'neck'),yaw(0.6*spot)));
       setLocal(pose,'head',quatMultiply(rotationOf(pose,'head'),yaw(0.4*spot)));
     }

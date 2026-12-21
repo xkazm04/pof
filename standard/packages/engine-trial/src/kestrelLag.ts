@@ -7,7 +7,7 @@ import type { Bone } from './kestrelImport.ts';
 // Kestrel's overlap examples in Poof's axes. Arm from the attachment to
 // the moving mass, natural frequency, damping ratio, angular stops.
 const fittings = [
-  ['Knot',    [0,0.031,-0.052],5.7,0.64,[18,11,10]],
+  ['Knot',    [0,0.031,-0.052],3.8,0.72,[14,10,9]],
   ['Forelock',[-0.013,-0.070,-0.006],5.9,0.61,[13,6,5]],
   ['Charm.R', [0,-0.025,0],6.8,0.58,[19,6,10]],
   ['Charm.L', [0,-0.025,0],6.8,0.58,[19,6,10]],
