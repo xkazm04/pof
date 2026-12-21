@@ -535,7 +535,7 @@ function rollLimits(scale: number) {
   // immediately bend it back as the sole changes the point of support.
   for (const [channel,from,to,sign] of [
     [13,26,36,1], [13,46,60,1], [20,44,61,1], [20,64,80,-1],
-    [14,69,75,-1], [16,26,38,-1], [16,61,65,1], [39,1,7,1], [28,37,44,-1], [29,58,66,1], [30,36,45,1], [35,53,64,-1], [37,58,66,-1],
+    [14,69,75,-1], [16,26,38,-1], [16,61,65,1], [39,1,7,1], [28,27,44,-1], [29,58,66,1], [30,36,45,1], [35,53,64,-1], [37,58,66,-1],
   ]) limits.push({
     channel,from,to,order:1,min:sign>0 ? 0.06 : -12,max:sign>0 ? 12 : -0.06,tolerance:0.020*scale,
   });
@@ -575,6 +575,11 @@ export function dressFit(start: number[][], iterations: number, log?: (step: Fit
       errors: (t,row) => objective(t,row,action[t],precision,floor),
       transition: (t,a,b)=>{
         const error = angularCost(a,b,precision);
+        // Bound the ankle's two-axis swing through the toe catch.
+        for (const k of [14,21]) {
+          const delta = Math.hypot(a[k]-b[k],a[k+1]-b[k+1]);
+          error.push(Math.max(0,delta-11.65)/(.092*precision));
+        }
         if (between(t,47,59)) {
           const tolerance = (t<48 ? 0.0045 : 0.0030)*Math.sqrt(precision);
           const slide = floor.drift(t,a,b);

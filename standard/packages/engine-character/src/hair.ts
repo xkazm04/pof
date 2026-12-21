@@ -25,7 +25,10 @@ function lock(p: Pattern, knots: Knot[], tone = 1, n = 10,
   const point = (i: number) => pc(curve[Math.max(0,Math.min(count,i))]);
   let up = guide ?? unit(sub(point(0),mm(0,20,-8)));
   const sweep = curve.map((k,i) => {
-    const axis = unit(sub(point(i+1),point(i-1)));
+    // The ponytail turns through a tight arc at the tie. Average its
+    // tangent over two knots so the inner rings clear each other.
+    const reach = guide ? 6 : 1;
+    const axis = unit(sub(point(i+reach),point(i-reach)));
     const ray = guide ?? unit(sub(point(i),mm(0,20,-8)));
     const tilt = dot(ray,up)>0 ? 0.45 : 0;
     const side = unit(cross(axis,mix(up,ray,tilt)));
@@ -85,7 +88,7 @@ function roots(pattern: Pattern) {
     const c = mix(dye,copper,ramp(0.64,1,flute)*ramp(0,0.48,t)*ramp(1,0.68,t)*0.60);
     return { p:point,w:'head',c,uv:[u,v] };
   },{loop:true});
-  const knot = pattern.vertex({p:mm(37,76,-90),w:'head',c:bark});
+  const knot = pattern.vertex({p:mm(37,80,-92),w:'head',c:bark});
   for (let i=0; i<n; i++) pattern.indices.push(knot,start+m*(n+1)+i,start+m*(n+1)+i+1);
 }
 
@@ -180,6 +183,9 @@ function tie(pattern: Pattern) {
   const x: Vec3 = [1,0,0], y = unit([0,0.42,-0.91]), z = cross(x,y);
   const bone = pattern.rig.accessory('pony','head',centre,x,state => state.hair??0);
   pattern.part('tie', () => {
+    // The band gathers the hair into a knot. Its core stays in the band
+    // while the loose locks turn around it under load.
+    pattern.oval(add(centre,scale(y,.007)),[.034,.031,.034],auburn,'head',20,10,[x,y,z]);
     const layers: [number,number,Ink][] = [
       [-20,25,bark],[-16,38,bark],[-14,39,gold],[-10,39,gold],[-8,37,bark],
       [-5,37,lagoon],[7,37,lagoon],[10,37,bark],[12,39,gold],[16,39,gold],[18,37,bark],[19,24,bark],

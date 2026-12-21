@@ -20,5 +20,6 @@ test('the turnaround stands flat in both boots, with hands clear of the legs',()
   audit.add(-1,pose,p);
   const result = audit.read();
   expect(result.foldedTriangles.total).toBe(0);
+  expect(result.selfCrossings.total).toBe(0);
   expect(result.clothing.unexpectedCrossings).toEqual([]);
 });

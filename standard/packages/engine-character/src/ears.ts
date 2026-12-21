@@ -30,13 +30,15 @@ function ear(pattern: Pattern, side: Side) {
     for (let i=0; i<n; i++) pattern.indices.push(centre,start+i+1,start+i,back,tail+i,tail+i+1);
     pattern.oval(point(-1,-18,9),[0.0043,0.0046,0.0045],gold,'head',10,6);
     if (side==='r') {
-      const loop = Array.from({ length:19 },(_,i) => {
-        const a = i/18*TAU;
-        const p = add(point(-1,-28,7),scale([0.60*Math.sin(a),Math.cos(a),0.8*Math.sin(a)],0.0105));
-        return { p,r:0.0019,w:'head' as const,c:Math.sin(a)>0 ? gold : bronze };
-      });
-      pattern.cord(loop,7,[0.8,0,-0.6]);
-      pattern.oval(loop[9].p,[0.0032,0.0032,0.0032],shine,'head',8,5);
+      // Close the hoop in the same radial frame on both sides of the stud.
+      const centre = point(-1,-28,7);
+      pattern.grid(22,8,(u,v)=>{
+        const a = u*TAU, b = v*TAU;
+        const ring = scale([0.60*Math.sin(a),Math.cos(a),0.8*Math.sin(a)],.0105+.0019*Math.cos(b));
+        const p = add(centre,add(ring,scale([.8,0,-.6],.0019*Math.sin(b))));
+        return {p,w:'head',c:Math.sin(a)>0 ? gold : bronze};
+      },{loop:true});
+      pattern.oval(add(centre,[0,-.0105,0]),[0.0032,0.0032,0.0032],shine,'head',8,5);
     }
   });
 }

@@ -245,3 +245,24 @@ export function behind(p: PointArray, source: Shell, target: Shell) {
   }
   return {depth,index,match};
 }
+
+/** A single name can cover many meshes, for example a hand and the five
+ * embedded nail beds. Label each connected surface by an incident vertex.
+ * Indices keep a moving panel distinct from any trims mounted on it. */
+export function connectedSurfaces(mesh:Pick<SkinnedMesh,'indices'|'labels'>) {
+  const parent = Uint32Array.from(mesh.labels,(_,i)=>i);
+  function root(i:number) {
+    while (i!==parent[i]) {
+      parent[i] = parent[parent[i]];
+      i = parent[i];
+    }
+    return i;
+  }
+  const f = mesh.indices;
+  for (let i=0;i<f.length;i+=3) {
+    const a = root(f[i]);
+    parent[root(f[i+1])] = a;
+    parent[root(f[i+2])] = a;
+  }
+  return parent.map(root);
+}

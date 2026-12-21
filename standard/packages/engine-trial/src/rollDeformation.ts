@@ -3,7 +3,7 @@
 import { foldedTriangles } from '@pof-std/engine-character';
 import { skinDirections, skinPositions } from '@pof-std/engine-render3d';
 import type { Pose, Vec3 } from '@pof-std/engine-motion';
-import { behind, crossings, hierarchyOf } from './rollIntersections.ts';
+import { behind, connectedSurfaces, crossings, hierarchyOf } from './rollIntersections.ts';
 import type { Garment, PointArray } from './rollSurface.ts';
 
 function section(name:string, [x,y]:Vec3) {
@@ -37,6 +37,9 @@ interface Crossing {
 export function deformationAudit(g:Garment) {
   const {mesh} = g;
   const h = hierarchyOf(mesh,section);
+  const surface = connectedSurfaces(mesh);
+  const inside:Record<string,number> = {};
+  let self = 0, firstSelf = -1;
   const pairs = h.shells.flatMap((a,i)=>h.shells.slice(i+1).map(b=>({
     a,b,pair:a.name+'/'+b.name,
     seam:joined.has(a.name+'/'+b.name) || joined.has(b.name+'/'+a.name),
@@ -59,6 +62,14 @@ export function deformationAudit(g:Garment) {
         byGroup[name] = (byGroup[name] ?? 0)+1;
       }
       h.refit(p);
+      for (const {name,root} of h.shells) {
+        crossings(p,root,root,(a,b)=>{
+          if (surface[a.a]!==surface[b.a]) return;
+          if (!self) firstSelf = t;
+          self++;
+          inside[name] = (inside[name]??0)+1;
+        });
+      }
       for (const {a,b,pair} of loose) {
         const n = crossings(p,a.root,b.root);
         if (!n) continue;
@@ -82,6 +93,11 @@ export function deformationAudit(g:Garment) {
         foldedTriangles: {
           boundMax:0, peak,total,peakAt,byGroup,samples:frames,
           trianglesPerPose:mesh.indices.length/3,pass:total===0 && frames>0,
+        },
+        selfCrossings: {
+          boundMax:0, total:self, firstTick:firstSelf, bySection:inside, samples:frames,
+          surfaces:new Set(surface).size, pass:frames>0 && self===0,
+          method:'Strict non-adjacent triangle crossings within each section of a connected mesh. Separate pieces in the same section, such as studs set into leather, are excluded.',
         },
         clothing: {
           boundMaxMm:10,maxDepthMm:maxDepth,samples:frames,
