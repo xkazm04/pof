@@ -78,7 +78,8 @@ export function charactersCollection(game: FloorGame, snap: Snap, area: FloorL0A
       moveset: 'unknown', ai: 'unknown',
     };
     if (hasVoice) cov.voice = voiceCoverage(voices.get(c.id));
-    const detail = compact(Object.fromEntries(['visual', 'animation', 'sound'].map((k) => [k, trunc(items(k).map((i) => `${i.label}: ${i.state}`).join('; '), 4000)])));
+    // Keyed by the coverage column it explains, so a cell can show what stands behind its state.
+    const detail = compact(Object.fromEntries(([['art', 'visual'], ['animations', 'animation'], ['audio', 'sound']] as const).map(([col, k]) => [col, trunc(items(k).map((i) => `${i.label}: ${i.state}`).join('; '), 4000)])));
     return compact({ id: c.id, name: c.name, subtitle: trunc(c.role, 4000), role: trunc(c.role, 4000), acts: c.acts, image: imagePath(game, c.image), coverage: cov, detail }) as Row;
   });
   return { gameId: game.id, node: 'characters', title: area?.label ?? 'Characters', source: `GET /api/games/${game.id}/status production.characters`, real: true, kindHint: 'library', rows, facets };

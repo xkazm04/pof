@@ -51,6 +51,7 @@ const SHORT_FACET: Readonly<Record<string, string>> = {
 
 /** The column heading for a facet (the prototype's `shortFacet`). */
 export function shortFacet(f: Facet): string {
+  if (/^dialogue and voice$/i.test(f.label)) return 'Dialogue';
   if (f.key === 'art') return f.label.includes('Art /') ? 'Art / icon' : f.label === 'Icon' ? 'Icon' : 'Art';
   if (f.key === 'asset') return f.label === 'Audio produced' ? 'Audio' : f.label === 'Lines recorded' ? 'Recorded' : 'Produced';
   return SHORT_FACET[f.key] ?? f.label;

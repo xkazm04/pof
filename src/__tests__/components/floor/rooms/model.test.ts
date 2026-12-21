@@ -16,7 +16,9 @@ describe('room catalog', () => {
   it('indexes owner facets, gaps and unknowns honestly (unknown is never a gap)', () => {
     expect(idx.fs.map((f) => f.key)).toEqual(['lore', 'art', 'animations', 'audio', 'voice', 'moveset', 'ai']);
     const rivet = idx.entries.find((d) => d.id === 'rivet');
-    expect(rivet?.unsure).toBe(true);
+    // Moveset and AI are measured by nothing: the room's fact, so it does not make every record unknown.
+    expect(idx.measured).toEqual([true, true, true, true, true, false, false]);
+    expect(rivet?.unsure).toBe(false);
     expect(rivet?.gap).toBe(true);
     expect(idx.scan).toHaveLength(idx.entries.length);
   });
@@ -29,10 +31,14 @@ describe('room catalog', () => {
     expect(passes(idx.entries[0], { '@lore': 'done' })).toBe(idx.entries[0].row.coverage.lore === 'done');
   });
 
-  it('libraries open on incomplete; a located row is shown on its page with everything', () => {
-    const v = initialView(idx, 'library');
+  it('libraries open on incomplete when that hides something; a located row is shown on its page with everything', () => {
+    // Every character has a gap: a filter that hides nothing is not switched on.
+    expect(initialView(idx, 'library').show).toBe('all');
+    const enemies = indexRoom(coll('enemies'));
+    const v = initialView(enemies, 'library');
     expect(v.show).toBe('gaps');
-    const d = deriveView(idx, v);
+    const d = deriveView(enemies, v);
+    expect(d.counts.gaps + d.counts.clear + d.counts.unknown).toBe(d.counts.all);
     expect(d.visible.every((e) => e.gap)).toBe(true);
     const at = locate(idx, 'library', idx.entries[5]);
     expect(at.show).toBe('all');

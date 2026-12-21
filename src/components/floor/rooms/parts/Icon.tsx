@@ -21,6 +21,10 @@ const PATHS = {
   check: 'M5 12l5 5L20 6',
   expand: 'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',
   chart: 'M4 5v14h17M9 14V8m5 6V3m5 11v-4',
+  grid: 'M3 4h7v7H3zM14 4h7v7h-7zM3 14h7v6H3zM14 14h7v6h-7z',
+  cards: 'M3 5h18v14H3zM3 10h18M8 14h8',
+  up: 'M12 20V5m-6 6 6-6 6 6',
+  down: 'M12 4v15m-6-6 6 6 6-6',
 } as const;
 
 export type IconName = keyof typeof PATHS;

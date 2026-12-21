@@ -84,6 +84,8 @@ const GROUP_KEY: Readonly<Record<string, string>> = { items: 'type', bestiary: '
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {});
+/** A step's own check, in words. */
+const CHECK_WORDS: Readonly<Record<string, string>> = { pass: 'check passed', fail: 'check failed', deferred: 'check waiting', pending: 'not checked yet' };
 const scalar = (v: unknown): string | number | boolean | undefined =>
   typeof v === 'string' ? trunc(v, 600) : typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'boolean' ? v : undefined;
 
@@ -152,11 +154,13 @@ export function catalogCollection(game: FloorGame, cat: CatalogSummary, area: Fl
     for (const st of steps) {
       const a = arts.get(`${e.id}\u0000${st}`);
       const j = judged.get(`${e.id}\u0000${st}`);
-      if (!a) { coverage[`step:${st}`] = 'missing'; detail[`step:${st}`] = 'no artifact (not wired)'; continue; }
+      if (!a) { coverage[`step:${st}`] = 'missing'; detail[`step:${st}`] = 'nothing made yet'; continue; }
       let cov: L1Coverage = a.status === 'pass' ? 'done' : 'partial';
-      let d = `${a.status}${a.tier ? ` ${a.tier}` : ''}${a.status !== 'pass' && a.reason ? `: ${trunc(a.reason, 110)}` : ''}`;
-      const older = j && j.contentHash !== a.contentHash ? ' (verdict on an older revision)' : '';
-      if (j?.verdict === 'fail') { cov = 'partial'; d += `; judge ${j.judge} fail ${j.score}${older}`; } else if (j?.verdict === 'pass') d += `; judge ${j.judge} pass${older}`;
+      // In words: the reader sees this beside the step's state, never the ladder tier or the judge's id.
+      let d = `${CHECK_WORDS[a.status] ?? a.status}${a.status !== 'pass' && a.reason ? `: ${trunc(a.reason, 110)}` : ''}`;
+      const older = j && j.contentHash !== a.contentHash ? ', on an older version' : '';
+      const review = j?.judge.includes('vlm') ? 'picture review' : 'review';
+      if (j?.verdict === 'fail') { cov = 'partial'; d += `; ${review} scored ${j.score}, not passed${older}`; } else if (j?.verdict === 'pass') d += `; ${review} passed${older}`;
       coverage[`step:${st}`] = cov;
       detail[`step:${st}`] = trunc(d, 4000) ?? a.status;
     }

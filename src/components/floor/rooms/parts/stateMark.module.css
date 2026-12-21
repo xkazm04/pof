@@ -14,6 +14,8 @@
 .state[data-state='partial'],
 .state[data-state='proposed'] { color: var(--partial-ink); }
 
+.bare { opacity: .62; }
+
 .dot {
   font: 700 12px/1 var(--font-label);
   font-style: normal;
@@ -58,6 +60,5 @@
 .pill[data-state='n/a'] { color: var(--ink-3); }
 
 @media (min-width: 1650px) {
-  .state { font-size: 14px; }
   .legend .state { font-size: 12px; }
 }

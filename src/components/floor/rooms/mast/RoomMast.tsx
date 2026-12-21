@@ -47,12 +47,14 @@ export function RoomMast({ group, eyebrow, title, symbol, figures, sourceLabel, 
         </div>
         <div className={s.idtext}>
           <div className={s.eyebrow}><i />{eyebrow}</div>
-          <h1 className={title.length > 15 ? `${s.title} ${s.long}` : s.title} tabIndex={-1}>{title}</h1>
-          {figures}
-          <button type="button" className={s.dataLink} onClick={onSource}>
-            <Icon name="info" size={15} />
-            {sourceLabel}
-          </button>
+          <h1 className={title.length > 17 ? `${s.title} ${s.long}` : s.title} tabIndex={-1}>{title}</h1>
+          <div className={s.standing}>
+            {figures}
+            <button type="button" className={s.dataLink} onClick={onSource}>
+              <Icon name="info" size={14} />
+              {sourceLabel}
+            </button>
+          </div>
         </div>
       </div>
       {side}

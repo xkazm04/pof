@@ -1,7 +1,8 @@
 /**
- * The room's rail (the prototype's `l1.js` `rail`, C/1 layout): the way back to the plan (Esc), "You are here", the
+ * The room's rail: the way back to the plan (Esc), "You are here", the
  * wing's rooms with their symbol and figure (an unmeasured room shows its honesty glyph, never a number), the
- * Graphics door, and the `[ ]` hint. The rail keeps its locator; only the L0 minimap was removed (owner).
+ * Graphics door. The rail keeps its locator; only the L0 minimap was removed (owner). `[ ]` is named in the footer,
+ * beside the rooms it goes to.
  */
 import type { PlacedRoom, Plan } from '../../plan/draft';
 import type { ArtResolver } from '../../plan/symbols';
@@ -76,7 +77,6 @@ export function RoomRail({ current, group, wing, rooms, plan, art, graphics, onB
           <Chevron dir="right" size={14} />
         </button>
       )}
-      <div className={s.railfoot}><kbd className={s.kbd}>[</kbd><kbd className={s.kbd}>]</kbd> previous / next</div>
     </aside>
   );
 }

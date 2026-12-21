@@ -1,17 +1,20 @@
 'use client';
 
 /**
- * The Punchcard's coverage strip (the prototype's `room.js` `score`, `indicate`, `scrub`): one track per facet over the
- * WHOLE room, every entry one cell in pattern order, so shared x positions show combinations of gaps; the gap count
- * per facet at the right (`?` when nothing measures it). Point to inspect, click to locate; the slider is keyboard
- * reachable (the room's keymap moves it). Rows elsewhere mark their position through the `indicate` handle, without
- * re-rendering the strip.
+ * The Punchcard's coverage strip: one track per measured column over the WHOLE room, every record one cell, ordered by
+ * progress, so each track fills from the left like a progress bar and shared x positions show combinations of gaps.
+ * What is missing is an empty track, so a room where little exists reads as empty, not as a wall of cells. Done / of
+ * how many at the right; the next gap in words on top; columns nothing measures are named once below instead of
+ * drawn. Point to inspect, click to locate; the slider is keyboard reachable (the room's keymap moves it). Rows
+ * elsewhere mark their position through the `indicate` handle, without re-rendering the strip.
  */
 import { memo, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
 import { COVERAGE_STATE } from '@/lib/floor/states';
 import type { Entry, RoomIndex } from '../model/catalog';
+import { nextGap, tallies } from '../model/gap';
 import { fmt } from '../model/text';
 import type { HintApi } from '../parts/useHint';
+import { Icon } from '../parts/Icon';
 import { cssVars } from '../parts/cssVars';
 import { stripTracks } from './stripRuns';
 import s from './strip.module.css';
@@ -26,7 +29,9 @@ export interface StripHandle {
   isSlider: (el: Element | null) => boolean;
 }
 
-const LEGEND = ['missing', 'partial', 'done', 'unknown', 'n/a'] as const;
+const LEGEND = ['done', 'partial', 'missing', 'unknown', 'n/a'] as const;
+/** Up to this many records a cell is wide enough to be told from its neighbour. */
+const CELLS_UP_TO = 60;
 const pct = (n: number) => `${n}%`;
 
 export interface CoverageStripProps {
@@ -35,22 +40,27 @@ export interface CoverageStripProps {
   hint: HintApi;
   onLens: (facet: number) => void;
   onLocate: (d: Entry) => void;
+  /** Opens the rows of the next gap. */
+  onGap: (facet: number, state: 'missing' | 'partial', first: Entry) => void;
   /** Describes an entry for the slider's value text and the hint. */
   describe: (d: Entry) => string;
   ref?: Ref<StripHandle>;
 }
 
-export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, hint, onLens, onLocate, describe, ref }: CoverageStripProps) {
+export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, hint, onLens, onLocate, onGap, describe, ref }: CoverageStripProps) {
   const scan = index.scan;
   const count = scan.length;
   const tracks = useMemo(() => stripTracks(scan, index.fs.length), [scan, index.fs.length]);
   const pos = useMemo(() => new Map(scan.map((d, i) => [d, i])), [scan]);
-  const legend = useMemo(() => LEGEND.filter((st) => scan.some((d) => d.states.includes(st))), [scan]);
+  const stand = useMemo(() => tallies(index), [index]);
+  const gap = useMemo(() => nextGap(index, stand), [index, stand]);
+  const shown = index.fs.map((_, i) => i).filter((i) => index.measured[i]);
+  const unmeasured = index.fs.map((_, i) => i).filter((i) => !index.measured[i]);
+  const legend = useMemo(() => LEGEND.filter((st) => scan.some((d) => d.states.some((x, i) => x === st && index.measured[i]))), [scan, index]);
   const slider = useRef<HTMLDivElement>(null);
   const cursor = useRef<HTMLElement>(null);
   const label = useRef<HTMLSpanElement>(null);
   const selected = useRef(0);
-  const idle = count < 10 ? 'Select an entry' : 'Point to inspect \u00B7 Click to locate';
 
   const place = (at: number, width: number, text: string) => {
     const c = cursor.current;
@@ -62,7 +72,7 @@ export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, h
   };
   const clear = () => {
     if (cursor.current) cursor.current.hidden = true;
-    if (label.current) label.current.textContent = idle;
+    if (label.current) label.current.textContent = '';
   };
   const scrub = (i: number, x: number, y: number) => {
     if (!count) return;
@@ -97,44 +107,57 @@ export const CoverageStrip = memo(function CoverageStrip({ index, shortLabels, h
   }));
 
   return (
-    <section className={s.box} data-role="l1-coverage-strip" aria-label="Coverage of the whole room">
+    <section className={s.box} data-role="l1-coverage-strip" aria-label={`Coverage of all ${fmt(count)} records`}>
       <div className={s.top}>
-        <b>{`All ${fmt(count)} \u00B7 Coverage`}</b>
-        <span ref={label} className={s.label}>{idle}</span>
-        <b>Gaps</b>
+        {gap ? (
+          <button type="button" className={s.gap} data-role="l1-next-gap" onClick={() => onGap(gap.facet, gap.state, gap.first)}
+            data-hint={`Shows these ${fmt(gap.count)} rows. First: ${gap.first.name}`}>
+            <span>Next gap</span>
+            <b>{shortLabels[gap.facet]}</b>
+            {`${fmt(gap.count)} of ${fmt(gap.of)} ${gap.state === 'missing' ? 'not started' : 'started, not done'}`}
+            <Icon name="right" size={13} />
+          </button>
+        ) : <span className={s.gap}><b>{shown.length ? 'No measured gaps' : 'Nothing measures these records yet'}</b></span>}
+        <span ref={label} className={s.label} />
+        {shown.length > 0 && <b className={s.doneHead}>Done</b>}
       </div>
-      <div className={s.graph} style={cssVars({ '--units': Math.min(96, count) })}>
-        {index.fs.map((f, i) => (
-          <div key={f.key} className={s.track} data-role="l1-strip-track">
-            <button type="button" onClick={() => onLens(i)} data-hint={`Filter ${f.label} \u00B7 ${tracks[i].gaps} incomplete, ${tracks[i].unknown} unknown`}>{shortLabels[i]}</button>
-            <div className={s.ribbon}>
-              {tracks[i].runs.map((r) => (
-                <i key={r.from} data-state={r.state} style={{ left: pct((r.from * 100) / count), width: pct(((r.to - r.from) * 100) / count) }} />
-              ))}
+      {shown.length > 0 && (
+        <div className={s.graph} style={cssVars({ '--units': count })} data-cells={count <= CELLS_UP_TO ? '' : undefined}>
+          {shown.map((i) => (
+            <div key={index.fs[i].key} className={s.track} data-role="l1-strip-track">
+              <button type="button" onClick={() => onLens(i)} data-hint={`Filter ${index.fs[i].label}\n${fmt(stand[i].done)} done \u00B7 ${fmt(stand[i].partial)} partial \u00B7 ${fmt(stand[i].missing)} missing${stand[i].unknown ? ` \u00B7 ${fmt(stand[i].unknown)} unknown` : ''}`}>{shortLabels[i]}</button>
+              <div className={s.ribbon}>
+                {tracks[i].runs.map((r) => (
+                  <i key={r.from} data-state={r.state} style={{ left: pct((r.from * 100) / count), width: pct(((r.to - r.from) * 100) / count) }} />
+                ))}
+              </div>
+              <button type="button" onClick={() => onLens(i)} aria-label={`Filter ${index.fs[i].label}: ${stand[i].done} of ${stand[i].total - stand[i].na} done`}>
+                <b>{fmt(stand[i].done)}</b>{`/${fmt(stand[i].total - stand[i].na)}`}
+              </button>
             </div>
-            <button type="button" onClick={() => onLens(i)} aria-label={`Filter ${f.label}`}>{tracks[i].unknown === count ? '?' : fmt(tracks[i].gaps)}</button>
+          ))}
+          <div
+            ref={slider}
+            role="slider"
+            tabIndex={0}
+            aria-label="Scan all records by coverage, Enter to locate"
+            aria-valuemin={1}
+            aria-valuemax={count}
+            aria-valuenow={1}
+            data-scan=""
+            className={s.slider}
+            onPointerMove={(e) => scrub(atPointer(e.clientX), e.clientX, e.clientY)}
+            onPointerLeave={() => { clear(); hint.hide(); }}
+            onBlur={() => { clear(); hint.hide(); }}
+            onClick={(e) => { scrub(atPointer(e.clientX), e.clientX, e.clientY); onLocate(scan[selected.current]); clear(); hint.hide(); }}
+          >
+            <em ref={cursor} hidden />
           </div>
-        ))}
-        <div
-          ref={slider}
-          role="slider"
-          tabIndex={0}
-          aria-label="Scan all entries by coverage, Enter to locate"
-          aria-valuemin={1}
-          aria-valuemax={count}
-          aria-valuenow={1}
-          data-scan=""
-          className={s.slider}
-          onPointerMove={(e) => scrub(atPointer(e.clientX), e.clientX, e.clientY)}
-          onPointerLeave={() => { clear(); hint.hide(); }}
-          onBlur={() => { clear(); hint.hide(); }}
-          onClick={(e) => { scrub(atPointer(e.clientX), e.clientX, e.clientY); onLocate(scan[selected.current]); clear(); hint.hide(); }}
-        >
-          <em ref={cursor} hidden />
         </div>
-      </div>
+      )}
       <div className={s.key}>
         {legend.map((st) => <span key={st}><i data-state={st} />{COVERAGE_STATE[st].word}</span>)}
+        {unmeasured.length > 0 && <span className={s.unmeasured}>{`Not measured yet: ${unmeasured.map((i) => shortLabels[i]).join(', ')}`}</span>}
       </div>
     </section>
   );

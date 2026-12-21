@@ -5,7 +5,7 @@ import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSo
 import { floorFixture } from '@/lib/floor/fixtures';
 import type { FloorL1 } from '@/lib/floor/types';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); window.localStorage.clear(); window.history.replaceState(null, '', '/'); });
 
 function mount(gameId: string, room: string, extra: Partial<RoomPageProps> = {}) {
   const props: RoomPageProps = { source: fixtureSource, gameId, room, onOpen: vi.fn(), onBack: vi.fn(), onRoom: vi.fn(), theme: null, ...extra };
@@ -25,26 +25,31 @@ function withCollection(gameId: 'rtai' | 'pof', node: string, change: (c: FloorL
 }
 
 describe('RoomPage: the Punchcard (RTAI characters)', () => {
-  it('renders the rail, the mast with the strip, and a table defaulting to incomplete entries', async () => {
+  it('renders the rail, the mast with the strip, and a table of every measured column', async () => {
     const { container: c } = mount('rtai', 'characters');
     await ready(c);
     expect(c.querySelector('[data-role="l1-frame"]')).not.toBeNull();
     expect(text(c, '[data-role="l1-rail"] [aria-current="page"]')).toContain('Characters');
     expect(text(c, '[data-role="l1-mast"] h1')).toBe('Characters');
-    expect(all(c, '[data-role="l1-strip-track"]')).toHaveLength(7);
-    expect(text(c, '[data-role="l1-coverage-strip"]')).toContain('All 8 \u00B7 Coverage');
-    const select = c.querySelector<HTMLSelectElement>('select[aria-label="Coverage"]');
-    expect(select?.value).toBe('gaps');
+    // Moveset and AI are measured by nothing: named once in the mast, never drawn as a wall of question marks.
+    expect(all(c, '[data-role="l1-strip-track"]')).toHaveLength(5);
+    expect(text(c, '[data-role="l1-coverage-strip"]')).toContain('Not measured yet: Moveset, AI');
+    expect(text(c, '[data-role="l1-next-gap"]')).toContain('Next gap');
+    // All eight are incomplete, so the coverage choice would hide nothing and is not offered.
+    expect(c.querySelector('[data-role="l1-show"]')).toBeNull();
     expect(all(c, '[data-role="l1-table-row"]')).toHaveLength(8);
-    expect(all(c, '[data-role="l1-facet-cell"]').length).toBe(8 * 7);
+    expect(all(c, '[data-role="l1-facet-cell"]').length).toBe(8 * 5);
   });
 
-  it('shows the Open cue only on rows with an L2 page, and a row click opens it', async () => {
+  it('a row with a record page is a link to it with the one cue; a row without one unfolds in place', async () => {
     const { container: c, props } = mount('rtai', 'characters');
     await ready(c);
     const rows = all(c, '[data-role="l1-table-row"]');
     const cued = rows.filter((r) => r.querySelector('[data-role="l1-open-cue"]'));
     expect(cued.map((r) => r.querySelector('b')?.textContent)).toEqual(['Rivet', 'Dent']);
+    expect(cued[0].getAttribute('href')).toBe('/layout?v=cockpit&g=rtai&at=characters/character:rivet');
+    fireEvent.click(cued[0], { ctrlKey: true });
+    expect(props.onOpen).not.toHaveBeenCalled();
     fireEvent.click(cued[0]);
     expect(props.onOpen).toHaveBeenCalledWith('characters', 'character', 'rivet');
     const plain = rows.find((r) => !r.querySelector('[data-role="l1-open-cue"]'));
@@ -93,7 +98,7 @@ describe('RoomPage: the Punchcard (RTAI characters)', () => {
     const { container: c } = mount('rtai', 'weapons', { source });
     await ready(c);
     expect(all(c, '[data-role="l1-table-row"]')).toHaveLength(1);
-    expect(text(c, '[data-role="l1-pager"]')).toContain('7 complete hidden \u00B7 Show all');
+    expect(text(c, '[data-role="l1-pager"]')).toContain('6 complete, 1 unknown hidden \u00B7 Show all');
   });
 });
 
@@ -114,10 +119,10 @@ describe('RoomPage: the story group (RTAI)', () => {
     expect(text(c, '[data-role="l1-mast"]')).toContain('13 items');
   });
 
-  it('quests: the Dialogue / voice column, then the Dialogue lines view', async () => {
+  it('quests: the Lines written column, then the Dialogue lines view', async () => {
     const { container: c } = mount('rtai', 'quests');
     await ready(c);
-    expect(text(c, '[data-role="l1-table-head"]')).toContain('Dialogue / voice');
+    expect(text(c, '[data-role="l1-table-head"]')).toContain('Lines written');
     expect(text(c, '[data-role="l1-mast"]')).toMatch(/1\s*quest.*6\s*beats.*8\s*lines/);
     const lines = all(c, 'button').find((b) => /Dialogue lines/.test(b.textContent ?? ''));
     fireEvent.click(lines as HTMLElement);
@@ -133,16 +138,15 @@ describe('RoomPage: the story group (RTAI)', () => {
     expect(all(c, '[data-role="l1-rail"] nav button').some((b) => /Dialogue/.test(b.textContent ?? ''))).toBe(false);
   });
 
-  it('achievements: Block and Unlocks-on columns, the planned row, every row opening its L2 (no inline panel)', async () => {
+  it('achievements: three cards with their block and trigger, the planned note, each opening its L2', async () => {
     const { container: c, props } = mount('rtai', 'achievements');
     await ready(c);
-    const head = text(c, '[data-role="l1-table-head"]');
-    expect(head).toContain('Block');
-    expect(head).toContain('Unlocks on');
+    expect(text(c, '[data-role="l1-cards"]')).toContain('Block');
+    expect(text(c, '[data-role="l1-cards"]')).toContain('Unlocks on');
     expect(c.textContent).toContain('30-38 planned in all');
-    const rows = all(c, '[data-role="l1-table-row"]');
+    const rows = all(c, '[data-role="l1-card"]');
     expect(rows).toHaveLength(3);
-    expect(c.querySelector('[aria-label^="Coverage evidence"]')).toBeNull();
+    expect(c.querySelector('[data-role="l1-controls"]')).toBeNull();
     fireEvent.click(rows[0]);
     expect(props.onOpen).toHaveBeenCalledWith('achievements', 'achievement', 'ACH_CLOCKED_OUT');
   });
@@ -167,10 +171,10 @@ describe('RoomPage: info rooms, empty rooms, other games', () => {
     const pof = mount('pof', 'items');
     await ready(pof.container);
     expect(all(pof.container, '[data-role="l1-table-row"]').length).toBeGreaterThan(0);
-    expect(pof.container.textContent).toContain('Pipeline');
+    expect(pof.container.textContent).toMatch(/\d+ steps/);
     cleanup();
     const castra = mount('castra-clausa', 'characters');
     await ready(castra.container);
-    expect(all(castra.container, '[data-role="l1-table-row"]')).toHaveLength(4);
+    expect(all(castra.container, '[data-role="l1-card"]')).toHaveLength(4);
   });
 });

@@ -1,0 +1,95 @@
+'use client';
+
+/**
+ * A room whose rows are pictures, as a contact sheet: every picture at a size it can be judged at, its name, and the
+ * state of each measured column under it. A row with no picture keeps its place and says so. The same links, the same
+ * one tab stop and the same way back as the table (the arrows move in the grid).
+ */
+import { useLayoutEffect, useRef, useState } from 'react';
+import { normalizeState } from '@/lib/floor/states';
+import type { Entry } from '../model/catalog';
+import type { Place } from '../model/listUrl';
+import { Icon } from '../parts/Icon';
+import { StateWord } from '../parts/StateMark';
+import { describeEntry, PICTURE_W, pictureOf, RecordLink, type RowCtx } from './PunchRow';
+import s from './pictures.module.css';
+
+export interface PicturesProps {
+  rows: readonly Entry[];
+  ctx: RowCtx;
+  sel: string | null;
+  place: Place | null;
+  onRow: (d: Entry, top: number) => void;
+  /** A picture without a record page opens at size. */
+  onImage: (d: Entry) => void;
+  onHover: (d: Entry | null, pattern: boolean) => void;
+}
+
+export function Pictures({ rows, ctx, sel, place, onRow, onImage, onHover }: PicturesProps) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [stop, setStop] = useState(() => Math.max(0, rows.findIndex((d) => d.id === place?.id)));
+  const returned = useRef(false);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (returned.current || !el || !place) return;
+    returned.current = true;
+    el.scrollTop = place.top;
+    el.querySelector<HTMLElement>('[data-pick][tabindex="0"]')?.focus({ preventScroll: true });
+  }, [place]);
+  const tab = stop < rows.length ? stop : 0;
+  const measured = ctx.cols;
+  /** Up to a dozen pictures fill the page at a larger size. */
+  const few = rows.length <= 12;
+
+  return (
+    <div ref={scroller} className={s.scroll} data-role="l1-scroller" onPointerLeave={() => onHover(null, false)}>
+      <div className={s.grid} data-grid="" data-few={few ? '' : undefined}>
+        {rows.map((d, i) => {
+          const src = pictureOf(d, ctx, few ? PICTURE_W.card : PICTURE_W.tile);
+          const href = ctx.hrefOf(d);
+          const line = describeEntry(d, ctx);
+          const props = {
+            className: d.id === sel ? `${s.tile} ${s.picked}` : s.tile,
+            'data-pick': i, 'data-key': d.index, 'data-role': 'l1-picture', tabIndex: i === tab ? 0 : -1,
+            onFocus: () => { setStop(i); onHover(d, false); },
+            onPointerEnter: () => onHover(d, false),
+          };
+          const body = (
+            <>
+              <Frame src={src} />
+              <span className={s.words}>
+                <b data-hint={line ? `${d.name}\n${line}` : d.name}>{d.name}</b>
+                <span className={s.states}>
+                  {measured.map((j) => (
+                    <span key={ctx.fs[j].key} className={s.state} data-state={normalizeState(d.states[j])}>
+                      {measured.length > 1 && <em>{ctx.shortLabels[j]}</em>}<StateWord raw={d.states[j]} />
+                    </span>
+                  ))}
+                  <Icon name={href ? 'right' : 'expand'} size={14} className={s.cue} />
+                </span>
+              </span>
+            </>
+          );
+          const open = () => onRow(d, scroller.current?.scrollTop ?? 0);
+          return href
+            ? <RecordLink key={d.id} {...props} href={href} onOpen={open}>{body}</RecordLink>
+            : <button key={d.id} type="button" {...props} disabled={!src} onClick={() => onImage(d)}>{body}</button>;
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The picture, what replaces it when there is none, and a quiet pulse while a large sheet is on its way. */
+function Frame({ src }: { src: string | null }) {
+  const [at, setAt] = useState<{ src: string; ok: boolean } | null>(null);
+  const seen = at?.src === src ? at : null;
+  if (!src || seen?.ok === false) return <span className={s.frame}><span className={s.none}><Icon name="photo" size={22} />{src ? 'The file could not be read' : 'No picture yet'}</span></span>;
+  return (
+    <span className={s.frame} data-loading={seen ? undefined : ''}>
+      {/* A game file served as it is by the media route; next/image would re-encode it. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onLoad={() => setAt({ src, ok: true })} onError={() => setAt({ src, ok: false })} />
+    </span>
+  );
+}

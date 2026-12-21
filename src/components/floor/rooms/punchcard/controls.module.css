@@ -1,7 +1,6 @@
-/* Room controls (prototype room.css .controls .modes .aux, common.css .local .quiet .square .solid .ftag select kbd,
-   story.css .viewtabs). Shared by the Punchcard, the economy ledger, the reports and the sheets. Tokens only. */
-.controls { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-.controls > .local { flex: 1; max-width: 570px; }
+/* Room controls, shared by the Punchcard, the economy ledger, the reports and the sheets. Tokens only. */
+.controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.controls > .local { flex: 1 1 150px; max-width: 460px; }
 
 .kbd {
   font: 500 12px/1 var(--font-ui);
@@ -25,7 +24,7 @@
   border: 1px solid var(--line-2);
   border-radius: var(--radius-s);
   padding: 0 10px;
-  height: 37px;
+  height: 34px;
   color: var(--ink-3);
 }
 .local:focus-within { box-shadow: 0 0 0 3px var(--focus-halo); border-color: var(--accent-2); }
@@ -40,7 +39,7 @@
   border: 1px solid var(--line-2);
   background: var(--paper);
   color: var(--ink);
-  height: 37px;
+  height: 34px;
   padding: 0 7px;
   border-radius: var(--radius-s);
   font: 600 13px var(--font-ui);
@@ -53,7 +52,7 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 36px;
+  min-height: 34px;
   padding: 0 12px;
   border: 1px solid var(--line-2);
   border-radius: var(--radius-s);
@@ -73,18 +72,18 @@
 .ftag svg { margin-left: 4px; }
 .quiet svg, .square svg, .solid svg, .ftag svg { flex: none; }
 
-.modes { display: flex; background: var(--paper); border: 1px solid var(--line-2); border-radius: var(--radius-s); padding: 3px; gap: 3px; margin-left: auto; }
+.modes { display: flex; background: var(--paper); border: 1px solid var(--line-2); border-radius: var(--radius-s); padding: 2px; gap: 2px; margin-left: auto; }
 .modes button {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 29px;
+  min-height: 28px;
   font: 650 13px var(--font-label);
   color: var(--ink-2);
   border: 0;
   background: none;
   border-radius: calc(var(--radius-s) - 2px);
-  padding: 0 14px;
+  padding: 0 11px;
   white-space: nowrap;
   cursor: pointer;
   transition: background .15s, color .15s;
@@ -92,6 +91,13 @@
 .modes button:hover { background: var(--sky-2); }
 .modes button[aria-pressed='true'] { color: var(--on-accent); background: var(--accent); box-shadow: var(--shadow-1); }
 .modes button span { font: 700 12px var(--font-label); opacity: .8; padding-left: 2px; }
+/* counted choices: the pressed one is a sheet lifted off the tray, so it never competes with the accent switch */
+.segments { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--ground); }
+.segments button { min-height: 28px; padding: 0 10px; border: 0; border-radius: calc(var(--radius-s) - 2px); background: none; color: var(--ink-2); font: 600 13px var(--font-label); white-space: nowrap; cursor: pointer; }
+.segments button span { padding-left: 2px; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.segments button:hover { background: var(--sky-2); }
+.segments button[aria-pressed='true'] { background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--line-2); font-weight: 700; }
+.segments button[aria-pressed='true'] span { color: var(--ink); }
 .viewtabs { margin-left: 0; flex: none; }
 .viewtabs svg { width: 15px; height: 15px; }
 

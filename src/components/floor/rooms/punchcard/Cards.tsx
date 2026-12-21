@@ -1,0 +1,102 @@
+/**
+ * A room with a handful of records, one card each side by side: a table of three rows compares nothing and leaves the
+ * page empty, so each record shows what a table hides in hints: its picture at size, every column with its state and
+ * what stands behind it, then its production steps. The cards share their row lines, so a column still reads across.
+ * A card with a record page is a link to it, with the same chevron as a table row.
+ */
+import { normalizeState } from '@/lib/floor/states';
+import type { Entry } from '../model/catalog';
+import type { AttributeColumn } from '../model/columns';
+import { attributeText } from '../model/columns';
+import { cssVars } from '../parts/cssVars';
+import { ArtImg } from '../parts/ArtImg';
+import { Icon } from '../parts/Icon';
+import { StateGlyph, StateWord } from '../parts/StateMark';
+import { describeEntry, PICTURE_W, pictureOf, RecordLink, Reference, type RowCtx } from './PunchRow';
+import { StoryCell } from './StoryCells';
+import s from './cards.module.css';
+
+export interface CardsProps {
+  rows: readonly Entry[];
+  ctx: RowCtx;
+  attrs: readonly AttributeColumn[];
+  sel: string | null;
+  onRow: (d: Entry) => void;
+  onHover: (d: Entry | null, pattern: boolean) => void;
+}
+
+/** "Sprite: done; Portrait: todo" reads as a line. */
+const spell = (t: string | undefined): string => (t ?? '').replace(/; /g, ' \u00B7 ');
+
+export function Cards({ rows, ctx, attrs, sel, onRow, onHover }: CardsProps) {
+  const cols = rows.length <= 4 ? rows.length : 3;
+  const pictured = rows.some((d) => pictureOf(d, ctx) !== null);
+  return (
+    <div className={s.cards} style={cssVars({ '--cols': Math.max(1, cols) })} data-wide={cols <= 2 ? '' : undefined} data-role="l1-cards" onPointerLeave={() => onHover(null, false)}>
+      {rows.map((d, i) => {
+        const href = ctx.hrefOf(d);
+        const props = {
+          className: `${s.card}${d.id === sel ? ` ${s.picked}` : ''}`,
+          'data-role': 'l1-card', 'data-key': d.index, 'data-pick': i,
+          onPointerEnter: () => onHover(d, false), onFocus: () => onHover(d, false),
+        };
+        const face = <Face d={d} ctx={ctx} attrs={attrs} pictured={pictured} linked={href !== null} />;
+        return href
+          ? <RecordLink key={d.id} {...props} href={href} onOpen={() => onRow(d)}>{face}</RecordLink>
+          : <article key={d.id} {...props}>{face}</article>;
+      })}
+    </div>
+  );
+}
+
+function Face({ d, ctx, attrs, pictured, linked }: { d: Entry; ctx: RowCtx; attrs: readonly AttributeColumn[]; pictured: boolean; linked: boolean }) {
+  const src = pictureOf(d, ctx, PICTURE_W.card);
+  const none = <span className={s.none}><Icon name="photo" size={26} />No picture yet</span>;
+  const facts: [string, string][] = attrs.map((a): [string, string] => [a.label, attributeText(d.row, a.key)]).filter(([, v]) => v !== '');
+  const extra = [...ctx.pre, ...ctx.post];
+  const bare = ctx.fs.map((_, i) => i).filter((i) => !ctx.measured[i]);
+  return (
+    <>
+      <header className={s.head}>
+        {pictured && <span className={s.pic}>{src ? <ArtImg src={src} vacant={none} /> : none}</span>}
+        <span className={s.title}>
+          <h2>{d.name}<Reference d={d} />{linked && <Icon name="right" size={18} className={s.cue} />}</h2>
+          <p>{describeEntry(d, ctx)}</p>
+          {(facts.length > 0 || extra.length > 0) && (
+            <dl className={s.facts}>
+              {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+              {extra.map((c) => <div key={c.key}><dt>{c.label}</dt><dd><StoryCell col={c.key} row={d.row} ctx={ctx.story} /></dd></div>)}
+            </dl>
+          )}
+        </span>
+      </header>
+      <div className={s.lines}>
+        {ctx.cols.map((i) => {
+          const why = spell(d.row.detail?.[ctx.fs[i].key]);
+          return (
+            <div key={ctx.fs[i].key}>
+              <b>{ctx.shortLabels[i]}</b>
+              <StateWord raw={d.states[i]} role="l1-facet-cell" />
+              {why && <small>{why}</small>}
+            </div>
+          );
+        })}
+        {bare.length > 0 && <div className={s.quiet}><b>Not measured</b><span>{bare.map((i) => ctx.shortLabels[i]).join(', ')}</span></div>}
+      </div>
+      {ctx.steps.length > 0 && (
+        <div className={s.steps}>
+          <h3>{`${ctx.steps.length} production steps`}</h3>
+          <ol>
+            {ctx.steps.map((f) => (
+              <li key={f.key} data-state={normalizeState(d.row.coverage[f.key])} data-hint={spell(d.row.detail?.[f.key]) || undefined} data-hint-clip="">
+                <StateGlyph raw={d.row.coverage[f.key]} />
+                <b>{f.label}</b>
+                <span>{spell(d.row.detail?.[f.key])}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </>
+  );
+}

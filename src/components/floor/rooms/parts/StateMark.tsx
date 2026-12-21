@@ -29,6 +29,16 @@ export function StateWord({ raw, className, role }: { raw: string | undefined; c
   );
 }
 
+/** The mark alone, for a column nothing measures (its heading says so): the word stays its accessible name. */
+export function StateGlyph({ raw, role }: { raw: string | undefined; role?: string }) {
+  const st = normalizeState(raw);
+  return (
+    <span className={`${s.state} ${s.bare}`} data-state={st} data-role={role} role="img" aria-label={COVERAGE_STATE[st].word}>
+      <StateDot state={st} />
+    </span>
+  );
+}
+
 /** The legend: one word per state that occurs. */
 export function StateKey({ states, className }: { states: readonly CoverageState[]; className?: string }) {
   return (

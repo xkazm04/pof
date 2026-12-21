@@ -44,10 +44,26 @@ export function useRoomKeys(a: RoomKeyActions): void {
       const el = active();
       return el instanceof HTMLElement && el.matches('[data-pick]') && here() ? el : null;
     };
-    const moveRow = (step: 1 | -1): Run => () => {
+    const pick = (n: number) => live.current.root.current?.querySelector<HTMLElement>(`[data-pick="${n}"]`);
+    /** The grid of pictures a focused picture stands in: the arrows then move in two directions. */
+    const grid = () => row()?.closest<HTMLElement>('[data-grid]') ?? null;
+    const columns = () => {
+      const g = grid();
+      return g ? Math.max(1, getComputedStyle(g).gridTemplateColumns.split(' ').length) : 1;
+    };
+    const moveRow = (step: number): Run => () => {
       const el = row();
-      if (!el) return;
-      live.current.root.current?.querySelector<HTMLElement>(`[data-pick="${Number(el.dataset.pick) + step}"]`)?.focus();
+      if (el) pick(Number(el.dataset.pick) + step)?.focus();
+    };
+    /** Home and End: the list's ends come into view first (only the rows in view are mounted). */
+    const toEnd = (end: boolean): Run => () => {
+      const box = row()?.closest<HTMLElement>('[data-role="l1-scroller"]');
+      if (!box) return;
+      box.scrollTop = end ? box.scrollHeight : 0;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const all = [...box.querySelectorAll<HTMLElement>('[data-pick]')];
+        all[end ? all.length - 1 : 0]?.focus();
+      }));
     };
     const when = (ok: () => boolean, run: Run): Run | undefined => (ok() ? run : undefined);
     return {
@@ -59,12 +75,12 @@ export function useRoomKeys(a: RoomKeyActions): void {
       get 'room.search'() {
         return when(() => here() && live.current.search.current !== null, () => { live.current.search.current?.focus(); live.current.search.current?.select(); });
       },
-      get 'room.up'() { return slider() ? () => live.current.strip.current?.step(1) : row() ? moveRow(-1) : undefined; },
-      get 'room.down'() { return slider() ? () => live.current.strip.current?.step(-1) : row() ? moveRow(1) : undefined; },
-      get 'room.stripNext'() { return when(slider, () => live.current.strip.current?.step(1)); },
-      get 'room.stripPrev'() { return when(slider, () => live.current.strip.current?.step(-1)); },
-      get 'room.stripStart'() { return when(slider, () => live.current.strip.current?.ends('start')); },
-      get 'room.stripEnd'() { return when(slider, () => live.current.strip.current?.ends('end')); },
+      get 'room.up'() { return slider() ? () => live.current.strip.current?.step(1) : row() ? moveRow(-columns()) : undefined; },
+      get 'room.down'() { return slider() ? () => live.current.strip.current?.step(-1) : row() ? moveRow(columns()) : undefined; },
+      get 'room.stripNext'() { return slider() ? () => live.current.strip.current?.step(1) : grid() ? moveRow(1) : undefined; },
+      get 'room.stripPrev'() { return slider() ? () => live.current.strip.current?.step(-1) : grid() ? moveRow(-1) : undefined; },
+      get 'room.stripStart'() { return slider() ? () => live.current.strip.current?.ends('start') : row() ? toEnd(false) : undefined; },
+      get 'room.stripEnd'() { return slider() ? () => live.current.strip.current?.ends('end') : row() ? toEnd(true) : undefined; },
       get 'room.open'() {
         if (slider()) return () => live.current.strip.current?.locate();
         if (inSearch()) return () => live.current.root.current?.querySelector<HTMLElement>('[data-pick], [data-role="l1-dense-ledger-row"]')?.click();

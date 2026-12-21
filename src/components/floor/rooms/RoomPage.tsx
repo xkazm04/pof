@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * L1 room page (port WP-U2; the prototype's `l1.js` frame, `room.js`, `story.js` L1): the rail (back to the plan,
- * "You are here", the wing's rooms, Graphics, `[ ]`) beside the room's workspace (`RoomBody`). The shell renders it
+ * L1 room page: the rail (back to the plan, "You are here", the wing's rooms, Graphics) beside the room's workspace
+ * (`RoomBody`). The shell renders it
  * for `at = { layer: 'room', room }` (the lore room renders `LoreBoard` instead); a merged room (`dialogue`) opens
  * as its host (`quests`) on its Dialogue lines view.
  *
@@ -11,10 +11,12 @@
  * switched on; `null` = the owner switched the game theme off; absent = the game's own theme from the source), and
  * `gameTitle` (the Sources sheet heading).
  */
-import { useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import type { PofTheme } from '@pof-std/contracts';
 import type { FloorSource } from '../data/floorSource';
+import { intentProps, prefetchRecord } from '../data/prefetch';
 import { artResolver, variantFor } from '../plan/symbols';
+import { listOwner, readPlace } from './model/listUrl';
 import { neighbour, roomPlan, wingLabel, wingRooms } from './model/rail';
 import { EmptyRoom } from './EmptyRoom';
 import { RoomBody } from './RoomBody';
@@ -39,12 +41,21 @@ export interface RoomPageProps {
   gameTitle?: string;
 }
 
+/** The list the address carries, or the one a record was opened from. */
+function namedList(): string | null {
+  if (typeof window === 'undefined') return null;
+  const at = listOwner(window.location.search);
+  return at ?? (readPlace(window.history.state, 'dialogue') ? 'dialogue' : null);
+}
+
 export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom, onHall, onFind, theme, gameTitle }: RoomPageProps) {
   const root = useRef<HTMLElement>(null);
   const hint = useHint();
   const load = useRoomData(source, gameId, room, theme);
   const data = load.status === 'ready' ? load.data : null;
   const [view, setView] = useState<{ room: string; v: 'records' | 'lines' } | null>(null);
+  /** The address (or the way back) names the room's second list. */
+  const [guestNamed] = useState(namedList);
 
   const l0 = data?.l0 ?? null;
   const themeOn = data?.theme ?? null;
@@ -60,8 +71,13 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
     const n = neighbour(siblings, shown, dir);
     return n && onRoom ? () => onRoom(n.id) : undefined;
   };
-  const lines = view?.room === shown ? view.v : data?.openedAsGuest ? 'lines' : 'records';
-  const mediaUrl = (path: string) => source.mediaUrl(gameId, path);
+  const lines = view?.room === shown ? view.v : data?.guest && (data.openedAsGuest || guestNamed === data.guest.node) ? 'lines' : 'records';
+  const mediaUrl = useCallback((path: string, w?: number) => source.mediaUrl(gameId, path, w ? { w } : undefined), [source, gameId]);
+  const onIntent = useCallback((to: { kind: string; key: string } | null) => {
+    if (to) intentProps(() => prefetchRecord(source, gameId, shown, to.kind, to.key)).onPointerEnter();
+    else intentProps(() => undefined).onPointerLeave();
+  }, [source, gameId, shown]);
+  const openRecord = useCallback((kind: string, key: string) => onOpen(shown, kind, key), [onOpen, shown]);
   const c = data?.collection;
   const body = Boolean(c && (c.rows.length || c.facts?.length || c.lists?.length || c.cards?.length));
 
@@ -92,7 +108,7 @@ export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom,
               rootRef={root} gameId={gameId} gameTitle={gameTitle ?? data.l0?.meta.title ?? gameId} room={shown}
               home={data.collection} dialogue={data.guest} voice={data.voice} view={lines} onView={(v) => setView({ room: shown, v })}
               index={data.index} sum={sum} wing={wing} group={group} symbol={symbol} hint={hint.api} mediaUrl={mediaUrl}
-              onOpen={(kind, key) => onOpen(shown, kind, key)} onBack={onBack} onPrev={step(-1)} onNext={step(1)}
+              onOpen={openRecord} onIntent={onIntent} onBack={onBack} onPrev={step(-1)} onNext={step(1)}
             />
           ) : (
             <EmptyRoom

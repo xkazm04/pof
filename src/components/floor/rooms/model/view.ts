@@ -1,17 +1,23 @@
 /**
- * The Punchcard's view state and what it derives (the prototype's `room.js` `initial` and `content`): search,
- * coverage select, filters, sort, entries/patterns, page. Pure: the caller memoises `deriveView` on the index and the
- * view, so a keystroke runs one pass over the index and the table renders one page.
+ * The Punchcard's view state and what it derives: search, coverage select, filters, sort, presentation, page. Pure:
+ * the caller memoises `deriveView` on the index and the view, so a keystroke runs one pass over the index and the
+ * table renders one page.
  */
 import { byName, groupBy } from './text';
-import { compileSearch, passes, isRowGap, type Entry, type Filters, type RoomIndex } from './catalog';
+import { compileSearch, passes, isRowGap, STATE_RANK, type Entry, type Filters, type RoomIndex } from './catalog';
+import { compareField, defaultMode, type Mode } from './columns';
 import type { FloorL1 } from '@/lib/floor/types';
 
-export const PAGE_SIZE = 40;
+export type { Mode };
+/** Rows per page. The table mounts only the rows in view, so a page costs the same at 40 or at 100. */
+export const PAGE_SIZE = 100;
 
 export type Show = 'all' | 'gaps' | 'clear' | 'unknown';
-export type Order = 'source' | 'name' | 'work' | 'least';
-export type Mode = 'entries' | 'patterns';
+/**
+ * `source` (relevance while searching), `name`, `work` (most gaps), `least`; `@<facet>` = least progress first;
+ * `<field>` = a row field. A leading `-` reverses any of them.
+ */
+export type Order = string;
 
 export interface PunchView {
   q: string;
@@ -19,21 +25,20 @@ export interface PunchView {
   mode: Mode;
   order: Order;
   page: number;
-  /** The row whose inspector is open (rows without an L2), or the row located from the strip. */
+  /** The row whose inspector is open (rows without a record page), or the row located from the strip. */
   sel: string | null;
   pattern: string | null;
   act: string | null;
   show: Show;
-  mini: boolean;
 }
 
-/** Libraries open on their measured gaps when any exist (owner: "showing by default those not completed"). */
+/** Libraries open on their gaps (owner: "showing by default those not completed"), when that hides anything. */
 export function defaultShow(idx: RoomIndex, kind: FloorL1['kindHint']): Show {
-  return kind === 'library' && idx.gaps > 0 ? 'gaps' : 'all';
+  return kind === 'library' && idx.gaps > 0 && idx.gaps < idx.entries.length && defaultMode(idx) === 'entries' ? 'gaps' : 'all';
 }
 
 export function initialView(idx: RoomIndex, kind: FloorL1['kindHint']): PunchView {
-  return { q: '', filter: {}, mode: 'entries', order: 'source', page: 0, sel: null, pattern: null, act: null, show: defaultShow(idx, kind), mini: false };
+  return { q: '', filter: {}, mode: defaultMode(idx), order: 'source', page: 0, sel: null, pattern: null, act: null, show: defaultShow(idx, kind) };
 }
 
 export interface Derived {
@@ -43,47 +48,71 @@ export interface Derived {
   visible: Entry[];
   /** Patterns of `visible`, largest first. */
   patterns: [string, Entry[]][];
-  /** Incomplete entries before the coverage select applies (the select's count). */
-  gapsBeforeShow: number;
+  /** How many entries each coverage choice would keep, before that choice applies. */
+  counts: Readonly<Record<Show, number>>;
   /** What the table pages over: entries, or patterns in pattern mode. */
   total: number;
   page: number;
   pages: number;
-  /** Complete entries the default Incomplete select hides (the "N complete hidden" footer). */
-  hiddenComplete: number;
+  /** What the Incomplete choice hides (the footer says so and offers it back). */
+  hidden: { complete: number; unknown: number };
 }
 
 const sigOf = (d: Entry) => d.sig;
 
 export function isOverview(idx: RoomIndex, v: PunchView): boolean {
-  return idx.hasActs && v.mode === 'entries' && !v.act && !v.q && !Object.keys(v.filter).length && !v.pattern && v.show === 'all';
+  return idx.hasActs && v.mode === 'acts' && !v.act && !v.q && !Object.keys(v.filter).length && !v.pattern && v.show === 'all';
+}
+
+/** Every record is exactly one of these: something measured is open, or complete, or not known to be either. */
+const kindOf = (d: Entry): Exclude<Show, 'all'> => (d.gap ? 'gaps' : d.unsure ? 'unknown' : 'clear');
+
+const work = (d: Entry) => d.states.filter(isRowGap).length;
+
+/** The sort as a comparator over scored entries; ties always fall back to source order, so an order never shuffles. */
+function comparator(idx: RoomIndex, order: Order, q: string): ((x: [Entry, number], y: [Entry, number]) => number) | null {
+  const desc = order.startsWith('-');
+  const key = desc ? order.slice(1) : order;
+  const sign = desc ? -1 : 1;
+  let by: (x: Entry, y: Entry) => number;
+  if (key === 'source') return q ? (x, y) => y[1] - x[1] || x[0].index - y[0].index : null;
+  if (key === 'name') by = (x, y) => sign * byName(x.name, y.name);
+  else if (key === 'work') by = (x, y) => sign * (work(y) - work(x));
+  else if (key === 'least') by = (x, y) => sign * (work(x) - work(y));
+  else if (key.startsWith('@')) {
+    const i = idx.fs.findIndex((f) => f.key === key.slice(1));
+    if (i < 0) return null;
+    // Gaps first (missing, partial, done), reversed on the second press; what nothing measures stays last both ways.
+    const rank = (d: Entry) => { const r = STATE_RANK[d.states[i]]; return r > 2 ? 9 : desc ? r : 2 - r; };
+    by = (x, y) => rank(x) - rank(y);
+  } else by = compareField(key, desc);
+  return (x, y) => by(x[0], y[0]) || x[0].index - y[0].index;
 }
 
 export function deriveView(idx: RoomIndex, v: PunchView): Derived {
   const overview = isOverview(idx, v);
   const match = compileSearch(v.q, idx.fs);
-  const list = v.act ? idx.storyEntries.filter((d) => d.row.act === v.act) : overview ? idx.acts : idx.entries;
+  const list = v.act ? idx.storyEntries.filter((d) => d.row.act === v.act) : overview ? idx.acts : idx.storyEntries;
+  const filtered = Object.keys(v.filter).length > 0;
   let scored: [Entry, number][] = [];
+  const counts = { all: 0, gaps: 0, clear: 0, unknown: 0 };
   for (const d of list) {
     const n = match(d);
-    if (n >= 0 && passes(d, v.filter) && (!v.pattern || d.sig === v.pattern)) scored.push([d, n]);
+    if (n < 0 || (filtered && !passes(d, v.filter)) || (v.pattern && d.sig !== v.pattern)) continue;
+    scored.push([d, n]);
+    counts.all++;
+    counts[kindOf(d)]++;
   }
-  const gapsBeforeShow = scored.reduce((t, [d]) => t + (d.gap ? 1 : 0), 0);
-  if (v.show === 'gaps') scored = scored.filter(([d]) => d.gap);
-  else if (v.show === 'unknown') scored = scored.filter(([d]) => d.unsure);
-  else if (v.show === 'clear') scored = scored.filter(([d]) => !d.gap);
-  const work = (d: Entry) => d.states.filter(isRowGap).length;
-  if (v.order === 'name') scored.sort(([x], [y]) => byName(x.name, y.name));
-  else if (v.order === 'work') scored.sort(([x], [y]) => work(y) - work(x));
-  else if (v.order === 'least') scored.sort(([x], [y]) => work(x) - work(y));
-  else if (v.q) scored.sort((x, y) => y[1] - x[1]);
+  if (v.show !== 'all') scored = scored.filter(([d]) => kindOf(d) === v.show);
+  const cmp = overview ? null : comparator(idx, v.order, v.q);
+  if (cmp) scored.sort(cmp);
   const visible = scored.map(([d]) => d);
   const patterns = v.mode === 'patterns' ? groupBy(visible, sigOf).sort((x, y) => y[1].length - x[1].length) : [];
   const total = v.mode === 'patterns' ? patterns.length : visible.length;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = v.page * PAGE_SIZE >= total ? 0 : v.page;
-  const hiddenComplete = v.show === 'gaps' && v.mode === 'entries' && !overview ? idx.entries.filter((d) => !d.gap).length : 0;
-  return { overview, visible, patterns, gapsBeforeShow, total, page, pages, hiddenComplete };
+  const hidden = v.show === 'gaps' && v.mode !== 'patterns' && !overview ? { complete: counts.clear, unknown: counts.unknown } : { complete: 0, unknown: 0 };
+  return { overview, visible, patterns, counts, total, page, pages, hidden };
 }
 
 /** The page of entries (or patterns) the table renders. */
@@ -93,20 +122,21 @@ export function pageOf<T>(items: readonly T[], page: number): T[] {
 
 /** The view after locating one entry (the strip click, a Find hit): all entries, its page, it selected. */
 export function locate(idx: RoomIndex, kind: FloorL1['kindHint'], d: Entry): PunchView {
-  const v: PunchView = { ...initialView(idx, kind), show: 'all', sel: d.id };
+  const first = initialView(idx, kind);
+  const v: PunchView = { ...first, show: 'all', sel: d.id, mode: first.mode === 'acts' ? 'entries' : first.mode };
   if (idx.hasActs && d.row.kind !== 'act') v.act = typeof d.row.act === 'string' ? d.row.act : null;
-  const list = idx.hasActs ? (v.act ? idx.storyEntries.filter((x) => x.row.act === v.act) : idx.acts) : idx.entries;
+  const list = v.act ? idx.storyEntries.filter((x) => x.row.act === v.act) : idx.storyEntries;
   v.page = Math.max(0, Math.floor(list.indexOf(d) / PAGE_SIZE));
   return v;
 }
 
-/** The pattern's name in words (the prototype's `patternName`). */
+/** The pattern's name in words. */
 export function patternName(idx: RoomIndex, d: Entry, short: (i: number) => string): string {
   const names = (s: string) => idx.fs.map((_, i) => i).filter((i) => d.states[i] === s).map(short).join(', ');
   const missing = names('missing');
   const partial = names('partial');
-  if (!missing && !partial) return d.unsure ? 'No measured gaps \u00B7 Some unknowns' : 'All applicable facets done';
-  if (d.states.every((s) => s === 'missing')) return 'All facets missing';
-  if (d.states.every((s) => s === 'partial')) return 'All facets partial';
+  if (!missing && !partial) return d.unsure ? 'No measured gaps \u00B7 Some unknowns' : 'Everything that applies is done';
+  if (d.states.every((s) => s === 'missing')) return 'Nothing started';
+  if (d.states.every((s) => s === 'partial')) return 'Everything started, nothing done';
   return [missing ? `Missing ${missing}` : '', partial ? `Partial ${partial}` : ''].filter(Boolean).join(' \u00B7 ');
 }

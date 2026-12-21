@@ -1,56 +1,51 @@
-/* A story room's acts (prototype room.css .act-grid .act-line .act-num .a-title .sequence .act-count, story.css
-   .act-bar .act-n .map-launch). Tokens only. */
+/* A story room's acts, one two-line row each. Tokens only. */
 .scroll { flex: 1; overflow: auto; min-height: 0; }
-.grid { min-width: 730px; }
-.line { display: grid; grid-template-columns: 6% 38% 40% 16%; align-items: center; text-align: left; border-bottom: 1px solid var(--line); }
-.line:not(.heading) { min-height: clamp(68px, 8vh, 92px); }
-.line:hover:not(.heading), .picked { background: var(--wash); }
-.picked { box-shadow: inset 4px 0 var(--accent-2); }
-.line > :first-child, .line > :last-child { text-align: center; }
+.grid { min-width: 860px; }
+.line { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(300px, 1.02fr) 176px; align-items: stretch; border-bottom: 1px solid var(--line); }
+.line:not(.heading) { min-height: 66px; }
+.line:hover:not(.heading) { background: var(--wash); }
 .heading {
   position: sticky;
   top: 0;
   z-index: 3;
-  min-height: 42px;
+  height: 36px;
+  align-items: center;
   background: var(--wash);
   color: var(--ink-2);
   font: 700 13px/1.2 var(--font-label);
   border-bottom: var(--edge);
 }
-.num, .title, .count, .sequence button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; transition: background .15s, box-shadow .15s, transform .15s; }
-.num:focus-visible, .title:focus-visible, .count:focus-visible, .sequence button:focus-visible { outline: 2.5px solid var(--focus); outline-offset: -2px; }
-.num { font: 400 28px/1 var(--font-display); height: 100%; text-align: center; color: var(--accent); }
-.title { text-align: left; padding: 9px 18px 9px 0; display: grid; gap: 3px; }
-.title:hover b { text-decoration: underline; }
-.title b { font: 700 16px/1.2 var(--font-label); }
-.title span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--ink-2); font-size: 13px; line-height: 1.35; }
-.mapLaunch {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font: 650 12px var(--font-label);
-  font-style: normal;
-  color: var(--accent);
-  padding: 2px 7px;
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--paper));
-  background: var(--paper);
-  border-radius: var(--radius-s);
-  vertical-align: 2px;
-  margin-left: 6px;
-}
-.title:hover .mapLaunch { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.sequence { display: flex; gap: 4px; flex-wrap: wrap; padding: 6px; }
-.sequence button { flex: 1; max-width: 32px; min-width: 16px; text-align: center; padding: 3px 0; background: var(--ground); border-radius: 4px; display: flex; justify-content: center; }
-.sequence button:hover { box-shadow: 0 0 0 2px var(--accent); transform: translateY(-2px); }
-.sequence small { flex: 0 0 100%; color: var(--ink-3); font-size: 12px; }
-.count { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; justify-content: stretch; gap: 4px 8px; padding: 0 14px; text-align: left; height: 100%; font-weight: 650; }
+.heading > :first-child { padding-left: 66px; }
+.heading > :nth-child(2) { padding-left: 14px; }
+.heading > :last-child { padding-left: 12px; }
+
+.title, .count, .sequence > * { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; }
+.title:focus-visible, .count:focus-visible, .sequence > :focus-visible { outline: 2.5px solid var(--focus); outline-offset: -2px; }
+.title { display: flex; align-items: center; min-width: 0; text-align: left; }
+.num { flex: none; width: 66px; text-align: center; font: 400 26px/1 var(--font-display); color: var(--accent); }
+.words { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.name { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; }
+.name b { font: 700 16px/1.2 var(--font-label); }
+.name em { display: inline-flex; align-items: center; gap: 3px; font: 650 13px var(--font-label); color: var(--accent); }
+.name small { margin-left: auto; font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; }
+.title:hover em { text-decoration: underline; text-underline-offset: 3px; }
+.sub { color: var(--ink-2); font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.sequence { display: flex; align-items: center; align-content: center; gap: 3px; flex-wrap: wrap; padding: 4px 14px; }
+.sequence > * { flex: 1 1 18px; max-width: 30px; min-width: 18px; padding: 4px 0; background: var(--ground); border-radius: 4px; display: flex; justify-content: center; }
+.sequence > [data-kind='quest'] { box-shadow: inset 0 -2px 0 var(--accent-2); }
+.sequence > :hover { box-shadow: 0 0 0 2px var(--accent); }
+
+.count { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 4px 8px; padding: 0 12px; text-align: left; color: var(--ink-3); }
+.count:hover { background: var(--tint); color: var(--accent); }
 .count svg { grid-row: 1 / 3; grid-column: 2; }
-.bar { display: flex; gap: 1px; height: 8px; border-radius: 2px; overflow: hidden; background: var(--line); min-width: 60px; }
+.bar { display: flex; gap: 1px; height: 7px; border-radius: 2px; overflow: hidden; }
 .bar i { display: block; }
 .bar [data-state='done'] { background: var(--signal-ok); }
-.bar [data-state='partial'] { background: repeating-linear-gradient(135deg, var(--signal-partial) 0 3px, var(--signal-attn) 3px 4px); }
-.bar [data-state='missing'] { background: var(--line); border: 1px solid var(--line-2); }
+.bar [data-state='partial'] { background: var(--signal-partial); }
+.bar [data-state='missing'] { background: none; box-shadow: inset 0 0 0 1px var(--line-2); }
 .bar [data-state='unknown'] { background: repeating-linear-gradient(-45deg, var(--paper) 0 3px, var(--ink-3) 3px 4px); }
-.n { font: 600 13px var(--font-label); color: var(--ink-2); white-space: nowrap; }
+.n { font: 600 13px var(--font-label); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .n b { font: 700 15px var(--font-label); color: var(--ink); }
-@media (prefers-reduced-motion: reduce) { .sequence button:hover { transform: none; } }
+
+@media (min-width: 1650px) { .line:not(.heading) { min-height: 76px; } }

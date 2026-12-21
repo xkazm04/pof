@@ -1,17 +1,17 @@
 'use client';
 
 /**
- * One room's workspace (the prototype's `room.js` `open`/`whole`): the mast (symbol, eyebrow, title, figures, Source,
- * and the coverage strip or the room's summary), then the body the collection calls for: the Punchcard, the economy
- * ledger, an info report, or the honest empty page; the sheets; the room's keys. Keyed by room and view by the page,
- * so a room switch starts from the room's default view (libraries: incomplete first).
+ * One room's workspace: the mast (symbol, eyebrow, title, figures, Source, and the coverage strip or the room's
+ * summary), then the body the collection calls for: the Punchcard, the economy ledger, or an info report; the sheets;
+ * the room's keys. Keyed by room and view by the page, so a room switch starts from the room's own view.
  */
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import type { FloorL1, FloorL2Index } from '@/lib/floor/types';
 import { COVERAGE_STATE, normalizeState } from '@/lib/floor/states';
+import { floorHref } from '@/lib/floor/url';
 import type { RoomSummary } from '../plan/summary';
 import { indexRoom, type Entry } from './model/catalog';
-import { economyKpis, extraColumns, ledgerItems, PANELLESS_ROOMS } from './model/story';
+import { economyKpis, extraColumns, ledgerItems } from './model/story';
 import { groupBy, shortFacet } from './model/text';
 import { CoverageStrip, type StripHandle } from './mast/CoverageStrip';
 import { DecisionMarker, Figures, MastKpis, RoomMast } from './mast/RoomMast';
@@ -47,8 +47,11 @@ export interface RoomBodyProps {
   group: string | null;
   symbol: { src: string; fallback?: string } | null;
   hint: HintApi;
-  mediaUrl: (path: string) => string;
+  /** `w`: the width it is drawn at, so a thumbnail is not a full sheet. */
+  mediaUrl: (path: string, w?: number) => string;
   onOpen: (kind: string, key: string) => void;
+  /** The reader rests on a row that opens this record (null: moved on). */
+  onIntent?: (to: { kind: string; key: string } | null) => void;
   onBack: () => void;
   onPrev?: () => void;
   onNext?: () => void;
@@ -60,7 +63,6 @@ export function RoomBody(p: RoomBodyProps) {
   const idx = useMemo(() => indexRoom(shown), [shown]);
   const rich = shown.rows.length > 0 && idx.fs.length > 0;
   const ledger = Boolean(shown.economy?.length);
-  const punch = usePunchView(idx, lines ? 'table' : shown.kindHint);
   const [sheet, setSheet] = useState<SheetState>(null);
   const [q, setQ] = useState('');
   const [info, setInfo] = useState('all');
@@ -69,18 +71,25 @@ export function RoomBody(p: RoomBodyProps) {
   const shortLabels = useMemo(() => idx.fs.map(shortFacet), [idx]);
   const unmeasured = p.sum !== null && UNMEASURED.has(p.sum.state);
   const node = lines ? (p.dialogue?.node ?? p.room) : p.room;
-  const panelless = PANELLESS_ROOMS.has(node);
+  const punch = usePunchView(idx, lines ? 'table' : shown.kindHint, node, lines);
 
-  const linkOf = useCallback((d: Entry) => p.index[node]?.[d.id]?.[0] ?? null, [p.index, node]);
+  const { index, gameId, room, mediaUrl, onIntent } = p;
+  const linkOf = useCallback((d: Entry) => index[node]?.[d.id]?.[0] ?? null, [index, node]);
+  const hrefOf = useCallback((d: Entry) => {
+    const l = linkOf(d);
+    return l ? floorHref({ gameId, at: { layer: 'item', room, ...l } }) : null;
+  }, [linkOf, gameId, room]);
   const ctx: RowCtx = useMemo(() => {
     const cols = lines ? [] : extraColumns(shown, p.dialogue !== null).map((k) => COLUMN_SPECS[k]);
     return {
-      fs: idx.fs, shortLabels, steps: idx.steps, pre: cols.filter((c) => c.before), post: cols.filter((c) => !c.before),
-      story: { dialogue: p.dialogue, voice: p.voice }, hasPic: shown.rows.some((r) => Boolean(r.image)),
+      fs: idx.fs, measured: idx.measured, shortLabels, steps: idx.steps, pre: cols.filter((c) => c.before), post: cols.filter((c) => !c.before),
+      cols: idx.fs.map((_, i) => i).filter((i) => idx.measured[i]),
+      chain: node === 'quests' ? shown.rows.reduce((n, r) => Math.max(n, Array.isArray(r.steps) ? r.steps.length : 0), 0) : 0,
+      story: { dialogue: p.dialogue, voice: p.voice },
       library: shown.kindHint === 'library', storyRoom: idx.hasActs || node === 'quests', questRoom: node === 'quests',
-      panelless, imageUrl: p.mediaUrl,
+      imageUrl: mediaUrl, hrefOf,
     };
-  }, [lines, shown, p.dialogue, p.voice, idx, shortLabels, node, panelless, p.mediaUrl]);
+  }, [lines, shown, p.dialogue, p.voice, idx, shortLabels, node, mediaUrl, hrefOf]);
 
   const query = rich ? punch.view.q : q;
   useRoomKeys({
@@ -94,11 +103,21 @@ export function RoomBody(p: RoomBodyProps) {
   } : null;
   const figures = figuresOf({ home: p.home, shown, idx, dialogue: p.dialogue, voice: p.voice, lines, sum: p.sum });
   const describe = useCallback((d: Entry) => shortLabels.map((l, i) => `${l} \u00B7 ${COVERAGE_STATE[normalizeState(d.states[i])].word}`).join('\n'), [shortLabels]);
-  const onLocate = punch.locate;
+  const { locate: onLocate, setFilters, view } = punch;
+  const cards = view.mode === 'cards';
+  /** The next gap's rows: filtered to them; among a handful of cards the first one is simply marked. */
+  const onGap = useCallback((facet: number, state: 'missing' | 'partial', first: Entry) => {
+    if (cards) onLocate(first);
+    else setFilters({ [`@${idx.fs[facet].key}`]: state });
+  }, [cards, onLocate, setFilters, idx]);
+  const onHover = useCallback((d: Entry | null, pattern: boolean) => {
+    strip.current?.indicate(d, pattern);
+    onIntent?.(d && !pattern ? linkOf(d) : null);
+  }, [linkOf, onIntent]);
   const onLens = useCallback((i: number) => setSheet({ kind: 'lens', facet: i }), []);
 
   let side;
-  if (rich) side = <CoverageStrip ref={strip} index={idx} shortLabels={shortLabels} hint={p.hint} onLens={onLens} onLocate={onLocate} describe={describe} />;
+  if (rich) side = <CoverageStrip ref={strip} index={idx} shortLabels={shortLabels} hint={p.hint} onLens={onLens} onLocate={onLocate} onGap={onGap} describe={describe} />;
   else if (ledger) side = <MastKpis items={economyKpis(ledgerItems(shown)).map((k, i) => ({ key: String(i), n: k.value, of: k.of, label: k.label }))} />;
   else if (unmeasured) side = <DecisionMarker text={shown.cards?.[0]?.question ?? shown.title} />;
   else if (shown.cards?.length) {
@@ -122,7 +141,7 @@ export function RoomBody(p: RoomBodyProps) {
               idx={idx} collection={shown} punch={punch} ctx={ctx} tabs={tabs} margin={marginOf(shown, p.sum)}
               placeholder={idx.hasActs ? 'Search acts, beats & quests' : lines ? 'Search lines & speakers' : `Search ${shown.title.toLowerCase()}`}
               searchRef={search} linkOf={linkOf} onOpenL2={p.onOpen} onLens={onLens} onFilters={() => setSheet({ kind: 'filters' })}
-              onImage={(d) => setSheet({ kind: 'image', d })} onHover={(d, pattern) => strip.current?.indicate(d, pattern)}
+              onImage={(d) => setSheet({ kind: 'image', d })} onHover={onHover}
             />
           )}
       {sheet?.kind === 'sources' && (

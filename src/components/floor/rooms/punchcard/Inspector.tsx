@@ -1,15 +1,15 @@
 /**
- * A row's coverage evidence, opened inline under it (the prototype's `room.js` `inspector`, `catalog.js` `metadata`
- * and `evidence`): its picture, id, name and line; Open detail when it has an L2; Same pattern; its fields; its
- * production steps, item lists, quest acceptance and how each facet is measured. Rooms that open every row's L2
- * directly (achievements, economy) have no inline panel (owner, B1).
+ * A row's coverage evidence, opened inline under it: its picture, name and line; Same pattern; its fields; its production
+ * steps, item lists, quest acceptance and how each column is measured. Only a row WITHOUT a record page unfolds one;
+ * every other row opens its page.
  */
 import type { JsonValue } from '@/lib/floor/types';
 import type { Entry, RoomIndex } from '../model/catalog';
 import { fieldText, fmt, label } from '../model/text';
 import { Icon } from '../parts/Icon';
 import { StateWord } from '../parts/StateMark';
-import { Reference, Thumb, type RowCtx } from './PunchRow';
+import { ArtImg } from '../parts/ArtImg';
+import { pictureOf, Reference, type RowCtx } from './PunchRow';
 import c from './controls.module.css';
 import s from './inspector.module.css';
 
@@ -73,14 +73,12 @@ export interface InspectorProps {
   idx: RoomIndex;
   ctx: RowCtx;
   actName?: string;
-  linked: boolean;
-  onOpen: (d: Entry) => void;
   onAct?: (act: string) => void;
   onPattern: (sig: string) => void;
   onImage: (d: Entry) => void;
 }
 
-export function Inspector({ d, idx, ctx, actName, linked, onOpen, onAct, onPattern, onImage }: InspectorProps) {
+export function Inspector({ d, idx, ctx, actName, onAct, onPattern, onImage }: InspectorProps) {
   const r = d.row;
   const same = idx.entries.filter((x) => x.sig === d.sig).length;
   const act = str(r.act);
@@ -89,17 +87,15 @@ export function Inspector({ d, idx, ctx, actName, linked, onOpen, onAct, onPatte
       <div className={s.about}>
         {str(r.image) && (
           <button type="button" className={s.image} aria-label="Inspect picture" onClick={() => onImage(d)}>
-            <Thumb d={d} ctx={ctx} /><Icon name="expand" />
+            <ArtImg src={pictureOf(d, ctx) ?? ''} /><Icon name="expand" />
           </button>
         )}
         <div>
-          <div className={s.eyebrow}>{d.id}</div>
           <h2>{d.name}<Reference d={d} /></h2>
           <p>{str(r.text) || str(r.description) || d.sub}</p>
           {idx.hasActs && act && onAct && (
             <button type="button" className={c.quiet} onClick={() => onAct(act)}>{`Open ${actName ?? 'act'}`}<Icon name="right" /></button>
           )}
-          {linked && <button type="button" className={c.solid} onClick={() => onOpen(d)}>Open detail <Icon name="open" /></button>}
           <button type="button" className={c.quiet} onClick={() => onPattern(d.sig)}><Icon name="layers" />{`Same pattern \u00B7 ${fmt(same)}`}</button>
         </div>
         <Metadata d={d} />

@@ -1,5 +1,4 @@
-/* The room rail (prototype style.css .l1-rail .l1-back .l1-planbox .l1-plan .lp-* .l1-sibs .l1-sib, detail.css
-   .graphic-door, common.css breakpoints). Tokens only. */
+/* The room rail. Tokens only. */
 .rail {
   display: flex;
   flex-direction: column;
@@ -89,7 +88,7 @@
 }
 .sib {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-columns: 27px minmax(0, 1fr) auto;
   align-items: center;
   gap: 9px;
   padding: 4px 8px 4px 5px;
@@ -100,7 +99,7 @@
   color: var(--ink);
 }
 .sib:focus-visible { outline-offset: -2px; }
-.sib img { width: 32px; height: 32px; object-fit: contain; filter: var(--art-filter); mix-blend-mode: var(--art-blend); }
+.sib img { width: 27px; height: 27px; object-fit: contain; filter: var(--art-filter); mix-blend-mode: var(--art-blend); }
 .sib:hover { background: var(--sky-2); }
 .sib[aria-current='page'] { background: var(--accent); color: var(--on-accent); }
 .sib[aria-current='page'] img { mix-blend-mode: normal; background: var(--paper); border-radius: 7px; }
@@ -127,15 +126,13 @@
 .door img { width: 34px; height: 34px; object-fit: contain; mix-blend-mode: var(--art-blend); }
 .door:hover { background: var(--sky); }
 
-.railfoot { padding-top: 2px; font-size: 12px; color: var(--ink-3); display: flex; gap: 4px; align-items: center; }
-
 @media (max-width: 1490px) {
   .rail { padding: 12px; }
   .plan { height: 116px; }
 }
 @media (max-width: 900px) {
   .sib { grid-template-columns: minmax(0, 1fr) auto; }
-  .sib img, .railfoot, .back kbd { display: none; }
+  .sib img, .back kbd { display: none; }
   .plan { height: 74px; }
   .rail { padding: 6px; }
   .back { padding: 5px; }

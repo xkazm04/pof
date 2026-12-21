@@ -135,5 +135,3 @@ export function plannedFact(c: FloorL1): { value: string; decision?: string; sou
   return { value: String(f.value), source: f.source, ...(decision ? { decision } : {}) };
 }
 
-/** Rooms whose rows open their L2 directly, with no inline evidence panel (owner, B1). */
-export const PANELLESS_ROOMS: ReadonlySet<string> = new Set(['achievements', 'economy']);

@@ -1,17 +1,19 @@
-/* The pointer hint (prototype common.css #hint). */
+/* The pointer hint: words, and a picture at a readable size where the pointed row has one. */
 .hint {
   position: fixed;
   pointer-events: none;
   z-index: 130;
-  max-width: min(395px, 80vw);
-  padding: 9px 13px;
+  max-width: min(380px, 80vw);
+  padding: 8px 11px;
   background: var(--ink);
   color: var(--paper);
   border-radius: var(--radius-s);
   box-shadow: var(--shadow-2);
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.4;
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
 .hint[hidden] { display: none; }
+.hint img { display: block; width: 300px; height: 210px; object-fit: contain; margin: 0 0 7px; border-radius: calc(var(--radius-s) - 2px); background: var(--ground); }
+.hint img[hidden] { display: none; }

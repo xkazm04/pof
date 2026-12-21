@@ -1,12 +1,12 @@
 /**
- * The Punchcard's controls bar (the prototype's `room.js` `content` tools, `viewTabs`, `catalog.js` `local`): the
- * Quests / Dialogue view tabs where a room has a merged view, the room search (F), the coverage select (libraries
- * default to Incomplete), Filters, sort, and Entries / Patterns.
+ * The Punchcard's one control line: the Quests / Dialogue view tabs where a room has a merged view, the room search
+ * (F), the coverage choice as counted segments (a choice that would keep everything or nothing is not offered), the
+ * filters, the sort, and the presentations this room has.
  */
 import type { Ref } from 'react';
 import { fmt } from '../model/text';
 import type { Mode, Order, Show } from '../model/view';
-import { Icon } from '../parts/Icon';
+import { Icon, type IconName } from '../parts/Icon';
 import c from './controls.module.css';
 
 export interface ViewTabs {
@@ -19,7 +19,7 @@ export interface ViewTabs {
 export function RoomSearch({ value, placeholder, onChange, inputRef }: { value: string; placeholder: string; onChange: (q: string) => void; inputRef?: Ref<HTMLInputElement> }) {
   return (
     <div className={c.local}>
-      <Icon name="search" size={18} />
+      <Icon name="search" size={17} />
       <input
         ref={inputRef}
         type="search"
@@ -52,6 +52,43 @@ export function Tabs({ tabs }: { tabs: ViewTabs }) {
   );
 }
 
+const SHOWS: readonly (readonly [Exclude<Show, 'all'>, string, string])[] = [
+  ['gaps', 'Incomplete', 'A measured column is missing or partial'],
+  ['clear', 'Complete', 'Everything measured is done'],
+  ['unknown', 'Unknown', 'No gap found, but at least one state is not known'],
+];
+
+/** All, then every coverage choice that tells the records apart. */
+export function ShowSegments({ show, counts, onShow }: { show: Show; counts: Readonly<Record<Show, number>>; onShow: (s: Show) => void }) {
+  const offered = SHOWS.filter(([k]) => k === show || (counts[k] > 0 && counts[k] < counts.all));
+  if (!offered.length) return null;
+  return (
+    <div className={c.segments} role="group" aria-label="Coverage" data-role="l1-show">
+      <button type="button" aria-pressed={show === 'all'} onClick={() => onShow('all')}>All <span>{fmt(counts.all)}</span></button>
+      {offered.map(([k, word, hint]) => (
+        <button key={k} type="button" aria-pressed={show === k} data-show={k} data-hint={hint} onClick={() => onShow(k)}>{word} <span>{fmt(counts[k])}</span></button>
+      ))}
+    </div>
+  );
+}
+
+const MODES: Readonly<Record<Mode, readonly [IconName, string]>> = {
+  acts: ['book', 'Acts'], cards: ['cards', 'Cards'], pictures: ['grid', 'Pictures'], entries: ['list', 'Table'], patterns: ['layers', 'Patterns'],
+};
+
+export function ModeSwitch({ modes, mode, story, onMode }: { modes: readonly Mode[]; mode: Mode; story: boolean; onMode: (m: Mode) => void }) {
+  if (modes.length < 2) return null;
+  return (
+    <div className={c.modes} role="group" aria-label="Show as" data-role="l1-modes">
+      {modes.map((m) => (
+        <button key={m} type="button" aria-pressed={mode === m} data-mode={m} onClick={() => onMode(m)}>
+          <Icon name={MODES[m][0]} size={15} />{story && m === 'entries' ? 'Beats' : MODES[m][1]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export interface PunchControlsProps {
   tabs: ViewTabs | null;
   q: string;
@@ -59,43 +96,38 @@ export interface PunchControlsProps {
   onQuery: (q: string) => void;
   inputRef?: Ref<HTMLInputElement>;
   show: Show;
-  /** Story rooms say "records"; the Incomplete option counts the entries narrowed so far. */
-  noun: 'records' | 'entries';
-  incomplete: number;
+  counts: Readonly<Record<Show, number>>;
   onShow: (s: Show) => void;
   filterCount: number;
   onFilters: () => void;
   order: Order;
+  /** The sort a column heading set, as words (the select shows it beside its own choices). */
+  columnOrder: string | null;
   onOrder: (o: Order) => void;
+  modes: readonly Mode[];
   mode: Mode;
-  /** Story overview: the Entries mode reads "Acts". */
-  overview: boolean;
+  story: boolean;
   onMode: (m: Mode) => void;
 }
 
-const ORDERS: readonly (readonly [Order, string])[] = [['source', 'Source order'], ['name', 'Name A\u2013Z'], ['work', 'Most gaps'], ['least', 'Fewest gaps']];
+const ORDERS: readonly (readonly [Order, string])[] = [['source', 'Source order'], ['name', 'Name A\u2013Z'], ['-name', 'Name Z\u2013A'], ['work', 'Most gaps'], ['least', 'Fewest gaps']];
 
 export function PunchControls(p: PunchControlsProps) {
   return (
-    <div className={c.controls}>
+    <div className={c.controls} data-role="l1-controls">
       {p.tabs && <Tabs tabs={p.tabs} />}
       <RoomSearch value={p.q} placeholder={p.placeholder} onChange={p.onQuery} inputRef={p.inputRef} />
-      <select className={c.select} aria-label="Coverage" value={p.show} onChange={(e) => p.onShow(e.target.value as Show)}>
-        <option value="all">{`All ${p.noun}`}</option>
-        <option value="gaps">{`Incomplete \u00B7 ${fmt(p.incomplete)}`}</option>
-        <option value="clear">No measured gaps</option>
-        <option value="unknown">Has unknowns</option>
-      </select>
+      {p.mode !== 'acts' && <ShowSegments show={p.show} counts={p.counts} onShow={p.onShow} />}
       <button type="button" className={c.quiet} onClick={p.onFilters}>
-        <Icon name="filter" />Filters{p.filterCount ? ` \u00B7 ${p.filterCount}` : ''}
+        <Icon name="filter" size={15} />Filters{p.filterCount ? ` \u00B7 ${p.filterCount}` : ''}
       </button>
-      <select className={c.select} aria-label="Sort entries" value={p.order} onChange={(e) => p.onOrder(e.target.value as Order)}>
-        {ORDERS.map(([k, l]) => <option key={k} value={k}>{k === 'source' && p.q ? 'Relevance' : l}</option>)}
-      </select>
-      <div className={c.modes}>
-        <button type="button" aria-pressed={p.mode === 'entries'} onClick={() => p.onMode('entries')}><Icon name="list" />{p.overview ? 'Acts' : 'Entries'}</button>
-        <button type="button" aria-pressed={p.mode === 'patterns'} onClick={() => p.onMode('patterns')}><Icon name="layers" />Patterns</button>
-      </div>
+      {p.mode !== 'acts' && p.mode !== 'patterns' && (
+        <select className={c.select} aria-label="Sort entries" value={p.order} onChange={(e) => p.onOrder(e.target.value)}>
+          {ORDERS.map(([k, l]) => <option key={k} value={k}>{k === 'source' && p.q ? 'Relevance' : l}</option>)}
+          {p.columnOrder && <option value={p.order}>{p.columnOrder}</option>}
+        </select>
+      )}
+      <ModeSwitch modes={p.modes} mode={p.mode} story={p.story} onMode={p.onMode} />
     </div>
   );
 }

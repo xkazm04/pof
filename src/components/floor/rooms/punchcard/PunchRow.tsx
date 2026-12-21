@@ -1,111 +1,128 @@
 /**
- * One Punchcard row (the prototype's `room.js` `table` row): the entry (picture or number, name, its line), the
- * "Open >" cue when the row has an L2 page, one facet cell per owner facet (mark + word), the story extra cells,
- * the pipeline spark of raw steps, and the quest acceptance chain. A row with an L2 opens it on click; a row without
- * one expands its evidence. Memoised: a page re-renders only the rows whose inputs changed.
+ * One Punchcard row, one line high: its picture or number, its name, what it is, the room's field columns, one cell
+ * per coverage column (mark and word; a column nothing measures is named in the mast instead) and the pipeline spark. A row
+ * with a record page IS a link to it (so Ctrl+click, middle click and "copy link" work) and ends in the one cue, a
+ * chevron; a row without one opens its evidence in place and its chevron points down. Memoised: a page re-renders
+ * only the rows whose inputs changed.
  */
-import { memo } from 'react';
+import { memo, type MouseEvent, type ReactNode } from 'react';
 import type { Facet } from '@/lib/floor/types';
 import { COVERAGE_STATE, normalizeState } from '@/lib/floor/states';
 import type { Entry } from '../model/catalog';
-import { label, pad2 } from '../model/text';
+import { attributeText, lineWithout, type AttributeColumn } from '../model/columns';
+import { cap, label } from '../model/text';
 import { Icon } from '../parts/Icon';
 import { StateWord } from '../parts/StateMark';
-import { ArtImg } from '../parts/ArtImg';
+import { Thumb } from '../parts/Thumb';
 import { StoryCell, type ColumnSpec, type StoryContext } from './StoryCells';
 import t from './table.module.css';
 
 export interface RowCtx {
   fs: readonly Facet[];
+  /** Per coverage column: something measures it. */
+  measured: readonly boolean[];
+  /** The measured columns, by index: a table shows these; the mast names the others once. */
+  cols: readonly number[];
+  /** The longest step chain a row carries (a quest's production steps), drawn beside its first state. */
+  chain: number;
   shortLabels: readonly string[];
   steps: readonly Facet[];
   pre: readonly ColumnSpec[];
   post: readonly ColumnSpec[];
   story: StoryContext;
-  hasPic: boolean;
   /** Library rooms show the entry's line; others its description. */
   library: boolean;
   /** Quests and acts: the row's kind and order lead its line. */
   storyRoom: boolean;
   questRoom: boolean;
-  panelless: boolean;
-  imageUrl: (path: string) => string;
+  imageUrl: (path: string, w?: number) => string;
+  /** The record page's address, or null for a row without one. */
+  hrefOf: (d: Entry) => string | null;
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+/** The widths a row's picture is drawn at: a strip is cropped to its first pose, so a thumbnail asks for more than its slot. */
+export const PICTURE_W = { thumb: 96, tile: 190, card: 380 } as const;
+export const pictureOf = (d: Entry, ctx: Pick<RowCtx, 'imageUrl'>, w?: number): string | null => (str(d.row.image) ? ctx.imageUrl(str(d.row.image), w) : null);
 
 export function describeEntry(d: Entry, ctx: Pick<RowCtx, 'library' | 'storyRoom'>): string {
   const r = d.row;
   const order = typeof r.order === 'number' ? r.order : undefined;
-  const lead = r.kind === 'quest-beat' ? `Quest beat ${order ?? ''}`.trim() : ctx.storyRoom && r.kind ? `${label(r.kind)}${order ? ` ${order}` : ''}` : '';
+  const lead = r.kind === 'quest-beat' ? `Quest beat ${order ?? ''}`.trim() : ctx.storyRoom && r.kind ? `${label(String(r.kind))}${order ? ` ${order}` : ''}` : '';
   const body = ctx.library ? d.sub : str(r.description) || d.sub;
-  return [lead, body].filter(Boolean).join(' \u00B7 ');
+  return [lead, cap(body)].filter(Boolean).join(' \u00B7 ');
 }
 
-/** A cell's evidence line: facet, state, the row's detail, the facet's source. */
+/** What a cell can add to its word: the row's own evidence, item by item. Where it comes from is under Sources. */
 export function cellDetail(f: Facet, d: Entry): string {
   const st = d.row.coverage[f.key];
-  return [f.label, st ? COVERAGE_STATE[normalizeState(st)].word : '', d.row.detail?.[f.key], f.source].filter(Boolean).join(' \u00B7 ');
+  const why = d.row.detail?.[f.key]?.replace(/; /g, '\n');
+  return [`${f.label}: ${(st ? COVERAGE_STATE[normalizeState(st)].word : COVERAGE_STATE.unknown.word).toLowerCase()}`, why].filter(Boolean).join('\n');
 }
 
 export function Reference({ d }: { d: Entry }) {
-  return d.ref ? <span className={t.ref} title={'Diablo I reference values only \u00B7 Do not ship'}>Diablo I {'\u00B7'} Ref</span> : null;
+  return d.ref ? <span className={t.ref} title={'Diablo I reference values only \u00B7 Do not ship'}>Diablo I ref</span> : null;
 }
 
-export function Thumb({ d, ctx }: { d: Entry; ctx: Pick<RowCtx, 'imageUrl'> }) {
-  const img = str(d.row.image);
-  const vacant = <span className={`${t.thumb} ${t.vacant}`} aria-label={img ? 'Picture not served' : 'No supplied image'}><Icon name="photo" size={19} /></span>;
-  if (img) return <ArtImg className={t.thumb} src={ctx.imageUrl(img)} lazy vacant={vacant} />;
-  return vacant;
+/** A row that opens its record page: a real link, handled in place on a plain click only. */
+export function RecordLink({ href, onOpen, children, ...rest }: { href: string; onOpen: () => void; children: ReactNode } & Omit<React.ComponentProps<'a'>, 'href' | 'onClick'>) {
+  const go = (e: MouseEvent) => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    onOpen();
+  };
+  return <a {...rest} href={href} draggable={false} onClick={go}>{children}</a>;
 }
 
 export interface PunchRowProps {
   d: Entry;
   pick: number;
   ctx: RowCtx;
-  linked: boolean;
-  expanded: boolean;
+  attrs: readonly AttributeColumn[];
+  /** The room has a line to show beside the name. */
+  lined: boolean;
+  /** The table's one tab stop is this row. */
+  stop: boolean;
+  picked: boolean;
   onRow: (d: Entry) => void;
-  onExpand: (d: Entry) => void;
 }
 
-export const PunchRow = memo(function PunchRow({ d, pick, ctx, linked, expanded, onRow, onExpand }: PunchRowProps) {
+export const PunchRow = memo(function PunchRow({ d, pick, ctx, attrs, lined, stop, picked, onRow }: PunchRowProps) {
   const r = d.row;
+  const href = ctx.hrefOf(d);
   const beat = ctx.questRoom && r.kind === 'quest-beat';
   const steps = Array.isArray(r.steps) ? r.steps : null;
+  const line = describeEntry(d, ctx);
   const chain = steps ? (
     <span className={t.chain} aria-hidden="true">
       {steps.map((x, i) => {
         const o = typeof x === 'object' && x !== null && !Array.isArray(x) ? x : {};
-        const status = str(o.status);
-        return <i key={i} data-state={normalizeState(status)} title={`${str(o.label)} \u00B7 ${status}`} />;
+        return <i key={i} data-state={normalizeState(str(o.status))} title={`${str(o.label)} \u00B7 ${str(o.status)}`} />;
       })}
     </span>
   ) : null;
-  const row = (
-    <button
-      type="button"
-      className={`${t.line} ${t.row}${expanded ? ` ${t.picked}` : ''}${beat ? ` ${t.beat}` : ''}`}
-      data-pick={pick}
-      data-key={d.index}
-      data-zebra={pick % 2 === 1 ? '' : undefined}
-      aria-expanded={linked ? undefined : expanded}
-      data-role="l1-table-row"
-      onClick={() => onRow(d)}
-    >
-      <span className={t.item} data-hint={`${d.name}\n${describeEntry(d, ctx)}${d.ref ? '\nDiablo I reference only' : ''}`}>
-        {ctx.hasPic ? <Thumb d={d} ctx={ctx} /> : <span className={t.indexn}>{pad2(d.index + 1)}</span>}
-        <span className={t.idCell}>
-          <span><b className={t.ellipsis}>{d.name}</b><Reference d={d} /></span>
-          <small>{describeEntry(d, ctx)}</small>
-        </span>
-        {linked && <span className={t.openCue} aria-hidden="true" data-role="l1-open-cue">Open<Icon name="right" size={12} /></span>}
+  const props = {
+    className: `${t.line} ${t.row}${picked ? ` ${t.picked}` : ''}${beat ? ` ${t.beat}` : ''}`,
+    'data-pick': pick,
+    'data-key': d.index,
+    'data-role': 'l1-table-row',
+    tabIndex: stop ? 0 : -1,
+    'aria-label': [d.name, line, ...ctx.cols.map((i) => `${ctx.shortLabels[i]}: ${COVERAGE_STATE[normalizeState(d.states[i])].word}`)].filter(Boolean).join(', '),
+  };
+  const cells = (
+    <>
+      <span className={t.item}>
+        <Thumb src={pictureOf(d, ctx, PICTURE_W.thumb)} large={pictureOf(d, ctx, PICTURE_W.card)} name={d.name} index={d.index} />
+        <b className={t.ellipsis} data-hint={d.name} data-hint-clip="">{d.name}</b>
+        <Reference d={d} />
       </span>
+      {lined && <span className={`${t.about} ${t.ellipsis}`} data-hint={line} data-hint-clip="">{lineWithout(line, r, attrs)}</span>}
+      {attrs.map((a) => <span key={a.key} className={`${t.attr} ${t.ellipsis}`} data-numeric={a.numeric ? '' : undefined}>{attributeText(r, a.key)}</span>)}
       {ctx.pre.map((c) => <span key={c.key} className={`${t.cell} ${t.xcell}`} data-fname={c.label}><StoryCell col={c.key} row={r} ctx={ctx.story} /></span>)}
-      {ctx.fs.map((f, j) => (
-        <span key={f.key} className={t.cell} data-fname={ctx.shortLabels[j]} data-hint={cellDetail(f, d)}>
+      {ctx.cols.map((j, at) => (
+        <span key={ctx.fs[j].key} className={t.cell} data-fname={ctx.shortLabels[j]} data-hint={cellDetail(ctx.fs[j], d)}>
           <StateWord raw={d.states[j]} role="l1-facet-cell" />
-          {j === 0 && chain}
+          {at === 0 && chain}
         </span>
       ))}
       {ctx.post.map((c) => <span key={c.key} className={`${t.cell} ${t.xcell}`} data-fname={c.label}><StoryCell col={c.key} row={r} ctx={ctx.story} /></span>)}
@@ -114,18 +131,9 @@ export const PunchRow = memo(function PunchRow({ d, pick, ctx, linked, expanded,
           {ctx.steps.map((f) => <i key={f.key} data-state={normalizeState(r.coverage[f.key])} data-hint={cellDetail(f, d)} />)}
         </span>
       )}
-      {!linked && <Icon name={expanded ? 'more' : 'right'} size={17} className={t.chev} />}
-    </button>
+      <span className={t.cue} data-role={href ? 'l1-open-cue' : 'l1-expand-cue'} aria-hidden="true"><Icon name={href ? 'right' : 'more'} size={16} /></span>
+    </>
   );
-  if (!linked) return row;
-  return (
-    <div className={`${t.toFile}${ctx.panelless ? ` ${t.solo}` : ''}`}>
-      {row}
-      {!ctx.panelless && (
-        <button type="button" className={t.expander} aria-label={`Coverage evidence for ${d.name}`} title="Coverage evidence" aria-expanded={expanded} onClick={() => onExpand(d)}>
-          <Icon name="more" size={16} />
-        </button>
-      )}
-    </div>
-  );
+  if (href) return <RecordLink {...props} href={href} onOpen={() => onRow(d)}>{cells}</RecordLink>;
+  return <button type="button" {...props} aria-expanded={picked} onClick={() => onRow(d)}>{cells}</button>;
 });

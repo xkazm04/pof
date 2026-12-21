@@ -1,37 +1,52 @@
 'use client';
 
 /**
- * The room's pointer hint (the prototype's `data-hint` + `#hint`, Q0 C13): any element inside the room with a
- * `data-hint` shows its text beside the pointer. One element, positioned on pointer move without a React render;
- * the strip writes richer text through `show`.
+ * The room's pointer hint: any element inside the room with a `data-hint` shows its text beside the pointer. One
+ * element, positioned on pointer move without a React render; the strip writes its own text through `show`.
+ *  - `data-hint-clip`: only when the element's text is cut off (a hint that repeats what is readable is noise);
+ *  - `data-pic`: the picture at a readable size above the text, so a 30 px thumbnail can be told apart in place.
  */
 import { useCallback, useMemo, useRef, type PointerEvent } from 'react';
 import s from './hint.module.css';
 
 export interface HintApi {
-  show: (x: number, y: number, text: string) => void;
+  show: (x: number, y: number, text: string, picture?: string) => void;
   hide: () => void;
 }
 
 export function useHint() {
   const el = useRef<HTMLDivElement>(null);
-  const show = useCallback((x: number, y: number, text: string) => {
+  const img = useRef<HTMLImageElement>(null);
+  const words = useRef<HTMLSpanElement>(null);
+  const show = useCallback((x: number, y: number, text: string, picture?: string) => {
     const h = el.current;
-    if (!h) return;
-    if (h.textContent !== text) h.textContent = text;
+    if (!h || !words.current || !img.current) return;
+    if (words.current.textContent !== text) words.current.textContent = text;
+    if ((img.current.getAttribute('src') ?? '') !== (picture ?? '')) {
+      if (picture) img.current.setAttribute('src', picture); else img.current.removeAttribute('src');
+    }
+    img.current.hidden = !picture;
     h.hidden = false;
     const w = h.offsetWidth;
     const hh = h.offsetHeight;
-    h.style.left = `${Math.max(6, Math.min(window.innerWidth - w - 8, x + 12))}px`;
+    h.style.left = `${Math.max(6, Math.min(window.innerWidth - w - 8, x + 14))}px`;
     h.style.top = `${y + hh + 22 > window.innerHeight ? Math.max(4, y - hh - 12) : y + 18}px`;
   }, []);
   const hide = useCallback(() => { if (el.current) el.current.hidden = true; }, []);
   const api: HintApi = useMemo(() => ({ show, hide }), [show, hide]);
   const onPointerMove = useCallback((e: PointerEvent<HTMLElement>) => {
     const t = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-hint]') : null;
-    if (t?.dataset.hint) show(e.clientX, e.clientY, t.dataset.hint);
+    const cut = t !== null && (t.dataset.hintClip === undefined || t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1);
+    if (t?.dataset.hint && cut) show(e.clientX, e.clientY, t.dataset.hint, t.dataset.pic);
     else if (!(e.target instanceof Element && e.target.closest('[data-scan]'))) hide();
   }, [show, hide]);
-  const node = <div ref={el} className={s.hint} role="tooltip" hidden />;
+  const node = (
+    <div ref={el} className={s.hint} role="tooltip" hidden>
+      {/* A game file served as it is by the media route; its source is set while the pointer moves. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img ref={img} alt="" hidden />
+      <span ref={words} />
+    </div>
+  );
   return { api, node, onPointerMove, onPointerLeave: hide, onPointerDown: hide };
 }

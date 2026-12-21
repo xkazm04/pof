@@ -40,8 +40,10 @@ export interface Entry {
 
 export interface RoomIndex {
   collection: FloorL1;
-  /** Owner facets: the columns. */
+  /** The columns: the owner facets, or (a collection with none) its production steps. */
   fs: Facet[];
+  /** Per column: at least one row carries a measured state (else every cell would only say Unknown). */
+  measured: boolean[];
   /** Raw production steps, shown as the Pipeline spark. */
   steps: Facet[];
   entries: Entry[];
@@ -49,11 +51,12 @@ export interface RoomIndex {
   acts: Entry[];
   storyEntries: Entry[];
   hasActs: boolean;
+  /** Records with a measured gap (a story room counts its beats and quests, not the acts that roll them up). */
   gaps: number;
   refs: number;
   /** Filterable fields with more than one value, values sorted. */
   options: [string, string[]][];
-  /** Every entry ordered by pattern signature: the coverage strip's x axis. */
+  /** Every record ordered by progress, facet by facet (done first): the coverage strip's x axis. */
   scan: Entry[];
 }
 
@@ -73,7 +76,8 @@ function entryOf(row: Row, index: number, fs: readonly Facet[]): Entry {
     if (v === undefined || v === null) continue;
     fields[k.toLowerCase()] = (Array.isArray(v) ? v : [v]).map((x) => norm(x));
   }
-  const sub = text(row.subtitle) || text(row.role) || text(row.description) || text(row.act) || row.id;
+  // Never the id: an internal key is not a description (it stays searchable through `code`).
+  const sub = text(row.subtitle) || text(row.role) || text(row.description);
   const more = [row.tags, row.beat, row.category, row.key].flat().filter((x) => typeof x === 'string').join(' ');
   const nn = norm(row.name);
   const mid = norm([sub, ...Object.values(fields).flat(), more, ref ? 'diablo i reference' : ''].join(' '));
@@ -91,10 +95,21 @@ function entryOf(row: Row, index: number, fs: readonly Facet[]): Entry {
   };
 }
 
+/** Progress order of a state: what exists reads first, so every strip track fills from the left. */
+export const STATE_RANK: Readonly<Record<L1Coverage, number>> = { done: 0, partial: 1, missing: 2, unknown: 3, 'n/a': 4 };
+
+function byProgress(entries: readonly Entry[]): Entry[] {
+  const key = new Map(entries.map((d) => [d, d.states.map((s) => STATE_RANK[s]).join('')]));
+  const of = (d: Entry) => key.get(d) ?? '';
+  return [...entries].sort((x, y) => (of(x) < of(y) ? -1 : of(x) > of(y) ? 1 : x.index - y.index));
+}
+
 /** Index a collection. Pure; the caller memoises it per collection object. */
 export function indexRoom(collection: FloorL1): RoomIndex {
-  const fs = collection.facets.filter((f) => f.group !== 'step');
-  const steps = collection.facets.filter((f) => f.group === 'step');
+  const owner = collection.facets.filter((f) => f.group !== 'step');
+  const stepFacets = collection.facets.filter((f) => f.group === 'step');
+  const fs = owner.length ? owner : stepFacets;
+  const steps = owner.length ? stepFacets : [];
   const entries = collection.rows.map((r, i) => entryOf(r, i, fs));
   const options = new Map<string, Set<string>>();
   for (const r of collection.rows) {
@@ -106,15 +121,21 @@ export function indexRoom(collection: FloorL1): RoomIndex {
       options.set(k, set);
     }
   }
+  const measured = fs.map((_, i) => entries.some((d) => d.states[i] !== 'unknown' && d.states[i] !== 'n/a'));
+  // A column nothing measures is the room's fact (the mast names it), not every record's: only a hole in a measured
+  // column makes a record unknown.
+  if (measured.includes(true)) for (const d of entries) d.unsure = d.states.some((s, i) => s === 'unknown' && measured[i]);
   const hasActs = entries.some((d) => d.row.kind === 'act');
+  const storyEntries = hasActs ? entries.filter((d) => d.row.kind !== 'act') : entries;
   return {
     collection, fs, steps, entries, hasActs,
-    acts: entries.filter((d) => d.row.kind === 'act'),
-    storyEntries: entries.filter((d) => d.row.kind !== 'act'),
-    gaps: entries.filter((d) => d.gap).length,
+    measured,
+    acts: hasActs ? entries.filter((d) => d.row.kind === 'act') : [],
+    storyEntries,
+    gaps: storyEntries.filter((d) => d.gap).length,
     refs: entries.filter((d) => d.ref).length,
     options: [...options].filter(([, v]) => v.size > 1).map(([k, v]) => [k, [...v].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))]),
-    scan: fs.length ? [...entries].sort((x, y) => (x.sig < y.sig ? -1 : x.sig > y.sig ? 1 : 0)) : [],
+    scan: fs.length ? byProgress(storyEntries) : [],
   };
 }
 

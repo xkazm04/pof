@@ -1,4 +1,4 @@
-/* The table paper and its footer (prototype room.css .paper .paging .hidden-done, common.css .pager .no-match). */
+/* The table's paper and its footer. Tokens only. */
 .paper {
   background: var(--paper);
   border: var(--edge);
@@ -21,39 +21,34 @@
   font-size: 13px;
   color: var(--ink-2);
 }
+/* the Punchcard's own footer is one short line: the height belongs to the rows */
+.slim { min-height: 34px; padding: 0 8px 0 14px; justify-content: flex-start; }
+.slim > :first-child { white-space: nowrap; }
+.slim .pager button { width: 28px; min-height: 26px; }
+.notes { display: flex; gap: 16px; min-width: 0; flex: 1; color: var(--ink-3); }
+.notes > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .legend { margin: auto; justify-content: center; }
 .paging b { color: var(--ink); }
 .pager, .pager label { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.pager select { padding: 0 4px; height: 34px; }
+.pageNo { width: 52px; height: 26px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); color: var(--ink); font: 600 13px var(--font-ui); text-align: center; font-variant-numeric: tabular-nums; }
 .hiddenDone {
   font: 600 13px var(--font-ui);
   color: var(--ink);
   background: none;
   border: 1px dashed var(--line-2);
   border-radius: var(--radius-s);
-  padding: 4px 10px;
+  padding: 2px 10px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .hiddenDone:hover { border-style: solid; border-color: var(--ink); }
 .noMatch { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 50px 10px; color: var(--ink-2); }
 .paging :focus-visible, .noMatch :focus-visible { outline: 2.5px solid var(--focus); outline-offset: -2px; }
 
-@media (max-width: 1300px) {
-  .paging { gap: 8px; }
-  .legend { gap: 6px; }
-}
 @media (max-width: 1050px), (max-height: 730px) {
-  .paging { flex-wrap: wrap; }
-  .legend { display: none; }
-}
-@media (min-width: 1051px) and (max-height: 730px) {
-  .legend { display: flex; }
+  .paging:not(.slim) { flex-wrap: wrap; }
 }
 @media (max-width: 720px) {
-  .paging { padding: 9px; }
-  .density { display: none; }
-}
-@media (max-width: 420px) {
-  .pager, .pager label { gap: 4px; }
+  .notes { display: none; }
   .paging { padding: 6px; }
 }

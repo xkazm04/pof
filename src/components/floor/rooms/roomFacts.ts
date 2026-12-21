@@ -23,7 +23,7 @@ export function sourceLabelOf(c: FloorL1 | null, sum: RoomSummary | null): strin
   if (sum?.early) return 'Early pipeline \u00B7 Source';
   if (c?.synthetic) return 'Synthetic source';
   if (sum && UNMEASURED.has(sum.state)) return 'Decision sources';
-  return 'Source & measures';
+  return 'Sources';
 }
 
 /** The room's margin note: what a partial room is not, a fixture-only room, a trimmed read model. */
@@ -63,9 +63,11 @@ export function figuresOf({ home, shown, idx, dialogue, voice, lines, sum }: Fig
   const planned = plannedFact(shown);
   if (planned && idx) return [fig(shown.rows.length, 'authored'), fig(planned.value, 'planned'), fig(idx.gaps, 'incomplete')];
   if (shown.rows.length && idx) {
-    const rich = idx.fs.length > 0;
-    const noun = idx.hasActs ? 'story records' : plural(shown.rows.length, 'entry', 'entries');
-    return [fig(shown.rows.length, noun), ...(rich ? [fig(idx.gaps, 'incomplete')] : [])];
+    if (idx.hasActs) return [fig(idx.acts.length, plural(idx.acts.length, 'act', 'acts')), fig(idx.storyEntries.length, 'story records'), fig(idx.gaps, 'incomplete')];
+    const n = shown.rows.length;
+    // Two equal numbers side by side say one thing twice: "39 entries, all incomplete".
+    if (idx.fs.length && idx.gaps === n && n > 1) return [fig(n, 'entries'), fig('All', 'incomplete')];
+    return [fig(n, plural(n, 'entry', 'entries')), ...(idx.fs.length ? [fig(idx.gaps, 'incomplete')] : [])];
   }
   if (sum?.state === 'measured') return shown.cards?.length && !shown.facts?.some((f) => f.kind === 'stack') ? 'Design decisions' : 'Build evidence & decisions';
   return firstSentence(shown.partial ?? sum?.note ?? sum?.honest.word ?? '');
