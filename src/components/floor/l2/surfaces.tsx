@@ -8,21 +8,19 @@ import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
 import type { FloorL2Item } from '@/lib/floor/types';
 import type { DeskContext } from './L2Page';
-import s from './L2Page.module.css';
+import DeskSkeleton from './DeskSkeleton';
 
-const loading = () => <p className={s.loading} role="status">{'Opening the record\u2026'}</p>;
-
-const AssetPage = dynamic(() => import('./asset'), { loading });
-const AudioPage = dynamic(() => import('./audio'), { loading });
-const EnemyPage = dynamic(() => import('./enemy'), { loading });
-const EncounterPage = dynamic(() => import('./encounter'), { loading });
-const GraphPage = dynamic(() => import('./graph'), { loading });
-const ItemPage = dynamic(() => import('./item'), { loading });
-const TablePage = dynamic(() => import('./table'), { loading });
-const PipelinePage = dynamic(() => import('./pipeline'), { loading });
-const QuestPage = dynamic(() => import('./quest'), { loading });
-const BeatPage = dynamic(() => import('./beat'), { loading });
-const DimensionPage = dynamic(() => import('./dimension'), { loading });
+const AssetPage = dynamic(() => import('./asset'), { loading: () => <DeskSkeleton kind="asset" /> });
+const AudioPage = dynamic(() => import('./audio'), { loading: () => <DeskSkeleton kind="audio" /> });
+const EnemyPage = dynamic(() => import('./enemy'), { loading: () => <DeskSkeleton kind="enemy" /> });
+const EncounterPage = dynamic(() => import('./encounter'), { loading: () => <DeskSkeleton kind="encounter" /> });
+const GraphPage = dynamic(() => import('./graph'), { loading: () => <DeskSkeleton kind="graph" /> });
+const ItemPage = dynamic(() => import('./item'), { loading: () => <DeskSkeleton kind="item" /> });
+const TablePage = dynamic(() => import('./table'), { loading: () => <DeskSkeleton kind="table" /> });
+const PipelinePage = dynamic(() => import('./pipeline'), { loading: () => <DeskSkeleton kind="pipeline" /> });
+const QuestPage = dynamic(() => import('./quest'), { loading: () => <DeskSkeleton kind="quest" /> });
+const BeatPage = dynamic(() => import('./beat'), { loading: () => <DeskSkeleton kind="beat" /> });
+const DimensionPage = dynamic(() => import('./dimension'), { loading: () => <DeskSkeleton kind="dimension" /> });
 
 export function surfaceOf(ctx: DeskContext, item: FloorL2Item, key: string): ReactNode {
   switch (item.kind) {
