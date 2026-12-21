@@ -1,5 +1,6 @@
 /**
- * Server-only: "Move to the Floor Plan" (`POST /studio/handoff`), the owner's one click at the end of onboarding.
+ * Server-only: the Hall's hand-off ("Move to production: hand off to the agent", `POST /studio/handoff`), the owner's
+ * one click at the end of onboarding.
  * In ONE transaction on Poof's DB:
  *  - `setMeta { phase: 'production' }`, only when the game's phase is empty or `concept` (a later phase is kept);
  *  - `logWork { title: HANDOFF_WORK_TITLE, state: 'planned' }` (by the agent), unless a run with that title exists
@@ -30,7 +31,7 @@ export const PRODUCTION_PHASE = 'production';
 
 /** The agent's request text: what happened, the recipe to run, and how to close it. */
 export function handoffDirection(gameId: string, workId: string): string {
-  return `The owner finished onboarding in /decide and moved ${gameId} to the Floor Plan. Run ${HANDOFF_RECIPE} for ${gameId}: `
+  return `The owner finished onboarding in the Hall and moved ${gameId} to production on the Floor Plan. Run ${HANDOFF_RECIPE} for ${gameId}: `
     + 'fill the seven rooms from the answers, the picked variants (with their images), the game repo and its reports through '
     + `the status writes. Move work run ${workId} to running while you fill and to done when finished, then settle this request `
     + 'done with a note naming every room that stayed empty and why.';

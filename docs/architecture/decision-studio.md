@@ -1,11 +1,13 @@
 # Decision Studio and the council
 
-The Decision Studio (`/decide`) is where a game's owner settles design decisions by comparing
-variants side by side (text, images, runnable spike pages), picking one, writing their own answer,
-or asking for another round with a direction. Variants come from the owner's chat agent or from the
-**council**: the same brief run on several model x effort seats. It is separate from the Floor Plan
-on purpose (owner, 2026-12-18) until the two experiences are consolidated; a pick writes the
-decision's answer through the Floor Plan's own owner door, so both always agree.
+The Decision Studio is how a game's owner settles design decisions by comparing variants side by
+side (text, images, runnable spike pages), picking one, writing their own answer, or asking for
+another round with a direction. Variants come from the owner's chat agent or from the **council**:
+the same brief run on several model x effort seats. Since 2026-12-21 the owner answers in the
+**Floor Plan's Hall** (`/layout?v=cockpit&g=<id>&at=hall`, one decision at
+`&at=hall/decision:<id>:<dimension>`); the standalone `/decide` page was deleted outright (owner
+decision 2, `floorplan-v2-port.md`). A pick writes the decision's answer through the Floor Plan's own
+owner door, so the status and the Studio always agree.
 
 Design record: Obsidian `Spark/ideas/decision-studio.md`.
 
@@ -36,6 +38,12 @@ Design record: Obsidian `Spark/ideas/decision-studio.md`.
   item for the agent.
 - `GET /api/games/[gameId]/studio` lists explorations and pending requests, and lands finished
   studio-origin council runs as rounds (`syncRounds`).
+- **Notes and answers** (2026-12-18): `StudioSubmit.note` travels with any submit, stored as
+  `Exploration.ownerNote` (latest wins, history in `studio_notes`), appended to the answer on a pick
+  and added to the council prompt on "more"; a note with no pick queues a `studio_requests` row whose
+  direction is the note. The agent reads `GET /api/games/[gameId]/studio/answers?since=` (pof-mcp
+  `pof_decide_answers`) each turn and passes the returned `next` as the following `since`;
+  `GET /studio` carries `recentRequests` (the last 50 in any state, with `settledAt`).
 - Agent side: pof-mcp `decide` group (`pof_decide_list`, `pof_decide_open`, `pof_decide_add_round`
   with `copyFrom`, `pof_decide_requests`, `pof_decide_request_done`); seed script
   `scripts/decision-studio/import-spike.mjs`.
@@ -59,62 +67,21 @@ Design record: Obsidian `Spark/ideas/decision-studio.md`.
 - `/api/council/presets`, `/api/council/runs` (POST start, GET list), `/api/council/runs/[runId]`
   (GET, DELETE cancel), `/api/council/runs/[runId]/reveal`; pof-mcp `council` group.
 
-## The page (`src/app/decide`, `src/components/decide/`)
+## The page is the Hall (2026-12-21)
 
-A standalone client page, not in the lab LRU, in the Floor Plan hall's style (the hall's tokens
-mirrored as `--fp-*` on `.dc-root`), redesigned after the owner rejected v1 (2026-12-18). It shows
-**one decision per screen** and fits the viewport with no page scroll from 1366x768 up. A slim top
-bar holds the game, area > decision breadcrumb, state marks (glyph + word, the Floor Plan's
-`MarkGlyph`), an "All decisions" popover and n-of-N stepping (Previous/Next, arrow keys). The
-round's variants are the page: a gallery of large tiles (text, images, spike pages drawn at
-560x720 and CSS-scaled to fit), each with Pick / Keep / Drop / note / Focus (fullscreen in the
-shared modal), and a round switcher for older rounds. One dock row holds the next-round direction
-(my agent or a council preset, kind), "my own answer" and ONE Submit that says what it will send.
-Council progress is a strip of per-seat chips. The URL is the state (`g`, `d`); unseen rounds are
-tracked per browser (localStorage `pof.decide.seen.<g>`).
+The Studio has no page of its own any more. The Hall (`src/components/floor/hall/`, "Match Cut", see
+`project-status.md` "The page") reads the Studio through the Floor Plan's hall read model
+(`src/lib/floor/read/hall/explorations.ts`: explorations, rounds and variants with file URLs from
+`studioFileUrl`) and writes through the same doors the `/decide` page used (`src/lib/floor/hallWrites.ts`):
+`studio/submit` for a pick, an override, verdicts and notes, or `more` (a new round with a direction),
+and `studio/handoff` for the move to production. Every link to a decision is `hallUrl(gameId,
+dimension)` (`src/lib/decision-studio/urls.ts`, over the Floor Plan's `floorHref`).
 
-### Question mode (2026-12-18)
-
-The Studio is where a game's owner answers its design decisions, not the terminal. Text variants render
-as option cards (an example image on top when the variant has an image file, the summary as the
-title, the body, a Recommended badge when `recommended`); one click picks a card; keys 1-4 pick
-A-D; Enter submits; after a submit or "Skip for now" the page confirms ("Saved: <decision> -> B")
-and moves to the next exploring decision in area order. The top bar counts "Answered x of N" and
-the jump menu counts per area. `StudioSubmit.note` travels with any submit: stored as
-`Exploration.ownerNote` (latest wins, history in `studio_notes`), appended to the answer on a pick,
-and added to the council prompt on "more". Agent side: `GET /api/games/[gameId]/studio/answers?since=`
-(pof-mcp `pof_decide_answers`) returns every exploration changed since the cursor (pick, override,
-notes, verdicts, pending requests); pass the returned `next` as the following `since`.
-
-Option cards read their text through `src/components/decide/optionLines.ts` (pure, tested): body
-lines become bullets with an in-favour / cost-or-risk / neutral marker chosen by a cue word (glyph +
-word, colour only repeats it); the summary's lead-in (up to ':' or ' - ', else ';', else a late
-comma on long summaries) is a bold kicker; options starting "Decide later" / "Later" or naming
-"after the first playable" are drawn lighter; Recommended is a flag on the card edge, never a
-pre-pick. Cards in a row share one height with fixed zones (image 16:9, headline, bullets, actions);
-styles in `decide-option.css`.
-
-The dock is note-only (owner, 2026-12-18): a note with no pick queues a `studio_requests` row whose
-direction is the note, and the agent decides what it is (another round, the owner's own answer, or
-a question back). The header's ⋯ menu hands the decision to Claude Desktop
-(`claude://claude.ai/new?q=`) or the OpenAI desktop app (`codex://new?prompt=`, which this machine
-registers; there is no `chatgpt://`) with a prompt built by `src/components/decide/handoff.ts`
-(game, decision, options, picks and notes, settled decisions, what to do, the page link); the full
-prompt is always copied, URLs stay under 2000 characters (Chromium's Windows limit for app links),
-and a web fallback is offered (`claude.ai/new?q=`, `chatgpt.com/?q=`).
-
-A round of 5 or more variants is a board (4/3/2/1 columns by width, image-first cards with a
-two-line headline, the grid scrolls inside the gallery with "n more below"); keys 1-8 on a board;
-Focus flips through a round with Previous/Next and the arrow keys; the gallery clips at its bottom
-edge so cards never cover the dock.
-
-Each explored decision has a status derived from data (`src/components/decide/decisionStatus.ts`):
-waiting on you, new round, with your agent (a pending request), generating (a running council run),
-answered, decide later. Stepping and auto-advance go only through "waiting on you" and "new round";
-the top bar counts "n with your agent"; a slim stage banner names the status and shows the agent's
-latest reply once; Submit warns when the agent already has a note; the Saved line says where the
-submit went (Floor Plan answer vs note to the agent). `GET /studio` carries `recentRequests` (the
-last 50 in any state, with `settledAt`).
+History (deleted 2026-12-21, see git): the `/decide` page (`src/app/decide`, `src/components/decide/`,
+2026-12-18..19) drew one decision per screen with option cards, a note-only dock, a board for large
+rounds, a derived per-decision status, a completion sheet and hand-offs to desktop chat apps. The
+Hall absorbed its reading order and its writes; its option-card parser and desktop hand-offs were not
+ported.
 
 ## Decide -> Floor Plan (2026-12-19, spark decide-to-floor-plan)
 
@@ -124,19 +91,17 @@ last 50 in any state, with `settledAt`).
   or `exploring` (`current`: the newest round's variants). Each `MediaItem` carries `thumb` (file URL
   of the variant's first png/jpg/jpeg/webp/gif) and, for a spike, `entry` (its first .html). No
   `source` ever (blind rounds stay blind). Optional keys are omitted, never null. The file URLs come
-  from `src/lib/decision-studio/urls.ts`, the one encoding `decideUrls.file` / `decideUrls.floorPlan`
-  also use, so a server-built URL equals the page's. The Floor Plan hall reads it.
+  from `src/lib/decision-studio/urls.ts` (`studioFileUrl`), the one encoding the Hall's read model
+  also uses. No page reads this route since the old Floor Plan retired (2026-12-21); it stays for
+  agents and tools.
 - **Completion** (`src/lib/decision-studio/completion.ts`, pure, client-safe): `completionOf(snapshot)`
   over EVERY decision (the 65 of `DEFAULT_DIMENSIONS`, plus any a genre pack adds), explored or not;
   settled = `confirmed | locked | evidenced | na`, a decision the snapshot lacks is `open`. Answers
   `{ total, settled, open[], byArea[] }` in area order.
-- **The completion sheet** (`src/components/decide/CompletionSheet.tsx`, the shared `ui/Modal`):
-  opens by itself when the flow finds no other decision waiting on the owner (this replaced the
-  "No other decision is waiting on you" line), and from the top bar's "Finish onboarding" (nothing
-  open) / "Finish (n open)". Per-area settled of total with a check, the open list (each opens that
-  decision in /decide), "Keep deciding" and "Move to the Floor Plan". Moving with open decisions is
-  allowed. A game past onboarding (`isPastOnboarding`: phase set and not `concept`, or the fill run is
-  in `snapshot.work`) gets "Open the Floor Plan", a plain link that writes nothing.
+- **The hand-off button** is the Hall's: when its queue is empty and the game has a decision
+  source, the empty state offers **Move to production: hand off to the agent** (`HallWork`), which
+  posts the handoff below once and says so. (The `/decide` completion sheet that did this before was
+  deleted with the page.)
 - **Handoff** (`POST /api/games/[gameId]/studio/handoff` `{}`, human-gated with the `x-poof-gate`
   page token like submit; `src/lib/decision-studio/floorPlanHandoff.ts`): in one transaction,
   `setMeta { phase: 'production' }` only when the phase is empty or `concept` (a later phase is
@@ -144,7 +109,7 @@ last 50 in any state, with `settledAt`).
   run with that title is reused), and a `studio_requests` row with `kind = 'handoff'` and
   `exploration_id = ''` whose direction tells the agent to run `docs/agents/floor-plan-handoff.md`
   for the game, move the run, and settle the request naming the rooms that stayed empty. Answers
-  `HandoffResult { floorPlanUrl, phase, workId, requestId }`; the page then opens the Floor Plan.
+  `HandoffResult { floorPlanUrl, phase, workId, requestId }` (`floorPlanUrl` from `floorHref`).
   **Idempotent: "already handed off" is remembered by that `kind = 'handoff'` request** (any
   state): a repeat answers the same refs with `already: true` and writes nothing. The work row is not
   the record (an agent may log or finish one itself); it is only reused.

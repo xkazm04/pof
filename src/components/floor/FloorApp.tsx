@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The Floor Plan v2 root (port WP-U1): header, the layer the address names, footer. Routing reads `g`, `fp` and `at`
+ * The Floor Plan v2 root (port WP-U1): header, the layer the address names, footer. Routing reads `g` and `at`
  * through `@/lib/floor/url` (one history model, `shell/route.ts`): the plan, a room (`RoomPage`, or `LoreBoard` for
  * the lore room), a record (`L2Page`) or the Hall (`HallApp`). Data comes through one `FloorSource` per game
  * (`shell/sources.ts`); the game's own theme applies through `applyTheme` (Studio dark never applies, decision 4).

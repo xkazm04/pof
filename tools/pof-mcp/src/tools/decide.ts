@@ -1,11 +1,12 @@
 import { type ToolDef, reqStr, optStr, obj, STR, BOOL, readOnly, writes, qs } from './shared.js';
 
 /**
- * The decide family (Decision Studio, 2026-12-18): the chat agent's side of the owner's `/decide` page. A thin adapter
+ * The decide family (Decision Studio, 2026-12-18): the chat agent's side of the owner's Hall in the Floor Plan
+ * (`/layout?v=cockpit&g=<gameId>&at=hall`, which replaced the `/decide` page on 2026-12-21). A thin adapter
  * over `/api/games/[gameId]/studio/*` (`src/lib/decision-studio/studio.ts`; wire types
  * `src/lib/decision-studio/types.ts`, format `pof.studio/1`).
  *
- * The owner compares variants of a design decision on the page and picks one (the pick becomes the decision's answer
+ * The owner compares variants of a design decision in the Hall and picks one (the pick becomes the decision's answer
  * through the status inbox). The agent opens explorations, adds rounds of variants (text, images, runnable spike
  * pages), and serves the owner's "more, with this direction" requests that did not name a council preset.
  *
@@ -109,7 +110,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
     name: 'pof_decide_list',
     annotations: readOnly('Decision Studio: list'),
     description:
-      'The Decision Studio of a game (the owner\'s /decide page): its explorations of design decisions, newest first, each with its state (exploring, picked, parked) and its latest round of variants (label, kind, one-line summary, the owner\'s verdict and note). '
+      'The Decision Studio of a game (answered by the owner in the Floor Plan\'s Hall, /layout?v=cockpit&g=<gameId>&at=hall): its explorations of design decisions, newest first, each with its state (exploring, picked, parked) and its latest round of variants (label, kind, one-line summary, the owner\'s verdict and note). '
       + 'Also counts the owner\'s pending "more" requests and names running council runs. Pass `explorationId` for every round of one exploration, or `dimension` to filter. '
       + 'Seat identity stays hidden on blind rounds until the owner picks.',
     inputSchema: obj({ gameId: GAME_ID, dimension: { type: 'string', description: 'Only explorations of this decision id (e.g. "look.animation").' }, explorationId: EXPLORATION_ID }, ['gameId']),
@@ -124,7 +125,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
     name: 'pof_decide_open',
     annotations: writes('Decision Studio: open an exploration'),
     description:
-      'Open an exploration of one design decision so the owner can compare variants on the Decision Studio page. `dimension` is a decision id of the game\'s status set (poof_status_get lists them); `question` is the question in plain words. '
+      'Open an exploration of one design decision so the owner can compare variants in the Hall (/layout?v=cockpit&g=<gameId>&at=hall/decision:<gameId>:<dimension>). `dimension` is a decision id of the game\'s status set (poof_status_get lists them); `question` is the question in plain words. '
       + 'One exploration per decision at a time: a second one is refused (409) naming the open one; add a round to it instead. Then add round 1 with pof_decide_add_round.',
     inputSchema: obj({ gameId: GAME_ID, dimension: { type: 'string', description: 'A decision id, e.g. "look.animation".' }, question: STR }, ['gameId', 'dimension', 'question']),
     handler: async (args, pof) => {
@@ -158,7 +159,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
     name: 'pof_decide_requests',
     annotations: readOnly('Decision Studio: pending requests'),
     description:
-      'The owner\'s pending "more" requests from the Decision Studio page that you serve (the ones without a council preset), oldest first: which exploration, and the owner\'s direction. '
+      'The owner\'s pending "more" requests from the Hall that you serve (the ones without a council preset), oldest first: which exploration, and the owner\'s direction. '
       + 'For each: read the exploration (pof_decide_list with explorationId: earlier rounds, verdicts and notes), make the new variants, add them with pof_decide_add_round, then settle the request with pof_decide_request_done.',
     inputSchema: obj({ gameId: GAME_ID }, ['gameId']),
     example: { args: { gameId: 'gtai' }, note: 'Read-only; no pending requests answers pending: 0.' },
@@ -171,7 +172,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
         pending: items.length,
         requests: items.map((r) => ({
           id: r.id, explorationId: r.explorationId, direction: r.direction, createdAt: r.createdAt,
-          todo: `The direction is the owner's note from the page: "${String(r.direction)}". It may ask for another round, give their own answer, or ask a question. Read the exploration (pof_decide_list { gameId: "${gameId}", explorationId: "${String(r.explorationId)}" }), decide which it is, and answer it (a round via pof_decide_add_round, a status answer via poof_status_write, or a question back in chat), then pof_decide_request_done { gameId: "${gameId}", id: "${String(r.id)}", state: "done", note }.`,
+          todo: `The direction is the owner's note from the Hall: "${String(r.direction)}". It may ask for another round, give their own answer, or ask a question. Read the exploration (pof_decide_list { gameId: "${gameId}", explorationId: "${String(r.explorationId)}" }), decide which it is, and answer it (a round via pof_decide_add_round, a status answer via poof_status_write, or a question back in chat), then pof_decide_request_done { gameId: "${gameId}", id: "${String(r.id)}", state: "done", note }.`,
         })),
       };
     },
@@ -180,7 +181,7 @@ export const DECIDE_TOOLS: ToolDef[] = [
     name: 'pof_decide_answers',
     annotations: readOnly('Decision Studio: the owner\'s answers'),
     description:
-      'What the owner did on the Decision Studio page, read here each turn instead of answers pasted into chat. Per exploration changed after `since` (every exploration without it), oldest change first: the decision id, question, state, '
+      'What the owner did in the Hall, read here each turn instead of answers pasted into chat. Per exploration changed after `since` (every exploration without it), oldest change first: the decision id, question, state, '
       + 'the picked variant (label + summary), the owner\'s own answer (override) if they wrote one, the owner\'s exploration note (latest, plus the notes sent since; "pick B but darker"), verdicts with notes, and pending "more" requests. '
       + 'Pass the answer\'s `next` as `since` on the following call. A pick is already written as the decision\'s answer in the status; act on the note and the requests.',
     inputSchema: obj({

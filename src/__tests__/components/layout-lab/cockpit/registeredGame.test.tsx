@@ -80,19 +80,15 @@ describe('the game selector with registered games', () => {
 });
 
 describe('the Cockpit of a registered game: Overview only', () => {
-  it('a game that resolves: its facts, no room tabs, no Blueprint', async () => {
+  it('a game that resolves: the Floor Plan, no room tabs', async () => {
     stubFetch([NEON]);
     await act(async () => { await useGamesListStore.getState().load(); });
     act(() => { useActiveGameStore.setState({ gameId: 'neon-run' }); });
     render(<GameCockpit t={LIGHT} />);
-    const overview = await screen.findByTestId('registered-game-overview');
-    expect(overview.getAttribute('data-state')).toBe('ok');
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Neon Run');
-    expect(screen.getByTestId('registered-game-engine').textContent).toContain('web');
-    expect(screen.getByTestId('registered-game-framework').textContent).toBe('arcade-runner');
-    expect(screen.getByTestId('registered-game-root').textContent).toBe('D:/games/neon');
-    expect(screen.queryByRole('tablist')).toBeNull();
-    expect(screen.queryByTestId('blueprint')).toBeNull();
+    expect(await screen.findByTestId('floor-app')).toBeTruthy();
+    expect(screen.queryByTestId('registered-game-overview')).toBeNull();
+    // No cockpit room tabs (the Floor Plan's own game switch is a tablist of its own).
+    expect(screen.queryByRole('tablist', { name: /cockpit/i })).toBeNull();
   });
 
   it('a broken registration: listed with its reason through InlineErrorRetry + StatusTag; Retry re-reads the list', async () => {

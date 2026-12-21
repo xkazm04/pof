@@ -117,8 +117,17 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
   if (a.state === 'proposed') { s.sub = 'proposed, no number yet'; return s; }
   s.images = images(a, served);
   const targets = m.filter((x) => num(x.target) !== undefined);
+  // A lore room (the read model's codex area): a count of entries and the share of their facets the lore document writes.
+  const facets = m.find((x) => x.unit === '%' && x.breakdown?.written !== undefined);
 
-  if (targets.length && a.state === 'measured') {
+  if (facets && num(m[0]?.value) !== undefined && m[0] !== facets) {
+    const v = num(m[0].value) ?? 0;
+    const f = facets.breakdown;
+    s.value = v; s.unit = m[0].label.toLowerCase(); s.size = bd(m[0].breakdown, 'characters') || v;
+    // The area's own note says it ("31% of facets written (183 of 598, 166 started)"); its first sentence, never a count.
+    s.sub = (a.note ?? '').split(';')[0].trim() || `${num(facets.value) ?? 0}% of facets written`;
+    s.progress = { done: bd(f, 'written'), partial: bd(f, 'started'), todo: bd(f, 'not written'), words: ['written', 'started', 'not written'] };
+  } else if (targets.length && a.state === 'measured') {
     let met = 0;
     let missed = 0;
     const failing: string[] = [];

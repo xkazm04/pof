@@ -94,7 +94,6 @@ export const GTAI_GAME: GameDef = {
   nights: { glob: '../gtai-n*', pageDir: ['page', 'page-draft'] },
   art: { root: 'games/gtai/art-direction' },
   voice: true,
-  cast: true,
   // Studio threads: worktrees beside the night lanes, cut from main; the gitignored native DLLs and the
   // git-excluded override.cfg (secondary-monitor placement) are copied from the main checkout.
   studio: {

@@ -1,6 +1,6 @@
 /**
- * Server-only: the Studio's pictures per decision (`pof.studio-media/1`), for surfaces outside /decide (the Floor
- * Plan hall). For every dimension with an exploration: the picked variant (when the exploration is `picked`) and the
+ * Server-only: the Studio's pictures per decision (`pof.studio-media/1`), served at `GET /studio/media`. Since the
+ * old Floor Plan retired (2026-12-21) no page reads it: the Hall reads its own read model (`lib/floor/read/hall`). For every dimension with an exploration: the picked variant (when the exploration is `picked`) and the
  * newest round's variants (when it is still `exploring`), each with a ready file URL for its first image (`thumb`) or
  * its spike entry (`entry`). Absent values: optional keys are omitted, never null.
  *

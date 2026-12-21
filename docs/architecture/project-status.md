@@ -35,8 +35,11 @@ Both contract modules are exported from `@pof-std/contracts` and browser-safe.
 | `gs_history` | autoincrement id | at, who, kind, dimension, from_val, to_val, what. **Append-only**: no code updates or deletes it, and two triggers make the database refuse it. |
 | `gs_inbox` | `id` (uuid) | game_id, created_at, kind, dimension, problem_id, payload_json, state, expires_at, settled_at, settled_note |
 | `gs_views` | `game_id, target` | room_json, hall_json (each a `ViewBlock[]`, or null), by, updated_at. `target` is an area id or a current dimension id. |
-| `gs_production` | `game_id` | body_json (`{ acts, characters, inventory }`, `ProductionSchema` in `@pof-std/contracts` `production.ts`), by, updated_at |
+| `gs_production` | `game_id` | body_json (`{ acts, characters, inventory, metrics, economy?, achievements? }`, `ProductionSchema` in `@pof-std/contracts` `production.ts`), by, updated_at |
 | `gs_work` | `game_id, id` | title, by, state (`running`/`paused`/`done`/`failed`), room, note, started_at, updated_at, ended_at |
+| `gs_floor_structure` | `game_id` | body_json (`pof.floor-structure/1`: the agent's override of the plan's derived areas), by, updated_at (`setStructure`) |
+| `gs_lore` | `game_id` | body_json (`pof.lore/1`: the story world's coverage, the lore recipe's output), by, updated_at (`setLore`) |
+| `gs_survey` | `game_id` | body_json (`pof.survey/1`: top-down zone and arena captures), by, updated_at (`setSurvey`) |
 
 All times are ISO-8601 UTC instants; the UI computes ages. Absent values are omitted keys in every wire shape.
 
@@ -89,11 +92,14 @@ the agent's settings now (...)`).
 | `openProblem` | `{ id?, kind, dimension, severity, title, detail?, cause?, owner?, action?, by? }` | a new open problem (`id` defaults to `p-<8 hex>`; an existing id is 409) |
 | `fixProblem` | `{ id, note?, by? }` | open -> fixed |
 | `addEvidence` | `{ dimension, name, passed, runRef?, checked?, by? }` | records a check result without moving the decision |
-| `importAssets` | `{ assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path? }], by? }` | upsert by id; a re-import of the same records writes nothing (idempotent) |
+| `importAssets` | `{ assets: [{ id, name, category?, stage?, licence?, source?, tool?, model?, path?, media? }], by? }` | upsert by id; a re-import of the same records writes nothing (idempotent). **Media facts are measured at import** (`mediaFacts.ts` `withMeasuredMedia`, before the write): a GIF's per-frame ms, duration, size and a frame strip (`~/.pof/games/<id>/strips/<path>.strip.png`, `sharp`), an audio file's duration and `PEAK_BUCKETS` (200) peaks (`ffmpeg`). A measured key replaces the agent's; a file Poof cannot read keeps the agent's values and is named in the answer's `mediaFacts.unmeasured` |
 | `setMeta` | `{ pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones?, by? }` | sets the given fields; the first write onboards the game. `launchLabel` is 1..60 characters ("Steam Next Fest"); `milestones` is 1..8 `{ label, date: YYYY-MM-DD, done? }`, stored sorted by date (the same set in another order is no change) |
 | `setView` | `{ target, room?, hall?, clear?, by? }` | sets what a room and the hall show (below); history kind `view-set` |
-| `setProduction` | `{ acts?, characters?, inventory?, metrics?, by? }` | `productionWrites.ts`: each part given replaces that part, the rest is kept; the whole is validated as one (every act a character or item names must exist, ids unique, `{ asset }` portraits and item pictures imported, a group's `kind` one of its room's kinds); the same production again is no change; history kind `production-set` |
+| `setProduction` | `{ acts?, characters?, inventory?, metrics?, economy?, achievements?, by? }` | `productionWrites.ts`: each part given replaces that part, the rest is kept. `economy` (`EconomyEntrySchema[]`, up to 60): the economy's items beside its decision cards, each quoting the sentence it is read from (`quote` + `source`), `into`/`from` naming a currency of the list, `value` only when a source states one; `achievements` (`AchievementsPartSchema`): the game's achievements with three stage states each (icon, conditions, implemented), the `basis` sentence per stage and an optional quoted `planned` total; the whole is validated as one (every act a character or item names must exist, ids unique, `{ asset }` portraits and item pictures imported, a group's `kind` one of its room's kinds); the same production again is no change; history kind `production-set` |
 | `logWork` | `{ id?, title?, state, room?, note?, by? }` | no `id`: a new run (`w-<8 hex>`, `title` required), `planned` or started; `id`: moves it. `done`/`failed` set `ended_at`. A history line (`work-logged`) when a run starts and when its state changes, never for a note alone |
+| `setStructure` | `{ groups, areas, reason, by? }` or `{ clear: true, reason }` | `floorWrites.ts`: the plan's area structure (`pof.floor-structure/1`) replacing the derived default, whole; `clear` returns to the default; history kind `structure-set` |
+| `setLore` | the `pof.lore/1` document (the body), `by?` | `floorWrites.ts`: the lore document, whole (the codex room and the Stripboard read it); history kind `lore-set` |
+| `setSurvey` | `{ items: [...] }` (`pof.survey/1`), `by?` | `floorWrites.ts`: the map captures, whole; every `file` must exist in the game root or `~/.pof/games/<id>/`; history kind `survey-set` |
 | `recordMetric` | `{ id, label?, kind?, value, unit?, target?, better?, device?, note?, at?, by? }` | `productionWrites.ts`: one tech indicator as just measured, stored in the production's `metrics`. A new id needs `label` and `kind` (stack, perf, size, quality); a known id keeps what is not given and its previous numeric value moves into `history` (last `METRIC_HISTORY_MAX` = 30). A history line (`production-set`) only on the first record and when the indicator crosses its target |
 
 ### Views
@@ -189,6 +195,14 @@ scenario's tags/perspective/complexity/mentality/stores, the day counters, a blo
 | GET | `/api/games/[gameId]/status/inbox?state=pending` | `requireOperator` | `{ items: InboxItem[] }`, oldest first |
 | POST | `/api/games/[gameId]/status/inbox/ack` | `requireOperator` | `{ id, state, note?, by? }` |
 | GET | `/api/games/[gameId]/files/image?asset=<id>` or `?path=<relative>` | - | one image from the game's folder (below) |
+| GET | `/api/games/[gameId]/files/media?path=<relative>` | - | one media file (image, GIF, audio, video) from the game root or `~/.pof/games/<id>/`, Range supported, at most 64 MB (`serveMedia`, `src/lib/floor/read/media.ts`) |
+| GET | `/api/games/[gameId]/floor` | - | `FloorL0`: the plan (derived areas + the `setStructure` override, the Hall's figures) |
+| GET | `/api/games/[gameId]/floor/l1/[room]` | - | `FloorL1`: one room's collection, or `null` when no source fills it (a missing room is an absence, not a 404) |
+| GET | `/api/games/[gameId]/floor/l2` | - | `FloorL2Index`: which L1 rows open which record pages |
+| GET | `/api/games/[gameId]/floor/l2/[kind]/[key]` | - | `FloorL2`: one record page, with `mediaFacts` keyed by media path when ingest measured any |
+| GET | `/api/games/[gameId]/floor/lore` | - | `FloorLore` from `gs_lore`, or `null` |
+| GET | `/api/games/[gameId]/floor/hall` | - | `FloorHall`: decisions, Studio explorations, voice casting, operations, agents |
+| GET | `/api/games/[gameId]/floor/theme` | - | the game repo's `pof.theme.json` (`PofTheme`), or `null` (the universal theme) |
 
 All answer the `apiSuccess` / `apiError` envelope, except the image route's success, which is the image bytes.
 
@@ -247,177 +261,28 @@ The agent only sees a click when it reads the inbox, so the agent can learn abou
   - It never acks.
   - The owner installs it, only by consent, in the game repo's `.claude/settings.local.json` (`tools/pof-mcp/hooks/README.md`).
 
-## The page (Floor Plan v2)
+## The page (Floor Plan v2, ported 2026-12-21)
 
-`src/components/layout-lab/game/floorplan/`, mounted by the cockpit for a registered game (`FloorPlan`). The design
-target is the "Floor Plan v2 · RTAI" page of the Poof design canvas (five boards drawn with a real game's data).
+`src/components/floor/` (client) over the read models in `src/lib/floor/` (server, pure derivations), the port of the
+owner-approved prototype (`docs/architecture/floorplan-v2-port.md`). The cockpit's Overview tab renders `FloorApp` for
+**every** game, built-in or registered, at `/` and `/layout?v=cockpit&g=<id>` (owner decisions 1 and 7); a registered
+game whose folder or manifest broke shows its reason instead. There is no flag: the old Floor Plan
+(`layout-lab/game/floorplan/`), the built-in Blueprint cockpit and the `/decide` page were deleted in the same change.
 
-- **One screen.** At 1440x900 and up the plan fits the cockpit with no page scroll: the rooms are compact tiles, the
-  hall takes the height left and scrolls inside itself (a column of it, or the open room's body). Below that (a narrow
-  container stacks the rooms two by two) the page scrolls instead.
-- **Rooms are a presentation over the areas** (2026-12-19, owner's direction: play, systems, ship and rights are
-  metadata that moves rarely; character coverage and live agent work are what a developer needs daily). `PLAN_ROOMS`
-  (`@pof-std/contracts` `production.ts`): Vision, Story, Characters, Daily run over the hall, Art, Sound, Tech under
-  it. Vision gathers the vision, play, systems, ship and rights decisions; look's go to Art, and `ROOM_OF_DIMENSION`
-  moves `story.cast` and `look.animation` to Characters, `look.music`, `look.sfx` and `story.dialogue` to Sound
-  (`PlanDecision.room`, `planRoomAreas` in `model.ts`). Decision ids never change. **Every room has one general
-  source** (`PlanRoomDef.source`, 2026-12-19 round 2, so every game gets the same rooms with nothing game-specific in
-  the UI): Vision the agent's views and the charter; **Story the acts** (`ProductionActSchema`: minutes, summary and
-  `beats`, each a quest or story beat with its state); Characters the characters; **Art and Sound the inventory
-  sorted by kind** (`ART_KINDS`: environments, props, weapons, hud, marketing, effects, other; `SOUND_KINDS`: music,
-  sfx, ambience, voice, other; a group names its `kind`, an art item its `image`); **Tech the indicators**
-  (`TechMetricSchema`, written by `recordMetric`); Daily run `snap.work` plus the history (`productionModel.ts`, pure:
-  every count and verdict is derived from the items, never from a stated total; an indicator is met, near (within
-  10 %), missed or untargeted from `target` + `better`). At rest: Story the act spine as cells filled by beats built,
-  the current act outlined; Characters a dot matrix (a column per character, a row per facet: done solid, partial
-  half, to do outlined, unplanned dashed) and "N/M complete"; Art a filmstrip (the first picture of each kind); Sound
-  three kind tracks and "done/total"; Tech up to four headline indicators with their met mark; Daily run "N running"
-  with a live dot (a running run silent for `WORK_QUIET_MS` = 2 h is drawn as quiet), the newest run and a 7-day
-  activity column chart.
-- **The plan** (`plan/`, `room/`): the first half of the rooms over the hall and the rest under it; no key under them.
-  A room at rest is a tile whose **label sits on its top wall** (2026-12-19: a header row inside the tile was mostly
-  empty space): its name, what waits on the owner **in words**, only when non-zero (`badgesOf` in
-  `planModel.ts`: "1 needs you" = problems only a person can move plus decisions asked of the owner, solid amber
-  outline; "1 to review" = the owner's thoughts with a part waiting for review, heavier dashed outline; "2 working" =
-  thoughts the agent works now (running or merging), with a live dot; "4 to confirm" = drafts, dashed outline; in
-  that order; the two thought badges list each thought and its current part as their `title`; the decision counts
-  are the hover text and the room button's name, which also carries every badge's words),
-  and **one** block of its view (`restBlockOf`: the most visual, progress > tally > trend > figure > steps > bars > swatches >
-  images > checklist > cards with pictures; a tally only when a group has something designed), drawn in the `room`
-  density of `blocks/`: a scope track with "9 of ~274 min built", act tiles with "built/designed", a big number, a loop
-  of stations, a route as one bar with "N of M built", a mini column chart, a colour strip, thumbnails, a meter with
-  "N of M ready", portraits). The old decision segbar, the problem keynote in the room head and the key strip
-  (2026-12-18) were dropped: unreadable at that size and they said nothing the words do not. Text, facts, chips and asks never draw at rest; a room with
-  nothing drawable shows its decisions' marks (and "Claude Code has not drawn this room yet" when it has no view).
-  Nothing is cut mid-word: what does not fit is dropped to the hover text and the screen reader. Settled rooms get
-  heavy walls; the open room keeps its walls (a heavy outline buried the label), its label turns solid navy, and its
-  door, in the middle of the wall that faces the hall, is drawn open into it.
-- **Scope blocks** (`blocks/ProgressBlock.tsx`, `TallyBlock.tsx`, pure `scopeWords.ts`, `floorplan-scope.css`).
-  `progress { unit, built, designed?, estimate, estimateMax?, firm?, label? }` is one track on one scale: built solid,
-  designed-but-unbuilt hatched (`designed` includes `built`), the estimated rest outlined, an `estimateMax` range
-  dotted, and a dashed end unless `firm` (the words say "~274" / "~250-300" / "274"); past the estimate it says the
-  scope grew. `tally { unit?, items: [{ label, designed, built, state?, note?, entries? }] }` is a tile per group
-  (quests per act) with a cell per designed thing, built solid; a group with `designed: 0` is not drawn. Room: up to
-  five tiles ("+N" beyond) and the total; hall: a grid of cards with the note and each entry by state. The contract
-  refuses `built > designed` in both. The 2026-12-18 fields: a progress's `parts` give the track a segment per part
-  sized by its estimate (the hall lists them as rows), `was` + `wasOn` show the drift ("was ~240"), `verb` renames the
-  solid part; a tally item's `estimate` reads "5 designed of ~9", and an entry's `note` is its one detail line.
-- **Trend and asks** (`blocks/TrendBlock.tsx` over the pure `blocks/trendModel.ts`, `blocks/AsksBlock.tsx`). A trend
-  is a line over its dated points with the `target` as a rule; `readTrend` derives the newest value, its age against
-  `asOf` (stale past `STALE_DAYS`), whether it meets the target in the `better` direction, and the direction over the
-  series (mean of the last third vs the first). An `asks` block closes an open room's view: each question with
-  what it unlocks, and, when it names a decision, that decision's state and a button that opens it to answer in place.
-- **What Poof derives** (no clock: every age is against `asOf`; the agent never writes these). The **milestone line**
-  (`pulseModel.ts` `timelineOf`, `blocks/MilestoneLine.tsx`), drawn in Vision (which holds ship): `meta.milestones`
-  from the first milestone (or onboarding) to `meta.launchAt`, today's place, the next one, and a past-date milestone
-  not done said as late in words. The per-area pulse band (2026-12-18) left with the room redesign: the room's
-  Decisions button says what waits, and the Daily run room shows the activity.
-- **The hall** (`hall/`): a slim one-line header (live, readiness as a meter, the countdown to `meta.launchAt` with
-  `meta.milestones`; no game title, the app's top bar names the game; engine, phase, genre and pitch are its hover
-  text). The drawn plan also drops the Cockpit's title + "where it stands" strip: `FloorPlan`'s `intro` prop heads only
-  its loading, no-status and error states, so the plan takes the height. Nothing open: **What needs you** in two columns:
-  the headline is the owner's own move (the first blocker that needs a human, else the dominant question) with one
-  line of cause and its actions (what each choice leads to is the button's hover text and described-by line; the
-  long detail opens behind **Details**); when the owner has no move it says **Nothing needs you right now** (Claude
-  Code's problems are never presented as theirs) and leads with the drafts. Under it the drafts as a list with quick
-  **Confirm / Change** per row (`hall/DraftList` + `hall/QuickDecide`, a draft cut at a word boundary with "Show
-  all"), then **Since your last visit** (history newer than the browser's `poof.floorplan.lastVisit.<gameId>`, grouped
-  by kind); beside it the two lanes "Your move" (each choice a button) and "Claude Code's move" (a row whose decision
-  is still a draft carries a quiet Confirm draft / Change). A quick button posts the same body as the decision sheet's
-  control (`useActionRunner` → `act`), so it lands in the inbox the same way; a row whose click is pending says
-  "Waits for Claude Code". Anything open has a slim breadcrumb. A room open (`hall/RoomHall.tsx`) has no side column (2026-12-19:
-  it took a third of every hall) and no line of tags under its breadcrumb (round 2): **`hall/HallActions.tsx`** sits
-  at the breadcrumb's right, "Review N drafts" and "Decisions n" (with a mark per problem and per question), which
-  opens the third layer with the room's problems and questions (each opens its decision) and every decision as chips.
-  Then the body at full width, by what draws the room: Vision the **charter** (`hall/CharterHall.tsx`: the scope track and the launch line,
-  compact, then one card per gathered area with each decision as one line, its mark, label and answer or draft
-  clipped; an area with a hall view has "Detail"); Story the **spine** (`production/StoryHall.tsx`: every act in one
-  thin panel with its minutes and beats built; under it the chosen act, the first not done by default, with its
-  summary and its beats as bullet rows; world, canon and bosses are not drawn, the canon is static and the bosses are
-  characters); Tech the **indicator dashboard** (`production/TechHall.tsx`: the stack as chips, then performance,
-  build size and tests as tiles with the value, the target and its mark, the change and a sparkline; a kind measured
-  on several devices is a table with a column per device; shipping is Vision's); Characters the **cast per act** (`production/CastHall.tsx`: the cast summary per facet, then
-  one band per act a character first appears in, in play order, the unplaced last, each a grid of tiles with portrait,
-  three facet tracks and a complete mark); Art and Sound the **inventory by kind** (`production/InventoryHall.tsx`: a
-  shelf per kind with its track; Art a gallery of picture tiles, a dashed "no picture yet" slot where none is written,
-  Sound rows); Daily run **rows**, not cards (`production/RunHall.tsx`: Now, Planned, Finished this week, one bullet
-  row each with its room and when; notes and commit ids open in the third layer) beside the newest history lines by
-  day. **The third layer** (`production/FpModal.tsx`, the shared `Modal`
-  portalled into the themed lab root inside `.fp-pop`, which carries the plan's tokens): a character's checklist per
-  facet with notes, an art or sound item with its picture large, group, act and note, an indicator's source and history, a run's note and times, an area's hall view, all of a
-  room's decisions. **Review** steps through the room's drafts. A decision open: its own
-  `hall` view under a compact decision strip (its problems beside it), else the decision sheet (the decision, its
-  draft and options on the left; where it came from, its problems and its history, folded, on the right). Review is
-  one draft at a time, filling the hall like a /decide question (2026-12-19, `hall/Review.tsx` + `ReviewDraft.tsx` /
-  `ReviewGallery.tsx` / `ReviewQueue.tsx`, `floorplan-review.css`): a kicker (mark, area › decision), the question as
-  headline, the draft cut by `draftParts` (first sentence as the lead, the rest and any inline "(1) (2)" list as
-  points) and drawn through /decide's `OptionBullets` with its tone markers, scrolling inside its own block; when the
-  Studio explores it, the round as a gallery beside the text (thin hall tiles on /decide's reading order, since
-  `VariantTile` needs the full variant and its verdict / note state: a row of up to four equal tiles, five or six as
-  two rows of three, picture heads one height; **Pick this** = the /decide submit body, every Pick disabled while one
-  is in flight; **Focus** = the variant large in `FpModal`, a spike live there), and the winner large with "Picked B ·
-  round n" once picked. Under both, one row of the decision controls (`DecisionControls`, same posts) and a quiet meta
-  line (source, who, when, evidence). The queue is a foldable rail (one line per draft: mark, name, room via
-  `roomLabel(d.room)`, a 28 px picture from the pick or the round). The page never scrolls; an overfull round or a long
-  draft scrolls inside itself. Enter confirms and steps on, arrows step, Escape closes (a Focus dialog first). Escape
-  steps back one level everywhere.
-- **The Decision Studio's pictures in the hall** (2026-12-19, spark decide-to-floor-plan): `hall/useStudioMedia.ts`
-  reads `GET /api/games/<id>/studio/media` (`pof.studio-media/1`, wire types in `@/lib/decision-studio/media.ts`) once
-  per game and status version (a module cache keyed by game, so every hall part shares one read; it reads again when
-  the snapshot's `asOf` moves, i.e. on each `status.changed` re-read, or after a pick). Loading and every failure are
-  "no media": the hall stays text, silently. A decision whose exploration is **picked** shows `hall/StudioThumb.tsx`:
-  the picked variant's first image as a 16:9 cover (96 px on the decision page, 40 px in a draft or charter row), a
-  "Live" chip for a spike with no still, the chip "Picked B · round 3" and **Open in Decide** (`decideUrls.decide`); in
-  a row a text pick draws nothing (the row already says the answer). One still **exploring** shows
-  `hall/VariantStrip.tsx`: up to six tiles of the newest round (image or kind glyph, label, summary clipped; compact in
-  rows); a tile opens the variant in `FpModal` (image large, or the spike in the same `sandbox="allow-scripts"` frame
-  as /decide's `SpikeFrame`), its summary as Markdown blocks, **Pick this** (posts `{ explorationId, verdicts: [],
-  pickVariantId }` to `/studio/submit` with a fresh `x-poof-gate` token, exactly what /decide sends for a pick with no
-  note; off while in flight) and Open in Decide. Draft and question text in the hall goes through /decide's parser
-  (`inlineMarkdown.tsx`, `OptionText` `BodyBlocks`); charter rows are buttons, so they show its plain text
-  (`plainInline`). The top move's controls run through `useOnceRunner`, a synchronous in-flight guard over
-  `useActionRunner`, so one click posts once.
-- **The owner's thoughts** (2026-12-19, spark floor-plan-dispatch; `floorplan/thoughts/`, `floorplan-thoughts.css`;
-  wire in `@pof-std/contracts` `dispatch.ts`, `snap.thoughts`). **Thought** at the right of the hall header
-  (`ThoughtButton`) opens the composer in `FpModal` (`ThoughtComposer`: the kind as a radio group of chips from
-  `THOUGHT_KINDS`, character first; "What should Claude Code work on?"; Send off while empty or in flight; a refusal
-  stays in the dialog with the server's reason and Retry). On success the dialog closes and the header says
-  "Sending… <first words>" until the snapshot carries the thought. The pure `thoughtModel.ts` derives what a room
-  works on (running / applying), what waits for review, what is stuck (stuck / interrupted / failed), the words
-  ("Part 2 of 3: Animations", "Waiting for you: Quest outline") and the parts timeline. Rooms carry the two badges
-  above (`badgesOf`, `Room.thoughts`). An open room with live thoughts has a thin **Working on** strip under its
-  breadcrumb (`ThoughtLine`: state mark, title, part or reason, since when; a line opens the thought). Home shows
-  **Ready for your review** above the drafts, only when something waits (`ReadySection`: thoughts in review, then
-  stuck / interrupted / failed ones with their reason; Resume on stuck and interrupted, Open on all); it sits in the
-  home's main column, which scrolls inside the hall, so the landing keeps its one screen (the drafts list shows one
-  row fewer while it is there). **The thought hall** (`ThoughtHall`, selection kind `thought`, Escape returns to the
-  home or room it was opened from): breadcrumb "What needs you › <room> › <title>", the kind, the state in words and
-  the owner's own text (folded after three lines), the parts as a timeline (title, "you review" / "runs without
-  you", state; an earlier part opens read-only), then the part's items (`ThoughtItems`): text as Markdown through
-  /decide's `BodyBlocks`, a picture through `ViewImage`, audio as its path, the files changed as a list, and a
-  `pick` item's variants from the Decision Studio (`useStudioMedia`, found by `explorationId`) as Studio tiles whose
-  **Pick this** posts the thought's review pick, not the Studio's submit. On a part in review: **Approve**, **Send
-  back** (a note is required) and the picks; a stuck or interrupted thought shows its reason with **Resume**; any live
-  thought can be cancelled behind a `ConfirmDialog`. Every move (`useThoughtMoves`) posts to
-  `/api/games/<id>/thoughts[/<tid>/{review,cancel,resume}]` with a page token minted for the click from
-  `/status/gate` as `x-poof-gate` (the Decision Studio's `postSubmit` approach); nothing on screen changes until the
-  snapshot does.
-- **For the agent:** the guide's Rooms, Production and Daily run sections say which room draws what, how to write the
-  production (`setProduction`, every state from a file) and to log each lane or task with `logWork`. The views section says a room draws ONE block at rest (write it as one visual block) and
-  the detail belongs in the hall. `VIEW_ROOM_MAX` stays 3, so views written before stay valid. Since 2026-12-18 it
-  also carries a content model per area (vision: a playtime `progress` with `parts` per act and `was` when the
-  estimate moved; play: the loop cycle and a playtest tally; story: quests per act as a `tally`; systems: a checklist
-  with tests as evidence; look: palette swatches, then a recorded-assets progress; tech: a frame-time `trend` once
-  dated runs exist, else the production checklist; ship: Poof's own timeline from `meta.milestones`, a store
-  checklist; rights: a provenance trend or the rights checklist), the rule "never restate what Poof derives", and
-  "ask, never invent": an `asks` block in each hall for what the agent cannot estimate.
-- Every click still posts to `/status/actions` with the page's gate token, and lands in the inbox as before.
-- **Development only: two query flags** on `/layout?v=cockpit` (`useDevStatus.ts`; the modules live in
-  `floorplan/dev/` and are reached by one dynamic import of `dev/devStatus.ts`, only when
-  `process.env.NODE_ENV !== 'production'`, so a production build never imports them). `?fixture=deep` draws the plan
-  from a **synthetic** projection of the game about eight months in (`dev/deepFixture.ts` over
-  `deep-projection.json`): clicks are off and a note says every number is invented. `?views=preview` draws the live
-  status with the views the game's agent WOULD write under the current guide (`dev/previewViews.ts`
-  `PREVIEW_VIEWS` + `withPreviewViews`, built from RTAI's real facts, unknowns as `asks`) laid over the live ones in
-  the page only: nothing is stored. `src/__tests__/components/floorplan/preview-views.test.ts` holds every preview
-  view to `StatusViewSchema`.
+- **One URL encoder** (`src/lib/floor/url.ts`): `&at=<room>`, `&at=<room>/<kind>:<key>`, `&at=hall[/<kind>:<id>]`;
+  `floorHref` builds every link (the Studio's `hallUrl` and `floorPlanUrl` in `src/lib/decision-studio/urls.ts` too).
+- **Reads** go through one `FloorSource` per game (`data/floorSource.ts`) over the `/floor/**` routes above; the
+  prototype's fixtures serve tests and development only (decision 6), labelled on the plate.
+- **Layers**: the plan (`plan/`: groups, rooms with one honest summary each, three zoom levels, the Hall cell), a room
+  (`rooms/`: coverage strip over a paged, virtualised table; Quests carries its merged guest, the dialogue lines), a
+  record (`l2/`: the Proof Sheet, quest map, map pages, economy and achievement pages, media players fed by the
+  record's ingest `mediaFacts`), the lore room's Stripboard (`lore/`, from `setLore`), and **the Hall** (`hall/`,
+  "Match Cut"): every decision, Studio round, casting and operation waiting for the owner, answered in place.
+- **Writes** only through the Hall's existing doors (`src/lib/floor/hallWrites.ts`), each with a fresh page token
+  under `x-poof-gate`: `status/actions` (answer, decide-for-me, move, a problem choice), `studio/submit` (pick,
+  override, verdicts, a new round) and `studio/handoff` (the move from onboarding to production).
+- **Keys** through one scoped registry (`keys/`), **state words and glyphs** through `src/lib/floor/states.ts`,
+  **themes** as data (universal light or the game's `pof.theme.json`; Studio dark never applies, decision 4).
+- **Not yet on the new page**: the owner's thoughts composer and review (approve, send back, resume, cancel) that the
+  old Floor Plan drew; the Hall lists thought-linked work as operations, and `/api/games/<id>/thoughts/**` and the
+  dispatch runner are unchanged. The design of that surface is open.

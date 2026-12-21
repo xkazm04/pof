@@ -1,6 +1,6 @@
 /**
- * The Decision Studio (`/decide`): explorations of a game's design decisions through rounds of
- * variants. Metadata in Poof's DB (`src/lib/decision-studio/studioDb.ts`), media in the game's
+ * The Decision Studio: explorations of a game's design decisions through rounds of variants, answered by the
+ * owner in the Floor Plan's Hall (`/decide` was deleted 2026-12-21). Metadata in Poof's DB (`src/lib/decision-studio/studioDb.ts`), media in the game's
  * file area (`~/.pof/games/<gameId>/explore/<explorationId>/<roundId>/`), never in the game repo.
  * A pick becomes the decision's answer through the owner door (`recordOwnerAction`, kind `answer`),
  * so the Floor Plan and the agent's inbox see it with no status-contract change.

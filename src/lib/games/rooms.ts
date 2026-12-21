@@ -9,6 +9,10 @@ export const ROOM_LABEL = {
   decisions: 'Decisions',
   voice: 'Voice',
   combat: 'Combat',
+  /**
+   * No game has this room since the built-in Blueprint cockpit (its Cast sheets) retired on 2026-12-21: `roomsOf`
+   * never lists it, so an old `room=cast` link still parses (`labRoute.ts`) and lands on Overview.
+   */
   cast: 'Cast',
 } as const;
 
@@ -22,7 +26,6 @@ export function roomsOf(game: GameDef): RoomId[] {
   if (game.decisions) rooms.push('decisions');
   if (game.voice) rooms.push('voice');
   if (game.combatLab) rooms.push('combat');
-  if (game.cast) rooms.push('cast');
   return rooms;
 }
 

@@ -1,8 +1,11 @@
 # Floor Plan v2: port plan (prototype -> Poof)
 
-Status: **ready to port** (owner, 2026-12-21: "prepare project for porting the final version of prototype into the
-codebase, replacing experience in Floor Plan and /decide route. All other layers and adjustments will be designed with
-another session on top of the codebase"). This doc is the porting session's entry point. It changes nothing by itself.
+Status: **ported and cut over** (2026-12-21, WP-C). The new Floor Plan (`src/components/floor/`, `src/lib/floor/`,
+`/api/games/[gameId]/floor/**`) is the cockpit's Overview for every game at `/` and `/layout?v=cockpit&g=<id>`, with
+no `fp=2` flag; the old Floor Plan, `/decide` and the built-in Blueprint cockpit are deleted (section 11 lists what is
+left). The brief (owner, 2026-12-21): "prepare project for porting the final version of prototype into the codebase,
+replacing experience in Floor Plan and /decide route. All other layers and adjustments will be designed with another
+session on top of the codebase".
 
 ## 1. What is being ported
 
@@ -174,3 +177,28 @@ Docs to rewrite: `project-status.md` (routes, page), `decision-studio.md` (page,
 All four, with numbers: style contract 0 deviations on the owner-named roles and every named interaction driven;
 gates green at zero and each proven red once; budgets held with the measuring command named; the old Floor Plan and
 `/decide` code gone with nothing reaching it.
+
+## 11. After the cutover (2026-12-21, WP-C)
+
+Done in the cutover change: `cockpit.tsx` renders `FloorApp` on Overview for every game (a registered game whose
+folder broke keeps its reason view); `useFloorV2`, `wantsFloorV2` and `FloorAddress.v2` are gone; deleted with a grep
+proof: `src/components/layout-lab/game/floorplan/**`, `src/app/decide/**`, `src/components/decide/**`,
+`src/components/layout-lab/game/blueprint/**`, `src/lib/games/blueprint/**`, `src/app/api/games/blueprint/**`, their
+tests, `e2e/blueprint-*.mjs`, the Blueprint's own gate (`scripts/games-overview/**`, `scripts/generate-blueprint.mjs`,
+`tsconfig.games-overview.json`, `check:games-overview` / `prove:games-overview` in `package.json`); the Cast tab no
+game has any more (`roomsOf`); the `blueprint` reserved game id; every `/decide` link rewritten to the Hall
+(`hallUrl`, pof-mcp guide and decide tools, `import-spike.mjs`, agent docs).
+
+What is left, and why:
+
+- **Thoughts have no human surface.** The old Floor Plan drew the thought composer and the review (approve, send back,
+  resume, cancel); the new page lists thought-linked work as Hall operations only. `/api/games/<id>/thoughts/**` and
+  the runner are unchanged. Needs a design round.
+- **Live data gaps the client cannot close:** RTAI's act quest maps carry no `lines` ids on their nodes, so the
+  "Lines n · voiced m" badges stay off (the line table is read; `src/lib/floor/read/l2/questmap.ts` must link beats to
+  dialogue rows); Gloria's attack stage has no registered GIF, so its clip and frame stepping show only on fixtures.
+- **Dead after the deletion, outside this change's scope:** the `room=cast` sheet grammar in `src/lib/shell/labRoute.ts`
+  and `voice/voiceRoomParam.ts` (`sheetHref`, `openSheet`, `useSheetAddress`; `ROOM_LABEL.cast` stays so old links
+  parse), the `ProjectFacts` component (`engineWords` is still used), and `GET /studio/media` (no page reads it).
+- The style-contract exit numbers (section 10) belong to the UI packages' reports, not to the cutover.
+

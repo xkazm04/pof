@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeAt, encodeAt, floorHref, parseFloorAddress, wantsFloorV2, type FloorAddress } from '@/lib/floor/url';
+import { decodeAt, encodeAt, floorHref, parseFloorAddress, type FloorAddress } from '@/lib/floor/url';
 
 const round = (a: FloorAddress) => {
   const href = floorHref(a);
@@ -14,8 +14,8 @@ describe('Floor Plan URL contract', () => {
     expect(floorHref({ gameId: 'rtai', at: { layer: 'item', room: 'characters', kind: 'character', key: 'rivet' } }))
       .toBe('/layout?v=cockpit&g=rtai&at=characters/character:rivet');
     expect(floorHref({ gameId: 'rtai', at: { layer: 'hall' } })).toBe('/layout?v=cockpit&g=rtai&at=hall');
-    expect(floorHref({ gameId: 'castra-clausa', at: { layer: 'hall', item: { kind: 'decision', id: 'castra-clausa:play.genre' } }, v2: true }))
-      .toBe('/layout?v=cockpit&g=castra-clausa&at=hall/decision:castra-clausa:play.genre&fp=2');
+    expect(floorHref({ gameId: 'castra-clausa', at: { layer: 'hall', item: { kind: 'decision', id: 'castra-clausa:play.genre' } } }))
+      .toBe('/layout?v=cockpit&g=castra-clausa&at=hall/decision:castra-clausa:play.genre');
   });
 
   it('round-trips keys that contain / and : and characters that need encoding', () => {
@@ -24,7 +24,7 @@ describe('Floor Plan URL contract', () => {
       { gameId: 'rtai', at: { layer: 'item', room: 'quests', kind: 'questmap', key: 'quest:collect-call' } },
       { gameId: 'pof', at: { layer: 'item', room: 'economy', kind: 'economy', key: 'decision:systems.economy' } },
       { gameId: 'rtai', at: { layer: 'item', room: 'codex', kind: 'thread', key: 'th-voices are #1 & "dead"' } },
-      { gameId: 'rtai', at: { layer: 'hall', item: { kind: 'voice', id: 'rtai:voice:dock-guard' } }, v2: true },
+      { gameId: 'rtai', at: { layer: 'hall', item: { kind: 'voice', id: 'rtai:voice:dock-guard' } } },
     ];
     for (const a of cases) expect(round(a).back).toEqual(a);
   });
@@ -44,10 +44,9 @@ describe('Floor Plan URL contract', () => {
     }
   });
 
-  it('reads the v2 flag', () => {
-    expect(wantsFloorV2('?v=cockpit&g=rtai&fp=2')).toBe(true);
-    expect(wantsFloorV2(new URLSearchParams('g=rtai&fp=1'))).toBe(false);
-    expect(wantsFloorV2(null)).toBe(false);
+  it('has no Floor Plan flag: the cockpit URL is the Floor Plan, an old fp=2 is an ignored parameter', () => {
+    expect(parseFloorAddress('?v=cockpit&g=rtai&fp=2')).toEqual({ ok: true, data: { gameId: 'rtai', at: { layer: 'plan' } } });
+    expect(floorHref({ gameId: 'rtai', at: { layer: 'room', room: 'quests' } })).not.toContain('fp=');
     expect(encodeAt({ layer: 'plan' })).toBeNull();
   });
 });

@@ -81,6 +81,8 @@ export function Footer(p: FooterProps) {
       for (let i = 0; i < steps.length && sc.scrollWidth > sc.clientWidth + 1; i++) el.dataset.fit = steps.slice(0, i + 1).join(' ');
     };
     fit();
+    // Every browser has ResizeObserver; a test DOM (jsdom) may not: there the footer fits once (as PunchTable does).
+    if (typeof ResizeObserver !== 'function') return;
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();

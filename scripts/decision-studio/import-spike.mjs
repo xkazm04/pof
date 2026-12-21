@@ -6,7 +6,7 @@
  *   node scripts/decision-studio/import-spike.mjs <gameId> <dimension> <srcDir> --question "..." [--direction "..."]
  *        [--kind spike|image|text] [--blind] [--exploration <ex-id>] [--origin http://127.0.0.1:3001] [--dry-run]
  *
- * <srcDir> holds one subfolder per variant, in name order (A, B, ... on the page). Each subfolder has an `index.html`
+ * <srcDir> holds one subfolder per variant, in name order (A, B, ... in the Hall). Each subfolder has an `index.html`
  * (a spike) and an optional `summary.md`: its first non-empty line (a leading `#` is dropped) is the variant's
  * one-line summary, the rest its body. Without summary.md the summary is the subfolder's name.
  *
@@ -18,6 +18,13 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+
+/**
+ * The Hall opened on one decision: the same grammar as `hallUrl` in `src/lib/decision-studio/urls.ts` (this script
+ * runs under plain node and cannot resolve the app's `@/` imports). `/` and `:` stay readable in `at`.
+ */
+const hallUrl = (gameId, dimension) =>
+  `/layout?v=cockpit&g=${encodeURIComponent(gameId)}&at=hall/decision:${encodeURIComponent(`${gameId}:${dimension}`).replace(/%3A/gi, ':').replace(/%2F/gi, '/')}`;
 
 function parseArgs(argv) {
   const pos = [];
@@ -106,7 +113,8 @@ async function main() {
   const r = await post(origin, `${base}/explorations/${encodeURIComponent(explorationId)}/rounds`, { direction, blind: o.blind, variants });
   const round = r.exploration.rounds.at(-1);
   process.stdout.write(`round ${round.n} (${round.id}): ${round.variants.map((v) => `${v.label} "${v.summary}" [${(v.files ?? []).length} files]`).join(', ')}\n`);
-  process.stdout.write(`open ${origin}/decide?g=${o.gameId}&d=${o.dimension}\n`);
+  // The owner answers in the Floor Plan's Hall (the /decide page was deleted 2026-12-21).
+  process.stdout.write(`open ${origin}${hallUrl(o.gameId, o.dimension)}\n`);
 }
 
 main().catch((e) => {

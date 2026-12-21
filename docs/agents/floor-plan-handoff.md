@@ -1,6 +1,8 @@
 # Floor Plan handoff: fill the rooms after onboarding
 
-Run this once per game, when the owner presses **Move to the Floor Plan** in the Decision Studio (`/decide`). The press
+Run this once per game, when the owner presses **Move to production: hand off to the agent** in the Floor Plan's Hall
+(`/layout?v=cockpit&g=<gameId>&at=hall`, shown when no decision is left in the queue; it replaced the `/decide` page's
+"Move to the Floor Plan" on 2026-12-21). The press
 sets the game's phase, logs a planned run "Fill the Floor Plan rooms" in the Daily run room, and leaves a request in
 your Studio inbox that points here. Your job is to turn what the owner decided, what the Studio explored and what the
 game folder holds into the seven rooms, so the Floor Plan opens full rather than empty.

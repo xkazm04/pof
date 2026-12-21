@@ -1,6 +1,11 @@
 # Decommission plan: the legacy shell and the catalog pipelines
 
 **Status: Track A under way (A0-A2 built 2026-12-19); Track B next; Track C waits for the owner.**
+**2026-12-21 (Floor Plan v2 cutover):** the new Floor Plan (`src/components/floor/`) is the cockpit's Overview for every
+game at `/` and `/layout?v=cockpit&g=<id>`; the old Floor Plan (`layout-lab/game/floorplan/**`), `/decide`
+(`src/app/decide`, `components/decide/**`) and the built-in Blueprint cockpit (`game/blueprint/**`,
+`lib/games/blueprint/**`, `/api/games/blueprint/**`, its Cast tab and its `games-overview` gate) are deleted. That
+pulls the Blueprint part of C1 forward; the rest of C1 still waits for the owner.
 Designed in `/spark legacy-and-blueprint-decommission` (2026-12-19, vault note `Spark/ideas/legacy-and-blueprint-decommission`).
 It extends the earlier pipelines-only descope plan, whose measurements are kept below where they still hold.
 Every number is a snapshot: re-measure before acting on it, with `scripts/deletion-boundary.mjs`.
@@ -10,8 +15,8 @@ Every number is a snapshot: re-measure before acting on it, with `scripts/deleti
 | Layer | What it is | Fate |
 |---|---|---|
 | 1. Legacy shell | `AppShell` + `components/layout/**` + `components/modules/**` (~1,600 files, ~193k lines measured 2026-12-19). Renders only behind `?legacy=1` / `localStorage pof.shell=legacy`. | Harvest know-how, then delete (Track A). |
-| 2. Workflow lab | `/layout` lab chrome, Production tab (Catalogs/Matrix/Canon/Baseline), `layout-lab/steps/**`, Studio, one-shot, `game/blueprint`, built-in `gtai` rooms, `lib/catalog/**`, pipeline APIs + pof-mcp pipeline tools. | Untangle now; retire after the owner tests thoughts (Track C). |
-| 3. Floor Plan + `/decide` | `layout-lab/game/floorplan/**`, `components/decide/**`, dispatch/thoughts, `lib/games`, `lib/decision-studio`. | The one way of building games; becomes `/` (Track B). |
+| 2. Workflow lab | `/layout` lab chrome, Production tab (Catalogs/Matrix/Canon/Baseline), `layout-lab/steps/**`, Studio, one-shot, built-in `gtai` rooms (`game/blueprint` deleted 2026-12-21), `lib/catalog/**`, pipeline APIs + pof-mcp pipeline tools. | Untangle now; retire after the owner tests thoughts (Track C). |
+| 3. Floor Plan (+ the Hall) | `src/components/floor/**`, `src/lib/floor/**`, dispatch/thoughts, `lib/games`, `lib/decision-studio` (the old `layout-lab/game/floorplan/**` and `/decide` were replaced by it and deleted 2026-12-21). | The one way of building games; it is the Overview at `/` (Track B). |
 
 **Kept, out of scope:** `/status` (all tabs) and `/story` are frozen for their own redesign sessions (owner, 2026-12-19). Everything
 they import stays until those sessions decide what they read. Also kept: `lib/harness` + pof-mcp harness tools, CLI plumbing
@@ -61,8 +66,9 @@ the commit itself. `--dead` lists today's unreachable files and keeps running af
 
 ## Track B - now (Floor Plan)
 
-- **B1 Shell** - `/` = game picker + Floor Plan; register-a-game first run; `/decide` in `lib/shell/surfaces.ts`; `/layout` keeps the
-  lab untouched until C1 as the fallback.
+- **B1 Shell** - `/` = game picker + Floor Plan (the Floor Plan half done 2026-12-21: the Overview is `FloorApp` for every
+  game); register-a-game first run; `/decide` is deleted (the Hall replaced it), so it never enters `lib/shell/surfaces.ts`;
+  `/layout` keeps the lab untouched until C1 as the fallback.
 - **B2 3D inline** - `.glb` items in ReviewGallery tiles, the Art room, thought items and `FpModal`, through the moved viewer.
 - **B3 Simulators page** - `/sim?g=&kind=combat|economy|balance` over the existing sim routes, Floor Plan tokens, linked from the Tech
   room; GTAI combat-lab tables as a section; optional `href` on a Tech metric.
@@ -71,7 +77,7 @@ the commit itself. `--dead` lists today's unreachable files and keeps running af
 
 ## Track C - after the owner's go
 
-- **C1 Retire the lab** - Production tab, `steps/**`, Blueprint + `lib/games/blueprint`, Studio + `lib/studio`, one-shot (6 routes +
+- **C1 Retire the lab** - Production tab, `steps/**`, Blueprint + `lib/games/blueprint` (done 2026-12-21), Studio + `lib/studio`, one-shot (6 routes +
   `lib/one-shot`), `LabBridgeStrip`, LayoutLab chrome, built-in `gtai`, `/layout` redirects to `/`; the e2e walker, the
   `pipeline-e2e-coverage` / `pipeline-spec-linter` / `pipeline-produce-accept` guards and CLAUDE.md Rule 5 rewritten together;
   marketplace `apps/marketplace/src/content/facts.ts` legacy-pipeline facts.

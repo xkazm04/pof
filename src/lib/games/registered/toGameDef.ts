@@ -4,7 +4,7 @@
  * What a registered game does NOT have yet, stated once:
  *  - no pipelines: `manifest: []` (the lab shows the explicit "no pipelines in <title>'s manifest yet" board);
  *  - no canon profile: `canonProfiles: []` (no entity derives to it; `authoringProfileOrNull` is null);
- *  - no rooms: none of `nights` / `art` / `decisions` / `voice` / `combatLab` / `cast` / `studio`, so the Cockpit
+ *  - no rooms: none of `nights` / `art` / `decisions` / `voice` / `combatLab` / `studio`, so the Cockpit
  *    shows Overview only;
  *  - no `designDir`: `GameDef.designDir` is PoF-repo-relative, and a registered game's design lives in ITS repo
  *    (the manifest's `designDir`, relative to the game root, stays on the manifest).

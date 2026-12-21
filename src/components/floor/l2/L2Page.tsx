@@ -10,8 +10,9 @@
  * One history model: every move to another record goes through `onOpen` (the shell pushes the URL), and Esc / the
  * back button call `onBack` (the shell returns to the room). The Desk keeps no back stack of its own (Q0 S08).
  *
- * Optional props added by the L2 package (2026-12-21): `mediaFacts` (frame strips, frame times and audio peaks
- * computed at ingest, by media path; absent = the players show only what the read model carries).
+ * Media facts (frame strips, frame times and audio peaks measured at ingest, by media path) come with the record:
+ * the read model's `FloorL2.mediaFacts`. The optional `mediaFacts` prop (added by the L2 package, 2026-12-21) replaces
+ * them when a caller has its own; with neither, the players show only what the media item carries.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { FloorSource } from '../data/floorSource';
@@ -100,6 +101,13 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   const page = state?.page ?? null;
   const backTitle = roomTitle?.room === room ? roomTitle.title : dir?.rooms[room] ?? room;
 
+  // The record's own ingest facts, unless the caller passed a lookup of its own.
+  const recordFacts = page?.mediaFacts;
+  const facts = useMemo<MediaFactsLookup | undefined>(
+    () => mediaFacts ?? (recordFacts ? (p: string) => recordFacts[p] : undefined),
+    [mediaFacts, recordFacts],
+  );
+
   const close = useCallback(() => setDialog(null), []);
   const open = useCallback((k: string, key: string) => {
     const e = findEntry(dir, k, key);
@@ -107,13 +115,13 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
   }, [dir, onOpen, room]);
 
   const ctx = useMemo<DeskContext | null>(() => page && ({
-    source, gameId, room, page, dir, facts: mediaFacts,
+    source, gameId, room, page, dir, facts,
     media: (p: string) => source.mediaUrl(gameId, p),
     open,
     close,
     dialog: (title, body, variant) => setDialog({ title, body, variant }),
     sources: () => setDialog({ title: `Sources · ${recordTitle(page)}`, body: <SourcesBody page={page} gameId={gameId} /> }),
-  }), [page, source, gameId, room, dir, mediaFacts, open, close]);
+  }), [page, source, gameId, room, dir, facts, open, close]);
 
   const peers = peersOf(dir, room, kind, itemKey);
   const at = peers.findIndex((p) => p.key === itemKey);

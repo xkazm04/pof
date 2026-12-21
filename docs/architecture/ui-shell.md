@@ -167,18 +167,20 @@ Renders a `100vh` flex column:
   jumps, still dashed + `↗`). It is a `useHeaderPopover` panel (`role="dialog"` "More"): the trigger
   carries `aria-expanded` + `aria-controls`, opening focuses the first item, Escape closes and returns
   focus to the trigger, an outside click closes, and choosing an item closes it after the item's action.
-- **Cockpit** (`game/cockpit/cockpit.tsx`, `GameCockpit`): the game's title (not over a drawn Floor Plan: there the
-  title and strip move into `FloorPlan`'s `intro`, shown only before the plan draws), then the **where it
-  stands** strip (`cockpitWhere.tsx`, `GET /api/games/<id>/where` → `WhereItStands`: main sha + subject,
+- **Cockpit** (`game/cockpit/cockpit.tsx`, `GameCockpit`). Its **Overview** tab is the Floor Plan (`FloorApp`,
+  `src/components/floor/`, lazy-loaded) for **every** game, built-in or registered, with no flag (owner decisions 1
+  and 7, 2026-12-21; the old `game/floorplan/` Floor Plan and the built-in Blueprint cockpit `game/blueprint/` were
+  deleted, see `project-status.md` "The page"); a registered game whose folder or manifest broke shows
+  `RegisteredGameOverview`'s reason instead. The Floor Plan draws its own header, so the cockpit's title and the
+  **where it stands** strip head only a built-in game's room tabs and the broken-registration view. The strip (`cockpitWhere.tsx`, `GET /api/games/<id>/where` → `WhereItStands`: main sha + subject,
   last night's lanes + open calls, open asks, unjudged images — an absent figure is NOT shown, never 0;
   a figure whose room the game has is a link into it; `problems` as one quiet "Not counted:" line), then
   a `ui/TabBar` (hidden when the game has no rooms): **Overview** + one tab per `roomsOf(game)` in that
   order (`cockpitTabs.ts`; Night / Art / Decisions tabs carry the strip's counts as quiet badges). The
   address's `room=` selects the tab (`voice/voiceRoomParam.ts` — `useRoomParam`/`openRoom`, a pushed
   entry; `openRoom` drops `cast=` when leaving Voice); `activeCockpitTab` validates it with `isRoomId`
-  AND the game's own rooms, so an unknown or foreign room shows Overview. Overview is `GameHome`
-  (`game/gameHome.tsx`, unchanged content: manifest, engine, canon, intake, coverage, lanes, build
-  health, pipelines — the room buttons and the `gameId === 'gtai'` voice check are gone). Decisions,
+  AND the game's own rooms, so an unknown or foreign room shows Overview (an old `room=cast` link too: the Cast
+  tab retired with the Blueprint on 2026-12-21; characters are the Floor Plan's Characters room). Decisions,
   Voice and Combat mount their existing room components unchanged. The two new rooms:
   - **Night** (`cockpit/night/`): `GET …/nights` → `NightsList` in a `<select>` picker (newest first; a
     night without a page is a disabled option saying "no morning page yet"), `GET …/nights/<night>` →
@@ -1015,7 +1017,7 @@ All generic controls live in `src/components/layout-lab/ui/` and consume the tok
 | `VisuallyHidden` | SR-only text utility (no production importer today; `IconButton` names itself via `aria-label`) |
 
 **Keeper homes (decommission prep, 2026-12-19).** Shared pieces that the surviving surfaces (Floor Plan,
-`/decide`, `/status`, `/story`, lib, hooks, stores, API routes) imported from the doomed trees now live outside them:
+`/decide` (deleted 2026-12-21), `/status`, `/story`, lib, hooks, stores, API routes) imported from the doomed trees now live outside them:
 `src/components/ui/InlineErrorRetry.tsx` (was `modules/shared/`), `src/components/ui/three/` (`GlbViewer`, `GlbPreviewPanel`,
 was `layout-lab/steps/shared/`), `src/components/layout-lab/ui/` (`ChartPanel`, `DataTable`, `controls`), `src/lib/seed-data/<sub_module>/`
 (the modules' `_shared/data*.ts` seed tables + `sub_ui/hudRegistry`), `src/lib/legacy-types/<area>/` (pure types/constants

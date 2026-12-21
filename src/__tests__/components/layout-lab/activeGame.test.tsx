@@ -58,9 +58,7 @@ vi.mock('@/lib/api-utils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api-utils')>();
   return {
     ...actual,
-    tryApiFetch: vi.fn(async (url: string) => url === '/api/games/blueprint'
-      ? { ok: true, data: (await import('@/lib/games/blueprint/server/production')).readProduction() }
-      : (url.includes('/intake') ? { ok: false, error: 'HTTP 404' } : { ok: true, data: [] })),
+    tryApiFetch: vi.fn(async (url: string) => (url.includes('/intake') || url.includes('/floor') ? { ok: false, error: 'HTTP 404' } : { ok: true, data: [] })),
   };
 });
 
@@ -197,24 +195,12 @@ describe('active game — the lab shell', () => {
     expect(document.querySelector('[data-testid^="harness-catalog-"]')).toBeNull();
   });
 
-  it('the Cockpit Overview (a legacy `v=game` link) renders coverage and readiness as separate columns, planned "not built", canon, intake and engine', async () => {
+  it('the Cockpit Overview (a legacy `v=game` link) of a built-in game is the Floor Plan (the Blueprint retired 2026-12-21)', async () => {
     window.history.replaceState({}, '', '/?legacy=0&c=quests&v=game&g=gtai');
     render(<LayoutLab />);
-    await screen.findByTestId('game-home', {}, { timeout: 60000 });
-    // The title moved from the game home into the Cockpit's header around it.
-    expect(screen.getByTestId('game-cockpit').textContent).toContain('GTAI: Uprising');
-    const table = screen.getByTestId('game-home-pipelines');
-    expect(table.textContent).toContain('Coverage');
-    expect(table.textContent).toContain('Readiness');
-    expect(table.textContent).toContain('no target declared'); // quests declares none
-    expect(table.textContent).toContain('0 / 4'); // vfx declares 4
-    expect(table.textContent).toContain('not built'); // vehicles is planned
-    expect(table.textContent).not.toContain('R0');
-    expect(screen.getByTestId('game-home-engine').textContent).toContain('undecided');
-    expect(screen.getByTestId('game-home-canon').textContent).toMatch(/canon rules yet|rules across gtai/i);
-    expect((await screen.findByText(/intake unavailable/)).textContent).toContain('HTTP 404');
-    // Readiness settles to "unmeasured" (no artifacts), never R0.
-    await screen.findAllByText('unmeasured', { selector: '.manifest-row span' });
+    await screen.findByTestId('floor-app', {}, { timeout: 60000 });
+    expect(screen.getByTestId('game-cockpit').getAttribute('data-tab')).toBe('overview');
+    expect(screen.queryByTestId('game-home')).toBeNull();
   });
 });
 

@@ -30,6 +30,22 @@ describe('plan model (L0)', () => {
     }
   });
 
+  it('a lore room shows its written share in its own words, not a count', () => {
+    const s = summarize({
+      id: 'codex', group: 'story', label: 'Codex / lore', state: 'measured',
+      note: '31% of facets written (183 of 598, 166 started); 21 named holes. Measured from the lore document',
+      metrics: [
+        { label: 'lore entries', value: 103, breakdown: { characters: 50, places: 28, factions: 10, threads: 15 } },
+        { label: 'facets written', value: 31, unit: '%', of: 598, breakdown: { written: 183, started: 166, 'not written': 249 } },
+        { label: 'holes', value: 21 },
+      ],
+    }, undefined);
+    expect(s.sub).toBe('31% of facets written (183 of 598, 166 started)');
+    expect(s.value).toBe(103);
+    expect(s.unit).toBe('lore entries');
+    expect(s.progress).toMatchObject({ done: 183, partial: 166, todo: 249 });
+  });
+
   it('growth lots: a new area takes a free lot and never moves a placed room; a pinned lot is honoured', () => {
     const l0 = floorFixture('rtai').l0;
     const sums = l0.areas.map((a) => summarize(a, l0.images));

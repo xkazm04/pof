@@ -7,7 +7,6 @@
  *   ...&at=<roomId>/<kind>:<key>                            a record in that room (L2, or a lore selection)
  *   ...&at=hall                                             the Hall
  *   ...&at=hall/<kind>:<id>                                 a Hall section or item
- *   ...&fp=2                                                the new Floor Plan (until the old one is retired)
  *
  * `/` and `:` stay readable in `at` (both are legal in a query, RFC 3986 section 3.4); everything else is
  * percent-encoded per component. A key may itself contain `/` or `:` (`enemies/swat`, `quest:collect-call`): the
@@ -33,8 +32,6 @@ export type FloorAt =
 export interface FloorAddress {
   gameId: string;
   at: FloorAt;
-  /** `fp=2`: render the new Floor Plan inside the cockpit. */
-  v2?: boolean;
 }
 
 const ROOM = /^[a-z][a-z0-9-]{0,47}$/;
@@ -75,7 +72,7 @@ export function decodeAt(raw: string | null): Result<FloorAt> {
 /** The cockpit URL for a place in a game's Floor Plan. */
 export function floorHref(addr: FloorAddress): string {
   const at = encodeAt(addr.at);
-  return `${FLOOR_PATH}?v=cockpit&g=${encodeURIComponent(addr.gameId)}${at === null ? '' : `&at=${at}`}${addr.v2 ? '&fp=2' : ''}`;
+  return `${FLOOR_PATH}?v=cockpit&g=${encodeURIComponent(addr.gameId)}${at === null ? '' : `&at=${at}`}`;
 }
 
 /** Reads a Floor Plan address from a query string (other parameters are ignored). */
@@ -85,12 +82,5 @@ export function parseFloorAddress(search: string | URLSearchParams): Result<Floo
   if (!isWellFormedGameId(gameId)) return err('g: missing or not a game id');
   const at = decodeAt(q.get('at'));
   if (!at.ok) return at;
-  return ok({ gameId, at: at.data, ...(q.get('fp') === '2' ? { v2: true } : {}) });
-}
-
-/** True when the URL asks for the new Floor Plan (`fp=2`). */
-export function wantsFloorV2(search: string | URLSearchParams | null | undefined): boolean {
-  if (!search) return false;
-  const q = typeof search === 'string' ? new URLSearchParams(search.startsWith('?') ? search.slice(1) : search) : search;
-  return q.get('fp') === '2';
+  return ok({ gameId, at: at.data });
 }

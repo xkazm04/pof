@@ -89,9 +89,9 @@ describe('registerGame', () => {
     expect(getGame('gtai').title).toBe('GTAI: Uprising');
   });
 
-  it('refuses a reserved id, a relative path, a missing folder, a missing or invalid manifest — each with its reason', () => {
-    expect(RESERVED_GAME_IDS).toContain('blueprint');
-    expect(registerGame(gameFolder('bp', manifest({ id: 'blueprint' })))).toMatchObject({ ok: false, error: expect.stringMatching(/reserved id/) });
+  it('refuses a relative path, a missing folder, a missing or invalid manifest — each with its reason', () => {
+    // No static segment sits beside /api/games/[gameId] since the Blueprint routes retired (2026-12-21).
+    expect(RESERVED_GAME_IDS).toEqual([]);
     expect(registerGame('games/neon')).toMatchObject({ ok: false, error: expect.stringMatching(/not an absolute path/) });
     expect(registerGame(42)).toMatchObject({ ok: false, error: expect.stringMatching(/non-empty string/) });
     expect(registerGame(path.join(GAMES_DIR, 'nowhere'))).toMatchObject({ ok: false, error: expect.stringMatching(/is not on disk/) });

@@ -30,10 +30,11 @@ import {
 type Env = Readonly<Record<string, string | undefined>>;
 
 /**
- * Ids a registered game may not take: a static segment beside `/api/games/[gameId]` (`/api/games/blueprint/...`
- * would never reach the game's routes).
+ * Ids a registered game may not take: a static segment beside `/api/games/[gameId]` (a game with that id would never
+ * reach its own routes). None today: `blueprint` was reserved for `/api/games/blueprint/**`, which retired with the
+ * built-in Blueprint cockpit (2026-12-21). Add a segment here in the same change that adds the static route.
  */
-export const RESERVED_GAME_IDS: readonly string[] = ['blueprint'];
+export const RESERVED_GAME_IDS: readonly string[] = [];
 
 export interface RegisteredGamesDeps {
   /** Default `getRegisteredGamesDb()` (the shared connection + this table's schema). */

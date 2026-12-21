@@ -10,6 +10,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FloorL1 } from '@/lib/floor/types';
 import { useFloorKeys } from '../keys';
+import { guestOf } from '../rooms/model/story';
 import { Icon } from '../media/Icon';
 import { two } from '../media/format';
 import type { DeskContext } from './L2Page';
@@ -18,6 +19,9 @@ import QuestDetail, { lineStats, seekDialog, briefDialog } from './QuestDetail';
 import { layout, nodeMode, questGraph, reach, roadPath, shortTitle, stopBox, type QNode, type QuestMapItem } from './questGraph';
 import s from './QuestMap.module.css';
 import d from './L2Page.module.css';
+
+/** The room the dialogue lines are a view of (its merged guest is the line table). */
+const QUESTS_ROOM = 'quests';
 
 /** A node chosen in another map by Find node: the map picks it up when it opens. */
 export const pendingNode = new Map<string, string>();
@@ -51,8 +55,10 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
   }, [mapEntries, ctx.source, ctx.gameId, key, item]);
   useEffect(() => {
     let live = true;
-    // The line table is the game's dialogue collection, where its plan has one (asking for an absent room is an error).
-    const lines = ctx.source.l0(ctx.gameId).then((l0) => (l0.ok && l0.data.areas.some((a) => a.id === 'dialogue') ? ctx.source.l1(ctx.gameId, 'dialogue') : null));
+    // The line table is the Quests room's merged guest (the dialogue collection), asked whenever the plan has Quests:
+    // L0 folds dialogue into Quests, and a game with no lines reads `null`, not an error.
+    const guest = guestOf(QUESTS_ROOM);
+    const lines = ctx.source.l0(ctx.gameId).then((l0) => (guest && l0.ok && l0.data.areas.some((a) => a.id === QUESTS_ROOM) ? ctx.source.l1(ctx.gameId, guest) : null));
     Promise.all([lines, ctx.source.l1(ctx.gameId, item.l1.node)]).then(([a, b]) => {
       if (live) setL1s({ dialogue: a?.ok ? a.data : null, room: b.ok ? b.data : null });
     });

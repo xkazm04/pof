@@ -226,6 +226,18 @@ test('the Floor Plan ops: setStructure passes through, setLore and setSurvey sen
   assert.ok(props.assets.items?.properties?.media, 'importAssets media facts missing from the write schema');
 });
 
+test('setProduction lists its economy and achievements parts and passes them through', async () => {
+  const props = (tool('poof_status_write').inputSchema as { properties: Record<string, { description?: string; required?: string[]; items?: { required?: string[] } }> }).properties;
+  assert.deepEqual(props.economy.items?.required, ['id', 'name', 'kind', 'state', 'quote', 'source']);
+  assert.deepEqual(props.achievements.required, ['source', 'basis', 'items']);
+  for (const k of ['economy', 'achievements']) assert.match(String(props[k].description), /^setProduction: .*written when/, `${k} says when to write it`);
+  const { pof, calls } = mock(() => ({ written: true }));
+  const economy = [{ id: 'cash', name: 'Cash', kind: 'currency', state: 'done', quote: 'Cash buys guns.', source: 'design/economy.md' }];
+  const achievements = { source: 'steam/achievements.json', basis: { icon: 'brief', conditions: 'file', implemented: 'build' }, items: [] };
+  await tool('poof_status_write').handler({ gameId: 'demo', op: 'setProduction', economy, achievements }, pof);
+  assert.deepEqual(calls.at(-1)?.body, { op: 'setProduction', economy, achievements });
+});
+
 test('a route refusal comes back word for word', async () => {
   const msg = 'vision.pitch is locked by the owner; an agent may not change it (the owner can move it on the Floor Plan)';
   const { pof } = mock(() => { throw new PofApiError(msg, 409); });
@@ -379,12 +391,16 @@ test('the guide covers (a)-(j) and the views, stays under ~1500 words and names 
   // Kept at 2000 on 2026-12-19 for ## Thoughts (~130 tokens), paid for by tightening the intro, (b), (d), (i) and (j).
   // 2350 on 2026-12-21 for the Floor Plan v2 ops (setStructure, setLore, setSurvey: when to call each) and importAssets'
   // media facts (~330 tokens, most of them the three one-line payload shapes).
-  assert.ok(words <= 2350, `the guide is ${words} words`);
+  // 2400 on 2026-12-21 for setProduction's economy and achievements parts (when to write each, two one-line shapes)
+  // and the Hall URL that replaced /decide (~45 tokens).
+  assert.ok(words <= 2400, `the guide is ${words} words`);
+  for (const t of ['economy?, achievements?', '`economy` (after reading', '`achievements` (when the game has']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
+  assert.doesNotMatch(STATUS_GUIDE, /\/decide\b/, 'the guide must link the Hall, never the deleted /decide page');
   for (const t of ['parts?', 'wasOn', 'estimate?', 'unlocks', 'Never restate what Poof derives', 'Ask, never invent']) {
     assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   }
   assert.ok(STATUS_GUIDE.includes('## (a0) A game that does not exist yet'), 'the new-game section is missing');
-  for (const t of ['web-action', 'decision-story', 'npm run play', 'pof_decide_open', '/decide?g=']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
+  for (const t of ['web-action', 'decision-story', 'npm run play', 'pof_decide_open', '&at=hall']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);
   assert.doesNotMatch(STATUS_GUIDE, /gtai|rivet|uprising/i, 'the guide must stay game-agnostic');
   assert.ok(STATUS_GUIDE.includes('## Thoughts'), 'the thoughts section is missing');
   for (const t of ['submitPart', 'thoughtProgress', 'setRecipe', 'subagents', 'Fit the recipe', 'variants']) assert.ok(STATUS_GUIDE.includes(t), `the guide never says ${t}`);

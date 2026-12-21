@@ -35,10 +35,11 @@ async function load(source: FloorSource, gameId: string, asked: string, theme: P
   const l0r = await source.l0(gameId);
   const l0 = value(l0r, null);
   const room = l0 ? hostRoom(asked, (r) => l0.areas.some((a) => a.id === r)) : asked;
-  // Ask only for rooms the plan has (a read the server cannot answer is a console error, not an absence).
   const onPlan = (r: string) => !l0 || l0.areas.some((a) => a.id === r);
+  // A merged guest is never on the plan (L0 folds `dialogue` into Quests): ask for it whenever its host room is.
+  // A room no source fills reads `null`, an absence, not an error.
   const guest = guestOf(room);
-  const guestId = guest && onPlan(guest) ? guest : null;
+  const guestId = guest && onPlan(room) ? guest : null;
   const none = Promise.resolve({ ok: true as const, data: null });
   const [c, g, v, ix, th] = await Promise.all([
     source.l1(gameId, room),

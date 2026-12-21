@@ -11,11 +11,11 @@ import type { FloorL0 } from '@/lib/floor/types';
 afterEach(cleanup);
 
 describe('one history model', () => {
-  beforeEach(() => window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&fp=2&c=items'));
+  beforeEach(() => window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&c=items'));
 
   it('sets `at` readably and keeps every other parameter', () => {
     expect(hrefWithAt({ layer: 'item', room: 'characters', kind: 'character', key: 'rivet' }))
-      .toBe('/layout?v=cockpit&g=rtai&fp=2&c=items&at=characters/character:rivet');
+      .toBe('/layout?v=cockpit&g=rtai&c=items&at=characters/character:rivet');
     expect(hrefWithAt({ layer: 'plan' }, 'http://x/layout?at=hall&g=rtai')).toBe('/layout?g=rtai');
   });
 

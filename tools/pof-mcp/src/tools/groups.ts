@@ -60,7 +60,7 @@ export const TOOL_GROUPS: ToolGroup[] = [
   { name: 'studio', description: 'Studio threads — compose the owner\'s board of live PoF views, ask the owner an A/B/C question (answered as the next turn), hand a thread\'s branch to the Night room, and read where a game stands.', tools: STUDIO_TOOLS },
   { name: 'status', description: 'Poof project status (the Floor Plan) — the onboarding guide, register a game folder, a bounded read of decisions and problems, one write door, and the owner\'s click inbox with its ack.', tools: STATUS_TOOLS },
   { name: 'council', description: 'Model council — the same brief on several model x effort seats (Fable high vs Astra xhigh): attempts, cross-judging, synthesis; text, images (codex) or runnable spikes. Starting a run SPENDS one model call per seat.', tools: COUNCIL_TOOLS },
-  { name: 'decide', description: 'Decision Studio (the owner\'s /decide page) — open an exploration of a design decision, add rounds of variants (text, images, runnable spike pages via copyFrom), and serve the owner\'s "more" requests. The owner picks on the page; a pick becomes the decision\'s answer in the status inbox.', tools: DECIDE_TOOLS },
+  { name: 'decide', description: 'Decision Studio (answered in the Floor Plan\'s Hall, /layout?v=cockpit&g=<gameId>&at=hall) — open an exploration of a design decision, add rounds of variants (text, images, runnable spike pages via copyFrom), and serve the owner\'s "more" requests. The owner picks in the Hall; a pick becomes the decision\'s answer in the status inbox.', tools: DECIDE_TOOLS },
 ];
 
 export const GROUP_NAMES: string[] = TOOL_GROUPS.map((g) => g.name);

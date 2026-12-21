@@ -1,6 +1,7 @@
 /**
- * Floor Plan v2 behind `fp=2` (port WP0): the cockpit's Overview renders the new `FloorApp` (its own token scope,
- * fixture data labelled as such) only when the address asks for it; without the flag the cockpit is unchanged.
+ * The cockpit's Overview is the Floor Plan (`FloorApp`, Floor Plan v2) for every game, built-in or registered,
+ * with no address flag (owner decisions 1 and 7, 2026-12-21). It carries its own token scope; without a server
+ * (jsdom) it reads the fixtures and says so on the plate. A registered game whose folder broke names the reason.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -8,11 +9,14 @@ vi.mock('next/font/google', () => {
   const f = () => ({ className: 'font-mock', variable: 'font-var' });
   return { IBM_Plex_Mono: f, Inter: f, JetBrains_Mono: f };
 });
-vi.mock('@/components/layout-lab/game/blueprint/Blueprint', () => ({ Blueprint: () => <div data-testid="blueprint-stub" /> }));
 
 import { GameCockpit } from '@/components/layout-lab/game/cockpit/cockpit';
 import { LIGHT } from '@/components/layout-lab/theme';
 import { useActiveGameStore } from '@/stores/activeGameStore';
+import { useGamesListStore } from '@/stores/gamesListStore';
+import { builtInSummaries, type GameSummary } from '@/lib/games/gameSummary';
+
+const BROKEN: GameSummary = { id: 'lost-tale', title: 'lost-tale', engine: { kind: 'undecided' }, builtIn: false, root: 'D:/games/lost', problem: 'folder D:/games/lost is not on disk' };
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ json: () => Promise.resolve({ success: false, error: 'offline' }) })));
@@ -21,25 +25,44 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  useActiveGameStore.setState({ gameId: 'pof', showAllPipelines: false });
+  useGamesListStore.setState({ status: 'idle', registered: [], error: null });
   window.history.replaceState({}, '', '/');
 });
 
-describe('cockpit: Floor Plan v2 behind fp=2', () => {
-  it('renders FloorApp in the Overview when the address has fp=2', async () => {
-    window.history.replaceState({}, '', '/layout?v=cockpit&g=pof&fp=2');
+describe('cockpit: the Overview is the Floor Plan', () => {
+  it('renders FloorApp for a built-in game without any flag in the address', async () => {
+    window.history.replaceState({}, '', '/layout?v=cockpit&g=pof');
     render(<GameCockpit t={LIGHT} />);
     const app = await screen.findByTestId('floor-app');
     expect(app.getAttribute('data-floor-theme')).toBe('universal');
-    // The shell reads the server first; without one (jsdom) it falls back to the fixtures and says so on the plate.
     await waitFor(() => expect(app.textContent?.toLowerCase()).toContain('fixture data, not live'));
     expect(app.textContent).toContain('Pillars of Fortune');
-    expect(screen.queryByTestId('blueprint-stub')).toBeNull();
+    // The Floor Plan draws its own header: the cockpit's title and strip do not repeat it.
+    expect(screen.queryByTestId('cockpit-where')).toBeNull();
   });
 
-  it('is unchanged without the flag', async () => {
-    window.history.replaceState({}, '', '/layout?v=cockpit&g=pof');
+  it('renders FloorApp on the Overview of a game with rooms; a room tab shows its room, not the plan', async () => {
+    act(() => { useActiveGameStore.setState({ gameId: 'gtai' }); });
+    window.history.replaceState({}, '', '/layout?v=cockpit&g=gtai');
     render(<GameCockpit t={LIGHT} />);
-    expect(await screen.findByTestId('blueprint-stub')).toBeTruthy();
+    expect(await screen.findByTestId('floor-app')).toBeTruthy();
+    cleanup();
+    window.history.replaceState({}, '', '/layout?v=cockpit&g=gtai&room=night');
+    render(<GameCockpit t={LIGHT} />);
+    expect(screen.queryByTestId('floor-app')).toBeNull();
+    expect(screen.getByTestId('game-cockpit').getAttribute('data-tab')).toBe('night');
+  });
+
+  it('a registered game whose folder broke shows the reason, not the Floor Plan', async () => {
+    useGamesListStore.setState({ status: 'ok', registered: [BROKEN], error: null });
+    vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve({
+      json: () => Promise.resolve(url === '/api/games' ? { success: true, data: { games: [...builtInSummaries(), BROKEN] } } : { success: false, error: 'offline' }),
+    })));
+    act(() => { useActiveGameStore.setState({ gameId: 'lost-tale' }); });
+    render(<GameCockpit t={LIGHT} />);
+    const overview = await screen.findByTestId('registered-game-overview');
+    expect(overview.getAttribute('data-state')).toBe('problem');
     expect(screen.queryByTestId('floor-app')).toBeNull();
   });
 });

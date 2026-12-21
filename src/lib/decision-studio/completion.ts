@@ -1,6 +1,6 @@
 /**
  * Onboarding completion: how many of a game's design decisions are settled, per area, and which are still open. Pure
- * and client-safe (the /decide completion sheet reads it from the status snapshot it already has).
+ * and client-safe (it reads the status snapshot alone).
  *
  * The set is EVERY decision, explored in the Studio or not: the base `DEFAULT_DIMENSIONS` (65) in its own order, plus
  * any decision the snapshot carries beyond it (a genre pack's additions), after them. A decision the snapshot does

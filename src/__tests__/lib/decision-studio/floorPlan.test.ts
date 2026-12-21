@@ -14,7 +14,7 @@ vi.mock('@/lib/decision-studio/councilPort', () => ({
 }));
 
 import { POST as handoffPOST } from '@/app/api/games/[gameId]/studio/handoff/route';
-import { decideUrls } from '@/components/decide/api';
+import { floorPlanUrl, hallUrl, studioFileUrl } from '@/lib/decision-studio/urls';
 import { completionOf, isPastOnboarding } from '@/lib/decision-studio/completion';
 import { exploreRoot } from '@/lib/decision-studio/fileArea';
 import { HANDOFF_RECIPE, HANDOFF_WORK_TITLE, handOff } from '@/lib/decision-studio/floorPlanHandoff';
@@ -78,11 +78,11 @@ describe('studioMedia', () => {
     expect(d.current?.n).toBe(1);
     expect(d.current?.roundId).toBe(r.id);
     const [a, b, c] = d.current!.variants;
-    expect(a.thumb).toBe(decideUrls.file(g, ex.id, r.id, 'A/key art.png'));
+    expect(a.thumb).toBe(studioFileUrl(g, ex.id, r.id, 'A/key art.png'));
     expect(a.thumb).toContain('key%20art.png');
     expect(a.recommended).toBe(true);
     expect(a.entry).toBeUndefined();
-    expect(b.entry).toBe(decideUrls.file(g, ex.id, r.id, 'B/index.html'));
+    expect(b.entry).toBe(studioFileUrl(g, ex.id, r.id, 'B/index.html'));
     expect(b.thumb).toBeUndefined();
     // No image: no thumb key at all (absent keys are omitted, never null).
     expect(c).toEqual({ variantId: c.variantId, label: 'C', kind: 'text', summary: 'Plain words only' });
@@ -165,7 +165,7 @@ describe('handOff', () => {
     const g = freshGame();
     must(setMeta(g, { pitch: 'A fortress under siege.', phase: 'concept' }, { now: T0 }));
     const r = must(handOff(g, { now: T0 }));
-    expect(r).toMatchObject({ floorPlanUrl: decideUrls.floorPlan(g), phase: 'production' });
+    expect(r).toMatchObject({ floorPlanUrl: floorPlanUrl(g), phase: 'production' });
     expect(r.already).toBeUndefined();
     const snap = buildSnapshot(g);
     expect(snap?.meta.phase).toBe('production');
@@ -217,5 +217,14 @@ describe('POST /studio/handoff', () => {
     expect(((await r.json()) as { error: string }).error).toMatch(/Decision Studio/);
     const after = (getDb().prepare(`SELECT count(*) AS c FROM studio_requests WHERE game_id = 'gtai' AND kind = 'handoff'`).get() as { c: number }).c;
     expect(after).toBe(before);
+  });
+});
+
+describe('the Studio links into the Floor Plan (/decide was deleted, 2026-12-21)', () => {
+  it('the Floor Plan and the Hall come from the Floor Plan encoder, never /decide', () => {
+    expect(floorPlanUrl('castra-clausa')).toBe('/layout?v=cockpit&g=castra-clausa');
+    expect(hallUrl('castra-clausa')).toBe('/layout?v=cockpit&g=castra-clausa&at=hall');
+    expect(hallUrl('castra-clausa', 'play.genre')).toBe('/layout?v=cockpit&g=castra-clausa&at=hall/decision:castra-clausa:play.genre');
+    expect(hallUrl('rtai', 'look.art')).not.toContain('/decide');
   });
 });

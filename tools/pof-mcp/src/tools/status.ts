@@ -288,7 +288,7 @@ For a decision that does not fit this game, write \`{ op: "writeDecision", dimen
 
 ## (h) Ask in chat, one question at a time
 After drafting, ask the user in chat about decisions no file answers. Ask one question per message, starting with the dominant item \`poof_status_get\` names. Mark the one you are asking with \`action: "ask"\`. When they answer, write \`action: "confirm"\` with \`value\` and \`source: "chat"\`. Never ask what a file already answers; propose it instead.
-If the user answers in batches, ask several related questions at once and write every answer they give. A decision worth comparing goes to the Decision Studio instead: the \`decide\` tools (\`pof_decide_open\`, \`pof_decide_add_round\`; \`council\` tools make variants) and the page \`/decide?g=<gameId>\`. The owner's pick comes back as an answer in the inbox (i).
+If the user answers in batches, ask several related questions at once and write every answer they give. A decision worth comparing goes to the Decision Studio instead: the \`decide\` tools (\`pof_decide_open\`, \`pof_decide_add_round\`; \`council\` tools make variants) and the Hall, \`/layout?v=cockpit&g=<gameId>&at=hall\` (one decision: \`&at=hall/decision:<gameId>:<dimension>\`). The owner's pick comes back as an answer in the inbox (i).
 
 ## (i) Every turn: the inbox first
 Start every turn with \`poof_inbox { gameId }\`. For each click:
@@ -317,10 +317,12 @@ Blocks (every block takes \`title\`; item \`state\`: done, partial, todo, failin
 An image \`ref\` is \`{ asset }\` (an imported asset id) or \`{ path }\` (relative to the game folder); tag it \`"in game"\` only when it is in the build, else \`"art target"\`.
 
 ## Production
-\`{ op: "setProduction", acts?, characters?, inventory?, metrics? }\`: each part given replaces that part; Poof counts everything. \`state\` everywhere: done (in the game), partial (TEMP or incomplete), todo, na.
+\`{ op: "setProduction", acts?, characters?, inventory?, metrics?, economy?, achievements? }\`: each part given replaces that part whole, parts left out keep what is stored; Poof counts everything. \`state\` everywhere: done (in the game), partial (TEMP or incomplete), todo, na.
 - \`acts\`: the story spine in play order, \`[{ id: "prologue", label, minutes?, summary?, beats: [{ label, state, note? }] }]\`: every quest or story beat of the act. Bosses are characters; static canon stays in the docs.
 - \`characters\`: every designed character, \`{ id, name, role?, image?: { path }, acts: [actId], facets: { visual?, animation?, sound? } }\`; a facet is \`{ items: [{ label, state, note? }] }\` (card art, facings; rig, idle, walk, attacks, death; voice, lines, barks). Complete = every item done or na.
 - \`inventory\`: everything else made, \`{ id, room: "art"|"sound", kind, label, items: [{ name, state, act?, note?, image?: { path } }] }\`. Art kinds: ${ART_KINDS.join(', ')}; sound kinds: ${SOUND_KINDS.join(', ')}. The Art room is a gallery: give every art item an \`image\` (a sprite, a concept, or an in-game capture).
+- \`economy\` (after reading the economy decisions or files): \`[{ id, name, kind: currency|source|sink|converter|flow, state, quote, source, value?, ... }]\`; \`quote\` is the sentence it is read from, \`value\` only when a source states one.
+- \`achievements\` (when the game has an achievements file or a decision plans them): \`{ source, basis, planned?, items: [{ id, name, stages: { icon, conditions, implemented } }] }\`; wired in the build is partial until evidence proves it unlocks.
 Rewrite the part that changed when work lands, from files you opened.
 
 ## Tech indicators
@@ -484,6 +486,20 @@ const WRITE_FIELDS: Record<string, unknown> = {
     description: 'setProduction: every tech indicator at once (replaces them; prefer recordMetric per measure).',
     items: { type: 'object' },
   },
+  economy: {
+    type: 'array', maxItems: 60,
+    description: 'setProduction: the economy\'s items beside its decision cards (replaces the stored list), written when you read the economy decisions or files: '
+      + '{ id, name, kind: currency|source|sink|converter|flow, state: done|partial|proposed|todo|na, mode?, into?, from? (a currency id of this list), decision?, value? (only when a source states one), valueNote?, valueSource?, stateNote?, rungs?, quote (the sentence it is read from), source (where that sentence lives) }.',
+    items: { type: 'object', properties: { id: STR, name: STR, kind: { type: 'string', enum: ['currency', 'source', 'sink', 'converter', 'flow'] }, state: { type: 'string', enum: ['done', 'partial', 'proposed', 'todo', 'na'] }, quote: STR, source: STR }, required: ['id', 'name', 'kind', 'state', 'quote', 'source'] },
+  },
+  achievements: {
+    type: 'object',
+    description: 'setProduction: the game\'s achievements (replaces the stored part), written when the game has an achievements file or a decision plans them: '
+      + '{ source, basis: { icon, conditions, implemented, difficulty? } (one sentence per stage: how it was judged), planned?: { value, decision?, quote?, source }, '
+      + 'items: [{ id, name, description?, block?, hidden?, missable?, trigger?, stat?: { id, goal }, iconBrief?, image?, stages: { icon, conditions, implemented, difficulty? } (done|partial|todo|na) }] }.',
+    properties: { source: STR, basis: { type: 'object' }, planned: { type: 'object' }, items: { type: 'array', maxItems: 200, items: { type: 'object' } } },
+    required: ['source', 'basis', 'items'],
+  },
   state: { type: 'string', enum: [...WORK_STATES], description: 'logWork: the run\'s state.' },
   thoughtId: { type: 'string', description: 'submitPart / thoughtProgress / setRecipe: the thought (t-<8 hex>) your run works. logWork: links a run to a thought.' },
   partIndex: { type: 'integer', minimum: 0, maximum: 8, description: 'submitPart: the thought\'s current part index.' },
@@ -538,7 +554,7 @@ export const STATUS_TOOLS: ToolDef[] = [
       + `(action: ${DECISION_ACTIONS.join(', ')}); openProblem { id?, kind, dimension, severity, title, detail?, cause?, owner?, action? }; `
       + 'fixProblem { id, note? }; addEvidence { dimension, name, passed, runRef?, checked? }; importAssets { assets }; '
       + 'setMeta { pitch?, genre?, engine?, phase?, launchAt?, launchLabel?, milestones? }; setView { target, room?, hall?, clear? }; '
-      + 'setProduction { acts?, characters?, inventory?, metrics? } (each part replaces that part); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); '
+      + 'setProduction { acts?, characters?, inventory?, metrics?, economy?, achievements? } (each part replaces that part); logWork { id?, title?, state, room?, note? } (no id plans or starts a run and returns its id); '
       + 'recordMetric { id, label?, kind?, value, unit?, target?, better?, device?, note?, at? } (one tech indicator as measured); '
       + 'for a thought run: submitPart { thoughtId, partIndex, items, title? }, thoughtProgress { thoughtId, note } (a heartbeat), setRecipe { thoughtId, recipe } (part 0 of a fit); '
       + 'the Floor Plan: setStructure { groups, areas, reason } or { clear: true, reason } (the area structure), setLore { lore } (the pof.lore/1 document), setSurvey { survey } (the pof.survey/1 map captures). '

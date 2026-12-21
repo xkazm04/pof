@@ -84,7 +84,8 @@ export default function PlanView(props: PlanViewProps) {
 
   useEffect(() => {
     const st = stageRef.current, pl = plateRef.current;
-    if (!st) return;
+    // Every browser has ResizeObserver; a test DOM (jsdom) may not: there the stage keeps its first size.
+    if (!st || typeof ResizeObserver !== 'function') return;
     const ro = new ResizeObserver(() => {
       const r = st.getBoundingClientRect();
       setSize((o) => (o && o.width === r.width && o.height === r.height ? o : { width: r.width, height: r.height }));
