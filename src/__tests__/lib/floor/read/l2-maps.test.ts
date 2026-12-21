@@ -12,6 +12,7 @@ import { FloorL2Schema, type FloorL2 } from '@/lib/floor/types';
 import { buildL2Index, buildL2Page } from '@/lib/floor/read/l2';
 import type { FloorGame } from '@/lib/floor/read/game';
 import { questRows } from '@/lib/floor/read/l1/story';
+import { conditionWords } from '@/lib/floor/read/l2/questmap';
 import { questDocs } from '@/lib/floor/read/l2/questDocs';
 import { countVoices, questVoices, voiceProgress, type VoiceState } from '@/lib/floor/read/l2/questVoice';
 import { buildSnapshot } from '@/lib/game-status/snapshot';
@@ -157,6 +158,14 @@ describe('beat pages', () => {
     expect(buildL2Page(game(), 'beat', 'beat:act1:9')).toBeNull();
     expect(buildL2Page(game(), 'beat', 'qbeat:collect-call:nope')).toBeNull();
     expect(buildL2Page(game(), 'quest', 'nope')).toBeNull();
+  });
+});
+
+describe('conditions of a designed quest', () => {
+  it('are read without engine tags, and left out when they only name code', () => {
+    expect(conditionWords('Vael dies player-attributed, no terminal set -> Ability.Quest.EmberPact.Betray')).toBe('Vael dies player-attributed, no terminal set');
+    expect(conditionWords('forge_pact -> Ability.Quest.EmberPact.Forge')).toBeUndefined();
+    expect(conditionWords('EmberPactIntro re-offers the contract on vael_offer_return, same two gates')).toBeUndefined();
   });
 });
 

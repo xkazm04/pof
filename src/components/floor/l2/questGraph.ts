@@ -23,6 +23,10 @@ export interface QGraph {
   /** External stops: node id -> the map (key, title) it belongs to. */
   external: Map<string, { key: string; title: string }>;
   unlinked: string[];
+  /** Links that lead back to a node before them (a dropped contract is offered again): read as a return, not a cause. */
+  back: ReadonlySet<QEdge>;
+  /** The record is a drawn plan that says nothing about what is built: no node carries a state. */
+  design: boolean;
 }
 
 export function questGraph(d: QuestMapItem, siblings: readonly { key: string; item: QuestMapItem }[]): QGraph {
@@ -38,18 +42,18 @@ export function questGraph(d: QuestMapItem, siblings: readonly { key: string; it
   }
   return {
     nodes, edges: d.edges, external, unlinked: d.unlinked ?? [],
+    back: backLinks(d.edges, nodes.map((n) => n.id)), design: d.edges.length > 0 && d.nodes.every((n) => n.state === 'unknown'),
     at: (id) => nodes.find((x) => x.id === id),
     incoming: (id) => d.edges.filter((x) => x.to === id),
     outgoing: (id) => d.edges.filter((x) => x.from === id),
   };
 }
 
-/** A node's title in three parts: the stage it is ("Stage 2"), its name, and what the title adds after a dash. State
- *  tags the title carries for the engine (`-> State.Quest...`) are left to the record. */
+/** A node's title in three parts: the stage it is ("Stage 2"), its name, and what the title adds after a dash. */
 export function titleParts(n: QNode | undefined): { stage?: string; name: string; rest?: string } {
   if (!n) return { name: '' };
   if (n.kind === 'unlock') return { name: human(n.title.split(':').pop() ?? n.title) };
-  const full = plainCondition(n.title).replace(/^Quest 1: /, '');
+  const full = n.title.replace(/^Quest 1: /, '');
   const stage = /^(Stage \d+) - /.exec(full)?.[1];
   const [name, ...rest] = full.replace(/^Stage \d+ - /, '').split(' - ');
   const loud = name === name.toUpperCase() && /[A-Z]{3}/.test(name);
@@ -59,13 +63,11 @@ export function titleParts(n: QNode | undefined): { stage?: string; name: string
 /** A node's short name for a stop (the prototype's `short`). */
 export const shortTitle = (n: QNode | undefined): string => titleParts(n).name;
 
-/** A condition or title without the engine tags it grants (`... -> Ability.Quest.X (State.Y granted)`). */
-export function plainCondition(text: string): string {
-  return text.replace(/;? ?no close tag, State\.[\w.]+ remembered/, '').replace(/ -> (?:State|Ability)\.[\w.]+/g, '').replace(/ \((?:State\.[\w.]+ granted|[^()]*\w+ cleared)\)/g, '').trim();
-}
-
-export function relation(a: QEdge): string {
-  return a.proposed ? 'Proposed' : ({ requires: 'Requires', branch: 'Branch', unlocks: 'Unlocks', parallel: 'Parallel' } as const)[a.type];
+/** What a link says, read from one end: `out` from the node it leaves, else from the node it reaches. */
+export function relation(a: QEdge, out: boolean, back = false): string {
+  if (back) return out ? 'Leads back to' : 'Offered again after';
+  if (a.proposed) return out ? 'Planned to lead to' : 'Planned to follow';
+  return ({ requires: ['Leads to', 'Comes after'], branch: ['Can end in', 'Can follow from'], unlocks: ['Unlocks', 'Unlocked by'], parallel: ['Beside', 'Beside'] } as const)[a.type][out ? 0 : 1];
 }
 
 const human = (k: string) => { const w = k.replace(/[_-]+/g, ' ').trim(); return w.charAt(0).toUpperCase() + w.slice(1); };
@@ -96,21 +98,26 @@ function edgeOrder(g: QGraph, ids: string[]): string[] {
   return out;
 }
 
-/** Longest-path layers: how many steps lead to each node; a link back to an earlier step does not count. */
-function depths(g: QGraph, ids: string[]): Map<string, number> {
-  const depth = new Map<string, number>();
-  const open = new Set<string>();
+/** The links that close a circle, walking the graph from its first node. */
+function backLinks(edges: readonly QEdge[], ids: readonly string[]): Set<QEdge> {
+  const open = new Set<string>(), seen = new Set<string>();
   const back = new Set<QEdge>();
   const visit = (id: string) => {
     open.add(id);
-    for (const e of g.edges) {
+    for (const e of edges) {
       if (e.from !== id || !ids.includes(e.to)) continue;
       if (open.has(e.to)) back.add(e); else if (!seen.has(e.to)) visit(e.to);
     }
     open.delete(id); seen.add(id);
   };
-  const seen = new Set<string>();
   for (const id of ids) if (!seen.has(id)) visit(id);
+  return back;
+}
+
+/** Longest-path layers: how many steps lead to each node; a link back to an earlier step does not count. */
+function depths(g: QGraph, ids: string[]): Map<string, number> {
+  const depth = new Map<string, number>();
+  const back = backLinks(g.edges, ids);
   const at = (id: string): number => {
     const known = depth.get(id);
     if (known !== undefined) return known;

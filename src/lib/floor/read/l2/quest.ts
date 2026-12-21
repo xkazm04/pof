@@ -13,12 +13,14 @@ import { imagePath } from '../l0/snapshotAreas';
 import { questLedger, voiceCoverage, voicesByCharacter } from '../sources';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import type { L2Family } from './family';
+import { noteWords } from './recordNote';
 import { characterRow, questDocs, questSource, type Prod } from './questDocs';
 import { questProduction, type QuestStep } from './questProduction';
 import { countVoices, lineSound, questVoices, type QuestVoices } from './questVoice';
 
 export type ActBeat = { act: Prod['acts'][number]; index: number; id: string; beat: NonNullable<Prod['acts'][number]['beats']>[number] };
 
+export { noteWords } from './recordNote';
 export { characterRow, questDocs, questSource } from './questDocs';
 
 export function actBeats(game: FloorGame): ActBeat[] {
@@ -26,26 +28,6 @@ export function actBeats(game: FloorGame): ActBeat[] {
 }
 
 const names = (text: string, id: string): boolean => new RegExp(`(^|[^a-z0-9-])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9-])`, 'i').test(text);
-
-/** A record's note as a reader's sentence: without the file names, beat ids and decision numbers it cites (the raw note
- *  stays in the record, under Sources). Nothing when the note was only a citation. */
-export function noteWords(note: string | undefined, docs: readonly QuestPackage[] = []): string | undefined {
-  const ids = docs.flatMap((q) => q.beats.map((b) => b.id));
-  const parts = (note ?? '').split(';').flatMap((raw) => {
-    let t = raw;
-    for (const id of ids) t = t.replace(new RegExp(`(^|[^\\w-])${id}(?![\\w-])`, 'g'), '$1');
-    t = t.replace(/\((?:[\w./-]+\.(?:json|gd|md|ts|tscn)|decisions:?[\d,\s:-]*|(?:story|look)\.\w+|--[\w=-]+)\)/g, '').replace(/(?: in)? ?\b(?:story|look)\.\w+/g, '');
-    const bare = t.replace(/[\w./-]+\.(?:json|gd|md|ts|tscn|png|jpg|webp)\b/g, '');
-    const said = bare.replace(/(?<=[a-z\d])_(?=[a-z\d])/gi, ' ').replace(/\s+/g, ' ').replace(/ ([,.)])/g, '$1').replace(/\( /g, '(').replace(/ in project\/$/, '').replace(/^[\s,.:]+|[\s,:]+$/g, '');
-    // A note under one beat that speaks of the whole quest says so.
-    const whole = /^all (\d+) beats reached$/i.exec(said);
-    if (whole) return [`the test of the whole quest reached all ${whole[1]} beats`];
-    // "x.png exists" says nothing once the file name is gone.
-    return /[a-z]{2}/i.test(said) && !(bare !== t && /^\w+$/.test(said)) ? [said] : [];
-  });
-  const out = parts.join('; ');
-  return out ? out.charAt(0).toUpperCase() + out.slice(1) : undefined;
-}
 
 /** The quest beat an act beat's note names by its id (`b4-dock`), or nothing. */
 export function citedBeat(docs: readonly QuestPackage[], a: ActBeat): { quest: QuestPackage; beat: QuestBeat } | undefined {

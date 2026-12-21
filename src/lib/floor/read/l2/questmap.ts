@@ -7,12 +7,16 @@
  *    names a quest beat by id also carries that beat's lines, speakers, place and scene. `acts` lists every act with
  *    its progress; `links` the act's quests and places.
  *  - catalog games: one page per quest of catalog `quests`, its own Objective Graph (`pipeline_artifacts`): nodes and
- *    edges as the step wrote them, terminal nodes as outcomes, cross-quest links from its `crossReferences`.
+ *    edges as the step wrote them, terminal nodes as outcomes, cross-quest links from its `crossReferences`. The
+ *    graph is a design: nothing records which of its nodes is built, so every node is `unknown`, and how far the quest
+ *    is comes from its production steps (`steps`, graded as its row in the Quests room is).
  */
 import { compact, rowId, trunc } from '../derive';
+import { isInternalWording } from '../internalWords';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
-import { arr, catalogEntities, gameCatalogs, obj, stepArtifact, stepState, str } from './catalog';
+import { arr, catalogEntities, gameCatalogs, obj, stepArtifact, str } from './catalog';
 import { namedIn } from './beat';
+import { stepReader } from './stepGrade';
 import { actBeats, castOf, citedBeat, noteWords, questDocs, storyStore } from './quest';
 
 const UNLINKED_NOTE = 'The beats are listed in the order the game\u2019s own record keeps them. That is an order, not a rule: nothing states that one beat unlocks another, so no links are drawn.';
@@ -68,7 +72,19 @@ function actPages(ctx: L2Ctx): L2Entry[] {
   });
 }
 
+/** A title or condition of the design without the engine tags it grants (`... -> Ability.Quest.X (State.Y granted)`). */
+export const untagged = (text: string): string =>
+  text.replace(/;? ?no close tag, State\.[\w.]+ remembered/, '').replace(/ -> (?:State|Ability)\.[\w.]+/g, '').replace(/ \((?:State\.[\w.]+ granted|[^()]*\w+ cleared)\)/g, '').trim();
+
+/** ... and without the clauses that only name code; nothing when it is one (`forge_pact`) or opens with one. */
+export function conditionWords(text: string | undefined): string | undefined {
+  const clauses = untagged(text ?? '').split(/,\s+/);
+  const t = isInternalWording(clauses[0]) ? '' : clauses.filter((x) => !isInternalWording(x)).join(', ').trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : undefined;
+}
+
 function catalogQuests(): L2Entry[] {
+  const steps = stepReader('quests');
   return catalogEntities('quests').map((e) => {
     const a = stepArtifact('quests', e.id, 'Objective Graph');
     const data = obj(a?.data);
@@ -77,13 +93,13 @@ function catalogQuests(): L2Entry[] {
     const rawNodes = arr(graph?.nodes).map((n) => obj(n)).filter((n): n is Record<string, unknown> => !!n && typeof n.id === 'string');
     const terminal = new Set(rawNodes.filter((n) => n.terminal === true || /^x_|abandon/i.test(String(n.id))).map((n) => String(n.id)));
     const nodes = rawNodes.map((n) => compact({
-      id: String(n.id), title: str(n.label) ?? String(n.id), kind: terminal.has(String(n.id)) ? 'outcome' : 'beat', state: stepState(a), source: `${src} graph.nodes`,
+      id: String(n.id), title: untagged(str(n.label) ?? String(n.id)), written: str(n.label), kind: terminal.has(String(n.id)) ? 'outcome' : 'beat', state: 'unknown', source: `${src} graph.nodes`,
     }));
     const ids = new Set(nodes.map((n) => n.id));
     const edges = arr(graph?.edges).map((x) => obj(x)).filter((x): x is Record<string, unknown> => !!x && ids.has(String(x.from)) && ids.has(String(x.to)))
       .map((x) => compact({
         from: String(x.from), to: String(x.to), type: terminal.has(String(x.to)) ? 'branch' : terminal.has(String(x.from)) ? 'unlocks' : 'requires',
-        condition: trunc(x.label, 4000), source: `${src} graph.edges`,
+        condition: trunc(conditionWords(str(x.label)), 4000), source: trunc([`${src} graph.edges`, str(x.label)].filter(Boolean).join(': '), 4000),
       }));
     const linked = new Set(edges.flatMap((x) => [x.from, x.to]));
     const unlinked = nodes.map((n) => n.id).filter((n) => !linked.has(n));
@@ -95,7 +111,7 @@ function catalogQuests(): L2Entry[] {
       kind: 'questmap', l1: { node: 'quests', id: e.id, name: e.name }, title: e.name, summary: trunc(d.description, 4000),
       actNote: 'This game has no acts: the graph is the quest\'s own objective graph.',
       unlinked, unlinkedNote: unlinked.length ? 'No edge of the objective graph reaches these nodes; none is invented.' : undefined,
-      questLinks,
+      questLinks, steps: steps(e.id).all,
       graphState: a ? `Objective Graph step ${a.status}${a.updatedAt ? ` (${a.updatedAt})` : ''}` : 'no Objective Graph artifact: the quest has no graph yet',
       sources: [src, 'catalog quests seed'],
     }), nodes, edges });

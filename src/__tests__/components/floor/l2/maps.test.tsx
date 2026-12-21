@@ -5,7 +5,7 @@ import L2Page from '@/components/floor/l2/L2Page';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
 import { areasOf, clampView, fitView, homeView, sceneOf, showsAll, spread, worldScene, zoomAt } from '@/components/floor/l2/MapPieceScene';
 import type { FloorL2 } from '@/lib/floor/types';
-import { noteWords } from '@/lib/floor/read/l2/quest';
+import { noteWords } from '@/lib/floor/read/l2/recordNote';
 
 afterEach(cleanup);
 beforeEach(() => { vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} })); });
@@ -52,7 +52,8 @@ describe('the map scene', () => {
 
 describe('record notes in words', () => {
   it('drops file names and flags, and nothing when only a citation was written', () => {
-    expect(noteWords('dock_9 built; dock9_door.png exists')).toBe('Dock 9 built');
+    expect(noteWords('dock 9 built; dock9_door.png exists; n18 districts lane, v32; turf_point')).toBe('Dock 9 built');
+    expect(noteWords('wave dale_patrol: 6 patrol cops; only cash carries (CampaignState); ProloguePistol pickup')).toBe('6 patrol cops; only cash carries; Prologue pistol pickup');
     expect(noteWords('capture.webp')).toBeUndefined();
   });
 });

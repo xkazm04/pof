@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { layout, questGraph, reach, type QuestMapItem } from '@/components/floor/l2/questGraph';
+import { checks } from '@/components/floor/l2/checklist';
+import { layout, questGraph, reach, relation, type QuestMapItem } from '@/components/floor/l2/questGraph';
 
 const node = (id: string, extra: Record<string, unknown> = {}) => ({ id, title: id, kind: 'beat' as const, state: 'done', ...extra });
 const map = (nodes: ReturnType<typeof node>[], edges: QuestMapItem['edges'], unlinked: string[] = []): QuestMapItem => ({
@@ -27,6 +28,17 @@ describe('quest graph', () => {
     expect(l.pos.get('h')).toEqual([6, 1]);
     expect(l.pos.get('i')).toEqual([5, 1]);
     expect(l.pos.has('z')).toBe(false);
+  });
+
+  it('reads a link that leads back as a return, never as what unlocks the first step', () => {
+    const d = map([node('start', { state: 'unknown' }), node('dropped', { state: 'unknown' })], [{ from: 'start', to: 'dropped', type: 'branch', source: 's' }, { from: 'dropped', to: 'start', type: 'unlocks', source: 's' }]);
+    const g = questGraph(d, []);
+    expect(d.edges.map((e) => g.back.has(e))).toEqual([false, true]);
+    expect(relation(d.edges[1], false, true)).toBe('Offered again after');
+    expect(relation(d.edges[0], true)).toBe('Can end in');
+    expect(g.design).toBe(true);
+    const trigger = checks({ d, n: d.nodes[0], g, maps: new Map(), lines: null, lineTable: false }).find((c) => c.key === 'trigger');
+    expect(trigger?.value).toEqual(['The first step', '. ', 'Offered again after ', { pick: 'dropped', label: 'dropped' }]);
   });
 
   it('traces everything up- and downstream', () => {

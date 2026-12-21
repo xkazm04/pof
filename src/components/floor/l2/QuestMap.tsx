@@ -4,7 +4,7 @@
  * The story map (prototype `surface.js` `quests`; `atlas.js` `actbar`, `seek`): act tabs with their progress, then one
  * of two readings. A map whose record links its nodes is a route map (`QuestMapNet`: sourced edges only, proposed ones
  * dashed and the plan named) with the chosen node's completion checklist and connected records. An act whose beats
- * nothing links is a board in recorded order (`QuestMapBoard`), led by what is done, in progress and to do.
+ * nothing links is a board in recorded order (`QuestMapBoard`), led by what is done, partial and missing.
  * + - 0 zoom the route map.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -13,7 +13,8 @@ import { useFloorKeys } from '../keys';
 import { guestOf } from '../rooms/model/story';
 import { Icon } from '../media/Icon';
 import type { DeskContext } from './L2Page';
-import { ScrollBox, StateFlag, arr, asRec, obj, stateLook, str } from './parts';
+import { ScrollBox, StateFlag, StatusLine, arr, asRec, obj, stateLook, str } from './parts';
+import { stepsOf, stepsStatus, type HeadStatus } from './recordStatus';
 import QuestDetail, { lineStats, seekDialog, briefDialog } from './QuestDetail';
 import { layout, questGraph, shortTitle, type QNode, type QuestMapItem } from './questGraph';
 import QuestMapBoard, { BeatPanel, Progress } from './QuestMapBoard';
@@ -27,6 +28,15 @@ const QUESTS_ROOM = 'quests';
 
 /** A node chosen in another map by Find node: the map picks it up when it opens. */
 export const pendingNode = new Map<string, string>();
+
+/** Where the whole map stands: an act by its beats (the strip beside the name counts them), a quest by its steps. */
+function mapStatus(item: QuestMapItem): HeadStatus | null {
+  const steps = stepsOf(asRec(item).steps);
+  if (steps.length) return stepsStatus(steps);
+  if (item.edges.length || !item.nodes.length) return null;
+  const { state, next, why } = stepsStatus(item.nodes.map((n) => ({ name: n.title, state: n.state, reason: n.summary })));
+  return { state, next, why };
+}
 
 export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestMapItem }) {
   const key = ctx.page.key;
@@ -77,6 +87,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
   const proposed = item.edges.filter((e) => e.proposed);
   const plan = proposed.map((e) => /[\w.-]+\.md\b/.exec(e.source)?.[0]).find(Boolean);
   const at = node ? g.at(node) : undefined;
+  const status = mapStatus(item);
   // The record names every act, so the tabs stand before the other maps are read.
   const named = arr(asRec(item).acts).flatMap((x) => { const a = obj(x); return a ? [{ key: str(a.key) ?? '', title: str(a.title) ?? '', n: Number(a.beats ?? 0), done: Number(a.done ?? 0) }] : []; });
   const tabs = named.length ? named : siblings.map((m) => ({ key: m.key, title: m.item.title, n: m.item.nodes.length, done: undefined }));
@@ -102,7 +113,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
         <h1>{item.title}</h1>
         {board ? <Progress nodes={item.nodes} only={only} onOnly={setOnly} /> : (
           <div className={s.mapKey}>
-            <span>{`${g.nodes.length} steps, ${item.edges.length} links${g.unlinked.length ? `, ${g.unlinked.length} not linked` : ''}`}</span>
+            <span>{`${g.nodes.length} beats and outcomes, ${item.edges.length} links${g.unlinked.length ? `, ${g.unlinked.length} not linked` : ''}`}</span>
             {proposed.length ? <span className={s.plannedLine}>{`${proposed.length} proposed${plan ? ` in ${plan.replace(/\.md$/, '')}` : ''}`}</span> : null}
           </div>
         )}
@@ -120,6 +131,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
             </>
           )}
         </div>
+        {status ? <div className={s.standing}><StatusLine x={status} /></div> : null}
       </div>
       {board ? (
         <div className={b.split}>
@@ -138,7 +150,7 @@ export default function QuestMap({ ctx, item }: { ctx: DeskContext; item: QuestM
                     const n = g.at(id);
                     return n ? (
                       <button key={id} type="button" className={s.apartNode} aria-pressed={id === node} title={n.title} onClick={() => setChosen(id)}>
-                        <StateFlag state={n.state} /><b>{shortTitle(n)}</b>
+                        {g.design ? null : <StateFlag state={n.state} />}<b>{shortTitle(n)}</b>
                       </button>
                     ) : null;
                   })}

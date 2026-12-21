@@ -13,8 +13,10 @@ import type { DeskContext } from './L2Page';
 import { connections } from './connections';
 import { findEntry } from './directory';
 import { checks, type LineStats } from './checklist';
+import Production from './Production';
+import { stepsOf } from './recordStatus';
 import { Fields, Fold, Heading, Note, StateFlag, XLink, asRec, human, stateLook } from './parts';
-import { plainCondition, relation, shortTitle, titleParts, type QGraph, type QNode, type QuestMapItem } from './questGraph';
+import { relation, shortTitle, titleParts, type QGraph, type QNode, type QuestMapItem } from './questGraph';
 import s from './QuestMap.module.css';
 import d from './L2Page.module.css';
 
@@ -92,11 +94,11 @@ function Checklist({ items: all, onPick }: { items: ReturnType<typeof checks>; o
   const silent = all.filter((c) => !items.includes(c));
   const tally = new Map<string, number>();
   for (const c of items) { const k = stateLook(c.state).key; tally.set(k, (tally.get(k) ?? 0) + 1); }
-  const order = ['done', 'partial', 'missing', 'todo', 'na'];
+  const order = ['done', 'partial', 'missing', 'na'];
   return (
     <>
       <div className={s.chkHead}>
-        <Heading>Completion</Heading>
+        <Heading>How far it is</Heading>
         <span className={s.chkTally}>{order.filter((k) => tally.get(k)).map((k) => { const l = stateLook(k === 'na' ? 'n/a' : k).look; return <span key={k} data-s={k}><i aria-hidden="true">{l.glyph}</i>{tally.get(k)} {l.word.toLowerCase()}</span>; })}</span>
       </div>
       <div className={s.chkBar} aria-hidden="true">{order.map((k) => tally.get(k) ? <i key={k} data-s={k} style={{ flex: tally.get(k) }} /> : null)}</div>
@@ -121,11 +123,12 @@ function Checklist({ items: all, onPick }: { items: ReturnType<typeof checks>; o
 
 function EdgeRow({ g, a, out, onPick }: { g: QGraph; a: QGraph['edges'][number]; out: boolean; onPick: (id: string) => void }) {
   const x = g.at(out ? a.to : a.from);
+  const back = g.back.has(a);
   const ext = x ? g.external.get(x.id) : undefined;
   if (!x) return null;
   return (
     <button type="button" className={[s.qEdge, a.proposed ? s.proposal : ''].join(' ')} onClick={() => onPick(x.id)}>
-      <small>{relation(a)}{ext ? ` · ${ext.title}` : ''}</small><b>{shortTitle(x)}</b>{a.condition ? <span>{plainCondition(a.condition)}</span> : null}
+      <small>{relation(a, out, back)}{ext ? ` · ${ext.title}` : ''}</small><b>{shortTitle(x)}</b>{a.condition ? <span>{a.condition}</span> : null}
     </button>
   );
 }
@@ -143,13 +146,14 @@ export default function QuestDetail({ ctx, item, g, n, maps, dialogue, room, onP
   const nr = asRec(n);
   const objective = nr.objective && typeof nr.objective === 'object' && !Array.isArray(nr.objective) ? nr.objective : null;
   const prev = g.incoming(n.id), next = g.outgoing(n.id);
+  const steps = stepsOf(asRec(item).steps);
   const name = titleParts(n);
   const zone = typeof nr.zone === 'string' ? nr.zone : '';
   return (
     <>
       <section>
         <div className={s.eyeline}>
-          <StateFlag state={n.state} /> {name.stage ?? human(n.kind)}{zone ? ` \u00B7 ${zone}` : ''}
+          {g.design ? null : <StateFlag state={n.state} />} {name.stage ?? human(n.kind)}{zone ? ` \u00B7 ${zone}` : ''}
           <button type="button" className={d.textBtn} onClick={() => nodeInfo(ctx, item, g, n, onPick)}>Full record <Icon name="open" size={14} /></button>
         </div>
         <h2>{name.name}</h2>
@@ -157,12 +161,13 @@ export default function QuestDetail({ ctx, item, g, n, maps, dialogue, room, onP
         {objective ? <Note>{[objective.verb, objective.target].filter(Boolean).map(String).join(' · ')}</Note> : null}
         <Note>{n.summary ?? (!prev.length && !next.length ? item.unlinkedNote : null) ?? null}</Note>
       </section>
-      <section className={s.qChecks}><Checklist items={items} onPick={onPick} /></section>
+      {g.design ? <section><Note>{'This is the quest\u2019s design. Nothing records which of its beats are built in the game.'}</Note></section> : <section className={s.qChecks}><Checklist items={items} onPick={onPick} /></section>}
       <section>
         {prev.length ? <><Heading>What leads here</Heading>{prev.map((a, i) => <EdgeRow key={i} g={g} a={a} out={false} onPick={onPick} />)}</> : null}
         {next.length ? <><Heading>What follows</Heading>{next.map((a, i) => <EdgeRow key={i} g={g} a={a} out onPick={onPick} />)}</> : null}
         <Connected ctx={ctx} item={item} n={n} lines={lines} />
       </section>
+      {steps.length ? <section><Production steps={steps} /></section> : null}
     </>
   );
 }
@@ -172,7 +177,7 @@ function nodeInfo(ctx: DeskContext, item: QuestMapItem, g: QGraph, n: QNode, onP
   const pick = (id: string) => { ctx.close(); onPick(id); };
   ctx.dialog(n.title, (
     <>
-      <StateFlag state={n.state} />
+      {g.design ? null : <StateFlag state={n.state} />}
       <Note>{n.summary ?? null}</Note>
       <Fields value={asRec(n)} skip={['id', 'title', 'summary', 'kind', 'state', 'source', 'l1Id', 'alsoL1Id', 'syn', 'order', 'parent', 'characters', 'act', 'zone']} />
       <Heading>Relationships</Heading>
@@ -191,7 +196,7 @@ export function briefDialog(ctx: DeskContext, item: QuestMapItem) {
       <Note>{item.summary ?? null}</Note>
       <div className={d.btnLine}>{links.map((l) => <XLink key={`${l.entry.kind}:${l.entry.key}`} name={l.entry.name} sub={l.desc} image={l.entry.image} onClick={() => ctx.open(l.entry.kind, l.entry.key)} />)}</div>
       <Heading>Story record</Heading>
-      <Fields value={asRec(item)} skip={['nodes', 'kind', 'edges', 'l1', 'summary', 'sources', 'questLinks', 'title', 'act', 'acts', 'links', 'unlinked', 'prevAct', 'nextAct']} />
+      <Fields value={asRec(item)} skip={['steps', 'graphState', 'actNote', 'unlinkedNote', 'nodes', 'kind', 'edges', 'l1', 'summary', 'sources', 'questLinks', 'title', 'act', 'acts', 'links', 'unlinked', 'prevAct', 'nextAct']} />
       <Fold title="Sources"><Fields value={asRec(item).sources ?? 'Not recorded'} /></Fold>
     </>
   ));
@@ -200,18 +205,18 @@ export function briefDialog(ctx: DeskContext, item: QuestMapItem) {
 function Seek({ maps, onJump }: { maps: readonly { key: string; item: QuestMapItem }[]; onJump: (map: string, id: string) => void }) {
   const [q, setQ] = useState('');
   const norm = (t: string) => t.toLowerCase();
-  const hits = maps.flatMap((m) => m.item.nodes.map((n) => ({ m, n }))).filter(({ m, n }) => norm([n.title, String(n.giver ?? ''), String((n as R).zone ?? ''), n.kind, n.state, n.summary ?? '', m.item.title, n.id].join(' ')).includes(norm(q)));
+  const hits = maps.flatMap((m) => m.item.nodes.map((n) => ({ m, n }))).filter(({ m, n }) => norm([n.title, String(n.giver ?? ''), String((n as R).zone ?? ''), n.kind, stateLook(n.state).look.word, n.summary ?? '', m.item.title, n.id].join(' ')).includes(norm(q)));
   return (
     <>
       <form role="search" className={s.seekBar} onSubmit={(e) => { e.preventDefault(); if (hits[0]) onJump(hits[0].m.key, hits[0].n.id); }}>
         <label><Icon name="search" />
-          <input type="search" autoFocus value={q} onChange={(e) => setQ(e.currentTarget.value)} aria-label="Search beats" placeholder="Quest, giver, place, status or act" />
+          <input data-first="" type="search" autoFocus value={q} onChange={(e) => setQ(e.currentTarget.value)} aria-label="Search beats" placeholder="Quest, giver, place, status or act" />
         </label>
       </form>
       <div className={s.seekList}>
         {hits.length ? hits.map(({ m, n }) => (
           <button key={`${m.key}|${n.id}`} type="button" onClick={() => onJump(m.key, n.id)}>
-            <span><small>{m.item.title} · {human(n.kind)} · {stateLook(n.state).look.word}</small><b>{n.title}</b></span><Icon name="open" />
+            <span><small>{[m.item.title, titleParts(n).stage ?? human(n.kind), ...(n.state === 'unknown' ? [] : [stateLook(n.state).look.word])].join(' \u00B7 ')}</small><b>{[titleParts(n).name, titleParts(n).rest].filter(Boolean).join(': ')}</b></span><Icon name="open" />
           </button>
         )) : <Note>No beat matches.</Note>}
       </div>

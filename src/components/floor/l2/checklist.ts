@@ -4,7 +4,7 @@
  * node, its map and the line table; `unknown` means nothing measures it and never counts as missing.
  */
 import type { JsonValue } from '@/lib/floor/types';
-import { asRec } from './parts';
+import { asRec, stateLook } from './parts';
 import { type QGraph, type QNode, type QuestMapItem, nodeStr, relation, shortTitle } from './questGraph';
 
 export type CheckValue = string | { pick: string; label: string } | { strong: string };
@@ -50,7 +50,7 @@ export function checks({ d, n, g, maps, lines, lineTable, giverName, questRow }:
   else add('plot', 'Plot', 'unknown', t('Title only'), src || 'no story source');
 
   // Built: the node itself
-  add('build', 'Built', proposed ? 'missing' : n.state, t(proposed ? 'Plan only, not built' : n.state.charAt(0).toUpperCase() + n.state.slice(1)), src);
+  add('build', 'Built', proposed ? 'missing' : n.state, t(proposed ? 'Plan only, not built' : stateLook(n.state).look.word), src);
 
   // Cast
   const chars = list(nr.characters);
@@ -69,15 +69,18 @@ export function checks({ d, n, g, maps, lines, lineTable, giverName, questRow }:
 
   // Trigger / conditions
   if (inc.length) {
-    const v: CheckValue[] = [];
-    inc.forEach((a, i) => { if (i) v.push(', '); v.push(`${relation(a)} `, { pick: a.from, label: shortTitle(g.at(a.from)) }); });
+    const on = inc.filter((a) => !g.back.has(a)), again = inc.filter((a) => g.back.has(a));
+    const one = (a: (typeof inc)[number]): CheckValue[] => [`${relation(a, false, g.back.has(a))} `, { pick: a.from, label: shortTitle(g.at(a.from)) }];
+    // Several ways in stand one under another below the checklist; the line only counts them.
+    const v: CheckValue[] = on.length > 1 ? t(`${on.length} ways in, listed below`) : on.length ? one(on[0]) : t('The first step');
+    if (again.length === 1) v.push('. ', ...one(again[0]));
     add('trigger', 'Trigger', inc.every((a) => a.proposed) ? 'partial' : 'done', v, inc.map((a) => a.source).join('; '));
   } else if (g.unlinked.includes(n.id)) add('trigger', 'Trigger', 'unknown', t('Unordered in sources'), d.unlinkedNote ?? '');
   else add('trigger', 'Trigger', 'unknown', t('No incoming link'), src);
 
   // Voice lines and casting (the lines themselves are edited on L3)
   if (lines) {
-    add('voice', 'Voice lines', lines.voiced === lines.n ? 'done' : lines.voiced ? 'partial' : 'missing', [{ strong: String(lines.voiced) }, `/${lines.n} recorded`], 'L1 dialogue (voice_lines, voice_takes)');
+    add('voice', 'Voice lines', lines.voiced === lines.n ? 'done' : lines.voiced ? 'partial' : 'missing', [{ strong: String(lines.voiced) }, ` of ${lines.n} with a final voice`], 'L1 dialogue (voice_lines, voice_takes)');
     add('cast-voice', 'Voices cast', lines.cast === lines.n ? 'done' : lines.cast ? 'partial' : 'missing', [{ strong: String(lines.cast) }, ` of ${lines.n} lines`], 'L1 dialogue speakerCast (voice_voices)');
   } else if (lineTable) add('voice', 'Voice lines', 'unknown', t(n.kind === 'unlock' ? 'Not a scene' : 'No line table'), 'no line table holds this node');
 
@@ -103,7 +106,7 @@ export function checks({ d, n, g, maps, lines, lineTable, giverName, questRow }:
   if (acc.length) {
     const ig = acc.find((x) => x.key === 'inGame');
     const pass = acc.filter((x) => x.status === 'pass').length;
-    add('tested', 'Tested', String(ig?.status ?? 'unknown'), t(ig ? `In-game ${String(ig.status)}` : `${pass}/${acc.length} gates`), `quest acceptance steps: ${acc.map((x) => `${String(x.label)} ${String(x.status)}`).join(', ')}`);
+    add('tested', 'Tested', String(ig?.status ?? 'unknown'), t(ig ? 'Checked in the running game' : `${pass} of ${acc.length} checks passed`), `quest acceptance steps: ${acc.map((x) => `${String(x.label)} ${String(x.status)}`).join(', ')}`);
   } else if (bot) add('tested', 'Tested', 'partial', t('Bot run only'), bot.source);
   else add('tested', 'Tested', 'unknown', t('No test recorded'), isStatus ? 'status snapshot holds no test per beat' : src);
 
@@ -112,7 +115,7 @@ export function checks({ d, n, g, maps, lines, lineTable, giverName, questRow }:
     const words: Record<string, string> = { dialogue: 'Dialogue', rewards: 'Rewards', inEngine: 'In engine' };
     for (const f of questRow.facets.filter((x) => words[x.key])) {
       const st = questRow.coverage[f.key] ?? 'unknown';
-      add(`q-${f.key}`, words[f.key], st, t(`${st.charAt(0).toUpperCase() + st.slice(1)} · whole quest`), `quest-level L1 coverage: ${f.label} · ${f.source}`);
+      add(`q-${f.key}`, words[f.key], st, t('The whole quest'), `quest-level L1 coverage: ${f.label} · ${f.source}`);
     }
   }
   return c;

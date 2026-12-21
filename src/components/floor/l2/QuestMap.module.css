@@ -6,8 +6,9 @@
 .actTabs button span { font-size: 12px; margin-left: 5px; }
 .actTabs button:hover { background: var(--sky-2); }
 .actTabs button[aria-pressed=true] { color: var(--sign); border-color: var(--pop); background: var(--softer); }
-.storyTop { display: flex; align-items: center; gap: 12px 26px; padding: 11px var(--pad); border-bottom: var(--edge); }
+.storyTop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; padding: 11px var(--pad); border-bottom: var(--edge); }
 .storyTop h1 { display: inline-block; font-size: clamp(27px, 2.55vw, 52px); }
+.standing { flex: 1 0 100%; min-width: 0; }
 .tools { display: flex; gap: 6px; align-items: center; flex: none; margin-left: auto; }
 .tools button { min-width: 28px; justify-content: center; }
 .mapKey { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 14px; line-height: 1.25; color: var(--ink-2); margin-right: auto; }

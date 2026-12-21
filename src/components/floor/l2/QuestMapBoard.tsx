@@ -18,8 +18,7 @@ import d from './L2Page.module.css';
 /** The Characters pages of the people a beat holds. */
 const people = (ctx: DeskContext, n: QNode) => arr(asRec(n).characters).flatMap((id) => findEntry(ctx.dir, 'character', String(id)) ?? []);
 
-export const BOARD_STATES = ['done', 'partial', 'todo'] as const;
-const WORD: Readonly<Record<string, string>> = { done: 'done', partial: 'in progress', todo: 'to do' };
+export const BOARD_STATES = ['done', 'partial', 'missing', 'unknown'] as const;
 
 /** Columns that fill the board: a short act gets bigger cards, a long one more of them. */
 export const boardCols = (n: number): number => (n <= 4 ? 2 : n <= 9 ? 3 : 4);
@@ -30,8 +29,8 @@ export function Progress({ nodes, only, onOnly }: { nodes: readonly QNode[]; onl
     <div className={s.progress} role="group" aria-label="Progress of this act">
       <div className={s.bar} aria-hidden="true">{BOARD_STATES.map((k) => (n(k) ? <i key={k} data-s={k} style={{ flex: n(k) }} /> : null))}</div>
       {BOARD_STATES.filter(n).map((k) => (
-        <button key={k} type="button" className={s.chip} aria-pressed={only === k} onClick={() => onOnly(only === k ? null : k)} title={only === k ? 'Show all beats' : `Point at the beats ${WORD[k]}`}>
-          <StateFlag state={k} label={`${n(k)} ${WORD[k]}`} />
+        <button key={k} type="button" className={s.chip} aria-pressed={only === k} onClick={() => onOnly(only === k ? null : k)} title={only === k ? 'Show all beats' : `Point at the ${stateLook(k).look.word.toLowerCase()} beats`}>
+          <StateFlag state={k} label={`${n(k)} ${stateLook(k).look.word.toLowerCase()}`} />
         </button>
       ))}
     </div>
@@ -97,7 +96,7 @@ export function BeatPanel({ ctx, item, n, lines }: { ctx: DeskContext; item: Que
           <dl className={s.facts}>
             {objective ? <div><dt>Goal</dt><dd>{[human(say(objective.verb)), say(objective.target)].filter(Boolean).join(': ')}</dd></div> : null}
             {r.zone ? <div><dt>Where</dt><dd>{say(r.zone)}</dd></div> : null}
-            {lines ? <div><dt>Dialogue</dt><dd>{`${lines.n} lines, ${lines.voiced} with a final recording`}</dd></div> : null}
+            {lines ? <div><dt>Dialogue</dt><dd>{`${lines.n} lines, ${lines.voiced} with a final voice`}</dd></div> : null}
           </dl>
         </Section>
       ) : null}

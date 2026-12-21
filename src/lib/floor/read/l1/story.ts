@@ -1,12 +1,11 @@
 /**
  * L1 collections from sources beyond the snapshot, ported from `derivations/l1/stage-l1.mjs` (`rtaiQuest`,
- * `dialogueRtai`, `enemiesCollection`, `abilitiesCollection`) and the story builder (`app/story.js`, economy items),
+ * `dialogueRtai`) and the story builder (`app/story.js`, economy items),
  * generic over data shapes:
  *
  *  - Quests (the quest ledger): one row per quest (acceptance rolled up from its steps) and one per quest beat, with
  *    the Dialogue and voice column merged in (owner, 2026-12-21). A quest beat names the act beat that is the same
  *    moment (`actBeat`) and takes its state.
- *  - Enemies and Abilities (the combat lab tables).
  *  - Economy items: each decision card is an item, and each economy row (the simulator's flows) is one; items read out
  *    of the decisions' sentences by an agent are not derived here (they would arrive as agent data).
  */
@@ -17,7 +16,7 @@ import { actBeats, questDocs, twinsOf } from '../l2/quest';
 import { questProduction } from '../l2/questProduction';
 import { countVoices, questVoices, voiceProgress, type VoiceState } from '../l2/questVoice';
 import type { Twin } from '@/lib/floor/model/l2/beat';
-import { combatTables, questLedger, type LedgerQuest } from '../sources';
+import { questLedger, type LedgerQuest } from '../sources';
 import { F } from './snapshot';
 
 type L1 = FloorL1;
@@ -80,63 +79,6 @@ export function questsCollection(game: FloorGame, title: string): L1 | null {
       ...(hasLines ? [F('voice', 'Dialogue and voice', 'real: the quest\'s written lines with their voices (all final -> done, some recorded or temporary -> partial, none -> missing; no lines -> n/a)', { measured: true })] : []),
     ],
     groups: { by: 'act', counts: rows.filter((r) => r.kind === 'quest').reduce<Record<string, number>>((m, r) => ({ ...m, [String(r.act ?? '(none)')]: (m[String(r.act ?? '(none)')] ?? 0) + 1 }), {}) },
-  };
-}
-
-const title = (id: string) => id.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
-const val = (v: unknown) => (typeof v === 'string' ? trunc(v, 600) : typeof v === 'number' || typeof v === 'boolean' ? v : undefined);
-
-export function enemiesCollection(game: FloorGame): L1 | null {
-  const combat = combatTables(game);
-  const rows = combat?.tables.enemies ?? [];
-  if (!combat || !rows.length) return null;
-  return {
-    gameId: game.id, node: 'enemies', title: 'Enemies', real: true, kindHint: 'library',
-    source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.enemies`,
-    rows: rows.map((r, i) => {
-      const v = r.values;
-      const id = String(v.id ?? `enemy-${i + 1}`);
-      return compact({ id, name: title(id), subtitle: trunc(v.doc, 160), body: val(v.body), tier: val(v.tier), hp: val(v.hp), weapon: val(v.weapon), signature: val(v['signature.kind']), coverage: { data: 'done', art: 'unknown', animations: 'unknown', audio: 'unknown', moveset: 'unknown', ai: 'unknown' } }) as Row;
-    }),
-    facets: [
-      F('data', 'Tuned data row', 'real: a row in the combat lab enemies table', { measured: true }),
-      ...(['art', 'animations', 'audio', 'moveset', 'ai'] as const).map((k) => F(k, { art: 'Art', animations: 'Animations', audio: 'Audio', moveset: 'Moveset', ai: 'AI designed' }[k], 'unknown: Poof serves no per-enemy production stages (the game repo\'s enemy register is not read by Poof)', { measured: false })),
-    ],
-  };
-}
-
-export function abilitiesCollection(game: FloorGame): L1 | null {
-  const combat = combatTables(game);
-  const pw = combat?.tables.powers ?? [];
-  const ml = combat?.tables.melee ?? [];
-  if (!combat || pw.length + ml.length === 0) return null;
-  return {
-    gameId: game.id, node: 'abilities', title: 'Abilities', real: true, kindHint: 'library',
-    source: `combat lab (GET /api/games/${combat.gameId}/combat-lab) tables.powers + tables.melee`,
-    facets: [
-      F('data', 'Tuned data row', 'real: a row in the combat lab powers or melee table', { measured: true }),
-      F('barks', 'Barks bound', 'derived: a powers row names bark_on and bark_off cue ids; melee rows carry none -> n/a', { measured: true }),
-      F('animations', 'Animation', 'unknown: no per-ability animation record is served', { measured: false }),
-      F('vfx', 'VFX', 'unknown: nothing measures it per ability', { measured: false }),
-    ],
-    rows: [
-      ...pw.map((r) => {
-        const v = r.values;
-        return compact({
-          id: `power:${String(v.id)}`, name: title(String(v.id)), subtitle: trunc(`ghost power \u00B7 ${v.duration_s}s, cooldown ${v.cooldown_s}s, madness ${v.madness_cost}`, 600),
-          kind: 'power', cooldown: val(v.cooldown_s), duration: val(v.duration_s), madnessCost: val(v.madness_cost), interruptOn: val(v.interrupt_on),
-          coverage: { data: 'done', barks: v.bark_on && v.bark_off ? 'done' : 'missing', animations: 'unknown', vfx: 'unknown' },
-        }) as Row;
-      }),
-      ...ml.map((r) => {
-        const v = r.values;
-        return compact({
-          id: `melee:${String(v.id)}`, name: String(v.id).replace(/_/g, ' '), subtitle: trunc(v.doc ?? `${v.group} \u00B7 damage ${v.damage}`, 140),
-          kind: 'melee', group: val(v.group), damage: val(v.damage), reach: val(v.reach_m),
-          coverage: { data: 'done', barks: 'n/a', animations: 'unknown', vfx: 'unknown' },
-        }) as Row;
-      }),
-    ],
   };
 }
 

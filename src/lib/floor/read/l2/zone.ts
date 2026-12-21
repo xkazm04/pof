@@ -23,7 +23,7 @@ import { asItem, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, stepArtifact, str } from './catalog';
 import { mediaItems, mediaOf, snapshotImage, some } from './media';
 import { readLore, readSurvey } from './sources';
-import { noteWords } from './quest';
+import { noteWords } from './recordNote';
 import { cityOf, zoneStats, zonesOfRow, type City } from './cityGrid';
 
 type Count = { value?: number; unit?: string; note?: string; source?: string };
@@ -98,6 +98,13 @@ function onePerPicture(media: readonly MediaItem[], image: MediaItem | undefined
   return image ? [...rest, map ? { ...image, kind: 'map' } : image] : rest;
 }
 
+/** A place's note in words; nothing when it only repeats the place's name. */
+function placeNote(name: string, note: string | undefined): string | undefined {
+  const said = noteWords(note);
+  const has = name.toLowerCase();
+  return said && said.toLowerCase().split(/\W+/).filter(Boolean).every((w) => has.includes(w)) ? undefined : said;
+}
+
 function snapshotZone(ctx: L2Ctx, g: InventoryGroup, i: number, lore: Lore | undefined, survey: SurveyItem[], city: City | undefined, view: CityView | undefined): L2Entry {
   const it = g.items[i];
   const id = rowId.inventory(g.id, i);
@@ -125,7 +132,7 @@ function snapshotZone(ctx: L2Ctx, g: InventoryGroup, i: number, lore: Lore | und
   const item = asItem('zone', compact({
     kind: 'zone', l1: { node: g.id, id, name: it.name },
     meta: compact({
-      type: g.label, act: it.act, lore: noteWords(it.note), recordNote: it.note, loreSource: it.note ? `status snapshot production.inventory[${g.id}].items[${i}].note` : undefined, place: place?.id,
+      type: g.label, act: it.act, lore: placeNote(it.name, it.note), recordNote: it.note, loreSource: it.note ? `status snapshot production.inventory[${g.id}].items[${i}].note` : undefined, place: place?.id,
       zone: onGrid?.zone, places: onGrid?.places.length ? onGrid.places : undefined,
     }),
     size: onGrid?.size ?? surveySize(captures) ?? { note: 'no source measures its size (no survey capture is written for this row)' },
