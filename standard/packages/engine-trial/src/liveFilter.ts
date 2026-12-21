@@ -89,7 +89,10 @@ function brace(
   target.position[0] += dx;
   target.position[1] += climb;
   target.position[2] += dz;
+  // Peel one hand away and keep pressure on the other until the
+  // shoulder can take the load.
   if (first) target.position[1] += 0.035*ease(18,23,age)*ease(28,23,age)*ease(0.055,0.01,climb);
+  else target.position[1] -= 0.031*ease(24.8,27.2,age)*ease(31,27.2,age);
   const turn = first ? ease(26,20,age) : ease(32,23,age);
   target.rotation = quatSlerp(target.rotation,rest.rotation,w*turn);
   // Start yielding before the elbow reaches full extension.

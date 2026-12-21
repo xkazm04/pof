@@ -158,17 +158,20 @@ it('lets the hips rise between contacts on the approach to a steep incline', () 
   expect(spike).toBeLessThan(0.035);
 });
 
-it('takes a side hit through the shoulders while keeping both palms in place', () => {
-  const c = rowan('A');
-  const start: Start = { body:'A',position:[0,0,0],facing:[1,0],speed:3.5 };
+it.each([
+  { body:'A' as const, press:18, blow:33, direction:1 },
+  { body:'B' as const, press:38, blow:50, direction:-1 },
+])('absorbs a hit in the shoulders while preserving the reach for body $body', ({ body,press,blow,direction }) => {
+  const c = rowan(body);
+  const start: Start = { body,position:[0,0,0],facing:[1,0],speed:3.5 };
   const make = () => player(c,new Ground([]),action,start);
   const a = make(), b = make();
   const points = new Float32Array(c.surface.bind.length), other = points.slice();
   const peak = REGIONS.map(()=>0);
-  for (let i=0;i<38;i++) {
-    const input: Input = { stick:[3.5,0],roll:i===18,hit:null };
-    const x = a.tick(input).skin, y = b.tick(i===33 ? { ...input,hit:{ from:[0,1] } } : input).skin;
-    if (i<33) continue;
+  for (let i=0;i<blow+5;i++) {
+    const input: Input = { stick:[i<press ? 3.5 : direction*3.5,0],roll:i===press,hit:null };
+    const x = a.tick(input).skin, y = b.tick(i===blow ? { ...input,hit:{ from:[0,direction] } } : input).skin;
+    if (i<blow) continue;
     c.surface.deform(x.matrices,points);
     c.surface.deform(y.matrices,other);
     for (let j=0;j<c.surface.region.length;j++) {

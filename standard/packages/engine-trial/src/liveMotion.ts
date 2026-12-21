@@ -52,7 +52,9 @@ function balance(path: Support[], t: number) {
   const r = 4;
   const h: number[] = [];
   for (let i=t-r;i<=t+r;i++) h.push(path[i].desired);
-  const penalty = 7;
+  // Moderate the hand to shoulder transition on every surface, even
+  // a plane. Too much smoothing lifts both contacts above the ground.
+  const penalty = mix(7,3.5,ease(13,23,t)*ease(45,34,t));
   for (let k=0;k<32;k++) {
     for (let j=0;j<=2*r;j++) {
       const i = k%2 ? 2*r-j : j;
@@ -99,7 +101,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
   const measure = skinBounds(surface);
 
   type Frame = { pose: Pose; matrices: Float32Array; support: ReturnType<typeof measure> };
-  let previewTerrain = false, previousGap = 0, airborne = 0, entry = 0;
+  let previousGap = 0, airborne = 0, entry = 0;
   const heights: number[] = [];
   let previousSkin: Skin | undefined;
   let path: Support[] = [];
@@ -149,10 +151,6 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     }
     if (queue && !roll) {
       roll = launch(rig,world,t,stride,queue.heading);
-      // Choose once for the entire roll. The path can enter and leave
-      // the broad phase several times during a tight reversal.
-      const near = world.near(t.x,t.z,6).features;
-      previewTerrain = near.some(f=>f.type!=='ramp') || near.filter(f=>f.type==='ramp').length>1;
       entry = Math.max(0,previousGap-0.062);
       airborne = ease(0.015,0.055,previousGap);
       path = [];
@@ -187,7 +185,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     }
     const ground = world.near(t.x, t.z, 3.6);
     const blend = ease(0,10,age)*ease(60,49,age);
-    const ahead = roll && age<=52 && previewTerrain ? preview(roll) : undefined;
+    const ahead = roll && age<=52 ? preview(roll) : undefined;
     const pose = ahead?.pose ?? (roll ? predict() : jogging(rig, ground, t, stride));
     if (roll && age > resume) {
       redirect(pose,roll.straight[age-resume-1],jogging(rig,ground,t,stride));
@@ -203,13 +201,13 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     if (hit) {
       // Absorb the blow with the shoulder and elbow while the hand
       // bears weight. Release the leading side first.
-      const before = roll && age>8 && age<31 ? forward(pose,rig) : undefined;
+      const before = roll && age>3 && age<31 ? forward(pose,rig) : undefined;
       recoil(pose, hit.from, t.yaw, ++hit.age);
       if (before && roll) {
         const after = forward(pose,rig);
         for (const side of ['l','r'] as const) {
           const first = roll.lead===side;
-          const amount = first ? ease(8,13,age)*ease(27,21,age) : ease(9,14,age)*ease(31,26,age);
+          const amount = first ? ease(3,8,age)*ease(27,21,age) : ease(4,9,age)*ease(31,26,age);
           const target = blendTarget(at(after,`hand.${side}`),at(before,`hand.${side}`),amount);
           projectLimb(pose,rig,after,`arm.${side}`,target);
         }
