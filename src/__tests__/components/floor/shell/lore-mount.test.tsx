@@ -34,3 +34,33 @@ describe('the lore room', () => {
     expect(asked.some((u) => /\/floor\/l2\/cast\//.test(u))).toBe(false);
   });
 });
+
+describe('the footer on a full lore record', () => {
+  const foot = (c: HTMLElement) => c.querySelector('[data-role="app-footer"]');
+  const side = (c: HTMLElement, dir: string) => foot(c)?.querySelector<HTMLButtonElement>(`button[aria-label^="${dir}: "]`);
+  const key = () => new URLSearchParams(window.location.search).get('at');
+
+  it('names the records beside it instead of rooms, steps without growing history, and Esc is the board', async () => {
+    window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&at=codex/cast:rivet/record');
+    const { container: c } = render(<FloorApp gameId="rtai" title="RTAI" />);
+    await waitFor(() => expect(foot(c)?.textContent).toMatch(/Characters\d+ of \d+/));
+    expect(foot(c)?.textContent).toContain('Stripboard');
+    expect(foot(c)?.textContent).not.toContain('Partial'); // the board has its own key, in its own words
+    expect(foot(c)?.textContent).not.toContain('wing');
+    const step = side(c, 'Next') ?? side(c, 'Previous');
+    const name = step?.getAttribute('aria-label')?.split(': ')[1];
+    const before = window.history.length;
+    act(() => step?.click());
+    expect(key()).toMatch(/^codex\/cast:.+\/record$/);
+    expect(key()).not.toBe('codex/cast:rivet/record');
+    expect(window.history.length).toBe(before);
+    expect(c.querySelector('nav[aria-label="Breadcrumb"] [aria-current="page"]')?.textContent).toBe(name);
+  });
+
+  it('a row that is only selected still has the rooms beside it', async () => {
+    window.history.replaceState(null, '', '/layout?v=cockpit&g=rtai&at=codex/cast:rivet');
+    const { container: c } = render(<FloorApp gameId="rtai" title="RTAI" />);
+    await waitFor(() => expect(foot(c)?.textContent).toContain('wing'));
+    expect(foot(c)?.textContent).toContain('Clear selection');
+  });
+});

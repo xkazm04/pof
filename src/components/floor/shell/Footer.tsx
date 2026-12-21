@@ -4,7 +4,8 @@
  * The page footer (owner: "C/1's ... footer"). On the plan: the wing legend with counts, the honesty legend with
  * counts (drawing, glyph, word; pressing one shows only those rooms), agent holds, the bar key, the demo-agents
  * toggle, the zoom control as an Overview / Plan / Detail segmented switch, and the Key. In a room: the way back, the
- * wing with the room's place in it, and the previous / next room. When the chips do not fit, the headings go first, then
+ * wing with the room's place in it, and the previous / next room; on a full lore record its place among its kind and the
+ * records beside it. When the chips do not fit, the headings go first, then
  * the wings (the plan's own signs carry the same names and counts), then the long words, then the bar key: measured on resize, never per frame.
  */
 import { memo, useLayoutEffect, useRef } from 'react';
@@ -60,14 +61,18 @@ export type FooterProps = {
   }
   | {
     mode: 'room';
-    wing: { id: string; label: string; place?: string } | null;
-    prev?: { id: string; label: string; symbol: string; state: AreaState };
-    next?: { id: string; label: string; symbol: string; state: AreaState };
+    /** Where this is: a room in its wing, or (without `id`) a record among the records of its kind. */
+    wing: { id?: string; label: string; place?: string } | null;
+    /** What `[` and `]` lead to: rooms (with their symbol) or records. */
+    prev?: { id: string; label: string; symbol?: string };
+    next?: { id: string; label: string; symbol?: string };
     art: ArtResolver;
     /** What Esc does here, in words ("Floor Plan", "Stripboard", "Clear selection"); the button does the same. */
     esc: string;
     onBack: () => void;
-    onRoom: (id: string) => void;
+    onStep: (id: string) => void;
+    /** The surface draws a key of its own (the story board), so the coverage key stays out. */
+    ownKey?: boolean;
   }
 );
 
@@ -137,8 +142,8 @@ export const Footer = memo(function Footer(p: FooterProps) {
   );
   if (p.mode === 'room') {
     const nav = (x: NonNullable<typeof p.prev>, dir: -1 | 1) => (
-      <button type="button" className={`${f.chip} ${f.nav}`} aria-label={`${dir < 0 ? 'Previous' : 'Next'}: ${x.label}`} onClick={() => p.onRoom(x.id)}>
-        {dir < 0 && <kbd className={f.kbd}>[</kbd>}<ArtImg art={p.art} symbol={x.symbol} />
+      <button type="button" className={`${f.chip} ${f.nav}`} aria-label={`${dir < 0 ? 'Previous' : 'Next'}: ${x.label}`} onClick={() => p.onStep(x.id)}>
+        {dir < 0 && <kbd className={f.kbd}>[</kbd>}{x.symbol && <ArtImg art={p.art} symbol={x.symbol} />}
         <span>{x.label}</span>{dir > 0 && <kbd className={f.kbd}>]</kbd>}
       </button>
     );
@@ -146,12 +151,12 @@ export const Footer = memo(function Footer(p: FooterProps) {
       <footer ref={ref} className={f.foot} data-role="app-footer">
         <div ref={scroll} className={f.scroll}>
           <button type="button" className={`${f.chip} ${f.nav}`} onClick={p.onBack}><kbd className={f.kbd}>Esc</kbd><span>{p.esc}</span></button>
-          {p.wing && <span className={f.pos} data-wing={p.wing.id}><i />{p.wing.label} wing{p.wing.place && <small>{p.wing.place}</small>}</span>}
+          {p.wing && <span className={f.pos} data-wing={p.wing.id}>{p.wing.id ? <><i />{p.wing.label} wing</> : p.wing.label}{p.wing.place && <small>{p.wing.place}</small>}</span>}
           <span className={f.sp} />
           {p.prev && p.prev.id !== p.next?.id && nav(p.prev, -1)}
           {p.next && nav(p.next, 1)}
         </div>
-        <div className={f.end}><RoomKey />{keyBtn}</div>
+        <div className={f.end}>{!p.ownKey && <RoomKey />}{keyBtn}</div>
       </footer>
     );
   }

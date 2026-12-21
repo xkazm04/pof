@@ -24,7 +24,7 @@ import { Toast, type ToastHandle } from './shell/Toast';
 import { createZoomStore } from './shell/zoomStore';
 import { applyPaint, rememberPaint, rememberThemeSwitch, themeSwitchedOff } from './shell/paint';
 import { placeTitle, usePageTitle } from './shell/pageTitle';
-import { isLoreRecord, useRecordName } from './shell/recordName';
+import { isLoreRecord, useOpenRecord } from './shell/recordName';
 import { useStable } from './shell/useStable';
 import { useGameTabs } from './shell/games';
 import { navigate, navigateBack, navigateUp, parentOf, useFloorAt } from './shell/route';
@@ -105,6 +105,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
 
   const inLore = useLoreRoom(ok?.source ?? null, l0, gameId, at);
   const roomShown = at.layer === 'room' || inLore;
+  const loreRecord = inLore && isLoreRecord(at);
 
   const say = useCallback((text: string) => toast.current?.say(text), []);
 
@@ -181,10 +182,10 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
   }, [model, at, roomShown]);
   const roomStep = useCallback((dir: -1 | 1) => {
     const nb = roomNeighbours;
-    if (!nb || nb.n < 2) return;
+    if (!nb || nb.n < 2 || loreRecord) return;
     setReveal(null);
     navigate({ layer: 'room', room: (dir < 0 ? nb.prev : nb.next).id }, 'replace');
-  }, [roomNeighbours]);
+  }, [roomNeighbours, loreRecord]);
 
   const toggleTheme = useStable(() => {
     if (!theme) return;
@@ -249,14 +250,23 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
 
   // Esc walks one step back; a button that names the room goes to that room.
   const recordNav = useMemo(() => ({ onBack: back, onRoom: () => { if (at.layer === 'item') upToRoom(at.room); } }), [back, upToRoom, at]);
-  const itemName = useRecordName(ok?.source ?? null, gameId, at, inLore);
+  const { name: itemName, steps } = useOpenRecord(ok?.source ?? null, gameId, at, inLore);
   // A lore row that is only selected is a state of the board: the place is still the room, and Esc clears the selection.
   const loreSelected = inLore && at.layer === 'item' && !isLoreRecord(at);
   const esc = loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? 'Stripboard' : 'Floor Plan';
   const onEsc = useStable(() => { if (loreSelected) onLoreSelect(null); else back(); });
   usePageTitle(placeTitle(loreSelected ? { layer: 'room', room: LORE_ROOM } : at, ok?.l0.meta.title ?? title, crumbRoom?.label, itemName));
   const selection = useMemo(() => (at.layer === 'item' ? { kind: at.kind as LoreSelection['kind'], key: at.key } : null), [at]);
-  const footWing = useMemo(() => (wingInfo ? { id: wingInfo.id, label: wingInfo.label, ...(roomNeighbours ? { place: `${roomNeighbours.i + 1} of ${roomNeighbours.n}` } : {}) } : null), [wingInfo, roomNeighbours]);
+  const onLoreStep = useStable((key: string) => { if (at.layer === 'item') onLoreSelect({ kind: at.kind as LoreSelection['kind'], key }); });
+  // On a full lore record `[ ]` step through the records of its kind, so the footer names those and no rooms.
+  const foot = useMemo(() => {
+    if (loreRecord) return { onStep: onLoreStep, wing: steps ? { label: steps.label, place: `${steps.at} of ${steps.n}` } : null, ...(steps?.prev ? { prev: { id: steps.prev.key, label: steps.prev.name } } : {}), ...(steps?.next ? { next: { id: steps.next.key, label: steps.next.name } } : {}) };
+    const nb = roomNeighbours;
+    return {
+      onStep: onRoom, wing: wingInfo ? { id: wingInfo.id, label: wingInfo.label, ...(nb ? { place: `${nb.i + 1} of ${nb.n}` } : {}) } : null,
+      ...(nb && nb.n > 1 ? { next: nb.next, ...(nb.n > 2 ? { prev: nb.prev } : {}) } : {}),
+    };
+  }, [loreRecord, steps, onLoreStep, onRoom, wingInfo, roomNeighbours]);
   const planCensus = useMemo(() => (model ? census(model.sums) : null), [model]);
   const toggleKeys = useCallback(() => { setPropose(null); setKeysOpen((k) => !k); }, []);
   const onLot = useCallback((lot: Lot, rect: DOMRect) => onPropose(rect, lot), [onPropose]);
@@ -322,8 +332,7 @@ function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; 
           onLens={onLens} onWing={toWing} onDemo={toggleDemo} onLevel={goLevel} onZoom={zoomBy} />
       )}
       {roomShown && model && (
-        <Footer mode="room" keysOpen={keysOpen} onKeys={toggleKeys} art={art} esc={esc} onBack={onEsc} onRoom={onRoom} wing={footWing}
-          {...(roomNeighbours && roomNeighbours.n > 1 ? { next: roomNeighbours.next, ...(roomNeighbours.n > 2 ? { prev: roomNeighbours.prev } : {}) } : {})} />
+        <Footer mode="room" keysOpen={keysOpen} onKeys={toggleKeys} art={art} esc={esc} onBack={onEsc} ownKey={inLore} {...foot} />
       )}
       {!model && (at.layer === 'plan' || roomShown) && <div className={styles.footless} />}
       <Toast handle={toast} />
