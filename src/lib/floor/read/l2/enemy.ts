@@ -44,12 +44,6 @@ function defenceOf(row: Raw) {
   return compact({ front: plated ? front : undefined, arcDeg: plated ? num(row.shield_arc_deg) ?? 120 : undefined, rear: num(row.rear_mult), types });
 }
 
-/** The checks as the room read them before `enemyCoverage` (`todo` for Missing); goes when the room has switched. */
-export function register(t: EnemyTables, id: string): { art?: string; status?: string; checks?: object[] } {
-  const c = enemyCoverage(t.sibling('enemy_register'), id);
-  return c ? { art: c.art, status: c.status, checks: c.checks.map((x) => compact({ id: x.id, title: x.title, state: x.state === 'missing' ? 'todo' : x.state, note: x.reason })) } : {};
-}
-
 /** Where the game keeps the drawing sheets its enemies are cut from, seen from the tables folder; the finer pitch first. */
 const SHEETS = ['../../features/characters/art/view/p70', '../../features/characters/art/view/p55'] as const;
 

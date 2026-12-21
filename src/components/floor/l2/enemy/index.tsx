@@ -12,8 +12,10 @@ import { connections } from '../connections';
 import { findEntry } from '../directory';
 import { basis, isGif } from '../media';
 import { Player, Still } from '../MediaView';
-import { LinksRow, RecordHead, Section, StateFlag, asRec, plain } from '../parts';
+import { LinksRow, RecordHead, Section, asRec, plain } from '../parts';
+import Production from '../Production';
 import { Page, Panel, Sheet, splitIntro } from '../encounter/Panel';
+import type { HeadStatus } from '../recordStatus';
 import { AttackCard, Defence, totalOf } from './Attacks';
 import { Figures } from './Figures';
 import s from './enemy.module.css';
@@ -25,8 +27,6 @@ function Look({ ctx, item }: { ctx: DeskContext; item: EnemyItem }) {
   const [at, setAt] = useState(0);
   const m = media[at];
   const links = connections(ctx.dir, asRec(item), ctx.page.key);
-  const checks = item.checks ?? [];
-  const done = checks.filter((c) => c.state === 'done').length;
   return (
     <div className={s.look}>
       {m ? (
@@ -41,26 +41,18 @@ function Look({ ctx, item }: { ctx: DeskContext; item: EnemyItem }) {
         </>
       ) : <div className={s.empty}><p>{item.mediaNote ?? 'No picture or clip is registered.'}</p></div>}
       <LinksRow links={links} onOpen={ctx.open} />
-      {checks.length ? (
-        <Section title="Production checks" count={`${done} of ${checks.length} pass`}>
-          <ul className={s.checks}>
-            {[...checks].sort((a, b) => Number(a.state === 'done') - Number(b.state === 'done')).map((c) => (
-              <li key={c.id}><span>{c.title}</span><StateFlag state={c.state === 'waived' ? 'partial' : c.state} label={c.state === 'done' ? 'Passes' : c.state === 'waived' ? 'Accepted as is' : 'Not yet'} />{c.note ? <small>{c.note}</small> : null}</li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
+      <Production steps={[...(item.checks ?? [])].sort((a, b) => Number(a.state === 'done') - Number(b.state === 'done')).map((c) => ({ name: c.title, state: c.state, reason: c.note }))} />
     </div>
   );
 }
 
-const WHERE: Readonly<Record<EnemyAppearance['state'], [string, string]>> = { in: ['done', 'Meets the player'], out: ['n/a', 'Not used'], test: ['n/a', 'Developers only'] };
+/** Where an enemy stands is a fact, not progress: no state's mark. */
+const WHERE: Readonly<Record<EnemyAppearance['state'], string>> = { in: 'Meets the player', out: 'Not used', test: 'Developers only' };
 
 function Place({ ctx, a }: { ctx: DeskContext; a: EnemyAppearance }) {
-  const [state, word] = WHERE[a.state];
   return (
     <div className={s.place} data-in={a.state}>
-      <header><h4 aria-level={3}>{a.place}</h4><StateFlag state={state} label={word} /></header>
+      <header><h4 aria-level={3}>{a.place}</h4><span className={s.where}>{WHERE[a.state]}</span></header>
       <p>{a.detail}</p>
       {a.count !== undefined ? (
         <div className={s.squad}>
@@ -75,9 +67,18 @@ function Place({ ctx, a }: { ctx: DeskContext; a: EnemyAppearance }) {
   );
 }
 
+/** The heading's state: the register's checks, counted where they are read (`read/l2/enemyChecks`). */
+function statusOf({ coverage: c }: EnemyItem): HeadStatus | undefined {
+  if (!c) return undefined;
+  const waived = c.total - c.done;
+  const why = c.next || !waived ? undefined : `${waived === 1 ? 'One step was' : `${waived} steps were`} accepted without a pass.`;
+  return { state: c.state, done: c.done, of: c.total, ...(c.next ? { next: { name: c.next.title, ...(c.next.reason ? { why: c.next.reason } : {}) } } : {}), ...(why ? { why } : {}) };
+}
+
 export default function EnemyPage({ ctx, item }: { ctx: DeskContext; item: EnemyItem }) {
   const scale = Math.max(...item.attacks.map(totalOf), 0.1);
-  const meta = [item.tier !== undefined ? `Danger tier ${item.tier} of 5` : undefined, item.status ? STATUS[item.status] ?? item.status : undefined];
+  const placed = item.appearances?.some((a) => a.state === 'in');
+  const meta = [item.tier !== undefined ? `Danger tier ${item.tier} of 5` : undefined, item.status ? STATUS[item.status] ?? item.status : undefined, placed ? undefined : 'Not placed anywhere'];
   const others = Math.max(0, ...item.figures.map((f) => f.others.length)) - 1;
   const { intro, rest } = splitIntro(item.subtitle);
   /* the behaviour goes where there is room: beside short lists of places, under the attacks when the places are many */
@@ -89,7 +90,7 @@ export default function EnemyPage({ ctx, item }: { ctx: DeskContext; item: Enemy
   ) : null;
   return (
     <Page dataRole="l2-enemy">
-      <RecordHead stamp={item.body ? `${item.body} enemy` : 'Enemy'} meta={meta} title={item.title} intro={intro} />
+      <RecordHead stamp={item.body ? `${item.body} enemy` : 'Enemy'} meta={meta} title={item.title} intro={intro} status={statusOf(item)} />
       <Sheet columns="minmax(248px, .82fr) minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 1.12fr)">
         <Panel title="Look" more="More checks"><Look key={ctx.page.key} ctx={ctx} item={item} /></Panel>
         <Panel title="Attacks" meta="on one clock" more="More on its attacks">
@@ -97,7 +98,7 @@ export default function EnemyPage({ ctx, item }: { ctx: DeskContext; item: Enemy
           {item.defence ? <Section title="Damage it takes"><Defence d={item.defence} /></Section> : under ? behaviour : null}
         </Panel>
         <Panel title="Against the others" meta={others > 0 ? `${others} other enemies` : undefined} more="More figures">
-          <Figures key={ctx.page.key} id={item.l1.id} name={item.title} figures={item.figures} />
+          <Figures key={ctx.page.key} id={item.l1.id} name={item.title} figures={item.figures} short={item.attacks.some((a) => a.short)} />
         </Panel>
         <Panel title="Where and how it fights" more="More below">
           {rest ? <p className={s.full}>{plain(rest)}</p> : null}
