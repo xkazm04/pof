@@ -6,6 +6,7 @@ import {
   type FrameRequest, type MeshCommand, type ResourceCommand,
 } from '@pof-std/engine-render3d';
 import type { Vec3 } from '@pof-std/engine-motion';
+import { diffuse, occlusion, shadeColours } from './rollAmbient.ts';
 import { dressColours, paintTextures, type PaintPixels } from './rollPaint.ts';
 import { type RollActor } from './rollActor.ts';
 import { course, DEG } from './rollScore.ts';
@@ -48,7 +49,8 @@ export function actorMesh(actor: RollActor, paint = false): MeshCommand {
 }
 
 export function stage(actor: RollActor, sheet?: PaintPixels) {
-  const body = actorMesh(actor,!!sheet);
+  const lit = sheet ? { ...actor,colors:shadeColours(actor.mesh,actor.colors,diffuse(actor.mesh,occlusion(actor.mesh))) } : actor;
+  const body = actorMesh(lit,!!sheet);
   const floor = pms1Mesh(2, [-24,0,-24, -24,0,24, 24,0,24, 24,0,-24],
     [{ indices: [0,1,2, 0,2,3] }], [0,0, 0,24, 24,24, 24,0], [0,1,0]);
   const commands: ResourceCommand[] = [
