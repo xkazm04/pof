@@ -47,7 +47,7 @@ export function actOf(game: FloorGame, id: string | undefined): { id: string; la
 /** What kind of project file a path is, in the words the page uses. */
 export function useKind(p: string): AssetUse['kind'] {
   if (/(^|\/)(tests?|__tests__)\/|(^|\/)test_|\.test\./i.test(p)) return 'test';
-  if (/(^|\/)(tools?|scripts?|art_src|dev)\//i.test(p)) return 'tool';
+  if (/(^|\/)(tools?|scripts?|art_src|dev)\/|\.(py|sh|ps1|bat|mjs)$/i.test(p)) return 'tool';
   if (/\.(tscn|tres|html)$/i.test(p)) return 'scene';
   if (/\.css$/i.test(p)) return 'style';
   return /\.(json|cfg|toml|yaml|ini)$/i.test(p) ? 'data' : 'code';
@@ -59,7 +59,10 @@ function usesOf(game: FloorGame, own: string, all: readonly string[]): AssetUse[
   const files = filesNaming(game.root, all.map(file))?.get(file(own));
   if (!files) return undefined;
   const words = (p: string) => { const w = fileWords(p); return w.charAt(0).toUpperCase() + w.slice(1); };
-  return files.map((p): AssetUse => ({ name: words(p), kind: useKind(p), path: p }))
+  // Two files of one name are told apart by their folder.
+  const twice = (p: string) => files.filter((x) => words(x) === words(p)).length > 1;
+  const folder = (p: string) => p.split('/').slice(0, -1).pop();
+  return files.map((p): AssetUse => ({ name: twice(p) && folder(p) ? `${words(p)} (${folder(p)})` : words(p), kind: useKind(p), path: p }))
     .sort((a, b) => USE_ORDER.indexOf(a.kind) - USE_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name)).slice(0, 40);
 }
 

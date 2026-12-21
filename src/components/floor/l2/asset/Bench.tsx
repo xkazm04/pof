@@ -98,7 +98,7 @@ export function Bench({ ctx, item, ground, onGround }: { ctx: DeskContext; item:
         {drawings && mode === 'one' ? (
           <div className={s.group}><button type="button" aria-pressed={playing} onClick={() => { if (!playing) { setZoom('fit'); if (!picked?.cell) setPicked(drawings[0]); } setPlaying(!playing); }}>{playing ? 'Stop' : `Play the ${drawings.length} drawings`}</button></div>
         ) : null}
-        {mode === 'flip' || playing ? <div className={s.caption}>No timing is stored; the speed is only for looking</div> : null}
+        {mode === 'flip' || playing ? <div className={s.caption} title="The files carry no timing; the speed is only for looking.">Poof{'\u2019'}s speed, not the game{'\u2019'}s</div> : null}
         {mode === 'one' && picked && !playing ? <div className={s.caption}><b>{picked.name}</b></div> : null}
       </div>
       {mode === 'lineup' ? <LineUp siblings={item.siblings} current={ctx.page.key} ground={ground} zoom={zoom} onScale={setScale} media={(p) => ctx.media(p)} onOpen={(k) => ctx.open('asset', k)} />

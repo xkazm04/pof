@@ -120,6 +120,7 @@ describe('picture headers and names', () => {
     expect(useKind('scenes/yard.tscn')).toBe('scene');
     expect(useKind('tests/test_yard.gd')).toBe('test');
     expect(useKind('tools/cards.py')).toBe('tool');
+    expect(useKind('art/recolour.py')).toBe('tool');
     expect(useKind('data/city.json')).toBe('data');
     expect(sharedTail('kept/a/poses/arc.webp', 'art/poses/ARC.webp')).toBe(2);
   });

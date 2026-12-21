@@ -42,7 +42,7 @@ export function playWords(text: string): string {
 export function introOf(note: string | undefined): string | undefined {
   if (!note) return undefined;
   const t = note.replace(/(?:,\s*)?[\w./-]+\.(?:ts|tsx|js|gd|cs|json)\b(?:\s*[:,])?/gi, '').replace(/\(\s*\)/g, '').replace(/^[\s,;:.+&]+/, '').trim();
-  return t ? t.charAt(0).toUpperCase() + t.slice(1) : undefined;
+  return !t ? undefined : t === note.trim() ? t : t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 /** The files under one heading: what is shown, against the plan when some are missing. */
