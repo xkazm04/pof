@@ -11,6 +11,7 @@ import { bank, clamp, local, pitch, plus, yaw } from './liveLimb.ts';
 import type { Character } from './liveRowan.ts';
 import { surface } from './liveSkin.ts';
 import type { Bone } from './kestrelImport.ts';
+import { accessories } from './kestrelLag.ts';
 import { kestrelRig } from './kestrelRig.ts';
 import { bend, kneeRings, elbowRings } from './kestrelRings.ts';
 
@@ -213,5 +214,5 @@ export function kestrel(body: Body, bones: Bone[], mesh: MeshCommand, region: Ui
     sole.push(affineTransformPoint(boot.inverse,0,[p[0],p[1],p[2]]));
   }
   const rig = { ...kestrelRig(body,bones),outsole:outsole(sole),solePoints:sole };
-  return { rig,surface:data,skin:driveKestrel(rig,bones,body) };
+  return { rig,surface:data,skin:driveKestrel(rig,bones,body),accessories:()=>accessories(bones,body==='B') };
 }

@@ -143,6 +143,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
   let time = 0, glance = 0;
   let hit: { from: XZ; age: number } | undefined;
   const measure = skinBounds(surface);
+  const follow = c.accessories?.();
 
   type Frame = { ground: Ground; pose: Pose; matrices: Float32Array; support: ReturnType<typeof measure> };
   let previousGap = 0, airborne = 0, entry = 0;
@@ -306,6 +307,10 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     }
     const matrices = reuse?.matrices ?? orient(c.skin(pose, roll ? rollPhase(age) : 0), pose.root.rotation);
     const origin = pose.root.position;
+    // Hold loose attachments against the body in the tuck, where the
+    // knot and pouch can carry weight. Keep the oscillator running.
+    const free = 1-ease(12,19,age)*ease(54,46,age);
+    follow?.(matrices,origin,free);
     // In the flight between toe-off and the next heel strike the feet
     // can both be high, especially going uphill. Avoid pulling the hips
     // down for a single tick when the nearest boot switches.
@@ -315,7 +320,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     let cap = clearanceLimit(age,roll ? entry : 0,roll?.brakeLoad) + outgoing;
     const over = ease(11,19,age)*ease(48,40,age);
     const step = !roll && u>0.26 && u<0.98 && ground.features.some(f=>f.type==='box');
-    const support = reuse?.support ?? measure(ground,origin,matrices,step || over>0);
+    const support = ((!follow || !free) && reuse?.support) || measure(ground,origin,matrices,step || over>0);
     if (step) cap += ease(0.26,0.5,u)*ease(0.98,0.76,u)*(support.gap-support.lip);
     const gap = mix(support.gap,support.lip,over);
     // Ease into the flight limit as the outgoing boot lifts away.

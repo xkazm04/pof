@@ -1,7 +1,7 @@
 import { forward } from './liveFK.ts';
 /** Development actor while the exchange mesh is being prepared. */
 import { buildCourier, COURIER } from '@pof-std/engine-character';
-import { palette, rigFor, affineCompose, affineMultiply, affineInvert, restPose, type RigInstance, type Pose } from '@pof-std/engine-motion';
+import { palette, rigFor, affineCompose, affineMultiply, affineInvert, restPose, type RigInstance, type Pose, type Vec3 } from '@pof-std/engine-motion';
 import { flatMaterial } from '@pof-std/engine-render3d';
 import { actorMesh } from './rollStage.ts';
 import { expressionAt } from './rollActor.ts';
@@ -13,6 +13,7 @@ export interface Character {
   rig: RigInstance;
   surface: Surface;
   skin(pose: Pose, phase: number): Float32Array;
+  accessories?(): (matrices: Float32Array, origin: Vec3, free: number) => void;
 }
 
 const tall = rigFor({
