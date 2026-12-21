@@ -9,7 +9,7 @@
 button.zoom { cursor: zoom-in; }
 button.zoom:focus-visible { outline: 3px solid var(--pop, var(--accent-2)); outline-offset: -3px; }
 .media { display: block; width: 100%; height: 100%; object-fit: contain; min-height: 0; }
-.fit { display: grid; place-items: center; width: 100%; height: 100%; container-type: size; }
+.fit { display: grid; place-items: center; position: relative; width: 100%; height: 100%; container-type: size; }
 .strip {
   display: block; background-repeat: no-repeat;
   width: min(100cqw, calc(100cqh * var(--ar, 1))); max-height: 100cqh;
@@ -25,27 +25,36 @@ button.zoom:focus-visible { outline: 3px solid var(--pop, var(--accent-2)); outl
 }
 .zoom:hover .expand, .zoom:focus-visible .expand { opacity: 1; }
 .credit { font: 650 12px/1.35 var(--font-label); color: var(--ink-3); padding: 6px 0; }
-.transport {
-  display: flex; gap: 4px; align-items: center; justify-content: center; flex-wrap: wrap;
-  background: var(--paper); color: var(--ink); padding: 8px;
-}
+.lost { position: absolute; inset: auto 8px 8px; padding: 6px 8px; background: var(--paper); font: 600 12px/1.35 var(--font-label); color: var(--signal-bad-ink); }
+.fit[data-state=wait] { background: var(--hairline); animation: clip-wait 1.1s ease-in-out infinite alternate; }
+@keyframes clip-wait { from { opacity: 1; } to { opacity: .55; } }
+.transport { display: flex; gap: 3px; align-items: center; background: var(--paper); color: var(--ink); padding: 8px; }
 .transport button {
-  flex: none; display: grid; place-items: center; width: 29px; height: 29px; padding: 0; border: 0;
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0;
   border-radius: var(--radius-s); background: none; color: inherit; cursor: pointer; font: inherit;
   transition: background .15s;
 }
 .transport button:hover { background: var(--sky); }
-.transport button:focus-visible, .transport input:focus-visible, .transport select:focus-visible { outline: 3px solid var(--pop, var(--accent-2)); outline-offset: -3px; }
-.transport span { font: 600 12px var(--font-label); white-space: nowrap; }
-.transport input { accent-color: var(--pop, var(--accent-2)); flex: 1 1 36px; min-width: 0; cursor: pointer; }
-.transport select {
-  color: var(--ink); background: var(--paper); font: 600 12px var(--font-label);
-  border: 1px solid var(--line); height: 26px; padding: 0 1px;
-}
-.transport .play { background: var(--accent); color: var(--on-accent); font: 700 13px var(--font-label); }
+.transport button:focus-visible { outline: 3px solid var(--pop, var(--accent-2)); outline-offset: -3px; }
+.transport .play { background: var(--accent); color: var(--on-accent); margin-right: 3px; }
 .transport .play:hover { background: var(--accent-2); }
-.nostep { color: var(--ink-3); }
-.slim { gap: 1px; padding: 6px 0; }
-.slim input { order: 6; flex: 0 0 100%; height: 10px; }
-.slim button { width: 24px; height: 24px; }
-@media (prefers-reduced-motion: reduce) { .transport button, .expand { transition: none; } }
+.transport .speed { width: auto; min-width: 34px; padding: 0 5px; font: 650 12px var(--font-label); border: 1px solid var(--line); }
+.scrub { position: relative; display: flex; gap: 2px; flex: 1 1 40px; min-width: 24px; height: 28px; align-items: center; margin: 0 5px; border-radius: var(--radius-s); }
+.scrub i { flex: 1 1 0; min-width: 1px; height: 6px; border-radius: 1px; background: var(--line-2); }
+.scrub i[data-past] { background: color-mix(in srgb, var(--pop, var(--accent-2)) 45%, var(--line-2)); }
+.scrub i[data-here] { background: var(--pop, var(--accent-2)); height: 14px; }
+.scrub[data-plain] { background: linear-gradient(to right, var(--pop, var(--accent-2)) var(--at), var(--line-2) var(--at)) center / 100% 6px no-repeat; }
+.scrub:has(input:focus-visible) { outline: 3px solid var(--pop, var(--accent-2)); outline-offset: 0; }
+.scrub input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.count { font: 600 12px var(--font-label); font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 46px; text-align: right; margin-right: 4px; }
+.nostep { color: var(--ink-3); font: 600 12px/1.3 var(--font-label); }
+.slim { padding: 7px 0 0; }
+.slim button { width: 24px; height: 26px; }
+.slim .speed { min-width: 32px; margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .transport button, .expand { transition: none; } .fit { animation: none; } }
+/* a narrow stage column: the scrubber takes its own line under the buttons */
+.player { container: clip / inline-size; }
+@container clip (max-width: 270px) {
+  .slim { flex-wrap: wrap; }
+  .slim .scrub { order: 6; flex: 1 0 100%; height: 18px; margin: 0; }
+}

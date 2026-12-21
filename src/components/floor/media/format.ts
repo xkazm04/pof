@@ -25,3 +25,13 @@ export function frameAt(ms: number, frameMs: readonly number[]): number {
 export function frameStart(i: number, frameMs: readonly number[]): number {
   return frameMs.slice(0, Math.max(0, i)).reduce((a, b) => a + b, 0);
 }
+
+/** Audio peaks as at most `max` bars: neighbours merge and the louder one is kept, so a short shout stays visible. */
+export function fitPeaks(peaks: readonly number[], max: number): number[] {
+  if (peaks.length <= max) return [...peaks];
+  return Array.from({ length: max }, (_, i) => {
+    const from = Math.floor((i * peaks.length) / max);
+    const to = Math.max(from + 1, Math.floor(((i + 1) * peaks.length) / max));
+    return Math.max(...peaks.slice(from, to));
+  });
+}

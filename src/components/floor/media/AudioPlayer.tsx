@@ -7,10 +7,15 @@
  * recording plays at a time across the page. `linkedTime` lets a parent keep several players at the same position
  * (the Hall's linked-time compare): playback starts at `t`, and every position change is reported through `onSeek`.
  *
+ * Without peaks it draws a plain progress rail: a recording nobody measured never gets an invented waveform. A
+ * recording stops when the browser tab is hidden or its page is put in the background.
+ *
  * Optional props added by the L2 package (2026-12-21): `onInfo` (a "Take info" button), `dataRole`.
  */
-import { useEffect, useRef, useState } from 'react';
-import { clock } from './format';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { clock, fitPeaks } from './format';
+import { claimSound, releaseSound } from './soleSound';
+import { Glyph } from './Glyph';
 import styles from './AudioPlayer.module.css';
 
 export interface AudioPlayerProps {
@@ -29,11 +34,14 @@ export interface AudioPlayerProps {
   dataRole?: string;
 }
 
-let current: HTMLAudioElement | null = null;
+/** Bars the scrubber draws: more would be thinner than a pixel in a stage column. */
+const BARS = 72;
 
 export default function AudioPlayer({ src, label, tag, transcript, peaks, durationS, linkedTime, onPlay, onInfo, dataRole }: AudioPlayerProps) {
   const audio = useRef<HTMLAudioElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pos, setPos] = useState(0);
   const [time, setTime] = useState(0);
@@ -41,12 +49,19 @@ export default function AudioPlayer({ src, label, tag, transcript, peaks, durati
   const live = useRef({ linkedTime, onPlay });
   useEffect(() => { live.current = { linkedTime, onPlay }; });
 
-  useEffect(() => () => {
+  useEffect(() => {
     const a = audio.current;
-    if (a && current === a) current = null;
+    const stop = () => { if (a && !a.paused) a.pause(); };
+    const onTab = () => { if (document.visibilityState === 'hidden') stop(); };
+    document.addEventListener('visibilitychange', onTab);
+    // Not laid out any more (a cached page behind another one): scrolling away keeps the sound, hiding stops it.
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(([e]) => { if (e && !e.target.isConnected) stop(); else if (e && e.contentRect.width === 0 && e.contentRect.height === 0) stop(); });
+    if (box.current) ro?.observe(box.current);
+    return () => { document.removeEventListener('visibilitychange', onTab); ro?.disconnect(); stop(); releaseSound(a); };
   }, []);
 
   const duration = durationS ?? measured;
+  const bars = useMemo(() => fitPeaks(peaks ?? [], BARS), [peaks]);
 
   function toggle() {
     const a = audio.current;
@@ -54,7 +69,8 @@ export default function AudioPlayer({ src, label, tag, transcript, peaks, durati
     if (!a.paused) { a.pause(); return; }
     const t = live.current.linkedTime?.t;
     if (t !== undefined && Number.isFinite(t) && t > 0) a.currentTime = duration ? Math.min(t, duration) : t;
-    a.play().then(() => setFailed(false), () => setFailed(true));
+    setWaiting(true);
+    a.play().then(() => setFailed(false), (e: unknown) => setFailed(!(e instanceof DOMException && e.name === 'AbortError'))).finally(() => setWaiting(false));
   }
 
   function seek(v: number) {
@@ -73,36 +89,36 @@ export default function AudioPlayer({ src, label, tag, transcript, peaks, durati
   }
 
   return (
-    <div className={styles.voice} data-role={dataRole} data-playing={playing || undefined}>
+    <div ref={box} className={styles.voice} data-role={dataRole} data-playing={playing || undefined}>
       {tag ? <div className={styles.lineType}>{tag}</div> : null}
       <audio
         ref={audio}
         src={src}
         preload="none"
         onPlay={(e) => {
-          if (current && current !== e.currentTarget) current.pause();
-          current = e.currentTarget;
+          claimSound(e.currentTarget);
           setPlaying(true);
           live.current.onPlay?.();
         }}
         onPause={() => setPlaying(false)}
+        onEnded={(e) => { e.currentTarget.currentTime = 0; sync(e.currentTarget); }}
         onTimeUpdate={(e) => sync(e.currentTarget)}
         onLoadedMetadata={(e) => { if (Number.isFinite(e.currentTarget.duration)) setMeasured(e.currentTarget.duration); }}
         onError={() => setFailed(true)}
       />
       <div className={styles.playVoice}>
-        <button type="button" className={styles.play} onClick={toggle} aria-label={`${playing ? 'Pause' : 'Play'} ${tag ?? label}`}>
-          {failed ? 'Retry' : playing ? '\u2161' : '\u25B6'}
+        <button type="button" className={styles.play} onClick={toggle} data-wait={waiting || undefined} aria-label={`${failed ? 'Try again:' : playing ? 'Pause' : 'Play'} ${tag ?? label}`}>
+          <Glyph name={failed ? 'retry' : playing ? 'pause' : 'play'} />
         </button>
         <div className={styles.scrub} style={{ ['--pos' as string]: `${pos / 10}%` }}>
-          {peaks?.length ? (
+          {bars.length ? (
             <div className={styles.peaks} aria-hidden="true">
-              {peaks.map((v, i) => <i key={i} style={{ height: `${Math.max(4, v)}%` }} />)}
+              {bars.map((v, i) => <i key={i} data-past={(i + 0.5) / bars.length <= pos / 1000 || undefined} style={{ height: `${Math.max(4, v)}%` }} />)}
             </div>
           ) : (
             <div className={styles.flat} aria-hidden="true" />
           )}
-          <input type="range" min={0} max={1000} value={pos} aria-label="Seek audio" onChange={(e) => seek(Number(e.currentTarget.value))} />
+          <input type="range" min={0} max={1000} step={10} value={pos} aria-label="Seek audio" aria-valuetext={`${clock(time) || '0:00'}${duration ? ` of ${clock(duration)}` : ''}`} disabled={!duration} onChange={(e) => seek(Number(e.currentTarget.value))} />
         </div>
       </div>
       <div className={styles.time}>
