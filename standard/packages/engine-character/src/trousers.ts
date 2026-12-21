@@ -59,8 +59,8 @@ export function trousers(pattern: Pattern, measurements: BodyMeasurements, cut =
       base.push([slot(`thigh.${s}`),share*pair[1]]);
       pair[1] *= 1-share;
     }
-    let w: Skin = blend(legs[s](d,-p[2]),base.map(([j,v]) => [j,v/255]),ramp(0.21+0.045*ramp(0,-0.08,z),0.32,d));
-    const side = ramp(0.005,0.075,Math.abs(x));
+    let w: Skin = blend(legs[s](d,-p[2]),base.map(([j,v]) => [j,v/255]),ramp(0.21+0.010*ramp(0,-0.08,z),0.32,d));
+    const side = ramp(0.005,0.047,Math.abs(x));
     w = blend(w,seats[s],0.64*side*ramp(0.022,-0.090,z)*ramp(0.708,0.828,y)*ramp(0.958,0.858,y));
     w = blend(w,rise[s],0.27*side*ramp(-0.02,0.08,z)*ramp(0.746,0.86,y)*ramp(1.002,0.884,y));
 

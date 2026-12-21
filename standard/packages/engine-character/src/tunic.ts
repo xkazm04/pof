@@ -8,7 +8,9 @@ import { add, mix, rad, ramp, round, scale, TAU } from './dressRig.ts';
  * nearly rigid patch above the pelvis. */
 export function spineSkin(y: number): Skin {
   if (y < 1.16) return blend('pelvis','spine1',ramp(0.963,1.16,y));
-  if (y < 1.278) return blend('spine1','spine2',ramp(1.16,1.278,y));
+  // Share the forward bend over the full length of this panel.
+  // A steep transition here gathers too much leather below the laces.
+  if (y < 1.278) return blend('spine1','spine2',0.38*ramp(1.16,1.278,y)+0.62*(y-1.16)/0.118);
   return blend('spine2','chest',ramp(1.278,1.402,y));
 }
 
