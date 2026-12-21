@@ -198,7 +198,8 @@ export function RecordHead({ stamp, meta, title, intro, status, figures = [], ch
   );
 }
 
-function StatusLine({ x }: { x: HeadStatus }) {
+/** The line of `RecordHead`'s `status`, for a page that draws its own heading. */
+export function StatusLine({ x }: { x: HeadStatus }) {
   const count = countWords(x);
   return (
     <p className={r.status} data-role="record-status">
