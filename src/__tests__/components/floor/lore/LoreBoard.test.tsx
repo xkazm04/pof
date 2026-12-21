@@ -215,4 +215,14 @@ describe('LoreBoard (the Stripboard)', () => {
     await key('Escape');
     expect(onBack).toHaveBeenCalledTimes(1);
   });
+
+  it('a search that reaches nothing says so once and offers the way out', async () => {
+    const { container, getByText } = await mount();
+    fireEvent.change(container.querySelector('input[type="search"]') as Element, { target: { value: 'zzz' } });
+    expect(container.querySelector('[data-role="lore-no-match"]')?.textContent).toContain('zzz');
+    expect(container.querySelectorAll('[data-sec]').length).toBe(0);
+    fireEvent.click(getByText('Show everything'));
+    expect(container.querySelector('[data-role="lore-no-match"]')).toBeNull();
+    expect(rows(container).length).toBe(buildBoard(base()).rows.length);
+  });
 });

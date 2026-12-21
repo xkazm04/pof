@@ -140,6 +140,8 @@ export const LoreBody = memo(function LoreBody({ b, show, qn, order, only, marks
     <>
       {SECS.map((sec) => {
         const { flat, rows } = rowsFor(b, sec.id, show, qn, order, only);
+        // a search or "only these rows" shows the sections it reached; a filter says which section has none
+        if (!rows.length && (qn || only)) return null;
         const total = b.rows.filter((r) => r.sec === sec.id).length;
         return (
           <div key={sec.id} className={s['lx-sec']} data-sec={sec.id}>

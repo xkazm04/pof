@@ -3,7 +3,7 @@
  * written / started / missing inside an inked frame and draws unknown apart, dotted: unknown is never missing. The
  * key under the board says what every mark means.
  */
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import type { Board, Tally } from './model';
 import { Icon } from './Icon';
 import { cx } from './select';
@@ -68,7 +68,7 @@ export function Symbol({ src, className }: { src: string; className: string }) {
 
 export interface LoreMastProps { b: Board; heroSrc: string; onJump: (sec: string) => void; onMissing: (sec: string) => void; onSources: () => void }
 
-export function LoreMast({ b, heroSrc, onJump, onMissing, onSources }: LoreMastProps) {
+export const LoreMast = memo(function LoreMast({ b, heroSrc, onJump, onMissing, onSources }: LoreMastProps) {
   const ch = b.lore.counts.characters, pl = b.lore.counts.places;
   return (
     <header className={s['lx-mast']}>
@@ -87,9 +87,9 @@ export function LoreMast({ b, heroSrc, onJump, onMissing, onSources }: LoreMastP
       </div>
     </header>
   );
-}
+});
 
-export function LoreLegend() {
+export const LoreLegend = memo(function LoreLegend() {
   const k = (...n: string[]) => cx(s, 'k', ...n);
   return (
     <div className={s['lx-legend']} aria-label="Key">
@@ -110,4 +110,4 @@ export function LoreLegend() {
       <span><em>italic</em>not in the game data</span>
     </div>
   );
-}
+});

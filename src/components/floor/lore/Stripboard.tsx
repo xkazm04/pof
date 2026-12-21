@@ -27,7 +27,7 @@ import { keepView, recallView } from './session';
 import { useFaces } from './load';
 import { useLoreKeys } from './useLoreKeys';
 import { cx, fromAddress, l2ForRow, recordAddress, sameAddress, toAddress, type L2Target, type LoreSelection, type Sel } from './select';
-import { actLabel, norm, timelineWord } from './words';
+import { actLabel, norm, plural, timelineWord } from './words';
 import s from './LoreBoard.module.css';
 
 export interface StripboardProps {
@@ -201,6 +201,9 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
     if (el) box.scrollTo?.({ top: el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - measure.headH, behavior });
   }, [reduced, measure.headH]);
 
+  const onMissing = useCallback((sec: string) => { setShowRaw((x) => (x === 'missing' ? 'all' : 'missing')); setHole(0); jump(sec); }, [jump]);
+  const onSources = useCallback(() => setSources({ at: null }), []);
+
   const nextMissing = useCallback((dir: 1 | -1) => {
     const list = [...(boardRef.current?.querySelectorAll<HTMLElement>('[data-hole]') ?? [])];
     if (!list.length) return;
@@ -277,7 +280,7 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
     <section data-testid="floor-lore" data-room={room} data-wing="story" data-lore-root="" className={s.lx}
       style={{ '--lx-headh': `${measure.headH}px` } as CSSProperties} aria-label="Codex / lore">
       <div className={s['lx-under']} inert={!!record}>
-        <LoreMast b={b} heroSrc={heroSrc} onJump={jump} onMissing={(sec) => { setShow(show === 'missing' ? 'all' : 'missing'); jump(sec); }} onSources={() => setSources({ at: null })} />
+        <LoreMast b={b} heroSrc={heroSrc} onJump={jump} onMissing={onMissing} onSources={onSources} />
         <div className={s['lx-main']}>
           <section className={s['lx-wrap']} aria-label="Lore stripboard">
             <LoreTools q={q} onQ={(x) => { setQ(x); setHole(0); }} onSubmit={keys.submitSearch} inputRef={inputRef} show={show} counts={counts} onShow={(x) => setShow(show === x && x !== 'all' ? 'all' : x)}
@@ -293,6 +296,13 @@ export function Stripboard({ source, gameId, room, lore, ix, heroSrc, onOpen, on
                   {[...marks.csel].map((i) => <Band key={`c${i}`} b={b} kind="csel" i={i} />)}
                   {[...marks.lit].map((i) => <Band key={`l${i}`} b={b} kind="lit" i={i} />)}
                   <LoreBody b={b} show={show} qn={qn} order={order} only={only} marks={marks.rows} tab={rowTab} />
+                  {!inView.length && qn && (
+                    <div className={s['lx-nomatch']} data-role="lore-no-match">
+                      <b>No character, place, thread or faction is called “{q.trim()}”{show !== 'all' ? ' in this filter' : ''}.</b>
+                      <span>{marks.found.size ? `${plural(marks.found.size, 'event')} above ${marks.found.size === 1 ? 'has' : 'have'} the word in ${marks.found.size === 1 ? 'its' : 'their'} title.` : 'No story event has the word in its title.'}</span>
+                      <button type="button" onClick={() => { setQ(''); setShow('all'); inputRef.current?.focus(); }}>Show everything</button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
