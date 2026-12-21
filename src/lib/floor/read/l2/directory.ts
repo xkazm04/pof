@@ -9,12 +9,15 @@ import type { FloorL2Index } from '@/lib/floor/types';
 import { rowId } from '../derive';
 import type { FloorGame } from '../game';
 import { buildL1 } from '../l1';
+import { displayName } from './noteWords';
+import { l2Ctx, type L2Entry } from './entry';
+import { graphicsPages } from './graphics';
 import { recordName } from '../recordName';
 import { catalogLabel, catalogsOf } from '../l0/catalogAreas';
 import { derivedAreas } from '../l0';
 import { rowPicture } from '../l1/pictures';
 import { applyStructure, storedStructure } from '../l0/structure';
-import { catalogEntities } from './catalog';
+import { arr, catalogEntities, obj } from './catalog';
 import { l2IndexWithNames } from './index';
 import { questDocs } from './quest';
 
@@ -29,7 +32,7 @@ const OWN_READER: ReadonlySet<string> = new Set(['characters', 'acts', 'tech', '
 function cheapRows(game: FloorGame, node: string, catalogs: ReadonlySet<string>): Named[] | undefined {
   const prod = game.snapshot?.production;
   const inv = prod?.inventory.find((i) => i.id === node);
-  if (inv) return inv.items.map((it, i) => ({ id: rowId.inventory(inv.id, i), name: it.name, image: rowPicture(game, it.image).image }));
+  if (inv) return inv.items.map((it, i) => ({ id: rowId.inventory(inv.id, i), name: displayName(it.name), image: rowPicture(game, it.image).image }));
   if (node === 'characters' && prod?.characters.length) return prod.characters.map((c) => ({ id: c.id, name: c.name, image: rowPicture(game, c.image).image }));
   const own = OWN_READER.has(node) && (!!game.snapshot || questDocs(game).length > 0);
   if (!own && catalogs.has(node)) return catalogEntities(node).map((e) => ({ id: e.id, name: recordName(node, e) }));
@@ -58,8 +61,13 @@ export function buildDirectory(game: FloorGame): FloorDirectory {
     if (room.title) out.rooms[node] = room.title;
     out.rows[node] = rowsOf(index[node], room.rows, (id) => names.get(node)?.get(id) ?? game.snapshot?.dimensions[id]?.label);
   }
+  if (graphicsPages(l2Ctx(game)).some((p) => p.item.kind === 'graphics' && hasPictures(p.item))) out.graphics = true;
   return out;
 }
+
+/** A theme alone makes no picture page: the door to Graphics opens only on pictures. */
+const hasPictures = (g: Extract<L2Entry['item'], { kind: 'graphics' }>): boolean =>
+  [obj(g.current)?.items, obj(g.artStyle)?.media, obj(g.settings)?.items, obj(g.alternatives)?.items].some((x) => arr(x).length > 0);
 
 /** The indexed rows, in the room's row order, then the ones the room does not list (named by their page; a decision by its card's title). */
 function rowsOf(indexed: FloorL2Index[string], rows: readonly Named[], nameOf: (id: string) => string | undefined): DirectoryRow[] {

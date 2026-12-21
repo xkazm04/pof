@@ -100,7 +100,7 @@ function fieldsOf(catalogId: string, e: StoredCatalogEntity): Record<string, str
   const d = obj(e.data);
   const cp = e.categoryPath ?? [];
   const out: Record<string, string | number | boolean | undefined> = {
-    category: cp.filter((x) => !['Bestiary', 'Loot Tables', 'Zones', 'Combat Map', 'Animations', 'Screens'].includes(x)).join(' / ') || undefined,
+    category: cp.filter((x) => !['Bestiary', 'Loot Tables', 'Zones', 'Combat Map', 'Animations', 'Screens'].includes(x)).map(spaced).join(' / ') || undefined,
   };
   const level = Array.isArray(d.stats) ? (d.stats as Json[]).find((s) => obj(s).label === 'Level') : undefined;
   const pick = (m: Record<string, unknown>) => { for (const [k, v] of Object.entries(m)) out[k] = scalar(v); };

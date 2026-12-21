@@ -13,6 +13,7 @@ import { goneNote, rowPicture } from './pictures';
 import { storedLore, voiceCoverage, voicesByCharacter } from '../sources';
 import { noteWords, questDocs } from '../l2/quest';
 import { artState } from '../l2/artState';
+import { displayName, plainNote } from '../l2/noteWords';
 
 type Snap = StatusSnapshot;
 type Inventory = NonNullable<Snap['production']>['inventory'][number];
@@ -41,7 +42,7 @@ export function inventoryCollection(game: FloorGame, inv: Inventory, area: Floor
     : F(k, l, 'unknown: the game\'s status record does not say this per item', { measured: false })));
   const docs = questDocs(game);
   const rows: Row[] = inv.items.map((it, i) => compact({
-    id: rowId.inventory(inv.id, i), name: it.name, ...noteOf(it.note, docs), act: it.act, state: it.state,
+    id: rowId.inventory(inv.id, i), name: displayName(it.name), ...(displayName(it.name) === it.name ? {} : { code: it.name }), ...noteOf(it.note, docs), act: it.act, state: it.state,
     ...rowPicture(game, it.image),
     coverage: Object.fromEntries(facets.map((f, j) => [f.key, j === 0 ? artState(game, it).state : 'unknown'])),
     detail: artState(game, it).why ? { [facets[0].key]: artState(game, it).why } : undefined,
@@ -57,7 +58,7 @@ export function inventoryCollection(game: FloorGame, inv: Inventory, area: Floor
 
 /** A record's note for a reader; the note as written stays with the row for search and Sources. */
 function noteOf(note: string | undefined, docs: ReturnType<typeof questDocs>): { subtitle?: string; note?: string } {
-  const said = noteWords(note, docs);
+  const said = plainNote(noteWords(note, docs));
   return { subtitle: trunc(said, 4000), ...(note && said !== note ? { note: trunc(note, 4000) } : {}) };
 }
 
@@ -92,7 +93,7 @@ export function charactersCollection(game: FloorGame, snap: Snap, area: FloorL0A
     };
     if (hasVoice) cov.voice = voiceCoverage(voices.get(c.id));
     // Keyed by the coverage column it explains, so a cell can show what stands behind its state.
-    const detail = compact(Object.fromEntries(([['art', 'visual'], ['animations', 'animation'], ['audio', 'sound']] as const).map(([col, k]) => [col, trunc(items(k).map((i) => `${i.label}: ${i.state}`).join('; '), 4000)])));
+    const detail = compact(Object.fromEntries(([['art', 'visual'], ['animations', 'animation'], ['audio', 'sound']] as const).map(([col, k]) => [col, trunc(items(k).map((i) => `${i.label.replace(/ \([A-Z][a-z]+[A-Z]\w*\)$/, '')}: ${itemCoverage(i.state)}`).join('; '), 4000)])));
     return compact({ id: c.id, name: c.name, subtitle: trunc(c.role, 4000), role: trunc(c.role, 4000), acts: c.acts, image: imagePath(game, c.image), coverage: cov, detail }) as Row;
   });
   return { gameId: game.id, node: 'characters', title: area?.label ?? 'Characters', source: 'The characters in the game\'s status record, with the lore and the voice store.', real: true, kindHint: 'library', rows, facets };
@@ -110,7 +111,7 @@ export function actsCollection(game: FloorGame, snap: Snap, area: FloorL0Area | 
     const byState: Record<string, number> = {};
     for (const b of beats) byState[b.state] = (byState[b.state] ?? 0) + 1;
     rows.push(compact({
-      id: rowId.act(a.id), kind: 'act', name: a.label, subtitle: trunc(noteWords(a.summary), 4000), act: a.id, minutes: a.minutes, beats: beats.length, byState,
+      id: rowId.act(a.id), kind: 'act', name: a.label, subtitle: trunc(plainNote(noteWords(a.summary)), 4000), act: a.id, minutes: a.minutes, beats: beats.length, byState,
       coverage: { beats: roll(beats.map((b) => itemCoverage(b.state))), ...(hasQuests ? { quest: 'n/a' } : {}) },
     }) as Row);
     beats.forEach((b, i) => rows.push(compact({
