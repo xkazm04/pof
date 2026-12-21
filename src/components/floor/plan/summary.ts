@@ -208,7 +208,7 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
   } else if (a.state === 'partial') {
     const v = num(m[0]?.value);
     if (v !== undefined) {
-      s.value = v; s.money = m[0].unit === 'USD'; s.unit = s.money ? 'USD to date' : m[0].label; s.size = 12; s.sub = m[0].label;
+      s.value = v; s.money = m[0].unit === 'USD'; s.unit = s.money ? 'USD, all games' : m[0].label; s.size = 12; s.sub = m[0].label;
     } else s.sub = 'not counted';
   } else if (m.length) {
     const lead = m[0];

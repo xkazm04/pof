@@ -27,7 +27,7 @@ export function llmCostArea(): FloorL0Area {
   const s = getSpendDashboard();
   return {
     id: 'llm-cost', group: 'gameplay', label: 'LLM involvement', state: 'partial',
-    metrics: [{ label: 'studio CLI spend to date', value: Math.round(s.totalCostUsd * 100) / 100, unit: 'USD' }],
+    metrics: [{ label: 'AI spend to date, all games', value: Math.round(s.totalCostUsd * 100) / 100, unit: 'USD' }],
     note: 'Spent across all games and all studio work, not on this game alone; what one playthrough costs is not measured yet',
     source: 'GET /api/cli-spend',
   };
