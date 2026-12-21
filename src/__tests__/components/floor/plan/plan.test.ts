@@ -3,7 +3,7 @@ import { floorFixture, FIXTURE_GAME_IDS } from '@/lib/floor/fixtures';
 import { buildPlanModel } from '@/components/floor/plan/model';
 import { draft } from '@/components/floor/plan/draft';
 import { summarize } from '@/components/floor/plan/summary';
-import { fitView, levelFor } from '@/components/floor/plan/geometry';
+import { levelFor } from '@/components/floor/plan/geometry';
 import { snapshotFor } from '@/components/floor/plan/snapshot';
 import { artResolver, universalArt } from '@/components/floor/plan/symbols';
 
@@ -62,23 +62,22 @@ describe('plan model (L0)', () => {
 
   it('zoom levels change with hysteresis (no flicker at the edges)', () => {
     expect(levelFor(1, 'plan')).toBe('plan');
-    expect(levelFor(0.93, 'plan')).toBe('plan');
-    expect(levelFor(0.89, 'plan')).toBe('overview');
-    expect(levelFor(0.93, 'overview')).toBe('overview');
+    expect(levelFor(0.96, 'plan')).toBe('plan');
+    expect(levelFor(0.94, 'plan')).toBe('overview');
+    expect(levelFor(0.96, 'overview')).toBe('overview');
+    expect(levelFor(0.99, 'overview')).toBe('plan');
     expect(levelFor(1.5, 'detail')).toBe('detail');
     expect(levelFor(1.5, 'plan')).toBe('plan');
     expect(levelFor(1.6, 'plan')).toBe('detail');
   });
 
-  it('a snapshot is rebuilt only when a box key changes, never per frame', () => {
+  it('a redraw keeps every box that did not change, so only changed tiles render', () => {
     const { plan, groups } = buildPlanModel(floorFixture('rtai').l0);
-    const fit = fitView(plan, plan.wings(plan.lots()), { width: 1440, height: 750 }, null);
-    const a = snapshotFor(fit, fit.k, plan, groups, null);
-    const same = snapshotFor({ ...fit, tx: fit.tx + 0.4 }, fit.k, plan, groups, a);
-    expect(same).toBe(a);
-    const detail = snapshotFor({ ...fit, k: fit.k * 1.85 }, fit.k, plan, groups, a);
-    expect(detail.level).toBe('detail');
-    expect(Object.values(detail.rooms).every((b) => b.shape === 'detail')).toBe(true);
+    const a = snapshotFor({ k: 92, level: 'plan' }, plan, groups, null);
+    const again = snapshotFor({ k: 92, level: 'plan' }, plan, groups, a);
+    for (const id of Object.keys(a.rooms)) expect(again.rooms[id]).toBe(a.rooms[id]);
+    const detail = snapshotFor({ k: 170, level: 'detail' }, plan, groups, a);
+    expect(Object.values(detail.rooms).every((b) => b.detail)).toBe(true);
   });
 
   it('symbols: a theme art set wins for its keys and falls back to the universal set', () => {

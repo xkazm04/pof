@@ -1,55 +1,38 @@
 /**
- * What a view looks like to React: the level, each room's box (tier, shape, size class), the Hall's tier and each
- * group card's size class. The view itself changes every animation frame; a snapshot changes only when one of these
- * keys does (the prototype's `renderRoom` cache key, `app.js:514-516`), so React re-renders on input change only.
+ * What React draws at a zoom: the level, each room's box, the Hall's tier and each group card's box. A gesture moves and
+ * scales the drawn building as one picture (`useView`); a snapshot is taken only when the zoom comes to rest or crosses
+ * a level, so no frame of a pan or a zoom renders React or lays anything out.
  */
-import type { Plan } from './draft';
-import { CW } from './draft';
-import { cellRect, gap, hallTier, levelFor, shapeOf, tierOf, type GroupShape, type Level, type View } from './geometry';
-import type { RoomBox } from './RoomTile';
-import type { GroupBox } from './GroupTile';
+import { CW, type Plan } from './draft';
+import { cellRect, gap, hallTier, type Level } from './geometry';
+import type { GroupShape } from './groups';
 
-export interface Snapshot {
-  level: Level;
-  zoomed: boolean;
+/** The world drawn at one zoom: `k` px per cell height. */
+export interface Drawn { k: number; level: Level }
+export interface RoomBox { W: number; H: number; detail: boolean }
+export interface GroupBox { cw: number; ch: number }
+export interface Snapshot extends Drawn {
   rooms: Readonly<Record<string, RoomBox>>;
-  hall: { t: 0 | 1 | 2 | 3; narrow: boolean };
+  hall: { t: 0 | 1 | 2 | 3; W: number; H: number };
   groups: Readonly<Record<string, GroupBox>>;
 }
 
-export function snapshotFor(v: View, fitK: number, plan: Plan, groups: readonly GroupShape[], prev: Snapshot | null, fontsKey = ''): Snapshot {
-  const ratio = v.k / fitK;
-  const level = levelFor(ratio, prev?.level ?? 'plan');
-  let changed = !prev || prev.level !== level;
-  const rooms: Record<string, RoomBox> = {};
-  for (const room of plan.rooms) {
-    const old = prev?.rooms[room.id];
-    if (level === 'overview' && old) { rooms[room.id] = old; continue; }
-    const q = cellRect(room, v);
-    const tier = tierOf(q.w, q.h);
-    const shape = level === 'detail' ? 'detail' : shapeOf(room, tier, q.w);
-    const extra = shape === 'detail' || shape === 'big' || tier >= 2 ? `|${Math.round(q.w / 40)}x${Math.round(q.h / 40)}` : '';
-    const key = `${level}${tier}${shape}${extra}${q.h < 92 ? 'c' : ''}`;
-    if (old && old.key === key) { rooms[room.id] = old; continue; }
-    rooms[room.id] = { W: q.w, H: q.h, tier, shape, key };
-    changed = true;
+export function snapshotFor(d: Drawn, plan: Plan, groups: readonly GroupShape[], prev: Snapshot | null): Snapshot {
+  const v = { k: d.k, tx: 0, ty: 0 }, rooms: Record<string, RoomBox> = {}, out: Record<string, GroupBox> = {};
+  for (const r of plan.rooms) {
+    const q = cellRect(r, v), old = prev?.rooms[r.id];
+    // At the Overview the rooms are folded away: they keep what they last drew.
+    if (d.level === 'overview' && old) { rooms[r.id] = old; continue; }
+    const box = { W: Math.floor(q.w), H: Math.floor(q.h), detail: d.level === 'detail' };
+    rooms[r.id] = old && old.W === box.W && old.H === box.H && old.detail === box.detail ? old : box;
   }
-  const hq = cellRect(plan.hall, v);
-  const hall = { t: hallTier(hq.h), narrow: hq.w < 236 };
-  if (!prev || prev.hall.t !== hall.t || prev.hall.narrow !== hall.narrow) changed = true;
-  const groupsOut: Record<string, GroupBox> = {};
-  const pad = Math.max(6, gap(v.k));
+  const pad = Math.max(6, gap(d.k));
   for (const G of groups) {
     const old = prev?.groups[G.group];
-    if (level !== 'overview' && old) { groupsOut[G.group] = old; continue; }
-    const cw = G.rect.w * CW * v.k - 2 * pad, ch = G.rect.h * v.k - 2 * pad;
-    const key = `${Math.round(cw / 12)}x${Math.round(ch / 12)}${fontsKey}`;
-    if (old && old.key === key) { groupsOut[G.group] = old; continue; }
-    groupsOut[G.group] = { cw, ch, key };
-    changed = true;
+    if (d.level !== 'overview' && old) { out[G.group] = old; continue; }
+    const box = { cw: Math.floor(G.rect.w * CW * d.k - 2 * pad), ch: Math.floor(G.rect.h * d.k - 2 * pad) };
+    out[G.group] = old && old.cw === box.cw && old.ch === box.ch ? old : box;
   }
-  const zoomed = ratio > 1.12 || level === 'detail';
-  if (prev && prev.zoomed !== zoomed) changed = true;
-  if (!changed && prev) return prev;
-  return { level, zoomed, rooms, hall: prev && prev.hall.t === hall.t && prev.hall.narrow === hall.narrow ? prev.hall : hall, groups: groupsOut };
+  const h = cellRect(plan.hall, v);
+  return { k: d.k, level: d.level, rooms, groups: out, hall: { t: hallTier(h.h), W: Math.floor(h.w), H: Math.floor(h.h) } };
 }

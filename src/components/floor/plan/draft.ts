@@ -17,8 +17,7 @@ const RANK: Readonly<Record<string, number>> = { measured: 0, partial: 1, 'decis
 
 export interface Cell { x: number; y: number; w: number; h: number }
 export interface PlacedRoom extends Cell { id: string; group: string; order: number; s: RoomSummary }
-export interface Lot { x: number; y: number; edge: boolean; wing: string | null; taken?: string | null }
-export interface WingSignSpot { group: string; x: number; y: number; count: number }
+export interface Lot { x: number; y: number; edge: boolean; wing: string | null }
 export interface Bounds { x0: number; y0: number; x1: number; y1: number }
 
 export function roomSize(s: RoomSummary): [number, number] {
@@ -129,35 +128,6 @@ export class Plan {
       let wg: string | null = null, wn = 0;
       for (const [g, n] of wing) if (n > wn) { wn = n; wg = g; }
       out.push({ x, y, edge: n4 > 0, wing: wg });
-    }
-    return out;
-  }
-
-  /** One sign per group, on the frontier lot furthest along the group's direction (avoiding lots `avoid` refuses). */
-  wings(lots: Lot[], avoid?: (l: Lot) => boolean): WingSignSpot[] {
-    const out: WingSignSpot[] = [];
-    for (const l of lots) l.taken = null;
-    const groups = [...new Set([...GROUP_ORDER, ...this.rooms.map((r) => r.group)])];
-    for (const g of groups) {
-      const mine = this.rooms.filter((r) => r.group === g);
-      if (!mine.length) continue;
-      let mx = 0, my = 0, ma = 0;
-      for (const r of mine) { const A = r.w * r.h; mx += (r.x + r.w / 2) * A; my += (r.y + r.h / 2) * A; ma += A; }
-      const vx = (mx / ma - this.hc.x) / ASPECT, vy = my / ma - this.hc.y, vl = Math.hypot(vx, vy) || 1;
-      const dir = { x: vx / vl, y: vy / vl };
-      let best: { p: number; lot: Lot } | null = null;
-      for (const l of lots) {
-        if (l.taken || avoid?.(l)) continue;
-        let adj = false;
-        for (let oy = -1; oy <= 1 && !adj; oy++) for (let ox = -1; ox <= 1; ox++) {
-          if (this.occ.get(key(l.x + ox, l.y + oy))?.group === g) { adj = true; break; }
-        }
-        if (!adj) continue;
-        const p = ((l.x + 0.5 - this.hc.x) / ASPECT) * dir.x + (l.y + 0.5 - this.hc.y) * dir.y;
-        if (!best || p > best.p) best = { p, lot: l };
-      }
-      const count = mine.filter((r) => r.s.state !== 'proposed').length;
-      if (best) { best.lot.taken = g; out.push({ group: g, x: best.lot.x, y: best.lot.y, count }); }
     }
     return out;
   }

@@ -1,28 +1,30 @@
 'use client';
 
 /**
- * One room on the plan (prototype `app.js` `makeRoom` / `renderRoom`). Its place and size follow the world's view
- * variables in CSS; its content is rebuilt only when its box key changes (level, tier, shape, size class): never per
- * frame (Q0 risk 4).
+ * One room on the plan. Its place and size are CSS over the drawn zoom (`--k`); a gesture moves the whole building as
+ * one picture, so a tile renders only when its box, its data or its flags change. What it shows is fitted to the box by
+ * measure (`planFit.ts`, `detailFit.ts`).
  */
 import { memo, useMemo, type CSSProperties } from 'react';
 import r from './Room.module.css';
 import d from './Detail.module.css';
 import { DemoTag } from './bars';
 import { ArtImg } from './pictures';
-import { detailContent } from './roomDetail';
-import { planContent } from './roomPlan';
+import { DetailContent } from './roomDetail';
+import { detailSpec } from './detailFit';
+import { PlanContent } from './roomPlan';
+import { planSpec, shapeOf } from './planFit';
 import { variantFor, type ArtResolver } from './symbols';
+import { tally, type RoomSummary } from './summary';
+import type { Measure } from './text';
 import type { PlacedRoom } from './draft';
-import type { Shape } from './geometry';
+import type { RoomBox } from './snapshot';
 import type { DemoAgent, RoomFlags } from './types';
-import type { RoomSummary } from './summary';
-
-export interface RoomBox { W: number; H: number; tier: 0 | 1 | 2 | 3; shape: Shape; key: string }
 
 export interface RoomTileProps {
   room: PlacedRoom;
   box: RoomBox;
+  measure: Measure;
   groupLabel: string;
   art: ArtResolver;
   img: (path: string) => string;
@@ -30,60 +32,56 @@ export interface RoomTileProps {
   agent?: DemoAgent;
   lensOn: boolean;
   wingOn: boolean;
+  /** The attention line points at this room. */
+  lit: boolean;
   tabbable: boolean;
   /** Where the room drafts in from (toward the Hall) and when. */
-  draft: { dx: number; dy: number; delay: number };
-  levelIn: boolean;
+  dx: number;
+  dy: number;
+  delay: number;
   ping: boolean;
   onOpen: (id: string) => void;
   onHover: (id: string | null) => void;
   onFocusRoom: (id: string, visible: boolean) => void;
 }
 
-export function ariaFor(s: RoomSummary, groupLabel: string, agent?: DemoAgent): string {
-  let t = `${s.label}, ${groupLabel} wing. ${s.honest.word}. `;
-  if (s.value !== undefined) t += `${s.valueText} ${s.unit}. `;
-  if (s.state === 'partial') t += `Partial: ${s.isNot}. `;
-  else if (s.sub) t += `${s.sub}. `;
-  if (s.blocked) t += `${s.blocked} blocked steps. `;
-  if (s.images.length) t += `${s.images.length} of the game\u2019s own pictures. `;
-  t += 'Press Enter to open.';
-  if (agent) t += ` Demo agent on it: ${agent.agent}, ${agent.role}, invented.`;
-  return t;
+/** The room in one breath for a screen reader: name, wing, figure, state, then what needs attention. */
+export function ariaFor(s: RoomSummary, groupLabel: string, flags?: RoomFlags, agent?: DemoAgent): string {
+  const say = [`${s.label}, ${groupLabel} wing`];
+  if (s.value !== undefined) say.push(`${s.valueText} ${s.unit}`.trim());
+  say.push(s.state === 'partial' ? `Partial: ${s.isNot}` : s.honest.word);
+  if (s.state !== 'partial' && s.sub) say.push(s.sub);
+  if (s.steps?.length) {
+    const t = tally(s.steps);
+    if (t.blocked) say.push(`${t.blocked} ${t.blocked === 1 ? 'step' : 'steps'} blocked`);
+    if (t.waiting) say.push(`${t.waiting} not checked yet`);
+  }
+  if (flags?.needs) say.push('A problem here needs you');
+  if (flags?.held) say.push(`An agent holds ${flags.held} ${flags.held === 1 ? 'problem' : 'problems'} here`);
+  if (agent) say.push(`Demo agent on it: ${agent.agent}, ${agent.role}, invented`);
+  return `${say.map((x) => x.replace(/[.\s]+$/, '')).join('. ')}.`;
 }
 
 function RoomTileImpl(p: RoomTileProps) {
-  const { room, box, agent, img } = p;
-  const s = room.s;
-  const c = useMemo(() => {
-    const ctx = { s, W: box.W, H: box.H, tier: box.tier, shape: box.shape, agent, img };
-    return box.shape === 'detail' ? detailContent(ctx) : planContent(ctx);
-  }, [s, box, agent, img]);
-  const detail = box.shape === 'detail';
-  const style = {
-    '--x': room.x, '--y': room.y, '--w': room.w, '--h': room.h,
-    '--dx': `${p.draft.dx}px`, '--dy': `${p.draft.dy}px`, '--d': `${p.draft.delay}ms`,
-    ...(c.art ? { '--art': `${c.art}px` } : {}),
-  } as CSSProperties;
+  const { room, box, agent, img, measure, flags } = p, { s } = room;
+  const shape = shapeOf(room.w, room.h), detail = box.detail;
+  const plan = useMemo(() => (detail ? null : planSpec(s, room, box.W, box.H, flags, measure)), [detail, s, room, box, flags, measure]);
+  const deep = useMemo(() => (detail ? detailSpec(s, box.W, box.H, flags, measure) : null), [detail, s, box, flags, measure]);
+  const style = { '--x': room.x, '--y': room.y, '--w': room.w, '--h': room.h, '--dx': `${p.dx}px`, '--dy': `${p.dy}px`, '--d': `${p.delay}ms` } as CSSProperties;
   return (
-    <button type="button" className={r.room} style={style} data-id={s.id} data-wing={s.group}
-      data-role={box.shape === 'big' ? 'l0-room-large' : 'l0-room-tile'}
-      data-state={s.state} data-shape={box.shape} data-tier={box.tier}
-      data-compact={(box.H < 92 && !detail) || undefined} data-nobody={c.nobody || undefined}
-      data-lens-on={p.lensOn || undefined} data-wing-on={p.wingOn || undefined} data-busy={agent ? true : undefined}
-      data-ping={p.ping || undefined}
-      tabIndex={p.tabbable ? 0 : -1} aria-label={ariaFor(s, p.groupLabel, agent)}
-      onClick={() => p.onOpen(s.id)}
-      onPointerEnter={() => p.onHover(s.id)} onPointerLeave={() => p.onHover(null)}
+    <button type="button" className={r.room} style={style} data-id={s.id} data-wing={s.group} data-role={shape === 'big' ? 'l0-room-large' : 'l0-room-tile'}
+      data-state={s.state} data-shape={detail ? 'detail' : plan?.shape} data-solo={(plan?.shape === 'big' && !plan.body) || undefined}
+      data-lens-on={p.lensOn || undefined} data-wing-on={p.wingOn || undefined} data-lit={p.lit || undefined} data-needs={flags?.needs || undefined}
+      data-busy={agent ? true : undefined} data-ping={p.ping || undefined} tabIndex={p.tabbable ? 0 : -1} aria-label={ariaFor(s, p.groupLabel, flags, agent)}
+      onClick={() => p.onOpen(s.id)} onPointerEnter={() => p.onHover(s.id)} onPointerLeave={() => p.onHover(null)}
       onFocus={(e) => p.onFocusRoom(s.id, e.currentTarget.matches(':focus-visible'))} onBlur={() => p.onHover(null)}>
-      <span className={`${r.card} ${detail ? d.card : ''} ${detail && p.levelIn ? d.in : ''}`} data-role="l0-room-card">
-        {!detail && <span className={r.art} data-role="l0-room-symbol"><ArtImg art={p.art} symbol={s.symbol} variant={variantFor(s.state)} /></span>}
-        <span className={`${r.text} ${detail ? d.text : ''}`}>{c.text}</span>
-        {c.body && <span className={`${r.body} ${detail ? d.body : ''}`} data-role={detail ? 'l0-room-detail' : undefined}>{c.body}</span>}
-        {c.rail && <span className={`${r.rail} ${detail ? d.rail : ''}`}>{c.rail}</span>}
-        {c.badge}{c.glyph}
+      <span className={`${r.card} ${detail ? d.card : ''}`} data-role="l0-room-card">
+        {plan && plan.art.w > 0 && (
+          <span className={r.art} data-role="l0-room-symbol" style={{ width: plan.art.w, height: plan.art.h }}><ArtImg art={p.art} symbol={s.symbol} variant={variantFor(s.state)} /></span>
+        )}
+        {plan && <PlanContent s={s} spec={plan} W={box.W} img={img} />}
+        {deep && <DetailContent s={s} spec={deep} img={img} />}
       </span>
-      {p.flags?.needs && <span className={r.needs} aria-hidden="true"><i>!</i>needs you</span>}
       {agent && (
         <span className={r.agentTok} style={{ '--p': `${Math.min(92, 20 + agent.minutes * 2)}%` } as CSSProperties}>
           <span className={r.av}><ArtImg art={p.art} symbol="agent" /></span><DemoTag />

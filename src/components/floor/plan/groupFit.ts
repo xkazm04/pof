@@ -1,0 +1,64 @@
+/** What a group's card shows at the Overview, by measured fit: the name and the area count always, then what fits. */
+import { type Face, type Measure } from './text';
+import { AREA_STATE, AREA_STATES, type AreaState } from '@/lib/floor/states';
+import { tally, type RoomSummary, type StepRung } from './summary';
+import type { RoomFlags } from './types';
+
+export interface GroupFacts {
+  areas: number; proposed: number; counted: number; needs: number; held: number; pics: number;
+  census: { state: AreaState; n: number }[];
+  steps: StepRung[]; proven: number; blocked: number; blockedRooms: number;
+}
+export function groupFacts(rooms: readonly { id: string; s: RoomSummary }[], flags: ReadonlyMap<string, RoomFlags>): GroupFacts {
+  const n = (k: AreaState) => rooms.filter((r) => r.s.state === k).length;
+  const steps = rooms.flatMap((r) => r.s.steps ?? []), t = tally(steps);
+  return {
+    areas: rooms.length - n('proposed'), proposed: n('proposed'), counted: n('measured') + n('partial'),
+    needs: rooms.filter((r) => flags.get(r.id)?.needs).length, held: rooms.filter((r) => flags.get(r.id)?.held).length,
+    pics: rooms.reduce((x, r) => x + r.s.images.length, 0),
+    census: AREA_STATES.map((state) => ({ state, n: n(state) })).filter((x) => x.n > 0),
+    steps, proven: t.proven, blocked: t.blocked, blockedRooms: rooms.filter((r) => r.s.blocked > 0).length,
+  };
+}
+
+export interface GroupSpec {
+  row: boolean; pic: number; name: number;
+  sum: string; needs: string; held: string; census: boolean; bar: boolean; barWords: string; width: number;
+}
+const TEXT: Face = { fam: 'ui', px: 13, w: 500 }, SMALL: Face = { fam: 'ui', px: 12, w: 600 };
+
+export function groupSpec(label: string, f: GroupFacts, cw: number, ch: number, m: Measure): GroupSpec {
+  const W = cw - 28, H = ch - 20;
+  const row = cw >= ch * 1.15 && (cw >= 220 || ch < 150);
+  const count = `${f.areas} ${f.areas === 1 ? 'area' : 'areas'}`;
+  const sums = [`${count} \u00B7 ${f.counted === f.areas ? 'all counted' : f.counted ? `${f.counted} counted` : 'none counted yet'}${f.proposed ? ` \u00B7 ${f.proposed} proposed` : ''}`, count];
+  let pic = Math.round(row ? Math.min(H, W * 0.36, 190) : Math.min(H * 0.42, W * 0.75, 180));
+  for (;;) {
+    const max = row ? W - (pic ? pic + 18 : 0) : W, high = row ? H : H - (pic ? pic + 10 : 0);
+    let name = 0;
+    for (const px of [44, 40, 36, 32, 28, 24, 20]) if (m(label.toUpperCase(), { fam: 'display', px, w: 400, ls: 0.015 }) <= max - 2 && px * 1.05 + 22 <= high) { name = px; break; }
+    const sum = sums.find((x) => m(x, TEXT) <= max - 1);
+    if (name && sum) {
+      let left = high - name * 1.05 - 22;
+      const take = (h: number, ok = true) => { if (!ok || left < h) return false; left -= h; return true; };
+      const fits = (options: readonly string[]) => options.find((x) => m(x, SMALL) <= max - 26) ?? '';
+      const needs = f.needs ? fits([`${f.needs} ${f.needs === 1 ? 'room needs' : 'rooms need'} you`, 'Needs you']) : '';
+      const showNeeds = !!needs && take(28);
+      const words = f.steps.length ? [`${f.proven} of ${f.steps.length} steps proven${f.blocked ? ` \u00B7 ${f.blocked} blocked` : ''}`, `${f.proven} of ${f.steps.length} proven`] : [];
+      const barWords = words.find((x) => m(x, SMALL) <= max - 1) ?? '';
+      const bar = take(32, !!barWords);
+      const census = take(28, f.census.reduce((x, c) => x + 44 + m(String(c.n), SMALL) + 6, -6) <= max && (f.census.length > 1 || !bar));
+      const heldText = f.held ? fits([`An agent holds a problem in ${f.held} ${f.held === 1 ? 'room' : 'rooms'}`, `Agent holds ${f.held}`]) : '';
+      return { row, pic, name, sum, needs: showNeeds ? needs : '', bar, barWords, census, held: take(20, !!heldText) ? heldText : '', width: Math.floor(Math.min(max, 280)) };
+    }
+    if (pic <= 0) return { row, pic: 0, name: 20, sum: count, needs: '', held: '', census: false, bar: false, barWords: '', width: Math.floor(W) };
+    pic = pic > 44 ? Math.max(40, Math.round(pic * 0.8)) : 0;
+  }
+}
+
+export const groupAria = (long: string, f: GroupFacts): string => [
+  `${long} group, ${f.areas} ${f.areas === 1 ? 'area' : 'areas'}, ${f.counted} counted`,
+  f.census.map((c) => `${c.n} ${AREA_STATE[c.state].word.toLowerCase()}`).join(', '),
+  ...(f.steps.length ? [`${f.proven} of ${f.steps.length} steps proven, ${f.blocked} blocked in ${f.blockedRooms} ${f.blockedRooms === 1 ? 'room' : 'rooms'}`] : []),
+  ...(f.needs ? [`${f.needs} ${f.needs === 1 ? 'room needs' : 'rooms need'} you`] : []),
+].join('. ') + '.';

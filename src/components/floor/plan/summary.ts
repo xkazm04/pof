@@ -46,6 +46,24 @@ export interface RoomSummary {
 
 export const LADDER: Readonly<Record<string, string>> = { R0: 'not wired', R1: 'hollow', R2: 'drafted', R3: 'reviewed', R4: 'proven', R5: 'shipped' };
 
+/** A room's production steps by what they mean to the owner; the parts always add up to the number of steps. */
+export interface StepTally { proven: number; progress: number; blocked: number; waiting: number; todo: number; of: number }
+export type StepLook = 'proven' | 'progress' | 'blocked' | 'waiting' | 'todo';
+/**
+ * How one step reads. `blocked` = its check or judge turned the work down; `waiting` = its check has never run; `proven`
+ * needs both the rung (R4, R5) and a clean state; a reached R0 is a step nothing is wired to yet.
+ */
+export function stepLook(x: Pick<StepRung, 'level' | 'state'>): StepLook {
+  if (x.state === 'blocked') return 'blocked';
+  if (x.state === 'waiting') return 'waiting';
+  return x.level === 'R4' || x.level === 'R5' ? 'proven' : x.level === 'R0' ? 'todo' : 'progress';
+}
+export function tally(steps: readonly Pick<StepRung, 'level' | 'state'>[]): StepTally {
+  const t: StepTally = { proven: 0, progress: 0, blocked: 0, waiting: 0, todo: 0, of: steps.length };
+  for (const x of steps) t[stepLook(x)]++;
+  return t;
+}
+
 export function fmt(n: number | undefined): string {
   if (n === undefined || Number.isNaN(n)) return '';
   if (Math.abs(n) >= 1000) return Math.round(n).toLocaleString('en-US');
@@ -139,7 +157,7 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
       } else if (x.value === 'fail') failing.push(x.label);
     }
     s.value = m.length; s.unit = 'indicators'; s.size = m.length;
-    s.sub = met + missed ? `${missed} of ${met + missed} targets missed` : 'recorded, no targets';
+    s.sub = met + missed ? (missed ? `${missed} of ${met + missed} targets missed` : `all ${met} targets met`) : 'recorded, no targets';
     if (failing.some((f) => /bench gate/i.test(f))) s.sub += ' \u00B7 bench gate failing';
     s.progress = { done: met, partial: 0, todo: missed, words: ['met', '', 'missed'], missed: true };
     s.tech = { met, missed };
@@ -156,7 +174,7 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     if (first && fv !== undefined) { s.value = fv; s.unit = noun(first.label, fv); s.size = fv; }
     s.steps = h.stepList; s.blocked = h.blocked; s.waiting = h.waiting; s.readyPct = h.readyPct;
     s.progress = { done: r('R4') + r('R5'), partial: r('R2') + r('R3'), todo: r('R0') + r('R1'), words: ['proven', 'drafted', 'not wired'] };
-    s.sub = `${h.readyPct}% of ${h.steps} steps proven`;
+    s.sub = `${tally(h.stepList).proven} of ${h.steps} steps proven`;
     const second = num(m[1]?.value);
     if (a.state === 'partial' && second !== undefined) s.unit = `flows \u00B7 ${second} curve`;
     if (fv === 1) s.early = true;
@@ -211,7 +229,8 @@ export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummar
     // What the partial area really is, in its own note's words (the prototype's per-id ISNOT table is not ported).
     const clause = firstClause(a.note ?? '');
     s.isNot = clause ? clause.charAt(0).toUpperCase() + clause.slice(1) : 'Not what the name promises';
-    s.isNotShort = s.isNot;
+    // A tight tile says the part before the first comma, whole; never half a sentence.
+    s.isNotShort = s.isNot.split(',')[0].trim();
   }
   if (s.value !== undefined && !/^of /.test(s.unit)) s.unit = one(s.unit, s.value);
   s.valueText = s.value === undefined ? '' : s.money ? `$${Math.round(s.value).toLocaleString('en-US')}` : fmt(s.value);

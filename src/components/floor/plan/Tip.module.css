@@ -12,3 +12,4 @@
 .bad { color: var(--signal-bad-ink); font-weight: 600; } .you { color: var(--signal-attn-ink); font-weight: 600; }
 .kbd { font: 600 12px/1 var(--font-ui); color: var(--ink-3); background: var(--surface); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 2px 5px; min-width: 18px; text-align: center; display: inline-block; }
 @media (prefers-reduced-motion: reduce) { .tip { animation: none; } }
+.bar { width: 200px; max-width: 100%; margin: 5px 0; }

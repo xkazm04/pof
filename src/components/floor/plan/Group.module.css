@@ -1,48 +1,33 @@
-/* Overview: rooms fold into their groups (prototype style.css "zoom level: overview"). Tokens only. */
-.grp { --wing: var(--accent); --g: clamp(5px, calc(var(--k) * 0.075px), 12px);
-  position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; will-change: transform;
-  transform: translate3d(calc(var(--tx) * 1px + var(--bx) * var(--cw) * var(--k) * 1px), calc(var(--ty) * 1px + var(--by) * var(--k) * 1px), 0);
-  width: calc(var(--bw) * var(--cw) * var(--k) * 1px); height: calc(var(--bh) * var(--k) * 1px);
-  opacity: 0; visibility: hidden; transition: opacity .32s var(--ease), visibility 0s .32s; }
-[data-level="overview"] .grp { opacity: 1; visibility: visible; transition: opacity .42s var(--ease) .06s, visibility 0s; }
+/* Overview: rooms fold into their groups. The card's parts were fitted by measure (groupFit.ts). Tokens only. */
+.grp { --wing: var(--accent); position: absolute; z-index: 1; pointer-events: none;
+  left: calc(var(--x) * var(--cw) * var(--k) * 1px); top: calc(var(--y) * var(--k) * 1px); width: calc(var(--w) * var(--cw) * var(--k) * 1px); height: calc(var(--h) * var(--k) * 1px);
+  opacity: 0; visibility: hidden; transition: opacity .22s var(--ease), visibility 0s .22s; }
+[data-level="overview"] .grp { opacity: 1; visibility: visible; transition: opacity .34s var(--ease), visibility 0s; }
 .shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.fill { fill: color-mix(in srgb, var(--wing) 9%, var(--paper)); stroke: color-mix(in srgb, var(--wing) 55%, var(--paper)); stroke-width: calc(1.5px + var(--edge-w) - 1px); vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.shadow { fill: color-mix(in srgb, var(--ink) calc(12% * var(--depth) + 16% * (1 - var(--depth))), transparent); }
-.card { --pad: max(6px, var(--g));
-  position: absolute; pointer-events: auto; border: 0; background: none; padding: 10px 12px; overflow: hidden; display: flex; align-items: center; gap: 14px; text-align: left; color: var(--ink); font: inherit; cursor: pointer;
+.fill { fill: color-mix(in srgb, var(--wing) 9%, var(--paper)); stroke: color-mix(in srgb, var(--wing) 55%, var(--paper)); stroke-width: calc(1.5px + var(--edge-w) - 1px); vector-effect: non-scaling-stroke; stroke-linejoin: round; cursor: pointer; transition: fill .2s, stroke .2s; }
+[data-level="overview"] .fill { pointer-events: auto; }
+.grp:hover .fill, .grp:has(:focus-visible) .fill { fill: color-mix(in srgb, var(--wing) 15%, var(--paper)); stroke: var(--wing); }
+.shadow { fill: color-mix(in srgb, var(--ink) calc(9% * var(--depth) + 16% * (1 - var(--depth))), transparent); }
+.card { --pad: max(6px, var(--g)); position: absolute; border: 0; background: none; padding: 10px 14px; display: flex; align-items: center; gap: 18px; text-align: left; color: var(--ink); font: inherit; cursor: pointer;
   left: calc(var(--rx) * var(--cw) * var(--k) * 1px + var(--pad)); top: calc(var(--ry) * var(--k) * 1px + var(--pad));
-  width: calc(var(--rw) * var(--cw) * var(--k) * 1px - 2 * var(--pad)); height: calc(var(--rh) * var(--k) * 1px - 2 * var(--pad));
-  border-radius: var(--radius-l); transition: transform .25s var(--ease), background .2s; }
-[data-level="overview"] .card { animation: grpIn .5s var(--ease-out) both; }
-@keyframes grpIn { from { opacity: 0; transform: scale(.96); } }
-.card:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--paper) 55%, transparent); }
-.card:focus-visible { outline: 2.5px solid var(--focus); outline-offset: -2px; }
-.card[data-col] { flex-direction: column; justify-content: center; text-align: center; gap: 6px; }
-.card[data-tight] { padding: 5px 10px; gap: 10px; }
-.card[data-tight] .text { gap: 3px; }
-.pic { flex: none; width: var(--pic, 80px); height: var(--pic, 80px); position: relative; }
+  width: calc(var(--rw) * var(--cw) * var(--k) * 1px - 2 * var(--pad)); height: calc(var(--rh) * var(--k) * 1px - 2 * var(--pad)); border-radius: var(--radius-l); }
+[data-level="overview"] .card { pointer-events: auto; }
+.card:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
+.card[data-col] { flex-direction: column; justify-content: center; text-align: center; gap: 10px; }
+.pic { flex: none; position: relative; transition: transform .3s var(--ease); }
+.grp:hover .pic { transform: scale(1.04); }
 .pic img { width: 100%; height: 100%; object-fit: contain; filter: var(--art-filter) var(--art-shadow-lg); mix-blend-mode: var(--art-blend); display: block; }
-.text { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; white-space: nowrap; }
 .card[data-col] .text { align-items: center; }
-.eye { font: 700 12px/1 var(--font-label); letter-spacing: .14em; text-transform: var(--label-case); color: var(--wing-ink); display: flex; align-items: center; gap: 6px; }
-.eye i { width: 18px; height: 18px; border-radius: 50%; background: var(--wing); color: var(--on-wing); display: inline-flex; align-items: center; justify-content: center; font: 700 12px/1 var(--font-ui); letter-spacing: 0; font-style: normal; }
-.name { font: 400 var(--gname, 34px)/.95 var(--font-display); text-transform: uppercase; letter-spacing: .015em; color: var(--ink); text-shadow: var(--misregister); }
-.sum { font-size: 13px; color: var(--ink-2); line-height: 1.35; }
-.sum b { color: var(--ink); font-weight: 650; }
-.sumG { display: none; font-weight: 600; }
-.census { display: flex; flex-wrap: wrap; gap: 4px 6px; }
-.census > span { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 2px 6px 2px 3px; border-radius: 999px; background: color-mix(in srgb, var(--paper) 70%, transparent); border: 1px solid var(--hairline); }
+.name { font-family: var(--font-display); font-weight: 400; line-height: 1.05; text-transform: uppercase; letter-spacing: .015em; color: var(--ink); text-shadow: var(--misregister); }
+.sum { font-size: 13px; font-weight: 500; line-height: 18px; margin-top: 4px; color: var(--ink-2); }
+.you { display: inline-flex; align-items: center; gap: 5px; height: 20px; margin-top: 8px; padding: 0 8px 0 3px; border-radius: 10px; font-size: 12px; font-weight: 700; color: var(--signal-attn-ink); background: var(--signal-attn); }
+.you i { font: 800 12px/1 var(--font-ui); width: 15px; height: 15px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--signal-attn-ink); color: var(--signal-attn); }
+.bar { display: grid; gap: 4px; margin-top: 6px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--ink-2); max-width: 100%; text-align: left; }
+.census { display: flex; gap: 6px; margin-top: 7px; }
+.census > span { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink-2); padding: 1px 7px 1px 4px; border-radius: 9px; background: color-mix(in srgb, var(--paper) 75%, transparent); }
 .census .sw { width: 16px; height: 12px; border-radius: 3px; }
-.att { font-size: 12px; font-weight: 600; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 2px 10px; }
-.att [data-k="x"] { color: var(--signal-bad-ink); } .att [data-k="y"] { color: var(--signal-attn-ink); }
-.att [data-k="calm"] { color: var(--ink-3); font-weight: 500; }
-.pics { font-size: 12px; color: var(--ink-3); }
-.card[data-drop~="no-census"] .sumG { display: inline; }
-.card[data-drop~="no-sumx"] .sumX, .card[data-drop~="no-eye"] .eye, .card[data-drop~="no-pics"] .pics, .card[data-drop~="no-att"] .att,
-.card[data-drop~="no-census"] .census, .card[data-drop~="no-pic"] .pic { display: none; }
-.card[data-col] .eye { display: none; }
+.held { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink-3); margin-top: 4px; }
+.held i { font-style: normal; margin-right: 5px; }
 
-@media (prefers-reduced-motion: reduce) {
-  [data-level="overview"] .card { animation: none; }
-  .grp, .card { transition: none; }
-}
+@media (prefers-reduced-motion: reduce) { .grp, .pic, .fill { transition: none; } }

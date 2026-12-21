@@ -1,14 +1,16 @@
 'use client';
 
 /**
- * The Hall in the centre of the plan (prototype `app.js` `makeHall` / `renderHallFigs`): exactly two figures,
- * pending decisions and working agents. A game with no decision snapshot says so ("no snapshot", never 0); invented
- * agents show only when Demo is on, and say "Demo".
+ * The Hall in the centre of the plan: exactly two figures, pending decisions and working agents. A game with no decision
+ * snapshot says so ("no snapshot", never 0); invented agents show only when Demo is on, and say "Demo". Sizes come from
+ * the measured words, like every room.
  */
-import { memo, type CSSProperties } from 'react';
+import { memo, useMemo, type CSSProperties, type ReactNode } from 'react';
 import p from './Plan.module.css';
 import { DemoTag } from './bars';
 import { ArtImg } from './pictures';
+import { Lines } from './roomPlan';
+import { approxMeasure, firstFit, type Measure } from './text';
 import type { ArtResolver } from './symbols';
 import type { Cell } from './draft';
 import type { FloorL0 } from '@/lib/floor/types';
@@ -20,8 +22,10 @@ export interface HallCellProps {
   hall: FloorL0['hall'];
   asOf: string;
   demo: boolean;
-  tier: 0 | 1 | 2 | 3;
-  narrow: boolean;
+  /** The cell on screen, px, and the measuring tape. */
+  W?: number;
+  H?: number;
+  measure?: Measure;
   art: ArtResolver;
   focusFig: HallFig | null;
   ping: boolean;
@@ -29,49 +33,67 @@ export interface HallCellProps {
   onFocusFig: (fig: HallFig) => void;
 }
 
-function readAt(asOf: string): string {
+function readAt(asOf: string): string[] {
   const d = new Date(asOf);
-  if (Number.isNaN(d.getTime())) return asOf;
-  return `read ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+  if (Number.isNaN(d.getTime())) return [asOf];
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return [`read ${day}, ${time}`, `read ${time}`, time];
 }
 
-function HallCellImpl({ cell, hall, asOf, demo, tier, narrow, art, focusFig, ping, onOpen, onFocusFig }: HallCellProps) {
+const PAD = 11, GAP = 8, EYE = 14;
+interface Fit { num: number; label: { px: number; lines: string[] }; small: string }
+/** One figure: the number as large as its glass allows, its word, then the small line when a line is left. */
+function fitFigure(n: string, words: readonly string[], small: readonly string[], W: number, h: number, m: Measure, tag: number): Fit {
+  const inner = W - 2 * PAD - 26;
+  for (const num of [76, 60, 48, 40, 34, 28]) {
+    const nw = n ? m(n, { fam: 'display', px: num, w: 400, ls: 0.01 }) : num;
+    if (num > h - 14 || nw > inner * 0.44) continue;
+    const max = inner - nw - 12;
+    // The whole phrase on two lines before a shorter one on one.
+    for (const word of words) for (const px of h > 120 ? [18, 16, 14] : h > 76 ? [15, 14, 13] : [14, 13]) for (const lines of [1, 2]) {
+      const l = firstFit([word], { fam: 'ui', px, w: 650 }, max - (lines === 1 ? tag : 0), lines, m);
+      if (!l || l.length * px * 1.2 > h - 8) continue;
+      const s = l.length * px * 1.2 + 18 <= h - 6 ? firstFit(small, { fam: 'ui', px: 12, w: 400 }, max, 1, m) : null;
+      if (l.length === 2 && num > 34 && !s && h < 60) continue;
+      return { num, label: { px, lines: l }, small: s?.[0] ?? '' };
+    }
+  }
+  return { num: 28, label: { px: 12, lines: firstFit(words, { fam: 'ui', px: 12, w: 650 }, inner - 40, 3, m) ?? [words[words.length - 1]] }, small: '' };
+}
+
+function HallCellImpl({ cell, hall, asOf, demo, W = 280, H = 220, measure = approxMeasure, art, focusFig, ping, onOpen, onFocusFig }: HallCellProps) {
   const pd = hall.pendingDecisions, wa = hall.workingAgents;
-  const demoAgents = demo && wa.demo ? wa.demo.agents : null;
-  const n = demoAgents ? demoAgents.length : wa.value;
-  const seats = Math.max(4, demoAgents?.length ?? 0);
+  const agents = demo && wa.demo ? wa.demo.agents : null;
+  const n = agents ? agents.length : wa.value;
+  const known = pd.state === 'measured';
+  const fit = useMemo(() => {
+    const h = (H - 2 * PAD - EYE - 2 * GAP) / 2, eye = { fam: 'label', px: 12, w: 700, ls: 0.12, caps: true } as const;
+    const settled = pd.state === 'measured' && pd.of !== undefined ? pd.of - pd.value : undefined;
+    return {
+      read: readAt(asOf).find((t) => measure('The hall', eye) + measure(t, { fam: 'ui', px: 12, w: 600 }) + 18 <= W - 2 * PAD) ?? '',
+      decisions: pd.state === 'measured'
+        ? fitFigure(String(pd.value), [pd.value === 1 ? 'pending decision' : 'pending decisions'], pd.of !== undefined ? [`of ${pd.of} \u00B7 ${settled} settled`, `of ${pd.of}`] : [], W, h, measure, 0)
+        : fitFigure('', ['No decision snapshot', 'No snapshot'], ['missing, not zero'], W, h, measure, 0),
+      agents: fitFigure(String(n), [n === 1 ? 'agent working' : 'agents working'], agents ? ['invented, not live'] : wa.value === 0 ? ['all idle at snapshot', 'all idle'] : ['measured at snapshot'], W, h, measure, agents ? 58 : 0),
+    };
+  }, [W, H, measure, pd, asOf, n, agents, wa.value]);
   const style = { '--x': cell.x, '--y': cell.y, '--w': cell.w, '--h': cell.h } as CSSProperties;
-  const settled = pd.state === 'measured' && pd.of !== undefined ? pd.of - pd.value : undefined;
+  const figure = (id: HallFig, f: Fit, mark: ReactNode, aria: string, extra?: ReactNode) => (
+    <button type="button" className={p.hfig} data-role="l0-hall-figure" tabIndex={focusFig === id ? 0 : -1} data-fig={id} aria-label={aria} onClick={() => onOpen(id)} onFocus={() => onFocusFig(id)}>
+      {mark}
+      <span className={p.hl}><b style={{ fontSize: f.label.px }}><Lines t={f.label.lines} />{extra}</b>{f.small && <small>{f.small}</small>}</span>
+    </button>
+  );
   return (
-    <div className={p.hall} style={style} data-t={tier} data-narrow={narrow || undefined} data-ping={ping || undefined}>
+    <div className={p.hall} style={style} data-ping={ping || undefined}>
       <div className={p.hCard} data-role="l0-hall-cell" onClick={(e) => { if (!(e.target as Element).closest('button')) onOpen('decisions'); }}>
         <span className={p.hArt}><ArtImg art={art} symbol="hall" /></span>
-        <div className={p.hEye}><span>The hall</span><span className={p.hLive}><i /><span>{readAt(asOf)}</span></span></div>
-        <button type="button" className={p.hfig} data-role="l0-hall-figure" tabIndex={focusFig === 'decisions' ? 0 : -1} data-fig="decisions"
-          aria-label={pd.state === 'measured' ? `${pd.value} pending decisions${pd.of !== undefined ? ` of ${pd.of}` : ''}. Open.` : 'Pending decisions: no decision snapshot for this game. Missing, not zero. Open.'}
-          onClick={() => onOpen('decisions')} onFocus={() => onFocusFig('decisions')}>
-          {pd.state === 'measured' ? (
-            <>
-              <span className={p.hn}>{pd.value}</span>
-              <span className={p.hl}><b>pending decisions</b>{pd.of !== undefined && <small>of {pd.of} {'\u00B7'} {settled} settled</small>}</span>
-            </>
-          ) : (
-            <>
-              <span className={p.missing} aria-hidden="true">?</span>
-              <span className={p.hl}><b><span className={p.lg}>No decision snapshot</span><span className={p.sh}>No snapshot</span></b><small>missing, not zero</small></span>
-            </>
-          )}
-        </button>
-        <button type="button" className={p.hfig} data-role="l0-hall-figure" tabIndex={focusFig === 'agents' ? 0 : -1} data-fig="agents"
-          aria-label={demoAgents ? `${n} demo agents working, invented, not live. Open.` : `${wa.value} agents working, measured at snapshot. Open.`}
-          onClick={() => onOpen('agents')} onFocus={() => onFocusFig('agents')}>
-          <span className={p.hn}>{n}</span>
-          <span className={p.hl}>
-            <b>{n === 1 ? 'agent working' : 'agents working'}{demoAgents && <> <DemoTag /></>}</b>
-            <small>{demoAgents ? 'invented, not live' : wa.value === 0 ? 'all idle at snapshot' : 'measured at snapshot'}</small>
-            <span className={p.seats} aria-hidden="true">{Array.from({ length: seats }, (_, i) => <i key={i} data-on={(demoAgents && i < demoAgents.length) || undefined} />)}</span>
-          </span>
-        </button>
+        <div className={p.hEye}><span>The hall</span>{fit.read && <span className={p.hRead}>{fit.read}</span>}</div>
+        {figure('decisions', fit.decisions,
+          known ? <span className={p.hn} style={{ fontSize: fit.decisions.num }}>{pd.value}</span> : <span className={p.missing} aria-hidden="true" style={{ width: fit.decisions.num, height: fit.decisions.num }}>?</span>,
+          known ? `The hall: ${pd.value} pending decisions${pd.of !== undefined ? ` of ${pd.of}` : ''}. Opens the hall.` : 'The hall: no decision snapshot for this game. Missing, not zero. Opens the hall.')}
+        {figure('agents', fit.agents, <span className={p.hn} style={{ fontSize: fit.agents.num }}>{n}</span>,
+          agents ? `${n} demo agents working, invented, not live. Opens the agents.` : `${wa.value} agents working, measured at snapshot. Opens the agents.`, agents && <> <DemoTag /></>)}
       </div>
     </div>
   );

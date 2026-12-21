@@ -2,10 +2,9 @@
  * The plan model of one game's L0: room summaries, the drafted building, its growth lots, the group footprints, the
  * rooms recorded problems point at, and the group words. Rebuilt only when the read model changes.
  */
-import { useMemo } from 'react';
 import type { FloorL0 } from '@/lib/floor/types';
 import { GROUP_ORDER, draft } from './draft';
-import { groupShapes } from './geometry';
+import { groupShapes } from './groups';
 import { attachBlockers, summarize } from './summary';
 import type { GroupInfo } from './GroupTile';
 
@@ -29,7 +28,3 @@ export function buildPlanModel(l0: FloorL0) {
   return { sums, plan, lots, groups, flags, info, order };
 }
 export type PlanModel = ReturnType<typeof buildPlanModel>;
-
-export function usePlanModel(l0: FloorL0): PlanModel {
-  return useMemo(() => buildPlanModel(l0), [l0]);
-}

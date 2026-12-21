@@ -1,11 +1,10 @@
 /**
- * The plan's small drawings (prototype `app.js` `skyline`, `segbar`, `rail`; the hatch patterns of `drawSite`):
- * the step ladder, the done / in progress / to do bar, the honesty swatch and the demo tag. One definition each,
- * shared by rooms, the footer and the key (Q0 D11, D29).
+ * The plan's small drawings: the room bar, the step marks, the honesty swatch and the demo tag, and the key's samples
+ * (`SegBar`, `Skyline`). One definition each, shared by rooms, the footer and the key (Q0 D11, D29).
  */
 import type { CSSProperties } from 'react';
 import s from './Bars.module.css';
-import type { Progress, RoomSummary, StepRung } from './summary';
+import { stepLook, tally, type Progress, type RoomSummary, type StepRung } from './summary';
 
 export const HATCH_RED = 'floor-hatch-red';
 export const HATCH_BLUE = 'floor-hatch-blue';
@@ -70,12 +69,45 @@ export function SegBar({ p }: { p: Progress }) {
   );
 }
 
-/** A room's rail: the step ladder when it has steps, else the bar; nothing for an unmeasured room. */
-export function roomRail(r: RoomSummary) {
-  if (r.state !== 'measured' && r.state !== 'partial') return null;
-  if (r.steps?.length) return <Skyline steps={r.steps} />;
-  if (r.progress) return <SegBar p={r.progress} />;
-  return null;
+/** The parts of a room's bar, in one order everywhere: done, in progress, turned down, not checked yet, to do. */
+export function meterParts(r: Pick<RoomSummary, 'steps' | 'progress'>): { k: 'done' | 'progress' | 'blocked' | 'todo'; n: number }[] {
+  if (r.steps?.length) {
+    const t = tally(r.steps);
+    return [{ k: 'done', n: t.proven }, { k: 'progress', n: t.progress }, { k: 'blocked', n: t.blocked }, { k: 'todo', n: t.waiting + t.todo }];
+  }
+  const p = r.progress;
+  return p ? [{ k: 'done', n: p.done }, { k: 'progress', n: p.partial }, { k: p.missed ? 'blocked' : 'todo', n: p.todo }] : [];
+}
+
+/**
+ * A room's bar: solid is done (or proven), hatched is in progress, ticked rose is work a check turned down (or a missed
+ * target), empty is to do. One bar for every kind of room, so two rooms compare at a glance; pattern as well as colour.
+ */
+export function Meter({ r }: { r: Pick<RoomSummary, 'steps' | 'progress'> }) {
+  const parts = meterParts(r).filter((p) => p.n > 0);
+  if (!parts.length) return null;
+  return <span className={s.meter} data-role="l0-room-bar">{parts.map((p) => <i key={p.k} data-k={p.k} style={{ flexGrow: p.n }} />)}</span>;
+}
+
+/** One mark per production step, in pipeline order, each with its own drawing: tick proven, cross turned down, dashed not checked yet. */
+export function Pips({ steps, width, height }: { steps: readonly Pick<StepRung, 'level' | 'state'>[]; width: number; height: number }) {
+  const n = steps.length;
+  if (!n) return null;
+  const gp = 3, w = Math.min((width - gp * (n - 1)) / n, height * 2.2), h = height, c = h / 2, q = Math.min(3.2, h * 0.2, w * 0.24);
+  return (
+    <svg className={s.pips} width={width} height={h} viewBox={`0 0 ${width} ${h}`} aria-hidden="true">
+      {steps.map((st, i) => {
+        const x = i * (w + gp), cx = x + w / 2, k = stepLook(st);
+        return (
+          <g key={i} data-k={k}>
+            <rect x={(x + 0.6).toFixed(2)} y="0.6" width={(w - 1.2).toFixed(2)} height={h - 1.2} rx={Math.min(3.5, h * 0.24)} />
+            {k === 'proven' && <path d={`M${cx - q} ${c}l${q * 0.75} ${q * 0.8}l${q * 1.25} ${-q * 1.6}`} />}
+            {k === 'blocked' && <path d={`M${cx - q * 0.8} ${c - q * 0.8}l${q * 1.6} ${q * 1.6}m0 ${-q * 1.6}l${-q * 1.6} ${q * 1.6}`} />}
+          </g>
+        );
+      })}
+    </svg>
+  );
 }
 
 export const KEY_BAR: Progress = { done: 3, partial: 2, todo: 2, words: ['done', 'in progress', 'to do'] };

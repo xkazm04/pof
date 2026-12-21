@@ -1,183 +1,94 @@
 /**
- * A room's content at the Plan zoom (port of the prototype's `app.js` `roomContent`): each room picks what it shows
- * from its size on screen (tier and shape), measured, not guessed. Text never shrinks below 12 px; what does not fit
- * is left out, never squeezed.
+ * Draws a room at the Plan zoom from its fitted spec (`planFit.ts`): every line is drawn as it was measured, one element
+ * per line, so the browser neither wraps nor cuts a word.
  */
 import type { ReactNode } from 'react';
 import r from './Room.module.css';
-import { DemoTag, roomRail } from './bars';
+import { Meter, Pips } from './bars';
 import { GameImg } from './pictures';
-import { fmt, type RoomSummary } from './summary';
-import type { DemoAgent } from './types';
-import type { Shape } from './geometry';
+import { PLAN, NEEDS, type Body, type Note, type PlanSpec } from './planFit';
+import type { RoomSummary } from './summary';
 
-export interface RoomContent {
-  text: ReactNode;
-  body: ReactNode | null;
-  badge: ReactNode | null;
-  glyph: ReactNode | null;
-  rail: ReactNode | null;
-  /** The symbol's size for a big room (`--art`). */
-  art?: number;
-  nobody: boolean;
+/** One element per measured line; the space at a line's end keeps the words apart for copy, find and screen readers. */
+export const Lines = ({ t }: { t: readonly string[] }) => <>{t.map((l, i) => <span key={i} className={r.ln}>{i < t.length - 1 ? `${l} ` : l}</span>)}</>;
+
+export function NoteView({ n, glyph }: { n: Note; glyph: string }) {
+  if (n.kind === 'needs') return <span className={r.you}><i aria-hidden="true">!</i>{NEEDS}</span>;
+  if (n.kind === 'partial') return <span className={r.isnot}><i aria-hidden="true">{glyph}</i><span><Lines t={n.lines} /></span></span>;
+  if (n.kind === 'state') return <span className={r.word}><i aria-hidden="true">{glyph}</i>{n.lines[0]}</span>;
+  if (n.kind === 'blocked') return <span className={r.word}><i className={r.x} aria-hidden="true">{'\u00D7'}</i>{n.lines[0]}</span>;
+  return <span className={r.sub}><Lines t={n.lines} /></span>;
 }
 
-export interface ContentCtx { s: RoomSummary; W: number; H: number; tier: number; shape: Shape; agent?: DemoAgent; img: (path: string) => string }
-
-const isMeasured = (s: RoomSummary) => s.state === 'measured' || s.state === 'partial';
-
-export function StateWord({ s, tier }: { s: RoomSummary; tier: number }) {
-  return <span className={r.word}><i aria-hidden="true">{s.honest.glyph}</i>{tier < 2 ? s.honest.short : s.honest.word}</span>;
-}
-
-export function Flags({ s }: { s: RoomSummary }) {
-  if (!s.blocked && !s.waiting) return null;
+export function Figure({ f }: { f: NonNullable<PlanSpec['fig']> }) {
   return (
-    <span className={r.flags}>
-      {s.blocked > 0 && <span><span className={r.x}>{'\u00D7'}</span> {s.blocked} blocked</span>}
-      {s.waiting > 0 && <span>{'\u2504'} {s.waiting} waiting</span>}
+    <span className={r.fig} data-stack={f.stacked || undefined} style={{ height: f.px + (f.stacked ? 18 : 2) }}>
+      <b style={{ fontSize: f.px }}>{f.num}</b>{f.unit && <em>{f.unit}</em>}
     </span>
   );
 }
 
-export function AgentLine({ a }: { a: DemoAgent }) {
-  return <span className={r.agent}><DemoTag />{a.agent} {'\u00B7'} {a.role}, {a.minutes} min</span>;
+export function ActBars({ s, labels, counts }: { s: RoomSummary; labels: readonly string[] | null; counts?: boolean }) {
+  const acts = s.perAct ?? [], max = Math.max(...acts.map((x) => x.beats)) || 1;
+  return (
+    <span className={r.acts}>
+      {acts.map((a, i) => {
+        const beats = a.beats || 1, done = a.byState.done ?? 0, part = a.byState.partial ?? 0;
+        return (
+          <span key={a.id} title={`${a.label}: ${done} built, ${part} in progress, ${a.byState.todo ?? 0} to do`}>
+            <span className={r.col}>
+              <i style={{ height: `${((100 * a.beats) / max).toFixed(1)}%` }}>
+                <b style={{ height: `${((100 * done) / beats).toFixed(1)}%` }} />
+                <u style={{ bottom: `${((100 * done) / beats).toFixed(1)}%`, height: `${((100 * part) / beats).toFixed(1)}%` }} />
+              </i>
+            </span>
+            {labels && <small>{labels[i]}</small>}
+            {counts && <small><b>{done}</b>/{a.beats}</small>}
+          </span>
+        );
+      })}
+    </span>
+  );
 }
 
-/** The figure with as much of its unit as fits (stacked under it when allowed). */
-function Figure({ s, avail, numPx, canStack }: { s: RoomSummary; avail: number; numPx: number; canStack?: boolean }) {
-  if (s.value === undefined) return null;
-  let u = s.unit;
-  const room = avail - s.valueText.length * numPx - 6;
-  let stack = false;
-  if (u.length * 6.6 > room && canStack && u.length * 6.6 <= avail) stack = true;
-  else {
-    if (u.length * 6.6 > room) u = u.split(' ').pop() ?? '';
-    if (u.length * 6.6 > room) { if (canStack && u.length * 6.6 <= avail) stack = true; else u = ''; }
+function BodyView({ s, b, width, img }: { s: RoomSummary; b: Body; width: number; img: (p: string) => string }): ReactNode {
+  if (b.kind === 'steps') {
+    return (
+      <span className={r.steps}>
+        <span className={r.stepWords}>{b.words.map((w, i) => <span key={w} data-k={i ? (/blocked/.test(w) ? 'b' : 'w') : 'p'}>{w}</span>)}</span>
+        <Pips steps={s.steps ?? []} width={width} height={b.h} />
+      </span>
+    );
   }
-  return <span className={`${r.fig} ${stack ? r.stack : ''}`}><b>{s.valueText}</b>{u && <em>{u}</em>}</span>;
-}
-export const figureStacks = (s: RoomSummary, avail: number, numPx: number) => {
-  if (s.value === undefined) return false;
-  const room = avail - s.valueText.length * numPx - 6;
-  const u = s.unit, last = u.split(' ').pop() ?? '';
-  return (u.length * 6.6 > room && u.length * 6.6 <= avail) || (u.length * 6.6 > room && last.length * 6.6 > room && last.length * 6.6 <= avail);
-};
-
-function Thumbs({ s, cols, rows, img }: { s: RoomSummary; cols: number; rows: number; img: (p: string) => string }) {
-  const n = Math.min(s.images.length, cols * rows);
-  if (n < 1) return null;
-  const more = s.images.length - n;
-  const list = s.images.slice(0, more > 0 ? n - 1 : n);
+  if (b.kind === 'acts') return <span style={{ height: b.h, display: 'block' }}><ActBars s={s} labels={b.labels} /></span>;
+  if (b.kind === 'targets') {
+    return <span className={r.rows}>{b.rows.map((x) => <span key={x.k}><span>{x.k}</span><em data-s={x.ok ? 'p' : 'b'}>{x.v}</em></span>)}</span>;
+  }
   return (
     <>
-      <span className={r.real}>The game{'\u2019'}s own pictures</span>
-      <span className={r.thumbs} style={{ gridTemplateColumns: `repeat(${cols},1fr)` }}>
-        {list.map((im, i) => <span key={`${im.path}-${i}`}><GameImg src={img(im.path)} alt="" /></span>)}
-        {more > 0 && <span className={r.more}>+{more + 1}</span>}
+      {b.head && <span className={r.real}>The game{'\u2019'}s own pictures</span>}
+      <span className={r.thumbs} style={{ gridTemplateColumns: `repeat(${b.cols}, ${b.size}px)`, gridAutoRows: b.size }}>
+        {s.images.slice(0, b.show).map((im, i) => <span key={`${im.path}-${i}`}><GameImg src={img(im.path)} alt="" vacantClass={r.vacant} /></span>)}
+        {b.more > 0 && <span className={r.more}>+{b.more}</span>}
       </span>
     </>
   );
 }
 
-const pass = (better: string | undefined, v: number, t: number) => (better === 'lower' ? v <= t : v >= t);
-
-export function planContent({ s, W, H, tier, shape, agent, img }: ContentCtx): RoomContent {
-  const measured = isMeasured(s);
-  const label = s.label;
-  const glyph = s.state !== 'measured' ? <span className={r.glyph} aria-hidden="true">{s.honest.glyph}</span> : null;
-  const name = <span className={r.name} data-role="l0-room-name">{label}</span>;
-  let text: ReactNode = null, body: ReactNode | null = null, badge: ReactNode | null = null, art: number | undefined;
-  if (shape === 'sq') {
-    badge = s.value !== undefined ? <span className={r.badge} data-early={s.early || undefined}>{s.valueText}{s.early && tier >= 1 ? ' \u00B7 early' : ''}</span> : null;
-    text = (
-      <>
-        {name}
-        {!measured && tier >= 1 && H >= 92 && <StateWord s={s} tier={tier} />}
-        {s.state === 'partial' && H >= 100 && <span className={r.word}><i aria-hidden="true">{'\u25D0'}</i>Partial</span>}
-      </>
-    );
-  } else if (shape === 'wide') {
-    const head = s.state === 'partial' && H < 104
-      ? <>{name}<span className={r.fig}><b>{s.valueText}</b><em>{s.money ? 'USD' : s.unit.split(' ')[0]}</em></span><span className={`${r.isnot} ${r.one}`}>{'\u25D0'} {s.isNotShort}</span></>
-      : <>{name}<Figure s={s} avail={W - Math.min(H - 13, W * 0.4) - 34} numPx={H < 92 ? 11 : 13} /></>;
-    let more: ReactNode = null;
-    if (s.state === 'partial') { if (H >= 104) more = <span className={r.isnot}>{'\u25D0'} {s.isNot}</span>; }
-    else if (!measured) more = <><StateWord s={s} tier={tier} />{H >= 92 && <span className={r.sub}>{s.sub}</span>}</>;
-    else if (H >= 88 || tier >= 2) more = <span className={r.sub}>{s.sub}</span>;
-    const tw = W - (H - 13) - 30, tc = Math.max(2, Math.floor(tw / 46));
-    text = (
-      <>
-        {head}{more}
-        {tier >= 2 && <Flags s={s} />}
-        {tier >= 2 && s.images.length > 0 && <Thumbs s={s} cols={tc} rows={tier >= 3 ? 2 : 1} img={img} />}
-      </>
-    );
-  } else {
-    const artS = Math.round(Math.max(52, Math.min(H * 0.42, W * 0.36, tier >= 3 ? 170 : 130)));
-    art = artS;
-    const textW = Math.max(60, W - artS - 34), cpl = textW / 6.4;
-    const nameL = label.length * 8.4 > textW ? 2 : 1;
-    const subTxt = s.state === 'partial' ? s.isNot : s.sub;
-    const avail = H - 30;
-    let used = nameL * 19 + (s.value !== undefined ? 34 : 18) + (!measured ? 18 : 0);
-    const subH = Math.min(2, Math.ceil((subTxt || '').length / cpl)) * 16;
-    const figW = s.images.length || s.perAct || (s.steps && tier >= 2) || s.tech ? textW : Math.max(60, W - Math.round(Math.max(52, Math.min(H - 40, W * 0.44, tier >= 3 ? 220 : 170))) - 34);
-    if (figureStacks(s, figW, 17)) used += 15;
-    const fits = used + subH <= avail;
-    let more: ReactNode = null;
-    if (s.state === 'partial') more = <span className={r.isnot}>{'\u25D0'} {s.isNot}</span>;
-    else if (!measured) more = <><StateWord s={s} tier={tier} />{fits && <span className={r.sub}>{tier >= 2 && s.state !== 'decision-only' && s.note ? s.note : s.sub}</span>}</>;
-    else if (fits) more = <span className={r.sub}>{s.sub}</span>;
-    if (fits) used += subH;
-    text = <>{name}<Figure s={s} avail={figW} numPx={17} canStack />{more}{tier >= 1 && used + 18 <= avail && <Flags s={s} />}</>;
-    const textH = 8 + nameL * 19 + (s.value !== undefined ? 34 : 18) + subH + (s.blocked || s.waiting ? 18 : 0) + (agent && tier >= 2 ? 18 : 0);
-    const bodyH = H - Math.max(artS, textH) - 34, bodyW = W - 22;
-    if (s.images.length && bodyH > 40) {
-      let cols = Math.max(3, Math.floor(bodyW / (tier >= 3 ? 62 : 48)));
-      let size = (bodyW - (cols - 1) * 4) / cols;
-      let rows = Math.min(4, Math.floor((bodyH - 18) / (size + 4)));
-      if (rows < 1) { cols = Math.max(3, Math.floor(bodyW / 36)); size = (bodyW - (cols - 1) * 4) / cols; rows = bodyH - 18 >= size + 2 ? 1 : 0; }
-      if (rows > 0) body = <Thumbs s={s} cols={cols} rows={rows} img={img} />;
-    } else if (s.perAct && bodyH > 44) {
-      const max = Math.max(...s.perAct.map((x) => x.beats)) || 1;
-      body = (
-        <span className={r.acts}>
-          {s.perAct.map((a) => {
-            const d = (100 * (a.byState.done ?? 0)) / (a.beats || 1), p = (100 * (a.byState.partial ?? 0)) / (a.beats || 1);
-            return (
-              <div key={a.id}>
-                <i style={{ height: `${(100 * a.beats) / max}%` }}><b style={{ height: `${d}%` }} /><u style={{ bottom: `${d}%`, height: `${p}%` }} /></i>
-                {tier >= 2 && <small>{a.label.replace('Prologue', 'Pro.').replace('Clock-Out', 'C-O')}</small>}
-              </div>
-            );
-          })}
-        </span>
-      );
-    } else if (s.steps && tier >= 2 && bodyH > 60) {
-      const n = Math.min(s.steps.length, Math.floor((bodyH - 6) / 22));
-      body = (
-        <span className={r.steps}>
-          {s.steps.slice(0, n).map((x, i) => {
-            const cls = x.state === 'blocked' ? 'b' : x.state === 'waiting' ? 'w' : x.level === 'R4' || x.level === 'R5' ? 'p' : '';
-            const w = x.state === 'blocked' ? `\u00D7 ${x.level}` : x.state === 'waiting' ? `\u2504 ${x.level}` : x.level;
-            return <div key={i}><span>{x.step}</span><em data-s={cls}>{w}</em></div>;
-          })}
-        </span>
-      );
-    } else if (s.tech && tier >= 2 && bodyH > 50) {
-      const mm = s.area.metrics.filter((x) => typeof x.target === 'number' && typeof x.value === 'number').slice(0, Math.floor((bodyH - 6) / 22));
-      body = (
-        <span className={r.steps}>
-          {mm.map((x, i) => {
-            const ok = pass(x.better, x.value as number, x.target as number);
-            return <div key={i}><span>{x.label}</span><em data-s={ok ? 'p' : 'b'}>{ok ? '\u2713 ' : '\u00D7 '}{fmt(x.value as number)} {x.unit ?? ''}</em></div>;
-          })}
-        </span>
-      );
-    }
-    if (!body) art = Math.round(Math.max(52, Math.min(H - 40, W * 0.44, tier >= 3 ? 220 : 170)));
-  }
-  if (agent && (tier >= 2 || (shape === 'wide' && H >= 100))) text = <>{text}<AgentLine a={agent} /></>;
-  return { text, body, badge, glyph, rail: roomRail(s), art, nobody: shape === 'big' && !body };
+/** Everything on the card but the symbol. */
+export function PlanContent({ s, spec, W, img }: { s: RoomSummary; spec: PlanSpec; W: number; img: (p: string) => string }) {
+  const g = s.honest.glyph;
+  return (
+    <>
+      <span className={r.text}>
+        <span className={r.name} data-role="l0-room-name" style={{ fontSize: spec.name.px, lineHeight: `${spec.name.lh}px` }}><Lines t={spec.name.lines} /></span>
+        {spec.fig && <Figure f={spec.fig} />}
+        {spec.notes.map((n) => <NoteView key={n.kind} n={n} glyph={g} />)}
+      </span>
+      {spec.body && <span className={r.body}><BodyView s={s} b={spec.body} width={W - 2 * PLAN.padX} img={img} /></span>}
+      {spec.bar && <span className={r.bar}><Meter r={s} /></span>}
+      {spec.badge && <span className={r.badge}>{spec.badge}</span>}
+      {spec.mark ? <span className={r.mark} aria-hidden="true">!</span> : spec.glyph && <span className={r.glyph} aria-hidden="true">{g}</span>}
+    </>
+  );
 }

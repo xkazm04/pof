@@ -6,11 +6,11 @@
  */
 import { useLayoutEffect, useRef } from 'react';
 import t from './Tip.module.css';
-import { DemoTag } from './bars';
+import { DemoTag, Meter } from './bars';
 import { ArtImg } from './pictures';
 import { variantFor, type ArtResolver } from './symbols';
 import type { Rect, Size, Level } from './geometry';
-import type { RoomSummary } from './summary';
+import { tally, type RoomSummary } from './summary';
 import type { DemoAgent, RoomFlags } from './types';
 
 export interface PlanTipProps {
@@ -25,7 +25,7 @@ export interface PlanTipProps {
 }
 
 export function PlanTip({ s, groupLabel, flags, agent, level, art, anchor, stage }: PlanTipProps) {
-  const el = useRef<HTMLDivElement>(null);
+  const el = useRef<HTMLDivElement>(null), steps = s.steps?.length ? tally(s.steps) : null;
   useLayoutEffect(() => {
     const tip = el.current;
     if (!tip) return;
@@ -38,14 +38,17 @@ export function PlanTip({ s, groupLabel, flags, agent, level, art, anchor, stage
     tip.style.top = `${y}px`;
   }, [anchor, stage, s]);
   return (
-    <div ref={el} className={t.tip} role="tooltip">
+    <div ref={el} className={t.tip} role="tooltip" aria-hidden="true">
       <div className={t.h}>
         <ArtImg art={art} symbol={s.symbol} variant={variantFor(s.state)} />
         <div><b>{s.label}</b><div className={t.st}>{s.honest.glyph} {s.honest.word} {'\u00B7'} {groupLabel} wing</div></div>
       </div>
       {s.value !== undefined && <div className={t.fig}><strong>{s.valueText}</strong>{s.unit}</div>}
-      {s.state === 'partial' ? <div>{'\u25D0'} {s.isNot}</div> : <div>{s.sub}{s.early ? ' \u00B7 early pipeline, the count is not coverage' : ''}</div>}
-      {s.blocked > 0 && <div className={t.bad}>{'\u00D7'} {s.blocked} blocked steps{s.waiting ? ` \u00B7 \u2504 ${s.waiting} waiting` : ''}</div>}
+      {s.state === 'partial' && <div>{'\u25D0'} {s.isNot}</div>}
+      {s.state !== 'partial' && s.sub && <div>{s.sub}{s.early ? '. One entry only: the count is not coverage' : ''}</div>}
+      {s.steps && s.steps.length > 0 && <div className={t.bar}><Meter r={s} /></div>}
+      {!!steps?.blocked && <div className={t.bad}>{'\u00D7'} {steps.blocked} blocked: a check or judge turned the work down</div>}
+      {!!steps?.waiting && <div>{steps.waiting} not checked yet</div>}
       {flags?.needs && <div className={t.you}>! A problem here needs you</div>}
       {!!flags?.held && <div>{'\u2192'} An agent holds {flags.held} {flags.held === 1 ? 'problem' : 'problems'} here</div>}
       {s.images.length > 0 && <div>{s.images.length} of the game{'\u2019'}s own pictures{level === 'detail' ? '' : ', shown at Detail'}</div>}
