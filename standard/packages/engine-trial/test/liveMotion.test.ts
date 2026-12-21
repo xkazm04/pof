@@ -51,6 +51,10 @@ it('returns control after the catch and carries a late press into the next gathe
     path.push(x.collider.center);
     const paired = reference.tick(input);
     if (i===74) {
+      // The jog is still blended with the roll for this tick. Turning
+      // already changes the path before the last recovery key.
+      expect(x.state).toMatch(/^roll\./);
+      expect(x.root[2]).toBeLessThan(paired.root[2]-0.012);
       for (let j=0;j<y.skin.matrices.length;j++) response += Math.abs(y.skin.matrices[j]-paired.skin.matrices[j]);
     }
     if (i>90 && y.state.startsWith('roll.')) repeated = true;

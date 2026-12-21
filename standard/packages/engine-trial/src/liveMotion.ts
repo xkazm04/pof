@@ -8,7 +8,7 @@ import { orient, worldRows, type Skin } from './liveSkin.ts';
 import { advanceStride, jogging, startStride, trackHeight, type Travel } from './liveStride.ts';
 import { bank, clamp, ease, local, mix, pitch, plus, setLocal } from './liveLimb.ts';
 import { rollFilter } from './liveFilter.ts';
-import { angle, clock, duration, launch, rollPhase, type Roll } from './liveRoll.ts';
+import { angle, clock, duration, launch, redirect, resume, rollPhase, type Roll } from './liveRoll.ts';
 
 function recoil(p: Pose, from: XZ, heading: number, age: number) {
   const impulse = ease(0, 5, age) * ease(23, 5, age);
@@ -49,7 +49,6 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     const target = Math.hypot(...input.stick);
     const heading = target > 0.01 ? Math.atan2(...input.stick) : t.yaw;
     if (roll && roll.age === duration+roll.gather) {
-      stride = roll.recovery;
       roll = undefined;
     }
     if (input.roll) {
@@ -63,9 +62,12 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       turnRate = 0;
     }
     if (input.hit) hit = { from: input.hit.from, age: 0 };
-    if (roll) {
-      Object.assign(t,roll.along(++roll.age));
+    if (roll) roll.age++;
+    const age = roll ? clock(roll) : 0;
+    if (roll && age <= resume) {
+      Object.assign(t,roll.along(roll.age));
     } else {
+      if (roll) stride = roll.live;
       // Brake before reaching the desired direction. The swing foot can
       // follow a changing goal, but an instantaneous turn changes its
       // landing position discontinuously.
@@ -82,9 +84,11 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       advanceStride(rig, world, t, stride, error-turnRate,turnRate);
     }
     const ground = world.near(t.x, t.z, 3.6);
-    const age = roll ? clock(roll) : 0;
     const blend = ease(0,10,age)*ease(60,49,age);
     const pose = roll ? predict() : jogging(rig, ground, t, stride);
+    if (roll && age > resume) {
+      redirect(pose,roll.straight[age-resume-1],jogging(rig,ground,t,stride));
+    }
     previous = last;
     last = { root: { rotation:pose.root.rotation, position: [...pose.root.position] }, local:pose.local.slice() };
     if (dipAge < 16) {

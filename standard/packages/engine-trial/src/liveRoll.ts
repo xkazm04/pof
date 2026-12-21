@@ -1,6 +1,6 @@
 import { forward } from './liveFK.ts';
 import {
-  blendPoses, centreOfMass, JOINT_INDEX, JOINT_NAMES, quatFromTo, quatMultiply, quatRotate,
+  blendPoses, centreOfMass, JOINT_INDEX, JOINT_NAMES, quatConjugate, quatFromTo, quatMultiply, quatRotate,
   quatSlerp, type JointName, type Pose, type RigInstance, type Vec3,
 } from '@pof-std/engine-motion';
 import { DEG, type playback, type Side } from './rollScore.ts';
@@ -27,6 +27,7 @@ export function mirror(pose: Pose) {
 
 export const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const duration = 60;
+export const resume = 56;
 export function clock(roll: Roll) {
   const { age, gather } = roll;
   return age - gather*ease(0,12+gather,age);
@@ -101,6 +102,7 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
   recovery.feet[lead] = landing;
   return {
     along, lead, retain, brake, entry, travelling, recovery, takeoff, landing, initial, last, next,
+    live:strideCopy(recovery), straight:[] as Pose[],
     age:0, gather, incoming:footPhase(stride.phase,lead), turn:delta,
   };
 }
@@ -249,9 +251,26 @@ export function rolling(
   }
   if (u > 35) {
     if (roll.age > 48+roll.gather) advanceStride(r,world,t,roll.recovery);
-    const p = u < 48 ? pose : blendPoses(pose,jogging(r,world,t,roll.recovery),ease(48,duration,u));
+    // The filter plans the end of the roll in advance. Keep the two
+    // anchors and goals at handover for the live input stream.
+    if (u === resume) roll.live = strideCopy(roll.recovery);
+    const jog = u < 48 ? undefined : jogging(r,world,t,roll.recovery);
+    if (u > resume && jog) roll.straight[u-resume-1] = jog;
+    const p = !jog ? pose : blendPoses(pose,jog,ease(48,duration,u));
     catchLegs(p,r,roll);
     return p;
   }
   return pose;
+}
+
+/** Keep the residual of the roll over the new jog. Blending towards a
+ * turning jog from scratch would delay the first acceleration, then
+ * sweep the extremities through the remaining angle in a single tick. */
+export function redirect(result: Pose, straight: Pose, live: Pose) {
+  result.root.position = plus(result.root.position,minus(live.root.position,straight.root.position));
+  result.root.rotation = live.root.rotation;
+  for (const joint of JOINT_NAMES) {
+    const residual = quatMultiply(quatConjugate(local(straight,joint)),local(result,joint));
+    setLocal(result,joint,quatMultiply(local(live,joint),residual));
+  }
 }
