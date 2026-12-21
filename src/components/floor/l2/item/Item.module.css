@@ -1,0 +1,44 @@
+/* The item page: the tooltip as the player reads it, the item against its peers, affix slots, price and power. Tokens only. */
+.top { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 26px clamp(24px, 2.6vw, 52px); align-items: start; }
+
+/* the tooltip: a card in the page's own ink, lit like an in-game panel */
+.tip { background: var(--ink); color: var(--paper); border-radius: var(--radius-m); padding: 6px; box-shadow: var(--shadow-2); }
+.tipInner { border: 1px solid color-mix(in srgb, var(--paper) 30%, transparent); border-radius: calc(var(--radius-m) - 2px); padding: 17px 18px 15px; text-align: center; font-size: 15px; line-height: 1.4; }
+.tip h2 { font: 400 clamp(22px, 1.7vw, 30px)/1.12 var(--font-display); }
+.type { font: 600 13px/1.35 var(--font-label); color: color-mix(in srgb, var(--paper) 74%, var(--ink)); margin-top: 4px; }
+.rule { height: 1px; margin: 12px 0; border: 0; background: linear-gradient(to right, transparent, color-mix(in srgb, var(--paper) 46%, transparent), transparent); }
+.lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.lines li[data-role=base] { font-weight: 600; }
+.lines li:not([data-role=base]) { color: color-mix(in srgb, var(--accent) 34%, var(--paper)); }
+.lines li[data-role=rule] { font-style: italic; }
+.lines small { display: block; color: color-mix(in srgb, var(--paper) 70%, var(--ink)); font-size: 12px; }
+.flavour { font-style: italic; font-size: 14px; color: color-mix(in srgb, var(--paper) 80%, var(--ink)); }
+.foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; font: 600 12px/1.5 var(--font-label); color: color-mix(in srgb, var(--paper) 74%, var(--ink)); }
+.basis { margin-top: 9px; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+
+/* peers: one row per figure, the chosen one drawn as ranked bars below */
+.stats { list-style: none; margin: 0 0 16px; padding: 0; display: grid; }
+.stats li { border-top: var(--rim); }
+.stats li:last-child { border-bottom: var(--rim); }
+.top .stat { width: 100%; display: grid; grid-template-columns: minmax(6.5rem, 1fr) 4.6rem minmax(0, 1.6fr) minmax(6.5rem, auto); gap: 14px; align-items: center; min-height: 40px; padding: 4px 8px; font-size: 14px; text-align: left; }
+.top button.stat:hover { background: var(--tint); }
+.top button.stat[aria-pressed=true] { background: var(--tint); box-shadow: inset 3px 0 0 var(--accent); }
+.stat b { font: 700 16px/1.2 var(--font-label); }
+.stat > span:last-child { text-align: right; color: var(--ink-2); font: 600 13px/1.3 var(--font-label); }
+.strip { position: relative; height: 18px; margin: 0 6px; }
+.strip::before { content: ""; position: absolute; inset: 50% 0 auto; height: 1px; background: var(--line-2); }
+.strip i { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 45%, var(--paper)); box-shadow: 0 0 0 2px var(--softer); }
+.strip i[data-me] { width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; background: var(--accent); z-index: 1; }
+
+/* affix slots */
+.slots { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.slot { min-width: 140px; padding: 10px 13px; border: 1px dashed var(--line-2); border-radius: var(--radius-s); font-size: 14px; background: var(--paper); }
+.slot[data-used] { border-style: solid; border-color: var(--accent); }
+.slot small { display: block; font-size: 12px; }
+.slot b { display: block; font: 680 14px/1.35 var(--font-label); }
+.families td i { font-style: normal; font-size: 12px; color: var(--ink-3); display: block; }
+.families td[data-open] { background: var(--tint); }
+.sum { margin-top: 10px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+
+@container desk (max-width: 1180px) { .top { grid-template-columns: minmax(270px, 320px) minmax(0, 1fr); } .top .stat { grid-template-columns: minmax(6rem, 1fr) 3.8rem minmax(0, 1fr) auto; gap: 10px; } }
+@container desk (max-width: 720px) { .top { grid-template-columns: minmax(0, 1fr); } }

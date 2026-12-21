@@ -1,0 +1,57 @@
+/** A vendor: what is on the shelf at what price, the rules every price follows, and what standing is worth. */
+import type { VendorSheet } from '@/lib/floor/model/l2/tableSheets';
+import { Section, StatStrip } from '../parts';
+import { fmt } from './common/Bars';
+import c from './common/Rules.module.css';
+
+const gold = (n: number | undefined) => (n === undefined ? <small>none</small> : fmt(n));
+
+export default function Vendor({ x, onOpen }: { x: VendorSheet; onOpen: (kind: string, key: string) => void }) {
+  const goods = x.standingGoods ?? [];
+  return (
+    <>
+      <Section title="On the shelf" count={`${x.stock.length} goods, prices in gold`} dataRole="stock">
+        {x.stock.length ? (
+          <div className={c.scrollX}>
+            <table className={c.table}>
+              <caption hidden>Stock and prices</caption>
+              <thead><tr><th scope="col">Item</th><th scope="col">In stock</th><th scope="col">You pay</th><th scope="col">Hours of play to afford</th><th scope="col">Vendor paid</th><th scope="col">Buys it from you at</th><th scope="col">Full repair</th></tr></thead>
+              <tbody>
+                {x.stock.map((r) => (
+                  <tr key={r.name}>
+                    <td>{r.ref ? <button type="button" className={c.inline} onClick={() => onOpen(r.ref?.kind ?? '', r.ref?.key ?? '')}>{r.name}</button> : <b>{r.name}</b>}
+                      <small>{[r.rarity, r.itemLevel !== undefined ? `item level ${r.itemLevel}` : undefined, r.rotating ? 'takes turns in one slot' : undefined, r.needs ? `needs standing ${r.needs}` : undefined].filter(Boolean).join(', ')}</small></td>
+                    <td>{r.qty}</td><td><b>{fmt(r.list)}</b></td><td>{r.hours !== undefined ? fmt(r.hours) : <small>not worked out</small>}</td><td>{gold(r.cost)}</td><td>{gold(r.buys)}</td><td>{gold(r.repair)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className={c.lead}>No stock is written yet.</p>}
+      </Section>
+      {x.rules.length ? (
+        <Section title="Price rules">
+          <StatStrip items={x.rules.map((r) => ({ label: r.label, value: r.value, note: r.note }))} />
+          <ul className={c.small} style={{ marginTop: 10, columns: 2, columnGap: 32, paddingLeft: 18 }}>{x.rules.map((r) => <li key={r.label}><b>{r.label}:</b> {r.note}</li>)}</ul>
+        </Section>
+      ) : null}
+      {x.standing ? (
+        <Section title="What standing is worth" count="discount off the list price" dataRole="standing">
+          <div className={c.scrollX}>
+            <table className={c.table}>
+              <caption hidden>Prices at each standing</caption>
+              <thead><tr><th scope="col">Standing</th><th scope="col">Discount</th>{goods.map((g) => <th key={g} scope="col">{g}</th>)}</tr></thead>
+              <tbody>
+                {x.standing.map((t) => (
+                  <tr key={t.tier}><td><b>{t.tier}</b></td>
+                    {t.trade ? <><td>{t.discountPct ? `${t.discountPct}%` : 'none'}</td>{goods.map((g, i) => <td key={g}>{gold(t.prices[i])}</td>)}</> : <td colSpan={1 + goods.length}>Will not trade</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+      ) : null}
+    </>
+  );
+}

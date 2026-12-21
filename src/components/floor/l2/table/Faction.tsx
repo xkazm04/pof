@@ -1,0 +1,65 @@
+'use client';
+
+/** A faction: the standing ladder (pick a rung to hear how they greet you and what it grants), and every act that moves it. */
+import { useState } from 'react';
+import type { FactionSheet } from '@/lib/floor/model/l2/tableSheets';
+import { Section } from '../parts';
+import { fmt } from './common/Bars';
+import c from './common/Rules.module.css';
+import s from './Sheets.module.css';
+
+const pts = (n: number) => fmt(n).replace('-', '\u2212');
+
+export default function Faction({ x, onOpen }: { x: FactionSheet; onOpen: (kind: string, key: string) => void }) {
+  const start = Math.max(0, x.ladder.findIndex((t) => t.from <= 0 && t.to >= 0));
+  const [at, setAt] = useState(start);
+  const t = x.ladder[at];
+  const top = Math.max(...x.moves.filter((m) => !m.sets).map((m) => Math.abs(m.delta)), 1);
+  return (
+    <>
+      <Section title="Standing ladder" count={`${x.ladder.length} ranks, in points`} dataRole="ladder">
+        {t ? (
+          <>
+            <div className={s.rungs} role="group" aria-label="Standing">
+              {x.ladder.map((r, i) => (
+                <button key={r.tier} type="button" aria-pressed={i === at} onClick={() => setAt(i)}>
+                  <b>{r.tier}</b><small>{pts(r.from)}<br />to {pts(r.to)}</small><small>{r.trade ? (r.discountPct ? `${r.discountPct}% off` : 'List price') : 'No trade'}</small>
+                </button>
+              ))}
+            </div>
+            <div className={s.rung} aria-live="polite">
+              <div>{t.greeting ? <><p className={s.greet}>{'\u201C'}{t.greeting}{'\u201D'}</p><small>How they greet you{t.mood ? `, ${t.mood}` : ''}</small></> : <p>No greeting is written for this rank.</p>}</div>
+              <div>
+                {t.label ? <p><b>{t.label}</b></p> : null}
+                {t.reward ? <p>{t.reward}</p> : null}
+                {t.decayPerDay ? <p>Fades by {t.decayPerDay} points a day.</p> : null}
+              </div>
+            </div>
+          </>
+        ) : <p className={c.lead}>No ranks are written yet.</p>}
+      </Section>
+      <Section title="What moves it" count={`${x.moves.length} acts`} dataRole="moves">
+        <ul className={s.moves}>
+          {x.moves.map((m) => (
+            <li key={m.action}>
+              <span>{m.action}<small>{[m.often, m.from ? `from ${m.from} up` : undefined].filter(Boolean).join('; ')}</small></span>
+              <span className={s.diverge} aria-hidden="true">{m.sets || m.delta === 0 ? null : <i data-up={m.delta > 0 || undefined} data-down={m.delta < 0 || undefined} style={{ width: `${(Math.abs(m.delta) / top) * 50}%` }} />}</span>
+              <b>{m.sets ? `to ${pts(m.delta)}` : m.delta === 0 ? 'no points' : `${m.delta > 0 ? '+' : ''}${pts(m.delta)}`}</b>
+            </li>
+          ))}
+        </ul>
+        <p className={c.small} style={{ marginTop: 10 }}>Right of the line gains standing, left loses it. {'\u201C'}To{'\u201D'} means the act sets the score, whatever it was before.</p>
+      </Section>
+      {x.members.length ? (
+        <Section title="Who speaks for them" count={x.members.length}>
+          <div className={c.scrollX}>
+            <table className={c.table}>
+              <caption hidden>Members</caption>
+              <tbody>{x.members.map((m) => <tr key={m.name}><td>{m.ref ? <button type="button" className={c.inline} onClick={() => onOpen(m.ref?.kind ?? '', m.ref?.key ?? '')}>{m.name}</button> : <b>{m.name}</b>}</td><td data-left="">{m.role}</td><td data-left="">{m.post}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </Section>
+      ) : null}
+    </>
+  );
+}
