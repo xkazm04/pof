@@ -18,9 +18,9 @@ const NOTE = /\s+- owner note: ([\s\S]+)$/i;
 const NAMES = new Map(DEFAULT_DIMENSIONS.dimensions.map((d) => [d.id, d.label]));
 const IDS = /\b(?:vision|play|story|systems|look|tech|ship|rights)\.[a-z][A-Za-z]+\b/g;
 
-/** Decision ids in free text as their names (`vision.audience picked B` -> `\u201CAudience\u201D picked B`). */
+/** Free text for a reader: code ticks and ASCII arrows go, decision ids read as their names (`vision.audience picked B` -> `\u201CAudience\u201D picked B`). */
 export function plainIds(text: string): string {
-  return text.replace(IDS, (id) => (NAMES.has(id) ? `\u201C${NAMES.get(id)}\u201D` : id));
+  return text.replace(/`/g, '').replace(/ -> /g, ' \u2192 ').replace(IDS, (id) => (NAMES.has(id) ? `\u201C${NAMES.get(id)}\u201D` : id));
 }
 
 export function parseRuling(raw: string): Ruling {

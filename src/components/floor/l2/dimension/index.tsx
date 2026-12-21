@@ -14,7 +14,7 @@ import type { DeskContext } from '../L2Page';
 import { RecordHead, ScrollBox, Section, XLink, plain, type StatItem } from '../parts';
 import { BASIS_TITLE, historyLines, longDate, person, rulingSize, standing, whoWords } from './words';
 import { DecisionMark, DecisionRow } from './DecisionMark';
-import { HistoryList, OptionRounds, ProblemList } from './sections';
+import { HistoryList, OptionRounds, PickedPicture, ProblemList } from './sections';
 import s from './dimension.module.css';
 
 export default function DimensionPage({ ctx, item }: { ctx: DeskContext; item: DimensionItem }) {
@@ -39,12 +39,13 @@ export default function DimensionPage({ ctx, item }: { ctx: DeskContext; item: D
         <main className={s.main}>
           <ScrollBox label="More">
             <Ruling item={item} waiting={waiting} onHall={hall} />
-            {item.rounds.length > 0 && <OptionRounds item={item} media={ctx} />}
+            {item.rounds.length > 0 && <OptionRounds item={item} ctx={ctx} />}
             {family && <Family item={item} go={go} />}
           </ScrollBox>
         </main>
         <div className={s.side}>
           <ScrollBox label="More">
+            <PickedPicture item={item} ctx={ctx} />
             <ProblemList item={item} />
             <Reach item={item} ctx={ctx} go={go} />
             {brief && <HistoryList item={item} />}

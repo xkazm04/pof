@@ -1,5 +1,7 @@
 /** The decision page's lists: problems and checks, the Studio rounds it was picked from, and its history. */
+import { useState, type ReactNode } from 'react';
 import type { DimensionItem } from '@/lib/floor/model/l2/dimension';
+import { Icon } from '../../media/Icon';
 import type { DeskContext } from '../L2Page';
 import { Section, StateLine, plain } from '../parts';
 import { historyLines, longDate, person } from './words';
@@ -40,34 +42,72 @@ export function ProblemList({ item }: { item: DimensionItem }) {
   );
 }
 
-export function OptionRounds({ item, media }: { item: DimensionItem; media: DeskContext }) {
-  const rounds = [...item.rounds].reverse();
+type Round = DimensionItem['rounds'][number];
+
+/** The round it was picked in (else the newest) is open; the others are folded, so their pictures load when asked for. */
+export function OptionRounds({ item, ctx }: { item: DimensionItem; ctx: DeskContext }) {
+  const lead = item.rounds.find((r) => r.options.some((o) => o.picked)) ?? item.rounds[item.rounds.length - 1];
+  const rest = item.rounds.filter((r) => r !== lead).reverse();
   return (
     <>
-      {rounds.map((r) => (
-        <Section key={r.n} title={item.rounds.length > 1 ? `Options, round ${r.n}` : 'Options it was picked from'} count={r.options.length} dataRole="dimension-round">
-          <ul className={s.options}>
-            {[...r.options].sort((a, b) => Number(b.picked) - Number(a.picked)).map((o) => (
-              <li key={o.label} data-picked={o.picked || undefined}>
-                {o.image && (
-                  <button type="button" className={s.picture} aria-label={`Enlarge option ${o.label}`} onClick={() => media.dialog(`Option ${o.label}`, <Picture src={o.image ?? ''} alt={o.summary} />, 'loupe')}>
-                    <Picture src={o.image} alt="" />
-                  </button>
-                )}
-                <div>
-                  <b>{o.label}</b>
-                  {o.picked && <em>Picked</em>}
-                  {!o.picked && o.recommended && <em>Recommended by the agent</em>}
-                  {!o.picked && o.kept && <em>Kept</em>}
-                </div>
-                <p>{plain(o.summary)}</p>
-                {o.note && <p className={s.optNote}>Your note: {plain(o.note)}</p>}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ))}
+      <Section title={rest.length ? `Options, round ${lead.n}` : 'The options'} count={lead.options.length} dataRole="dimension-round"><Options r={lead} ctx={ctx} /></Section>
+      {rest.length > 0 && <div className={s.older}>{rest.map((r) => <LazyFold key={r.n} title={`Round ${r.n}, ${r.options.length} ${r.options.length === 1 ? 'option' : 'options'}`}><Options r={r} ctx={ctx} /></LazyFold>)}</div>}
     </>
+  );
+}
+
+function LazyFold({ title, children }: { title: string; children: ReactNode }) {
+  const [seen, setSeen] = useState(false);
+  return (
+    <details onToggle={(e) => { if (e.currentTarget.open) setSeen(true); }}>
+      <summary>{title}<Icon name="more" /></summary>
+      <div>{seen ? children : null}</div>
+    </details>
+  );
+}
+
+function Options({ r, ctx }: { r: Round; ctx: DeskContext }) {
+  return (
+    <>
+      {r.options.some((o) => o.image) && <p className={s.conceptNote}>{CONCEPT}</p>}
+      <ul className={s.options}>
+        {[...r.options].sort((a, b) => Number(b.picked) - Number(a.picked)).map((o) => (
+          <li key={o.label} data-picked={o.picked || undefined}>
+            {o.image && <Enlarge src={o.image} label={o.label} summary={o.summary} ctx={ctx} />}
+            <div>
+              <b>{o.label}</b>
+              {o.picked && <em>Picked</em>}
+              {!o.picked && o.recommended && <em>The agent&rsquo;s advice</em>}
+              {!o.picked && o.kept && <em>Kept</em>}
+            </div>
+            <p>{plain(o.summary)}</p>
+            {o.note && <p className={s.optNote}>Your note: {plain(o.note)}</p>}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+const CONCEPT = 'Pictures made to choose from, not taken from the game.';
+
+/** The picture of the option that won. */
+export function PickedPicture({ item, ctx }: { item: DimensionItem; ctx: DeskContext }) {
+  const won = item.rounds.flatMap((r) => r.options).find((o) => o.picked && o.image);
+  if (!won?.image) return null;
+  return (
+    <figure className={s.concept}>
+      <Enlarge src={won.image} label={won.label} summary={won.summary} ctx={ctx} />
+      <figcaption>Option {won.label}, the one picked. Made to choose from, not taken from the game.</figcaption>
+    </figure>
+  );
+}
+
+function Enlarge({ src, label, summary, ctx }: { src: string; label: string; summary: string; ctx: DeskContext }) {
+  return (
+    <button type="button" className={s.picture} aria-label={`Enlarge option ${label}`} onClick={() => ctx.dialog(`Option ${label}`, <Picture src={src} alt={summary} />, 'loupe')}>
+      <Picture src={src} alt="" />
+    </button>
   );
 }
 

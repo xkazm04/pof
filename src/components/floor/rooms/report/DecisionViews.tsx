@@ -54,15 +54,14 @@ export function VisionView({ room, list }: { room: string; list: readonly RoomDe
   );
 }
 
+/** A room of a few decisions: each in full, the question at its left. */
 export function DecisionSheets({ room, list }: { room: string; list: readonly RoomDecision[] }) {
   return (
     <div className={s.sheets} data-count={list.length}>
       {list.map((d) => (
-        <button key={d.key} type="button" className={`${s.card} ${s.sheet}`} data-role="l1-decision" onClick={() => openDecision(room, d.key)}>
-          <header><h2>{d.title}</h2><StatePill raw={d.state} /></header>
-          {d.question && <p className={s.question}>{d.question}</p>}
+        <button key={d.key} type="button" className={`${s.card} ${s.sheet}`} data-role="l1-decision" data-short={(d.text?.length ?? 0) < 190 || undefined} onClick={() => openDecision(room, d.key)}>
+          <span><h2>{d.title}</h2>{d.question && <span className={s.question}>{d.question}</span>}<StatePill raw={d.state} /></span>
           <Words d={d} className={s.ruling} />
-          <footer>Open the decision<Icon name="right" size={14} /></footer>
         </button>
       ))}
     </div>

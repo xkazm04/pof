@@ -46,7 +46,6 @@ export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, s
   const reset = () => { onQuery(''); onInfo('all'); };
   const word = (DECISION_STATE as Readonly<Record<string, { word: string }>>)[info]?.word ?? cap(info);
 
-  const lone = few && all.length === 1;
   const later = <NotMeasured purpose={roomPurpose(collection.node, collection.title)} />;
 
   let body;
@@ -55,8 +54,7 @@ export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, s
   else if (!all.length) body = <PlainRecord collection={collection} query={query} />;
   else if (!list.length) body = <div className={s.lines}><NoMatch onReset={reset} /></div>;
   else if (collection.node === 'vision') body = <VisionView room={collection.node} list={list} />;
-  else if (lone) body = <div className={v.single}><DecisionSheets room={collection.node} list={list} />{later}</div>;
-  else if (few) body = <DecisionSheets room={collection.node} list={list} />;
+  else if (few) body = <div className={v.few}><DecisionSheets room={collection.node} list={list} />{later}</div>;
   else body = <div className={v.pane}>{decisionGroups(list).map((g) => <DecisionGroup key={g.area} room={collection.node} {...g} />)}</div>;
 
   return (
@@ -67,7 +65,7 @@ export function ReportView({ collection, unmeasured, info, onInfo, q, onQuery, s
         {all.length > 0 && !tech && !spend && <Tally gameId={collection.gameId} list={all} />}
       </div>
       {body}
-      {(unmeasured || few) && all.length > 0 && !tech && !lone && later}
+      {unmeasured && all.length > 0 && !tech && !few && later}
     </div>
   );
 }
