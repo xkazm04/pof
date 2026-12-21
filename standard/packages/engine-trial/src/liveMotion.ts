@@ -241,8 +241,10 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     if (input.hit) hit = { from: input.hit.from, age: 0 };
     if (roll) roll.age++;
     const age = roll ? clock(roll) : 0;
+    let ground: Ground;
     if (roll && age <= resume) {
       Object.assign(t,roll.along(roll.age));
+      ground = world.near(t.x,t.z,3.6);
     } else {
       if (roll) stride = roll.live;
       // Brake before reaching the desired direction. The swing foot can
@@ -264,9 +266,9 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       t.speed += clamp(bendSpeed-t.speed,-0.18,0.18);
       t.x += Math.sin(t.yaw)*t.speed/60;
       t.z += Math.cos(t.yaw)*t.speed/60;
-      advanceStride(rig, world, t, stride, error-turnRate,turnRate);
+      ground = world.near(t.x,t.z,3.6);
+      advanceStride(rig,ground,t,stride,error-turnRate,turnRate);
     }
-    const ground = world.near(t.x, t.z, 3.6);
     const blend = ease(0,10,age)*ease(60,49,age);
     const ahead = roll && age<=52 ? preview(roll) : undefined;
     const pose = ahead?.pose ?? (roll ? predict() : jogging(rig, ground, t, stride));

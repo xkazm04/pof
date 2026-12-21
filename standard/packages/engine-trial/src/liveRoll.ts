@@ -110,13 +110,14 @@ export function launch(r: RigInstance, world: Ground, start: Travel, stride: Str
     }
   }
   const landing = point(46+gather,0.425,0.11);
-  const initial = jogging(r,world,start,stride);
+  const patch = world.near(start.x,start.z,4);
+  const initial = jogging(r,patch,start,stride);
   const last = forward(initial,r);
   const ahead = offset(start,0,start.speed/60);
   const aheadT = { ...start, x:ahead[0], z:ahead[2] };
   const walk = strideCopy(stride);
-  advanceStride(r,world,aheadT,walk);
-  const next = forward(jogging(r,world,aheadT,walk),r);
+  advanceStride(r,patch,aheadT,walk);
+  const next = forward(jogging(r,patch,aheadT,walk),r);
   if (!retain && !brake && stride.goal[lead].position[1]-takeoff.position[1]>0.09) {
     // When the swinging boot has crossed the face already, finish
     // its approach on the high side before changing direction.
@@ -230,7 +231,7 @@ export function plantTime(roll: Roll) {
   return roll.retain ? 0 : clamp((2-roll.incoming)*9 + Math.abs(roll.turn)*0.43,6.9,8.7);
 }
 
-function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
+function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog?: Pose) {
   const u = clock(roll);
   const { lead, takeoff, retain, incoming, last } = roll;
   const still = ease(2.1,0.35,roll.travelling.speed);
@@ -266,7 +267,7 @@ function entryLegs(pose: Pose, r: RigInstance, roll: Roll, jog: Pose) {
   }
   target.position[1] += 0.126*ease(11.5,17,u);
   plantLeg(pose,r,lead,target,-lift,ease(19,12,u));
-  if (!retain && u < 13) {
+  if (!retain && jog && u < 12) {
     const other = lead === 'r' ? 'l' : 'r';
     const contact = !roll.brake && incoming < 1.64;
     const flex = 38*DEG*ease(0.32,0.64,incoming-1+u/16);
@@ -330,8 +331,15 @@ export function rolling(
     const start = roll.travelling;
     start.x += Math.sin(start.yaw)*start.speed/60;
     start.z += Math.cos(start.yaw)*start.speed/60;
-    advanceStride(r,world,start,roll.entry);
-    const jog = jogging(r,world,start,roll.entry);
+    // The filter can still need the old anchors while looking ahead.
+    // Once the last toe has left, only the takeoff leg needs solving.
+    const patch = world.near(start.x,start.z,4);
+    advanceStride(r,patch,start,roll.entry);
+    if (u >= 12) {
+      entryLegs(pose,r,roll);
+      return pose;
+    }
+    const jog = jogging(r,patch,start,roll.entry);
     const blend = ease(0,11,u);
     const p = blendPoses(jog,pose,blend);
     p.root.rotation = pose.root.rotation;
@@ -342,11 +350,11 @@ export function rolling(
     return p;
   }
   if (u > 35) {
-    if (roll.age > 48+roll.gather) advanceStride(r,world,t,roll.recovery);
+    if (roll.age > 48+roll.gather) advanceStride(r,g,t,roll.recovery);
     // The filter plans the end of the roll in advance. Keep the two
     // anchors and goals at handover for the live input stream.
     if (u === resume) roll.live = strideCopy(roll.recovery);
-    const jog = u < 48 ? undefined : jogging(r,world,t,roll.recovery);
+    const jog = u < 48 ? undefined : jogging(r,g,t,roll.recovery);
     if (u > resume && jog) roll.straight[u-resume-1] = jog;
     const p = !jog ? pose : blendPoses(pose,jog,ease(48,duration,u));
     catchLegs(p,r,roll,g);
