@@ -8,11 +8,11 @@ import type { StoredCatalogEntity } from '@/lib/catalog/types';
 import type { L2Link } from '@/lib/floor/model/l2Base';
 import type { RuleStep, RuleVerdict } from '@/lib/floor/model/l2/rules';
 import { listArtifactVerdicts } from '@/lib/pipeline-artifacts-db';
-import { listVerdicts, type JudgeVerdict } from '@/lib/status/judge-verdicts-db';
+import { listVerdicts } from '@/lib/status/judge-verdicts-db';
 import { trunc } from '../../derive';
 import type { FloorGame } from '../../game';
 import { catalogEntities, gameCatalogs, obj, stepArtifact } from '../catalog';
-import { plainReason, readVerdict } from './words';
+import { gradedStep, newestByStep } from '../stepGrade';
 
 export type Json = Record<string, unknown>;
 
@@ -103,13 +103,6 @@ export function namedIn(ctx: RecordCtx, body: Json | undefined, limit = 6): L2Li
   return out;
 }
 
-function newestVerdicts(catalogId: string, id: string): Map<string, JudgeVerdict> {
-  const out = new Map<string, JudgeVerdict>();
-  const mine = listVerdicts(catalogId).filter((v) => v.entityId === id).sort((a, b) => (a.judgedAt ?? '').localeCompare(b.judgedAt ?? ''));
-  for (const v of mine) out.set(v.step, v);
-  return out;
-}
-
 const ICON_STEPS = ['Icon 2D Art', 'Heraldry Icon'];
 const ICON_URL = /\/api\/visual-gen\/icon\/[\w.-]+/;
 
@@ -118,21 +111,15 @@ export function readSteps(ctx: RecordCtx): { steps: RuleStep[]; icon?: { url: st
   const { catalogId, entity } = ctx;
   const labels = getCatalogPipeline(catalogId)?.steps.map((s) => s.label) ?? [];
   const arts = new Map(listArtifactVerdicts(catalogId).filter((a) => a.entityId === entity.id).map((a) => [a.step, a]));
-  const judged = newestVerdicts(catalogId, entity.id);
+  const judged = newestByStep(listVerdicts(catalogId).filter((v) => v.entityId === entity.id));
   const all = [...labels, ...[...arts.keys()].filter((s) => !labels.includes(s))];
   let icon: { url: string; verdict?: RuleVerdict } | undefined;
   const steps = all.map((name): RuleStep => {
     const a = arts.get(name);
-    const v = a ? judged.get(name) : undefined;
-    const verdict = v ? readVerdict(v, a?.contentHash) : undefined;
-    const raw = trunc(a?.reason, 4000);
+    const step = gradedStep(name, a, judged.get(name), labels.includes(name));
     const url = a?.status === 'pass' && ICON_STEPS.includes(name) ? ICON_URL.exec(a.reason ?? '')?.[0] : undefined;
-    if (url) icon = { url, ...(verdict ? { verdict } : {}) };
-    return {
-      name, reason: plainReason(name, a?.status, a?.reason),
-      state: !a ? 'missing' : a.status === 'pass' && verdict?.passed !== false ? 'done' : 'partial',
-      ...(verdict ? { verdict } : {}), ...(labels.includes(name) ? {} : { extra: true }), ...(raw ? { raw } : {}),
-    };
+    if (url) icon = { url, ...(step.verdict ? { verdict: step.verdict } : {}) };
+    return step;
   });
   return { steps, ...(icon ? { icon } : {}) };
 }

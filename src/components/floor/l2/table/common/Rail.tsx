@@ -8,6 +8,7 @@
 import type { RuleStep, RuleVerdict, Sibling } from '@/lib/floor/model/l2/rules';
 import type { Link } from '../../connections';
 import { LinksRow, Section, StateFlag } from '../../parts';
+import { decides, stepLine } from '../../stepLine';
 import s from './Rules.module.css';
 
 const BY = { design: 'Design review', picture: 'Picture review', owner: 'Owner' } as const;
@@ -15,7 +16,7 @@ const BY = { design: 'Design review', picture: 'Picture review', owner: 'Owner' 
 export function Review({ v }: { v: RuleVerdict }) {
   return (
     <div className={s.review} data-pass={v.passed || undefined}>
-      <b>{BY[v.by]}: {v.passed ? 'passed' : 'sent back'}{v.score !== undefined ? `, ${v.score} of 100` : ''}</b>
+      <b>{BY[v.by]}: {v.passed ? 'passed' : 'sent back'}{v.score !== undefined ? `, ${v.score}\u00a0of\u00a0100` : ''}</b>
       {v.theme ? <span>{v.theme}</span> : v.quote ? <q>{v.quote}</q> : null}
       {v.older ? <p>The step has changed since this review.</p> : null}
       {v.full ? <details><summary>What the reviewer wrote</summary>{v.theme && v.quote && v.quote !== v.full ? <p><q>{v.quote}</q></p> : null}<p>{v.full}</p></details> : null}
@@ -23,15 +24,7 @@ export function Review({ v }: { v: RuleVerdict }) {
   );
 }
 
-const decides = (x: RuleStep): string => x.reason.replace(/^Not started\. This step decides /, 'Decides ');
-
 /** The open steps of a record nobody has worked on, wide, for the main region. */
-/** The step's own reason, joined with a review that sent it back: "but" only where the reason was good news. */
-function reasonOf(x: RuleStep): string {
-  if (!x.verdict || x.verdict.passed) return x.reason;
-  return /^(?:Passed|A picture was generated and chosen)/.test(x.reason) ? x.reason.replace(/\.$/, ', but the review sent it back.') : `${x.reason} The review sent it back.`;
-}
-
 export function StillToWrite({ steps }: { steps: readonly RuleStep[] }) {
   const open = steps.filter((x) => x.state === 'missing');
   return (
@@ -57,7 +50,7 @@ export function StepList({ steps, icon, openElsewhere }: { steps: readonly RuleS
           {made.map((x) => (
             <li key={x.name}>
               <div className={s.stepHead}><b>{x.name}</b><StateFlag state={x.state} /></div>
-              <p>{reasonOf(x)}</p>
+              <p>{stepLine(x)}</p>
               {icon && /icon/i.test(x.name) ? (
                 // eslint-disable-next-line @next/next/no-img-element -- served as is by the icon route
                 <div className={s.iconRow}><img src={icon.url} alt="" /><span>Generated picture. It is not from the running game.</span></div>

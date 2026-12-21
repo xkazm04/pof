@@ -10,10 +10,12 @@
  * Without peaks it draws a plain progress rail: a recording nobody measured never gets an invented waveform. A
  * recording stops when the browser tab is hidden or its page is put in the background.
  *
- * Optional props added by the L2 package (2026-12-21): `onInfo` (a "Take info" button), `dataRole`.
+ * Optional props added by the L2 package (2026-12-21): `onInfo` (a "Take info" button), `dataRole`, `size`,
+ * `autoPlay` (this player was put up by a click or key press on that very sound: read once, at mount, so give each sound
+ * its own `key`; never set it for a page that opened or for a step to the next record), `ref` (play or pause it).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { clock, fitPeaks } from './format';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { fitPeaks, soundTime } from './format';
 import { claimSound, releaseSound } from './soleSound';
 import { Glyph } from './Glyph';
 import styles from './AudioPlayer.module.css';
@@ -32,12 +34,19 @@ export interface AudioPlayerProps {
   onInfo?: () => void;
   /** Style-contract hook (`data-role`). */
   dataRole?: string;
+  /** `large`: the sound is what the page is about. */
+  size?: 'large';
+  autoPlay?: boolean;
+  ref?: Ref<AudioHandle>;
 }
+
+export interface AudioHandle { toggle: () => void }
 
 /** Bars the scrubber draws: more would be thinner than a pixel in a stage column. */
 const BARS = 72;
+const BARS_LARGE = 144;
 
-export default function AudioPlayer({ src, label, tag, transcript, peaks, durationS, linkedTime, onPlay, onInfo, dataRole }: AudioPlayerProps) {
+export default function AudioPlayer({ src, label, tag, transcript, peaks, durationS, linkedTime, onPlay, onInfo, dataRole, size, autoPlay, ref }: AudioPlayerProps) {
   const audio = useRef<HTMLAudioElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -46,8 +55,10 @@ export default function AudioPlayer({ src, label, tag, transcript, peaks, durati
   const [pos, setPos] = useState(0);
   const [time, setTime] = useState(0);
   const [measured, setMeasured] = useState<number | undefined>(undefined);
-  const live = useRef({ linkedTime, onPlay });
-  useEffect(() => { live.current = { linkedTime, onPlay }; });
+  const duration = durationS ?? measured;
+  const live = useRef({ linkedTime, onPlay, duration });
+  useEffect(() => { live.current = { linkedTime, onPlay, duration }; });
+  const wanted = useRef(autoPlay);
 
   useEffect(() => {
     const a = audio.current;
@@ -60,18 +71,25 @@ export default function AudioPlayer({ src, label, tag, transcript, peaks, durati
     return () => { document.removeEventListener('visibilitychange', onTab); ro?.disconnect(); stop(); releaseSound(a); };
   }, []);
 
-  const duration = durationS ?? measured;
-  const bars = useMemo(() => fitPeaks(peaks ?? [], BARS), [peaks]);
+  const bars = useMemo(() => fitPeaks(peaks ?? [], size === 'large' ? BARS_LARGE : BARS), [peaks, size]);
 
-  function toggle() {
+  const start = useCallback((a: HTMLAudioElement) => {
+    const { linkedTime: link, duration: d } = live.current;
+    const t = link?.t;
+    if (t !== undefined && Number.isFinite(t) && t > 0) a.currentTime = d ? Math.min(t, d) : t;
+    // Interrupted by a pause, or refused because nobody pressed anything: the recording itself is fine.
+    return a.play().then(() => setFailed(false), (e: unknown) => setFailed(!(e instanceof DOMException && (e.name === 'AbortError' || e.name === 'NotAllowedError'))));
+  }, []);
+  const toggle = useCallback(() => {
     const a = audio.current;
     if (!a) return;
     if (!a.paused) { a.pause(); return; }
-    const t = live.current.linkedTime?.t;
-    if (t !== undefined && Number.isFinite(t) && t > 0) a.currentTime = duration ? Math.min(t, duration) : t;
     setWaiting(true);
-    a.play().then(() => setFailed(false), (e: unknown) => setFailed(!(e instanceof DOMException && e.name === 'AbortError'))).finally(() => setWaiting(false));
-  }
+    start(a).finally(() => setWaiting(false));
+  }, [start]);
+  useImperativeHandle(ref, () => ({ toggle }), [toggle]);
+  // After the effect that stops the sound, so React's double mount in development ends playing, not paused.
+  useEffect(() => { if (wanted.current && audio.current) void start(audio.current); }, [start]);
 
   function seek(v: number) {
     const a = audio.current;
@@ -89,7 +107,7 @@ export default function AudioPlayer({ src, label, tag, transcript, peaks, durati
   }
 
   return (
-    <div ref={box} className={styles.voice} data-role={dataRole} data-playing={playing || undefined}>
+    <div ref={box} className={styles.voice} data-role={dataRole} data-size={size} data-playing={playing || undefined}>
       {tag ? <div className={styles.lineType}>{tag}</div> : null}
       <audio
         ref={audio}
@@ -118,13 +136,13 @@ export default function AudioPlayer({ src, label, tag, transcript, peaks, durati
           ) : (
             <div className={styles.flat} aria-hidden="true" />
           )}
-          <input type="range" min={0} max={1000} step={10} value={pos} aria-label="Seek audio" aria-valuetext={`${clock(time) || '0:00'}${duration ? ` of ${clock(duration)}` : ''}`} disabled={!duration} onChange={(e) => seek(Number(e.currentTarget.value))} />
+          <input type="range" min={0} max={1000} step={10} value={pos} aria-label="Seek audio" aria-valuetext={`${soundTime(time, duration)}${duration ? ` of ${soundTime(duration, duration)}` : ''}`} disabled={!duration} onChange={(e) => seek(Number(e.currentTarget.value))} />
         </div>
       </div>
       <div className={styles.time}>
-        <span>{clock(time) || '0:00'}</span>
+        <span>{soundTime(time, duration)}</span>
         {onInfo ? <button type="button" className={styles.textBtn} onClick={onInfo}>Take info</button> : null}
-        <span>{clock(duration)}</span>
+        <span>{soundTime(duration, duration)}</span>
       </div>
       {transcript ? <p className={styles.transcript}>{'\u201C'}{transcript}{'\u201D'}</p> : <p className={styles.note}>{label}</p>}
       {failed ? <p className={styles.note} role="status">The recording could not be played.</p> : null}

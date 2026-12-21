@@ -40,6 +40,12 @@ export function doneOf(checks: readonly Check[]): string | undefined {
   return n.length ? `${n.filter((c) => c.state === 'done').length} of ${n.length}` : undefined;
 }
 
+/** What the headline counts: the stages that apply, how many are done, and how many do not apply. */
+export function tally(stages: readonly Stage[]): { done: number; of: number; not: number } {
+  const of = stages.filter((t) => t.state !== 'n/a');
+  return { done: of.filter((t) => t.state === 'done').length, of: of.length, not: stages.length - of.length };
+}
+
 /** A stage with nothing to look at, listen to or read. */
 export const isGap = (t: Stage): boolean => !t.media?.length && !t.bullets?.length && !t.text && t.key !== 'stats';
 

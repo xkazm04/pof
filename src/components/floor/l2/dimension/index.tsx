@@ -36,22 +36,22 @@ export default function DimensionPage({ ctx, item }: { ctx: DeskContext; item: D
     <div className={s.page} data-testid="dimension-page" data-state={item.state}>
       <RecordHead stamp="Design decision" meta={[item.areaLabel]} title={item.title} intro={item.question} figures={figures} />
       <div className={s.desk} data-brief={brief || undefined}>
-        <main className={s.main}>
-          <ScrollBox label="More">
+        <div className={s.main}>
+          <ScrollBox name="The decision">
             <Ruling item={item} waiting={waiting} onHall={hall} />
             {item.rounds.length > 0 && <OptionRounds item={item} ctx={ctx} />}
             {family && <Family item={item} go={go} />}
           </ScrollBox>
-        </main>
+        </div>
         <div className={s.side}>
-          <ScrollBox label="More">
+          <ScrollBox name="Problems and reach">
             <PickedPicture item={item} ctx={ctx} />
             <ProblemList item={item} />
             <Reach item={item} ctx={ctx} go={go} />
             {brief && <HistoryList item={item} />}
           </ScrollBox>
         </div>
-        {!brief && <div className={s.side}><ScrollBox label="More"><HistoryList item={item} /></ScrollBox></div>}
+        {!brief && <div className={s.side}><ScrollBox name="History"><HistoryList item={item} /></ScrollBox></div>}
       </div>
       {!family && <Area item={item} go={go} />}
     </div>

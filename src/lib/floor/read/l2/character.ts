@@ -16,7 +16,7 @@ import type { Stage } from '@/lib/floor/types';
 import { compact, roll, trunc } from '../derive';
 import { asItem, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, scalars, stepArtifact, str } from './catalog';
-import { stepGrader, type StepGrader } from './stepGrade';
+import { openBecause, stepReader, type RecordSteps } from './stepGrade';
 import { mediaItems, mediaOf, snapshotImage, some, someKeys, stage } from './media';
 import { readLines, readLore, readVoices, type LineRow, type VoiceRow } from './sources';
 
@@ -75,7 +75,7 @@ function voiceStage(ctx: L2Ctx, c: ProductionCharacter, voices: VoiceRow[], line
   if (media.length) {
     state = media.some((m) => m.type === 'audio' && !m.temp) ? 'done' : 'partial';
     // A recording exists, but the game's own list says lines are still open: started, not done.
-    if (state === 'done' && (soundRoll === 'partial' || soundRoll === 'missing')) state = 'partial';
+    if (state === 'done' && (soundRoll === 'partial' || soundRoll === 'missing')) { state = 'partial'; note = 'A recording is here; other sounds on this character\u2019s list are still open.'; }
     else if (state === 'partial') note = 'Only a temporary recording: a stock voice stands in until this one is cast.';
   } else if (cast) {
     state = 'partial';
@@ -130,7 +130,7 @@ function snapshotCharacter(ctx: L2Ctx, c: ProductionCharacter, lore: Lore | unde
 
 /* ------------------------------------------------------------ catalog games */
 
-function catalogCharacter(catalogId: 'characters' | 'bestiary', e: { id: string; name: string; data?: unknown; categoryPath: string[] }, grade: StepGrader): L2Entry {
+function catalogCharacter(catalogId: 'characters' | 'bestiary', e: { id: string; name: string; data?: unknown; categoryPath: string[] }, steps: RecordSteps): L2Entry {
   const d = obj(e.data) ?? {};
   const a = (step: string) => stepArtifact(catalogId, e.id, step);
   const pipeline: Stage[] = [];
@@ -138,8 +138,15 @@ function catalogCharacter(catalogId: 'characters' | 'bestiary', e: { id: string;
   let sheet: Record<string, unknown> | undefined;
   const src = (step: string) => `pipeline_artifacts ${catalogId}/${e.id} "${step}"`;
   const made = (key: string, label: string, step: string, yes: string, no: string) => {
-    const g = grade(e.id, step, a(step));
-    return stage(key, label, g.state, { source: src(step), note: g.state === 'missing' ? no : g.review ? `${yes} ${g.review}` : yes });
+    const g = steps.at(step);
+    return stage(key, label, g.state, { source: src(step), note: g.state === 'missing' ? no : g.verdict?.passed === false ? `${yes} ${openBecause(g)}` : yes });
+  };
+  /** Lore that is written stands as its own step stands: text to read does not make an open step done. */
+  const loreOf = (step: string, bullets: Cited[], none: string, elsewhere?: string) => {
+    const g = steps.at(step);
+    if (!bullets.length) return stage('lore', 'Lore highlights', g.state === 'missing' ? 'missing' : 'partial', { note: g.state === 'missing' ? none : 'A lore entry exists but holds no text.', source: src(step) });
+    const state = g.state === 'missing' ? 'partial' : g.state;
+    return stage('lore', 'Lore highlights', state, { bullets, note: g.state === 'missing' ? elsewhere : g.state === 'partial' ? openBecause(g) : undefined, source: src(step) });
   };
   if (catalogId === 'characters') {
     const role = a('Concept & Role');
@@ -149,7 +156,7 @@ function catalogCharacter(catalogId: 'characters' | 'bestiary', e: { id: string;
     const voLines = arr(obj(vo?.data)?.lines).map((l) => str(l)).filter((l): l is string => !!l).slice(0, 4).map((l) => cite(l, src('VO')));
     const loco = a('Locomotion Anim'); const combat = a('Combat Anim');
     pipeline.push(
-      stage('lore', 'Lore highlights', bullets.length ? 'done' : 'unknown', { bullets }),
+      loreOf('Concept & Role', bullets, 'Nothing is written about who this is.', 'Only the description of its catalog row; who it is has not been written yet.'),
       made('concept', 'Art concept', 'Concept 2D Art', 'Concept art was produced; no picture of it is attached to the game.', 'No concept art has been made.'),
       made('ingame', 'In-game / 3D look', '3D & Rig', 'The 3D model step has run; no picture of it is attached to the game.', 'No 3D model has been made.'),
       stage('animation', 'Animation', loco?.status === 'pass' || combat?.status === 'pass' ? 'partial' : loco || combat ? 'partial' : 'missing', {
@@ -162,12 +169,11 @@ function catalogCharacter(catalogId: 'characters' | 'bestiary', e: { id: string;
     const attrs = scalars(obj(d.attributes));
     if (Object.keys(attrs).length) sheet = { kind: 'npc', stats: attrs, source: `seed characters/${e.id} data.attributes` };
   } else {
-    const lore = a('Lore / Codex');
-    const text = str(obj(lore?.data)?.lore);
+    const text = str(obj(a('Lore / Codex')?.data)?.lore);
     const bullets = text ? text.split(/\n\n+/).filter((p) => p.trim().length > 30).slice(0, 4).map((p) => cite(p.replace(/\s+/g, ' '), src('Lore / Codex'))) : [];
     const tier = str(d.tier);
     pipeline.push(
-      stage('lore', 'Lore highlights', bullets.length ? 'done' : lore ? 'partial' : 'missing', { bullets, note: bullets.length ? undefined : lore ? 'A lore entry exists but holds no text.' : 'No lore has been written.', source: src('Lore / Codex') }),
+      loreOf('Lore / Codex', bullets, 'No lore has been written.'),
       made('concept', 'Art concept', 'Concept 2D Art', 'Concept art was produced; no picture of it is attached to the game.', 'No concept art has been made.'),
       made('ingame', 'In-game / 3D look', '3D & Rig', 'The 3D model step has run; no picture of it is attached to the game.', 'No 3D model has been made.'),
       stage('animation', 'Animation', 'unknown', { note: 'Creature production has no animation step, so nothing measures this.', source: 'pipeline bestiary: no such step' }),
@@ -185,7 +191,7 @@ function catalogCharacter(catalogId: 'characters' | 'bestiary', e: { id: string;
       resistances: someKeys(scalars(obj(obj(a('Resistances')?.data)?.resists))),
     });
   }
-  const item = asItem('character', compact({ kind: 'character', l1: { node: catalogId, id: e.id, name: e.name }, header, pipeline, sheet }));
+  const item = asItem('character', compact({ kind: 'character', l1: { node: catalogId, id: e.id, name: e.name }, header, pipeline, sheet, steps: steps.all }));
   return { kind: 'character', key: e.id, from: { node: catalogId, id: e.id }, item };
 }
 
@@ -201,9 +207,9 @@ export function characterPages(ctx: L2Ctx): L2Entry[] {
   const cats = gameCatalogs(ctx.game);
   for (const cat of ['characters', 'bestiary'] as const) {
     if (!cats.has(cat)) continue;
-    const grade = stepGrader(cat);
+    const steps = stepReader(cat);
     for (const e of catalogEntities(cat)) {
-      const entry = catalogCharacter(cat, e, grade);
+      const entry = catalogCharacter(cat, e, steps(e.id));
       // Ids are unique per collection only: a second collection's same id is keyed `<node>/<id>`.
       if (out.some((x) => x.key === entry.key)) entry.key = `${cat}/${e.id}`;
       out.push(entry);

@@ -12,7 +12,7 @@ import type { ClipHandle } from '../media/ClipPlayer';
 import type { DeskContext } from './L2Page';
 import { recordTitle } from './L2Page';
 import { findEntry } from './directory';
-import { weightOf } from './facets';
+import { tally, weightOf } from './facets';
 import { isGif, pictures } from './media';
 import { RecordHead, arr, asRec, human, obj, str, type StatItem } from './parts';
 import ProofLedger from './ProofLedger';
@@ -42,13 +42,12 @@ function Headline({ ctx, item }: { ctx: DeskContext; item: Arms }) {
   const meta = (h ? [h.faction, h.area, h.archetype] : [r.subtype, r.tier, r.rarity, r.element, r.spellKind, st.kind, st.damage_type])
     .map((x) => str(x)).filter((x): x is string => !!x).map((x) => human(x));
   const acts = arr(h?.acts).map((a) => str(a)).filter((a): a is string => !!a);
-  const applies = item.pipeline.filter((t) => t.state !== 'n/a');
-  const done = applies.filter((t) => t.state === 'done').length;
+  const n = tally(item.pipeline);
   const files = item.pipeline.flatMap((t) => pictures(t));
   const clips = files.filter(isGif).length;
   const takes = files.filter((m) => m.type === 'audio').length;
   const abilities = arr(sheet?.abilities).length;
-  const figures: StatItem[] = [{ label: 'Stages done', value: `${done}/${applies.length}` }];
+  const figures: StatItem[] = [{ label: n.not ? `Stages done, ${n.not} not needed` : 'Stages done', value: `${n.done}/${n.of}` }];
   if (h?.type === 'boss' && hp !== undefined && hp !== null) figures.push({ label: 'HP', value: String(hp) });
   if (reactions !== undefined && reactions !== null) figures.push({ label: 'Drawn reactions', value: String(reactions) });
   if (clips) figures.push({ label: clips === 1 ? 'Clip' : 'Clips', value: clips });

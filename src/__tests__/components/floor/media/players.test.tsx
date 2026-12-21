@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createRef } from 'react';
-import AudioPlayer from '@/components/floor/media/AudioPlayer';
+import AudioPlayer, { type AudioHandle } from '@/components/floor/media/AudioPlayer';
 import ClipPlayer, { type ClipHandle } from '@/components/floor/media/ClipPlayer';
-import { clock, frameAt, frameStart, two } from '@/components/floor/media/format';
+import { clock, frameAt, frameStart, two, soundTime } from '@/components/floor/media/format';
 
 afterEach(cleanup);
 
@@ -40,6 +40,28 @@ describe('AudioPlayer', () => {
     const info = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Take info');
     fireEvent.click(info as HTMLElement);
     expect(onInfo).toHaveBeenCalledTimes(1);
+  });
+
+  it('a sound under ten seconds shows tenths: a short shot is never 0:00 long', () => {
+    const { container } = render(<AudioPlayer src="/a.ogg" label="Shot" durationS={0.82} />);
+    expect(container.textContent).toContain('0.0 s');
+    expect(container.textContent).toContain('0.8 s');
+    expect(container.textContent).not.toContain('0:00');
+    expect(soundTime(23.9, 23.9)).toBe('0:23');
+    expect(soundTime(1, undefined)).toBe('0:01');
+  });
+
+  it('plays by itself only when asked to at mount; the handle plays and pauses', () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const ref = createRef<AudioHandle>();
+    const { rerender } = render(<AudioPlayer key="a" ref={ref} src="/a.ogg" label="A" size="large" />);
+    rerender(<AudioPlayer key="a" ref={ref} src="/a.ogg" label="A" size="large" autoPlay />);
+    expect(play).toHaveBeenCalledTimes(0);
+    rerender(<AudioPlayer key="b" ref={ref} src="/b.ogg" label="B" size="large" autoPlay />);
+    expect(play).toHaveBeenCalledTimes(1);
+    act(() => ref.current?.toggle());
+    expect(play).toHaveBeenCalledTimes(2);
+    play.mockRestore();
   });
 
   it('without peaks draws a flat track, never an invented waveform', () => {

@@ -20,7 +20,7 @@ export function ProblemList({ item }: { item: DimensionItem }) {
         <Section title="Open problems" count={open.length}>
           {open.map((p) => (
             <article key={p.id} className={s.problem}>
-              <h4>{plain(p.title)}</h4>
+              <h4 aria-level={3}>{plain(p.title)}</h4>
               {p.detail && <p>{plain(p.detail)}</p>}
               {p.next && <p><b>Next: </b>{plain(p.next)}</p>}
               {p.choices.length > 0 && <ul>{p.choices.map((c) => <li key={c.label}><b>{c.label}</b>{c.then ? <span>{plain(c.then)}</span> : null}</li>)}</ul>}

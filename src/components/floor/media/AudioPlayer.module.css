@@ -31,4 +31,10 @@
 .textBtn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .transcript { font-size: var(--fs, 15px); line-height: 1.55; margin: 12px 0 0; color: var(--ink); }
 .note { color: var(--ink-2); margin: 7px 0 11px; line-height: 1.55; }
+/* a sound that is the page's subject; the caller may set `--wave`, the height of the waveform */
+.voice[data-size=large] .lineType { padding: 0 0 6px; font: 700 20px/1.25 var(--font-label); color: var(--ink); }
+.voice[data-size=large] :is(.peaks, .flat) { height: var(--wave, clamp(74px, 13vh, 150px)); }
+.voice[data-size=large] .play { width: 56px; height: 56px; }
+.voice[data-size=large] .note { margin: 4px 0 0; font-size: 14px; }
+.voice[data-size=large] .transcript { max-width: 80ch; margin-top: 6px; font-size: 18px; line-height: 1.45; }
 @media (prefers-reduced-motion: reduce) { .play { transition: none; } }

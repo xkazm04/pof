@@ -1,77 +1,10 @@
 /**
- * Plain words for the rules records (`item`, `table`): what a pipeline check's reason means, what a step decides, and
- * a reviewer's findings as a short theme plus their own key sentence. Pure. The raw text stays on the record (`raw`,
- * `full`) for Sources.
+ * A reviewer's findings as a short theme plus their own key sentence. Pure. The whole text stays on the record
+ * (`full`) for Sources. What a step's own check said is worded in `read/stepReason.ts`.
  */
 import type { RuleVerdict } from '@/lib/floor/model/l2/rules';
 import type { JudgeVerdict } from '@/lib/status/judge-verdicts-db';
 import { trunc } from '../../derive';
-
-/** What each step settles, for a step nobody has started ("Not started. It decides ..."). */
-const DECIDES: Readonly<Record<string, string>> = {
-  'Concept Brief': 'what it is for and why a player wants it',
-  'Base Type & Rarity': 'the base it rolls on, its rarity, item level and built-in bonus',
-  Affixes: 'which bonuses it can roll and how many',
-  'Damage / Implicit': 'its combat numbers',
-  Economy: 'its price and how much power that buys',
-  Material: 'what its surface is made of',
-  'Icon 2D Art': 'its picture in the bag and the shop',
-  '3D Mesh': 'its model in the world',
-  'Tooltip / Compare': 'the exact words the player reads',
-  'Test Gate': 'how the running game proves it works',
-  'UE Packaging': 'where it lives in the engine project',
-  'Affix Definition': 'which stat it changes and by which rule',
-  'Tiers & Item Level': 'the value range of each tier and when it opens',
-  'Spawn Rules': 'which items it can appear on and how often',
-  'Drop Generation': 'how often a kill drops something, and how many',
-  'Rarity Odds': 'how rare each drop is',
-  'Magic Find & Smart Loot': 'how luck and dry streaks bend the odds',
-  'Currency & Unique Pools': 'which currency and unique items can drop',
-  'Item Base Links': 'which items can drop',
-  'Balance / Drop Sim': 'what an hour of play yields',
-  'Inputs & Output': 'what goes in and what comes out',
-  'Station & Skill': 'where it is made and the skill it needs',
-  'Cost & Yield': 'what it costs against what it is worth',
-  'Discovery / Unlock': 'how the player learns it',
-  'Craft FX / Audio': 'how making it looks and sounds',
-  'Recipe UI': 'how the recipe reads on screen',
-  Localization: 'its text in every language',
-  'Effect Logic': 'its strength, length, ticking and stacking',
-  Balance: 'whether its numbers hold up',
-};
-
-const RULES: readonly (readonly [RegExp, string | ((m: RegExpMatchArray) => string)])[] = [
-  [/^SOURCED:/, 'Copied from the Diablo I reference; not made for this game.'],
-  [/non-decreasing/, 'The rule check refused it: the top value does not rise from tier to tier.'],
-  [/not in the reference/, 'Copied from the Diablo I reference, which leaves some of the needed fields out.'],
-  [/not found in UE Source/, 'The design is written. The engine code it names does not exist yet.'],
-  [/not found in (seed_|author_)/, 'The design is written. Its row is not yet in the data the game loads.'],
-  [/^(\d+) UE declaration\(s\) not realized/, (m) => `The design is written. ${m[1]} planned engine ${m[1] === '1' ? 'asset is' : 'assets are'} not in the project yet.`],
-  [/no test matched/, 'The checks are written down. The engine test that would run them is not built yet.'],
-  [/report: \d+ passed/, 'Its test passed in the running engine.'],
-  [/swatch preview/, 'Only a colour swatch stands in for it; no picture or model was generated.'],
-  [/no generation history/, 'A picture is marked as chosen, but there is no record of it being generated.'],
-  [/^candidate \d+/, 'A picture was generated and chosen.'],
-  [/links? resolve|no links declared/, 'Passed: every link to another record is good.'],
-  [/has 0 item/, 'The list the check counts is still empty.'],
-  [/missing numeric field/, 'Some of the numbers it needs are not filled in.'],
-  [/missing:/, 'Some of the fields it needs are not filled in.'],
-];
-
-const BY_STATUS: Readonly<Record<string, string>> = {
-  pass: 'Passed its automatic check.', deferred: 'Written. It waits for a check in the engine.',
-  pending: 'Written. Its automatic check has not passed yet.', fail: 'Failed its automatic check.',
-};
-
-/** The reason a step stands where it does, in one or two plain sentences. */
-export function plainReason(step: string, status: string | undefined, raw: string | undefined): string {
-  if (!status) return DECIDES[step] ? `Not started. This step decides ${DECIDES[step]}.` : 'Not started.';
-  for (const [re, say] of RULES) {
-    const m = raw?.match(re);
-    if (m) return typeof say === 'string' ? say : say(m);
-  }
-  return BY_STATUS[status] ?? 'Written.';
-}
 
 /** Reviewer findings without the machine tags in front, code marks and record addresses. */
 export function cleanFindings(t: string): string {

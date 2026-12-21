@@ -99,7 +99,8 @@ export default function L2Page({ source, gameId, room, kind, itemKey, onBack, on
     let live = true;
     source.l2(gameId, kind, itemKey).then((r) => {
       if (!live) return;
-      setLoaded(r.ok ? { want, page: r.data } : { want, page: null, error: r.error });
+      // A refresh behind an open record that fails leaves the record on the page.
+      setLoaded((was) => (r.ok ? { want, page: r.data } : was?.want === want && was.page ? was : { want, page: null, error: r.error }));
       // The control that opened this record may be gone with the last page: keep the keyboard on the Desk.
       if (!document.activeElement || document.activeElement === document.body) desk.current?.focus({ preventScroll: true });
     });

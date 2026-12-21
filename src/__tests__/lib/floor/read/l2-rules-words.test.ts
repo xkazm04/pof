@@ -1,23 +1,37 @@
 /** Plain words of the rules pages: a check's reason and a reviewer's findings, read without machine tags or invented verdicts. */
 import { describe, expect, it } from 'vitest';
-import { cleanFindings, keySentence, plainReason, readVerdict, themeOf } from '@/lib/floor/read/l2/rules/words';
+import { cleanFindings, keySentence, readVerdict, themeOf } from '@/lib/floor/read/l2/rules/words';
+import { gradedStep, openBecause } from '@/lib/floor/read/l2/stepGrade';
+import { stepReason } from '@/lib/floor/read/stepReason';
 import type { JudgeVerdict } from '@/lib/status/judge-verdicts-db';
 
 const verdict = (o: Partial<JudgeVerdict>): JudgeVerdict => ({
   catalogId: 'items', entityId: 'x', step: 'Economy', judge: 'llm-panel', verdict: 'fail', score: 80, findings: '', model: 'm', judgedAt: '2026-01-01', ...o,
 }) as JudgeVerdict;
 
-describe('plainReason', () => {
+describe('stepReason', () => {
   it('says what an unstarted step decides, never "missing"', () => {
-    expect(plainReason('Economy', undefined, undefined)).toBe('Not started. This step decides its price and how much power that buys.');
+    expect(stepReason('Economy', undefined, undefined)).toBe('Not started. This step decides its price and how much power that buys.');
   });
   it('names the real cause behind a deferred or pending step', () => {
-    expect(plainReason('x', 'deferred', 'UARPGCurrencySubsystem not found in UE Source \u2014 generate/commit C++ then re-check')).toMatch(/engine code it names does not exist yet/);
-    expect(plainReason('x', 'deferred', '3 UE declaration(s) not realized in Content/: /Game/A')).toMatch(/3 planned engine assets are not in the project/);
-    expect(plainReason('x', 'pending', 'SOURCED: seeded from Diablo I (1996)')).toMatch(/Copied from the Diablo I reference/);
+    expect(stepReason('x', 'deferred', 'UARPGCurrencySubsystem not found in UE Source \u2014 generate/commit C++ then re-check')).toMatch(/engine code it names does not exist yet/);
+    expect(stepReason('x', 'deferred', '3 UE declaration(s) not realized in Content/: /Game/A')).toMatch(/3 planned engine assets are not in the project/);
+    expect(stepReason('x', 'pending', 'SOURCED: seeded from Diablo I (1996)')).toMatch(/Copied from the Diablo I reference/);
+  });
+  it('names the open fields in words, and says who left them open', () => {
+    expect(stepReason('x', 'pending', 'missing numeric field(s): attackSpeed, baseDPS (in "damage" / "baseDPS")')).toBe('Written, but still open: attack speed and base damage per second.');
+    expect(stepReason('x', 'pending', 'field "behavior" missing: aggroRange, leash (declared gap: aggroRange, leash \u2014 "not in the reference")'))
+      .toBe('Copied from a reference that does not state the distance at which it attacks and how far it gives chase.');
+    expect(stepReason('x', 'pending', 'field "stats": health has no unit (allowed: points); moveSpeed has no unit (allowed: cm/s) \u2014 beside the values (a value written "not in the reference" needs no unit)'))
+      .toBe('Written, but these values name no unit: health and move speed.');
+  });
+  it('says what a balance check measured, and that an ungraded step has no limits yet', () => {
+    expect(stepReason('Balance', 'fail', 'proj-balance power target: balance.sustainedDPS=3 is outside \u00b110% of 19.5 (allowed 17.6\u201321.5)'))
+      .toBe('Too weak for its tier: it deals 3 damage per second, and 17.6 to 21.5 is allowed.');
+    expect(stepReason('Balance', 'pending', 'UNGRADED: content invariant "proj-balance" is PoF law')).toMatch(/cannot be graded yet/);
   });
   it('falls back to the status and never shows the raw reason', () => {
-    expect(plainReason('x', 'fail', 'field "zz_top" exploded in seed.py')).toBe('Failed its automatic check.');
+    expect(stepReason('x', 'fail', 'field "zz_top" exploded in seed.py')).toBe('Failed its automatic check.');
   });
 });
 
@@ -37,5 +51,18 @@ describe('reviewer findings', () => {
     const v = readVerdict(verdict({ verdict: 'pass', score: 91, findings: 'Solid work.', contentHash: 'a' }), 'b');
     expect(v).toMatchObject({ by: 'design', passed: true, score: 91, older: true, quote: 'Solid work.' });
     expect(v.theme).toBeUndefined();
+  });
+});
+
+describe('gradedStep', () => {
+  const art = { catalogId: 'items', entityId: 'x', step: 'Economy', status: 'pass', contentHash: 'a' } as Parameters<typeof gradedStep>[1];
+  it('a passed check whose review failed is not done, and says so', () => {
+    const x = gradedStep('Economy', art, verdict({ score: 81 }), true);
+    expect(x.state).toBe('partial');
+    expect(openBecause(x)).toBe('Its last review scored 81, below the bar.');
+    expect(gradedStep('Economy', art, undefined, true).state).toBe('done');
+  });
+  it('a step nobody made is missing, whatever was judged', () => {
+    expect(gradedStep('Economy', undefined, verdict({}), true)).toMatchObject({ state: 'missing', reason: expect.stringMatching(/^Not started/) });
   });
 });

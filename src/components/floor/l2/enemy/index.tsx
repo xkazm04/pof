@@ -60,7 +60,7 @@ function Place({ ctx, a }: { ctx: DeskContext; a: EnemyAppearance }) {
   const [state, word] = WHERE[a.state];
   return (
     <div className={s.place} data-in={a.state}>
-      <header><h4>{a.place}</h4><StateFlag state={state} label={word} /></header>
+      <header><h4 aria-level={3}>{a.place}</h4><StateFlag state={state} label={word} /></header>
       <p>{a.detail}</p>
       {a.count !== undefined ? (
         <div className={s.squad}>

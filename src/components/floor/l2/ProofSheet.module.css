@@ -16,7 +16,7 @@
 .indexStats b { font: 400 clamp(24px, 2vw, 40px)/1.25 var(--font-display); }
 .indexStats small { white-space: nowrap; font-weight: 600; }
 .actrefs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.actrefs button { font: 600 12px var(--font-label); border-bottom: 1px solid var(--line-2); padding: 1px 2px; color: var(--ink-3); }
+.actrefs button { min-height: 24px; font: 600 12px var(--font-label); border-bottom: 1px solid var(--line-2); padding: 1px 2px; color: var(--ink-3); }
 .actrefs button:hover { color: var(--sign); border-color: var(--pop); }
 
 .roll { margin-inline: var(--pad); overflow: auto; border: var(--edge); border-radius: var(--radius-m); box-shadow: var(--shadow-2); background: var(--paper); }
@@ -27,6 +27,7 @@
 .proofRow[data-short] { --ht: clamp(420px, calc(100cqh - 292px), 580px); }
 .stage { min-height: 0; display: grid; grid-template-rows: 44px 38px minmax(0, 1fr); position: relative; background: var(--paper); }
 .stage:not(:first-child)::after { position: absolute; content: ""; inset: 44px auto 0 0; border-left: var(--rim); }
+.band { display: grid; margin: 0; min-width: 0; }
 .bandHead {
   display: flex; align-items: center; gap: 9px; padding: 0 12px 0 14px; position: relative;
   background: var(--accent); color: var(--on-accent); font: 650 clamp(15px, 1.1vw, 20px)/1.15 var(--font-label);
@@ -69,7 +70,8 @@
 .voiceStack { height: 100%; display: flex; flex-direction: column; }
 .voiceStack .thumbLine { flex: none; height: 32px; min-height: 0; margin-bottom: 4px; }
 .voiceStack .thumbLine button { max-width: 84px; }
-.voiceStack .thumbLine button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); outline: 0; border-color: var(--accent); }
+.voiceStack .thumbLine button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.voiceStack .thumbLine button[aria-pressed=true]:not(:focus-visible) { outline: 0; }
 .voiceStack > div:last-child { flex: 1; min-height: 0; }
 .quote { font-size: clamp(15px, 1.05vw, 18px); line-height: 1.5; padding-top: 6px; }
 
@@ -80,7 +82,6 @@
 .statSpine dd { font: 700 clamp(15px, 1.14vw, 22px)/1.15 var(--font-label); text-align: right; overflow-wrap: normal; hyphens: none; }
 .statSpine dd i { font: 600 max(12px, .72em) var(--font-label); color: var(--ink-3); margin-left: 3px; }
 .statSpine > div:first-child { border-top: 0; padding-top: 1px; }
-.statSpine > div:first-child dd { font: 400 clamp(28px, 2.3vw, 44px)/1.05 var(--font-display); color: var(--sign); }
 .vacancy { background: var(--wash); }
 
 .below { padding: 10px var(--pad) 30px; }
@@ -92,7 +93,7 @@
 .tabs button:hover, .tabs button[aria-pressed=true] { color: var(--sign); border-color: var(--pop); }
 .info { padding: 14px 0; }
 .andLinks { display: grid; grid-template-columns: minmax(0, 1fr) 28%; gap: 26px; }
-.andLinks aside { border-left: var(--rim); padding-left: 20px; }
+.andLinks > section { border-left: var(--rim); padding-left: 20px; }
 .twoCol { display: grid; grid-template-columns: 1.25fr 1fr; gap: 36px; }
 .wideList { grid-column: auto / -1; }
 .loreGrid { columns: 2; column-gap: 32px; }
@@ -128,7 +129,7 @@
 .frameStrip + .frameStrip { border-top: var(--rim); padding-top: 14px; }
 .frameStrip > div:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .cells { display: flex; gap: 6px; overflow: auto; align-items: flex-start; }
-.cells button { flex: 1; min-width: 78px; max-width: 145px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--paper); overflow: hidden; }
+.cells button { transition: none; flex: 1; min-width: 78px; max-width: 145px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--paper); overflow: hidden; }
 .cells button > span[role=img], .cells .noFrame { width: 100%; height: 84px; display: block; background-color: var(--ground); }
 .cells button > span:last-child { display: flex; align-items: center; justify-content: space-between; font: 550 12px var(--font-label); padding: 3px 6px; }
 .cells button.here { background: var(--accent); color: var(--paper); border-color: var(--accent); }
@@ -151,7 +152,7 @@
   .identity { max-width: 100%; }
   .indexStats { display: none; }
   .andLinks, .twoCol { display: block; }
-  .andLinks aside { border: 0; padding: 15px 0; }
+  .andLinks > section { border: 0; padding: 15px 0; }
   .intro { min-width: 190px; }
 }
 @container desk (max-width: 550px) { .title { display: block; } .intro { margin-top: 8px; } }

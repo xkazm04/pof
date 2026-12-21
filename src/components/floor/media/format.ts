@@ -9,6 +9,12 @@ export function clock(t: number | undefined): string {
   return `${Math.floor(t / 60)}:${two(Math.floor(t % 60))}`;
 }
 
+/** A time within a sound: m:ss, but tenths of a second when the whole sound is under ten seconds (a 0.8 s shot is not "0:00"). */
+export function soundTime(t: number | undefined, whole: number | undefined): string {
+  if (t === undefined || !Number.isFinite(t) || t < 0) return '';
+  return whole !== undefined && whole < 10 ? `${t.toFixed(whole < 0.1 ? 2 : 1)} s` : clock(t);
+}
+
 /** The frame a time (ms, looping) falls on, given per-frame durations. */
 export function frameAt(ms: number, frameMs: readonly number[]): number {
   const total = frameMs.reduce((a, b) => a + b, 0);

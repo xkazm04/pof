@@ -6,7 +6,7 @@ import type { JsonValue } from '@/lib/floor/types';
 import { arr, human, obj, type StatItem } from './parts';
 
 const MAIN = [
-  'damage', 'swing_damage', 'hp', 'health', 'Damage', 'HP', 'damage_type', 'range_m', 'reach_m', 'manaCost', 'cooldown', 'move_mps', 'speed', 'speed_mps',
+  'damage', 'swing_damage', 'hp', 'health', 'Damage', 'HP', 'Health', 'damage_type', 'range_m', 'reach_m', 'manaCost', 'cooldown', 'move_mps', 'speed', 'speed_mps',
   'Speed', 'Rate', 'Attack Speed', 'rof_hz', 'armor', 'Armor', 'Range', 'magazine', 'reload_s',
 ];
 

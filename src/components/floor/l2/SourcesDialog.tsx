@@ -9,6 +9,7 @@ import type { DeskContext } from './L2Page';
 import { Still, magnify } from './MediaView';
 import { basis, cap, compact } from './media';
 import { Fields, Fold, Heading, Note, StateFlag, human, plain } from './parts';
+import { stepsOf } from './ProductionSteps';
 import s from './SourcesDialog.module.css';
 
 const kb = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
@@ -26,6 +27,7 @@ function collect(v: unknown, out: Map<string, MediaItem>): Map<string, MediaItem
 export default function SourcesBody({ ctx, page }: { ctx: DeskContext; page: FloorL2 }) {
   const it = page.item as Record<string, unknown>;
   const stages = Array.isArray(it.pipeline) ? (it.pipeline as Stage[]) : [];
+  const checks = stepsOf(it.steps as JsonValue | undefined).filter((x) => x.raw);
   const files = [...collect(it, new Map()).values()];
   const stated = Array.isArray(it.sources) ? it.sources.filter((x): x is string => typeof x === 'string') : [];
   const rest = Object.entries(it).filter(([k, v]) => v !== undefined && !['kind', 'coverageL1'].includes(k));
@@ -41,6 +43,14 @@ export default function SourcesBody({ ctx, page }: { ctx: DeskContext; page: Flo
                 <p>{t.source ?? 'No source stated.'}{t.bullets?.length ? <small>{[...new Set(t.bullets.map((b) => b.source))].join(' \u00b7 ')}</small> : null}</p>
               </div>
             ))}
+          </div>
+        </>
+      ) : null}
+      {checks.length ? (
+        <>
+          <Heading>What each check reported, word for word</Heading>
+          <div className={s.rows}>
+            {checks.map((x) => <div key={x.name}><b>{x.name}</b><StateFlag state={x.state} /><p>{x.raw}</p></div>)}
           </div>
         </>
       ) : null}

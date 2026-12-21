@@ -28,7 +28,7 @@ export interface FrameBus {
 
 export function Metrics({ rec }: { rec: Rec }) {
   const pairs = numbers(rec);
-  return <StatStrip lead items={pairs.map(([k, v]) => figure(k, v))} />;
+  return <StatStrip items={pairs.map(([k, v]) => figure(k, v))} />;
 }
 
 /** Fields that name a record or a source rather than describe it: the Sources dialog has them. */
@@ -214,7 +214,7 @@ export default function ProofTabs({ ctx, item: arms, tab, setTab, bus, freezeOn 
       </nav>
       <div className={[s.info, aside ? s.andLinks : ''].join(' ')}>
         <div>{items[n]?.[2]}</div>
-        {aside ? <aside><Heading>Connections</Heading>{joined}</aside> : null}
+        {aside ? <section aria-label="Connections"><Heading>Connections</Heading>{joined}</section> : null}
       </div>
     </>
   );

@@ -5,9 +5,9 @@
  * first; under it the files by cue, the written lines, the design, or the code that makes the sound. Beside it: what
  * is covered, when the game plays it, and the production steps. A record without a file says so and shows what exists.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { AudioItem, Take } from '@/lib/floor/model/l2/audio';
-import AudioPlayer from '../../media/AudioPlayer';
+import AudioPlayer, { type AudioHandle } from '../../media/AudioPlayer';
 import type { DeskContext } from '../L2Page';
 import { connections } from '../connections';
 import { LinksRow, RecordHead, ScrollBox, Section, StateFlag, StateLine, asRec, type StatItem } from '../parts';
@@ -17,22 +17,15 @@ import { cueState, introOf, lengthWords, playWords, silence, takeFacts } from '.
 import s from './Audio.module.css';
 
 export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: AudioItem }) {
-  const [picked, setPicked] = useState<string | undefined>(item.takes[0]?.id);
-  const deck = useRef<HTMLDivElement>(null);
-  const start = useRef(false);
-  const take = item.takes.find((t) => t.id === picked);
-  // Pressing a file plays it: the shared player mounts for it, then starts (it also stops whatever sounded before).
-  useEffect(() => {
-    if (!start.current) return;
-    start.current = false;
-    // One frame later: a player that is still mounting pauses itself (React's development double mount).
-    requestAnimationFrame(() => { deck.current?.querySelector('audio')?.play().catch(() => undefined); });
-  }, [picked]);
-  const play = (t: Take) => {
-    if (t.id === picked) { deck.current?.querySelector('button')?.click(); return; }
-    start.current = true;
-    setPicked(t.id);
-  };
+  // What the reader pressed on this very record. A record that has just opened shows its first file and stays silent.
+  const [pressed, setPressed] = useState<{ record: string; id: string } | null>(null);
+  const player = useRef<AudioHandle>(null);
+  // Another record: the press is spent, so stepping away and back does not start the sound again.
+  if (pressed && pressed.record !== ctx.page.key) setPressed(null);
+  const chosen = pressed?.record === ctx.page.key ? item.takes.find((t) => t.id === pressed.id) : undefined;
+  const take = chosen ?? item.takes[0];
+  const picked = take?.id;
+  const play = (t: Take) => { if (t.id === picked) player.current?.toggle(); else setPressed({ record: ctx.page.key, id: t.id }); };
   const src = (t: Take): string => t.url ?? ctx.media(t.path ?? '');
   const total = item.takes.reduce((n, t) => n + (t.durationS ?? 0), 0);
   const spoken = item.script?.filter((l) => l.take).length ?? 0;
@@ -50,9 +43,9 @@ export default function AudioPage({ ctx, item }: { ctx: DeskContext; item: Audio
       <div className={s.work}>
         <div className={s.main} data-only={only || undefined}>
           {take ? (
-            <div className={s.deck} ref={deck}>
+            <div className={s.deck}>
               <AudioPlayer
-                key={take.id} src={src(take)} tag={[take.speaker, take.speaker ? undefined : take.name, take.temp ? 'temporary voice' : undefined].filter(Boolean).join(' \u00b7 ')}
+                key={`${ctx.page.key}/${take.id}`} ref={player} size="large" autoPlay={!!chosen} src={src(take)} tag={[take.speaker, take.speaker ? undefined : take.name, take.temp ? 'temporary voice' : undefined].filter(Boolean).join(' \u00b7 ')}
                 label={takeFacts(take)} transcript={take.text} peaks={take.peaks} durationS={take.durationS} dataRole="audio-now"
               />
               {take.text ? <p className={s.facts1}>{takeFacts(take)}</p> : null}

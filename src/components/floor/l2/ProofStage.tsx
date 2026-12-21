@@ -108,9 +108,11 @@ export default function ProofStage(props: ProofStageProps) {
   const count = checks.length > 1 ? doneOf(checks) : undefined;
   return (
     <article className={[s.stage, vacant ? s.vacancy : ''].join(' ')} data-slot={t.key} data-role={t.key === 'impact' ? 'l2-impact-stage' : 'l2-pipeline-stage'} data-step={t.key}>
-      <button type="button" className={s.bandHead} data-hollow={vacant && t.state !== 'done' && t.state !== 'partial' ? '' : undefined} onClick={() => inspectStage(ctx, item, t)} aria-label={`Inspect ${name}`} data-role="l2-stage-head">
-        <span>{two(i + 1)}</span><b>{name}</b><Icon name="right" size={15} />
-      </button>
+      <h2 className={s.band}>
+        <button type="button" className={s.bandHead} data-hollow={vacant && t.state !== 'done' && t.state !== 'partial' ? '' : undefined} onClick={() => inspectStage(ctx, item, t)} aria-label={`Inspect ${name}`} data-role="l2-stage-head">
+          <span>{two(i + 1)}</span><b>{name}</b><Icon name="right" size={15} />
+        </button>
+      </h2>
       <div className={s.stageState}>
         <StateFlag state={t.state} />
         {count ? <span className={s.count}>{count} done</span> : null}

@@ -102,12 +102,18 @@ describe('AudioPage', () => {
   it('plays the file whose tile is pressed', async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     const item = audio({ takes: [take('bell_1', { group: 'Bell' }), take('bell_2', { group: 'Bell' })], cues: [{ id: 'bell', name: 'Bell', stated: 3, found: 2 }] });
-    const { container } = render(<AudioPage ctx={desk(item, 'sfx-1').ctx} item={item} />);
+    const { container, rerender } = render(<AudioPage ctx={desk(item, 'sfx-1').ctx} item={item} />);
     expect(role(container, 'audio-now')?.querySelector('audio')?.getAttribute('src')).toBe('/m/bell_1.ogg');
     expect(role(container, 'audio-cue')?.textContent).toContain('2 of 3 files');
     fireEvent.click(button(container, 'Play bell_2'));
     await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
     expect(role(container, 'audio-now')?.querySelector('audio')?.getAttribute('src')).toBe('/m/bell_2.ogg');
+    expect(play).toHaveBeenCalledTimes(1);
+    // A step to the next record and back opens silent.
+    const other = audio({ takes: [take('gun_1')] });
+    rerender(<AudioPage ctx={desk(other, 'sfx-2').ctx} item={other} />);
+    rerender(<AudioPage ctx={desk(item, 'sfx-1').ctx} item={item} />);
+    expect(role(container, 'audio-now')?.querySelector('audio')?.getAttribute('src')).toBe('/m/bell_1.ogg');
     expect(play).toHaveBeenCalledTimes(1);
   });
 

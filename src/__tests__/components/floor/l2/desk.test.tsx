@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import L2Page from '@/components/floor/l2/L2Page';
 import { nearest } from '@/components/floor/l2/MissingRecord';
-import { checklistOf, doneOf, loreFacet, spokenLine, weightOf } from '@/components/floor/l2/facets';
+import { checklistOf, doneOf, loreFacet, spokenLine, tally, weightOf } from '@/components/floor/l2/facets';
 import { compact } from '@/components/floor/l2/media';
 import { sourceWords } from '@/components/floor/l2/parts';
 import { figure, numbers } from '@/components/floor/l2/stats';
@@ -145,12 +145,36 @@ describe('the Desk frame', () => {
 });
 
 describe('a record nobody has a picture of', () => {
-  it('draws the production line as states with reasons, and the values it has', async () => {
-    const { container } = await mount('pof', 'items', 'weapon', 'item-2');
+  const steps = [
+    { name: 'Damage / Implicit', state: 'partial', reason: 'Written, but still open: attack speed.', raw: 'missing numeric field(s): attackSpeed (in "damage")' },
+    { name: 'Icon 2D Art', state: 'partial', reason: 'A picture was generated and chosen.', verdict: { by: 'picture', passed: false, score: 61, theme: 'The picture misses the art direction.' } },
+    { name: 'Economy', state: 'missing', reason: 'Not started. This step decides its price.' },
+  ];
+  const withSteps: FloorSource = {
+    ...fixtureSource,
+    l2: async (g, k, key) => { const r = await fixtureSource.l2(g, k, key); return r.ok && r.data ? { ...r, data: { ...r.data, item: { ...r.data.item, steps } as typeof r.data.item } } : r; },
+  };
+  it('draws every stage the headline counts, with its state and a reason', async () => {
+    const { container } = await mount('pof', 'items', 'weapon', 'item-2', withSteps);
     const stages = [...container.querySelectorAll('[data-role="l2-pipeline-stage"]')];
-    expect(stages.length).toBe(5);
+    expect(stages.length).toBe(6);
     expect(container.querySelector('[data-role="l2-ledger-stats"]')).not.toBeNull();
-    expect(container.querySelector('[data-role="l2-production-steps"]')?.textContent).toContain('Icon 2D Art');
-    for (const s of stages) expect(s.querySelector('[data-s]')?.textContent).toMatch(/Done|Partial|Missing|Unknown|N\/A/);
+    const states = stages.map((s) => s.querySelector('span[data-s]')?.textContent ?? '');
+    for (const x of states) expect(x).toMatch(/Done|Partial|Missing|Unknown|N\/A/);
+    const applies = states.filter((x) => !/N\/A/.test(x));
+    expect(container.querySelector('[data-role="l2-proof-title"]')?.textContent).toContain(`${applies.filter((x) => /Done/.test(x)).length}/${applies.length}`);
+  });
+  it('says each production step in plain words; the check\u2019s own words are under Sources only', async () => {
+    const { container } = await mount('pof', 'items', 'weapon', 'item-2', withSteps);
+    const text = container.querySelector('[data-role="l2-production-steps"]')?.textContent ?? '';
+    expect(text).toContain('Written, but still open: attack speed.');
+    expect(text).toContain('chosen, but the review sent it back.');
+    expect(text).toContain('Decides its price.');
+    expect(container.textContent).not.toContain('missing numeric field');
+    fireEvent.click(container.querySelector('[aria-label="Sources and record details"]') as HTMLElement);
+    expect(container.querySelector('dialog')?.textContent).toContain('missing numeric field(s): attackSpeed');
+  });
+  it('counts only the stages that apply', () => {
+    expect(tally([st({ state: 'done' }), st({ state: 'n/a' }), st({ state: 'partial' })])).toEqual({ done: 1, of: 2, not: 1 });
   });
 });

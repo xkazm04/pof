@@ -26,7 +26,7 @@ export function LoreBullets({ t }: { t: Stage }) {
         const f = loreFacet(b.text);
         return (
           <div key={i} className={s.facet} data-plain={!f.label || undefined}>
-            {f.label ? <h4>{f.label}</h4> : null}
+            {f.label ? <h4 aria-level={3}>{f.label}</h4> : null}
             <p title={b.source}><MarkdownInline text={plain(f.text)} /></p>
           </div>
         );

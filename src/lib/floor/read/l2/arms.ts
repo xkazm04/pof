@@ -20,7 +20,7 @@ import { compact, itemCoverage, rowId, trunc } from '../derive';
 import type { FloorGame } from '../game';
 import { asItem, titleOf, type L2Ctx, type L2Entry } from './entry';
 import { arr, catalogEntities, gameCatalogs, obj, scalars, stepArtifact, str } from './catalog';
-import { stepGrader } from './stepGrade';
+import { openBecause, stepReader } from './stepGrade';
 import { mediaItems, mediaOf, snapshotImage, someKeys, stage } from './media';
 
 type Values = Record<string, string | number | boolean>;
@@ -95,47 +95,63 @@ function ability(ctx: L2Ctx, prefix: 'power' | 'melee', v: Values, tableFrom: st
 
 function catalogArms(catalogId: 'items' | 'spellbook'): L2Entry[] {
   const out: L2Entry[] = [];
-  const grade = stepGrader(catalogId);
+  const read = stepReader(catalogId);
   for (const e of catalogEntities(catalogId)) {
     const d = obj(e.data) ?? {};
     if (catalogId === 'items' && str(d.type) !== 'Weapon') continue;
     const src = (step: string) => `pipeline_artifacts ${catalogId}/${e.id} "${step}"`;
     const a = (step: string) => stepArtifact(catalogId, e.id, step);
+    const steps = read(e.id);
     const icon = (label: string) => {
-      const g = grade(e.id, 'Icon 2D Art', a('Icon 2D Art'));
+      const g = steps.at('Icon 2D Art');
       const yes = 'The icon was produced; no picture of it is attached to the game.';
-      return stage('ingame', label, g.state, { source: src('Icon 2D Art'), note: g.state === 'missing' ? 'No icon has been made.' : g.review ? `${yes} ${g.review}` : yes });
+      return stage('ingame', label, g.state, { source: src('Icon 2D Art'), note: g.state === 'missing' ? 'No icon has been made.' : g.verdict?.passed === false ? `${yes} ${openBecause(g)}` : yes });
+    };
+    /** The numbers stand as the step that set them stands; without one they are the catalog's starting values. */
+    const statsStage = (step: string) => {
+      const g = steps.at(step);
+      return stage('stats', 'Stats', g.state === 'done' ? 'done' : 'partial', {
+        source: src(step), note: g.state === 'missing' ? 'Starting values only; nobody has set its numbers yet.' : g.state === 'partial' ? openBecause(g) : undefined,
+      });
+    };
+    /** A stage its production has no step for is unknown, never missing: nothing could have reported it. */
+    const planned = (key: string, label: string, step: string, yes: string, no: string, what: string) => {
+      const x = a(step);
+      return !steps.measures(step) ? stage(key, label, 'unknown', { note: `Its production has no ${what} step, so nothing measures this.`, source: `pipeline ${catalogId}: no such step` })
+        : stage(key, label, x ? 'partial' : 'missing', { note: x ? yes : no, source: `${src(step)} ${x?.status ?? 'none'}` });
     };
     const seedStats = Object.fromEntries(arr(d.stats).map((x) => obj(x)).filter((x): x is Record<string, unknown> => !!x && typeof x.label === 'string').map((x) => [String(x.label), x.value]));
     if (catalogId === 'items') {
-      const attr = a('Attributes'); const anim = a('Animations'); const vfx = a('VFX');
+      const attr = a('Attributes');
       const item = asItem('arms', compact({
         kind: 'weapon', l1: { node: 'items', id: e.id, name: e.name }, subtype: str(d.subtype), rarity: str(d.rarity),
         stats: someKeys(scalars(obj(obj(attr?.data)?.stats) ?? seedStats)), statsSource: attr ? src('Attributes') : `seed items/${e.id} stats (seed values)`,
         pipeline: [
-          stage('stats', 'Stats', attr ? 'done' : 'partial', { note: attr ? undefined : 'Starting values only; the design step has not run.' }),
-          stage('concept', 'Art concept', 'missing', { note: 'No concept art has been made.' }),
+          statsStage(attr ? 'Attributes' : 'Damage / Implicit'),
+          planned('concept', 'Art concept', 'Concept 2D Art', 'Concept art was produced; no picture of it is attached to the game.', 'No concept art has been made.', 'concept art'),
           icon('Look in game'),
           stage('equipped', 'Look equipped / 3D', a('3D Mesh') ? 'partial' : 'missing', { source: src('3D Mesh'), note: a('3D Mesh') ? 'The 3D model step has run; nothing shows it held in a hand.' : 'No 3D model has been made.' }),
-          stage('attack', 'Attack animation (GIF)', anim ? 'partial' : 'missing', { note: anim ? 'The clips are listed; there are no frames to show.' : 'No animation has been made.', source: `${src('Animations')} ${anim?.status ?? 'none'}` }),
-          stage('impact', 'Impact reactions (GIFs)', vfx ? 'partial' : 'missing', { note: vfx ? 'The effect is specified; there are no frames to show.' : 'No impact effect has been made.', source: `${src('VFX')} ${vfx?.status ?? 'none'}` }),
+          planned('attack', 'Attack animation (GIF)', 'Animations', 'The clips are listed; there are no frames to show.', 'No animation has been made.', 'animation'),
+          planned('impact', 'Impact reactions (GIFs)', 'VFX', 'The effect is specified; there are no frames to show.', 'No impact effect has been made.', 'effect'),
         ],
+        steps: steps.all,
       }));
       out.push({ kind: 'weapon', key: e.id, from: { node: 'items', id: e.id }, item });
     } else {
-      const bal = obj(obj(a('Balance')?.data)?.balance); const fx = a('VFX'); const an = a('Animation');
+      const bal = obj(obj(a('Balance')?.data)?.balance);
       const item = asItem('arms', compact({
         kind: 'spell', l1: { node: 'spellbook', id: e.id, name: e.name }, element: str(d.element), tier: str(d.tier), spellKind: str(d.category),
         stats: someKeys(scalars({ damage: d.damage, manaCost: d.manaCost, cooldown: d.cooldown, description: d.description, ...(bal ? { hitDPS: bal.hitDPS, sustainedDPS: bal.sustainedDPS, tierTarget: bal.tierTarget } : {}) })),
         statsSource: bal ? `seed spellbook + ${src('Balance')}` : 'seed spellbook (seed values)',
         pipeline: [
-          stage('stats', 'Stats', bal ? 'done' : 'partial', { note: bal ? undefined : 'Starting values only; the balance step has not run.', source: bal ? src('Balance') : 'seed spellbook' }),
-          stage('concept', 'Art concept', 'missing', { note: 'Spells have no concept art step, so none was made.' }),
+          statsStage('Balance'),
+          planned('concept', 'Art concept', 'Concept 2D Art', 'Concept art was produced; no picture of it is attached to the game.', 'No concept art has been made.', 'concept art'),
           icon('Icon'),
           stage('equipped', 'Look equipped', 'n/a', { note: 'A spell is not held or worn.' }),
-          stage('attack', 'Cast animation (GIF)', an ? 'partial' : 'missing', { note: an ? 'The cast is specified; there are no frames to show.' : 'No cast animation has been made.', source: `${src('Animation')} ${an?.status ?? 'none'}` }),
-          stage('impact', 'Impact (GIFs)', fx ? 'partial' : 'missing', { note: fx ? 'The effect is specified; there are no frames to show.' : 'No impact effect has been made.', source: `${src('VFX')} ${fx?.status ?? 'none'}` }),
+          planned('attack', 'Cast animation (GIF)', 'Animation', 'The cast is specified; there are no frames to show.', 'No cast animation has been made.', 'animation'),
+          planned('impact', 'Impact (GIFs)', 'VFX', 'The effect is specified; there are no frames to show.', 'No impact effect has been made.', 'effect'),
         ],
+        steps: steps.all,
       }));
       out.push({ kind: 'spell', key: e.id, from: { node: 'spellbook', id: e.id }, item });
     }

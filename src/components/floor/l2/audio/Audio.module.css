@@ -5,13 +5,8 @@
 .main { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .body { padding: 14px 20px 26px; display: grid; gap: 20px; align-content: start; }
 
-/* the player, large. Its parts are reached by structure until the shared player has a large size of its own. */
+/* the player, large */
 .deck { padding: 14px 20px 12px; border-bottom: var(--rim); background: var(--dots), var(--softer); }
-.deck [data-role=audio-now] > div:first-child { padding: 0 0 6px; font: 700 20px/1.25 var(--font-label); color: var(--ink); }
-.deck [data-role=audio-now] div[aria-hidden=true] { height: clamp(74px, 13vh, 150px); }
-.deck [data-role=audio-now] button:has(+ div input[type=range]) { width: 56px; height: 56px; }
-.deck [data-role=audio-now] p { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); }
-.deck [data-role=audio-now][data-said] p { max-width: 80ch; font-size: 18px; line-height: 1.45; color: var(--ink); }
 .facts1 { margin-top: 4px; font-size: 14px; color: var(--ink-2); }
 .silent { padding: 20px; border-bottom: var(--rim); background: var(--hatch); }
 .silent > div { padding: 16px 20px; background: var(--paper); border: 1px dashed var(--line-2); border-radius: var(--radius-m); }
@@ -22,8 +17,7 @@
 .main[data-only] { grid-template-rows: minmax(0, 1fr); }
 .main[data-only] :is(.deck, .silent) { display: grid; align-content: center; border-bottom: 0; }
 .main[data-only] .silent > div { justify-self: center; padding: 22px 30px; text-align: center; }
-.main[data-only] .deck { padding-inline: 34px; }
-.main[data-only] .deck [data-role=audio-now] div[aria-hidden=true] { height: clamp(120px, 34vh, 380px); }
+.main[data-only] .deck { --wave: clamp(120px, 34vh, 380px); padding-inline: 34px; }
 
 /* the takes, by cue */
 .cue > header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 8px; }

@@ -30,7 +30,7 @@ export function RulesFrame({ ctx, item, stamp, meta, intro, figures, linksTitle,
       <RecordHead stamp={stamp} meta={meta} title={item.title} intro={intro} figures={figures} />
       <div className={s.page}>
         <div className={s.main}>
-          <ScrollBox>
+          <ScrollBox name={item.title}>
             <div className={s.mainInner}>
               {item.conflicts?.length ? (
                 <div className={s.conflict} role="note"><b>Sources disagree</b><ul>{item.conflicts.map((c) => <li key={c}>{c}</li>)}</ul></div>
@@ -40,9 +40,9 @@ export function RulesFrame({ ctx, item, stamp, meta, intro, figures, linksTitle,
             </div>
           </ScrollBox>
         </div>
-        <aside className={s.rail} aria-label="Production and links">
-          <ScrollBox><Rail steps={item.steps} openElsewhere={wide} icon={item.icon} links={links} linksTitle={linksTitle} siblings={item.siblings} siblingsLabel={item.siblingsLabel} onOpen={ctx.open} /></ScrollBox>
-        </aside>
+        <div className={s.rail}>
+          <ScrollBox name="Production and links"><Rail steps={item.steps} openElsewhere={wide} icon={item.icon} links={links} linksTitle={linksTitle} siblings={item.siblings} siblingsLabel={item.siblingsLabel} onOpen={ctx.open} /></ScrollBox>
+        </div>
       </div>
     </>
   );

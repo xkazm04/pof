@@ -136,13 +136,13 @@ export function arr(v: JsonValue | undefined): JsonValue[] {
 
 export interface StatItem { label: string; value: ReactNode; unit?: string; note?: string }
 
-/** Figures in one row of tiles. `lead`: the first figure is the record's headline number. */
-export function StatStrip({ items, lead }: { items: readonly StatItem[]; lead?: boolean }) {
+/** Figures in one row of tiles, all alike: a filled tile would read as a selected one. */
+export function StatStrip({ items }: { items: readonly StatItem[] }) {
   if (!items.length) return null;
   // Past eleven the strip breaks into even rows instead of leaving one value alone on the last line.
   const even = items.length > 11 ? `calc(${(100 / Math.ceil(items.length / Math.ceil(items.length / 11))).toFixed(3)}% - 1px)` : undefined;
   return (
-    <dl className={r.stats} data-lead={lead || undefined} style={even ? { ['--even' as string]: even } : undefined}>
+    <dl className={r.stats} style={even ? { ['--even' as string]: even } : undefined}>
       {items.map((x) => (
         <div key={x.label} title={x.note}>
           <dt>{x.label}</dt>
@@ -188,7 +188,7 @@ export function StateLine({ state, label, name, children }: { state: string; lab
 export function Section({ title, count, action, children, dataRole }: { title: string; count?: number | string; action?: ReactNode; children: ReactNode; dataRole?: string }) {
   return (
     <section className={r.section} data-role={dataRole}>
-      <header><h3>{title}</h3>{count !== undefined ? <span>{count}</span> : null}{action ? <div>{action}</div> : null}</header>
+      <header><h3 aria-level={2}>{title}</h3>{count !== undefined ? <span>{count}</span> : null}{action ? <div>{action}</div> : null}</header>
       {children}
     </section>
   );

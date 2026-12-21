@@ -26,8 +26,6 @@
 .stats dt { font: 600 12px/1.3 var(--font-label); color: var(--ink-3); }
 .stats dd { font: 700 clamp(17px, 1.3vw, 24px)/1.2 var(--font-label); }
 .stats dd i { font: 600 max(12px, .66em) var(--font-label); color: var(--ink-3); margin-left: 4px; }
-.stats[data-lead] > div:first-child { background: var(--accent); }
-.stats[data-lead] > div:first-child :is(dt, dd, dd i) { color: var(--on-accent); }
 
 /* state with its reason */
 .stateLine { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 9px; padding: 8px 0; border-top: var(--rim); font-size: 14px; line-height: 1.45; }
