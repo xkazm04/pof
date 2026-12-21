@@ -6,7 +6,7 @@ import {
   type MaterialCommand, type MeshCommand, type TextureCommand,
 } from '@pof-std/engine-render3d';
 import { REGIONS, type Manifest } from './liveContract.ts';
-import type { Ground } from './liveGround.ts';
+import { lipCurvature, type Ground } from './liveGround.ts';
 
 /** Draw with translation on the row and all rotations in the skin. Keeping
  * the translations local until submission preserves precision far from zero. */
@@ -124,7 +124,7 @@ export function lipClearance(ground: Ground, origin: Vec3, points: Float32Array,
       const x = points[i], z = points[i+2];
       const dx = Math.max(0,minX-x,x-maxX);
       const dz = Math.max(0,minZ-z,z-maxZ);
-      nearest = Math.min(nearest,h+1.24*(dx*dx+dz*dz));
+      nearest = Math.min(nearest,h+lipCurvature*(dx*dx+dz*dz));
     }
   }
   return nearest;

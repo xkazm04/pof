@@ -3,7 +3,8 @@ import { type playback } from './rollScore.ts';
 import { type ActorFrame, type Input, type Start } from './liveContract.ts';
 import { type Ground, type XZ } from './liveGround.ts';
 import { type Character } from './liveRowan.ts';
-import { clearance, lipClearance, orient, worldRows, type Skin } from './liveSkin.ts';
+import { skinBounds } from './liveBounds.ts';
+import { orient, worldRows, type Skin } from './liveSkin.ts';
 import { advanceStride, jogging, startStride, trackHeight, type Travel } from './liveStride.ts';
 import { bank, clamp, ease, local, mix, pitch, plus, setLocal } from './liveLimb.ts';
 import { rollFilter } from './liveFilter.ts';
@@ -42,7 +43,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
   let queue: { heading: number } | undefined;
   let dipAge = 17, turnRate = 0;
   let hit: { from: XZ; age: number } | undefined;
-  const points = new Float32Array(surface.bind.length);
+  const measure = skinBounds(surface);
 
   function tick(input: Input): Animated {
     const target = Math.hypot(...input.stick);
@@ -94,24 +95,17 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       if (hit.age >= 23) hit = undefined;
     }
     const matrices = orient(c.skin(pose, roll ? rollPhase(age) : 0), pose.root.rotation);
-    surface.deform(matrices, points);
     const origin = pose.root.position;
-    const support = clearance(ground, origin, points, surface.region);
     const cap = mix(0.062,0.008,ease(13,20,age)*ease(53,45,age));
     const over = ease(11,19,age)*ease(48,40,age);
-    const gap = over ? mix(support.gap,lipClearance(ground,origin,points,support.gap),over) : support.gap;
+    const support = measure(ground,origin,matrices,over>0);
+    const gap = mix(support.gap,support.lip,over);
     origin[1] += clamp(gap, 0.002, cap)-gap;
-    let cx = 0, cz = 0, low = Infinity, high = -Infinity;
-    for (let i = 0; i < points.length; i += 3) {
-      cx += points[i];
-      cz += points[i+2];
-      low = Math.min(low, points[i+1]);
-      high = Math.max(high, points[i+1]);
-    }
-    const center = plus(origin, [3*cx/points.length, (low+high)*0.5, 3*cz/points.length]);
+    const { cx, cz, lowest, highest } = support;
+    const center = plus(origin, [cx, (lowest+highest)*0.5, cz]);
     return {
       skin: { origin, matrices }, root: [t.x, trackHeight(ground,t), t.z],
-      collider: { center, height: high-low, radius: mix(0.27,0.38,blend) },
+      collider: { center, height: highest-lowest, radius: mix(0.27,0.38,blend) },
       state: hit ? 'hit' : roll ? 'roll.' + roll.lead : t.speed > 0.1 ? 'jog' : 'idle',
     };
   }

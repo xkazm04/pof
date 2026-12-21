@@ -10,6 +10,9 @@ export type Slab = Footprint & (
 export type Rock = { type: 'ellipsoid'; center: Vec3; radii: Vec3 };
 export type Feature = Slab | Rock;
 
+// Clearance rises quadratically with distance from a tread, in metres.
+export const lipCurvature = 1.24;
+
 export interface Course {
   stations: { primitives: Feature[] }[];
   look: {

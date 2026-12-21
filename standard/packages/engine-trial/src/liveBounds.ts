@@ -1,0 +1,174 @@
+/**
+ * Broad phase on the same decoded skin used by the renderer. A vertex is
+ * a convex combination of the positions produced by its influencing bones.
+ * The union box of those transforms of the bind cell therefore contains
+ * every possible skinned point in the cell, even with affine correctives.
+ */
+import type { Vec3 } from '@pof-std/engine-motion';
+import { lipCurvature, slabHeight, type Ground } from './liveGround.ts';
+import type { Surface } from './liveSkin.ts';
+
+interface Cell {
+  x: number; y: number; z: number;
+  a: number; b: number; c: number;
+  transforms: number[];
+  vertices: number[];
+}
+
+function partition({ bind, weights, joints, count }: Surface) {
+  const sums = new Float64Array(4*count);
+  const bins = new Map<number,number[]>();
+  const grid = 16;
+  for (let i=0,v=0;i<bind.length;i+=3,v++) {
+    const x = bind[i], y = bind[i+1], z = bind[i+2];
+    const key = (Math.floor(grid*x)*256+Math.floor(grid*y))*256+Math.floor(grid*z);
+    const list = bins.get(key);
+    if (list) list.push(v);
+    else bins.set(key,[v]);
+    // The total of all skinned positions is linear in the palette.
+    for (let k=4*v;k<4*v+4;k++) {
+      const o = 4*joints[k], w = weights[k]/255;
+      sums[o] += w*x;
+      sums[o+1] += w*y;
+      sums[o+2] += w*z;
+      sums[o+3] += w;
+    }
+  }
+  const cells: Cell[] = [];
+  for (const vertices of bins.values()) {
+    let x = Infinity, y = Infinity, z = Infinity;
+    let u = -Infinity, v = -Infinity, w = -Infinity;
+    const ids = new Set<number>();
+    for (const i of vertices) {
+      x = Math.min(x,bind[3*i]); u = Math.max(u,bind[3*i]);
+      y = Math.min(y,bind[3*i+1]); v = Math.max(v,bind[3*i+1]);
+      z = Math.min(z,bind[3*i+2]); w = Math.max(w,bind[3*i+2]);
+      for (let k=4*i;k<4*i+4;k++) if (weights[k]) ids.add(12*joints[k]);
+    }
+    cells.push({
+      x:(u+x)/2, y:(v+y)/2, z:(w+z)/2,
+      a:(u-x)/2, b:(v-y)/2, c:(w-z)/2, transforms:[...ids], vertices,
+    });
+  }
+  return { cells, sums };
+}
+
+const cache = new WeakMap<Surface,ReturnType<typeof partition>>();
+
+// Conservative upper bound of all overlapping top faces. The lip can
+// support a rolling back just outside the footprint of a box.
+function ceiling(g: Ground, x: number, z: number, u: number, w: number, lips: boolean) {
+  let high = 0;
+  for (let i=0;i<g.features.length;i++) {
+    const f = g.features[i];
+    if (f.type === 'ellipsoid') {
+      if (x <= f.center[0]+f.radii[0] && u >= f.center[0]-f.radii[0] &&
+          z <= f.center[2]+f.radii[2] && w >= f.center[2]-f.radii[2]) {
+        high = Math.max(high,f.center[1]+f.radii[1]);
+      }
+    } else if (lips && f.type === 'box') {
+      const dx = Math.max(0,f.min[0]-u,x-f.max[0]);
+      const dz = Math.max(0,f.min[1]-w,z-f.max[1]);
+      high = Math.max(high,f.height-lipCurvature*(dx*dx+dz*dz));
+    } else if (x <= f.max[0] && u >= f.min[0] && z <= f.max[1] && w >= f.min[1]) {
+      high = Math.max(high,slabHeight(f,Math.max(x,f.min[0]),Math.max(z,f.min[1])),
+        slabHeight(f,Math.min(u,f.max[0]),Math.min(w,f.max[1])));
+    }
+  }
+  return high;
+}
+
+export function skinBounds(surface: Surface) {
+  const { bind, joints, weights } = surface;
+  const data = cache.get(surface) ?? partition(surface);
+  cache.set(surface,data);
+  const { cells, sums } = data;
+  const n = cells.length;
+  const lo = new Float64Array(n), hi = new Float64Array(n);
+  const pad = 0.00001; // Skin positions are rounded to float32 at the output.
+  return (g: Ground, origin: Vec3, palette: Float32Array, lips: boolean) => {
+    let cx = 0, cz = 0;
+    const p = palette;
+    for (let o=0,m=0;o<sums.length;o+=4,m+=12) {
+      const x = sums[o], y = sums[o+1], z = sums[o+2], count = sums[o+3];
+      cx += x*p[m]+y*p[m+3]+z*p[m+6]+count*p[m+9];
+      cz += x*p[m+2]+y*p[m+5]+z*p[m+8]+count*p[m+11];
+    }
+    let lowest = Infinity, highest = -Infinity;
+    for (let i=0;i<n;i++) {
+      const { x,y,z,a,b,c,transforms } = cells[i];
+      let bottom = Infinity, top = -Infinity;
+      for (let j=0;j<transforms.length;j++) {
+        const m = transforms[j];
+        const py = p[m+1]*x+p[m+4]*y+p[m+7]*z+p[m+10];
+        const ry = Math.abs(p[m+1])*a+Math.abs(p[m+4])*b+Math.abs(p[m+7])*c;
+        bottom = Math.min(bottom,py-ry);
+        top = Math.max(top,py+ry);
+      }
+      lo[i] = bottom-pad;
+      hi[i] = top+pad;
+      lowest = Math.min(lowest,hi[i]);
+      highest = Math.max(highest,lo[i]);
+    }
+    let gap = origin[1]+lowest, lip = gap;
+    const global = ceiling(g,-Infinity,-Infinity,Infinity,Infinity,lips);
+    let visited = 0;
+    for (let i=0;i<n;i++) {
+      const floor = origin[1]+lo[i];
+      let contact = floor-global <= gap;
+      const extremes = lo[i] <= lowest || hi[i] >= highest;
+      const { x,y,z,a,b,c,transforms,vertices } = cells[i];
+      if (contact && global > 0) {
+        let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+        for (let j=0;j<transforms.length;j++) {
+          const m = transforms[j];
+          const px = p[m]*x+p[m+3]*y+p[m+6]*z+p[m+9];
+          const rx = Math.abs(p[m])*a+Math.abs(p[m+3])*b+Math.abs(p[m+6])*c;
+          const pz = p[m+2]*x+p[m+5]*y+p[m+8]*z+p[m+11];
+          const rz = Math.abs(p[m+2])*a+Math.abs(p[m+5])*b+Math.abs(p[m+8])*c;
+          minX = Math.min(minX,px-rx); maxX = Math.max(maxX,px+rx);
+          minZ = Math.min(minZ,pz-rz); maxZ = Math.max(maxZ,pz+rz);
+        }
+        const bound = ceiling(g,minX+origin[0]-pad,minZ+origin[2]-pad,maxX+origin[0]+pad,maxZ+origin[2]+pad,lips);
+        contact = floor-bound <= gap;
+      }
+      if (!contact && !extremes) continue;
+      visited += vertices.length;
+      for (let j=0;j<vertices.length;j++) {
+        const v = vertices[j];
+        const x = bind[3*v], y = bind[3*v+1], z = bind[3*v+2];
+        let sx = 0, sy = 0, sz = 0;
+        for (let k=4*v;k<4*v+4;k++) {
+          if (!weights[k]) continue;
+          const m = joints[k]*12, w = weights[k]/255;
+          sy += w*(p[m+1]*x+p[m+4]*y+p[m+7]*z+p[m+10]-y);
+          if (contact && global) {
+            sx += w*(p[m]*x+p[m+3]*y+p[m+6]*z+p[m+9]-x);
+            sz += w*(p[m+2]*x+p[m+5]*y+p[m+8]*z+p[m+11]-z);
+          }
+        }
+        const py = Math.fround(y+sy);
+        lowest = Math.min(lowest,py);
+        highest = Math.max(highest,py);
+        if (!contact) continue;
+        const h = origin[1]+py;
+        if (!global) {
+          gap = Math.min(gap,h);
+          continue;
+        }
+        const px = origin[0]+Math.fround(x+sx), pz = origin[2]+Math.fround(z+sz);
+        gap = Math.min(gap,h-g.height(px,pz));
+        if (lips) for (const f of g.features) {
+          if (f.type !== 'box') continue;
+          const dx = Math.max(0,f.min[0]-px,px-f.max[0]);
+          const dz = Math.max(0,f.min[1]-pz,pz-f.max[1]);
+          lip = Math.min(lip,h-f.height+lipCurvature*(dx*dx+dz*dz));
+        }
+      }
+    }
+    return {
+      lowest, highest, gap, lip:Math.min(gap,lip), visited,
+      cx:3*cx/bind.length, cz:3*cz/bind.length,
+    };
+  };
+}

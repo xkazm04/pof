@@ -1,0 +1,47 @@
+import { expect, it } from 'vitest';
+import { playback, score } from '../src/rollScore.ts';
+import { Ground } from '../src/liveGround.ts';
+import { rowan } from '../src/liveRowan.ts';
+import { clearance, lipClearance } from '../src/liveSkin.ts';
+import { skinBounds } from '../src/liveBounds.ts';
+import { player } from '../src/liveMotion.ts';
+
+it('matches brute force on every pose, including crests, toe-off and rolling over a step', () => {
+  const ground = new Ground([
+    { type:'ramp', axis:'x', min:[-2,-1], max:[-1,1], h0:0, h1:0.3 },
+    { type:'ramp', axis:'x', min:[-1,-1], max:[0,1], h0:0.3, h1:0 },
+    { type:'box', min:[0.6,-1], max:[1.5,1], height:0.15 },
+    { type:'ellipsoid', center:[2,0,0], radii:[0.4,0.14,0.36] },
+  ]);
+  const action = playback(Array.from({ length:101 }, (_,i) => score(i)));
+  let error = 0, visited = 0, total = 0;
+  for (const body of ['A','B'] as const) {
+    const actor = rowan(body);
+    const { surface } = actor;
+    const points = new Float32Array(surface.bind.length);
+    const fast = skinBounds(surface);
+    const move = player(actor,ground,action,{ body, position:[-2,0,0], facing:[1,0], speed:3.5 });
+    for (let i=0;i<100;i++) {
+      const { skin } = move.tick({ stick:[3.5,0], roll:i===18, hit:i===56 ? { from:[0,1] } : null });
+      const { origin, matrices } = skin;
+      const result = fast(ground,origin,matrices,true);
+      surface.deform(matrices,points);
+      const { gap } = clearance(ground,origin,points,surface.region);
+      const lip = lipClearance(ground,origin,points,gap);
+      let low = Infinity, high = -Infinity, x = 0, z = 0;
+      for (let j=0;j<points.length;j+=3) {
+        low = Math.min(low,points[j+1]);
+        high = Math.max(high,points[j+1]);
+        x += points[j];
+        z += points[j+2];
+      }
+      const n = points.length/3;
+      error = Math.max(error,Math.abs(gap-result.gap),Math.abs(lip-result.lip),
+        Math.abs(low-result.lowest),Math.abs(high-result.highest),Math.abs(result.cx-x/n),Math.abs(result.cz-z/n));
+      visited += result.visited;
+      total += n;
+    }
+  }
+  expect(error).toBeLessThan(0.000001);
+  expect(visited).toBeLessThan(total*0.25);
+});
