@@ -157,3 +157,28 @@ it('lets the hips rise between contacts on the approach to a steep incline', () 
   }
   expect(spike).toBeLessThan(0.035);
 });
+
+it('takes a side hit through the shoulders while keeping both palms in place', () => {
+  const c = rowan('A');
+  const start: Start = { body:'A',position:[0,0,0],facing:[1,0],speed:3.5 };
+  const make = () => player(c,new Ground([]),action,start);
+  const a = make(), b = make();
+  const points = new Float32Array(c.surface.bind.length), other = points.slice();
+  const peak = REGIONS.map(()=>0);
+  for (let i=0;i<38;i++) {
+    const input: Input = { stick:[3.5,0],roll:i===18,hit:null };
+    const x = a.tick(input).skin, y = b.tick(i===33 ? { ...input,hit:{ from:[0,1] } } : input).skin;
+    if (i<33) continue;
+    c.surface.deform(x.matrices,points);
+    c.surface.deform(y.matrices,other);
+    for (let j=0;j<c.surface.region.length;j++) {
+      const r = c.surface.region[j];
+      const dx = x.origin[0]+points[3*j]-y.origin[0]-other[3*j];
+      const dz = x.origin[2]+points[3*j+2]-y.origin[2]-other[3*j+2];
+      peak[r] = Math.max(peak[r],Math.hypot(dx,dz));
+    }
+  }
+  expect(peak[REGIONS.indexOf('head')]).toBeGreaterThan(0.08);
+  expect(peak[REGIONS.indexOf('palmL')]).toBeLessThan(0.01);
+  expect(peak[REGIONS.indexOf('palmR')]).toBeLessThan(0.01);
+});

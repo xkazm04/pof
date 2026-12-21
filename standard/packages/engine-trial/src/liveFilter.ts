@@ -1,12 +1,12 @@
 import { forward } from './liveFK.ts';
 import {
-  CHAINS, JOINT_NAMES, jointPosition, type Chain, type Pose, type Quat,
+  CHAINS, JOINT_NAMES, jointPosition, quatSlerp, type Chain, type Pose, type Quat,
   type RigInstance, type Vec3,
 } from '@pof-std/engine-motion';
 import { type playback } from './rollScore.ts';
 import { type Ground } from './liveGround.ts';
 import { shoe } from './liveStride.ts';
-import { at, ease, mix, mix3, projectLimb } from './liveLimb.ts';
+import { at, ease, minus, mix, mix3, projectLimb, type Target } from './liveLimb.ts';
 import { clock, duration, plantLeg, plantTime, rolling, type Roll } from './liveRoll.ts';
 
 /** Average the neighbourhood on the same quaternion hemisphere. */
@@ -70,6 +70,34 @@ function entrance(horizon: number, penalty: number) {
   return weights;
 }
 
+function gentle(a: number, b: number, t: number) {
+  const x = Math.min(1,Math.max(0,(t-a)/(b-a)));
+  return x*x*x*(10+x*(6*x-15));
+}
+
+// The leading palm arrives first. Pick a contact in world space from
+// the roll plan and move along its tangent, preserving the dive height.
+// The wrist turns as the hand comes off, before the arm swings through.
+function brace(
+  first: boolean, age: number, world: Ground, rest: Target, target: Target, shoulder: Vec3, length: number,
+) {
+  const w = first ? gentle(8,17.5,age)*gentle(29,20.8,age) : gentle(8.5,19,age)*gentle(35,25.25,age);
+  const [x,,z] = rest.position;
+  const normal = world.normal(x,z,0.12);
+  const dx = (x-target.position[0])*w, dz = (z-target.position[2])*w;
+  const climb = -(dx*normal[0]+dz*normal[2])/normal[1];
+  target.position[0] += dx;
+  target.position[1] += climb;
+  target.position[2] += dz;
+  if (first) target.position[1] += 0.035*ease(18,23,age)*ease(28,23,age)*ease(0.055,0.01,climb);
+  const turn = first ? ease(26,20,age) : ease(32,23,age);
+  target.rotation = quatSlerp(target.rotation,rest.rotation,w*turn);
+  // Start yielding before the elbow reaches full extension.
+  const d = Math.hypot(...minus(target.position,shoulder))/length;
+  const excess = Math.max(0,d-0.947)+Math.max(0,0.082-Math.abs(d-0.947))**2/0.328;
+  if (excess>0) target.position = mix3(target.position,shoulder,excess/d*ease(8,11,age)*ease(31,26,age));
+}
+
 const horizon = 11;
 const startWeights = entrance(horizon,11);
 
@@ -84,11 +112,19 @@ export function rollFilter(
   const before = sample(rig,previous ?? last ?? roll.initial);
   cache[0] = sample(rig,last ?? roll.initial);
   const radius = 5;
+  // Crossing a rounded summit can leave the boot resting on it after
+  // the hands have descended. Measure the drop to the incoming support.
+  const [x,y,z] = roll.takeoff.position;
+  const rock = world.near(x,z,0.28).features.some(f=>f.type==='ellipsoid');
+  const next = roll.along(18+roll.gather);
+  const rise = rock ? ease(0.04,0.12,y-world.height(next.x,next.z)) : 0;
   let planned = 0;
   return function predict() {
     const u = roll.age;
     const age = clock(roll);
-    while (planned < Math.min(Math.max(horizon,u+radius),duration+roll.gather)) {
+    const end = Math.min(Math.max(horizon,u+radius),duration+roll.gather);
+    const hands = age>7 ? 18+roll.gather : 0;
+    while (planned < Math.max(end,hands)) {
       roll.age = ++planned;
       cache[planned] = sample(rig,rolling(action,rig,world,roll.along(planned),roll));
     }
@@ -103,7 +139,7 @@ export function rollFilter(
     const catchWeight = ease(31,39,age)*ease(57,49,age);
     const sigma = mix(1.38+0.25*catchWeight, 2.15 + 0.03*Math.abs(roll.turn), entering);
     const enter = ease(10,3,u);
-    for (let i=enter>0 ? -1 : u-radius; i<=planned; i++) {
+    for (let i=enter>0 ? -1 : u-radius; i<=end; i++) {
       const w = Math.abs(i-u)>radius ? 0 : Math.exp(-0.5*((i-u)/sigma)**2);
       sum += w;
       weights.push(w);
@@ -132,6 +168,12 @@ export function rollFilter(
       }
       const target = at(fk,end);
       target.position = mix3(target.position,goal,chain.startsWith('arm') ? 0.97*entering : 0.84 - 0.74*catchWeight);
+      if (chain.startsWith('arm') && age>7 && age<35) {
+        const first = chain.endsWith(roll.lead);
+        const touch = (first ? 16 : 18)+roll.gather;
+        const shoulder = jointPosition(fk,CHAINS[chain].upper);
+        brace(first,age,world,at(cache[touch].world,end),target,shoulder,rig.measurements.armLength);
+      }
       projectLimb(pose,rig,fk,chain,target);
     }
     if (age < 18) {
@@ -145,6 +187,12 @@ export function rollFilter(
       const target = shoe(rig,roll.takeoff,a);
       target.position[1] += 0.126*ease(11.5,17,age);
       plantLeg(pose,rig,roll.lead,target,-a,locked);
+    }
+    if (rise && age>12 && age<24) {
+      const leg = forward(pose,rig);
+      const target = at(leg,`foot.${roll.lead}`);
+      target.position[1] += 0.075*rise*ease(12,17,age)*ease(24,18,age);
+      projectLimb(pose,rig,leg,`leg.${roll.lead}`,target);
     }
     if (age >= 42 && age < 57) {
       const a = Math.PI/180 * (-12*ease(51,46,age) + 38*ease(52,59,age));

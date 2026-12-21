@@ -84,3 +84,27 @@ it('keeps feet, knees, hands and head continuous across arbitrary entry phases',
   }
   expect(peak).toBeLessThan(0.075);
 });
+
+it('places both wrists over the same contacts while the shoulders pass above them', () => {
+  for (const phase of [0.2,1.2]) for (const angle of [0,Math.PI/2,-Math.PI/2,Math.PI]) {
+    const t = { x:0,z:0,speed:4,yaw:0 };
+    const roll = launch(rig,ground,t,startStride(rig,ground,t,phase),angle);
+    const predict = rollFilter(action,rig,ground,roll);
+    const wrists: { l:Vec3[]; r:Vec3[] } = { l:[],r:[] };
+    for (roll.age=1; roll.age<=25+roll.gather; roll.age++) {
+      const pose = predict();
+      const age = clock(roll);
+      if (age<19) continue;
+      const frame = worldJoints(pose,rig);
+      for (const s of ['l','r'] as const) {
+        if (s===roll.lead && age>21) continue;
+        wrists[s].push(jointPosition(frame,`hand.${s}`));
+      }
+    }
+    for (const positions of [wrists.l,wrists.r]) {
+      expect(positions.length).toBeGreaterThanOrEqual(3);
+      const [x,,z] = positions[0];
+      for (const [u,,v] of positions) expect(Math.hypot(u-x,v-z)).toBeLessThan(0.002);
+    }
+  }
+});

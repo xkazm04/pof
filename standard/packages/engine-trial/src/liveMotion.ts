@@ -7,7 +7,8 @@ import { clearRock, clearTread, type Crossing } from './liveCrossing.ts';
 import { skinBounds } from './liveBounds.ts';
 import { orient, worldRows, type Skin } from './liveSkin.ts';
 import { advanceStride, jogging, startStride, trackHeight, type Travel } from './liveStride.ts';
-import { bank, clamp, ease, local, mix, pitch, plus, setLocal } from './liveLimb.ts';
+import { forward } from './liveFK.ts';
+import { at, blendTarget, projectLimb, bank, clamp, ease, local, mix, pitch, plus, setLocal } from './liveLimb.ts';
 import { rollFilter } from './liveFilter.ts';
 import { angle, clock, duration, launch, redirect, resume, rollPhase, type Roll } from './liveRoll.ts';
 
@@ -200,7 +201,19 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       setLocal(pose,'chest',quatMultiply(local(pose,'chest'),pitch(dip)));
     }
     if (hit) {
+      // Absorb the blow with the shoulder and elbow while the hand
+      // bears weight. Release the leading side first.
+      const before = roll && age>8 && age<31 ? forward(pose,rig) : undefined;
       recoil(pose, hit.from, t.yaw, ++hit.age);
+      if (before && roll) {
+        const after = forward(pose,rig);
+        for (const side of ['l','r'] as const) {
+          const first = roll.lead===side;
+          const amount = first ? ease(8,13,age)*ease(27,21,age) : ease(9,14,age)*ease(31,26,age);
+          const target = blendTarget(at(after,`hand.${side}`),at(before,`hand.${side}`),amount);
+          projectLimb(pose,rig,after,`arm.${side}`,target);
+        }
+      }
       if (hit.age >= 23) hit = undefined;
     }
     const matrices = reuse?.matrices ?? orient(c.skin(pose, roll ? rollPhase(age) : 0), pose.root.rotation);
