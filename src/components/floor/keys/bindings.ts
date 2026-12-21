@@ -39,24 +39,34 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   { scope: 'global', keys: ['?'], action: 'help', label: 'Shortcuts for this view', source: 'app.js:1603; hall.js:559' },
 
   /* map: the L0 plan */
-  { scope: 'map', keys: ['Escape'], action: 'map.back', label: 'Clear the lens, then the wing, then fit', source: 'app.js:1590-1597' },
-  { scope: 'map', keys: DIGITS_1_3, action: 'game.switch', label: 'Switch game', source: 'app.js:1601' },
+  // Esc also closes the Propose panel while typing in it (inInputs); one action per digit and per arrow, because a
+  // handler receives the binding, not the key (WP-U1, as WP-U2 and WP-U4 did).
+  { scope: 'map', keys: ['Escape'], action: 'map.back', label: 'Close the key or Propose, clear the lens, then the wing, then fit', inInputs: true, source: 'app.js:1590-1597' },
+  ...DIGITS_1_3.map((d): KeyBinding => ({ scope: 'map', keys: [d], action: `game.switch.${d}`, label: `Switch to game ${d}`, source: 'app.js:1601' })),
   { scope: 'map', keys: ['d'], action: 'demo.toggle', label: 'Demo agents on/off', source: 'app.js:1602' },
   { scope: 'map', keys: ['+', '='], action: 'zoom.in', label: 'Zoom in', source: 'app.js:1608' },
   { scope: 'map', keys: ['-'], action: 'zoom.out', label: 'Zoom out', source: 'app.js:1609' },
   { scope: 'map', keys: ['0'], action: 'zoom.fit', label: 'Fit the plan', source: 'app.js:1610' },
-  { scope: 'map', keys: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], action: 'map.move', label: 'Move between rooms', source: 'app.js:1526-1535' },
+  { scope: 'map', keys: ['ArrowUp'], action: 'map.up', label: 'Move to the room above', source: 'app.js:1526-1535' },
+  { scope: 'map', keys: ['ArrowDown'], action: 'map.down', label: 'Move to the room below', source: 'app.js:1526-1535' },
+  { scope: 'map', keys: ['ArrowLeft'], action: 'map.left', label: 'Move to the room on the left', source: 'app.js:1526-1535' },
+  { scope: 'map', keys: ['ArrowRight'], action: 'map.right', label: 'Move to the room on the right', source: 'app.js:1526-1535' },
   { scope: 'map', keys: ['Enter', 'Space'], action: 'map.open', label: 'Open the room', source: 'app.js:1526-1535' },
 
   /* room: L1 (Punchcard and the lore Stripboard) */
   { scope: 'room', keys: ['Escape'], action: 'room.back', label: 'Clear the search, else back to the plan', inInputs: true, source: 'catalog.js:314; app.js:1592' },
-  { scope: 'room', keys: DIGITS_1_3, action: 'game.switch', label: 'Switch game', source: 'app.js:1601' },
+  ...DIGITS_1_3.map((d): KeyBinding => ({ scope: 'room', keys: [d], action: `game.switch.${d}`, label: `Switch to game ${d}`, source: 'app.js:1601' })),
   { scope: 'room', keys: ['d'], action: 'demo.toggle', label: 'Demo agents on/off (keeps the room filters)', source: 'app.js:1602, 1143' },
   { scope: 'room', keys: ['['], action: 'room.prev', label: 'Previous room in the wing', source: 'app.js:1605' },
   { scope: 'room', keys: [']'], action: 'room.next', label: 'Next room in the wing', source: 'app.js:1605' },
   { scope: 'room', keys: ['f'], action: 'room.search', label: 'Search this room', source: 'catalog.js:313' },
-  { scope: 'room', surface: 'punchcard', keys: ['ArrowUp', 'ArrowDown'], action: 'room.rows', label: 'Strip position or row (Up = +1)', source: 'room.js:364, 368-370' },
-  { scope: 'room', surface: 'punchcard', keys: ['Home', 'End'], action: 'room.stripEnds', label: 'Strip ends', source: 'room.js:364' },
+  // One action per direction: a handler receives the binding, not the key (WP-U2, as WP-U4 did for 1-9).
+  { scope: 'room', surface: 'punchcard', keys: ['ArrowUp'], action: 'room.up', label: 'Strip +1 (Up = +1, as the prototype), or the row above', source: 'room.js:364, 368-370' },
+  { scope: 'room', surface: 'punchcard', keys: ['ArrowDown'], action: 'room.down', label: 'Strip -1, or the row below', source: 'room.js:364, 368-370' },
+  { scope: 'room', surface: 'punchcard', keys: ['ArrowRight'], action: 'room.stripNext', label: 'Strip: next entry', source: 'room.js:364' },
+  { scope: 'room', surface: 'punchcard', keys: ['ArrowLeft'], action: 'room.stripPrev', label: 'Strip: previous entry', source: 'room.js:364' },
+  { scope: 'room', surface: 'punchcard', keys: ['Home'], action: 'room.stripStart', label: 'Strip: first entry', source: 'room.js:364' },
+  { scope: 'room', surface: 'punchcard', keys: ['End'], action: 'room.stripEnd', label: 'Strip: last entry', source: 'room.js:364' },
   { scope: 'room', surface: 'punchcard', keys: ['Enter'], action: 'room.open', label: 'Open the row (from search: the first row)', inInputs: true, source: 'room.js:366-367' },
   { scope: 'room', surface: 'lore', keys: ['Escape'], action: 'lore.back', label: 'Clear input, selection, filters, then back', inInputs: true, source: 'lore.js:648-652' },
   { scope: 'room', surface: 'lore', keys: ['f'], action: 'lore.search', label: 'Search the board', source: 'lore.js:655' },
@@ -80,11 +90,12 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
   { scope: 'hall', keys: ['/'], action: 'hall.search', label: 'Search the queue', source: 'hall.js:558' },
   { scope: 'hall', keys: ['j', 'ArrowDown', ']'], action: 'hall.next', label: 'Next item', source: 'hall.js:562-563' },
   { scope: 'hall', keys: ['k', 'ArrowUp', '['], action: 'hall.prev', label: 'Previous item', source: 'hall.js:562-563' },
-  { scope: 'hall', keys: DIGITS_1_9, action: 'hall.choose', label: 'Choose option n (on a voice item: listen to take n)', source: 'hall.js:572-573' },
+  // One action per digit: a handler receives the binding, not the key, so `n` must be in the action (WP-U4).
+  ...DIGITS_1_9.map((d): KeyBinding => ({ scope: 'hall', keys: [d], action: `hall.choose.${d}`, label: `Choose option ${d} (on a voice item: listen to take ${d})`, source: 'hall.js:572-573' })),
   { scope: 'hall', keys: ['n'], action: 'hall.note', label: 'Write a note', source: 'hall.js:565' },
   { scope: 'hall', keys: ['Enter'], action: 'hall.confirm', label: 'Confirm', source: 'hall.js:576' },
   { scope: 'hall', keys: ['Mod+Enter'], action: 'hall.confirm', label: 'Confirm from the note', inInputs: true, source: 'hall.js:552' },
-  { scope: 'hall', keys: ['Mod+z'], action: 'hall.undo', label: 'Undo the last action', source: 'hall.js:557' },
+  { scope: 'hall', keys: ['Mod+z'], action: 'hall.undo', label: 'Undo (the doors keep no undo: the Hall says so)', source: 'hall.js:557' },
   { scope: 'hall', keys: ['p'], action: 'hall.pickVoice', label: 'Pick the voice playing', source: 'hall.js:566' },
   { scope: 'hall', keys: ['h'], action: 'hall.record', label: 'Record of this item', source: 'hall.js:567' },
   { scope: 'hall', keys: ['c'], action: 'hall.compare', label: 'Compare at this instant', source: 'hall.js:568' },
@@ -92,13 +103,17 @@ export const FLOOR_BINDINGS: readonly KeyBinding[] = [
 
   /* find */
   { scope: 'find', keys: ['Escape'], action: 'find.close', label: 'Close Find', inInputs: true, source: 'catalog.js:308' },
-  { scope: 'find', keys: ['ArrowUp', 'ArrowDown'], action: 'find.move', label: 'Previous / next hit (wraps)', inInputs: true, source: 'find.js:20' },
-  { scope: 'find', keys: ['PageUp', 'PageDown'], action: 'find.page', label: '8 hits', inInputs: true, source: 'find.js:20' },
+  { scope: 'find', keys: ['ArrowUp'], action: 'find.prev', label: 'Previous hit (wraps)', inInputs: true, source: 'find.js:20' },
+  { scope: 'find', keys: ['ArrowDown'], action: 'find.next', label: 'Next hit (wraps)', inInputs: true, source: 'find.js:20' },
+  { scope: 'find', keys: ['PageUp'], action: 'find.pageUp', label: '8 hits back', inInputs: true, source: 'find.js:20' },
+  { scope: 'find', keys: ['PageDown'], action: 'find.pageDown', label: '8 hits on', inInputs: true, source: 'find.js:20' },
   { scope: 'find', keys: ['Enter'], action: 'find.go', label: 'Open the hit', inInputs: true, source: 'find.js:23' },
 
   /* dialog: any open dialog; the match compare is its surface */
   { scope: 'dialog', keys: ['Escape'], action: 'dialog.close', label: 'Close', inInputs: true, source: 'hall.js:544; detail.js:439' },
-  { scope: 'dialog', surface: 'match', keys: ['1', '2'], action: 'match.pick', label: 'Pick the left or right take', source: 'match.js:221-227' },
-  { scope: 'dialog', surface: 'match', keys: ['ArrowLeft', 'ArrowRight'], action: 'match.film', label: 'Step the filmstrip', source: 'match.js' },
+  { scope: 'dialog', surface: 'match', keys: ['1'], action: 'match.pick', label: 'Pick the left (held) take', source: 'match.js:221-227' },
+  { scope: 'dialog', surface: 'match', keys: ['2'], action: 'match.pickRight', label: 'Pick the right take', source: 'match.js:221-227' },
+  { scope: 'dialog', surface: 'match', keys: ['ArrowRight'], action: 'match.film', label: 'Next in the filmstrip', source: 'match.js:223' },
+  { scope: 'dialog', surface: 'match', keys: ['ArrowLeft'], action: 'match.filmBack', label: 'Previous in the filmstrip', source: 'match.js:223' },
   { scope: 'dialog', surface: 'match', keys: ['Space'], action: 'match.play', label: 'Play both', source: 'match.js' },
 ];

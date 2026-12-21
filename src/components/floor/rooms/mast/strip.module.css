@@ -1,0 +1,98 @@
+/* The coverage strip (prototype room.css .scan-box .scan-top .graph .track .ribbon [data-scan] .scan-key .seg-*). */
+.box {
+  --lab: 94px;
+  --num: 48px;
+  display: grid;
+  gap: 8px;
+  background: var(--hall-bg);
+  box-shadow: var(--shadow-2);
+  border-radius: var(--radius-m);
+  padding: 13px 18px 12px;
+  color: var(--on-accent);
+  align-items: center;
+  min-height: 132px;
+  font: 14px/1.45 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.top { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--hall-ink-2); }
+.top b { font: 700 12px var(--font-label); text-transform: uppercase; letter-spacing: .08em; color: var(--on-accent); white-space: nowrap; }
+.label { margin-left: auto; margin-right: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.graph { position: relative; display: grid; gap: 2px; }
+.track { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr) var(--num); align-items: center; height: 16px; }
+.track button {
+  font: 600 12px/1 var(--font-ui);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.track button:last-child { text-align: right; font-size: 13px; }
+.track button:hover { text-decoration: underline; }
+.box :focus-visible { outline: 2.5px solid var(--paper); outline-offset: -2px; }
+
+.ribbon { height: clamp(10px, 1.2vh, 14px); border-radius: 2px; position: relative; overflow: hidden; background: var(--hall-glass); }
+.ribbon i { position: absolute; height: 100%; }
+
+.slider {
+  position: absolute;
+  inset: 0 var(--num) 0 var(--lab);
+  cursor: crosshair;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--units) - 1px), color-mix(in srgb, var(--accent) 54%, transparent) 0 calc(100% / var(--units)));
+}
+.slider em {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  border: 2px solid var(--paper);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--accent);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.slider em[hidden] { display: none; }
+
+.key { display: flex; margin-left: var(--lab); gap: 13px; flex-wrap: wrap; font-size: 12px; line-height: 16px; }
+.key span { display: flex; align-items: center; gap: 5px; }
+.key i { width: 10px; height: 10px; display: inline-block; border-radius: 2px; }
+
+.box [data-state='done'] { background: var(--signal-live); }
+.box [data-state='partial'] { background: repeating-linear-gradient(135deg, var(--signal-attn) 0 4px, var(--signal-partial) 4px 5px); }
+.box [data-state='missing'] { background: color-mix(in srgb, var(--on-accent) 20%, transparent); border: 1px solid color-mix(in srgb, var(--on-accent) 36%, transparent); }
+.box [data-state='unknown'] { background: repeating-linear-gradient(-45deg, transparent 0 3px, var(--hall-ink-2) 3px 4px); }
+.box [data-state='n/a'] { background: linear-gradient(transparent 44%, var(--on-accent) 44% 56%, transparent 56%); }
+
+@media (min-width: 1650px) {
+  .box { --lab: 112px; --num: 56px; padding: 16px 21px; }
+  .track { height: 18px; }
+  .track button, .key { font-size: 13px; }
+}
+@media (max-width: 1300px) {
+  .box { padding: 11px 12px; }
+  .label { display: none; }
+  .top b:last-child { margin-left: auto; }
+  .key { margin-left: 0; }
+}
+@media (max-width: 1050px), (max-height: 730px) {
+  .box { flex: 1 1 360px; }
+  .key { display: none; }
+  .track { height: 14px; }
+}
+@media (min-width: 1051px) and (max-height: 730px) {
+  .key { display: flex; margin-left: var(--lab); }
+}
+@media (max-width: 1050px) {
+  .key { display: flex; gap: 9px; }
+  .box { min-height: 0; }
+}
+@media (max-width: 720px) {
+  .box { --lab: 86px; --num: 40px; }
+  .key { margin-left: 0; }
+  .top b { letter-spacing: 0; }
+}

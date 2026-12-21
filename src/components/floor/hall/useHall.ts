@@ -1,0 +1,122 @@
+'use client';
+
+/**
+ * The Hall's hooks: the read (`FloorSource.hall` + `l0` for room labels and pictures + `theme` for its art set), the
+ * art resolver (follows the shell's theme switch through the floor root's `data-floor-theme`), the round's one clip
+ * clock, and the session: writes through `hallWrites`, the log of what each door recorded, and the notice.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import type { PofTheme } from '@pof-std/contracts';
+import type { FloorHall, FloorL0 } from '@/lib/floor/types';
+import { sendHallWrite, type HallWrite } from '@/lib/floor/hallWrites';
+import { FLOOR_THEME_ATTR } from '../tokens/tokens';
+import { UI_TIMEOUTS } from '@/lib/constants';
+import type { FloorSource } from '../data/floorSource';
+import type { LogEntry } from './HallDialogs';
+import type { ClipClock } from './parts';
+
+export type HallRead =
+  | { kind: 'loading' }
+  | { kind: 'error'; message: string }
+  | { kind: 'ok'; hall: FloorHall; l0: FloorL0 | null; theme: PofTheme | null };
+
+export function useHallData(source: FloorSource, gameId: string): HallRead {
+  const [read, setRead] = useState<{ key: string; read: HallRead }>({ key: '', read: { kind: 'loading' } });
+  const key = `${gameId}`;
+  useEffect(() => {
+    let live = true;
+    void Promise.all([source.hall(gameId), source.l0(gameId), source.theme(gameId)]).then(([h, l0, th]) => {
+      if (!live) return;
+      setRead({ key, read: h.ok ? { kind: 'ok', hall: h.data, l0: l0.ok ? l0.data : null, theme: th.ok ? th.data : null } : { kind: 'error', message: h.error } });
+    });
+    return () => { live = false; };
+  }, [source, gameId, key]);
+  return read.key === key ? read.read : { kind: 'loading' };
+}
+
+/** Whether the floor root currently shows the game's own theme (the shell's Theme switch). */
+function useThemeOn(rootRef: RefObject<HTMLElement | null>): boolean {
+  const subscribe = useCallback((cb: () => void) => {
+    const host = rootRef.current?.closest(`[${FLOOR_THEME_ATTR}]`);
+    if (!host || typeof MutationObserver === 'undefined') return () => {};
+    const mo = new MutationObserver(cb);
+    mo.observe(host, { attributes: true, attributeFilter: [FLOOR_THEME_ATTR, 'data-art-set'] });
+    return () => mo.disconnect();
+  }, [rootRef]);
+  const snap = () => {
+    const v = rootRef.current?.closest(`[${FLOOR_THEME_ATTR}]`)?.getAttribute(FLOOR_THEME_ATTR);
+    return !!v && v !== 'universal';
+  };
+  return useSyncExternalStore(subscribe, snap, () => false);
+}
+
+/** Symbol art by key: the game's art set while its theme is on (and the key is in the set), else the universal one. */
+export function useArt(rootRef: RefObject<HTMLElement | null>, source: FloorSource, gameId: string, theme: PofTheme | null, override?: (key: string) => string) {
+  const on = useThemeOn(rootRef);
+  return useCallback((key: string) => {
+    if (override) return override(key);
+    const set = theme?.art;
+    if (on && set && set.keys.includes(key)) return source.mediaUrl(gameId, `${set.dir}/${key}.webp`);
+    return `/floor/art/${key}.webp`;
+  }, [on, theme, source, gameId, override]);
+}
+
+/**
+ * One clock for a round's clips. The players play on their own (a `ClipPlayer` seeks only when its sync group
+ * changes, so the group object is stable while nothing is scrubbed); the scrubber seeks every player; Pause and
+ * Compare read the instant once from the first playing video (no per-frame clock, no polling).
+ */
+export function useClipClock(resetKey: string, host: RefObject<HTMLElement | null>): ClipClock {
+  const [s, setS] = useState({ key: resetKey, t: 0, playing: false });
+  const cur = s.key === resetKey ? s : { key: resetKey, t: 0, playing: false };
+  const instant = useCallback(() => {
+    const v = host.current?.querySelector('main video');
+    return v instanceof HTMLVideoElement && Number.isFinite(v.currentTime) ? v.currentTime : null;
+  }, [host]);
+  const seek = useCallback((t: number) => setS((p) => ({ ...p, key: resetKey, t: Math.max(0, t) })), [resetKey]);
+  const toggle = useCallback((force?: boolean) => setS((p) => {
+    const was = p.key === resetKey ? p : { key: resetKey, t: 0, playing: false };
+    const playing = force ?? !was.playing;
+    // Stopping keeps the instant the clips reached, so C compares at that frame.
+    const t = was.playing && !playing ? instant() ?? was.t : was.t;
+    return { key: resetKey, t, playing };
+  }), [resetKey, instant]);
+  const group = useMemo(() => ({ t: cur.t, playing: cur.playing, onSeek: seek }), [cur.t, cur.playing, seek]);
+  return { t: cur.t, playing: cur.playing, seek, toggle, group };
+}
+
+export interface HallSession {
+  log: LogEntry[];
+  /** Matter id -> what was recorded, for the matters this session wrote. */
+  done: ReadonlyMap<string, string>;
+  sending: boolean;
+  notice: string | null;
+  flash: (msg: string) => void;
+  send: (entryId: string, name: string, action: string, w: HallWrite) => Promise<boolean>;
+}
+
+export function useHallSession(gameId: string): HallSession {
+  const [log, setLog] = useState<LogEntry[]>([]);
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const seq = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const flash = useCallback((msg: string) => {
+    setNotice(msg);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setNotice(null), UI_TIMEOUTS.toast);
+  }, []);
+  const send = useCallback(async (entryId: string, name: string, action: string, w: HallWrite) => {
+    const key = ++seq.current;
+    setSending(true);
+    setLog((l) => [{ key, entryId, name, action, says: w.says, status: 'sending', at: new Date().toISOString() }, ...l]);
+    const r = await sendHallWrite(gameId, w);
+    setSending(false);
+    setLog((l) => l.map((x) => (x.key === key ? { ...x, status: r.ok ? 'recorded' : 'refused', result: r.ok ? r.data.summary : r.error } : x)));
+    flash(r.ok ? `Recorded · ${name} · ${r.data.summary}` : `Not recorded · ${r.error}`);
+    return r.ok;
+  }, [gameId, flash]);
+  const done = new Map(log.filter((l) => l.status === 'recorded').map((l) => [l.entryId, l.action] as const));
+  return { log, done, sending, notice, flash, send };
+}

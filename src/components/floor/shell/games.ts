@@ -1,0 +1,43 @@
+'use client';
+
+/**
+ * The switcher's games: the cockpit's games (built-ins in code, then the registered ones the server lists), each with
+ * its genre, engine, area count and maturity read from its own plan. A game with no plan says so instead of a count.
+ */
+import { useMemo } from 'react';
+import { GAMES } from '@/lib/games/registry';
+import { BUILT_IN_GAME_IDS, type GameEngine } from '@/lib/games/types';
+import { useGamesList } from '@/stores/gamesListStore';
+import { useFloorSummaries } from './sources';
+import type { GameTab } from './Header';
+
+const ENGINE: Readonly<Record<GameEngine['kind'], string>> = { ue5: 'UE5', godot: 'Godot', web: 'Web', story: 'Story', undecided: 'No engine yet' };
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** "Top-down open-city action (crime sandbox)" -> "Top-down open-city action"; "jrpg" -> "JRPG". */
+export function genreWord(g: string | undefined): string {
+  const t = (g ?? '').replace(/\s*\(.*?\)/g, '').trim();
+  return t.length <= 4 ? t.toUpperCase() : cap(t);
+}
+
+export function useGameTabs(): GameTab[] {
+  const { registered } = useGamesList();
+  const base = useMemo(() => [
+    ...BUILT_IN_GAME_IDS.map((id) => ({ id, title: GAMES[id].title, engine: GAMES[id].engine.kind })),
+    ...registered.map((g) => ({ id: g.id, title: g.title, engine: g.engine.kind })),
+  ], [registered]);
+  const plans = useFloorSummaries(base.map((g) => g.id));
+  return base.map((g) => {
+    const p = plans.get(g.id);
+    const engine = ENGINE[g.engine];
+    if (!p) return { id: g.id, title: g.title, line: `${engine} \u00B7 reading\u2026`, hint: g.title };
+    if (!p.ok) return { id: g.id, title: g.title, line: `${engine} \u00B7 no plan yet`, hint: `${g.title}: no Floor Plan read model (${p.error})` };
+    const m = p.l0.meta, areas = p.l0.areas.filter((a) => a.state !== 'proposed').length;
+    const genre = genreWord(m.genre);
+    const maturity = m.maturity ? cap(m.maturity.split(/[;:]/)[0].replace(/\s*\(.*?\)/g, '').trim()) : undefined;
+    return {
+      id: g.id, title: m.title || g.title, line: [genre, engine, `${areas} areas`].filter(Boolean).join(' \u00B7 '),
+      ...(maturity ? { maturity } : {}), hint: `${m.title}: ${m.genre ?? ''}${m.maturity ? `, ${m.maturity}` : ''}`,
+    };
+  });
+}

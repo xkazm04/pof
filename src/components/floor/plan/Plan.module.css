@@ -1,0 +1,127 @@
+/* The plan surface (prototype style.css "stage", "site underlay", "hall", "wing signs", "plate", "tooltip, toast").
+   The world carries the view (--k --tx --ty, unitless px), every placed thing reads it. Tokens only. */
+.stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; cursor: grab; }
+.stage[data-dragging] { cursor: grabbing; }
+.stage[data-ready="false"] { visibility: hidden; }
+.ground { position: absolute; inset: 0;
+  background:
+    var(--grain),
+    radial-gradient(60% 55% at 50% 48%, color-mix(in srgb, var(--paper) calc(95% * var(--depth)), transparent) 0%, transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--paper) 40%, var(--ground)) 0%, var(--ground) 60%, var(--ground-2) 100%); }
+.site { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transition: opacity .45s var(--ease); }
+.world { --cw: 1.22; position: absolute; inset: 0; }
+.siteDot { fill: color-mix(in srgb, var(--line-2) 80%, var(--paper)); }
+.lot rect { fill: color-mix(in srgb, var(--paper) 35%, transparent); stroke: color-mix(in srgb, var(--line-2) 85%, var(--paper)); stroke-width: 1.2; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; transition: fill .2s, stroke .2s; opacity: .8; }
+.lot { cursor: pointer; pointer-events: all; }
+.lotPlus { opacity: 0; transition: opacity .2s; }
+.lotPlus circle { fill: var(--accent-2); } .lotPlus path { stroke: var(--on-accent); }
+.lot:hover rect, .lot[data-armed] rect { fill: color-mix(in srgb, var(--paper) 95%, transparent); stroke: var(--accent-2); stroke-dasharray: 0; }
+.lot:hover .lotPlus, .lot[data-armed] .lotPlus { opacity: 1; }
+.slabWall { fill: color-mix(in srgb, var(--line-2) 88%, var(--ground)); }
+.slabFloor { fill: color-mix(in srgb, var(--ground) 50%, var(--paper)); }
+.slabShadow { fill: color-mix(in srgb, var(--ink) calc(18% * var(--depth) + 10% * (1 - var(--depth))), transparent); }
+.lots { transition: opacity .7s var(--ease) .75s; }
+.site[data-level="overview"] .lots { opacity: .45; }
+
+/* the Hall cell */
+.hall { --wing: var(--accent); position: absolute; left: 0; top: 0; z-index: 2; will-change: transform;
+  --g: clamp(5px, calc(var(--k) * 0.075px), 12px);
+  transform: translate3d(calc(var(--tx) * 1px + var(--x) * var(--cw) * var(--k) * 1px + var(--g) / 2), calc(var(--ty) * 1px + var(--y) * var(--k) * 1px + var(--g) / 2), 0);
+  width: calc(var(--w) * var(--cw) * var(--k) * 1px - var(--g)); height: calc(var(--h) * var(--k) * 1px - var(--g)); }
+[data-lensing] .hall { opacity: .5; }
+.hCard { position: absolute; inset: 0; border-radius: var(--radius-l); overflow: hidden; color: var(--hall-ink); padding: 10px;
+  background: var(--hall-bg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 80%, var(--ink)), inset 0 1px 0 color-mix(in srgb, var(--on-accent) calc(28% * var(--depth)), transparent), var(--shadow-3);
+  display: flex; flex-direction: column; gap: 7px; transition: transform .5s var(--ease-out), opacity .5s var(--ease); cursor: pointer;
+  animation: hallIn .56s var(--ease-out) backwards; }
+@keyframes hallIn { from { opacity: 0; transform: scale(.86); } }
+.hCard::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(60% 40% at 85% 110%, color-mix(in srgb, var(--signal-demo) calc(28% * var(--depth)), transparent), transparent 70%),
+              repeating-linear-gradient(90deg, color-mix(in srgb, var(--on-accent) calc(4.5% * var(--depth)), transparent) 0 1px, transparent 1px 14px),
+              var(--halftone); }
+.hCard::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: var(--depth);
+  background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--on-accent) 16%, transparent) 47%, color-mix(in srgb, var(--on-accent) 2%, transparent) 55%, transparent 62%);
+  background-size: 260% 100%; background-position: 130% 0; animation: sheen 7s ease-in-out 2.4s infinite; }
+@keyframes sheen { 0% { background-position: 130% 0; } 28%, 100% { background-position: -130% 0; } }
+.hArt { position: absolute; right: -10px; bottom: -14px; width: 52%; max-width: 150px; aspect-ratio: 1; opacity: .1; pointer-events: none; filter: saturate(.4) brightness(1.8); }
+.hall:hover .hArt { opacity: .16; }
+.hEye { position: relative; display: flex; justify-content: space-between; align-items: center; font: 700 12px/1 var(--font-label); letter-spacing: .14em; text-transform: var(--label-case); color: var(--hall-ink-2); }
+.hLive { display: inline-flex; align-items: center; gap: 6px; letter-spacing: .04em; text-transform: none; font: 600 12px/1 var(--font-ui); color: var(--hall-ink-2); }
+.hLive i { width: 8px; height: 8px; border-radius: 50%; background: var(--signal-live); animation: breathe 3.2s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal-live) 55%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+.hfig { position: relative; flex: 1 1 0; min-height: 0; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; font: inherit;
+  border: 1px solid var(--hall-glass-edge); background: var(--hall-glass); border-radius: var(--radius-m); padding: 6px 10px; color: var(--hall-ink);
+  transition: background .2s, transform .2s var(--ease), border-color .2s; overflow: hidden; }
+.hfig:hover { background: color-mix(in srgb, var(--on-accent) 16%, transparent); transform: translateY(-1px); }
+.hfig:focus-visible { outline: 2.5px solid var(--on-accent); outline-offset: 2px; }
+.hn { font: 400 40px/0.9 var(--font-display); letter-spacing: .01em; flex: 0 0 auto; text-shadow: 0 2px 10px color-mix(in srgb, var(--ink) calc(35% * var(--depth)), transparent); }
+.hl { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.hl b { font-weight: 650; font-size: 13px; line-height: 1.15; }
+.hl small { font-size: 12px; line-height: 1.2; color: var(--hall-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.missing { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; border: 1.5px dashed var(--hall-ink-2); display: flex; align-items: center; justify-content: center;
+  font: 700 18px/1 var(--font-ui); background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--on-accent) 16%, transparent) 0 3px, transparent 3px 7px); }
+.seats { display: flex; gap: 3px; margin-top: 3px; }
+.seats i { width: 9px; height: 9px; border-radius: 3px; border: 1.3px solid color-mix(in srgb, var(--on-accent) 55%, transparent); }
+.seats i[data-on] { background: var(--signal-demo); border-color: var(--demo-edge); }
+.sh { display: none; }
+.hall[data-t="0"] .hl small, .hall[data-t="0"] .hLive span { display: none; }
+.hall[data-t="0"] .hn { font-size: 32px; }
+.hall[data-t="2"] .hn { font-size: 52px; }
+.hall[data-t="2"] .hl b { font-size: 15px; }
+.hall[data-t="3"] .hfig { padding: 14px 22px; gap: 18px; }
+.hall[data-t="3"] .hn { font-size: 84px; }
+.hall[data-t="3"] .hl b { font-size: 19px; }
+.hall[data-t="3"] .hl small { font-size: 14px; }
+.hall[data-t="3"] .missing { width: 64px; height: 64px; font-size: 28px; }
+.hall[data-t="3"] .hArt { max-width: 220px; }
+.hall[data-t="0"] .lg { display: none; }
+.hall[data-t="0"] .sh { display: inline; }
+.hall[data-t="0"] .seats { display: none; }
+.hall[data-t="0"] .hfig { gap: 7px; padding-left: 8px; padding-right: 8px; }
+.hall[data-t="0"] .missing { width: 30px; height: 30px; }
+.hall[data-narrow] .hLive span { display: none; }
+.hall[data-narrow] .hEye { letter-spacing: .12em; }
+.hall[data-ping] .hCard::after { inset: -2px; opacity: 1; background: none; box-shadow: 0 0 0 3px var(--accent-2); animation: hallPing 1.4s var(--ease) 2; }
+@keyframes hallPing { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-2) 90%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+
+/* wing signs */
+.sign { position: absolute; left: 0; top: 0; z-index: 1; display: flex; align-items: center; justify-content: center; pointer-events: none; will-change: transform; transition: opacity .5s var(--ease);
+  transform: translate3d(calc(var(--tx) * 1px + var(--sx) * var(--k) * 1px), calc(var(--ty) * 1px + var(--sy) * var(--k) * 1px), 0) translate(-50%, -50%);
+  animation: signIn .5s var(--ease-out) .72s backwards; }
+@keyframes signIn { from { opacity: 0; } }
+.sign button { pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px 5px 5px; border-radius: 999px; cursor: pointer;
+  background: var(--surface-glass); border: 1px solid color-mix(in srgb, var(--wing) 35%, var(--paper)); box-shadow: var(--shadow-1);
+  font: 700 12px/1 var(--font-label); letter-spacing: .1em; text-transform: var(--label-case); color: var(--ink); white-space: nowrap; transition: transform .2s var(--ease), box-shadow .2s; }
+.sign button:hover, .sign button[aria-pressed="true"] { transform: translateY(-1px); box-shadow: var(--shadow-2); }
+.wsDot { width: 22px; height: 22px; border-radius: 50%; background: var(--wing); display: inline-flex; align-items: center; justify-content: center;
+  color: var(--on-wing); font: 700 12px/1 var(--font-ui); letter-spacing: 0; }
+.wsN { color: var(--ink-3); letter-spacing: .02em; font-family: var(--font-ui); font-weight: 600; text-transform: none; }
+[data-lensing] .sign { opacity: .18; filter: grayscale(.7); }
+[data-level="overview"] .sign { opacity: 0; visibility: hidden; }
+
+/* the plate: the game's title */
+.plate { position: absolute; left: 22px; top: 16px; z-index: 5; pointer-events: none; max-width: 420px; transition: opacity .3s var(--ease), transform .3s var(--ease); }
+.eye { font: 700 12px/1 var(--font-label); letter-spacing: .16em; text-transform: var(--label-case); color: var(--accent-2); display: flex; gap: 8px; align-items: center; }
+.eye i { width: 18px; height: 2px; background: currentColor; display: inline-block; }
+.plate h1 { margin: 6px 0 4px; font: 400 30px/1 var(--font-display); letter-spacing: .015em; text-transform: uppercase; color: var(--ink); text-shadow: var(--misregister); animation: plateIn .6s var(--ease-out) both; }
+.meta { font-size: 13px; color: var(--ink-2); line-height: 1.35; animation: plateIn .6s var(--ease-out) both; }
+.meta b { font-weight: 600; color: var(--ink); }
+@keyframes plateIn { from { opacity: 0; transform: translateY(8px); } }
+.stage[data-zoomed] .plate { opacity: 0; transform: translateY(-6px); }
+.fixture { margin-top: 8px; display: inline-flex; gap: 6px; align-items: center; font: 600 12px/1 var(--font-ui); color: var(--signal-demo-ink); background: color-mix(in srgb, var(--signal-demo) 22%, var(--paper)); border: 1px solid var(--demo-edge); border-radius: 999px; padding: 4px 9px; }
+
+.demoBanner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 9; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 8px;
+  background: color-mix(in srgb, var(--signal-demo) 14%, var(--paper)); border: 1px solid var(--demo-edge); border-radius: var(--radius-m); box-shadow: var(--shadow-2); font-size: 13px; color: var(--signal-demo-ink); }
+.demoBanner button { border: 1px solid var(--demo-edge); background: var(--paper); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-weight: 600; font-size: 12px; color: var(--signal-demo-ink); }
+
+.toast { position: absolute; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; z-index: 26; background: var(--ink); color: var(--paper); padding: 10px 16px;
+  border-radius: var(--radius-m); font-size: 13px; box-shadow: var(--shadow-3); transition: opacity .3s, transform .4s var(--ease-out); pointer-events: none; max-width: 70%; }
+.toast[data-on] { opacity: 1; transform: translate(-50%, 0); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.empty { position: absolute; inset: 0; display: grid; place-content: center; gap: 8px; text-align: center; color: var(--ink-2); font-size: 14px; padding: 24px; }
+.empty h2 { margin: 0; font: 400 36px/1.1 var(--font-display); text-transform: uppercase; color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hCard, .hCard::after, .hLive i, .sign, .plate h1, .meta, .hall[data-ping] .hCard::after { animation: none; }
+  .hfig, .sign button, .toast, .plate { transition: none; }
+}

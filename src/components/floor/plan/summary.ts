@@ -1,0 +1,232 @@
+/**
+ * One honest room summary per L0 area (port of the prototype's `app/model.js` `summarize`). Nothing here invents a
+ * number: an area that is not measured carries no value, no bar and no percent (`isAreaMeasured`).
+ *
+ * Not ported (Q0 S10, hard-coded content): the per-game `PROPOSED` areas (proposed areas are read-model areas with
+ * state `proposed`), `UNIT` and `ISNOT` (units come from the metric's `unit`, else its label; "what it is not" from the
+ * area's note), and `AREA_TO_NODE` (a blocker reaches a room by area id or by the room's decision area, `attachBlockers`).
+ */
+import type { FloorL0, FloorL0Area } from '@/lib/floor/types';
+import { AREA_STATE, isAreaMeasured, type AreaState, type StateLook } from '@/lib/floor/states';
+import { symbolFor } from './symbols';
+
+export type Rung = 'R0' | 'R1' | 'R2' | 'R3' | 'R4' | 'R5';
+export interface StepRung { step: string; level: string; state: 'reached' | 'blocked' | 'waiting' }
+export interface Progress { done: number; partial: number; todo: number; words: readonly [string, string, string]; missed?: boolean }
+export interface RoomImage { path: string; name: string; state?: 'done' | 'partial' | 'todo'; role?: string }
+
+export interface RoomSummary {
+  id: string;
+  label: string;
+  group: string;
+  state: AreaState;
+  honest: StateLook & { meaning: string };
+  symbol: string;
+  value?: number;
+  valueText: string;
+  unit: string;
+  money: boolean;
+  sub: string;
+  isNot: string;
+  isNotShort: string;
+  progress?: Progress;
+  steps?: StepRung[];
+  blocked: number;
+  waiting: number;
+  readyPct?: number;
+  images: RoomImage[];
+  size: number;
+  note: string;
+  source: string;
+  early: boolean;
+  perAct?: NonNullable<FloorL0Area['perAct']>;
+  tech?: { met: number; missed: number };
+  area: FloorL0Area;
+}
+
+export const LADDER: Readonly<Record<string, string>> = { R0: 'not wired', R1: 'hollow', R2: 'drafted', R3: 'reviewed', R4: 'proven', R5: 'shipped' };
+
+export function fmt(n: number | undefined): string {
+  if (n === undefined || Number.isNaN(n)) return '';
+  if (Math.abs(n) >= 1000) return Math.round(n).toLocaleString('en-US');
+  if (Math.round(n) !== n) return String(Math.round(n * 10) / 10);
+  return String(n);
+}
+
+const SINGULAR: Readonly<Record<string, string>> = {
+  entries: 'entry', pieces: 'piece', effects: 'effect', poses: 'pose', arenas: 'arena', families: 'family', scripts: 'script',
+  places: 'place', props: 'prop', weapons: 'weapon', vehicles: 'vehicle', characters: 'character', indicators: 'indicator', beats: 'beat',
+  moves: 'move', tables: 'table', creatures: 'creature', abilities: 'ability', items: 'item', 'voiced lines': 'voiced line', flows: 'flow',
+  'authored quests': 'authored quest', 'combat-lab enemies': 'combat-lab enemy', 'lore entries': 'lore entry',
+};
+export function one(unit: string, n: number): string { return n === 1 && SINGULAR[unit] ? SINGULAR[unit] : unit; }
+function noun(label: string | undefined, n: number): string {
+  const l = (label ?? '').toLowerCase();
+  if (l === 'entities') return n === 1 ? 'entry' : 'entries';
+  return one(l, n);
+}
+
+/** A decision area's state in words ("design still open"); never a number. */
+export function decisionWords(d: FloorL0Area['decisions']): string {
+  if (!d) return 'design not started';
+  const c = (k: string) => d.counts[k] ?? 0;
+  const settled = c('confirmed') + c('locked') + c('evidenced');
+  if (c('blocked')) return 'design blocked';
+  if (c('open') || c('asked')) return 'design still open';
+  if (settled >= d.dimensions) return 'design confirmed';
+  if (settled > 0) return 'design mostly confirmed';
+  return 'design drafted, waits for you';
+}
+
+const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+const bd = (b: Record<string, number> | undefined, k: string) => b?.[k] ?? 0;
+const firstClause = (t: string) => t.split(/[;:(]/)[0].trim();
+
+function blank(a: FloorL0Area): RoomSummary {
+  return {
+    id: a.id, label: a.label, group: a.group, state: a.state, honest: AREA_STATE[a.state], symbol: symbolFor(a),
+    valueText: '', unit: '', money: false, sub: '', isNot: '', isNotShort: '', blocked: 0, waiting: 0, images: [], size: 0,
+    note: a.note ?? '', source: a.source ?? '', early: false, area: a,
+  };
+}
+
+/**
+ * The game's own pictures an area carries (inventory items and roster). With an `images` map a game path is served
+ * under its mapped path (and an unmapped one is not shown); without one the game path itself goes to the media route.
+ */
+function images(a: FloorL0Area, served: FloorL0['images']): RoomImage[] {
+  const out: RoomImage[] = [];
+  const pathOf = (img: string | undefined) => (img ? (served ? served[img] : img) : undefined);
+  for (const it of a.items ?? []) {
+    const p = pathOf(it.image);
+    if (p) out.push({ path: p, name: it.name, state: it.state });
+  }
+  for (const r of a.roster ?? []) {
+    const p = pathOf(r.image);
+    if (p) out.push({ path: p, name: r.name, role: r.role });
+  }
+  return out;
+}
+
+export function summarize(a: FloorL0Area, served: FloorL0['images']): RoomSummary {
+  const s = blank(a);
+  const m = a.metrics;
+  if (a.state === 'no-source') { s.sub = 'nothing measures it yet'; return s; }
+  if (a.state === 'not-in-genre') { s.sub = 'deliberately absent'; return s; }
+  if (a.state === 'decision-only') { s.sub = decisionWords(a.decisions); return s; }
+  if (a.state === 'proposed') { s.sub = 'proposed, no number yet'; return s; }
+  s.images = images(a, served);
+  const targets = m.filter((x) => num(x.target) !== undefined);
+
+  if (targets.length && a.state === 'measured') {
+    let met = 0;
+    let missed = 0;
+    const failing: string[] = [];
+    for (const x of m) {
+      const v = num(x.value);
+      const t = num(x.target);
+      if (v !== undefined && t !== undefined) {
+        if (x.better === 'lower' ? v <= t : v >= t) met++; else { missed++; failing.push(x.label); }
+      } else if (x.value === 'fail') failing.push(x.label);
+    }
+    s.value = m.length; s.unit = 'indicators'; s.size = m.length;
+    s.sub = met + missed ? `${missed} of ${met + missed} targets missed` : 'recorded, no targets';
+    if (failing.some((f) => /bench gate/i.test(f))) s.sub += ' \u00B7 bench gate failing';
+    s.progress = { done: met, partial: 0, todo: missed, words: ['met', '', 'missed'], missed: true };
+    s.tech = { met, missed };
+  } else if (a.decisions && !m.length && a.state === 'measured') {
+    const c = (k: string) => a.decisions?.counts[k] ?? 0;
+    const conf = c('confirmed') + c('locked') + c('evidenced');
+    s.value = conf; s.unit = `of ${a.decisions.dimensions} confirmed`; s.size = a.decisions.dimensions; s.sub = `${a.decisions.area.toLowerCase()} decisions`;
+    s.progress = { done: conf, partial: c('proposed'), todo: c('open') + c('asked') + c('blocked'), words: ['confirmed', 'proposed', 'open'] };
+  } else if (a.health) {
+    const h = a.health;
+    const r = (k: string) => h.rungs[k] ?? 0;
+    const first = m[0];
+    const fv = num(first?.value);
+    if (first && fv !== undefined) { s.value = fv; s.unit = noun(first.label, fv); s.size = fv; }
+    s.steps = h.stepList; s.blocked = h.blocked; s.waiting = h.waiting; s.readyPct = h.readyPct;
+    s.progress = { done: r('R4') + r('R5'), partial: r('R2') + r('R3'), todo: r('R0') + r('R1'), words: ['proven', 'drafted', 'not wired'] };
+    s.sub = `${h.readyPct}% of ${h.steps} steps proven`;
+    const second = num(m[1]?.value);
+    if (a.state === 'partial' && second !== undefined) s.unit = `flows \u00B7 ${second} curve`;
+    if (fv === 1) s.early = true;
+  } else if (a.perAct) {
+    const beats = m.find((x) => x.label === 'beats');
+    const acts = m.find((x) => x.label === 'acts');
+    const bv = num(beats?.value);
+    if (beats && bv !== undefined) {
+      const b = beats.breakdown;
+      const av = num(acts?.value);
+      s.value = bv; s.unit = 'beats'; s.size = bv;
+      s.sub = `${av !== undefined ? `${av} ${av === 1 ? 'act' : 'acts'} \u00B7 ` : ''}${bd(b, 'done')} built`;
+      s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['built', 'in progress', 'to do'] };
+      s.perAct = a.perAct;
+    }
+  } else if (a.roster && num(m[0]?.value) !== undefined) {
+    let d = 0, p = 0, td = 0;
+    for (const x of m.slice(1)) { d += bd(x.breakdown, 'done'); p += bd(x.breakdown, 'partial'); td += bd(x.breakdown, 'todo'); }
+    const v = num(m[0].value) ?? 0;
+    s.value = v; s.unit = 'characters'; s.size = v;
+    s.progress = { done: d, partial: p, todo: td, words: ['done', 'in progress', 'to do'] };
+    s.sub = `${d} of ${d + p + td} art, motion and sound items done`;
+  } else if (m[0]?.breakdown && ['done', 'todo', 'partial'].some((k) => m[0].breakdown?.[k] !== undefined) && num(m[0].value) !== undefined) {
+    const b = m[0].breakdown;
+    const v = num(m[0].value) ?? 0;
+    const lab = m[0].label.toLowerCase();
+    s.value = v; s.size = v;
+    s.unit = m[0].unit ?? (lab.length <= 12 ? lab : 'pieces');
+    s.progress = { done: bd(b, 'done'), partial: bd(b, 'partial'), todo: bd(b, 'todo'), words: ['done', 'in progress', 'to do'] };
+    s.sub = `${bd(b, 'done')} of ${v} done`;
+  } else if (a.state === 'partial') {
+    const v = num(m[0]?.value);
+    if (v !== undefined) {
+      s.value = v; s.money = m[0].unit === 'USD'; s.unit = s.money ? 'USD to date' : m[0].label; s.size = 12; s.sub = m[0].label;
+    } else s.sub = 'not counted';
+  } else if (m.length) {
+    const lead = m[0];
+    const lv = num(lead.value);
+    const second = num(m[1]?.value);
+    if (lv !== undefined && second !== undefined && m[1].label === 'proven') {
+      s.value = lv; s.unit = 'voiced lines'; s.size = lv; s.sub = lead.note ?? '';
+      s.progress = { done: second, partial: 0, todo: lv - second, words: ['proven', '', 'not proven'] };
+    } else if (lv !== undefined && second !== undefined && !lead.breakdown && !m[1].breakdown) {
+      s.value = lv + second; s.unit = 'moves'; s.size = s.value;
+      s.sub = `${lv} ${lead.label} \u00B7 ${second} ${m[1].label}`;
+    } else if (lv !== undefined) {
+      s.value = lv; s.unit = lead.unit ?? noun(lead.label, lv); s.size = lv;
+      s.sub = lead.breakdown ? Object.entries(lead.breakdown).map(([k, n]) => `${n} in ${k.replace(/^act/, 'act ')}`).join(' \u00B7 ') : 'count only, no status source';
+    }
+  }
+  if (a.state === 'partial') {
+    // What the partial area really is, in its own note's words (the prototype's per-id ISNOT table is not ported).
+    const clause = firstClause(a.note ?? '');
+    s.isNot = clause ? clause.charAt(0).toUpperCase() + clause.slice(1) : 'Not what the name promises';
+    s.isNotShort = s.isNot;
+  }
+  if (s.value !== undefined && !/^of /.test(s.unit)) s.unit = one(s.unit, s.value);
+  s.valueText = s.value === undefined ? '' : s.money ? `$${Math.round(s.value).toLocaleString('en-US')}` : fmt(s.value);
+  return s;
+}
+
+/** Rooms a recorded problem points at: by area id, else by the room's decision area. Needs-you when a human must act. */
+export function attachBlockers(l0: FloorL0, sums: readonly RoomSummary[]): Map<string, { needs: boolean; held: number }> {
+  const out = new Map<string, { needs: boolean; held: number }>();
+  for (const b of l0.blockers ?? []) {
+    const key = b.area.toLowerCase();
+    const room = sums.find((s) => s.id === key) ?? sums.find((s) => s.area.decisions?.area.toLowerCase() === key);
+    if (!room) continue;
+    const cur = out.get(room.id) ?? { needs: false, held: 0 };
+    if (b.action?.needsHuman) cur.needs = true; else cur.held++;
+    out.set(room.id, cur);
+  }
+  return out;
+}
+
+export function census(sums: readonly RoomSummary[]): Record<AreaState, number> {
+  const c: Record<AreaState, number> = { measured: 0, partial: 0, 'decision-only': 0, 'no-source': 0, 'not-in-genre': 0, proposed: 0 };
+  for (const s of sums) c[s.state]++;
+  return c;
+}
+
+export { isAreaMeasured };

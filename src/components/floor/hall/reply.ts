@@ -1,0 +1,125 @@
+/**
+ * The reply bar's logic (prototype `hall.js` `changes` / `readonly` / `submitLabel`), pure: from the matter and the
+ * owner's draft it decides the action, whether Confirm is enabled, and the ONE write it will send through which door,
+ * with a sentence saying what that write does (shown before Enter). Where no door records an action (casting, gate
+ * reviews, judge rechecks) the plan says so and Confirm stays off: nothing is pretended.
+ */
+import type { HallWrite, StudioSubmitBody } from '@/lib/floor/hallWrites';
+import type { Entry } from './docket';
+import { atArr } from './json';
+
+export type ReplyMode = 'pick' | 'own' | 'ask';
+
+export interface Draft {
+  round: number; pick: string; note: string; mode: ReplyMode;
+  marks: Record<string, 'keep' | 'drop'>; notes: Record<string, string>;
+  /** The take or variant held across rounds. */
+  hold: string; blind: boolean; link: boolean; speed: number;
+}
+
+export const newDraft = (e: Entry): Draft => ({
+  round: e.rounds.at(-1)?.n ?? e.voiceRounds.at(-1)?.n ?? 0, pick: '', note: '', mode: 'pick', marks: {}, notes: {}, hold: '', blind: false, link: false, speed: 1,
+});
+
+export interface ReplyPlan {
+  /** The button's words. */
+  label: string;
+  valid: boolean;
+  write: HallWrite | null;
+  /** What Enter will do, or why it cannot. */
+  says: string;
+}
+
+/** A decision with nothing recorded and no Studio rounds: the owner writes the answer. */
+export const isPlainAnswer = (e: Entry) =>
+  e.kind === 'decision' && !e.exploration && !e.decision?.answer && !e.decision?.proposal && !e.decision?.reason;
+
+/** Nothing to reply: a closed or agent-side operation, or a settled decision being read. */
+export const isReadOnly = (e: Entry, q: Draft) =>
+  (e.kind === 'op' && !e.waiting) || (e.kind === 'decision' && !e.exploration && !!e.decision?.settled && q.mode === 'pick');
+
+/** The modes the reply bar offers for a matter (only those some door can record, plus the note). */
+export function modesOf(e: Entry): [ReplyMode, string][] {
+  if (e.kind === 'decision' && e.exploration) return [['pick', 'Note'], ['own', 'My answer'], ['ask', 'New round']];
+  if (e.kind === 'decision') return [['pick', e.decision?.proposal ? 'Confirm draft' : 'Note'], ['own', 'My answer']];
+  return [['pick', 'Note']];
+}
+
+const NO_NOTE = ' Your note is not sent: this door carries no note.';
+const problemIdOf = (e: Entry) => (e.op ? e.op.id.slice(e.op.id.lastIndexOf(':') + 1) : '');
+
+function submitBody(e: Entry, q: Draft, extra: Partial<StudioSubmitBody>): StudioSubmitBody {
+  const ids = new Set([...Object.keys(q.marks), ...Object.keys(q.notes).filter((k) => q.notes[k]?.trim())]);
+  const verdicts = [...ids].map((id) => {
+    const v = e.variants.find((b) => b.id === id);
+    const note = q.notes[id]?.trim();
+    return { variantId: id, verdict: q.marks[id] ?? v?.verdict ?? 'none', ...(note ? { note } : {}) };
+  });
+  const note = q.note.trim();
+  return { explorationId: e.exploration?.id ?? '', verdicts, ...extra, ...(note && !extra.override && !extra.more ? { note } : {}) };
+}
+
+export function planOf(e: Entry, q: Draft): ReplyPlan {
+  const note = q.note.trim();
+  const label = e.decision?.label ?? e.name;
+  const dimension = e.decision?.dimension ?? '';
+  const marked = Object.keys(q.marks).length > 0 || Object.values(q.notes).some((n) => n.trim());
+  const none = (lbl: string, why: string): ReplyPlan => ({ label: lbl, valid: false, write: null, says: why });
+
+  if (e.kind === 'voice') {
+    return none(e.voiceRounds.length ? 'Cast voice' : 'Request audition',
+      'Casting is recorded in the Voice room under its own gate; the Hall has no casting door yet, so nothing is sent from here.');
+  }
+  if (e.kind === 'op') {
+    const choice = e.choices.find((c) => c.id === q.pick);
+    if (e.choices.length) {
+      if (!choice) return none('Confirm choice', 'Choose 1 or 2 first.');
+      return { label: `Confirm ${choice.label}`, valid: true,
+        write: { door: 'status/actions', body: { kind: 'answer', problemId: problemIdOf(e), choice: choice.title }, says: '' },
+        says: `Enter records "${choice.title}" for this conflict (status/actions); the agent applies it.${note ? NO_NOTE : ''}` };
+    }
+    if (e.gate || e.stale) {
+      const lbl = q.pick === 'review' ? 'Mark reviewed' : q.pick === 'recheck' ? 'Request recheck' : 'Confirm review';
+      return none(lbl, 'No door records a gate review or a recheck yet; nothing is sent. The verdict stays on record.');
+    }
+    return none('Confirm', `No door records "${e.op?.needs ?? 'this'}" on ${e.state.toLowerCase()} items from the Hall yet.`);
+  }
+
+  const dec = e.decision;
+  const ex = e.exploration;
+  if (q.mode === 'own' || isPlainAnswer(e)) {
+    if (!note) return none('Save answer', 'Write your answer first.');
+    if (ex) return { label: 'Save my answer', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { override: note }), says: '' },
+      says: `Enter writes your own answer to ${label} as an owner variant and picks it (studio/submit).` };
+    return { label: 'Save answer', valid: true, write: { door: 'status/actions', body: { kind: 'answer', dimension, value: note }, says: '' },
+      says: `Enter records your answer to ${label} (status/actions); the agent reads it next.` };
+  }
+  if (q.mode === 'ask') {
+    if (!note) return none('New round', 'Say what the next round should change.');
+    return { label: 'Request new round', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { more: { direction: note } }), says: '' },
+      says: `Enter asks the agent for a new round of ${label} with your direction (studio/submit).` };
+  }
+  const v = e.variants.find((b) => b.id === q.pick);
+  if (v && ex) {
+    return { label: `${dec?.settled ? 'Save' : 'Confirm'} ${v.ref}`, valid: true, write: { door: 'studio/submit', body: submitBody(e, q, { pickVariantId: v.id }), says: '' },
+      says: `Enter picks ${v.ref} for ${label} (studio/submit): it becomes the recorded answer${note ? ', with your note' : ''}.` };
+  }
+  if (!ex && dec?.proposal) {
+    return { label: 'Confirm draft', valid: true, write: { door: 'status/actions', body: { kind: 'move', dimension, value: 'confirmed' }, says: '' },
+      says: `Enter confirms the agent's draft as your answer to ${label} (status/actions).${note ? NO_NOTE : ''}` };
+  }
+  if (ex && (marked || note)) {
+    return { label: 'Save feedback', valid: true, write: { door: 'studio/submit', body: submitBody(e, q, {}), says: '' },
+      says: `Enter saves your verdicts and notes on ${label} (studio/submit); nothing is picked.` };
+  }
+  return none('Confirm pick', ex ? 'Choose an option (1-9), mark one, or write a note.' : 'Nothing to confirm here.');
+}
+
+/** Returns the plan with `write.says` filled (the door client logs it). */
+export function finalPlan(e: Entry, q: Draft): ReplyPlan {
+  const p = planOf(e, q);
+  return p.write ? { ...p, write: { ...p.write, says: p.says } } : p;
+}
+
+/** Variants a round shows, or the first one with failing steps: helpers the matters share. */
+export const failingOf = (e: Entry) => atArr(e.op, 'failing');

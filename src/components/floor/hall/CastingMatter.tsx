@@ -1,0 +1,134 @@
+/**
+ * Voice casting (prototype `audition.js` `view` / `row`): the character beside its candidates, one shared
+ * `AudioPlayer` per take; 1-9 listen, P picks the voice playing, Linked time keeps the position when switching
+ * voices, a take can be held across rounds, Blind listen hides names and verdicts. TEMP stock lines stay apart from
+ * cast candidates and can never be cast.
+ */
+import AudioPlayer from '../media/AudioPlayer';
+import type { Take } from './docket';
+import { Icon } from './Icon';
+import { RoundBar } from './StudioMatter';
+import { Question, Tag, type MatterProps } from './parts';
+import { count, cap, hallDate } from './format';
+import { at, atStr, num } from './json';
+import c from './Casting.module.css';
+import ui from './ui.module.css';
+
+function TakeRow({ t, i, p }: { t: Take; i: number; p: MatterProps }) {
+  const { q, update, pick, media, onListen, listening } = p;
+  const temp = !!t.line;
+  const hide = q.blind && !temp;
+  const held = q.hold === t.id;
+  const name = temp ? t.line?.beat ?? t.label : hide ? `Take ${t.ref}` : `${i < 0 ? `${t.ref} · ` : ''}${t.label}`;
+  const chosen = q.mode === 'pick' && q.pick === t.id;
+  const cls = [c.take, temp ? c.temp : '', held ? c.held : '', listening === t.id ? c.active : '', chosen ? c.chosen : ''].filter(Boolean).join(' ');
+  return (
+    <div className={cls} data-option={t.id} data-sample={t.id} data-role="hall-audition-take">
+      <div className={c.main}>
+        <div className={c.tname}>
+          <b>{i < 0 ? 'Ref' : i + 1}</b>
+          <strong title={name}>{name}</strong>
+          {hide || temp ? null : t.verdict === 'cast' ? <Tag tone="success">Cast · R{t.round}</Tag> : t.verdict === 'iterate' ? <Tag>Iterate</Tag> : null}
+        </div>
+        {temp ? <p>{t.line?.text}</p> : null}
+        <div className={c.track} data-role="hall-waveform">
+          {t.audio ? (
+            <AudioPlayer src={media(t.audio.path)} label={name} tag={temp ? 'TEMP' : undefined}
+              peaks={t.audio.peaks} durationS={t.audio.seconds}
+              linkedTime={q.link ? { t: p.clips.t, onSeek: p.clips.seek } : undefined} onPlay={() => onListen(t.id)} />
+          ) : <span className={c.blank}>No sample recorded</span>}
+        </div>
+      </div>
+      <div className={c.act}>
+        {!hide && (t.note || t.description) ? <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label={`About ${name}`} title={t.note ?? t.description}><Icon name="info" size={17} /></button> : null}
+        {temp ? null : (
+          <>
+            <button type="button" className={`${ui.btn} ${ui.sq}`} aria-pressed={held} aria-label={held ? 'Release reference' : 'Hold across rounds'} title={held ? 'Release reference' : 'Hold across rounds'}
+              onClick={() => update({ hold: held ? '' : t.id })}><Icon name="hold" size={18} /></button>
+            <button type="button" className={`${ui.btn} ${ui.pick} ${c.castBtn}`} aria-pressed={chosen} aria-label={`Cast ${name}`} data-pick={t.id} onClick={() => pick(t.id)}>
+              <span>{chosen ? 'Selected' : 'Cast'}</span>
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function CastingMatter(p: MatterProps) {
+  const { e, q, update, media, art, openRoom, play } = p;
+  const v = e.voice;
+  if (!v) return null;
+  const rd = e.voiceRounds.find((r) => r.n === q.round);
+  const takes = rd ? rd.takes : e.temp;
+  const all = e.voiceRounds.flatMap((r) => r.takes);
+  const fixed = all.find((t) => t.id === q.hold && !takes.includes(t));
+  const cast = at(v, 'cast');
+  const castId = atStr(cast, 'voiceId');
+  const castRound = num(at(cast, 'round')) ?? e.voiceRounds.find((r) => r.takes.some((t) => t.id === castId))?.n ?? 0;
+  const inGame = at(v, 'inGame');
+  const rowId = atStr(at(at(v, 'links'), 'l1'), 'rowId');
+  const chips = e.voiceRounds.map((r) => ({ n: r.n, title: [hallDate(r.createdAt), r.brief ?? ''].filter(Boolean).join(' · ') }));
+  const title = rd ? v.question : cast ? `TEMP lines · ${v.name}` : v.name;
+  return (
+    <>
+      <Question title={title} lede={v.role}
+        aside={rd && cast && castRound && !q.blind ? (
+          <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => { if (q.round !== castRound) update({ round: castRound }); play(castId ?? ''); }}>
+            <Icon name="wave" size={16} /> Hear cast · R{castRound}
+          </button>
+        ) : null} />
+      <div className={c.bar}>
+        {e.voiceRounds.length || e.temp.length ? (
+          <RoundBar rounds={chips} current={q.round} onRound={(n) => update({ round: n })}>
+            {e.temp.length ? <button type="button" className={`${ui.btn} ${ui.bordered}`} aria-pressed={!q.round} onClick={() => update({ round: 0 })}>TEMP lines</button> : null}
+          </RoundBar>
+        ) : <Tag>No audition rounds</Tag>}
+        <button type="button" className={`${ui.btn} ${ui.link}`} onClick={() => rowId && openRoom('characters', 'character', rowId)} disabled={!rowId}>Character file <Icon name="ext" size={14} /></button>
+        <span className={ui.spacer} />
+        {takes.length ? (
+          <div className={c.buttons}>
+            {rd ? <button type="button" className={`${ui.btn} ${ui.bordered}`} aria-pressed={q.blind} title="Hide names and verdicts" onClick={() => update({ blind: !q.blind })}><Icon name="wave" /> {q.blind ? 'Reveal names' : 'Blind listen'}</button> : null}
+            <button type="button" className={`${ui.btn} ${ui.bordered}`} title="Playback speed" onClick={() => update({ speed: q.speed === 1 ? 1.2 : q.speed === 1.2 ? 1.5 : 1 })}>{q.speed}×</button>
+            <button type="button" className={`${ui.btn} ${ui.bordered}`} aria-pressed={q.link} title="Switch voices at the same elapsed time" onClick={() => update({ link: !q.link })}>
+              <Icon name="link" /> {q.link ? 'Linked time' : 'From start'}
+            </button>
+          </div>
+        ) : null}
+      </div>
+      <div className={c.vgrid}>
+        <article className={ui.card}>
+          <div className={`${c.portrait} ${e.pic ? '' : c.sym}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- game art served as a file */}
+            <img src={e.pic ? media(e.pic) : art('voice')} alt={v.name} />
+            {e.pic ? <span className={ui.stamp}>Game art</span> : null}
+          </div>
+          <div className={c.script}>
+            {rd ? (
+              <><div className={ui.label}>Shared audition line</div><p>“{rd.sampleText}”</p>{rd.ownerNote ? <div className={ui.remark}>Your note · {rd.ownerNote}</div> : null}</>
+            ) : takes.length ? (
+              <><div className={ui.label}>TEMP · Stock voice</div><p>{atStr(inGame, 'voice')}</p><p>{atStr(inGame, 'note')}</p><div className={ui.by}>{atStr(inGame, 'doc')}</div></>
+            ) : (
+              <><div className={ui.label}>Open casting</div><p>No cast or samples recorded.</p>{atStr(at(v, 'bible'), 'status') ? <p>{atStr(at(v, 'bible'), 'status')}</p> : null}</>
+            )}
+          </div>
+        </article>
+        <div className={c.panel}>
+          {fixed ? <div className={c.fix}><TakeRow t={fixed} i={-1} p={p} /></div> : null}
+          {takes.length ? takes.map((t, i) => <TakeRow key={t.id} t={t} i={i} p={p} />) : (
+            <div className={`${ui.card} ${c.prompt}`}>
+              <h3>Request a first round</h3>
+              <p>Give the agent a voice direction and a line for every candidate to read. Casting is requested in the Voice room.</p>
+            </div>
+          )}
+          {takes.length ? (
+            <div className={c.legend}>
+              {rd ? `${count(rd.takes.length, 'take')}${rd.takes[0]?.audio?.variant ? ` · ${rd.takes[0].audio.variant}` : ''}` : 'TEMP · Stock recordings'}
+              {takes.some((t) => t.audio?.trimmed) ? ' · trimmed samples' : ''}{rd ? ` · ${cap(rd.status)}` : ''}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </>
+  );
+}

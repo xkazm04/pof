@@ -1,0 +1,76 @@
+'use client';
+
+/**
+ * Reads everything a room page shows through `FloorSource` (never `fetch`): the plan (for the wing and the rail), the
+ * room's collection, a merged guest's collection (Quests reads its Dialogue lines and the TEMP voice notes), which rows
+ * open an L2, and the game's theme for its symbol art. One request per (game, room); a stale answer is dropped.
+ */
+import { useEffect, useState } from 'react';
+import type { PofTheme } from '@pof-std/contracts';
+import type { FloorL0, FloorL1, FloorL2Index } from '@/lib/floor/types';
+import type { FloorSource } from '../data/floorSource';
+import { guestOf, hostRoom } from './model/story';
+
+export interface RoomData {
+  /** The room shown: a merged room opens as its host (`dialogue` -> `quests`). */
+  room: string;
+  /** The URL named the merged guest: open on its view. */
+  openedAsGuest: boolean;
+  l0: FloorL0 | null;
+  collection: FloorL1 | null;
+  guest: FloorL1 | null;
+  voice: FloorL1 | null;
+  index: FloorL2Index;
+  theme: PofTheme | null;
+}
+
+export type RoomLoad = { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; data: RoomData };
+
+/** The per-quest voice notes ("all N voiced TEMP") the Quests room reads its TEMP counts from. */
+const VOICE_ROOM = 'voice-lines';
+
+const value = <T,>(r: { ok: true; data: T } | { ok: false; error: string }, fallback: T): T => (r.ok ? r.data : fallback);
+
+async function load(source: FloorSource, gameId: string, asked: string, theme: PofTheme | null | undefined): Promise<RoomLoad> {
+  const l0r = await source.l0(gameId);
+  const l0 = value(l0r, null);
+  const room = l0 ? hostRoom(asked, (r) => l0.areas.some((a) => a.id === r)) : asked;
+  // Ask only for rooms the plan has (a read the server cannot answer is a console error, not an absence).
+  const onPlan = (r: string) => !l0 || l0.areas.some((a) => a.id === r);
+  const guest = guestOf(room);
+  const guestId = guest && onPlan(guest) ? guest : null;
+  const none = Promise.resolve({ ok: true as const, data: null });
+  const [c, g, v, ix, th] = await Promise.all([
+    source.l1(gameId, room),
+    guestId ? source.l1(gameId, guestId) : none,
+    guestId && onPlan(VOICE_ROOM) ? source.l1(gameId, VOICE_ROOM) : none,
+    source.l2Index(gameId),
+    theme === undefined ? source.theme(gameId) : Promise.resolve({ ok: true as const, data: theme }),
+  ]);
+  if (!c.ok && !l0) return { status: 'error', error: c.error };
+  return {
+    status: 'ready',
+    data: {
+      room, openedAsGuest: room !== asked, l0, collection: value(c, null), guest: value(g, null), voice: value(v, null),
+      index: value(ix, {}), theme: value(th, null),
+    },
+  };
+}
+
+/**
+ * `theme`: the theme the shell has switched on (its art set), `null` when the owner switched the game theme off;
+ * `undefined` = read the game's own theme from the source.
+ */
+export function useRoomData(source: FloorSource, gameId: string, room: string, theme: PofTheme | null | undefined): RoomLoad {
+  const key = `${gameId}/${room}/${theme === undefined ? 'src' : theme ? theme.art?.set ?? 'game' : 'none'}`;
+  const [state, setState] = useState<{ key: string; load: RoomLoad }>({ key: '', load: { status: 'loading' } });
+  useEffect(() => {
+    let live = true;
+    load(source, gameId, room, theme).then(
+      (r) => { if (live) setState({ key, load: r }); },
+      (e: unknown) => { if (live) setState({ key, load: { status: 'error', error: e instanceof Error ? e.message : String(e) } }); },
+    );
+    return () => { live = false; };
+  }, [source, gameId, room, theme, key]);
+  return state.key === key ? state.load : { status: 'loading' };
+}

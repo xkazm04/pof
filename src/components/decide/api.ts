@@ -16,9 +16,10 @@ import type { GamesList } from '@/lib/games/gameSummary';
 import type { HandoffResult } from '@/lib/decision-studio/media';
 import { floorPlanUrl, studioFileUrl } from '@/lib/decision-studio/urls';
 import { err, ok, type Result } from '@/types/result';
+import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
 
-/** Client-safe twin of `STATUS_GATE_HEADER` (`@/lib/game-status/gate`). */
-export const GATE_HEADER = 'x-poof-gate';
+/** The human-gate header: the one shared constant (`@/lib/game-status/gateHeader`). */
+export const GATE_HEADER = STATUS_GATE_HEADER;
 
 const g = (id: string) => `/api/games/${encodeURIComponent(id)}`;
 export const decideUrls = {

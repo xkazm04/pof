@@ -1,58 +1,29 @@
-/* The Floor Plan v2 shell (port WP0). Tokens only: colours, fonts and radii come from tokens.generated.css. */
+/* The Floor Plan v2 root: header, the layer, footer (prototype body grid 58px / 1fr / 44px). Tokens only. */
+@font-face { font-family: 'Anton'; src: url('/floor/fonts/anton-normal.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Space Grotesk'; src: url('/floor/fonts/space-grotesk-normal.woff2') format('woff2'); font-weight: 300 700; font-display: swap; }
+
 .root {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px 24px;
-  overflow: auto;
-  background: var(--ground);
-  color: var(--ink);
-  font-family: var(--font-ui);
+  flex: 1; min-height: 0; min-width: 0; position: relative; overflow: hidden;
+  display: grid; grid-template-rows: 58px minmax(0, 1fr) 44px; grid-template-columns: minmax(0, 1fr);
+  background: var(--ground); color: var(--ink); font: 14px/1.4 var(--font-ui); -webkit-font-smoothing: antialiased;
 }
+.root :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; }
+/* the prototype's base (style.css): controls take the page's type; zero specificity, so any surface's own rule wins */
+:where(.root) :where(button, input, select, textarea) { font: inherit; color: inherit; }
+.main { position: relative; min-height: 0; min-width: 0; overflow: hidden; grid-row: 2; }
+.root[data-layer="item"] .main, .root[data-layer="hall"] .main { grid-row: 2 / 4; }
+.plan { position: absolute; inset: 0; transition: opacity .45s var(--ease), transform .6s var(--ease-out); transform-origin: 50% 50%; }
+.plan[data-away] { opacity: 0; transform: scale(1.04); visibility: hidden; transition: opacity .45s var(--ease), transform .6s var(--ease-out), visibility 0s .6s; }
+.layer { position: absolute; inset: 0; z-index: 30; background: var(--ground); overflow: hidden; display: flex; flex-direction: column; }
+.layer > * { flex: 1 1 auto; min-height: 0; }
+.layer[data-reveal] { animation: reveal .56s var(--ease-out) both; }
+@keyframes reveal { from { clip-path: inset(var(--ct) var(--cr) var(--cb) var(--cl) round 12px); } to { clip-path: inset(0 round 0); } }
+.status { position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; text-align: center; padding: 24px; color: var(--ink-2); font-size: 14px; }
+.status h2 { margin: 0; font: 400 36px/1.1 var(--font-display); text-transform: uppercase; color: var(--ink); }
+.status p { margin: 0; max-width: 60ch; }
+.footless { grid-row: 3; background: var(--surface); border-top: var(--edge); }
 
-.head {
-  display: grid;
-  gap: 4px;
-}
-
-.eyebrow {
-  margin: 0;
-  font: 600 12px var(--font-label);
-  text-transform: var(--label-case);
-  color: var(--ink-3);
-}
-
-.title {
-  margin: 0;
-  font: 400 28px var(--font-display);
-  color: var(--ink);
-}
-
-.states {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: var(--edge);
-  border-radius: var(--radius-s);
-  background: var(--surface);
-  font-size: 13px;
-  color: var(--ink-2);
-}
-
-.note {
-  margin: 0;
-  font-size: 13px;
-  color: var(--ink-2);
+@media (prefers-reduced-motion: reduce) {
+  .plan, .plan[data-away] { transition: none; }
+  .layer[data-reveal] { animation: none; }
 }

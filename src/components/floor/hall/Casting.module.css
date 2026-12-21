@@ -1,0 +1,62 @@
+/* Voice casting (prototype hall.css 355-396, 452-459, 539-547): the character card, the take rows, the controls. */
+.bar { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.vgrid { display: grid; grid-template-columns: minmax(0, .54fr) minmax(0, 1fr); margin-top: 12px; gap: clamp(16px, 1.4vw, 25px); align-items: start; }
+.panel { display: grid; gap: 7px; }
+.portrait { position: relative; display: grid; place-items: center; overflow: hidden; }
+.portrait img { width: 100%; height: auto; object-fit: contain; max-height: 22vh; }
+.portrait.sym img { height: 22vh; mix-blend-mode: var(--art-blend); }
+.portrait > span { padding: 3px 7px; bottom: 8px; left: 8px; }
+.script, .prompt { padding: 15px; display: grid; gap: 7px; font-size: 16px; line-height: 1.45; }
+.prompt > button { justify-self: start; }
+.script > div:last-child { margin: 0; }
+.buttons, .act, .tname { display: flex; align-items: center; gap: 8px; }
+.buttons { flex-wrap: wrap; }
+.take {
+  display: flex; align-items: center; gap: 16px; min-width: 0; background: var(--base); padding: 7px 16px 7px 12px;
+  border: var(--edge-card); border-radius: var(--r); box-shadow: var(--shadow-1); position: relative; transition: box-shadow .12s, border-color .12s;
+}
+.take.active { background: var(--wash); border-color: var(--b); }
+.take.held { box-shadow: inset 4px 0 0 var(--a), var(--shadow-1); }
+.take.chosen { border-color: var(--a); box-shadow: 0 0 0 2px var(--a), var(--shadow-1); }
+.main { flex: 1; min-width: 0; }
+.tname { gap: 9px; min-width: 0; font: 650 clamp(15px, 1.13vw, 20px)/1.28 var(--lab); min-height: 23px; }
+.tname > b { font: 650 13px/1.1 var(--lab); text-align: center; min-width: 35px; color: var(--muted); }
+.tname strong { min-width: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.tname > span { padding: 2px 6px; }
+.track { margin-top: 4px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.track > * { flex: 1; min-width: 0; }
+.track audio { width: 100%; height: 33px; }
+/* The row already names the take: the player's own caption line is not repeated (its failure notice stays). */
+.track p:not([role='status']) { display: none; }
+.act { gap: 4px; }
+.act .castBtn { margin-left: 4px; min-width: 63px; font-size: 14px; }
+.fix { padding-bottom: 10px; border-bottom: 1px dashed var(--line-2); }
+.legend { font: 500 12px/1.35 var(--lab); color: var(--muted); margin: 2px 1px; }
+.temp { padding: 16px; }
+.temp .act { align-self: flex-start; }
+.temp p { margin: 10px 0 14px; font-size: 17px; }
+.blank { color: var(--muted); font: 500 13px var(--lab); }
+
+@media (min-height: 961px) {
+  .take { padding-block: 11px; }
+  .track { margin-top: 6px; }
+  .panel { gap: 9px; }
+  .portrait img { max-height: 28vh; }
+  .script { font-size: clamp(16px, 1.16vw, 20px); line-height: 1.55; gap: 10px; padding: clamp(16px, 1.34vw, 23px); }
+  .vgrid { margin-top: 16px; }
+  .legend { font-size: 13px; }
+}
+@media (max-height: 840px) {
+  .vgrid { margin-top: 9px; }
+  .track { margin-top: 3px; }
+  .take { padding-block: 5px; }
+  .panel { gap: 5px; }
+  .tname > b { min-width: 29px; }
+  .script { padding: 13px; }
+  .portrait img { max-height: 21vh; }
+}
+@media (max-width: 1300px) {
+  .vgrid { gap: 12px; }
+  .act { gap: 2px; }
+  .take { padding-inline: 9px; gap: 5px; }
+}

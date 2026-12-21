@@ -16,9 +16,10 @@ import type { StatusSnapshot } from '@pof-std/contracts';
 import { UI_TIMEOUTS } from '@/lib/constants';
 import { useSuspendableEffect } from '@/hooks/useSuspend';
 import { err, ok, type Result } from '@/types/result';
+import { STATUS_GATE_HEADER } from '@/lib/game-status/gateHeader';
 
-/** The header the actions route reads (client-safe twin of `STATUS_GATE_HEADER` in `@/lib/game-status/gate`). */
-export const STATUS_GATE_HEADER = 'x-poof-gate';
+/** The header the actions route reads: the one shared constant (`@/lib/game-status/gateHeader`). */
+export { STATUS_GATE_HEADER };
 
 export const statusUrls = {
   status: (g: string) => `/api/games/${encodeURIComponent(g)}/status`,

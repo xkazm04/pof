@@ -1,0 +1,17 @@
+/* The pointer hint (prototype common.css #hint). */
+.hint {
+  position: fixed;
+  pointer-events: none;
+  z-index: 130;
+  max-width: min(395px, 80vw);
+  padding: 9px 13px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-2);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.hint[hidden] { display: none; }

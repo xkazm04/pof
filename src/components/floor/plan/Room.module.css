@@ -1,0 +1,155 @@
+/* A room tile on the plan (prototype style.css "rooms (A/1)", "honesty drawings", "zoom level: detail").
+   Position and size come from the world's view variables (--k --tx --ty, set once per frame on the world) and the
+   room's cell (--x --y --w --h), so zooming never re-renders a room. State is data attributes. Tokens only. */
+.room {
+  --wing: var(--accent);
+  --g: clamp(5px, calc(var(--k) * 0.075px), 12px);
+  position: absolute; left: 0; top: 0; will-change: transform;
+  transform: translate3d(calc(var(--tx) * 1px + var(--x) * var(--cw) * var(--k) * 1px + var(--g) / 2), calc(var(--ty) * 1px + var(--y) * var(--k) * 1px + var(--g) / 2), 0);
+  width: calc(var(--w) * var(--cw) * var(--k) * 1px - var(--g));
+  height: calc(var(--h) * var(--k) * 1px - var(--g));
+  border: 0; padding: 0; background: none; cursor: pointer; text-align: left; outline: none; color: inherit; font: inherit;
+  transition: opacity .32s var(--ease), visibility 0s;
+}
+.card {
+  position: absolute; inset: 0; border-radius: var(--radius-m); overflow: hidden; background-color: var(--surface);
+  background-image: var(--grain);
+  border: var(--edge); box-shadow: inset 0 var(--wing-stripe) 0 var(--wing), var(--shadow-1);
+  transition: transform .28s var(--ease), box-shadow .28s var(--ease), opacity .35s var(--ease), filter .35s var(--ease);
+  display: flex; flex-direction: column; padding: 7px 7px 0;
+  animation: draftIn .56s var(--ease-out) var(--d, 0ms) backwards;
+}
+@keyframes draftIn { from { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 0)) scale(.86); } }
+.room:hover .card { transform: translateY(-3px); box-shadow: inset 0 var(--wing-stripe) 0 var(--wing), var(--shadow-2); }
+.room:focus-visible .card { box-shadow: inset 0 var(--wing-stripe) 0 var(--wing), 0 0 0 2.5px var(--paper), 0 0 0 5px var(--focus), var(--shadow-2); transform: translateY(-2px); }
+.art { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.art img { width: 100%; height: 100%; object-fit: contain; display: block; transition: transform .4s var(--ease);
+  filter: var(--art-filter) var(--art-shadow); mix-blend-mode: var(--art-blend); pointer-events: none; }
+.room:hover .art img { transform: scale(1.07) translateY(-2px); }
+.name { font-weight: 650; font-size: 13px; line-height: 1.18; color: var(--ink); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; hyphens: auto; letter-spacing: -.005em; }
+.fig { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; overflow: hidden; color: var(--ink-2); font-size: 12px; }
+.fig b { font: 400 22px/1 var(--font-display); color: var(--ink); letter-spacing: .01em; }
+.fig em { font-style: normal; }
+.sub { font-size: 12px; color: var(--ink-3); line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.word { font-size: 12px; font-weight: 600; color: var(--ink-2); display: flex; gap: 4px; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.word i { font-style: normal; display: inline-block; width: 14px; text-align: center; flex: 0 0 auto; }
+.isnot { font-size: 12px; color: var(--signal-attn-ink); background: color-mix(in srgb, var(--signal-partial) 10%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--signal-partial) 40%, var(--paper)); border-radius: 6px; padding: 1px 6px; line-height: 1.35;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.one { -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; display: block; padding: 0 5px; align-self: flex-start; max-width: 100%; }
+.flags { display: flex; gap: 10px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.x { color: var(--signal-bad-ink); font-weight: 700; }
+.badge { position: absolute; top: 6px; right: 6px; font: 600 12px/1 var(--font-ui); color: var(--ink); background: var(--surface-glass);
+  border: 1px solid var(--line); border-radius: 999px; padding: 3px 7px; box-shadow: var(--shadow-1); z-index: 2; }
+.badge[data-early] { color: var(--ink-3); }
+.glyph { position: absolute; top: 6px; left: 7px; font-size: 12px; line-height: 1; font-weight: 700; color: var(--ink-2); z-index: 2; }
+.rail { flex: 0 0 auto; display: block; margin: 4px -7px 0; height: 9px; position: relative; }
+.rail svg { display: block; width: 100%; height: 100%; }
+.text { display: flex; flex-direction: column; min-width: 0; }
+.text > * { flex-shrink: 0; }
+
+/* square rooms */
+.room[data-shape="sq"] .card { align-items: stretch; }
+.room[data-shape="sq"] .name { text-align: center; margin-top: 3px; }
+.room[data-shape="sq"] .word { justify-content: center; margin-top: 1px; }
+.room[data-shape="sq"] .fig { justify-content: center; }
+.room[data-shape="sq"] .text { align-items: stretch; flex: 0 0 auto; }
+.room[data-shape="sq"][data-tier="0"] .card { padding: 5px 5px 0; }
+.room[data-shape="sq"][data-tier="0"] .name { font-size: 12px; -webkit-line-clamp: 2; margin-top: 1px; }
+.room[data-shape="sq"][data-tier="0"] .rail { height: 7px; margin-left: -5px; margin-right: -5px; }
+
+/* wide rooms: picture left, words right */
+.room[data-shape="wide"] .card { flex-direction: row; flex-wrap: wrap; align-content: stretch; padding: 8px 8px 0 6px; gap: 0 10px; }
+.room[data-shape="wide"] .art { flex: 0 0 auto; height: calc(100% - 13px); aspect-ratio: 1 / 1; max-width: 46%; }
+.room[data-shape="wide"] .text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 3px; height: calc(100% - 13px); overflow: hidden; }
+.room[data-shape="wide"] .rail { flex: 0 0 100%; margin: 4px -8px 0 -6px; }
+.room[data-shape="wide"] .thumbs { margin-top: auto; }
+.room[data-shape="wide"][data-compact] .text { gap: 1px; padding-top: 1px; }
+.room[data-shape="wide"][data-compact] .fig b { font-size: 18px; line-height: .95; }
+.room[data-shape="wide"][data-compact] .isnot { -webkit-line-clamp: 1; }
+.room[data-shape="wide"][data-compact] .name { -webkit-line-clamp: 1; }
+.room[data-shape="wide"][data-compact] .one { line-height: 1.25; }
+
+/* big rooms */
+.room[data-shape="big"] .card { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr auto; padding: 10px 10px 0 8px; gap: 6px 12px; }
+.room[data-shape="big"] .art { grid-row: 1; grid-column: 1; width: var(--art); height: var(--art); flex: none; }
+.room[data-shape="big"] .text { grid-row: 1; grid-column: 2; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-top: 4px; }
+.room[data-shape="big"] .body { grid-row: 2; grid-column: 1 / -1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+.room[data-shape="big"] .body:has(.steps) { justify-content: flex-start; }
+.room[data-shape="big"] .rail { grid-row: 3; grid-column: 1 / -1; margin: 0 -10px 0 -8px; height: 12px; }
+.room[data-shape="big"] .name { font-size: 15px; }
+.room[data-shape="big"] .fig b { font-size: 30px; }
+.room[data-shape="big"]:is([data-tier="2"], [data-tier="3"]) .name { font-size: 16px; }
+.room[data-shape="big"][data-nobody] .card { grid-template-rows: 1fr auto; }
+.room[data-shape="big"][data-nobody] .text { justify-content: center; padding-top: 0; }
+.room[data-shape="big"][data-nobody] .art { align-self: center; }
+.room[data-shape="big"][data-nobody] .rail { grid-row: 2; }
+.stack { flex-direction: column; align-items: flex-start; gap: 2px; }
+.room[data-shape="sq"] .stack { align-items: center; }
+
+.thumbs { display: grid; gap: 4px; }
+.thumbs span { position: relative; aspect-ratio: 1 / 1; border-radius: var(--radius-s); overflow: hidden; background: var(--thumb-bg); border: 1px solid var(--line); }
+.thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumbs .more { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.real { font: 600 12px/1 var(--font-label); letter-spacing: .06em; text-transform: var(--label-case); color: var(--ink-3); margin: 2px 0 5px; }
+.steps { display: grid; gap: 2px; font-size: 12px; }
+.steps div { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 1px 0; border-bottom: 1px solid var(--hairline); }
+.steps span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink-2); }
+.steps em { font-style: normal; font-weight: 600; color: var(--ink); font-size: 12px; }
+.steps em[data-s="b"] { color: var(--signal-bad-ink); } .steps em[data-s="w"] { color: var(--signal-wait); } .steps em[data-s="p"] { color: var(--signal-ok); }
+.acts { display: flex; align-items: flex-end; gap: 4px; height: 100%; max-height: 74px; padding-top: 4px; }
+.acts > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; height: 100%; justify-content: flex-end; }
+.acts i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--sky); position: relative; overflow: hidden; }
+.acts i b { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); }
+.acts i u { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(-45deg, var(--accent-3) 0 2px, transparent 2px 4px); }
+.acts small { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
+
+/* honesty drawings */
+.room:is([data-state="measured"], [data-state="partial"]) .card { box-shadow: inset 0 var(--wing-stripe) 0 var(--wing), var(--room-lip), var(--shadow-1); }
+.room:is([data-state="measured"], [data-state="partial"]):hover .card { box-shadow: inset 0 var(--wing-stripe) 0 var(--wing), var(--room-lip), var(--shadow-2); }
+.room[data-state="partial"] .card::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(-45deg, var(--st-partial-hatch) 0 2px, transparent 2px 6px);
+  clip-path: polygon(100% 38%, 100% 100%, 38% 100%); }
+.room[data-state="decision-only"] .card { background-color: var(--st-decided-bg); border: 1.5px dashed var(--st-decided-edge); box-shadow: none;
+  background-image: linear-gradient(var(--st-decided-grid) 1px, transparent 1px), linear-gradient(90deg, var(--st-decided-grid) 1px, transparent 1px);
+  background-size: 11px 11px; background-position: -1px -1px; }
+.room[data-state="decision-only"] .name { color: var(--st-decided-ink); }
+.room:not([data-state="measured"], [data-state="partial"]) .art img { filter: var(--art-filter); }
+.room[data-state="no-source"] .card { background: repeating-linear-gradient(45deg, var(--st-nosource-a) 0 5px, var(--st-nosource-b) 5px 10px); border: 1.5px dotted var(--st-nosource-edge); box-shadow: none; }
+.room[data-state="no-source"] .name { color: var(--ink-2); }
+.room[data-state="not-in-genre"] .card { background-color: var(--st-genre-bg); border: 1px dashed var(--st-genre-edge); box-shadow: none;
+  background-image: linear-gradient(to top right, transparent calc(50% - 0.7px), var(--st-genre-line) calc(50% - 0.7px), var(--st-genre-line) calc(50% + 0.7px), transparent calc(50% + 0.7px)),
+                    linear-gradient(to bottom right, transparent calc(50% - 0.7px), var(--st-genre-line) calc(50% - 0.7px), var(--st-genre-line) calc(50% + 0.7px), transparent calc(50% + 0.7px)); }
+.room[data-state="not-in-genre"] .art { opacity: .55; }
+.room[data-state="not-in-genre"] .name { color: var(--ink-2); }
+.room[data-state="proposed"] .card { background: var(--st-proposed-bg); border: 1.5px dashed var(--wing); box-shadow: none; }
+.room[data-state="proposed"] .art img { opacity: .9; }
+.room:not([data-state="measured"], [data-state="partial"]):hover .card { box-shadow: var(--shadow-1); }
+.room[data-ping] .card::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 3px var(--accent-2); animation: ping 1.4s var(--ease) 2; }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-2) 90%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+.needs { position: absolute; top: -7px; left: -6px; z-index: 3; display: flex; align-items: center; gap: 4px; font: 700 12px/1 var(--font-ui);
+  color: var(--signal-attn-ink); background: var(--signal-attn); border: 1px solid var(--signal-attn-edge); border-radius: 999px; padding: 3px 7px 3px 5px; box-shadow: var(--shadow-1); white-space: nowrap; }
+.needs i { font-style: normal; display: inline-flex; width: 14px; height: 14px; border-radius: 50%; background: var(--signal-attn-ink); color: var(--signal-attn); align-items: center; justify-content: center; font-size: 12px; }
+
+/* lens: show one state; wing focus */
+[data-lensing] .room:not([data-lens-on]) .card { opacity: .18; filter: grayscale(.7); }
+[data-winging] .room:not([data-wing-on]) .card { opacity: .35; }
+[data-level="overview"] .room { opacity: 0; visibility: hidden; transition: opacity .3s var(--ease), visibility 0s .3s; }
+[data-level="overview"] .room .card { transform: scale(.94); }
+
+/* demo agents on rooms */
+.agentTok { position: absolute; z-index: 4; right: -9px; top: -11px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.agentTok > span:last-child { margin-top: -5px; padding: 2px 4px; box-shadow: var(--shadow-1), inset 0 0 0 1.25px var(--demo-edge); position: relative; z-index: 1; }
+.av { width: 30px; height: 30px; border-radius: 50%; background: var(--paper); position: relative; box-shadow: var(--shadow-1); flex: 0 0 auto; }
+.av::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(var(--signal-demo) 0 var(--p, 30%), color-mix(in srgb, var(--demo-edge) 30%, transparent) 0); z-index: -1; animation: spin 3s linear infinite; }
+.av img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; padding: 2px; background: var(--paper); filter: var(--art-filter); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.room[data-busy] .card { box-shadow: inset 0 var(--wing-stripe) 0 var(--signal-demo), 0 0 0 1.5px var(--demo-edge), var(--shadow-2); }
+.agent { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--signal-attn-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agent > span:first-child { padding: 2px 4px; flex: 0 0 auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .av::before, .room[data-ping] .card::after { animation: none; }
+  .room, .card, .art img { transition: none; }
+}

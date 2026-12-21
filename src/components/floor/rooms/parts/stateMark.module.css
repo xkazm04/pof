@@ -1,0 +1,63 @@
+/* Coverage marks (prototype common.css .state .dot .d-* .s-* .legend .state-pill). Tokens only. */
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 580;
+  color: var(--ink-2);
+}
+.state[data-state='unknown'],
+.state[data-state='n/a'] { color: var(--ink-3); font-weight: 450; }
+.state[data-state='done'] { color: var(--signal-ok); }
+.state[data-state='partial'],
+.state[data-state='proposed'] { color: var(--partial-ink); }
+
+.dot {
+  font: 700 12px/1 var(--font-label);
+  font-style: normal;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: none;
+  vertical-align: middle;
+  border-radius: 50%;
+  width: 15px;
+  height: 15px;
+  color: var(--ink-3);
+}
+.dot[data-state='missing'] { border: 1.7px solid var(--ink-3); background: var(--paper); }
+.dot[data-state='done'] { color: var(--paper); background: var(--signal-ok); font-size: 12px; }
+.dot[data-state='partial'] { border: 1.6px solid var(--partial-ink); background: linear-gradient(90deg, var(--signal-partial) 50%, var(--paper) 50%); }
+.dot[data-state='unknown'] { color: var(--ink-3); background: var(--ground); border-radius: 4px; }
+.dot[data-state='n/a'] { font-size: 16px; }
+.dot[data-state='proposed'] { border: 1.6px dashed var(--partial-ink); background: var(--paper); color: var(--partial-ink); font: 700 12px/1 var(--font-ui); }
+
+.legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
+.legend .state { font-size: 12px; gap: 5px; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font: 700 12px var(--font-label);
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  background: var(--wash);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.pill[data-state='done'] { color: var(--signal-ok); }
+.pill[data-state='partial'],
+.pill[data-state='proposed'] { color: var(--partial-ink); }
+.pill[data-state='missing'] { color: var(--signal-bad-ink); border-color: var(--signal-bad); }
+.pill[data-state='missing'] .dot { border-color: var(--signal-bad); }
+.pill[data-state='unknown'],
+.pill[data-state='n/a'] { color: var(--ink-3); }
+
+@media (min-width: 1650px) {
+  .state { font-size: 14px; }
+  .legend .state { font-size: 12px; }
+}

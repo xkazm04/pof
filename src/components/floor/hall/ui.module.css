@@ -1,0 +1,117 @@
+/* The Hall's shared primitives (prototype hall.css 19-56, 127-150, 173, 228-235): buttons, tags, labels, cards,
+   stamps. Read the Hall roles set on `.root` in HallApp.module.css (--t, --a, --deep ...), all derived from tokens.
+   RTAI's print look comes from the depth / grain / shadow-x axes, never from a theme branch. */
+
+:where(.btn) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; padding: 0; border: 0;
+  background: none; color: inherit; text-align: left; line-height: 1.3; font-family: var(--lab); font-weight: 650;
+  font-size: 14px; cursor: pointer; border-radius: var(--s); text-decoration: none;
+  transition: box-shadow .16s, background .16s, border-color .16s, transform .15s, color .16s;
+}
+:where(.btn):disabled { opacity: .52; cursor: default; }
+:where(.btn):active:enabled { transform: translateY(1px); }
+
+.sq { height: 31px; width: 31px; flex-shrink: 0; color: var(--sub); }
+.bordered, .text, .primary, .skip, .pick {
+  min-height: 35px; white-space: nowrap; flex-shrink: 0; justify-content: center; padding: 0 12px;
+  border: 1px solid var(--line-2); background: var(--base); border-radius: var(--s); font-size: 14px;
+}
+.bordered, .text { font-size: 13px; color: var(--sub); }
+.text { border: 0; background: none; padding: 0 8px; }
+.sq:hover:enabled, .text:hover:enabled, .skip:hover:enabled, .link:hover:enabled, .bordered:hover:enabled, .sq[aria-pressed='true'] {
+  color: var(--deep); background: var(--high); border-color: var(--a);
+}
+.sq[aria-pressed='true'] { background: var(--a); color: var(--ai); border-color: var(--a); }
+.bordered[aria-pressed='true'] { background: var(--t); color: var(--base); border-color: var(--t); }
+.primary {
+  background: var(--a); border: var(--edge-w) solid color-mix(in srgb, var(--a) calc(100% * var(--depth)), var(--t));
+  color: var(--ai); min-height: 44px; font-size: 15px; padding-inline: 20px; border-radius: var(--r);
+  font-weight: calc(700 + 50 * (1 - var(--depth))); gap: 14px; box-shadow: var(--shadow-1);
+}
+.primary:hover:enabled { background: var(--action-hover); transform: translateY(-1px); box-shadow: var(--shadow-2); }
+.primary:disabled {
+  background: color-mix(in srgb, var(--ground) calc(100% * (1 - var(--depth))), var(--soft));
+  color: var(--muted); border: 1px solid var(--ed); opacity: 1; box-shadow: none;
+}
+.link { gap: 4px; padding: 4px 5px; color: var(--b); font-size: 14px; white-space: nowrap; }
+.skip { border: 0; font-size: 15px; font-weight: 650; background: none; color: var(--sub); }
+.pick {
+  border-color: color-mix(in srgb, var(--a) 46%, var(--base)); background: var(--wash); color: var(--deep);
+  font-weight: 700; min-height: 36px;
+}
+.pick kbd { color: inherit; background: transparent; border-color: color-mix(in srgb, currentColor 32%, transparent); border-radius: 4px; }
+.pick[aria-pressed='true'], .pick:hover { background: var(--a); border-color: var(--a); color: var(--ai); }
+
+.label { font: 700 12px/1.25 var(--lab); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.by { font: 500 14px/1.45 var(--lab); color: var(--muted); }
+.spacer { flex: 1; }
+.between, .row { display: flex; align-items: center; gap: 10px; }
+.between { justify-content: space-between; }
+.scroll {
+  overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
+  min-height: 0; min-width: 0;
+}
+
+.tag {
+  display: inline-flex; align-items: center; gap: 5px; border-radius: var(--s); background: var(--tint); color: var(--b);
+  padding: 4px 8px; white-space: nowrap; font: 700 12px/1.3 var(--lab); flex-shrink: 0;
+  border: calc(1px * (1 - var(--depth))) solid currentColor;
+}
+.danger { color: var(--signal-bad-ink); background: color-mix(in srgb, var(--signal-bad) 11%, var(--base)); }
+.attn { color: var(--signal-attn-ink); background: color-mix(in srgb, var(--signal-attn) 62%, var(--base)); }
+.success { background: color-mix(in srgb, var(--signal-ok) 11%, var(--base)); color: var(--signal-ok); }
+.fresh { color: var(--ai); background: var(--a); }
+
+.card, .rounded {
+  background: var(--base); background-image: var(--grain); border: var(--edge-card); border-radius: var(--l);
+  box-shadow: var(--shadow-1); overflow: hidden; min-width: 0;
+}
+.card { position: relative; transition: border-color .16s, box-shadow .16s; }
+.card[data-option]:hover { border-color: var(--line-2); box-shadow: var(--shadow-2); }
+.chosen { border-color: var(--a); box-shadow: 0 0 0 2px var(--a), var(--shadow-2); }
+.rounded { padding: 18px; font-size: 16px; line-height: 1.55; }
+.rounded p { margin-top: 8px; }
+
+.photo {
+  position: relative; display: grid; place-items: center; width: 100%; border-radius: 0; overflow: hidden; aspect-ratio: 16/9;
+  background: var(--screen); cursor: zoom-in; padding: 0; border: 0;
+}
+.photo img, .photo video { width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0; }
+.photo img { transition: transform .4s var(--ease-out); }
+.photo:hover img { transform: scale(1.025); }
+.photo:focus-visible { outline-offset: -4px; }
+.stamp, .zoom {
+  position: absolute; color: var(--screen-label); backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--screen) calc(83% + 17% * (1 - var(--depth))), transparent);
+  border: 1px solid color-mix(in srgb, var(--screen-label) 22%, transparent); border-radius: var(--s); font: 600 12px/1.3 var(--lab);
+}
+.stamp { bottom: 12px; left: 12px; padding: 6px 9px; max-width: calc(100% - 24px); }
+.zoom { top: 12px; right: 12px; padding: 7px; display: inline-flex; z-index: 1; }
+button.zoom { cursor: zoom-in; }
+button.zoom:hover { background: var(--a); color: var(--ai); }
+.photo:hover .zoom { background: var(--a); color: var(--ai); }
+
+.remark, .local {
+  display: flex; align-items: center; gap: 7px; margin-top: 12px; background: var(--high); padding: 9px 12px;
+  color: var(--sub); font-size: 14px; border-radius: var(--s);
+}
+.letter {
+  font: 700 19px/1 var(--head); display: inline-grid; place-items: center; min-width: 33px; height: 33px; padding: 0 6px;
+  background: var(--b); color: var(--on-accent); border-radius: var(--s);
+}
+.badges { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+
+.related { display: grid; gap: 5px; }
+.related > .label { margin: 0 0 4px 3px; }
+.rel {
+  display: flex; width: 100%; justify-content: space-between; font-size: 15px; line-height: 1.4; background: var(--base);
+  padding: 10px 12px; border: 1px solid var(--ed); border-radius: var(--r); gap: 8px;
+}
+.rel > span:first-child { margin-right: auto; min-width: 0; }
+.rel:hover { border-color: var(--a); color: var(--deep); }
+
+.prose { font-size: 16px; line-height: 1.55; }
+.prose p + p, .prose p + ul, .prose ul + p { margin-top: .65em; }
+.prose ul { padding-left: 1.25em; }
+.prose li + li { margin-top: .45em; }
+.prose li::marker { color: var(--deep); }

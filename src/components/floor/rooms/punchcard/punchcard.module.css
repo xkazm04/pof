@@ -1,0 +1,29 @@
+/* The Punchcard content column (prototype room.css #content .actnav). Tokens only. */
+.content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 17px clamp(16px, 1.55vw, 32px) 15px;
+}
+.actnav { display: flex; gap: 15px; align-items: center; }
+.actnav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  white-space: nowrap;
+  font: 650 14px var(--font-ui);
+  color: var(--accent);
+  cursor: pointer;
+}
+.actnav b { white-space: nowrap; }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--ink-2); }
+@media (max-width: 1050px), (max-height: 730px) { .content { min-height: 415px; } }
+@media (max-width: 720px) {
+  .content { min-height: 480px; padding: 12px; gap: 8px; }
+  .actnav { flex-wrap: wrap; }
+}

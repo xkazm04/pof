@@ -192,7 +192,7 @@ export function useLabSearchShortcut(): [boolean, (v: boolean) => void] {
   useEffect(() => { openRef.current = open; }, [open]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector('.bp[data-game]')) return;
+      if (document.querySelector('.bp[data-game], [data-testid="floor-app"]')) return;
       const target = e.target as HTMLElement | null;
       // One modal at a time: while another aria-modal dialog (the narrow-shell drawer, a
       // ConfirmDialog) is up, opening search would stack a second focus trap over it.

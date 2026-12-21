@@ -1,0 +1,94 @@
+/* The Hall's frame (prototype hall.css 5-17, 57-74, 160-177, 466, 502-504, 549-552): Hall roles derived from the
+   tokens, the page grid (header / rail + work / footer), the header and the footer. */
+
+.root {
+  --t: var(--ink); --muted: var(--ink-3); --sub: var(--ink-2); --base: var(--paper); --a: var(--action); --ai: var(--action-ink);
+  --b: var(--accent); --ed: var(--line);
+  --soft: color-mix(in srgb, var(--ground) 62%, var(--paper));
+  --high: color-mix(in srgb, var(--a) 10%, var(--paper));
+  --deep: color-mix(in srgb, var(--a) 80%, var(--ink));
+  --edge-card: var(--edge-w) solid color-mix(in srgb, var(--ink) calc(100% * (1 - var(--depth))), var(--line));
+  --r: var(--radius-m); --s: var(--radius-s); --l: var(--radius-l); --head: var(--font-label); --lab: var(--font-label);
+  --rail: clamp(280px, 21.8vw, 370px); --pad: clamp(20px, 2.4vw, 48px);
+  position: relative; height: 100%; min-height: 0; display: grid; isolation: isolate;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  grid-template-rows: clamp(72px, 9vh, 94px) minmax(0, 1fr) 40px;
+  background: var(--base); color: var(--t);
+  font: 400 15px/1.45 var(--font-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; letter-spacing: normal;
+}
+.root :is(h1, h2, h3, h4, p, ol, ul) { margin: 0; }
+.root :is(input, textarea, select) { font: inherit; color: inherit; accent-color: var(--a); min-width: 0; }
+.root :is(input, textarea)::placeholder { color: var(--muted); opacity: .88; }
+.root small, .root kbd { font-size: 12px; }
+.root kbd {
+  display: inline-flex; justify-content: center; align-items: center; height: 20px; min-width: 20px; font: 600 12px/1 var(--lab);
+  padding: 0 4px; box-shadow: none; background: var(--soft); border: 1px solid var(--line-2); border-radius: var(--s); color: var(--sub);
+}
+.root :is(button, input, textarea, select, summary):focus-visible { outline: 3px solid var(--a); outline-offset: 2px; box-shadow: 0 0 0 2px var(--base); z-index: 3; }
+.root :is(h1, h2):focus { outline: none; }
+.root h3 { font: 700 clamp(21px, 1.65vw, 32px)/1.22 var(--head); letter-spacing: -.035em; }
+
+/* the display face for titles in a print-look theme (depth 0: RTAI); no theme branch, the token decides */
+@container style(--depth: 0) {
+  :is(h1, h2).title { font-family: var(--font-display); font-weight: 400; letter-spacing: .01em; text-transform: uppercase; line-height: 1.14; }
+}
+
+.head { grid-column: 1 / -1; display: flex; align-items: center; min-width: 0; border-bottom: var(--edge); background-image: var(--grain); z-index: 2; }
+.brand { width: var(--rail); height: 100%; display: flex; align-items: center; gap: 14px; padding: 4px 14px 4px 20px; flex: none; }
+.brand img { height: 88%; max-width: 31%; object-fit: contain; mix-blend-mode: var(--art-blend); filter: var(--art-shadow); transition: transform .28s var(--ease); }
+.brand:hover img { transform: translateY(-2px); }
+.brand :where(h1) { font: 700 clamp(24px, 1.94vw, 33px)/1.07 var(--head); letter-spacing: -.05em; }
+.brandSub { color: var(--muted); font: 550 13px/1.2 var(--lab); margin-top: 5px; }
+.tabs { align-self: stretch; display: flex; gap: clamp(6px, 1.3vw, 26px); padding-left: calc(var(--pad) - 12px); align-items: stretch; min-width: 0; overflow: auto; scrollbar-width: none; }
+.tab {
+  position: relative; display: inline-flex; align-items: center; gap: 9px; padding: 0 clamp(6px, .8vw, 17px); font: 650 16px/1.3 var(--lab);
+  white-space: nowrap; flex-shrink: 0; border: 0; border-radius: 0; background: none; color: var(--sub); letter-spacing: -.02em; cursor: pointer;
+  transition: background .22s;
+}
+.tab b, .count { font: 700 13px/1 var(--lab); padding: 5px 7px; min-width: 23px; border-radius: var(--s); background: var(--ground); color: var(--sub); text-align: center; }
+.tab[aria-pressed='true'] { color: var(--deep); font-weight: 750; }
+.tab[aria-pressed='true'] b { color: var(--ai); background: var(--a); }
+.tab::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: var(--a); transform: scaleX(0); transition: transform .23s var(--ease); border-radius: 3px 3px 0 0; }
+.tab[aria-pressed='true']::after { transform: none; }
+.tab:focus-visible { outline-offset: -4px; }
+.tab:hover { background: var(--soft); }
+.team { margin-left: auto; display: flex; justify-content: flex-end; padding: 0 var(--pad) 0 10px; }
+.teamBtn { gap: 7px; font-size: 14px; padding-right: 6px; white-space: nowrap; }
+.teamBtn img { width: 39px; height: 39px; object-fit: contain; mix-blend-mode: var(--art-blend); }
+
+.foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 18px; font-size: 13px; color: var(--muted); border-top: var(--edge); background: var(--base); min-width: 0; }
+.foot button { font-size: 13px; }
+.foot button:hover { color: var(--deep); }
+.return { color: var(--t); min-width: calc(var(--rail) - 19px); justify-content: flex-start; }
+.return kbd { margin-left: 5px; }
+.keys { display: flex; align-items: center; gap: 20px; }
+.keys > span { display: flex; align-items: center; gap: 6px; }
+.keys kbd + kbd { margin-left: -3px; }
+.session { color: var(--sub); }
+
+.notice {
+  position: absolute; z-index: 10; bottom: 98px; left: calc(50% + var(--rail) / 2); transform: translateX(-50%); border-radius: var(--r);
+  display: flex; align-items: center; padding: 11px 16px; gap: 12px; background: var(--t); color: var(--base); font: 650 14px var(--lab);
+  box-shadow: var(--shadow-3); max-width: 65vw;
+}
+.notice span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status { display: grid; place-items: center; grid-column: 1 / -1; grid-row: 1 / -1; color: var(--muted); font: 600 15px var(--lab); }
+
+@media (max-height: 840px) {
+  .root { grid-template-rows: 65px minmax(0, 1fr) 34px; }
+}
+@media (max-width: 1300px) {
+  .root { --pad: 21px; --rail: 264px; }
+  .brand { gap: 9px; padding-left: 14px; }
+  .tab { font-size: 15px; gap: 7px; padding: 0 10px; }
+  .tabs { gap: 5px; }
+  .keys { gap: 10px; }
+  .return { min-width: 180px; }
+}
+@media (max-width: 1130px) {
+  .root { --rail: 232px; --pad: 17px; }
+  .keys > span:nth-child(3), .keys > span:last-child { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .root, .root *, .root *::before, .root *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

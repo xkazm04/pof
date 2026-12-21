@@ -1,0 +1,48 @@
+/* Economy item and achievement pages (prototype story.css L2 rules). Tokens only. */
+.sheet .stats b { font-size: clamp(22px, 1.8vw, 34px); }
+.sheet .stats [data-s] { font: 400 clamp(20px, 1.6vw, 30px)/1.2 var(--font-display); gap: 8px; }
+.sheet .stats [data-s] i { width: 22px; height: 22px; font-size: 15px; }
+.row { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); --ht: clamp(300px, 41vh, 470px); min-width: 0; }
+.row > article > div:last-child { padding-top: 2px; }
+.body { display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.5; min-height: 100%; }
+.lead { font: 600 clamp(15px, 1.1vw, 19px)/1.38 var(--font-label); color: var(--ink); margin: 0; }
+.text { margin: 0; color: var(--ink); }
+.figure { font: 400 clamp(30px, 2.6vw, 50px)/1.1 var(--font-display); color: var(--ink); margin: 2px 0; }
+.figure small { display: block; font: 600 15px/1.3 var(--font-label); color: var(--ink-2); margin-top: 4px; }
+.how { margin: auto 0 0; padding-top: 10px; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; border-top: 1px dashed var(--line); }
+.how b { font: 700 12px var(--font-label); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin-right: 4px; }
+.h { font: 700 12px var(--font-label); text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); margin: 8px 0 2px; }
+.h:first-child { margin-top: 0; }
+.quote { margin: 4px 0; padding: 8px 12px; border-left: 3px solid var(--pop); background: var(--wash); font-size: 14px; }
+.quote p { margin: 0; color: var(--ink); }
+.quote cite { display: block; margin-top: 5px; font: normal 12px var(--font-ui); color: var(--ink-3); }
+.rungs { margin: 0; padding-left: 20px; font-size: 14px; }
+.rungs li { padding: 2px 0; }
+.rungs small { margin-left: 6px; font-size: 12px; color: var(--ink-3); }
+.list { list-style: none; margin: 0 0 6px; padding: 0; }
+.list li { position: relative; padding: 2px 0 3px 14px; font-size: 14px; line-height: 1.3; }
+.list li::before { content: ""; position: absolute; left: 1px; top: .6em; width: 6px; height: 6px; background: var(--pop); transform: rotate(45deg); }
+.list small { display: block; font-size: 12px; color: var(--ink-3); }
+.link { padding: 0; min-height: 0; text-align: left; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; font-size: 14px; }
+.link b { font-weight: 650; }
+.link:hover { color: var(--sign); text-decoration-color: var(--pop); }
+.link::after { content: " \2197"; color: var(--ink-3); font-size: 12px; }
+.steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.steps.wide li { display: grid; grid-template-columns: minmax(150px, auto) 1fr; gap: 10px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--hairline); }
+.steps small { font-size: 12px; color: var(--ink-3); }
+.icon img { max-height: 150px; width: auto; display: block; margin: 0 auto; }
+.iconVoid { aspect-ratio: 1; max-height: 118px; width: auto; margin: 0 auto 0 0; display: grid; place-items: center; border: 1.5px dashed var(--line-2); border-radius: var(--radius-m); background: var(--hatch); }
+.iconVoid span { font: 650 13px var(--font-label); color: var(--ink-3); background: var(--paper); padding: 3px 8px; border-radius: var(--radius-s); }
+.cond { margin: 0; display: grid; gap: 8px; }
+.cond > div { display: grid; gap: 1px; }
+.cond dt { font: 700 12px var(--font-label); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+.cond code { font: 600 14px ui-monospace, Consolas, monospace; color: var(--ink); background: var(--wash); padding: 1px 5px; border-radius: 4px; }
+.below { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(18px, 2vw, 40px); padding: 18px var(--pad) 30px; }
+.srcList { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; }
+.srcList code { font: 550 12.5px/1.4 ui-monospace, Consolas, monospace; color: var(--ink-2); background: var(--wash); padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+.factSrc { display: block; font-size: 12px; color: var(--ink-3); }
+@container desk (max-width: 900px) {
+  .row { grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; }
+  .row > article { min-height: 220px; }
+  .below { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,26 @@
+/* The Desk dialog (prototype common.css dialog + detail.css #viewer). Tokens only. */
+.dialog {
+  width: min(740px, 96vw); max-width: none; max-height: 90vh; overflow: hidden; padding: 0;
+  border: var(--edge); background: var(--paper); color: var(--ink); border-radius: var(--radius-l); box-shadow: var(--shadow-3);
+  font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; overscroll-behavior: none;
+}
+.dialog[open] { display: flex; flex-direction: column; animation: open-dialog .2s var(--ease-out); }
+.dialog::backdrop { background: var(--shade); backdrop-filter: blur(4px); }
+@keyframes open-dialog { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.title {
+  display: flex; align-items: center; gap: 20px; justify-content: space-between; padding: 15px 20px;
+  border-bottom: var(--edge); background: var(--grain); flex: none;
+}
+.title h2 { margin: 0; font: 700 clamp(17px, 1.3vw, 23px)/1.2 var(--font-label); }
+.close {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 31px; padding: 4px 9px;
+  border: 1px solid var(--line-2); border-radius: var(--radius-s); background: var(--paper); color: var(--ink);
+  font: 650 13px/1.2 var(--font-label); white-space: nowrap; cursor: pointer;
+}
+.close:hover { background: var(--tint); border-color: var(--accent); }
+.close:focus-visible { outline: 3px solid var(--pop, var(--accent-2)); outline-offset: -3px; }
+.body { padding: 22px; overflow: auto; min-height: 0; }
+.browse .body { display: flex; flex-direction: column; gap: 12px; }
+.loupe { width: min(1480px, 96vw); height: 88vh; }
+.loupe .body { flex: 1; padding: 0; }
+@media (prefers-reduced-motion: reduce) { .dialog[open] { animation: none; } }

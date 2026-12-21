@@ -1,0 +1,167 @@
+'use client';
+
+/**
+ * The page footer (owner: "C/1's ... footer"). On the plan: the wing legend with counts, the honesty legend with
+ * counts (drawing, glyph, word; pressing one shows only those rooms), agent holds, the bar key, the demo-agents
+ * toggle, the zoom control as an Overview / Plan / Detail segmented switch, and the Key. In a room: the way back, the
+ * wing, and the previous / next room of the wing. When the chips do not fit, the headings go first, then the bar key,
+ * then the wing names: measured on resize, never per frame.
+ */
+import { useLayoutEffect, useRef } from 'react';
+import f from './Footer.module.css';
+import { KEY_BAR, SegBar, Swatch } from '../plan/bars';
+import { ArtImg } from '../plan/pictures';
+import { LEVELS, LEVEL, type Level } from '../plan/geometry';
+import { AREA_STATE, AREA_STATES, type AreaState } from '@/lib/floor/states';
+import type { ArtResolver } from '../plan/symbols';
+import type { Lens } from '../plan/types';
+
+const STATE_MEANS: Readonly<Record<AreaState, string>> = {
+  measured: 'a real count or measurement exists', partial: 'something real exists, but not what the name promises; it says what it is not',
+  'decision-only': 'designed on paper, nothing counted yet: no number, no bar', 'no-source': 'nothing measures it yet; unmeasured is not zero',
+  'not-in-genre': 'deliberately absent for this kind of game', proposed: 'an area the data does not carry yet; no number',
+};
+export { STATE_MEANS };
+
+const ICO = {
+  overview: <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="6" height="5" rx="1" fill="currentColor" /><rect x="8.5" y="2.5" width="6" height="11" rx="1" fill="currentColor" opacity=".55" /><rect x="1.5" y="8.5" width="6" height="5" rx="1" fill="currentColor" opacity=".8" /></svg>,
+  plan: <svg viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><rect x="1.5" y="2" width="4" height="3.5" rx=".8" /><rect x="6.5" y="2" width="8" height="3.5" rx=".8" opacity=".7" /><rect x="1.5" y="6.5" width="4" height="7.5" rx=".8" opacity=".7" /><rect x="6.5" y="6.5" width="3.5" height="3.5" rx=".8" opacity=".55" /><rect x="11" y="6.5" width="3.5" height="7.5" rx=".8" /><rect x="6.5" y="11" width="3.5" height="3" rx=".8" /></g></svg>,
+  detail: <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2" width="13" height="12" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.5" /><g fill="currentColor"><rect x="3.5" y="4" width="3" height="3" rx=".5" /><rect x="7.5" y="4" width="3" height="3" rx=".5" /><rect x="3.5" y="8.5" width="9" height="1.4" rx=".5" opacity=".6" /><rect x="3.5" y="11" width="6" height="1.4" rx=".5" opacity=".6" /></g></svg>,
+} as const;
+const LEVEL_TITLE: Readonly<Record<Level, string>> = { overview: 'Rooms fold into their groups', plan: 'Every room with its symbol (fit)', detail: 'Rooms drop the symbol and show their content' };
+
+export interface WingCount { id: string; label: string; long: string; count: number }
+
+export type FooterProps = {
+  keysOpen: boolean;
+  onKeys: () => void;
+} & (
+  | {
+    mode: 'plan';
+    wings: readonly WingCount[];
+    census: Readonly<Record<AreaState, number>>;
+    attention: { blocked: number; needs: number; held: number };
+    lens: Lens;
+    wingFocus: string | null;
+    demo: boolean;
+    demoAvailable: boolean;
+    level: Level;
+    zoomRatio: number;
+    onLens: (l: Lens) => void;
+    onWing: (g: string) => void;
+    onDemo: () => void;
+    onLevel: (l: Level) => void;
+    onZoom: (dir: 'in' | 'out' | 'fit') => void;
+  }
+  | {
+    mode: 'room';
+    wing: { id: string; label: string } | null;
+    prev?: { id: string; label: string; symbol: string; state: AreaState };
+    next?: { id: string; label: string; symbol: string; state: AreaState };
+    art: ArtResolver;
+    onBack: () => void;
+    onRoom: (id: string) => void;
+  }
+);
+
+function KeyBar() {
+  return <span className={f.key}><SegBar p={KEY_BAR} />done {'\u00B7'} in progress {'\u00B7'} to do</span>;
+}
+
+export function Footer(p: FooterProps) {
+  const ref = useRef<HTMLElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const shape = p.mode === 'plan' ? `${p.wings.length}|${AREA_STATES.map((k) => p.census[k]).join(',')}|${p.attention.blocked}${p.attention.needs}${p.attention.held}` : 'room';
+  useLayoutEffect(() => {
+    const el = ref.current, sc = scroll.current;
+    if (!el || !sc || p.mode !== 'plan') { if (el) el.dataset.fit = ''; return; }
+    const fit = () => {
+      const steps = ['tight', 'tighter', 'tightest'];
+      el.dataset.fit = '';
+      for (let i = 0; i < steps.length && sc.scrollWidth > sc.clientWidth + 1; i++) el.dataset.fit = steps.slice(0, i + 1).join(' ');
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [p.mode, shape]);
+  const keyBtn = (
+    <button type="button" className={`${f.chip} ${f.nav} ${f.keysBtn}`} aria-haspopup="dialog" aria-expanded={p.keysOpen} aria-label="Key: reading the plan" onClick={p.onKeys}>
+      <kbd className={f.kbd}>?</kbd><span className={f.kl}>Key</span>
+    </button>
+  );
+  if (p.mode === 'room') {
+    const nav = (x: NonNullable<typeof p.prev>, dir: -1 | 1) => (
+      <button type="button" className={`${f.chip} ${f.nav}`} aria-label={`${dir < 0 ? 'Previous' : 'Next'}: ${x.label}`} onClick={() => p.onRoom(x.id)}>
+        {dir < 0 && <kbd className={f.kbd}>[</kbd>}<ArtImg art={p.art} symbol={x.symbol} />
+        <span>{x.label}</span>{dir > 0 && <kbd className={f.kbd}>]</kbd>}
+      </button>
+    );
+    return (
+      <footer ref={ref} className={f.foot} data-role="app-footer">
+        <div ref={scroll} className={f.scroll}>
+          <button type="button" className={`${f.chip} ${f.nav}`} onClick={p.onBack}><kbd className={f.kbd}>Esc</kbd><span>Back to the floor plan</span></button>
+          {p.wing && <span className={f.pos} data-wing={p.wing.id}><i />{p.wing.label} wing</span>}
+          <span className={f.sp} />
+          {p.prev && p.prev.id !== p.next?.id && nav(p.prev, -1)}
+          {p.next && nav(p.next, 1)}
+        </div>
+        <div className={f.end}><KeyBar />{keyBtn}</div>
+      </footer>
+    );
+  }
+  const { attention: at } = p;
+  return (
+    <footer ref={ref} className={f.foot} data-role="app-footer">
+      <div ref={scroll} className={f.scroll}>
+        <div className={f.group} role="group" aria-label="Wings: press one to frame it">
+          <span className={f.h}>Wings</span>
+          {p.wings.map((w) => (
+            <button key={w.id} type="button" className={`${f.chip} ${f.wing}`} data-wing={w.id} aria-pressed={p.wingFocus === w.id} title={`Frame the ${w.long} wing`} onClick={() => p.onWing(w.id)}>
+              <i aria-hidden="true">{w.label.charAt(0)}</i><span className={f.wl}>{w.label}</span><b>{w.count}</b>
+            </button>
+          ))}
+        </div>
+        <div className={f.group} role="group" aria-label="Honesty states: press one to show only those rooms">
+          <span className={f.h}>Rooms</span>
+          {AREA_STATES.filter((k) => p.census[k]).map((k) => (
+            <button key={k} type="button" className={f.chip} aria-pressed={p.lens === k} title={`${AREA_STATE[k].word}: ${STATE_MEANS[k]}`} onClick={() => p.onLens(p.lens === k ? null : k)}>
+              <Swatch state={k} className={f.sw} /><span className={f.g} aria-hidden="true">{AREA_STATE[k].glyph}</span>{AREA_STATE[k].short}<b>{p.census[k]}</b>
+            </button>
+          ))}
+        </div>
+        {(at.blocked > 0 || at.needs > 0 || at.held > 0) && (
+          <div className={f.group} role="group" aria-label="Attention">
+            {at.blocked > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'blocked'} title="Rooms with steps a checker or judge condemned" onClick={() => p.onLens(p.lens === 'blocked' ? null : 'blocked')}><Swatch state="blocked" className={f.sw} />Blocked steps<b>{at.blocked}</b></button>}
+            {at.needs > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'needs'} title="Rooms with a problem only you can move" onClick={() => p.onLens(p.lens === 'needs' ? null : 'needs')}><Swatch state="needs" className={f.sw} /><span className={f.g} aria-hidden="true">!</span>Needs you<b>{at.needs}</b></button>}
+            {at.held > 0 && <button type="button" className={f.chip} aria-pressed={p.lens === 'held'} title="Rooms with a recorded problem an agent owns" onClick={() => p.onLens(p.lens === 'held' ? null : 'held')}><Swatch state="held" className={f.sw} />Agent holds<b>{at.held}</b></button>}
+          </div>
+        )}
+      </div>
+      <div className={f.end}>
+        <KeyBar />
+        {p.demoAvailable && (
+          <button type="button" className={f.toggle} aria-pressed={p.demo} title="Show invented agents at work, labelled demo (D)" onClick={p.onDemo}>
+            <span className={f.tsw} aria-hidden="true"><i /></span><span className={f.dl}>Demo agents</span><span className={f.dlS}>Demo</span>
+          </button>
+        )}
+        <div className={f.zoom} role="group" aria-label="Zoom">
+          <button type="button" className={f.zbtn} aria-label="Zoom out" title={'Zoom out (\u2212)'} onClick={() => p.onZoom('out')}>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          </button>
+          <div className={f.zseg} role="group" aria-label="Zoom level" data-role="app-zoom-segment">
+            {LEVELS.map((l) => <button key={l} type="button" data-level={l} aria-pressed={p.level === l} title={LEVEL_TITLE[l]} onClick={() => p.onLevel(l)}>{ICO[l]}{LEVEL.word[l]}</button>)}
+          </div>
+          <button type="button" className={f.zbtn} aria-label="Zoom in" title="Zoom in (+)" onClick={() => p.onZoom('in')}>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M8 3v10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+          </button>
+          <span className={f.zread} aria-live="off">{Math.abs(p.zoomRatio - 1) < 0.03 ? 'Fit' : `${Math.round(p.zoomRatio * 100)}%`}</span>
+          <button type="button" className={`${f.zbtn} ${f.zfit}`} aria-label="Fit the whole building" title="Fit (0)" onClick={() => p.onZoom('fit')}>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+        </div>
+        {keyBtn}
+      </div>
+    </footer>
+  );
+}

@@ -5,8 +5,9 @@
  * The same honest limit applies: a local process that forges browser headers AND holds a minted token can pass.
  */
 import { isBrowserFetch, verifyGateToken } from '@/lib/voice/gate';
+import { STATUS_GATE_HEADER } from './gateHeader';
 
-export const STATUS_GATE_HEADER = 'x-poof-gate';
+export { STATUS_GATE_HEADER };
 
 type Headers = { get(name: string): string | null };
 

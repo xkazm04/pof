@@ -1,0 +1,101 @@
+/* The Hall's matters (prototype hall.css 126-150, 180-235, 401-435, 449-520): the conflict pair, the Studio round
+   (bar, rounds, scrubber, variant grid and tiles), the decision folio. */
+.duel, .grid, .folio { display: grid; gap: clamp(14px, 1.4vw, 26px); grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: clamp(18px, 2.9vh, 34px); }
+.answer { cursor: pointer; display: flex; flex-direction: column; }
+.answer > button:first-child { flex-shrink: 0; }
+.pairtext { padding: clamp(16px, 1.5vw, 27px); flex: 1; display: flex; flex-direction: column; align-items: flex-start; }
+.pairtext > div:first-child { width: 100%; margin-bottom: 9px; }
+.pairtext p { font-size: clamp(16px, 1.17vw, 19px); line-height: 1.45; color: var(--sub); flex: 1; max-width: 62ch; }
+.base { margin: 14px 0 -3px -4px; padding: 4px; font-size: 13px; color: var(--b); }
+
+.bar { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.rounds { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rounds > span:first-child { margin-right: 5px; }
+.rd { background: var(--base); border: 1px solid var(--ed); min-width: 32px; height: 32px; padding: 0 9px; font-size: 13px; }
+.rd[aria-pressed='true'] { color: var(--on-accent); background: var(--b); border-color: var(--b); }
+.prov { font-size: 13px; font-weight: 600; margin-left: 4px; gap: 6px; color: var(--b); padding: 4px 6px; }
+.prov span { max-width: 16vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dir { display: flex; align-items: center; gap: 12px; justify-content: space-between; font: 500 14px/1.5 var(--font-ui); margin-top: 8px; color: var(--sub); }
+.sync { display: flex; align-items: center; gap: 8px; min-width: 145px; width: 28%; }
+.sync input { flex: 1; margin: 0; cursor: ew-resize; background-color: var(--base); }
+.sync output { min-width: 43px; text-align: right; font: 650 13px var(--lab); }
+
+.grid { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: clamp(12px, 1.15vw, 24px); margin-top: 13px; }
+.variant, .tilebody { display: flex; flex-direction: column; }
+.tilemedia { position: relative; flex: none; }
+/* A clip tile: the shared ClipPlayer fills the media box with its own transport under the picture. */
+.cliphost { position: relative; display: grid; overflow: hidden; background: var(--screen); color: var(--screen-label); }
+.cliphost > div:first-child { height: 100%; min-height: 0; }
+.cliphost > button { position: absolute; top: 8px; right: 8px; }
+.variant .tilemedia > :first-child { aspect-ratio: auto; height: clamp(152px, 23vh, 320px); }
+.visual:not(.many) .tilemedia > :first-child { height: auto; aspect-ratio: 16/9; }
+.one { grid-template-columns: minmax(0, 1fr); }
+.one .variant { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+.one .tilemedia > :first-child { height: 100%; aspect-ratio: auto; }
+.tilebody { padding: clamp(14px, 1.15vw, 24px); gap: 12px; flex: 1; }
+.tilebody > div:first-child { gap: 5px; flex-wrap: wrap; justify-content: flex-start; }
+.summary { display: block; color: var(--t); font: 700 clamp(18px, 1.33vw, 24px)/1.34 var(--head); letter-spacing: -.02em; cursor: zoom-in; text-align: left; }
+.summary:hover { color: var(--deep); }
+.summary:focus-visible { outline-offset: 1px; }
+.variant .body { color: var(--sub); font-size: clamp(16px, 1.08vw, 19px); line-height: 1.48; }
+.tileactions { display: flex; align-items: center; gap: 5px; margin-top: auto; border-top: 1px solid var(--ed); padding-top: 10px; }
+.tileactions > button:not(:last-child) { border: 1px solid var(--ed); }
+.many .tilebody { padding: 12px 14px 14px; gap: 9px; }
+.many .summary { font: 600 clamp(15px, 1.06vw, 18px)/1.38 var(--font-ui); letter-spacing: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.many .letterSm { font-size: 16px; min-width: 28px; height: 28px; }
+.many .pickSm { min-height: 30px; font-size: 13px; padding: 0 9px; }
+.four .variant { display: grid; grid-template-columns: minmax(0, 1.78fr) minmax(178px, 1fr); }
+.four .tilemedia { min-height: clamp(175px, 22vh, 292px); }
+.four .tilemedia > :first-child { height: 100%; aspect-ratio: auto; }
+.four .tilebody { justify-content: space-between; gap: 7px; }
+.four .summary { display: block; font: 700 clamp(16px, 1.22vw, 22px)/1.21 var(--head); letter-spacing: -.02em; -webkit-line-clamp: unset; }
+.fourfoot, .boardfoot { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.est { color: var(--muted); font: 500 14px/1.28 var(--lab); }
+.board .badgesOver { position: absolute; top: 8px; left: 8px; pointer-events: none; gap: 4px; }
+.boardfoot { padding: 8px 10px; gap: 7px; }
+.boardname { flex: 1; justify-content: flex-start; font-size: 15px; display: block; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.board .tilemedia > :first-child { height: calc(43vh - 208px); }
+
+.folio { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
+.paper { padding: clamp(22px, 2.1vw, 38px); display: flex; flex-direction: column; gap: 18px; }
+.paper .labelDeep { color: var(--deep); }
+.bigtext { font-size: clamp(19px, 1.52vw, 28px); line-height: 1.55; letter-spacing: -.01em; }
+.source { display: flex; gap: 8px; align-items: flex-start; color: var(--muted); font: 500 14px/1.5 var(--lab); padding-top: 14px; margin-top: 8px; border-top: 1px solid var(--ed); }
+.own { min-height: 24vh; background: var(--base); padding: 12px 14px; border: 1px solid var(--line-2); border-radius: var(--r); resize: vertical; font-size: 16px; width: 100%; }
+.aside { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.artpanel { background: var(--base); position: relative; display: grid; place-items: center; border: var(--edge-card); border-radius: var(--l); overflow: hidden; isolation: isolate; }
+.artpanel:not(.real) { background: radial-gradient(closest-side, var(--base), transparent), var(--halftone), var(--soft); }
+.artpanel img { height: clamp(140px, 23vh, 310px); max-width: 100%; object-fit: contain; filter: var(--art-shadow-lg); mix-blend-mode: var(--art-blend); }
+.artpanel.real img { width: 100%; height: auto; mix-blend-mode: normal; filter: none; }
+
+@media (min-height: 980px) {
+  .tilebody { padding: 22px; }
+}
+@media (max-height: 960px) {
+  .variant .body { font-size: 16px; }
+  .duel { margin-top: 18px; }
+  .pairtext { padding: 18px 20px; }
+}
+@media (max-height: 840px) {
+  .duel { margin-top: 13px; }
+  .pairtext { padding: 14px 18px; }
+  .pairtext > div:first-child { margin-bottom: 5px; }
+  .base { margin-top: 7px; }
+  .bar { margin-top: 9px; }
+  .grid { margin-top: 10px; gap: 12px; }
+  .dir { margin-top: 6px; }
+  .tilebody { padding: 12px; gap: 9px; }
+  .summary { font-size: 18px; }
+  .four .tilemedia { min-height: clamp(164px, 22.5vh, 195px); }
+  .four .tilebody { padding: 9px 12px; }
+  .board .tilemedia > :first-child { height: clamp(120px, calc(43vh - 185px), 200px); }
+}
+@media (min-height: 980px) and (min-width: 1131px) {
+  .board .tilemedia > :first-child { height: min(31vh, calc(43vh - 220px)); }
+}
+@media (max-width: 1300px) {
+  .four .variant { grid-template-columns: minmax(0, 1.66fr) 160px; }
+  .four .tilebody { padding: 11px 9px; }
+  .four .summary { font-size: 16px; }
+  .tilebody { padding: 14px; }
+}

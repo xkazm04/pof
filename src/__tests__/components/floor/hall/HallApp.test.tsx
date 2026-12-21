@@ -1,0 +1,112 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import HallApp, { type HallAppProps } from '@/components/floor/hall/HallApp';
+import { fixtureSource } from '@/components/floor/data/floorSource';
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+beforeAll(() => {
+  Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
+});
+
+function mount(gameId: string, extra: Partial<HallAppProps> = {}) {
+  const props: HallAppProps = { source: fixtureSource, gameId, onSelect: vi.fn(), onExit: vi.fn(), onOpen: vi.fn(), ...extra };
+  const view = render(<HallApp {...props} />);
+  return { ...view, props };
+}
+const key = (k: string, init: KeyboardEventInit = {}) => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...init })); });
+const ready = async (c: HTMLElement) => {
+  await waitFor(() => expect(c.querySelector('[data-role="hall-section-bar"]')).not.toBeNull());
+  // The keymap listener is a passive effect: flush it before the first key press.
+  await act(async () => {});
+};
+const text = (c: HTMLElement, sel: string) => c.querySelector(sel)?.textContent ?? '';
+
+describe('HallApp', () => {
+  it('renders the header, sections with counts, the queue and the first matter (Castra: the conflict first)', async () => {
+    const { container: c } = mount('castra-clausa');
+    await ready(c);
+    expect(text(c, 'h1')).toBe('The Hall');
+    const tabs = [...c.querySelectorAll('[data-role="hall-section-bar"] button')].map((b) => b.textContent);
+    expect(tabs[0]).toMatch(/^For you\d+$/);
+    expect(tabs.some((t) => t?.startsWith('Operations'))).toBe(true);
+    expect(c.querySelectorAll('[data-role="hall-docket-item"]').length).toBeGreaterThan(0);
+    expect(text(c, '[data-role="hall-question"]')).toBe('Choose which camera the genre means');
+    expect(c.querySelectorAll('[data-role="hall-conflict-answer"]').length).toBe(2);
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/Choose 1 or 2 first/);
+  });
+
+  it('Pillars of Fortune has no decision source and says so; its stale reviews have no door', async () => {
+    const { container: c } = mount('pof');
+    await ready(c);
+    expect(c.textContent).toContain('No decision source');
+    expect(c.querySelector('[data-role="hall-evidence"]')).not.toBeNull();
+    key('1');
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/No door records/);
+    expect((c.querySelector('[data-testid="hall-confirm"]') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('keyboard: 1 chooses, the reply says the write, Enter sends it through status/actions with the gate header', async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ success: true, data: url.endsWith('/gate') ? { token: 't' } : { inboxId: 'ib-1' } }), { status: 200 });
+    }));
+    const { container: c, props } = mount('castra-clausa');
+    await ready(c);
+    key('2');
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/Keep side view.*status\/actions/);
+    key('Enter');
+    await waitFor(() => expect(calls.length).toBe(2));
+    expect(calls[1].url).toBe('/api/games/castra-clausa/status/actions');
+    expect((calls[1].init?.headers as Record<string, string>)['x-poof-gate']).toBe('t');
+    expect(JSON.parse(String(calls[1].init?.body))).toEqual({ kind: 'answer', problemId: 'p-106d00ce', choice: 'Keep side view' });
+    await waitFor(() => expect(c.textContent).toMatch(/Session · 1 write recorded/));
+    expect(props.onSelect).toHaveBeenCalled();
+  });
+
+  it('J / K step through the queue and report the selection; Esc goes back to the plan', async () => {
+    const { container: c, props } = mount('castra-clausa');
+    await ready(c);
+    const first = c.querySelector('[data-role="hall-docket-item"][aria-current="true"]')?.getAttribute('data-entry');
+    key('j');
+    const second = c.querySelector('[data-role="hall-docket-item"][aria-current="true"]')?.getAttribute('data-entry');
+    expect(second).not.toBe(first);
+    expect(props.onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ id: second }));
+    key('k');
+    expect(c.querySelector('[data-role="hall-docket-item"][aria-current="true"]')?.getAttribute('data-entry')).toBe(first);
+    key('Escape');
+    expect(props.onExit).toHaveBeenCalled();
+  });
+
+  it('a deep link opens its matter (at=hall/decision:<id>)', async () => {
+    const { container: c } = mount('rtai', { item: { kind: 'decision', id: 'rtai:vision.feeling' } });
+    await ready(c);
+    expect(c.querySelector('[data-role="hall-docket-item"][aria-current="true"]')?.getAttribute('data-entry')).toBe('rtai:vision.feeling');
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/confirms the agent's draft.*status\/actions/);
+  });
+
+  it('casting: takes play through the shared AudioPlayer; P with nothing playing says so', async () => {
+    const { container: c } = mount('rtai', { item: { kind: 'voice', id: 'rtai:voice:dent' } });
+    await ready(c);
+    expect(c.querySelectorAll('[data-role="hall-audition-take"]').length).toBeGreaterThan(0);
+    expect(c.querySelector('[data-role="hall-audition-take"] audio')).not.toBeNull();
+    key('p');
+    expect(c.textContent).toContain('Play a candidate to select a voice.');
+    expect(text(c, '[data-testid="hall-says"]')).toMatch(/no casting door/);
+  });
+
+  it('search (/) filters across the Hall; the record dialog opens with H and closes with Esc', async () => {
+    const { container: c } = mount('rtai');
+    await ready(c);
+    key('/');
+    const input = c.querySelector('input[type="search"]') as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: 'dent' } });
+    expect(c.textContent).toMatch(/\d+ results? across the Hall/);
+    input.blur();
+    key('h');
+    expect(document.querySelector('[data-testid="hall-record"]')).not.toBeNull();
+    key('Escape');
+    expect(document.querySelector('[data-testid="hall-record"]')).toBeNull();
+  });
+});

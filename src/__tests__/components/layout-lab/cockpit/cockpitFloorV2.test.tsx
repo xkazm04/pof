@@ -3,7 +3,7 @@
  * fixture data labelled as such) only when the address asks for it; without the flag the cockpit is unchanged.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 vi.mock('next/font/google', () => {
   const f = () => ({ className: 'font-mock', variable: 'font-var' });
   return { IBM_Plex_Mono: f, Inter: f, JetBrains_Mono: f };
@@ -30,8 +30,9 @@ describe('cockpit: Floor Plan v2 behind fp=2', () => {
     render(<GameCockpit t={LIGHT} />);
     const app = await screen.findByTestId('floor-app');
     expect(app.getAttribute('data-floor-theme')).toBe('universal');
+    // The shell reads the server first; without one (jsdom) it falls back to the fixtures and says so on the plate.
+    await waitFor(() => expect(app.textContent?.toLowerCase()).toContain('fixture data, not live'));
     expect(app.textContent).toContain('Pillars of Fortune');
-    expect(app.textContent).toContain('fixture data, not live');
     expect(screen.queryByTestId('blueprint-stub')).toBeNull();
   });
 

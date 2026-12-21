@@ -1,0 +1,150 @@
+'use client';
+
+/**
+ * The Hall's state and moves (prototype `hall.js` `render` / `jump` / `step` / `pick` / `confirm` / `keys` /
+ * `respond`): the view (section, filter, category, search, selected matter) and its back stack, the drafts, the open
+ * dialog and compare, and every key of the `hall` scope, through the keymap registry. The deep link (`item`) opens a
+ * matter; the owner's own moves report the selection back through `onSelect`.
+ */
+import { useMemo, useState } from 'react';
+import type { FloorHall, FloorL0 } from '@/lib/floor/types';
+import type { HallKind } from '@/lib/floor/url';
+import { buildDocket, pendingDecisions, queueOf, type Entry } from './docket';
+import { DEFAULT_VIEW, HALL_TABS, railOf, tabsOf, type HallTab, type HallView } from './queue';
+import { finalPlan, newDraft, type Draft } from './reply';
+import { compareItems, openCompare } from './compare';
+import type { CompareState } from './MatchCompare';
+import type { HallSession } from './useHall';
+import { count } from './format';
+
+export type HallDialogKind = 'record' | 'brief' | 'agents' | 'session' | 'keys' | 'match' | 'edit';
+export interface HallItem { kind: HallKind; id: string }
+
+const HISTORY_CAP = 40;
+const tabFor = (e: Entry, tabs: HallTab[]): HallTab => {
+  const want: HallTab = e.kind === 'voice' ? 'voices' : e.kind === 'op' ? 'ops' : 'decisions';
+  return tabs.includes(want) ? want : 'queue';
+};
+
+export function useHallController(hall: FloorHall, l0: FloorL0 | null, item: HallItem | undefined, onSelect: (i: HallItem | null) => void, session: HallSession) {
+  const d = useMemo(() => buildDocket(hall, l0), [hall, l0]);
+  const done = session.done;
+  const doneSet = useMemo(() => new Set(done.keys()), [done]);
+  const [view, setView] = useState<HallView>(DEFAULT_VIEW);
+  const [history, setHistory] = useState<HallView[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [dialog, setDialog] = useState<{ kind: HallDialogKind; variantId?: string; proposal?: boolean } | null>(null);
+  const [compare, setCompare] = useState<CompareState>({ left: '', right: '', pair: false, wipe: false });
+  const [listening, setListening] = useState('');
+
+  const tabs = tabsOf(d, doneSet);
+  const tabIds = tabs.map((t) => t.id);
+  const rail = railOf(d, view, doneSet);
+  const active = rail.visible.find((e) => e.id === view.id) ?? rail.visible[0];
+  const q = active ? drafts[active.id] ?? newDraft(active) : null;
+  const plan = active && q ? finalPlan(active, q) : null;
+
+  /* The deep link opens its matter (adjusting state during render, the React pattern for "props changed"). */
+  const itemKey = item ? `${item.kind}:${item.id}` : '';
+  const [seen, setSeen] = useState<string | null>(null);
+  if (seen !== itemKey) {
+    setSeen(itemKey);
+    if (item?.kind === 'section' && item.id === 'agents') {
+      // The plan's "working agents" figure opens the Hall with its agent activity.
+      setDialog({ kind: 'agents' });
+    } else if (item?.kind === 'section') {
+      const tab = (HALL_TABS as readonly string[]).includes(item.id) ? item.id as HallTab : 'queue';
+      setView({ ...DEFAULT_VIEW, tab: tabIds.includes(tab) ? tab : 'queue' });
+    } else if (item) {
+      const id = item.kind === 'exploration' ? hall.explorations.find((x) => x.id === item.id)?.decisionId ?? item.id : item.id;
+      const e = d.byId.get(id);
+      if (e && !rail.visible.includes(e)) setView({ ...DEFAULT_VIEW, tab: tabFor(e, tabIds), id: e.id });
+      else if (e) setView((v) => ({ ...v, id: e.id }));
+    }
+  }
+
+  const report = (e: Entry | undefined) => {
+    const next = e ? `${e.urlKind}:${e.id}` : '';
+    setSeen(next);
+    onSelect(e ? { kind: e.urlKind, id: e.id } : null);
+  };
+  const select = (id: string) => {
+    setView((v) => ({ ...v, id }));
+    report(d.byId.get(id));
+  };
+  const patchView = (patch: Partial<HallView>) => setView((v) => ({ ...v, ...patch }));
+  const selectTab = (tab: HallTab) => {
+    setDialog(null);
+    setHistory([]);
+    setView({ ...DEFAULT_VIEW, tab });
+    setSeen(`section:${tab}`);
+    onSelect({ kind: 'section', id: tab });
+  };
+  const step = (n: number) => {
+    if (!rail.visible.length || !active) return;
+    const i = rail.visible.indexOf(active);
+    select(rail.visible[(i + n + rail.visible.length) % rail.visible.length].id);
+  };
+  const jump = (id: string) => {
+    const e = d.byId.get(id);
+    if (!e) return;
+    setDialog(null);
+    setHistory((h) => [...h, view].slice(-HISTORY_CAP));
+    if (rail.visible.includes(e)) setView((v) => ({ ...v, id }));
+    else setView({ ...DEFAULT_VIEW, tab: tabFor(e, tabIds), id });
+    report(e);
+  };
+  const back = () => {
+    const prev = history.at(-1);
+    if (!prev) return;
+    setHistory((h) => h.slice(0, -1));
+    setView(prev);
+    report(prev.id ? d.byId.get(prev.id) : undefined);
+  };
+
+  const update = (patch: Partial<Draft>) => {
+    if (!active) return;
+    setDrafts((all) => ({ ...all, [active.id]: { ...(all[active.id] ?? newDraft(active)), ...patch } }));
+  };
+  const pick = (id: string) => {
+    if (!active || !q) return;
+    if (done.has(active.id)) { session.flash('Already recorded this session; the doors keep no undo.'); return; }
+    const marks = { ...q.marks };
+    if (marks[id] === 'drop') delete marks[id];
+    update({ pick: q.mode === 'pick' && q.pick === id ? '' : id, mode: 'pick', marks });
+  };
+
+  const confirm = async () => {
+    if (!active || !plan || done.has(active.id) || session.sending) return;
+    if (!plan.valid || !plan.write) { session.flash(plan.says); return; }
+    const next = rail.visible[(rail.visible.indexOf(active) + 1) % rail.visible.length];
+    const ok = await session.send(active.id, active.name, plan.label, plan.write);
+    if (ok && next && next !== active) select(next.id);
+  };
+
+  const items = active ? compareItems(active) : [];
+  const openMatch = (focusId?: string, pair = false) => {
+    if (!active || !q || !items.length) return;
+    const s = openCompare(active, q, items, focusId, pair);
+    setCompare(s);
+    if (s.pair) update({ hold: s.left });
+    setDialog({ kind: 'match' });
+  };
+  const pickFromMatch = (id: string) => {
+    const it = items.find((x) => x.id === id);
+    setDialog(null);
+    if (it && it.round && q && it.round !== q.round) update({ round: it.round });
+    if (q?.pick !== id || q?.mode !== 'pick') pick(id);
+  };
+
+  // A game with no decision source says so; never "0 pending decisions" (SCHEMA-HALL honesty rule 3).
+  const pendingText = d.hasDecisionSource ? count(pendingDecisions(d, doneSet), 'pending decision') : 'No decision source';
+
+  return {
+    d, view, rail, active, q, plan, tabs, drafts, dialog, setDialog, compare, setCompare, items, listening, setListening,
+    history, pendingText, queueSize: queueOf(d, doneSet).length,
+    select, selectTab, patchView, step, jump, back, update, pick, confirm, openMatch, pickFromMatch,
+  };
+}
+
+export type HallController = ReturnType<typeof useHallController>;

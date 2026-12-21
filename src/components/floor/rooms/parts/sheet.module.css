@@ -1,0 +1,52 @@
+/* The room sheet (prototype common.css dialog, #sheet). Tokens only. */
+.sheet {
+  width: min(650px, 95vw);
+  max-width: none;
+  max-height: 87vh;
+  overflow: hidden;
+  border: var(--edge);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-3);
+  padding: 0;
+  margin: auto;
+  inset: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.sheet[open] { display: flex; flex-direction: column; animation: openSheet .2s var(--ease-out); }
+.sheet::backdrop { background: var(--shade); backdrop-filter: blur(4px); }
+@keyframes openSheet { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sheet[open] { animation: none; } }
+
+.head {
+  padding: 15px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: var(--edge);
+  flex: none;
+  background: var(--grain);
+}
+.head h2 { flex: 1; margin: 0; font: 700 20px/1.25 var(--font-label); }
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.close:hover { border-color: var(--accent); color: var(--accent); background: var(--sky-2); }
+
+.main { overflow: auto; padding: 20px; line-height: 1.6; overflow-wrap: anywhere; }
+.main h3 { margin: 18px 0 6px; font-size: 15px; }
+.main p { margin: 0 0 10px; }
+.main :focus-visible { outline: 2.5px solid var(--focus); outline-offset: -2px; }

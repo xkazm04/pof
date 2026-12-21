@@ -1,0 +1,64 @@
+/* Operations (prototype hall.css 236-274, 436-440, 527-536): a failed check beside the standard it measures against,
+   stale judge reviews with their failing steps, the review choices, the generic operation card. */
+.evidence, .judge, .folio { display: grid; gap: clamp(14px, 1.4vw, 26px); margin-top: 20px; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); }
+.judge { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+.folio { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
+.evidart { display: flex; flex-direction: column; isolation: isolate; min-height: 40vh; }
+.evidart::before { content: ''; position: absolute; inset: 0; background: var(--halftone); z-index: -1; opacity: .65; }
+.evidhead { display: grid; padding: 24px 24px 0; gap: 10px; }
+.evidhead b, .hero strong { font: 400 clamp(54px, 7vh, 96px)/1 var(--font-display); }
+.evidhead .label, .hero .label { color: var(--signal-bad-ink); }
+.evidart > img { width: 87%; height: clamp(140px, 19vh, 255px); margin: auto; object-fit: contain; filter: var(--art-shadow-lg); mix-blend-mode: var(--art-blend); }
+.evidart > span { font: 600 12px var(--lab); align-self: flex-end; margin: 6px 16px 12px; color: var(--muted); }
+.code { padding: 16px 22px; font: 500 clamp(15px, 1.12vw, 18px)/1.5 var(--lab); background: var(--t); color: var(--base); border-top: 5px solid var(--signal-bad); }
+.context, .paper { padding: clamp(22px, 2.1vw, 38px); display: flex; flex-direction: column; gap: 14px; }
+.context p, .judgebody p { font-size: clamp(17px, 1.32vw, 23px); line-height: 1.55; color: var(--sub); }
+.context .labelDeep, .paper .labelDeep { color: var(--deep); }
+.detailink { display: inline-flex; font: 700 clamp(19px, 1.68vw, 30px)/1.2 var(--head); letter-spacing: -.02em; gap: 8px; margin: 0 10px 0 0; color: var(--t); }
+.detailink:hover { text-decoration: underline; }
+.related { margin-top: 8px; border-top: var(--edge-soft); padding-top: 18px; display: grid; gap: 6px; }
+.related .relFlat { border: 0; padding: 0; line-height: 1.5; background: none; }
+.review { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.choice {
+  background: var(--base); border: var(--edge-card); border-radius: var(--r); padding: 5px 12px; gap: 8px; justify-content: flex-start;
+  font-size: 14px; min-height: 40px; white-space: nowrap;
+}
+.choice:hover, .choice[aria-pressed='true'] { border-color: var(--a); box-shadow: 0 0 0 1px var(--a); }
+.choice[aria-pressed='true'] { background: var(--a); color: var(--ai); box-shadow: var(--shadow-1); }
+.choice[aria-pressed='true'] kbd { background: transparent; color: inherit; border-color: currentColor; }
+.hero { padding: 18px 26px; background: var(--soft); display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; }
+.hero strong { display: block; margin-top: 6px; color: var(--signal-bad-ink); }
+.hero img { height: clamp(100px, 13vh, 170px); width: 45%; object-fit: contain; filter: var(--art-shadow-lg); mix-blend-mode: var(--art-blend); }
+.judgebody { padding: 20px 24px 26px; }
+.judgebody .by { margin: 5px 0 14px; }
+.table { max-height: 49vh; align-self: start; }
+.table table { border-collapse: separate; border-spacing: 0; text-align: left; width: 100%; font-size: 15px; }
+.table caption { padding: 14px 18px; font: 700 18px var(--head); text-align: left; }
+.table caption span { float: right; font: 600 13px/1.9 var(--lab); color: var(--muted); }
+.table th { position: sticky; top: 0; background: var(--ground); z-index: 1; font: 700 13px var(--lab); }
+.table th, .table td { padding: 9px 16px; }
+.table td { border-bottom: 1px solid var(--ed); font-weight: 550; }
+.table tr:last-child td { border-bottom: 0; }
+.table small { display: block; color: var(--muted); font-weight: 450; }
+.table td + td { white-space: nowrap; font-size: 14px; }
+.score { display: flex; gap: 12px; align-items: center; }
+.score i { width: clamp(40px, 6vw, 112px); display: inline-block; height: 7px; background: linear-gradient(to right, var(--accent-3) var(--score), var(--ground) var(--score)); border-radius: 2px; }
+.table tr:first-child .score { color: var(--signal-bad-ink); }
+.table tr:first-child .score i { background: linear-gradient(to right, var(--signal-bad) var(--score), var(--ground) var(--score)); }
+.opimg { width: 100%; height: auto; aspect-ratio: 16/9; border-radius: var(--l); object-fit: cover; }
+
+@media (max-height: 840px) {
+  .evidence, .judge { margin-top: 13px; }
+  .evidhead { padding: 16px 18px 0; }
+  .evidhead b, .hero strong { font-size: 54px; }
+  .code { padding: 10px 18px; }
+  .context { padding: 17px; }
+  .related { margin-top: 4px; padding-top: 12px; }
+  .context p, .judgebody p { font-size: 16px; line-height: 1.46; }
+  .judgebody { padding: 16px; }
+  .hero img { height: 82px; }
+  .hero { padding-block: 12px; }
+}
+@media (min-height: 980px) {
+  .review .choice { font-size: 16px; min-height: 46px; }
+}

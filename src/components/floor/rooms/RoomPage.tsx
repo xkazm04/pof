@@ -1,11 +1,30 @@
 'use client';
 
 /**
- * L1 room page, Punchcard (port seam stub, Director): owned by the rooms package. The shell renders it for
- * `at = { layer: 'room', room }`; `onOpen` opens an L2 item; `onBack` returns to the plan. The lore room renders
- * `LoreBoard` instead (the shell decides).
+ * L1 room page (port WP-U2; the prototype's `l1.js` frame, `room.js`, `story.js` L1): the rail (back to the plan,
+ * "You are here", the wing's rooms, Graphics, `[ ]`) beside the room's workspace (`RoomBody`). The shell renders it
+ * for `at = { layer: 'room', room }` (the lore room renders `LoreBoard` instead); a merged room (`dialogue`) opens
+ * as its host (`quests`) on its Dialogue lines view.
+ *
+ * Optional props this package added (the seam's required props are unchanged): `onRoom` (rail, locator, `[ ]`),
+ * `onHall` (the locator's hall), `onFind` (an empty room's "Find another area"), `theme` (the theme the shell has
+ * switched on; `null` = the owner switched the game theme off; absent = the game's own theme from the source), and
+ * `gameTitle` (the Sources sheet heading).
  */
+import { useMemo, useRef, useState, type RefObject } from 'react';
+import type { PofTheme } from '@pof-std/contracts';
 import type { FloorSource } from '../data/floorSource';
+import { artResolver, variantFor } from '../plan/symbols';
+import { neighbour, roomPlan, wingLabel, wingRooms } from './model/rail';
+import { EmptyRoom } from './EmptyRoom';
+import { RoomBody } from './RoomBody';
+import { RoomRail } from './rail/RoomRail';
+import { useHint } from './parts/useHint';
+import { useRoomData } from './useRoomData';
+import { useRoomKeys } from './useRoomKeys';
+import type { StripHandle } from './mast/CoverageStrip';
+import { firstSentence } from './roomFacts';
+import s from './room.module.css';
 
 export interface RoomPageProps {
   source: FloorSource;
@@ -13,8 +32,85 @@ export interface RoomPageProps {
   room: string;
   onOpen: (room: string, kind: string, key: string) => void;
   onBack: () => void;
+  onRoom?: (room: string) => void;
+  onHall?: () => void;
+  onFind?: () => void;
+  theme?: PofTheme | null;
+  gameTitle?: string;
 }
 
-export default function RoomPage({ room }: RoomPageProps) {
-  return <section data-testid="floor-room" data-room={room} aria-label="Room (not built yet)" />;
+export default function RoomPage({ source, gameId, room, onOpen, onBack, onRoom, onHall, onFind, theme, gameTitle }: RoomPageProps) {
+  const root = useRef<HTMLElement>(null);
+  const hint = useHint();
+  const load = useRoomData(source, gameId, room, theme);
+  const data = load.status === 'ready' ? load.data : null;
+  const [view, setView] = useState<{ room: string; v: 'records' | 'lines' } | null>(null);
+
+  const l0 = data?.l0 ?? null;
+  const themeOn = data?.theme ?? null;
+  const rp = useMemo(() => (l0 ? roomPlan(l0) : null), [l0]);
+  const art = useMemo(() => artResolver(themeOn, (path) => source.mediaUrl(gameId, path)), [themeOn, source, gameId]);
+  const shown = data?.room ?? room;
+  const sum = rp?.sums.find((x) => x.id === shown) ?? null;
+  const group = sum?.group ?? null;
+  const siblings = rp && group ? wingRooms(rp, group) : [];
+  const wing = group ? wingLabel(l0, group) : data?.collection?.synthetic ? 'Synthetic' : '';
+  const symbol = sum ? art(sum.symbol, variantFor(sum.state)) : null;
+  const step = (dir: 1 | -1) => {
+    const n = neighbour(siblings, shown, dir);
+    return n && onRoom ? () => onRoom(n.id) : undefined;
+  };
+  const lines = view?.room === shown ? view.v : data?.openedAsGuest ? 'lines' : 'records';
+  const mediaUrl = (path: string) => source.mediaUrl(gameId, path);
+  const c = data?.collection;
+  const body = Boolean(c && (c.rows.length || c.facts?.length || c.lists?.length || c.cards?.length));
+
+  return (
+    <section
+      ref={root}
+      className={s.room}
+      data-testid="floor-room"
+      data-room={shown}
+      aria-label={sum?.label ?? data?.collection?.title ?? room}
+      onPointerMove={hint.onPointerMove}
+      onPointerLeave={hint.onPointerLeave}
+      onPointerDown={hint.onPointerDown}
+    >
+      <div className={s.shell} data-role="l1-frame">
+        <RoomRail
+          current={shown} group={group} wing={wing} rooms={siblings} plan={rp?.plan ?? null} art={art}
+          graphics={!data?.collection?.synthetic} onBack={onBack} onRoom={onRoom} onHall={onHall}
+          onGraphics={() => onOpen(shown, 'graphics', '_game')}
+        />
+        <div className={s.main} tabIndex={-1}>
+          {load.status === 'loading' && <p className={s.status} role="status">Opening the room…</p>}
+          {load.status === 'error' && <p className={s.status} role="alert">{`This room could not be read: ${load.error}`}</p>}
+          {!body && <RoomKeysOnly root={root} back={onBack} prev={step(-1)} next={step(1)} />}
+          {data && (body && data.collection ? (
+            <RoomBody
+              key={`${gameId}/${shown}/${lines}`}
+              rootRef={root} gameId={gameId} gameTitle={gameTitle ?? data.l0?.meta.title ?? gameId} room={shown}
+              home={data.collection} dialogue={data.guest} voice={data.voice} view={lines} onView={(v) => setView({ room: shown, v })}
+              index={data.index} sum={sum} wing={wing} group={group} symbol={symbol} hint={hint.api} mediaUrl={mediaUrl}
+              onOpen={(kind, key) => onOpen(shown, kind, key)} onBack={onBack} onPrev={step(-1)} onNext={step(1)}
+            />
+          ) : (
+            <EmptyRoom
+              group={group} eyebrow={sum ? `${wing} wing \u00B7 ${sum.honest.word}` : wing} title={sum?.label ?? data.collection?.title ?? room}
+              state={sum?.state ?? null} note={firstSentence(sum?.note) || sum?.sub || ''} symbol={symbol} onFind={onFind}
+            />
+          ))}
+        </div>
+      </div>
+      {hint.node}
+    </section>
+  );
+}
+
+/** Esc and `[ ]` while the room has no workspace (loading, unreadable, or an honest empty room). */
+function RoomKeysOnly({ root, back, prev, next }: { root: RefObject<HTMLElement | null>; back: () => void; prev?: () => void; next?: () => void }) {
+  const strip = useRef<StripHandle>(null);
+  const search = useRef<HTMLInputElement>(null);
+  useRoomKeys({ root, strip, search, sheetOpen: false, closeSheet: () => undefined, query: () => '', clearQuery: () => undefined, back, prev, next });
+  return null;
 }

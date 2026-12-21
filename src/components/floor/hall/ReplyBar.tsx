@@ -1,0 +1,77 @@
+/**
+ * The fixed reply bar (prototype `hall.js` `dock` / `submitLabel`): the response type, the note, Skip and Confirm.
+ * Under it, one line says what Enter will write and through which door, or why nothing can be sent from here.
+ */
+import { forwardRef } from 'react';
+import type { Entry } from './docket';
+import type { Draft, ReplyMode, ReplyPlan } from './reply';
+import { isPlainAnswer, isReadOnly, modesOf } from './reply';
+import { Icon } from './Icon';
+import w from './Work.module.css';
+import ui from './ui.module.css';
+
+export interface ReplyBarProps {
+  e: Entry;
+  q: Draft;
+  plan: ReplyPlan;
+  recorded?: string;
+  sending: boolean;
+  onNote: (note: string) => void;
+  onMode: (m: ReplyMode) => void;
+  onExpand: () => void;
+  onSkip: () => void;
+  onConfirm: () => void;
+  onRecord: () => void;
+  onJump: (id: string) => void;
+}
+
+export const ReplyBar = forwardRef<HTMLTextAreaElement, ReplyBarProps>(function ReplyBar(
+  { e, q, plan, recorded, sending, onNote, onMode, onExpand, onSkip, onConfirm, onRecord, onJump }, noteRef,
+) {
+  if (recorded || isReadOnly(e, q)) {
+    const linked = e.linkedId ? e.linkedId : undefined;
+    return (
+      <div className={w.dock} data-role="hall-reply-bar">
+        <div className={w.dockRow}>
+          {recorded ? <span className={ui.by}>Recorded · {recorded}. The door keeps no undo; answer again to change it.</span>
+            : e.kind === 'decision' ? <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => onMode('own')}><Icon name="note" /> Revise answer</button>
+              : linked ? <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={() => onJump(linked)}>Open the decision <Icon name="ext" /></button>
+                : <button type="button" className={`${ui.btn} ${ui.bordered}`} onClick={onRecord}><Icon name="clock" /> See record</button>}
+          <span className={ui.spacer} />
+          <button type="button" className={`${ui.btn} ${ui.primary}`} onClick={onSkip}>Next <Icon name="arrow" /></button>
+        </div>
+      </div>
+    );
+  }
+  const plain = isPlainAnswer(e);
+  const modes = modesOf(e);
+  const current = modes.find(([k]) => k === q.mode) ?? modes[0];
+  const placeholder = q.mode === 'own' ? 'Write your answer…' : q.mode === 'ask' ? 'What should change?' : e.kind === 'voice' ? 'Add a casting note…' : 'Optional direction for the agent…';
+  return (
+    <div className={w.dock} data-role="hall-reply-bar">
+      <div className={w.dockRow}>
+        {plain ? <><span className={ui.by}>Write your answer above.</span><span className={ui.spacer} /></> : (
+          <div className={w.compose}>
+            {modes.length > 1 ? (
+              <label className={w.mode}>
+                <Icon name="note" size={16} /> {current[1]} <Icon name="more" size={13} />
+                <select aria-label="Response type" value={current[0]} onChange={(ev) => onMode(ev.target.value as ReplyMode)}>
+                  {modes.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                </select>
+              </label>
+            ) : <span className={w.mode}><Icon name="note" size={16} /> {current[1]}</span>}
+            <textarea ref={noteRef} className={w.note} rows={1} aria-label={placeholder} placeholder={placeholder} value={q.note} onChange={(ev) => onNote(ev.target.value)} />
+            <button type="button" className={`${ui.btn} ${ui.sq}`} aria-label="Expand editor" title="Expand editor" onClick={onExpand}><Icon name="expand" size={16} /></button>
+          </div>
+        )}
+        <button type="button" className={`${ui.btn} ${ui.skip}`} title="Skip for now (J)" onClick={onSkip}>Skip</button>
+        <button type="button" className={`${ui.btn} ${ui.primary}`} disabled={!plan.valid || sending} onClick={onConfirm} data-testid="hall-confirm">
+          {sending ? 'Sending…' : plan.label} <Icon name="arrow" size={18} />
+        </button>
+      </div>
+      <div className={w.says} data-testid="hall-says" title={plan.says}>
+        {plan.write ? null : <b>Not sent · </b>}{plan.says}
+      </div>
+    </div>
+  );
+});

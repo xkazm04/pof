@@ -1,11 +1,33 @@
 'use client';
 
 /**
- * The Hall, Match Cut (port seam stub, Director): owned by the Hall package. The shell renders it for
- * `at = { layer: 'hall', item? }`; `onExit` returns to the plan; `onOpen` opens a room or item on the plan.
+ * The Hall, Match Cut (port WP-U4; prototype `hall.js`, owner verdict "lets pick A/1"): everything waiting for the
+ * owner, every decision a comparison. Header (sections with counts, working agents), the queue rail (grouped, `/`
+ * search), the matter on the main surface (conflict, Studio round, casting, operation, question / draft), the fixed
+ * reply bar that says what Enter will write, the shortcut strip and the session log. It replaces `/decide`.
+ *
+ * Reads only through `FloorSource`; writes only through `@/lib/floor/hallWrites` (the existing doors, human-gated);
+ * keys only through the keymap registry. The shell renders it for `at = { layer: 'hall', item? }`; `onExit` returns
+ * to the plan; `onOpen` opens a room or item on the plan.
  */
+import { useCallback, useRef, type RefObject } from 'react';
 import type { FloorSource } from '../data/floorSource';
 import type { HallKind } from '@/lib/floor/url';
+import type { FloorHall, FloorL0 } from '@/lib/floor/types';
+import type { PofTheme } from '@pof-std/contracts';
+import { useArt, useClipClock, useHallData, useHallSession } from './useHall';
+import { useHallController } from './useHallController';
+import { useHallKeys } from './useHallKeys';
+import { HallHeader } from './HallHeader';
+import { HallRail } from './HallRail';
+import { HallWork } from './HallWork';
+import { HallFooter } from './HallFooter';
+import { MatchCompare } from './MatchCompare';
+import { AgentsDialog, BriefDialog, EditDialog, RecordDialog, SessionDialog, ShortcutsDialog } from './HallDialogs';
+import type { Entry } from './docket';
+import type { MatterProps } from './parts';
+import { isPlainAnswer } from './reply';
+import css from './HallApp.module.css';
 
 export interface HallAppProps {
   source: FloorSource;
@@ -14,8 +36,105 @@ export interface HallAppProps {
   onSelect: (item: { kind: HallKind; id: string } | null) => void;
   onExit: () => void;
   onOpen: (room: string, kind?: string, key?: string) => void;
+  /** Optional (added by WP-U4): symbol art by key from the shell, which owns the theme switch. Without it the Hall
+   * follows the floor root's `data-floor-theme` and the game theme's art set. */
+  artUrl?: (key: string) => string;
 }
 
-export default function HallApp({ item }: HallAppProps) {
-  return <section data-testid="floor-hall" data-item={item ? `${item.kind}:${item.id}` : ''} aria-label="The Hall (not built yet)" />;
+export default function HallApp(props: HallAppProps) {
+  const { source, gameId } = props;
+  const root = useRef<HTMLDivElement>(null);
+  const read = useHallData(source, gameId);
+  const art = useArt(root, source, gameId, read.kind === 'ok' ? read.theme : null, props.artUrl);
+  return (
+    <div ref={root} className={css.root} data-testid="floor-hall" data-item={props.item ? `${props.item.kind}:${props.item.id}` : ''}>
+      {read.kind === 'ok'
+        ? <HallBody key={gameId} {...props} hall={read.hall} l0={read.l0} theme={read.theme} art={art} root={root} />
+        : <div className={css.status} role="status">{read.kind === 'loading' ? 'Opening the Hall…' : `The Hall could not be read: ${read.message}`}</div>}
+    </div>
+  );
+}
+
+interface BodyProps extends HallAppProps {
+  hall: FloorHall; l0: FloorL0 | null; theme: PofTheme | null; art: (key: string) => string; root: RefObject<HTMLDivElement | null>;
+}
+
+function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, art, root }: BodyProps) {
+  const session = useHallSession(gameId);
+  const c = useHallController(hall, l0, item, onSelect, session);
+  const clips = useClipClock(`${c.active?.id ?? ''}:${c.q?.round ?? 0}`, root);
+  const search = useRef<HTMLInputElement>(null);
+  const note = useRef<HTMLTextAreaElement>(null);
+  // A served app URL (the Studio file route, the voice audio route) is used as is; a game path goes through the media route.
+  const media = useCallback((path: string) => (path.startsWith('/') ? path : source.mediaUrl(gameId, path)), [source, gameId]);
+  const { setListening } = c;
+
+  const playTake = useCallback((id: string) => {
+    const host = root.current;
+    if (!host || !id) return;
+    setListening(id);
+    for (const a of host.querySelectorAll('audio')) if (!a.closest(`[data-sample="${id.replace(/"/g, '')}"]`)) a.pause();
+    const el = host.querySelector<HTMLAudioElement>(`[data-sample="${id.replace(/"/g, '')}"] audio`);
+    if (el) void el.play().catch(() => undefined);
+  }, [root, setListening]);
+
+  useHallKeys({ c, clips, session, root, search, playTake, onExit });
+
+  const picture = (e: Entry) => (e.pic ? { src: media(e.pic), real: true } : { src: art(e.symbol), real: false });
+  const e = c.active;
+  const q = c.q;
+  const p: MatterProps | null = e && q ? {
+    e, d: c.d, q, recorded: session.done.get(e.id), update: c.update, media, art, pick: c.pick, jump: c.jump,
+    // Compare opens at the instant the clips reached (they pause there).
+    openRoom: onOpen, compare: (focusId, pair) => { clips.toggle(false); c.openMatch(focusId, pair); }, record: () => c.setDialog({ kind: 'record' }), brief: () => c.setDialog({ kind: 'brief' }),
+    edit: (variantId) => c.setDialog({ kind: 'edit', variantId }), clips, listening: c.listening, onListen: setListening, play: playTake,
+  } : null;
+  const backName = c.history.at(-1)?.id ? c.d.byId.get(c.history.at(-1)?.id ?? '')?.name ?? null : c.history.length ? 'the previous view' : null;
+  const queueLeft = c.queueSize > 0;
+  const dlg = c.dialog;
+
+  return (
+    <>
+      <HallHeader hallArt={art('hall')} agentArt={art('agent')} pendingText={c.pendingText} tabs={c.tabs}
+        active={c.view.search ? null : c.view.tab} working={hall.agents.measured.value}
+        onTab={c.selectTab} onAgents={() => c.setDialog({ kind: 'agents' })} />
+      <HallRail docket={c.d} view={c.view} rail={c.rail} active={e} done={session.done} drafts={c.drafts} areas={hall.areas}
+        searchRef={search} picture={picture} onView={c.patchView} onRow={c.select}
+        onWithAgents={() => { c.selectTab('ops'); c.patchView({ filter: 'agent' }); }} onSession={() => c.setDialog({ kind: 'session' })} />
+      <HallWork p={p} plan={c.plan} index={e ? c.rail.visible.indexOf(e) : 0} total={c.rail.visible.length} back={backName} sending={session.sending} noteRef={note}
+        empty={{
+          title: c.view.search ? 'No matches in this game' : queueLeft ? 'No items in this view' : 'Your queue is clear',
+          text: c.view.search ? 'Try a name, room or decision.' : 'What you send from here is recorded through its door; the session log lists it.',
+          action: queueLeft ? 'Back to your queue' : 'View session', art: art(queueLeft ? 'vision' : 'hall'),
+          handoff: !queueLeft && c.d.hasDecisionSource && !c.view.search
+            ? { says: 'Writes once through studio/handoff: the phase moves to production, a fill run is planned and the agent is asked to fill the rooms. A repeat writes nothing.', busy: session.sending }
+            : undefined,
+        }}
+        onBack={c.back} onStep={c.step} onEmpty={() => (queueLeft ? c.selectTab('queue') : c.setDialog({ kind: 'session' }))}
+        onHandoff={() => { void session.send('handoff', 'Hand-off', 'Hand off', { door: 'studio/handoff', says: 'Hand off to the agent (studio/handoff).' }); }}
+        onNote={(n) => c.update({ note: n })} onMode={(m) => { c.update({ mode: m }); requestAnimationFrame(() => note.current?.focus()); }}
+        onExpand={() => c.setDialog({ kind: 'edit' })} onConfirm={() => { void c.confirm(); }} />
+      <HallFooter voice={e?.kind === 'voice'} recorded={session.log.filter((l) => l.status === 'recorded').length}
+        onPlan={onExit} onKeys={() => c.setDialog({ kind: 'keys' })} onSession={() => c.setDialog({ kind: 'session' })} />
+      {session.notice ? <div className={css.notice} role="status"><span>{session.notice}</span></div> : null}
+
+      {dlg?.kind === 'record' && e ? <RecordDialog e={e} d={c.d} hall={hall} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
+      {dlg?.kind === 'brief' && e && q ? <BriefDialog e={e} q={q} onRecord={() => c.setDialog({ kind: 'record' })} onClose={() => c.setDialog(null)} /> : null}
+      {dlg?.kind === 'agents' ? <AgentsDialog hall={hall} d={c.d} agentArt={art('agent')} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
+      {dlg?.kind === 'session' ? <SessionDialog log={session.log} title={hall.game.title} onJump={c.jump} onClose={() => c.setDialog(null)} /> : null}
+      {dlg?.kind === 'keys' ? <ShortcutsDialog onClose={() => c.setDialog(null)} /> : null}
+      {dlg?.kind === 'edit' && e && q ? (
+        <EditDialog
+          title={dlg.variantId ? `Note on ${e.variants.find((v) => v.id === dlg.variantId)?.ref ?? ''}` : q.mode === 'own' || isPlainAnswer(e) ? 'Your answer' : 'Your direction'}
+          initial={dlg.variantId ? q.notes[dlg.variantId] ?? '' : q.note} saveLabel="Keep draft"
+          onSave={(text) => { if (dlg.variantId) c.update({ notes: { ...q.notes, [dlg.variantId]: text.trim() } }); else c.update({ note: text }); c.setDialog(null); }}
+          onClose={() => c.setDialog(null)} />
+      ) : null}
+      {dlg?.kind === 'match' && e && q ? (
+        <MatchCompare title={e.name} items={c.items} state={c.compare} picked={q.mode === 'pick' ? q.pick : ''} notes={e.choices.length ? undefined : q.notes}
+          clips={clips} media={media} onState={c.setCompare} onPick={c.pickFromMatch}
+          onNote={e.choices.length ? undefined : (id, n) => c.update({ notes: { ...q.notes, [id]: n } })} onClose={() => c.setDialog(null)} />
+      ) : null}
+    </>
+  );
 }

@@ -1,0 +1,243 @@
+/**
+ * The Hall's docket (prototype `docket.js`, ported as a pure function): one entry per real record of `FloorHall`
+ * (a decision with its Studio rounds, a character's casting, an operation), with the words the queue shows and the
+ * evidence each matter needs attached. No game id, record id or copy is hard-coded (Q0 S10): a conflict finds its two
+ * answers from the data (the problem's decision, and the decision whose history names the problem).
+ */
+import type { FloorHall, FloorL0, HallDecision, HallExploration, HallOperation, HallVoice } from '@/lib/floor/types';
+import { DECISION_STATE, OPERATION_KIND, type DecisionState } from '@/lib/floor/states';
+import type { HallKind } from '@/lib/floor/url';
+import { arr, at, atArr, atNum, atStr, bool, num, obj, str } from './json';
+import { cap, count, norm } from './format';
+import { symbolFor } from '../plan/symbols';
+
+export type EntryKind = 'decision' | 'voice' | 'op';
+
+export interface Media {
+  path: string; kind: string; width?: number; height?: number; seconds?: number; originalSeconds?: number;
+  trimmed?: boolean; poster?: string; posterCaveat?: string;
+}
+export interface Variant {
+  id: string; label: string; ref: string; round: number; kind: string; summary: string; body?: string;
+  recommended: boolean; verdict: 'keep' | 'drop' | 'none'; picked: boolean; ownerNote?: string; seat?: string;
+  media: Media[]; cover?: Media; clip?: Media; spike: boolean;
+}
+export interface Round { id: string; n: number; direction?: string; by: string; blind: boolean; createdAt: string; variants: Variant[] }
+export interface Take {
+  id: string; label: string; ref: string; round: number; verdict?: string; note?: string; description?: string;
+  audio?: { path: string; seconds?: number; trimmed?: boolean; originalSeconds?: number; variant?: string; peaks?: number[] };
+  /** A TEMP stock line (not a candidate, never cast). */
+  line?: { lineId: string; beat: string; text: string; quest?: string };
+}
+export interface VoiceRound { n: number; status: string; brief?: string; sampleText?: string; ownerNote?: string; createdAt?: string; takes: Take[] }
+/** One side of a conflict: the choice, and the real study that shows it. */
+export interface Choice { id: string; label: string; title: string; then?: string; study?: Variant; studyOf?: string; baseId?: string }
+
+export interface Entry {
+  id: string; kind: EntryKind; urlKind: HallKind; name: string; sub: string; state: string; bucket: string;
+  rank: number; waiting: boolean; area?: string; rooms: string[]; pic?: string; symbol: string; search: string;
+  fresh: boolean; visual: boolean; gate: boolean; stale: boolean;
+  decision?: HallDecision; exploration?: HallExploration; rounds: Round[]; variants: Variant[];
+  voice?: HallVoice; voiceRounds: VoiceRound[]; temp: Take[];
+  op?: HallOperation; linkedId?: string; otherId?: string; choices: Choice[];
+}
+
+export interface Docket {
+  gameId: string; entries: Entry[]; byId: Map<string, Entry>;
+  decisions: Entry[]; visuals: Entry[]; voices: Entry[]; ops: Entry[];
+  /** Open operations on the agent's move. */
+  agentOps: Entry[];
+  hasDecisionSource: boolean;
+  areaName: (id: string | undefined) => string | undefined;
+  roomLabel: (id: string) => string | undefined;
+}
+
+const AREA_ART: Record<string, string> = { vision: 'vision', play: 'controls', look: 'graphics', story: 'story', systems: 'ai', tech: 'tech', ship: 'store', rights: 'codex' };
+const DIM_ART: Record<string, string> = {
+  art: 'graphics', camera: 'photo', input: 'controls', animation: 'cutscenes', ui: 'hud', feeling: 'vision', cast: 'characters',
+  cadence: 'agent', setting: 'districts', combat: 'weapons', dialogue: 'voice', music: 'music', sfx: 'sfx', save: 'saving',
+  economy: 'economy', loop: 'quests', performance: 'tech', agents: 'agent', structure: 'story', ai: 'ai', verbs: 'abilities', world: 'districts',
+};
+const decisionArt = (d: HallDecision) => DIM_ART[d.dimension.split('.')[1] ?? ''] ?? AREA_ART[d.area] ?? 'vision';
+
+function mediaOf(v: unknown): Media[] {
+  return arr(v).flatMap((m) => {
+    // A served URL (`url`, e.g. the Studio file route) wins over a path under the game's media root.
+    const path = atStr(m, 'url') ?? atStr(m, 'path');
+    const kind = atStr(m, 'kind');
+    if (!path || !kind) return [];
+    return [{ path, kind, width: atNum(m, 'width'), height: atNum(m, 'height'), seconds: atNum(m, 'seconds'), originalSeconds: atNum(m, 'originalSeconds'),
+      trimmed: bool(at(m, 'trimmed')), poster: atStr(m, 'poster'), posterCaveat: atStr(m, 'posterCaveat') }];
+  });
+}
+export const coverOf = (v: Variant | undefined) => v?.media.find((m) => m.kind !== 'video-clip');
+/** A variant shows a picture or a clip (a clip-only variant has no poster: the player shows its first frame). */
+export const hasVisual = (v: Variant | undefined) => !!v && (!!v.cover || !!v.clip);
+export const clipOf = (v: Variant | undefined) => v?.media.find((m) => m.kind === 'video-clip');
+
+function roundsOf(ex: HallExploration | undefined): Round[] {
+  return (ex?.rounds ?? []).map((r) => ({
+    id: r.id, n: r.n, direction: r.direction, by: r.by, blind: r.blind, createdAt: r.createdAt,
+    variants: r.variants.map((b) => {
+      const media = mediaOf(b.media);
+      const seat = r.blind ? undefined : atStr(at(b, 'seat'), 'seat');
+      const v: Variant = {
+        id: b.id, label: b.label, ref: `R${r.n} · ${b.label}`, round: r.n, kind: b.kind, summary: b.summary ?? b.label, body: b.body,
+        recommended: b.recommended, verdict: b.verdict, picked: b.picked, ownerNote: b.ownerNote, seat, media, spike: b.kind === 'spike',
+      };
+      return { ...v, cover: coverOf(v), clip: clipOf(v) };
+    }),
+  }));
+}
+
+function takeOf(c: unknown, round: number, i: number): Take | null {
+  const id = atStr(c, 'voiceId');
+  if (!id) return null;
+  const a = at(c, 'audio');
+  const path = atStr(a, 'url') ?? atStr(a, 'path');
+  const peaks = atArr(a, 'peaks').map(num).filter((x): x is number => x !== undefined);
+  return {
+    id, label: atStr(c, 'label') ?? id, ref: `R${round} · ${i + 1}`, round, verdict: atStr(c, 'verdict'), note: atStr(c, 'note'), description: atStr(c, 'description'),
+    audio: path ? { path, seconds: atNum(a, 'seconds'), trimmed: bool(at(a, 'trimmed')), originalSeconds: atNum(a, 'originalSeconds'), variant: atStr(a, 'variant'), peaks: peaks.length ? peaks : undefined } : undefined,
+  };
+}
+
+interface Ctx { l0: FloorL0 | null }
+const roomOf = (c: Ctx, id: string) => c.l0?.areas.find((a) => a.id === id);
+
+function rosterImage(c: Ctx, rowId: string | undefined): string | undefined {
+  if (!rowId || !c.l0) return undefined;
+  for (const a of c.l0.areas) {
+    const r = a.roster?.find((x) => x.id === rowId);
+    if (r?.image) return c.l0.images?.[r.image] ?? r.image;
+  }
+  return undefined;
+}
+
+/** Builds the docket. `l0` gives room labels, symbols and roster pictures; without it the links stay plain. */
+export function buildDocket(hall: FloorHall, l0: FloorL0 | null): Docket {
+  const c: Ctx = { l0 };
+  const byId = new Map<string, Entry>();
+  const entries: Entry[] = [];
+  const areaName = (id: string | undefined) => (id ? hall.areas.find((a) => a.id === id)?.label : undefined);
+  const roomLabel = (id: string) => roomOf(c, id)?.label;
+  const add = (e: Omit<Entry, 'rooms' | 'search'>, l0Links: string[], raw: unknown): Entry => {
+    const rooms = l0Links.filter((k) => !l0 || roomOf(c, k));
+    const search = norm([e.name, e.state, e.sub, e.kind, e.area, e.bucket, areaName(e.area), ...rooms.map(roomLabel), JSON.stringify(raw)].join(' '));
+    const entry: Entry = { ...e, rooms, search };
+    byId.set(entry.id, entry);
+    entries.push(entry);
+    return entry;
+  };
+  const base = { visual: false, fresh: false, gate: false, stale: false, rounds: [], variants: [], voiceRounds: [], temp: [], choices: [] };
+
+  for (const d of hall.decisions) {
+    const ex = hall.explorations.find((x) => x.decisionId === d.id);
+    const fresh = ex?.studioStatus === 'new-round';
+    const rounds = roundsOf(ex);
+    const variants = rounds.flatMap((r) => r.variants);
+    const last = rounds.at(-1);
+    const clips = last?.variants.filter((b) => b.clip).length ?? 0;
+    const shown = last?.variants.find((b) => b.picked) ?? last?.variants.find((b) => b.verdict === 'keep') ?? last?.variants.find((b) => b.cover);
+    const state = fresh ? 'New round' : d.stateLabel || DECISION_STATE[d.state as DecisionState].word;
+    const sub = last
+      ? [clips ? count(clips, 'clip') : last.variants.some((b) => b.cover) ? count(last.variants.length, 'option') : count(last.variants.length, 'draft'), `Round ${last.n}`].join(' · ')
+      : `${d.areaLabel} · ${state}`;
+    add({
+      ...base, id: d.id, kind: 'decision', urlKind: 'decision', name: d.label, sub, state, area: d.area,
+      bucket: fresh ? 'New rounds' : d.settled ? 'Settled' : d.blockedBy.length ? 'Depends on a decision' : ex ? 'Choose an option' : d.state === 'open' ? 'Open question' : 'Drafts to confirm',
+      rank: fresh ? 2 : d.state === 'open' ? 5 : d.blockedBy.length ? 7 : ex ? 3 : 6,
+      waiting: fresh || !d.settled, pic: coverOf(shown)?.path, symbol: decisionArt(d), visual: variants.some(hasVisual), fresh,
+      decision: d, exploration: ex, rounds, variants,
+    }, d.links.l0 ?? [], d);
+  }
+
+  for (const v of hall.voice) {
+    // The staged model carries `links.l1.rowId`; the live one `l1.id`.
+    const rowId = atStr(at(at(v, 'links'), 'l1'), 'rowId') ?? atStr(at(v, 'l1'), 'id') ?? v.characterId;
+    const voiceRounds: VoiceRound[] = v.rounds.map((r) => ({
+      n: r.n, status: r.status, brief: atStr(r, 'brief'), sampleText: atStr(r, 'sampleText'), ownerNote: atStr(r, 'ownerNote'), createdAt: atStr(r, 'createdAt'),
+      takes: r.candidates.map((x, i) => takeOf(x, r.n, i)).filter((t): t is Take => t !== null),
+    }));
+    const inGame = obj(at(v, 'inGame'));
+    const temp: Take[] = (inGame ? arr(inGame.lines) : atArr(v, 'lines')).flatMap((l, i) => {
+      const lineId = atStr(l, 'lineId');
+      if (!lineId) return [];
+      const a = at(l, 'audio');
+      const path = atStr(a, 'url') ?? atStr(a, 'path');
+      return [{ id: lineId, label: atStr(l, 'beat') ?? `TEMP ${i + 1}`, ref: `TEMP ${i + 1}`, round: 0,
+        line: { lineId, beat: atStr(l, 'beat') ?? `Line ${i + 1}`, text: atStr(l, 'text') ?? '', quest: atStr(l, 'quest') },
+        audio: path ? { path, seconds: atNum(a, 'seconds'), trimmed: bool(at(a, 'trimmed')), originalSeconds: atNum(a, 'originalSeconds') } : undefined }];
+    });
+    const takes = voiceRounds.flatMap((r) => r.takes);
+    const cast = obj(at(v, 'cast'));
+    const state = { temp: 'TEMP', picked: 'Cast', open: 'Open' }[v.state];
+    add({
+      ...base, id: v.id, kind: 'voice', urlKind: 'voice', name: v.name, state,
+      sub: cast ? `${count(takes.length, 'voice')} · ${count(v.rounds.length, 'round')}` : temp.length ? `TEMP · ${count(temp.length, 'line')}` : takes.length ? `${count(takes.length, 'voice')} · Open` : 'Open · No samples',
+      bucket: cast ? 'Auditions' : v.state === 'temp' ? 'TEMP voices' : 'Uncast', rank: v.state === 'temp' ? 4 : 4.5, waiting: !cast,
+      pic: rosterImage(c, rowId), symbol: 'voice', voice: v, voiceRounds, temp,
+    }, (atArr(at(v, 'links'), 'l0').map(str).filter((x): x is string => !!x)), v);
+  }
+
+  const decisionsById = new Map(hall.decisions.map((d) => [d.id, d]));
+  for (const o of hall.operations) {
+    const links = obj(o.links) ?? {};
+    const linkedId = str(links.decision);
+    const linked = linkedId ? byId.get(linkedId) : undefined;
+    const gate = o.kind === 'failing-gate';
+    const stale = bool(at(o, 'stale'));
+    const conflict = o.kind === 'ask' && o.open;
+    const short = o.id.slice(o.id.lastIndexOf(':') + 1);
+    const other = conflict ? hall.decisions.find((d) => d.id !== linkedId && (JSON.stringify(d.history).includes(short) || o.detail?.includes(d.dimension))) : undefined;
+    const otherEntry = other ? byId.get(other.id) : undefined;
+    const choices: Choice[] = conflict ? atArr(at(o, 'action'), 'choices').map((ch, i) => {
+      const pool = otherEntry?.variants.filter(hasVisual) ?? [];
+      const study = i === 0 ? pool.find((b) => b.picked) ?? pool[0] : pool.find((b) => !b.picked);
+      return { id: `${o.id}#${i}`, label: String.fromCharCode(65 + i), title: atStr(ch, 'label') ?? `Choice ${i + 1}`, then: atStr(ch, 'then'), study,
+        studyOf: otherEntry?.name, baseId: i === 0 ? other?.id : linkedId };
+    }) : [];
+    const failing = atArr(o, 'failing');
+    const word = OPERATION_KIND[o.kind].word;
+    // A judge review names its catalog, which is the area id on a pipeline game's plan.
+    const named = atArr(links, 'l0').map(str).filter((x): x is string => !!x);
+    const l0Links = named.length ? named : [str(links.catalog), str(links.room)].filter((x): x is string => !!x);
+    const roomName = l0Links[0] ? roomLabel(l0Links[0]) : undefined;
+    const name = conflict ? atStr(at(o, 'action'), 'what') ?? o.title
+      : stale ? roomName ?? cap(atStr(links, 'catalog')) ?? o.title
+        : gate && o.open ? linked?.name ?? `${word} · ${areaName(str(links.area)) ?? o.title}`
+          : o.kind === 'inbox' && linked ? linked.name : o.title;
+    const sub = conflict ? [decisionsById.get(linkedId ?? '')?.label, other?.label].filter(Boolean).join(' × ') || word
+      : stale ? `${count(failing.length, 'failure')} · ${atNum(o, 'ageDays') ?? '?'}d old`
+        : `${word} · ${cap(o.status)}`;
+    add({
+      ...base, id: o.id, kind: 'op', urlKind: 'operation', name, sub, state: word, area: str(links.area), gate, stale,
+      bucket: conflict ? 'Conflicting answers' : stale ? 'Stale judge reviews' : gate ? 'Checks to review' : word,
+      rank: conflict ? (atNum(at(o, 'urgency'), 'rank') ?? 10) / 10 : 1,
+      waiting: o.open && o.needs !== 'none', pic: conflict ? coverOf(choices[0]?.study)?.path : linked?.pic,
+      symbol: (() => { const a = l0Links[0] ? roomOf(c, l0Links[0]) : undefined; return a ? symbolFor(a) : linked?.symbol ?? 'agent'; })(),
+      op: o, linkedId, otherId: other?.id, choices,
+    }, l0Links, o);
+  }
+
+  const of = (k: EntryKind) => entries.filter((e) => e.kind === k);
+  const decisions = of('decision');
+  const ops = of('op');
+  return {
+    gameId: hall.gameId, entries, byId, decisions, visuals: decisions.filter((e) => e.visual), voices: of('voice'), ops,
+    agentOps: ops.filter((e) => e.op?.open && !e.waiting),
+    hasDecisionSource: !hall.game.decisions && hall.decisions.length > 0,
+    areaName, roomLabel,
+  };
+}
+
+/** The owner's queue: waiting and not yet recorded this session, most urgent first. */
+export function queueOf(d: Docket, done: ReadonlySet<string>): Entry[] {
+  const score = (e: Entry) => atNum(atArr(e.op, 'failing')[0], 'score') ?? 0;
+  return d.entries.filter((e) => e.waiting && !done.has(e.id)).sort((a, b) => a.rank - b.rank || score(a) - score(b));
+}
+
+/** Open, unsettled decisions not recorded this session. */
+export function pendingDecisions(d: Docket, done: ReadonlySet<string>): number {
+  return d.decisions.filter((e) => !e.decision?.settled && !done.has(e.id)).length;
+}

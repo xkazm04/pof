@@ -1,0 +1,56 @@
+/* A story room's acts (prototype room.css .act-grid .act-line .act-num .a-title .sequence .act-count, story.css
+   .act-bar .act-n .map-launch). Tokens only. */
+.scroll { flex: 1; overflow: auto; min-height: 0; }
+.grid { min-width: 730px; }
+.line { display: grid; grid-template-columns: 6% 38% 40% 16%; align-items: center; text-align: left; border-bottom: 1px solid var(--line); }
+.line:not(.heading) { min-height: clamp(68px, 8vh, 92px); }
+.line:hover:not(.heading), .picked { background: var(--wash); }
+.picked { box-shadow: inset 4px 0 var(--accent-2); }
+.line > :first-child, .line > :last-child { text-align: center; }
+.heading {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  min-height: 42px;
+  background: var(--wash);
+  color: var(--ink-2);
+  font: 700 13px/1.2 var(--font-label);
+  border-bottom: var(--edge);
+}
+.num, .title, .count, .sequence button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; transition: background .15s, box-shadow .15s, transform .15s; }
+.num:focus-visible, .title:focus-visible, .count:focus-visible, .sequence button:focus-visible { outline: 2.5px solid var(--focus); outline-offset: -2px; }
+.num { font: 400 28px/1 var(--font-display); height: 100%; text-align: center; color: var(--accent); }
+.title { text-align: left; padding: 9px 18px 9px 0; display: grid; gap: 3px; }
+.title:hover b { text-decoration: underline; }
+.title b { font: 700 16px/1.2 var(--font-label); }
+.title span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--ink-2); font-size: 13px; line-height: 1.35; }
+.mapLaunch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 650 12px var(--font-label);
+  font-style: normal;
+  color: var(--accent);
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--paper));
+  background: var(--paper);
+  border-radius: var(--radius-s);
+  vertical-align: 2px;
+  margin-left: 6px;
+}
+.title:hover .mapLaunch { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.sequence { display: flex; gap: 4px; flex-wrap: wrap; padding: 6px; }
+.sequence button { flex: 1; max-width: 32px; min-width: 16px; text-align: center; padding: 3px 0; background: var(--ground); border-radius: 4px; display: flex; justify-content: center; }
+.sequence button:hover { box-shadow: 0 0 0 2px var(--accent); transform: translateY(-2px); }
+.sequence small { flex: 0 0 100%; color: var(--ink-3); font-size: 12px; }
+.count { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; justify-content: stretch; gap: 4px 8px; padding: 0 14px; text-align: left; height: 100%; font-weight: 650; }
+.count svg { grid-row: 1 / 3; grid-column: 2; }
+.bar { display: flex; gap: 1px; height: 8px; border-radius: 2px; overflow: hidden; background: var(--line); min-width: 60px; }
+.bar i { display: block; }
+.bar [data-state='done'] { background: var(--signal-ok); }
+.bar [data-state='partial'] { background: repeating-linear-gradient(135deg, var(--signal-partial) 0 3px, var(--signal-attn) 3px 4px); }
+.bar [data-state='missing'] { background: var(--line); border: 1px solid var(--line-2); }
+.bar [data-state='unknown'] { background: repeating-linear-gradient(-45deg, var(--paper) 0 3px, var(--ink-3) 3px 4px); }
+.n { font: 600 13px var(--font-label); color: var(--ink-2); white-space: nowrap; }
+.n b { font: 700 15px var(--font-label); color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .sequence button:hover { transform: none; } }

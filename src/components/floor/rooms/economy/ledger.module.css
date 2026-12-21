@@ -1,0 +1,76 @@
+/* The economy ledger (prototype story.css .eco-*, .kindtag, .kt-*, .srccell; room.css .matrix-line .headings .row
+   .id-cell .cell .indexn .open-cue). Tokens only. */
+.content { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 17px clamp(16px, 1.55vw, 32px) 15px; }
+.kinds { margin-left: auto; }
+.kg { font-style: normal; font-weight: 700; width: 14px; text-align: center; }
+.note { display: flex; align-items: center; gap: 6px; font-weight: 550; color: var(--ink-2); }
+.note svg { flex: none; color: var(--accent); }
+
+.scroll { flex: 1; overflow: auto; min-height: 0; scroll-padding-top: 42px; }
+.ledger { min-width: 1010px; }
+.line { display: grid; grid-template-columns: var(--template); align-items: center; width: 100%; position: relative; }
+.headings {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  min-height: 42px;
+  background: var(--wash);
+  color: var(--ink-2);
+  font: 700 13px/1.2 var(--font-label);
+  border-bottom: var(--edge);
+}
+.headings > span { display: flex; align-items: center; justify-content: flex-start; padding: 0 12px; height: 100%; min-height: 42px; border-right: 1px solid var(--hairline); }
+.headings > .hn { justify-content: center; padding: 0; }
+
+.row {
+  min-height: 54px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  font: 14px/1.45 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background .15s, box-shadow .15s;
+}
+.row[data-zebra] { background: var(--surface-raised); }
+.row:hover, .row:focus-visible { background: var(--sky-2); box-shadow: inset 4px 0 var(--accent-2); }
+.row[data-kind='decision'] { background: color-mix(in srgb, var(--accent-3) 7%, var(--paper)); }
+.row:focus-visible { outline: 2.5px solid var(--focus); outline-offset: -2px; }
+
+.indexn { font: 550 13px var(--font-label); min-width: 32px; text-align: center; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.idCell { display: grid; min-width: 0; gap: 2px; line-height: 1.3; padding: 6px 12px 6px 4px; }
+.idCell b { font: 700 15px/1.33 var(--font-label); letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row[data-kind='decision'] .idCell b { color: var(--accent); }
+.idCell small { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
+.cell { display: flex; align-items: center; justify-content: flex-start; height: 100%; padding: 0 12px; border-left: 1px solid var(--hairline); min-width: 0; }
+.cell:hover { background: var(--tint); }
+
+.kindtag { display: inline-flex; align-items: center; gap: 6px; font: 650 13px var(--font-label); color: var(--ink-2); }
+.kindtag i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid currentColor; font: 700 12px/1 var(--font-ui); font-style: normal; }
+.kindtag[data-kind='decision'] { color: var(--accent); }
+.kindtag[data-kind='decision'] i { border-radius: 4px; background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.kindtag[data-kind='currency'] i { background: var(--warm); }
+.kindtag[data-kind='sink'] i { border-style: dashed; }
+
+.dec { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.35; color: var(--ink-2); }
+.val { font: 700 15px var(--font-label); color: var(--ink); font-variant-numeric: tabular-nums; }
+.none { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 450; color: var(--ink-3); }
+.src code { font: 550 12.5px/1.3 ui-monospace, Consolas, monospace; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; max-width: 100%; }
+
+.openCue {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  font: 600 12px var(--font-label);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.row:hover .openCue, .row:focus-visible .openCue { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.foot { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
