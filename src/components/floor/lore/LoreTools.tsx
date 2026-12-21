@@ -1,4 +1,4 @@
-/** The Stripboard's tool bar: search (F), what to show (with counts), the order, and Next hole (N). */
+/** The Stripboard's tool bar: search (F), what to show (with counts), the order, and the next missing cell (N). */
 import type { Ref } from 'react';
 import type { Show } from './model';
 import { Icon } from './Icon';
@@ -16,18 +16,19 @@ export interface LoreToolsProps {
   sorted: boolean;
   onOrd: (ord: 'story' | 'holes') => void;
   onNext: (dir: 1 | -1) => void;
-  /** `n / total` after the first step, else nothing. */
-  holeAt: string;
+  /** Missing cells in view, and the one the walk stands on (0 before the first step). */
+  total: number;
+  at: number;
 }
 
 const SHOWS: readonly { k: Show; label: string; hint?: string }[] = [
   { k: 'all', label: 'All' },
-  { k: 'holes', label: 'With holes', hint: 'Rows with a missing or started facet, or a payoff without a scene' },
-  { k: 'missing', label: 'Missing' },
-  { k: 'unknown', label: 'Unknown', hint: 'Rows with a facet nothing measures (no document has a slot for it). Never counted as missing.' },
+  { k: 'holes', label: 'Unfinished', hint: 'Rows with something missing or only started' },
+  { k: 'missing', label: 'Missing', hint: 'Rows where a document says something is not written' },
+  { k: 'unknown', label: 'Unknown', hint: 'Rows with something no document has a place for. Never counted as missing.' },
 ];
 
-export function LoreTools({ q, onQ, onSubmit, inputRef, show, counts, onShow, ord, sorted, onOrd, onNext, holeAt }: LoreToolsProps) {
+export function LoreTools({ q, onQ, onSubmit, inputRef, show, counts, onShow, ord, sorted, onOrd, onNext, total, at }: LoreToolsProps) {
   return (
     <div className={s['lx-tools']}>
       <form className={s['lx-search']} role="search" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
@@ -45,11 +46,10 @@ export function LoreTools({ q, onQ, onSubmit, inputRef, show, counts, onShow, or
       </div>
       <div className={s['lx-seg']} role="group" aria-label="Order rows">
         <button type="button" data-ord="story" aria-pressed={ord === 'story' && !sorted} onClick={() => onOrd('story')}>Story order</button>
-        <button type="button" data-ord="holes" aria-pressed={ord === 'holes' && !sorted} onClick={() => onOrd('holes')}>Most holes</button>
+        <button type="button" data-ord="holes" aria-pressed={ord === 'holes' && !sorted} title="Rows with the most missing and started cells first" onClick={() => onOrd('holes')}>Least finished</button>
       </div>
-      <button type="button" className={s['lx-next']} data-next="" title="Step through every measured hole: a missing facet, a missing event or a payoff with no event"
-        onClick={(e) => onNext(e.shiftKey ? -1 : 1)}>
-        Next hole <kbd>N</kbd><span>{holeAt}</span>
+      <button type="button" className={s['lx-next']} data-next="" disabled={!total} title="Walk the missing cells of the rows in view (Shift goes back)" onClick={(e) => onNext(e.shiftKey ? -1 : 1)}>
+        <i className={`${s.k} ${s['f-missing']}`} aria-hidden="true" />Next missing <span>{at ? `${at} / ${total}` : total}</span><kbd>N</kbd>
       </button>
     </div>
   );

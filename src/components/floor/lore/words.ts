@@ -15,13 +15,20 @@ export const HOLE_KINDS = Object.keys(LORE_GAP_KIND);
 export const holeGlyph = (k: string): string => LORE_GAP_KIND[k]?.glyph ?? '?';
 export const holeWord = (k: string): string => LORE_GAP_KIND[k]?.word ?? k;
 
+/** What each kind of hole asks of a person, in words. */
+const HOLE_ASK: Readonly<Record<string, string>> = {
+  'open-decision': 'needs your decision', 'measured-missing': 'stated as missing', conflict: 'two documents disagree', unwritten: 'to write',
+  stale: 'a document is out of date', unapproved: 'waits for your approval', unmeasured: 'no document covers it',
+};
+export const holeAsk = (k: string): string => HOLE_ASK[k] ?? holeWord(k).toLowerCase();
+
 /** Facet names (long) and the two-letter column heads, keyed by the contract's facet keys. */
 export const FACET_LABEL: Readonly<Record<string, readonly [string, string]>> = {
   identity: ['Identity', 'Id'], backstory: ['Backstory', 'Bk'], motivation: ['Motivation', 'Mo'], voice: ['Voice', 'Vo'],
   relationships: ['Relationships', 'Re'], secret: ['Secret', 'Se'], appearances: ['Appearances', 'Ap'], look: ['Look', 'Lk'],
   description: ['Description', 'De'], history: ['History', 'Hi'], who: ['Who is there', 'Wh'], events: ['Events here', 'Ev'], map: ['Map', 'Ma'],
-  goal: ['Goal', 'Go'], relations: ['Relations', 'Re'], setup: ['Setup', 'Su'], payoff: ['Payoff', 'Pa'], canon: ['Protected canon', 'Cn'],
-  proposal: ['Proposal', 'Pr'], open: ['Open', 'Op'], conflict: ['Conflict', 'Cf'],
+  goal: ['Goal', 'Go'], relations: ['Relations', 'Re'], setup: ['Setup', 'Su'], payoff: ['Payoff', 'Pa'], canon: ['Kept secret', 'Sc'],
+  proposal: ['Proposal', 'Pr'], open: ['Open question', 'Op'], conflict: ['Conflict', 'Cf'],
 };
 export const facetLong = (k: string): string => FACET_LABEL[k]?.[0] ?? k;
 export const facetShort = (k: string): string => FACET_LABEL[k]?.[1] ?? k.slice(0, 2);
@@ -52,14 +59,19 @@ export const DOC_RANK: Readonly<Record<string, number>> = {
   'owner-approved': 6, 'owner-cast': 5, 'owner-kept target': 4, 'owner: concept to keep': 4, design: 3, 'game data': 3, draft: 2, proposal: 1,
 };
 
+/** The same three, after a count of events (the Sources sheet). */
+export const ORDER_COUNT: Readonly<Record<string, string>> = {
+  explicit: 'where a document states it', 'source-order': 'in the order their document lists them', inferred: 'placed by inference',
+};
 export const ORDER_BASIS: Readonly<Record<string, string>> = {
-  explicit: 'order stated by the source', 'source-order': 'order of rows in the source', inferred: 'placed before the game by inference',
+  explicit: 'a document states it', 'source-order': 'the order the document lists it in', inferred: 'inferred, since no document states it',
 };
 
 export const THREAD_FLAG_WORD: Readonly<Record<string, string>> = {
-  protectedCanon: 'protected canon (no line may reveal it before the owner\u2019s beat)', proposal: 'proposal', open: 'open', conflict: 'conflict',
+  protectedCanon: 'Secret: no line may give it away before you allow it', proposal: 'Only proposed so far', open: 'Still an open question', conflict: 'Two documents disagree',
 };
 
+export const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 export const sentence = (t: string | undefined): string => {
   const s = String(t ?? '').trim();
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';

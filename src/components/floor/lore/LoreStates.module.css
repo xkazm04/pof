@@ -1,0 +1,64 @@
+/* The lore room without a board: reading, unreadable, and no lore yet. Tokens only; the --lx-* roles come from .lx. */
+@keyframes breathe { 50% { opacity: .55; } }
+
+/* reading: the board's own frame, so nothing moves when the document arrives */
+.loading { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.loading i, .loading u { display: block; border-radius: 3px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.mast { flex: none; display: grid; grid-template-columns: 62px 220px repeat(3, minmax(0, 1fr)); gap: 24px; align-items: center; padding: 8px 18px 9px 12px; background: var(--paper); background-image: var(--grain); border-bottom: var(--edge); }
+.mast > div { display: grid; gap: 8px; }
+.mast .art { width: 58px; height: 62px; }
+.mast div i { height: 11px; width: 78%; }
+.mast div .title { height: 26px; width: 100%; }
+.mast b { height: 13px; border: 1.5px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(288px, 21.5vw, 392px); }
+.board { min-width: 0; overflow: hidden; background: var(--paper); border-right: var(--edge); }
+.tools { display: flex; gap: 8px; align-items: center; height: 43px; padding: 0 10px; background: var(--ground); border-bottom: 1px solid var(--line); }
+.tools i { height: 28px; width: 230px; }
+.tools i + i { width: 300px; }
+.band { height: 92px; display: flex; align-items: center; justify-content: center; border-bottom: 2px solid var(--ink); border-top: 24px solid var(--ink); }
+.band span { font: 600 14px/1 var(--font-label); color: var(--ink-2); }
+.board ol { list-style: none; margin: 0; padding: 0; animation: breathe 1.6s ease-in-out infinite; }
+.board li { display: grid; grid-template-columns: clamp(150px, 11.5vw, 214px) minmax(0, 1fr); align-items: center; gap: 14px; height: 24px; padding: 0 12px; border-bottom: 1px solid var(--lx-hair); }
+.board li i { height: 9px; }
+.board li u { height: 2px; width: 100%; }
+.reader { padding: 14px; display: grid; gap: 14px; align-content: start; background: var(--surface); animation: breathe 1.6s ease-in-out infinite; }
+.reader i { height: 12px; max-width: 100%; }
+.reader .title { height: 24px; width: 45%; margin-bottom: 6px; }
+
+/* unreadable */
+.say { margin: auto; max-width: 480px; padding: 24px; text-align: center; display: grid; gap: 10px; justify-items: center; }
+.say h1 { font: 400 28px/1.15 var(--font-display); text-transform: uppercase; }
+.say p { font-size: 14px; line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+.say .primary { height: 36px; padding: 0 16px; margin-top: 6px; border-radius: var(--radius-s); background: var(--ink); color: var(--paper); font: 700 13px/1 var(--font-label); }
+.say .primary:hover { background: var(--ink-2); }
+
+/* no lore yet: what it is, the way to get it, and the empty board */
+.empty { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(320px, 5fr) minmax(0, 6fr); gap: clamp(24px, 4vw, 72px); align-items: center; padding: 28px clamp(24px, 5vw, 88px);
+  background: var(--paper); background-image: var(--grain); }
+.text { display: grid; gap: 12px; justify-items: start; max-width: 520px; }
+.symbol { width: 92px; height: 92px; }
+.symbol img { width: 100%; height: 100%; object-fit: contain; filter: var(--art-filter) var(--art-shadow-lg); mix-blend-mode: var(--art-blend); }
+.text h1 { font: 400 46px/1 var(--font-display); text-transform: uppercase; letter-spacing: .01em; text-shadow: var(--misregister); outline: none; }
+.text p { font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.text .lead { font-size: 17px; line-height: 1.5; color: var(--ink); }
+.how { display: grid; gap: 10px; justify-items: start; margin-top: 6px; padding-top: 16px; border-top: 1px solid var(--line); }
+.how code { font: 12px ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+.how button[data-copy] { height: 38px; padding: 0 16px; background: var(--ink); border-color: var(--ink); color: var(--paper); font-size: 13px; }
+.how button[data-copy]:hover { background: var(--ink-2); }
+.ghost { align-self: center; border: 1.5px dashed var(--line-2); border-radius: var(--radius-m); overflow: hidden; }
+.gband { height: 34px; display: flex; align-items: center; padding: 0 16px; border-bottom: 1.5px dashed var(--line-2); font: 700 12px/1 var(--font-label); letter-spacing: .06em; text-transform: var(--label-case); color: var(--ink-3); }
+.gsec + .gsec { border-top: 1px dashed var(--line-2); }
+.gsec { padding: 10px 16px 12px; }
+.ghead { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.ghead b { font: 400 17px/1.2 var(--font-display); letter-spacing: .04em; text-transform: uppercase; }
+.ghead span { font-size: 13px; color: var(--ink-2); }
+.grow { display: grid; grid-template-columns: 22% auto minmax(0, 1fr); gap: 14px; align-items: center; height: 20px; }
+.grow i { height: 7px; border-radius: 4px; background: var(--lx-hair); }
+.grow:nth-child(3) i { width: 72%; }
+.grow:nth-child(4) i { width: 86%; }
+.grow span { display: flex; gap: 6px; }
+.grow u { width: 11px; height: 11px; border: 1.5px dotted var(--lx-unk); }
+.grow em { height: 0; border-top: 1.5px dashed var(--lx-hair); }
+
+@media (max-width: 1100px) { .empty { grid-template-columns: minmax(0, 1fr); } .ghost { display: none; } }
+@media (prefers-reduced-motion: reduce) { .board ol, .reader { animation: none; } }

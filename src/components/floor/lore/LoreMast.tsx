@@ -1,6 +1,7 @@
 /**
- * The Stripboard's slim mast: the room's identity and three gauges (cast, places, timeline). A facet gauge stacks
- * written / started / missing inside an inked frame and draws unknown apart, dotted: unknown is never missing.
+ * The Stripboard's slim mast: what the room measures and three gauges (cast, places, story line). A gauge stacks
+ * written / started / missing inside an inked frame and draws unknown apart, dotted: unknown is never missing. The
+ * key under the board says what every mark means.
  */
 import { useState } from 'react';
 import type { Board, Tally } from './model';
@@ -26,7 +27,7 @@ function Gauge({ label, sub, t, jump, onJump, onMissing }: GaugeProps) {
       <div className={s['lx-gn']}>
         <span><b>{t.done}</b> written</span>
         <span><b>{t.partial}</b> started</span>
-        <button type="button" onClick={() => onMissing(jump)}><b className={s.m}>{t.missing}</b> missing</button>
+        <button type="button" title={`Show only rows with something missing, from ${label.toLowerCase()}`} onClick={() => onMissing(jump)}><b className={s.m}>{t.missing}</b> missing</button>
         <span className={s.u}><b>{t.unknown}</b> unknown</span>
       </div>
     </div>
@@ -37,18 +38,30 @@ function TimelineGauge({ b, onJump }: { b: Board; onJump: (sec: string) => void 
   const t = b.tally.tl;
   return (
     <div className={s['lx-g']} data-gauge="timeline">
-      <button type="button" className={s['lx-gt']} onClick={() => onJump('top')}><b>Timeline</b><span>{b.ev.length} events · {b.runs.length} stretches</span></button>
-      <div className={s['lx-gb']} role="img" aria-label={`Timeline: ${t.written} events with scene text, ${t.outlined} outline only, ${t.missing} missing`}>
+      <button type="button" className={s['lx-gt']} onClick={() => onJump('top')}><b>Story line</b><span>{b.ev.length} events in {b.runs.length} parts</span></button>
+      <div className={s['lx-gb']} role="img" aria-label={`Story line: ${t.written} events written, ${t.outlined} only outlined, ${t.missing} missing`}>
         <span className={s['lx-gm']} style={{ flex: 1 }}>
           {b.ev.map((x) => <i key={x.id} className={s[`g-${x.state}`]} style={{ flex: 1 }} />)}
         </span>
       </div>
       <div className={s['lx-gn']}>
-        <span><b>{t.written}</b> scene</span>
-        <span><b>{t.outlined}</b> outline</span>
+        <span><b>{t.written}</b> written</span>
+        <span><b>{t.outlined}</b> outlined</span>
         <span><b className={s.m}>{t.missing}</b> missing</span>
-        {b.ink >= 0 && <span>ink stops at #{b.ev[b.ink].order}</span>}
       </div>
+    </div>
+  );
+}
+
+export function Symbol({ src, className }: { src: string; className: string }) {
+  const [noArt, setNoArt] = useState(false);
+  return (
+    <div className={className} aria-hidden="true">
+      {!noArt && (
+        // A theme's drawn symbol, served as-is (the art sets are webp files; next/image would re-encode them).
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" onError={() => setNoArt(true)} />
+      )}
     </div>
   );
 }
@@ -56,27 +69,20 @@ function TimelineGauge({ b, onJump }: { b: Board; onJump: (sec: string) => void 
 export interface LoreMastProps { b: Board; heroSrc: string; onJump: (sec: string) => void; onMissing: (sec: string) => void; onSources: () => void }
 
 export function LoreMast({ b, heroSrc, onJump, onMissing, onSources }: LoreMastProps) {
-  const [noArt, setNoArt] = useState(false);
   const ch = b.lore.counts.characters, pl = b.lore.counts.places;
   return (
     <header className={s['lx-mast']}>
       <div className={s['lx-id']}>
-        <div className={s['lx-hero']}>
-          {!noArt && (
-            // A theme's drawn symbol, served as-is (the art sets are webp files; next/image would re-encode them).
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={heroSrc} alt="" onError={() => setNoArt(true)} />
-          )}
-        </div>
+        <Symbol src={heroSrc} className={s['lx-hero']} />
         <div className={s['lx-idt']}>
-          <div className={s['lx-eye']}><i />Story wing · measured from the game’s documents</div>
+          <div className={s['lx-eye']}><i />How much of the story is written</div>
           <h1 tabIndex={-1}>Codex / lore</h1>
-          <button type="button" className={s['lx-src']} onClick={onSources}><Icon name="info" size={14} />{b.lore.sources.length} source files · how it is measured</button>
+          <button type="button" className={s['lx-src']} onClick={onSources}><Icon name="info" size={14} />Read from {b.lore.sources.length} documents</button>
         </div>
       </div>
       <div className={s['lx-gauges']} data-role="lore-gauges">
-        <Gauge label="Cast" sub={`${ch.total} characters · ${ch.documentOnly} only in documents`} t={b.tally.cast} jump="cast" onJump={onJump} onMissing={onMissing} />
-        <Gauge label="Places" sub={`${pl.total} places · ${pl.documentOnly} only in documents`} t={b.tally.places} jump="places" onJump={onJump} onMissing={onMissing} />
+        <Gauge label="Cast" sub={`${ch.total} characters`} t={b.tally.cast} jump="cast" onJump={onJump} onMissing={onMissing} />
+        <Gauge label="Places" sub={`${pl.total} places`} t={b.tally.places} jump="places" onJump={onJump} onMissing={onMissing} />
         <TimelineGauge b={b} onJump={onJump} />
       </div>
     </header>
@@ -87,21 +93,21 @@ export function LoreLegend() {
   const k = (...n: string[]) => cx(s, 'k', ...n);
   return (
     <div className={s['lx-legend']} aria-label="Key">
-      <b>Facets</b>
+      <b>Cells</b>
       <span><i className={k('f-done')} />written</span>
       <span><i className={k('f-partial')} />started</span>
       <span><i className={k('f-missing')} />missing</span>
-      <span><i className={k('f-unknown')} />unknown, no slot</span>
-      <span><i className={k('f-done', 'f-prop')} />from a proposal</span>
+      <span><i className={k('f-unknown')} />unknown</span>
+      <span><i className={k('f-done', 'f-prop')} />only proposed</span>
+      <b>Events</b>
+      <span><i className={s['fg-open']}>◆</i>open question</span>
+      <span><i className={s['fg-prop']}>+</i>only proposed</span>
       <b>Names</b>
       <span><i className={cx(s, 'lx-dm', 'dm-ok')}>✓</i>approved</span>
-      <span><i className={cx(s, 'lx-dm', 'dm-prop')}>P</i>proposal</span>
+      <span><i className={cx(s, 'lx-dm', 'dm-design')}>◦</i>design only</span>
       <span><i className={cx(s, 'lx-dm', 'dm-draft')}>D</i>draft</span>
-      <span><em>italic</em>&nbsp;documents only</span>
-      <b>Story</b>
-      <span><i className={k('s-written')} />written scene</span>
-      <span><i className={k('s-outlined')} />outline</span>
-      <span><i className={k('pay')} />payoff</span>
+      <span><i className={cx(s, 'lx-dm', 'dm-prop')}>P</i>proposal</span>
+      <span><em>italic</em>not in the game data</span>
     </div>
   );
 }

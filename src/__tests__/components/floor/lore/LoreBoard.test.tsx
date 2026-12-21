@@ -3,10 +3,11 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import LoreBoard from '@/components/floor/lore/LoreBoard';
 import { buildBoard, lifeline } from '@/components/floor/lore/model';
 import { fixtureSource, type FloorSource } from '@/components/floor/data/floorSource';
+import { forgetViews } from '@/components/floor/lore/session';
 import { floorFixture } from '@/lib/floor/fixtures';
 import type { Lore } from '@pof-std/contracts';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); forgetViews(); });
 
 const base = (): Lore => structuredClone(floorFixture('rtai').lore as Lore);
 const withLore = (lore: Lore | null): FloorSource => ({ ...fixtureSource, lore: () => Promise.resolve({ ok: true, data: lore }) });
@@ -100,7 +101,7 @@ describe('LoreBoard (the Stripboard)', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('a row opens its existing L2 page (L2 button, O, double-click); a row without one offers none', async () => {
+  it('a row opens its existing L2 page (L2 button, O, double-click); a row without one opens its full record', async () => {
     const { container, onOpen } = await mount();
     const rivet = container.querySelector<HTMLElement>('[data-key="cast:rivet"] [data-z="n"]');
     fireEvent.click(rivet as Element);
@@ -114,6 +115,11 @@ describe('LoreBoard (the Stripboard)', () => {
     expect(onOpen).toHaveBeenCalledTimes(3);
     fireEvent.click(container.querySelector('[data-key="cast:krump"] [data-z="n"]') as Element);
     expect(container.querySelector('[data-l2]')).toBeNull();
+    await key('o');
+    expect(container.querySelector('[data-role="lore-record"]')?.getAttribute('data-key')).toBe('cast:krump');
+    await key('Escape');
+    expect(container.querySelector('[data-role="lore-record"]')).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('[data-key="cast:krump"] [data-z="n"]'));
   });
 
   it('show filters keep only rows with a missing facet; unknown has its own filter', async () => {
@@ -152,7 +158,61 @@ describe('LoreBoard (the Stripboard)', () => {
   it('a game with no lore shows an honest empty state, no row and no count', async () => {
     const { container } = await mount(withLore(null));
     expect(rows(container).length).toBe(0);
-    expect(container.querySelector('[data-empty]')?.textContent).toContain('No agent has written');
+    expect(container.querySelector('[data-empty]')?.textContent).toContain('No agent has read this game');
     expect(container.querySelector('[data-role="lore-gauges"]')).toBeNull();
+  });
+
+  it('says it is reading while the document is on its way, never an empty room', async () => {
+    const { container } = await mount({ ...fixtureSource, lore: () => new Promise(() => {}) });
+    expect(container.querySelector('[data-testid="floor-lore"]')?.getAttribute('aria-busy')).toBe('true');
+    expect(container.textContent).toContain('Reading the lore');
+    expect(container.querySelector('[data-empty]')).toBeNull();
+  });
+
+  it('a failed read says why and reads again on request', async () => {
+    const lore = vi.fn<FloorSource['lore']>().mockResolvedValueOnce({ ok: false, error: 'the store is locked' }).mockResolvedValue({ ok: true, data: base() });
+    const { container, getByText } = await mount({ ...fixtureSource, lore });
+    expect(container.textContent).toContain('the store is locked');
+    // an unreadable store is not an unwritten story
+    expect(container.textContent).not.toContain('No agent has read this game');
+    fireEvent.click(getByText('Try again'));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(lore).toHaveBeenCalledTimes(2);
+    expect(rows(container).length).toBeGreaterThan(0);
+  });
+
+  it('keeps search and filters for the session when the room mounts again', async () => {
+    const first = await mount();
+    fireEvent.click(first.container.querySelector('[data-show="missing"]') as Element);
+    const n = rows(first.container).length;
+    first.unmount();
+    const again = await mount();
+    expect(again.container.querySelector('[data-show="missing"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(rows(again.container).length).toBe(n);
+  });
+
+  it('left and right stop only where the row sits in an event; blank events draw no element', async () => {
+    const { container } = await mount();
+    const b = buildBoard(base());
+    const rivet = b.byKey.get('cast:rivet');
+    const row = container.querySelector<HTMLElement>('[data-key="cast:rivet"]');
+    expect(row?.querySelectorAll('[data-z="e"]').length).toBe(rivet?.ev.length);
+    row?.querySelector<HTMLElement>('[data-z="n"]')?.focus();
+    await key('End');
+    expect(document.activeElement).toBe([...(row?.querySelectorAll('[data-z]') ?? [])].at(-1));
+    await key('Home');
+    expect(document.activeElement).toBe(row?.querySelector('[data-z="n"]'));
+  });
+
+  it('a record address draws the full record over an inert board, and Esc goes back', async () => {
+    const onBack = vi.fn(), onSelect = vi.fn();
+    const id = base().threads[0].id;
+    const { container } = await mount(fixtureSource, { onBack, onSelect, selection: { kind: 'thread', key: `${id}/record` } });
+    const rec = container.querySelector('[data-role="lore-record"]');
+    expect(rec?.querySelector('h1')?.textContent).toBe(base().threads[0].label);
+    expect(rec?.textContent).toContain('What the documents say');
+    expect(container.querySelector('[inert]')?.contains(container.querySelector('[data-board]'))).toBe(true);
+    await key('Escape');
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 });

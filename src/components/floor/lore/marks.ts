@@ -17,7 +17,8 @@ export interface BoardMarks {
   actOn: string | null;
 }
 
-function related(b: Board, r: Row): string[] {
+/** Everything a row names, as row keys. */
+export function related(b: Board, r: Row): string[] {
   switch (r.sec) {
     case 'cast': return [...r.raw.mentions.places.map((x) => `place:${x}`), ...r.raw.mentions.threads.map((x) => `thread:${x}`), ...(r.raw.faction ? [`faction:${r.raw.faction}`] : [])];
     case 'places': return [...r.raw.mentions.characters.map((x) => `cast:${x}`), ...r.raw.factions.map((x) => `faction:${x}`)];
@@ -30,7 +31,7 @@ export function boardMarks(b: Board, sel: Sel | null, preview: string | null, qn
   const m: BoardMarks = { rows: new Map(), lensing: false, csel: new Set(), lit: new Set(), rel: new Set(), found: new Set(), actOn: null };
   const lens = (id: string) => {
     const hr = b.holeRows.get(id);
-    m.lensing = true;
+    m.lensing = !!hr?.rows.length;
     hr?.rows.forEach((n) => m.rows.set(n, 'lit'));
     hr?.evs.forEach((i) => m.lit.add(i));
   };

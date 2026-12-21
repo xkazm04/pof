@@ -62,10 +62,12 @@ export interface Board {
   first: ReadonlySet<number>;
   /** The last event with scene text (-1: none). */
   ink: number;
-  /** grid-template-columns of the timeline (an act with one event gets a double column). */
+  /** grid-template-columns of the timeline (an act with one event gets a wider column, wide enough for its name). */
   cols: string;
   /** Left edge of each event column, in % of the timeline. */
   x0: number[];
+  /** Width of each event column, in % of the timeline. */
+  w: number[];
   /** Centre of an event column, in %. */
   xc: (i: number) => number;
   /** The right edge of the ink column, in %. */
@@ -86,10 +88,10 @@ export function docMark(docs: readonly { status: string }[]): DocMark {
   if (!docs.length) return { g: '\u00B7', cls: 'none', w: 'no document of its own' };
   const best = docs.reduce((m, d) => ((DOC_RANK[d.status] ?? 0) > (DOC_RANK[m.status] ?? 0) ? d : m), docs[0]);
   const r = DOC_RANK[best.status] ?? 0;
-  if (r >= 4) return { g: '\u2713', cls: 'ok', w: `owner-approved, owner-cast or owner-kept (${best.status})` };
-  if (r === 3) return { g: '\u25E6', cls: 'design', w: `${best.status} document, no voice bible` };
-  if (r === 2) return { g: 'D', cls: 'draft', w: 'draft bible, not yet owner-approved' };
-  return { g: 'P', cls: 'prop', w: 'host proposal, waiting for the owner\u2019s sign-off' };
+  if (r >= 4) return { g: '\u2713', cls: 'ok', w: best.status };
+  if (r === 3) return { g: '\u25E6', cls: 'design', w: best.status === 'design' ? 'from a design document only' : `from ${best.status} only` };
+  if (r === 2) return { g: 'D', cls: 'draft', w: 'a draft, not approved yet' };
+  return { g: 'P', cls: 'prop', w: 'a proposal, waits for your approval' };
 }
 const NO_MARK: DocMark = { g: '', cls: 'none', w: '' };
 const written = (s: LoreFacetState) => s === 'done' || s === 'partial';
@@ -103,11 +105,12 @@ export function buildBoard(L: Lore): Board {
   const run = Object.fromEntries(runs.map((r) => [r.act, r]));
   const first = new Set(runs.map((r) => r.from));
   const ink = ev.reduce((m, t, i) => (t.state === 'written' ? i : m), -1);
-  const colw = ev.map((t) => (run[t.act].n < 2 ? 2 : 1));
+  const colw = ev.map((t) => (run[t.act].n < 2 ? 4 : 1));
   const cols = colw.map((w) => `minmax(0,${w}fr)`).join(' ');
   const wsum = colw.reduce((a, b) => a + b, 0) || 1;
   const x0: number[] = [];
   colw.reduce((acc, w, i) => { x0[i] = (acc / wsum) * 100; return acc + w; }, 0);
+  const w = colw.map((c) => (c / wsum) * 100);
   const xc = (i: number) => x0[i] + (colw[i] / wsum) * 50;
   const xInk = ink >= 0 ? x0[ink] + (colw[ink] / wsum) * 100 : 0;
 
@@ -154,7 +157,7 @@ export function buildBoard(L: Lore): Board {
     const arena = p.l1?.node === 'boss-arenas' || /^boss-arenas/.test(p.relatedL1 ?? '') || /finale/.test(p.kind);
     add({ sec: 'places', id: p.id, key: 'place:' + p.id, name: p.name, raw: p, kind: p.kind, fam: arena ? 'arenas' : 'city', ord, f, keys: pk.filter((k) => f[k]),
       evSet: evOf(p.mentions.events, (t) => t.places.includes(p.id)), docOnly: !p.l1,
-      dm: p.proposal ? { g: 'P', cls: 'prop', w: 'proposed place (a [proposal] line)' } : NO_MARK });
+      dm: p.proposal ? { g: 'P', cls: 'prop', w: 'only proposed so far' } : NO_MARK });
   });
   L.threads.forEach((t, ord) => {
     const fl = new Set<string>(t.flags);
@@ -173,7 +176,7 @@ export function buildBoard(L: Lore): Board {
       if (c) f[k] = { ...c, prop: x.proposal && written(c.state) ? 'proposal' : '' };
     }
     add({ sec: 'factions', id: x.id, key: 'faction:' + x.id, name: x.name, raw: x, kind: 'faction', fam: '', ord, f, keys: fk.filter((k) => f[k]),
-      evSet: new Set<number>(), docOnly: false, dm: x.proposal ? { g: 'P', cls: 'prop', w: 'proposed faction' } : NO_MARK });
+      evSet: new Set<number>(), docOnly: false, dm: x.proposal ? { g: 'P', cls: 'prop', w: 'only proposed so far' } : NO_MARK });
   });
 
   const evRows = ev.map((_, i) => rows.filter((r) => r.evSet.has(i)).map((r) => r.n));
@@ -193,10 +196,17 @@ export function buildBoard(L: Lore): Board {
   const tl: Record<LoreTimelineState, number> = { written: 0, outlined: 0, missing: 0 };
   for (const t of ev) tl[t.state]++;
   return {
-    lore: L, ev, evIndex, runs, run, first, ink, cols, x0, xc, xInk, rows, byKey, evRows, holeRows,
+    lore: L, ev, evIndex, runs, run, first, ink, cols, x0, w, xc, xInk, rows, byKey, evRows, holeRows,
     tally: { cast: tallyOf('cast'), places: tallyOf('places'), factions: tallyOf('factions'), tl },
     keysOf: { cast: ck, places: pk, threads: THREAD_KEYS, factions: fk },
   };
+}
+
+/** The event column under a point of the timeline (`pct` of its width). */
+export function eventAt(b: Board, pct: number): number {
+  let i = b.x0.length - 1;
+  while (i > 0 && b.x0[i] > pct) i--;
+  return i;
 }
 
 /** A row's lifeline: solid while scenes are written (up to the ink), dashed after. Percent of the timeline. */
@@ -223,8 +233,8 @@ export function passes(r: Row, show: Show, qn: string): boolean {
 const SORT_RANK: Record<LoreFacetState, number> = { missing: 0, partial: 1, unknown: 2, done: 3 };
 export interface Order { ord: 'story' | 'holes'; fsort: { sec: Sec; key: string } | null }
 /** One section's rows in view, and whether they show flat (no family headers). */
-export function rowsFor(b: Board, sec: Sec, show: Show, qn: string, o: Order): { flat: boolean; rows: Row[] } {
-  const rows = b.rows.filter((r) => r.sec === sec && passes(r, show, qn));
+export function rowsFor(b: Board, sec: Sec, show: Show, qn: string, o: Order, only?: ReadonlySet<number> | null): { flat: boolean; rows: Row[] } {
+  const rows = b.rows.filter((r) => r.sec === sec && (!only || only.has(r.n)) && passes(r, show, qn));
   if (o.fsort && o.fsort.sec === sec) {
     const k = o.fsort.key;
     rows.sort((x, y) => (SORT_RANK[x.f[k]?.state ?? 'unknown'] - SORT_RANK[y.f[k]?.state ?? 'unknown']) || x.ord - y.ord);
