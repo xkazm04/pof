@@ -115,6 +115,8 @@ export function skinBounds(surface: Surface) {
     const global = ceiling(g,-Infinity,-Infinity,Infinity,Infinity,lips);
     let visited = 0;
     const rim: number[] = [];
+    const stones: number[] = [];
+    const rocks = g.features.some(f=>f.type==='ellipsoid');
     for (let i=0;i<n;i++) {
       const floor = origin[1]+lo[i];
       let contact = floor-global <= gap;
@@ -160,6 +162,9 @@ export function skinBounds(surface: Surface) {
         }
         const px = origin[0]+Math.fround(x+sx), pz = origin[2]+Math.fround(z+sz);
         gap = Math.min(gap,h-g.height(px,pz));
+        // Keep low points for the sweep against rounded obstacles.
+        // Measure from the support plane before translating the pose.
+        if (rocks && h-gap<global+0.08) stones.push(v);
         if (lips) for (const f of g.features) {
           if (f.type !== 'box') continue;
           const dx = Math.max(0,f.min[0]-px,px-f.max[0]);
@@ -171,7 +176,7 @@ export function skinBounds(surface: Surface) {
       }
     }
     return {
-      lowest, highest, gap, rim, lip:Math.min(gap,lip), visited,
+      lowest, highest, gap, rim, stones, lip:Math.min(gap,lip), visited,
       cx:3*cx/bind.length, cy:3*cy/bind.length, cz:3*cz/bind.length,
     };
   };

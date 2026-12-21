@@ -3,7 +3,7 @@ import { type playback } from './rollScore.ts';
 import { type ActorFrame, type Input, type Start } from './liveContract.ts';
 import { type Ground, type XZ } from './liveGround.ts';
 import { type Character } from './liveRowan.ts';
-import { clearTread, type Crossing } from './liveCrossing.ts';
+import { clearRock, clearTread, type Crossing } from './liveCrossing.ts';
 import { skinBounds } from './liveBounds.ts';
 import { orient, worldRows, type Skin } from './liveSkin.ts';
 import { advanceStride, jogging, startStride, trackHeight, type Travel } from './liveStride.ts';
@@ -98,8 +98,9 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
   const measure = skinBounds(surface);
 
   type Frame = { pose: Pose; matrices: Float32Array; support: ReturnType<typeof measure> };
-  let watchEdge = false, previousGap = 0, airborne = 0, entry = 0;
+  let previewTerrain = false, previousGap = 0, airborne = 0, entry = 0;
   const heights: number[] = [];
+  let previousSkin: Skin | undefined;
   let path: Support[] = [];
   let planned: (Frame | undefined)[] = [];
 
@@ -150,7 +151,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       // Choose once for the entire roll. The path can enter and leave
       // the broad phase several times during a tight reversal.
       const near = world.near(t.x,t.z,6).features;
-      watchEdge = near.some(f=>f.type==='box') || near.filter(f=>f.type==='ramp').length>1;
+      previewTerrain = near.some(f=>f.type!=='ramp') || near.filter(f=>f.type==='ramp').length>1;
       entry = Math.max(0,previousGap-0.062);
       airborne = ease(0.015,0.055,previousGap);
       path = [];
@@ -185,7 +186,7 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
     }
     const ground = world.near(t.x, t.z, 3.6);
     const blend = ease(0,10,age)*ease(60,49,age);
-    const ahead = roll && age<=52 && watchEdge ? preview(roll) : undefined;
+    const ahead = roll && age<=52 && previewTerrain ? preview(roll) : undefined;
     const pose = ahead?.pose ?? (roll ? predict() : jogging(rig, ground, t, stride));
     if (roll && age > resume) {
       redirect(pose,roll.straight[age-resume-1],jogging(rig,ground,t,stride));
@@ -232,13 +233,23 @@ export function player(c: Character, world: Ground, action: ReturnType<typeof pl
       offset = mix(offset,shift,start*ease(52,47,age));
     }
     origin[1] += offset;
-    previousGap = support.gap+offset;
+    const skin = { origin, matrices };
+    let lift = 0;
+    if (previousSkin && support.stones.length) for (const f of ground.features) {
+      if (f.type==='ellipsoid') lift = Math.max(lift,clearRock(surface,f,previousSkin,skin,support.stones));
+    }
+    // Allow for rounding at the grazing angle. A nearly vertical
+    // tangent cannot justify a discontinuous jump of the whole body.
+    lift = Math.min(0.018,lift*1.03);
+    origin[1] += lift;
+    previousSkin = skin;
+    previousGap = support.gap+offset+lift;
     heights.push(origin[1]+support.cy);
     if (heights.length>4) heights.shift();
     const { cx, cz, lowest, highest } = support;
     const center = plus(origin, [cx, (lowest+highest)*0.5, cz]);
     return {
-      skin: { origin, matrices }, root: [t.x, trackHeight(ground,t), t.z],
+      skin, root: [t.x, trackHeight(ground,t), t.z],
       collider: { center, height: highest-lowest, radius: mix(0.27,0.38,blend) },
       state: hit ? 'hit' : roll ? 'roll.' + roll.lead : t.speed > 0.1 ? 'jog' : 'idle',
     };

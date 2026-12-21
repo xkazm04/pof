@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Vec3 } from '@pof-std/engine-motion';
-import { crossing } from '../src/liveCrossing.ts';
-import { Ground, type Slab } from '../src/liveGround.ts';
+import { crossing, rockLift } from '../src/liveCrossing.ts';
+import { Ground, type Rock, type Slab } from '../src/liveGround.ts';
 import { launch } from '../src/liveRoll.ts';
 import { startStride } from '../src/liveStride.ts';
 import { rig } from '../src/rollScore.ts';
@@ -35,4 +35,27 @@ it('keeps an imminent upper landing when the stick turns parallel to the edge', 
   expect(roll.lead).toBe('r');
   expect(roll.takeoff.position[0]).toBeLessThan(-0.06);
   expect(roll.takeoff.position[1]).toBeCloseTo(0.152,5);
+});
+
+it('clears the descending tangent of a rock between two valid heel positions', () => {
+  const rock: Rock = { type:'ellipsoid', center:[2,0,240], radii:[0.45,0.14,0.35] };
+  const g = new Ground([rock]);
+  const p: Vec3 = [1.78105,0.061726,239.73297];
+  const q: Vec3 = [1.776629,0.023699,239.70105];
+  const lift = rockLift(rock,p,q);
+  expect(lift).toBeGreaterThan(0.005);
+  expect(lift).toBeLessThan(0.006);
+  const gap = (t: number, rise: number) => {
+    const x = p[0]+t*(q[0]-p[0]), z = p[2]+t*(q[2]-p[2]);
+    return p[1]+t*(q[1]+rise-p[1])-g.height(x,z);
+  };
+  expect(gap(0,0)).toBeGreaterThan(0);
+  expect(gap(1,0)).toBeGreaterThan(0);
+  expect(gap(0.5,0)).toBeLessThan(-0.0025);
+  let nearest = 1;
+  for (let i=0;i<=100;i++) nearest = Math.min(nearest,gap(i/100,lift));
+  expect(nearest).toBeGreaterThanOrEqual(-1e-10);
+  expect(nearest).toBeLessThan(0.00001);
+  expect(rockLift(rock,p,p)).toBe(0);
+  expect(rockLift(rock,[2,0.2,240],[2,0.15,240])).toBe(0);
 });
