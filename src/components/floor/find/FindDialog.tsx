@@ -6,7 +6,7 @@
  * has a page. Before a word is typed it shows where you were, what waits for you and every room. Keys come from the
  * keymap registry's `find` scope; the search is `engine.ts`, its language `query.ts`, the loading `loader.ts`.
  */
-import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useDeferredValue, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import f from './Find.module.css';
 import type { FindDoc } from './docs';
 import { completions, findAll, homeSections, itemKey, sectionsOf, tips, type FindItem, type FindScope, type FindSection } from './groups';
@@ -56,19 +56,23 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
   const saved = useRecent((s) => s.list);
   const recent = useMemo(() => recentDocs(saved, gameId, here), [saved, gameId, here]);
 
-  const asked = q.trim() !== '' || scope !== '';
+  // The typed letter paints first; the results follow in a render the next key may interrupt.
+  const late = useDeferredValue(q);
+  const asked = late.trim() !== '' || scope !== '';
   const found = useMemo(() => {
     void version; // the index grows in place: a new version is new content
-    return asked ? findAll(indexes, q, { gameId, room }, { scope, onlyHere }) : null;
-  }, [asked, indexes, version, q, gameId, room, scope, onlyHere]);
+    return asked ? findAll(indexes, late, { gameId, room }, { scope, onlyHere }) : null;
+  }, [asked, indexes, version, late, gameId, room, scope, onlyHere]);
   const sections = useMemo<FindSection[]>(() => {
     if (!found) return homeSections(own, recent, scope);
-    const more = completions(q, indexes, gameId);
+    const more = completions(late, indexes, gameId);
     return [...(more.length ? [{ key: 'filters', label: 'Narrow to', items: more }] : []), ...sectionsOf(found, open)];
-  }, [found, own, recent, scope, q, indexes, gameId, open]);
-  const hints = useMemo(() => { void version; return asked ? [] : tips(own, room, games); }, [asked, own, version, room, games]);
+  }, [found, own, recent, scope, late, indexes, gameId, open]);
+  // Tips look through every record, so they are worked out as the index doubles and once more when it is whole.
+  const grown = reading ? Math.ceil(Math.log2((own?.docs.length ?? 0) + 1)) : -1;
+  const hints = useMemo(() => { void grown; return asked ? [] : tips(own, room, games); }, [asked, own, grown, room, games]);
   const items = useMemo(() => sections.flatMap((s) => s.items), [sections]);
-  const words = useMemo(() => [...parseQuery(q).words, ...(found?.read.map((r) => r.to) ?? [])], [q, found]);
+  const words = useMemo(() => [...parseQuery(late).words, ...(found?.read.map((r) => r.to) ?? [])], [late, found]);
   const mark = useMemo(() => markPattern(words), [words]);
   const n = Math.max(0, picked === null ? 0 : items.findIndex((it) => itemKey(it) === picked));
   const cur: FindItem | undefined = items[n];
@@ -95,7 +99,7 @@ export function FindDialog({ handle, gameId, room, games, art, media, onOpen, on
   const point = useCallback((it: FindItem) => { setPicked(itemKey(it)); setWait(false); }, []);
 
   // Enter on a first match waits for the open game's rooms: a better match may still be on its way.
-  const early = asked && picked === null && !!reading?.rooms;
+  const early = picked === null && (late !== q || (asked && !!reading?.rooms));
   const settle = useEffectEvent(() => { setWait(false); if (cur) run(cur); });
   useEffect(() => { if (wait && !early) settle(); }, [wait, early]);
   useImperativeHandle(handle, () => ({

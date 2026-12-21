@@ -25,6 +25,8 @@ export interface SearchPlace { gameId: string; room?: string }
 
 export class GameIndex {
   readonly docs: FindDoc[] = [];
+  /** The rooms among them, in the plan's order. */
+  readonly areas: FindDoc[] = [];
   /** The name of each document, normalised. */
   private readonly names: string[] = [];
   private readonly words: string[] = [];
@@ -69,6 +71,7 @@ export class GameIndex {
   readonly add = (d: FindDoc, t: DocText): void => {
     const n = this.docs.length;
     this.docs.push(d);
+    if (d.kind === 'area') this.areas.push(d);
     const name = norm(d.name);
     this.names.push(name);
     const parts = name.split(' ');
@@ -95,7 +98,9 @@ export class GameIndex {
       }
     };
     let found = false;
+    const mask = letters(w), masks = this.masks;
     for (let id = 0; id < words.length; id++) {
+      if (mask & ~masks[id]) continue; // a letter of the typed word is not in it
       const s = words[id];
       if (s === w) take(id, EXACT);
       else if (s.startsWith(w)) take(id, w.length > 1 ? STARTS : [68, 0, 0, 0, 0, 0, 0]);
@@ -104,12 +109,12 @@ export class GameIndex {
       found = true;
     }
     if (loose || !found) {
-      const far = slack(w.length), mask = letters(w);
+      const far = slack(w.length);
       let nearest = far + 1, near = '';
       const close: [number, number][] = [];
       for (let id = 0; far && id < words.length; id++) {
         const s = words[id];
-        if (s.length < w.length - far || bitCount(mask & ~this.masks[id]) > far) continue;
+        if (s.length < w.length - far || bitCount(mask & ~masks[id]) > far) continue;
         const by = distance(w, s, far, w.length > 3);
         if (by > far) continue;
         close.push([id, by]);
@@ -141,6 +146,12 @@ export class GameIndex {
       if (out.length === max) break;
     }
     return out;
+  }
+
+  /** Whether any record passes these filters; stops at the first. */
+  any(filters: readonly Filter[]): boolean {
+    const keep = this.tests(filters);
+    return this.docs.some((d) => keep.every((t) => t(d)));
   }
 
   /** Every record that answers the query, best first. */

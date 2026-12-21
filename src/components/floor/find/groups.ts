@@ -18,6 +18,9 @@ export type FindItem =
   | { is: 'filter'; query: string; code: string; label: string };
 /** One name per line of the list, so a selection stays on its result while more of them stream in. */
 export const itemKey = (it: FindItem): string => (it.is === 'hit' ? `${it.doc.g}:${it.doc.kind}:${encodeAt(it.doc.at) ?? ''}:${it.doc.id}` : it.is === 'more' ? `more:${it.group}` : it.code);
+/** The same line for the same record, so a row that did not change is not drawn again. */
+const hits = new WeakMap<FindDoc, FindItem>();
+const hitOf = (doc: FindDoc): FindItem => { let it = hits.get(doc); if (!it) { it = { is: 'hit', doc }; hits.set(doc, it); } return it; };
 export interface FindSection { key: string; label: string; aside?: string; symbol?: string; items: FindItem[] }
 
 export const ROOMS = 'rooms';
@@ -74,7 +77,7 @@ export function sectionsOf(r: FindResults, open: ReadonlySet<string>): FindSecti
   const out = shown.map((g, i): FindSection => {
     const some = open.has(g.key) ? FULL : share(r.groups.length, i === 0);
     const docs = g.total <= some + 1 ? g.docs.slice(0, some + 1) : g.docs.slice(0, some);
-    const items: FindItem[] = docs.map((doc) => ({ is: 'hit', doc }));
+    const items: FindItem[] = docs.map(hitOf);
     if (g.total > docs.length && !open.has(g.key)) items.push({ is: 'more', group: g.key, label: `${g.total > FULL ? `Show the first ${FULL} of ${g.total.toLocaleString('en-US')}` : `Show all ${g.total}`} in ${g.label}` });
     return { key: g.key, label: g.label, aside: g.total.toLocaleString('en-US'), ...(g.symbol ? { symbol: g.symbol } : {}), items };
   });
@@ -91,11 +94,11 @@ export function completions(q: string, indexes: readonly GameIndex[], gameId: st
   const values = new Map<string, string>();
   const state = (STATE_WORDS as readonly string[]).includes(open.word);
   if (open.word === 'game') for (const ix of indexes) values.set(ix.gameId, ix.docs[0]?.gameTitle ?? ix.gameId);
-  else for (const d of own?.docs ?? []) {
-    if (state) { for (const f of d.cover?.facets ?? []) if (!values.has(f.label)) values.set(f.label.toLowerCase(), f.label); }
-    else if (open.word === 'type') values.set(d.type.toLowerCase(), d.type);
-    else if (d.kind === 'area') values.set(d.name.toLowerCase(), d.name);
-  }
+  else if (state) {
+    const tables = new Set<object>(); // a room's records share one table of columns
+    for (const d of own?.docs ?? []) if (d.cover && !tables.has(d.cover.facets)) { tables.add(d.cover.facets); for (const f of d.cover.facets) values.set(f.label.toLowerCase(), f.label); }
+  } else if (open.word === 'type') for (const t of new Set((own?.docs ?? []).map((d) => d.type))) values.set(t.toLowerCase(), t);
+  else for (const d of own?.areas ?? []) values.set(d.name.toLowerCase(), d.name);
   const hit = [...values].filter(([v, label]) => norm(v).startsWith(open.value) || norm(label).startsWith(open.value));
   // A value already typed, or the only one it can become, changes nothing: the results are that answer.
   if (hit.length < 2 || hit.some(([v]) => norm(v) === open.value)) return [];
@@ -107,7 +110,7 @@ export function tips(ix: GameIndex | undefined, room: string | undefined, games:
   const out: { query: string; means: string }[] = [];
   if (!ix) return out;
   if (room) out.push({ query: filterText('in', room.toLowerCase()), means: 'only this room' });
-  const has = (q: string) => findAll([ix], q, { gameId: ix.gameId }).total > 0;
+  const has = (q: string) => ix.any(parseQuery(q).filters);
   const column = ['missing:art', 'missing:animations', 'missing:audio', 'missing'].find(has);
   if (column) out.push({ query: column, means: column === 'missing' ? 'records with something missing' : `no ${column.slice(8)} yet` });
   if (has('incomplete')) out.push({ query: 'incomplete', means: 'started, not finished' });
@@ -122,15 +125,15 @@ export function tips(ix: GameIndex | undefined, room: string | undefined, games:
 /** Before a word is typed: where you were, what waits for you, every room. */
 export function homeSections(ix: GameIndex | undefined, recent: readonly FindDoc[], scope: FindScope): FindSection[] {
   const out: FindSection[] = [];
-  const hits = (docs: readonly FindDoc[]): FindItem[] => docs.map((doc) => ({ is: 'hit', doc }));
-  if (recent.length) out.push({ key: 'recent', label: 'Recent', items: hits(recent) });
+  const list = (docs: readonly FindDoc[]): FindItem[] => docs.map(hitOf);
+  if (recent.length) out.push({ key: 'recent', label: 'Recent', items: list(recent) });
   if (!ix || scope) return out;
   const waits = ix.docs.filter((d) => d.waits);
-  if (waits.length) out.push({ key: 'waits', label: 'Waiting for you', aside: String(waits.length), items: [...hits(waits.slice(0, 3)), ...(waits.length > 3 ? hits([hallDoc(ix)]) : [])] });
+  if (waits.length) out.push({ key: 'waits', label: 'Waiting for you', aside: String(waits.length), items: [...list(waits.slice(0, 3)), ...(waits.length > 3 ? list([hallDoc(ix)]) : [])] });
   // Rooms with something in them first; the plan's own order within each.
   const rank = (d: FindDoc) => (d.symbol?.v === '' ? 0 : d.symbol?.v === 'plan' ? 1 : 2);
-  const rooms = ix.docs.filter((d) => d.kind === 'area').sort((a, b) => rank(a) - rank(b));
-  if (rooms.length) out.push({ key: ROOMS, label: 'Rooms', aside: String(rooms.length), items: hits(rooms) });
+  const rooms = [...ix.areas].sort((a, b) => rank(a) - rank(b));
+  if (rooms.length) out.push({ key: ROOMS, label: 'Rooms', aside: String(rooms.length), items: list(rooms) });
   return out;
 }
 

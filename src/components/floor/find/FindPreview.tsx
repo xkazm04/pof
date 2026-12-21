@@ -1,6 +1,7 @@
 'use client';
 
 /** The right-hand side of Find: the selected place large, what is known about it, and where Enter goes. */
+import { memo } from 'react';
 import f from './Find.module.css';
 import { coverageOf, type FindDoc } from './docs';
 import { Marked, type MediaUrl } from './FindRow';
@@ -16,7 +17,7 @@ export function openWord(d: FindDoc): string {
   return d.kind === 'area' ? 'Open the room' : `Open ${d.where}`;
 }
 
-export function FindPreview({ doc, inside, art, media, mark, onOpen }: { doc: FindDoc; inside: readonly FindDoc[]; art: ArtResolver; media: MediaUrl; mark: RegExp | null; onOpen: (d: FindDoc) => void }) {
+export const FindPreview = memo(function FindPreview({ doc, inside, art, media, mark, onOpen }: { doc: FindDoc; inside: readonly FindDoc[]; art: ArtResolver; media: MediaUrl; mark: RegExp | null; onOpen: (d: FindDoc) => void }) {
   const cover = coverageOf(doc);
   const noPage = doc.kind === 'row' && doc.at.layer === 'room';
   return (
@@ -43,4 +44,4 @@ export function FindPreview({ doc, inside, art, media, mark, onOpen }: { doc: Fi
       </div>
     </>
   );
-}
+});
