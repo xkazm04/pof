@@ -639,9 +639,10 @@ export function settleHolds(rows: number[][], region: 'all'|'hands'|'feet'='all'
     const base = seed.map((r,t)=>sample(t,r));
     // Preserve the strong elbow drive and the roll of the forearm.
     const give = arm ? [1,1,.6,1,.4,.06,.02,.7,.7] : seed[0].map(()=>1);
+    const smoothing = arm ? .07 : .21;
     const corrections = fitTrajectory({
       seed, speed:seed[0].map(()=>.13), acceleration:seed[0].map(()=>.19),
-      markers:{sample,acceleration:.21,jerk:.21*1.55},
+      markers:{sample,acceleration:smoothing,jerk:smoothing*1.55},
       errors(i,delta) {
         return [
           ...delta.map((v,k)=>v/(.085*give[k])),

@@ -3,7 +3,7 @@ import {
   worldJoints, type JointName, type Pose, type Quat, type Vec3,
 } from '@pof-std/engine-motion';
 import { bagDeflection } from '@pof-std/engine-character';
-import { course, DEG, LAST, playback, rig } from './rollScore.ts';
+import { course, DEG, horizontalAcceleration, LAST, playback, rig } from './rollScore.ts';
 import { overlap } from './rollOverlap.ts';
 
 const mag = (v:Vec3)=>Math.hypot(...v);
@@ -123,6 +123,33 @@ function continuity(point:(t:number)=>Vec3) {
   return peak(discrepancies);
 }
 
+// Compare the resultant horizontal acceleration to the vertical force
+// per kg. A ratio above unity would need more tangential than normal
+// force. This checks feasibility of the total force only.
+function traction(loads:number[]) {
+  let peakRatio = 0, tick = 0, free = 0, maxFreeAcceleration = 0;
+  const rate = 16;
+  for (let k=0;k<=LAST*rate;k++) {
+    const t = k/rate, i = Math.min(LAST-1,Math.floor(t)), b = t-i;
+    const support = GRAVITY*((1-b)*loads[i]+b*loads[i+1]);
+    const planar = mag(horizontalAcceleration(t));
+    if (support<=1e-7) {
+      free++;
+      maxFreeAcceleration = Math.max(maxFreeAcceleration,planar);
+    } else if (planar>peakRatio*support) {
+      peakRatio = planar/support;
+      tick = t;
+    }
+  }
+  return {
+    boundHorizontalToVertical:1,peakHorizontalToVertical:peakRatio,tick,
+    boundFreeAccelerationMps2:1e-7,maxFreeAccelerationMps2:maxFreeAcceleration,
+    rateHz:60*rate,samples:LAST*rate+1,unloadedSamples:free,
+    method:'Resultant horizontal force divided by vertical ground reaction inferred from the COM path. Local plausibility check. Measure planar acceleration directly below 1e-7 N/kg vertical support.',
+    pass:peakRatio<=1 && maxFreeAcceleration<=1e-7,
+  };
+}
+
 export function kinematics(rows:number[][]) {
   if (rows.length!==LAST+1 || rows.some(r=>r.length!==42 || !r.every(Number.isFinite))) {
     throw new Error('Expected 101 fitted poses with 42 controls each');
@@ -174,7 +201,7 @@ export function kinematics(rows:number[][]) {
     continuity: {
       boundJumpMps:.00001,maxVelocityJumpMps:speedMiss.value,tick:speedMiss.tick,
       boundPathErrorMm:.01,maxMassCentreErrorMm:pathErrorMm,
-      method:'C2 cubic heights, through-key lateral travel, integrated smoothstep forward travel. One-sided derivatives at all 99 internal knots. FK mass centre compared at 240 Hz.',
+      method:'C2 cubic heights, integrated smoothstep forward and lateral travel. One-sided derivatives at all 99 internal knots. FK mass centre compared at 240 Hz.',
       pass:speedMiss.value<=.00001 && pathErrorMm<=.01,
     },
     momentum: {
@@ -188,6 +215,7 @@ export function kinematics(rows:number[][]) {
       method:'Forward push at 27 to 39, coasting to 46, gradual braking to 75. Count acceleration outside that pattern above 0.001 m/s². Apparent vertical load in body weights is 1 plus spline acceleration divided by gravity. Linear between knots, with 1e-8 numerical tolerance. Also compare centred 60 Hz differences of the FK mass centre.',
       pass:Math.abs(approach-3.5)<=.1 && Math.abs(recovery-3.5)<=.1 && minSpeed>0 && wrongWay===0 && minLoad>=-1e-8,
     },
+    traction:traction(loads),
     centreTraceMetres:trace,
     ...articulation(poses),...form(poses,rows),
   };

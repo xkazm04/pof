@@ -28,10 +28,6 @@ function track(rows: number[][]): (t: number) => number[] {
 // The root follows the mass centre, leaving the pelvis free to orbit it.
 // Shoulder-roll reference for the head turn, tucked heel and staggered recovery:
 // Australian Parkour Association, Parkour Techniques and Movements, pp. 10-12.
-const lateral = track([
-  [0,0], [8,0.012], [16,0.017], [25,-0.009], [33,-0.020], [41,-0.012],
-  [49,0.005], [57,0.016], [65,0.008], [75,-0.008], [84,0.013], [91,0.016], [100,-0.007],
-]);
 
 // Integral of a smoothstep in frame units. Push from the plant to first
 // hand contact, conserve speed in the dive, shed it on the back and catch.
@@ -41,9 +37,31 @@ function impulse(t: number, a: number, b: number): number {
   return (b-a) * (u<=0 ? 0 : u>=1 ? u-0.5 : u*u*u*(1-u*0.5));
 }
 
+function horizontal(t:number,pulse:typeof impulse,startX:number,startZ:number,units:number):Vec3 {
+  // Each pulse spends a change in speed over one push. Keep the
+  // horizontal velocity constant in flight. Push hardest on the planted
+  // boot and spend most of the braking impulse on the back and catch.
+  const x = startX - .251*pulse(t,8,19) + .271*pulse(t,27,38)
+    + .020*pulse(t,39,43) - .317*pulse(t,50,60) + .194*pulse(t,60,67)
+    + .069*pulse(t,65,75) - .239*pulse(t,83,96);
+  const push = .537*pulse(t,27,34) + .106*pulse(t,33,39) + .102*pulse(t,37,39);
+  const brake = .338*pulse(t,46,66) + .298*pulse(t,57,66) + .109*pulse(t,59,75);
+  const z = startZ + push - brake;
+  return [x/units,0,z/units];
+}
+
 export function course(t: number): Vec3 {
-  const z = ((t-25)*3.5 + 0.745*(impulse(t,27,39)-impulse(t,46,75)))/60;
-  return [lateral(t)[0], 0, z];
+  return horizontal(t,impulse,t*.094,(t-25)*3.5,60);
+}
+
+function curvature(t:number,a:number,b:number) {
+  const u = (t-a)/(b-a);
+  return u<=0 || u>=1 ? 0 : 6*u*(1-u)/(b-a);
+}
+
+/** Twice differentiate the integrated pulses. One tick is 1/60 s. */
+export function horizontalAcceleration(t:number):Vec3 {
+  return horizontal(t,curvature,0,0,1/60);
 }
 
 // COM height, pitch, bank, turn, spine curl, side bend, twist, neck nod, tilt, gaze.

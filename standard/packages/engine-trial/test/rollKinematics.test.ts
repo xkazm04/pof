@@ -2,7 +2,7 @@ import { expect,test } from 'vitest';
 import { GRAVITY, quatFromAxisAngle } from '@pof-std/engine-motion';
 import { angularStep, kinematics, oneTickReversals } from '../src/rollKinematics.ts';
 import { liftSpline, settleLift } from '../src/rollLift.ts';
-import { DEG, LAST, playback, score } from '../src/rollScore.ts';
+import { course, DEG, horizontalAcceleration, LAST, playback, score } from '../src/rollScore.ts';
 
 test('measures shortest rotation in degrees across the quaternion seam', () => {
   const a = quatFromAxisAngle([1,0,0],178*DEG);
@@ -66,4 +66,20 @@ test('matches derivatives even at a sudden change in load', () => {
   }
   expect(h(-1)).toBe(91);
   expect(h(7)).toBe(91.6);
+});
+
+test('changes horizontal speed only under load and differentiates the actual course', () => {
+  for (const [a,b] of [[2,8],[19,27],[43,46],[76,82],[96,100]]) {
+    for (let t=a;t<=b;t+=.25) expect(horizontalAcceleration(t)).toEqual([0,0,0]);
+  }
+  for (let i=0;i<LAST;i++) {
+    // All pulse boundaries lie on ticks. A five-point stencil is exact
+    // for the quartic position inside each interval.
+    const t = i+.5, h = .2;
+    const [a,b,c,d,e] = [-2,-1,0,1,2].map(n=>course(t+n*h));
+    for (const j of [0,2]) {
+      const expected = 3600*(-a[j]+16*b[j]-30*c[j]+16*d[j]-e[j])/(12*h*h);
+      expect(horizontalAcceleration(t)[j]).toBeCloseTo(expected,6);
+    }
+  }
 });
