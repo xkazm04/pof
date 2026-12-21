@@ -1,4 +1,4 @@
-import type { Vec3 } from '@pof-std/engine-motion';
+import { jointPosition, jointRotation, quatConjugate, quatRotate, quatMultiply, type Vec3 } from '@pof-std/engine-motion';
 import { buildBody } from './body.ts';
 import { refine } from './refine.ts';
 import { hingeSkin } from './bendSkin.ts';
@@ -33,6 +33,23 @@ export function trousers(pattern: Pattern, measurements: BodyMeasurements, cut =
   };
   const hip = (s: Side) => pattern.rig.hinge('rise.'+s,'pelvis',`thigh.${s}`,1,0.075,0.075);
   const rise = { l: hip('l'), r: hip('r') };
+  // A high knee can turn in across the seam when the other foot is
+  // still trailing. Give the panel room to turn past the pelvis. Both
+  // thighs use the ordinary swing when raised together.
+  const brace = (s: Side) => pattern.rig.helper('gusset.'+s,w=>{
+    const sign = s==='l' ? 1 : -1;
+    const h = jointPosition(w,`thigh.${s}`), q = jointRotation(w,`thigh.${s}`);
+    const parent = jointRotation(w,'pelvis');
+    const relative = quatConjugate(parent);
+    const knee = quatRotate(quatMultiply(relative,q),[0,-1,0]);
+    const other = jointRotation(w,s==='l' ? 'thigh.r' : 'thigh.l');
+    const opposite = quatRotate(quatMultiply(relative,other),[0,-1,0]);
+    const closed = ramp(.31,.67,knee[1])*ramp(.052,-.060,knee[0]*sign);
+    const load = closed*ramp(.15,.80,knee[1]-opposite[1]);
+    const offset = scale([sign*.020,-.025,.020],load);
+    return {p:add(h,quatRotate(parent,offset)),q};
+  });
+  const braces = [brace('r'),brace('l')];
   const kneeAt = pattern.rig.at('shin.l');
   const map = new Map<number, number>();
   const point = (index: number): Vec3 => [mesh.positions[3*index],mesh.positions[3*index+1],mesh.positions[3*index+2]];
@@ -101,12 +118,32 @@ export function trousers(pattern: Pattern, measurements: BodyMeasurements, cut =
     for (let i=first; i<pattern.vertices.length; i++) {
       const v = pattern.vertices[i], [x,y,z] = v.p, s = x>0 ? 'l' : 'r';
       const d = y-kneeAt[1];
+      // Pool the cloth just above the boot. The two angled creases
+      // taper away before the hinge and leave the shared rim intact.
+      if (y>.366 && y<.458) {
+        const u = Math.abs(x)-kneeAt[0];
+        const a = Math.atan2(u,z+.010);
+        const fold = Math.cos(124*(y-.395)+1.35*Math.cos(a)+1.68*Math.sin(2*a));
+        const pool = ramp(.366,.391,y)*ramp(.458,.418,y);
+        const puff = pool*(.0034+.0043*fold)*(.28+.72*ramp(-.046,.012,z));
+        v.p = [x+Math.sign(x)*Math.sin(a)*puff,y,z+Math.cos(a)*puff];
+        v.c = scale(v.c,1+pool*(.095*fold-.045));
+      }
       if (Math.abs(d)<0.216) v.w = legs[s](d,-z);
       // Round the transition where the swinging thigh leaves the pelvis.
       if (y>.64 && y<.766) {
         const front = ramp(.005,.058,z)*ramp(.028,.074,Math.abs(x));
         const weight = ramp(.64,.712,y)*ramp(.766,.709,y);
         v.w = blend(v.w,rise[s],.125*weight*front);
+      }
+      // Fade the gusset down each leg, keeping the kneecap's support.
+      if (y>.723 && typeof v.w==='object') {
+        const f = ramp(.723,.821,y);
+        v.w = v.w.flatMap(([bone,b]):[number,number][]=>{
+          const j = typeof bone==='number' ? bone : slot(bone);
+          const k = j===slot('thigh.r') ? braces[0] : j===slot('thigh.l') ? braces[1] : j;
+          return k===j ? [[j,b]] : [[j,b*(1-f)],[k,b*f]];
+        });
       }
     }
   });

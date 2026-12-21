@@ -1,8 +1,9 @@
 import { expect,test } from 'vitest';
-import { jointPosition, worldJoints, type JointName } from '@pof-std/engine-motion';
+import { JOINT_INDEX, jointPosition, worldJoints, type JointName } from '@pof-std/engine-motion';
 import { settleHolds } from '../src/rollFit.ts';
 import { grip, supportAudit } from '../src/rollSupportAudit.ts';
 import { deformationAudit } from '../src/rollDeformation.ts';
+import { stressCases } from '../src/rollStress.ts';
 import { garment, ground } from '../src/rollSurface.ts';
 import { LAST, playback, rig, score } from '../src/rollScore.ts';
 
@@ -71,5 +72,18 @@ test('the finishing pass reduces toe and digit chatter without changing other po
   }
   for (const [j,from,to] of [['toe.r',27,38],['middle3.r',39,42],['toe.l',82,95]] as const) {
     expect(roughness(settled,j,from,to)).toBeLessThan(roughness(rows,j,from,to));
+  }
+});
+
+test('adds distinct off-clip stress poses including both knees folded together', () => {
+  const cases = [...stressCases()];
+  expect(new Set(cases.map(({pose})=>pose.local.join(','))).size).toBe(384);
+  expect(cases.filter(v=>v.test==='open')).toHaveLength(180);
+  expect(cases.filter(v=>v.test==='inward')).toHaveLength(180);
+  const both = cases.filter(v=>v.test==='both');
+  expect(both).toHaveLength(24);
+  for (const {pose} of both) for (const leg of ['shin.l','shin.r'] as const) {
+    const w = pose.local[4*JOINT_INDEX[leg]+3];
+    expect(360*Math.acos(Math.abs(w))/Math.PI).toBeGreaterThan(140);
   }
 });

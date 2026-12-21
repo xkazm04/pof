@@ -58,6 +58,19 @@ describe('courier, fitted legs', () => {
     }
   });
 
+  it('allows the knee to turn inward at the top of an asymmetric lift', () => {
+    for (const hip of [124,135]) for (const other of [-10,60,130]) for (const turn of [0,16,30]) {
+      for (const left of [true,false]) {
+        const pose = poseWith(rig, {
+          'thigh.l': left ? [hip,7,turn] : [other,7,9],
+          'thigh.r': left ? [other,7,9] : [hip,7,turn],
+          'shin.l': [left ? 150 : 110,0,0], 'shin.r': [left ? 110 : 150,0,0],
+        });
+        expect(foldedTriangles(legs,dress.skin(pose),skin),`hip ${hip}, other ${other}, turn ${turn}`).toEqual([]);
+      }
+    }
+  });
+
   it('preserves all face orientations from a straight knee through a deep tuck', () => {
     for (const [hip,knee] of [[0,0],[44,85],[90,115],[110,140],[125,155],[135,150]]) {
       const pose = poseWith(rig, {
