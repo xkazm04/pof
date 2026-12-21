@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 
 // next/font is a Next compiler transform; stub it for the vitest environment.
@@ -9,7 +9,9 @@ vi.mock('next/font/google', () => {
 
 import { LayoutLab } from '@/components/layout-lab/LayoutLab';
 
-afterEach(() => { cleanup(); localStorage.clear(); });
+// The lab's own bar shows on every view but the Cockpit's Overview, where the Floor Plan's header is the only one.
+beforeEach(() => window.history.replaceState(null, '', '/?legacy=0&c=items&v=production'));
+afterEach(() => { cleanup(); localStorage.clear(); window.history.replaceState(null, '', '/'); });
 
 describe('Lab chrome v2', () => {
   it('exposes data-theme on the lab root and the icon theme toggle flips it', () => {
@@ -32,9 +34,6 @@ describe('Lab chrome v2', () => {
   it('renders the three views, Production\'s sub-tabs, and One-shot + Legacy behind More', () => {
     render(<LayoutLab />);
     for (const v of ['Cockpit', 'Studio', 'Production']) expect(screen.getByRole('button', { name: v })).toBeTruthy();
-    // The sub-tabs appear with Production (the lab opens on the Cockpit).
-    expect(screen.queryByRole('button', { name: 'Matrix' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Production' }));
     for (const p of ['Catalogs', 'Matrix', 'Canon']) expect(screen.getByRole('button', { name: p })).toBeTruthy();
     // One-shot and Legacy are in the overflow, not on the header row.
     // (Exact names: the More trigger's own label mentions both.)
@@ -61,5 +60,23 @@ describe('Lab chrome v2', () => {
     expect(screen.queryByTestId('lab-overflow-panel')).toBeNull();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('on the Cockpit\'s Overview there is one header, the Floor Plan\'s, with what the lab bar had', async () => {
+    window.history.replaceState(null, '', '/?legacy=0&v=cockpit');
+    const { container } = render(<LayoutLab />);
+    const studio = await screen.findByTestId('lab-view-studio', {}, { timeout: 8000 });
+    expect(container.querySelectorAll('header')).toHaveLength(1);
+    expect(studio.closest('[data-role="app-header"]')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'View' })).toBeNull();
+    expect(screen.getByTestId('lab-activity-chip')).toBeTruthy();
+    // PoF is a UE game, so its bridge shows (a Godot or web game has none: the header test covers that).
+    expect(screen.getByRole('button', { name: /Bridge Doctor/ })).toBeTruthy();
+    fireEvent.click(screen.getByTestId('lab-overflow'));
+    for (const id of ['lab-search-open', 'lab-route-status']) expect(screen.getByTestId(id)).toBeTruthy();
+    for (const name of ['+ One-shot', 'Legacy shell']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    fireEvent.click(screen.getByTestId('lab-view-production'));
+    expect(screen.getByRole('group', { name: 'View' })).toBeTruthy();
+    expect(screen.queryByTestId('floor-app')).toBeNull();
   });
 });

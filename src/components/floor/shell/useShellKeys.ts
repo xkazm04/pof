@@ -10,9 +10,12 @@
  * The FloorApp mounts before any surface, so its listener runs first: Find, when open, takes its keys before a surface
  * below it sees them (the `find` scope is modal).
  */
-import { useFloorKeys, type KeyHandlers } from '../keys';
+import { FLOOR_BINDINGS, useFloorKeys, type KeyHandlers } from '../keys';
 import type { KeyScope, KeySurface } from '../keys';
 import type { FloorAt } from '@/lib/floor/url';
+
+/** The games a number key opens: what the keymap binds, never a list of its own. */
+const GAME_KEYS: readonly number[] = [...new Set(FLOOR_BINDINGS.filter((b) => b.action.startsWith('game.switch.')).map((b) => Number(b.action.slice(12))))];
 
 export interface ShellKeyActions {
   openFind: () => void;
@@ -44,8 +47,8 @@ export function useShellKeys(at: FloorAt, findOpen: boolean, loreRoom: boolean, 
   const ctx = shellScopes(at, findOpen, loreRoom);
   const top = ctx.scopes[ctx.scopes.length - 1];
   const h: KeyHandlers = { 'find.open': a.openFind };
-  // `?` shows the plan's Key on the plan and in a room; the Desk and the Hall show their own shortcuts.
-  if (top === 'map' || top === 'room') h.help = a.help;
+  // `?` lists the keys of the open place; the Hall shows its own list.
+  if (top === 'map' || top === 'room' || top === 'item') h.help = a.help;
   if (top === 'map') {
     Object.assign(h, {
       'map.back': a.mapBack, 'demo.toggle': a.demo, 'zoom.in': () => a.zoom('in'), 'zoom.out': () => a.zoom('out'), 'zoom.fit': () => a.zoom('fit'),
@@ -53,7 +56,7 @@ export function useShellKeys(at: FloorAt, findOpen: boolean, loreRoom: boolean, 
       'map.open': a.open,
     } satisfies KeyHandlers);
   }
-  if (top === 'map' || top === 'room') for (const n of [1, 2, 3]) h[`game.switch.${n}`] = () => a.switchGame(n);
+  if (top === 'map' || top === 'room') for (const n of GAME_KEYS) h[`game.switch.${n}`] = () => a.switchGame(n);
   if (top === 'room') Object.assign(h, { 'room.back': a.roomBack, 'demo.toggle': a.demo, 'room.prev': () => a.roomStep(-1), 'room.next': () => a.roomStep(1) } satisfies KeyHandlers);
   if (top === 'find') {
     Object.assign(h, {

@@ -11,6 +11,8 @@ import { decodeAt, encodeAt, type FloorAt } from '@/lib/floor/url';
 
 export const NAV_EVENT = 'pof:floor-nav';
 const DEPTH = 'floorDepth';
+/** The place the entry was pushed from (`''` = the plan), so a named way back knows whether Back leads there. */
+const FROM = 'floorFrom';
 
 function subscribe(cb: () => void): () => void {
   window.addEventListener('popstate', cb);
@@ -48,10 +50,10 @@ const depth = (): number => {
 };
 
 export function navigate(at: FloorAt, mode: 'push' | 'replace' = 'push'): void {
-  const href = hrefWithAt(at);
+  const href = hrefWithAt(at), from = readAt();
   const prev: unknown = window.history.state;
   const base = prev && typeof prev === 'object' ? { ...(prev as Record<string, unknown>) } : {};
-  if (mode === 'push') window.history.pushState({ ...base, [DEPTH]: depth() + 1 }, '', href);
+  if (mode === 'push') window.history.pushState({ ...base, [DEPTH]: depth() + 1, [FROM]: from }, '', href);
   else window.history.replaceState({ ...base, [DEPTH]: depth() }, '', href);
   window.dispatchEvent(new Event(NAV_EVENT));
 }
@@ -60,6 +62,18 @@ export function navigate(at: FloorAt, mode: 'push' | 'replace' = 'push'): void {
 export function navigateBack(parent: FloorAt): void {
   if (depth() > 0) window.history.back();
   else navigate(parent, 'replace');
+}
+
+/**
+ * To a NAMED place above the open one (a button that carries the room's name): Back when the entry before this one is
+ * that place, else this entry becomes it. After a link from one record to another, Back leads to the first record;
+ * the button still leads to the room it names.
+ */
+export function navigateUp(to: FloorAt): void {
+  const st: unknown = window.history.state;
+  const from = st && typeof st === 'object' && FROM in st ? (st as Record<string, unknown>)[FROM] : null;
+  if (depth() > 0 && from === (encodeAt(to) ?? '')) window.history.back();
+  else navigate(to, 'replace');
 }
 
 /** The layer above a place: item -> room -> plan; the Hall -> plan. */

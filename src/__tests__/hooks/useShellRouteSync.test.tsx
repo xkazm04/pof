@@ -88,7 +88,7 @@ describe('Back undoes a shell flip', () => {
     const push = vi.spyOn(window.history, 'pushState');
     render(<LayoutLab />);
     // "Legacy shell" lives in the header's More menu since spark game-cockpit; opening it touches no history.
-    fireEvent.click(screen.getByTestId('lab-overflow'));
+    fireEvent.click(await screen.findByTestId('lab-overflow', {}, { timeout: 8000 }));
     replace.mockClear();
     push.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Legacy shell' }));

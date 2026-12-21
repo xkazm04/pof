@@ -4,15 +4,16 @@
  * The page footer (owner: "C/1's ... footer"). On the plan: the wing legend with counts, the honesty legend with
  * counts (drawing, glyph, word; pressing one shows only those rooms), agent holds, the bar key, the demo-agents
  * toggle, the zoom control as an Overview / Plan / Detail segmented switch, and the Key. In a room: the way back, the
- * wing, and the previous / next room of the wing. When the chips do not fit, the headings go first, then the bar key,
- * then the wing names: measured on resize, never per frame.
+ * wing with the room's place in it, and the previous / next room. When the chips do not fit, the headings go first, then
+ * the wings (the plan's own signs carry the same names and counts), then the bar key: measured on resize, never per frame.
  */
-import { useLayoutEffect, useRef } from 'react';
+import { memo, useLayoutEffect, useRef } from 'react';
 import f from './Footer.module.css';
 import { KEY_BAR, SegBar, Swatch } from '../plan/bars';
 import { ArtImg } from '../plan/pictures';
 import { LEVELS, LEVEL, type Level } from '../plan/geometry';
 import { AREA_STATE, AREA_STATES, type AreaState } from '@/lib/floor/states';
+import { useZoom, type ZoomStore } from './zoomStore';
 import type { ArtResolver } from '../plan/symbols';
 import type { Lens } from '../plan/types';
 
@@ -45,8 +46,7 @@ export type FooterProps = {
     wingFocus: string | null;
     demo: boolean;
     demoAvailable: boolean;
-    level: Level;
-    zoomRatio: number;
+    zoom: ZoomStore;
     onLens: (l: Lens) => void;
     onWing: (g: string) => void;
     onDemo: () => void;
@@ -55,10 +55,12 @@ export type FooterProps = {
   }
   | {
     mode: 'room';
-    wing: { id: string; label: string } | null;
+    wing: { id: string; label: string; place?: string } | null;
     prev?: { id: string; label: string; symbol: string; state: AreaState };
     next?: { id: string; label: string; symbol: string; state: AreaState };
     art: ArtResolver;
+    /** What Esc does here, in words ("Floor Plan", "Stripboard", "Clear selection"); the button does the same. */
+    esc: string;
     onBack: () => void;
     onRoom: (id: string) => void;
   }
@@ -68,7 +70,29 @@ function KeyBar() {
   return <span className={f.key}><SegBar p={KEY_BAR} />done {'\u00B7'} in progress {'\u00B7'} to do</span>;
 }
 
-export function Footer(p: FooterProps) {
+/** Reads the plan's zoom itself: zooming re-renders these buttons and nothing else. */
+function ZoomControl({ store, onLevel, onZoom }: { store: ZoomStore; onLevel: (l: Level) => void; onZoom: (dir: 'in' | 'out' | 'fit') => void }) {
+  const { level, ratio } = useZoom(store);
+  return (
+    <div className={f.zoom} role="group" aria-label="Zoom">
+      <button type="button" className={f.zbtn} aria-label="Zoom out" title={'Zoom out (\u2212)'} onClick={() => onZoom('out')}>
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+      </button>
+      <div className={f.zseg} role="group" aria-label="Zoom level" data-role="app-zoom-segment">
+        {LEVELS.map((l) => <button key={l} type="button" data-level={l} aria-pressed={level === l} title={LEVEL_TITLE[l]} onClick={() => onLevel(l)}>{ICO[l]}<span className={f.zw}>{LEVEL.word[l]}</span></button>)}
+      </div>
+      <button type="button" className={f.zbtn} aria-label="Zoom in" title="Zoom in (+)" onClick={() => onZoom('in')}>
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M8 3v10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+      </button>
+      <span className={f.zread} aria-live="off">{Math.abs(ratio - 1) < 0.03 ? 'Fit' : `${Math.round(ratio * 100)}%`}</span>
+      <button type="button" className={`${f.zbtn} ${f.zfit}`} aria-label="Fit the whole building" title="Fit (0)" onClick={() => onZoom('fit')}>
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </button>
+    </div>
+  );
+}
+
+export const Footer = memo(function Footer(p: FooterProps) {
   const ref = useRef<HTMLElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const shape = p.mode === 'plan' ? `${p.wings.length}|${AREA_STATES.map((k) => p.census[k]).join(',')}|${p.attention.blocked}${p.attention.needs}${p.attention.held}` : 'room';
@@ -76,7 +100,7 @@ export function Footer(p: FooterProps) {
     const el = ref.current, sc = scroll.current;
     if (!el || !sc || p.mode !== 'plan') { if (el) el.dataset.fit = ''; return; }
     const fit = () => {
-      const steps = ['tight', 'tighter', 'tightest'];
+      const steps = ['tight', 'nowings', 'nokey', 'tightest', 'icons'];
       el.dataset.fit = '';
       for (let i = 0; i < steps.length && sc.scrollWidth > sc.clientWidth + 1; i++) el.dataset.fit = steps.slice(0, i + 1).join(' ');
     };
@@ -102,8 +126,8 @@ export function Footer(p: FooterProps) {
     return (
       <footer ref={ref} className={f.foot} data-role="app-footer">
         <div ref={scroll} className={f.scroll}>
-          <button type="button" className={`${f.chip} ${f.nav}`} onClick={p.onBack}><kbd className={f.kbd}>Esc</kbd><span>Back to the floor plan</span></button>
-          {p.wing && <span className={f.pos} data-wing={p.wing.id}><i />{p.wing.label} wing</span>}
+          <button type="button" className={`${f.chip} ${f.nav}`} onClick={p.onBack}><kbd className={f.kbd}>Esc</kbd><span>{p.esc}</span></button>
+          {p.wing && <span className={f.pos} data-wing={p.wing.id}><i />{p.wing.label} wing{p.wing.place && <small>{p.wing.place}</small>}</span>}
           <span className={f.sp} />
           {p.prev && p.prev.id !== p.next?.id && nav(p.prev, -1)}
           {p.next && nav(p.next, 1)}
@@ -116,7 +140,7 @@ export function Footer(p: FooterProps) {
   return (
     <footer ref={ref} className={f.foot} data-role="app-footer">
       <div ref={scroll} className={f.scroll}>
-        <div className={f.group} role="group" aria-label="Wings: press one to frame it">
+        <div className={`${f.group} ${f.wings}`} role="group" aria-label="Wings: press one to frame it">
           <span className={f.h}>Wings</span>
           {p.wings.map((w) => (
             <button key={w.id} type="button" className={`${f.chip} ${f.wing}`} data-wing={w.id} aria-pressed={p.wingFocus === w.id} title={`Frame the ${w.long} wing`} onClick={() => p.onWing(w.id)}>
@@ -147,23 +171,9 @@ export function Footer(p: FooterProps) {
             <span className={f.tsw} aria-hidden="true"><i /></span><span className={f.dl}>Demo agents</span><span className={f.dlS}>Demo</span>
           </button>
         )}
-        <div className={f.zoom} role="group" aria-label="Zoom">
-          <button type="button" className={f.zbtn} aria-label="Zoom out" title={'Zoom out (\u2212)'} onClick={() => p.onZoom('out')}>
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-          </button>
-          <div className={f.zseg} role="group" aria-label="Zoom level" data-role="app-zoom-segment">
-            {LEVELS.map((l) => <button key={l} type="button" data-level={l} aria-pressed={p.level === l} title={LEVEL_TITLE[l]} onClick={() => p.onLevel(l)}>{ICO[l]}{LEVEL.word[l]}</button>)}
-          </div>
-          <button type="button" className={f.zbtn} aria-label="Zoom in" title="Zoom in (+)" onClick={() => p.onZoom('in')}>
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M8 3v10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-          </button>
-          <span className={f.zread} aria-live="off">{Math.abs(p.zoomRatio - 1) < 0.03 ? 'Fit' : `${Math.round(p.zoomRatio * 100)}%`}</span>
-          <button type="button" className={`${f.zbtn} ${f.zfit}`} aria-label="Fit the whole building" title="Fit (0)" onClick={() => p.onZoom('fit')}>
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </button>
-        </div>
+        <ZoomControl store={p.zoom} onLevel={p.onLevel} onZoom={p.onZoom} />
         {keyBtn}
       </div>
     </footer>
   );
-}
+});

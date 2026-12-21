@@ -1,0 +1,41 @@
+'use client';
+
+/**
+ * The first paint in the game's own look. A game's theme is a server read, so a page used to open in the universal
+ * blue and turn into the game's colours a second later. The last theme each game showed is remembered in this browser
+ * as plain CSS declarations; the next visit paints with it at once (an inline script does it before React starts), and
+ * the real theme replaces it when it arrives. A theme the owner switched off stays off.
+ */
+import { FLOOR_THEME_TOKEN_NAMES, themeValueProblem, type PofTheme } from '@pof-std/contracts';
+
+const KEY = 'poof.floor.paint.';
+const OFF = 'poof.floor.theme-off';
+const KNOWN: ReadonlySet<string> = new Set(FLOOR_THEME_TOKEN_NAMES);
+
+const read = (key: string): string | null => { try { return window.localStorage.getItem(key); } catch { return null; } };
+const write = (key: string, value: string | null): void => {
+  try { if (value === null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, value); } catch { /* blocked storage: the next visit opens in the universal look */ }
+};
+
+export function rememberPaint(gameId: string, theme: PofTheme | null): void {
+  const css = theme ? Object.entries(theme.tokens).filter(([n, v]) => KNOWN.has(n) && themeValueProblem(v) === null).map(([n, v]) => `--${n}:${v}`).join(';') : null;
+  if (read(KEY + gameId) !== css) write(KEY + gameId, css);
+}
+
+/** Whether the owner left the game theme switched off. */
+export const themeSwitchedOff = (): boolean => typeof window !== 'undefined' && read(OFF) === '1';
+export const rememberThemeSwitch = (on: boolean): void => write(OFF, on ? null : '1');
+
+/** Paints `el` with the game's remembered look; returns the undo. */
+export function applyPaint(gameId: string, el: HTMLElement): () => void {
+  const css = themeSwitchedOff() ? null : read(KEY + gameId);
+  if (!css) return () => {};
+  el.style.cssText = css;
+  return () => { el.style.cssText = ''; };
+}
+
+/**
+ * Runs while the server's HTML is parsed, before the first paint: the element before the script takes the game's
+ * remembered look, and the skeleton of the layer the address names. An address of another view hides the frame.
+ */
+export const PAINT_SCRIPT = `(function(){try{var e=document.currentScript.parentElement,q=new URLSearchParams(location.search),v=q.get('v');if(v&&v!=='cockpit'&&v!=='game'){e.style.visibility='hidden';return}var a=q.get('at')||'';e.dataset.layer=!a?'plan':a.split('/')[0]==='hall'?'hall':a.indexOf('/')>0?'item':'room';var g=q.get('g')||'pof';var c=localStorage.getItem('${OFF}')==='1'?null:localStorage.getItem('${KEY}'+g);if(c)e.style.cssText=c}catch(x){}})()`;

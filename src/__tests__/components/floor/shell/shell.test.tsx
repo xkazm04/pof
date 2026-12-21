@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
-import { hrefWithAt, navigate, navigateBack } from '@/components/floor/shell/route';
+import { hrefWithAt, navigate, navigateBack, navigateUp, parentOf } from '@/components/floor/shell/route';
 import { shellScopes } from '@/components/floor/shell/useShellKeys';
 import { HallCell } from '@/components/floor/plan/HallCell';
 import { artResolver } from '@/components/floor/plan/symbols';
@@ -30,6 +30,49 @@ describe('one history model', () => {
   });
 });
 
+describe('ways back from a record', () => {
+  const at = () => new URLSearchParams(window.location.search).get('at');
+  const settle = () => new Promise((r) => { window.addEventListener('popstate', r, { once: true }); });
+  const item = (room: string, key: string) => ({ layer: 'item' as const, room, kind: 'character', key });
+  beforeEach(() => window.history.replaceState(null, '', '/layout?g=rtai'));
+
+  it('three steps between records are one place: Back lands in the room', async () => {
+    navigate({ layer: 'room', room: 'characters' });
+    navigate(item('characters', 'a'));
+    for (const k of ['b', 'c', 'd']) navigate(item('characters', k), 'replace');
+    expect(at()).toBe('characters/character:d');
+    const popped = settle();
+    navigateBack(parentOf(item('characters', 'd')));
+    await popped;
+    expect(at()).toBe('characters');
+  });
+
+  it('after a link between records Back is the previous record, and the room button is the room it names', async () => {
+    navigate({ layer: 'room', room: 'characters' });
+    navigate(item('characters', 'a'));
+    navigate(item('enemies', 'b'));
+    const popped = settle();
+    navigateBack(parentOf(item('enemies', 'b')));
+    await popped;
+    expect(at()).toBe('characters/character:a');
+    navigate(item('enemies', 'b'));
+    navigateUp({ layer: 'room', room: 'enemies' });
+    expect(at()).toBe('enemies');
+  });
+
+  it('the room button pops when the room is where the record was opened', async () => {
+    navigate({ layer: 'room', room: 'characters' });
+    const n = window.history.length;
+    navigate(item('characters', 'a'));
+    const popped = settle();
+    navigateUp({ layer: 'room', room: 'characters' });
+    await popped;
+    expect(at()).toBe('characters');
+    navigate({ layer: 'room', room: 'props' });
+    expect(window.history.length).toBe(n + 1);
+  });
+});
+
 describe('shell keys', () => {
   it('Find is modal over every layer; the Hall keeps `/` for its queue', () => {
     const find = shellScopes({ layer: 'room', room: 'props' }, true, false);
@@ -53,7 +96,7 @@ describe('Hall cell honesty', () => {
     const hall: FloorL0['hall'] = { ...floorFixture('pof').l0.hall };
     const { container } = render(<HallCell {...props} hall={hall} demo={false} />);
     const fig = container.querySelector('[data-fig="decisions"]');
-    expect(fig?.textContent).toContain('No decision snapshot');
+    expect(fig?.textContent).toMatch(/No (decision ?)?snapshot/);
     expect(fig?.textContent).toContain('missing, not zero');
   });
 

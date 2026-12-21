@@ -4,9 +4,14 @@
  * The Floor Plan v2 root (port WP-U1): header, the layer the address names, footer. Routing reads `g` and `at`
  * through `@/lib/floor/url` (one history model, `shell/route.ts`): the plan, a room (`RoomPage`, or `LoreBoard` for
  * the lore room), a record (`L2Page`) or the Hall (`HallApp`). Data comes through one `FloorSource` per game
- * (`shell/sources.ts`); the game's own theme applies through `applyTheme` (Studio dark never applies, decision 4).
+ * (`shell/sources.ts`); the game's own theme applies through `applyTheme` (Studio dark never applies, decision 4), and
+ * until it arrives the page wears the look this game had last time (`shell/paint.ts`).
+ *
+ * Every layer is memoised and every callback it gets keeps its identity (`useStable`), so typing in Find, zooming and
+ * messages re-render only the part that shows them. The last room stays mounted, hidden, under its records: Back finds
+ * its scroll, its filters and the row that was open.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import './tokens/tokens.generated.css';
 import styles from './FloorApp.module.css';
 import { applyTheme } from './tokens/applyTheme';
@@ -14,63 +19,85 @@ import { Header } from './shell/Header';
 import { Footer } from './shell/Footer';
 import { KeysDialog } from './shell/KeysDialog';
 import { ProposeMenu, type ProposeAt } from './shell/ProposeMenu';
+import { FloorBoot, FloorError, LayerSkeleton } from './shell/Boot';
+import { Toast, type ToastHandle } from './shell/Toast';
+import { createZoomStore } from './shell/zoomStore';
+import { applyPaint, rememberPaint, rememberThemeSwitch, themeSwitchedOff } from './shell/paint';
+import { placeTitle, usePageTitle } from './shell/pageTitle';
+import { isLoreRecord, useRecordName } from './shell/recordName';
+import { useStable } from './shell/useStable';
 import { useGameTabs } from './shell/games';
-import { navigate, navigateBack, parentOf, useFloorAt } from './shell/route';
+import { navigate, navigateBack, navigateUp, parentOf, useFloorAt } from './shell/route';
 import { useFloorData } from './shell/sources';
+import { prefetchRoom } from './data/prefetch';
 import { useShellKeys } from './shell/useShellKeys';
 import { BarDefs } from './plan/bars';
 import { buildPlanModel } from './plan/model';
 import { census } from './plan/summary';
 import { artResolver } from './plan/symbols';
-import PlanView, { type PlanHandle } from './plan/PlanView';
+import PlanSurface, { type PlanHandle } from './plan/PlanView';
 import type { HallFig } from './plan/HallCell';
 import type { Level } from './plan/geometry';
 import type { Lot } from './plan/draft';
 import type { Lens } from './plan/types';
 import { FindDialog, type FindHandle } from './find/FindDialog';
 import type { FindDoc } from './find/findIndex';
-import RoomPage from './rooms/RoomPage';
-import LoreBoard, { type LoreSelection } from './lore/LoreBoard';
-import L2Page from './l2/L2Page';
-import HallApp from './hall/HallApp';
+import RoomSurface from './rooms/RoomPage';
+import LoreSurface, { type LoreSelection } from './lore/LoreBoard';
+import RecordSurface from './l2/L2Page';
+import HallSurface from './hall/HallApp';
 import { LORE_SELECTION_KINDS, type FloorAt, type HallKind } from '@/lib/floor/url';
 import { useActiveGameStore } from '@/stores/activeGameStore';
 
 export interface FloorAppProps {
-  gameId: string;
+  /** `null` = not known yet (the server's render, or a link whose game is still being looked up). */
+  gameId: string | null;
   title: string;
 }
+
+const PlanView = memo(PlanSurface);
+const RoomPage = memo(RoomSurface);
+const LoreBoard = memo(LoreSurface);
+const L2Page = memo(RecordSurface);
+const HallApp = memo(HallSurface);
 
 const LORE_ROOM = 'codex';
 const loreKinds: readonly string[] = LORE_SELECTION_KINDS;
 
 export default function FloorApp({ gameId, title }: FloorAppProps) {
+  const [attempt, setAttempt] = useState(0);
+  if (!gameId) return <FloorBoot />;
+  return <FloorGame key={attempt} gameId={gameId} title={title} onRetry={() => setAttempt((n) => n + 1)} />;
+}
+
+function FloorGame({ gameId, title, onRetry }: { gameId: string; title: string; onRetry: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const plan = useRef<PlanHandle>(null);
   const find = useRef<FindHandle>(null);
   const at = useFloorAt();
   const picked = useFloorData(gameId);
   const games = useGameTabs();
-  const [themeOn, setThemeOn] = useState(true);
+  const [themeOn, setThemeOn] = useState(() => !themeSwitchedOff());
   const [demo, setDemo] = useState(false);
   const [lens, setLens] = useState<Lens>(null);
   const [wingFocus, setWingFocus] = useState<string | null>(null);
-  const [level, setLevel] = useState<Level>('plan');
-  const [zoomRatio, setZoomRatio] = useState(1);
+  const [zoom] = useState(createZoomStore);
   const [keysOpen, setKeysOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [propose, setPropose] = useState<ProposeAt | null>(null);
-  const [toast, setToast] = useState<{ text: string; n: number } | null>(null);
+  const toast = useRef<ToastHandle>(null);
   const [reveal, setReveal] = useState<{ room: string; style: CSSProperties } | null>(null);
   const [lore, setLore] = useState<{ gameId: string; has: boolean } | null>(null);
-  const toastTimer = useRef<number | null>(null);
 
   const ok = picked?.ok ? picked : null;
   const theme = ok?.theme ?? null;
-  useEffect(() => {
+  const loaded = !!ok;
+  useLayoutEffect(() => {
     const el = root.current;
-    return el ? applyTheme(themeOn ? theme : null, el) : undefined;
-  }, [theme, themeOn]);
+    if (!el) return;
+    return loaded ? applyTheme(themeOn ? theme : null, el) : applyPaint(gameId, el);
+  }, [theme, themeOn, loaded, gameId]);
+  useEffect(() => { if (ok?.mode === 'api' && !ok.themeError) rememberPaint(gameId, ok.theme); }, [ok, gameId]);
   const model = useMemo(() => (ok ? buildPlanModel(ok.l0) : null), [ok]);
   const art = useMemo(() => artResolver(themeOn ? theme : null, (p) => (ok ? ok.source.mediaUrl(gameId, p) : p)), [theme, themeOn, ok, gameId]);
   const img = useCallback((p: string) => (ok ? ok.source.mediaUrl(gameId, p) : p), [ok, gameId]);
@@ -88,19 +115,28 @@ export default function FloorApp({ gameId, title }: FloorAppProps) {
   const inLore = loreAt && (hasLore || !ok?.l0.areas.find((a) => a.id === LORE_ROOM)?.health);
   const roomShown = at.layer === 'room' || inLore;
 
-  const say = useCallback((text: string) => {
-    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
-    setToast((t) => ({ text, n: (t?.n ?? 0) + 1 }));
-    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
-  }, []);
-  useEffect(() => () => { if (toastTimer.current !== null) window.clearTimeout(toastTimer.current); }, []);
+  const say = useCallback((text: string) => toast.current?.say(text), []);
+
+  // The plan mounts when it is first needed (a link into a room does not build the plan behind it) and then stays.
+  const [planSeen, setPlanSeen] = useState(at.layer === 'plan');
+  if (at.layer === 'plan' && !planSeen) setPlanSeen(true);
+  const [kept, setKept] = useState<string | null>(null);
+  const roomId = at.layer === 'room' && !inLore ? at.room : null;
+  if (roomId && kept !== roomId) setKept(roomId);
 
   // Coming back to the plan from a room or the Hall: focus and ping what was open (Esc and Back alike).
   const lastAt = useRef<FloorAt>(at);
+  const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const was = lastAt.current;
     lastAt.current = at;
-    if (at.layer === 'plan' && was.layer !== 'plan') plan.current?.returnTo(was.layer === 'hall' ? { hall: true } : { room: was.room });
+    if (was === at) return;
+    if (at.layer === 'plan') { if (was.layer !== 'plan') plan.current?.returnTo(was.layer === 'hall' ? { hall: true } : { room: was.room }); return; }
+    // Focus follows the place: back to the control that opened the record, else into the new layer, never onto the page.
+    const from = opener.current;
+    if (at.layer === 'room' && was.layer === 'item' && was.room === at.room && from?.isConnected) { from.focus({ preventScroll: true }); return; }
+    const el = document.activeElement;
+    if (!el || el === document.body || el.closest('[inert]')) root.current?.querySelector<HTMLElement>('[data-current-layer]')?.focus({ preventScroll: true });
   }, [at]);
 
   const openRoom = useCallback((room: string, rect: DOMRect | null) => {
@@ -116,27 +152,30 @@ export default function FloorApp({ gameId, title }: FloorAppProps) {
     setKeysOpen(false); setPropose(null);
     navigate(fig === 'agents' ? { layer: 'hall', item: { kind: 'section', id: 'agents' } } : { layer: 'hall' });
   }, []);
-  const toPlan = useCallback(() => (at.layer === 'item' ? navigate({ layer: 'plan' }, 'replace') : navigateBack(parentOf(at))), [at]);
-  const back = useCallback(() => navigateBack(parentOf(at)), [at]);
-  const onOpen = useCallback((room: string, kind?: string, key?: string) => {
+  const toPlan = useStable(() => (at.layer === 'item' ? navigate({ layer: 'plan' }, 'replace') : navigateBack(parentOf(at))));
+  const back = useStable(() => navigateBack(parentOf(at)));
+  const upToRoom = useCallback((room: string) => navigateUp({ layer: 'room', room }), []);
+  /** Opening pushes one entry; `replace` = stepping between records, which is one place however many steps it takes. */
+  const onOpen = useCallback((room: string, kind?: string, key?: string, opts?: { replace?: boolean }) => {
     setReveal(null);
-    navigate(kind && key ? { layer: 'item', room, kind, key } : { layer: 'room', room });
+    if (kind && !opts?.replace && document.activeElement instanceof HTMLElement && !document.activeElement.closest('[data-testid="floor-l2"]')) opener.current = document.activeElement;
+    navigate(kind && key ? { layer: 'item', room, kind, key } : { layer: 'room', room }, opts?.replace ? 'replace' : 'push');
   }, []);
 
   const artUrl = useCallback((key: string) => art(key).src, [art]);
   const onRoom = useCallback((room: string) => { setReveal(null); navigate({ layer: 'room', room }, 'replace'); }, []);
   // A lore selection lives in the address (`at=codex/<kind>:<key>`); selecting replaces, never grows history.
-  const onLoreSelect = useCallback((sel: LoreSelection | null) => {
+  const onLoreSelect = useStable((sel: LoreSelection | null) => {
     if (at.layer !== 'room' && at.layer !== 'item') return;
     navigate(sel ? { layer: 'item', room: at.room, kind: sel.kind, key: sel.key } : { layer: 'room', room: at.room }, 'replace');
-  }, [at]);
-  const switchGame = useCallback((id: string) => {
+  });
+  const switchGame = useStable((id: string) => {
     if (id === gameId) return;
-    setLens(null); setWingFocus(null); setDemo(false); setKeysOpen(false); setPropose(null);
+    setLens(null); setWingFocus(null); setDemo(false); setKeysOpen(false); setPropose(null); setKept(null); opener.current = null;
     if (at.layer !== 'hall' && at.layer !== 'plan') navigate({ layer: 'plan' }, 'replace');
     else if (at.layer === 'hall' && at.item) navigate({ layer: 'hall' }, 'replace');
     useActiveGameStore.getState().setGame(id);
-  }, [gameId, at]);
+  });
 
   const roomNeighbours = useMemo(() => {
     if (!model || !roomShown || (at.layer !== 'room' && at.layer !== 'item')) return null;
@@ -145,7 +184,7 @@ export default function FloorApp({ gameId, title }: FloorAppProps) {
     const list = model.plan.rooms.filter((r) => r.group === cur.group).sort((a, b) => a.y - b.y || a.x - b.x);
     const i = list.indexOf(cur);
     const pick = (r: (typeof list)[number]) => ({ id: r.id, label: r.s.label, symbol: r.s.symbol, state: r.s.state });
-    return { group: cur.group, n: list.length, prev: pick(list[(i - 1 + list.length) % list.length]), next: pick(list[(i + 1) % list.length]) };
+    return { group: cur.group, n: list.length, i, prev: pick(list[(i - 1 + list.length) % list.length]), next: pick(list[(i + 1) % list.length]) };
   }, [model, at, roomShown]);
   const roomStep = useCallback((dir: -1 | 1) => {
     const nb = roomNeighbours;
@@ -154,32 +193,33 @@ export default function FloorApp({ gameId, title }: FloorAppProps) {
     navigate({ layer: 'room', room: (dir < 0 ? nb.prev : nb.next).id }, 'replace');
   }, [roomNeighbours]);
 
-  const toggleTheme = useCallback(() => {
+  const toggleTheme = useStable(() => {
     if (!theme) return;
-    say(themeOn ? 'Universal theme: the game\u2019s tokens are off.' : `Game theme on: ${theme.label ?? 'the game\u2019s theme'}, ${Object.keys(theme.tokens).length} tokens.`);
+    say(themeOn ? 'Showing Poof\u2019s own look. Switch back for the game\u2019s.' : `Showing the game\u2019s own look${theme.label ? `: ${theme.label}` : ''}.`);
+    rememberThemeSwitch(!themeOn);
     setThemeOn(!themeOn);
-  }, [theme, themeOn, say]);
+  });
   const toggleDemo = useCallback(() => setDemo((d) => (ok?.l0.hall.workingAgents.demo ? !d : false)), [ok]);
-  const onLens = useCallback((l: Lens) => { setLens(l); if (l && level === 'overview') plan.current?.goLevel('plan'); }, [level]);
+  const onLens = useCallback((l: Lens) => { setLens(l); if (l && zoom.get().level === 'overview') plan.current?.goLevel('plan'); }, [zoom]);
   const openFind = useCallback(() => { setKeysOpen(false); setPropose(null); setFindOpen(true); }, []);
-  const onFound = useCallback((d: FindDoc) => {
+  const onFound = useStable((d: FindDoc) => {
     setFindOpen(false);
     setReveal(null);
     if (d.g !== gameId) { navigate(d.at, 'replace'); useActiveGameStore.getState().setGame(d.g); return; }
     navigate(d.at, at.layer === 'plan' ? 'push' : 'replace');
-  }, [gameId, at]);
+  });
   const onPropose = useCallback((rect: DOMRect, lot?: Lot) => {
     setKeysOpen(false);
     setPropose((p) => (p && !lot ? null : {
-      left: Math.max(10, Math.min(window.innerWidth - 340, lot ? rect.right + 8 : rect.right - 330)),
-      top: Math.max(10, Math.min(window.innerHeight - 300, lot ? rect.top : rect.bottom + 8)),
+      left: Math.max(10, Math.min(window.innerWidth - 350, lot ? rect.right + 8 : rect.right - 340)),
+      top: Math.max(10, Math.min(window.innerHeight - 330, lot ? rect.top : rect.bottom + 8)),
       ...(lot ? { lot: { x: lot.x, y: lot.y } } : {}),
     }));
   }, []);
 
   useShellKeys(at, findOpen, inLore, {
     openFind,
-    help: () => { setPropose(null); setKeysOpen((k) => !k); },
+    help: () => toggleKeys(),
     mapBack: () => {
       if (keysOpen) { setKeysOpen(false); return; }
       if (propose) { setPropose(null); return; }
@@ -188,7 +228,7 @@ export default function FloorApp({ gameId, title }: FloorAppProps) {
     },
     switchGame: (n) => { const g = games[n - 1]; if (g) switchGame(g.id); },
     demo: toggleDemo,
-    zoom: (dir) => { if (dir === 'fit') plan.current?.fit(); else if (dir === 'in') plan.current?.zoomIn(); else plan.current?.zoomOut(); },
+    zoom: (dir) => zoomBy(dir),
     move: (key) => {
       const el = document.activeElement;
       const tab = el instanceof HTMLElement ? el.closest<HTMLElement>('[role="tab"][data-game]') : null;
@@ -221,71 +261,88 @@ export default function FloorApp({ gameId, title }: FloorAppProps) {
     held: [...(model?.flags.values() ?? [])].filter((f) => f.held > 0).length,
   }), [sums, model]);
 
+  // Esc walks one step back; a button that names the room goes to that room.
+  const recordNav = useMemo(() => ({ onBack: back, onRoom: () => { if (at.layer === 'item') upToRoom(at.room); } }), [back, upToRoom, at]);
+  const itemName = useRecordName(ok?.source ?? null, gameId, at, inLore);
+  // A lore row that is only selected is a state of the board: the place is still the room, and Esc clears the selection.
+  const loreSelected = inLore && at.layer === 'item' && !isLoreRecord(at);
+  const esc = loreSelected ? 'Clear selection' : inLore && at.layer === 'item' ? 'Stripboard' : 'Floor Plan';
+  const onEsc = useStable(() => { if (loreSelected) onLoreSelect(null); else back(); });
+  usePageTitle(placeTitle(loreSelected ? { layer: 'room', room: LORE_ROOM } : at, ok?.l0.meta.title ?? title, crumbRoom?.label, itemName));
+  const selection = useMemo(() => (at.layer === 'item' ? { kind: at.kind as LoreSelection['kind'], key: at.key } : null), [at]);
+  const footWing = useMemo(() => (wingInfo ? { id: wingInfo.id, label: wingInfo.label, ...(roomNeighbours ? { place: `${roomNeighbours.i + 1} of ${roomNeighbours.n}` } : {}) } : null), [wingInfo, roomNeighbours]);
+  const planCensus = useMemo(() => (model ? census(model.sums) : null), [model]);
+  const toggleKeys = useCallback(() => { setPropose(null); setKeysOpen((k) => !k); }, []);
+  const onLot = useCallback((lot: Lot, rect: DOMRect) => onPropose(rect, lot), [onPropose]);
+  const onIntent = useCallback((room: string) => { if (ok) prefetchRoom(ok.source, gameId, room); }, [ok, gameId]);
+  const onLevel = useCallback((level: Level) => zoom.set({ level }), [zoom]);
+  const onRatio = useCallback((ratio: number) => zoom.set({ ratio }), [zoom]);
+  const demoOff = useCallback(() => setDemo(false), []);
+  const toWing = useCallback((g: string) => plan.current?.toggleWing(g), []);
+  const goLevel = useCallback((l: Level) => plan.current?.goLevel(l), []);
+  const zoomBy = useCallback((d: 'in' | 'out' | 'fit') => { if (d === 'fit') plan.current?.fit(); else if (d === 'in') plan.current?.zoomIn(); else plan.current?.zoomOut(); }, []);
+  const toDecisions = useCallback(() => openHall('decisions'), [openHall]);
+  const onHallItem = useCallback((item: { kind: HallKind; id: string } | null) => navigate(item ? { layer: 'hall', item } : { layer: 'hall' }, 'replace'), []);
+
   const surfaceProps = ok ? { source: ok.source, gameId } : null;
   const hallItem = at.layer === 'hall' ? at.item : undefined;
   return (
     <div ref={root} data-floor-theme="universal" data-testid="floor-app" data-layer={at.layer} data-foot={at.layer === 'plan' || roomShown || undefined} className={styles.root}>
       <BarDefs />
       <Header at={at} gameId={gameId} games={games} proposeOpen={!!propose}
-        crumb={{ ...(wingInfo ? { wing: { id: wingInfo.id, label: wingInfo.label } } : {}), ...(crumbRoom ? { room: { id: crumbRoom.id, label: crumbRoom.label } } : {}) }}
-        theme={{ available: !!theme, on: themeOn, label: theme?.label ?? '', reason: !ok ? 'Reading the game\u2026' : !theme ? 'This game has no theme of its own yet (no pof.theme.json): the universal theme shows.' : themeOn ? `Showing ${theme.label ?? 'the game\u2019s theme'}. Turn off to compare with the universal theme.` : `Showing the universal theme. Turn on ${theme.label ?? 'the game\u2019s theme'}.` }}
-        onPlan={toPlan} onRoom={(r) => navigateBack({ layer: 'room', room: r })} onGame={switchGame} onFind={openFind} onTheme={toggleTheme}
-        onPropose={(r) => onPropose(r)} />
+        crumb={{ ...(wingInfo ? { wing: { id: wingInfo.id, label: wingInfo.label } } : {}), ...(crumbRoom ? { room: { id: crumbRoom.id, label: crumbRoom.label } } : {}), ...(loreSelected ? { selection: true } : itemName ? { item: itemName } : {}) }}
+        theme={{ available: !!theme, on: themeOn, hidden: loaded && !theme, label: theme?.label ?? '', reason: !theme ? 'Reading the game\u2026' : themeOn ? `Showing the game\u2019s own look${theme.label ? ` (${theme.label})` : ''}. Switch off to compare with Poof\u2019s.` : 'Showing Poof\u2019s own look. Switch on for the game\u2019s.' }}
+        onPlan={toPlan} onRoom={upToRoom} onGame={switchGame} onFind={openFind} onTheme={toggleTheme} onPropose={onPropose} />
       <div className={styles.main}>
-        {!picked && <div className={styles.status} role="status"><p>Opening the Floor Plan of {title}{'\u2026'}</p></div>}
-        {picked && !picked.ok && (
-          <div className={styles.status}><h2>{title}</h2><p>No Floor Plan read model for this game yet.</p><p>{picked.error}</p></div>
-        )}
-        {ok && model && (
+        {!picked && <LayerSkeleton layer={at.layer} word={title ? `Opening ${title}\u2026` : 'Opening the game\u2026'} />}
+        {picked && !picked.ok && <FloorError title={title} error={picked.error} onRetry={onRetry} />}
+        {ok && model && planSeen && (
           <div className={styles.plan} data-away={at.layer !== 'plan' || undefined} inert={at.layer !== 'plan'}>
             <PlanView handle={plan} gameId={gameId} l0={ok.l0} model={model} art={art} img={img} demo={demo} lens={lens} wingFocus={wingFocus}
-              fixture={ok.mode === 'fixture'} armedLot={propose?.lot ? `${propose.lot.x},${propose.lot.y}` : null} toast={toast}
-              onOpenRoom={openRoom} onOpenHall={openHall} onLot={(lot, rect) => onPropose(rect, lot)} onLevel={setLevel} onZoom={setZoomRatio}
-              onWingFocus={setWingFocus} onDemoOff={() => setDemo(false)} />
+              fixture={ok.mode === 'fixture'} armedLot={propose?.lot ? `${propose.lot.x},${propose.lot.y}` : null} toast={null}
+              onOpenRoom={openRoom} onOpenHall={openHall} onLot={onLot} onIntent={onIntent} onLevel={onLevel} onZoom={onRatio} onWingFocus={setWingFocus} onDemoOff={demoOff} />
           </div>
         )}
         {/* one stable parent for the board and its selections: a selection never remounts it (scroll and filters stay) */}
         {surfaceProps && inLore && (
-          <div key={`${gameId}:${LORE_ROOM}`} className={styles.layer} data-reveal={reveal?.room === LORE_ROOM || undefined} style={reveal?.room === LORE_ROOM ? reveal.style : undefined}>
-            <LoreBoard {...surfaceProps} room={LORE_ROOM} onOpen={onOpen} onBack={back} onSelect={onLoreSelect} artUrl={artUrl}
-              selection={at.layer === 'item' ? { kind: at.kind as LoreSelection['kind'], key: at.key } : null} />
+          <div key={`${gameId}:${LORE_ROOM}`} className={styles.layer} tabIndex={-1} data-current-layer data-reveal={reveal?.room === LORE_ROOM || undefined} style={reveal?.room === LORE_ROOM ? reveal.style : undefined}>
+            <LoreBoard {...surfaceProps} room={LORE_ROOM} onOpen={onOpen} onBack={back} onSelect={onLoreSelect} artUrl={artUrl} selection={selection} />
           </div>
         )}
-        {surfaceProps && at.layer === 'room' && !inLore && (
-          <div key={`${gameId}:${at.room}`} className={styles.layer} data-reveal={reveal?.room === at.room || undefined} style={reveal?.room === at.room ? reveal.style : undefined}>
-            <RoomPage {...surfaceProps} room={at.room} onOpen={onOpen} onBack={back} onRoom={onRoom} onHall={() => openHall('decisions')} onFind={openFind}
-              theme={themeOn ? theme : null} gameTitle={ok?.l0.meta.title ?? title} />
-          </div>
+        {surfaceProps && kept && (
+          <Activity key={`${gameId}:${kept}`} mode={roomId === kept ? 'visible' : 'hidden'}>
+            <div className={styles.layer} tabIndex={-1} data-current-layer={roomId === kept || undefined} data-reveal={reveal?.room === kept || undefined} style={reveal?.room === kept ? reveal.style : undefined}>
+              <RoomPage {...surfaceProps} room={kept} onOpen={onOpen} onBack={back} onRoom={onRoom} onHall={toDecisions} onFind={openFind}
+                theme={themeOn ? theme : null} gameTitle={ok?.l0.meta.title ?? title} />
+            </div>
+          </Activity>
         )}
         {surfaceProps && at.layer === 'item' && !inLore && (
-          <div className={styles.layer}>
-            <L2Page {...surfaceProps} room={at.room} kind={at.kind} itemKey={at.key} onBack={back} onOpen={onOpen} />
+          <div className={styles.layer} tabIndex={-1} data-current-layer>
+            <L2Page {...surfaceProps} room={at.room} kind={at.kind} itemKey={at.key} {...recordNav} onOpen={onOpen} />
           </div>
         )}
         {surfaceProps && at.layer === 'hall' && (
-          <div className={styles.layer}>
-            <HallApp {...surfaceProps} item={hallItem} artUrl={artUrl}
-              onSelect={(item: { kind: HallKind; id: string } | null) => navigate(item ? { layer: 'hall', item } : { layer: 'hall' }, 'replace')}
-              onExit={back} onOpen={(room, kind, key) => navigate(kind && key ? { layer: 'item', room, kind, key } : { layer: 'room', room })} />
+          <div className={styles.layer} tabIndex={-1} data-current-layer>
+            <HallApp {...surfaceProps} item={hallItem} artUrl={artUrl} onSelect={onHallItem} onExit={back} onOpen={onOpen} />
           </div>
         )}
       </div>
-      {at.layer === 'plan' && model && (
-        <Footer mode="plan" keysOpen={keysOpen} onKeys={() => { setPropose(null); setKeysOpen((k) => !k); }} wings={wings} census={census(model.sums)} attention={attention}
-          lens={lens} wingFocus={wingFocus} demo={demo} demoAvailable={!!ok?.l0.hall.workingAgents.demo} level={level} zoomRatio={zoomRatio}
-          onLens={onLens} onWing={(g) => plan.current?.toggleWing(g)} onDemo={toggleDemo} onLevel={(l) => plan.current?.goLevel(l)}
-          onZoom={(d) => (d === 'fit' ? plan.current?.fit() : d === 'in' ? plan.current?.zoomIn() : plan.current?.zoomOut())} />
+      {at.layer === 'plan' && planCensus && (
+        <Footer mode="plan" keysOpen={keysOpen} onKeys={toggleKeys} wings={wings} census={planCensus} attention={attention}
+          lens={lens} wingFocus={wingFocus} demo={demo} demoAvailable={!!ok?.l0.hall.workingAgents.demo} zoom={zoom}
+          onLens={onLens} onWing={toWing} onDemo={toggleDemo} onLevel={goLevel} onZoom={zoomBy} />
       )}
-      {roomShown && (
-        <Footer mode="room" keysOpen={keysOpen} onKeys={() => setKeysOpen((k) => !k)} art={art} onBack={back} onRoom={onRoom}
-          wing={wingInfo ? { id: wingInfo.id, label: wingInfo.label } : null}
+      {roomShown && model && (
+        <Footer mode="room" keysOpen={keysOpen} onKeys={toggleKeys} art={art} esc={esc} onBack={onEsc} onRoom={onRoom} wing={footWing}
           {...(roomNeighbours && roomNeighbours.n > 1 ? { next: roomNeighbours.next, ...(roomNeighbours.n > 2 ? { prev: roomNeighbours.prev } : {}) } : {})} />
       )}
-      {at.layer === 'plan' && !model && <div className={styles.footless} />}
-      {keysOpen && (at.layer === 'plan' || at.layer === 'room') && <KeysDialog onClose={() => setKeysOpen(false)} />}
-      {propose && at.layer === 'plan' && (
-        <ProposeMenu at={propose} onClose={() => setPropose(null)}
-          onSent={(what) => { setPropose(null); say(`Simulated, nothing sent: the structure agent would be asked for \u201C${what}\u201D${propose.lot ? ` on lot ${propose.lot.x}, ${propose.lot.y}` : ''}.`); }} />
+      {!model && (at.layer === 'plan' || roomShown) && <div className={styles.footless} />}
+      <Toast handle={toast} />
+      {keysOpen && at.layer !== 'hall' && <KeysDialog onClose={() => setKeysOpen(false)} />}
+      {propose && (
+        <ProposeMenu at={propose} game={{ id: gameId, title: ok?.l0.meta.title ?? title }} onClose={() => setPropose(null)}
+          onCopied={() => { setPropose(null); say('Copied. Paste it to the agent that works on this game.'); }} />
       )}
       {findOpen && (
         <FindDialog handle={find} gameId={gameId} room={crumbRoom?.label} games={games.map((g) => ({ id: g.id, title: g.title }))} art={art} media={(g, p) => (ok ? ok.source.mediaUrl(g, p) : p)}

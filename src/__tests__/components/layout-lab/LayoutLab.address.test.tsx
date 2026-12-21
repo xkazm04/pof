@@ -115,7 +115,7 @@ describe('LayoutLab — lab locations have addresses', () => {
     window.history.replaceState(null, '', '/?legacy=0&c=items&v=game&room=decisions');
     render(<LayoutLab />);
     expect(screen.getByTestId('game-cockpit')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Cockpit' }).getAttribute('aria-current')).toBe('true');
+    expect(screen.getByTestId('lab-view-announcer').textContent).toBe('Cockpit view');
     expect(window.location.search).toContain('v=cockpit');
     expect(window.location.search).toContain('room=decisions');
   });

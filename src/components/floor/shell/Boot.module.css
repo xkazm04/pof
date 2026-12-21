@@ -1,0 +1,38 @@
+/* The Floor Plan before its data: the frame and the shape of the layer that is coming, in the game's own paper. Tokens only. */
+.root { flex: 1; min-height: 0; min-width: 0; position: relative; overflow: hidden; display: grid; grid-template-rows: 58px minmax(0, 1fr) 44px; background: var(--ground); color: var(--ink); font: 14px/1.4 var(--font-ui); }
+.top, .foot { background: var(--surface); background-image: var(--grain); }
+.top { border-bottom: var(--edge); display: flex; align-items: center; gap: 10px; padding: 0 14px; font: 700 21px/1 var(--font-label); letter-spacing: -.02em; }
+.logo { width: 28px; height: 28px; border-radius: 9px; background: var(--accent); }
+.foot { border-top: var(--edge); }
+
+.box { position: absolute; inset: 0; background: var(--ground); display: grid; }
+.box[data-over] { z-index: 31; }
+.cell { background: color-mix(in srgb, var(--surface) 72%, var(--ground)); border-radius: var(--radius-m); box-shadow: inset 0 0 0 1px var(--line); }
+.box > .cell, .box > div > .cell { animation: pulse 1.6s ease-in-out .3s infinite alternate; }
+@keyframes pulse { to { opacity: .55; } }
+.plan { place-self: center; width: min(74%, 1500px); height: 72%; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(5, 1fr); gap: 8px; }
+.plan .cell:nth-child(3n + 1) { grid-column: span 2; }
+.plan .cell:nth-child(5) { grid-row: span 2; grid-column: span 2; background: color-mix(in srgb, var(--accent) 22%, var(--ground)); }
+.room, .item, .hall { padding: 26px 30px; gap: 14px; }
+.room { grid-template-rows: 92px 40px repeat(7, minmax(0, 1fr)); }
+.item { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: 76px minmax(0, 1fr) 120px; }
+.item .cell:first-child, .item .cell:nth-of-type(4) { grid-column: 1 / -1; }
+.hall { grid-template-columns: 340px minmax(0, 1fr); }
+.word { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; font: 600 13px/1.4 var(--font-label); color: var(--ink-2); animation: late .2s .5s both; }
+@keyframes late { from { opacity: 0; } }
+/* before React starts only the attribute the page's script sets says which layer is coming */
+.root[data-layer] .shape { display: none; }
+.root[data-layer="plan"] .shape[data-shape="plan"], .root[data-layer="room"] .shape[data-shape="room"], .root[data-layer="item"] .shape[data-shape="item"], .root[data-layer="hall"] .shape[data-shape="hall"] { display: grid; }
+
+.error { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; background: var(--ground); }
+.error h2 { margin: 0; font: 400 36px/1.1 var(--font-display); text-transform: uppercase; color: var(--ink); }
+.error p { margin: 0; max-width: 56ch; color: var(--ink-2); font-size: 15px; }
+.error details { max-width: 70ch; font-size: 13px; color: var(--ink-3); }
+.error summary { cursor: pointer; padding: 4px; }
+.error code { display: block; margin-top: 4px; font: 400 12px/1.5 var(--font-ui); overflow-wrap: anywhere; user-select: text; }
+.retry { height: 38px; padding: 0 18px; border-radius: var(--radius-m); border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font: 650 14px var(--font-label); cursor: pointer; }
+
+.toast { position: absolute; left: 50%; bottom: 68px; z-index: 90; max-width: min(620px, 90%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: var(--radius-m); font: 500 13px/1.4 var(--font-ui);
+  box-shadow: var(--shadow-3); pointer-events: none; opacity: 0; transform: translate(-50%, 12px); transition: opacity .18s, transform .18s var(--ease-out); }
+.toast[data-on] { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .box > .cell, .box > div > .cell, .word { animation: none; } .toast { transition: none; } }

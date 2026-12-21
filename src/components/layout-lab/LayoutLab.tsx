@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Moon, Sun } from 'lucide-react';
 import { useLabCatalogData } from './useLabCatalogData';
@@ -28,7 +28,8 @@ import { useLabAddress } from './hooks/useLabRouteSync';
 import { Button } from './ui/Button';
 import { IconButton } from './ui/IconButton';
 import { GameSelector } from './GameSelector';
-import { GameCockpit } from './game/cockpit/cockpit';
+import { GameCockpit, useFloorPlanShown } from './game/cockpit/cockpit';
+import { FloorHostContext, type FloorHost } from '@/components/floor/shell/host';
 import { StudioView } from './StudioView';
 import { LabOverflowMenu } from './LabOverflowMenu';
 import { useActiveGame, useActiveGameUrlSync } from '@/stores/activeGameStore';
@@ -41,6 +42,9 @@ import { useActiveGame, useActiveGameUrlSync } from '@/stores/activeGameStore';
  * game's home + rooms), Studio (design threads with the assistant: docs/architecture/studio.md) and Production (the pipeline tooling: the Catalogs
  * composition screen, the Matrix and Canon behind a sub-tab bar). The header keeps where-am-I (game +
  * view) on the left and search / status / theme on the right; everything else sits behind ONE "More".
+ *
+ * On the Cockpit's Overview the Floor Plan draws the page's only header (2026-12-21): this one steps aside and lends
+ * it the parts it lacks through `FloorHostContext` (the other views, activity, the UE bridge for a UE game, More).
  */
 export function LayoutLab() {
   const reduce = useReducedMotion();
@@ -86,9 +90,27 @@ export function LayoutLab() {
   // view wrapper.
   const skipTarget = screen === 'catalogs' && groups.length > 0 ? 'lab-canvas' : 'lab-view';
 
+  const floorPlan = useFloorPlanShown() && view === 'cockpit';
+
   const switchToLegacy = useCallback(() => { requestShellSwitch('legacy'); }, []);
   // The header's drain lane opens a finished drain's catalog on the Matrix (drain runs live in labRunnerStore).
   const openDrain = useCallback((c: string) => { if (c !== catalogId) nav.catalog(c); nav.tab('matrix'); }, [catalogId, nav]);
+
+  const ue = game.engine.kind === 'ue5';
+  const floorHost = useMemo<FloorHost | null>(() => (floorPlan ? {
+    openStudio: () => nav.view('studio'),
+    openProduction: () => nav.view('production'),
+    activity: <ActivityChip t={theme} onOpenDrain={openDrain} />,
+    bridge: ue ? <LabBridgeStrip t={theme} /> : null,
+    more: (
+      <LabOverflowMenu>
+        <Button onClick={() => setSearchOpen(true)} data-testid="lab-search-open" title="Search the pipelines: catalogs, entities, steps and pages">Search pipelines and pages</Button>
+        <Button onClick={() => setPanelOpen(true)}>+ One-shot</Button>
+        <Button onClick={switchToLegacy}>Legacy shell</Button>
+        <LabRouteLinks />
+      </LabOverflowMenu>
+    ),
+  } : null), [floorPlan, nav, theme, openDrain, ue, setSearchOpen, setPanelOpen, switchToLegacy]);
 
   // `data-lab-entity` publishes the RESOLVED entity (the same id LabSearch resolves step hits
   // against and Baseline renders), so "what is rendered" and "what the location says" stay
@@ -112,7 +134,7 @@ export function LayoutLab() {
         Skip to canvas
       </a>
       {/* ── Title-block (Blueprint) / glass command bar (Studio) chrome ── */}
-      <header
+      {!floorPlan && <header
         style={{
           flex: '0 0 auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--lab-s2)',
           padding: 'var(--lab-s2) var(--lab-s4)', background: 'var(--lab-panel)',
@@ -157,7 +179,7 @@ export function LayoutLab() {
             <LabRouteLinks />
           </LabOverflowMenu>
         </div>
-      </header>
+      </header>}
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         {view === 'production' && (
           <ProductionTabs tab={tab} onTab={nav.tab} catalogLabel={detail?.catalog.catalogId ?? '—'} />
@@ -168,15 +190,19 @@ export function LayoutLab() {
         {/* The view lives in shell state, not a route change, so no framework announcer fires:
             name the active view in a polite live region (focus stays on the header row). */}
         <div role="status" aria-live="polite" className="sr-only" data-testid="lab-view-announcer">{SCREEN_NAME[screen]} view</div>
-        <AnimatePresence mode="wait" initial={false}>
+        {/* The Cockpit comes and goes at once: its header is part of it, so a cross-fade would leave the page headless. */}
+        {screen === 'cockpit' ? (
+          <div id="lab-view" tabIndex={-1} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', outline: 'none' }}>
+            <FloorHostContext.Provider value={floorHost}><GameCockpit t={theme} /></FloorHostContext.Provider>
+          </div>
+        ) : <AnimatePresence mode="wait" initial={false}>
           <motion.div key={screen} id="lab-view" tabIndex={-1}
             initial={reduce ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
             transition={{ duration: reduce ? 0 : 0.18, ease: 'easeOut' }}
             style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-            {screen === 'cockpit' ? <GameCockpit t={theme} />
-              : screen === 'studio' ? <StudioView t={theme} gameId={gameId} title={game.title} />
+            {screen === 'studio' ? <StudioView t={theme} gameId={gameId} title={game.title} />
               : screen === 'canon' ? <CanonView t={theme} />
               // A game whose manifest names no registered pipeline yet: an honest, named empty
               // board — never a blank panel and never PoF's catalogs.
@@ -190,7 +216,7 @@ export function LayoutLab() {
                   onSelectStep={nav.step}
                 />}
           </motion.div>
-        </AnimatePresence>
+        </AnimatePresence>}
       </div>
       <LabSearch
         open={searchOpen}

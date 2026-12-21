@@ -57,10 +57,10 @@ describe('LayoutLab — the pendingNavigation door lands on the Catalogs view', 
     localStorage.clear();
   });
 
-  it('a toast "Open" pressed from the Canon view opens the entity on the Catalogs view', () => {
+  it('a toast "Open" pressed from the Canon view opens the entity on the Catalogs view', async () => {
     const target = renderHook(() => useLabDetail('items')).result.current!.entities[1];
     render(<LayoutLab />);
-    fireEvent.click(screen.getByRole('button', { name: 'Production' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Production' }, { timeout: 8000 }));
     fireEvent.click(screen.getByRole('button', { name: 'Canon' }));
     expect(readPrefs().lastProductionTab).toBe('canon');
 

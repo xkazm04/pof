@@ -9,17 +9,23 @@
  * The Floor Plan draws its own header (game, readiness), so the cockpit's title + "where it stands" strip (counted
  * by the server, each figure a link into its room) heads only a built-in game's room tabs and a registered game whose
  * folder or manifest broke (that game has nothing to draw: its Overview names the reason instead).
+ *
+ * On the Overview the Floor Plan's header is the only one on the page (2026-12-21): the lab hides its own
+ * (`useFloorPlanShown`), and a game's rooms move from this tab bar into a "Rooms" menu in that header.
  */
-import type { CSSProperties, ReactNode } from 'react';
+import { lazy, Suspense, useContext, type CSSProperties, type ReactNode } from 'react';
 import { TabBar, type TabItem } from '@/components/ui/TabBar';
 import { MicroLabel } from '@/components/ui/MicroLabel';
 import type { LabTheme } from '@/components/layout-lab/theme';
-import { useActiveGame } from '@/stores/activeGameStore';
+import { pendingGameParam, useActiveGame, useActiveGameStore } from '@/stores/activeGameStore';
+import { isBuiltInGameId } from '@/lib/games/registry';
+import { FloorBoot } from '@/components/floor/shell/Boot';
+import { FloorHostContext } from '@/components/floor/shell/host';
+import { RoomsMenu } from './roomsMenu';
 import { roomsOf } from '@/lib/games/rooms';
 import { useGamesListStore } from '@/stores/gamesListStore';
 import { RegisteredGameOverview } from './registeredOverview';
 import type { WhereItStands } from '@/lib/games/whereTypes';
-import { lazy, Suspense } from 'react';
 import { VoiceRoom } from '../voice/voiceRoom';
 import { DecisionsRoom } from '../decisions/decisionsRoom';
 import { CombatLabRoom } from '../combat/combatLabRoom';
@@ -32,6 +38,27 @@ import { cockpitUrls, isWhere, useApiRead, type ApiRead } from './cockpitData';
 
 /** The Floor Plan, loaded with the Overview tab only (its chunk stays out of the room tabs). */
 const FloorApp = lazy(() => import('@/components/floor/FloorApp'));
+
+/**
+ * The game the Floor Plan opens for. A registered game named by the address or remembered from last time is served
+ * only once the games list confirms it; until then `useActiveGame` answers PoF, and drawing PoF's plan for that
+ * second shows the wrong game. So the plan opens for the named game at once (its reads answer or fail by themselves);
+ * `null` on the server's render, which cannot know the address.
+ */
+function useFloorGameId(): string | null {
+  const { gameId, hydrated } = useActiveGame();
+  const stored = useActiveGameStore((s) => s.gameId);
+  const status = useGamesListStore((s) => s.status);
+  if (!hydrated) return null;
+  if (status === 'ok' || status === 'error') return gameId;
+  return pendingGameParam(window.location.search) ?? (isBuiltInGameId(stored) ? gameId : stored);
+}
+
+/** True when the cockpit shows the Floor Plan, whose header stands in for the lab's. */
+export function useFloorPlanShown(): boolean {
+  const { game, summary } = useActiveGame();
+  return activeCockpitTab(useRoomParam(), game) === 'overview' && !summary?.problem;
+}
 
 /** The count a tab carries as a quiet badge, from the strip's figures (absent -> no badge). */
 function badgeOf(tab: CockpitTab, read: ApiRead<WhereItStands>): TabItem<CockpitTab>['badge'] {
@@ -55,7 +82,8 @@ export function GameCockpit({ t }: { t: LabTheme }) {
   const tab = activeCockpitTab(room, game);
   const rooms = roomsOf(game);
   // A registered game whose folder or manifest broke has nothing to count: its Overview names the reason instead.
-  const where = useApiRead(summary?.problem ? null : cockpitUrls.where(game.id), isWhere);
+  // The Overview of a game with no rooms shows none of these figures, so it does not ask for them.
+  const where = useApiRead(summary?.problem || (tab === 'overview' && rooms.length === 0) ? null : cockpitUrls.where(game.id), isWhere);
   const tabs = cockpitTabs(game).map((x) => ({ ...x, badge: badgeOf(x.id, where.read) }));
   const select = (id: CockpitTab) => openRoom(id === 'overview' ? null : id);
   const overview = summary && <RegisteredGameOverview game={game} summary={summary} onRetry={() => { void reloadGames({ force: true }); }} />;
@@ -63,6 +91,12 @@ export function GameCockpit({ t }: { t: LabTheme }) {
   // A registered game whose folder or manifest broke shows the reason, not the Floor Plan.
   const broken = !!summary?.problem;
   const showIntro = broken || (!summary && tab !== 'overview');
+  const floorId = useFloorGameId();
+  const planShown = tab === 'overview' && !broken;
+  const host = useContext(FloorHostContext);
+  const floorHost = host && rooms.length > 0 ? { ...host, rooms: <RoomsMenu tabs={tabs.filter((x) => x.id !== 'overview')} onOpen={select} /> } : host;
+  // Without a lab around there is no header to hold the rooms, so the tab bar stays.
+  const showTabs = rooms.length > 0 && !(planShown && host);
   const intro = (
     <>
       <div style={{ display: 'grid', gap: 2 }}>
@@ -76,22 +110,27 @@ export function GameCockpit({ t }: { t: LabTheme }) {
 
   return (
     <div data-testid="game-cockpit" data-tab={tab} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      {(showIntro || rooms.length > 0) && (
+      {(showIntro || showTabs) && (
         <header style={headStyle}>
           {showIntro && intro}
-          {rooms.length > 0 && (
+          {showTabs && (
             <div style={LAB_TABBAR_SCOPE}>
               <TabBar tabs={tabs} activeId={tab} onChange={select} layoutId="game-cockpit-tabs" accent="var(--lab-ink)" ariaLabel={`${game.title} cockpit`} />
             </div>
           )}
         </header>
       )}
-      <div role={rooms.length > 0 ? 'tabpanel' : undefined} aria-labelledby={rooms.length > 0 || !showIntro ? undefined : 'game-cockpit-title'}
-        aria-label={rooms.length > 0 ? tabs.find((x) => x.id === tab)?.label : undefined}
+      <div role={showTabs ? 'tabpanel' : undefined} aria-labelledby={showTabs || !showIntro ? undefined : 'game-cockpit-title'}
+        aria-label={showTabs ? tabs.find((x) => x.id === tab)?.label : undefined}
         style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        {tab === 'overview' && (broken ? overview : <Suspense fallback={<p role="status">Opening the Floor Plan…</p>}>
-          <FloorApp gameId={game.id} title={game.title} />
-        </Suspense>)}
+        {tab === 'overview' && broken && overview}
+        {planShown && (
+          <FloorHostContext.Provider value={floorHost}>
+            {floorId === null ? <FloorBoot /> : (
+              <Suspense fallback={<FloorBoot gameId={floorId} />}><FloorApp gameId={floorId} title={floorId === game.id ? game.title : ''} /></Suspense>
+            )}
+          </FloorHostContext.Provider>
+        )}
         {tab === 'night' && <RoomScroll testId="cockpit-night"><NightRoom t={t} gameId={game.id} onChanged={where.reread} /></RoomScroll>}
         {tab === 'art' && <RoomScroll testId="cockpit-art"><ArtRoom gameId={game.id} onChanged={where.reread} /></RoomScroll>}
         {tab === 'decisions' && <DecisionsRoom t={t} gameId={game.id} />}

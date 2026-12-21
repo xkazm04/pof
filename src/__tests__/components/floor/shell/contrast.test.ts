@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import * as tokens from '@/components/floor/tokens/tokens';
 import { rtaiThemeFixture } from '@/lib/floor/fixtures';
-// @ts-expect-error -- a plain .mjs script without type declarations
 import { auditTheme, colour } from '../../../../../scripts/floor/contrast-audit.mjs';
 
 interface Row { fg: string; bg: string; need: number; got: number; ok: boolean }
