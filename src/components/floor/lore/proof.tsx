@@ -44,8 +44,8 @@ export interface Proof {
 
 export function Quote({ p, x, lab }: { p: Proof; x: { source?: string; excerpt?: string }; lab?: string }) {
   const c = x.source ? citeOf(p.cites, x.source) : null;
-  const status = x.excerpt && x.source?.startsWith('status:') ? plainQuote(excerptWords(x.source, x.excerpt, p.acts)) : null;
-  const quote = x.excerpt ? plainQuote(quoteWords(x.excerpt)) : null;
+  const status = x.excerpt && x.source?.startsWith('status:') ? plainQuote(excerptWords(x.source, x.excerpt, p.acts), p.b.ids) : null;
+  const quote = x.excerpt ? plainQuote(quoteWords(x.excerpt), p.b.ids) : null;
   return (
     <blockquote className={s['lx-q']}>
       {lab && <small>{lab}</small>}
@@ -103,7 +103,7 @@ export function HolesAbout({ p, test }: { p: Proof; test: (rows: number[], evs: 
 const NOWHERE = 'No document has a place for it, so nobody can say whether it is missing.';
 
 function Facet({ p, k, f, focus }: { p: Proof; k: string; f: Cell; focus: boolean }) {
-  const st = f.state ?? 'unknown', note = noteWords(f.note);
+  const st = f.state ?? 'unknown', note = noteWords(f.note, p.b.ids);
   return (
     <section className={cx(s, 'lx-fx', focus && 'focus', st === 'partial' && 'dashed', st === 'missing' && 'bad')} data-focus={focus ? '' : undefined} data-facet={k}>
       <h3>{facetLong(k)}<StWord st={st} prop={f.prop} /></h3>
@@ -118,7 +118,7 @@ function Facet({ p, k, f, focus }: { p: Proof; k: string; f: Cell; focus: boolea
 /** What the documents say about a row, one section per facet; a thread reads as planted, then paid off. */
 export function Facets({ p, r, focus }: { p: Proof; r: Row; focus?: string }) {
   if (r.sec !== 'threads') return <>{r.keys.map((k) => <Facet key={k} p={p} k={k} f={r.f[k]} focus={focus === k} />)}</>;
-  const t = r.raw, note = noteWords(t.note), pay = focus === 'payoff';
+  const t = r.raw, note = noteWords(t.note, p.b.ids), pay = focus === 'payoff';
   return (
     <>
       <section className={cx(s, 'lx-fx', focus === 'setup' && 'focus', !t.setup.length && 'bad')} data-focus={focus === 'setup' ? '' : undefined}>

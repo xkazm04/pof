@@ -163,7 +163,7 @@ export function LoreRecord({ p, r, heroSrc, onBack, sliceRef }: LoreRecordProps)
                 <h2>{r.sec === 'threads' ? 'Where it pays off' : 'In the story'} <b className={s.soft}>{r.ev.length}</b></h2>
                 <ol className={s.events}>
                   {r.ev.map((i) => {
-                    const t = b.ev[i], quote = r.ev.length <= 8 && t.excerpt && !t.source.startsWith('status:') ? plainQuote(quoteWords(t.excerpt)) : null;
+                    const t = b.ev[i], quote = r.ev.length <= 8 && t.excerpt && !t.source.startsWith('status:') ? plainQuote(quoteWords(t.excerpt), b.ids) : null;
                     return (
                       <li key={t.id}><button type="button" onClick={(e) => { e.stopPropagation(); p.a.go(`event:${t.id}`); }}>
                         <i className={cx(g, 'k', `t-${t.state}`)} /><span className={s.no}>#{t.order}</span><span className={s.label}>{t.label}</span>

@@ -10,8 +10,8 @@ import type { Board, Row, Sec } from './model';
 import { actLabel, facetLong, plural } from './words';
 
 /** Words of the production, not of the story: a first-time reader cannot know what they name. */
-const INSIDER = /voice bible|moveset|outline rows?|\btemplates?\b|leaked|regist(?:er|ry|ers|ries)\b|\bintake\b|descoped|host proposal|cast reset|week plan|owner-only|(?:[\w-]+\/){2,}|\b[\w-]+\/(?=\s|\)|$)/i;
-export const isInsider = (t: string): boolean => INSIDER.test(t) || isInternalWording(t);
+const INSIDER = /voice bible|moveset|outline rows?|\btemplates?\b|leaked|regist(?:er|ry|ers|ries)\b|\bintake\b|descoped|host proposal|cast reset|week plan|owner-only|\b[\w-]+\/(?=\s|\)|$)/i;
+export const isInsider = (t: string, ids?: ReadonlySet<string>): boolean => INSIDER.test(t) || isInternalWording(t, ids);
 
 const list = (xs: readonly string[]): string => (xs.length < 2 ? xs[0] ?? '' : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const ONE: Readonly<Record<Sec, string>> = { cast: 'character', places: 'place', threads: 'thread', factions: 'faction' };
@@ -68,8 +68,8 @@ const RECORDS: readonly [RegExp, string][] = [
 
 /** The hole's title for the page. */
 export function holeTitle(b: Board, g: LoreGap): string {
-  if (!isInsider(g.title)) return g.title;
+  if (!isInsider(g.title, b.ids)) return g.title;
   const known = RECORDS.find(([re]) => re.test(g.title));
-  const plain = readable(g.title);
-  return fromData(b, g) || known?.[1] || (plain && !isInsider(plain) ? plain : 'A gap in the project\u2019s own records');
+  const plain = readable(g.title, b.ids);
+  return fromData(b, g) || known?.[1] || (plain && !isInsider(plain, b.ids) ? plain : 'A gap in the project\u2019s own records');
 }

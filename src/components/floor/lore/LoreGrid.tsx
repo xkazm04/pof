@@ -34,7 +34,7 @@ function ReadOut({ b, cap, hot }: { b: Board; cap: number; hot: HotStore }) {
   if (h.facet) {
     const r = b.rows[h.facet.n], x = r.f[h.facet.k];
     const st = x.state ?? null;
-    const say = noteWords(x.note) || plain(x.excerpt ?? x.quotes?.[0]?.excerpt) || (st === 'unknown' ? 'No document has a place for it.' : '');
+    const say = noteWords(x.note, b.ids) || plain(x.excerpt ?? x.quotes?.[0]?.excerpt) || (st === 'unknown' ? 'No document has a place for it.' : '');
     return (
       <>
         <span className={cx(s, 'lx-cst', st ? `c-${st}` : 'c-unknown')}>{x.tl ? timelineWord(x.tl) : st ? facetWord(st) : x.flag ? 'yes' : 'no'}</span>

@@ -47,6 +47,6 @@ export function excerptWords(source: string, excerpt: string, acts: ReadonlySet<
 }
 
 /** A builder's note without the data dump some of them end in (the board draws those numbers) and without code words. */
-export function noteWords(note: string | undefined): string {
-  return sentence(plainNote((note ?? '').replace(/[^.;]*\{\s*"[\s\S]*$/, '').replace(/^derived:\s*/i, '').replace(/\(s\)/g, 's').trim()));
+export function noteWords(note: string | undefined, ids?: ReadonlySet<string>): string {
+  return sentence(plainNote((note ?? '').replace(/[^.;]*\{\s*"[\s\S]*$/, '').replace(/^derived:\s*/i, '').replace(/\(s\)/g, 's').trim(), ids));
 }

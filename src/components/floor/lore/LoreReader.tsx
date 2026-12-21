@@ -82,7 +82,7 @@ function ProofRow({ p, r, focusKey }: { p: Proof; r: Row; focusKey?: string }) {
 }
 
 function ProofEvent({ p, i, only }: { p: Proof; i: number; only: OnlyToggle }) {
-  const { b } = p, t = b.ev[i], note = noteWords(t.note), order = plainNote(t.orderNote ?? '');
+  const { b } = p, t = b.ev[i], note = noteWords(t.note, b.ids), order = plainNote(t.orderNote ?? '', b.ids);
   return (
     <>
       <div className={s['lx-rhead']}>
@@ -115,7 +115,7 @@ function ProofEvent({ p, i, only }: { p: Proof; i: number; only: OnlyToggle }) {
 function ProofHole({ p, id, only }: { p: Proof; id: string; only: OnlyToggle }) {
   const { b } = p, x = b.lore.gaps.find((h) => h.id === id);
   if (!x) return null;
-  const hr = b.holeRows.get(id) ?? { rows: [], evs: [] }, ab = x.about ?? {}, note = noteWords(x.note), say = holeTitle(b, x);
+  const hr = b.holeRows.get(id) ?? { rows: [], evs: [] }, ab = x.about ?? {}, note = noteWords(x.note, b.ids), say = holeTitle(b, x);
   const touches = [hr.evs.length ? plural(hr.evs.length, 'event') : '', hr.rows.length ? plural(hr.rows.length, 'row') : ''].filter(Boolean).join(', ');
   return (
     <>

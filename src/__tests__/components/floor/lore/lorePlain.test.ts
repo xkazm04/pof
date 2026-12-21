@@ -24,6 +24,7 @@ describe('stored words, made readable', () => {
     expect(plainNote('one line of look; concept portrait art/cast/x.png')).toBe('one line of look');
     expect(plainNote('the owner moved King out of Act 1')).toBe('the owner moved King out of Act 1');
     expect(plainNote('the map kind rects are in bosses.json')).toBe('');
+    expect(plainNote('a placement rule; the Toner Room is its own place (toner-room)', new Set(['toner-room']))).toBe('a placement rule; the Toner Room is its own place');
   });
   it('a quote marks what is left out, and is never shown empty', () => {
     expect(plainQuote('He stays silent (see notes/king.md). Then he laughs.')).toBe('He stays silent\u2026 Then he laughs.');

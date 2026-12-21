@@ -6,6 +6,9 @@
  *  - `internalWords(text)`      which words made it so (for a sweep test that must say what it found);
  *  - `readable(text)`           the text without its internal parts: a bracket that holds one goes, a sentence that
  *                               holds one goes, the rest stays as written; undefined when nothing is left.
+ *
+ * `ids`: the ids of the game's own records, for a caller that has them. `metro-cop` is a code name only because a
+ * record is called that; without the set an ordinary hyphenated word always stays.
  */
 
 /** Written like code, yet names a reader knows. */
@@ -19,6 +22,9 @@ const SHAPES: readonly RegExp[] = [
   /\b[A-Z]{2,}[a-z]{2,}\w*/g, // UARPGLoot, AARPGNPCActor
   /(?<![\w/])\w*[A-Za-z]\w*_[\w*]+/g, // UGE_Gen_Dazed, shot_*
   /\b[A-Z][a-z]{2,}(?:\.[A-Z][A-Za-z]{2,})+\b/g, // State.Dazed
+  /\b[A-Z][a-z]{2,}(?:\.[A-Z][A-Za-z]+){2,}\b/g, // State.AI.Attack
+  /\b[AFU]+ARPG[A-Z]+\b/g, // AARPGHUD
+  /(?<![\w./-])(?:[\w-]+\/){2,}(?![\w-])/g, // docs/quests/
   /(?<!\w)\/(?:Script|Game|Engine|api)\/[\w./-]+/g, // /Script/jinx.JinxLocomotionComponent
   /\b[A-Za-z]:[\\/][\w. \\/-]+/g, // C:\Users\...
   /\b(?:res|user|file):\/\/\S*/g, // res://scenes
@@ -32,23 +38,28 @@ const SHAPES: readonly RegExp[] = [
   /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/g, // a commit
 ];
 
+/** A set of the game's record ids, by which `metro-cop` is told from an ordinary hyphenated word. */
+export type KnownIds = ReadonlySet<string>;
+const HYPHENATED = /(?<![\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)+(?![\w-])/g;
+
 /** The words that make a text internal, in reading order; empty for a text anybody can read. */
-export function internalWords(text: string): string[] {
+export function internalWords(text: string, ids?: KnownIds): string[] {
   const hits: [number, string][] = [];
+  if (ids?.size) for (const m of text.matchAll(HYPHENATED)) if (ids.has(m[0])) hits.push([m.index, m[0]]);
   for (const re of SHAPES) for (const m of text.matchAll(re)) if (!NAMES.test(m[0])) hits.push([m.index, m[0]]);
   return [...new Set(hits.sort((a, b) => a[0] - b[0]).map((x) => x[1]))];
 }
 
-export const isInternalWording = (text: string | undefined | null): boolean => !!text && internalWords(text).length > 0;
+export const isInternalWording = (text: string | undefined | null, ids?: KnownIds): boolean => !!text && internalWords(text, ids).length > 0;
 
 const upper = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** What a reader can read of it: brackets and sentences that hold an internal word are left out, nothing is reworded. */
-export function readable(text: string | undefined | null): string | undefined {
+export function readable(text: string | undefined | null, ids?: KnownIds): string | undefined {
   if (!text) return undefined;
-  if (!isInternalWording(text)) return text;
-  const open = text.replace(/\s*[([][^()[\]]*[)\]]/g, (b) => (isInternalWording(b) ? '' : b));
-  const kept = open.split(/(?<=[.!?]["'\u201D\u2019)]?)\s+|\n+/).filter((t) => t.trim() && !isInternalWording(t));
+  if (!isInternalWording(text, ids)) return text;
+  const open = text.replace(/\s*[([][^()[\]]*[)\]]/g, (b) => (isInternalWording(b, ids) ? '' : b));
+  const kept = open.split(/(?<=[.!?]["'\u201D\u2019)]?)\s+|\n+/).filter((t) => t.trim() && !isInternalWording(t, ids));
   const out = kept.join(' ').trim();
   return /[a-z]{3}/i.test(out) ? upper(out) : undefined;
 }

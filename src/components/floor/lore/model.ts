@@ -60,6 +60,8 @@ export interface Tally { done: number; partial: number; missing: number; unknown
 
 export interface Board {
   lore: Lore;
+  /** Every id of the document: a hyphenated word that equals one is a code name, not prose. */
+  ids: ReadonlySet<string>;
   ev: LoreEvent[];
   evIndex: ReadonlyMap<string, number>;
   runs: { act: string; from: number; n: number; ix: number[] }[];
@@ -200,7 +202,7 @@ export function buildBoard(L: Lore): Board {
   const tl: Record<LoreTimelineState, number> = { written: 0, outlined: 0, missing: 0 };
   for (const t of ev) tl[t.state]++;
   return {
-    lore: L, ev, evIndex, runs, run, first, ink, cols, x0, w, xc, xInk, rows, byKey, evRows, holeRows,
+    lore: L, ids: new Set([L.characters, L.places, L.factions, L.threads, L.timeline].flatMap((x) => x.map((y) => y.id))), ev, evIndex, runs, run, first, ink, cols, x0, w, xc, xInk, rows, byKey, evRows, holeRows,
     tally: { cast: tallyOf('cast'), places: tallyOf('places'), factions: tallyOf('factions'), tl },
     keysOf: { cast: ck, places: pk, threads: THREAD_KEYS, factions: fk },
   };

@@ -94,7 +94,7 @@ describe('audio pages', () => {
     const it = page();
     walk(it, '');
     expect(seen).toContain('The gate swings open');
-    expect(seen.flatMap(internalWords)).toEqual([]);
+    expect(seen.flatMap((x) => internalWords(x))).toEqual([]);
     expect((it.sources ?? []).some((x) => x.includes('ring_* cues'))).toBe(true);
   });
 
