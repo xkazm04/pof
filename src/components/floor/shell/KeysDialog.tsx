@@ -27,14 +27,14 @@ function PlanMarks() {
       <h3>Rooms</h3>
       <dl className={k.marks} data-wide="">
         {AREA_STATES.map((s) => <Mark key={s} mark={<Swatch state={s} className={k.sw} />} name={AREA_STATE[s].word}>{STATE_MEANS[s]}</Mark>)}
-        <Mark mark={<Swatch state="blocked" className={k.sw} />} name="Blocked steps">a check turned the work down</Mark>
+        <Mark mark={<Swatch state="blocked" className={k.sw} />} name="Steps not passed">a check or review turned the work down</Mark>
         <Mark mark={<Swatch state="needs" className={k.sw} />} name="Needs you">a problem only you can move; its room is outlined</Mark>
-        <Mark mark={<Swatch state="held" className={k.sw} />} name="Agent holds">a recorded problem an agent is on</Mark>
+        <Mark mark={<Swatch state="held" className={k.sw} />} name="Rooms an agent holds">a recorded problem an agent is on</Mark>
       </dl>
       <h3>Inside a room</h3>
       <dl className={k.marks} data-wide="">
         <Mark mark={<span className={k.meter}><Meter r={{ steps: BAR_STEPS }} /></span>} name="Bar">solid is done, slanted lines are in progress, upright lines were turned down or missed a target, empty is to do</Mark>
-        <Mark mark={<Pips steps={KEY_STEPS} width={86} height={14} />} name="Steps">one box per production step: a tick is proven, a cross was turned down by a check, a filled box is in progress, a dashed box was never checked</Mark>
+        <Mark mark={<Pips steps={KEY_STEPS} width={86} height={14} />} name="Steps">one box per production step: a tick is proven, a cross did not pass its check or review, a filled box is in progress, a dashed box was never checked</Mark>
         <Mark mark={<DemoTag />} name="Demo">invented agents, shown only when you turn them on</Mark>
       </dl>
     </section>

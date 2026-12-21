@@ -105,14 +105,14 @@ function HallBody({ source, gameId, item, onSelect, onExit, onOpen, hall, l0, ar
       <HallWork p={p} plan={c.plan} index={e ? c.rail.visible.indexOf(e) : 0} total={c.rail.visible.length} back={backName} sending={session.sending} noteRef={note}
         empty={{
           title: c.view.search ? 'No matches in this game' : queueLeft ? 'No items in this view' : 'Your queue is clear',
-          text: c.view.search ? 'Try a name, room or decision.' : 'What you send from here is recorded through its door; the session log lists it.',
+          text: c.view.search ? 'Try a name, room or decision.' : 'What you send from here is recorded at once; the session log lists it.',
           action: queueLeft ? 'Back to your queue' : 'View session', art: art(queueLeft ? 'vision' : 'hall'),
           handoff: !queueLeft && c.d.hasDecisionSource && !c.view.search
-            ? { says: 'Writes once through studio/handoff: the phase moves to production, a fill run is planned and the agent is asked to fill the rooms. A repeat writes nothing.', busy: session.sending }
+            ? { says: 'Moves the game to production and asks the agent to fill the rooms. Pressing it again changes nothing.', busy: session.sending }
             : undefined,
         }}
         onBack={c.back} onStep={c.step} onEmpty={() => (queueLeft ? c.selectTab('queue') : c.setDialog({ kind: 'session' }))}
-        onHandoff={() => { void session.send('handoff', 'Hand-off', 'Hand off', { door: 'studio/handoff', says: 'Hand off to the agent (studio/handoff).' }); }}
+        onHandoff={() => { void session.send('handoff', 'Hand-off', 'Hand off', { door: 'studio/handoff', says: 'Hand off to the agent.' }); }}
         onNote={(n) => c.update({ note: n })} onMode={(m) => { c.update({ mode: m }); requestAnimationFrame(() => note.current?.focus()); }}
         onExpand={() => c.setDialog({ kind: 'edit' })} onConfirm={() => { void c.confirm(); }} />
       <HallFooter voice={e?.kind === 'voice'} recorded={session.log.filter((l) => l.status === 'recorded').length}

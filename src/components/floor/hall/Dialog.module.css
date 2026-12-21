@@ -1,6 +1,6 @@
 /* The Hall's dialogs (prototype hall.css 276-298, 308-353, 821-825): the shell, entries and folds, and the
    match-cut compare (hold & compare, slide wipe, zoom, synced clips, filmstrip). */
-.box { width: min(710px, 92vw); max-height: 90vh; background: var(--base); color: var(--t); padding: 0; overflow: hidden; font-size: 16px; border: var(--edge-card); border-radius: var(--l); box-shadow: var(--shadow-3); display: flex; flex-direction: column; }
+.box { margin: auto; width: min(710px, 92vw); max-height: 90vh; background: var(--base); color: var(--t); padding: 0; overflow: hidden; font-size: 16px; border: var(--edge-card); border-radius: var(--l); box-shadow: var(--shadow-3); display: flex; flex-direction: column; }
 .box:not([open]) { display: none; }
 .box::backdrop { background: color-mix(in srgb, var(--screen) 59%, transparent); }
 .box.wide { width: min(97vw, 2240px); height: 96vh; max-height: 96vh; --gap: 16px; }
