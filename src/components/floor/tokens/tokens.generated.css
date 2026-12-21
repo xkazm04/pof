@@ -22,7 +22,7 @@
   --signal-bad: #c4322a;
   --signal-bad-ink: #b02a22;
   --signal-wait: #5c6b88;
-  --signal-partial: #b98222;
+  --signal-partial: #b47d1e;
   --signal-attn: #ffe3a3;
   --signal-attn-edge: #e0b04d;
   --signal-attn-ink: #6b3c00;
@@ -30,7 +30,7 @@
   --signal-demo-ink: #3d2600;
   --signal-demo-edge: #f3c35a;
   --signal-live: #9cf0c4;
-  --highlight: #e06c0a;
+  --highlight: #db6809;
   --highlight-edge: #9a5200;
   --wing-equipment: #ad600f;
   --wing-story: #6a45d6;
@@ -84,7 +84,7 @@
   --st-partial-hatch: color-mix(in srgb, var(--signal-partial) 30%, transparent);
   --st-decided-bg: color-mix(in srgb, var(--accent-2) 9%, var(--paper));
   --st-decided-grid: color-mix(in srgb, var(--accent) 9%, transparent);
-  --st-decided-edge: color-mix(in srgb, var(--accent-2) 65%, var(--paper));
+  --st-decided-edge: color-mix(in srgb, var(--accent-2) 70%, var(--paper));
   --st-decided-ink: color-mix(in srgb, var(--accent) 70%, var(--ink));
   --st-nosource-a: color-mix(in srgb, var(--ink-3) 10%, var(--paper));
   --st-nosource-b: color-mix(in srgb, var(--ink-3) 3%, var(--paper));

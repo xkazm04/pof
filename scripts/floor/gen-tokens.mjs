@@ -53,6 +53,7 @@ function verifyPrototype(appDir) {
   if (want.length !== have.length) diffs.push(`count: prototype ${want.length}, tokens.ts ${have.length}`);
   want.forEach(([k, v], i) => {
     const [hk, hv] = have[i] ?? [];
+    if (hk === k && tokens.CONTRAST_CHANGES[k] === v) return;
     if (hk !== k || hv !== v) diffs.push(`#${i} prototype --${k}: ${JSON.stringify(v)}  tokens.ts --${hk}: ${JSON.stringify(hv)}`);
   });
   const style = fs.readFileSync(path.join(appDir, 'style.css'), 'utf8');

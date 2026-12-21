@@ -2,7 +2,7 @@
  * The Floor Plan's design tokens (port WP0): layer 1 = the universal theme's semantic tokens, layer 2 = the component
  * roles computed from them with `color-mix()` and `calc()`. Values are byte-equal to the owner-approved prototype
  * (`app/themes.js` universal, `app/style.css` and `app/common.css` `:root`, `.w-*` wing rules);
- * `node scripts/floor/gen-tokens.mjs --verify-prototype` checks that.
+ * `node scripts/floor/gen-tokens.mjs --verify-prototype` checks that, apart from `CONTRAST_CHANGES` below.
  *
  * This file is the ONE place colour literals live for `src/components/floor/**` (the ESLint override exempts it, and
  * nothing else). Components read CSS variables only. A game re-themes through `pof.theme/1` (`applyTheme`), which
@@ -35,7 +35,7 @@ export const UNIVERSAL_TOKENS = {
   'signal-bad': '#c4322a',
   'signal-bad-ink': '#b02a22',
   'signal-wait': '#5c6b88',
-  'signal-partial': '#b98222',
+  'signal-partial': '#b47d1e',
   'signal-attn': '#ffe3a3',
   'signal-attn-edge': '#e0b04d',
   'signal-attn-ink': '#6b3c00',
@@ -43,7 +43,7 @@ export const UNIVERSAL_TOKENS = {
   'signal-demo-ink': '#3d2600',
   'signal-demo-edge': '#f3c35a',
   'signal-live': '#9cf0c4',
-  'highlight': '#e06c0a',
+  'highlight': '#db6809',
   'highlight-edge': '#9a5200',
   'wing-equipment': '#ad600f',
   'wing-story': '#6a45d6',
@@ -96,7 +96,7 @@ export const LAYER2_ROLES: readonly (readonly [string, string])[] = [
   ['st-partial-hatch', 'color-mix(in srgb, var(--signal-partial) 30%, transparent)'],
   ['st-decided-bg', 'color-mix(in srgb, var(--accent-2) 9%, var(--paper))'],
   ['st-decided-grid', 'color-mix(in srgb, var(--accent) 9%, transparent)'],
-  ['st-decided-edge', 'color-mix(in srgb, var(--accent-2) 65%, var(--paper))'],
+  ['st-decided-edge', 'color-mix(in srgb, var(--accent-2) 70%, var(--paper))'],
   ['st-decided-ink', 'color-mix(in srgb, var(--accent) 70%, var(--ink))'],
   ['st-nosource-a', 'color-mix(in srgb, var(--ink-3) 10%, var(--paper))'],
   ['st-nosource-b', 'color-mix(in srgb, var(--ink-3) 3%, var(--paper))'],
@@ -121,6 +121,16 @@ export const LAYER2_ROLES: readonly (readonly [string, string])[] = [
   ['partial-ink', 'color-mix(in srgb,var(--signal-partial) 62%,var(--ink))'],
   ['focus-in', 'inset 0 0 0 2px var(--focus)'],
 ];
+
+/**
+ * Values moved off the prototype so a signal mark reaches 3:1 on every ground it is drawn on (measured by
+ * `scripts/floor/contrast-audit.mjs`); each names the prototype's value.
+ */
+export const CONTRAST_CHANGES: Readonly<Record<string, string>> = {
+  'signal-partial': '#b98222',
+  'highlight': '#e06c0a',
+  'st-decided-edge': 'color-mix(in srgb, var(--accent-2) 65%, var(--paper))',
+};
 
 /** The five wings (groups) and the Hall: each sets `--wing`, from which `--wing-ink` and `--wing-pale` derive. */
 export const WING_ROLES: readonly (readonly [string, string])[] = [
