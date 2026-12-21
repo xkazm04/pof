@@ -148,7 +148,10 @@ function fitDress(t: number, row: readonly number[], y: Record<string,number>, p
   }
   ceiling(row[7],43.9,0.23);
   for (const c of dressedContacts) {
-    if (between(t,c.from,c.to)) fit(y[c.part]-0.002,0.0017*precision);
+    if (between(t,c.from,c.to)) {
+      const release = c.part.startsWith('palm') && t===c.to;
+      fit(y[c.part]-(release ? 0.006 : 0.002),0.0017*precision);
+    }
   }
   if (between(t,47,49)) lower(y['blade.l']-y['blade.r'],0.10,0.005);
   if (between(t,55,59)) lower(y['seat.r']-y['seat.l'],0.03,0.003);
@@ -159,7 +162,8 @@ function objective(t: number, row: readonly number[], source: readonly number[],
   const pose = poseAt(t, row);
   const world = worldJoints(pose, rig);
   const balls = probes(world);
-  const y = floor ? floor(pose,t) : heights(balls);
+  const dressed = floor?.(pose,t);
+  const y = dressed?.gap ?? heights(balls);
   const e = row.map((v, i) => (v - source[i]) / poseTolerance[i]);
   const fit = (err: number, tolerance: number) => e.push(err / tolerance);
   const limit = (value: number, lo: number, hi: number, tolerance: number) =>
@@ -188,7 +192,14 @@ function objective(t: number, row: readonly number[], source: readonly number[],
     limit(radial, -27, 21, 1.1);
   }
 
-  if (floor) {
+  if (dressed) {
+    if (between(t,61,68)) {
+      const slack = Math.max(0,62-t,t-66);
+      const tol = 0.0014*precision + 0.0025*slack**3;
+      fit(dressed.toe[0]-0.18,tol);
+      fit(dressed.toe[2]-2.59,tol);
+      if (t===62) fit(Math.min(0,y['foot.l']-0.016),0.002*precision);
+    }
     fitDress(t,row,y,precision,fit);
     wardrobeClearance(world,t,(gap,scale)=>fit(gap,scale*Math.sqrt(precision)));
   }
@@ -210,7 +221,7 @@ function objective(t: number, row: readonly number[], source: readonly number[],
       fit(Math.min(0, y[`foot.${s}`] - rise), 0.003 * precision);
     }
     if (delta <= 3) {
-      const sigma = delta === 0 ? 0.0023 * precision : 0.006 * delta * delta;
+      const sigma = (delta === 0 ? 0.0023 * precision : 0.006 * delta * delta) * (dressed && p.start===63 ? 1.65 : 1);
       const yaw = (p.yaw ?? 0) * Math.PI / 180;
       const to = (point: Vec3, z: number, flat: boolean) => {
         fit(point[0] - p.x - Math.sin(yaw) * z * COURIER.footLength, sigma);
@@ -239,18 +250,32 @@ function objective(t: number, row: readonly number[], source: readonly number[],
     const palm = point(world, joint, -sign * 0.05, 0, 0);
     const delta = Math.max(0, start - t, t - end);
     if (delta > 0 && delta <= 4) {
-      fit(Math.min(0, y[`fingers.${s}`] - [0, 0.015, 0.036, 0.063, 0.09][delta]), 0.003 * precision);
+      const air = (dressed ? [0,0.024,0.045,0.072,0.10] : [0,0.015,0.036,0.063,0.09])[delta];
+      fit(Math.min(0,y[`fingers.${s}`]-air), (dressed ? 0.0016 : 0.003) * precision);
+      if (dressed) fit(Math.min(0,y[`palm.${s}`]-air),0.0016 * precision);
+    }
+    if (dressed && t===end) {
+      fit(Math.min(0,y[`palm.${s}`]-0.006),0.0008*precision);
+      fit(Math.min(0,y[`fingers.${s}`]-0.0075),0.0008*precision);
     }
     if (delta <= 3) {
-      const tolerance = delta === 0 ? 0.0038 * precision : 0.017 * delta * delta;
+      const tolerance = delta === 0 ? (dressed ? 0.0019 : 0.0038) * precision : 0.017 * delta * delta;
       fit(base[0] - (right ? -0.228 : floor ? 0.341 : 0.302), tolerance);
       fit(base[2] - (right ? 1.385 : floor ? 1.54 : 1.48), tolerance);
       if (!delta) {
         fit(base[1] - 0.033, 0.003 * precision);
         fit(finger[1] - 0.017, 0.004 * precision);
         fit(palm[1] - base[1] + 0.05, 0.0023 * precision);
-        fit(finger[0] - base[0] - (right ? 0.148 : -0.034), 0.018);
-        fit(finger[2] - base[2] - (right ? 0.101 : 0.174), 0.018);
+        if (dressed) {
+          // A wrist pin by itself lets the fingers draw a wide arc on
+          // the ground. Hold a second point out at the knuckles.
+          fit(finger[0] - (right ? -0.093 : 0.319), 0.0025*precision);
+          fit(finger[2] - (right ? 1.503 : 1.718), 0.0025*precision);
+          fit(palm[2]-base[2]+(right ? 0.007 : 0.005),0.002);
+        } else {
+          fit(finger[0] - base[0] - (right ? 0.148 : -0.034), 0.018);
+          fit(finger[2] - base[2] - (right ? 0.101 : 0.174), 0.018);
+        }
       }
     }
   }
@@ -320,6 +345,19 @@ export function rehearse(iterations: number, log?: (step: FitStep) => void): num
   return seed;
 }
 
+function rollLimits(scale: number) {
+  const limits = motionLimits(scale);
+  // One weight shift per catch. In particular do not unbend a knee and
+  // immediately bend it back as the sole changes the point of support.
+  for (const [channel,from,to,sign] of [
+    [13,26,36,1], [13,46,60,1], [20,44,61,1], [20,64,80,-1],
+    [16,61,65,1], [28,37,44,-1], [30,36,44,1],
+  ]) limits.push({
+    channel,from,to,order:1,min:sign>0 ? 0.06 : -12,max:sign>0 ? 12 : -0.06,tolerance:0.038*scale,
+  });
+  return limits;
+}
+
 function angularCost(a: readonly number[],b: readonly number[],precision: number) {
   const start = fastRotations(a), end = fastRotations(b);
   return start.map((p,i)=>{
@@ -338,7 +376,7 @@ export function dressFit(start: number[][], iterations: number, log?: (step: Fit
   for (const precision of [2.4,1,0.52]) {
     const floor = floorFit(seed);
     seed = fitTrajectory({
-      seed, acceleration, limits: motionLimits(precision), jerk: acceleration.map(x=>x*0.85),
+      seed, acceleration, limits: rollLimits(precision), jerk: acceleration.map(x=>x*0.85),
       speed: acceleration.map(x=>x*12),
       errors: (t,row) => objective(t,row,action[t],precision,floor),
       transition: (_,a,b)=>angularCost(a,b,precision),

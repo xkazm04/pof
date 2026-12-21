@@ -1,4 +1,4 @@
-import type { Vec3 } from '@pof-std/engine-motion';
+import { jointPosition, jointRotation, quatConjugate, quatRotate, quatSlerp, type Vec3 } from '@pof-std/engine-motion';
 import { blend, type Ink, type Pattern } from './dressMesh.ts';
 import { add, mix, ramp, scale, TAU, unit } from './dressRig.ts';
 import { oxblood, straw } from './dyes.ts';
@@ -46,6 +46,15 @@ function hem(a: number) {
  * Stagger the folds so each crosses the chest on a different bias. */
 export function scarf(pattern: Pattern) {
   const collar = pattern.rig.bend('scarf','chest','neck',0.49);
+  const pressed = pattern.rig.helper('chin fold',w=>{
+    const a = jointRotation(w,'chest'), b = jointRotation(w,'neck');
+    const gaze = quatRotate(quatConjugate(a),quatRotate(jointRotation(w,'head'),[0,0,1]));
+    const pressure = ramp(0.42,0.735,-gaze[1]);
+    return {
+      p: add(jointPosition(w,'neck'),quatRotate(a,[0,-0.016*pressure,0])),
+      q: quatSlerp(a,b,0.49),
+    };
+  });
   const n = 64;
   const edge = Array.from({ length:n+1 },(_,i)=>hem((i/n-0.5)*TAU));
   pattern.part('scarf', () => {
@@ -67,7 +76,7 @@ export function scarf(pattern: Pattern) {
       const inner: Vec3 = [(0.061-0.014*seam)*s,high-0.005,0.001+0.009*seam+(0.060-0.010*seam)*c];
       const last = ramp(folds.length-4,folds.length-1,j);
       const p = mix(outer,inner,last);
-      const support = blend(collar,'neck',last*ramp(0.018,0.08,d));
+      const support = blend(blend(collar,pressed,ramp(0.34,0.93,c)),'neck',last*ramp(0.018,0.08,d));
       const w = blend(b.w,support,ramp(0,1.02,t));
       const wash = 0.88+0.10*c+0.09*Math.sin(4*a+5*h)+0.04*Math.sin(12*a-3*h);
       return { p,c:scale(dye,wash),w,uv:[u,v] };

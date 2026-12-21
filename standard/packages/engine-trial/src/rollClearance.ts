@@ -107,8 +107,8 @@ export function wardrobeClearance(w: WorldJoints, t: number, penalise: (gap: num
     for (const distance of [0.125,0.161,0.195,0.235]) {
       const centre = point(w,'upperarm.r',0,-distance,0);
       const radius = distance>0.21 ? 0.050 : 0.063;
-      gap(centre,near,radius+0.039,0.003);
-      gap(centre,far,radius+0.037,0.003);
+      gap(centre,near,radius+0.043,0.003);
+      gap(centre,far,radius+0.041,0.003);
       gap(centre,ribs,radius+(distance<0.14 ? 0.053 : 0.064),0.004);
     }
   }

@@ -99,6 +99,22 @@ export function floorFit(seed: number[][]) {
     });
   });
   const a = m.positions;
+  // The tucked left boot lands on the medial edge. Track one material
+  // point there. A landmark on the toe's centre line misses this pivot.
+  const left = patches.find(p=>p.name==='foot.l')!;
+  const loss = (i: number)=>(a[3*i]-0.038)**2+a[3*i+1]**2+(a[3*i+2]-0.167)**2;
+  const tip = left.indices.reduce((best,i)=>loss(i)<loss(best) ? i : best);
+  const mark = (pose: Pose,b: Float32Array): Vec3 => {
+    const p: Vec3 = [...pose.root.position];
+    for (let j=4*tip; j<4*tip+4; j++) {
+      const o = 12*m.joints[j];
+      for (let k=0; k<3; k++) {
+        const h = o+k;
+        p[k] += m.weights[j]/255 * (b[h]*a[3*tip]+b[h+3]*a[3*tip+1]+b[h+6]*a[3*tip+2]+b[h+9]);
+      }
+    }
+    return p;
+  };
   return (pose: Pose, t: number) => {
     const b = palette(pose,t);
     const gap: Record<string,number> = {};
@@ -119,6 +135,6 @@ export function floorFit(seed: number[][]) {
       }
       gap[region.name] = best + pose.root.position[1];
     }
-    return gap;
+    return {gap, toe:mark(pose,b)};
   };
 }

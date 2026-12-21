@@ -56,10 +56,13 @@ describe('the courier dodge', () => {
     const fast = floorFit(rows);
     const { patches, place } = garment(rows);
     const action = playback(rows);
+    const left = patches.find(p=>p.name==='foot.l')!;
     for (const t of [9,32,40,44,47,50,53,56,60,64,78]) {
       const pose = action.pose(t);
-      const full = ground(patches,place(pose,t)).gap;
-      const reduced = fast(pose,t);
+      const p = place(pose,t);
+      const full = ground(patches,p).gap;
+      const { gap:reduced,toe } = fast(pose,t);
+      expect(left.indices.some(i=>toe.every((v,k)=>Math.abs(v-p[i*3+k])<1e-6))).toBe(true);
       for (const name in full) expect(reduced[name],name).toBeCloseTo(full[name],6);
       expect(Object.keys(full)).toContain('seat.l');
       expect(Object.keys(full)).toContain('blade.r');
