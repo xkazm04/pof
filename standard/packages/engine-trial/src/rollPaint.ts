@@ -51,6 +51,34 @@ const surfaces: Record<Dye,[number,number,number,number,number,number,number]> =
   skin:     [235,135,85,0.88,0.92,0.72,0],
 };
 
+// Dyed reinforcement and topstitching follow the pattern in bind
+// space. y is elevation above the floor, angle turns from the front
+// towards the outside of either thigh.
+function twill(u:number,v:number) {
+  const y = (v*.67+.31)*1000;
+  const angle = (u-.5)*Math.PI*2/.82;
+  const x = 70*angle;
+  const outer = 104+9*Math.sin((y-470)/105)-4*Math.cos((y-342)/43);
+  const falloff = clamp((911-y)/72)*clamp((y-339)/24);
+  const seam = x-outer;
+  const stitch = line((y+1)%12-6,3.8);
+  const braid = line(seam,1.9)*.54-line(seam-3.5,1.7)*.30-.36*line(seam+6,1.1)*stitch;
+  // Turned fabric over the kneecap, with a folded diamond at the top.
+  const height = y-503;
+  const side = Math.abs(x)-63 + Math.max(0,Math.abs(height)-40)*.28;
+  const top = height-96+Math.abs(x)*.48;
+  const base = -height-69+Math.abs(x)*.33;
+  const edge = Math.max(side,top,base);
+  const inset = clamp(1.5-edge);
+  const field = 1-.30*inset-.40*line(edge,2.3)+.20*line(edge-3.5,1.6);
+  const hem = .41*line(edge+7.6,1.6)*line((Math.abs(x)-Math.abs(height)+338)%13-6.5,4.3);
+  const peak = Math.abs(height-68)*1.44+Math.abs(x);
+  const tack = 1.16*line(peak-13,2.2);
+  const twine = (tack+hem)*falloff;
+  const pigment = 1+falloff*(field-braid-1);
+  return [pigment+1.50*twine,pigment+.84*twine,pigment+.07*inset+.35*twine];
+}
+
 /** Non-UV parts are separate components built by oval, cord or compass.
  * Keep little metal attachments off the leather and out of its stitching. */
 function gridded(mesh: SkinnedMesh): Uint8Array {
@@ -269,17 +297,20 @@ export function paintTextures(sheet: PaintPixels): [TextureCommand, TextureComma
       orm.set([255,192,0,255],i);
       continue;
     }
-    const dye = dyes[3*Math.floor(y*3/n)+Math.floor(x*3/n)];
+    const row = Math.floor(y*3/n), col = Math.floor(x*3/n);
+    const dye = dyes[3*row+col];
     const base = surfaces[dye];
     const [, , , mid, contrast, rough, metallic] = base;
     const value = (data[i]+2*data[i+1]+data[i+2])/(base[0]+2*base[1]+base[2]);
-    const u = (3*(x+.5)/n-1.07)/.86, v = (.93-3*(y+.5)/n)/.86;
+    const u = (3*(x+.5)/n-col-.07)/.86, v = (row+.93-3*(y+.5)/n)/.86;
     const sole = dye==='boots' && u<.54;
-    const stain = sole ? tread((u-(u<.268 ? .133 : .403))*1000/2.08,(v-.5)*1000/3.16+81) : 1;
+    const stain = sole ? tread((u-(u<.268 ? .133 : .403))*1000/2.08,(v-.5)*1000/3.16+81)
+      : 1;
+    const seam = dye==='trousers' ? twill(u,v) : undefined;
     for (let k=0;k<3;k++) {
       const chroma = data[i+k]/base[k]-value;
       const tint = Math.max(0.35,value+0.45*chroma);
-      paint[i+k] = toByte(mid*(sole ? Math.min(1.34,tint)**.76 : tint**contrast)*stain);
+      paint[i+k] = toByte(mid*(sole ? Math.min(1.34,tint)**.76 : tint**contrast)*(seam?.[k]??stain));
     }
     paint[i+3] = 255;
     orm[i] = 255;
