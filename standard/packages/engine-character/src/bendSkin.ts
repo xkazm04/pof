@@ -12,7 +12,7 @@ import { blend, type Skin } from './dressMesh.ts';
  * keep the rotation of the limb. A separate half frame carries the outside arc.
  */
 export function hingeSkin(rig: DressRig, parent: JointName, child: JointName,
-  radius: number, along: number[], span: number) {
+  radius: number, along: number[], span: number, squeeze = 0) {
   const centre = rig.bend('cap.'+child, parent, child, 0.5);
   function supports(side: number, joint: JointName) {
     return along.map(d => rig.helper('press.'+joint+'.'+d, w => {
@@ -20,7 +20,10 @@ export function hingeSkin(rig: DressRig, parent: JointName, child: JointName,
       const q = quatSlerp(qa, qb, 0.5);
       const cos = Math.min(1, Math.abs(quatMultiply(quatConjugate(qa), qb)[3]));
       const sin = Math.sqrt(1 - cos * cos);
-      const pressure = (radius + 0.006) * sin - d * cos;
+      // In a deep bend, let the two soft surfaces come closer away
+      // from the crease. Keep the centre of the joint unchanged.
+      const compress = squeeze * ramp(0,.110,d) * ramp(.18,.84,sin) * ramp(.24,.12,d);
+      const pressure = (radius + 0.006 - compress) * sin - d * cos;
       // Ease into compression without a one-frame change of speed.
       const lift = pressure > 0.008 ? pressure : Math.max(0,pressure) ** 2 * (0.016-pressure) / 0.008 ** 2;
       return { p: add(jointPosition(w, child), quatRotate(q, [0, side * lift, 0])), q: side > 0 ? qa : qb };

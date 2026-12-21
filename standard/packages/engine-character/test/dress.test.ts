@@ -71,6 +71,27 @@ describe('courier, fitted legs', () => {
     }
   });
 
+  it('brings the calf close to the back of the thigh at full flexion', () => {
+    const pose = poseWith(rig,{'shin.l':[150,0,0]});
+    const p = new Float64Array(legs.positions.length);
+    skinPositions(legs.positions,legs.joints,legs.weights,dress.skin(pose),p);
+    const [cx,cy] = dress.at('shin.l');
+    const calf:number[] = [], thigh:number[] = [];
+    // Sample the two inside edges away from their shared crease.
+    for (let i=0;i<legs.labels.length;i++) {
+      if (legs.groups[legs.labels[i]].name!=='trousers') continue;
+      const [x,y,z] = legs.positions.subarray(i*3,i*3+3);
+      if (Math.abs(x-cx)>.013 || z>-.05 || Math.abs(y-cy)<.074) continue;
+      if (y>cy-.13 && y<cy+.14) (y>cy ? thigh : calf).push(i*3);
+    }
+    let gap = Infinity;
+    for (const a of calf) for (const b of thigh) {
+      gap = Math.min(gap,Math.hypot(p[a]-p[b],p[a+1]-p[b+1],p[a+2]-p[b+2]));
+    }
+    expect(gap).toBeGreaterThan(.002);
+    expect(gap).toBeLessThan(.010);
+  });
+
   it('preserves all face orientations from a straight knee through a deep tuck', () => {
     for (const [hip,knee] of [[0,0],[44,85],[90,115],[110,140],[125,155],[135,150]]) {
       const pose = poseWith(rig, {

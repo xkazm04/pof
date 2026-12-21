@@ -8,7 +8,7 @@ import type { BodyMeasurements } from './measurements.ts';
 import { LABELS } from './topology.ts';
 
 function knee(pattern: Pattern, side: Side) {
-  return hingeSkin(pattern.rig, `thigh.${side}`, `shin.${side}`, 0.098, [0,0.07,0.16,0.25,0.36], 0.09);
+  return hingeSkin(pattern.rig, `thigh.${side}`, `shin.${side}`, 0.098, [0,0.07,0.16,0.25,0.36], 0.09, 0.010);
 }
 export type LegSkin = Record<Side, ReturnType<typeof knee>>;
 
@@ -128,6 +128,19 @@ export function trousers(pattern: Pattern, measurements: BodyMeasurements, cut =
         const puff = pool*(.0034+.0043*fold)*(.28+.72*ramp(-.046,.012,z));
         v.p = [x+Math.sign(x)*Math.sin(a)*puff,y,z+Math.cos(a)*puff];
         v.c = scale(v.c,1+pool*(.095*fold-.045));
+      }
+      // Raise the reinforced front over the patella. A softer ridge
+      // follows the shin down into the gathers at the top of the boot.
+      if (y>.368 && Math.abs(d)<.145 && z>-.01) {
+        const u = Math.abs(x)-kneeAt[0];
+        const side = ramp(.024,.058,z);
+        const rise = ramp(.116,.018,Math.abs(d-.009));
+        const bone = ramp(.066,.012,Math.abs(u-.005));
+        const tendon = ramp(-.132,-.092,d)*ramp(.02,-.037,d);
+        const plate = (.002+.003*bone)*rise+.009*bone*tendon;
+        const pad = .0026*rise*ramp(.027,.056,z);
+        v.p = [x+Math.sign(x)*pad*u/.055,v.p[1],v.p[2]+plate*side];
+        v.c = scale(v.c,1+.092*rise*side-.09*tendon*side);
       }
       if (Math.abs(d)<0.216) v.w = legs[s](d,-z);
       // Round the transition where the swinging thigh leaves the pelvis.
