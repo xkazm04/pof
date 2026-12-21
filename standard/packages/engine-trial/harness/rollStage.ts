@@ -5,6 +5,7 @@ import type { DressState } from '@pof-std/engine-character';
 import { restPose } from '@pof-std/engine-motion';
 import { bareActor, courierActor, type RollActor } from '../src/rollActor.ts';
 import { course, playback, rig } from '../src/rollScore.ts';
+import { standing } from '../src/rollStanding.ts';
 import { detector, exposures } from '../src/rollSamples.ts';
 import { floorLight } from '../src/rollGround.ts';
 import { daylight, stage, type Camera } from '../src/rollStage.ts';
@@ -18,6 +19,8 @@ export interface Shot {
   samples?: number;
   radius?: number;
   state?: DressState;
+  relaxed?: boolean;
+  silhouette?: boolean;
 }
 
 export type Model = 'body' | 'courier';
@@ -66,8 +69,8 @@ window.courier = {
     return init.info;
   },
 
-  async take({ tick, camera, width, height, state, samples = 1, radius, look = 'stylised-v1' }) {
-    const pose = tick < 0 ? restPose(rig) : animation.pose(tick);
+  async take({ tick, camera, width, height, state, relaxed, silhouette, samples = 1, radius, look = 'stylised-v1' }) {
+    const pose = relaxed ? standing() : tick < 0 ? restPose(rig) : animation.pose(tick);
     const batch = emptyBatch(++frame + 1);
     batch.transform = { handles: Uint32Array.of(set.handle), transforms: translateScale(...pose.root.position, 1) };
     const placement = ex.applyWorld(batch);
@@ -88,6 +91,13 @@ window.courier = {
       const f = daylight(camera, { width, height }, frame, set.handle, look, tick < 0 ? 0 : course(tick)[2], sample);
       const { color, entityIds } = await ex.capture(f);
       if (!entityIds.includes(1)) throw new Error(`No actor pixels at ${tick}`);
+      if (silhouette) {
+        for (let i=0;i<entityIds.length;i++) {
+          const value = entityIds[i]===1 ? 28 : 246;
+          color[i*4] = color[i*4+1] = color[i*4+2] = value;
+          color[i*4+3] = 255;
+        }
+      }
       if (!sum) return color.toBase64();
       sum.add(color);
     }

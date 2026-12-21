@@ -5,7 +5,7 @@ import { installResolveHook } from './resolveHook.ts';
 
 installResolveHook();
 const [command, out] = process.argv.slice(2);
-if (!out) throw new Error('Usage: node standard/packages/engine-trial/src/rollCli.ts fit|preview|proof|study|dress|watch|guide|audit|film <directory> [destination] [samples] [view]');
+if (!out) throw new Error('Usage: node standard/packages/engine-trial/src/rollCli.ts fit|preview|proof|study|dress|watch|guide|audit|film|stills <directory> [destination] [samples] [view]');
 mkdirSync(out, { recursive: true });
 const file = join(out, 'fit.json');
 if (command === 'guide') {
@@ -22,6 +22,11 @@ if (command === 'guide') {
     process.stdout.write(`iteration ${iteration}, error ${error.toFixed(3)}\n`);
   const seed = rehearse(12,log);
   writeFileSync(file, JSON.stringify(dressFit(seed,12,log)));
+} else if (command === 'stills') {
+  const { rollStills } = await import('./rollStillsNode.ts');
+  const destination = process.argv[4] ?? out;
+  mkdirSync(destination,{recursive:true});
+  await rollStills(JSON.parse(readFileSync(file,'utf8')),destination,Number(process.argv[5] ?? 16));
 } else if (command === 'film') {
   const { rollFilm } = await import('./rollFilmNode.ts');
   const destination = process.argv[4] ?? out;

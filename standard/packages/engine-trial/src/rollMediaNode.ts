@@ -7,7 +7,8 @@ import { drawText, encodePng, type RawImage } from '@pof-std/engine-cook';
  * samples at 60 gives half speed. The even samples also make a real-time
  * film, so every corresponding frame comes from the same Poof readback. */
 function encodeTargets(path: string, fps: number, evenFrames?: string): string[] {
-  const convert = 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p';
+  const convert = 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p,' +
+    'setparams=range=tv:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=bt709';
   const options = ['-an','-c:v','libx264','-preset','fast','-crf','13','-pix_fmt','yuv420p',
     '-colorspace','bt709','-color_primaries','bt709','-color_trc','iec61966-2-1','-movflags','+faststart'];
   if (!evenFrames) return ['-vf',convert,...options,path];
