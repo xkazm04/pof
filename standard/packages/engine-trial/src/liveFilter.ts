@@ -162,6 +162,9 @@ export function rollFilter(
   // next heel strike. Keep the loaded boot on the original tread.
   const trail = roll.lead==='l' ? 'r' : 'l';
   const pivotFoot = roll.entry.feet[trail];
+  const lifted = `shin.${roll.lead}` as const;
+  const climbing = jointPosition(cache[0].world,lifted)[1]-jointPosition(before.world,lifted)[1];
+  const carry = roll.brake || roll.retain ? 0 : ease(0.048,0.087,climbing)*ease(1.05,2,Math.abs(roll.turn));
   let planned = 0;
   return function predict() {
     const u = roll.age;
@@ -253,6 +256,14 @@ export function rollFilter(
         target.position[1] += 0.059*reachUp*ease(0,3.8,u)*ease(7,4.2,u);
       }
       projectLimb(pose,rig,fk,chain,target);
+    }
+    // Continue the upward arc of a fast knee through the change of
+    // direction. Counter-rotate below it to preserve boot pitch.
+    if (carry && u<8) {
+      const thigh = `thigh.${roll.lead}` as const;
+      const a = 0.061*carry*u*(1+0.15*u)*(1-u/8)**2;
+      setLocal(pose,thigh,quatMultiply(rotationOf(pose,thigh),pitch(-a)));
+      setLocal(pose,lifted,quatMultiply(pitch(a),rotationOf(pose,lifted)));
     }
     if (age < 18) {
       // Turning onto a higher tread or up a slope, align the shoe sooner but

@@ -315,3 +315,29 @@ it('keeps the settled boots still while the head and shoulders move with the bre
     expect(palm).toBeGreaterThan(0.02);
   }
 });
+
+it('carries the rising knee through a reversal at the foot of a steep ramp', () => {
+  for (const body of ['A','B'] as const) {
+    const character = rowan(body);
+    const { surface } = character;
+    const points = [0,1,2].map(() => new Float32Array(surface.bind.length));
+    const speed = 4.49;
+    const facing: [number,number] = [Math.cos(0.17),-Math.sin(0.17)];
+    const me = player(character,ground,action,{ body,position:[-2.55,0,0],facing,speed });
+    let worst = 0;
+    for (let i=0;i<32;i++) {
+      const v = i<23 ? speed : -speed;
+      const { skin } = me.tick({ stick:[v*facing[0],v*facing[1]],roll:i===23,hit:null });
+      if (i<21) continue;
+      const a = points[(i+1)%3], b = points[(i+2)%3], d = points[i%3];
+      surface.deform(skin.matrices,d);
+      for (let j=0;j<d.length;j++) d[j] += skin.origin[j%3];
+      if (i<23) continue;
+      for (let j=0;j<d.length;j+=3) {
+        const x = a[j]-2*b[j]+d[j], y = a[j+1]-2*b[j+1]+d[j+1], z = a[j+2]-2*b[j+2]+d[j+2];
+        worst = Math.max(worst,x*x+y*y+z*z);
+      }
+    }
+    expect(Math.sqrt(worst)).toBeLessThan(0.08);
+  }
+});
