@@ -130,10 +130,11 @@
   border-left: 1px solid color-mix(in srgb, var(--paper) 35%, var(--ink)); font: 400 13px/1 var(--font-display); letter-spacing: .05em; text-transform: uppercase;
   color: var(--paper); container-type: inline-size; white-space: nowrap; }
 .lx-act span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@container (max-width: 72px) { .lx-act span { font-size: 12px; letter-spacing: -.01em; margin: 0 -2px 0 -1px; } }
+@container (max-width: 72px) { .lx-act span { font-size: 12px; letter-spacing: -.01em; } }
+@container (max-width: 52px) { .lx-act span { letter-spacing: -.02em; margin: 0 -3px 0 -2px; } .lx-act small { margin-right: -2px; letter-spacing: -.04em; } }
 .lx-act small { font: 600 12px/1 var(--font-ui); letter-spacing: -.01em; text-transform: none; opacity: .72; display: none; }
 .lx-act small i { display: none; font-style: normal; }
-@container (min-width: 48px) { .lx-act small:not([data-one]) { display: inline; } }
+@container (min-width: 44px) { .lx-act small:not([data-one]) { display: inline; } }
 @container (min-width: 88px) { .lx-act small[data-one] { display: inline; } }
 @container (min-width: 122px) { .lx-act small i { display: inline; } }
 /* full ink on the tinted ground: the count is text (4.5:1) */
