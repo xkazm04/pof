@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { palette, restPose, rigFor, quatFromAxisAngle } from '@pof-std/engine-motion';
+import { worldJoints, palette, restPose, rigFor, quatFromAxisAngle } from '@pof-std/engine-motion';
 import { skinDirections, skinPositions } from '@pof-std/engine-render3d';
-import { COURIER, buildCourier, checkSkinnedMesh, foldedTriangles } from '../src/index.ts';
+import { bagDeflection, COURIER, buildCourier, checkSkinnedMesh, foldedTriangles } from '../src/index.ts';
 import { DressRig } from '../src/dressRig.ts';
 import { Pattern } from '../src/dressMesh.ts';
 import { boots } from '../src/boots.ts';
@@ -62,6 +62,15 @@ describe('courier, assembled mesh', () => {
     expect(checkSkinnedMesh(mesh,palette.length/12)).toEqual([]);
     expect(mesh.colors.length).toBe(4*mesh.labels.length);
     expect(mesh.groups.map(g=>g.name)).toContain('guard.r');
+  });
+
+  it('lets the bag hang freely but lifts it as the belt comes up', () => {
+    const rest = worldJoints(restPose(rig),rig);
+    expect(bagDeflection(rest,0)).toBe(0);
+    expect(bagDeflection(rest,-12)).toBe(-12);
+    const pose = poseWith(rig, { spine1: [27,0,0], spine2: [26,0,0], chest: [19,0,0] });
+    expect(bagDeflection(worldJoints(pose,rig),4)).toBeLessThan(-15);
+    expect(foldedTriangles(mesh,dress.skin(pose,{ bag:4,hair:25 }),skin)).toEqual([]);
   });
 
   it('rolls the eyelid over the eye with the head tilted', () => {

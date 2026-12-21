@@ -13,11 +13,18 @@ interface Load {
   lever: [number, number];
   limits: [number, number];
   spring: SpringParams;
+  /** Optional outward direction for a load slung around the ribs. */
+  outward?: [number,number];
 }
 
 const pony: Load = {
   parent: 'head', centre: [0.072,0.036,-0.151], lever: [-0.104,-0.045],
   limits: [-16,31], spring: { frequency: 3.8, damping: 0.41 },
+};
+
+const satchel: Load = {
+  parent: 'spine2', centre: [-0.132,-0.041,0.147], lever: [-0.055,0.027],
+  outward: [-0.586,0.81], limits: [-19,4], spring: { frequency: 4.1, damping: 0.47 },
 };
 
 function swing(worlds: WorldJoints[], load: Load): Curve {
@@ -36,7 +43,8 @@ function swing(worlds: WorldJoints[], load: Load): Curve {
     const a = (i: number) => (series[t-1][i]-2*p[i]+series[t+1][i])/(TICK_SECONDS*TICK_SECONDS);
     const q = quatConjugate(jointRotation(worlds[t],parent));
     const local = quatRotate(q,[-a(0),-9.81-a(1),-a(2)]);
-    return (y*local[2]-z*local[1])/(length2*omega*omega*DEG);
+    const [nx,nz] = load.outward ?? [0,1];
+    return (y*(nx*local[0]+nz*local[2])-z*local[1])/(length2*omega*omega*DEG);
   });
   let state = { position: [0], velocity: [0] } as ReturnType<typeof springStep>;
   return { keys: force.map((f,t) => {
@@ -52,5 +60,9 @@ function swing(worlds: WorldJoints[], load: Load): Curve {
 export function overlap(rows: number[][]) {
   const worlds = rows.map((row,t)=>worldJoints(poseAt(t,row),rig));
   const tail = swing(worlds,pony);
-  return (tick: number) => ({ hair: tick<0 ? 0 : sampleCurve(tail,tick)[0] });
+  const bag = swing(worlds,satchel);
+  return (tick: number) => ({
+    hair: tick<0 ? 0 : sampleCurve(tail,tick)[0],
+    bag: tick<0 ? 0 : sampleCurve(bag,tick)[0],
+  });
 }

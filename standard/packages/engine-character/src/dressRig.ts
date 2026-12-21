@@ -102,13 +102,13 @@ export class DressRig {
     });
   }
 
-  accessory(name: string, parent: JointName, pivot: Vec3, axis: Vec3, angle: (state: DressState) => number): number {
+  accessory(name: string, parent: JointName, pivot: Vec3, axis: Vec3, angle: (state: DressState, joints: WorldJoints) => number): number {
     const offset = this.local(parent, pivot);
     return this.helper(name, (w, state) => {
       const q = jointRotation(w, parent);
       return {
         p: add(jointPosition(w, parent), quatRotate(q, offset)),
-        q: quatMultiply(q, quatFromAxisAngle(axis, rad * angle(state))),
+        q: quatMultiply(q, quatFromAxisAngle(axis, rad * angle(state,w))),
       };
     });
   }
