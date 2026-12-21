@@ -29,8 +29,11 @@ import { ArtRoom } from './art/artRoom';
 import { LAB_TABBAR_SCOPE, activeCockpitTab, cockpitTabs, type CockpitTab } from './cockpitTabs';
 import { CockpitWhere } from './cockpitWhere';
 import { cockpitUrls, isWhere, useApiRead, type ApiRead } from './cockpitData';
+import { useFloorV2 } from '@/components/floor/useFloorV2';
 
 const Blueprint = lazy(() => import('../blueprint/Blueprint').then(m => ({ default: m.Blueprint })));
+/** Floor Plan v2 (port WP0), behind `fp=2` until it replaces the Floor Plan and the Blueprint for every game. */
+const FloorApp = lazy(() => import('@/components/floor/FloorApp'));
 
 /** The count a tab carries as a quiet badge, from the strip's figures (absent -> no badge). */
 function badgeOf(tab: CockpitTab, read: ApiRead<WhereItStands>): TabItem<CockpitTab>['badge'] {
@@ -51,6 +54,7 @@ export function GameCockpit({ t }: { t: LabTheme }) {
   const { game, summary } = useActiveGame();
   const reloadGames = useGamesListStore((s) => s.load);
   const room = useRoomParam();
+  const floorV2 = useFloorV2();
   const tab = activeCockpitTab(room, game);
   const rooms = roomsOf(game);
   // A registered game whose folder or manifest broke has nothing to count: its Overview names the reason instead.
@@ -90,9 +94,12 @@ export function GameCockpit({ t }: { t: LabTheme }) {
         style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {/* A registered game (WP-H1) is not in the Blueprint's records (keyed by the built-in games): its own Overview.
             With a project status it is the Floor Plan (WP3); the facts stay as the fallback and the broken-folder view. */}
-        {summary && (summary.problem ? overview
+        {floorV2 && tab === 'overview' && <Suspense fallback={<p role="status">Opening the Floor Plan…</p>}>
+          <FloorApp gameId={game.id} title={game.title} />
+        </Suspense>}
+        {!(floorV2 && tab === 'overview') && summary && (summary.problem ? overview
           : <FloorPlan gameId={game.id} title={game.title} fallback={overview} intro={<header style={headStyle}>{intro}</header>} />)}
-        {!summary && isBuiltInGameId(game.id) && (tab === 'overview' || tab === 'cast') && <Suspense fallback={<p role="status">Opening cockpit…</p>}>
+        {!(floorV2 && tab === 'overview') && !summary && isBuiltInGameId(game.id) && (tab === 'overview' || tab === 'cast') && <Suspense fallback={<p role="status">Opening cockpit…</p>}>
           <Blueprint game={game.id} tab={tab} operations={<ProjectFacts t={t} game={game}/>} />
         </Suspense>}
         {tab === 'night' && <RoomScroll testId="cockpit-night"><NightRoom t={t} gameId={game.id} onChanged={where.reread} /></RoomScroll>}

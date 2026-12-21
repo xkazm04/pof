@@ -1,0 +1,96 @@
+/**
+ * The Floor Plan's ONE URL encoder/decoder (port WP0; Q0 section 5: the prototype's hash grammar drifted from its
+ * notes, the Desk stack disagreed with history, Hall and L1 state never reached the URL).
+ *
+ *   /layout?v=cockpit&g=<gameId>                            the plan (owner decision 1: the cockpit URL stays)
+ *   ...&at=<roomId>                                         a room (L1)
+ *   ...&at=<roomId>/<kind>:<key>                            a record in that room (L2, or a lore selection)
+ *   ...&at=hall                                             the Hall
+ *   ...&at=hall/<kind>:<id>                                 a Hall section or item
+ *   ...&fp=2                                                the new Floor Plan (until the old one is retired)
+ *
+ * `/` and `:` stay readable in `at` (both are legal in a query, RFC 3986 section 3.4); everything else is
+ * percent-encoded per component. A key may itself contain `/` or `:` (`enemies/swat`, `quest:collect-call`): the
+ * room ends at the first `/`, the kind at the first `:` after it, and the rest is the key.
+ */
+import { err, ok, type Result } from '@/types/result';
+import { isWellFormedGameId } from '@/lib/games/types';
+import { L2_KINDS } from './model/l2';
+
+export const FLOOR_PATH = '/layout';
+/** Lore Stripboard selections (the prototype's in-memory `cast:`/`place:`/... links; `ev:<index>` became `event:<id>`). */
+export const LORE_SELECTION_KINDS = ['cast', 'place', 'thread', 'faction', 'event', 'hole', 'act'] as const;
+export const ITEM_KINDS: readonly string[] = [...L2_KINDS, ...LORE_SELECTION_KINDS];
+export const HALL_KINDS = ['section', 'decision', 'exploration', 'voice', 'operation'] as const;
+export type HallKind = (typeof HALL_KINDS)[number];
+
+export type FloorAt =
+  | { layer: 'plan' }
+  | { layer: 'room'; room: string }
+  | { layer: 'item'; room: string; kind: string; key: string }
+  | { layer: 'hall'; item?: { kind: HallKind; id: string } };
+
+export interface FloorAddress {
+  gameId: string;
+  at: FloorAt;
+  /** `fp=2`: render the new Floor Plan inside the cockpit. */
+  v2?: boolean;
+}
+
+const ROOM = /^[a-z][a-z0-9-]{0,47}$/;
+const enc = (s: string) => encodeURIComponent(s).replace(/%2F/gi, '/').replace(/%3A/gi, ':');
+
+/** The `at` value for a place, or null for the plan (no `at`). */
+export function encodeAt(at: FloorAt): string | null {
+  switch (at.layer) {
+    case 'plan': return null;
+    case 'room': return enc(at.room);
+    case 'item': return `${enc(at.room)}/${enc(at.kind)}:${enc(at.key)}`;
+    case 'hall': return at.item ? `hall/${at.item.kind}:${enc(at.item.id)}` : 'hall';
+  }
+}
+
+/** Parses a (decoded) `at` value. */
+export function decodeAt(raw: string | null): Result<FloorAt> {
+  if (raw === null || raw === '') return ok({ layer: 'plan' });
+  const slash = raw.indexOf('/');
+  const head = slash < 0 ? raw : raw.slice(0, slash);
+  const rest = slash < 0 ? null : raw.slice(slash + 1);
+  if (!ROOM.test(head)) return err(`at: "${head}" is not a room id`);
+  const colon = rest === null ? -1 : rest.indexOf(':');
+  if (rest !== null && colon <= 0) return err(`at: "${rest}" must be <kind>:<key>`);
+  const kind = rest === null ? '' : rest.slice(0, colon);
+  const key = rest === null ? '' : rest.slice(colon + 1);
+  if (rest !== null && key === '') return err(`at: "${rest}" has no key`);
+  if (head === 'hall') {
+    if (rest === null) return ok({ layer: 'hall' });
+    if (!(HALL_KINDS as readonly string[]).includes(kind)) return err(`at: "${kind}" is not a Hall kind (${HALL_KINDS.join(', ')})`);
+    return ok({ layer: 'hall', item: { kind: kind as HallKind, id: key } });
+  }
+  if (rest === null) return ok({ layer: 'room', room: head });
+  if (!ITEM_KINDS.includes(kind)) return err(`at: "${kind}" is not a record kind (${ITEM_KINDS.join(', ')})`);
+  return ok({ layer: 'item', room: head, kind, key });
+}
+
+/** The cockpit URL for a place in a game's Floor Plan. */
+export function floorHref(addr: FloorAddress): string {
+  const at = encodeAt(addr.at);
+  return `${FLOOR_PATH}?v=cockpit&g=${encodeURIComponent(addr.gameId)}${at === null ? '' : `&at=${at}`}${addr.v2 ? '&fp=2' : ''}`;
+}
+
+/** Reads a Floor Plan address from a query string (other parameters are ignored). */
+export function parseFloorAddress(search: string | URLSearchParams): Result<FloorAddress> {
+  const q = typeof search === 'string' ? new URLSearchParams(search.startsWith('?') ? search.slice(1) : search) : search;
+  const gameId = q.get('g');
+  if (!isWellFormedGameId(gameId)) return err('g: missing or not a game id');
+  const at = decodeAt(q.get('at'));
+  if (!at.ok) return at;
+  return ok({ gameId, at: at.data, ...(q.get('fp') === '2' ? { v2: true } : {}) });
+}
+
+/** True when the URL asks for the new Floor Plan (`fp=2`). */
+export function wantsFloorV2(search: string | URLSearchParams | null | undefined): boolean {
+  if (!search) return false;
+  const q = typeof search === 'string' ? new URLSearchParams(search.startsWith('?') ? search.slice(1) : search) : search;
+  return q.get('fp') === '2';
+}

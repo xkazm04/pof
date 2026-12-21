@@ -1,0 +1,179 @@
+/**
+ * `FloorHall`: everything waiting for the owner in one game (prototype `data/SCHEMA-HALL.md`): decisions, Studio
+ * explorations (rounds, variants), voice casting, operations, and agents. The Hall replaces `/decide`.
+ *
+ * Real / derived / demo: only `agents.demo` is invented and every row says `demo: true`; the measured count of working
+ * agents is the real reading. A game with no decision source says so (`decisions.state = 'no-source'`), never "0".
+ * A decision's answer is shown only as recorded; a proposal is a draft, not an answer.
+ */
+import { z } from 'zod';
+import { CANDIDATE_VERDICTS, CASTING_STATES, DECISION_STATES, OPERATION_KINDS, VARIANT_VERDICTS } from '@/lib/floor/states';
+import { Count, Id, JsonValueSchema, RawState, ShortText, Text } from './shared';
+import { DecisionAreaSchema } from './l0';
+
+const Open = <T extends z.ZodRawShape>(shape: T) => z.object(shape).catchall(JsonValueSchema);
+const At = z.string().min(1).max(40);
+const Src = z.array(Id);
+
+export const HallOptionSchema = z.strictObject({
+  label: ShortText,
+  summary: Text,
+  kind: ShortText.optional(),
+  recommended: z.boolean().optional(),
+  variantId: Id.optional(),
+  /** What happens if this option is chosen. */
+  then: Text.optional(),
+});
+
+export const HallDecisionSchema = Open({
+  id: Id,
+  dimension: Id,
+  area: Id,
+  areaLabel: ShortText,
+  label: ShortText,
+  question: Text,
+  studioQuestion: Text.optional(),
+  /** ask (the owner answers) / propose (an agent drafts, the owner confirms) / derive. */
+  who: ShortText,
+  state: z.enum(DECISION_STATES),
+  stateLabel: ShortText,
+  settled: z.boolean(),
+  stateBasis: ShortText,
+  /** The agent's draft: not an answer. */
+  proposal: Text.optional(),
+  answer: Text.optional(),
+  answeredBy: ShortText.optional(),
+  answeredAt: At.optional(),
+  reason: Text.optional(),
+  options: z.array(HallOptionSchema),
+  dependsOn: z.array(Id),
+  blockedBy: z.array(Id),
+  unblocks: z.array(Id),
+  explorationIds: z.array(Id),
+  history: z.array(Open({ at: At, who: ShortText, kind: ShortText, what: Text.optional() })),
+  links: Open({ area: Id.optional(), l0: z.array(Id).optional(), l0Area: z.array(Id).optional() }),
+  src: Src,
+});
+export type HallDecision = z.infer<typeof HallDecisionSchema>;
+
+export const HallMediaSchema = Open({
+  path: z.string().min(1).max(400),
+  kind: z.enum(['image', 'page-poster', 'video-poster', 'video-clip']),
+  bytes: Count,
+});
+
+export const HallVariantSchema = Open({
+  id: Id,
+  label: ShortText,
+  kind: z.enum(['text', 'image', 'spike']),
+  summary: Text.optional(),
+  body: Text.optional(),
+  recommended: z.boolean(),
+  verdict: z.enum(VARIANT_VERDICTS),
+  ownerNote: Text.optional(),
+  picked: z.boolean(),
+  files: Count.optional(),
+  media: z.array(HallMediaSchema).optional(),
+});
+
+export const HallRoundSchema = Open({
+  id: Id,
+  n: Count,
+  direction: Text.optional(),
+  by: ShortText,
+  blind: z.boolean(),
+  createdAt: At,
+  variants: z.array(HallVariantSchema),
+});
+
+export const HallExplorationSchema = Open({
+  id: Id,
+  dimension: Id,
+  decisionId: Id,
+  question: Text,
+  state: z.enum(['exploring', 'picked', 'parked']),
+  /** Derived: answered, waiting-on-you, new-round. */
+  studioStatus: ShortText,
+  pickedVariantId: Id.optional(),
+  ownerNote: Text.optional(),
+  rounds: z.array(HallRoundSchema),
+  src: Src,
+});
+export type HallExploration = z.infer<typeof HallExplorationSchema>;
+
+export const HallCandidateSchema = Open({
+  voiceId: Id,
+  label: ShortText,
+  verdict: z.enum(CANDIDATE_VERDICTS).optional(),
+  note: Text.optional(),
+  description: Text.optional(),
+  audio: Open({ path: z.string().min(1).max(400), seconds: z.number().optional() }).optional(),
+});
+
+export const HallVoiceSchema = Open({
+  id: Id,
+  characterId: Id,
+  name: ShortText,
+  role: Text.optional(),
+  question: Text,
+  /** picked = cast; temp = a stock voice stands in (not a cast); open = neither. */
+  state: z.enum(CASTING_STATES),
+  rounds: z.array(Open({ n: Count, status: ShortText, candidates: z.array(HallCandidateSchema) })),
+  src: Src,
+});
+export type HallVoice = z.infer<typeof HallVoiceSchema>;
+
+export const HallOperationSchema = Open({
+  id: Id,
+  kind: z.enum(OPERATION_KINDS),
+  subKind: ShortText.optional(),
+  title: Text,
+  detail: Text.optional(),
+  /** approve / choose / answer / review / acknowledge / none. */
+  needs: ShortText,
+  /** "you" (your move) or "agent" (the agent's move). */
+  lane: ShortText.optional(),
+  open: z.boolean(),
+  status: RawState,
+  at: At,
+  settledAt: At.optional(),
+  src: Src,
+});
+export type HallOperation = z.infer<typeof HallOperationSchema>;
+
+export const HallDemoAgentSchema = z.strictObject({
+  id: Id,
+  demo: z.literal(true),
+  agent: ShortText,
+  role: ShortText,
+  area: Id,
+  task: ShortText,
+  minutes: Count,
+  links: Open({}).optional(),
+});
+
+export const FloorHallSchema = z.strictObject({
+  gameId: Id,
+  asOf: At,
+  game: Open({
+    title: ShortText,
+    readiness: z.strictObject({ total: Count, settled: Count, proven: Count, pct: z.number() }).optional(),
+    areas: z.array(DecisionAreaSchema),
+    /** Present only when the game has no decision source: show that, never a 0. */
+    decisions: z.strictObject({ state: z.literal('no-source'), note: Text }).optional(),
+  }),
+  /** The decision areas (vision, play, story, systems, look, tech, ship, rights). */
+  areas: z.array(z.strictObject({ id: Id, label: ShortText, purpose: Text })),
+  decisionStates: z.array(z.strictObject({ id: z.enum(DECISION_STATES), label: ShortText, meaning: Text })),
+  decisions: z.array(HallDecisionSchema),
+  explorations: z.array(HallExplorationSchema),
+  voice: z.array(HallVoiceSchema),
+  operations: z.array(HallOperationSchema),
+  agents: z.strictObject({
+    measured: z.strictObject({ value: Count, state: z.literal('measured'), at: At.optional(), source: Text }),
+    demo: z.array(HallDemoAgentSchema),
+  }),
+  /** Source keys used in `src[]`: a DB table, an API GET, a file, or a staging derivation. */
+  sources: z.record(z.string(), Open({ kind: ShortText, ref: Text })),
+});
+export type FloorHall = z.infer<typeof FloorHallSchema>;

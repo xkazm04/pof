@@ -2,6 +2,48 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+// The hex-colour selector and the 12px legibility-floor selectors, shared by the app-wide rule (warn) and the
+// Floor Plan v2 override (error, below).
+const HEX_COLOUR = [
+  {
+    selector: "Literal[value=/^#[0-9a-fA-F]{6,8}$/]",
+    message: "Avoid hardcoded hex colors. Import from @/lib/chart-colors or use a CSS variable.",
+  },
+];
+const LEGIBILITY_FLOOR = [
+  {
+    // Legibility floor: no Tailwind text-[<12px] arbitrary sizes. The design system's
+    // floor is 12px (text-xs); dense meta uses text-2xs (10px) via ui/MicroLabel or the
+    // TEXT_SCALE tokens, which own the justified exceptions.
+    //
+    // The regex covers 6 and 7 as well as 8–11: the original range silently
+    // exempted the smallest sizes in the codebase (SVG chart labels), which is
+    // the opposite of what a floor should do.
+    selector: "Literal[value=/text-\\[(?:6|7|8|9|10|11)px\\]/]",
+    message: "Text below the 12px legibility floor. Use text-xs (12px), or ui/MicroLabel / TEXT_SCALE for justified dense meta (WCAG 1.4.4).",
+  },
+  {
+    // Same floor, seen through a template literal. A `Literal` selector only
+    // matches plain string classNames, so every `className={`… text-[9px] …`}`
+    // escaped the rule entirely — and template classNames are the dominant
+    // form in this codebase.
+    selector: "TemplateElement[value.raw=/text-\\[(?:6|7|8|9|10|11)px\\]/]",
+    message: "Text below the 12px legibility floor (in a template className). Use text-xs (12px), or ui/MicroLabel / TEXT_SCALE for justified dense meta (WCAG 1.4.4).",
+  },
+  {
+    // Same floor, expressed as an inline style. `style={{ fontSize: 9 }}` renders
+    // exactly as illegibly as `text-[9px]` but was invisible to a className-only
+    // rule. Numeric literals only — a computed size can't be judged statically.
+    selector: "Property[key.name='fontSize'] > Literal[value<12][value>0]",
+    message: "Inline fontSize below the 12px legibility floor. Use text-xs (12px), or ui/MicroLabel / TEXT_SCALE for justified dense meta (WCAG 1.4.4).",
+  },
+];
+// Floor Plan v2 (port WP0) starts at zero: no `as unknown as` double casts either.
+const NO_DOUBLE_CAST = {
+  selector: "TSAsExpression[expression.type='TSAsExpression'][expression.typeAnnotation.type='TSUnknownKeyword']",
+  message: "No `as unknown as` in the Floor Plan: parse at the boundary (zod) instead.",
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -13,40 +55,22 @@ const eslintConfig = defineConfig([
       // Warn on explicit 'any' to encourage proper typing.
       "@typescript-eslint/no-explicit-any": "warn",
       // Discourage hardcoded hex colors — use chart-colors.ts tokens or CSS variables instead.
-      "no-restricted-syntax": [
-        "warn",
-        {
-          selector: "Literal[value=/^#[0-9a-fA-F]{6,8}$/]",
-          message: "Avoid hardcoded hex colors. Import from @/lib/chart-colors or use a CSS variable.",
-        },
-        {
-          // Legibility floor: no Tailwind text-[<12px] arbitrary sizes. The design system's
-          // floor is 12px (text-xs); dense meta uses text-2xs (10px) via ui/MicroLabel or the
-          // TEXT_SCALE tokens, which own the justified exceptions.
-          //
-          // The regex covers 6 and 7 as well as 8–11: the original range silently
-          // exempted the smallest sizes in the codebase (SVG chart labels), which is
-          // the opposite of what a floor should do.
-          selector: "Literal[value=/text-\\[(?:6|7|8|9|10|11)px\\]/]",
-          message: "Text below the 12px legibility floor. Use text-xs (12px), or ui/MicroLabel / TEXT_SCALE for justified dense meta (WCAG 1.4.4).",
-        },
-        {
-          // Same floor, seen through a template literal. A `Literal` selector only
-          // matches plain string classNames, so every `className={`… text-[9px] …`}`
-          // escaped the rule entirely — and template classNames are the dominant
-          // form in this codebase.
-          selector: "TemplateElement[value.raw=/text-\\[(?:6|7|8|9|10|11)px\\]/]",
-          message: "Text below the 12px legibility floor (in a template className). Use text-xs (12px), or ui/MicroLabel / TEXT_SCALE for justified dense meta (WCAG 1.4.4).",
-        },
-        {
-          // Same floor, expressed as an inline style. `style={{ fontSize: 9 }}` renders
-          // exactly as illegibly as `text-[9px]` but was invisible to a className-only
-          // rule. Numeric literals only — a computed size can't be judged statically.
-          selector: "Property[key.name='fontSize'] > Literal[value<12][value>0]",
-          message: "Inline fontSize below the 12px legibility floor. Use text-xs (12px), or ui/MicroLabel / TEXT_SCALE for justified dense meta (WCAG 1.4.4).",
-        },
-      ],
+      "no-restricted-syntax": ["warn", ...HEX_COLOUR, ...LEGIBILITY_FLOOR],
     },
+  },
+  // Floor Plan v2 (docs/architecture/floorplan-v2-port.md section 7): the new code starts at zero, as errors.
+  // tokens.ts is the one file allowed to hold colour literals (the token source); it keeps every other rule.
+  {
+    files: ["src/components/floor/**/*.{ts,tsx}", "src/lib/floor/**/*.{ts,tsx}"],
+    rules: {
+      "no-console": ["error", {}],
+      "@typescript-eslint/no-explicit-any": "error",
+      "no-restricted-syntax": ["error", ...HEX_COLOUR, ...LEGIBILITY_FLOOR, NO_DOUBLE_CAST],
+    },
+  },
+  {
+    files: ["src/components/floor/tokens/tokens.ts"],
+    rules: { "no-restricted-syntax": ["error", ...LEGIBILITY_FLOOR, NO_DOUBLE_CAST] },
   },
   // Override default ignores of eslint-config-next.
   globalIgnores([

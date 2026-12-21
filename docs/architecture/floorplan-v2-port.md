@@ -90,22 +90,25 @@ misregistration, symbol filter; plus a per-theme art set). Port as `pof.theme/1`
 schema change or a sibling file), agent-derived from the game's art, feeding generated CSS variables. Components read
 tokens only. ESLint's hex rule warns in JS/TS only; CSS is not linted, so add a token gate (section 7).
 
-## 6. Decisions the porting session settles first (contest skill `references/port-quality.md` Q1)
+## 6. Decisions (owner, 2026-12-21, single-select round)
 
-Use `/spark` with the owner where it is his call:
+| # | Question | Owner's answer |
+|---|---|---|
+| 1 | Where the Floor Plan lives | **Keep `/` and the cockpit URL** (`/layout?v=cockpit&g=<id>`); the new component replaces the old one inside the lab cockpit |
+| 2 | `/decide` | **Delete outright**; every agent guide, MCP text and link is rewritten to the Hall URL in the same change |
+| 3 | Area structure | **Derived default + agent override**: Poof derives each game's structure from its data; agents rearrange it through a new write op |
+| 4 | Dark mode | **Light + game themes**: universal light or the game's own theme; Studio dark does not apply to the Floor Plan |
+| 5 | Lore source | **Agent writes it via an op** (`setLore`); the offline lore script becomes the agent's recipe |
+| 6 | Synthetic scale set | **Dev and test only**: a fixture for performance gates and a dev flag, never in the product header |
+| 7 | Pillars of Fortune | **All games** on the new Floor Plan; the Blueprint cockpit for built-ins retires with it |
+| 8 | Game theme storage | **`pof.theme.json` in the game repo**, beside `pof.game.json`, icons in the game repo too |
 
-1. **Mount**: the Floor Plan stays at `/` + `/layout?v=cockpit&g=` or gets its own route; `/decide` becomes a redirect
-   into the Hall (keep deep links `?g=&d=`) and is declared in `src/lib/shell/surfaces.ts`
-   (`shell-surface-map.test.tsx:66` should already flag its absence).
-2. **Styling form** that keeps pixels: co-located stylesheets (CSS Modules) over generated token variables, not
-   Tailwind approximations.
-3. **Boundaries**: a new feature folder with an exports surface; no imports from the old floorplan/decide trees.
-4. **One read model per layer** on the server, client state only for UI (cursor, selection, filters, zoom).
-5. **One keymap registry** (prototype keys: `/` Find, Esc back, `[ ]` rooms, `+ - 0` zoom, J/K, 1-9, Enter, N in the
-   Hall, F in rooms...; Q0 lists conflicts).
-6. **One URL contract** (prototype hashes `#game/room/kind:key`, hall routes) with one encoder.
-7. **Gate unification**: the status/studio gate shares the Voice room's HMAC token today (`gate.ts:9`); the Hall
-   writes through all three doors.
+Director decisions by convention (not owner calls): co-located CSS Modules over generated token variables; new code in
+`src/components/floor/` (client) and `src/lib/floor/` (server read models, pure derivations) with write-op payload
+schemas in `@pof-std/contracts`; one state module, one keymap registry with scopes, one URL encoder (cockpit URL +
+`at=<room>[/<kind>:<key>]`); the Hall writes only through the existing doors (`status/actions`, `studio/submit`,
+`studio/handoff`) with one shared gate-header constant; RTAI's approved content is seeded through the real write ops
+(not copied into the app).
 
 ### What the code inventory found (`port/Q0-INVENTORY.md`, 2026-12-21)
 

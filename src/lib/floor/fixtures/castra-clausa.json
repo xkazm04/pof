@@ -1,0 +1,3832 @@
+{
+ "source": "prototype floorplan-v2-baseline data, staged 2026-12-19T18:36:49.457Z; trimmed by scripts/floor/make-fixtures.mjs",
+ "l0": {
+  "gameId": "castra-clausa",
+  "asOf": "2026-12-19T18:36:49.457Z",
+  "meta": {
+   "title": "Castra Clausa",
+   "pitch": "Mythic-folklore JRPG: an elemental mage of the Roman era, betrayed by Rome and imprisoned in a hidden world of mages, fights for a living in colosseum arenas with timed-hit turn-based battles, and gathers up to three companions in act one.",
+   "genre": "jrpg",
+   "engine": "Poof web engine (in development), phones and browsers",
+   "maturity": "concept, first act playable; decisions 61/65 settled (47%)"
+  },
+  "groups": [
+   {
+    "id": "equipment",
+    "label": "Equipment",
+    "order": 0
+   },
+   {
+    "id": "story",
+    "label": "Story and progression",
+    "order": 1
+   },
+   {
+    "id": "assets",
+    "label": "Assets (audio, art, video)",
+    "order": 2
+   },
+   {
+    "id": "gameplay",
+    "label": "Gameplay",
+    "order": 3
+   },
+   {
+    "id": "core",
+    "label": "Core",
+    "order": 4
+   }
+  ],
+  "areas": [
+   {
+    "id": "equipment",
+    "group": "equipment",
+    "label": "Equipment",
+    "state": "not-in-genre",
+    "metrics": [],
+    "note": "concept stage: no item, affix or loot source yet"
+   },
+   {
+    "id": "acts",
+    "group": "story",
+    "label": "Story acts and beats",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "acts",
+      "value": 1
+     },
+     {
+      "label": "beats",
+      "value": 4,
+      "breakdown": {
+       "partial": 1,
+       "todo": 3
+      }
+     }
+    ],
+    "perAct": [
+     {
+      "id": "act1",
+      "label": "Act one: the four mages",
+      "beats": 4,
+      "byState": {
+       "partial": 1,
+       "todo": 3
+      }
+     }
+    ],
+    "source": "status snapshot production.acts"
+   },
+   {
+    "id": "economy",
+    "group": "story",
+    "label": "Economy / progression",
+    "state": "decision-only",
+    "metrics": [],
+    "decisions": {
+     "area": "Systems",
+     "status": "done",
+     "counts": {
+      "open": 0,
+      "asked": 0,
+      "proposed": 0,
+      "confirmed": 8,
+      "locked": 0,
+      "evidenced": 0,
+      "blocked": 0
+     },
+     "dimensions": 8
+    },
+    "note": "decision dimensions only"
+   },
+   {
+    "id": "arena",
+    "group": "story",
+    "label": "Arenas",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "Arena (Storm)",
+      "value": 3,
+      "breakdown": {
+       "done": 3
+      }
+     }
+    ],
+    "items": [
+     {
+      "name": "Flooded arena",
+      "state": "done",
+      "act": "act1",
+      "note": "look.art pick: Storm",
+      "image": "public/art/arena.jpeg"
+     },
+     {
+      "name": "Gallery crowd",
+      "state": "done",
+      "act": "act1",
+      "image": "public/art/gallery.webp"
+     },
+     {
+      "name": "Vexilla banners",
+      "state": "done",
+      "act": "act1",
+      "image": "public/art/vexilla.webp"
+     }
+    ],
+    "source": "status snapshot production.inventory[arena]"
+   },
+   {
+    "id": "characters",
+    "group": "assets",
+    "label": "Characters",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "characters",
+      "value": 4
+     },
+     {
+      "label": "visual items",
+      "breakdown": {
+       "done": 5,
+       "partial": 4
+      }
+     },
+     {
+      "label": "animation items",
+      "breakdown": {
+       "partial": 16
+      }
+     },
+     {
+      "label": "sound items",
+      "breakdown": {
+       "todo": 4
+      }
+     }
+    ],
+    "roster": [
+     {
+      "id": "cassian",
+      "name": "Cassian",
+      "role": "Hero, fire mage of Rome",
+      "acts": [
+       "act1"
+      ],
+      "image": "public/art/face.png"
+     },
+     {
+      "id": "severus",
+      "name": "Severus",
+      "role": "Rival, storm mage of Rome",
+      "acts": [
+       "act1"
+      ],
+      "image": "public/art/severus.webp"
+     },
+     {
+      "id": "retiarius",
+      "name": "Retiarius",
+      "role": "Thrall, net fighter",
+      "acts": [
+       "act1"
+      ],
+      "image": "public/art/castNet.webp"
+     },
+     {
+      "id": "secutor",
+      "name": "Secutor",
+      "role": "Thrall, sword and shield",
+      "acts": [
+       "act1"
+      ],
+      "image": "public/art/gladius.webp"
+     }
+    ],
+    "source": "status snapshot production.characters"
+   },
+   {
+    "id": "poses-cassian",
+    "group": "assets",
+    "label": "Poses: Cassian",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "Cassian battle poses",
+      "value": 18,
+      "breakdown": {
+       "partial": 18
+      }
+     }
+    ],
+    "items": [
+     {
+      "name": "brace",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/brace.webp"
+     },
+     {
+      "name": "staff",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/staff.webp"
+     },
+     {
+      "name": "leap",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/leap.webp"
+     },
+     {
+      "name": "arc",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/arc.webp"
+     },
+     {
+      "name": "spell",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/spell.webp"
+     },
+     {
+      "name": "pyre",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/pyre.webp"
+     }
+    ],
+    "source": "status snapshot production.inventory[poses-cassian]"
+   },
+   {
+    "id": "poses-severus",
+    "group": "assets",
+    "label": "Poses: Severus",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "Severus battle poses",
+      "value": 8,
+      "breakdown": {
+       "partial": 8
+      }
+     }
+    ],
+    "items": [
+     {
+      "name": "severus",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/severus.webp"
+     },
+     {
+      "name": "rival",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/rival.webp"
+     },
+     {
+      "name": "ebb",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/ebb.webp"
+     },
+     {
+      "name": "mastery",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/mastery.webp"
+     },
+     {
+      "name": "falter",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/falter.webp"
+     },
+     {
+      "name": "yield",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/yield.webp"
+     }
+    ],
+    "source": "status snapshot production.inventory[poses-severus]"
+   },
+   {
+    "id": "poses-retiarius",
+    "group": "assets",
+    "label": "Poses: Retiarius",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "Retiarius battle poses",
+      "value": 10,
+      "breakdown": {
+       "partial": 10
+      }
+     }
+    ],
+    "items": [
+     {
+      "name": "castNet",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/castNet.webp"
+     },
+     {
+      "name": "heave",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/heave.webp"
+     },
+     {
+      "name": "swing",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/swing.webp"
+     },
+     {
+      "name": "circle",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/circle.webp"
+     },
+     {
+      "name": "overhead",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/overhead.webp"
+     },
+     {
+      "name": "transfer",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/transfer.webp"
+     }
+    ],
+    "source": "status snapshot production.inventory[poses-retiarius]"
+   },
+   {
+    "id": "poses-secutor",
+    "group": "assets",
+    "label": "Poses: Secutor",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "Secutor battle poses",
+      "value": 6,
+      "breakdown": {
+       "partial": 6
+      }
+     }
+    ],
+    "items": [
+     {
+      "name": "gladius",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/gladius.webp"
+     },
+     {
+      "name": "draw",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/draw.webp"
+     },
+     {
+      "name": "cut",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/cut.webp"
+     },
+     {
+      "name": "recover",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/recover.webp"
+     },
+     {
+      "name": "bladeFall",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/bladeFall.webp"
+     },
+     {
+      "name": "bladeDrop",
+      "state": "partial",
+      "act": "act1",
+      "image": "public/art/bladeDrop.webp"
+     }
+    ],
+    "source": "status snapshot production.inventory[poses-secutor]"
+   },
+   {
+    "id": "effects",
+    "group": "assets",
+    "label": "Spell and hit effects",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "Spell and hit effects",
+      "value": 8,
+      "breakdown": {
+       "done": 8
+      }
+     }
+    ],
+    "items": [
+     {
+      "name": "Fire",
+      "state": "done",
+      "act": "act1",
+      "image": "public/art/fire.webp"
+     },
+     {
+      "name": "Torrent",
+      "state": "done",
+      "act": "act1",
+      "image": "public/art/torrent.webp"
+     },
+     {
+      "name": "Pyre crown",
+      "state": "done",
+      "act": "act1",
+      "image": "public/art/crown.webp"
+     },
+     {
+      "name": "Shield rupture",
+      "state": "done",
+      "act": "act1",
+      "image": "public/art/rupture.webp"
+     },
+     {
+      "name": "Splash",
+      "state": "done",
+      "act": "act1",
+      "image": "public/art/splash.webp"
+     },
+     {
+      "name": "Blood",
+      "state": "done",
+      "act": "act1",
+      "image": "public/art/blood.webp"
+     }
+    ],
+    "source": "status snapshot production.inventory[effects]"
+   },
+   {
+    "id": "hud",
+    "group": "assets",
+    "label": "HUD",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "HUD",
+      "value": 1,
+      "breakdown": {
+       "done": 1
+      }
+     }
+    ],
+    "items": [
+     {
+      "name": "Cassian portrait plate",
+      "state": "done",
+      "act": "act1",
+      "note": "Storm material; plates, seals and rings are vector code in src/ui",
+      "image": "public/art/face.png"
+     }
+    ],
+    "source": "status snapshot production.inventory[hud]"
+   },
+   {
+    "id": "music",
+    "group": "assets",
+    "label": "Music",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "Score",
+      "value": 1,
+      "breakdown": {
+       "partial": 1
+      }
+     }
+    ],
+    "items": [
+     {
+      "name": "Battle score",
+      "state": "partial",
+      "note": "Synthesized, src/audio/score.ts; look.music asks drums, horns, chants"
+     }
+    ],
+    "source": "status snapshot production.inventory[music]"
+   },
+   {
+    "id": "sfx",
+    "group": "assets",
+    "label": "Sound effects",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "Combat sounds",
+      "value": 3,
+      "breakdown": {
+       "done": 2,
+       "partial": 1
+      }
+     }
+    ],
+    "items": [
+     {
+      "name": "Timed-hit clacks (perfect, clean)",
+      "state": "done",
+      "note": "src/audio/synth.ts"
+     },
+     {
+      "name": "Weapons, impacts and parries",
+      "state": "done",
+      "note": "src/audio/impact.ts, iron.ts"
+     },
+     {
+      "name": "Spell elements",
+      "state": "partial",
+      "note": "src/audio/synth.ts"
+     }
+    ],
+    "source": "status snapshot production.inventory[sfx]"
+   },
+   {
+    "id": "ambience",
+    "group": "assets",
+    "label": "Ambience",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "Arena ambience",
+      "value": 1,
+      "breakdown": {
+       "partial": 1
+      }
+     }
+    ],
+    "items": [
+     {
+      "name": "Rain, crowd and room",
+      "state": "partial",
+      "note": "Synthesized in Web Audio"
+     }
+    ],
+    "source": "status snapshot production.inventory[ambience]"
+   },
+   {
+    "id": "voice",
+    "group": "assets",
+    "label": "Voice",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "Voice",
+      "value": 1,
+      "breakdown": {
+       "todo": 1
+      }
+     }
+    ],
+    "items": [
+     {
+      "name": "Dialogue voice",
+      "state": "todo",
+      "note": "story.dialogue: written first, voice later"
+     }
+    ],
+    "source": "status snapshot production.inventory[voice]"
+   },
+   {
+    "id": "cutscenes",
+    "group": "assets",
+    "label": "Cutscenes",
+    "state": "no-source",
+    "metrics": [],
+    "note": "no cutscene source"
+   },
+   {
+    "id": "battle",
+    "group": "gameplay",
+    "label": "Timed-hit battle system",
+    "state": "decision-only",
+    "metrics": [],
+    "decisions": {
+     "area": "Play",
+     "status": "attention",
+     "counts": {
+      "open": 0,
+      "asked": 0,
+      "proposed": 1,
+      "confirmed": 8,
+      "locked": 0,
+      "evidenced": 0,
+      "blocked": 0
+     },
+     "dimensions": 9
+    },
+    "note": "decision dimensions only (confirmed); no count"
+   },
+   {
+    "id": "ai-difficulty",
+    "group": "gameplay",
+    "label": "AI and difficulty",
+    "state": "decision-only",
+    "metrics": [],
+    "decisions": {
+     "area": "Play",
+     "status": "attention",
+     "counts": {
+      "open": 0,
+      "asked": 0,
+      "proposed": 1,
+      "confirmed": 8,
+      "locked": 0,
+      "evidenced": 0,
+      "blocked": 0
+     },
+     "dimensions": 9
+    },
+    "note": "decision dimension only"
+   },
+   {
+    "id": "saving",
+    "group": "gameplay",
+    "label": "Saving",
+    "state": "decision-only",
+    "metrics": [],
+    "decisions": {
+     "area": "Systems",
+     "status": "done",
+     "counts": {
+      "open": 0,
+      "asked": 0,
+      "proposed": 0,
+      "confirmed": 8,
+      "locked": 0,
+      "evidenced": 0,
+      "blocked": 0
+     },
+     "dimensions": 8
+    },
+    "note": "decision dimension only"
+   },
+   {
+    "id": "tech",
+    "group": "core",
+    "label": "Tech",
+    "state": "measured",
+    "metrics": [
+     {
+      "label": "Frame time p95",
+      "value": 18,
+      "unit": "ms",
+      "target": 33.3,
+      "better": "lower",
+      "kind": "perf",
+      "note": "STATE-gameplay 08:02, seed 7 full fight, c6b0f13"
+     },
+     {
+      "label": "Frame time median",
+      "value": 17,
+      "unit": "ms",
+      "target": 16.7,
+      "better": "lower",
+      "kind": "perf",
+      "note": "same run"
+     },
+     {
+      "label": "Web build",
+      "value": 21.8,
+      "unit": "MB",
+      "better": "lower",
+      "kind": "size",
+      "note": "vite build 19 Dec, 22,882,156 bytes (art 21.9 MB)"
+     },
+     {
+      "label": "Unit tests passing",
+      "value": 108,
+      "unit": "of 108",
+      "better": "higher",
+      "kind": "quality",
+      "note": "vitest, castra-clausa 57a750a"
+     }
+    ],
+    "stack": [
+     {
+      "label": "PixiJS",
+      "value": "8.23"
+     },
+     {
+      "label": "Vite",
+      "value": "7"
+     },
+     {
+      "label": "Poof engine",
+      "value": "stage 1"
+     }
+    ],
+    "source": "status snapshot production.metrics"
+   },
+   {
+    "id": "vision",
+    "group": "core",
+    "label": "Vision",
+    "state": "measured",
+    "metrics": [],
+    "decisions": {
+     "area": "Vision",
+     "status": "partial",
+     "counts": {
+      "open": 0,
+      "asked": 0,
+      "proposed": 1,
+      "confirmed": 5,
+      "locked": 0,
+      "evidenced": 0,
+      "blocked": 0
+     },
+     "dimensions": 6
+    },
+    "allAreas": [
+     {
+      "id": "vision",
+      "label": "Vision",
+      "dimensions": 6,
+      "counts": {
+       "open": 0,
+       "asked": 0,
+       "proposed": 1,
+       "confirmed": 5,
+       "locked": 0,
+       "evidenced": 0,
+       "blocked": 0
+      },
+      "status": "partial"
+     },
+     {
+      "id": "play",
+      "label": "Play",
+      "dimensions": 9,
+      "counts": {
+       "open": 0,
+       "asked": 0,
+       "proposed": 1,
+       "confirmed": 8,
+       "locked": 0,
+       "evidenced": 0,
+       "blocked": 0
+      },
+      "status": "attention"
+     },
+     {
+      "id": "story",
+      "label": "World and story",
+      "dimensions": 7,
+      "counts": {
+       "open": 0,
+       "asked": 0,
+       "proposed": 0,
+       "confirmed": 7,
+       "locked": 0,
+       "evidenced": 0,
+       "blocked": 0
+      },
+      "status": "attention"
+     },
+     {
+      "id": "systems",
+      "label": "Systems",
+      "dimensions": 8,
+      "counts": {
+       "open": 0,
+       "asked": 0,
+       "proposed": 0,
+       "confirmed": 8,
+       "locked": 0,
+       "evidenced": 0,
+       "blocked": 0
+      },
+      "status": "done"
+     },
+     {
+      "id": "look",
+      "label": "Look and sound",
+      "dimensions": 7,
+      "counts": {
+       "open": 0,
+       "asked": 0,
+       "proposed": 1,
+       "confirmed": 6,
+       "locked": 0,
+       "evidenced": 0,
+       "blocked": 0
+      },
+      "status": "partial"
+     },
+     {
+      "id": "tech",
+      "label": "Engine and tech",
+      "dimensions": 9,
+      "counts": {
+       "open": 0,
+       "asked": 0,
+       "proposed": 0,
+       "confirmed": 9,
+       "locked": 0,
+       "evidenced": 0,
+       "blocked": 0
+      },
+      "status": "done"
+     },
+     {
+      "id": "ship",
+      "label": "Ship and production",
+      "dimensions": 14,
+      "counts": {
+       "open": 0,
+       "asked": 0,
+       "proposed": 1,
+       "confirmed": 13,
+       "locked": 0,
+       "evidenced": 0,
+       "blocked": 0
+      },
+      "status": "partial"
+     },
+     {
+      "id": "rights",
+      "label": "Rights",
+      "dimensions": 5,
+      "counts": {
+       "open": 0,
+       "asked": 0,
+       "proposed": 0,
+       "confirmed": 5,
+       "locked": 0,
+       "evidenced": 0,
+       "blocked": 0
+      },
+      "status": "done"
+     }
+    ],
+    "source": "status snapshot areas"
+   }
+  ],
+  "hall": {
+   "pendingDecisions": {
+    "state": "measured",
+    "value": 4,
+    "of": 65,
+    "unit": "decisions not yet settled",
+    "source": "decision snapshot (open, asked or proposed; settled = confirmed, locked or evidenced)"
+   },
+   "workingAgents": {
+    "value": 0,
+    "state": "measured",
+    "source": "the lane runner (/api/games/<id>/lanes): no lane runner was active for any of the three games when this snapshot was taken, so the measured value is 0",
+    "demo": {
+     "illustrative": true,
+     "note": "Invented to show the hall with agents at work. Any screen that shows it must say it is a demo.",
+     "agents": [
+      {
+       "agent": "Opus 5.5",
+       "role": "designer",
+       "area": "battle",
+       "task": "Tuning timed-hit windows for act 1",
+       "minutes": 18
+      }
+     ]
+    }
+   }
+  },
+  "structure": {
+   "source": "derived"
+  },
+  "readiness": {
+   "total": 65,
+   "settled": 61,
+   "proven": 0,
+   "pct": 47
+  },
+  "blockers": [
+   {
+    "id": "p-106d00ce",
+    "rank": 1,
+    "kind": "conflict",
+    "dimension": "play.genre",
+    "area": "play",
+    "severity": "attention",
+    "title": "Genre says side view; the camera pick is a three-quarter diagonal view",
+    "detail": "play.genre (confirmed) reads: Side-view turn-based JRPG with timed hits. play.camera (picked in the Decision Studio): three-quarter diagonal view looking down into the arena, party front-left, foes back-right. The animation spikes and art boards so far are side views.",
+    "cause": "two owner answers disagree",
+    "openedAt": "2026-12-18T15:43:33.308Z",
+    "action": {
+     "who": "you",
+     "what": "Choose which camera the genre means",
+     "needsHuman": true,
+     "choices": [
+      {
+       "label": "Three-quarter view",
+       "then": "genre text updated; new art and spikes use the diagonal view"
+      },
+      {
+       "label": "Keep side view",
+       "then": "camera reopened with side-view options"
+      }
+     ]
+    }
+   },
+   {
+    "id": "p-f1f8d2d9",
+    "rank": 2,
+    "kind": "conflict",
+    "dimension": "story.setting",
+    "area": "story",
+    "severity": "attention",
+    "title": "The setting says four mages fought for Rome; the cast pick makes two of them barbarians",
+    "detail": "story.setting (confirmed): an elemental mage fought for Rome with three other mages against barbarians, then all were betrayed. story.cast (picked in the Decision Studio, C): two Roman mages and two barbarian mages, enemies in the war, jailed by the same Rome and forced into one party.",
+    "cause": "two owner answers disagree",
+    "openedAt": "2026-12-18T15:53:36.142Z",
+    "action": {
+     "who": "you",
+     "what": "Choose which premise stands",
+     "needsHuman": true,
+     "choices": [
+      {
+       "label": "Update the setting",
+       "then": "setting rewritten: Rome jails its own mages and the barbarian mages it fought; the party is two of each"
+      },
+      {
+       "label": "Keep the setting",
+       "then": "cast reopened with options where all four fought for Rome"
+      }
+     ]
+    }
+   }
+  ],
+  "decisionAreas": [
+   {
+    "id": "vision",
+    "label": "Vision",
+    "dimensions": 6,
+    "counts": {
+     "open": 0,
+     "asked": 0,
+     "proposed": 1,
+     "confirmed": 5,
+     "locked": 0,
+     "evidenced": 0,
+     "blocked": 0
+    },
+    "status": "partial"
+   },
+   {
+    "id": "play",
+    "label": "Play",
+    "dimensions": 9,
+    "counts": {
+     "open": 0,
+     "asked": 0,
+     "proposed": 1,
+     "confirmed": 8,
+     "locked": 0,
+     "evidenced": 0,
+     "blocked": 0
+    },
+    "status": "attention"
+   },
+   {
+    "id": "story",
+    "label": "World and story",
+    "dimensions": 7,
+    "counts": {
+     "open": 0,
+     "asked": 0,
+     "proposed": 0,
+     "confirmed": 7,
+     "locked": 0,
+     "evidenced": 0,
+     "blocked": 0
+    },
+    "status": "attention"
+   },
+   {
+    "id": "systems",
+    "label": "Systems",
+    "dimensions": 8,
+    "counts": {
+     "open": 0,
+     "asked": 0,
+     "proposed": 0,
+     "confirmed": 8,
+     "locked": 0,
+     "evidenced": 0,
+     "blocked": 0
+    },
+    "status": "done"
+   },
+   {
+    "id": "look",
+    "label": "Look and sound",
+    "dimensions": 7,
+    "counts": {
+     "open": 0,
+     "asked": 0,
+     "proposed": 1,
+     "confirmed": 6,
+     "locked": 0,
+     "evidenced": 0,
+     "blocked": 0
+    },
+    "status": "partial"
+   },
+   {
+    "id": "tech",
+    "label": "Engine and tech",
+    "dimensions": 9,
+    "counts": {
+     "open": 0,
+     "asked": 0,
+     "proposed": 0,
+     "confirmed": 9,
+     "locked": 0,
+     "evidenced": 0,
+     "blocked": 0
+    },
+    "status": "done"
+   },
+   {
+    "id": "ship",
+    "label": "Ship and production",
+    "dimensions": 14,
+    "counts": {
+     "open": 0,
+     "asked": 0,
+     "proposed": 1,
+     "confirmed": 13,
+     "locked": 0,
+     "evidenced": 0,
+     "blocked": 0
+    },
+    "status": "partial"
+   },
+   {
+    "id": "rights",
+    "label": "Rights",
+    "dimensions": 5,
+    "counts": {
+     "open": 0,
+     "asked": 0,
+     "proposed": 0,
+     "confirmed": 5,
+     "locked": 0,
+     "evidenced": 0,
+     "blocked": 0
+    },
+    "status": "done"
+   }
+  ],
+  "images": {
+   "public/art/arena.jpeg": "img/7c12a78c8798.webp",
+   "public/art/gallery.webp": "img/e167dbfc334c.webp",
+   "public/art/vexilla.webp": "img/79b81edabd82.webp",
+   "public/art/face.png": "img/08d87501a4b3.webp",
+   "public/art/severus.webp": "img/43d91fc9f90a.webp",
+   "public/art/castNet.webp": "img/abe11e120fcc.webp",
+   "public/art/gladius.webp": "img/c05927824979.webp",
+   "public/art/brace.webp": "img/959b2a126547.webp",
+   "public/art/staff.webp": "img/e341b3c47437.webp",
+   "public/art/leap.webp": "img/aac816cff01d.webp",
+   "public/art/arc.webp": "img/3dbce3b59179.webp",
+   "public/art/spell.webp": "img/f9ebe4c600cd.webp",
+   "public/art/pyre.webp": "img/481ba3899a20.webp",
+   "public/art/rival.webp": "img/d27cf6546768.webp",
+   "public/art/ebb.webp": "img/5cfd094eb7f4.webp",
+   "public/art/mastery.webp": "img/7cb842e03a97.webp",
+   "public/art/falter.webp": "img/54f04b786b6d.webp",
+   "public/art/yield.webp": "img/b731a2c58ade.webp",
+   "public/art/heave.webp": "img/2feda68f2b09.webp",
+   "public/art/swing.webp": "img/8e94a9455ac6.webp",
+   "public/art/circle.webp": "img/a54f0571b1d6.webp",
+   "public/art/overhead.webp": "img/439fbcc347e2.webp",
+   "public/art/transfer.webp": "img/dd232250cf13.webp",
+   "public/art/draw.webp": "img/4ada0817efc5.webp",
+   "public/art/cut.webp": "img/0d52a8a09ac9.webp",
+   "public/art/recover.webp": "img/e7a57d2e5e15.webp",
+   "public/art/bladeFall.webp": "img/2e4523c132b2.webp",
+   "public/art/bladeDrop.webp": "img/3d1cb6261cc0.webp",
+   "public/art/fire.webp": "img/359ce556a69f.webp",
+   "public/art/torrent.webp": "img/b64a1f990f36.webp",
+   "public/art/crown.webp": "img/ec0ade8a391a.webp",
+   "public/art/rupture.webp": "img/701806d5cfca.webp",
+   "public/art/splash.webp": "img/1cc72de9effa.webp",
+   "public/art/blood.webp": "img/105f769f0db3.webp"
+  }
+ },
+ "l1": [
+  {
+   "gameId": "castra-clausa",
+   "node": "characters",
+   "title": "Characters",
+   "source": "GET /api/games/castra-clausa/status production.characters",
+   "real": true,
+   "kindHint": "library",
+   "rows": [
+    {
+     "id": "cassian",
+     "name": "Cassian",
+     "subtitle": "Hero, fire mage of Rome",
+     "role": "Hero, fire mage of Rome",
+     "acts": [
+      "act1"
+     ],
+     "image": "img/08d87501a4b3.webp",
+     "coverage": {
+      "lore": "unknown",
+      "art": "partial",
+      "animations": "partial",
+      "audio": "missing",
+      "moveset": "unknown",
+      "ai": "unknown"
+     },
+     "items": {
+      "visual": [
+       {
+        "label": "Portrait",
+        "state": "done"
+       },
+       {
+        "label": "Battle painting",
+        "state": "done",
+        "note": "brace.webp (Storm)"
+       },
+       {
+        "label": "Action poses",
+        "state": "partial",
+        "note": "13 painted poses"
+       }
+      ],
+      "animation": [
+       {
+        "label": "Idle and breathing",
+        "state": "partial",
+        "note": "Skinned mesh"
+       },
+       {
+        "label": "Attack",
+        "state": "partial",
+        "note": "Painted key poses"
+       },
+       {
+        "label": "Hit and recoil",
+        "state": "partial"
+       },
+       {
+        "label": "Death",
+        "state": "partial",
+        "note": "Fall skips frames"
+       }
+      ],
+      "sound": [
+       {
+        "label": "Voice",
+        "state": "todo"
+       }
+      ]
+     }
+    },
+    {
+     "id": "severus",
+     "name": "Severus",
+     "subtitle": "Rival, storm mage of Rome",
+     "role": "Rival, storm mage of Rome",
+     "acts": [
+      "act1"
+     ],
+     "image": "img/43d91fc9f90a.webp",
+     "coverage": {
+      "lore": "unknown",
+      "art": "partial",
+      "animations": "partial",
+      "audio": "missing",
+      "moveset": "unknown",
+      "ai": "unknown"
+     },
+     "items": {
+      "visual": [
+       {
+        "label": "Battle painting",
+        "state": "done"
+       },
+       {
+        "label": "Action poses",
+        "state": "partial",
+        "note": "6 painted poses"
+       }
+      ],
+      "animation": [
+       {
+        "label": "Idle and breathing",
+        "state": "partial",
+        "note": "Skinned mesh"
+       },
+       {
+        "label": "Attack",
+        "state": "partial",
+        "note": "Painted key poses"
+       },
+       {
+        "label": "Hit and recoil",
+        "state": "partial"
+       },
+       {
+        "label": "Death",
+        "state": "partial",
+        "note": "Fall skips frames"
+       }
+      ],
+      "sound": [
+       {
+        "label": "Voice",
+        "state": "todo"
+       }
+      ]
+     }
+    },
+    {
+     "id": "retiarius",
+     "name": "Retiarius",
+     "subtitle": "Thrall, net fighter",
+     "role": "Thrall, net fighter",
+     "acts": [
+      "act1"
+     ],
+     "image": "img/abe11e120fcc.webp",
+     "coverage": {
+      "lore": "unknown",
+      "art": "partial",
+      "animations": "partial",
+      "audio": "missing",
+      "moveset": "unknown",
+      "ai": "unknown"
+     },
+     "items": {
+      "visual": [
+       {
+        "label": "Battle painting",
+        "state": "done"
+       },
+       {
+        "label": "Action poses",
+        "state": "partial",
+        "note": "9 painted poses"
+       }
+      ],
+      "animation": [
+       {
+        "label": "Idle and breathing",
+        "state": "partial",
+        "note": "Skinned mesh"
+       },
+       {
+        "label": "Attack",
+        "state": "partial",
+        "note": "Painted key poses"
+       },
+       {
+        "label": "Hit and recoil",
+        "state": "partial"
+       },
+       {
+        "label": "Death",
+        "state": "partial",
+        "note": "Fall skips frames"
+       }
+      ],
+      "sound": [
+       {
+        "label": "Voice",
+        "state": "todo"
+       }
+      ]
+     }
+    },
+    {
+     "id": "secutor",
+     "name": "Secutor",
+     "subtitle": "Thrall, sword and shield",
+     "role": "Thrall, sword and shield",
+     "acts": [
+      "act1"
+     ],
+     "image": "img/c05927824979.webp",
+     "coverage": {
+      "lore": "unknown",
+      "art": "partial",
+      "animations": "partial",
+      "audio": "missing",
+      "moveset": "unknown",
+      "ai": "unknown"
+     },
+     "items": {
+      "visual": [
+       {
+        "label": "Battle painting",
+        "state": "done"
+       },
+       {
+        "label": "Action poses",
+        "state": "partial",
+        "note": "6 painted poses"
+       }
+      ],
+      "animation": [
+       {
+        "label": "Idle and breathing",
+        "state": "partial",
+        "note": "Skinned mesh"
+       },
+       {
+        "label": "Attack",
+        "state": "partial",
+        "note": "Painted key poses"
+       },
+       {
+        "label": "Hit and recoil",
+        "state": "partial"
+       },
+       {
+        "label": "Death",
+        "state": "partial",
+        "note": "Fall skips frames"
+       }
+      ],
+      "sound": [
+       {
+        "label": "Voice",
+        "state": "todo"
+       }
+      ]
+     }
+    }
+   ],
+   "facets": [
+    {
+     "key": "lore",
+     "label": "Lore known",
+     "source": "unknown: no per-character lore record is served",
+     "measured": false
+    },
+    {
+     "key": "art",
+     "label": "Art",
+     "source": "real: status snapshot production.characters[].facets.visual.items[] rolled up (all done -> done, all todo -> missing, else partial)",
+     "measured": true
+    },
+    {
+     "key": "animations",
+     "label": "Animations",
+     "source": "real: facets.animation.items[] rolled up",
+     "measured": true
+    },
+    {
+     "key": "audio",
+     "label": "Audio",
+     "source": "real: facets.sound.items[] rolled up",
+     "measured": true
+    },
+    {
+     "key": "moveset",
+     "label": "Moveset",
+     "source": "unknown: no per-character moveset record is served (enemy kinds carry one in the Enemies collection)",
+     "measured": false
+    },
+    {
+     "key": "ai",
+     "label": "AI designed",
+     "source": "unknown: no per-character AI record is served (enemy kinds carry one in the Enemies collection)",
+     "measured": false
+    }
+   ],
+   "kindHintBasis": "owner example",
+   "total": 4
+  },
+  {
+   "gameId": "castra-clausa",
+   "node": "arena",
+   "title": "Arenas",
+   "source": "GET /api/games/castra-clausa/status production.inventory[arena]",
+   "real": true,
+   "kindHint": "library",
+   "rows": [
+    {
+     "id": "arena-1",
+     "name": "Flooded arena",
+     "subtitle": "look.art pick: Storm",
+     "act": "act1",
+     "state": "done",
+     "image": "img/7c12a78c8798.webp",
+     "coverage": {
+      "art": "done",
+      "inEngine": "unknown"
+     }
+    },
+    {
+     "id": "arena-2",
+     "name": "Gallery crowd",
+     "act": "act1",
+     "state": "done",
+     "image": "img/e167dbfc334c.webp",
+     "coverage": {
+      "art": "done",
+      "inEngine": "unknown"
+     }
+    },
+    {
+     "id": "arena-3",
+     "name": "Vexilla banners",
+     "act": "act1",
+     "state": "done",
+     "image": "img/79b81edabd82.webp",
+     "coverage": {
+      "art": "done",
+      "inEngine": "unknown"
+     }
+    }
+   ],
+   "facets": [
+    {
+     "key": "art",
+     "label": "Environment art",
+     "source": "real: status snapshot production.inventory[arena].items[].state (done/partial/todo); the note says what it covers",
+     "measured": true
+    },
+    {
+     "key": "inEngine",
+     "label": "In engine",
+     "source": "unknown: nothing in the status snapshot measures it per item",
+     "measured": false
+    }
+   ],
+   "facts": [
+    {
+     "label": "Arena (Storm)",
+     "value": 3,
+     "source": "status snapshot"
+    }
+   ],
+   "kindHintBasis": "extrapolated",
+   "total": 3
+  },
+  {
+   "gameId": "castra-clausa",
+   "node": "acts",
+   "title": "Story acts and beats",
+   "source": "GET /api/games/castra-clausa/status production.acts",
+   "real": true,
+   "kindHint": "story",
+   "rows": [
+    {
+     "id": "act:act1",
+     "kind": "act",
+     "name": "Act one: the four mages",
+     "subtitle": "Arena tiers gather the four mages; each bout is a story beat, camp scenes carry the story between (story.quests).",
+     "act": "act1",
+     "beats": 4,
+     "byState": {
+      "done": 0,
+      "partial": 1,
+      "todo": 3
+     },
+     "coverage": {
+      "beats": "partial"
+     }
+    },
+    {
+     "id": "beat:act1:1",
+     "kind": "beat",
+     "name": "The First Bout: Cassian vs Severus and two thralls",
+     "subtitle": "Playable prototype, 19 Dec overnight build; motion under review",
+     "act": "act1",
+     "order": 1,
+     "state": "partial",
+     "coverage": {
+      "beats": "partial"
+     }
+    },
+    {
+     "id": "beat:act1:2",
+     "kind": "beat",
+     "name": "Camp scenes between bouts",
+     "subtitle": "Designed in story.quests, not written",
+     "act": "act1",
+     "order": 2,
+     "state": "todo",
+     "coverage": {
+      "beats": "missing"
+     }
+    },
+    {
+     "id": "beat:act1:3",
+     "kind": "beat",
+     "name": "Three companions join (two Roman, two barbarian mages)",
+     "subtitle": "story.cast; names and bouts not designed",
+     "act": "act1",
+     "order": 3,
+     "state": "todo",
+     "coverage": {
+      "beats": "missing"
+     }
+    },
+    {
+     "id": "beat:act1:4",
+     "kind": "beat",
+     "name": "Rising arena tiers",
+     "subtitle": "story.world",
+     "act": "act1",
+     "order": 4,
+     "state": "todo",
+     "coverage": {
+      "beats": "missing"
+     }
+    }
+   ],
+   "facets": [
+    {
+     "key": "beats",
+     "label": "Beat state",
+     "source": "real: production.acts[].beats[].state (done/partial/todo -> done/partial/missing); an act row rolls up its beats",
+     "measured": true
+    }
+   ],
+   "groups": {
+    "by": "act",
+    "order": [
+     {
+      "id": "act1",
+      "label": "Act one: the four mages"
+     }
+    ]
+   },
+   "kindHintBasis": "owner example",
+   "total": 5
+  },
+  {
+   "gameId": "castra-clausa",
+   "node": "effects",
+   "title": "Spell and hit effects",
+   "source": "GET /api/games/castra-clausa/status production.inventory[effects]",
+   "real": true,
+   "kindHint": "library",
+   "rows": [
+    {
+     "id": "effects-1",
+     "name": "Fire",
+     "act": "act1",
+     "state": "done",
+     "image": "img/359ce556a69f.webp",
+     "coverage": {
+      "art": "done",
+      "inEngine": "unknown"
+     }
+    },
+    {
+     "id": "effects-2",
+     "name": "Torrent",
+     "act": "act1",
+     "state": "done",
+     "image": "img/b64a1f990f36.webp",
+     "coverage": {
+      "art": "done",
+      "inEngine": "unknown"
+     }
+    },
+    {
+     "id": "effects-3",
+     "name": "Pyre crown",
+     "act": "act1",
+     "state": "done",
+     "image": "img/ec0ade8a391a.webp",
+     "coverage": {
+      "art": "done",
+      "inEngine": "unknown"
+     }
+    },
+    {
+     "id": "effects-4",
+     "name": "Shield rupture",
+     "act": "act1",
+     "state": "done",
+     "image": "img/701806d5cfca.webp",
+     "coverage": {
+      "art": "done",
+      "inEngine": "unknown"
+     }
+    },
+    {
+     "id": "effects-5",
+     "name": "Splash",
+     "act": "act1",
+     "state": "done",
+     "image": "img/1cc72de9effa.webp",
+     "coverage": {
+      "art": "done",
+      "inEngine": "unknown"
+     }
+    },
+    {
+     "id": "effects-6",
+     "name": "Blood",
+     "act": "act1",
+     "state": "done",
+     "image": "img/105f769f0db3.webp",
+     "coverage": {
+      "art": "done",
+      "inEngine": "unknown"
+     }
+    },
+    {
+     "id": "effects-7",
+     "name": "Net",
+     "act": "act1",
+     "state": "done",
+     "image": "img/9d7d76d05a41.webp",
+     "coverage": {
+      "art": "done",
+      "inEngine": "unknown"
+     }
+    },
+    {
+     "id": "effects-8",
+     "name": "Thralls group",
+     "act": "act1",
+     "state": "done",
+     "image": "img/9fbc5ca0f734.webp",
+     "coverage": {
+      "art": "done",
+      "inEngine": "unknown"
+     }
+    }
+   ],
+   "facets": [
+    {
+     "key": "art",
+     "label": "Effect art / frames",
+     "source": "real: status snapshot production.inventory[effects].items[].state (done/partial/todo); the note says what it covers",
+     "measured": true
+    },
+    {
+     "key": "inEngine",
+     "label": "In engine",
+     "source": "unknown: nothing in the status snapshot measures it per item",
+     "measured": false
+    }
+   ],
+   "facts": [
+    {
+     "label": "Spell and hit effects",
+     "value": 8,
+     "source": "status snapshot"
+    }
+   ],
+   "kindHintBasis": "owner example",
+   "total": 8
+  },
+  {
+   "gameId": "castra-clausa",
+   "node": "vision",
+   "title": "Vision",
+   "real": true,
+   "kindHint": "info",
+   "source": "GET /api/games/castra-clausa/status dimensions vision, ship, rights",
+   "rows": [],
+   "facets": [],
+   "facts": [
+    {
+     "label": "decisions shown",
+     "value": 25,
+     "source": "status dimensions"
+    },
+    {
+     "label": "state proposed",
+     "value": 2,
+     "source": "status dimensions[].state"
+    },
+    {
+     "label": "state confirmed",
+     "value": 23,
+     "source": "status dimensions[].state"
+    }
+   ],
+   "cards": [
+    {
+     "title": "Pitch",
+     "body": "Betrayed by the Rome it fought for, an elemental mage is jailed in a hidden world of mages beside the barbarian mages of the war, and must fight in colosseum arenas, in turn-based battles with timed hits, at the side of former enemies.",
+     "state": "proposed",
+     "key": "vision.pitch",
+     "question": "In one or two sentences, what is the game?",
+     "source": "GET /api/games/castra-clausa/status dimensions[\"vision.pitch\"]"
+    },
+    {
+     "title": "Core feeling",
+     "body": "Cold anger at Rome and a want for revenge, carried by a world that is cruel to the hero. (picked in Decision Studio: vision.feeling round 1 B)",
+     "state": "confirmed",
+     "key": "vision.feeling",
+     "question": "What should a player feel after ten minutes?",
+     "source": "GET /api/games/castra-clausa/status dimensions[\"vision.feeling\"]"
+    },
+    {
+     "title": "Audience",
+     "body": "Adults (17+) who grew up on late-90s CRPGs and want raw, bloody arena fights on a phone. (picked in Decision Studio: vision.audience round 1 B)",
+     "state": "confirmed",
+     "key": "vision.audience",
+     "question": "Who is it for, and how old are they?",
+     "source": "GET /api/games/castra-clausa/status dimensions[\"vision.audience\"]"
+    },
+    {
+     "title": "Scope",
+     "body": "First playable: one battle. Art and gameplay identity are shaped before the full gameplay and quest ecosystem. Party grows from 1 hero to 4 during act one.",
+     "state": "confirmed",
+     "key": "vision.scope",
+     "question": "A weekend jam, a short game, or a long one?",
+     "source": "GET /api/games/castra-clausa/status dimensions[\"vision.scope\"]"
+    },
+    {
+     "title": "Goal",
+     "body": "Quality of the game and of the Poof platform, whatever the time it takes; no target date, nothing half-baked on either side.",
+     "state": "confirmed",
+     "key": "vision.goal",
+     "question": "For fun, a portfolio piece, or to sell?",
+     "source": "GET /api/games/castra-clausa/status dimensions[\"vision.goal\"]"
+    },
+    {
+     "title": "References",
+     "body": "C · storm - defence: a white torrent arcs at the hero while the red absorb ring closes at his feet - owner note: All looks great, prove together with other art directions we can achieve them (picked in Decision Studio: vision.references round 3 B)",
+     "state": "confirmed",
+     "key": "vision.references",
+     "question": "Which games, films or books is it close to?",
+     "source": "GET /api/games/castra-clausa/status dimensions[\"vision.references\"]"
+    }
+   ],
+   "lists": [
+    {
+     "title": "Decision areas",
+     "items": [
+      "Vision: 6 dimensions, 1 proposed, 5 confirmed",
+      "Play: 9 dimensions, 1 proposed, 8 confirmed",
+      "World and story: 7 dimensions, 7 confirmed",
+      "Systems: 8 dimensions, 8 confirmed",
+      "Look and sound: 7 dimensions, 1 proposed, 6 confirmed",
+      "Engine and tech: 9 dimensions, 9 confirmed",
+      "Ship and production: 14 dimensions, 1 proposed, 13 confirmed",
+      "Rights: 5 dimensions, 5 confirmed"
+     ],
+     "source": "status areas"
+    }
+   ],
+   "kindHintBasis": "extrapolated",
+   "total": 0
+  }
+ ],
+ "l2": {
+  "index": {
+   "acts": {
+    "act:act1": [
+     {
+      "kind": "questmap",
+      "key": "act:act1"
+     }
+    ]
+   },
+   "characters": {
+    "cassian": [
+     {
+      "kind": "character",
+      "key": "cassian"
+     }
+    ],
+    "severus": [
+     {
+      "kind": "character",
+      "key": "severus"
+     }
+    ]
+   },
+   "arena": {
+    "arena-1": [
+     {
+      "kind": "zone",
+      "key": "arena-1"
+     }
+    ]
+   }
+  },
+  "pages": [
+   {
+    "gameId": "castra-clausa",
+    "key": "act:act1",
+    "item": {
+     "kind": "questmap",
+     "l1": {
+      "node": "acts",
+      "id": "act:act1",
+      "name": "Act one: the four mages"
+     },
+     "title": "Act one: the four mages",
+     "act": "act1",
+     "summary": "Arena tiers gather the four mages; each bout is a story beat, camp scenes carry the story between (story.quests).",
+     "nodes": [
+      {
+       "id": "beat:act1:1",
+       "l1Id": "beat:act1:1",
+       "title": "The First Bout: Cassian vs Severus and two thralls",
+       "kind": "quest",
+       "act": "act1",
+       "order": 1,
+       "state": "partial",
+       "summary": "Playable prototype, 19 Dec overnight build; motion under review",
+       "source": "status production.acts[act1].beats[0]"
+      },
+      {
+       "id": "beat:act1:2",
+       "l1Id": "beat:act1:2",
+       "title": "Camp scenes between bouts",
+       "kind": "beat",
+       "act": "act1",
+       "order": 2,
+       "state": "todo",
+       "summary": "Designed in story.quests, not written",
+       "source": "status production.acts[act1].beats[1]"
+      },
+      {
+       "id": "beat:act1:3",
+       "l1Id": "beat:act1:3",
+       "title": "Three companions join (two Roman, two barbarian mages)",
+       "kind": "beat",
+       "act": "act1",
+       "order": 3,
+       "state": "todo",
+       "summary": "story.cast; names and bouts not designed",
+       "source": "status production.acts[act1].beats[2]"
+      },
+      {
+       "id": "beat:act1:4",
+       "l1Id": "beat:act1:4",
+       "title": "Rising arena tiers",
+       "kind": "beat",
+       "act": "act1",
+       "order": 4,
+       "state": "todo",
+       "summary": "story.world",
+       "source": "status production.acts[act1].beats[3]"
+      }
+     ],
+     "edges": [],
+     "unlinked": [
+      "beat:act1:1",
+      "beat:act1:2",
+      "beat:act1:3",
+      "beat:act1:4"
+     ],
+     "unlinkedNote": "No source orders or links these beats (the act summary says bouts are story beats and camp scenes carry the story between them, but no bout or scene list exists yet). No edges are invented.",
+     "counts": {
+      "nodes": 4,
+      "edges": 0
+     },
+     "sources": [
+      "GET /api/games/castra-clausa/status production.acts (2026-12-20)"
+     ]
+    }
+   },
+   {
+    "gameId": "castra-clausa",
+    "key": "cassian",
+    "item": {
+     "kind": "character",
+     "l1": {
+      "node": "characters",
+      "id": "cassian",
+      "name": "Cassian"
+     },
+     "header": {
+      "name": "Cassian",
+      "type": "protagonist",
+      "typeBasis": "CONCEPT.md (hero / the rival / arena thralls)",
+      "role": "Hero, fire mage of Rome",
+      "acts": [
+       "act1"
+      ],
+      "faction": "betrayed by Rome",
+      "factionSource": "castra-clausa/CONCEPT.md"
+     },
+     "pipeline": [
+      {
+       "key": "lore",
+       "label": "Lore highlights",
+       "state": "done",
+       "bullets": [
+        {
+         "text": "Party: the hero alone (the party grows to 4 later; build the code for up to 4). The hero is the FIRE mage of the animation",
+         "source": "castra-clausa/CONCEPT.md:8"
+        },
+        {
+         "text": "Castra Clausa is a mythic-folklore JRPG for adults (17+): a Roman-era elemental mage, betrayed by Rome and jailed in a hidden",
+         "source": "castra-clausa/CONCEPT.md:3"
+        }
+       ]
+      },
+      {
+       "key": "concept",
+       "label": "Art concept",
+       "state": "unknown",
+       "note": "No separate concept art: the fighters were painted straight as battle paintings from the supplied Storm material (ASSETS.md). Storm is the style source, listed under graphics."
+      },
+      {
+       "key": "ingame",
+       "label": "In-game look",
+       "state": "done",
+       "media": [
+        {
+         "type": "image",
+         "kind": "ingame",
+         "label": "Battle painting (face.png, public/art/face.png)",
+         "basis": "real",
+         "from": "castra-clausa/public/art/face.png",
+         "path": "l2media/castra-clausa/character/cassian/painting.webp",
+         "bytes": 19082,
+         "w": 256,
+         "h": 226
+        },
+        {
+         "type": "image",
+         "kind": "ingame",
+         "label": "HUD portrait (face.png, Storm)",
+         "basis": "real",
+         "from": "castra-clausa/public/art/face.png",
+         "path": "l2media/castra-clausa/character/cassian/portrait.webp",
+         "bytes": 19082,
+         "w": 256,
+         "h": 226
+        }
+       ],
+       "note": "18 painted poses in L1 (poses-cassian): brace, staff, leap, arc, spell, pyre, guard, highguard, fend, catch, flinch, pulled, brunt, heroFall, heroDrop, elbows, sprawl, buckle"
+      },
+      {
+       "key": "animation",
+       "label": "In-game animation",
+       "state": "done",
+       "media": [
+        {
+         "type": "gif",
+         "kind": "gif",
+         "label": "Strike: the staff attack with the timing ring (round 1)",
+         "basis": "derived",
+         "from": "~/.pof/games/castra-clausa/explore/ex-0b2c0156a790/r-3dd641f10b13/B/00-the-first-bout-60s.mp4 5s to 8s",
+         "timing": "real time: 3 s of the capture at 8 fps (sampled; may be reduced to fit 400 KB)",
+         "note": "STATE-visual.md (freeze, 19 Dec) names this one-minute cut (\"twelve excerpts from the earlier full keyboard win\", game speed) under overnight/art/morning/, which is no longer on disk; this byte-identical name sits under explore/ex-0b2c0156a790/r-3dd641f10b13/B/. Cut from the game's own captured video; no frame altered.",
+         "path": "l2media/castra-clausa/character/cassian/cassian-strike.gif",
+         "bytes": 392359,
+         "w": 296,
+         "h": 167,
+         "frames": 18
+        }
+       ],
+       "note": "status: Idle and breathing partial (Skinned mesh); Attack partial (Painted key poses); Hit and recoil partial; Death partial (Fall skips frames)"
+      },
+      {
+       "key": "voice",
+       "label": "Playable voice line",
+       "state": "missing",
+       "note": "status: Voice todo; story.dialogue is written first, voiced later (L1 voice row). In-battle sounds are synthesised in Web Audio (ASSETS.md), no voice file exists."
+      }
+     ],
+     "sheet": {
+      "kind": "party",
+      "stats": {
+       "hp": 560,
+       "speed": 12,
+       "weaknessPips": 0,
+       "weakness": "n/a (party)",
+       "mp": "2 of 12 at start"
+      },
+      "abilities": [
+       {
+        "id": "Strike"
+       },
+       {
+        "id": "Spell"
+       },
+       {
+        "id": "Pyre (costs MP)"
+       },
+       {
+        "id": "Guard"
+       }
+      ],
+      "mechanics": [
+       "Weakness pips: each foe has 2-4 pips; hitting its weakness element breaks one; at zero pips the SHIELD BREAKS: the foe is",
+       "Turn based, side by side order by speed. On the hero's turn: a command (Strike, Spell, Pyre, Guard). Attacks use a TIMING"
+      ],
+      "tells": "Defence on foe turns: the foe TELEGRAPHS (wind-up you can read). Against SPELLS, a timed press is a PERFECT ABSORB (no damage,",
+      "source": "castra-clausa/src/battle/bout.ts fighter(hero) + CONCEPT.md rules"
+     },
+     "coverageL1": {
+      "lore": "unknown",
+      "art": "partial",
+      "animations": "partial",
+      "audio": "missing",
+      "moveset": "unknown",
+      "ai": "unknown"
+     }
+    }
+   },
+   {
+    "gameId": "castra-clausa",
+    "key": "severus",
+    "item": {
+     "kind": "character",
+     "l1": {
+      "node": "characters",
+      "id": "severus",
+      "name": "Severus"
+     },
+     "header": {
+      "name": "Severus",
+      "type": "boss",
+      "typeBasis": "CONCEPT.md (hero / the rival / arena thralls)",
+      "role": "Rival, storm mage of Rome",
+      "acts": [
+       "act1"
+      ],
+      "faction": "Rome (took part in the betrayal)",
+      "factionSource": "castra-clausa/CONCEPT.md"
+     },
+     "pipeline": [
+      {
+       "key": "lore",
+       "label": "Lore highlights",
+       "state": "done",
+       "bullets": [
+        {
+         "text": "Foes, back-right: the RIVAL - a Roman storm/water mage who took part in the betrayal (white torrents, lightning) - and two",
+         "source": "castra-clausa/CONCEPT.md:10"
+        },
+        {
+         "text": "  arena THRALLS (chained gladiators, physical attacks: net and blade). Thralls show block/parry; the rival shows absorb.",
+         "source": "castra-clausa/CONCEPT.md:11"
+        }
+       ]
+      },
+      {
+       "key": "concept",
+       "label": "Art concept",
+       "state": "unknown",
+       "note": "No separate concept art: the fighters were painted straight as battle paintings from the supplied Storm material (ASSETS.md). Storm is the style source, listed under graphics."
+      },
+      {
+       "key": "ingame",
+       "label": "In-game look",
+       "state": "done",
+       "media": [
+        {
+         "type": "image",
+         "kind": "ingame",
+         "label": "Battle painting (severus.webp, public/art/severus.webp)",
+         "basis": "real",
+         "from": "castra-clausa/public/art/severus.webp",
+         "path": "l2media/castra-clausa/character/severus/painting.webp",
+         "bytes": 56186,
+         "w": 512,
+         "h": 341
+        }
+       ],
+       "note": "8 painted poses in L1 (poses-severus): severus, rival, ebb, mastery, falter, yield, rivalFall, rivalDrop"
+      },
+      {
+       "key": "animation",
+       "label": "In-game animation",
+       "state": "done",
+       "media": [
+        {
+         "type": "gif",
+         "kind": "gif",
+         "label": "Torrent: the rival's spell and Cassian's perfect absorb",
+         "basis": "derived",
+         "from": "~/.pof/games/castra-clausa/explore/ex-0b2c0156a790/r-3dd641f10b13/B/00-the-first-bout-60s.mp4 8.5s to 11s",
+         "timing": "real time: 2.5 s of the capture at 8 fps (sampled; may be reduced to fit 400 KB)",
+         "note": "STATE-visual.md (freeze, 19 Dec) names this one-minute cut (\"twelve excerpts from the earlier full keyboard win\", game speed) under overnight/art/morning/, which is no longer on disk; this byte-identical name sits under explore/ex-0b2c0156a790/r-3dd641f10b13/B/. Cut from the game's own captured video; no frame altered.",
+         "path": "l2media/castra-clausa/character/severus/severus-torrent.gif",
+         "bytes": 374059,
+         "w": 288,
+         "h": 162,
+         "frames": 15
+        }
+       ],
+       "note": "status: Idle and breathing partial (Skinned mesh); Attack partial (Painted key poses); Hit and recoil partial; Death partial (Fall skips frames)"
+      },
+      {
+       "key": "voice",
+       "label": "Playable voice line",
+       "state": "missing",
+       "note": "status: Voice todo; story.dialogue is written first, voiced later (L1 voice row). In-battle sounds are synthesised in Web Audio (ASSETS.md), no voice file exists."
+      }
+     ],
+     "sheet": {
+      "kind": "boss",
+      "stats": {
+       "hp": 765,
+       "speed": 9,
+       "weaknessPips": 3,
+       "weakness": "fire"
+      },
+      "mechanics": [
+       "Weakness pips: each foe has 2-4 pips; hitting its weakness element breaks one; at zero pips the SHIELD BREAKS: the foe is",
+       "Defence on foe turns: the foe TELEGRAPHS (wind-up you can read). Against SPELLS, a timed press is a PERFECT ABSORB (no damage,"
+      ],
+      "tells": "Defence on foe turns: the foe TELEGRAPHS (wind-up you can read). Against SPELLS, a timed press is a PERFECT ABSORB (no damage,",
+      "shieldBreakBonusPct": 85,
+      "source": "castra-clausa/src/battle/bout.ts fighter('rival') + CONCEPT.md rules"
+     },
+     "coverageL1": {
+      "lore": "unknown",
+      "art": "partial",
+      "animations": "partial",
+      "audio": "missing",
+      "moveset": "unknown",
+      "ai": "unknown"
+     }
+    }
+   },
+   {
+    "gameId": "castra-clausa",
+    "key": "arena-1",
+    "item": {
+     "kind": "zone",
+     "l1": {
+      "node": "arena",
+      "id": "arena-1",
+      "name": "Flooded arena"
+     },
+     "meta": {
+      "type": "arena (the only battle space)",
+      "act": "act1",
+      "lore": "Arena: a small, rain-soaked colosseum floor at night-dusk, crowd silhouettes on the tiers, torches guttering in the rain,",
+      "loreSource": "castra-clausa/CONCEPT.md",
+      "look": "look.art pick: Storm"
+     },
+     "size": {
+      "note": "No world size: the arena is a painted backdrop (arena.jpeg) behind a fixed battle camera; no metres in any source."
+     },
+     "counts": {
+      "quests": {
+       "value": 1,
+       "unit": "bout",
+       "note": "The First Bout",
+       "source": "status act1 beat 1"
+      },
+      "npcs": {
+       "note": "the crowd is painted (gallery.webp), not counted as characters",
+       "source": "public/art/gallery.webp"
+      },
+      "enemies": {
+       "value": 3,
+       "note": "Severus, Retiarius, Secutor",
+       "source": "src/battle/bout.ts fighters"
+      },
+      "interactables": {
+       "value": 0,
+       "note": "a turn-based battle: no interactables",
+       "source": "CONCEPT.md rules"
+      },
+      "fighters": {
+       "value": 4,
+       "note": "the hero plus three foes (party code supports up to 4)",
+       "source": "src/battle/bout.ts"
+      }
+     },
+     "map": {
+      "kind": "none",
+      "note": "No map: one fixed arena view (dressing: gallery crowd, vexilla banners: L1 arena-2, arena-3)."
+     },
+     "media": [
+      {
+       "type": "image",
+       "kind": "ingame",
+       "label": "Arena painting (arena.jpeg, in game)",
+       "basis": "real",
+       "from": "castra-clausa/public/art/arena.jpeg",
+       "path": "l2media/castra-clausa/zone/arena-1/arena.webp",
+       "bytes": 87902,
+       "w": 768,
+       "h": 432
+      },
+      {
+       "type": "image",
+       "kind": "ingame",
+       "label": "Gallery crowd (in game)",
+       "basis": "real",
+       "from": "castra-clausa/public/art/gallery.webp",
+       "path": "l2media/castra-clausa/zone/arena-1/gallery.webp",
+       "bytes": 42830,
+       "w": 512,
+       "h": 341
+      },
+      {
+       "type": "image",
+       "kind": "ingame",
+       "label": "Vexilla banners (in game)",
+       "basis": "real",
+       "from": "castra-clausa/public/art/vexilla.webp",
+       "path": "l2media/castra-clausa/zone/arena-1/vexilla.webp",
+       "bytes": 39338,
+       "w": 512,
+       "h": 256
+      }
+     ],
+     "development": {
+      "state": "done",
+      "parts": [
+       {
+        "id": "arena-2",
+        "label": "Gallery crowd",
+        "state": "done"
+       },
+       {
+        "id": "arena-3",
+        "label": "Vexilla banners",
+        "state": "done"
+       }
+      ],
+      "source": "status inventory[arena]"
+     }
+    }
+   },
+   {
+    "gameId": "castra-clausa",
+    "key": "_game",
+    "item": {
+     "kind": "graphics",
+     "l1Note": "Game-level entry (\"_game\"). L1 rows that point here: arena, effects, hud.",
+     "current": {
+      "byCategory": {
+       "battle (1080p freeze frames)": 6,
+       "screens": 2,
+       "reel": 2
+      },
+      "items": [
+       {
+        "category": "battle (1080p freeze frames)",
+        "type": "image",
+        "kind": "ingame",
+        "label": "command (freeze build, 1920x1080)",
+        "basis": "real",
+        "from": "~/.pof/games/castra-clausa/overnight/report/visual/01-command.png",
+        "path": "l2media/castra-clausa/graphics/visual-01-command.webp",
+        "bytes": 106016,
+        "w": 768,
+        "h": 432
+       },
+       {
+        "category": "battle (1080p freeze frames)",
+        "type": "image",
+        "kind": "ingame",
+        "label": "parry (freeze build, 1920x1080)",
+        "basis": "real",
+        "from": "~/.pof/games/castra-clausa/overnight/report/visual/02-parry.png",
+        "path": "l2media/castra-clausa/graphics/visual-02-parry.webp",
+        "bytes": 84178,
+        "w": 768,
+        "h": 432
+       },
+       {
+        "category": "battle (1080p freeze frames)",
+        "type": "image",
+        "kind": "ingame",
+        "label": "strike (freeze build, 1920x1080)",
+        "basis": "real",
+        "from": "~/.pof/games/castra-clausa/overnight/report/visual/03-strike.png",
+        "path": "l2media/castra-clausa/graphics/visual-03-strike.webp",
+        "bytes": 71864,
+        "w": 768,
+        "h": 432
+       },
+       {
+        "category": "battle (1080p freeze frames)",
+        "type": "image",
+        "kind": "ingame",
+        "label": "perfect absorb (freeze build, 1920x1080)",
+        "basis": "real",
+        "from": "~/.pof/games/castra-clausa/overnight/report/visual/04-perfect-absorb.png",
+        "path": "l2media/castra-clausa/graphics/visual-04-perfect-absorb.webp",
+        "bytes": 87540,
+        "w": 768,
+        "h": 432
+       },
+       {
+        "category": "battle (1080p freeze frames)",
+        "type": "image",
+        "kind": "ingame",
+        "label": "pyre (freeze build, 1920x1080)",
+        "basis": "real",
+        "from": "~/.pof/games/castra-clausa/overnight/report/visual/05-pyre.png",
+        "path": "l2media/castra-clausa/graphics/visual-05-pyre.webp",
+        "bytes": 95608,
+        "w": 768,
+        "h": 432
+       },
+       {
+        "category": "battle (1080p freeze frames)",
+        "type": "image",
+        "kind": "ingame",
+        "label": "shield break (freeze build, 1920x1080)",
+        "basis": "real",
+        "from": "~/.pof/games/castra-clausa/overnight/report/visual/06-shield-break.png",
+        "path": "l2media/castra-clausa/graphics/visual-06-shield-break.webp",
+        "bytes": 71426,
+        "w": 768,
+        "h": 432
+       },
+       {
+        "category": "screens",
+        "type": "image",
+        "kind": "ingame",
+        "label": "the first bout",
+        "basis": "real",
+        "from": "~/.pof/games/castra-clausa/overnight/report/gameplay/01-the-first-bout.png",
+        "path": "l2media/castra-clausa/graphics/gameplay-01-the-first-bout.webp",
+        "bytes": 74624,
+        "w": 768,
+        "h": 432
+       },
+       {
+        "category": "screens",
+        "type": "image",
+        "kind": "ingame",
+        "label": "victory",
+        "basis": "real",
+        "from": "~/.pof/games/castra-clausa/overnight/report/gameplay/06-victory.png",
+        "path": "l2media/castra-clausa/graphics/gameplay-06-victory.webp",
+        "bytes": 61934,
+        "w": 768,
+        "h": 432
+       },
+       {
+        "category": "reel",
+        "type": "gif",
+        "kind": "gif",
+        "label": "Shield break (the big cinematic beat)",
+        "basis": "derived",
+        "from": "~/.pof/games/castra-clausa/explore/ex-0b2c0156a790/r-3dd641f10b13/B/00-the-first-bout-60s.mp4 21s to 24s",
+        "timing": "real time: 3 s of the capture at 8 fps (sampled; may be reduced to fit 400 KB)",
+        "note": "STATE-visual.md (freeze, 19 Dec) names this one-minute cut (\"twelve excerpts from the earlier full keyboard win\", game speed) under overnight/art/morning/, which is no longer on disk; this byte-identical name sits under explore/ex-0b2c0156a790/r-3dd641f10b13/B/. Cut from the game's own captured video; no frame altered.",
+        "path": "l2media/castra-clausa/graphics/reel-shield-break.gif",
+        "bytes": 391401,
+        "w": 296,
+        "h": 167,
+        "frames": 18
+       },
+       {
+        "category": "reel",
+        "type": "gif",
+        "kind": "gif",
+        "label": "Pyre (Cassian's MP attack)",
+        "basis": "derived",
+        "from": "~/.pof/games/castra-clausa/explore/ex-0b2c0156a790/r-3dd641f10b13/B/00-the-first-bout-60s.mp4 31s to 34s",
+        "timing": "real time: 3 s of the capture at 8 fps (sampled; may be reduced to fit 400 KB)",
+        "note": "STATE-visual.md (freeze, 19 Dec) names this one-minute cut (\"twelve excerpts from the earlier full keyboard win\", game speed) under overnight/art/morning/, which is no longer on disk; this byte-identical name sits under explore/ex-0b2c0156a790/r-3dd641f10b13/B/. Cut from the game's own captured video; no frame altered.",
+        "path": "l2media/castra-clausa/graphics/reel-pyre.gif",
+        "bytes": 363725,
+        "w": 296,
+        "h": 167,
+        "frames": 18
+       }
+      ],
+      "source": "~/.pof/games/castra-clausa/overnight/report/{visual,gameplay} (verified 1920x1080 captures of the freeze build, STATE-visual.md) + the one-minute capture"
+     },
+     "artStyle": {
+      "statement": "Storm: a rain-soaked night colosseum painted in grey wet stone with selective red (blood, fire, the HUD), diagonal rain, painted fighters skinned on meshes; an in-world painted interface (bronze, stone, wax tablet, Roman inscriptions).",
+      "sources": [
+       "castra-clausa/CONCEPT.md (arena, presentation beats)",
+       "castra-clausa/ASSETS.md (Storm material: five supplied images)",
+       "castra-clausa/STATE-visual.md (comparison with Storm)"
+      ]
+     },
+     "settings": {
+      "note": "The game has no graphics settings menu. The studies measured the same battle on desktop (1920x1080) and phone emulation (390x844, DPR 3): a device comparison, not an in-game setting.",
+      "items": [
+       {
+        "type": "image",
+        "kind": "ingame",
+        "label": "Desktop vs phone at play size (rig study)",
+        "basis": "real",
+        "from": "~/.pof/games/castra-clausa/anim2d/report/rig/phone-comparison.png",
+        "path": "l2media/castra-clausa/graphics/phone-vs-desktop-rig.webp",
+        "bytes": 63772,
+        "w": 403,
+        "h": 768
+       },
+       {
+        "type": "image",
+        "kind": "ingame",
+        "label": "Phone emulation 390x844 (hybrid study)",
+        "basis": "real",
+        "from": "~/.pof/games/castra-clausa/anim2d/report/hybrid/phone.png",
+        "path": "l2media/castra-clausa/graphics/phone-hybrid.webp",
+        "bytes": 31202,
+        "w": 355,
+        "h": 768
+       }
+      ],
+      "source": "~/.pof/games/castra-clausa/anim2d/report/{rig,hybrid}"
+     },
+     "alternatives": {
+      "note": "Four 2D animation methods tried on the same fight (anim2d study, 19-20 Dec); each report states its own verdict. Frames are captures of each method in the game.",
+      "items": [
+       {
+        "id": "hybrid",
+        "name": "Castra Clausa  /  Hybrid",
+        "verdict": "Use hybrid selectively for signature attacks and deaths. The staff stays in Cassian’s grip and his feet stay planted as the cloak swings past him. The fall needs individual fixes every time the arm crosses the knee, the net folds or a new support takes weight. I would keep the moving guards throughout the cast. I woul…",
+        "source": "~/.pof/games/castra-clausa/anim2d/report/hybrid/REPORT.md:5",
+        "media": [
+         {
+          "type": "image",
+          "kind": "ingame",
+          "label": "Castra Clausa  /  Hybrid: strike",
+          "basis": "real",
+          "from": "~/.pof/games/castra-clausa/anim2d/report/hybrid/strike.png",
+          "path": "l2media/castra-clausa/graphics/alt-hybrid-strike.webp",
+          "bytes": 122698,
+          "w": 542,
+          "h": 768
+         },
+         {
+          "type": "image",
+          "kind": "ingame",
+          "label": "Castra Clausa  /  Hybrid: death",
+          "basis": "real",
+          "from": "~/.pof/games/castra-clausa/anim2d/report/hybrid/death.png",
+          "path": "l2media/castra-clausa/graphics/alt-hybrid-death.webp",
+          "bytes": 75234,
+          "w": 381,
+          "h": 768
+         }
+        ]
+       },
+       {
+        "id": "poses",
+        "name": "Castra Clausa  /  Dramatic poses and camera",
+        "verdict": "Use this for finishers and a small set of signature attacks. The thrust reads clearly at battle size because the staff point, camera cut, wound and damage all land together. The method keeps Storm’s ink and armour detail. The [phone strike](evidence/portrait-strike.png) and [phone death](evidence/portrait-death.png) s…",
+        "source": "~/.pof/games/castra-clausa/anim2d/report/poses/REPORT.md:5",
+        "media": [
+         {
+          "type": "image",
+          "kind": "ingame",
+          "label": "Castra Clausa  /  Dramatic poses and camera: strike",
+          "basis": "real",
+          "from": "~/.pof/games/castra-clausa/anim2d/report/poses/strike.png",
+          "path": "l2media/castra-clausa/graphics/alt-poses-strike.webp",
+          "bytes": 109984,
+          "w": 768,
+          "h": 660
+         },
+         {
+          "type": "image",
+          "kind": "ingame",
+          "label": "Castra Clausa  /  Dramatic poses and camera: death",
+          "basis": "real",
+          "from": "~/.pof/games/castra-clausa/anim2d/report/poses/death.png",
+          "path": "l2media/castra-clausa/graphics/alt-poses-death.webp",
+          "bytes": 95164,
+          "w": 768,
+          "h": 660
+         }
+        ]
+       },
+       {
+        "id": "rig",
+        "name": "Castra Clausa · Rig study",
+        "verdict": "Use the rig for recurring humanoids seen from the arena camera. Cassian hits a standing and a kneeling target with one set of parts and one strike. The strike needed no new art. The fall needed three new sheets. Getting the movement and contact right took more time than generating either fighter. For a fight that turn…",
+        "source": "~/.pof/games/castra-clausa/anim2d/report/rig/REPORT.md:3",
+        "media": [
+         {
+          "type": "image",
+          "kind": "ingame",
+          "label": "Castra Clausa · Rig study: strike",
+          "basis": "real",
+          "from": "~/.pof/games/castra-clausa/anim2d/report/rig/strike.png",
+          "path": "l2media/castra-clausa/graphics/alt-rig-strike.webp",
+          "bytes": 134310,
+          "w": 768,
+          "h": 761
+         },
+         {
+          "type": "image",
+          "kind": "ingame",
+          "label": "Castra Clausa · Rig study: death",
+          "basis": "real",
+          "from": "~/.pof/games/castra-clausa/anim2d/report/rig/death.png",
+          "path": "l2media/castra-clausa/graphics/alt-rig-death.webp",
+          "bytes": 129082,
+          "w": 739,
+          "h": 768
+         }
+        ]
+       },
+       {
+        "id": "twos",
+        "name": "Castra Clausa / Painted frames on twos",
+        "verdict": "Reserve this technique for signature moves and finishing blows. The staff turns over Cassian’s head, the Retiarius tries to catch his weight, then his arms give out. Those changes in silhouette read well at battle size. The expense is in keeping the same weapon and body moving across independent paintings. For a singl…",
+        "source": "~/.pof/games/castra-clausa/anim2d/report/twos/REPORT.md:3",
+        "media": [
+         {
+          "type": "image",
+          "kind": "ingame",
+          "label": "Castra Clausa / Painted frames on twos: strike",
+          "basis": "real",
+          "from": "~/.pof/games/castra-clausa/anim2d/report/twos/strike.png",
+          "path": "l2media/castra-clausa/graphics/alt-twos-strike.webp",
+          "bytes": 144112,
+          "w": 701,
+          "h": 768
+         },
+         {
+          "type": "image",
+          "kind": "ingame",
+          "label": "Castra Clausa / Painted frames on twos: death",
+          "basis": "real",
+          "from": "~/.pof/games/castra-clausa/anim2d/report/twos/death.png",
+          "path": "l2media/castra-clausa/graphics/alt-twos-death.webp",
+          "bytes": 107148,
+          "w": 535,
+          "h": 768
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "gameId": "castra-clausa",
+    "key": "decision:play.progression",
+    "item": {
+     "kind": "economy",
+     "l1": {
+      "node": "economy",
+      "id": "c0",
+      "name": "Progression"
+     },
+     "title": "Progression",
+     "item": "decision",
+     "record": {
+      "title": "Progression",
+      "body": "Party 1 to 4 in act one; element spells climb tiers; gear and camp upgrades; renown unlocks arena tiers; bonds open combo moves. (picked in Decision Studio: play.progression round 1 A)",
+      "state": "confirmed",
+      "key": "play.progression",
+      "question": "What grows over a playthrough: skills, story, base, unlocks?",
+      "source": "GET /api/games/castra-clausa/status dimensions[\"play.progression\"]"
+     },
+     "sources": [
+      "GET /api/games/castra-clausa/status dimensions[\"play.progression\"]"
+     ]
+    }
+   },
+   {
+    "gameId": "castra-clausa",
+    "key": "decision:systems.economy",
+    "item": {
+     "kind": "economy",
+     "l1": {
+      "node": "economy",
+      "id": "c1",
+      "name": "Economy and items"
+     },
+     "title": "Economy and items",
+     "item": "decision",
+     "record": {
+      "title": "Economy and items",
+      "body": "Gold and renown, plus loot from bouts: foe gear and element shards you craft into spells and wards at the camp forge. (picked in Decision Studio: systems.economy round 1 B)",
+      "state": "confirmed",
+      "key": "systems.economy",
+      "question": "What can be earned, spent, crafted or found?",
+      "source": "GET /api/games/castra-clausa/status dimensions[\"systems.economy\"]"
+     },
+     "sources": [
+      "GET /api/games/castra-clausa/status dimensions[\"systems.economy\"]"
+     ]
+    }
+   }
+  ]
+ },
+ "hall": {
+  "gameId": "castra-clausa",
+  "asOf": "2026-12-21T14:00:27.449Z",
+  "game": {
+   "title": "Castra Clausa",
+   "l0Game": "castra-clausa",
+   "meta": {
+    "pitch": "Mythic-folklore JRPG: an elemental mage of the Roman era, betrayed by Rome and imprisoned in a hidden world of mages, fights for a living in colosseum arenas with timed-hit turn-based battles, and gathers up to three companions in act one.",
+    "genre": "jrpg",
+    "engine": "Poof web engine (in development), phones and browsers",
+    "phase": "concept",
+    "onboardedAt": "2026-12-18T10:13:15.848Z",
+    "updatedAt": "2026-12-19T11:24:56.540Z"
+   },
+   "readiness": {
+    "total": 65,
+    "settled": 61,
+    "proven": 0,
+    "pct": 47
+   },
+   "areas": [
+    {
+     "id": "vision",
+     "label": "Vision",
+     "dimensions": 6,
+     "counts": {
+      "open": 0,
+      "asked": 0,
+      "proposed": 1,
+      "confirmed": 5,
+      "locked": 0,
+      "evidenced": 0,
+      "blocked": 0
+     },
+     "status": "partial"
+    },
+    {
+     "id": "play",
+     "label": "Play",
+     "dimensions": 9,
+     "counts": {
+      "open": 0,
+      "asked": 0,
+      "proposed": 1,
+      "confirmed": 8,
+      "locked": 0,
+      "evidenced": 0,
+      "blocked": 0
+     },
+     "status": "attention"
+    },
+    {
+     "id": "story",
+     "label": "World and story",
+     "dimensions": 7,
+     "counts": {
+      "open": 0,
+      "asked": 0,
+      "proposed": 0,
+      "confirmed": 7,
+      "locked": 0,
+      "evidenced": 0,
+      "blocked": 0
+     },
+     "status": "attention"
+    },
+    {
+     "id": "systems",
+     "label": "Systems",
+     "dimensions": 8,
+     "counts": {
+      "open": 0,
+      "asked": 0,
+      "proposed": 0,
+      "confirmed": 8,
+      "locked": 0,
+      "evidenced": 0,
+      "blocked": 0
+     },
+     "status": "done"
+    },
+    {
+     "id": "look",
+     "label": "Look and sound",
+     "dimensions": 7,
+     "counts": {
+      "open": 0,
+      "asked": 0,
+      "proposed": 1,
+      "confirmed": 6,
+      "locked": 0,
+      "evidenced": 0,
+      "blocked": 0
+     },
+     "status": "partial"
+    },
+    {
+     "id": "tech",
+     "label": "Engine and tech",
+     "dimensions": 9,
+     "counts": {
+      "open": 0,
+      "asked": 0,
+      "proposed": 0,
+      "confirmed": 9,
+      "locked": 0,
+      "evidenced": 0,
+      "blocked": 0
+     },
+     "status": "done"
+    },
+    {
+     "id": "ship",
+     "label": "Ship and production",
+     "dimensions": 14,
+     "counts": {
+      "open": 0,
+      "asked": 0,
+      "proposed": 1,
+      "confirmed": 13,
+      "locked": 0,
+      "evidenced": 0,
+      "blocked": 0
+     },
+     "status": "partial"
+    },
+    {
+     "id": "rights",
+     "label": "Rights",
+     "dimensions": 5,
+     "counts": {
+      "open": 0,
+      "asked": 0,
+      "proposed": 0,
+      "confirmed": 5,
+      "locked": 0,
+      "evidenced": 0,
+      "blocked": 0
+     },
+     "status": "done"
+    }
+   ],
+   "dominant": {
+    "kind": "blocker",
+    "dimension": "play.genre",
+    "title": "Genre says side view; the camera pick is a three-quarter diagonal view"
+   },
+   "ranking": "Blocked before needs-attention; then launch impact (builds, netcode > story reachability, rights > performance, schedule > feel, voice > art, store > any other kind); then oldest first",
+   "snapshotAsOf": "2026-12-21T13:46:41.613Z"
+  },
+  "areas": [
+   {
+    "id": "vision",
+    "label": "Vision",
+    "purpose": "What the game is and who it is for."
+   },
+   {
+    "id": "play",
+    "label": "Play",
+    "purpose": "What the player does, minute to minute."
+   },
+   {
+    "id": "story",
+    "label": "World and story",
+    "purpose": "Where it happens and who is in it."
+   },
+   {
+    "id": "systems",
+    "label": "Systems",
+    "purpose": "The rules that run underneath."
+   },
+   {
+    "id": "look",
+    "label": "Look and sound",
+    "purpose": "How it looks, moves and sounds."
+   },
+   {
+    "id": "tech",
+    "label": "Engine and tech",
+    "purpose": "What it is built with, where it runs, and how we know it works."
+   },
+   {
+    "id": "ship",
+    "label": "Ship and production",
+    "purpose": "Who builds it, when, at what cost, and how it reaches players."
+   },
+   {
+    "id": "rights",
+    "label": "Rights",
+    "purpose": "What it is allowed to use and say."
+   }
+  ],
+  "decisionStates": [
+   {
+    "id": "open",
+    "label": "Not started",
+    "meaning": "Nothing decided yet; waiting its turn."
+   },
+   {
+    "id": "asked",
+    "label": "Asked now",
+    "meaning": "The one dimension the agent is asking about right now."
+   },
+   {
+    "id": "proposed",
+    "label": "Proposed",
+    "meaning": "The agent drafted an answer; it waits for the creator to confirm or change it."
+   },
+   {
+    "id": "confirmed",
+    "label": "Confirmed",
+    "meaning": "The creator agreed. Can still change."
+   },
+   {
+    "id": "locked",
+    "label": "Locked",
+    "meaning": "The creator fixed it; agents may not change it."
+   },
+   {
+    "id": "evidenced",
+    "label": "Proven",
+    "meaning": "Backed by evidence from the game itself: a test, a build, a playthrough."
+   },
+   {
+    "id": "blocked",
+    "label": "Blocked",
+    "meaning": "Cannot move until something else is settled; names what."
+   },
+   {
+    "id": "na",
+    "label": "Not needed",
+    "meaning": "Does not apply to this game, with the reason."
+   }
+  ],
+  "decisions": [
+   {
+    "id": "castra-clausa:vision.pitch",
+    "game": "castra-clausa",
+    "dimension": "vision.pitch",
+    "area": "vision",
+    "areaLabel": "Vision",
+    "label": "Pitch",
+    "question": "In one or two sentences, what is the game?",
+    "studioQuestion": "How do you describe Castra Clausa in one or two sentences?",
+    "who": "ask",
+    "whoMeaning": "the owner answers it",
+    "state": "proposed",
+    "stateLabel": "Proposed",
+    "settled": false,
+    "stateBasis": "status snapshot",
+    "proposal": "Betrayed by the Rome it fought for, an elemental mage is jailed in a hidden world of mages beside the barbarian mages of the war, and must fight in colosseum arenas, in turn-based battles with timed hits, at the side of former enemies.",
+    "reason": "story.cast picked C (two Roman and two barbarian mages forced into one party)",
+    "source": "studio:story.cast",
+    "updatedAt": "2026-12-18T15:53:36.161Z",
+    "options": [
+     {
+      "label": "A",
+      "summary": "A Roman-era mage, betrayed by Rome and locked in a hidden world of mages, fights timed-hit arena bouts and wins back three old comrades.",
+      "kind": "text",
+      "recommended": true,
+      "variantId": "v-a2de1823103b"
+     },
+     {
+      "label": "B",
+      "summary": "Fight to eat: a turn-based arena JRPG where every perfectly timed strike buys food, gear and one more day in a prison for mages.",
+      "kind": "text",
+      "recommended": false,
+      "variantId": "v-3ac7aebcc570"
+     },
+     {
+      "label": "C",
+      "summary": "Behind a sealed door Rome hides every mage it fears; you are the newest prisoner, and the colosseum is the only way out.",
+      "kind": "text",
+      "recommended": false,
+      "variantId": "v-e1cd449ad1dc"
+     }
+    ],
+    "optionsFrom": "exploration ex-f283e13b4c24 round 1",
+    "dependsOn": [],
+    "blockedBy": [],
+    "unblocks": [
+     "play.loop"
+    ],
+    "problems": [],
+    "explorationIds": [
+     "ex-f283e13b4c24"
+    ],
+    "history": [
+     {
+      "at": "2026-12-18T10:13:40.532Z",
+      "who": "Claude Code",
+      "kind": "decision-proposed",
+      "to": "An elemental mage of the Roman era, betrayed by Rome and imprisoned in a hidden world of mages, fights for a living in colosseum arenas: turn-based battles with timed hits, gathering up to three companions in act one.",
+      "what": "Proposed: Pitch"
+     },
+     {
+      "at": "2026-12-18T15:53:36.161Z",
+      "who": "Claude Code",
+      "kind": "decision-proposed",
+      "to": "Betrayed by the Rome it fought for, an elemental mage is jailed in a hidden world of mages beside the barbarian mages of the war, and must fight in colosseum arenas, in turn-based battles with timed hits, at the side of former enemies.",
+      "what": "Proposed: Pitch"
+     }
+    ],
+    "links": {
+     "area": "vision",
+     "l0": [
+      "vision"
+     ],
+     "l0Area": [
+      "vision"
+     ]
+    },
+    "src": [
+     "api:status",
+     "db:gs_decisions",
+     "contract:dimensions",
+     "db:gs_history",
+     "staging:links"
+    ]
+   },
+   {
+    "id": "castra-clausa:vision.feeling",
+    "game": "castra-clausa",
+    "dimension": "vision.feeling",
+    "area": "vision",
+    "areaLabel": "Vision",
+    "label": "Core feeling",
+    "question": "What should a player feel after ten minutes?",
+    "studioQuestion": "What should a player feel after ten minutes of Castra Clausa?",
+    "who": "ask",
+    "whoMeaning": "the owner answers it",
+    "state": "confirmed",
+    "stateLabel": "Confirmed",
+    "settled": true,
+    "stateBasis": "status snapshot",
+    "answer": "Cold anger at Rome and a want for revenge, carried by a world that is cruel to the hero. (picked in Decision Studio: vision.feeling round 1 B)",
+    "answeredBy": "you",
+    "answeredAt": "2026-12-18T15:31:45.393Z",
+    "source": "ui",
+    "updatedAt": "2026-12-18T15:31:45.393Z",
+    "options": [
+     {
+      "label": "A",
+      "summary": "Hard-won pride: \"I survived that bout because my timing was sharp,\" with the bruises to show for it.",
+      "kind": "text",
+      "recommended": true,
+      "variantId": "v-8ec6404a315d"
+     },
+     {
+      "label": "B",
+      "summary": "Cold anger at Rome and a want for revenge, carried by a world that is cruel to the hero.",
+      "kind": "text",
+      "recommended": false,
+      "variantId": "v-ae161a0cba45"
+     },
+     {
+      "label": "C",
+      "summary": "Grim kinship: the party is all you have in here, and losing a bout means the others go hungry.",
+      "kind": "text",
+      "recommended": false,
+      "variantId": "v-4663a2860da5"
+     }
+    ],
+    "optionsFrom": "exploration ex-ddc0a51bf5c9 round 1",
+    "dependsOn": [],
+    "blockedBy": [],
+    "unblocks": [],
+    "problems": [],
+    "explorationIds": [
+     "ex-ddc0a51bf5c9"
+    ],
+    "history": [
+     {
+      "at": "2026-12-18T15:31:45.393Z",
+      "who": "you",
+      "kind": "owner-action",
+      "to": "Cold anger at Rome and a want for revenge, carried by a world that is cruel to the hero. (picked in Decision Studio: vision.feeling round 1 B)",
+      "what": "You answered: Core feeling"
+     },
+     {
+      "at": "2026-12-18T15:45:59.633Z",
+      "who": "Claude Code",
+      "kind": "inbox-settled",
+      "to": "applied",
+      "what": "Applied your answer click: Revenge arc noted for story.structure, camp tone and music (Spark/dogfood/castra-followups.md); no drafted answer contradicted it."
+     }
+    ],
+    "links": {
+     "area": "vision",
+     "l0": [
+      "vision"
+     ],
+     "l0Area": [
+      "vision"
+     ]
+    },
+    "src": [
+     "api:status",
+     "db:gs_decisions",
+     "contract:dimensions",
+     "db:gs_history",
+     "staging:links"
+    ]
+   },
+   {
+    "id": "castra-clausa:vision.audience",
+    "game": "castra-clausa",
+    "dimension": "vision.audience",
+    "area": "vision",
+    "areaLabel": "Vision",
+    "label": "Audience",
+    "question": "Who is it for, and how old are they?",
+    "studioQuestion": "Who is Castra Clausa for, and how old are they?",
+    "who": "propose",
+    "whoMeaning": "the agent drafts, the owner confirms",
+    "state": "confirmed",
+    "stateLabel": "Confirmed",
+    "settled": true,
+    "stateBasis": "status snapshot",
+    "answer": "Adults (17+) who grew up on late-90s CRPGs and want raw, bloody arena fights on a phone. (picked in Decision Studio: vision.audience round 1 B)",
+    "answeredBy": "you",
+    "answeredAt": "2026-12-18T15:32:32.576Z",
+    "reason": "Drafted from the owner's pitch (mythic folklore, betrayal, arena survival) and platforms (phones + web).",
+    "source": "ui",
+    "updatedAt": "2026-12-18T15:32:32.576Z",
+    "options": [
+     {
+      "label": "A",
+      "summary": "Teens and adults (13+) who like story-led JRPGs and play on phones and browsers in short sittings; mature themes, no graphic gore.",
+      "kind": "text",
+      "recommended": true,
+      "variantId": "v-283ca70b211d"
+     },
+     {
+      "label": "B",
+      "summary": "Adults (17+) who grew up on late-90s CRPGs and want raw, bloody arena fights on a phone.",
+      "kind": "text",
+      "recommended": false,
+      "variantId": "v-6cf49d07e8ef"
+     },
+     {
+      "label": "C",
+      "summary": "Timing-game fans of any age (10+) who come for the action-press combat and stay for the story.",
+      "kind": "text",
+      "recommended": false,
+      "variantId": "v-20deba02be13"
+     }
+    ],
+    "optionsFrom": "exploration ex-25eaf3f30edc round 1",
+    "dependsOn": [],
+    "blockedBy": [],
+    "unblocks": [],
+    "problems": [],
+    "explorationIds": [
+     "ex-25eaf3f30edc"
+    ],
+    "history": [
+     {
+      "at": "2026-12-18T13:24:20.541Z",
+      "who": "Claude Code",
+      "kind": "decision-proposed",
+      "to": "Teens and adults (13+) who enjoy story-led JRPGs and play on phones and in the browser in short sittings; mature themes (betrayal, imprisonment, fighting to live) without graphic gore.",
+      "what": "Proposed: Audience"
+     },
+     {
+      "at": "2026-12-18T15:32:32.576Z",
+      "who": "you",
+      "kind": "owner-action",
+      "to": "Adults (17+) who grew up on late-90s CRPGs and want raw, bloody arena fights on a phone. (picked in Decision Studio: vision.audience round 1 B)",
+      "what": "You answered: Audience"
+     },
+     {
+      "at": "2026-12-18T15:46:01.805Z",
+      "who": "Claude Code",
+      "kind": "inbox-settled",
+      "to": "applied",
+      "what": "Applied your answer click: ship.rating re-drafted Teen -> Mature (status proposal + Studio round 2); blood now in scope for art and UI examples."
+     }
+    ],
+    "links": {
+     "area": "vision",
+     "l0": [
+      "vision"
+     ],
+     "l0Area": [
+      "vision"
+     ]
+    },
+    "src": [
+     "api:status",
+     "db:gs_decisions",
+     "contract:dimensions",
+     "db:gs_history",
+     "staging:links"
+    ]
+   },
+   {
+    "id": "castra-clausa:vision.scope",
+    "game": "castra-clausa",
+    "dimension": "vision.scope",
+    "area": "vision",
+    "areaLabel": "Vision",
+    "label": "Scope",
+    "question": "A weekend jam, a short game, or a long one?",
+    "who": "ask",
+    "whoMeaning": "the owner answers it",
+    "state": "confirmed",
+    "stateLabel": "Confirmed",
+    "settled": true,
+    "stateBasis": "status snapshot",
+    "answer": "First playable: one battle. Art and gameplay identity are shaped before the full gameplay and quest ecosystem. Party grows from 1 hero to 4 during act one.",
+    "answeredBy": "you",
+    "answeredAt": "2026-12-18T10:13:38.357Z",
+    "source": "chat",
+    "updatedAt": "2026-12-18T10:13:38.357Z",
+    "options": [],
+    "dependsOn": [],
+    "blockedBy": [],
+    "unblocks": [],
+    "problems": [],
+    "explorationIds": [],
+    "history": [
+     {
+      "at": "2026-12-18T10:13:38.357Z",
+      "who": "you",
+      "kind": "decision-confirmed",
+      "to": "First playable: one battle. Art and gameplay identity are shaped before the full gameplay and quest ecosystem. Party grows from 1 hero to 4 during act one.",
+      "what": "Confirmed: Scope"
+     }
+    ],
+    "links": {
+     "area": "vision",
+     "l0": [
+      "vision"
+     ],
+     "l0Area": [
+      "vision"
+     ]
+    },
+    "src": [
+     "api:status",
+     "db:gs_decisions",
+     "contract:dimensions",
+     "db:gs_history",
+     "staging:links"
+    ]
+   },
+   {
+    "id": "castra-clausa:vision.goal",
+    "game": "castra-clausa",
+    "dimension": "vision.goal",
+    "area": "vision",
+    "areaLabel": "Vision",
+    "label": "Goal",
+    "question": "For fun, a portfolio piece, or to sell?",
+    "who": "ask",
+    "whoMeaning": "the owner answers it",
+    "state": "confirmed",
+    "stateLabel": "Confirmed",
+    "settled": true,
+    "stateBasis": "status snapshot",
+    "answer": "Quality of the game and of the Poof platform, whatever the time it takes; no target date, nothing half-baked on either side.",
+    "answeredBy": "you",
+    "answeredAt": "2026-12-18T10:13:36.192Z",
+    "source": "chat",
+    "updatedAt": "2026-12-18T10:13:36.192Z",
+    "options": [],
+    "dependsOn": [],
+    "blockedBy": [],
+    "unblocks": [],
+    "problems": [],
+    "explorationIds": [],
+    "history": [
+     {
+      "at": "2026-12-18T10:13:36.192Z",
+      "who": "you",
+      "kind": "decision-confirmed",
+      "to": "Quality of the game and of the Poof platform, whatever the time it takes; no target date, nothing half-baked on either side.",
+      "what": "Confirmed: Goal"
+     }
+    ],
+    "links": {
+     "area": "vision",
+     "l0": [
+      "vision"
+     ],
+     "l0Area": [
+      "vision"
+     ]
+    },
+    "src": [
+     "api:status",
+     "db:gs_decisions",
+     "contract:dimensions",
+     "db:gs_history",
+     "staging:links"
+    ]
+   },
+   {
+    "id": "castra-clausa:tech.engine",
+    "game": "castra-clausa",
+    "dimension": "tech.engine",
+    "area": "tech",
+    "areaLabel": "Engine and tech",
+    "label": "Engine",
+    "question": "Godot, Unity, Unreal, web, or Poof's story engine?",
+    "who": "propose",
+    "whoMeaning": "the agent drafts, the owner confirms",
+    "state": "confirmed",
+    "stateLabel": "Confirmed",
+    "settled": true,
+    "stateBasis": "status snapshot",
+    "answer": "Poof's own browser engine, developed through this game so the marketplace can run Poof games; the renderer choice is being designed (spark poof-engine).",
+    "answeredBy": "you",
+    "answeredAt": "2026-12-18T10:13:34.032Z",
+    "source": "chat",
+    "updatedAt": "2026-12-18T10:13:34.032Z",
+    "options": [],
+    "dependsOn": [],
+    "blockedBy": [],
+    "unblocks": [
+     "tech.repo"
+    ],
+    "problems": [],
+    "explorationIds": [],
+    "history": [
+     {
+      "at": "2026-12-18T10:13:34.032Z",
+      "who": "you",
+      "kind": "decision-confirmed",
+      "to": "Poof's own browser engine, developed through this game so the marketplace can run Poof games; the renderer choice is being designed (spark poof-engine).",
+      "what": "Confirmed: Engine"
+     }
+    ],
+    "links": {
+     "area": "tech",
+     "l0": [
+      "tech"
+     ],
+     "l0Area": []
+    },
+    "src": [
+     "api:status",
+     "db:gs_decisions",
+     "contract:dimensions",
+     "db:gs_history",
+     "staging:links"
+    ]
+   }
+  ],
+  "explorations": [
+   {
+    "id": "ex-0b2c0156a790",
+    "game": "castra-clausa",
+    "dimension": "look.animation",
+    "decisionId": "castra-clausa:look.animation",
+    "question": "Which character-animation technique does the engine build first?",
+    "state": "exploring",
+    "studioStatus": "new-round",
+    "ownerNote": "Kept both",
+    "notes": [
+     {
+      "at": "2026-12-18T17:12:14.556Z",
+      "note": "Kept both",
+      "with": "note"
+     }
+    ],
+    "requests": [
+     {
+      "id": "rq-dd6ed51287fc",
+      "kind": "note",
+      "state": "done",
+      "direction": "Kept both",
+      "agentReply": "Both kept, matching the confirmed answer (skinned mesh and painted key poses in the engine; the art style decides the primary one).",
+      "createdAt": "2026-12-18T17:12:14.556Z",
+      "settledAt": "2026-12-18T17:13:28.131Z"
+     }
+    ],
+    "councilRuns": [
+     {
+      "id": "cr-c2d29e56-c827-4da1-8093-954b07f91483",
+      "mode": "attempts",
+      "state": "failed",
+      "blind": true,
+      "createdAt": "2026-12-18T12:18:09.149Z",
+      "endedAt": "2026-12-18T12:38:09.899Z"
+     },
+     {
+      "id": "cr-f1a00495-48d6-4dd0-924d-690478eaac7e",
+      "mode": "attempts",
+      "state": "done",
+      "blind": true,
+      "createdAt": "2026-12-18T13:01:40.627Z",
+      "endedAt": "2026-12-18T13:15:06.414Z"
+     },
+     {
+      "id": "cr-f07ea6b5-4e37-4cc1-85cd-ca5483272302",
+      "mode": "attempts",
+      "state": "done",
+      "blind": false,
+      "createdAt": "2026-12-19T11:09:24.840Z",
+      "endedAt": "2026-12-19T11:11:21.332Z",
+      "seats": [
+       "GPT 6.3 Astra xhigh"
+      ]
+     }
+    ],
+    "rounds": [
+     {
+      "id": "r-9839765b98df",
+      "n": 1,
+      "direction": "Spike 2026-12-18: the same provisional fire mage, same idle -> attack -> hit loop, A layered cutout rig vs B mesh + normal map (castra-clausa e118817, spikes/anim/REPORT.md)",
+      "by": "agent",
+      "blind": false,
+      "createdAt": "2026-12-18T11:45:25.354Z",
+      "variants": [
+       {
+        "id": "v-8655d8b7968b",
+        "label": "A",
+        "kind": "spike",
+        "summary": "Layered cutout rig: painted parts on a bone hierarchy",
+        "body": "Real motion range (strike, lunge with foot placement, recoil). 79 engine lines; 12 parts auto-cut from one generated parts sheet; per character: name parts, place 12 pivots and 10 joint offsets, fix draw order by hand. Reads as a paper puppet today because the parts sheet is a redraw (short legs, seams, bare arms). Lighting is a cheap tint only.",
+        "recommended": false,
+        "verdict": "none",
+        "picked": false,
+        "files": 3,
+        "media": [
+         {
+          "path": "media/spike/v-8655d8b7968b.webp",
+          "kind": "page-poster",
+          "bytes": 26900,
+          "width": 960,
+          "height": 720,
+          "poster": "screenshot 8 s after load",
+          "frameStddev": 27.3
+         }
+        ],
+        "spike": {
+         "entry": "A/index.html",
+         "pageCopied": false,
+         "why": "not self-contained (loads ../../kit or MB of inlined art); a poster stands in, the page stays in ~/.pof/games/<g>/explore"
+        }
+       },
+       {
+        "id": "v-f9ec125b6a84",
+        "label": "B",
+        "kind": "spike",
+        "summary": "Mesh + normal map: one painted sprite, lit live",
+        "body": "Full painted quality with live warm flame light and cool rim light; Codex normal map aligned at 0.977. 115 engine lines (~50 shader), 2 generated images per character. The attack is only a shear (one sprite cannot move an arm), so action reads as a lean; production would add 2-4 key-pose sprites per action.",
+        "recommended": false,
+        "verdict": "none",
+        "picked": false,
+        "files": 3,
+        "media": [
+         {
+          "path": "media/spike/v-f9ec125b6a84.webp",
+          "kind": "page-poster",
+          "bytes": 29164,
+          "width": 960,
+          "height": 720,
+          "poster": "screenshot 8 s after load",
+          "frameStddev": 24.1
+         }
+        ],
+        "spike": {
+         "entry": "B/index.html",
+         "pageCopied": false,
+         "why": "not self-contained (loads ../../kit or MB of inlined art); a poster stands in, the page stays in ~/.pof/games/<g>/explore"
+        }
+       }
+      ]
+     },
+     {
+      "id": "r-f8a132d1be06",
+      "n": 2,
+      "direction": "Council round (Fable 5.2 high vs GPT 6.3 Astra xhigh; Opus 5.5 and Sol descoped by the owner): same fire mage, each seat a different approach, quality bar = the figure stays the same painting, the staff swing reads, feet planted, no seams. Fable timed out with no output and is being re-run.",
+      "by": "council",
+      "blind": true,
+      "createdAt": "2026-12-18T12:40:16.830Z",
+      "variants": [
+       {
+        "id": "v-588539a813d1",
+        "label": "A",
+        "kind": "spike",
+        "summary": "Painted key poses: new painted upper-body cels (wind-up, raise, strike, recoil) over the sprite, with held poses, a flame-trail arc and impact flash",
+        "body": "Four new painted key poses of this character (image_gen with the sprite as reference) swapped on the upper body while the lower body stays the original sprite; idle breathes procedurally. Known: the cels are upper-body only and the staff is drawn as a short rod in the cels; the seat timed out during its own QA, so the page is as it last wrote it.",
+        "recommended": false,
+        "verdict": "none",
+        "picked": false,
+        "seatHidden": true,
+        "files": 5,
+        "media": [
+         {
+          "path": "media/spike/v-588539a813d1.webp",
+          "kind": "page-poster",
+          "bytes": 31864,
+          "width": 960,
+          "height": 720,
+          "poster": "screenshot 8 s after load",
+          "frameStddev": 34.6
+         }
+        ],
+        "spike": {
+         "entry": "A/index.html",
+         "pageCopied": false,
+         "why": "not self-contained (loads ../../kit or MB of inlined art); a poster stands in, the page stays in ~/.pof/games/<g>/explore"
+        }
+       }
+      ]
+     }
+    ],
+    "createdAt": "2026-12-18T11:45:24.476Z",
+    "updatedAt": "2026-12-20T07:51:45.410Z",
+    "links": {
+     "area": "look",
+     "l0": [
+      "characters",
+      "poses-cassian",
+      "poses-severus",
+      "poses-retiarius",
+      "poses-secutor"
+     ]
+    },
+    "src": [
+     "db:studio",
+     "api:studio",
+     "db:council_runs",
+     "staging:studioStatus"
+    ]
+   },
+   {
+    "id": "ex-f283e13b4c24",
+    "game": "castra-clausa",
+    "dimension": "vision.pitch",
+    "decisionId": "castra-clausa:vision.pitch",
+    "question": "How do you describe Castra Clausa in one or two sentences?",
+    "state": "exploring",
+    "studioStatus": "waiting-on-you",
+    "notes": [],
+    "requests": [],
+    "councilRuns": [],
+    "rounds": [
+     {
+      "id": "r-4ed241c39b43",
+      "n": 1,
+      "direction": "Three ways to pitch it: the betrayal, the arena, or the prison world first.",
+      "by": "agent",
+      "blind": false,
+      "createdAt": "2026-12-18T13:48:31.143Z",
+      "variants": [
+       {
+        "id": "v-a2de1823103b",
+        "label": "A",
+        "kind": "text",
+        "summary": "A Roman-era mage, betrayed by Rome and locked in a hidden world of mages, fights timed-hit arena bouts and wins back three old comrades.",
+        "body": "Your current proposal, tightened.\nLeads with the hero and the betrayal, then the fighting.\nCovers story, combat and the act-one goal in one breath; slightly long for a store tagline.",
+        "recommended": true,
+        "verdict": "none",
+        "picked": false,
+        "files": 0
+       },
+       {
+        "id": "v-3ac7aebcc570",
+        "label": "B",
+        "kind": "text",
+        "summary": "Fight to eat: a turn-based arena JRPG where every perfectly timed strike buys food, gear and one more day in a prison for mages.",
+        "body": "Leads with the survival loop (bout -> gold -> food).\nSells the brutal tone and the timed hits fast.\nSays nothing about Rome or the betrayal; the story becomes the surprise.",
+        "recommended": false,
+        "verdict": "none",
+        "picked": false,
+        "files": 0
+       },
+       {
+        "id": "v-e1cd449ad1dc",
+        "label": "C",
+        "kind": "text",
+        "summary": "Behind a sealed door Rome hides every mage it fears; you are the newest prisoner, and the colosseum is the only way out.",
+        "body": "Leads with the hidden world and the mystery of escape.\nStrongest hook for story players; makes escape the long-term promise.\nCommits the story to an escape arc, which act one must start paying off.",
+        "recommended": false,
+        "verdict": "none",
+        "picked": false,
+        "files": 0
+       }
+      ]
+     }
+    ],
+    "createdAt": "2026-12-18T13:48:31.084Z",
+    "updatedAt": "2026-12-18T13:48:31.143Z",
+    "links": {
+     "area": "vision",
+     "l0": [
+      "vision"
+     ]
+    },
+    "src": [
+     "db:studio",
+     "api:studio",
+     "staging:studioStatus"
+    ]
+   }
+  ],
+  "voice": [],
+  "operations": [
+   {
+    "id": "castra-clausa:problem:p-106d00ce",
+    "game": "castra-clausa",
+    "kind": "ask",
+    "subKind": "conflict",
+    "title": "Genre says side view; the camera pick is a three-quarter diagonal view",
+    "detail": "play.genre (confirmed) reads: Side-view turn-based JRPG with timed hits. play.camera (picked in the Decision Studio): three-quarter diagonal view looking down into the arena, party front-left, foes back-right. The animation spikes and art boards so far are side views.",
+    "cause": "two owner answers disagree",
+    "needs": "choose",
+    "lane": "you",
+    "action": {
+     "who": "you",
+     "what": "Choose which camera the genre means",
+     "choices": [
+      {
+       "label": "Three-quarter view",
+       "then": "genre text updated; new art and spikes use the diagonal view"
+      },
+      {
+       "label": "Keep side view",
+       "then": "camera reopened with side-view options"
+      }
+     ]
+    },
+    "open": true,
+    "status": "open",
+    "severity": "attention",
+    "urgency": {
+     "rank": 1,
+     "basis": "hall lane rank (status snapshot ranking rule)"
+    },
+    "at": "2026-12-18T15:43:33.308Z",
+    "links": {
+     "decision": "castra-clausa:play.genre",
+     "area": "play",
+     "l0": [
+      "vision",
+      "battle"
+     ]
+    },
+    "src": [
+     "db:gs_problems",
+     "api:status"
+    ]
+   },
+   {
+    "id": "castra-clausa:problem:p-f1f8d2d9",
+    "game": "castra-clausa",
+    "kind": "ask",
+    "subKind": "conflict",
+    "title": "The setting says four mages fought for Rome; the cast pick makes two of them barbarians",
+    "detail": "story.setting (confirmed): an elemental mage fought for Rome with three other mages against barbarians, then all were betrayed. story.cast (picked in the Decision Studio, C): two Roman mages and two barbarian mages, enemies in the war, jailed by the same Rome and forced into one party.",
+    "cause": "two owner answers disagree",
+    "needs": "choose",
+    "lane": "you",
+    "action": {
+     "who": "you",
+     "what": "Choose which premise stands",
+     "choices": [
+      {
+       "label": "Update the setting",
+       "then": "setting rewritten: Rome jails its own mages and the barbarian mages it fought; the party is two of each"
+      },
+      {
+       "label": "Keep the setting",
+       "then": "cast reopened with options where all four fought for Rome"
+      }
+     ]
+    },
+    "open": true,
+    "status": "open",
+    "severity": "attention",
+    "urgency": {
+     "rank": 2,
+     "basis": "hall lane rank (status snapshot ranking rule)"
+    },
+    "at": "2026-12-18T15:53:36.142Z",
+    "links": {
+     "decision": "castra-clausa:story.setting",
+     "area": "story",
+     "l0": [
+      "arena"
+     ]
+    },
+    "src": [
+     "db:gs_problems",
+     "api:status"
+    ]
+   },
+   {
+    "id": "castra-clausa:inbox:a0b3b332-2784-4757-996d-247987a6341d",
+    "game": "castra-clausa",
+    "kind": "inbox",
+    "subKind": "answer",
+    "title": "Answered: Cold anger at Rome and a want for revenge, carried by a world that is cruel to the hero. (picked in Decision Studio: vision.feeling round 1 B)",
+    "needs": "none",
+    "open": false,
+    "status": "applied",
+    "settledNote": "Revenge arc noted for story.structure, camp tone and music (Spark/dogfood/castra-followups.md); no drafted answer contradicted it.",
+    "expiresAt": "2026-12-25T15:31:45.393Z",
+    "at": "2026-12-18T15:31:45.393Z",
+    "settledAt": "2026-12-18T15:45:59.633Z",
+    "links": {
+     "decision": "castra-clausa:vision.feeling",
+     "area": "vision"
+    },
+    "src": [
+     "db:gs_inbox"
+    ]
+   },
+   {
+    "id": "castra-clausa:inbox:ee60d04c-932d-4b57-a34a-2402ea65187d",
+    "game": "castra-clausa",
+    "kind": "inbox",
+    "subKind": "answer",
+    "title": "Answered: Adults (17+) who grew up on late-90s CRPGs and want raw, bloody arena fights on a phone. (picked in Decision Studio: vision.audience round 1 B)",
+    "needs": "none",
+    "open": false,
+    "status": "applied",
+    "settledNote": "ship.rating re-drafted Teen -> Mature (status proposal + Studio round 2); blood now in scope for art and UI examples.",
+    "expiresAt": "2026-12-25T15:32:32.576Z",
+    "at": "2026-12-18T15:32:32.576Z",
+    "settledAt": "2026-12-18T15:46:01.805Z",
+    "links": {
+     "decision": "castra-clausa:vision.audience",
+     "area": "vision"
+    },
+    "src": [
+     "db:gs_inbox"
+    ]
+   },
+   {
+    "id": "castra-clausa:request:rq-a5187864754a",
+    "game": "castra-clausa",
+    "kind": "agent-request",
+    "title": "We will need to experiment with multipe approaches in early stage. Of course I would love to have best of all, but this question is better …",
+    "detail": "We will need to experiment with multipe approaches in early stage. Of course I would love to have best of all, but this question is better to see with image generated examples (up to 10 to judge)",
+    "agentReply": "Round 2: 8 reference-direction blends, each shown on the same arena moment.",
+    "needs": "none",
+    "open": false,
+    "status": "done",
+    "at": "2026-12-18T15:35:18.465Z",
+    "settledAt": "2026-12-18T15:48:45.544Z",
+    "links": {
+     "decision": "castra-clausa:vision.references",
+     "exploration": "ex-0be415d4d7b5",
+     "area": "vision"
+    },
+    "src": [
+     "db:studio"
+    ]
+   },
+   {
+    "id": "castra-clausa:request:rq-bcd895efd31a",
+    "game": "castra-clausa",
+    "kind": "agent-request",
+    "title": "There are points in all to consider: a) Current A would be the ideal balanced state so the story and decision making engine will play a rol…",
+    "detail": "There are points in all to consider: a) Current A would be the ideal balanced state so the story and decision making engine will play a role together with battles b) Resources should take role for decision making inside the A) variant to motivate player join magical schools/guild with shared resources c)  Combat itself should be good enough to be enjoyable without the story part. We should start with combat as core priority, balancing progression and abilities. Once this is nailed we can care more about the story and campaign where the game gets complex",
+    "agentReply": "Round 2 posted: three syntheses of the owner note (combat first, school shared stores, optional scarcity or rivalry).",
+    "needs": "none",
+    "open": false,
+    "status": "done",
+    "at": "2026-12-18T15:41:38.792Z",
+    "settledAt": "2026-12-18T15:43:33.287Z",
+    "links": {
+     "decision": "castra-clausa:play.loop",
+     "exploration": "ex-478dd3092453",
+     "area": "play"
+    },
+    "src": [
+     "db:studio"
+    ]
+   },
+   {
+    "id": "castra-clausa:work:w-2bbcd209",
+    "game": "castra-clausa",
+    "kind": "work-run",
+    "title": "Overnight battle: gameplay lane (Codex Astra)",
+    "detail": "19 Dec 01:45-08:58: full First Bout, 108 tests, replays; report overnight/report/REPORT.md",
+    "needs": "none",
+    "by": "Claude Code",
+    "open": false,
+    "status": "done",
+    "at": "2026-12-19T11:24:56.514Z",
+    "settledAt": "2026-12-19T11:24:56.527Z",
+    "links": {
+     "room": "characters"
+    },
+    "src": [
+     "db:gs_work"
+    ]
+   },
+   {
+    "id": "castra-clausa:work:w-1b2560d4",
+    "game": "castra-clausa",
+    "kind": "work-run",
+    "title": "Overnight battle: visual lane (Codex Astra)",
+    "detail": "19 Dec: Storm arena, 54 paintings, skinned mesh + key poses; motion judged not good enough",
+    "needs": "none",
+    "by": "Claude Code",
+    "open": false,
+    "status": "done",
+    "at": "2026-12-19T11:24:56.534Z",
+    "settledAt": "2026-12-19T11:24:56.540Z",
+    "links": {
+     "room": "art"
+    },
+    "src": [
+     "db:gs_work"
+    ]
+   }
+  ],
+  "agents": {
+   "measured": {
+    "value": 0,
+    "state": "measured",
+    "at": "2026-12-21",
+    "source": "gs_work rows in state running (none) and GET /lanes (pof: no lane runner configured; rtai, castra-clausa: unknown to the lane endpoint)"
+   },
+   "demo": [
+    {
+     "id": "castra-clausa:demo-agent:1",
+     "demo": true,
+     "agent": "Opus 5.5",
+     "role": "designer",
+     "area": "battle",
+     "task": "Tuning timed-hit windows for act 1",
+     "minutes": 18,
+     "links": {
+      "l0": [
+       "battle"
+      ]
+     }
+    }
+   ]
+  },
+  "sources": {
+   "db:gs_decisions": {
+    "kind": "db",
+    "ref": "~/.pof/pof.db gs_decisions",
+    "note": "stored decision rows (state, answer, proposal, decided_by/at)"
+   },
+   "db:gs_history": {
+    "kind": "db",
+    "ref": "~/.pof/pof.db gs_history",
+    "note": "append-only history lines, full (the snapshot keeps only the last 200)"
+   },
+   "db:gs_problems": {
+    "kind": "db",
+    "ref": "~/.pof/pof.db gs_problems",
+    "note": "problems (open and fixed) with action {who, what, needsHuman, choices}"
+   },
+   "db:gs_inbox": {
+    "kind": "db",
+    "ref": "~/.pof/pof.db gs_inbox",
+    "note": "the owner's actions delivered to the agent (pending / applied / failed)"
+   },
+   "db:gs_work": {
+    "kind": "db",
+    "ref": "~/.pof/pof.db gs_work",
+    "note": "work runs logged by agents or the owner"
+   },
+   "db:studio": {
+    "kind": "db",
+    "ref": "~/.pof/pof.db studio_explorations / studio_rounds / studio_variants / studio_notes / studio_requests",
+    "note": "Decision Studio"
+   },
+   "db:council_runs": {
+    "kind": "db",
+    "ref": "~/.pof/pof.db council_runs + council_outputs",
+    "note": "council runs started from the Studio (origin studio:<explorationId>)"
+   },
+   "api:status": {
+    "kind": "api-get",
+    "ref": "GET /api/games/<id>/status (pof.status-snapshot/4)",
+    "note": "captured 2026-12-21 from a dev server started for staging on :3011; tools/raw/status-*.json. pof answers 404 (no status)."
+   },
+   "api:studio": {
+    "kind": "api-get",
+    "ref": "GET /api/games/<id>/studio (pof.studio/1)",
+    "note": "captured 2026-12-21; tools/raw/studio-*.json; its variant.source is what the page reveals (blind rounds stay hidden)"
+   },
+   "contract:dimensions": {
+    "kind": "code",
+    "ref": "standard/packages/contracts/src/dimensions.ts DEFAULT_DIMENSIONS",
+    "note": "8 areas, 65 decisions: label, question, who, dependsOn"
+   },
+   "staging:links": {
+    "kind": "derived",
+    "ref": "tools/stage-hall.mjs SUBJECT_NODES",
+    "note": "decision -> L0 node links: a staging mapping by subject, not stored anywhere in Poof"
+   },
+   "staging:studioStatus": {
+    "kind": "derived",
+    "ref": "src/components/decide/decisionStatus.ts rules",
+    "note": "derived without the browser's seen-rounds memory: a round newer than the owner's last note counts as new"
+   }
+  }
+ }
+}

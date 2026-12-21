@@ -1,0 +1,58 @@
+/* The Floor Plan v2 shell (port WP0). Tokens only: colours, fonts and radii come from tokens.generated.css. */
+.root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 24px;
+  overflow: auto;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-ui);
+}
+
+.head {
+  display: grid;
+  gap: 4px;
+}
+
+.eyebrow {
+  margin: 0;
+  font: 600 12px var(--font-label);
+  text-transform: var(--label-case);
+  color: var(--ink-3);
+}
+
+.title {
+  margin: 0;
+  font: 400 28px var(--font-display);
+  color: var(--ink);
+}
+
+.states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: var(--edge);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}

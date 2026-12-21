@@ -1,0 +1,116 @@
+/**
+ * `FloorL1`: one room's collection (prototype `data/SCHEMA-L1.md`): facets, rows with a coverage value for every
+ * facet, the layout hint, and info content (facts, lists, cards). Rows carry their collection's own category fields
+ * (rarity, tier, act, ...) beside the typed core, so a row is an open object. Economy rooms also carry `economy`, one
+ * entry per currency, source, sink and decision (the prototype's `story.js` derivation).
+ *
+ * A synthetic collection (`synthetic: true`, ids `syn-`) is a dev and test fixture, never the game's (decision 6).
+ */
+import { z } from 'zod';
+import { ECONOMY_KINDS } from '@/lib/floor/states';
+import { Count, Id, JsonValueSchema, RawState, ShortText, Text } from './shared';
+
+export const L1_COVERAGE_VALUES = ['done', 'partial', 'missing', 'n/a', 'unknown'] as const;
+export const L1CoverageSchema = z.enum(L1_COVERAGE_VALUES);
+export type L1Coverage = z.infer<typeof L1CoverageSchema>;
+
+export const FacetSchema = z.strictObject({
+  key: Id,
+  label: ShortText,
+  /** Starts with `real:`, `derived:` or `unknown:`. */
+  source: Text,
+  /** `owner` facets are the owner's columns (shown first); `step` facets the raw production steps they roll up. */
+  group: z.enum(['owner', 'step']).optional(),
+  measured: z.boolean().optional(),
+  derivedFrom: z.array(ShortText).optional(),
+});
+export type Facet = z.infer<typeof FacetSchema>;
+
+/** A row: the typed core plus the collection's category fields. A global key is `<gameId>/<node>/<id>`. */
+export const RowSchema = z.object({
+  id: Id,
+  name: ShortText,
+  subtitle: Text.optional(),
+  /** Relative to the game's media root; only a picture the game itself holds (never generated for the row). */
+  image: z.string().min(1).max(400).optional(),
+  imageFrom: Text.optional(),
+  coverage: z.record(z.string(), L1CoverageSchema),
+  detail: z.record(z.string(), Text).optional(),
+  /** Story rows: `act`, `beat`, `quest`, `quest-beat`. */
+  kind: ShortText.optional(),
+  act: Id.optional(),
+  order: z.number().optional(),
+  /** Inventory or economy state, the source's word. */
+  state: RawState.optional(),
+  /** `diablo1-ingest` rows are reference values, not the game's design. */
+  origin: ShortText.optional(),
+  syn: z.literal(true).optional(),
+}).catchall(JsonValueSchema);
+export type Row = z.infer<typeof RowSchema>;
+
+export const FactSchema = z.strictObject({
+  label: ShortText,
+  value: z.union([z.string().min(1).max(600), z.number()]).optional(),
+  unit: ShortText.optional(),
+  kind: ShortText.optional(),
+  note: Text.optional(),
+  at: z.string().max(40).optional(),
+  source: Text,
+});
+
+export const CardSchema = z.strictObject({
+  title: ShortText,
+  body: Text,
+  /** A decision state (`open`, `proposed`, `confirmed`, ...) or `meets` / `misses` for a metric card. */
+  state: RawState,
+  key: Id.optional(),
+  question: Text.optional(),
+  source: Text,
+});
+
+/** One economy entry: a decision card or a ledger row, each with an L2 page of its own. */
+export const EconomyItemSchema = z.strictObject({
+  key: Id,
+  /** The L1 row id (`eco-cash`) or the card's index (`c0`). */
+  rowId: Id,
+  kind: z.enum(ECONOMY_KINDS),
+  name: ShortText,
+  state: RawState,
+  /** Absent = "Not stated" (no source states it); never `0`. */
+  value: Text.optional(),
+  question: Text.optional(),
+  decision: Id.optional(),
+  source: Text,
+});
+export type EconomyItem = z.infer<typeof EconomyItemSchema>;
+
+export const FloorL1Schema = z.strictObject({
+  gameId: Id,
+  /** The L0 area id the room opens from. */
+  node: Id,
+  title: ShortText,
+  source: Text,
+  real: z.boolean(),
+  synthetic: z.literal(true).optional(),
+  /** The node is not on the game's L0 (a synthetic room). */
+  proposedNode: z.boolean().optional(),
+  kindHint: z.enum(['table', 'library', 'story', 'info']),
+  kindHintBasis: ShortText.optional(),
+  rows: z.array(RowSchema),
+  /** Rows in the full collection when `rows` is a page or a trimmed fixture. */
+  total: Count.optional(),
+  facets: z.array(FacetSchema),
+  groups: z.union([
+    z.strictObject({ by: ShortText, counts: z.record(z.string(), Count) }),
+    z.strictObject({ by: z.literal('act'), order: z.array(z.strictObject({ id: Id, label: ShortText })) }),
+  ]).optional(),
+  facts: z.array(FactSchema).optional(),
+  lists: z.array(z.strictObject({ title: ShortText, items: z.array(Text), source: Text })).optional(),
+  cards: z.array(CardSchema).optional(),
+  note: Text.optional(),
+  /** What this is NOT (studio-wide spend is not this game's cost). */
+  partial: Text.optional(),
+  derivedNote: Text.optional(),
+  economy: z.array(EconomyItemSchema).optional(),
+});
+export type FloorL1 = z.infer<typeof FloorL1Schema>;
